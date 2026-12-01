@@ -5,6 +5,7 @@ packages:
 catalogMode: prefer
 
 catalog:
+  "@sentry/node": ^11.21.0
   "@types/node": ^26.6.5
   fallow: ^3.51.0
   typescript: ^7.0.2
