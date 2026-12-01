@@ -1,0 +1,11 @@
+rules:
+  artipacked:
+    disable: false
+  dangerous-triggers:
+    disable: false
+  excessive-permissions:
+    disable: false
+  template-injection:
+    disable: false
+  unpinned-uses:
+    disable: false
