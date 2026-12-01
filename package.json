@@ -4,11 +4,13 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "ready": "vp check && vp run -r test && vp run -r build",
+    "ready": "vp check && vp run dead-code && vp run -r test && vp run -r build",
+    "dead-code": "fallow dead-code",
     "dev": "vp run website#dev",
     "prepare": "vp config"
   },
   "devDependencies": {
+    "fallow": "catalog:",
     "vite-plus": "catalog:"
   },
   "devEngines": {

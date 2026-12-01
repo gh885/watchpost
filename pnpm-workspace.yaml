@@ -1,12 +1,12 @@
 packages:
   - apps/*
   - packages/*
-  - tools/*
 
 catalogMode: prefer
 
 catalog:
   "@types/node": ^26.6.5
+  fallow: ^3.51.0
   typescript: ^7.0.2
   vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
   vite-plus: 1.8.0
