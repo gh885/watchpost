@@ -4,12 +4,16 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "ready": "vp check && vp run dead-code && vp run -r test && vp run -r build",
+    "ready": "vp check && vp run dead-code && vp test && vp run -r build",
     "dead-code": "fallow dead-code",
+    "capture-envelope": "node scripts/capture-envelope.ts",
+    "test": "vp test",
     "dev": "vp run website#dev",
     "prepare": "vp config"
   },
   "devDependencies": {
+    "@sentry/node": "catalog:",
+    "@types/node": "catalog:",
     "fallow": "catalog:",
     "vite-plus": "catalog:"
   },
