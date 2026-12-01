@@ -1,29 +1,15 @@
-# Vite+ Monorepo Starter
+# Watchpost
 
-A starter for creating a Vite+ monorepo.
+Watchpost 是一个使用 TypeScript 构建、兼容 Sentry SDK 上报协议的轻量级错误监控服务，目标是覆盖事件采集、归组、Issue 处理与修复验证的核心闭环。
 
-## Development
-
-- Check everything is ready:
+## 开发
 
 ```bash
-vp run ready
+vp install
+vp run dev       # 启动开发服务器
+vp run ready     # 检查、测试并构建
 ```
 
-- Run the tests:
+## 贡献流程
 
-```bash
-vp run -r test
-```
-
-- Build the monorepo:
-
-```bash
-vp run -r build
-```
-
-- Run the development server:
-
-```bash
-vp run dev
-```
+采用 GitHub Flow：从 `main` 创建功能分支，完成改动并通过检查后提交 PR；评审通过后合并回 `main`。分支和 PR 可使用清晰、简短的英文描述，例如 `feat/event-ingestion`。
