@@ -1,3 +1,3 @@
 {
-  "ignoreDependencies": ["@effect/tsgo-*", "effect"]
+  "ignoreDependencies": ["@effect/tsgo-*"]
 }
