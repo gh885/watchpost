@@ -5,6 +5,7 @@ import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
 import * as Sentry from "@sentry/node";
+import { Result } from "effect";
 import { parseEnvelope, type Envelope } from "@watchpost/envelope";
 
 const host = "127.0.0.1";
@@ -40,12 +41,12 @@ const server = createServer(async (request, response) => {
   const compressed = request.headers["content-encoding"] === "gzip";
   const bytes = compressed ? gunzipSync(raw) : raw;
   const parsed = parseEnvelope(bytes);
-  if (!parsed.ok) {
+  if (Result.isFailure(parsed)) {
     response.writeHead(400, { "content-type": "application/json" });
-    response.end(JSON.stringify({ detail: parsed.error.code }));
+    response.end(JSON.stringify({ detail: parsed.failure.code }));
     return;
   }
-  const envelope = parsed.value;
+  const envelope = parsed.success;
   const body = bytes.toString("utf8");
 
   response.writeHead(200, { "content-type": "application/json" });

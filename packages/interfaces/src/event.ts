@@ -1,4 +1,7 @@
 import { Schema } from "effect";
+import { ContextsSchema } from "./contexts.ts";
+import { ExceptionSchema } from "./exception.ts";
+import { MessageSchema } from "./message.ts";
 
 export const LevelSchema = Schema.Literals(["fatal", "error", "warning", "info", "debug"]);
 
@@ -14,6 +17,11 @@ export const EventSchema = Schema.Struct({
   timestamp: Schema.Finite,
   level: Schema.optional(LevelSchema),
   platform: Schema.optional(Schema.String),
+  environment: Schema.optional(Schema.String),
+  release: Schema.optional(Schema.String),
+  message: Schema.optional(MessageSchema),
+  exception: Schema.optional(ExceptionSchema),
+  contexts: Schema.optional(ContextsSchema),
 });
 
 export type Event = typeof EventSchema.Type;

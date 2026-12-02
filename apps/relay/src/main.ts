@@ -1,6 +1,7 @@
 import { createServer } from "node:http";
 import { ConfigProvider, Effect, Layer, References } from "effect";
 import { HttpRouter } from "effect/http";
+import { SecureRandom } from "effect/crypto";
 import { NodeHttpServer, NodeRuntime } from "@effect/platform-node";
 import { EventStream } from "@watchpost/eventstream";
 import type { Event } from "@watchpost/interfaces";
@@ -22,6 +23,7 @@ const program = Effect.gen(function* () {
   const appLayer = HttpRouter.serve(apiRoutes, {
     middleware: buildMiddleware(config.maxBodyBytes),
   }).pipe(
+    Layer.provide(SecureRandom.layerWebCrypto),
     Layer.provide(EventStream.inMemory({ capacity: config.eventQueueCapacity, consume: logEvent })),
     Layer.provide(NodeHttpServer.layer(() => createServer(), { port: config.port })),
   );

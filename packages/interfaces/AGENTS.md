@@ -1,3 +1,3 @@
 # packages/interfaces
 
-没有真实消费者不加字段；内部概念（`group_id`、`first_seen`、处理标志位）不属于这里。
+字段只在有明确消费场景时加：列表标题、归组依据、环境与版本过滤、trace 关联。内部派生概念（`group_id`、`first_seen`、处理标志位）不属于这里。
