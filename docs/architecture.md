@@ -9,11 +9,12 @@ Sentry SDK
   → apps/relay            鉴权、解压、请求体上限与响应
   → packages/envelope     Envelope 解析并映射为内部 Event
   → packages/eventstream  insert
-  → consumer              按顺序调用下面四个
+  → consumer              一个事务里调用下面几个
       packages/ingest     归一化：路径、文本、帧与消息
       packages/grouping   算 fingerprint
       packages/issues     Issue 计数与状态
       packages/eventstore 事件落库
+      packages/postgres   连接与事务
 ```
 
 读路径：PostgreSQL → `apps/api`（issues / events）→ 前端（未建）
@@ -32,6 +33,7 @@ Sentry SDK
 | `packages/ingest`      | 事件归一化，唯一改数据的地方                                  | `sentry/ingest`           |
 | `packages/grouping`    | 算 Issue 的 fingerprint，纯函数                               | `sentry/grouping`         |
 | `packages/issues`      | Issue 聚合、状态与查询                                        | `sentry/issues`           |
+| `packages/postgres`    | 唯一的连接持有者与事务边界                                    | —                         |
 | `packages/eventstore`  | 事件落库与读取，`payload jsonb` 为唯一真相                    | `sentry/eventstore`       |
 
 ## 待建
