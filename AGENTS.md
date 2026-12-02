@@ -3,17 +3,18 @@
 ## 交流与协作
 
 - 与用户交流、项目文档和提交信息统一使用中文。
-- 提交信息使用 Conventional Commits 前缀（`feat:`、`fix:`、`chore:`、`docs:` 等），摘要用中文。
-- 文档和提交信息在说清楚的前提下尽量简短，不铺垫、不重复已有内容。
-- 每次提交前检查改动涉及的文档，过时的信息直接删除或改写，不要在旧内容上叠加。
-- 采用 GitHub Flow：从 `main` 创建短期功能分支，完成改动并运行相关检查后提交 PR，经评审后合并。
-- 拉取远程改动后使用 `vp install` 安装依赖。
-- 开 PR 前运行 `vp run ready`，完成格式、lint、类型检查、已有测试、死代码分析和构建。
-- 使用 `vp run dev` 启动本地开发环境。
+- 提交信息用 Conventional Commits 前缀（`feat:`、`fix:`、`chore:`、`docs:` 等），摘要用中文。
+- 文档与提交信息说清即可，简短，不铺垫、不重复。
+- 包内 `AGENTS.md` 只写代码表达不了的规范（边界、取舍、被否决的做法），类型、命名、目录能看出的不写。
+- 提交前检查涉及的文档，过时内容直接删除或改写，不叠加。
+- GitHub Flow：从 `main` 开短期分支，检查通过后提 PR，评审后合并。
+- 拉取远程改动后用 `vp install`，开 PR 前跑 `vp run ready`，本地开发用 `vp run dev`。
 
 ## 代码规范
 
-- 源码文件中不写任何注释。通过清晰的命名、类型和文档表达意图。
-- 不主动新增测试。运行已有的相关测试；只有用户明确要求时才新增测试。
-- 使用 TypeScript 和项目现有的 Vite+（`vp`）工具链，明确维护 workspace 包边界和依赖关系。
-- Fallow 仅用于死代码检查，使用 `fallow dead-code`；不要启用其其他分析功能。
+- 源码不写注释，用命名、类型和文档表达意图。
+- 目录按职责组织，目录名承担共享前缀；不建 `utils`、`errors`、`constants` 这类集合文件。
+- 不主动新增测试。
+- 沿用现有 Vite+ 工具链与 workspace 包边界。
+- Effect 约定见 `.agents/skills/effect-ts`。
+- Fallow 只用 `fallow dead-code`。

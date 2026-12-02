@@ -9,13 +9,27 @@
     "capture-envelope": "node scripts/capture-envelope.ts",
     "test": "vp test",
     "dev": "vp run website#dev",
-    "prepare": "vp config"
+    "dev:relay": "vp run relay#dev",
+    "prepare": "vp config && effect-tsgo patch --typescript --oxlint --tsrs"
   },
   "devDependencies": {
+    "@effect/tsgo": "0.74.1",
     "@sentry/node": "catalog:",
     "@types/node": "catalog:",
+    "@watchpost/agent-skills": "workspace:*",
+    "@watchpost/envelope": "workspace:*",
+    "effect": "catalog:",
     "fallow": "catalog:",
     "vite-plus": "catalog:"
+  },
+  "optionalDependencies": {
+    "@effect/tsgo-darwin-arm64": "0.74.1",
+    "@effect/tsgo-darwin-x64": "0.74.1",
+    "@effect/tsgo-linux-arm": "0.74.1",
+    "@effect/tsgo-linux-arm64": "0.74.1",
+    "@effect/tsgo-linux-x64": "0.74.1",
+    "@effect/tsgo-win32-arm64": "0.74.1",
+    "@effect/tsgo-win32-x64": "0.74.1"
   },
   "devEngines": {
     "packageManager": {
