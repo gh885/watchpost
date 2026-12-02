@@ -40,7 +40,7 @@
 
 `exception.values[]` 只保留 `type`、`value`、`stacktrace.frames[]`，帧只留 `filename`、`abs_path`、`function`、`lineno`、`in_app`。缺 `filename` 与 `abs_path` 的帧、缺 `type` 与 `value` 的异常值整项丢弃；帧与异常值都空时整个字段丢弃。`mechanism`、`threads`、源码片段 `pre_context`/`context_line`/`post_context` 暂不保留。
 
-`message` 为字符串时存为 `formatted`；参数化消息（SDK 发 `logentry: {message, params}`）存为 `template`，不渲染。`message` 优先于 `logentry`。
+`message` 为字符串时存为 `formatted`；参数化消息（SDK 发 `logentry: {message, params}`）存为 `template` 并保留 `params`，不渲染，渲染属于 `ingest`。`message` 优先于 `logentry`。
 
 `contexts` 只留 `trace.trace_id`、`trace.span_id`。
 
