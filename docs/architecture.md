@@ -13,11 +13,14 @@ Sentry SDK
   → packages/eventstore   PostgreSQL
 ```
 
+读路径：PostgreSQL → `apps/api`（`GET /api/:projectId/events`）→ 前端（未建）
+
 ## 现有包
 
 | 包                     | 职责                                                          | Sentry 对应               |
 | ---------------------- | ------------------------------------------------------------- | ------------------------- |
 | `apps/relay`           | HTTP 入口：鉴权、请求体上限、状态码；把事件写入 `EventStream` | relay                     |
+| `apps/api`             | 读接口：最近事件，标题与位置在响应边界派生                    | —                         |
 | `apps/website`         | 项目主页                                                      | —                         |
 | `packages/envelope`    | Envelope wire format 解析；Envelope → Event 映射              | relay 的 `relay-envelope` |
 | `packages/interfaces`  | 内部 Event 的字段词汇表                                       | `sentry/interfaces`       |
