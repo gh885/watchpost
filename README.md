@@ -8,6 +8,7 @@ Watchpost 是一个使用 TypeScript 构建、兼容 Sentry SDK 上报协议的�
 vp install
 vp run dev               # 启动 website
 vp run dev:relay         # 启动上报入口
+vp run dev:api           # 启动读接口
 vp run db:migrate        # 执行数据库迁移
 vp run ready             # 检查、死代码分析、测试并构建
 vp run capture-envelope  # 用真实 SDK 采集一份 Envelope 样本
@@ -20,7 +21,9 @@ docker run -d --name watchpost-db -p 5432:5432 \
   -e POSTGRES_USER=watchpost -e POSTGRES_PASSWORD=watchpost -e POSTGRES_DB=watchpost \
   postgres:17
 vp run db:migrate
-DATABASE_URL=postgres://watchpost:watchpost@localhost:5432/watchpost vp run dev:relay
+export DATABASE_URL=postgres://watchpost:watchpost@localhost:5432/watchpost
+vp run dev:relay
+vp run dev:api
 ```
 
 上报协议的边界见 [docs/protocol.md](docs/protocol.md)，包布局与链路见 [docs/architecture.md](docs/architecture.md)。
