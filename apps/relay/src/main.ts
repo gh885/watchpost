@@ -4,6 +4,7 @@ import { HttpRouter } from "effect/http";
 import { SecureRandom } from "effect/crypto";
 import { NodeHttpServer, NodeRuntime } from "@effect/platform-node";
 import { EventStream } from "@watchpost/eventstream";
+import { describe } from "@watchpost/eventtypes";
 import type { Event } from "@watchpost/interfaces";
 import { relayConfig } from "./config.ts";
 import { buildMiddleware } from "./http/middleware.ts";
@@ -12,9 +13,9 @@ import { apiRoutes } from "./api.ts";
 const logEvent = (event: Event) =>
   Effect.logInfo("收到事件", {
     eventId: event.event_id,
-    type: event.type,
+    title: describe(event).title,
     level: event.level ?? null,
-    platform: event.platform ?? null,
+    environment: event.environment ?? null,
   });
 
 const program = Effect.gen(function* () {
