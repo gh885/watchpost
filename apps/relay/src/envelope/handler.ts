@@ -6,8 +6,10 @@ import { readEnvelopeBody } from "./body.ts";
 import { readEvent } from "./payload.ts";
 
 export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
+  params,
   request,
 }: {
+  readonly params: { readonly projectId: string };
   readonly request: HttpServerRequest.HttpServerRequest;
 }) {
   yield* readSentryAuth(request);
@@ -17,7 +19,7 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
   const stream = yield* EventStream;
 
   if (Option.isSome(event)) {
-    yield* stream.insert(event.value);
+    yield* stream.insert({ project_id: params.projectId, event: event.value });
   }
 
   return { id: Option.match(event, { onNone: () => null, onSome: (value) => value.event_id }) };

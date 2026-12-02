@@ -9,33 +9,32 @@ Sentry SDK
   → apps/relay            鉴权、解压、请求体上限与响应
   → packages/envelope     Envelope 解析并映射为内部 Event
   → packages/eventstream  insert
-  → consumer              当前打印 eventtypes 派生的标题
-  → packages/eventstore   未建
+  → consumer              eventtypes 派生标题，eventstore 落库
+  → packages/eventstore   PostgreSQL
 ```
 
 ## 现有包
 
-| 包                      | 职责                                                          | Sentry 对应               |
-| ----------------------- | ------------------------------------------------------------- | ------------------------- |
-| `apps/relay`            | HTTP 入口：鉴权、请求体上限、状态码；把事件写入 `EventStream` | relay                     |
-| `apps/website`          | 项目主页                                                      | —                         |
-| `packages/envelope`     | Envelope wire format 解析；Envelope → Event 映射              | relay 的 `relay-envelope` |
-| `packages/interfaces`   | 内部 Event 的字段词汇表                                       | `sentry/interfaces`       |
-| `packages/eventstream`  | `EventStream.insert` 契约与 in-memory 实现                    | `sentry/eventstream`      |
-| `packages/eventtypes`   | 按事件类型派生标题与位置，纯函数                              | `sentry/eventtypes`       |
-| `packages/agent-skills` | 仓库自带的 agent skill 文档                                   | —                         |
+| 包                     | 职责                                                          | Sentry 对应               |
+| ---------------------- | ------------------------------------------------------------- | ------------------------- |
+| `apps/relay`           | HTTP 入口：鉴权、请求体上限、状态码；把事件写入 `EventStream` | relay                     |
+| `apps/website`         | 项目主页                                                      | —                         |
+| `packages/envelope`    | Envelope wire format 解析；Envelope → Event 映射              | relay 的 `relay-envelope` |
+| `packages/interfaces`  | 内部 Event 的字段词汇表                                       | `sentry/interfaces`       |
+| `packages/eventstream` | `EventStream.insert` 契约与 in-memory 实现                    | `sentry/eventstream`      |
+| `packages/eventtypes`  | 按事件类型派生标题与位置，纯函数                              | `sentry/eventtypes`       |
+| `packages/eventstore`  | 事件落库与读取，`payload jsonb` 为唯一真相                    | `sentry/eventstore`       |
 
 ## 待建
 
-| 包                    | 触发条件                          | Sentry 对应         |
-| --------------------- | --------------------------------- | ------------------- |
-| `packages/ingest`     | 需要真正的 consumer：过滤、规范化 | `sentry/ingest`     |
-| `packages/eventstore` | 定下持久化方案                    | `sentry/eventstore` |
-| `packages/grouping`   | 需要 fingerprint 归组             | `sentry/grouping`   |
-| `apps/worker`         | consumer 需要独立进程             | —                   |
+| 包                  | 触发条件                          | Sentry 对应       |
+| ------------------- | --------------------------------- | ----------------- |
+| `packages/ingest`   | 需要真正的 consumer：过滤、规范化 | `sentry/ingest`   |
+| `packages/grouping` | 需要 fingerprint 归组             | `sentry/grouping` |
+| `apps/worker`       | consumer 需要独立进程             | —                 |
 
 ## 约定
 
-- 依赖方向单向：`apps/*` → `packages/*`。领域包不 import 应用，也不 import HTTP、队列驱动或数据库。
+- 依赖方向单向：`apps/*` → `packages/*`。领域包不 import 应用，也不 import HTTP、队列驱动或数据库；`eventstore` 是唯一例外，它就是持久化边界。
 - wire format 与内部 Event 分离：`interfaces` 只描述内部事件，字段名沿用 Sentry；协议变更只影响 `envelope` 与 `relay`。
 - 错误分层：可预期失败用 `Schema.TaggedError`，状态码与用户可见文案只在 relay 的响应边界集中映射，领域包只给错误码；缺陷交给 `NodeRuntime.runMain`。

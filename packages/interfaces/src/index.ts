@@ -11,3 +11,5 @@ export {
 } from "./exception.ts";
 export type { Message } from "./message.ts";
 export { MessageSchema } from "./message.ts";
+export type { ProjectEvent } from "./project-event.ts";
+export { ProjectEventSchema } from "./project-event.ts";
