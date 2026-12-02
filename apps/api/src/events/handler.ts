@@ -2,7 +2,7 @@ import { EventStore } from "@watchpost/eventstore";
 import { describe } from "@watchpost/eventtypes";
 import type { Event } from "@watchpost/interfaces";
 import { Effect } from "effect";
-import { EventStoreUnavailable, eventsLimit } from "./api.ts";
+import { EventStoreUnavailable, eventsLimit, type RecentEventsArgs } from "./api.ts";
 
 const toSummary = (event: Event) => {
   const { title, location } = describe(event);
@@ -21,10 +21,7 @@ const toSummary = (event: Event) => {
 export const listRecentEvents = Effect.fn("api.listRecentEvents")(function* ({
   params,
   query,
-}: {
-  readonly params: { readonly projectId: string };
-  readonly query: { readonly limit?: number | undefined };
-}) {
+}: RecentEventsArgs) {
   const store = yield* EventStore;
   const events = yield* store.recent(params.projectId, query.limit ?? eventsLimit.default).pipe(
     Effect.mapError(

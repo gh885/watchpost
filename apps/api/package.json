@@ -12,6 +12,7 @@
     "@watchpost/eventstore": "workspace:*",
     "@watchpost/eventtypes": "workspace:*",
     "@watchpost/interfaces": "workspace:*",
+    "@watchpost/issues": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {
