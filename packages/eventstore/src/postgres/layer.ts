@@ -12,8 +12,8 @@ export const postgres = (options: {
     Effect.gen(function* () {
       const db = yield* PostgresDrizzle.makeWithDefaults();
 
-      const insert = Effect.fn("EventStore.insert")((event: ProjectEvent) =>
-        insertEvent(db, event),
+      const insert = Effect.fn("EventStore.insert")((event: ProjectEvent, issueId: string) =>
+        insertEvent(db, event, issueId),
       );
       const recent = Effect.fn("EventStore.recent")((projectId: string, limit: number) =>
         recentEvents(db, projectId, limit),

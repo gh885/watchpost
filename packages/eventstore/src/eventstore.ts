@@ -14,7 +14,7 @@ export class StoreError extends Schema.TaggedError<StoreError, { readonly brand:
 export class EventStore extends Context.Service<
   EventStore,
   {
-    readonly insert: (event: ProjectEvent) => Effect.Effect<void, StoreError>;
+    readonly insert: (event: ProjectEvent, issueId: string) => Effect.Effect<void, StoreError>;
     readonly recent: (
       projectId: string,
       limit: number,

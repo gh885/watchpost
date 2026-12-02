@@ -1,5 +1,7 @@
-import type { Event } from "@watchpost/interfaces";
+import { EventSchema, type Event } from "@watchpost/interfaces";
+import { Effect, Schema } from "effect";
 import { index, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
+import { StoreError } from "../eventstore.ts";
 
 export const events = pgTable(
   "events",
@@ -15,6 +17,7 @@ export const events = pgTable(
     environment: text("environment"),
     release: text("release"),
     traceId: text("trace_id"),
+    issueId: uuid("issue_id"),
     payload: jsonb("payload").$type<Event>().notNull(),
   },
   (table) => [
@@ -26,5 +29,17 @@ export const events = pgTable(
       table.receivedAt.desc(),
     ),
     index("events_trace_id_idx").on(table.traceId),
+    index("events_project_issue_received_at_idx").on(
+      table.projectId,
+      table.issueId,
+      table.receivedAt.desc(),
+    ),
   ],
 );
+
+const decodePayload = Schema.decodeUnknownEffect(EventSchema);
+
+export const decodeStoredEvent = (payload: unknown): Effect.Effect<Event, StoreError> =>
+  decodePayload(payload).pipe(
+    Effect.mapError((cause) => new StoreError({ code: "Corrupt", cause })),
+  );
