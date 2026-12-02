@@ -16,5 +16,6 @@
 - 目录按职责组织，目录名承担共享前缀；不建 `utils`、`errors`、`constants` 这类集合文件。
 - 不主动新增测试。
 - 沿用现有 Vite+ 工具链与 workspace 包边界。
-- Effect 约定见 `.agents/skills/effect-ts`。
+- 写 Effect 代码前先读完 `node_modules/effect/AGENTS.md`。
+- skill 由 pnpm 从依赖包装到 `.agents/skills`，仓库不自带 skill。
 - Fallow 只用 `fallow dead-code`。

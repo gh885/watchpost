@@ -10,13 +10,14 @@
     "test": "vp test",
     "dev": "vp run website#dev",
     "dev:relay": "vp run relay#dev",
+    "db:generate": "vp run eventstore#db:generate",
+    "db:migrate": "vp run eventstore#db:migrate",
     "prepare": "vp config && effect-tsgo patch --typescript --oxlint --tsrs"
   },
   "devDependencies": {
     "@effect/tsgo": "0.74.1",
     "@sentry/node": "catalog:",
     "@types/node": "catalog:",
-    "@watchpost/agent-skills": "workspace:*",
     "@watchpost/envelope": "workspace:*",
     "effect": "catalog:",
     "fallow": "catalog:",

@@ -1,3 +1,3 @@
 {
-  "ignoreDependencies": ["@effect/tsgo-*", "@watchpost/agent-skills", "effect"]
+  "ignoreDependencies": ["@effect/tsgo-*", "effect"]
 }

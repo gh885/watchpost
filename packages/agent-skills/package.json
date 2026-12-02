@@ -1,6 +1,0 @@
-{
-  "name": "@watchpost/agent-skills",
-  "version": "0.0.0",
-  "private": true,
-  "description": "存放项目自带的 agent skill，由 pnpm 链接到 .agents/skills。"
-}
