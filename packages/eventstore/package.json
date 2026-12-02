@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@watchpost/interfaces": "workspace:*",
+    "@watchpost/postgres": "workspace:*",
     "drizzle-orm": "catalog:",
     "effect": "catalog:"
   },

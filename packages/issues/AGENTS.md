@@ -8,3 +8,4 @@ Issue 的存储与生命周期规则。指纹怎么算不在这里（`grouping`�
 - 行与 Issue 之间的互转是 `schema.ts` 里一个 `decodeTo`，不另写映射函数；读回走解码，脏行（比如手工改成非法 `status`）是 `Corrupt`，不猜。
 - 不知道事件本体，不知道 HTTP；`events.issue_id` 由调用方带着写。
 - 与 `eventstore` 共用一个库，但迁移记录表分开（`__drizzle_migrations_issues`），两包各自生成与执行迁移。
+- 方法要求调用方提供 `Db`，实现里不自建连接：计数与 `events` 的插入必须落在同一事务里，否则事件写失败时计数已经加上去了。
