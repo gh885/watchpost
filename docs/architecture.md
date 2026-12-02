@@ -1,51 +1,41 @@
-# 架构规划
+# 架构
 
-Watchpost 使用 TypeScript、pnpm workspace 和 Effect 构建。Monorepo 以领域职责组织代码，应用负责编排和呈现，领域包承载核心模型与规则，基础设施适配器负责接入具体框架和存储。
+Monorepo 按 Sentry 的词汇组织：接入与领域模型在 `packages/`，进程与装配在 `apps/`。包边界按「谁依赖谁、谁能独立演替」划分，不按流程阶段划分。
 
-## 目标结构
-
-```text
-apps/
-  api/                 HTTP API 与 SDK 上报入口
-  worker/              异步事件处理与后台任务
-  web/                 产品管理界面
-
-packages/
-  relay/               接入边界：项目识别、鉴权、限流和数据转交
-  ingest/              Sentry Envelope 解析、校验与 item 分派
-  eventtypes/          内部事件模型、schema 与协议映射
-  processing/          事件规范化、上下文提取和处理 pipeline
-  grouping/            fingerprint 计算与事件归组
-  eventstore/          事件存取接口与查询能力
-  issues/              Issue 生命周期、状态转换与聚合规则
-  projects/            项目、DSN 与项目配置
-  quotas/              配额和限流策略
-  notifications/       通知规则与通知渠道
-  releases/            Release 信息及事件版本关联
-  database/            数据库连接、迁移和仓储适配器
-  shared/              经多个领域确实复用的通用能力
-```
-
-## 核心链路
+## 链路
 
 ```text
 Sentry SDK
-  → relay 接入与项目校验
-  → ingest 解析 Envelope 并分派 item
-  → eventtypes 映射为内部事件
-  → processing 规范化与提取上下文
-  → grouping 生成分组标识
-  → eventstore 持久化事件并更新 issues
-  → web / api 查询与处理 Issue
-  → notifications 通知，releases 关联修复版本
+  → apps/relay            鉴权、解压、请求体上限与响应
+  → packages/envelope     Envelope 解析并映射为内部 Event
+  → packages/eventstream  insert
+  → consumer              未建
+  → packages/eventstore   未建
 ```
 
-接入协议与内部事件模型分离；Issue 与单次 Event 分离。事件处理链路需要支持幂等和重试，避免重复投递造成重复计数或重复创建 Issue。
+## 现有包
 
-## 依赖原则
+| 包                      | 职责                                                          | Sentry 对应               |
+| ----------------------- | ------------------------------------------------------------- | ------------------------- |
+| `apps/relay`            | HTTP 入口：鉴权、请求体上限、状态码；把事件写入 `EventStream` | relay                     |
+| `apps/website`          | 项目主页                                                      | —                         |
+| `packages/envelope`     | Envelope wire format 解析；Envelope → Event 映射              | relay 的 `relay-envelope` |
+| `packages/interfaces`   | 内部 Event 的字段词汇表                                       | `sentry/interfaces`       |
+| `packages/eventstream`  | `EventStream.insert` 契约与 in-memory 实现                    | `sentry/eventstream`      |
+| `packages/agent-skills` | 仓库自带的 agent skill 文档                                   | —                         |
 
-- `apps/*` 依赖领域包并负责应用编排，不向领域包反向依赖。
-- `ingest`、`processing`、`grouping`、`issues` 等核心领域逻辑避免依赖具体 HTTP、队列或数据库驱动。
-- `database` 等基础设施适配器实现领域所需的存取接口；依赖在应用组合层注入。
-- 使用 Effect 表达应用服务中的依赖、错误、并发、重试与资源生命周期；可独立描述的领域规则和转换保持纯函数。
-- 以上为目标职责边界，不要求一次性创建所有包；按核心链路逐步落地，并保持清晰的输入输出契约。
+## 待建
+
+| 包                    | 触发条件                           | Sentry 对应         |
+| --------------------- | ---------------------------------- | ------------------- |
+| `packages/eventtypes` | 需要按事件类型提取 title、metadata | `sentry/eventtypes` |
+| `packages/ingest`     | 需要真正的 consumer：过滤、规范化  | `sentry/ingest`     |
+| `packages/eventstore` | 定下持久化方案                     | `sentry/eventstore` |
+| `packages/grouping`   | 需要 fingerprint 归组              | `sentry/grouping`   |
+| `apps/worker`         | consumer 需要独立进程              | —                   |
+
+## 约定
+
+- 依赖方向单向：`apps/*` → `packages/*`。领域包不 import 应用，也不 import HTTP、队列驱动或数据库。
+- wire format 与内部 Event 分离：`interfaces` 只描述内部事件，字段名沿用 Sentry；协议变更只影响 `envelope` 与 `relay`。
+- 错误分层：可预期失败用 `Schema.TaggedError`，状态码与用户可见文案只在 relay 的响应边界集中映射，领域包只给错误码；缺陷交给 `NodeRuntime.runMain`。
