@@ -9,7 +9,8 @@ Sentry SDK
   → apps/relay            鉴权、解压、请求体上限与响应
   → packages/envelope     Envelope 解析并映射为内部 Event
   → packages/eventstream  insert
-  → consumer              eventtypes 派生标题，eventstore 落库
+  → packages/ingest       归一化：路径、文本、帧与消息
+  → consumer              ingest 之后落库，标题用归一后的事件派生
   → packages/eventstore   PostgreSQL
 ```
 
@@ -26,6 +27,7 @@ Sentry SDK
 | `packages/interfaces`  | 内部 Event 的字段词汇表                                       | `sentry/interfaces`       |
 | `packages/eventstream` | `EventStream.insert` 契约与 in-memory 实现                    | `sentry/eventstream`      |
 | `packages/eventtypes`  | 按事件类型派生标题与位置，纯函数                              | `sentry/eventtypes`       |
+| `packages/ingest`      | 事件归一化，唯一改数据的地方                                  | `sentry/ingest`           |
 | `packages/eventstore`  | 事件落库与读取，`payload jsonb` 为唯一真相                    | `sentry/eventstore`       |
 
 ## 待建
