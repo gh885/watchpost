@@ -4,12 +4,13 @@ import { EventStream } from "@watchpost/eventstream";
 import { readSentryAuth } from "./auth.ts";
 import { readEnvelopeBody } from "./body.ts";
 import { readEvent } from "./payload.ts";
+import type { EnvelopeParams } from "./api.ts";
 
 export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
   params,
   request,
 }: {
-  readonly params: { readonly projectId: string };
+  readonly params: EnvelopeParams;
   readonly request: HttpServerRequest.HttpServerRequest;
 }) {
   yield* readSentryAuth(request);

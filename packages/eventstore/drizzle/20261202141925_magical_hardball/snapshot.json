@@ -1,0 +1,91 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "9e2e49cd-5986-438f-81f0-e3fa8f043785",
+  "prevIds": ["07504283-5f16-4359-bf33-23b15816504d"],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "events", "issue_id"],
+      "writes": [
+        "s|col|public.events.issue_id",
+        "n|col|public.events.issue_id",
+        "e|col|public.events.issue_id"
+      ],
+      "reads": ["n|tbl|public.events", "n|sch|public"]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "events", "events_project_issue_received_at_idx"],
+      "writes": [
+        "s|idx|public.events_project_issue_received_at_idx",
+        "n|idx|public.events_project_issue_received_at_idx",
+        "e|idx|public.events_project_issue_received_at_idx",
+        "n|rel|public.events_project_issue_received_at_idx"
+      ],
+      "reads": [
+        "n|tbl|public.events",
+        "n|sch|public",
+        "n|col|public.events.project_id",
+        "n|col|public.events.issue_id",
+        "n|col|public.events.received_at"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "events",
+        "name": "issue_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "events",
+        "name": "events_project_issue_received_at_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "project_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "issue_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "received_at",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

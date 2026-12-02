@@ -25,6 +25,7 @@ const payloadSchema = Schema.Struct({
   logentry: discardInvalid(messageSchema),
   exception: discardInvalid(exceptionSchema),
   contexts: discardInvalid(contextsSchema),
+  fingerprint: discardInvalid(Schema.Array(Schema.String)),
 });
 
 const decodeFields = Schema.decodeUnknownResult(payloadSchema);

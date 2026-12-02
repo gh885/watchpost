@@ -279,6 +279,9 @@ importers:
       '@watchpost/interfaces':
         specifier: workspace:*
         version: link:../../packages/interfaces
+      '@watchpost/issues':
+        specifier: workspace:*
+        version: link:../../packages/issues
       effect:
         specifier: 'catalog:'
         version: 4.1.7
@@ -310,12 +313,18 @@ importers:
       '@watchpost/eventtypes':
         specifier: workspace:*
         version: link:../../packages/eventtypes
+      '@watchpost/grouping':
+        specifier: workspace:*
+        version: link:../../packages/grouping
       '@watchpost/ingest':
         specifier: workspace:*
         version: link:../../packages/ingest
       '@watchpost/interfaces':
         specifier: workspace:*
         version: link:../../packages/interfaces
+      '@watchpost/issues':
+        specifier: workspace:*
+        version: link:../../packages/issues
       effect:
         specifier: 'catalog:'
         version: 4.1.7
@@ -415,6 +424,19 @@ importers:
         specifier: 'catalog:'
         version: 1.8.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(@vitest/ui@5.1.1)(typescript@7.0.2)
 
+  packages/grouping:
+    dependencies:
+      '@watchpost/interfaces':
+        specifier: workspace:*
+        version: link:../interfaces
+    devDependencies:
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.8.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(@vitest/ui@5.1.1)(typescript@7.0.2)
+
   packages/ingest:
     dependencies:
       '@watchpost/interfaces':
@@ -434,6 +456,34 @@ importers:
         specifier: 'catalog:'
         version: 4.1.7
     devDependencies:
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.8.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(@vitest/ui@5.1.1)(typescript@7.0.2)
+
+  packages/issues:
+    dependencies:
+      '@watchpost/eventtypes':
+        specifier: workspace:*
+        version: link:../eventtypes
+      '@watchpost/interfaces':
+        specifier: workspace:*
+        version: link:../interfaces
+      drizzle-orm:
+        specifier: 'catalog:'
+        version: 1.0.0-rc.6(@electric-sql/pglite@0.6.1)(@opentelemetry/api@1.10.0)(effect@4.1.7)
+      effect:
+        specifier: 'catalog:'
+        version: 4.1.7
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
+      drizzle-kit:
+        specifier: 'catalog:'
+        version: 1.0.0-rc.6(drizzle-orm@1.0.0-rc.6(@electric-sql/pglite@0.6.1)(@opentelemetry/api@1.10.0)(effect@4.1.7))
       typescript:
         specifier: 'catalog:'
         version: 7.0.2

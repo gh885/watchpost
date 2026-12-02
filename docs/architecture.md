@@ -9,25 +9,29 @@ Sentry SDK
   → apps/relay            鉴权、解压、请求体上限与响应
   → packages/envelope     Envelope 解析并映射为内部 Event
   → packages/eventstream  insert
-  → packages/ingest       归一化：路径、文本、帧与消息
-  → consumer              ingest 之后落库，标题用归一后的事件派生
-  → packages/eventstore   PostgreSQL
+  → consumer              按顺序调用下面四个
+      packages/ingest     归一化：路径、文本、帧与消息
+      packages/grouping   算 fingerprint
+      packages/issues     Issue 计数与状态
+      packages/eventstore 事件落库
 ```
 
-读路径：PostgreSQL → `apps/api`（`GET /api/:projectId/events`）→ 前端（未建）
+读路径：PostgreSQL → `apps/api`（issues / events）→ 前端（未建）
 
 ## 现有包
 
 | 包                     | 职责                                                          | Sentry 对应               |
 | ---------------------- | ------------------------------------------------------------- | ------------------------- |
 | `apps/relay`           | HTTP 入口：鉴权、请求体上限、状态码；把事件写入 `EventStream` | relay                     |
-| `apps/api`             | 读接口：最近事件，标题与位置在响应边界派生                    | —                         |
+| `apps/api`             | 读接口：Issue 列表与最近事件                                  | —                         |
 | `apps/website`         | 项目主页                                                      | —                         |
 | `packages/envelope`    | Envelope wire format 解析；Envelope → Event 映射              | relay 的 `relay-envelope` |
 | `packages/interfaces`  | 内部 Event 的字段词汇表                                       | `sentry/interfaces`       |
 | `packages/eventstream` | `EventStream.insert` 契约与 in-memory 实现                    | `sentry/eventstream`      |
 | `packages/eventtypes`  | 按事件类型派生标题与位置，纯函数                              | `sentry/eventtypes`       |
 | `packages/ingest`      | 事件归一化，唯一改数据的地方                                  | `sentry/ingest`           |
+| `packages/grouping`    | 算 Issue 的 fingerprint，纯函数                               | `sentry/grouping`         |
+| `packages/issues`      | Issue 聚合、状态与查询                                        | `sentry/issues`           |
 | `packages/eventstore`  | 事件落库与读取，`payload jsonb` 为唯一真相                    | `sentry/eventstore`       |
 
 ## 待建

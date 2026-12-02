@@ -11,8 +11,8 @@
     "dev": "vp run website#dev",
     "dev:relay": "vp run relay#dev",
     "dev:api": "vp run api#dev",
-    "db:generate": "vp run eventstore#db:generate",
-    "db:migrate": "vp run eventstore#db:migrate",
+    "db:generate": "vp run eventstore#db:generate && vp run issues#db:generate",
+    "db:migrate": "vp run eventstore#db:migrate && vp run issues#db:migrate",
     "prepare": "vp config && effect-tsgo patch --typescript --oxlint --tsrs"
   },
   "devDependencies": {

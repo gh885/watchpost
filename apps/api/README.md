@@ -1,6 +1,11 @@
 # api
 
-读接口：`GET /api/:projectId/events?limit=` 返回最近事件，`GET /health` 探活。
+读接口：
+
+- `GET /api/:projectId/issues?status=&limit=`：Issue 列表，按最后出现时间倒序
+- `PATCH /api/:projectId/issues/:issueId`，体 `{"status":"resolved"}`：改状态
+- `GET /api/:projectId/events?limit=`：最近事件
+- `GET /health`：探活
 
 环境变量：
 
@@ -8,4 +13,4 @@
 - `PORT`：监听端口，默认 `4401`。
 - `LOG_LEVEL`：默认 `Info`。
 
-状态：只有最近事件列表，标题与位置在响应里派生。没有分页、过滤、鉴权，也没有 Issue 概念。
+事件列表的标题与位置在响应里派生；Issue 上的标题是首次出现时落库的。没有分页、鉴权。

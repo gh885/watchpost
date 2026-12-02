@@ -3,18 +3,33 @@ import { desc, eq } from "drizzle-orm";
 import type * as PostgresDrizzle from "drizzle-orm/postgres/effect";
 import { Effect } from "effect";
 import { StoreError } from "../eventstore.ts";
-import { fromRow, toRow } from "./rows.ts";
-import { events } from "./schema.ts";
+import { decodeStoredEvent, events } from "./schema.ts";
 
 type Database = Effect.Success<ReturnType<typeof PostgresDrizzle.makeWithDefaults>>;
 
 const toUnavailable = (cause: unknown): StoreError =>
   new StoreError({ code: "Unavailable", cause });
 
-export const insertEvent = (db: Database, event: ProjectEvent): Effect.Effect<void, StoreError> =>
+export const insertEvent = (
+  db: Database,
+  event: ProjectEvent,
+  issueId: string,
+): Effect.Effect<void, StoreError> =>
   db
     .insert(events)
-    .values(toRow(event))
+    .values({
+      projectId: event.project_id,
+      eventId: event.event.event_id,
+      timestamp: new Date(event.event.timestamp * 1000),
+      type: event.event.type,
+      level: event.event.level ?? null,
+      platform: event.event.platform ?? null,
+      environment: event.event.environment ?? null,
+      release: event.event.release ?? null,
+      traceId: event.event.contexts?.trace?.trace_id ?? null,
+      issueId,
+      payload: event.event,
+    })
     .onConflictDoNothing()
     .pipe(Effect.asVoid, Effect.mapError(toUnavailable));
 
@@ -31,5 +46,5 @@ export const recentEvents = (
     .limit(limit)
     .pipe(
       Effect.mapError(toUnavailable),
-      Effect.flatMap((rows) => Effect.forEach(rows, fromRow)),
+      Effect.flatMap((rows) => Effect.forEach(rows, (row) => decodeStoredEvent(row.payload))),
     );
