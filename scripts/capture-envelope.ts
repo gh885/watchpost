@@ -5,19 +5,26 @@ import { dirname } from "node:path";
 import { fileURLToPath } from "node:url";
 import { gunzipSync } from "node:zlib";
 import * as Sentry from "@sentry/node";
+import { parseEnvelope, type Envelope } from "@watchpost/envelope";
+
+const host = "127.0.0.1";
+const port = Number(process.env.CAPTURE_PORT ?? 4567);
+const samplePath = fileURLToPath(new URL("../docs/samples/envelope-raw.txt", import.meta.url));
 
 type Captured = {
   method: string;
   url: string;
   headers: Record<string, string | string[] | undefined>;
   body: string;
+  envelope: Envelope;
   compressed: boolean;
   compressedBytes: number;
 };
 
-const host = "127.0.0.1";
-const port = Number(process.env.CAPTURE_PORT ?? 4567);
-const samplePath = fileURLToPath(new URL("../docs/samples/envelope-raw.txt", import.meta.url));
+const describeItems = (envelope: Envelope): string[] =>
+  envelope.items.map(({ header }) =>
+    header.length === undefined ? header.type : `${header.type}(${header.length}B)`,
+  );
 
 let resolveCapture: (captured: Captured) => void = () => {};
 const capture = new Promise<Captured>((resolve) => {
@@ -31,17 +38,25 @@ const server = createServer(async (request, response) => {
   }
   const raw = Buffer.concat(chunks);
   const compressed = request.headers["content-encoding"] === "gzip";
-  const body = (compressed ? gunzipSync(raw) : raw).toString("utf8");
-  const envelopeHeader = JSON.parse(body.split("\n")[0] ?? "{}") as { event_id?: string };
+  const bytes = compressed ? gunzipSync(raw) : raw;
+  const parsed = parseEnvelope(bytes);
+  if (!parsed.ok) {
+    response.writeHead(400, { "content-type": "application/json" });
+    response.end(JSON.stringify({ detail: parsed.error.code }));
+    return;
+  }
+  const envelope = parsed.value;
+  const body = bytes.toString("utf8");
 
   response.writeHead(200, { "content-type": "application/json" });
-  response.end(JSON.stringify({ id: envelopeHeader.event_id ?? randomUUID() }));
+  response.end(JSON.stringify({ id: envelope.header.event_id ?? randomUUID() }));
 
   resolveCapture({
     method: request.method ?? "POST",
     url: request.url ?? "/",
     headers: request.headers,
     body,
+    envelope,
     compressed,
     compressedBytes: raw.byteLength,
   });
@@ -97,46 +112,6 @@ console.log(
     `已写入 ${samplePath}`,
     `压缩: ${captured.compressed ? `gzip (${captured.compressedBytes} 字节)` : "无"}`,
     `解压后: ${captured.body.length} 字符`,
-    `items: ${describeItems(captured.body).join(", ")}`,
+    `items: ${describeItems(captured.envelope).join(", ")}`,
   ].join("\n"),
 );
-
-function describeItems(body: string): string[] {
-  const items: string[] = [];
-  let cursor = body.indexOf("\n");
-  if (cursor === -1) {
-    return items;
-  }
-  cursor += 1;
-
-  while (cursor < body.length) {
-    const headerEnd = body.indexOf("\n", cursor);
-    const headerLine = body.slice(cursor, headerEnd === -1 ? body.length : headerEnd);
-    if (headerLine.trim() === "") {
-      cursor = headerEnd === -1 ? body.length : headerEnd + 1;
-      continue;
-    }
-
-    const header = JSON.parse(headerLine) as { type?: string; length?: number };
-    const label = header.type ?? "(未声明)";
-    items.push(typeof header.length === "number" ? `${label}(${header.length}B)` : label);
-
-    if (headerEnd === -1) {
-      break;
-    }
-    cursor = headerEnd + 1;
-
-    if (typeof header.length === "number") {
-      cursor += header.length;
-      if (body[cursor] === "\n") {
-        cursor += 1;
-      }
-      continue;
-    }
-
-    const payloadEnd = body.indexOf("\n\n", cursor);
-    cursor = payloadEnd === -1 ? body.length : payloadEnd + 2;
-  }
-
-  return items;
-}

@@ -1,54 +1,58 @@
 # 接入协议
 
-遵循 Sentry 官方规范，本文只写 Watchpost 的取舍：
+规范见官方文档，本文只写 Watchpost 的实现范围与取舍：
 
 - Envelopes：<https://develop.sentry.dev/sdk/foundations/envelopes/>
 - Authentication：<https://develop.sentry.dev/sdk/foundations/transport/authentication/>
 - Rate Limiting：<https://develop.sentry.dev/sdk/foundations/transport/rate-limiting/>
 
-第一期只处理 `event` item，其余 item 丢弃并返回 200，避免 SDK 重试。
-
 ## 端点
 
-`POST /api/{project_id}/envelope/`
+`POST /api/{project_id}/envelope/` 是唯一上报入口，`GET /health` 用于探活，其余路径 404。
 
-- `content-type` 缺失或为 `text/plain`、`multipart/form-data`、`application/x-www-form-urlencoded` 时都按 Envelope 处理。
+- `content-type` 不参与判定。
 - 请求体流式读到结束，不依赖 `content-length`。
-- `/store/`、`/minidump/`、`/unreal/`、`/security/` 返回 404。
+- gzip 由中间件解压，解压后整包上限取 `MAX_BODY_BYTES`（默认 `1 MiB`），超限返回 413。
 
 ## 鉴权
 
-按 `X-Sentry-Auth` > 查询参数 > Envelope 头 `dsn` 的顺序取第一个可用来源。`sentry_version` 必须为 7；`sentry_key` 与路径中的 `project_id` 不匹配返回 401，全部缺失返回 403。
+`X-Sentry-Auth` 与查询参数合并后取 `sentry_key`，同名字段以请求头为准。`sentry_version` 可以省略，提供时必须为 `7`。
+
+- 缺 `sentry_key`：403
+- `sentry_version` 不是 `7`：400
+
+当前只检查鉴权字段是否存在及协议版本，空的 `sentry_key` 也会通过。未实现：非空 key 校验；Envelope 头 `dsn` 作为鉴权来源；`sentry_key` 与 `project_id` 的归属校验（需要项目存储）。
 
 ## 解析
 
-- 只认 `\n`，出现 `\r` 视为损坏。
-- item 有 `length` 时按字节数读取，其后必须是 `\n` 或结束；没有 `length` 时读到下一个 `\n`。隐式长度必须支持。
-- 未知 item 类型跳过且不破坏后续解析。
-- 接受 `content-encoding: gzip`，解压后再校验大小；不假设请求一定压缩。
-- 上限：解压后整包 200 MiB，单个 event item 1 MiB。
+- 以 `\n` 分帧；JSON 头部和隐式 JSON 载荷末尾的 `\r` 作为 JSON 空白接受，显式长度载荷后的分隔符必须为 `\n` 或结束。
+- 显式 `length` 与隐式长度都支持；item 载荷后必须是换行或结束。
+- 未知 item 仍按头部与长度规则解帧，事件映射时忽略；损坏的未知 item 同样会导致整包解析失败。
+- 头部的 `event_id`、`sent_at`、`dsn` 只保留字符串值，畸形字段丢弃。
+
+## 事件
+
+`event` item 映射为内部 Event，只保留 `event_id`、`timestamp`、`platform`、`level`、`type`，其余字段丢弃。
+
+只处理第一个 `event` item；其他 item 类型忽略。其载荷的 `type` 为 `error`、`default`、`transaction`、`generic` 时入流，缺省或 `default` 映射为 `error`，其他值返回 400。
+
+`event_id` 依次取载荷中的字符串、Envelope 头部中的字符串、新生成的无连字符 UUID。`timestamp` 无效或缺失时取当前时间（秒）；无效的 `level`、`platform` 丢弃。
+
+未实现：单个 item 的独立大小上限。
 
 ## 响应
 
-成功 `200`，体为 `{"id":"<event_id>"}`。错误用 `400`（结构损坏）、`401`/`403`（鉴权）、`413`（超限），体为 `{"detail":"<原因>"}`。
+成功 `200`，体为 `{"id":"<event_id>"}`，没有 event item 时为 `{"id":null}`。错误用 `400`（结构损坏或事件解不出）、`403`（缺鉴权）、`413`（超限），体为错误对象的编码结果 `{"_tag":"<错误类型>","detail":"<原因>"}`；`404` 与 `500` 为空体。
 
-第一期只输出限流响应头，不做配额判定：`429` + `Retry-After` + `X-Sentry-Rate-Limits`，格式见官方文档。
+未实现：`429` 与 `X-Sentry-Rate-Limits` 限流响应头。
 
 ## SDK 实测偏差
 
-`docs/samples/envelope-raw.txt` 是 `@sentry/node@11.21.0` 的真实请求（`vp run capture-envelope` 生成），作为解析器的回归输入。规范没有强制、但会直接影响实现的点：
+`docs/samples/envelope-raw.txt` 是 `@sentry/node@11.21.0` 的真实请求（`vp run capture-envelope` 生成），用于手动验证解析器。规范没有强制、但会影响实现的点：
 
 - 鉴权走查询参数，请求头没有 `content-type`、没有 `content-encoding`。
 - 只有一个 item，且不声明 `length`。
 - 10 KB 的事件也未压缩，chunked 传输。
-
-## 支持矩阵
-
-只解析 `event` item 中的 error 事件；其他 `event`、`session`、`client_report`、`attachment`、`transaction`、`check_in`、`profile`、`replay`、`statsd`、`metric_buckets` 均丢弃并返回 200。
-
-## 内部事件字段
-
-`eventtypes` 需覆盖 `event_id`、`timestamp`、`platform`、`level`、`logger`、`environment`、`release`、`dist`、`transaction`、`server_name`、`sdk`、`fingerprint`、`exception`、`message`、`logentry`、`tags`、`contexts`、`user`、`request`、`breadcrumbs`、`extra`、`modules`。未识别字段原样保留。
 
 ## 未验证
 
