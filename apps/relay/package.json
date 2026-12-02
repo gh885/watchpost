@@ -13,6 +13,7 @@
     "@watchpost/eventstore": "workspace:*",
     "@watchpost/eventstream": "workspace:*",
     "@watchpost/eventtypes": "workspace:*",
+    "@watchpost/ingest": "workspace:*",
     "@watchpost/interfaces": "workspace:*",
     "effect": "catalog:"
   },

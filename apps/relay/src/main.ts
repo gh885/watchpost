@@ -1,17 +1,19 @@
 import { createServer } from "node:http";
-import { ConfigProvider, Effect, Layer, References } from "effect";
+import { ConfigProvider, DateTime, Effect, Layer, Option, References } from "effect";
 import { HttpRouter } from "effect/http";
 import { SecureRandom } from "effect/crypto";
 import { NodeHttpServer, NodeRuntime } from "@effect/platform-node";
 import { EventStore, postgres } from "@watchpost/eventstore";
 import { EventStream } from "@watchpost/eventstream";
 import { describe } from "@watchpost/eventtypes";
+import { normalize } from "@watchpost/ingest";
 import { relayConfig } from "./config.ts";
 import { buildMiddleware } from "./http/middleware.ts";
 import { apiRoutes } from "./api.ts";
 
 const program = Effect.gen(function* () {
   const config = yield* relayConfig;
+  const projectRoot = Option.getOrUndefined(config.projectRoot);
 
   const streamLayer = Layer.unwrap(
     Effect.gen(function* () {
@@ -20,15 +22,17 @@ const program = Effect.gen(function* () {
       return EventStream.inMemory({
         capacity: config.eventQueueCapacity,
         consume: (event) =>
-          store.insert(event).pipe(
-            Effect.tap(() =>
-              Effect.logInfo("已保存事件", {
-                projectId: event.project_id,
-                eventId: event.event.event_id,
-                title: describe(event.event).title,
-              }),
-            ),
-          ),
+          Effect.gen(function* () {
+            const now = DateTime.toEpochMillis(yield* DateTime.now) / 1000;
+            const normalized = normalize(event, { now, projectRoot });
+
+            yield* store.insert(normalized);
+            yield* Effect.logInfo("已保存事件", {
+              projectId: normalized.project_id,
+              eventId: normalized.event.event_id,
+              title: describe(normalized.event).title,
+            });
+          }),
       });
     }),
   );

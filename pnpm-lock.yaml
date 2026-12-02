@@ -310,6 +310,9 @@ importers:
       '@watchpost/eventtypes':
         specifier: workspace:*
         version: link:../../packages/eventtypes
+      '@watchpost/ingest':
+        specifier: workspace:*
+        version: link:../../packages/ingest
       '@watchpost/interfaces':
         specifier: workspace:*
         version: link:../../packages/interfaces
@@ -400,6 +403,19 @@ importers:
         version: 1.8.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(@vitest/ui@5.1.1)(typescript@7.0.2)
 
   packages/eventtypes:
+    dependencies:
+      '@watchpost/interfaces':
+        specifier: workspace:*
+        version: link:../interfaces
+    devDependencies:
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.8.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(@vitest/ui@5.1.1)(typescript@7.0.2)
+
+  packages/ingest:
     dependencies:
       '@watchpost/interfaces':
         specifier: workspace:*

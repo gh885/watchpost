@@ -2,15 +2,13 @@ import type { Event, ExceptionValue, Frame } from "@watchpost/interfaces";
 import type { Descriptor, EventTypeHandler, Location } from "./handler.ts";
 import { formatTitle } from "./title.ts";
 
-const unknownFunction = "?";
-
 const toLocation = (frame: Frame): Location | undefined => {
   const filename = frame.filename ?? frame.abs_path;
   if (filename === undefined) return undefined;
 
   return {
     filename,
-    function: frame.function === unknownFunction ? undefined : frame.function,
+    function: frame.function,
     lineno: frame.lineno,
   };
 };
