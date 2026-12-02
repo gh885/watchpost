@@ -16,5 +16,3 @@ export type ParseFailure = {
   code: ParseErrorCode;
   offset: number;
 };
-
-export type ParseResult<T> = { ok: true; value: T } | { ok: false; error: ParseFailure };

@@ -32,13 +32,19 @@
 
 ## 事件
 
-`event` item 映射为内部 Event，只保留 `event_id`、`timestamp`、`platform`、`level`、`type`，其余字段丢弃。
+`event` item 映射为内部 Event，保留 `event_id`、`timestamp`、`type`、`level`、`platform`、`environment`、`release`、`message`、`exception`、`contexts.trace`，其余字段丢弃。
 
 只处理第一个 `event` item；其他 item 类型忽略。其载荷的 `type` 为 `error`、`default`、`transaction`、`generic` 时入流，缺省或 `default` 映射为 `error`，其他值返回 400。
 
-`event_id` 依次取载荷中的字符串、Envelope 头部中的字符串、新生成的无连字符 UUID。`timestamp` 无效或缺失时取当前时间（秒）；无效的 `level`、`platform` 丢弃。
+`event_id` 依次取载荷中的字符串、Envelope 头部中的字符串、新生成的无连字符 UUID。`timestamp` 无效或缺失时取当前时间（秒）；无效的 `level`、`platform`、`environment`、`release` 丢弃。
 
-未实现：单个 item 的独立大小上限。
+`exception.values[]` 只保留 `type`、`value`、`stacktrace.frames[]`，帧只留 `filename`、`abs_path`、`function`、`lineno`、`in_app`。缺 `filename` 与 `abs_path` 的帧、缺 `type` 与 `value` 的异常值整项丢弃；帧与异常值都空时整个字段丢弃。`mechanism`、`threads`、源码片段 `pre_context`/`context_line`/`post_context` 暂不保留。
+
+`message` 为字符串时存为 `formatted`；参数化消息（SDK 发 `logentry: {message, params}`）存为 `template`，不渲染。`message` 优先于 `logentry`。
+
+`contexts` 只留 `trace.trace_id`、`trace.span_id`。
+
+未实现：单个 item 的独立大小上限；`user`、`request`、`tags`、`transaction`、`breadcrumbs` 与 `contexts` 其余项。
 
 ## 响应
 

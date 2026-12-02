@@ -1,4 +1,4 @@
-import { Effect, Schema } from "effect";
+import { Effect, Result, Schema } from "effect";
 import type { HttpServerError, HttpServerRequest } from "effect/http";
 import { parseEnvelope, type Envelope, type ParseErrorCode } from "@watchpost/envelope";
 
@@ -67,8 +67,8 @@ export const readEnvelopeBody = Effect.fn("relay.readEnvelopeBody")(function* (
   );
 
   const parsed = parseEnvelope(new Uint8Array(bytes));
-  if (parsed.ok) return parsed.value;
+  if (Result.isSuccess(parsed)) return parsed.success;
 
-  yield* Effect.logInfo("Envelope 解析失败", parsed.error);
-  return yield* new InvalidEnvelope({ detail: parseErrorDetail[parsed.error.code] });
+  yield* Effect.logInfo("Envelope 解析失败", parsed.failure);
+  return yield* new InvalidEnvelope({ detail: parseErrorDetail[parsed.failure.code] });
 });

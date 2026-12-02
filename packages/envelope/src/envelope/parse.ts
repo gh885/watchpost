@@ -1,14 +1,13 @@
+import { Result } from "effect";
 import type { Envelope, EnvelopeItem } from "./envelope.ts";
-import type { ParseErrorCode, ParseResult } from "./failure.ts";
+import type { ParseErrorCode, ParseFailure } from "./failure.ts";
 import { decodeEnvelopeHeader, decodeItemHeader } from "./header.ts";
 import { decodeUtf8, parseJsonObject } from "../json.ts";
 
 const newline = 0x0a;
 
-const fail = (code: ParseErrorCode, offset: number): ParseResult<never> => ({
-  ok: false,
-  error: { code, offset },
-});
+const fail = (code: ParseErrorCode, offset: number): Result.Result<never, ParseFailure> =>
+  Result.fail({ code, offset });
 
 type JsonLine = {
   raw: Record<string, unknown>;
@@ -25,7 +24,7 @@ const readJsonLine = (
   body: Uint8Array,
   start: number,
   codes: JsonLineCodes,
-): ParseResult<JsonLine> => {
+): Result.Result<JsonLine, ParseFailure> => {
   const end = body.indexOf(newline, start);
   if (end === -1) return fail(codes.missingNewline, start);
 
@@ -35,7 +34,7 @@ const readJsonLine = (
   const raw = parseJsonObject(line);
   if (raw === undefined) return fail(codes.notJsonObject, start);
 
-  return { ok: true, value: { raw, end } };
+  return Result.succeed({ raw, end });
 };
 
 const envelopeHeaderCodes: JsonLineCodes = {
@@ -65,7 +64,7 @@ const readSizedPayload = (
   body: Uint8Array,
   start: number,
   length: number,
-): ParseResult<PayloadRead> => {
+): Result.Result<PayloadRead, ParseFailure> => {
   const end = start + length;
   if (end > body.byteLength) return fail("ItemLengthOverflow", start);
 
@@ -74,27 +73,27 @@ const readSizedPayload = (
     return fail("ItemPayloadMissingNewline", end);
   }
 
-  return {
-    ok: true,
-    value: { payload: body.subarray(start, end), cursor: terminator === newline ? end + 1 : end },
-  };
+  return Result.succeed({
+    payload: body.subarray(start, end),
+    cursor: terminator === newline ? end + 1 : end,
+  });
 };
 
-export const parseEnvelope = (body: Uint8Array): ParseResult<Envelope> => {
+export const parseEnvelope = (body: Uint8Array): Result.Result<Envelope, ParseFailure> => {
   const head = readJsonLine(body, 0, envelopeHeaderCodes);
-  if (!head.ok) return head;
+  if (Result.isFailure(head)) return Result.fail(head.failure);
 
   const items: EnvelopeItem[] = [];
-  let cursor = head.value.end + 1;
+  let cursor = head.success.end + 1;
 
   while (cursor < body.byteLength) {
     const line = readJsonLine(body, cursor, itemHeaderCodes);
-    if (!line.ok) return line;
+    if (Result.isFailure(line)) return Result.fail(line.failure);
 
-    const header = decodeItemHeader(line.value.raw);
+    const header = decodeItemHeader(line.success.raw);
     if (header === undefined) return fail("ItemHeaderInvalid", cursor);
 
-    const payloadStart = line.value.end + 1;
+    const payloadStart = line.success.end + 1;
 
     if (header.length === undefined) {
       const read = readLinePayload(body, payloadStart);
@@ -104,11 +103,11 @@ export const parseEnvelope = (body: Uint8Array): ParseResult<Envelope> => {
     }
 
     const read = readSizedPayload(body, payloadStart, header.length);
-    if (!read.ok) return read;
+    if (Result.isFailure(read)) return Result.fail(read.failure);
 
-    items.push({ header, payload: read.value.payload });
-    cursor = read.value.cursor;
+    items.push({ header, payload: read.success.payload });
+    cursor = read.success.cursor;
   }
 
-  return { ok: true, value: { header: decodeEnvelopeHeader(head.value.raw), items } };
+  return Result.succeed({ header: decodeEnvelopeHeader(head.success.raw), items });
 };

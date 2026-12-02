@@ -1,6 +1,9 @@
-import { Predicate } from "effect";
+import { Option, Schema } from "effect";
 
 const decoder = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true });
+const decodeObject = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown)),
+);
 
 export const decodeUtf8 = (bytes: Uint8Array): string | undefined => {
   try {
@@ -10,11 +13,5 @@ export const decodeUtf8 = (bytes: Uint8Array): string | undefined => {
   }
 };
 
-export const parseJsonObject = (line: string): Record<string, unknown> | undefined => {
-  try {
-    const parsed: unknown = JSON.parse(line);
-    return Predicate.isObject(parsed) ? parsed : undefined;
-  } catch {
-    return undefined;
-  }
-};
+export const parseJsonObject = (line: string): Record<string, unknown> | undefined =>
+  Option.getOrUndefined(decodeObject(line));

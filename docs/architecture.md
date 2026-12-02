@@ -9,7 +9,7 @@ Sentry SDK
   → apps/relay            鉴权、解压、请求体上限与响应
   → packages/envelope     Envelope 解析并映射为内部 Event
   → packages/eventstream  insert
-  → consumer              未建
+  → consumer              当前打印 eventtypes 派生的标题
   → packages/eventstore   未建
 ```
 
@@ -22,17 +22,17 @@ Sentry SDK
 | `packages/envelope`     | Envelope wire format 解析；Envelope → Event 映射              | relay 的 `relay-envelope` |
 | `packages/interfaces`   | 内部 Event 的字段词汇表                                       | `sentry/interfaces`       |
 | `packages/eventstream`  | `EventStream.insert` 契约与 in-memory 实现                    | `sentry/eventstream`      |
+| `packages/eventtypes`   | 按事件类型派生标题与位置，纯函数                              | `sentry/eventtypes`       |
 | `packages/agent-skills` | 仓库自带的 agent skill 文档                                   | —                         |
 
 ## 待建
 
-| 包                    | 触发条件                           | Sentry 对应         |
-| --------------------- | ---------------------------------- | ------------------- |
-| `packages/eventtypes` | 需要按事件类型提取 title、metadata | `sentry/eventtypes` |
-| `packages/ingest`     | 需要真正的 consumer：过滤、规范化  | `sentry/ingest`     |
-| `packages/eventstore` | 定下持久化方案                     | `sentry/eventstore` |
-| `packages/grouping`   | 需要 fingerprint 归组              | `sentry/grouping`   |
-| `apps/worker`         | consumer 需要独立进程              | —                   |
+| 包                    | 触发条件                          | Sentry 对应         |
+| --------------------- | --------------------------------- | ------------------- |
+| `packages/ingest`     | 需要真正的 consumer：过滤、规范化 | `sentry/ingest`     |
+| `packages/eventstore` | 定下持久化方案                    | `sentry/eventstore` |
+| `packages/grouping`   | 需要 fingerprint 归组             | `sentry/grouping`   |
+| `apps/worker`         | consumer 需要独立进程             | —                   |
 
 ## 约定
 

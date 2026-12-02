@@ -11,6 +11,7 @@
     "@effect/platform-node": "catalog:",
     "@watchpost/envelope": "workspace:*",
     "@watchpost/eventstream": "workspace:*",
+    "@watchpost/eventtypes": "workspace:*",
     "@watchpost/interfaces": "workspace:*",
     "effect": "catalog:"
   },

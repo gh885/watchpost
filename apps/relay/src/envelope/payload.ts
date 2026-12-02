@@ -1,4 +1,5 @@
 import { Effect, Option, Schema } from "effect";
+import type { SecureRandom } from "effect/crypto";
 import { decodeEvent, type PayloadErrorCode } from "@watchpost/envelope";
 import type { Event } from "@watchpost/interfaces";
 import type { Envelope } from "@watchpost/envelope";
@@ -21,7 +22,7 @@ export class UnreadablePayload extends Schema.TaggedError<
 
 export const readEvent = (
   envelope: Envelope,
-): Effect.Effect<Option.Option<Event>, UnreadablePayload> =>
+): Effect.Effect<Option.Option<Event>, UnreadablePayload, SecureRandom.SecureRandom> =>
   decodeEvent(envelope).pipe(
     Effect.mapError((error) => new UnreadablePayload({ detail: payloadErrorDetail[error.reason] })),
   );

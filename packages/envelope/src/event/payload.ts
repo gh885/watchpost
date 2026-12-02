@@ -1,8 +1,10 @@
-import { EventTypeSchema, LevelSchema, type Event, type EventType } from "@watchpost/interfaces";
-import { Option, Result, Schema } from "effect";
+import { EventTypeSchema, LevelSchema, type Event } from "@watchpost/interfaces";
+import { Result, Schema } from "effect";
 import { decodeUtf8, parseJsonObject } from "../json.ts";
-
-const protocolEventTypeSchema = Schema.Literals(["error", "default", "transaction", "generic"]);
+import { contextsSchema } from "./contexts.ts";
+import { exceptionSchema, normalizeException } from "./exception.ts";
+import { discardInvalid } from "../field.ts";
+import { messageSchema, normalizeMessage } from "./message.ts";
 
 export const PayloadErrorSchema = Schema.Literals(["MalformedPayload", "UnsupportedType"]);
 
@@ -11,23 +13,21 @@ export type PayloadErrorCode = typeof PayloadErrorSchema.Type;
 type EventFields = Omit<Event, "event_id" | "timestamp"> &
   Partial<Pick<Event, "event_id" | "timestamp">>;
 
-const decodeProtocolEventType = Schema.decodeUnknownOption(protocolEventTypeSchema);
-const decodeInternalEventType = Schema.decodeUnknownOption(EventTypeSchema);
-const decodeLevel = Schema.decodeUnknownOption(LevelSchema);
-const decodeEventId = Schema.decodeUnknownOption(Schema.String);
-const decodeTimestamp = Schema.decodeUnknownOption(Schema.Finite);
-const decodePlatform = Schema.decodeUnknownOption(Schema.String);
+const payloadSchema = Schema.Struct({
+  type: Schema.optional(Schema.Union([EventTypeSchema, Schema.Literal("default")])),
+  event_id: discardInvalid(Schema.String),
+  timestamp: discardInvalid(Schema.Finite),
+  level: discardInvalid(LevelSchema),
+  platform: discardInvalid(Schema.String),
+  environment: discardInvalid(Schema.String),
+  release: discardInvalid(Schema.String),
+  message: discardInvalid(Schema.Union([Schema.String, messageSchema])),
+  logentry: discardInvalid(messageSchema),
+  exception: discardInvalid(exceptionSchema),
+  contexts: discardInvalid(contextsSchema),
+});
 
-const decodeEventType = (value: unknown): EventType | undefined => {
-  const protocolType =
-    Option.getOrUndefined(decodeProtocolEventType(value)) ??
-    (value === undefined ? "default" : undefined);
-
-  if (protocolType === undefined) return undefined;
-  return protocolType === "default"
-    ? "error"
-    : Option.getOrUndefined(decodeInternalEventType(protocolType));
-};
+const decodeFields = Schema.decodeUnknownResult(payloadSchema);
 
 export const decodePayload = (
   payload: Uint8Array,
@@ -38,14 +38,14 @@ export const decodePayload = (
   const body = parseJsonObject(text);
   if (body === undefined) return Result.fail("MalformedPayload");
 
-  const type = decodeEventType(body.type);
-  if (type === undefined) return Result.fail("UnsupportedType");
+  const decoded = decodeFields(body);
+  if (Result.isFailure(decoded)) return Result.fail("UnsupportedType");
 
+  const { logentry, ...fields } = decoded.success;
   return Result.succeed({
-    type,
-    event_id: Option.getOrUndefined(decodeEventId(body.event_id)),
-    timestamp: Option.getOrUndefined(decodeTimestamp(body.timestamp)),
-    level: Option.getOrUndefined(decodeLevel(body.level)),
-    platform: Option.getOrUndefined(decodePlatform(body.platform)),
+    ...fields,
+    type: fields.type === undefined || fields.type === "default" ? "error" : fields.type,
+    message: normalizeMessage({ message: fields.message, logentry }),
+    exception: normalizeException(fields.exception),
   });
 };
