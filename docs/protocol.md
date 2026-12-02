@@ -32,7 +32,7 @@
 
 ## 事件
 
-`event` item 映射为内部 Event，保留 `event_id`、`timestamp`、`type`、`level`、`platform`、`environment`、`release`、`message`、`exception`、`contexts.trace`，其余字段丢弃。
+`event` item 映射为内部 Event，保留 `event_id`、`timestamp`、`type`、`level`、`platform`、`environment`、`release`、`message`、`exception`、`contexts.trace`、`fingerprint`，其余字段丢弃。
 
 只处理第一个 `event` item；其他 item 类型忽略。其载荷的 `type` 为 `error`、`default`、`transaction`、`generic` 时入流，缺省或 `default` 映射为 `error`，其他值返回 400。
 

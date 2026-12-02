@@ -22,6 +22,7 @@ export const EventSchema = Schema.Struct({
   message: Schema.optional(MessageSchema),
   exception: Schema.optional(ExceptionSchema),
   contexts: Schema.optional(ContextsSchema),
+  fingerprint: Schema.optional(Schema.Array(Schema.String)),
 });
 
 export type Event = typeof EventSchema.Type;
