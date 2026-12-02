@@ -11,4 +11,4 @@ Sentry SDK 上报入口：`POST /api/:projectId/envelope/`，探活端点：`GET
 - `EVENT_QUEUE_CAPACITY`：`EventStream` 内存队列容量，默认 `1024`，写满时上报请求阻塞。
 - `LOG_LEVEL`：`All`、`Fatal`、`Error`、`Warn`、`Info`、`Debug`、`Trace`、`None`，默认 `Info`。
 
-状态：读取鉴权字段并检查协议版本，解帧并映射事件后写入 `EventStream`；consumer 归一化后算 fingerprint、记 Issue、再落 `events`。key 与项目归属校验及限流尚未实现。
+状态：读取鉴权字段并检查协议版本，解帧并映射事件后写入 `EventStream`；consumer 归一化后算 fingerprint，在一个事务里记 Issue 与落 `events`（同一 `event_id` 重复上报时整笔回滚，不重复计数）。key 与项目归属校验及限流尚未实现。

@@ -1,17 +1,15 @@
 import type { Event, ProjectEvent } from "@watchpost/interfaces";
+import type { Queryable } from "@watchpost/postgres";
 import { desc, eq } from "drizzle-orm";
-import type * as PostgresDrizzle from "drizzle-orm/postgres/effect";
 import { Effect } from "effect";
 import { StoreError } from "../eventstore.ts";
 import { decodeStoredEvent, events } from "./schema.ts";
-
-type Database = Effect.Success<ReturnType<typeof PostgresDrizzle.makeWithDefaults>>;
 
 const toUnavailable = (cause: unknown): StoreError =>
   new StoreError({ code: "Unavailable", cause });
 
 export const insertEvent = (
-  db: Database,
+  db: Queryable,
   event: ProjectEvent,
   issueId: string,
 ): Effect.Effect<void, StoreError> =>
@@ -31,10 +29,18 @@ export const insertEvent = (
       payload: event.event,
     })
     .onConflictDoNothing()
-    .pipe(Effect.asVoid, Effect.mapError(toUnavailable));
+    .returning({ id: events.id })
+    .pipe(
+      Effect.mapError(toUnavailable),
+      Effect.flatMap((rows) =>
+        rows.length > 0
+          ? Effect.void
+          : Effect.fail(new StoreError({ code: "Duplicate", cause: event.event.event_id })),
+      ),
+    );
 
 export const recentEvents = (
-  db: Database,
+  db: Queryable,
   projectId: string,
   limit: number,
 ): Effect.Effect<ReadonlyArray<Event>, StoreError> =>

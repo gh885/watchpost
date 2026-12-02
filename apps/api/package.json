@@ -13,6 +13,7 @@
     "@watchpost/eventtypes": "workspace:*",
     "@watchpost/interfaces": "workspace:*",
     "@watchpost/issues": "workspace:*",
+    "@watchpost/postgres": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {

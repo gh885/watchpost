@@ -1,5 +1,5 @@
+import type { Queryable } from "@watchpost/postgres";
 import { and, desc, eq, sql } from "drizzle-orm";
-import type * as PostgresDrizzle from "drizzle-orm/postgres/effect";
 import { Effect } from "effect";
 import {
   IssueError,
@@ -10,14 +10,12 @@ import {
 } from "../issue-store.ts";
 import { decodeIssue, issues } from "./schema.ts";
 
-type Database = Effect.Success<ReturnType<typeof PostgresDrizzle.makeWithDefaults>>;
-
 const toUnavailable = (cause: unknown): IssueError =>
   new IssueError({ code: "Unavailable", cause });
 
 const toSeconds = (timestamp: number): Date => new Date(timestamp * 1000);
 
-export const recordIssue = (db: Database, input: RecordInput): Effect.Effect<string, IssueError> =>
+export const recordIssue = (db: Queryable, input: RecordInput): Effect.Effect<string, IssueError> =>
   db
     .insert(issues)
     .values({
@@ -49,7 +47,7 @@ export const recordIssue = (db: Database, input: RecordInput): Effect.Effect<str
     );
 
 export const listIssues = (
-  db: Database,
+  db: Queryable,
   projectId: string,
   options: ListOptions,
 ): Effect.Effect<ReadonlyArray<Issue>, IssueError> => {
@@ -71,7 +69,7 @@ export const listIssues = (
 };
 
 export const setIssueStatus = (
-  db: Database,
+  db: Queryable,
   projectId: string,
   issueId: string,
   status: IssueStatus,

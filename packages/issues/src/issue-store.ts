@@ -1,4 +1,5 @@
 import type { Location } from "@watchpost/eventtypes";
+import type { Db } from "@watchpost/postgres";
 import { EventTypeSchema, LevelSchema } from "@watchpost/interfaces";
 import { Context, type Effect, Schema } from "effect";
 
@@ -53,18 +54,19 @@ export type ListOptions = {
   readonly limit: number;
 };
 
+/** @effect-expect-leaking Db */
 export class IssueStore extends Context.Service<
   IssueStore,
   {
-    readonly record: (input: RecordInput) => Effect.Effect<string, IssueError>;
+    readonly record: (input: RecordInput) => Effect.Effect<string, IssueError, Db>;
     readonly list: (
       projectId: string,
       options: ListOptions,
-    ) => Effect.Effect<ReadonlyArray<Issue>, IssueError>;
+    ) => Effect.Effect<ReadonlyArray<Issue>, IssueError, Db>;
     readonly setStatus: (
       projectId: string,
       issueId: string,
       status: IssueStatus,
-    ) => Effect.Effect<Issue, IssueError>;
+    ) => Effect.Effect<Issue, IssueError, Db>;
   }
 >()("watchpost/issues/IssueStore") {}
