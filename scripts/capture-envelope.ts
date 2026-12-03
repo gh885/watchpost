@@ -1,56 +1,56 @@
-import { createServer } from "node:http";
-import { mkdir, writeFile } from "node:fs/promises";
-import { randomUUID } from "node:crypto";
-import { dirname } from "node:path";
-import { fileURLToPath } from "node:url";
-import { gunzipSync } from "node:zlib";
-import * as Sentry from "@sentry/node";
-import { Result } from "effect";
-import { parseEnvelope, type Envelope } from "@watchpost/envelope";
+import { createServer } from "node:http"
+import { mkdir, writeFile } from "node:fs/promises"
+import { randomUUID } from "node:crypto"
+import { dirname } from "node:path"
+import { fileURLToPath } from "node:url"
+import { gunzipSync } from "node:zlib"
+import * as Sentry from "@sentry/node"
+import { Result } from "effect"
+import { parseEnvelope, type Envelope } from "@watchpost/envelope"
 
-const host = "127.0.0.1";
-const port = Number(process.env.CAPTURE_PORT ?? 4567);
-const samplePath = fileURLToPath(new URL("../docs/samples/envelope-raw.txt", import.meta.url));
+const host = "127.0.0.1"
+const port = Number(process.env.CAPTURE_PORT ?? 4567)
+const samplePath = fileURLToPath(new URL("../docs/samples/envelope-raw.txt", import.meta.url))
 
 type Captured = {
-  method: string;
-  url: string;
-  headers: Record<string, string | string[] | undefined>;
-  body: string;
-  envelope: Envelope;
-  compressed: boolean;
-  compressedBytes: number;
-};
+  method: string
+  url: string
+  headers: Record<string, string | string[] | undefined>
+  body: string
+  envelope: Envelope
+  compressed: boolean
+  compressedBytes: number
+}
 
 const describeItems = (envelope: Envelope): string[] =>
   envelope.items.map(({ header }) =>
     header.length === undefined ? header.type : `${header.type}(${header.length}B)`,
-  );
+  )
 
-let resolveCapture: (captured: Captured) => void = () => {};
+let resolveCapture: (captured: Captured) => void = () => {}
 const capture = new Promise<Captured>((resolve) => {
-  resolveCapture = resolve;
-});
+  resolveCapture = resolve
+})
 
 const server = createServer(async (request, response) => {
-  const chunks: Buffer[] = [];
+  const chunks: Buffer[] = []
   for await (const chunk of request) {
-    chunks.push(chunk as Buffer);
+    chunks.push(chunk as Buffer)
   }
-  const raw = Buffer.concat(chunks);
-  const compressed = request.headers["content-encoding"] === "gzip";
-  const bytes = compressed ? gunzipSync(raw) : raw;
-  const parsed = parseEnvelope(bytes);
+  const raw = Buffer.concat(chunks)
+  const compressed = request.headers["content-encoding"] === "gzip"
+  const bytes = compressed ? gunzipSync(raw) : raw
+  const parsed = parseEnvelope(bytes)
   if (Result.isFailure(parsed)) {
-    response.writeHead(400, { "content-type": "application/json" });
-    response.end(JSON.stringify({ detail: parsed.failure.code }));
-    return;
+    response.writeHead(400, { "content-type": "application/json" })
+    response.end(JSON.stringify({ detail: parsed.failure.code }))
+    return
   }
-  const envelope = parsed.success;
-  const body = bytes.toString("utf8");
+  const envelope = parsed.success
+  const body = bytes.toString("utf8")
 
-  response.writeHead(200, { "content-type": "application/json" });
-  response.end(JSON.stringify({ id: envelope.header.event_id ?? randomUUID() }));
+  response.writeHead(200, { "content-type": "application/json" })
+  response.end(JSON.stringify({ id: envelope.header.event_id ?? randomUUID() }))
 
   resolveCapture({
     method: request.method ?? "POST",
@@ -60,10 +60,10 @@ const server = createServer(async (request, response) => {
     envelope,
     compressed,
     compressedBytes: raw.byteLength,
-  });
-});
+  })
+})
 
-await new Promise<void>((resolve) => server.listen(port, host, resolve));
+await new Promise<void>((resolve) => server.listen(port, host, resolve))
 
 Sentry.init({
   dsn: `http://publickey@${host}:${port}/1`,
@@ -71,42 +71,42 @@ Sentry.init({
   serverName: "watchpost-capture",
   tracesSampleRate: 0,
   integrations: (defaults) => defaults.filter((integration) => integration.name !== "Context"),
-});
-Sentry.setUser({ id: "4f2a1d", username: "demo" });
-Sentry.setTag("capture.source", "capture-envelope.ts");
+})
+Sentry.setUser({ id: "4f2a1d", username: "demo" })
+Sentry.setTag("capture.source", "capture-envelope.ts")
 Sentry.addBreadcrumb({
   category: "capture",
   level: "info",
   message: "生成协议采集样本",
-});
+})
 Sentry.captureException(
   new Error("Watchpost 协议采集样本", { cause: new Error("底层原因：连接数据库失败") }),
-);
+)
 
-const flushed = await Sentry.flush(5000);
+const flushed = await Sentry.flush(5000)
 if (!flushed) {
-  console.error("SDK 未在超时时间内完成上报");
+  console.error("SDK 未在超时时间内完成上报")
 }
 
 const captured = await Promise.race([
   capture,
   new Promise<null>((resolve) => setTimeout(() => resolve(null), 5000)),
-]);
+])
 
-server.close();
+server.close()
 
 if (!captured) {
-  throw new Error("未在超时时间内收到 Envelope 请求");
+  throw new Error("未在超时时间内收到 Envelope 请求")
 }
 
 const headerLines = Object.entries(captured.headers)
   .filter(([, value]) => value !== undefined)
-  .map(([name, value]) => `${name}: ${Array.isArray(value) ? value.join(", ") : value}`);
+  .map(([name, value]) => `${name}: ${Array.isArray(value) ? value.join(", ") : value}`)
 
-const sample = [`${captured.method} ${captured.url}`, ...headerLines, "", captured.body].join("\n");
+const sample = [`${captured.method} ${captured.url}`, ...headerLines, "", captured.body].join("\n")
 
-await mkdir(dirname(samplePath), { recursive: true });
-await writeFile(samplePath, `${sample.endsWith("\n") ? sample : `${sample}\n`}`, "utf8");
+await mkdir(dirname(samplePath), { recursive: true })
+await writeFile(samplePath, `${sample.endsWith("\n") ? sample : `${sample}\n`}`, "utf8")
 
 console.log(
   [
@@ -115,4 +115,4 @@ console.log(
     `解压后: ${captured.body.length} 字符`,
     `items: ${describeItems(captured.envelope).join(", ")}`,
   ].join("\n"),
-);
+)

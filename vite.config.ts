@@ -1,11 +1,13 @@
-import { recommended } from "@effect/tsgo/oxlint-presets";
-import { defineConfig } from "vite-plus";
+import { recommended } from "@effect/tsgo/oxlint-presets"
+import { defineConfig } from "vite-plus"
 
 export default defineConfig({
   staged: {
     "*": "vp check --fix",
   },
-  fmt: {},
+  fmt: {
+    semi: false,
+  },
   lint: {
     extends: [recommended],
     jsPlugins: [{ name: "vite-plus", specifier: "vite-plus/oxlint-plugin" }],
@@ -21,4 +23,4 @@ export default defineConfig({
   test: {
     passWithNoTests: true,
   },
-});
+})

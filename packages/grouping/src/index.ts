@@ -1,1 +1,1 @@
-export { fingerprint } from "./fingerprint.ts";
+export { fingerprint } from "./fingerprint.ts"

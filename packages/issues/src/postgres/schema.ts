@@ -1,5 +1,5 @@
-import { EventTypeSchema, LevelSchema } from "@watchpost/interfaces";
-import { Effect, Schema, SchemaGetter } from "effect";
+import { EventTypeSchema, LevelSchema } from "@watchpost/interfaces"
+import { Effect, Schema, SchemaGetter } from "effect"
 import {
   index,
   integer,
@@ -9,15 +9,15 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
-} from "drizzle-orm/pg-core";
-import type { Location } from "@watchpost/eventtypes";
+} from "drizzle-orm/pg-core"
+import type { Location } from "@watchpost/eventtypes"
 import {
   IssueError,
   IssueSchema,
   IssueStatusSchema,
   LocationSchema,
   type Issue,
-} from "../issue-store.ts";
+} from "../issue-store.ts"
 
 export const issues = pgTable(
   "issues",
@@ -43,7 +43,7 @@ export const issues = pgTable(
       table.lastSeen.desc(),
     ),
   ],
-);
+)
 
 const IssueRowSchema = Schema.Struct({
   id: Schema.String.check(Schema.isUUID()),
@@ -57,11 +57,11 @@ const IssueRowSchema = Schema.Struct({
   count: Schema.Int,
   firstSeen: Schema.Date,
   lastSeen: Schema.Date,
-});
+})
 
-type IssueRow = typeof IssueRowSchema.Type;
+type IssueRow = typeof IssueRowSchema.Type
 
-const toSeconds = (date: Date): number => date.getTime() / 1000;
+const toSeconds = (date: Date): number => date.getTime() / 1000
 
 const IssueCodec = IssueRowSchema.pipe(
   Schema.decodeTo(IssueSchema, {
@@ -92,9 +92,9 @@ const IssueCodec = IssueRowSchema.pipe(
       lastSeen: new Date(issue.last_seen * 1000),
     })),
   }),
-);
+)
 
-const decodeRow = Schema.decodeUnknownEffect(IssueCodec);
+const decodeRow = Schema.decodeUnknownEffect(IssueCodec)
 
 export const decodeIssue = (row: unknown): Effect.Effect<Issue, IssueError> =>
-  decodeRow(row).pipe(Effect.mapError((cause) => new IssueError({ code: "Corrupt", cause })));
+  decodeRow(row).pipe(Effect.mapError((cause) => new IssueError({ code: "Corrupt", cause })))

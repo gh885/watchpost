@@ -1,9 +1,9 @@
-import { IssueSchema, IssueStatusSchema } from "@watchpost/issues";
-import { Schema } from "effect";
-import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
+import { IssueSchema, IssueStatusSchema } from "@watchpost/issues"
+import { Schema } from "effect"
+import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 
-const defaultLimit = 50;
-const maxLimit = 200;
+const defaultLimit = 50
+const maxLimit = 200
 
 export class IssueStoreUnavailable extends Schema.TaggedError<
   IssueStoreUnavailable,
@@ -15,23 +15,23 @@ export class IssueNotFound extends Schema.TaggedError<
   { readonly brand: unique symbol }
 >()("IssueNotFound", { detail: Schema.String }, { httpApiStatus: 404 }) {}
 
-const collectionParams = Schema.Struct({ projectId: Schema.String });
-const issueParams = Schema.Struct({ projectId: Schema.String, issueId: Schema.String });
+const collectionParams = Schema.Struct({ projectId: Schema.String })
+const issueParams = Schema.Struct({ projectId: Schema.String, issueId: Schema.String })
 const listQuery = Schema.Struct({
   status: Schema.optional(IssueStatusSchema),
   limit: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: maxLimit }))),
-});
-const statusPayload = Schema.Struct({ status: IssueStatusSchema });
+})
+const statusPayload = Schema.Struct({ status: IssueStatusSchema })
 
 export type ListIssuesArgs = {
-  readonly params: typeof collectionParams.Type;
-  readonly query: typeof listQuery.Type;
-};
+  readonly params: typeof collectionParams.Type
+  readonly query: typeof listQuery.Type
+}
 
 export type SetIssueStatusArgs = {
-  readonly params: typeof issueParams.Type;
-  readonly payload: typeof statusPayload.Type;
-};
+  readonly params: typeof issueParams.Type
+  readonly payload: typeof statusPayload.Type
+}
 
 export const issuesGroup = HttpApiGroup.make("issues")
   .add(
@@ -49,9 +49,9 @@ export const issuesGroup = HttpApiGroup.make("issues")
       success: IssueSchema,
       error: [IssueStoreUnavailable, IssueNotFound],
     }),
-  );
+  )
 
 export const issuesLimit = {
   default: defaultLimit,
   max: maxLimit,
-};
+}

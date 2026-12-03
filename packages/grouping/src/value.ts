@@ -1,6 +1,6 @@
-import { clean } from "./text.ts";
+import { clean } from "./text.ts"
 
-const valueLimit = 200;
+const valueLimit = 200
 
 const placeholders: ReadonlyArray<readonly [RegExp, string]> = [
   [/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/giu, "<uuid>"],
@@ -9,7 +9,7 @@ const placeholders: ReadonlyArray<readonly [RegExp, string]> = [
   [/\b0x[0-9a-f]+\b/giu, "<hex>"],
   [/\b[0-9a-f]{8,}\b/giu, "<hex>"],
   [/\b\d+(?:\.\d+)?\b/gu, "<num>"],
-];
+]
 
 export const normalizeValue = (text: string): string =>
   clean(
@@ -18,4 +18,4 @@ export const normalizeValue = (text: string): string =>
       text,
     ),
     valueLimit,
-  );
+  )

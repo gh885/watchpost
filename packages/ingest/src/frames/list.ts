@@ -1,7 +1,7 @@
-import type { Frame } from "@watchpost/interfaces";
-import { hasLocation, normalizeFrame } from "./frame.ts";
+import type { Frame } from "@watchpost/interfaces"
+import { hasLocation, normalizeFrame } from "./frame.ts"
 
-const maxFrames = 100;
+const maxFrames = 100
 
 export const normalizeFrames = (
   frames: ReadonlyArray<Frame>,
@@ -10,4 +10,4 @@ export const normalizeFrames = (
   frames
     .slice(-maxFrames)
     .map((frame) => normalizeFrame(frame, projectRoot))
-    .filter(hasLocation);
+    .filter(hasLocation)

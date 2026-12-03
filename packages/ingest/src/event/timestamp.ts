@@ -1,4 +1,4 @@
-const maxFutureSeconds = 60;
+const maxFutureSeconds = 60
 
 export const clampTimestamp = (timestamp: number, now: number): number =>
-  timestamp > now + maxFutureSeconds ? now : timestamp;
+  timestamp > now + maxFutureSeconds ? now : timestamp
