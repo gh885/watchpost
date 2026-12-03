@@ -8,11 +8,11 @@ export const parseErrorCodes = [
   "ItemHeaderInvalid",
   "ItemLengthOverflow",
   "ItemPayloadMissingNewline",
-] as const;
+] as const
 
-export type ParseErrorCode = (typeof parseErrorCodes)[number];
+export type ParseErrorCode = (typeof parseErrorCodes)[number]
 
 export type ParseFailure = {
-  code: ParseErrorCode;
-  offset: number;
-};
+  code: ParseErrorCode
+  offset: number
+}

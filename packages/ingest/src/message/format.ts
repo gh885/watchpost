@@ -1,24 +1,24 @@
-const placeholder = /%([%sdifjoO])/gu;
+const placeholder = /%([%sdifjoO])/gu
 
 const renderValue = (kind: string, value: unknown): string =>
-  kind === "j" ? (JSON.stringify(value) ?? String(value)) : String(value);
+  kind === "j" ? (JSON.stringify(value) ?? String(value)) : String(value)
 
 export const format = (template: string, params: ReadonlyArray<unknown>): string | undefined => {
-  let cursor = 0;
-  let missing = false;
+  let cursor = 0
+  let missing = false
 
   const text = template.replaceAll(placeholder, (match, kind: string) => {
-    if (kind === "%") return "%";
+    if (kind === "%") return "%"
 
     if (cursor >= params.length) {
-      missing = true;
-      return match;
+      missing = true
+      return match
     }
 
-    const value = params[cursor];
-    cursor += 1;
-    return renderValue(kind, value);
-  });
+    const value = params[cursor]
+    cursor += 1
+    return renderValue(kind, value)
+  })
 
-  return missing ? undefined : text;
-};
+  return missing ? undefined : text
+}

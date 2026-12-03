@@ -1,1 +1,1 @@
-export { Database, Db, live, type Connection, type Queryable } from "./client.ts";
+export { Database, Db, live, type Connection, type Queryable } from "./client.ts"

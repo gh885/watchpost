@@ -1,0 +1,51 @@
+import { definePreview } from "@storybook/react-vite"
+import { useLayoutEffect } from "react"
+
+import { TooltipProvider } from "../src/components/ui/tooltip.tsx"
+import "../src/index.css"
+
+type Scheme = "light" | "dark"
+
+const preview = definePreview({
+  addons: [],
+  decorators: [
+    (Story, context) => {
+      const scheme = (context.globals.scheme as Scheme | undefined) ?? "light"
+
+      useLayoutEffect(() => {
+        document.documentElement.dataset.colorScheme = scheme
+      }, [scheme])
+
+      return (
+        <TooltipProvider delay={200}>
+          <div className="min-h-36 bg-background p-6 text-foreground">
+            <Story />
+          </div>
+        </TooltipProvider>
+      )
+    },
+  ],
+  globalTypes: {
+    scheme: {
+      description: "配色方案",
+      toolbar: {
+        title: "配色",
+        icon: "contrast",
+        items: [
+          { value: "light", title: "浅色" },
+          { value: "dark", title: "深色" },
+        ],
+        dynamicTitle: true,
+      },
+    },
+  },
+  initialGlobals: {
+    scheme: "light",
+  },
+  parameters: {
+    controls: { expanded: true },
+    layout: "fullscreen",
+  },
+})
+
+export default preview

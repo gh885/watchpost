@@ -1,1 +1,1 @@
-export { EventStream } from "./event-stream.ts";
+export { EventStream } from "./event-stream.ts"

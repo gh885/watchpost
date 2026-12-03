@@ -1,11 +1,11 @@
-import { EventStore } from "@watchpost/eventstore";
-import { describe } from "@watchpost/eventtypes";
-import type { Event } from "@watchpost/interfaces";
-import { Effect } from "effect";
-import { EventStoreUnavailable, eventsLimit, type RecentEventsArgs } from "./api.ts";
+import { EventStore } from "@watchpost/eventstore"
+import { describe } from "@watchpost/eventtypes"
+import type { Event } from "@watchpost/interfaces"
+import { Effect } from "effect"
+import { EventStoreUnavailable, eventsLimit, type RecentEventsArgs } from "./api.ts"
 
 const toSummary = (event: Event) => {
-  const { title, location } = describe(event);
+  const { title, location } = describe(event)
 
   return {
     event_id: event.event_id,
@@ -15,14 +15,14 @@ const toSummary = (event: Event) => {
     timestamp: event.timestamp,
     title,
     location,
-  };
-};
+  }
+}
 
 export const listRecentEvents = Effect.fn("api.listRecentEvents")(function* ({
   params,
   query,
 }: RecentEventsArgs) {
-  const store = yield* EventStore;
+  const store = yield* EventStore
   const events = yield* store.recent(params.projectId, query.limit ?? eventsLimit.default).pipe(
     Effect.mapError(
       (error) =>
@@ -30,7 +30,7 @@ export const listRecentEvents = Effect.fn("api.listRecentEvents")(function* ({
           detail: error.code === "Corrupt" ? "存储的事件无法解码" : "事件存储不可用",
         }),
     ),
-  );
+  )
 
-  return { events: events.map(toSummary) };
-});
+  return { events: events.map(toSummary) }
+})

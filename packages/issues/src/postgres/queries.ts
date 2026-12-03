@@ -1,19 +1,18 @@
-import type { Queryable } from "@watchpost/postgres";
-import { and, desc, eq, sql } from "drizzle-orm";
-import { Effect } from "effect";
+import type { Queryable } from "@watchpost/postgres"
+import { and, desc, eq, sql } from "drizzle-orm"
+import { Effect } from "effect"
 import {
   IssueError,
   type Issue,
   type IssueStatus,
   type ListOptions,
   type RecordInput,
-} from "../issue-store.ts";
-import { decodeIssue, issues } from "./schema.ts";
+} from "../issue-store.ts"
+import { decodeIssue, issues } from "./schema.ts"
 
-const toUnavailable = (cause: unknown): IssueError =>
-  new IssueError({ code: "Unavailable", cause });
+const toUnavailable = (cause: unknown): IssueError => new IssueError({ code: "Unavailable", cause })
 
-const toSeconds = (timestamp: number): Date => new Date(timestamp * 1000);
+const toSeconds = (timestamp: number): Date => new Date(timestamp * 1000)
 
 export const recordIssue = (db: Queryable, input: RecordInput): Effect.Effect<string, IssueError> =>
   db
@@ -44,7 +43,7 @@ export const recordIssue = (db: Queryable, input: RecordInput): Effect.Effect<st
           ? Effect.fail(new IssueError({ code: "Unavailable", cause: "Issue 写入没有返回行" }))
           : Effect.succeed(rows[0].id),
       ),
-    );
+    )
 
 export const listIssues = (
   db: Queryable,
@@ -54,7 +53,7 @@ export const listIssues = (
   const filter =
     options.status === undefined
       ? eq(issues.projectId, projectId)
-      : and(eq(issues.projectId, projectId), eq(issues.status, options.status));
+      : and(eq(issues.projectId, projectId), eq(issues.status, options.status))
 
   return db
     .select()
@@ -65,8 +64,8 @@ export const listIssues = (
     .pipe(
       Effect.mapError(toUnavailable),
       Effect.flatMap((rows) => Effect.forEach(rows, decodeIssue)),
-    );
-};
+    )
+}
 
 export const setIssueStatus = (
   db: Queryable,
@@ -86,4 +85,4 @@ export const setIssueStatus = (
           ? Effect.fail(new IssueError({ code: "NotFound", cause: issueId }))
           : decodeIssue(rows[0]),
       ),
-    );
+    )

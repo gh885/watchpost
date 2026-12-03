@@ -1,12 +1,11 @@
-import type { Event, ProjectEvent } from "@watchpost/interfaces";
-import type { Queryable } from "@watchpost/postgres";
-import { desc, eq } from "drizzle-orm";
-import { Effect } from "effect";
-import { StoreError } from "../eventstore.ts";
-import { decodeStoredEvent, events } from "./schema.ts";
+import type { Event, ProjectEvent } from "@watchpost/interfaces"
+import type { Queryable } from "@watchpost/postgres"
+import { desc, eq } from "drizzle-orm"
+import { Effect } from "effect"
+import { StoreError } from "../eventstore.ts"
+import { decodeStoredEvent, events } from "./schema.ts"
 
-const toUnavailable = (cause: unknown): StoreError =>
-  new StoreError({ code: "Unavailable", cause });
+const toUnavailable = (cause: unknown): StoreError => new StoreError({ code: "Unavailable", cause })
 
 export const insertEvent = (
   db: Queryable,
@@ -37,7 +36,7 @@ export const insertEvent = (
           ? Effect.void
           : Effect.fail(new StoreError({ code: "Duplicate", cause: event.event.event_id })),
       ),
-    );
+    )
 
 export const recentEvents = (
   db: Queryable,
@@ -53,4 +52,4 @@ export const recentEvents = (
     .pipe(
       Effect.mapError(toUnavailable),
       Effect.flatMap((rows) => Effect.forEach(rows, (row) => decodeStoredEvent(row.payload))),
-    );
+    )

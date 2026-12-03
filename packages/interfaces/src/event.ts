@@ -1,15 +1,15 @@
-import { Schema } from "effect";
-import { ContextsSchema } from "./contexts.ts";
-import { ExceptionSchema } from "./exception.ts";
-import { MessageSchema } from "./message.ts";
+import { Schema } from "effect"
+import { ContextsSchema } from "./contexts.ts"
+import { ExceptionSchema } from "./exception.ts"
+import { MessageSchema } from "./message.ts"
 
-export const LevelSchema = Schema.Literals(["fatal", "error", "warning", "info", "debug"]);
+export const LevelSchema = Schema.Literals(["fatal", "error", "warning", "info", "debug"])
 
-export type Level = typeof LevelSchema.Type;
+export type Level = typeof LevelSchema.Type
 
-export const EventTypeSchema = Schema.Literals(["error", "transaction", "generic"]);
+export const EventTypeSchema = Schema.Literals(["error", "transaction", "generic"])
 
-export type EventType = typeof EventTypeSchema.Type;
+export type EventType = typeof EventTypeSchema.Type
 
 export const EventSchema = Schema.Struct({
   type: EventTypeSchema,
@@ -23,6 +23,6 @@ export const EventSchema = Schema.Struct({
   exception: Schema.optional(ExceptionSchema),
   contexts: Schema.optional(ContextsSchema),
   fingerprint: Schema.optional(Schema.Array(Schema.String)),
-});
+})
 
-export type Event = typeof EventSchema.Type;
+export type Event = typeof EventSchema.Type
