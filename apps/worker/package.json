@@ -1,0 +1,26 @@
+{
+  "name": "worker",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "node --watch src/main.ts",
+    "start": "node src/main.ts"
+  },
+  "dependencies": {
+    "@effect/platform-node": "catalog:",
+    "@watchpost/config": "workspace:*",
+    "@watchpost/event-manager": "workspace:*",
+    "@watchpost/eventstore": "workspace:*",
+    "@watchpost/ingest": "workspace:*",
+    "@watchpost/interfaces": "workspace:*",
+    "@watchpost/issues": "workspace:*",
+    "@watchpost/postgres": "workspace:*",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}

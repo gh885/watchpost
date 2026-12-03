@@ -1,4 +1,7 @@
-# apps/relay
+# relay
 
-入口只做协议适配与装配：不在 handler 里加工事件，归组、合并、落库属于 consumer。
-错误即响应：错误类是 `Schema.TaggedError` 加 `httpApiStatus` 标注，文案在抛出点，不另设映射层。envelope 端点用 `handleRaw` 读原始请求体，`content-type` 不参与判定。
+入口只做协议适配、授权与持久接收，不执行归组或业务存储。envelope 端点使用 handleRaw，忽略 content-type。
+
+错误用 `@watchpost/api` 的 RFC 9457 problem 类：`type` 表达类别，`detail` 只在本应用填，`context` 携带协议细节（如解码 code 与 offset）。
+
+上报契约留在应用内：SDK 端点没有 TS 消费方，不建契约包，也不挂 `/docs`。

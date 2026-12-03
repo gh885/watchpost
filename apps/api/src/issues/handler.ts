@@ -1,49 +1,45 @@
-import { IssueStore } from "@watchpost/issues";
-import { Effect } from "effect";
-import {
-  IssueNotFound,
-  IssueStoreUnavailable,
-  issuesLimit,
-  type ListIssuesArgs,
-  type SetIssueStatusArgs,
-} from "./api.ts";
+import { asProblems, toProblem } from "@watchpost/api"
+import { CurrentActor, CurrentProject } from "@watchpost/api"
+import type { GetIssueArgs, ListIssuesArgs, SetIssueStatusArgs } from "@watchpost/api"
+import { IssueStore } from "@watchpost/issues"
+import { Database } from "@watchpost/postgres"
+import { Effect } from "effect"
+import { PageSize } from "../pagination.ts"
 
-const toUnavailable = (code: "Unavailable" | "Corrupt" = "Unavailable") =>
-  new IssueStoreUnavailable({
-    detail: code === "Corrupt" ? "存储的 Issue 无法解码" : "Issue 存储不可用",
-  });
-
-export const listIssues = Effect.fn("api.listIssues")(function* ({
-  params,
-  query,
-}: ListIssuesArgs) {
-  const store = yield* IssueStore;
+export const listIssues = Effect.fn("api.listIssues")(function* ({ query }: ListIssuesArgs) {
+  const projectId = yield* CurrentProject
+  const store = yield* IssueStore
+  const pageSize = yield* PageSize
   const issues = yield* store
-    .list(params.projectId, {
+    .list(projectId, {
       status: query.status,
-      limit: query.limit ?? issuesLimit.default,
+      cursor: query.cursor,
+      limit: query.limit ?? pageSize,
     })
-    .pipe(
-      Effect.mapError((error) =>
-        toUnavailable(error.code === "Corrupt" ? "Corrupt" : "Unavailable"),
-      ),
-    );
+    .pipe(asProblems)
+  return { issues: issues.items, nextCursor: issues.nextCursor }
+})
 
-  return { issues };
-});
+export const getIssue = Effect.fn("api.getIssue")(function* ({ params }: GetIssueArgs) {
+  const store = yield* IssueStore
+  return yield* store.get(yield* CurrentProject, params.issueId).pipe(asProblems)
+})
 
 export const setIssueStatus = Effect.fn("api.setIssueStatus")(function* ({
   params,
   payload,
 }: SetIssueStatusArgs) {
-  const store = yield* IssueStore;
-  const issue = yield* store
-    .setStatus(params.projectId, params.issueId, payload.status)
+  const projectId = yield* CurrentProject
+  const store = yield* IssueStore
+  const database = yield* Database
+  const actorId = yield* CurrentActor
+  return yield* database
+    .transaction(
+      store.setStatus(projectId, params.issueId, payload.status, actorId).pipe(asProblems),
+    )
     .pipe(
-      Effect.mapError((error) =>
-        error.code === "NotFound" ? new IssueNotFound({ detail: "Issue 不存在" }) : toUnavailable(),
+      Effect.catchTag("SqlError", (error) =>
+        Effect.fail(toProblem({ code: "SqlError", context: { reason: error.reason._tag } })),
       ),
-    );
-
-  return issue;
-});
+    )
+})

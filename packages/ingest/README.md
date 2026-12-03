@@ -1,5 +1,5 @@
-# @watchpost/ingest
+# ingest
 
-事件归一化。边界与取舍见 [AGENTS.md](AGENTS.md)。
+`IngestQueue` 提供持久接收、租约、确认与失败调度；PostgreSQL Layer 从 `@watchpost/ingest/postgres` 导入。
 
-入口 `normalize(event, { now, projectRoot })`，返回新事件，不改入参。
+`@watchpost/ingest/normalize` 导出纯归一化函数。任务保留接收时间和项目配置，当前没有自动清理或人工重放命令。

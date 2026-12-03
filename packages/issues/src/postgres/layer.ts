@@ -1,33 +1,22 @@
-import { Db } from "@watchpost/postgres";
-import { Effect, Layer } from "effect";
-import {
-  IssueStore,
-  type IssueStatus,
-  type ListOptions,
-  type RecordInput,
-} from "../issue-store.ts";
-import { listIssues, recordIssue, setIssueStatus } from "./queries.ts";
+import { Db } from "@watchpost/postgres"
+import { Effect, Layer } from "effect"
+import { IssueStore } from "../issue-store.ts"
+import { getIssue, listIssues, recordIssue, setIssueStatus } from "./queries.ts"
 
-export const postgres: Layer.Layer<IssueStore> = Layer.effect(
+export const postgres = Layer.succeed(
   IssueStore,
-  Effect.succeed(
-    IssueStore.of({
-      record: Effect.fn("IssueStore.record")(function* (input: RecordInput) {
-        const db = yield* Db;
-        return yield* recordIssue(db, input);
-      }),
-      list: Effect.fn("IssueStore.list")(function* (projectId: string, options: ListOptions) {
-        const db = yield* Db;
-        return yield* listIssues(db, projectId, options);
-      }),
-      setStatus: Effect.fn("IssueStore.setStatus")(function* (
-        projectId: string,
-        issueId: string,
-        status: IssueStatus,
-      ) {
-        const db = yield* Db;
-        return yield* setIssueStatus(db, projectId, issueId, status);
-      }),
+  IssueStore.of({
+    record: Effect.fn("IssueStore.record")(function* (input) {
+      return yield* recordIssue(yield* Db, input)
     }),
-  ),
-);
+    list: Effect.fn("IssueStore.list")(function* (projectId, options) {
+      return yield* listIssues(yield* Db, projectId, options)
+    }),
+    get: Effect.fn("IssueStore.get")(function* (projectId, issueId) {
+      return yield* getIssue(yield* Db, projectId, issueId)
+    }),
+    setStatus: Effect.fn("IssueStore.setStatus")(function* (projectId, issueId, status, actorId) {
+      return yield* setIssueStatus(yield* Db, projectId, issueId, status, actorId)
+    }),
+  }),
+)

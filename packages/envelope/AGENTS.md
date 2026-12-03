@@ -1,6 +1,7 @@
-# packages/envelope
+# envelope
 
-坏字段只丢该字段，不带坏整个事件；没有 `event` item 返回 `Option.none()`，解不出来抛 `UnreadableEvent`。
-帧同时缺少 `filename` 和 `abs_path`、异常值同时缺少 `type` 和 `value` 时整项丢弃，因为这样的项既不能归组也不能展示。
-协议字段在 Schema 边界校验，非法可选字段丢弃；数组只丢非法项，保留其余有效项。
-解析失败只给 `code` 与 `offset`，用户可见文案只在 relay。
+非法可选字段只丢该字段，数组只丢非法项；event_id 非法则拒绝事件。缺路径的帧、缺 type/value 的异常值没有消费价值，整项丢弃。
+
+协议容错与映射属于这里，归一化属于 ingest。解析失败只提供 code/offset，用户文案留在 relay。
+
+载荷 schema 由 `EventSchema.fields` 派生：新字段默认可容忍、非法即丢弃；需要严格或改名的字段必须显式覆盖。解帧是字节操作，不用 Schema。

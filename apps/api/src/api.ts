@@ -1,25 +1,26 @@
-import { Effect, Layer } from "effect";
-import { HttpApi, HttpApiBuilder } from "effect/http-api";
-import { eventsGroup } from "./events/api.ts";
-import { listRecentEvents } from "./events/handler.ts";
-import { healthGroup } from "./health.ts";
-import { issuesGroup } from "./issues/api.ts";
-import { listIssues, setIssueStatus } from "./issues/handler.ts";
-
-const api = HttpApi.make("api").add(healthGroup).add(eventsGroup).add(issuesGroup);
+import { api } from "@watchpost/api"
+import { Effect, Layer } from "effect"
+import { HttpApiBuilder, HttpApiMiddleware, HttpApiSwagger } from "effect/http-api"
+import { getEvent, listEvents } from "./events/handler.ts"
+import { getIssue, listIssues, setIssueStatus } from "./issues/handler.ts"
 
 const healthHandlers = HttpApiBuilder.group(api, "health", (handlers) =>
   handlers.handle("health", () => Effect.succeed({ ok: true })),
-);
+)
 
 const eventsHandlers = HttpApiBuilder.group(api, "events", (handlers) =>
-  handlers.handle("recentEvents", listRecentEvents),
-);
+  handlers.handle("listEvents", listEvents).handle("getEvent", getEvent),
+)
 
 const issuesHandlers = HttpApiBuilder.group(api, "issues", (handlers) =>
-  handlers.handle("listIssues", listIssues).handle("setIssueStatus", setIssueStatus),
-);
+  handlers
+    .handle("listIssues", listIssues)
+    .handle("getIssue", getIssue)
+    .handle("setIssueStatus", setIssueStatus),
+)
 
 export const apiRoutes = HttpApiBuilder.layer(api).pipe(
   Layer.provide([healthHandlers, eventsHandlers, issuesHandlers]),
-);
+  Layer.provide(HttpApiMiddleware.layerProblemDetails({ includeDetails: true })),
+  Layer.provide(HttpApiSwagger.layer(api)),
+)

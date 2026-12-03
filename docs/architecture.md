@@ -1,51 +1,49 @@
 # 架构
 
-Monorepo 按 Sentry 的词汇组织：接入与领域模型在 `packages/`，进程与装配在 `apps/`。包边界按「谁依赖谁、谁能独立演替」划分，不按流程阶段划分。
+单 PostgreSQL 部署，包按领域职责划分，应用负责协议与进程装配。
 
-## 链路
+## 事件链路
 
 ```text
-Sentry SDK
-  → apps/relay            鉴权、解压、请求体上限与响应
-  → packages/envelope     Envelope 解析并映射为内部 Event
-  → packages/eventstream  insert
-  → consumer              一个事务里调用下面几个
-      packages/ingest     归一化：路径、文本、帧与消息
-      packages/grouping   算 fingerprint
-      packages/issues     Issue 计数与状态
-      packages/eventstore 事件落库
-      packages/postgres   连接与事务
+SDK → relay → envelope → ingest inbox（提交后响应）
+                                  ↓
+                                worker
+                                  ↓
+                           EventManager.save
+                            ├─ ingest/normalize
+                            ├─ eventtypes.describe
+                            ├─ grouping.getGrouping → SHA-256
+                            └─ 事务：issues + eventstore + inbox 确认
 ```
 
-读路径：PostgreSQL → `apps/api`（issues / events）→ 前端（未建）
+worker 使用 Effect scoped fibers、租约与有限重试；未完成任务在租约到期后可重新领取。重复事件在业务事务回滚后确认，不重复计数。接收时间与项目配置在入口固化，重试不替换。
 
-## 现有包
+## 包边界
 
-| 包                     | 职责                                                          | Sentry 对应               |
-| ---------------------- | ------------------------------------------------------------- | ------------------------- |
-| `apps/relay`           | HTTP 入口：鉴权、请求体上限、状态码；把事件写入 `EventStream` | relay                     |
-| `apps/api`             | 读接口：Issue 列表与最近事件                                  | —                         |
-| `apps/website`         | 项目主页                                                      | —                         |
-| `packages/envelope`    | Envelope wire format 解析；Envelope → Event 映射              | relay 的 `relay-envelope` |
-| `packages/interfaces`  | 内部 Event 的字段词汇表                                       | `sentry/interfaces`       |
-| `packages/eventstream` | `EventStream.insert` 契约与 in-memory 实现                    | `sentry/eventstream`      |
-| `packages/eventtypes`  | 按事件类型派生标题与位置，纯函数                              | `sentry/eventtypes`       |
-| `packages/ingest`      | 事件归一化，唯一改数据的地方                                  | `sentry/ingest`           |
-| `packages/grouping`    | 算 Issue 的 fingerprint，纯函数                               | `sentry/grouping`         |
-| `packages/issues`      | Issue 聚合、状态与查询                                        | `sentry/issues`           |
-| `packages/postgres`    | 唯一的连接持有者与事务边界                                    | —                         |
-| `packages/eventstore`  | 事件落库与读取，`payload jsonb` 为唯一真相                    | `sentry/eventstore`       |
+| 包            | 职责                                      |
+| ------------- | ----------------------------------------- |
+| interfaces    | 事件与共享值模型、Schema                  |
+| config        | 跨应用一致的环境字段与 secret 读取约定    |
+| envelope      | Envelope 解帧与协议字段映射               |
+| projects      | 项目凭据、启停状态与处理配置              |
+| ingest        | 持久接收、租约与纯归一化                  |
+| event-manager | 处理编排、事务与重复事件结果              |
+| grouping      | 版本化归组组件；不访问数据库              |
+| eventtypes    | 标题与位置派生                            |
+| api           | HTTP 契约、错误状态与授权中间件           |
+| issues        | GroupHash 到 Issue 的映射、聚合与状态审计 |
+| eventstore    | 归一事件、处理依据与查询投影              |
+| postgres      | 连接与事务作用域 Db                       |
+| ui            | 组件与预览工作台                          |
 
-## 待建
+应用依赖包，包不依赖应用。归一化、归组和描述是纯函数；PostgreSQL 适配器共用连接，跨领域事务由 EventManager 持有。
 
-| 包                  | 触发条件                          | Sentry 对应       |
-| ------------------- | --------------------------------- | ----------------- |
-| `packages/ingest`   | 需要真正的 consumer：过滤、规范化 | `sentry/ingest`   |
-| `packages/grouping` | 需要 fingerprint 归组             | `sentry/grouping` |
-| `apps/worker`       | consumer 需要独立进程             | —                 |
+## 查询与授权
 
-## 约定
+`apps/api` 通过 Effect HTTP API 中间件提供已授权项目与操作者。采集 key 仅授权上报，管理 token 仅授权所属项目。
 
-- 依赖方向单向：`apps/*` → `packages/*`。领域包不 import 应用，也不 import HTTP、队列驱动或数据库；`eventstore` 是唯一例外，它就是持久化边界。
-- wire format 与内部 Event 分离：`interfaces` 只描述内部事件，字段名沿用 Sentry；协议变更只影响 `envelope` 与 `relay`。
-- 错误分层：可预期失败用 `Schema.TaggedError`，状态码与用户可见文案只在 relay 的响应边界集中映射，领域包只给错误码；缺陷交给 `NodeRuntime.runMain`。
+事件列表读取摘要投影，详情读取 JSONB 与归组依据。分页按时间和唯一 ID 倒序；Issue 的 last_seen 会变化，跨页查询不提供快照保证。状态修改与审计记录同事务。
+
+## 当前边界
+
+尚无用户/组织、Silo、限流、脱敏、保留清理、自动回归与正式监控控制台。通知和外部集成落地时，需以事务 Outbox 可靠发布，不在事件事务内发起外部请求。

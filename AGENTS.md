@@ -16,6 +16,15 @@
 - 目录按职责组织，目录名承担共享前缀；不建 `utils`、`errors`、`constants` 这类集合文件。
 - 不主动新增测试。
 - 沿用现有 Vite+ 工具链与 workspace 包边界。
+- 不可变数据字面量用 `SCREAMING_SNAKE_CASE`；Schema、类、服务、函数与 Config 字段不改大小写。
 - 写 Effect 代码前先读完 `node_modules/effect/AGENTS.md`。
 - skill 由 pnpm 从依赖包装到 `.agents/skills`，仓库不自带 skill。
 - Fallow 只用 `fallow dead-code`。
+
+## 配置分层
+
+- 永不变、跨环境一致 → 模块内常量；改变数据语义的阈值（归一化上限、协议版本）不降级为配置。
+- 随部署变化 → `@watchpost/config` 与各应用 `config.ts`。
+- 随业务变化 → 项目数据与 `configRevision` 快照，不进环境变量。
+- 敏感信息 → `Redacted`；secret 优先 `*_FILE` 或外部提供者，只在使用处取值。
+- 运行时开关 → 项目配置行；不用全局环境变量当开关。

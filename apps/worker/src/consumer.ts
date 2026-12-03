@@ -1,0 +1,96 @@
+import { EventManager } from "@watchpost/event-manager"
+import { IngestQueue, type Delivery } from "@watchpost/ingest"
+import { FailureCodeSchema, FailureSchema, type Failure, isTransient } from "@watchpost/interfaces"
+import { Cause, Duration, Effect, Layer, Metric, Option, Schedule, Schema } from "effect"
+
+const taggedFailureShape = Schema.Struct({ _tag: FailureCodeSchema })
+const DEFECT_FAILURE: Failure = { code: "Defect" }
+
+const failureOf = (error: unknown): Failure => {
+  const failure = Schema.decodeUnknownOption(FailureSchema)(error)
+  if (Option.isSome(failure)) return failure.value
+  const tagged = Schema.decodeUnknownOption(taggedFailureShape)(error)
+  return Option.isSome(tagged) ? { code: tagged.value._tag } : DEFECT_FAILURE
+}
+
+const LEASE_TIMEOUT_RATIO = 0.8
+
+export const consumer = (options: {
+  readonly concurrency: number
+  readonly leaseSeconds: number
+  readonly maxAttempts: number
+  readonly pollMilliseconds: number
+  readonly retryBackoffCapSeconds: number
+}) =>
+  Layer.effectDiscard(
+    Effect.gen(function* () {
+      const queue = yield* IngestQueue
+      const manager = yield* EventManager
+      const outcomes = Metric.frequency("ingest.processing.outcomes")
+
+      const process = Effect.fn("ingest.processEvent")(function* (delivery: Delivery) {
+        const result = yield* manager.save(delivery.payload.event, {
+          receivedAt: delivery.payload.receivedAt,
+          configRevision: delivery.payload.configRevision,
+          projectRoot: delivery.payload.projectRoot,
+          complete: queue.complete(delivery),
+        })
+        yield* Metric.update(outcomes, result.kind)
+        yield* Effect.logDebug("事件处理完成", result)
+      })
+
+      const poll = Effect.fn("ingest.consume")(function* () {
+        const delivery = yield* queue.claim(options.leaseSeconds)
+        if (delivery === undefined) {
+          yield* Effect.sleep(Duration.millis(options.pollMilliseconds))
+          return
+        }
+        if (delivery.attempts > options.maxAttempts) {
+          yield* queue.fail(delivery, {
+            failure: { code: "Defect", context: { reason: "AttemptsExhausted" } },
+            retryAfter: undefined,
+          })
+          yield* Metric.update(outcomes, "exhausted")
+          return
+        }
+        yield* process(delivery).pipe(
+          Effect.timeout(Duration.seconds(options.leaseSeconds * LEASE_TIMEOUT_RATIO)),
+          Effect.catchCause((cause) =>
+            Effect.gen(function* () {
+              if (Cause.hasInterrupts(cause)) return yield* Effect.failCause(cause)
+              const failure = Option.match(Cause.findErrorOption(cause), {
+                onNone: () => DEFECT_FAILURE,
+                onSome: failureOf,
+              })
+              const retryable = isTransient(failure.code)
+              yield* Effect.logError(
+                "事件处理失败",
+                { deliveryId: delivery.id, attempts: delivery.attempts, failure },
+                cause,
+              )
+              yield* Metric.update(outcomes, retryable ? "retry" : "failed")
+              yield* queue.fail(delivery, {
+                failure,
+                retryAfter:
+                  !retryable || delivery.attempts >= options.maxAttempts
+                    ? undefined
+                    : Math.min(options.retryBackoffCapSeconds, 2 ** delivery.attempts),
+              })
+            }),
+          ),
+        )
+      })
+
+      const loop = poll().pipe(
+        Effect.catchCauseIf(
+          (cause) => !Cause.hasInterrupts(cause),
+          (cause) =>
+            Effect.logError("消费循环失败", cause).pipe(Effect.andThen(Effect.sleep("1 second"))),
+        ),
+        Effect.repeat(Schedule.forever),
+      )
+      yield* Effect.forEach(Array.from({ length: options.concurrency }), () =>
+        Effect.forkScoped(loop),
+      )
+    }),
+  )

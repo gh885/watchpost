@@ -1,12 +1,8 @@
-## Summary
+## 改动
 
-<!-- What changed and why? -->
+说明问题、改动与结果。
 
-## Validation
+## 验证
 
-- [ ] `vp run ready`
-
-## Checklist
-
-- [ ] I have reviewed my changes.
-- [ ] Documentation is updated if needed.
+- [ ] 已审查改动并更新相关文档
+- [ ] `vp run ready` 通过

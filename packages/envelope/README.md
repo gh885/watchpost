@@ -1,5 +1,5 @@
-# @watchpost/envelope
+# envelope
 
-Sentry Envelope 的解帧与事件映射。`parseEnvelope` 返回 `Result<Envelope, ParseFailure>`；`decodeEvent` 返回 Effect，缺省事件 ID 通过 `effect/crypto` 的 `SecureRandom` 服务生成，应用入口提供 `SecureRandom.layerWebCrypto`。
+`parseEnvelope` 返回解帧 Result；`decodeEvent` 返回 Effect Option，无 event item 时为 none，缺失 ID 由 SecureRandom 生成。
 
-写法约束见 [AGENTS.md](AGENTS.md)，协议本身见 [docs/protocol.md](../../docs/protocol.md)。
+格式与字段范围见 [接入协议](../../docs/protocol.md)。

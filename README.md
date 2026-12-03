@@ -1,33 +1,41 @@
 # Watchpost
 
-Watchpost 是一个使用 TypeScript 构建、兼容 Sentry SDK 上报协议的轻量级错误监控服务，目标是覆盖事件采集、归组、Issue 处理与修复验证的核心闭环。
+基于 TypeScript 和 Effect 的轻量级错误监控服务，支持 Sentry SDK 错误事件接入、归组与 Issue 管理。当前没有正式监控控制台。
 
-## 开发
+## 本地运行
+
+需要 Node.js 22.18+ 和 PostgreSQL。开发使用新建数据库，当前迁移不包含旧数据回填。
 
 ```bash
 vp install
-vp run dev               # 启动 website
-vp run dev:relay         # 启动上报入口
-vp run dev:api           # 启动读接口
-vp run db:migrate        # 执行数据库迁移
-vp run ready             # 检查、死代码分析、测试并构建
-vp run capture-envelope  # 用真实 SDK 采集一份 Envelope 样本
-```
-
-relay 需要 PostgreSQL。本地起库：
-
-```bash
 docker run -d --name watchpost-db -p 5432:5432 \
   -e POSTGRES_USER=watchpost -e POSTGRES_PASSWORD=watchpost -e POSTGRES_DB=watchpost \
   postgres:17
-vp run db:migrate
 export DATABASE_URL=postgres://watchpost:watchpost@localhost:5432/watchpost
+vp run db:migrate
+vp run projects#provision 1
+```
+
+创建命令输出 `publicKey` 和管理 `token`。SDK DSN 为 `http://<publicKey>@localhost:4400/1`，API 使用 `Authorization: Bearer <token>`。
+
+在三个终端分别设置 `DATABASE_URL` 并启动：
+
+```bash
 vp run dev:relay
+vp run dev:worker
 vp run dev:api
 ```
 
-上报协议的边界见 [docs/protocol.md](docs/protocol.md)，包布局与链路见 [docs/architecture.md](docs/architecture.md)。
+以上环境变量写法适用于 Bash；PowerShell 使用 `$env:DATABASE_URL = "连接串"`。relay 只接收任务，事件处理需要 worker。
 
-## 贡献流程
+## 开发命令
 
-采用 GitHub Flow：从 `main` 创建功能分支，完成改动并通过检查后提交 PR；评审通过后合并回 `main`。分支和 PR 可使用清晰、简短的英文描述，例如 `feat/event-ingestion`。
+| 命令                                       | 用途                                     |
+| ------------------------------------------ | ---------------------------------------- |
+| `vp run dev`                               | 官网占位页                               |
+| `vp run dev:ui` / `vp run dev:stories`     | 组件预览 / Storybook                     |
+| `vp run db:generate` / `vp run db:migrate` | 生成 / 执行迁移                          |
+| `vp run capture-envelope`                  | 采集真实 SDK 请求样本                    |
+| `vp run ready`                             | 格式、类型、lint、死代码、测试与构建检查 |
+
+协议范围见 [接入协议](docs/protocol.md)，包边界见 [架构](docs/architecture.md)，接口与配置见各应用 README。开发约定见 [AGENTS.md](AGENTS.md)。

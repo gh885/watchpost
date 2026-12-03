@@ -1,8 +1,9 @@
-# apps/api
+# api
 
-只做读：把库里的原始事件变成前端能直接用的形状。标题与位置在响应边界用 `eventtypes` 派生，库里仍然不存。
+handler 通过 CurrentProject 访问数据，操作者取 CurrentActor，不信任客户端自报身份。health 不要求授权。
 
-- 没有 Issue 概念，返回的是事件流；归组属于后续的 grouping。
-- `limit` 只有上限，不做分页。
-- 错误即响应，与 relay 一致：错误类带 `httpApiStatus`，文案在抛出点。
-- 还没做鉴权与项目存在性校验，任何 `projectId` 都返回空列表。
+状态修改与审计记录同事务。Schema 负责游标编解码；HTTP 状态与文案只在响应边界，生命周期规则属于 issues。
+
+端点与错误定义在 `@watchpost/api`；应用只提供 handler 与授权实现，不复制契约。
+
+失败经 `asProblems` 转换，不在 handler 手写 code→状态映射；分页默认值取 `PageSize` 服务，上限归契约。

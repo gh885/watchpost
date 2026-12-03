@@ -1,9 +1,9 @@
-import "./style.css";
+import "./style.css"
 
-const app = document.querySelector<HTMLDivElement>("#app");
+const app = document.querySelector<HTMLDivElement>("#app")
 
 if (!app) {
-  throw new Error("缺少挂载节点 #app");
+  throw new Error("缺少挂载节点 #app")
 }
 
-app.textContent = "Watchpost";
+app.textContent = "Watchpost"

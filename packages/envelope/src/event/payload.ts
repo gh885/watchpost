@@ -1,52 +1,68 @@
-import { EventTypeSchema, LevelSchema, type Event } from "@watchpost/interfaces";
-import { Result, Schema } from "effect";
-import { decodeUtf8, parseJsonObject } from "../json.ts";
-import { contextsSchema } from "./contexts.ts";
-import { exceptionSchema, normalizeException } from "./exception.ts";
-import { discardInvalid } from "../field.ts";
-import { messageSchema, normalizeMessage } from "./message.ts";
+import {
+  EventIdSchema,
+  EventSchema,
+  EventTypeSchema,
+  type Event,
+  type EventType,
+} from "@watchpost/interfaces"
+import { Option, Result, Schema, SchemaGetter } from "effect"
+import { decodeUtf8, parseJsonObject } from "../json.ts"
+import { contextsSchema } from "./contexts.ts"
+import { exceptionSchema, flattenException } from "./exception.ts"
+import { discardInvalid, discardInvalidFields } from "../field.ts"
+import { mergeMessage, messageSchema } from "./message.ts"
 
-export const PayloadErrorSchema = Schema.Literals(["MalformedPayload", "UnsupportedType"]);
+export const PayloadErrorSchema = Schema.Literals([
+  "MalformedPayload",
+  "UnsupportedType",
+  "InvalidEventId",
+])
 
-export type PayloadErrorCode = typeof PayloadErrorSchema.Type;
+export type PayloadErrorCode = typeof PayloadErrorSchema.Type
 
 type EventFields = Omit<Event, "event_id" | "timestamp"> &
-  Partial<Pick<Event, "event_id" | "timestamp">>;
+  Partial<Pick<Event, "event_id" | "timestamp">>
+
+const payloadType = Schema.Union([EventTypeSchema, Schema.Literal("default")]).pipe(
+  Schema.decodeTo(EventTypeSchema, {
+    decode: SchemaGetter.transform((type): EventType => (type === "default" ? "error" : type)),
+    encode: SchemaGetter.transform((type) => type),
+  }),
+)
 
 const payloadSchema = Schema.Struct({
-  type: Schema.optional(Schema.Union([EventTypeSchema, Schema.Literal("default")])),
-  event_id: discardInvalid(Schema.String),
-  timestamp: discardInvalid(Schema.Finite),
-  level: discardInvalid(LevelSchema),
-  platform: discardInvalid(Schema.String),
-  environment: discardInvalid(Schema.String),
-  release: discardInvalid(Schema.String),
+  ...discardInvalidFields(EventSchema.fields),
+  type: Schema.optional(payloadType),
+  event_id: Schema.optional(EventIdSchema),
   message: discardInvalid(Schema.Union([Schema.String, messageSchema])),
   logentry: discardInvalid(messageSchema),
   exception: discardInvalid(exceptionSchema),
   contexts: discardInvalid(contextsSchema),
-  fingerprint: discardInvalid(Schema.Array(Schema.String)),
-});
+})
 
-const decodeFields = Schema.decodeUnknownResult(payloadSchema);
+const decodeFields = Schema.decodeUnknownResult(payloadSchema)
+const decodeEventId = Schema.decodeUnknownOption(EventIdSchema)
 
 export const decodePayload = (
   payload: Uint8Array,
 ): Result.Result<EventFields, PayloadErrorCode> => {
-  const text = decodeUtf8(payload);
-  if (text === undefined) return Result.fail("MalformedPayload");
+  const text = decodeUtf8(payload)
+  if (text === undefined) return Result.fail("MalformedPayload")
 
-  const body = parseJsonObject(text);
-  if (body === undefined) return Result.fail("MalformedPayload");
+  const body = parseJsonObject(text)
+  if (body === undefined) return Result.fail("MalformedPayload")
 
-  const decoded = decodeFields(body);
-  if (Result.isFailure(decoded)) return Result.fail("UnsupportedType");
+  if (body.event_id !== undefined && Option.isNone(decodeEventId(body.event_id)))
+    return Result.fail("InvalidEventId")
 
-  const { logentry, ...fields } = decoded.success;
+  const decoded = decodeFields(body)
+  if (Result.isFailure(decoded)) return Result.fail("UnsupportedType")
+
+  const { logentry, message, exception, ...fields } = decoded.success
   return Result.succeed({
     ...fields,
-    type: fields.type === undefined || fields.type === "default" ? "error" : fields.type,
-    message: normalizeMessage({ message: fields.message, logentry }),
-    exception: normalizeException(fields.exception),
-  });
-};
+    type: fields.type ?? "error",
+    message: mergeMessage({ message, logentry }),
+    exception: flattenException(exception),
+  })
+}

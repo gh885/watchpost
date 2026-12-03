@@ -1,0 +1,30 @@
+{
+  "name": "@watchpost/projects",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./postgres": "./src/postgres/layer.ts"
+  },
+  "scripts": {
+    "provision": "node src/provision.ts",
+    "db:generate": "drizzle-kit generate",
+    "db:migrate": "drizzle-kit migrate",
+    "configure": "node src/configure.ts"
+  },
+  "dependencies": {
+    "@effect/platform-node": "catalog:",
+    "@watchpost/config": "workspace:*",
+    "@watchpost/interfaces": "workspace:*",
+    "@watchpost/postgres": "workspace:*",
+    "drizzle-orm": "catalog:",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "drizzle-kit": "catalog:",
+    "typescript": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}

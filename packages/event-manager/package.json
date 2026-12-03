@@ -1,0 +1,23 @@
+{
+  "name": "@watchpost/event-manager",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@watchpost/eventstore": "workspace:*",
+    "@watchpost/eventtypes": "workspace:*",
+    "@watchpost/grouping": "workspace:*",
+    "@watchpost/ingest": "workspace:*",
+    "@watchpost/interfaces": "workspace:*",
+    "@watchpost/issues": "workspace:*",
+    "@watchpost/postgres": "workspace:*",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "typescript": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}

@@ -1,36 +1,20 @@
-import { EventStore } from "@watchpost/eventstore";
-import { describe } from "@watchpost/eventtypes";
-import type { Event } from "@watchpost/interfaces";
-import { Effect } from "effect";
-import { EventStoreUnavailable, eventsLimit, type RecentEventsArgs } from "./api.ts";
+import { asProblems } from "@watchpost/api"
+import type { GetEventArgs, ListEventsArgs } from "@watchpost/api"
+import { CurrentProject } from "@watchpost/api"
+import { EventStore } from "@watchpost/eventstore"
+import { Effect } from "effect"
+import { PageSize } from "../pagination.ts"
 
-const toSummary = (event: Event) => {
-  const { title, location } = describe(event);
+export const listEvents = Effect.fn("api.listEvents")(function* ({ query }: ListEventsArgs) {
+  const store = yield* EventStore
+  const pageSize = yield* PageSize
+  const page = yield* store
+    .list(yield* CurrentProject, { ...query, limit: query.limit ?? pageSize })
+    .pipe(asProblems)
+  return { events: page.items, nextCursor: page.nextCursor }
+})
 
-  return {
-    event_id: event.event_id,
-    type: event.type,
-    level: event.level,
-    environment: event.environment,
-    timestamp: event.timestamp,
-    title,
-    location,
-  };
-};
-
-export const listRecentEvents = Effect.fn("api.listRecentEvents")(function* ({
-  params,
-  query,
-}: RecentEventsArgs) {
-  const store = yield* EventStore;
-  const events = yield* store.recent(params.projectId, query.limit ?? eventsLimit.default).pipe(
-    Effect.mapError(
-      (error) =>
-        new EventStoreUnavailable({
-          detail: error.code === "Corrupt" ? "存储的事件无法解码" : "事件存储不可用",
-        }),
-    ),
-  );
-
-  return { events: events.map(toSummary) };
-});
+export const getEvent = Effect.fn("api.getEvent")(function* ({ params }: GetEventArgs) {
+  const store = yield* EventStore
+  return yield* store.get(yield* CurrentProject, params.eventId).pipe(asProblems)
+})
