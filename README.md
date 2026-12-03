@@ -1,6 +1,6 @@
 # Watchpost
 
-基于 TypeScript 和 Effect 的轻量级错误监控服务，支持 Sentry SDK 错误事件接入、归组与 Issue 管理。当前没有正式监控控制台。
+基于 TypeScript 和 Effect 的轻量级错误监控服务，支持 Sentry SDK 错误事件接入、归组与 Issue 管理。监控控制台（`apps/console`）目前只有布局与占位页。
 
 ## 本地运行
 
@@ -33,9 +33,11 @@ vp run dev:api
 | 命令                                       | 用途                                     |
 | ------------------------------------------ | ---------------------------------------- |
 | `vp run dev`                               | 官网占位页                               |
+| `vp run dev:console`                       | 控制台（`http://localhost:4600`）        |
 | `vp run dev:ui` / `vp run dev:stories`     | 组件预览 / Storybook                     |
 | `vp run db:generate` / `vp run db:migrate` | 生成 / 执行迁移                          |
 | `vp run capture-envelope`                  | 采集真实 SDK 请求样本                    |
+| `vp run i18n:check` / `vp run i18n:ui`     | 校验词条 / 浏览器里浏览编辑词条          |
 | `vp run ready`                             | 格式、类型、lint、死代码、测试与构建检查 |
 
 协议范围见 [接入协议](docs/protocol.md)，包边界见 [架构](docs/architecture.md)，接口与配置见各应用 README。开发约定见 [AGENTS.md](AGENTS.md)。

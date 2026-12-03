@@ -1,0 +1,10 @@
+{
+  "columns.environment": "环境",
+  "columns.event": "事件",
+  "columns.issue": "Issue",
+  "columns.level": "级别",
+  "columns.publishedAt": "发布时间",
+  "empty.description": "relay 接收到事件后会出现在这里。事件查询尚未接入。",
+  "empty.title": "还没有事件",
+  "title": "事件"
+}

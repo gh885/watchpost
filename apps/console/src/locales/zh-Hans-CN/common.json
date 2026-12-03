@@ -1,0 +1,7 @@
+{
+  "actions.refresh": "刷新",
+  "actions.save": "保存",
+  "filters.environment.all": "全部环境",
+  "filters.range.last14Days": "最近 14 天",
+  "filters.release.all": "全部 Release"
+}

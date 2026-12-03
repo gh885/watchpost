@@ -15,6 +15,7 @@
 - 源码不写注释，用命名、类型和文档表达意图。
 - 目录按职责组织，目录名承担共享前缀；不建 `utils`、`errors`、`constants` 这类集合文件。
 - 不主动新增测试。
+- 面向用户的文案进 x18n 词条，不写死在组件里；词条用 `x18n` 命令改，不手改 JSON。
 - 沿用现有 Vite+ 工具链与 workspace 包边界。
 - 不可变数据字面量用 `SCREAMING_SNAKE_CASE`；Schema、类、服务、函数与 Config 字段不改大小写。
 - 写 Effect 代码前先读完 `node_modules/effect/AGENTS.md`。

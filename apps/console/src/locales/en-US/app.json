@@ -1,0 +1,9 @@
+{
+  "description": "Error monitoring and issue triage",
+  "notFound.back": "Back to Issues",
+  "notFound.code": "404",
+  "notFound.description": "The link may be stale, or the page moved.",
+  "notFound.title": "Page not found",
+  "pageTitle": "{{app}} — {{page}}",
+  "title": "Watchpost Console"
+}

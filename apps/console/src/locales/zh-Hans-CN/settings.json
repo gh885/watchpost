@@ -1,0 +1,13 @@
+{
+  "api.description": "来自 VITE_API_BASE_URL。",
+  "api.label": "API 地址",
+  "credentials.description": "控制台使用项目管理 token 调用 API，占位阶段不校验。",
+  "credentials.title": "访问凭据",
+  "project.label": "项目 ID",
+  "project.placeholder": "例如 1",
+  "save.unavailable": "占位：凭据保存尚未接入",
+  "title": "设置",
+  "token.description": "仅保存在浏览器本地，尚未接入。",
+  "token.label": "管理 Token",
+  "token.placeholder": "Bearer token"
+}
