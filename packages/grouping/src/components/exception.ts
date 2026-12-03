@@ -1,20 +1,18 @@
-import type { Exception } from "@watchpost/interfaces";
-import { normalizeValue } from "../value.ts";
-import { frameComponents } from "./frames.ts";
-
-const unlabeled = "<unlabeled>";
+import type { Exception } from "@watchpost/interfaces"
+import { normalizeValue } from "../value.ts"
+import { frameComponents } from "./frames.ts"
 
 export const exceptionComponents = (
   exception: Exception | undefined,
 ): ReadonlyArray<string> | undefined => {
-  const value = exception?.values.at(-1);
-  if (value === undefined) return undefined;
-
-  const text = value.value === undefined ? undefined : normalizeValue(value.value);
-
-  return [
-    value.type ?? "<unknown>",
-    text === undefined || text === "" ? unlabeled : text,
-    ...frameComponents(value.stacktrace?.frames ?? []),
-  ];
-};
+  if (exception === undefined || exception.values.length === 0) return undefined
+  return exception.values.map((value) => {
+    const frames = frameComponents(value.stacktrace?.frames ?? [])
+    return JSON.stringify([
+      value.type ?? null,
+      frames.length > 0
+        ? ["stacktrace", ...frames]
+        : ["value", normalizeValue(value.value ?? "<unlabeled>")],
+    ])
+  })
+}

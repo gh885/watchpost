@@ -1,17 +1,3 @@
-# @watchpost/postgres
+# postgres
 
-PostgreSQL 连接与事务：`live({ url })` 提供 `Database`（连接池）与 `Db`（当前作用域，可能是事务里的连接）。
-
-```ts
-const database = yield * Database;
-
-yield *
-  database.transaction(
-    Effect.gen(function* () {
-      const issueId = yield* issues.record(input);
-      yield* events.insert(event, issueId);
-    }),
-  );
-```
-
-`Database.transaction` 里的 `Db` 是事务连接；事务外是连接池。失败即回滚，两层写入不会半途生效。
+`live({ url })` 提供连接池 `Database` 和当前查询作用域 `Db`。`Database.transaction(effect)` 注入事务连接，失败回滚；迁移由持表包管理。

@@ -1,87 +1,136 @@
-import { EventTypeSchema, LevelSchema } from "@watchpost/interfaces";
-import { Effect, Schema, SchemaGetter } from "effect";
+import {
+  EVENT_TYPE_VALUES,
+  type EventId,
+  type EventType,
+  type IssueId,
+  type Level,
+  LEVEL_VALUES,
+  LocationSchema,
+  type Location,
+  type ProjectId,
+} from "@watchpost/interfaces"
+import { Effect, Schema, SchemaGetter } from "effect"
 import {
   index,
   integer,
   jsonb,
   pgTable,
+  primaryKey,
   text,
   timestamp,
-  uniqueIndex,
   uuid,
-} from "drizzle-orm/pg-core";
-import type { Location } from "@watchpost/eventtypes";
+} from "drizzle-orm/pg-core"
 import {
+  type Issue,
   IssueError,
   IssueSchema,
+  type IssueStatus,
+  ISSUE_STATUS_VALUES,
   IssueStatusSchema,
-  LocationSchema,
-  type Issue,
-} from "../issue-store.ts";
+} from "../issue-store.ts"
 
 export const issues = pgTable(
   "issues",
   {
-    id: uuid("id").primaryKey().defaultRandom(),
-    projectId: text("project_id").notNull(),
-    fingerprint: text("fingerprint").notNull(),
-    type: text("type").notNull(),
+    id: uuid("id").$type<IssueId>().primaryKey().defaultRandom(),
+    projectId: text("project_id").$type<ProjectId>().notNull(),
+    type: text("type", { enum: EVENT_TYPE_VALUES }).$type<EventType>().notNull(),
     title: text("title").notNull(),
     location: jsonb("location").$type<Location>(),
-    level: text("level"),
-    status: text("status").notNull().default("unresolved"),
+    level: text("level", { enum: LEVEL_VALUES }).$type<Level>(),
+    status: text("status", { enum: ISSUE_STATUS_VALUES })
+      .$type<IssueStatus>()
+      .notNull()
+      .default("unresolved"),
     count: integer("count").notNull().default(1),
     firstSeen: timestamp("first_seen", { withTimezone: true }).notNull(),
     lastSeen: timestamp("last_seen", { withTimezone: true }).notNull(),
+    representativeEventId: text("representative_event_id").$type<EventId>().notNull(),
   },
   (table) => [
-    uniqueIndex("issues_project_fingerprint_idx").on(table.projectId, table.fingerprint),
-    index("issues_project_last_seen_idx").on(table.projectId, table.lastSeen.desc()),
+    index("issues_project_last_seen_idx").on(
+      table.projectId,
+      table.lastSeen.desc(),
+      table.id.desc(),
+    ),
     index("issues_project_status_last_seen_idx").on(
       table.projectId,
       table.status,
       table.lastSeen.desc(),
+      table.id.desc(),
     ),
   ],
-);
+)
+
+export const groupHashes = pgTable(
+  "group_hashes",
+  {
+    projectId: text("project_id").$type<ProjectId>().notNull(),
+    strategy: text("strategy").notNull(),
+    hash: text("hash").notNull(),
+    issueId: uuid("issue_id")
+      .$type<IssueId>()
+      .references(() => issues.id),
+  },
+  (table) => [
+    primaryKey({ columns: [table.projectId, table.strategy, table.hash] }),
+    index("group_hashes_issue_idx").on(table.issueId),
+  ],
+)
+
+export const issueActivities = pgTable(
+  "issue_activities",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: text("project_id").$type<ProjectId>().notNull(),
+    issueId: uuid("issue_id")
+      .$type<IssueId>()
+      .notNull()
+      .references(() => issues.id),
+    actorId: text("actor_id").notNull(),
+    previousStatus: text("previous_status", { enum: ISSUE_STATUS_VALUES })
+      .$type<IssueStatus>()
+      .notNull(),
+    status: text("status", { enum: ISSUE_STATUS_VALUES }).$type<IssueStatus>().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    index("issue_activities_issue_idx").on(table.projectId, table.issueId, table.createdAt),
+  ],
+)
 
 const IssueRowSchema = Schema.Struct({
   id: Schema.String.check(Schema.isUUID()),
   projectId: Schema.String,
-  fingerprint: Schema.String,
-  type: EventTypeSchema,
+  type: Schema.Literals(EVENT_TYPE_VALUES),
   title: Schema.String,
   location: Schema.NullOr(LocationSchema),
-  level: Schema.NullOr(LevelSchema),
+  level: Schema.NullOr(Schema.Literals(LEVEL_VALUES)),
   status: IssueStatusSchema,
   count: Schema.Int,
   firstSeen: Schema.Date,
   lastSeen: Schema.Date,
-});
+})
 
-type IssueRow = typeof IssueRowSchema.Type;
+type IssueRow = typeof IssueRowSchema.Type
 
-const toSeconds = (date: Date): number => date.getTime() / 1000;
-
-const IssueCodec = IssueRowSchema.pipe(
+const codec = IssueRowSchema.pipe(
   Schema.decodeTo(IssueSchema, {
-    decode: SchemaGetter.transform((row: IssueRow): Issue => ({
+    decode: SchemaGetter.transform((row: IssueRow): typeof IssueSchema.Encoded => ({
       id: row.id,
       project_id: row.projectId,
-      fingerprint: row.fingerprint,
       type: row.type,
       title: row.title,
       location: row.location ?? undefined,
       level: row.level ?? undefined,
       status: row.status,
       count: row.count,
-      first_seen: toSeconds(row.firstSeen),
-      last_seen: toSeconds(row.lastSeen),
+      first_seen: row.firstSeen.getTime() / 1000,
+      last_seen: row.lastSeen.getTime() / 1000,
     })),
-    encode: SchemaGetter.transform((issue: Issue): IssueRow => ({
+    encode: SchemaGetter.transform((issue: typeof IssueSchema.Encoded): IssueRow => ({
       id: issue.id,
       projectId: issue.project_id,
-      fingerprint: issue.fingerprint,
       type: issue.type,
       title: issue.title,
       location: issue.location ?? null,
@@ -92,9 +141,9 @@ const IssueCodec = IssueRowSchema.pipe(
       lastSeen: new Date(issue.last_seen * 1000),
     })),
   }),
-);
-
-const decodeRow = Schema.decodeUnknownEffect(IssueCodec);
+)
 
 export const decodeIssue = (row: unknown): Effect.Effect<Issue, IssueError> =>
-  decodeRow(row).pipe(Effect.mapError((cause) => new IssueError({ code: "Corrupt", cause })));
+  Schema.decodeUnknownEffect(codec)(row).pipe(
+    Effect.mapError((cause) => new IssueError({ code: "Corrupt", cause })),
+  )

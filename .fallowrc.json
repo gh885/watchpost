@@ -1,3 +1,4 @@
 {
-  "ignoreDependencies": ["@effect/tsgo-*"]
+  "ignoreDependencies": ["@effect/tsgo-*"],
+  "ignoreFindings": ["packages/ui/src/components/ui/**"]
 }

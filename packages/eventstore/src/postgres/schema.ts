@@ -1,45 +1,65 @@
-import { EventSchema, type Event } from "@watchpost/interfaces";
-import { Effect, Schema } from "effect";
-import { index, jsonb, pgTable, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core";
-import { StoreError } from "../eventstore.ts";
+import type {
+  EventId,
+  EventSchema,
+  EventType,
+  IssueId,
+  Level,
+  Location,
+  ProjectId,
+} from "@watchpost/interfaces"
+import { EVENT_TYPE_VALUES, LEVEL_VALUES } from "@watchpost/interfaces"
+import {
+  index,
+  integer,
+  jsonb,
+  pgTable,
+  text,
+  timestamp,
+  uniqueIndex,
+  uuid,
+} from "drizzle-orm/pg-core"
+import type { GroupingSchema } from "../eventstore.ts"
 
 export const events = pgTable(
   "events",
   {
     id: uuid("id").primaryKey().defaultRandom(),
-    projectId: text("project_id").notNull(),
-    eventId: text("event_id").notNull(),
+    projectId: text("project_id").$type<ProjectId>().notNull(),
+    eventId: text("event_id").$type<EventId>().notNull(),
     receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
     timestamp: timestamp("timestamp", { withTimezone: true }).notNull(),
-    type: text("type").notNull(),
-    level: text("level"),
+    type: text("type", { enum: EVENT_TYPE_VALUES }).$type<EventType>().notNull(),
+    level: text("level", { enum: LEVEL_VALUES }).$type<Level>(),
     platform: text("platform"),
     environment: text("environment"),
     release: text("release"),
     traceId: text("trace_id"),
-    issueId: uuid("issue_id"),
-    payload: jsonb("payload").$type<Event>().notNull(),
+    issueId: uuid("issue_id").$type<IssueId>().notNull(),
+    configRevision: integer("config_revision").notNull(),
+    grouping: jsonb("grouping").$type<typeof GroupingSchema.Encoded>().notNull(),
+    payload: jsonb("payload").$type<typeof EventSchema.Encoded>().notNull(),
+    title: text("title").notNull(),
+    location: jsonb("location").$type<Location>(),
   },
   (table) => [
     uniqueIndex("events_project_event_id_idx").on(table.projectId, table.eventId),
-    index("events_project_received_at_idx").on(table.projectId, table.receivedAt.desc()),
+    index("events_project_received_at_idx").on(
+      table.projectId,
+      table.receivedAt.desc(),
+      table.id.desc(),
+    ),
     index("events_project_environment_received_at_idx").on(
       table.projectId,
       table.environment,
       table.receivedAt.desc(),
+      table.id.desc(),
     ),
     index("events_trace_id_idx").on(table.traceId),
     index("events_project_issue_received_at_idx").on(
       table.projectId,
       table.issueId,
       table.receivedAt.desc(),
+      table.id.desc(),
     ),
   ],
-);
-
-const decodePayload = Schema.decodeUnknownEffect(EventSchema);
-
-export const decodeStoredEvent = (payload: unknown): Effect.Effect<Event, StoreError> =>
-  decodePayload(payload).pipe(
-    Effect.mapError((cause) => new StoreError({ code: "Corrupt", cause })),
-  );
+)

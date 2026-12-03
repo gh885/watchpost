@@ -1,4 +1,6 @@
-export const parseErrorCodes = [
+import { Schema } from "effect"
+
+const ParseErrorCodeSchema = Schema.Literals([
   "EnvelopeHeaderMissingNewline",
   "EnvelopeHeaderNotUtf8",
   "EnvelopeHeaderNotJsonObject",
@@ -8,11 +10,11 @@ export const parseErrorCodes = [
   "ItemHeaderInvalid",
   "ItemLengthOverflow",
   "ItemPayloadMissingNewline",
-] as const;
+])
 
-export type ParseErrorCode = (typeof parseErrorCodes)[number];
+export type ParseErrorCode = typeof ParseErrorCodeSchema.Type
 
 export type ParseFailure = {
-  code: ParseErrorCode;
-  offset: number;
-};
+  readonly code: ParseErrorCode
+  readonly offset: number
+}

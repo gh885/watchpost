@@ -1,5 +1,5 @@
-import { Effect } from "effect";
-import { HttpMiddleware, HttpServerRequest, HttpServerResponse } from "effect/http";
+import { Effect } from "effect"
+import { HttpMiddleware, HttpServerRequest, HttpServerResponse } from "effect/http"
 
 export const buildMiddleware =
   (maxDecompressedSize: bigint) =>
@@ -8,4 +8,4 @@ export const buildMiddleware =
       HttpMiddleware.decompression(),
       HttpMiddleware.cors(),
       Effect.provideService(HttpServerRequest.MaxBodySize, maxDecompressedSize),
-    );
+    )

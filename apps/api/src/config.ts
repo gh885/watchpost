@@ -1,7 +1,16 @@
-import { Config } from "effect";
+import { PAGE_LIMIT_MAX } from "@watchpost/api"
+import { databaseUrl as databaseUrlSecret, logLevel, port } from "@watchpost/config"
+import { Config, Effect, Schema } from "effect"
 
-export const apiConfig = Config.all({
-  port: Config.Port("PORT").pipe(Config.withDefault(4401)),
-  databaseUrl: Config.Redacted("DATABASE_URL"),
-  logLevel: Config.LogLevel("LOG_LEVEL").pipe(Config.withDefault("Info")),
-});
+export const apiConfig = Effect.gen(function* () {
+  const config = yield* Config.all({
+    port: port(4401),
+    pageSize: Config.schema(
+      Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: PAGE_LIMIT_MAX })),
+      "PAGE_SIZE",
+    ).pipe(Config.withDefault(50)),
+    logLevel,
+  })
+  const databaseUrl = yield* databaseUrlSecret
+  return { ...config, databaseUrl }
+})

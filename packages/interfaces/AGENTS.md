@@ -1,4 +1,7 @@
-# packages/interfaces
+# interfaces
 
-字段只在有明确消费场景时加：列表标题、归组依据、环境与版本过滤、trace 关联。内部派生概念（`group_id`、`first_seen`、处理标志位）不属于这里。
-`ProjectEvent` 包一层 `project_id` 是为了带上路由归属，它不属于事件本体。
+共享字段必须有明确消费者，禁止加入 Issue 状态、归组结果或处理标记。project_id 是路由归属，放在 ProjectEvent 包装中，不混入事件本体。
+
+失败码是跨包唯一词汇表：新增只在 `failure.ts` 加并同时决定 transience；包内子集必须用 `satisfies ReadonlyArray<FailureCode>` 绑定主表，不新增局部词汇。
+
+`Duplicate` 是处理结果，用独立错误类型表达，不进失败码。游标 ID 是行 ID（`RowId`），不复用 `IssueId`/`EventId`。

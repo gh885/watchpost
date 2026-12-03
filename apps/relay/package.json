@@ -9,15 +9,13 @@
   },
   "dependencies": {
     "@effect/platform-node": "catalog:",
+    "@watchpost/api": "workspace:*",
+    "@watchpost/config": "workspace:*",
     "@watchpost/envelope": "workspace:*",
-    "@watchpost/eventstore": "workspace:*",
-    "@watchpost/eventstream": "workspace:*",
-    "@watchpost/eventtypes": "workspace:*",
-    "@watchpost/grouping": "workspace:*",
     "@watchpost/ingest": "workspace:*",
     "@watchpost/interfaces": "workspace:*",
-    "@watchpost/issues": "workspace:*",
     "@watchpost/postgres": "workspace:*",
+    "@watchpost/projects": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {

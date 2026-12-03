@@ -1,24 +1,30 @@
-import { Schema } from "effect";
-import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api";
-import { MissingAuth, UnsupportedProtocolVersion } from "./auth.ts";
-import { InvalidEnvelope, RequestBodyTooLarge, RequestBodyUnreadable } from "./body.ts";
-import { UnreadablePayload } from "./payload.ts";
+import {
+  CorruptData,
+  Forbidden,
+  InvalidRequest,
+  RequestTooLarge,
+  ServiceUnavailable,
+  Unauthenticated,
+} from "@watchpost/api"
+import { ProjectIdSchema } from "@watchpost/interfaces"
+import { Schema } from "effect"
+import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 
-const params = Schema.Struct({ projectId: Schema.String });
+const params = Schema.Struct({ projectId: ProjectIdSchema })
 
-export type EnvelopeParams = typeof params.Type;
+export type EnvelopeParams = typeof params.Type
 
 export const envelopeGroup = HttpApiGroup.make("envelope").add(
   HttpApiEndpoint.post("envelope", "/api/:projectId/envelope/", {
     params,
     success: Schema.Struct({ id: Schema.NullOr(Schema.String) }),
     error: [
-      MissingAuth,
-      UnsupportedProtocolVersion,
-      RequestBodyTooLarge,
-      RequestBodyUnreadable,
-      InvalidEnvelope,
-      UnreadablePayload,
+      Unauthenticated,
+      Forbidden,
+      InvalidRequest,
+      RequestTooLarge,
+      CorruptData,
+      ServiceUnavailable,
     ],
   }),
-);
+)

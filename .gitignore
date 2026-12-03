@@ -34,3 +34,6 @@ dist-ssr
 
 # 本地镜像配置，不提交
 .npmrc
+
+# Storybook 构建产物
+storybook-static

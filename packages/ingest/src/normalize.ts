@@ -1,21 +1,21 @@
-import type { ProjectEvent } from "@watchpost/interfaces";
+import type { ProjectEvent } from "@watchpost/interfaces"
 import {
   normalizeContexts,
   normalizeEnvironment,
   normalizePlatform,
   normalizeRelease,
-} from "./event/fields.ts";
-import { clampTimestamp } from "./event/timestamp.ts";
-import { normalizeException } from "./exception/value.ts";
-import { normalizeMessage } from "./message/sanitize.ts";
+} from "./event/fields.ts"
+import { clampTimestamp } from "./event/timestamp.ts"
+import { normalizeException } from "./exception/value.ts"
+import { normalizeMessage } from "./message/sanitize.ts"
 
 export type NormalizeOptions = {
-  readonly now: number;
-  readonly projectRoot?: string | undefined;
-};
+  readonly now: number
+  readonly projectRoot?: string | undefined
+}
 
 export const normalize = (event: ProjectEvent, options: NormalizeOptions): ProjectEvent => {
-  const projectRoot = options.projectRoot;
+  const projectRoot = options.projectRoot
 
   return {
     project_id: event.project_id,
@@ -29,5 +29,5 @@ export const normalize = (event: ProjectEvent, options: NormalizeOptions): Proje
       exception: normalizeException(event.event.exception, projectRoot),
       contexts: normalizeContexts(event.event.contexts),
     },
-  };
-};
+  }
+}

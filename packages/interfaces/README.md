@@ -1,3 +1,3 @@
-# @watchpost/interfaces
+# interfaces
 
-内部 Event 的字段词汇表。写法约束见 [AGENTS.md](AGENTS.md)。
+事件、位置和分页等共享值模型与 Effect Schema；ID brand 与跨包失败码也在此定义。协议容错留在 envelope，Issue 与处理状态留在各自领域包。

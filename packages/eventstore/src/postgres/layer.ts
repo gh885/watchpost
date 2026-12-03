@@ -1,21 +1,19 @@
-import type { ProjectEvent } from "@watchpost/interfaces";
-import { Effect, Layer } from "effect";
-import { EventStore } from "../eventstore.ts";
-import { insertEvent, recentEvents } from "./events.ts";
-import { Db as Database } from "@watchpost/postgres";
+import { Db } from "@watchpost/postgres"
+import { Effect, Layer } from "effect"
+import { EventStore } from "../eventstore.ts"
+import { getEvent, insertEvent, listEvents } from "./events.ts"
 
-export const postgres: Layer.Layer<EventStore> = Layer.effect(
+export const postgres = Layer.succeed(
   EventStore,
-  Effect.succeed(
-    EventStore.of({
-      insert: Effect.fn("EventStore.insert")(function* (event: ProjectEvent, issueId: string) {
-        const db = yield* Database;
-        return yield* insertEvent(db, event, issueId);
-      }),
-      recent: Effect.fn("EventStore.recent")(function* (projectId: string, limit: number) {
-        const db = yield* Database;
-        return yield* recentEvents(db, projectId, limit);
-      }),
+  EventStore.of({
+    insert: Effect.fn("EventStore.insert")(function* (event, metadata) {
+      return yield* insertEvent(yield* Db, event, metadata)
     }),
-  ),
-);
+    list: Effect.fn("EventStore.list")(function* (projectId, options) {
+      return yield* listEvents(yield* Db, projectId, options)
+    }),
+    get: Effect.fn("EventStore.get")(function* (projectId, eventId) {
+      return yield* getEvent(yield* Db, projectId, eventId)
+    }),
+  }),
+)
