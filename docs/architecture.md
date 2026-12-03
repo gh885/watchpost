@@ -35,6 +35,7 @@ Sentry SDK
 | `packages/issues`      | Issue 聚合、状态与查询                                        | `sentry/issues`           |
 | `packages/postgres`    | 唯一的连接持有者与事务边界                                    | —                         |
 | `packages/eventstore`  | 事件落库与读取，`payload jsonb` 为唯一真相                    | `sentry/eventstore`       |
+| `packages/ui`          | shadcn 组件与 Scraps token；Tailwind 变量指向 `--scraps-*`    | `static/packages/scraps`  |
 
 ## 待建
 

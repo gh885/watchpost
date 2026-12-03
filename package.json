@@ -11,6 +11,8 @@
     "dev": "vp run website#dev",
     "dev:relay": "vp run relay#dev",
     "dev:api": "vp run api#dev",
+    "dev:ui": "vp run ui#dev",
+    "dev:stories": "vp run ui#storybook",
     "db:generate": "vp run eventstore#db:generate && vp run issues#db:generate",
     "db:migrate": "vp run eventstore#db:migrate && vp run issues#db:migrate",
     "prepare": "vp config && effect-tsgo patch --typescript --oxlint --tsrs"
@@ -18,6 +20,7 @@
   "devDependencies": {
     "@effect/tsgo": "0.74.1",
     "@sentry/node": "catalog:",
+    "@shadcn/lint": "catalog:",
     "@types/node": "catalog:",
     "@watchpost/envelope": "workspace:*",
     "effect": "catalog:",

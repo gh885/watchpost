@@ -7,13 +7,39 @@ export default defineConfig({
   },
   fmt: {
     semi: false,
+    ignorePatterns: [
+      "packages/ui/storybook-static/**",
+      "packages/ui/src/components/ui/**",
+      "!packages/ui/src/components/ui/*.stories.tsx",
+    ],
   },
   lint: {
+    ignorePatterns: [
+      "packages/ui/storybook-static/**",
+      "packages/ui/src/components/ui/**",
+      "!packages/ui/src/components/ui/*.stories.tsx",
+    ],
     extends: [recommended],
-    jsPlugins: [{ name: "vite-plus", specifier: "vite-plus/oxlint-plugin" }],
+    jsPlugins: [
+      { name: "vite-plus", specifier: "vite-plus/oxlint-plugin" },
+      { name: "shadcn", specifier: "@shadcn/lint" },
+    ],
     rules: {
       "effecttsgo/unstable-api-usage": "off",
       "vite-plus/prefer-vite-plus-imports": "error",
+      "react-hooks/rules-of-hooks": "error",
+      "shadcn/no-raw-colors": "error",
+      "shadcn/no-arbitrary-values": "error",
+      "shadcn/no-unknown-classes": "error",
+      "shadcn/no-restyle": [
+        "error",
+        {
+          allow: ["layout", "typography", "color"],
+          contracts: [
+            { pattern: "^CardContent$", allow: ["layout", "typography", "color", "spacing"] },
+          ],
+        },
+      ],
     },
     options: { typeAware: true, typeCheck: true },
   },

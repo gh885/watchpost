@@ -7,6 +7,8 @@ Watchpost 是一个使用 TypeScript 构建、兼容 Sentry SDK 上报协议的�
 ```bash
 vp install
 vp run dev               # 启动 website
+vp run dev:ui            # 启动 UI 预览
+vp run dev:stories       # 启动 Storybook（组件工作台）
 vp run dev:relay         # 启动上报入口
 vp run dev:api           # 启动读接口
 vp run db:migrate        # 执行数据库迁移
