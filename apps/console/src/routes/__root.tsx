@@ -3,7 +3,7 @@ import { createRootRouteWithContext, HeadContent, Link, Scripts } from "@tanstac
 import type { i18n as I18nInstance } from "i18next"
 import { I18nextProvider, useTranslation } from "react-i18next"
 
-import { buttonVariants, ThemeProvider, Toaster, TooltipProvider } from "@watchpost/ui"
+import { buttonVariants, ThemeProvider, ThemeScript, Toaster, TooltipProvider } from "@watchpost/ui"
 
 import { ConsoleShell } from "#/layout/ConsoleShell.tsx"
 
@@ -49,8 +49,9 @@ function RootDocument({ children }: { readonly children: React.ReactNode }) {
   const { queryClient, i18n } = Route.useRouteContext()
 
   return (
-    <html lang={i18n.language} data-color-scheme="light">
+    <html lang={i18n.language} data-color-scheme="light" suppressHydrationWarning>
       <head>
+        <ThemeScript />
         <HeadContent />
       </head>
       <body>

@@ -12,14 +12,22 @@ const ThemeContext = createContext<ThemeState | null>(null)
 const STORAGE_KEY = "watchpost.theme"
 const darkQuery = "(prefers-color-scheme: dark)"
 
-function systemTheme(): Theme {
-  return window.matchMedia(darkQuery).matches ? "dark" : "light"
+function storedTheme(storageKey: string): Theme | null {
+  try {
+    const stored = localStorage.getItem(storageKey)
+    return stored === "light" || stored === "dark" ? stored : null
+  } catch {
+    return null
+  }
 }
 
-function storedTheme(): Theme | null {
-  const stored = globalThis.localStorage?.getItem(STORAGE_KEY)
+function resolveTheme(stored: Theme | null, query: string): Theme {
+  return stored ?? (window.matchMedia(query).matches ? "dark" : "light")
+}
 
-  return stored === "light" || stored === "dark" ? stored : null
+export function ThemeScript() {
+  const script = `document.documentElement.dataset.colorScheme=(${resolveTheme.toString()})((${storedTheme.toString()})(${JSON.stringify(STORAGE_KEY)}),${JSON.stringify(darkQuery)})`
+  return <script dangerouslySetInnerHTML={{ __html: script }} />
 }
 
 function applyTheme(theme: Theme) {
@@ -30,15 +38,15 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   const [theme, setTheme] = useState<Theme>("light")
 
   useEffect(() => {
-    const resolved = storedTheme() ?? systemTheme()
+    const resolved = resolveTheme(storedTheme(STORAGE_KEY), darkQuery)
 
     setTheme(resolved)
     applyTheme(resolved)
 
     const media = window.matchMedia(darkQuery)
     const sync = () => {
-      if (storedTheme() !== null) return
-      const next = systemTheme()
+      if (storedTheme(STORAGE_KEY) !== null) return
+      const next = resolveTheme(null, darkQuery)
       setTheme(next)
       applyTheme(next)
     }
@@ -52,9 +60,11 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
     () => ({
       theme,
       setTheme: (next) => {
-        localStorage.setItem(STORAGE_KEY, next)
         setTheme(next)
         applyTheme(next)
+        try {
+          localStorage.setItem(STORAGE_KEY, next)
+        } catch {}
       },
     }),
     [theme],
