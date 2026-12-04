@@ -1,4 +1,5 @@
-import { MoreHorizontalIcon, PlusIcon } from "lucide-react"
+import { IconAdd } from "@sentry/icons/add"
+import { IconEllipsis } from "@sentry/icons/ellipsis"
 
 import preview from "../../../.storybook/preview.tsx"
 import { Button } from "./button.tsx"
@@ -66,10 +67,10 @@ export const States = meta.story({
         校验失败
       </Button>
       <Button {...args} size="icon-sm" aria-label="更多">
-        <MoreHorizontalIcon />
+        <IconEllipsis aria-hidden="true" />
       </Button>
       <Button {...args}>
-        <PlusIcon />
+        <IconAdd aria-hidden="true" />
         带图标
       </Button>
     </div>

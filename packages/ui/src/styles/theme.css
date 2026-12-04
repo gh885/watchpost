@@ -1,0 +1,126 @@
+@custom-variant dark (&:where([data-color-scheme="dark"], [data-color-scheme="dark"] *));
+@custom-variant starting (&[data-starting-style]);
+@custom-variant ending (&[data-ending-style]);
+@custom-variant highlighted (&[data-highlighted]);
+@custom-variant selected (&[data-selected]);
+@custom-variant placeholder (&[data-placeholder]);
+@custom-variant pressed (&[data-pressed]);
+
+@theme inline {
+  --font-sans: var(--scraps-font-family-sans);
+  --font-mono: var(--scraps-font-family-mono);
+  --font-heading: var(--scraps-font-family-sans);
+
+  --radius-2xs: var(--scraps-radius-2xs);
+  --radius-xs: var(--scraps-radius-xs);
+  --radius-sm: var(--scraps-radius-sm);
+  --radius-md: var(--scraps-radius-md);
+  --radius-lg: var(--scraps-radius-lg);
+  --radius-xl: var(--scraps-radius-xl);
+  --radius-2xl: var(--scraps-radius-2xl);
+  --radius-3xl: var(--scraps-radius-2xl);
+  --radius-4xl: var(--scraps-radius-2xl);
+
+  --shadow-low: var(--scraps-shadow-low);
+  --shadow-medium: var(--scraps-shadow-medium);
+  --shadow-high: var(--scraps-shadow-high);
+  --shadow-2xs: var(--scraps-shadow-low);
+  --shadow-xs: var(--scraps-shadow-low);
+  --shadow-sm: var(--scraps-shadow-low);
+  --shadow-md: var(--scraps-shadow-medium);
+  --shadow-lg: var(--scraps-shadow-high);
+  --shadow-xl: var(--scraps-shadow-high);
+  --shadow-2xl: var(--scraps-shadow-high);
+
+  --ease-snap: cubic-bezier(0.8, -0.4, 0.5, 1);
+  --ease-smooth: cubic-bezier(0.72, 0, 0.16, 1);
+  --ease-enter: cubic-bezier(0.24, 1, 0.32, 1);
+  --ease-exit: cubic-bezier(0.64, 0, 0.8, 0);
+
+  --color-background: var(--scraps-background-primary);
+  --color-surface: var(--scraps-background-secondary);
+  --color-surface-raised: var(--scraps-background-tertiary);
+  --color-overlay: var(--scraps-background-overlay);
+  --color-card: var(--scraps-background-primary);
+  --color-card-foreground: var(--scraps-content-primary);
+  --color-popover: var(--scraps-background-overlay);
+  --color-popover-foreground: var(--scraps-content-primary);
+  --color-foreground: var(--scraps-content-primary);
+  --color-heading: var(--scraps-content-headings);
+  --color-muted-foreground: var(--scraps-content-secondary);
+  --color-link: var(--scraps-interactive-link-accent-rest);
+  --color-disabled: var(--scraps-content-disabled);
+
+  --color-border: var(--scraps-border-primary);
+  --color-border-secondary: var(--scraps-border-secondary);
+  --color-border-strong: var(--scraps-border-neutral-vibrant);
+  --color-border-muted: var(--scraps-border-neutral-muted);
+
+  --color-hover: var(--scraps-interactive-transparent-neutral-background-hover);
+  --color-active: var(--scraps-interactive-transparent-neutral-background-active);
+  --color-selected: var(--scraps-interactive-transparent-accent-selected-background-rest);
+  --color-selected-hover: var(--scraps-interactive-transparent-accent-selected-background-hover);
+
+  --color-embossed-neutral: var(--scraps-interactive-chonky-embossed-neutral-background);
+  --color-embossed-neutral-chonk: var(--scraps-interactive-chonky-embossed-neutral-chonk);
+  --color-embossed-neutral-content: var(
+    --scraps-interactive-chonky-embossed-neutral-content-primary
+  );
+  --color-embossed-accent: var(--scraps-interactive-chonky-embossed-accent-background);
+  --color-embossed-accent-chonk: var(--scraps-interactive-chonky-embossed-accent-chonk);
+  --color-embossed-accent-content: var(--scraps-interactive-chonky-embossed-accent-content);
+  --color-embossed-danger: var(--scraps-interactive-chonky-embossed-danger-background);
+  --color-embossed-danger-chonk: var(--scraps-interactive-chonky-embossed-danger-chonk);
+  --color-embossed-danger-content: var(--scraps-interactive-chonky-embossed-danger-content);
+  --color-embossed-warning: var(--scraps-interactive-chonky-embossed-warning-background);
+  --color-embossed-warning-chonk: var(--scraps-interactive-chonky-embossed-warning-chonk);
+  --color-embossed-warning-content: var(--scraps-interactive-chonky-embossed-warning-content);
+  --color-embossed-success: var(--scraps-interactive-chonky-embossed-success-background);
+  --color-embossed-success-chonk: var(--scraps-interactive-chonky-embossed-success-chonk);
+  --color-embossed-success-content: var(--scraps-interactive-chonky-embossed-success-content);
+  --color-debossed-neutral: var(--scraps-interactive-chonky-debossed-neutral-background);
+  --color-debossed-neutral-chonk: var(--scraps-interactive-chonky-debossed-neutral-chonk);
+
+  --color-primary: var(--scraps-interactive-chonky-embossed-accent-background);
+  --color-primary-foreground: var(--scraps-interactive-chonky-embossed-accent-content);
+  --color-secondary: var(--scraps-background-tertiary);
+  --color-secondary-foreground: var(--scraps-content-primary);
+  --color-muted: var(--scraps-background-secondary);
+  --color-accent: var(--scraps-background-transparent-accent-muted);
+  --color-accent-foreground: var(--scraps-content-accent);
+  --color-destructive: var(--scraps-content-danger);
+  --color-destructive-foreground: var(--scraps-interactive-chonky-embossed-danger-content);
+  --color-success: var(--scraps-content-success);
+  --color-warning: var(--scraps-content-warning);
+  --color-promotion: var(--scraps-content-promotion);
+  --color-info: var(--scraps-content-accent);
+  --color-success-vibrant: var(--scraps-background-success-vibrant);
+  --color-warning-vibrant: var(--scraps-background-warning-vibrant);
+  --color-danger-vibrant: var(--scraps-background-danger-vibrant);
+  --color-promotion-vibrant: var(--scraps-background-promotion-vibrant);
+  --color-success-muted: var(--scraps-background-transparent-success-muted);
+  --color-warning-muted: var(--scraps-background-transparent-warning-muted);
+  --color-danger-muted: var(--scraps-background-transparent-danger-muted);
+  --color-promotion-muted: var(--scraps-background-transparent-promotion-muted);
+  --color-neutral-muted: var(--scraps-background-transparent-neutral-muted);
+  --color-accent-muted: var(--scraps-background-transparent-accent-muted);
+  --color-on-vibrant: var(--scraps-content-on-vibrant-dark);
+  --color-input: var(--scraps-border-primary);
+  --color-ring: var(--scraps-focus-default);
+  --color-ring-invalid: var(--scraps-focus-invalid);
+
+  --color-chart-1: var(--scraps-dataviz-categorical-series5-1);
+  --color-chart-2: var(--scraps-dataviz-categorical-series5-2);
+  --color-chart-3: var(--scraps-dataviz-categorical-series5-3);
+  --color-chart-4: var(--scraps-dataviz-categorical-series5-4);
+  --color-chart-5: var(--scraps-dataviz-categorical-series5-5);
+
+  --color-sidebar: var(--scraps-background-secondary);
+  --color-sidebar-foreground: var(--scraps-content-primary);
+  --color-sidebar-primary: var(--scraps-interactive-chonky-embossed-accent-background);
+  --color-sidebar-primary-foreground: var(--scraps-interactive-chonky-embossed-accent-content);
+  --color-sidebar-accent: var(--scraps-interactive-transparent-accent-selected-background-rest);
+  --color-sidebar-accent-foreground: var(--scraps-content-accent);
+  --color-sidebar-border: var(--scraps-border-primary);
+  --color-sidebar-ring: var(--scraps-focus-default);
+}

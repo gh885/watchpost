@@ -1,0 +1,91 @@
+[data-slot="button"] {
+  border: 1px solid var(--btn-chonk, transparent);
+  background-color: var(--btn-surface, transparent);
+  box-shadow: 0 var(--btn-lift, 2px) 0 0 var(--btn-chonk, transparent);
+  font-weight: var(--scraps-font-weight-sans-medium);
+  transition:
+    box-shadow 120ms var(--ease-snap),
+    transform 120ms var(--ease-snap),
+    background-color 120ms var(--ease-snap);
+
+  &[data-variant="ghost"],
+  &[data-variant="link"] {
+    --btn-lift: 0px;
+    --btn-chonk: transparent;
+    --btn-surface: transparent;
+  }
+
+  &[data-variant="ghost"] {
+    --btn-surface-hover: var(--scraps-interactive-transparent-neutral-background-hover);
+    --btn-surface-active: var(--scraps-interactive-transparent-neutral-background-active);
+  }
+
+  &:hover:not(
+      :disabled,
+      [aria-disabled="true"],
+      :active,
+      [aria-expanded="true"],
+      [aria-checked="true"],
+      [data-popup-open]
+    ) {
+    background-color: var(--btn-surface-hover, var(--btn-surface, transparent));
+    box-shadow: 0 calc(var(--btn-lift, 2px) + 1px) 0 0 var(--btn-chonk, transparent);
+    transform: translateY(-1px);
+  }
+
+  &:is(:active, [aria-expanded="true"], [aria-checked="true"], [data-popup-open]):not(
+      :disabled,
+      [aria-disabled="true"]
+    ) {
+    background-color: var(
+      --btn-surface-active,
+      var(--btn-surface-hover, var(--btn-surface, transparent))
+    );
+    box-shadow: none;
+    transform: translateY(var(--btn-lift, 2px));
+  }
+
+  &:is([aria-expanded="true"], [aria-checked="true"], [data-popup-open]) {
+    transition: none;
+  }
+
+  &:disabled,
+  &[aria-disabled="true"] {
+    box-shadow: 0 var(--btn-lift, 2px) 0 0 var(--btn-chonk, transparent);
+    opacity: var(--scraps-interactive-disabled);
+    transform: none;
+  }
+}
+
+[data-slot="button-group"] {
+  --button-group-radius: var(--scraps-radius-md);
+
+  &:not([data-orientation="vertical"]) > [data-slot="button"] {
+    border-radius: 0;
+    margin-left: -1px;
+  }
+
+  &:not([data-orientation="vertical"]) > :nth-child(1 of [data-slot="button"]) {
+    margin-left: 0;
+    border-start-start-radius: var(--button-group-radius);
+    border-end-start-radius: var(--button-group-radius);
+  }
+
+  &:not([data-orientation="vertical"]) > :nth-last-child(1 of [data-slot="button"]) {
+    border-start-end-radius: var(--button-group-radius) !important;
+    border-end-end-radius: var(--button-group-radius) !important;
+  }
+
+  & > [data-slot="button"]:is(:focus-visible, [data-popup-open]) {
+    position: relative;
+    z-index: 1;
+  }
+
+  &:has(> [data-slot="button"][data-size="lg"]) {
+    --button-group-radius: var(--scraps-radius-lg);
+  }
+
+  &:has(> [data-slot="button"][data-size="sm"]) {
+    --button-group-radius: var(--scraps-radius-sm);
+  }
+}

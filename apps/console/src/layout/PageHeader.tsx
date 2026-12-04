@@ -1,5 +1,5 @@
+import { IconChevron } from "@sentry/icons/chevron"
 import type { ReactNode } from "react"
-import { ChevronRightIcon } from "lucide-react"
 
 export function PageHeader({
   title,
@@ -11,17 +11,19 @@ export function PageHeader({
   readonly actions?: ReactNode
 }) {
   return (
-    <header className="flex h-12 shrink-0 items-center justify-between gap-4 border-b border-border bg-background px-4">
-      <div className="flex min-w-0 items-center gap-1.5">
+    <header className="console-page-header flex min-w-0 flex-none items-center justify-between gap-4 border-b py-0 px-4 bg-surface">
+      <div className="flex min-w-0 flex-1 items-center gap-1.5">
         {crumbs?.map((crumb) => (
           <span key={crumb} className="flex items-center gap-1.5 text-sm text-muted-foreground">
             <span className="truncate">{crumb}</span>
-            <ChevronRightIcon className="size-3" />
+            <IconChevron aria-hidden="true" direction="right" className="size-3" />
           </span>
         ))}
         <h1 className="truncate text-sm font-medium">{title}</h1>
       </div>
-      {actions === undefined ? null : <div className="flex items-center gap-1">{actions}</div>}
+      {actions === undefined ? null : (
+        <div className="console-page-actions flex flex-none items-center gap-1.5">{actions}</div>
+      )}
     </header>
   )
 }

@@ -10,6 +10,8 @@
 
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
+import { Route as DashboardsRouteImport } from './routes/dashboards'
+import { Route as MonitorsRouteImport } from './routes/monitors'
 import { Route as EventsIndexRouteImport } from './routes/events/index'
 import { Route as IssuesIndexRouteImport } from './routes/issues/index'
 import { Route as IssuesIssueIdRouteImport } from './routes/issues/$issueId'
@@ -18,6 +20,16 @@ import { Route as SettingsIndexRouteImport } from './routes/settings/index'
 const IndexRoute = IndexRouteImport.update({
   id: '/',
   path: '/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const DashboardsRoute = DashboardsRouteImport.update({
+  id: '/dashboards',
+  path: '/dashboards',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const MonitorsRoute = MonitorsRouteImport.update({
+  id: '/monitors',
+  path: '/monitors',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EventsIndexRoute = EventsIndexRouteImport.update({
@@ -43,6 +55,8 @@ const SettingsIndexRoute = SettingsIndexRouteImport.update({
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
+  '/dashboards': typeof DashboardsRoute
+  '/monitors': typeof MonitorsRoute
   '/issues/$issueId': typeof IssuesIssueIdRoute
   '/events/': typeof EventsIndexRoute
   '/issues/': typeof IssuesIndexRoute
@@ -50,6 +64,8 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
+  '/dashboards': typeof DashboardsRoute
+  '/monitors': typeof MonitorsRoute
   '/issues/$issueId': typeof IssuesIssueIdRoute
   '/events': typeof EventsIndexRoute
   '/issues': typeof IssuesIndexRoute
@@ -58,6 +74,8 @@ export interface FileRoutesByTo {
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
+  '/dashboards': typeof DashboardsRoute
+  '/monitors': typeof MonitorsRoute
   '/issues/$issueId': typeof IssuesIssueIdRoute
   '/events/': typeof EventsIndexRoute
   '/issues/': typeof IssuesIndexRoute
@@ -65,12 +83,28 @@ export interface FileRoutesById {
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
-  fullPaths: '/' | '/issues/$issueId' | '/events/' | '/issues/' | '/settings/'
+  fullPaths:
+    | '/'
+    | '/dashboards'
+    | '/monitors'
+    | '/issues/$issueId'
+    | '/events/'
+    | '/issues/'
+    | '/settings/'
   fileRoutesByTo: FileRoutesByTo
-  to: '/' | '/issues/$issueId' | '/events' | '/issues' | '/settings'
+  to:
+    | '/'
+    | '/dashboards'
+    | '/monitors'
+    | '/issues/$issueId'
+    | '/events'
+    | '/issues'
+    | '/settings'
   id:
     | '__root__'
     | '/'
+    | '/dashboards'
+    | '/monitors'
     | '/issues/$issueId'
     | '/events/'
     | '/issues/'
@@ -79,6 +113,8 @@ export interface FileRouteTypes {
 }
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
+  DashboardsRoute: typeof DashboardsRoute
+  MonitorsRoute: typeof MonitorsRoute
   IssuesIssueIdRoute: typeof IssuesIssueIdRoute
   EventsIndexRoute: typeof EventsIndexRoute
   IssuesIndexRoute: typeof IssuesIndexRoute
@@ -92,6 +128,20 @@ declare module '@tanstack/react-router' {
       path: '/'
       fullPath: '/'
       preLoaderRoute: typeof IndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/dashboards': {
+      id: '/dashboards'
+      path: '/dashboards'
+      fullPath: '/dashboards'
+      preLoaderRoute: typeof DashboardsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/monitors': {
+      id: '/monitors'
+      path: '/monitors'
+      fullPath: '/monitors'
+      preLoaderRoute: typeof MonitorsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/events/': {
@@ -127,6 +177,8 @@ declare module '@tanstack/react-router' {
 
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
+  DashboardsRoute: DashboardsRoute,
+  MonitorsRoute: MonitorsRoute,
   IssuesIssueIdRoute: IssuesIssueIdRoute,
   EventsIndexRoute: EventsIndexRoute,
   IssuesIndexRoute: IssuesIndexRoute,

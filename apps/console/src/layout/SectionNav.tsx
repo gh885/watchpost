@@ -1,94 +1,176 @@
+import { IconBroadcast } from "@sentry/icons/broadcast"
+import { IconChevron } from "@sentry/icons/chevron"
+import { IconClose } from "@sentry/icons/close"
 import { Link, useRouterState } from "@tanstack/react-router"
-import { PanelLeftCloseIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
-import { Button } from "@watchpost/ui"
-import { cn } from "cn"
+import {
+  Button,
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetTitle,
+  Sidebar,
+  SidebarContent,
+  SidebarHeader,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  useSidebar,
+} from "@watchpost/ui"
 
-import type { IssuesSearch } from "#/domains/issues/model.ts"
+import type { IssueFeedView, IssuesSearch } from "#/domains/issues/model.ts"
 
-import { ISSUE_VIEWS, sectionLabel, type SectionId, viewLabel } from "./nav.ts"
+import { NavRail } from "./NavRail.tsx"
 
-export function SectionNav({
-  section,
-  onCollapse,
-}: {
-  readonly section: SectionId
-  readonly onCollapse: () => void
-}) {
+import { issueViewLabels, sectionLabel, type SectionId } from "./nav.ts"
+
+export function SectionNav({ section }: { readonly section: SectionId }) {
   const { t } = useTranslation("nav")
+  const { isMobile, openMobile, setOpenMobile } = useSidebar()
+
+  if (isMobile) {
+    return (
+      <Sheet open={openMobile} onOpenChange={setOpenMobile}>
+        <SheetContent
+          side="left"
+          data-presentation="navigation"
+          showCloseButton={false}
+          finalFocus={() =>
+            document.querySelector<HTMLButtonElement>(".console-mobile-header > button")
+          }
+          className="console-mobile-navigation"
+        >
+          <SheetTitle className="sr-only">{sectionLabel(t, section)}</SheetTitle>
+          <SheetDescription className="sr-only">{t("aria.secondary")}</SheetDescription>
+          <NavRail inDrawer />
+          <SectionNavigationContent section={section} />
+        </SheetContent>
+      </Sheet>
+    )
+  }
+
+  return (
+    <Sidebar className="console-secondary">
+      <SectionNavigationContent section={section} />
+    </Sidebar>
+  )
+}
+
+function SectionNavigationContent({ section }: { readonly section: SectionId }) {
+  const { t } = useTranslation("nav")
+  const { isMobile, toggleSidebar, setOpenMobile } = useSidebar()
 
   return (
     <nav
+      id="section-navigation"
       aria-label={t("aria.secondary")}
-      className="hidden w-56 shrink-0 flex-col gap-1 border-r border-border bg-sidebar md:flex"
+      className="flex min-h-0 flex-1 flex-col"
     >
-      <div className="flex h-12 items-center justify-between px-3">
-        <span className="text-sm font-medium">{sectionLabel(t, section)}</span>
+      <SidebarHeader className="console-secondary-header">
+        <h2 className="min-w-0 flex-1 truncate text-sm font-medium">{sectionLabel(t, section)}</h2>
         <Button
           variant="ghost"
-          size="icon-sm"
+          size="icon"
           aria-label={t("actions.collapse")}
-          onClick={onCollapse}
+          aria-controls="section-navigation"
+          aria-expanded
+          onClick={toggleSidebar}
         >
-          <PanelLeftCloseIcon />
+          {isMobile ? (
+            <IconClose aria-hidden="true" />
+          ) : (
+            <IconChevron aria-hidden="true" direction="left" isDouble />
+          )}
         </Button>
-      </div>
-
-      <div className="flex flex-col gap-0.5 px-2 pb-3">
-        {section === "issues" && <IssueViews />}
-        {section === "events" && <NavItem to="/events" label={t("sections.events")} active />}
-        {section === "settings" && (
-          <NavItem to="/settings" label={t("settings.credentials")} active />
+      </SidebarHeader>
+      <SidebarContent>
+        {section === "issues" ? (
+          <IssueNavigation />
+        ) : (
+          <SidebarMenu className="console-section-menu">
+            <SidebarMenuItem>
+              <SidebarMenuButton
+                isActive
+                render={
+                  <Link
+                    to={
+                      section === "settings"
+                        ? "/settings"
+                        : section === "events"
+                          ? "/events"
+                          : section === "dashboards"
+                            ? "/dashboards"
+                            : "/monitors"
+                    }
+                    onClick={() => setOpenMobile(false)}
+                  />
+                }
+              >
+                <span>
+                  {section === "settings" ? t("settings.credentials") : sectionLabel(t, section)}
+                </span>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          </SidebarMenu>
         )}
-      </div>
+      </SidebarContent>
     </nav>
   )
 }
 
-function IssueViews() {
+function IssueNavigation() {
   const { t } = useTranslation("nav")
-  const status = useRouterState({
-    select: (state) => (state.location.search as IssuesSearch).status,
+  const { setOpenMobile } = useSidebar()
+  const activeView = useRouterState({
+    select: (state) => (state.location.search as IssuesSearch).view ?? "feed",
   })
+  const labels = issueViewLabels(t)
+  const menu = (views: ReadonlyArray<IssueFeedView>) => (
+    <SidebarMenu>
+      {views.map((view) => (
+        <SidebarMenuItem key={view}>
+          <SidebarMenuButton
+            isActive={activeView === view}
+            render={
+              <Link
+                to="/issues"
+                search={view === "feed" ? {} : { view }}
+                onClick={() => setOpenMobile(false)}
+              />
+            }
+          >
+            <span
+              className="console-secondary-leading flex w-5.5 flex-none items-center justify-center"
+              aria-hidden="true"
+            >
+              {view === "autofix" && <IconBroadcast aria-hidden="true" />}
+            </span>
+            <span>{labels[view]}</span>
+          </SidebarMenuButton>
+        </SidebarMenuItem>
+      ))}
+    </SidebarMenu>
+  )
 
-  return ISSUE_VIEWS.map((view) => (
-    <Link
-      key={view ?? "all"}
-      to="/issues"
-      search={view === undefined ? {} : { status: view }}
-      className={cn(
-        "flex h-8 items-center rounded-md px-2 text-sm transition-colors",
-        status === view
-          ? "bg-sidebar-accent text-sidebar-accent-foreground"
-          : "text-muted-foreground hover:bg-hover hover:text-foreground",
-      )}
-    >
-      {viewLabel(t, view)}
-    </Link>
-  ))
-}
-
-function NavItem({
-  to,
-  label,
-  active = false,
-}: {
-  readonly to: "/issues" | "/events" | "/settings"
-  readonly label: string
-  readonly active?: boolean
-}) {
   return (
-    <Link
-      to={to}
-      className={cn(
-        "flex h-8 items-center rounded-md px-2 text-sm transition-colors",
-        active
-          ? "bg-sidebar-accent text-sidebar-accent-foreground"
-          : "text-muted-foreground hover:bg-hover hover:text-foreground",
-      )}
-    >
-      {label}
-    </Link>
+    <div className="console-issue-navigation">
+      {menu(["feed"])}
+      <div className="console-navigation-divider m-2" />
+      {menu(["errors", "metrics", "warnings", "feedback"])}
+      <div className="console-navigation-divider m-2" />
+      <Collapsible defaultOpen>
+        <CollapsibleTrigger className="console-navigation-group flex w-full h-8 items-center gap-2.5 rounded-md py-0 px-3 text-foreground font-medium text-left cursor-pointer">
+          <IconChevron aria-hidden="true" direction="down" />
+          <span>{t("issues.autofix")}</span>
+        </CollapsibleTrigger>
+        <CollapsibleContent>{menu(["autofix", "recent"])}</CollapsibleContent>
+      </Collapsible>
+      <div className="console-navigation-divider m-2" />
+      {menu(["views"])}
+    </div>
   )
 }

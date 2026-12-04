@@ -1,14 +1,13 @@
+import { IconGlobe } from "@sentry/icons/globe"
 import type { TFunction } from "i18next"
-import { LanguagesIcon } from "lucide-react"
 import { useTranslation } from "react-i18next"
 
 import {
-  Button,
-  DropdownMenu,
-  DropdownMenuContent,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
-  DropdownMenuTrigger,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
 } from "@watchpost/ui"
 
 import {
@@ -33,13 +32,12 @@ export function LocaleSwitcher() {
   const current = normalizeLocale(i18n.resolvedLanguage) ?? DEFAULT_LOCALE
 
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={<Button variant="ghost" size="icon-sm" aria-label={t("language.label")} />}
-      >
-        <LanguagesIcon />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent side="right" align="end">
+    <DropdownMenuSub>
+      <DropdownMenuSubTrigger>
+        <IconGlobe aria-hidden="true" />
+        {t("language.label")}
+      </DropdownMenuSubTrigger>
+      <DropdownMenuSubContent>
         <DropdownMenuRadioGroup
           value={current}
           onValueChange={(value) => setLocale(i18n, normalizeLocale(value) ?? DEFAULT_LOCALE)}
@@ -50,7 +48,7 @@ export function LocaleSwitcher() {
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+      </DropdownMenuSubContent>
+    </DropdownMenuSub>
   )
 }

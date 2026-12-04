@@ -1,4 +1,7 @@
-import { ArchiveIcon, CheckIcon, ClockIcon, TagIcon } from "lucide-react"
+import { IconCheckmark } from "@sentry/icons/checkmark"
+import { IconClock } from "@sentry/icons/clock"
+import { IconIssues } from "@sentry/icons/issues"
+import { IconTag } from "@sentry/icons/tag"
 import { useTranslation } from "react-i18next"
 
 import {
@@ -33,22 +36,22 @@ export function IssueDetailPage({ issueId }: { readonly issueId: string }) {
         actions={
           <>
             <Button size="xs">
-              <CheckIcon />
+              <IconCheckmark aria-hidden="true" />
               {t("detail.actions.resolve")}
             </Button>
             <Button variant="outline" size="xs">
-              <ArchiveIcon />
+              <IconIssues aria-hidden="true" />
               {t("detail.actions.archive")}
             </Button>
             <Button variant="outline" size="xs">
-              <ClockIcon />
+              <IconClock aria-hidden="true" />
               {t("detail.actions.snooze")}
             </Button>
           </>
         }
       />
 
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+      <div className="max-md:flex-none max-md:overflow-y-visible min-h-0 overflow-y-auto overscroll-contain flex flex-1 flex-col gap-4 p-4">
         <Card>
           <CardHeader>
             <CardTitle className="flex items-center gap-2 text-sm">
@@ -70,13 +73,22 @@ export function IssueDetailPage({ issueId }: { readonly issueId: string }) {
             <TabsTrigger value="context">{t("detail.tabs.context")}</TabsTrigger>
           </TabsList>
           <TabsContent value="events">
-            <Placeholder icon={<ClockIcon />} title={t("detail.placeholder.events")} />
+            <Placeholder
+              icon={<IconClock aria-hidden="true" />}
+              title={t("detail.placeholder.events")}
+            />
           </TabsContent>
           <TabsContent value="tags">
-            <Placeholder icon={<TagIcon />} title={t("detail.placeholder.tags")} />
+            <Placeholder
+              icon={<IconTag aria-hidden="true" />}
+              title={t("detail.placeholder.tags")}
+            />
           </TabsContent>
           <TabsContent value="context">
-            <Placeholder icon={<TagIcon />} title={t("detail.placeholder.context")} />
+            <Placeholder
+              icon={<IconTag aria-hidden="true" />}
+              title={t("detail.placeholder.context")}
+            />
           </TabsContent>
         </Tabs>
       </div>

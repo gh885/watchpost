@@ -16,5 +16,11 @@ export const Route = createFileRoute("/issues/")({
       ],
     }
   },
-  component: IssuesPage,
+  component: IssuesRoute,
 })
+
+function IssuesRoute() {
+  const search = Route.useSearch()
+
+  return <IssuesPage search={search} />
+}

@@ -27,7 +27,7 @@ export function SettingsPage() {
     <>
       <PageHeader title={t("title")} />
 
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
+      <div className="max-md:flex-none max-md:overflow-y-visible min-h-0 overflow-y-auto overscroll-contain flex flex-1 flex-col gap-4 p-4">
         <Card className="max-w-2xl">
           <CardHeader>
             <CardTitle>{t("credentials.title")}</CardTitle>

@@ -1,4 +1,6 @@
-import { MoreHorizontalIcon, Trash2Icon, CircleCheckIcon } from "lucide-react"
+import { IconCircleCheckmark } from "@sentry/icons/circleCheckmark"
+import { IconDelete } from "@sentry/icons/delete"
+import { IconEllipsis } from "@sentry/icons/ellipsis"
 
 import preview from "../../../.storybook/preview.tsx"
 import { Button } from "./button.tsx"
@@ -17,16 +19,16 @@ const meta = preview.meta({
       <DropdownMenuTrigger render={<Button variant="outline" />}>操作</DropdownMenuTrigger>
       <DropdownMenuContent>
         <DropdownMenuItem>
-          <CircleCheckIcon />
+          <IconCircleCheckmark aria-hidden="true" />
           标记已解决
         </DropdownMenuItem>
         <DropdownMenuItem>
-          <MoreHorizontalIcon />
+          <IconEllipsis aria-hidden="true" />
           静音 1 小时
         </DropdownMenuItem>
         <DropdownMenuSeparator />
         <DropdownMenuItem variant="destructive">
-          <Trash2Icon />
+          <IconDelete aria-hidden="true" />
           删除
         </DropdownMenuItem>
       </DropdownMenuContent>
@@ -40,7 +42,7 @@ export const Trigger = meta.story({
   render: () => (
     <DropdownMenu>
       <DropdownMenuTrigger render={<Button variant="ghost" size="icon-sm" aria-label="更多" />}>
-        <MoreHorizontalIcon />
+        <IconEllipsis aria-hidden="true" />
       </DropdownMenuTrigger>
       <DropdownMenuContent>
         <DropdownMenuItem>标记已解决</DropdownMenuItem>

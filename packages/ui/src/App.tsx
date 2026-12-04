@@ -1,18 +1,16 @@
-import {
-  ActivityIcon,
-  AlertTriangleIcon,
-  BugIcon,
-  CheckIcon,
-  ChevronRightIcon,
-  CircleAlertIcon,
-  ClockIcon,
-  InboxIcon,
-  MoreHorizontalIcon,
-  PlusIcon,
-  SearchIcon,
-  SettingsIcon,
-  Trash2Icon,
-} from "lucide-react"
+import { IconAdd } from "@sentry/icons/add"
+import { IconBug } from "@sentry/icons/bug"
+import { IconCheckmark } from "@sentry/icons/checkmark"
+import { IconChevron } from "@sentry/icons/chevron"
+import { IconClock } from "@sentry/icons/clock"
+import { IconDelete } from "@sentry/icons/delete"
+import { IconEllipsis } from "@sentry/icons/ellipsis"
+import { IconExclamation } from "@sentry/icons/exclamation"
+import { IconGraphLine } from "@sentry/icons/graphLine"
+import { IconIssues } from "@sentry/icons/issues"
+import { IconSearch } from "@sentry/icons/search"
+import { IconSettings } from "@sentry/icons/settings"
+import { IconWarning } from "@sentry/icons/warning"
 import { useState } from "react"
 import { toast } from "sonner"
 
@@ -121,14 +119,14 @@ function App() {
     <div className="min-h-svh bg-surface">
       <header className="sticky top-0 z-10 flex h-12 items-center justify-between border-b border-border bg-background px-4">
         <div className="flex items-center gap-2">
-          <BugIcon className="size-4 text-accent" />
+          <IconBug aria-hidden="true" className="size-4 text-accent" />
           <span className="font-medium">Watchpost</span>
           <Badge variant="secondary">beta</Badge>
         </div>
         <div className="flex items-center gap-1">
           <Tooltip>
             <TooltipTrigger render={<Button variant="ghost" size="icon-sm" aria-label="搜索" />}>
-              <SearchIcon />
+              <IconSearch aria-hidden="true" />
             </TooltipTrigger>
             <TooltipContent>搜索</TooltipContent>
           </Tooltip>
@@ -140,7 +138,7 @@ function App() {
             {theme === "dark" ? "浅色" : "深色"}
           </Button>
           <Button variant="default" size="sm" onClick={() => toast.success("已创建新的 Issue")}>
-            <PlusIcon />
+            <IconAdd aria-hidden="true" />
             新建
           </Button>
         </div>
@@ -149,10 +147,10 @@ function App() {
       <div className="flex">
         <aside className="hidden w-56 shrink-0 flex-col gap-1 border-r border-border bg-sidebar p-2 md:flex">
           {[
-            { label: "Issues", icon: BugIcon, active: true },
-            { label: "Performance", icon: ActivityIcon },
-            { label: "历史", icon: ClockIcon },
-            { label: "设置", icon: SettingsIcon },
+            { label: "Issues", icon: IconBug, active: true },
+            { label: "Performance", icon: IconGraphLine },
+            { label: "历史", icon: IconClock },
+            { label: "设置", icon: IconSettings },
           ].map((item) => (
             <button
               key={item.label}
@@ -193,7 +191,7 @@ function App() {
               <Button size="default">default</Button>
               <Button size="lg">lg</Button>
               <Button size="icon-sm" aria-label="更多">
-                <MoreHorizontalIcon />
+                <IconEllipsis aria-hidden="true" />
               </Button>
             </div>
           </Section>
@@ -249,27 +247,27 @@ function App() {
           <Section title="提示">
             <div className="grid gap-2 lg:grid-cols-2">
               <Alert>
-                <CircleAlertIcon />
+                <IconExclamation aria-hidden="true" />
                 <AlertTitle>默认提示</AlertTitle>
                 <AlertDescription>用 content-secondary 承载说明文字。</AlertDescription>
               </Alert>
               <Alert variant="info">
-                <CircleAlertIcon />
+                <IconExclamation aria-hidden="true" />
                 <AlertTitle>信息</AlertTitle>
                 <AlertDescription>重试次数已达上限。</AlertDescription>
               </Alert>
               <Alert variant="success">
-                <CheckIcon />
+                <IconCheckmark aria-hidden="true" />
                 <AlertTitle>成功</AlertTitle>
                 <AlertDescription>事件已写入 eventstore。</AlertDescription>
               </Alert>
               <Alert variant="warning">
-                <AlertTriangleIcon />
+                <IconWarning aria-hidden="true" />
                 <AlertTitle>警告</AlertTitle>
                 <AlertDescription>该 Issue 已被静音 7 天。</AlertDescription>
               </Alert>
               <Alert variant="destructive">
-                <CircleAlertIcon />
+                <IconExclamation aria-hidden="true" />
                 <AlertTitle>失败</AlertTitle>
                 <AlertDescription>relay 返回 429。</AlertDescription>
               </Alert>
@@ -315,7 +313,7 @@ function App() {
                         <TableCell className="text-right">
                           <Button variant="link" size="sm">
                             查看
-                            <ChevronRightIcon />
+                            <IconChevron aria-hidden="true" direction="right" />
                           </Button>
                         </TableCell>
                       </TableRow>
@@ -339,7 +337,7 @@ function App() {
                 <Empty>
                   <EmptyHeader>
                     <EmptyMedia variant="icon">
-                      <InboxIcon />
+                      <IconIssues aria-hidden="true" />
                     </EmptyMedia>
                     <EmptyTitle>还没有事件</EmptyTitle>
                     <EmptyDescription>接入 SDK 后，事件会出现在这里。</EmptyDescription>
@@ -392,16 +390,16 @@ function App() {
                 </DropdownMenuTrigger>
                 <DropdownMenuContent>
                   <DropdownMenuItem>
-                    <CheckIcon />
+                    <IconCheckmark aria-hidden="true" />
                     标记已解决
                   </DropdownMenuItem>
                   <DropdownMenuItem>
-                    <ClockIcon />
+                    <IconClock aria-hidden="true" />
                     静音 1 小时
                   </DropdownMenuItem>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem variant="destructive">
-                    <Trash2Icon />
+                    <IconDelete aria-hidden="true" />
                     删除
                   </DropdownMenuItem>
                 </DropdownMenuContent>

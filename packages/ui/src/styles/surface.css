@@ -1,0 +1,49 @@
+[data-slot="card"] {
+  border: 1px solid var(--scraps-border-primary);
+  border-radius: var(--scraps-radius-lg);
+  background-color: var(--scraps-background-primary);
+  box-shadow: none;
+}
+
+[data-slot="card-title"],
+[data-slot="dialog-title"] {
+  color: var(--scraps-content-headings);
+  font-size: var(--scraps-font-size-lg);
+}
+
+[data-slot="card-description"],
+[data-slot="dialog-description"] {
+  font-size: var(--scraps-font-size-sm);
+  color: var(--scraps-content-secondary);
+}
+
+[data-slot="card-footer"],
+[data-slot="dialog-footer"] {
+  border-top: 1px solid var(--scraps-border-secondary);
+  background-color: var(--scraps-background-secondary);
+}
+
+[data-slot="dialog-overlay"],
+[data-slot="sheet-overlay"] {
+  background-color: #10082845;
+  backdrop-filter: none;
+}
+
+[data-color-scheme="dark"] [data-slot="dialog-overlay"],
+[data-color-scheme="dark"] [data-slot="sheet-overlay"] {
+  background-color: #10082080;
+}
+
+[data-slot="dialog-content"],
+[data-slot="sheet-content"] {
+  border: 1px solid var(--scraps-border-primary);
+  border-radius: var(--scraps-radius-lg);
+  background-color: var(--scraps-background-overlay);
+  box-shadow: 0 4px 0 var(--scraps-border-primary);
+  padding: 16px;
+  gap: 16px;
+}
+
+[data-slot="dialog-title"] {
+  line-height: var(--scraps-font-line-height-compressed);
+}

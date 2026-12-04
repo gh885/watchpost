@@ -25,7 +25,7 @@ export default defineConfig({
     {
       term: "环境",
       translations: { "en-US": "Environment" },
-      forms: { "en-US": ["environments"] },
+      forms: { "en-US": ["environments", "Envs"] },
     },
     { term: "凭据", translations: { "en-US": "Credentials" } },
     { term: "静默", translations: { "en-US": "Snooze" } },
