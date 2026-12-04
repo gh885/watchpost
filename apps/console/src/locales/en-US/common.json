@@ -1,0 +1,7 @@
+{
+  "actions.refresh": "Refresh",
+  "actions.save": "Save",
+  "filters.environment.all": "All environments",
+  "filters.range.last14Days": "Last 14 days",
+  "filters.release.all": "All releases"
+}

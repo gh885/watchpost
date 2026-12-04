@@ -1,0 +1,9 @@
+{
+  "description": "错误监控与 Issue 管理",
+  "notFound.back": "返回 Issues",
+  "notFound.code": "404",
+  "notFound.description": "链接可能已失效，或者页面被移动了。",
+  "notFound.title": "页面不存在",
+  "pageTitle": "{{app}} — {{page}}",
+  "title": "Watchpost 控制台"
+}

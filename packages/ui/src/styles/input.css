@@ -1,0 +1,112 @@
+[data-slot="input"],
+[data-slot="textarea"],
+[data-slot="select-trigger"] {
+  border: 1px solid var(--scraps-border-primary);
+  border-radius: var(--scraps-radius-lg);
+  background-color: var(--scraps-interactive-chonky-debossed-neutral-background);
+  box-shadow: var(--sentry-debossed-shadow);
+  color: var(--scraps-content-primary);
+  font-size: var(--scraps-font-size-md);
+  transition:
+    border-color 120ms var(--ease-smooth),
+    box-shadow 120ms var(--ease-smooth);
+}
+
+[data-slot="input"],
+[data-slot="select-trigger"][data-size="default"] {
+  height: 36px;
+  padding: 0 16px;
+}
+
+[data-slot="select-trigger"] {
+  width: 100%;
+  padding-right: 12px;
+}
+
+[data-slot="select-trigger"][data-size="sm"] {
+  height: 28px;
+  border-radius: var(--scraps-radius-sm);
+  padding: 0 8px;
+  font-size: var(--scraps-font-size-xs);
+}
+
+[data-slot="textarea"] {
+  min-height: 80px;
+  padding: 8px 16px;
+  resize: vertical;
+}
+
+[data-slot="input"]::placeholder,
+[data-slot="textarea"]::placeholder {
+  color: var(--scraps-content-secondary);
+}
+
+[data-slot="input"]:focus-visible,
+[data-slot="textarea"]:focus-visible,
+[data-slot="select-trigger"]:focus-visible,
+[data-slot="select-trigger"][data-popup-open] {
+  border-color: var(--scraps-focus-default);
+  box-shadow:
+    var(--sentry-debossed-shadow),
+    0 0 0 2px var(--scraps-focus-default);
+  outline: none;
+}
+
+[data-slot="input"][aria-invalid="true"],
+[data-slot="textarea"][aria-invalid="true"],
+[data-slot="select-trigger"][aria-invalid="true"] {
+  border-color: var(--scraps-focus-invalid);
+  box-shadow:
+    var(--sentry-debossed-shadow),
+    0 0 0 2px var(--scraps-focus-invalid);
+}
+
+[data-slot="checkbox"],
+[data-slot="switch"],
+[data-slot="tabs-trigger"],
+[data-slot="toggle-group-item"],
+[data-slot="button"] {
+  outline-offset: 2px;
+}
+
+[data-slot="checkbox"]:focus-visible,
+[data-slot="switch"]:focus-visible,
+[data-slot="tabs-trigger"]:focus-visible,
+[data-slot="toggle-group-item"]:focus-visible {
+  border-color: var(--scraps-focus-default);
+  box-shadow: 0 0 0 2px var(--scraps-focus-default);
+  outline: none;
+}
+
+[data-slot="input-group"] {
+  height: 36px;
+  gap: 8px;
+  border: 1px solid var(--scraps-border-primary);
+  border-radius: var(--scraps-radius-lg);
+  padding: 0 12px;
+  background: var(--scraps-interactive-chonky-debossed-neutral-background);
+  box-shadow: var(--sentry-debossed-shadow);
+}
+
+[data-slot="input-group"]:focus-within {
+  outline: 2px solid var(--scraps-focus-default);
+  box-shadow: var(--sentry-debossed-shadow);
+}
+
+[data-slot="input-group-control"] {
+  width: 100%;
+  min-width: 0;
+  height: 32px;
+  border: 0;
+  padding: 0;
+  outline: 0;
+  background: transparent;
+  color: var(--scraps-content-primary);
+  font-size: var(--scraps-font-size-md);
+  box-shadow: none;
+}
+
+[data-slot="input-group-control"]:focus-visible {
+  outline: 0;
+  box-shadow: none;
+}

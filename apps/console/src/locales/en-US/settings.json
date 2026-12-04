@@ -1,0 +1,13 @@
+{
+  "api.description": "From VITE_API_BASE_URL.",
+  "api.label": "API base URL",
+  "credentials.description": "The console calls the API with a project management token. Nothing is validated yet.",
+  "credentials.title": "Credentials",
+  "project.label": "Project ID",
+  "project.placeholder": "e.g. 1",
+  "save.unavailable": "Placeholder: saving credentials is not wired up",
+  "title": "Settings",
+  "token.description": "Kept in this browser only. Not wired up yet.",
+  "token.label": "Management token",
+  "token.placeholder": "Bearer token"
+}

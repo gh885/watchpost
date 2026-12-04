@@ -11,6 +11,7 @@ export default defineConfig({
       "packages/ui/storybook-static/**",
       "packages/ui/src/components/ui/**",
       "!packages/ui/src/components/ui/*.stories.tsx",
+      "apps/console/src/routeTree.gen.ts",
     ],
   },
   lint: {
@@ -18,6 +19,7 @@ export default defineConfig({
       "packages/ui/storybook-static/**",
       "packages/ui/src/components/ui/**",
       "!packages/ui/src/components/ui/*.stories.tsx",
+      "apps/console/src/routeTree.gen.ts",
     ],
     extends: [recommended],
     jsPlugins: [

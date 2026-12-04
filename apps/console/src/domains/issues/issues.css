@@ -1,0 +1,244 @@
+.console-issues-body {
+  padding-right: 12px;
+  padding-left: 12px;
+}
+
+.console-issues-toolbar-container,
+.console-issues-content {
+  min-width: 350px;
+  container-type: inline-size;
+}
+
+.console-feed-toolbar {
+  grid-template-columns: 100%;
+  grid-template-areas: "filters" "search" "sort-save";
+}
+
+.console-feed-filters {
+  grid-area: filters;
+  justify-self: start;
+  max-width: 100%;
+}
+
+.console-feed-sort-save {
+  grid-area: sort-save;
+  justify-self: end;
+}
+
+.console-sort-menu[data-slot="dropdown-menu-content"] {
+  width: 240px;
+}
+
+.console-project-filter:lang(en-US) {
+  width: 172px;
+}
+
+.console-environment-filter:lang(en-US) {
+  width: 103px;
+}
+
+.console-range-filter:lang(en-US) {
+  width: 75px;
+}
+
+.console-save-view:lang(en-US) {
+  width: 83px;
+}
+
+.console-feed-search {
+  grid-area: search;
+  min-width: 0;
+}
+
+.console-feed-search button {
+  color: var(--scraps-content-secondary);
+  cursor: pointer;
+}
+
+.console-feed-search button svg {
+  width: 10px;
+  height: 10px;
+}
+
+.console-feed-table [data-slot="table-cell"] {
+  height: 83.25px;
+}
+
+.console-feed-table .console-select-column {
+  width: 32px;
+  padding-right: 0;
+  padding-left: 15px;
+  vertical-align: top;
+}
+
+.console-feed-table [data-slot="table-head"].console-select-column {
+  vertical-align: middle;
+}
+
+.console-feed-table .console-issue-column {
+  padding-left: 8px;
+  text-align: left;
+}
+
+.console-feed-table .console-last-seen-column {
+  width: 102px;
+}
+
+.console-feed-table .console-number-column,
+.console-feed-table .console-age-column,
+.console-feed-table .console-users-column {
+  width: 90px;
+}
+
+.console-feed-table .console-trend-column {
+  width: 191px;
+  text-align: left;
+}
+
+.console-feed-table .console-priority-column {
+  width: 90px;
+}
+
+.console-feed-table .console-assignee-column {
+  width: 100px;
+}
+
+.console-issue-summary {
+  line-height: 19.6px;
+}
+
+.console-issue-message {
+  padding-left: 9px;
+}
+
+.console-issue-message::before {
+  content: "";
+  position: absolute;
+  top: 3px;
+  bottom: 3px;
+  left: 0;
+  width: 3px;
+  border-radius: 1px;
+  background: var(--scraps-content-warning);
+}
+
+.console-issue-meta {
+  font-size: 12px;
+  line-height: 16.8px;
+}
+
+.console-time-link {
+  text-decoration-color: var(--scraps-content-secondary);
+}
+
+.console-trend-chart {
+  font-size: 12px;
+}
+
+.console-trend-chart path {
+  stroke: var(--scraps-border-neutral-vibrant);
+}
+
+.console-trend-chart .console-trend-baseline {
+  stroke: var(--scraps-border-transparent-neutral-muted);
+}
+
+.console-trend-chart .console-trend-bars {
+  fill: var(--scraps-border-neutral-vibrant);
+  stroke: none;
+}
+
+.console-trend-chart text {
+  font-size: 10px;
+}
+
+.console-priority {
+  border: 1px solid var(--scraps-border-warning-moderate);
+  color: var(--scraps-content-warning);
+  font-size: 12px;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .console-issue-summary:hover {
+    color: var(--scraps-content-primary);
+  }
+}
+
+.console-feed-table .console-last-seen-column,
+.console-feed-table .console-assignee-column,
+.console-feed-table .console-number-column,
+.console-feed-table .console-trend-column,
+.console-feed-table .console-age-column,
+.console-feed-table .console-users-column,
+.console-feed-table .console-priority-column {
+  display: none;
+}
+
+@container (min-width: 512px) {
+  .console-feed-table .console-last-seen-column,
+  .console-feed-table .console-assignee-column {
+    display: table-cell;
+  }
+}
+
+@container (min-width: 640px) {
+  .console-feed-table .console-number-column {
+    display: table-cell;
+  }
+}
+
+@container console-pane (min-width: 768px) {
+  .console-feed-toolbar {
+    grid-template-columns: 1fr auto;
+    grid-template-areas: "filters sort-save" "search search";
+  }
+}
+
+@container (min-width: 768px) {
+  .console-feed-table .console-trend-column {
+    display: table-cell;
+  }
+}
+
+@container (min-width: 896px) {
+  .console-feed-table .console-age-column,
+  .console-feed-table .console-users-column {
+    display: table-cell;
+  }
+}
+
+@container console-pane (min-width: 1152px) {
+  .console-feed-toolbar {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "filters search sort-save";
+  }
+}
+
+@container (min-width: 1152px) {
+  .console-feed-table .console-priority-column {
+    display: table-cell;
+  }
+}
+
+@container console-pane (min-width: 1024px) {
+  .console-issues-body {
+    padding-right: 16px;
+    padding-left: 16px;
+  }
+}
+
+@media (width < 992px) {
+  .console-issues-body {
+    flex: none;
+    overflow: visible;
+  }
+}
+
+@container console-pane (width < 768px) {
+  .console-feed-table .console-select-column {
+    display: none;
+  }
+  .console-feed-table .console-issue-column {
+    padding-left: 16px;
+  }
+}

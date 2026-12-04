@@ -1,0 +1,151 @@
+[data-slot="badge"] {
+  height: 20px;
+  gap: 4px;
+  border-width: 0;
+  border-radius: var(--scraps-radius-md);
+  padding: 0 4px;
+  box-shadow: none;
+  font-size: var(--scraps-font-size-sm);
+  font-weight: var(--scraps-font-weight-sans-medium);
+}
+
+[data-slot="badge"][data-variant="default"] {
+  background-color: var(--scraps-background-transparent-neutral-muted);
+  color: var(--scraps-content-secondary);
+}
+
+[data-slot="badge"][data-variant="secondary"] {
+  background-color: var(--scraps-background-transparent-accent-muted);
+  color: var(--scraps-content-accent);
+}
+
+[data-slot="badge"][data-variant="destructive"] {
+  background-color: var(--scraps-background-transparent-danger-muted);
+  color: var(--scraps-content-danger);
+}
+
+[data-slot="badge"][data-variant="outline"] {
+  border: 1px solid var(--scraps-border-primary);
+  color: var(--scraps-content-secondary);
+}
+
+[data-slot="badge"][data-variant="ghost"],
+[data-slot="badge"][data-variant="link"] {
+  background-color: transparent;
+}
+
+[data-slot="badge"][data-variant="link"] {
+  color: var(--scraps-interactive-link-accent-rest);
+}
+
+[data-slot="alert"] {
+  border: 1px solid var(--scraps-border-primary);
+  border-radius: var(--scraps-radius-lg);
+  background-color: var(--scraps-background-secondary);
+  padding: 12px 16px;
+  font-size: var(--scraps-font-size-md);
+}
+
+[data-slot="alert"] [data-slot="alert-description"] {
+  font-size: var(--scraps-font-size-sm);
+  color: inherit;
+  opacity: 0.85;
+}
+
+[data-slot="alert"][data-variant="destructive"] {
+  border-color: var(--scraps-border-danger-moderate);
+  background-color: var(--scraps-background-transparent-danger-muted);
+  color: var(--scraps-content-danger);
+}
+
+[data-slot="alert"][data-variant="warning"] {
+  border-color: var(--scraps-border-warning-moderate);
+  background-color: var(--scraps-background-transparent-warning-muted);
+  color: var(--scraps-content-warning);
+}
+
+[data-slot="alert"][data-variant="success"] {
+  border-color: var(--scraps-border-success-moderate);
+  background-color: var(--scraps-background-transparent-success-muted);
+  color: var(--scraps-content-success);
+}
+
+[data-slot="alert"][data-variant="info"] {
+  border-color: var(--scraps-border-accent-moderate);
+  background-color: var(--scraps-background-transparent-accent-muted);
+  color: var(--scraps-content-accent);
+}
+
+[data-slot="empty"] {
+  min-height: 200px;
+  border: 0;
+  padding: 32px 16px;
+  color: var(--scraps-content-secondary);
+}
+
+[data-slot="empty-title"] {
+  color: var(--scraps-content-primary);
+  font-size: var(--scraps-font-size-lg);
+}
+
+[data-slot="empty-description"] {
+  font-size: var(--scraps-font-size-sm);
+  color: var(--scraps-content-secondary);
+}
+
+[data-slot="field"] {
+  gap: 6px;
+}
+
+[data-slot="field-label"],
+[data-slot="label"] {
+  color: var(--scraps-content-primary);
+  font-size: var(--scraps-font-size-md);
+  font-weight: var(--scraps-font-weight-sans-medium);
+}
+
+[data-slot="field-description"] {
+  color: var(--scraps-content-secondary);
+  font-size: var(--scraps-font-size-sm);
+}
+
+[data-slot="field-error"] {
+  color: var(--scraps-content-danger);
+  font-size: var(--scraps-font-size-sm);
+}
+
+[data-sonner-toast] {
+  border: 1px solid var(--scraps-border-primary) !important;
+  border-radius: var(--scraps-radius-lg) !important;
+  background-color: var(--scraps-background-overlay) !important;
+  box-shadow: var(--sentry-popup-shadow) !important;
+  color: var(--scraps-content-primary) !important;
+  font-size: var(--scraps-font-size-md) !important;
+}
+
+[data-sonner-toast]::before {
+  content: "";
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  left: 0;
+  width: 4px;
+  border-radius: var(--scraps-radius-lg) 0 0 var(--scraps-radius-lg);
+  background-color: var(--scraps-border-primary);
+}
+
+[data-sonner-toast][data-type="success"]::before {
+  background-color: var(--scraps-background-success-vibrant);
+}
+
+[data-sonner-toast][data-type="warning"]::before {
+  background-color: var(--scraps-background-warning-vibrant);
+}
+
+[data-sonner-toast][data-type="error"]::before {
+  background-color: var(--scraps-background-danger-vibrant);
+}
+
+[data-sonner-toast][data-type="info"]::before {
+  background-color: var(--scraps-content-accent);
+}

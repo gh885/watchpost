@@ -1,0 +1,50 @@
+:root {
+  --sentry-popup-shadow: 0 2px 0 var(--scraps-border-primary);
+  --sentry-debossed-shadow: inset 0 1px 0 0 var(--scraps-interactive-chonky-debossed-neutral-chonk);
+}
+
+@layer base {
+  * {
+    border-color: var(--scraps-border-primary);
+  }
+
+  html {
+    font-family: var(--scraps-font-family-sans);
+    color-scheme: light;
+  }
+
+  [data-color-scheme="dark"] {
+    color-scheme: dark;
+  }
+
+  body {
+    margin: 0;
+    background-color: var(--scraps-background-primary);
+    color: var(--scraps-content-primary);
+    font-size: var(--scraps-font-size-md);
+    line-height: var(--scraps-font-line-height-comfortable);
+    -webkit-font-smoothing: antialiased;
+    -moz-osx-font-smoothing: grayscale;
+  }
+
+  h1,
+  h2,
+  h3,
+  h4,
+  h5,
+  h6 {
+    color: var(--scraps-content-headings);
+    font-weight: var(--scraps-font-weight-sans-medium);
+    line-height: var(--scraps-font-line-height-compressed);
+    margin: 0;
+  }
+
+  ::selection {
+    background-color: var(--scraps-background-transparent-accent-muted);
+  }
+
+  :focus-visible {
+    outline: 2px solid var(--scraps-focus-default);
+    outline-offset: 0;
+  }
+}

@@ -37,3 +37,6 @@ dist-ssr
 
 # Storybook 构建产物
 storybook-static
+
+# TanStack Router 缓存
+.tanstack/

@@ -9,31 +9,56 @@ type ThemeState = {
 
 const ThemeContext = createContext<ThemeState | null>(null)
 
+const STORAGE_KEY = "watchpost.theme"
 const darkQuery = "(prefers-color-scheme: dark)"
 
 function systemTheme(): Theme {
   return window.matchMedia(darkQuery).matches ? "dark" : "light"
 }
 
+function storedTheme(): Theme | null {
+  const stored = globalThis.localStorage?.getItem(STORAGE_KEY)
+
+  return stored === "light" || stored === "dark" ? stored : null
+}
+
+function applyTheme(theme: Theme) {
+  document.documentElement.dataset.colorScheme = theme
+}
+
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [system, setSystem] = useState<Theme>(systemTheme)
-  const [override, setOverride] = useState<Theme | null>(null)
-  const theme = override ?? system
+  const [theme, setTheme] = useState<Theme>("light")
 
   useEffect(() => {
+    const resolved = storedTheme() ?? systemTheme()
+
+    setTheme(resolved)
+    applyTheme(resolved)
+
     const media = window.matchMedia(darkQuery)
-    const sync = () => setSystem(media.matches ? "dark" : "light")
+    const sync = () => {
+      if (storedTheme() !== null) return
+      const next = systemTheme()
+      setTheme(next)
+      applyTheme(next)
+    }
 
     media.addEventListener("change", sync)
 
     return () => media.removeEventListener("change", sync)
   }, [])
 
-  useEffect(() => {
-    document.documentElement.dataset.colorScheme = theme
-  }, [theme])
-
-  const value = useMemo(() => ({ theme, setTheme: setOverride }), [theme])
+  const value = useMemo<ThemeState>(
+    () => ({
+      theme,
+      setTheme: (next) => {
+        localStorage.setItem(STORAGE_KEY, next)
+        setTheme(next)
+        applyTheme(next)
+      },
+    }),
+    [theme],
+  )
 
   return <ThemeContext value={value}>{children}</ThemeContext>
 }

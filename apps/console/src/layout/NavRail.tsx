@@ -1,0 +1,217 @@
+import { IconEllipsis } from "@sentry/icons/ellipsis"
+import { IconBroadcast } from "@sentry/icons/broadcast"
+import { IconBusiness } from "@sentry/icons/business"
+import { IconSearch } from "@sentry/icons/search"
+import { IconCircleDashed } from "@sentry/icons/circleDashed"
+import { IconMenu } from "@sentry/icons/menu"
+import { IconQuestion } from "@sentry/icons/question"
+import { IconSettings } from "@sentry/icons/settings"
+import { Link, useRouterState } from "@tanstack/react-router"
+import { useTranslation } from "react-i18next"
+import { toast } from "sonner"
+
+import {
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+  useSidebar,
+  useTheme,
+} from "@watchpost/ui"
+
+import { LocaleSwitcher } from "./LocaleSwitcher.tsx"
+import { resolveSection, sectionLabel, SECTIONS } from "./nav.ts"
+
+const ORGANIZATION_INITIAL = "X"
+const USER_INITIAL = "U"
+
+export function NavRail({ inDrawer = false }: { readonly inDrawer?: boolean }) {
+  const { t } = useTranslation("nav")
+  const pathname = useRouterState({ select: (state) => state.location.pathname })
+  const section = resolveSection(pathname)
+  const { isMobile, setOpenMobile } = useSidebar()
+
+  if (isMobile && !inDrawer) return <MobileNavigationHeader />
+
+  return (
+    <nav
+      aria-label={t("aria.main")}
+      className="console-rail flex h-full flex-none flex-col items-center border-r bg-background"
+    >
+      <div className="console-rail-header flex w-full flex-none items-center justify-center border-b">
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            render={
+              <button
+                className="console-brand flex size-8 items-center justify-center overflow-hidden border rounded-md font-medium cursor-pointer"
+                aria-label={t("actions.organization")}
+              />
+            }
+          >
+            {ORGANIZATION_INITIAL}
+          </DropdownMenuTrigger>
+          <DropdownMenuContent
+            side={isMobile ? "bottom" : "right"}
+            align="start"
+            className="console-navigation-menu"
+          >
+            <DropdownMenuLabel>{t("organization")}</DropdownMenuLabel>
+            <DropdownMenuItem render={<Link to="/settings" />}>
+              <IconSettings aria-hidden="true" />
+              {t("sections.settings")}
+            </DropdownMenuItem>
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </div>
+      <div className="flex w-full min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain p-1">
+        {SECTIONS.map((item) => (
+          <Link
+            key={item.id}
+            to={item.to}
+            aria-label={sectionLabel(t, item.id)}
+            data-active={item.id === section}
+            className="console-rail-link flex min-w-0 flex-none flex-col items-center gap-1 text-muted-foreground no-underline"
+            onClick={() => {
+              if (!inDrawer) setOpenMobile(false)
+            }}
+          >
+            <span className="console-rail-icon flex w-8 h-8 items-center justify-center rounded-md">
+              <item.icon aria-hidden="true" />
+            </span>
+            <span className="console-rail-label max-w-full block font-medium leading-4">
+              {sectionLabel(t, item.id)}
+            </span>
+          </Link>
+        ))}
+      </div>
+      {!inDrawer && (
+        <div className="flex flex-none flex-col items-center gap-2 py-2 px-0">
+          <div className="console-rail-tools flex flex-col w-8 border rounded-md bg-background">
+            <NavigationTools />
+          </div>
+          <AccountMenu />
+        </div>
+      )}
+    </nav>
+  )
+}
+
+function NavigationTools({ mobile = false }: { readonly mobile?: boolean }) {
+  const { t } = useTranslation("nav")
+  const { isMobile } = useSidebar()
+  const unavailable = () => toast(t("preview.unavailable"))
+  const actions = {
+    search: {
+      label: t("actions.search"),
+      icon: IconSearch,
+      onClick: () => document.getElementById("issue-search")?.focus(),
+    },
+    onboarding: { label: t("actions.onboarding"), icon: IconCircleDashed, onClick: unavailable },
+    upgrade: { label: t("actions.upgrade"), icon: IconBusiness, onClick: unavailable },
+    whatsNew: { label: t("actions.whatsNew"), icon: IconBroadcast, onClick: unavailable },
+  }
+  const order = mobile
+    ? (["onboarding", "upgrade", "search"] as const)
+    : (["search", "onboarding", "upgrade", "whatsNew"] as const)
+  return (
+    <>
+      {order.map((name) => {
+        const { label, icon: Icon, onClick } = actions[name]
+        return (
+          <button key={name} aria-label={label} onClick={onClick}>
+            <Icon aria-hidden="true" />
+            {!mobile && name === "onboarding" && (
+              <span className="console-onboarding-count absolute text-accent-foreground">{5}</span>
+            )}
+          </button>
+        )
+      })}
+      <DropdownMenu>
+        <DropdownMenuTrigger render={<button aria-label={t("actions.help")} />}>
+          <IconEllipsis aria-hidden="true" />
+        </DropdownMenuTrigger>
+        <DropdownMenuContent
+          side={mobile ? undefined : isMobile ? "bottom" : "right"}
+          align={mobile || !isMobile ? "end" : "center"}
+          className={mobile ? undefined : "console-navigation-menu"}
+        >
+          <DropdownMenuItem onClick={() => toast(t("preview.description"))}>
+            <IconQuestion aria-hidden="true" />
+            {t("actions.help")}
+          </DropdownMenuItem>
+          <DropdownMenuItem
+            render={mobile ? undefined : <Link to="/settings" />}
+            onClick={mobile ? unavailable : undefined}
+          >
+            {mobile ? <IconBroadcast aria-hidden="true" /> : <IconSettings aria-hidden="true" />}
+            {mobile ? t("actions.whatsNew") : t("sections.settings")}
+          </DropdownMenuItem>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </>
+  )
+}
+
+function AccountMenu() {
+  const { t } = useTranslation("nav")
+  const { theme, setTheme } = useTheme()
+  const { isMobile } = useSidebar()
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={
+          <button
+            className="console-user flex w-8 h-8 items-center justify-center overflow-hidden border rounded-md font-medium cursor-pointer"
+            aria-label={t("actions.account")}
+          />
+        }
+      >
+        {USER_INITIAL}
+      </DropdownMenuTrigger>
+      <DropdownMenuContent
+        side={isMobile ? "bottom" : "right"}
+        align={isMobile ? "center" : "end"}
+        className="console-navigation-menu"
+      >
+        <DropdownMenuLabel>{t("actions.account")}</DropdownMenuLabel>
+        <DropdownMenuItem onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>
+          {theme === "dark" ? t("theme.toLight") : t("theme.toDark")}
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <LocaleSwitcher />
+        <DropdownMenuItem render={<Link to="/settings" />}>
+          <IconSettings aria-hidden="true" />
+          {t("sections.settings")}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}
+
+function MobileNavigationHeader() {
+  const { t } = useTranslation("nav")
+  const { openMobile, toggleSidebar } = useSidebar()
+  return (
+    <header className="console-mobile-header flex flex-none items-center justify-between border-b bg-surface">
+      <Button
+        size="icon"
+        variant="outline"
+        aria-label={openMobile ? t("actions.collapse") : t("actions.expand")}
+        aria-controls="section-navigation"
+        aria-expanded={openMobile}
+        onClick={toggleSidebar}
+      >
+        <IconMenu aria-hidden="true" />
+      </Button>
+      <div className="flex items-center gap-2">
+        <div className="console-mobile-tools flex items-center border rounded-md">
+          <NavigationTools mobile />
+        </div>
+        <AccountMenu />
+      </div>
+    </header>
+  )
+}

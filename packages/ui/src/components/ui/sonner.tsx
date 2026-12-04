@@ -1,4 +1,8 @@
-import { CircleCheckIcon, InfoIcon, Loader2Icon, OctagonXIcon, TriangleAlertIcon } from "lucide-react"
+import { IconCircleCheckmark } from "@sentry/icons/circleCheckmark"
+import { IconCircleDashed } from "@sentry/icons/circleDashed"
+import { IconFatal } from "@sentry/icons/fatal"
+import { IconInfo } from "@sentry/icons/info"
+import { IconWarning } from "@sentry/icons/warning"
 import { Toaster as Sonner, type ToasterProps } from "sonner"
 
 import { useTheme } from "@/components/theme-provider.tsx"
@@ -11,11 +15,11 @@ function Toaster({ ...props }: ToasterProps) {
       theme={theme}
       className="toaster group"
       icons={{
-        success: <CircleCheckIcon className="size-4" />,
-        info: <InfoIcon className="size-4" />,
-        warning: <TriangleAlertIcon className="size-4" />,
-        error: <OctagonXIcon className="size-4" />,
-        loading: <Loader2Icon className="size-4 animate-spin" />,
+        success: <IconCircleCheckmark aria-hidden="true" className="size-4" />,
+        info: <IconInfo aria-hidden="true" className="size-4" />,
+        warning: <IconWarning aria-hidden="true" className="size-4" />,
+        error: <IconFatal aria-hidden="true" className="size-4" />,
+        loading: <IconCircleDashed aria-hidden="true" className="size-4 animate-spin" />,
       }}
       style={
         {

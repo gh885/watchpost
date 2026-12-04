@@ -1,0 +1,10 @@
+{
+  "columns.environment": "Environment",
+  "columns.event": "Event",
+  "columns.issue": "Issue",
+  "columns.level": "Level",
+  "columns.publishedAt": "Published at",
+  "empty.description": "Events show up here once relay receives them. Event queries are not wired up yet.",
+  "empty.title": "No events yet",
+  "title": "Events"
+}
