@@ -1,9 +1,11 @@
 # Console
 
 - 应用内部导入用 `#`；`@` 指向 `packages/ui/src`，仅供生成组件使用。
-- 主题与 Toaster 依赖 `@watchpost/ui` 的 `ThemeProvider`，不要另建主题上下文。
-- 不手改 `src/routeTree.gen.ts`；由 TanStack Router 生成。
-- 当前使用本地预览数据，接入前不引入 API 客户端。
-- 组件用 `useTranslation("<namespace>")`，namespace 对应词典文件名；key 必须为完整字面量，禁止动态拼接，以便静态检查。
-- 词条只通过 `x18n set/apply/rename/delete` 修改；key 用 lowerCamel 点号前缀：`actions.*`、`aria.*`、`filters.*`。
-- 支持语言由 `src/locales/*` 自动推导，新增语言只加词典目录，不改 `locale.ts`。
+- 主题与 Toaster 共用 `@watchpost/ui` 的 ThemeProvider；登录页固定深色，配色集中于 `auth.css` 的 `--auth-*`。
+- 不手改 `src/routeTree.gen.ts`，由 TanStack Router 生成。
+- 认证共用 better-auth 客户端；登录与重置密码页不套控制台壳。OAuth 按钮常驻，公开配置决定点击后登录还是提示未配置。
+- 登录插画保留 Sentry 分层几何与出血效果；动画只用 CSS，遵守 `prefers-reduced-motion`。裁剪由页面容器承担，插画栏保持 `overflow: visible`。
+- 按钮与表单复用 `@watchpost/ui`；字段校验交给 TanStack Form，业务文案由调用方传入。
+- Issue/Event 页面仍用预览数据，接 API 时复用 `@watchpost/api` 契约。
+- 翻译 key 使用完整字面量与 lowerCamel 点号前缀（如 `actions.*`），禁止动态拼接；词条只通过 `x18n set/apply/rename/delete` 修改。
+- 支持语言从词典目录推导，新增语言不改 `locale.ts`。

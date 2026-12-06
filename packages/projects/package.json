@@ -8,10 +8,10 @@
     "./postgres": "./src/postgres/layer.ts"
   },
   "scripts": {
-    "provision": "node src/provision.ts",
+    "provision": "node --env-file-if-exists=../../.env src/provision.ts",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "configure": "node src/configure.ts"
+    "configure": "node --env-file-if-exists=../../.env src/configure.ts"
   },
   "dependencies": {
     "@effect/platform-node": "catalog:",

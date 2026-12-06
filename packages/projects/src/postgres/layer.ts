@@ -1,20 +1,25 @@
+import { ProjectIdSchema } from "@watchpost/interfaces"
 import { Db } from "@watchpost/postgres"
 import { and, eq } from "drizzle-orm"
 import { Effect, Layer, Schema } from "effect"
-import { Digest } from "effect/crypto"
-import { ProjectAccessSchema, ProjectConfigSchema, ProjectError, ProjectStore } from "../project.ts"
-import { projectKeys, projects, projectTokens } from "./schema.ts"
+import {
+  ProjectConfigSchema,
+  ProjectDescriptorSchema,
+  ProjectError,
+  ProjectStore,
+} from "../project.ts"
+import { projectKeys, projectTeams, projects } from "./schema.ts"
 
 const unavailable = (cause: unknown) => new ProjectError({ code: "Unavailable", cause })
 const denied = () => new ProjectError({ code: "Denied", cause: undefined })
+const missing = () => new ProjectError({ code: "NotFound", cause: undefined })
 
 export const postgres = Layer.effect(
   ProjectStore,
   Effect.gen(function* () {
     const db = yield* Db
-    const digest = yield* Digest.Digest
     const decode = Schema.decodeUnknownEffect(ProjectConfigSchema)
-    const decodeAccess = Schema.decodeUnknownEffect(ProjectAccessSchema)
+    const decodeDescriptor = Schema.decodeUnknownEffect(ProjectDescriptorSchema)
 
     return ProjectStore.of({
       authorize: Effect.fn("ProjectStore.authorize")(function* (projectId, key) {
@@ -40,26 +45,28 @@ export const postgres = Layer.effect(
           projectRoot: row.projectRoot ?? undefined,
         }).pipe(Effect.mapError((cause) => new ProjectError({ code: "Corrupt", cause })))
       }),
-      authorizeToken: Effect.fn("ProjectStore.authorizeToken")(function* (token) {
-        const hash = yield* digest.digestHex(Digest.sha256, new TextEncoder().encode(token))
+      get: Effect.fn("ProjectStore.get")(function* (projectId) {
+        const projectIdValue = yield* Schema.decodeEffect(ProjectIdSchema)(projectId).pipe(
+          Effect.mapError((cause) => new ProjectError({ code: "Corrupt", cause })),
+        )
         const rows = yield* db
-          .select({ projectId: projectTokens.projectId, tokenId: projectTokens.id })
-          .from(projectTokens)
-          .innerJoin(projects, eq(projects.id, projectTokens.projectId))
-          .where(
-            and(
-              eq(projectTokens.tokenHash, hash),
-              eq(projectTokens.enabled, true),
-              eq(projects.enabled, true),
-            ),
-          )
+          .select({ organizationId: projects.organizationId })
+          .from(projects)
+          .where(and(eq(projects.id, projectIdValue), eq(projects.enabled, true)))
           .limit(1)
           .pipe(Effect.mapError(unavailable))
         const row = rows[0]
-        if (row === undefined) return yield* denied()
-        return yield* decodeAccess(row).pipe(
-          Effect.mapError((cause) => new ProjectError({ code: "Corrupt", cause })),
-        )
+        if (row === undefined) return yield* missing()
+        const teams = yield* db
+          .select({ teamId: projectTeams.teamId })
+          .from(projectTeams)
+          .where(eq(projectTeams.projectId, projectIdValue))
+          .pipe(Effect.mapError(unavailable))
+        return yield* decodeDescriptor({
+          projectId: projectIdValue,
+          organizationId: row.organizationId,
+          teamIds: teams.map((team) => team.teamId),
+        }).pipe(Effect.mapError((cause) => new ProjectError({ code: "Corrupt", cause })))
       }),
     })
   }),

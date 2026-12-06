@@ -1,12 +1,12 @@
 # projects
 
-创建项目与凭据：
+创建项目与 SDK 采集 key：
 
 ```bash
-vp run projects#provision 1 --project-root /srv/app
+vp run projects#provision 1 --organization <organizationId> --slug demo-project --teams <teamId>
 ```
 
-输出 projectId、publicKey 和一次性显示的 token。publicKey 用于 SDK DSN，token 用于 API Bearer 授权；重复创建失败，不覆盖已有配置。
+输出 projectId 与 publicKey，DSN 为 `http://<publicKey>@localhost:4400/1`。项目 ID 使用数字以兼容 Sentry SDK；多个团队 ID 用逗号分隔。组织与团队由 [identity](../identity/README.md) 创建，API token 也由其签发。重复创建失败。
 
 修改处理配置并递增修订号：
 

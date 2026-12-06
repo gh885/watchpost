@@ -8,7 +8,7 @@ import {
 } from "@watchpost/interfaces"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
-import { ProjectAuthorization } from "./authorization.ts"
+import { Authorization } from "./authorization.ts"
 import { PAGE_LIMIT_MAX } from "./pagination.ts"
 import { CorruptData, NotFound, ServiceUnavailable } from "./problem.ts"
 
@@ -48,4 +48,4 @@ export const eventsGroup = HttpApiGroup.make("events")
       error: [CorruptData, NotFound, ServiceUnavailable],
     }),
   )
-  .middleware(ProjectAuthorization)
+  .middleware(Authorization)

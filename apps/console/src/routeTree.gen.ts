@@ -11,7 +11,9 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as IndexRouteImport } from './routes/index'
 import { Route as DashboardsRouteImport } from './routes/dashboards'
+import { Route as LoginRouteImport } from './routes/login'
 import { Route as MonitorsRouteImport } from './routes/monitors'
+import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as EventsIndexRouteImport } from './routes/events/index'
 import { Route as IssuesIndexRouteImport } from './routes/issues/index'
 import { Route as IssuesIssueIdRouteImport } from './routes/issues/$issueId'
@@ -27,9 +29,19 @@ const DashboardsRoute = DashboardsRouteImport.update({
   path: '/dashboards',
   getParentRoute: () => rootRouteImport,
 } as any)
+const LoginRoute = LoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const MonitorsRoute = MonitorsRouteImport.update({
   id: '/monitors',
   path: '/monitors',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ResetPasswordRoute = ResetPasswordRouteImport.update({
+  id: '/reset-password',
+  path: '/reset-password',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EventsIndexRoute = EventsIndexRouteImport.update({
@@ -56,7 +68,9 @@ const SettingsIndexRoute = SettingsIndexRouteImport.update({
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
   '/dashboards': typeof DashboardsRoute
+  '/login': typeof LoginRoute
   '/monitors': typeof MonitorsRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/issues/$issueId': typeof IssuesIssueIdRoute
   '/events/': typeof EventsIndexRoute
   '/issues/': typeof IssuesIndexRoute
@@ -65,7 +79,9 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
   '/dashboards': typeof DashboardsRoute
+  '/login': typeof LoginRoute
   '/monitors': typeof MonitorsRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/issues/$issueId': typeof IssuesIssueIdRoute
   '/events': typeof EventsIndexRoute
   '/issues': typeof IssuesIndexRoute
@@ -75,7 +91,9 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/': typeof IndexRoute
   '/dashboards': typeof DashboardsRoute
+  '/login': typeof LoginRoute
   '/monitors': typeof MonitorsRoute
+  '/reset-password': typeof ResetPasswordRoute
   '/issues/$issueId': typeof IssuesIssueIdRoute
   '/events/': typeof EventsIndexRoute
   '/issues/': typeof IssuesIndexRoute
@@ -86,7 +104,9 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/dashboards'
+    | '/login'
     | '/monitors'
+    | '/reset-password'
     | '/issues/$issueId'
     | '/events/'
     | '/issues/'
@@ -95,7 +115,9 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/dashboards'
+    | '/login'
     | '/monitors'
+    | '/reset-password'
     | '/issues/$issueId'
     | '/events'
     | '/issues'
@@ -104,7 +126,9 @@ export interface FileRouteTypes {
     | '__root__'
     | '/'
     | '/dashboards'
+    | '/login'
     | '/monitors'
+    | '/reset-password'
     | '/issues/$issueId'
     | '/events/'
     | '/issues/'
@@ -114,7 +138,9 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   IndexRoute: typeof IndexRoute
   DashboardsRoute: typeof DashboardsRoute
+  LoginRoute: typeof LoginRoute
   MonitorsRoute: typeof MonitorsRoute
+  ResetPasswordRoute: typeof ResetPasswordRoute
   IssuesIssueIdRoute: typeof IssuesIssueIdRoute
   EventsIndexRoute: typeof EventsIndexRoute
   IssuesIndexRoute: typeof IssuesIndexRoute
@@ -137,11 +163,25 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof DashboardsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/login': {
+      id: '/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof LoginRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/monitors': {
       id: '/monitors'
       path: '/monitors'
       fullPath: '/monitors'
       preLoaderRoute: typeof MonitorsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/reset-password': {
+      id: '/reset-password'
+      path: '/reset-password'
+      fullPath: '/reset-password'
+      preLoaderRoute: typeof ResetPasswordRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/events/': {
@@ -178,7 +218,9 @@ declare module '@tanstack/react-router' {
 const rootRouteChildren: RootRouteChildren = {
   IndexRoute: IndexRoute,
   DashboardsRoute: DashboardsRoute,
+  LoginRoute: LoginRoute,
   MonitorsRoute: MonitorsRoute,
+  ResetPasswordRoute: ResetPasswordRoute,
   IssuesIssueIdRoute: IssuesIssueIdRoute,
   EventsIndexRoute: EventsIndexRoute,
   IssuesIndexRoute: IssuesIndexRoute,

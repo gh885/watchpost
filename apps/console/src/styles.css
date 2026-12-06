@@ -1,6 +1,7 @@
 @import "@watchpost/ui/styles.css";
 @import "./layout/layout.css";
 @import "./domains/issues/issues.css";
+@import "./auth/auth.css";
 @source "../../../packages/ui/src";
 
 .console-shell {

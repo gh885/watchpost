@@ -1,8 +1,11 @@
 import {
   FAILURE_FIELDS,
   type FailureCode,
+  OrganizationIdSchema,
   ProjectIdSchema,
   type ProjectId,
+  SlugSchema,
+  TeamIdSchema,
 } from "@watchpost/interfaces"
 import { Context, type Effect, Schema } from "effect"
 
@@ -13,15 +16,21 @@ export const ProjectConfigSchema = Schema.Struct({
 
 export type ProjectConfig = typeof ProjectConfigSchema.Type
 
-export const ProjectAccessSchema = Schema.Struct({
+export const ProjectSlugSchema = SlugSchema
+
+export type ProjectSlug = typeof ProjectSlugSchema.Type
+
+export const ProjectDescriptorSchema = Schema.Struct({
   projectId: ProjectIdSchema,
-  tokenId: Schema.String,
+  organizationId: OrganizationIdSchema,
+  teamIds: Schema.Array(TeamIdSchema),
 })
 
-export type ProjectAccess = typeof ProjectAccessSchema.Type
+export type ProjectDescriptor = typeof ProjectDescriptorSchema.Type
 
 const PROJECT_FAILURE_CODES = [
   "Denied",
+  "NotFound",
   "Unavailable",
   "Corrupt",
 ] as const satisfies ReadonlyArray<FailureCode>
@@ -44,6 +53,6 @@ export class ProjectStore extends Context.Service<
       projectId: ProjectId,
       key: string,
     ) => Effect.Effect<ProjectConfig, ProjectError>
-    readonly authorizeToken: (token: string) => Effect.Effect<ProjectAccess, ProjectError>
+    readonly get: (projectId: ProjectId) => Effect.Effect<ProjectDescriptor, ProjectError>
   }
 >()("watchpost/projects/ProjectStore") {}
