@@ -15,6 +15,9 @@
 
   [data-color-scheme="dark"] {
     color-scheme: dark;
+
+    --scraps-interactive-chonky-embossed-neutral-background: #2d2b30;
+    --scraps-interactive-chonky-embossed-neutral-chonk: #131215;
   }
 
   body {

@@ -4,8 +4,10 @@ import { CurrentProject } from "@watchpost/api"
 import { EventStore } from "@watchpost/eventstore"
 import { Effect } from "effect"
 import { PageSize } from "../pagination.ts"
+import { requireScope } from "../scopes.ts"
 
 export const listEvents = Effect.fn("api.listEvents")(function* ({ query }: ListEventsArgs) {
+  yield* requireScope("event:read")
   const store = yield* EventStore
   const pageSize = yield* PageSize
   const page = yield* store
@@ -15,6 +17,7 @@ export const listEvents = Effect.fn("api.listEvents")(function* ({ query }: List
 })
 
 export const getEvent = Effect.fn("api.getEvent")(function* ({ params }: GetEventArgs) {
+  yield* requireScope("event:read")
   const store = yield* EventStore
   return yield* store.get(yield* CurrentProject, params.eventId).pipe(asProblems)
 })

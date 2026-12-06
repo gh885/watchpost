@@ -2,7 +2,7 @@ import { CursorSchema, IssueIdSchema, ProjectIdSchema } from "@watchpost/interfa
 import { IssueSchema, IssueStatusSchema } from "@watchpost/issues/model"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
-import { ProjectAuthorization } from "./authorization.ts"
+import { Authorization } from "./authorization.ts"
 import { PAGE_LIMIT_MAX } from "./pagination.ts"
 import { CorruptData, NotFound, ServiceUnavailable } from "./problem.ts"
 
@@ -56,4 +56,4 @@ export const issuesGroup = HttpApiGroup.make("issues")
       error: [CorruptData, NotFound, ServiceUnavailable],
     }),
   )
-  .middleware(ProjectAuthorization)
+  .middleware(Authorization)

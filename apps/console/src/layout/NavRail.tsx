@@ -6,7 +6,7 @@ import { IconCircleDashed } from "@sentry/icons/circleDashed"
 import { IconMenu } from "@sentry/icons/menu"
 import { IconQuestion } from "@sentry/icons/question"
 import { IconSettings } from "@sentry/icons/settings"
-import { Link, useRouterState } from "@tanstack/react-router"
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
@@ -14,6 +14,7 @@ import {
   Button,
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
@@ -22,17 +23,23 @@ import {
   useTheme,
 } from "@watchpost/ui"
 
+import { authClient } from "#/auth/client.ts"
 import { LocaleSwitcher } from "./LocaleSwitcher.tsx"
 import { resolveSection, sectionLabel, SECTIONS } from "./nav.ts"
 
-const ORGANIZATION_INITIAL = "X"
-const USER_INITIAL = "U"
+const FALLBACK_INITIAL = "W"
 
 export function NavRail({ inDrawer = false }: { readonly inDrawer?: boolean }) {
   const { t } = useTranslation("nav")
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   const section = resolveSection(pathname)
   const { isMobile, setOpenMobile } = useSidebar()
+  const organizations = authClient.useListOrganizations()
+  const { data: session } = authClient.useSession()
+  const activeOrganization = organizations.data?.find(
+    (item) => item.id === session?.session.activeOrganizationId,
+  )
+  const organizationName = activeOrganization?.name ?? t("organization")
 
   if (isMobile && !inDrawer) return <MobileNavigationHeader />
 
@@ -51,18 +58,20 @@ export function NavRail({ inDrawer = false }: { readonly inDrawer?: boolean }) {
               />
             }
           >
-            {ORGANIZATION_INITIAL}
+            {organizationName.slice(0, 1).toUpperCase()}
           </DropdownMenuTrigger>
           <DropdownMenuContent
             side={isMobile ? "bottom" : "right"}
             align="start"
             className="console-navigation-menu"
           >
-            <DropdownMenuLabel>{t("organization")}</DropdownMenuLabel>
-            <DropdownMenuItem render={<Link to="/settings" />}>
-              <IconSettings aria-hidden="true" />
-              {t("sections.settings")}
-            </DropdownMenuItem>
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>{organizationName}</DropdownMenuLabel>
+              <DropdownMenuItem render={<Link to="/settings" />}>
+                <IconSettings aria-hidden="true" />
+                {t("sections.settings")}
+              </DropdownMenuItem>
+            </DropdownMenuGroup>
           </DropdownMenuContent>
         </DropdownMenu>
       </div>
@@ -159,6 +168,10 @@ function AccountMenu() {
   const { t } = useTranslation("nav")
   const { theme, setTheme } = useTheme()
   const { isMobile } = useSidebar()
+  const navigate = useNavigate()
+  const { data: session } = authClient.useSession()
+  const email = session?.user.email
+  const initial = (email ?? FALLBACK_INITIAL).slice(0, 1).toUpperCase()
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -169,22 +182,32 @@ function AccountMenu() {
           />
         }
       >
-        {USER_INITIAL}
+        {initial}
       </DropdownMenuTrigger>
       <DropdownMenuContent
         side={isMobile ? "bottom" : "right"}
         align={isMobile ? "center" : "end"}
         className="console-navigation-menu"
       >
-        <DropdownMenuLabel>{t("actions.account")}</DropdownMenuLabel>
-        <DropdownMenuItem onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>
-          {theme === "dark" ? t("theme.toLight") : t("theme.toDark")}
-        </DropdownMenuItem>
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>{email ?? t("actions.account")}</DropdownMenuLabel>
+          <DropdownMenuItem onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>
+            {theme === "dark" ? t("theme.toLight") : t("theme.toDark")}
+          </DropdownMenuItem>
+        </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <LocaleSwitcher />
         <DropdownMenuItem render={<Link to="/settings" />}>
           <IconSettings aria-hidden="true" />
           {t("sections.settings")}
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          onClick={() => {
+            void authClient.signOut().then(() => navigate({ to: "/login" }))
+          }}
+        >
+          {t("actions.signOut")}
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>

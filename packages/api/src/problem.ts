@@ -110,7 +110,7 @@ export const toProblem = <Code extends FailureCode>(failure: {
   ) => ProblemOf<Code>
   return new Problem({
     detail: PROBLEM_DETAIL[failure.code],
-    context: failure.context,
+    ...(failure.context === undefined ? {} : { context: failure.context }),
   })
 }
 

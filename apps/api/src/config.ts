@@ -1,5 +1,14 @@
 import { PAGE_LIMIT_MAX } from "@watchpost/api"
-import { databaseUrl as databaseUrlSecret, logLevel, port } from "@watchpost/config"
+import {
+  authBaseUrl,
+  authConsoleUrl,
+  authSocialProviders as authSocialProvidersValue,
+  authSecret as authSecretValue,
+  authTrustedOrigins,
+  databaseUrl as databaseUrlSecret,
+  logLevel,
+  port,
+} from "@watchpost/config"
 import { Config, Effect, Schema } from "effect"
 
 export const apiConfig = Effect.gen(function* () {
@@ -10,7 +19,12 @@ export const apiConfig = Effect.gen(function* () {
       "PAGE_SIZE",
     ).pipe(Config.withDefault(50)),
     logLevel,
+    authBaseUrl,
+    authConsoleUrl,
+    authTrustedOrigins,
   })
   const databaseUrl = yield* databaseUrlSecret
-  return { ...config, databaseUrl }
+  const authSecret = yield* authSecretValue
+  const authSocialProviders = yield* authSocialProvidersValue
+  return { ...config, databaseUrl, authSecret, authSocialProviders }
 })

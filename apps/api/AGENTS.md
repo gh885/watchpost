@@ -1,6 +1,6 @@
 # api
 
-handler 通过 CurrentProject 访问数据，操作者取 CurrentActor，不信任客户端自报身份。health 不要求授权。
+handler 的项目与操作者取授权上下文，不信任客户端自报身份；读取和状态修改分别校验 scope。health 与公开配置不要求授权。
 
 状态修改与审计记录同事务。Schema 负责游标编解码；HTTP 状态与文案只在响应边界，生命周期规则属于 issues。
 

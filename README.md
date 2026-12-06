@@ -1,32 +1,40 @@
 # Watchpost
 
-基于 TypeScript 和 Effect 的轻量级错误监控服务，支持 Sentry SDK 错误事件接入、归组与 Issue 管理。监控控制台（`apps/console`）目前只有布局与占位页。
+基于 TypeScript 和 Effect 的轻量级错误监控服务，支持 Sentry SDK 错误事件接入、归组与 Issue 管理。控制台已接入登录，Issue/Event 页面仍使用预览数据。
 
 ## 本地运行
 
-需要 Node.js 22.18+ 和 PostgreSQL。开发使用新建数据库，当前迁移不包含旧数据回填。
+需要 Node.js 22.18+、PostgreSQL 18 和 Docker。若 Windows 侧没有 Docker CLI、Docker Engine 运行在 WSL Ubuntu 中，请在 WSL 终端进入仓库目录后运行下面的 `docker compose` 命令；在 Windows 终端启动应用时，确保 WSL 中的数据库端口可从 Windows 访问。开发使用新建数据库，当前迁移不包含旧数据回填。
 
 ```bash
 vp install
-docker run -d --name watchpost-db -p 5432:5432 \
-  -e POSTGRES_USER=watchpost -e POSTGRES_PASSWORD=watchpost -e POSTGRES_DB=watchpost \
-  postgres:17
-export DATABASE_URL=postgres://watchpost:watchpost@localhost:5432/watchpost
+cp .env.example .env
+docker compose up -d --wait
 vp run db:migrate
-vp run projects#provision 1
+vp run identity#provision dev@example.com --organization demo-org --team demo-team
+vp run projects#provision 1 --organization <organizationId> --slug demo-project --teams <teamId>
 ```
 
-创建命令输出 `publicKey` 和管理 `token`。SDK DSN 为 `http://<publicKey>@localhost:4400/1`，API 使用 `Authorization: Bearer <token>`。
+identity 输出登录密码、`organizationId` 与 `teamId`，将后两项填入 projects 命令；projects 输出 `publicKey`。SDK DSN 为 `http://<publicKey>@localhost:4400/1`，项目 ID 使用数字以兼容 Sentry SDK。
 
-在三个终端分别设置 `DATABASE_URL` 并启动：
+应用入口与迁移配置读取根目录 `.env`；`vp run` 不透传 shell 环境变量。
+
+API token 单独签发（明文只显示一次）：
+
+```bash
+vp run identity#token ci --email dev@example.com --scopes event:read,event:write --projects 1
+```
+
+分别在四个终端启动：
 
 ```bash
 vp run dev:relay
 vp run dev:worker
 vp run dev:api
+vp run dev:console
 ```
 
-以上环境变量写法适用于 Bash；PowerShell 使用 `$env:DATABASE_URL = "连接串"`。relay 只接收任务，事件处理需要 worker。
+控制台地址为 `http://localhost:4600`，使用上述邮箱密码登录。relay 只负责接收，处理事件需启动 worker。`docker compose down` 停库，`docker compose down -v` 同时删除数据。
 
 ## 开发命令
 

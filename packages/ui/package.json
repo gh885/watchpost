@@ -19,6 +19,7 @@
     "@sentry/icons": "catalog:",
     "@sentry/scraps": "^0.8.0",
     "@tailwindcss/vite": "^4",
+    "@tanstack/react-form": "^1.33.6",
     "class-variance-authority": "^0.7.1",
     "cn": "^0.5.2",
     "react": "^19.3.1",

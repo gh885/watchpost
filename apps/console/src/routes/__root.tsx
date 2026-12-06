@@ -28,6 +28,7 @@ export const Route = createRootRouteWithContext<{
   },
   shellComponent: RootDocument,
   notFoundComponent: NotFound,
+  errorComponent: ErrorBoundary,
 })
 
 function NotFound() {
@@ -40,6 +41,21 @@ function NotFound() {
       <p className="text-sm text-muted-foreground">{t("notFound.description")}</p>
       <Link to="/issues" search={{}} className={buttonVariants({ size: "sm" })}>
         {t("notFound.back")}
+      </Link>
+    </div>
+  )
+}
+
+function ErrorBoundary() {
+  const { t } = useTranslation("app")
+
+  return (
+    <div className="flex flex-1 flex-col items-start gap-3 p-6">
+      <p className="text-xs text-muted-foreground">{t("error.code")}</p>
+      <h2 className="text-lg">{t("error.title")}</h2>
+      <p className="text-sm text-muted-foreground">{t("error.description")}</p>
+      <Link to="/issues" search={{}} className={buttonVariants({ size: "sm" })}>
+        {t("error.back")}
       </Link>
     </div>
   )

@@ -24,8 +24,9 @@ worker 使用 Effect scoped fibers、租约与有限重试；未完成任务在�
 | ------------- | ----------------------------------------- |
 | interfaces    | 事件与共享值模型、Schema                  |
 | config        | 跨应用一致的环境字段与 secret 读取约定    |
+| identity      | 用户、会话、组织、团队、角色与 API token  |
 | envelope      | Envelope 解帧与协议字段映射               |
-| projects      | 项目凭据、启停状态与处理配置              |
+| projects      | 项目归属、team 关联、凭据与处理配置       |
 | ingest        | 持久接收、租约与纯归一化                  |
 | event-manager | 处理编排、事务与重复事件结果              |
 | grouping      | 版本化归组组件；不访问数据库              |
@@ -40,10 +41,12 @@ worker 使用 Effect scoped fibers、租约与有限重试；未完成任务在�
 
 ## 查询与授权
 
-`apps/api` 通过 Effect HTTP API 中间件提供已授权项目与操作者。采集 key 仅授权上报，管理 token 仅授权所属项目。
+`apps/api` 的授权中间件提供项目、操作者与 scope。采集 key 仅授权上报；查询与状态修改接受 API token 或会话 cookie。用户访问要求组织与团队成员资格，owner/manager 可跨团队；组织 token 按组织授权。认证入口为 `/api/auth/*`，配置与操作见 [identity](../packages/identity/README.md)。
 
 事件列表读取摘要投影，详情读取 JSONB 与归组依据。分页按时间和唯一 ID 倒序；Issue 的 last_seen 会变化，跨页查询不提供快照保证。状态修改与审计记录同事务。
 
 ## 当前边界
 
-尚无用户/组织、Silo、限流、脱敏、保留清理与自动回归；控制台（`apps/console`）只有布局与占位页，未接入 API。通知和外部集成落地时，需以事务 Outbox 可靠发布，不在事件事务内发起外部请求。
+组织与团队可通过 CLI 和 better-auth API 管理，尚无管理界面；控制台已接入登录与会话，Issue/Event 页面仍用预览数据。尚无 Silo、限流、脱敏、保留清理与自动回归，密码重置邮件未接入。
+
+通知与外部集成须通过事务 Outbox 可靠发布，不在事件事务内发起外部请求。

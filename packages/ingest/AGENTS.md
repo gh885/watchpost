@@ -6,8 +6,6 @@
 
 normalize 保持纯函数，时间和配置由调用方传入；只做归一化，文案泛化属于 grouping。
 
-迁移记录表为 `__drizzle_migrations_ingest`。
-
 归一化上限（帧数、消息长度等）属于数据语义，改动要回填历史，不能降级为配置。
 
 载荷 `version` 是字面量；结构不兼容变更时递增，消费端按 version 解码。

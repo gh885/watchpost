@@ -17,9 +17,12 @@ export class Database extends Context.Service<
   }
 >()("watchpost/postgres/Database") {}
 
-export const live = (options: {
-  readonly url: Redacted.Redacted<string>
-}): Layer.Layer<Db | Database> =>
+const snakeCase = (name: string) => name.replace(/[A-Z]/gu, (char) => `_${char.toLowerCase()}`)
+
+const camelCase = (name: string) =>
+  name.replace(/_([a-z])/gu, (_, char: string) => char.toUpperCase())
+
+export const live = (options: { readonly url: Redacted.Redacted<string> }) =>
   Layer.effectContext(
     Effect.gen(function* () {
       const connection = yield* PostgresDrizzle.makeWithDefaults().pipe(Effect.orDie)
@@ -29,5 +32,13 @@ export const live = (options: {
       return Context.add(Context.make(Db, connection), Database, database)
     }),
   ).pipe(
-    Layer.provide(Layer.orDie(PostgresDrizzle.DrizzlePostgresClient.layer({ url: options.url }))),
+    Layer.provideMerge(
+      Layer.orDie(
+        PostgresDrizzle.DrizzlePostgresClient.layer({
+          url: options.url,
+          transformQueryNames: snakeCase,
+          transformResultNames: camelCase,
+        }),
+      ),
+    ),
   )

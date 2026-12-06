@@ -3,23 +3,53 @@ import { ConfigProvider, Effect, Layer, References } from "effect"
 import { HttpMiddleware, HttpRouter } from "effect/http"
 import { NodeFileSystem, NodeHttpServer, NodeRuntime } from "@effect/platform-node"
 import { postgres as eventStorePostgres } from "@watchpost/eventstore"
+import {
+  configuredProviders,
+  live as identity,
+  membershipStore,
+  tokenStore,
+} from "@watchpost/identity"
 import { postgres as issueStorePostgres } from "@watchpost/issues"
 import { live as postgres } from "@watchpost/postgres"
 import { postgres as projects } from "@watchpost/projects/postgres"
 import { Digest } from "effect/crypto"
+import { apiRoutes } from "./api.ts"
+import { authProviders } from "./auth-providers.ts"
+import { authRoutes } from "./auth-routes.ts"
 import { authorization } from "./authorization.ts"
 import { apiConfig } from "./config.ts"
-import { apiRoutes } from "./api.ts"
 import { pageSize } from "./pagination.ts"
 
 const program = Effect.gen(function* () {
   const config = yield* apiConfig
+  const context = yield* Effect.context<never>()
 
-  const appLayer = HttpRouter.serve(apiRoutes, {
-    middleware: (app) => app.pipe(HttpMiddleware.cors()),
+  const routes = Layer.merge(apiRoutes, authRoutes)
+  const appLayer = HttpRouter.serve(routes, {
+    middleware: (app) =>
+      app.pipe(
+        HttpMiddleware.cors({
+          allowedOrigins: [...config.authTrustedOrigins],
+          credentials: true,
+        }),
+      ),
   }).pipe(
     Layer.provide(pageSize(config.pageSize)),
+    Layer.provide(authProviders(configuredProviders(config.authSocialProviders))),
     Layer.provide(authorization),
+    Layer.provide(
+      identity({
+        secret: config.authSecret,
+        baseUrl: config.authBaseUrl,
+        consoleUrl: config.authConsoleUrl,
+        socialProviders: config.authSocialProviders,
+        trustedOrigins: config.authTrustedOrigins,
+        notifyPasswordReset: ({ email, url }) =>
+          Effect.runSyncWith(context)(Effect.logInfo("password reset link", { email, url })),
+      }),
+    ),
+    Layer.provide(tokenStore),
+    Layer.provide(membershipStore),
     Layer.provide(projects),
     Layer.provide(Digest.layerWebCrypto),
     Layer.provide(eventStorePostgres),

@@ -4,6 +4,16 @@ export const ProjectIdSchema = Schema.NonEmptyString.pipe(Schema.brand("ProjectI
 
 export type ProjectId = typeof ProjectIdSchema.Type
 
+export const OrganizationIdSchema = Schema.String.check(Schema.isUUID()).pipe(
+  Schema.brand("OrganizationId"),
+)
+
+export type OrganizationId = typeof OrganizationIdSchema.Type
+
+export const TeamIdSchema = Schema.String.check(Schema.isUUID()).pipe(Schema.brand("TeamId"))
+
+export type TeamId = typeof TeamIdSchema.Type
+
 export const EventIdSchema = Schema.String.check(Schema.isPattern(/^[0-9a-f]{32}$/u)).pipe(
   Schema.brand("EventId"),
 )

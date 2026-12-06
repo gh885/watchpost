@@ -5,8 +5,10 @@ import { IssueStore } from "@watchpost/issues"
 import { Database } from "@watchpost/postgres"
 import { Effect } from "effect"
 import { PageSize } from "../pagination.ts"
+import { requireScope } from "../scopes.ts"
 
 export const listIssues = Effect.fn("api.listIssues")(function* ({ query }: ListIssuesArgs) {
+  yield* requireScope("event:read")
   const projectId = yield* CurrentProject
   const store = yield* IssueStore
   const pageSize = yield* PageSize
@@ -21,6 +23,7 @@ export const listIssues = Effect.fn("api.listIssues")(function* ({ query }: List
 })
 
 export const getIssue = Effect.fn("api.getIssue")(function* ({ params }: GetIssueArgs) {
+  yield* requireScope("event:read")
   const store = yield* IssueStore
   return yield* store.get(yield* CurrentProject, params.issueId).pipe(asProblems)
 })
@@ -29,6 +32,7 @@ export const setIssueStatus = Effect.fn("api.setIssueStatus")(function* ({
   params,
   payload,
 }: SetIssueStatusArgs) {
+  yield* requireScope("event:write")
   const projectId = yield* CurrentProject
   const store = yield* IssueStore
   const database = yield* Database

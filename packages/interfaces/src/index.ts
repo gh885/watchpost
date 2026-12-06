@@ -14,8 +14,15 @@ export {
   TimestampMillisSchema,
   TimestampSchema,
 } from "./event.ts"
-export type { EventId, IssueId, ProjectId, RowId } from "./id.ts"
-export { EventIdSchema, IssueIdSchema, ProjectIdSchema, RowIdSchema } from "./id.ts"
+export type { EventId, IssueId, OrganizationId, ProjectId, RowId, TeamId } from "./id.ts"
+export {
+  EventIdSchema,
+  IssueIdSchema,
+  OrganizationIdSchema,
+  ProjectIdSchema,
+  RowIdSchema,
+  TeamIdSchema,
+} from "./id.ts"
 export type { Failure, FailureCode } from "./failure.ts"
 export {
   FAILURE_CODE_VALUES,
@@ -34,5 +41,11 @@ export {
 } from "./exception.ts"
 export type { Message } from "./message.ts"
 export { MessageSchema } from "./message.ts"
+export { AUTH_SCOPE_VALUES, AuthScopeSchema, READ_SCOPE_VALUES } from "./scope.ts"
+export type { AuthScope } from "./scope.ts"
+export { SOCIAL_PROVIDER_VALUES, SocialProviderSchema } from "./provider.ts"
+export type { SocialProvider } from "./provider.ts"
+export { SlugSchema } from "./slug.ts"
+export type { Slug } from "./slug.ts"
 export type { ProjectEvent } from "./project-event.ts"
 export { ProjectEventSchema } from "./project-event.ts"

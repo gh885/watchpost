@@ -1,9 +1,11 @@
 import { IconPanel } from "@sentry/icons/panel"
-import { useRouterState } from "@tanstack/react-router"
-import type { CSSProperties, ReactNode } from "react"
+import { useNavigate, useRouterState } from "@tanstack/react-router"
+import { type CSSProperties, type ReactNode, useEffect } from "react"
 import { useTranslation } from "react-i18next"
 
-import { Button, SidebarProvider, useSidebar } from "@watchpost/ui"
+import { Button, SidebarProvider, Spinner, useSidebar } from "@watchpost/ui"
+
+import { authClient } from "#/auth/client.ts"
 
 import { NavRail } from "./NavRail.tsx"
 import { resolveSection } from "./nav.ts"
@@ -11,10 +13,37 @@ import { SectionNav } from "./SectionNav.tsx"
 
 const SIDEBAR_STYLE = { "--sidebar-width": "201px" } as CSSProperties
 
+const AUTH_ROUTE_PREFIXES = ["/login", "/reset-password"]
+
 export function ConsoleShell({ children }: { readonly children: ReactNode }) {
   const { t } = useTranslation("nav")
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   const section = resolveSection(pathname)
+  const isAuthRoute = AUTH_ROUTE_PREFIXES.some((prefix) => pathname.startsWith(prefix))
+  const navigate = useNavigate()
+  const { data: session, isPending } = authClient.useSession()
+  const organizations = authClient.useListOrganizations()
+
+  useEffect(() => {
+    if (!isAuthRoute && !isPending && session === null) void navigate({ to: "/login" })
+  }, [isAuthRoute, isPending, session, navigate])
+
+  useEffect(() => {
+    const organization = organizations.data?.[0]
+    if (session === null || organization === undefined) return
+    if (session.session.activeOrganizationId === organization.id) return
+    void authClient.organization.setActive({ organizationId: organization.id })
+  }, [session, organizations.data])
+
+  if (isAuthRoute) return <>{children}</>
+
+  if (isPending || session === null) {
+    return (
+      <div className="flex min-h-dvh items-center justify-center bg-background">
+        <Spinner />
+      </div>
+    )
+  }
 
   return (
     <SidebarProvider
