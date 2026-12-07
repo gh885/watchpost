@@ -63,6 +63,9 @@ export type RecordInput = {
 
 export type ListOptions = {
   readonly status?: IssueStatus | undefined
+  readonly search?: string | undefined
+  readonly level?: typeof LevelSchema.Type | undefined
+  readonly start?: number | undefined
   readonly limit: number
   readonly cursor?: Cursor | undefined
 }

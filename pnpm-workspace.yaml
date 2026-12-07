@@ -13,9 +13,9 @@ skills:
 
 permissions:
   "@tanstack/react-router":
-    skills: false
+    skills: true
   "@tanstack/react-start":
-    skills: false
+    skills: true
   "@x18n/cli":
     skills: true
   drizzle-kit:
@@ -34,6 +34,7 @@ catalog:
   "@x18n/core": ^0.1.14
   "better-auth": ^1.7.29
   "better-auth-effect": ^1.0.2
+  date-fns: ^4.4.0
   drizzle-kit: 1.0.0-rc.6
   drizzle-orm: 1.0.0-rc.6
   effect: ^4.1.7

@@ -85,6 +85,13 @@ export const listIssues = Effect.fn("issues.list")(function* (
       and(
         eq(issues.projectId, projectId),
         options.status === undefined ? undefined : eq(issues.status, options.status),
+        options.level === undefined ? undefined : eq(issues.level, options.level),
+        options.start === undefined
+          ? undefined
+          : sql`${issues.lastSeen} >= ${toSeconds(options.start)}`,
+        options.search === undefined || options.search === ""
+          ? undefined
+          : sql`strpos(lower(${issues.title} || ' ' || ${issues.id}::text || ' ' || coalesce(${issues.location}::text, '')), lower(${options.search})) > 0`,
         options.cursor === undefined
           ? undefined
           : sql`(${issues.lastSeen}, ${issues.id}) < (${new Date(options.cursor.timestamp)}, ${options.cursor.id}::uuid)`,

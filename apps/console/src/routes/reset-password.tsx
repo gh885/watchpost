@@ -6,12 +6,12 @@ import { useTranslation } from "react-i18next"
 import { Alert, AlertDescription, Button, useAppForm } from "@watchpost/ui"
 
 import { authClient } from "#/auth/client.ts"
-import { AuthLayout } from "#/auth/layout.tsx"
 
 const REDIRECT_SECONDS = 3
 const MIN_PASSWORD_LENGTH = 8
 
 export const Route = createFileRoute("/reset-password")({
+  staticData: { layout: "auth" },
   validateSearch: (search: Record<string, unknown>) => ({
     token: typeof search.token === "string" ? search.token : "",
   }),
@@ -60,7 +60,7 @@ function ResetPasswordPage() {
   )
 
   return (
-    <AuthLayout>
+    <>
       <h1 className="auth-page-title">{t("auth.resetTitle")}</h1>
       {done ? (
         <div className="flex flex-col gap-4">
@@ -117,6 +117,6 @@ function ResetPasswordPage() {
           </div>
         </form>
       )}
-    </AuthLayout>
+    </>
   )
 }

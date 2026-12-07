@@ -4,5 +4,6 @@ export {
   ProjectError,
   ProjectSlugSchema,
   ProjectStore,
+  ProjectSummarySchema,
 } from "./project.ts"
-export type { ProjectConfig, ProjectDescriptor, ProjectSlug } from "./project.ts"
+export type { ProjectConfig, ProjectDescriptor, ProjectSlug, ProjectSummary } from "./project.ts"

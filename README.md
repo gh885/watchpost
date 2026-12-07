@@ -1,6 +1,6 @@
 # Watchpost
 
-基于 TypeScript 和 Effect 的轻量级错误监控服务，支持 Sentry SDK 错误事件接入、归组与 Issue 管理。控制台已接入登录，Issue/Event 页面仍使用预览数据。
+基于 TypeScript 和 Effect 的轻量级错误监控服务，支持 Sentry SDK 错误事件接入、归组与 Issue 管理。控制台通过 TanStack Query 接入项目选择、Issue 查询与状态管理、事件列表及详情。
 
 ## 本地运行
 

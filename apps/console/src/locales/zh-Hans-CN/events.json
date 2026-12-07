@@ -4,7 +4,10 @@
   "columns.issue": "Issue",
   "columns.level": "级别",
   "columns.publishedAt": "发布时间",
-  "empty.description": "relay 接收到事件后会出现在这里。事件查询尚未接入。",
+  "detail.grouping": "归组依据",
+  "detail.payload": "事件内容",
+  "detail.viewIssue": "查看关联 Issue",
+  "empty.description": "上报的事件处理完成后会出现在这里。也可以调整筛选条件。",
   "empty.title": "还没有事件",
   "title": "事件"
 }

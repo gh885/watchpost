@@ -283,8 +283,8 @@
   gap: 8px;
 }
 
-.auth-field,
-.auth-form input {
+.auth-form [data-slot="input-group"],
+.auth-form input:not([data-slot="input-group-control"]) {
   height: 36px;
   border-radius: 8px;
   border-color: var(--auth-border);

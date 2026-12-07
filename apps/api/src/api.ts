@@ -4,6 +4,7 @@ import { HttpApiBuilder, HttpApiMiddleware, HttpApiSwagger } from "effect/http-a
 import { getConfig } from "./auth-providers.ts"
 import { getEvent, listEvents } from "./events/handler.ts"
 import { getIssue, listIssues, setIssueStatus } from "./issues/handler.ts"
+import { listProjects } from "./projects/handler.ts"
 
 const healthHandlers = HttpApiBuilder.group(api, "health", (handlers) =>
   handlers.handle("health", () => Effect.succeed({ ok: true })),
@@ -24,8 +25,12 @@ const issuesHandlers = HttpApiBuilder.group(api, "issues", (handlers) =>
     .handle("setIssueStatus", setIssueStatus),
 )
 
+const projectsHandlers = HttpApiBuilder.group(api, "projects", (handlers) =>
+  handlers.handle("listProjects", listProjects),
+)
+
 export const apiRoutes = HttpApiBuilder.layer(api).pipe(
-  Layer.provide([healthHandlers, configHandlers, eventsHandlers, issuesHandlers]),
+  Layer.provide([healthHandlers, configHandlers, eventsHandlers, issuesHandlers, projectsHandlers]),
   Layer.provide(HttpApiMiddleware.layerProblemDetails({ includeDetails: true })),
   Layer.provide(HttpApiSwagger.layer(api)),
 )

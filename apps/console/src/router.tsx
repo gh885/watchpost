@@ -24,6 +24,10 @@ export function getRouter() {
 }
 
 declare module "@tanstack/react-router" {
+  interface StaticDataRouteOption {
+    readonly layout?: "auth"
+  }
+
   interface Register {
     router: ReturnType<typeof getRouter>
   }

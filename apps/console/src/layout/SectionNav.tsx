@@ -22,7 +22,7 @@ import {
   useSidebar,
 } from "@watchpost/ui"
 
-import type { IssueFeedView, IssuesSearch } from "#/domains/issues/model.ts"
+import type { IssueFeedView, IssuesSearch } from "#/domains/issues/search.ts"
 
 import { NavRail } from "./NavRail.tsx"
 

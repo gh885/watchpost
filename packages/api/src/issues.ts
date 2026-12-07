@@ -1,4 +1,10 @@
-import { CursorSchema, IssueIdSchema, ProjectIdSchema } from "@watchpost/interfaces"
+import {
+  CursorSchema,
+  IssueIdSchema,
+  LevelSchema,
+  ProjectIdSchema,
+  TimestampSchema,
+} from "@watchpost/interfaces"
 import { IssueSchema, IssueStatusSchema } from "@watchpost/issues/model"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
@@ -10,6 +16,9 @@ const collectionParams = Schema.Struct({ projectId: ProjectIdSchema })
 const issueParams = Schema.Struct({ projectId: ProjectIdSchema, issueId: IssueIdSchema })
 const listQuery = Schema.Struct({
   status: Schema.optional(IssueStatusSchema),
+  search: Schema.optional(Schema.String),
+  level: Schema.optional(LevelSchema),
+  start: Schema.optional(TimestampSchema),
   cursor: Schema.optional(CursorSchema),
   limit: Schema.optional(
     Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: PAGE_LIMIT_MAX })),

@@ -2,6 +2,7 @@ import {
   FAILURE_FIELDS,
   type FailureCode,
   OrganizationIdSchema,
+  type OrganizationId,
   ProjectIdSchema,
   type ProjectId,
   SlugSchema,
@@ -27,6 +28,13 @@ export const ProjectDescriptorSchema = Schema.Struct({
 })
 
 export type ProjectDescriptor = typeof ProjectDescriptorSchema.Type
+
+export const ProjectSummarySchema = Schema.Struct({
+  ...ProjectDescriptorSchema.fields,
+  slug: SlugSchema,
+})
+
+export type ProjectSummary = typeof ProjectSummarySchema.Type
 
 const PROJECT_FAILURE_CODES = [
   "Denied",
@@ -54,5 +62,8 @@ export class ProjectStore extends Context.Service<
       key: string,
     ) => Effect.Effect<ProjectConfig, ProjectError>
     readonly get: (projectId: ProjectId) => Effect.Effect<ProjectDescriptor, ProjectError>
+    readonly list: (
+      organizationId: OrganizationId,
+    ) => Effect.Effect<ReadonlyArray<ProjectSummary>, ProjectError>
   }
 >()("watchpost/projects/ProjectStore") {}

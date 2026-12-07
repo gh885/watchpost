@@ -2,6 +2,11 @@
 /drizzle
 /fallow
 /fallow-setup
+/migrate-from-nextjs
+/migrate-from-react-router
+/react-router
+/react-start
+/router-query
 /x18n
 /x18n-check
 /x18n-setup
