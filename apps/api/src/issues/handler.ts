@@ -15,6 +15,9 @@ export const listIssues = Effect.fn("api.listIssues")(function* ({ query }: List
   const issues = yield* store
     .list(projectId, {
       status: query.status,
+      search: query.search,
+      level: query.level,
+      start: query.start,
       cursor: query.cursor,
       limit: query.limit ?? pageSize,
     })

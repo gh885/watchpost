@@ -7,6 +7,7 @@ import {
   ProjectDescriptorSchema,
   ProjectError,
   ProjectStore,
+  ProjectSummarySchema,
 } from "../project.ts"
 import { projectKeys, projectTeams, projects } from "./schema.ts"
 
@@ -22,6 +23,37 @@ export const postgres = Layer.effect(
     const decodeDescriptor = Schema.decodeUnknownEffect(ProjectDescriptorSchema)
 
     return ProjectStore.of({
+      list: Effect.fn("ProjectStore.list")(function* (organizationId) {
+        const rows = yield* db
+          .select({
+            projectId: projects.id,
+            organizationId: projects.organizationId,
+            slug: projects.slug,
+            teamId: projectTeams.teamId,
+          })
+          .from(projects)
+          .leftJoin(projectTeams, eq(projectTeams.projectId, projects.id))
+          .where(and(eq(projects.organizationId, organizationId), eq(projects.enabled, true)))
+          .orderBy(projects.slug, projectTeams.teamId)
+          .pipe(Effect.mapError(unavailable))
+        const summaries = new Map<
+          string,
+          { projectId: string; organizationId: string; slug: string; teamIds: Array<string> }
+        >()
+        for (const row of rows) {
+          const summary = summaries.get(row.projectId) ?? {
+            projectId: row.projectId,
+            organizationId: row.organizationId,
+            slug: row.slug,
+            teamIds: [],
+          }
+          if (row.teamId !== null) summary.teamIds.push(row.teamId)
+          summaries.set(row.projectId, summary)
+        }
+        return yield* Schema.decodeEffect(Schema.Array(ProjectSummarySchema))([
+          ...summaries.values(),
+        ]).pipe(Effect.mapError((cause) => new ProjectError({ code: "Corrupt", cause })))
+      }),
       authorize: Effect.fn("ProjectStore.authorize")(function* (projectId, key) {
         if (key === "") return yield* denied()
         const rows = yield* db
