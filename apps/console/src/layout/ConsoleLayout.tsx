@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next"
 import { Button, SidebarProvider, Spinner, useSidebar } from "@watchpost/ui"
 
 import { authClient } from "#/auth/client.ts"
+import { useOrganizations } from "#/domains/organizations/queries.ts"
 
 import { NavRail } from "./NavRail.tsx"
 import { resolveSection } from "./nav.ts"
@@ -13,29 +14,24 @@ import { SectionNav } from "./SectionNav.tsx"
 
 const SIDEBAR_STYLE = { "--sidebar-width": "201px" } as CSSProperties
 
-const AUTH_ROUTE_PREFIXES = ["/login", "/reset-password"]
-
-export function ConsoleShell({ children }: { readonly children: ReactNode }) {
+export function ConsoleLayout({ children }: { readonly children: ReactNode }) {
   const { t } = useTranslation("nav")
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   const section = resolveSection(pathname)
-  const isAuthRoute = AUTH_ROUTE_PREFIXES.some((prefix) => pathname.startsWith(prefix))
   const navigate = useNavigate()
   const { data: session, isPending } = authClient.useSession()
-  const organizations = authClient.useListOrganizations()
+  const organizations = useOrganizations()
 
   useEffect(() => {
-    if (!isAuthRoute && !isPending && session === null) void navigate({ to: "/login" })
-  }, [isAuthRoute, isPending, session, navigate])
+    if (!isPending && session === null) void navigate({ to: "/login", replace: true })
+  }, [isPending, session, navigate])
 
   useEffect(() => {
     const organization = organizations.data?.[0]
     if (session === null || organization === undefined) return
-    if (session.session.activeOrganizationId === organization.id) return
+    if (organizations.data?.some((item) => item.id === session.session.activeOrganizationId)) return
     void authClient.organization.setActive({ organizationId: organization.id })
   }, [session, organizations.data])
-
-  if (isAuthRoute) return <>{children}</>
 
   if (isPending || session === null) {
     return (

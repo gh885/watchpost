@@ -15,6 +15,7 @@ import { Route as LoginRouteImport } from './routes/login'
 import { Route as MonitorsRouteImport } from './routes/monitors'
 import { Route as ResetPasswordRouteImport } from './routes/reset-password'
 import { Route as EventsIndexRouteImport } from './routes/events/index'
+import { Route as EventsEventIdRouteImport } from './routes/events/$eventId'
 import { Route as IssuesIndexRouteImport } from './routes/issues/index'
 import { Route as IssuesIssueIdRouteImport } from './routes/issues/$issueId'
 import { Route as SettingsIndexRouteImport } from './routes/settings/index'
@@ -49,6 +50,11 @@ const EventsIndexRoute = EventsIndexRouteImport.update({
   path: '/events/',
   getParentRoute: () => rootRouteImport,
 } as any)
+const EventsEventIdRoute = EventsEventIdRouteImport.update({
+  id: '/events/$eventId',
+  path: '/events/$eventId',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const IssuesIndexRoute = IssuesIndexRouteImport.update({
   id: '/issues/',
   path: '/issues/',
@@ -71,6 +77,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof LoginRoute
   '/monitors': typeof MonitorsRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/events/$eventId': typeof EventsEventIdRoute
   '/issues/$issueId': typeof IssuesIssueIdRoute
   '/events/': typeof EventsIndexRoute
   '/issues/': typeof IssuesIndexRoute
@@ -82,6 +89,7 @@ export interface FileRoutesByTo {
   '/login': typeof LoginRoute
   '/monitors': typeof MonitorsRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/events/$eventId': typeof EventsEventIdRoute
   '/issues/$issueId': typeof IssuesIssueIdRoute
   '/events': typeof EventsIndexRoute
   '/issues': typeof IssuesIndexRoute
@@ -94,6 +102,7 @@ export interface FileRoutesById {
   '/login': typeof LoginRoute
   '/monitors': typeof MonitorsRoute
   '/reset-password': typeof ResetPasswordRoute
+  '/events/$eventId': typeof EventsEventIdRoute
   '/issues/$issueId': typeof IssuesIssueIdRoute
   '/events/': typeof EventsIndexRoute
   '/issues/': typeof IssuesIndexRoute
@@ -107,6 +116,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/monitors'
     | '/reset-password'
+    | '/events/$eventId'
     | '/issues/$issueId'
     | '/events/'
     | '/issues/'
@@ -118,6 +128,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/monitors'
     | '/reset-password'
+    | '/events/$eventId'
     | '/issues/$issueId'
     | '/events'
     | '/issues'
@@ -129,6 +140,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/monitors'
     | '/reset-password'
+    | '/events/$eventId'
     | '/issues/$issueId'
     | '/events/'
     | '/issues/'
@@ -141,6 +153,7 @@ export interface RootRouteChildren {
   LoginRoute: typeof LoginRoute
   MonitorsRoute: typeof MonitorsRoute
   ResetPasswordRoute: typeof ResetPasswordRoute
+  EventsEventIdRoute: typeof EventsEventIdRoute
   IssuesIssueIdRoute: typeof IssuesIssueIdRoute
   EventsIndexRoute: typeof EventsIndexRoute
   IssuesIndexRoute: typeof IssuesIndexRoute
@@ -191,6 +204,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof EventsIndexRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/events/$eventId': {
+      id: '/events/$eventId'
+      path: '/events/$eventId'
+      fullPath: '/events/$eventId'
+      preLoaderRoute: typeof EventsEventIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/issues/': {
       id: '/issues/'
       path: '/issues'
@@ -221,6 +241,7 @@ const rootRouteChildren: RootRouteChildren = {
   LoginRoute: LoginRoute,
   MonitorsRoute: MonitorsRoute,
   ResetPasswordRoute: ResetPasswordRoute,
+  EventsEventIdRoute: EventsEventIdRoute,
   IssuesIssueIdRoute: IssuesIssueIdRoute,
   EventsIndexRoute: EventsIndexRoute,
   IssuesIndexRoute: IssuesIndexRoute,

@@ -4,7 +4,10 @@
   "columns.issue": "Issue",
   "columns.level": "Level",
   "columns.publishedAt": "Published at",
-  "empty.description": "Events show up here once relay receives them. Event queries are not wired up yet.",
+  "detail.grouping": "Grouping details",
+  "detail.payload": "Event payload",
+  "detail.viewIssue": "View related Issue",
+  "empty.description": "Events appear here after processing. You can also adjust the filters.",
   "empty.title": "No events yet",
   "title": "Events"
 }

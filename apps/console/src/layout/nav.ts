@@ -3,7 +3,7 @@ import { IconCompass } from "@sentry/icons/compass"
 import { IconDashboard } from "@sentry/icons/dashboard"
 import { IconSiren } from "@sentry/icons/siren"
 import type { TFunction } from "i18next"
-import type { IssueFeedView } from "#/domains/issues/model.ts"
+import type { IssueFeedView } from "#/domains/issues/search.ts"
 
 export const SECTIONS = [
   { id: "issues", to: "/issues", icon: IconIssues },

@@ -2,6 +2,17 @@
   "actions.refresh": "Refresh",
   "actions.save": "Save",
   "filters.environment.all": "All environments",
-  "filters.range.last14Days": "Last 14 days",
-  "filters.release.all": "All releases"
+  "filters.range.all": "All time",
+  "filters.release.all": "All releases",
+  "projects.empty": "No accessible projects",
+  "projects.emptyDescription": "Make sure a project exists and you belong to its organization and team.",
+  "projects.select": "Select project",
+  "query.error": "Unable to load",
+  "query.errorDescription": "The request could not be completed. Check your connection or access permissions and try again.",
+  "query.loadMore": "Load more",
+  "query.loading": "Loading",
+  "query.retry": "Retry",
+  "status.ignored": "Archived",
+  "status.resolved": "Resolved",
+  "status.unresolved": "Unresolved"
 }

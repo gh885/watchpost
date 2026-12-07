@@ -2,6 +2,17 @@
   "actions.refresh": "刷新",
   "actions.save": "保存",
   "filters.environment.all": "全部环境",
-  "filters.range.last14Days": "最近 14 天",
-  "filters.release.all": "全部 Release"
+  "filters.range.all": "全部时间",
+  "filters.release.all": "全部 Release",
+  "projects.empty": "没有可访问的项目",
+  "projects.emptyDescription": "请确认项目已创建，且你属于项目所属组织及团队。",
+  "projects.select": "选择项目",
+  "query.error": "加载失败",
+  "query.errorDescription": "请求未能完成，请检查连接或访问权限后重试。",
+  "query.loadMore": "加载更多",
+  "query.loading": "正在加载",
+  "query.retry": "重试",
+  "status.ignored": "已归档",
+  "status.resolved": "已解决",
+  "status.unresolved": "未解决"
 }

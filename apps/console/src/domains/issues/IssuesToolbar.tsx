@@ -2,7 +2,6 @@ import { IconChevron } from "@sentry/icons/chevron"
 import { IconClose } from "@sentry/icons/close"
 import { IconSearch } from "@sentry/icons/search"
 import { IconSort } from "@sentry/icons/sort"
-import { useNavigate } from "@tanstack/react-router"
 import type { ComponentProps, ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
@@ -20,29 +19,31 @@ import {
   InputGroupInput,
 } from "@watchpost/ui"
 
-import type { IssuesSearch } from "./model.ts"
-import { PREVIEW_PROJECT } from "./preview.ts"
+import type { Project } from "#/shared/api/client.ts"
+import type { IssuesSearch } from "./search.ts"
 import { ProjectIcon } from "./ProjectIcon.tsx"
 
 export function IssuesToolbar({
   search,
-  projectSelected,
-  onProjectSelectedChange,
-  environment,
-  onEnvironmentChange,
+  projects,
+  projectId,
+  onChange,
 }: {
   readonly search: IssuesSearch
-  readonly projectSelected: boolean
-  readonly onProjectSelectedChange: (value: boolean) => void
-  readonly environment: string
-  readonly onEnvironmentChange: (value: string) => void
+  readonly projects: ReadonlyArray<Project>
+  readonly projectId: string | undefined
+  readonly onChange: (value: Partial<IssuesSearch>, replace?: boolean) => void
 }) {
   const { t } = useTranslation("issues")
-  const navigate = useNavigate({ from: "/issues/" })
+  const project = projects.find((item) => item.projectId === projectId)
   const query = search.query ?? "is:unresolved"
   const unresolved = query === "is:unresolved"
   const options = {
-    environment: { all: t("feed.allEnvs"), production: t("feed.production") },
+    environment: {
+      all: t("feed.allEnvs"),
+      production: t("feed.production"),
+      staging: t("feed.staging"),
+    },
     range: { "24h": t("feed.range24h"), "14d": t("feed.range14d") },
     sort: {
       recommended: t("sort.recommended"),
@@ -52,7 +53,7 @@ export function IssuesToolbar({
   }
 
   function updateSearch(next: Partial<IssuesSearch>, replace = false) {
-    void navigate({ search: (previous) => ({ ...previous, ...next }), replace })
+    onChange(next, replace)
   }
 
   function radioFilter(
@@ -66,10 +67,26 @@ export function IssuesToolbar({
       <DropdownMenu>
         <FilterTrigger className={sort ? undefined : `console-${name}-filter`}>
           {sort && <IconSort aria-hidden="true" className="size-3.5" />}
-          {labels[value]}
+          {sort ? (
+            <span className="grid">
+              {Object.entries(labels).map(([key, label]) => (
+                <span
+                  key={key}
+                  aria-hidden={key !== value}
+                  className={
+                    key === value ? "col-start-1 row-start-1" : "invisible col-start-1 row-start-1"
+                  }
+                >
+                  {label}
+                </span>
+              ))}
+            </span>
+          ) : (
+            labels[value]
+          )}
         </FilterTrigger>
         <DropdownMenuContent
-          align={sort ? "start" : undefined}
+          align={sort ? "end" : undefined}
           className={sort ? "console-sort-menu" : undefined}
         >
           <DropdownMenuRadioGroup value={value} onValueChange={onValueChange}>
@@ -100,19 +117,27 @@ export function IssuesToolbar({
         <DropdownMenu>
           <FilterTrigger className="console-project-filter">
             <ProjectIcon />
-            {projectSelected ? PREVIEW_PROJECT.slug : t("feed.allProjects")}
+            <span className="truncate">{project?.slug ?? t("feed.allProjects")}</span>
           </FilterTrigger>
           <DropdownMenuContent align="start">
-            <DropdownMenuCheckboxItem
-              checked={projectSelected}
-              onCheckedChange={onProjectSelectedChange}
-            >
-              <ProjectIcon />
-              {PREVIEW_PROJECT.slug}
-            </DropdownMenuCheckboxItem>
+            {projects.map((item) => (
+              <DropdownMenuCheckboxItem
+                key={item.projectId}
+                checked={item.projectId === projectId}
+                onCheckedChange={() => updateSearch({ projectId: item.projectId })}
+              >
+                <ProjectIcon />
+                {item.slug}
+              </DropdownMenuCheckboxItem>
+            ))}
           </DropdownMenuContent>
         </DropdownMenu>
-        {radioFilter("environment", environment, onEnvironmentChange)}
+        {radioFilter("environment", search.environment ?? "all", (value) => {
+          updateSearch({
+            environment: value === "production" || value === "staging" ? value : undefined,
+          })
+          if (value !== "all") toast(t("feed.environmentPlaceholder"))
+        })}
         {radioFilter("range", search.range ?? "14d", (value) =>
           updateSearch({ range: value === "24h" ? "24h" : "14d" }),
         )}
@@ -136,9 +161,10 @@ export function IssuesToolbar({
         {query.length > 0 && !unresolved && clearQuery()}
       </InputGroup>
       <div className="console-feed-sort-save flex items-start gap-2">
-        {radioFilter("sort", search.sort ?? "recommended", (value) =>
-          updateSearch({ sort: value === "events" || value === "lastSeen" ? value : undefined }),
-        )}
+        {radioFilter("sort", search.sort ?? "recommended", (value) => {
+          updateSearch({ sort: value === "events" || value === "lastSeen" ? value : undefined })
+          toast(t("feed.sortLoaded"))
+        })}
         <Button
           className="console-save-view"
           size="lg"

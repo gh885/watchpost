@@ -7,6 +7,7 @@ import { IconMenu } from "@sentry/icons/menu"
 import { IconQuestion } from "@sentry/icons/question"
 import { IconSettings } from "@sentry/icons/settings"
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router"
+import { useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
@@ -24,6 +25,7 @@ import {
 } from "@watchpost/ui"
 
 import { authClient } from "#/auth/client.ts"
+import { useOrganizations } from "#/domains/organizations/queries.ts"
 import { LocaleSwitcher } from "./LocaleSwitcher.tsx"
 import { resolveSection, sectionLabel, SECTIONS } from "./nav.ts"
 
@@ -34,7 +36,7 @@ export function NavRail({ inDrawer = false }: { readonly inDrawer?: boolean }) {
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   const section = resolveSection(pathname)
   const { isMobile, setOpenMobile } = useSidebar()
-  const organizations = authClient.useListOrganizations()
+  const organizations = useOrganizations()
   const { data: session } = authClient.useSession()
   const activeOrganization = organizations.data?.find(
     (item) => item.id === session?.session.activeOrganizationId,
@@ -169,6 +171,7 @@ function AccountMenu() {
   const { theme, setTheme } = useTheme()
   const { isMobile } = useSidebar()
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const { data: session } = authClient.useSession()
   const email = session?.user.email
   const initial = (email ?? FALLBACK_INITIAL).slice(0, 1).toUpperCase()
@@ -204,7 +207,11 @@ function AccountMenu() {
         <DropdownMenuSeparator />
         <DropdownMenuItem
           onClick={() => {
-            void authClient.signOut().then(() => navigate({ to: "/login" }))
+            void authClient.signOut().then(async () => {
+              await queryClient.cancelQueries()
+              queryClient.clear()
+              await navigate({ to: "/login", search: { projectId: undefined } })
+            })
           }}
         >
           {t("actions.signOut")}

@@ -1,6 +1,8 @@
 import { Link } from "@tanstack/react-router"
 import { useState, type ReactNode } from "react"
 import { cn } from "cn"
+import { formatDistanceStrict, formatDistanceToNowStrict, fromUnixTime } from "date-fns"
+import { enUS, zhCN } from "date-fns/locale"
 import { useTranslation } from "react-i18next"
 
 import {
@@ -16,18 +18,25 @@ import {
 import { AssigneeMenu } from "./AssigneeMenu.tsx"
 import { IssueTrend } from "./IssueTrend.tsx"
 import { ProjectIcon } from "./ProjectIcon.tsx"
-import { previewMessage, type PreviewIssue } from "./preview.ts"
+import type { Issue } from "#/shared/api/client.ts"
+
+const PLACEHOLDER_METRICS = { users: 6, peak: 4, events: 6, priority: "high" } as const
 
 export function IssuesTable({
   rows,
   selected,
   onSelectedChange,
+  projectId,
+  projectSlug,
 }: {
-  readonly rows: ReadonlyArray<PreviewIssue>
+  readonly rows: ReadonlyArray<Issue>
+  readonly projectId: string
+  readonly projectSlug: string
   readonly selected: ReadonlyArray<string>
   readonly onSelectedChange: (value: ReadonlyArray<string>) => void
 }) {
-  const { t } = useTranslation("issues")
+  const { t, i18n } = useTranslation("issues")
+  const locale = i18n.language.startsWith("zh") ? zhCN : enUS
   const [trendRange, setTrendRange] = useState("14d")
   const allSelected = rows.every((row) => selected.includes(row.id))
   const head = (column: string, children: ReactNode) => (
@@ -50,7 +59,11 @@ export function IssuesTable({
               checked={rows.length > 0 && allSelected}
               indeterminate={selected.length > 0 && !allSelected}
               onCheckedChange={(checked) =>
-                onSelectedChange(checked ? rows.map((row) => row.id) : [])
+                onSelectedChange(
+                  checked
+                    ? [...new Set([...selected, ...rows.map((row) => row.id)])]
+                    : selected.filter((id) => !rows.some((row) => row.id === id)),
+                )
               }
             />,
           )}
@@ -65,7 +78,7 @@ export function IssuesTable({
           {head(
             "trend",
             <div className="flex items-center justify-between">
-              <span>{t("columns.trend")}</span>
+              <span title={t("feed.placeholderData")}>{t("columns.trend")}</span>
               <div className="flex gap-1.5">
                 {[
                   ["24h", t("feed.trend24h")],
@@ -84,15 +97,23 @@ export function IssuesTable({
             </div>,
           )}
           {head("number", t("columns.eventCount"))}
-          {head("users", t("feed.users"))}
-          {head("priority", t("feed.priority"))}
-          {head("assignee", t("feed.assignee"))}
+          {head("users", <span title={t("feed.placeholderData")}>{t("feed.users")}</span>)}
+          {head("priority", <span title={t("feed.placeholderData")}>{t("feed.priority")}</span>)}
+          {head("assignee", <span title={t("feed.placeholderData")}>{t("feed.assignee")}</span>)}
         </TableRow>
       </TableHeader>
       <TableBody>
-        {rows.map((issue, index) => {
+        {rows.map((issue) => {
+          const separator = issue.title.indexOf(": ")
+          const title = separator < 0 ? issue.type : issue.title.slice(0, separator)
+          const message = separator < 0 ? issue.title : issue.title.slice(separator + 2)
           const link = (children: ReactNode, className?: string) => (
-            <Link to="/issues/$issueId" params={{ issueId: issue.id }} className={className}>
+            <Link
+              to="/issues/$issueId"
+              params={{ issueId: issue.id }}
+              search={{ projectId }}
+              className={className}
+            >
               {children}
             </Link>
           )
@@ -114,7 +135,9 @@ export function IssuesTable({
                       )
                     }
                   />
-                  {index > 0 && <span className="w-2 h-2 rounded-full bg-accent-foreground" />}
+                  {issue.status === "unresolved" && (
+                    <span className="w-2 h-2 rounded-full bg-accent-foreground" />
+                  )}
                 </div>,
               )}
               {cell(
@@ -122,45 +145,67 @@ export function IssuesTable({
                 <>
                   {link(
                     <>
-                      <strong className="truncate font-medium">{issue.type}</strong>
+                      <strong className="truncate font-medium">{title}</strong>
                       <span
                         className="console-issue-message relative overflow-hidden text-ellipsis whitespace-nowrap"
                         data-level={issue.level}
                       >
-                        {previewMessage(issue.message, t)}
+                        {message}
                       </span>
                     </>,
                     "console-issue-summary flex min-w-0 flex-col text-foreground",
                   )}
                   <div className="console-issue-meta flex min-w-0 items-center gap-1 mt-0.75 text-muted-foreground">
                     <ProjectIcon size="sm" />
-                    {link(issue.id)}
-                    <span className="truncate border-l pl-1">{issue.path}</span>
+                    {link(`${projectSlug.toUpperCase()}-${issue.id.slice(0, 8)}`)}
+                    <span className="truncate border-l pl-1">
+                      {issue.location?.filename ?? "—"}
+                    </span>
                   </div>
                 </>,
               )}
-              {cell("last-seen", timeLink(t("feed.hoursAgo", { count: issue.lastSeen })))}
+              {cell(
+                "last-seen",
+                timeLink(
+                  formatDistanceToNowStrict(fromUnixTime(issue.last_seen), {
+                    locale,
+                    addSuffix: true,
+                  }),
+                ),
+              )}
               {cell(
                 "age",
                 timeLink(
-                  issue.age >= 24
-                    ? t("feed.days", { count: 1 })
-                    : t("feed.hours", { count: issue.age }),
+                  formatDistanceStrict(fromUnixTime(issue.first_seen), new Date(), { locale }),
                 ),
               )}
-              {cell("trend", <IssueTrend peak={issue.peak} events={issue.events} />)}
-              {cell("number", link(issue.events, "text-foreground"))}
-              {cell("users", link(issue.users, "text-foreground"))}
+              {cell(
+                "trend",
+                <div title={t("feed.placeholderData")}>
+                  <IssueTrend peak={PLACEHOLDER_METRICS.peak} events={PLACEHOLDER_METRICS.events} />
+                </div>,
+              )}
+              {cell("number", link(issue.count, "text-foreground"))}
+              {cell(
+                "users",
+                <span title={t("feed.placeholderData")}>{PLACEHOLDER_METRICS.users}</span>,
+              )}
               {cell(
                 "priority",
                 <span
-                  data-priority={issue.priority}
+                  data-priority={PLACEHOLDER_METRICS.priority}
+                  title={t("feed.placeholderData")}
                   className="console-priority rounded-full py-0.75 px-1.5"
                 >
-                  {issue.priority === "high" ? t("feed.high") : t("feed.medium")}
+                  {t("feed.high")}
                 </span>,
               )}
-              {cell("assignee", <AssigneeMenu />)}
+              {cell(
+                "assignee",
+                <div title={t("feed.placeholderData")}>
+                  <AssigneeMenu />
+                </div>,
+              )}
             </TableRow>
           )
         })}
