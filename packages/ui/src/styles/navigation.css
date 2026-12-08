@@ -26,19 +26,6 @@
   font-weight: 500;
 }
 
-[data-slot="sheet-content"][data-presentation="navigation"] {
-  width: min(368px, 100vw);
-  border: 0;
-  border-right: 1px solid var(--color-border);
-  flex-direction: row;
-  transition: none;
-  max-width: none;
-  gap: 0;
-  border-radius: 0;
-  padding: 0;
-  background: var(--color-surface);
-}
-
 [data-slot="sidebar-header"] [data-slot="button"][aria-expanded="true"] {
   background: transparent;
   box-shadow: none;
@@ -49,9 +36,4 @@
   [data-slot="sidebar-menu-button"]:hover:not([data-active="true"]) {
     background: var(--color-hover);
   }
-}
-
-[data-slot="sheet-overlay"]:has(~ [data-slot="sheet-content"][data-presentation="navigation"]) {
-  background: transparent;
-  backdrop-filter: none;
 }

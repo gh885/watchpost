@@ -104,12 +104,6 @@
   }
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .console-feed-filters > [data-slot="button"] > svg:last-child {
-    transition: none;
-  }
-}
-
 @media (width < 992px) {
   .console-issues-body {
     flex: none;

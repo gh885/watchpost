@@ -2,12 +2,7 @@
   "rules": {
     "color-no-hex": true,
     "color-no-invalid-hex": true,
-    "declaration-no-important": [
-      true,
-      {
-        "severity": "warning"
-      }
-    ],
+    "declaration-no-important": true,
     "selector-max-id": 0,
     "function-disallowed-list": ["/(--scraps-.*)/"]
   },
@@ -22,6 +17,12 @@
       "files": ["packages/ui/src/styles/theme.css"],
       "rules": {
         "function-disallowed-list": null
+      }
+    },
+    {
+      "files": ["packages/ui/src/styles/base.css"],
+      "rules": {
+        "declaration-no-important": null
       }
     }
   ]

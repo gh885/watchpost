@@ -1,4 +1,6 @@
 @import "@watchpost/ui/styles.css";
+@import "./domains/issues/issue-table.css";
+@import "./domains/issues/issue-filters.css";
 @import "./layout/layout.css";
 @import "./domains/issues/issues.css";
 @import "./auth/auth.css";
@@ -14,14 +16,4 @@
 .console-shell button,
 .console-shell input {
   font-family: inherit;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .console-shell *,
-  .console-mobile-navigation,
-  .console-mobile-navigation * {
-    scroll-behavior: auto;
-    animation-duration: 0.01ms !important;
-    transition-duration: 0.01ms !important;
-  }
 }
