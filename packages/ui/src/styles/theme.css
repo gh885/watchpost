@@ -132,7 +132,6 @@
   --color-border-accent-strong: var(--scraps-border-accent-vibrant);
   --color-border-accent-muted: var(--scraps-border-transparent-accent-muted);
   --color-transparent-neutral: var(--scraps-interactive-transparent-neutral-background-rest);
-  --color-neutral-moderate: var(--scraps-background-transparent-neutral-moderate);
   --color-chart-bad: var(--scraps-dataviz-semantic-bad);
   --color-chart-accent: var(--scraps-dataviz-semantic-accent);
   --color-level-error: var(--scraps-level-error);

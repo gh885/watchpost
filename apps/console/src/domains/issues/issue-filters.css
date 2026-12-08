@@ -129,7 +129,7 @@
   flex: none;
   padding: 1px var(--space-xs);
   border-radius: var(--radius-sm);
-  background: var(--color-neutral-moderate);
+  background: var(--color-neutral-muted);
   color: var(--color-muted-foreground);
   font-size: var(--font-size-micro);
   line-height: 16px;
