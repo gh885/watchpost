@@ -56,6 +56,17 @@
   --scraps-font-weight-mono-regular: 425;
   --scraps-font-weight-sans-medium: 500;
   --scraps-font-weight-sans-regular: 400;
+  --scraps-font-weight-sans-bold: 700;
+  --scraps-level-error: #ff9838;
+  --scraps-brand-accent: #ff9838;
+  --scraps-brand-user: #b000a6;
+  --scraps-fixed-dark-background-primary: #2d2b30;
+  --scraps-fixed-dark-content-primary: #e6e5e7;
+  --scraps-fixed-dark-border-primary: #131215;
+  --scraps-fixed-dark-debossed-neutral-background: #05001433;
+  --scraps-fixed-dark-content-secondary: #a9a8ad;
+  --scraps-fixed-dark-art-base: #1b0f33;
+  --scraps-fixed-dark-art-background: #311a54;
 }
 
 :root,
@@ -66,6 +77,7 @@
   --scraps-background-accent-vibrant: #7553ff;
   --scraps-background-danger-vibrant: #ff002b;
   --scraps-background-overlay: #fff;
+  --scraps-overlay-scrim: #10082845;
   --scraps-background-primary: #fff;
   --scraps-background-promotion-vibrant: #fc5cb4;
   --scraps-background-secondary: #f8f8f9;
@@ -333,6 +345,7 @@
   --scraps-background-accent-vibrant: #7553ff;
   --scraps-background-danger-vibrant: #ff002b;
   --scraps-background-overlay: #38363b;
+  --scraps-overlay-scrim: #10082080;
   --scraps-background-primary: #2d2b30;
   --scraps-background-promotion-vibrant: #ff45a8;
   --scraps-background-secondary: #232125;

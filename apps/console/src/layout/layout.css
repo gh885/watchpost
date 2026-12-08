@@ -23,13 +23,13 @@
 }
 
 .console-brand {
-  background: #ff9838;
-  color: #000;
+  background: var(--scraps-brand-accent);
+  color: var(--scraps-content-on-vibrant-dark);
 }
 
 .console-user {
-  background: #b000a6;
-  color: #fff;
+  background: var(--scraps-brand-user);
+  color: var(--scraps-content-on-vibrant-light);
 }
 
 .console-rail-link {

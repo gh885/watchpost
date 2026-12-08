@@ -1,0 +1,16 @@
+{
+  "rules": {
+    "color-no-hex": true,
+    "color-no-invalid-hex": true,
+    "declaration-no-important": [true, { "severity": "warning" }],
+    "selector-max-id": 0
+  },
+  "overrides": [
+    {
+      "files": ["packages/ui/src/styles/tokens.css"],
+      "rules": {
+        "color-no-hex": null
+      }
+    }
+  ]
+}

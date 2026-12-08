@@ -29,14 +29,14 @@
 [data-slot="dialog-overlay"],
 [data-slot="sheet-overlay"],
 [data-slot="alert-dialog-overlay"] {
-  background-color: #10082845;
+  background-color: var(--scraps-overlay-scrim);
   backdrop-filter: none;
 }
 
 [data-color-scheme="dark"] [data-slot="dialog-overlay"],
 [data-color-scheme="dark"] [data-slot="sheet-overlay"],
 [data-color-scheme="dark"] [data-slot="alert-dialog-overlay"] {
-  background-color: #10082080;
+  background-color: var(--scraps-overlay-scrim);
 }
 
 [data-slot="dialog-content"],
