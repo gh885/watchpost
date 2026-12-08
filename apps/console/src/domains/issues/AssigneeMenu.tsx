@@ -1,41 +1,113 @@
-import { IconCheckmark } from "@sentry/icons/checkmark"
-import { IconChevron } from "@sentry/icons/chevron"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
+  Combobox,
+  ComboboxCollection,
+  ComboboxContent,
+  ComboboxEmpty,
+  ComboboxGroup,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxLabel,
+  ComboboxList,
+  ComboboxTrigger,
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
 } from "@watchpost/ui"
+import type { OrganizationMember } from "#/domains/organizations/queries.ts"
 
-export function AssigneeMenu() {
+export function AssigneeMenu({
+  assigneeId,
+  members,
+  currentUserId,
+  disabled,
+  onAssign,
+}: {
+  readonly assigneeId: string | undefined
+  readonly members: ReadonlyArray<OrganizationMember>
+  readonly currentUserId: string | undefined
+  readonly disabled: boolean
+  readonly onAssign: (value: string | null) => void
+}) {
   const { t } = useTranslation("issues")
-  const [assigned, setAssigned] = useState(false)
+  const [open, setOpen] = useState(false)
+  const assignee = members.find((member) => member.id === assigneeId)
+  const initials = assignee?.name.slice(0, 1).toUpperCase()
+
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={
-          <button
-            className="inline-flex w-10 h-6 items-center justify-center gap-0.75 border rounded-full text-muted-foreground cursor-pointer"
-            aria-label={t("feed.assign")}
-          />
-        }
-      >
-        <span
-          className="flex size-4 items-center justify-center rounded-full bg-surface data-[assigned=true]:text-accent-foreground"
-          data-assigned={assigned}
+    <Combobox
+      open={open}
+      onOpenChange={setOpen}
+      disabled={disabled}
+      items={members}
+      value={assignee ?? null}
+      onValueChange={(member) => {
+        onAssign(member === null || member.id === assigneeId ? null : member.id)
+        setOpen(false)
+      }}
+      itemToStringLabel={(member) => member.name}
+      itemToStringValue={(member) => member.id}
+      isItemEqualToValue={(member, value) => member.id === value.id}
+      filter={(member, query) =>
+        `${member.name} ${member.email}`.toLowerCase().includes(query.trim().toLowerCase())
+      }
+    >
+      <Tooltip>
+        <TooltipTrigger
+          data-slot="issue-assignee"
+          data-assigned={assignee === undefined ? undefined : true}
+          render={
+            <ComboboxTrigger
+              disabled={disabled}
+              render={<button type="button" aria-label={t("feed.assign")} disabled={disabled} />}
+            />
+          }
         >
-          {assigned && <IconCheckmark aria-hidden="true" className="size-2.5" />}
-        </span>
-        <IconChevron aria-hidden="true" direction="down" className="size-2.5" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end">
-        <DropdownMenuItem onClick={() => setAssigned(!assigned)}>
-          {assigned ? t("feed.unassign") : t("feed.assignMe")}
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
+          <span data-slot="issue-avatar" data-unassigned={initials === undefined || undefined}>
+            {initials}
+          </span>
+        </TooltipTrigger>
+        <TooltipContent>{assignee?.name ?? t("feed.unassigned")}</TooltipContent>
+      </Tooltip>
+      <ComboboxContent align="end" data-issue-menu="assignee" sideOffset={4}>
+        <div data-slot="issue-assignee-header">
+          <strong>{t("feed.assignee")}</strong>
+          <button
+            type="button"
+            disabled={assigneeId === undefined || disabled}
+            onClick={() => {
+              onAssign(null)
+              setOpen(false)
+            }}
+          >
+            {t("feed.clearAssignee")}
+          </button>
+        </div>
+        <ComboboxInput
+          placeholder={t("feed.searchMembers")}
+          aria-label={t("feed.searchMembers")}
+          showTrigger={false}
+        />
+        <ComboboxList>
+          <ComboboxGroup>
+            <ComboboxLabel>{t("feed.members")}</ComboboxLabel>
+            <ComboboxCollection>
+              {(member: OrganizationMember) => (
+                <ComboboxItem key={member.id} value={member}>
+                  <span data-slot="issue-avatar">{member.name.slice(0, 1).toUpperCase()}</span>
+                  <span className="min-w-0 flex-1 truncate">
+                    {member.name}
+                    {member.id === currentUserId ? ` ${t("feed.you")}` : ""}
+                  </span>
+                </ComboboxItem>
+              )}
+            </ComboboxCollection>
+          </ComboboxGroup>
+        </ComboboxList>
+        <ComboboxEmpty>{t("feed.noMembers")}</ComboboxEmpty>
+      </ComboboxContent>
+    </Combobox>
   )
 }

@@ -1,198 +1,227 @@
-import { IconChevron } from "@sentry/icons/chevron"
-import { IconClose } from "@sentry/icons/close"
-import { IconSearch } from "@sentry/icons/search"
-import { IconSort } from "@sentry/icons/sort"
-import type { ComponentProps, ReactNode } from "react"
+import { useCallback, useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
+
+import { Button, ButtonGroup, SearchBar } from "@watchpost/ui"
 import { toast } from "sonner"
 
-import {
-  Button,
-  ButtonGroup,
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-  InputGroup,
-  InputGroupInput,
-} from "@watchpost/ui"
-
-import type { Project } from "#/shared/api/client.ts"
+import type { OrganizationMember } from "#/domains/organizations/queries.ts"
+import { request, type Project } from "#/shared/api/client.ts"
+import { decodeProjectId } from "./queries.ts"
+import { loadRecentSearches, recordRecentSearch } from "./recent-searches.ts"
 import type { IssuesSearch } from "./search.ts"
-import { ProjectIcon } from "./ProjectIcon.tsx"
+import { IssueProjectFilter } from "./IssueProjectFilter.tsx"
+import { IssueEnvironmentFilter } from "./IssueEnvironmentFilter.tsx"
+import { IssueSort } from "./IssueSort.tsx"
+import { IssueDateRange } from "./IssueDateRange.tsx"
+import { SaveIssueViewDialog } from "./SaveIssueViewDialog.tsx"
 
 export function IssuesToolbar({
   search,
   projects,
   projectId,
+  userId,
+  members,
   onChange,
 }: {
   readonly search: IssuesSearch
   readonly projects: ReadonlyArray<Project>
   readonly projectId: string | undefined
+  readonly userId: string | undefined
+  readonly members: ReadonlyArray<OrganizationMember>
   readonly onChange: (value: Partial<IssuesSearch>, replace?: boolean) => void
 }) {
   const { t } = useTranslation("issues")
-  const project = projects.find((item) => item.projectId === projectId)
-  const query = search.query ?? "is:unresolved"
-  const unresolved = query === "is:unresolved"
-  const options = {
-    environment: {
-      all: t("feed.allEnvs"),
-      production: t("feed.production"),
-      staging: t("feed.staging"),
+  const recentKey = `watchpost:recent-issue-searches:${userId ?? "anonymous"}:${projectId ?? "all"}`
+  const [recentQueries, setRecentQueries] = useState<string[]>([])
+  useEffect(() => {
+    setRecentQueries(loadRecentSearches(recentKey))
+  }, [recentKey])
+
+  const loadTagValues = useCallback(
+    async (key: string, search: string) => {
+      if (!projectId) return []
+      try {
+        const result = await request((api) =>
+          api.issues.getIssueTagValues({
+            params: { projectId: decodeProjectId(projectId) },
+            query: { key, search: search || undefined, limit: 20 },
+          }),
+        )
+        return result.values
+      } catch {
+        return []
+      }
     },
-    range: { "24h": t("feed.range24h"), "14d": t("feed.range14d") },
-    sort: {
-      recommended: t("sort.recommended"),
-      lastSeen: t("columns.lastSeen"),
-      events: t("columns.eventCount"),
+    [projectId],
+  )
+
+  const [envValues, setEnvValues] = useState<string[]>([])
+  useEffect(() => {
+    let cancelled = false
+    setEnvValues([])
+    void loadTagValues("environment", "").then((values) => {
+      if (!cancelled) setEnvValues(values.map((value) => value.value))
+    })
+    return () => {
+      cancelled = true
+    }
+  }, [loadTagValues])
+  const [saveOpen, setSaveOpen] = useState(false)
+
+  const filterKeySections = [
+    {
+      label: t("search.sectionIssues"),
+      keys: [
+        {
+          key: "is",
+          type: "string" as const,
+          description: t("search.keyIs"),
+          values: [
+            {
+              value: "unresolved",
+              label: t("feed.queryUnresolved"),
+              description: t("search.isUnresolved"),
+            },
+            { value: "resolved", description: t("search.isResolved") },
+            { value: "ignored", description: t("search.isIgnored") },
+            { value: "assigned", description: t("search.isAssigned") },
+            { value: "unassigned", description: t("search.isUnassigned") },
+            { value: "new", description: t("search.isNew") },
+            { value: "ongoing", description: t("search.isOngoing") },
+            { value: "escalating", description: t("search.isEscalating") },
+            { value: "regressed", description: t("search.isRegressed") },
+          ],
+        },
+        {
+          key: "assigned",
+          description: t("search.assignedDescription"),
+          getValues: async (search: string) => {
+            const facets = await loadTagValues("assigned", "")
+            const wanted = search.toLowerCase()
+            const options = facets
+              .map((facet) => {
+                const member = members.find((item) => item.id === facet.value)
+                return {
+                  value: facet.value,
+                  label: member?.name ?? member?.email ?? facet.value,
+                  count: facet.count,
+                }
+              })
+              .filter(
+                (option) =>
+                  option.value.toLowerCase().includes(wanted) ||
+                  option.label.toLowerCase().includes(wanted),
+              )
+            return [{ value: "none", description: t("feed.unassigned") }, ...options]
+          },
+        },
+        {
+          key: "priority",
+          description: t("search.keyPriority"),
+          values: [
+            { value: "high", label: t("feed.high") },
+            { value: "medium", label: t("feed.medium") },
+            { value: "low", label: t("feed.low") },
+          ],
+        },
+      ],
     },
-  }
+    {
+      label: t("search.sectionEventFilters"),
+      keys: [
+        {
+          key: "level",
+          description: t("search.keyLevel"),
+          values: ["fatal", "error", "warning", "info", "debug"].map((value) => ({ value })),
+        },
+      ],
+    },
+    {
+      label: t("search.sectionEventTags"),
+      keys: [
+        {
+          key: "environment",
+          description: t("search.keyEnvironment"),
+          getValues: (search: string) => loadTagValues("environment", search),
+        },
+      ],
+    },
+  ]
 
   function updateSearch(next: Partial<IssuesSearch>, replace = false) {
     onChange(next, replace)
   }
 
-  function radioFilter(
-    name: keyof typeof options,
-    value: string,
-    onValueChange: (value: string) => void,
-  ) {
-    const labels: Record<string, string> = options[name]
-    const sort = name === "sort"
-    return (
-      <DropdownMenu>
-        <FilterTrigger className={sort ? undefined : `console-${name}-filter`}>
-          {sort && <IconSort aria-hidden="true" className="size-3.5" />}
-          {sort ? (
-            <span className="grid">
-              {Object.entries(labels).map(([key, label]) => (
-                <span
-                  key={key}
-                  aria-hidden={key !== value}
-                  className={
-                    key === value ? "col-start-1 row-start-1" : "invisible col-start-1 row-start-1"
-                  }
-                >
-                  {label}
-                </span>
-              ))}
-            </span>
-          ) : (
-            labels[value]
-          )}
-        </FilterTrigger>
-        <DropdownMenuContent
-          align={sort ? "end" : undefined}
-          className={sort ? "console-sort-menu" : undefined}
-        >
-          <DropdownMenuRadioGroup value={value} onValueChange={onValueChange}>
-            {Object.entries(labels).map(([key, label]) => (
-              <DropdownMenuRadioItem key={key} value={key}>
-                {label}
-              </DropdownMenuRadioItem>
-            ))}
-          </DropdownMenuRadioGroup>
-        </DropdownMenuContent>
-      </DropdownMenu>
-    )
-  }
-
-  const clearQuery = (className?: string) => (
-    <button
-      className={className}
-      aria-label={t("feed.clear")}
-      onClick={() => updateSearch({ query: "" }, true)}
-    >
-      <IconClose aria-hidden="true" />
-    </button>
-  )
-
   return (
     <div className="console-feed-toolbar mb-4 grid min-w-0 items-start gap-2">
       <ButtonGroup className="console-feed-filters">
-        <DropdownMenu>
-          <FilterTrigger className="console-project-filter">
-            <ProjectIcon />
-            <span className="truncate">{project?.slug ?? t("feed.allProjects")}</span>
-          </FilterTrigger>
-          <DropdownMenuContent align="start">
-            {projects.map((item) => (
-              <DropdownMenuCheckboxItem
-                key={item.projectId}
-                checked={item.projectId === projectId}
-                onCheckedChange={() => updateSearch({ projectId: item.projectId })}
-              >
-                <ProjectIcon />
-                {item.slug}
-              </DropdownMenuCheckboxItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-        {radioFilter("environment", search.environment ?? "all", (value) => {
-          updateSearch({
-            environment: value === "production" || value === "staging" ? value : undefined,
-          })
-          if (value !== "all") toast(t("feed.environmentPlaceholder"))
-        })}
-        {radioFilter("range", search.range ?? "14d", (value) =>
-          updateSearch({ range: value === "24h" ? "24h" : "14d" }),
-        )}
-      </ButtonGroup>
-      <InputGroup className="console-feed-search flex-1">
-        <IconSearch className="size-3.5 shrink-0 text-muted-foreground" aria-hidden="true" />
-        {unresolved && (
-          <span className="flex h-5.5 flex-none items-center gap-1 rounded-sm py-0 px-1 bg-surface-raised">
-            <span>{t("feed.queryIs")}</span>
-            <span className="text-accent-foreground">{t("feed.queryUnresolved")}</span>
-            {clearQuery("flex items-center ml-1")}
-          </span>
-        )}
-        <InputGroupInput
-          id="issue-search"
-          aria-label={t("search.placeholder")}
-          placeholder={unresolved ? undefined : t("search.placeholder")}
-          value={unresolved ? "" : query}
-          onChange={(event) => updateSearch({ query: event.target.value }, true)}
+        <IssueProjectFilter
+          projects={projects}
+          projectId={projectId}
+          onChange={(projectId) => updateSearch({ projectId, environment: undefined })}
         />
-        {query.length > 0 && !unresolved && clearQuery()}
-      </InputGroup>
+        <IssueEnvironmentFilter
+          values={envValues}
+          value={search.environment}
+          onChange={(environment) => updateSearch({ environment })}
+        />
+        <IssueDateRange search={search} onChange={updateSearch} />
+      </ButtonGroup>
+      <SearchBar
+        key={projectId}
+        id="issue-search"
+        className="console-feed-search"
+        ariaLabel={t("search.placeholder")}
+        placeholder={search.query === "" ? t("search.placeholder") : undefined}
+        value={search.query ?? "is:unresolved"}
+        onChange={(query) => updateSearch({ query }, true)}
+        filterKeySections={filterKeySections}
+        recentQueries={recentQueries}
+        recentLabel={t("search.recentLabel")}
+        onSubmitQuery={(query) => setRecentQueries(recordRecentSearch(recentKey, query))}
+        onAskAI={() => toast(t("feed.seerUnavailable"))}
+        onFeedback={() => toast(t("feed.feedbackUnavailable"))}
+        labels={{
+          recentTab: t("search.recentTab"),
+          allTab: t("search.allTab"),
+          noFilterSelected: t("search.noFilterSelected"),
+          filterDetailsHint: t("search.filterDetailsHint"),
+          description: t("search.detailsDescription"),
+          askAI: t("search.askAI"),
+          feedback: t("feed.feedback"),
+          clearAll: t("feed.clear"),
+          loading: t("search.loading"),
+          equals: t("search.equals"),
+          doesNotEqual: t("search.doesNotEqual"),
+          editKey: (token) =>
+            t("search.editKey", { key: token.type === "filter" ? token.key : token.value }),
+          editValue: (token) =>
+            t("search.editValue", { key: token.type === "filter" ? token.key : token.value }),
+          removeToken: (token) =>
+            token.type === "filter"
+              ? t("search.removeFilter", { key: token.key, value: token.value })
+              : t("search.removeText", { value: token.value }),
+        }}
+      />
       <div className="console-feed-sort-save flex items-start gap-2">
-        {radioFilter("sort", search.sort ?? "recommended", (value) => {
-          updateSearch({ sort: value === "events" || value === "lastSeen" ? value : undefined })
-          toast(t("feed.sortLoaded"))
-        })}
+        <IssueSort value={search.sort} onChange={(sort) => updateSearch({ sort })} />
         <Button
           className="console-save-view"
           size="lg"
-          disabled={search.query === undefined && search.sort === undefined}
-          onClick={() => toast(t("feed.saveUnavailable"))}
+          disabled={!projectId || !userId}
+          onClick={() => setSaveOpen(true)}
         >
           {t("feed.saveAs")}
         </Button>
       </div>
+      {saveOpen && projectId ? (
+        <SaveIssueViewDialog
+          search={search}
+          projectId={projectId}
+          userId={userId}
+          onClose={() => setSaveOpen(false)}
+        />
+      ) : null}
     </div>
-  )
-}
-
-function FilterTrigger({
-  children,
-  ...props
-}: { readonly children: ReactNode } & Pick<
-  ComponentProps<typeof DropdownMenuTrigger>,
-  "className"
->) {
-  return (
-    <DropdownMenuTrigger
-      data-slot="button"
-      render={<Button variant="outline" size="lg" />}
-      {...props}
-    >
-      {children}
-      <IconChevron aria-hidden="true" direction="down" className="size-2.5 text-muted-foreground" />
-    </DropdownMenuTrigger>
   )
 }

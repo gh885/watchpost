@@ -1,0 +1,301 @@
+[data-issue-filter]:is([data-slot="dropdown-menu-content"], [data-slot="popover-content"]) {
+  width: 308px;
+  max-width: calc(100vw - 24px);
+  max-height: var(--available-height, 80vh);
+  overflow-y: auto;
+  gap: 0;
+  padding: 4px;
+  border: 1px solid var(--scraps-border-primary);
+  border-radius: var(--scraps-radius-md);
+  background: var(--scraps-background-overlay);
+  box-shadow: var(--sentry-popup-shadow);
+
+  &[data-issue-filter="environment"] {
+    width: 224px;
+  }
+
+  &[data-issue-filter="sort"] {
+    width: 239px;
+
+    [data-slot="dropdown-menu-radio-item"] {
+      align-items: flex-start;
+      gap: 2px;
+      padding: 8px 8px 8px 32px;
+      line-height: 16px;
+    }
+  }
+
+  &[data-issue-filter="date"][data-absolute] {
+    width: 333px;
+  }
+
+  [data-slot="dropdown-menu-checkbox-item"] {
+    min-height: 32px;
+    padding: 4px 8px;
+    gap: 8px;
+    font-size: var(--scraps-font-size-md);
+    font-weight: var(--scraps-font-weight-sans-regular);
+    line-height: 16px;
+  }
+
+  [data-slot="dropdown-menu-checkbox-item-indicator"] {
+    display: none;
+  }
+}
+
+[data-slot="issue-filter-heading"] {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  height: 28px;
+  padding: 0 8px;
+  color: var(--scraps-content-primary);
+}
+
+[data-slot="issue-filter-title"] {
+  font-size: var(--scraps-font-size-sm);
+  font-weight: var(--scraps-font-weight-sans-medium);
+  line-height: 16px;
+}
+
+[data-slot="issue-filter-info"] {
+  display: inline-flex;
+  width: 12px;
+  height: 12px;
+  align-items: center;
+  justify-content: center;
+  color: var(--scraps-content-secondary);
+  cursor: default;
+}
+
+[data-slot="issue-filter-reset"] {
+  height: 24px;
+  margin-left: auto;
+  padding: 0 4px;
+  color: var(--scraps-content-secondary);
+  font-size: var(--scraps-font-size-md);
+  font-weight: var(--scraps-font-weight-sans-regular);
+  line-height: 16px;
+  transform: none;
+  box-shadow: none;
+
+  &:hover {
+    color: var(--scraps-content-primary);
+    background: var(--scraps-interactive-transparent-neutral-background-hover);
+    box-shadow: none;
+  }
+}
+
+[data-slot="issue-filter-check"] {
+  display: inline-flex;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border: 1px solid var(--scraps-border-primary);
+  border-radius: 4px;
+  background: var(--scraps-interactive-transparent-neutral-background-rest);
+  color: var(--scraps-content-on-vibrant-light);
+}
+
+[data-slot="issue-filter-check"][data-checked="true"] {
+  border-color: var(--scraps-interactive-chonky-debossed-accent-chonk);
+  background: var(--scraps-background-accent-vibrant);
+}
+
+[data-slot="issue-filter-search"] {
+  padding-bottom: 4px;
+
+  [data-slot="input-group"] {
+    height: 28px;
+    gap: 4px;
+    padding: 0 8px;
+    border-radius: 5px;
+  }
+
+  [data-slot="input-group-addon"] {
+    padding: 0;
+  }
+
+  [data-slot="input-group-control"] {
+    height: 26px;
+    font-size: var(--scraps-font-size-sm);
+    line-height: 16px;
+  }
+}
+
+[data-slot="issue-filter-count"] {
+  flex: none;
+  padding: 1px 4px;
+  border-radius: var(--scraps-radius-sm);
+  background: var(--scraps-background-transparent-neutral-moderate);
+  color: var(--scraps-content-secondary);
+  font-size: var(--scraps-font-size-xs);
+  line-height: 16px;
+}
+
+[data-slot="issue-filter-empty"] {
+  padding: 16px 8px;
+  color: var(--scraps-content-secondary);
+  font-size: var(--scraps-font-size-sm);
+}
+
+[data-slot="issue-sort-option"] {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  font-weight: var(--scraps-font-weight-sans-regular);
+
+  > span:first-child {
+    line-height: 16px;
+  }
+
+  > span:last-child {
+    color: var(--scraps-content-secondary);
+    font-size: var(--scraps-font-size-sm);
+    line-height: 16.8px;
+  }
+}
+
+[data-slot="issue-range-options"] {
+  display: flex;
+  flex-direction: column;
+}
+
+[data-slot="issue-range-option"] {
+  display: flex;
+  width: 100%;
+  min-height: 32px;
+  align-items: center;
+  justify-content: flex-start;
+  gap: 8px;
+  padding: 4px 8px;
+  border: 0;
+  border-radius: var(--scraps-radius-md);
+  background: transparent;
+  color: var(--scraps-content-primary);
+  font-size: var(--scraps-font-size-md);
+  font-weight: var(--scraps-font-weight-sans-regular);
+  line-height: 16px;
+  text-align: left;
+  box-shadow: none;
+  transform: none;
+
+  &:hover,
+  &:focus-visible {
+    background: var(--scraps-interactive-transparent-neutral-background-hover);
+  }
+
+  &[data-absolute-row] > svg:last-child {
+    margin-left: auto;
+    color: var(--scraps-content-secondary);
+  }
+}
+
+[data-slot="issue-range-option"] [data-slot="issue-filter-check"] {
+  border: 0;
+  background: transparent;
+}
+
+[data-slot="issue-absolute-range"] {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 0 4px 4px;
+
+  [data-slot="calendar"] {
+    --cell-size: 36px;
+    width: 100%;
+    padding: 0;
+  }
+
+  .rdp-dropdowns {
+    display: flex;
+    height: 24px;
+    align-items: center;
+    justify-content: center;
+    gap: 4px;
+    font-size: var(--scraps-font-size-md);
+    font-weight: var(--scraps-font-weight-sans-medium);
+  }
+
+  .rdp-months,
+  .rdp-month {
+    gap: 0;
+  }
+
+  .rdp-week {
+    margin-top: 0;
+  }
+
+  .rdp-day {
+    padding: 1px;
+  }
+
+  [data-slot="calendar"] [data-slot="button"] {
+    width: 100%;
+    height: 34px;
+    border-radius: 0;
+    font-size: var(--scraps-font-size-md);
+  }
+}
+
+[data-slot="issue-date-times"] {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
+  align-items: center;
+  gap: 8px;
+}
+
+[data-slot="issue-time-input"] {
+  width: 100%;
+  height: 28px;
+  padding: 0 8px;
+  border: 1px solid var(--scraps-border-primary);
+  border-radius: 5px;
+  background: var(--scraps-interactive-chonky-debossed-neutral-background);
+  color: var(--scraps-content-primary);
+  font-size: var(--scraps-font-size-md);
+  text-align: center;
+  box-shadow: var(--sentry-debossed-shadow);
+
+  &::-webkit-calendar-picker-indicator {
+    display: none;
+  }
+
+  &:focus-visible {
+    border-color: var(--scraps-focus-default);
+    box-shadow:
+      var(--sentry-debossed-shadow),
+      0 0 0 2px var(--scraps-focus-default);
+    outline: none;
+  }
+}
+
+[data-slot="issue-date-utc"] {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--scraps-content-primary);
+  font-size: var(--scraps-font-size-md);
+  line-height: 16px;
+  white-space: nowrap;
+}
+
+[data-slot="issue-date-footer"] {
+  display: flex;
+  align-items: center;
+  justify-content: flex-end;
+  gap: 8px;
+}
+
+@media (width < 640px) {
+  [data-slot="issue-date-times"] {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+  }
+
+  [data-slot="issue-date-utc"] {
+    grid-column: span 2;
+  }
+}

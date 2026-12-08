@@ -33,3 +33,40 @@
 [data-slot="table-row"]:is([data-selected], [data-state="selected"]) {
   background: var(--scraps-background-transparent-accent-muted);
 }
+
+[data-slot="table-head"][aria-sort] {
+  color: var(--scraps-content-primary);
+}
+
+[data-slot="data-table-sort-button"] {
+  display: flex;
+  align-items: center;
+  gap: var(--scraps-space-xs);
+  max-width: 100%;
+  min-width: 0;
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  cursor: pointer;
+  outline: none;
+}
+
+[data-slot="data-table-sort-button"]:focus-visible {
+  box-shadow: inset 0 0 0 2px var(--scraps-focus-default);
+}
+
+[data-slot="table"][data-sticky-header] [data-slot="table-header"] {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  background-color: var(--scraps-background-secondary);
+}
+
+[data-slot="data-table-status-cell"] {
+  min-height: 200px;
+  padding: var(--scraps-space-lg);
+  color: var(--scraps-content-secondary);
+  text-align: center;
+}

@@ -1,6 +1,6 @@
 export { ORG_ROLE_VALUES, orgAccess, orgRoles } from "./access.ts"
 export type { AuthConfig, SocialProviderConfig, SocialProviders } from "./auth.ts"
-export { authOptions, configuredProviders } from "./auth.ts"
+export { authOptions, configuredProviders, createAuth } from "./auth.ts"
 export { OrgRoleSchema, SessionSchema } from "./identity.ts"
 export type { OrgRole, Session } from "./identity.ts"
 export { Identity, IdentityError } from "./identity.ts"

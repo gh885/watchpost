@@ -75,15 +75,27 @@
   box-shadow: var(--sentry-debossed-shadow);
 }
 
-[data-slot="checkbox"][data-checked],
+[data-slot="checkbox"]:is([data-checked], [data-indeterminate]),
 [data-slot="switch"][data-checked] {
   border-color: var(--scraps-interactive-chonky-embossed-accent-chonk);
   background-color: var(--scraps-interactive-chonky-embossed-accent-background);
   box-shadow: none;
 }
 
-[data-slot="checkbox"][data-checked] {
+[data-slot="checkbox"]:is([data-checked], [data-indeterminate]) {
   color: var(--scraps-interactive-chonky-embossed-accent-content);
+}
+
+[data-slot="checkbox"][data-indeterminate] [data-slot="checkbox-indicator"] svg {
+  display: none;
+}
+
+[data-slot="checkbox"][data-indeterminate]::before {
+  content: "";
+  width: 8px;
+  height: 2px;
+  border-radius: 1px;
+  background: currentColor;
 }
 
 [data-slot="switch-thumb"] {

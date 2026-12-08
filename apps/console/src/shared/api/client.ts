@@ -20,6 +20,9 @@ export type StoredEvent = Effect.Success<ReturnType<typeof client.events.getEven
 export type Project = Effect.Success<
   ReturnType<typeof client.projects.listProjects<"decoded-only">>
 >["projects"][number]
+export type SavedIssueView = Effect.Success<
+  ReturnType<typeof client.issues.listSavedViews<"decoded-only">>
+>["views"][number]
 
 export function request<A, E>(
   operation: (api: ApiClient) => Effect.Effect<A, E>,

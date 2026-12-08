@@ -34,6 +34,7 @@ export const listProjects = Effect.fn("api.listProjects")(function* ({
       projectId: project.projectId,
       organizationId: project.organizationId,
       slug: project.slug,
+      platform: project.platform,
       canWrite: permissions.includes("write"),
     })),
   }

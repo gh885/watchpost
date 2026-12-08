@@ -29,6 +29,7 @@ export const postgres = Layer.effect(
             projectId: projects.id,
             organizationId: projects.organizationId,
             slug: projects.slug,
+            platform: projects.platform,
             teamId: projectTeams.teamId,
           })
           .from(projects)
@@ -38,13 +39,20 @@ export const postgres = Layer.effect(
           .pipe(Effect.mapError(unavailable))
         const summaries = new Map<
           string,
-          { projectId: string; organizationId: string; slug: string; teamIds: Array<string> }
+          {
+            projectId: string
+            organizationId: string
+            slug: string
+            platform: string | undefined
+            teamIds: Array<string>
+          }
         >()
         for (const row of rows) {
           const summary = summaries.get(row.projectId) ?? {
             projectId: row.projectId,
             organizationId: row.organizationId,
             slug: row.slug,
+            platform: row.platform ?? undefined,
             teamIds: [],
           }
           if (row.teamId !== null) summary.teamIds.push(row.teamId)

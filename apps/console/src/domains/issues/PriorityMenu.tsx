@@ -1,0 +1,78 @@
+import { IconBarAntennaOne } from "@sentry/icons/barAntennaOne"
+import { IconBarAntennaTwo } from "@sentry/icons/barAntennaTwo"
+import { IconBarAntennaThree } from "@sentry/icons/barAntennaThree"
+import { IconChevron } from "@sentry/icons/chevron"
+import { useTranslation } from "react-i18next"
+
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuGroup,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuTrigger,
+  Tooltip,
+  TooltipTrigger,
+  TooltipContent,
+} from "@watchpost/ui"
+
+export function PriorityMenu({
+  priority,
+  disabled,
+  onChange,
+  batch = false,
+}: {
+  readonly priority: "high" | "medium" | "low" | undefined
+  readonly batch?: boolean
+  readonly disabled: boolean
+  readonly onChange: (value: "high" | "medium" | "low") => void
+}) {
+  const { t } = useTranslation("issues")
+  const priorities = [
+    { value: "high" as const, label: t("feed.high"), Icon: IconBarAntennaThree },
+    { value: "medium" as const, label: t("feed.mediumShort"), Icon: IconBarAntennaTwo },
+    { value: "low" as const, label: t("feed.low"), Icon: IconBarAntennaOne },
+  ]
+  const current = priorities.find((option) => option.value === priority) ?? priorities[1]
+
+  return (
+    <DropdownMenu>
+      <Tooltip>
+        <TooltipTrigger
+          data-slot={batch ? "issue-batch-priority" : "issue-priority"}
+          render={
+            <DropdownMenuTrigger
+              disabled={disabled}
+              render={<button type="button" aria-label={t("feed.modifyPriority")} />}
+            />
+          }
+        >
+          {batch ? t("feed.setPriority") : <current.Icon aria-hidden="true" size="xs" />}
+          <IconChevron aria-hidden="true" direction="down" size="xs" />
+        </TooltipTrigger>
+        <TooltipContent>{t("feed.priorityTooltip")}</TooltipContent>
+      </Tooltip>
+      <DropdownMenuContent align="end" data-issue-menu="priority" sideOffset={4}>
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>{t("feed.setPriority")}</DropdownMenuLabel>
+        </DropdownMenuGroup>
+        <DropdownMenuRadioGroup
+          value={priority ?? ""}
+          onValueChange={(value) => {
+            if (value === "high" || value === "medium" || value === "low") onChange(value)
+          }}
+        >
+          {priorities.map((option) => (
+            <DropdownMenuRadioItem key={option.value} value={option.value}>
+              <span data-slot="issue-priority-label">
+                <option.Icon aria-hidden="true" size="xs" />
+                {option.label}
+              </span>
+            </DropdownMenuRadioItem>
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}

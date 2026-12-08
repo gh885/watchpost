@@ -23,6 +23,9 @@ import {
 } from "@watchpost/ui"
 
 import type { IssueFeedView, IssuesSearch } from "#/domains/issues/search.ts"
+import { authClient } from "#/auth/client.ts"
+import { useSavedIssueViews } from "#/domains/issues/queries.ts"
+import { savedViewSearch } from "#/domains/issues/SavedIssueViews.tsx"
 
 import { NavRail } from "./NavRail.tsx"
 
@@ -125,9 +128,10 @@ function SectionNavigationContent({ section }: { readonly section: SectionId }) 
 function IssueNavigation() {
   const { t } = useTranslation("nav")
   const { setOpenMobile } = useSidebar()
-  const activeView = useRouterState({
-    select: (state) => (state.location.search as IssuesSearch).view ?? "feed",
-  })
+  const search = useRouterState({ select: (state) => state.location.search as IssuesSearch })
+  const activeView = search.view ?? "feed"
+  const { data: session } = authClient.useSession()
+  const saved = useSavedIssueViews(session?.user.id, search.projectId ?? "")
   const labels = issueViewLabels(t)
   const menu = (views: ReadonlyArray<IssueFeedView>) => (
     <SidebarMenu>
@@ -171,6 +175,23 @@ function IssueNavigation() {
       </Collapsible>
       <div className="console-navigation-divider m-2" />
       {menu(["views"])}
+      <SidebarMenu>
+        {saved.data?.views.map((view) => (
+          <SidebarMenuItem key={view.id}>
+            <SidebarMenuButton
+              render={
+                <Link
+                  to="/issues"
+                  search={savedViewSearch(view)}
+                  onClick={() => setOpenMobile(false)}
+                />
+              }
+            >
+              <span className="truncate">{view.name}</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        ))}
+      </SidebarMenu>
     </div>
   )
 }

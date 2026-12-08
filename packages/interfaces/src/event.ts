@@ -26,6 +26,15 @@ export const EventTypeSchema = Schema.Literals(EVENT_TYPE_VALUES)
 
 export type EventType = typeof EventTypeSchema.Type
 
+export const UserSchema = Schema.Struct({
+  id: Schema.optional(Schema.String),
+  username: Schema.optional(Schema.String),
+  email: Schema.optional(Schema.String),
+  ip_address: Schema.optional(Schema.String),
+})
+
+export type User = typeof UserSchema.Type
+
 export const EventSchema = Schema.Struct({
   type: EventTypeSchema,
   event_id: EventIdSchema,
@@ -37,6 +46,7 @@ export const EventSchema = Schema.Struct({
   message: Schema.optional(MessageSchema),
   exception: Schema.optional(ExceptionSchema),
   contexts: Schema.optional(ContextsSchema),
+  user: Schema.optional(UserSchema),
   fingerprint: Schema.optional(Schema.Array(Schema.String)),
 })
 
