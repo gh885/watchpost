@@ -1,10 +1,10 @@
 [data-slot="tabs-list"],
 [data-slot="toggle-group"] {
   height: 36px;
-  border: 1px solid var(--scraps-border-primary);
-  border-radius: var(--scraps-radius-lg);
-  background-color: var(--scraps-interactive-chonky-debossed-neutral-background);
-  box-shadow: var(--sentry-debossed-shadow);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-debossed-neutral);
+  box-shadow: var(--shadow-debossed);
   padding: 2px;
   gap: 2px;
 }
@@ -12,7 +12,7 @@
 [data-slot="tabs-list"][data-variant="line"] {
   height: 36px;
   border: 0;
-  border-bottom: 1px solid var(--scraps-border-primary);
+  border-bottom: 1px solid var(--color-border);
   border-radius: 0;
   background-color: transparent;
   box-shadow: none;
@@ -23,13 +23,13 @@
 [data-slot="toggle-group-item"] {
   height: 30px;
   border: 1px solid transparent;
-  border-radius: var(--scraps-radius-md);
-  color: var(--scraps-content-secondary);
-  font-size: var(--scraps-font-size-md);
-  font-weight: var(--scraps-font-weight-sans-medium);
+  border-radius: var(--radius-md);
+  color: var(--color-muted-foreground);
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-medium);
 
   &:hover {
-    color: var(--scraps-content-primary);
+    color: var(--color-foreground);
   }
 }
 
@@ -40,10 +40,10 @@
 
 [data-slot="tabs-trigger"][data-active],
 [data-slot="toggle-group-item"][data-pressed] {
-  border-color: var(--scraps-interactive-chonky-embossed-neutral-chonk);
-  background-color: var(--scraps-interactive-chonky-embossed-neutral-background);
-  box-shadow: 0 1px 0 0 var(--scraps-interactive-chonky-embossed-neutral-chonk);
-  color: var(--scraps-content-primary);
+  border-color: var(--color-embossed-neutral-chonk);
+  background-color: var(--color-embossed-neutral);
+  box-shadow: 0 1px 0 0 var(--color-embossed-neutral-chonk);
+  color: var(--color-foreground);
 }
 
 [data-slot="tabs-list"][data-variant="line"] [data-slot="tabs-trigger"][data-active] {
@@ -53,37 +53,37 @@
 }
 
 [data-slot="tabs-trigger"]::after {
-  background-color: var(--scraps-content-accent);
+  background-color: var(--color-accent-foreground);
   height: 2px;
 }
 
 [data-slot="checkbox"] {
   width: 16px;
   height: 16px;
-  border: 1px solid var(--scraps-border-primary);
-  border-radius: var(--scraps-radius-xs);
-  background-color: var(--scraps-interactive-chonky-debossed-neutral-background);
-  box-shadow: var(--sentry-debossed-shadow);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-xs);
+  background-color: var(--color-debossed-neutral);
+  box-shadow: var(--shadow-debossed);
   color: transparent;
 }
 
 [data-slot="switch"] {
   width: 36px;
   height: 20px;
-  border: 1px solid var(--scraps-interactive-chonky-embossed-neutral-chonk);
-  background-color: var(--scraps-interactive-chonky-debossed-neutral-background);
-  box-shadow: var(--sentry-debossed-shadow);
+  border: 1px solid var(--color-embossed-neutral-chonk);
+  background-color: var(--color-debossed-neutral);
+  box-shadow: var(--shadow-debossed);
 }
 
 [data-slot="checkbox"]:is([data-checked], [data-indeterminate]),
 [data-slot="switch"][data-checked] {
-  border-color: var(--scraps-interactive-chonky-embossed-accent-chonk);
-  background-color: var(--scraps-interactive-chonky-embossed-accent-background);
+  border-color: var(--color-embossed-accent-chonk);
+  background-color: var(--color-embossed-accent);
   box-shadow: none;
 }
 
 [data-slot="checkbox"]:is([data-checked], [data-indeterminate]) {
-  color: var(--scraps-interactive-chonky-embossed-accent-content);
+  color: var(--color-embossed-accent-content);
 }
 
 [data-slot="checkbox"][data-indeterminate] [data-slot="checkbox-indicator"] svg {
@@ -101,9 +101,9 @@
 [data-slot="switch-thumb"] {
   width: 16px;
   height: 16px;
-  border: 1px solid var(--scraps-interactive-chonky-embossed-neutral-chonk);
-  background-color: var(--scraps-interactive-chonky-embossed-neutral-background);
-  box-shadow: 0 1px 0 0 var(--scraps-interactive-chonky-embossed-neutral-chonk);
+  border: 1px solid var(--color-embossed-neutral-chonk);
+  background-color: var(--color-embossed-neutral);
+  box-shadow: 0 1px 0 0 var(--color-embossed-neutral-chonk);
 }
 
 [data-slot="switch"][data-checked] [data-slot="switch-thumb"] {

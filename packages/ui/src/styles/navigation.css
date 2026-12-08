@@ -13,30 +13,30 @@
   border: 1px solid transparent;
   border-radius: 6px;
   padding: 0 8px;
-  color: var(--scraps-content-secondary);
+  color: var(--color-muted-foreground);
   font-size: 14px;
   font-weight: 400;
   transition: none;
 }
 
 [data-slot="sidebar-menu-button"][data-active="true"] {
-  border-color: var(--scraps-border-transparent-accent-muted);
-  background: var(--scraps-interactive-transparent-accent-selected-background-rest);
-  color: var(--scraps-content-primary);
+  border-color: var(--color-border-accent-muted);
+  background: var(--color-selected);
+  color: var(--color-foreground);
   font-weight: 500;
 }
 
 [data-slot="sheet-content"][data-presentation="navigation"] {
   width: min(368px, 100vw);
   border: 0;
-  border-right: 1px solid var(--scraps-border-primary);
+  border-right: 1px solid var(--color-border);
   flex-direction: row;
   transition: none;
   max-width: none;
   gap: 0;
   border-radius: 0;
   padding: 0;
-  background: var(--scraps-background-secondary);
+  background: var(--color-surface);
 }
 
 [data-slot="sidebar-header"] [data-slot="button"][aria-expanded="true"] {
@@ -47,7 +47,7 @@
 
 @media (hover: hover) and (pointer: fine) {
   [data-slot="sidebar-menu-button"]:hover:not([data-active="true"]) {
-    background: var(--scraps-interactive-transparent-neutral-background-hover);
+    background: var(--color-hover);
   }
 }
 

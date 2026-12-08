@@ -18,18 +18,18 @@
 
 .console-brand,
 .console-user {
-  box-shadow: 0 2px 0 var(--scraps-border-primary);
+  box-shadow: 0 2px 0 var(--color-border);
   font-size: 16px;
 }
 
 .console-brand {
-  background: var(--scraps-brand-accent);
-  color: var(--scraps-content-on-vibrant-dark);
+  background: var(--color-brand-accent);
+  color: var(--color-on-vibrant);
 }
 
 .console-user {
-  background: var(--scraps-brand-user);
-  color: var(--scraps-content-on-vibrant-light);
+  background: var(--color-brand-user);
+  color: var(--color-on-vibrant-light);
 }
 
 .console-rail-link {
@@ -52,17 +52,17 @@
 }
 
 .console-rail-link[data-active="true"] {
-  color: var(--scraps-content-primary);
+  color: var(--color-foreground);
 }
 
 .console-rail-link[data-active="true"] .console-rail-icon {
-  border-color: var(--scraps-border-transparent-accent-muted);
-  background: var(--scraps-interactive-transparent-accent-selected-background-rest);
-  color: var(--scraps-content-primary);
+  border-color: var(--color-border-accent-muted);
+  background: var(--color-selected);
+  color: var(--color-foreground);
 }
 
 .console-rail-tools {
-  box-shadow: 0 2px 0 var(--scraps-border-primary);
+  box-shadow: 0 2px 0 var(--color-border);
 }
 
 .console-rail-tools > button {
@@ -72,8 +72,8 @@
   height: 31px;
   align-items: center;
   justify-content: center;
-  border-bottom: 1px solid var(--scraps-border-primary);
-  color: var(--scraps-content-primary);
+  border-bottom: 1px solid var(--color-border);
+  color: var(--color-foreground);
   cursor: pointer;
 }
 
@@ -117,7 +117,7 @@
   align-items: center;
   justify-content: space-between;
   gap: 8px;
-  border-bottom: 1px solid var(--scraps-border-primary);
+  border-bottom: 1px solid var(--color-border);
   padding: 0 4px 0 12px;
 }
 
@@ -129,7 +129,7 @@
 .console-navigation-divider {
   height: 1px;
   box-sizing: content-box;
-  border-bottom: 1px solid var(--scraps-border-secondary);
+  border-bottom: 1px solid var(--color-border-secondary);
 }
 
 .console-navigation-group {
@@ -148,8 +148,8 @@
 .console-secondary-leading svg {
   padding: 3px;
   border-radius: 4px;
-  background: var(--scraps-background-transparent-success-muted);
-  color: var(--scraps-content-success);
+  background: var(--color-success-muted);
+  color: var(--color-success);
 }
 
 .console-expand-navigation {
@@ -177,12 +177,12 @@
 
 @media (hover: hover) and (pointer: fine) {
   .console-rail-link:hover {
-    color: var(--scraps-content-primary);
+    color: var(--color-foreground);
   }
   .console-rail-link:hover .console-rail-icon,
   .console-rail-tools > button:hover,
   .console-navigation-group:hover {
-    background: var(--scraps-interactive-transparent-neutral-background-hover);
+    background: var(--color-hover);
   }
 }
 
@@ -202,7 +202,7 @@
 
 .console-mobile-tools {
   height: 32px;
-  box-shadow: 0 2px 0 var(--scraps-border-primary);
+  box-shadow: 0 2px 0 var(--color-border);
 }
 
 .console-mobile-tools > button {
@@ -211,7 +211,7 @@
   height: 30px;
   align-items: center;
   justify-content: center;
-  border-right: 1px solid var(--scraps-border-primary);
+  border-right: 1px solid var(--color-border);
   cursor: pointer;
 }
 

@@ -2,7 +2,7 @@
   border: 1px solid var(--btn-chonk, transparent);
   background-color: var(--btn-surface, transparent);
   box-shadow: 0 var(--btn-lift, 2px) 0 0 var(--btn-chonk, transparent);
-  font-weight: var(--scraps-font-weight-sans-medium);
+  font-weight: var(--font-weight-medium);
   transition:
     box-shadow 120ms var(--ease-snap),
     transform 120ms var(--ease-snap),
@@ -16,8 +16,8 @@
   }
 
   &[data-variant="ghost"] {
-    --btn-surface-hover: var(--scraps-interactive-transparent-neutral-background-hover);
-    --btn-surface-active: var(--scraps-interactive-transparent-neutral-background-active);
+    --btn-surface-hover: var(--color-hover);
+    --btn-surface-active: var(--color-active);
   }
 
   &:hover:not(
@@ -52,13 +52,13 @@
   &:disabled,
   &[aria-disabled="true"] {
     box-shadow: 0 var(--btn-lift, 2px) 0 0 var(--btn-chonk, transparent);
-    opacity: var(--scraps-interactive-disabled);
+    opacity: var(--opacity-disabled);
     transform: none;
   }
 }
 
 [data-slot="button-group"] {
-  --button-group-radius: var(--scraps-radius-md);
+  --button-group-radius: var(--radius-md);
 
   &:not([data-orientation="vertical"]) > [data-slot="button"] {
     border-radius: 0;
@@ -82,10 +82,10 @@
   }
 
   &:has(> [data-slot="button"][data-size="lg"]) {
-    --button-group-radius: var(--scraps-radius-lg);
+    --button-group-radius: var(--radius-lg);
   }
 
   &:has(> [data-slot="button"][data-size="sm"]) {
-    --button-group-radius: var(--scraps-radius-sm);
+    --button-group-radius: var(--radius-sm);
   }
 }

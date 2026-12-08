@@ -2,14 +2,26 @@
   "rules": {
     "color-no-hex": true,
     "color-no-invalid-hex": true,
-    "declaration-no-important": [true, { "severity": "warning" }],
-    "selector-max-id": 0
+    "declaration-no-important": [
+      true,
+      {
+        "severity": "warning"
+      }
+    ],
+    "selector-max-id": 0,
+    "function-disallowed-list": ["/(--scraps-.*)/"]
   },
   "overrides": [
     {
       "files": ["packages/ui/src/styles/tokens.css"],
       "rules": {
         "color-no-hex": null
+      }
+    },
+    {
+      "files": ["packages/ui/src/styles/theme.css"],
+      "rules": {
+        "function-disallowed-list": null
       }
     }
   ]

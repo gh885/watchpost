@@ -2,31 +2,31 @@
   height: 20px;
   gap: 4px;
   border-width: 0;
-  border-radius: var(--scraps-radius-md);
+  border-radius: var(--radius-md);
   padding: 0 4px;
   box-shadow: none;
-  font-size: var(--scraps-font-size-sm);
-  font-weight: var(--scraps-font-weight-sans-medium);
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-medium);
 }
 
 [data-slot="badge"][data-variant="default"] {
-  background-color: var(--scraps-background-transparent-neutral-muted);
-  color: var(--scraps-content-secondary);
+  background-color: var(--color-neutral-muted);
+  color: var(--color-muted-foreground);
 }
 
 [data-slot="badge"][data-variant="secondary"] {
-  background-color: var(--scraps-background-transparent-accent-muted);
-  color: var(--scraps-content-accent);
+  background-color: var(--color-accent-muted);
+  color: var(--color-accent-foreground);
 }
 
 [data-slot="badge"][data-variant="destructive"] {
-  background-color: var(--scraps-background-transparent-danger-muted);
-  color: var(--scraps-content-danger);
+  background-color: var(--color-danger-muted);
+  color: var(--color-destructive);
 }
 
 [data-slot="badge"][data-variant="outline"] {
-  border: 1px solid var(--scraps-border-primary);
-  color: var(--scraps-content-secondary);
+  border: 1px solid var(--color-border);
+  color: var(--color-muted-foreground);
 }
 
 [data-slot="badge"][data-variant="ghost"],
@@ -35,62 +35,62 @@
 }
 
 [data-slot="badge"][data-variant="link"] {
-  color: var(--scraps-interactive-link-accent-rest);
+  color: var(--color-link);
 }
 
 [data-slot="alert"] {
-  border: 1px solid var(--scraps-border-primary);
-  border-radius: var(--scraps-radius-lg);
-  background-color: var(--scraps-background-secondary);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-surface);
   padding: 12px 16px;
-  font-size: var(--scraps-font-size-md);
+  font-size: var(--font-size-body);
 }
 
 [data-slot="alert"] [data-slot="alert-description"] {
-  font-size: var(--scraps-font-size-sm);
+  font-size: var(--font-size-caption);
   color: inherit;
   opacity: 0.85;
 }
 
 [data-slot="alert"][data-variant="destructive"] {
-  border-color: var(--scraps-border-danger-moderate);
-  background-color: var(--scraps-background-transparent-danger-muted);
-  color: var(--scraps-content-danger);
+  border-color: var(--color-border-danger);
+  background-color: var(--color-danger-muted);
+  color: var(--color-destructive);
 }
 
 [data-slot="alert"][data-variant="warning"] {
-  border-color: var(--scraps-border-warning-moderate);
-  background-color: var(--scraps-background-transparent-warning-muted);
-  color: var(--scraps-content-warning);
+  border-color: var(--color-border-warning);
+  background-color: var(--color-warning-muted);
+  color: var(--color-warning);
 }
 
 [data-slot="alert"][data-variant="success"] {
-  border-color: var(--scraps-border-success-moderate);
-  background-color: var(--scraps-background-transparent-success-muted);
-  color: var(--scraps-content-success);
+  border-color: var(--color-border-success);
+  background-color: var(--color-success-muted);
+  color: var(--color-success);
 }
 
 [data-slot="alert"][data-variant="info"] {
-  border-color: var(--scraps-border-accent-moderate);
-  background-color: var(--scraps-background-transparent-accent-muted);
-  color: var(--scraps-content-accent);
+  border-color: var(--color-border-accent);
+  background-color: var(--color-accent-muted);
+  color: var(--color-accent-foreground);
 }
 
 [data-slot="empty"] {
   min-height: 200px;
   border: 0;
   padding: 32px 16px;
-  color: var(--scraps-content-secondary);
+  color: var(--color-muted-foreground);
 }
 
 [data-slot="empty-title"] {
-  color: var(--scraps-content-primary);
-  font-size: var(--scraps-font-size-lg);
+  color: var(--color-foreground);
+  font-size: var(--font-size-title);
 }
 
 [data-slot="empty-description"] {
-  font-size: var(--scraps-font-size-sm);
-  color: var(--scraps-content-secondary);
+  font-size: var(--font-size-caption);
+  color: var(--color-muted-foreground);
 }
 
 [data-slot="field"] {
@@ -99,28 +99,28 @@
 
 [data-slot="field-label"],
 [data-slot="label"] {
-  color: var(--scraps-content-primary);
-  font-size: var(--scraps-font-size-md);
-  font-weight: var(--scraps-font-weight-sans-medium);
+  color: var(--color-foreground);
+  font-size: var(--font-size-body);
+  font-weight: var(--font-weight-medium);
 }
 
 [data-slot="field-description"] {
-  color: var(--scraps-content-secondary);
-  font-size: var(--scraps-font-size-sm);
+  color: var(--color-muted-foreground);
+  font-size: var(--font-size-caption);
 }
 
 [data-slot="field-error"] {
-  color: var(--scraps-content-danger);
-  font-size: var(--scraps-font-size-sm);
+  color: var(--color-destructive);
+  font-size: var(--font-size-caption);
 }
 
 [data-sonner-toast] {
-  border: 1px solid var(--scraps-border-primary) !important;
-  border-radius: var(--scraps-radius-lg) !important;
-  background-color: var(--scraps-background-overlay) !important;
-  box-shadow: var(--sentry-popup-shadow) !important;
-  color: var(--scraps-content-primary) !important;
-  font-size: var(--scraps-font-size-md) !important;
+  border: 1px solid var(--color-border) !important;
+  border-radius: var(--radius-lg) !important;
+  background-color: var(--color-overlay) !important;
+  box-shadow: var(--shadow-popup) !important;
+  color: var(--color-foreground) !important;
+  font-size: var(--font-size-body) !important;
 }
 
 [data-sonner-toast]::before {
@@ -130,22 +130,22 @@
   bottom: 0;
   left: 0;
   width: 4px;
-  border-radius: var(--scraps-radius-lg) 0 0 var(--scraps-radius-lg);
-  background-color: var(--scraps-border-primary);
+  border-radius: var(--radius-lg) 0 0 var(--radius-lg);
+  background-color: var(--color-border);
 }
 
 [data-sonner-toast][data-type="success"]::before {
-  background-color: var(--scraps-background-success-vibrant);
+  background-color: var(--color-success-vibrant);
 }
 
 [data-sonner-toast][data-type="warning"]::before {
-  background-color: var(--scraps-background-warning-vibrant);
+  background-color: var(--color-warning-vibrant);
 }
 
 [data-sonner-toast][data-type="error"]::before {
-  background-color: var(--scraps-background-danger-vibrant);
+  background-color: var(--color-danger-vibrant);
 }
 
 [data-sonner-toast][data-type="info"]::before {
-  background-color: var(--scraps-content-accent);
+  background-color: var(--color-accent-foreground);
 }
