@@ -1,19 +1,21 @@
-import { asProblems, toProblem } from "@watchpost/api"
-import { CurrentActor, CurrentProject } from "@watchpost/api"
-import type {
-  CreateSavedViewArgs,
-  DeleteSavedViewArgs,
-  GetIssueArgs,
-  ListIssuesArgs,
-  SetIssueAssigneeArgs,
-  SetIssuePriorityArgs,
-  SetIssueStatusArgs,
-  TagValuesArgs,
-  UpdateSavedViewArgs,
+import {
+  CurrentActor,
+  CurrentProject,
+  asProblems,
+  toProblem,
+  type CreateSavedViewArgs,
+  type DeleteSavedViewArgs,
+  type GetIssueArgs,
+  type ListIssuesArgs,
+  type SetIssueAssigneeArgs,
+  type SetIssuePriorityArgs,
+  type SetIssueStatusArgs,
+  type TagValuesArgs,
+  type UpdateSavedViewArgs,
 } from "@watchpost/api"
 import { IssueStore } from "@watchpost/issues"
 import { Database } from "@watchpost/postgres"
-import { Effect } from "effect"
+import { Effect, Option } from "effect"
 import { PageSize } from "../pagination.ts"
 import { requireScope } from "../scopes.ts"
 
@@ -24,18 +26,18 @@ export const listIssues = Effect.fn("api.listIssues")(function* ({ query }: List
   const pageSize = yield* PageSize
   const issues = yield* store
     .list(projectId, {
-      status: query.status,
-      search: query.search,
-      level: query.level,
-      environments: [
+      status: Option.fromUndefinedOr(query.status),
+      search: Option.fromUndefinedOr(query.search),
+      level: Option.fromUndefinedOr(query.level),
+      environments: Option.some([
         ...(query.environments ?? []),
-        ...(query.environment ? [query.environment] : []),
-      ],
-      sort: query.sort,
-      trend: query.trend,
-      start: query.start,
-      end: query.end,
-      cursor: query.cursor,
+        ...(query.environment === undefined || query.environment === "" ? [] : [query.environment]),
+      ]),
+      sort: Option.fromUndefinedOr(query.sort),
+      trend: Option.fromUndefinedOr(query.trend),
+      start: Option.fromUndefinedOr(query.start),
+      end: Option.fromUndefinedOr(query.end),
+      cursor: Option.fromUndefinedOr(query.cursor),
       limit: query.limit ?? pageSize,
     })
     .pipe(asProblems)
@@ -49,7 +51,7 @@ export const getIssueTagValues = Effect.fn("api.getIssueTagValues")(function* ({
   const projectId = yield* CurrentProject
   const store = yield* IssueStore
   const result = yield* store
-    .tagValues(projectId, query.key, query.search, query.limit ?? 20)
+    .tagValues(projectId, query.key, Option.fromUndefinedOr(query.search), query.limit ?? 20)
     .pipe(asProblems)
   return result
 })
@@ -121,7 +123,9 @@ export const setIssueAssignee = Effect.fn("api.setIssueAssignee")(function* ({
   const database = yield* Database
   return yield* database
     .transaction(
-      store.setAssignee(yield* CurrentProject, params.issueId, payload.assigneeId).pipe(asProblems),
+      store
+        .setAssignee(yield* CurrentProject, params.issueId, Option.fromNullOr(payload.assigneeId))
+        .pipe(asProblems),
     )
     .pipe(
       Effect.catchTag("SqlError", (error) =>

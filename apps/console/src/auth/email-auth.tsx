@@ -80,7 +80,9 @@ export function EmailAuth() {
               key={provider}
               type="button"
               variant="outline"
-              onClick={() => signInWithProvider(provider)}
+              onClick={() => {
+                signInWithProvider(provider)
+              }}
             >
               {provider === "google" ? (
                 <IconGoogle aria-hidden="true" />
@@ -157,12 +159,26 @@ export function EmailAuth() {
         )}
         <div className="auth-form-actions">
           {mode === "recovery" ? (
-            <Button type="button" variant="ghost" size="xs" onClick={() => switchMode("signIn")}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              onClick={() => {
+                switchMode("signIn")
+              }}
+            >
               <IconArrow direction="left" aria-hidden="true" />
               {t("auth.backToSignIn")}
             </Button>
           ) : (
-            <Button type="button" variant="ghost" size="xs" onClick={() => switchMode("recovery")}>
+            <Button
+              type="button"
+              variant="ghost"
+              size="xs"
+              onClick={() => {
+                switchMode("recovery")
+              }}
+            >
               {t("auth.forgotPassword")}
             </Button>
           )}

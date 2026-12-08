@@ -8,7 +8,7 @@ import {
 } from "@watchpost/interfaces"
 import { IssueStore } from "@watchpost/issues"
 import { Database } from "@watchpost/postgres"
-import { Effect, Schema } from "effect"
+import { Effect, Option, Schema } from "effect"
 import type { DemoProject } from "../scenario.ts"
 import type { DemoIdentity } from "./identity.ts"
 
@@ -20,7 +20,7 @@ type ErrorTemplate = {
   readonly level?: "error" | "warning" | "fatal"
 }
 
-const WEB_TEMPLATES: ReadonlyArray<ErrorTemplate> = [
+const WEB_TEMPLATES: readonly ErrorTemplate[] = [
   {
     type: "TypeError",
     value: "Cannot read properties of undefined (reading 'cart')",
@@ -73,7 +73,7 @@ const WEB_TEMPLATES: ReadonlyArray<ErrorTemplate> = [
   },
 ]
 
-const API_TEMPLATES: ReadonlyArray<ErrorTemplate> = [
+const API_TEMPLATES: readonly ErrorTemplate[] = [
   {
     type: "ConnectionError",
     value: "Redis connection timed out after 30s",
@@ -121,7 +121,7 @@ const API_TEMPLATES: ReadonlyArray<ErrorTemplate> = [
   },
 ]
 
-const WORKER_TEMPLATES: ReadonlyArray<ErrorTemplate> = [
+const WORKER_TEMPLATES: readonly ErrorTemplate[] = [
   {
     type: "PanicError",
     value: "runtime error: index out of range [3] with length 3",
@@ -174,13 +174,13 @@ const WORKER_TEMPLATES: ReadonlyArray<ErrorTemplate> = [
   },
 ]
 
-const TEMPLATES: Record<DemoProject["kind"], ReadonlyArray<ErrorTemplate>> = {
+const TEMPLATES: Record<DemoProject["kind"], readonly ErrorTemplate[]> = {
   web: WEB_TEMPLATES,
   api: API_TEMPLATES,
   worker: WORKER_TEMPLATES,
 }
 
-const TRANSACTION_ROUTES: Record<DemoProject["kind"], ReadonlyArray<string>> = {
+const TRANSACTION_ROUTES: Record<DemoProject["kind"], readonly string[]> = {
   web: ["GET /products", "POST /checkout"],
   api: ["GET /api/orders", "POST /api/payments/charge"],
   worker: ["job.processInvoice", "job.exportReports"],
@@ -308,7 +308,7 @@ export const seedProjectEvents = Effect.fn("demo.seedProjectEvents")(function* (
     event,
   })
   let eventTotal = 0
-  const plans: Array<{ issueId: string; index: number }> = []
+  const plans: { issueId: string; index: number }[] = []
 
   for (let index = 0; index < issueCount; index += 1) {
     const template = templates[index % templates.length]
@@ -319,8 +319,8 @@ export const seedProjectEvents = Effect.fn("demo.seedProjectEvents")(function* (
     const count = faker.number.int({ min: 4, max: 11 })
     const timestamps = Array.from({ length: count }, () =>
       Math.floor(firstSeen + faker.number.float() * (now - firstSeen)),
-    ).sort((a, b) => a - b)
-    let issueId: string | undefined
+    ).toSorted((a, b) => a - b)
+    let issueId: Option.Option<string> = Option.none()
     for (const timestamp of timestamps) {
       const event = makeErrorEvent(
         project,
@@ -332,18 +332,25 @@ export const seedProjectEvents = Effect.fn("demo.seedProjectEvents")(function* (
       const result = yield* events.save(projectEvent(event), {
         receivedAt: timestamp,
         configRevision: 1,
+        complete: Option.none(),
+        projectRoot: Option.none(),
       })
       eventTotal += 1
-      if (result.kind === "stored" && issueId === undefined) issueId = result.issueId
+      if (result.kind === "stored" && Option.isNone(issueId)) issueId = Option.some(result.issueId)
     }
-    if (issueId !== undefined && !plans.some((plan) => plan.issueId === issueId))
-      plans.push({ issueId, index })
+    if (Option.isSome(issueId) && !plans.some((plan) => plan.issueId === issueId.value))
+      plans.push({ issueId: issueId.value, index })
   }
 
   for (const route of TRANSACTION_ROUTES[project.kind]) {
     const timestamp = now - faker.number.int({ min: 60, max: 7200 })
     const event = makeTransactionEvent(project, route, timestamp)
-    yield* events.save(projectEvent(event), { receivedAt: timestamp, configRevision: 1 })
+    yield* events.save(projectEvent(event), {
+      receivedAt: timestamp,
+      configRevision: 1,
+      complete: Option.none(),
+      projectRoot: Option.none(),
+    })
     eventTotal += 1
   }
 
@@ -355,7 +362,10 @@ export const seedProjectEvents = Effect.fn("demo.seedProjectEvents")(function* (
   ]
   for (const plan of plans) {
     const priority = ISSUE_PRIORITIES[plan.index % ISSUE_PRIORITIES.length] ?? "medium"
-    const assigneeId = plan.index % 3 === 1 ? null : assignees[plan.index % assignees.length]
+    const assigneeId =
+      plan.index % 3 === 1
+        ? Option.none()
+        : Option.fromUndefinedOr(assignees[plan.index % assignees.length])
     yield* database.transaction(
       Effect.gen(function* () {
         const issueId = decodeIssueId(plan.issueId)

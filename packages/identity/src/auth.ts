@@ -1,13 +1,12 @@
-import { betterAuth } from "better-auth"
-import type { BetterAuthOptions } from "better-auth"
+import { betterAuth, type BetterAuthOptions, type DBAdapter } from "better-auth"
 import { organization } from "better-auth/plugins"
-import type { SocialProvider } from "@watchpost/interfaces"
-import { Redacted } from "effect"
+import { SOCIAL_PROVIDER_VALUES, type SocialProvider } from "@watchpost/interfaces"
+import { Option, Redacted } from "effect"
 import { orgAccess, orgRoles } from "./access.ts"
 
 export type SocialProviderConfig = {
   readonly clientId: string
-  readonly clientSecret: Redacted.Redacted<string>
+  readonly clientSecret: Redacted.Redacted
 }
 
 export type SocialProviders = {
@@ -16,33 +15,31 @@ export type SocialProviders = {
 }
 
 export type AuthConfig = {
-  readonly secret: Redacted.Redacted<string>
+  readonly secret: Redacted.Redacted
   readonly baseUrl: string
-  readonly trustedOrigins: ReadonlyArray<string>
+  readonly trustedOrigins: readonly string[]
   readonly consoleUrl?: string
   readonly socialProviders?: SocialProviders
   readonly notifyPasswordReset?: (input: { readonly email: string; readonly url: string }) => void
 }
 
-const socialProviders = (providers: SocialProviders | undefined) =>
-  providers === undefined
-    ? undefined
-    : Object.fromEntries(
-        Object.entries(providers)
-          .filter(([, provider]) => provider !== undefined)
-          .map(([name, provider]) => [
-            name,
-            {
-              clientId: provider.clientId,
-              clientSecret: Redacted.value(provider.clientSecret),
-            },
-          ]),
-      )
+const socialProviders = (providers: Option.Option<SocialProviders>) =>
+  Option.map(providers, (entries) =>
+    Object.fromEntries(
+      Object.entries(entries).map(([name, provider]) => [
+        name,
+        {
+          clientId: provider.clientId,
+          clientSecret: Redacted.value(provider.clientSecret),
+        },
+      ]),
+    ),
+  )
 
-export const configuredProviders = (providers: SocialProviders | undefined) =>
-  Object.entries(providers ?? {})
-    .filter(([, provider]) => provider !== undefined)
-    .map(([name]) => name as SocialProvider)
+export const configuredProviders = (
+  providers: Option.Option<SocialProviders>,
+): readonly SocialProvider[] =>
+  SOCIAL_PROVIDER_VALUES.filter((name) => Option.getOrUndefined(providers)?.[name] !== undefined)
 
 export const authOptions = (config: AuthConfig) =>
   ({
@@ -52,13 +49,17 @@ export const authOptions = (config: AuthConfig) =>
     emailAndPassword: {
       enabled: true,
       resetPasswordTokenExpiresIn: 60 * 60,
-      sendResetPassword: async ({ user, token }) =>
-        config.notifyPasswordReset?.({
-          email: user.email,
-          url: `${config.consoleUrl ?? config.baseUrl}/reset-password?token=${encodeURIComponent(token)}`,
-        }),
+      sendResetPassword: ({ user, token }) =>
+        Promise.resolve(
+          config.notifyPasswordReset?.({
+            email: user.email,
+            url: `${config.consoleUrl ?? config.baseUrl}/reset-password?token=${encodeURIComponent(token)}`,
+          }),
+        ),
     },
-    socialProviders: socialProviders(config.socialProviders),
+    socialProviders: Option.getOrUndefined(
+      socialProviders(Option.fromUndefinedOr(config.socialProviders)),
+    ),
     advanced: { database: { generateId: "uuid" } },
     plugins: [
       organization({
@@ -69,5 +70,7 @@ export const authOptions = (config: AuthConfig) =>
     ],
   }) satisfies BetterAuthOptions
 
-export const createAuth = (database: BetterAuthOptions["database"], config: AuthConfig) =>
+type AuthDatabase = (options: BetterAuthOptions) => DBAdapter
+
+export const createAuth = (database: AuthDatabase, config: AuthConfig) =>
   betterAuth({ ...authOptions(config), database })

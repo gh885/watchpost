@@ -32,51 +32,55 @@ export const consumer = (options: {
         const result = yield* manager.save(delivery.payload.event, {
           receivedAt: delivery.payload.receivedAt,
           configRevision: delivery.payload.configRevision,
-          projectRoot: delivery.payload.projectRoot,
-          complete: queue.complete(delivery),
+          projectRoot: Option.fromUndefinedOr(delivery.payload.projectRoot),
+          complete: Option.some(queue.complete(delivery)),
         })
         yield* Metric.update(outcomes, result.kind)
         yield* Effect.logDebug("事件处理完成", result)
       })
 
       const poll = Effect.fn("ingest.consume")(function* () {
-        const delivery = yield* queue.claim(options.leaseSeconds)
-        if (delivery === undefined) {
+        const claimed = yield* queue.claim(options.leaseSeconds)
+        if (Option.isNone(claimed)) {
           yield* Effect.sleep(Duration.millis(options.pollMilliseconds))
           return
         }
+        const delivery = claimed.value
         if (delivery.attempts > options.maxAttempts) {
           yield* queue.fail(delivery, {
             failure: { code: "Defect", context: { reason: "AttemptsExhausted" } },
-            retryAfter: undefined,
+            retryAfter: Option.none(),
           })
           yield* Metric.update(outcomes, "exhausted")
           return
         }
         yield* process(delivery).pipe(
           Effect.timeout(Duration.seconds(options.leaseSeconds * LEASE_TIMEOUT_RATIO)),
-          Effect.catchCause((cause) =>
-            Effect.gen(function* () {
-              if (Cause.hasInterrupts(cause)) return yield* Effect.failCause(cause)
-              const failure = Option.match(Cause.findErrorOption(cause), {
-                onNone: () => DEFECT_FAILURE,
-                onSome: failureOf,
-              })
-              const retryable = isTransient(failure.code)
-              yield* Effect.logError(
-                "事件处理失败",
-                { deliveryId: delivery.id, attempts: delivery.attempts, failure },
-                cause,
-              )
-              yield* Metric.update(outcomes, retryable ? "retry" : "failed")
-              yield* queue.fail(delivery, {
-                failure,
-                retryAfter:
-                  !retryable || delivery.attempts >= options.maxAttempts
-                    ? undefined
-                    : Math.min(options.retryBackoffCapSeconds, 2 ** delivery.attempts),
-              })
-            }),
+          Effect.catchCauseIf(
+            (cause) => !Cause.hasInterrupts(cause),
+            (cause) =>
+              Effect.gen(function* () {
+                const failure = Option.match(Cause.findErrorOption(cause), {
+                  onNone: () => DEFECT_FAILURE,
+                  onSome: failureOf,
+                })
+                const retryable = isTransient(failure.code)
+                yield* Effect.logError(
+                  "事件处理失败",
+                  { deliveryId: delivery.id, attempts: delivery.attempts, failure },
+                  cause,
+                )
+                yield* Metric.update(outcomes, retryable ? "retry" : "failed")
+                yield* queue.fail(delivery, {
+                  failure,
+                  retryAfter:
+                    !retryable || delivery.attempts >= options.maxAttempts
+                      ? Option.none()
+                      : Option.some(
+                          Math.min(options.retryBackoffCapSeconds, 2 ** delivery.attempts),
+                        ),
+                })
+              }),
           ),
         )
       })
@@ -89,8 +93,10 @@ export const consumer = (options: {
         ),
         Effect.repeat(Schedule.forever),
       )
-      yield* Effect.forEach(Array.from({ length: options.concurrency }), () =>
-        Effect.forkScoped(loop),
+      yield* Effect.forEach(
+        Array.from({ length: options.concurrency }),
+        () => Effect.forkScoped(loop),
+        { concurrency: 1 },
       )
     }),
   )

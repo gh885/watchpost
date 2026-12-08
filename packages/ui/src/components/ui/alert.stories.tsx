@@ -1,5 +1,4 @@
 import { IconCircleCheckmark } from "@sentry/icons/circleCheckmark"
-import { IconExclamation } from "@sentry/icons/exclamation"
 import { IconInfo } from "@sentry/icons/info"
 import { IconWarning } from "@sentry/icons/warning"
 
@@ -17,7 +16,7 @@ export const Variants = meta.story({
   render: (args) => (
     <div className="flex max-w-xl flex-col gap-2">
       <Alert {...args}>
-        <IconExclamation aria-hidden="true" />
+        <IconWarning aria-hidden="true" />
         <AlertTitle>默认提示</AlertTitle>
         <AlertDescription>用 content-secondary 承载说明文字。</AlertDescription>
       </Alert>
@@ -37,7 +36,7 @@ export const Variants = meta.story({
         <AlertDescription>该 Issue 已被静音 7 天。</AlertDescription>
       </Alert>
       <Alert {...args} variant="destructive">
-        <IconExclamation aria-hidden="true" />
+        <IconWarning aria-hidden="true" />
         <AlertTitle>失败</AlertTitle>
         <AlertDescription>relay 返回 429。</AlertDescription>
       </Alert>

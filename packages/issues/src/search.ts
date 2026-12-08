@@ -1,4 +1,5 @@
 import { LEVEL_VALUES, tokenizeSearchQuery, type Level } from "@watchpost/interfaces"
+import { Option } from "effect"
 
 import {
   ISSUE_PRIORITY_VALUES,
@@ -8,18 +9,18 @@ import {
 } from "./issue-store.ts"
 
 interface ParsedIssueSearch {
-  readonly texts: ReadonlyArray<string>
-  readonly excludedTexts: ReadonlyArray<string>
-  readonly statuses: ReadonlyArray<IssueStatus>
-  readonly excludedStatuses: ReadonlyArray<IssueStatus>
-  readonly levels: ReadonlyArray<Level>
-  readonly excludedLevels: ReadonlyArray<Level>
-  readonly priorities: ReadonlyArray<IssuePriority>
-  readonly excludedPriorities: ReadonlyArray<IssuePriority>
-  readonly environments: ReadonlyArray<string>
-  readonly excludedEnvironments: ReadonlyArray<string>
-  readonly assigneeIds: ReadonlyArray<string>
-  readonly excludedAssigneeIds: ReadonlyArray<string>
+  readonly texts: readonly string[]
+  readonly excludedTexts: readonly string[]
+  readonly statuses: readonly IssueStatus[]
+  readonly excludedStatuses: readonly IssueStatus[]
+  readonly levels: readonly Level[]
+  readonly excludedLevels: readonly Level[]
+  readonly priorities: readonly IssuePriority[]
+  readonly excludedPriorities: readonly IssuePriority[]
+  readonly environments: readonly string[]
+  readonly excludedEnvironments: readonly string[]
+  readonly assigneeIds: readonly string[]
+  readonly excludedAssigneeIds: readonly string[]
   readonly requireAssigned: boolean
   readonly requireUnassigned: boolean
   readonly requireNew: boolean
@@ -32,6 +33,15 @@ interface ParsedIssueSearch {
   readonly excludeRegressed: boolean
 }
 
+const isIssueStatus = (value: string): value is IssueStatus =>
+  (ISSUE_STATUS_VALUES as readonly string[]).includes(value)
+
+const isLevel = (value: string): value is Level =>
+  (LEVEL_VALUES as readonly string[]).includes(value)
+
+const isIssuePriority = (value: string): value is IssuePriority =>
+  (ISSUE_PRIORITY_VALUES as readonly string[]).includes(value)
+
 function pushUnique<T>(list: T[], value: T) {
   if (!list.includes(value)) list.push(value)
 }
@@ -40,7 +50,7 @@ function pushNegated<T>(included: T[], excluded: T[], negated: boolean, value: T
   pushUnique(negated ? excluded : included, value)
 }
 
-export function parseIssueSearch(search: string | undefined): ParsedIssueSearch {
+export function parseIssueSearch(search: Option.Option<string>): ParsedIssueSearch {
   const texts: string[] = []
   const excludedTexts: string[] = []
   const statuses: IssueStatus[] = []
@@ -64,7 +74,7 @@ export function parseIssueSearch(search: string | undefined): ParsedIssueSearch 
   let requireRegressed = false
   let excludeRegressed = false
 
-  for (const token of tokenizeSearchQuery(search ?? "")) {
+  for (const token of tokenizeSearchQuery(Option.getOrElse(search, () => ""))) {
     if (token.type === "text") {
       pushNegated(texts, excludedTexts, token.negated, token.value)
       continue
@@ -91,18 +101,18 @@ export function parseIssueSearch(search: string | undefined): ParsedIssueSearch 
       } else if (lowered === "regressed") {
         if (negated) excludeRegressed = true
         else requireRegressed = true
-      } else if ((ISSUE_STATUS_VALUES as ReadonlyArray<string>).includes(lowered)) {
-        pushNegated(statuses, excludedStatuses, negated, lowered as IssueStatus)
+      } else if (isIssueStatus(lowered)) {
+        pushNegated(statuses, excludedStatuses, negated, lowered)
       }
     } else if (key === "level") {
       const lowered = value.toLowerCase()
-      if ((LEVEL_VALUES as ReadonlyArray<string>).includes(lowered)) {
-        pushNegated(levels, excludedLevels, negated, lowered as Level)
+      if (isLevel(lowered)) {
+        pushNegated(levels, excludedLevels, negated, lowered)
       }
     } else if (key === "priority") {
       const lowered = value.toLowerCase()
-      if ((ISSUE_PRIORITY_VALUES as ReadonlyArray<string>).includes(lowered)) {
-        pushNegated(priorities, excludedPriorities, negated, lowered as IssuePriority)
+      if (isIssuePriority(lowered)) {
+        pushNegated(priorities, excludedPriorities, negated, lowered)
       }
     } else if (key === "environment") {
       pushNegated(environments, excludedEnvironments, negated, value)

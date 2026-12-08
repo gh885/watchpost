@@ -7,7 +7,7 @@ export function PageHeader({
   actions,
 }: {
   readonly title: ReactNode
-  readonly crumbs?: ReadonlyArray<string>
+  readonly crumbs?: readonly string[]
   readonly actions?: ReactNode
 }) {
   return (

@@ -15,15 +15,15 @@ import { CorruptData, NotFound, ServiceUnavailable } from "./problem.ts"
 const params = Schema.Struct({ projectId: ProjectIdSchema })
 const detailParams = Schema.Struct({ projectId: ProjectIdSchema, eventId: EventIdSchema })
 const query = Schema.Struct({
-  limit: Schema.optional(
+  limit: Schema.optionalKey(
     Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: PAGE_LIMIT_MAX })),
   ),
-  cursor: Schema.optional(CursorSchema),
-  issueId: Schema.optional(IssueIdSchema),
-  environment: Schema.optional(Schema.String),
-  release: Schema.optional(Schema.String),
-  start: Schema.optional(TimestampSchema),
-  end: Schema.optional(TimestampSchema),
+  cursor: Schema.optionalKey(CursorSchema),
+  issueId: Schema.optionalKey(IssueIdSchema),
+  environment: Schema.optionalKey(Schema.String),
+  release: Schema.optionalKey(Schema.String),
+  start: Schema.optionalKey(TimestampSchema),
+  end: Schema.optionalKey(TimestampSchema),
 }).check(Schema.makeFilter((q) => q.start === undefined || q.end === undefined || q.start <= q.end))
 
 export type ListEventsArgs = { readonly query: typeof query.Type }
@@ -36,7 +36,7 @@ export const eventsGroup = HttpApiGroup.make("events")
       query,
       success: Schema.Struct({
         events: Schema.Array(EventSummarySchema),
-        nextCursor: Schema.optional(CursorSchema),
+        nextCursor: Schema.OptionFromNullOr(CursorSchema),
       }),
       error: [CorruptData, NotFound, ServiceUnavailable],
     }),

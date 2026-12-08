@@ -16,8 +16,8 @@ export function ProjectIcon({
   platform,
   size = "default",
 }: {
-  readonly platform?: string
-  readonly size?: "default" | "sm"
+  readonly platform?: string | undefined
+  readonly size?: "default" | "sm" | undefined
 }) {
   const name = platform === "node" ? "nodejs" : platform
   const src =

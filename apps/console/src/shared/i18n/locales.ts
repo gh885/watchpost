@@ -7,7 +7,7 @@ export const LOCALE_FILE_PATTERN = /\/locales\/(?<locale>[^/]+)\/(?<namespace>[^
 
 export const DEFAULT_LOCALE = "zh-Hans-CN"
 
-function discoveredLocales(): ReadonlyArray<string> {
+function discoveredLocales(): readonly string[] {
   const locales = Object.keys(modules)
     .map((path) => LOCALE_FILE_PATTERN.exec(path)?.groups?.locale)
     .filter((locale): locale is string => locale !== undefined)

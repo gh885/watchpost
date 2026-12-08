@@ -1,11 +1,16 @@
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
-import { ConfigProvider, Console, Effect, Option } from "effect"
+import { ConfigProvider, Console, Effect, Layer, Option, Schema } from "effect"
 import { Argument, Command, Flag } from "effect/cli"
 import { eq, sql } from "drizzle-orm"
 import { ProjectIdSchema } from "@watchpost/interfaces"
 import { Db } from "@watchpost/postgres"
 import { database } from "./database.ts"
 import { projects } from "./postgres/schema.ts"
+
+const outputSchema = Schema.Struct({
+  projectId: ProjectIdSchema,
+  configRevision: Schema.Int,
+})
 
 const configure = Command.make(
   "configure-project",
@@ -25,12 +30,21 @@ const configure = Command.make(
       .returning({ configRevision: projects.configRevision })
     const row = rows[0]
     if (row === undefined) return yield* Effect.die(`项目不存在: ${projectId}`)
-    yield* Console.log(JSON.stringify({ projectId, configRevision: row.configRevision }))
-  }, Effect.provide(database)),
+    const output = yield* Schema.encodeEffect(Schema.fromJsonString(outputSchema))({
+      projectId,
+      configRevision: row.configRevision,
+    })
+    yield* Console.log(output)
+    return yield* Effect.void
+  }),
 )
 
-configure.pipe(
-  Command.run({ version: "0.0.0" }),
-  Effect.provide([NodeServices.layer, ConfigProvider.layer(ConfigProvider.fromEnv())]),
-  NodeRuntime.runMain,
+const runtimeLayers = Layer.mergeAll(
+  NodeServices.layer,
+  ConfigProvider.layer(ConfigProvider.fromEnv()),
+  database.pipe(Layer.provide(NodeServices.layer)),
 )
+
+const program = configure.pipe(Command.run({ version: "0.0.0" }), Effect.provide(runtimeLayers))
+
+NodeRuntime.runMain(program)

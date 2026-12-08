@@ -13,12 +13,15 @@ export function JsonCodeBlock({
   className,
 }: {
   readonly code: string
-  readonly size?: "default" | "sm"
-  readonly className?: string
+  readonly size?: "default" | "sm" | undefined
+  readonly className?: string | undefined
 }) {
   const lines = useHighlightedCode(code, "json")
   return (
-    <CodeBlock size={size} className={className}>
+    <CodeBlock
+      {...(size === undefined ? {} : { size })}
+      {...(className === undefined ? {} : { className })}
+    >
       <CodeBlockActions>
         <CodeBlockCopyButton value={code} />
       </CodeBlockActions>

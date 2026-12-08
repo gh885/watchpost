@@ -1,8 +1,6 @@
-import { asProblems } from "@watchpost/api"
-import type { GetEventArgs, ListEventsArgs } from "@watchpost/api"
-import { CurrentProject } from "@watchpost/api"
+import { CurrentProject, asProblems, type GetEventArgs, type ListEventsArgs } from "@watchpost/api"
 import { EventStore } from "@watchpost/eventstore"
-import { Effect } from "effect"
+import { Effect, Option } from "effect"
 import { PageSize } from "../pagination.ts"
 import { requireScope } from "../scopes.ts"
 
@@ -11,7 +9,15 @@ export const listEvents = Effect.fn("api.listEvents")(function* ({ query }: List
   const store = yield* EventStore
   const pageSize = yield* PageSize
   const page = yield* store
-    .list(yield* CurrentProject, { ...query, limit: query.limit ?? pageSize })
+    .list(yield* CurrentProject, {
+      limit: query.limit ?? pageSize,
+      cursor: Option.fromUndefinedOr(query.cursor),
+      issueId: Option.fromUndefinedOr(query.issueId),
+      environment: Option.fromUndefinedOr(query.environment),
+      release: Option.fromUndefinedOr(query.release),
+      start: Option.fromUndefinedOr(query.start),
+      end: Option.fromUndefinedOr(query.end),
+    })
     .pipe(asProblems)
   return { events: page.items, nextCursor: page.nextCursor }
 })

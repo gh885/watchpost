@@ -3,6 +3,7 @@ import {
   EventSchema,
   EventTypeSchema,
   type Event,
+  type EventId,
   type EventType,
 } from "@watchpost/interfaces"
 import { Option, Result, Schema, SchemaGetter } from "effect"
@@ -20,8 +21,10 @@ export const PayloadErrorSchema = Schema.Literals([
 
 export type PayloadErrorCode = typeof PayloadErrorSchema.Type
 
-type EventFields = Omit<Event, "event_id" | "timestamp"> &
-  Partial<Pick<Event, "event_id" | "timestamp">>
+type EventFields = Omit<Event, "event_id" | "timestamp"> & {
+  readonly event_id?: EventId
+  readonly timestamp?: number
+}
 
 const payloadType = Schema.Union([EventTypeSchema, Schema.Literal("default")]).pipe(
   Schema.decodeTo(EventTypeSchema, {
@@ -32,8 +35,8 @@ const payloadType = Schema.Union([EventTypeSchema, Schema.Literal("default")]).p
 
 const payloadSchema = Schema.Struct({
   ...discardInvalidFields(EventSchema.fields),
-  type: Schema.optional(payloadType),
-  event_id: Schema.optional(EventIdSchema),
+  type: Schema.optionalKey(payloadType),
+  event_id: Schema.optionalKey(EventIdSchema),
   message: discardInvalid(Schema.Union([Schema.String, messageSchema])),
   logentry: discardInvalid(messageSchema),
   exception: discardInvalid(exceptionSchema),
@@ -47,22 +50,31 @@ export const decodePayload = (
   payload: Uint8Array,
 ): Result.Result<EventFields, PayloadErrorCode> => {
   const text = decodeUtf8(payload)
-  if (text === undefined) return Result.fail("MalformedPayload")
+  if (Option.isNone(text)) return Result.fail("MalformedPayload")
 
-  const body = parseJsonObject(text)
-  if (body === undefined) return Result.fail("MalformedPayload")
+  const body = parseJsonObject(text.value)
+  if (Option.isNone(body)) return Result.fail("MalformedPayload")
 
-  if (body.event_id !== undefined && Option.isNone(decodeEventId(body.event_id)))
+  if (body.value.event_id !== undefined && Option.isNone(decodeEventId(body.value.event_id)))
     return Result.fail("InvalidEventId")
 
-  const decoded = decodeFields(body)
+  const decoded = decodeFields(body.value)
   if (Result.isFailure(decoded)) return Result.fail("UnsupportedType")
 
   const { logentry, message, exception, ...fields } = decoded.success
   return Result.succeed({
     ...fields,
-    type: fields.type ?? "error",
-    message: mergeMessage({ message, logentry }),
-    exception: flattenException(exception),
+    type: Option.getOrElse(Option.fromUndefinedOr(fields.type), () => "error" as const),
+    ...Option.match(
+      mergeMessage(Option.fromUndefinedOr(message), Option.fromUndefinedOr(logentry)),
+      {
+        onNone: () => ({}),
+        onSome: (merged) => ({ message: merged }),
+      },
+    ),
+    ...Option.match(flattenException(Option.fromUndefinedOr(exception)), {
+      onNone: () => ({}),
+      onSome: (flattened) => ({ exception: flattened }),
+    }),
   })
 }

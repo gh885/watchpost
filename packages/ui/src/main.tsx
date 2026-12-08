@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 import { StrictMode } from "react"
 import { createRoot } from "react-dom/client"
 
@@ -7,7 +8,10 @@ import { ThemeProvider } from "@/components/theme-provider.tsx"
 import { Toaster } from "@/components/ui/sonner.tsx"
 import { TooltipProvider } from "@/components/ui/tooltip.tsx"
 
-createRoot(document.getElementById("root")!).render(
+const rootElement = document.getElementById("root")
+if (rootElement === null) throw new Error("缺少 #root 元素")
+
+createRoot(rootElement).render(
   <StrictMode>
     <ThemeProvider>
       <TooltipProvider delay={200}>

@@ -1,4 +1,5 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query"
+import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@watchpost/ui"
 import { eventQueryOptions, eventsQueryOptions } from "#/domains/events/queries.ts"
@@ -14,17 +15,15 @@ function StackPreview({
   readonly userId: string | undefined
 }) {
   const { t } = useTranslation("issues")
-  const events = useInfiniteQuery(eventsQueryOptions(userId, projectId, { issueId: issue.id }))
+  const events = useInfiniteQuery(
+    eventsQueryOptions(Option.fromUndefinedOr(userId), projectId, { issueId: issue.id }),
+  )
   const latest = events.data?.[0]?.event_id
-  const event = useQuery(eventQueryOptions(userId, projectId, latest ?? ""))
+  const event = useQuery(eventQueryOptions(Option.fromUndefinedOr(userId), projectId, latest ?? ""))
   if (events.isError || event.isError)
     return <div data-slot="issue-preview-message">{t("feed.stackError")}</div>
   if (events.isPending || (latest !== undefined && event.isPending)) {
-    return (
-      <div data-slot="issue-preview-message" role="status">
-        {t("search.loading")}
-      </div>
-    )
+    return <output data-slot="issue-preview-message">{t("search.loading")}</output>
   }
   const frames =
     event.data?.event.exception?.values.flatMap((value) => value.stacktrace?.frames ?? []) ?? []
@@ -34,12 +33,12 @@ function StackPreview({
     <div data-slot="issue-stack-preview">
       {frames
         .slice(-8)
-        .reverse()
+        .toReversed()
         .map((frame, index) => (
           <div
             key={`${frame.filename}:${frame.lineno}:${index}`}
             data-slot="issue-stack-frame"
-            data-in-app={frame.in_app || undefined}
+            data-in-app={frame.in_app ?? undefined}
           >
             <div>
               <span>
@@ -49,14 +48,14 @@ function StackPreview({
               </span>
             </div>
             <div>
-              {frame.function ? (
+              {frame.function === undefined || frame.function === "" ? (
+                "—"
+              ) : (
                 <>
                   {t("feed.inFunction")} <strong>{frame.function}</strong>
                 </>
-              ) : (
-                "—"
               )}
-              {frame.in_app ? <span>{t("feed.inApp")}</span> : null}
+              {frame.in_app === true ? <span>{t("feed.inApp")}</span> : null}
             </div>
           </div>
         ))}

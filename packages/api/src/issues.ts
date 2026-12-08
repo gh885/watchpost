@@ -27,17 +27,17 @@ const viewParams = Schema.Struct({
   viewId: Schema.String.check(Schema.isUUID()),
 })
 const listQuery = Schema.Struct({
-  status: Schema.optional(IssueStatusSchema),
-  search: Schema.optional(Schema.String),
-  level: Schema.optional(LevelSchema),
-  environment: Schema.optional(Schema.String),
-  environments: Schema.optional(Schema.Array(Schema.String)),
-  sort: Schema.optional(IssueSortSchema),
-  trend: Schema.optional(IssueTrendRangeSchema),
-  start: Schema.optional(TimestampSchema),
-  end: Schema.optional(TimestampSchema),
-  cursor: Schema.optional(CursorSchema),
-  limit: Schema.optional(
+  status: Schema.optionalKey(IssueStatusSchema),
+  search: Schema.optionalKey(Schema.String),
+  level: Schema.optionalKey(LevelSchema),
+  environment: Schema.optionalKey(Schema.String),
+  environments: Schema.optionalKey(Schema.Array(Schema.String)),
+  sort: Schema.optionalKey(IssueSortSchema),
+  trend: Schema.optionalKey(IssueTrendRangeSchema),
+  start: Schema.optionalKey(TimestampSchema),
+  end: Schema.optionalKey(TimestampSchema),
+  cursor: Schema.optionalKey(CursorSchema),
+  limit: Schema.optionalKey(
     Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: PAGE_LIMIT_MAX })),
   ),
 })
@@ -47,8 +47,8 @@ const assigneePayload = Schema.Struct({ assigneeId: Schema.NullOr(Schema.String)
 const savedViewPayload = SavedIssueViewInputSchema
 const tagValuesQuery = Schema.Struct({
   key: Schema.String,
-  search: Schema.optional(Schema.String),
-  limit: Schema.optional(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 50 }))),
+  search: Schema.optionalKey(Schema.String),
+  limit: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 50 }))),
 })
 
 export type ListIssuesArgs = {
@@ -97,7 +97,7 @@ export const issuesGroup = HttpApiGroup.make("issues")
       query: listQuery,
       success: Schema.Struct({
         issues: Schema.Array(IssueSchema),
-        nextCursor: Schema.optional(CursorSchema),
+        nextCursor: Schema.OptionFromNullOr(CursorSchema),
       }),
       error: [CorruptData, NotFound, ServiceUnavailable],
     }),

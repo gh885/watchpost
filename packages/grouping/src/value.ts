@@ -2,7 +2,7 @@ import { clean } from "./text.ts"
 
 const MAX_VALUE_LENGTH = 200
 
-const PLACEHOLDERS: ReadonlyArray<readonly [RegExp, string]> = [
+const PLACEHOLDERS: readonly (readonly [RegExp, string])[] = [
   [/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/giu, "<uuid>"],
   [/https?:\/\/\S+/giu, "<url>"],
   [/"[^"]*"|'[^']*'|`[^`]*`/gu, "<str>"],

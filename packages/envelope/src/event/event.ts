@@ -16,10 +16,12 @@ export class UnreadableEvent extends Schema.TaggedError<
 export const decodeEvent = Effect.fn("envelope.decodeEvent")(function* (
   envelope: Envelope,
 ): Effect.fn.Return<Option.Option<Event>, UnreadableEvent, SecureRandom.SecureRandom> {
-  const item = envelope.items.find((candidate) => candidate.header.type === EVENT_ITEM_TYPE)
-  if (item === undefined) return Option.none()
+  const item = Option.fromUndefinedOr(
+    envelope.items.find((candidate) => candidate.header.type === EVENT_ITEM_TYPE),
+  )
+  if (Option.isNone(item)) return Option.none()
 
-  const fields = yield* Effect.fromResult(decodePayload(item.payload)).pipe(
+  const fields = yield* Effect.fromResult(decodePayload(item.value.payload)).pipe(
     Effect.mapError((reason) => new UnreadableEvent({ reason })),
   )
   const generated = (yield* (yield* SecureRandom.SecureRandom).uuidV4()).replaceAll("-", "")

@@ -32,7 +32,7 @@ const TOKEN_FAILURE_CODES = [
   "Unauthenticated",
   "Unavailable",
   "Corrupt",
-] as const satisfies ReadonlyArray<FailureCode>
+] as const satisfies readonly FailureCode[]
 
 const TokenFailureCodeSchema = Schema.Literals(TOKEN_FAILURE_CODES)
 

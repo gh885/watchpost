@@ -19,8 +19,8 @@ export function PasswordField({
   onChange,
   ...props
 }: Omit<React.ComponentProps<typeof InputGroupInput>, "id" | "value" | "onBlur" | "type"> & {
-  readonly label?: string
-  readonly description?: string
+  readonly label?: string | undefined
+  readonly description?: string | undefined
   readonly showLabel: string
   readonly hideLabel: string
 }) {
@@ -55,7 +55,9 @@ export function PasswordField({
             <InputGroupButton
               type="button"
               aria-label={visible ? hideLabel : showLabel}
-              onClick={() => setVisible((current) => !current)}
+              onClick={() => {
+                setVisible((current) => !current)
+              }}
             >
               {visible ? <IconHide aria-hidden="true" /> : <IconShow aria-hidden="true" />}
             </InputGroupButton>

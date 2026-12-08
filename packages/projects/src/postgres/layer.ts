@@ -1,7 +1,7 @@
 import { ProjectIdSchema } from "@watchpost/interfaces"
 import { Db } from "@watchpost/postgres"
 import { and, eq } from "drizzle-orm"
-import { Effect, Layer, Schema } from "effect"
+import { Effect, Layer, Option, Schema } from "effect"
 import {
   ProjectConfigSchema,
   ProjectDescriptorSchema,
@@ -43,8 +43,8 @@ export const postgres = Layer.effect(
             projectId: string
             organizationId: string
             slug: string
-            platform: string | undefined
-            teamIds: Array<string>
+            platform: Option.Option<string>
+            teamIds: string[]
           }
         >()
         for (const row of rows) {
@@ -52,15 +52,17 @@ export const postgres = Layer.effect(
             projectId: row.projectId,
             organizationId: row.organizationId,
             slug: row.slug,
-            platform: row.platform ?? undefined,
+            platform: Option.fromNullOr(row.platform),
             teamIds: [],
           }
           if (row.teamId !== null) summary.teamIds.push(row.teamId)
           summaries.set(row.projectId, summary)
         }
-        return yield* Schema.decodeEffect(Schema.Array(ProjectSummarySchema))([
-          ...summaries.values(),
-        ]).pipe(Effect.mapError((cause) => new ProjectError({ code: "Corrupt", cause })))
+        return yield* Schema.decodeEffect(Schema.Array(ProjectSummarySchema))(
+          [...summaries.values()].map((summary) =>
+            Object.assign(summary, { platform: Option.getOrNull(summary.platform) }),
+          ),
+        ).pipe(Effect.mapError((cause) => new ProjectError({ code: "Corrupt", cause })))
       }),
       authorize: Effect.fn("ProjectStore.authorize")(function* (projectId, key) {
         if (key === "") return yield* denied()
@@ -82,7 +84,7 @@ export const postgres = Layer.effect(
         if (row === undefined) return yield* denied()
         return yield* decode({
           revision: row.revision,
-          projectRoot: row.projectRoot ?? undefined,
+          projectRoot: row.projectRoot,
         }).pipe(Effect.mapError((cause) => new ProjectError({ code: "Corrupt", cause })))
       }),
       get: Effect.fn("ProjectStore.get")(function* (projectId) {

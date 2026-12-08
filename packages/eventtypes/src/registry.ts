@@ -1,13 +1,14 @@
 import type { Event, EventType } from "@watchpost/interfaces"
+import { Option } from "effect"
 import { errorHandler } from "./error.ts"
 import { unlabeledDescriptor } from "./generic.ts"
 import type { Descriptor, EventTypeHandler } from "./handler.ts"
 
 const HANDLERS: Record<EventType, EventTypeHandler> = {
   error: errorHandler,
-  transaction: { describe: unlabeledDescriptor },
-  generic: { describe: unlabeledDescriptor },
+  transaction: { describe: (event) => Option.some(unlabeledDescriptor(event)) },
+  generic: { describe: (event) => Option.some(unlabeledDescriptor(event)) },
 }
 
 export const describe = (event: Event): Descriptor =>
-  HANDLERS[event.type].describe(event) ?? unlabeledDescriptor(event)
+  Option.getOrElse(HANDLERS[event.type].describe(event), () => unlabeledDescriptor(event))

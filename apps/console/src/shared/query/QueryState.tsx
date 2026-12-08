@@ -15,23 +15,24 @@ export function QueryState({
   readonly onRetry?: () => void
 }) {
   const { t } = useTranslation("common")
+  const hasError = error !== undefined && error !== null
   if (pending)
     return (
-      <div role="status" aria-label={t("query.loading")} className="flex justify-center p-8">
+      <output aria-label={t("query.loading")} className="flex justify-center p-8">
         <Spinner />
-      </div>
+      </output>
     )
   return (
-    <Empty role={error ? "alert" : undefined}>
+    <Empty role={hasError ? "alert" : undefined}>
       <EmptyHeader>
-        <EmptyTitle>{error ? t("query.error") : (emptyTitle ?? t("projects.empty"))}</EmptyTitle>
+        <EmptyTitle>{hasError ? t("query.error") : (emptyTitle ?? t("projects.empty"))}</EmptyTitle>
         <EmptyDescription>
-          {error
+          {hasError
             ? t("query.errorDescription")
             : (emptyDescription ?? t("projects.emptyDescription"))}
         </EmptyDescription>
       </EmptyHeader>
-      {error && onRetry ? (
+      {hasError && onRetry !== undefined ? (
         <Button variant="outline" onClick={onRetry}>
           {t("query.retry")}
         </Button>

@@ -14,12 +14,12 @@ function TrendTooltip({
   dateForIndex,
 }: {
   readonly active?: boolean
-  readonly payload?: ReadonlyArray<{ readonly payload?: TrendPoint }>
+  readonly payload?: readonly { readonly payload?: TrendPoint }[]
   readonly countLabel: string
   readonly dateForIndex: (index: number) => string | undefined
 }) {
   const point = payload?.[0]?.payload
-  if (!active || point === undefined) return null
+  if (active !== true || point === undefined) return null
   const date = dateForIndex(point.index)
   return (
     <div data-slot="issue-trend-tooltip">
@@ -39,7 +39,7 @@ export function IssueTrend({
   interval,
   status,
 }: {
-  readonly trend: ReadonlyArray<number>
+  readonly trend: readonly number[]
   readonly events: number
   readonly start: number | undefined
   readonly interval: number | undefined

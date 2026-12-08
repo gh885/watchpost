@@ -1,5 +1,5 @@
 import type { Event } from "@watchpost/interfaces"
-import { Schema } from "effect"
+import { Option, Schema } from "effect"
 import { exceptionComponents } from "./components/exception.ts"
 import { messageComponents } from "./components/message.ts"
 
@@ -18,22 +18,26 @@ export type GroupingResult = typeof GroupingResultSchema.Type
 const isDefault = (value: string): boolean => /^\{\{\s*default\s*\}\}$/u.test(value)
 
 export const getGrouping = (event: Event): GroupingResult => {
-  const exception = exceptionComponents(event.exception)
-  const message = messageComponents(event.message)
+  const exception = exceptionComponents(Option.fromUndefinedOr(event.exception))
+  const message = messageComponents(Option.fromUndefinedOr(event.message))
   const defaults = [
     event.type,
-    exception === undefined ? "message" : "exception",
-    ...(exception ?? message ?? ["<unlabeled>"]),
+    Option.isSome(exception) ? "exception" : "message",
+    ...Option.getOrElse(
+      Option.orElse(exception, () => message),
+      () => ["<unlabeled>"] as const,
+    ),
   ]
-  const custom = event.fingerprint
+  const custom = Option.fromUndefinedOr(event.fingerprint)
   const strategy = GROUPING_STRATEGY
-  if (custom === undefined || custom.length === 0)
+  if (Option.isNone(custom) || custom.value.length === 0)
     return { strategy, source: "default", components: defaults }
-  if (!custom.some(isDefault)) return { strategy, source: "custom", components: [...custom] }
+  if (!custom.value.some(isDefault))
+    return { strategy, source: "custom", components: [...custom.value] }
   return {
     strategy,
     source: "hybrid",
-    components: custom.map((value) =>
+    components: custom.value.map((value) =>
       isDefault(value)
         ? JSON.stringify(["default", ...defaults])
         : JSON.stringify(["literal", value]),

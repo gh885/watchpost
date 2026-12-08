@@ -87,7 +87,7 @@ function ManualSortingDemo() {
     const active = sorting[0]
     if (!active) return rows
     const direction = active.desc ? -1 : 1
-    return [...rows].sort((a, b) => {
+    return [...rows].toSorted((a, b) => {
       if (active.id === "count") return (a.count - b.count) * direction
       return a.id.localeCompare(b.id) * direction
     })
@@ -124,33 +124,32 @@ const meta = preview.meta({
 
 export const Default = meta.story({})
 
+function SelectionDemo() {
+  const [rowSelection, setRowSelection] = useState<RowSelectionState>({})
+  const table = useDataTable({
+    columns: selectionColumns,
+    data: rows,
+    getRowId: (row) => row.id,
+    rowSelection,
+    onRowSelectionChange: setRowSelection,
+    initialState: { pagination: { pageIndex: 0, pageSize: 5 } },
+  })
+  return (
+    <div className="flex flex-col gap-4">
+      <DataTable table={table} density="compact" />
+      <DataTablePagination
+        table={table}
+        labels={paginationLabels}
+        pageSizeOptions={[5, 10]}
+        formatPage={(pageIndex, pageCount) => `第 ${pageIndex + 1} / ${pageCount} 页`}
+        formatSelection={(selected, total) => `已选 ${selected} / ${total}`}
+      />
+    </div>
+  )
+}
+
 export const SelectionAndPagination = meta.story({
-  render: () => {
-    function SelectionDemo() {
-      const [rowSelection, setRowSelection] = useState<RowSelectionState>({})
-      const table = useDataTable({
-        columns: selectionColumns,
-        data: rows,
-        getRowId: (row) => row.id,
-        rowSelection,
-        onRowSelectionChange: setRowSelection,
-        initialState: { pagination: { pageIndex: 0, pageSize: 5 } },
-      })
-      return (
-        <div className="flex flex-col gap-4">
-          <DataTable table={table} density="compact" />
-          <DataTablePagination
-            table={table}
-            labels={paginationLabels}
-            pageSizeOptions={[5, 10]}
-            formatPage={(pageIndex, pageCount) => `第 ${pageIndex + 1} / ${pageCount} 页`}
-            formatSelection={(selected, total) => `已选 ${selected} / ${total}`}
-          />
-        </div>
-      )
-    }
-    return <SelectionDemo />
-  },
+  render: () => <SelectionDemo />,
 })
 
 export const ManualSorting = meta.story({

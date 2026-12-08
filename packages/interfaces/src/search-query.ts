@@ -9,7 +9,7 @@ function splitChunks(query: string): string[] {
   let current = ""
   let inQuotes = false
   for (let index = 0; index < query.length; index += 1) {
-    const char = query[index] as string
+    const char = query.charAt(index)
     if (inQuotes && char === "\\" && query[index + 1] === '"') {
       current += `\\"`
       index += 1
@@ -39,11 +39,11 @@ export function tokenizeSearchQuery(query: string): SearchToken[] {
   for (const chunk of splitChunks(query)) {
     const match = FILTER_TOKEN_PATTERN.exec(chunk)
     if (match) {
-      const value = unquote(match[3] as string)
+      const value = unquote(match[3] ?? "")
       if (value !== "") {
         tokens.push({
           type: "filter",
-          key: match[2] as string,
+          key: match[2] ?? "",
           value,
           negated: match[1] === "-",
         })

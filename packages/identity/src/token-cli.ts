@@ -21,6 +21,12 @@ const splitList = (value: string) =>
     .map((item) => item.trim())
     .filter((item) => item !== "")
 
+const outputSchema = Schema.Struct({
+  tokenId: Schema.String,
+  scopes: Schema.Array(AuthScopeSchema),
+  token: Schema.String,
+})
+
 const issueToken = Command.make(
   "issue-token",
   {
@@ -52,9 +58,8 @@ const issueToken = Command.make(
     const digest = yield* Digest.Digest
     const random = yield* SecureRandom.SecureRandom
 
-    const subject: { userId: string | null; organizationId: string | null } = yield* Option.match(
-      email,
-      {
+    const subject: { userId: Option.Option<string>; organizationId: Option.Option<string> } =
+      yield* Option.match(email, {
         onNone: () =>
           Option.match(organization, {
             onNone: () => Effect.die("需要 --email 或 --organization"),
@@ -68,11 +73,11 @@ const issueToken = Command.make(
                 const row = rows[0]
                 if (row === undefined) return yield* Effect.die(`组织不存在: ${slug}`)
                 const denied = granted.filter(
-                  (scope) => !(READ_SCOPE_VALUES as ReadonlyArray<AuthScope>).includes(scope),
+                  (scope) => !(READ_SCOPE_VALUES as readonly AuthScope[]).includes(scope),
                 )
                 if (denied.length > 0)
                   return yield* Effect.die(`组织 token 仅支持只读 scope: ${denied.join(", ")}`)
-                return { userId: null, organizationId: row.id }
+                return { userId: Option.none(), organizationId: Option.some(row.id) }
               }),
           }),
         onSome: (address) =>
@@ -87,28 +92,28 @@ const issueToken = Command.make(
                   .limit(1)
                 const row = rows[0]
                 if (row === undefined) return yield* Effect.die(`用户不存在: ${address}`)
-                return { userId: row.id, organizationId: null }
+                return { userId: Option.some(row.id), organizationId: Option.none() }
               }),
           }),
-      },
-    )
+      })
 
     const token = `${yield* random.uuidV4()}${yield* random.uuidV4()}`.replaceAll("-", "")
     const tokenHash = yield* digest.digestHex(Digest.sha256, new TextEncoder().encode(token))
     const expiresAt = Option.match(expiresInDays, {
-      onNone: () => null,
-      onSome: (days) => new Date(Date.now() + days * 24 * 60 * 60 * 1000),
+      onNone: () => Option.none(),
+      onSome: (days) => Option.some(new Date(Date.now() + days * 24 * 60 * 60 * 1000)),
     })
 
     const tokenId = yield* database.transaction(
       Effect.gen(function* () {
         const tx = yield* Db
         const values: typeof authTokens.$inferInsert = {
-          ...subject,
+          userId: Option.getOrNull(subject.userId),
+          organizationId: Option.getOrNull(subject.organizationId),
           name,
           tokenHash,
           scopes: [...granted],
-          expiresAt,
+          expiresAt: Option.getOrNull(expiresAt),
         }
         const inserted = yield* tx
           .insert(authTokens)
@@ -124,17 +129,23 @@ const issueToken = Command.make(
       }),
     )
 
-    yield* Console.log(JSON.stringify({ tokenId, scopes: [...granted], token }))
-  }, Effect.provide(connection)),
+    const output = yield* Schema.encodeEffect(Schema.fromJsonString(outputSchema))({
+      tokenId,
+      scopes: granted,
+      token,
+    })
+    yield* Console.log(output)
+  }),
 )
 
-issueToken.pipe(
-  Command.run({ version: "0.0.0" }),
-  Effect.provide([
-    NodeServices.layer,
-    Digest.layerWebCrypto,
-    SecureRandom.layerWebCrypto,
-    ConfigProvider.layer(ConfigProvider.fromEnv()),
-  ]),
-  NodeRuntime.runMain,
+const runtimeLayers = Layer.mergeAll(
+  NodeServices.layer,
+  Digest.layerWebCrypto,
+  SecureRandom.layerWebCrypto,
+  ConfigProvider.layer(ConfigProvider.fromEnv()),
+  connection.pipe(Layer.provide(NodeServices.layer)),
 )
+
+const program = issueToken.pipe(Command.run({ version: "0.0.0" }), Effect.provide(runtimeLayers))
+
+NodeRuntime.runMain(program)

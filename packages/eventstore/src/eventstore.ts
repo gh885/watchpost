@@ -6,6 +6,7 @@ import {
   type FailureCode,
   type EventId,
   IssueIdSchema,
+  LevelSchema,
   type Location,
   LocationSchema,
   type Page,
@@ -13,13 +14,13 @@ import {
   type ProjectId,
 } from "@watchpost/interfaces"
 import { GroupingResultSchema } from "@watchpost/grouping"
-import { Context, type Effect, Schema } from "effect"
+import { Context, type Effect, type Option, Schema } from "effect"
 
 const STORE_FAILURE_CODES = [
   "Unavailable",
   "Corrupt",
   "NotFound",
-] as const satisfies ReadonlyArray<FailureCode>
+] as const satisfies readonly FailureCode[]
 
 const StoreFailureCodeSchema = Schema.Literals(STORE_FAILURE_CODES)
 
@@ -46,13 +47,13 @@ export const EventSummarySchema = Schema.Struct({
   event_id: EventSchema.fields.event_id,
   issue_id: IssueIdSchema,
   type: EventSchema.fields.type,
-  level: EventSchema.fields.level,
-  environment: EventSchema.fields.environment,
-  release: EventSchema.fields.release,
+  level: Schema.OptionFromNullOr(LevelSchema),
+  environment: Schema.OptionFromNullOr(Schema.String),
+  release: Schema.OptionFromNullOr(Schema.String),
   timestamp: EventSchema.fields.timestamp,
   received_at: Schema.Finite,
   title: Schema.String,
-  location: Schema.optional(LocationSchema),
+  location: Schema.OptionFromNullOr(LocationSchema),
 })
 
 export type EventSummary = typeof EventSummarySchema.Type
@@ -72,18 +73,18 @@ export type EventMetadata = {
   readonly receivedAt: number
   readonly configRevision: number
   readonly title: string
-  readonly location: Location | undefined
+  readonly location: Option.Option<Location>
   readonly grouping: typeof GroupingSchema.Type
 }
 
 export type ListOptions = {
   readonly limit: number
-  readonly cursor?: Cursor | undefined
-  readonly issueId?: typeof IssueIdSchema.Type | undefined
-  readonly environment?: string | undefined
-  readonly release?: string | undefined
-  readonly start?: number | undefined
-  readonly end?: number | undefined
+  readonly cursor: Option.Option<Cursor>
+  readonly issueId: Option.Option<typeof IssueIdSchema.Type>
+  readonly environment: Option.Option<string>
+  readonly release: Option.Option<string>
+  readonly start: Option.Option<number>
+  readonly end: Option.Option<number>
 }
 
 /** @effect-expect-leaking Db */

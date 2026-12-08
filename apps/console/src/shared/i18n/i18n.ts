@@ -1,6 +1,7 @@
 import { createIsomorphicFn } from "@tanstack/react-start"
 import { getRequestHeaders } from "@tanstack/react-start/server"
-import i18next, { type i18n as I18nInstance } from "i18next"
+import { createInstance, type i18n as I18nInstance } from "i18next"
+import { Option } from "effect"
 import { initReactI18next } from "react-i18next"
 
 import {
@@ -14,7 +15,7 @@ import {
 import { NAMESPACES, RESOURCES } from "./resources.ts"
 
 function createI18n(locale: AppLocale): I18nInstance {
-  const instance = i18next.createInstance()
+  const instance = createInstance()
 
   void instance.use(initReactI18next).init({
     lng: locale,
@@ -38,8 +39,8 @@ const requestLocale = createIsomorphicFn()
       const headers = getRequestHeaders()
 
       return resolveLocale([
-        readCookie(headers.get("cookie"), LOCALE_COOKIE),
-        headers.get("accept-language"),
+        readCookie(Option.fromNullOr(headers.get("cookie")), LOCALE_COOKIE),
+        Option.fromNullOr(headers.get("accept-language")),
       ])
     } catch {
       return DEFAULT_LOCALE
@@ -47,9 +48,9 @@ const requestLocale = createIsomorphicFn()
   })
   .client((): AppLocale =>
     resolveLocale([
-      readCookie(document.cookie, LOCALE_COOKIE),
-      ...navigator.languages,
-      navigator.language,
+      readCookie(Option.some(document.cookie), LOCALE_COOKIE),
+      ...navigator.languages.map((language) => Option.some(language)),
+      Option.some(navigator.language),
     ]),
   )
 

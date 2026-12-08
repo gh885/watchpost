@@ -1,11 +1,14 @@
 import { Field, FieldDescription, FieldError, FieldLabel } from "../ui/field.tsx"
 
-const normalizeErrors = (errors: ReadonlyArray<unknown>) =>
-  errors.map((error) =>
-    typeof error === "object" && error !== null && "message" in error
-      ? (error as { message?: string })
-      : { message: typeof error === "string" ? error : undefined },
-  )
+const normalizeErrors = (errors: readonly unknown[]) =>
+  errors.map((error): { message?: string } | undefined => {
+    if (typeof error === "string") return { message: error }
+    if (typeof error === "object" && error !== null && "message" in error) {
+      const message = Reflect.get(error, "message")
+      return typeof message === "string" ? { message } : undefined
+    }
+    return undefined
+  })
 
 export function FieldShell({
   id,
@@ -16,9 +19,9 @@ export function FieldShell({
   children,
 }: {
   readonly id: string
-  readonly label?: string
-  readonly description?: string
-  readonly errors: ReadonlyArray<unknown>
+  readonly label?: string | undefined
+  readonly description?: string | undefined
+  readonly errors: readonly unknown[]
   readonly invalid: boolean
   readonly children: React.ReactNode
 }) {

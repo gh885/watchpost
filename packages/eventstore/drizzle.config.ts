@@ -1,10 +1,8 @@
+import { secretValue, loadEnvFile } from "@watchpost/config/tooling"
 import { defineConfig } from "drizzle-kit"
-import { existsSync } from "node:fs"
 import { join } from "node:path"
 
-const envFile = join(import.meta.dirname, "..", "..", ".env")
-
-if (existsSync(envFile)) process.loadEnvFile(envFile)
+loadEnvFile(join(import.meta.dirname, "..", "..", ".env"))
 
 export default defineConfig({
   dialect: "postgresql",
@@ -14,6 +12,6 @@ export default defineConfig({
     table: "__drizzle_migrations_events",
   },
   dbCredentials: {
-    url: process.env.DATABASE_URL ?? "postgres://watchpost:watchpost@localhost:5432/watchpost",
+    url: secretValue("DATABASE_URL"),
   },
 })

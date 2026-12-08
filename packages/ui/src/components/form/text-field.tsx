@@ -9,8 +9,8 @@ export function TextField({
   onChange,
   ...props
 }: Omit<React.ComponentProps<typeof Input>, "id" | "value" | "onBlur"> & {
-  readonly label?: string
-  readonly description?: string
+  readonly label?: string | undefined
+  readonly description?: string | undefined
 }) {
   const field = useFieldContext<string>()
   const invalid = field.state.meta.isTouched && !field.state.meta.isValid

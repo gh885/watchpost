@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle } from "@watchpost/ui"
+import { Option } from "effect"
 import { JsonCodeBlock } from "#/shared/ui/JsonCodeBlock.tsx"
 import { EventsList } from "#/domains/events/EventsList.tsx"
 import { PageHeader } from "#/layout/PageHeader.tsx"
@@ -45,13 +46,15 @@ function StatusActions({
   readonly canWrite: boolean
 }) {
   const { t } = useTranslation("issues")
-  const mutation = useIssueStatus(userId, projectId, issueId)
+  const mutation = useIssueStatus(Option.fromUndefinedOr(userId), projectId, issueId)
   return (
     <div className="flex flex-wrap items-center gap-2">
       <Button
         size="xs"
         disabled={!canWrite || mutation.isPending}
-        onClick={() => mutation.mutate(status === "resolved" ? "unresolved" : "resolved")}
+        onClick={() => {
+          mutation.mutate(status === "resolved" ? "unresolved" : "resolved")
+        }}
       >
         {status === "resolved" ? t("detail.actions.reopen") : t("detail.actions.resolve")}
       </Button>
@@ -59,7 +62,9 @@ function StatusActions({
         size="xs"
         variant="outline"
         disabled={!canWrite || mutation.isPending || status === "ignored"}
-        onClick={() => mutation.mutate("ignored")}
+        onClick={() => {
+          mutation.mutate("ignored")
+        }}
       >
         {t("detail.actions.archive")}
       </Button>
@@ -78,7 +83,11 @@ function IssueDetailRoute() {
   const { t, i18n } = useTranslation("issues")
   const projects = useProjects(projectId)
   const query = useQuery(
-    issueQueryOptions(projects.userId, projects.project?.projectId ?? "", issueId),
+    issueQueryOptions(
+      Option.fromUndefinedOr(projects.userId),
+      projects.project?.projectId ?? "",
+      issueId,
+    ),
   )
   const issue = query.data
   return (
@@ -121,7 +130,9 @@ function IssueDetailRoute() {
             <Card>
               <CardHeader>
                 <CardTitle className="flex flex-wrap items-center gap-2 text-sm">
-                  <Badge variant="outline">{query.data.level ?? query.data.type}</Badge>
+                  <Badge variant="outline">
+                    {Option.getOrElse(query.data.level, () => query.data.type)}
+                  </Badge>
                   <span className="break-all">{query.data.title}</span>
                   <IssueStatusBadge status={query.data.status} />
                 </CardTitle>
@@ -139,13 +150,16 @@ function IssueDetailRoute() {
                   label={t("columns.lastSeen")}
                   value={formatTime(query.data.last_seen, i18n.language)}
                 />
-                {query.data.location ? (
-                  <JsonCodeBlock
-                    code={JSON.stringify(query.data.location, null, 2)}
-                    size="sm"
-                    className="w-full max-w-full"
-                  />
-                ) : null}
+                {Option.match(query.data.location, {
+                  onNone: () => null,
+                  onSome: (location) => (
+                    <JsonCodeBlock
+                      code={JSON.stringify(location, null, 2)}
+                      size="sm"
+                      className="w-full max-w-full"
+                    />
+                  ),
+                })}
               </CardContent>
             </Card>
             <h2 className="text-sm font-medium">{t("detail.tabs.events")}</h2>

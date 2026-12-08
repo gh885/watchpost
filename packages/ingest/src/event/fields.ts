@@ -1,33 +1,36 @@
 import type { Contexts } from "@watchpost/interfaces"
+import { Option } from "effect"
 import { clean } from "../text.ts"
 
 const MAX_FIELD_LENGTH = 200
 const TRACE_ID_PATTERN = /^[0-9a-f]{32}$/u
 
-const cleanField = (value: string | undefined): string | undefined => {
-  if (value === undefined) return undefined
-
-  const text = clean(value, MAX_FIELD_LENGTH)
-  return text === "" ? undefined : text
-}
+const cleanField = (value: Option.Option<string>): Option.Option<string> =>
+  Option.flatMap(value, (text) => {
+    const cleaned = clean(text, MAX_FIELD_LENGTH)
+    return cleaned === "" ? Option.none() : Option.some(cleaned)
+  })
 
 export const normalizeEnvironment = cleanField
 
 export const normalizeRelease = cleanField
 
-export const normalizePlatform = (platform: string | undefined): string | undefined =>
-  cleanField(platform)?.toLowerCase()
+export const normalizePlatform = (platform: Option.Option<string>): Option.Option<string> =>
+  Option.map(cleanField(platform), (text) => text.toLowerCase())
 
-export const normalizeContexts = (contexts: Contexts | undefined): Contexts | undefined => {
-  const trace = contexts?.trace
-  if (trace === undefined) return undefined
-
-  const traceId = trace.trace_id?.toLowerCase()
-
-  return {
-    trace: {
-      trace_id: traceId !== undefined && TRACE_ID_PATTERN.test(traceId) ? traceId : undefined,
-      span_id: trace.span_id,
-    },
-  }
-}
+export const normalizeContexts = (contexts: Option.Option<Contexts>): Option.Option<Contexts> =>
+  Option.flatMap(contexts, (value) =>
+    Option.map(Option.fromUndefinedOr(value.trace), (trace) => {
+      const traceId = Option.flatMap(Option.fromUndefinedOr(trace.trace_id), (id) => {
+        const lowered = id.toLowerCase()
+        return TRACE_ID_PATTERN.test(lowered) ? Option.some(lowered) : Option.none()
+      })
+      const spanId = Option.fromUndefinedOr(trace.span_id)
+      return {
+        trace: {
+          ...(Option.isSome(traceId) ? { trace_id: traceId.value } : {}),
+          ...(Option.isSome(spanId) ? { span_id: spanId.value } : {}),
+        },
+      }
+    }),
+  )

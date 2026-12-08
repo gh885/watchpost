@@ -6,7 +6,7 @@ import {
   useQueryClient,
 } from "@tanstack/react-query"
 import { IssueIdSchema, ProjectIdSchema, type Cursor } from "@watchpost/interfaces"
-import { Schema } from "effect"
+import { Option, Schema } from "effect"
 import { request, type IssueStatus, type SavedIssueView } from "#/shared/api/client.ts"
 import { uniqueBy } from "#/shared/lib/array.ts"
 import type { IssuesSearch } from "./search.ts"
@@ -18,9 +18,9 @@ type IssueFilters = {
   readonly status?: IssueStatus
   readonly search?: string
   readonly level?: "fatal" | "error" | "warning" | "info" | "debug"
-  readonly environments?: ReadonlyArray<string>
+  readonly environments?: readonly string[]
   readonly trend?: "24h" | "14d" | "auto"
-  readonly sort?: IssuesSearch["sort"]
+  readonly sort?: Exclude<IssuesSearch["sort"], undefined>
   readonly start?: number
   readonly end?: number
 }
@@ -33,24 +33,28 @@ const issueKeys = {
 }
 
 export function issuesQueryOptions(
-  userId: string | undefined,
+  userId: Option.Option<string>,
   projectId: string,
   filters: IssueFilters,
 ) {
   return infiniteQueryOptions({
-    queryKey: [...issueKeys.project(userId, projectId), "list", filters],
-    enabled: Boolean(projectId && userId),
+    queryKey: [...issueKeys.project(Option.getOrUndefined(userId), projectId), "list", filters],
+    enabled: Boolean(projectId && Option.isSome(userId)),
     initialPageParam: undefined as Cursor | undefined,
     queryFn: ({ pageParam, signal }) =>
       request(
         (api) =>
           api.issues.listIssues({
             params: { projectId: decodeProjectId(projectId) },
-            query: { ...filters, cursor: pageParam, limit: 50 },
+            query: {
+              ...filters,
+              ...(pageParam === undefined ? {} : { cursor: pageParam }),
+              limit: 50,
+            },
           }),
         signal,
       ),
-    getNextPageParam: (page) => page.nextCursor,
+    getNextPageParam: (page) => Option.getOrUndefined(page.nextCursor),
     select: (data) =>
       uniqueBy(
         data.pages.flatMap((page) => page.issues),
@@ -59,10 +63,14 @@ export function issuesQueryOptions(
   })
 }
 
-export function issueQueryOptions(userId: string | undefined, projectId: string, issueId: string) {
+export function issueQueryOptions(
+  userId: Option.Option<string>,
+  projectId: string,
+  issueId: string,
+) {
   return queryOptions({
-    queryKey: issueKeys.detail(userId, projectId, issueId),
-    enabled: Boolean(projectId && issueId && userId),
+    queryKey: issueKeys.detail(Option.getOrUndefined(userId), projectId, issueId),
+    enabled: Boolean(projectId && issueId && Option.isSome(userId)),
     queryFn: ({ signal }) =>
       request(
         (api) =>
@@ -74,14 +82,14 @@ export function issueQueryOptions(userId: string | undefined, projectId: string,
   })
 }
 
-export function useBatchIssueStatus(userId: string | undefined, projectId: string) {
+export function useBatchIssueStatus(userId: Option.Option<string>, projectId: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({
       ids,
       status,
     }: {
-      readonly ids: ReadonlyArray<string>
+      readonly ids: readonly string[]
       readonly status: IssueStatus
     }) =>
       Promise.all(
@@ -96,20 +104,20 @@ export function useBatchIssueStatus(userId: string | undefined, projectId: strin
       ),
     onSuccess: async () => {
       await queryClient.invalidateQueries({
-        queryKey: [...issueKeys.project(userId, projectId), "list"],
+        queryKey: [...issueKeys.project(Option.getOrUndefined(userId), projectId), "list"],
       })
     },
   })
 }
 
-export function useIssuePriority(userId: string | undefined, projectId: string) {
+export function useIssuePriority(userId: Option.Option<string>, projectId: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({
       issueIds,
       priority,
     }: {
-      readonly issueIds: ReadonlyArray<string>
+      readonly issueIds: readonly string[]
       readonly priority: "high" | "medium" | "low"
     }) =>
       Promise.all(
@@ -124,13 +132,13 @@ export function useIssuePriority(userId: string | undefined, projectId: string) 
       ),
     onSuccess: async () => {
       await queryClient.invalidateQueries({
-        queryKey: [...issueKeys.project(userId, projectId), "list"],
+        queryKey: [...issueKeys.project(Option.getOrUndefined(userId), projectId), "list"],
       })
     },
   })
 }
 
-export function useIssueAssignee(userId: string | undefined, projectId: string) {
+export function useIssueAssignee(userId: Option.Option<string>, projectId: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({
@@ -138,17 +146,17 @@ export function useIssueAssignee(userId: string | undefined, projectId: string) 
       assigneeId,
     }: {
       readonly issueId: string
-      readonly assigneeId: string | null
+      readonly assigneeId: Option.Option<string>
     }) =>
       request((api) =>
         api.issues.setIssueAssignee({
           params: { projectId: decodeProjectId(projectId), issueId: decodeIssueId(issueId) },
-          payload: { assigneeId },
+          payload: { assigneeId: Option.getOrNull(assigneeId) },
         }),
       ),
     onSuccess: async () => {
       await queryClient.invalidateQueries({
-        queryKey: [...issueKeys.project(userId, projectId), "list"],
+        queryKey: [...issueKeys.project(Option.getOrUndefined(userId), projectId), "list"],
       })
     },
   })
@@ -156,10 +164,10 @@ export function useIssueAssignee(userId: string | undefined, projectId: string) 
 
 type SavedIssueViewInput = Omit<SavedIssueView, "id" | "owner_id" | "project_id">
 
-function savedViewsQueryOptions(userId: string | undefined, projectId: string) {
+function savedViewsQueryOptions(userId: Option.Option<string>, projectId: string) {
   return queryOptions({
-    queryKey: [...issueKeys.project(userId, projectId), "views"],
-    enabled: Boolean(projectId && userId),
+    queryKey: [...issueKeys.project(Option.getOrUndefined(userId), projectId), "views"],
+    enabled: Boolean(projectId && Option.isSome(userId)),
     queryFn: ({ signal }) =>
       request(
         (api) => api.issues.listSavedViews({ params: { projectId: decodeProjectId(projectId) } }),
@@ -168,11 +176,11 @@ function savedViewsQueryOptions(userId: string | undefined, projectId: string) {
   })
 }
 
-export function useSavedIssueViews(userId: string | undefined, projectId: string) {
+export function useSavedIssueViews(userId: Option.Option<string>, projectId: string) {
   return useQuery(savedViewsQueryOptions(userId, projectId))
 }
 
-export function useCreateSavedView(userId: string | undefined, projectId: string) {
+export function useCreateSavedView(userId: Option.Option<string>, projectId: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (input: SavedIssueViewInput) =>
@@ -184,13 +192,13 @@ export function useCreateSavedView(userId: string | undefined, projectId: string
       ),
     onSuccess: async () => {
       await queryClient.invalidateQueries({
-        queryKey: [...issueKeys.project(userId, projectId), "views"],
+        queryKey: [...issueKeys.project(Option.getOrUndefined(userId), projectId), "views"],
       })
     },
   })
 }
 
-export function useUpdateSavedView(userId: string | undefined, projectId: string) {
+export function useUpdateSavedView(userId: Option.Option<string>, projectId: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ viewId, input }: { viewId: string; input: SavedIssueViewInput }) =>
@@ -202,13 +210,13 @@ export function useUpdateSavedView(userId: string | undefined, projectId: string
       ),
     onSuccess: async () => {
       await queryClient.invalidateQueries({
-        queryKey: [...issueKeys.project(userId, projectId), "views"],
+        queryKey: [...issueKeys.project(Option.getOrUndefined(userId), projectId), "views"],
       })
     },
   })
 }
 
-export function useDeleteSavedView(userId: string | undefined, projectId: string) {
+export function useDeleteSavedView(userId: Option.Option<string>, projectId: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (viewId: string) =>
@@ -219,13 +227,13 @@ export function useDeleteSavedView(userId: string | undefined, projectId: string
       ),
     onSuccess: async () => {
       await queryClient.invalidateQueries({
-        queryKey: [...issueKeys.project(userId, projectId), "views"],
+        queryKey: [...issueKeys.project(Option.getOrUndefined(userId), projectId), "views"],
       })
     },
   })
 }
 
-export function useIssueStatus(userId: string | undefined, projectId: string, issueId: string) {
+export function useIssueStatus(userId: Option.Option<string>, projectId: string, issueId: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (status: IssueStatus) =>
@@ -236,10 +244,15 @@ export function useIssueStatus(userId: string | undefined, projectId: string, is
         }),
       ),
     onSuccess: async (issue) => {
-      await queryClient.cancelQueries({ queryKey: issueKeys.project(userId, projectId) })
-      queryClient.setQueryData(issueKeys.detail(userId, projectId, issueId), issue)
+      await queryClient.cancelQueries({
+        queryKey: issueKeys.project(Option.getOrUndefined(userId), projectId),
+      })
+      queryClient.setQueryData(
+        issueKeys.detail(Option.getOrUndefined(userId), projectId, issueId),
+        issue,
+      )
       await queryClient.invalidateQueries({
-        queryKey: [...issueKeys.project(userId, projectId), "list"],
+        queryKey: [...issueKeys.project(Option.getOrUndefined(userId), projectId), "list"],
       })
     },
   })

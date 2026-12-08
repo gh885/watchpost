@@ -1,6 +1,7 @@
 import { useQuery } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
+import { Option } from "effect"
 import { Badge, Card, CardContent, Tabs, TabsContent, TabsList, TabsTrigger } from "@watchpost/ui"
 import { JsonCodeBlock } from "#/shared/ui/JsonCodeBlock.tsx"
 import { PageHeader } from "#/layout/PageHeader.tsx"
@@ -26,7 +27,11 @@ function EventDetailRoute() {
   const { t, i18n } = useTranslation("events")
   const projects = useProjects(projectId)
   const query = useQuery(
-    eventQueryOptions(projects.userId, projects.project?.projectId ?? "", eventId),
+    eventQueryOptions(
+      Option.fromUndefinedOr(projects.userId),
+      projects.project?.projectId ?? "",
+      eventId,
+    ),
   )
   return (
     <>

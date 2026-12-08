@@ -30,7 +30,10 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
         version: 1,
         event: { project_id: params.projectId, event: event.value },
         receivedAt,
-        projectRoot: config.projectRoot,
+        ...Option.match(config.projectRoot, {
+          onNone: () => ({}),
+          onSome: (projectRoot) => ({ projectRoot }),
+        }),
         configRevision: config.revision,
       })
       .pipe(asProblems)

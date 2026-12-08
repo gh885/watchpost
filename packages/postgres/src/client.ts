@@ -1,3 +1,4 @@
+import { DrizzlePostgresClient } from "drizzle-orm/postgres/client/effect/node"
 import * as PostgresDrizzle from "drizzle-orm/postgres/effect"
 import { Context, Effect, Layer, type Redacted } from "effect"
 import type { SqlError } from "effect/sql/SqlError"
@@ -22,7 +23,7 @@ const snakeCase = (name: string) => name.replace(/[A-Z]/gu, (char) => `_${char.t
 const camelCase = (name: string) =>
   name.replace(/_([a-z])/gu, (_, char: string) => char.toUpperCase())
 
-export const live = (options: { readonly url: Redacted.Redacted<string> }) =>
+export const live = (options: { readonly url: Redacted.Redacted }) =>
   Layer.effectContext(
     Effect.gen(function* () {
       const connection = yield* PostgresDrizzle.makeWithDefaults().pipe(Effect.orDie)
@@ -34,7 +35,7 @@ export const live = (options: { readonly url: Redacted.Redacted<string> }) =>
   ).pipe(
     Layer.provideMerge(
       Layer.orDie(
-        PostgresDrizzle.DrizzlePostgresClient.layer({
+        DrizzlePostgresClient.layer({
           url: options.url,
           transformQueryNames: snakeCase,
           transformResultNames: camelCase,

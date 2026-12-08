@@ -708,6 +708,9 @@ importers:
 
   packages/eventstore:
     dependencies:
+      '@watchpost/config':
+        specifier: workspace:*
+        version: link:../config
       '@watchpost/grouping':
         specifier: workspace:*
         version: link:../grouping
@@ -799,6 +802,9 @@ importers:
 
   packages/ingest:
     dependencies:
+      '@watchpost/config':
+        specifier: workspace:*
+        version: link:../config
       '@watchpost/interfaces':
         specifier: workspace:*
         version: link:../interfaces
@@ -837,6 +843,9 @@ importers:
 
   packages/issues:
     dependencies:
+      '@watchpost/config':
+        specifier: workspace:*
+        version: link:../config
       '@watchpost/interfaces':
         specifier: workspace:*
         version: link:../interfaces

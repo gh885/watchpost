@@ -16,14 +16,15 @@ faker.seed(20261207)
 
 const parseScale = Effect.gen(function* () {
   const raw = yield* Config.String("DEMO_SCALE").pipe(Config.withDefault("demo"))
-  if (raw !== "smoke" && raw !== "demo" && raw !== "large") {
+  const scale: DemoScale | undefined =
+    raw === "smoke" || raw === "demo" || raw === "large" ? raw : undefined
+  if (scale === undefined) {
     return yield* Effect.die(new Error(`DEMO_SCALE 仅支持 smoke/demo/large，收到：${raw}`))
   }
-  const scale: DemoScale = raw
   return scale
 })
 
-const assertDemoDatabase = (url: Redacted.Redacted<string>) =>
+const assertDemoDatabase = (url: Redacted.Redacted) =>
   Effect.gen(function* () {
     const exit = Schema.decodeExit(Schema.URLFromString)(Redacted.value(url))
     if (Exit.isFailure(exit)) {
@@ -31,9 +32,8 @@ const assertDemoDatabase = (url: Redacted.Redacted<string>) =>
     }
     const parsed = exit.value
     const local = ["localhost", "127.0.0.1", "::1"].includes(parsed.hostname)
-    if (!local && !parsed.pathname.toLowerCase().includes("demo")) {
-      return yield* Effect.die(new Error("演示种子仅允许本地数据库或库名包含 demo 的数据库"))
-    }
+    if (local || parsed.pathname.toLowerCase().includes("demo")) return yield* Effect.void
+    return yield* Effect.die(new Error("演示种子仅允许本地数据库或库名包含 demo 的数据库"))
   })
 
 const postgresLayer = Layer.unwrap(

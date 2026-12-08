@@ -1,9 +1,14 @@
 import * as React from "react"
-import { createHighlighterCore, type GrammarState, type HighlighterCore } from "shiki/core"
+import {
+  createHighlighterCore,
+  type GrammarState,
+  type HighlighterCore,
+  type LanguageInput,
+} from "shiki/core"
 import { createJavaScriptRegexEngine } from "shiki/engine/javascript"
 
 // Add the languages you need. Each one loads the first time it is used.
-const languages = {
+const languages: Readonly<Record<string, LanguageInput>> = {
   bash: () => import("shiki/langs/shellscript.mjs"),
   css: () => import("shiki/langs/css.mjs"),
   diff: () => import("shiki/langs/diff.mjs"),
@@ -19,7 +24,7 @@ const languages = {
   yaml: () => import("shiki/langs/yaml.mjs"),
 }
 
-const aliases: Record<string, keyof typeof languages> = {
+const aliases: Readonly<Record<string, string>> = {
   js: "javascript",
   md: "markdown",
   py: "python",
@@ -43,18 +48,25 @@ function getHighlighter() {
   return highlighter
 }
 
-function getLanguage(language: string) {
+const toStyle = (htmlStyle: Record<string, string> | undefined): React.CSSProperties =>
+  Object.fromEntries(
+    Object.entries(htmlStyle ?? {}).map(([key, value]) => [
+      key.startsWith("--")
+        ? key
+        : key.replace(/-([a-z])/gu, (_, letter: string) => letter.toUpperCase()),
+      value,
+    ]),
+  )
+
+function getLanguage(language: string): string | null {
   const name = language.toLowerCase()
 
-  if (name === "ansi") {
+  if (name === "ansi" || Object.hasOwn(languages, name)) {
     return name
   }
 
-  if (name in languages) {
-    return name as keyof typeof languages
-  }
-
-  return aliases[name] ?? null
+  const alias = aliases[name]
+  return alias !== undefined && Object.hasOwn(languages, alias) ? alias : null
 }
 
 // Loads a language and returns a highlighter for it, or null for a language
@@ -62,14 +74,15 @@ function getLanguage(language: string) {
 export async function loadHighlighter(language: string) {
   const lang = getLanguage(language)
 
-  if (!lang) {
+  if (lang === null) {
     return null
   }
 
   const shiki = await getHighlighter()
+  const load = languages[lang]
 
-  if (lang !== "ansi" && !shiki.getLoadedLanguages().includes(lang)) {
-    await shiki.loadLanguage(languages[lang])
+  if (lang !== "ansi" && load !== undefined && !shiki.getLoadedLanguages().includes(lang)) {
+    await shiki.loadLanguage(load)
   }
 
   return {
@@ -81,7 +94,7 @@ export async function loadHighlighter(language: string) {
           lang,
           themes: { light: "github-light", dark: "github-dark" },
           defaultColor: false,
-          grammarState: state,
+          ...(state === undefined ? {} : { grammarState: state }),
         }).tokens
 
       // ANSI has no grammar state, so each line is tokenized on its own and
@@ -94,7 +107,7 @@ export async function loadHighlighter(language: string) {
           line.map((token, index) => (
             <span
               key={index}
-              style={token.htmlStyle as React.CSSProperties}
+              style={toStyle(token.htmlStyle)}
               className="text-(--shiki-light) dark:text-(--shiki-dark)"
             >
               {token.content}

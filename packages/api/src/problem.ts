@@ -98,23 +98,42 @@ export type Problem = ProblemOf<FailureCode>
 
 type ProblemFields = {
   readonly detail: string
-  readonly context?: Record<string, unknown> | undefined
+  readonly context?: Record<string, unknown>
+}
+
+const PROBLEM_FACTORIES: {
+  readonly [Code in FailureCode]: (fields: ProblemFields) => ProblemOf<Code>
+} = {
+  Unauthenticated: (fields) => new Unauthenticated(fields),
+  Denied: (fields) => new Forbidden(fields),
+  Invalid: (fields) => new InvalidRequest(fields),
+  TooLarge: (fields) => new RequestTooLarge(fields),
+  NotFound: (fields) => new NotFound(fields),
+  Corrupt: (fields) => new CorruptData(fields),
+  Unavailable: (fields) => new ServiceUnavailable(fields),
+  LeaseLost: (fields) => new ServiceUnavailable(fields),
+  SqlError: (fields) => new ServiceUnavailable(fields),
+  TimeoutError: (fields) => new GatewayTimeout(fields),
+  Defect: (fields) => new InternalError(fields),
 }
 
 export const toProblem = <Code extends FailureCode>(failure: {
   readonly code: Code
-  readonly context?: Record<string, unknown> | undefined
-}): ProblemOf<Code> => {
-  const Problem = PROBLEMS_BY_CODE[failure.code] as unknown as new (
-    fields: ProblemFields,
-  ) => ProblemOf<Code>
-  return new Problem({
+  readonly context?: Record<string, unknown>
+}): ProblemOf<Code> =>
+  PROBLEM_FACTORIES[failure.code]({
     detail: PROBLEM_DETAIL[failure.code],
     ...(failure.context === undefined ? {} : { context: failure.context }),
   })
-}
 
 export const asProblems = <A, E extends Failure, R>(
   effect: Effect.Effect<A, E, R>,
 ): Effect.Effect<A, ProblemOf<E["code"]>, R> =>
-  Effect.mapError(effect, (failure) => toProblem(failure) as ProblemOf<E["code"]>)
+  Effect.mapError(
+    effect,
+    (failure) =>
+      toProblem({
+        code: failure.code,
+        ...(failure.context === undefined ? {} : { context: failure.context }),
+      }) as ProblemOf<E["code"]>,
+  )

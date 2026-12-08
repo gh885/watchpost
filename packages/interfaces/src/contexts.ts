@@ -1,14 +1,14 @@
 import { Schema } from "effect"
 
 export const TraceContextSchema = Schema.Struct({
-  trace_id: Schema.optional(Schema.String),
-  span_id: Schema.optional(Schema.String),
+  trace_id: Schema.optionalKey(Schema.String),
+  span_id: Schema.optionalKey(Schema.String),
 })
 
 export type TraceContext = typeof TraceContextSchema.Type
 
 export const ContextsSchema = Schema.Struct({
-  trace: Schema.optional(TraceContextSchema),
+  trace: Schema.optionalKey(TraceContextSchema),
 })
 
 export type Contexts = typeof ContextsSchema.Type

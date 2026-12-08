@@ -8,16 +8,22 @@ import {
   asProblems,
 } from "@watchpost/api"
 import { ProjectIdSchema, type AuthScope } from "@watchpost/interfaces"
-import { Identity, MembershipStore, OrgRoleSchema, TokenStore, orgRoles } from "@watchpost/identity"
+import {
+  Identity,
+  MembershipStore,
+  TokenStore,
+  orgRoles,
+  type OrgRoleSchema,
+} from "@watchpost/identity"
 import { ProjectStore, type ProjectDescriptor } from "@watchpost/projects"
 import { Effect, Layer, Option, Schema } from "effect"
 import { HttpRouter, HttpServerRequest } from "effect/http"
 
 const BEARER = /^Bearer (.+)$/iu
 
-const roleScopes = (role: typeof OrgRoleSchema.Type): ReadonlyArray<AuthScope> => {
+const roleScopes = (role: typeof OrgRoleSchema.Type): readonly AuthScope[] => {
   if (role === "billing") return []
-  const issuePermissions = orgRoles[role].statements.issue ?? []
+  const issuePermissions = orgRoles[role].statements.issue
   return [
     ...(issuePermissions.includes("read") ? (["event:read"] as const) : []),
     ...(issuePermissions.includes("write") ? (["event:write"] as const) : []),
@@ -62,17 +68,19 @@ export const authorization = Layer.effect(
 
         if (token !== undefined) {
           const access = yield* tokens.authorize(token).pipe(asProblems)
-          const scopes = yield* Effect.gen(function* () {
-            if (access.projectIds.length > 0 && !access.projectIds.includes(projectId))
-              return yield* new Forbidden({ detail: "token 未授权该项目" })
-            if (access.subject.kind === "organization") {
-              if (access.subject.organizationId !== project.organizationId)
-                return yield* new Forbidden({ detail: "项目不属于该组织" })
-              return access.scopes
+          if (access.projectIds.length > 0 && !access.projectIds.includes(projectId)) {
+            return yield* new Forbidden({ detail: "token 未授权该项目" })
+          }
+          let scopes: readonly AuthScope[]
+          if (access.subject.kind === "organization") {
+            if (access.subject.organizationId !== project.organizationId) {
+              return yield* new Forbidden({ detail: "项目不属于该组织" })
             }
+            scopes = access.scopes
+          } else {
             const rolePermissions = yield* requireTeamAccess(access.subject.userId, project)
-            return access.scopes.filter((scope) => rolePermissions.includes(scope))
-          })
+            scopes = access.scopes.filter((scope) => rolePermissions.includes(scope))
+          }
           const actor =
             access.subject.kind === "user"
               ? `user:${access.subject.userId}`

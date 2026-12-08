@@ -9,7 +9,7 @@ const readSecretFile = (path: string) =>
 
 export const secret = (
   name: string,
-): Effect.Effect<Redacted.Redacted<string>, Config.ConfigError, FileSystem> =>
+): Effect.Effect<Redacted.Redacted, Config.ConfigError, FileSystem> =>
   Config.String(`${name}_FILE`).pipe(
     Config.option,
     Effect.flatMap((path) =>

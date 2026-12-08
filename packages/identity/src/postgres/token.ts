@@ -1,6 +1,6 @@
 import { Db } from "@watchpost/postgres"
 import { eq } from "drizzle-orm"
-import { Effect, Layer, Schema } from "effect"
+import { Clock, Effect, Layer, Schema } from "effect"
 import { Digest } from "effect/crypto"
 import { TokenAccessSchema, TokenError, TokenStore } from "../token.ts"
 import { authTokenProjects, authTokens } from "./schema.ts"
@@ -34,8 +34,8 @@ export const tokenStore = Layer.effect(
           .pipe(Effect.mapError(unavailable))
         const row = rows[0]
         if (row === undefined || !row.enabled) return yield* unauthorized()
-        if (row.expiresAt !== null && row.expiresAt.getTime() <= Date.now())
-          return yield* unauthorized()
+        const now = yield* Clock.currentTimeMillis
+        if (row.expiresAt !== null && row.expiresAt.getTime() <= now) return yield* unauthorized()
         const projects = yield* db
           .select({ projectId: authTokenProjects.projectId })
           .from(authTokenProjects)

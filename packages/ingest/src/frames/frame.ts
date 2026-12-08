@@ -1,4 +1,5 @@
 import type { Frame } from "@watchpost/interfaces"
+import { Option } from "effect"
 import { sanitize } from "../text.ts"
 import { normalizePath } from "./path.ts"
 
@@ -8,36 +9,58 @@ const VENDOR_MARKERS = ["node_modules/", "node:", "<anonymous>"]
 const isVendor = (path: string): boolean =>
   VENDOR_MARKERS.some((marker) => path.startsWith(marker) || path.includes(marker))
 
-const cleanFunction = (name: string | undefined): string | undefined => {
-  if (name === undefined) return undefined
-
-  const text = sanitize(name)
-  return text === "" || text === UNKNOWN_FUNCTION ? undefined : text
-}
+const cleanFunction = (name: Option.Option<string>): Option.Option<string> =>
+  Option.flatMap(name, (value) => {
+    const text = sanitize(value)
+    return text === "" || text === UNKNOWN_FUNCTION ? Option.none() : Option.some(text)
+  })
 
 const normalizeInApp = (
-  path: string | undefined,
-  declared: boolean | undefined,
-): boolean | undefined => {
-  if (path === undefined) return declared
+  path: Option.Option<string>,
+  declared: Option.Option<boolean>,
+): Option.Option<boolean> =>
+  Option.match(path, {
+    onNone: () => declared,
+    onSome: (value) => (isVendor(value) ? Option.some(false) : declared),
+  })
 
-  return isVendor(path) ? false : declared
-}
-
-export const normalizeFrame = (frame: Frame, projectRoot: string | undefined): Frame => {
-  const filename = normalizePath(frame.filename, projectRoot)
-  const absPath = normalizePath(frame.abs_path, projectRoot)
-  const location = filename ?? absPath
+export const normalizeFrame = (frame: Frame, projectRoot: Option.Option<string>): Frame => {
+  const filename = normalizePath(Option.fromUndefinedOr(frame.filename), projectRoot)
+  const absPath = normalizePath(Option.fromUndefinedOr(frame.abs_path), projectRoot)
+  const location = Option.orElse(filename, () => absPath)
+  const functionName = cleanFunction(Option.fromUndefinedOr(frame.function))
+  const lineno = Option.filter(Option.fromUndefinedOr(frame.lineno), (value) => value > 0)
+  const colno = Option.filter(Option.fromUndefinedOr(frame.colno), (value) => value >= 0)
+  const inApp = normalizeInApp(location, Option.fromUndefinedOr(frame.in_app))
 
   return {
-    filename,
-    abs_path: absPath,
-    function: cleanFunction(frame.function),
-    lineno: frame.lineno !== undefined && frame.lineno > 0 ? frame.lineno : undefined,
-    colno: frame.colno !== undefined && frame.colno >= 0 ? frame.colno : undefined,
-    in_app: normalizeInApp(location, frame.in_app),
+    ...Option.match(filename, {
+      onNone: () => ({}),
+      onSome: (value) => ({ filename: value }),
+    }),
+    ...Option.match(absPath, {
+      onNone: () => ({}),
+      onSome: (value) => ({ abs_path: value }),
+    }),
+    ...Option.match(functionName, {
+      onNone: () => ({}),
+      onSome: (value) => ({ function: value }),
+    }),
+    ...Option.match(lineno, {
+      onNone: () => ({}),
+      onSome: (value) => ({ lineno: value }),
+    }),
+    ...Option.match(colno, {
+      onNone: () => ({}),
+      onSome: (value) => ({ colno: value }),
+    }),
+    ...Option.match(inApp, {
+      onNone: () => ({}),
+      onSome: (value) => ({ in_app: value }),
+    }),
   }
 }
 
 export const hasLocation = (frame: Frame): boolean =>
-  frame.filename !== undefined || frame.abs_path !== undefined
+  Option.isSome(Option.fromUndefinedOr(frame.filename)) ||
+  Option.isSome(Option.fromUndefinedOr(frame.abs_path))

@@ -7,14 +7,15 @@ import { organizationMembers, teamMembers } from "./schema.ts"
 
 const unavailable = (cause: unknown) => new MembershipError({ code: "Unavailable", cause })
 
+const decodeRole = (input: unknown) =>
+  Schema.decodeUnknownEffect(OrgRoleSchema)(input).pipe(
+    Effect.mapError((cause) => new MembershipError({ code: "Corrupt", cause })),
+  )
+
 export const membershipStore = Layer.effect(
   MembershipStore,
   Effect.gen(function* () {
     const db = yield* Db
-    const decodeRole = (input: unknown) =>
-      Schema.decodeUnknownEffect(OrgRoleSchema)(input).pipe(
-        Effect.mapError((cause) => new MembershipError({ code: "Corrupt", cause })),
-      )
 
     return MembershipStore.of({
       role: Effect.fn("MembershipStore.role")(function* (organizationId, userId) {

@@ -1,10 +1,10 @@
 import { organizationClient } from "better-auth/client/plugins"
 import { createAuthClient } from "better-auth/react"
 
-export const apiBaseUrl = import.meta.env.VITE_API_BASE_URL ?? "http://localhost:4401"
+import { API_BASE_URL } from "#/shared/lib/env.ts"
 
 export const authClient = createAuthClient({
-  baseURL: apiBaseUrl,
+  baseURL: API_BASE_URL,
   plugins: [organizationClient()],
   fetchOptions: { credentials: "include" },
 })

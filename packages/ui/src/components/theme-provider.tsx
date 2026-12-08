@@ -35,13 +35,10 @@ function applyTheme(theme: Theme) {
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setTheme] = useState<Theme>("light")
+  const [theme, setTheme] = useState<Theme>(() => resolveTheme(storedTheme(STORAGE_KEY), darkQuery))
 
   useEffect(() => {
-    const resolved = resolveTheme(storedTheme(STORAGE_KEY), darkQuery)
-
-    setTheme(resolved)
-    applyTheme(resolved)
+    applyTheme(resolveTheme(storedTheme(STORAGE_KEY), darkQuery))
 
     const media = window.matchMedia(darkQuery)
     const sync = () => {
@@ -53,7 +50,9 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
     media.addEventListener("change", sync)
 
-    return () => media.removeEventListener("change", sync)
+    return () => {
+      media.removeEventListener("change", sync)
+    }
   }, [])
 
   const value = useMemo<ThemeState>(

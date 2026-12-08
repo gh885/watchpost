@@ -68,7 +68,12 @@ function SettingsRoute() {
             </FieldGroup>
           </CardContent>
           <CardFooter className="justify-end">
-            <Button size="sm" onClick={() => toast(t("save.unavailable"))}>
+            <Button
+              size="sm"
+              onClick={() => {
+                toast(t("save.unavailable"))
+              }}
+            >
               {tc("actions.save")}
             </Button>
           </CardFooter>

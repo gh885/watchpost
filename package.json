@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "ready": "vp check && vp run stylelint && vp run dead-code && x18n check --max-warnings 0 && vp test && vp run -r build",
+    "ready": "vp check --deny-warnings && vp run stylelint && vp run dead-code && x18n check --max-warnings 0 && vp test && vp run -r build",
     "dead-code": "fallow dead-code",
     "capture-envelope": "node --env-file-if-exists=.env scripts/capture-envelope.ts",
     "i18n:check": "x18n check",

@@ -1,5 +1,5 @@
 import { createServer } from "node:http"
-import { ConfigProvider, Effect, Layer, References } from "effect"
+import { ConfigProvider, Effect, Layer, Option, References } from "effect"
 import { HttpMiddleware, HttpRouter } from "effect/http"
 import { NodeFileSystem, NodeHttpServer, NodeRuntime } from "@effect/platform-node"
 import { postgres as eventStorePostgres } from "@watchpost/eventstore"
@@ -22,7 +22,7 @@ import { pageSize } from "./pagination.ts"
 
 const program = Effect.gen(function* () {
   const config = yield* apiConfig
-  const context = yield* Effect.context<never>()
+  const context = yield* Effect.context()
 
   const routes = Layer.merge(apiRoutes, authRoutes)
   const appLayer = HttpRouter.serve(routes, {
@@ -35,7 +35,9 @@ const program = Effect.gen(function* () {
       ),
   }).pipe(
     Layer.provide(pageSize(config.pageSize)),
-    Layer.provide(authProviders(configuredProviders(config.authSocialProviders))),
+    Layer.provide(
+      authProviders(configuredProviders(Option.fromUndefinedOr(config.authSocialProviders))),
+    ),
     Layer.provide(authorization),
     Layer.provide(
       identity({
@@ -44,8 +46,9 @@ const program = Effect.gen(function* () {
         consoleUrl: config.authConsoleUrl,
         socialProviders: config.authSocialProviders,
         trustedOrigins: config.authTrustedOrigins,
-        notifyPasswordReset: ({ email, url }) =>
-          Effect.runSyncWith(context)(Effect.logInfo("password reset link", { email, url })),
+        notifyPasswordReset: ({ email, url }) => {
+          Effect.runSyncWith(context)(Effect.logInfo("password reset link", { email, url }))
+        },
       }),
     ),
     Layer.provide(tokenStore),

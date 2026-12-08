@@ -1,12 +1,16 @@
 import type { Message } from "@watchpost/interfaces"
+import { Option } from "effect"
 import { normalizeValue } from "../value.ts"
 
 export const messageComponents = (
-  message: Message | undefined,
-): ReadonlyArray<string> | undefined => {
-  const text = message?.template ?? message?.formatted
-  if (text === undefined) return undefined
-
-  const normalized = normalizeValue(text)
-  return normalized === "" ? undefined : [normalized]
-}
+  message: Option.Option<Message>,
+): Option.Option<readonly string[]> =>
+  Option.flatMap(message, (value) => {
+    const text = Option.orElse(Option.fromUndefinedOr(value.template), () =>
+      Option.fromUndefinedOr(value.formatted),
+    )
+    return Option.flatMap(text, (entry) => {
+      const normalized = normalizeValue(entry)
+      return normalized === "" ? Option.none() : Option.some([normalized] as const)
+    })
+  })

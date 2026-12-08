@@ -16,7 +16,7 @@ import {
   PopoverTrigger,
 } from "@watchpost/ui"
 import { IssueFilterHeading } from "./IssueFilterHeading.tsx"
-import type { IssuesSearch } from "./search.ts"
+import type { IssuesSearch, IssuesSearchPatch } from "./search.ts"
 
 function pad(value: number): string {
   return `${value}`.padStart(2, "0")
@@ -54,7 +54,7 @@ export function IssueDateRange({
   onChange,
 }: {
   readonly search: IssuesSearch
-  readonly onChange: (value: Partial<IssuesSearch>) => void
+  readonly onChange: (value: IssuesSearchPatch) => void
 }) {
   const { t, i18n } = useTranslation("issues")
   const [open, setOpen] = useState(false)
@@ -129,7 +129,9 @@ export function IssueDateRange({
               "[data-slot='issue-range-option']",
             ),
           ]
-          const current = choices.indexOf(document.activeElement as HTMLButtonElement)
+          const activeElement = document.activeElement
+          const current =
+            activeElement instanceof HTMLButtonElement ? choices.indexOf(activeElement) : -1
           const next =
             event.key === "Home"
               ? 0
@@ -147,7 +149,9 @@ export function IssueDateRange({
           <AbsoluteRange
             start={search.start}
             end={search.end}
-            onBack={() => setAbsolute(false)}
+            onBack={() => {
+              setAbsolute(false)
+            }}
             onApply={(start, end) => {
               onChange({ range: "custom", start, end })
               setOpen(false)
@@ -161,11 +165,12 @@ export function IssueDateRange({
                   <IconSearch aria-hidden="true" size="xs" />
                 </InputGroupAddon>
                 <InputGroupInput
-                  autoFocus
                   aria-label={t("range.relative")}
                   placeholder={t("range.relativePlaceholder")}
                   value={query}
-                  onChange={(event) => setQuery(event.target.value)}
+                  onChange={(event) => {
+                    setQuery(event.target.value)
+                  }}
                   onKeyDown={(event) => {
                     if (event.key === "Enter" && relativeOption !== undefined) {
                       event.preventDefault()
@@ -185,7 +190,9 @@ export function IssueDateRange({
                     key={option.value}
                     role="option"
                     aria-selected={checked}
-                    onClick={() => apply(option.value)}
+                    onClick={() => {
+                      apply(option.value)
+                    }}
                   >
                     <span data-slot="issue-filter-check" data-checked={checked} aria-hidden="true">
                       {checked ? <IconCheckmark size="xs" /> : null}
@@ -199,7 +206,9 @@ export function IssueDateRange({
               data-slot="issue-range-option"
               data-absolute-row="true"
               variant="ghost"
-              onClick={() => setAbsolute(true)}
+              onClick={() => {
+                setAbsolute(true)
+              }}
             >
               <span data-slot="issue-filter-check" aria-hidden="true" />
               {t("range.absolute")}
@@ -225,7 +234,7 @@ function AbsoluteRange({
 }) {
   const { t, i18n } = useTranslation("issues")
   const [utc, setUtc] = useState(false)
-  const fallbackEnd = Math.floor(Date.now() / 1000)
+  const [fallbackEnd] = useState(() => Math.floor(Date.now() / 1000))
   const [startDate, setStartDate] = useState(() =>
     toDateValue(start ?? fallbackEnd - 7 * 86400, utc),
   )
@@ -262,7 +271,9 @@ function AbsoluteRange({
             type="time"
             data-slot="issue-time-input"
             value={startTime}
-            onChange={(event) => setStartTime(event.target.value)}
+            onChange={(event) => {
+              setStartTime(event.target.value)
+            }}
           />
         </label>
         <label data-slot="issue-time-field">
@@ -271,11 +282,18 @@ function AbsoluteRange({
             type="time"
             data-slot="issue-time-input"
             value={endTime}
-            onChange={(event) => setEndTime(event.target.value)}
+            onChange={(event) => {
+              setEndTime(event.target.value)
+            }}
           />
         </label>
         <label data-slot="issue-date-utc">
-          <Checkbox checked={utc} onCheckedChange={(checked) => setUtc(checked)} />
+          <Checkbox
+            checked={utc}
+            onCheckedChange={(checked) => {
+              setUtc(checked)
+            }}
+          />
           <span>{t("range.utc")}</span>
         </label>
       </div>

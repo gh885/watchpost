@@ -1,5 +1,5 @@
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
-import { ConfigProvider, Console, Effect, Option, Schema } from "effect"
+import { ConfigProvider, Console, Effect, Layer, Option, Schema } from "effect"
 import { SecureRandom } from "effect/crypto"
 import { Argument, Command, Flag } from "effect/cli"
 import { OrganizationIdSchema, ProjectIdSchema, TeamIdSchema } from "@watchpost/interfaces"
@@ -7,6 +7,11 @@ import { Database, Db } from "@watchpost/postgres"
 import { database } from "./database.ts"
 import { ProjectSlugSchema } from "./project.ts"
 import { projectKeys, projects, projectTeams } from "./postgres/schema.ts"
+
+const outputSchema = Schema.Struct({
+  projectId: ProjectIdSchema,
+  publicKey: Schema.String,
+})
 
 const provision = Command.make(
   "provision-project",
@@ -47,16 +52,22 @@ const provision = Command.make(
         yield* db.insert(projectKeys).values({ projectId, publicKey })
       }),
     )
-    yield* Console.log(JSON.stringify({ projectId, publicKey }))
-  }, Effect.provide(database)),
+    const output = yield* Schema.encodeEffect(Schema.fromJsonString(outputSchema))({
+      projectId,
+      publicKey,
+    })
+    yield* Console.log(output)
+    return yield* Effect.void
+  }),
 )
 
-provision.pipe(
-  Command.run({ version: "0.0.0" }),
-  Effect.provide([
-    NodeServices.layer,
-    SecureRandom.layerWebCrypto,
-    ConfigProvider.layer(ConfigProvider.fromEnv()),
-  ]),
-  NodeRuntime.runMain,
+const runtimeLayers = Layer.mergeAll(
+  NodeServices.layer,
+  SecureRandom.layerWebCrypto,
+  ConfigProvider.layer(ConfigProvider.fromEnv()),
+  database.pipe(Layer.provide(NodeServices.layer)),
 )
+
+const program = provision.pipe(Command.run({ version: "0.0.0" }), Effect.provide(runtimeLayers))
+
+NodeRuntime.runMain(program)

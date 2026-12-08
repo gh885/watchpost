@@ -62,7 +62,7 @@ function EventsRoute() {
           projectId={projects.project?.projectId}
           onChange={(next) => {
             void navigate({
-              search: (previous) => ({ ...previous, ...next }),
+              search: (previous) => parseEventsSearch({ ...previous, ...next }),
               replace: next.projectId === undefined,
             })
           }}

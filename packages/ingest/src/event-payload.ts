@@ -5,7 +5,7 @@ export const EventPayloadSchema = Schema.Struct({
   version: Schema.Literal(1),
   event: ProjectEventSchema,
   receivedAt: Schema.Finite,
-  projectRoot: Schema.optional(Schema.String),
+  projectRoot: Schema.optionalKey(Schema.String),
   configRevision: Schema.Int.check(Schema.isGreaterThan(0)),
 })
 

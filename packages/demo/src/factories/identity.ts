@@ -1,5 +1,5 @@
 import { faker } from "@faker-js/faker"
-import { Effect, type Redacted } from "effect"
+import { Effect, Record as EffectRecord, Schema, type Redacted } from "effect"
 import { SqlClient } from "effect/sql"
 import { createAuth } from "@watchpost/identity"
 import { EffectSqlAdapter } from "better-auth-effect"
@@ -14,7 +14,9 @@ import {
   type DemoTeamKey,
 } from "../scenario.ts"
 
-const DEMO_EMAILS: ReadonlyArray<DemoEmail> = DEMO_USERS.map((user) => user.email)
+const DEMO_EMAILS: readonly DemoEmail[] = DEMO_USERS.map((user) => user.email)
+
+const idRowsSchema = Schema.Array(Schema.Struct({ id: Schema.String }))
 
 export type DemoIdentity = {
   readonly organizationId: string
@@ -27,11 +29,15 @@ export const cleanupDemoIdentity = Effect.fn("demo.cleanupIdentity")(function* (
   const client = yield* SqlClient.SqlClient
   yield* client.withTransaction(
     Effect.gen(function* () {
-      const orgs = yield* client`select id from organization where slug = ${DEMO_ORG.slug}`
-      for (const org of orgs as Array<{ id: string }>) {
-        const projectIds = (yield* client`
-          select id from projects where organization_id = ${org.id}
-        `) as Array<{ id: string }>
+      const orgs = yield* Schema.decodeUnknownEffect(idRowsSchema)(
+        yield* client`select id from organization where slug = ${DEMO_ORG.slug}`,
+      )
+      for (const org of orgs) {
+        const projectIds = yield* Schema.decodeUnknownEffect(idRowsSchema)(
+          yield* client`
+            select id from projects where organization_id = ${org.id}
+          `,
+        )
         for (const project of projectIds) {
           yield* client`delete from events where project_id = ${project.id}`
           yield* client`delete from group_hashes where project_id = ${project.id}`
@@ -56,7 +62,7 @@ export const cleanupDemoIdentity = Effect.fn("demo.cleanupIdentity")(function* (
 })
 
 export const seedDemoIdentity = Effect.fn("demo.seedIdentity")(function* (auth: {
-  readonly secret: Redacted.Redacted<string>
+  readonly secret: Redacted.Redacted
   readonly baseUrl: string
   readonly trustedOrigins: readonly string[]
 }) {
@@ -78,15 +84,16 @@ export const seedDemoIdentity = Effect.fn("demo.seedIdentity")(function* (auth: 
           client,
         )
 
-      const userIds = {} as Record<DemoEmail, string>
+      const userIdEntries: [DemoEmail, string][] = []
       for (const user of DEMO_USERS) {
         const result = yield* signUp({
           email: user.email,
           name: user.name,
           password: user.password,
         })
-        userIds[user.email] = result.user.id
+        userIdEntries.push([user.email, result.user.id])
       }
+      const userIds: Record<DemoEmail, string> = EffectRecord.fromEntries(userIdEntries)
 
       const now = new Date()
       const organizationId = faker.string.uuid()
@@ -101,16 +108,17 @@ export const seedDemoIdentity = Effect.fn("demo.seedIdentity")(function* (auth: 
           values (${faker.string.uuid()}, ${organizationId}, ${userIds[user.email]}, ${user.role}, ${now})
         `
       }
-      const teamIds = {} as Record<DemoTeamKey, string>
+      const teamIdEntries: [DemoTeamKey, string][] = []
       for (const team of DEMO_TEAMS) {
         const teamId = faker.string.uuid()
-        teamIds[team.key] = teamId
+        teamIdEntries.push([team.key, teamId])
         const memberCount = DEMO_USERS.filter((user) => user.team === team.key).length
         yield* client`
           insert into team (id, name, member_count, organization_id, created_at, updated_at)
           values (${teamId}, ${team.name}, ${memberCount}, ${organizationId}, ${now}, ${now})
         `
       }
+      const teamIds: Record<DemoTeamKey, string> = EffectRecord.fromEntries(teamIdEntries)
       for (const user of DEMO_USERS) {
         if (user.team === undefined) continue
         yield* client`

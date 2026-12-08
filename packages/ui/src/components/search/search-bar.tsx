@@ -51,13 +51,13 @@ type Suggestion =
       filterKey: SearchFilterKeyOption
       value: string
       label: string
-      description?: string
-      count?: number
+      description?: string | undefined
+      count?: number | undefined
       negated: boolean
     }
 
 interface SuggestionGroup {
-  label?: string
+  label?: string | undefined
   items: Suggestion[]
 }
 
@@ -79,10 +79,7 @@ type DraftContext =
     }
   | { kind: "none" }
 
-function getDraftContext(
-  draft: string,
-  sections: ReadonlyArray<SearchFilterKeySection>,
-): DraftContext {
+function getDraftContext(draft: string, sections: readonly SearchFilterKeySection[]): DraftContext {
   const trimmed = draft.trim()
   const negated = trimmed.startsWith("-")
   const body = negated ? trimmed.slice(1) : trimmed
@@ -105,8 +102,8 @@ function getDraftContext(
 
 function getSuggestions(
   draft: string,
-  sections: ReadonlyArray<SearchFilterKeySection>,
-  asyncValues?: ReadonlyArray<SearchFilterValueOption>,
+  sections: readonly SearchFilterKeySection[],
+  asyncValues?: readonly SearchFilterValueOption[],
 ): SuggestionGroup[] {
   const context = getDraftContext(draft, sections)
   if (context.kind === "none") return []
@@ -132,7 +129,7 @@ function getSuggestions(
             option.value.toLowerCase().includes(wanted) ||
             (option.label?.toLowerCase().includes(wanted) ?? false),
         )
-        .sort(
+        .toSorted(
           (first, second) =>
             Number(second.value.toLowerCase() === wanted) -
             Number(first.value.toLowerCase() === wanted),
@@ -160,10 +157,12 @@ function getSuggestions(
     .filter((group) => group.items.length > 0)
 }
 
+const NO_FILTER_KEY_SECTIONS: readonly SearchFilterKeySection[] = []
+
 export function SearchBar({
   value,
   onChange,
-  filterKeySections = [],
+  filterKeySections = NO_FILTER_KEY_SECTIONS,
   recentQueries,
   recentLabel,
   onSubmitQuery,
@@ -177,17 +176,17 @@ export function SearchBar({
 }: {
   value: string
   onChange: (value: string) => void
-  filterKeySections?: ReadonlyArray<SearchFilterKeySection>
-  recentQueries?: ReadonlyArray<string>
-  recentLabel?: string
-  onSubmitQuery?: (query: string) => void
-  onAskAI?: () => void
-  onFeedback?: () => void
+  filterKeySections?: readonly SearchFilterKeySection[] | undefined
+  recentQueries?: readonly string[] | undefined
+  recentLabel?: string | undefined
+  onSubmitQuery?: ((query: string) => void) | undefined
+  onAskAI?: (() => void) | undefined
+  onFeedback?: (() => void) | undefined
   labels: SearchBarLabels
-  placeholder?: string
+  placeholder?: string | undefined
   ariaLabel: string
-  id?: string
-  className?: string
+  id?: string | undefined
+  className?: string | undefined
 }) {
   const inputId = React.useId()
   const panelId = `${inputId}-panel`
@@ -200,10 +199,9 @@ export function SearchBar({
   const [activeIndex, setActiveIndex] = React.useState(0)
   const [asyncState, setAsyncState] = React.useState<{
     contextKey: string
-    values: ReadonlyArray<SearchFilterValueOption>
+    values: readonly SearchFilterValueOption[]
   } | null>(null)
-  const [asyncLoading, setAsyncLoading] = React.useState(false)
-  const asyncCacheRef = React.useRef(new Map<string, ReadonlyArray<SearchFilterValueOption>>())
+  const asyncCacheRef = React.useRef(new Map<string, readonly SearchFilterValueOption[]>())
 
   const tokens = React.useMemo(() => parseSearchQuery(value), [value])
   const editingToken = editingIndex === null ? undefined : tokens[editingIndex]
@@ -219,13 +217,14 @@ export function SearchBar({
     draftContext.kind === "values" && draftContext.filterKey.getValues
       ? `${draftContext.filterKey.key}:${draftContext.valuePart}`
       : undefined
+  const asyncValues =
+    asyncContextKey !== undefined && asyncState?.contextKey === asyncContextKey
+      ? asyncState.values
+      : undefined
+  const asyncLoading = focused && asyncContextKey !== undefined && asyncValues === undefined
   const groups = React.useMemo(() => {
     if (!focused) return []
-    const base = getSuggestions(
-      suggestionDraft,
-      filterKeySections,
-      asyncContextKey && asyncState?.contextKey === asyncContextKey ? asyncState.values : undefined,
-    )
+    const base = getSuggestions(suggestionDraft, filterKeySections, asyncValues)
     if (draft.trim() !== "" || tokens.length > 0 || !recentQueries || recentQueries.length === 0) {
       return base
     }
@@ -237,8 +236,7 @@ export function SearchBar({
       ...base,
     ]
   }, [
-    asyncContextKey,
-    asyncState,
+    asyncValues,
     suggestionDraft,
     draft,
     filterKeySections,
@@ -272,8 +270,11 @@ export function SearchBar({
       ...sectionTabs,
     ]
   }, [filterKeySections, hasRecents, labels.allTab, labels.recentTab, recentLabel])
-  const activeTab = tabs.some((entry) => entry.id === tab) ? tab : (tabs[0]?.id ?? "all")
-  const browseItems = React.useMemo<ReadonlyArray<Suggestion>>(() => {
+  const preferredTab = tabTouched ? tab : hasRecents ? "recent" : "all"
+  const activeTab = tabs.some((entry) => entry.id === preferredTab)
+    ? preferredTab
+    : (tabs[0]?.id ?? "all")
+  const browseItems = React.useMemo<readonly Suggestion[]>(() => {
     if (activeTab === "recent") {
       return usableRecents.map((query) => ({ kind: "recent", query }))
     }
@@ -285,7 +286,7 @@ export function SearchBar({
               (filterKey, index, list) =>
                 list.findIndex((entry) => entry.key === filterKey.key) === index,
             )
-            .sort((first, second) => first.key.localeCompare(second.key))
+            .toSorted((first, second) => first.key.localeCompare(second.key))
         : (filterKeySections[Number(activeTab.split("-")[1])]?.keys ?? [])
     return keys.map((filterKey) => ({ kind: "key", filterKey }))
   }, [activeTab, filterKeySections, usableRecents])
@@ -296,37 +297,28 @@ export function SearchBar({
     activeTab === "recent" || browseActive?.kind !== "key" ? undefined : browseActive.filterKey
 
   React.useEffect(() => {
-    if (!focused || draftContext.kind !== "values") {
-      setAsyncLoading(false)
-      return
-    }
-    const filterKey = draftContext.filterKey
-    const getValues = filterKey.getValues
-    if (!getValues) {
-      setAsyncLoading(false)
-      return
-    }
+    if (!focused || draftContext.kind !== "values") return undefined
+    const getValues = draftContext.filterKey.getValues
+    if (getValues === undefined) return undefined
+    const contextKey = `${draftContext.filterKey.key}:${draftContext.valuePart}`
     const valuePart = draftContext.valuePart
-    const contextKey = `${filterKey.key}:${valuePart}`
-    const cached = asyncCacheRef.current.get(contextKey)
-    if (cached) {
-      setAsyncState({ contextKey, values: cached })
-      setAsyncLoading(false)
-      return
-    }
     let cancelled = false
-    setAsyncLoading(true)
     const timer = setTimeout(() => {
+      const cached = asyncCacheRef.current.get(contextKey)
+      if (cached !== undefined) {
+        setAsyncState({ contextKey, values: cached })
+        return
+      }
       getValues(valuePart)
         .then((values) => {
           asyncCacheRef.current.set(contextKey, values)
-          if (!cancelled) {
-            setAsyncState({ contextKey, values })
-            setAsyncLoading(false)
-          }
+          if (!cancelled) setAsyncState({ contextKey, values })
+          return values
         })
         .catch(() => {
-          if (!cancelled) setAsyncLoading(false)
+          asyncCacheRef.current.set(contextKey, [])
+          if (!cancelled) setAsyncState({ contextKey, values: [] })
+          return []
         })
     }, 200)
     return () => {
@@ -335,13 +327,11 @@ export function SearchBar({
     }
   }, [draftContext, focused])
 
-  React.useEffect(() => {
+  const [lastBrowsing, setLastBrowsing] = React.useState(browsing)
+  if (lastBrowsing !== browsing) {
+    setLastBrowsing(browsing)
     if (browsing) setActiveIndex(-1)
-  }, [browsing])
-
-  React.useEffect(() => {
-    if (!tabTouched) setTab(hasRecents ? "recent" : "all")
-  }, [hasRecents, tabTouched])
+  }
 
   React.useEffect(() => {
     if (!open && !browsing) return
@@ -350,7 +340,7 @@ export function SearchBar({
       ?.scrollIntoView({ block: "nearest" })
   }, [browseIndex, browsing, clampedIndex, open, panelId])
 
-  function commitTokens(nextTokens: ReadonlyArray<SearchToken>) {
+  function commitTokens(nextTokens: readonly SearchToken[]) {
     onChange(serializeSearchQuery(nextTokens))
   }
 
@@ -497,7 +487,9 @@ export function SearchBar({
     }
   }
 
-  let flatIndex = -1
+  const groupOffsets = groups.map((_, groupIndex) =>
+    groups.slice(0, groupIndex).reduce((offset, entry) => offset + entry.items.length, 0),
+  )
   return (
     <div
       data-slot="search-bar"
@@ -537,8 +529,12 @@ export function SearchBar({
                       >
                         <PopoverTrigger
                           data-slot="search-bar-token-key"
-                          render={<button type="button" />}
-                          aria-label={labels.editKey?.(token)}
+                          render={
+                            <button
+                              type="button"
+                              aria-label={labels.editKey?.(token) ?? token.key}
+                            />
+                          }
                         >
                           {token.negated ? "-" : ""}
                           {token.key}
@@ -560,7 +556,7 @@ export function SearchBar({
                           </Button>
                           <Button
                             variant="ghost"
-                            aria-pressed={!!token.negated}
+                            aria-pressed={token.negated}
                             onClick={() => {
                               commitTokens(
                                 tokens.map((item, itemIndex) =>
@@ -576,7 +572,6 @@ export function SearchBar({
                       </Popover>
                       {editingIndex === index ? (
                         <input
-                          autoFocus
                           data-slot="search-bar-token-input"
                           role="combobox"
                           aria-label={labels.editValue?.(token)}
@@ -588,7 +583,9 @@ export function SearchBar({
                           }
                           value={draft}
                           size={Math.max(3, draft.length + 1)}
-                          onFocus={(event) => event.currentTarget.select()}
+                          onFocus={(event) => {
+                            event.currentTarget.select()
+                          }}
                           onChange={(event) => {
                             setDraft(event.target.value)
                             setActiveIndex(0)
@@ -602,7 +599,9 @@ export function SearchBar({
                           type="button"
                           data-slot="search-bar-token-value"
                           aria-label={labels.editValue?.(token)}
-                          onClick={() => beginEdit(index)}
+                          onClick={() => {
+                            beginEdit(index)
+                          }}
                         >
                           {token.value}
                         </button>
@@ -625,8 +624,12 @@ export function SearchBar({
                     type="button"
                     data-slot="search-bar-token-remove"
                     aria-label={labels.removeToken(token)}
-                    onMouseDown={(event) => event.preventDefault()}
-                    onClick={() => removeToken(index)}
+                    onMouseDown={(event) => {
+                      event.preventDefault()
+                    }}
+                    onClick={() => {
+                      removeToken(index)
+                    }}
                   >
                     <IconClose aria-hidden="true" />
                   </button>
@@ -653,7 +656,9 @@ export function SearchBar({
             setDismissed(false)
           }}
           onKeyDown={handleKeyDown}
-          onClick={() => setDismissed(false)}
+          onClick={() => {
+            setDismissed(false)
+          }}
           onFocus={() => {
             if (editingIndex !== null) {
               setEditingIndex(null)
@@ -671,7 +676,9 @@ export function SearchBar({
           <InputGroupButton
             size="icon-xs"
             aria-label={labels.clearAll}
-            onMouseDown={(event) => event.preventDefault()}
+            onMouseDown={(event) => {
+              event.preventDefault()
+            }}
             onClick={() => {
               commitTokens([])
               setEditingIndex(null)
@@ -742,22 +749,28 @@ export function SearchBar({
             data-details={activeTab === "recent" ? undefined : true}
           >
             <div
+              tabIndex={0}
               role="listbox"
               data-slot="search-bar-key-list"
               aria-label={tabs.find((entry) => entry.id === activeTab)?.label}
-              onMouseLeave={() => setActiveIndex(-1)}
+              onMouseLeave={() => {
+                setActiveIndex(-1)
+              }}
             >
               {browseItems.map((item, index) => {
                 const isActive = index === browseIndex
                 return (
                   <div
+                    tabIndex={0}
                     key={index}
                     id={`${panelId}-option-browse-${index}`}
                     role="option"
                     aria-selected={isActive}
                     data-slot="search-bar-key-row"
                     data-active={isActive || undefined}
-                    onMouseEnter={() => setActiveIndex(index)}
+                    onMouseEnter={() => {
+                      setActiveIndex(index)
+                    }}
                     onMouseDown={(event) => {
                       event.preventDefault()
                       selectSuggestion(item)
@@ -813,7 +826,7 @@ export function SearchBar({
                         {detailKey.type ?? "string"}
                       </span>
                     </div>
-                    {detailKey.description ? (
+                    {detailKey.description !== undefined && detailKey.description !== "" ? (
                       <>
                         <span data-slot="search-bar-detail-label">{labels.description}</span>
                         <p data-slot="search-bar-detail-text">{detailKey.description}</p>
@@ -831,7 +844,9 @@ export function SearchBar({
                   variant="outline"
                   size="xs"
                   data-slot="search-bar-ask-ai"
-                  onMouseDown={(event) => event.preventDefault()}
+                  onMouseDown={(event) => {
+                    event.preventDefault()
+                  }}
                   onClick={onAskAI}
                 >
                   <IconSeer aria-hidden="true" className="size-3 shrink-0" />
@@ -842,7 +857,9 @@ export function SearchBar({
                 <Button
                   variant="outline"
                   size="xs"
-                  onMouseDown={(event) => event.preventDefault()}
+                  onMouseDown={(event) => {
+                    event.preventDefault()
+                  }}
                   onClick={onFeedback}
                 >
                   <IconMegaphone aria-hidden="true" className="size-3 shrink-0" />
@@ -855,23 +872,25 @@ export function SearchBar({
       ) : open ? (
         <div id={panelId} role="listbox" data-slot="search-bar-panel" aria-label={ariaLabel}>
           {groups.map((group, groupIndex) => (
-            <div key={groupIndex} role="group" aria-label={group.label}>
-              {group.label && draft === "" ? (
+            <div key={group.label ?? groupIndex} role="group" aria-label={group.label}>
+              {group.label !== undefined && group.label !== "" && draft === "" ? (
                 <div data-slot="search-bar-section">{group.label}</div>
               ) : null}
-              {group.items.map((suggestion) => {
-                flatIndex += 1
-                const itemIndex = flatIndex
+              {group.items.map((suggestion, localIndex) => {
+                const itemIndex = (groupOffsets[groupIndex] ?? 0) + localIndex
                 const isActive = itemIndex === clampedIndex
                 return (
                   <div
+                    tabIndex={0}
                     key={itemIndex}
                     id={`${panelId}-option-${itemIndex}`}
                     role="option"
                     aria-selected={isActive}
                     data-slot="search-bar-option"
                     data-active={isActive || undefined}
-                    onMouseEnter={() => setActiveIndex(itemIndex)}
+                    onMouseEnter={() => {
+                      setActiveIndex(itemIndex)
+                    }}
                     onMouseDown={(event) => {
                       event.preventDefault()
                       selectSuggestion(suggestion)
@@ -903,7 +922,7 @@ export function SearchBar({
                           <span data-slot="search-bar-option-key">{suggestion.filterKey.key}:</span>
                           {suggestion.label}
                         </span>
-                        {suggestion.description ? (
+                        {suggestion.description !== undefined && suggestion.description !== "" ? (
                           <span data-slot="search-bar-option-description">
                             {suggestion.description}
                           </span>
@@ -930,7 +949,9 @@ export function SearchBar({
                 variant="outline"
                 size="xs"
                 data-slot="search-bar-ask-ai"
-                onMouseDown={(event) => event.preventDefault()}
+                onMouseDown={(event) => {
+                  event.preventDefault()
+                }}
                 onClick={onAskAI}
               >
                 <IconSeer aria-hidden="true" className="size-3 shrink-0" />

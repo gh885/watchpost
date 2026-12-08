@@ -1,5 +1,5 @@
 import { queryOptions, useQuery } from "@tanstack/react-query"
-import { Schema } from "effect"
+import { Option, Schema } from "effect"
 import { useEffect } from "react"
 import { useNavigate } from "@tanstack/react-router"
 import { OrganizationIdSchema } from "@watchpost/interfaces"
@@ -8,18 +8,20 @@ import { request } from "#/shared/api/client.ts"
 import { useOrganizations } from "#/domains/organizations/queries.ts"
 
 function projectsQueryOptions(
-  organizationId: string | null | undefined,
-  userId: string | undefined,
+  organizationId: Option.Option<string>,
+  userId: Option.Option<string>,
 ) {
   return queryOptions({
-    queryKey: ["projects", userId, organizationId],
-    enabled: Boolean(organizationId && userId),
+    queryKey: ["projects", Option.getOrUndefined(userId), Option.getOrUndefined(organizationId)],
+    enabled: Option.isSome(organizationId) && Option.isSome(userId),
     queryFn: ({ signal }) =>
       request(
         (api) =>
           api.projects.listProjects({
             query: {
-              organizationId: Schema.decodeUnknownSync(OrganizationIdSchema)(organizationId),
+              organizationId: Schema.decodeSync(OrganizationIdSchema)(
+                Option.getOrElse(organizationId, () => ""),
+              ),
             },
           }),
         signal,
@@ -36,7 +38,10 @@ export function useProjects(projectId?: string) {
       (organization) => organization.id === session?.session.activeOrganizationId,
     )?.id ?? organizations.data?.[0]?.id
   const query = useQuery({
-    ...projectsQueryOptions(organizationId, session?.user.id),
+    ...projectsQueryOptions(
+      Option.fromUndefinedOr(organizationId),
+      Option.fromUndefinedOr(session?.user.id),
+    ),
     select: (data) => data.projects,
   })
   const projects = query.data ?? []

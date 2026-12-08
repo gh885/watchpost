@@ -21,7 +21,7 @@ export function IssueEnvironmentFilter({
   value,
   onChange,
 }: {
-  readonly values: ReadonlyArray<string>
+  readonly values: readonly string[]
   readonly value: string | undefined
   readonly onChange: (value: string | undefined) => void
 }) {
@@ -67,33 +67,32 @@ export function IssueEnvironmentFilter({
                   data-slot="issue-filter-reset"
                   variant="ghost"
                   size="xs"
-                  onClick={() => onChange(undefined)}
+                  onClick={() => {
+                    onChange(undefined)
+                  }}
                 >
                   {t("filters.reset")}
                 </Button>
               )
             }
           />
-          <div
-            data-slot="issue-filter-search"
-            onKeyDown={(event) => {
-              if (!["Escape", "Tab", "ArrowDown", "ArrowUp"].includes(event.key))
-                event.stopPropagation()
-            }}
-          >
-            <InputGroup>
-              <InputGroupAddon>
-                <IconSearch aria-hidden="true" size="xs" />
-              </InputGroupAddon>
-              <InputGroupInput
-                autoFocus
-                aria-label={t("filters.searchEnvironments")}
-                placeholder={t("filters.search")}
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-              />
-            </InputGroup>
-          </div>
+          <InputGroup data-slot="issue-filter-search">
+            <InputGroupAddon>
+              <IconSearch aria-hidden="true" size="xs" />
+            </InputGroupAddon>
+            <InputGroupInput
+              aria-label={t("filters.searchEnvironments")}
+              placeholder={t("filters.search")}
+              value={query}
+              onChange={(event) => {
+                setQuery(event.target.value)
+              }}
+              onKeyDown={(event) => {
+                if (!["Escape", "Tab", "ArrowDown", "ArrowUp"].includes(event.key))
+                  event.stopPropagation()
+              }}
+            />
+          </InputGroup>
           {matches.map((environment) => {
             const checked = selected.includes(environment)
             return (

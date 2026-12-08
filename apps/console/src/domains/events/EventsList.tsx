@@ -1,4 +1,5 @@
 import { useInfiniteQuery } from "@tanstack/react-query"
+import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 import { Button } from "@watchpost/ui"
 import { QueryState } from "#/shared/query/QueryState.tsx"
@@ -16,7 +17,9 @@ export function EventsList({
 }) {
   const { t } = useTranslation("events")
   const { t: tc } = useTranslation("common")
-  const query = useInfiniteQuery(eventsQueryOptions(userId, projectId, filters))
+  const query = useInfiniteQuery(
+    eventsQueryOptions(Option.fromUndefinedOr(userId), projectId, filters),
+  )
   const events = query.data ?? []
   const retry = () => {
     void query.refetch()

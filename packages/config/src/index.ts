@@ -4,17 +4,11 @@ import { secret } from "./secret.ts"
 
 export { secret } from "./secret.ts"
 
-export const databaseUrl: Effect.Effect<
-  Redacted.Redacted<string>,
-  Config.ConfigError,
-  FileSystem
-> = secret("DATABASE_URL")
+export const databaseUrl: Effect.Effect<Redacted.Redacted, Config.ConfigError, FileSystem> =
+  secret("DATABASE_URL")
 
-export const authSecret: Effect.Effect<
-  Redacted.Redacted<string>,
-  Config.ConfigError,
-  FileSystem
-> = secret("AUTH_SECRET")
+export const authSecret: Effect.Effect<Redacted.Redacted, Config.ConfigError, FileSystem> =
+  secret("AUTH_SECRET")
 
 export const authBaseUrl = Config.String("AUTH_BASE_URL").pipe(
   Config.withDefault("http://localhost:4401"),
@@ -31,17 +25,20 @@ export const authTrustedOrigins = Config.String("AUTH_TRUSTED_ORIGINS").pipe(
 
 type SocialProviderConfig = {
   readonly clientId: string
-  readonly clientSecret: Redacted.Redacted<string>
+  readonly clientSecret: Redacted.Redacted
 }
 
 const socialProvider = (
   clientIdName: string,
   clientSecretName: string,
 ): Effect.Effect<Option.Option<SocialProviderConfig>, Config.ConfigError, FileSystem> =>
-  Effect.all({
-    clientId: Config.String(clientIdName).pipe(Config.option),
-    clientSecret: Effect.option(secret(clientSecretName)),
-  }).pipe(
+  Effect.all(
+    {
+      clientId: Config.String(clientIdName).pipe(Config.option),
+      clientSecret: Effect.option(secret(clientSecretName)),
+    },
+    { concurrency: 1 },
+  ).pipe(
     Effect.map(({ clientId, clientSecret }) =>
       Option.all([clientId, clientSecret]).pipe(
         Option.map(([id, value]) => ({ clientId: id, clientSecret: value })),
@@ -49,14 +46,19 @@ const socialProvider = (
     ),
   )
 
-export const authSocialProviders = Effect.all({
-  google: socialProvider("AUTH_GOOGLE_CLIENT_ID", "AUTH_GOOGLE_CLIENT_SECRET"),
-  github: socialProvider("AUTH_GITHUB_CLIENT_ID", "AUTH_GITHUB_CLIENT_SECRET"),
-}).pipe(
-  Effect.map(({ google, github }) => ({
-    ...(Option.isSome(google) ? { google: google.value } : {}),
-    ...(Option.isSome(github) ? { github: github.value } : {}),
-  })),
+export const authSocialProviders = Effect.all(
+  {
+    google: socialProvider("AUTH_GOOGLE_CLIENT_ID", "AUTH_GOOGLE_CLIENT_SECRET"),
+    github: socialProvider("AUTH_GITHUB_CLIENT_ID", "AUTH_GITHUB_CLIENT_SECRET"),
+  },
+  { concurrency: 1 },
+).pipe(
+  Effect.map(({ google, github }) =>
+    Object.assign(
+      Option.isSome(google) ? { google: google.value } : {},
+      Option.isSome(github) ? { github: github.value } : {},
+    ),
+  ),
 )
 
 export const logLevel = Config.LogLevel("LOG_LEVEL").pipe(Config.withDefault("Info"))
