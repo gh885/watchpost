@@ -8,12 +8,12 @@
   box-shadow: var(--shadow-popup);
   color: var(--color-foreground);
   font-size: var(--font-size-body);
-  padding: 4px;
+  padding: var(--space-xs);
 }
 
 [data-slot="tooltip-content"],
 [data-slot="issue-preview"] {
-  padding: 8px 12px;
+  padding: var(--space-md) var(--space-lg);
   font-size: var(--font-size-body);
   line-height: var(--line-height-comfortable);
   max-width: min(500px, calc(100vw - 32px));
@@ -35,7 +35,7 @@
 
 [data-slot="select-label"] {
   height: 24px;
-  padding: 0 8px;
+  padding: 0 var(--space-md);
   font-size: var(--font-size-caption);
   font-weight: var(--font-weight-medium);
   color: var(--color-muted-foreground);
@@ -44,9 +44,9 @@
 [data-slot="select-item"] {
   height: 32px;
   min-height: 32px;
-  gap: 6px;
+  gap: var(--space-sm);
   border-radius: var(--radius-md);
-  padding: 0 32px 0 8px;
+  padding: 0 var(--space-3xl) 0 var(--space-md);
   background-color: transparent;
   color: var(--color-foreground);
   font-size: var(--font-size-body);
@@ -76,7 +76,7 @@
 
 [data-slot="combobox-label"] {
   height: 24px;
-  padding: 0 8px;
+  padding: 0 var(--space-md);
   font-size: var(--font-size-caption);
   font-weight: var(--font-weight-medium);
   color: var(--color-muted-foreground);
@@ -84,9 +84,9 @@
 
 [data-slot="combobox-item"] {
   min-height: 32px;
-  gap: 6px;
+  gap: var(--space-sm);
   border-radius: var(--radius-md);
-  padding: 0 32px 0 8px;
+  padding: 0 var(--space-3xl) 0 var(--space-md);
   background-color: transparent;
   color: var(--color-foreground);
   font-size: var(--font-size-body);
@@ -103,7 +103,7 @@
 }
 
 [data-slot="combobox-empty"] {
-  padding: 16px;
+  padding: var(--space-xl);
   color: var(--color-muted-foreground);
   font-size: var(--font-size-caption);
 }

@@ -1,7 +1,7 @@
 [data-slot="calendar"] {
   --cell-size: 32px;
   background: transparent;
-  padding: 8px;
+  padding: var(--space-md);
   color: var(--color-foreground);
   font-size: var(--font-size-caption);
 

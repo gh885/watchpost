@@ -72,8 +72,8 @@
   }
 
   &:not([data-orientation="vertical"]) > :nth-last-child(1 of [data-slot="button"]) {
-    border-start-end-radius: var(--button-group-radius) !important;
-    border-end-end-radius: var(--button-group-radius) !important;
+    border-start-end-radius: var(--button-group-radius);
+    border-end-end-radius: var(--button-group-radius);
   }
 
   & > [data-slot="button"]:is(:focus-visible, [data-popup-open]) {

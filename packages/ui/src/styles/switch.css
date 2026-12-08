@@ -1,0 +1,25 @@
+[data-slot="switch"] {
+  width: 36px;
+  height: 20px;
+  border: 1px solid var(--color-embossed-neutral-chonk);
+  background-color: var(--color-debossed-neutral);
+  box-shadow: var(--shadow-debossed);
+}
+
+[data-slot="switch"][data-checked] {
+  border-color: var(--color-embossed-accent-chonk);
+  background-color: var(--color-embossed-accent);
+  box-shadow: none;
+}
+
+[data-slot="switch-thumb"] {
+  width: 16px;
+  height: 16px;
+  border: 1px solid var(--color-embossed-neutral-chonk);
+  background-color: var(--color-embossed-neutral);
+  box-shadow: 0 1px 0 0 var(--color-embossed-neutral-chonk);
+}
+
+[data-slot="switch"][data-checked] [data-slot="switch-thumb"] {
+  transform: translateX(16px);
+}

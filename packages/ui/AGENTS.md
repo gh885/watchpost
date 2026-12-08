@@ -1,6 +1,6 @@
 # UI
 
-- shadcn 生成组件不手改结构；皮肤放 `src/styles`，`src/index.css` 只编排导入。皮肤保持未分层，优先于工具类；尺寸与形状用 size/variant，调用方 className 仅安排布局、排版与颜色。修改原规则，不叠加覆盖补丁。
+- shadcn 生成组件不手改结构；皮肤按组件放 `src/styles/<组件>.css`（一组件一文件，业务域皮肤不进本包），`src/index.css` 只编排导入。皮肤保持未分层，优先于工具类，只引用 `theme.css` 的语义变量；TSX 与应用层禁止直引 `--scraps-*`，原始色值只许在 `tokens.css`，`!important` 仅限 `base.css` 的 reduced-motion 例外。尺寸与形状用 size/variant，调用方 className 仅安排布局、排版与颜色。修改原规则，不叠加覆盖补丁。
 - `src/components/ui` 只放 shadcn 生成组件；非官方手写组件按职责放 `src/components/<职责>`（如 `form/`、`data-table/`），内部引用 ui 原语。
 - DataTable 基于 TanStack Table v9 共享 features（`dataTableFeatures`），列定义用 `createDataTableColumnHelper`；字符串表头自动渲染排序按钮（表头函数渲染交给 `DataTableColumnHeader`），对齐走列 `meta`；服务端排序/过滤/分页用 `manual*` 加受控状态，文案由调用方传入。
 - SearchBar 是通用 token 化查询框（壳用已装的 shadcn InputGroup，建议面板自绘 listbox），解析/序列化在 `components/search/query.ts`；filterKeys 与文案由调用方供给，组件不做业务校验；token 的值可独立编辑，filter key 可提供 `=` / `!=` 运算符切换；输入框为空时展开整行筛选浏览器（分区标签、类型列、悬停详情与底部动作），开始输入则退回紧凑建议列表；最近搜索由调用方存储，经 `recentQueries` 传入，组件通过 `onSubmitQuery` 回报已提交的查询；值建议可经 `getValues` 异步拉取，组件负责防抖与缓存，静态 `values` 与异步二选一以便校验口径一致。

@@ -8,16 +8,16 @@ const buttonVariants = cva(
     variants: {
       variant: {
         default:
-          "[--btn-surface:var(--scraps-interactive-chonky-embossed-accent-background)] [--btn-chonk:var(--scraps-interactive-chonky-embossed-accent-chonk)] text-[var(--scraps-interactive-chonky-embossed-accent-content)]",
+          "[--btn-surface:var(--color-embossed-accent)] [--btn-chonk:var(--color-embossed-accent-chonk)] text-primary-foreground",
         secondary:
-          "[--btn-surface:var(--scraps-interactive-chonky-embossed-neutral-background)] [--btn-chonk:var(--scraps-interactive-chonky-embossed-neutral-chonk)] text-[var(--scraps-interactive-chonky-embossed-neutral-content-primary)]",
+          "[--btn-surface:var(--color-embossed-neutral)] [--btn-chonk:var(--color-embossed-neutral-chonk)] text-foreground",
         outline:
-          "[--btn-surface:var(--scraps-interactive-chonky-embossed-neutral-background)] [--btn-chonk:var(--scraps-interactive-chonky-embossed-neutral-chonk)] text-[var(--scraps-interactive-chonky-embossed-neutral-content-primary)]",
+          "[--btn-surface:var(--color-embossed-neutral)] [--btn-chonk:var(--color-embossed-neutral-chonk)] text-foreground",
         ghost:
-          "text-[var(--scraps-content-secondary)] hover:text-[var(--scraps-content-primary)] aria-expanded:text-[var(--scraps-content-primary)]",
+          "text-muted-foreground hover:text-foreground aria-expanded:text-foreground",
         destructive:
-          "[--btn-surface:var(--scraps-interactive-chonky-embossed-danger-background)] [--btn-chonk:var(--scraps-interactive-chonky-embossed-danger-chonk)] text-[var(--scraps-interactive-chonky-embossed-danger-content)]",
-        link: "px-0 text-[var(--scraps-interactive-link-accent-rest)] underline-offset-2 hover:underline",
+          "[--btn-surface:var(--color-embossed-danger)] [--btn-chonk:var(--color-embossed-danger-chonk)] text-destructive-foreground",
+        link: "px-0 text-link underline-offset-2 hover:underline",
       },
       size: {
         default: "h-8 gap-1.5 rounded-md px-3 [--btn-lift:2px]",

@@ -194,7 +194,7 @@
   display: flex;
   min-width: 0;
   flex-direction: column;
-  padding: 24px;
+  padding: var(--space-2xl);
 }
 
 .auth-page-header {
@@ -206,7 +206,7 @@
 .auth-page-brand {
   display: inline-flex;
   align-items: center;
-  gap: 8px;
+  gap: var(--space-md);
   font-size: 12px;
   font-weight: 600;
   letter-spacing: 0.16em;
@@ -239,7 +239,7 @@
   width: 100%;
   max-width: 360px;
   flex-direction: column;
-  gap: 24px;
+  gap: var(--space-2xl);
   align-self: flex-start;
 }
 
@@ -247,10 +247,10 @@
   display: flex;
   flex: none;
   align-items: center;
-  gap: 12px;
-  padding: 12px 16px;
+  gap: var(--space-lg);
+  padding: var(--space-lg) var(--space-xl);
   border: 1px solid var(--auth-border);
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   color: var(--auth-content-muted);
   font-size: 13px;
 }
@@ -280,23 +280,23 @@
 .auth-form {
   display: flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--space-md);
 }
 
 .auth-form [data-slot="input-group"],
 .auth-form input:not([data-slot="input-group-control"]) {
   height: 36px;
-  border-radius: 8px;
+  border-radius: var(--radius-lg);
   border-color: var(--auth-border);
   background: var(--auth-surface);
-  padding: 0 16px;
+  padding: 0 var(--space-xl);
 }
 
 .auth-form-actions {
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding-top: 8px;
+  padding-top: var(--space-md);
 }
 
 .auth-form-actions button {
@@ -306,7 +306,7 @@
 
 @media (prefers-reduced-motion: reduce) {
   .auth-page-art-layer {
-    animation: none !important;
+    animation: none;
     opacity: 1;
     transform: none;
   }
@@ -314,13 +314,13 @@
   .auth-page-art-drift,
   .auth-page-art-sprite,
   .auth-page-stars {
-    animation: none !important;
+    animation: none;
     color: var(--color-on-vibrant-light);
   }
 
   .auth-page-critter,
   .auth-submit {
-    animation: none !important;
+    animation: none;
   }
 
   .auth-page-star {
@@ -348,6 +348,6 @@
   }
 
   .auth-page-main {
-    padding: 32px;
+    padding: var(--space-3xl);
   }
 }

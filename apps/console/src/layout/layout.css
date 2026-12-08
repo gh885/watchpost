@@ -34,7 +34,7 @@
 
 .console-rail-link {
   height: 61px;
-  padding: 4px 4px 8px;
+  padding: var(--space-xs) var(--space-xs) var(--space-md);
 }
 
 .console-rail-label {
@@ -116,14 +116,14 @@
   flex-direction: row;
   align-items: center;
   justify-content: space-between;
-  gap: 8px;
+  gap: var(--space-md);
   border-bottom: 1px solid var(--color-border);
-  padding: 0 4px 0 12px;
+  padding: 0 var(--space-xs) 0 var(--space-lg);
 }
 
 .console-issue-navigation,
 .console-section-menu {
-  padding: 8px 4px;
+  padding: var(--space-md) var(--space-xs);
 }
 
 .console-navigation-divider {
@@ -147,7 +147,7 @@
 
 .console-secondary-leading svg {
   padding: 3px;
-  border-radius: 4px;
+  border-radius: var(--radius-xs);
   background: var(--color-success-muted);
   color: var(--color-success);
 }
@@ -197,7 +197,7 @@
 
 .console-mobile-header {
   height: var(--console-header-height);
-  padding: 0 12px;
+  padding: 0 var(--space-lg);
 }
 
 .console-mobile-tools {
@@ -225,14 +225,14 @@
 }
 
 .console-page-header {
-  padding-right: 12px;
-  padding-left: 12px;
+  padding-right: var(--space-lg);
+  padding-left: var(--space-lg);
 }
 
 @container console-pane (min-width: 1024px) {
   .console-page-header {
-    padding-right: 16px;
-    padding-left: 16px;
+    padding-right: var(--space-xl);
+    padding-left: var(--space-xl);
   }
 }
 

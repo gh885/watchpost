@@ -1,0 +1,16 @@
+[data-slot="empty"] {
+  min-height: 200px;
+  border: 0;
+  padding: var(--space-3xl) var(--space-xl);
+  color: var(--color-muted-foreground);
+}
+
+[data-slot="empty-title"] {
+  color: var(--color-foreground);
+  font-size: var(--font-size-title);
+}
+
+[data-slot="empty-description"] {
+  font-size: var(--font-size-caption);
+  color: var(--color-muted-foreground);
+}
