@@ -6,8 +6,8 @@ import {
   RequestTooLarge,
   ServiceUnavailable,
   Unauthenticated,
-} from "@watchpost/api"
-import { ProjectIdSchema } from "@watchpost/interfaces"
+} from "@watchpost/contract"
+import { ProjectIdSchema } from "@watchpost/projects/model"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 

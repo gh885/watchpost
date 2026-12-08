@@ -1,4 +1,4 @@
-import { ProjectIdSchema } from "@watchpost/interfaces"
+import { ProjectIdSchema } from "../model.ts"
 import { Db } from "@watchpost/postgres"
 import { and, eq } from "drizzle-orm"
 import { Effect, Layer, Option, Schema } from "effect"

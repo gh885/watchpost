@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
-import { Badge, Button, Card, CardContent, CardHeader, CardTitle } from "@watchpost/ui"
+import { Badge, Button, Card, CardContent, CardHeader, CardTitle } from "@/index.ts"
 import { Option } from "effect"
 import { JsonCodeBlock } from "#/shared/ui/JsonCodeBlock.tsx"
 import { EventsList } from "#/domains/events/EventsList.tsx"

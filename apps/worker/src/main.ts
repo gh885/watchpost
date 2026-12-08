@@ -1,13 +1,13 @@
 import { ConfigProvider, Effect, Layer, References } from "effect"
 import { Digest } from "effect/crypto"
 import { NodeFileSystem, NodeRuntime } from "@effect/platform-node"
-import { EventManager } from "@watchpost/event-manager"
 import { postgres as eventStore } from "@watchpost/eventstore"
-import { postgres as ingest } from "@watchpost/ingest/postgres"
+import { postgres as ingest } from "@watchpost/inbox/postgres"
 import { postgres as issues } from "@watchpost/issues"
 import { live as postgres } from "@watchpost/postgres"
 import { workerConfig } from "./config.ts"
 import { consumer } from "./consumer.ts"
+import { EventManager } from "./event_manager.ts"
 
 const program = Effect.gen(function* () {
   const config = yield* workerConfig

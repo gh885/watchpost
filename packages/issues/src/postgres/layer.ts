@@ -1,11 +1,11 @@
 import { Db } from "@watchpost/postgres"
 import { Effect, Layer } from "effect"
 import { IssueStore } from "../issue-store.ts"
+import { listIssues } from "./list-query.ts"
 import {
   createSavedView,
   deleteSavedView,
   getIssue,
-  listIssues,
   listSavedViews,
   listTagValues,
   recordIssue,

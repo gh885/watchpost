@@ -1,7 +1,7 @@
 import { useCallback, useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import { Button, ButtonGroup, SearchBar } from "@watchpost/ui"
+import { Button, ButtonGroup, SearchBar } from "@/index.ts"
 import { toast } from "sonner"
 
 import type { OrganizationMember } from "#/domains/organizations/queries.ts"

@@ -1,6 +1,6 @@
-import { InvalidRequest } from "@watchpost/api"
+import { InvalidRequest } from "@watchpost/contract"
 import { decodeEvent, type Envelope, type PayloadErrorCode } from "@watchpost/envelope"
-import type { Event } from "@watchpost/interfaces"
+import type { Event } from "@watchpost/events/interfaces"
 import { Effect, type Option } from "effect"
 import type { SecureRandom } from "effect/crypto"
 

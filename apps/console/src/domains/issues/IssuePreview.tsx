@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query"
 import { Option } from "effect"
 import { useTranslation } from "react-i18next"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@watchpost/ui"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/index.ts"
 import { eventQueryOptions, eventsQueryOptions } from "#/domains/events/queries.ts"
 import type { Issue } from "#/shared/api/client.ts"
 

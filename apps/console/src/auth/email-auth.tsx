@@ -1,13 +1,13 @@
 import { IconArrow } from "@sentry/icons/arrow"
 import { IconGithub } from "@sentry/icons/github"
 import { IconGoogle } from "@sentry/icons/google"
-import { SOCIAL_PROVIDER_VALUES, type SocialProvider } from "@watchpost/interfaces"
+import { SOCIAL_PROVIDER_VALUES, type SocialProvider } from "@watchpost/identity/provider"
 import { useNavigate } from "@tanstack/react-router"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 
-import { Alert, AlertDescription, Button, useAppForm } from "@watchpost/ui"
+import { Alert, AlertDescription, Button, useAppForm } from "@/index.ts"
 
 import { authClient } from "#/auth/client.ts"
 import { useSocialProviders } from "#/auth/providers.ts"

@@ -8,19 +8,18 @@
     "./projection": "./src/eventstore.ts"
   },
   "scripts": {
-    "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate"
+    "db:generate": "drizzle-kit generate"
   },
   "dependencies": {
-    "@watchpost/config": "workspace:*",
-    "@watchpost/grouping": "workspace:*",
-    "@watchpost/interfaces": "workspace:*",
+    "@watchpost/events": "workspace:*",
+    "@watchpost/issues": "workspace:*",
+    "@watchpost/model": "workspace:*",
     "@watchpost/postgres": "workspace:*",
+    "@watchpost/projects": "workspace:*",
     "drizzle-orm": "catalog:",
     "effect": "catalog:"
   },
   "devDependencies": {
-    "drizzle-kit": "catalog:",
     "typescript": "catalog:",
     "vite-plus": "catalog:"
   }

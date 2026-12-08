@@ -1,4 +1,4 @@
-import { api } from "@watchpost/api"
+import { api } from "@watchpost/contract"
 import { Effect } from "effect"
 import { FetchHttpClient } from "effect/http"
 import { HttpApiClient } from "effect/http-api"

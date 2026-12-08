@@ -5,7 +5,7 @@ import {
   CodeBlockCopyButton,
   CodeBlockLine,
   useHighlightedCode,
-} from "@watchpost/ui"
+} from "@/index.ts"
 
 export function JsonCodeBlock({
   code,

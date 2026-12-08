@@ -1,6 +1,6 @@
 import { betterAuth, type BetterAuthOptions, type DBAdapter } from "better-auth"
 import { organization } from "better-auth/plugins"
-import { SOCIAL_PROVIDER_VALUES, type SocialProvider } from "@watchpost/interfaces"
+import { SOCIAL_PROVIDER_VALUES, type SocialProvider } from "./provider.ts"
 import { Option, Redacted } from "effect"
 import { orgAccess, orgRoles } from "./access.ts"
 

@@ -1,6 +1,6 @@
 import { Bar, BarChart, ReferenceLine, XAxis, YAxis } from "recharts"
 import { useTranslation } from "react-i18next"
-import { ChartContainer, ChartTooltip } from "@watchpost/ui"
+import { ChartContainer, ChartTooltip } from "@/index.ts"
 
 type TrendPoint = {
   readonly index: number

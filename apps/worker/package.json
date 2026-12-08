@@ -3,6 +3,9 @@
   "version": "0.0.0",
   "private": true,
   "type": "module",
+  "exports": {
+    "./event-manager": "./src/event_manager.ts"
+  },
   "scripts": {
     "dev": "node --watch --env-file-if-exists=../../.env src/main.ts",
     "start": "node --env-file-if-exists=../../.env src/main.ts"
@@ -10,11 +13,11 @@
   "dependencies": {
     "@effect/platform-node": "catalog:",
     "@watchpost/config": "workspace:*",
-    "@watchpost/event-manager": "workspace:*",
+    "@watchpost/events": "workspace:*",
     "@watchpost/eventstore": "workspace:*",
-    "@watchpost/ingest": "workspace:*",
-    "@watchpost/interfaces": "workspace:*",
+    "@watchpost/inbox": "workspace:*",
     "@watchpost/issues": "workspace:*",
+    "@watchpost/model": "workspace:*",
     "@watchpost/postgres": "workspace:*",
     "effect": "catalog:"
   },

@@ -8,17 +8,17 @@ export default defineConfig({
   fmt: {
     semi: false,
     ignorePatterns: [
-      "packages/ui/storybook-static/**",
-      "packages/ui/src/components/ui/**",
-      "!packages/ui/src/components/ui/*.stories.tsx",
+      "apps/console/storybook-static/**",
+      "apps/console/src/ui/components/ui/**",
+      "!apps/console/src/ui/components/ui/*.stories.tsx",
       "apps/console/src/routeTree.gen.ts",
     ],
   },
   lint: {
     ignorePatterns: [
-      "packages/ui/storybook-static/**",
-      "packages/ui/src/components/ui/**",
-      "!packages/ui/src/components/ui/*.stories.tsx",
+      "apps/console/storybook-static/**",
+      "apps/console/src/ui/components/ui/**",
+      "!apps/console/src/ui/components/ui/*.stories.tsx",
       "apps/console/src/routeTree.gen.ts",
     ],
     extends: [correctness, antipattern, strict],
@@ -122,13 +122,33 @@ export default defineConfig({
           allow: ["layout", "typography"],
           contracts: [
             { pattern: "^CardContent$", allow: ["layout", "typography", "color", "spacing"] },
+            { pattern: "^CardTitle$", allow: ["layout", "typography", "gap-*"] },
+            { pattern: "^SidebarProvider$", allow: ["console-shell"] },
+            { pattern: "^Sidebar$", allow: ["console-secondary"] },
+            { pattern: "^SidebarHeader$", allow: ["console-secondary-header"] },
+            { pattern: "^SidebarMenu$", allow: ["console-section-menu"] },
+            { pattern: "^CollapsibleTrigger$", allow: ["console-navigation-group"] },
+            {
+              pattern: "^Button$",
+              allow: [
+                "console-sort-trigger",
+                "console-environment-filter",
+                "console-project-filter",
+                "console-range-filter",
+                "console-save-view",
+              ],
+            },
+            { pattern: "^ButtonGroup$", allow: ["console-feed-filters"] },
+            { pattern: "^TableHead$", allow: ["console-select-column", "layout", "typography"] },
+            { pattern: "^TableCell$", allow: ["console-select-column", "layout", "typography"] },
+            { pattern: "^DropdownMenuContent$", allow: ["console-navigation-menu"] },
           ],
         },
       ],
     },
     overrides: [
       {
-        files: ["apps/console/**", "packages/ui/**"],
+        files: ["apps/console/**", "apps/console/src/ui/**"],
         rules: {
           "react-hooks/rules-of-hooks": "error",
           "react-hooks/exhaustive-deps": "error",
@@ -142,18 +162,18 @@ export default defineConfig({
       {
         files: [
           "apps/api/**",
+          "apps/demo/**",
+          "apps/ops/**",
           "apps/relay/**",
           "apps/worker/**",
-          "packages/api/**",
+          "packages/contract/**",
           "packages/config/**",
           "packages/envelope/**",
-          "packages/event-manager/**",
           "packages/eventstore/**",
-          "packages/eventtypes/**",
-          "packages/grouping/**",
+          "packages/events/**",
           "packages/identity/**",
-          "packages/ingest/**",
-          "packages/interfaces/**",
+          "packages/inbox/**",
+          "packages/model/**",
           "packages/issues/**",
           "packages/postgres/**",
           "packages/projects/**",
@@ -171,18 +191,13 @@ export default defineConfig({
         },
       },
       {
-        files: ["packages/api/src/problem.ts"],
+        files: ["packages/contract/src/problem.ts"],
         rules: {
           "typescript/no-unsafe-type-assertion": "off",
         },
       },
       {
-        files: [
-          "packages/identity/src/provision.ts",
-          "packages/identity/src/token-cli.ts",
-          "packages/projects/src/configure.ts",
-          "packages/projects/src/provision.ts",
-        ],
+        files: ["apps/ops/**"],
         rules: {
           "effecttsgo/strict-effect-provide": "off",
         },
@@ -197,6 +212,7 @@ export default defineConfig({
         files: ["scripts/**"],
         rules: {
           "no-console": "off",
+          "effecttsgo/strict-effect-provide": "off",
         },
       },
     ],

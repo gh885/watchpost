@@ -1,10 +1,26 @@
-import { EventManager } from "@watchpost/event-manager"
-import { IngestQueue, type Delivery } from "@watchpost/ingest"
-import { FailureCodeSchema, FailureSchema, type Failure, isTransient } from "@watchpost/interfaces"
+import { IngestQueue, type Delivery } from "@watchpost/inbox"
+import { FailureCodeSchema, FailureSchema, type Failure, type FailureCode } from "@watchpost/model"
 import { Cause, Duration, Effect, Layer, Metric, Option, Schedule, Schema } from "effect"
+import { EventManager } from "./event_manager.ts"
 
 const taggedFailureShape = Schema.Struct({ _tag: FailureCodeSchema })
 const DEFECT_FAILURE: Failure = { code: "Defect" }
+
+const RETRYABLE = {
+  Unauthenticated: false,
+  Denied: false,
+  Invalid: false,
+  TooLarge: false,
+  NotFound: false,
+  Corrupt: false,
+  Unavailable: true,
+  LeaseLost: true,
+  SqlError: true,
+  TimeoutError: true,
+  Defect: false,
+} as const satisfies Record<FailureCode, boolean>
+
+const retryable = (code: FailureCode): boolean => RETRYABLE[code]
 
 const failureOf = (error: unknown): Failure => {
   const failure = Schema.decodeUnknownOption(FailureSchema)(error)
@@ -64,17 +80,17 @@ export const consumer = (options: {
                   onNone: () => DEFECT_FAILURE,
                   onSome: failureOf,
                 })
-                const retryable = isTransient(failure.code)
+                const transient = retryable(failure.code)
                 yield* Effect.logError(
                   "事件处理失败",
                   { deliveryId: delivery.id, attempts: delivery.attempts, failure },
                   cause,
                 )
-                yield* Metric.update(outcomes, retryable ? "retry" : "failed")
+                yield* Metric.update(outcomes, transient ? "retry" : "failed")
                 yield* queue.fail(delivery, {
                   failure,
                   retryAfter:
-                    !retryable || delivery.attempts >= options.maxAttempts
+                    !transient || delivery.attempts >= options.maxAttempts
                       ? Option.none()
                       : Option.some(
                           Math.min(options.retryBackoffCapSeconds, 2 ** delivery.attempts),

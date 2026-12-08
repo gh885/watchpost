@@ -1,4 +1,4 @@
-import type { Message } from "@watchpost/interfaces"
+import type { Message } from "@watchpost/events/interfaces"
 import { Option, Schema } from "effect"
 import { discardInvalid } from "../field.ts"
 

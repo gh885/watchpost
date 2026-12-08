@@ -1,16 +1,7 @@
-import {
-  AUTH_SCOPE_VALUES,
-  AuthScopeSchema,
-  type AuthScope,
-  FAILURE_FIELDS,
-  type FailureCode,
-  ProjectIdSchema,
-  READ_SCOPE_VALUES,
-} from "@watchpost/interfaces"
+import { AuthScopeSchema } from "./scope.ts"
+import { FAILURE_FIELDS, type FailureCode } from "@watchpost/model"
+import { ProjectIdSchema } from "@watchpost/projects/model"
 import { Context, type Effect, Schema } from "effect"
-
-export { AUTH_SCOPE_VALUES, AuthScopeSchema, READ_SCOPE_VALUES }
-export type { AuthScope }
 
 const TokenSubjectSchema = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("user"), userId: Schema.String }),

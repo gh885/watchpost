@@ -15,7 +15,7 @@ import {
   FieldGroup,
   FieldLabel,
   Input,
-} from "@watchpost/ui"
+} from "@/index.ts"
 
 import { PageHeader } from "#/layout/PageHeader.tsx"
 import { API_BASE_URL } from "#/shared/lib/env.ts"

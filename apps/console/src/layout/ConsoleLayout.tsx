@@ -3,7 +3,7 @@ import { useNavigate, useRouterState } from "@tanstack/react-router"
 import { type CSSProperties, type ReactNode, useEffect } from "react"
 import { useTranslation } from "react-i18next"
 
-import { Button, SidebarProvider, Spinner, useSidebar } from "@watchpost/ui"
+import { Button, SidebarProvider, Spinner, useSidebar } from "@/index.ts"
 
 import { authClient } from "#/auth/client.ts"
 import { useOrganizations } from "#/domains/organizations/queries.ts"
@@ -45,11 +45,7 @@ export function ConsoleLayout({ children }: { readonly children: ReactNode }) {
   }
 
   return (
-    <SidebarProvider
-      mobileBreakpoint={992}
-      className="console-shell flex min-h-0 h-dvh overflow-hidden bg-background"
-      style={SIDEBAR_STYLE}
-    >
+    <SidebarProvider mobileBreakpoint={992} className="console-shell" style={SIDEBAR_STYLE}>
       <a
         className="console-skip-link top-2 left-2 rounded-md fixed py-2 px-4 border bg-background text-foreground"
         href="#main"

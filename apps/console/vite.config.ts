@@ -9,7 +9,7 @@ export default defineConfig({
   resolve: {
     alias: {
       "#": resolve(import.meta.dirname, "./src"),
-      "@": resolve(import.meta.dirname, "../../packages/ui/src"),
+      "@": resolve(import.meta.dirname, "./src/ui"),
     },
   },
 })

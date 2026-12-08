@@ -1,4 +1,5 @@
-import { EventIdSchema, type Event } from "@watchpost/interfaces"
+import { type Event, EventIdSchema } from "@watchpost/events/interfaces"
+
 import { DateTime, Effect, Option, Schema } from "effect"
 import { SecureRandom } from "effect/crypto"
 import { decodePayload, PayloadErrorSchema } from "./payload.ts"

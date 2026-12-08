@@ -1,6 +1,6 @@
 import { createFileRoute } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
-import { Empty, EmptyHeader, EmptyTitle, EmptyDescription } from "@watchpost/ui"
+import { Empty, EmptyHeader, EmptyTitle, EmptyDescription } from "@/index.ts"
 import { PageHeader } from "#/layout/PageHeader.tsx"
 
 export const Route = createFileRoute("/monitors")({ component: MonitorsPage })

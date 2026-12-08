@@ -1,4 +1,4 @@
-import { InvalidRequest, RequestTooLarge } from "@watchpost/api"
+import { InvalidRequest, RequestTooLarge } from "@watchpost/contract"
 import { parseEnvelope, type Envelope, type ParseErrorCode } from "@watchpost/envelope"
 import { Effect, Option, Result } from "effect"
 import type { HttpServerError, HttpServerRequest } from "effect/http"

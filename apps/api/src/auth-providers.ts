@@ -1,4 +1,4 @@
-import type { SocialProvider } from "@watchpost/interfaces"
+import type { SocialProvider } from "@watchpost/identity"
 import { Context, Effect, Layer } from "effect"
 
 class AuthProviders extends Context.Service<AuthProviders, readonly SocialProvider[]>()(

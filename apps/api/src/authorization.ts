@@ -6,14 +6,15 @@ import {
   Forbidden,
   Unauthenticated,
   asProblems,
-} from "@watchpost/api"
-import { ProjectIdSchema, type AuthScope } from "@watchpost/interfaces"
+  ProjectIdSchema,
+} from "@watchpost/contract"
 import {
   Identity,
   MembershipStore,
   TokenStore,
   orgRoles,
-  type OrgRoleSchema,
+  type AuthScope,
+  type OrgRole,
 } from "@watchpost/identity"
 import { ProjectStore, type ProjectDescriptor } from "@watchpost/projects"
 import { Effect, Layer, Option, Schema } from "effect"
@@ -21,7 +22,7 @@ import { HttpRouter, HttpServerRequest } from "effect/http"
 
 const BEARER = /^Bearer (.+)$/iu
 
-const roleScopes = (role: typeof OrgRoleSchema.Type): readonly AuthScope[] => {
+const roleScopes = (role: OrgRole): readonly AuthScope[] => {
   if (role === "billing") return []
   const issuePermissions = orgRoles[role].statements.issue
   return [

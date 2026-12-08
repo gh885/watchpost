@@ -11,7 +11,7 @@ import {
   DialogHeader,
   DialogTitle,
   useAppForm,
-} from "@watchpost/ui"
+} from "@/index.ts"
 
 import { useCreateSavedView, useUpdateSavedView } from "./queries.ts"
 import type { SavedIssueView } from "#/shared/api/client.ts"

@@ -10,7 +10,9 @@
     "noUnusedLocals": true,
     "noUnusedParameters": true,
     "paths": {
-      "#/*": ["./src/*"]
+      "#/*": ["./src/*"],
+      "@/*": ["./src/ui/*"],
+      "@/index.ts": ["./src/ui/index.ts"]
     }
   },
   "include": ["src", "vite.config.ts"]

@@ -1,0 +1,19 @@
+import { loadEnvFile, secretValue } from "@watchpost/config/tooling"
+import { defineConfig } from "drizzle-kit"
+import { join } from "node:path"
+
+loadEnvFile(join(import.meta.dirname, ".env"))
+
+export default defineConfig({
+  dialect: "postgresql",
+  schema: [
+    "./packages/identity/src/postgres/schema.ts",
+    "./packages/projects/src/postgres/schema.ts",
+    "./packages/eventstore/src/postgres/schema.ts",
+    "./packages/issues/src/postgres/schema.ts",
+    "./packages/inbox/src/postgres/schema.ts",
+  ],
+  out: "./drizzle",
+  migrations: { table: "__drizzle_migrations" },
+  dbCredentials: { url: secretValue("DATABASE_URL") },
+})

@@ -16,7 +16,7 @@ import {
   CardContent,
   CardHeader,
   CardTitle,
-} from "@watchpost/ui"
+} from "@/index.ts"
 
 import { QueryState } from "#/shared/query/QueryState.tsx"
 import type { SavedIssueView } from "#/shared/api/client.ts"

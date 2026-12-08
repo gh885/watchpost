@@ -1,14 +1,19 @@
-@import "@watchpost/ui/styles.css";
+@import "./ui/index.css";
 @import "./domains/issues/issue-table.css";
 @import "./domains/issues/issue-filters.css";
 @import "./layout/layout.css";
 @import "./domains/issues/issues.css";
 @import "./auth/auth.css";
-@source "../../../packages/ui/src";
+@source "./ui";
 
 .console-shell {
   --console-rail-width: 74px;
   --console-header-height: 49px;
+  display: flex;
+  min-height: 0;
+  height: 100dvh;
+  overflow: hidden;
+  background: var(--color-background);
   font-size: 14px;
   line-height: 1.4;
 }

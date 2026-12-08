@@ -1,6 +1,8 @@
-import { EventSchema, type EventId, type ProjectEvent, type ProjectId } from "@watchpost/interfaces"
+import { EventSchema, type ProjectEvent, type EventId } from "@watchpost/events/interfaces"
+
+import { type ProjectId } from "@watchpost/projects/model"
 import type { Queryable } from "@watchpost/postgres"
-import { and, desc, eq, gte, lte, sql } from "drizzle-orm"
+import { and, desc, eq, gte, lt, sql } from "drizzle-orm"
 import { DateTime, Effect, Option, Schema } from "effect"
 import {
   DuplicateEvent,
@@ -92,7 +94,7 @@ export const listEvents = Effect.fn("eventstore.list")(function* (
         }),
         Option.match(options.end, {
           onNone: () => undefined,
-          onSome: (end) => lte(events.timestamp, new Date(end * 1000)),
+          onSome: (end) => lt(events.timestamp, new Date(end * 1000)),
         }),
         Option.match(options.cursor, {
           onNone: () => undefined,

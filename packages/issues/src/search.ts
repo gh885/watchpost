@@ -1,4 +1,5 @@
-import { LEVEL_VALUES, tokenizeSearchQuery, type Level } from "@watchpost/interfaces"
+import { LEVEL_VALUES, type Level } from "@watchpost/events/interfaces"
+import { tokenizeSearchQuery } from "@watchpost/model"
 import { Option } from "effect"
 
 import {
@@ -8,7 +9,7 @@ import {
   type IssueStatus,
 } from "./issue-store.ts"
 
-interface ParsedIssueSearch {
+export interface ParsedIssueSearch {
   readonly texts: readonly string[]
   readonly excludedTexts: readonly string[]
   readonly statuses: readonly IssueStatus[]

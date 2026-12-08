@@ -11,14 +11,7 @@ import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
 import { Option } from "effect"
 
-import {
-  Button,
-  ButtonGroup,
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
-} from "@watchpost/ui"
+import { Button, ButtonGroup, Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/index.ts"
 import { IssuesTable } from "#/domains/issues/IssuesTable.tsx"
 import { IssuesToolbar } from "#/domains/issues/IssuesToolbar.tsx"
 import { SavedIssueViews } from "#/domains/issues/SavedIssueViews.tsx"

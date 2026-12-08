@@ -1,7 +1,7 @@
 import { useInfiniteQuery } from "@tanstack/react-query"
 import { Option } from "effect"
 import { useTranslation } from "react-i18next"
-import { Button } from "@watchpost/ui"
+import { Button } from "@/index.ts"
 import { QueryState } from "#/shared/query/QueryState.tsx"
 import { EventsTable } from "./EventsTable.tsx"
 import { eventsQueryOptions, type EventFilters } from "./queries.ts"

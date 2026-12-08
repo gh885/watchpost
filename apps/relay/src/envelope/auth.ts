@@ -1,4 +1,4 @@
-import { InvalidRequest, Unauthenticated } from "@watchpost/api"
+import { InvalidRequest, Unauthenticated } from "@watchpost/contract"
 import { Effect, Option, Schema } from "effect"
 import type { HttpServerRequest } from "effect/http"
 

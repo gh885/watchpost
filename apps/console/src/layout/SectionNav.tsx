@@ -21,7 +21,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   useSidebar,
-} from "@watchpost/ui"
+} from "@/index.ts"
 
 import type { IssueFeedView, IssuesSearch } from "#/domains/issues/search.ts"
 import { authClient } from "#/auth/client.ts"
@@ -171,7 +171,7 @@ function IssueNavigation() {
       {menu(["errors", "metrics", "warnings", "feedback"])}
       <div className="console-navigation-divider m-2" />
       <Collapsible defaultOpen>
-        <CollapsibleTrigger className="console-navigation-group flex w-full h-8 items-center gap-2.5 rounded-md py-0 px-3 text-foreground font-medium text-left cursor-pointer">
+        <CollapsibleTrigger className="console-navigation-group">
           <IconChevron aria-hidden="true" direction="down" />
           <span>{t("issues.autofix")}</span>
         </CollapsibleTrigger>

@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next"
-import { Badge } from "@watchpost/ui"
+import { Badge } from "@/index.ts"
 import type { IssueStatus } from "#/shared/api/client.ts"
 
 const VARIANTS = {

@@ -1,4 +1,4 @@
-import { api } from "@watchpost/api"
+import { api } from "@watchpost/contract"
 import { Effect, Layer } from "effect"
 import { HttpApiBuilder, HttpApiMiddleware, HttpApiSwagger } from "effect/http-api"
 import { getConfig } from "./auth-providers.ts"

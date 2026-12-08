@@ -1,6 +1,8 @@
-import type { OrganizationId, ProjectId, TeamId } from "@watchpost/interfaces"
+import type { OrganizationId, ProjectId, TeamId } from "../model.ts"
+import { sql } from "drizzle-orm"
 import {
   boolean,
+  check,
   index,
   integer,
   pgTable,
@@ -21,7 +23,10 @@ export const projects = pgTable(
     projectRoot: text("project_root"),
     platform: text("platform"),
   },
-  (table) => [uniqueIndex("projects_organization_slug_idx").on(table.organizationId, table.slug)],
+  (table) => [
+    uniqueIndex("projects_organization_slug_idx").on(table.organizationId, table.slug),
+    check("projects_config_revision_check", sql`${table.configRevision} > 0`),
+  ],
 )
 
 export const projectTeams = pgTable(

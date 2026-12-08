@@ -1,19 +1,16 @@
 import type { Db } from "@watchpost/postgres"
 import {
   EventSchema,
-  FAILURE_FIELDS,
-  type Cursor,
-  type FailureCode,
-  type EventId,
-  IssueIdSchema,
   LevelSchema,
-  type Location,
   LocationSchema,
-  type Page,
+  type Location,
   type ProjectEvent,
-  type ProjectId,
-} from "@watchpost/interfaces"
-import { GroupingResultSchema } from "@watchpost/grouping"
+  type EventId,
+} from "@watchpost/events/interfaces"
+import { FAILURE_FIELDS, type Cursor, type FailureCode, type Page } from "@watchpost/model"
+
+import { IssueIdSchema } from "@watchpost/issues/model"
+import { type ProjectId } from "@watchpost/projects/model"
 import { Context, type Effect, type Option, Schema } from "effect"
 
 const STORE_FAILURE_CODES = [
@@ -39,7 +36,9 @@ export class DuplicateEvent extends Schema.TaggedError<
 >()("DuplicateEvent", { eventId: EventSchema.fields.event_id }) {}
 
 export const GroupingSchema = Schema.Struct({
-  ...GroupingResultSchema.fields,
+  strategy: Schema.Literal("stacktrace:2026-12-03"),
+  source: Schema.Literals(["default", "custom", "hybrid"]),
+  components: Schema.Array(Schema.String),
   hash: Schema.String,
 })
 

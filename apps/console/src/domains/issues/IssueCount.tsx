@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@watchpost/ui"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/index.ts"
 
 export function IssueCount({
   value,

@@ -9,11 +9,11 @@
   },
   "dependencies": {
     "@effect/platform-node": "catalog:",
-    "@watchpost/api": "workspace:*",
     "@watchpost/config": "workspace:*",
+    "@watchpost/contract": "workspace:*",
     "@watchpost/envelope": "workspace:*",
-    "@watchpost/ingest": "workspace:*",
-    "@watchpost/interfaces": "workspace:*",
+    "@watchpost/events": "workspace:*",
+    "@watchpost/inbox": "workspace:*",
     "@watchpost/postgres": "workspace:*",
     "@watchpost/projects": "workspace:*",
     "effect": "catalog:"

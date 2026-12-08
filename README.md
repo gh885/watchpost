@@ -11,16 +11,16 @@ vp install
 cp .env.example .env
 docker compose up -d --wait
 vp run db:migrate
-vp run identity#provision dev@example.com --organization demo-org --team demo-team
-vp run projects#provision 1 --organization <organizationId> --slug demo-project --teams <teamId>
+vp run ops#provision-identity dev@example.com --organization demo-org --team demo-team
+vp run ops#provision-project 1 --organization <organizationId> --slug demo-project --teams <teamId>
 ```
 
-identity 输出登录密码、`organizationId` 与 `teamId`，将后两项填入 projects 命令；projects 输出 `publicKey`。SDK DSN 为 `http://<publicKey>@localhost:4400/1`，项目 ID 使用数字以兼容 Sentry SDK。
+provision-identity 输出登录密码、`organizationId` 与 `teamId`，将后两项填入 provision-project；provision-project 输出 `publicKey`。SDK DSN 为 `http://<publicKey>@localhost:4400/1`，项目 ID 使用数字以兼容 Sentry SDK。
 
 API token 单独签发（明文只显示一次）：
 
 ```bash
-vp run identity#token ci --email dev@example.com --scopes event:read,event:write --projects 1
+vp run ops#token ci --email dev@example.com --scopes event:read,event:write --projects 1
 ```
 
 分别在四个终端启动：
@@ -34,4 +34,6 @@ vp run dev:console
 
 控制台地址为 `http://localhost:4600`，使用上述邮箱密码登录。relay 只负责接收，处理事件需启动 worker。`docker compose down` 停库，`docker compose down -v` 同时删除数据。
 
-协议范围见 [接入协议](docs/protocol.md)，包边界见 [架构](docs/architecture.md)，接口与配置见各应用 README。开发约定见 [AGENTS.md](AGENTS.md)。
+写演示数据用 `vp run demo#demo`（只允许本地库或库名含 demo 的库）。
+
+迁移在根目录统一生成与应用：`vp run db:generate`、`vp run db:migrate`。协议范围见 [接入协议](docs/protocol.md)，包边界见 [架构](docs/architecture.md)，查询计划见 [查询性能](docs/sql-performance.md)，接口与配置见各应用 README。开发约定见 [AGENTS.md](AGENTS.md)。

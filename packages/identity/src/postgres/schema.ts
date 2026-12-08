@@ -1,4 +1,4 @@
-import type { ProjectId } from "@watchpost/interfaces"
+import type { ProjectId } from "@watchpost/projects/model"
 import { sql } from "drizzle-orm"
 import {
   boolean,
@@ -11,7 +11,7 @@ import {
   timestamp,
   uuid,
 } from "drizzle-orm/pg-core"
-import type { AuthScope } from "../token.ts"
+import type { AuthScope } from "../scope.ts"
 
 export const users = pgTable("user", {
   id: uuid("id").primaryKey().defaultRandom(),
