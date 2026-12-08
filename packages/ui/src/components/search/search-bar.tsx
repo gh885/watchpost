@@ -5,6 +5,7 @@ import { IconSearch } from "@sentry/icons/search"
 import { IconSeer } from "@sentry/icons/seer"
 import * as React from "react"
 import { cn } from "cn"
+import "./search-bar.css"
 
 import {
   InputGroup,
