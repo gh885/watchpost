@@ -1,17 +1,22 @@
+import { Option } from "effect"
+
 const PLACEHOLDER_PATTERN = /%([%sdifjoO])/gu
 
-const renderValue = (kind: string, value: unknown): string =>
-  kind === "j" ? (JSON.stringify(value) ?? String(value)) : String(value)
+const stringifyJson = (value: unknown): Option.Option<string> =>
+  Option.fromUndefinedOr(JSON.stringify(value))
 
-export const format = (template: string, params: ReadonlyArray<unknown>): string | undefined => {
+const renderValue = (kind: string, value: unknown): string =>
+  kind === "j" ? Option.getOrElse(stringifyJson(value), () => String(value)) : String(value)
+
+export const format = (template: string, params: readonly unknown[]): Option.Option<string> => {
   let cursor = 0
-  let missing = false
+  const missing: boolean[] = []
 
   const text = template.replaceAll(PLACEHOLDER_PATTERN, (match, kind: string) => {
     if (kind === "%") return "%"
 
     if (cursor >= params.length) {
-      missing = true
+      missing.push(true)
       return match
     }
 
@@ -20,5 +25,5 @@ export const format = (template: string, params: ReadonlyArray<unknown>): string
     return renderValue(kind, value)
   })
 
-  return missing ? undefined : text
+  return missing.length > 0 ? Option.none() : Option.some(text)
 }

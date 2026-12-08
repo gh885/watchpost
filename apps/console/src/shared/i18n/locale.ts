@@ -1,3 +1,4 @@
+import { Option } from "effect"
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES, type AppLocale } from "./locales.ts"
 
 export { DEFAULT_LOCALE, SUPPORTED_LOCALES }
@@ -9,32 +10,32 @@ function isAppLocale(value: unknown): value is AppLocale {
   return SUPPORTED_LOCALES.some((locale) => locale === value)
 }
 
-export function normalizeLocale(value: string | null | undefined): AppLocale | null {
-  if (value === null || value === undefined) return null
+export function normalizeLocale(value: Option.Option<string>): Option.Option<AppLocale> {
+  return Option.flatMap(value, (raw) => {
+    const input = raw.trim().replaceAll("_", "-")
+    if (input.length === 0) return Option.none()
 
-  const input = value.trim().replaceAll("_", "-")
-  if (input.length === 0) return null
+    try {
+      const requested = new Intl.Locale(input)
+      if (isAppLocale(requested.baseName)) return Option.some(requested.baseName)
 
-  try {
-    const requested = new Intl.Locale(input)
-    if (isAppLocale(requested.baseName)) return requested.baseName
+      const match = SUPPORTED_LOCALES.find((locale) => {
+        const supported = new Intl.Locale(locale)
+        if (supported.language !== requested.language) return false
+        if (requested.script !== undefined && supported.script !== undefined) {
+          return requested.script === supported.script
+        }
+        return true
+      })
 
-    const match = SUPPORTED_LOCALES.find((locale) => {
-      const supported = new Intl.Locale(locale)
-      if (supported.language !== requested.language) return false
-      if (requested.script !== undefined && supported.script !== undefined) {
-        return requested.script === supported.script
-      }
-      return true
-    })
-
-    return match ?? null
-  } catch {
-    return null
-  }
+      return Option.fromUndefinedOr(match)
+    } catch {
+      return Option.none()
+    }
+  })
 }
 
-function acceptLanguageTags(header: string): ReadonlyArray<string> {
+function acceptLanguageTags(header: string): readonly string[] {
   return header
     .split(",")
     .map((part) => {
@@ -49,26 +50,26 @@ function acceptLanguageTags(header: string): ReadonlyArray<string> {
     .map((item) => item.tag)
 }
 
-export function resolveLocale(candidates: ReadonlyArray<string | null | undefined>): AppLocale {
+export function resolveLocale(candidates: readonly Option.Option<string>[]): AppLocale {
   for (const candidate of candidates) {
-    if (candidate === null || candidate === undefined) continue
-
-    for (const tag of acceptLanguageTags(candidate)) {
-      const locale = normalizeLocale(tag)
-      if (locale !== null) return locale
+    for (const tag of Option.match(candidate, {
+      onNone: () => [],
+      onSome: (value) => acceptLanguageTags(value),
+    })) {
+      const locale = normalizeLocale(Option.some(tag))
+      if (Option.isSome(locale)) return locale.value
     }
   }
 
   return DEFAULT_LOCALE
 }
 
-export function readCookie(cookie: string | null | undefined, name: string): string | undefined {
-  if (cookie === null || cookie === undefined) return undefined
-
-  for (const part of cookie.split(";")) {
-    const [key = "", ...value] = part.trim().split("=")
-    if (key === name) return value.join("=")
-  }
-
-  return undefined
+export function readCookie(cookie: Option.Option<string>, name: string): Option.Option<string> {
+  return Option.flatMap(cookie, (raw) => {
+    for (const part of raw.split(";")) {
+      const [key = "", ...value] = part.trim().split("=")
+      if (key === name) return Option.some(value.join("="))
+    }
+    return Option.none()
+  })
 }

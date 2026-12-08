@@ -4,7 +4,7 @@ import { betterAuth } from "better-auth"
 import { SlugSchema } from "@watchpost/interfaces"
 import { authBaseUrl, authSecret, authTrustedOrigins, databaseUrl } from "@watchpost/config"
 import { live as postgres } from "@watchpost/postgres"
-import { ConfigProvider, Console, Effect, Layer, Schema } from "effect"
+import { ConfigProvider, Console, Effect, Layer, Option, Schema } from "effect"
 import { Argument, Command, Flag } from "effect/cli"
 import { SecureRandom } from "effect/crypto"
 import { authOptions } from "./auth.ts"
@@ -15,15 +15,21 @@ const connection = Layer.unwrap(Effect.map(databaseUrl, (url) => postgres({ url 
   Layer.orDie,
 )
 
-const cookieOf = (response: Response): string | undefined => {
-  const raw = response.headers.get("set-cookie")
-  if (raw === null) return undefined
-  return raw
-    .split(/,(?=[^;]+?=)/u)
-    .map((part) => part.split(";")[0] ?? "")
-    .filter((pair) => pair.includes("="))
-    .join("; ")
-}
+const outputSchema = Schema.Struct({
+  email: emailSchema,
+  password: Schema.String,
+  organizationId: Schema.String,
+  teamId: Schema.String,
+})
+
+const cookieOf = (response: Response): Option.Option<string> =>
+  Option.map(Option.fromNullOr(response.headers.get("set-cookie")), (raw) =>
+    raw
+      .split(/,(?=[^;]+?=)/u)
+      .map((part) => part.split(";")[0] ?? "")
+      .filter((pair) => pair.includes("="))
+      .join("; "),
+  )
 
 const provision = Command.make(
   "provision-identity",
@@ -56,8 +62,10 @@ const provision = Command.make(
       }),
     )
     const cookie = cookieOf(signUp)
-    if (cookie === undefined) return yield* Effect.die("注册未返回会话 cookie")
-    const headers = new Headers({ cookie })
+    if (Option.isNone(cookie)) {
+      return yield* Effect.die("注册未返回会话 cookie")
+    }
+    const headers = new Headers({ cookie: cookie.value })
 
     const created = yield* bound.use((api) =>
       api.createOrganization({ body: { name: organization, slug: organization }, headers }),
@@ -66,23 +74,24 @@ const provision = Command.make(
       api.createTeam({ body: { name: team, organizationId: created.id }, headers }),
     )
 
-    yield* Console.log(
-      JSON.stringify({
-        email,
-        password: credential,
-        organizationId: created.id,
-        teamId: createdTeam.id,
-      }),
-    )
-  }, Effect.provide(connection)),
+    const output = yield* Schema.encodeEffect(Schema.fromJsonString(outputSchema))({
+      email,
+      password: credential,
+      organizationId: created.id,
+      teamId: createdTeam.id,
+    })
+    yield* Console.log(output)
+    return yield* Effect.void
+  }),
 )
 
-provision.pipe(
-  Command.run({ version: "0.0.0" }),
-  Effect.provide([
-    NodeServices.layer,
-    SecureRandom.layerWebCrypto,
-    ConfigProvider.layer(ConfigProvider.fromEnv()),
-  ]),
-  NodeRuntime.runMain,
+const runtimeLayers = Layer.mergeAll(
+  NodeServices.layer,
+  SecureRandom.layerWebCrypto,
+  ConfigProvider.layer(ConfigProvider.fromEnv()),
+  connection.pipe(Layer.provide(NodeServices.layer)),
 )
+
+const program = provision.pipe(Command.run({ version: "0.0.0" }), Effect.provide(runtimeLayers))
+
+NodeRuntime.runMain(program)

@@ -5,13 +5,13 @@ const decodeObject = Schema.decodeUnknownOption(
   Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown)),
 )
 
-export const decodeUtf8 = (bytes: Uint8Array): string | undefined => {
+export const decodeUtf8 = (bytes: Uint8Array): Option.Option<string> => {
   try {
-    return decoder.decode(bytes)
+    return Option.some(decoder.decode(bytes))
   } catch {
-    return undefined
+    return Option.none()
   }
 }
 
-export const parseJsonObject = (line: string): Record<string, unknown> | undefined =>
-  Option.getOrUndefined(decodeObject(line))
+export const parseJsonObject = (line: string): Option.Option<Record<string, unknown>> =>
+  decodeObject(line)

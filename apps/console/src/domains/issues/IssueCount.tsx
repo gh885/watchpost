@@ -20,7 +20,9 @@ export function IssueCount({
     }).format(count)
   return (
     <Tooltip>
-      <TooltipTrigger render={<span data-slot="issue-count" tabIndex={0} />}>
+      <TooltipTrigger
+        render={<button type="button" data-slot="issue-count" aria-label={format(value)} />}
+      >
         {format(value)}
       </TooltipTrigger>
       <TooltipContent>

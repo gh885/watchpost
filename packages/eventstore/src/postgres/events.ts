@@ -1,7 +1,7 @@
 import { EventSchema, type EventId, type ProjectEvent, type ProjectId } from "@watchpost/interfaces"
 import type { Queryable } from "@watchpost/postgres"
 import { and, desc, eq, gte, lte, sql } from "drizzle-orm"
-import { Effect, Schema } from "effect"
+import { DateTime, Effect, Option, Schema } from "effect"
 import {
   DuplicateEvent,
   EventSummarySchema,
@@ -16,6 +16,8 @@ const unavailable = (cause: unknown) => new StoreError({ code: "Unavailable", ca
 const corrupt = (cause: unknown) => new StoreError({ code: "Corrupt", cause })
 const encodeEvent = Schema.encodeEffect(EventSchema)
 
+const toDate = (seconds: number): Date => DateTime.toDate(DateTime.makeUnsafe(seconds * 1000))
+
 export const insertEvent = Effect.fn("eventstore.insert")(function* (
   db: Queryable,
   event: ProjectEvent,
@@ -27,7 +29,7 @@ export const insertEvent = Effect.fn("eventstore.insert")(function* (
     .values({
       projectId: event.project_id,
       eventId: event.event.event_id,
-      timestamp: new Date(event.event.timestamp * 1000),
+      timestamp: toDate(event.event.timestamp),
       type: event.event.type,
       level: event.event.level ?? null,
       platform: event.event.platform ?? null,
@@ -35,17 +37,18 @@ export const insertEvent = Effect.fn("eventstore.insert")(function* (
       release: event.event.release ?? null,
       traceId: event.event.contexts?.trace?.trace_id ?? null,
       issueId: metadata.issueId,
-      receivedAt: new Date(metadata.receivedAt * 1000),
+      receivedAt: toDate(metadata.receivedAt),
       configRevision: metadata.configRevision,
       grouping: metadata.grouping,
       title: metadata.title,
-      location: metadata.location ?? null,
+      location: Option.getOrNull(metadata.location),
       payload,
     })
     .onConflictDoNothing({ target: [events.projectId, events.eventId] })
     .returning({ id: events.id })
     .pipe(Effect.mapError(unavailable))
   if (rows.length === 0) return yield* new DuplicateEvent({ eventId: event.event.event_id })
+  return yield* Effect.void
 })
 
 export const listEvents = Effect.fn("eventstore.list")(function* (
@@ -71,43 +74,61 @@ export const listEvents = Effect.fn("eventstore.list")(function* (
     .where(
       and(
         eq(events.projectId, projectId),
-        options.issueId === undefined ? undefined : eq(events.issueId, options.issueId),
-        options.environment === undefined ? undefined : eq(events.environment, options.environment),
-        options.release === undefined ? undefined : eq(events.release, options.release),
-        options.start === undefined
-          ? undefined
-          : gte(events.timestamp, new Date(options.start * 1000)),
-        options.end === undefined ? undefined : lte(events.timestamp, new Date(options.end * 1000)),
-        options.cursor === undefined
-          ? undefined
-          : sql`(${events.receivedAt}, ${events.id}) < (${new Date(options.cursor.timestamp)}, ${options.cursor.id}::uuid)`,
+        Option.match(options.issueId, {
+          onNone: () => undefined,
+          onSome: (issueId) => eq(events.issueId, issueId),
+        }),
+        Option.match(options.environment, {
+          onNone: () => undefined,
+          onSome: (environment) => eq(events.environment, environment),
+        }),
+        Option.match(options.release, {
+          onNone: () => undefined,
+          onSome: (release) => eq(events.release, release),
+        }),
+        Option.match(options.start, {
+          onNone: () => undefined,
+          onSome: (start) => gte(events.timestamp, new Date(start * 1000)),
+        }),
+        Option.match(options.end, {
+          onNone: () => undefined,
+          onSome: (end) => lte(events.timestamp, new Date(end * 1000)),
+        }),
+        Option.match(options.cursor, {
+          onNone: () => undefined,
+          onSome: (cursor) =>
+            sql`(${events.receivedAt}, ${events.id}) < (${new Date(cursor.timestamp)}, ${cursor.id}::uuid)`,
+        }),
       ),
     )
     .orderBy(desc(events.receivedAt), desc(events.id))
     .limit(options.limit + 1)
     .pipe(Effect.mapError(unavailable))
   const selected = rows.slice(0, options.limit)
-  const items = yield* Effect.forEach(selected, (row) =>
-    Schema.decodeEffect(EventSummarySchema)({
-      event_id: row.eventId,
-      issue_id: row.issueId,
-      type: row.type,
-      level: row.level ?? undefined,
-      environment: row.environment ?? undefined,
-      release: row.release ?? undefined,
-      timestamp: row.timestamp.getTime() / 1000,
-      received_at: row.receivedAt.getTime() / 1000,
-      title: row.title,
-      location: row.location ?? undefined,
-    }).pipe(Effect.mapError(corrupt)),
+  const items = yield* Effect.forEach(
+    selected,
+    (row) =>
+      Schema.decodeEffect(EventSummarySchema)({
+        event_id: row.eventId,
+        issue_id: row.issueId,
+        type: row.type,
+        level: row.level,
+        environment: row.environment,
+        release: row.release,
+        timestamp: row.timestamp.getTime() / 1000,
+        received_at: row.receivedAt.getTime() / 1000,
+        title: row.title,
+        location: row.location,
+      }).pipe(Effect.mapError(corrupt)),
+    { concurrency: 1 },
   )
   const last = selected.at(-1)
   return {
     items,
     nextCursor:
       rows.length > options.limit && last !== undefined
-        ? { timestamp: last.receivedAt.getTime(), id: last.id }
-        : undefined,
+        ? Option.some({ timestamp: last.receivedAt.getTime(), id: last.id })
+        : Option.none(),
   }
 })
 

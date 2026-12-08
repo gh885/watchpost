@@ -18,8 +18,7 @@ export function IssueFilterHeading({
         <Tooltip>
           <TooltipTrigger
             data-slot="issue-filter-info"
-            aria-label={hint}
-            render={<span role="img" tabIndex={0} />}
+            render={<button type="button" aria-label={hint} />}
           >
             <IconInfo aria-hidden="true" size="xs" />
           </TooltipTrigger>

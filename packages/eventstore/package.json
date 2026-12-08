@@ -12,6 +12,7 @@
     "db:migrate": "drizzle-kit migrate"
   },
   "dependencies": {
+    "@watchpost/config": "workspace:*",
     "@watchpost/grouping": "workspace:*",
     "@watchpost/interfaces": "workspace:*",
     "@watchpost/postgres": "workspace:*",

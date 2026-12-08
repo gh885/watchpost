@@ -7,7 +7,12 @@ function DensityDemo() {
   const [value, setValue] = useState(["md"])
 
   return (
-    <ToggleGroup value={value} onValueChange={(next) => setValue(next)}>
+    <ToggleGroup
+      value={value}
+      onValueChange={(next) => {
+        setValue(next)
+      }}
+    >
       <ToggleGroupItem value="sm">紧凑</ToggleGroupItem>
       <ToggleGroupItem value="md">标准</ToggleGroupItem>
       <ToggleGroupItem value="lg">宽松</ToggleGroupItem>
@@ -19,7 +24,12 @@ function ViewModeDemo() {
   const [value, setValue] = useState(["list"])
 
   return (
-    <ToggleGroup value={value} onValueChange={(next) => setValue(next)}>
+    <ToggleGroup
+      value={value}
+      onValueChange={(next) => {
+        setValue(next)
+      }}
+    >
       <ToggleGroupItem value="list" aria-label="列表">
         ≡
       </ToggleGroupItem>

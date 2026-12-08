@@ -20,4 +20,4 @@ export const READ_SCOPE_VALUES = [
   "team:read",
   "member:read",
   "event:read",
-] as const satisfies ReadonlyArray<AuthScope>
+] as const satisfies readonly AuthScope[]

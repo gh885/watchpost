@@ -12,7 +12,7 @@ import { Context, type Effect, Schema } from "effect"
 
 export const ProjectConfigSchema = Schema.Struct({
   revision: Schema.Int.check(Schema.isGreaterThan(0)),
-  projectRoot: Schema.optional(Schema.String),
+  projectRoot: Schema.OptionFromNullOr(Schema.String),
 })
 
 export type ProjectConfig = typeof ProjectConfigSchema.Type
@@ -32,7 +32,7 @@ export type ProjectDescriptor = typeof ProjectDescriptorSchema.Type
 export const ProjectSummarySchema = Schema.Struct({
   ...ProjectDescriptorSchema.fields,
   slug: SlugSchema,
-  platform: Schema.optional(Schema.String),
+  platform: Schema.OptionFromNullOr(Schema.String),
 })
 
 export type ProjectSummary = typeof ProjectSummarySchema.Type
@@ -42,7 +42,7 @@ const PROJECT_FAILURE_CODES = [
   "NotFound",
   "Unavailable",
   "Corrupt",
-] as const satisfies ReadonlyArray<FailureCode>
+] as const satisfies readonly FailureCode[]
 
 const ProjectFailureCodeSchema = Schema.Literals(PROJECT_FAILURE_CODES)
 
@@ -65,6 +65,6 @@ export class ProjectStore extends Context.Service<
     readonly get: (projectId: ProjectId) => Effect.Effect<ProjectDescriptor, ProjectError>
     readonly list: (
       organizationId: OrganizationId,
-    ) => Effect.Effect<ReadonlyArray<ProjectSummary>, ProjectError>
+    ) => Effect.Effect<readonly ProjectSummary[], ProjectError>
   }
 >()("watchpost/projects/ProjectStore") {}

@@ -11,7 +11,7 @@ export class CurrentProject extends Context.Service<CurrentProject, ProjectId>()
   "watchpost/api/CurrentProject",
 ) {}
 
-export class CurrentScopes extends Context.Service<CurrentScopes, ReadonlyArray<AuthScope>>()(
+export class CurrentScopes extends Context.Service<CurrentScopes, readonly AuthScope[]>()(
   "watchpost/api/CurrentScopes",
 ) {}
 

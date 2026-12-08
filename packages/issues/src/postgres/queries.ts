@@ -1,7 +1,7 @@
 import type { IssueId, ProjectId } from "@watchpost/interfaces"
 import type { Queryable } from "@watchpost/postgres"
 import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm"
-import { DateTime, Effect } from "effect"
+import { DateTime, Effect, Option } from "effect"
 import {
   IssueError,
   type IssuePriority,
@@ -22,6 +22,15 @@ const toSeconds = (timestamp: number): Date => new Date(timestamp * 1000)
 const ESCALATION_MIN_EVENTS = 5
 const ESCALATION_GROWTH_FACTOR = 2
 const DEFAULT_SEARCH_WINDOW_SECONDS = 14 * 86400
+
+const valueList = (values: readonly string[]) =>
+  sql.join(
+    values.map((value) => sql`${value}`),
+    sql`, `,
+  )
+
+const envExists = (values: readonly string[]) =>
+  sql`exists (select 1 from events e where e.issue_id = ${issues.id} and e.project_id = ${issues.projectId} and e.environment in (${valueList(values)}))`
 
 export const recordIssue = Effect.fn("issues.record")(function* (
   db: Queryable,
@@ -53,8 +62,8 @@ export const recordIssue = Effect.fn("issues.record")(function* (
         projectId: input.projectId,
         type: input.type,
         title: input.title,
-        location: input.location ?? null,
-        level: input.level ?? null,
+        location: Option.getOrNull(input.location),
+        level: Option.getOrNull(input.level),
         firstSeen: timestamp,
         lastSeen: timestamp,
         representativeEventId: input.eventId,
@@ -77,9 +86,9 @@ export const recordIssue = Effect.fn("issues.record")(function* (
       count: sql`${issues.count} + 1`,
       firstSeen: sql`least(${issues.firstSeen}, ${timestamp})`,
       lastSeen: sql`greatest(${issues.lastSeen}, ${timestamp})`,
-      level: sql`case when ${newer} then coalesce(${input.level ?? null}, ${issues.level}) else ${issues.level} end`,
+      level: sql`case when ${newer} then coalesce(${Option.getOrNull(input.level)}, ${issues.level}) else ${issues.level} end`,
       title: sql`case when ${newer} then ${input.title} else ${issues.title} end`,
-      location: sql`case when ${newer} then coalesce(${input.location === undefined ? null : JSON.stringify(input.location)}::jsonb, ${issues.location}) else ${issues.location} end`,
+      location: sql`case when ${newer} then coalesce(${Option.match(input.location, { onNone: () => null, onSome: (location) => JSON.stringify(location) })}::jsonb, ${issues.location}) else ${issues.location} end`,
       representativeEventId: sql`case when ${newer} then ${input.eventId} else ${issues.representativeEventId} end`,
     })
     .where(and(eq(issues.id, hash.issueId), eq(issues.projectId, input.projectId)))
@@ -95,10 +104,10 @@ const TREND_BUCKETS = {
 const issueStats = Effect.fn("issues.stats")(function* (
   db: Queryable,
   projectId: ProjectId,
-  ids: ReadonlyArray<IssueId>,
+  ids: readonly IssueId[],
   trend: IssueTrendRange,
   window: { readonly start: number; readonly end: number },
-  environments: ReadonlyArray<string> | undefined,
+  environments: readonly string[],
 ) {
   const bucket =
     trend === "auto"
@@ -108,12 +117,13 @@ const issueStats = Effect.fn("issues.stats")(function* (
   const startSeconds = trend === "auto" ? window.start : window.end - bucket.seconds * bucket.count
   const start = toSeconds(startSeconds)
   const periodStart = toSeconds(window.start)
-  const environmentScope = environments?.length
-    ? sql`and environment in (${sql.join(
-        environments.map((environment) => sql`${environment}`),
-        sql`, `,
-      )})`
-    : sql``
+  const environmentScope =
+    environments.length > 0
+      ? sql`and environment in (${sql.join(
+          environments.map((environment) => sql`${environment}`),
+          sql`, `,
+        )})`
+      : sql``
   const inIds = sql.join(
     ids.map((id) => sql`${id}`),
     sql`, `,
@@ -168,15 +178,15 @@ const issueStats = Effect.fn("issues.stats")(function* (
     const entry = stats.get(row.issueId)
     const index = Number(row.bucket)
     if (entry !== undefined && index >= 0 && index < bucket.count) {
-      entry.trend[index] = Number(row.events)
+      entry.trend[index] = row.events
     }
   }
   for (const row of userRows) {
     const entry = stats.get(row.issueId)
     if (entry !== undefined) {
-      entry.users = Number(row.users)
-      entry.periodEvents = Number(row.periodEvents)
-      entry.periodUsers = Number(row.periodUsers)
+      entry.users = row.users
+      entry.periodEvents = row.periodEvents
+      entry.periodUsers = row.periodUsers
     }
   }
   return stats
@@ -188,27 +198,27 @@ export const listIssues = Effect.fn("issues.list")(function* (
   options: ListOptions,
 ) {
   const cursor = options.cursor
+  const sort = Option.getOrUndefined(options.sort)
   const parsed = parseIssueSearch(options.search)
-  const valueList = (values: ReadonlyArray<string>) =>
-    sql.join(
-      values.map((value) => sql`${value}`),
-      sql`, `,
-    )
-  const envExists = (values: ReadonlyArray<string>) =>
-    sql`exists (select 1 from events e where e.issue_id = ${issues.id} and e.project_id = ${issues.projectId} and e.environment in (${valueList(values)}))`
   const haystack = sql`lower(${issues.title} || ' ' || ${issues.id}::text || ' ' || coalesce(${issues.location}::text, ''))`
   const now = yield* DateTime.now
-  const referenceSeconds = options.end ?? Math.floor(DateTime.toEpochMillis(now) / 1000)
-  const startSeconds = options.start ?? referenceSeconds - DEFAULT_SEARCH_WINDOW_SECONDS
+  const referenceSeconds = Option.getOrElse(options.end, () =>
+    Math.floor(DateTime.toEpochMillis(now) / 1000),
+  )
+  const startSeconds = Option.getOrElse(
+    options.start,
+    () => referenceSeconds - DEFAULT_SEARCH_WINDOW_SECONDS,
+  )
   const startDate = toSeconds(startSeconds)
   const referenceDate = toSeconds(referenceSeconds)
   const previousStart = toSeconds(startSeconds - (referenceSeconds - startSeconds))
   const eventScope = sql`e.issue_id = ${issues.id} and e.project_id = ${issues.projectId}`
   const environmentScope =
-    parsed.environments.length > 0 ? parsed.environments : options.environments
-  const eventEnvironment = environmentScope?.length
-    ? sql`and e.environment in (${valueList(environmentScope)})`
-    : sql``
+    parsed.environments.length > 0
+      ? parsed.environments
+      : Option.getOrElse(options.environments, () => [])
+  const eventEnvironment =
+    environmentScope.length > 0 ? sql`and e.environment in (${valueList(environmentScope)})` : sql``
   const eventCount = (from: Date, to: Date) =>
     sql`(select count(*) from events e where ${eventScope} and e."timestamp" >= ${from} and e."timestamp" < ${to} ${eventEnvironment})`
   const currentEvents = eventCount(startDate, referenceDate)
@@ -216,32 +226,34 @@ export const listIssues = Effect.fn("issues.list")(function* (
   const usersInPeriod = sql<number>`(select count(distinct coalesce(e.payload->'user'->>'id', e.payload->'user'->>'username', e.payload->'user'->>'email', e.payload->'user'->>'ip_address'))::int from events e where ${eventScope} and e."timestamp" >= ${startDate} and e."timestamp" < ${referenceDate} ${eventEnvironment})`
   const trendGrowth = sql<number>`greatest(0, ${currentEvents} - ${previousEvents})::int`
   const sortMetric =
-    options.sort === "events"
+    sort === "events"
       ? currentEvents
-      : options.sort === "users"
+      : sort === "users"
         ? usersInPeriod
-        : options.sort === "trends"
+        : sort === "trends"
           ? trendGrowth
           : undefined
   const byMetric = sortMetric !== undefined
-  const sortTimestamp = options.sort === "age" ? issues.firstSeen : issues.lastSeen
+  const sortTimestamp = sort === "age" ? issues.firstSeen : issues.lastSeen
   const escalatingCondition = sql`${issues.status} = 'unresolved' and ${issues.firstSeen} < ${startDate} and ${currentEvents} >= ${ESCALATION_MIN_EVENTS} and ${currentEvents} > ${previousEvents} * ${ESCALATION_GROWTH_FACTOR}`
   const regressedCondition = sql`exists (select 1 from events e where ${eventScope} and e."timestamp" >= ${startDate} and e."timestamp" < ${referenceDate} ${eventEnvironment} and e."timestamp" > (select max(a.created_at) from issue_activities a where a.issue_id = ${issues.id} and a.project_id = ${issues.projectId} and a.status = 'resolved' and a.created_at < ${referenceDate}))`
   const ongoingCondition = sql`${issues.status} = 'unresolved' and ${issues.firstSeen} < ${startDate} and not (${escalatingCondition}) and not (${regressedCondition})`
   const conditions = [
     parsed.statuses.length > 0
       ? inArray(issues.status, parsed.statuses)
-      : options.status === undefined
-        ? undefined
-        : eq(issues.status, options.status),
+      : Option.match(options.status, {
+          onNone: () => undefined,
+          onSome: (status) => eq(issues.status, status),
+        }),
     parsed.excludedStatuses.length > 0
       ? sql`${issues.status} not in (${valueList(parsed.excludedStatuses)})`
       : undefined,
     parsed.levels.length > 0
       ? inArray(issues.level, parsed.levels)
-      : options.level === undefined
-        ? undefined
-        : eq(issues.level, options.level),
+      : Option.match(options.level, {
+          onNone: () => undefined,
+          onSome: (level) => eq(issues.level, level),
+        }),
     ...parsed.excludedLevels.map((level) => sql`${issues.level} is distinct from ${level}`),
     parsed.priorities.length > 0 ? inArray(issues.priority, parsed.priorities) : undefined,
     parsed.excludedPriorities.length > 0
@@ -249,8 +261,8 @@ export const listIssues = Effect.fn("issues.list")(function* (
       : undefined,
     parsed.environments.length > 0
       ? envExists(parsed.environments)
-      : options.environments !== undefined && options.environments.length > 0
-        ? envExists(options.environments)
+      : environmentScope.length > 0
+        ? envExists(environmentScope)
         : undefined,
     ...parsed.excludedEnvironments.map(
       (environment) =>
@@ -260,12 +272,15 @@ export const listIssues = Effect.fn("issues.list")(function* (
     ...parsed.excludedAssigneeIds.map((id) => sql`${issues.assigneeId} is distinct from ${id}`),
     parsed.requireAssigned ? isNotNull(issues.assigneeId) : undefined,
     parsed.requireUnassigned ? isNull(issues.assigneeId) : undefined,
-    options.start === undefined
-      ? undefined
-      : sql`${issues.lastSeen} >= ${toSeconds(options.start)}`,
-    options.end === undefined
-      ? undefined
-      : sql`exists (select 1 from events e where ${eventScope} and e."timestamp" >= ${startDate} and e."timestamp" < ${referenceDate} ${eventEnvironment})`,
+    Option.match(options.start, {
+      onNone: () => undefined,
+      onSome: (start) => sql`${issues.lastSeen} >= ${toSeconds(start)}`,
+    }),
+    Option.match(options.end, {
+      onNone: () => undefined,
+      onSome: () =>
+        sql`exists (select 1 from events e where ${eventScope} and e."timestamp" >= ${startDate} and e."timestamp" < ${referenceDate} ${eventEnvironment})`,
+    }),
     parsed.requireNew
       ? sql`${issues.firstSeen} >= ${startDate} and ${issues.firstSeen} < ${referenceDate}`
       : undefined,
@@ -280,11 +295,13 @@ export const listIssues = Effect.fn("issues.list")(function* (
     parsed.excludeOngoing ? sql`not (${ongoingCondition})` : undefined,
     ...parsed.texts.map((text) => sql`strpos(${haystack}, lower(${text})) > 0`),
     ...parsed.excludedTexts.map((text) => sql`strpos(${haystack}, lower(${text})) = 0`),
-    cursor === undefined
-      ? undefined
-      : byMetric
-        ? sql`(${sortMetric}, ${issues.lastSeen}, ${issues.id}) < (${cursor.count ?? 0}, ${new Date(cursor.timestamp)}, ${cursor.id}::uuid)`
-        : sql`(${sortTimestamp}, ${issues.id}) < (${new Date(cursor.timestamp)}, ${cursor.id}::uuid)`,
+    Option.match(cursor, {
+      onNone: () => undefined,
+      onSome: (cursorValue) =>
+        byMetric
+          ? sql`(${sortMetric}, ${issues.lastSeen}, ${issues.id}) < (${Option.getOrElse(Option.fromUndefinedOr(cursorValue.count), () => 0)}, ${new Date(cursorValue.timestamp)}, ${cursorValue.id}::uuid)`
+          : sql`(${sortTimestamp}, ${issues.id}) < (${new Date(cursorValue.timestamp)}, ${cursorValue.id}::uuid)`,
+    }),
   ]
   const rows = yield* db
     .select({
@@ -308,37 +325,42 @@ export const listIssues = Effect.fn("issues.list")(function* (
           db,
           projectId,
           selected.map((row) => row.id),
-          options.trend ?? "auto",
+          Option.getOrElse(options.trend, () => "auto" as const),
           { start: startSeconds, end: referenceSeconds },
           environmentScope,
         )
-  const items = yield* Effect.forEach(selected, (row) =>
-    decodeIssue({
-      ...row,
-      user_count: stats?.get(row.id)?.users,
-      period_count: stats?.get(row.id)?.periodEvents,
-      period_user_count: stats?.get(row.id)?.periodUsers,
-      trend: stats?.get(row.id)?.trend,
-      trend_start: stats?.get(row.id)?.trendStart,
-      trend_interval: stats?.get(row.id)?.trendInterval,
-    }),
+  const items = yield* Effect.forEach(
+    selected,
+    (row) =>
+      decodeIssue({
+        ...row,
+        user_count: stats?.get(row.id)?.users,
+        period_count: stats?.get(row.id)?.periodEvents,
+        period_user_count: stats?.get(row.id)?.periodUsers,
+        trend: stats?.get(row.id)?.trend,
+        trend_start: stats?.get(row.id)?.trendStart,
+        trend_interval: stats?.get(row.id)?.trendInterval,
+      }),
+    { concurrency: 1 },
   )
   const last = selected.at(-1)
   return {
     items,
     nextCursor:
       rows.length > options.limit && last !== undefined
-        ? byMetric
-          ? {
-              timestamp: last.lastSeen.getTime(),
-              id: last.id,
-              count: Number(rows[options.limit - 1]?.sortCount ?? 0),
-            }
-          : {
-              timestamp: (options.sort === "age" ? last.firstSeen : last.lastSeen).getTime(),
-              id: last.id,
-            }
-        : undefined,
+        ? Option.some(
+            byMetric
+              ? {
+                  timestamp: last.lastSeen.getTime(),
+                  id: last.id,
+                  count: rows[options.limit - 1]?.sortCount ?? 0,
+                }
+              : {
+                  timestamp: (sort === "age" ? last.firstSeen : last.lastSeen).getTime(),
+                  id: last.id,
+                },
+          )
+        : Option.none(),
   }
 })
 
@@ -346,9 +368,10 @@ export const listTagValues = Effect.fn("issues.tagValues")(function* (
   db: Queryable,
   projectId: ProjectId,
   key: string,
-  search: string | undefined,
+  search: Option.Option<string>,
   limit: number,
 ) {
+  const term = Option.getOrUndefined(search)
   const bounded = Math.max(1, Math.min(limit, 50))
   if (key === "environment") {
     const rows = yield* db
@@ -359,7 +382,9 @@ export const listTagValues = Effect.fn("issues.tagValues")(function* (
       .from(sql`events e`)
       .where(
         sql`e.project_id = ${projectId} and e.environment is not null ${
-          search ? sql`and strpos(lower(e.environment), lower(${search})) > 0` : sql``
+          term !== undefined && term !== ""
+            ? sql`and strpos(lower(e.environment), lower(${term})) > 0`
+            : sql``
         }`,
       )
       .groupBy(sql`e.environment`)
@@ -375,7 +400,9 @@ export const listTagValues = Effect.fn("issues.tagValues")(function* (
         and(
           eq(issues.projectId, projectId),
           isNotNull(issues.assigneeId),
-          search ? sql`strpos(lower(${issues.assigneeId}), lower(${search})) > 0` : undefined,
+          term !== undefined && term !== ""
+            ? sql`strpos(lower(${issues.assigneeId}), lower(${term})) > 0`
+            : undefined,
         ),
       )
       .groupBy(issues.assigneeId)
@@ -394,14 +421,14 @@ function savedViewValues(input: SavedIssueViewInput) {
   return {
     name: input.name,
     query: input.query,
-    sort: input.sort ?? null,
-    range: input.range ?? null,
-    environment: input.environment ?? null,
-    status: input.status ?? null,
-    view: input.view ?? null,
-    trend: input.trend ?? null,
-    start: input.start ?? null,
-    end: input.end ?? null,
+    sort: Option.getOrNull(input.sort),
+    range: Option.getOrNull(input.range),
+    environment: Option.getOrNull(input.environment),
+    status: Option.getOrNull(input.status),
+    view: Option.getOrNull(input.view),
+    trend: Option.getOrNull(input.trend),
+    start: Option.getOrNull(input.start),
+    end: Option.getOrNull(input.end),
   }
 }
 
@@ -412,14 +439,14 @@ function decodeSavedIssueView(row: typeof savedIssueViews.$inferSelect): SavedIs
     owner_id: row.ownerId,
     name: row.name,
     query: row.query,
-    sort: row.sort ?? undefined,
-    range: row.range ?? undefined,
-    environment: row.environment ?? undefined,
-    status: row.status ?? undefined,
-    view: row.view ?? undefined,
-    trend: row.trend ?? undefined,
-    start: row.start ?? undefined,
-    end: row.end ?? undefined,
+    sort: Option.fromNullOr(row.sort),
+    range: Option.fromNullOr(row.range),
+    environment: Option.fromNullOr(row.environment),
+    status: Option.fromNullOr(row.status),
+    view: Option.fromNullOr(row.view),
+    trend: Option.fromNullOr(row.trend),
+    start: Option.fromNullOr(row.start),
+    end: Option.fromNullOr(row.end),
   }
 }
 
@@ -543,9 +570,9 @@ export const setIssueAssignee = Effect.fn("issues.setAssignee")(function* (
   db: Queryable,
   projectId: ProjectId,
   issueId: IssueId,
-  assigneeId: string | null,
+  assigneeId: Option.Option<string>,
 ) {
-  return yield* updateIssue(db, projectId, issueId, { assigneeId })
+  return yield* updateIssue(db, projectId, issueId, { assigneeId: Option.getOrNull(assigneeId) })
 })
 
 export const setIssueStatus = Effect.fn("issues.setStatus")(function* (

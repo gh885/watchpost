@@ -7,19 +7,19 @@ const AUTH_HEADER_PREFIX = /^Sentry\s+/i
 
 const sentryAuthSchema = Schema.Struct({
   sentry_key: Schema.String,
-  sentry_version: Schema.optional(Schema.String),
-  sentry_client: Schema.optional(Schema.String),
-  sentry_secret: Schema.optional(Schema.String),
+  sentry_version: Schema.optionalKey(Schema.String),
+  sentry_client: Schema.optionalKey(Schema.String),
+  sentry_secret: Schema.optionalKey(Schema.String),
 })
 
 const parseAuthHeader = (header: string) =>
   new URLSearchParams(header.replace(AUTH_HEADER_PREFIX, "").replace(/,\s*/g, "&"))
 
-const mergeAuthParams = (url: string, header: string | undefined) => {
+const mergeAuthParams = (url: string, header: Option.Option<string>) => {
   const params = new URL(url, "http://localhost").searchParams
 
-  if (header !== undefined) {
-    for (const [name, value] of parseAuthHeader(header)) {
+  if (Option.isSome(header)) {
+    for (const [name, value] of parseAuthHeader(header.value)) {
       params.set(name, value)
     }
   }
@@ -30,18 +30,21 @@ const mergeAuthParams = (url: string, header: string | undefined) => {
 export const readSentryAuth = Effect.fn("relay.readSentryAuth")(function* (
   request: HttpServerRequest.HttpServerRequest,
 ) {
-  const params = mergeAuthParams(request.url, request.headers["x-sentry-auth"])
+  const params = mergeAuthParams(
+    request.url,
+    Option.fromUndefinedOr(request.headers["x-sentry-auth"]),
+  )
   const auth = Schema.decodeUnknownOption(sentryAuthSchema)(Object.fromEntries(params))
 
   if (Option.isNone(auth)) {
     return yield* new Unauthenticated({ detail: "缺少鉴权信息" })
   }
 
-  const version = auth.value.sentry_version
-  if (version !== undefined && version !== SUPPORTED_PROTOCOL_VERSION) {
+  const version = Option.fromUndefinedOr(auth.value.sentry_version)
+  if (Option.isSome(version) && version.value !== SUPPORTED_PROTOCOL_VERSION) {
     return yield* new InvalidRequest({
-      detail: `不支持的协议版本 ${version}`,
-      context: { reason: "UnSUPPORTED_PROTOCOL_VERSION", version },
+      detail: `不支持的协议版本 ${version.value}`,
+      context: { reason: "UnSUPPORTED_PROTOCOL_VERSION", version: version.value },
     })
   }
 

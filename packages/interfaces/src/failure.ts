@@ -48,5 +48,8 @@ export const FAILURE_FIELDS = {
 
 export const toFailure = (failure: {
   readonly code: FailureCode
-  readonly context?: Record<string, unknown> | undefined
-}): Failure => ({ code: failure.code, context: failure.context })
+  readonly context?: Record<string, unknown>
+}): Failure =>
+  failure.context === undefined
+    ? { code: failure.code }
+    : { code: failure.code, context: failure.context }

@@ -1,18 +1,30 @@
 import type { Exception } from "@watchpost/interfaces"
+import { Option } from "effect"
 import { normalizeValue } from "../value.ts"
 import { frameComponents } from "./frames.ts"
 
 export const exceptionComponents = (
-  exception: Exception | undefined,
-): ReadonlyArray<string> | undefined => {
-  if (exception === undefined || exception.values.length === 0) return undefined
-  return exception.values.map((value) => {
-    const frames = frameComponents(value.stacktrace?.frames ?? [])
-    return JSON.stringify([
-      value.type ?? null,
-      frames.length > 0
-        ? ["stacktrace", ...frames]
-        : ["value", normalizeValue(value.value ?? "<unlabeled>")],
-    ])
+  exception: Option.Option<Exception>,
+): Option.Option<readonly string[]> =>
+  Option.flatMap(exception, (value) => {
+    if (value.values.length === 0) return Option.none()
+    return Option.some(
+      value.values.map((entry) => {
+        const frames = Option.match(Option.fromUndefinedOr(entry.stacktrace), {
+          onNone: () => [],
+          onSome: (trace) => frameComponents(trace.frames),
+        })
+        return JSON.stringify([
+          Option.getOrNull(Option.fromUndefinedOr(entry.type)),
+          frames.length > 0
+            ? ["stacktrace", ...frames]
+            : [
+                "value",
+                normalizeValue(
+                  Option.getOrElse(Option.fromUndefinedOr(entry.value), () => "<unlabeled>"),
+                ),
+              ],
+        ])
+      }),
+    )
   })
-}

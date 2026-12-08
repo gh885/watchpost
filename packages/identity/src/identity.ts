@@ -9,7 +9,7 @@ export type OrgRole = typeof OrgRoleSchema.Type
 export const SessionSchema = Schema.Struct({
   userId: Schema.String,
   email: Schema.String,
-  activeOrganizationId: Schema.optional(Schema.NullOr(Schema.String)),
+  activeOrganizationId: Schema.OptionFromNullOr(Schema.String),
 })
 
 export type Session = typeof SessionSchema.Type
@@ -18,7 +18,7 @@ const IDENTITY_FAILURE_CODES = [
   "Unauthenticated",
   "Unavailable",
   "Corrupt",
-] as const satisfies ReadonlyArray<FailureCode>
+] as const satisfies readonly FailureCode[]
 
 const IdentityFailureCodeSchema = Schema.Literals(IDENTITY_FAILURE_CODES)
 

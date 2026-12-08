@@ -1,4 +1,5 @@
-import { Schema } from "effect"
+import type { Exception } from "@watchpost/interfaces"
+import { Option, Schema } from "effect"
 import { discardInvalid } from "../field.ts"
 
 const frameSchema = Schema.Struct({
@@ -24,11 +25,21 @@ export const exceptionSchema = Schema.Struct({
   values: Schema.Array(discardInvalid(valueSchema)),
 })
 
-export const flattenException = (exception: typeof exceptionSchema.Type | undefined) => {
-  const values = exception?.values.flatMap((value) => {
-    if (value === undefined) return []
-    const frames = value.stacktrace?.frames.filter((frame) => frame !== undefined) ?? []
-    return [{ ...value, stacktrace: frames.length === 0 ? undefined : { frames } }]
+type ExceptionFields = typeof exceptionSchema.Type
+
+export const flattenException = (
+  exception: Option.Option<ExceptionFields>,
+): Option.Option<Exception> =>
+  Option.flatMap(exception, (value) => {
+    const values = value.values.flatMap((item) => {
+      const entry = Option.fromUndefinedOr(item)
+      if (Option.isNone(entry)) return []
+      const { stacktrace, ...rest } = entry.value
+      const frames = Option.match(Option.fromUndefinedOr(stacktrace), {
+        onNone: () => [],
+        onSome: (trace) => trace.frames,
+      })
+      return frames.length === 0 ? [rest] : [{ ...rest, stacktrace: { frames } }]
+    })
+    return values.length === 0 ? Option.none() : Option.some({ values })
   })
-  return values === undefined || values.length === 0 ? undefined : { values }
-}

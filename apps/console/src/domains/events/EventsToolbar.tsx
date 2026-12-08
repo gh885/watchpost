@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next"
 import { Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@watchpost/ui"
 import type { Project } from "#/shared/api/client.ts"
-import type { EventsSearch } from "./search.ts"
+import type { EventsSearch, EventsSearchPatch } from "./search.ts"
 
 export function EventsToolbar({
   search,
@@ -10,9 +10,9 @@ export function EventsToolbar({
   onChange,
 }: {
   readonly search: EventsSearch
-  readonly projects: ReadonlyArray<Project>
+  readonly projects: readonly Project[]
   readonly projectId: string | undefined
-  readonly onChange: (value: Partial<EventsSearch>) => void
+  readonly onChange: (value: EventsSearchPatch) => void
 }) {
   const { t } = useTranslation("common")
   const { t: ti } = useTranslation("issues")
@@ -65,9 +65,9 @@ export function EventsToolbar({
       <Select
         items={ranges}
         value={search.range ?? "14d"}
-        onValueChange={(next) =>
+        onValueChange={(next) => {
           onChange({ range: next === "24h" || next === "all" ? next : "14d" })
-        }
+        }}
       >
         <SelectTrigger>
           <SelectValue />

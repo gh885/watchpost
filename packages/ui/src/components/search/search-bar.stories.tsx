@@ -80,11 +80,11 @@ function RecentSearchesDemo() {
         filterKeySections={filterKeySections}
         recentQueries={recentQueries}
         recentLabel="最近搜索"
-        onSubmitQuery={(query) =>
+        onSubmitQuery={(query) => {
           setRecentQueries((current) =>
             [query, ...current.filter((item) => item !== query)].slice(0, 10),
           )
-        }
+        }}
         labels={labels}
       />
       <p className="text-sm text-muted-foreground">当前查询: {value || "（空）"}</p>
@@ -107,7 +107,9 @@ function AsyncValuesDemo() {
               {
                 key: "environment",
                 getValues: async (search) => {
-                  await new Promise((resolve) => setTimeout(resolve, 500))
+                  await new Promise<void>((resolve) => {
+                    setTimeout(resolve, 500)
+                  })
                   return [
                     { value: "production", count: 128 },
                     { value: "staging", count: 32 },

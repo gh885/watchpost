@@ -1,6 +1,7 @@
 import { Link, useNavigate } from "@tanstack/react-router"
 import { useRef } from "react"
 import { useTranslation } from "react-i18next"
+import { Option } from "effect"
 
 import {
   Checkbox,
@@ -48,11 +49,11 @@ export function IssuesTable({
   projectId,
   projectSlug,
 }: {
-  readonly rows: ReadonlyArray<Issue>
+  readonly rows: readonly Issue[]
   readonly projectId: string
   readonly projectSlug: string
-  readonly selected: ReadonlyArray<string>
-  readonly onSelectedChange: (value: ReadonlyArray<string>) => void
+  readonly selected: readonly string[]
+  readonly onSelectedChange: (value: readonly string[]) => void
   readonly trendRange: "24h" | "14d" | "auto"
   readonly onTrendRangeChange: (value: "24h" | "14d" | "auto") => void
   readonly period: string
@@ -62,11 +63,11 @@ export function IssuesTable({
   readonly onBatchPriority: (value: "high" | "medium" | "low") => void
   readonly batchBusy: boolean
   readonly onBatchStatus: (value: "resolved" | "ignored" | "unresolved") => void
-  readonly members: ReadonlyArray<OrganizationMember>
+  readonly members: readonly OrganizationMember[]
   readonly currentUserId: string | undefined
   readonly fieldsBusy: boolean
   readonly onPriorityChange: (issueId: string, priority: "high" | "medium" | "low") => void
-  readonly onAssigneeChange: (issueId: string, assigneeId: string | null) => void
+  readonly onAssigneeChange: (issueId: string, assigneeId: Option.Option<string>) => void
   readonly platform: string | undefined
 }) {
   const { t } = useTranslation("issues")
@@ -95,7 +96,9 @@ export function IssuesTable({
         rows.some((row) => selected.includes(row.id)) &&
         !rows.every((row) => selected.includes(row.id))
       }
-      onCheckedChange={(checked) => onSelectedChange(checked ? rows.map((row) => row.id) : [])}
+      onCheckedChange={(checked) => {
+        onSelectedChange(checked ? rows.map((row) => row.id) : [])
+      }}
     />
   )
   const rowSelection: RowSelectionState = {}
@@ -118,13 +121,13 @@ export function IssuesTable({
           <Checkbox
             aria-label={t("feed.selectIssue", { issue: row.original.id })}
             checked={row.getIsSelected()}
-            onCheckedChange={(checked, details) =>
+            onCheckedChange={(checked, details) => {
               toggle(
                 row.original.id,
                 checked,
                 "shiftKey" in details.event && details.event.shiftKey === true,
               )
-            }
+            }}
           />
           {!read.has(row.original.id) && <span data-slot="issue-unread" />}
         </div>
@@ -152,18 +155,25 @@ export function IssuesTable({
               params={{ issueId: issue.id }}
               search={{ projectId }}
               data-slot="issue-title-link"
-              onClick={() => markRead(issue.id)}
+              onClick={() => {
+                markRead(issue.id)
+              }}
               preload="intent"
             >
               <IssuePreview issue={issue} title={title} projectId={projectId} userId={userId} />
             </Link>
-            <span data-slot="issue-message" data-level={issue.level}>
+            <span data-slot="issue-message" data-level={Option.getOrUndefined(issue.level)}>
               {message}
             </span>
             <div data-slot="issue-meta">
               <ProjectIcon platform={platform} size="sm" />
               <span>{`${projectSlug.toUpperCase()}-${issue.id.slice(0, 8)}`}</span>
-              <span data-slot="issue-location">{issue.location?.filename ?? "—"}</span>
+              <span data-slot="issue-location">
+                {Option.match(issue.location, {
+                  onNone: () => "—",
+                  onSome: (location) => location.filename ?? "—",
+                })}
+              </span>
             </div>
           </div>
         )
@@ -218,7 +228,9 @@ export function IssuesTable({
                     ? trendRange !== "24h"
                     : trendRange === "24h" || period === "24h"
                 }
-                onClick={() => onTrendRangeChange(option.value)}
+                onClick={() => {
+                  onTrendRangeChange(option.value)
+                }}
               >
                 {option.label}
               </button>
@@ -228,10 +240,10 @@ export function IssuesTable({
       ),
       cell: ({ row }) => (
         <IssueTrend
-          trend={row.original.trend ?? []}
-          events={row.original.period_count ?? row.original.count}
-          start={row.original.trend_start}
-          interval={row.original.trend_interval}
+          trend={Option.getOrElse(row.original.trend, () => [])}
+          events={Option.getOrElse(row.original.period_count, () => row.original.count)}
+          start={Option.getOrUndefined(row.original.trend_start)}
+          interval={Option.getOrUndefined(row.original.trend_interval)}
           status={
             row.original.status === "resolved"
               ? t("feed.resolved")
@@ -256,7 +268,7 @@ export function IssuesTable({
       },
       cell: ({ row }) => (
         <IssueCount
-          value={row.original.period_count ?? row.original.count}
+          value={Option.getOrElse(row.original.period_count, () => row.original.count)}
           lifetime={row.original.count}
           period={periodLabel}
         />
@@ -274,8 +286,11 @@ export function IssuesTable({
       },
       cell: ({ row }) => (
         <IssueCount
-          value={row.original.period_user_count ?? row.original.user_count ?? 0}
-          lifetime={row.original.user_count ?? 0}
+          value={Option.getOrElse(
+            Option.orElse(row.original.period_user_count, () => row.original.user_count),
+            () => 0,
+          )}
+          lifetime={Option.getOrElse(row.original.user_count, () => 0)}
           period={periodLabel}
           users
         />
@@ -295,7 +310,9 @@ export function IssuesTable({
         <PriorityMenu
           priority={row.original.priority}
           disabled={fieldsBusy}
-          onChange={(priority) => onPriorityChange(row.original.id, priority)}
+          onChange={(priority) => {
+            onPriorityChange(row.original.id, priority)
+          }}
         />
       ),
     }),
@@ -315,7 +332,9 @@ export function IssuesTable({
           members={members}
           currentUserId={currentUserId}
           disabled={fieldsBusy}
-          onAssign={(assigneeId) => onAssigneeChange(row.original.id, assigneeId)}
+          onAssign={(assigneeId) => {
+            onAssigneeChange(row.original.id, assigneeId)
+          }}
         />
       ),
     }),
@@ -343,7 +362,9 @@ export function IssuesTable({
                     projectSlug={projectSlug}
                     onStatus={onBatchStatus}
                     onPriority={onBatchPriority}
-                    onClear={() => onSelectedChange([])}
+                    onClear={() => {
+                      onSelectedChange([])
+                    }}
                     onMarkRead={() => {
                       markRead(selected)
                       onSelectedChange([])
@@ -368,7 +389,8 @@ export function IssuesTable({
           window.getSelection()?.removeAllRanges()
           return
         }
-        if (window.getSelection()?.toString()) return
+        const selectionText = window.getSelection()?.toString()
+        if (selectionText !== undefined && selectionText !== "") return
         markRead(row.id)
         void navigate({
           to: "/issues/$issueId",

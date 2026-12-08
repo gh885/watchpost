@@ -1,3 +1,4 @@
+import { Option } from "effect"
 import { parseProjectId } from "#/domains/projects/search.ts"
 
 const ISSUE_STATUSES = ["unresolved", "resolved", "ignored", "all"] as const
@@ -29,14 +30,18 @@ export type IssuesSearch = {
   readonly end?: number
 }
 
-function parseTimestamp(value: unknown): number | undefined {
+export type IssuesSearchPatch = {
+  readonly [K in keyof IssuesSearch]?: IssuesSearch[K] | undefined
+}
+
+function parseTimestamp(value: unknown): Option.Option<number> {
   const time =
     typeof value === "number"
       ? value
       : typeof value === "string" && value !== ""
         ? Number(value)
         : Number.NaN
-  return Number.isFinite(time) && time > 0 ? Math.floor(time) : undefined
+  return Number.isFinite(time) && time > 0 ? Option.some(Math.floor(time)) : Option.none()
 }
 
 export function parseIssuesSearch(search: Record<string, unknown>): IssuesSearch {
@@ -57,24 +62,29 @@ export function parseIssuesSearch(search: Record<string, unknown>): IssuesSearch
     typeof search.environment === "string" && search.environment !== ""
       ? search.environment
       : undefined
+  const query = typeof search.query === "string" ? search.query : undefined
   const parsedStart = parseTimestamp(search.start)
   const parsedEnd = parseTimestamp(search.end)
   const customWindow =
-    range === "custom" &&
-    parsedStart !== undefined &&
-    parsedEnd !== undefined &&
-    parsedStart < parsedEnd
-      ? { start: parsedStart, end: parsedEnd }
-      : undefined
-  return {
-    ...(projectId === undefined ? {} : { projectId }),
-    ...(status === undefined ? {} : { status }),
-    ...(view === undefined ? {} : { view }),
-    ...(typeof search.query === "string" ? { query: search.query } : {}),
-    ...(range === undefined ? {} : { range }),
-    ...(sort === undefined ? {} : { sort }),
-    ...(trend === undefined ? {} : { trend }),
-    ...(environment === undefined ? {} : { environment }),
-    ...(customWindow === undefined ? {} : customWindow),
+    range === "custom"
+      ? Option.flatMap(parsedStart, (start) =>
+          Option.flatMap(parsedEnd, (end) =>
+            start < end ? Option.some({ start, end }) : Option.none(),
+          ),
+        )
+      : Option.none()
+  const result: { -readonly [K in keyof IssuesSearch]?: IssuesSearch[K] } = {}
+  if (projectId !== undefined) result.projectId = projectId
+  if (status !== undefined) result.status = status
+  if (view !== undefined) result.view = view
+  if (query !== undefined) result.query = query
+  if (range !== undefined) result.range = range
+  if (sort !== undefined) result.sort = sort
+  if (trend !== undefined) result.trend = trend
+  if (environment !== undefined) result.environment = environment
+  if (Option.isSome(customWindow)) {
+    result.start = customWindow.value.start
+    result.end = customWindow.value.end
   }
+  return result
 }

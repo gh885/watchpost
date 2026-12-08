@@ -1,13 +1,18 @@
 import { queryOptions, useQuery } from "@tanstack/react-query"
+import { Option } from "effect"
 import { authClient } from "#/auth/client.ts"
 
-function organizationsQueryOptions(userId: string | undefined) {
+const requestFailed = (cause: unknown) => new Error(undefined, { cause })
+
+function organizationsQueryOptions(userId: Option.Option<string>) {
   return queryOptions({
-    queryKey: ["organizations", userId],
-    enabled: Boolean(userId),
+    queryKey: ["organizations", Option.getOrUndefined(userId)],
+    enabled: Option.isSome(userId),
     queryFn: async ({ signal }) => {
       const result = await authClient.organization.list({ fetchOptions: { signal } })
-      if (result.error) throw result.error
+      if (result.error) {
+        throw requestFailed(result.error)
+      }
       return result.data
     },
   })
@@ -15,7 +20,7 @@ function organizationsQueryOptions(userId: string | undefined) {
 
 export function useOrganizations() {
   const { data: session } = authClient.useSession()
-  return useQuery(organizationsQueryOptions(session?.user.id))
+  return useQuery(organizationsQueryOptions(Option.fromUndefinedOr(session?.user.id)))
 }
 
 export type OrganizationMember = {
@@ -24,16 +29,22 @@ export type OrganizationMember = {
   readonly email: string
 }
 
-function membersQueryOptions(userId: string | undefined, organizationId: string | undefined) {
+function membersQueryOptions(userId: Option.Option<string>, organizationId: Option.Option<string>) {
   return queryOptions({
-    queryKey: ["organization-members", userId, organizationId],
-    enabled: Boolean(organizationId && userId),
-    queryFn: async ({ signal }): Promise<Array<OrganizationMember>> => {
+    queryKey: [
+      "organization-members",
+      Option.getOrUndefined(userId),
+      Option.getOrUndefined(organizationId),
+    ],
+    enabled: Option.isSome(organizationId) && Option.isSome(userId),
+    queryFn: async ({ signal }): Promise<OrganizationMember[]> => {
       const result = await authClient.organization.listMembers({
-        query: { organizationId: organizationId ?? "" },
+        query: { organizationId: Option.getOrElse(organizationId, () => "") },
         fetchOptions: { signal },
       })
-      if (result.error) throw result.error
+      if (result.error) {
+        throw requestFailed(result.error)
+      }
       return result.data.members.map((member) => ({
         id: member.user.id,
         name: member.user.name,
@@ -43,7 +54,7 @@ function membersQueryOptions(userId: string | undefined, organizationId: string 
   })
 }
 
-export function useOrganizationMembers(organizationId: string | undefined) {
+export function useOrganizationMembers(organizationId: Option.Option<string>) {
   const { data: session } = authClient.useSession()
-  return useQuery(membersQueryOptions(session?.user.id, organizationId))
+  return useQuery(membersQueryOptions(Option.fromUndefinedOr(session?.user.id), organizationId))
 }

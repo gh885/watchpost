@@ -12,7 +12,7 @@ import { NavRail } from "./NavRail.tsx"
 import { resolveSection } from "./nav.ts"
 import { SectionNav } from "./SectionNav.tsx"
 
-const SIDEBAR_STYLE = { "--sidebar-width": "201px" } as CSSProperties
+const SIDEBAR_STYLE: CSSProperties = { "--sidebar-width": "201px" }
 
 export function ConsoleLayout({ children }: { readonly children: ReactNode }) {
   const { t } = useTranslation("nav")
@@ -29,7 +29,10 @@ export function ConsoleLayout({ children }: { readonly children: ReactNode }) {
   useEffect(() => {
     const organization = organizations.data?.[0]
     if (session === null || organization === undefined) return
-    if (organizations.data?.some((item) => item.id === session.session.activeOrganizationId)) return
+    if (
+      organizations.data?.some((item) => item.id === session.session.activeOrganizationId) === true
+    )
+      return
     void authClient.organization.setActive({ organizationId: organization.id })
   }, [session, organizations.data])
 

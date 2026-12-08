@@ -37,7 +37,7 @@ export function useIssueReadState(key: string) {
   )
   return {
     read,
-    markRead: (ids: string | ReadonlyArray<string>) => {
+    markRead: (ids: string | readonly string[]) => {
       try {
         const next = new Set([...(typeof ids === "string" ? [ids] : ids), ...read])
         window.localStorage.setItem(key, JSON.stringify([...next].slice(0, READ_LIMIT)))

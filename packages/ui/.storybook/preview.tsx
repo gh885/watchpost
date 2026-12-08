@@ -1,3 +1,4 @@
+/// <reference types="vite/client" />
 import { definePreview } from "@storybook/react-vite"
 import { useLayoutEffect } from "react"
 
@@ -10,7 +11,8 @@ const preview = definePreview({
   addons: [],
   decorators: [
     (Story, context) => {
-      const scheme = (context.globals.scheme as Scheme | undefined) ?? "light"
+      const schemeValue: unknown = context.globals.scheme
+      const scheme: Scheme = schemeValue === "dark" ? "dark" : "light"
 
       useLayoutEffect(() => {
         document.documentElement.dataset.colorScheme = scheme

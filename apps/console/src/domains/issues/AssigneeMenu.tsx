@@ -1,5 +1,6 @@
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
+import { Option } from "effect"
 
 import {
   Combobox,
@@ -25,15 +26,16 @@ export function AssigneeMenu({
   disabled,
   onAssign,
 }: {
-  readonly assigneeId: string | undefined
-  readonly members: ReadonlyArray<OrganizationMember>
+  readonly assigneeId: Option.Option<string>
+  readonly members: readonly OrganizationMember[]
   readonly currentUserId: string | undefined
   readonly disabled: boolean
-  readonly onAssign: (value: string | null) => void
+  readonly onAssign: (value: Option.Option<string>) => void
 }) {
   const { t } = useTranslation("issues")
   const [open, setOpen] = useState(false)
-  const assignee = members.find((member) => member.id === assigneeId)
+  const currentAssigneeId = Option.getOrUndefined(assigneeId)
+  const assignee = members.find((member) => member.id === currentAssigneeId)
   const initials = assignee?.name.slice(0, 1).toUpperCase()
 
   return (
@@ -44,7 +46,11 @@ export function AssigneeMenu({
       items={members}
       value={assignee ?? null}
       onValueChange={(member) => {
-        onAssign(member === null || member.id === assigneeId ? null : member.id)
+        onAssign(
+          member === null || member.id === currentAssigneeId
+            ? Option.none()
+            : Option.some(member.id),
+        )
         setOpen(false)
       }}
       itemToStringLabel={(member) => member.name}
@@ -76,9 +82,9 @@ export function AssigneeMenu({
           <strong>{t("feed.assignee")}</strong>
           <button
             type="button"
-            disabled={assigneeId === undefined || disabled}
+            disabled={Option.isNone(assigneeId) || disabled}
             onClick={() => {
-              onAssign(null)
+              onAssign(Option.none())
               setOpen(false)
             }}
           >

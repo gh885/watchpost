@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next"
+import { Option } from "effect"
 import {
   Alert,
   AlertDescription,
@@ -30,8 +31,8 @@ export function SaveIssueViewDialog({
   readonly onClose: () => void
 }) {
   const { t } = useTranslation("issues")
-  const create = useCreateSavedView(userId, projectId)
-  const update = useUpdateSavedView(userId, projectId)
+  const create = useCreateSavedView(Option.fromUndefinedOr(userId), projectId)
+  const update = useUpdateSavedView(Option.fromUndefinedOr(userId), projectId)
   const form = useAppForm({
     defaultValues: { name: existing?.name ?? "" },
     onSubmit: async ({ value }) => {
@@ -39,17 +40,18 @@ export function SaveIssueViewDialog({
         const input = {
           name: value.name.trim(),
           query: search.query ?? "is:unresolved",
-          sort: search.sort,
-          range: search.range,
-          environment: search.environment,
-          status: search.status,
-          view:
+          sort: Option.fromUndefinedOr(search.sort),
+          range: Option.fromUndefinedOr(search.range),
+          environment: Option.fromUndefinedOr(search.environment),
+          status: Option.fromUndefinedOr(search.status),
+          view: Option.some(
             search.view === "errors" || search.view === "warnings"
               ? search.view
               : ("feed" as const),
-          trend: search.trend,
-          start: search.range === "custom" ? search.start : undefined,
-          end: search.range === "custom" ? search.end : undefined,
+          ),
+          trend: Option.fromUndefinedOr(search.trend),
+          start: search.range === "custom" ? Option.fromUndefinedOr(search.start) : Option.none(),
+          end: search.range === "custom" ? Option.fromUndefinedOr(search.end) : Option.none(),
         }
         if (existing) await update.mutateAsync({ viewId: existing.id, input })
         else await create.mutateAsync(input)
@@ -88,7 +90,7 @@ export function SaveIssueViewDialog({
                   : t("views.nameInvalid"),
             }}
           >
-            {(field) => <field.TextField label={t("views.name")} autoFocus maxLength={120} />}
+            {(field) => <field.TextField label={t("views.name")} maxLength={120} />}
           </form.AppField>
           {create.isError || update.isError ? (
             <Alert variant="destructive">

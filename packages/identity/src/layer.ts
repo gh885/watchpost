@@ -1,8 +1,7 @@
 import { EffectSqlAdapter } from "better-auth-effect"
 import { Effect, Layer, Option, Schema } from "effect"
 import { SqlClient } from "effect/sql"
-import type { AuthConfig } from "./auth.ts"
-import { createAuth } from "./auth.ts"
+import { createAuth, type AuthConfig } from "./auth.ts"
 import { Identity, IdentityError } from "./identity.ts"
 
 const SessionResponseSchema = Schema.Struct({
@@ -37,7 +36,10 @@ export const live = (config: AuthConfig) =>
           return Option.some({
             userId: decoded.session.userId,
             email: decoded.user.email,
-            activeOrganizationId: decoded.session.activeOrganizationId,
+            activeOrganizationId:
+              decoded.session.activeOrganizationId === undefined
+                ? Option.none()
+                : Option.fromNullOr(decoded.session.activeOrganizationId),
           })
         }),
         handler: Effect.fn("Identity.handler")(function* (request) {

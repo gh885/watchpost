@@ -1,6 +1,7 @@
 import { Database, Db } from "@watchpost/postgres"
 import { and, asc, eq, lte, or, sql } from "drizzle-orm"
-import { Effect, Layer, Schema } from "effect"
+import { DateTime, Effect, Layer, Option, Schema } from "effect"
+import { FailureSchema } from "@watchpost/interfaces"
 import { EventPayloadSchema } from "../event-payload.ts"
 import { IngestError, IngestQueue, type Delivery } from "../inbox.ts"
 import { inbox } from "./schema.ts"
@@ -15,6 +16,10 @@ const ownership = (delivery: Delivery) =>
   )
 
 const corrupt = (cause: unknown) => new IngestError({ code: "Corrupt", cause })
+
+const toDate = (seconds: number): Date => DateTime.toDate(DateTime.makeUnsafe(seconds * 1000))
+
+const encodeFailure = Schema.encodeEffect(Schema.fromJsonString(FailureSchema))
 
 export const postgres = Layer.effect(
   IngestQueue,
@@ -33,7 +38,7 @@ export const postgres = Layer.effect(
             projectId: payload.event.project_id,
             eventId: payload.event.event.event_id,
             payload: encoded,
-            receivedAt: new Date(payload.receivedAt * 1000),
+            receivedAt: toDate(payload.receivedAt),
           })
           .onConflictDoNothing({ target: [inbox.projectId, inbox.eventId] })
           .pipe(Effect.mapError(unavailable))
@@ -56,7 +61,7 @@ export const postgres = Layer.effect(
                 .limit(1)
                 .for("update", { skipLocked: true })
               const candidate = candidates[0]
-              if (candidate === undefined) return undefined
+              if (candidate === undefined) return Option.none()
               const rows = yield* db
                 .update(inbox)
                 .set({
@@ -68,15 +73,20 @@ export const postgres = Layer.effect(
                 .where(eq(inbox.id, candidate.id))
                 .returning()
               const row = rows[0]
-              if (row === undefined || row.leaseToken === null)
+              if (row === undefined) {
                 return yield* unavailable("领取没有返回租约")
+              }
+              const { leaseToken } = row
+              if (leaseToken === null) {
+                return yield* unavailable("领取没有返回租约")
+              }
               const payload = yield* decodePayload(row.payload).pipe(Effect.mapError(corrupt))
-              return {
+              return Option.some({
                 id: row.id,
-                token: row.leaseToken,
+                token: leaseToken,
                 attempts: row.attempts,
                 payload,
-              }
+              })
             }),
           )
           .pipe(Effect.mapError(unavailable))
@@ -90,23 +100,28 @@ export const postgres = Layer.effect(
           .returning({ id: inbox.id })
           .pipe(Effect.mapError(unavailable))
         if (rows.length === 0) return yield* leaseLost(delivery)
+        return yield* Effect.void
       }),
       fail: Effect.fn("IngestQueue.fail")(function* (delivery, options) {
         const retry = options.retryAfter
+        const lastError = yield* encodeFailure(options.failure).pipe(Effect.mapError(unavailable))
         const rows = yield* connection
           .update(inbox)
           .set({
-            state: retry === undefined ? "failed" : "pending",
-            availableAt:
-              retry === undefined ? sql`now()` : sql`now() + ${retry} * interval '1 second'`,
+            state: Option.isNone(retry) ? "failed" : "pending",
+            availableAt: Option.match(retry, {
+              onNone: () => sql`now()`,
+              onSome: (seconds) => sql`now() + ${seconds} * interval '1 second'`,
+            }),
             leaseToken: null,
             leaseUntil: null,
-            lastError: JSON.stringify(options.failure),
+            lastError,
           })
           .where(ownership(delivery))
           .returning({ id: inbox.id })
           .pipe(Effect.mapError(unavailable))
         if (rows.length === 0) return yield* leaseLost(delivery)
+        return yield* Effect.void
       }),
     })
   }),

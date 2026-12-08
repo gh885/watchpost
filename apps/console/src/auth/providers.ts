@@ -1,27 +1,30 @@
 import { SOCIAL_PROVIDER_VALUES, type SocialProvider } from "@watchpost/interfaces"
 import { useEffect, useState } from "react"
 
-import { apiBaseUrl } from "#/auth/client.ts"
+import { API_BASE_URL } from "#/shared/lib/env.ts"
 
 const isSocialProvider = (value: unknown): value is SocialProvider =>
-  typeof value === "string" && (SOCIAL_PROVIDER_VALUES as ReadonlyArray<string>).includes(value)
+  typeof value === "string" && (SOCIAL_PROVIDER_VALUES as readonly string[]).includes(value)
 
-const readProviders = (body: unknown): ReadonlyArray<SocialProvider> => {
-  const candidates = (body as { socialProviders?: unknown }).socialProviders
+const readProviders = (body: unknown): readonly SocialProvider[] => {
+  if (typeof body !== "object" || body === null) return []
+  const candidates: unknown = Reflect.get(body, "socialProviders")
   return Array.isArray(candidates) ? candidates.filter(isSocialProvider) : []
 }
 
-export function useSocialProviders(): ReadonlyArray<SocialProvider> {
-  const [providers, setProviders] = useState<ReadonlyArray<SocialProvider>>([])
+export function useSocialProviders(): readonly SocialProvider[] {
+  const [providers, setProviders] = useState<readonly SocialProvider[]>([])
 
   useEffect(() => {
     let active = true
-    fetch(`${apiBaseUrl}/api/config`)
-      .then((response) => (response.ok ? response.json() : { socialProviders: [] }))
-      .then((body) => {
-        if (active) setProviders(readProviders(body))
-      })
-      .catch(() => undefined)
+    const load = async () => {
+      const response = await fetch(`${API_BASE_URL}/api/config`)
+      const body: unknown = response.ok ? await response.json() : { socialProviders: [] }
+      if (active) setProviders(readProviders(body))
+    }
+    load().catch(() => {
+      if (active) setProviders([])
+    })
     return () => {
       active = false
     }

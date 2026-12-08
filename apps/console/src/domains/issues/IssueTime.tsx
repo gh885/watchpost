@@ -56,14 +56,7 @@ export function IssueTime({
   return (
     <Tooltip>
       <TooltipTrigger
-        render={
-          <time
-            data-slot="issue-time"
-            dateTime={date.toISOString()}
-            tabIndex={0}
-            aria-label={label}
-          />
-        }
+        render={<time data-slot="issue-time" dateTime={date.toISOString()} aria-label={label} />}
       >
         {relative}
       </TooltipTrigger>

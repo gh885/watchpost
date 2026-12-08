@@ -3,6 +3,7 @@ import { IconChevron } from "@sentry/icons/chevron"
 import { IconClose } from "@sentry/icons/close"
 import { Link, useRouterState } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
+import { Option } from "effect"
 
 import {
   Button,
@@ -108,7 +109,9 @@ function SectionNavigationContent({ section }: { readonly section: SectionId }) 
                             ? "/dashboards"
                             : "/monitors"
                     }
-                    onClick={() => setOpenMobile(false)}
+                    onClick={() => {
+                      setOpenMobile(false)
+                    }}
                   />
                 }
               >
@@ -130,9 +133,9 @@ function IssueNavigation() {
   const search = useRouterState({ select: (state) => state.location.search as IssuesSearch })
   const activeView = search.view ?? "feed"
   const { data: session } = authClient.useSession()
-  const saved = useSavedIssueViews(session?.user.id, search.projectId ?? "")
+  const saved = useSavedIssueViews(Option.fromUndefinedOr(session?.user.id), search.projectId ?? "")
   const labels = issueViewLabels(t)
-  const menu = (views: ReadonlyArray<IssueFeedView>) => (
+  const menu = (views: readonly IssueFeedView[]) => (
     <SidebarMenu>
       {views.map((view) => (
         <SidebarMenuItem key={view}>
@@ -142,7 +145,9 @@ function IssueNavigation() {
               <Link
                 to="/issues"
                 search={view === "feed" ? {} : { view }}
-                onClick={() => setOpenMobile(false)}
+                onClick={() => {
+                  setOpenMobile(false)
+                }}
               />
             }
           >
@@ -182,7 +187,9 @@ function IssueNavigation() {
                 <Link
                   to="/issues"
                   search={savedViewSearch(view)}
-                  onClick={() => setOpenMobile(false)}
+                  onClick={() => {
+                    setOpenMobile(false)
+                  }}
                 />
               }
             >

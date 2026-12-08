@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
+import { Option } from "effect"
 
 import { Badge, createDataTableColumnHelper, DataTable } from "@watchpost/ui"
 
@@ -12,7 +13,7 @@ export function EventsTable({
   events,
   projectId,
 }: {
-  readonly events: ReadonlyArray<EventSummary>
+  readonly events: readonly EventSummary[]
   readonly projectId: string
 }) {
   const { t, i18n } = useTranslation("events")
@@ -51,12 +52,16 @@ export function EventsTable({
     helper.accessor("level", {
       header: t("columns.level"),
       enableSorting: false,
-      cell: ({ row }) => <Badge variant="outline">{row.original.level ?? row.original.type}</Badge>,
+      cell: ({ row }) => (
+        <Badge variant="outline">
+          {Option.getOrElse(row.original.level, () => row.original.type)}
+        </Badge>
+      ),
     }),
     helper.accessor("environment", {
       header: t("columns.environment"),
       enableSorting: false,
-      cell: ({ row }) => row.original.environment ?? "—",
+      cell: ({ row }) => Option.getOrElse(row.original.environment, () => "—"),
     }),
     helper.accessor("timestamp", {
       header: t("columns.publishedAt"),

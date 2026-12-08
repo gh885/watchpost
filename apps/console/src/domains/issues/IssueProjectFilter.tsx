@@ -3,6 +3,7 @@ import { IconChevron } from "@sentry/icons/chevron"
 import { IconSearch } from "@sentry/icons/search"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
+import { Option } from "effect"
 import {
   Button,
   DropdownMenu,
@@ -23,7 +24,7 @@ export function IssueProjectFilter({
   projectId,
   onChange,
 }: {
-  readonly projects: ReadonlyArray<Project>
+  readonly projects: readonly Project[]
   readonly projectId: string | undefined
   readonly onChange: (projectId: string) => void
 }) {
@@ -42,44 +43,45 @@ export function IssueProjectFilter({
         className="console-project-filter"
         render={<Button variant="outline" size="lg" />}
       >
-        <ProjectIcon platform={project?.platform} />
+        <ProjectIcon
+          platform={project === undefined ? undefined : Option.getOrUndefined(project.platform)}
+        />
         <span className="truncate">{project?.slug ?? t("feed.allProjects")}</span>
         <IconChevron aria-hidden="true" direction="down" className="size-2.5" />
       </DropdownMenuTrigger>
       <DropdownMenuContent data-issue-filter="project" align="start" sideOffset={6}>
         <DropdownMenuGroup>
           <IssueFilterHeading title={t("filters.projects")} hint={t("filters.projectsHint")} />
-          <div
-            data-slot="issue-filter-search"
-            onKeyDown={(event) => {
-              if (
-                event.key !== "Escape" &&
-                event.key !== "Tab" &&
-                event.key !== "ArrowDown" &&
-                event.key !== "ArrowUp"
-              )
-                event.stopPropagation()
-            }}
-          >
-            <InputGroup>
-              <InputGroupAddon>
-                <IconSearch aria-hidden="true" size="xs" />
-              </InputGroupAddon>
-              <InputGroupInput
-                autoFocus
-                aria-label={t("filters.searchProjects")}
-                placeholder={t("filters.search")}
-                value={query}
-                onChange={(event) => setQuery(event.target.value)}
-              />
-            </InputGroup>
-          </div>
+          <InputGroup data-slot="issue-filter-search">
+            <InputGroupAddon>
+              <IconSearch aria-hidden="true" size="xs" />
+            </InputGroupAddon>
+            <InputGroupInput
+              aria-label={t("filters.searchProjects")}
+              placeholder={t("filters.search")}
+              value={query}
+              onChange={(event) => {
+                setQuery(event.target.value)
+              }}
+              onKeyDown={(event) => {
+                if (
+                  event.key !== "Escape" &&
+                  event.key !== "Tab" &&
+                  event.key !== "ArrowDown" &&
+                  event.key !== "ArrowUp"
+                )
+                  event.stopPropagation()
+              }}
+            />
+          </InputGroup>
           {matches.map((item) => (
             <DropdownMenuCheckboxItem
               key={item.projectId}
               checked={item.projectId === projectId}
               closeOnClick
-              onCheckedChange={() => onChange(item.projectId)}
+              onCheckedChange={() => {
+                onChange(item.projectId)
+              }}
             >
               <span
                 data-slot="issue-filter-check"
@@ -88,7 +90,7 @@ export function IssueProjectFilter({
               >
                 {item.projectId === projectId ? <IconCheckmark size="xs" /> : null}
               </span>
-              <ProjectIcon platform={item.platform} />
+              <ProjectIcon platform={Option.getOrUndefined(item.platform)} />
               <span className="truncate">{item.slug}</span>
             </DropdownMenuCheckboxItem>
           ))}

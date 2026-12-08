@@ -5,12 +5,11 @@ import { IconChevron } from "@sentry/icons/chevron"
 import { IconClock } from "@sentry/icons/clock"
 import { IconDelete } from "@sentry/icons/delete"
 import { IconEllipsis } from "@sentry/icons/ellipsis"
-import { IconExclamation } from "@sentry/icons/exclamation"
+import { IconWarning } from "@sentry/icons/warning"
 import { IconGraphLine } from "@sentry/icons/graphLine"
 import { IconIssues } from "@sentry/icons/issues"
 import { IconSearch } from "@sentry/icons/search"
 import { IconSettings } from "@sentry/icons/settings"
-import { IconWarning } from "@sentry/icons/warning"
 import { useState } from "react"
 import { toast } from "sonner"
 
@@ -133,11 +132,19 @@ function App() {
           <Button
             variant="outline"
             size="sm"
-            onClick={() => setTheme(theme === "dark" ? "light" : "dark")}
+            onClick={() => {
+              setTheme(theme === "dark" ? "light" : "dark")
+            }}
           >
             {theme === "dark" ? "浅色" : "深色"}
           </Button>
-          <Button variant="default" size="sm" onClick={() => toast.success("已创建新的 Issue")}>
+          <Button
+            variant="default"
+            size="sm"
+            onClick={() => {
+              toast.success("已创建新的 Issue")
+            }}
+          >
             <IconAdd aria-hidden="true" />
             新建
           </Button>
@@ -156,7 +163,7 @@ function App() {
               key={item.label}
               type="button"
               className={`flex h-8 items-center gap-2 rounded-md px-2 text-sm ${
-                item.active
+                item.active === true
                   ? "bg-sidebar-accent text-sidebar-accent-foreground"
                   : "text-muted-foreground hover:bg-hover hover:text-foreground"
               }`}
@@ -223,7 +230,12 @@ function App() {
               </Field>
               <Field>
                 <FieldLabel>密度</FieldLabel>
-                <ToggleGroup value={spacing} onValueChange={(value) => setSpacing(value)}>
+                <ToggleGroup
+                  value={spacing}
+                  onValueChange={(value) => {
+                    setSpacing(value)
+                  }}
+                >
                   <ToggleGroupItem value="sm">紧凑</ToggleGroupItem>
                   <ToggleGroupItem value="md">标准</ToggleGroupItem>
                   <ToggleGroupItem value="lg">宽松</ToggleGroupItem>
@@ -247,12 +259,12 @@ function App() {
           <Section title="提示">
             <div className="grid gap-2 lg:grid-cols-2">
               <Alert>
-                <IconExclamation aria-hidden="true" />
+                <IconWarning aria-hidden="true" />
                 <AlertTitle>默认提示</AlertTitle>
                 <AlertDescription>用 content-secondary 承载说明文字。</AlertDescription>
               </Alert>
               <Alert variant="info">
-                <IconExclamation aria-hidden="true" />
+                <IconWarning aria-hidden="true" />
                 <AlertTitle>信息</AlertTitle>
                 <AlertDescription>重试次数已达上限。</AlertDescription>
               </Alert>
@@ -267,7 +279,7 @@ function App() {
                 <AlertDescription>该 Issue 已被静音 7 天。</AlertDescription>
               </Alert>
               <Alert variant="destructive">
-                <IconExclamation aria-hidden="true" />
+                <IconWarning aria-hidden="true" />
                 <AlertTitle>失败</AlertTitle>
                 <AlertDescription>relay 返回 429。</AlertDescription>
               </Alert>
@@ -421,7 +433,9 @@ function App() {
 
               <Button
                 variant="outline"
-                onClick={() => toast("后台同步中", { description: "预计 30 秒完成" })}
+                onClick={() => {
+                  toast("后台同步中", { description: "预计 30 秒完成" })
+                }}
               >
                 触发 Toast
               </Button>

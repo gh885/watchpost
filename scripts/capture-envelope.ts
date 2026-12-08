@@ -1,4 +1,4 @@
-import { createServer } from "node:http"
+import { createServer, type IncomingMessage, type ServerResponse } from "node:http"
 import { mkdir, writeFile } from "node:fs/promises"
 import { randomUUID } from "node:crypto"
 import { dirname } from "node:path"
@@ -9,7 +9,15 @@ import { Result } from "effect"
 import { parseEnvelope, type Envelope } from "@watchpost/envelope"
 
 const HOST = "127.0.0.1"
-const PORT = Number(process.env.CAPTURE_PORT ?? 4567)
+const parsePort = (raw: string | undefined): number => {
+  if (raw === undefined) return 4567
+  const port = Number(raw)
+  if (!Number.isInteger(port) || port < 1 || port > 65535) {
+    throw new Error(`CAPTURE_PORT 必须是 1-65535 的整数，收到：${raw}`)
+  }
+  return port
+}
+const PORT = parsePort(process.env.CAPTURE_PORT)
 const SAMPLE_PATH = fileURLToPath(new URL("../docs/samples/envelope-raw.txt", import.meta.url))
 
 type Captured = {
@@ -32,10 +40,10 @@ const capture = new Promise<Captured>((resolve) => {
   resolveCapture = resolve
 })
 
-const server = createServer(async (request, response) => {
+const handleCapture = async (request: IncomingMessage, response: ServerResponse) => {
   const chunks: Buffer[] = []
   for await (const chunk of request) {
-    chunks.push(chunk as Buffer)
+    if (Buffer.isBuffer(chunk)) chunks.push(chunk)
   }
   const raw = Buffer.concat(chunks)
   const compressed = request.headers["content-encoding"] === "gzip"
@@ -61,9 +69,17 @@ const server = createServer(async (request, response) => {
     compressed,
     compressedBytes: raw.byteLength,
   })
+}
+
+const server = createServer((request, response) => {
+  void handleCapture(request, response)
 })
 
-await new Promise<void>((resolve) => server.listen(PORT, HOST, resolve))
+await new Promise<void>((resolve) => {
+  server.listen(PORT, HOST, () => {
+    resolve()
+  })
+})
 
 Sentry.init({
   dsn: `http://publickey@${HOST}:${PORT}/1`,
@@ -90,7 +106,11 @@ if (!flushed) {
 
 const captured = await Promise.race([
   capture,
-  new Promise<null>((resolve) => setTimeout(() => resolve(null), 5000)),
+  new Promise<null>((resolve) => {
+    setTimeout(() => {
+      resolve(null)
+    }, 5000)
+  }),
 ])
 
 server.close()
@@ -106,7 +126,7 @@ const headerLines = Object.entries(captured.headers)
 const sample = [`${captured.method} ${captured.url}`, ...headerLines, "", captured.body].join("\n")
 
 await mkdir(dirname(SAMPLE_PATH), { recursive: true })
-await writeFile(SAMPLE_PATH, `${sample.endsWith("\n") ? sample : `${sample}\n`}`, "utf8")
+await writeFile(SAMPLE_PATH, sample.endsWith("\n") ? sample : `${sample}\n`, "utf8")
 
 console.log(
   [

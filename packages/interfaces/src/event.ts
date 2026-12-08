@@ -27,10 +27,10 @@ export const EventTypeSchema = Schema.Literals(EVENT_TYPE_VALUES)
 export type EventType = typeof EventTypeSchema.Type
 
 export const UserSchema = Schema.Struct({
-  id: Schema.optional(Schema.String),
-  username: Schema.optional(Schema.String),
-  email: Schema.optional(Schema.String),
-  ip_address: Schema.optional(Schema.String),
+  id: Schema.optionalKey(Schema.String),
+  username: Schema.optionalKey(Schema.String),
+  email: Schema.optionalKey(Schema.String),
+  ip_address: Schema.optionalKey(Schema.String),
 })
 
 export type User = typeof UserSchema.Type
@@ -39,15 +39,15 @@ export const EventSchema = Schema.Struct({
   type: EventTypeSchema,
   event_id: EventIdSchema,
   timestamp: TimestampSchema,
-  level: Schema.optional(LevelSchema),
-  platform: Schema.optional(Schema.String),
-  environment: Schema.optional(Schema.String),
-  release: Schema.optional(Schema.String),
-  message: Schema.optional(MessageSchema),
-  exception: Schema.optional(ExceptionSchema),
-  contexts: Schema.optional(ContextsSchema),
-  user: Schema.optional(UserSchema),
-  fingerprint: Schema.optional(Schema.Array(Schema.String)),
+  level: Schema.optionalKey(LevelSchema),
+  platform: Schema.optionalKey(Schema.String),
+  environment: Schema.optionalKey(Schema.String),
+  release: Schema.optionalKey(Schema.String),
+  message: Schema.optionalKey(MessageSchema),
+  exception: Schema.optionalKey(ExceptionSchema),
+  contexts: Schema.optionalKey(ContextsSchema),
+  user: Schema.optionalKey(UserSchema),
+  fingerprint: Schema.optionalKey(Schema.Array(Schema.String)),
 })
 
 export type Event = typeof EventSchema.Type

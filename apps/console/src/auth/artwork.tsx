@@ -18,7 +18,7 @@ type ArtworkLayer = {
   readonly entrance?: { readonly x?: number; readonly y?: number }
 }
 
-const ARTWORK_LAYERS: ReadonlyArray<ArtworkLayer> = [
+const ARTWORK_LAYERS: readonly ArtworkLayer[] = [
   {
     id: "clouds",
     x: 377.78,

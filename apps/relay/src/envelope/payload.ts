@@ -1,9 +1,8 @@
 import { InvalidRequest } from "@watchpost/api"
-import { decodeEvent, type PayloadErrorCode } from "@watchpost/envelope"
+import { decodeEvent, type Envelope, type PayloadErrorCode } from "@watchpost/envelope"
 import type { Event } from "@watchpost/interfaces"
-import { Effect, Option } from "effect"
+import { Effect, type Option } from "effect"
 import type { SecureRandom } from "effect/crypto"
-import type { Envelope } from "@watchpost/envelope"
 
 const PAYLOAD_ERROR_DETAIL = {
   MalformedPayload: "事件载荷无法解析",

@@ -8,7 +8,7 @@ import {
 type Catalog = Record<AppLocale, Record<string, Record<string, string>>>
 
 function emptyCatalog(): Catalog {
-  return Object.fromEntries(SUPPORTED_LOCALES.map((locale) => [locale, {}])) as unknown as Catalog
+  return Object.fromEntries(SUPPORTED_LOCALES.map((locale) => [locale, {}]))
 }
 
 export const RESOURCES: Catalog = Object.entries(LOCALE_MODULES).reduce<Catalog>(
@@ -19,7 +19,7 @@ export const RESOURCES: Catalog = Object.entries(LOCALE_MODULES).reduce<Catalog>
 
     if (locale === undefined || namespace === undefined) return catalog
 
-    const appLocale = locale as AppLocale
+    const appLocale = locale
     catalog[appLocale] = { ...catalog[appLocale], [namespace]: messages }
 
     return catalog

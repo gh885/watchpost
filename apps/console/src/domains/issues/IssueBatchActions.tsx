@@ -27,7 +27,7 @@ export function IssueBatchActions({
   onMarkRead,
 }: {
   readonly busy: boolean
-  readonly selected: ReadonlyArray<string>
+  readonly selected: readonly string[]
   readonly projectId: string
   readonly projectSlug: string
   readonly onStatus: (status: "resolved" | "ignored" | "unresolved") => void
@@ -58,7 +58,14 @@ export function IssueBatchActions({
       aria-label={t("feed.selected", { count: selected.length })}
     >
       <ButtonGroup>
-        <Button variant="outline" size="xs" disabled={busy} onClick={() => onStatus("resolved")}>
+        <Button
+          variant="outline"
+          size="xs"
+          disabled={busy}
+          onClick={() => {
+            onStatus("resolved")
+          }}
+        >
           {t("detail.actions.resolve")}
         </Button>
         <DropdownMenu>
@@ -76,17 +83,32 @@ export function IssueBatchActions({
             <IconChevron aria-hidden="true" direction="down" size="xs" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start">
-            <DropdownMenuItem onClick={() => onStatus("resolved")}>
+            <DropdownMenuItem
+              onClick={() => {
+                onStatus("resolved")
+              }}
+            >
               {t("feed.resolveNow")}
             </DropdownMenuItem>
-            <DropdownMenuItem onClick={() => onStatus("unresolved")}>
+            <DropdownMenuItem
+              onClick={() => {
+                onStatus("unresolved")
+              }}
+            >
               {t("detail.actions.reopen")}
             </DropdownMenuItem>
           </DropdownMenuContent>
         </DropdownMenu>
       </ButtonGroup>
       <ButtonGroup>
-        <Button variant="outline" size="xs" disabled={busy} onClick={() => onStatus("ignored")}>
+        <Button
+          variant="outline"
+          size="xs"
+          disabled={busy}
+          onClick={() => {
+            onStatus("ignored")
+          }}
+        >
           {t("detail.actions.archive")}
         </Button>
         <DropdownMenu>
@@ -104,7 +126,11 @@ export function IssueBatchActions({
             <IconChevron aria-hidden="true" direction="down" size="xs" />
           </DropdownMenuTrigger>
           <DropdownMenuContent align="start">
-            <DropdownMenuItem onClick={() => onStatus("ignored")}>
+            <DropdownMenuItem
+              onClick={() => {
+                onStatus("ignored")
+              }}
+            >
               {t("feed.forever")}
             </DropdownMenuItem>
           </DropdownMenuContent>

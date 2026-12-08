@@ -1,4 +1,4 @@
-import { Result } from "effect"
+import { Option, Result } from "effect"
 import type { Envelope, EnvelopeItem } from "./envelope.ts"
 import type { ParseErrorCode, ParseFailure } from "./failure.ts"
 import { decodeEnvelopeHeader, decodeItemHeader } from "./header.ts"
@@ -29,12 +29,12 @@ const readJsonLine = (
   if (end === -1) return fail(codes.missingNewline, start)
 
   const line = decodeUtf8(body.subarray(start, end))
-  if (line === undefined) return fail(codes.notUtf8, start)
+  if (Option.isNone(line)) return fail(codes.notUtf8, start)
 
-  const raw = parseJsonObject(line)
-  if (raw === undefined) return fail(codes.notJsonObject, start)
+  const raw = parseJsonObject(line.value)
+  if (Option.isNone(raw)) return fail(codes.notJsonObject, start)
 
-  return Result.succeed({ raw, end })
+  return Result.succeed({ raw: raw.value, end })
 }
 
 const ENVELOPE_HEADER_CODES: JsonLineCodes = {
@@ -91,21 +91,17 @@ export const parseEnvelope = (body: Uint8Array): Result.Result<Envelope, ParseFa
     if (Result.isFailure(line)) return Result.fail(line.failure)
 
     const header = decodeItemHeader(line.success.raw)
-    if (header === undefined) return fail("ItemHeaderInvalid", cursor)
+    if (Option.isNone(header)) return fail("ItemHeaderInvalid", cursor)
 
     const payloadStart = line.success.end + 1
 
-    if (header.length === undefined) {
-      const read = readLinePayload(body, payloadStart)
-      items.push({ header, payload: read.payload })
-      cursor = read.cursor
-      continue
-    }
-
-    const read = readSizedPayload(body, payloadStart, header.length)
+    const read = Option.match(Option.fromUndefinedOr(header.value.length), {
+      onNone: () => Result.succeed(readLinePayload(body, payloadStart)),
+      onSome: (length) => readSizedPayload(body, payloadStart, length),
+    })
     if (Result.isFailure(read)) return Result.fail(read.failure)
 
-    items.push({ header, payload: read.success.payload })
+    items.push({ header: header.value, payload: read.success.payload })
     cursor = read.success.cursor
   }
 

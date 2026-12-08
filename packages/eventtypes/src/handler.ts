@@ -1,10 +1,11 @@
 import type { Event, Location } from "@watchpost/interfaces"
+import type { Option } from "effect"
 
 export type Descriptor = {
   readonly title: string
-  readonly location?: Location
+  readonly location: Option.Option<Location>
 }
 
 export type EventTypeHandler = {
-  readonly describe: (event: Event) => Descriptor | undefined
+  readonly describe: (event: Event) => Option.Option<Descriptor>
 }

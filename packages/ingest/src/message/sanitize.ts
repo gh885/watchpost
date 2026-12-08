@@ -1,31 +1,34 @@
 import type { Message } from "@watchpost/interfaces"
+import { Option } from "effect"
 import { clean } from "../text.ts"
 import { format } from "./format.ts"
 
 const MAX_MESSAGE_LENGTH = 8192
 
-const cleanText = (text: string | undefined): string | undefined => {
-  if (text === undefined) return undefined
+const cleanText = (text: Option.Option<string>): Option.Option<string> =>
+  Option.flatMap(text, (value) => {
+    const cleaned = clean(value, MAX_MESSAGE_LENGTH)
+    return cleaned === "" ? Option.none() : Option.some(cleaned)
+  })
 
-  const cleaned = clean(text, MAX_MESSAGE_LENGTH)
-  return cleaned === "" ? undefined : cleaned
-}
-
-export const normalizeMessage = (message: Message | undefined): Message | undefined => {
-  if (message === undefined) return undefined
-
-  const rendered =
-    message.formatted === undefined &&
-    message.template !== undefined &&
-    message.params !== undefined
-      ? format(message.template, message.params)
-      : undefined
-  const formatted = cleanText(message.formatted ?? rendered)
-  const template = cleanText(message.template)
-  const params =
-    message.params === undefined || message.params.length === 0 ? undefined : message.params
-
-  return template === undefined && formatted === undefined
-    ? undefined
-    : { template, formatted, params }
-}
+export const normalizeMessage = (message: Option.Option<Message>): Option.Option<Message> =>
+  Option.flatMap(message, (value) => {
+    const template = Option.fromUndefinedOr(value.template)
+    const rendered = Option.flatMap(template, (text) =>
+      Option.flatMap(Option.fromUndefinedOr(value.params), (params) => format(text, params)),
+    )
+    const formatted = cleanText(
+      Option.orElse(Option.fromUndefinedOr(value.formatted), () => rendered),
+    )
+    const cleanedTemplate = cleanText(template)
+    const params = Option.filter(
+      Option.fromUndefinedOr(value.params),
+      (entries) => entries.length > 0,
+    )
+    if (Option.isNone(cleanedTemplate) && Option.isNone(formatted)) return Option.none()
+    return Option.some({
+      ...(Option.isSome(cleanedTemplate) ? { template: cleanedTemplate.value } : {}),
+      ...(Option.isSome(formatted) ? { formatted: formatted.value } : {}),
+      ...(Option.isSome(params) ? { params: params.value } : {}),
+    })
+  })

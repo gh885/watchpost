@@ -3,17 +3,19 @@ import * as React from "react"
 const MOBILE_BREAKPOINT = 768
 
 export function useIsMobile(breakpoint = MOBILE_BREAKPOINT) {
-  const [isMobile, setIsMobile] = React.useState<boolean | undefined>(undefined)
-
-  React.useEffect(() => {
-    const mql = window.matchMedia(`(width < ${breakpoint}px)`)
-    const onChange = () => {
-      setIsMobile(mql.matches)
-    }
-    mql.addEventListener("change", onChange)
-    setIsMobile(mql.matches)
-    return () => mql.removeEventListener("change", onChange)
-  }, [breakpoint])
-
-  return !!isMobile
+  const subscribe = React.useCallback(
+    (onChange: () => void) => {
+      const mql = window.matchMedia(`(width < ${breakpoint}px)`)
+      mql.addEventListener("change", onChange)
+      return () => {
+        mql.removeEventListener("change", onChange)
+      }
+    },
+    [breakpoint],
+  )
+  const getSnapshot = React.useCallback(
+    () => window.matchMedia(`(width < ${breakpoint}px)`).matches,
+    [breakpoint],
+  )
+  return React.useSyncExternalStore(subscribe, getSnapshot, () => false)
 }

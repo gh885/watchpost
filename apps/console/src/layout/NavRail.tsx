@@ -1,6 +1,6 @@
 import { IconEllipsis } from "@sentry/icons/ellipsis"
 import { IconBroadcast } from "@sentry/icons/broadcast"
-import { IconBusiness } from "@sentry/icons/business"
+import { IconLightning } from "@sentry/icons/lightning"
 import { IconSearch } from "@sentry/icons/search"
 import { IconCircleDashed } from "@sentry/icons/circleDashed"
 import { IconMenu } from "@sentry/icons/menu"
@@ -55,6 +55,7 @@ export function NavRail({ inDrawer = false }: { readonly inDrawer?: boolean }) {
           <DropdownMenuTrigger
             render={
               <button
+                type="button"
                 className="console-brand flex size-8 items-center justify-center overflow-hidden border rounded-md font-medium cursor-pointer"
                 aria-label={t("actions.organization")}
               />
@@ -113,7 +114,9 @@ export function NavRail({ inDrawer = false }: { readonly inDrawer?: boolean }) {
 function NavigationTools({ mobile = false }: { readonly mobile?: boolean }) {
   const { t } = useTranslation("nav")
   const { isMobile } = useSidebar()
-  const unavailable = () => toast(t("preview.unavailable"))
+  const unavailable = () => {
+    toast(t("preview.unavailable"))
+  }
   const actions = {
     search: {
       label: t("actions.search"),
@@ -121,7 +124,7 @@ function NavigationTools({ mobile = false }: { readonly mobile?: boolean }) {
       onClick: () => document.getElementById("issue-search")?.focus(),
     },
     onboarding: { label: t("actions.onboarding"), icon: IconCircleDashed, onClick: unavailable },
-    upgrade: { label: t("actions.upgrade"), icon: IconBusiness, onClick: unavailable },
+    upgrade: { label: t("actions.upgrade"), icon: IconLightning, onClick: unavailable },
     whatsNew: { label: t("actions.whatsNew"), icon: IconBroadcast, onClick: unavailable },
   }
   const order = mobile
@@ -132,7 +135,7 @@ function NavigationTools({ mobile = false }: { readonly mobile?: boolean }) {
       {order.map((name) => {
         const { label, icon: Icon, onClick } = actions[name]
         return (
-          <button key={name} aria-label={label} onClick={onClick}>
+          <button key={name} type="button" aria-label={label} onClick={onClick}>
             <Icon aria-hidden="true" />
             {!mobile && name === "onboarding" && (
               <span className="console-onboarding-count absolute text-accent-foreground">{5}</span>
@@ -141,7 +144,7 @@ function NavigationTools({ mobile = false }: { readonly mobile?: boolean }) {
         )
       })}
       <DropdownMenu>
-        <DropdownMenuTrigger render={<button aria-label={t("actions.help")} />}>
+        <DropdownMenuTrigger render={<button type="button" aria-label={t("actions.help")} />}>
           <IconEllipsis aria-hidden="true" />
         </DropdownMenuTrigger>
         <DropdownMenuContent
@@ -149,7 +152,11 @@ function NavigationTools({ mobile = false }: { readonly mobile?: boolean }) {
           align={mobile || !isMobile ? "end" : "center"}
           className={mobile ? undefined : "console-navigation-menu"}
         >
-          <DropdownMenuItem onClick={() => toast(t("preview.description"))}>
+          <DropdownMenuItem
+            onClick={() => {
+              toast(t("preview.description"))
+            }}
+          >
             <IconQuestion aria-hidden="true" />
             {t("actions.help")}
           </DropdownMenuItem>
@@ -180,6 +187,7 @@ function AccountMenu() {
       <DropdownMenuTrigger
         render={
           <button
+            type="button"
             className="console-user flex w-8 h-8 items-center justify-center overflow-hidden border rounded-md font-medium cursor-pointer"
             aria-label={t("actions.account")}
           />
@@ -194,7 +202,11 @@ function AccountMenu() {
       >
         <DropdownMenuGroup>
           <DropdownMenuLabel>{email ?? t("actions.account")}</DropdownMenuLabel>
-          <DropdownMenuItem onClick={() => setTheme(theme === "dark" ? "light" : "dark")}>
+          <DropdownMenuItem
+            onClick={() => {
+              setTheme(theme === "dark" ? "light" : "dark")
+            }}
+          >
             {theme === "dark" ? t("theme.toLight") : t("theme.toDark")}
           </DropdownMenuItem>
         </DropdownMenuGroup>
@@ -207,11 +219,12 @@ function AccountMenu() {
         <DropdownMenuSeparator />
         <DropdownMenuItem
           onClick={() => {
-            void authClient.signOut().then(async () => {
+            void (async () => {
+              await authClient.signOut()
               await queryClient.cancelQueries()
               queryClient.clear()
-              await navigate({ to: "/login", search: { projectId: undefined } })
-            })
+              await navigate({ to: "/login", search: {} })
+            })()
           }}
         >
           {t("actions.signOut")}

@@ -1,13 +1,14 @@
-import type {
-  EventId,
-  EventSchema,
-  EventType,
-  IssueId,
-  Level,
-  Location,
-  ProjectId,
+import {
+  EVENT_TYPE_VALUES,
+  LEVEL_VALUES,
+  type EventId,
+  type EventSchema,
+  type EventType,
+  type IssueId,
+  type Level,
+  type Location,
+  type ProjectId,
 } from "@watchpost/interfaces"
-import { EVENT_TYPE_VALUES, LEVEL_VALUES } from "@watchpost/interfaces"
 import {
   index,
   integer,

@@ -14,13 +14,16 @@ export function useHighlightedCode(value: string, language: string) {
   React.useEffect(() => {
     let cancelled = false
 
-    loadHighlighter(language)
-      .then((next) => {
-        if (!cancelled) {
-          setLoaded({ language, highlighter: next })
-        }
-      })
-      .catch(() => {})
+    const load = async () => {
+      const next = await loadHighlighter(language)
+      if (!cancelled) {
+        setLoaded({ language, highlighter: next })
+      }
+    }
+
+    load().catch(() => {
+      setLoaded(null)
+    })
 
     return () => {
       cancelled = true

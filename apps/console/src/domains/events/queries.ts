@@ -1,6 +1,6 @@
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query"
 import { EventIdSchema, IssueIdSchema, ProjectIdSchema, type Cursor } from "@watchpost/interfaces"
-import { Schema } from "effect"
+import { Option, Schema } from "effect"
 import { request } from "#/shared/api/client.ts"
 import { uniqueBy } from "#/shared/lib/array.ts"
 
@@ -17,13 +17,14 @@ export type EventFilters = {
 }
 
 export function eventsQueryOptions(
-  userId: string | undefined,
+  userId: Option.Option<string>,
   projectId: string,
   filters: EventFilters,
 ) {
+  const { issueId: filterIssueId, ...restFilters } = filters
   return infiniteQueryOptions({
-    queryKey: ["events", userId, projectId, "list", filters],
-    enabled: Boolean(projectId && userId),
+    queryKey: ["events", Option.getOrUndefined(userId), projectId, "list", filters],
+    enabled: Boolean(projectId && Option.isSome(userId)),
     initialPageParam: undefined as Cursor | undefined,
     queryFn: ({ pageParam, signal }) =>
       request(
@@ -31,15 +32,15 @@ export function eventsQueryOptions(
           api.events.listEvents({
             params: { projectId: decodeProjectId(projectId) },
             query: {
-              ...filters,
-              issueId: filters.issueId === undefined ? undefined : decodeIssueId(filters.issueId),
-              cursor: pageParam,
+              ...restFilters,
+              ...(filterIssueId === undefined ? {} : { issueId: decodeIssueId(filterIssueId) }),
+              ...(pageParam === undefined ? {} : { cursor: pageParam }),
               limit: 50,
             },
           }),
         signal,
       ),
-    getNextPageParam: (page) => page.nextCursor,
+    getNextPageParam: (page) => Option.getOrUndefined(page.nextCursor),
     select: (data) =>
       uniqueBy(
         data.pages.flatMap((page) => page.events),
@@ -48,10 +49,14 @@ export function eventsQueryOptions(
   })
 }
 
-export function eventQueryOptions(userId: string | undefined, projectId: string, eventId: string) {
+export function eventQueryOptions(
+  userId: Option.Option<string>,
+  projectId: string,
+  eventId: string,
+) {
   return queryOptions({
-    queryKey: ["events", userId, projectId, "detail", eventId],
-    enabled: Boolean(projectId && eventId && userId),
+    queryKey: ["events", Option.getOrUndefined(userId), projectId, "detail", eventId],
+    enabled: Boolean(projectId && eventId && Option.isSome(userId)),
     queryFn: ({ signal }) =>
       request(
         (api) =>

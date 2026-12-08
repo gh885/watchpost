@@ -43,17 +43,25 @@ function ResetPasswordPage() {
   })
 
   useEffect(() => {
-    if (!done) return
+    if (!done) return () => {}
     if (remaining === 0) {
       void navigate({ to: "/login" })
-      return
+      return () => {}
     }
-    const timer = globalThis.setTimeout(() => setRemaining((seconds) => seconds - 1), 1000)
-    return () => globalThis.clearTimeout(timer)
+    const timer = globalThis.setTimeout(() => {
+      setRemaining((seconds) => seconds - 1)
+    }, 1000)
+    return () => {
+      globalThis.clearTimeout(timer)
+    }
   }, [done, remaining, navigate])
 
   const backToSignIn = (
-    <Button render={<a href="/login" />} variant="ghost" size="xs">
+    <Button
+      render={<a href="/login" aria-label={t("auth.backToSignIn")} />}
+      variant="ghost"
+      size="xs"
+    >
       <IconArrow direction="left" aria-hidden="true" />
       {t("auth.backToSignIn")}
     </Button>

@@ -10,7 +10,7 @@ import type { OrgRole } from "./identity.ts"
 const MEMBERSHIP_FAILURE_CODES = [
   "Unavailable",
   "Corrupt",
-] as const satisfies ReadonlyArray<FailureCode>
+] as const satisfies readonly FailureCode[]
 
 const MembershipFailureCodeSchema = Schema.Literals(MEMBERSHIP_FAILURE_CODES)
 
@@ -32,7 +32,7 @@ export class MembershipStore extends Context.Service<
     ) => Effect.Effect<Option.Option<OrgRole>, MembershipError>
     readonly inTeams: (
       userId: string,
-      teamIds: ReadonlyArray<TeamId>,
+      teamIds: readonly TeamId[],
     ) => Effect.Effect<boolean, MembershipError>
   }
 >()("watchpost/identity/MembershipStore") {}

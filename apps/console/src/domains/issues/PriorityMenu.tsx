@@ -29,12 +29,13 @@ export function PriorityMenu({
   readonly onChange: (value: "high" | "medium" | "low") => void
 }) {
   const { t } = useTranslation("issues")
+  const medium = { value: "medium" as const, label: t("feed.mediumShort"), Icon: IconBarAntennaTwo }
   const priorities = [
     { value: "high" as const, label: t("feed.high"), Icon: IconBarAntennaThree },
-    { value: "medium" as const, label: t("feed.mediumShort"), Icon: IconBarAntennaTwo },
+    medium,
     { value: "low" as const, label: t("feed.low"), Icon: IconBarAntennaOne },
   ]
-  const current = priorities.find((option) => option.value === priority) ?? priorities[1]
+  const current = priorities.find((option) => option.value === priority) ?? medium
 
   return (
     <DropdownMenu>
@@ -59,7 +60,7 @@ export function PriorityMenu({
         </DropdownMenuGroup>
         <DropdownMenuRadioGroup
           value={priority ?? ""}
-          onValueChange={(value) => {
+          onValueChange={(value: unknown) => {
             if (value === "high" || value === "medium" || value === "low") onChange(value)
           }}
         >

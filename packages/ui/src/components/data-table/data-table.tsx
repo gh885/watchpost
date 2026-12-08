@@ -12,6 +12,7 @@ import {
   createSortedRowModel,
   filterFn_equalsString,
   filterFn_inNumberRange,
+  metaHelper,
   filterFn_includesString,
   functionalUpdate,
   globalFilteringFeature,
@@ -47,6 +48,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from ".
 import { Spinner } from "../ui/spinner.tsx"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table.tsx"
 
+const DEFAULT_PAGE_SIZE_OPTIONS: readonly number[] = [10, 20, 30, 40, 50]
+
 export type DataTableColumnMeta = {
   align?: "left" | "center" | "right"
   sortable?: boolean
@@ -80,7 +83,7 @@ export const dataTableFeatures = tableFeatures({
     datetime: sortFn_datetime,
     text: sortFn_text,
   },
-  columnMeta: {} as DataTableColumnMeta,
+  columnMeta: metaHelper<DataTableColumnMeta>(),
 })
 
 export type DataTableFeatures = typeof dataTableFeatures
@@ -108,31 +111,33 @@ export function createDataTableColumnHelper<TData extends RowData>() {
 }
 
 export interface UseDataTableOptions<TData extends RowData> {
-  columns: ReadonlyArray<DataTableColumnDef<TData>>
-  data: ReadonlyArray<TData>
-  getRowId?: (originalRow: TData, index: number, parent?: DataTableRow<TData>) => string
-  getSubRows?: (originalRow: TData, index: number) => ReadonlyArray<TData> | undefined
-  initialState?: Partial<TableState<DataTableFeatures>>
-  sorting?: SortingState
-  onSortingChange?: OnChangeFn<SortingState>
-  columnFilters?: ColumnFiltersState
-  onColumnFiltersChange?: OnChangeFn<ColumnFiltersState>
-  globalFilter?: string
-  onGlobalFilterChange?: OnChangeFn<string>
-  pagination?: PaginationState
-  onPaginationChange?: OnChangeFn<PaginationState>
-  rowSelection?: RowSelectionState
-  onRowSelectionChange?: OnChangeFn<RowSelectionState>
-  columnVisibility?: ColumnVisibilityState
-  onColumnVisibilityChange?: OnChangeFn<ColumnVisibilityState>
-  expanded?: ExpandedState
-  onExpandedChange?: OnChangeFn<ExpandedState>
-  manualSorting?: boolean
-  manualFiltering?: boolean
-  manualPagination?: boolean
-  manualExpanding?: boolean
-  pageCount?: number
-  rowCount?: number
+  columns: readonly DataTableColumnDef<TData>[]
+  data: readonly TData[]
+  getRowId?:
+    | ((originalRow: TData, index: number, parent?: DataTableRow<TData>) => string)
+    | undefined
+  getSubRows?: (originalRow: TData, index: number) => readonly TData[] | undefined
+  initialState?: Partial<TableState<DataTableFeatures>> | undefined
+  sorting?: SortingState | undefined
+  onSortingChange?: OnChangeFn<SortingState> | undefined
+  columnFilters?: ColumnFiltersState | undefined
+  onColumnFiltersChange?: OnChangeFn<ColumnFiltersState> | undefined
+  globalFilter?: string | undefined
+  onGlobalFilterChange?: OnChangeFn<string> | undefined
+  pagination?: PaginationState | undefined
+  onPaginationChange?: OnChangeFn<PaginationState> | undefined
+  rowSelection?: RowSelectionState | undefined
+  onRowSelectionChange?: OnChangeFn<RowSelectionState> | undefined
+  columnVisibility?: ColumnVisibilityState | undefined
+  onColumnVisibilityChange?: OnChangeFn<ColumnVisibilityState> | undefined
+  expanded?: ExpandedState | undefined
+  onExpandedChange?: OnChangeFn<ExpandedState> | undefined
+  manualSorting?: boolean | undefined
+  manualFiltering?: boolean | undefined
+  manualPagination?: boolean | undefined
+  manualExpanding?: boolean | undefined
+  pageCount?: number | undefined
+  rowCount?: number | undefined
 }
 
 export function useDataTable<TData extends RowData>({
@@ -166,9 +171,10 @@ export function useDataTable<TData extends RowData>({
   const [columnFilters, setColumnFilters] = React.useState<ColumnFiltersState>(
     () => initialState?.columnFilters ?? [],
   )
-  const [globalFilter, setGlobalFilter] = React.useState<string>(
-    () => initialState?.globalFilter ?? "",
-  )
+  const [globalFilter, setGlobalFilter] = React.useState<string>(() => {
+    const initialFilter: unknown = initialState?.globalFilter
+    return typeof initialFilter === "string" ? initialFilter : ""
+  })
   const [pagination, setPagination] = React.useState<PaginationState>(
     () => initialState?.pagination ?? { pageIndex: 0, pageSize: 10 },
   )
@@ -184,15 +190,15 @@ export function useDataTable<TData extends RowData>({
     features: dataTableFeatures,
     columns,
     data,
-    getRowId,
-    getSubRows,
-    initialState,
-    manualSorting,
-    manualFiltering,
-    manualPagination,
-    manualExpanding,
-    pageCount,
-    rowCount,
+    ...(getRowId === undefined ? {} : { getRowId }),
+    ...(getSubRows === undefined ? {} : { getSubRows }),
+    ...(initialState === undefined ? {} : { initialState }),
+    ...(manualSorting === undefined ? {} : { manualSorting }),
+    ...(manualFiltering === undefined ? {} : { manualFiltering }),
+    ...(manualPagination === undefined ? {} : { manualPagination }),
+    ...(manualExpanding === undefined ? {} : { manualExpanding }),
+    ...(pageCount === undefined ? {} : { pageCount }),
+    ...(rowCount === undefined ? {} : { rowCount }),
     state: {
       sorting: controlledSorting ?? sorting,
       columnFilters: controlledColumnFilters ?? columnFilters,
@@ -249,7 +255,7 @@ function DataTableSortButton<TData extends RowData, TValue>({
       )}
     >
       <span className="truncate">{children}</span>
-      {sorted ? (
+      {sorted !== false ? (
         <IconArrow
           aria-hidden="true"
           direction={sorted === "desc" ? "down" : "up"}
@@ -302,7 +308,9 @@ export function createDataTableSelectionColumn<TData extends RowData>({
           aria-label={selectAllLabel}
           checked={allPageSelected}
           indeterminate={table.getIsSomePageRowsSelected() && !allPageSelected}
-          onCheckedChange={(checked) => table.toggleAllPageRowsSelected(!!checked)}
+          onCheckedChange={(checked) => {
+            table.toggleAllPageRowsSelected(checked)
+          }}
         />
       )
     },
@@ -313,7 +321,9 @@ export function createDataTableSelectionColumn<TData extends RowData>({
         }
         checked={row.getIsSelected()}
         disabled={!row.getCanSelect()}
-        onCheckedChange={(checked) => row.toggleSelected(!!checked)}
+        onCheckedChange={(checked) => {
+          row.toggleSelected(checked)
+        }}
       />
     ),
   }
@@ -330,14 +340,14 @@ export interface DataTableLabels {
 export function DataTablePagination<TData extends RowData>({
   table,
   labels,
-  pageSizeOptions = [10, 20, 30, 40, 50],
+  pageSizeOptions = DEFAULT_PAGE_SIZE_OPTIONS,
   formatPage,
   formatSelection,
   className,
 }: {
   table: DataTableInstance<TData>
   labels: DataTableLabels
-  pageSizeOptions?: ReadonlyArray<number>
+  pageSizeOptions?: readonly number[]
   formatPage?: (pageIndex: number, pageCount: number) => React.ReactNode
   formatSelection?: (selectedCount: number, totalCount: number) => React.ReactNode
   className?: string
@@ -363,7 +373,7 @@ export function DataTablePagination<TData extends RowData>({
             <Select
               value={`${pageSize}`}
               onValueChange={(value) => {
-                if (value != null) table.setPageSize(Number(value))
+                if (value !== null) table.setPageSize(Number(value))
               }}
             >
               <SelectTrigger size="sm" className="w-18">
@@ -389,7 +399,9 @@ export function DataTablePagination<TData extends RowData>({
             variant="outline"
             size="icon-sm"
             aria-label={labels.firstPage}
-            onClick={() => table.firstPage()}
+            onClick={() => {
+              table.firstPage()
+            }}
             disabled={!table.getCanPreviousPage()}
           >
             <IconChevron aria-hidden="true" direction="left" isDouble />
@@ -398,7 +410,9 @@ export function DataTablePagination<TData extends RowData>({
             variant="outline"
             size="icon-sm"
             aria-label={labels.previousPage}
-            onClick={() => table.previousPage()}
+            onClick={() => {
+              table.previousPage()
+            }}
             disabled={!table.getCanPreviousPage()}
           >
             <IconChevron aria-hidden="true" direction="left" />
@@ -407,7 +421,9 @@ export function DataTablePagination<TData extends RowData>({
             variant="outline"
             size="icon-sm"
             aria-label={labels.nextPage}
-            onClick={() => table.nextPage()}
+            onClick={() => {
+              table.nextPage()
+            }}
             disabled={!table.getCanNextPage()}
           >
             <IconChevron aria-hidden="true" direction="right" />
@@ -416,7 +432,9 @@ export function DataTablePagination<TData extends RowData>({
             variant="outline"
             size="icon-sm"
             aria-label={labels.lastPage}
-            onClick={() => table.lastPage()}
+            onClick={() => {
+              table.lastPage()
+            }}
             disabled={!table.getCanNextPage()}
           >
             <IconChevron aria-hidden="true" direction="right" isDouble />
@@ -429,18 +447,20 @@ export function DataTablePagination<TData extends RowData>({
 
 export interface DataTableViewProps<TData extends RowData> {
   table: DataTableInstance<TData>
-  density?: "default" | "compact"
-  fixedLayout?: boolean
-  stickyHeader?: boolean
-  isLoading?: boolean
-  error?: React.ReactNode
-  emptyMessage?: React.ReactNode
-  onRowClick?: (row: DataTableRow<TData>, event: React.MouseEvent<HTMLTableRowElement>) => void
-  className?: string
-  tableClassName?: string
-  headerClassName?: string
-  renderHeader?: (table: DataTableInstance<TData>) => React.ReactNode
-  "aria-label"?: string
+  density?: "default" | "compact" | undefined
+  fixedLayout?: boolean | undefined
+  stickyHeader?: boolean | undefined
+  isLoading?: boolean | undefined
+  error?: React.ReactNode | undefined
+  emptyMessage?: React.ReactNode | undefined
+  onRowClick?:
+    | ((row: DataTableRow<TData>, event: React.MouseEvent<HTMLTableRowElement>) => void)
+    | undefined
+  className?: string | undefined
+  tableClassName?: string | undefined
+  headerClassName?: string | undefined
+  renderHeader?: ((table: DataTableInstance<TData>) => React.ReactNode) | undefined
+  "aria-label"?: string | undefined
 }
 
 export function DataTableView<TData extends RowData>({
@@ -462,7 +482,7 @@ export function DataTableView<TData extends RowData>({
   const leafColumns = table.getVisibleLeafColumns()
   const columnCount = Math.max(leafColumns.length, 1)
   const statusRow =
-    error != null ? (
+    error !== undefined && error !== null ? (
       <TableRow>
         <TableCell colSpan={columnCount} data-slot="data-table-status-cell">
           <div className="flex min-h-44 items-center justify-center text-center text-muted-foreground">
@@ -502,7 +522,9 @@ export function DataTableView<TData extends RowData>({
               <col
                 key={column.id}
                 className={column.columnDef.meta?.columnClassName}
-                style={{ width: column.columnDef.meta?.flexible ? undefined : column.getSize() }}
+                style={{
+                  width: column.columnDef.meta?.flexible === true ? undefined : column.getSize(),
+                }}
               />
             ))}
           </colgroup>
@@ -546,7 +568,13 @@ export function DataTableView<TData extends RowData>({
                 key={row.id}
                 data-state={row.getIsSelected() ? "selected" : undefined}
                 className={onRowClick ? "cursor-pointer" : undefined}
-                onClick={onRowClick ? (event) => onRowClick(row, event) : undefined}
+                onClick={
+                  onRowClick
+                    ? (event) => {
+                        onRowClick(row, event)
+                      }
+                    : undefined
+                }
               >
                 {row.getVisibleCells().map((cell) => {
                   const meta = cell.column.columnDef.meta
@@ -616,9 +644,9 @@ function OwnedDataTable<TData extends RowData>({
 export function DataTable<TData extends RowData>(
   props: DataTableProps<TData> | DataTableExternalProps<TData>,
 ) {
-  if ("table" in props && props.table) {
-    const { table, ...viewProps } = props as DataTableExternalProps<TData>
+  if ("table" in props) {
+    const { table, ...viewProps } = props
     return <DataTableView table={table} {...viewProps} />
   }
-  return <OwnedDataTable {...(props as DataTableProps<TData>)} />
+  return <OwnedDataTable {...props} />
 }

@@ -16,13 +16,13 @@ export interface SearchFilterKeyOption {
   label?: string
   description?: string
   type?: SearchFilterKeyType
-  values?: ReadonlyArray<SearchFilterValueOption>
-  getValues?: (search: string) => Promise<ReadonlyArray<SearchFilterValueOption>>
+  values?: readonly SearchFilterValueOption[]
+  getValues?: (search: string) => Promise<readonly SearchFilterValueOption[]>
 }
 
 export interface SearchFilterKeySection {
   label?: string
-  keys: ReadonlyArray<SearchFilterKeyOption>
+  keys: readonly SearchFilterKeyOption[]
 }
 
 const FILTER_TOKEN_PATTERN = /^(-?)([A-Za-z][A-Za-z0-9_.]*):(.+)$/
@@ -32,7 +32,7 @@ function splitChunks(query: string): string[] {
   let current = ""
   let inQuotes = false
   for (let index = 0; index < query.length; index += 1) {
-    const char = query[index] as string
+    const char = query.charAt(index)
     if (inQuotes && char === "\\" && query[index + 1] === '"') {
       current += `\\"`
       index += 1
@@ -69,11 +69,11 @@ export function parseSearchQuery(query: string): SearchToken[] {
   for (const chunk of splitChunks(query)) {
     const match = FILTER_TOKEN_PATTERN.exec(chunk)
     if (match) {
-      const value = unquote(match[3] as string)
+      const value = unquote(match[3] ?? "")
       if (value !== "") {
         tokens.push({
           type: "filter",
-          key: match[2] as string,
+          key: match[2] ?? "",
           value,
           negated: match[1] === "-",
         })
@@ -96,12 +96,12 @@ export function serializeSearchToken(token: SearchToken): string {
   return `${token.negated ? "-" : ""}${token.key}:${quoteIfNeeded(token.value)}`
 }
 
-export function serializeSearchQuery(tokens: ReadonlyArray<SearchToken>): string {
+export function serializeSearchQuery(tokens: readonly SearchToken[]): string {
   return tokens.map(serializeSearchToken).join(" ")
 }
 
 export function findSearchFilterKey(
-  sections: ReadonlyArray<SearchFilterKeySection>,
+  sections: readonly SearchFilterKeySection[],
   key: string,
 ): SearchFilterKeyOption | undefined {
   const wanted = key.toLowerCase()
@@ -114,7 +114,7 @@ export function findSearchFilterKey(
 
 export function isSearchTokenInvalid(
   token: SearchToken,
-  sections: ReadonlyArray<SearchFilterKeySection>,
+  sections: readonly SearchFilterKeySection[],
 ): boolean {
   if (token.type === "text") return false
   const filterKey = findSearchFilterKey(sections, token.key)

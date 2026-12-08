@@ -9,6 +9,7 @@ import { getUnixTime, subHours } from "date-fns"
 import { useDeferredValue, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { toast } from "sonner"
+import { Option } from "effect"
 
 import {
   Button,
@@ -73,31 +74,44 @@ function IssuesRoute() {
       : undefined
   const windowStart = customWindow?.start ?? getUnixTime(subHours(now, rangeHours(search.range)))
   const query = useInfiniteQuery({
-    ...issuesQueryOptions(projects.userId, projects.project?.projectId ?? "", {
-      ...(status === undefined || status === "all" ? {} : { status }),
-      search: deferredQuery,
-      ...(level === undefined ? {} : { level }),
-      ...(environments.length > 0 ? { environments } : {}),
-      ...(search.sort === undefined ? {} : { sort: search.sort }),
-      ...(search.trend === undefined ? {} : { trend: search.trend }),
-      start: windowStart,
-      ...(customWindow === undefined ? {} : { end: customWindow.end }),
-    }),
+    ...issuesQueryOptions(
+      Option.fromUndefinedOr(projects.userId),
+      projects.project?.projectId ?? "",
+      {
+        ...(status === undefined || status === "all" ? {} : { status }),
+        search: deferredQuery,
+        ...(level === undefined ? {} : { level }),
+        ...(environments.length > 0 ? { environments } : {}),
+        ...(search.sort === undefined ? {} : { sort: search.sort }),
+        ...(search.trend === undefined ? {} : { trend: search.trend }),
+        start: windowStart,
+        ...(customWindow === undefined ? {} : { end: customWindow.end }),
+      },
+    ),
     refetchInterval: realtime ? 10_000 : false,
   })
   const view = search.view ?? "feed"
   const unavailable = !["feed", "errors", "warnings"].includes(view)
   const key = JSON.stringify([projects.userId, projects.project?.projectId, search])
   const [pagination, setPagination] = useState({ key, index: 0 })
-  const [selection, setSelection] = useState<{ key: string; ids: ReadonlyArray<string> }>({
+  const [selection, setSelection] = useState<{ key: string; ids: readonly string[] }>({
     key,
     ids: [],
   })
   const selected = selection.key === key ? selection.ids : []
-  const batch = useBatchIssueStatus(projects.userId, projects.project?.projectId ?? "")
-  const priorityMutation = useIssuePriority(projects.userId, projects.project?.projectId ?? "")
-  const assigneeMutation = useIssueAssignee(projects.userId, projects.project?.projectId ?? "")
-  const members = useOrganizationMembers(projects.project?.organizationId)
+  const batch = useBatchIssueStatus(
+    Option.fromUndefinedOr(projects.userId),
+    projects.project?.projectId ?? "",
+  )
+  const priorityMutation = useIssuePriority(
+    Option.fromUndefinedOr(projects.userId),
+    projects.project?.projectId ?? "",
+  )
+  const assigneeMutation = useIssueAssignee(
+    Option.fromUndefinedOr(projects.userId),
+    projects.project?.projectId ?? "",
+  )
+  const members = useOrganizationMembers(Option.fromUndefinedOr(projects.project?.organizationId))
   const issues = query.data ?? []
   const pageIndex = Math.min(
     pagination.key === key ? pagination.index : 0,
@@ -133,7 +147,9 @@ function IssuesRoute() {
               size="icon"
               aria-label={realtime ? t("feed.pause") : t("feed.realtime")}
               aria-pressed={realtime}
-              onClick={() => setRealtime(!realtime)}
+              onClick={() => {
+                setRealtime(!realtime)
+              }}
             >
               {realtime ? (
                 <IconPause aria-hidden="true" className="size-3.5" />
@@ -145,7 +161,9 @@ function IssuesRoute() {
               variant="outline"
               size="default"
               aria-label={t("feed.askSeer")}
-              onClick={() => toast(t("feed.seerUnavailable"))}
+              onClick={() => {
+                toast(t("feed.seerUnavailable"))
+              }}
             >
               <IconSeer aria-hidden="true" className="size-3.5" />
               <span>{t("feed.askSeer")}</span>
@@ -154,7 +172,9 @@ function IssuesRoute() {
               variant="ghost"
               size="default"
               aria-label={t("feed.feedback")}
-              onClick={() => toast(tn("preview.description"))}
+              onClick={() => {
+                toast(tn("preview.description"))
+              }}
             >
               <IconMegaphone aria-hidden="true" className="size-3.5" />
               <span>{t("feed.feedback")}</span>
@@ -171,7 +191,10 @@ function IssuesRoute() {
             userId={projects.userId}
             members={members.data ?? []}
             onChange={(next, replace = false) => {
-              void navigate({ search: (previous) => ({ ...previous, ...next }), replace })
+              void navigate({
+                search: (previous) => parseIssuesSearch({ ...previous, ...next }),
+                replace,
+              })
             }}
           />
         </div>
@@ -212,7 +235,9 @@ function IssuesRoute() {
                 <IssuesTable
                   rows={rows}
                   selected={selected}
-                  onSelectedChange={(ids) => setSelection({ key, ids })}
+                  onSelectedChange={(ids) => {
+                    setSelection({ key, ids })
+                  }}
                   userId={projects.userId}
                   period={period}
                   periodLabel={periodLabel}
@@ -222,37 +247,53 @@ function IssuesRoute() {
                     void navigate({ search: (previous) => ({ ...previous, trend }) })
                   }}
                   batchBusy={batch.isPending}
-                  onBatchPriority={(priority) =>
+                  onBatchPriority={(priority) => {
                     priorityMutation.mutate(
                       { issueIds: selected, priority },
-                      { onSuccess: () => setSelection({ key, ids: [] }) },
-                    )
-                  }
-                  onBatchStatus={(status) =>
-                    batch.mutate(
-                      { ids: selected, status },
                       {
-                        onSuccess: () => setSelection({ key, ids: [] }),
-                        onError: () => toast.error(t("detail.updateError")),
+                        onSuccess: () => {
+                          setSelection({ key, ids: [] })
+                        },
                       },
                     )
-                  }
+                  }}
+                  onBatchStatus={(nextStatus) => {
+                    batch.mutate(
+                      { ids: selected, status: nextStatus },
+                      {
+                        onSuccess: () => {
+                          setSelection({ key, ids: [] })
+                        },
+                        onError: () => {
+                          toast.error(t("detail.updateError"))
+                        },
+                      },
+                    )
+                  }}
                   members={members.data ?? []}
                   currentUserId={projects.userId}
                   fieldsBusy={priorityMutation.isPending || assigneeMutation.isPending}
-                  onPriorityChange={(issueId, priority) =>
+                  onPriorityChange={(issueId, priority) => {
                     priorityMutation.mutate(
                       { issueIds: [issueId], priority },
-                      { onError: () => toast.error(t("feed.priorityError")) },
+                      {
+                        onError: () => {
+                          toast.error(t("feed.priorityError"))
+                        },
+                      },
                     )
-                  }
-                  onAssigneeChange={(issueId, assigneeId) =>
+                  }}
+                  onAssigneeChange={(issueId, assigneeId) => {
                     assigneeMutation.mutate(
                       { issueId, assigneeId },
-                      { onError: () => toast.error(t("feed.assigneeError")) },
+                      {
+                        onError: () => {
+                          toast.error(t("feed.assigneeError"))
+                        },
+                      },
                     )
-                  }
-                  platform={projects.project.platform}
+                  }}
+                  platform={Option.getOrUndefined(projects.project.platform)}
                   projectId={projects.project.projectId}
                   projectSlug={projects.project.slug}
                 />
@@ -266,7 +307,12 @@ function IssuesRoute() {
                       variant="outline"
                       size="sm"
                       onClick={() => {
-                        void navigate({ search: { projectId: projects.project?.projectId } })
+                        void navigate({
+                          search:
+                            projects.project === undefined
+                              ? {}
+                              : { projectId: projects.project.projectId },
+                        })
                       }}
                     >
                       {t("feed.reset")}
@@ -296,7 +342,9 @@ function IssuesRoute() {
                       size="icon"
                       aria-label={t("feed.previous")}
                       disabled={pageIndex === 0 || query.isFetchingNextPage}
-                      onClick={() => setPagination({ key, index: pageIndex - 1 })}
+                      onClick={() => {
+                        setPagination({ key, index: pageIndex - 1 })
+                      }}
                     >
                       <IconChevron aria-hidden="true" direction="left" />
                     </Button>

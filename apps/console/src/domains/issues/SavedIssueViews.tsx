@@ -1,6 +1,7 @@
 import { useState } from "react"
 import { Link } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
+import { Option } from "effect"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -21,21 +22,21 @@ import { QueryState } from "#/shared/query/QueryState.tsx"
 import type { SavedIssueView } from "#/shared/api/client.ts"
 import { useDeleteSavedView, useSavedIssueViews } from "./queries.ts"
 import { SaveIssueViewDialog } from "./SaveIssueViewDialog.tsx"
-import type { IssuesSearch } from "./search.ts"
+import { parseIssuesSearch, type IssuesSearch } from "./search.ts"
 
 export function savedViewSearch(view: SavedIssueView): IssuesSearch {
-  return {
+  return parseIssuesSearch({
     projectId: view.project_id,
     query: view.query,
-    sort: view.sort,
-    range: view.range,
-    environment: view.environment,
-    status: view.status,
-    view: view.view ?? "feed",
-    trend: view.trend,
-    start: view.start,
-    end: view.end,
-  }
+    sort: Option.getOrUndefined(view.sort),
+    range: Option.getOrUndefined(view.range),
+    environment: Option.getOrUndefined(view.environment),
+    status: Option.getOrUndefined(view.status),
+    view: Option.getOrElse(view.view, () => "feed"),
+    trend: Option.getOrUndefined(view.trend),
+    start: Option.getOrUndefined(view.start),
+    end: Option.getOrUndefined(view.end),
+  })
 }
 
 export function SavedIssueViews({
@@ -46,8 +47,8 @@ export function SavedIssueViews({
   readonly projectId: string
 }) {
   const { t } = useTranslation("issues")
-  const query = useSavedIssueViews(userId, projectId)
-  const remove = useDeleteSavedView(userId, projectId)
+  const query = useSavedIssueViews(Option.fromUndefinedOr(userId), projectId)
+  const remove = useDeleteSavedView(Option.fromUndefinedOr(userId), projectId)
   const [editing, setEditing] = useState<SavedIssueView | null>(null)
   const [deletingView, setDeletingView] = useState<SavedIssueView | null>(null)
   if (query.isPending) return <QueryState pending />
@@ -84,10 +85,22 @@ export function SavedIssueViews({
             <div className="flex flex-wrap items-center justify-between gap-3">
               <code className="text-sm text-muted-foreground">{view.query}</code>
               <div className="flex items-center gap-2">
-                <Button variant="outline" size="sm" onClick={() => setEditing(view)}>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  onClick={() => {
+                    setEditing(view)
+                  }}
+                >
                   {t("views.edit")}
                 </Button>
-                <Button variant="ghost" size="sm" onClick={() => setDeletingView(view)}>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={() => {
+                    setDeletingView(view)
+                  }}
+                >
                   {t("views.delete")}
                 </Button>
               </div>
@@ -119,9 +132,13 @@ export function SavedIssueViews({
               <AlertDialogAction
                 variant="destructive"
                 disabled={remove.isPending}
-                onClick={() =>
-                  remove.mutate(deletingView.id, { onSuccess: () => setDeletingView(null) })
-                }
+                onClick={() => {
+                  remove.mutate(deletingView.id, {
+                    onSuccess: () => {
+                      setDeletingView(null)
+                    },
+                  })
+                }}
               >
                 {t("views.confirmDelete")}
               </AlertDialogAction>
@@ -136,7 +153,9 @@ export function SavedIssueViews({
           existing={editing}
           projectId={projectId}
           userId={userId}
-          onClose={() => setEditing(null)}
+          onClose={() => {
+            setEditing(null)
+          }}
         />
       ) : null}
     </div>

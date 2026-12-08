@@ -1,5 +1,5 @@
 import { Effect } from "effect"
-import { HttpMiddleware, HttpServerRequest, HttpServerResponse } from "effect/http"
+import { HttpMiddleware, HttpServerRequest, type HttpServerResponse } from "effect/http"
 
 export const buildMiddleware =
   (maxDecompressedSize: bigint) =>

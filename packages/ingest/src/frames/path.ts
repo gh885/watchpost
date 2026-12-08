@@ -1,13 +1,17 @@
-export const normalizePath = (
-  path: string | undefined,
-  projectRoot: string | undefined,
-): string | undefined => {
-  if (path === undefined) return undefined
+import { Option } from "effect"
 
-  const slashed = path.replaceAll("\\", "/").replace(/^file:\/\//u, "")
-  const trimmed = projectRoot === undefined ? slashed : trimRoot(slashed, projectRoot)
-  return trimmed === "" ? undefined : trimmed
-}
+export const normalizePath = (
+  path: Option.Option<string>,
+  projectRoot: Option.Option<string>,
+): Option.Option<string> =>
+  Option.flatMap(path, (value) => {
+    const slashed = value.replaceAll("\\", "/").replace(/^file:\/\//u, "")
+    const trimmed = Option.match(projectRoot, {
+      onNone: () => slashed,
+      onSome: (root) => trimRoot(slashed, root),
+    })
+    return trimmed === "" ? Option.none() : Option.some(trimmed)
+  })
 
 const trimRoot = (path: string, projectRoot: string): string => {
   const root = projectRoot.replaceAll("\\", "/").replace(/\/+$/u, "")

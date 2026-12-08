@@ -1,15 +1,20 @@
-import type { Cursor, EventId, IssueId, Location, Page, ProjectId } from "@watchpost/interfaces"
 import {
   EventTypeSchema,
   FAILURE_FIELDS,
-  type FailureCode,
   IssueIdSchema,
   LevelSchema,
   LocationSchema,
   ProjectIdSchema,
+  type Cursor,
+  type EventId,
+  type FailureCode,
+  type IssueId,
+  type Location,
+  type Page,
+  type ProjectId,
 } from "@watchpost/interfaces"
 import type { Db } from "@watchpost/postgres"
-import { Context, type Effect, Schema } from "effect"
+import { Context, type Effect, type Option, Schema } from "effect"
 
 export const ISSUE_STATUS_VALUES = ["unresolved", "resolved", "ignored"] as const
 
@@ -53,18 +58,18 @@ export const IssueSchema = Schema.Struct({
   project_id: ProjectIdSchema,
   type: EventTypeSchema,
   title: Schema.String,
-  location: Schema.optional(LocationSchema),
-  level: Schema.optional(LevelSchema),
+  location: Schema.OptionFromNullOr(LocationSchema),
+  level: Schema.OptionFromNullOr(LevelSchema),
   status: IssueStatusSchema,
   priority: IssuePrioritySchema,
-  assignee_id: Schema.optional(Schema.String),
+  assignee_id: Schema.OptionFromNullOr(Schema.String),
   count: Schema.Int,
-  user_count: Schema.optional(Schema.Int),
-  period_count: Schema.optional(Schema.Int),
-  period_user_count: Schema.optional(Schema.Int),
-  trend: Schema.optional(Schema.Array(Schema.Int)),
-  trend_start: Schema.optional(Schema.Finite),
-  trend_interval: Schema.optional(Schema.Finite),
+  user_count: Schema.OptionFromNullOr(Schema.Int),
+  period_count: Schema.OptionFromNullOr(Schema.Int),
+  period_user_count: Schema.OptionFromNullOr(Schema.Int),
+  trend: Schema.OptionFromNullOr(Schema.Array(Schema.Int)),
+  trend_start: Schema.OptionFromNullOr(Schema.Finite),
+  trend_interval: Schema.OptionFromNullOr(Schema.Finite),
   first_seen: Schema.Finite,
   last_seen: Schema.Finite,
 })
@@ -74,14 +79,14 @@ export type Issue = typeof IssueSchema.Type
 export const SavedIssueViewInputSchema = Schema.Struct({
   name: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(120), Schema.isTrimmed()),
   query: Schema.String,
-  sort: Schema.optional(IssueSortSchema),
-  range: Schema.optional(IssueRangeSchema),
-  environment: Schema.optional(Schema.String),
-  status: Schema.optional(Schema.Literals(ISSUE_VIEW_STATUS_VALUES)),
-  view: Schema.optional(Schema.Literals(ISSUE_VIEW_VALUES)),
-  trend: Schema.optional(IssueTrendRangeSchema),
-  start: Schema.optional(Schema.Int),
-  end: Schema.optional(Schema.Int),
+  sort: Schema.OptionFromNullOr(IssueSortSchema),
+  range: Schema.OptionFromNullOr(IssueRangeSchema),
+  environment: Schema.OptionFromNullOr(Schema.String),
+  status: Schema.OptionFromNullOr(Schema.Literals(ISSUE_VIEW_STATUS_VALUES)),
+  view: Schema.OptionFromNullOr(Schema.Literals(ISSUE_VIEW_VALUES)),
+  trend: Schema.OptionFromNullOr(IssueTrendRangeSchema),
+  start: Schema.OptionFromNullOr(Schema.Int),
+  end: Schema.OptionFromNullOr(Schema.Int),
 })
 
 export type SavedIssueViewInput = typeof SavedIssueViewInputSchema.Type
@@ -99,7 +104,7 @@ const ISSUE_FAILURE_CODES = [
   "Unavailable",
   "Corrupt",
   "NotFound",
-] as const satisfies ReadonlyArray<FailureCode>
+] as const satisfies readonly FailureCode[]
 
 const IssueFailureCodeSchema = Schema.Literals(ISSUE_FAILURE_CODES)
 
@@ -119,22 +124,22 @@ export type RecordInput = {
   readonly strategy: string
   readonly eventId: EventId
   readonly title: string
-  readonly location: Location | undefined
-  readonly level: typeof LevelSchema.Type | undefined
+  readonly location: Option.Option<Location>
+  readonly level: Option.Option<typeof LevelSchema.Type>
   readonly timestamp: number
 }
 
 export type ListOptions = {
-  readonly status?: IssueStatus | undefined
-  readonly search?: string | undefined
-  readonly level?: typeof LevelSchema.Type | undefined
-  readonly environments?: ReadonlyArray<string> | undefined
-  readonly sort?: IssueSort | undefined
-  readonly trend?: IssueTrendRange | undefined
-  readonly start?: number | undefined
-  readonly end?: number | undefined
+  readonly status: Option.Option<IssueStatus>
+  readonly search: Option.Option<string>
+  readonly level: Option.Option<typeof LevelSchema.Type>
+  readonly environments: Option.Option<readonly string[]>
+  readonly sort: Option.Option<IssueSort>
+  readonly trend: Option.Option<IssueTrendRange>
+  readonly start: Option.Option<number>
+  readonly end: Option.Option<number>
   readonly limit: number
-  readonly cursor?: Cursor | undefined
+  readonly cursor: Option.Option<Cursor>
 }
 
 /** @effect-expect-leaking Db */
@@ -151,14 +156,14 @@ export class IssueStore extends Context.Service<
     readonly tagValues: (
       projectId: ProjectId,
       key: string,
-      search: string | undefined,
+      search: Option.Option<string>,
       limit: number,
     ) => Effect.Effect<
       {
-        readonly values: ReadonlyArray<{
+        readonly values: readonly {
           readonly value: string
           readonly count: number
-        }>
+        }[]
       },
       IssueError,
       Db
@@ -166,7 +171,7 @@ export class IssueStore extends Context.Service<
     readonly listViews: (
       projectId: ProjectId,
       ownerId: string,
-    ) => Effect.Effect<ReadonlyArray<SavedIssueView>, IssueError, Db>
+    ) => Effect.Effect<readonly SavedIssueView[], IssueError, Db>
     readonly createView: (
       projectId: ProjectId,
       ownerId: string,
@@ -198,7 +203,7 @@ export class IssueStore extends Context.Service<
     readonly setAssignee: (
       projectId: ProjectId,
       issueId: IssueId,
-      assigneeId: string | null,
+      assigneeId: Option.Option<string>,
     ) => Effect.Effect<Issue, IssueError, Db>
   }
 >()("watchpost/issues/IssueStore") {}
