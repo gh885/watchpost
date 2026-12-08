@@ -1,13 +1,27 @@
 import type { IssueId, ProjectId } from "@watchpost/interfaces"
 import type { Queryable } from "@watchpost/postgres"
-import { and, desc, eq, sql } from "drizzle-orm"
-import { Effect } from "effect"
-import { IssueError, type IssueStatus, type ListOptions, type RecordInput } from "../issue-store.ts"
-import { decodeIssue, groupHashes, issueActivities, issues } from "./schema.ts"
+import { and, asc, desc, eq, inArray, isNotNull, isNull, sql } from "drizzle-orm"
+import { DateTime, Effect } from "effect"
+import {
+  IssueError,
+  type IssuePriority,
+  type IssueStatus,
+  type IssueTrendRange,
+  type ListOptions,
+  type RecordInput,
+  type SavedIssueView,
+  type SavedIssueViewInput,
+} from "../issue-store.ts"
+import { parseIssueSearch } from "../search.ts"
+import { decodeIssue, groupHashes, issueActivities, issues, savedIssueViews } from "./schema.ts"
 
 const toUnavailable = (cause: unknown): IssueError => new IssueError({ code: "Unavailable", cause })
 
 const toSeconds = (timestamp: number): Date => new Date(timestamp * 1000)
+
+const ESCALATION_MIN_EVENTS = 5
+const ESCALATION_GROWTH_FACTOR = 2
+const DEFAULT_SEARCH_WINDOW_SECONDS = 14 * 86400
 
 export const recordIssue = Effect.fn("issues.record")(function* (
   db: Queryable,
@@ -73,43 +87,431 @@ export const recordIssue = Effect.fn("issues.record")(function* (
   return { issueId: hash.issueId, isNew: false }
 })
 
+const TREND_BUCKETS = {
+  "24h": { seconds: 3600, count: 24 },
+  "14d": { seconds: 86400, count: 14 },
+} as const
+
+const issueStats = Effect.fn("issues.stats")(function* (
+  db: Queryable,
+  projectId: ProjectId,
+  ids: ReadonlyArray<IssueId>,
+  trend: IssueTrendRange,
+  window: { readonly start: number; readonly end: number },
+  environments: ReadonlyArray<string> | undefined,
+) {
+  const bucket =
+    trend === "auto"
+      ? { seconds: Math.max(1, Math.ceil((window.end - window.start) / 28)), count: 28 }
+      : TREND_BUCKETS[trend]
+  const end = toSeconds(window.end)
+  const startSeconds = trend === "auto" ? window.start : window.end - bucket.seconds * bucket.count
+  const start = toSeconds(startSeconds)
+  const periodStart = toSeconds(window.start)
+  const environmentScope = environments?.length
+    ? sql`and environment in (${sql.join(
+        environments.map((environment) => sql`${environment}`),
+        sql`, `,
+      )})`
+    : sql``
+  const inIds = sql.join(
+    ids.map((id) => sql`${id}`),
+    sql`, `,
+  )
+  const userIdentity = sql`coalesce(payload->'user'->>'id', payload->'user'->>'username', payload->'user'->>'email', payload->'user'->>'ip_address')`
+  const bucketExpr = sql`floor((extract(epoch from "timestamp") - ${startSeconds}) / ${bucket.seconds})::int`
+  const trendRows = yield* db
+    .select({
+      issueId: sql<string>`issue_id`,
+      bucket: sql<string>`${bucketExpr}`,
+      events: sql<number>`count(*)::int`,
+    })
+    .from(sql`events`)
+    .where(
+      sql`project_id = ${projectId} and issue_id in (${inIds}) and "timestamp" >= ${start} and "timestamp" < ${end} ${environmentScope}`,
+    )
+    .groupBy(sql`1`, sql`2`)
+  const userRows = yield* db
+    .select({
+      issueId: sql<string>`issue_id`,
+      users: sql<number>`count(distinct ${userIdentity})::int`,
+      periodEvents: sql<number>`count(*) filter (where "timestamp" >= ${periodStart} and "timestamp" < ${end})::int`,
+      periodUsers: sql<number>`count(distinct ${userIdentity}) filter (where "timestamp" >= ${periodStart} and "timestamp" < ${end})::int`,
+    })
+    .from(sql`events`)
+    .where(sql`project_id = ${projectId} and issue_id in (${inIds}) ${environmentScope}`)
+    .groupBy(sql`issue_id`)
+  const stats = new Map<
+    string,
+    {
+      users: number
+      periodEvents: number
+      periodUsers: number
+      trend: number[]
+      trendStart: number
+      trendInterval: number
+    }
+  >(
+    ids.map((id) => [
+      id,
+      {
+        users: 0,
+        periodEvents: 0,
+        periodUsers: 0,
+        trend: Array.from({ length: bucket.count }, () => 0),
+        trendStart: startSeconds,
+        trendInterval: bucket.seconds,
+      },
+    ]),
+  )
+  for (const row of trendRows) {
+    const entry = stats.get(row.issueId)
+    const index = Number(row.bucket)
+    if (entry !== undefined && index >= 0 && index < bucket.count) {
+      entry.trend[index] = Number(row.events)
+    }
+  }
+  for (const row of userRows) {
+    const entry = stats.get(row.issueId)
+    if (entry !== undefined) {
+      entry.users = Number(row.users)
+      entry.periodEvents = Number(row.periodEvents)
+      entry.periodUsers = Number(row.periodUsers)
+    }
+  }
+  return stats
+}, Effect.mapError(toUnavailable))
+
 export const listIssues = Effect.fn("issues.list")(function* (
   db: Queryable,
   projectId: ProjectId,
   options: ListOptions,
 ) {
-  const rows = yield* db
-    .select()
-    .from(issues)
-    .where(
-      and(
-        eq(issues.projectId, projectId),
-        options.status === undefined ? undefined : eq(issues.status, options.status),
-        options.level === undefined ? undefined : eq(issues.level, options.level),
-        options.start === undefined
-          ? undefined
-          : sql`${issues.lastSeen} >= ${toSeconds(options.start)}`,
-        options.search === undefined || options.search === ""
-          ? undefined
-          : sql`strpos(lower(${issues.title} || ' ' || ${issues.id}::text || ' ' || coalesce(${issues.location}::text, '')), lower(${options.search})) > 0`,
-        options.cursor === undefined
-          ? undefined
-          : sql`(${issues.lastSeen}, ${issues.id}) < (${new Date(options.cursor.timestamp)}, ${options.cursor.id}::uuid)`,
-      ),
+  const cursor = options.cursor
+  const parsed = parseIssueSearch(options.search)
+  const valueList = (values: ReadonlyArray<string>) =>
+    sql.join(
+      values.map((value) => sql`${value}`),
+      sql`, `,
     )
-    .orderBy(desc(issues.lastSeen), desc(issues.id))
+  const envExists = (values: ReadonlyArray<string>) =>
+    sql`exists (select 1 from events e where e.issue_id = ${issues.id} and e.project_id = ${issues.projectId} and e.environment in (${valueList(values)}))`
+  const haystack = sql`lower(${issues.title} || ' ' || ${issues.id}::text || ' ' || coalesce(${issues.location}::text, ''))`
+  const now = yield* DateTime.now
+  const referenceSeconds = options.end ?? Math.floor(DateTime.toEpochMillis(now) / 1000)
+  const startSeconds = options.start ?? referenceSeconds - DEFAULT_SEARCH_WINDOW_SECONDS
+  const startDate = toSeconds(startSeconds)
+  const referenceDate = toSeconds(referenceSeconds)
+  const previousStart = toSeconds(startSeconds - (referenceSeconds - startSeconds))
+  const eventScope = sql`e.issue_id = ${issues.id} and e.project_id = ${issues.projectId}`
+  const environmentScope =
+    parsed.environments.length > 0 ? parsed.environments : options.environments
+  const eventEnvironment = environmentScope?.length
+    ? sql`and e.environment in (${valueList(environmentScope)})`
+    : sql``
+  const eventCount = (from: Date, to: Date) =>
+    sql`(select count(*) from events e where ${eventScope} and e."timestamp" >= ${from} and e."timestamp" < ${to} ${eventEnvironment})`
+  const currentEvents = eventCount(startDate, referenceDate)
+  const previousEvents = eventCount(previousStart, startDate)
+  const usersInPeriod = sql<number>`(select count(distinct coalesce(e.payload->'user'->>'id', e.payload->'user'->>'username', e.payload->'user'->>'email', e.payload->'user'->>'ip_address'))::int from events e where ${eventScope} and e."timestamp" >= ${startDate} and e."timestamp" < ${referenceDate} ${eventEnvironment})`
+  const trendGrowth = sql<number>`greatest(0, ${currentEvents} - ${previousEvents})::int`
+  const sortMetric =
+    options.sort === "events"
+      ? currentEvents
+      : options.sort === "users"
+        ? usersInPeriod
+        : options.sort === "trends"
+          ? trendGrowth
+          : undefined
+  const byMetric = sortMetric !== undefined
+  const sortTimestamp = options.sort === "age" ? issues.firstSeen : issues.lastSeen
+  const escalatingCondition = sql`${issues.status} = 'unresolved' and ${issues.firstSeen} < ${startDate} and ${currentEvents} >= ${ESCALATION_MIN_EVENTS} and ${currentEvents} > ${previousEvents} * ${ESCALATION_GROWTH_FACTOR}`
+  const regressedCondition = sql`exists (select 1 from events e where ${eventScope} and e."timestamp" >= ${startDate} and e."timestamp" < ${referenceDate} ${eventEnvironment} and e."timestamp" > (select max(a.created_at) from issue_activities a where a.issue_id = ${issues.id} and a.project_id = ${issues.projectId} and a.status = 'resolved' and a.created_at < ${referenceDate}))`
+  const ongoingCondition = sql`${issues.status} = 'unresolved' and ${issues.firstSeen} < ${startDate} and not (${escalatingCondition}) and not (${regressedCondition})`
+  const conditions = [
+    parsed.statuses.length > 0
+      ? inArray(issues.status, parsed.statuses)
+      : options.status === undefined
+        ? undefined
+        : eq(issues.status, options.status),
+    parsed.excludedStatuses.length > 0
+      ? sql`${issues.status} not in (${valueList(parsed.excludedStatuses)})`
+      : undefined,
+    parsed.levels.length > 0
+      ? inArray(issues.level, parsed.levels)
+      : options.level === undefined
+        ? undefined
+        : eq(issues.level, options.level),
+    ...parsed.excludedLevels.map((level) => sql`${issues.level} is distinct from ${level}`),
+    parsed.priorities.length > 0 ? inArray(issues.priority, parsed.priorities) : undefined,
+    parsed.excludedPriorities.length > 0
+      ? sql`${issues.priority} not in (${valueList(parsed.excludedPriorities)})`
+      : undefined,
+    parsed.environments.length > 0
+      ? envExists(parsed.environments)
+      : options.environments !== undefined && options.environments.length > 0
+        ? envExists(options.environments)
+        : undefined,
+    ...parsed.excludedEnvironments.map(
+      (environment) =>
+        sql`not exists (select 1 from events e where e.issue_id = ${issues.id} and e.project_id = ${issues.projectId} and e.environment = ${environment})`,
+    ),
+    parsed.assigneeIds.length > 0 ? inArray(issues.assigneeId, parsed.assigneeIds) : undefined,
+    ...parsed.excludedAssigneeIds.map((id) => sql`${issues.assigneeId} is distinct from ${id}`),
+    parsed.requireAssigned ? isNotNull(issues.assigneeId) : undefined,
+    parsed.requireUnassigned ? isNull(issues.assigneeId) : undefined,
+    options.start === undefined
+      ? undefined
+      : sql`${issues.lastSeen} >= ${toSeconds(options.start)}`,
+    options.end === undefined
+      ? undefined
+      : sql`exists (select 1 from events e where ${eventScope} and e."timestamp" >= ${startDate} and e."timestamp" < ${referenceDate} ${eventEnvironment})`,
+    parsed.requireNew
+      ? sql`${issues.firstSeen} >= ${startDate} and ${issues.firstSeen} < ${referenceDate}`
+      : undefined,
+    parsed.excludeNew
+      ? sql`not (${issues.firstSeen} >= ${startDate} and ${issues.firstSeen} < ${referenceDate})`
+      : undefined,
+    parsed.requireEscalating ? escalatingCondition : undefined,
+    parsed.excludeEscalating ? sql`not (${escalatingCondition})` : undefined,
+    parsed.requireRegressed ? regressedCondition : undefined,
+    parsed.excludeRegressed ? sql`not (${regressedCondition})` : undefined,
+    parsed.requireOngoing ? ongoingCondition : undefined,
+    parsed.excludeOngoing ? sql`not (${ongoingCondition})` : undefined,
+    ...parsed.texts.map((text) => sql`strpos(${haystack}, lower(${text})) > 0`),
+    ...parsed.excludedTexts.map((text) => sql`strpos(${haystack}, lower(${text})) = 0`),
+    cursor === undefined
+      ? undefined
+      : byMetric
+        ? sql`(${sortMetric}, ${issues.lastSeen}, ${issues.id}) < (${cursor.count ?? 0}, ${new Date(cursor.timestamp)}, ${cursor.id}::uuid)`
+        : sql`(${sortTimestamp}, ${issues.id}) < (${new Date(cursor.timestamp)}, ${cursor.id}::uuid)`,
+  ]
+  const rows = yield* db
+    .select({
+      issue: issues,
+      sortCount: byMetric ? sql<number>`${sortMetric}` : sql<number>`0`,
+    })
+    .from(issues)
+    .where(and(eq(issues.projectId, projectId), ...conditions))
+    .orderBy(
+      ...(byMetric
+        ? [desc(sortMetric), desc(issues.lastSeen), desc(issues.id)]
+        : [desc(sortTimestamp), desc(issues.id)]),
+    )
     .limit(options.limit + 1)
     .pipe(Effect.mapError(toUnavailable))
-  const selected = rows.slice(0, options.limit)
-  const items = yield* Effect.forEach(selected, decodeIssue)
+  const selected = rows.slice(0, options.limit).map((row) => row.issue)
+  const stats =
+    selected.length === 0
+      ? undefined
+      : yield* issueStats(
+          db,
+          projectId,
+          selected.map((row) => row.id),
+          options.trend ?? "auto",
+          { start: startSeconds, end: referenceSeconds },
+          environmentScope,
+        )
+  const items = yield* Effect.forEach(selected, (row) =>
+    decodeIssue({
+      ...row,
+      user_count: stats?.get(row.id)?.users,
+      period_count: stats?.get(row.id)?.periodEvents,
+      period_user_count: stats?.get(row.id)?.periodUsers,
+      trend: stats?.get(row.id)?.trend,
+      trend_start: stats?.get(row.id)?.trendStart,
+      trend_interval: stats?.get(row.id)?.trendInterval,
+    }),
+  )
   const last = selected.at(-1)
   return {
     items,
     nextCursor:
       rows.length > options.limit && last !== undefined
-        ? { timestamp: last.lastSeen.getTime(), id: last.id }
+        ? byMetric
+          ? {
+              timestamp: last.lastSeen.getTime(),
+              id: last.id,
+              count: Number(rows[options.limit - 1]?.sortCount ?? 0),
+            }
+          : {
+              timestamp: (options.sort === "age" ? last.firstSeen : last.lastSeen).getTime(),
+              id: last.id,
+            }
         : undefined,
   }
+})
+
+export const listTagValues = Effect.fn("issues.tagValues")(function* (
+  db: Queryable,
+  projectId: ProjectId,
+  key: string,
+  search: string | undefined,
+  limit: number,
+) {
+  const bounded = Math.max(1, Math.min(limit, 50))
+  if (key === "environment") {
+    const rows = yield* db
+      .select({
+        value: sql<string>`e.environment`,
+        count: sql<number>`count(*)::int`,
+      })
+      .from(sql`events e`)
+      .where(
+        sql`e.project_id = ${projectId} and e.environment is not null ${
+          search ? sql`and strpos(lower(e.environment), lower(${search})) > 0` : sql``
+        }`,
+      )
+      .groupBy(sql`e.environment`)
+      .orderBy(sql`count(*) desc`, sql`e.environment asc`)
+      .limit(bounded)
+    return { values: rows }
+  }
+  if (key === "assigned") {
+    const rows = yield* db
+      .select({ value: issues.assigneeId, count: sql<number>`count(*)::int` })
+      .from(issues)
+      .where(
+        and(
+          eq(issues.projectId, projectId),
+          isNotNull(issues.assigneeId),
+          search ? sql`strpos(lower(${issues.assigneeId}), lower(${search})) > 0` : undefined,
+        ),
+      )
+      .groupBy(issues.assigneeId)
+      .orderBy(sql`count(*) desc`, asc(issues.assigneeId))
+      .limit(bounded)
+    return {
+      values: rows.flatMap((row) =>
+        row.value === null ? [] : [{ value: row.value, count: row.count }],
+      ),
+    }
+  }
+  return { values: [] }
+}, Effect.mapError(toUnavailable))
+
+function savedViewValues(input: SavedIssueViewInput) {
+  return {
+    name: input.name,
+    query: input.query,
+    sort: input.sort ?? null,
+    range: input.range ?? null,
+    environment: input.environment ?? null,
+    status: input.status ?? null,
+    view: input.view ?? null,
+    trend: input.trend ?? null,
+    start: input.start ?? null,
+    end: input.end ?? null,
+  }
+}
+
+function decodeSavedIssueView(row: typeof savedIssueViews.$inferSelect): SavedIssueView {
+  return {
+    id: row.id,
+    project_id: row.projectId,
+    owner_id: row.ownerId,
+    name: row.name,
+    query: row.query,
+    sort: row.sort ?? undefined,
+    range: row.range ?? undefined,
+    environment: row.environment ?? undefined,
+    status: row.status ?? undefined,
+    view: row.view ?? undefined,
+    trend: row.trend ?? undefined,
+    start: row.start ?? undefined,
+    end: row.end ?? undefined,
+  }
+}
+
+export const listSavedViews = Effect.fn("issues.listViews")(function* (
+  db: Queryable,
+  projectId: ProjectId,
+  ownerId: string,
+) {
+  const rows = yield* db
+    .select()
+    .from(savedIssueViews)
+    .where(and(eq(savedIssueViews.projectId, projectId), eq(savedIssueViews.ownerId, ownerId)))
+    .orderBy(asc(savedIssueViews.createdAt), asc(savedIssueViews.id))
+  return rows.map(decodeSavedIssueView)
+}, Effect.mapError(toUnavailable))
+
+export const createSavedView = Effect.fn("issues.createView")(function* (
+  db: Queryable,
+  projectId: ProjectId,
+  ownerId: string,
+  input: SavedIssueViewInput,
+) {
+  const rows = yield* db
+    .insert(savedIssueViews)
+    .values({ projectId, ownerId, ...savedViewValues(input) })
+    .returning()
+  const row = rows[0]
+  if (row === undefined) return yield* toUnavailable("视图写入没有返回行")
+  return decodeSavedIssueView(row)
+}, Effect.mapError(toUnavailable))
+
+export const updateSavedView = Effect.fn("issues.updateView")(function* (
+  db: Queryable,
+  projectId: ProjectId,
+  ownerId: string,
+  viewId: string,
+  input: SavedIssueViewInput,
+) {
+  const rows = yield* db
+    .update(savedIssueViews)
+    .set(savedViewValues(input))
+    .where(
+      and(
+        eq(savedIssueViews.id, viewId),
+        eq(savedIssueViews.projectId, projectId),
+        eq(savedIssueViews.ownerId, ownerId),
+      ),
+    )
+    .returning()
+    .pipe(Effect.mapError(toUnavailable))
+  const row = rows[0]
+  if (row === undefined) return yield* new IssueError({ code: "NotFound", cause: viewId })
+  return decodeSavedIssueView(row)
+})
+
+export const deleteSavedView = Effect.fn("issues.deleteView")(function* (
+  db: Queryable,
+  projectId: ProjectId,
+  ownerId: string,
+  viewId: string,
+) {
+  const rows = yield* db
+    .delete(savedIssueViews)
+    .where(
+      and(
+        eq(savedIssueViews.id, viewId),
+        eq(savedIssueViews.projectId, projectId),
+        eq(savedIssueViews.ownerId, ownerId),
+      ),
+    )
+    .returning({ id: savedIssueViews.id })
+  return { deleted: rows.length > 0 }
+}, Effect.mapError(toUnavailable))
+
+const issueTarget = (projectId: ProjectId, issueId: IssueId) =>
+  and(eq(issues.projectId, projectId), eq(issues.id, issueId))
+
+const updateIssue = Effect.fn("issues.update")(function* (
+  db: Queryable,
+  projectId: ProjectId,
+  issueId: IssueId,
+  patch: { readonly priority?: IssuePriority; readonly assigneeId?: string | null },
+) {
+  const rows = yield* db
+    .update(issues)
+    .set(patch)
+    .where(issueTarget(projectId, issueId))
+    .returning()
+    .pipe(Effect.mapError(toUnavailable))
+  const row = rows[0]
+  if (row === undefined) return yield* new IssueError({ code: "NotFound", cause: issueId })
+  return yield* decodeIssue(row)
 })
 
 export const getIssue = Effect.fn("issues.get")(function* (
@@ -120,12 +522,30 @@ export const getIssue = Effect.fn("issues.get")(function* (
   const rows = yield* db
     .select()
     .from(issues)
-    .where(and(eq(issues.projectId, projectId), eq(issues.id, issueId)))
+    .where(issueTarget(projectId, issueId))
     .limit(1)
     .pipe(Effect.mapError(toUnavailable))
   const row = rows[0]
   if (row === undefined) return yield* new IssueError({ code: "NotFound", cause: issueId })
   return yield* decodeIssue(row)
+})
+
+export const setIssuePriority = Effect.fn("issues.setPriority")(function* (
+  db: Queryable,
+  projectId: ProjectId,
+  issueId: IssueId,
+  priority: IssuePriority,
+) {
+  return yield* updateIssue(db, projectId, issueId, { priority })
+})
+
+export const setIssueAssignee = Effect.fn("issues.setAssignee")(function* (
+  db: Queryable,
+  projectId: ProjectId,
+  issueId: IssueId,
+  assigneeId: string | null,
+) {
+  return yield* updateIssue(db, projectId, issueId, { assigneeId })
 })
 
 export const setIssueStatus = Effect.fn("issues.setStatus")(function* (
@@ -135,7 +555,7 @@ export const setIssueStatus = Effect.fn("issues.setStatus")(function* (
   status: IssueStatus,
   actorId: string,
 ) {
-  const target = and(eq(issues.projectId, projectId), eq(issues.id, issueId))
+  const target = issueTarget(projectId, issueId)
   const current = yield* db
     .select()
     .from(issues)

@@ -1,0 +1,63 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "ea19013d-d0a6-4e53-bbfb-6195cdced2df",
+  "prevIds": ["f6f09266-3105-443d-ad9c-8ad06041131a"],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "issues", "priority"],
+      "writes": [
+        "s|col|public.issues.priority",
+        "n|col|public.issues.priority",
+        "e|col|public.issues.priority"
+      ],
+      "reads": ["n|tbl|public.issues", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "issues", "assignee_id"],
+      "writes": [
+        "s|col|public.issues.assignee_id",
+        "n|col|public.issues.assignee_id",
+        "e|col|public.issues.assignee_id"
+      ],
+      "reads": ["n|tbl|public.issues", "n|sch|public"]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issues",
+        "name": "priority",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'medium'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issues",
+        "name": "assignee_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

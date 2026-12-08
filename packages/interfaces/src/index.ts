@@ -4,7 +4,7 @@ export { LocationSchema } from "./location.ts"
 export type { Location } from "./location.ts"
 export type { Contexts, TraceContext } from "./contexts.ts"
 export { ContextsSchema, TraceContextSchema } from "./contexts.ts"
-export type { Event, EventType, Level, Timestamp } from "./event.ts"
+export type { Event, EventType, Level, Timestamp, User } from "./event.ts"
 export {
   EventSchema,
   EventTypeSchema,
@@ -13,6 +13,7 @@ export {
   LEVEL_VALUES,
   TimestampMillisSchema,
   TimestampSchema,
+  UserSchema,
 } from "./event.ts"
 export type { EventId, IssueId, OrganizationId, ProjectId, RowId, TeamId } from "./id.ts"
 export {
@@ -49,3 +50,5 @@ export { SlugSchema } from "./slug.ts"
 export type { Slug } from "./slug.ts"
 export type { ProjectEvent } from "./project-event.ts"
 export { ProjectEventSchema } from "./project-event.ts"
+export { tokenizeSearchQuery } from "./search-query.ts"
+export type { SearchToken } from "./search-query.ts"

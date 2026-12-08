@@ -28,6 +28,7 @@
     "react": "^19.3.1",
     "react-dom": "^19.3.1",
     "react-i18next": "catalog:",
+    "recharts": "catalog:",
     "sonner": "catalog:"
   },
   "devDependencies": {

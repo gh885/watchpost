@@ -1,31 +1,50 @@
-import { Link } from "@tanstack/react-router"
-import { useState, type ReactNode } from "react"
-import { cn } from "cn"
-import { formatDistanceStrict, formatDistanceToNowStrict, fromUnixTime } from "date-fns"
-import { enUS, zhCN } from "date-fns/locale"
+import { Link, useNavigate } from "@tanstack/react-router"
+import { useRef } from "react"
 import { useTranslation } from "react-i18next"
 
 import {
   Checkbox,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
   TableRow,
+  TableHead,
+  createDataTableColumnHelper,
+  DataTable,
+  functionalUpdate,
+  type RowSelectionState,
 } from "@watchpost/ui"
 
 import { AssigneeMenu } from "./AssigneeMenu.tsx"
 import { IssueTrend } from "./IssueTrend.tsx"
+import { IssueTime } from "./IssueTime.tsx"
+import { IssueCount } from "./IssueCount.tsx"
+import { IssuePreview } from "./IssuePreview.tsx"
+import { IssueBatchActions } from "./IssueBatchActions.tsx"
+import { useIssueReadState } from "./read-state.ts"
+import { PriorityMenu } from "./PriorityMenu.tsx"
 import { ProjectIcon } from "./ProjectIcon.tsx"
+import type { OrganizationMember } from "#/domains/organizations/queries.ts"
 import type { Issue } from "#/shared/api/client.ts"
 
-const PLACEHOLDER_METRICS = { users: 6, peak: 4, events: 6, priority: "high" } as const
+const helper = createDataTableColumnHelper<Issue>()
 
 export function IssuesTable({
   rows,
   selected,
   onSelectedChange,
+  trendRange,
+  onTrendRangeChange,
+  batchBusy,
+  onBatchStatus,
+  onBatchPriority,
+  period,
+  periodStart,
+  periodLabel,
+  userId,
+  members,
+  currentUserId,
+  fieldsBusy,
+  onPriorityChange,
+  onAssigneeChange,
+  platform,
   projectId,
   projectSlug,
 }: {
@@ -34,182 +53,334 @@ export function IssuesTable({
   readonly projectSlug: string
   readonly selected: ReadonlyArray<string>
   readonly onSelectedChange: (value: ReadonlyArray<string>) => void
+  readonly trendRange: "24h" | "14d" | "auto"
+  readonly onTrendRangeChange: (value: "24h" | "14d" | "auto") => void
+  readonly period: string
+  readonly periodStart: number
+  readonly periodLabel: string
+  readonly userId: string | undefined
+  readonly onBatchPriority: (value: "high" | "medium" | "low") => void
+  readonly batchBusy: boolean
+  readonly onBatchStatus: (value: "resolved" | "ignored" | "unresolved") => void
+  readonly members: ReadonlyArray<OrganizationMember>
+  readonly currentUserId: string | undefined
+  readonly fieldsBusy: boolean
+  readonly onPriorityChange: (issueId: string, priority: "high" | "medium" | "low") => void
+  readonly onAssigneeChange: (issueId: string, assigneeId: string | null) => void
+  readonly platform: string | undefined
 }) {
-  const { t, i18n } = useTranslation("issues")
-  const locale = i18n.language.startsWith("zh") ? zhCN : enUS
-  const [trendRange, setTrendRange] = useState("14d")
-  const allSelected = rows.every((row) => selected.includes(row.id))
-  const head = (column: string, children: ReactNode) => (
-    <TableHead className={cn(`console-${column}-column`, "text-right")}>{children}</TableHead>
+  const { t } = useTranslation("issues")
+  const navigate = useNavigate()
+  const anchor = useRef<string | undefined>(undefined)
+  const { read, markRead } = useIssueReadState(`watchpost.issues.read:${userId}:${projectId}`)
+  const toggle = (id: string, checked: boolean, shift: boolean) => {
+    const index = rows.findIndex((row) => row.id === id)
+    const previous = rows.findIndex((row) => row.id === anchor.current)
+    const ids =
+      shift && previous >= 0
+        ? rows.slice(Math.min(index, previous), Math.max(index, previous) + 1).map((row) => row.id)
+        : [id]
+    onSelectedChange(
+      checked
+        ? [...new Set([...selected, ...ids])]
+        : selected.filter((value) => !ids.includes(value)),
+    )
+    anchor.current = id
+  }
+  const selectAll = (
+    <Checkbox
+      aria-label={t("feed.selectAll")}
+      checked={rows.length > 0 && rows.every((row) => selected.includes(row.id))}
+      indeterminate={
+        rows.some((row) => selected.includes(row.id)) &&
+        !rows.every((row) => selected.includes(row.id))
+      }
+      onCheckedChange={(checked) => onSelectedChange(checked ? rows.map((row) => row.id) : [])}
+    />
   )
-  const cell = (column: string, children: ReactNode) => (
-    <TableCell className={cn(`console-${column}-column`, "text-right align-middle text-sm")}>
-      {children}
-    </TableCell>
-  )
-
-  return (
-    <Table data-density="compact" className="table-fixed border-collapse">
-      <TableHeader className="bg-surface">
-        <TableRow>
-          {head(
-            "select",
-            <Checkbox
-              aria-label={t("feed.selectAll")}
-              checked={rows.length > 0 && allSelected}
-              indeterminate={selected.length > 0 && !allSelected}
-              onCheckedChange={(checked) =>
-                onSelectedChange(
-                  checked
-                    ? [...new Set([...selected, ...rows.map((row) => row.id)])]
-                    : selected.filter((id) => !rows.some((row) => row.id === id)),
-                )
-              }
-            />,
-          )}
-          {head(
-            "issue",
-            selected.length > 0
-              ? t("feed.selected", { count: selected.length })
-              : t("columns.issue"),
-          )}
-          {head("last-seen", t("columns.lastSeen"))}
-          {head("age", t("feed.age"))}
-          {head(
-            "trend",
-            <div className="flex items-center justify-between">
-              <span title={t("feed.placeholderData")}>{t("columns.trend")}</span>
-              <div className="flex gap-1.5">
-                {[
-                  ["24h", t("feed.trend24h")],
-                  ["14d", t("feed.trend14d")],
-                ].map(([range, label]) => (
-                  <button
-                    key={range}
-                    className="text-xs font-normal cursor-pointer data-[active=true]:text-foreground"
-                    data-active={trendRange === range}
-                    onClick={() => setTrendRange(range)}
-                  >
-                    {label}
-                  </button>
-                ))}
-              </div>
-            </div>,
-          )}
-          {head("number", t("columns.eventCount"))}
-          {head("users", <span title={t("feed.placeholderData")}>{t("feed.users")}</span>)}
-          {head("priority", <span title={t("feed.placeholderData")}>{t("feed.priority")}</span>)}
-          {head("assignee", <span title={t("feed.placeholderData")}>{t("feed.assignee")}</span>)}
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {rows.map((issue) => {
-          const separator = issue.title.indexOf(": ")
-          const title = separator < 0 ? issue.type : issue.title.slice(0, separator)
-          const message = separator < 0 ? issue.title : issue.title.slice(separator + 2)
-          const link = (children: ReactNode, className?: string) => (
+  const rowSelection: RowSelectionState = {}
+  for (const id of selected) rowSelection[id] = true
+  const columns = helper.columns([
+    helper.display({
+      id: "select",
+      size: 32,
+      enableSorting: false,
+      enableHiding: false,
+      meta: {
+        align: "left",
+        columnClassName: "console-select-column",
+        headerClassName: "console-select-column",
+        cellClassName: "console-select-column",
+      },
+      header: () => selectAll,
+      cell: ({ row }) => (
+        <div data-slot="issue-selection">
+          <Checkbox
+            aria-label={t("feed.selectIssue", { issue: row.original.id })}
+            checked={row.getIsSelected()}
+            onCheckedChange={(checked, details) =>
+              toggle(
+                row.original.id,
+                checked,
+                "shiftKey" in details.event && details.event.shiftKey === true,
+              )
+            }
+          />
+          {!read.has(row.original.id) && <span data-slot="issue-unread" />}
+        </div>
+      ),
+    }),
+    helper.accessor("title", {
+      header: t("columns.issue"),
+      enableSorting: false,
+      meta: {
+        align: "left",
+        flexible: true,
+        columnClassName: "console-issue-column",
+        headerClassName: "console-issue-column",
+        cellClassName: "console-issue-column",
+      },
+      cell: ({ row }) => {
+        const issue = row.original
+        const separator = issue.title.indexOf(": ")
+        const title = separator < 0 ? issue.type : issue.title.slice(0, separator)
+        const message = separator < 0 ? issue.title : issue.title.slice(separator + 2)
+        return (
+          <div data-slot="issue-summary">
             <Link
               to="/issues/$issueId"
               params={{ issueId: issue.id }}
               search={{ projectId }}
-              className={className}
+              data-slot="issue-title-link"
+              onClick={() => markRead(issue.id)}
+              preload="intent"
             >
-              {children}
+              <IssuePreview issue={issue} title={title} projectId={projectId} userId={userId} />
             </Link>
-          )
-          const timeLink = (label: string) =>
-            link(label, "console-time-link text-foreground underline")
-          return (
-            <TableRow key={issue.id} data-selected={selected.includes(issue.id) || undefined}>
-              {cell(
-                "select",
-                <div className="flex items-center flex-col gap-1.5">
-                  <Checkbox
-                    aria-label={t("feed.selectIssue", { issue: issue.id })}
-                    checked={selected.includes(issue.id)}
-                    onCheckedChange={(checked) =>
-                      onSelectedChange(
-                        checked
-                          ? [...selected, issue.id]
-                          : selected.filter((id) => id !== issue.id),
-                      )
-                    }
+            <span data-slot="issue-message" data-level={issue.level}>
+              {message}
+            </span>
+            <div data-slot="issue-meta">
+              <ProjectIcon platform={platform} size="sm" />
+              <span>{`${projectSlug.toUpperCase()}-${issue.id.slice(0, 8)}`}</span>
+              <span data-slot="issue-location">{issue.location?.filename ?? "—"}</span>
+            </div>
+          </div>
+        )
+      },
+    }),
+    helper.accessor("last_seen", {
+      header: t("columns.lastSeen"),
+      size: 102,
+      enableSorting: false,
+      meta: {
+        align: "right",
+        columnClassName: "console-last-seen-column",
+        headerClassName: "console-last-seen-column",
+        cellClassName: "console-last-seen-column",
+      },
+      cell: ({ row }) => <IssueTime seconds={row.original.last_seen} />,
+    }),
+    helper.accessor("first_seen", {
+      header: t("feed.age"),
+      size: 90,
+      enableSorting: false,
+      meta: {
+        align: "right",
+        columnClassName: "console-age-column",
+        headerClassName: "console-age-column",
+        cellClassName: "console-age-column",
+      },
+      cell: ({ row }) => <IssueTime seconds={row.original.first_seen} first />,
+    }),
+    helper.accessor("trend", {
+      size: 191,
+      enableSorting: false,
+      meta: {
+        align: "right",
+        columnClassName: "console-trend-column",
+        headerClassName: "console-trend-column",
+        cellClassName: "console-trend-column",
+      },
+      header: () => (
+        <div data-slot="issue-trend-heading">
+          <span>{t("columns.trend")}</span>
+          <div>
+            {[
+              { value: "24h" as const, label: t("feed.trend24h") },
+              ...(period === "24h" ? [] : [{ value: "auto" as const, label: period }]),
+            ].map((option) => (
+              <button
+                key={option.value}
+                type="button"
+                aria-pressed={
+                  option.value === "auto"
+                    ? trendRange !== "24h"
+                    : trendRange === "24h" || period === "24h"
+                }
+                onClick={() => onTrendRangeChange(option.value)}
+              >
+                {option.label}
+              </button>
+            ))}
+          </div>
+        </div>
+      ),
+      cell: ({ row }) => (
+        <IssueTrend
+          trend={row.original.trend ?? []}
+          events={row.original.period_count ?? row.original.count}
+          start={row.original.trend_start}
+          interval={row.original.trend_interval}
+          status={
+            row.original.status === "resolved"
+              ? t("feed.resolved")
+              : row.original.status === "ignored"
+                ? t("feed.archived")
+                : row.original.first_seen >= periodStart
+                  ? t("feed.new")
+                  : t("feed.ongoing")
+          }
+        />
+      ),
+    }),
+    helper.accessor("count", {
+      header: t("columns.eventCount"),
+      size: 90,
+      enableSorting: false,
+      meta: {
+        align: "right",
+        columnClassName: "console-number-column",
+        headerClassName: "console-number-column",
+        cellClassName: "console-number-column",
+      },
+      cell: ({ row }) => (
+        <IssueCount
+          value={row.original.period_count ?? row.original.count}
+          lifetime={row.original.count}
+          period={periodLabel}
+        />
+      ),
+    }),
+    helper.accessor("user_count", {
+      header: t("feed.users"),
+      size: 90,
+      enableSorting: false,
+      meta: {
+        align: "right",
+        columnClassName: "console-users-column",
+        headerClassName: "console-users-column",
+        cellClassName: "console-users-column",
+      },
+      cell: ({ row }) => (
+        <IssueCount
+          value={row.original.period_user_count ?? row.original.user_count ?? 0}
+          lifetime={row.original.user_count ?? 0}
+          period={periodLabel}
+          users
+        />
+      ),
+    }),
+    helper.accessor("priority", {
+      header: t("feed.priority"),
+      size: 90,
+      enableSorting: false,
+      meta: {
+        align: "right",
+        columnClassName: "console-priority-column",
+        headerClassName: "console-priority-column",
+        cellClassName: "console-priority-column",
+      },
+      cell: ({ row }) => (
+        <PriorityMenu
+          priority={row.original.priority}
+          disabled={fieldsBusy}
+          onChange={(priority) => onPriorityChange(row.original.id, priority)}
+        />
+      ),
+    }),
+    helper.accessor("assignee_id", {
+      header: t("feed.assignee"),
+      size: 100,
+      enableSorting: false,
+      meta: {
+        align: "right",
+        columnClassName: "console-assignee-column",
+        headerClassName: "console-assignee-column",
+        cellClassName: "console-assignee-column",
+      },
+      cell: ({ row }) => (
+        <AssigneeMenu
+          assigneeId={row.original.assignee_id}
+          members={members}
+          currentUserId={currentUserId}
+          disabled={fieldsBusy}
+          onAssign={(assigneeId) => onAssigneeChange(row.original.id, assigneeId)}
+        />
+      ),
+    }),
+  ])
+
+  return (
+    <DataTable
+      columns={columns}
+      data={rows}
+      getRowId={(row) => row.id}
+      manualSorting
+      manualPagination
+      density="compact"
+      fixedLayout
+      renderHeader={
+        selected.length > 0
+          ? () => (
+              <TableRow data-issue-batch-header>
+                <TableHead className="console-select-column">{selectAll}</TableHead>
+                <TableHead colSpan={columns.length - 1}>
+                  <IssueBatchActions
+                    busy={batchBusy || fieldsBusy}
+                    selected={selected}
+                    projectId={projectId}
+                    projectSlug={projectSlug}
+                    onStatus={onBatchStatus}
+                    onPriority={onBatchPriority}
+                    onClear={() => onSelectedChange([])}
+                    onMarkRead={() => {
+                      markRead(selected)
+                      onSelectedChange([])
+                    }}
                   />
-                  {issue.status === "unresolved" && (
-                    <span className="w-2 h-2 rounded-full bg-accent-foreground" />
-                  )}
-                </div>,
-              )}
-              {cell(
-                "issue",
-                <>
-                  {link(
-                    <>
-                      <strong className="truncate font-medium">{title}</strong>
-                      <span
-                        className="console-issue-message relative overflow-hidden text-ellipsis whitespace-nowrap"
-                        data-level={issue.level}
-                      >
-                        {message}
-                      </span>
-                    </>,
-                    "console-issue-summary flex min-w-0 flex-col text-foreground",
-                  )}
-                  <div className="console-issue-meta flex min-w-0 items-center gap-1 mt-0.75 text-muted-foreground">
-                    <ProjectIcon size="sm" />
-                    {link(`${projectSlug.toUpperCase()}-${issue.id.slice(0, 8)}`)}
-                    <span className="truncate border-l pl-1">
-                      {issue.location?.filename ?? "—"}
-                    </span>
-                  </div>
-                </>,
-              )}
-              {cell(
-                "last-seen",
-                timeLink(
-                  formatDistanceToNowStrict(fromUnixTime(issue.last_seen), {
-                    locale,
-                    addSuffix: true,
-                  }),
-                ),
-              )}
-              {cell(
-                "age",
-                timeLink(
-                  formatDistanceStrict(fromUnixTime(issue.first_seen), new Date(), { locale }),
-                ),
-              )}
-              {cell(
-                "trend",
-                <div title={t("feed.placeholderData")}>
-                  <IssueTrend peak={PLACEHOLDER_METRICS.peak} events={PLACEHOLDER_METRICS.events} />
-                </div>,
-              )}
-              {cell("number", link(issue.count, "text-foreground"))}
-              {cell(
-                "users",
-                <span title={t("feed.placeholderData")}>{PLACEHOLDER_METRICS.users}</span>,
-              )}
-              {cell(
-                "priority",
-                <span
-                  data-priority={PLACEHOLDER_METRICS.priority}
-                  title={t("feed.placeholderData")}
-                  className="console-priority rounded-full py-0.75 px-1.5"
-                >
-                  {t("feed.high")}
-                </span>,
-              )}
-              {cell(
-                "assignee",
-                <div title={t("feed.placeholderData")}>
-                  <AssigneeMenu />
-                </div>,
-              )}
-            </TableRow>
+                </TableHead>
+              </TableRow>
+            )
+          : undefined
+      }
+      onRowClick={(row, event) => {
+        const target = event.target
+        if (
+          !(target instanceof Element) ||
+          target.closest(
+            "a,button,input,[role=checkbox],[data-slot=issue-trend-plot],[data-slot=issue-time],[data-slot=issue-count],[role=menu]",
           )
-        })}
-      </TableBody>
-    </Table>
+        )
+          return
+        if (event.shiftKey || event.ctrlKey || event.metaKey) {
+          toggle(row.id, !selected.includes(row.id), event.shiftKey)
+          window.getSelection()?.removeAllRanges()
+          return
+        }
+        if (window.getSelection()?.toString()) return
+        markRead(row.id)
+        void navigate({
+          to: "/issues/$issueId",
+          params: { issueId: row.id },
+          search: { projectId },
+        })
+      }}
+      rowSelection={rowSelection}
+      onRowSelectionChange={(updater) => {
+        const next = functionalUpdate(updater, rowSelection)
+        onSelectedChange(Object.keys(next).filter((id) => next[id]))
+      }}
+    />
   )
 }

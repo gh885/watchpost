@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 import { Badge, Card, CardContent, Tabs, TabsContent, TabsList, TabsTrigger } from "@watchpost/ui"
+import { JsonCodeBlock } from "#/shared/ui/JsonCodeBlock.tsx"
 import { PageHeader } from "#/layout/PageHeader.tsx"
 import { QueryState } from "#/shared/query/QueryState.tsx"
 import { useProjects } from "#/domains/projects/queries.ts"
@@ -85,17 +86,14 @@ function Payload({ data }: { readonly data: StoredEvent }) {
         <TabsTrigger value="event">{t("detail.payload")}</TabsTrigger>
         <TabsTrigger value="grouping">{t("detail.grouping")}</TabsTrigger>
       </TabsList>
-      {Object.entries(tabs).map(([value, content]) => (
-        <TabsContent key={value} value={value}>
-          <Card>
-            <CardContent>
-              <pre className="overflow-x-auto whitespace-pre-wrap break-all text-xs">
-                {JSON.stringify(content, null, 2)}
-              </pre>
-            </CardContent>
-          </Card>
-        </TabsContent>
-      ))}
+      {Object.entries(tabs).map(([value, content]) => {
+        const code = JSON.stringify(content, null, 2)
+        return (
+          <TabsContent key={value} value={value}>
+            <JsonCodeBlock code={code} />
+          </TabsContent>
+        )
+      })}
     </Tabs>
   )
 }

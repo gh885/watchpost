@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 import { Badge, Button, Card, CardContent, CardHeader, CardTitle } from "@watchpost/ui"
+import { JsonCodeBlock } from "#/shared/ui/JsonCodeBlock.tsx"
 import { EventsList } from "#/domains/events/EventsList.tsx"
 import { PageHeader } from "#/layout/PageHeader.tsx"
 import { QueryState } from "#/shared/query/QueryState.tsx"
@@ -139,9 +140,11 @@ function IssueDetailRoute() {
                   value={formatTime(query.data.last_seen, i18n.language)}
                 />
                 {query.data.location ? (
-                  <pre className="max-w-full overflow-x-auto whitespace-pre-wrap break-all">
-                    {JSON.stringify(query.data.location, null, 2)}
-                  </pre>
+                  <JsonCodeBlock
+                    code={JSON.stringify(query.data.location, null, 2)}
+                    size="sm"
+                    className="w-full max-w-full"
+                  />
                 ) : null}
               </CardContent>
             </Card>

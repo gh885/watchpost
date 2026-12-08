@@ -8,6 +8,7 @@ export const CursorSchema = Schema.StringFromBase64Url.pipe(
       Schema.Struct({
         timestamp: TimestampMillisSchema,
         id: RowIdSchema,
+        count: Schema.optional(Schema.Int),
       }),
     ),
   ),

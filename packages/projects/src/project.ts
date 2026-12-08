@@ -32,6 +32,7 @@ export type ProjectDescriptor = typeof ProjectDescriptorSchema.Type
 export const ProjectSummarySchema = Schema.Struct({
   ...ProjectDescriptorSchema.fields,
   slug: SlugSchema,
+  platform: Schema.optional(Schema.String),
 })
 
 export type ProjectSummary = typeof ProjectSummarySchema.Type

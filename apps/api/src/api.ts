@@ -3,7 +3,18 @@ import { Effect, Layer } from "effect"
 import { HttpApiBuilder, HttpApiMiddleware, HttpApiSwagger } from "effect/http-api"
 import { getConfig } from "./auth-providers.ts"
 import { getEvent, listEvents } from "./events/handler.ts"
-import { getIssue, listIssues, setIssueStatus } from "./issues/handler.ts"
+import {
+  createSavedView,
+  deleteSavedView,
+  getIssue,
+  getIssueTagValues,
+  listIssues,
+  listSavedViews,
+  setIssueAssignee,
+  setIssuePriority,
+  setIssueStatus,
+  updateSavedView,
+} from "./issues/handler.ts"
 import { listProjects } from "./projects/handler.ts"
 
 const healthHandlers = HttpApiBuilder.group(api, "health", (handlers) =>
@@ -21,8 +32,15 @@ const eventsHandlers = HttpApiBuilder.group(api, "events", (handlers) =>
 const issuesHandlers = HttpApiBuilder.group(api, "issues", (handlers) =>
   handlers
     .handle("listIssues", listIssues)
+    .handle("getIssueTagValues", getIssueTagValues)
+    .handle("listSavedViews", listSavedViews)
+    .handle("createSavedView", createSavedView)
+    .handle("updateSavedView", updateSavedView)
+    .handle("deleteSavedView", deleteSavedView)
     .handle("getIssue", getIssue)
-    .handle("setIssueStatus", setIssueStatus),
+    .handle("setIssueStatus", setIssueStatus)
+    .handle("setIssuePriority", setIssuePriority)
+    .handle("setIssueAssignee", setIssueAssignee),
 )
 
 const projectsHandlers = HttpApiBuilder.group(api, "projects", (handlers) =>

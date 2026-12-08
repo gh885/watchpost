@@ -12,6 +12,7 @@ export const projectsGroup = HttpApiGroup.make("projects").add(
           projectId: ProjectIdSchema,
           organizationId: OrganizationIdSchema,
           slug: SlugSchema,
+          platform: Schema.optional(Schema.String),
           canWrite: Schema.Boolean,
         }),
       ),

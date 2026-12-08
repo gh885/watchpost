@@ -1,0 +1,49 @@
+[data-slot="calendar"] {
+  --cell-size: 32px;
+  background: transparent;
+  padding: 8px;
+  color: var(--scraps-content-primary);
+  font-size: var(--scraps-font-size-sm);
+
+  [data-slot="button"],
+  .rdp-button_previous,
+  .rdp-button_next {
+    width: var(--cell-size);
+    height: var(--cell-size);
+    padding: 0;
+    border: 0;
+    border-radius: var(--scraps-radius-sm);
+    background: transparent;
+    color: var(--scraps-content-primary);
+    font-size: var(--scraps-font-size-sm);
+    font-weight: var(--scraps-font-weight-sans-regular);
+    transform: none;
+    box-shadow: none;
+
+    &:hover:not(:disabled) {
+      background: var(--scraps-interactive-transparent-neutral-background-hover);
+      box-shadow: none;
+      transform: none;
+    }
+
+    &:is([data-range-start="true"], [data-range-end="true"], [data-selected-single="true"]) {
+      background: var(--scraps-background-accent-vibrant);
+      color: var(--scraps-content-on-vibrant-light);
+    }
+
+    &[data-range-middle="true"] {
+      border-radius: 0;
+      background: var(--scraps-background-transparent-accent-muted);
+    }
+  }
+
+  .rdp-outside {
+    opacity: 0.5;
+  }
+}
+
+@media (width < 640px) {
+  [data-slot="calendar"] .rdp-month + .rdp-month {
+    display: none;
+  }
+}

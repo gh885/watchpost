@@ -1,14 +1,20 @@
 @import "tailwindcss";
 @import "tw-animate-css";
 @import "shadcn/tailwind.css";
-@import "@sentry/scraps/theme.css" layer(base);
+@import "@sentry/scraps/fonts.css";
+@import "@sentry/scraps/reset.css" layer(base);
 
+@import "./styles/tokens.css";
 @import "./styles/theme.css";
 @import "./styles/base.css";
 @import "./styles/button.css";
 @import "./styles/input.css";
 @import "./styles/menu.css";
 @import "./styles/table.css";
+@import "./styles/issue-table.css";
+@import "./styles/issue-filters.css";
+@import "./styles/calendar.css";
+@import "./styles/search.css";
 @import "./styles/surface.css";
 @import "./styles/selection.css";
 @import "./styles/feedback.css";

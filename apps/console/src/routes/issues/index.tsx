@@ -20,14 +20,26 @@ import {
 } from "@watchpost/ui"
 import { IssuesTable } from "#/domains/issues/IssuesTable.tsx"
 import { IssuesToolbar } from "#/domains/issues/IssuesToolbar.tsx"
-import { issuesQueryOptions } from "#/domains/issues/queries.ts"
+import { SavedIssueViews } from "#/domains/issues/SavedIssueViews.tsx"
+import {
+  issuesQueryOptions,
+  useBatchIssueStatus,
+  useIssueAssignee,
+  useIssuePriority,
+} from "#/domains/issues/queries.ts"
+import { useOrganizationMembers } from "#/domains/organizations/queries.ts"
 import { parseIssuesSearch } from "#/domains/issues/search.ts"
 import { useProjects } from "#/domains/projects/queries.ts"
 import { PageHeader } from "#/layout/PageHeader.tsx"
 import { issueViewLabels } from "#/layout/nav.ts"
 import { QueryState } from "#/shared/query/QueryState.tsx"
 
-const ISSUE_STATUSES = ["unresolved", "resolved", "ignored"] as const
+const RANGE_UNIT_HOURS: Record<string, number> = { h: 1, d: 24, w: 168 }
+
+function rangeHours(range: string | undefined): number {
+  if (range === undefined || range === "custom") return 168
+  return Number.parseInt(range, 10) * (RANGE_UNIT_HOURS[range.slice(-1)] ?? 24)
+}
 const PAGE_SIZE = 50
 
 export const Route = createFileRoute("/issues/")({
@@ -51,18 +63,25 @@ function IssuesRoute() {
   const [realtime, setRealtime] = useState(false)
   const [now] = useState(() => new Date())
   const deferredQuery = useDeferredValue(search.query ?? "is:unresolved")
-  const queryStatus = /(?:^|\s)is:(unresolved|resolved|ignored)(?:\s|$)/.exec(deferredQuery)?.[1]
-  const status = ISSUE_STATUSES.find((value) => value === queryStatus) ?? search.status
+  const status = search.status
   const level =
     search.view === "errors" ? "error" : search.view === "warnings" ? "warning" : undefined
+  const environments = search.environment?.split(",").filter(Boolean) ?? []
+  const customWindow =
+    search.range === "custom" && search.start !== undefined && search.end !== undefined
+      ? { start: search.start, end: search.end }
+      : undefined
+  const windowStart = customWindow?.start ?? getUnixTime(subHours(now, rangeHours(search.range)))
   const query = useInfiniteQuery({
     ...issuesQueryOptions(projects.userId, projects.project?.projectId ?? "", {
       ...(status === undefined || status === "all" ? {} : { status }),
-      search: deferredQuery
-        .replace(/(?:^|\s)is:(?:unresolved|resolved|ignored)(?=\s|$)/g, " ")
-        .trim(),
+      search: deferredQuery,
       ...(level === undefined ? {} : { level }),
-      start: getUnixTime(subHours(now, search.range === "24h" ? 24 : 14 * 24)),
+      ...(environments.length > 0 ? { environments } : {}),
+      ...(search.sort === undefined ? {} : { sort: search.sort }),
+      ...(search.trend === undefined ? {} : { trend: search.trend }),
+      start: windowStart,
+      ...(customWindow === undefined ? {} : { end: customWindow.end }),
     }),
     refetchInterval: realtime ? 10_000 : false,
   })
@@ -75,14 +94,19 @@ function IssuesRoute() {
     ids: [],
   })
   const selected = selection.key === key ? selection.ids : []
-  const issues = (query.data ?? []).toSorted((a, b) =>
-    search.sort === "events" ? b.count - a.count : b.last_seen - a.last_seen,
-  )
+  const batch = useBatchIssueStatus(projects.userId, projects.project?.projectId ?? "")
+  const priorityMutation = useIssuePriority(projects.userId, projects.project?.projectId ?? "")
+  const assigneeMutation = useIssueAssignee(projects.userId, projects.project?.projectId ?? "")
+  const members = useOrganizationMembers(projects.project?.organizationId)
+  const issues = query.data ?? []
   const pageIndex = Math.min(
     pagination.key === key ? pagination.index : 0,
     Math.max(0, Math.ceil(issues.length / PAGE_SIZE) - 1),
   )
   const rows = issues.slice(pageIndex * PAGE_SIZE, (pageIndex + 1) * PAGE_SIZE)
+  const period = search.range === "custom" ? t("range.custom") : (search.range ?? "7d")
+  const periodLabel =
+    search.range === "custom" ? t("feed.selectedPeriod") : t("feed.lastPeriod", { period })
   const hasLoadedNextPage = (pageIndex + 1) * PAGE_SIZE < issues.length
   const retry = () => {
     void query.refetch()
@@ -144,6 +168,8 @@ function IssuesRoute() {
             search={search}
             projects={projects.projects}
             projectId={projects.project?.projectId}
+            userId={projects.userId}
+            members={members.data ?? []}
             onChange={(next, replace = false) => {
               void navigate({ search: (previous) => ({ ...previous, ...next }), replace })
             }}
@@ -158,6 +184,8 @@ function IssuesRoute() {
                 void projects.refetch()
               }}
             />
+          ) : view === "views" ? (
+            <SavedIssueViews userId={projects.userId} projectId={projects.project.projectId} />
           ) : unavailable ? (
             <QueryState
               emptyTitle={tn("preview.unavailable")}
@@ -180,11 +208,51 @@ function IssuesRoute() {
                   </Button>
                 </div>
               ) : null}
-              <div className="console-feed-table overflow-hidden border rounded-md">
+              <div data-slot="issue-table">
                 <IssuesTable
                   rows={rows}
                   selected={selected}
                   onSelectedChange={(ids) => setSelection({ key, ids })}
+                  userId={projects.userId}
+                  period={period}
+                  periodLabel={periodLabel}
+                  periodStart={windowStart}
+                  trendRange={search.trend ?? "auto"}
+                  onTrendRangeChange={(trend) => {
+                    void navigate({ search: (previous) => ({ ...previous, trend }) })
+                  }}
+                  batchBusy={batch.isPending}
+                  onBatchPriority={(priority) =>
+                    priorityMutation.mutate(
+                      { issueIds: selected, priority },
+                      { onSuccess: () => setSelection({ key, ids: [] }) },
+                    )
+                  }
+                  onBatchStatus={(status) =>
+                    batch.mutate(
+                      { ids: selected, status },
+                      {
+                        onSuccess: () => setSelection({ key, ids: [] }),
+                        onError: () => toast.error(t("detail.updateError")),
+                      },
+                    )
+                  }
+                  members={members.data ?? []}
+                  currentUserId={projects.userId}
+                  fieldsBusy={priorityMutation.isPending || assigneeMutation.isPending}
+                  onPriorityChange={(issueId, priority) =>
+                    priorityMutation.mutate(
+                      { issueIds: [issueId], priority },
+                      { onError: () => toast.error(t("feed.priorityError")) },
+                    )
+                  }
+                  onAssigneeChange={(issueId, assigneeId) =>
+                    assigneeMutation.mutate(
+                      { issueId, assigneeId },
+                      { onError: () => toast.error(t("feed.assigneeError")) },
+                    )
+                  }
+                  platform={projects.project.platform}
                   projectId={projects.project.projectId}
                   projectSlug={projects.project.slug}
                 />
@@ -207,7 +275,7 @@ function IssuesRoute() {
                 ) : null}
               </div>
               <div className="flex flex-wrap items-center justify-between gap-4 mt-4 text-muted-foreground">
-                <span className="text-xs">{t("feed.placeholderColumns")}</span>
+                <span />
                 <div className="flex items-center gap-4">
                   <span>
                     {query.hasNextPage

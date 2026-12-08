@@ -19,6 +19,7 @@ export const projects = pgTable(
     enabled: boolean("enabled").notNull().default(true),
     configRevision: integer("config_revision").notNull().default(1),
     projectRoot: text("project_root"),
+    platform: text("platform"),
   },
   (table) => [uniqueIndex("projects_organization_slug_idx").on(table.organizationId, table.slug)],
 )

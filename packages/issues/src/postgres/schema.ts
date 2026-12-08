@@ -23,9 +23,16 @@ import {
 import {
   type Issue,
   IssueError,
+  IssuePrioritySchema,
+  type IssuePriority,
+  ISSUE_PRIORITY_VALUES,
+  ISSUE_SORT_VALUES,
   IssueSchema,
   type IssueStatus,
   ISSUE_STATUS_VALUES,
+  ISSUE_TREND_VALUES,
+  ISSUE_VIEW_STATUS_VALUES,
+  ISSUE_VIEW_VALUES,
   IssueStatusSchema,
 } from "../issue-store.ts"
 
@@ -42,6 +49,11 @@ export const issues = pgTable(
       .$type<IssueStatus>()
       .notNull()
       .default("unresolved"),
+    priority: text("priority", { enum: ISSUE_PRIORITY_VALUES })
+      .$type<IssuePriority>()
+      .notNull()
+      .default("medium"),
+    assigneeId: text("assignee_id"),
     count: integer("count").notNull().default(1),
     firstSeen: timestamp("first_seen", { withTimezone: true }).notNull(),
     lastSeen: timestamp("last_seen", { withTimezone: true }).notNull(),
@@ -60,6 +72,27 @@ export const issues = pgTable(
       table.id.desc(),
     ),
   ],
+)
+
+export const savedIssueViews = pgTable(
+  "saved_issue_views",
+  {
+    id: uuid("id").primaryKey().defaultRandom(),
+    projectId: text("project_id").$type<ProjectId>().notNull(),
+    ownerId: text("owner_id").notNull(),
+    name: text("name").notNull(),
+    query: text("query").notNull(),
+    sort: text("sort", { enum: ISSUE_SORT_VALUES }),
+    range: text("range"),
+    environment: text("environment"),
+    status: text("status", { enum: ISSUE_VIEW_STATUS_VALUES }),
+    view: text("view", { enum: ISSUE_VIEW_VALUES }),
+    trend: text("trend", { enum: ISSUE_TREND_VALUES }),
+    start: integer("start"),
+    end: integer("end"),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("saved_issue_views_project_owner_idx").on(table.projectId, table.ownerId)],
 )
 
 export const groupHashes = pgTable(
@@ -107,7 +140,15 @@ const IssueRowSchema = Schema.Struct({
   location: Schema.NullOr(LocationSchema),
   level: Schema.NullOr(Schema.Literals(LEVEL_VALUES)),
   status: IssueStatusSchema,
+  priority: IssuePrioritySchema,
+  assigneeId: Schema.NullOr(Schema.String),
   count: Schema.Int,
+  user_count: Schema.optional(Schema.Int),
+  period_count: Schema.optional(Schema.Int),
+  period_user_count: Schema.optional(Schema.Int),
+  trend: Schema.optional(Schema.Array(Schema.Int)),
+  trend_start: Schema.optional(Schema.Finite),
+  trend_interval: Schema.optional(Schema.Finite),
   firstSeen: Schema.Date,
   lastSeen: Schema.Date,
 })
@@ -124,7 +165,15 @@ const codec = IssueRowSchema.pipe(
       location: row.location ?? undefined,
       level: row.level ?? undefined,
       status: row.status,
+      priority: row.priority,
+      assignee_id: row.assigneeId ?? undefined,
       count: row.count,
+      user_count: row.user_count,
+      period_count: row.period_count,
+      period_user_count: row.period_user_count,
+      trend: row.trend,
+      trend_start: row.trend_start,
+      trend_interval: row.trend_interval,
       first_seen: row.firstSeen.getTime() / 1000,
       last_seen: row.lastSeen.getTime() / 1000,
     })),
@@ -136,7 +185,15 @@ const codec = IssueRowSchema.pipe(
       location: issue.location ?? null,
       level: issue.level ?? null,
       status: issue.status,
+      priority: issue.priority,
+      assigneeId: issue.assignee_id ?? null,
       count: issue.count,
+      user_count: issue.user_count,
+      period_count: issue.period_count,
+      period_user_count: issue.period_user_count,
+      trend: issue.trend,
+      trend_start: issue.trend_start,
+      trend_interval: issue.trend_interval,
       firstSeen: new Date(issue.first_seen * 1000),
       lastSeen: new Date(issue.last_seen * 1000),
     })),
