@@ -11,4 +11,5 @@
 @import "./styles/input.css";
 @import "./styles/menu.css";
 @import "./styles/calendar.css";
+@import "./components/search/search-bar.css";
 @import "./styles/sonner.css";
