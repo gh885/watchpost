@@ -13,7 +13,6 @@
 @import "./styles/table.css";
 @import "./styles/calendar.css";
 @import "./styles/search.css";
-@import "./styles/card.css";
 @import "./styles/dialog.css";
 @import "./styles/sheet.css";
 @import "./styles/code-block.css";
@@ -21,9 +20,5 @@
 @import "./styles/toggle.css";
 @import "./styles/checkbox.css";
 @import "./styles/switch.css";
-@import "./styles/badge.css";
-@import "./styles/alert.css";
-@import "./styles/empty.css";
-@import "./styles/field.css";
 @import "./styles/sonner.css";
 @import "./styles/navigation.css";
