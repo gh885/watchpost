@@ -1,0 +1,27 @@
+{
+  "name": "demo",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "demo": "node --env-file-if-exists=../../.env src/main.ts"
+  },
+  "dependencies": {
+    "@effect/platform-node": "catalog:",
+    "@faker-js/faker": "catalog:",
+    "@watchpost/config": "workspace:*",
+    "@watchpost/contract": "workspace:*",
+    "@watchpost/events": "workspace:*",
+    "@watchpost/eventstore": "workspace:*",
+    "@watchpost/identity": "workspace:*",
+    "@watchpost/issues": "workspace:*",
+    "@watchpost/postgres": "workspace:*",
+    "better-auth-effect": "catalog:",
+    "effect": "catalog:",
+    "worker": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}

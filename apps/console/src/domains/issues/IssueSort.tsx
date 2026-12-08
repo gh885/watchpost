@@ -8,7 +8,7 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
-} from "@watchpost/ui"
+} from "@/index.ts"
 import type { IssuesSearch } from "./search.ts"
 
 export function IssueSort({

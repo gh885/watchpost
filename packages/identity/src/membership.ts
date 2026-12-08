@@ -1,9 +1,5 @@
-import {
-  FAILURE_FIELDS,
-  type FailureCode,
-  type OrganizationId,
-  type TeamId,
-} from "@watchpost/interfaces"
+import { FAILURE_FIELDS, type FailureCode } from "@watchpost/model"
+import { type OrganizationId, type TeamId } from "@watchpost/projects/model"
 import { Context, type Effect, type Option, Schema } from "effect"
 import type { OrgRole } from "./identity.ts"
 

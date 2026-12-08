@@ -1,0 +1,21 @@
+{
+  "name": "@watchpost/contract",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "dependencies": {
+    "@watchpost/events": "workspace:*",
+    "@watchpost/identity": "workspace:*",
+    "@watchpost/issues": "workspace:*",
+    "@watchpost/model": "workspace:*",
+    "@watchpost/projects": "workspace:*",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "typescript": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}

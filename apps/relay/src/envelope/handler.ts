@@ -1,5 +1,5 @@
-import { asProblems } from "@watchpost/api"
-import { IngestQueue } from "@watchpost/ingest"
+import { asProblems } from "@watchpost/contract"
+import { IngestQueue } from "@watchpost/inbox"
 import { ProjectStore } from "@watchpost/projects"
 import { DateTime, Effect, Option } from "effect"
 import type { HttpServerRequest } from "effect/http"

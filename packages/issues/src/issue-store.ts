@@ -1,18 +1,14 @@
 import {
   EventTypeSchema,
-  FAILURE_FIELDS,
-  IssueIdSchema,
   LevelSchema,
   LocationSchema,
-  ProjectIdSchema,
-  type Cursor,
-  type EventId,
-  type FailureCode,
-  type IssueId,
   type Location,
-  type Page,
-  type ProjectId,
-} from "@watchpost/interfaces"
+  type EventId,
+} from "@watchpost/events/interfaces"
+import { FAILURE_FIELDS, type Cursor, type FailureCode, type Page } from "@watchpost/model"
+import { IssueIdSchema, type IssueId } from "./model.ts"
+import { ProjectIdSchema, type ProjectId } from "@watchpost/projects/model"
+
 import type { Db } from "@watchpost/postgres"
 import { Context, type Effect, type Option, Schema } from "effect"
 
@@ -36,14 +32,12 @@ export const ISSUE_VIEW_VALUES = ["feed", "errors", "warnings"] as const
 
 export const ISSUE_VIEW_STATUS_VALUES = [...ISSUE_STATUS_VALUES, "all"] as const
 
-export const ISSUE_RANGE_VALUES = ["1h", "24h", "7d", "14d", "30d", "custom"] as const
+const ISSUE_RANGE_VALUES = ["1h", "24h", "7d", "14d", "30d", "custom"] as const
 
-export const IssueRangeSchema = Schema.Union([
+const IssueRangeSchema = Schema.Union([
   Schema.Literals(ISSUE_RANGE_VALUES),
   Schema.String.check(Schema.isPattern(/^[1-9]\d{0,2}[hdw]$/)),
 ])
-
-export type IssueRange = typeof IssueRangeSchema.Type
 
 export type IssueStatus = typeof IssueStatusSchema.Type
 
@@ -76,7 +70,7 @@ export const IssueSchema = Schema.Struct({
 
 export type Issue = typeof IssueSchema.Type
 
-export const SavedIssueViewInputSchema = Schema.Struct({
+const SavedIssueViewInputSchema = Schema.Struct({
   name: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(120), Schema.isTrimmed()),
   query: Schema.String,
   sort: Schema.OptionFromNullOr(IssueSortSchema),
@@ -91,7 +85,7 @@ export const SavedIssueViewInputSchema = Schema.Struct({
 
 export type SavedIssueViewInput = typeof SavedIssueViewInputSchema.Type
 
-export const SavedIssueViewSchema = Schema.Struct({
+const SavedIssueViewSchema = Schema.Struct({
   ...SavedIssueViewInputSchema.fields,
   id: Schema.String.check(Schema.isUUID()),
   project_id: ProjectIdSchema,

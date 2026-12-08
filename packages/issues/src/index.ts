@@ -6,6 +6,7 @@ export type {
   IssueTrendRange,
   ListOptions,
   RecordInput,
+  SavedIssueView,
 } from "./issue-store.ts"
 export {
   IssueError,

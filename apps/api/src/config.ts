@@ -1,4 +1,4 @@
-import { PAGE_LIMIT_MAX } from "@watchpost/api"
+import { PAGE_LIMIT_MAX } from "@watchpost/contract"
 import {
   authBaseUrl,
   authConsoleUrl,

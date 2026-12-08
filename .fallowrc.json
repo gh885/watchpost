@@ -1,5 +1,5 @@
 {
-  "entry": ["x18n.config.ts", "apps/*/x18n.config.ts"],
+  "entry": ["apps/console/src/ui/index.ts", "x18n.config.ts", "apps/*/x18n.config.ts"],
   "ignoreDependencies": ["@effect/tsgo-*"],
-  "ignoreFindings": ["packages/ui/src/components/ui/**"]
+  "ignoreFindings": ["apps/console/src/ui/components/ui/**"]
 }

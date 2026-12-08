@@ -2,7 +2,7 @@ import { Link } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 import { Option } from "effect"
 
-import { Badge, createDataTableColumnHelper, DataTable } from "@watchpost/ui"
+import { Badge, createDataTableColumnHelper, DataTable } from "@/index.ts"
 
 import type { EventSummary } from "#/shared/api/client.ts"
 import { formatTime } from "#/shared/lib/time.ts"

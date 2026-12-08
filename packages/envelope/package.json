@@ -7,7 +7,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
-    "@watchpost/interfaces": "workspace:*",
+    "@watchpost/events": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {

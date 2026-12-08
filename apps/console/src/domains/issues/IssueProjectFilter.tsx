@@ -14,7 +14,7 @@ import {
   InputGroup,
   InputGroupAddon,
   InputGroupInput,
-} from "@watchpost/ui"
+} from "@/index.ts"
 import type { Project } from "#/shared/api/client.ts"
 import { IssueFilterHeading } from "./IssueFilterHeading.tsx"
 import { ProjectIcon } from "./ProjectIcon.tsx"

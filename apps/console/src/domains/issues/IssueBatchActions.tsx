@@ -13,7 +13,7 @@ import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@watchpost/ui"
+} from "@/index.ts"
 import { PriorityMenu } from "./PriorityMenu.tsx"
 
 export function IssueBatchActions({

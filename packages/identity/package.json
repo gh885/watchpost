@@ -4,26 +4,24 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./provider": "./src/provider.ts",
+    "./postgres/schema": "./src/postgres/schema.ts",
+    "./scope": "./src/scope.ts"
   },
   "scripts": {
-    "db:generate": "drizzle-kit generate",
-    "db:migrate": "drizzle-kit migrate",
-    "provision": "node --env-file-if-exists=../../.env src/provision.ts",
-    "token": "node --env-file-if-exists=../../.env src/token-cli.ts"
+    "db:generate": "drizzle-kit generate"
   },
   "dependencies": {
-    "@effect/platform-node": "catalog:",
-    "@watchpost/config": "workspace:*",
-    "@watchpost/interfaces": "workspace:*",
+    "@watchpost/model": "workspace:*",
     "@watchpost/postgres": "workspace:*",
+    "@watchpost/projects": "workspace:*",
     "better-auth": "catalog:",
     "better-auth-effect": "catalog:",
     "drizzle-orm": "catalog:",
     "effect": "catalog:"
   },
   "devDependencies": {
-    "drizzle-kit": "catalog:",
     "typescript": "catalog:",
     "vite-plus": "catalog:"
   }

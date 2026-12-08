@@ -9,7 +9,7 @@ import {
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
-} from "@watchpost/ui"
+} from "@/index.ts"
 
 import {
   DEFAULT_LOCALE,

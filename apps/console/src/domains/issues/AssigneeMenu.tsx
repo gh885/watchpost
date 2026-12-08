@@ -16,7 +16,7 @@ import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-} from "@watchpost/ui"
+} from "@/index.ts"
 import type { OrganizationMember } from "#/domains/organizations/queries.ts"
 
 export function AssigneeMenu({

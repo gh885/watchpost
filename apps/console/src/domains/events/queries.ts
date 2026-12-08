@@ -1,5 +1,6 @@
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query"
-import { EventIdSchema, IssueIdSchema, ProjectIdSchema, type Cursor } from "@watchpost/interfaces"
+import { EventIdSchema, IssueIdSchema, ProjectIdSchema, type Cursor } from "@watchpost/contract"
+
 import { Option, Schema } from "effect"
 import { request } from "#/shared/api/client.ts"
 import { uniqueBy } from "#/shared/lib/array.ts"

@@ -14,7 +14,7 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
-} from "@watchpost/ui"
+} from "@/index.ts"
 import { IssueFilterHeading } from "./IssueFilterHeading.tsx"
 import type { IssuesSearch, IssuesSearchPatch } from "./search.ts"
 

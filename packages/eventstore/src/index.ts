@@ -5,4 +5,5 @@ export {
   EventSummarySchema,
   StoredEventSchema,
 } from "./eventstore.ts"
+export type { EventMetadata, EventSummary, ListOptions, StoredEvent } from "./eventstore.ts"
 export { postgres } from "./postgres/layer.ts"

@@ -3,7 +3,7 @@ import { createFileRoute, useNavigate } from "@tanstack/react-router"
 import { useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import { Alert, AlertDescription, Button, useAppForm } from "@watchpost/ui"
+import { Alert, AlertDescription, Button, useAppForm } from "@/index.ts"
 
 import { authClient } from "#/auth/client.ts"
 

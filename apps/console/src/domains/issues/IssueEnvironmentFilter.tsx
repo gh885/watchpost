@@ -13,7 +13,7 @@ import {
   InputGroup,
   InputGroupAddon,
   InputGroupInput,
-} from "@watchpost/ui"
+} from "@/index.ts"
 import { IssueFilterHeading } from "./IssueFilterHeading.tsx"
 
 export function IssueEnvironmentFilter({

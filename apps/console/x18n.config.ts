@@ -4,6 +4,7 @@ export default defineConfig({
   keySeparator: false,
   resources: [{ pattern: "src/locales/{locale}/{namespace}.json" }],
   namespace: { default: "app" },
+  usage: { exclude: ["src/ui/**"] },
   write: { sort: "binary" },
   checks: { "hard-string": "warning", glossary: "warning" },
   glossary: [

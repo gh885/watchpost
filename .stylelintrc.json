@@ -8,19 +8,19 @@
   },
   "overrides": [
     {
-      "files": ["packages/ui/src/styles/tokens.css"],
+      "files": ["apps/console/src/ui/styles/tokens.css"],
       "rules": {
         "color-no-hex": null
       }
     },
     {
-      "files": ["packages/ui/src/styles/theme.css"],
+      "files": ["apps/console/src/ui/styles/theme.css"],
       "rules": {
         "function-disallowed-list": null
       }
     },
     {
-      "files": ["packages/ui/src/styles/base.css"],
+      "files": ["apps/console/src/ui/styles/base.css"],
       "rules": {
         "declaration-no-important": null
       }

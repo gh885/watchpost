@@ -1,5 +1,5 @@
-import { CurrentScopes, Forbidden } from "@watchpost/api"
-import type { AuthScope } from "@watchpost/interfaces"
+import { CurrentScopes, Forbidden } from "@watchpost/contract"
+import type { AuthScope } from "@watchpost/identity"
 import { Effect } from "effect"
 
 export const requireScope = (scope: AuthScope) =>

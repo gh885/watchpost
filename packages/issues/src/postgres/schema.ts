@@ -1,16 +1,19 @@
 import {
   EVENT_TYPE_VALUES,
-  type EventId,
-  type EventType,
-  type IssueId,
-  type Level,
   LEVEL_VALUES,
   LocationSchema,
+  type EventType,
+  type Level,
   type Location,
-  type ProjectId,
-} from "@watchpost/interfaces"
+  type EventId,
+} from "@watchpost/events/interfaces"
+
+import { type IssueId } from "../model.ts"
+import { type ProjectId } from "@watchpost/projects/model"
+import { sql } from "drizzle-orm"
 import { Effect, Option, Schema, SchemaGetter } from "effect"
 import {
+  check,
   index,
   integer,
   jsonb,
@@ -71,6 +74,8 @@ export const issues = pgTable(
       table.lastSeen.desc(),
       table.id.desc(),
     ),
+    check("issues_count_check", sql`${table.count} >= 0`),
+    check("issues_seen_order_check", sql`${table.firstSeen} <= ${table.lastSeen}`),
   ],
 )
 

@@ -15,7 +15,7 @@ import {
   Tooltip,
   TooltipTrigger,
   TooltipContent,
-} from "@watchpost/ui"
+} from "@/index.ts"
 
 export function PriorityMenu({
   priority,

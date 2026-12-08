@@ -1,15 +1,18 @@
 import {
   EVENT_TYPE_VALUES,
   LEVEL_VALUES,
-  type EventId,
   type EventSchema,
   type EventType,
-  type IssueId,
   type Level,
   type Location,
-  type ProjectId,
-} from "@watchpost/interfaces"
+  type EventId,
+} from "@watchpost/events/interfaces"
+
+import { type IssueId } from "@watchpost/issues/model"
+import { type ProjectId } from "@watchpost/projects/model"
+import { sql } from "drizzle-orm"
 import {
+  check,
   index,
   integer,
   jsonb,
@@ -62,5 +65,12 @@ export const events = pgTable(
       table.receivedAt.desc(),
       table.id.desc(),
     ),
+    index("events_project_issue_timestamp_idx").on(table.projectId, table.issueId, table.timestamp),
+    index("events_project_environment_timestamp_idx").on(
+      table.projectId,
+      table.environment,
+      table.timestamp,
+    ),
+    check("events_config_revision_check", sql`${table.configRevision} > 0`),
   ],
 )

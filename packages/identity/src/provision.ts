@@ -1,26 +1,30 @@
-import { NodeRuntime, NodeServices } from "@effect/platform-node"
-import { EffectSqlAdapter } from "better-auth-effect"
 import { betterAuth } from "better-auth"
-import { SlugSchema } from "@watchpost/interfaces"
-import { authBaseUrl, authSecret, authTrustedOrigins, databaseUrl } from "@watchpost/config"
-import { live as postgres } from "@watchpost/postgres"
-import { ConfigProvider, Console, Effect, Layer, Option, Schema } from "effect"
-import { Argument, Command, Flag } from "effect/cli"
+import { EffectSqlAdapter } from "better-auth-effect"
+import { Effect, Option, type Redacted } from "effect"
+import type { SqlClient } from "effect/sql"
 import { SecureRandom } from "effect/crypto"
 import { authOptions } from "./auth.ts"
+import { IdentityError } from "./identity.ts"
+import type { Slug } from "@watchpost/projects/model"
 
-const emailSchema = Schema.String.check(Schema.isPattern(/^[^@\s]+@[^@\s]+$/u))
+export type ProvisionIdentityInput = {
+  readonly email: string
+  readonly organization: Slug
+  readonly team: Slug
+  readonly password: Option.Option<string>
+  readonly secret: Redacted.Redacted
+  readonly baseUrl: string
+  readonly trustedOrigins: readonly string[]
+}
 
-const connection = Layer.unwrap(Effect.map(databaseUrl, (url) => postgres({ url }))).pipe(
-  Layer.orDie,
-)
+export type ProvisionedIdentity = {
+  readonly email: string
+  readonly password: string
+  readonly organizationId: string
+  readonly teamId: string
+}
 
-const outputSchema = Schema.Struct({
-  email: emailSchema,
-  password: Schema.String,
-  organizationId: Schema.String,
-  teamId: Schema.String,
-})
+const unavailable = (cause: unknown) => new IdentityError({ code: "Unavailable", cause })
 
 const cookieOf = (response: Response): Option.Option<string> =>
   Option.map(Option.fromNullOr(response.headers.get("set-cookie")), (raw) =>
@@ -31,67 +35,65 @@ const cookieOf = (response: Response): Option.Option<string> =>
       .join("; "),
   )
 
-const provision = Command.make(
-  "provision-identity",
-  {
-    email: Argument.String("email").pipe(Argument.withSchema(emailSchema)),
-    organization: Flag.String("organization").pipe(Flag.withSchema(SlugSchema)),
-    team: Flag.String("team").pipe(Flag.withSchema(SlugSchema)),
-    password: Flag.String("password").pipe(
-      Flag.withSchema(Schema.String.check(Schema.isMinLength(8))),
-      Flag.optional,
-    ),
-  },
-  Effect.fn("identity.provision")(function* ({ email, organization, team, password }) {
-    const random = yield* SecureRandom.SecureRandom
-    const secret = yield* authSecret
-    const baseUrl = yield* authBaseUrl
-    const trustedOrigins = yield* authTrustedOrigins
-    const credential = password._tag === "Some" ? password.value : yield* random.uuidV4()
-    const database = yield* EffectSqlAdapter.make()
-    const auth = betterAuth({
-      ...authOptions({ secret, baseUrl, trustedOrigins }),
-      database,
-    })
-    const bound = EffectSqlAdapter.bind(auth)
+export const provisionIdentity = Effect.fn("identity.provision")(function* (
+  input: ProvisionIdentityInput,
+): Effect.fn.Return<
+  ProvisionedIdentity,
+  IdentityError,
+  SecureRandom.SecureRandom | SqlClient.SqlClient
+> {
+  const random = yield* SecureRandom.SecureRandom
+  const credential = Option.getOrElse(input.password, () => "")
+  const password = credential === "" ? yield* random.uuidV4() : credential
+  const database = yield* EffectSqlAdapter.make().pipe(Effect.mapError(unavailable))
+  const auth = betterAuth({
+    ...authOptions({
+      secret: input.secret,
+      baseUrl: input.baseUrl,
+      trustedOrigins: input.trustedOrigins,
+    }),
+    database,
+  })
+  const bound = EffectSqlAdapter.bind(auth)
 
-    const signUp = yield* bound.use((api) =>
+  const signUp = yield* bound
+    .use((api) =>
       api.signUpEmail({
-        body: { email, password: credential, name: email },
+        body: { email: input.email, password, name: input.email },
         asResponse: true,
       }),
     )
-    const cookie = cookieOf(signUp)
-    if (Option.isNone(cookie)) {
-      return yield* Effect.die("注册未返回会话 cookie")
-    }
-    const headers = new Headers({ cookie: cookie.value })
-
-    const created = yield* bound.use((api) =>
-      api.createOrganization({ body: { name: organization, slug: organization }, headers }),
-    )
-    const createdTeam = yield* bound.use((api) =>
-      api.createTeam({ body: { name: team, organizationId: created.id }, headers }),
-    )
-
-    const output = yield* Schema.encodeEffect(Schema.fromJsonString(outputSchema))({
-      email,
-      password: credential,
-      organizationId: created.id,
-      teamId: createdTeam.id,
+    .pipe(Effect.mapError(unavailable))
+  const cookie = cookieOf(signUp)
+  if (Option.isNone(cookie)) {
+    return yield* new IdentityError({
+      code: "Corrupt",
+      cause: new Error("注册未返回会话 cookie"),
     })
-    yield* Console.log(output)
-    return yield* Effect.void
-  }),
-)
+  }
+  const headers = new Headers({ cookie: cookie.value })
 
-const runtimeLayers = Layer.mergeAll(
-  NodeServices.layer,
-  SecureRandom.layerWebCrypto,
-  ConfigProvider.layer(ConfigProvider.fromEnv()),
-  connection.pipe(Layer.provide(NodeServices.layer)),
-)
+  const created = yield* bound
+    .use((api) =>
+      api.createOrganization({
+        body: { name: input.organization, slug: input.organization },
+        headers,
+      }),
+    )
+    .pipe(Effect.mapError(unavailable))
+  const team = yield* bound
+    .use((api) =>
+      api.createTeam({
+        body: { name: input.team, organizationId: created.id },
+        headers,
+      }),
+    )
+    .pipe(Effect.mapError(unavailable))
 
-const program = provision.pipe(Command.run({ version: "0.0.0" }), Effect.provide(runtimeLayers))
-
-NodeRuntime.runMain(program)
+  return {
+    email: input.email,
+    password,
+    organizationId: created.id,
+    teamId: team.id,
+  }
+})

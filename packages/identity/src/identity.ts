@@ -1,4 +1,4 @@
-import { FAILURE_FIELDS, type FailureCode } from "@watchpost/interfaces"
+import { FAILURE_FIELDS, type FailureCode } from "@watchpost/model"
 import { Context, type Effect, type Option, Schema } from "effect"
 import { ORG_ROLE_VALUES } from "./access.ts"
 

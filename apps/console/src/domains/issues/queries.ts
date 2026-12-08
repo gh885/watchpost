@@ -5,7 +5,8 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query"
-import { IssueIdSchema, ProjectIdSchema, type Cursor } from "@watchpost/interfaces"
+import { IssueIdSchema, ProjectIdSchema, type Cursor } from "@watchpost/contract"
+
 import { Option, Schema } from "effect"
 import { request, type IssueStatus, type SavedIssueView } from "#/shared/api/client.ts"
 import { uniqueBy } from "#/shared/lib/array.ts"

@@ -1,6 +1,6 @@
-import { asProblems, Forbidden, Unauthenticated } from "@watchpost/api"
+import { asProblems, Forbidden, type OrganizationId, Unauthenticated } from "@watchpost/contract"
 import { Identity, MembershipStore, orgRoles } from "@watchpost/identity"
-import type { OrganizationId } from "@watchpost/interfaces"
+
 import { ProjectStore } from "@watchpost/projects"
 import { Effect, Option } from "effect"
 import { HttpServerRequest } from "effect/http"

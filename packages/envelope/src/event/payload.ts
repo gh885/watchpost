@@ -1,11 +1,12 @@
 import {
-  EventIdSchema,
   EventSchema,
   EventTypeSchema,
   type Event,
-  type EventId,
   type EventType,
-} from "@watchpost/interfaces"
+  EventIdSchema,
+  type EventId,
+} from "@watchpost/events/interfaces"
+
 import { Option, Result, Schema, SchemaGetter } from "effect"
 import { decodeUtf8, parseJsonObject } from "../json.ts"
 import { contextsSchema } from "./contexts.ts"

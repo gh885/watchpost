@@ -11,7 +11,7 @@ import {
   DataTable,
   functionalUpdate,
   type RowSelectionState,
-} from "@watchpost/ui"
+} from "@/index.ts"
 
 import { AssigneeMenu } from "./AssigneeMenu.tsx"
 import { IssueTrend } from "./IssueTrend.tsx"

@@ -1,0 +1,25 @@
+{
+  "name": "ops",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "provision-identity": "node --env-file-if-exists=../../.env src/provision-identity.ts",
+    "token": "node --env-file-if-exists=../../.env src/token.ts",
+    "provision-project": "node --env-file-if-exists=../../.env src/provision-project.ts",
+    "configure-project": "node --env-file-if-exists=../../.env src/configure-project.ts"
+  },
+  "dependencies": {
+    "@effect/platform-node": "catalog:",
+    "@watchpost/config": "workspace:*",
+    "@watchpost/identity": "workspace:*",
+    "@watchpost/postgres": "workspace:*",
+    "@watchpost/projects": "workspace:*",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}

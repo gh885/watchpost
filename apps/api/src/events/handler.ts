@@ -1,8 +1,41 @@
-import { CurrentProject, asProblems, type GetEventArgs, type ListEventsArgs } from "@watchpost/api"
-import { EventStore } from "@watchpost/eventstore"
+import {
+  CurrentProject,
+  asProblems,
+  type EventSummarySchema,
+  type GetEventArgs,
+  type ListEventsArgs,
+  type StoredEventSchema,
+} from "@watchpost/contract"
+import { type EventSummary, EventStore, type StoredEvent } from "@watchpost/eventstore"
 import { Effect, Option } from "effect"
 import { PageSize } from "../pagination.ts"
 import { requireScope } from "../scopes.ts"
+
+const toEventSummary = (event: EventSummary): typeof EventSummarySchema.Type => ({
+  event_id: event.event_id,
+  issue_id: event.issue_id,
+  type: event.type,
+  level: event.level,
+  environment: event.environment,
+  release: event.release,
+  timestamp: event.timestamp,
+  received_at: event.received_at,
+  title: event.title,
+  location: event.location,
+})
+
+const toStoredEvent = (event: StoredEvent): typeof StoredEventSchema.Type => ({
+  event: event.event,
+  issue_id: event.issue_id,
+  received_at: event.received_at,
+  config_revision: event.config_revision,
+  grouping: {
+    strategy: event.grouping.strategy,
+    source: event.grouping.source,
+    components: event.grouping.components,
+    hash: event.grouping.hash,
+  },
+})
 
 export const listEvents = Effect.fn("api.listEvents")(function* ({ query }: ListEventsArgs) {
   yield* requireScope("event:read")
@@ -19,11 +52,12 @@ export const listEvents = Effect.fn("api.listEvents")(function* ({ query }: List
       end: Option.fromUndefinedOr(query.end),
     })
     .pipe(asProblems)
-  return { events: page.items, nextCursor: page.nextCursor }
+  return { events: page.items.map(toEventSummary), nextCursor: page.nextCursor }
 })
 
 export const getEvent = Effect.fn("api.getEvent")(function* ({ params }: GetEventArgs) {
   yield* requireScope("event:read")
   const store = yield* EventStore
-  return yield* store.get(yield* CurrentProject, params.eventId).pipe(asProblems)
+  const stored = yield* store.get(yield* CurrentProject, params.eventId).pipe(asProblems)
+  return toStoredEvent(stored)
 })

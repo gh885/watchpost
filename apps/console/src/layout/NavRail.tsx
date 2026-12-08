@@ -22,7 +22,7 @@ import {
   DropdownMenuTrigger,
   useSidebar,
   useTheme,
-} from "@watchpost/ui"
+} from "@/index.ts"
 
 import { authClient } from "#/auth/client.ts"
 import { useOrganizations } from "#/domains/organizations/queries.ts"

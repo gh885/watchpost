@@ -1,4 +1,4 @@
-import { SOCIAL_PROVIDER_VALUES, type SocialProvider } from "@watchpost/interfaces"
+import { SOCIAL_PROVIDER_VALUES, type SocialProvider } from "@watchpost/identity/provider"
 import { useEffect, useState } from "react"
 
 import { API_BASE_URL } from "#/shared/lib/env.ts"

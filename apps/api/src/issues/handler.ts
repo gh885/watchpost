@@ -4,6 +4,8 @@ import {
   asProblems,
   toProblem,
   type CreateSavedViewArgs,
+  type IssueSchema,
+  type SavedIssueViewSchema,
   type DeleteSavedViewArgs,
   type GetIssueArgs,
   type ListIssuesArgs,
@@ -12,12 +14,49 @@ import {
   type SetIssueStatusArgs,
   type TagValuesArgs,
   type UpdateSavedViewArgs,
-} from "@watchpost/api"
-import { IssueStore } from "@watchpost/issues"
+} from "@watchpost/contract"
+import { IssueStore, type Issue, type SavedIssueView } from "@watchpost/issues"
 import { Database } from "@watchpost/postgres"
 import { Effect, Option } from "effect"
 import { PageSize } from "../pagination.ts"
 import { requireScope } from "../scopes.ts"
+
+const toIssue = (issue: Issue): typeof IssueSchema.Type => ({
+  id: issue.id,
+  project_id: issue.project_id,
+  type: issue.type,
+  title: issue.title,
+  location: issue.location,
+  level: issue.level,
+  status: issue.status,
+  priority: issue.priority,
+  assignee_id: issue.assignee_id,
+  count: issue.count,
+  user_count: issue.user_count,
+  period_count: issue.period_count,
+  period_user_count: issue.period_user_count,
+  trend: issue.trend,
+  trend_start: issue.trend_start,
+  trend_interval: issue.trend_interval,
+  first_seen: issue.first_seen,
+  last_seen: issue.last_seen,
+})
+
+const toSavedView = (view: SavedIssueView): typeof SavedIssueViewSchema.Type => ({
+  id: view.id,
+  project_id: view.project_id,
+  owner_id: view.owner_id,
+  name: view.name,
+  query: view.query,
+  sort: view.sort,
+  range: view.range,
+  environment: view.environment,
+  status: view.status,
+  view: view.view,
+  trend: view.trend,
+  start: view.start,
+  end: view.end,
+})
 
 export const listIssues = Effect.fn("api.listIssues")(function* ({ query }: ListIssuesArgs) {
   yield* requireScope("event:read")
@@ -41,7 +80,7 @@ export const listIssues = Effect.fn("api.listIssues")(function* ({ query }: List
       limit: query.limit ?? pageSize,
     })
     .pipe(asProblems)
-  return { issues: issues.items, nextCursor: issues.nextCursor }
+  return { issues: issues.items.map(toIssue), nextCursor: issues.nextCursor }
 })
 
 export const getIssueTagValues = Effect.fn("api.getIssueTagValues")(function* ({
@@ -53,7 +92,7 @@ export const getIssueTagValues = Effect.fn("api.getIssueTagValues")(function* ({
   const result = yield* store
     .tagValues(projectId, query.key, Option.fromUndefinedOr(query.search), query.limit ?? 20)
     .pipe(asProblems)
-  return result
+  return { values: result.values }
 })
 
 export const listSavedViews = Effect.fn("api.listSavedViews")(function* () {
@@ -62,7 +101,7 @@ export const listSavedViews = Effect.fn("api.listSavedViews")(function* () {
   const actorId = yield* CurrentActor
   const store = yield* IssueStore
   const views = yield* store.listViews(projectId, actorId).pipe(asProblems)
-  return { views }
+  return { views: views.map(toSavedView) }
 })
 
 export const createSavedView = Effect.fn("api.createSavedView")(function* ({
@@ -72,7 +111,8 @@ export const createSavedView = Effect.fn("api.createSavedView")(function* ({
   const projectId = yield* CurrentProject
   const actorId = yield* CurrentActor
   const store = yield* IssueStore
-  return yield* store.createView(projectId, actorId, payload).pipe(asProblems)
+  const view = yield* store.createView(projectId, actorId, payload).pipe(asProblems)
+  return toSavedView(view)
 })
 
 export const updateSavedView = Effect.fn("api.updateSavedView")(function* ({
@@ -83,7 +123,8 @@ export const updateSavedView = Effect.fn("api.updateSavedView")(function* ({
   const projectId = yield* CurrentProject
   const actorId = yield* CurrentActor
   const store = yield* IssueStore
-  return yield* store.updateView(projectId, actorId, params.viewId, payload).pipe(asProblems)
+  const view = yield* store.updateView(projectId, actorId, params.viewId, payload).pipe(asProblems)
+  return toSavedView(view)
 })
 
 export const deleteSavedView = Effect.fn("api.deleteSavedView")(function* ({
@@ -93,7 +134,8 @@ export const deleteSavedView = Effect.fn("api.deleteSavedView")(function* ({
   const projectId = yield* CurrentProject
   const actorId = yield* CurrentActor
   const store = yield* IssueStore
-  return yield* store.deleteView(projectId, actorId, params.viewId).pipe(asProblems)
+  const result = yield* store.deleteView(projectId, actorId, params.viewId).pipe(asProblems)
+  return { deleted: result.deleted }
 })
 
 export const setIssuePriority = Effect.fn("api.setIssuePriority")(function* ({
@@ -103,7 +145,7 @@ export const setIssuePriority = Effect.fn("api.setIssuePriority")(function* ({
   yield* requireScope("event:write")
   const store = yield* IssueStore
   const database = yield* Database
-  return yield* database
+  const issue = yield* database
     .transaction(
       store.setPriority(yield* CurrentProject, params.issueId, payload.priority).pipe(asProblems),
     )
@@ -112,6 +154,7 @@ export const setIssuePriority = Effect.fn("api.setIssuePriority")(function* ({
         Effect.fail(toProblem({ code: "SqlError", context: { reason: error.reason._tag } })),
       ),
     )
+  return toIssue(issue)
 })
 
 export const setIssueAssignee = Effect.fn("api.setIssueAssignee")(function* ({
@@ -121,7 +164,7 @@ export const setIssueAssignee = Effect.fn("api.setIssueAssignee")(function* ({
   yield* requireScope("event:write")
   const store = yield* IssueStore
   const database = yield* Database
-  return yield* database
+  const issue = yield* database
     .transaction(
       store
         .setAssignee(yield* CurrentProject, params.issueId, Option.fromNullOr(payload.assigneeId))
@@ -132,12 +175,14 @@ export const setIssueAssignee = Effect.fn("api.setIssueAssignee")(function* ({
         Effect.fail(toProblem({ code: "SqlError", context: { reason: error.reason._tag } })),
       ),
     )
+  return toIssue(issue)
 })
 
 export const getIssue = Effect.fn("api.getIssue")(function* ({ params }: GetIssueArgs) {
   yield* requireScope("event:read")
   const store = yield* IssueStore
-  return yield* store.get(yield* CurrentProject, params.issueId).pipe(asProblems)
+  const issue = yield* store.get(yield* CurrentProject, params.issueId).pipe(asProblems)
+  return toIssue(issue)
 })
 
 export const setIssueStatus = Effect.fn("api.setIssueStatus")(function* ({
@@ -149,7 +194,7 @@ export const setIssueStatus = Effect.fn("api.setIssueStatus")(function* ({
   const store = yield* IssueStore
   const database = yield* Database
   const actorId = yield* CurrentActor
-  return yield* database
+  const issue = yield* database
     .transaction(
       store.setStatus(projectId, params.issueId, payload.status, actorId).pipe(asProblems),
     )
@@ -158,4 +203,5 @@ export const setIssueStatus = Effect.fn("api.setIssueStatus")(function* ({
         Effect.fail(toProblem({ code: "SqlError", context: { reason: error.reason._tag } })),
       ),
     )
+  return toIssue(issue)
 })

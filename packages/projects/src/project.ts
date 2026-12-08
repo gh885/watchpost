@@ -1,13 +1,12 @@
+import { FAILURE_FIELDS, type FailureCode } from "@watchpost/model"
 import {
-  FAILURE_FIELDS,
-  type FailureCode,
   OrganizationIdSchema,
   type OrganizationId,
   ProjectIdSchema,
   type ProjectId,
   SlugSchema,
   TeamIdSchema,
-} from "@watchpost/interfaces"
+} from "./model.ts"
 import { Context, type Effect, Schema } from "effect"
 
 export const ProjectConfigSchema = Schema.Struct({

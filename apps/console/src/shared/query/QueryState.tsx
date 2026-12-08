@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next"
-import { Button, Empty, EmptyDescription, EmptyHeader, EmptyTitle, Spinner } from "@watchpost/ui"
+import { Button, Empty, EmptyDescription, EmptyHeader, EmptyTitle, Spinner } from "@/index.ts"
 
 export function QueryState({
   pending = false,
