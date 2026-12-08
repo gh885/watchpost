@@ -1,0 +1,89 @@
+import { NodeFileSystem, NodeRuntime } from "@effect/platform-node"
+import { authBaseUrl, authSecret, authTrustedOrigins, databaseUrl } from "@watchpost/config"
+import { EventManager } from "@watchpost/event-manager"
+import { postgres as eventStorePostgres } from "@watchpost/eventstore"
+import { postgres as issueStorePostgres } from "@watchpost/issues"
+import { live as postgres } from "@watchpost/postgres"
+import { Digest } from "effect/crypto"
+import { Config, ConfigProvider, Console, Effect, Exit, Layer, Redacted, Schema } from "effect"
+import { faker } from "@faker-js/faker"
+import { seedProjectEvents } from "./factories/events.ts"
+import { cleanupDemoIdentity, seedDemoIdentity } from "./factories/identity.ts"
+import { seedDemoProjects } from "./factories/projects.ts"
+import { DEMO_PROJECTS, DEMO_SCALE_ISSUES, type DemoScale } from "./scenario.ts"
+
+faker.seed(20261207)
+
+const parseScale = Effect.gen(function* () {
+  const raw = yield* Config.String("DEMO_SCALE").pipe(Config.withDefault("demo"))
+  if (raw !== "smoke" && raw !== "demo" && raw !== "large") {
+    return yield* Effect.die(new Error(`DEMO_SCALE 仅支持 smoke/demo/large，收到：${raw}`))
+  }
+  const scale: DemoScale = raw
+  return scale
+})
+
+const assertDemoDatabase = (url: Redacted.Redacted<string>) =>
+  Effect.gen(function* () {
+    const exit = Schema.decodeExit(Schema.URLFromString)(Redacted.value(url))
+    if (Exit.isFailure(exit)) {
+      return yield* Effect.die(new Error("DATABASE_URL 格式无效"))
+    }
+    const parsed = exit.value
+    const local = ["localhost", "127.0.0.1", "::1"].includes(parsed.hostname)
+    if (!local && !parsed.pathname.toLowerCase().includes("demo")) {
+      return yield* Effect.die(new Error("演示种子仅允许本地数据库或库名包含 demo 的数据库"))
+    }
+  })
+
+const postgresLayer = Layer.unwrap(
+  Effect.gen(function* () {
+    const url = yield* databaseUrl
+    yield* assertDemoDatabase(url)
+    return postgres({ url })
+  }),
+)
+
+const program = Effect.gen(function* () {
+  const secret = yield* authSecret
+  const baseUrl = yield* authBaseUrl
+  const configuredOrigins = yield* authTrustedOrigins
+  const trustedOrigins = configuredOrigins
+    .map((origin) => origin.trim())
+    .filter((origin) => origin !== "")
+  const scale = yield* parseScale
+  yield* cleanupDemoIdentity()
+  const identity = yield* seedDemoIdentity({
+    secret,
+    baseUrl,
+    trustedOrigins: trustedOrigins.length > 0 ? trustedOrigins : ["http://localhost:4600"],
+  })
+  yield* seedDemoProjects(identity)
+  let issues = 0
+  let events = 0
+  for (const project of DEMO_PROJECTS) {
+    const result = yield* seedProjectEvents(project, identity, DEMO_SCALE_ISSUES[scale])
+    issues += result.issues
+    events += result.events
+  }
+  yield* Console.log(
+    JSON.stringify({
+      scale,
+      organizationId: identity.organizationId,
+      ownerId: identity.ownerId,
+      projects: DEMO_PROJECTS.length,
+      issues,
+      events,
+    }),
+  )
+})
+
+const app = Layer.effectDiscard(program).pipe(
+  Layer.provide(EventManager.layer),
+  Layer.provide(Digest.layerWebCrypto),
+  Layer.provide([eventStorePostgres, issueStorePostgres]),
+  Layer.provide(postgresLayer),
+  Layer.provide([ConfigProvider.layer(ConfigProvider.fromEnv()), NodeFileSystem.layer]),
+)
+
+NodeRuntime.runMain(Effect.scoped(Layer.launch(app)))
