@@ -142,6 +142,7 @@
   --radius-full: var(--scraps-radius-full);
   --shadow-popup: 0 2px 0 var(--scraps-border-primary);
   --shadow-dialog: 0 4px 0 var(--scraps-border-primary);
+  --shadow-embossed: 0 1px 0 0 var(--scraps-interactive-chonky-embossed-neutral-chonk);
   --shadow-debossed: inset 0 1px 0 0 var(--scraps-interactive-chonky-debossed-neutral-chonk);
   --color-fixed-dark-background-primary: var(--scraps-fixed-dark-background-primary);
   --color-fixed-dark-content-primary: var(--scraps-fixed-dark-content-primary);
