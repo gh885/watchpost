@@ -89,3 +89,9 @@
     --button-group-radius: var(--radius-sm);
   }
 }
+
+[data-slot="sidebar-header"] [data-slot="button"][aria-expanded="true"] {
+  background: transparent;
+  box-shadow: none;
+  transform: none;
+}
