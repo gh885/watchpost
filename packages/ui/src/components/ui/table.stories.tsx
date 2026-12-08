@@ -33,7 +33,9 @@ const meta = preview.meta({
       <TableBody>
         {rows.map((row) => (
           <TableRow key={row.id}>
-            <TableCell className="font-mono text-xs text-muted-foreground">{row.id}</TableCell>
+            <TableCell className="font-mono text-xs">
+              <span className="text-muted-foreground">{row.id}</span>
+            </TableCell>
             <TableCell>
               <div className="flex items-center gap-2">
                 <Badge variant={row.level === "error" ? "destructive" : "outline"}>

@@ -36,7 +36,7 @@ export default defineConfig({
       "shadcn/no-restyle": [
         "error",
         {
-          allow: ["layout", "typography", "color"],
+          allow: ["layout", "typography"],
           contracts: [
             { pattern: "^CardContent$", allow: ["layout", "typography", "color", "spacing"] },
           ],

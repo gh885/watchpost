@@ -1,7 +1,7 @@
 # Console
 
 - 应用内部导入用 `#`；`@` 指向 `packages/ui/src`，仅供生成组件使用。
-- 主题与 Toaster 共用 `@watchpost/ui` 的 ThemeProvider；登录页固定深色，配色集中于 `auth.css` 的 `--auth-*`。
+- 主题与 Toaster 共用 `@watchpost/ui` 的 ThemeProvider；登录页固定深色，配色集中于 `auth.css` 的 `--auth-*`（取值引主题的固定深色语义变量）。
 - 不手改 `src/routeTree.gen.ts`，由 TanStack Router 生成。
 - 认证共用 better-auth 客户端；登录与重置密码页不套控制台壳。OAuth 按钮常驻，公开配置决定点击后登录还是提示未配置。
 - 登录插画保留 Sentry 分层几何与出血效果；动画只用 CSS，遵守 `prefers-reduced-motion`。裁剪由页面容器承担，插画栏保持 `overflow: visible`。

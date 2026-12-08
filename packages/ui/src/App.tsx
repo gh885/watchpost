@@ -300,8 +300,8 @@ function App() {
                   <TableBody>
                     {issues.map((issue) => (
                       <TableRow key={issue.id}>
-                        <TableCell className="font-mono text-xs text-muted-foreground">
-                          {issue.id}
+                        <TableCell className="font-mono text-xs">
+                          <span className="text-muted-foreground">{issue.id}</span>
                         </TableCell>
                         <TableCell>
                           <div className="flex items-center gap-2">
@@ -321,8 +321,8 @@ function App() {
                   </TableBody>
                 </Table>
               </CardContent>
-              <CardFooter className="justify-between text-xs text-muted-foreground">
-                <span>共 4 条</span>
+              <CardFooter className="justify-between text-xs">
+                <span className="text-muted-foreground">共 4 条</span>
                 <Button variant="ghost" size="xs">
                   查看全部
                 </Button>
