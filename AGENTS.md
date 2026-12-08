@@ -17,8 +17,7 @@
 - 目录按职责组织，目录名承担共享前缀；不建 `utils`、`errors`、`constants` 这类集合文件。
 - 不主动新增测试。
 - 面向用户的文案进 x18n 词条，不写死在组件里；词条用 `x18n` 命令改，不手改 JSON。
-- 沿用现有 Vite+ 工具链与 workspace 包边界。
-- 不可变数据字面量用 `SCREAMING_SNAKE_CASE`；Schema、类、服务、函数与 Config 字段不改大小写。
+- 缺失表达：领域与服务契约用 `Option`；`null/undefined` 只在边界适配器（`postgres/` 适配层、envelope、API 编码、框架 props）出现并就地转换，不传入纯函数与领域逻辑内部。
 - 写 Effect 代码前先读完 `node_modules/effect/AGENTS.md`。
 - skill 由 pnpm 从依赖包装到 `.agents/skills`，仓库不自带 skill。
 - Fallow 只用 `fallow dead-code`。

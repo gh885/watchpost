@@ -1,6 +1,6 @@
 # 接入协议
 
-本文描述当前实现；协议参考 [Envelopes](https://develop.sentry.dev/sdk/foundations/envelopes/) 与 [Authentication](https://develop.sentry.dev/sdk/foundations/transport/authentication/)。
+协议参考 [Envelopes](https://develop.sentry.dev/sdk/foundations/envelopes/) 与 [Authentication](https://develop.sentry.dev/sdk/foundations/transport/authentication/)。
 
 ## 端点与鉴权
 
@@ -15,37 +15,17 @@
 
 未知 item 正常解帧后忽略；其结构损坏仍会导致整包失败。只映射第一个 `event` item，其他类型不处理。
 
+载荷 type=transaction 可被解码，不代表支持性能监控：正常 `transaction` item 仍被忽略。
+
 ## 字段
 
-| 字段                                          | 行为                                                                      |
-| --------------------------------------------- | ------------------------------------------------------------------------- |
-| `event_id`                                    | 载荷优先，其次 Envelope 头，缺失则生成；提供的值必须为 32 位小写十六进制  |
-| `timestamp`                                   | 秒，范围 0–253402300799；无效或缺失取当前时间，明显未来时间在归一化时修正 |
-| `type`                                        | 接受 error/default/transaction/generic；缺省或 default 映射为 error       |
-| `level`、`platform`、`environment`、`release` | 非法可选值丢弃                                                            |
-| `message`、`logentry`                         | 映射为 formatted/template/params；优先 message，参数渲染由归一化完成      |
-| `exception.values[]`                          | 保留 type、value、stacktrace.frames；无 type/value 的项丢弃               |
-| `frames[]`                                    | 保留 filename、abs_path、function、lineno、colno、in_app；无路径的帧丢弃  |
-| `contexts`                                    | 仅保留 trace.trace_id/span_id                                             |
-| `fingerprint`                                 | 字符串数组，支持自定义与 `{{ default }}`                                  |
+`event_id` 载荷优先，其次 Envelope 头，缺失则生成；提供的值必须为 32 位小写十六进制，非法返回 400。`timestamp` 无效或缺失取当前时间，明显未来时间在归一化时修正。`type` 缺省或 `default` 映射为 `error`。
 
-其余字段丢弃。可选数组只丢非法项；非法 event_id 或无法解码的事件返回 400。
-
-载荷 type=transaction 可被解码，不代表支持性能监控：正常 `transaction` item 仍被忽略。
+其余字段丢弃。可选数组只丢非法项。
 
 ## 响应
 
-| 状态 | 含义                                                                       |
-| ---- | -------------------------------------------------------------------------- |
-| 200  | inbox 已提交，返回 `{"id":"<event_id>"}`；无 event item 返回 `{"id":null}` |
-| 400  | 协议版本、解帧或事件字段错误                                               |
-| 401  | 缺少鉴权信息                                                               |
-| 403  | 项目或采集 key 无效、已禁用                                                |
-| 413  | 请求体超限                                                                 |
-| 500  | 项目配置数据损坏                                                           |
-| 503  | 配置或接收存储不可用，可重试                                               |
-
-成功接收不代表已完成处理；同项目与 event_id 的重复接收不覆盖首次任务。错误响应为 RFC 9457 `application/problem+json`，以 `type` 区分类别，`detail` 描述原因；解帧错误的 `context` 带 code 与 offset，事件映射错误带 reason。未知路径返回 404。
+成功接收仅代表 inbox 已提交，不代表已完成处理；同项目与 event_id 的重复接收不覆盖首次任务。错误响应为 RFC 9457 `application/problem+json`，以 `type` 区分类别，`detail` 描述原因；解帧错误的 `context` 带 code 与 offset，事件映射错误带 reason。未知路径返回 404。
 
 ## 范围与样本
 
