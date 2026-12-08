@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "ready": "vp check && vp run dead-code && x18n check --max-warnings 0 && vp test && vp run -r build",
+    "ready": "vp check && vp run stylelint && vp run dead-code && x18n check --max-warnings 0 && vp test && vp run -r build",
     "dead-code": "fallow dead-code",
     "capture-envelope": "node --env-file-if-exists=.env scripts/capture-envelope.ts",
     "i18n:check": "x18n check",
@@ -19,7 +19,8 @@
     "dev:stories": "vp run ui#storybook",
     "db:generate": "vp run projects#db:generate && vp run identity#db:generate && vp run eventstore#db:generate && vp run issues#db:generate && vp run ingest#db:generate",
     "db:migrate": "vp run projects#db:migrate && vp run identity#db:migrate && vp run eventstore#db:migrate && vp run issues#db:migrate && vp run ingest#db:migrate",
-    "prepare": "vp config && effect-tsgo patch --typescript --oxlint --tsrs"
+    "prepare": "vp config && effect-tsgo patch --typescript --oxlint --tsrs",
+    "stylelint": "stylelint \"packages/ui/src/**/*.css\" \"apps/console/src/**/*.css\" \"apps/website/src/**/*.css\""
   },
   "devDependencies": {
     "@effect/tsgo": "0.74.1",
@@ -31,6 +32,7 @@
     "@x18n/core": "catalog:",
     "effect": "catalog:",
     "fallow": "catalog:",
+    "stylelint": "catalog:",
     "vite-plus": "catalog:"
   },
   "optionalDependencies": {

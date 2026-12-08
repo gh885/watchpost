@@ -1,9 +1,9 @@
 [data-slot="calendar"] {
   --cell-size: 32px;
   background: transparent;
-  padding: 8px;
-  color: var(--scraps-content-primary);
-  font-size: var(--scraps-font-size-sm);
+  padding: var(--space-md);
+  color: var(--color-foreground);
+  font-size: var(--font-size-caption);
 
   [data-slot="button"],
   .rdp-button_previous,
@@ -12,28 +12,28 @@
     height: var(--cell-size);
     padding: 0;
     border: 0;
-    border-radius: var(--scraps-radius-sm);
+    border-radius: var(--radius-sm);
     background: transparent;
-    color: var(--scraps-content-primary);
-    font-size: var(--scraps-font-size-sm);
-    font-weight: var(--scraps-font-weight-sans-regular);
+    color: var(--color-foreground);
+    font-size: var(--font-size-caption);
+    font-weight: var(--font-weight-regular);
     transform: none;
     box-shadow: none;
 
     &:hover:not(:disabled) {
-      background: var(--scraps-interactive-transparent-neutral-background-hover);
+      background: var(--color-hover);
       box-shadow: none;
       transform: none;
     }
 
     &:is([data-range-start="true"], [data-range-end="true"], [data-selected-single="true"]) {
-      background: var(--scraps-background-accent-vibrant);
-      color: var(--scraps-content-on-vibrant-light);
+      background: var(--color-embossed-accent);
+      color: var(--color-on-vibrant-light);
     }
 
     &[data-range-middle="true"] {
       border-radius: 0;
-      background: var(--scraps-background-transparent-accent-muted);
+      background: var(--color-accent-muted);
     }
   }
 

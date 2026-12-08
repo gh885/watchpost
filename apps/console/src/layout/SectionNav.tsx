@@ -45,7 +45,6 @@ export function SectionNav({ section }: { readonly section: SectionId }) {
           finalFocus={() =>
             document.querySelector<HTMLButtonElement>(".console-mobile-header > button")
           }
-          className="console-mobile-navigation"
         >
           <SheetTitle className="sr-only">{sectionLabel(t, section)}</SheetTitle>
           <SheetDescription className="sr-only">{t("aria.secondary")}</SheetDescription>

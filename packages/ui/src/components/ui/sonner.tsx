@@ -23,10 +23,10 @@ function Toaster({ ...props }: ToasterProps) {
       }}
       style={
         {
-          "--normal-bg": "var(--scraps-background-overlay)",
-          "--normal-text": "var(--scraps-content-primary)",
-          "--normal-border": "var(--scraps-border-primary)",
-          "--border-radius": "var(--scraps-radius-lg)",
+          "--normal-bg": "var(--color-overlay)",
+          "--normal-text": "var(--color-foreground)",
+          "--normal-border": "var(--color-border)",
+          "--border-radius": "var(--radius-lg)",
         } as React.CSSProperties
       }
       {...props}

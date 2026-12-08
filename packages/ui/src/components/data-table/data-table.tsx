@@ -243,7 +243,10 @@ function DataTableSortButton<TData extends RowData, TValue>({
       type="button"
       data-slot="data-table-sort-button"
       onClick={column.getToggleSortingHandler()}
-      className={justifyClass(column.columnDef.meta?.align)}
+      className={cn(
+        justifyClass(column.columnDef.meta?.align),
+        "flex max-w-full min-w-0 cursor-pointer items-center gap-1 border-0 bg-transparent p-0 outline-none focus-visible:shadow-ring-inset",
+      )}
     >
       <span className="truncate">{children}</span>
       {sorted ? (
@@ -462,19 +465,25 @@ export function DataTableView<TData extends RowData>({
     error != null ? (
       <TableRow>
         <TableCell colSpan={columnCount} data-slot="data-table-status-cell">
-          {error}
+          <div className="flex min-h-44 items-center justify-center text-center text-muted-foreground">
+            {error}
+          </div>
         </TableCell>
       </TableRow>
     ) : isLoading ? (
       <TableRow>
         <TableCell colSpan={columnCount} data-slot="data-table-status-cell">
-          <Spinner />
+          <div className="flex min-h-44 items-center justify-center text-center text-muted-foreground">
+            <Spinner />
+          </div>
         </TableCell>
       </TableRow>
     ) : rows.length === 0 && emptyMessage !== undefined ? (
       <TableRow>
         <TableCell colSpan={columnCount} data-slot="data-table-status-cell">
-          {emptyMessage}
+          <div className="flex min-h-44 items-center justify-center text-center text-muted-foreground">
+            {emptyMessage}
+          </div>
         </TableCell>
       </TableRow>
     ) : null

@@ -6,7 +6,7 @@
 @custom-variant placeholder (&[data-placeholder]);
 @custom-variant pressed (&[data-pressed]);
 
-@theme inline {
+@theme {
   --font-sans: var(--scraps-font-family-sans);
   --font-mono: var(--scraps-font-family-mono);
   --font-heading: var(--scraps-font-family-sans);
@@ -123,4 +123,56 @@
   --color-sidebar-accent-foreground: var(--scraps-content-accent);
   --color-sidebar-border: var(--scraps-border-primary);
   --color-sidebar-ring: var(--scraps-focus-default);
+
+  --color-on-vibrant-light: var(--scraps-content-on-vibrant-light);
+  --color-border-danger: var(--scraps-border-danger-moderate);
+  --color-border-warning: var(--scraps-border-warning-moderate);
+  --color-border-success: var(--scraps-border-success-moderate);
+  --color-border-accent: var(--scraps-border-accent-moderate);
+  --color-border-accent-strong: var(--scraps-border-accent-vibrant);
+  --color-border-accent-muted: var(--scraps-border-transparent-accent-muted);
+  --color-transparent-neutral: var(--scraps-interactive-transparent-neutral-background-rest);
+  --color-chart-bad: var(--scraps-dataviz-semantic-bad);
+  --color-chart-accent: var(--scraps-dataviz-semantic-accent);
+  --color-level-error: var(--scraps-level-error);
+  --color-overlay-scrim: var(--scraps-overlay-scrim);
+  --color-brand-accent: var(--scraps-brand-accent);
+  --color-brand-user: var(--scraps-brand-user);
+  --radius-full: var(--scraps-radius-full);
+  --shadow-popup: 0 2px 0 var(--scraps-border-primary);
+  --shadow-dialog: 0 4px 0 var(--scraps-border-primary);
+  --shadow-embossed: 0 1px 0 0 var(--scraps-interactive-chonky-embossed-neutral-chonk);
+  --shadow-ring-inset: inset 0 0 0 2px var(--scraps-focus-default);
+  --shadow-debossed: inset 0 1px 0 0 var(--scraps-interactive-chonky-debossed-neutral-chonk);
+  --color-fixed-dark-background-primary: var(--scraps-fixed-dark-background-primary);
+  --color-fixed-dark-content-primary: var(--scraps-fixed-dark-content-primary);
+  --color-fixed-dark-content-secondary: var(--scraps-fixed-dark-content-secondary);
+  --color-fixed-dark-border-primary: var(--scraps-fixed-dark-border-primary);
+  --color-fixed-dark-debossed-neutral-background: var(
+    --scraps-fixed-dark-debossed-neutral-background
+  );
+  --color-fixed-dark-art-base: var(--scraps-fixed-dark-art-base);
+  --color-fixed-dark-art-background: var(--scraps-fixed-dark-art-background);
+}
+
+:root {
+  --font-size-micro: var(--scraps-font-size-xs);
+  --font-size-caption: var(--scraps-font-size-sm);
+  --font-size-body: var(--scraps-font-size-md);
+  --font-size-title: var(--scraps-font-size-lg);
+  --font-weight-regular: var(--scraps-font-weight-sans-regular);
+  --font-weight-medium: var(--scraps-font-weight-sans-medium);
+  --font-weight-bold: var(--scraps-font-weight-sans-bold);
+  --line-height-compressed: var(--scraps-font-line-height-compressed);
+  --line-height-comfortable: var(--scraps-font-line-height-comfortable);
+  --line-height-fixed: var(--scraps-font-line-height-fixed);
+  --space-2xs: var(--scraps-space-2xs);
+  --space-xs: var(--scraps-space-xs);
+  --space-sm: var(--scraps-space-sm);
+  --space-md: var(--scraps-space-md);
+  --space-lg: var(--scraps-space-lg);
+  --space-xl: var(--scraps-space-xl);
+  --space-2xl: var(--scraps-space-2xl);
+  --space-3xl: var(--scraps-space-3xl);
+  --opacity-disabled: var(--scraps-interactive-disabled);
 }
