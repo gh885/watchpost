@@ -5,7 +5,7 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query"
-import { IssueIdSchema, ProjectIdSchema, type Cursor } from "@watchpost/contract"
+import { EventIdSchema, IssueIdSchema, ProjectIdSchema, type Cursor } from "@watchpost/contract"
 
 import { Option, Schema } from "effect"
 import { request, type IssueStatus, type SavedIssueView } from "#/shared/api/client.ts"
@@ -14,6 +14,7 @@ import type { IssuesSearch } from "./search.ts"
 
 export const decodeProjectId = Schema.decodeUnknownSync(ProjectIdSchema)
 const decodeIssueId = Schema.decodeUnknownSync(IssueIdSchema)
+const decodeEventId = Schema.decodeUnknownSync(EventIdSchema)
 
 type IssueFilters = {
   readonly status?: IssueStatus
@@ -29,8 +30,26 @@ type IssueFilters = {
 const issueKeys = {
   project: (userId: string | undefined, projectId: string) =>
     ["issues", userId, projectId] as const,
-  detail: (userId: string | undefined, projectId: string, issueId: string) =>
+  detailScope: (userId: string | undefined, projectId: string, issueId: string) =>
     [...issueKeys.project(userId, projectId), "detail", issueId] as const,
+  detail: (
+    userId: string | undefined,
+    projectId: string,
+    issueId: string,
+    filters: IssueDetailFilters,
+  ) => [...issueKeys.detailScope(userId, projectId, issueId), filters] as const,
+  event: (
+    userId: string | undefined,
+    projectId: string,
+    issueId: string,
+    filters: IssueDetailFilters & { readonly eventId?: string },
+  ) => [...issueKeys.project(userId, projectId), "event", issueId, filters] as const,
+}
+
+export type IssueDetailFilters = {
+  readonly environment?: string
+  readonly start?: number
+  readonly end?: number
 }
 
 export function issuesQueryOptions(
@@ -68,20 +87,66 @@ export function issueQueryOptions(
   userId: Option.Option<string>,
   projectId: string,
   issueId: string,
+  filters: IssueDetailFilters,
 ) {
   return queryOptions({
-    queryKey: issueKeys.detail(Option.getOrUndefined(userId), projectId, issueId),
+    queryKey: issueKeys.detail(Option.getOrUndefined(userId), projectId, issueId, filters),
     enabled: Boolean(projectId && issueId && Option.isSome(userId)),
     queryFn: ({ signal }) =>
       request(
         (api) =>
           api.issues.getIssue({
             params: { projectId: decodeProjectId(projectId), issueId: decodeIssueId(issueId) },
-            query: {},
+            query: filters,
           }),
         signal,
       ),
   })
+}
+
+export function issueEventQueryOptions(
+  userId: Option.Option<string>,
+  projectId: string,
+  issueId: string,
+  filters: IssueDetailFilters & { readonly eventId?: string },
+) {
+  const { eventId, ...eventFilters } = filters
+  return queryOptions({
+    queryKey: issueKeys.event(Option.getOrUndefined(userId), projectId, issueId, filters),
+    enabled: Boolean(projectId && issueId && Option.isSome(userId)),
+    queryFn: ({ signal }) =>
+      request(
+        (api) =>
+          api.issues.selectIssueEvent({
+            params: { projectId: decodeProjectId(projectId), issueId: decodeIssueId(issueId) },
+            query:
+              eventId === undefined
+                ? eventFilters
+                : { ...eventFilters, eventId: decodeEventId(eventId) },
+          }),
+        signal,
+      ),
+  })
+}
+
+function issueTagValuesQueryOptions(userId: Option.Option<string>, projectId: string, key: string) {
+  return queryOptions({
+    queryKey: [...issueKeys.project(Option.getOrUndefined(userId), projectId), "tags", key],
+    enabled: Boolean(projectId && Option.isSome(userId)),
+    queryFn: ({ signal }) =>
+      request(
+        (api) =>
+          api.issues.getIssueTagValues({
+            params: { projectId: decodeProjectId(projectId) },
+            query: { key, limit: 20 },
+          }),
+        signal,
+      ),
+  })
+}
+
+export function useIssueTagValues(userId: Option.Option<string>, projectId: string, key: string) {
+  return useQuery(issueTagValuesQueryOptions(userId, projectId, key))
 }
 
 export function useBatchIssueStatus(userId: Option.Option<string>, projectId: string) {
@@ -249,8 +314,8 @@ export function useIssueStatus(userId: Option.Option<string>, projectId: string,
       await queryClient.cancelQueries({
         queryKey: issueKeys.project(Option.getOrUndefined(userId), projectId),
       })
-      queryClient.setQueryData(
-        issueKeys.detail(Option.getOrUndefined(userId), projectId, issueId),
+      queryClient.setQueriesData(
+        { queryKey: issueKeys.detailScope(Option.getOrUndefined(userId), projectId, issueId) },
         issue,
       )
       await queryClient.invalidateQueries({

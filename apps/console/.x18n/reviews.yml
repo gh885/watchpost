@@ -1,6 +1,160 @@
 # yaml-language-server: $schema=https://x18n.dev/schema/reviews.json
 x18n: 1
 sources:
+  issues:detail.body.noEvent:
+    en-US: 18a9f5e7fc5a6b
+  issues:detail.body.noEventDescription:
+    en-US: cf4e064d491bc
+  issues:detail.crumb.cache:
+    en-US: 190af7ab4ba6c4
+  issues:detail.crumb.cart:
+    en-US: 4689dadae1471
+  issues:detail.crumb.checkout:
+    en-US: 15e7361f1939f8
+  issues:detail.crumb.gateway:
+    en-US: 1c8b08e4324362
+  issues:detail.crumb.orders:
+    en-US: 10ea738c9e4020
+  issues:detail.crumb.pay:
+    en-US: 5f70110dce0f1
+  issues:detail.crumb.retry:
+    en-US: bfe47f3529ec8
+  issues:detail.crumb.support:
+    en-US: 101ec99a5b268b
+  issues:detail.crumb.supportPage:
+    en-US: 11eb86c2865585
+  issues:detail.crumb.unhandled:
+    en-US: 1d44cb5b6d3162
+  issues:detail.event.anonymous:
+    en-US: c4d7cbda7a665
+  issues:detail.event.breadcrumbs:
+    en-US: 551bd7c25c84c
+  issues:detail.event.context:
+    en-US: c781b971bf02e
+  issues:detail.event.copyAs:
+    en-US: 156d70304c7507
+  issues:detail.event.display:
+    en-US: 12d6267e47b09
+  issues:detail.event.edit:
+    en-US: 16d59411550747
+  issues:detail.event.environment:
+    en-US: 4269e5ad60a77
+  issues:detail.event.handled:
+    en-US: a899421763386
+  issues:detail.event.highlights:
+    en-US: b35afe4907c60
+  issues:detail.event.id:
+    en-US: 35192c0ba5186
+  issues:detail.event.json:
+    en-US: 6594527ab880b
+  issues:detail.event.jumpTo:
+    en-US: 1e2c64eccee115
+  issues:detail.event.level:
+    en-US: 2d27865c1b76a
+  issues:detail.event.noFrames:
+    en-US: ea077b4020ad9
+  issues:detail.event.platform:
+    en-US: 1633ab494aebd7
+  issues:detail.event.release:
+    en-US: 173f6ffcf6d30d
+  issues:detail.event.spanId:
+    en-US: 10b79017f39b11
+  issues:detail.event.stackTrace:
+    en-US: b2d216b84f008
+  issues:detail.event.tags:
+    en-US: 45f3ae033999a
+  issues:detail.event.trace:
+    en-US: 1e7b717bfaf3ae
+  issues:detail.event.traceId:
+    en-US: ff5995e7ac3d4
+  issues:detail.event.unknown:
+    en-US: 19e7af4d60a6c2
+  issues:detail.navigation.next:
+    en-US: f945cfceb9307
+  issues:detail.navigation.previous:
+    en-US: 11620f0ea20a3d
+  issues:detail.rail.activity:
+    en-US: 1404f72f4846c9
+  issues:detail.rail.addComment:
+    en-US: 17b2f334d16178
+  issues:detail.rail.assigned:
+    en-US: 179e0da6c076c9
+  issues:detail.rail.assignedValue:
+    en-US: 12c6ab388c22a7
+  issues:detail.rail.created:
+    en-US: 1a2fbcb8014e75
+  issues:detail.rail.createdValue:
+    en-US: 10bcc3b25815ab
+  issues:detail.rail.externalLinks:
+    en-US: 15e9392e8e26ca
+  issues:detail.rail.externalLinksHint:
+    en-US: 54195fb6eed9b
+  issues:detail.rail.firstSeen:
+    en-US: 4985a1c5d5851
+  issues:detail.rail.firstSeenValue:
+    en-US: 155dbccc22b0af
+  issues:detail.rail.inRelease:
+    en-US: 3c90f386af90f
+  issues:detail.rail.lastSeen:
+    en-US: 7b52fa2706565
+  issues:detail.rail.lastSeenValue:
+    en-US: 155dbccc22b0af
+  issues:detail.rail.merged:
+    en-US: 8e7240db8b42e
+  issues:detail.rail.seerAction:
+    en-US: fbc632ac9f21d
+  issues:detail.rail.seerAutofix:
+    en-US: 107044bed2d38d
+  issues:detail.rail.seerText:
+    en-US: 1ac8ff98201609
+  issues:detail.rail.seerTitle:
+    en-US: 1d7d42873be207
+  issues:detail.rail.similar:
+    en-US: 1e9b5c5b596377
+  issues:detail.rail.view:
+    en-US: 269baef7546e0
+  issues:detail.summary.events:
+    en-US: 29ca6119b4be5
+  issues:detail.summary.users:
+    en-US: b12473edb05c0
+  issues:detail.tabs.attachments:
+    en-US: 58f7223b1212f
+  issues:detail.tabs.autofix:
+    en-US: "97976159e7098"
+  issues:detail.tabs.copyAs:
+    en-US: 156d70304c7507
+  issues:detail.tabs.events:
+    en-US: 10c74e56f8b22d
+  issues:detail.tabs.feedback:
+    en-US: 4d9ca40eae493
+  issues:detail.tabs.first:
+    en-US: 14d379864775db
+  issues:detail.tabs.latest:
+    en-US: 122f8e00cee10d
+  issues:detail.tabs.recommended:
+    en-US: eb1493f007e4f
+  issues:detail.tabs.replays:
+    en-US: 1140d6ae710d4f
+  issues:detail.tabs.viewMore:
+    en-US: 15121d15a8e752
+  issues:detail.tags.label:
+    en-US: fc4089868e8ca
+  issues:detail.tags.viewAll:
+    en-US: ca8eccb72307
+  issues:detail.toolbar.filterEvents:
+    en-US: 1f150f6a653b39
+  issues:detail.toolbar.hideAside:
+    en-US: f9ff9e7cf7a68
+  issues:detail.toolbar.showAside:
+    en-US: 190e8a3d43f337
+  issues:detail.volume.events:
+    en-US: 10c74e56f8b22d
+  issues:detail.volume.label:
+    en-US: 1fb4bdd5ee823d
+  issues:detail.volume.releases:
+    en-US: 173f6ffcf6d30d
+  issues:detail.volume.users:
+    en-US: 1a1c0129fb146b
   issues:feed.affectedUsers:
     zh-Hans-CN: d1246964a1c46
   issues:feed.archiveOptions:

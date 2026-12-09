@@ -13,6 +13,5 @@
   "query.loading": "正在加载",
   "query.retry": "重试",
   "status.ignored": "已归档",
-  "status.resolved": "已解决",
-  "status.unresolved": "未解决"
+  "status.resolved": "已解决"
 }

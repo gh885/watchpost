@@ -17,7 +17,7 @@ type ThemeState = {
 const ThemeContext = createContext<ThemeState | null>(null)
 
 const STORAGE_KEY = "watchpost.theme"
-const darkQuery = "(prefers-color-scheme: dark)"
+const DEFAULT_THEME: Theme = "dark"
 
 function storedTheme(storageKey: string): Theme | null {
   try {
@@ -28,12 +28,12 @@ function storedTheme(storageKey: string): Theme | null {
   }
 }
 
-function resolveTheme(stored: Theme | null, query: string): Theme {
-  return stored ?? (window.matchMedia(query).matches ? "dark" : "light")
+function resolveTheme(stored: Theme | null): Theme {
+  return stored ?? DEFAULT_THEME
 }
 
 export function ThemeScript() {
-  const script = `document.documentElement.dataset.colorScheme=(${resolveTheme.toString()})((${storedTheme.toString()})(${JSON.stringify(STORAGE_KEY)}),${JSON.stringify(darkQuery)})`
+  const script = `document.documentElement.dataset.colorScheme=(${resolveTheme.toString()})(${storedTheme.toString()}(${JSON.stringify(STORAGE_KEY)}))`
   return <script dangerouslySetInnerHTML={{ __html: script }} />
 }
 
@@ -45,28 +45,17 @@ function readTheme(): Theme {
   const applied = document.documentElement.dataset.colorScheme
   return applied === "dark" || applied === "light"
     ? applied
-    : resolveTheme(storedTheme(STORAGE_KEY), darkQuery)
+    : resolveTheme(storedTheme(STORAGE_KEY))
 }
 
-const serverTheme = (): Theme => "light"
+const serverTheme = (): Theme => DEFAULT_THEME
 
 const themeListeners = new Set<() => void>()
 
 function subscribeTheme(onChange: () => void) {
   themeListeners.add(onChange)
-
-  const media = window.matchMedia(darkQuery)
-  const sync = () => {
-    if (storedTheme(STORAGE_KEY) !== null) return
-    applyTheme(resolveTheme(null, darkQuery))
-    onChange()
-  }
-
-  media.addEventListener("change", sync)
-
   return () => {
     themeListeners.delete(onChange)
-    media.removeEventListener("change", sync)
   }
 }
 

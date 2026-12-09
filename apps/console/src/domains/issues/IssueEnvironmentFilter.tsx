@@ -78,7 +78,7 @@ export function IssueEnvironmentFilter({
           />
           <InputGroup data-slot="issue-filter-search">
             <InputGroupAddon>
-              <IconSearch aria-hidden="true" size="xs" />
+              <IconSearch aria-hidden="true" className="size-4" />
             </InputGroupAddon>
             <InputGroupInput
               aria-label={t("filters.searchEnvironments")}

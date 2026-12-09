@@ -13,6 +13,5 @@
   "query.loading": "Loading",
   "query.retry": "Retry",
   "status.ignored": "Archived",
-  "status.resolved": "Resolved",
-  "status.unresolved": "Unresolved"
+  "status.resolved": "Resolved"
 }

@@ -105,23 +105,25 @@
 }
 
 [data-slot="issue-filter-search"] {
-  padding-bottom: var(--space-xs);
-
-  [data-slot="input-group"] {
-    height: 28px;
-    gap: var(--space-xs);
-    padding: 0 var(--space-md);
-    border-radius: var(--radius-sm);
-  }
+  height: 30px;
+  gap: var(--space-md);
+  padding: 0 var(--space-sm);
+  border-radius: var(--radius-md);
+  margin-bottom: var(--space-xs);
 
   [data-slot="input-group-addon"] {
     padding: 0;
+    color: var(--color-muted-foreground);
   }
 
   [data-slot="input-group-control"] {
-    height: 26px;
-    font-size: var(--font-size-caption);
-    line-height: 16px;
+    height: 28px;
+    font-size: var(--font-size-md);
+    line-height: 1.2;
+  }
+
+  [data-slot="input-group-control"]::placeholder {
+    color: var(--color-muted-foreground);
   }
 }
 
