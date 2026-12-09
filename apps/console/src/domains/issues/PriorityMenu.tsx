@@ -22,11 +22,13 @@ export function PriorityMenu({
   disabled,
   onChange,
   batch = false,
+  size = "sm",
 }: {
   readonly priority: "high" | "medium" | "low" | undefined
   readonly batch?: boolean
   readonly disabled: boolean
   readonly onChange: (value: "high" | "medium" | "low") => void
+  readonly size?: "sm" | "default"
 }) {
   const { t } = useTranslation("issues")
   const medium = { value: "medium" as const, label: t("feed.mediumShort"), Icon: IconBarAntennaTwo }
@@ -42,6 +44,7 @@ export function PriorityMenu({
       <Tooltip>
         <TooltipTrigger
           data-slot={batch ? "issue-batch-priority" : "issue-priority"}
+          data-size={size}
           render={
             <DropdownMenuTrigger
               disabled={disabled}

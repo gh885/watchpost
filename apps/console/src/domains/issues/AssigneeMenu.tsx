@@ -25,12 +25,14 @@ export function AssigneeMenu({
   currentUserId,
   disabled,
   onAssign,
+  size = "sm",
 }: {
   readonly assigneeId: Option.Option<string>
   readonly members: readonly OrganizationMember[]
   readonly currentUserId: string | undefined
   readonly disabled: boolean
   readonly onAssign: (value: Option.Option<string>) => void
+  readonly size?: "sm" | "default"
 }) {
   const { t } = useTranslation("issues")
   const [open, setOpen] = useState(false)
@@ -63,6 +65,7 @@ export function AssigneeMenu({
       <Tooltip>
         <TooltipTrigger
           data-slot="issue-assignee"
+          data-size={size}
           data-assigned={assignee === undefined ? undefined : true}
           render={
             <ComboboxTrigger
@@ -71,9 +74,16 @@ export function AssigneeMenu({
             />
           }
         >
-          <span data-slot="issue-avatar" data-unassigned={initials === undefined || undefined}>
+          <span
+            data-slot="issue-avatar"
+            data-size={size}
+            data-unassigned={initials === undefined || undefined}
+          >
             {initials}
           </span>
+          {size === "sm" ? null : (
+            <span data-slot="issue-assignee-name">{assignee?.name ?? t("feed.unassigned")}</span>
+          )}
         </TooltipTrigger>
         <TooltipContent>{assignee?.name ?? t("feed.unassigned")}</TooltipContent>
       </Tooltip>

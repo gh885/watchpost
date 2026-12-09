@@ -1,0 +1,212 @@
+import { useQuery } from "@tanstack/react-query"
+import { Option } from "effect"
+import { useTranslation } from "react-i18next"
+
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/index.ts"
+import { useAsideOpen } from "#/domains/issues/detail/aside.ts"
+import { IssueDetailHeader, type IssueProject } from "#/domains/issues/detail/Header.tsx"
+import { IssueEventBody } from "#/domains/issues/detail/EventBody.tsx"
+import { demoDetailSections } from "#/domains/issues/detail/demo.ts"
+import { IssueDetailRail } from "#/domains/issues/detail/Rail.tsx"
+import { IssueTagsPanel } from "#/domains/issues/detail/Tags.tsx"
+import { IssueEventTabs, type IssueEventMode } from "#/domains/issues/detail/Tabs.tsx"
+import { IssueDetailToolbar } from "#/domains/issues/detail/Toolbar.tsx"
+import { IssueEventVolume } from "#/domains/issues/detail/Volume.tsx"
+import {
+  issueEventQueryOptions,
+  issueQueryOptions,
+  type IssueDetailFilters,
+} from "#/domains/issues/queries.ts"
+import type { IssueDetailSearch, IssueDetailSearchPatch } from "#/domains/issues/search.ts"
+import { useOrganizationMembers, type OrganizationMember } from "#/domains/organizations/queries.ts"
+import type { Issue, StoredEvent } from "#/shared/api/client.ts"
+import { resolveRangeWindow } from "#/shared/lib/time.ts"
+import { QueryState } from "#/shared/query/QueryState.tsx"
+
+type IssueEventSelection = {
+  readonly event?: StoredEvent | undefined
+  readonly first?: string | undefined
+  readonly latest?: string | undefined
+  readonly previous?: string | undefined
+  readonly next?: string | undefined
+}
+
+type EventState = {
+  readonly pending: boolean
+  readonly error: unknown
+  readonly selection: IssueEventSelection
+}
+
+function edgeId(edge: Option.Option<{ readonly eventId: string }>): string | undefined {
+  return Option.getOrUndefined(Option.map(edge, (value) => value.eventId))
+}
+
+function IssueDetailView({
+  issue,
+  project,
+  period,
+  event,
+  members,
+  userId,
+  canWrite,
+  search,
+  onSearchChange,
+  onSelectEvent,
+  onRetryEvent,
+}: {
+  readonly issue: Issue
+  readonly project: IssueProject
+  readonly period: string
+  readonly event: EventState
+  readonly members: readonly OrganizationMember[]
+  readonly userId: Option.Option<string>
+  readonly canWrite: boolean
+  readonly search: IssueDetailSearch
+  readonly onSearchChange: (patch: IssueDetailSearchPatch) => void
+  readonly onSelectEvent: (eventId: string) => void
+  readonly onRetryEvent: () => void
+}) {
+  const { t } = useTranslation("issues")
+  const { selection } = event
+  const [asideOpen, toggleAside] = useAsideOpen()
+  const mode: IssueEventMode =
+    search.eventId === undefined
+      ? "recommended"
+      : search.eventId === selection.first
+        ? "first"
+        : "latest"
+  return (
+    <div className="console-issue-detail">
+      <IssueDetailHeader
+        issue={issue}
+        project={project}
+        period={period}
+        members={members}
+        userId={userId}
+        canWrite={canWrite}
+      />
+      <div className="console-issue-detail-body">
+        <div className="console-issue-detail-main">
+          <IssueDetailToolbar
+            userId={userId}
+            projectId={project.projectId}
+            search={search}
+            onSearchChange={onSearchChange}
+            asideOpen={asideOpen}
+            onToggleAside={toggleAside}
+          />
+          <div className="console-issue-detail-overview">
+            <IssueEventVolume volume={demoDetailSections.volume} />
+            <IssueTagsPanel tags={demoDetailSections.tags} />
+          </div>
+          <IssueEventTabs
+            first={selection.first}
+            latest={selection.latest}
+            previous={selection.previous}
+            next={selection.next}
+            selected={selection.event?.event.event_id}
+            mode={mode}
+            onSelect={onSelectEvent}
+            onModeChange={(next) => {
+              if (next === "recommended") onSearchChange({ eventId: undefined })
+              if (next === "first" && selection.first !== undefined) onSelectEvent(selection.first)
+              if (next === "latest" && selection.latest !== undefined)
+                onSelectEvent(selection.latest)
+            }}
+          />
+          {event.pending ? (
+            <QueryState pending />
+          ) : event.error !== null && event.error !== undefined ? (
+            <QueryState error={event.error} onRetry={onRetryEvent} />
+          ) : selection.event === undefined ? (
+            <Empty>
+              <EmptyHeader>
+                <EmptyTitle>{t("detail.body.noEvent")}</EmptyTitle>
+                <EmptyDescription>{t("detail.body.noEventDescription")}</EmptyDescription>
+              </EmptyHeader>
+            </Empty>
+          ) : (
+            <IssueEventBody event={selection.event} extras={demoDetailSections.extras} />
+          )}
+        </div>
+        {asideOpen ? <IssueDetailRail /> : null}
+      </div>
+    </div>
+  )
+}
+
+export function IssueDetailShell({
+  issueId,
+  project,
+  organizationId,
+  userId,
+  canWrite,
+  search,
+  onSearchChange,
+}: {
+  readonly issueId: string
+  readonly project: IssueProject
+  readonly organizationId: string | undefined
+  readonly userId: Option.Option<string>
+  readonly canWrite: boolean
+  readonly search: IssueDetailSearch
+  readonly onSearchChange: (patch: IssueDetailSearchPatch) => void
+}) {
+  const projectId = project.projectId
+  const window = resolveRangeWindow(search.range, search.start, search.end)
+  const filters: IssueDetailFilters = {
+    ...(search.environment === undefined ? {} : { environment: search.environment }),
+    ...window,
+  }
+  const issueQuery = useQuery(issueQueryOptions(userId, projectId, issueId, filters))
+  const eventQuery = useQuery(
+    issueEventQueryOptions(userId, projectId, issueId, {
+      ...filters,
+      ...(search.eventId === undefined ? {} : { eventId: search.eventId }),
+    }),
+  )
+  const members = useOrganizationMembers(Option.fromUndefinedOr(organizationId))
+
+  if (issueQuery.isPending) return <QueryState pending />
+  if (issueQuery.isError)
+    return (
+      <QueryState
+        error={issueQuery.error}
+        onRetry={() => {
+          void issueQuery.refetch()
+        }}
+      />
+    )
+
+  const data = eventQuery.data
+  const selection: IssueEventSelection =
+    data === undefined
+      ? {}
+      : {
+          event: Option.getOrUndefined(data.selected),
+          first: edgeId(data.first),
+          latest: edgeId(data.latest),
+          previous: Option.getOrUndefined(data.previous),
+          next: Option.getOrUndefined(data.next),
+        }
+
+  return (
+    <IssueDetailView
+      issue={issueQuery.data}
+      project={project}
+      period={search.range ?? "30d"}
+      event={{ pending: eventQuery.isPending, error: eventQuery.error, selection }}
+      members={members.data ?? []}
+      userId={userId}
+      canWrite={canWrite}
+      search={search}
+      onSearchChange={onSearchChange}
+      onSelectEvent={(eventId) => {
+        onSearchChange({ eventId })
+      }}
+      onRetryEvent={() => {
+        void eventQuery.refetch()
+      }}
+    />
+  )
+}

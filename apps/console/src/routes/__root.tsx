@@ -94,7 +94,7 @@ function RootDocument({ children }: { readonly children: React.ReactNode }) {
   const { queryClient, i18n } = Route.useRouteContext()
 
   return (
-    <html lang={i18n.language} data-color-scheme="light" suppressHydrationWarning>
+    <html lang={i18n.language} data-color-scheme="dark" suppressHydrationWarning>
       <head>
         <ThemeScript />
         <HeadContent />

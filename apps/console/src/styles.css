@@ -3,6 +3,7 @@
 @import "./domains/issues/issue-filters.css";
 @import "./layout/layout.css";
 @import "./domains/issues/issues.css";
+@import "./domains/issues/detail/detail.css";
 @import "./auth/auth.css";
 @source "./ui";
 

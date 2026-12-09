@@ -29,7 +29,6 @@ catalog:
   "@sentry/icons": ^0.1.0
   "@sentry/node": ^11.22.0
   "@shadcn/lint": 0.2.5
-  "@storybook/react-vite": 11.0.1
   "@tanstack/react-table": ^9.3.1
   "@types/node": ^26.6.5
   "@x18n/cli": ^0.1.14
@@ -47,7 +46,6 @@ catalog:
   recharts: 3.11.3
   shiki: ^4.6.0
   sonner: ^2.0.8
-  storybook: 11.0.1
   stylelint: ^18.2.0
   typescript: ^7.0.2
   vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
@@ -56,7 +54,3 @@ overrides:
   vite@*: "catalog:"
 minimumReleaseAgeExclude:
   - "@sentry/scraps@0.8.0"
-  - "@storybook/builder-vite@11.0.1"
-  - "@storybook/react-vite@11.0.1"
-  - "@storybook/react@11.0.1"
-  - storybook@11.0.1
