@@ -1,6 +1,11 @@
 import { faker } from "@faker-js/faker"
 import { EventManager } from "worker/event-manager"
-import { EventSchema, type Event, type ProjectEvent } from "@watchpost/events/interfaces"
+import {
+  EventSchema,
+  type Event,
+  type ProjectEvent,
+  type RawEvent,
+} from "@watchpost/events/interfaces"
 import { IssueIdSchema, ProjectIdSchema } from "@watchpost/contract"
 
 import { IssueStore } from "@watchpost/issues"
@@ -231,6 +236,7 @@ function makeErrorEvent(
         {
           type: template.type,
           value: template.value,
+          mechanism: { type: "generic", handled: false },
           stacktrace: {
             frames: [
               {
@@ -287,6 +293,74 @@ function makeTransactionEvent(
   }
 }
 
+const BREADCRUMBS: Record<DemoProject["kind"], readonly { category: string; message: string }[]> = {
+  web: [
+    { category: "navigation", message: "/products" },
+    { category: "ui.click", message: "button.add-to-cart" },
+    { category: "http", message: "POST /api/cart 200" },
+    { category: "ui.click", message: "button.checkout" },
+    { category: "http", message: "POST /api/checkout 500" },
+  ],
+  api: [
+    { category: "http", message: "GET /api/orders 200" },
+    { category: "query", message: "SELECT orders WHERE id = $1" },
+    { category: "http", message: "POST /api/payments/charge 500" },
+  ],
+  worker: [
+    { category: "queue", message: "job.processInvoice claimed" },
+    { category: "console", message: "loaded invoice batch" },
+    { category: "http", message: "POST /internal/ledger 500" },
+  ],
+}
+
+const BREADCRUMB_INTERVAL_SECONDS = 12
+
+const breadcrumbsFor = (kind: DemoProject["kind"], timestamp: number) => {
+  const templates = BREADCRUMBS[kind]
+  return templates.map((template, index) => ({
+    timestamp: timestamp - (templates.length - index) * BREADCRUMB_INTERVAL_SECONDS,
+    type: "default",
+    category: template.category,
+    level: "info",
+    message: template.message,
+  }))
+}
+
+const isRawEvent = (value: unknown): value is RawEvent =>
+  typeof value === "object" && value !== null
+
+const withPayloadExtras = (raw: RawEvent, kind: DemoProject["kind"]): RawEvent => {
+  const timestamp = typeof raw.timestamp === "number" ? raw.timestamp : 0
+  const tags = Object.fromEntries(
+    Object.entries({
+      environment: raw.environment,
+      release: raw.release,
+      platform: raw.platform,
+      server_name: `worker-${faker.number.int({ min: 1, max: 9 })}`,
+      runtime: "node v22.11.0",
+      browser: "Chrome 141",
+    }).filter(([, value]) => value !== undefined),
+  )
+  const contexts: RawEvent = isRawEvent(raw.contexts) ? raw.contexts : {}
+  return {
+    ...raw,
+    breadcrumbs: breadcrumbsFor(kind, timestamp),
+    extra: {
+      requestId: faker.string.uuid(),
+      queue: kind === "worker" ? "invoice-batch" : "web",
+      retries: faker.number.int({ min: 0, max: 5 }),
+    },
+    tags,
+    sdk: { name: "sentry.javascript.node", version: "9.4.0" },
+    contexts: {
+      ...contexts,
+      browser: { name: "Chrome", version: "141.0.7390" },
+      os: { name: "Windows", version: "11" },
+      runtime: { name: "node", version: "22.11.0" },
+    },
+  }
+}
+
 const ISSUE_PRIORITIES = ["high", "medium", "low"] as const
 
 const statusForIndex = (index: number) => {
@@ -304,10 +378,14 @@ export const seedProjectEvents = Effect.fn("demo.seedProjectEvents")(function* (
   const database = yield* Database
   const now = Math.floor(DateTime.toEpochMillis(yield* DateTime.now) / 1000)
   const templates = faker.helpers.shuffle([...TEMPLATES[project.kind]])
-  const projectEvent = Effect.fn("demo.projectEvent")(function* (event: Event) {
+  const toProjectEvent = Effect.fn("demo.projectEvent")(function* (
+    encoded: RawEvent,
+    event: Event,
+  ) {
     return {
       project_id: yield* decodeProjectId(project.id).pipe(Effect.orDie),
       event,
+      raw: withPayloadExtras(encoded, project.kind),
     } satisfies ProjectEvent
   })
   let eventTotal = 0
@@ -325,10 +403,15 @@ export const seedProjectEvents = Effect.fn("demo.seedProjectEvents")(function* (
     ).toSorted((a, b) => a - b)
     let issueId: Option.Option<string> = Option.none()
     for (const timestamp of timestamps) {
-      const event = yield* decodeEvent(
-        makeErrorEvent(project, template, timestamp, faker.number.int({ min: 0, max: 6 }), variant),
-      ).pipe(Effect.orDie)
-      const result = yield* events.save(yield* projectEvent(event), {
+      const encoded = makeErrorEvent(
+        project,
+        template,
+        timestamp,
+        faker.number.int({ min: 0, max: 6 }),
+        variant,
+      )
+      const event = yield* decodeEvent(encoded).pipe(Effect.orDie)
+      const result = yield* events.save(yield* toProjectEvent(encoded, event), {
         receivedAt: timestamp,
         configRevision: 1,
         complete: Option.none(),
@@ -343,10 +426,9 @@ export const seedProjectEvents = Effect.fn("demo.seedProjectEvents")(function* (
 
   for (const route of TRANSACTION_ROUTES[project.kind]) {
     const timestamp = now - faker.number.int({ min: 60, max: 7200 })
-    const event = yield* decodeEvent(makeTransactionEvent(project, route, timestamp)).pipe(
-      Effect.orDie,
-    )
-    yield* events.save(yield* projectEvent(event), {
+    const encoded = makeTransactionEvent(project, route, timestamp)
+    const event = yield* decodeEvent(encoded).pipe(Effect.orDie)
+    yield* events.save(yield* toProjectEvent(encoded, event), {
       receivedAt: timestamp,
       configRevision: 1,
       complete: Option.none(),

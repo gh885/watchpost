@@ -52,7 +52,7 @@ export const listMetrics = (input: {
     sql`(select count(*) from events e where ${eventScope} and e."timestamp" >= ${from} and e."timestamp" < ${to} ${eventEnvironment})`
   const currentEvents = eventCount(input.startDate, input.referenceDate)
   const previousEvents = eventCount(input.previousStart, input.startDate)
-  const usersInPeriod = sql<number>`(select count(distinct coalesce(e.payload->'user'->>'id', e.payload->'user'->>'username', e.payload->'user'->>'email', e.payload->'user'->>'ip_address'))::int from events e where ${eventScope} and e."timestamp" >= ${input.startDate} and e."timestamp" < ${input.referenceDate} ${eventEnvironment})`
+  const usersInPeriod = sql<number>`(select count(distinct e.user_key)::int from events e where ${eventScope} and e."timestamp" >= ${input.startDate} and e."timestamp" < ${input.referenceDate} ${eventEnvironment})`
   const trendGrowth = sql<number>`greatest(0, ${currentEvents} - ${previousEvents})::int`
   return {
     eventScope,
@@ -93,7 +93,7 @@ export const issueStats = Effect.fn("issues.stats")(function* (
     ids.map((id) => sql`${id}`),
     sql`, `,
   )
-  const userIdentity = sql`coalesce(payload->'user'->>'id', payload->'user'->>'username', payload->'user'->>'email', payload->'user'->>'ip_address')`
+  const userIdentity = sql`user_key`
   const bucketExpr =
     sql<number>`floor((extract(epoch from "timestamp") - ${startSeconds}) / ${bucket.seconds})::int`.as(
       "trend_bucket",

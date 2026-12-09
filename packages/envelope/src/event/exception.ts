@@ -15,9 +15,15 @@ const stacktraceSchema = Schema.Struct({
   frames: Schema.Array(discardInvalid(frameSchema)),
 })
 
+const mechanismSchema = Schema.Struct({
+  type: discardInvalid(Schema.String),
+  handled: discardInvalid(Schema.Boolean),
+})
+
 const valueSchema = Schema.Struct({
   type: discardInvalid(Schema.String),
   value: discardInvalid(Schema.String),
+  mechanism: discardInvalid(mechanismSchema),
   stacktrace: discardInvalid(stacktraceSchema),
 }).check(Schema.makeFilter((value) => value.type !== undefined || value.value !== undefined))
 

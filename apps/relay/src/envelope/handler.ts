@@ -28,7 +28,7 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
     yield* queue
       .insert({
         version: 1,
-        event: { project_id: params.projectId, event: event.value },
+        event: { project_id: params.projectId, event: event.value.event, raw: event.value.raw },
         receivedAt,
         ...Option.match(config.projectRoot, {
           onNone: () => ({}),
@@ -39,5 +39,7 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
       .pipe(asProblems)
   }
 
-  return { id: Option.match(event, { onNone: () => null, onSome: (value) => value.event_id }) }
+  return {
+    id: Option.match(event, { onNone: () => null, onSome: (value) => value.event.event_id }),
+  }
 })

@@ -3,6 +3,7 @@ import {
   EventIdSchema,
   EventSchema,
   LocationSchema,
+  RawEventSchema,
   TimestampSchema,
 } from "@watchpost/events/interfaces"
 import { IssueIdSchema } from "@watchpost/issues/model"
@@ -29,6 +30,7 @@ export const EventSummarySchema = Schema.Struct({
 
 export const StoredEventSchema = Schema.Struct({
   event: EventSchema,
+  raw: RawEventSchema,
   issue_id: IssueIdSchema,
   received_at: Schema.Finite,
   config_revision: Schema.Int,

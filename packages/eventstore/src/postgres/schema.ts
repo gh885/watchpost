@@ -1,7 +1,6 @@
 import {
   EVENT_TYPE_VALUES,
   LEVEL_VALUES,
-  type EventSchema,
   type EventType,
   type Level,
   type Location,
@@ -38,10 +37,10 @@ export const events = pgTable(
     environment: text("environment"),
     release: text("release"),
     traceId: text("trace_id"),
+    userKey: text("user_key"),
     issueId: uuid("issue_id").$type<IssueId>().notNull(),
     configRevision: integer("config_revision").notNull(),
     grouping: jsonb("grouping").$type<typeof GroupingSchema.Encoded>().notNull(),
-    payload: jsonb("payload").$type<typeof EventSchema.Encoded>().notNull(),
     title: text("title").notNull(),
     location: jsonb("location").$type<Location>(),
   },
@@ -59,6 +58,7 @@ export const events = pgTable(
       table.id.desc(),
     ),
     index("events_trace_id_idx").on(table.traceId),
+    index("events_project_issue_user_key_idx").on(table.projectId, table.issueId, table.userKey),
     index("events_project_issue_received_at_idx").on(
       table.projectId,
       table.issueId,

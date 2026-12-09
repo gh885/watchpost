@@ -10,6 +10,7 @@ export default defineConfig({
     "./packages/identity/src/postgres/schema.ts",
     "./packages/projects/src/postgres/schema.ts",
     "./packages/eventstore/src/postgres/schema.ts",
+    "./packages/eventstore/src/postgres/node-schema.ts",
     "./packages/issues/src/postgres/schema.ts",
     "./packages/inbox/src/postgres/schema.ts",
   ],
