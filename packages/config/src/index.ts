@@ -63,4 +63,5 @@ export const authSocialProviders = Effect.all(
 
 export const logLevel = Config.LogLevel("LOG_LEVEL").pipe(Config.withDefault("Info"))
 
-export const port = (fallback: number) => Config.Port("PORT").pipe(Config.withDefault(fallback))
+export const port = (name: string, fallback: number) =>
+  Config.Port(name).pipe(Config.withDefault(fallback))
