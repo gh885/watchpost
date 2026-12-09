@@ -1,21 +1,22 @@
 import type { IssueId } from "../model.ts"
 import type { ProjectId } from "@watchpost/projects/model"
 import type { Queryable } from "@watchpost/postgres"
-import { and, asc, eq, isNotNull, sql } from "drizzle-orm"
-import { Effect, Option } from "effect"
+import type { Cursor } from "@watchpost/model"
+import { and, asc, desc, eq, isNotNull, sql } from "drizzle-orm"
+import { DateTime, Effect, Option } from "effect"
 import {
   IssueError,
+  type IssueDetailOptions,
   type IssuePriority,
   type IssueStatus,
   type RecordInput,
   type SavedIssueView,
   type SavedIssueViewInput,
 } from "../issue-store.ts"
+import { DEFAULT_SEARCH_WINDOW_SECONDS, issueStats, toSeconds } from "./list-metrics.ts"
 import { decodeIssue, groupHashes, issueActivities, issues, savedIssueViews } from "./schema.ts"
 
 const toUnavailable = (cause: unknown): IssueError => new IssueError({ code: "Unavailable", cause })
-
-const toSeconds = (timestamp: number): Date => new Date(timestamp * 1000)
 
 export const recordIssue = Effect.fn("issues.record")(function* (
   db: Queryable,
@@ -262,6 +263,7 @@ export const getIssue = Effect.fn("issues.get")(function* (
   db: Queryable,
   projectId: ProjectId,
   issueId: IssueId,
+  options: IssueDetailOptions,
 ) {
   const rows = yield* db
     .select()
@@ -271,7 +273,94 @@ export const getIssue = Effect.fn("issues.get")(function* (
     .pipe(Effect.mapError(toUnavailable))
   const row = rows[0]
   if (row === undefined) return yield* new IssueError({ code: "NotFound", cause: issueId })
-  return yield* decodeIssue(row)
+  const now = yield* DateTime.now
+  const end = Option.getOrElse(options.end, () => DateTime.toEpochMillis(now) / 1000)
+  const start = Option.getOrElse(options.start, () =>
+    Math.max(0, end - DEFAULT_SEARCH_WINDOW_SECONDS),
+  )
+  const stats = yield* issueStats(
+    db,
+    projectId,
+    [issueId],
+    Option.getOrElse(options.trend, () => "auto" as const),
+    { start, end },
+    Option.toArray(options.environment),
+    options.release,
+  )
+  const entry = stats.get(issueId)
+  return yield* decodeIssue({
+    ...row,
+    user_count: entry?.users,
+    period_count: entry?.periodEvents,
+    period_user_count: entry?.periodUsers,
+    trend: entry?.trend,
+    trend_start: entry?.trendStart,
+    trend_interval: entry?.trendInterval,
+  })
+})
+
+export const listStatusActivity = Effect.fn("issues.listStatusActivity")(function* (
+  db: Queryable,
+  projectId: ProjectId,
+  issueId: IssueId,
+  limit: number,
+  cursor: Option.Option<Cursor>,
+) {
+  const scope = and(eq(issueActivities.projectId, projectId), eq(issueActivities.issueId, issueId))
+  const page = db
+    .select()
+    .from(issueActivities)
+    .where(
+      and(
+        scope,
+        Option.match(cursor, {
+          onNone: () => undefined,
+          onSome: ({ id }) => {
+            const position = db
+              .select({ createdAt: issueActivities.createdAt, id: issueActivities.id })
+              .from(issueActivities)
+              .where(and(scope, eq(issueActivities.id, id)))
+            return sql`(${issueActivities.createdAt}, ${issueActivities.id}) < (${position})`
+          },
+        }),
+      ),
+    )
+    .orderBy(desc(issueActivities.createdAt), desc(issueActivities.id))
+    .limit(limit + 1)
+    .as("activity_page")
+  const rows = yield* db
+    .select({
+      activity: {
+        id: page.id,
+        actorId: page.actorId,
+        previousStatus: page.previousStatus,
+        status: page.status,
+        createdAt: page.createdAt,
+      },
+    })
+    .from(issues)
+    .leftJoinLateral(page, sql`true`)
+    .where(issueTarget(projectId, issueId))
+    .orderBy(desc(page.createdAt), desc(page.id))
+    .pipe(Effect.mapError(toUnavailable))
+  if (rows.length === 0) return yield* new IssueError({ code: "NotFound", cause: issueId })
+  const selected = rows
+    .flatMap(({ activity }) => (activity === null ? [] : [activity]))
+    .slice(0, limit)
+  const last = selected.at(-1)
+  return {
+    items: selected.map(({ id, actorId, previousStatus, status, createdAt }) => ({
+      id,
+      actorId,
+      previousStatus,
+      status,
+      timestamp: createdAt.getTime() / 1000,
+    })),
+    nextCursor:
+      last !== undefined && rows.length > limit
+        ? Option.some({ id: last.id, timestamp: last.createdAt.getTime() })
+        : Option.none(),
+  }
 })
 
 export const setIssuePriority = Effect.fn("issues.setPriority")(function* (

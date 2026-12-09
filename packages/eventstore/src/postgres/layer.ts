@@ -1,7 +1,7 @@
 import { Db } from "@watchpost/postgres"
 import { Effect, Layer } from "effect"
 import { EventStore } from "../eventstore.ts"
-import { getEvent, insertEvent, listEvents } from "./events.ts"
+import { getEvent, insertEvent, listEvents, selectIssueEvent } from "./events.ts"
 
 export const postgres = Layer.succeed(
   EventStore,
@@ -11,6 +11,9 @@ export const postgres = Layer.succeed(
     }),
     list: Effect.fn("EventStore.list")(function* (projectId, options) {
       return yield* listEvents(yield* Db, projectId, options)
+    }),
+    selectIssueEvent: Effect.fn("EventStore.selectIssueEvent")(function* (...args) {
+      return yield* selectIssueEvent(yield* Db, ...args)
     }),
     get: Effect.fn("EventStore.get")(function* (projectId, eventId) {
       return yield* getEvent(yield* Db, projectId, eventId)

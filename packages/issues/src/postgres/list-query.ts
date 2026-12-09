@@ -5,10 +5,13 @@ import { DateTime, Effect, Option } from "effect"
 import { IssueError, type ListOptions } from "../issue-store.ts"
 import { parseIssueSearch } from "../search.ts"
 import { issueConditions } from "./list-conditions.ts"
-import { issueStats, listMetrics, toSeconds } from "./list-metrics.ts"
+import {
+  DEFAULT_SEARCH_WINDOW_SECONDS,
+  issueStats,
+  listMetrics,
+  toSeconds,
+} from "./list-metrics.ts"
 import { decodeIssue, issues } from "./schema.ts"
-
-const DEFAULT_SEARCH_WINDOW_SECONDS = 14 * 86400
 
 const toUnavailable = (cause: unknown): IssueError => new IssueError({ code: "Unavailable", cause })
 

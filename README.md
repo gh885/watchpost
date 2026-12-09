@@ -23,16 +23,13 @@ API token 单独签发（明文只显示一次）：
 vp run ops#token ci --email dev@example.com --scopes event:read,event:write --projects 1
 ```
 
-分别在四个终端启动：
+启动全部应用服务：
 
 ```bash
-vp run dev:relay
-vp run dev:worker
-vp run dev:api
-vp run dev:console
+vp run dev
 ```
 
-控制台地址为 `http://localhost:4600`，使用上述邮箱密码登录。relay 只负责接收，处理事件需启动 worker。`docker compose down` 停库，`docker compose down -v` 同时删除数据。
+该命令会并行启动控制台、API、relay 和 worker，并在终端按服务标记日志。控制台地址为 `http://localhost:4600`，使用上述邮箱密码登录。也可以用 `vp run dev:api`、`vp run dev:relay`、`vp run dev:worker` 或 `vp run dev:console` 单独启动服务。`docker compose down` 停库，`docker compose down -v` 同时删除数据。
 
 写演示数据用 `vp run demo#demo`（只允许本地库或库名含 demo 的库）。
 
