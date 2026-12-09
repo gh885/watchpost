@@ -3,7 +3,7 @@ import { ByteSize, Config, Effect } from "effect"
 
 export const relayConfig = Effect.gen(function* () {
   const config = yield* Config.all({
-    port: port(4400),
+    port: port("RELAY_PORT", 4400),
     maxBodyBytes: Config.ByteSize("MAX_BODY_BYTES").pipe(Config.withDefault(ByteSize.megabytes(1))),
     logLevel,
   })

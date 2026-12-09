@@ -1,6 +1,6 @@
 # api
 
-查询与 Issue 状态 API，默认端口 4401；`/docs` 提供 Swagger UI。
+查询与 Issue 状态 API，默认端口 4401（`API_PORT`）；`/docs` 提供 Swagger UI。
 
 `GET /health`、`GET /api/config` 和 `/docs` 公开，`/api/auth/*` 由 better-auth 处理。项目列表仅接受会话 cookie，校验指定组织成员资格，并按组织角色与项目团队过滤，禁用项目不返回。
 

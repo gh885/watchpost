@@ -1,4 +1,11 @@
-import { createContext, useContext, useEffect, useMemo, useState, type ReactNode } from "react"
+import {
+  createContext,
+  useContext,
+  useEffect,
+  useMemo,
+  useSyncExternalStore,
+  type ReactNode,
+} from "react"
 
 type Theme = "light" | "dark"
 
@@ -34,40 +41,51 @@ function applyTheme(theme: Theme) {
   document.documentElement.dataset.colorScheme = theme
 }
 
+function readTheme(): Theme {
+  const applied = document.documentElement.dataset.colorScheme
+  return applied === "dark" || applied === "light"
+    ? applied
+    : resolveTheme(storedTheme(STORAGE_KEY), darkQuery)
+}
+
+const serverTheme = (): Theme => "light"
+
+const themeListeners = new Set<() => void>()
+
+function subscribeTheme(onChange: () => void) {
+  themeListeners.add(onChange)
+
+  const media = window.matchMedia(darkQuery)
+  const sync = () => {
+    if (storedTheme(STORAGE_KEY) !== null) return
+    applyTheme(resolveTheme(null, darkQuery))
+    onChange()
+  }
+
+  media.addEventListener("change", sync)
+
+  return () => {
+    themeListeners.delete(onChange)
+    media.removeEventListener("change", sync)
+  }
+}
+
+function commitTheme(theme: Theme) {
+  applyTheme(theme)
+  try {
+    localStorage.setItem(STORAGE_KEY, theme)
+  } catch {}
+  for (const listener of themeListeners) listener()
+}
+
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const [theme, setTheme] = useState<Theme>(() => resolveTheme(storedTheme(STORAGE_KEY), darkQuery))
+  const theme = useSyncExternalStore(subscribeTheme, readTheme, serverTheme)
 
   useEffect(() => {
-    applyTheme(resolveTheme(storedTheme(STORAGE_KEY), darkQuery))
+    applyTheme(theme)
+  }, [theme])
 
-    const media = window.matchMedia(darkQuery)
-    const sync = () => {
-      if (storedTheme(STORAGE_KEY) !== null) return
-      const next = resolveTheme(null, darkQuery)
-      setTheme(next)
-      applyTheme(next)
-    }
-
-    media.addEventListener("change", sync)
-
-    return () => {
-      media.removeEventListener("change", sync)
-    }
-  }, [])
-
-  const value = useMemo<ThemeState>(
-    () => ({
-      theme,
-      setTheme: (next) => {
-        setTheme(next)
-        applyTheme(next)
-        try {
-          localStorage.setItem(STORAGE_KEY, next)
-        } catch {}
-      },
-    }),
-    [theme],
-  )
+  const value = useMemo<ThemeState>(() => ({ theme, setTheme: commitTheme }), [theme])
 
   return <ThemeContext value={value}>{children}</ThemeContext>
 }

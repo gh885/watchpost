@@ -13,7 +13,7 @@ import { Config, Effect, Schema } from "effect"
 
 export const apiConfig = Effect.gen(function* () {
   const config = yield* Config.all({
-    port: port(4401),
+    port: port("API_PORT", 4401),
     pageSize: Config.schema(
       Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: PAGE_LIMIT_MAX })),
       "PAGE_SIZE",
