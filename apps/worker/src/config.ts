@@ -14,6 +14,9 @@ export const workerConfig = Effect.gen(function* () {
     retryBackoffCapSeconds: Config.schema(positive, "WORKER_RETRY_BACKOFF_CAP_SECONDS").pipe(
       Config.withDefault(300),
     ),
+    nodeRetentionDays: Config.schema(positive, "WORKER_NODE_RETENTION_DAYS").pipe(
+      Config.withDefault(30),
+    ),
     logLevel,
   })
   const databaseUrl = yield* databaseUrlSecret

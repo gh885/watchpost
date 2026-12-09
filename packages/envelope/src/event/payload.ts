@@ -5,6 +5,7 @@ import {
   type EventType,
   EventIdSchema,
   type EventId,
+  type RawEvent,
 } from "@watchpost/events/interfaces"
 
 import { Option, Result, Schema, SchemaGetter } from "effect"
@@ -47,9 +48,14 @@ const payloadSchema = Schema.Struct({
 const decodeFields = Schema.decodeUnknownResult(payloadSchema)
 const decodeEventId = Schema.decodeUnknownOption(EventIdSchema)
 
+export type DecodedPayload = {
+  readonly event: EventFields
+  readonly raw: RawEvent
+}
+
 export const decodePayload = (
   payload: Uint8Array,
-): Result.Result<EventFields, PayloadErrorCode> => {
+): Result.Result<DecodedPayload, PayloadErrorCode> => {
   const text = decodeUtf8(payload)
   if (Option.isNone(text)) return Result.fail("MalformedPayload")
 
@@ -63,7 +69,7 @@ export const decodePayload = (
   if (Result.isFailure(decoded)) return Result.fail("UnsupportedType")
 
   const { logentry, message, exception, ...fields } = decoded.success
-  return Result.succeed({
+  const event: EventFields = {
     ...fields,
     type: Option.getOrElse(Option.fromUndefinedOr(fields.type), () => "error" as const),
     ...Option.match(
@@ -77,5 +83,6 @@ export const decodePayload = (
       onNone: () => ({}),
       onSome: (flattened) => ({ exception: flattened }),
     }),
-  })
+  }
+  return Result.succeed({ event, raw: body.value })
 }

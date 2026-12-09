@@ -2,6 +2,7 @@ import { Db } from "@watchpost/postgres"
 import { Effect, Layer } from "effect"
 import { EventStore } from "../eventstore.ts"
 import { getEvent, insertEvent, listEvents, selectIssueEvent } from "./events.ts"
+import { pruneNodes } from "./node.ts"
 
 export const postgres = Layer.succeed(
   EventStore,
@@ -17,6 +18,9 @@ export const postgres = Layer.succeed(
     }),
     get: Effect.fn("EventStore.get")(function* (projectId, eventId) {
       return yield* getEvent(yield* Db, projectId, eventId)
+    }),
+    prune: Effect.fn("EventStore.prune")(function* (before) {
+      return yield* pruneNodes(yield* Db, before)
     }),
   }),
 )

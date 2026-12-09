@@ -8,10 +8,11 @@ import { live as postgres } from "@watchpost/postgres"
 import { workerConfig } from "./config.ts"
 import { consumer } from "./consumer.ts"
 import { EventManager } from "./event_manager.ts"
+import { pruner } from "./pruner.ts"
 
 const program = Effect.gen(function* () {
   const config = yield* workerConfig
-  const app = consumer(config).pipe(
+  const app = Layer.merge(consumer(config), pruner(config.nodeRetentionDays)).pipe(
     Layer.provide(EventManager.layer),
     Layer.provide(Digest.layerWebCrypto),
     Layer.provide([eventStore, issues, ingest]),

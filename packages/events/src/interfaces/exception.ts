@@ -17,9 +17,17 @@ export const StacktraceSchema = Schema.Struct({
 
 export type Stacktrace = typeof StacktraceSchema.Type
 
+export const MechanismSchema = Schema.Struct({
+  type: Schema.optionalKey(Schema.String),
+  handled: Schema.optionalKey(Schema.Boolean),
+})
+
+export type Mechanism = typeof MechanismSchema.Type
+
 export const ExceptionValueSchema = Schema.Struct({
   type: Schema.optionalKey(Schema.String),
   value: Schema.optionalKey(Schema.String),
+  mechanism: Schema.optionalKey(MechanismSchema),
   stacktrace: Schema.optionalKey(StacktraceSchema),
 })
 

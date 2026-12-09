@@ -1,7 +1,11 @@
-import { InvalidRequest } from "@watchpost/contract"
-import { decodeEvent, type Envelope, type PayloadErrorCode } from "@watchpost/envelope"
-import type { Event } from "@watchpost/events/interfaces"
-import { Effect, type Option } from "effect"
+import { InvalidRequest, RequestTooLarge } from "@watchpost/contract"
+import {
+  decodeEvent,
+  type DecodedEvent,
+  type Envelope,
+  type PayloadErrorCode,
+} from "@watchpost/envelope"
+import { Effect, Option } from "effect"
 import type { SecureRandom } from "effect/crypto"
 
 const PAYLOAD_ERROR_DETAIL = {
@@ -10,9 +14,18 @@ const PAYLOAD_ERROR_DETAIL = {
   InvalidEventId: "事件 ID 必须为 32 位小写十六进制字符串",
 } satisfies Record<PayloadErrorCode, string>
 
+const MAX_EVENT_BYTES = 1_048_576
+
+const withinLimit = (payload: DecodedEvent): boolean =>
+  Buffer.byteLength(JSON.stringify(payload.raw), "utf8") <= MAX_EVENT_BYTES
+
 export const readEvent = (
   envelope: Envelope,
-): Effect.Effect<Option.Option<Event>, InvalidRequest, SecureRandom.SecureRandom> =>
+): Effect.Effect<
+  Option.Option<DecodedEvent>,
+  InvalidRequest | RequestTooLarge,
+  SecureRandom.SecureRandom
+> =>
   decodeEvent(envelope).pipe(
     Effect.mapError(
       (error) =>
@@ -20,5 +33,19 @@ export const readEvent = (
           detail: PAYLOAD_ERROR_DETAIL[error.reason],
           context: { reason: error.reason },
         }),
+    ),
+    Effect.flatMap((decoded) =>
+      Option.match(decoded, {
+        onNone: () => Effect.succeed(Option.none<DecodedEvent>()),
+        onSome: (payload) =>
+          withinLimit(payload)
+            ? Effect.succeedSome(payload)
+            : Effect.fail(
+                new RequestTooLarge({
+                  detail: "事件体积超出上限",
+                  context: { limit: MAX_EVENT_BYTES },
+                }),
+              ),
+      }),
     ),
   )

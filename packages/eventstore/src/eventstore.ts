@@ -3,6 +3,7 @@ import {
   EventSchema,
   LevelSchema,
   LocationSchema,
+  RawEventSchema,
   type Location,
   type ProjectEvent,
   type EventId,
@@ -59,6 +60,7 @@ export type EventSummary = typeof EventSummarySchema.Type
 
 export const StoredEventSchema = Schema.Struct({
   event: EventSchema,
+  raw: RawEventSchema,
   issue_id: IssueIdSchema,
   received_at: Schema.Finite,
   config_revision: Schema.Int,
@@ -126,5 +128,6 @@ export class EventStore extends Context.Service<
       projectId: ProjectId,
       eventId: EventId,
     ) => Effect.Effect<StoredEvent, StoreError, Db>
+    readonly prune: (before: Date) => Effect.Effect<number, StoreError, Db>
   }
 >()("watchpost/eventstore/EventStore") {}

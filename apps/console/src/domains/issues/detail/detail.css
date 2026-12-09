@@ -860,10 +860,19 @@
 }
 
 .console-issue-detail-event-json {
+  border: 0;
+  background: none;
+  padding: 0;
   color: var(--color-foreground);
+  font: inherit;
   text-decoration: underline;
   text-decoration-color: var(--color-border-strong);
   text-underline-offset: 2px;
+  cursor: pointer;
+
+  &:hover {
+    color: var(--color-heading);
+  }
 }
 
 .console-issue-detail-event-jump {
@@ -1105,6 +1114,42 @@
   color: var(--color-foreground);
   text-overflow: ellipsis;
   white-space: nowrap;
+}
+
+.console-issue-detail-crumb-level {
+  flex: none;
+  border-radius: var(--radius-xs);
+  background: var(--color-neutral-muted);
+  padding-inline: 6px;
+  font-size: 11px;
+  line-height: 16px;
+  color: var(--color-muted-foreground);
+  text-transform: uppercase;
+}
+
+.console-issue-detail-contexts {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-lg);
+}
+
+.console-issue-detail-json-code {
+  max-height: 60dvh;
+  overflow: auto;
+}
+
+.console-issue-detail-context {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-sm);
+}
+
+.console-issue-detail-context-name {
+  font-size: 13px;
+  font-weight: var(--font-weight-medium);
+  line-height: 16.8px;
+  color: var(--color-muted-foreground);
+  text-transform: capitalize;
 }
 
 .console-issue-detail-trace {

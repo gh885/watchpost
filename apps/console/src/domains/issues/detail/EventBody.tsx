@@ -5,14 +5,22 @@ import { IconTag } from "@sentry/icons/tag"
 import { IconTerminal } from "@sentry/icons/terminal"
 import { IconWindow } from "@sentry/icons/window"
 import { Option } from "effect"
-import { useRef, type MouseEvent, type ReactNode } from "react"
+import { useRef, useState, type MouseEvent, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
-import { Button } from "@/index.ts"
-import type { EventExtras } from "#/domains/issues/detail/demo.ts"
+import { Button, Dialog, DialogContent, DialogHeader, DialogTitle } from "@/index.ts"
+import {
+  breadcrumbsFrom,
+  contextsFrom,
+  extraFrom,
+  handledFrom,
+  tagsFrom,
+  traceFrom,
+} from "#/domains/issues/detail/event-view.ts"
 import { scrollElementIntoView } from "#/domains/issues/detail/scroll.ts"
 import { useStuck } from "#/domains/issues/detail/stuck.ts"
 import type { StoredEvent } from "#/shared/api/client.ts"
+import { JsonCodeBlock } from "#/shared/ui/JsonCodeBlock.tsx"
 import { formatTime } from "#/shared/lib/time.ts"
 
 function EventSection({
@@ -102,17 +110,20 @@ function jumpTo(id: string) {
   }
 }
 
-export function IssueEventBody({
-  event,
-  extras,
-}: {
-  readonly event: StoredEvent
-  readonly extras: EventExtras
-}) {
+export function IssueEventBody({ event }: { readonly event: StoredEvent }) {
   const { t, i18n } = useTranslation("issues")
   const headerRef = useRef<HTMLElement | null>(null)
   const stuck = useStuck(headerRef, STICKY_HEADER_TOP)
+  const [jsonOpen, setJsonOpen] = useState(false)
   const data = event.event
+  const breadcrumbs = breadcrumbsFrom(event.raw, i18n.language)
+  const tags = tagsFrom(event.raw)
+  const contexts = contextsFrom(event.raw)
+  const extra = extraFrom(event.raw)
+  const trace = traceFrom(event.raw)
+  const handled = Option.map(handledFrom(event.raw), (value) =>
+    value ? t("detail.event.handledYes") : t("detail.event.handledNo"),
+  )
   const frames = Option.fromUndefinedOr(data.exception).pipe(
     Option.flatMap((exception) => Option.fromUndefinedOr(exception.values[0])),
     Option.flatMap((value) => Option.fromUndefinedOr(value.stacktrace)),
@@ -130,7 +141,15 @@ export function IssueEventBody({
             {formatTime(data.timestamp, i18n.language)}
           </span>
           <span className="console-issue-detail-event-divider" aria-hidden="true" />
-          <span className="console-issue-detail-event-json">{t("detail.event.json")}</span>
+          <button
+            type="button"
+            className="console-issue-detail-event-json"
+            onClick={() => {
+              setJsonOpen(true)
+            }}
+          >
+            {t("detail.event.json")}
+          </button>
         </div>
         <nav className="console-issue-detail-event-jump" aria-label={t("detail.event.jumpTo")}>
           <span className="console-issue-detail-event-jump-label">{t("detail.event.jumpTo")}</span>
@@ -197,7 +216,10 @@ export function IssueEventBody({
         >
           <div className="console-issue-detail-highlights">
             <div className="console-issue-detail-highlight-group">
-              <HighlightRow label={t("detail.event.handled")} value="--" />
+              <HighlightRow
+                label={t("detail.event.handled")}
+                value={Option.getOrElse(handled, () => "--")}
+              />
               <HighlightRow
                 label={t("detail.event.level")}
                 value={Option.getOrElse(Option.fromUndefinedOr(data.level), () =>
@@ -268,19 +290,27 @@ export function IssueEventBody({
         </EventSection>
         <hr className="console-issue-detail-event-rule" />
         <EventSection id="breadcrumbs" title={t("detail.event.breadcrumbs")}>
-          <div className="console-issue-detail-panel">
-            <ol className="console-issue-detail-crumbs">
-              {extras.crumbs.map((crumb) => (
-                <li key={`${crumb.time}-${crumb.category}`} className="console-issue-detail-crumb">
-                  <span className="console-issue-detail-crumb-time">{crumb.time}</span>
-                  <span className="console-issue-detail-crumb-category">{crumb.category}</span>
-                  <span className="console-issue-detail-crumb-message">
-                    {t(`detail.crumb.${crumb.message}`)}
-                  </span>
-                </li>
-              ))}
-            </ol>
-          </div>
+          {breadcrumbs.length === 0 ? (
+            <p className="console-issue-detail-event-empty">{t("detail.event.noBreadcrumbs")}</p>
+          ) : (
+            <div className="console-issue-detail-panel">
+              <ol className="console-issue-detail-crumbs">
+                {breadcrumbs.map((crumb) => (
+                  <li key={crumb.id} className="console-issue-detail-crumb">
+                    <span className="console-issue-detail-crumb-time">{crumb.time}</span>
+                    <span className="console-issue-detail-crumb-category">{crumb.category}</span>
+                    <span className="console-issue-detail-crumb-message">{crumb.message}</span>
+                    {Option.match(crumb.level, {
+                      onNone: () => null,
+                      onSome: (level) => (
+                        <span className="console-issue-detail-crumb-level">{level}</span>
+                      ),
+                    })}
+                  </li>
+                ))}
+              </ol>
+            </div>
+          )}
         </EventSection>
         <hr className="console-issue-detail-event-rule" />
         <EventSection id="trace" title={t("detail.event.trace")}>
@@ -289,18 +319,22 @@ export function IssueEventBody({
               <span className="console-issue-detail-highlight-key">
                 {t("detail.event.traceId")}
               </span>
-              <span className="console-issue-detail-trace-value">{extras.traceId}</span>
+              <span className="console-issue-detail-trace-value">
+                {Option.getOrElse(trace.traceId, () => t("detail.event.unknown"))}
+              </span>
             </p>
             <p className="console-issue-detail-seen-row">
               <span className="console-issue-detail-highlight-key">{t("detail.event.spanId")}</span>
-              <span className="console-issue-detail-trace-value">{extras.spanId}</span>
+              <span className="console-issue-detail-trace-value">
+                {Option.getOrElse(trace.spanId, () => t("detail.event.unknown"))}
+              </span>
             </p>
           </div>
         </EventSection>
         <hr className="console-issue-detail-event-rule" />
         <EventSection id="tags" title={t("detail.event.tags")}>
           <div className="console-issue-detail-highlights">
-            {splitInHalf(extras.tags).map((group, index) => (
+            {splitInHalf(tags).map((group, index) => (
               <div key={index} className="console-issue-detail-highlight-group">
                 {group.map((tag) => (
                   <HighlightRow key={tag.key} label={tag.key} value={tag.value} />
@@ -311,20 +345,54 @@ export function IssueEventBody({
         </EventSection>
         <hr className="console-issue-detail-event-rule" />
         <EventSection id="context" title={t("detail.event.context")}>
-          <div className="console-issue-detail-panel">
-            <div className="console-issue-detail-highlights">
-              <div className="console-issue-detail-highlight-group">
-                <HighlightRow label={t("detail.event.platform")} value="javascript" />
-                <HighlightRow label={t("detail.event.environment")} value="staging" />
-              </div>
-              <div className="console-issue-detail-highlight-group">
-                <HighlightRow label={t("detail.event.release")} value="2.14.0" />
-                <HighlightRow label={t("detail.event.level")} value="error" />
-              </div>
+          {contexts.length === 0 ? (
+            <p className="console-issue-detail-event-empty">{t("detail.event.noContext")}</p>
+          ) : (
+            <div className="console-issue-detail-panel console-issue-detail-contexts">
+              {contexts.map((context) => (
+                <div key={context.name} className="console-issue-detail-context">
+                  <h4 className="console-issue-detail-context-name">{context.name}</h4>
+                  <div className="console-issue-detail-highlights">
+                    {splitInHalf(context.entries).map((group, index) => (
+                      <div key={index} className="console-issue-detail-highlight-group">
+                        {group.map((entry) => (
+                          <HighlightRow key={entry.key} label={entry.key} value={entry.value} />
+                        ))}
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              ))}
             </div>
-          </div>
+          )}
         </EventSection>
+        {extra.length === 0 ? null : (
+          <>
+            <hr className="console-issue-detail-event-rule" />
+            <EventSection id="additional-data" title={t("detail.event.additionalData")}>
+              <div className="console-issue-detail-highlights">
+                {splitInHalf(extra).map((group, index) => (
+                  <div key={index} className="console-issue-detail-highlight-group">
+                    {group.map((entry) => (
+                      <HighlightRow key={entry.key} label={entry.key} value={entry.value} />
+                    ))}
+                  </div>
+                ))}
+              </div>
+            </EventSection>
+          </>
+        )}
       </div>
+      <Dialog open={jsonOpen} onOpenChange={setJsonOpen}>
+        <DialogContent className="max-w-3xl overflow-y-auto">
+          <DialogHeader>
+            <DialogTitle>{t("detail.event.jsonTitle")}</DialogTitle>
+          </DialogHeader>
+          <div className="console-issue-detail-json-code">
+            <JsonCodeBlock code={JSON.stringify(event.raw, null, 2)} size="sm" />
+          </div>
+        </DialogContent>
+      </Dialog>
     </article>
   )
 }

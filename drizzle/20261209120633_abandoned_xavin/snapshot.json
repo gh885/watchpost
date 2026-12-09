@@ -1,0 +1,156 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "ca259332-a466-40a1-a1af-f812a3b63331",
+  "prevIds": ["8e646889-4517-4d8d-98b1-8cbd30c94683"],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "event_node"],
+      "writes": [
+        "s|tbl|public.event_node",
+        "n|tbl|public.event_node",
+        "e|tbl|public.event_node",
+        "n|rel|public.event_node",
+        "n|type|public.event_node",
+        "n|rel|public.event_node_pkey"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": ["column", "public", "events", "payload"],
+      "writes": [
+        "s|col|public.events.payload",
+        "n|col|public.events.payload",
+        "e|col|public.events.payload"
+      ],
+      "reads": ["n|tbl|public.events", "n|sch|public"]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "event_node", "event_node_timestamp_idx"],
+      "writes": [
+        "s|idx|public.event_node_timestamp_idx",
+        "n|idx|public.event_node_timestamp_idx",
+        "e|idx|public.event_node_timestamp_idx",
+        "n|rel|public.event_node_timestamp_idx"
+      ],
+      "reads": ["n|tbl|public.event_node", "n|sch|public", "n|col|public.event_node.timestamp"]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "event_node",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "event_node",
+        "name": "project_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "event_node",
+        "name": "event_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "event_node",
+        "name": "data",
+        "type": "bytea",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "event_node",
+        "name": "timestamp",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "event_node",
+        "name": "event_node_timestamp_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "timestamp",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "event_node",
+        "name": "event_node_pkey",
+        "columns": ["project_id", "event_id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"events\",\"payload\"]"
+    }
+  ]
+}

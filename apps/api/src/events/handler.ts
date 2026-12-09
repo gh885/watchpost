@@ -26,6 +26,7 @@ const toEventSummary = (event: EventSummary): typeof EventSummarySchema.Type => 
 
 const toStoredEvent = (event: StoredEvent): typeof StoredEventSchema.Type => ({
   event: event.event,
+  raw: event.raw,
   issue_id: event.issue_id,
   received_at: event.received_at,
   config_revision: event.config_revision,

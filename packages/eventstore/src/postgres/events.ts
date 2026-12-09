@@ -1,4 +1,10 @@
-import { EventSchema, type ProjectEvent, type EventId } from "@watchpost/events/interfaces"
+import {
+  EventSchema,
+  type Event,
+  type ProjectEvent,
+  type EventId,
+  type RawEvent,
+} from "@watchpost/events/interfaces"
 
 import type { IssueId } from "@watchpost/issues/model"
 import { type ProjectId } from "@watchpost/projects/model"
@@ -8,13 +14,14 @@ import { DateTime, Effect, Option, Schema } from "effect"
 import {
   DuplicateEvent,
   EventSummarySchema,
-  StoredEventSchema,
   StoreError,
   type EventMetadata,
+  type StoredEvent,
   type IssueEventOptions,
   type IssueEventSelection,
   type ListOptions,
 } from "../eventstore.ts"
+import { getNode, putNode } from "./node.ts"
 import { events } from "./schema.ts"
 
 const unavailable = (cause: unknown) => new StoreError({ code: "Unavailable", cause })
@@ -24,16 +31,29 @@ const toEventEdge = (row: { eventId: EventId; release: string | null; timestamp:
   timestamp: row.timestamp.getTime() / 1000,
 })
 const corrupt = (cause: unknown) => new StoreError({ code: "Corrupt", cause })
-const encodeEvent = Schema.encodeEffect(EventSchema)
+const decodeEvent = Schema.decodeUnknownEffect(EventSchema)
 
 const toDate = (seconds: number): Date => DateTime.toDate(DateTime.makeUnsafe(seconds * 1000))
+
+const userKey = (user: Event["user"]): string | null =>
+  Option.fromUndefinedOr(user).pipe(
+    Option.flatMap((value) =>
+      Option.orElse(Option.fromUndefinedOr(value.id), () =>
+        Option.orElse(Option.fromUndefinedOr(value.username), () =>
+          Option.orElse(Option.fromUndefinedOr(value.email), () =>
+            Option.fromUndefinedOr(value.ip_address),
+          ),
+        ),
+      ),
+    ),
+    Option.getOrNull,
+  )
 
 export const insertEvent = Effect.fn("eventstore.insert")(function* (
   db: Queryable,
   event: ProjectEvent,
   metadata: EventMetadata,
 ) {
-  const payload = yield* encodeEvent(event.event).pipe(Effect.mapError(corrupt))
   const rows = yield* db
     .insert(events)
     .values({
@@ -46,18 +66,24 @@ export const insertEvent = Effect.fn("eventstore.insert")(function* (
       environment: event.event.environment ?? null,
       release: event.event.release ?? null,
       traceId: event.event.contexts?.trace?.trace_id ?? null,
+      userKey: userKey(event.event.user),
       issueId: metadata.issueId,
       receivedAt: toDate(metadata.receivedAt),
       configRevision: metadata.configRevision,
       grouping: metadata.grouping,
       title: metadata.title,
       location: Option.getOrNull(metadata.location),
-      payload,
     })
     .onConflictDoNothing({ target: [events.projectId, events.eventId] })
     .returning({ id: events.id })
     .pipe(Effect.mapError(unavailable))
   if (rows.length === 0) return yield* new DuplicateEvent({ eventId: event.event.event_id })
+  yield* putNode(db, {
+    projectId: event.project_id,
+    eventId: event.event.event_id,
+    raw: event.raw,
+    timestamp: toDate(event.event.timestamp),
+  })
   return yield* Effect.void
 })
 
@@ -147,21 +173,42 @@ export const listEvents = Effect.fn("eventstore.list")(function* (
 })
 
 const eventDetail = {
-  payload: events.payload,
+  eventId: events.eventId,
   issueId: events.issueId,
   receivedAt: events.receivedAt,
   configRevision: events.configRevision,
   grouping: events.grouping,
 }
 
-const decodeStoredEvent = (row: Pick<typeof events.$inferSelect, keyof typeof eventDetail>) =>
-  Schema.decodeEffect(StoredEventSchema)({
-    event: row.payload,
-    issue_id: row.issueId,
-    received_at: row.receivedAt.getTime() / 1000,
-    config_revision: row.configRevision,
-    grouping: row.grouping,
-  }).pipe(Effect.mapError(corrupt))
+type StoredEventRow = Pick<typeof events.$inferSelect, keyof typeof eventDetail>
+
+const toStoredEvent = (
+  row: StoredEventRow,
+  raw: RawEvent,
+): Effect.Effect<StoredEvent, StoreError> =>
+  decodeEvent(raw).pipe(
+    Effect.mapError(corrupt),
+    Effect.map((event): StoredEvent => ({
+      event,
+      raw,
+      issue_id: row.issueId,
+      received_at: row.receivedAt.getTime() / 1000,
+      config_revision: row.configRevision,
+      grouping: row.grouping,
+    })),
+  )
+
+const loadStoredEvent = (
+  db: Queryable,
+  projectId: ProjectId,
+  row: StoredEventRow,
+): Effect.Effect<StoredEvent, StoreError> =>
+  Effect.flatMap(getNode(db, projectId, row.eventId), (raw) =>
+    Option.match(raw, {
+      onNone: () => Effect.fail(new StoreError({ code: "NotFound", cause: row.eventId })),
+      onSome: (node) => toStoredEvent(row, node),
+    }),
+  )
 
 export const selectIssueEvent = Effect.fn("eventstore.selectIssueEvent")(function* (
   db: Queryable,
@@ -204,7 +251,7 @@ export const selectIssueEvent = Effect.fn("eventstore.selectIssueEvent")(functio
   const position = sql`(${events.timestamp}, ${events.eventId})`
   const [selected, previous, next] = yield* Effect.all(
     [
-      decodeStoredEvent(row),
+      loadStoredEvent(db, projectId, row),
       edge(desc, sql`${position} < ${key}`),
       edge(asc, sql`${position} > ${key}`),
     ],
@@ -231,5 +278,5 @@ export const getEvent = Effect.fn("eventstore.get")(function* (
     .pipe(Effect.mapError(unavailable))
   const row = rows[0]
   if (row === undefined) return yield* new StoreError({ code: "NotFound", cause: eventId })
-  return yield* decodeStoredEvent(row)
+  return yield* loadStoredEvent(db, projectId, row)
 })

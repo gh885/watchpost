@@ -24,6 +24,10 @@ const normalizeValue = (
       onNone: () => ({}),
       onSome: (type) => ({ type }),
     }),
+    ...Option.match(Option.fromUndefinedOr(value.mechanism), {
+      onNone: () => ({}),
+      onSome: (mechanism) => ({ mechanism }),
+    }),
     ...Option.match(text, {
       onNone: () => ({}),
       onSome: (entry) => ({ value: entry }),
