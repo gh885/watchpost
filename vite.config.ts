@@ -7,20 +7,10 @@ export default defineConfig({
   },
   fmt: {
     semi: false,
-    ignorePatterns: [
-      "apps/console/storybook-static/**",
-      "apps/console/src/ui/components/ui/**",
-      "!apps/console/src/ui/components/ui/*.stories.tsx",
-      "apps/console/src/routeTree.gen.ts",
-    ],
+    ignorePatterns: ["apps/console/src/ui/components/ui/**", "apps/console/src/routeTree.gen.ts"],
   },
   lint: {
-    ignorePatterns: [
-      "apps/console/storybook-static/**",
-      "apps/console/src/ui/components/ui/**",
-      "!apps/console/src/ui/components/ui/*.stories.tsx",
-      "apps/console/src/routeTree.gen.ts",
-    ],
+    ignorePatterns: ["apps/console/src/ui/components/ui/**", "apps/console/src/routeTree.gen.ts"],
     extends: [correctness, antipattern, strict],
     plugins: [
       "react",
