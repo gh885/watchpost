@@ -1,0 +1,143 @@
+import { Option, Predicate } from "effect"
+import type { StoredEvent } from "#/shared/api/client.ts"
+
+type Raw = StoredEvent["raw"]
+
+type BreadcrumbView = {
+  readonly id: string
+  readonly time: string
+  readonly category: string
+  readonly message: string
+  readonly level: Option.Option<string>
+}
+
+type EntryView = {
+  readonly key: string
+  readonly value: string
+}
+
+type ContextView = {
+  readonly name: string
+  readonly entries: readonly EntryView[]
+}
+
+const asRecord = (value: unknown): Option.Option<Record<string, unknown>> =>
+  Predicate.isObject(value) && !Array.isArray(value) ? Option.some(value) : Option.none()
+
+const asArray = (value: unknown): readonly unknown[] => (Array.isArray(value) ? value : [])
+
+const asText = (value: unknown): Option.Option<string> => {
+  if (typeof value === "string") return value === "" ? Option.none() : Option.some(value)
+  if (typeof value === "number" || typeof value === "boolean") return Option.some(String(value))
+  if (value === null || value === undefined) return Option.none()
+  return Option.some(JSON.stringify(value))
+}
+
+const textOr = (value: unknown, fallback: string): string =>
+  Option.getOrElse(asText(value), () => fallback)
+
+const clock = (seconds: number, locale: string): string =>
+  new Intl.DateTimeFormat(locale, {
+    hour: "2-digit",
+    minute: "2-digit",
+    second: "2-digit",
+    hour12: false,
+  }).format(new Date(seconds * 1000))
+
+export function breadcrumbsFrom(raw: Raw, locale: string): readonly BreadcrumbView[] {
+  return asArray(raw.breadcrumbs).flatMap((item, index) => {
+    const record = asRecord(item)
+    if (Option.isNone(record)) return []
+    const timestamp = Option.getOrUndefined(Option.fromUndefinedOr(record.value.timestamp))
+    return [
+      {
+        id: `${index}-${textOr(record.value.category, "default")}`,
+        time: typeof timestamp === "number" ? clock(timestamp, locale) : "",
+        category: textOr(record.value.category, "default"),
+        message: textOr(record.value.message, ""),
+        level: Option.filter(asText(record.value.level), (level) => level !== "info"),
+      },
+    ]
+  })
+}
+
+export function tagsFrom(raw: Raw): readonly EntryView[] {
+  const entries = Array.isArray(raw.tags)
+    ? asArray(raw.tags).flatMap((item) => {
+        const pair = asArray(item)
+        const key = asText(pair[0])
+        const value = asText(pair[1])
+        return Option.isSome(key) && Option.isSome(value)
+          ? [{ key: key.value, value: value.value }]
+          : []
+      })
+    : Option.match(asRecord(raw.tags), {
+        onNone: () => [],
+        onSome: (record) =>
+          Object.entries(record).flatMap(([key, value]) =>
+            Option.match(asText(value), {
+              onNone: () => [],
+              onSome: (text) => [{ key, value: text }],
+            }),
+          ),
+      })
+  return entries.toSorted((left, right) => left.key.localeCompare(right.key))
+}
+
+export function contextsFrom(raw: Raw): readonly ContextView[] {
+  return Option.match(asRecord(raw.contexts), {
+    onNone: () => [],
+    onSome: (contexts) =>
+      Object.entries(contexts).flatMap(([name, value]) =>
+        Option.match(asRecord(value), {
+          onNone: () => [],
+          onSome: (record) => {
+            const entries = Object.entries(record).flatMap(([key, entry]) =>
+              Option.match(asText(entry), {
+                onNone: () => [],
+                onSome: (text) => [{ key, value: text }],
+              }),
+            )
+            return entries.length === 0 ? [] : [{ name, entries }]
+          },
+        }),
+      ),
+  })
+}
+
+export function extraFrom(raw: Raw): readonly EntryView[] {
+  return Option.match(asRecord(raw.extra), {
+    onNone: () => [],
+    onSome: (extra) =>
+      Object.entries(extra).flatMap(([key, value]) =>
+        Option.match(asText(value), {
+          onNone: () => [],
+          onSome: (text) => [{ key, value: text }],
+        }),
+      ),
+  })
+}
+
+export function handledFrom(raw: Raw): Option.Option<boolean> {
+  const exception = asRecord(raw.exception)
+  const value = Option.flatMap(exception, (record) =>
+    Option.fromUndefinedOr(asArray(record.values)[0]),
+  )
+  const mechanism = Option.flatMap(value, (entry) =>
+    Option.flatMap(asRecord(entry), (record) => asRecord(record.mechanism)),
+  )
+  return Option.flatMap(mechanism, (record) =>
+    typeof record.handled === "boolean" ? Option.some(record.handled) : Option.none(),
+  )
+}
+
+export function traceFrom(raw: Raw): {
+  readonly traceId: Option.Option<string>
+  readonly spanId: Option.Option<string>
+} {
+  const trace = Option.flatMap(asRecord(raw.contexts), (contexts) => asRecord(contexts.trace))
+  return {
+    traceId: Option.flatMap(trace, (value) => asText(value.trace_id)),
+    spanId: Option.flatMap(trace, (value) => asText(value.span_id)),
+  }
+}

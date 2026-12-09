@@ -23,23 +23,9 @@ export type VolumeSnapshot = {
   readonly buckets: number
 }
 
-type Crumb = {
-  readonly time: string
-  readonly category: string
-  readonly message: string
-}
-
-export type EventExtras = {
-  readonly crumbs: readonly Crumb[]
-  readonly traceId: string
-  readonly spanId: string
-  readonly tags: readonly TagStat[]
-}
-
 type DetailSections = {
   readonly volume: VolumeSnapshot
   readonly tags: readonly TagStat[]
-  readonly extras: EventExtras
 }
 
 export const demoDetailSections: DetailSections = {
@@ -87,34 +73,4 @@ export const demoDetailSections: DetailSections = {
     { key: "url", percent: 100, value: "...le.com/checkout" },
     { key: "environment", percent: 67, value: "staging" },
   ],
-  extras: {
-    crumbs: [
-      { time: "16:00:01", category: "navigation", message: "checkout" },
-      { time: "16:00:02", category: "http", message: "cart" },
-      { time: "16:00:03", category: "console", message: "cache" },
-      { time: "16:00:04", category: "ui.click", message: "pay" },
-      { time: "16:00:05", category: "http", message: "orders" },
-      { time: "16:00:06", category: "console", message: "retry" },
-      { time: "16:00:07", category: "http", message: "orders" },
-      { time: "16:00:08", category: "console", message: "retry" },
-      { time: "16:00:09", category: "http", message: "gateway" },
-      { time: "16:00:10", category: "ui.click", message: "support" },
-      { time: "16:00:11", category: "navigation", message: "supportPage" },
-      { time: "16:00:12", category: "console", message: "unhandled" },
-    ],
-    traceId: "bc0115bbb8a9f48e71a2b8f228a2ee29",
-    spanId: "9b7c5a3d21f0e4c8",
-    tags: [
-      { key: "browser", percent: 100, value: "Chrome 141" },
-      { key: "browser.name", percent: 100, value: "Chrome" },
-      { key: "environment", percent: 67, value: "staging" },
-      { key: "operatingSystem", percent: 100, value: "Windows 11" },
-      { key: "release", percent: 100, value: "2.14.0" },
-      { key: "runtime", percent: 100, value: "v22" },
-      { key: "server_name", percent: 67, value: "web-7" },
-      { key: "transaction", percent: 100, value: "POST /api/orders" },
-      { key: "url", percent: 100, value: "https://shop.example.com/checkout" },
-      { key: "user", percent: 100, value: "id:u_8842" },
-    ],
-  },
 }

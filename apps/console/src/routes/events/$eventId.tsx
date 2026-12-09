@@ -82,7 +82,7 @@ function EventDetailRoute() {
 function Payload({ data }: { readonly data: StoredEvent }) {
   const { t } = useTranslation("events")
   const tabs = {
-    event: data.event,
+    event: data.raw,
     grouping: { config_revision: data.config_revision, grouping: data.grouping },
   }
   return (

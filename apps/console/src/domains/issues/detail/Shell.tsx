@@ -126,7 +126,7 @@ function IssueDetailView({
               </EmptyHeader>
             </Empty>
           ) : (
-            <IssueEventBody event={selection.event} extras={demoDetailSections.extras} />
+            <IssueEventBody event={selection.event} />
           )}
         </div>
         {asideOpen ? <IssueDetailRail /> : null}

@@ -5,26 +5,6 @@ sources:
     en-US: 18a9f5e7fc5a6b
   issues:detail.body.noEventDescription:
     en-US: cf4e064d491bc
-  issues:detail.crumb.cache:
-    en-US: 190af7ab4ba6c4
-  issues:detail.crumb.cart:
-    en-US: 4689dadae1471
-  issues:detail.crumb.checkout:
-    en-US: 15e7361f1939f8
-  issues:detail.crumb.gateway:
-    en-US: 1c8b08e4324362
-  issues:detail.crumb.orders:
-    en-US: 10ea738c9e4020
-  issues:detail.crumb.pay:
-    en-US: 5f70110dce0f1
-  issues:detail.crumb.retry:
-    en-US: bfe47f3529ec8
-  issues:detail.crumb.support:
-    en-US: 101ec99a5b268b
-  issues:detail.crumb.supportPage:
-    en-US: 11eb86c2865585
-  issues:detail.crumb.unhandled:
-    en-US: 1d44cb5b6d3162
   issues:detail.event.anonymous:
     en-US: c4d7cbda7a665
   issues:detail.event.breadcrumbs:
