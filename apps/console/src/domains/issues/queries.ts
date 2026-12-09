@@ -77,6 +77,7 @@ export function issueQueryOptions(
         (api) =>
           api.issues.getIssue({
             params: { projectId: decodeProjectId(projectId), issueId: decodeIssueId(issueId) },
+            query: {},
           }),
         signal,
       ),

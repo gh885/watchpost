@@ -41,6 +41,14 @@ const IssueRangeSchema = Schema.Union([
 
 export type IssueStatus = typeof IssueStatusSchema.Type
 
+type StatusActivity = {
+  readonly id: string
+  readonly actorId: string
+  readonly previousStatus: IssueStatus
+  readonly status: IssueStatus
+  readonly timestamp: number
+}
+
 export const ISSUE_PRIORITY_VALUES = ["high", "medium", "low"] as const
 
 export const IssuePrioritySchema = Schema.Literals(ISSUE_PRIORITY_VALUES)
@@ -123,6 +131,14 @@ export type RecordInput = {
   readonly timestamp: number
 }
 
+export type IssueDetailOptions = {
+  readonly environment: Option.Option<string>
+  readonly release: Option.Option<string>
+  readonly trend: Option.Option<IssueTrendRange>
+  readonly start: Option.Option<number>
+  readonly end: Option.Option<number>
+}
+
 export type ListOptions = {
   readonly status: Option.Option<IssueStatus>
   readonly search: Option.Option<string>
@@ -182,7 +198,17 @@ export class IssueStore extends Context.Service<
       ownerId: string,
       viewId: string,
     ) => Effect.Effect<{ readonly deleted: boolean }, IssueError, Db>
-    readonly get: (projectId: ProjectId, issueId: IssueId) => Effect.Effect<Issue, IssueError, Db>
+    readonly listStatusActivity: (
+      projectId: ProjectId,
+      issueId: IssueId,
+      limit: number,
+      cursor: Option.Option<Cursor>,
+    ) => Effect.Effect<Page<StatusActivity>, IssueError, Db>
+    readonly get: (
+      projectId: ProjectId,
+      issueId: IssueId,
+      options: IssueDetailOptions,
+    ) => Effect.Effect<Issue, IssueError, Db>
     readonly setStatus: (
       projectId: ProjectId,
       issueId: IssueId,

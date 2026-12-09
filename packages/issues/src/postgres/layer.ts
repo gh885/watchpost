@@ -7,6 +7,7 @@ import {
   deleteSavedView,
   getIssue,
   listSavedViews,
+  listStatusActivity,
   listTagValues,
   recordIssue,
   setIssueAssignee,
@@ -39,8 +40,11 @@ export const postgres = Layer.succeed(
     deleteView: Effect.fn("IssueStore.deleteView")(function* (projectId, ownerId, viewId) {
       return yield* deleteSavedView(yield* Db, projectId, ownerId, viewId)
     }),
-    get: Effect.fn("IssueStore.get")(function* (projectId, issueId) {
-      return yield* getIssue(yield* Db, projectId, issueId)
+    listStatusActivity: Effect.fn("IssueStore.listStatusActivity")(function* (...args) {
+      return yield* listStatusActivity(yield* Db, ...args)
+    }),
+    get: Effect.fn("IssueStore.get")(function* (projectId, issueId, options) {
+      return yield* getIssue(yield* Db, projectId, issueId, options)
     }),
     setStatus: Effect.fn("IssueStore.setStatus")(function* (projectId, issueId, status, actorId) {
       return yield* setIssueStatus(yield* Db, projectId, issueId, status, actorId)

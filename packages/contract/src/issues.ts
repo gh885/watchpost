@@ -1,8 +1,14 @@
 import { CursorSchema } from "@watchpost/model"
+import { eventFilterFields, StoredEventSchema, validEventRange } from "./events.ts"
 import { IssueIdSchema } from "@watchpost/issues/model"
 import { ProjectIdSchema } from "@watchpost/projects/model"
 import { Schema } from "effect"
-import { LevelSchema, LocationSchema, TimestampSchema } from "@watchpost/events/interfaces"
+import {
+  EventIdSchema,
+  LevelSchema,
+  LocationSchema,
+  TimestampSchema,
+} from "@watchpost/events/interfaces"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 import { Authorization } from "./authorization.ts"
 import { PAGE_LIMIT_MAX } from "./pagination.ts"
@@ -97,7 +103,15 @@ export type ListIssuesArgs = {
   readonly params: typeof collectionParams.Type
   readonly query: typeof listQuery.Type
 }
-export type GetIssueArgs = { readonly params: typeof issueParams.Type }
+const issueDetailQuery = Schema.Struct({
+  ...eventFilterFields,
+  trend: Schema.optionalKey(IssueTrendRangeSchema),
+}).check(validEventRange)
+
+export type GetIssueArgs = {
+  readonly params: typeof issueParams.Type
+  readonly query: typeof issueDetailQuery.Type
+}
 export type TagValuesArgs = {
   readonly params: typeof collectionParams.Type
   readonly query: typeof tagValuesQuery.Type
@@ -124,7 +138,64 @@ export type SetIssueAssigneeArgs = {
   readonly payload: typeof assigneePayload.Type
 }
 
+const eventSelectionQuery = Schema.Struct({
+  ...eventFilterFields,
+  eventId: Schema.optionalKey(EventIdSchema),
+}).check(validEventRange)
+const activityQuery = Schema.Struct({
+  cursor: Schema.optionalKey(CursorSchema),
+  limit: Schema.optionalKey(
+    Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: PAGE_LIMIT_MAX })),
+  ),
+})
+const eventEdgeSchema = Schema.Struct({
+  eventId: EventIdSchema,
+  release: Schema.OptionFromNullOr(Schema.String),
+  timestamp: TimestampSchema,
+})
+export type SelectIssueEventArgs = {
+  readonly params: typeof issueParams.Type
+  readonly query: typeof eventSelectionQuery.Type
+}
+export type ListIssueActivityArgs = {
+  readonly params: typeof issueParams.Type
+  readonly query: typeof activityQuery.Type
+}
+
 const issuesGroup = HttpApiGroup.make("issues")
+  .add(
+    HttpApiEndpoint.get("selectIssueEvent", "/api/:projectId/issues/:issueId/event", {
+      params: issueParams,
+      query: eventSelectionQuery,
+      success: Schema.Struct({
+        first: Schema.OptionFromNullOr(eventEdgeSchema),
+        latest: Schema.OptionFromNullOr(eventEdgeSchema),
+        selected: Schema.OptionFromNullOr(StoredEventSchema),
+        previous: Schema.OptionFromNullOr(EventIdSchema),
+        next: Schema.OptionFromNullOr(EventIdSchema),
+      }),
+      error: [CorruptData, NotFound, ServiceUnavailable],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.get("listIssueActivity", "/api/:projectId/issues/:issueId/activity", {
+      params: issueParams,
+      query: activityQuery,
+      success: Schema.Struct({
+        activities: Schema.Array(
+          Schema.Struct({
+            id: Schema.String.check(Schema.isUUID()),
+            actorId: Schema.String,
+            previousStatus: IssueStatusSchema,
+            status: IssueStatusSchema,
+            timestamp: TimestampSchema,
+          }),
+        ),
+        nextCursor: Schema.OptionFromNullOr(CursorSchema),
+      }),
+      error: [CorruptData, NotFound, ServiceUnavailable],
+    }),
+  )
   .add(
     HttpApiEndpoint.get("listIssues", "/api/:projectId/issues", {
       params: collectionParams,
@@ -203,6 +274,7 @@ const issuesGroup = HttpApiGroup.make("issues")
   .add(
     HttpApiEndpoint.get("getIssue", "/api/:projectId/issues/:issueId", {
       params: issueParams,
+      query: issueDetailQuery,
       success: IssueSchema,
       error: [CorruptData, NotFound, ServiceUnavailable],
     }),

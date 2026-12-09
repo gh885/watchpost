@@ -9,12 +9,15 @@ import {
   type DeleteSavedViewArgs,
   type GetIssueArgs,
   type ListIssuesArgs,
+  type ListIssueActivityArgs,
+  type SelectIssueEventArgs,
   type SetIssueAssigneeArgs,
   type SetIssuePriorityArgs,
   type SetIssueStatusArgs,
   type TagValuesArgs,
   type UpdateSavedViewArgs,
 } from "@watchpost/contract"
+import { EventStore } from "@watchpost/eventstore"
 import { IssueStore, type Issue, type SavedIssueView } from "@watchpost/issues"
 import { Database } from "@watchpost/postgres"
 import { Effect, Option } from "effect"
@@ -178,10 +181,60 @@ export const setIssueAssignee = Effect.fn("api.setIssueAssignee")(function* ({
   return toIssue(issue)
 })
 
-export const getIssue = Effect.fn("api.getIssue")(function* ({ params }: GetIssueArgs) {
+export const selectIssueEvent = Effect.fn("api.selectIssueEvent")(function* ({
+  params,
+  query,
+}: SelectIssueEventArgs) {
+  yield* requireScope("event:read")
+  const store = yield* EventStore
+  const selection = yield* store
+    .selectIssueEvent(yield* CurrentProject, params.issueId, {
+      eventId: Option.fromUndefinedOr(query.eventId),
+      environment: Option.fromUndefinedOr(query.environment),
+      release: Option.fromUndefinedOr(query.release),
+      start: Option.fromUndefinedOr(query.start),
+      end: Option.fromUndefinedOr(query.end),
+    })
+    .pipe(asProblems)
+  return {
+    first: selection.first,
+    latest: selection.latest,
+    selected: selection.selected,
+    previous: selection.previous,
+    next: selection.next,
+  }
+})
+
+export const listIssueActivity = Effect.fn("api.listIssueActivity")(function* ({
+  params,
+  query,
+}: ListIssueActivityArgs) {
   yield* requireScope("event:read")
   const store = yield* IssueStore
-  const issue = yield* store.get(yield* CurrentProject, params.issueId).pipe(asProblems)
+  const pageSize = yield* PageSize
+  const page = yield* store
+    .listStatusActivity(
+      yield* CurrentProject,
+      params.issueId,
+      query.limit ?? pageSize,
+      Option.fromUndefinedOr(query.cursor),
+    )
+    .pipe(asProblems)
+  return { activities: page.items, nextCursor: page.nextCursor }
+})
+
+export const getIssue = Effect.fn("api.getIssue")(function* ({ params, query }: GetIssueArgs) {
+  yield* requireScope("event:read")
+  const store = yield* IssueStore
+  const issue = yield* store
+    .get(yield* CurrentProject, params.issueId, {
+      environment: Option.fromUndefinedOr(query.environment),
+      release: Option.fromUndefinedOr(query.release),
+      start: Option.fromUndefinedOr(query.start),
+      end: Option.fromUndefinedOr(query.end),
+      trend: Option.fromUndefinedOr(query.trend),
+    })
+    .pipe(asProblems)
   return toIssue(issue)
 })
 

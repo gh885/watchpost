@@ -19,6 +19,8 @@ export type {
   CreateSavedViewArgs,
   DeleteSavedViewArgs,
   GetIssueArgs,
+  ListIssueActivityArgs,
+  SelectIssueEventArgs,
   ListIssuesArgs,
   SetIssueAssigneeArgs,
   SetIssuePriorityArgs,

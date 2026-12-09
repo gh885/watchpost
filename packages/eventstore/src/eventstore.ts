@@ -76,15 +76,34 @@ export type EventMetadata = {
   readonly grouping: typeof GroupingSchema.Type
 }
 
-export type ListOptions = {
-  readonly limit: number
-  readonly cursor: Option.Option<Cursor>
-  readonly issueId: Option.Option<typeof IssueIdSchema.Type>
+type IssueEventEdge = {
+  readonly eventId: EventId
+  readonly release: Option.Option<string>
+  readonly timestamp: number
+}
+
+export type IssueEventSelection = {
+  readonly first: Option.Option<IssueEventEdge>
+  readonly latest: Option.Option<IssueEventEdge>
+  readonly selected: Option.Option<StoredEvent>
+  readonly previous: Option.Option<EventId>
+  readonly next: Option.Option<EventId>
+}
+
+type EventFilters = {
   readonly environment: Option.Option<string>
   readonly release: Option.Option<string>
   readonly start: Option.Option<number>
   readonly end: Option.Option<number>
 }
+
+export type ListOptions = EventFilters & {
+  readonly limit: number
+  readonly cursor: Option.Option<Cursor>
+  readonly issueId: Option.Option<typeof IssueIdSchema.Type>
+}
+
+export type IssueEventOptions = EventFilters & { readonly eventId: Option.Option<EventId> }
 
 /** @effect-expect-leaking Db */
 export class EventStore extends Context.Service<
@@ -98,6 +117,11 @@ export class EventStore extends Context.Service<
       projectId: ProjectId,
       options: ListOptions,
     ) => Effect.Effect<Page<EventSummary>, StoreError, Db>
+    readonly selectIssueEvent: (
+      projectId: ProjectId,
+      issueId: typeof IssueIdSchema.Type,
+      options: IssueEventOptions,
+    ) => Effect.Effect<IssueEventSelection, StoreError, Db>
     readonly get: (
       projectId: ProjectId,
       eventId: EventId,

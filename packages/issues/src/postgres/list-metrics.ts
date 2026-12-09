@@ -2,7 +2,7 @@ import type { IssueId } from "../model.ts"
 import type { ProjectId } from "@watchpost/projects/model"
 import type { Queryable } from "@watchpost/postgres"
 import { sql } from "drizzle-orm"
-import { Effect } from "effect"
+import { Effect, Option } from "effect"
 import { IssueError, type IssueTrendRange } from "../issue-store.ts"
 import { issues } from "./schema.ts"
 
@@ -18,6 +18,8 @@ export const valueList = (values: readonly string[]) =>
 
 export const envExists = (values: readonly string[]) =>
   sql`exists (select 1 from events e where e.issue_id = ${issues.id} and e.project_id = ${issues.projectId} and e.environment in (${valueList(values)}))`
+
+export const DEFAULT_SEARCH_WINDOW_SECONDS = 14 * 86400
 
 const TREND_BUCKETS = {
   "24h": { seconds: 3600, count: 24 },
@@ -70,6 +72,7 @@ export const issueStats = Effect.fn("issues.stats")(function* (
   trend: IssueTrendRange,
   window: { readonly start: number; readonly end: number },
   environments: readonly string[],
+  release: Option.Option<string> = Option.none(),
 ) {
   const bucket =
     trend === "auto"
@@ -81,23 +84,31 @@ export const issueStats = Effect.fn("issues.stats")(function* (
   const periodStart = toSeconds(window.start)
   const environmentScope =
     environments.length > 0 ? sql`and environment in (${valueList(environments)})` : sql``
+  const releaseScope = Option.match(release, {
+    onNone: () => sql``,
+    onSome: (value) => sql`and release = ${value}`,
+  })
+  const scope = sql`project_id = ${projectId} ${environmentScope} ${releaseScope}`
   const inIds = sql.join(
     ids.map((id) => sql`${id}`),
     sql`, `,
   )
   const userIdentity = sql`coalesce(payload->'user'->>'id', payload->'user'->>'username', payload->'user'->>'email', payload->'user'->>'ip_address')`
-  const bucketExpr = sql`floor((extract(epoch from "timestamp") - ${startSeconds}) / ${bucket.seconds})::int`
+  const bucketExpr =
+    sql<number>`floor((extract(epoch from "timestamp") - ${startSeconds}) / ${bucket.seconds})::int`.as(
+      "trend_bucket",
+    )
   const trendRows = yield* db
     .select({
       issueId: sql<string>`issue_id`,
-      bucket: sql<string>`${bucketExpr}`,
+      bucket: bucketExpr,
       events: sql<number>`count(*)::int`,
     })
     .from(sql`events`)
     .where(
-      sql`project_id = ${projectId} and issue_id in (${inIds}) and "timestamp" >= ${start} and "timestamp" < ${end} ${environmentScope}`,
+      sql`${scope} and issue_id in (${inIds}) and "timestamp" >= ${start} and "timestamp" < ${end}`,
     )
-    .groupBy(sql`issue_id`, bucketExpr)
+    .groupBy(sql`issue_id`, sql`trend_bucket`)
   const userRows = yield* db
     .select({
       issueId: sql<string>`issue_id`,
@@ -106,7 +117,7 @@ export const issueStats = Effect.fn("issues.stats")(function* (
       periodUsers: sql<number>`count(distinct ${userIdentity}) filter (where "timestamp" >= ${periodStart} and "timestamp" < ${end})::int`,
     })
     .from(sql`events`)
-    .where(sql`project_id = ${projectId} and issue_id in (${inIds}) ${environmentScope}`)
+    .where(sql`${scope} and issue_id in (${inIds})`)
     .groupBy(sql`issue_id`)
   const stats = new Map<
     string,
@@ -133,7 +144,7 @@ export const issueStats = Effect.fn("issues.stats")(function* (
   )
   for (const row of trendRows) {
     const entry = stats.get(row.issueId)
-    const index = Number(row.bucket)
+    const index = row.bucket
     if (entry !== undefined && index >= 0 && index < bucket.count) {
       entry.trend[index] = row.events
     }

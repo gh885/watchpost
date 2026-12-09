@@ -8,7 +8,9 @@ import {
   deleteSavedView,
   getIssue,
   getIssueTagValues,
+  listIssueActivity,
   listIssues,
+  selectIssueEvent,
   listSavedViews,
   setIssueAssignee,
   setIssuePriority,
@@ -33,6 +35,8 @@ const issuesHandlers = HttpApiBuilder.group(api, "issues", (handlers) =>
   handlers
     .handle("listIssues", listIssues)
     .handle("getIssueTagValues", getIssueTagValues)
+    .handle("listIssueActivity", listIssueActivity)
+    .handle("selectIssueEvent", selectIssueEvent)
     .handle("listSavedViews", listSavedViews)
     .handle("createSavedView", createSavedView)
     .handle("updateSavedView", updateSavedView)
