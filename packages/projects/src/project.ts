@@ -4,6 +4,8 @@ import {
   type OrganizationId,
   ProjectIdSchema,
   type ProjectId,
+  type ProjectProfile,
+  ProjectProfileSchema,
   SlugSchema,
   TeamIdSchema,
 } from "./model.ts"
@@ -29,12 +31,16 @@ export const ProjectDescriptorSchema = Schema.Struct({
 export type ProjectDescriptor = typeof ProjectDescriptorSchema.Type
 
 export const ProjectSummarySchema = Schema.Struct({
-  ...ProjectDescriptorSchema.fields,
-  slug: SlugSchema,
-  platform: Schema.OptionFromNullOr(Schema.String),
+  ...ProjectProfileSchema.fields,
+  teamIds: Schema.Array(TeamIdSchema),
 })
 
 export type ProjectSummary = typeof ProjectSummarySchema.Type
+
+export const profileOf = (summary: ProjectSummary): ProjectProfile => {
+  const { teamIds: _teamIds, ...profile } = summary
+  return profile
+}
 
 export class ProjectError extends Schema.TaggedError<
   ProjectError,

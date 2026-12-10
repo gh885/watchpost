@@ -1,13 +1,10 @@
-import { OrganizationIdSchema, ProjectIdSchema, SlugSchema } from "@watchpost/projects/model"
+import { OrganizationIdSchema, ProjectProfileSchema } from "@watchpost/projects/model"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 import { CorruptData, Forbidden, NotFound, ServiceUnavailable, Unauthenticated } from "./problem.ts"
 
 const ProjectSchema = Schema.Struct({
-  projectId: ProjectIdSchema,
-  organizationId: OrganizationIdSchema,
-  slug: SlugSchema,
-  platform: Schema.OptionFromNullOr(Schema.String),
+  ...ProjectProfileSchema.fields,
   canWrite: Schema.Boolean,
 })
 

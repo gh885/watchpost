@@ -20,3 +20,12 @@ export const SlugSchema = Schema.String.check(
 )
 
 export type Slug = typeof SlugSchema.Type
+
+export const ProjectProfileSchema = Schema.Struct({
+  projectId: ProjectIdSchema,
+  organizationId: OrganizationIdSchema,
+  slug: SlugSchema,
+  platform: Schema.OptionFromNullOr(Schema.String),
+})
+
+export type ProjectProfile = typeof ProjectProfileSchema.Type

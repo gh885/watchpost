@@ -1,6 +1,7 @@
 import { Db } from "@watchpost/postgres"
 import { and, eq, inArray } from "drizzle-orm"
 import { Effect, Layer, Option, Schema } from "effect"
+import { type TeamId, TeamIdSchema } from "@watchpost/projects/model"
 import { OrgRoleSchema } from "../identity.ts"
 import { MembershipError, MembershipStore } from "../membership.ts"
 import { organizationMembers, teamMembers } from "./schema.ts"
@@ -35,15 +36,17 @@ export const membershipStore = Layer.effect(
         const role = yield* decodeRole(row.role)
         return Option.some(role)
       }),
-      inTeams: Effect.fn("MembershipStore.inTeams")(function* (userId, teamIds) {
-        if (teamIds.length === 0) return false
+      teams: Effect.fn("MembershipStore.teams")(function* (userId, teamIds) {
+        if (teamIds.length === 0) return new Set<TeamId>()
         const rows = yield* db
           .select({ teamId: teamMembers.teamId })
           .from(teamMembers)
           .where(and(eq(teamMembers.userId, userId), inArray(teamMembers.teamId, [...teamIds])))
-          .limit(1)
           .pipe(Effect.mapError(unavailable))
-        return rows.length > 0
+        const memberTeams = yield* Schema.decodeEffect(Schema.Array(TeamIdSchema))(
+          rows.map((row) => row.teamId),
+        ).pipe(Effect.mapError((cause) => new MembershipError({ code: "Corrupt", cause })))
+        return new Set(memberTeams)
       }),
     })
   }),

@@ -68,6 +68,11 @@ export const issues = snakeCase.table(
       table.lastSeen.desc(),
       table.id.desc(),
     ),
+    index("issues_project_first_seen_idx").on(
+      table.projectId,
+      table.firstSeen.desc(),
+      table.id.desc(),
+    ),
     index("issues_project_status_last_seen_idx").on(
       table.projectId,
       table.status,

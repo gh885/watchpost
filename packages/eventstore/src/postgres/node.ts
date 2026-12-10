@@ -21,7 +21,10 @@ const encode = (raw: RawEvent) =>
   )
 
 const decode = (data: Buffer): Effect.Effect<RawEvent, StoreError> =>
-  decodeNode(inflateSync(data).toString("utf8")).pipe(Effect.mapError(corrupt))
+  Effect.try({
+    try: () => inflateSync(data).toString("utf8"),
+    catch: corrupt,
+  }).pipe(Effect.flatMap((text) => decodeNode(text).pipe(Effect.mapError(corrupt))))
 
 export const putNode = Effect.fn("eventstore.putNode")(function* (
   db: Queryable,
@@ -80,10 +83,9 @@ export const pruneNodes = Effect.fn("eventstore.pruneNodes")(function* (
   db: Queryable,
   before: Date,
 ) {
-  const removed = yield* db
+  const result = yield* db
     .delete(eventNodes)
     .where(lt(eventNodes.timestamp, before))
-    .returning({ eventId: eventNodes.eventId })
     .pipe(Effect.mapError(unavailable))
-  return removed.length
+  return result.rowCount ?? 0
 })
