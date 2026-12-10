@@ -25,6 +25,9 @@ export const FailureSchema = Schema.Struct({
 
 export type Failure = typeof FailureSchema.Type
 
+export const failureCodeSchema = <const Codes extends readonly FailureCode[]>(codes: Codes) =>
+  Schema.Literals(codes)
+
 export const FAILURE_FIELDS = {
   code: FailureCodeSchema,
   context: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)),

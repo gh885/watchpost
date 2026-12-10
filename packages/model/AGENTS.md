@@ -4,6 +4,6 @@
 
 实体 ID 归所属领域：`EventId` 在 events/interfaces，`IssueId` 在 issues/model，项目/组织/团队 ID 与 slug 在 projects/model。这里只保留游标用的 `RowId`。
 
-失败码是跨包唯一词汇表：新增只在 `failure.ts` 加；包内子集必须用 `satisfies readonly FailureCode[]` 绑定主表，不新增局部词汇。transience 与重试退避属于消费方（worker），不在这里。
+失败码是跨包唯一词汇表：新增只在 `failure.ts` 加；包内子集用 `failureCodeSchema([...])` 定义，由泛型约束绑定主表，不新增局部词汇。transience 与重试退避属于消费方（worker），不在这里。
 
 `Duplicate` 是处理结果，用独立错误类型表达，不进失败码。

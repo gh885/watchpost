@@ -8,7 +8,6 @@ import {
   type EventId,
 } from "@watchpost/events/interfaces"
 
-import { type IssueId } from "../model.ts"
 import { type ProjectId } from "@watchpost/projects/model"
 import { sql } from "drizzle-orm"
 import { Effect, Option, Schema, SchemaGetter } from "effect"
@@ -25,19 +24,20 @@ import {
 } from "drizzle-orm/pg-core"
 import {
   type Issue,
-  IssueError,
+  type IssueId,
   IssuePrioritySchema,
   type IssuePriority,
   ISSUE_PRIORITY_VALUES,
   ISSUE_SORT_VALUES,
-  IssueSchema,
   type IssueStatus,
   ISSUE_STATUS_VALUES,
   ISSUE_TREND_VALUES,
+  IssueSchema,
   ISSUE_VIEW_STATUS_VALUES,
   ISSUE_VIEW_VALUES,
   IssueStatusSchema,
-} from "../issue-store.ts"
+} from "../model.ts"
+import { IssueError } from "../issue-store.ts"
 
 export const issues = pgTable(
   "issues",

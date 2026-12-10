@@ -5,6 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./model": "./src/model.ts",
     "./projection": "./src/eventstore.ts"
   },
   "scripts": {

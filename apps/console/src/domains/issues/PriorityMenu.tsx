@@ -16,6 +16,7 @@ import {
   TooltipTrigger,
   TooltipContent,
 } from "@/index.ts"
+import type { IssuePriority } from "#/shared/api/client.ts"
 
 export function PriorityMenu({
   priority,
@@ -24,10 +25,10 @@ export function PriorityMenu({
   batch = false,
   size = "sm",
 }: {
-  readonly priority: "high" | "medium" | "low" | undefined
+  readonly priority: IssuePriority | undefined
   readonly batch?: boolean
   readonly disabled: boolean
-  readonly onChange: (value: "high" | "medium" | "low") => void
+  readonly onChange: (value: IssuePriority) => void
   readonly size?: "sm" | "default"
 }) {
   const { t } = useTranslation("issues")

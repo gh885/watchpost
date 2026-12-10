@@ -1,4 +1,4 @@
-import { FAILURE_FIELDS, type FailureCode } from "@watchpost/model"
+import { FAILURE_FIELDS, failureCodeSchema } from "@watchpost/model"
 import {
   OrganizationIdSchema,
   type OrganizationId,
@@ -36,21 +36,12 @@ export const ProjectSummarySchema = Schema.Struct({
 
 export type ProjectSummary = typeof ProjectSummarySchema.Type
 
-const PROJECT_FAILURE_CODES = [
-  "Denied",
-  "NotFound",
-  "Unavailable",
-  "Corrupt",
-] as const satisfies readonly FailureCode[]
-
-const ProjectFailureCodeSchema = Schema.Literals(PROJECT_FAILURE_CODES)
-
 export class ProjectError extends Schema.TaggedError<
   ProjectError,
   { readonly brand: unique symbol }
 >()("ProjectError", {
   ...FAILURE_FIELDS,
-  code: ProjectFailureCodeSchema,
+  code: failureCodeSchema(["Denied", "NotFound", "Unavailable", "Corrupt"]),
   cause: Schema.Defect(),
 }) {}
 

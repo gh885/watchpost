@@ -14,6 +14,7 @@ import {
   TooltipTrigger,
   toast,
 } from "@/index.ts"
+import type { IssuePriority, IssueStatus } from "#/shared/api/client.ts"
 import { PriorityMenu } from "./PriorityMenu.tsx"
 
 export function IssueBatchActions({
@@ -30,8 +31,8 @@ export function IssueBatchActions({
   readonly selected: readonly string[]
   readonly projectId: string
   readonly projectSlug: string
-  readonly onStatus: (status: "resolved" | "ignored" | "unresolved") => void
-  readonly onPriority: (priority: "high" | "medium" | "low") => void
+  readonly onStatus: (status: IssueStatus) => void
+  readonly onPriority: (priority: IssuePriority) => void
   readonly onClear: () => void
   readonly onMarkRead: () => void
 }) {

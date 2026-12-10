@@ -1,18 +1,16 @@
-import type { IssueId } from "../model.ts"
+import {
+  type IssueId,
+  type IssuePriority,
+  type IssueStatus,
+  type SavedIssueView,
+  type SavedIssueViewInput,
+} from "../model.ts"
 import type { ProjectId } from "@watchpost/projects/model"
 import type { Queryable } from "@watchpost/postgres"
 import type { Cursor } from "@watchpost/model"
 import { and, asc, desc, eq, isNotNull, sql } from "drizzle-orm"
 import { DateTime, Effect, Option } from "effect"
-import {
-  IssueError,
-  type IssueDetailOptions,
-  type IssuePriority,
-  type IssueStatus,
-  type RecordInput,
-  type SavedIssueView,
-  type SavedIssueViewInput,
-} from "../issue-store.ts"
+import { IssueError, type IssueDetailOptions, type RecordInput } from "../issue-store.ts"
 import { DEFAULT_SEARCH_WINDOW_SECONDS, issueStats, toSeconds } from "./list-metrics.ts"
 import { decodeIssue, groupHashes, issueActivities, issues, savedIssueViews } from "./schema.ts"
 

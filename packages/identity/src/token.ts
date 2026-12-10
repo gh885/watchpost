@@ -1,5 +1,5 @@
 import { AuthScopeSchema } from "./scope.ts"
-import { FAILURE_FIELDS, type FailureCode } from "@watchpost/model"
+import { FAILURE_FIELDS, failureCodeSchema } from "@watchpost/model"
 import { ProjectIdSchema } from "@watchpost/projects/model"
 import { Context, type Effect, Schema } from "effect"
 
@@ -19,19 +19,11 @@ export const TokenAccessSchema = Schema.Struct({
 
 export type TokenAccess = typeof TokenAccessSchema.Type
 
-const TOKEN_FAILURE_CODES = [
-  "Unauthenticated",
-  "Unavailable",
-  "Corrupt",
-] as const satisfies readonly FailureCode[]
-
-const TokenFailureCodeSchema = Schema.Literals(TOKEN_FAILURE_CODES)
-
 export class TokenError extends Schema.TaggedError<TokenError, { readonly brand: unique symbol }>()(
   "TokenError",
   {
     ...FAILURE_FIELDS,
-    code: TokenFailureCodeSchema,
+    code: failureCodeSchema(["Unauthenticated", "Unavailable", "Corrupt"]),
     cause: Schema.Defect(),
   },
 ) {}

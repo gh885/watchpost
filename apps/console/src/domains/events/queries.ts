@@ -1,5 +1,11 @@
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query"
-import { EventIdSchema, IssueIdSchema, ProjectIdSchema, type Cursor } from "@watchpost/contract"
+import {
+  EventIdSchema,
+  IssueIdSchema,
+  ProjectIdSchema,
+  type Cursor,
+  type ListEventsArgs,
+} from "@watchpost/contract"
 
 import { Option, Schema } from "effect"
 import { request } from "#/shared/api/client.ts"
@@ -9,13 +15,7 @@ const decodeProjectId = Schema.decodeUnknownSync(ProjectIdSchema)
 const decodeEventId = Schema.decodeUnknownSync(EventIdSchema)
 const decodeIssueId = Schema.decodeUnknownSync(IssueIdSchema)
 
-export type EventFilters = {
-  readonly issueId?: string
-  readonly environment?: string
-  readonly release?: string
-  readonly start?: number
-  readonly end?: number
-}
+export type EventFilters = Omit<ListEventsArgs["query"], "cursor" | "limit">
 
 export function eventsQueryOptions(
   userId: Option.Option<string>,

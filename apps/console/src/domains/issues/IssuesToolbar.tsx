@@ -2,6 +2,7 @@ import { useCallback, useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { Button, ButtonGroup, SearchBar, toast } from "@/index.ts"
+import { LEVEL_VALUES } from "@watchpost/contract"
 
 import type { OrganizationMember } from "#/domains/organizations/queries.ts"
 import { request, type Project } from "#/shared/api/client.ts"
@@ -139,7 +140,7 @@ export function IssuesToolbar({
         {
           key: "level",
           description: t("search.keyLevel"),
-          values: ["fatal", "error", "warning", "info", "debug"].map((value) => ({ value })),
+          values: LEVEL_VALUES.map((value) => ({ value })),
         },
       ],
     },

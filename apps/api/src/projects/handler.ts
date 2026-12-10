@@ -1,15 +1,11 @@
-import { asProblems, Forbidden, type OrganizationId, Unauthenticated } from "@watchpost/contract"
+import { asProblems, Forbidden, type ListProjectsArgs, Unauthenticated } from "@watchpost/contract"
 import { Identity, MembershipStore, orgRoles } from "@watchpost/identity"
 
 import { ProjectStore } from "@watchpost/projects"
 import { Effect, Option } from "effect"
 import { HttpServerRequest } from "effect/http"
 
-export const listProjects = Effect.fn("api.listProjects")(function* ({
-  query,
-}: {
-  readonly query: { readonly organizationId: OrganizationId }
-}) {
+export const listProjects = Effect.fn("api.listProjects")(function* ({ query }: ListProjectsArgs) {
   const request = yield* HttpServerRequest.HttpServerRequest
   const identity = yield* Identity
   const memberships = yield* MembershipStore

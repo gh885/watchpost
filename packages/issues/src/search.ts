@@ -7,7 +7,7 @@ import {
   ISSUE_STATUS_VALUES,
   type IssuePriority,
   type IssueStatus,
-} from "./issue-store.ts"
+} from "./model.ts"
 
 export interface ParsedIssueSearch {
   readonly texts: readonly string[]

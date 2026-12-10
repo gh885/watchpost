@@ -673,6 +673,9 @@ importers:
       '@watchpost/events':
         specifier: workspace:*
         version: link:../events
+      '@watchpost/eventstore':
+        specifier: workspace:*
+        version: link:../eventstore
       '@watchpost/identity':
         specifier: workspace:*
         version: link:../identity
