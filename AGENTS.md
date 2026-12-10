@@ -9,7 +9,8 @@
 - 提交前检查涉及的文档，过时内容直接删除或改写，不叠加。
 - GitHub Flow：从 `main` 开短期分支，检查通过后提 PR，评审后合并。
 - 拉取远程改动后用 `vp install`，开 PR 前跑 `vp run ready`，本地开发用 `vp run dev`。
-- 本地库用仓库的 `compose.yaml` 与 `.env`，不连机器上的共享实例；`vp run` 不透传环境变量，入口自己读 `.env`。
+- 本地库用仓库的 `compose.yaml` 与 `.env`，不连机器上的共享实例。Docker 在 WSL 中运行，从 Windows 终端在仓库根目录用 `wsl.exe -- docker compose ps` 查看服务。
+- `vp run` 不透传环境变量，入口自己读 `.env`。
 
 ## 代码规范
 

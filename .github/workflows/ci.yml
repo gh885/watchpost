@@ -24,4 +24,6 @@ jobs:
           node-version: 22.18.0
           cache: pnpm
       - run: pnpm install --frozen-lockfile
+      - name: Check Drizzle migrations
+        run: pnpm run db:check
       - run: pnpm exec vp run ready

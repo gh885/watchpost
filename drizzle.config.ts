@@ -4,6 +4,9 @@ import { join } from "node:path"
 
 loadEnvFile(join(import.meta.dirname, ".env"))
 
+const hasDatabaseUrl =
+  (process.env.DATABASE_URL_FILE ?? "") !== "" || (process.env.DATABASE_URL ?? "") !== ""
+
 export default defineConfig({
   dialect: "postgresql",
   schema: [
@@ -16,5 +19,5 @@ export default defineConfig({
   ],
   out: "./drizzle",
   migrations: { table: "__drizzle_migrations" },
-  dbCredentials: { url: secretValue("DATABASE_URL") },
+  ...(hasDatabaseUrl ? { dbCredentials: { url: secretValue("DATABASE_URL") } } : {}),
 })
