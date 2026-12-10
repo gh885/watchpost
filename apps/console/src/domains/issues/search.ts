@@ -1,7 +1,17 @@
-import { Option } from "effect"
+import {
+  EventIdSchema,
+  IssueRangeSchema,
+  IssueSortSchema,
+  IssueTrendRangeSchema,
+  IssueViewStatusSchema,
+  type IssueRange,
+  type IssueSort,
+  type IssueTrendRange,
+  type IssueViewStatus,
+} from "@watchpost/contract"
+import { Option, Schema } from "effect"
 import { parseProjectId } from "#/domains/projects/search.ts"
 
-const ISSUE_STATUSES = ["unresolved", "resolved", "ignored", "all"] as const
 const ISSUE_FEED_VIEWS = [
   "feed",
   "errors",
@@ -12,19 +22,17 @@ const ISSUE_FEED_VIEWS = [
   "recent",
   "views",
 ] as const
-const ISSUE_SORTS = ["events", "lastSeen", "age", "trends", "users"] as const
 
-type IssueStatus = (typeof ISSUE_STATUSES)[number]
 export type IssueFeedView = (typeof ISSUE_FEED_VIEWS)[number]
 
 export type IssuesSearch = {
   readonly projectId?: string
-  readonly status?: IssueStatus
+  readonly status?: IssueViewStatus
   readonly view?: IssueFeedView
   readonly query?: string
-  readonly range?: string
-  readonly sort?: (typeof ISSUE_SORTS)[number]
-  readonly trend?: "24h" | "14d" | "auto"
+  readonly range?: IssueRange
+  readonly sort?: IssueSort
+  readonly trend?: IssueTrendRange
   readonly environment?: string
   readonly start?: number
   readonly end?: number
@@ -37,7 +45,7 @@ export type IssuesSearchPatch = {
 export type IssueDetailSearch = {
   readonly projectId?: string
   readonly environment?: string
-  readonly range?: string
+  readonly range?: IssueRange
   readonly start?: number
   readonly end?: number
   readonly eventId?: string
@@ -47,18 +55,14 @@ export type IssueDetailSearchPatch = {
   readonly [K in keyof IssueDetailSearch]?: IssueDetailSearch[K] | undefined
 }
 
-const RANGE_PATTERN = /^[1-9]\d{0,2}[hdw]$/u
-const EVENT_ID_PATTERN = /^[0-9a-f]{32}$/u
+const parseStatus = Schema.decodeUnknownOption(IssueViewStatusSchema)
+const parseSort = Schema.decodeUnknownOption(IssueSortSchema)
+const parseTrend = Schema.decodeUnknownOption(IssueTrendRangeSchema)
+const parseRange = Schema.decodeUnknownOption(IssueRangeSchema)
+const parseEventId = Schema.decodeUnknownOption(EventIdSchema)
 
-function parseRange(value: unknown): string | undefined {
-  return typeof value === "string" && (value === "custom" || RANGE_PATTERN.test(value))
-    ? value
-    : undefined
-}
-
-function parseEnvironment(value: unknown): string | undefined {
-  return typeof value === "string" && value !== "" ? value : undefined
-}
+const parseEnvironment = (value: unknown): string | undefined =>
+  typeof value === "string" && value !== "" ? value : undefined
 
 function parseTimestamp(value: unknown): Option.Option<number> {
   const time =
@@ -71,11 +75,11 @@ function parseTimestamp(value: unknown): Option.Option<number> {
 }
 
 function parseCustomWindow(
-  range: string | undefined,
+  range: Option.Option<IssueRange>,
   start: unknown,
   end: unknown,
 ): Option.Option<{ readonly start: number; readonly end: number }> {
-  if (range !== "custom") return Option.none()
+  if (Option.getOrUndefined(range) !== "custom") return Option.none()
   return Option.flatMap(parseTimestamp(start), (started) =>
     Option.flatMap(parseTimestamp(end), (ended) =>
       started < ended ? Option.some({ start: started, end: ended }) : Option.none(),
@@ -85,25 +89,22 @@ function parseCustomWindow(
 
 export function parseIssuesSearch(search: Record<string, unknown>): IssuesSearch {
   const projectId = parseProjectId(search.projectId)
-  const status = ISSUE_STATUSES.find((value) => value === search.status)
+  const status = parseStatus(search.status)
   const view = ISSUE_FEED_VIEWS.find((value) => value === search.view)
   const range = parseRange(search.range)
-  const sort = ISSUE_SORTS.find((value) => value === search.sort)
-  const trend =
-    search.trend === "24h" || search.trend === "14d" || search.trend === "auto"
-      ? search.trend
-      : undefined
+  const sort = parseSort(search.sort)
+  const trend = parseTrend(search.trend)
   const environment = parseEnvironment(search.environment)
   const query = typeof search.query === "string" ? search.query : undefined
   const customWindow = parseCustomWindow(range, search.start, search.end)
   const result: { -readonly [K in keyof IssuesSearch]?: IssuesSearch[K] } = {}
   if (projectId !== undefined) result.projectId = projectId
-  if (status !== undefined) result.status = status
+  if (Option.isSome(status)) result.status = status.value
   if (view !== undefined) result.view = view
   if (query !== undefined) result.query = query
-  if (range !== undefined) result.range = range
-  if (sort !== undefined) result.sort = sort
-  if (trend !== undefined) result.trend = trend
+  if (Option.isSome(range)) result.range = range.value
+  if (Option.isSome(sort)) result.sort = sort.value
+  if (Option.isSome(trend)) result.trend = trend.value
   if (environment !== undefined) result.environment = environment
   if (Option.isSome(customWindow)) {
     result.start = customWindow.value.start
@@ -117,15 +118,12 @@ export function parseIssueDetailSearch(search: Record<string, unknown>): IssueDe
   const environment = parseEnvironment(search.environment)
   const range = parseRange(search.range)
   const customWindow = parseCustomWindow(range, search.start, search.end)
-  const eventId =
-    typeof search.eventId === "string" && EVENT_ID_PATTERN.test(search.eventId)
-      ? search.eventId
-      : undefined
+  const eventId = parseEventId(search.eventId)
   const result: { -readonly [K in keyof IssueDetailSearch]?: IssueDetailSearch[K] } = {}
   if (projectId !== undefined) result.projectId = projectId
   if (environment !== undefined) result.environment = environment
-  if (range !== undefined) result.range = range
-  if (eventId !== undefined) result.eventId = eventId
+  if (Option.isSome(range)) result.range = range.value
+  if (Option.isSome(eventId)) result.eventId = eventId.value
   if (Option.isSome(customWindow)) {
     result.start = customWindow.value.start
     result.end = customWindow.value.end

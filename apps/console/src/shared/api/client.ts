@@ -11,18 +11,17 @@ const client = Effect.runSync(
 )
 
 type ApiClient = typeof client
-export type Issue = Effect.Success<ReturnType<typeof client.issues.getIssue<"decoded-only">>>
-export type IssueStatus = Issue["status"]
-export type EventSummary = Effect.Success<
-  ReturnType<typeof client.events.listEvents<"decoded-only">>
->["events"][number]
-export type StoredEvent = Effect.Success<ReturnType<typeof client.events.getEvent<"decoded-only">>>
-export type Project = Effect.Success<
-  ReturnType<typeof client.projects.listProjects<"decoded-only">>
->["projects"][number]
-export type SavedIssueView = Effect.Success<
-  ReturnType<typeof client.issues.listSavedViews<"decoded-only">>
->["views"][number]
+
+export type {
+  EventSummary,
+  Issue,
+  IssuePriority,
+  IssueStatus,
+  IssueTrendRange,
+  Project,
+  SavedIssueView,
+  StoredEvent,
+} from "@watchpost/contract"
 
 export function request<A, E>(
   operation: (api: ApiClient) => Effect.Effect<A, E>,

@@ -3,6 +3,7 @@ import { EventManager } from "worker/event-manager"
 import {
   EventSchema,
   type Event,
+  type Level,
   type ProjectEvent,
   type RawEvent,
 } from "@watchpost/events/interfaces"
@@ -19,7 +20,7 @@ type ErrorTemplate = {
   readonly value: string
   readonly filename: string
   readonly fn: string
-  readonly level?: "error" | "warning" | "fatal"
+  readonly level?: Extract<Level, "error" | "warning" | "fatal">
 }
 
 const WEB_TEMPLATES: readonly ErrorTemplate[] = [

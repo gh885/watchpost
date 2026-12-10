@@ -1,6 +1,7 @@
 import { type OrganizationId, type ProjectId, type TeamId } from "./model.ts"
 import { Database, Db } from "@watchpost/postgres"
 import { Effect, Schema } from "effect"
+import { failureCodeSchema } from "@watchpost/model"
 import { SecureRandom } from "effect/crypto"
 import type { ProjectSlug } from "./project.ts"
 import { projectKeys, projects, projectTeams } from "./postgres/schema.ts"
@@ -17,7 +18,7 @@ export class ProvisionError extends Schema.TaggedError<
   ProvisionError,
   { readonly brand: unique symbol }
 >()("ProvisionError", {
-  code: Schema.Literals(["Invalid", "Unavailable"]),
+  code: failureCodeSchema(["Invalid", "Unavailable"]),
   cause: Schema.Defect(),
 }) {}
 

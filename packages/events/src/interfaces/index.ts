@@ -19,6 +19,8 @@ export {
   MechanismSchema,
   StacktraceSchema,
 } from "./exception.ts"
+export type { GroupingSource } from "./grouping.ts"
+export { GROUPING_SOURCE_VALUES, GROUPING_STRATEGY, GroupingSourceSchema } from "./grouping.ts"
 export type { Location } from "./location.ts"
 export { LocationSchema } from "./location.ts"
 export type { Message } from "./message.ts"

@@ -13,7 +13,6 @@ import { and, asc, desc, eq, gte, lt, sql } from "drizzle-orm"
 import { DateTime, Effect, Option, Schema } from "effect"
 import {
   DuplicateEvent,
-  EventSummarySchema,
   StoreError,
   type EventMetadata,
   type StoredEvent,
@@ -21,6 +20,7 @@ import {
   type IssueEventSelection,
   type ListOptions,
 } from "../eventstore.ts"
+import { EventSummarySchema } from "../model.ts"
 import { getNode, putNode } from "./node.ts"
 import { events } from "./schema.ts"
 

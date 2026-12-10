@@ -1,3 +1,4 @@
+import { failureCodeSchema } from "@watchpost/model"
 import { type ProjectId, type Slug } from "@watchpost/projects/model"
 import { Database, Db } from "@watchpost/postgres"
 import { eq } from "drizzle-orm"
@@ -10,7 +11,7 @@ export class ProvisionTokenError extends Schema.TaggedError<
   ProvisionTokenError,
   { readonly brand: unique symbol }
 >()("ProvisionTokenError", {
-  code: Schema.Literals(["Invalid", "NotFound", "Unavailable"]),
+  code: failureCodeSchema(["Invalid", "NotFound", "Unavailable"]),
   cause: Schema.Defect(),
 }) {}
 

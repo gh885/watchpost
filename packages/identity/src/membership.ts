@@ -1,21 +1,14 @@
-import { FAILURE_FIELDS, type FailureCode } from "@watchpost/model"
+import { FAILURE_FIELDS, failureCodeSchema } from "@watchpost/model"
 import { type OrganizationId, type TeamId } from "@watchpost/projects/model"
 import { Context, type Effect, type Option, Schema } from "effect"
 import type { OrgRole } from "./identity.ts"
-
-const MEMBERSHIP_FAILURE_CODES = [
-  "Unavailable",
-  "Corrupt",
-] as const satisfies readonly FailureCode[]
-
-const MembershipFailureCodeSchema = Schema.Literals(MEMBERSHIP_FAILURE_CODES)
 
 export class MembershipError extends Schema.TaggedError<
   MembershipError,
   { readonly brand: unique symbol }
 >()("MembershipError", {
   ...FAILURE_FIELDS,
-  code: MembershipFailureCodeSchema,
+  code: failureCodeSchema(["Unavailable", "Corrupt"]),
   cause: Schema.Defect(),
 }) {}
 

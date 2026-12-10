@@ -1,73 +1,23 @@
 import { CursorSchema } from "@watchpost/model"
-import { eventFilterFields, StoredEventSchema, validEventRange } from "./events.ts"
-import { IssueIdSchema } from "@watchpost/issues/model"
+import { StoredEventSchema } from "@watchpost/eventstore/model"
+import {
+  IssueIdSchema,
+  IssuePrioritySchema,
+  IssueSchema,
+  IssueSortSchema,
+  IssueStatusSchema,
+  IssueTrendRangeSchema,
+  SavedIssueViewInputSchema,
+  SavedIssueViewSchema,
+} from "@watchpost/issues/model"
 import { ProjectIdSchema } from "@watchpost/projects/model"
 import { Schema } from "effect"
-import {
-  EventIdSchema,
-  LevelSchema,
-  LocationSchema,
-  TimestampSchema,
-} from "@watchpost/events/interfaces"
+import { EventIdSchema, LevelSchema, TimestampSchema } from "@watchpost/events/interfaces"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 import { Authorization } from "./authorization.ts"
+import { eventFilterFields, validEventRange } from "./events.ts"
 import { PAGE_LIMIT_MAX } from "./pagination.ts"
 import { CorruptData, NotFound, ServiceUnavailable } from "./problem.ts"
-
-const ISSUE_STATUS_VALUES = ["unresolved", "resolved", "ignored"] as const
-const ISSUE_PRIORITY_VALUES = ["high", "medium", "low"] as const
-const ISSUE_SORT_VALUES = ["events", "lastSeen", "age", "trends", "users"] as const
-const ISSUE_TREND_VALUES = ["24h", "14d", "auto"] as const
-const ISSUE_VIEW_VALUES = ["feed", "errors", "warnings"] as const
-const ISSUE_VIEW_STATUS_VALUES = [...ISSUE_STATUS_VALUES, "all"] as const
-const ISSUE_RANGE_VALUES = ["1h", "24h", "7d", "14d", "30d", "custom"] as const
-
-const IssueStatusSchema = Schema.Literals(ISSUE_STATUS_VALUES)
-const IssuePrioritySchema = Schema.Literals(ISSUE_PRIORITY_VALUES)
-const IssueSortSchema = Schema.Literals(ISSUE_SORT_VALUES)
-const IssueTrendRangeSchema = Schema.Literals(ISSUE_TREND_VALUES)
-const IssueRangeSchema = Schema.Union([
-  Schema.Literals(ISSUE_RANGE_VALUES),
-  Schema.String.check(Schema.isPattern(/^[1-9]\d{0,2}[hdw]$/)),
-])
-const SavedIssueViewInputSchema = Schema.Struct({
-  name: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(120), Schema.isTrimmed()),
-  query: Schema.String,
-  sort: Schema.OptionFromNullOr(IssueSortSchema),
-  range: Schema.OptionFromNullOr(IssueRangeSchema),
-  environment: Schema.OptionFromNullOr(Schema.String),
-  status: Schema.OptionFromNullOr(Schema.Literals(ISSUE_VIEW_STATUS_VALUES)),
-  view: Schema.OptionFromNullOr(Schema.Literals(ISSUE_VIEW_VALUES)),
-  trend: Schema.OptionFromNullOr(IssueTrendRangeSchema),
-  start: Schema.OptionFromNullOr(Schema.Int),
-  end: Schema.OptionFromNullOr(Schema.Int),
-})
-export const IssueSchema = Schema.Struct({
-  id: IssueIdSchema,
-  project_id: ProjectIdSchema,
-  type: Schema.Literals(["error", "transaction", "generic"]),
-  title: Schema.String,
-  location: Schema.OptionFromNullOr(LocationSchema),
-  level: Schema.OptionFromNullOr(LevelSchema),
-  status: IssueStatusSchema,
-  priority: IssuePrioritySchema,
-  assignee_id: Schema.OptionFromNullOr(Schema.String),
-  count: Schema.Int,
-  user_count: Schema.OptionFromNullOr(Schema.Int),
-  period_count: Schema.OptionFromNullOr(Schema.Int),
-  period_user_count: Schema.OptionFromNullOr(Schema.Int),
-  trend: Schema.OptionFromNullOr(Schema.Array(Schema.Int)),
-  trend_start: Schema.OptionFromNullOr(Schema.Finite),
-  trend_interval: Schema.OptionFromNullOr(Schema.Finite),
-  first_seen: Schema.Finite,
-  last_seen: Schema.Finite,
-})
-export const SavedIssueViewSchema = Schema.Struct({
-  ...SavedIssueViewInputSchema.fields,
-  id: Schema.String.check(Schema.isUUID()),
-  project_id: ProjectIdSchema,
-  owner_id: Schema.String,
-})
 
 const collectionParams = Schema.Struct({ projectId: ProjectIdSchema })
 const issueParams = Schema.Struct({ projectId: ProjectIdSchema, issueId: IssueIdSchema })
@@ -75,6 +25,7 @@ const viewParams = Schema.Struct({
   projectId: ProjectIdSchema,
   viewId: Schema.String.check(Schema.isUUID()),
 })
+const limit = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: PAGE_LIMIT_MAX }))
 const listQuery = Schema.Struct({
   status: Schema.optionalKey(IssueStatusSchema),
   search: Schema.optionalKey(Schema.String),
@@ -86,9 +37,7 @@ const listQuery = Schema.Struct({
   start: Schema.optionalKey(TimestampSchema),
   end: Schema.optionalKey(TimestampSchema),
   cursor: Schema.optionalKey(CursorSchema),
-  limit: Schema.optionalKey(
-    Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: PAGE_LIMIT_MAX })),
-  ),
+  limit: Schema.optionalKey(limit),
 })
 const statusPayload = Schema.Struct({ status: IssueStatusSchema })
 const priorityPayload = Schema.Struct({ priority: IssuePrioritySchema })
@@ -98,16 +47,35 @@ const tagValuesQuery = Schema.Struct({
   search: Schema.optionalKey(Schema.String),
   limit: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 50 }))),
 })
+const issueDetailQuery = Schema.Struct({
+  ...eventFilterFields,
+  trend: Schema.optionalKey(IssueTrendRangeSchema),
+}).check(validEventRange)
+const eventSelectionQuery = Schema.Struct({
+  ...eventFilterFields,
+  eventId: Schema.optionalKey(EventIdSchema),
+}).check(validEventRange)
+const activityQuery = Schema.Struct({
+  cursor: Schema.optionalKey(CursorSchema),
+  limit: Schema.optionalKey(limit),
+})
+const eventEdgeSchema = Schema.Struct({
+  eventId: EventIdSchema,
+  release: Schema.OptionFromNullOr(Schema.String),
+  timestamp: TimestampSchema,
+})
+const activitySchema = Schema.Struct({
+  id: Schema.String.check(Schema.isUUID()),
+  actorId: Schema.String,
+  previousStatus: IssueStatusSchema,
+  status: IssueStatusSchema,
+  timestamp: TimestampSchema,
+})
 
 export type ListIssuesArgs = {
   readonly params: typeof collectionParams.Type
   readonly query: typeof listQuery.Type
 }
-const issueDetailQuery = Schema.Struct({
-  ...eventFilterFields,
-  trend: Schema.optionalKey(IssueTrendRangeSchema),
-}).check(validEventRange)
-
 export type GetIssueArgs = {
   readonly params: typeof issueParams.Type
   readonly query: typeof issueDetailQuery.Type
@@ -137,22 +105,6 @@ export type SetIssueAssigneeArgs = {
   readonly params: typeof issueParams.Type
   readonly payload: typeof assigneePayload.Type
 }
-
-const eventSelectionQuery = Schema.Struct({
-  ...eventFilterFields,
-  eventId: Schema.optionalKey(EventIdSchema),
-}).check(validEventRange)
-const activityQuery = Schema.Struct({
-  cursor: Schema.optionalKey(CursorSchema),
-  limit: Schema.optionalKey(
-    Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: PAGE_LIMIT_MAX })),
-  ),
-})
-const eventEdgeSchema = Schema.Struct({
-  eventId: EventIdSchema,
-  release: Schema.OptionFromNullOr(Schema.String),
-  timestamp: TimestampSchema,
-})
 export type SelectIssueEventArgs = {
   readonly params: typeof issueParams.Type
   readonly query: typeof eventSelectionQuery.Type
@@ -182,15 +134,7 @@ const issuesGroup = HttpApiGroup.make("issues")
       params: issueParams,
       query: activityQuery,
       success: Schema.Struct({
-        activities: Schema.Array(
-          Schema.Struct({
-            id: Schema.String.check(Schema.isUUID()),
-            actorId: Schema.String,
-            previousStatus: IssueStatusSchema,
-            status: IssueStatusSchema,
-            timestamp: TimestampSchema,
-          }),
-        ),
+        activities: Schema.Array(activitySchema),
         nextCursor: Schema.OptionFromNullOr(CursorSchema),
       }),
       error: [CorruptData, NotFound, ServiceUnavailable],
@@ -282,3 +226,4 @@ const issuesGroup = HttpApiGroup.make("issues")
   .middleware(Authorization)
 
 export { issuesGroup }
+export { IssueSchema, SavedIssueViewInputSchema, SavedIssueViewSchema }

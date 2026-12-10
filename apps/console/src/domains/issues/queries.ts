@@ -5,27 +5,27 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query"
-import { EventIdSchema, IssueIdSchema, ProjectIdSchema, type Cursor } from "@watchpost/contract"
+import {
+  EventIdSchema,
+  IssueIdSchema,
+  ProjectIdSchema,
+  type Cursor,
+  type GetIssueArgs,
+  type IssuePriority,
+  type IssueStatus,
+  type ListIssuesArgs,
+  type SavedIssueViewInput,
+} from "@watchpost/contract"
 
 import { Option, Schema } from "effect"
-import { request, type IssueStatus, type SavedIssueView } from "#/shared/api/client.ts"
+import { request } from "#/shared/api/client.ts"
 import { uniqueBy } from "#/shared/lib/array.ts"
-import type { IssuesSearch } from "./search.ts"
 
 export const decodeProjectId = Schema.decodeUnknownSync(ProjectIdSchema)
 const decodeIssueId = Schema.decodeUnknownSync(IssueIdSchema)
 const decodeEventId = Schema.decodeUnknownSync(EventIdSchema)
 
-type IssueFilters = {
-  readonly status?: IssueStatus
-  readonly search?: string
-  readonly level?: "fatal" | "error" | "warning" | "info" | "debug"
-  readonly environments?: readonly string[]
-  readonly trend?: "24h" | "14d" | "auto"
-  readonly sort?: Exclude<IssuesSearch["sort"], undefined>
-  readonly start?: number
-  readonly end?: number
-}
+type IssueFilters = Omit<ListIssuesArgs["query"], "cursor" | "limit">
 
 const issueKeys = {
   project: (userId: string | undefined, projectId: string) =>
@@ -46,11 +46,7 @@ const issueKeys = {
   ) => [...issueKeys.project(userId, projectId), "event", issueId, filters] as const,
 }
 
-export type IssueDetailFilters = {
-  readonly environment?: string
-  readonly start?: number
-  readonly end?: number
-}
+export type IssueDetailFilters = Pick<GetIssueArgs["query"], "environment" | "start" | "end">
 
 export function issuesQueryOptions(
   userId: Option.Option<string>,
@@ -185,7 +181,7 @@ export function useIssuePriority(userId: Option.Option<string>, projectId: strin
       priority,
     }: {
       readonly issueIds: readonly string[]
-      readonly priority: "high" | "medium" | "low"
+      readonly priority: IssuePriority
     }) =>
       Promise.all(
         issueIds.map((issueId) =>
@@ -228,8 +224,6 @@ export function useIssueAssignee(userId: Option.Option<string>, projectId: strin
     },
   })
 }
-
-type SavedIssueViewInput = Omit<SavedIssueView, "id" | "owner_id" | "project_id">
 
 function savedViewsQueryOptions(userId: Option.Option<string>, projectId: string) {
   return queryOptions({

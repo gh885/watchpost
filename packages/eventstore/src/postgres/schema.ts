@@ -21,7 +21,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core"
-import type { GroupingSchema } from "../eventstore.ts"
+import type { GroupingSchema } from "../model.ts"
 
 export const events = pgTable(
   "events",

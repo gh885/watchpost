@@ -1,9 +1,9 @@
-import type { IssueId } from "../model.ts"
+import type { IssueId, IssueTrendRange } from "../model.ts"
 import type { ProjectId } from "@watchpost/projects/model"
 import type { Queryable } from "@watchpost/postgres"
 import { sql } from "drizzle-orm"
 import { Effect, Option } from "effect"
-import { IssueError, type IssueTrendRange } from "../issue-store.ts"
+import { IssueError } from "../issue-store.ts"
 import { issues } from "./schema.ts"
 
 export const toSeconds = (timestamp: number): Date => new Date(timestamp * 1000)

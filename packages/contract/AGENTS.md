@@ -1,8 +1,10 @@
 # contract
 
-HTTP 契约只描述形状与错误，不实现授权与存储，不依赖 `apps`，也不依赖领域存储投影。
+HTTP 契约只描述形状与错误，不实现授权与存储，不依赖 `apps`，也不依赖领域存储实现。
 
-对外响应 Schema 由契约自持有，handler 负责领域模型到契约模型的映射。契约只从 `@watchpost/{projects,issues}/model`、`@watchpost/events/interfaces` 取规范 ID 与枚举词汇，不从领域根入口或 `postgres/` 取运行时实现。
+实体与投影 Schema 只有一份，放在 `@watchpost/{projects,issues,eventstore}/model` 与 `@watchpost/events/interfaces`，契约直接引用并转发，handler 原样返回领域值，不再逐字段映射。契约只从这些子路径取词汇，不从领域根入口或 `postgres/` 取运行时实现。
+
+契约自己只定义 API 独有的形状：请求参数、查询串、payload、组合响应（如 `canWrite`、`nextCursor`）。
 
 契约在浏览器执行：只允许从 `@watchpost/identity/provider` 之类无服务端依赖的子路径取词汇，禁止从领域根入口引入 Drizzle、better-auth 等运行时。
 

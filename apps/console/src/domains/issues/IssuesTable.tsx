@@ -23,7 +23,7 @@ import { useIssueReadState } from "./read-state.ts"
 import { PriorityMenu } from "./PriorityMenu.tsx"
 import { ProjectIcon } from "./ProjectIcon.tsx"
 import type { OrganizationMember } from "#/domains/organizations/queries.ts"
-import type { Issue } from "#/shared/api/client.ts"
+import type { Issue, IssuePriority, IssueStatus, IssueTrendRange } from "#/shared/api/client.ts"
 
 const helper = createDataTableColumnHelper<Issue>()
 
@@ -54,19 +54,19 @@ export function IssuesTable({
   readonly projectSlug: string
   readonly selected: readonly string[]
   readonly onSelectedChange: (value: readonly string[]) => void
-  readonly trendRange: "24h" | "14d" | "auto"
-  readonly onTrendRangeChange: (value: "24h" | "14d" | "auto") => void
+  readonly trendRange: IssueTrendRange
+  readonly onTrendRangeChange: (value: IssueTrendRange) => void
   readonly period: string
   readonly periodStart: number
   readonly periodLabel: string
   readonly userId: string | undefined
-  readonly onBatchPriority: (value: "high" | "medium" | "low") => void
+  readonly onBatchPriority: (value: IssuePriority) => void
   readonly batchBusy: boolean
-  readonly onBatchStatus: (value: "resolved" | "ignored" | "unresolved") => void
+  readonly onBatchStatus: (value: IssueStatus) => void
   readonly members: readonly OrganizationMember[]
   readonly currentUserId: string | undefined
   readonly fieldsBusy: boolean
-  readonly onPriorityChange: (issueId: string, priority: "high" | "medium" | "low") => void
+  readonly onPriorityChange: (issueId: string, priority: IssuePriority) => void
   readonly onAssigneeChange: (issueId: string, assigneeId: Option.Option<string>) => void
   readonly platform: string | undefined
 }) {
