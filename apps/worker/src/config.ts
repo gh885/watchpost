@@ -17,6 +17,9 @@ export const workerConfig = Effect.gen(function* () {
     nodeRetentionDays: Config.schema(positive, "WORKER_NODE_RETENTION_DAYS").pipe(
       Config.withDefault(30),
     ),
+    inboxRetentionDays: Config.schema(positive, "WORKER_INBOX_RETENTION_DAYS").pipe(
+      Config.withDefault(30),
+    ),
     logLevel,
   })
   const databaseUrl = yield* databaseUrlSecret

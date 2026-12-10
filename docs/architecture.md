@@ -22,7 +22,7 @@
 
 事件正文与索引分离：原文压缩后存 `event_node`，语义等同 Sentry 的 nodestore；`events` 只有可查询列与归组结果。读单个事件合并两处，列表不读正文。原文保留 SDK 未声明的字段，视图层直接消费 `raw`，不必每加一个字段就改契约。
 
-`event_node` 按 TTL 清理，保留期是 worker 配置；`events.user_key` 是用户身份的写入投影，统计只查该列。
+`event_node` 按 TTL 清理，保留期是 worker 配置；`ingest_inbox` 的 `completed` 与 `failed` 记录按去重窗口清理；`events.user_key` 是用户身份的写入投影，统计只查这一列。
 
 ## 查询与时间边界
 

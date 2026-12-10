@@ -1,6 +1,12 @@
-export { EventIdSchema } from "@watchpost/events/interfaces"
+export {
+  EventIdSchema,
+  LEVEL_VALUES,
+  LevelSchema,
+  TimestampSchema,
+} from "@watchpost/events/interfaces"
 export type { EventId, Level } from "@watchpost/events/interfaces"
-export { LEVEL_VALUES } from "@watchpost/events/interfaces"
+export { EventSummarySchema, StoredEventSchema } from "@watchpost/eventstore/model"
+export type { EventSummary, StoredEvent } from "@watchpost/eventstore/model"
 export {
   ISSUE_PRIORITY_VALUES,
   ISSUE_RANGE_VALUES,
@@ -12,11 +18,15 @@ export {
   IssueIdSchema,
   IssuePrioritySchema,
   IssueRangeSchema,
+  IssueSchema,
   IssueSortSchema,
   IssueStatusSchema,
   IssueTrendRangeSchema,
   IssueViewSchema,
   IssueViewStatusSchema,
+  SavedIssueViewInputSchema,
+  SavedIssueViewSchema,
+  StatusActivitySchema,
 } from "@watchpost/issues/model"
 export type {
   Issue,

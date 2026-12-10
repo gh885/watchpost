@@ -1,13 +1,15 @@
 import { failureCodeSchema } from "@watchpost/model"
 import { type ProjectId, type Slug } from "@watchpost/projects/model"
 import { Database, Db } from "@watchpost/postgres"
-import { eq } from "drizzle-orm"
+import { projects } from "@watchpost/projects/postgres/schema"
+import { eq, inArray } from "drizzle-orm"
 import { DateTime, Effect, Option, Schema } from "effect"
 import { Digest, SecureRandom } from "effect/crypto"
 import {
   authTokenProjects,
   authTokens,
   encodeAuthTokenInsert,
+  organizationMembers,
   organizations,
   users,
 } from "./postgres/schema.ts"
@@ -102,6 +104,7 @@ export const provisionToken = Effect.fn("identity.provisionToken")(function* (
   const digest = yield* Digest.Digest
   const random = yield* SecureRandom.SecureRandom
 
+  const projectIds = [...new Set(input.projectIds)]
   const token = `${yield* random.uuidV4()}${yield* random.uuidV4()}`.replaceAll("-", "")
   const tokenHash = yield* digest.digestHex(Digest.sha256, new TextEncoder().encode(token))
   const now = yield* DateTime.now
@@ -127,10 +130,33 @@ export const provisionToken = Effect.fn("identity.provisionToken")(function* (
           .returning({ id: authTokens.id })
         const id = inserted[0]?.id
         if (id === undefined) return yield* invalid("创建 token 失败")
-        if (input.projectIds.length > 0) {
+        if (projectIds.length > 0) {
+          const rows = yield* tx
+            .select({ id: projects.id, organizationId: projects.organizationId })
+            .from(projects)
+            .where(inArray(projects.id, projectIds))
+          if (rows.length !== projectIds.length) return yield* invalid("项目不存在")
+          if (
+            subject.organizationId !== null &&
+            rows.some((project) => project.organizationId !== subject.organizationId)
+          ) {
+            return yield* invalid("项目不属于组织")
+          }
+          if (subject.userId !== null) {
+            const memberships = yield* tx
+              .select({ organizationId: organizationMembers.organizationId })
+              .from(organizationMembers)
+              .where(eq(organizationMembers.userId, subject.userId))
+            const organizationIds = new Set(
+              memberships.map((membership) => membership.organizationId),
+            )
+            if (rows.some((project) => !organizationIds.has(project.organizationId))) {
+              return yield* invalid("项目不属于用户所在组织")
+            }
+          }
           yield* tx
             .insert(authTokenProjects)
-            .values(input.projectIds.map((projectId) => ({ tokenId: id, projectId })))
+            .values(projectIds.map((projectId) => ({ tokenId: id, projectId })))
         }
         return id
       }),

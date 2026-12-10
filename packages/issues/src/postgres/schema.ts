@@ -73,6 +73,7 @@ export const issues = snakeCase.table(
       table.firstSeen.desc(),
       table.id.desc(),
     ),
+    index("issues_project_assignee_idx").on(table.projectId, table.assigneeId),
     index("issues_project_status_last_seen_idx").on(
       table.projectId,
       table.status,
@@ -151,7 +152,12 @@ export const issueActivities = snakeCase.table(
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
-    index("issue_activities_issue_idx").on(table.projectId, table.issueId, table.createdAt),
+    index("issue_activities_issue_idx").on(
+      table.projectId,
+      table.issueId,
+      table.createdAt,
+      table.id,
+    ),
   ],
 )
 

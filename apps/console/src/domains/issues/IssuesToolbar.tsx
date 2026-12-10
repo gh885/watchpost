@@ -3,10 +3,11 @@ import { useTranslation } from "react-i18next"
 
 import { Button, ButtonGroup, SearchBar, toast } from "@/index.ts"
 import { LEVEL_VALUES } from "@watchpost/contract"
+import { Option } from "effect"
 
 import type { OrganizationMember } from "#/domains/organizations/queries.ts"
-import { request, type Project } from "#/shared/api/client.ts"
-import { decodeProjectId } from "./queries.ts"
+import { request, type ProjectListItem } from "#/shared/api/client.ts"
+import { decodeProjectId, useIssueTagValues } from "./queries.ts"
 import { loadRecentSearches, recordRecentSearch } from "./recent-searches.ts"
 import type { IssuesSearch, IssuesSearchPatch } from "./search.ts"
 import { IssueProjectFilter } from "./IssueProjectFilter.tsx"
@@ -24,13 +25,18 @@ export function IssuesToolbar({
   onChange,
 }: {
   readonly search: IssuesSearch
-  readonly projects: readonly Project[]
+  readonly projects: readonly ProjectListItem[]
   readonly projectId: string | undefined
   readonly userId: string | undefined
   readonly members: readonly OrganizationMember[]
   readonly onChange: (value: IssuesSearchPatch, replace?: boolean) => void
 }) {
   const { t } = useTranslation("issues")
+  const assignedFacets = useIssueTagValues(
+    Option.fromUndefinedOr(userId),
+    projectId ?? "",
+    "assigned",
+  )
   const recentKey = `watchpost:recent-issue-searches:${userId ?? "anonymous"}:${projectId ?? "all"}`
   const [recentQueries, setRecentQueries] = useState<string[]>(() => loadRecentSearches(recentKey))
   const [loadedRecentKey, setLoadedRecentKey] = useState(recentKey)
@@ -103,8 +109,8 @@ export function IssuesToolbar({
         {
           key: "assigned",
           description: t("search.assignedDescription"),
-          getValues: async (searchTerm: string) => {
-            const facets = await loadTagValues("assigned", "")
+          getValues: (searchTerm: string) => {
+            const facets = assignedFacets.data?.values ?? []
             const wanted = searchTerm.toLowerCase()
             const options = facets
               .map((facet) => {
@@ -120,7 +126,10 @@ export function IssuesToolbar({
                   option.value.toLowerCase().includes(wanted) ||
                   option.label.toLowerCase().includes(wanted),
               )
-            return [{ value: "none", description: t("feed.unassigned") }, ...options]
+            return Promise.resolve([
+              { value: "none", description: t("feed.unassigned") },
+              ...options,
+            ])
           },
         },
         {

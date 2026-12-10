@@ -1,17 +1,17 @@
-import { CursorSchema } from "@watchpost/model"
-import { EventSummarySchema, StoredEventSchema } from "@watchpost/eventstore/model"
-import { EventIdSchema, TimestampSchema } from "@watchpost/events/interfaces"
-import { IssueIdSchema } from "@watchpost/issues/model"
-import { ProjectIdSchema } from "@watchpost/projects/model"
-
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 import { Authorization } from "./authorization.ts"
-import { PAGE_LIMIT_MAX } from "./pagination.ts"
+import { NextCursorSchema, PageLimitSchema } from "./pagination.ts"
 import { CorruptData, NotFound, ServiceUnavailable } from "./problem.ts"
-
-export { EventSummarySchema, StoredEventSchema }
-export type { EventSummary, StoredEvent } from "@watchpost/eventstore/model"
+import {
+  CursorSchema,
+  EventIdSchema,
+  EventSummarySchema,
+  IssueIdSchema,
+  ProjectIdSchema,
+  StoredEventSchema,
+  TimestampSchema,
+} from "./vocabulary.ts"
 
 const params = Schema.Struct({ projectId: ProjectIdSchema })
 const detailParams = Schema.Struct({ projectId: ProjectIdSchema, eventId: EventIdSchema })
@@ -30,9 +30,7 @@ export const validEventRange = Schema.makeFilter(
 
 const query = Schema.Struct({
   ...eventFilterFields,
-  limit: Schema.optionalKey(
-    Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: PAGE_LIMIT_MAX })),
-  ),
+  limit: Schema.optionalKey(PageLimitSchema),
   cursor: Schema.optionalKey(CursorSchema),
   issueId: Schema.optionalKey(IssueIdSchema),
 }).check(validEventRange)
@@ -47,7 +45,7 @@ export const eventsGroup = HttpApiGroup.make("events")
       query,
       success: Schema.Struct({
         events: Schema.Array(EventSummarySchema),
-        nextCursor: Schema.OptionFromNullOr(CursorSchema),
+        nextCursor: NextCursorSchema,
       }),
       error: [CorruptData, NotFound, ServiceUnavailable],
     }),

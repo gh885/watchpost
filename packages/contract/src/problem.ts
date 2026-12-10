@@ -64,7 +64,7 @@ export class InternalError extends HttpApiError.Problem<InternalError>()(
   PROBLEM_EXTENSIONS,
 ) {}
 
-const PROBLEMS_BY_CODE = {
+const PROBLEM_CLASSES = {
   Unauthenticated,
   Denied: Forbidden,
   Invalid: InvalidRequest,
@@ -78,21 +78,7 @@ const PROBLEMS_BY_CODE = {
   Defect: InternalError,
 } satisfies Record<FailureCode, unknown>
 
-const PROBLEM_DETAIL = {
-  Unauthenticated: "缺少或无效的访问凭据",
-  Denied: "访问被拒绝",
-  Invalid: "请求不合法",
-  TooLarge: "请求体超过上限",
-  NotFound: "资源不存在",
-  Corrupt: "存储的数据无法解码",
-  Unavailable: "依赖服务暂时不可用",
-  LeaseLost: "任务租约已失效",
-  SqlError: "数据库暂时不可用",
-  TimeoutError: "操作超时",
-  Defect: "处理过程中发生内部错误",
-} as const satisfies Record<FailureCode, string>
-
-type ProblemOf<Code extends FailureCode> = InstanceType<(typeof PROBLEMS_BY_CODE)[Code]>
+type ProblemOf<Code extends FailureCode> = InstanceType<(typeof PROBLEM_CLASSES)[Code]>
 
 export type Problem = ProblemOf<FailureCode>
 
@@ -101,28 +87,64 @@ type ProblemFields = {
   readonly context?: Record<string, unknown>
 }
 
-const PROBLEM_FACTORIES: {
-  readonly [Code in FailureCode]: (fields: ProblemFields) => ProblemOf<Code>
+const PROBLEM_DEFINITIONS: {
+  readonly [Code in FailureCode]: {
+    readonly create: (fields: ProblemFields) => ProblemOf<Code>
+    readonly detail: string
+  }
 } = {
-  Unauthenticated: (fields) => new Unauthenticated(fields),
-  Denied: (fields) => new Forbidden(fields),
-  Invalid: (fields) => new InvalidRequest(fields),
-  TooLarge: (fields) => new RequestTooLarge(fields),
-  NotFound: (fields) => new NotFound(fields),
-  Corrupt: (fields) => new CorruptData(fields),
-  Unavailable: (fields) => new ServiceUnavailable(fields),
-  LeaseLost: (fields) => new ServiceUnavailable(fields),
-  SqlError: (fields) => new ServiceUnavailable(fields),
-  TimeoutError: (fields) => new GatewayTimeout(fields),
-  Defect: (fields) => new InternalError(fields),
+  Unauthenticated: {
+    create: (fields) => new Unauthenticated(fields),
+    detail: "缺少或无效的访问凭据",
+  },
+  Denied: {
+    create: (fields) => new Forbidden(fields),
+    detail: "访问被拒绝",
+  },
+  Invalid: {
+    create: (fields) => new InvalidRequest(fields),
+    detail: "请求不合法",
+  },
+  TooLarge: {
+    create: (fields) => new RequestTooLarge(fields),
+    detail: "请求体超过上限",
+  },
+  NotFound: {
+    create: (fields) => new NotFound(fields),
+    detail: "资源不存在",
+  },
+  Corrupt: {
+    create: (fields) => new CorruptData(fields),
+    detail: "存储的数据无法解码",
+  },
+  Unavailable: {
+    create: (fields) => new ServiceUnavailable(fields),
+    detail: "依赖服务暂时不可用",
+  },
+  LeaseLost: {
+    create: (fields) => new ServiceUnavailable(fields),
+    detail: "任务租约已失效",
+  },
+  SqlError: {
+    create: (fields) => new ServiceUnavailable(fields),
+    detail: "数据库暂时不可用",
+  },
+  TimeoutError: {
+    create: (fields) => new GatewayTimeout(fields),
+    detail: "操作超时",
+  },
+  Defect: {
+    create: (fields) => new InternalError(fields),
+    detail: "处理过程中发生内部错误",
+  },
 }
 
 export const toProblem = <Code extends FailureCode>(failure: {
   readonly code: Code
   readonly context?: Record<string, unknown>
 }): ProblemOf<Code> =>
-  PROBLEM_FACTORIES[failure.code]({
-    detail: PROBLEM_DETAIL[failure.code],
+  PROBLEM_DEFINITIONS[failure.code].create({
+    detail: PROBLEM_DEFINITIONS[failure.code].detail,
     ...(failure.context === undefined ? {} : { context: failure.context }),
   })
 

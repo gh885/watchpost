@@ -11,18 +11,20 @@ import {
   type SelectIssueEventArgs,
   type SetIssueAssigneeArgs,
   type SetIssuePriorityArgs,
+  type SetIssuesPriorityArgs,
+  type SetIssuesStatusArgs,
   type SetIssueStatusArgs,
   type TagValuesArgs,
   type UpdateSavedViewArgs,
 } from "@watchpost/contract"
 import { EventStore } from "@watchpost/eventstore"
-import { IssueStore, type Issue, type IssueError } from "@watchpost/issues"
+import { IssueStore, type IssueError } from "@watchpost/issues"
 import { Database, type Db } from "@watchpost/postgres"
 import { Effect, Option } from "effect"
 import { PageSize } from "../pagination.ts"
 import { requireScope } from "../scopes.ts"
 
-const storeTransaction = (effect: Effect.Effect<Issue, IssueError, Db>) =>
+const storeTransaction = <A>(effect: Effect.Effect<A, IssueError, Db>) =>
   Effect.flatMap(Database, (database) =>
     database
       .transaction(effect.pipe(asProblems))
@@ -121,7 +123,7 @@ export const setIssuePriority = Effect.fn("api.setIssuePriority")(function* ({
   const store = yield* IssueStore
   return yield* store
     .setPriority(yield* CurrentProject, params.issueId, payload.priority)
-    .pipe(storeTransaction)
+    .pipe(asProblems)
 })
 
 export const setIssueAssignee = Effect.fn("api.setIssueAssignee")(function* ({
@@ -132,7 +134,36 @@ export const setIssueAssignee = Effect.fn("api.setIssueAssignee")(function* ({
   const store = yield* IssueStore
   return yield* store
     .setAssignee(yield* CurrentProject, params.issueId, Option.fromNullOr(payload.assigneeId))
-    .pipe(storeTransaction)
+    .pipe(asProblems)
+})
+
+export const setIssuesStatus = Effect.fn("api.setIssuesStatus")(function* ({
+  payload,
+}: SetIssuesStatusArgs) {
+  yield* requireScope("event:write")
+  const projectId = yield* CurrentProject
+  const actorId = yield* CurrentActor
+  const store = yield* IssueStore
+  const ids = [...new Set(payload.issueIds)]
+  yield* Effect.forEach(
+    ids,
+    (issueId) => store.setStatus(projectId, issueId, payload.status, actorId),
+    { concurrency: 1 },
+  ).pipe(storeTransaction)
+  return { updated: ids.length }
+})
+
+export const setIssuesPriority = Effect.fn("api.setIssuesPriority")(function* ({
+  payload,
+}: SetIssuesPriorityArgs) {
+  yield* requireScope("event:write")
+  const projectId = yield* CurrentProject
+  const store = yield* IssueStore
+  const ids = [...new Set(payload.issueIds)]
+  yield* Effect.forEach(ids, (issueId) => store.setPriority(projectId, issueId, payload.priority), {
+    concurrency: 1,
+  }).pipe(storeTransaction)
+  return { updated: ids.length }
 })
 
 export const selectIssueEvent = Effect.fn("api.selectIssueEvent")(function* ({

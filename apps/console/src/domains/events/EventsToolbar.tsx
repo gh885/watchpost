@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next"
 import { Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/index.ts"
-import type { Project } from "#/shared/api/client.ts"
+import type { ProjectListItem } from "#/shared/api/client.ts"
 import type { EventsSearch, EventsSearchPatch } from "./search.ts"
 
 export function EventsToolbar({
@@ -10,7 +10,7 @@ export function EventsToolbar({
   onChange,
 }: {
   readonly search: EventsSearch
-  readonly projects: readonly Project[]
+  readonly projects: readonly ProjectListItem[]
   readonly projectId: string | undefined
   readonly onChange: (value: EventsSearchPatch) => void
 }) {

@@ -84,20 +84,9 @@ const STICKY_STACK = 136
 
 const STICKY_HEADER_TOP = 91
 
-const JUMP_LINKS = ["highlights", "stack-trace", "breadcrumbs", "trace", "tags", "context"] as const
-
 function splitInHalf<T>(items: readonly T[]): readonly [readonly T[], readonly T[]] {
   const middle = Math.ceil(items.length / 2)
   return [items.slice(0, middle), items.slice(middle)]
-}
-
-const JUMP_KEYS: Record<(typeof JUMP_LINKS)[number], string> = {
-  highlights: "highlights",
-  "stack-trace": "stackTrace",
-  breadcrumbs: "breadcrumbs",
-  trace: "trace",
-  tags: "tags",
-  context: "context",
 }
 
 function jumpTo(id: string) {
@@ -112,6 +101,14 @@ function jumpTo(id: string) {
 
 export function IssueEventBody({ event }: { readonly event: StoredEvent }) {
   const { t, i18n } = useTranslation("issues")
+  const jumpLinks = [
+    { id: "highlights", label: t("detail.event.highlights") },
+    { id: "stack-trace", label: t("detail.event.stackTrace") },
+    { id: "breadcrumbs", label: t("detail.event.breadcrumbs") },
+    { id: "trace", label: t("detail.event.trace") },
+    { id: "tags", label: t("detail.event.tags") },
+    { id: "context", label: t("detail.event.context") },
+  ] as const
   const headerRef = useRef<HTMLElement | null>(null)
   const stuck = useStuck(headerRef, STICKY_HEADER_TOP)
   const [jsonOpen, setJsonOpen] = useState(false)
@@ -153,14 +150,14 @@ export function IssueEventBody({ event }: { readonly event: StoredEvent }) {
         </div>
         <nav className="console-issue-detail-event-jump" aria-label={t("detail.event.jumpTo")}>
           <span className="console-issue-detail-event-jump-label">{t("detail.event.jumpTo")}</span>
-          {JUMP_LINKS.map((id) => (
+          {jumpLinks.map((link) => (
             <a
-              key={id}
-              href={`#${id}`}
+              key={link.id}
+              href={`#${link.id}`}
               className="console-issue-detail-event-jump-link"
-              onClick={jumpTo(id)}
+              onClick={jumpTo(link.id)}
             >
-              {t(`detail.event.${JUMP_KEYS[id]}`)}
+              {link.label}
             </a>
           ))}
         </nav>

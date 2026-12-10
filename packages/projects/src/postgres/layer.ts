@@ -15,14 +15,16 @@ const corrupt = (cause: unknown) => new ProjectError({ code: "Corrupt", cause })
 const denied = () => new ProjectError({ code: "Denied", cause: undefined })
 const missing = () => new ProjectError({ code: "NotFound", cause: undefined })
 
+const teamIdsSelection = sql<
+  string[]
+>`coalesce(array_agg(${projectTeams.teamId} order by ${projectTeams.teamId}) filter (where ${projectTeams.teamId} is not null), '{}')`
+
 const listSelection = {
   projectId: projects.id,
   organizationId: projects.organizationId,
   slug: projects.slug,
   platform: projects.platform,
-  teamIds: sql<
-    string[]
-  >`coalesce(array_agg(${projectTeams.teamId} order by ${projectTeams.teamId}) filter (where ${projectTeams.teamId} is not null), '{}')`,
+  teamIds: teamIdsSelection,
 }
 
 export const postgres = Layer.effect(
@@ -66,23 +68,22 @@ export const postgres = Layer.effect(
       }),
       get: Effect.fn("ProjectStore.get")(function* (projectId) {
         const rows = yield* db
-          .select({ organizationId: projects.organizationId })
+          .select({
+            projectId: projects.id,
+            organizationId: projects.organizationId,
+            teamIds: teamIdsSelection,
+          })
           .from(projects)
+          .leftJoin(projectTeams, eq(projectTeams.projectId, projects.id))
           .where(and(eq(projects.id, projectId), eq(projects.enabled, true)))
+          .groupBy(projects.id)
           .limit(1)
           .pipe(Effect.mapError(unavailable))
         const row = rows[0]
         if (row === undefined) return yield* missing()
-        const teams = yield* db
-          .select({ teamId: projectTeams.teamId })
-          .from(projectTeams)
-          .where(eq(projectTeams.projectId, projectId))
-          .pipe(Effect.mapError(unavailable))
-        return yield* Schema.decodeEffect(ProjectDescriptorSchema)({
-          projectId,
-          organizationId: row.organizationId,
-          teamIds: teams.map((team) => team.teamId),
-        }).pipe(Effect.mapError(corrupt))
+        return yield* Schema.decodeEffect(ProjectDescriptorSchema)(row).pipe(
+          Effect.mapError(corrupt),
+        )
       }),
     })
   }),

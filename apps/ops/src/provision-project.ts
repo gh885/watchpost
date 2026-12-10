@@ -1,5 +1,6 @@
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
 import { databaseUrl } from "@watchpost/config"
+import { organizationTeamIds } from "@watchpost/identity"
 import { OrganizationIdSchema, ProjectIdSchema, TeamIdSchema } from "@watchpost/projects/model"
 import { live as postgres } from "@watchpost/postgres"
 import { provisionProject, ProjectSlugSchema } from "@watchpost/projects"
@@ -38,6 +39,11 @@ const provision = Command.make(
         .map((team) => team.trim())
         .filter((team) => team !== ""),
     ).pipe(Effect.orDie)
+    const allowedTeams = yield* organizationTeamIds(organizationId).pipe(Effect.orDie)
+    const missingTeams = teamIds.filter((teamId) => !allowedTeams.has(teamId))
+    if (missingTeams.length > 0) {
+      return yield* Effect.die(`team 不属于组织: ${missingTeams.join(", ")}`)
+    }
     const provisioned = yield* provisionProject({
       projectId,
       organizationId,
@@ -46,7 +52,7 @@ const provision = Command.make(
       projectRoot: Option.getOrUndefined(projectRoot),
     }).pipe(Effect.orDie)
     const output = yield* Schema.encodeEffect(Schema.fromJsonString(outputSchema))(provisioned)
-    yield* Console.log(output)
+    return yield* Console.log(output)
   }),
 )
 

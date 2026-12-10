@@ -15,7 +15,7 @@ import {
   InputGroupAddon,
   InputGroupInput,
 } from "@/index.ts"
-import type { Project } from "#/shared/api/client.ts"
+import type { ProjectListItem } from "#/shared/api/client.ts"
 import { IssueFilterHeading } from "./IssueFilterHeading.tsx"
 import { ProjectIcon } from "./ProjectIcon.tsx"
 
@@ -24,7 +24,7 @@ export function IssueProjectFilter({
   projectId,
   onChange,
 }: {
-  readonly projects: readonly Project[]
+  readonly projects: readonly ProjectListItem[]
   readonly projectId: string | undefined
   readonly onChange: (projectId: string) => void
 }) {

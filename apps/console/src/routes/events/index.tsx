@@ -1,6 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
-import { getUnixTime, subHours } from "date-fns"
 import { useDeferredValue, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Button } from "@/index.ts"
@@ -11,6 +10,7 @@ import { EventsList } from "#/domains/events/EventsList.tsx"
 import { EventsToolbar } from "#/domains/events/EventsToolbar.tsx"
 import { parseEventsSearch } from "#/domains/events/search.ts"
 import { pageTitle } from "#/shared/lib/route.ts"
+import { resolveRangeWindow } from "#/shared/lib/time.ts"
 
 export const Route = createFileRoute("/events/")({
   validateSearch: parseEventsSearch,
@@ -27,15 +27,17 @@ function EventsRoute() {
   const projects = useProjects(search.projectId)
   const queryClient = useQueryClient()
   const navigate = Route.useNavigate()
-  const [now] = useState(() => new Date())
+  const [now, setNow] = useState(() => new Date())
   const environment = useDeferredValue(search.environment)
   const release = useDeferredValue(search.release)
+  const start =
+    search.range === "all"
+      ? undefined
+      : resolveRangeWindow(search.range ?? "14d", undefined, undefined, now).start
   const filters = {
     ...(environment === undefined ? {} : { environment }),
     ...(release === undefined ? {} : { release }),
-    ...(search.range === "all"
-      ? {}
-      : { start: getUnixTime(subHours(now, search.range === "24h" ? 24 : 14 * 24)) }),
+    ...(start === undefined ? {} : { start }),
   }
   return (
     <>
@@ -46,6 +48,7 @@ function EventsRoute() {
             variant="outline"
             disabled={!projects.project}
             onClick={() => {
+              setNow(new Date())
               void queryClient.invalidateQueries({
                 queryKey: ["events", projects.userId, projects.project?.projectId],
               })

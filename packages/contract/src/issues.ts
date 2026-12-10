@@ -1,24 +1,26 @@
-import { CursorSchema } from "@watchpost/model"
-import { StoredEventSchema } from "@watchpost/eventstore/model"
+import { Schema } from "effect"
+import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
+import { Authorization } from "./authorization.ts"
+import { eventFilterFields, validEventRange } from "./events.ts"
+import { NextCursorSchema, PAGE_LIMIT_MAX, PageLimitSchema } from "./pagination.ts"
+import { CorruptData, NotFound, ServiceUnavailable } from "./problem.ts"
 import {
+  CursorSchema,
+  EventIdSchema,
   IssueIdSchema,
   IssuePrioritySchema,
   IssueSchema,
   IssueSortSchema,
   IssueStatusSchema,
   IssueTrendRangeSchema,
+  LevelSchema,
+  ProjectIdSchema,
   SavedIssueViewInputSchema,
   SavedIssueViewSchema,
   StatusActivitySchema,
-} from "@watchpost/issues/model"
-import { ProjectIdSchema } from "@watchpost/projects/model"
-import { Schema } from "effect"
-import { EventIdSchema, LevelSchema, TimestampSchema } from "@watchpost/events/interfaces"
-import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
-import { Authorization } from "./authorization.ts"
-import { eventFilterFields, validEventRange } from "./events.ts"
-import { PAGE_LIMIT_MAX } from "./pagination.ts"
-import { CorruptData, NotFound, ServiceUnavailable } from "./problem.ts"
+  StoredEventSchema,
+  TimestampSchema,
+} from "./vocabulary.ts"
 
 const collectionParams = Schema.Struct({ projectId: ProjectIdSchema })
 const issueParams = Schema.Struct({ projectId: ProjectIdSchema, issueId: IssueIdSchema })
@@ -26,7 +28,7 @@ const viewParams = Schema.Struct({
   projectId: ProjectIdSchema,
   viewId: Schema.String.check(Schema.isUUID()),
 })
-const limit = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: PAGE_LIMIT_MAX }))
+
 const listQuery = Schema.Struct({
   status: Schema.optionalKey(IssueStatusSchema),
   search: Schema.optionalKey(Schema.String),
@@ -38,15 +40,7 @@ const listQuery = Schema.Struct({
   start: Schema.optionalKey(TimestampSchema),
   end: Schema.optionalKey(TimestampSchema),
   cursor: Schema.optionalKey(CursorSchema),
-  limit: Schema.optionalKey(limit),
-})
-const statusPayload = Schema.Struct({ status: IssueStatusSchema })
-const priorityPayload = Schema.Struct({ priority: IssuePrioritySchema })
-const assigneePayload = Schema.Struct({ assigneeId: Schema.NullOr(Schema.String) })
-const tagValuesQuery = Schema.Struct({
-  key: Schema.String,
-  search: Schema.optionalKey(Schema.String),
-  limit: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 50 }))),
+  limit: Schema.optionalKey(PageLimitSchema),
 })
 const issueDetailQuery = Schema.Struct({
   ...eventFilterFields,
@@ -58,13 +52,27 @@ const eventSelectionQuery = Schema.Struct({
 }).check(validEventRange)
 const activityQuery = Schema.Struct({
   cursor: Schema.optionalKey(CursorSchema),
-  limit: Schema.optionalKey(limit),
+  limit: Schema.optionalKey(PageLimitSchema),
 })
+
+const issueIds = Schema.Array(IssueIdSchema).check(Schema.isBetweenLength(1, PAGE_LIMIT_MAX))
+const statusPayload = Schema.Struct({ status: IssueStatusSchema })
+const priorityPayload = Schema.Struct({ priority: IssuePrioritySchema })
+const assigneePayload = Schema.Struct({ assigneeId: Schema.NullOr(Schema.String) })
+const batchStatusPayload = Schema.Struct({ issueIds, status: IssueStatusSchema })
+const batchPriorityPayload = Schema.Struct({ issueIds, priority: IssuePrioritySchema })
+const tagValuesQuery = Schema.Struct({
+  key: Schema.String,
+  search: Schema.optionalKey(Schema.String),
+  limit: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 50 }))),
+})
+
 const eventEdgeSchema = Schema.Struct({
   eventId: EventIdSchema,
   release: Schema.OptionFromNullOr(Schema.String),
   timestamp: TimestampSchema,
 })
+
 export type ListIssuesArgs = {
   readonly params: typeof collectionParams.Type
   readonly query: typeof listQuery.Type
@@ -98,6 +106,14 @@ export type SetIssueAssigneeArgs = {
   readonly params: typeof issueParams.Type
   readonly payload: typeof assigneePayload.Type
 }
+export type SetIssuesStatusArgs = {
+  readonly params: typeof collectionParams.Type
+  readonly payload: typeof batchStatusPayload.Type
+}
+export type SetIssuesPriorityArgs = {
+  readonly params: typeof collectionParams.Type
+  readonly payload: typeof batchPriorityPayload.Type
+}
 export type SelectIssueEventArgs = {
   readonly params: typeof issueParams.Type
   readonly query: typeof eventSelectionQuery.Type
@@ -107,40 +123,23 @@ export type ListIssueActivityArgs = {
   readonly query: typeof activityQuery.Type
 }
 
-const issuesGroup = HttpApiGroup.make("issues")
-  .add(
-    HttpApiEndpoint.get("selectIssueEvent", "/api/:projectId/issues/:issueId/event", {
-      params: issueParams,
-      query: eventSelectionQuery,
-      success: Schema.Struct({
-        first: Schema.OptionFromNullOr(eventEdgeSchema),
-        latest: Schema.OptionFromNullOr(eventEdgeSchema),
-        selected: Schema.OptionFromNullOr(StoredEventSchema),
-        previous: Schema.OptionFromNullOr(EventIdSchema),
-        next: Schema.OptionFromNullOr(EventIdSchema),
-      }),
-      error: [CorruptData, NotFound, ServiceUnavailable],
-    }),
-  )
-  .add(
-    HttpApiEndpoint.get("listIssueActivity", "/api/:projectId/issues/:issueId/activity", {
-      params: issueParams,
-      query: activityQuery,
-      success: Schema.Struct({
-        activities: Schema.Array(StatusActivitySchema),
-        nextCursor: Schema.OptionFromNullOr(CursorSchema),
-      }),
-      error: [CorruptData, NotFound, ServiceUnavailable],
-    }),
-  )
+export const issuesGroup = HttpApiGroup.make("issues")
   .add(
     HttpApiEndpoint.get("listIssues", "/api/:projectId/issues", {
       params: collectionParams,
       query: listQuery,
       success: Schema.Struct({
         issues: Schema.Array(IssueSchema),
-        nextCursor: Schema.OptionFromNullOr(CursorSchema),
+        nextCursor: NextCursorSchema,
       }),
+      error: [CorruptData, NotFound, ServiceUnavailable],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.get("getIssue", "/api/:projectId/issues/:issueId", {
+      params: issueParams,
+      query: issueDetailQuery,
+      success: IssueSchema,
       error: [CorruptData, NotFound, ServiceUnavailable],
     }),
   )
@@ -165,6 +164,47 @@ const issuesGroup = HttpApiGroup.make("issues")
       params: issueParams,
       payload: assigneePayload,
       success: IssueSchema,
+      error: [CorruptData, NotFound, ServiceUnavailable],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.patch("setIssuesStatus", "/api/:projectId/issue-batch/status", {
+      params: collectionParams,
+      payload: batchStatusPayload,
+      success: Schema.Struct({ updated: Schema.Int }),
+      error: [CorruptData, NotFound, ServiceUnavailable],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.patch("setIssuesPriority", "/api/:projectId/issue-batch/priority", {
+      params: collectionParams,
+      payload: batchPriorityPayload,
+      success: Schema.Struct({ updated: Schema.Int }),
+      error: [CorruptData, NotFound, ServiceUnavailable],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.get("selectIssueEvent", "/api/:projectId/issues/:issueId/event", {
+      params: issueParams,
+      query: eventSelectionQuery,
+      success: Schema.Struct({
+        first: Schema.OptionFromNullOr(eventEdgeSchema),
+        latest: Schema.OptionFromNullOr(eventEdgeSchema),
+        selected: Schema.OptionFromNullOr(StoredEventSchema),
+        previous: Schema.OptionFromNullOr(EventIdSchema),
+        next: Schema.OptionFromNullOr(EventIdSchema),
+      }),
+      error: [CorruptData, NotFound, ServiceUnavailable],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.get("listIssueActivity", "/api/:projectId/issues/:issueId/activity", {
+      params: issueParams,
+      query: activityQuery,
+      success: Schema.Struct({
+        activities: Schema.Array(StatusActivitySchema),
+        nextCursor: NextCursorSchema,
+      }),
       error: [CorruptData, NotFound, ServiceUnavailable],
     }),
   )
@@ -208,15 +248,4 @@ const issuesGroup = HttpApiGroup.make("issues")
       error: [CorruptData, NotFound, ServiceUnavailable],
     }),
   )
-  .add(
-    HttpApiEndpoint.get("getIssue", "/api/:projectId/issues/:issueId", {
-      params: issueParams,
-      query: issueDetailQuery,
-      success: IssueSchema,
-      error: [CorruptData, NotFound, ServiceUnavailable],
-    }),
-  )
   .middleware(Authorization)
-
-export { issuesGroup }
-export { IssueSchema, SavedIssueViewInputSchema, SavedIssueViewSchema }
