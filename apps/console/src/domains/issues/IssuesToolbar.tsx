@@ -1,8 +1,7 @@
 import { useCallback, useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import { Button, ButtonGroup, SearchBar } from "@/index.ts"
-import { toast } from "sonner"
+import { Button, ButtonGroup, SearchBar, toast } from "@/index.ts"
 
 import type { OrganizationMember } from "#/domains/organizations/queries.ts"
 import { request, type Project } from "#/shared/api/client.ts"
@@ -196,10 +195,10 @@ export function IssuesToolbar({
           setRecentQueries(recordRecentSearch(recentKey, query))
         }}
         onAskAI={() => {
-          toast(t("feed.seerUnavailable"))
+          toast.add({ title: t("feed.seerUnavailable") })
         }}
         onFeedback={() => {
-          toast(t("feed.feedbackUnavailable"))
+          toast.add({ title: t("feed.feedbackUnavailable") })
         }}
         labels={{
           recentTab: t("search.recentTab"),

@@ -103,10 +103,9 @@ function RootDocument({ children }: { readonly children: React.ReactNode }) {
         <QueryClientProvider client={queryClient}>
           <I18nextProvider i18n={i18n}>
             <ThemeProvider>
-              <TooltipProvider delay={200}>
-                {children}
-                <Toaster position="bottom-right" />
-              </TooltipProvider>
+              <Toaster>
+                <TooltipProvider delay={200}>{children}</TooltipProvider>
+              </Toaster>
             </ThemeProvider>
           </I18nextProvider>
         </QueryClientProvider>

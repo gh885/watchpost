@@ -273,9 +273,6 @@ catalogs:
     shiki:
       specifier: ^4.6.0
       version: 4.6.0
-    sonner:
-      specifier: ^2.0.8
-      version: 2.0.8
     stylelint:
       specifier: ^18.2.0
       version: 18.2.0
@@ -472,9 +469,6 @@ importers:
       shiki:
         specifier: 'catalog:'
         version: 4.6.0
-      sonner:
-        specifier: 'catalog:'
-        version: 2.0.8(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       tw-animate-css:
         specifier: ^1.4.0
         version: 1.4.0
@@ -9411,13 +9405,6 @@ snapshots:
       react-dom: 19.3.1(react@19.3.1)
     optionalDependencies:
       '@types/react': 19.3.0
-
-  sonner@2.0.8(@types/react@19.3.3)(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
-    dependencies:
-      react: 19.3.1
-      react-dom: 19.3.1(react@19.3.1)
-    optionalDependencies:
-      '@types/react': 19.3.3
 
   source-map-js@1.3.0: {}
 

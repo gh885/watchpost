@@ -2,7 +2,6 @@ import { IconChevron } from "@sentry/icons/chevron"
 import { IconCopy } from "@sentry/icons/copy"
 import { IconEllipsis } from "@sentry/icons/ellipsis"
 import { useTranslation } from "react-i18next"
-import { toast } from "sonner"
 import {
   Button,
   ButtonGroup,
@@ -13,6 +12,7 @@ import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
+  toast,
 } from "@/index.ts"
 import { PriorityMenu } from "./PriorityMenu.tsx"
 
@@ -47,9 +47,9 @@ export function IssueBatchActions({
           )
           .join("\n"),
       )
-      toast.success(t("feed.copied"))
+      toast.add({ title: t("feed.copied"), type: "success" })
     } catch {
-      toast.error(t("feed.copyError"))
+      toast.add({ title: t("feed.copyError"), type: "error" })
     }
   }
   return (

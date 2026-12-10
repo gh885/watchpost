@@ -1,6 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
-import { toast } from "sonner"
 
 import {
   Button,
@@ -15,6 +14,7 @@ import {
   FieldGroup,
   FieldLabel,
   Input,
+  toast,
 } from "@/index.ts"
 
 import { PageHeader } from "#/layout/PageHeader.tsx"
@@ -71,7 +71,7 @@ function SettingsRoute() {
             <Button
               size="sm"
               onClick={() => {
-                toast(t("save.unavailable"))
+                toast.add({ title: t("save.unavailable") })
               }}
             >
               {tc("actions.save")}

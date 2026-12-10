@@ -8,10 +8,19 @@ import { createFileRoute } from "@tanstack/react-router"
 import { getUnixTime, subHours } from "date-fns"
 import { useDeferredValue, useState } from "react"
 import { useTranslation } from "react-i18next"
-import { toast } from "sonner"
 import { Option } from "effect"
 
-import { Button, ButtonGroup, Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/index.ts"
+import {
+  Button,
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+  Pagination,
+  PaginationContent,
+  PaginationItem,
+  toast,
+} from "@/index.ts"
 import { IssuesTable } from "#/domains/issues/IssuesTable.tsx"
 import { IssuesToolbar } from "#/domains/issues/IssuesToolbar.tsx"
 import { SavedIssueViews } from "#/domains/issues/SavedIssueViews.tsx"
@@ -155,7 +164,7 @@ function IssuesRoute() {
               size="default"
               aria-label={t("feed.askSeer")}
               onClick={() => {
-                toast(t("feed.seerUnavailable"))
+                toast.add({ title: t("feed.seerUnavailable") })
               }}
             >
               <IconSeer aria-hidden="true" className="size-3.5" />
@@ -166,7 +175,7 @@ function IssuesRoute() {
               size="default"
               aria-label={t("feed.feedback")}
               onClick={() => {
-                toast(tn("preview.description"))
+                toast.add({ title: tn("preview.description") })
               }}
             >
               <IconMegaphone aria-hidden="true" className="size-3.5" />
@@ -258,7 +267,7 @@ function IssuesRoute() {
                           setSelection({ key, ids: [] })
                         },
                         onError: () => {
-                          toast.error(t("detail.updateError"))
+                          toast.add({ title: t("detail.updateError"), type: "error" })
                         },
                       },
                     )
@@ -271,7 +280,7 @@ function IssuesRoute() {
                       { issueIds: [issueId], priority },
                       {
                         onError: () => {
-                          toast.error(t("feed.priorityError"))
+                          toast.add({ title: t("feed.priorityError"), type: "error" })
                         },
                       },
                     )
@@ -281,7 +290,7 @@ function IssuesRoute() {
                       { issueId, assigneeId },
                       {
                         onError: () => {
-                          toast.error(t("feed.assigneeError"))
+                          toast.add({ title: t("feed.assigneeError"), type: "error" })
                         },
                       },
                     )
@@ -329,32 +338,38 @@ function IssuesRoute() {
                           total: issues.length,
                         })}
                   </span>
-                  <ButtonGroup>
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      aria-label={t("feed.previous")}
-                      disabled={pageIndex === 0 || query.isFetchingNextPage}
-                      onClick={() => {
-                        setPagination({ key, index: pageIndex - 1 })
-                      }}
-                    >
-                      <IconChevron aria-hidden="true" direction="left" />
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="icon"
-                      aria-label={t("feed.next")}
-                      disabled={
-                        (!hasLoadedNextPage && !query.hasNextPage) || query.isFetchingNextPage
-                      }
-                      onClick={() => {
-                        void nextPage()
-                      }}
-                    >
-                      <IconChevron aria-hidden="true" direction="right" />
-                    </Button>
-                  </ButtonGroup>
+                  <Pagination className="mx-0 w-auto justify-end">
+                    <PaginationContent>
+                      <PaginationItem>
+                        <Button
+                          variant="outline"
+                          size="icon"
+                          aria-label={t("feed.previous")}
+                          disabled={pageIndex === 0 || query.isFetchingNextPage}
+                          onClick={() => {
+                            setPagination({ key, index: pageIndex - 1 })
+                          }}
+                        >
+                          <IconChevron aria-hidden="true" direction="left" />
+                        </Button>
+                      </PaginationItem>
+                      <PaginationItem>
+                        <Button
+                          variant="outline"
+                          size="icon"
+                          aria-label={t("feed.next")}
+                          disabled={
+                            (!hasLoadedNextPage && !query.hasNextPage) || query.isFetchingNextPage
+                          }
+                          onClick={() => {
+                            void nextPage()
+                          }}
+                        >
+                          <IconChevron aria-hidden="true" direction="right" />
+                        </Button>
+                      </PaginationItem>
+                    </PaginationContent>
+                  </Pagination>
                 </div>
               </div>
             </>

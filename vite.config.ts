@@ -129,6 +129,10 @@ export default defineConfig({
               ],
             },
             { pattern: "^ButtonGroup$", allow: ["console-feed-filters"] },
+            {
+              pattern: "^Separator$",
+              allow: ["console-issue-detail-rail-divider", "console-issue-detail-event-rule"],
+            },
             { pattern: "^TableHead$", allow: ["console-select-column", "layout", "typography"] },
             { pattern: "^TableCell$", allow: ["console-select-column", "layout", "typography"] },
             { pattern: "^DropdownMenuContent$", allow: ["console-navigation-menu"] },

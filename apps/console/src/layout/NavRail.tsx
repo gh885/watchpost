@@ -9,7 +9,6 @@ import { IconSettings } from "@sentry/icons/settings"
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router"
 import { useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
-import { toast } from "sonner"
 
 import {
   Button,
@@ -20,6 +19,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
+  toast,
   useSidebar,
   useTheme,
 } from "@/index.ts"
@@ -115,7 +115,7 @@ function NavigationTools({ mobile = false }: { readonly mobile?: boolean }) {
   const { t } = useTranslation("nav")
   const { isMobile } = useSidebar()
   const unavailable = () => {
-    toast(t("preview.unavailable"))
+    toast.add({ title: t("preview.unavailable") })
   }
   const actions = {
     search: {
@@ -154,7 +154,7 @@ function NavigationTools({ mobile = false }: { readonly mobile?: boolean }) {
         >
           <DropdownMenuItem
             onClick={() => {
-              toast(t("preview.description"))
+              toast.add({ title: t("preview.description") })
             }}
           >
             <IconQuestion aria-hidden="true" />

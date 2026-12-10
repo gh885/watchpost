@@ -8,8 +8,10 @@
 @import "./styles/theme.css";
 @import "./styles/base.css";
 @import "./styles/button.css";
+@import "./styles/accordion.css";
 @import "./styles/input.css";
 @import "./styles/menu.css";
 @import "./styles/calendar.css";
+@import "./styles/pagination.css";
 @import "./components/search/search-bar.css";
-@import "./styles/sonner.css";
+@import "./styles/toast.css";
