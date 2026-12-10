@@ -1,9 +1,14 @@
 import { asProblems, Forbidden, type ListProjectsArgs, Unauthenticated } from "@watchpost/contract"
 import { Identity, MembershipStore, orgRoles } from "@watchpost/identity"
 
-import { ProjectStore } from "@watchpost/projects"
+import { type ProjectSummary, ProjectStore, profileOf } from "@watchpost/projects"
 import { Effect, Option } from "effect"
 import { HttpServerRequest } from "effect/http"
+
+const projectView = (project: ProjectSummary, canWrite: boolean) => ({
+  ...profileOf(project),
+  canWrite,
+})
 
 export const listProjects = Effect.fn("api.listProjects")(function* ({ query }: ListProjectsArgs) {
   const request = yield* HttpServerRequest.HttpServerRequest
@@ -20,18 +25,19 @@ export const listProjects = Effect.fn("api.listProjects")(function* ({ query }: 
   const permissions = orgRoles[role.value].statements.issue
   if (!permissions.includes("read")) return { projects: [] }
   const projects = yield* store.list(query.organizationId).pipe(asProblems)
-  const accessible = yield* Effect.filter(projects, (project) =>
-    role.value === "owner" || role.value === "manager"
-      ? Effect.succeed(true)
-      : memberships.inTeams(session.value.userId, project.teamIds).pipe(asProblems),
-  )
+  const canReadAll = role.value === "owner" || role.value === "manager"
+  const memberTeams = canReadAll
+    ? undefined
+    : yield* memberships
+        .teams(session.value.userId, [...new Set(projects.flatMap((project) => project.teamIds))])
+        .pipe(asProblems)
+  const canWrite = permissions.includes("write")
   return {
-    projects: accessible.map((project) => ({
-      projectId: project.projectId,
-      organizationId: project.organizationId,
-      slug: project.slug,
-      platform: project.platform,
-      canWrite: permissions.includes("write"),
-    })),
+    projects: projects
+      .filter(
+        (project) =>
+          memberTeams === undefined || project.teamIds.some((teamId) => memberTeams.has(teamId)),
+      )
+      .map((project) => projectView(project, canWrite)),
   }
 })

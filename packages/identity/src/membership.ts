@@ -1,5 +1,5 @@
 import { FAILURE_FIELDS, failureCodeSchema } from "@watchpost/model"
-import { type OrganizationId, type TeamId } from "@watchpost/projects/model"
+import type { OrganizationId, TeamId } from "@watchpost/projects/model"
 import { Context, type Effect, type Option, Schema } from "effect"
 import type { OrgRole } from "./identity.ts"
 
@@ -19,9 +19,9 @@ export class MembershipStore extends Context.Service<
       organizationId: OrganizationId,
       userId: string,
     ) => Effect.Effect<Option.Option<OrgRole>, MembershipError>
-    readonly inTeams: (
+    readonly teams: (
       userId: string,
       teamIds: readonly TeamId[],
-    ) => Effect.Effect<boolean, MembershipError>
+    ) => Effect.Effect<ReadonlySet<TeamId>, MembershipError>
   }
 >()("watchpost/identity/MembershipStore") {}

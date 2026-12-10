@@ -1,0 +1,1 @@
+CREATE INDEX "issues_project_first_seen_idx" ON "issues" ("project_id","first_seen" DESC NULLS LAST,"id" DESC NULLS LAST);

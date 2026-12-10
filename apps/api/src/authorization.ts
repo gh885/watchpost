@@ -51,8 +51,8 @@ export const authorization = Layer.effect(
       if (Option.isNone(role)) return yield* new Forbidden({ detail: "不在该组织" })
       if (role.value !== "owner" && role.value !== "manager") {
         if (project.teamIds.length === 0) return yield* new Forbidden({ detail: "项目未关联 team" })
-        const member = yield* memberships.inTeams(userId, project.teamIds).pipe(asProblems)
-        if (!member) return yield* new Forbidden({ detail: "不在项目所属 team" })
+        const memberTeams = yield* memberships.teams(userId, project.teamIds).pipe(asProblems)
+        if (memberTeams.size === 0) return yield* new Forbidden({ detail: "不在项目所属 team" })
       }
       return roleScopes(role.value)
     })
