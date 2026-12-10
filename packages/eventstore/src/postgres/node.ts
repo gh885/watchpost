@@ -1,6 +1,5 @@
 import type { Queryable } from "@watchpost/postgres"
 import { type EventId, type RawEvent, RawEventSchema } from "@watchpost/events/interfaces"
-import type { ProjectId } from "@watchpost/projects/model"
 import { and, eq, inArray, lt } from "drizzle-orm"
 import { Effect, Option, Schema } from "effect"
 import { deflateSync, inflateSync } from "node:zlib"
@@ -27,7 +26,7 @@ const decode = (data: Buffer): Effect.Effect<RawEvent, StoreError> =>
 export const putNode = Effect.fn("eventstore.putNode")(function* (
   db: Queryable,
   entry: {
-    readonly projectId: ProjectId
+    readonly projectId: string
     readonly eventId: EventId
     readonly raw: RawEvent
     readonly timestamp: Date
@@ -51,10 +50,10 @@ export const putNode = Effect.fn("eventstore.putNode")(function* (
 
 const getNodes = Effect.fn("eventstore.getNodes")(function* (
   db: Queryable,
-  projectId: ProjectId,
+  projectId: string,
   eventIds: readonly EventId[],
 ) {
-  if (eventIds.length === 0) return new Map<EventId, RawEvent>()
+  if (eventIds.length === 0) return new Map<string, RawEvent>()
   const rows = yield* db
     .select({ eventId: eventNodes.eventId, data: eventNodes.data })
     .from(eventNodes)
@@ -65,12 +64,12 @@ const getNodes = Effect.fn("eventstore.getNodes")(function* (
     (row) => Effect.map(decode(row.data), (raw) => [row.eventId, raw] as const),
     { concurrency: 1 },
   )
-  return new Map<EventId, RawEvent>(decoded)
+  return new Map<string, RawEvent>(decoded)
 })
 
 export const getNode = Effect.fn("eventstore.getNode")(function* (
   db: Queryable,
-  projectId: ProjectId,
+  projectId: string,
   eventId: EventId,
 ) {
   const nodes = yield* getNodes(db, projectId, [eventId])

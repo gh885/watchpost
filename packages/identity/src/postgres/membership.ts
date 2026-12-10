@@ -7,7 +7,7 @@ import { organizationMembers, teamMembers } from "./schema.ts"
 
 const unavailable = (cause: unknown) => new MembershipError({ code: "Unavailable", cause })
 
-const decodeRole = (input: unknown) =>
+const decodeRole = (input: string) =>
   Schema.decodeUnknownEffect(OrgRoleSchema)(input).pipe(
     Effect.mapError((cause) => new MembershipError({ code: "Corrupt", cause })),
   )

@@ -9,6 +9,7 @@ import {
   IssueTrendRangeSchema,
   SavedIssueViewInputSchema,
   SavedIssueViewSchema,
+  StatusActivitySchema,
 } from "@watchpost/issues/model"
 import { ProjectIdSchema } from "@watchpost/projects/model"
 import { Schema } from "effect"
@@ -64,14 +65,6 @@ const eventEdgeSchema = Schema.Struct({
   release: Schema.OptionFromNullOr(Schema.String),
   timestamp: TimestampSchema,
 })
-const activitySchema = Schema.Struct({
-  id: Schema.String.check(Schema.isUUID()),
-  actorId: Schema.String,
-  previousStatus: IssueStatusSchema,
-  status: IssueStatusSchema,
-  timestamp: TimestampSchema,
-})
-
 export type ListIssuesArgs = {
   readonly params: typeof collectionParams.Type
   readonly query: typeof listQuery.Type
@@ -134,7 +127,7 @@ const issuesGroup = HttpApiGroup.make("issues")
       params: issueParams,
       query: activityQuery,
       success: Schema.Struct({
-        activities: Schema.Array(activitySchema),
+        activities: Schema.Array(StatusActivitySchema),
         nextCursor: Schema.OptionFromNullOr(CursorSchema),
       }),
       error: [CorruptData, NotFound, ServiceUnavailable],

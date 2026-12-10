@@ -9,19 +9,12 @@ import {
   type IssueTrendRange,
   type SavedIssueView,
   type SavedIssueViewInput,
+  type StatusActivity,
 } from "./model.ts"
 import { type ProjectId } from "@watchpost/projects/model"
 
 import type { Db } from "@watchpost/postgres"
 import { Context, type Effect, type Option, Schema } from "effect"
-
-type StatusActivity = {
-  readonly id: string
-  readonly actorId: string
-  readonly previousStatus: IssueStatus
-  readonly status: IssueStatus
-  readonly timestamp: number
-}
 
 export class IssueError extends Schema.TaggedError<IssueError, { readonly brand: unique symbol }>()(
   "IssueError",

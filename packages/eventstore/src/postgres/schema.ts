@@ -1,48 +1,50 @@
 import {
   EVENT_TYPE_VALUES,
+  EventIdSchema,
   LEVEL_VALUES,
-  type EventType,
-  type Level,
+  LevelSchema,
+  LocationSchema,
   type Location,
-  type EventId,
 } from "@watchpost/events/interfaces"
 
-import { type IssueId } from "@watchpost/issues/model"
-import { type ProjectId } from "@watchpost/projects/model"
+import { IssueIdSchema } from "@watchpost/issues/model"
+import { epochSeconds } from "@watchpost/postgres"
+import { createInsertSchema, createSelectSchema } from "drizzle-orm/effect-schema"
+import { Schema } from "effect"
 import { sql } from "drizzle-orm"
 import {
   check,
   index,
   integer,
   jsonb,
-  pgTable,
+  snakeCase,
   text,
   timestamp,
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core"
-import type { GroupingSchema } from "../model.ts"
+import { GroupingSchema } from "../model.ts"
 
-export const events = pgTable(
+export const events = snakeCase.table(
   "events",
   {
-    id: uuid("id").primaryKey().defaultRandom(),
-    projectId: text("project_id").$type<ProjectId>().notNull(),
-    eventId: text("event_id").$type<EventId>().notNull(),
-    receivedAt: timestamp("received_at", { withTimezone: true }).notNull().defaultNow(),
-    timestamp: timestamp("timestamp", { withTimezone: true }).notNull(),
-    type: text("type", { enum: EVENT_TYPE_VALUES }).$type<EventType>().notNull(),
-    level: text("level", { enum: LEVEL_VALUES }).$type<Level>(),
-    platform: text("platform"),
-    environment: text("environment"),
-    release: text("release"),
-    traceId: text("trace_id"),
-    userKey: text("user_key"),
-    issueId: uuid("issue_id").$type<IssueId>().notNull(),
-    configRevision: integer("config_revision").notNull(),
-    grouping: jsonb("grouping").$type<typeof GroupingSchema.Encoded>().notNull(),
-    title: text("title").notNull(),
-    location: jsonb("location").$type<Location>(),
+    id: uuid().primaryKey().defaultRandom(),
+    projectId: text().notNull(),
+    eventId: text().notNull(),
+    receivedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    timestamp: timestamp({ withTimezone: true }).notNull(),
+    type: text({ enum: EVENT_TYPE_VALUES }).notNull(),
+    level: text({ enum: LEVEL_VALUES }),
+    platform: text(),
+    environment: text(),
+    release: text(),
+    traceId: text(),
+    userKey: text(),
+    issueId: uuid().notNull(),
+    configRevision: integer().notNull(),
+    grouping: jsonb().$type<typeof GroupingSchema.Encoded>().notNull(),
+    title: text().notNull(),
+    location: jsonb().$type<Location>(),
   },
   (table) => [
     uniqueIndex("events_project_event_id_idx").on(table.projectId, table.eventId),
@@ -73,4 +75,37 @@ export const events = pgTable(
     ),
     check("events_config_revision_check", sql`${table.configRevision} > 0`),
   ],
+)
+
+const eventColumns = createSelectSchema(events, {
+  eventId: () => EventIdSchema,
+  issueId: () => IssueIdSchema,
+  level: () => LevelSchema,
+  location: () => LocationSchema,
+  grouping: () => GroupingSchema,
+  timestamp: () => epochSeconds,
+  receivedAt: () => epochSeconds,
+  configRevision: (column) => column.check(Schema.isGreaterThan(0)),
+})
+
+export const eventEdgeColumns = Schema.Struct({
+  eventId: eventColumns.fields.eventId,
+  release: Schema.OptionFromNullOr(Schema.String),
+  timestamp: eventColumns.fields.timestamp,
+})
+
+export const encodeEventInsert = Schema.encodeEffect(
+  createInsertSchema(events, {
+    timestamp: () => epochSeconds,
+    receivedAt: () => epochSeconds,
+    level: () => Schema.OptionFromNullOr(LevelSchema),
+    platform: () => Schema.OptionFromNullOr(Schema.String),
+    environment: () => Schema.OptionFromNullOr(Schema.String),
+    release: () => Schema.OptionFromNullOr(Schema.String),
+    traceId: () => Schema.OptionFromNullOr(Schema.String),
+    userKey: () => Schema.OptionFromNullOr(Schema.String),
+    location: () => Schema.OptionFromNullOr(LocationSchema),
+    grouping: () => GroupingSchema,
+    configRevision: (column) => column.check(Schema.isGreaterThan(0)),
+  }),
 )

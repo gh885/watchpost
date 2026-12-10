@@ -1,49 +1,50 @@
-import type { ProjectId } from "@watchpost/projects/model"
 import { sql } from "drizzle-orm"
 import {
   boolean,
   check,
   index,
   integer,
-  pgTable,
   primaryKey,
+  snakeCase,
   text,
   timestamp,
   uuid,
 } from "drizzle-orm/pg-core"
-import type { AuthScope } from "../scope.ts"
+import { AuthScopeSchema, type AuthScope } from "../scope.ts"
+import { createInsertSchema } from "drizzle-orm/effect-schema"
+import { Schema } from "effect"
 
-export const users = pgTable("user", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  name: text("name").notNull(),
-  email: text("email").notNull().unique(),
-  emailVerified: boolean("email_verified").notNull(),
-  image: text("image"),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-  updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+export const users = snakeCase.table("user", {
+  id: uuid().primaryKey().defaultRandom(),
+  name: text().notNull(),
+  email: text().notNull().unique(),
+  emailVerified: boolean().notNull(),
+  image: text(),
+  createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
 })
 
-export const organizations = pgTable("organization", {
-  id: uuid("id").primaryKey().defaultRandom(),
-  name: text("name").notNull(),
-  slug: text("slug").notNull().unique(),
-  logo: text("logo"),
-  metadata: text("metadata"),
-  createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+export const organizations = snakeCase.table("organization", {
+  id: uuid().primaryKey().defaultRandom(),
+  name: text().notNull(),
+  slug: text().notNull().unique(),
+  logo: text(),
+  metadata: text(),
+  createdAt: timestamp({ withTimezone: true }).notNull(),
 })
 
-export const organizationMembers = pgTable(
+export const organizationMembers = snakeCase.table(
   "member",
   {
-    id: uuid("id").primaryKey().defaultRandom(),
-    organizationId: uuid("organization_id")
+    id: uuid().primaryKey().defaultRandom(),
+    organizationId: uuid()
       .notNull()
       .references(() => organizations.id, { onDelete: "cascade" }),
-    userId: uuid("user_id")
+    userId: uuid()
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    role: text("role").notNull(),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
+    role: text().notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull(),
   },
   (table) => [
     index("member_organization_id_idx").on(table.organizationId),
@@ -51,20 +52,20 @@ export const organizationMembers = pgTable(
   ],
 )
 
-export const invitations = pgTable(
+export const invitations = snakeCase.table(
   "invitation",
   {
-    id: uuid("id").primaryKey().defaultRandom(),
-    organizationId: uuid("organization_id")
+    id: uuid().primaryKey().defaultRandom(),
+    organizationId: uuid()
       .notNull()
       .references(() => organizations.id, { onDelete: "cascade" }),
-    email: text("email").notNull(),
-    role: text("role"),
-    teamId: text("team_id"),
-    status: text("status").notNull(),
-    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-    inviterId: uuid("inviter_id")
+    email: text().notNull(),
+    role: text(),
+    teamId: text(),
+    status: text().notNull(),
+    expiresAt: timestamp({ withTimezone: true }).notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    inviterId: uuid()
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
   },
@@ -74,33 +75,33 @@ export const invitations = pgTable(
   ],
 )
 
-export const teams = pgTable(
+export const teams = snakeCase.table(
   "team",
   {
-    id: uuid("id").primaryKey().defaultRandom(),
-    name: text("name").notNull(),
-    memberCount: integer("member_count").notNull(),
-    organizationId: uuid("organization_id")
+    id: uuid().primaryKey().defaultRandom(),
+    name: text().notNull(),
+    memberCount: integer().notNull(),
+    organizationId: uuid()
       .notNull()
       .references(() => organizations.id, { onDelete: "cascade" }),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }),
+    createdAt: timestamp({ withTimezone: true }).notNull(),
+    updatedAt: timestamp({ withTimezone: true }),
   },
   (table) => [index("team_organization_id_idx").on(table.organizationId)],
 )
 
-export const teamMembers = pgTable(
+export const teamMembers = snakeCase.table(
   "team_member",
   {
-    id: uuid("id").primaryKey().defaultRandom(),
-    teamId: uuid("team_id")
+    id: uuid().primaryKey().defaultRandom(),
+    teamId: uuid()
       .notNull()
       .references(() => teams.id, { onDelete: "cascade" }),
-    userId: uuid("user_id")
+    userId: uuid()
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    membershipKey: text("membership_key").unique(),
-    createdAt: timestamp("created_at", { withTimezone: true }),
+    membershipKey: text().unique(),
+    createdAt: timestamp({ withTimezone: true }),
   },
   (table) => [
     index("team_member_team_id_idx").on(table.teamId),
@@ -108,74 +109,74 @@ export const teamMembers = pgTable(
   ],
 )
 
-export const sessions = pgTable(
+export const sessions = snakeCase.table(
   "session",
   {
-    id: uuid("id").primaryKey().defaultRandom(),
-    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
-    token: text("token").notNull().unique(),
-    ipAddress: text("ip_address"),
-    userAgent: text("user_agent"),
-    userId: uuid("user_id")
+    id: uuid().primaryKey().defaultRandom(),
+    expiresAt: timestamp({ withTimezone: true }).notNull(),
+    token: text().notNull().unique(),
+    ipAddress: text(),
+    userAgent: text(),
+    userId: uuid()
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    activeOrganizationId: text("active_organization_id"),
-    activeTeamId: text("active_team_id"),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+    activeOrganizationId: text(),
+    activeTeamId: text(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp({ withTimezone: true }).notNull(),
   },
   (table) => [index("session_user_id_idx").on(table.userId)],
 )
 
-export const accounts = pgTable(
+export const accounts = snakeCase.table(
   "account",
   {
-    id: uuid("id").primaryKey().defaultRandom(),
-    accountId: text("account_id").notNull(),
-    providerId: text("provider_id").notNull(),
-    userId: uuid("user_id")
+    id: uuid().primaryKey().defaultRandom(),
+    accountId: text().notNull(),
+    providerId: text().notNull(),
+    userId: uuid()
       .notNull()
       .references(() => users.id, { onDelete: "cascade" }),
-    accessToken: text("access_token"),
-    refreshToken: text("refresh_token"),
-    idToken: text("id_token"),
-    accessTokenExpiresAt: timestamp("access_token_expires_at", { withTimezone: true }),
-    refreshTokenExpiresAt: timestamp("refresh_token_expires_at", { withTimezone: true }),
-    scope: text("scope"),
-    password: text("password"),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull(),
+    accessToken: text(),
+    refreshToken: text(),
+    idToken: text(),
+    accessTokenExpiresAt: timestamp({ withTimezone: true }),
+    refreshTokenExpiresAt: timestamp({ withTimezone: true }),
+    scope: text(),
+    password: text(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp({ withTimezone: true }).notNull(),
   },
   (table) => [index("account_user_id_idx").on(table.userId)],
 )
 
-export const verifications = pgTable(
+export const verifications = snakeCase.table(
   "verification",
   {
-    id: uuid("id").primaryKey().defaultRandom(),
-    identifier: text("identifier").notNull(),
-    value: text("value").notNull(),
-    expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
-    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+    id: uuid().primaryKey().defaultRandom(),
+    identifier: text().notNull(),
+    value: text().notNull(),
+    expiresAt: timestamp({ withTimezone: true }).notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [index("verification_identifier_idx").on(table.identifier)],
 )
 
-export const authTokens = pgTable(
+export const authTokens = snakeCase.table(
   "auth_token",
   {
-    id: uuid("id").primaryKey().defaultRandom(),
-    userId: uuid("user_id").references(() => users.id, { onDelete: "cascade" }),
-    organizationId: uuid("organization_id").references(() => organizations.id, {
+    id: uuid().primaryKey().defaultRandom(),
+    userId: uuid().references(() => users.id, { onDelete: "cascade" }),
+    organizationId: uuid().references(() => organizations.id, {
       onDelete: "cascade",
     }),
-    name: text("name").notNull(),
-    tokenHash: text("token_hash").notNull().unique(),
-    scopes: text("scopes").array().$type<AuthScope>().notNull(),
-    expiresAt: timestamp("expires_at", { withTimezone: true }),
-    enabled: boolean("enabled").notNull().default(true),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    name: text().notNull(),
+    tokenHash: text().notNull().unique(),
+    scopes: text().array().$type<AuthScope>().notNull(),
+    expiresAt: timestamp({ withTimezone: true }),
+    enabled: boolean().notNull().default(true),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
     check(
@@ -187,16 +188,23 @@ export const authTokens = pgTable(
   ],
 )
 
-export const authTokenProjects = pgTable(
+export const authTokenProjects = snakeCase.table(
   "auth_token_project",
   {
-    tokenId: uuid("token_id")
+    tokenId: uuid()
       .notNull()
       .references(() => authTokens.id, { onDelete: "cascade" }),
-    projectId: text("project_id").$type<ProjectId>().notNull(),
+    projectId: text().notNull(),
   },
   (table) => [
     primaryKey({ columns: [table.tokenId, table.projectId] }),
     index("auth_token_project_project_id_idx").on(table.projectId),
   ],
+)
+
+export const encodeAuthTokenInsert = Schema.encodeEffect(
+  createInsertSchema(authTokens, {
+    scopes: () => Schema.mutable(Schema.Array(AuthScopeSchema)),
+    expiresAt: () => Schema.OptionFromNullOr(Schema.Date),
+  }),
 )

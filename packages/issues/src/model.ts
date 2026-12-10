@@ -97,3 +97,13 @@ export const SavedIssueViewSchema = Schema.Struct({
 })
 
 export type SavedIssueView = typeof SavedIssueViewSchema.Type
+
+export const StatusActivitySchema = Schema.Struct({
+  id: Schema.String.check(Schema.isUUID()),
+  actorId: Schema.String,
+  previousStatus: IssueStatusSchema,
+  status: IssueStatusSchema,
+  timestamp: Schema.Finite,
+})
+
+export type StatusActivity = typeof StatusActivitySchema.Type

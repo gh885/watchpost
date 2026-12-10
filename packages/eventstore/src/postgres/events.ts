@@ -1,5 +1,4 @@
 import {
-  EventSchema,
   type Event,
   type ProjectEvent,
   type EventId,
@@ -7,10 +6,9 @@ import {
 } from "@watchpost/events/interfaces"
 
 import type { IssueId } from "@watchpost/issues/model"
-import { type ProjectId } from "@watchpost/projects/model"
-import type { Queryable } from "@watchpost/postgres"
+import { epochOf, toDate, type Queryable } from "@watchpost/postgres"
 import { and, asc, desc, eq, gte, lt, sql } from "drizzle-orm"
-import { DateTime, Effect, Option, Schema } from "effect"
+import { Effect, Option, Schema } from "effect"
 import {
   DuplicateEvent,
   StoreError,
@@ -20,20 +18,16 @@ import {
   type IssueEventSelection,
   type ListOptions,
 } from "../eventstore.ts"
-import { EventSummarySchema } from "../model.ts"
+import { EventSummarySchema, StoredEventSchema } from "../model.ts"
 import { getNode, putNode } from "./node.ts"
-import { events } from "./schema.ts"
+import { encodeEventInsert, eventEdgeColumns, events } from "./schema.ts"
 
 const unavailable = (cause: unknown) => new StoreError({ code: "Unavailable", cause })
-const toEventEdge = (row: { eventId: EventId; release: string | null; timestamp: Date }) => ({
-  eventId: row.eventId,
-  release: Option.fromNullOr(row.release),
-  timestamp: row.timestamp.getTime() / 1000,
-})
 const corrupt = (cause: unknown) => new StoreError({ code: "Corrupt", cause })
-const decodeEvent = Schema.decodeUnknownEffect(EventSchema)
 
-const toDate = (seconds: number): Date => DateTime.toDate(DateTime.makeUnsafe(seconds * 1000))
+const decodeEventEdge = Schema.decodeUnknownEffect(eventEdgeColumns)
+const decodeEventSummary = Schema.decodeUnknownEffect(EventSummarySchema)
+const decodeStoredEvent = Schema.decodeUnknownEffect(StoredEventSchema)
 
 const userKey = (user: Event["user"]): string | null =>
   Option.fromUndefinedOr(user).pipe(
@@ -54,26 +48,27 @@ export const insertEvent = Effect.fn("eventstore.insert")(function* (
   event: ProjectEvent,
   metadata: EventMetadata,
 ) {
+  const values = yield* encodeEventInsert({
+    projectId: event.project_id,
+    eventId: event.event.event_id,
+    timestamp: event.event.timestamp,
+    type: event.event.type,
+    level: Option.fromUndefinedOr(event.event.level),
+    platform: Option.fromUndefinedOr(event.event.platform),
+    environment: Option.fromUndefinedOr(event.event.environment),
+    release: Option.fromUndefinedOr(event.event.release),
+    traceId: Option.fromUndefinedOr(event.event.contexts?.trace?.trace_id),
+    userKey: Option.fromNullOr(userKey(event.event.user)),
+    issueId: metadata.issueId,
+    receivedAt: metadata.receivedAt,
+    configRevision: metadata.configRevision,
+    grouping: metadata.grouping,
+    title: metadata.title,
+    location: metadata.location,
+  }).pipe(Effect.mapError(corrupt))
   const rows = yield* db
     .insert(events)
-    .values({
-      projectId: event.project_id,
-      eventId: event.event.event_id,
-      timestamp: toDate(event.event.timestamp),
-      type: event.event.type,
-      level: event.event.level ?? null,
-      platform: event.event.platform ?? null,
-      environment: event.event.environment ?? null,
-      release: event.event.release ?? null,
-      traceId: event.event.contexts?.trace?.trace_id ?? null,
-      userKey: userKey(event.event.user),
-      issueId: metadata.issueId,
-      receivedAt: toDate(metadata.receivedAt),
-      configRevision: metadata.configRevision,
-      grouping: metadata.grouping,
-      title: metadata.title,
-      location: Option.getOrNull(metadata.location),
-    })
+    .values(values)
     .onConflictDoNothing({ target: [events.projectId, events.eventId] })
     .returning({ id: events.id })
     .pipe(Effect.mapError(unavailable))
@@ -108,20 +103,20 @@ const eventConditions = (filters: Omit<IssueEventOptions, "eventId">) => [
 
 export const listEvents = Effect.fn("eventstore.list")(function* (
   db: Queryable,
-  projectId: ProjectId,
+  projectId: string,
   options: ListOptions,
 ) {
   const rows = yield* db
     .select({
       id: events.id,
-      eventId: events.eventId,
-      issueId: events.issueId,
+      event_id: events.eventId,
+      issue_id: events.issueId,
       type: events.type,
       level: events.level,
       environment: events.environment,
       release: events.release,
-      timestamp: events.timestamp,
-      receivedAt: events.receivedAt,
+      timestamp: epochOf(events.timestamp),
+      received_at: epochOf(events.receivedAt),
       title: events.title,
       location: events.location,
     })
@@ -145,74 +140,48 @@ export const listEvents = Effect.fn("eventstore.list")(function* (
     .limit(options.limit + 1)
     .pipe(Effect.mapError(unavailable))
   const selected = rows.slice(0, options.limit)
-  const items = yield* Effect.forEach(
-    selected,
-    (row) =>
-      Schema.decodeEffect(EventSummarySchema)({
-        event_id: row.eventId,
-        issue_id: row.issueId,
-        type: row.type,
-        level: row.level,
-        environment: row.environment,
-        release: row.release,
-        timestamp: row.timestamp.getTime() / 1000,
-        received_at: row.receivedAt.getTime() / 1000,
-        title: row.title,
-        location: row.location,
-      }).pipe(Effect.mapError(corrupt)),
-    { concurrency: 1 },
-  )
+  const items = yield* Effect.forEach(selected, (row) => decodeEventSummary(row), {
+    concurrency: 1,
+  }).pipe(Effect.mapError(corrupt))
   const last = selected.at(-1)
   return {
     items,
     nextCursor:
       rows.length > options.limit && last !== undefined
-        ? Option.some({ timestamp: last.receivedAt.getTime(), id: last.id })
+        ? Option.some({ timestamp: last.received_at * 1000, id: last.id })
         : Option.none(),
   }
 })
 
-const eventDetail = {
-  eventId: events.eventId,
-  issueId: events.issueId,
-  receivedAt: events.receivedAt,
-  configRevision: events.configRevision,
+const storedEventHeader = {
+  issue_id: events.issueId,
+  received_at: epochOf(events.receivedAt),
+  config_revision: events.configRevision,
   grouping: events.grouping,
 }
 
-type StoredEventRow = Pick<typeof events.$inferSelect, keyof typeof eventDetail>
-
-const toStoredEvent = (
-  row: StoredEventRow,
-  raw: RawEvent,
-): Effect.Effect<StoredEvent, StoreError> =>
-  decodeEvent(raw).pipe(
-    Effect.mapError(corrupt),
-    Effect.map((event): StoredEvent => ({
-      event,
-      raw,
-      issue_id: row.issueId,
-      received_at: row.receivedAt.getTime() / 1000,
-      config_revision: row.configRevision,
-      grouping: row.grouping,
-    })),
-  )
-
 const loadStoredEvent = (
   db: Queryable,
-  projectId: ProjectId,
-  row: StoredEventRow,
+  projectId: string,
+  row: {
+    readonly issue_id: string
+    readonly received_at: number
+    readonly config_revision: number
+    readonly grouping: StoredEvent["grouping"]
+  },
+  eventId: EventId,
 ): Effect.Effect<StoredEvent, StoreError> =>
-  Effect.flatMap(getNode(db, projectId, row.eventId), (raw) =>
+  Effect.flatMap(getNode(db, projectId, eventId), (raw) =>
     Option.match(raw, {
-      onNone: () => Effect.fail(new StoreError({ code: "NotFound", cause: row.eventId })),
-      onSome: (node) => toStoredEvent(row, node),
+      onNone: () => Effect.fail(new StoreError({ code: "NotFound", cause: eventId })),
+      onSome: (node: RawEvent) =>
+        decodeStoredEvent({ ...row, event: node, raw: node }).pipe(Effect.mapError(corrupt)),
     }),
   )
 
 export const selectIssueEvent = Effect.fn("eventstore.selectIssueEvent")(function* (
   db: Queryable,
-  projectId: ProjectId,
+  projectId: string,
   issueId: IssueId,
   options: IssueEventOptions,
 ): Effect.fn.Return<IssueEventSelection, StoreError> {
@@ -229,17 +198,22 @@ export const selectIssueEvent = Effect.fn("eventstore.selectIssueEvent")(functio
       .orderBy(order(events.timestamp), order(events.eventId))
       .limit(1)
       .pipe(
-        Effect.map((rows) => Option.fromUndefinedOr(rows[0])),
         Effect.mapError(unavailable),
+        Effect.flatMap((rows) =>
+          Option.match(Option.fromUndefinedOr(rows[0]), {
+            onNone: () => Effect.succeedNone,
+            onSome: (row) => decodeEventEdge(row).pipe(Effect.mapError(corrupt), Effect.asSome),
+          }),
+        ),
       )
   const [first, latest] = yield* Effect.all([edge(asc), edge(desc)], { concurrency: 2 })
-  const edges = { first: Option.map(first, toEventEdge), latest: Option.map(latest, toEventEdge) }
+  const edges = { first, latest }
   const target = Option.orElse(options.eventId, () => Option.map(latest, (row) => row.eventId))
   if (Option.isNone(target)) {
     return { ...edges, selected: Option.none(), previous: Option.none(), next: Option.none() }
   }
   const [row] = yield* db
-    .select({ ...eventDetail, timestamp: sql<string>`${events.timestamp}::text` })
+    .select({ ...storedEventHeader, timestamp: sql<string>`${events.timestamp}::text` })
     .from(events)
     .where(and(scope, eq(events.eventId, target.value)))
     .limit(1)
@@ -251,7 +225,7 @@ export const selectIssueEvent = Effect.fn("eventstore.selectIssueEvent")(functio
   const position = sql`(${events.timestamp}, ${events.eventId})`
   const [selected, previous, next] = yield* Effect.all(
     [
-      loadStoredEvent(db, projectId, row),
+      loadStoredEvent(db, projectId, row, target.value),
       edge(desc, sql`${position} < ${key}`),
       edge(asc, sql`${position} > ${key}`),
     ],
@@ -267,16 +241,16 @@ export const selectIssueEvent = Effect.fn("eventstore.selectIssueEvent")(functio
 
 export const getEvent = Effect.fn("eventstore.get")(function* (
   db: Queryable,
-  projectId: ProjectId,
+  projectId: string,
   eventId: EventId,
 ) {
   const rows = yield* db
-    .select(eventDetail)
+    .select(storedEventHeader)
     .from(events)
     .where(and(eq(events.projectId, projectId), eq(events.eventId, eventId)))
     .limit(1)
     .pipe(Effect.mapError(unavailable))
   const row = rows[0]
   if (row === undefined) return yield* new StoreError({ code: "NotFound", cause: eventId })
-  return yield* loadStoredEvent(db, projectId, row)
+  return yield* loadStoredEvent(db, projectId, row, eventId)
 })

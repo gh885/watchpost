@@ -1,27 +1,26 @@
-import type { OrganizationId, ProjectId, TeamId } from "../model.ts"
 import { sql } from "drizzle-orm"
 import {
   boolean,
   check,
   index,
   integer,
-  pgTable,
   primaryKey,
+  snakeCase,
   text,
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core"
 
-export const projects = pgTable(
+export const projects = snakeCase.table(
   "projects",
   {
-    id: text("id").$type<ProjectId>().primaryKey(),
-    organizationId: uuid("organization_id").$type<OrganizationId>().notNull(),
-    slug: text("slug").notNull(),
-    enabled: boolean("enabled").notNull().default(true),
-    configRevision: integer("config_revision").notNull().default(1),
-    projectRoot: text("project_root"),
-    platform: text("platform"),
+    id: text().primaryKey(),
+    organizationId: uuid().notNull(),
+    slug: text().notNull(),
+    enabled: boolean().notNull().default(true),
+    configRevision: integer().notNull().default(1),
+    projectRoot: text(),
+    platform: text(),
   },
   (table) => [
     uniqueIndex("projects_organization_slug_idx").on(table.organizationId, table.slug),
@@ -29,14 +28,13 @@ export const projects = pgTable(
   ],
 )
 
-export const projectTeams = pgTable(
+export const projectTeams = snakeCase.table(
   "project_teams",
   {
-    projectId: text("project_id")
-      .$type<ProjectId>()
+    projectId: text()
       .notNull()
       .references(() => projects.id),
-    teamId: uuid("team_id").$type<TeamId>().notNull(),
+    teamId: uuid().notNull(),
   },
   (table) => [
     primaryKey({ columns: [table.projectId, table.teamId] }),
@@ -44,15 +42,14 @@ export const projectTeams = pgTable(
   ],
 )
 
-export const projectKeys = pgTable(
+export const projectKeys = snakeCase.table(
   "project_keys",
   {
-    publicKey: text("public_key").primaryKey(),
-    projectId: text("project_id")
-      .$type<ProjectId>()
+    publicKey: text().primaryKey(),
+    projectId: text()
       .notNull()
       .references(() => projects.id),
-    enabled: boolean("enabled").notNull().default(true),
+    enabled: boolean().notNull().default(true),
   },
   (table) => [index("project_keys_project_idx").on(table.projectId)],
 )
