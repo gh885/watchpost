@@ -1,5 +1,5 @@
 import { useTranslation } from "react-i18next"
-import { Button, Empty, EmptyDescription, EmptyHeader, EmptyTitle, Spinner } from "@/index.ts"
+import { Button, Empty, EmptyDescription, EmptyHeader, EmptyTitle, Skeleton } from "@/index.ts"
 
 export function QueryState({
   pending = false,
@@ -18,8 +18,10 @@ export function QueryState({
   const hasError = error !== undefined && error !== null
   if (pending)
     return (
-      <output aria-label={t("query.loading")} className="flex justify-center p-8">
-        <Spinner />
+      <output aria-label={t("query.loading")} className="flex flex-col gap-3 p-8">
+        <Skeleton className="h-4 w-1/3" />
+        <Skeleton className="h-4 w-2/3" />
+        <Skeleton className="h-4 w-1/2" />
       </output>
     )
   return (

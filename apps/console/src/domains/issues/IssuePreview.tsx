@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query"
 import { Option } from "effect"
 import { useTranslation } from "react-i18next"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/index.ts"
+import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/index.ts"
 import { eventQueryOptions, eventsQueryOptions } from "#/domains/events/queries.ts"
 import type { Issue } from "#/shared/api/client.ts"
 
@@ -75,13 +75,13 @@ export function IssuePreview({
   readonly title: string
 }) {
   return (
-    <Tooltip>
-      <TooltipTrigger delay={400} render={<strong data-slot="issue-title" />}>
+    <HoverCard>
+      <HoverCardTrigger delay={400} render={<strong data-slot="issue-title" />}>
         {title}
-      </TooltipTrigger>
-      <TooltipContent data-slot="issue-preview" side="top" align="start" sideOffset={8}>
+      </HoverCardTrigger>
+      <HoverCardContent side="top" align="start" sideOffset={8}>
         <StackPreview issue={issue} projectId={projectId} userId={userId} />
-      </TooltipContent>
-    </Tooltip>
+      </HoverCardContent>
+    </HoverCard>
   )
 }

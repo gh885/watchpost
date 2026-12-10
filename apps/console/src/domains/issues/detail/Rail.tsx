@@ -1,10 +1,20 @@
-import { IconChevron } from "@sentry/icons/chevron"
 import { IconExpand } from "@sentry/icons/expand"
 import { IconInfo } from "@sentry/icons/info"
-import { type ReactNode, useState } from "react"
+import { type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
-import { Button, InputGroup, InputGroupInput } from "@/index.ts"
+import {
+  Accordion,
+  AccordionContent,
+  AccordionItem,
+  AccordionTrigger,
+  Button,
+  Item,
+  ItemActions,
+  ItemTitle,
+  Separator,
+  Textarea,
+} from "@/index.ts"
 
 const SEEN = [
   { key: "lastSeen", value: "lastSeenValue", release: "2.14.0" },
@@ -22,32 +32,18 @@ function Section({
   readonly aside?: ReactNode
   readonly children: ReactNode
 }) {
-  const [open, setOpen] = useState(true)
   return (
-    <section className="console-issue-detail-rail-section">
-      <h2 className="console-issue-detail-rail-heading">
-        <button
-          type="button"
-          aria-expanded={open}
-          aria-controls={`issue-detail-rail-${id}`}
-          className="console-issue-detail-rail-toggle"
-          onClick={() => {
-            setOpen(!open)
-          }}
-        >
-          <IconChevron aria-hidden="true" size="xs" direction={open ? "down" : "right"} />
+    <Accordion defaultValue={[id]}>
+      <AccordionItem value={id}>
+        <AccordionTrigger>
           <span>{title}</span>
           {aside}
-        </button>
-      </h2>
-      <div
-        id={`issue-detail-rail-${id}`}
-        className="console-issue-detail-rail-content"
-        hidden={!open}
-      >
-        {children}
-      </div>
-    </section>
+        </AccordionTrigger>
+        <AccordionContent>
+          <div className="console-issue-detail-rail-content">{children}</div>
+        </AccordionContent>
+      </AccordionItem>
+    </Accordion>
   )
 }
 
@@ -72,7 +68,7 @@ export function IssueDetailRail() {
         ))}
       </div>
 
-      <hr className="console-issue-detail-rail-divider" />
+      <Separator className="console-issue-detail-rail-divider" />
 
       <Section
         id="seer"
@@ -91,22 +87,21 @@ export function IssueDetailRail() {
         </div>
       </Section>
 
-      <hr className="console-issue-detail-rail-divider" />
+      <Separator className="console-issue-detail-rail-divider" />
 
       <Section id="links" title={t("detail.rail.externalLinks")}>
         <span className="console-issue-detail-rail-link">{t("detail.rail.externalLinksHint")}</span>
       </Section>
 
-      <hr className="console-issue-detail-rail-divider" />
+      <Separator className="console-issue-detail-rail-divider" />
 
       <Section id="activity" title={t("detail.rail.activity")}>
         <div className="console-issue-detail-activity">
-          <InputGroup>
-            <InputGroupInput
-              aria-label={t("detail.rail.addComment")}
-              placeholder={t("detail.rail.addComment")}
-            />
-          </InputGroup>
+          <Textarea
+            aria-label={t("detail.rail.addComment")}
+            placeholder={t("detail.rail.addComment")}
+            rows={2}
+          />
           <div className="console-issue-detail-activity-item">
             <span className="console-issue-detail-activity-avatar" aria-hidden="true" />
             <div className="console-issue-detail-activity-content">
@@ -128,25 +123,29 @@ export function IssueDetailRail() {
         </div>
       </Section>
 
-      <hr className="console-issue-detail-rail-divider" />
+      <Separator className="console-issue-detail-rail-divider" />
 
-      <div className="console-issue-detail-rail-row">
-        <h2 className="console-issue-detail-rail-title">{t("detail.rail.similar")}</h2>
-        <button type="button" className="console-issue-detail-rail-view">
-          {t("detail.rail.view")}
-        </button>
-      </div>
+      <Item size="xs">
+        <ItemTitle>{t("detail.rail.similar")}</ItemTitle>
+        <ItemActions className="ml-auto">
+          <Button size="xs" variant="ghost">
+            {t("detail.rail.view")}
+          </Button>
+        </ItemActions>
+      </Item>
 
-      <hr className="console-issue-detail-rail-divider" />
+      <Separator className="console-issue-detail-rail-divider" />
 
-      <div className="console-issue-detail-rail-row">
-        <h2 className="console-issue-detail-rail-title">{t("detail.rail.merged")}</h2>
-        <button type="button" className="console-issue-detail-rail-view">
-          {t("detail.rail.view")}
-        </button>
-      </div>
+      <Item size="xs">
+        <ItemTitle>{t("detail.rail.merged")}</ItemTitle>
+        <ItemActions className="ml-auto">
+          <Button size="xs" variant="ghost">
+            {t("detail.rail.view")}
+          </Button>
+        </ItemActions>
+      </Item>
 
-      <hr className="console-issue-detail-rail-divider" />
+      <Separator className="console-issue-detail-rail-divider" />
     </aside>
   )
 }

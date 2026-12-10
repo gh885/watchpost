@@ -368,7 +368,7 @@
   height: 16px;
 }
 
-[data-slot="issue-assignee"][data-size="default"] [data-slot="issue-avatar"] {
+[data-slot="issue-assignee"][data-size="default"] [data-slot="avatar"] {
   width: 20px;
   height: 20px;
 }
@@ -382,22 +382,26 @@
   line-height: 1.4;
 }
 
-[data-slot="issue-avatar"] {
-  display: inline-flex;
+[data-slot="issue-assignee"] [data-slot="avatar"],
+[data-issue-menu="assignee"] [data-slot="avatar"] {
   width: 16px;
   height: 16px;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--radius-full);
+
+  &::after {
+    content: none;
+  }
+}
+
+[data-slot="issue-assignee"] [data-slot="avatar-fallback"],
+[data-issue-menu="assignee"] [data-slot="avatar-fallback"] {
   background: var(--color-accent-foreground);
   color: var(--color-background);
   font-size: var(--font-size-caption);
   font-weight: var(--font-weight-medium);
+}
 
-  &[data-unassigned] {
-    background: var(--color-surface-raised);
-  }
+[data-slot="avatar"][data-unassigned] [data-slot="avatar-fallback"] {
+  background: var(--color-surface-raised);
 }
 
 [data-issue-batch-header] {
@@ -497,6 +501,12 @@
 [data-slot="issue-preview-message"] {
   padding: var(--space-xl);
   color: var(--color-muted-foreground);
+}
+
+[data-slot="hover-card-content"]:has([data-slot="issue-stack-preview"]) {
+  width: max-content;
+  max-width: calc(100vw - 32px);
+  padding: 0;
 }
 
 [data-slot="issue-stack-preview"] {

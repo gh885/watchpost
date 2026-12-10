@@ -6,15 +6,21 @@ import { IconSeer } from "@sentry/icons/seer"
 import { Link } from "@tanstack/react-router"
 import { Option } from "effect"
 import { useTranslation } from "react-i18next"
-import { toast } from "sonner"
 
 import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
   Button,
   ButtonGroup,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  toast,
 } from "@/index.ts"
 import { AssigneeMenu } from "#/domains/issues/AssigneeMenu.tsx"
 import { PriorityMenu } from "#/domains/issues/PriorityMenu.tsx"
@@ -82,46 +88,50 @@ export function IssueDetailHeader({
   async function copy(value: string) {
     try {
       await navigator.clipboard.writeText(value)
-      toast.success(t("feed.copied"))
+      toast.add({ title: t("feed.copied"), type: "success" })
     } catch {
-      toast.error(t("feed.copyError"))
+      toast.add({ title: t("feed.copyError"), type: "error" })
     }
   }
 
   return (
     <>
       <div className="console-issue-detail-breadcrumbs">
-        <div className="console-issue-detail-breadcrumb-trail">
-          <Link
-            to="/issues"
-            search={{ projectId: project.projectId }}
-            className="text-sm text-muted-foreground hover:text-foreground"
-          >
-            {t("title")}
-          </Link>
-          <span aria-hidden="true" className="text-sm text-muted-foreground">
-            /
-          </span>
-          <span className="console-issue-detail-project-icon">
-            <ProjectIcon platform={Option.getOrUndefined(project.platform)} />
-          </span>
-          <span className="console-issue-detail-project">{project.slug}</span>
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            aria-label={t("feed.copyIssueLinks")}
-            onClick={() => {
-              void copy(link)
-            }}
-          >
-            <IconCopy aria-hidden="true" size="xs" />
-          </Button>
-        </div>
+        <Breadcrumb>
+          <BreadcrumbList>
+            <BreadcrumbItem>
+              <BreadcrumbLink
+                render={<Link to="/issues" search={{ projectId: project.projectId }} />}
+              >
+                {t("title")}
+              </BreadcrumbLink>
+            </BreadcrumbItem>
+            <BreadcrumbSeparator>/</BreadcrumbSeparator>
+            <BreadcrumbItem>
+              <span className="console-issue-detail-project-icon">
+                <ProjectIcon platform={Option.getOrUndefined(project.platform)} />
+              </span>
+              <BreadcrumbPage>{project.slug}</BreadcrumbPage>
+            </BreadcrumbItem>
+            <BreadcrumbItem>
+              <Button
+                variant="ghost"
+                size="icon-xs"
+                aria-label={t("feed.copyIssueLinks")}
+                onClick={() => {
+                  void copy(link)
+                }}
+              >
+                <IconCopy aria-hidden="true" size="xs" />
+              </Button>
+            </BreadcrumbItem>
+          </BreadcrumbList>
+        </Breadcrumb>
         <div className="flex flex-none items-center gap-1.5">
           <Button
             variant="secondary"
             onClick={() => {
-              toast(t("feed.seerUnavailable"))
+              toast.add({ title: t("feed.seerUnavailable") })
             }}
           >
             <IconSeer aria-hidden="true" className="size-3.5" />
@@ -130,7 +140,7 @@ export function IssueDetailHeader({
           <Button
             variant="secondary"
             onClick={() => {
-              toast(t("feed.feedbackUnavailable"))
+              toast.add({ title: t("feed.feedbackUnavailable") })
             }}
           >
             <IconMegaphone aria-hidden="true" className="size-3.5" />

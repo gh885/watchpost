@@ -5,9 +5,8 @@ import { SOCIAL_PROVIDER_VALUES, type SocialProvider } from "@watchpost/identity
 import { useNavigate } from "@tanstack/react-router"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
-import { toast } from "sonner"
 
-import { Alert, AlertDescription, Button, useAppForm } from "@/index.ts"
+import { Alert, AlertDescription, Button, toast, useAppForm } from "@/index.ts"
 
 import { authClient } from "#/auth/client.ts"
 import { useSocialProviders } from "#/auth/providers.ts"
@@ -56,7 +55,10 @@ export function EmailAuth() {
 
   const signInWithProvider = (provider: SocialProvider) => {
     if (!providers.includes(provider)) {
-      toast.error(t("auth.providerUnavailable", { provider: providerLabel(provider) }))
+      toast.add({
+        title: t("auth.providerUnavailable", { provider: providerLabel(provider) }),
+        type: "error",
+      })
       return
     }
     void authClient.signIn.social({

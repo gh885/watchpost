@@ -3,6 +3,8 @@ import { useTranslation } from "react-i18next"
 import { Option } from "effect"
 
 import {
+  Avatar,
+  AvatarFallback,
   Combobox,
   ComboboxCollection,
   ComboboxContent,
@@ -74,13 +76,9 @@ export function AssigneeMenu({
             />
           }
         >
-          <span
-            data-slot="issue-avatar"
-            data-size={size}
-            data-unassigned={initials === undefined || undefined}
-          >
-            {initials}
-          </span>
+          <Avatar data-unassigned={initials === undefined || undefined}>
+            <AvatarFallback>{initials}</AvatarFallback>
+          </Avatar>
           {size === "sm" ? null : (
             <span data-slot="issue-assignee-name">{assignee?.name ?? t("feed.unassigned")}</span>
           )}
@@ -112,7 +110,9 @@ export function AssigneeMenu({
             <ComboboxCollection>
               {(member: OrganizationMember) => (
                 <ComboboxItem key={member.id} value={member}>
-                  <span data-slot="issue-avatar">{member.name.slice(0, 1).toUpperCase()}</span>
+                  <Avatar>
+                    <AvatarFallback>{member.name.slice(0, 1).toUpperCase()}</AvatarFallback>
+                  </Avatar>
                   <span className="min-w-0 flex-1 truncate">
                     {member.name}
                     {member.id === currentUserId ? ` ${t("feed.you")}` : ""}

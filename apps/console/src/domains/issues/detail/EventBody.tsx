@@ -8,7 +8,7 @@ import { Option } from "effect"
 import { useRef, useState, type MouseEvent, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
-import { Button, Dialog, DialogContent, DialogHeader, DialogTitle } from "@/index.ts"
+import { Button, Dialog, DialogContent, DialogHeader, DialogTitle, Separator } from "@/index.ts"
 import {
   breadcrumbsFrom,
   contextsFrom,
@@ -203,7 +203,7 @@ export function IssueEventBody({ event }: { readonly event: StoredEvent }) {
             )}
           />
         </div>
-        <hr className="console-issue-detail-event-rule" />
+        <Separator className="console-issue-detail-event-rule" />
         <EventSection
           id="highlights"
           title={t("detail.event.highlights")}
@@ -251,7 +251,7 @@ export function IssueEventBody({ event }: { readonly event: StoredEvent }) {
             </div>
           </div>
         </EventSection>
-        <hr className="console-issue-detail-event-rule" />
+        <Separator className="console-issue-detail-event-rule" />
         <EventSection
           id="stack-trace"
           title={t("detail.event.stackTrace")}
@@ -288,7 +288,7 @@ export function IssueEventBody({ event }: { readonly event: StoredEvent }) {
             </ol>
           )}
         </EventSection>
-        <hr className="console-issue-detail-event-rule" />
+        <Separator className="console-issue-detail-event-rule" />
         <EventSection id="breadcrumbs" title={t("detail.event.breadcrumbs")}>
           {breadcrumbs.length === 0 ? (
             <p className="console-issue-detail-event-empty">{t("detail.event.noBreadcrumbs")}</p>
@@ -312,7 +312,7 @@ export function IssueEventBody({ event }: { readonly event: StoredEvent }) {
             </div>
           )}
         </EventSection>
-        <hr className="console-issue-detail-event-rule" />
+        <Separator className="console-issue-detail-event-rule" />
         <EventSection id="trace" title={t("detail.event.trace")}>
           <div className="console-issue-detail-panel console-issue-detail-trace">
             <p className="console-issue-detail-seen-row">
@@ -331,7 +331,7 @@ export function IssueEventBody({ event }: { readonly event: StoredEvent }) {
             </p>
           </div>
         </EventSection>
-        <hr className="console-issue-detail-event-rule" />
+        <Separator className="console-issue-detail-event-rule" />
         <EventSection id="tags" title={t("detail.event.tags")}>
           <div className="console-issue-detail-highlights">
             {splitInHalf(tags).map((group, index) => (
@@ -343,7 +343,7 @@ export function IssueEventBody({ event }: { readonly event: StoredEvent }) {
             ))}
           </div>
         </EventSection>
-        <hr className="console-issue-detail-event-rule" />
+        <Separator className="console-issue-detail-event-rule" />
         <EventSection id="context" title={t("detail.event.context")}>
           {contexts.length === 0 ? (
             <p className="console-issue-detail-event-empty">{t("detail.event.noContext")}</p>
@@ -368,7 +368,7 @@ export function IssueEventBody({ event }: { readonly event: StoredEvent }) {
         </EventSection>
         {extra.length === 0 ? null : (
           <>
-            <hr className="console-issue-detail-event-rule" />
+            <Separator className="console-issue-detail-event-rule" />
             <EventSection id="additional-data" title={t("detail.event.additionalData")}>
               <div className="console-issue-detail-highlights">
                 {splitInHalf(extra).map((group, index) => (

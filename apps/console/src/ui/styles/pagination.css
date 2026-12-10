@@ -1,0 +1,24 @@
+[data-slot="pagination-content"] {
+  gap: 0;
+}
+
+[data-slot="pagination-item"]:not(:last-child) [data-slot="button"] {
+  border-start-end-radius: 0;
+  border-end-end-radius: 0;
+}
+
+[data-slot="pagination-item"]:not(:first-child) [data-slot="button"] {
+  border-inline-start-width: 0;
+  border-start-start-radius: 0;
+  border-end-start-radius: 0;
+}
+
+[data-slot="pagination-item"]:first-child [data-slot="button"] {
+  border-start-start-radius: var(--radius-lg);
+  border-end-start-radius: var(--radius-lg);
+}
+
+[data-slot="pagination-item"]:last-child [data-slot="button"] {
+  border-start-end-radius: var(--radius-lg);
+  border-end-end-radius: var(--radius-lg);
+}
