@@ -57,14 +57,6 @@ sources:
     en-US: 1404f72f4846c9
   issues:detail.rail.addComment:
     en-US: 17b2f334d16178
-  issues:detail.rail.assigned:
-    en-US: 179e0da6c076c9
-  issues:detail.rail.assignedValue:
-    en-US: 12c6ab388c22a7
-  issues:detail.rail.created:
-    en-US: 1a2fbcb8014e75
-  issues:detail.rail.createdValue:
-    en-US: 10bcc3b25815ab
   issues:detail.rail.externalLinks:
     en-US: 15e9392e8e26ca
   issues:detail.rail.externalLinksHint:

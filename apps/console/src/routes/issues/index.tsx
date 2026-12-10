@@ -6,7 +6,7 @@ import { IconSeer } from "@sentry/icons/seer"
 import { useInfiniteQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 import { getUnixTime, subHours } from "date-fns"
-import { useDeferredValue, useState } from "react"
+import { useDeferredValue, useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 import { Option } from "effect"
 
@@ -36,13 +36,8 @@ import { useProjects } from "#/domains/projects/queries.ts"
 import { PageHeader } from "#/layout/PageHeader.tsx"
 import { issueViewLabels } from "#/layout/nav.ts"
 import { QueryState } from "#/shared/query/QueryState.tsx"
+import { resolveRangeWindow } from "#/shared/lib/time.ts"
 
-const RANGE_UNIT_HOURS: Record<string, number> = { h: 1, d: 24, w: 168 }
-
-function rangeHours(range: string | undefined): number {
-  if (range === undefined || range === "custom") return 168
-  return Number.parseInt(range, 10) * (RANGE_UNIT_HOURS[range.slice(-1)] ?? 24)
-}
 const PAGE_SIZE = 50
 
 export const Route = createFileRoute("/issues/")({
@@ -64,7 +59,7 @@ function IssuesRoute() {
   const { t: tc } = useTranslation("common")
   const projects = useProjects(search.projectId)
   const [realtime, setRealtime] = useState(false)
-  const [now] = useState(() => new Date())
+  const [now, setNow] = useState(() => new Date())
   const deferredQuery = useDeferredValue(search.query ?? "is:unresolved")
   const status = search.status
   const level =
@@ -74,7 +69,9 @@ function IssuesRoute() {
     search.range === "custom" && search.start !== undefined && search.end !== undefined
       ? { start: search.start, end: search.end }
       : undefined
-  const windowStart = customWindow?.start ?? getUnixTime(subHours(now, rangeHours(search.range)))
+  const windowStart =
+    resolveRangeWindow(search.range ?? "7d", search.start, search.end, now).start ??
+    getUnixTime(subHours(now, 7 * 24))
   const query = useInfiniteQuery({
     ...issuesQueryOptions(
       Option.fromUndefinedOr(projects.userId),
@@ -92,6 +89,15 @@ function IssuesRoute() {
     ),
     refetchInterval: realtime ? 10_000 : false,
   })
+  useEffect(() => {
+    if (!realtime) return undefined
+    const timer = globalThis.setInterval(() => {
+      setNow(new Date())
+    }, 10_000)
+    return () => {
+      globalThis.clearInterval(timer)
+    }
+  }, [realtime])
   const view = search.view ?? "feed"
   const unavailable = !["feed", "errors", "warnings"].includes(view)
   const key = JSON.stringify([projects.userId, projects.project?.projectId, search])
@@ -150,6 +156,7 @@ function IssuesRoute() {
               aria-label={realtime ? t("feed.pause") : t("feed.realtime")}
               aria-pressed={realtime}
               onClick={() => {
+                if (!realtime) setNow(new Date())
                 setRealtime(!realtime)
               }}
             >

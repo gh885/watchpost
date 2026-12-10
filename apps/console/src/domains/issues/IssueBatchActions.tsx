@@ -43,7 +43,7 @@ export function IssueBatchActions({
         selected
           .map((id) =>
             links
-              ? `${window.location.origin}/issues/${id}?projectId=${encodeURIComponent(JSON.stringify(projectId))}`
+              ? `${window.location.origin}/issues/${id}?projectId=${encodeURIComponent(projectId)}`
               : `${projectSlug.toUpperCase()}-${id.slice(0, 8)}`,
           )
           .join("\n"),

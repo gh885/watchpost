@@ -1,8 +1,8 @@
+import { healthGroup } from "@watchpost/contract"
 import { Effect, Layer } from "effect"
 import { HttpApi, HttpApiBuilder, HttpApiMiddleware } from "effect/http-api"
 import { envelopeGroup } from "./envelope/api.ts"
 import { handleEnvelope } from "./envelope/handler.ts"
-import { healthGroup } from "./health.ts"
 
 const api = HttpApi.make("relay")
   .add(healthGroup)

@@ -12,7 +12,10 @@ import { pruner } from "./pruner.ts"
 
 const program = Effect.gen(function* () {
   const config = yield* workerConfig
-  const app = Layer.merge(consumer(config), pruner(config.nodeRetentionDays)).pipe(
+  const app = Layer.merge(
+    consumer(config),
+    pruner(config.nodeRetentionDays, config.inboxRetentionDays),
+  ).pipe(
     Layer.provide(EventManager.layer),
     Layer.provide(Digest.layerWebCrypto),
     Layer.provide([eventStore, issues(eventTable), ingest]),

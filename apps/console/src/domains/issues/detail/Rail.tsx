@@ -16,11 +16,6 @@ import {
   Textarea,
 } from "@/index.ts"
 
-const SEEN = [
-  { key: "lastSeen", value: "lastSeenValue", release: "2.14.0" },
-  { key: "firstSeen", value: "firstSeenValue", release: "2.14.0" },
-] as const
-
 function Section({
   id,
   title,
@@ -49,16 +44,28 @@ function Section({
 
 export function IssueDetailRail() {
   const { t } = useTranslation("issues")
+  const seen = [
+    {
+      id: "lastSeen",
+      label: t("detail.rail.lastSeen"),
+      value: t("detail.rail.lastSeenValue"),
+      release: "2.14.0",
+    },
+    {
+      id: "firstSeen",
+      label: t("detail.rail.firstSeen"),
+      value: t("detail.rail.firstSeenValue"),
+      release: "2.14.0",
+    },
+  ] as const
   return (
     <aside className="console-issue-detail-rail" id="issue-detail-rail">
       <div className="console-issue-detail-seen">
-        {SEEN.map((item) => (
-          <div key={item.key} className="console-issue-detail-seen-group">
+        {seen.map((item) => (
+          <div key={item.id} className="console-issue-detail-seen-group">
             <p className="console-issue-detail-seen-row">
-              <span className="console-issue-detail-seen-label">
-                {t(`detail.rail.${item.key}`)}
-              </span>
-              <span>{t(`detail.rail.${item.value}`)}</span>
+              <span className="console-issue-detail-seen-label">{item.label}</span>
+              <span>{item.value}</span>
             </p>
             <p className="console-issue-detail-seen-release">
               <span>{t("detail.rail.inRelease")}</span>

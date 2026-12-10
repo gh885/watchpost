@@ -1,5 +1,5 @@
 import { Database, Db, type Queryable } from "@watchpost/postgres"
-import { and, asc, eq, lte, or, sql } from "drizzle-orm"
+import { and, asc, eq, inArray, lt, lte, or, sql } from "drizzle-orm"
 import { Effect, Layer, Option, Schema } from "effect"
 import { FailureSchema } from "@watchpost/model"
 import { IngestError, IngestQueue, type Delivery } from "../inbox.ts"
@@ -136,6 +136,14 @@ export const postgres = Layer.effect(
           .pipe(Effect.mapError(unavailable))
         if (rows.length === 0) return yield* leaseLost(delivery)
         return yield* Effect.void
+      }),
+      prune: Effect.fn("IngestQueue.prune")(function* (before) {
+        const db = yield* Db
+        const result = yield* db
+          .delete(inbox)
+          .where(and(inArray(inbox.state, ["completed", "failed"]), lt(inbox.availableAt, before)))
+          .pipe(Effect.mapError(unavailable))
+        return result.rowCount ?? 0
       }),
     })
   }),

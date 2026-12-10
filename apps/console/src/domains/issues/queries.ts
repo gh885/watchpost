@@ -11,6 +11,7 @@ import {
   ProjectIdSchema,
   type Cursor,
   type GetIssueArgs,
+  type Issue,
   type IssuePriority,
   type IssueStatus,
   type ListIssuesArgs,
@@ -30,8 +31,10 @@ type IssueFilters = Omit<ListIssuesArgs["query"], "cursor" | "limit">
 const issueKeys = {
   project: (userId: string | undefined, projectId: string) =>
     ["issues", userId, projectId] as const,
+  details: (userId: string | undefined, projectId: string) =>
+    [...issueKeys.project(userId, projectId), "detail"] as const,
   detailScope: (userId: string | undefined, projectId: string, issueId: string) =>
-    [...issueKeys.project(userId, projectId), "detail", issueId] as const,
+    [...issueKeys.details(userId, projectId), issueId] as const,
   detail: (
     userId: string | undefined,
     projectId: string,
@@ -155,19 +158,18 @@ export function useBatchIssueStatus(userId: Option.Option<string>, projectId: st
       readonly ids: readonly string[]
       readonly status: IssueStatus
     }) =>
-      Promise.all(
-        ids.map((issueId) =>
-          request((api) =>
-            api.issues.setIssueStatus({
-              params: { projectId: decodeProjectId(projectId), issueId: decodeIssueId(issueId) },
-              payload: { status },
-            }),
-          ),
-        ),
+      request((api) =>
+        api.issues.setIssuesStatus({
+          params: { projectId: decodeProjectId(projectId) },
+          payload: { issueIds: ids.map((issueId) => decodeIssueId(issueId)), status },
+        }),
       ),
     onSuccess: async () => {
       await queryClient.invalidateQueries({
         queryKey: [...issueKeys.project(Option.getOrUndefined(userId), projectId), "list"],
+      })
+      await queryClient.invalidateQueries({
+        queryKey: issueKeys.details(Option.getOrUndefined(userId), projectId),
       })
     },
   })
@@ -183,19 +185,18 @@ export function useIssuePriority(userId: Option.Option<string>, projectId: strin
       readonly issueIds: readonly string[]
       readonly priority: IssuePriority
     }) =>
-      Promise.all(
-        issueIds.map((issueId) =>
-          request((api) =>
-            api.issues.setIssuePriority({
-              params: { projectId: decodeProjectId(projectId), issueId: decodeIssueId(issueId) },
-              payload: { priority },
-            }),
-          ),
-        ),
+      request((api) =>
+        api.issues.setIssuesPriority({
+          params: { projectId: decodeProjectId(projectId) },
+          payload: { issueIds: issueIds.map((issueId) => decodeIssueId(issueId)), priority },
+        }),
       ),
     onSuccess: async () => {
       await queryClient.invalidateQueries({
         queryKey: [...issueKeys.project(Option.getOrUndefined(userId), projectId), "list"],
+      })
+      await queryClient.invalidateQueries({
+        queryKey: issueKeys.details(Option.getOrUndefined(userId), projectId),
       })
     },
   })
@@ -220,6 +221,12 @@ export function useIssueAssignee(userId: Option.Option<string>, projectId: strin
     onSuccess: async () => {
       await queryClient.invalidateQueries({
         queryKey: [...issueKeys.project(Option.getOrUndefined(userId), projectId), "list"],
+      })
+      await queryClient.invalidateQueries({
+        queryKey: issueKeys.details(Option.getOrUndefined(userId), projectId),
+      })
+      await queryClient.invalidateQueries({
+        queryKey: [...issueKeys.project(Option.getOrUndefined(userId), projectId), "tags"],
       })
     },
   })
@@ -308,9 +315,9 @@ export function useIssueStatus(userId: Option.Option<string>, projectId: string,
       await queryClient.cancelQueries({
         queryKey: issueKeys.project(Option.getOrUndefined(userId), projectId),
       })
-      queryClient.setQueriesData(
+      queryClient.setQueriesData<Issue>(
         { queryKey: issueKeys.detailScope(Option.getOrUndefined(userId), projectId, issueId) },
-        issue,
+        (previous) => (previous === undefined ? previous : { ...previous, status: issue.status }),
       )
       await queryClient.invalidateQueries({
         queryKey: [...issueKeys.project(Option.getOrUndefined(userId), projectId), "list"],

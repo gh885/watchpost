@@ -18,7 +18,7 @@ export type {
   IssuePriority,
   IssueStatus,
   IssueTrendRange,
-  Project,
+  ProjectListItem,
   SavedIssueView,
   StoredEvent,
 } from "@watchpost/contract"

@@ -1,5 +1,5 @@
 import { Db, epochMillis } from "@watchpost/postgres"
-import { eq } from "drizzle-orm"
+import { eq, sql } from "drizzle-orm"
 import { Clock, Effect, Layer, Option, Schema } from "effect"
 import { Digest } from "effect/crypto"
 import { AuthScopeSchema } from "../scope.ts"
@@ -17,6 +17,7 @@ const tokenRow = Schema.Struct({
   userId: Schema.OptionFromNullOr(Schema.String),
   organizationId: Schema.OptionFromNullOr(Schema.String.check(Schema.isUUID())),
   scopes: Schema.Array(AuthScopeSchema),
+  projectIds: Schema.Array(Schema.String),
   expiresAt: Schema.OptionFromNullOr(epochMillis),
   enabled: Schema.Boolean,
 })
@@ -48,11 +49,16 @@ export const tokenStore = Layer.effect(
             userId: authTokens.userId,
             organizationId: authTokens.organizationId,
             scopes: authTokens.scopes,
+            projectIds: sql<
+              string[]
+            >`coalesce(array_agg(${authTokenProjects.projectId}) filter (where ${authTokenProjects.projectId} is not null), '{}')`,
             expiresAt: authTokens.expiresAt,
             enabled: authTokens.enabled,
           })
           .from(authTokens)
+          .leftJoin(authTokenProjects, eq(authTokenProjects.tokenId, authTokens.id))
           .where(eq(authTokens.tokenHash, hash))
+          .groupBy(authTokens.id)
           .limit(1)
           .pipe(Effect.mapError(unavailable))
         const candidate = rows[0]
@@ -65,16 +71,11 @@ export const tokenStore = Layer.effect(
           onSome: (expiresAt) => expiresAt <= now,
         })
         if (expired) return yield* unauthorized()
-        const projects = yield* db
-          .select({ projectId: authTokenProjects.projectId })
-          .from(authTokenProjects)
-          .where(eq(authTokenProjects.tokenId, row.id))
-          .pipe(Effect.mapError(unavailable))
         return yield* Schema.decodeEffect(TokenAccessSchema)({
           tokenId: row.id,
           subject: yield* subject(row),
           scopes: row.scopes,
-          projectIds: projects.map((project) => project.projectId),
+          projectIds: row.projectIds,
         }).pipe(Effect.mapError(corrupt))
       }),
     })

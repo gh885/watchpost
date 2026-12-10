@@ -321,13 +321,8 @@ export const listStatusActivity = Effect.fn("issues.listStatusActivity")(functio
         scope,
         Option.match(cursor, {
           onNone: () => undefined,
-          onSome: ({ id }) => {
-            const position = db
-              .select({ createdAt: issueActivities.createdAt, id: issueActivities.id })
-              .from(issueActivities)
-              .where(and(scope, eq(issueActivities.id, id)))
-            return sql`(${issueActivities.createdAt}, ${issueActivities.id}) < (${position})`
-          },
+          onSome: ({ id, timestamp }) =>
+            sql`(${issueActivities.createdAt}, ${issueActivities.id}) < (${new Date(timestamp)}, ${id}::uuid)`,
         }),
       ),
     )

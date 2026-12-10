@@ -14,6 +14,8 @@ import {
   listSavedViews,
   setIssueAssignee,
   setIssuePriority,
+  setIssuesPriority,
+  setIssuesStatus,
   setIssueStatus,
   updateSavedView,
 } from "./issues/handler.ts"
@@ -44,7 +46,9 @@ const issuesHandlers = HttpApiBuilder.group(api, "issues", (handlers) =>
     .handle("getIssue", getIssue)
     .handle("setIssueStatus", setIssueStatus)
     .handle("setIssuePriority", setIssuePriority)
-    .handle("setIssueAssignee", setIssueAssignee),
+    .handle("setIssueAssignee", setIssueAssignee)
+    .handle("setIssuesStatus", setIssuesStatus)
+    .handle("setIssuesPriority", setIssuesPriority),
 )
 
 const projectsHandlers = HttpApiBuilder.group(api, "projects", (handlers) =>

@@ -5,18 +5,6 @@ import { useTranslation } from "react-i18next"
 import { Button, ToggleGroup, ToggleGroupItem } from "@/index.ts"
 import { useStuck } from "#/domains/issues/detail/stuck.ts"
 
-const DEMO_TABS: readonly {
-  readonly key: string
-  readonly count: number | undefined
-  readonly active?: boolean
-}[] = [
-  { key: "events", count: 6, active: true },
-  { key: "autofix", count: undefined },
-  { key: "replays", count: 0 },
-  { key: "attachments", count: 0 },
-  { key: "feedback", count: 0 },
-]
-
 const STICKY_TOP = 49
 
 export type IssueEventMode = "first" | "latest" | "recommended"
@@ -41,14 +29,21 @@ export function IssueEventTabs({
   readonly onModeChange: (mode: IssueEventMode) => void
 }) {
   const { t } = useTranslation("issues")
+  const demoTabs = [
+    { id: "events", label: t("detail.tabs.events"), count: 6, active: true },
+    { id: "autofix", label: t("detail.tabs.autofix"), count: undefined, active: false },
+    { id: "replays", label: t("detail.tabs.replays"), count: 0, active: false },
+    { id: "attachments", label: t("detail.tabs.attachments"), count: 0, active: false },
+    { id: "feedback", label: t("detail.tabs.feedback"), count: 0, active: false },
+  ] as const
   const tabsRef = useRef<HTMLDivElement | null>(null)
   const stuck = useStuck(tabsRef, STICKY_TOP)
   return (
     <div ref={tabsRef} data-stuck={stuck} className="console-issue-detail-tabs">
       <div className="console-issue-detail-tab-list">
-        {DEMO_TABS.map((tab) => (
-          <span key={tab.key} className="console-issue-detail-tab" data-active={tab.active}>
-            {t(`detail.tabs.${tab.key}`)}
+        {demoTabs.map((tab) => (
+          <span key={tab.id} className="console-issue-detail-tab" data-active={tab.active}>
+            {tab.label}
             {tab.count === undefined ? null : (
               <span className="console-issue-detail-tab-count">{tab.count}</span>
             )}
