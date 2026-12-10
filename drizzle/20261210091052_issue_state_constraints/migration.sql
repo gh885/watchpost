@@ -1,0 +1,2 @@
+ALTER TABLE "issues" ADD CONSTRAINT "issues_status_check" CHECK ("status" in ('unresolved', 'resolved', 'ignored'));--> statement-breakpoint
+ALTER TABLE "issues" ADD CONSTRAINT "issues_priority_check" CHECK ("priority" in ('high', 'medium', 'low'));

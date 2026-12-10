@@ -1,20 +1,37 @@
 import {
   type IssueId,
+  IssueIdSchema,
   type IssuePriority,
   type IssueStatus,
   type SavedIssueView,
   type SavedIssueViewInput,
 } from "../model.ts"
 import type { ProjectId } from "@watchpost/projects/model"
-import type { Queryable } from "@watchpost/postgres"
+import { toDate, type Queryable } from "@watchpost/postgres"
 import type { Cursor } from "@watchpost/model"
-import { and, asc, desc, eq, isNotNull, sql } from "drizzle-orm"
-import { DateTime, Effect, Option } from "effect"
+import { and, asc, count, desc, eq, isNotNull, sql } from "drizzle-orm"
+import { DateTime, Effect, Option, Schema } from "effect"
 import { IssueError, type IssueDetailOptions, type RecordInput } from "../issue-store.ts"
-import { DEFAULT_SEARCH_WINDOW_SECONDS, issueStats, toSeconds } from "./list-metrics.ts"
-import { decodeIssue, groupHashes, issueActivities, issues, savedIssueViews } from "./schema.ts"
+import { DEFAULT_SEARCH_WINDOW_SECONDS, issueStats } from "./list-metrics.ts"
+import type { EventTable } from "./event-table.ts"
+import {
+  decodeGroupHash,
+  decodeIssue,
+  decodeSavedIssueView,
+  decodeStatusActivity,
+  encodeIssueInsert,
+  encodeIssueUpdate,
+  encodeSavedIssueViewInsert,
+  encodeSavedIssueViewUpdate,
+  groupHashes,
+  issueActivities,
+  issues,
+  savedIssueViews,
+} from "./schema.ts"
 
 const toUnavailable = (cause: unknown): IssueError => new IssueError({ code: "Unavailable", cause })
+
+const toCorrupt = (cause: unknown): IssueError => new IssueError({ code: "Corrupt", cause })
 
 export const recordIssue = Effect.fn("issues.record")(function* (
   db: Queryable,
@@ -36,22 +53,23 @@ export const recordIssue = Effect.fn("issues.record")(function* (
     .where(identity)
     .for("update")
     .pipe(Effect.mapError(toUnavailable))
-  const hash = hashes[0]
-  if (hash === undefined) return yield* toUnavailable("指纹锁定失败")
-  const timestamp = toSeconds(input.timestamp)
+  const locked = hashes[0]
+  if (locked === undefined) return yield* toUnavailable("指纹锁定失败")
+  const hash = yield* decodeGroupHash(locked)
   if (hash.issueId === null) {
+    const values = yield* encodeIssueInsert({
+      projectId: input.projectId,
+      type: input.type,
+      title: input.title,
+      location: input.location,
+      level: input.level,
+      firstSeen: input.timestamp,
+      lastSeen: input.timestamp,
+      representativeEventId: input.eventId,
+    }).pipe(Effect.mapError(toCorrupt))
     const rows = yield* db
       .insert(issues)
-      .values({
-        projectId: input.projectId,
-        type: input.type,
-        title: input.title,
-        location: Option.getOrNull(input.location),
-        level: Option.getOrNull(input.level),
-        firstSeen: timestamp,
-        lastSeen: timestamp,
-        representativeEventId: input.eventId,
-      })
+      .values(values)
       .returning({ id: issues.id })
       .pipe(Effect.mapError(toUnavailable))
     const row = rows[0]
@@ -61,8 +79,12 @@ export const recordIssue = Effect.fn("issues.record")(function* (
       .set({ issueId: row.id })
       .where(identity)
       .pipe(Effect.mapError(toUnavailable))
-    return { issueId: row.id, isNew: true }
+    const issueId = yield* Schema.decodeEffect(IssueIdSchema)(row.id).pipe(
+      Effect.mapError(toCorrupt),
+    )
+    return { issueId, isNew: true }
   }
+  const timestamp = toDate(input.timestamp)
   const newer = sql`${timestamp} >= ${issues.lastSeen}`
   yield* db
     .update(issues)
@@ -77,11 +99,15 @@ export const recordIssue = Effect.fn("issues.record")(function* (
     })
     .where(and(eq(issues.id, hash.issueId), eq(issues.projectId, input.projectId)))
     .pipe(Effect.mapError(toUnavailable))
-  return { issueId: hash.issueId, isNew: false }
+  const issueId = yield* Schema.decodeEffect(IssueIdSchema)(hash.issueId).pipe(
+    Effect.mapError(toCorrupt),
+  )
+  return { issueId, isNew: false }
 })
 
 export const listTagValues = Effect.fn("issues.tagValues")(function* (
   db: Queryable,
+  events: EventTable,
   projectId: ProjectId,
   key: string,
   search: Option.Option<string>,
@@ -91,26 +117,29 @@ export const listTagValues = Effect.fn("issues.tagValues")(function* (
   const bounded = Math.max(1, Math.min(limit, 50))
   if (key === "environment") {
     const rows = yield* db
-      .select({
-        value: sql<string>`e.environment`,
-        count: sql<number>`count(*)::int`,
-      })
-      .from(sql`events e`)
+      .select({ value: events.environment, count: count() })
+      .from(events)
       .where(
-        sql`e.project_id = ${projectId} and e.environment is not null ${
+        and(
+          eq(events.projectId, projectId),
+          isNotNull(events.environment),
           term !== undefined && term !== ""
-            ? sql`and strpos(lower(e.environment), lower(${term})) > 0`
-            : sql``
-        }`,
+            ? sql`strpos(lower(${events.environment}), lower(${term})) > 0`
+            : undefined,
+        ),
       )
-      .groupBy(sql`e.environment`)
-      .orderBy(sql`count(*) desc`, sql`e.environment asc`)
+      .groupBy(events.environment)
+      .orderBy(desc(count()), asc(events.environment))
       .limit(bounded)
-    return { values: rows }
+    return {
+      values: rows.flatMap((row) =>
+        row.value === null ? [] : [{ value: row.value, count: row.count }],
+      ),
+    }
   }
   if (key === "assigned") {
     const rows = yield* db
-      .select({ value: issues.assigneeId, count: sql<number>`count(*)::int` })
+      .select({ value: issues.assigneeId, count: count() })
       .from(issues)
       .where(
         and(
@@ -122,7 +151,7 @@ export const listTagValues = Effect.fn("issues.tagValues")(function* (
         ),
       )
       .groupBy(issues.assigneeId)
-      .orderBy(sql`count(*) desc`, asc(issues.assigneeId))
+      .orderBy(desc(count()), asc(issues.assigneeId))
       .limit(bounded)
     return {
       values: rows.flatMap((row) =>
@@ -132,39 +161,6 @@ export const listTagValues = Effect.fn("issues.tagValues")(function* (
   }
   return { values: [] }
 }, Effect.mapError(toUnavailable))
-
-function savedViewValues(input: SavedIssueViewInput) {
-  return {
-    name: input.name,
-    query: input.query,
-    sort: Option.getOrNull(input.sort),
-    range: Option.getOrNull(input.range),
-    environment: Option.getOrNull(input.environment),
-    status: Option.getOrNull(input.status),
-    view: Option.getOrNull(input.view),
-    trend: Option.getOrNull(input.trend),
-    start: Option.getOrNull(input.start),
-    end: Option.getOrNull(input.end),
-  }
-}
-
-function decodeSavedIssueView(row: typeof savedIssueViews.$inferSelect): SavedIssueView {
-  return {
-    id: row.id,
-    project_id: row.projectId,
-    owner_id: row.ownerId,
-    name: row.name,
-    query: row.query,
-    sort: Option.fromNullOr(row.sort),
-    range: Option.fromNullOr(row.range),
-    environment: Option.fromNullOr(row.environment),
-    status: Option.fromNullOr(row.status),
-    view: Option.fromNullOr(row.view),
-    trend: Option.fromNullOr(row.trend),
-    start: Option.fromNullOr(row.start),
-    end: Option.fromNullOr(row.end),
-  }
-}
 
 export const listSavedViews = Effect.fn("issues.listViews")(function* (
   db: Queryable,
@@ -176,23 +172,28 @@ export const listSavedViews = Effect.fn("issues.listViews")(function* (
     .from(savedIssueViews)
     .where(and(eq(savedIssueViews.projectId, projectId), eq(savedIssueViews.ownerId, ownerId)))
     .orderBy(asc(savedIssueViews.createdAt), asc(savedIssueViews.id))
-  return rows.map(decodeSavedIssueView)
-}, Effect.mapError(toUnavailable))
+    .pipe(Effect.mapError(toUnavailable))
+  return yield* Effect.forEach(rows, decodeSavedIssueView, { concurrency: 1 })
+})
 
 export const createSavedView = Effect.fn("issues.createView")(function* (
   db: Queryable,
   projectId: ProjectId,
   ownerId: string,
   input: SavedIssueViewInput,
-) {
+): Effect.fn.Return<SavedIssueView, IssueError> {
+  const values = yield* encodeSavedIssueViewInsert({ projectId, ownerId, ...input }).pipe(
+    Effect.mapError(toCorrupt),
+  )
   const rows = yield* db
     .insert(savedIssueViews)
-    .values({ projectId, ownerId, ...savedViewValues(input) })
+    .values(values)
     .returning()
+    .pipe(Effect.mapError(toUnavailable))
   const row = rows[0]
   if (row === undefined) return yield* toUnavailable("视图写入没有返回行")
-  return decodeSavedIssueView(row)
-}, Effect.mapError(toUnavailable))
+  return yield* decodeSavedIssueView(row)
+})
 
 export const updateSavedView = Effect.fn("issues.updateView")(function* (
   db: Queryable,
@@ -200,10 +201,11 @@ export const updateSavedView = Effect.fn("issues.updateView")(function* (
   ownerId: string,
   viewId: string,
   input: SavedIssueViewInput,
-) {
+): Effect.fn.Return<SavedIssueView, IssueError> {
+  const values = yield* encodeSavedIssueViewUpdate(input).pipe(Effect.mapError(toCorrupt))
   const rows = yield* db
     .update(savedIssueViews)
-    .set(savedViewValues(input))
+    .set(values)
     .where(
       and(
         eq(savedIssueViews.id, viewId),
@@ -215,7 +217,7 @@ export const updateSavedView = Effect.fn("issues.updateView")(function* (
     .pipe(Effect.mapError(toUnavailable))
   const row = rows[0]
   if (row === undefined) return yield* new IssueError({ code: "NotFound", cause: viewId })
-  return decodeSavedIssueView(row)
+  return yield* decodeSavedIssueView(row)
 })
 
 export const deleteSavedView = Effect.fn("issues.deleteView")(function* (
@@ -244,11 +246,15 @@ const updateIssue = Effect.fn("issues.update")(function* (
   db: Queryable,
   projectId: ProjectId,
   issueId: IssueId,
-  patch: { readonly priority?: IssuePriority; readonly assigneeId?: string | null },
+  patch: {
+    readonly priority?: IssuePriority
+    readonly assigneeId?: Option.Option<string>
+  },
 ) {
+  const values = yield* encodeIssueUpdate(patch).pipe(Effect.mapError(toCorrupt))
   const rows = yield* db
     .update(issues)
-    .set(patch)
+    .set(values)
     .where(issueTarget(projectId, issueId))
     .returning()
     .pipe(Effect.mapError(toUnavailable))
@@ -259,6 +265,7 @@ const updateIssue = Effect.fn("issues.update")(function* (
 
 export const getIssue = Effect.fn("issues.get")(function* (
   db: Queryable,
+  events: EventTable,
   projectId: ProjectId,
   issueId: IssueId,
   options: IssueDetailOptions,
@@ -278,6 +285,7 @@ export const getIssue = Effect.fn("issues.get")(function* (
   )
   const stats = yield* issueStats(
     db,
+    events,
     projectId,
     [issueId],
     Option.getOrElse(options.trend, () => "auto" as const),
@@ -345,18 +353,13 @@ export const listStatusActivity = Effect.fn("issues.listStatusActivity")(functio
   const selected = rows
     .flatMap(({ activity }) => (activity === null ? [] : [activity]))
     .slice(0, limit)
-  const last = selected.at(-1)
+  const items = yield* Effect.forEach(selected, decodeStatusActivity, { concurrency: 1 })
+  const last = items.at(-1)
   return {
-    items: selected.map(({ id, actorId, previousStatus, status, createdAt }) => ({
-      id,
-      actorId,
-      previousStatus,
-      status,
-      timestamp: createdAt.getTime() / 1000,
-    })),
+    items,
     nextCursor:
       last !== undefined && rows.length > limit
-        ? Option.some({ id: last.id, timestamp: last.createdAt.getTime() })
+        ? Option.some({ id: last.id, timestamp: last.timestamp * 1000 })
         : Option.none(),
   }
 })
@@ -376,7 +379,7 @@ export const setIssueAssignee = Effect.fn("issues.setAssignee")(function* (
   issueId: IssueId,
   assigneeId: Option.Option<string>,
 ) {
-  return yield* updateIssue(db, projectId, issueId, { assigneeId: Option.getOrNull(assigneeId) })
+  return yield* updateIssue(db, projectId, issueId, { assigneeId })
 })
 
 export const setIssueStatus = Effect.fn("issues.setStatus")(function* (

@@ -4,7 +4,13 @@ import { Database, Db } from "@watchpost/postgres"
 import { eq } from "drizzle-orm"
 import { DateTime, Effect, Option, Schema } from "effect"
 import { Digest, SecureRandom } from "effect/crypto"
-import { authTokenProjects, authTokens, organizations, users } from "./postgres/schema.ts"
+import {
+  authTokenProjects,
+  authTokens,
+  encodeAuthTokenInsert,
+  organizations,
+  users,
+} from "./postgres/schema.ts"
 import { READ_SCOPE_VALUES, type AuthScope } from "./scope.ts"
 
 export class ProvisionTokenError extends Schema.TaggedError<
@@ -107,16 +113,17 @@ export const provisionToken = Effect.fn("identity.provisionToken")(function* (
     .transaction(
       Effect.gen(function* () {
         const tx = yield* Db
+        const values = yield* encodeAuthTokenInsert({
+          userId: subject.userId,
+          organizationId: subject.organizationId,
+          name: input.name,
+          tokenHash,
+          scopes: [...input.scopes],
+          expiresAt,
+        }).pipe(Effect.mapError((cause) => new ProvisionTokenError({ code: "Invalid", cause })))
         const inserted = yield* tx
           .insert(authTokens)
-          .values({
-            userId: subject.userId,
-            organizationId: subject.organizationId,
-            name: input.name,
-            tokenHash,
-            scopes: [...input.scopes],
-            expiresAt: Option.getOrNull(expiresAt),
-          })
+          .values(values)
           .returning({ id: authTokens.id })
         const id = inserted[0]?.id
         if (id === undefined) return yield* invalid("创建 token 失败")

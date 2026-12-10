@@ -1,10 +1,9 @@
 import { Database, Db } from "@watchpost/postgres"
 import { and, asc, eq, lte, or, sql } from "drizzle-orm"
-import { DateTime, Effect, Layer, Option, Schema } from "effect"
+import { Effect, Layer, Option, Schema } from "effect"
 import { FailureSchema } from "@watchpost/model"
-import { EventPayloadSchema } from "../event-payload.ts"
 import { IngestError, IngestQueue, type Delivery } from "../inbox.ts"
-import { inbox } from "./schema.ts"
+import { encodeInboxInsert, inbox, inboxColumns } from "./schema.ts"
 
 const unavailable = (cause: unknown) => new IngestError({ code: "Unavailable", cause })
 const leaseLost = (delivery: Delivery) => new IngestError({ code: "LeaseLost", cause: delivery.id })
@@ -17,8 +16,6 @@ const ownership = (delivery: Delivery) =>
 
 const corrupt = (cause: unknown) => new IngestError({ code: "Corrupt", cause })
 
-const toDate = (seconds: number): Date => DateTime.toDate(DateTime.makeUnsafe(seconds * 1000))
-
 const encodeFailure = Schema.encodeEffect(Schema.fromJsonString(FailureSchema))
 
 export const postgres = Layer.effect(
@@ -26,20 +23,17 @@ export const postgres = Layer.effect(
   Effect.gen(function* () {
     const connection = yield* Db
     const database = yield* Database
-    const encodePayload = Schema.encodeEffect(EventPayloadSchema)
-    const decodePayload = Schema.decodeEffect(EventPayloadSchema)
-
     return IngestQueue.of({
       insert: Effect.fn("IngestQueue.insert")(function* (payload) {
-        const encoded = yield* encodePayload(payload).pipe(Effect.mapError(corrupt))
+        const values = yield* encodeInboxInsert({
+          projectId: payload.event.project_id,
+          eventId: payload.event.event.event_id,
+          payload,
+          receivedAt: payload.receivedAt,
+        }).pipe(Effect.mapError(corrupt))
         yield* connection
           .insert(inbox)
-          .values({
-            projectId: payload.event.project_id,
-            eventId: payload.event.event.event_id,
-            payload: encoded,
-            receivedAt: toDate(payload.receivedAt),
-          })
+          .values(values)
           .onConflictDoNothing({ target: [inbox.projectId, inbox.eventId] })
           .pipe(Effect.mapError(unavailable))
       }),
@@ -72,20 +66,21 @@ export const postgres = Layer.effect(
                 })
                 .where(eq(inbox.id, candidate.id))
                 .returning()
-              const row = rows[0]
-              if (row === undefined) {
+              const claimed = rows[0]
+              if (claimed === undefined) {
                 return yield* unavailable("领取没有返回租约")
               }
-              const { leaseToken } = row
-              if (leaseToken === null) {
-                return yield* unavailable("领取没有返回租约")
-              }
-              const payload = yield* decodePayload(row.payload).pipe(Effect.mapError(corrupt))
+              const row = yield* Schema.decodeUnknownEffect(inboxColumns)(claimed).pipe(
+                Effect.mapError(corrupt),
+              )
+              const token = yield* Effect.fromOption(row.leaseToken, () =>
+                unavailable("领取没有返回租约"),
+              )
               return Option.some({
                 id: row.id,
-                token: leaseToken,
+                token,
                 attempts: row.attempts,
-                payload,
+                payload: row.payload,
               })
             }),
           )

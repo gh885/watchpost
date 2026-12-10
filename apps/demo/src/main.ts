@@ -1,7 +1,7 @@
 import { NodeFileSystem, NodeRuntime } from "@effect/platform-node"
 import { authBaseUrl, authSecret, authTrustedOrigins, databaseUrl } from "@watchpost/config"
 import { EventManager } from "worker/event-manager"
-import { postgres as eventStorePostgres } from "@watchpost/eventstore"
+import { events as eventTable, postgres as eventStorePostgres } from "@watchpost/eventstore"
 import { postgres as issueStorePostgres } from "@watchpost/issues"
 import { live as postgres } from "@watchpost/postgres"
 import { Digest } from "effect/crypto"
@@ -91,7 +91,7 @@ const program = Effect.gen(function* () {
 const app = Layer.effectDiscard(program).pipe(
   Layer.provide(EventManager.layer),
   Layer.provide(Digest.layerWebCrypto),
-  Layer.provide([eventStorePostgres, issueStorePostgres]),
+  Layer.provide([eventStorePostgres, issueStorePostgres(eventTable)]),
   Layer.provide(postgresLayer),
   Layer.provide([ConfigProvider.layer(ConfigProvider.fromEnv()), NodeFileSystem.layer]),
 )

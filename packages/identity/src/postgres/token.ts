@@ -1,13 +1,36 @@
-import { Db } from "@watchpost/postgres"
+import { Db, epochMillis } from "@watchpost/postgres"
 import { eq } from "drizzle-orm"
-import { Clock, Effect, Layer, Schema } from "effect"
+import { Clock, Effect, Layer, Option, Schema } from "effect"
 import { Digest } from "effect/crypto"
+import { AuthScopeSchema } from "../scope.ts"
 import { TokenAccessSchema, TokenError, TokenStore } from "../token.ts"
 import { authTokenProjects, authTokens } from "./schema.ts"
 
 const unauthorized = () => new TokenError({ code: "Unauthenticated", cause: undefined })
 
 const unavailable = (cause: unknown) => new TokenError({ code: "Unavailable", cause })
+
+const corrupt = (cause: unknown) => new TokenError({ code: "Corrupt", cause })
+
+const tokenRow = Schema.Struct({
+  id: Schema.String.check(Schema.isUUID()),
+  userId: Schema.OptionFromNullOr(Schema.String),
+  organizationId: Schema.OptionFromNullOr(Schema.String.check(Schema.isUUID())),
+  scopes: Schema.Array(AuthScopeSchema),
+  expiresAt: Schema.OptionFromNullOr(epochMillis),
+  enabled: Schema.Boolean,
+})
+
+const subject = (row: typeof tokenRow.Type) =>
+  Option.match(row.userId, {
+    onSome: (userId) => Effect.succeed({ kind: "user" as const, userId }),
+    onNone: () =>
+      Option.match(row.organizationId, {
+        onSome: (organizationId) =>
+          Effect.succeed({ kind: "organization" as const, organizationId }),
+        onNone: () => Effect.fail(new TokenError({ code: "Corrupt", cause: "token 没有主体" })),
+      }),
+  })
 
 export const tokenStore = Layer.effect(
   TokenStore,
@@ -32,25 +55,27 @@ export const tokenStore = Layer.effect(
           .where(eq(authTokens.tokenHash, hash))
           .limit(1)
           .pipe(Effect.mapError(unavailable))
-        const row = rows[0]
-        if (row === undefined || !row.enabled) return yield* unauthorized()
+        const candidate = rows[0]
+        if (candidate === undefined) return yield* unauthorized()
+        const row = yield* Schema.decodeEffect(tokenRow)(candidate).pipe(Effect.mapError(corrupt))
+        if (!row.enabled) return yield* unauthorized()
         const now = yield* Clock.currentTimeMillis
-        if (row.expiresAt !== null && row.expiresAt.getTime() <= now) return yield* unauthorized()
+        const expired = Option.match(row.expiresAt, {
+          onNone: () => false,
+          onSome: (expiresAt) => expiresAt <= now,
+        })
+        if (expired) return yield* unauthorized()
         const projects = yield* db
           .select({ projectId: authTokenProjects.projectId })
           .from(authTokenProjects)
           .where(eq(authTokenProjects.tokenId, row.id))
           .pipe(Effect.mapError(unavailable))
-        const subject =
-          row.userId !== null
-            ? { kind: "user" as const, userId: row.userId }
-            : { kind: "organization" as const, organizationId: row.organizationId ?? "" }
         return yield* Schema.decodeEffect(TokenAccessSchema)({
           tokenId: row.id,
-          subject,
+          subject: yield* subject(row),
           scopes: row.scopes,
           projectIds: projects.map((project) => project.projectId),
-        }).pipe(Effect.mapError((cause) => new TokenError({ code: "Corrupt", cause })))
+        }).pipe(Effect.mapError(corrupt))
       }),
     })
   }),

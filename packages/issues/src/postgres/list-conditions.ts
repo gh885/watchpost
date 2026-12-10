@@ -1,32 +1,69 @@
-import { eq, inArray, isNotNull, isNull, sql, type SQL, type SQLWrapper } from "drizzle-orm"
+import {
+  and,
+  eq,
+  exists,
+  inArray,
+  lt,
+  max,
+  notExists,
+  notInArray,
+  isNotNull,
+  isNull,
+  sql,
+  type SQL,
+  type SQLWrapper,
+} from "drizzle-orm"
 import { Option } from "effect"
 import type { ListOptions } from "../issue-store.ts"
 import type { ParsedIssueSearch } from "../search.ts"
-import { envExists, toSeconds, valueList, type IssueMetrics } from "./list-metrics.ts"
-import { issues } from "./schema.ts"
+import { toDate, type Queryable } from "@watchpost/postgres"
+import { eventMatch, type IssueMetrics } from "./list-metrics.ts"
+import type { EventTable } from "./event-table.ts"
+import { alias } from "drizzle-orm/pg-core"
+import { issueActivities, issues } from "./schema.ts"
 
 const ESCALATION_MIN_EVENTS = 5
 const ESCALATION_GROWTH_FACTOR = 2
 
-export const issueConditions = (input: {
-  readonly options: ListOptions
-  readonly parsed: ParsedIssueSearch
-  readonly metrics: IssueMetrics
-  readonly environmentScope: readonly string[]
-  readonly startDate: Date
-  readonly referenceDate: Date
-  readonly haystack: SQLWrapper
-  readonly sortMetric: SQL | undefined
-  readonly sortTimestamp: SQLWrapper
-  readonly byMetric: boolean
-}): readonly (SQL | undefined)[] => {
+export const issueConditions = (
+  db: Queryable,
+  events: EventTable,
+  input: {
+    readonly options: ListOptions
+    readonly parsed: ParsedIssueSearch
+    readonly metrics: IssueMetrics
+    readonly environmentScope: readonly string[]
+    readonly startDate: Date
+    readonly referenceDate: Date
+    readonly haystack: SQLWrapper
+    readonly sortMetric: SQL | undefined
+    readonly sortTimestamp: SQLWrapper
+    readonly byMetric: boolean
+  },
+): readonly (SQL | undefined)[] => {
   const { options, parsed, metrics, environmentScope } = input
-  const { eventScope, eventEnvironment, currentEvents, previousEvents } = metrics
+  const { currentWindow, currentEvents, previousEvents } = metrics
+  const envExists = (values: readonly string[]) =>
+    exists(eventMatch(db, events, inArray(events.environment, values)))
   const startDate = input.startDate
   const referenceDate = input.referenceDate
   const cursor = options.cursor
   const escalatingCondition = sql`${issues.status} = 'unresolved' and ${issues.firstSeen} < ${startDate} and ${currentEvents} >= ${ESCALATION_MIN_EVENTS} and ${currentEvents} > ${previousEvents} * ${ESCALATION_GROWTH_FACTOR}`
-  const regressedCondition = sql`exists (select 1 from events e where ${eventScope} and e."timestamp" >= ${startDate} and e."timestamp" < ${referenceDate} ${eventEnvironment} and e."timestamp" > (select max(a.created_at) from issue_activities a where a.issue_id = ${issues.id} and a.project_id = ${issues.projectId} and a.status = 'resolved' and a.created_at < ${referenceDate}))`
+  const activity = alias(issueActivities, "a")
+  const resolvedAt = db
+    .select({ value: max(activity.createdAt) })
+    .from(activity)
+    .where(
+      and(
+        eq(activity.issueId, issues.id),
+        eq(activity.projectId, issues.projectId),
+        eq(activity.status, "resolved"),
+        lt(activity.createdAt, referenceDate),
+      ),
+    )
+  const regressedCondition = exists(
+    eventMatch(db, events, and(currentWindow, sql`${events.timestamp} > (${resolvedAt})`)),
+  )
   const ongoingCondition = sql`${issues.status} = 'unresolved' and ${issues.firstSeen} < ${startDate} and not (${escalatingCondition}) and not (${regressedCondition})`
 
   return [
@@ -37,7 +74,7 @@ export const issueConditions = (input: {
           onSome: (status) => eq(issues.status, status),
         }),
     parsed.excludedStatuses.length > 0
-      ? sql`${issues.status} not in (${valueList(parsed.excludedStatuses)})`
+      ? notInArray(issues.status, [...parsed.excludedStatuses])
       : undefined,
     parsed.levels.length > 0
       ? inArray(issues.level, parsed.levels)
@@ -48,16 +85,15 @@ export const issueConditions = (input: {
     ...parsed.excludedLevels.map((level) => sql`${issues.level} is distinct from ${level}`),
     parsed.priorities.length > 0 ? inArray(issues.priority, parsed.priorities) : undefined,
     parsed.excludedPriorities.length > 0
-      ? sql`${issues.priority} not in (${valueList(parsed.excludedPriorities)})`
+      ? notInArray(issues.priority, [...parsed.excludedPriorities])
       : undefined,
     parsed.environments.length > 0
       ? envExists(parsed.environments)
       : environmentScope.length > 0
         ? envExists(environmentScope)
         : undefined,
-    ...parsed.excludedEnvironments.map(
-      (environment) =>
-        sql`not exists (select 1 from events e where e.issue_id = ${issues.id} and e.project_id = ${issues.projectId} and e.environment = ${environment})`,
+    ...parsed.excludedEnvironments.map((environment) =>
+      notExists(eventMatch(db, events, eq(events.environment, environment))),
     ),
     parsed.assigneeIds.length > 0 ? inArray(issues.assigneeId, parsed.assigneeIds) : undefined,
     ...parsed.excludedAssigneeIds.map((id) => sql`${issues.assigneeId} is distinct from ${id}`),
@@ -65,12 +101,11 @@ export const issueConditions = (input: {
     parsed.requireUnassigned ? isNull(issues.assigneeId) : undefined,
     Option.match(options.start, {
       onNone: () => undefined,
-      onSome: (start) => sql`${issues.lastSeen} >= ${toSeconds(start)}`,
+      onSome: (start) => sql`${issues.lastSeen} >= ${toDate(start)}`,
     }),
     Option.match(options.end, {
       onNone: () => undefined,
-      onSome: () =>
-        sql`exists (select 1 from events e where ${eventScope} and e."timestamp" >= ${startDate} and e."timestamp" < ${referenceDate} ${eventEnvironment})`,
+      onSome: () => metrics.inWindow,
     }),
     parsed.requireNew
       ? sql`${issues.firstSeen} >= ${startDate} and ${issues.firstSeen} < ${referenceDate}`

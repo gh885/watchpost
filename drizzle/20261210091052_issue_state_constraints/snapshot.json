@@ -1,0 +1,53 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "b4e8041f-134c-4a22-9cf7-98e925dfac00",
+  "prevIds": ["f089b130-79b0-40f1-9e92-885ad63ac44e"],
+  "footprints": [
+    {
+      "statementType": "add_check",
+      "statementTarget": ["table", "public", "issues"],
+      "writes": [
+        "s|ck|public.issues.issues_status_check",
+        "n|ck|public.issues.issues_status_check",
+        "e|ck|public.issues.issues_status_check",
+        "n|con|public.issues.issues_status_check"
+      ],
+      "reads": ["n|tbl|public.issues", "n|sch|public", "n|col|public.issues.status"]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": ["table", "public", "issues"],
+      "writes": [
+        "s|ck|public.issues.issues_priority_check",
+        "n|ck|public.issues.issues_priority_check",
+        "e|ck|public.issues.issues_priority_check",
+        "n|con|public.issues.issues_priority_check"
+      ],
+      "reads": ["n|tbl|public.issues", "n|sch|public", "n|col|public.issues.priority"]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issues",
+        "name": "issues_status_check",
+        "value": "\"status\" in ('unresolved', 'resolved', 'ignored')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issues",
+        "name": "issues_priority_check",
+        "value": "\"priority\" in ('high', 'medium', 'low')",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

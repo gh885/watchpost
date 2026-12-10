@@ -16,6 +16,7 @@
     "dev:api": "vp run api#dev",
     "dev:console": "vp run console#dev",
     "dev:worker": "vp run worker#dev",
+    "db:check": "drizzle-kit check",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "prepare": "vp config && effect-tsgo patch --typescript --oxlint --tsrs",

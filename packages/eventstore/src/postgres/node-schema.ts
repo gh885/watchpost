@@ -1,14 +1,12 @@
-import type { EventId } from "@watchpost/events/interfaces"
-import { type ProjectId } from "@watchpost/projects/model"
-import { bytea, index, pgTable, primaryKey, text, timestamp } from "drizzle-orm/pg-core"
+import { bytea, index, primaryKey, snakeCase, text, timestamp } from "drizzle-orm/pg-core"
 
-export const eventNodes = pgTable(
+export const eventNodes = snakeCase.table(
   "event_node",
   {
-    projectId: text("project_id").$type<ProjectId>().notNull(),
-    eventId: text("event_id").$type<EventId>().notNull(),
-    data: bytea("data").notNull(),
-    timestamp: timestamp("timestamp", { withTimezone: true }).notNull().defaultNow(),
+    projectId: text().notNull(),
+    eventId: text().notNull(),
+    data: bytea().notNull(),
+    timestamp: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
     primaryKey({ columns: [table.projectId, table.eventId] }),

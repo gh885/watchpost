@@ -1,66 +1,66 @@
 import {
   EVENT_TYPE_VALUES,
   LEVEL_VALUES,
+  LevelSchema,
   LocationSchema,
-  type EventType,
-  type Level,
   type Location,
-  type EventId,
 } from "@watchpost/events/interfaces"
 
-import { type ProjectId } from "@watchpost/projects/model"
+import { epochSeconds } from "@watchpost/postgres"
 import { sql } from "drizzle-orm"
-import { Effect, Option, Schema, SchemaGetter } from "effect"
+import {
+  createInsertSchema,
+  createSelectSchema,
+  createUpdateSchema,
+} from "drizzle-orm/effect-schema"
+import { Effect, Schema, SchemaGetter } from "effect"
 import {
   check,
   index,
   integer,
   jsonb,
-  pgTable,
   primaryKey,
+  snakeCase,
   text,
   timestamp,
   uuid,
 } from "drizzle-orm/pg-core"
 import {
   type Issue,
-  type IssueId,
   IssuePrioritySchema,
-  type IssuePriority,
   ISSUE_PRIORITY_VALUES,
   ISSUE_SORT_VALUES,
-  type IssueStatus,
   ISSUE_STATUS_VALUES,
   ISSUE_TREND_VALUES,
   IssueSchema,
   ISSUE_VIEW_STATUS_VALUES,
   ISSUE_VIEW_VALUES,
-  IssueStatusSchema,
+  IssueRangeSchema,
+  IssueSortSchema,
+  IssueTrendRangeSchema,
+  IssueViewSchema,
+  IssueViewStatusSchema,
+  SavedIssueViewSchema,
+  StatusActivitySchema,
 } from "../model.ts"
 import { IssueError } from "../issue-store.ts"
 
-export const issues = pgTable(
+export const issues = snakeCase.table(
   "issues",
   {
-    id: uuid("id").$type<IssueId>().primaryKey().defaultRandom(),
-    projectId: text("project_id").$type<ProjectId>().notNull(),
-    type: text("type", { enum: EVENT_TYPE_VALUES }).$type<EventType>().notNull(),
-    title: text("title").notNull(),
-    location: jsonb("location").$type<Location>(),
-    level: text("level", { enum: LEVEL_VALUES }).$type<Level>(),
-    status: text("status", { enum: ISSUE_STATUS_VALUES })
-      .$type<IssueStatus>()
-      .notNull()
-      .default("unresolved"),
-    priority: text("priority", { enum: ISSUE_PRIORITY_VALUES })
-      .$type<IssuePriority>()
-      .notNull()
-      .default("medium"),
-    assigneeId: text("assignee_id"),
-    count: integer("count").notNull().default(1),
-    firstSeen: timestamp("first_seen", { withTimezone: true }).notNull(),
-    lastSeen: timestamp("last_seen", { withTimezone: true }).notNull(),
-    representativeEventId: text("representative_event_id").$type<EventId>().notNull(),
+    id: uuid().primaryKey().defaultRandom(),
+    projectId: text().notNull(),
+    type: text({ enum: EVENT_TYPE_VALUES }).notNull(),
+    title: text().notNull(),
+    location: jsonb().$type<Location>(),
+    level: text({ enum: LEVEL_VALUES }),
+    status: text({ enum: ISSUE_STATUS_VALUES }).notNull().default("unresolved"),
+    priority: text({ enum: ISSUE_PRIORITY_VALUES }).notNull().default("medium"),
+    assigneeId: text(),
+    count: integer().notNull().default(1),
+    firstSeen: timestamp({ withTimezone: true }).notNull(),
+    lastSeen: timestamp({ withTimezone: true }).notNull(),
+    representativeEventId: text().notNull(),
   },
   (table) => [
     index("issues_project_last_seen_idx").on(
@@ -74,41 +74,57 @@ export const issues = pgTable(
       table.lastSeen.desc(),
       table.id.desc(),
     ),
+    check(
+      "issues_status_check",
+      sql`${table.status} in (${sql
+        .join(
+          ISSUE_STATUS_VALUES.map((value) => sql`${value}`),
+          sql`, `,
+        )
+        .inlineParams()})`,
+    ),
+    check(
+      "issues_priority_check",
+      sql`${table.priority} in (${sql
+        .join(
+          ISSUE_PRIORITY_VALUES.map((value) => sql`${value}`),
+          sql`, `,
+        )
+        .inlineParams()})`,
+    ),
     check("issues_count_check", sql`${table.count} >= 0`),
     check("issues_seen_order_check", sql`${table.firstSeen} <= ${table.lastSeen}`),
   ],
 )
 
-export const savedIssueViews = pgTable(
+export const savedIssueViews = snakeCase.table(
   "saved_issue_views",
   {
-    id: uuid("id").primaryKey().defaultRandom(),
-    projectId: text("project_id").$type<ProjectId>().notNull(),
-    ownerId: text("owner_id").notNull(),
-    name: text("name").notNull(),
-    query: text("query").notNull(),
-    sort: text("sort", { enum: ISSUE_SORT_VALUES }),
-    range: text("range"),
-    environment: text("environment"),
-    status: text("status", { enum: ISSUE_VIEW_STATUS_VALUES }),
-    view: text("view", { enum: ISSUE_VIEW_VALUES }),
-    trend: text("trend", { enum: ISSUE_TREND_VALUES }),
-    start: integer("start"),
-    end: integer("end"),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    id: uuid().primaryKey().defaultRandom(),
+    projectId: text().notNull(),
+    ownerId: text().notNull(),
+    name: text().notNull(),
+    query: text().notNull(),
+    sort: text({ enum: ISSUE_SORT_VALUES }),
+    range: text(),
+    environment: text(),
+    status: text({ enum: ISSUE_VIEW_STATUS_VALUES }),
+    view: text({ enum: ISSUE_VIEW_VALUES }),
+    trend: text({ enum: ISSUE_TREND_VALUES }),
+    start: integer(),
+    end: integer(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [index("saved_issue_views_project_owner_idx").on(table.projectId, table.ownerId)],
 )
 
-export const groupHashes = pgTable(
+export const groupHashes = snakeCase.table(
   "group_hashes",
   {
-    projectId: text("project_id").$type<ProjectId>().notNull(),
-    strategy: text("strategy").notNull(),
-    hash: text("hash").notNull(),
-    issueId: uuid("issue_id")
-      .$type<IssueId>()
-      .references(() => issues.id),
+    projectId: text().notNull(),
+    strategy: text().notNull(),
+    hash: text().notNull(),
+    issueId: uuid().references(() => issues.id),
   },
   (table) => [
     primaryKey({ columns: [table.projectId, table.strategy, table.hash] }),
@@ -116,62 +132,66 @@ export const groupHashes = pgTable(
   ],
 )
 
-export const issueActivities = pgTable(
+export const issueActivities = snakeCase.table(
   "issue_activities",
   {
-    id: uuid("id").primaryKey().defaultRandom(),
-    projectId: text("project_id").$type<ProjectId>().notNull(),
-    issueId: uuid("issue_id")
-      .$type<IssueId>()
+    id: uuid().primaryKey().defaultRandom(),
+    projectId: text().notNull(),
+    issueId: uuid()
       .notNull()
       .references(() => issues.id),
-    actorId: text("actor_id").notNull(),
-    previousStatus: text("previous_status", { enum: ISSUE_STATUS_VALUES })
-      .$type<IssueStatus>()
-      .notNull(),
-    status: text("status", { enum: ISSUE_STATUS_VALUES }).$type<IssueStatus>().notNull(),
-    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    actorId: text().notNull(),
+    previousStatus: text({ enum: ISSUE_STATUS_VALUES }).notNull(),
+    status: text({ enum: ISSUE_STATUS_VALUES }).notNull(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
     index("issue_activities_issue_idx").on(table.projectId, table.issueId, table.createdAt),
   ],
 )
 
-const IssueRowSchema = Schema.Struct({
-  id: Schema.String.check(Schema.isUUID()),
-  projectId: Schema.String,
-  type: Schema.Literals(EVENT_TYPE_VALUES),
-  title: Schema.String,
-  location: Schema.OptionFromNullOr(LocationSchema),
-  level: Schema.OptionFromNullOr(Schema.Literals(LEVEL_VALUES)),
-  status: IssueStatusSchema,
-  priority: IssuePrioritySchema,
-  assigneeId: Schema.OptionFromNullOr(Schema.String),
-  count: Schema.Int,
+const issueColumns = createSelectSchema(issues, {
+  location: () => LocationSchema,
+  count: (column) => column.check(Schema.isGreaterThanOrEqualTo(0)),
+  firstSeen: () => epochSeconds,
+  lastSeen: () => epochSeconds,
+})
+
+const issueRow = Schema.Struct({
+  id: issueColumns.fields.id,
+  projectId: issueColumns.fields.projectId,
+  type: issueColumns.fields.type,
+  title: issueColumns.fields.title,
+  location: issueColumns.fields.location,
+  level: issueColumns.fields.level,
+  status: issueColumns.fields.status,
+  priority: issueColumns.fields.priority,
+  assigneeId: issueColumns.fields.assigneeId,
+  count: issueColumns.fields.count,
+  firstSeen: issueColumns.fields.firstSeen,
+  lastSeen: issueColumns.fields.lastSeen,
   user_count: Schema.optional(Schema.Int),
   period_count: Schema.optional(Schema.Int),
   period_user_count: Schema.optional(Schema.Int),
   trend: Schema.optional(Schema.Array(Schema.Int)),
   trend_start: Schema.optional(Schema.Finite),
   trend_interval: Schema.optional(Schema.Finite),
-  firstSeen: Schema.Date,
-  lastSeen: Schema.Date,
 })
 
-type IssueRow = typeof IssueRowSchema.Type
+type IssueRow = typeof issueRow.Type
 
-const codec = IssueRowSchema.pipe(
+const issueCodec = issueRow.pipe(
   Schema.decodeTo(IssueSchema, {
     decode: SchemaGetter.transform((row: IssueRow): typeof IssueSchema.Encoded => ({
       id: row.id,
       project_id: row.projectId,
       type: row.type,
       title: row.title,
-      location: Option.getOrNull(row.location),
-      level: Option.getOrNull(row.level),
+      location: row.location,
+      level: row.level,
       status: row.status,
       priority: row.priority,
-      assignee_id: Option.getOrNull(row.assigneeId),
+      assignee_id: row.assigneeId,
       count: row.count,
       user_count: row.user_count ?? null,
       period_count: row.period_count ?? null,
@@ -179,19 +199,19 @@ const codec = IssueRowSchema.pipe(
       trend: row.trend ?? null,
       trend_start: row.trend_start ?? null,
       trend_interval: row.trend_interval ?? null,
-      first_seen: row.firstSeen.getTime() / 1000,
-      last_seen: row.lastSeen.getTime() / 1000,
+      first_seen: row.firstSeen,
+      last_seen: row.lastSeen,
     })),
     encode: SchemaGetter.transform((issue: typeof IssueSchema.Encoded): IssueRow => ({
       id: issue.id,
       projectId: issue.project_id,
       type: issue.type,
       title: issue.title,
-      location: Option.fromNullOr(issue.location),
-      level: Option.fromNullOr(issue.level),
+      location: issue.location,
+      level: issue.level,
       status: issue.status,
       priority: issue.priority,
-      assigneeId: Option.fromNullOr(issue.assignee_id),
+      assigneeId: issue.assignee_id,
       count: issue.count,
       user_count: issue.user_count ?? undefined,
       period_count: issue.period_count ?? undefined,
@@ -199,13 +219,152 @@ const codec = IssueRowSchema.pipe(
       trend: issue.trend ?? undefined,
       trend_start: issue.trend_start ?? undefined,
       trend_interval: issue.trend_interval ?? undefined,
-      firstSeen: new Date(issue.first_seen * 1000),
-      lastSeen: new Date(issue.last_seen * 1000),
+      firstSeen: issue.first_seen,
+      lastSeen: issue.last_seen,
     })),
   }),
 )
 
+const issueInsert = createInsertSchema(issues, {
+  location: () => Schema.OptionFromNullOr(LocationSchema),
+  level: () => Schema.OptionFromNullOr(LevelSchema),
+  firstSeen: () => epochSeconds,
+  lastSeen: () => epochSeconds,
+})
+
+const issueUpdate = createUpdateSchema(issues, {
+  priority: () => IssuePrioritySchema,
+  location: () => LocationSchema,
+  assigneeId: () => Schema.OptionFromNullOr(Schema.String),
+})
+
+const corrupt = (cause: unknown) => new IssueError({ code: "Corrupt", cause })
+
+export const encodeIssueInsert = Schema.encodeEffect(issueInsert)
+
+export const encodeIssueUpdate = Schema.encodeEffect(issueUpdate)
+
 export const decodeIssue = (row: unknown): Effect.Effect<Issue, IssueError> =>
-  Schema.decodeUnknownEffect(codec)(row).pipe(
-    Effect.mapError((cause) => new IssueError({ code: "Corrupt", cause })),
-  )
+  Schema.decodeUnknownEffect(issueCodec)(row).pipe(Effect.mapError(corrupt))
+
+const savedIssueViewColumns = createSelectSchema(savedIssueViews, {
+  range: () => IssueRangeSchema,
+})
+
+const savedIssueViewRow = Schema.Struct({
+  id: savedIssueViewColumns.fields.id,
+  projectId: savedIssueViewColumns.fields.projectId,
+  ownerId: savedIssueViewColumns.fields.ownerId,
+  name: savedIssueViewColumns.fields.name,
+  query: savedIssueViewColumns.fields.query,
+  sort: savedIssueViewColumns.fields.sort,
+  range: savedIssueViewColumns.fields.range,
+  environment: savedIssueViewColumns.fields.environment,
+  status: savedIssueViewColumns.fields.status,
+  view: savedIssueViewColumns.fields.view,
+  trend: savedIssueViewColumns.fields.trend,
+  start: savedIssueViewColumns.fields.start,
+  end: savedIssueViewColumns.fields.end,
+})
+
+const savedIssueViewCodec = savedIssueViewRow.pipe(
+  Schema.decodeTo(SavedIssueViewSchema, {
+    decode: SchemaGetter.transform(
+      (row: typeof savedIssueViewRow.Type): typeof SavedIssueViewSchema.Encoded => ({
+        id: row.id,
+        project_id: row.projectId,
+        owner_id: row.ownerId,
+        name: row.name,
+        query: row.query,
+        sort: row.sort,
+        range: row.range,
+        environment: row.environment,
+        status: row.status,
+        view: row.view,
+        trend: row.trend,
+        start: row.start,
+        end: row.end,
+      }),
+    ),
+    encode: SchemaGetter.transform(
+      (view: typeof SavedIssueViewSchema.Encoded): typeof savedIssueViewRow.Type => ({
+        id: view.id,
+        projectId: view.project_id,
+        ownerId: view.owner_id,
+        name: view.name,
+        query: view.query,
+        sort: view.sort,
+        range: view.range,
+        environment: view.environment,
+        status: view.status,
+        view: view.view,
+        trend: view.trend,
+        start: view.start,
+        end: view.end,
+      }),
+    ),
+  }),
+)
+
+const viewRefinements = {
+  sort: () => Schema.OptionFromNullOr(IssueSortSchema),
+  range: () => Schema.OptionFromNullOr(IssueRangeSchema),
+  environment: () => Schema.OptionFromNullOr(Schema.String),
+  status: () => Schema.OptionFromNullOr(IssueViewStatusSchema),
+  view: () => Schema.OptionFromNullOr(IssueViewSchema),
+  trend: () => Schema.OptionFromNullOr(IssueTrendRangeSchema),
+  start: () => Schema.OptionFromNullOr(Schema.Int),
+  end: () => Schema.OptionFromNullOr(Schema.Int),
+}
+
+export const encodeSavedIssueViewInsert = Schema.encodeEffect(
+  createInsertSchema(savedIssueViews, viewRefinements),
+)
+
+export const encodeSavedIssueViewUpdate = Schema.encodeEffect(
+  createUpdateSchema(savedIssueViews, viewRefinements),
+)
+
+export const decodeSavedIssueView = (row: unknown) =>
+  Schema.decodeUnknownEffect(savedIssueViewCodec)(row).pipe(Effect.mapError(corrupt))
+
+const issueActivityColumns = createSelectSchema(issueActivities, {
+  createdAt: () => epochSeconds,
+})
+
+const statusActivityColumns = Schema.Struct({
+  id: issueActivityColumns.fields.id,
+  actorId: issueActivityColumns.fields.actorId,
+  previousStatus: issueActivityColumns.fields.previousStatus,
+  status: issueActivityColumns.fields.status,
+  createdAt: issueActivityColumns.fields.createdAt,
+})
+
+const statusActivityCodec = statusActivityColumns.pipe(
+  Schema.decodeTo(StatusActivitySchema, {
+    decode: SchemaGetter.transform((row: typeof statusActivityColumns.Type) => ({
+      id: row.id,
+      actorId: row.actorId,
+      previousStatus: row.previousStatus,
+      status: row.status,
+      timestamp: row.createdAt,
+    })),
+    encode: SchemaGetter.transform(
+      (activity: typeof StatusActivitySchema.Encoded): typeof statusActivityColumns.Type => ({
+        id: activity.id,
+        actorId: activity.actorId,
+        previousStatus: activity.previousStatus,
+        status: activity.status,
+        createdAt: activity.timestamp,
+      }),
+    ),
+  }),
+)
+
+export const decodeStatusActivity = (row: unknown) =>
+  Schema.decodeUnknownEffect(statusActivityCodec)(row).pipe(Effect.mapError(corrupt))
+
+const groupHashColumns = createSelectSchema(groupHashes)
+
+export const decodeGroupHash = (row: unknown) =>
+  Schema.decodeUnknownEffect(groupHashColumns)(row).pipe(Effect.mapError(corrupt))

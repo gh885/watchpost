@@ -1,7 +1,7 @@
 import { ConfigProvider, Effect, Layer, References } from "effect"
 import { Digest } from "effect/crypto"
 import { NodeFileSystem, NodeRuntime } from "@effect/platform-node"
-import { postgres as eventStore } from "@watchpost/eventstore"
+import { events as eventTable, postgres as eventStore } from "@watchpost/eventstore"
 import { postgres as ingest } from "@watchpost/inbox/postgres"
 import { postgres as issues } from "@watchpost/issues"
 import { live as postgres } from "@watchpost/postgres"
@@ -15,7 +15,7 @@ const program = Effect.gen(function* () {
   const app = Layer.merge(consumer(config), pruner(config.nodeRetentionDays)).pipe(
     Layer.provide(EventManager.layer),
     Layer.provide(Digest.layerWebCrypto),
-    Layer.provide([eventStore, issues, ingest]),
+    Layer.provide([eventStore, issues(eventTable), ingest]),
     Layer.provide(postgres({ url: config.databaseUrl })),
   )
   return yield* Layer.launch(app).pipe(

@@ -16,44 +16,47 @@ import {
   updateSavedView,
 } from "./queries.ts"
 
-export const postgres = Layer.succeed(
-  IssueStore,
-  IssueStore.of({
-    record: Effect.fn("IssueStore.record")(function* (input) {
-      return yield* recordIssue(yield* Db, input)
+import type { EventTable } from "./event-table.ts"
+
+export const postgres = (events: EventTable) =>
+  Layer.succeed(
+    IssueStore,
+    IssueStore.of({
+      record: Effect.fn("IssueStore.record")(function* (input) {
+        return yield* recordIssue(yield* Db, input)
+      }),
+      list: Effect.fn("IssueStore.list")(function* (projectId, options) {
+        return yield* listIssues(yield* Db, events, projectId, options)
+      }),
+      tagValues: Effect.fn("IssueStore.tagValues")(function* (projectId, key, search, limit) {
+        return yield* listTagValues(yield* Db, events, projectId, key, search, limit)
+      }),
+      listViews: Effect.fn("IssueStore.listViews")(function* (projectId, ownerId) {
+        return yield* listSavedViews(yield* Db, projectId, ownerId)
+      }),
+      createView: Effect.fn("IssueStore.createView")(function* (projectId, ownerId, input) {
+        return yield* createSavedView(yield* Db, projectId, ownerId, input)
+      }),
+      updateView: Effect.fn("IssueStore.updateView")(function* (projectId, ownerId, viewId, input) {
+        return yield* updateSavedView(yield* Db, projectId, ownerId, viewId, input)
+      }),
+      deleteView: Effect.fn("IssueStore.deleteView")(function* (projectId, ownerId, viewId) {
+        return yield* deleteSavedView(yield* Db, projectId, ownerId, viewId)
+      }),
+      listStatusActivity: Effect.fn("IssueStore.listStatusActivity")(function* (...args) {
+        return yield* listStatusActivity(yield* Db, ...args)
+      }),
+      get: Effect.fn("IssueStore.get")(function* (projectId, issueId, options) {
+        return yield* getIssue(yield* Db, events, projectId, issueId, options)
+      }),
+      setStatus: Effect.fn("IssueStore.setStatus")(function* (projectId, issueId, status, actorId) {
+        return yield* setIssueStatus(yield* Db, projectId, issueId, status, actorId)
+      }),
+      setPriority: Effect.fn("IssueStore.setPriority")(function* (projectId, issueId, priority) {
+        return yield* setIssuePriority(yield* Db, projectId, issueId, priority)
+      }),
+      setAssignee: Effect.fn("IssueStore.setAssignee")(function* (projectId, issueId, assigneeId) {
+        return yield* setIssueAssignee(yield* Db, projectId, issueId, assigneeId)
+      }),
     }),
-    list: Effect.fn("IssueStore.list")(function* (projectId, options) {
-      return yield* listIssues(yield* Db, projectId, options)
-    }),
-    tagValues: Effect.fn("IssueStore.tagValues")(function* (projectId, key, search, limit) {
-      return yield* listTagValues(yield* Db, projectId, key, search, limit)
-    }),
-    listViews: Effect.fn("IssueStore.listViews")(function* (projectId, ownerId) {
-      return yield* listSavedViews(yield* Db, projectId, ownerId)
-    }),
-    createView: Effect.fn("IssueStore.createView")(function* (projectId, ownerId, input) {
-      return yield* createSavedView(yield* Db, projectId, ownerId, input)
-    }),
-    updateView: Effect.fn("IssueStore.updateView")(function* (projectId, ownerId, viewId, input) {
-      return yield* updateSavedView(yield* Db, projectId, ownerId, viewId, input)
-    }),
-    deleteView: Effect.fn("IssueStore.deleteView")(function* (projectId, ownerId, viewId) {
-      return yield* deleteSavedView(yield* Db, projectId, ownerId, viewId)
-    }),
-    listStatusActivity: Effect.fn("IssueStore.listStatusActivity")(function* (...args) {
-      return yield* listStatusActivity(yield* Db, ...args)
-    }),
-    get: Effect.fn("IssueStore.get")(function* (projectId, issueId, options) {
-      return yield* getIssue(yield* Db, projectId, issueId, options)
-    }),
-    setStatus: Effect.fn("IssueStore.setStatus")(function* (projectId, issueId, status, actorId) {
-      return yield* setIssueStatus(yield* Db, projectId, issueId, status, actorId)
-    }),
-    setPriority: Effect.fn("IssueStore.setPriority")(function* (projectId, issueId, priority) {
-      return yield* setIssuePriority(yield* Db, projectId, issueId, priority)
-    }),
-    setAssignee: Effect.fn("IssueStore.setAssignee")(function* (projectId, issueId, assigneeId) {
-      return yield* setIssueAssignee(yield* Db, projectId, issueId, assigneeId)
-    }),
-  }),
-)
+  )

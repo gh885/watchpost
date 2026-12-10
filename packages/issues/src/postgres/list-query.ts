@@ -1,22 +1,19 @@
 import type { ProjectId } from "@watchpost/projects/model"
-import type { Queryable } from "@watchpost/postgres"
+import { toDate, type Queryable } from "@watchpost/postgres"
 import { and, desc, eq, sql } from "drizzle-orm"
 import { DateTime, Effect, Option } from "effect"
 import { IssueError, type ListOptions } from "../issue-store.ts"
 import { parseIssueSearch } from "../search.ts"
 import { issueConditions } from "./list-conditions.ts"
-import {
-  DEFAULT_SEARCH_WINDOW_SECONDS,
-  issueStats,
-  listMetrics,
-  toSeconds,
-} from "./list-metrics.ts"
+import { DEFAULT_SEARCH_WINDOW_SECONDS, issueStats, listMetrics } from "./list-metrics.ts"
+import type { EventTable } from "./event-table.ts"
 import { decodeIssue, issues } from "./schema.ts"
 
 const toUnavailable = (cause: unknown): IssueError => new IssueError({ code: "Unavailable", cause })
 
 export const listIssues = Effect.fn("issues.list")(function* (
   db: Queryable,
+  events: EventTable,
   projectId: ProjectId,
   options: ListOptions,
 ) {
@@ -31,15 +28,14 @@ export const listIssues = Effect.fn("issues.list")(function* (
     options.start,
     () => referenceSeconds - DEFAULT_SEARCH_WINDOW_SECONDS,
   )
-  const startDate = toSeconds(startSeconds)
-  const referenceDate = toSeconds(referenceSeconds)
-  const previousStart = toSeconds(startSeconds - (referenceSeconds - startSeconds))
+  const startDate = toDate(startSeconds)
+  const referenceDate = toDate(referenceSeconds)
+  const previousStart = toDate(startSeconds - (referenceSeconds - startSeconds))
   const environmentScope =
     parsed.environments.length > 0
       ? parsed.environments
       : Option.getOrElse(options.environments, () => [])
-  const metrics = listMetrics({
-    projectId,
+  const metrics = listMetrics(db, events, {
     environmentScope,
     startDate,
     referenceDate,
@@ -55,7 +51,7 @@ export const listIssues = Effect.fn("issues.list")(function* (
           : undefined
   const byMetric = sortMetric !== undefined
   const sortTimestamp = sort === "age" ? issues.firstSeen : issues.lastSeen
-  const conditions = issueConditions({
+  const conditions = issueConditions(db, events, {
     options,
     parsed,
     metrics,
@@ -70,7 +66,7 @@ export const listIssues = Effect.fn("issues.list")(function* (
   const rows = yield* db
     .select({
       issue: issues,
-      sortCount: byMetric ? sql<number>`${sortMetric}` : sql<number>`0`,
+      sortCount: byMetric ? sql<number>`${sortMetric}`.mapWith(Number) : sql<number>`0`,
     })
     .from(issues)
     .where(and(eq(issues.projectId, projectId), ...conditions))
@@ -87,6 +83,7 @@ export const listIssues = Effect.fn("issues.list")(function* (
       ? undefined
       : yield* issueStats(
           db,
+          events,
           projectId,
           selected.map((row) => row.id),
           Option.getOrElse(options.trend, () => "auto" as const),
@@ -107,7 +104,7 @@ export const listIssues = Effect.fn("issues.list")(function* (
       }),
     { concurrency: 1 },
   )
-  const last = selected.at(-1)
+  const last = items.at(-1)
   return {
     items,
     nextCursor:
@@ -115,12 +112,12 @@ export const listIssues = Effect.fn("issues.list")(function* (
         ? Option.some(
             byMetric
               ? {
-                  timestamp: last.lastSeen.getTime(),
+                  timestamp: last.last_seen * 1000,
                   id: last.id,
                   count: rows[options.limit - 1]?.sortCount ?? 0,
                 }
               : {
-                  timestamp: (sort === "age" ? last.firstSeen : last.lastSeen).getTime(),
+                  timestamp: (sort === "age" ? last.first_seen : last.last_seen) * 1000,
                   id: last.id,
                 },
           )

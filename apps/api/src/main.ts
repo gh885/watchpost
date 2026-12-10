@@ -2,7 +2,7 @@ import { createServer } from "node:http"
 import { ConfigProvider, Effect, Layer, Option, References } from "effect"
 import { HttpMiddleware, HttpRouter } from "effect/http"
 import { NodeFileSystem, NodeHttpServer, NodeRuntime } from "@effect/platform-node"
-import { postgres as eventStorePostgres } from "@watchpost/eventstore"
+import { events as eventTable, postgres as eventStorePostgres } from "@watchpost/eventstore"
 import {
   configuredProviders,
   live as identity,
@@ -56,7 +56,7 @@ const program = Effect.gen(function* () {
     Layer.provide(projects),
     Layer.provide(Digest.layerWebCrypto),
     Layer.provide(eventStorePostgres),
-    Layer.provide(issueStorePostgres),
+    Layer.provide(issueStorePostgres(eventTable)),
     Layer.provide(postgres({ url: config.databaseUrl })),
     Layer.provide(NodeHttpServer.layer(() => createServer(), { port: config.port })),
   )
