@@ -8,6 +8,7 @@ import {
   live as identity,
   membershipStore,
   tokenStore,
+  userTokenStore,
 } from "@watchpost/identity"
 import { postgres as issueStorePostgres } from "@watchpost/issues"
 import { live as postgres } from "@watchpost/postgres"
@@ -54,6 +55,7 @@ const program = Effect.gen(function* () {
       }),
     ),
     Layer.provide(tokenStore),
+    Layer.provide(userTokenStore),
     Layer.provide(membershipStore),
     Layer.provide(projects),
     Layer.provide(projectKeysStore({ ingestUrl: config.ingestUrl })),

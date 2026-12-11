@@ -60,6 +60,8 @@ export {
 } from "./vocabulary.ts"
 export { Authorization, CurrentActor, CurrentProject, CurrentScopes } from "./authorization.ts"
 export { configGroup } from "./config.ts"
+export { tokensGroup } from "./tokens.ts"
+export type { CreateTokenArgs, RevokeTokenArgs } from "./tokens.ts"
 export { eventsGroup } from "./events.ts"
 export type { GetEventArgs, ListEventsArgs } from "./events.ts"
 export { healthGroup } from "./health.ts"
