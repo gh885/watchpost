@@ -8,7 +8,7 @@
 - 包内 `AGENTS.md` 只写代码表达不了的规范（边界、取舍、被否决的做法），类型、命名、目录能看出的不写。
 - `README.md` 只写跑起来需要的事实（命令顺序、前置条件、外部依赖），字段、端点、默认值交给 Schema、Swagger 与 `--help`；`docs/` 写协议现状、不变量、取舍与阶段目标，不写实现清单。
 - 提交前检查涉及的文档，过时内容直接删除或改写，不叠加。阶段目标与已知缺口只记在 `docs/roadmap.md`，其它文档不复制。
-- GitHub Flow：从 `main` 开短期分支，检查通过后提 PR，评审后合并。
+- GitHub Flow：从 `main` 开短期分支，检查通过后提 PR，评审后合并。提交与推送可以做，开 PR 前先征得用户同意。
 - 拉取远程改动后用 `vp install`，开 PR 前跑 `vp run ready`，本地开发用 `vp run dev`。
 - 本地库用仓库的 `compose.yaml` 与 `.env`，不连机器上的共享实例。Docker 在 WSL 中运行，从 Windows 终端在仓库根目录用 `wsl.exe -- docker compose ps` 查看服务。
 - `vp run` 不透传环境变量，入口自己读 `.env`。
