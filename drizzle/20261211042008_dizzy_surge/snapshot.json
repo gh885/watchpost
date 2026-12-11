@@ -1,0 +1,133 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "69a17088-48a0-4227-a804-9a674a6ba8f7",
+  "prevIds": ["611ea434-e745-49b6-9874-7af8014d025e"],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "events", "transaction"],
+      "writes": [
+        "s|col|public.events.transaction",
+        "n|col|public.events.transaction",
+        "e|col|public.events.transaction"
+      ],
+      "reads": ["n|tbl|public.events", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "events", "os"],
+      "writes": ["s|col|public.events.os", "n|col|public.events.os", "e|col|public.events.os"],
+      "reads": ["n|tbl|public.events", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "events", "browser"],
+      "writes": [
+        "s|col|public.events.browser",
+        "n|col|public.events.browser",
+        "e|col|public.events.browser"
+      ],
+      "reads": ["n|tbl|public.events", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "events", "device"],
+      "writes": [
+        "s|col|public.events.device",
+        "n|col|public.events.device",
+        "e|col|public.events.device"
+      ],
+      "reads": ["n|tbl|public.events", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "events", "url"],
+      "writes": ["s|col|public.events.url", "n|col|public.events.url", "e|col|public.events.url"],
+      "reads": ["n|tbl|public.events", "n|sch|public"]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "events",
+        "name": "transaction",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "events",
+        "name": "os",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "events",
+        "name": "browser",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "events",
+        "name": "device",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "events",
+        "name": "url",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

@@ -1,3 +1,5 @@
+export { eventColumns } from "./eventtypes/columns.ts"
+export type { EventColumns } from "./eventtypes/columns.ts"
 export { describe } from "./eventtypes/registry.ts"
 export type { Descriptor, EventTypeHandler } from "./eventtypes/handler.ts"
 export { getGrouping, GroupingResultSchema } from "./grouping/grouping.ts"

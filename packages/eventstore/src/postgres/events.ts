@@ -1,9 +1,5 @@
-import {
-  type Event,
-  type ProjectEvent,
-  type EventId,
-  type RawEvent,
-} from "@watchpost/events/interfaces"
+import { eventColumns } from "@watchpost/events"
+import type { ProjectEvent, EventId, RawEvent } from "@watchpost/events/interfaces"
 
 import type { IssueId } from "@watchpost/issues/model"
 import { epochOf, toDate, type Queryable } from "@watchpost/postgres"
@@ -29,25 +25,12 @@ const decodeEventEdge = Schema.decodeUnknownEffect(eventEdgeColumns)
 const decodeEventSummary = Schema.decodeUnknownEffect(EventSummarySchema)
 const decodeStoredEvent = Schema.decodeUnknownEffect(StoredEventSchema)
 
-const userKey = (user: Event["user"]): string | null =>
-  Option.fromUndefinedOr(user).pipe(
-    Option.flatMap((value) =>
-      Option.orElse(Option.fromUndefinedOr(value.id), () =>
-        Option.orElse(Option.fromUndefinedOr(value.username), () =>
-          Option.orElse(Option.fromUndefinedOr(value.email), () =>
-            Option.fromUndefinedOr(value.ip_address),
-          ),
-        ),
-      ),
-    ),
-    Option.getOrNull,
-  )
-
 export const insertEvent = Effect.fn("eventstore.insert")(function* (
   db: Queryable,
   event: ProjectEvent,
   metadata: EventMetadata,
 ) {
+  const columns = eventColumns(event.raw)
   const values = yield* encodeEventInsert({
     projectId: event.project_id,
     eventId: event.event.event_id,
@@ -58,7 +41,12 @@ export const insertEvent = Effect.fn("eventstore.insert")(function* (
     environment: Option.fromUndefinedOr(event.event.environment),
     release: Option.fromUndefinedOr(event.event.release),
     traceId: Option.fromUndefinedOr(event.event.contexts?.trace?.trace_id),
-    userKey: Option.fromNullOr(userKey(event.event.user)),
+    transaction: columns.transaction,
+    userKey: columns.user,
+    os: columns.os,
+    browser: columns.browser,
+    device: columns.device,
+    url: columns.url,
     issueId: metadata.issueId,
     receivedAt: metadata.receivedAt,
     configRevision: metadata.configRevision,
@@ -119,6 +107,13 @@ export const listEvents = Effect.fn("eventstore.list")(function* (
       received_at: epochOf(events.receivedAt),
       title: events.title,
       location: events.location,
+      transaction: events.transaction,
+      user_key: events.userKey,
+      os: events.os,
+      browser: events.browser,
+      device: events.device,
+      url: events.url,
+      trace_id: events.traceId,
     })
     .from(events)
     .where(

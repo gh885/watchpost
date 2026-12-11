@@ -29,6 +29,13 @@ export const EventSummarySchema = Schema.Struct({
   received_at: Schema.Finite,
   title: Schema.String,
   location: Schema.OptionFromNullOr(LocationSchema),
+  transaction: Schema.OptionFromNullOr(Schema.String),
+  user_key: Schema.OptionFromNullOr(Schema.String),
+  os: Schema.OptionFromNullOr(Schema.String),
+  browser: Schema.OptionFromNullOr(Schema.String),
+  device: Schema.OptionFromNullOr(Schema.String),
+  url: Schema.OptionFromNullOr(Schema.String),
+  trace_id: Schema.OptionFromNullOr(Schema.String),
 })
 
 export type EventSummary = typeof EventSummarySchema.Type
