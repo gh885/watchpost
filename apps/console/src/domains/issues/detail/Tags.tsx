@@ -1,26 +1,67 @@
+import { useQuery } from "@tanstack/react-query"
+import type { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
 import { Progress } from "@/index.ts"
+import { issueTagsQueryOptions } from "#/domains/issues/queries.ts"
 
-import type { TagStat } from "#/domains/issues/detail/demo.ts"
-
-export function IssueTagsPanel({ tags }: { readonly tags: readonly TagStat[] }) {
+export function IssueTagsPanel({
+  userId,
+  projectId,
+  issueId,
+  environment,
+  start,
+  end,
+  onShowAll,
+}: {
+  readonly userId: Option.Option<string>
+  readonly projectId: string
+  readonly issueId: string
+  readonly environment: string | undefined
+  readonly start: number | undefined
+  readonly end: number | undefined
+  readonly onShowAll: () => void
+}) {
   const { t } = useTranslation("issues")
+  const query = useQuery(
+    issueTagsQueryOptions(userId, projectId, issueId, {
+      environment,
+      start,
+      end,
+      key: undefined,
+      search: undefined,
+      sort: "-count",
+      offset: 0,
+    }),
+  )
+  const tags = (query.data?.tags ?? []).slice(0, 4)
   return (
     <section className="console-issue-detail-tags" aria-label={t("detail.tags.label")}>
       <div className="console-issue-detail-tag-list">
-        {tags.map((tag) => (
-          <div key={tag.key} className="console-issue-detail-tag-row">
-            <span className="console-issue-detail-tag-key">{tag.key}</span>
-            <Progress value={tag.percent} />
-            <span className="console-issue-detail-tag-value">
-              <span className="console-issue-detail-tag-percent">{tag.percent}%</span>
-              <span className="console-issue-detail-tag-top">{tag.value}</span>
-            </span>
-          </div>
-        ))}
+        {tags.map((tag) => {
+          const top = tag.values[0]
+          const percent =
+            top === undefined || tag.total === 0 ? 0 : Math.round((top.count / tag.total) * 100)
+          return (
+            <button
+              key={tag.key}
+              type="button"
+              className="console-issue-detail-tag-row"
+              onClick={onShowAll}
+            >
+              <span className="console-issue-detail-tag-key">{tag.key}</span>
+              <Progress value={percent} />
+              <span className="console-issue-detail-tag-value">
+                <span className="console-issue-detail-tag-percent">{percent}%</span>
+                <span className="console-issue-detail-tag-top">{top?.value ?? ""}</span>
+              </span>
+            </button>
+          )
+        })}
       </div>
-      <p className="console-issue-detail-tag-link">{t("detail.tags.viewAll")}</p>
+      <button type="button" className="console-issue-detail-tag-link" onClick={onShowAll}>
+        {t("detail.tags.viewAll")}
+      </button>
     </section>
   )
 }

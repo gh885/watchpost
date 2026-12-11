@@ -1,8 +1,6 @@
 import { IconChevron } from "@sentry/icons/chevron"
-import { IconMegaphone } from "@sentry/icons/megaphone"
 import { IconPause } from "@sentry/icons/pause"
 import { IconPlay } from "@sentry/icons/play"
-import { IconSeer } from "@sentry/icons/seer"
 import { useInfiniteQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 import { getUnixTime, subHours } from "date-fns"
@@ -21,6 +19,7 @@ import {
   PaginationItem,
   toast,
 } from "@/index.ts"
+import { IssueAssistantActions } from "#/domains/issues/IssueAssistantActions.tsx"
 import { IssuesTable } from "#/domains/issues/IssuesTable.tsx"
 import { IssuesToolbar } from "#/domains/issues/IssuesToolbar.tsx"
 import { SavedIssueViews } from "#/domains/issues/SavedIssueViews.tsx"
@@ -166,28 +165,7 @@ function IssuesRoute() {
                 <IconPlay aria-hidden="true" className="size-3.5" />
               )}
             </Button>
-            <Button
-              variant="outline"
-              size="default"
-              aria-label={t("feed.askSeer")}
-              onClick={() => {
-                toast.add({ title: t("feed.seerUnavailable") })
-              }}
-            >
-              <IconSeer aria-hidden="true" className="size-3.5" />
-              <span>{t("feed.askSeer")}</span>
-            </Button>
-            <Button
-              variant="ghost"
-              size="default"
-              aria-label={t("feed.feedback")}
-              onClick={() => {
-                toast.add({ title: tn("preview.description") })
-              }}
-            >
-              <IconMegaphone aria-hidden="true" className="size-3.5" />
-              <span>{t("feed.feedback")}</span>
-            </Button>
+            <IssueAssistantActions />
           </>
         }
       />

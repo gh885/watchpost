@@ -330,6 +330,12 @@ const breadcrumbsFor = (kind: DemoProject["kind"], timestamp: number) => {
 const isRawEvent = (value: unknown): value is RawEvent =>
   typeof value === "object" && value !== null
 
+const transactions: Record<DemoProject["kind"], string> = {
+  web: "/checkout",
+  worker: "/internal/ledger",
+  api: "/v1/orders",
+}
+
 const withPayloadExtras = (raw: RawEvent, kind: DemoProject["kind"]): RawEvent => {
   const timestamp = typeof raw.timestamp === "number" ? raw.timestamp : 0
   const tags = Object.fromEntries(
@@ -352,11 +358,14 @@ const withPayloadExtras = (raw: RawEvent, kind: DemoProject["kind"]): RawEvent =
       retries: faker.number.int({ min: 0, max: 5 }),
     },
     tags,
+    transaction: transactions[kind],
+    request: { url: tags.url ?? `https://shop.example.com/${kind}` },
     sdk: { name: "sentry.javascript.node", version: "9.4.0" },
     contexts: {
       ...contexts,
       browser: { name: "Chrome", version: "141.0.7390" },
       os: { name: "Windows", version: "11" },
+      device: { family: "MacBook Pro", model: "MacBookPro18,3", brand: "Apple" },
       runtime: { name: "node", version: "22.11.0" },
     },
   }

@@ -13,6 +13,7 @@ import {
   IssueSortSchema,
   IssueStatusSchema,
   IssueTrendRangeSchema,
+  IssueTagsSchema,
   LevelSchema,
   ProjectIdSchema,
   SavedIssueViewInputSchema,
@@ -77,6 +78,20 @@ export type ListIssuesArgs = {
   readonly params: typeof collectionParams.Type
   readonly query: typeof listQuery.Type
 }
+const issueTagsQuery = Schema.Struct({
+  ...eventFilterFields,
+  key: Schema.optionalKey(Schema.String),
+  search: Schema.optionalKey(Schema.String),
+  sort: Schema.optionalKey(Schema.String),
+  limit: Schema.optionalKey(PageLimitSchema),
+  offset: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
+}).check(validEventRange)
+
+export type IssueTagsArgs = {
+  readonly params: typeof issueParams.Type
+  readonly query: typeof issueTagsQuery.Type
+}
+
 export type GetIssueArgs = {
   readonly params: typeof issueParams.Type
   readonly query: typeof issueDetailQuery.Type
@@ -140,6 +155,14 @@ export const issuesGroup = HttpApiGroup.make("issues")
       params: issueParams,
       query: issueDetailQuery,
       success: IssueSchema,
+      error: [CorruptData, NotFound, ServiceUnavailable],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.get("listIssueTags", "/api/:projectId/issues/:issueId/tags", {
+      params: issueParams,
+      query: issueTagsQuery,
+      success: IssueTagsSchema,
       error: [CorruptData, NotFound, ServiceUnavailable],
     }),
   )

@@ -2,6 +2,7 @@ export {
   EventIdSchema,
   LEVEL_VALUES,
   LevelSchema,
+  RawEventSchema,
   TimestampSchema,
 } from "@watchpost/events/interfaces"
 export type { EventId, Level } from "@watchpost/events/interfaces"
@@ -22,6 +23,9 @@ export {
   IssueSortSchema,
   IssueStatusSchema,
   IssueTrendRangeSchema,
+  IssueTagSchema,
+  IssueTagValueSchema,
+  IssueTagsSchema,
   IssueViewSchema,
   IssueViewStatusSchema,
   SavedIssueViewInputSchema,
@@ -36,6 +40,9 @@ export type {
   IssueSort,
   IssueStatus,
   IssueTrendRange,
+  IssueTag,
+  IssueTagValue,
+  IssueTags,
   IssueView,
   IssueViewStatus,
   SavedIssueView,

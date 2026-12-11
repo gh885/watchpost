@@ -7,6 +7,7 @@ import {
   type IssueSort,
   type IssueStatus,
   type IssueTrendRange,
+  type IssueTags,
   type SavedIssueView,
   type SavedIssueViewInput,
   type StatusActivity,
@@ -35,6 +36,19 @@ export type RecordInput = {
   readonly location: Option.Option<Location>
   readonly level: Option.Option<typeof LevelSchema.Type>
   readonly timestamp: number
+}
+
+export type IssueTagSort = "count" | "-count" | "last_seen" | "-last_seen" | "value" | "-value"
+
+export type IssueTagsOptions = {
+  readonly environment: Option.Option<string>
+  readonly start: Option.Option<number>
+  readonly end: Option.Option<number>
+  readonly key: Option.Option<string>
+  readonly search: Option.Option<string>
+  readonly sort: IssueTagSort
+  readonly limit: number
+  readonly offset: number
 }
 
 export type IssueDetailOptions = {
@@ -69,6 +83,11 @@ export class IssueStore extends Context.Service<
       projectId: ProjectId,
       options: ListOptions,
     ) => Effect.Effect<Page<Issue>, IssueError, Db>
+    readonly tags: (
+      projectId: ProjectId,
+      issueId: IssueId,
+      options: IssueTagsOptions,
+    ) => Effect.Effect<IssueTags, IssueError, Db>
     readonly tagValues: (
       projectId: ProjectId,
       key: string,

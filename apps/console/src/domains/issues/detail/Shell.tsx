@@ -8,8 +8,15 @@ import { IssueDetailHeader, type IssueProject } from "#/domains/issues/detail/He
 import { IssueEventBody } from "#/domains/issues/detail/EventBody.tsx"
 import { demoDetailSections } from "#/domains/issues/detail/demo.ts"
 import { IssueDetailRail } from "#/domains/issues/detail/Rail.tsx"
+import { IssueTagDrawer } from "#/domains/issues/detail/TagDrawer.tsx"
 import { IssueTagsPanel } from "#/domains/issues/detail/Tags.tsx"
-import { IssueEventTabs, type IssueEventMode } from "#/domains/issues/detail/Tabs.tsx"
+import { IssueCopyAsMenu } from "#/domains/issues/detail/CopyAsMenu.tsx"
+import { IssueEventsTable } from "#/domains/issues/detail/EventsTable.tsx"
+import {
+  IssueEventTabs,
+  type IssueEventMode,
+  type IssueEventView,
+} from "#/domains/issues/detail/Tabs.tsx"
 import { IssueDetailToolbar } from "#/domains/issues/detail/Toolbar.tsx"
 import { IssueEventVolume } from "#/domains/issues/detail/Volume.tsx"
 import {
@@ -49,6 +56,7 @@ function IssueDetailView({
   members,
   userId,
   canWrite,
+  filters,
   search,
   onSearchChange,
   onSelectEvent,
@@ -61,6 +69,7 @@ function IssueDetailView({
   readonly members: readonly OrganizationMember[]
   readonly userId: Option.Option<string>
   readonly canWrite: boolean
+  readonly filters: IssueDetailFilters
   readonly search: IssueDetailSearch
   readonly onSearchChange: (patch: IssueDetailSearchPatch) => void
   readonly onSelectEvent: (eventId: string) => void
@@ -69,6 +78,7 @@ function IssueDetailView({
   const { t } = useTranslation("issues")
   const { selection } = event
   const [asideOpen, toggleAside] = useAsideOpen()
+  const view: IssueEventView = search.panel === "events" ? "events" : "event"
   const mode: IssueEventMode =
     search.eventId === undefined
       ? "recommended"
@@ -84,6 +94,12 @@ function IssueDetailView({
         members={members}
         userId={userId}
         canWrite={canWrite}
+        onShowEvents={() => {
+          onSearchChange({ panel: "events" })
+        }}
+        onShowUsers={() => {
+          onSearchChange({ drawer: "distributions", tagKey: "user", tagSort: "-count" })
+        }}
       />
       <div className="console-issue-detail-body">
         <div className="console-issue-detail-main">
@@ -97,9 +113,26 @@ function IssueDetailView({
           />
           <div className="console-issue-detail-overview">
             <IssueEventVolume volume={demoDetailSections.volume} />
-            <IssueTagsPanel tags={demoDetailSections.tags} />
+            <IssueTagsPanel
+              userId={userId}
+              projectId={project.projectId}
+              issueId={issue.id}
+              environment={search.environment}
+              start={filters.start}
+              end={filters.end}
+              onShowAll={() => {
+                onSearchChange({ drawer: "distributions", tagKey: undefined, tagSort: "-count" })
+              }}
+            />
           </div>
           <IssueEventTabs
+            view={view}
+            projectId={project.projectId}
+            copyAs={
+              selection.event === undefined ? null : (
+                <IssueCopyAsMenu issue={issue} slug={project.slug} event={selection.event} />
+              )
+            }
             first={selection.first}
             latest={selection.latest}
             previous={selection.previous}
@@ -107,6 +140,9 @@ function IssueDetailView({
             selected={selection.event?.event.event_id}
             mode={mode}
             onSelect={onSelectEvent}
+            onViewChange={(next) => {
+              onSearchChange({ panel: next === "events" ? "events" : undefined })
+            }}
             onModeChange={(next) => {
               if (next === "recommended") onSearchChange({ eventId: undefined })
               if (next === "first" && selection.first !== undefined) onSelectEvent(selection.first)
@@ -114,7 +150,18 @@ function IssueDetailView({
                 onSelectEvent(selection.latest)
             }}
           />
-          {event.pending ? (
+          {view === "events" ? (
+            <IssueEventsTable
+              userId={userId}
+              projectId={project.projectId}
+              issueId={issue.id}
+              filters={filters}
+              selected={selection.event?.event.event_id}
+              onSelect={(eventId) => {
+                onSearchChange({ eventId, panel: undefined })
+              }}
+            />
+          ) : event.pending ? (
             <QueryState pending />
           ) : event.error !== null && event.error !== undefined ? (
             <QueryState error={event.error} onRetry={onRetryEvent} />
@@ -126,11 +173,38 @@ function IssueDetailView({
               </EmptyHeader>
             </Empty>
           ) : (
-            <IssueEventBody event={selection.event} />
+            <IssueEventBody
+              event={selection.event}
+              projectId={project.projectId}
+              onShowTag={(tagKey) => {
+                onSearchChange({ drawer: "distributions", tagKey, tagSort: "-count" })
+              }}
+            />
           )}
         </div>
         {asideOpen ? <IssueDetailRail /> : null}
       </div>
+      {search.drawer === "distributions" ? (
+        <IssueTagDrawer
+          userId={userId}
+          projectId={project.projectId}
+          issueId={issue.id}
+          environment={search.environment}
+          start={filters.start}
+          end={filters.end}
+          tagKey={search.tagKey}
+          tagSort={search.tagSort ?? "-count"}
+          onOpenChange={(open) => {
+            if (!open) onSearchChange({ drawer: undefined, tagKey: undefined, tagSort: undefined })
+          }}
+          onTagKeyChange={(tagKey) => {
+            onSearchChange({ tagKey })
+          }}
+          onSortChange={(tagSort) => {
+            onSearchChange({ tagSort })
+          }}
+        />
+      ) : null}
     </div>
   )
 }
@@ -199,6 +273,7 @@ export function IssueDetailShell({
       members={members.data ?? []}
       userId={userId}
       canWrite={canWrite}
+      filters={filters}
       search={search}
       onSearchChange={onSearchChange}
       onSelectEvent={(eventId) => {

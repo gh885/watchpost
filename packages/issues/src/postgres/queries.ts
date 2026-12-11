@@ -9,9 +9,15 @@ import {
 import type { ProjectId } from "@watchpost/projects/model"
 import { toDate, type Queryable } from "@watchpost/postgres"
 import type { Cursor } from "@watchpost/model"
-import { and, asc, count, desc, eq, isNotNull, sql } from "drizzle-orm"
+import { and, asc, count, desc, eq, gte, isNotNull, lt, sql } from "drizzle-orm"
 import { DateTime, Effect, Option, Schema } from "effect"
-import { IssueError, type IssueDetailOptions, type RecordInput } from "../issue-store.ts"
+import {
+  IssueError,
+  type IssueDetailOptions,
+  type IssueTagSort,
+  type IssueTagsOptions,
+  type RecordInput,
+} from "../issue-store.ts"
 import { DEFAULT_SEARCH_WINDOW_SECONDS, issueStats } from "./list-metrics.ts"
 import type { EventTable } from "./event-table.ts"
 import {
@@ -160,6 +166,117 @@ export const listTagValues = Effect.fn("issues.tagValues")(function* (
     }
   }
   return { values: [] }
+}, Effect.mapError(toUnavailable))
+
+const TAG_COLUMNS = [
+  ["environment", "environment"],
+  ["release", "release"],
+  ["user", "user_key"],
+  ["browser", "browser"],
+  ["os", "os"],
+  ["device", "device"],
+  ["url", "url"],
+  ["transaction", "transaction"],
+  ["trace", "trace_id"],
+  ["platform", "platform"],
+  ["level", "level"],
+  ["interface_type", "type"],
+] as const
+
+const tagOrder = (sort: IssueTagSort) => {
+  const descending = sort.startsWith("-")
+  const field = descending ? sort.slice(1) : sort
+  const direction = descending ? desc : asc
+  if (field === "value") return [direction(sql`value`)]
+  if (field === "last_seen") return [direction(sql`max_timestamp`)]
+  return [direction(sql`count`)]
+}
+
+export const listIssueTags = Effect.fn("issues.tags")(function* (
+  db: Queryable,
+  events: EventTable,
+  projectId: ProjectId,
+  issueId: IssueId,
+  options: IssueTagsOptions,
+) {
+  const values = sql.join(
+    TAG_COLUMNS.filter(([key]) =>
+      Option.match(options.key, { onNone: () => true, onSome: (wanted) => wanted === key }),
+    ).map(([key, column]) => sql`(${key}, ${sql.identifier(column)})`),
+    sql`, `,
+  )
+  const term = Option.getOrUndefined(options.search)
+  const { rows } = yield* db.execute<{
+    key: string
+    value: string
+    count: number
+    max_timestamp: Date
+  }>(sql`
+      select tag.key as key,
+             tag.value as value,
+             count(*)::int as count,
+             max(${events.timestamp}) as max_timestamp
+      from ${events}
+      cross join lateral (values ${values}) as tag(key, value)
+      where ${events.projectId} = ${projectId}
+        and ${events.issueId} = ${issueId}
+        and tag.value is not null
+        and ${Option.match(options.environment, {
+          onNone: () => sql`true`,
+          onSome: (environment) => sql`${events.environment} = ${environment}`,
+        })}
+        and ${Option.match(options.start, {
+          onNone: () => sql`true`,
+          onSome: (start) => sql`${events.timestamp} >= ${toDate(start)}`,
+        })}
+        and ${Option.match(options.end, {
+          onNone: () => sql`true`,
+          onSome: (end) => sql`${events.timestamp} < ${toDate(end)}`,
+        })}
+        and ${term === undefined ? sql`true` : sql`strpos(lower(tag.value), lower(${term})) > 0`}
+      group by tag.key, tag.value
+      order by ${sql.join(tagOrder(options.sort), sql`, `)}, tag.key, tag.value
+    `)
+  const totalRows = yield* db
+    .select({ value: count() })
+    .from(events)
+    .where(
+      and(
+        eq(events.projectId, projectId),
+        eq(events.issueId, issueId),
+        Option.match(options.environment, {
+          onNone: () => undefined,
+          onSome: (environment) => eq(events.environment, environment),
+        }),
+        Option.match(options.start, {
+          onNone: () => undefined,
+          onSome: (start) => gte(events.timestamp, toDate(start)),
+        }),
+        Option.match(options.end, {
+          onNone: () => undefined,
+          onSome: (end) => lt(events.timestamp, toDate(end)),
+        }),
+      ),
+    )
+  const grouped = new Map<string, { value: string; count: number; last_seen: number }[]>()
+  for (const row of rows) {
+    const bucket = grouped.get(row.key) ?? []
+    bucket.push({
+      value: row.value,
+      count: row.count,
+      last_seen: Math.floor(row.max_timestamp.getTime() / 1000),
+    })
+    grouped.set(row.key, bucket)
+  }
+  const tags = [...grouped.entries()].map(([key, items]) => {
+    const sorted = items.slice(options.offset, options.offset + options.limit)
+    return {
+      key,
+      total: items.reduce((sum, item) => sum + item.count, 0),
+      values: sorted,
+    }
+  })
+  return { tags, total: totalRows[0]?.value ?? 0 }
 }, Effect.mapError(toUnavailable))
 
 export const listSavedViews = Effect.fn("issues.listViews")(function* (

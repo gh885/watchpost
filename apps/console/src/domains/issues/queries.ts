@@ -144,6 +144,51 @@ function issueTagValuesQueryOptions(userId: Option.Option<string>, projectId: st
   })
 }
 
+type IssueTagsFilters = {
+  readonly environment: string | undefined
+  readonly start: number | undefined
+  readonly end: number | undefined
+  readonly key: string | undefined
+  readonly search: string | undefined
+  readonly sort: string
+  readonly offset: number
+}
+
+export function issueTagsQueryOptions(
+  userId: Option.Option<string>,
+  projectId: string,
+  issueId: string,
+  filters: IssueTagsFilters,
+) {
+  return queryOptions({
+    queryKey: [
+      ...issueKeys.project(Option.getOrUndefined(userId), projectId),
+      "tags",
+      issueId,
+      filters,
+    ],
+    enabled: Boolean(projectId && issueId && Option.isSome(userId)),
+    queryFn: ({ signal }) =>
+      request(
+        (api) =>
+          api.issues.listIssueTags({
+            params: { projectId: decodeProjectId(projectId), issueId: decodeIssueId(issueId) },
+            query: {
+              ...(filters.environment === undefined ? {} : { environment: filters.environment }),
+              ...(filters.start === undefined ? {} : { start: filters.start }),
+              ...(filters.end === undefined ? {} : { end: filters.end }),
+              ...(filters.key === undefined ? {} : { key: filters.key }),
+              ...(filters.search === undefined ? {} : { search: filters.search }),
+              sort: filters.sort,
+              limit: 50,
+              offset: filters.offset,
+            },
+          }),
+        signal,
+      ),
+  })
+}
+
 export function useIssueTagValues(userId: Option.Option<string>, projectId: string, key: string) {
   return useQuery(issueTagValuesQueryOptions(userId, projectId, key))
 }

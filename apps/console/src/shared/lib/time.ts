@@ -6,6 +6,24 @@ export function formatTime(seconds: number, locale: string): string {
   return intlFormat(fromUnixTime(seconds), { dateStyle: "medium", timeStyle: "short" }, { locale })
 }
 
+export function formatUtcTime(seconds: number, locale: string): string {
+  const value = intlFormat(
+    fromUnixTime(seconds),
+    {
+      year: "numeric",
+      month: "short",
+      day: "numeric",
+      hour: "2-digit",
+      minute: "2-digit",
+      second: "2-digit",
+      hour12: false,
+      timeZone: "UTC",
+    },
+    { locale },
+  )
+  return `${value} UTC`
+}
+
 export function resolveRangeWindow(
   range: string | undefined,
   start: number | undefined,
