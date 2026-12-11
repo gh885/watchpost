@@ -19,8 +19,4 @@
 
 ## 复现方式
 
-本地库执行 `vp run db:migrate`，用 `vp run demo#demo` 或等价数据导入后，对 `list-issues` / `issueStats` 的 SQL 运行：
-
-```sql
-EXPLAIN (ANALYZE, BUFFERS) <query>;
-```
+在本地库导入数据后（`vp run demo#demo` 或等价数据），对 `list-issues` / `issueStats` 的 SQL 运行 `EXPLAIN (ANALYZE, BUFFERS) <query>;`。指标排序需要至少 4 万事件、数百 Issue 的可复现项目数据才具备决策意义。

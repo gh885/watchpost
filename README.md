@@ -33,4 +33,4 @@ vp run dev
 
 写演示数据用 `vp run demo#demo`（只允许本地库或库名含 demo 的库）。
 
-迁移在根目录统一生成与应用：`vp run db:generate`、`vp run db:migrate`。协议范围见 [接入协议](docs/protocol.md)，包边界见 [架构](docs/architecture.md)，查询计划见 [查询性能](docs/sql-performance.md)，接口与配置见各应用 README。开发约定见 [AGENTS.md](AGENTS.md)。
+迁移在根目录统一生成与应用：`vp run db:generate`、`vp run db:migrate`。协议范围见 [接入协议](docs/protocol.md)，包边界见 [架构](docs/architecture.md)，查询计划见 [查询性能](docs/sql-performance.md)，分期目标与已知缺口见 [路线图](docs/roadmap.md)。接口与配置见各应用 README。开发约定见 [AGENTS.md](AGENTS.md)。

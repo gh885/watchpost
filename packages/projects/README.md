@@ -6,7 +6,7 @@
 vp run ops#provision-project 1 --organization <organizationId> --slug demo-project --teams <teamId>
 ```
 
-输出 projectId 与 publicKey，DSN 为 `http://<publicKey>@localhost:4400/1`。项目 ID 使用数字以兼容 Sentry SDK；多个团队 ID 用逗号分隔。组织与团队由 [identity](../identity/README.md) 创建，API token 也由其签发。
+项目 ID 用整数是为了兼容 Sentry SDK 的 DSN 路径，不要改成 UUID。项目必须至少属于一个 team，否则无人能读；组织与 team 由 [identity](../identity/README.md) 创建。
 
 修改处理配置并递增修订号：
 

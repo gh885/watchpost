@@ -4,14 +4,12 @@ better-auth 通过 `better-auth-effect` 复用 postgres 连接，HTTP 入口挂�
 
 ## 本地账号与 token
 
-```bash
-vp run ops#provision-identity dev@example.com --organization demo-org --team demo-team
-vp run ops#token ci --email dev@example.com --scopes event:read,event:write --projects 1
-vp run ops#token deploy --organization demo-org --scopes event:read --expires-in-days 30
-```
+条目顺序与参数见根目录 README 的本地运行章节，命令自身 `--help` 为准。以下是不看凭据实现看不出的事实：
 
-token 明文只显示一次，数据库只存摘要。用户 token 支持全部 scope，可通过 `--projects` 限定项目；组织 token 仅支持只读 scope。未指定有效期时不过期。
+- token 明文只在签发时输出一次，库里只存摘要，泄露只能重签。
+- 用户 token 支持全部 scope，可用 `--projects` 限定项目；组织 token 只能只读，用于跨项目读取。
+- 未指定有效期时不过期；scope 与用户组织角色取交集，降权后旧 token 不会越权。
 
-OAuth 须同时配置 client ID 与 secret，secret 支持 `_FILE`。回调地址为 `{AUTH_BASE_URL}/api/auth/callback/{provider}`，已启用名单由公开接口 `GET /api/config` 返回。
+OAuth 须同时配置 client ID 与 secret，secret 支持 `_FILE`。已启用的提供商由公开接口 `GET /api/config` 返回，控制台据此决定按钮状态。
 
-密码重置 token 有效期一小时，落地页为 `{AUTH_CONSOLE_URL}/reset-password?token=…`。邮件尚未接入，api 将重置链接写入服务日志。
+密码重置邮件尚未接入，api 将重置链接写入服务日志；上线邮件前不要把重置流程当完整闭环。

@@ -8,4 +8,4 @@
 
 正文按 TTL 清理（`prune`），默认保留期由 worker 配置；重复事件覆盖正文而不是报错。Db 必须在调用时解析；脏数据返回 `Corrupt`。
 
-`EventSummary`、`StoredEvent`、`Grouping` 的规范 Schema 在 `src/model.ts`（`@watchpost/eventstore/model`），存储与契约都引用它；`src/eventstore.ts` 只放服务接口与失败类型。
+`EventSummary`、`StoredEvent`、`Grouping` 的规范 Schema 单一来源在 `@watchpost/eventstore/model`，存储与契约都引用它，不另建投影。`./projection` 是只给服务端用的子路径。

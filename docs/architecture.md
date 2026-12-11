@@ -7,6 +7,13 @@
 - `packages/eventstore`、`issues`、`identity`、`projects`、`inbox` 各自持有领域与存储；PostgreSQL 实现留在包内，连接与迁移由应用装配。
 - `packages/model` 是跨领域冻结词汇（ID、游标、搜索词法、失败码）；`packages/contract` 只描述对外形状与错误，可在浏览器执行。
 - `apps/ops` 只做运维命令入口，领域操作留在包内。
+- 当前阶段目标与已知缺口只记在 [路线图](roadmap.md)，其它文档不复述。
+
+## 授权
+
+授权分两层：identity 只判会话与 token 有效性，资源可达性由 api 中间件判。会话与 Bearer 同一入口，token 优先；只有会话时 scope 由组织角色推导，用户 token 的 scope 与角色权限取交集，组织 token 直接用自己的只读 scope。
+
+项目访问按团队过滤：owner 与 manager 不受团队限制，其他角色必须有项目所属团队之一；billing 无 issue 权限。采集 key 只授权上报，不进入这套 scope。
 
 ## 事件处理
 
@@ -22,7 +29,9 @@
 
 事件正文与索引分离：原文压缩后存 `event_node`，语义等同 Sentry 的 nodestore；`events` 只有可查询列与归组结果。读单个事件合并两处，列表不读正文。原文保留 SDK 未声明的字段，视图层直接消费 `raw`，不必每加一个字段就改契约。
 
-`event_node` 按 TTL 清理，保留期是 worker 配置；`ingest_inbox` 的 `completed` 与 `failed` 记录按去重窗口清理；`events.user_key` 是用户身份的写入投影，统计只查这一列。
+正文按 TTL 清理，保留期是 worker 配置；`ingest_inbox` 的 `completed` 与 `failed` 记录按去重窗口清理；`events.user_key` 是用户身份的写入投影，统计只查这一列。索引行与 Issue 目前没有保留期，正文过期后列表仍在、详情失败，这个不一致的收敛属于第 1 期（见 [路线图](roadmap.md)）。
+
+索引行一旦存在就代表曾接收过该事件；删索引行会改变 Issue 计数，所以清理必须与 Issue 统计口径一起设计，不能只删表。
 
 ## 查询与时间边界
 
@@ -30,10 +39,10 @@
 
 Issue 的 last_seen 会变化，跨页查询不提供快照保证。
 
-列表查询按职责拆分在 `issues/src/postgres/`：`list-metrics.ts`（事件计数、用户数与趋势）、`list-conditions.ts`（筛选与游标）、`list-query.ts`（排序、投影与解码）、`queries.ts`（写入与其他用例）。改动游标时必须同时核对排序与次级排序。
+列表查询按职责拆分在 `issues/src/postgres/`：筛选与游标、排序与投影、指标计算分文件；改动游标时必须同时核对排序与次级排序。
 
-迁移统一在根目录 `drizzle/`：`vp run db:generate` 生成、`vp run db:migrate` 应用，单一日志、单一 `__drizzle_migrations` 账本。不保留旧 journal 兼容路径；没有迁移历史的库按空库重建。
+迁移统一在根目录 `drizzle/`：单一日志、单一 `__drizzle_migrations` 账本。不保留旧 journal 兼容路径；没有迁移历史的库按空库重建。
 
 数据库约束承载并发下的不变量：`ingest_inbox` 的状态与次数、`issues` 的计数与首末时间顺序、`events`/`projects` 的配置修订号。领域 Schema 只做边界解码，不替代这些约束。
 
-通知与外部集成须通过事务 Outbox 可靠发布，不在事件事务内发起外部请求。
+通知与外部集成须通过事务 Outbox 可靠发布，不在事件事务内发起外部请求。outbox 尚未实现，告警与通知的写入点、表结构在 [路线图](roadmap.md) 第 1 期定稿；在那之前不要在事件事务里直接发外部请求凑合。
