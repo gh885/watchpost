@@ -86,6 +86,7 @@ export class EventManager extends Context.Service<
               (error): Effect.Effect<SaveResult, StoreError | IngestError | SqlError> =>
                 database.transaction(
                   Effect.gen(function* () {
+                    yield* events.writeBody(event, options.receivedAt)
                     if (Option.isSome(options.complete)) yield* options.complete.value
                     return { kind: "duplicate", eventId: error.eventId } as const
                   }),

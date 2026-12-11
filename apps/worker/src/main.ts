@@ -14,7 +14,7 @@ const program = Effect.gen(function* () {
   const config = yield* workerConfig
   const app = Layer.merge(
     consumer(config),
-    pruner(config.nodeRetentionDays, config.inboxRetentionDays),
+    pruner(config.eventRetentionDays, config.inboxRetentionDays),
   ).pipe(
     Layer.provide(EventManager.layer),
     Layer.provide(Digest.layerWebCrypto),

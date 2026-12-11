@@ -1,0 +1,83 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "44ee8932-c3c9-4356-94b6-18614da607f2",
+  "prevIds": ["69a17088-48a0-4227-a804-9a674a6ba8f7"],
+  "footprints": [
+    {
+      "statementType": "rename_column",
+      "statementTarget": ["column", "public", "event_node", "timestamp"],
+      "writes": [
+        "s|col|public.event_node.timestamp",
+        "n|col|public.event_node.timestamp",
+        "s|col|public.event_node.received_at",
+        "n|col|public.event_node.received_at"
+      ],
+      "reads": ["n|tbl|public.event_node", "n|sch|public"]
+    },
+    {
+      "statementType": "rename_index",
+      "statementTarget": ["index", "public", "event_node", "event_node_timestamp_idx"],
+      "writes": [
+        "s|idx|public.event_node_timestamp_idx",
+        "n|idx|public.event_node_timestamp_idx",
+        "n|rel|public.event_node_timestamp_idx",
+        "s|idx|public.event_node_received_at_idx",
+        "n|idx|public.event_node_received_at_idx",
+        "n|rel|public.event_node_received_at_idx"
+      ],
+      "reads": ["e|tbl|public.event_node", "n|sch|public", "e|col|public.event_node.received_at"]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "events", "events_received_at_idx"],
+      "writes": [
+        "s|idx|public.events_received_at_idx",
+        "n|idx|public.events_received_at_idx",
+        "e|idx|public.events_received_at_idx",
+        "n|rel|public.events_received_at_idx"
+      ],
+      "reads": ["n|tbl|public.events", "n|sch|public", "n|col|public.events.received_at"]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "rename",
+      "key": "columns\u0000[\"public\",\"event_node\",\"timestamp\"]",
+      "set": {
+        "name": "received_at"
+      }
+    },
+    {
+      "op": "rename",
+      "key": "indexes\u0000[\"public\",\"event_node_timestamp_idx\"]",
+      "set": {
+        "name": "event_node_received_at_idx"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "events",
+        "name": "events_received_at_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "received_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

@@ -53,6 +53,7 @@ export const events = snakeCase.table(
   },
   (table) => [
     uniqueIndex("events_project_event_id_idx").on(table.projectId, table.eventId),
+    index("events_received_at_idx").on(table.receivedAt),
     index("events_project_received_at_idx").on(
       table.projectId,
       table.receivedAt.desc(),
