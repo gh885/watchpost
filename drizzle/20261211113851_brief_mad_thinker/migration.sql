@@ -1,0 +1,2 @@
+ALTER TABLE "group_hashes" DROP CONSTRAINT "group_hashes_issue_id_issues_id_fkey", ADD CONSTRAINT "group_hashes_issue_id_issues_id_fkey" FOREIGN KEY ("issue_id") REFERENCES "issues"("id") ON DELETE CASCADE;--> statement-breakpoint
+ALTER TABLE "issue_activities" DROP CONSTRAINT "issue_activities_issue_id_issues_id_fkey", ADD CONSTRAINT "issue_activities_issue_id_issues_id_fkey" FOREIGN KEY ("issue_id") REFERENCES "issues"("id") ON DELETE CASCADE;

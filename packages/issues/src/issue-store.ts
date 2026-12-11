@@ -140,6 +140,10 @@ export class IssueStore extends Context.Service<
       status: IssueStatus,
       actorId: string,
     ) => Effect.Effect<Issue, IssueError, Db>
+    readonly delete: (
+      projectId: ProjectId,
+      issueId: IssueId,
+    ) => Effect.Effect<boolean, IssueError, Db>
     readonly setPriority: (
       projectId: ProjectId,
       issueId: IssueId,

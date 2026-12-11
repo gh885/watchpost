@@ -133,6 +133,7 @@ export type SelectIssueEventArgs = {
   readonly params: typeof issueParams.Type
   readonly query: typeof eventSelectionQuery.Type
 }
+export type DeleteIssueArgs = { params: typeof issueParams.Type }
 export type ListIssueActivityArgs = {
   readonly params: typeof issueParams.Type
   readonly query: typeof activityQuery.Type
@@ -171,6 +172,13 @@ export const issuesGroup = HttpApiGroup.make("issues")
       params: issueParams,
       payload: statusPayload,
       success: IssueSchema,
+      error: [CorruptData, NotFound, ServiceUnavailable],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.delete("deleteIssue", "/api/:projectId/issues/:issueId", {
+      params: issueParams,
+      success: Schema.Struct({ deleted: Schema.Boolean }),
       error: [CorruptData, NotFound, ServiceUnavailable],
     }),
   )

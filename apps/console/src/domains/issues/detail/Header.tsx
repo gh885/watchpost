@@ -1,11 +1,20 @@
 import { IconChevron } from "@sentry/icons/chevron"
 import { IconCopy } from "@sentry/icons/copy"
 import { IconEllipsis } from "@sentry/icons/ellipsis"
-import { Link } from "@tanstack/react-router"
+import { Link, useNavigate } from "@tanstack/react-router"
 import { Option } from "effect"
+import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
   Breadcrumb,
   BreadcrumbItem,
   BreadcrumbLink,
@@ -17,6 +26,7 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
   toast,
 } from "@/index.ts"
@@ -24,7 +34,12 @@ import { AssigneeMenu } from "#/domains/issues/AssigneeMenu.tsx"
 import { IssueAssistantActions } from "#/domains/issues/IssueAssistantActions.tsx"
 import { PriorityMenu } from "#/domains/issues/PriorityMenu.tsx"
 import { ProjectIcon } from "#/domains/issues/ProjectIcon.tsx"
-import { useIssueAssignee, useIssuePriority, useIssueStatus } from "#/domains/issues/queries.ts"
+import {
+  useDeleteIssue,
+  useIssueAssignee,
+  useIssuePriority,
+  useIssueStatus,
+} from "#/domains/issues/queries.ts"
 import type { OrganizationMember } from "#/domains/organizations/queries.ts"
 import { PageHeader } from "#/layout/PageHeader.tsx"
 import type { Issue } from "#/shared/api/client.ts"
@@ -80,10 +95,13 @@ export function IssueDetailHeader({
 }) {
   const { t, i18n } = useTranslation("issues")
   const { t: tc } = useTranslation("common")
+  const navigate = useNavigate()
+  const [deleteOpen, setDeleteOpen] = useState(false)
   const status = useIssueStatus(userId, project.projectId, issue.id)
+  const remove = useDeleteIssue(userId, project.projectId, issue.id)
   const priority = useIssuePriority(userId, project.projectId)
   const assignee = useIssueAssignee(userId, project.projectId)
-  const busy = status.isPending || priority.isPending || assignee.isPending
+  const busy = status.isPending || priority.isPending || assignee.isPending || remove.isPending
   const disabled = !canWrite || busy
   const { heading, message } = splitTitle(issue.title)
   const location = Option.getOrUndefined(
@@ -278,6 +296,16 @@ export function IssueDetailHeader({
                 >
                   {t("feed.copyIssueIds")}
                 </DropdownMenuItem>
+                <DropdownMenuSeparator />
+                <DropdownMenuItem
+                  variant="destructive"
+                  disabled={disabled}
+                  onClick={() => {
+                    setDeleteOpen(true)
+                  }}
+                >
+                  {t("detail.delete.action")}
+                </DropdownMenuItem>
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
@@ -314,6 +342,28 @@ export function IssueDetailHeader({
           </p>
         ) : null}
       </header>
+      <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>{t("detail.delete.title")}</AlertDialogTitle>
+            <AlertDialogDescription>{t("detail.delete.description")}</AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel>{t("detail.delete.cancel")}</AlertDialogCancel>
+            <AlertDialogAction
+              onClick={() => {
+                remove.mutate(undefined, {
+                  onSuccess: () => {
+                    void navigate({ to: "/issues", search: { projectId: project.projectId } })
+                  },
+                })
+              }}
+            >
+              {t("detail.delete.confirm")}
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
     </>
   )
 }

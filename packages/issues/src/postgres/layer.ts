@@ -4,6 +4,7 @@ import { IssueStore } from "../issue-store.ts"
 import { listIssues } from "./list-query.ts"
 import {
   createSavedView,
+  deleteIssue,
   deleteSavedView,
   getIssue,
   listIssueTags,
@@ -55,6 +56,9 @@ export const postgres = (events: EventTable) =>
       }),
       setStatus: Effect.fn("IssueStore.setStatus")(function* (projectId, issueId, status, actorId) {
         return yield* setIssueStatus(yield* Db, projectId, issueId, status, actorId)
+      }),
+      delete: Effect.fn("IssueStore.delete")(function* (projectId, issueId) {
+        return yield* deleteIssue(yield* Db, events, projectId, issueId)
       }),
       setPriority: Effect.fn("IssueStore.setPriority")(function* (projectId, issueId, priority) {
         return yield* setIssuePriority(yield* Db, projectId, issueId, priority)

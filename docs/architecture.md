@@ -33,6 +33,7 @@
 
 `ingest_inbox` 的去重窗口就是它的保留期，不能长于事件保留期：更长时重复上报会被去重抛弃，正文无法回写。命中重复事件时 worker 仍会回写正文，索引行已被清理时则按新事件重新计数。
 
+<<<<<<< HEAD
 Issues 与归组身份（`group_hashes`）不依赖事件行，所以事件过期不影响归组和复发识别。`events.user_key` 是用户身份的写入投影，统计只查这一列，不回表正文。
 
 保留期是部署配置 `EVENT_RETENTION_DAYS`（默认 30 天），API 通过 `/api/config` 的 `eventRetentionStart` 把边界交给控制台：查询范围早于边界时提示统计不完整，而不是把截断后的数字当全集展示。项目级保留期、Issue 删除与过期事件直链的文案待补齐。
@@ -42,6 +43,13 @@ Issues 与归组身份（`group_hashes`）不依赖事件行，所以事件过�
 Issue 的状态只有 `unresolved`、`resolved`、`ignored`。`resolved` 收到解决之后的事件时自动重开，写一条 `previous=resolved` 的活动记录，`actor_id` 为空表示自动。判定用事件时间而不是接收时间，并要求事件时间比解决时刻晚 5 秒以上：迟到事件不重开，只计数，避免入库顺序改变状态。
 
 Sentry 用 `GroupResolution` 与 `GroupCommitResolution` 记录“在哪个 release 解决”，只在更新 release 的事件上重开。我们没有 release 实体，暂时只要解决时间；接入 release 后按同一规则补上 release 条件。
+=======
+
+Issues 与归组身份（`group_hashes`）不依赖事件行，所以事件过期不影响归组和复发识别。`events.user_key` 是用户身份的写入投影，统计只查这一列，不回表正文。项目级保留期待补齐。
+
+删除 Issue 时先按 ingest 的锁顺序锁 `group_hashes` 与 Issue，分批删 `events` 索引行，再删 Issue，活动记录与归组指纹由外键级联删除。指纹一并删除意味着同一错误再次上报会新建 Issue；正文不立即删，由保留期清理回收。
+
+> > > > > > > 06c2172 (feat: 支持删除 Issue 并级联清理归组指纹)
 
 ## 查询与时间边界
 

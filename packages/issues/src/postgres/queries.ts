@@ -584,3 +584,31 @@ export const setIssueStatus = Effect.fn("issues.setStatus")(function* (
     .pipe(Effect.mapError(toUnavailable))
   return yield* decodeIssue(rows[0])
 })
+
+const DELETE_BATCH_SIZE = 1000
+
+export const deleteIssue = Effect.fn("issues.delete")(function* (
+  db: Queryable,
+  events: EventTable,
+  projectId: ProjectId,
+  issueId: IssueId,
+) {
+  yield* db
+    .select({ hash: groupHashes.hash })
+    .from(groupHashes)
+    .where(and(eq(groupHashes.projectId, projectId), eq(groupHashes.issueId, issueId)))
+    .for("update")
+  const target = issueTarget(projectId, issueId)
+  const current = yield* db.select({ id: issues.id }).from(issues).where(target).for("update")
+  if (current.length === 0) return false
+  for (;;) {
+    const removed = yield* db
+      .delete(events)
+      .where(
+        sql`ctid = any(array(select ctid from ${events} where ${events.projectId} = ${projectId} and ${events.issueId} = ${issueId} limit ${DELETE_BATCH_SIZE}))`,
+      )
+    if ((removed.rowCount ?? 0) < DELETE_BATCH_SIZE) break
+  }
+  yield* db.delete(issues).where(target)
+  return true
+}, Effect.mapError(toUnavailable))

@@ -5,6 +5,7 @@ import { getConfig } from "./auth-providers.ts"
 import { getEvent, getRawEvent, listEvents } from "./events/handler.ts"
 import {
   createSavedView,
+  deleteIssue,
   deleteSavedView,
   getIssue,
   getIssueTagValues,
@@ -52,6 +53,7 @@ const issuesHandlers = HttpApiBuilder.group(api, "issues", (handlers) =>
     .handle("setIssueStatus", setIssueStatus)
     .handle("setIssuePriority", setIssuePriority)
     .handle("setIssueAssignee", setIssueAssignee)
+    .handle("deleteIssue", deleteIssue)
     .handle("setIssuesStatus", setIssuesStatus)
     .handle("setIssuesPriority", setIssuesPriority),
 )

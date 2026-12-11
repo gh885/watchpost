@@ -5,6 +5,16 @@ sources:
     en-US: 18a9f5e7fc5a6b
   issues:detail.body.noEventDescription:
     en-US: cf4e064d491bc
+  issues:detail.delete.action:
+    en-US: 14a9fcabb82f88
+  issues:detail.delete.cancel:
+    en-US: ac7950f3a317e
+  issues:detail.delete.confirm:
+    en-US: f3e8d32cae6d9
+  issues:detail.delete.description:
+    en-US: 15a7a688b59f8d
+  issues:detail.delete.title:
+    en-US: 6a4fd8ccd807d
   issues:detail.event.anonymous:
     en-US: c4d7cbda7a665
   issues:detail.event.breadcrumbs:

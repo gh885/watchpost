@@ -4,6 +4,7 @@ import {
   asProblems,
   toProblem,
   type CreateSavedViewArgs,
+  type DeleteIssueArgs,
   type DeleteSavedViewArgs,
   type GetIssueArgs,
   type ListIssuesArgs,
@@ -267,4 +268,12 @@ export const setIssueStatus = Effect.fn("api.setIssueStatus")(function* ({
   return yield* store
     .setStatus(projectId, params.issueId, payload.status, actorId)
     .pipe(storeTransaction)
+})
+
+export const deleteIssue = Effect.fn("api.deleteIssue")(function* ({ params }: DeleteIssueArgs) {
+  yield* requireScope("event:write")
+  const projectId = yield* CurrentProject
+  const store = yield* IssueStore
+  const deleted = yield* store.delete(projectId, params.issueId).pipe(storeTransaction)
+  return { deleted }
 })

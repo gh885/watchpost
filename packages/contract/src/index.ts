@@ -66,6 +66,7 @@ export { healthGroup } from "./health.ts"
 export { issuesGroup } from "./issues.ts"
 export type {
   CreateSavedViewArgs,
+  DeleteIssueArgs,
   DeleteSavedViewArgs,
   GetIssueArgs,
   IssueTagsArgs,

@@ -370,3 +370,23 @@ export function useIssueStatus(userId: Option.Option<string>, projectId: string,
     },
   })
 }
+
+export function useDeleteIssue(userId: Option.Option<string>, projectId: string, issueId: string) {
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () =>
+      request((api) =>
+        api.issues.deleteIssue({
+          params: { projectId: decodeProjectId(projectId), issueId: decodeIssueId(issueId) },
+        }),
+      ),
+    onSuccess: async () => {
+      queryClient.removeQueries({
+        queryKey: issueKeys.detailScope(Option.getOrUndefined(userId), projectId, issueId),
+      })
+      await queryClient.invalidateQueries({
+        queryKey: [...issueKeys.project(Option.getOrUndefined(userId), projectId), "list"],
+      })
+    },
+  })
+}
