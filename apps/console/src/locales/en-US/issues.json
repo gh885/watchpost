@@ -229,6 +229,7 @@
   "range.lastWeeks": "Last {{count}} weeks",
   "range.relative": "Relative time range",
   "range.relativePlaceholder": "Custom range: 2h, 4d, 8w…",
+  "range.retention": "Events before {{date}} have expired; counts only cover the retention window.",
   "range.start": "Start time",
   "range.utc": "UTC",
   "search.allTab": "All",

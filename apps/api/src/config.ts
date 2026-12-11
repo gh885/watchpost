@@ -6,6 +6,7 @@ import {
   authSecret as authSecretValue,
   authTrustedOrigins,
   databaseUrl as databaseUrlSecret,
+  eventRetentionDays,
   logLevel,
   port,
 } from "@watchpost/config"
@@ -22,6 +23,7 @@ export const apiConfig = Effect.gen(function* () {
     authBaseUrl,
     authConsoleUrl,
     authTrustedOrigins,
+    eventRetentionDays,
   })
   const databaseUrl = yield* databaseUrlSecret
   const authSecret = yield* authSecretValue

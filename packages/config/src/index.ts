@@ -1,4 +1,4 @@
-import { Config, Effect, Option, type Redacted } from "effect"
+import { Config, Effect, Option, type Redacted, Schema } from "effect"
 import type { FileSystem } from "effect/FileSystem"
 import { secret } from "./secret.ts"
 
@@ -17,6 +17,11 @@ export const authBaseUrl = Config.String("AUTH_BASE_URL").pipe(
 export const authConsoleUrl = Config.String("AUTH_CONSOLE_URL").pipe(
   Config.withDefault("http://localhost:4600"),
 )
+
+export const eventRetentionDays = Config.schema(
+  Schema.Int.check(Schema.isGreaterThan(0)),
+  "EVENT_RETENTION_DAYS",
+).pipe(Config.withDefault(30))
 
 export const authTrustedOrigins = Config.String("AUTH_TRUSTED_ORIGINS").pipe(
   Config.withDefault(""),

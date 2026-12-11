@@ -229,6 +229,7 @@
   "range.lastWeeks": "最近 {{count}} 周",
   "range.relative": "相对时间范围",
   "range.relativePlaceholder": "自定义范围：2h、4d、8w…",
+  "range.retention": "早于 {{date}} 的事件已过期，统计只覆盖保留期内的数据。",
   "range.start": "开始时间",
   "range.utc": "UTC",
   "search.allTab": "全部",

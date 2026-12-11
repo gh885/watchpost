@@ -17,6 +17,7 @@ import {
   type IssueEventMode,
   type IssueEventView,
 } from "#/domains/issues/detail/Tabs.tsx"
+import { IssueRetentionNotice } from "#/domains/issues/IssueRetentionNotice.tsx"
 import { IssueDetailToolbar } from "#/domains/issues/detail/Toolbar.tsx"
 import { IssueEventVolume } from "#/domains/issues/detail/Volume.tsx"
 import {
@@ -111,6 +112,7 @@ function IssueDetailView({
             asideOpen={asideOpen}
             onToggleAside={toggleAside}
           />
+          <IssueRetentionNotice start={filters.start} />
           <div className="console-issue-detail-overview">
             <IssueEventVolume volume={demoDetailSections.volume} />
             <IssueTagsPanel

@@ -255,6 +255,8 @@ sources:
     zh-Hans-CN: 8e3508a807a42
   issues:range.relativePlaceholder:
     zh-Hans-CN: 637bf79bbdd11
+  issues:range.retention:
+    en-US: 130c9407a72f02
   issues:range.start:
     en-US: 1e784eec4b50a7
   issues:range.utc:

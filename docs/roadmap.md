@@ -116,7 +116,7 @@ transaction/span、Replay、Profiling、Crons/Uptime、Dashboards、SSO 与计�
 - `release` 只是事件上的过滤字符串，release 实体与 resolved Issue 的自动重开待补齐。
 - Issue 已有状态、优先级、负责人修改，合并、ignore-until、评论与删除待补齐。
 - 项目创建、key、token 依赖 ops 命令，API 只提供列表，控制台设置页是占位。
-- 清理覆盖 `event_node` 正文、`events` 索引行与 inbox 去重记录，但 Issue 行与 Issue 活动永久增长；项目级保留期、Issue 删除与过期事件的展示语义（列表隐藏、直链提示已过期）待补齐。
+- 清理覆盖 `event_node` 正文、`events` 索引行与 inbox 去重记录，但 Issue 行与 Issue 活动永久增长；项目级保留期、Issue 删除、过期事件直链的文案与列表默认隐藏待补齐。
 - 接入仅覆盖 error envelope，store/minidump/security 端点、限流、item 级限制、附件、breadcrumbs、user、request、tags、mechanism 与源码片段待补齐，浏览器 SDK 待验证。
 - 实时推送（SSE/WebSocket）待补齐，Issue 更新后跨页会移动，worker 指标只定义未装配导出。
 

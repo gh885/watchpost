@@ -9,7 +9,7 @@ import { useTranslation } from "react-i18next"
 import { Alert, AlertDescription, Button, toast, useAppForm } from "@/index.ts"
 
 import { authClient } from "#/auth/client.ts"
-import { useSocialProviders } from "#/auth/providers.ts"
+import { useSocialProviders } from "#/shared/api/public-config.ts"
 
 type Mode = "signIn" | "recovery"
 
