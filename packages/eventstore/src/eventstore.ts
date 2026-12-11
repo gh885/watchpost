@@ -88,6 +88,13 @@ export class EventStore extends Context.Service<
       projectId: ProjectId,
       eventId: EventId,
     ) => Effect.Effect<StoredEvent, StoreError, Db>
-    readonly prune: (before: Date) => Effect.Effect<number, StoreError, Db>
+    readonly writeBody: (
+      event: ProjectEvent,
+      receivedAt: number,
+    ) => Effect.Effect<void, StoreError, Db>
+    readonly prune: (
+      before: Date,
+      batchSize: number,
+    ) => Effect.Effect<{ readonly events: number; readonly nodes: number }, StoreError, Db>
   }
 >()("watchpost/eventstore/EventStore") {}

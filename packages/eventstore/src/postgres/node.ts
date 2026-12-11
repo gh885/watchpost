@@ -1,6 +1,6 @@
 import type { Queryable } from "@watchpost/postgres"
 import { type EventId, type RawEvent, RawEventSchema } from "@watchpost/events/interfaces"
-import { and, eq, inArray, lt } from "drizzle-orm"
+import { and, eq, inArray, sql } from "drizzle-orm"
 import { Effect, Option, Schema } from "effect"
 import { deflateSync, inflateSync } from "node:zlib"
 import { StoreError } from "../eventstore.ts"
@@ -32,7 +32,7 @@ export const putNode = Effect.fn("eventstore.putNode")(function* (
     readonly projectId: string
     readonly eventId: EventId
     readonly raw: RawEvent
-    readonly timestamp: Date
+    readonly receivedAt: Date
   },
 ) {
   const data = yield* encode(entry.raw)
@@ -42,11 +42,11 @@ export const putNode = Effect.fn("eventstore.putNode")(function* (
       projectId: entry.projectId,
       eventId: entry.eventId,
       data,
-      timestamp: entry.timestamp,
+      receivedAt: entry.receivedAt,
     })
     .onConflictDoUpdate({
       target: [eventNodes.projectId, eventNodes.eventId],
-      set: { data, timestamp: entry.timestamp },
+      set: { data, receivedAt: entry.receivedAt },
     })
     .pipe(Effect.mapError(unavailable))
 })
@@ -82,10 +82,18 @@ export const getNode = Effect.fn("eventstore.getNode")(function* (
 export const pruneNodes = Effect.fn("eventstore.pruneNodes")(function* (
   db: Queryable,
   before: Date,
+  batchSize: number,
 ) {
-  const result = yield* db
-    .delete(eventNodes)
-    .where(lt(eventNodes.timestamp, before))
-    .pipe(Effect.mapError(unavailable))
-  return result.rowCount ?? 0
+  let removed = 0
+  for (;;) {
+    const result = yield* db
+      .delete(eventNodes)
+      .where(
+        sql`ctid = any(array(select ctid from ${eventNodes} where ${eventNodes.receivedAt} < ${before} limit ${batchSize}))`,
+      )
+      .pipe(Effect.mapError(unavailable))
+    const deleted = result.rowCount ?? 0
+    removed += deleted
+    if (deleted < batchSize) return removed
+  }
 })

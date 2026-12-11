@@ -14,7 +14,7 @@ export const workerConfig = Effect.gen(function* () {
     retryBackoffCapSeconds: Config.schema(positive, "WORKER_RETRY_BACKOFF_CAP_SECONDS").pipe(
       Config.withDefault(300),
     ),
-    nodeRetentionDays: Config.schema(positive, "WORKER_NODE_RETENTION_DAYS").pipe(
+    eventRetentionDays: Config.schema(positive, "WORKER_EVENT_RETENTION_DAYS").pipe(
       Config.withDefault(30),
     ),
     inboxRetentionDays: Config.schema(positive, "WORKER_INBOX_RETENTION_DAYS").pipe(
@@ -23,5 +23,11 @@ export const workerConfig = Effect.gen(function* () {
     logLevel,
   })
   const databaseUrl = yield* databaseUrlSecret
+  if (config.inboxRetentionDays > config.eventRetentionDays)
+    return yield* Effect.die(
+      new Error(
+        "WORKER_INBOX_RETENTION_DAYS 不能大于 WORKER_EVENT_RETENTION_DAYS：去重窗口超出保留期会让重复上报无法补回正文",
+      ),
+    )
   return { ...config, databaseUrl }
 })

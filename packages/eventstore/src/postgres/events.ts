@@ -65,9 +65,41 @@ export const insertEvent = Effect.fn("eventstore.insert")(function* (
     projectId: event.project_id,
     eventId: event.event.event_id,
     raw: event.raw,
-    timestamp: toDate(event.event.timestamp),
+    receivedAt: toDate(metadata.receivedAt),
   })
   return yield* Effect.void
+})
+
+export const writeEventBody = Effect.fn("eventstore.writeBody")(function* (
+  db: Queryable,
+  event: ProjectEvent,
+  receivedAt: number,
+) {
+  yield* putNode(db, {
+    projectId: event.project_id,
+    eventId: event.event.event_id,
+    raw: event.raw,
+    receivedAt: toDate(receivedAt),
+  })
+})
+
+export const pruneEvents = Effect.fn("eventstore.pruneEvents")(function* (
+  db: Queryable,
+  before: Date,
+  batchSize: number,
+) {
+  let removed = 0
+  for (;;) {
+    const result = yield* db
+      .delete(events)
+      .where(
+        sql`ctid = any(array(select ctid from ${events} where ${events.receivedAt} < ${before} limit ${batchSize}))`,
+      )
+      .pipe(Effect.mapError(unavailable))
+    const deleted = result.rowCount ?? 0
+    removed += deleted
+    if (deleted < batchSize) return removed
+  }
 })
 
 const eventConditions = (filters: Omit<IssueEventOptions, "eventId">) => [
