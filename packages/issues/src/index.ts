@@ -6,6 +6,9 @@ export type {
   IssueSort,
   IssueStatus,
   IssueTrendRange,
+  IssueTag,
+  IssueTagValue,
+  IssueTags,
   IssueView,
   IssueViewStatus,
   SavedIssueView,
@@ -23,6 +26,9 @@ export {
   IssuePrioritySchema,
   IssueRangeSchema,
   IssueSchema,
+  IssueTagSchema,
+  IssueTagValueSchema,
+  IssueTagsSchema,
   IssueSortSchema,
   IssueStatusSchema,
   IssueTrendRangeSchema,
@@ -31,6 +37,6 @@ export {
   SavedIssueViewInputSchema,
   SavedIssueViewSchema,
 } from "./model.ts"
-export type { ListOptions, RecordInput } from "./issue-store.ts"
+export type { IssueTagSort, IssueTagsOptions, ListOptions, RecordInput } from "./issue-store.ts"
 export { IssueError, IssueStore } from "./issue-store.ts"
 export { postgres } from "./postgres/layer.ts"

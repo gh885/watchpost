@@ -1,9 +1,3 @@
-export type TagStat = {
-  readonly key: string
-  readonly percent: number
-  readonly value: string
-}
-
 type VolumeBar = {
   readonly percent: number
   readonly tone: "error" | "neutral"
@@ -25,7 +19,6 @@ export type VolumeSnapshot = {
 
 type DetailSections = {
   readonly volume: VolumeSnapshot
-  readonly tags: readonly TagStat[]
 }
 
 export const demoDetailSections: DetailSections = {
@@ -67,10 +60,4 @@ export const demoDetailSections: DetailSections = {
       },
     ],
   },
-  tags: [
-    { key: "browser", percent: 100, value: "Chrome 141" },
-    { key: "release", percent: 100, value: "2.14.0" },
-    { key: "url", percent: 100, value: "...le.com/checkout" },
-    { key: "environment", percent: 67, value: "staging" },
-  ],
 }

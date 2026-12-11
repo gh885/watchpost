@@ -7,6 +7,7 @@ import {
   type DeleteSavedViewArgs,
   type GetIssueArgs,
   type ListIssuesArgs,
+  type IssueTagsArgs,
   type ListIssueActivityArgs,
   type SelectIssueEventArgs,
   type SetIssueAssigneeArgs,
@@ -18,7 +19,7 @@ import {
   type UpdateSavedViewArgs,
 } from "@watchpost/contract"
 import { EventStore } from "@watchpost/eventstore"
-import { IssueStore, type IssueError } from "@watchpost/issues"
+import { type IssueTagSort, IssueStore, type IssueError } from "@watchpost/issues"
 import { Database, type Db } from "@watchpost/postgres"
 import { Effect, Option } from "effect"
 import { PageSize } from "../pagination.ts"
@@ -70,6 +71,38 @@ export const getIssueTagValues = Effect.fn("api.getIssueTagValues")(function* ({
     .tagValues(projectId, query.key, Option.fromUndefinedOr(query.search), query.limit ?? 20)
     .pipe(asProblems)
   return { values: result.values }
+})
+
+const TAG_SORTS = ["count", "last_seen", "value"] as const
+
+const parseTagSort = (value: string | undefined): IssueTagSort => {
+  const raw = value ?? ""
+  const descending = raw.startsWith("-")
+  const field = descending ? raw.slice(1) : raw
+  const match = TAG_SORTS.find((sort) => sort === field)
+  if (match === undefined) return "-count"
+  return `${descending ? "-" : ""}${match}` as IssueTagSort
+}
+
+export const listIssueTags = Effect.fn("api.listIssueTags")(function* ({
+  params,
+  query,
+}: IssueTagsArgs) {
+  yield* requireScope("event:read")
+  const projectId = yield* CurrentProject
+  const store = yield* IssueStore
+  return yield* store
+    .tags(projectId, params.issueId, {
+      environment: Option.fromUndefinedOr(query.environment),
+      start: Option.fromUndefinedOr(query.start),
+      end: Option.fromUndefinedOr(query.end),
+      key: Option.fromUndefinedOr(query.key),
+      search: Option.fromUndefinedOr(query.search),
+      sort: parseTagSort(query.sort),
+      limit: query.limit ?? 50,
+      offset: query.offset ?? 0,
+    })
+    .pipe(asProblems)
 })
 
 export const listSavedViews = Effect.fn("api.listSavedViews")(function* () {

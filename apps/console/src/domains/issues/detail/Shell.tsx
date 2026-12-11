@@ -8,6 +8,7 @@ import { IssueDetailHeader, type IssueProject } from "#/domains/issues/detail/He
 import { IssueEventBody } from "#/domains/issues/detail/EventBody.tsx"
 import { demoDetailSections } from "#/domains/issues/detail/demo.ts"
 import { IssueDetailRail } from "#/domains/issues/detail/Rail.tsx"
+import { IssueTagDrawer } from "#/domains/issues/detail/TagDrawer.tsx"
 import { IssueTagsPanel } from "#/domains/issues/detail/Tags.tsx"
 import { IssueCopyAsMenu } from "#/domains/issues/detail/CopyAsMenu.tsx"
 import { IssueEventsTable } from "#/domains/issues/detail/EventsTable.tsx"
@@ -93,6 +94,12 @@ function IssueDetailView({
         members={members}
         userId={userId}
         canWrite={canWrite}
+        onShowEvents={() => {
+          onSearchChange({ panel: "events" })
+        }}
+        onShowUsers={() => {
+          onSearchChange({ drawer: "distributions", tagKey: "user", tagSort: "-count" })
+        }}
       />
       <div className="console-issue-detail-body">
         <div className="console-issue-detail-main">
@@ -106,7 +113,17 @@ function IssueDetailView({
           />
           <div className="console-issue-detail-overview">
             <IssueEventVolume volume={demoDetailSections.volume} />
-            <IssueTagsPanel tags={demoDetailSections.tags} />
+            <IssueTagsPanel
+              userId={userId}
+              projectId={project.projectId}
+              issueId={issue.id}
+              environment={search.environment}
+              start={filters.start}
+              end={filters.end}
+              onShowAll={() => {
+                onSearchChange({ drawer: "distributions", tagKey: undefined, tagSort: "-count" })
+              }}
+            />
           </div>
           <IssueEventTabs
             view={view}
@@ -156,11 +173,38 @@ function IssueDetailView({
               </EmptyHeader>
             </Empty>
           ) : (
-            <IssueEventBody event={selection.event} projectId={project.projectId} />
+            <IssueEventBody
+              event={selection.event}
+              projectId={project.projectId}
+              onShowTag={(tagKey) => {
+                onSearchChange({ drawer: "distributions", tagKey, tagSort: "-count" })
+              }}
+            />
           )}
         </div>
         {asideOpen ? <IssueDetailRail /> : null}
       </div>
+      {search.drawer === "distributions" ? (
+        <IssueTagDrawer
+          userId={userId}
+          projectId={project.projectId}
+          issueId={issue.id}
+          environment={search.environment}
+          start={filters.start}
+          end={filters.end}
+          tagKey={search.tagKey}
+          tagSort={search.tagSort ?? "-count"}
+          onOpenChange={(open) => {
+            if (!open) onSearchChange({ drawer: undefined, tagKey: undefined, tagSort: undefined })
+          }}
+          onTagKeyChange={(tagKey) => {
+            onSearchChange({ tagKey })
+          }}
+          onSortChange={(tagSort) => {
+            onSearchChange({ tagSort })
+          }}
+        />
+      ) : null}
     </div>
   )
 }

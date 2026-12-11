@@ -6,6 +6,7 @@ import {
   createSavedView,
   deleteSavedView,
   getIssue,
+  listIssueTags,
   listSavedViews,
   listStatusActivity,
   listTagValues,
@@ -27,6 +28,9 @@ export const postgres = (events: EventTable) =>
       }),
       list: Effect.fn("IssueStore.list")(function* (projectId, options) {
         return yield* listIssues(yield* Db, events, projectId, options)
+      }),
+      tags: Effect.fn("IssueStore.tags")(function* (projectId, issueId, options) {
+        return yield* listIssueTags(yield* Db, events, projectId, issueId, options)
       }),
       tagValues: Effect.fn("IssueStore.tagValues")(function* (projectId, key, search, limit) {
         return yield* listTagValues(yield* Db, events, projectId, key, search, limit)

@@ -56,16 +56,31 @@ function HighlightRow({
   label,
   value,
   tone,
+  onClick,
 }: {
   readonly label: string
   readonly value: string
   readonly tone?: "plain"
+  readonly onClick?: () => void
 }) {
+  if (onClick === undefined) {
+    return (
+      <div className="console-issue-detail-highlight-row" data-tone={tone}>
+        <span className="console-issue-detail-highlight-key">{label}</span>
+        <span className="console-issue-detail-highlight-value">{value}</span>
+      </div>
+    )
+  }
   return (
-    <div className="console-issue-detail-highlight-row" data-tone={tone}>
+    <button
+      type="button"
+      className="console-issue-detail-highlight-row"
+      data-tone={tone}
+      onClick={onClick}
+    >
       <span className="console-issue-detail-highlight-key">{label}</span>
       <span className="console-issue-detail-highlight-value">{value}</span>
-    </div>
+    </button>
   )
 }
 
@@ -102,9 +117,11 @@ function jumpTo(id: string) {
 export function IssueEventBody({
   event,
   projectId,
+  onShowTag,
 }: {
   readonly event: StoredEvent
   readonly projectId: string
+  readonly onShowTag: (key: string) => void
 }) {
   const { t, i18n } = useTranslation("issues")
   const jumpLinks = [
@@ -338,7 +355,14 @@ export function IssueEventBody({
             {splitInHalf(tags).map((group, index) => (
               <div key={index} className="console-issue-detail-highlight-group">
                 {group.map((tag) => (
-                  <HighlightRow key={tag.key} label={tag.key} value={tag.value} />
+                  <HighlightRow
+                    key={tag.key}
+                    label={tag.key}
+                    value={tag.value}
+                    onClick={() => {
+                      onShowTag(tag.key)
+                    }}
+                  />
                 ))}
               </div>
             ))}

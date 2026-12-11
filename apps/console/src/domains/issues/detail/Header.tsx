@@ -41,12 +41,20 @@ function splitTitle(title: string): { readonly heading: string; readonly message
   return { heading: title.slice(0, separator), message: title.slice(separator + 2) }
 }
 
-function Count({ label, value }: { readonly label: string; readonly value: string }) {
+function Count({
+  label,
+  value,
+  onClick,
+}: {
+  readonly label: string
+  readonly value: string
+  readonly onClick: () => void
+}) {
   return (
-    <span className="flex items-baseline gap-1">
-      <span className="text-xs font-medium text-link">{label}</span>
-      <span className="text-base font-medium text-foreground">{value}</span>
-    </span>
+    <button type="button" className="console-issue-detail-count" onClick={onClick}>
+      <span className="console-issue-detail-count-label">{label}</span>
+      <span className="console-issue-detail-count-value">{value}</span>
+    </button>
   )
 }
 
@@ -57,6 +65,8 @@ export function IssueDetailHeader({
   members,
   userId,
   canWrite,
+  onShowEvents,
+  onShowUsers,
 }: {
   readonly issue: Issue
   readonly project: IssueProject
@@ -64,6 +74,8 @@ export function IssueDetailHeader({
   readonly members: readonly OrganizationMember[]
   readonly userId: Option.Option<string>
   readonly canWrite: boolean
+  readonly onShowEvents: () => void
+  readonly onShowUsers: () => void
 }) {
   const { t, i18n } = useTranslation("issues")
   const { t: tc } = useTranslation("common")
@@ -140,10 +152,16 @@ export function IssueDetailHeader({
             <Count
               label={t("detail.summary.events")}
               value={format(Option.getOrElse(issue.period_count, () => issue.count))}
+              onClick={() => {
+                onShowEvents()
+              }}
             />
             <Count
               label={t("detail.summary.users", { period })}
               value={format(Option.getOrElse(issue.period_user_count, () => 0))}
+              onClick={() => {
+                onShowUsers()
+              }}
             />
           </div>
           <div className="col-span-full">
@@ -261,7 +279,7 @@ export function IssueDetailHeader({
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
-          <div className="console-issue-detail-action-group gap-4">
+          <div className="console-issue-detail-action-group console-issue-detail-fields">
             <div className="console-issue-detail-field">
               <span className="console-issue-detail-field-label">{t("feed.priority")}</span>
               <PriorityMenu

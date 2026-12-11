@@ -74,6 +74,29 @@ export const IssueSchema = Schema.Struct({
 
 export type Issue = typeof IssueSchema.Type
 
+export const IssueTagValueSchema = Schema.Struct({
+  value: Schema.String,
+  count: Schema.Int,
+  last_seen: Schema.Finite,
+})
+
+export type IssueTagValue = typeof IssueTagValueSchema.Type
+
+export const IssueTagSchema = Schema.Struct({
+  key: Schema.String,
+  total: Schema.Int,
+  values: Schema.Array(IssueTagValueSchema),
+})
+
+export type IssueTag = typeof IssueTagSchema.Type
+
+export const IssueTagsSchema = Schema.Struct({
+  tags: Schema.Array(IssueTagSchema),
+  total: Schema.Int,
+})
+
+export type IssueTags = typeof IssueTagsSchema.Type
+
 export const SavedIssueViewInputSchema = Schema.Struct({
   name: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(120), Schema.isTrimmed()),
   query: Schema.String,

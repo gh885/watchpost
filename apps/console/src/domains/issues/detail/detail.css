@@ -91,6 +91,216 @@
   gap: var(--space-xl);
 }
 
+.console-issue-detail-count {
+  display: flex;
+  align-items: baseline;
+  gap: var(--space-xs);
+  border: 0;
+  background: none;
+  cursor: pointer;
+  padding: 0;
+}
+
+.console-issue-detail-count-label {
+  font-size: var(--font-size-caption);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-link);
+}
+
+.console-issue-detail-count:hover .console-issue-detail-count-label {
+  text-decoration: underline;
+}
+
+.console-issue-detail-count-value {
+  font-size: var(--font-size-lg);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-foreground);
+}
+
+[data-slot="drawer-popup"]:has(.console-issue-detail-tag-drawer) {
+  --drawer-content-width: min(880px, 62vw);
+}
+
+.console-issue-detail-tag-drawer {
+  display: flex;
+  min-height: 0;
+  flex: 1;
+  flex-direction: column;
+  border-inline-start: 1px solid var(--color-border);
+  background: var(--color-surface);
+}
+
+.console-issue-detail-tag-drawer-header {
+  display: flex;
+  height: var(--console-header-height, 49px);
+  flex: none;
+  align-items: center;
+  gap: var(--space-md);
+  border-block-end: 1px solid var(--color-border);
+  padding-inline: var(--space-md);
+}
+
+.console-issue-detail-tag-drawer-crumb {
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font: inherit;
+  color: var(--color-foreground);
+}
+
+.console-issue-detail-tag-drawer-crumb[data-active="false"] {
+  color: var(--color-link);
+}
+
+.console-issue-detail-tag-drawer-current {
+  color: var(--color-muted-foreground);
+}
+
+.console-issue-detail-tag-drawer-toolbar > [data-slot="input-group"] {
+  flex: 1;
+}
+
+.console-issue-detail-tag-drawer-toolbar {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-md);
+  padding: var(--space-md) var(--space-xl);
+}
+
+.console-issue-detail-tag-drawer-sort {
+  display: flex;
+  flex: none;
+  align-items: center;
+  gap: var(--space-xs);
+}
+
+.console-issue-detail-tag-drawer-sort > [data-slot="button"][data-active="true"] {
+  background: var(--color-selected);
+  color: var(--color-accent-foreground);
+}
+
+.console-issue-detail-tag-drawer-body {
+  min-height: 0;
+  flex: 1;
+  overflow: auto;
+  padding: 0 var(--space-xl) var(--space-xl);
+}
+
+.console-issue-detail-tag-grid {
+  display: grid;
+  gap: var(--space-md);
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+}
+
+.console-issue-detail-tag-card {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-background);
+  cursor: pointer;
+  padding: var(--space-md) var(--space-lg);
+  text-align: start;
+}
+
+.console-issue-detail-tag-card:hover {
+  border-color: var(--color-border-strong);
+}
+
+.console-issue-detail-tag-card-key {
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-foreground);
+}
+
+.console-issue-detail-tag-card-values {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-xs);
+}
+
+.console-issue-detail-tag-card-row {
+  display: grid;
+  align-items: center;
+  gap: var(--space-xs) var(--space-sm);
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.console-issue-detail-tag-card-value {
+  overflow: hidden;
+  color: var(--color-foreground);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.console-issue-detail-tag-card-share {
+  color: var(--color-muted-foreground);
+  font-size: var(--font-size-caption);
+}
+
+.console-issue-detail-tag-card-progress {
+  display: block;
+  grid-column: 1 / -1;
+}
+
+.console-issue-detail-tag-card-progress > [data-slot="progress"],
+.console-issue-detail-tags-progress > [data-slot="progress"] {
+  display: block;
+}
+
+.console-issue-detail-tags-progress {
+  display: block;
+  width: 60px;
+  flex: none;
+}
+
+.console-issue-detail-tag-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: var(--font-size-base);
+}
+
+.console-issue-detail-tag-table th {
+  height: 39px;
+  padding: 0 var(--space-md);
+  border-block-end: 1px solid var(--color-border);
+  color: var(--color-muted-foreground);
+  font-weight: var(--font-weight-medium);
+  text-align: start;
+  white-space: nowrap;
+}
+
+.console-issue-detail-tag-table th[data-align="end"],
+.console-issue-detail-tag-table td[data-align="end"] {
+  text-align: end;
+}
+
+.console-issue-detail-tag-table td {
+  height: 45px;
+  overflow: hidden;
+  padding: var(--space-md);
+  border-block-end: 1px solid var(--color-border);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+td.console-issue-detail-tags-share {
+  display: flex;
+  align-items: center;
+  gap: var(--space-sm);
+}
+
+.console-issue-detail-tag-drawer-footer {
+  flex: none;
+  margin: 0;
+  padding: var(--space-md) var(--space-xl);
+  border-block-start: 1px solid var(--color-border);
+  color: var(--color-muted-foreground);
+  font-size: var(--font-size-caption);
+}
+
 .console-issue-detail-actions {
   display: flex;
   flex-wrap: wrap;
@@ -108,11 +318,15 @@
   gap: var(--space-xs);
 }
 
+.console-issue-detail-fields {
+  gap: var(--space-xl);
+}
+
 .console-issue-detail-field {
   display: flex;
   height: 32px;
   align-items: center;
-  gap: var(--space-md);
+  gap: var(--space-xs);
 }
 
 .console-issue-detail-field > * {
@@ -537,6 +751,26 @@
   display: grid;
   gap: 1px var(--space-xs);
   grid-template-columns: auto 98px minmax(0, 1fr);
+}
+
+button.console-issue-detail-tag-row {
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font: inherit;
+  text-align: start;
+}
+
+button.console-issue-detail-tag-row:hover .console-issue-detail-tag-key {
+  color: var(--color-foreground);
+}
+
+button.console-issue-detail-tag-link {
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font: inherit;
+  text-align: start;
 }
 
 .console-issue-detail-tag-row {
@@ -1015,6 +1249,17 @@
   display: flex;
   flex-direction: column;
   gap: 2px;
+}
+
+button.console-issue-detail-highlight-row {
+  border: 0;
+  background: none;
+  cursor: pointer;
+  text-align: start;
+}
+
+button.console-issue-detail-highlight-row:hover .console-issue-detail-highlight-value {
+  color: var(--color-link);
 }
 
 .console-issue-detail-highlight-row {

@@ -5,7 +5,7 @@ import type { SqlError } from "effect/sql/SqlError"
 
 export type Connection = Effect.Success<ReturnType<typeof PostgresDrizzle.makeWithDefaults>>
 
-export type Queryable = Pick<Connection, "insert" | "select" | "update" | "delete">
+export type Queryable = Pick<Connection, "insert" | "select" | "update" | "delete" | "execute">
 
 export class Db extends Context.Service<Db, Queryable>()("watchpost/postgres/Db") {}
 
