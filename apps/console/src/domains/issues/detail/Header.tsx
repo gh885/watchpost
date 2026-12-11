@@ -1,8 +1,6 @@
-import { IconCopy } from "@sentry/icons/copy"
 import { IconChevron } from "@sentry/icons/chevron"
+import { IconCopy } from "@sentry/icons/copy"
 import { IconEllipsis } from "@sentry/icons/ellipsis"
-import { IconMegaphone } from "@sentry/icons/megaphone"
-import { IconSeer } from "@sentry/icons/seer"
 import { Link } from "@tanstack/react-router"
 import { Option } from "effect"
 import { useTranslation } from "react-i18next"
@@ -23,10 +21,12 @@ import {
   toast,
 } from "@/index.ts"
 import { AssigneeMenu } from "#/domains/issues/AssigneeMenu.tsx"
+import { IssueAssistantActions } from "#/domains/issues/IssueAssistantActions.tsx"
 import { PriorityMenu } from "#/domains/issues/PriorityMenu.tsx"
 import { ProjectIcon } from "#/domains/issues/ProjectIcon.tsx"
 import { useIssueAssignee, useIssuePriority, useIssueStatus } from "#/domains/issues/queries.ts"
 import type { OrganizationMember } from "#/domains/organizations/queries.ts"
+import { PageHeader } from "#/layout/PageHeader.tsx"
 import type { Issue } from "#/shared/api/client.ts"
 
 export type IssueProject = {
@@ -96,58 +96,41 @@ export function IssueDetailHeader({
 
   return (
     <>
-      <div className="console-issue-detail-breadcrumbs">
-        <Breadcrumb>
-          <BreadcrumbList>
-            <BreadcrumbItem>
-              <BreadcrumbLink
-                render={<Link to="/issues" search={{ projectId: project.projectId }} />}
-              >
-                {t("title")}
-              </BreadcrumbLink>
-            </BreadcrumbItem>
-            <BreadcrumbSeparator>/</BreadcrumbSeparator>
-            <BreadcrumbItem>
-              <span className="console-issue-detail-project-icon">
-                <ProjectIcon platform={Option.getOrUndefined(project.platform)} />
-              </span>
-              <BreadcrumbPage>{project.slug}</BreadcrumbPage>
-            </BreadcrumbItem>
-            <BreadcrumbItem>
-              <Button
-                variant="ghost"
-                size="icon-xs"
-                aria-label={t("feed.copyIssueLinks")}
-                onClick={() => {
-                  void copy(link)
-                }}
-              >
-                <IconCopy aria-hidden="true" size="xs" />
-              </Button>
-            </BreadcrumbItem>
-          </BreadcrumbList>
-        </Breadcrumb>
-        <div className="flex flex-none items-center gap-1.5">
-          <Button
-            variant="secondary"
-            onClick={() => {
-              toast.add({ title: t("feed.seerUnavailable") })
-            }}
-          >
-            <IconSeer aria-hidden="true" className="size-3.5" />
-            <span>{t("feed.askSeer")}</span>
-          </Button>
-          <Button
-            variant="secondary"
-            onClick={() => {
-              toast.add({ title: t("feed.feedbackUnavailable") })
-            }}
-          >
-            <IconMegaphone aria-hidden="true" className="size-3.5" />
-            <span>{t("feed.feedback")}</span>
-          </Button>
-        </div>
-      </div>
+      <PageHeader
+        leading={
+          <Breadcrumb>
+            <BreadcrumbList>
+              <BreadcrumbItem>
+                <BreadcrumbLink
+                  render={<Link to="/issues" search={{ projectId: project.projectId }} />}
+                >
+                  {t("title")}
+                </BreadcrumbLink>
+              </BreadcrumbItem>
+              <BreadcrumbSeparator>/</BreadcrumbSeparator>
+              <BreadcrumbItem>
+                <span className="console-page-icon">
+                  <ProjectIcon platform={Option.getOrUndefined(project.platform)} />
+                </span>
+                <BreadcrumbPage>{project.slug}</BreadcrumbPage>
+              </BreadcrumbItem>
+              <BreadcrumbItem>
+                <Button
+                  variant="ghost"
+                  size="icon-xs"
+                  aria-label={t("feed.copyIssueLinks")}
+                  onClick={() => {
+                    void copy(link)
+                  }}
+                >
+                  <IconCopy aria-hidden="true" size="xs" />
+                </Button>
+              </BreadcrumbItem>
+            </BreadcrumbList>
+          </Breadcrumb>
+        }
+        actions={<IssueAssistantActions />}
+      />
       <header className="console-issue-detail-header">
         <div className="console-issue-detail-summary">
           <div className="console-issue-detail-heading-row">

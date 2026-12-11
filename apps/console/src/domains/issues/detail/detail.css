@@ -10,45 +10,6 @@
   background: var(--color-background);
 }
 
-.console-issue-detail-breadcrumbs {
-  position: sticky;
-  z-index: 3;
-  top: 0;
-  display: flex;
-  height: var(--console-header-height, 49px);
-  align-items: center;
-  justify-content: space-between;
-  gap: 6px;
-  border-bottom: 1px solid var(--color-border);
-  background: var(--color-surface);
-  padding: 0 var(--space-xl);
-}
-
-.console-issue-detail-breadcrumbs [data-slot="breadcrumb"] {
-  min-width: 0;
-  min-height: 32px;
-}
-
-.console-issue-detail-breadcrumbs [data-slot="breadcrumb-page"] {
-  overflow: hidden;
-  font-size: 14px;
-  font-weight: var(--font-weight-medium);
-  line-height: 1.4;
-  text-overflow: ellipsis;
-  text-transform: uppercase;
-  white-space: nowrap;
-}
-
-.console-issue-detail-project-icon {
-  display: flex;
-  width: 16px;
-  height: 16px;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--radius-xs);
-}
-
 .console-issue-detail-summary {
   display: grid;
   border-bottom: 1px solid var(--color-border);

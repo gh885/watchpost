@@ -165,7 +165,7 @@
 
 .console-expand-navigation {
   position: absolute;
-  z-index: 1;
+  z-index: 20;
   top: 0;
   left: 0;
   height: var(--console-header-height);
@@ -176,6 +176,31 @@
   z-index: 10;
   top: 0;
   height: var(--console-header-height);
+}
+
+.console-page-header [data-slot="breadcrumb"] {
+  min-width: 0;
+  min-height: 32px;
+}
+
+.console-page-header [data-slot="breadcrumb-page"] {
+  overflow: hidden;
+  font-size: 14px;
+  font-weight: var(--font-weight-medium);
+  line-height: 1.4;
+  text-overflow: ellipsis;
+  text-transform: uppercase;
+  white-space: nowrap;
+}
+
+.console-page-icon {
+  display: flex;
+  width: 16px;
+  height: 16px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  border-radius: var(--radius-xs);
 }
 
 .console-list-heading > span:not(:first-child) {
@@ -202,7 +227,7 @@
   container: console-pane / inline-size;
 }
 
-.console-main:has(> .console-expand-navigation) > .console-page-header {
+.console-main:has(> .console-expand-navigation) .console-page-header {
   padding-left: 44px;
 }
 
