@@ -39,6 +39,46 @@ const toUnavailable = (cause: unknown): IssueError => new IssueError({ code: "Un
 
 const toCorrupt = (cause: unknown): IssueError => new IssueError({ code: "Corrupt", cause })
 
+const REGRESSION_GRACE_SECONDS = 5
+
+const resolutionTime = Effect.fn("issues.resolutionTime")(function* (
+  db: Queryable,
+  projectId: ProjectId,
+  issueId: string,
+) {
+  const rows = yield* db
+    .select({
+      at: sql<number>`coalesce(extract(epoch from max(${issueActivities.createdAt})), 0)`.mapWith(
+        Number,
+      ),
+    })
+    .from(issueActivities)
+    .where(
+      and(
+        eq(issueActivities.projectId, projectId),
+        eq(issueActivities.issueId, issueId),
+        eq(issueActivities.status, "resolved"),
+      ),
+    )
+    .pipe(Effect.mapError(toUnavailable))
+  return rows[0]?.at ?? 0
+})
+
+const isRegression = Effect.fn("issues.isRegression")(function* (
+  db: Queryable,
+  projectId: ProjectId,
+  issueId: string,
+  eventTimestamp: Date,
+  existing: { readonly status: IssueStatus; readonly lastSeen: Date },
+) {
+  if (existing.status !== "resolved") return false
+  const resolvedAt = yield* resolutionTime(db, projectId, issueId)
+  const lastSeen = existing.lastSeen.getTime() / 1000
+  const latest = Math.max(eventTimestamp.getTime() / 1000, lastSeen)
+  const boundary = resolvedAt > 0 ? resolvedAt : lastSeen
+  return latest - REGRESSION_GRACE_SECONDS > boundary
+})
+
 export const recordIssue = Effect.fn("issues.record")(function* (
   db: Queryable,
   input: RecordInput,
@@ -92,12 +132,22 @@ export const recordIssue = Effect.fn("issues.record")(function* (
   }
   const timestamp = toDate(input.timestamp)
   const newer = sql`${timestamp} >= ${issues.lastSeen}`
+  const current = yield* db
+    .select({ status: issues.status, lastSeen: issues.lastSeen })
+    .from(issues)
+    .where(and(eq(issues.id, hash.issueId), eq(issues.projectId, input.projectId)))
+    .for("update")
+    .pipe(Effect.mapError(toUnavailable))
+  const existing = current[0]
+  if (existing === undefined) return yield* toUnavailable("Issue 已被删除")
+  const regressed = yield* isRegression(db, input.projectId, hash.issueId, timestamp, existing)
   yield* db
     .update(issues)
     .set({
       count: sql`${issues.count} + 1`,
       firstSeen: sql`least(${issues.firstSeen}, ${timestamp})`,
       lastSeen: sql`greatest(${issues.lastSeen}, ${timestamp})`,
+      status: regressed ? "unresolved" : existing.status,
       level: sql`case when ${newer} then coalesce(${Option.getOrNull(input.level)}, ${issues.level}) else ${issues.level} end`,
       title: sql`case when ${newer} then ${input.title} else ${issues.title} end`,
       location: sql`case when ${newer} then coalesce(${Option.match(input.location, { onNone: () => null, onSome: (location) => JSON.stringify(location) })}::jsonb, ${issues.location}) else ${issues.location} end`,
@@ -105,6 +155,17 @@ export const recordIssue = Effect.fn("issues.record")(function* (
     })
     .where(and(eq(issues.id, hash.issueId), eq(issues.projectId, input.projectId)))
     .pipe(Effect.mapError(toUnavailable))
+  if (regressed)
+    yield* db
+      .insert(issueActivities)
+      .values({
+        projectId: input.projectId,
+        issueId: hash.issueId,
+        actorId: null,
+        previousStatus: "resolved",
+        status: "unresolved",
+      })
+      .pipe(Effect.mapError(toUnavailable))
   const issueId = yield* Schema.decodeEffect(IssueIdSchema)(hash.issueId).pipe(
     Effect.mapError(toCorrupt),
   )
@@ -523,3 +584,31 @@ export const setIssueStatus = Effect.fn("issues.setStatus")(function* (
     .pipe(Effect.mapError(toUnavailable))
   return yield* decodeIssue(rows[0])
 })
+
+const DELETE_BATCH_SIZE = 1000
+
+export const deleteIssue = Effect.fn("issues.delete")(function* (
+  db: Queryable,
+  events: EventTable,
+  projectId: ProjectId,
+  issueId: IssueId,
+) {
+  yield* db
+    .select({ hash: groupHashes.hash })
+    .from(groupHashes)
+    .where(and(eq(groupHashes.projectId, projectId), eq(groupHashes.issueId, issueId)))
+    .for("update")
+  const target = issueTarget(projectId, issueId)
+  const current = yield* db.select({ id: issues.id }).from(issues).where(target).for("update")
+  if (current.length === 0) return false
+  for (;;) {
+    const removed = yield* db
+      .delete(events)
+      .where(
+        sql`ctid = any(array(select ctid from ${events} where ${events.projectId} = ${projectId} and ${events.issueId} = ${issueId} limit ${DELETE_BATCH_SIZE}))`,
+      )
+    if ((removed.rowCount ?? 0) < DELETE_BATCH_SIZE) break
+  }
+  yield* db.delete(issues).where(target)
+  return true
+}, Effect.mapError(toUnavailable))

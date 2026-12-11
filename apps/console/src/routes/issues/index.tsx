@@ -20,6 +20,7 @@ import {
   toast,
 } from "@/index.ts"
 import { IssueAssistantActions } from "#/domains/issues/IssueAssistantActions.tsx"
+import { IssueRetentionNotice } from "#/domains/issues/IssueRetentionNotice.tsx"
 import { IssuesTable } from "#/domains/issues/IssuesTable.tsx"
 import { IssuesToolbar } from "#/domains/issues/IssuesToolbar.tsx"
 import { SavedIssueViews } from "#/domains/issues/SavedIssueViews.tsx"
@@ -218,6 +219,7 @@ function IssuesRoute() {
                   </Button>
                 </div>
               ) : null}
+              <IssueRetentionNotice start={windowStart} />
               <div data-slot="issue-table">
                 <IssuesTable
                   rows={rows}

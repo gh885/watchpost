@@ -1,0 +1,65 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "df6bbd70-52b6-4bdd-95c5-653b18c16717",
+  "prevIds": ["44ee8932-c3c9-4356-94b6-18614da607f2"],
+  "footprints": [
+    {
+      "statementType": "recreate_fk",
+      "statementTarget": ["table", "public", "group_hashes"],
+      "writes": [
+        "s|fk|public.group_hashes.group_hashes_issue_id_issues_id_fkey",
+        "n|fk|public.group_hashes.group_hashes_issue_id_issues_id_fkey",
+        "e|fk|public.group_hashes.group_hashes_issue_id_issues_id_fkey",
+        "n|con|public.group_hashes.group_hashes_issue_id_issues_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.group_hashes",
+        "n|sch|public",
+        "n|tbl|public.issues",
+        "n|sch|public",
+        "n|col|public.group_hashes.issue_id",
+        "n|col|public.issues.id",
+        "e|uniqueness|public.issues.id"
+      ],
+      "sqlHash": "f19fce6d244f3cc3"
+    },
+    {
+      "statementType": "recreate_fk",
+      "statementTarget": ["table", "public", "issue_activities"],
+      "writes": [
+        "s|fk|public.issue_activities.issue_activities_issue_id_issues_id_fkey",
+        "n|fk|public.issue_activities.issue_activities_issue_id_issues_id_fkey",
+        "e|fk|public.issue_activities.issue_activities_issue_id_issues_id_fkey",
+        "n|con|public.issue_activities.issue_activities_issue_id_issues_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.issue_activities",
+        "n|sch|public",
+        "n|tbl|public.issues",
+        "n|sch|public",
+        "n|col|public.issue_activities.issue_id",
+        "n|col|public.issues.id",
+        "e|uniqueness|public.issues.id"
+      ],
+      "sqlHash": "df2476c7d98432c1"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "fks\u0000[\"public\",\"group_hashes\",\"group_hashes_issue_id_issues_id_fkey\"]",
+      "set": {
+        "onDelete": "CASCADE"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "fks\u0000[\"public\",\"issue_activities\",\"issue_activities_issue_id_issues_id_fkey\"]",
+      "set": {
+        "onDelete": "CASCADE"
+      }
+    }
+  ]
+}

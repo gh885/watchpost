@@ -130,7 +130,7 @@ export const groupHashes = snakeCase.table(
     projectId: text().notNull(),
     strategy: text().notNull(),
     hash: text().notNull(),
-    issueId: uuid().references(() => issues.id),
+    issueId: uuid().references(() => issues.id, { onDelete: "cascade" }),
   },
   (table) => [
     primaryKey({ columns: [table.projectId, table.strategy, table.hash] }),
@@ -145,8 +145,8 @@ export const issueActivities = snakeCase.table(
     projectId: text().notNull(),
     issueId: uuid()
       .notNull()
-      .references(() => issues.id),
-    actorId: text().notNull(),
+      .references(() => issues.id, { onDelete: "cascade" }),
+    actorId: text(),
     previousStatus: text({ enum: ISSUE_STATUS_VALUES }).notNull(),
     status: text({ enum: ISSUE_STATUS_VALUES }).notNull(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),

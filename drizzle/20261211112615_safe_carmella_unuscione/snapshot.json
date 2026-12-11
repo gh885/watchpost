@@ -1,0 +1,29 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "d7493e5e-bad7-4ce4-b9fa-1c30f3c53608",
+  "prevIds": ["44ee8932-c3c9-4356-94b6-18614da607f2"],
+  "footprints": [
+    {
+      "statementType": "alter_column",
+      "statementTarget": ["column", "public", "issue_activities", "actor_id"],
+      "writes": ["s|colprop|public.issue_activities.actor_id.notNull"],
+      "reads": [
+        "n|tbl|public.issue_activities",
+        "n|sch|public",
+        "n|col|public.issue_activities.actor_id"
+      ],
+      "sqlHash": "4e16d385ed5775ba"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"issue_activities\",\"actor_id\"]",
+      "set": {
+        "notNull": false
+      }
+    }
+  ]
+}

@@ -14,7 +14,7 @@ import { live as postgres } from "@watchpost/postgres"
 import { postgres as projects } from "@watchpost/projects/postgres"
 import { Digest } from "effect/crypto"
 import { apiRoutes } from "./api.ts"
-import { authProviders } from "./auth-providers.ts"
+import { authProviders, eventRetention } from "./auth-providers.ts"
 import { authRoutes } from "./auth-routes.ts"
 import { authorization } from "./authorization.ts"
 import { apiConfig } from "./config.ts"
@@ -38,6 +38,7 @@ const program = Effect.gen(function* () {
     Layer.provide(
       authProviders(configuredProviders(Option.fromUndefinedOr(config.authSocialProviders))),
     ),
+    Layer.provide(eventRetention(config.eventRetentionDays)),
     Layer.provide(authorization),
     Layer.provide(
       identity({

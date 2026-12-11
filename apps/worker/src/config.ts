@@ -1,4 +1,4 @@
-import { databaseUrl as databaseUrlSecret, logLevel } from "@watchpost/config"
+import { databaseUrl as databaseUrlSecret, eventRetentionDays, logLevel } from "@watchpost/config"
 import { Config, Effect, Schema } from "effect"
 
 const positive = Schema.Int.check(Schema.isGreaterThan(0))
@@ -14,9 +14,7 @@ export const workerConfig = Effect.gen(function* () {
     retryBackoffCapSeconds: Config.schema(positive, "WORKER_RETRY_BACKOFF_CAP_SECONDS").pipe(
       Config.withDefault(300),
     ),
-    eventRetentionDays: Config.schema(positive, "WORKER_EVENT_RETENTION_DAYS").pipe(
-      Config.withDefault(30),
-    ),
+    eventRetentionDays,
     inboxRetentionDays: Config.schema(positive, "WORKER_INBOX_RETENTION_DAYS").pipe(
       Config.withDefault(30),
     ),
@@ -26,7 +24,7 @@ export const workerConfig = Effect.gen(function* () {
   if (config.inboxRetentionDays > config.eventRetentionDays)
     return yield* Effect.die(
       new Error(
-        "WORKER_INBOX_RETENTION_DAYS 不能大于 WORKER_EVENT_RETENTION_DAYS：去重窗口超出保留期会让重复上报无法补回正文",
+        "WORKER_INBOX_RETENTION_DAYS 不能大于 EVENT_RETENTION_DAYS：去重窗口超出保留期会让重复上报无法补回正文",
       ),
     )
   return { ...config, databaseUrl }
