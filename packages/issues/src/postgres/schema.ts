@@ -146,7 +146,7 @@ export const issueActivities = snakeCase.table(
     issueId: uuid()
       .notNull()
       .references(() => issues.id),
-    actorId: text().notNull(),
+    actorId: text(),
     previousStatus: text({ enum: ISSUE_STATUS_VALUES }).notNull(),
     status: text({ enum: ISSUE_STATUS_VALUES }).notNull(),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),

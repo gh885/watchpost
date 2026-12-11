@@ -113,7 +113,7 @@ transaction/span、Replay、Profiling、Crons/Uptime、Dashboards、SSO 与计�
 ## 已知缺口（沿用现有记录，待实现时核验）
 
 - outbox、告警规则与通知渠道尚未实现，`architecture.md` 的 outbox 要求待落地。
-- `release` 只是事件上的过滤字符串，release 实体与 resolved Issue 的自动重开待补齐。
+- `release` 只是事件上的过滤字符串，release 实体待补齐；自动重开已按解决时间生效，但缺少 Sentry 的“仅更新 release 才重开”条件。
 - Issue 已有状态、优先级、负责人修改，合并、ignore-until、评论与删除待补齐。
 - 项目创建、key、token 依赖 ops 命令，API 只提供列表，控制台设置页是占位。
 - 清理覆盖 `event_node` 正文、`events` 索引行与 inbox 去重记录，但 Issue 行与 Issue 活动永久增长；项目级保留期、Issue 删除、过期事件直链的文案与列表默认隐藏待补齐。

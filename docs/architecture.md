@@ -37,6 +37,12 @@ Issues 与归组身份（`group_hashes`）不依赖事件行，所以事件过�
 
 保留期是部署配置 `EVENT_RETENTION_DAYS`（默认 30 天），API 通过 `/api/config` 的 `eventRetentionStart` 把边界交给控制台：查询范围早于边界时提示统计不完整，而不是把截断后的数字当全集展示。项目级保留期、Issue 删除与过期事件直链的文案待补齐。
 
+## 回归
+
+Issue 的状态只有 `unresolved`、`resolved`、`ignored`。`resolved` 收到解决之后的事件时自动重开，写一条 `previous=resolved` 的活动记录，`actor_id` 为空表示自动。判定用事件时间而不是接收时间，并要求事件时间比解决时刻晚 5 秒以上：迟到事件不重开，只计数，避免入库顺序改变状态。
+
+Sentry 用 `GroupResolution` 与 `GroupCommitResolution` 记录“在哪个 release 解决”，只在更新 release 的事件上重开。我们没有 release 实体，暂时只要解决时间；接入 release 后按同一规则补上 release 条件。
+
 ## 查询与时间边界
 
 查询的时间过滤统一为半开区间 `[start, end)`；事件列表、Issue 统计与趋势分桶使用同一约定。改动任一处都要同步游标与次级排序，避免重复或漏数。
