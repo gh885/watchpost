@@ -29,6 +29,6 @@
 
 ## 范围与样本
 
-尚不支持 item 独立大小限制、限流响应、附件、user/request/tags/breadcrumbs、mechanism、源码片段与完整 contexts。浏览器 SDK 尚未验证。
+当前不支持 item 独立大小限制、限流响应、附件、user/request/tags/breadcrumbs、mechanism、源码片段与完整 contexts；一个 envelope 只处理第一个 `event` item，其余丢弃。浏览器 SDK 尚未验证。能力边界见 [路线图](roadmap.md) 第 1 期「接入与可读堆栈」。
 
 [请求样本](samples/envelope-raw.txt) 由 `vp run capture-envelope` 使用 Node SDK 生成；采集版本见依赖锁文件。
