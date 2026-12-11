@@ -9,6 +9,7 @@ import { IssueEventBody } from "#/domains/issues/detail/EventBody.tsx"
 import { demoDetailSections } from "#/domains/issues/detail/demo.ts"
 import { IssueDetailRail } from "#/domains/issues/detail/Rail.tsx"
 import { IssueTagsPanel } from "#/domains/issues/detail/Tags.tsx"
+import { IssueCopyAsMenu } from "#/domains/issues/detail/CopyAsMenu.tsx"
 import { IssueEventsTable } from "#/domains/issues/detail/EventsTable.tsx"
 import {
   IssueEventTabs,
@@ -110,6 +111,11 @@ function IssueDetailView({
           <IssueEventTabs
             view={view}
             projectId={project.projectId}
+            copyAs={
+              selection.event === undefined ? null : (
+                <IssueCopyAsMenu issue={issue} slug={project.slug} event={selection.event} />
+              )
+            }
             first={selection.first}
             latest={selection.latest}
             previous={selection.previous}
@@ -150,7 +156,7 @@ function IssueDetailView({
               </EmptyHeader>
             </Empty>
           ) : (
-            <IssueEventBody event={selection.event} />
+            <IssueEventBody event={selection.event} projectId={project.projectId} />
           )}
         </div>
         {asideOpen ? <IssueDetailRail /> : null}

@@ -2,6 +2,7 @@ export {
   EventIdSchema,
   LEVEL_VALUES,
   LevelSchema,
+  RawEventSchema,
   TimestampSchema,
 } from "@watchpost/events/interfaces"
 export type { EventId, Level } from "@watchpost/events/interfaces"

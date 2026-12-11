@@ -5,10 +5,10 @@ import { IconTag } from "@sentry/icons/tag"
 import { IconTerminal } from "@sentry/icons/terminal"
 import { IconWindow } from "@sentry/icons/window"
 import { Option } from "effect"
-import { useRef, useState, type MouseEvent, type ReactNode } from "react"
+import { useRef, type MouseEvent, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
-import { Button, Dialog, DialogContent, DialogHeader, DialogTitle, Separator } from "@/index.ts"
+import { Button, Separator } from "@/index.ts"
 import {
   breadcrumbsFrom,
   contextsFrom,
@@ -20,7 +20,7 @@ import {
 import { scrollElementIntoView } from "#/domains/issues/detail/scroll.ts"
 import { useStuck } from "#/domains/issues/detail/stuck.ts"
 import type { StoredEvent } from "#/shared/api/client.ts"
-import { JsonCodeBlock } from "#/shared/ui/JsonCodeBlock.tsx"
+import { API_BASE_URL } from "#/shared/lib/env.ts"
 import { formatTime } from "#/shared/lib/time.ts"
 
 function EventSection({
@@ -99,7 +99,13 @@ function jumpTo(id: string) {
   }
 }
 
-export function IssueEventBody({ event }: { readonly event: StoredEvent }) {
+export function IssueEventBody({
+  event,
+  projectId,
+}: {
+  readonly event: StoredEvent
+  readonly projectId: string
+}) {
   const { t, i18n } = useTranslation("issues")
   const jumpLinks = [
     { id: "highlights", label: t("detail.event.highlights") },
@@ -111,7 +117,6 @@ export function IssueEventBody({ event }: { readonly event: StoredEvent }) {
   ] as const
   const headerRef = useRef<HTMLElement | null>(null)
   const stuck = useStuck(headerRef, STICKY_HEADER_TOP)
-  const [jsonOpen, setJsonOpen] = useState(false)
   const data = event.event
   const breadcrumbs = breadcrumbsFrom(event.raw, i18n.language)
   const tags = tagsFrom(event.raw)
@@ -138,15 +143,14 @@ export function IssueEventBody({ event }: { readonly event: StoredEvent }) {
             {formatTime(data.timestamp, i18n.language)}
           </span>
           <span className="console-issue-detail-event-divider" aria-hidden="true" />
-          <button
-            type="button"
+          <a
             className="console-issue-detail-event-json"
-            onClick={() => {
-              setJsonOpen(true)
-            }}
+            href={`${API_BASE_URL}/api/${projectId}/events/${data.event_id}/json`}
+            target="_blank"
+            rel="noreferrer"
           >
             {t("detail.event.json")}
-          </button>
+          </a>
         </div>
         <nav className="console-issue-detail-event-jump" aria-label={t("detail.event.jumpTo")}>
           <span className="console-issue-detail-event-jump-label">{t("detail.event.jumpTo")}</span>
@@ -380,16 +384,6 @@ export function IssueEventBody({ event }: { readonly event: StoredEvent }) {
           </>
         )}
       </div>
-      <Dialog open={jsonOpen} onOpenChange={setJsonOpen}>
-        <DialogContent className="max-w-3xl overflow-y-auto">
-          <DialogHeader>
-            <DialogTitle>{t("detail.event.jsonTitle")}</DialogTitle>
-          </DialogHeader>
-          <div className="console-issue-detail-json-code">
-            <JsonCodeBlock code={JSON.stringify(event.raw, null, 2)} size="sm" />
-          </div>
-        </DialogContent>
-      </Dialog>
     </article>
   )
 }

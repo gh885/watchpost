@@ -1138,11 +1138,6 @@
   gap: var(--space-lg);
 }
 
-.console-issue-detail-json-code {
-  max-height: 60dvh;
-  overflow: auto;
-}
-
 .console-issue-detail-context {
   display: flex;
   flex-direction: column;

@@ -1,7 +1,7 @@
 import { IconChevron } from "@sentry/icons/chevron"
 import { IconExpand } from "@sentry/icons/expand"
 import { Link } from "@tanstack/react-router"
-import { useRef } from "react"
+import { useRef, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
 import { Button, ToggleGroup, ToggleGroupItem } from "@/index.ts"
@@ -22,6 +22,7 @@ export function IssueEventTabs({
   mode,
   view,
   projectId,
+  copyAs,
   onSelect,
   onModeChange,
   onViewChange,
@@ -34,6 +35,7 @@ export function IssueEventTabs({
   readonly mode: IssueEventMode
   readonly view: IssueEventView
   readonly projectId: string
+  readonly copyAs: ReactNode
   readonly onSelect: (eventId: string) => void
   readonly onModeChange: (mode: IssueEventMode) => void
   readonly onViewChange: (view: IssueEventView) => void
@@ -132,10 +134,7 @@ export function IssueEventTabs({
             >
               {t("detail.tabs.viewMore")}
             </button>
-            <span className="console-issue-detail-tab-button">
-              {t("detail.tabs.copyAs")}
-              <IconChevron direction="down" aria-hidden="true" size="xs" />
-            </span>
+            {copyAs}
           </>
         )}
       </div>

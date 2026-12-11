@@ -27,6 +27,13 @@ export const listEvents = Effect.fn("api.listEvents")(function* ({ query }: List
   return { events: page.items, nextCursor: page.nextCursor }
 })
 
+export const getRawEvent = Effect.fn("api.getRawEvent")(function* ({ params }: GetEventArgs) {
+  yield* requireScope("event:read")
+  const store = yield* EventStore
+  const stored = yield* store.get(yield* CurrentProject, params.eventId).pipe(asProblems)
+  return stored.raw
+})
+
 export const getEvent = Effect.fn("api.getEvent")(function* ({ params }: GetEventArgs) {
   yield* requireScope("event:read")
   const store = yield* EventStore

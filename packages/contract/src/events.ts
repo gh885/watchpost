@@ -9,6 +9,7 @@ import {
   EventSummarySchema,
   IssueIdSchema,
   ProjectIdSchema,
+  RawEventSchema,
   StoredEventSchema,
   TimestampSchema,
 } from "./vocabulary.ts"
@@ -54,6 +55,13 @@ export const eventsGroup = HttpApiGroup.make("events")
     HttpApiEndpoint.get("getEvent", "/api/:projectId/events/:eventId", {
       params: detailParams,
       success: StoredEventSchema,
+      error: [CorruptData, NotFound, ServiceUnavailable],
+    }),
+  )
+  .add(
+    HttpApiEndpoint.get("getRawEvent", "/api/:projectId/events/:eventId/json", {
+      params: detailParams,
+      success: RawEventSchema,
       error: [CorruptData, NotFound, ServiceUnavailable],
     }),
   )

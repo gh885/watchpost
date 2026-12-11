@@ -2,7 +2,7 @@ import { api } from "@watchpost/contract"
 import { Effect, Layer } from "effect"
 import { HttpApiBuilder, HttpApiMiddleware, HttpApiSwagger } from "effect/http-api"
 import { getConfig } from "./auth-providers.ts"
-import { getEvent, listEvents } from "./events/handler.ts"
+import { getEvent, getRawEvent, listEvents } from "./events/handler.ts"
 import {
   createSavedView,
   deleteSavedView,
@@ -30,7 +30,10 @@ const configHandlers = HttpApiBuilder.group(api, "config", (handlers) =>
 )
 
 const eventsHandlers = HttpApiBuilder.group(api, "events", (handlers) =>
-  handlers.handle("listEvents", listEvents).handle("getEvent", getEvent),
+  handlers
+    .handle("listEvents", listEvents)
+    .handle("getEvent", getEvent)
+    .handle("getRawEvent", getRawEvent),
 )
 
 const issuesHandlers = HttpApiBuilder.group(api, "issues", (handlers) =>
