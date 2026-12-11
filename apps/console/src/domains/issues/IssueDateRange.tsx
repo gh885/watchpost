@@ -16,6 +16,7 @@ import {
   PopoverTrigger,
 } from "@/index.ts"
 import { IssueFilterHeading } from "./IssueFilterHeading.tsx"
+import { dateFormat } from "#/shared/lib/intl.ts"
 import type { IssuesSearch, IssuesSearchPatch } from "./search.ts"
 
 function pad(value: number): string {
@@ -82,9 +83,14 @@ export function IssueDateRange({
                 : t("range.lastWeeks", { count: Number(relativeMatch[1]) }),
         }
   const selectedRange = search.range ?? "7d"
+  const dateFormatter = dateFormat(i18n.language, {
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+  })
   const label =
     search.range === "custom" && search.start !== undefined && search.end !== undefined
-      ? `${new Intl.DateTimeFormat(i18n.language, { month: "short", day: "numeric" }).format(new Date(search.start * 1000))} – ${new Intl.DateTimeFormat(i18n.language, { month: "short", day: "numeric" }).format(new Date(search.end * 1000))}`
+      ? `${dateFormatter.format(new Date(search.start * 1000))} – ${dateFormatter.format(new Date(search.end * 1000))}`
       : selectedRange.toUpperCase()
   const visible = [
     ...(relativeOption === undefined ? [] : [relativeOption]),

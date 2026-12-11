@@ -1,5 +1,5 @@
+import { queryOptions, useQuery } from "@tanstack/react-query"
 import { SOCIAL_PROVIDER_VALUES, type SocialProvider } from "@watchpost/identity/provider"
-import { useEffect, useState } from "react"
 
 import { API_BASE_URL } from "#/shared/lib/env.ts"
 
@@ -12,23 +12,19 @@ const readProviders = (body: unknown): readonly SocialProvider[] => {
   return Array.isArray(candidates) ? candidates.filter(isSocialProvider) : []
 }
 
-export function useSocialProviders(): readonly SocialProvider[] {
-  const [providers, setProviders] = useState<readonly SocialProvider[]>([])
-
-  useEffect(() => {
-    let active = true
-    const load = async () => {
-      const response = await fetch(`${API_BASE_URL}/api/config`)
+const socialProvidersQueryOptions = queryOptions({
+  queryKey: ["public-config", "social-providers"],
+  queryFn: async ({ signal }) => {
+    try {
+      const response = await fetch(`${API_BASE_URL}/api/config`, { signal })
       const body: unknown = response.ok ? await response.json() : { socialProviders: [] }
-      if (active) setProviders(readProviders(body))
+      return readProviders(body)
+    } catch {
+      return []
     }
-    load().catch(() => {
-      if (active) setProviders([])
-    })
-    return () => {
-      active = false
-    }
-  }, [])
+  },
+})
 
-  return providers
+export function useSocialProviders(): readonly SocialProvider[] {
+  return useQuery(socialProvidersQueryOptions).data ?? []
 }

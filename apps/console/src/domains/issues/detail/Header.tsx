@@ -28,6 +28,7 @@ import { useIssueAssignee, useIssuePriority, useIssueStatus } from "#/domains/is
 import type { OrganizationMember } from "#/domains/organizations/queries.ts"
 import { PageHeader } from "#/layout/PageHeader.tsx"
 import type { Issue } from "#/shared/api/client.ts"
+import { numberFormat } from "#/shared/lib/intl.ts"
 
 export type IssueProject = {
   readonly projectId: string
@@ -94,12 +95,13 @@ export function IssueDetailHeader({
       : issue.status === "resolved"
         ? tc("status.resolved")
         : tc("status.ignored")
-  const format = (count: number) => new Intl.NumberFormat(i18n.language).format(count)
-  const link = `${window.location.origin}/issues/${issue.id}?projectId=${encodeURIComponent(project.projectId)}`
+  const formatter = numberFormat(i18n.language)
+  const format = (count: number) => formatter.format(count)
+  const link = `/issues/${issue.id}?projectId=${encodeURIComponent(project.projectId)}`
 
   async function copy(value: string) {
     try {
-      await navigator.clipboard.writeText(value)
+      await navigator.clipboard.writeText(new URL(value, window.location.origin).href)
       toast.add({ title: t("feed.copied"), type: "success" })
     } catch {
       toast.add({ title: t("feed.copyError"), type: "error" })

@@ -29,6 +29,16 @@ function StackPreview({
     event.data?.event.exception?.values.flatMap((value) => value.stacktrace?.frames ?? []) ?? []
   if (frames.length === 0)
     return <div data-slot="issue-preview-message">{t("feed.noStackTrace")}</div>
+  const occurrences = new Map<string, number>()
+  const frameKeys = frames
+    .slice(-8)
+    .toReversed()
+    .map((frame) => {
+      const identity = `${frame.filename ?? frame.abs_path ?? ""}:${frame.lineno ?? ""}:${frame.function ?? ""}`
+      const occurrence = occurrences.get(identity) ?? 0
+      occurrences.set(identity, occurrence + 1)
+      return `${identity}:${occurrence}`
+    })
   return (
     <div data-slot="issue-stack-preview">
       {frames
@@ -36,7 +46,7 @@ function StackPreview({
         .toReversed()
         .map((frame, index) => (
           <div
-            key={`${frame.filename}:${frame.lineno}:${index}`}
+            key={frameKeys[index]}
             data-slot="issue-stack-frame"
             data-in-app={frame.in_app ?? undefined}
           >

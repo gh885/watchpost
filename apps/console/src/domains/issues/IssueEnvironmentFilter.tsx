@@ -28,6 +28,7 @@ export function IssueEnvironmentFilter({
   const { t } = useTranslation("issues")
   const [query, setQuery] = useState("")
   const selected = value?.split(",").filter(Boolean) ?? []
+  const selectedSet = new Set(selected)
   const matches = [...new Set([...values, ...selected])].filter((item) =>
     item.toLowerCase().includes(query.toLowerCase()),
   )
@@ -35,7 +36,7 @@ export function IssueEnvironmentFilter({
     selected.length === 0 ||
     (values.length > 0 &&
       selected.length === values.length &&
-      values.every((environment) => selected.includes(environment)))
+      values.every((environment) => selectedSet.has(environment)))
   const shown =
     selected[0] !== undefined && selected[0].length + (selected[1]?.length ?? 0) <= 23
       ? selected.slice(0, 2)
@@ -94,7 +95,7 @@ export function IssueEnvironmentFilter({
             />
           </InputGroup>
           {matches.map((environment) => {
-            const checked = selected.includes(environment)
+            const checked = selectedSet.has(environment)
             return (
               <DropdownMenuCheckboxItem
                 key={environment}
