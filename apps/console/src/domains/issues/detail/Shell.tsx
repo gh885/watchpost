@@ -9,7 +9,12 @@ import { IssueEventBody } from "#/domains/issues/detail/EventBody.tsx"
 import { demoDetailSections } from "#/domains/issues/detail/demo.ts"
 import { IssueDetailRail } from "#/domains/issues/detail/Rail.tsx"
 import { IssueTagsPanel } from "#/domains/issues/detail/Tags.tsx"
-import { IssueEventTabs, type IssueEventMode } from "#/domains/issues/detail/Tabs.tsx"
+import { IssueEventsTable } from "#/domains/issues/detail/EventsTable.tsx"
+import {
+  IssueEventTabs,
+  type IssueEventMode,
+  type IssueEventView,
+} from "#/domains/issues/detail/Tabs.tsx"
 import { IssueDetailToolbar } from "#/domains/issues/detail/Toolbar.tsx"
 import { IssueEventVolume } from "#/domains/issues/detail/Volume.tsx"
 import {
@@ -49,6 +54,7 @@ function IssueDetailView({
   members,
   userId,
   canWrite,
+  filters,
   search,
   onSearchChange,
   onSelectEvent,
@@ -61,6 +67,7 @@ function IssueDetailView({
   readonly members: readonly OrganizationMember[]
   readonly userId: Option.Option<string>
   readonly canWrite: boolean
+  readonly filters: IssueDetailFilters
   readonly search: IssueDetailSearch
   readonly onSearchChange: (patch: IssueDetailSearchPatch) => void
   readonly onSelectEvent: (eventId: string) => void
@@ -69,6 +76,7 @@ function IssueDetailView({
   const { t } = useTranslation("issues")
   const { selection } = event
   const [asideOpen, toggleAside] = useAsideOpen()
+  const view: IssueEventView = search.panel === "events" ? "events" : "event"
   const mode: IssueEventMode =
     search.eventId === undefined
       ? "recommended"
@@ -100,6 +108,8 @@ function IssueDetailView({
             <IssueTagsPanel tags={demoDetailSections.tags} />
           </div>
           <IssueEventTabs
+            view={view}
+            projectId={project.projectId}
             first={selection.first}
             latest={selection.latest}
             previous={selection.previous}
@@ -107,6 +117,9 @@ function IssueDetailView({
             selected={selection.event?.event.event_id}
             mode={mode}
             onSelect={onSelectEvent}
+            onViewChange={(next) => {
+              onSearchChange({ panel: next === "events" ? "events" : undefined })
+            }}
             onModeChange={(next) => {
               if (next === "recommended") onSearchChange({ eventId: undefined })
               if (next === "first" && selection.first !== undefined) onSelectEvent(selection.first)
@@ -114,7 +127,18 @@ function IssueDetailView({
                 onSelectEvent(selection.latest)
             }}
           />
-          {event.pending ? (
+          {view === "events" ? (
+            <IssueEventsTable
+              userId={userId}
+              projectId={project.projectId}
+              issueId={issue.id}
+              filters={filters}
+              selected={selection.event?.event.event_id}
+              onSelect={(eventId) => {
+                onSearchChange({ eventId, panel: undefined })
+              }}
+            />
+          ) : event.pending ? (
             <QueryState pending />
           ) : event.error !== null && event.error !== undefined ? (
             <QueryState error={event.error} onRetry={onRetryEvent} />
@@ -199,6 +223,7 @@ export function IssueDetailShell({
       members={members.data ?? []}
       userId={userId}
       canWrite={canWrite}
+      filters={filters}
       search={search}
       onSearchChange={onSearchChange}
       onSelectEvent={(eventId) => {

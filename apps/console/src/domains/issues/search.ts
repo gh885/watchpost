@@ -42,6 +42,8 @@ export type IssuesSearchPatch = {
   readonly [K in keyof IssuesSearch]?: IssuesSearch[K] | undefined
 }
 
+type IssueDetailPanel = "event" | "events"
+
 export type IssueDetailSearch = {
   readonly projectId?: string
   readonly environment?: string
@@ -49,6 +51,7 @@ export type IssueDetailSearch = {
   readonly start?: number
   readonly end?: number
   readonly eventId?: string
+  readonly panel?: IssueDetailPanel
 }
 
 export type IssueDetailSearchPatch = {
@@ -119,11 +122,13 @@ export function parseIssueDetailSearch(search: Record<string, unknown>): IssueDe
   const range = parseRange(search.range)
   const customWindow = parseCustomWindow(range, search.start, search.end)
   const eventId = parseEventId(search.eventId)
+  const panel: IssueDetailPanel | undefined = search.panel === "events" ? "events" : undefined
   const result: { -readonly [K in keyof IssueDetailSearch]?: IssueDetailSearch[K] } = {}
   if (projectId !== undefined) result.projectId = projectId
   if (environment !== undefined) result.environment = environment
   if (Option.isSome(range)) result.range = range.value
   if (Option.isSome(eventId)) result.eventId = eventId.value
+  if (panel !== undefined) result.panel = panel
   if (Option.isSome(customWindow)) {
     result.start = customWindow.value.start
     result.end = customWindow.value.end

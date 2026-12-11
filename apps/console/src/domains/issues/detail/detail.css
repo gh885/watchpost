@@ -684,6 +684,111 @@
   white-space: nowrap;
 }
 
+.console-issue-detail-tab-button:is(button) {
+  border: 0;
+  cursor: pointer;
+}
+
+.console-issue-detail-events {
+  margin-block-start: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-md);
+  background: var(--color-background);
+}
+
+.console-issue-detail-events-header {
+  display: grid;
+  height: 45px;
+  align-items: center;
+  padding: 8px 8px 8px 12px;
+  border-end-start-radius: var(--radius-md);
+  border-end-end-radius: var(--radius-md);
+  gap: var(--space-md);
+  grid-template-columns: minmax(0, 1fr) auto;
+}
+
+.console-issue-detail-events-title {
+  margin: 0;
+  font-size: var(--font-size-base);
+  font-weight: var(--font-weight-medium);
+  line-height: 20px;
+}
+
+.console-issue-detail-events-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--space-xs);
+  font-size: var(--font-size-caption);
+  color: var(--color-muted-foreground);
+}
+
+.console-issue-detail-events-scroll {
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+}
+
+.console-issue-detail-events-table {
+  min-width: 100%;
+  border-collapse: collapse;
+  table-layout: fixed;
+  font-size: var(--font-size-base);
+}
+
+.console-issue-detail-events-table th {
+  height: 39px;
+  padding: 0 var(--space-xl);
+  border-block-start: 1px solid var(--color-border);
+  border-block-end: 1px solid var(--color-border);
+  border-inline-end: 1px solid var(--color-border);
+  font-weight: var(--font-weight-medium);
+  color: var(--color-muted-foreground);
+  text-align: start;
+  white-space: nowrap;
+}
+
+.console-issue-detail-events-table th:last-child {
+  border-inline-end: 0;
+}
+
+.console-issue-detail-events-table td {
+  height: 45px;
+  overflow: hidden;
+  padding: 12px var(--space-xl);
+  border-block-end: 1px solid var(--color-border);
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+.console-issue-detail-events-table tbody tr:last-child td {
+  border-block-end: 0;
+}
+
+.console-issue-detail-events-sort {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--space-xs);
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font: inherit;
+  color: var(--color-foreground);
+}
+
+.console-issue-detail-events-link {
+  border: 0;
+  background: none;
+  cursor: pointer;
+  font: inherit;
+  color: var(--color-link);
+}
+
+.console-issue-detail-events-status {
+  margin: 0;
+  padding: var(--space-xl);
+  color: var(--color-muted-foreground);
+  text-align: center;
+}
+
 .console-issue-detail-title {
   overflow-wrap: anywhere;
 }
