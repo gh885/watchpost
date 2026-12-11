@@ -13,7 +13,9 @@
 
 授权分两层：identity 只判会话与 token 有效性，资源可达性由 api 中间件判。会话与 Bearer 同一入口，token 优先；只有会话时 scope 由组织角色推导，用户 token 的 scope 与角色权限取交集，组织 token 直接用自己的只读 scope。
 
-项目访问按团队过滤：owner 与 manager 不受团队限制，其他角色必须有项目所属团队之一；billing 无 issue 权限。采集 key 只授权上报，不进入这套 scope。
+项目访问按团队过滤：owner 与 manager 不受团队限制，其他角色必须有项目所属团队之一；billing 无 issue 权限。采集 key 只授权上报，不进入这套 scope。组织的 `project` 语句决定 `project:read` 与 `project:write`，会话用户由角色推导，用户 token 与角色取交集。
+
+项目删除是软删（`enabled = false`），采集与 API 同时失效，事件、Issue 与 key 行留给后续清理；唯一索引只在启用行上生效，删除后可以用同一个 slug 重建。
 
 ## 事件处理
 

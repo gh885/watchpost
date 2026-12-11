@@ -2,7 +2,14 @@ import type { ProjectId } from "@watchpost/projects/model"
 import type { AuthScope } from "@watchpost/identity/scope"
 import { Context } from "effect"
 import { HttpApiMiddleware } from "effect/http-api"
-import { CorruptData, Forbidden, NotFound, ServiceUnavailable, Unauthenticated } from "./problem.ts"
+import {
+  CorruptData,
+  Forbidden,
+  InvalidRequest,
+  NotFound,
+  ServiceUnavailable,
+  Unauthenticated,
+} from "./problem.ts"
 
 export class CurrentActor extends Context.Service<CurrentActor, string>()(
   "watchpost/api/CurrentActor",
@@ -20,5 +27,5 @@ export class Authorization extends HttpApiMiddleware.Service<
   Authorization,
   { provides: CurrentProject | CurrentActor | CurrentScopes }
 >()("watchpost/api/Authorization", {
-  error: [Unauthenticated, Forbidden, NotFound, CorruptData, ServiceUnavailable],
+  error: [Unauthenticated, Forbidden, InvalidRequest, NotFound, CorruptData, ServiceUnavailable],
 }) {}

@@ -23,7 +23,9 @@ export const projects = snakeCase.table(
     platform: text(),
   },
   (table) => [
-    uniqueIndex("projects_organization_slug_idx").on(table.organizationId, table.slug),
+    uniqueIndex("projects_organization_slug_idx")
+      .on(table.organizationId, table.slug)
+      .where(sql`${table.enabled}`),
     check("projects_config_revision_check", sql`${table.configRevision} > 0`),
   ],
 )

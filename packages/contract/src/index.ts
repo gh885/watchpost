@@ -81,7 +81,13 @@ export type {
   TagValuesArgs,
   UpdateSavedViewArgs,
 } from "./issues.ts"
-export type { ListProjectsArgs, ProjectListItem } from "./projects.ts"
+export type {
+  CreateProjectArgs,
+  DeleteProjectArgs,
+  ListProjectsArgs,
+  ProjectListItem,
+  UpdateProjectArgs,
+} from "./projects.ts"
 export { PAGE_LIMIT_MAX } from "./pagination.ts"
 export type { Problem } from "./problem.ts"
 export {

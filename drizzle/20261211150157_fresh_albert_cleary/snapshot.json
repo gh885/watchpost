@@ -1,0 +1,36 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "e88ed360-0cbb-4765-baed-8289bb724146",
+  "prevIds": ["df6bbd70-52b6-4bdd-95c5-653b18c16717", "d7493e5e-bad7-4ce4-b9fa-1c30f3c53608"],
+  "footprints": [
+    {
+      "statementType": "recreate_index",
+      "statementTarget": ["index", "public", "projects", "projects_organization_slug_idx"],
+      "writes": [
+        "s|idx|public.projects_organization_slug_idx",
+        "n|idx|public.projects_organization_slug_idx",
+        "e|idx|public.projects_organization_slug_idx",
+        "n|rel|public.projects_organization_slug_idx"
+      ],
+      "reads": [
+        "n|tbl|public.projects",
+        "n|sch|public",
+        "n|col|public.projects.organization_id",
+        "n|col|public.projects.slug"
+      ],
+      "sharedWrites": ["e|uniqueness|public.projects.organization_id.slug"],
+      "sqlHash": "317db4636cbeaaed"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "indexes\u0000[\"public\",\"projects_organization_slug_idx\"]",
+      "set": {
+        "where": "\"enabled\""
+      }
+    }
+  ]
+}

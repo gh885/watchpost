@@ -7,9 +7,10 @@ import {
   type ProjectProfile,
   ProjectProfileSchema,
   SlugSchema,
+  type TeamId,
   TeamIdSchema,
 } from "./model.ts"
-import { Context, type Effect, Schema } from "effect"
+import { Context, type Effect, type Option, Schema } from "effect"
 
 export const ProjectConfigSchema = Schema.Struct({
   revision: Schema.Int.check(Schema.isGreaterThan(0)),
@@ -42,12 +43,25 @@ export const profileOf = (summary: ProjectSummary): ProjectProfile => {
   return profile
 }
 
+export const CreateProjectInputSchema = Schema.Struct({
+  organizationId: OrganizationIdSchema,
+  slug: SlugSchema,
+  teamIds: Schema.Array(TeamIdSchema).check(Schema.isBetweenLength(1, 50)),
+})
+
+export type CreateProjectInput = typeof CreateProjectInputSchema.Type
+
+export type UpdateProjectInput = {
+  readonly slug: Option.Option<ProjectSlug>
+  readonly teamIds: Option.Option<readonly TeamId[]>
+}
+
 export class ProjectError extends Schema.TaggedError<
   ProjectError,
   { readonly brand: unique symbol }
 >()("ProjectError", {
   ...FAILURE_FIELDS,
-  code: failureCodeSchema(["Denied", "NotFound", "Unavailable", "Corrupt"]),
+  code: failureCodeSchema(["Denied", "Invalid", "NotFound", "Unavailable", "Corrupt"]),
   cause: Schema.Defect(),
 }) {}
 
@@ -62,5 +76,11 @@ export class ProjectStore extends Context.Service<
     readonly list: (
       organizationId: OrganizationId,
     ) => Effect.Effect<readonly ProjectSummary[], ProjectError>
+    readonly create: (input: CreateProjectInput) => Effect.Effect<ProjectSummary, ProjectError>
+    readonly update: (
+      projectId: ProjectId,
+      input: UpdateProjectInput,
+    ) => Effect.Effect<Option.Option<ProjectSummary>, ProjectError>
+    readonly remove: (projectId: ProjectId) => Effect.Effect<boolean, ProjectError>
   }
 >()("watchpost/projects/ProjectStore") {}
