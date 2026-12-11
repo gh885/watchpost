@@ -1,3 +1,4 @@
+import { RECOMMENDED_RULES } from "oxlint-plugin-react-doctor"
 import { antipattern, correctness, strict } from "@effect/tsgo/oxlint-presets"
 import { defineConfig } from "vite-plus"
 
@@ -26,6 +27,7 @@ export default defineConfig({
     jsPlugins: [
       { name: "vite-plus", specifier: "vite-plus/oxlint-plugin" },
       { name: "shadcn", specifier: "@shadcn/lint" },
+      { name: "react-doctor", specifier: "oxlint-plugin-react-doctor" },
     ],
     categories: {
       suspicious: "error",
@@ -144,6 +146,17 @@ export default defineConfig({
       {
         files: ["apps/console/**", "apps/console/src/ui/**"],
         rules: {
+          ...RECOMMENDED_RULES,
+          "react-doctor/jsx-no-new-function-as-prop": "off",
+          "react-doctor/jsx-no-new-object-as-prop": "off",
+          "react-doctor/jsx-no-new-array-as-prop": "off",
+          "react-doctor/jsx-no-jsx-as-prop": "off",
+          "react-doctor/only-export-components": "off",
+          "react-doctor/no-prevent-default": "off",
+          "react-doctor/no-unstable-nested-components": "off",
+          "react-doctor/no-giant-component": "off",
+          "react-doctor/no-high-complexity-react-function": "off",
+          "react-doctor/duplicate-jsx-subtree": "off",
           "react-hooks/rules-of-hooks": "error",
           "react-hooks/exhaustive-deps": "error",
           "react/jsx-boolean-value": "error",
@@ -151,6 +164,12 @@ export default defineConfig({
           "react/button-has-type": "error",
           "react/require-render-return": "error",
           "jsx-a11y/anchor-ambiguous-text": "error",
+        },
+      },
+      {
+        files: ["apps/console/src/domains/issues/IssueTrend.tsx"],
+        rules: {
+          "react-doctor/prefer-dynamic-import": "off",
         },
       },
       {
@@ -182,6 +201,55 @@ export default defineConfig({
           "effecttsgo/missing-concurrency-option": "error",
           "effecttsgo/nested-effect-gen-yield": "warn",
           "effecttsgo/process-env": "error",
+        },
+      },
+      {
+        files: ["packages/contract/src/**"],
+        rules: {
+          "no-restricted-imports": [
+            "error",
+            {
+              paths: [
+                { name: "drizzle-orm", message: "契约不能依赖存储实现。" },
+                { name: "better-auth", message: "契约不能依赖服务端认证实现。" },
+              ],
+              patterns: [
+                {
+                  group: [
+                    "@watchpost/config",
+                    "@watchpost/eventstore",
+                    "@watchpost/events",
+                    "@watchpost/identity",
+                    "@watchpost/issues",
+                    "@watchpost/postgres",
+                    "@watchpost/projects",
+                  ],
+                  message: "契约只从领域包的无服务端依赖子路径导入词汇。",
+                },
+                {
+                  group: ["@watchpost/model/*"],
+                  message: "model 包没有浏览器安全的子路径。",
+                },
+              ],
+            },
+          ],
+        },
+      },
+      {
+        files: ["packages/config/src/**"],
+        rules: {
+          "no-restricted-imports": [
+            "error",
+            {
+              paths: [{ name: "node:fs", message: "运行时代码使用 FileSystem 服务。" }, "fs"],
+            },
+          ],
+        },
+      },
+      {
+        files: ["packages/config/src/tooling.ts"],
+        rules: {
+          "no-restricted-imports": "off",
         },
       },
       {

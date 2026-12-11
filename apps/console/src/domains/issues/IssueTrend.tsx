@@ -1,6 +1,7 @@
 import { Bar, BarChart, ReferenceLine, XAxis, YAxis } from "recharts"
 import { useTranslation } from "react-i18next"
-import { ChartContainer, ChartTooltip } from "@/index.ts"
+import { ChartContainer, ChartTooltip } from "@/components/ui/chart.tsx"
+import { dateFormat, numberFormat } from "#/shared/lib/intl.ts"
 
 type TrendPoint = {
   readonly index: number
@@ -51,18 +52,20 @@ export function IssueTrend({
   const chartConfig = {
     value: { label: t("columns.eventCount"), color: "var(--color-chart-1)" },
   }
+  const dateFormatter = dateFormat(i18n.language, {
+    month: "short",
+    day: "numeric",
+    year: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+    timeZone: "UTC",
+    timeZoneName: "short",
+  })
+  const numberFormatter = numberFormat(i18n.language, { notation: "compact" })
   const dateForIndex = (index: number) => {
     if (start === undefined || interval === undefined) return undefined
-    return new Intl.DateTimeFormat(i18n.language, {
-      month: "short",
-      day: "numeric",
-      year: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: "h23",
-      timeZone: "UTC",
-      timeZoneName: "short",
-    }).format(new Date((start + index * interval) * 1000))
+    return dateFormatter.format(new Date((start + index * interval) * 1000))
   }
 
   return (
@@ -97,11 +100,7 @@ export function IssueTrend({
             <Bar dataKey="value" fill="var(--color-value)" radius={0} isAnimationActive={false} />
           </BarChart>
         </ChartContainer>
-        {peak > 0 ? (
-          <span data-slot="issue-trend-peak">
-            {new Intl.NumberFormat(i18n.language, { notation: "compact" }).format(peak)}
-          </span>
-        ) : null}
+        {peak > 0 ? <span data-slot="issue-trend-peak">{numberFormatter.format(peak)}</span> : null}
       </div>
       <span>{status}</span>
     </div>

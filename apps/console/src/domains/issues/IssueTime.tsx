@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/index.ts"
+import { dateFormat, numberFormat } from "#/shared/lib/intl.ts"
 
 function relativeTime(seconds: number, language: string) {
   const elapsed = Math.max(0, Date.now() / 1000 - seconds)
@@ -15,7 +16,7 @@ function relativeTime(seconds: number, language: string) {
             : elapsed < 31536000
               ? [Math.floor(elapsed / 2592000), "month" as const]
               : [Math.floor(elapsed / 31536000), "year" as const]
-  return new Intl.NumberFormat(language, {
+  return numberFormat(language, {
     style: "unit",
     unit,
     unitDisplay: "narrow",
@@ -35,19 +36,19 @@ export function IssueTime({
   const label = first ? t("detail.firstSeen") : t("columns.lastSeen")
   const distance = relativeTime(seconds, i18n.language)
   const relative = first ? distance : t("feed.timeAgo", { time: distance })
-  const timeZone = new Intl.DateTimeFormat(i18n.language, {
+  const timeZone = dateFormat(i18n.language, {
     timeZone: "UTC",
     timeZoneName: "short",
   })
     .formatToParts(date)
     .find((part) => part.type === "timeZoneName")?.value
-  const dateText = new Intl.DateTimeFormat(i18n.language, {
+  const dateText = dateFormat(i18n.language, {
     year: "numeric",
     month: "short",
     day: "numeric",
     timeZone: "UTC",
   }).format(date)
-  const timeText = new Intl.DateTimeFormat(i18n.language, {
+  const timeText = dateFormat(i18n.language, {
     hour: "2-digit",
     minute: "2-digit",
     hourCycle: "h23",

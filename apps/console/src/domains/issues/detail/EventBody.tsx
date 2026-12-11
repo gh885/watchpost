@@ -288,9 +288,9 @@ export function IssueEventBody({
             <p className="console-issue-detail-event-empty">{t("detail.event.noFrames")}</p>
           ) : (
             <ol className="console-issue-detail-frames">
-              {frames.map((frame, index) => (
+              {frames.map((frame) => (
                 <li
-                  key={`${frame.filename ?? ""}-${frame.lineno ?? index}`}
+                  key={`${frame.filename ?? frame.abs_path ?? ""}-${frame.lineno ?? ""}-${frame.function ?? ""}`}
                   className="console-issue-detail-frame"
                   data-in-app={frame.in_app === true}
                 >
@@ -352,8 +352,11 @@ export function IssueEventBody({
         <Separator className="console-issue-detail-event-rule" />
         <EventSection id="tags" title={t("detail.event.tags")}>
           <div className="console-issue-detail-highlights">
-            {splitInHalf(tags).map((group, index) => (
-              <div key={index} className="console-issue-detail-highlight-group">
+            {splitInHalf(tags).map((group) => (
+              <div
+                key={group.map((tag) => tag.key).join(":")}
+                className="console-issue-detail-highlight-group"
+              >
                 {group.map((tag) => (
                   <HighlightRow
                     key={tag.key}
@@ -378,8 +381,11 @@ export function IssueEventBody({
                 <div key={context.name} className="console-issue-detail-context">
                   <h4 className="console-issue-detail-context-name">{context.name}</h4>
                   <div className="console-issue-detail-highlights">
-                    {splitInHalf(context.entries).map((group, index) => (
-                      <div key={index} className="console-issue-detail-highlight-group">
+                    {splitInHalf(context.entries).map((group) => (
+                      <div
+                        key={group.map((entry) => entry.key).join(":")}
+                        className="console-issue-detail-highlight-group"
+                      >
                         {group.map((entry) => (
                           <HighlightRow key={entry.key} label={entry.key} value={entry.value} />
                         ))}
@@ -396,8 +402,11 @@ export function IssueEventBody({
             <Separator className="console-issue-detail-event-rule" />
             <EventSection id="additional-data" title={t("detail.event.additionalData")}>
               <div className="console-issue-detail-highlights">
-                {splitInHalf(extra).map((group, index) => (
-                  <div key={index} className="console-issue-detail-highlight-group">
+                {splitInHalf(extra).map((group) => (
+                  <div
+                    key={group.map((entry) => entry.key).join(":")}
+                    className="console-issue-detail-highlight-group"
+                  >
                     {group.map((entry) => (
                       <HighlightRow key={entry.key} label={entry.key} value={entry.value} />
                     ))}

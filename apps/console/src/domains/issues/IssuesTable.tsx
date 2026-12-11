@@ -1,5 +1,5 @@
 import { Link, useNavigate } from "@tanstack/react-router"
-import { useRef } from "react"
+import { lazy, Suspense, useRef } from "react"
 import { useTranslation } from "react-i18next"
 import { Option } from "effect"
 
@@ -14,7 +14,6 @@ import {
 } from "@/index.ts"
 
 import { AssigneeMenu } from "./AssigneeMenu.tsx"
-import { IssueTrend } from "./IssueTrend.tsx"
 import { IssueTime } from "./IssueTime.tsx"
 import { IssueCount } from "./IssueCount.tsx"
 import { IssuePreview } from "./IssuePreview.tsx"
@@ -26,6 +25,9 @@ import type { OrganizationMember } from "#/domains/organizations/queries.ts"
 import type { Issue, IssuePriority, IssueStatus, IssueTrendRange } from "#/shared/api/client.ts"
 
 const helper = createDataTableColumnHelper<Issue>()
+const IssueTrend = lazy(() =>
+  import("./IssueTrend.tsx").then((module) => ({ default: module.IssueTrend })),
+)
 
 export function IssuesTable({
   rows,
@@ -74,6 +76,7 @@ export function IssuesTable({
   const navigate = useNavigate()
   const anchor = useRef<string | undefined>(undefined)
   const { read, markRead } = useIssueReadState(`watchpost.issues.read:${userId}:${projectId}`)
+  const selectedSet = new Set(selected)
   const toggle = (id: string, checked: boolean, shift: boolean) => {
     const index = rows.findIndex((row) => row.id === id)
     const previous = rows.findIndex((row) => row.id === anchor.current)
@@ -81,20 +84,20 @@ export function IssuesTable({
       shift && previous >= 0
         ? rows.slice(Math.min(index, previous), Math.max(index, previous) + 1).map((row) => row.id)
         : [id]
+    const selectedIds = new Set(ids)
     onSelectedChange(
       checked
         ? [...new Set([...selected, ...ids])]
-        : selected.filter((value) => !ids.includes(value)),
+        : selected.filter((value) => !selectedIds.has(value)),
     )
     anchor.current = id
   }
   const selectAll = (
     <Checkbox
       aria-label={t("feed.selectAll")}
-      checked={rows.length > 0 && rows.every((row) => selected.includes(row.id))}
+      checked={rows.length > 0 && rows.every((row) => selectedSet.has(row.id))}
       indeterminate={
-        rows.some((row) => selected.includes(row.id)) &&
-        !rows.every((row) => selected.includes(row.id))
+        rows.some((row) => selectedSet.has(row.id)) && !rows.every((row) => selectedSet.has(row.id))
       }
       onCheckedChange={(checked) => {
         onSelectedChange(checked ? rows.map((row) => row.id) : [])
@@ -239,21 +242,23 @@ export function IssuesTable({
         </div>
       ),
       cell: ({ row }) => (
-        <IssueTrend
-          trend={Option.getOrElse(row.original.trend, () => [])}
-          events={Option.getOrElse(row.original.period_count, () => row.original.count)}
-          start={Option.getOrUndefined(row.original.trend_start)}
-          interval={Option.getOrUndefined(row.original.trend_interval)}
-          status={
-            row.original.status === "resolved"
-              ? t("feed.resolved")
-              : row.original.status === "ignored"
-                ? t("feed.archived")
-                : row.original.first_seen >= periodStart
-                  ? t("feed.new")
-                  : t("feed.ongoing")
-          }
-        />
+        <Suspense fallback={<div data-slot="issue-trend" className="h-9" />}>
+          <IssueTrend
+            trend={Option.getOrElse(row.original.trend, () => [])}
+            events={Option.getOrElse(row.original.period_count, () => row.original.count)}
+            start={Option.getOrUndefined(row.original.trend_start)}
+            interval={Option.getOrUndefined(row.original.trend_interval)}
+            status={
+              row.original.status === "resolved"
+                ? t("feed.resolved")
+                : row.original.status === "ignored"
+                  ? t("feed.archived")
+                  : row.original.first_seen >= periodStart
+                    ? t("feed.new")
+                    : t("feed.ongoing")
+            }
+          />
+        </Suspense>
       ),
     }),
     helper.accessor("count", {

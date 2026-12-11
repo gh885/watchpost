@@ -20,6 +20,7 @@ import {
   isSearchTokenInvalid,
   parseSearchQuery,
   serializeSearchQuery,
+  serializeSearchToken,
   type SearchFilterKeyOption,
   type SearchFilterKeySection,
   type SearchFilterValueOption,
@@ -204,6 +205,15 @@ export function SearchBar({
   const asyncCacheRef = React.useRef(new Map<string, readonly SearchFilterValueOption[]>())
 
   const tokens = React.useMemo(() => parseSearchQuery(value), [value])
+  const tokenKeys = React.useMemo(() => {
+    const counts = new Map<string, number>()
+    return tokens.map((token) => {
+      const serialized = serializeSearchToken(token)
+      const occurrence = counts.get(serialized) ?? 0
+      counts.set(serialized, occurrence + 1)
+      return `${serialized}:${occurrence}`
+    })
+  }, [tokens])
   const editingToken = editingIndex === null ? undefined : tokens[editingIndex]
   const suggestionDraft =
     editingToken?.type === "filter"
@@ -432,6 +442,7 @@ export function SearchBar({
   }
 
   function handleKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
+    if (event.nativeEvent.isComposing) return
     if (browsing) {
       if (event.key === "ArrowDown" && browseItems.length > 0) {
         event.preventDefault()
@@ -510,7 +521,7 @@ export function SearchBar({
               const invalid = isSearchTokenInvalid(token, filterKeySections)
               return (
                 <span
-                  key={index}
+                  key={tokenKeys[index]}
                   data-slot="search-bar-token"
                   data-type={token.type}
                   data-invalid={invalid || undefined}
@@ -697,7 +708,7 @@ export function SearchBar({
               {tokens.map((token, index) =>
                 token.type === "filter" ? (
                   <button
-                    key={index}
+                    key={tokenKeys[index]}
                     type="button"
                     data-slot="search-bar-preview-token"
                     onMouseDown={(event) => {
@@ -762,7 +773,9 @@ export function SearchBar({
                 return (
                   <div
                     tabIndex={0}
-                    key={index}
+                    key={
+                      item.kind === "recent" ? `recent:${item.query}` : `key:${item.filterKey.key}`
+                    }
                     id={`${panelId}-option-browse-${index}`}
                     role="option"
                     aria-selected={isActive}

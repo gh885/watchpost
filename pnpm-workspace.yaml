@@ -41,6 +41,7 @@ catalog:
   effect: ^4.1.7
   fallow: ^3.52.0
   i18next: ^27.2.10
+  oxlint-plugin-react-doctor: ^0.9.23
   react-day-picker: ^10.0.2
   react-i18next: ^18.0.3
   recharts: 3.11.3
