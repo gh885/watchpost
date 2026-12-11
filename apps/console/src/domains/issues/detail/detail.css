@@ -1,8 +1,9 @@
 .console-issue-detail {
   container: issue-detail / inline-size;
   display: flex;
-  min-height: 0;
+  min-block-size: 100%;
   flex-direction: column;
+  background: var(--color-surface);
 }
 
 .console-issue-detail-header {

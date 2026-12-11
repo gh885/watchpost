@@ -44,10 +44,15 @@ export function IssueEventsTable({
       { id: "eventId", label: t("detail.events.eventId"), width: 100 },
       { id: "timestamp", label: t("detail.events.timestamp"), width: 220 },
       { id: "title", label: t("detail.events.title"), width: 200 },
-      { id: "location", label: t("detail.events.location"), width: 200 },
+      { id: "transaction", label: t("detail.events.transaction"), width: 200 },
       { id: "release", label: t("detail.events.release"), width: 150 },
       { id: "environment", label: t("detail.events.environment"), width: 115 },
-      { id: "level", label: t("detail.events.level"), width: 100 },
+      { id: "user", label: t("detail.events.user"), width: 150 },
+      { id: "device", label: t("detail.events.device"), width: 150 },
+      { id: "os", label: t("detail.events.os"), width: 150 },
+      { id: "url", label: t("detail.events.url"), width: 300 },
+      { id: "browser", label: t("detail.events.browser"), width: 150 },
+      { id: "trace", label: t("detail.events.trace"), width: 100 },
     ],
     [t],
   )
@@ -68,15 +73,15 @@ export function IssueEventsTable({
     if (column.id === "eventId") return event.event_id.slice(0, 8)
     if (column.id === "timestamp") return formatUtcTime(event.timestamp, i18n.language)
     if (column.id === "title") return event.title
-    if (column.id === "location")
-      return Option.getOrElse(
-        Option.map(event.location, (location) =>
-          typeof location === "string" ? location : (location.filename ?? ""),
-        ),
-        () => "",
-      )
+    if (column.id === "transaction") return Option.getOrElse(event.transaction, () => "")
     if (column.id === "release") return Option.getOrElse(event.release, () => "")
     if (column.id === "environment") return Option.getOrElse(event.environment, () => "")
+    if (column.id === "user") return Option.getOrElse(event.user_key, () => "")
+    if (column.id === "device") return Option.getOrElse(event.device, () => "")
+    if (column.id === "os") return Option.getOrElse(event.os, () => "")
+    if (column.id === "url") return Option.getOrElse(event.url, () => "")
+    if (column.id === "browser") return Option.getOrElse(event.browser, () => "")
+    if (column.id === "trace") return Option.getOrElse(event.trace_id, () => "").slice(0, 8)
     return Option.getOrElse(event.level, () => event.type)
   }
 
