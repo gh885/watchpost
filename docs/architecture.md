@@ -17,6 +17,8 @@
 
 项目删除是软删（`enabled = false`），采集与 API 同时失效，事件、Issue 与 key 行留给后续清理；唯一索引只在启用行上生效，删除后可以用同一个 slug 重建。
 
+采集 key 的 DSN 用部署配置 `INGEST_URL` 拼成 `scheme://public_key@host/project_id`，对应 Sentry 的公开 DSN。轮换靠「建新 key + 停用旧 key」，不提供原地换 key 的端点；停用最后一个 key 等同于停止上报，与 Sentry 一样不做保护。
+
 ## 事件处理
 
 未完成任务在租约到期后可重新领取。重复事件在业务事务回滚后确认，不重复计数。接收时间与项目配置在入口固化，重试不替换。

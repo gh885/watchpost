@@ -7,6 +7,7 @@ import {
   primaryKey,
   snakeCase,
   text,
+  timestamp,
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core"
@@ -51,7 +52,9 @@ export const projectKeys = snakeCase.table(
     projectId: text()
       .notNull()
       .references(() => projects.id),
+    name: text(),
     enabled: boolean().notNull().default(true),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [index("project_keys_project_idx").on(table.projectId)],
 )

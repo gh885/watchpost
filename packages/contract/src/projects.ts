@@ -1,3 +1,4 @@
+import { ProjectKeySchema, PublicKeySchema } from "@watchpost/projects/key"
 import {
   OrganizationIdSchema,
   ProjectIdSchema,
@@ -50,6 +51,15 @@ const updatePayload = Schema.Struct({
   teamIds: Schema.optionalKey(teamIds),
 })
 
+const keyParams = Schema.Struct({ projectId: ProjectIdSchema, publicKey: PublicKeySchema })
+
+const createKeyPayload = Schema.Struct({ name: Schema.optionalKey(Schema.String) })
+
+const updateKeyPayload = Schema.Struct({
+  name: Schema.optionalKey(Schema.String),
+  enabled: Schema.optionalKey(Schema.Boolean),
+})
+
 export type ListProjectsArgs = { readonly query: typeof listQuery.Type }
 
 export type CreateProjectArgs = { readonly payload: typeof createPayload.Type }
@@ -60,6 +70,20 @@ export type UpdateProjectArgs = {
 }
 
 export type DeleteProjectArgs = { readonly params: typeof projectParams.Type }
+
+export type ListProjectKeysArgs = { readonly params: typeof projectParams.Type }
+
+export type CreateProjectKeyArgs = {
+  readonly params: typeof projectParams.Type
+  readonly payload: typeof createKeyPayload.Type
+}
+
+export type UpdateProjectKeyArgs = {
+  readonly params: typeof keyParams.Type
+  readonly payload: typeof updateKeyPayload.Type
+}
+
+export type DeleteProjectKeyArgs = { readonly params: typeof keyParams.Type }
 
 export const projectsGroup = HttpApiGroup.make("projects")
   .add(
@@ -87,6 +111,36 @@ export const projectsGroup = HttpApiGroup.make("projects")
   .add(
     HttpApiEndpoint.delete("deleteProject", "/api/:projectId", {
       params: projectParams,
+      success: Schema.Struct({ deleted: Schema.Boolean }),
+      error: errors,
+    }).middleware(Authorization),
+  )
+  .add(
+    HttpApiEndpoint.get("listProjectKeys", "/api/:projectId/keys", {
+      params: projectParams,
+      success: Schema.Struct({ keys: Schema.Array(ProjectKeySchema) }),
+      error: errors,
+    }).middleware(Authorization),
+  )
+  .add(
+    HttpApiEndpoint.post("createProjectKey", "/api/:projectId/keys", {
+      params: projectParams,
+      payload: createKeyPayload,
+      success: ProjectKeySchema,
+      error: errors,
+    }).middleware(Authorization),
+  )
+  .add(
+    HttpApiEndpoint.patch("updateProjectKey", "/api/:projectId/keys/:publicKey", {
+      params: keyParams,
+      payload: updateKeyPayload,
+      success: ProjectKeySchema,
+      error: errors,
+    }).middleware(Authorization),
+  )
+  .add(
+    HttpApiEndpoint.delete("deleteProjectKey", "/api/:projectId/keys/:publicKey", {
+      params: keyParams,
       success: Schema.Struct({ deleted: Schema.Boolean }),
       error: errors,
     }).middleware(Authorization),

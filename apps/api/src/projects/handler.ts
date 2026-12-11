@@ -1,17 +1,23 @@
 import {
   asProblems,
   type CreateProjectArgs,
+  type CreateProjectKeyArgs,
+  CurrentProject,
   type DeleteProjectArgs,
+  type DeleteProjectKeyArgs,
   Forbidden,
   InvalidRequest,
+  type ListProjectKeysArgs,
   type ListProjectsArgs,
   NotFound,
   Unauthenticated,
   type UpdateProjectArgs,
+  type UpdateProjectKeyArgs,
 } from "@watchpost/contract"
 import { Identity, MembershipStore, orgRoles, type OrgRole } from "@watchpost/identity"
 import {
   type OrganizationId,
+  ProjectKeyStore,
   ProjectStore,
   type ProjectSummary,
   profileOf,
@@ -140,4 +146,51 @@ export const deleteProject = Effect.fn("api.deleteProject")(function* ({
   yield* requireScope("project:write")
   const store = yield* ProjectStore
   return { deleted: yield* store.remove(params.projectId).pipe(asProblems) }
+})
+
+export const listProjectKeys = Effect.fn("api.listProjectKeys")(function* (
+  _args: ListProjectKeysArgs,
+) {
+  yield* requireScope("project:read")
+  const projectId = yield* CurrentProject
+  const store = yield* ProjectKeyStore
+  return { keys: yield* store.list(projectId).pipe(asProblems) }
+})
+
+export const createProjectKey = Effect.fn("api.createProjectKey")(function* ({
+  payload,
+}: CreateProjectKeyArgs) {
+  yield* requireScope("project:write")
+  const projectId = yield* CurrentProject
+  const store = yield* ProjectKeyStore
+  return yield* store
+    .create({ projectId, name: Option.fromUndefinedOr(payload.name) })
+    .pipe(asProblems)
+})
+
+export const updateProjectKey = Effect.fn("api.updateProjectKey")(function* ({
+  params,
+  payload,
+}: UpdateProjectKeyArgs) {
+  yield* requireScope("project:write")
+  if (payload.name === undefined && payload.enabled === undefined) {
+    return yield* new InvalidRequest({ detail: "没有需要修改的字段" })
+  }
+  const store = yield* ProjectKeyStore
+  const updated = yield* store
+    .update(params.projectId, params.publicKey, {
+      name: Option.fromUndefinedOr(payload.name),
+      enabled: Option.fromUndefinedOr(payload.enabled),
+    })
+    .pipe(asProblems)
+  if (Option.isNone(updated)) return yield* new NotFound({})
+  return updated.value
+})
+
+export const deleteProjectKey = Effect.fn("api.deleteProjectKey")(function* ({
+  params,
+}: DeleteProjectKeyArgs) {
+  yield* requireScope("project:write")
+  const store = yield* ProjectKeyStore
+  return { deleted: yield* store.remove(params.projectId, params.publicKey).pipe(asProblems) }
 })

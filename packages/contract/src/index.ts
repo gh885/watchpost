@@ -83,10 +83,14 @@ export type {
 } from "./issues.ts"
 export type {
   CreateProjectArgs,
+  CreateProjectKeyArgs,
   DeleteProjectArgs,
+  DeleteProjectKeyArgs,
+  ListProjectKeysArgs,
   ListProjectsArgs,
   ProjectListItem,
   UpdateProjectArgs,
+  UpdateProjectKeyArgs,
 } from "./projects.ts"
 export { PAGE_LIMIT_MAX } from "./pagination.ts"
 export type { Problem } from "./problem.ts"

@@ -21,7 +21,16 @@ import {
   setIssueStatus,
   updateSavedView,
 } from "./issues/handler.ts"
-import { createProject, deleteProject, listProjects, updateProject } from "./projects/handler.ts"
+import {
+  createProject,
+  createProjectKey,
+  deleteProject,
+  deleteProjectKey,
+  listProjectKeys,
+  listProjects,
+  updateProject,
+  updateProjectKey,
+} from "./projects/handler.ts"
 
 const healthHandlers = HttpApiBuilder.group(api, "health", (handlers) =>
   handlers.handle("health", () => Effect.succeed({ ok: true })),
@@ -63,7 +72,11 @@ const projectsHandlers = HttpApiBuilder.group(api, "projects", (handlers) =>
     .handle("listProjects", listProjects)
     .handle("createProject", createProject)
     .handle("updateProject", updateProject)
-    .handle("deleteProject", deleteProject),
+    .handle("deleteProject", deleteProject)
+    .handle("listProjectKeys", listProjectKeys)
+    .handle("createProjectKey", createProjectKey)
+    .handle("updateProjectKey", updateProjectKey)
+    .handle("deleteProjectKey", deleteProjectKey),
 )
 
 export const apiRoutes = HttpApiBuilder.layer(api).pipe(
