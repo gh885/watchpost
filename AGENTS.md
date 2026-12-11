@@ -13,6 +13,13 @@
 - 本地库用仓库的 `compose.yaml` 与 `.env`，不连机器上的共享实例。Docker 在 WSL 中运行，从 Windows 终端在仓库根目录用 `wsl.exe -- docker compose ps` 查看服务。
 - `vp run` 不透传环境变量，入口自己读 `.env`。
 
+## 参考实现
+
+- 框架性决策优先抄答案：数据模型、保留与清理、状态机、协议与查询边界这类结构问题，先对照 Sentry 源码（`D:\Code\source\sentry\src\sentry`），能抄结构就抄，不重新发明。
+- 抄的时候落到本仓库的词汇与分层上，引用原路径（如 `services/nodestore/django/backend.py`），并在 PR 描述里写明抄了哪部分、哪部分不适用。
+- 只抄结构与语义，不抄技术栈：ClickHouse TTL、Bigtable GC、taskbroker、配额服务在单库 Postgres 里没有对应物，替换方案写进 `docs/`。
+- 抄不动时说明理由与替代方案，不静默自创；抄来的行为与本仓库现有结构冲突，改自己对齐，不保留两边差异。
+
 ## 代码规范
 
 - 源码不写注释，用命名、类型和文档表达意图。
