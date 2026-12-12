@@ -10,11 +10,10 @@ import {
   type AlertAction,
   type AlertCondition,
   type AlertRuleId,
+  type DeliveryState,
 } from "./model.ts"
 
-export const DELIVERY_STATE_VALUES = ["pending", "processing", "delivered", "failed"] as const
-
-export const DeliveryStateSchema = Schema.Literals(DELIVERY_STATE_VALUES)
+export { DeliveryStateSchema } from "./model.ts"
 
 export const NOTIFICATION_PAYLOAD_VERSION = 1
 
@@ -43,6 +42,27 @@ export type EnqueueInput = {
   readonly actions: readonly AlertAction[]
 }
 
+export type DeliveryRecord = {
+  readonly id: string
+  readonly ruleId: AlertRuleId
+  readonly ruleName: string
+  readonly hitId: string
+  readonly projectId: ProjectId
+  readonly issueId: IssueId
+  readonly target: AlertAction
+  readonly state: DeliveryState
+  readonly attempts: number
+  readonly lastError: Option.Option<string>
+  readonly availableAt: number
+  readonly createdAt: number
+  readonly deliveredAt: Option.Option<number>
+}
+
+export type DeliveryQuery = {
+  readonly state: Option.Option<DeliveryState>
+  readonly limit: number
+}
+
 export type Delivery = {
   readonly id: string
   readonly token: string
@@ -61,6 +81,14 @@ export class NotificationOutbox extends Context.Service<
   NotificationOutbox,
   {
     readonly claim: (leaseSeconds: number) => Effect.Effect<Option.Option<Delivery>, AlertError>
+    readonly deliveries: (
+      projectId: ProjectId,
+      query: DeliveryQuery,
+    ) => Effect.Effect<readonly DeliveryRecord[], AlertError, Db>
+    readonly retry: (
+      projectId: ProjectId,
+      deliveryId: string,
+    ) => Effect.Effect<Option.Option<DeliveryRecord>, AlertError, Db>
     readonly complete: (delivery: Delivery) => Effect.Effect<void, AlertError, Db>
     readonly fail: (delivery: Delivery, options: FailOptions) => Effect.Effect<void, AlertError>
   }

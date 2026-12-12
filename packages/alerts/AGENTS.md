@@ -15,3 +15,5 @@
 通知体在入队时定型（`NOTIFICATION_PAYLOAD_VERSION`），投递重试不重新渲染；改载荷形状要加版本而不是改旧字段。`(hit_id, action_index)` 唯一，重复求值不会重复入队。
 
 退避、重试上限与终态判定属于投递策略，留在 worker；这里只提供 claim/complete/fail。
+
+手动重试只认 `failed`，把 `attempts` 归零后重新排队：人做决定就该重新给一份完整预算，而不是沿用自动重试的剩余次数。`pending` / `processing` 不重排，避免和正在跑的租约抢同一行。

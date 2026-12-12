@@ -3,17 +3,21 @@ import {
   type CreateAlertRuleArgs,
   type DeleteAlertRuleArgs,
   type ListAlertHitsArgs,
+  type ListAlertDeliveriesArgs,
   type ListAlertRulesArgs,
+  type RetryAlertDeliveryArgs,
   type UpdateAlertRuleArgs,
   type AlertRuleView,
 } from "@watchpost/contract"
-import { AlertStore, type AlertError, type AlertRule } from "@watchpost/alerts"
+import { AlertStore, NotificationOutbox, type AlertError, type AlertRule } from "@watchpost/alerts"
 import { NotFoundError, UnavailableError } from "@watchpost/model"
 import { Effect, Option } from "effect"
 import { handed } from "../handlers.ts"
 import { requireScope } from "../scopes.ts"
 
 const RECENT_HITS_LIMIT = 20
+
+const RECENT_DELIVERIES_LIMIT = 20
 
 const storeFailure = <A, R>(effect: Effect.Effect<A, AlertError, R>) =>
   effect.pipe(
@@ -113,5 +117,31 @@ export const listAlertHits = handed(
     const projectId = yield* CurrentProject
     const hits = yield* storeFailure(store.recentHits(projectId, query.limit ?? RECENT_HITS_LIMIT))
     return { hits }
+  }),
+)
+
+export const listAlertDeliveries = handed(
+  Effect.fn("api.listAlertDeliveries")(function* ({ query }: ListAlertDeliveriesArgs) {
+    yield* requireScope("alert:read")
+    const outbox = yield* NotificationOutbox
+    const projectId = yield* CurrentProject
+    const deliveries = yield* storeFailure(
+      outbox.deliveries(projectId, {
+        state: Option.fromUndefinedOr(query.state),
+        limit: query.limit ?? RECENT_DELIVERIES_LIMIT,
+      }),
+    )
+    return { deliveries }
+  }),
+)
+
+export const retryAlertDelivery = handed(
+  Effect.fn("api.retryAlertDelivery")(function* ({ params }: RetryAlertDeliveryArgs) {
+    yield* requireScope("alert:write")
+    const outbox = yield* NotificationOutbox
+    const projectId = yield* CurrentProject
+    const retried = yield* storeFailure(outbox.retry(projectId, params.deliveryId))
+    if (Option.isNone(retried)) return yield* new NotFoundError()
+    return retried.value
   }),
 )

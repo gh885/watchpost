@@ -27,8 +27,11 @@ export type {
   AlertRuleView,
   CreateAlertRuleArgs,
   DeleteAlertRuleArgs,
+  DeliveryView,
+  ListAlertDeliveriesArgs,
   ListAlertHitsArgs,
   ListAlertRulesArgs,
+  RetryAlertDeliveryArgs,
   UpdateAlertRuleArgs,
 } from "./groups/alerts.ts"
 export { configGroup } from "./groups/config.ts"

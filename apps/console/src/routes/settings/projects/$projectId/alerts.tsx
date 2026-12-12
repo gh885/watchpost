@@ -39,6 +39,7 @@ import { PageHeader } from "#/layout/PageHeader.tsx"
 import { QueryState } from "#/shared/query/QueryState.tsx"
 import { formatTime } from "#/shared/lib/time.ts"
 import { pageTitle } from "#/shared/lib/route.ts"
+import { AlertDeliveriesCard } from "#/domains/alerts/AlertDeliveriesCard.tsx"
 import {
   useAlertHits,
   useAlertRules,
@@ -194,9 +195,11 @@ function ProjectAlertsRoute() {
                     <span className="text-xs text-muted-foreground">
                       {conditionSummary(t, rule)}
                       {" · "}
-                      {t("alerts.rules.throttleSummary", {
-                        value: throttleLabel(t, rule.throttleSeconds),
-                      })}
+                      {rule.throttleSeconds === 0
+                        ? t("alerts.throttle.none")
+                        : t("alerts.rules.throttleSummary", {
+                            value: throttleLabel(t, rule.throttleSeconds),
+                          })}
                       {" · "}
                       {rule.actions.length === 0
                         ? t("alerts.rules.actionsNone")
@@ -303,6 +306,7 @@ function ProjectAlertsRoute() {
             </table>
           )}
         </SettingsCard>
+        <AlertDeliveriesCard projectId={projectId} canAdmin={canAdmin} />
       </SettingsPage>
 
       <RuleDialog
