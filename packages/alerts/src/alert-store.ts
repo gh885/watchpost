@@ -4,28 +4,23 @@ import type { Db } from "@watchpost/postgres"
 import { ProjectIdSchema, type ProjectId } from "@watchpost/projects/model"
 import type { IssueId } from "@watchpost/issues/model"
 import { Context, Schema, type Effect, type Option } from "effect"
+import {
+  AlertActionSchema,
+  AlertConditionSchema,
+  AlertRuleIdSchema,
+  type AlertAction,
+  type AlertCondition,
+  type AlertRuleId,
+} from "./model.ts"
 
-export const AlertRuleIdSchema = Schema.String.check(Schema.isUUID()).pipe(
-  Schema.brand("AlertRuleId"),
-)
-
-export type AlertRuleId = typeof AlertRuleIdSchema.Type
-
-const positive = Schema.Int.check(Schema.isGreaterThan(0))
-
-export const ALERT_CONDITION_VALUES = ["new_issue", "regression", "event_frequency"] as const
-
-export const AlertConditionSchema = Schema.Union([
-  Schema.Struct({ type: Schema.Literal("new_issue") }),
-  Schema.Struct({ type: Schema.Literal("regression") }),
-  Schema.Struct({
-    type: Schema.Literal("event_frequency"),
-    threshold: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
-    window_seconds: positive,
-  }),
-])
-
-export type AlertCondition = typeof AlertConditionSchema.Type
+export class AlertError extends Schema.TaggedError<AlertError, { readonly brand: unique symbol }>()(
+  "AlertError",
+  {
+    ...FAILURE_FIELDS,
+    code: failureCodeSchema(["Unavailable", "Corrupt", "LeaseLost"]),
+    cause: Schema.Defect(),
+  },
+) {}
 
 export const AlertRuleSchema = Schema.Struct({
   id: AlertRuleIdSchema,
@@ -34,6 +29,7 @@ export const AlertRuleSchema = Schema.Struct({
   condition: AlertConditionSchema,
   throttle_seconds: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
   enabled: Schema.Boolean,
+  actions: Schema.Array(AlertActionSchema),
   created_at: Schema.Finite,
 })
 
@@ -45,6 +41,7 @@ export type CreateRuleInput = {
   readonly condition: AlertCondition
   readonly throttleSeconds: number
   readonly enabled: boolean
+  readonly actions: readonly AlertAction[]
 }
 
 export type Occurrence = {
@@ -55,6 +52,8 @@ export type Occurrence = {
 
 export type HitInput = {
   readonly ruleId: AlertRuleId
+  readonly ruleName: string
+  readonly actions: readonly AlertAction[]
   readonly projectId: ProjectId
   readonly issueId: IssueId
   readonly eventId: typeof EventIdSchema.Type
@@ -62,15 +61,6 @@ export type HitInput = {
   readonly observed: number
   readonly firedAt: number
 }
-
-export class AlertError extends Schema.TaggedError<AlertError, { readonly brand: unique symbol }>()(
-  "AlertError",
-  {
-    ...FAILURE_FIELDS,
-    code: failureCodeSchema(["Unavailable", "Corrupt"]),
-    cause: Schema.Defect(),
-  },
-) {}
 
 /** @effect-expect-leaking Db */
 export class AlertStore extends Context.Service<

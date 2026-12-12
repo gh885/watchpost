@@ -59,6 +59,8 @@ export const alertConsumer = (options: { readonly pollMilliseconds: number }) =>
             yield* database.transaction(
               alerts.record({
                 ruleId: rule.id,
+                ruleName: rule.name,
+                actions: rule.actions,
                 projectId: entry.projectId,
                 issueId: occurrence.value.issueId,
                 eventId: occurrence.value.eventId,

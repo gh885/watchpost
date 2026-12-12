@@ -101,4 +101,10 @@ Issue 的 last_seen 会变化，跨页查询不提供快照保证。
 
 `(rule_id, event_id)` 唯一，一个事实对一条规则只记一次命中；重复求值不会重复记账。
 
-尚未实现：通知渠道与投递 outbox、environment 过滤、用户数阈值、规则编辑的 API 与控制台。命中目前只能通过数据库与 `apps/ops` 的 `alert-rule create|list` 观察。
+命中与投递在同一事务里：写入 `alert_hits` 后按规则的动作逐条写 `notification_outbox`，不在这里发外部请求。投递由 worker 的另一个消费者领取，租约与失败语义照抄 ingest 的 inbox：租约到期可重领，重试间隔按 `2^attempts` 退避并有上限，次数耗尽记为 failed 并保留 `last_error`。
+
+通知体在写 outbox 时渲染好，重试不重新查库；同一命中同一动作只入队一次（`(hit_id, action_index)` 唯一）。投递带 `x-watchpost-delivery` 头作为投递 id，接收方据此去重。不签名：与 Sentry 的 issue alert webhook 一致，边界由接收方校验投递 id 与来源。
+
+webhook 地址不做网段限制，自托管部署需要自己限制出站；跨网段回调由部署方负责。
+
+尚未实现：邮件渠道、environment 过滤、用户数阈值、规则编辑与投递记录的 API 与控制台、失败投递的重试入口。

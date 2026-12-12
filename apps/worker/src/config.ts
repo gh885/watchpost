@@ -11,6 +11,9 @@ export const workerConfig = Effect.gen(function* () {
     pollMilliseconds: Config.schema(positive, "WORKER_POLL_MILLISECONDS").pipe(
       Config.withDefault(250),
     ),
+    deliveryMaxAttempts: Config.schema(positive, "WORKER_DELIVERY_MAX_ATTEMPTS").pipe(
+      Config.withDefault(5),
+    ),
     retryBackoffCapSeconds: Config.schema(positive, "WORKER_RETRY_BACKOFF_CAP_SECONDS").pipe(
       Config.withDefault(300),
     ),

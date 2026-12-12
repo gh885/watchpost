@@ -1,15 +1,17 @@
 import { ConfigProvider, Effect, Layer, References } from "effect"
 import { Digest } from "effect/crypto"
-import { NodeFileSystem, NodeRuntime } from "@effect/platform-node"
+import { NodeFileSystem, NodeHttpClient, NodeRuntime } from "@effect/platform-node"
 import { events as eventTable, postgres as eventStore } from "@watchpost/eventstore"
 import { postgres as ingest } from "@watchpost/inbox/postgres"
 import { postgres as issues } from "@watchpost/issues"
 import { postgres as actions } from "@watchpost/issues/postgres/actions"
+import { outbox } from "@watchpost/alerts"
 import { postgres as alerts } from "@watchpost/alerts/postgres"
 import { live as postgres } from "@watchpost/postgres"
 import { workerConfig } from "./config.ts"
 import { actionConsumer } from "./action_consumer.ts"
 import { alertConsumer } from "./alert_consumer.ts"
+import { deliveryConsumer } from "./delivery_consumer.ts"
 import { consumer } from "./consumer.ts"
 import { EventManager } from "./event_manager.ts"
 import { pruner } from "./pruner.ts"
@@ -20,10 +22,13 @@ const program = Effect.gen(function* () {
     consumer(config),
     actionConsumer(config),
     alertConsumer(config),
+    deliveryConsumer(config),
     pruner(config.eventRetentionDays, config.inboxRetentionDays),
   ).pipe(
     Layer.provide(EventManager.layer),
     Layer.provide(Digest.layerWebCrypto),
+    Layer.provide(outbox),
+    Layer.provide(NodeHttpClient.layerFetch),
     Layer.provide([eventStore, issues(eventTable), actions, alerts, ingest]),
     Layer.provide(postgres({ url: config.databaseUrl })),
   )
