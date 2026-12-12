@@ -8,11 +8,13 @@ import {
   live as identity,
   membershipStore,
   tokenStore,
+  userTokenStore,
 } from "@watchpost/identity"
 import { postgres as issueStorePostgres } from "@watchpost/issues"
 import { live as postgres } from "@watchpost/postgres"
+import { keys as projectKeysStore } from "@watchpost/projects/postgres/keys"
 import { postgres as projects } from "@watchpost/projects/postgres"
-import { Digest } from "effect/crypto"
+import { Digest, SecureRandom } from "effect/crypto"
 import { apiRoutes } from "./api.ts"
 import { authProviders, eventRetention } from "./auth-providers.ts"
 import { authRoutes } from "./auth-routes.ts"
@@ -53,9 +55,12 @@ const program = Effect.gen(function* () {
       }),
     ),
     Layer.provide(tokenStore),
+    Layer.provide(userTokenStore),
     Layer.provide(membershipStore),
     Layer.provide(projects),
+    Layer.provide(projectKeysStore({ ingestUrl: config.ingestUrl })),
     Layer.provide(Digest.layerWebCrypto),
+    Layer.provide(SecureRandom.layerWebCrypto),
     Layer.provide(eventStorePostgres),
     Layer.provide(issueStorePostgres(eventTable)),
     Layer.provide(postgres({ url: config.databaseUrl })),

@@ -60,6 +60,8 @@ export {
 } from "./vocabulary.ts"
 export { Authorization, CurrentActor, CurrentProject, CurrentScopes } from "./authorization.ts"
 export { configGroup } from "./config.ts"
+export { tokensGroup } from "./tokens.ts"
+export type { CreateTokenArgs, RevokeTokenArgs } from "./tokens.ts"
 export { eventsGroup } from "./events.ts"
 export type { GetEventArgs, ListEventsArgs } from "./events.ts"
 export { healthGroup } from "./health.ts"
@@ -81,7 +83,17 @@ export type {
   TagValuesArgs,
   UpdateSavedViewArgs,
 } from "./issues.ts"
-export type { ListProjectsArgs, ProjectListItem } from "./projects.ts"
+export type {
+  CreateProjectArgs,
+  CreateProjectKeyArgs,
+  DeleteProjectArgs,
+  DeleteProjectKeyArgs,
+  ListProjectKeysArgs,
+  ListProjectsArgs,
+  ProjectListItem,
+  UpdateProjectArgs,
+  UpdateProjectKeyArgs,
+} from "./projects.ts"
 export { PAGE_LIMIT_MAX } from "./pagination.ts"
 export type { Problem } from "./problem.ts"
 export {

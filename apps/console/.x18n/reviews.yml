@@ -1,6 +1,8 @@
 # yaml-language-server: $schema=https://x18n.dev/schema/reviews.json
 x18n: 1
 sources:
+  common:actions.cancel:
+    en-US: ac7950f3a317e
   issues:detail.body.noEvent:
     en-US: 18a9f5e7fc5a6b
   issues:detail.body.noEventDescription:
@@ -373,3 +375,355 @@ sources:
     en-US: 578805382d6b9
   issues:views.saveError:
     en-US: 588dc80b9bb07
+  nav:actions.backToApp:
+    en-US: 4ab4ac6caa835
+  nav:settings.projects:
+    en-US: dae57a5308a20
+  nav:settings.tokens:
+    en-US: 7ec0bed77db34
+  settings:account.details:
+    en-US: 29ac222d424a3
+  settings:account.emails:
+    en-US: 1266466865fcd2
+  settings:account.identities:
+    en-US: 98877aa12067f
+  settings:account.notifications:
+    en-US: 170d1246ae2580
+  settings:account.oauthApplications:
+    en-US: d89759cce6530
+  settings:account.security:
+    en-US: 1b241a19db9fa8
+  settings:account.subscriptions:
+    en-US: 1391ddbd9021b2
+  settings:account.tokens:
+    en-US: 7ec0bed77db34
+  settings:groups.billing:
+    en-US: 4b9beb4f2c72f
+  settings:groups.developer:
+    en-US: 187b3d1d45790f
+  settings:groups.integrations:
+    en-US: 1252cfb5669e46
+  settings:groups.processing:
+    en-US: 12a7c2acd9b98d
+  settings:groups.sdk:
+    en-US: 74e1313b0a9ee
+  settings:groups.seer:
+    en-US: 1e47cda032edb9
+  settings:keys.configure:
+    en-US: 1edbba4757761a
+  settings:keys.configureDescription:
+    en-US: 14ebcddf4c06dc
+  settings:keys.copied:
+    en-US: 28d2078d6ced
+  settings:keys.copyFailed:
+    en-US: 549d2cc947ac5
+  settings:keys.createFailed:
+    en-US: 8a62448b9a383
+  settings:keys.created:
+    en-US: 1119b9af3a391e
+  settings:keys.delete:
+    en-US: f3e8d32cae6d9
+  settings:keys.deleteDescription:
+    en-US: 1ed7f6145a513a
+  settings:keys.deleteTitle:
+    en-US: 3d711a6745dd
+  settings:keys.deleted:
+    en-US: 15d69a6dfc120d
+  settings:keys.description:
+    en-US: 6f1dcba6d8bb2
+  settings:keys.disable:
+    en-US: ff9115601b243
+  settings:keys.disabled:
+    en-US: ff9115601b243
+  settings:keys.dsn.copy:
+    en-US: 162935b88133e7
+  settings:keys.dsn.description:
+    en-US: 1a7f4d0575d3f5
+  settings:keys.dsn.label:
+    en-US: 1e6ee9968d08e3
+  settings:keys.empty:
+    en-US: 10fb67d159f033
+  settings:keys.emptyDescription:
+    en-US: 723ba5d4285ea
+  settings:keys.enable:
+    en-US: 1bc19e0095cfe7
+  settings:keys.enabledDescription:
+    en-US: 196d3fe74d8579
+  settings:keys.enabledLabel:
+    en-US: 1bc19e0095cfe7
+  settings:keys.generate:
+    en-US: 767d47fddf0d2
+  settings:keys.name.label:
+    en-US: 2513958b917e4
+  settings:keys.publicKey:
+    en-US: 2f3c6bd7738c4
+  settings:keys.saveFailed:
+    en-US: 3c4249484efb1
+  settings:keys.saved:
+    en-US: 1dceafcc250402
+  settings:keys.title:
+    en-US: 8e0350f3da015
+  settings:keys.unnamed:
+    en-US: b21866c101887
+  settings:keys.updateFailed:
+    en-US: 1ad8a3e43c7085
+  settings:keys.updated:
+    en-US: 12ee996de1da31
+  settings:organization.advancedSeer:
+    en-US: 607175d5f009d
+  settings:organization.auditLog:
+    en-US: 20c6b1f237fd9
+  settings:organization.auth:
+    en-US: 1c73f0e68e1489
+  settings:organization.autofix:
+    en-US: 136cb4b779ef80
+  settings:organization.connectors:
+    en-US: bcb28c76bddae
+  settings:organization.customIntegrations:
+    en-US: 1882f487f224ef
+  settings:organization.dataForwarding:
+    en-US: 185dc2e6aec93c
+  settings:organization.featureFlags:
+    en-US: e8b39f07bf0ab
+  settings:organization.general:
+    en-US: ce995bd2d97cc
+  settings:organization.integrations:
+    en-US: 1252cfb5669e46
+  settings:organization.mcp:
+    en-US: 1e0bae935b9bef
+  settings:organization.members:
+    en-US: 6f6e8907d30a5
+  settings:organization.organizationTokens:
+    en-US: 178a5d0583d809
+  settings:organization.projects:
+    en-US: dae57a5308a20
+  settings:organization.relay:
+    en-US: 16e48b018ff97f
+  settings:organization.repositories:
+    en-US: d6bba82f73913
+  settings:organization.securityAndPrivacy:
+    en-US: 1baf8774180e15
+  settings:organization.serviceAccounts:
+    en-US: 395790336a71
+  settings:organization.stats:
+    en-US: 1597932715dbaf
+  settings:organization.subscription:
+    en-US: 1391ddbd9021b2
+  settings:organization.teams:
+    en-US: 11967a5db0f5e
+  settings:placeholder.description:
+    en-US: 1cadae187c5566
+  settings:placeholder.hint:
+    en-US: 2d19ff1454ccb
+  settings:project.alerts:
+    en-US: 1c9115eeb7687e
+  settings:project.debugSymbols:
+    en-US: 1f23ae161a45ad
+  settings:project.details.failed:
+    en-US: 18fab80668832f
+  settings:project.details.id.description:
+    en-US: 12b9a283204034
+  settings:project.details.id.label:
+    en-US: c8934cdf5a8db
+  settings:project.details.platform.description:
+    en-US: 16e12d06154b40
+  settings:project.details.platform.label:
+    en-US: 1633ab494aebd7
+  settings:project.details.saved:
+    en-US: d5ae08a2376a5
+  settings:project.details.slug.description:
+    en-US: 16e1d4472d0c80
+  settings:project.details.slug.label:
+    en-US: a5c74a9f25e99
+  settings:project.details.title:
+    en-US: 1169bcf117cc7b
+  settings:project.environments:
+    en-US: 4269e5ad60a77
+  settings:project.filters:
+    en-US: 9f490b66edaf9
+  settings:project.general:
+    en-US: ce995bd2d97cc
+  settings:project.general.title:
+    en-US: ce995bd2d97cc
+  settings:project.issueGrouping:
+    en-US: 1723e3e0b756e1
+  settings:project.loaderScript:
+    en-US: daa5b62fb1783
+  settings:project.ownership:
+    en-US: 1ceb6f3210da7a
+  settings:project.releases:
+    en-US: 7b031374ce14f
+  settings:project.remove.action:
+    en-US: ee3260ca0cfbd
+  settings:project.remove.confirmDescription:
+    en-US: 189e46878b60ca
+  settings:project.remove.confirmTitle:
+    en-US: 1a8c6148e96a8
+  settings:project.remove.description:
+    en-US: 7aabf9e1631f7
+  settings:project.remove.failed:
+    en-US: 1a719d40418f2
+  settings:project.remove.label:
+    en-US: ef5af458026fb
+  settings:project.remove.title:
+    en-US: ee3260ca0cfbd
+  settings:project.securityAndPrivacy:
+    en-US: 1baf8774180e15
+  settings:project.securityHeaders:
+    en-US: 1d42a731e40aff
+  settings:project.sourceMaps:
+    en-US: dc3fd13ba2a3e
+  settings:project.tags:
+    en-US: cd2cb0f99f5a3
+  settings:project.teams:
+    en-US: "80272182e28"
+  settings:project.teams.add:
+    en-US: 1b9b4f2b4d2d86
+  settings:project.teams.allAssigned:
+    en-US: 1dca62ed6f0d3
+  settings:project.teams.column:
+    en-US: 11967a5db0f5e
+  settings:project.teams.empty:
+    en-US: 1a050e2b11bd71
+  settings:project.teams.failed:
+    en-US: 1fb189bcf8ea38
+  settings:project.teams.intro:
+    en-US: 15925ab5e68e64
+  settings:project.teams.pageTitle:
+    en-US: 9da8cba18b14f
+  settings:project.teams.remove:
+    en-US: 17804617273af8
+  settings:project.teams.saved:
+    en-US: 15ffcb6911b789
+  settings:project.teams.title:
+    en-US: 11967a5db0f5e
+  settings:project.toolbar:
+    en-US: cdcd17dee6b49
+  settings:project.userFeedback:
+    en-US: f329abad60f8a
+  settings:projects.create:
+    en-US: 12704475cd2569
+  settings:projects.empty:
+    en-US: 172bc5e7d5b0d2
+  settings:projects.emptyDescription:
+    en-US: 3f72d0cb9ecd5
+  settings:projects.new.description:
+    en-US: 1da421b59a8b0b
+  settings:projects.new.failed:
+    en-US: 11fe67e04ab2da
+  settings:projects.new.platform.description:
+    en-US: ef825bed5a2a
+  settings:projects.new.platform.label:
+    en-US: 1633ab494aebd7
+  settings:projects.new.platform.placeholder:
+    en-US: 2a7f68683cc53
+  settings:projects.new.slug.description:
+    en-US: f2f96e3458f22
+  settings:projects.new.slug.invalid:
+    en-US: eddde09ecda92
+  settings:projects.new.slug.label:
+    en-US: a5c74a9f25e99
+  settings:projects.new.slug.placeholder:
+    en-US: 1344e69f733758
+  settings:projects.new.submit:
+    en-US: 1d30c0714510fc
+  settings:projects.new.teams.description:
+    en-US: 9e4cc07ab3b75
+  settings:projects.new.teams.empty:
+    en-US: 173b2e32b831c8
+  settings:projects.new.teams.label:
+    en-US: 11967a5db0f5e
+  settings:projects.new.title:
+    en-US: 12704475cd2569
+  settings:projects.search:
+    en-US: 6f012f9a71f5d
+  settings:projects.title:
+    en-US: dae57a5308a20
+  settings:scopes.account:
+    en-US: 16a323e877dd67
+  settings:scopes.organization:
+    en-US: 13ecb6b9a5dce3
+  settings:scopes.project:
+    en-US: dae57a5308a20
+  settings:tokens.api:
+    en-US: 11bc0d233c2ae
+  settings:tokens.columns.created:
+    en-US: 3cd1958e8c5dc
+  settings:tokens.columns.expires:
+    en-US: 17e2a4be222b61
+  settings:tokens.columns.name:
+    en-US: 1a5e77cd605f7a
+  settings:tokens.columns.scopes:
+    en-US: 78e4449ce03ad
+  settings:tokens.copied:
+    en-US: 10459f2cf4a6db
+  settings:tokens.copyFailed:
+    en-US: 549d2cc947ac5
+  settings:tokens.create:
+    en-US: 1b3c6fa4d0fa2a
+  settings:tokens.createDescription:
+    en-US: 9d7f393777781
+  settings:tokens.createFailed:
+    en-US: 1d18086afb450e
+  settings:tokens.description:
+    en-US: f023b0d9c4e57
+  settings:tokens.empty:
+    en-US: e98e408cc7c98
+  settings:tokens.emptyDescription:
+    en-US: 6cac09f66fa92
+  settings:tokens.expiry.label:
+    en-US: 1b6dddc49eee2f
+  settings:tokens.expiry.placeholder:
+    en-US: 11575c776571f4
+  settings:tokens.issued.confirm:
+    en-US: 2d765b35d55ba
+  settings:tokens.issued.copy:
+    en-US: 20af72db6a088
+  settings:tokens.issued.title:
+    en-US: 16ce04df250734
+  settings:tokens.issued.warning:
+    en-US: 11f4b6474693a8
+  settings:tokens.name.label:
+    en-US: 2513958b917e4
+  settings:tokens.name.placeholder:
+    en-US: 19d3153fbefa9a
+  settings:tokens.never:
+    en-US: 2750b65304233
+  settings:tokens.permissions.event:
+    en-US: b699b048796c2
+  settings:tokens.permissions.label:
+    en-US: 99eb084a7c66e
+  settings:tokens.permissions.member:
+    en-US: 6f6e8907d30a5
+  settings:tokens.permissions.none:
+    en-US: f5836d7a539ba
+  settings:tokens.permissions.organization:
+    en-US: 13ecb6b9a5dce3
+  settings:tokens.permissions.project:
+    en-US: dae57a5308a20
+  settings:tokens.permissions.read:
+    en-US: ed08d57709016
+  settings:tokens.permissions.team:
+    en-US: 11967a5db0f5e
+  settings:tokens.permissions.write:
+    en-US: 5379b10f20979
+  settings:tokens.previewEmpty:
+    en-US: df89c52a9287e
+  settings:tokens.projects.description:
+    en-US: 17f33c37a19ef3
+  settings:tokens.projects.label:
+    en-US: bdab8c3d7429b
+  settings:tokens.revoke:
+    en-US: 199e6d7919b3ad
+  settings:tokens.revokeDescription:
+    en-US: 1375ebebf9b92a
+  settings:tokens.revokeFailed:
+    en-US: 127136a9a9b2f6
+  settings:tokens.revokeTitle:
+    en-US: 11c0b501ab1895
+  settings:tokens.revoked:
+    en-US: 1094cec3dade5c
+  settings:tokens.title:
+    en-US: 7ec0bed77db34
+  settings:tokens.unnamed:
+    en-US: b21866c101887

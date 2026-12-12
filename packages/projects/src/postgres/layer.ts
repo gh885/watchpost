@@ -1,6 +1,7 @@
-import { Db } from "@watchpost/postgres"
+import { Database, Db } from "@watchpost/postgres"
 import { and, eq, sql } from "drizzle-orm"
-import { Effect, Layer, Schema } from "effect"
+import { Effect, Layer, Option, Schema } from "effect"
+import { SecureRandom } from "effect/crypto"
 import {
   ProjectConfigSchema,
   ProjectDescriptorSchema,
@@ -14,10 +15,19 @@ const unavailable = (cause: unknown) => new ProjectError({ code: "Unavailable", 
 const corrupt = (cause: unknown) => new ProjectError({ code: "Corrupt", cause })
 const denied = () => new ProjectError({ code: "Denied", cause: undefined })
 const missing = () => new ProjectError({ code: "NotFound", cause: undefined })
+const invalid = (reason: string) => new ProjectError({ code: "Invalid", cause: new Error(reason) })
 
 const teamIdsSelection = sql<
   string[]
 >`coalesce(array_agg(${projectTeams.teamId} order by ${projectTeams.teamId}) filter (where ${projectTeams.teamId} is not null), '{}')`
+
+const summarySelection = {
+  projectId: projects.id,
+  organizationId: projects.organizationId,
+  slug: projects.slug,
+  platform: projects.platform,
+  teamIds: teamIdsSelection,
+}
 
 const listSelection = {
   projectId: projects.id,
@@ -27,10 +37,29 @@ const listSelection = {
   teamIds: teamIdsSelection,
 }
 
+const decodeSummaries = Schema.decodeEffect(Schema.Array(ProjectSummarySchema))
+
 export const postgres = Layer.effect(
   ProjectStore,
   Effect.gen(function* () {
     const db = yield* Db
+    const database = yield* Database
+    const random = yield* SecureRandom.SecureRandom
+
+    const summaryOf = Effect.fn("ProjectStore.summaryOf")(function* (projectId: string) {
+      const rows = yield* db
+        .select(summarySelection)
+        .from(projects)
+        .leftJoin(projectTeams, eq(projectTeams.projectId, projects.id))
+        .where(eq(projects.id, projectId))
+        .groupBy(projects.id)
+        .limit(1)
+        .pipe(Effect.mapError(unavailable))
+      const summaries = yield* decodeSummaries(rows).pipe(Effect.mapError(corrupt))
+      const summary = summaries[0]
+      if (summary === undefined) return yield* corrupt("项目读取为空")
+      return summary
+    })
 
     return ProjectStore.of({
       list: Effect.fn("ProjectStore.list")(function* (organizationId) {
@@ -42,9 +71,85 @@ export const postgres = Layer.effect(
           .groupBy(projects.id)
           .orderBy(projects.slug)
           .pipe(Effect.mapError(unavailable))
-        return yield* Schema.decodeEffect(Schema.Array(ProjectSummarySchema))(rows).pipe(
-          Effect.mapError(corrupt),
-        )
+        return yield* decodeSummaries(rows).pipe(Effect.mapError(corrupt))
+      }),
+      create: Effect.fn("ProjectStore.create")(function* (input) {
+        if (input.teamIds.length === 0) return yield* invalid("项目必须至少属于一个 team")
+        const projectId = (yield* random.uuidV4()).replaceAll("-", "")
+        const publicKey = (yield* random.uuidV4()).replaceAll("-", "")
+        yield* database
+          .transaction(
+            Effect.gen(function* () {
+              const tx = yield* Db
+              const inserted = yield* tx
+                .insert(projects)
+                .values({
+                  id: projectId,
+                  organizationId: input.organizationId,
+                  slug: input.slug,
+                  platform: Option.getOrNull(input.platform),
+                })
+                .onConflictDoNothing()
+                .returning({ id: projects.id })
+              if (inserted.length === 0) return yield* invalid(`项目 slug 已存在: ${input.slug}`)
+              yield* tx
+                .insert(projectTeams)
+                .values(input.teamIds.map((teamId) => ({ projectId, teamId })))
+              yield* tx.insert(projectKeys).values({ projectId, publicKey })
+              return true
+            }),
+          )
+          .pipe(
+            Effect.mapError((cause) =>
+              cause instanceof ProjectError ? cause : unavailable(cause),
+            ),
+          )
+        return yield* summaryOf(projectId)
+      }),
+      update: Effect.fn("ProjectStore.update")(function* (projectId, input) {
+        const found = yield* database
+          .transaction(
+            Effect.gen(function* () {
+              const tx = yield* Db
+              const existing = yield* tx
+                .select({ id: projects.id })
+                .from(projects)
+                .where(and(eq(projects.id, projectId), eq(projects.enabled, true)))
+                .limit(1)
+              if (existing.length === 0) return false
+              if (Option.isSome(input.slug)) {
+                yield* tx
+                  .update(projects)
+                  .set({ slug: input.slug.value })
+                  .where(eq(projects.id, projectId))
+              }
+              if (Option.isSome(input.platform)) {
+                yield* tx
+                  .update(projects)
+                  .set({ platform: input.platform.value })
+                  .where(eq(projects.id, projectId))
+              }
+              if (Option.isSome(input.teamIds)) {
+                yield* tx.delete(projectTeams).where(eq(projectTeams.projectId, projectId))
+                yield* tx
+                  .insert(projectTeams)
+                  .values(input.teamIds.value.map((teamId) => ({ projectId, teamId })))
+              }
+              return true
+            }),
+          )
+          .pipe(Effect.mapError(unavailable))
+        if (!found) return Option.none()
+        return Option.some(yield* summaryOf(projectId))
+      }),
+      remove: Effect.fn("ProjectStore.remove")(function* (projectId) {
+        const rows = yield* db
+          .update(projects)
+          .set({ enabled: false })
+          .where(and(eq(projects.id, projectId), eq(projects.enabled, true)))
+          .returning({ id: projects.id })
+          .pipe(Effect.mapError(unavailable))
+        return rows.length > 0
       }),
       authorize: Effect.fn("ProjectStore.authorize")(function* (projectId, key) {
         if (key === "") return yield* denied()

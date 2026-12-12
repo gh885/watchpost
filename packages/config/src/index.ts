@@ -23,6 +23,10 @@ export const eventRetentionDays = Config.schema(
   "EVENT_RETENTION_DAYS",
 ).pipe(Config.withDefault(30))
 
+export const ingestUrl = Config.String("INGEST_URL").pipe(
+  Config.withDefault("http://localhost:4400"),
+)
+
 export const authTrustedOrigins = Config.String("AUTH_TRUSTED_ORIGINS").pipe(
   Config.withDefault(""),
   Config.map((origins) => origins.split(",").filter((origin) => origin !== "")),

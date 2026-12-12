@@ -4,7 +4,7 @@ import { Effect, Layer, Option, Schema } from "effect"
 import { type TeamId, TeamIdSchema } from "@watchpost/projects/model"
 import { OrgRoleSchema } from "../identity.ts"
 import { MembershipError, MembershipStore } from "../membership.ts"
-import { organizationMembers, teamMembers } from "./schema.ts"
+import { organizationMembers, teamMembers, teams } from "./schema.ts"
 
 const unavailable = (cause: unknown) => new MembershipError({ code: "Unavailable", cause })
 
@@ -47,6 +47,18 @@ export const membershipStore = Layer.effect(
           rows.map((row) => row.teamId),
         ).pipe(Effect.mapError((cause) => new MembershipError({ code: "Corrupt", cause })))
         return new Set(memberTeams)
+      }),
+      organizationTeams: Effect.fn("MembershipStore.organizationTeams")(function* (organizationId) {
+        const rows = yield* db
+          .select({ teamId: teams.id })
+          .from(teams)
+          .where(eq(teams.organizationId, organizationId))
+          .pipe(Effect.mapError(unavailable))
+        return new Set(
+          yield* Schema.decodeEffect(Schema.Array(TeamIdSchema))(
+            rows.map((row) => row.teamId),
+          ).pipe(Effect.mapError((cause) => new MembershipError({ code: "Corrupt", cause }))),
+        )
       }),
     })
   }),

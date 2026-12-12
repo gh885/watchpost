@@ -7,7 +7,8 @@
     ".": "./src/index.ts",
     "./provider": "./src/provider.ts",
     "./postgres/schema": "./src/postgres/schema.ts",
-    "./scope": "./src/scope.ts"
+    "./scope": "./src/scope.ts",
+    "./user-token": "./src/user-token.ts"
   },
   "scripts": {
     "db:generate": "drizzle-kit generate"

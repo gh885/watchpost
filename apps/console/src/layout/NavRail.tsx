@@ -1,3 +1,4 @@
+import { IconArrow } from "@sentry/icons/arrow"
 import { IconEllipsis } from "@sentry/icons/ellipsis"
 import { IconBroadcast } from "@sentry/icons/broadcast"
 import { IconLightning } from "@sentry/icons/lightning"
@@ -26,8 +27,18 @@ import {
 
 import { authClient } from "#/auth/client.ts"
 import { useOrganizations } from "#/domains/organizations/queries.ts"
+import { useProjects } from "#/domains/projects/queries.ts"
 import { LocaleSwitcher } from "./LocaleSwitcher.tsx"
-import { resolveSection, sectionLabel, SECTIONS } from "./nav.ts"
+import {
+  resolveSection,
+  sectionLabel,
+  SECTIONS,
+  SETTINGS_SCOPES,
+  settingsProjectIdOf,
+  settingsScopeLabel,
+  settingsScopeOf,
+  type SettingsScope,
+} from "./nav.ts"
 
 const FALLBACK_INITIAL = "W"
 
@@ -36,7 +47,9 @@ export function NavRail({ inDrawer = false }: { readonly inDrawer?: boolean }) {
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   const section = resolveSection(pathname)
   const { isMobile, setOpenMobile } = useSidebar()
+  const navigate = useNavigate()
   const organizations = useOrganizations()
+  const projects = useProjects(undefined, { autoSelect: false })
   const { data: session } = authClient.useSession()
   const activeOrganization = organizations.data?.find(
     (item) => item.id === session?.session.activeOrganizationId,
@@ -48,60 +61,94 @@ export function NavRail({ inDrawer = false }: { readonly inDrawer?: boolean }) {
   return (
     <nav
       aria-label={t("aria.main")}
-      className="console-rail flex h-full flex-none flex-col items-center border-r bg-background"
+      className="console-rail flex h-full flex-none flex-col items-center"
     >
       <div className="console-rail-header flex w-full flex-none items-center justify-center border-b">
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            render={
-              <button
-                type="button"
-                className="console-brand flex size-8 items-center justify-center overflow-hidden border rounded-md font-medium cursor-pointer"
-                aria-label={t("actions.organization")}
-              />
-            }
-          >
-            {organizationName.slice(0, 1).toUpperCase()}
-          </DropdownMenuTrigger>
-          <DropdownMenuContent
-            side={isMobile ? "bottom" : "right"}
-            align="start"
-            className="console-navigation-menu"
-          >
-            <DropdownMenuGroup>
-              <DropdownMenuLabel>{organizationName}</DropdownMenuLabel>
-              <DropdownMenuItem render={<Link to="/settings" />}>
-                <IconSettings aria-hidden="true" />
-                {t("sections.settings")}
-              </DropdownMenuItem>
-            </DropdownMenuGroup>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </div>
-      <div className="flex w-full min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain p-1">
-        {SECTIONS.map((item) => (
-          <Link
-            key={item.id}
-            to={item.to}
-            aria-label={sectionLabel(t, item.id)}
-            data-active={item.id === section}
-            className="console-rail-link flex min-w-0 flex-none flex-col items-center gap-1 text-muted-foreground no-underline"
-            onClick={() => {
+        {section === "settings" ? (
+          <a
+            href="/issues"
+            aria-label={t("actions.backToApp")}
+            className="console-rail-back"
+            onClick={(event) => {
+              event.preventDefault()
               if (!inDrawer) setOpenMobile(false)
+              void navigate({ href: "/issues" })
             }}
           >
-            <span className="console-rail-icon flex w-8 h-8 items-center justify-center rounded-md">
-              <item.icon aria-hidden="true" />
-            </span>
-            <span className="console-rail-label max-w-full block font-medium leading-4">
-              {sectionLabel(t, item.id)}
-            </span>
-          </Link>
-        ))}
+            <IconArrow direction="left" aria-hidden="true" />
+          </a>
+        ) : (
+          <DropdownMenu>
+            <DropdownMenuTrigger
+              render={
+                <button
+                  type="button"
+                  className="console-brand flex size-8 items-center justify-center overflow-hidden border rounded-md font-medium cursor-pointer"
+                  aria-label={t("actions.organization")}
+                />
+              }
+            >
+              {organizationName.slice(0, 1).toUpperCase()}
+            </DropdownMenuTrigger>
+            <DropdownMenuContent
+              side={isMobile ? "bottom" : "right"}
+              align="start"
+              className="console-navigation-menu"
+            >
+              <DropdownMenuGroup>
+                <DropdownMenuLabel>{organizationName}</DropdownMenuLabel>
+                <DropdownMenuItem render={<Link to="/settings/organization/projects" />}>
+                  <IconSettings aria-hidden="true" />
+                  {t("sections.settings")}
+                </DropdownMenuItem>
+              </DropdownMenuGroup>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        )}
+      </div>
+      <div className="flex w-full min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain p-1">
+        {section === "settings"
+          ? settingsRailEntries(pathname, projects.projects[0]?.projectId).map((entry) => (
+              <a
+                key={entry.id}
+                href={entry.href}
+                aria-label={settingsScopeLabel(t, entry.id)}
+                aria-current={entry.id === settingsScopeOf(pathname) ? "page" : undefined}
+                data-active={entry.id === settingsScopeOf(pathname)}
+                className="console-rail-link flex min-w-0 flex-none flex-col items-center gap-1 text-muted-foreground no-underline"
+                onClick={settingsRailClick(navigate, entry.href, inDrawer, setOpenMobile)}
+              >
+                <span className="console-rail-icon flex w-8 h-8 items-center justify-center rounded-md">
+                  <entry.icon aria-hidden="true" />
+                </span>
+                <span className="console-rail-label max-w-full block font-medium leading-4">
+                  {settingsScopeLabel(t, entry.id)}
+                </span>
+              </a>
+            ))
+          : SECTIONS.map((item) => (
+              <Link
+                key={item.id}
+                to={item.to}
+                aria-label={sectionLabel(t, item.id)}
+                data-active={item.id === section}
+                className="console-rail-link flex min-w-0 flex-none flex-col items-center gap-1 text-muted-foreground no-underline"
+                onClick={() => {
+                  if (!inDrawer) setOpenMobile(false)
+                }}
+              >
+                <span className="console-rail-icon flex w-8 h-8 items-center justify-center rounded-md">
+                  <item.icon aria-hidden="true" />
+                </span>
+                <span className="console-rail-label max-w-full block font-medium leading-4">
+                  {sectionLabel(t, item.id)}
+                </span>
+              </Link>
+            ))}
       </div>
       {!inDrawer && (
         <div className="flex flex-none flex-col items-center gap-2 py-2 px-0">
-          <div className="console-rail-tools flex flex-col w-8 border rounded-md bg-background">
+          <div className="console-rail-tools flex flex-col w-8 border rounded-md">
             <NavigationTools />
           </div>
           <AccountMenu />
@@ -109,6 +156,43 @@ export function NavRail({ inDrawer = false }: { readonly inDrawer?: boolean }) {
       )}
     </nav>
   )
+}
+
+function settingsRailEntries(
+  pathname: string,
+  fallbackProjectId?: string,
+): readonly {
+  readonly id: SettingsScope
+  readonly icon: (typeof SETTINGS_SCOPES)[number]["icon"]
+  readonly href: string
+}[] {
+  const projectId = settingsProjectIdOf(pathname) ?? fallbackProjectId
+  return SETTINGS_SCOPES.map((scope) => ({
+    id: scope.id,
+    icon: scope.icon,
+    href: settingsScopeHref(scope.id, projectId),
+  }))
+}
+
+function settingsScopeHref(scope: SettingsScope, projectId: string | undefined): string {
+  if (scope === "organization") return "/settings/organization/projects"
+  if (scope === "account") return "/settings/account/api/auth-tokens"
+  return projectId === undefined
+    ? "/settings/organization/projects"
+    : `/settings/projects/${projectId}`
+}
+
+function settingsRailClick(
+  navigate: ReturnType<typeof useNavigate>,
+  href: string,
+  inDrawer: boolean,
+  setOpenMobile: (open: boolean) => void,
+) {
+  return (event: React.MouseEvent<HTMLAnchorElement>) => {
+    event.preventDefault()
+    if (!inDrawer) setOpenMobile(false)
+    void navigate({ href })
+  }
 }
 
 function NavigationTools({ mobile = false }: { readonly mobile?: boolean }) {
@@ -161,7 +245,7 @@ function NavigationTools({ mobile = false }: { readonly mobile?: boolean }) {
             {t("actions.help")}
           </DropdownMenuItem>
           <DropdownMenuItem
-            render={mobile ? undefined : <Link to="/settings" />}
+            render={mobile ? undefined : <Link to="/settings/organization/projects" />}
             onClick={mobile ? unavailable : undefined}
           >
             {mobile ? <IconBroadcast aria-hidden="true" /> : <IconSettings aria-hidden="true" />}
@@ -212,7 +296,7 @@ function AccountMenu() {
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <LocaleSwitcher />
-        <DropdownMenuItem render={<Link to="/settings" />}>
+        <DropdownMenuItem render={<Link to="/settings/organization/projects" />}>
           <IconSettings aria-hidden="true" />
           {t("sections.settings")}
         </DropdownMenuItem>

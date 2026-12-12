@@ -5,14 +5,20 @@ import { useNavigate } from "@tanstack/react-router"
 import { OrganizationIdSchema } from "@watchpost/contract"
 import { authClient } from "#/auth/client.ts"
 import { request } from "#/shared/api/client.ts"
-import { useOrganizations } from "#/domains/organizations/queries.ts"
+import { useActiveOrganization } from "#/domains/organizations/queries.ts"
+
+export const projectsQueryKey = (userId: string | undefined, organizationId: string | undefined) =>
+  ["projects", userId, organizationId] as const
 
 function projectsQueryOptions(
   organizationId: Option.Option<string>,
   userId: Option.Option<string>,
 ) {
   return queryOptions({
-    queryKey: ["projects", Option.getOrUndefined(userId), Option.getOrUndefined(organizationId)],
+    queryKey: projectsQueryKey(
+      Option.getOrUndefined(userId),
+      Option.getOrUndefined(organizationId),
+    ),
     enabled: Option.isSome(organizationId) && Option.isSome(userId),
     queryFn: ({ signal }) =>
       request(
@@ -29,14 +35,12 @@ function projectsQueryOptions(
   })
 }
 
-export function useProjects(projectId?: string) {
+export function useProjects(projectId?: string, options?: { readonly autoSelect?: boolean }) {
+  const autoSelect = options?.autoSelect ?? true
   const navigate = useNavigate({ from: "/" })
   const { data: session } = authClient.useSession()
-  const organizations = useOrganizations()
-  const organizationId =
-    organizations.data?.find(
-      (organization) => organization.id === session?.session.activeOrganizationId,
-    )?.id ?? organizations.data?.[0]?.id
+  const organizations = useActiveOrganization()
+  const organizationId = organizations.organizationId
   const query = useQuery({
     ...projectsQueryOptions(
       Option.fromUndefinedOr(organizationId),
@@ -48,19 +52,18 @@ export function useProjects(projectId?: string) {
   const project =
     projectId === undefined ? projects[0] : projects.find((item) => item.projectId === projectId)
   useEffect(() => {
-    if (projectId !== undefined || project === undefined) return
+    if (!autoSelect || projectId !== undefined || project === undefined) return
     void navigate({
       search: (previous) => ({ ...previous, projectId: project.projectId }),
       replace: true,
     })
-  }, [projectId, project, navigate])
+  }, [autoSelect, projectId, project, navigate])
   return {
     ...query,
     isPending: organizations.isPending || (organizationId !== undefined && query.isPending),
-    isError: organizations.isError || query.isError,
+    isError: organizations.error !== undefined || query.isError,
     error: organizations.error ?? query.error,
     refetch: async () => {
-      await organizations.refetch()
       if (organizationId !== undefined) await query.refetch()
     },
     projects,

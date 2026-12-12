@@ -1,0 +1,63 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "35a725ea-868d-4c96-88ef-f6387072704f",
+  "prevIds": ["e88ed360-0cbb-4765-baed-8289bb724146"],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "project_keys", "name"],
+      "writes": [
+        "s|col|public.project_keys.name",
+        "n|col|public.project_keys.name",
+        "e|col|public.project_keys.name"
+      ],
+      "reads": ["n|tbl|public.project_keys", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "project_keys", "created_at"],
+      "writes": [
+        "s|col|public.project_keys.created_at",
+        "n|col|public.project_keys.created_at",
+        "e|col|public.project_keys.created_at"
+      ],
+      "reads": ["n|tbl|public.project_keys", "n|sch|public"]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "project_keys",
+        "name": "name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "project_keys",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

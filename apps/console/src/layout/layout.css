@@ -10,6 +10,11 @@
 .console-rail {
   z-index: 20;
   width: var(--console-rail-width, 74px);
+  background: var(--scraps-background-primary);
+}
+
+.console-rail-tools {
+  background: var(--scraps-background-primary);
 }
 
 .console-rail-header {
@@ -32,8 +37,29 @@
   color: var(--color-on-vibrant-light);
 }
 
+.console-rail-back {
+  display: flex;
+  width: 32px;
+  height: 32px;
+  align-items: center;
+  justify-content: center;
+  border-radius: 6px;
+  color: var(--color-muted-foreground);
+}
+
+.console-rail-back:hover {
+  background: var(--color-hover);
+  color: var(--color-foreground);
+}
+
+.console-rail-back svg {
+  width: 16px;
+  height: 16px;
+}
+
 .console-rail-link {
   height: 61px;
+  border-radius: 2px;
   padding: var(--space-xs) var(--space-xs) var(--space-md);
 }
 
@@ -90,11 +116,17 @@
   font-size: 10px;
 }
 
-.console-secondary[data-slot="sidebar-container"] {
+.console-secondary[data-slot="sidebar-container"],
+.console-secondary [data-slot="sidebar-inner"] {
   position: relative;
   inset: auto;
   height: 100%;
+  background: var(--scraps-background-primary);
   transition: none;
+}
+
+.console-rail {
+  border-right: 1px solid var(--color-border);
 }
 
 .console-shell > [data-slot="sidebar"] {
@@ -308,4 +340,158 @@
 [data-slot="sheet-overlay"]:has(~ [data-slot="sheet-content"][data-presentation="navigation"]) {
   background: transparent;
   backdrop-filter: none;
+}
+
+.console-secondary[data-settings="true"] {
+  width: 200px;
+}
+
+.console-settings-sections {
+  min-height: 0;
+  flex: 1;
+  overflow-y: auto;
+  overscroll-behavior: contain;
+  padding: 8px 4px;
+}
+
+.console-settings-items {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.console-settings-item {
+  position: relative;
+  display: flex;
+  align-items: center;
+  height: 32px;
+  border-radius: 6px;
+  padding: 0 8px 0 36px;
+  color: var(--color-muted-foreground);
+  font-size: 14px;
+  line-height: 1.4;
+}
+
+.console-settings-item::after,
+.console-settings-group .console-navigation-group::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border: 1px solid transparent;
+  border-radius: inherit;
+  pointer-events: none;
+}
+
+.console-settings-item:hover {
+  background: var(--color-hover);
+  color: var(--color-foreground);
+}
+
+.console-settings-item:hover::after {
+  border-color: var(--color-border);
+}
+
+.console-settings-item:active {
+  background: var(--color-active);
+  color: var(--color-foreground);
+}
+
+.console-settings-item[aria-current="page"] {
+  background: var(--color-selected);
+  color: var(--color-foreground);
+}
+
+.console-settings-item[aria-current="page"]::after {
+  border-color: var(--color-border-accent-muted);
+}
+
+.console-settings-item[aria-current="page"]:hover {
+  background: var(--color-selected-hover);
+}
+
+.console-settings-divider {
+  margin: 8px 8px 8px 36px;
+  border-bottom: 1px solid var(--color-border-secondary);
+}
+
+.console-settings-group .console-navigation-group {
+  position: relative;
+  gap: 4px;
+  border-radius: 6px;
+  padding: 0 8px;
+  color: var(--color-foreground);
+  font-size: 14px;
+  font-weight: 500;
+  line-height: 1;
+}
+
+.console-settings-group .console-navigation-group:hover {
+  background: var(--color-hover);
+}
+
+.console-settings-group .console-navigation-group:hover::after {
+  border-color: var(--color-border);
+}
+
+.console-settings-group .console-navigation-group svg {
+  width: 16px;
+  height: 16px;
+}
+
+.console-settings-group .console-navigation-group > span {
+  padding-left: 28px;
+}
+
+.console-settings-group .console-navigation-group svg:first-child {
+  position: absolute;
+  left: 8px;
+  top: 50%;
+  translate: 0 -50%;
+  transition: rotate 150ms;
+}
+
+.console-settings-header {
+  display: flex;
+  min-width: 0;
+  flex: 1;
+  align-items: center;
+  gap: 8px;
+  font-size: 14px;
+  font-weight: 500;
+}
+
+.console-settings-header-avatar {
+  display: flex;
+  width: 20px;
+  height: 20px;
+  flex: none;
+  align-items: center;
+  justify-content: center;
+  overflow: hidden;
+  border-radius: 3px;
+  background: var(--color-surface-raised);
+  font-size: 11px;
+  font-weight: 600;
+  text-transform: uppercase;
+}
+
+.console-settings-header-avatar svg {
+  width: 20px;
+  height: 20px;
+}
+
+.console-settings-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 48.5%);
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+}
+
+.console-token-grid {
+  display: grid;
+  grid-template-columns:
+    minmax(0, 1.1fr) minmax(0, 1fr) minmax(0, 1.3fr)
+    minmax(0, 0.9fr) auto;
+  align-items: center;
 }

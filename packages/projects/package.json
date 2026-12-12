@@ -6,8 +6,10 @@
   "exports": {
     ".": "./src/index.ts",
     "./postgres": "./src/postgres/layer.ts",
+    "./postgres/keys": "./src/postgres/keys.ts",
     "./postgres/schema": "./src/postgres/schema.ts",
-    "./model": "./src/model.ts"
+    "./model": "./src/model.ts",
+    "./key": "./src/key.ts"
   },
   "scripts": {
     "db:generate": "drizzle-kit generate"

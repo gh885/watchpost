@@ -23,5 +23,8 @@ export class MembershipStore extends Context.Service<
       userId: string,
       teamIds: readonly TeamId[],
     ) => Effect.Effect<ReadonlySet<TeamId>, MembershipError>
+    readonly organizationTeams: (
+      organizationId: OrganizationId,
+    ) => Effect.Effect<ReadonlySet<TeamId>, MembershipError>
   }
 >()("watchpost/identity/MembershipStore") {}

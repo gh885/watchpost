@@ -13,7 +13,27 @@
 
 授权分两层：identity 只判会话与 token 有效性，资源可达性由 api 中间件判。会话与 Bearer 同一入口，token 优先；只有会话时 scope 由组织角色推导，用户 token 的 scope 与角色权限取交集，组织 token 直接用自己的只读 scope。
 
-项目访问按团队过滤：owner 与 manager 不受团队限制，其他角色必须有项目所属团队之一；billing 无 issue 权限。采集 key 只授权上报，不进入这套 scope。
+项目访问按团队过滤：owner 与 manager 不受团队限制，其他角色必须有项目所属团队之一；billing 无 issue 权限。采集 key 只授权上报，不进入这套 scope。组织的 `project` 语句决定 `project:read` 与 `project:write`，会话用户由角色推导，用户 token 与角色取交集。
+
+项目删除是软删（`enabled = false`），采集与 API 同时失效，事件、Issue 与 key 行留给后续清理；唯一索引只在启用行上生效，删除后可以用同一个 slug 重建。
+
+用户自助签发的 token 只认会话，Bearer 请求不能再签发或吊销 token；scope 可以随便申请，但每次请求都会与用户当前角色取交集，降权即时生效。挂项目的 token 在入口用团队过滤校验一次。
+
+采集 key 的 DSN 用部署配置 `INGEST_URL` 拼成 `scheme://public_key@host/project_id`，对应 Sentry 的公开 DSN。轮换靠「建新 key + 停用旧 key」，不提供原地换 key 的端点；停用最后一个 key 等同于停止上报，与 Sentry 一样不做保护。
+
+## 控制台设置
+
+设置沿用 Sentry 的两层侧边栏：主导航栏放范围（`组织` / `项目` / `账户`），二级导航栏放该范围的入口。路由形状对齐 Sentry，去掉 org slug 段，项目用不可变的 `projectId` 而不是可改的 slug：`/settings/organization/*`、`/settings/projects/:projectId/*`、`/settings/account/*`。
+
+每个范围只有一个 `$section` 占位路由，尚未实现的入口共用它渲染占位页，不逐个建空文件。导航分组、条目与文案集中在 `apps/console/src/layout/nav.ts`，新增入口先加进这份配置，路径才与侧边栏一致。
+
+页面版式照 Sentry：颜色分三档（页面 `background.secondary`，导航与面板 `background.primary`，分隔线 `border.primary`），面板圆角 6px、表头 12px 大写、行高 57px，顶部栏只放页面标题、主操作留在内容区首行。
+
+面板行是两列网格：左侧标签与说明，右侧控件从版心 48.5% 处开始，行高随控件走（36px 输入框对应 69px 行）。表单输入统一 36px 高、圆角 8px、底色 `rgba(5,0,20,0.2)`。
+
+已知偏差：项目列表没有 Sentry 的置顶星标，行内平台图标直接贴左；行右列 Sentry 是 24h 事件量迷你图，这里改为显示所属团队；搜索是本地过滤而非服务端查询；通用设置项用显式保存按钮，Sentry 是失焦即存（团队与开关这类单值改动仍是点完即存）。
+
+Client Keys 每个 key 一个面板，表头放配置 / 启停 / 删除，正文只有 DSN；Sentry 的 OpenTelemetry、Vercel、Heroku 分页与用量图没有对应能力，不做空壳。个人令牌用面板式表格，列是名称 / 创建时间 / 权限 / 到期；Sentry 还会显示脱敏后的令牌片段，我们只在签发时展示一次明文、不存前缀。新建项目页把平台做成下拉、团队做成复选，Sentry 是带搜索的平台下拉与单选团队。
 
 ## 事件处理
 
@@ -33,23 +53,17 @@
 
 `ingest_inbox` 的去重窗口就是它的保留期，不能长于事件保留期：更长时重复上报会被去重抛弃，正文无法回写。命中重复事件时 worker 仍会回写正文，索引行已被清理时则按新事件重新计数。
 
-<<<<<<< HEAD
 Issues 与归组身份（`group_hashes`）不依赖事件行，所以事件过期不影响归组和复发识别。`events.user_key` 是用户身份的写入投影，统计只查这一列，不回表正文。
 
-保留期是部署配置 `EVENT_RETENTION_DAYS`（默认 30 天），API 通过 `/api/config` 的 `eventRetentionStart` 把边界交给控制台：查询范围早于边界时提示统计不完整，而不是把截断后的数字当全集展示。项目级保留期、Issue 删除与过期事件直链的文案待补齐。
+保留期是部署配置 `EVENT_RETENTION_DAYS`（默认 30 天），API 通过 `/api/config` 的 `eventRetentionStart` 把边界交给控制台：查询范围早于边界时提示统计不完整，而不是把截断后的数字当全集展示。项目级保留期待补齐。
+
+删除 Issue 时先按 ingest 的锁顺序锁 `group_hashes` 与 Issue，分批删 `events` 索引行，再删 Issue，活动记录与归组指纹由外键级联删除。指纹一并删除意味着同一错误再次上报会新建 Issue；正文不立即删，由保留期清理回收。
 
 ## 回归
 
 Issue 的状态只有 `unresolved`、`resolved`、`ignored`。`resolved` 收到解决之后的事件时自动重开，写一条 `previous=resolved` 的活动记录，`actor_id` 为空表示自动。判定用事件时间而不是接收时间，并要求事件时间比解决时刻晚 5 秒以上：迟到事件不重开，只计数，避免入库顺序改变状态。
 
 Sentry 用 `GroupResolution` 与 `GroupCommitResolution` 记录“在哪个 release 解决”，只在更新 release 的事件上重开。我们没有 release 实体，暂时只要解决时间；接入 release 后按同一规则补上 release 条件。
-=======
-
-Issues 与归组身份（`group_hashes`）不依赖事件行，所以事件过期不影响归组和复发识别。`events.user_key` 是用户身份的写入投影，统计只查这一列，不回表正文。项目级保留期待补齐。
-
-删除 Issue 时先按 ingest 的锁顺序锁 `group_hashes` 与 Issue，分批删 `events` 索引行，再删 Issue，活动记录与归组指纹由外键级联删除。指纹一并删除意味着同一错误再次上报会新建 Issue；正文不立即删，由保留期清理回收。
-
-> > > > > > > 06c2172 (feat: 支持删除 Issue 并级联清理归组指纹)
 
 ## 查询与时间边界
 

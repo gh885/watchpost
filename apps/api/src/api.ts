@@ -21,7 +21,17 @@ import {
   setIssueStatus,
   updateSavedView,
 } from "./issues/handler.ts"
-import { listProjects } from "./projects/handler.ts"
+import {
+  createProject,
+  createProjectKey,
+  deleteProject,
+  deleteProjectKey,
+  listProjectKeys,
+  listProjects,
+  updateProject,
+  updateProjectKey,
+} from "./projects/handler.ts"
+import { createToken, listTokens, revokeToken } from "./tokens/handler.ts"
 
 const healthHandlers = HttpApiBuilder.group(api, "health", (handlers) =>
   handlers.handle("health", () => Effect.succeed({ ok: true })),
@@ -59,11 +69,33 @@ const issuesHandlers = HttpApiBuilder.group(api, "issues", (handlers) =>
 )
 
 const projectsHandlers = HttpApiBuilder.group(api, "projects", (handlers) =>
-  handlers.handle("listProjects", listProjects),
+  handlers
+    .handle("listProjects", listProjects)
+    .handle("createProject", createProject)
+    .handle("updateProject", updateProject)
+    .handle("deleteProject", deleteProject)
+    .handle("listProjectKeys", listProjectKeys)
+    .handle("createProjectKey", createProjectKey)
+    .handle("updateProjectKey", updateProjectKey)
+    .handle("deleteProjectKey", deleteProjectKey),
+)
+
+const tokensHandlers = HttpApiBuilder.group(api, "tokens", (handlers) =>
+  handlers
+    .handle("listTokens", listTokens)
+    .handle("createToken", createToken)
+    .handle("revokeToken", revokeToken),
 )
 
 export const apiRoutes = HttpApiBuilder.layer(api).pipe(
-  Layer.provide([healthHandlers, configHandlers, eventsHandlers, issuesHandlers, projectsHandlers]),
+  Layer.provide([
+    healthHandlers,
+    configHandlers,
+    eventsHandlers,
+    issuesHandlers,
+    projectsHandlers,
+    tokensHandlers,
+  ]),
   Layer.provide(HttpApiMiddleware.layerProblemDetails({ includeDetails: true })),
   Layer.provide(HttpApiSwagger.layer(api)),
 )

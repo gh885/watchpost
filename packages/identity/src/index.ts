@@ -15,6 +15,14 @@ export { tokenStore } from "./postgres/token.ts"
 export { MembershipError, MembershipStore } from "./membership.ts"
 export { membershipStore } from "./postgres/membership.ts"
 export { organizationTeamIds } from "./postgres/team.ts"
+export {
+  IssuedUserTokenSchema,
+  UserTokenError,
+  UserTokenSchema,
+  UserTokenStore,
+} from "./user-token.ts"
+export type { CreateUserTokenInput, IssuedUserToken, UserToken } from "./user-token.ts"
+export { userTokenStore } from "./postgres/user-token.ts"
 export { provisionIdentity } from "./provision.ts"
 export type { ProvisionedIdentity, ProvisionIdentityInput } from "./provision.ts"
 export { provisionToken, ProvisionTokenError } from "./token-provision.ts"

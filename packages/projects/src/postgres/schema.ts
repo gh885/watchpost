@@ -7,6 +7,7 @@ import {
   primaryKey,
   snakeCase,
   text,
+  timestamp,
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core"
@@ -23,7 +24,9 @@ export const projects = snakeCase.table(
     platform: text(),
   },
   (table) => [
-    uniqueIndex("projects_organization_slug_idx").on(table.organizationId, table.slug),
+    uniqueIndex("projects_organization_slug_idx")
+      .on(table.organizationId, table.slug)
+      .where(sql`${table.enabled}`),
     check("projects_config_revision_check", sql`${table.configRevision} > 0`),
   ],
 )
@@ -49,7 +52,9 @@ export const projectKeys = snakeCase.table(
     projectId: text()
       .notNull()
       .references(() => projects.id),
+    name: text(),
     enabled: boolean().notNull().default(true),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [index("project_keys_project_idx").on(table.projectId)],
 )

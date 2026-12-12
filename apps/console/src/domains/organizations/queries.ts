@@ -23,6 +23,22 @@ export function useOrganizations() {
   return useQuery(organizationsQueryOptions(Option.fromUndefinedOr(session?.user.id)))
 }
 
+export function useActiveOrganization() {
+  const { data: session } = authClient.useSession()
+  const organizations = useOrganizations()
+  const organizationId =
+    organizations.data?.find(
+      (organization) => organization.id === session?.session.activeOrganizationId,
+    )?.id ?? organizations.data?.[0]?.id
+  return {
+    userId: session?.user.id,
+    organizationId,
+    organizations: organizations.data ?? [],
+    isPending: organizations.isPending,
+    error: organizations.error ?? undefined,
+  }
+}
+
 export type OrganizationMember = {
   readonly id: string
   readonly name: string
@@ -52,6 +68,37 @@ function membersQueryOptions(userId: Option.Option<string>, organizationId: Opti
       }))
     },
   })
+}
+
+type OrganizationTeam = {
+  readonly id: string
+  readonly name: string
+}
+
+function teamsQueryOptions(userId: Option.Option<string>, organizationId: Option.Option<string>) {
+  return queryOptions({
+    queryKey: [
+      "organization-teams",
+      Option.getOrUndefined(userId),
+      Option.getOrUndefined(organizationId),
+    ],
+    enabled: Option.isSome(organizationId) && Option.isSome(userId),
+    queryFn: async ({ signal }): Promise<OrganizationTeam[]> => {
+      const result = await authClient.organization.listTeams({
+        query: { organizationId: Option.getOrElse(organizationId, () => "") },
+        fetchOptions: { signal },
+      })
+      if (result.error) {
+        throw requestFailed(result.error)
+      }
+      return result.data.map((team) => ({ id: team.id, name: team.name }))
+    },
+  })
+}
+
+export function useOrganizationTeams(organizationId: Option.Option<string>) {
+  const { data: session } = authClient.useSession()
+  return useQuery(teamsQueryOptions(Option.fromUndefinedOr(session?.user.id), organizationId))
 }
 
 export function useOrganizationMembers(organizationId: Option.Option<string>) {

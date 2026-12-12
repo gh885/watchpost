@@ -37,7 +37,7 @@
   --ease-enter: cubic-bezier(0.24, 1, 0.32, 1);
   --ease-exit: cubic-bezier(0.64, 0, 0.8, 0);
 
-  --color-background: var(--scraps-background-primary);
+  --color-background: var(--scraps-background-secondary);
   --color-surface: var(--scraps-background-secondary);
   --color-surface-raised: var(--scraps-background-tertiary);
   --color-overlay: var(--scraps-background-overlay);

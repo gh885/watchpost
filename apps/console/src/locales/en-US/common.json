@@ -1,4 +1,5 @@
 {
+  "actions.cancel": "Cancel",
   "actions.refresh": "Refresh",
   "actions.save": "Save",
   "filters.environment.all": "All environments",
