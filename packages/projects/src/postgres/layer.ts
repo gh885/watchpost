@@ -87,6 +87,7 @@ export const postgres = Layer.effect(
                   id: projectId,
                   organizationId: input.organizationId,
                   slug: input.slug,
+                  platform: Option.getOrNull(input.platform),
                 })
                 .onConflictDoNothing()
                 .returning({ id: projects.id })
@@ -120,6 +121,12 @@ export const postgres = Layer.effect(
                 yield* tx
                   .update(projects)
                   .set({ slug: input.slug.value })
+                  .where(eq(projects.id, projectId))
+              }
+              if (Option.isSome(input.platform)) {
+                yield* tx
+                  .update(projects)
+                  .set({ platform: input.platform.value })
                   .where(eq(projects.id, projectId))
               }
               if (Option.isSome(input.teamIds)) {

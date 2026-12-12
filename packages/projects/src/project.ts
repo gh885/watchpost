@@ -46,6 +46,7 @@ export const profileOf = (summary: ProjectSummary): ProjectProfile => {
 export const CreateProjectInputSchema = Schema.Struct({
   organizationId: OrganizationIdSchema,
   slug: SlugSchema,
+  platform: Schema.OptionFromNullOr(Schema.String),
   teamIds: Schema.Array(TeamIdSchema).check(Schema.isBetweenLength(1, 50)),
 })
 
@@ -53,6 +54,7 @@ export type CreateProjectInput = typeof CreateProjectInputSchema.Type
 
 export type UpdateProjectInput = {
   readonly slug: Option.Option<ProjectSlug>
+  readonly platform: Option.Option<string>
   readonly teamIds: Option.Option<readonly TeamId[]>
 }
 

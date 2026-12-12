@@ -29,7 +29,9 @@ const errors = [
 
 const ProjectListItemSchema = Schema.Struct({
   ...ProjectProfileSchema.fields,
+  teamIds: Schema.Array(TeamIdSchema),
   canWrite: Schema.Boolean,
+  canAdmin: Schema.Boolean,
 })
 
 export type ProjectListItem = typeof ProjectListItemSchema.Type
@@ -43,11 +45,13 @@ const listQuery = Schema.Struct({ organizationId: OrganizationIdSchema })
 const createPayload = Schema.Struct({
   organizationId: OrganizationIdSchema,
   slug: SlugSchema,
+  platform: Schema.optionalKey(Schema.String),
   teamIds,
 })
 
 const updatePayload = Schema.Struct({
   slug: Schema.optionalKey(SlugSchema),
+  platform: Schema.optionalKey(Schema.String),
   teamIds: Schema.optionalKey(teamIds),
 })
 

@@ -13,7 +13,7 @@ export function PageHeader({
   readonly actions?: ReactNode
 }) {
   return (
-    <header className="console-page-header flex min-w-0 flex-none items-center justify-between gap-4 border-b py-0 px-4 bg-surface">
+    <header className="console-page-header flex min-w-0 flex-none items-center justify-between gap-4 border-b py-0 px-4 bg-card">
       <div className="flex min-w-0 flex-1 items-center gap-1.5">
         {leading ?? (
           <>

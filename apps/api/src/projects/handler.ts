@@ -3,6 +3,7 @@ import {
   type CreateProjectArgs,
   type CreateProjectKeyArgs,
   CurrentProject,
+  CurrentScopes,
   type DeleteProjectArgs,
   type DeleteProjectKeyArgs,
   Forbidden,
@@ -20,17 +21,16 @@ import {
   ProjectKeyStore,
   ProjectStore,
   type ProjectSummary,
-  profileOf,
   type TeamId,
 } from "@watchpost/projects"
 import { Effect, Option } from "effect"
 import { HttpServerRequest } from "effect/http"
 import { requireScope } from "../scopes.ts"
 
-const projectView = (project: ProjectSummary, canWrite: boolean) => ({
-  ...profileOf(project),
-  canWrite,
-})
+const projectView = (
+  project: ProjectSummary,
+  permissions: { readonly canWrite: boolean; readonly canAdmin: boolean },
+) => ({ ...project, ...permissions })
 
 const headersOf = (request: HttpServerRequest.HttpServerRequest) => new Headers(request.headers)
 
@@ -84,14 +84,17 @@ export const listProjects = Effect.fn("api.listProjects")(function* ({ query }: 
     : yield* memberships
         .teams(session.value.userId, [...new Set(projects.flatMap((project) => project.teamIds))])
         .pipe(asProblems)
-  const canWrite = permissions.includes("write")
+  const permissionsOf = {
+    canWrite: permissions.includes("write"),
+    canAdmin: permits(role.value, "update"),
+  }
   return {
     projects: projects
       .filter(
         (project) =>
           memberTeams === undefined || project.teamIds.some((teamId) => memberTeams.has(teamId)),
       )
-      .map((project) => projectView(project, canWrite)),
+      .map((project) => projectView(project, permissionsOf)),
   }
 })
 
@@ -108,10 +111,11 @@ export const createProject = Effect.fn("api.createProject")(function* ({
     .create({
       organizationId: payload.organizationId,
       slug: payload.slug,
+      platform: Option.fromUndefinedOr(payload.platform),
       teamIds: payload.teamIds,
     })
     .pipe(asProblems)
-  return projectView(project, true)
+  return projectView(project, { canWrite: true, canAdmin: true })
 })
 
 export const updateProject = Effect.fn("api.updateProject")(function* ({
@@ -119,7 +123,11 @@ export const updateProject = Effect.fn("api.updateProject")(function* ({
   payload,
 }: UpdateProjectArgs) {
   yield* requireScope("project:write")
-  if (payload.slug === undefined && payload.teamIds === undefined) {
+  if (
+    payload.slug === undefined &&
+    payload.platform === undefined &&
+    payload.teamIds === undefined
+  ) {
     return yield* new InvalidRequest({ detail: "没有需要修改的字段" })
   }
   const store = yield* ProjectStore
@@ -133,11 +141,16 @@ export const updateProject = Effect.fn("api.updateProject")(function* ({
   const updated = yield* store
     .update(params.projectId, {
       slug: Option.fromUndefinedOr(payload.slug),
+      platform: Option.fromUndefinedOr(payload.platform),
       teamIds: Option.fromUndefinedOr(payload.teamIds),
     })
     .pipe(asProblems)
   if (Option.isNone(updated)) return yield* new NotFound({})
-  return projectView(updated.value, true)
+  const scopes = yield* CurrentScopes
+  return projectView(updated.value, {
+    canWrite: scopes.includes("event:write"),
+    canAdmin: true,
+  })
 })
 
 export const deleteProject = Effect.fn("api.deleteProject")(function* ({
