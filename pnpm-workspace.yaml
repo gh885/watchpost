@@ -24,7 +24,7 @@ permissions:
     skills: true
 
 catalog:
-  "@effect/platform-node": ^4.1.7
+  "@effect/platform-node": ^4.2.1
   "@faker-js/faker": ^10.6.0
   "@sentry/icons": ^0.1.0
   "@sentry/node": ^11.22.0
@@ -38,7 +38,7 @@ catalog:
   date-fns: ^4.4.0
   drizzle-kit: 1.0.0-rc.6
   drizzle-orm: 1.0.0-rc.6
-  effect: ^4.1.7
+  effect: ^4.2.1
   fallow: ^3.57.0
   i18next: ^27.2.12
   oxlint-plugin-react-doctor: ^0.9.23
