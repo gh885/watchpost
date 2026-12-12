@@ -155,9 +155,10 @@ export const setIssuePriority = Effect.fn("api.setIssuePriority")(function* ({
 }: SetIssuePriorityArgs) {
   yield* requireScope("event:write")
   const store = yield* IssueStore
+  const actorId = yield* CurrentActor
   return yield* store
-    .setPriority(yield* CurrentProject, params.issueId, payload.priority)
-    .pipe(asProblems)
+    .setPriority(yield* CurrentProject, params.issueId, payload.priority, actorId)
+    .pipe(storeTransaction)
 })
 
 export const setIssueAssignee = Effect.fn("api.setIssueAssignee")(function* ({
@@ -166,9 +167,15 @@ export const setIssueAssignee = Effect.fn("api.setIssueAssignee")(function* ({
 }: SetIssueAssigneeArgs) {
   yield* requireScope("event:write")
   const store = yield* IssueStore
+  const actorId = yield* CurrentActor
   return yield* store
-    .setAssignee(yield* CurrentProject, params.issueId, Option.fromNullOr(payload.assigneeId))
-    .pipe(asProblems)
+    .setAssignee(
+      yield* CurrentProject,
+      params.issueId,
+      Option.fromNullOr(payload.assigneeId),
+      actorId,
+    )
+    .pipe(storeTransaction)
 })
 
 export const setIssuesStatus = Effect.fn("api.setIssuesStatus")(function* ({
@@ -194,9 +201,14 @@ export const setIssuesPriority = Effect.fn("api.setIssuesPriority")(function* ({
   const projectId = yield* CurrentProject
   const store = yield* IssueStore
   const ids = [...new Set(payload.issueIds)]
-  yield* Effect.forEach(ids, (issueId) => store.setPriority(projectId, issueId, payload.priority), {
-    concurrency: 1,
-  }).pipe(storeTransaction)
+  const actorId = yield* CurrentActor
+  yield* Effect.forEach(
+    ids,
+    (issueId) => store.setPriority(projectId, issueId, payload.priority, actorId),
+    {
+      concurrency: 1,
+    },
+  ).pipe(storeTransaction)
   return { updated: ids.length }
 })
 
@@ -274,6 +286,7 @@ export const deleteIssue = Effect.fn("api.deleteIssue")(function* ({ params }: D
   yield* requireScope("event:write")
   const projectId = yield* CurrentProject
   const store = yield* IssueStore
-  const deleted = yield* store.delete(projectId, params.issueId).pipe(storeTransaction)
+  const actorId = yield* CurrentActor
+  const deleted = yield* store.delete(projectId, params.issueId, actorId).pipe(storeTransaction)
   return { deleted }
 })

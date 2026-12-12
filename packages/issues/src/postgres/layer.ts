@@ -57,14 +57,18 @@ export const postgres = (events: EventTable) =>
       setStatus: Effect.fn("IssueStore.setStatus")(function* (projectId, issueId, status, actorId) {
         return yield* setIssueStatus(yield* Db, projectId, issueId, status, actorId)
       }),
-      delete: Effect.fn("IssueStore.delete")(function* (projectId, issueId) {
-        return yield* deleteIssue(yield* Db, events, projectId, issueId)
+      delete: Effect.fn("IssueStore.delete")(function* (projectId, issueId, actorId) {
+        return yield* deleteIssue(yield* Db, events, projectId, issueId, actorId)
       }),
-      setPriority: Effect.fn("IssueStore.setPriority")(function* (projectId, issueId, priority) {
-        return yield* setIssuePriority(yield* Db, projectId, issueId, priority)
-      }),
-      setAssignee: Effect.fn("IssueStore.setAssignee")(function* (projectId, issueId, assigneeId) {
-        return yield* setIssueAssignee(yield* Db, projectId, issueId, assigneeId)
-      }),
+      setPriority: Effect.fn("IssueStore.setPriority")(
+        function* (projectId, issueId, priority, actorId) {
+          return yield* setIssuePriority(yield* Db, projectId, issueId, priority, actorId)
+        },
+      ),
+      setAssignee: Effect.fn("IssueStore.setAssignee")(
+        function* (projectId, issueId, assigneeId, actorId) {
+          return yield* setIssueAssignee(yield* Db, projectId, issueId, assigneeId, actorId)
+        },
+      ),
     }),
   )

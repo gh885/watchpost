@@ -77,4 +77,16 @@ Issue 的 last_seen 会变化，跨页查询不提供快照保证。
 
 数据库约束承载并发下的不变量：`ingest_inbox` 的状态与次数、`issues` 的计数与首末时间顺序、`events`/`projects` 的配置修订号。领域 Schema 只做边界解码，不替代这些约束。
 
-通知与外部集成须通过事务 Outbox 可靠发布，不在事件事务内发起外部请求。outbox 尚未实现，告警与通知的写入点、表结构在 [路线图](roadmap.md) 第 1 期定稿；在那之前不要在事件事务里直接发外部请求凑合。
+通知与外部集成须通过事务 Outbox 可靠发布，不在事件事务内发起外部请求。事实流已经落地（见下节），投递用 outbox 尚未实现，告警与通知的写入点、表结构在 [路线图](roadmap.md) 第 1 期定稿；在那之前不要在事件事务里直接发外部请求凑合。
+
+## 事实流
+
+`issue_action_log` 记录 Issue 上发生过的动作，只追加、不更新、不迁移。结构对照 Sentry 的 [GroupActionLogEntry](https://github.com/getsentry/sentry/blob/master/src/sentry/issues/models/groupactionlogentry.py) 与 [GroupAction](https://github.com/getsentry/sentry/blob/master/src/sentry/issues/action_log/types.py)：行上存类型、来源、操作者与载荷，载荷按类型的联合类型定义，不使用开放式字典；类型的含义不再改，只新增成员。
+
+行上没有指向 Issue 的外键，Issue 删除后事实仍在，消费者才能解释“这条 Issue 已经不在了”。代价是 Issue 删除不会带走事实，清理口径要单独定，目前不清理。
+
+事实的规范顺序是 `(occurred_at, id)`，`id` 是自增序列。`occurred_at` 是写入日志的时刻，不是事件发生时刻——后者在载荷里，与 [GroupAction 对双时间戳的取舍](https://github.com/getsentry/sentry/blob/master/src/sentry/issues/action_log/types.py) 一致。Sentry 由 outbox 在提交后落日志，顺序即提交顺序；我们在业务事务内直接落日志，用读者侧的提交窗口补偿：消费者只读取早于 `COMMIT_WINDOW_SECONDS` 的事实，游标因此不会越过尚未提交的行。
+
+事实在写入点产生，与业务写入同事务：事件计入、Issue 新建、自动回归在 `issues.record` 内发布，状态、优先级、负责人与删除在对应写操作内发布。回滚意味着事实也不存在；重复事件不产生事实，因为它没有新的计入。
+
+目前只有一个消费者，只打日志并推进游标，`apps/ops` 的 `action-log dump|reset` 用于查看与重放。`issue_activities` 仍是 Issue 详情页的展示数据，与 `status_changed` 事实重复；收敛方向是展示面改读事实流后删掉 `issue_activities`。

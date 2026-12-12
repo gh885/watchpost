@@ -7,3 +7,7 @@
 `IngestQueue.complete` / `fail` 通过 `Db` 取连接，必须在 `Database.transaction` 内调用才会与事件、Issue 写入同事务提交；在事务外调用会另开连接，失去原子性。
 
 payload 解码在 inbox 适配器完成，consumer 只处理已解码事件，不对 `unknown` 再做一次解码。
+
+`action_consumer.ts` 只读 `issue_action_log` 并推进游标，不做规则求值。`COMMIT_WINDOW_SECONDS` 是消费者能读到的最新边界：日志在业务事务内提交，游标越过未提交行的位置会永久漏读，所以只读取早于该窗口的事实。
+
+消费本身必须幂等：崩溃在“读完”与“推进游标”之间会重放同一批，重放只重复打日志，不产生副作用。游标只有这一个消费者写，不做并发保护。

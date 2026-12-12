@@ -7,12 +7,14 @@
     "provision-identity": "node --env-file-if-exists=../../.env src/provision-identity.ts",
     "token": "node --env-file-if-exists=../../.env src/token.ts",
     "provision-project": "node --env-file-if-exists=../../.env src/provision-project.ts",
-    "configure-project": "node --env-file-if-exists=../../.env src/configure-project.ts"
+    "configure-project": "node --env-file-if-exists=../../.env src/configure-project.ts",
+    "action-log": "node --env-file-if-exists=../../.env src/action-log.ts"
   },
   "dependencies": {
     "@effect/platform-node": "catalog:",
     "@watchpost/config": "workspace:*",
     "@watchpost/identity": "workspace:*",
+    "@watchpost/issues": "workspace:*",
     "@watchpost/postgres": "workspace:*",
     "@watchpost/projects": "workspace:*",
     "effect": "catalog:"

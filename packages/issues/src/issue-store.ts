@@ -143,16 +143,19 @@ export class IssueStore extends Context.Service<
     readonly delete: (
       projectId: ProjectId,
       issueId: IssueId,
+      actorId: string,
     ) => Effect.Effect<boolean, IssueError, Db>
     readonly setPriority: (
       projectId: ProjectId,
       issueId: IssueId,
       priority: IssuePriority,
+      actorId: string,
     ) => Effect.Effect<Issue, IssueError, Db>
     readonly setAssignee: (
       projectId: ProjectId,
       issueId: IssueId,
       assigneeId: Option.Option<string>,
+      actorId: string,
     ) => Effect.Effect<Issue, IssueError, Db>
   }
 >()("watchpost/issues/IssueStore") {}

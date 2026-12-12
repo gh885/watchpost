@@ -561,6 +561,9 @@ importers:
       '@watchpost/identity':
         specifier: workspace:*
         version: link:../../packages/identity
+      '@watchpost/issues':
+        specifier: workspace:*
+        version: link:../../packages/issues
       '@watchpost/postgres':
         specifier: workspace:*
         version: link:../../packages/postgres
