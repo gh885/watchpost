@@ -29,5 +29,11 @@ export type { Cursor, Page } from "./pagination.ts"
 export { CursorSchema } from "./pagination.ts"
 export { tokenizeSearchQuery } from "./search-query.ts"
 export type { SearchToken } from "./search-query.ts"
-export type { UsageBucket, UsageOutcome } from "./usage.ts"
-export { USAGE_OUTCOME_VALUES, UsageBucketSchema, UsageOutcomeSchema } from "./usage.ts"
+export type { UsageBucket, UsageGroupBy, UsageOutcome } from "./usage.ts"
+export {
+  USAGE_GROUP_BY_VALUES,
+  USAGE_OUTCOME_VALUES,
+  UsageBucketSchema,
+  UsageGroupBySchema,
+  UsageOutcomeSchema,
+} from "./usage.ts"

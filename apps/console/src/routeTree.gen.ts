@@ -21,6 +21,7 @@ import { Route as IssuesIssueIdRouteImport } from './routes/issues/$issueId'
 import { Route as SettingsIndexRouteImport } from './routes/settings/index'
 import { Route as SettingsAccountSectionRouteImport } from './routes/settings/account/$section'
 import { Route as SettingsOrganizationSectionRouteImport } from './routes/settings/organization/$section'
+import { Route as SettingsOrganizationStatsRouteImport } from './routes/settings/organization/stats'
 import { Route as SettingsAccountApiAuthTokensRouteImport } from './routes/settings/account/api/auth-tokens'
 import { Route as SettingsOrganizationProjectsIndexRouteImport } from './routes/settings/organization/projects/index'
 import { Route as SettingsOrganizationProjectsNewRouteImport } from './routes/settings/organization/projects/new'
@@ -90,6 +91,12 @@ const SettingsOrganizationSectionRoute =
     path: '/settings/organization/$section',
     getParentRoute: () => rootRouteImport,
   } as any)
+const SettingsOrganizationStatsRoute =
+  SettingsOrganizationStatsRouteImport.update({
+    id: '/settings/organization/stats',
+    path: '/settings/organization/stats',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const SettingsAccountApiAuthTokensRoute =
   SettingsAccountApiAuthTokensRouteImport.update({
     id: '/settings/account/api/auth-tokens',
@@ -146,6 +153,7 @@ export interface FileRoutesByFullPath {
   '/settings/': typeof SettingsIndexRoute
   '/settings/account/$section': typeof SettingsAccountSectionRoute
   '/settings/organization/$section': typeof SettingsOrganizationSectionRoute
+  '/settings/organization/stats': typeof SettingsOrganizationStatsRoute
   '/settings/account/api/auth-tokens': typeof SettingsAccountApiAuthTokensRoute
   '/settings/organization/projects/new': typeof SettingsOrganizationProjectsNewRoute
   '/settings/projects/$projectId/$section': typeof SettingsProjectsProjectIdSectionRoute
@@ -167,6 +175,7 @@ export interface FileRoutesByTo {
   '/settings': typeof SettingsIndexRoute
   '/settings/account/$section': typeof SettingsAccountSectionRoute
   '/settings/organization/$section': typeof SettingsOrganizationSectionRoute
+  '/settings/organization/stats': typeof SettingsOrganizationStatsRoute
   '/settings/account/api/auth-tokens': typeof SettingsAccountApiAuthTokensRoute
   '/settings/organization/projects/new': typeof SettingsOrganizationProjectsNewRoute
   '/settings/projects/$projectId/$section': typeof SettingsProjectsProjectIdSectionRoute
@@ -189,6 +198,7 @@ export interface FileRoutesById {
   '/settings/': typeof SettingsIndexRoute
   '/settings/account/$section': typeof SettingsAccountSectionRoute
   '/settings/organization/$section': typeof SettingsOrganizationSectionRoute
+  '/settings/organization/stats': typeof SettingsOrganizationStatsRoute
   '/settings/account/api/auth-tokens': typeof SettingsAccountApiAuthTokensRoute
   '/settings/organization/projects/new': typeof SettingsOrganizationProjectsNewRoute
   '/settings/projects/$projectId/$section': typeof SettingsProjectsProjectIdSectionRoute
@@ -212,6 +222,7 @@ export interface FileRouteTypes {
     | '/settings/'
     | '/settings/account/$section'
     | '/settings/organization/$section'
+    | '/settings/organization/stats'
     | '/settings/account/api/auth-tokens'
     | '/settings/organization/projects/new'
     | '/settings/projects/$projectId/$section'
@@ -233,6 +244,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/settings/account/$section'
     | '/settings/organization/$section'
+    | '/settings/organization/stats'
     | '/settings/account/api/auth-tokens'
     | '/settings/organization/projects/new'
     | '/settings/projects/$projectId/$section'
@@ -254,6 +266,7 @@ export interface FileRouteTypes {
     | '/settings/'
     | '/settings/account/$section'
     | '/settings/organization/$section'
+    | '/settings/organization/stats'
     | '/settings/account/api/auth-tokens'
     | '/settings/organization/projects/new'
     | '/settings/projects/$projectId/$section'
@@ -276,6 +289,7 @@ export interface RootRouteChildren {
   SettingsIndexRoute: typeof SettingsIndexRoute
   SettingsAccountSectionRoute: typeof SettingsAccountSectionRoute
   SettingsOrganizationSectionRoute: typeof SettingsOrganizationSectionRoute
+  SettingsOrganizationStatsRoute: typeof SettingsOrganizationStatsRoute
   SettingsAccountApiAuthTokensRoute: typeof SettingsAccountApiAuthTokensRoute
   SettingsOrganizationProjectsNewRoute: typeof SettingsOrganizationProjectsNewRoute
   SettingsProjectsProjectIdSectionRoute: typeof SettingsProjectsProjectIdSectionRoute
@@ -371,6 +385,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsOrganizationSectionRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings/organization/stats': {
+      id: '/settings/organization/stats'
+      path: '/settings/organization/stats'
+      fullPath: '/settings/organization/stats'
+      preLoaderRoute: typeof SettingsOrganizationStatsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/settings/account/api/auth-tokens': {
       id: '/settings/account/api/auth-tokens'
       path: '/settings/account/api/auth-tokens'
@@ -436,6 +457,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsIndexRoute: SettingsIndexRoute,
   SettingsAccountSectionRoute: SettingsAccountSectionRoute,
   SettingsOrganizationSectionRoute: SettingsOrganizationSectionRoute,
+  SettingsOrganizationStatsRoute: SettingsOrganizationStatsRoute,
   SettingsAccountApiAuthTokensRoute: SettingsAccountApiAuthTokensRoute,
   SettingsOrganizationProjectsNewRoute: SettingsOrganizationProjectsNewRoute,
   SettingsProjectsProjectIdSectionRoute: SettingsProjectsProjectIdSectionRoute,

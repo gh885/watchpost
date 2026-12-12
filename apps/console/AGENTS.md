@@ -16,3 +16,5 @@
 - 表单字段与提交按钮订阅各自所需状态，避免整表重渲染；错误统一交给 FieldError。避免覆盖已有生成组件。
 - 字段文案由调用方传入；表单加 `noValidate`，避免原生校验抢先拦截。
 - x18n 用法扫描排除 `src/ui/**`：UI kit 的文案由调用方传入，文案词条归属使用方。
+
+用量页对齐 Sentry 的 `organizationStats`：图表按 `outcome`+`reason` 查询、项目表按 `project`+`outcome` 查询，两者共用同一个组织级接口，不为表格另开读路径。`abuse` 与 `cardinality_limited` 归入「限流」，`total` 不含「客户端丢弃」，后者默认不在图例里。区间、累计/分段、客户端丢弃开关写进 URL，方便分享与刷新。

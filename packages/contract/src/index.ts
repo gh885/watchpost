@@ -56,7 +56,7 @@ export type {
 export { tokensGroup } from "./groups/tokens.ts"
 export type { CreateTokenArgs, RevokeTokenArgs } from "./groups/tokens.ts"
 export { usageGroup } from "./groups/usage.ts"
-export type { GetUsageArgs } from "./groups/usage.ts"
+export type { GetOrganizationUsageArgs, GetUsageArgs } from "./groups/usage.ts"
 
 export { PAGE_LIMIT_MAX } from "./schema/pagination.ts"
 export type {

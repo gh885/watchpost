@@ -134,3 +134,13 @@ webhook 地址不做网段限制，自托管部署需要自己限制出站；跨
 item 级限制目前是数量上限（100）与事件体积上限（1 MiB，信封总体上限同为 1 MiB）；单 item 体积上限要等附件与更大信封进来才有意义。超限结果是整包 400，不静默丢弃。
 
 用量保留期沿用事件保留期，由 worker 的清理任务一并删除。
+
+## 用量读模型
+
+控制台用量页对应 Sentry 的 `/settings/:orgId/stats/`（`static/app/views/organizationStats/`）。Sentry 的读接口只有一个：`GET /organizations/:org/stats_v2/`，靠 `groupBy` 出两种视图——图表按 `outcome`+`reason` 取时间序列，项目表按 `project`+`outcome` 只取 totals（`organization_stats_v2.py` 在 `project_id` 进 groupBy 时跳过 timeseries）。本仓库照这个形状实现 `GET /api/organizations/:organizationId/usage`：`groupBy` 限定 `outcome` / `reason` / `project`，返回 `intervals` 与每个分组的 `series` + `totals`。
+
+没有按项目扇出多次请求：扇出表达不出「一个读模型换分组」，也拿不到组织级汇总。项目可见性沿用 `listProjects` 的判定（组织角色 + team 归属），先算出可读项目 id 集合再过滤 `ingest_outcomes`，不复用 `Authorization` 中间件——它把项目 id 绑在路由参数上。
+
+时间桶在查询时用 `date_bin` 开，不建预聚合表：Sentry 有小时级 rollup 表与原始表两条路径（`_outcomes_dataset`），本仓库只有原始表，`intervalSeconds` 由客户端按粒度阶梯给（24h/7d 用 1h，30d 用 4h），下限 1h。
+
+前端的口径照抄 Sentry 的 `mapSeriesToChart`：`abuse` / `cardinality_limited` 归入 `rateLimited`，`total` 不含 `client_discard`，`client_discard` 序列默认不在图例里、由开关打开。页面状态（区间、累计/分段、是否显示客户端丢弃）放 URL，对齐 Sentry 的 `PAGE_QUERY_PARAMS`。

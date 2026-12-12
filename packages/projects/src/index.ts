@@ -16,8 +16,13 @@ export type {
   ProjectSummary,
   UpdateProjectInput,
 } from "./project.ts"
-export { OrganizationIdSchema, ProjectProfileSchema, TeamIdSchema } from "./model.ts"
-export type { OrganizationId, ProjectProfile, TeamId } from "./model.ts"
+export {
+  OrganizationIdSchema,
+  ProjectIdSchema,
+  ProjectProfileSchema,
+  TeamIdSchema,
+} from "./model.ts"
+export type { OrganizationId, ProjectId, ProjectProfile, TeamId } from "./model.ts"
 export type { ProjectKeyError } from "./key.ts"
 export { dsnOf, ProjectKeySchema, ProjectKeyStore, PublicKeySchema } from "./key.ts"
 export type { CreateKeyInput, ProjectKey, UpdateKeyInput } from "./key.ts"

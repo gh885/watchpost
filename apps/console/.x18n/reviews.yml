@@ -727,3 +727,41 @@ sources:
     en-US: 7ec0bed77db34
   settings:tokens.unnamed:
     en-US: b21866c101887
+  settings:usage.chart.description:
+    zh-Hans-CN: 73c2afd2bf599
+  settings:usage.chart.title:
+    zh-Hans-CN: b8c3d9e779e9a
+  settings:usage.chartEmpty:
+    zh-Hans-CN: 30b2012ea6471
+  settings:usage.outcome.accepted:
+    zh-Hans-CN: 7cd313525a20c
+  settings:usage.outcome.clientDiscard:
+    zh-Hans-CN: 1e983c8f268a8
+  settings:usage.outcome.filtered:
+    zh-Hans-CN: 385925ae4eb31
+  settings:usage.outcome.invalid:
+    zh-Hans-CN: 1ede7a046f4f08
+  settings:usage.outcome.rateLimited:
+    zh-Hans-CN: 1bff7e8686ff8
+  settings:usage.outcome.total:
+    zh-Hans-CN: febdeff6221bc
+  settings:usage.range.24h:
+    zh-Hans-CN: 171b9d6ae619e4
+  settings:usage.range.30d:
+    zh-Hans-CN: 1c1cfbf2c268fa
+  settings:usage.range.7d:
+    zh-Hans-CN: 11943c98804159
+  settings:usage.table.description:
+    zh-Hans-CN: 116cbbada88160
+  settings:usage.table.empty:
+    zh-Hans-CN: d702f41cd67f4
+  settings:usage.table.project:
+    zh-Hans-CN: a2d49c1cf10e9
+  settings:usage.table.title:
+    zh-Hans-CN: 1ae27e54618288
+  settings:usage.title:
+    zh-Hans-CN: 1d13494265ce57
+  settings:usage.transform.cumulative:
+    zh-Hans-CN: 1ea12ed4707e0d
+  settings:usage.transform.periodic:
+    zh-Hans-CN: 1507ea13e3f164
