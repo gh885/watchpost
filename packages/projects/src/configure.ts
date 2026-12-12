@@ -8,6 +8,7 @@ import { projects } from "./postgres/schema.ts"
 export type ConfigureProjectInput = {
   readonly projectId: ProjectId
   readonly projectRoot: string | undefined
+  readonly eventQuotaPerHour: number | undefined
 }
 
 export type ConfiguredProject = {
@@ -26,6 +27,7 @@ export const configureProject = Effect.fn("projects.configure")(function* (
     .update(projects)
     .set({
       projectRoot: input.projectRoot ?? null,
+      eventQuotaPerHour: input.eventQuotaPerHour ?? null,
       configRevision: sql`${projects.configRevision} + 1`,
     })
     .where(eq(projects.id, input.projectId))

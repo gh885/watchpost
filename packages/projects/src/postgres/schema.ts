@@ -22,6 +22,7 @@ export const projects = snakeCase.table(
     configRevision: integer().notNull().default(1),
     projectRoot: text(),
     platform: text(),
+    eventQuotaPerHour: integer(),
   },
   (table) => [
     uniqueIndex("projects_organization_slug_idx")

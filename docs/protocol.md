@@ -27,8 +27,14 @@
 
 成功接收仅代表 inbox 已提交，不代表已完成处理；同项目与 event_id 的重复接收不覆盖首次任务。错误响应为 RFC 9457 `application/problem+json`，以 `type` 区分类别，`detail` 描述原因；解帧错误的 `context` 带 code 与 offset，事件映射错误带 reason。未知路径返回 404。
 
+## 用量与限流
+
+每次判定记一条用量：接收、限流、非法（事件解析失败、item 超量）与 `client_report` 自报丢弃。项目配置了小时配额（`event_quota_per_hour`）时，当前自然小时已接收数量达到配额即返回 429，并带 `X-Sentry-Rate-Limits: <retry_after>:error:project:quota_exceeded`，`retry_after` 为到下一个整点的秒数。
+
+`client_report` 在配额判断之前处理，限流期间仍然记账；只有包含 `event` item 的 envelope 才可能被限流。一个 envelope 超过 100 个 item 时整包返回 400（`too_many_items`）。
+
 ## 范围与样本
 
-当前不支持 item 独立大小限制、限流响应、附件、user/request/tags/breadcrumbs、mechanism、源码片段与完整 contexts；一个 envelope 只处理第一个 `event` item，其余丢弃。浏览器 SDK 尚未验证。能力边界见 [路线图](roadmap.md) 第 1 期「接入与可读堆栈」。
+当前不支持单个 item 的体积上限、附件、user/request/tags/breadcrumbs、mechanism、源码片段与完整 contexts；一个 envelope 只处理第一个 `event` item，其余丢弃。浏览器 SDK 尚未验证。能力边界见 [路线图](roadmap.md) 第 1 期「接入与可读堆栈」。
 
 [请求样本](samples/envelope-raw.txt) 由 `vp run capture-envelope` 使用 Node SDK 生成；采集版本见依赖锁文件。

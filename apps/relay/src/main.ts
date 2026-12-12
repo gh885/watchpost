@@ -4,6 +4,7 @@ import { HttpRouter } from "effect/http"
 import { Digest, SecureRandom } from "effect/crypto"
 import { NodeFileSystem, NodeHttpServer, NodeRuntime } from "@effect/platform-node"
 import { postgres as ingest } from "@watchpost/inbox/postgres"
+import { postgres as outcomes } from "@watchpost/inbox/postgres/outcomes"
 import { live as postgres } from "@watchpost/postgres"
 import { postgres as projects } from "@watchpost/projects/postgres"
 import { relayConfig } from "./config.ts"
@@ -15,7 +16,7 @@ const program = Effect.gen(function* () {
   const appLayer = HttpRouter.serve(apiRoutes, {
     middleware: buildMiddleware(config.maxBodyBytes),
   }).pipe(
-    Layer.provide([ingest, projects]),
+    Layer.provide([ingest, outcomes, projects]),
     Layer.provide(Digest.layerWebCrypto),
     Layer.provide(postgres({ url: config.databaseUrl })),
     Layer.provide(SecureRandom.layerWebCrypto),

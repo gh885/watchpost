@@ -32,6 +32,7 @@ import {
   updateProjectKey,
 } from "./projects/handler.ts"
 import { createToken, listTokens, revokeToken } from "./tokens/handler.ts"
+import { getUsage } from "./usage/handler.ts"
 
 const healthHandlers = HttpApiBuilder.group(api, "health", (handlers) =>
   handlers.handle("health", () => Effect.succeed({ ok: true })),
@@ -87,6 +88,10 @@ const tokensHandlers = HttpApiBuilder.group(api, "tokens", (handlers) =>
     .handle("revokeToken", revokeToken),
 )
 
+const usageHandlers = HttpApiBuilder.group(api, "usage", (handlers) =>
+  handlers.handle("getUsage", getUsage),
+)
+
 export const apiRoutes = HttpApiBuilder.layer(api).pipe(
   Layer.provide([
     healthHandlers,
@@ -95,6 +100,7 @@ export const apiRoutes = HttpApiBuilder.layer(api).pipe(
     issuesHandlers,
     projectsHandlers,
     tokensHandlers,
+    usageHandlers,
   ]),
   Layer.provide(HttpApiMiddleware.layerProblemDetails({ includeDetails: true })),
   Layer.provide(HttpApiSwagger.layer(api)),

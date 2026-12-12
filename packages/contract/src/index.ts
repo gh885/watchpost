@@ -61,6 +61,8 @@ export {
 export { Authorization, CurrentActor, CurrentProject, CurrentScopes } from "./authorization.ts"
 export { configGroup } from "./config.ts"
 export { tokensGroup } from "./tokens.ts"
+export { usageGroup } from "./usage.ts"
+export type { GetUsageArgs } from "./usage.ts"
 export type { CreateTokenArgs, RevokeTokenArgs } from "./tokens.ts"
 export { eventsGroup } from "./events.ts"
 export type { GetEventArgs, ListEventsArgs } from "./events.ts"
@@ -104,6 +106,7 @@ export {
   InternalError,
   InvalidRequest,
   NotFound,
+  RateLimited,
   RequestTooLarge,
   ServiceUnavailable,
   toProblem,

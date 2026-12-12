@@ -1,12 +1,19 @@
-import { asProblems } from "@watchpost/contract"
-import { IngestQueue } from "@watchpost/inbox"
+import { asProblems, InvalidRequest, RateLimited } from "@watchpost/contract"
+import { IngestQueue, OutcomeStore } from "@watchpost/inbox"
 import { ProjectStore } from "@watchpost/projects"
 import { DateTime, Effect, Option } from "effect"
-import type { HttpServerRequest } from "effect/http"
+import { HttpServerRespondable, HttpServerResponse, type HttpServerRequest } from "effect/http"
 import type { EnvelopeParams } from "./api.ts"
 import { readSentryAuth } from "./auth.ts"
 import { readEnvelopeBody } from "./body.ts"
+import { readClientReports } from "./client-report.ts"
 import { readEvent } from "./payload.ts"
+
+const QUOTA_WINDOW_SECONDS = 3600
+
+const MAX_ITEMS = 100
+
+const RATE_LIMIT_REASON = "quota_exceeded"
 
 export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
   params,
@@ -19,23 +26,102 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
   const auth = yield* readSentryAuth(request)
   const projects = yield* ProjectStore
   const config = yield* projects.authorize(params.projectId, auth.sentry_key).pipe(asProblems)
+  const outcomes = yield* OutcomeStore
 
   const envelope = yield* readEnvelopeBody(request)
-  const event = yield* readEvent(envelope)
+  if (envelope.items.length > MAX_ITEMS) {
+    yield* outcomes
+      .record(params.projectId, receivedAt, [
+        {
+          eventId: Option.none(),
+          category: "error",
+          outcome: "invalid",
+          reason: Option.some("too_many_items"),
+          quantity: 1,
+        },
+      ])
+      .pipe(Effect.ignore)
+    return yield* new InvalidRequest({ detail: `item 数量超过 ${MAX_ITEMS} 上限` })
+  }
+
+  const reports = readClientReports(envelope)
+  if (reports.length > 0)
+    yield* outcomes.record(params.projectId, receivedAt, reports).pipe(asProblems)
+
+  const hasEvent = envelope.items.some((item) => item.header.type === "event")
+  const quota = Option.getOrNull(config.eventQuotaPerHour)
+  if (hasEvent && quota !== null) {
+    const windowStart = Math.floor(receivedAt / QUOTA_WINDOW_SECONDS) * QUOTA_WINDOW_SECONDS
+    const accepted = yield* outcomes
+      .acceptedCount(params.projectId, windowStart, windowStart + QUOTA_WINDOW_SECONDS)
+      .pipe(asProblems)
+    if (accepted >= quota) {
+      const retryAfter = Math.ceil(windowStart + QUOTA_WINDOW_SECONDS - receivedAt)
+      yield* outcomes
+        .record(params.projectId, receivedAt, [
+          {
+            eventId: Option.none(),
+            category: "error",
+            outcome: "rate_limited",
+            reason: Option.some(RATE_LIMIT_REASON),
+            quantity: 1,
+          },
+        ])
+        .pipe(asProblems)
+      const problem = new RateLimited({
+        detail: "项目用量超出配额",
+        context: { limit: quota, retry_after: retryAfter },
+      })
+      const response = yield* HttpServerRespondable.toResponse(problem)
+      return HttpServerResponse.setHeader(
+        response,
+        "x-sentry-rate-limits",
+        `${retryAfter}:error:project:${RATE_LIMIT_REASON}`,
+      )
+    }
+  }
+
+  const event = yield* readEvent(envelope).pipe(
+    Effect.tapError(() =>
+      outcomes
+        .record(params.projectId, receivedAt, [
+          {
+            eventId: Option.none(),
+            category: "error",
+            outcome: "invalid",
+            reason: Option.some("invalid_event"),
+            quantity: 1,
+          },
+        ])
+        .pipe(Effect.ignore),
+    ),
+  )
   const queue = yield* IngestQueue
 
   if (Option.isSome(event)) {
+    const projectRoot = config.projectRoot
     yield* queue
       .insert({
         version: 1,
         event: { project_id: params.projectId, event: event.value.event, raw: event.value.raw },
         receivedAt,
-        ...Option.match(config.projectRoot, {
+        ...Option.match(projectRoot, {
           onNone: () => ({}),
-          onSome: (projectRoot) => ({ projectRoot }),
+          onSome: (value) => ({ projectRoot: value }),
         }),
         configRevision: config.revision,
       })
+      .pipe(asProblems)
+    yield* outcomes
+      .record(params.projectId, receivedAt, [
+        {
+          eventId: Option.some(event.value.event.event_id),
+          category: "error",
+          outcome: "accepted",
+          reason: Option.none(),
+          quantity: 1,
+        },
+      ])
       .pipe(asProblems)
   }
 

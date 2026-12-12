@@ -3,6 +3,7 @@ import { Digest } from "effect/crypto"
 import { NodeFileSystem, NodeHttpClient, NodeRuntime } from "@effect/platform-node"
 import { events as eventTable, postgres as eventStore } from "@watchpost/eventstore"
 import { postgres as ingest } from "@watchpost/inbox/postgres"
+import { postgres as outcomes } from "@watchpost/inbox/postgres/outcomes"
 import { postgres as issues } from "@watchpost/issues"
 import { postgres as actions } from "@watchpost/issues/postgres/actions"
 import { outbox } from "@watchpost/alerts"
@@ -29,7 +30,7 @@ const program = Effect.gen(function* () {
     Layer.provide(Digest.layerWebCrypto),
     Layer.provide(outbox),
     Layer.provide(NodeHttpClient.layerFetch),
-    Layer.provide([eventStore, issues(eventTable), actions, alerts, ingest]),
+    Layer.provide([eventStore, issues(eventTable), actions, alerts, ingest, outcomes]),
     Layer.provide(postgres({ url: config.databaseUrl })),
   )
   return yield* Layer.launch(app).pipe(

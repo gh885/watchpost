@@ -34,6 +34,12 @@ export class RequestTooLarge extends HttpApiError.Problem<RequestTooLarge>()(
   PROBLEM_EXTENSIONS,
 ) {}
 
+export class RateLimited extends HttpApiError.Problem<RateLimited>()(
+  "RateLimited",
+  { type: problemType("rate-limited"), status: 429, title: "Rate Limited" },
+  PROBLEM_EXTENSIONS,
+) {}
+
 export class NotFound extends HttpApiError.Problem<NotFound>()(
   "NotFound",
   { type: problemType("not-found"), status: 404, title: "Not Found" },

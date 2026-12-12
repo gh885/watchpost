@@ -1,0 +1,60 @@
+import type { UsageBucket } from "@watchpost/model"
+import type { Db } from "@watchpost/postgres"
+import type { ProjectId } from "@watchpost/projects/model"
+import { Context, Schema, type Effect, type Option } from "effect"
+import type { IngestError } from "./inbox.ts"
+
+export const OUTCOME_VALUES = [
+  "accepted",
+  "filtered",
+  "rate_limited",
+  "invalid",
+  "abuse",
+  "client_discard",
+] as const
+
+export const OutcomeSchema = Schema.Literals(OUTCOME_VALUES)
+
+export type Outcome = typeof OutcomeSchema.Type
+
+export const DATA_CATEGORY_VALUES = ["error", "transaction", "attachment", "default"] as const
+
+export const DataCategorySchema = Schema.Literals(DATA_CATEGORY_VALUES)
+
+export type DataCategory = typeof DataCategorySchema.Type
+
+export type OutcomeRecord = {
+  readonly eventId: Option.Option<string>
+  readonly category: DataCategory
+  readonly outcome: Outcome
+  readonly reason: Option.Option<string>
+  readonly quantity: number
+}
+
+export type UsageWindow = {
+  readonly start: number
+  readonly end: number
+  readonly bucketSeconds: number
+}
+
+/** @effect-expect-leaking Db */
+export class OutcomeStore extends Context.Service<
+  OutcomeStore,
+  {
+    readonly record: (
+      projectId: ProjectId,
+      receivedAt: number,
+      outcomes: readonly OutcomeRecord[],
+    ) => Effect.Effect<void, IngestError, Db>
+    readonly acceptedCount: (
+      projectId: ProjectId,
+      start: number,
+      end: number,
+    ) => Effect.Effect<number, IngestError, Db>
+    readonly usage: (
+      projectId: ProjectId,
+      window: UsageWindow,
+    ) => Effect.Effect<readonly UsageBucket[], IngestError, Db>
+    readonly prune: (before: Date) => Effect.Effect<number, IngestError, Db>
+  }
+>()("watchpost/inbox/OutcomeStore") {}

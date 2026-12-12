@@ -43,6 +43,7 @@ export const cleanupDemoIdentity = Effect.fn("demo.cleanupIdentity")(function* (
           yield* client`delete from group_hashes where project_id = ${project.id}`
           yield* client`delete from issue_activities where project_id = ${project.id}`
           yield* client`delete from issue_action_log where project_id = ${project.id}`
+          yield* client`delete from ingest_outcomes where project_id = ${project.id}`
           yield* client`delete from alert_hits where project_id = ${project.id}`
           yield* client`delete from alert_rule_states where issue_id in (select id from issues where project_id = ${project.id})`
           yield* client`delete from saved_issue_views where project_id = ${project.id}`

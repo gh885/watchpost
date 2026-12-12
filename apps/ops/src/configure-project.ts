@@ -20,11 +20,13 @@ const configure = Command.make(
   {
     projectId: Argument.String("project-id").pipe(Argument.withSchema(ProjectIdSchema)),
     projectRoot: Flag.String("project-root").pipe(Flag.optional),
+    eventQuota: Flag.Int("event-quota").pipe(Flag.optional),
   },
-  Effect.fn("ops.configureProject")(function* ({ projectId, projectRoot }) {
+  Effect.fn("ops.configureProject")(function* ({ projectId, projectRoot, eventQuota }) {
     const configured = yield* configureProject({
       projectId,
       projectRoot: Option.getOrUndefined(projectRoot),
+      eventQuotaPerHour: Option.getOrUndefined(eventQuota),
     }).pipe(Effect.orDie)
     if (Option.isNone(configured)) return yield* Effect.die(`项目不存在: ${projectId}`)
     const output = yield* Schema.encodeEffect(Schema.fromJsonString(outputSchema))(configured.value)

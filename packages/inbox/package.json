@@ -5,7 +5,8 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./postgres": "./src/postgres/layer.ts"
+    "./postgres": "./src/postgres/layer.ts",
+    "./postgres/outcomes": "./src/postgres/outcomes.ts"
   },
   "scripts": {
     "db:generate": "drizzle-kit generate"
@@ -14,6 +15,7 @@
     "@watchpost/events": "workspace:*",
     "@watchpost/model": "workspace:*",
     "@watchpost/postgres": "workspace:*",
+    "@watchpost/projects": "workspace:*",
     "drizzle-orm": "catalog:",
     "effect": "catalog:"
   },

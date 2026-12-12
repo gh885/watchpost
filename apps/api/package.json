@@ -13,6 +13,7 @@
     "@watchpost/contract": "workspace:*",
     "@watchpost/eventstore": "workspace:*",
     "@watchpost/identity": "workspace:*",
+    "@watchpost/inbox": "workspace:*",
     "@watchpost/issues": "workspace:*",
     "@watchpost/postgres": "workspace:*",
     "@watchpost/projects": "workspace:*",

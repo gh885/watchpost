@@ -108,3 +108,15 @@ Issue 的 last_seen 会变化，跨页查询不提供快照保证。
 webhook 地址不做网段限制，自托管部署需要自己限制出站；跨网段回调由部署方负责。
 
 尚未实现：邮件渠道、environment 过滤、用户数阈值、规则编辑与投递记录的 API 与控制台、失败投递的重试入口。
+
+## 采集用量与限流
+
+接入侧的每次判定都落一条 `ingest_outcomes`：接收、限流、非法（`invalid_event`、`too_many_items`）、SDK 自报丢弃。结构对照 Sentry 的 outcome 词汇（`src/sentry/utils/outcomes.py` 的 `Outcome` 与 `DataCategory`）：分类 + 结果 + 原因 + 数量，不在这里做预聚合。用量页与限流判断都从这张表读，避免两套口径。
+
+配额是项目数据 `projects.event_quota_per_hour`，按自然小时统计当前小时已接收数量；超限返回 429，带 `X-Sentry-Rate-Limits: <retry_after>:error:project:quota_exceeded`，同时记一条 `rate_limited`。计数直接查 `ingest_outcomes`，没有独立的配额计数器：单库、单项目量级下比多一个会漂移的计数源更可靠。
+
+`client_report` 在限流判断之前处理：SDK 自己丢弃的事件照样要能记账，否则「为什么没出现」在最需要回答的时候反而没有数据。只有包含 event item 的 envelope 才走配额判断。
+
+item 级限制目前是数量上限（100）与事件体积上限（1 MiB，信封总体上限同为 1 MiB）；单 item 体积上限要等附件与更大信封进来才有意义。超限结果是整包 400，不静默丢弃。
+
+用量保留期沿用事件保留期，由 worker 的清理任务一并删除。

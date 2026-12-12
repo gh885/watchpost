@@ -1,6 +1,6 @@
-import { IngestQueue, type Delivery } from "@watchpost/inbox"
+import { IngestQueue, OutcomeStore, type Delivery, type OutcomeRecord } from "@watchpost/inbox"
 import { FailureCodeSchema, FailureSchema, type Failure, type FailureCode } from "@watchpost/model"
-import { Cause, Duration, Effect, Layer, Metric, Option, Schedule, Schema } from "effect"
+import { Cause, DateTime, Duration, Effect, Layer, Metric, Option, Schedule, Schema } from "effect"
 import { EventManager } from "./event_manager.ts"
 
 const taggedFailureShape = Schema.Struct({ _tag: FailureCodeSchema })
@@ -41,8 +41,24 @@ export const consumer = (options: {
   Layer.effectDiscard(
     Effect.gen(function* () {
       const queue = yield* IngestQueue
+      const recorded = yield* OutcomeStore
       const manager = yield* EventManager
       const outcomes = Metric.frequency("ingest.processing.outcomes")
+
+      const recordFailure = (delivery: Delivery, code: string) =>
+        Effect.gen(function* () {
+          const receivedAt = DateTime.toEpochMillis(yield* DateTime.now) / 1000
+          const record: OutcomeRecord = {
+            eventId: Option.some(delivery.payload.event.event.event_id),
+            category: "error",
+            outcome: "invalid",
+            reason: Option.some(code),
+            quantity: 1,
+          }
+          yield* recorded
+            .record(delivery.payload.event.project_id, receivedAt, [record])
+            .pipe(Effect.ignore)
+        })
 
       const process = Effect.fn("ingest.processEvent")(function* (delivery: Delivery) {
         const result = yield* manager.save(delivery.payload.event, {
@@ -67,6 +83,7 @@ export const consumer = (options: {
             failure: { code: "Defect", context: { reason: "AttemptsExhausted" } },
             retryAfter: Option.none(),
           })
+          yield* recordFailure(delivery, "attempts_exhausted")
           yield* Metric.update(outcomes, "exhausted")
           return
         }
@@ -87,15 +104,14 @@ export const consumer = (options: {
                   cause,
                 )
                 yield* Metric.update(outcomes, transient ? "retry" : "failed")
+                const terminal = !transient || delivery.attempts >= options.maxAttempts
                 yield* queue.fail(delivery, {
                   failure,
-                  retryAfter:
-                    !transient || delivery.attempts >= options.maxAttempts
-                      ? Option.none()
-                      : Option.some(
-                          Math.min(options.retryBackoffCapSeconds, 2 ** delivery.attempts),
-                        ),
+                  retryAfter: terminal
+                    ? Option.none()
+                    : Option.some(Math.min(options.retryBackoffCapSeconds, 2 ** delivery.attempts)),
                 })
+                if (terminal) yield* recordFailure(delivery, failure.code)
               }),
           ),
         )

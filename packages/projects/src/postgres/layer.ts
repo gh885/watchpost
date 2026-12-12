@@ -154,7 +154,11 @@ export const postgres = Layer.effect(
       authorize: Effect.fn("ProjectStore.authorize")(function* (projectId, key) {
         if (key === "") return yield* denied()
         const rows = yield* db
-          .select({ revision: projects.configRevision, projectRoot: projects.projectRoot })
+          .select({
+            revision: projects.configRevision,
+            projectRoot: projects.projectRoot,
+            eventQuotaPerHour: projects.eventQuotaPerHour,
+          })
           .from(projectKeys)
           .innerJoin(projects, eq(projects.id, projectKeys.projectId))
           .where(
@@ -170,6 +174,24 @@ export const postgres = Layer.effect(
         const row = rows[0]
         if (row === undefined) return yield* denied()
         return yield* Schema.decodeEffect(ProjectConfigSchema)(row).pipe(Effect.mapError(corrupt))
+      }),
+      config: Effect.fn("ProjectStore.config")(function* (projectId) {
+        const rows = yield* db
+          .select({
+            revision: projects.configRevision,
+            projectRoot: projects.projectRoot,
+            eventQuotaPerHour: projects.eventQuotaPerHour,
+          })
+          .from(projects)
+          .where(and(eq(projects.id, projectId), eq(projects.enabled, true)))
+          .limit(1)
+          .pipe(Effect.mapError(unavailable))
+        const row = rows[0]
+        if (row === undefined) return Option.none()
+        const decoded = yield* Schema.decodeEffect(ProjectConfigSchema)(row).pipe(
+          Effect.mapError(corrupt),
+        )
+        return Option.some(decoded)
       }),
       get: Effect.fn("ProjectStore.get")(function* (projectId) {
         const rows = yield* db
