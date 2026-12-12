@@ -17,7 +17,7 @@ api 的 handler 一律返回领域失败，由 `apps/api/src/api.ts` 的 `handle
 
 失败码与 problem 是一对多（`Unavailable`、`LeaseLost`、`SqlError` 都是 503，`TimeoutError` 是 504，`Defect` 是 500），所以领域错误不能直接充当 problem 类：HTTP 状态是投影策略，不是存储事实。具体原因用 `detail` 覆盖默认文案，结构化信息放 `context`。
 
-已知缺口：`context` 仍是自由 record，problem 的扩展字段在 OpenAPI 里不可见。把 `Failure` 改为按失败码区分的联合、由 problem 类声明结构化字段，是后续独立改动。
+已知缺口只在不带结构的上下文上。审计过 63 处领域失败构造：全部只带 `cause`，`context` 总共 10 处，其中 6 处在 relay 边界直接构造 problem。所以不把失败码拆成一码一类：拆类换不到更细的 `catchTag`（按 `code` 的 `catchTag` 只有 2 处），却要改逼 13 个领域错误类。真要给客户端可解码的字段，得在 problem 声明里给出 `context` 的字段类型，而不同用途的问题对象需要各自独立的 `type` URI，属于协议改动，等确有客户端按类型解码时再做。
 
 ## 授权
 
