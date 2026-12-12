@@ -1,10 +1,18 @@
+import { IconChevron } from "@sentry/icons/chevron"
 import { createFileRoute } from "@tanstack/react-router"
-import { useState } from "react"
 import { Option, Schema } from "effect"
 import { useTranslation } from "react-i18next"
+
 import { TeamIdSchema } from "@watchpost/contract"
 
-import { Button, Checkbox, Label, Skeleton, toast } from "@/index.ts"
+import {
+  Button,
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+  toast,
+} from "@/index.ts"
 
 import { PageHeader } from "#/layout/PageHeader.tsx"
 import { QueryState } from "#/shared/query/QueryState.tsx"
@@ -12,7 +20,7 @@ import { pageTitle } from "#/shared/lib/route.ts"
 import { useActiveOrganization, useOrganizationTeams } from "#/domains/organizations/queries.ts"
 import { useUpdateProject } from "#/domains/projects/admin.ts"
 import { useProjects } from "#/domains/projects/queries.ts"
-import { SettingsCard, SettingsPage } from "#/domains/settings/SettingsCard.tsx"
+import { SettingsPage } from "#/domains/settings/SettingsCard.tsx"
 
 export const Route = createFileRoute("/settings/projects/$projectId/teams")({
   head: ({ match }) => ({
@@ -21,7 +29,7 @@ export const Route = createFileRoute("/settings/projects/$projectId/teams")({
   component: ProjectTeamsRoute,
 })
 
-const decodeTeamId = Schema.decodeUnknownSync(TeamIdSchema)
+const decodeTeamIds = Schema.decodeUnknownSync(Schema.Array(TeamIdSchema))
 
 function ProjectTeamsRoute() {
   const { projectId } = Route.useParams()
@@ -31,8 +39,15 @@ function ProjectTeamsRoute() {
 
   return (
     <>
-      <PageHeader title={t("project.teams.title")} />
-      <SettingsPage width="narrow">
+      <PageHeader
+        title={
+          project === undefined
+            ? t("project.teams.title")
+            : t("project.teams.pageTitle", { project: project.slug })
+        }
+      />
+      <SettingsPage>
+        <p className="text-sm text-muted-foreground">{t("project.teams.intro")}</p>
         {project === undefined ? (
           <div className="p-4">
             <QueryState
@@ -44,19 +59,14 @@ function ProjectTeamsRoute() {
             />
           </div>
         ) : (
-          <TeamsCard
-            key={project.teamIds.join(",")}
-            projectId={projectId}
-            teamIds={project.teamIds}
-            canAdmin={project.canAdmin}
-          />
+          <TeamsPanel projectId={projectId} teamIds={project.teamIds} canAdmin={project.canAdmin} />
         )}
       </SettingsPage>
     </>
   )
 }
 
-function TeamsCard({
+function TeamsPanel({
   projectId,
   teamIds,
   canAdmin,
@@ -66,62 +76,84 @@ function TeamsCard({
   readonly canAdmin: boolean
 }) {
   const { t } = useTranslation("settings")
-  const { t: tc } = useTranslation("common")
   const organization = useActiveOrganization()
   const teams = useOrganizationTeams(Option.fromUndefinedOr(organization.organizationId))
   const update = useUpdateProject(organization.userId, organization.organizationId, projectId)
-  const [editedTeams, setEditedTeams] = useState<readonly string[] | undefined>(undefined)
-  const selected = editedTeams ?? teamIds
-  const chosen = new Set(selected)
-  const assigned = new Set<string>(teamIds)
-  const changed = selected.length !== teamIds.length || selected.some((id) => !assigned.has(id))
+  const assigned = new Set(teamIds)
+  const available = (teams.data ?? []).filter((team) => !assigned.has(team.id))
+  const nameOf = (teamId: string) =>
+    (teams.data ?? []).find((team) => team.id === teamId)?.name ?? teamId
+
+  function save(next: readonly string[]) {
+    update.mutate(
+      { teamIds: decodeTeamIds(next) },
+      {
+        onSuccess: () => {
+          toast.add({ title: t("project.teams.saved") })
+        },
+        onError: () => {
+          toast.add({ title: t("project.teams.failed") })
+        },
+      },
+    )
+  }
 
   return (
-    <SettingsCard title={t("project.teams.title")} description={t("project.teams.description")}>
-      <div className="flex flex-col gap-3 px-4 py-3">
-        {teams.isPending ? (
-          <Skeleton className="h-6 w-40" />
-        ) : (
-          (teams.data ?? []).map((team) => (
-            <div key={team.id} className="flex items-center gap-2">
-              <Checkbox
-                id={`team-${team.id}`}
-                checked={chosen.has(team.id)}
-                disabled={!canAdmin || update.isPending}
-                onCheckedChange={(checked) => {
-                  const previous = editedTeams ?? teamIds
-                  setEditedTeams(
-                    checked ? [...previous, team.id] : previous.filter((id) => id !== team.id),
-                  )
-                }}
-              />
-              <Label htmlFor={`team-${team.id}`}>{team.name}</Label>
-            </div>
-          ))
-        )}
-        <div>
-          <Button
-            size="sm"
-            disabled={!canAdmin || update.isPending || selected.length === 0 || !changed}
-            onClick={() => {
-              update.mutate(
-                { teamIds: selected.map((teamId) => decodeTeamId(teamId)) },
-                {
-                  onSuccess: () => {
-                    setEditedTeams(undefined)
-                    toast.add({ title: t("project.teams.saved") })
-                  },
-                  onError: () => {
-                    toast.add({ title: t("project.teams.failed") })
-                  },
-                },
-              )
-            }}
+    <section className="overflow-hidden rounded-md border bg-card">
+      <header className="flex items-center justify-between gap-4 border-b px-4 py-2">
+        <span className="text-sm">{t("project.teams.column")}</span>
+        <DropdownMenu>
+          <DropdownMenuTrigger
+            data-slot="button"
+            render={<Button variant="outline" size="sm" disabled={!canAdmin || update.isPending} />}
           >
-            {tc("actions.save")}
-          </Button>
-        </div>
-      </div>
-    </SettingsCard>
+            {t("project.teams.add")}
+            <IconChevron direction="down" aria-hidden="true" />
+          </DropdownMenuTrigger>
+          <DropdownMenuContent align="end">
+            {available.length === 0 ? (
+              <DropdownMenuItem disabled>{t("project.teams.allAssigned")}</DropdownMenuItem>
+            ) : (
+              available.map((team) => (
+                <DropdownMenuItem
+                  key={team.id}
+                  onClick={() => {
+                    save([...teamIds, team.id])
+                  }}
+                >
+                  {team.name}
+                </DropdownMenuItem>
+              ))
+            )}
+          </DropdownMenuContent>
+        </DropdownMenu>
+      </header>
+      {teamIds.length === 0 ? (
+        <p className="px-4 py-4 text-sm text-muted-foreground">{t("project.teams.empty")}</p>
+      ) : (
+        <ul>
+          {teamIds.map((teamId) => (
+            <li key={teamId} className="flex items-center justify-between gap-4 px-4 py-4">
+              <span className="flex min-w-0 items-center gap-2">
+                <span className="flex size-6 flex-none items-center justify-center rounded-md bg-accent text-xs font-medium text-accent-foreground uppercase">
+                  {nameOf(teamId).slice(0, 1)}
+                </span>
+                <span className="truncate text-sm">{nameOf(teamId)}</span>
+              </span>
+              <Button
+                variant="outline"
+                size="sm"
+                disabled={!canAdmin || update.isPending}
+                onClick={() => {
+                  save(teamIds.filter((id) => id !== teamId))
+                }}
+              >
+                {t("project.teams.remove")}
+              </Button>
+            </li>
+          ))}
+        </ul>
+      )}
+    </section>
   )
 }

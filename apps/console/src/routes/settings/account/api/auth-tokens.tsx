@@ -35,12 +35,6 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
   toast,
 } from "@/index.ts"
 import { IconCopy } from "@sentry/icons/copy"
@@ -144,7 +138,7 @@ function TokensRoute() {
 
   return (
     <>
-      <PageHeader title={t("tokens.title")} />
+      <PageHeader title={t("tokens.title")} crumbs={[t("tokens.api")]} />
       <SettingsPage>
         <SettingsToolbar
           actions={
@@ -158,65 +152,65 @@ function TokensRoute() {
             </Button>
           }
         >
-          <p className="text-xs text-muted-foreground">{t("tokens.description")}</p>
+          <p className="text-sm text-muted-foreground">{t("tokens.description")}</p>
         </SettingsToolbar>
-        {tokens.isPending || tokens.isError ? (
-          <QueryState
-            pending={tokens.isPending}
-            error={tokens.isError ? tokens.error : undefined}
-            onRetry={() => {
-              void tokens.refetch()
-            }}
-          />
-        ) : tokens.data.tokens.length === 0 ? (
-          <QueryState
-            emptyTitle={t("tokens.empty")}
-            emptyDescription={t("tokens.emptyDescription")}
-          />
-        ) : (
-          <div className="overflow-hidden rounded-lg border bg-card">
-            <Table>
-              <TableHeader>
-                <TableRow>
-                  <TableHead>{t("tokens.columns.name")}</TableHead>
-                  <TableHead>{t("tokens.columns.created")}</TableHead>
-                  <TableHead>{t("tokens.columns.scopes")}</TableHead>
-                  <TableHead>{t("tokens.columns.expires")}</TableHead>
-                  <TableHead className="text-right">{t("tokens.columns.actions")}</TableHead>
-                </TableRow>
-              </TableHeader>
-              <TableBody>
-                {tokens.data.tokens.map((token) => (
-                  <TableRow key={token.tokenId}>
-                    <TableCell className="font-medium">
-                      {token.name === "" ? t("tokens.unnamed") : token.name}
-                    </TableCell>
-                    <TableCell className="tabular-nums">
-                      {formatTime(token.createdAt, i18n.language)}
-                    </TableCell>
-                    <TableCell className="font-mono text-xs">{token.scopes.join(", ")}</TableCell>
-                    <TableCell className="tabular-nums">
-                      {token.expiresAt._tag === "Some"
-                        ? formatTime(token.expiresAt.value, i18n.language)
-                        : t("tokens.never")}
-                    </TableCell>
-                    <TableCell className="text-right">
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => {
-                          setRevoking(token.tokenId)
-                        }}
-                      >
-                        {t("tokens.revoke")}
-                      </Button>
-                    </TableCell>
-                  </TableRow>
-                ))}
-              </TableBody>
-            </Table>
+        <section className="overflow-hidden rounded-md border bg-card">
+          <div className="console-token-grid border-b text-sm text-muted-foreground">
+            <span className="border-r px-4 py-3">{t("tokens.columns.name")}</span>
+            <span className="border-r px-4 py-3">{t("tokens.columns.created")}</span>
+            <span className="border-r px-4 py-3">{t("tokens.columns.scopes")}</span>
+            <span className="border-r px-4 py-3">{t("tokens.columns.expires")}</span>
+            <span className="px-4 py-3" />
           </div>
-        )}
+          {tokens.isPending || tokens.isError ? (
+            <div className="px-4 py-4">
+              <QueryState
+                pending={tokens.isPending}
+                error={tokens.isError ? tokens.error : undefined}
+                onRetry={() => {
+                  void tokens.refetch()
+                }}
+              />
+            </div>
+          ) : tokens.data.tokens.length === 0 ? (
+            <div className="px-4 py-4">
+              <QueryState
+                emptyTitle={t("tokens.empty")}
+                emptyDescription={t("tokens.emptyDescription")}
+              />
+            </div>
+          ) : (
+            tokens.data.tokens.map((token) => (
+              <div key={token.tokenId} className="console-token-grid border-b last:border-b-0">
+                <span className="truncate px-4 py-4">
+                  {token.name === "" ? t("tokens.unnamed") : token.name}
+                </span>
+                <span className="px-4 py-4 tabular-nums">
+                  {formatTime(token.createdAt, i18n.language)}
+                </span>
+                <span className="truncate px-4 py-4 font-mono text-xs">
+                  {token.scopes.join(", ")}
+                </span>
+                <span className="px-4 py-4 tabular-nums">
+                  {token.expiresAt._tag === "Some"
+                    ? formatTime(token.expiresAt.value, i18n.language)
+                    : t("tokens.never")}
+                </span>
+                <span className="flex items-center justify-end px-4 py-4">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setRevoking(token.tokenId)
+                    }}
+                  >
+                    {t("tokens.revoke")}
+                  </Button>
+                </span>
+              </div>
+            ))
+          )}
+        </section>
       </SettingsPage>
 
       <Dialog

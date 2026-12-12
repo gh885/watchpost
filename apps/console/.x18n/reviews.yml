@@ -431,6 +431,8 @@ sources:
     en-US: 15d69a6dfc120d
   settings:keys.description:
     en-US: 6f1dcba6d8bb2
+  settings:keys.disable:
+    en-US: ff9115601b243
   settings:keys.disabled:
     en-US: ff9115601b243
   settings:keys.dsn.copy:
@@ -443,7 +445,7 @@ sources:
     en-US: 10fb67d159f033
   settings:keys.emptyDescription:
     en-US: 723ba5d4285ea
-  settings:keys.enabled:
+  settings:keys.enable:
     en-US: 1bc19e0095cfe7
   settings:keys.enabledDescription:
     en-US: 196d3fe74d8579
@@ -463,6 +465,10 @@ sources:
     en-US: 8e0350f3da015
   settings:keys.unnamed:
     en-US: b21866c101887
+  settings:keys.updateFailed:
+    en-US: 1ad8a3e43c7085
+  settings:keys.updated:
+    en-US: 12ee996de1da31
   settings:organization.advancedSeer:
     en-US: 607175d5f009d
   settings:organization.auditLog:
@@ -571,10 +577,22 @@ sources:
     en-US: cd2cb0f99f5a3
   settings:project.teams:
     en-US: "80272182e28"
-  settings:project.teams.description:
-    en-US: 4623648e169d8
+  settings:project.teams.add:
+    en-US: 1b9b4f2b4d2d86
+  settings:project.teams.allAssigned:
+    en-US: 1dca62ed6f0d3
+  settings:project.teams.column:
+    en-US: 11967a5db0f5e
+  settings:project.teams.empty:
+    en-US: 1a050e2b11bd71
   settings:project.teams.failed:
     en-US: 1fb189bcf8ea38
+  settings:project.teams.intro:
+    en-US: 15925ab5e68e64
+  settings:project.teams.pageTitle:
+    en-US: 9da8cba18b14f
+  settings:project.teams.remove:
+    en-US: 17804617273af8
   settings:project.teams.saved:
     en-US: 15ffcb6911b789
   settings:project.teams.title:
@@ -627,8 +645,8 @@ sources:
     en-US: 13ecb6b9a5dce3
   settings:scopes.project:
     en-US: dae57a5308a20
-  settings:tokens.columns.actions:
-    en-US: 1d538da8576b04
+  settings:tokens.api:
+    en-US: 11bc0d233c2ae
   settings:tokens.columns.created:
     en-US: 3cd1958e8c5dc
   settings:tokens.columns.expires:

@@ -62,6 +62,7 @@ function ProjectKeysRoute() {
   const keys = useProjectKeys(projectId)
   const create = useCreateProjectKey(projectId)
   const remove = useDeleteProjectKey(projectId)
+  const update = useUpdateProjectKey(projectId)
   const [configuring, setConfiguring] = useState<string | undefined>(undefined)
   const [deleting, setDeleting] = useState<string | undefined>(undefined)
   const canAdmin = project?.canAdmin ?? false
@@ -114,18 +115,16 @@ function ProjectKeysRoute() {
               </Button>
             }
           >
-            <p className="text-xs text-muted-foreground">{t("keys.description")}</p>
+            <p className="text-sm text-muted-foreground">{t("keys.description")}</p>
           </SettingsToolbar>
           {keys.data.keys.map((key) => (
-            <section key={key.publicKey} className="overflow-hidden rounded-lg border bg-card">
-              <header className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-3">
+            <section key={key.publicKey} className="overflow-hidden rounded-md border bg-card">
+              <header className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2">
                 <div className="flex min-w-0 items-center gap-2">
-                  <h2 className="truncate text-sm font-semibold">
+                  <h2 className="truncate text-xs font-medium text-foreground uppercase">
                     {Option.getOrElse(key.name, () => t("keys.unnamed"))}
                   </h2>
-                  <Badge variant={key.enabled ? "default" : "outline"}>
-                    {key.enabled ? t("keys.enabled") : t("keys.disabled")}
-                  </Badge>
+                  {key.enabled ? null : <Badge variant="outline">{t("keys.disabled")}</Badge>}
                   <span className="text-xs text-muted-foreground">
                     {formatTime(key.createdAt, i18n.language)}
                   </span>
@@ -144,6 +143,30 @@ function ProjectKeysRoute() {
                   <Button
                     variant="outline"
                     size="sm"
+                    disabled={!canAdmin || update.isPending}
+                    onClick={() => {
+                      update.mutate(
+                        {
+                          publicKey: key.publicKey,
+                          name: Option.none(),
+                          enabled: Option.some(!key.enabled),
+                        },
+                        {
+                          onSuccess: () => {
+                            toast.add({ title: t("keys.updated") })
+                          },
+                          onError: () => {
+                            toast.add({ title: t("keys.updateFailed") })
+                          },
+                        },
+                      )
+                    }}
+                  >
+                    {key.enabled ? t("keys.disable") : t("keys.enable")}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
                     aria-label={t("keys.delete")}
                     disabled={!canAdmin || remove.isPending}
                     onClick={() => {
@@ -154,8 +177,10 @@ function ProjectKeysRoute() {
                   </Button>
                 </div>
               </header>
-              <div className="flex flex-col gap-2 px-4 py-3">
-                <Label htmlFor={`dsn-${key.publicKey}`}>{t("keys.dsn.label")}</Label>
+              <div className="flex flex-col gap-2 px-4 py-4">
+                <span className="text-xs font-medium text-muted-foreground uppercase">
+                  {t("keys.dsn.label")}
+                </span>
                 <InputGroup>
                   <InputGroupInput
                     id={`dsn-${key.publicKey}`}
