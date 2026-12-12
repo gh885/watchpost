@@ -96,4 +96,4 @@ const app = Layer.effectDiscard(program).pipe(
   Layer.provide([ConfigProvider.layer(ConfigProvider.fromEnv()), NodeFileSystem.layer]),
 )
 
-NodeRuntime.runMain(Effect.scoped(Layer.launch(app)))
+NodeRuntime.runMain(Effect.provide(Effect.void, app))
