@@ -463,8 +463,6 @@ sources:
     en-US: 8e0350f3da015
   settings:keys.unnamed:
     en-US: b21866c101887
-  settings:none:
-    en-US: a200ea4502761
   settings:organization.advancedSeer:
     en-US: 607175d5f009d
   settings:organization.auditLog:
@@ -585,14 +583,6 @@ sources:
     en-US: cdcd17dee6b49
   settings:project.userFeedback:
     en-US: f329abad60f8a
-  settings:projects.columns.actions:
-    en-US: 1d538da8576b04
-  settings:projects.columns.name:
-    en-US: dae57a5308a20
-  settings:projects.columns.platform:
-    en-US: 1633ab494aebd7
-  settings:projects.columns.teams:
-    en-US: 11967a5db0f5e
   settings:projects.create:
     en-US: 12704475cd2569
   settings:projects.empty:
@@ -629,8 +619,6 @@ sources:
     en-US: 12704475cd2569
   settings:projects.search:
     en-US: 6f012f9a71f5d
-  settings:projects.settings:
-    en-US: 716c8960ab427
   settings:projects.title:
     en-US: dae57a5308a20
   settings:scopes.account:
