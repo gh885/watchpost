@@ -1,5 +1,5 @@
 import {
-  asProblems,
+  toProblem,
   type CreateTokenArgs,
   Forbidden,
   type RevokeTokenArgs,
@@ -16,12 +16,16 @@ const assertProjects = Effect.fn("api.assertTokenProjects")(function* (
   const projects = yield* ProjectStore
   const memberships = yield* MembershipStore
   for (const projectId of projectIds ?? []) {
-    const project = yield* projects.get(projectId).pipe(asProblems)
-    const role = yield* memberships.role(project.organizationId, userId).pipe(asProblems)
+    const project = yield* projects.get(projectId).pipe(Effect.mapError(toProblem))
+    const role = yield* memberships
+      .role(project.organizationId, userId)
+      .pipe(Effect.mapError(toProblem))
     if (Option.isNone(role)) return false
     if (role.value !== "owner" && role.value !== "manager") {
       if (project.teamIds.length === 0) return false
-      const teams = yield* memberships.teams(userId, project.teamIds).pipe(asProblems)
+      const teams = yield* memberships
+        .teams(userId, project.teamIds)
+        .pipe(Effect.mapError(toProblem))
       if (teams.size === 0) return false
     }
   }
@@ -31,7 +35,7 @@ const assertProjects = Effect.fn("api.assertTokenProjects")(function* (
 export const listTokens = Effect.fn("api.listTokens")(function* () {
   const session = yield* requireSessionOnly()
   const store = yield* UserTokenStore
-  return { tokens: yield* store.list(session.userId).pipe(asProblems) }
+  return { tokens: yield* store.list(session.userId).pipe(Effect.mapError(toProblem)) }
 })
 
 export const createToken = Effect.fn("api.createToken")(function* ({ payload }: CreateTokenArgs) {
@@ -48,11 +52,13 @@ export const createToken = Effect.fn("api.createToken")(function* ({ payload }: 
       projectIds: payload.projectIds ?? [],
       expiresInDays: Option.fromUndefinedOr(payload.expiresInDays),
     })
-    .pipe(asProblems)
+    .pipe(Effect.mapError(toProblem))
 })
 
 export const revokeToken = Effect.fn("api.revokeToken")(function* ({ params }: RevokeTokenArgs) {
   const session = yield* requireSessionOnly()
   const store = yield* UserTokenStore
-  return { deleted: yield* store.revoke(session.userId, params.tokenId).pipe(asProblems) }
+  return {
+    deleted: yield* store.revoke(session.userId, params.tokenId).pipe(Effect.mapError(toProblem)),
+  }
 })

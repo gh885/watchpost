@@ -1,4 +1,4 @@
-import { asProblems, Forbidden, Unauthenticated } from "@watchpost/contract"
+import { Forbidden, toProblem, Unauthenticated } from "@watchpost/contract"
 import { Identity } from "@watchpost/identity"
 import { Effect, Option } from "effect"
 import { HttpServerRequest } from "effect/http"
@@ -13,7 +13,7 @@ const requireSession = Effect.fn("api.requireSession")(function* () {
   const identity = yield* Identity
   const session = yield* identity
     .session(new Headers(request.headers as Record<string, string>))
-    .pipe(asProblems)
+    .pipe(Effect.mapError(toProblem))
   if (Option.isNone(session)) return yield* new Unauthenticated({})
   return session.value
 })

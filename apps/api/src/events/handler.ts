@@ -1,6 +1,6 @@
 import {
   CurrentProject,
-  asProblems,
+  toProblem,
   type GetEventArgs,
   type ListEventsArgs,
 } from "@watchpost/contract"
@@ -23,20 +23,24 @@ export const listEvents = Effect.fn("api.listEvents")(function* ({ query }: List
       start: Option.fromUndefinedOr(query.start),
       end: Option.fromUndefinedOr(query.end),
     })
-    .pipe(asProblems)
+    .pipe(Effect.mapError(toProblem))
   return { events: page.items, nextCursor: page.nextCursor }
 })
 
 export const getRawEvent = Effect.fn("api.getRawEvent")(function* ({ params }: GetEventArgs) {
   yield* requireScope("event:read")
   const store = yield* EventStore
-  const stored = yield* store.get(yield* CurrentProject, params.eventId).pipe(asProblems)
+  const stored = yield* store
+    .get(yield* CurrentProject, params.eventId)
+    .pipe(Effect.mapError(toProblem))
   return stored.raw
 })
 
 export const getEvent = Effect.fn("api.getEvent")(function* ({ params }: GetEventArgs) {
   yield* requireScope("event:read")
   const store = yield* EventStore
-  const stored = yield* store.get(yield* CurrentProject, params.eventId).pipe(asProblems)
+  const stored = yield* store
+    .get(yield* CurrentProject, params.eventId)
+    .pipe(Effect.mapError(toProblem))
   return stored
 })

@@ -1,4 +1,4 @@
-import { asProblems, InvalidRequest, RateLimited } from "@watchpost/contract"
+import { InvalidRequest, RateLimited, toProblem } from "@watchpost/contract"
 import { IngestQueue, OutcomeStore } from "@watchpost/inbox"
 import { ProjectStore } from "@watchpost/projects"
 import { DateTime, Effect, Option } from "effect"
@@ -25,7 +25,9 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
   const receivedAt = DateTime.toEpochMillis(yield* DateTime.now) / 1000
   const auth = yield* readSentryAuth(request)
   const projects = yield* ProjectStore
-  const config = yield* projects.authorize(params.projectId, auth.sentry_key).pipe(asProblems)
+  const config = yield* projects
+    .authorize(params.projectId, auth.sentry_key)
+    .pipe(Effect.mapError(toProblem))
   const outcomes = yield* OutcomeStore
 
   const envelope = yield* readEnvelopeBody(request)
@@ -46,7 +48,7 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
 
   const reports = readClientReports(envelope)
   if (reports.length > 0)
-    yield* outcomes.record(params.projectId, receivedAt, reports).pipe(asProblems)
+    yield* outcomes.record(params.projectId, receivedAt, reports).pipe(Effect.mapError(toProblem))
 
   const hasEvent = envelope.items.some((item) => item.header.type === "event")
   const quota = Option.getOrNull(config.eventQuotaPerHour)
@@ -54,7 +56,7 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
     const windowStart = Math.floor(receivedAt / QUOTA_WINDOW_SECONDS) * QUOTA_WINDOW_SECONDS
     const accepted = yield* outcomes
       .acceptedCount(params.projectId, windowStart, windowStart + QUOTA_WINDOW_SECONDS)
-      .pipe(asProblems)
+      .pipe(Effect.mapError(toProblem))
     if (accepted >= quota) {
       const retryAfter = Math.ceil(windowStart + QUOTA_WINDOW_SECONDS - receivedAt)
       yield* outcomes
@@ -67,7 +69,7 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
             quantity: 1,
           },
         ])
-        .pipe(asProblems)
+        .pipe(Effect.mapError(toProblem))
       const problem = new RateLimited({
         detail: "项目用量超出配额",
         context: { limit: quota, retry_after: retryAfter },
@@ -111,7 +113,7 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
         }),
         configRevision: config.revision,
       })
-      .pipe(asProblems)
+      .pipe(Effect.mapError(toProblem))
     yield* outcomes
       .record(params.projectId, receivedAt, [
         {
@@ -122,7 +124,7 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
           quantity: 1,
         },
       ])
-      .pipe(asProblems)
+      .pipe(Effect.mapError(toProblem))
   }
 
   return {

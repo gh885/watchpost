@@ -1,7 +1,6 @@
 import {
   CurrentActor,
   CurrentProject,
-  asProblems,
   toProblem,
   type CreateSavedViewArgs,
   type DeleteIssueArgs,
@@ -29,7 +28,7 @@ import { requireScope } from "../scopes.ts"
 const storeTransaction = <A>(effect: Effect.Effect<A, IssueError, Db>) =>
   Effect.flatMap(Database, (database) =>
     database
-      .transaction(effect.pipe(asProblems))
+      .transaction(effect.pipe(Effect.mapError(toProblem)))
       .pipe(
         Effect.catchTag("SqlError", (error) =>
           Effect.fail(toProblem({ code: "SqlError", context: { reason: error.reason._tag } })),
@@ -58,7 +57,7 @@ export const listIssues = Effect.fn("api.listIssues")(function* ({ query }: List
       cursor: Option.fromUndefinedOr(query.cursor),
       limit: query.limit ?? pageSize,
     })
-    .pipe(asProblems)
+    .pipe(Effect.mapError(toProblem))
   return { issues: issues.items, nextCursor: issues.nextCursor }
 })
 
@@ -70,7 +69,7 @@ export const getIssueTagValues = Effect.fn("api.getIssueTagValues")(function* ({
   const store = yield* IssueStore
   const result = yield* store
     .tagValues(projectId, query.key, Option.fromUndefinedOr(query.search), query.limit ?? 20)
-    .pipe(asProblems)
+    .pipe(Effect.mapError(toProblem))
   return { values: result.values }
 })
 
@@ -103,7 +102,7 @@ export const listIssueTags = Effect.fn("api.listIssueTags")(function* ({
       limit: query.limit ?? 50,
       offset: query.offset ?? 0,
     })
-    .pipe(asProblems)
+    .pipe(Effect.mapError(toProblem))
 })
 
 export const listSavedViews = Effect.fn("api.listSavedViews")(function* () {
@@ -111,7 +110,7 @@ export const listSavedViews = Effect.fn("api.listSavedViews")(function* () {
   const projectId = yield* CurrentProject
   const actorId = yield* CurrentActor
   const store = yield* IssueStore
-  const views = yield* store.listViews(projectId, actorId).pipe(asProblems)
+  const views = yield* store.listViews(projectId, actorId).pipe(Effect.mapError(toProblem))
   return { views }
 })
 
@@ -122,7 +121,7 @@ export const createSavedView = Effect.fn("api.createSavedView")(function* ({
   const projectId = yield* CurrentProject
   const actorId = yield* CurrentActor
   const store = yield* IssueStore
-  const view = yield* store.createView(projectId, actorId, payload).pipe(asProblems)
+  const view = yield* store.createView(projectId, actorId, payload).pipe(Effect.mapError(toProblem))
   return view
 })
 
@@ -134,7 +133,9 @@ export const updateSavedView = Effect.fn("api.updateSavedView")(function* ({
   const projectId = yield* CurrentProject
   const actorId = yield* CurrentActor
   const store = yield* IssueStore
-  const view = yield* store.updateView(projectId, actorId, params.viewId, payload).pipe(asProblems)
+  const view = yield* store
+    .updateView(projectId, actorId, params.viewId, payload)
+    .pipe(Effect.mapError(toProblem))
   return view
 })
 
@@ -145,7 +146,9 @@ export const deleteSavedView = Effect.fn("api.deleteSavedView")(function* ({
   const projectId = yield* CurrentProject
   const actorId = yield* CurrentActor
   const store = yield* IssueStore
-  const result = yield* store.deleteView(projectId, actorId, params.viewId).pipe(asProblems)
+  const result = yield* store
+    .deleteView(projectId, actorId, params.viewId)
+    .pipe(Effect.mapError(toProblem))
   return { deleted: result.deleted }
 })
 
@@ -226,7 +229,7 @@ export const selectIssueEvent = Effect.fn("api.selectIssueEvent")(function* ({
       start: Option.fromUndefinedOr(query.start),
       end: Option.fromUndefinedOr(query.end),
     })
-    .pipe(asProblems)
+    .pipe(Effect.mapError(toProblem))
   return {
     first: selection.first,
     latest: selection.latest,
@@ -250,7 +253,7 @@ export const listIssueActivity = Effect.fn("api.listIssueActivity")(function* ({
       query.limit ?? pageSize,
       Option.fromUndefinedOr(query.cursor),
     )
-    .pipe(asProblems)
+    .pipe(Effect.mapError(toProblem))
   return { activities: page.items, nextCursor: page.nextCursor }
 })
 
@@ -265,7 +268,7 @@ export const getIssue = Effect.fn("api.getIssue")(function* ({ params, query }: 
       end: Option.fromUndefinedOr(query.end),
       trend: Option.fromUndefinedOr(query.trend),
     })
-    .pipe(asProblems)
+    .pipe(Effect.mapError(toProblem))
   return issue
 })
 

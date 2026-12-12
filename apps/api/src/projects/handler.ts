@@ -1,5 +1,5 @@
 import {
-  asProblems,
+  toProblem,
   type CreateProjectArgs,
   type CreateProjectKeyArgs,
   CurrentProject,
@@ -37,7 +37,7 @@ const headersOf = (request: HttpServerRequest.HttpServerRequest) => new Headers(
 const requireSession = Effect.fn("api.requireSession")(function* () {
   const request = yield* HttpServerRequest.HttpServerRequest
   const identity = yield* Identity
-  const session = yield* identity.session(headersOf(request)).pipe(asProblems)
+  const session = yield* identity.session(headersOf(request)).pipe(Effect.mapError(toProblem))
   if (Option.isNone(session)) return yield* new Unauthenticated({})
   return session.value
 })
@@ -45,7 +45,9 @@ const requireSession = Effect.fn("api.requireSession")(function* () {
 const requireRole = Effect.fn("api.requireRole")(function* (organizationId: OrganizationId) {
   const session = yield* requireSession()
   const memberships = yield* MembershipStore
-  const role = yield* memberships.role(organizationId, session.userId).pipe(asProblems)
+  const role = yield* memberships
+    .role(organizationId, session.userId)
+    .pipe(Effect.mapError(toProblem))
   if (Option.isNone(role)) return yield* new Forbidden({})
   return role.value
 })
@@ -61,7 +63,9 @@ const knownTeams = Effect.fn("api.knownTeams")(function* (
   teamIds: readonly TeamId[],
 ) {
   const memberships = yield* MembershipStore
-  const allowed = yield* memberships.organizationTeams(organizationId).pipe(asProblems)
+  const allowed = yield* memberships
+    .organizationTeams(organizationId)
+    .pipe(Effect.mapError(toProblem))
   return teamIds.every((teamId) => allowed.has(teamId))
 })
 
@@ -70,20 +74,22 @@ export const listProjects = Effect.fn("api.listProjects")(function* ({ query }: 
   const identity = yield* Identity
   const memberships = yield* MembershipStore
   const store = yield* ProjectStore
-  const session = yield* identity.session(headersOf(request)).pipe(asProblems)
+  const session = yield* identity.session(headersOf(request)).pipe(Effect.mapError(toProblem))
   if (Option.isNone(session)) return yield* new Unauthenticated({})
-  const role = yield* memberships.role(query.organizationId, session.value.userId).pipe(asProblems)
+  const role = yield* memberships
+    .role(query.organizationId, session.value.userId)
+    .pipe(Effect.mapError(toProblem))
   if (Option.isNone(role)) return yield* new Forbidden({})
   if (role.value === "billing") return { projects: [] }
   const permissions = orgRoles[role.value].statements.issue
   if (!permissions.includes("read")) return { projects: [] }
-  const projects = yield* store.list(query.organizationId).pipe(asProblems)
+  const projects = yield* store.list(query.organizationId).pipe(Effect.mapError(toProblem))
   const canReadAll = role.value === "owner" || role.value === "manager"
   const memberTeams = canReadAll
     ? undefined
     : yield* memberships
         .teams(session.value.userId, [...new Set(projects.flatMap((project) => project.teamIds))])
-        .pipe(asProblems)
+        .pipe(Effect.mapError(toProblem))
   const permissionsOf = {
     canWrite: permissions.includes("write"),
     canAdmin: permits(role.value, "update"),
@@ -114,7 +120,7 @@ export const createProject = Effect.fn("api.createProject")(function* ({
       platform: Option.fromUndefinedOr(payload.platform),
       teamIds: payload.teamIds,
     })
-    .pipe(asProblems)
+    .pipe(Effect.mapError(toProblem))
   return projectView(project, { canWrite: true, canAdmin: true })
 })
 
@@ -131,7 +137,7 @@ export const updateProject = Effect.fn("api.updateProject")(function* ({
     return yield* new InvalidRequest({ detail: "没有需要修改的字段" })
   }
   const store = yield* ProjectStore
-  const project = yield* store.get(params.projectId).pipe(asProblems)
+  const project = yield* store.get(params.projectId).pipe(Effect.mapError(toProblem))
   if (
     payload.teamIds !== undefined &&
     !(yield* knownTeams(project.organizationId, payload.teamIds))
@@ -144,7 +150,7 @@ export const updateProject = Effect.fn("api.updateProject")(function* ({
       platform: Option.fromUndefinedOr(payload.platform),
       teamIds: Option.fromUndefinedOr(payload.teamIds),
     })
-    .pipe(asProblems)
+    .pipe(Effect.mapError(toProblem))
   if (Option.isNone(updated)) return yield* new NotFound({})
   const scopes = yield* CurrentScopes
   return projectView(updated.value, {
@@ -158,7 +164,7 @@ export const deleteProject = Effect.fn("api.deleteProject")(function* ({
 }: DeleteProjectArgs) {
   yield* requireScope("project:write")
   const store = yield* ProjectStore
-  return { deleted: yield* store.remove(params.projectId).pipe(asProblems) }
+  return { deleted: yield* store.remove(params.projectId).pipe(Effect.mapError(toProblem)) }
 })
 
 export const listProjectKeys = Effect.fn("api.listProjectKeys")(function* (
@@ -167,7 +173,7 @@ export const listProjectKeys = Effect.fn("api.listProjectKeys")(function* (
   yield* requireScope("project:read")
   const projectId = yield* CurrentProject
   const store = yield* ProjectKeyStore
-  return { keys: yield* store.list(projectId).pipe(asProblems) }
+  return { keys: yield* store.list(projectId).pipe(Effect.mapError(toProblem)) }
 })
 
 export const createProjectKey = Effect.fn("api.createProjectKey")(function* ({
@@ -178,7 +184,7 @@ export const createProjectKey = Effect.fn("api.createProjectKey")(function* ({
   const store = yield* ProjectKeyStore
   return yield* store
     .create({ projectId, name: Option.fromUndefinedOr(payload.name) })
-    .pipe(asProblems)
+    .pipe(Effect.mapError(toProblem))
 })
 
 export const updateProjectKey = Effect.fn("api.updateProjectKey")(function* ({
@@ -195,7 +201,7 @@ export const updateProjectKey = Effect.fn("api.updateProjectKey")(function* ({
       name: Option.fromUndefinedOr(payload.name),
       enabled: Option.fromUndefinedOr(payload.enabled),
     })
-    .pipe(asProblems)
+    .pipe(Effect.mapError(toProblem))
   if (Option.isNone(updated)) return yield* new NotFound({})
   return updated.value
 })
@@ -205,5 +211,9 @@ export const deleteProjectKey = Effect.fn("api.deleteProjectKey")(function* ({
 }: DeleteProjectKeyArgs) {
   yield* requireScope("project:write")
   const store = yield* ProjectKeyStore
-  return { deleted: yield* store.remove(params.projectId, params.publicKey).pipe(asProblems) }
+  return {
+    deleted: yield* store
+      .remove(params.projectId, params.publicKey)
+      .pipe(Effect.mapError(toProblem)),
+  }
 })
