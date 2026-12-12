@@ -1,6 +1,6 @@
 import { ProjectIdSchema } from "@watchpost/projects/model"
 import { Db, epochOf, toDate, type Queryable } from "@watchpost/postgres"
-import { and, asc, eq, sql } from "drizzle-orm"
+import { and, asc, count, eq, gte, sql } from "drizzle-orm"
 import { DateTime, Effect, Layer, Option, Schema } from "effect"
 import {
   ActionError,
@@ -107,6 +107,25 @@ export const readActions = Effect.fn("issues.readActions")(function* (
   )
 })
 
+export const countOccurrences = Effect.fn("issues.countOccurrences")(function* (
+  db: Queryable,
+  issueId: string,
+  since: number,
+) {
+  const rows = yield* db
+    .select({ value: count() })
+    .from(issueActionLog)
+    .where(
+      and(
+        eq(issueActionLog.issueId, issueId),
+        eq(issueActionLog.type, "event_counted"),
+        gte(issueActionLog.occurredAt, toDate(since)),
+      ),
+    )
+    .pipe(Effect.mapError(toUnavailable))
+  return rows[0]?.value ?? 0
+})
+
 export const readCursor = Effect.fn("issues.readActionCursor")(function* (
   db: Queryable,
   name: string,
@@ -149,6 +168,9 @@ export const postgres = Layer.succeed(
     }),
     cursor: Effect.fn("ActionLog.cursor")(function* (name) {
       return yield* readCursor(yield* Db, name)
+    }),
+    countOccurrences: Effect.fn("ActionLog.countOccurrences")(function* (issueId, since) {
+      return yield* countOccurrences(yield* Db, issueId, since)
     }),
     advance: Effect.fn("ActionLog.advance")(function* (name, position) {
       return yield* advanceCursor(yield* Db, name, position)

@@ -16,6 +16,7 @@ export default defineConfig({
     "./packages/eventstore/src/postgres/node-schema.ts",
     "./packages/issues/src/postgres/schema.ts",
     "./packages/issues/src/postgres/action-schema.ts",
+    "./packages/alerts/src/postgres/schema.ts",
     "./packages/inbox/src/postgres/schema.ts",
   ],
   out: "./drizzle",

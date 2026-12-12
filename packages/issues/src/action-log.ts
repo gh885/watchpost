@@ -3,7 +3,7 @@ import { FAILURE_FIELDS, failureCodeSchema } from "@watchpost/model"
 import type { Db } from "@watchpost/postgres"
 import { ProjectIdSchema, type ProjectId } from "@watchpost/projects/model"
 import { Context, Schema, type Effect, type Option } from "effect"
-import { IssueIdSchema, IssuePrioritySchema, IssueStatusSchema } from "./model.ts"
+import { IssueIdSchema, IssuePrioritySchema, IssueStatusSchema, type IssueId } from "./model.ts"
 
 export const ACTION_SOURCE_VALUES = ["ingest", "api"] as const
 
@@ -108,6 +108,10 @@ export class ActionLog extends Context.Service<
       options: ReadOptions,
     ) => Effect.Effect<readonly RecordedAction[], ActionError, Db>
     readonly cursor: (name: string) => Effect.Effect<Option.Option<ActionPosition>, ActionError, Db>
+    readonly countOccurrences: (
+      issueId: IssueId,
+      since: number,
+    ) => Effect.Effect<number, ActionError, Db>
     readonly advance: (
       name: string,
       position: ActionPosition,

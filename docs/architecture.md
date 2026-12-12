@@ -90,3 +90,15 @@ Issue 的 last_seen 会变化，跨页查询不提供快照保证。
 事实在写入点产生，与业务写入同事务：事件计入、Issue 新建、自动回归在 `issues.record` 内发布，状态、优先级、负责人与删除在对应写操作内发布。回滚意味着事实也不存在；重复事件不产生事实，因为它没有新的计入。
 
 目前只有一个消费者，只打日志并推进游标，`apps/ops` 的 `action-log dump|reset` 用于查看与重放。`issue_activities` 仍是 Issue 详情页的展示数据，与 `status_changed` 事实重复；收敛方向是展示面改读事实流后删掉 `issue_activities`。
+
+## 告警
+
+规则、状态与命中分三张表，对照 Sentry 的 [Detector](https://github.com/getsentry/sentry/blob/master/src/sentry/workflow_engine/models/detector.py)、[DetectorState](https://github.com/getsentry/sentry/blob/master/src/sentry/workflow_engine/models/detector_state.py) 与 [WorkflowFireHistory](https://github.com/getsentry/sentry/blob/master/src/sentry/workflow_engine/models/workflow_fire_history.py)：`alert_rules` 存条件与节流窗口，`alert_rule_states` 只为节流保存最后命中时间，`alert_hits` 是只追加的命中事实。
+
+条件是单一封闭联合，首期支持新 Issue、回归与事件次数：次数条件在窗口内**严格大于**阈值才触发，与 Sentry 一致；窗口每次从事实流按 `(issue_id, occurred_at)` 现算，不维护累计计数器，避免统计口径与事件保留期打架。
+
+求值不在事件事务里：worker 用编号 `alerts` 的游标独立消费事实流，与只打日志的消费者共享同一份事实。规则只对自身创建之后的事实求值，启用前的历史不补发。节流按 `(规则, Issue)` 记最后命中时间，窗口内不重复命中。
+
+`(rule_id, event_id)` 唯一，一个事实对一条规则只记一次命中；重复求值不会重复记账。
+
+尚未实现：通知渠道与投递 outbox、environment 过滤、用户数阈值、规则编辑的 API 与控制台。命中目前只能通过数据库与 `apps/ops` 的 `alert-rule create|list` 观察。

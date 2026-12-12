@@ -555,6 +555,9 @@ importers:
       '@effect/platform-node':
         specifier: 'catalog:'
         version: 4.1.7(effect@4.1.7)(redis@6.4.0(@opentelemetry/api@1.10.0))
+      '@watchpost/alerts':
+        specifier: workspace:*
+        version: link:../../packages/alerts
       '@watchpost/config':
         specifier: workspace:*
         version: link:../../packages/config
@@ -629,6 +632,9 @@ importers:
       '@effect/platform-node':
         specifier: 'catalog:'
         version: 4.1.7(effect@4.1.7)(redis@6.4.0(@opentelemetry/api@1.10.0))
+      '@watchpost/alerts':
+        specifier: workspace:*
+        version: link:../../packages/alerts
       '@watchpost/config':
         specifier: workspace:*
         version: link:../../packages/config
@@ -650,6 +656,40 @@ importers:
       '@watchpost/postgres':
         specifier: workspace:*
         version: link:../../packages/postgres
+      effect:
+        specifier: 'catalog:'
+        version: 4.1.7
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.11
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.8.0(@opentelemetry/api@1.10.0)(@types/node@26.6.11)(@vitest/ui@5.1.1)(esbuild@0.28.2)(jiti@2.7.0)(svelte@5.59.2(@typescript-eslint/types@8.75.0))(typescript@7.0.2)(yaml@2.9.1)
+
+  packages/alerts:
+    dependencies:
+      '@watchpost/events':
+        specifier: workspace:*
+        version: link:../events
+      '@watchpost/issues':
+        specifier: workspace:*
+        version: link:../issues
+      '@watchpost/model':
+        specifier: workspace:*
+        version: link:../model
+      '@watchpost/postgres':
+        specifier: workspace:*
+        version: link:../postgres
+      '@watchpost/projects':
+        specifier: workspace:*
+        version: link:../projects
+      drizzle-orm:
+        specifier: 'catalog:'
+        version: 1.0.0-rc.6(@electric-sql/pglite@0.6.1)(@opentelemetry/api@1.10.0)(effect@4.1.7)(valibot@1.5.0(typescript@7.0.2))(zod@4.6.7)
       effect:
         specifier: 'catalog:'
         version: 4.1.7
