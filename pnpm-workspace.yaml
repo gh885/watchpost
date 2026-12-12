@@ -24,33 +24,31 @@ permissions:
     skills: true
 
 catalog:
-  "@effect/platform-node": ^4.1.7
+  "@effect/platform-node": ^4.2.1
   "@faker-js/faker": ^10.6.0
   "@sentry/icons": ^0.1.0
   "@sentry/node": ^11.22.0
   "@shadcn/lint": 0.2.5
   "@tanstack/react-table": ^9.3.1
-  "@types/node": ^26.6.5
-  "@x18n/cli": ^0.1.14
-  "@x18n/core": ^0.1.14
-  "better-auth": ^1.7.29
+  "@types/node": ^26.6.12
+  "@x18n/cli": ^0.1.15
+  "@x18n/core": ^0.1.15
+  "better-auth": ^1.7.30
   "better-auth-effect": ^1.0.2
   date-fns: ^4.4.0
   drizzle-kit: 1.0.0-rc.6
   drizzle-orm: 1.0.0-rc.6
-  effect: ^4.1.7
-  fallow: ^3.52.0
-  i18next: ^27.2.10
+  effect: ^4.2.1
+  fallow: ^3.57.0
+  i18next: ^27.2.12
   oxlint-plugin-react-doctor: ^0.9.23
   react-day-picker: ^10.0.2
   react-i18next: ^18.0.3
   recharts: 3.11.3
-  shiki: ^4.6.0
+  shiki: ^4.6.1
   stylelint: ^18.2.0
   typescript: ^7.0.2
-  vite: npm:@voidzero-dev/vite-plus-core@8.3.8001
-  vite-plus: 1.8.0
+  vite: npm:@voidzero-dev/vite-plus-core@8.4.0
+  vite-plus: 1.9.0
 overrides:
   vite@*: "catalog:"
-minimumReleaseAgeExclude:
-  - "@sentry/scraps@0.8.0"

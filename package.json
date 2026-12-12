@@ -23,7 +23,7 @@
     "stylelint": "stylelint \"apps/console/src/ui/**/*.css\" \"apps/console/src/**/*.css\""
   },
   "devDependencies": {
-    "@effect/tsgo": "0.74.1",
+    "@effect/tsgo": "0.76.2",
     "@sentry/node": "catalog:",
     "@shadcn/lint": "catalog:",
     "@types/node": "catalog:",
@@ -36,21 +36,22 @@
     "fallow": "catalog:",
     "oxlint-plugin-react-doctor": "catalog:",
     "stylelint": "catalog:",
+    "typescript": "catalog:",
     "vite-plus": "catalog:"
   },
   "optionalDependencies": {
-    "@effect/tsgo-darwin-arm64": "0.74.1",
-    "@effect/tsgo-darwin-x64": "0.74.1",
-    "@effect/tsgo-linux-arm": "0.74.1",
-    "@effect/tsgo-linux-arm64": "0.74.1",
-    "@effect/tsgo-linux-x64": "0.74.1",
-    "@effect/tsgo-win32-arm64": "0.74.1",
-    "@effect/tsgo-win32-x64": "0.74.1"
+    "@effect/tsgo-darwin-arm64": "0.76.2",
+    "@effect/tsgo-darwin-x64": "0.76.2",
+    "@effect/tsgo-linux-arm": "0.76.2",
+    "@effect/tsgo-linux-arm64": "0.76.2",
+    "@effect/tsgo-linux-x64": "0.76.2",
+    "@effect/tsgo-win32-arm64": "0.76.2",
+    "@effect/tsgo-win32-x64": "0.76.2"
   },
   "devEngines": {
     "packageManager": {
       "name": "pnpm",
-      "version": "12.23.0",
+      "version": "12.29.0",
       "onFail": "download"
     }
   },
