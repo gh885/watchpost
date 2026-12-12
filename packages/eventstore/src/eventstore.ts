@@ -5,7 +5,7 @@ import {
   type ProjectEvent,
   type EventId,
 } from "@watchpost/events/interfaces"
-import { FAILURE_FIELDS, failureCodeSchema, type Cursor, type Page } from "@watchpost/model"
+import type { CorruptError, Cursor, NotFoundError, Page, UnavailableError } from "@watchpost/model"
 
 import type { IssueIdSchema } from "@watchpost/issues/model"
 import { type ProjectId } from "@watchpost/projects/model"
@@ -15,14 +15,7 @@ import { type EventSummary, type Grouping, type StoredEvent } from "./model.ts"
 export { EventSummarySchema, GroupingSchema, StoredEventSchema } from "./model.ts"
 export type { EventSummary, Grouping, StoredEvent } from "./model.ts"
 
-export class StoreError extends Schema.TaggedError<StoreError, { readonly brand: unique symbol }>()(
-  "StoreError",
-  {
-    ...FAILURE_FIELDS,
-    code: failureCodeSchema(["Unavailable", "Corrupt", "NotFound"]),
-    cause: Schema.Defect(),
-  },
-) {}
+export type StoreError = CorruptError | NotFoundError | UnavailableError
 
 export class DuplicateEvent extends Schema.TaggedError<
   DuplicateEvent,

@@ -1,5 +1,5 @@
 import { EventIdSchema, TimestampSchema } from "@watchpost/events/interfaces"
-import { FAILURE_FIELDS, failureCodeSchema } from "@watchpost/model"
+import type { CorruptError, UnavailableError } from "@watchpost/model"
 import type { Db } from "@watchpost/postgres"
 import { ProjectIdSchema, type ProjectId } from "@watchpost/projects/model"
 import { Context, Schema, type Effect, type Option } from "effect"
@@ -91,14 +91,7 @@ export type ReadOptions = {
   readonly limit: number
 }
 
-export class ActionError extends Schema.TaggedError<
-  ActionError,
-  { readonly brand: unique symbol }
->()("ActionError", {
-  ...FAILURE_FIELDS,
-  code: failureCodeSchema(["Unavailable", "Corrupt"]),
-  cause: Schema.Defect(),
-}) {}
+export type ActionError = CorruptError | UnavailableError
 
 /** @effect-expect-leaking Db */
 export class ActionLog extends Context.Service<

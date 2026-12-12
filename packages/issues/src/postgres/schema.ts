@@ -1,3 +1,4 @@
+import { CorruptError } from "@watchpost/model"
 import {
   EVENT_TYPE_VALUES,
   LEVEL_VALUES,
@@ -43,7 +44,7 @@ import {
   SavedIssueViewSchema,
   StatusActivitySchema,
 } from "../model.ts"
-import { IssueError } from "../issue-store.ts"
+import type { IssueError } from "../issue-store.ts"
 
 export const issues = snakeCase.table(
   "issues",
@@ -249,7 +250,7 @@ const issueUpdate = createUpdateSchema(issues, {
   assigneeId: () => Schema.OptionFromNullOr(Schema.String),
 })
 
-const corrupt = (cause: unknown) => new IssueError({ code: "Corrupt", cause })
+const corrupt = (cause: unknown) => new CorruptError({ cause })
 
 export const encodeIssueInsert = Schema.encodeEffect(issueInsert)
 

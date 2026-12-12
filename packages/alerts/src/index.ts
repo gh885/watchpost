@@ -1,5 +1,6 @@
 export type { AlertRule, CreateRuleInput, HitInput, Occurrence } from "./alert-store.ts"
-export { AlertError, AlertRuleSchema, AlertStore } from "./alert-store.ts"
+export type { AlertError } from "./alert-store.ts"
+export { AlertRuleSchema, AlertStore } from "./alert-store.ts"
 export type { Evaluation } from "./engine.ts"
 export { evaluate } from "./engine.ts"
 export type { AlertAction, AlertCondition, AlertRuleId } from "./model.ts"

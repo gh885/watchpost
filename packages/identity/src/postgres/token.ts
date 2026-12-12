@@ -1,16 +1,17 @@
+import { CorruptError, UnauthenticatedError, UnavailableError } from "@watchpost/model"
 import { Db, epochMillis } from "@watchpost/postgres"
 import { eq, sql } from "drizzle-orm"
 import { Clock, Effect, Layer, Option, Schema } from "effect"
 import { Digest } from "effect/crypto"
 import { AuthScopeSchema } from "../scope.ts"
-import { TokenAccessSchema, TokenError, TokenStore } from "../token.ts"
+import { TokenAccessSchema, TokenStore } from "../token.ts"
 import { authTokenProjects, authTokens } from "./schema.ts"
 
-const unauthorized = () => new TokenError({ code: "Unauthenticated", cause: undefined })
+const unauthorized = () => new UnauthenticatedError()
 
-const unavailable = (cause: unknown) => new TokenError({ code: "Unavailable", cause })
+const unavailable = (cause: unknown) => new UnavailableError({ cause })
 
-const corrupt = (cause: unknown) => new TokenError({ code: "Corrupt", cause })
+const corrupt = (cause: unknown) => new CorruptError({ cause })
 
 const tokenRow = Schema.Struct({
   id: Schema.String.check(Schema.isUUID()),
@@ -29,7 +30,7 @@ const subject = (row: typeof tokenRow.Type) =>
       Option.match(row.organizationId, {
         onSome: (organizationId) =>
           Effect.succeed({ kind: "organization" as const, organizationId }),
-        onNone: () => Effect.fail(new TokenError({ code: "Corrupt", cause: "token 没有主体" })),
+        onNone: () => Effect.fail(new CorruptError({ cause: "token 没有主体" })),
       }),
   })
 

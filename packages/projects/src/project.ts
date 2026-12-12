@@ -1,4 +1,10 @@
-import { FAILURE_FIELDS, failureCodeSchema } from "@watchpost/model"
+import type {
+  CorruptError,
+  DeniedError,
+  InvalidError,
+  NotFoundError,
+  UnavailableError,
+} from "@watchpost/model"
 import {
   OrganizationIdSchema,
   type OrganizationId,
@@ -60,14 +66,12 @@ export type UpdateProjectInput = {
   readonly teamIds: Option.Option<readonly TeamId[]>
 }
 
-export class ProjectError extends Schema.TaggedError<
-  ProjectError,
-  { readonly brand: unique symbol }
->()("ProjectError", {
-  ...FAILURE_FIELDS,
-  code: failureCodeSchema(["Denied", "Invalid", "NotFound", "Unavailable", "Corrupt"]),
-  cause: Schema.Defect(),
-}) {}
+export type ProjectError =
+  | CorruptError
+  | DeniedError
+  | InvalidError
+  | NotFoundError
+  | UnavailableError
 
 export class ProjectStore extends Context.Service<
   ProjectStore,

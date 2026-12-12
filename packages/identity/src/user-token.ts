@@ -1,4 +1,4 @@
-import { FAILURE_FIELDS, failureCodeSchema } from "@watchpost/model"
+import type { CorruptError, InvalidError, NotFoundError, UnavailableError } from "@watchpost/model"
 import { type ProjectId, ProjectIdSchema } from "@watchpost/projects/model"
 import { Context, type Effect, type Option, Schema } from "effect"
 import { AuthScopeSchema, type AuthScope } from "./scope.ts"
@@ -21,14 +21,7 @@ export const IssuedUserTokenSchema = Schema.Struct({
 
 export type IssuedUserToken = typeof IssuedUserTokenSchema.Type
 
-export class UserTokenError extends Schema.TaggedError<
-  UserTokenError,
-  { readonly brand: unique symbol }
->()("UserTokenError", {
-  ...FAILURE_FIELDS,
-  code: failureCodeSchema(["Invalid", "NotFound", "Unavailable", "Corrupt"]),
-  cause: Schema.Defect(),
-}) {}
+export type UserTokenError = CorruptError | InvalidError | NotFoundError | UnavailableError
 
 export type CreateUserTokenInput = {
   readonly userId: string

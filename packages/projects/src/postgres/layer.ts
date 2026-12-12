@@ -1,21 +1,36 @@
+import {
+  CorruptError,
+  DeniedError,
+  InvalidError,
+  NotFoundError,
+  UnavailableError,
+} from "@watchpost/model"
 import { Database, Db } from "@watchpost/postgres"
 import { and, eq, sql } from "drizzle-orm"
 import { Effect, Layer, Option, Schema } from "effect"
 import { SecureRandom } from "effect/crypto"
+
 import {
   ProjectConfigSchema,
   ProjectDescriptorSchema,
-  ProjectError,
+  type ProjectError,
   ProjectStore,
   ProjectSummarySchema,
 } from "../project.ts"
 import { projectKeys, projectTeams, projects } from "./schema.ts"
 
-const unavailable = (cause: unknown) => new ProjectError({ code: "Unavailable", cause })
-const corrupt = (cause: unknown) => new ProjectError({ code: "Corrupt", cause })
-const denied = () => new ProjectError({ code: "Denied", cause: undefined })
-const missing = () => new ProjectError({ code: "NotFound", cause: undefined })
-const invalid = (reason: string) => new ProjectError({ code: "Invalid", cause: new Error(reason) })
+const isProjectError = (cause: unknown): cause is ProjectError =>
+  cause instanceof CorruptError ||
+  cause instanceof DeniedError ||
+  cause instanceof InvalidError ||
+  cause instanceof NotFoundError ||
+  cause instanceof UnavailableError
+
+const unavailable = (cause: unknown) => new UnavailableError({ cause })
+const corrupt = (cause: unknown) => new CorruptError({ cause })
+const denied = () => new DeniedError()
+const missing = () => new NotFoundError()
+const invalid = (reason: string) => new InvalidError({ cause: new Error(reason) })
 
 const teamIdsSelection = sql<
   string[]
@@ -99,11 +114,7 @@ export const postgres = Layer.effect(
               return true
             }),
           )
-          .pipe(
-            Effect.mapError((cause) =>
-              cause instanceof ProjectError ? cause : unavailable(cause),
-            ),
-          )
+          .pipe(Effect.mapError((cause) => (isProjectError(cause) ? cause : unavailable(cause))))
         return yield* summaryOf(projectId)
       }),
       update: Effect.fn("ProjectStore.update")(function* (projectId, input) {

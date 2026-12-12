@@ -1,12 +1,12 @@
 import { Database, Db, type Queryable } from "@watchpost/postgres"
 import { and, asc, eq, inArray, lt, lte, or, sql } from "drizzle-orm"
 import { Effect, Layer, Option, Schema } from "effect"
-import { FailureSchema } from "@watchpost/model"
-import { IngestError, IngestQueue, type Delivery } from "../inbox.ts"
+import { CorruptError, LeaseLostError, UnavailableError, FailureSchema } from "@watchpost/model"
+import { type Delivery, type IngestError, IngestQueue } from "../inbox.ts"
 import { encodeInboxInsert, inbox, inboxColumns } from "./schema.ts"
 
-const unavailable = (cause: unknown) => new IngestError({ code: "Unavailable", cause })
-const leaseLost = (delivery: Delivery) => new IngestError({ code: "LeaseLost", cause: delivery.id })
+const unavailable = (cause: unknown) => new UnavailableError({ cause })
+const leaseLost = (delivery: Delivery) => new LeaseLostError({ cause: delivery.id })
 const ownership = (delivery: Delivery) =>
   and(
     eq(inbox.id, delivery.id),
@@ -14,10 +14,15 @@ const ownership = (delivery: Delivery) =>
     eq(inbox.state, "processing"),
   )
 
-const corrupt = (cause: unknown) => new IngestError({ code: "Corrupt", cause })
+const corrupt = (cause: unknown) => new CorruptError({ cause })
+
+const isIngestError = (cause: unknown): cause is IngestError =>
+  cause instanceof CorruptError ||
+  cause instanceof LeaseLostError ||
+  cause instanceof UnavailableError
 
 const asIngestError = (cause: unknown): IngestError =>
-  cause instanceof IngestError ? cause : unavailable(cause)
+  isIngestError(cause) ? cause : unavailable(cause)
 
 const encodeFailure = Schema.encodeEffect(Schema.fromJsonString(FailureSchema))
 

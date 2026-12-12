@@ -11,13 +11,15 @@
 
 ## 错误映射
 
-领域包失败时只说失败码与上下文（`packages/model` 的 `Failure`），不认识 HTTP；失败码到 RFC 9457 problem 的映射只在 `packages/contract/src/problem.ts` 有一份穷尽表。`eventstore`、`issues`、`identity` 等包同时被 worker 消费，所以不引入 `effect/http-api`。
+失败的种类冻结在 `packages/model`：`FailureCode` 枚举与一一对应的 11 个错误类（`NotFoundError`、`UnavailableError`、`CorruptError`、`LeaseLostError`、`DatabaseError`、`TimeoutError`、`DefectError`、`UnauthenticatedError`、`DeniedError`、`InvalidError`、`TooLargeError`）。它们只依赖 `effect`，不认识 HTTP；每个类把 `code` 固定成字面量，实例编码出来仍是 `{ code, context? }`，所以 inbox 里持久化的失败形状与 worker 的 `failureOf` 都不受影响。
 
-api 的 handler 一律返回领域失败，由 `apps/api/src/api.ts` 的 `handled` 在注册处统一映射成 problem 类，handler 内部不构造 HTTP 错误。授权中间件属于契约的一部分，按 endpoint 声明直接用 problem 类失败。`apps/relay` 走 `HttpRouter` 自管响应，在自己的边界调用 `toProblem`。
+领域包按自己会产生的失败种类声明联合（`IngestError = CorruptError | LeaseLostError | UnavailableError` 等），服务签名保持原样；把 `unknown` 收敛成联合时写 `instanceof` 守卫。
 
-失败码与 problem 是一对多（`Unavailable`、`LeaseLost`、`SqlError` 都是 503，`TimeoutError` 是 504，`Defect` 是 500），所以领域错误不能直接充当 problem 类：HTTP 状态是投影策略，不是存储事实。具体原因用 `detail` 覆盖默认文案，结构化信息放 `context`。
+失败码到 RFC 9457 problem 的映射只有一份，在 `packages/contract/src/problem.ts`：`toProblem` 查类映射得到 problem 类，`detail` 取失败自带的或按码的默认文案。映射留在契约里，是因为状态码是投影策略而不是存储事实——`Unavailable`、`LeaseLost`、`SqlError` 都是 503，`TimeoutError` 是 504，`Defect` 是 500，领域包不该为它引入 `effect/http-api`。
 
-已知缺口：`context` 仍是自由 record，problem 的扩展字段在 OpenAPI 里不可见。把 `Failure` 改为按失败码区分的联合、由 problem 类声明结构化字段，是后续独立改动。
+api 的 handler 只返回领域失败，由 `apps/api/src/api.ts` 的 `handled` 在注册处统一映射；授权中间件属于契约的一部分，按 endpoint 声明直接用 problem 类失败；`apps/relay` 走 `HttpRouter` 自管响应，在自己的边界调用 `toProblem`。
+
+仍缺的是结构化字段：`context` 是自由 record，problem 的扩展字段在 OpenAPI 里不可见；要让客户端按类型解码，需要给不同用途的问题对象分配独立 `type` URI，属于协议改动。
 
 ## 授权
 

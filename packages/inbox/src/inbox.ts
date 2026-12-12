@@ -1,16 +1,14 @@
-import { FAILURE_FIELDS, failureCodeSchema, type Failure } from "@watchpost/model"
+import {
+  type CorruptError,
+  type Failure,
+  type LeaseLostError,
+  type UnavailableError,
+} from "@watchpost/model"
 import type { Db } from "@watchpost/postgres"
-import { Context, type Effect, type Option, Schema } from "effect"
+import { Context, type Effect, type Option } from "effect"
 import type { EventPayload } from "./event-payload.ts"
 
-export class IngestError extends Schema.TaggedError<
-  IngestError,
-  { readonly brand: unique symbol }
->()("IngestError", {
-  ...FAILURE_FIELDS,
-  code: failureCodeSchema(["Unavailable", "Corrupt", "LeaseLost"]),
-  cause: Schema.Defect(),
-}) {}
+export type IngestError = CorruptError | LeaseLostError | UnavailableError
 
 export type Delivery = {
   readonly id: string

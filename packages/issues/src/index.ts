@@ -40,5 +40,6 @@ export {
 export type { ActionPosition, RecordedAction } from "./action-log.ts"
 export { ActionLog, RecordedActionSchema } from "./action-log.ts"
 export type { IssueTagSort, IssueTagsOptions, ListOptions, RecordInput } from "./issue-store.ts"
-export { IssueError, IssueStore } from "./issue-store.ts"
+export type { IssueError } from "./issue-store.ts"
+export { IssueStore } from "./issue-store.ts"
 export { postgres } from "./postgres/layer.ts"

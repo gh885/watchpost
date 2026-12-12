@@ -1,5 +1,5 @@
 import type { EventIdSchema } from "@watchpost/events/interfaces"
-import { FAILURE_FIELDS, failureCodeSchema } from "@watchpost/model"
+import type { CorruptError, LeaseLostError, UnavailableError } from "@watchpost/model"
 import type { Db } from "@watchpost/postgres"
 import { ProjectIdSchema, type ProjectId } from "@watchpost/projects/model"
 import type { IssueId } from "@watchpost/issues/model"
@@ -13,14 +13,7 @@ import {
   type AlertRuleId,
 } from "./model.ts"
 
-export class AlertError extends Schema.TaggedError<AlertError, { readonly brand: unique symbol }>()(
-  "AlertError",
-  {
-    ...FAILURE_FIELDS,
-    code: failureCodeSchema(["Unavailable", "Corrupt", "LeaseLost"]),
-    cause: Schema.Defect(),
-  },
-) {}
+export type AlertError = CorruptError | LeaseLostError | UnavailableError
 
 export const AlertRuleSchema = Schema.Struct({
   id: AlertRuleIdSchema,

@@ -1,5 +1,6 @@
+import { CorruptError } from "@watchpost/model"
 import { ProjectEventSchema, type ProjectEvent } from "@watchpost/events/interfaces"
-import { EventStore, StoreError } from "@watchpost/eventstore"
+import { EventStore, type StoreError } from "@watchpost/eventstore"
 import { describe, getGrouping, GroupingResultSchema, normalize } from "@watchpost/events"
 import { Digest } from "effect/crypto"
 import { IssueStore, type IssueError } from "@watchpost/issues"
@@ -45,12 +46,12 @@ export class EventManager extends Context.Service<
             now: options.receivedAt,
             projectRoot: options.projectRoot,
           }),
-        ).pipe(Effect.mapError((cause) => new StoreError({ code: "Corrupt", cause })))
+        ).pipe(Effect.mapError((cause) => new CorruptError({ cause })))
         const descriptor = describe(event.event)
         const grouping = getGrouping(event.event)
         const serialized = yield* Schema.encodeEffect(Schema.fromJsonString(GroupingResultSchema))(
           grouping,
-        ).pipe(Effect.mapError((cause) => new StoreError({ code: "Corrupt", cause })))
+        ).pipe(Effect.mapError((cause) => new CorruptError({ cause })))
         const hash = yield* digest.digestHex(Digest.sha256, new TextEncoder().encode(serialized))
 
         return yield* database

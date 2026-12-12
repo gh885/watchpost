@@ -1,3 +1,4 @@
+import { CorruptError, NotFoundError, UnavailableError } from "@watchpost/model"
 import { eventColumns } from "@watchpost/events"
 import type { ProjectEvent, EventId, RawEvent } from "@watchpost/events/interfaces"
 
@@ -7,19 +8,19 @@ import { and, asc, desc, eq, gte, lt, sql } from "drizzle-orm"
 import { Effect, Option, Schema } from "effect"
 import {
   DuplicateEvent,
-  StoreError,
   type EventMetadata,
-  type StoredEvent,
   type IssueEventOptions,
   type IssueEventSelection,
   type ListOptions,
+  type StoreError,
+  type StoredEvent,
 } from "../eventstore.ts"
 import { EventSummarySchema, StoredEventSchema } from "../model.ts"
 import { getNode, putNode } from "./node.ts"
 import { encodeEventInsert, eventEdgeColumns, events } from "./schema.ts"
 
-const unavailable = (cause: unknown) => new StoreError({ code: "Unavailable", cause })
-const corrupt = (cause: unknown) => new StoreError({ code: "Corrupt", cause })
+const unavailable = (cause: unknown) => new UnavailableError({ cause })
+const corrupt = (cause: unknown) => new CorruptError({ cause })
 
 const decodeEventEdge = Schema.decodeUnknownEffect(eventEdgeColumns)
 const decodeEventSummary = Schema.decodeUnknownEffect(EventSummarySchema)
@@ -198,9 +199,9 @@ const loadStoredEvent = (
   },
   eventId: EventId,
 ): Effect.Effect<StoredEvent, StoreError> =>
-  Effect.flatMap(getNode(db, projectId, eventId), (raw) =>
+  Effect.flatMap(getNode(db, projectId, eventId), (raw): Effect.Effect<StoredEvent, StoreError> =>
     Option.match(raw, {
-      onNone: () => Effect.fail(new StoreError({ code: "NotFound", cause: eventId })),
+      onNone: () => Effect.fail(new NotFoundError({ cause: eventId })),
       onSome: (node: RawEvent) =>
         decodeStoredEvent({ ...row, event: node, raw: node }).pipe(Effect.mapError(corrupt)),
     }),
@@ -246,7 +247,7 @@ export const selectIssueEvent = Effect.fn("eventstore.selectIssueEvent")(functio
     .limit(1)
     .pipe(Effect.mapError(unavailable))
   if (row === undefined) {
-    return yield* new StoreError({ code: "NotFound", cause: target.value })
+    return yield* new NotFoundError({ cause: target.value })
   }
   const key = sql`(${row.timestamp}::timestamptz, ${target.value}::text)`
   const position = sql`(${events.timestamp}, ${events.eventId})`
@@ -278,6 +279,6 @@ export const getEvent = Effect.fn("eventstore.get")(function* (
     .limit(1)
     .pipe(Effect.mapError(unavailable))
   const row = rows[0]
-  if (row === undefined) return yield* new StoreError({ code: "NotFound", cause: eventId })
+  if (row === undefined) return yield* new NotFoundError({ cause: eventId })
   return yield* loadStoredEvent(db, projectId, row, eventId)
 })

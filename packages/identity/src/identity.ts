@@ -1,4 +1,4 @@
-import { FAILURE_FIELDS, failureCodeSchema } from "@watchpost/model"
+import type { CorruptError, UnauthenticatedError, UnavailableError } from "@watchpost/model"
 import { Context, type Effect, type Option, Schema } from "effect"
 import { ORG_ROLE_VALUES } from "./access.ts"
 
@@ -14,14 +14,7 @@ export const SessionSchema = Schema.Struct({
 
 export type Session = typeof SessionSchema.Type
 
-export class IdentityError extends Schema.TaggedError<
-  IdentityError,
-  { readonly brand: unique symbol }
->()("IdentityError", {
-  ...FAILURE_FIELDS,
-  code: failureCodeSchema(["Unauthenticated", "Unavailable", "Corrupt"]),
-  cause: Schema.Defect(),
-}) {}
+export type IdentityError = CorruptError | UnauthenticatedError | UnavailableError
 
 export class Identity extends Context.Service<
   Identity,

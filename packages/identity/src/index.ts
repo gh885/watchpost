@@ -7,23 +7,23 @@ export type { AuthConfig, SocialProviderConfig, SocialProviders } from "./auth.t
 export { authOptions, configuredProviders, createAuth } from "./auth.ts"
 export { OrgRoleSchema, SessionSchema } from "./identity.ts"
 export type { OrgRole, Session } from "./identity.ts"
-export { Identity, IdentityError } from "./identity.ts"
+export type { IdentityError } from "./identity.ts"
+export { Identity } from "./identity.ts"
 export { live } from "./layer.ts"
-export { TokenAccessSchema, TokenError, TokenStore } from "./token.ts"
+export type { TokenError } from "./token.ts"
+export { TokenAccessSchema, TokenStore } from "./token.ts"
 export type { TokenAccess, TokenSubject } from "./token.ts"
 export { tokenStore } from "./postgres/token.ts"
-export { MembershipError, MembershipStore } from "./membership.ts"
+export type { MembershipError } from "./membership.ts"
+export { MembershipStore } from "./membership.ts"
 export { membershipStore } from "./postgres/membership.ts"
 export { organizationTeamIds } from "./postgres/team.ts"
-export {
-  IssuedUserTokenSchema,
-  UserTokenError,
-  UserTokenSchema,
-  UserTokenStore,
-} from "./user-token.ts"
+export type { UserTokenError } from "./user-token.ts"
+export { IssuedUserTokenSchema, UserTokenSchema, UserTokenStore } from "./user-token.ts"
 export type { CreateUserTokenInput, IssuedUserToken, UserToken } from "./user-token.ts"
 export { userTokenStore } from "./postgres/user-token.ts"
 export { provisionIdentity } from "./provision.ts"
 export type { ProvisionedIdentity, ProvisionIdentityInput } from "./provision.ts"
-export { provisionToken, ProvisionTokenError } from "./token-provision.ts"
+export type { ProvisionTokenError } from "./token-provision.ts"
+export { provisionToken } from "./token-provision.ts"
 export type { ProvisionedToken, ProvisionTokenInput } from "./token-provision.ts"

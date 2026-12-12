@@ -1,9 +1,9 @@
-import { failureCodeSchema } from "@watchpost/model"
+import { InvalidError, NotFoundError, UnavailableError } from "@watchpost/model"
 import { type ProjectId, type Slug } from "@watchpost/projects/model"
 import { Database, Db } from "@watchpost/postgres"
 import { projects } from "@watchpost/projects/postgres/schema"
 import { eq, inArray } from "drizzle-orm"
-import { DateTime, Effect, Option, Schema } from "effect"
+import { DateTime, Effect, Option } from "effect"
 import { Digest, SecureRandom } from "effect/crypto"
 import {
   authTokenProjects,
@@ -15,13 +15,7 @@ import {
 } from "./postgres/schema.ts"
 import { READ_SCOPE_VALUES, type AuthScope } from "./scope.ts"
 
-export class ProvisionTokenError extends Schema.TaggedError<
-  ProvisionTokenError,
-  { readonly brand: unique symbol }
->()("ProvisionTokenError", {
-  code: failureCodeSchema(["Invalid", "NotFound", "Unavailable"]),
-  cause: Schema.Defect(),
-}) {}
+export type ProvisionTokenError = InvalidError | NotFoundError | UnavailableError
 
 export type ProvisionTokenInput = {
   readonly name: string
@@ -43,13 +37,15 @@ type Subject = {
   readonly organizationId: string | null
 }
 
-const unavailable = (cause: unknown) =>
-  cause instanceof ProvisionTokenError
-    ? cause
-    : new ProvisionTokenError({ code: "Unavailable", cause })
+const isProvisionTokenError = (cause: unknown): cause is ProvisionTokenError =>
+  cause instanceof InvalidError ||
+  cause instanceof NotFoundError ||
+  cause instanceof UnavailableError
 
-const invalid = (reason: string) =>
-  new ProvisionTokenError({ code: "Invalid", cause: new Error(reason) })
+const unavailable = (cause: unknown) =>
+  isProvisionTokenError(cause) ? cause : new UnavailableError({ cause })
+
+const invalid = (reason: string) => new InvalidError({ cause: new Error(reason) })
 
 const resolveSubject = Effect.fn("identity.resolveTokenSubject")(function* (
   input: ProvisionTokenInput,
@@ -123,7 +119,7 @@ export const provisionToken = Effect.fn("identity.provisionToken")(function* (
           tokenHash,
           scopes: [...input.scopes],
           expiresAt,
-        }).pipe(Effect.mapError((cause) => new ProvisionTokenError({ code: "Invalid", cause })))
+        }).pipe(Effect.mapError((cause) => new InvalidError({ cause })))
         const inserted = yield* tx
           .insert(authTokens)
           .values(values)
