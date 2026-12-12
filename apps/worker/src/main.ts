@@ -23,7 +23,10 @@ const program = Effect.gen(function* () {
     consumer(config),
     actionConsumer(config),
     alertConsumer(config),
-    deliveryConsumer(config),
+    deliveryConsumer({
+      pollMilliseconds: config.pollMilliseconds,
+      maxAttempts: config.deliveryMaxAttempts,
+    }),
     pruner(config.eventRetentionDays, config.inboxRetentionDays),
   ).pipe(
     Layer.provide(EventManager.layer),

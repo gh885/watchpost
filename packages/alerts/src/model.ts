@@ -8,6 +8,12 @@ export type AlertRuleId = typeof AlertRuleIdSchema.Type
 
 const positive = Schema.Int.check(Schema.isGreaterThan(0))
 
+export const DELIVERY_STATE_VALUES = ["pending", "processing", "delivered", "failed"] as const
+
+export const DeliveryStateSchema = Schema.Literals(DELIVERY_STATE_VALUES)
+
+export type DeliveryState = typeof DeliveryStateSchema.Type
+
 export const ALERT_CONDITION_VALUES = ["new_issue", "regression", "event_frequency"] as const
 
 export const AlertConditionSchema = Schema.Union([

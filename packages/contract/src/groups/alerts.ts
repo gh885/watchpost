@@ -2,6 +2,8 @@ import {
   AlertActionSchema,
   AlertConditionSchema,
   AlertRuleIdSchema,
+  DELIVERY_STATE_VALUES,
+  DeliveryStateSchema,
   type AlertRuleId,
 } from "@watchpost/alerts/model"
 import { ProjectIdSchema } from "@watchpost/projects/model"
@@ -43,6 +45,34 @@ const AlertHitViewSchema = Schema.Struct({
 })
 
 export type AlertHitView = typeof AlertHitViewSchema.Type
+
+const DeliveryViewSchema = Schema.Struct({
+  id: Schema.String,
+  ruleId: AlertRuleIdSchema,
+  ruleName: Schema.String,
+  hitId: Schema.String,
+  projectId: ProjectIdSchema,
+  issueId: IssueIdSchema,
+  target: AlertActionSchema,
+  state: DeliveryStateSchema,
+  attempts: Schema.Int,
+  lastError: Schema.OptionFromNullOr(Schema.String),
+  availableAt: TimestampSchema,
+  createdAt: TimestampSchema,
+  deliveredAt: Schema.OptionFromNullOr(TimestampSchema),
+})
+
+export type DeliveryView = typeof DeliveryViewSchema.Type
+
+const deliveryParams = Schema.Struct({
+  projectId: ProjectIdSchema,
+  deliveryId: Schema.String.check(Schema.isUUID()),
+})
+
+const deliveriesQuery = Schema.Struct({
+  state: Schema.optionalKey(Schema.Literals(DELIVERY_STATE_VALUES)),
+  limit: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100 }))),
+})
 
 const rulePayload = Schema.Struct({
   name: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(64)),
@@ -108,6 +138,27 @@ const listAlertHitsEndpoint = HttpApiEndpoint.get("listAlertHits", "/api/:projec
   error: errors,
 })
 
+const listAlertDeliveriesEndpoint = HttpApiEndpoint.get(
+  "listAlertDeliveries",
+  "/api/:projectId/alert-deliveries",
+  {
+    params: ProjectParamsSchema,
+    query: deliveriesQuery,
+    success: Schema.Struct({ deliveries: Schema.Array(DeliveryViewSchema) }),
+    error: errors,
+  },
+)
+
+const retryAlertDeliveryEndpoint = HttpApiEndpoint.post(
+  "retryAlertDelivery",
+  "/api/:projectId/alert-deliveries/:deliveryId/retry",
+  {
+    params: deliveryParams,
+    success: DeliveryViewSchema,
+    error: errors,
+  },
+)
+
 export const alertsGroup = HttpApiGroup.make("alerts")
   .add(
     listAlertRulesEndpoint,
@@ -115,6 +166,8 @@ export const alertsGroup = HttpApiGroup.make("alerts")
     updateAlertRuleEndpoint,
     deleteAlertRuleEndpoint,
     listAlertHitsEndpoint,
+    listAlertDeliveriesEndpoint,
+    retryAlertDeliveryEndpoint,
   )
   .middleware(Authorization)
 
@@ -139,6 +192,13 @@ export type DeleteAlertRuleArgs = {
 export type ListAlertHitsArgs = {
   readonly params: ParamsOf<typeof listAlertHitsEndpoint>
   readonly query: QueryOf<typeof listAlertHitsEndpoint>
+}
+export type ListAlertDeliveriesArgs = {
+  readonly params: ParamsOf<typeof listAlertDeliveriesEndpoint>
+  readonly query: QueryOf<typeof listAlertDeliveriesEndpoint>
+}
+export type RetryAlertDeliveryArgs = {
+  readonly params: ParamsOf<typeof retryAlertDeliveryEndpoint>
 }
 
 export type { AlertRuleId }

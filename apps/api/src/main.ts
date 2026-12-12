@@ -2,6 +2,7 @@ import { createServer } from "node:http"
 import { ConfigProvider, Effect, Layer, Option, References } from "effect"
 import { HttpMiddleware, HttpRouter } from "effect/http"
 import { NodeFileSystem, NodeHttpServer, NodeRuntime } from "@effect/platform-node"
+import { outbox as alertOutbox } from "@watchpost/alerts"
 import { postgres as alerts } from "@watchpost/alerts/postgres"
 import { events as eventTable, postgres as eventStorePostgres } from "@watchpost/eventstore"
 import {
@@ -65,6 +66,7 @@ const program = Effect.gen(function* () {
     Layer.provide(SecureRandom.layerWebCrypto),
     Layer.provide(outcomes),
     Layer.provide(alerts),
+    Layer.provide(alertOutbox),
     Layer.provide(eventStorePostgres),
     Layer.provide(issueStorePostgres(eventTable)),
     Layer.provide(postgres({ url: config.databaseUrl })),

@@ -4,8 +4,10 @@ import { HttpApiBuilder, HttpApiMiddleware, HttpApiSwagger } from "effect/http-a
 import {
   createAlertRule,
   deleteAlertRule,
+  listAlertDeliveries,
   listAlertHits,
   listAlertRules,
+  retryAlertDelivery,
   updateAlertRule,
 } from "./alerts/handler.ts"
 import { getConfig } from "./auth-providers.ts"
@@ -82,7 +84,9 @@ const alertsHandlers = HttpApiBuilder.group(api, "alerts", (handlers) =>
     .handle("createAlertRule", createAlertRule)
     .handle("updateAlertRule", updateAlertRule)
     .handle("deleteAlertRule", deleteAlertRule)
-    .handle("listAlertHits", listAlertHits),
+    .handle("listAlertHits", listAlertHits)
+    .handle("listAlertDeliveries", listAlertDeliveries)
+    .handle("retryAlertDelivery", retryAlertDelivery),
 )
 
 const projectsHandlers = HttpApiBuilder.group(api, "projects", (handlers) =>

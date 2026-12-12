@@ -125,9 +125,13 @@ webhook 地址不做网段限制，自托管部署需要自己限制出站；跨
 
 Scope 用 `alert:read` / `alert:write`，Sentry 是 `alerts:write` 一个 scope 管读写；角色映射里 owner / manager / admin 可写，member 只读，billing 没有。契约层只从 `@watchpost/alerts/model` 取 schema，不从包根取，否则 drizzle 会进浏览器依赖图。
 
-控制台账单把规则的条件、节流、动作与最近命中放在一张列表里，命中记录单独列出（时间 / 规则 / Issue / 观测值），不做 Sentry 的「规则详情 + 命中图表」两级页面。
+控制台账单把规则的条件、节流、动作与最近命中放在一张列表里，命中记录单独列出（时间 / 规则 / Issue / 观测值），投递记录再单独一块（状态 / 目标 / 尝试次数 / 最后错误，按状态筛选），不做 Sentry 的「规则详情 + 命中图表」两级页面。
 
-尚未实现：邮件渠道、environment 过滤、用户数阈值、失败投递的重试入口、命中记录的过滤与分页。
+投递记录读的是 `notification_outbox` 本身，不另建读模型：`alert_hits` 提供 `project_id`，读取时按它连表过滤可见性。手动重试只接受 `failed`，把行改回 `pending` 并把 `attempts` 归零——人工介入意味着重新给一份完整的重试预算；`pending` / `processing` 的投递重试返回 404，不重排也不抢占租约。Sentry 没有对应入口：它的告警通知在触发链里同步发出，没有可重试的队列表。
+
+自动重试与人工重试共用一个上限 `WORKER_DELIVERY_MAX_ATTEMPTS`（默认 5），`deliveryConsumer` 只读这一项，不读 ingest 的 `WORKER_MAX_ATTEMPTS`。
+
+尚未实现：邮件渠道、environment 过滤、用户数阈值、命中记录的过滤与分页、投递记录的批量重试。
 
 ## 采集用量与限流
 
