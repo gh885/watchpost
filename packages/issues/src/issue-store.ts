@@ -1,5 +1,11 @@
 import type { EventId, EventTypeSchema, LevelSchema, Location } from "@watchpost/events/interfaces"
-import { FAILURE_FIELDS, failureCodeSchema, type Cursor, type Page } from "@watchpost/model"
+import {
+  type CorruptError,
+  type Cursor,
+  type NotFoundError,
+  type Page,
+  type UnavailableError,
+} from "@watchpost/model"
 import {
   type Issue,
   type IssueId,
@@ -15,16 +21,9 @@ import {
 import { type ProjectId } from "@watchpost/projects/model"
 
 import type { Db } from "@watchpost/postgres"
-import { Context, type Effect, type Option, Schema } from "effect"
+import { Context, type Effect, type Option } from "effect"
 
-export class IssueError extends Schema.TaggedError<IssueError, { readonly brand: unique symbol }>()(
-  "IssueError",
-  {
-    ...FAILURE_FIELDS,
-    code: failureCodeSchema(["Unavailable", "Corrupt", "NotFound"]),
-    cause: Schema.Defect(),
-  },
-) {}
+export type IssueError = CorruptError | NotFoundError | UnavailableError
 
 export type RecordInput = {
   readonly projectId: ProjectId

@@ -1,4 +1,4 @@
-import { FAILURE_FIELDS, failureCodeSchema } from "@watchpost/model"
+import type { CorruptError, InvalidError, NotFoundError, UnavailableError } from "@watchpost/model"
 import { Context, type Effect, type Option, Schema } from "effect"
 import { type ProjectId, ProjectIdSchema } from "./model.ts"
 
@@ -27,14 +27,7 @@ export const dsnOf = (
   return `${url.protocol}//${key.publicKey}@${url.host}${path}/${key.projectId}`
 }
 
-export class ProjectKeyError extends Schema.TaggedError<
-  ProjectKeyError,
-  { readonly brand: unique symbol }
->()("ProjectKeyError", {
-  ...FAILURE_FIELDS,
-  code: failureCodeSchema(["Invalid", "NotFound", "Unavailable", "Corrupt"]),
-  cause: Schema.Defect(),
-}) {}
+export type ProjectKeyError = CorruptError | InvalidError | NotFoundError | UnavailableError
 
 export type CreateKeyInput = {
   readonly projectId: ProjectId

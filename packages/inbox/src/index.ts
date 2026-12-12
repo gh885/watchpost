@@ -1,6 +1,7 @@
 export { EventPayloadSchema } from "./event-payload.ts"
 export type { EventPayload } from "./event-payload.ts"
-export { IngestError, IngestQueue } from "./inbox.ts"
+export type { IngestError } from "./inbox.ts"
+export { IngestQueue } from "./inbox.ts"
 export type { Delivery } from "./inbox.ts"
 export type { DataCategory, Outcome, OutcomeRecord, UsageWindow } from "./outcome.ts"
 export {

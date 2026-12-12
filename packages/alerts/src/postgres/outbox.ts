@@ -1,7 +1,8 @@
+import { CorruptError, UnavailableError, LeaseLostError } from "@watchpost/model"
 import { Database, Db, type Queryable } from "@watchpost/postgres"
 import { and, asc, eq, lte, or, sql } from "drizzle-orm"
 import { Effect, Layer, Option, Schema } from "effect"
-import { AlertError } from "../alert-store.ts"
+import type { AlertError } from "../alert-store.ts"
 import {
   NotificationOutbox,
   NotificationPayloadSchema,
@@ -12,11 +13,16 @@ import {
 import { AlertActionSchema } from "../model.ts"
 import { notificationOutbox } from "./schema.ts"
 
-const toUnavailable = (cause: unknown) => new AlertError({ code: "Unavailable", cause })
+const isAlertError = (cause: unknown): cause is AlertError =>
+  cause instanceof CorruptError ||
+  cause instanceof LeaseLostError ||
+  cause instanceof UnavailableError
 
-const toCorrupt = (cause: unknown) => new AlertError({ code: "Corrupt", cause })
+const toUnavailable = (cause: unknown) => new UnavailableError({ cause })
 
-const leaseLost = (delivery: Delivery) => new AlertError({ code: "LeaseLost", cause: delivery.id })
+const toCorrupt = (cause: unknown) => new CorruptError({ cause })
+
+const leaseLost = (delivery: Delivery) => new LeaseLostError({ cause: delivery.id })
 
 const ownership = (delivery: Delivery) =>
   and(
@@ -132,7 +138,7 @@ export const postgres = Layer.effect(
           )
           .pipe(
             Effect.mapError((cause: unknown) =>
-              cause instanceof AlertError ? cause : toUnavailable(cause),
+              isAlertError(cause) ? cause : toUnavailable(cause),
             ),
           )
       }),

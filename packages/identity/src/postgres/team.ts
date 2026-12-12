@@ -1,13 +1,14 @@
+import { CorruptError, UnavailableError } from "@watchpost/model"
 import { Db } from "@watchpost/postgres"
 import { type OrganizationId, type TeamId, TeamIdSchema } from "@watchpost/projects/model"
 import { eq } from "drizzle-orm"
 import { Effect, Schema } from "effect"
-import { MembershipError } from "../membership.ts"
+import type { MembershipError } from "../membership.ts"
 import { teams } from "./schema.ts"
 
-const unavailable = (cause: unknown) => new MembershipError({ code: "Unavailable", cause })
+const unavailable = (cause: unknown) => new UnavailableError({ cause })
 
-const corrupt = (cause: unknown) => new MembershipError({ code: "Corrupt", cause })
+const corrupt = (cause: unknown) => new CorruptError({ cause })
 
 export const organizationTeamIds = Effect.fn("identity.organizationTeamIds")(function* (
   organizationId: OrganizationId,

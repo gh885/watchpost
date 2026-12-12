@@ -1,9 +1,9 @@
+import { CorruptError, UnavailableError } from "@watchpost/model"
 import { ProjectIdSchema } from "@watchpost/projects/model"
 import { Db, epochOf, toDate, type Queryable } from "@watchpost/postgres"
 import { and, asc, count, eq, gte, sql } from "drizzle-orm"
 import { DateTime, Effect, Layer, Option, Schema } from "effect"
 import {
-  ActionError,
   ActionLog,
   ActionSourceSchema,
   COMMIT_WINDOW_SECONDS,
@@ -16,9 +16,9 @@ import {
 } from "../action-log.ts"
 import { actionLogCursors, issueActionLog } from "./action-schema.ts"
 
-const toUnavailable = (cause: unknown) => new ActionError({ code: "Unavailable", cause })
+const toUnavailable = (cause: unknown) => new UnavailableError({ cause })
 
-const toCorrupt = (cause: unknown) => new ActionError({ code: "Corrupt", cause })
+const toCorrupt = (cause: unknown) => new CorruptError({ cause })
 
 const decodeAction = Schema.decodeUnknownEffect(IssueActionSchema)
 

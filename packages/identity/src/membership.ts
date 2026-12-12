@@ -1,16 +1,9 @@
-import { FAILURE_FIELDS, failureCodeSchema } from "@watchpost/model"
+import { type CorruptError, type UnavailableError } from "@watchpost/model"
 import type { OrganizationId, TeamId } from "@watchpost/projects/model"
-import { Context, type Effect, type Option, Schema } from "effect"
+import { Context, type Effect, type Option } from "effect"
 import type { OrgRole } from "./identity.ts"
 
-export class MembershipError extends Schema.TaggedError<
-  MembershipError,
-  { readonly brand: unique symbol }
->()("MembershipError", {
-  ...FAILURE_FIELDS,
-  code: failureCodeSchema(["Unavailable", "Corrupt"]),
-  cause: Schema.Defect(),
-}) {}
+export type MembershipError = CorruptError | UnavailableError
 
 export class MembershipStore extends Context.Service<
   MembershipStore,

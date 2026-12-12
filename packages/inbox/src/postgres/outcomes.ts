@@ -1,12 +1,11 @@
-import { USAGE_OUTCOME_VALUES, type UsageBucket } from "@watchpost/model"
+import { UnavailableError, USAGE_OUTCOME_VALUES, type UsageBucket } from "@watchpost/model"
 import { Db, toDate, type Queryable } from "@watchpost/postgres"
 import { and, asc, eq, gte, lt, lte, sql } from "drizzle-orm"
 import { Effect, Layer, Option } from "effect"
-import { IngestError } from "../inbox.ts"
 import { OutcomeStore, type OutcomeRecord, type UsageWindow } from "../outcome.ts"
 import { ingestOutcomes } from "./outcome-schema.ts"
 
-const unavailable = (cause: unknown) => new IngestError({ code: "Unavailable", cause })
+const unavailable = (cause: unknown) => new UnavailableError({ cause })
 
 export const recordOutcomes = Effect.fn("outcomes.record")(function* (
   db: Queryable,

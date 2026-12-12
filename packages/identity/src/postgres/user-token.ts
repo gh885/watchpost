@@ -1,3 +1,4 @@
+import { CorruptError, InvalidError, NotFoundError, UnavailableError } from "@watchpost/model"
 import { Database, Db, epochSeconds } from "@watchpost/postgres"
 import { ProjectIdSchema } from "@watchpost/projects/model"
 import { projects } from "@watchpost/projects/postgres/schema"
@@ -5,16 +6,21 @@ import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm"
 import { DateTime, Effect, Layer, Option, Schema } from "effect"
 import { Digest, SecureRandom } from "effect/crypto"
 import { AuthScopeSchema } from "../scope.ts"
-import { type CreateUserTokenInput, UserTokenError, UserTokenStore } from "../user-token.ts"
+import { type CreateUserTokenInput, UserTokenStore, type UserTokenError } from "../user-token.ts"
 import { authTokenProjects, authTokens, organizationMembers } from "./schema.ts"
 
+const isUserTokenError = (cause: unknown): cause is UserTokenError =>
+  cause instanceof CorruptError ||
+  cause instanceof InvalidError ||
+  cause instanceof NotFoundError ||
+  cause instanceof UnavailableError
+
 const unavailable = (cause: unknown) =>
-  cause instanceof UserTokenError ? cause : new UserTokenError({ code: "Unavailable", cause })
+  isUserTokenError(cause) ? cause : new UnavailableError({ cause })
 
-const corrupt = (cause: unknown) => new UserTokenError({ code: "Corrupt", cause })
+const corrupt = (cause: unknown) => new CorruptError({ cause })
 
-const invalid = (reason: string) =>
-  new UserTokenError({ code: "Invalid", cause: new Error(reason) })
+const invalid = (reason: string) => new InvalidError({ cause: new Error(reason) })
 
 const projectIdsSelection = sql<
   string[]

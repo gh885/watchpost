@@ -1,21 +1,16 @@
+import { CorruptError, UnavailableError } from "@watchpost/model"
 import { epochOf, epochSeconds, toDate, Db, type Queryable } from "@watchpost/postgres"
 import { and, desc, eq } from "drizzle-orm"
 import { createSelectSchema } from "drizzle-orm/effect-schema"
 import { Effect, Layer, Option, Schema, SchemaGetter } from "effect"
-import {
-  AlertError,
-  AlertRuleSchema,
-  AlertStore,
-  type CreateRuleInput,
-  type HitInput,
-} from "../alert-store.ts"
+import { AlertRuleSchema, AlertStore, type CreateRuleInput, type HitInput } from "../alert-store.ts"
 import { AlertActionSchema, AlertConditionSchema } from "../model.ts"
 import { enqueue } from "./outbox.ts"
 import { alertHits, alertRuleStates, alertRules } from "./schema.ts"
 
-const toUnavailable = (cause: unknown) => new AlertError({ code: "Unavailable", cause })
+const toUnavailable = (cause: unknown) => new UnavailableError({ cause })
 
-const toCorrupt = (cause: unknown) => new AlertError({ code: "Corrupt", cause })
+const toCorrupt = (cause: unknown) => new CorruptError({ cause })
 
 const ruleColumns = createSelectSchema(alertRules, { createdAt: () => epochSeconds })
 

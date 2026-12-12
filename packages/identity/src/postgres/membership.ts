@@ -1,16 +1,17 @@
+import { CorruptError, UnavailableError } from "@watchpost/model"
 import { Db } from "@watchpost/postgres"
 import { and, eq, inArray } from "drizzle-orm"
 import { Effect, Layer, Option, Schema } from "effect"
 import { type TeamId, TeamIdSchema } from "@watchpost/projects/model"
 import { OrgRoleSchema } from "../identity.ts"
-import { MembershipError, MembershipStore } from "../membership.ts"
+import { MembershipStore } from "../membership.ts"
 import { organizationMembers, teamMembers, teams } from "./schema.ts"
 
-const unavailable = (cause: unknown) => new MembershipError({ code: "Unavailable", cause })
+const unavailable = (cause: unknown) => new UnavailableError({ cause })
 
 const decodeRole = (input: string) =>
   Schema.decodeUnknownEffect(OrgRoleSchema)(input).pipe(
-    Effect.mapError((cause) => new MembershipError({ code: "Corrupt", cause })),
+    Effect.mapError((cause) => new CorruptError({ cause })),
   )
 
 export const membershipStore = Layer.effect(
@@ -45,7 +46,7 @@ export const membershipStore = Layer.effect(
           .pipe(Effect.mapError(unavailable))
         const memberTeams = yield* Schema.decodeEffect(Schema.Array(TeamIdSchema))(
           rows.map((row) => row.teamId),
-        ).pipe(Effect.mapError((cause) => new MembershipError({ code: "Corrupt", cause })))
+        ).pipe(Effect.mapError((cause) => new CorruptError({ cause })))
         return new Set(memberTeams)
       }),
       organizationTeams: Effect.fn("MembershipStore.organizationTeams")(function* (organizationId) {
@@ -57,7 +58,7 @@ export const membershipStore = Layer.effect(
         return new Set(
           yield* Schema.decodeEffect(Schema.Array(TeamIdSchema))(
             rows.map((row) => row.teamId),
-          ).pipe(Effect.mapError((cause) => new MembershipError({ code: "Corrupt", cause }))),
+          ).pipe(Effect.mapError((cause) => new CorruptError({ cause }))),
         )
       }),
     })
