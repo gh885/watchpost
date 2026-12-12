@@ -41,7 +41,7 @@ function ProjectSettingsRoute() {
 
   return (
     <>
-      <PageHeader title={project?.slug ?? t("project.title")} />
+      <PageHeader title={t("project.general.title")} />
       {projects.isPending || projects.isError || project === undefined ? (
         <div className="p-4">
           <QueryState
@@ -93,11 +93,11 @@ function Settings({ project }: { readonly project: ProjectListItem }) {
             onChange={(event) => {
               setEditedSlug(event.target.value)
             }}
-            className="w-72"
+            size="lg"
+            className="min-w-0 flex-1"
             aria-label={t("project.details.slug.label")}
           />
           <Button
-            size="sm"
             disabled={!project.canAdmin || update.isPending || slug.trim() === project.slug}
             onClick={() => {
               update.mutate(
@@ -121,7 +121,14 @@ function Settings({ project }: { readonly project: ProjectListItem }) {
           label={t("project.details.id.label")}
           description={t("project.details.id.description")}
         >
-          <span className="font-mono text-xs">{project.projectId}</span>
+          <Input
+            value={project.projectId}
+            readOnly
+            disabled
+            size="lg"
+            className="font-mono"
+            aria-label={t("project.details.id.label")}
+          />
         </SettingsRow>
         <SettingsRow
           label={t("project.details.platform.label")}
@@ -134,11 +141,11 @@ function Settings({ project }: { readonly project: ProjectListItem }) {
             onChange={(event) => {
               setEditedPlatform(event.target.value)
             }}
-            className="w-72"
+            size="lg"
+            className="min-w-0 flex-1"
             aria-label={t("project.details.platform.label")}
           />
           <Button
-            size="sm"
             disabled={
               !project.canAdmin ||
               update.isPending ||
@@ -171,7 +178,6 @@ function Settings({ project }: { readonly project: ProjectListItem }) {
         >
           <Button
             variant="destructive"
-            size="sm"
             disabled={!project.canAdmin}
             onClick={() => {
               setConfirming(true)

@@ -537,6 +537,8 @@ sources:
     en-US: 9f490b66edaf9
   settings:project.general:
     en-US: ce995bd2d97cc
+  settings:project.general.title:
+    en-US: ce995bd2d97cc
   settings:project.issueGrouping:
     en-US: 1723e3e0b756e1
   settings:project.loaderScript:
@@ -577,8 +579,6 @@ sources:
     en-US: 15ffcb6911b789
   settings:project.teams.title:
     en-US: 11967a5db0f5e
-  settings:project.title:
-    en-US: 1043e3e26cb39d
   settings:project.toolbar:
     en-US: cdcd17dee6b49
   settings:project.userFeedback:

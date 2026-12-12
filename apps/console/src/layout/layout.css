@@ -479,3 +479,11 @@
   width: 20px;
   height: 20px;
 }
+
+.console-settings-row {
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 48.5%);
+  align-items: center;
+  gap: 16px;
+  padding: 16px;
+}
