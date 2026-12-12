@@ -11,10 +11,12 @@ import {
   TeamIdSchema,
 } from "./model.ts"
 import { Context, type Effect, type Option, Schema } from "effect"
+import type { Db } from "@watchpost/postgres"
 
 export const ProjectConfigSchema = Schema.Struct({
   revision: Schema.Int.check(Schema.isGreaterThan(0)),
   projectRoot: Schema.OptionFromNullOr(Schema.String),
+  eventQuotaPerHour: Schema.OptionFromNullOr(Schema.Int.check(Schema.isGreaterThan(0))),
 })
 
 export type ProjectConfig = typeof ProjectConfigSchema.Type
@@ -74,6 +76,9 @@ export class ProjectStore extends Context.Service<
       projectId: ProjectId,
       key: string,
     ) => Effect.Effect<ProjectConfig, ProjectError>
+    readonly config: (
+      projectId: ProjectId,
+    ) => Effect.Effect<Option.Option<ProjectConfig>, ProjectError, Db>
     readonly get: (projectId: ProjectId) => Effect.Effect<ProjectDescriptor, ProjectError>
     readonly list: (
       organizationId: OrganizationId,

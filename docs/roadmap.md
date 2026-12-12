@@ -119,7 +119,8 @@ transaction/span、Replay、Profiling、Crons/Uptime、Dashboards、SSO 与计�
 - Issue 已有状态、优先级、负责人修改与单条删除，合并、ignore-until、评论与批量删除待补齐。
 - 控制台设置页按 Sentry 的信息结构落地：组织 / 项目 / 账户三层范围，项目列表、新建项目、项目常规、Project Teams、Client Keys（DSN）、个人令牌可用，其余入口是占位页。项目级别保留期、key 详情页（secret key、rate limit、用量图）与令牌编辑（改名、改权限、改到期）待补齐。
 - 清理覆盖 `event_node` 正文、`events` 索引行与 inbox 去重记录，但 Issue 行与 Issue 活动永久增长；项目级保留期、已删 Issue 正文的即时回收、过期事件直链的文案与列表默认隐藏待补齐。
-- 接入仅覆盖 error envelope，store/minidump/security 端点、限流、item 级限制、附件、breadcrumbs、user、request、tags、mechanism 与源码片段待补齐，浏览器 SDK 待验证。
+- 接入已覆盖用量记账（接收/限流/非法/SDK 自报丢弃）、项目小时配额与 429 + `X-Sentry-Rate-Limits`、item 数量上限与 `client_report`；仍缺 store/minidump/security 端点、单 item 体积上限、附件、breadcrumbs、user、request、tags、mechanism 与源码片段，浏览器 SDK 待验证。
+- 用量只有 API 与数据库可见，控制台的用量与接入状态页面未做；项目配额只能通过 `configure-project --event-quota` 设置。
 - 实时推送（SSE/WebSocket）待补齐，Issue 更新后跨页会移动，worker 指标只定义未装配导出。
 
 ## 维护

@@ -378,6 +378,9 @@ importers:
       '@watchpost/identity':
         specifier: workspace:*
         version: link:../../packages/identity
+      '@watchpost/inbox':
+        specifier: workspace:*
+        version: link:../../packages/inbox
       '@watchpost/issues':
         specifier: workspace:*
         version: link:../../packages/issues
@@ -856,6 +859,9 @@ importers:
       '@watchpost/postgres':
         specifier: workspace:*
         version: link:../postgres
+      '@watchpost/projects':
+        specifier: workspace:*
+        version: link:../projects
       drizzle-orm:
         specifier: 'catalog:'
         version: 1.0.0-rc.6(@electric-sql/pglite@0.6.1)(@opentelemetry/api@1.10.0)(effect@4.1.7)(valibot@1.5.0(typescript@7.0.2))(zod@4.6.7)
