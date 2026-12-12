@@ -1,4 +1,4 @@
-import { CurrentProject, type GetUsageArgs, toProblem } from "@watchpost/contract"
+import { CurrentProject, type GetUsageArgs } from "@watchpost/contract"
 import { OutcomeStore } from "@watchpost/inbox"
 import { ProjectStore } from "@watchpost/projects"
 import { DateTime, Effect, Option } from "effect"
@@ -16,9 +16,7 @@ export const getUsage = Effect.fn("api.getUsage")(function* ({ query }: GetUsage
   const now = DateTime.toEpochMillis(yield* DateTime.now) / 1000
   const end = query.end ?? now
   const start = query.start ?? end - DEFAULT_RANGE_SECONDS
-  const buckets = yield* outcomes
-    .usage(projectId, { start, end, bucketSeconds: BUCKET_SECONDS })
-    .pipe(Effect.mapError(toProblem))
-  const config = yield* projects.config(projectId).pipe(Effect.mapError(toProblem))
+  const buckets = yield* outcomes.usage(projectId, { start, end, bucketSeconds: BUCKET_SECONDS })
+  const config = yield* projects.config(projectId)
   return { buckets, quota: Option.flatMap(config, (value) => value.eventQuotaPerHour) }
 })

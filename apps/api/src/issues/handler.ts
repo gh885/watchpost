@@ -1,7 +1,7 @@
 import {
   CurrentActor,
   CurrentProject,
-  toProblem,
+  failure,
   type CreateSavedViewArgs,
   type DeleteIssueArgs,
   type DeleteSavedViewArgs,
@@ -28,10 +28,10 @@ import { requireScope } from "../scopes.ts"
 const storeTransaction = <A>(effect: Effect.Effect<A, IssueError, Db>) =>
   Effect.flatMap(Database, (database) =>
     database
-      .transaction(effect.pipe(Effect.mapError(toProblem)))
+      .transaction(effect)
       .pipe(
         Effect.catchTag("SqlError", (error) =>
-          Effect.fail(toProblem({ code: "SqlError", context: { reason: error.reason._tag } })),
+          Effect.fail(failure("SqlError", { context: { reason: error.reason._tag } })),
         ),
       ),
   )
@@ -41,23 +41,21 @@ export const listIssues = Effect.fn("api.listIssues")(function* ({ query }: List
   const projectId = yield* CurrentProject
   const store = yield* IssueStore
   const pageSize = yield* PageSize
-  const issues = yield* store
-    .list(projectId, {
-      status: Option.fromUndefinedOr(query.status),
-      search: Option.fromUndefinedOr(query.search),
-      level: Option.fromUndefinedOr(query.level),
-      environments: Option.some([
-        ...(query.environments ?? []),
-        ...(query.environment === undefined || query.environment === "" ? [] : [query.environment]),
-      ]),
-      sort: Option.fromUndefinedOr(query.sort),
-      trend: Option.fromUndefinedOr(query.trend),
-      start: Option.fromUndefinedOr(query.start),
-      end: Option.fromUndefinedOr(query.end),
-      cursor: Option.fromUndefinedOr(query.cursor),
-      limit: query.limit ?? pageSize,
-    })
-    .pipe(Effect.mapError(toProblem))
+  const issues = yield* store.list(projectId, {
+    status: Option.fromUndefinedOr(query.status),
+    search: Option.fromUndefinedOr(query.search),
+    level: Option.fromUndefinedOr(query.level),
+    environments: Option.some([
+      ...(query.environments ?? []),
+      ...(query.environment === undefined || query.environment === "" ? [] : [query.environment]),
+    ]),
+    sort: Option.fromUndefinedOr(query.sort),
+    trend: Option.fromUndefinedOr(query.trend),
+    start: Option.fromUndefinedOr(query.start),
+    end: Option.fromUndefinedOr(query.end),
+    cursor: Option.fromUndefinedOr(query.cursor),
+    limit: query.limit ?? pageSize,
+  })
   return { issues: issues.items, nextCursor: issues.nextCursor }
 })
 
@@ -67,9 +65,12 @@ export const getIssueTagValues = Effect.fn("api.getIssueTagValues")(function* ({
   yield* requireScope("event:read")
   const projectId = yield* CurrentProject
   const store = yield* IssueStore
-  const result = yield* store
-    .tagValues(projectId, query.key, Option.fromUndefinedOr(query.search), query.limit ?? 20)
-    .pipe(Effect.mapError(toProblem))
+  const result = yield* store.tagValues(
+    projectId,
+    query.key,
+    Option.fromUndefinedOr(query.search),
+    query.limit ?? 20,
+  )
   return { values: result.values }
 })
 
@@ -91,18 +92,16 @@ export const listIssueTags = Effect.fn("api.listIssueTags")(function* ({
   yield* requireScope("event:read")
   const projectId = yield* CurrentProject
   const store = yield* IssueStore
-  return yield* store
-    .tags(projectId, params.issueId, {
-      environment: Option.fromUndefinedOr(query.environment),
-      start: Option.fromUndefinedOr(query.start),
-      end: Option.fromUndefinedOr(query.end),
-      key: Option.fromUndefinedOr(query.key),
-      search: Option.fromUndefinedOr(query.search),
-      sort: parseTagSort(query.sort),
-      limit: query.limit ?? 50,
-      offset: query.offset ?? 0,
-    })
-    .pipe(Effect.mapError(toProblem))
+  return yield* store.tags(projectId, params.issueId, {
+    environment: Option.fromUndefinedOr(query.environment),
+    start: Option.fromUndefinedOr(query.start),
+    end: Option.fromUndefinedOr(query.end),
+    key: Option.fromUndefinedOr(query.key),
+    search: Option.fromUndefinedOr(query.search),
+    sort: parseTagSort(query.sort),
+    limit: query.limit ?? 50,
+    offset: query.offset ?? 0,
+  })
 })
 
 export const listSavedViews = Effect.fn("api.listSavedViews")(function* () {
@@ -110,7 +109,7 @@ export const listSavedViews = Effect.fn("api.listSavedViews")(function* () {
   const projectId = yield* CurrentProject
   const actorId = yield* CurrentActor
   const store = yield* IssueStore
-  const views = yield* store.listViews(projectId, actorId).pipe(Effect.mapError(toProblem))
+  const views = yield* store.listViews(projectId, actorId)
   return { views }
 })
 
@@ -121,7 +120,7 @@ export const createSavedView = Effect.fn("api.createSavedView")(function* ({
   const projectId = yield* CurrentProject
   const actorId = yield* CurrentActor
   const store = yield* IssueStore
-  const view = yield* store.createView(projectId, actorId, payload).pipe(Effect.mapError(toProblem))
+  const view = yield* store.createView(projectId, actorId, payload)
   return view
 })
 
@@ -133,9 +132,7 @@ export const updateSavedView = Effect.fn("api.updateSavedView")(function* ({
   const projectId = yield* CurrentProject
   const actorId = yield* CurrentActor
   const store = yield* IssueStore
-  const view = yield* store
-    .updateView(projectId, actorId, params.viewId, payload)
-    .pipe(Effect.mapError(toProblem))
+  const view = yield* store.updateView(projectId, actorId, params.viewId, payload)
   return view
 })
 
@@ -146,9 +143,7 @@ export const deleteSavedView = Effect.fn("api.deleteSavedView")(function* ({
   const projectId = yield* CurrentProject
   const actorId = yield* CurrentActor
   const store = yield* IssueStore
-  const result = yield* store
-    .deleteView(projectId, actorId, params.viewId)
-    .pipe(Effect.mapError(toProblem))
+  const result = yield* store.deleteView(projectId, actorId, params.viewId)
   return { deleted: result.deleted }
 })
 
@@ -221,15 +216,13 @@ export const selectIssueEvent = Effect.fn("api.selectIssueEvent")(function* ({
 }: SelectIssueEventArgs) {
   yield* requireScope("event:read")
   const store = yield* EventStore
-  const selection = yield* store
-    .selectIssueEvent(yield* CurrentProject, params.issueId, {
-      eventId: Option.fromUndefinedOr(query.eventId),
-      environment: Option.fromUndefinedOr(query.environment),
-      release: Option.fromUndefinedOr(query.release),
-      start: Option.fromUndefinedOr(query.start),
-      end: Option.fromUndefinedOr(query.end),
-    })
-    .pipe(Effect.mapError(toProblem))
+  const selection = yield* store.selectIssueEvent(yield* CurrentProject, params.issueId, {
+    eventId: Option.fromUndefinedOr(query.eventId),
+    environment: Option.fromUndefinedOr(query.environment),
+    release: Option.fromUndefinedOr(query.release),
+    start: Option.fromUndefinedOr(query.start),
+    end: Option.fromUndefinedOr(query.end),
+  })
   return {
     first: selection.first,
     latest: selection.latest,
@@ -246,29 +239,25 @@ export const listIssueActivity = Effect.fn("api.listIssueActivity")(function* ({
   yield* requireScope("event:read")
   const store = yield* IssueStore
   const pageSize = yield* PageSize
-  const page = yield* store
-    .listStatusActivity(
-      yield* CurrentProject,
-      params.issueId,
-      query.limit ?? pageSize,
-      Option.fromUndefinedOr(query.cursor),
-    )
-    .pipe(Effect.mapError(toProblem))
+  const page = yield* store.listStatusActivity(
+    yield* CurrentProject,
+    params.issueId,
+    query.limit ?? pageSize,
+    Option.fromUndefinedOr(query.cursor),
+  )
   return { activities: page.items, nextCursor: page.nextCursor }
 })
 
 export const getIssue = Effect.fn("api.getIssue")(function* ({ params, query }: GetIssueArgs) {
   yield* requireScope("event:read")
   const store = yield* IssueStore
-  const issue = yield* store
-    .get(yield* CurrentProject, params.issueId, {
-      environment: Option.fromUndefinedOr(query.environment),
-      release: Option.fromUndefinedOr(query.release),
-      start: Option.fromUndefinedOr(query.start),
-      end: Option.fromUndefinedOr(query.end),
-      trend: Option.fromUndefinedOr(query.trend),
-    })
-    .pipe(Effect.mapError(toProblem))
+  const issue = yield* store.get(yield* CurrentProject, params.issueId, {
+    environment: Option.fromUndefinedOr(query.environment),
+    release: Option.fromUndefinedOr(query.release),
+    start: Option.fromUndefinedOr(query.start),
+    end: Option.fromUndefinedOr(query.end),
+    trend: Option.fromUndefinedOr(query.trend),
+  })
   return issue
 })
 

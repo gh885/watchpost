@@ -9,6 +9,16 @@
 - `apps/ops` 只做运维命令入口，领域操作留在包内。
 - 当前阶段目标与已知缺口只记在 [路线图](roadmap.md)，其它文档不复述。
 
+## 错误映射
+
+领域包失败时只说失败码与上下文（`packages/model` 的 `Failure`），不认识 HTTP；失败码到 RFC 9457 problem 的映射只在 `packages/contract/src/problem.ts` 有一份穷尽表。`eventstore`、`issues`、`identity` 等包同时被 worker 消费，所以不引入 `effect/http-api`。
+
+api 的 handler 一律返回领域失败，由 `apps/api/src/api.ts` 的 `handled` 在注册处统一映射成 problem 类，handler 内部不构造 HTTP 错误。授权中间件属于契约的一部分，按 endpoint 声明直接用 problem 类失败。`apps/relay` 走 `HttpRouter` 自管响应，在自己的边界调用 `toProblem`。
+
+失败码与 problem 是一对多（`Unavailable`、`LeaseLost`、`SqlError` 都是 503，`TimeoutError` 是 504，`Defect` 是 500），所以领域错误不能直接充当 problem 类：HTTP 状态是投影策略，不是存储事实。具体原因用 `detail` 覆盖默认文案，结构化信息放 `context`。
+
+已知缺口：`context` 仍是自由 record，problem 的扩展字段在 OpenAPI 里不可见。把 `Failure` 改为按失败码区分的联合、由 problem 类声明结构化字段，是后续独立改动。
+
 ## 授权
 
 授权分两层：identity 只判会话与 token 有效性，资源可达性由 api 中间件判。会话与 Bearer 同一入口，token 优先；只有会话时 scope 由组织角色推导，用户 token 的 scope 与角色权限取交集，组织 token 直接用自己的只读 scope。
