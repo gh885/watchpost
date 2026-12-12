@@ -167,7 +167,10 @@ export default defineConfig({
         },
       },
       {
-        files: ["apps/console/src/domains/issues/IssueTrend.tsx"],
+        files: [
+          "apps/console/src/domains/issues/IssueTrend.tsx",
+          "apps/console/src/domains/usage/UsageChart.tsx",
+        ],
         rules: {
           "react-doctor/prefer-dynamic-import": "off",
         },

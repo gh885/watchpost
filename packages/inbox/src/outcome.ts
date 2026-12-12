@@ -1,4 +1,4 @@
-import type { UsageBucket } from "@watchpost/model"
+import type { UsageBucket, UsageGroupBy } from "@watchpost/model"
 import type { Db } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects/model"
 import { Context, Schema, type Effect, type Option } from "effect"
@@ -37,6 +37,30 @@ export type UsageWindow = {
   readonly bucketSeconds: number
 }
 
+export type UsageSeriesQuery = {
+  readonly projectIds: readonly ProjectId[]
+  readonly start: number
+  readonly end: number
+  readonly intervalSeconds: number
+  readonly groupBy: readonly UsageGroupBy[]
+}
+
+export type UsageGroup = {
+  readonly outcome: Option.Option<Outcome>
+  readonly reason: Option.Option<string>
+  readonly projectId: Option.Option<ProjectId>
+  readonly series: readonly number[]
+  readonly totals: number
+}
+
+export type UsageSeries = {
+  readonly start: number
+  readonly end: number
+  readonly intervalSeconds: number
+  readonly intervals: readonly number[]
+  readonly groups: readonly UsageGroup[]
+}
+
 /** @effect-expect-leaking Db */
 export class OutcomeStore extends Context.Service<
   OutcomeStore,
@@ -55,6 +79,7 @@ export class OutcomeStore extends Context.Service<
       projectId: ProjectId,
       window: UsageWindow,
     ) => Effect.Effect<readonly UsageBucket[], IngestError, Db>
+    readonly series: (query: UsageSeriesQuery) => Effect.Effect<UsageSeries, IngestError, Db>
     readonly prune: (before: Date) => Effect.Effect<number, IngestError, Db>
   }
 >()("watchpost/inbox/OutcomeStore") {}

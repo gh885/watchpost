@@ -33,6 +33,8 @@
 
 `client_report` 在配额判断之前处理，限流期间仍然记账；只有包含 `event` item 的 envelope 才可能被限流。一个 envelope 超过 100 个 item 时整包返回 400（`too_many_items`）。
 
+用量有两个读接口：项目级 `GET /api/:projectId/usage` 返回小时桶与配额；组织级 `GET /api/organizations/:organizationId/usage?start&end&intervalSeconds&groupBy&projectIds` 返回 `{ start, end, intervalSeconds, intervals, groups: [{ outcome, reason, projectId, series, totals }] }`，`groupBy` 取 `outcome` / `reason` / `project`，未分组维度在结果里为 `null`。组织级接口只认会话登录，项目级接口也接受令牌。
+
 ## 范围与样本
 
 当前不支持单个 item 的体积上限、附件、user/request/tags/breadcrumbs、mechanism、源码片段与完整 contexts；一个 envelope 只处理第一个 `event` item，其余丢弃。浏览器 SDK 尚未验证。能力边界见 [路线图](roadmap.md) 第 1 期「接入与可读堆栈」。

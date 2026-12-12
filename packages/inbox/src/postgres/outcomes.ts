@@ -1,15 +1,25 @@
 import { UnavailableError, USAGE_OUTCOME_VALUES, type UsageBucket } from "@watchpost/model"
 import { Db, toDate, type Queryable } from "@watchpost/postgres"
-import { and, asc, eq, gte, lt, lte, sql } from "drizzle-orm"
-import { Effect, Layer, Option } from "effect"
-import { OutcomeStore, type OutcomeRecord, type UsageWindow } from "../outcome.ts"
+import { ProjectIdSchema, type ProjectId } from "@watchpost/projects/model"
+import { and, asc, eq, gte, inArray, lt, lte, sql } from "drizzle-orm"
+import { Effect, Layer, Option, Schema } from "effect"
+import {
+  OutcomeStore,
+  type Outcome,
+  type OutcomeRecord,
+  type UsageSeries,
+  type UsageSeriesQuery,
+  type UsageWindow,
+} from "../outcome.ts"
 import { ingestOutcomes } from "./outcome-schema.ts"
 
 const unavailable = (cause: unknown) => new UnavailableError({ cause })
 
+const decodeProjectId = Schema.decodeUnknownOption(ProjectIdSchema)
+
 export const recordOutcomes = Effect.fn("outcomes.record")(function* (
   db: Queryable,
-  projectId: string,
+  projectId: ProjectId,
   receivedAt: number,
   outcomes: readonly OutcomeRecord[],
 ) {
@@ -32,7 +42,7 @@ export const recordOutcomes = Effect.fn("outcomes.record")(function* (
 
 export const acceptedCount = Effect.fn("outcomes.acceptedCount")(function* (
   db: Queryable,
-  projectId: string,
+  projectId: ProjectId,
   start: number,
   end: number,
 ) {
@@ -67,40 +77,129 @@ const emptyBucket = (start: number): MutableBucket => ({
   client_discard: 0,
 })
 
+const bucketStart = (value: number, intervalSeconds: number) =>
+  Math.floor(value / intervalSeconds) * intervalSeconds
+
+const intervalsOf = (query: UsageSeriesQuery): number[] => {
+  const intervals: number[] = []
+  for (
+    let start = bucketStart(query.start, query.intervalSeconds);
+    start < query.end;
+    start += query.intervalSeconds
+  ) {
+    intervals.push(start)
+  }
+  return intervals
+}
+
+type MutableGroup = {
+  outcome: Option.Option<Outcome>
+  reason: Option.Option<string>
+  projectId: Option.Option<ProjectId>
+  counts: Map<number, number>
+  totals: number
+}
+
+const groupKey = (
+  query: UsageSeriesQuery,
+  row: { readonly projectId: string; readonly outcome: string; readonly reason: string | null },
+) =>
+  query.groupBy
+    .map((dimension) =>
+      dimension === "project"
+        ? row.projectId
+        : dimension === "outcome"
+          ? row.outcome
+          : (row.reason ?? ""),
+    )
+    .join("\u0000")
+
+export const usageSeries = Effect.fn("outcomes.usageSeries")(function* (
+  db: Queryable,
+  query: UsageSeriesQuery,
+) {
+  const intervals = intervalsOf(query)
+  const groups = new Map<string, MutableGroup>()
+  if (query.projectIds.length > 0 && intervals.length > 0) {
+    const bucket = sql`date_bin(make_interval(secs => ${sql.raw(String(query.intervalSeconds))}), ${ingestOutcomes.receivedAt}, to_timestamp(0))`
+    const rows = yield* db
+      .select({
+        start: sql<number>`extract(epoch from ${bucket})::double precision`.mapWith(Number),
+        projectId: ingestOutcomes.projectId,
+        outcome: ingestOutcomes.outcome,
+        reason: ingestOutcomes.reason,
+        value: sql<number>`coalesce(sum(${ingestOutcomes.quantity}), 0)::int`.mapWith(Number),
+      })
+      .from(ingestOutcomes)
+      .where(
+        and(
+          inArray(ingestOutcomes.projectId, [...query.projectIds]),
+          gte(ingestOutcomes.receivedAt, toDate(query.start)),
+          lt(ingestOutcomes.receivedAt, toDate(query.end)),
+        ),
+      )
+      .groupBy(bucket, ingestOutcomes.projectId, ingestOutcomes.outcome, ingestOutcomes.reason)
+      .orderBy(asc(bucket))
+      .pipe(Effect.mapError(unavailable))
+
+    for (const row of rows) {
+      const key = groupKey(query, row)
+      const group =
+        groups.get(key) ??
+        ({
+          outcome: query.groupBy.includes("outcome") ? Option.some(row.outcome) : Option.none(),
+          reason: query.groupBy.includes("reason")
+            ? Option.fromNullishOr(row.reason)
+            : Option.none(),
+          projectId: query.groupBy.includes("project")
+            ? decodeProjectId(row.projectId)
+            : Option.none(),
+          counts: new Map<number, number>(),
+          totals: 0,
+        } satisfies MutableGroup)
+      group.counts.set(row.start, (group.counts.get(row.start) ?? 0) + row.value)
+      group.totals += row.value
+      groups.set(key, group)
+    }
+  }
+
+  return {
+    start: query.start,
+    end: query.end,
+    intervalSeconds: query.intervalSeconds,
+    intervals,
+    groups: [...groups.values()].map((group) => ({
+      outcome: group.outcome,
+      reason: group.reason,
+      projectId: group.projectId,
+      series: intervals.map((interval) => group.counts.get(interval) ?? 0),
+      totals: group.totals,
+    })),
+  } satisfies UsageSeries
+})
+
 export const usage = Effect.fn("outcomes.usage")(function* (
   db: Queryable,
-  projectId: string,
+  projectId: ProjectId,
   window: UsageWindow,
 ) {
-  const bucket = sql`date_bin(make_interval(secs => ${sql.raw(String(window.bucketSeconds))}), ${ingestOutcomes.receivedAt}, to_timestamp(0))`
-  const rows = yield* db
-    .select({
-      start: sql<number>`extract(epoch from ${bucket})::double precision`.mapWith(Number),
-      outcome: ingestOutcomes.outcome,
-      value: sql<number>`coalesce(sum(${ingestOutcomes.quantity}), 0)::int`,
-    })
-    .from(ingestOutcomes)
-    .where(
-      and(
-        eq(ingestOutcomes.projectId, projectId),
-        gte(ingestOutcomes.receivedAt, toDate(window.start)),
-        lt(ingestOutcomes.receivedAt, toDate(window.end)),
-      ),
-    )
-    .groupBy(bucket, ingestOutcomes.outcome)
-    .orderBy(asc(bucket))
-    .pipe(Effect.mapError(unavailable))
-
+  const series = yield* usageSeries(db, {
+    projectIds: [projectId],
+    start: window.start,
+    end: window.end,
+    intervalSeconds: window.bucketSeconds,
+    groupBy: ["outcome"],
+  })
   const buckets = new Map<number, MutableBucket>()
-  const firstStart = Math.floor(window.start / window.bucketSeconds) * window.bucketSeconds
-  for (let start = firstStart; start < window.end; start += window.bucketSeconds) {
-    buckets.set(start, emptyBucket(start))
-  }
-  for (const row of rows) {
-    const target = buckets.get(row.start) ?? emptyBucket(row.start)
-    const counted = USAGE_OUTCOME_VALUES.find((outcome) => outcome === row.outcome)
-    if (counted !== undefined) target[counted] += row.value
-    buckets.set(row.start, target)
+  for (const interval of series.intervals) buckets.set(interval, emptyBucket(interval))
+  for (const group of series.groups) {
+    const counted = USAGE_OUTCOME_VALUES.find((outcome) => Option.contains(group.outcome, outcome))
+    if (counted === undefined) continue
+    series.intervals.forEach((interval, index) => {
+      const bucket = buckets.get(interval) ?? emptyBucket(interval)
+      bucket[counted] += group.series[index] ?? 0
+      buckets.set(interval, bucket)
+    })
   }
   return [...buckets.values()] satisfies UsageBucket[]
 })
@@ -124,6 +223,9 @@ export const postgres = Layer.succeed(
     }),
     usage: Effect.fn("OutcomeStore.usage")(function* (projectId, window) {
       return yield* usage(yield* Db, projectId, window)
+    }),
+    series: Effect.fn("OutcomeStore.series")(function* (query) {
+      return yield* usageSeries(yield* Db, query)
     }),
     prune: Effect.fn("OutcomeStore.prune")(function* (before) {
       return yield* pruneOutcomes(yield* Db, before)

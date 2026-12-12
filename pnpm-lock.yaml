@@ -737,6 +737,9 @@ importers:
       '@watchpost/identity':
         specifier: workspace:*
         version: link:../identity
+      '@watchpost/inbox':
+        specifier: workspace:*
+        version: link:../inbox
       '@watchpost/issues':
         specifier: workspace:*
         version: link:../issues
