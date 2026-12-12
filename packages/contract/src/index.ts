@@ -1,4 +1,59 @@
 export { api } from "./api.ts"
+export { Authorization, CurrentActor, CurrentProject, CurrentScopes } from "./authorization.ts"
+export type { Problem } from "./problem.ts"
+export {
+  CorruptData,
+  Forbidden,
+  GatewayTimeout,
+  InternalError,
+  InvalidRequest,
+  NotFound,
+  RateLimited,
+  RequestTooLarge,
+  ServiceUnavailable,
+  toProblem,
+  Unauthenticated,
+} from "./problem.ts"
+
+export { configGroup } from "./groups/config.ts"
+export { eventsGroup } from "./groups/events.ts"
+export type { GetEventArgs, ListEventsArgs } from "./groups/events.ts"
+export { healthGroup } from "./groups/health.ts"
+export { issuesGroup } from "./groups/issues.ts"
+export type {
+  CreateSavedViewArgs,
+  DeleteIssueArgs,
+  DeleteSavedViewArgs,
+  GetIssueArgs,
+  IssueTagsArgs,
+  ListIssueActivityArgs,
+  SelectIssueEventArgs,
+  ListIssuesArgs,
+  SetIssueAssigneeArgs,
+  SetIssuePriorityArgs,
+  SetIssuesPriorityArgs,
+  SetIssuesStatusArgs,
+  SetIssueStatusArgs,
+  TagValuesArgs,
+  UpdateSavedViewArgs,
+} from "./groups/issues.ts"
+export type {
+  CreateProjectArgs,
+  CreateProjectKeyArgs,
+  DeleteProjectArgs,
+  DeleteProjectKeyArgs,
+  ListProjectKeysArgs,
+  ListProjectsArgs,
+  ProjectListItem,
+  UpdateProjectArgs,
+  UpdateProjectKeyArgs,
+} from "./groups/projects.ts"
+export { tokensGroup } from "./groups/tokens.ts"
+export type { CreateTokenArgs, RevokeTokenArgs } from "./groups/tokens.ts"
+export { usageGroup } from "./groups/usage.ts"
+export type { GetUsageArgs } from "./groups/usage.ts"
+
+export { PAGE_LIMIT_MAX } from "./schema/pagination.ts"
 export type {
   Cursor,
   EventId,
@@ -23,7 +78,7 @@ export type {
   Slug,
   StoredEvent,
   TeamId,
-} from "./vocabulary.ts"
+} from "./schema/vocabulary.ts"
 export {
   CursorSchema,
   EventIdSchema,
@@ -57,58 +112,4 @@ export {
   StoredEventSchema,
   TeamIdSchema,
   TimestampSchema,
-} from "./vocabulary.ts"
-export { Authorization, CurrentActor, CurrentProject, CurrentScopes } from "./authorization.ts"
-export { configGroup } from "./config.ts"
-export { tokensGroup } from "./tokens.ts"
-export { usageGroup } from "./usage.ts"
-export type { GetUsageArgs } from "./usage.ts"
-export type { CreateTokenArgs, RevokeTokenArgs } from "./tokens.ts"
-export { eventsGroup } from "./events.ts"
-export type { GetEventArgs, ListEventsArgs } from "./events.ts"
-export { healthGroup } from "./health.ts"
-export { issuesGroup } from "./issues.ts"
-export type {
-  CreateSavedViewArgs,
-  DeleteIssueArgs,
-  DeleteSavedViewArgs,
-  GetIssueArgs,
-  IssueTagsArgs,
-  ListIssueActivityArgs,
-  SelectIssueEventArgs,
-  ListIssuesArgs,
-  SetIssueAssigneeArgs,
-  SetIssuePriorityArgs,
-  SetIssuesPriorityArgs,
-  SetIssuesStatusArgs,
-  SetIssueStatusArgs,
-  TagValuesArgs,
-  UpdateSavedViewArgs,
-} from "./issues.ts"
-export type {
-  CreateProjectArgs,
-  CreateProjectKeyArgs,
-  DeleteProjectArgs,
-  DeleteProjectKeyArgs,
-  ListProjectKeysArgs,
-  ListProjectsArgs,
-  ProjectListItem,
-  UpdateProjectArgs,
-  UpdateProjectKeyArgs,
-} from "./projects.ts"
-export { PAGE_LIMIT_MAX } from "./pagination.ts"
-export type { Problem } from "./problem.ts"
-export {
-  asProblems,
-  CorruptData,
-  Forbidden,
-  GatewayTimeout,
-  InternalError,
-  InvalidRequest,
-  NotFound,
-  RateLimited,
-  RequestTooLarge,
-  ServiceUnavailable,
-  toProblem,
-  Unauthenticated,
-} from "./problem.ts"
+} from "./schema/vocabulary.ts"

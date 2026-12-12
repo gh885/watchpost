@@ -10,7 +10,7 @@ import {
   NotFound,
   ServiceUnavailable,
   Unauthenticated,
-} from "./problem.ts"
+} from "../problem.ts"
 
 const errors = [
   Unauthenticated,
@@ -34,28 +34,32 @@ const createPayload = Schema.Struct({
   ),
 })
 
-export type CreateTokenArgs = { readonly payload: typeof createPayload.Type }
+const listTokensEndpoint = HttpApiEndpoint.get("listTokens", "/api/tokens", {
+  success: Schema.Struct({ tokens: Schema.Array(UserTokenSchema) }),
+  error: errors,
+})
 
-export type RevokeTokenArgs = { readonly params: typeof tokenParams.Type }
+const createTokenEndpoint = HttpApiEndpoint.post("createToken", "/api/tokens", {
+  payload: createPayload,
+  success: IssuedUserTokenSchema,
+  error: errors,
+})
 
-export const tokensGroup = HttpApiGroup.make("tokens")
-  .add(
-    HttpApiEndpoint.get("listTokens", "/api/tokens", {
-      success: Schema.Struct({ tokens: Schema.Array(UserTokenSchema) }),
-      error: errors,
-    }),
-  )
-  .add(
-    HttpApiEndpoint.post("createToken", "/api/tokens", {
-      payload: createPayload,
-      success: IssuedUserTokenSchema,
-      error: errors,
-    }),
-  )
-  .add(
-    HttpApiEndpoint.delete("revokeToken", "/api/tokens/:tokenId", {
-      params: tokenParams,
-      success: Schema.Struct({ deleted: Schema.Boolean }),
-      error: errors,
-    }),
-  )
+const revokeTokenEndpoint = HttpApiEndpoint.delete("revokeToken", "/api/tokens/:tokenId", {
+  params: tokenParams,
+  success: Schema.Struct({ deleted: Schema.Boolean }),
+  error: errors,
+})
+
+export const tokensGroup = HttpApiGroup.make("tokens").add(
+  listTokensEndpoint,
+  createTokenEndpoint,
+  revokeTokenEndpoint,
+)
+
+type ParamsOf<Endpoint> = HttpApiEndpoint.Params<Endpoint>["Type"]
+type PayloadOf<Endpoint> = HttpApiEndpoint.Payload<Endpoint>["Type"]
+
+export type CreateTokenArgs = { readonly payload: PayloadOf<typeof createTokenEndpoint> }
+
+export type RevokeTokenArgs = { readonly params: ParamsOf<typeof revokeTokenEndpoint> }

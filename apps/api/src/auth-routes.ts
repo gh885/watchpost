@@ -1,4 +1,4 @@
-import { asProblems, toProblem } from "@watchpost/contract"
+import { toProblem } from "@watchpost/contract"
 import { Identity } from "@watchpost/identity"
 import { Effect, Layer } from "effect"
 import {
@@ -21,7 +21,7 @@ export const authRoutes = Layer.unwrap(
             toProblem({ code: "Invalid", context: { reason: "UnreadableRequest" } }),
           ),
         )
-        const response = yield* identity.handler(web).pipe(asProblems)
+        const response = yield* identity.handler(web).pipe(Effect.mapError(toProblem))
         return HttpServerResponse.fromWeb(response)
       }).pipe(Effect.catch((problem) => HttpServerRespondable.toResponse(problem))),
     )

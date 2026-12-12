@@ -1,11 +1,11 @@
 import { HttpApi, HttpApiMiddleware } from "effect/http-api"
-import { configGroup } from "./config.ts"
-import { eventsGroup } from "./events.ts"
-import { healthGroup } from "./health.ts"
-import { issuesGroup } from "./issues.ts"
-import { projectsGroup } from "./projects.ts"
-import { tokensGroup } from "./tokens.ts"
-import { usageGroup } from "./usage.ts"
+import { configGroup } from "./groups/config.ts"
+import { eventsGroup } from "./groups/events.ts"
+import { healthGroup } from "./groups/health.ts"
+import { issuesGroup } from "./groups/issues.ts"
+import { projectsGroup } from "./groups/projects.ts"
+import { tokensGroup } from "./groups/tokens.ts"
+import { usageGroup } from "./groups/usage.ts"
 
 export const api = HttpApi.make("api")
   .add(healthGroup)

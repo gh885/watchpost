@@ -1,5 +1,5 @@
-import type { Failure, FailureCode } from "@watchpost/model"
-import { Effect, Schema } from "effect"
+import type { FailureCode } from "@watchpost/model"
+import { Schema } from "effect"
 import { HttpApiError } from "effect/http-api"
 
 const PROBLEM_EXTENSIONS = {
@@ -93,75 +93,29 @@ type ProblemFields = {
   readonly context?: Record<string, unknown>
 }
 
-const PROBLEM_DEFINITIONS: {
-  readonly [Code in FailureCode]: {
-    readonly create: (fields: ProblemFields) => ProblemOf<Code>
-    readonly detail: string
-  }
-} = {
-  Unauthenticated: {
-    create: (fields) => new Unauthenticated(fields),
-    detail: "缺少或无效的访问凭据",
-  },
-  Denied: {
-    create: (fields) => new Forbidden(fields),
-    detail: "访问被拒绝",
-  },
-  Invalid: {
-    create: (fields) => new InvalidRequest(fields),
-    detail: "请求不合法",
-  },
-  TooLarge: {
-    create: (fields) => new RequestTooLarge(fields),
-    detail: "请求体超过上限",
-  },
-  NotFound: {
-    create: (fields) => new NotFound(fields),
-    detail: "资源不存在",
-  },
-  Corrupt: {
-    create: (fields) => new CorruptData(fields),
-    detail: "存储的数据无法解码",
-  },
-  Unavailable: {
-    create: (fields) => new ServiceUnavailable(fields),
-    detail: "依赖服务暂时不可用",
-  },
-  LeaseLost: {
-    create: (fields) => new ServiceUnavailable(fields),
-    detail: "任务租约已失效",
-  },
-  SqlError: {
-    create: (fields) => new ServiceUnavailable(fields),
-    detail: "数据库暂时不可用",
-  },
-  TimeoutError: {
-    create: (fields) => new GatewayTimeout(fields),
-    detail: "操作超时",
-  },
-  Defect: {
-    create: (fields) => new InternalError(fields),
-    detail: "处理过程中发生内部错误",
-  },
-}
+const PROBLEM_CONSTRUCTORS: {
+  readonly [Code in FailureCode]: new (fields: ProblemFields) => ProblemOf<Code>
+} = PROBLEM_CLASSES
+
+const PROBLEM_DETAILS = {
+  Unauthenticated: "缺少或无效的访问凭据",
+  Denied: "访问被拒绝",
+  Invalid: "请求不合法",
+  TooLarge: "请求体超过上限",
+  NotFound: "资源不存在",
+  Corrupt: "存储的数据无法解码",
+  Unavailable: "依赖服务暂时不可用",
+  LeaseLost: "任务租约已失效",
+  SqlError: "数据库暂时不可用",
+  TimeoutError: "操作超时",
+  Defect: "处理过程中发生内部错误",
+} satisfies Record<FailureCode, string>
 
 export const toProblem = <Code extends FailureCode>(failure: {
   readonly code: Code
   readonly context?: Record<string, unknown>
 }): ProblemOf<Code> =>
-  PROBLEM_DEFINITIONS[failure.code].create({
-    detail: PROBLEM_DEFINITIONS[failure.code].detail,
+  new PROBLEM_CONSTRUCTORS[failure.code]({
+    detail: PROBLEM_DETAILS[failure.code],
     ...(failure.context === undefined ? {} : { context: failure.context }),
   })
-
-export const asProblems = <A, E extends Failure, R>(
-  effect: Effect.Effect<A, E, R>,
-): Effect.Effect<A, ProblemOf<E["code"]>, R> =>
-  Effect.mapError(
-    effect,
-    (failure) =>
-      toProblem({
-        code: failure.code,
-        ...(failure.context === undefined ? {} : { context: failure.context }),
-      }) as ProblemOf<E["code"]>,
-  )

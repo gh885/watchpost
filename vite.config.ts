@@ -253,12 +253,6 @@ export default defineConfig({
         },
       },
       {
-        files: ["packages/contract/src/problem.ts"],
-        rules: {
-          "typescript/no-unsafe-type-assertion": "off",
-        },
-      },
-      {
         files: ["apps/ops/**"],
         rules: {
           "effecttsgo/strict-effect-provide": "off",

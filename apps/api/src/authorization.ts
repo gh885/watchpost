@@ -5,7 +5,7 @@ import {
   CurrentScopes,
   Forbidden,
   Unauthenticated,
-  asProblems,
+  toProblem,
   ProjectIdSchema,
 } from "@watchpost/contract"
 import {
@@ -50,11 +50,15 @@ export const authorization = Layer.effect(
       userId: string,
       project: ProjectDescriptor,
     ) {
-      const role = yield* memberships.role(project.organizationId, userId).pipe(asProblems)
+      const role = yield* memberships
+        .role(project.organizationId, userId)
+        .pipe(Effect.mapError(toProblem))
       if (Option.isNone(role)) return yield* new Forbidden({ detail: "不在该组织" })
       if (role.value !== "owner" && role.value !== "manager") {
         if (project.teamIds.length === 0) return yield* new Forbidden({ detail: "项目未关联 team" })
-        const memberTeams = yield* memberships.teams(userId, project.teamIds).pipe(asProblems)
+        const memberTeams = yield* memberships
+          .teams(userId, project.teamIds)
+          .pipe(Effect.mapError(toProblem))
         if (memberTeams.size === 0) return yield* new Forbidden({ detail: "不在项目所属 team" })
       }
       return roleScopes(role.value)
@@ -67,11 +71,11 @@ export const authorization = Layer.effect(
         const projectId = yield* decodeProjectId(route.params.projectId ?? "").pipe(
           Effect.mapError(() => new Forbidden({ detail: "项目访问被拒绝" })),
         )
-        const project = yield* projects.get(projectId).pipe(asProblems)
+        const project = yield* projects.get(projectId).pipe(Effect.mapError(toProblem))
         const token = bearerToken(request.headers)
 
         if (token !== undefined) {
-          const access = yield* tokens.authorize(token).pipe(asProblems)
+          const access = yield* tokens.authorize(token).pipe(Effect.mapError(toProblem))
           if (access.projectIds.length > 0 && !access.projectIds.includes(projectId)) {
             return yield* new Forbidden({ detail: "token 未授权该项目" })
           }
@@ -98,7 +102,7 @@ export const authorization = Layer.effect(
 
         const session = yield* identity
           .session(new globalThis.Headers(request.headers as Record<string, string>))
-          .pipe(asProblems)
+          .pipe(Effect.mapError(toProblem))
         if (Option.isNone(session)) return yield* new Unauthenticated({ detail: "缺少访问凭据" })
         const scopes = yield* requireTeamAccess(session.value.userId, project)
         return yield* httpEffect.pipe(
