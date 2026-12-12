@@ -1,5 +1,7 @@
 export { api } from "./api.ts"
 export { Authorization, CurrentActor, CurrentProject, CurrentScopes } from "./authorization.ts"
+export { failure } from "@watchpost/model"
+export type { Failure, FailureOf } from "@watchpost/model"
 export type { Problem } from "./problem.ts"
 export {
   CorruptData,

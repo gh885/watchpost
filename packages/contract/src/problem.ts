@@ -1,4 +1,4 @@
-import type { FailureCode } from "@watchpost/model"
+import type { FailureCode, FailureOf } from "@watchpost/model"
 import { Schema } from "effect"
 import { HttpApiError } from "effect/http-api"
 
@@ -111,11 +111,8 @@ const PROBLEM_DETAILS = {
   Defect: "处理过程中发生内部错误",
 } satisfies Record<FailureCode, string>
 
-export const toProblem = <Code extends FailureCode>(failure: {
-  readonly code: Code
-  readonly context?: Record<string, unknown>
-}): ProblemOf<Code> =>
+export const toProblem = <Code extends FailureCode>(failure: FailureOf<Code>): ProblemOf<Code> =>
   new PROBLEM_CONSTRUCTORS[failure.code]({
-    detail: PROBLEM_DETAILS[failure.code],
+    detail: failure.detail ?? PROBLEM_DETAILS[failure.code],
     ...(failure.context === undefined ? {} : { context: failure.context }),
   })
