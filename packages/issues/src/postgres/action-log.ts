@@ -77,12 +77,11 @@ export const readActions = Effect.fn("issues.readActions")(function* (
         sql`${issueActionLog.occurredAt} < ${settledBefore}`,
         Option.match(options.cursor, {
           onNone: () => undefined,
-          onSome: (position: ActionPosition) =>
-            sql`(${issueActionLog.occurredAt}, ${issueActionLog.id}) > (${toDate(position.occurredAt)}, ${position.id})`,
+          onSome: (position: ActionPosition) => sql`${issueActionLog.id} > ${position.id}`,
         }),
       ),
     )
-    .orderBy(asc(issueActionLog.occurredAt), asc(issueActionLog.id))
+    .orderBy(asc(issueActionLog.id))
     .limit(options.limit)
     .pipe(Effect.mapError(toUnavailable))
   return yield* Effect.forEach(
