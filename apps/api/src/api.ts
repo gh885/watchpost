@@ -1,6 +1,13 @@
 import { api } from "@watchpost/contract"
 import { Effect, Layer } from "effect"
 import { HttpApiBuilder, HttpApiMiddleware, HttpApiSwagger } from "effect/http-api"
+import {
+  createAlertRule,
+  deleteAlertRule,
+  listAlertHits,
+  listAlertRules,
+  updateAlertRule,
+} from "./alerts/handler.ts"
 import { getConfig } from "./auth-providers.ts"
 import { getEvent, getRawEvent, listEvents } from "./events/handler.ts"
 import {
@@ -69,6 +76,15 @@ const issuesHandlers = HttpApiBuilder.group(api, "issues", (handlers) =>
     .handle("setIssuesPriority", setIssuesPriority),
 )
 
+const alertsHandlers = HttpApiBuilder.group(api, "alerts", (handlers) =>
+  handlers
+    .handle("listAlertRules", listAlertRules)
+    .handle("createAlertRule", createAlertRule)
+    .handle("updateAlertRule", updateAlertRule)
+    .handle("deleteAlertRule", deleteAlertRule)
+    .handle("listAlertHits", listAlertHits),
+)
+
 const projectsHandlers = HttpApiBuilder.group(api, "projects", (handlers) =>
   handlers
     .handle("listProjects", listProjects)
@@ -101,6 +117,7 @@ export const apiRoutes = HttpApiBuilder.layer(api).pipe(
     projectsHandlers,
     tokensHandlers,
     usageHandlers,
+    alertsHandlers,
   ]),
   Layer.provide(HttpApiMiddleware.layerProblemDetails({ includeDetails: true })),
   Layer.provide(HttpApiSwagger.layer(api)),

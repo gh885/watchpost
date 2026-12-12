@@ -7,6 +7,7 @@
     ".": "./src/index.ts"
   },
   "dependencies": {
+    "@watchpost/alerts": "workspace:*",
     "@watchpost/events": "workspace:*",
     "@watchpost/eventstore": "workspace:*",
     "@watchpost/identity": "workspace:*",

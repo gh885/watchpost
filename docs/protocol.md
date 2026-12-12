@@ -33,6 +33,8 @@
 
 `client_report` 在配额判断之前处理，限流期间仍然记账；只有包含 `event` item 的 envelope 才可能被限流。一个 envelope 超过 100 个 item 时整包返回 400（`too_many_items`）。
 
+告警规则是项目级资源：`GET /api/:projectId/alert-rules` 返回含停用规则的全量列表，`POST` 新建，`PUT /api/:projectId/alert-rules/:ruleId` 整条替换，`DELETE` 删除；`GET /api/:projectId/alert-hits?limit` 返回最近的命中记录（规则名已连接好）。读取要 `alert:read`，写入要 `alert:write`。列表项附带 `hits` 与 `lastFiredAt`，来自 `alert_hits` 的聚合。
+
 用量有两个读接口：项目级 `GET /api/:projectId/usage` 返回小时桶与配额；组织级 `GET /api/organizations/:organizationId/usage?start&end&intervalSeconds&groupBy&projectIds` 返回 `{ start, end, intervalSeconds, intervals, groups: [{ outcome, reason, projectId, series, totals }] }`，`groupBy` 取 `outcome` / `reason` / `project`，未分组维度在结果里为 `null`。组织级接口只认会话登录，项目级接口也接受令牌。
 
 ## 范围与样本

@@ -27,6 +27,7 @@ import { Route as SettingsOrganizationProjectsIndexRouteImport } from './routes/
 import { Route as SettingsOrganizationProjectsNewRouteImport } from './routes/settings/organization/projects/new'
 import { Route as SettingsProjectsProjectIdIndexRouteImport } from './routes/settings/projects/$projectId/index'
 import { Route as SettingsProjectsProjectIdSectionRouteImport } from './routes/settings/projects/$projectId/$section'
+import { Route as SettingsProjectsProjectIdAlertsRouteImport } from './routes/settings/projects/$projectId/alerts'
 import { Route as SettingsProjectsProjectIdKeysRouteImport } from './routes/settings/projects/$projectId/keys'
 import { Route as SettingsProjectsProjectIdTeamsRouteImport } from './routes/settings/projects/$projectId/teams'
 
@@ -127,6 +128,12 @@ const SettingsProjectsProjectIdSectionRoute =
     path: '/settings/projects/$projectId/$section',
     getParentRoute: () => rootRouteImport,
   } as any)
+const SettingsProjectsProjectIdAlertsRoute =
+  SettingsProjectsProjectIdAlertsRouteImport.update({
+    id: '/settings/projects/$projectId/alerts',
+    path: '/settings/projects/$projectId/alerts',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const SettingsProjectsProjectIdKeysRoute =
   SettingsProjectsProjectIdKeysRouteImport.update({
     id: '/settings/projects/$projectId/keys',
@@ -157,6 +164,7 @@ export interface FileRoutesByFullPath {
   '/settings/account/api/auth-tokens': typeof SettingsAccountApiAuthTokensRoute
   '/settings/organization/projects/new': typeof SettingsOrganizationProjectsNewRoute
   '/settings/projects/$projectId/$section': typeof SettingsProjectsProjectIdSectionRoute
+  '/settings/projects/$projectId/alerts': typeof SettingsProjectsProjectIdAlertsRoute
   '/settings/projects/$projectId/keys': typeof SettingsProjectsProjectIdKeysRoute
   '/settings/projects/$projectId/teams': typeof SettingsProjectsProjectIdTeamsRoute
   '/settings/organization/projects/': typeof SettingsOrganizationProjectsIndexRoute
@@ -179,6 +187,7 @@ export interface FileRoutesByTo {
   '/settings/account/api/auth-tokens': typeof SettingsAccountApiAuthTokensRoute
   '/settings/organization/projects/new': typeof SettingsOrganizationProjectsNewRoute
   '/settings/projects/$projectId/$section': typeof SettingsProjectsProjectIdSectionRoute
+  '/settings/projects/$projectId/alerts': typeof SettingsProjectsProjectIdAlertsRoute
   '/settings/projects/$projectId/keys': typeof SettingsProjectsProjectIdKeysRoute
   '/settings/projects/$projectId/teams': typeof SettingsProjectsProjectIdTeamsRoute
   '/settings/organization/projects': typeof SettingsOrganizationProjectsIndexRoute
@@ -202,6 +211,7 @@ export interface FileRoutesById {
   '/settings/account/api/auth-tokens': typeof SettingsAccountApiAuthTokensRoute
   '/settings/organization/projects/new': typeof SettingsOrganizationProjectsNewRoute
   '/settings/projects/$projectId/$section': typeof SettingsProjectsProjectIdSectionRoute
+  '/settings/projects/$projectId/alerts': typeof SettingsProjectsProjectIdAlertsRoute
   '/settings/projects/$projectId/keys': typeof SettingsProjectsProjectIdKeysRoute
   '/settings/projects/$projectId/teams': typeof SettingsProjectsProjectIdTeamsRoute
   '/settings/organization/projects/': typeof SettingsOrganizationProjectsIndexRoute
@@ -226,6 +236,7 @@ export interface FileRouteTypes {
     | '/settings/account/api/auth-tokens'
     | '/settings/organization/projects/new'
     | '/settings/projects/$projectId/$section'
+    | '/settings/projects/$projectId/alerts'
     | '/settings/projects/$projectId/keys'
     | '/settings/projects/$projectId/teams'
     | '/settings/organization/projects/'
@@ -248,6 +259,7 @@ export interface FileRouteTypes {
     | '/settings/account/api/auth-tokens'
     | '/settings/organization/projects/new'
     | '/settings/projects/$projectId/$section'
+    | '/settings/projects/$projectId/alerts'
     | '/settings/projects/$projectId/keys'
     | '/settings/projects/$projectId/teams'
     | '/settings/organization/projects'
@@ -270,6 +282,7 @@ export interface FileRouteTypes {
     | '/settings/account/api/auth-tokens'
     | '/settings/organization/projects/new'
     | '/settings/projects/$projectId/$section'
+    | '/settings/projects/$projectId/alerts'
     | '/settings/projects/$projectId/keys'
     | '/settings/projects/$projectId/teams'
     | '/settings/organization/projects/'
@@ -293,6 +306,7 @@ export interface RootRouteChildren {
   SettingsAccountApiAuthTokensRoute: typeof SettingsAccountApiAuthTokensRoute
   SettingsOrganizationProjectsNewRoute: typeof SettingsOrganizationProjectsNewRoute
   SettingsProjectsProjectIdSectionRoute: typeof SettingsProjectsProjectIdSectionRoute
+  SettingsProjectsProjectIdAlertsRoute: typeof SettingsProjectsProjectIdAlertsRoute
   SettingsProjectsProjectIdKeysRoute: typeof SettingsProjectsProjectIdKeysRoute
   SettingsProjectsProjectIdTeamsRoute: typeof SettingsProjectsProjectIdTeamsRoute
   SettingsOrganizationProjectsIndexRoute: typeof SettingsOrganizationProjectsIndexRoute
@@ -427,6 +441,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsProjectsProjectIdSectionRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings/projects/$projectId/alerts': {
+      id: '/settings/projects/$projectId/alerts'
+      path: '/settings/projects/$projectId/alerts'
+      fullPath: '/settings/projects/$projectId/alerts'
+      preLoaderRoute: typeof SettingsProjectsProjectIdAlertsRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/settings/projects/$projectId/keys': {
       id: '/settings/projects/$projectId/keys'
       path: '/settings/projects/$projectId/keys'
@@ -461,6 +482,7 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsAccountApiAuthTokensRoute: SettingsAccountApiAuthTokensRoute,
   SettingsOrganizationProjectsNewRoute: SettingsOrganizationProjectsNewRoute,
   SettingsProjectsProjectIdSectionRoute: SettingsProjectsProjectIdSectionRoute,
+  SettingsProjectsProjectIdAlertsRoute: SettingsProjectsProjectIdAlertsRoute,
   SettingsProjectsProjectIdKeysRoute: SettingsProjectsProjectIdKeysRoute,
   SettingsProjectsProjectIdTeamsRoute: SettingsProjectsProjectIdTeamsRoute,
   SettingsOrganizationProjectsIndexRoute:

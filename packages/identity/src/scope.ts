@@ -8,6 +8,8 @@ export const AUTH_SCOPE_VALUES = [
   "member:read",
   "event:read",
   "event:write",
+  "alert:read",
+  "alert:write",
 ] as const
 
 export const AuthScopeSchema = Schema.Literals(AUTH_SCOPE_VALUES)
@@ -20,4 +22,5 @@ export const READ_SCOPE_VALUES = [
   "team:read",
   "member:read",
   "event:read",
+  "alert:read",
 ] as const satisfies readonly AuthScope[]

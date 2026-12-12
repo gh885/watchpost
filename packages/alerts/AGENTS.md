@@ -6,7 +6,9 @@
 
 `alert_hits` 只追加，`(rule_id, event_id)` 唯一：一个事实对一条规则只算一次命中，并发消费者重复求值也不会重复记账。`alert_rule_states` 只为节流保存最后命中时间，不作为统计来源。
 
-规则只对 `created_at` 之后的事实求值，启用前的历史不补发。求值在 worker 的 `alert_consumer.ts` 里，不在事件事务里；命中只落库，外部投递未实现。
+规则只对 `created_at` 之后的事实求值，启用前的历史不补发。求值在 worker 的 `alert_consumer.ts` 里，不在事件事务里。
+
+消费者读 `rules()` 只看启用中的规则，控制台账单读 `allRules()`，两条路径分开：求值不该因为一次编辑看到停用的规则。编辑整条替换、不做局部 patch，避免「只改阈值」这种半更新的语义。
 
 命中与投递同事务：`record` 写 `alert_hits`，再按规则的 `actions` 逐条写 `notification_outbox`，外部请求一律不在这里发。动作是封闭联合，首期只有 webhook。
 

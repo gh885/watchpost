@@ -1,10 +1,26 @@
 import { CorruptError, UnavailableError } from "@watchpost/model"
 import { epochOf, epochSeconds, toDate, Db, type Queryable } from "@watchpost/postgres"
-import { and, desc, eq } from "drizzle-orm"
+import { EventIdSchema } from "@watchpost/events/interfaces"
+import { IssueIdSchema } from "@watchpost/issues/model"
+import { ProjectIdSchema } from "@watchpost/projects/model"
+import { and, count, desc, eq, sql } from "drizzle-orm"
 import { createSelectSchema } from "drizzle-orm/effect-schema"
 import { Effect, Layer, Option, Schema, SchemaGetter } from "effect"
-import { AlertRuleSchema, AlertStore, type CreateRuleInput, type HitInput } from "../alert-store.ts"
-import { AlertActionSchema, AlertConditionSchema } from "../model.ts"
+import {
+  AlertRuleSchema,
+  AlertStore,
+  type AlertHit,
+  type CreateRuleInput,
+  type HitInput,
+  type RuleStats,
+  type UpdateRuleInput,
+} from "../alert-store.ts"
+import {
+  AlertActionSchema,
+  AlertConditionSchema,
+  AlertRuleIdSchema,
+  type AlertRuleId,
+} from "../model.ts"
 import { enqueue } from "./outbox.ts"
 import { alertHits, alertRuleStates, alertRules } from "./schema.ts"
 
@@ -54,19 +70,154 @@ const decodeRule = Schema.decodeUnknownEffect(alertRuleCodec)
 
 const encodeCondition = Schema.encodeEffect(AlertConditionSchema)
 
-export const listRules = Effect.fn("alerts.listRules")(function* (
+const decodeRuleId = Schema.decodeUnknownOption(AlertRuleIdSchema)
+const decodeProjectId = Schema.decodeUnknownOption(ProjectIdSchema)
+const decodeIssueId = Schema.decodeUnknownOption(IssueIdSchema)
+const decodeEventId = Schema.decodeUnknownOption(EventIdSchema)
+
+const hitRowSchema = Schema.Struct({
+  id: Schema.String,
+  ruleId: Schema.String,
+  ruleName: Schema.String,
+  projectId: Schema.String,
+  issueId: Schema.String,
+  eventId: Schema.String,
+  observed: Schema.Int,
+  firedAt: Schema.Finite,
+})
+
+type HitRow = typeof hitRowSchema.Type
+
+const decodeHit = Effect.fn("alerts.decodeHit")(function* (row: HitRow) {
+  const ruleId = decodeRuleId(row.ruleId)
+  const projectId = decodeProjectId(row.projectId)
+  const issueId = decodeIssueId(row.issueId)
+  const eventId = decodeEventId(row.eventId)
+  if (Option.isNone(ruleId)) return yield* toCorrupt(`非法规则 id: ${row.ruleId}`)
+  if (Option.isNone(projectId)) return yield* toCorrupt(`非法项目 id: ${row.projectId}`)
+  if (Option.isNone(issueId)) return yield* toCorrupt(`非法 issue id: ${row.issueId}`)
+  if (Option.isNone(eventId)) return yield* toCorrupt(`非法事件 id: ${row.eventId}`)
+  return {
+    id: row.id,
+    ruleId: ruleId.value,
+    ruleName: row.ruleName,
+    projectId: projectId.value,
+    issueId: issueId.value,
+    eventId: eventId.value,
+    observed: row.observed,
+    firedAt: row.firedAt,
+  } satisfies AlertHit
+})
+
+const listRules = Effect.fn("alerts.listRules")(function* (
   db: Queryable,
   projectId: string,
+  onlyEnabled: boolean,
 ) {
   const rows = yield* db
     .select()
     .from(alertRules)
-    .where(and(eq(alertRules.projectId, projectId), eq(alertRules.enabled, true)))
+    .where(
+      onlyEnabled
+        ? and(eq(alertRules.projectId, projectId), eq(alertRules.enabled, true))
+        : eq(alertRules.projectId, projectId),
+    )
     .orderBy(desc(alertRules.createdAt), desc(alertRules.id))
     .pipe(Effect.mapError(toUnavailable))
   return yield* Effect.forEach(rows, (row) => decodeRule(row).pipe(Effect.mapError(toCorrupt)), {
     concurrency: 1,
   })
+})
+
+export const updateRule = Effect.fn("alerts.updateRule")(function* (
+  db: Queryable,
+  projectId: string,
+  ruleId: string,
+  input: UpdateRuleInput,
+) {
+  const condition = yield* encodeCondition(input.condition).pipe(Effect.mapError(toCorrupt))
+  const actions = yield* Effect.forEach(
+    input.actions,
+    (action) => Schema.encodeEffect(AlertActionSchema)(action).pipe(Effect.mapError(toCorrupt)),
+    { concurrency: 1 },
+  )
+  const rows = yield* db
+    .update(alertRules)
+    .set({
+      name: input.name,
+      condition,
+      throttleSeconds: input.throttleSeconds,
+      enabled: input.enabled,
+      actions,
+    })
+    .where(and(eq(alertRules.projectId, projectId), eq(alertRules.id, ruleId)))
+    .returning()
+    .pipe(Effect.mapError(toUnavailable))
+  const row = rows[0]
+  if (row === undefined) return Option.none()
+  return Option.some(yield* decodeRule(row).pipe(Effect.mapError(toCorrupt)))
+})
+
+export const deleteRule = Effect.fn("alerts.deleteRule")(function* (
+  db: Queryable,
+  projectId: string,
+  ruleId: string,
+) {
+  const rows = yield* db
+    .delete(alertRules)
+    .where(and(eq(alertRules.projectId, projectId), eq(alertRules.id, ruleId)))
+    .returning({ id: alertRules.id })
+    .pipe(Effect.mapError(toUnavailable))
+  return rows.length > 0
+})
+
+export const stats = Effect.fn("alerts.stats")(function* (db: Queryable, projectId: string) {
+  const rows = yield* db
+    .select({
+      ruleId: alertHits.ruleId,
+      hits: count(),
+      lastFiredAt:
+        sql<number>`extract(epoch from max(${alertHits.firedAt}))::double precision`.mapWith(
+          Number,
+        ),
+    })
+    .from(alertHits)
+    .where(eq(alertHits.projectId, projectId))
+    .groupBy(alertHits.ruleId)
+    .pipe(Effect.mapError(toUnavailable))
+  const result = new Map<AlertRuleId, RuleStats>()
+  for (const row of rows) {
+    const ruleId = decodeRuleId(row.ruleId)
+    if (Option.isSome(ruleId)) {
+      result.set(ruleId.value, { hits: row.hits, lastFiredAt: Option.some(row.lastFiredAt) })
+    }
+  }
+  return result
+})
+
+export const recentHits = Effect.fn("alerts.recentHits")(function* (
+  db: Queryable,
+  projectId: string,
+  limit: number,
+) {
+  const rows = yield* db
+    .select({
+      id: alertHits.id,
+      ruleId: alertHits.ruleId,
+      ruleName: alertRules.name,
+      projectId: alertHits.projectId,
+      issueId: alertHits.issueId,
+      eventId: alertHits.eventId,
+      observed: alertHits.observed,
+      firedAt: epochOf(alertHits.firedAt),
+    })
+    .from(alertHits)
+    .innerJoin(alertRules, eq(alertRules.id, alertHits.ruleId))
+    .where(eq(alertHits.projectId, projectId))
+    .orderBy(desc(alertHits.firedAt), desc(alertHits.id))
+    .limit(limit)
+    .pipe(Effect.mapError(toUnavailable))
+  return yield* Effect.forEach(rows, decodeHit, { concurrency: 1 })
 })
 
 export const createRule = Effect.fn("alerts.createRule")(function* (
@@ -156,10 +307,25 @@ export const postgres = Layer.succeed(
   AlertStore,
   AlertStore.of({
     rules: Effect.fn("AlertStore.rules")(function* (projectId) {
-      return yield* listRules(yield* Db, projectId)
+      return yield* listRules(yield* Db, projectId, true)
+    }),
+    allRules: Effect.fn("AlertStore.allRules")(function* (projectId) {
+      return yield* listRules(yield* Db, projectId, false)
     }),
     createRule: Effect.fn("AlertStore.createRule")(function* (input) {
       return yield* createRule(yield* Db, input)
+    }),
+    updateRule: Effect.fn("AlertStore.updateRule")(function* (projectId, ruleId, input) {
+      return yield* updateRule(yield* Db, projectId, ruleId, input)
+    }),
+    deleteRule: Effect.fn("AlertStore.deleteRule")(function* (projectId, ruleId) {
+      return yield* deleteRule(yield* Db, projectId, ruleId)
+    }),
+    stats: Effect.fn("AlertStore.stats")(function* (projectId) {
+      return yield* stats(yield* Db, projectId)
+    }),
+    recentHits: Effect.fn("AlertStore.recentHits")(function* (projectId, limit) {
+      return yield* recentHits(yield* Db, projectId, limit)
     }),
     lastFiredAt: Effect.fn("AlertStore.lastFiredAt")(function* (ruleId, issueId) {
       return yield* lastFiredAt(yield* Db, ruleId, issueId)
