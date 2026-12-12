@@ -1,11 +1,18 @@
 import {
   CorruptData,
   Forbidden,
+  GatewayTimeout,
+  InternalError,
+  InvalidEnvelope,
+  InvalidPayload,
   InvalidRequest,
   NotFound,
+  PayloadTooLarge,
+  RateLimited,
   RequestTooLarge,
   ServiceUnavailable,
   Unauthenticated,
+  UnsupportedProtocolVersion,
 } from "@watchpost/contract"
 import { ProjectIdSchema } from "@watchpost/projects/model"
 import { Schema } from "effect"
@@ -22,10 +29,19 @@ export const envelopeGroup = HttpApiGroup.make("envelope").add(
     error: [
       Unauthenticated,
       Forbidden,
+      GatewayTimeout,
+      InternalError,
+      GatewayTimeout,
       InvalidRequest,
+      UnsupportedProtocolVersion,
+      InternalError,
+      InvalidEnvelope,
+      InvalidPayload,
       RequestTooLarge,
+      RateLimited,
       CorruptData,
       NotFound,
+      PayloadTooLarge,
       ServiceUnavailable,
     ],
   }),

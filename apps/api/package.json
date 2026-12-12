@@ -15,6 +15,7 @@
     "@watchpost/identity": "workspace:*",
     "@watchpost/inbox": "workspace:*",
     "@watchpost/issues": "workspace:*",
+    "@watchpost/model": "workspace:*",
     "@watchpost/postgres": "workspace:*",
     "@watchpost/projects": "workspace:*",
     "effect": "catalog:"

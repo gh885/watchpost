@@ -384,6 +384,9 @@ importers:
       '@watchpost/issues':
         specifier: workspace:*
         version: link:../../packages/issues
+      '@watchpost/model':
+        specifier: workspace:*
+        version: link:../../packages/model
       '@watchpost/postgres':
         specifier: workspace:*
         version: link:../../packages/postgres
@@ -610,6 +613,9 @@ importers:
       '@watchpost/inbox':
         specifier: workspace:*
         version: link:../../packages/inbox
+      '@watchpost/model':
+        specifier: workspace:*
+        version: link:../../packages/model
       '@watchpost/postgres':
         specifier: workspace:*
         version: link:../../packages/postgres

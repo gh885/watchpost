@@ -60,10 +60,9 @@ const claimNext = Effect.fn("IngestQueue.claimNext")(function* (
   if (claimed === undefined) return yield* unavailable("领取没有返回租约")
   const decoded = yield* Schema.decodeUnknownEffect(inboxColumns)(claimed).pipe(Effect.option)
   if (Option.isNone(decoded)) {
-    const lastError = yield* encodeFailure({
-      code: "Corrupt",
-      context: { reason: "PayloadDecodeFailed" },
-    }).pipe(Effect.mapError(unavailable))
+    const lastError = yield* encodeFailure(
+      new CorruptError({ reason: "PayloadDecodeFailed" }),
+    ).pipe(Effect.mapError(unavailable))
     yield* db
       .update(inbox)
       .set({ state: "failed", leaseToken: null, leaseUntil: null, lastError })

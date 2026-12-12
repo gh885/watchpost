@@ -1,73 +1,104 @@
-import type { FailureCode, FailureOf } from "@watchpost/model"
+import {
+  type ClientFailure,
+  type ClientFailureCode,
+  type Failure,
+  UnavailableError,
+} from "@watchpost/model"
 import { Schema } from "effect"
 import { HttpApiError } from "effect/http-api"
-
-const PROBLEM_EXTENSIONS = {
-  context: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)),
-}
 
 const PROBLEM_BASE_URL = "https://watchpost.dev/problems"
 
 const problemType = (slug: string) => `${PROBLEM_BASE_URL}/${slug}`
 
-export class Unauthenticated extends HttpApiError.Problem<Unauthenticated>()(
-  "Unauthenticated",
-  { type: problemType("unauthenticated"), status: 401, title: "Unauthenticated" },
-  PROBLEM_EXTENSIONS,
-) {}
+const reasonFields = { reason: Schema.optionalKey(Schema.String) }
 
-export class Forbidden extends HttpApiError.Problem<Forbidden>()(
-  "Forbidden",
-  { type: problemType("forbidden"), status: 403, title: "Forbidden" },
-  PROBLEM_EXTENSIONS,
-) {}
+export class Unauthenticated extends HttpApiError.Problem<Unauthenticated>()("Unauthenticated", {
+  type: problemType("unauthenticated"),
+  status: 401,
+  title: "Unauthenticated",
+}) {}
+
+export class Forbidden extends HttpApiError.Problem<Forbidden>()("Forbidden", {
+  type: problemType("forbidden"),
+  status: 403,
+  title: "Forbidden",
+}) {}
+
+export class NotFound extends HttpApiError.Problem<NotFound>()("NotFound", {
+  type: problemType("not-found"),
+  status: 404,
+  title: "Not Found",
+}) {}
 
 export class InvalidRequest extends HttpApiError.Problem<InvalidRequest>()(
   "InvalidRequest",
   { type: problemType("invalid-request"), status: 400, title: "Invalid Request" },
-  PROBLEM_EXTENSIONS,
-) {}
-
-export class RequestTooLarge extends HttpApiError.Problem<RequestTooLarge>()(
-  "RequestTooLarge",
-  { type: problemType("request-too-large"), status: 413, title: "Request Too Large" },
-  PROBLEM_EXTENSIONS,
-) {}
-
-export class RateLimited extends HttpApiError.Problem<RateLimited>()(
-  "RateLimited",
-  { type: problemType("rate-limited"), status: 429, title: "Rate Limited" },
-  PROBLEM_EXTENSIONS,
-) {}
-
-export class NotFound extends HttpApiError.Problem<NotFound>()(
-  "NotFound",
-  { type: problemType("not-found"), status: 404, title: "Not Found" },
-  PROBLEM_EXTENSIONS,
+  reasonFields,
 ) {}
 
 export class CorruptData extends HttpApiError.Problem<CorruptData>()(
   "CorruptData",
   { type: problemType("corrupt-data"), status: 500, title: "Corrupt Data" },
-  PROBLEM_EXTENSIONS,
+  reasonFields,
 ) {}
 
 export class ServiceUnavailable extends HttpApiError.Problem<ServiceUnavailable>()(
   "ServiceUnavailable",
   { type: problemType("service-unavailable"), status: 503, title: "Service Unavailable" },
-  PROBLEM_EXTENSIONS,
+  reasonFields,
 ) {}
 
 export class GatewayTimeout extends HttpApiError.Problem<GatewayTimeout>()(
   "GatewayTimeout",
   { type: problemType("gateway-timeout"), status: 504, title: "Gateway Timeout" },
-  PROBLEM_EXTENSIONS,
+  reasonFields,
 ) {}
 
 export class InternalError extends HttpApiError.Problem<InternalError>()(
   "InternalError",
   { type: problemType("internal-error"), status: 500, title: "Internal Error" },
-  PROBLEM_EXTENSIONS,
+  reasonFields,
+) {}
+
+export class RequestTooLarge extends HttpApiError.Problem<RequestTooLarge>()("RequestTooLarge", {
+  type: problemType("request-too-large"),
+  status: 413,
+  title: "Request Too Large",
+}) {}
+
+export class PayloadTooLarge extends HttpApiError.Problem<PayloadTooLarge>()(
+  "PayloadTooLarge",
+  { type: problemType("payload-too-large"), status: 413, title: "Payload Too Large" },
+  { limit: Schema.Int },
+) {}
+
+export class RateLimited extends HttpApiError.Problem<RateLimited>()(
+  "RateLimited",
+  { type: problemType("rate-limited"), status: 429, title: "Rate Limited" },
+  { limit: Schema.Int, retry_after: Schema.Int },
+) {}
+
+export class InvalidEnvelope extends HttpApiError.Problem<InvalidEnvelope>()(
+  "InvalidEnvelope",
+  { type: problemType("envelope-invalid"), status: 400, title: "Invalid Envelope" },
+  { code: Schema.String, offset: Schema.Int },
+) {}
+
+export class InvalidPayload extends HttpApiError.Problem<InvalidPayload>()(
+  "InvalidPayload",
+  { type: problemType("payload-invalid"), status: 400, title: "Invalid Payload" },
+  { reason: Schema.String },
+) {}
+
+export class UnsupportedProtocolVersion extends HttpApiError.Problem<UnsupportedProtocolVersion>()(
+  "UnsupportedProtocolVersion",
+  {
+    type: problemType("unsupported-protocol-version"),
+    status: 400,
+    title: "Unsupported Protocol Version",
+  },
+  { version: Schema.String },
 ) {}
 
 const PROBLEM_CLASSES = {
@@ -78,24 +109,13 @@ const PROBLEM_CLASSES = {
   NotFound,
   Corrupt: CorruptData,
   Unavailable: ServiceUnavailable,
-  LeaseLost: ServiceUnavailable,
-  SqlError: ServiceUnavailable,
   TimeoutError: GatewayTimeout,
   Defect: InternalError,
-} satisfies Record<FailureCode, unknown>
+} satisfies Record<ClientFailureCode, unknown>
 
-type ProblemOf<Code extends FailureCode> = InstanceType<(typeof PROBLEM_CLASSES)[Code]>
+type ProblemOf<Code extends ClientFailureCode> = InstanceType<(typeof PROBLEM_CLASSES)[Code]>
 
-export type Problem = ProblemOf<FailureCode>
-
-type ProblemFields = {
-  readonly detail: string
-  readonly context?: Record<string, unknown>
-}
-
-const PROBLEM_CONSTRUCTORS: {
-  readonly [Code in FailureCode]: new (fields: ProblemFields) => ProblemOf<Code>
-} = PROBLEM_CLASSES
+export type Problem = ProblemOf<ClientFailureCode>
 
 const PROBLEM_DETAILS = {
   Unauthenticated: "缺少或无效的访问凭据",
@@ -105,14 +125,39 @@ const PROBLEM_DETAILS = {
   NotFound: "资源不存在",
   Corrupt: "存储的数据无法解码",
   Unavailable: "依赖服务暂时不可用",
-  LeaseLost: "任务租约已失效",
-  SqlError: "数据库暂时不可用",
   TimeoutError: "操作超时",
   Defect: "处理过程中发生内部错误",
-} satisfies Record<FailureCode, string>
+} satisfies Record<ClientFailureCode, string>
 
-export const toProblem = <Code extends FailureCode>(failure: FailureOf<Code>): ProblemOf<Code> =>
-  new PROBLEM_CONSTRUCTORS[failure.code]({
-    detail: failure.detail ?? PROBLEM_DETAILS[failure.code],
-    ...(failure.context === undefined ? {} : { context: failure.context }),
-  })
+const detailOf = (failure: ClientFailure): string => failure.detail ?? PROBLEM_DETAILS[failure.code]
+
+const withReason = (failure: ClientFailure, detail: string) => {
+  const reason = "reason" in failure ? failure.reason : undefined
+  return reason === undefined ? { detail } : { detail, reason }
+}
+
+const PROBLEM_CONSTRUCTORS: {
+  readonly [Code in ClientFailureCode]: (failure: ClientFailure) => ProblemOf<Code>
+} = {
+  Unauthenticated: (failure) => new Unauthenticated({ detail: detailOf(failure) }),
+  Denied: (failure) => new Forbidden({ detail: detailOf(failure) }),
+  Invalid: (failure) => new InvalidRequest(withReason(failure, detailOf(failure))),
+  TooLarge: (failure) => new RequestTooLarge({ detail: detailOf(failure) }),
+  NotFound: (failure) => new NotFound({ detail: detailOf(failure) }),
+  Corrupt: (failure) => new CorruptData(withReason(failure, detailOf(failure))),
+  Unavailable: (failure) => new ServiceUnavailable(withReason(failure, detailOf(failure))),
+  TimeoutError: (failure) => new GatewayTimeout(withReason(failure, detailOf(failure))),
+  Defect: (failure) => new InternalError(withReason(failure, detailOf(failure))),
+}
+
+export const asClientFailure = (failure: Failure): ClientFailure =>
+  failure.code === "LeaseLost" || failure.code === "SqlError"
+    ? new UnavailableError(
+        failure.detail === undefined
+          ? { reason: failure.code }
+          : { detail: failure.detail, reason: failure.code },
+      )
+    : failure
+
+export const toProblem = <F extends ClientFailure>(failure: F): ProblemOf<F["code"]> =>
+  PROBLEM_CONSTRUCTORS[failure.code](failure) as ProblemOf<F["code"]>
