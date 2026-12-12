@@ -1,4 +1,4 @@
-import { api, type Failure, toProblem } from "@watchpost/contract"
+import { api } from "@watchpost/contract"
 import { Effect, Layer } from "effect"
 import { HttpApiBuilder, HttpApiMiddleware, HttpApiSwagger } from "effect/http-api"
 import { getConfig } from "./auth-providers.ts"
@@ -34,11 +34,6 @@ import {
 import { createToken, listTokens, revokeToken } from "./tokens/handler.ts"
 import { getUsage } from "./usage/handler.ts"
 
-const handled =
-  <Args, A, E extends Failure, R>(handler: (args: Args) => Effect.Effect<A, E, R>) =>
-  (args: Args) =>
-    handler(args).pipe(Effect.mapError((reason) => toProblem<E["code"]>(reason)))
-
 const healthHandlers = HttpApiBuilder.group(api, "health", (handlers) =>
   handlers.handle("health", () => Effect.succeed({ ok: true })),
 )
@@ -49,52 +44,52 @@ const configHandlers = HttpApiBuilder.group(api, "config", (handlers) =>
 
 const eventsHandlers = HttpApiBuilder.group(api, "events", (handlers) =>
   handlers
-    .handle("listEvents", handled(listEvents))
-    .handle("getEvent", handled(getEvent))
-    .handle("getRawEvent", handled(getRawEvent)),
+    .handle("listEvents", listEvents)
+    .handle("getEvent", getEvent)
+    .handle("getRawEvent", getRawEvent),
 )
 
 const issuesHandlers = HttpApiBuilder.group(api, "issues", (handlers) =>
   handlers
-    .handle("listIssues", handled(listIssues))
-    .handle("getIssueTagValues", handled(getIssueTagValues))
-    .handle("listIssueTags", handled(listIssueTags))
-    .handle("listIssueActivity", handled(listIssueActivity))
-    .handle("selectIssueEvent", handled(selectIssueEvent))
-    .handle("listSavedViews", handled(listSavedViews))
-    .handle("createSavedView", handled(createSavedView))
-    .handle("updateSavedView", handled(updateSavedView))
-    .handle("deleteSavedView", handled(deleteSavedView))
-    .handle("getIssue", handled(getIssue))
-    .handle("setIssueStatus", handled(setIssueStatus))
-    .handle("setIssuePriority", handled(setIssuePriority))
-    .handle("setIssueAssignee", handled(setIssueAssignee))
-    .handle("deleteIssue", handled(deleteIssue))
-    .handle("setIssuesStatus", handled(setIssuesStatus))
-    .handle("setIssuesPriority", handled(setIssuesPriority)),
+    .handle("listIssues", listIssues)
+    .handle("getIssueTagValues", getIssueTagValues)
+    .handle("listIssueTags", listIssueTags)
+    .handle("listIssueActivity", listIssueActivity)
+    .handle("selectIssueEvent", selectIssueEvent)
+    .handle("listSavedViews", listSavedViews)
+    .handle("createSavedView", createSavedView)
+    .handle("updateSavedView", updateSavedView)
+    .handle("deleteSavedView", deleteSavedView)
+    .handle("getIssue", getIssue)
+    .handle("setIssueStatus", setIssueStatus)
+    .handle("setIssuePriority", setIssuePriority)
+    .handle("setIssueAssignee", setIssueAssignee)
+    .handle("deleteIssue", deleteIssue)
+    .handle("setIssuesStatus", setIssuesStatus)
+    .handle("setIssuesPriority", setIssuesPriority),
 )
 
 const projectsHandlers = HttpApiBuilder.group(api, "projects", (handlers) =>
   handlers
-    .handle("listProjects", handled(listProjects))
-    .handle("createProject", handled(createProject))
-    .handle("updateProject", handled(updateProject))
-    .handle("deleteProject", handled(deleteProject))
-    .handle("listProjectKeys", handled(listProjectKeys))
-    .handle("createProjectKey", handled(createProjectKey))
-    .handle("updateProjectKey", handled(updateProjectKey))
-    .handle("deleteProjectKey", handled(deleteProjectKey)),
+    .handle("listProjects", listProjects)
+    .handle("createProject", createProject)
+    .handle("updateProject", updateProject)
+    .handle("deleteProject", deleteProject)
+    .handle("listProjectKeys", listProjectKeys)
+    .handle("createProjectKey", createProjectKey)
+    .handle("updateProjectKey", updateProjectKey)
+    .handle("deleteProjectKey", deleteProjectKey),
 )
 
 const tokensHandlers = HttpApiBuilder.group(api, "tokens", (handlers) =>
   handlers
-    .handle("listTokens", handled(listTokens))
-    .handle("createToken", handled(createToken))
-    .handle("revokeToken", handled(revokeToken)),
+    .handle("listTokens", listTokens)
+    .handle("createToken", createToken)
+    .handle("revokeToken", revokeToken),
 )
 
 const usageHandlers = HttpApiBuilder.group(api, "usage", (handlers) =>
-  handlers.handle("getUsage", handled(getUsage)),
+  handlers.handle("getUsage", getUsage),
 )
 
 export const apiRoutes = HttpApiBuilder.layer(api).pipe(

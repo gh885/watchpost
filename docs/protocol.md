@@ -25,7 +25,7 @@
 
 ## 响应
 
-成功接收仅代表 inbox 已提交，不代表已完成处理；同项目与 event_id 的重复接收不覆盖首次任务。错误响应为 RFC 9457 `application/problem+json`，以 `type` 区分类别，`detail` 描述原因；解帧错误的 `context` 带 code 与 offset，事件映射错误带 reason。未知路径返回 404。
+成功接收仅代表 inbox 已提交，不代表已完成处理；同项目与 event_id 的重复接收不覆盖首次任务。错误响应为 RFC 9457 `application/problem+json`，以 `type` 区分类别，`detail` 描述原因。结构字段直接作为扩展成员平铺在顶层：解帧错误 `envelope-invalid` 带 `code` 与 `offset`，事件映射错误 `payload-invalid` 带 `reason`，协议版本不支持 `unsupported-protocol-version` 带 `version`，事件超限 `payload-too-large` 带 `limit`，配额限流 `rate-limited` 带 `limit` 与 `retry_after`。未知路径返回 404。
 
 ## 用量与限流
 

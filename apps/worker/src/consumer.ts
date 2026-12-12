@@ -1,10 +1,18 @@
 import { IngestQueue, OutcomeStore, type Delivery, type OutcomeRecord } from "@watchpost/inbox"
-import { FailureCodeSchema, FailureSchema, type Failure, type FailureCode } from "@watchpost/model"
+import {
+  DefectError,
+  type Failure,
+  type FailureCode,
+  FailureCodeSchema,
+  failureFromCode,
+  failureFromRecord,
+  FailureSchema,
+} from "@watchpost/model"
 import { Cause, DateTime, Duration, Effect, Layer, Metric, Option, Schedule, Schema } from "effect"
 import { EventManager } from "./event_manager.ts"
 
 const taggedFailureShape = Schema.Struct({ _tag: FailureCodeSchema })
-const DEFECT_FAILURE: Failure = { code: "Defect" }
+const DEFECT_FAILURE: Failure = new DefectError()
 
 const RETRYABLE = {
   Unauthenticated: false,
@@ -24,9 +32,9 @@ const retryable = (code: FailureCode): boolean => RETRYABLE[code]
 
 const failureOf = (error: unknown): Failure => {
   const failure = Schema.decodeUnknownOption(FailureSchema)(error)
-  if (Option.isSome(failure)) return failure.value
+  if (Option.isSome(failure)) return failureFromRecord(failure.value)
   const tagged = Schema.decodeUnknownOption(taggedFailureShape)(error)
-  return Option.isSome(tagged) ? { code: tagged.value._tag } : DEFECT_FAILURE
+  return Option.isSome(tagged) ? failureFromCode(tagged.value._tag) : DEFECT_FAILURE
 }
 
 const LEASE_TIMEOUT_RATIO = 0.8
@@ -80,7 +88,7 @@ export const consumer = (options: {
         const delivery = claimed.value
         if (delivery.attempts > options.maxAttempts) {
           yield* queue.fail(delivery, {
-            failure: { code: "Defect", context: { reason: "AttemptsExhausted" } },
+            failure: new DefectError({ reason: "AttemptsExhausted" }),
             retryAfter: Option.none(),
           })
           yield* recordFailure(delivery, "attempts_exhausted")

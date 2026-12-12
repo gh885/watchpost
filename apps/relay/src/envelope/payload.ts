@@ -1,4 +1,4 @@
-import { InvalidRequest, RequestTooLarge } from "@watchpost/contract"
+import { type InvalidRequest, InvalidPayload, PayloadTooLarge } from "@watchpost/contract"
 import {
   decodeEvent,
   type DecodedEvent,
@@ -23,15 +23,15 @@ export const readEvent = (
   envelope: Envelope,
 ): Effect.Effect<
   Option.Option<DecodedEvent>,
-  InvalidRequest | RequestTooLarge,
+  InvalidPayload | InvalidRequest | PayloadTooLarge,
   SecureRandom.SecureRandom
 > =>
   decodeEvent(envelope).pipe(
     Effect.mapError(
       (error) =>
-        new InvalidRequest({
+        new InvalidPayload({
           detail: PAYLOAD_ERROR_DETAIL[error.reason],
-          context: { reason: error.reason },
+          reason: error.reason,
         }),
     ),
     Effect.flatMap((decoded) =>
@@ -41,9 +41,9 @@ export const readEvent = (
           withinLimit(payload)
             ? Effect.succeedSome(payload)
             : Effect.fail(
-                new RequestTooLarge({
+                new PayloadTooLarge({
                   detail: "事件体积超出上限",
-                  context: { limit: MAX_EVENT_BYTES },
+                  limit: MAX_EVENT_BYTES,
                 }),
               ),
       }),

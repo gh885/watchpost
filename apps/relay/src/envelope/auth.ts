@@ -1,4 +1,4 @@
-import { InvalidRequest, Unauthenticated } from "@watchpost/contract"
+import { Unauthenticated, UnsupportedProtocolVersion } from "@watchpost/contract"
 import { Effect, Option, Schema } from "effect"
 import type { HttpServerRequest } from "effect/http"
 
@@ -42,9 +42,9 @@ export const readSentryAuth = Effect.fn("relay.readSentryAuth")(function* (
 
   const version = Option.fromUndefinedOr(auth.value.sentry_version)
   if (Option.isSome(version) && version.value !== SUPPORTED_PROTOCOL_VERSION) {
-    return yield* new InvalidRequest({
+    return yield* new UnsupportedProtocolVersion({
       detail: `不支持的协议版本 ${version.value}`,
-      context: { reason: "UnSUPPORTED_PROTOCOL_VERSION", version: version.value },
+      version: version.value,
     })
   }
 

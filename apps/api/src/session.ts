@@ -1,4 +1,4 @@
-import { failure } from "@watchpost/contract"
+import { DeniedError, UnauthenticatedError } from "@watchpost/model"
 import { Identity } from "@watchpost/identity"
 import { Effect, Option } from "effect"
 import { HttpServerRequest } from "effect/http"
@@ -12,14 +12,14 @@ const requireSession = Effect.fn("api.requireSession")(function* () {
   const request = yield* HttpServerRequest.HttpServerRequest
   const identity = yield* Identity
   const session = yield* identity.session(new Headers(request.headers))
-  if (Option.isNone(session)) return yield* Effect.fail(failure("Unauthenticated"))
+  if (Option.isNone(session)) return yield* new UnauthenticatedError()
   return session.value
 })
 
 export const requireSessionOnly = Effect.fn("api.requireSessionOnly")(function* () {
   const request = yield* HttpServerRequest.HttpServerRequest
   if (Option.isSome(bearerOf(request))) {
-    return yield* Effect.fail(failure("Denied", { detail: "token 不能用于签发或吊销 token" }))
+    return yield* new DeniedError({ detail: "token 不能用于签发或吊销 token" })
   }
   return yield* requireSession()
 })

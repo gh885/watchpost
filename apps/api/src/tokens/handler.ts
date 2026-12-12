@@ -1,8 +1,10 @@
-import { type CreateTokenArgs, failure, type RevokeTokenArgs } from "@watchpost/contract"
+import { type CreateTokenArgs, type RevokeTokenArgs } from "@watchpost/contract"
 import { MembershipStore, UserTokenStore } from "@watchpost/identity"
+import { DeniedError } from "@watchpost/model"
 import { ProjectStore } from "@watchpost/projects"
 import { Effect, Option } from "effect"
 import { requireSessionOnly } from "../session.ts"
+import { handed } from "../handlers.ts"
 
 const assertProjects = Effect.fn("api.assertTokenProjects")(function* (
   userId: string,
@@ -23,31 +25,37 @@ const assertProjects = Effect.fn("api.assertTokenProjects")(function* (
   return true
 })
 
-export const listTokens = Effect.fn("api.listTokens")(function* () {
-  const session = yield* requireSessionOnly()
-  const store = yield* UserTokenStore
-  return { tokens: yield* store.list(session.userId) }
-})
+export const listTokens = handed(
+  Effect.fn("api.listTokens")(function* () {
+    const session = yield* requireSessionOnly()
+    const store = yield* UserTokenStore
+    return { tokens: yield* store.list(session.userId) }
+  }),
+)
 
-export const createToken = Effect.fn("api.createToken")(function* ({ payload }: CreateTokenArgs) {
-  const session = yield* requireSessionOnly()
-  if (!(yield* assertProjects(session.userId, payload.projectIds))) {
-    return yield* Effect.fail(failure("Denied", { detail: "不在项目所属团队" }))
-  }
-  const store = yield* UserTokenStore
-  return yield* store.create({
-    userId: session.userId,
-    name: Option.fromUndefinedOr(payload.name),
-    scopes: payload.scopes,
-    projectIds: payload.projectIds ?? [],
-    expiresInDays: Option.fromUndefinedOr(payload.expiresInDays),
-  })
-})
+export const createToken = handed(
+  Effect.fn("api.createToken")(function* ({ payload }: CreateTokenArgs) {
+    const session = yield* requireSessionOnly()
+    if (!(yield* assertProjects(session.userId, payload.projectIds))) {
+      return yield* new DeniedError({ detail: "不在项目所属团队" })
+    }
+    const store = yield* UserTokenStore
+    return yield* store.create({
+      userId: session.userId,
+      name: Option.fromUndefinedOr(payload.name),
+      scopes: payload.scopes,
+      projectIds: payload.projectIds ?? [],
+      expiresInDays: Option.fromUndefinedOr(payload.expiresInDays),
+    })
+  }),
+)
 
-export const revokeToken = Effect.fn("api.revokeToken")(function* ({ params }: RevokeTokenArgs) {
-  const session = yield* requireSessionOnly()
-  const store = yield* UserTokenStore
-  return {
-    deleted: yield* store.revoke(session.userId, params.tokenId),
-  }
-})
+export const revokeToken = handed(
+  Effect.fn("api.revokeToken")(function* ({ params }: RevokeTokenArgs) {
+    const session = yield* requireSessionOnly()
+    const store = yield* UserTokenStore
+    return {
+      deleted: yield* store.revoke(session.userId, params.tokenId),
+    }
+  }),
+)

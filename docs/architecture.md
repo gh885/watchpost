@@ -11,15 +11,17 @@
 
 ## 错误映射
 
-失败的种类冻结在 `packages/model`：`FailureCode` 枚举与一一对应的 11 个错误类（`NotFoundError`、`UnavailableError`、`CorruptError`、`LeaseLostError`、`DatabaseError`、`TimeoutError`、`DefectError`、`UnauthenticatedError`、`DeniedError`、`InvalidError`、`TooLargeError`）。它们只依赖 `effect`，不认识 HTTP；每个类把 `code` 固定成字面量，实例编码出来仍是 `{ code, context? }`，所以 inbox 里持久化的失败形状与 worker 的 `failureOf` 都不受影响。
+失败的种类冻结在 `packages/model`：`FailureCode` 的每个值对应一个错误类（`NotFoundError`、`UnavailableError`、`CorruptError`…），字段就是该种类的载荷，`detail` 是唯一的自由文本，`cause` 只进日志。它们只依赖 `effect`，不认识 HTTP；每个类的 `code` 固定成字面量，所以持久化与重试仍按粗粒度 code 判定。
 
-领域包按自己会产生的失败种类声明联合（`IngestError = CorruptError | LeaseLostError | UnavailableError` 等），服务签名保持原样；把 `unknown` 收敛成联合时写 `instanceof` 守卫。
+领域包按自己会产生的种类声明联合（`IngestError = CorruptError | LeaseLostError | UnavailableError`），服务签名不变；把 `unknown` 收敛成联合时写 `instanceof` 守卫。
 
-失败码到 RFC 9457 problem 的映射只有一份，在 `packages/contract/src/problem.ts`：`toProblem` 查类映射得到 problem 类，`detail` 取失败自带的或按码的默认文案。映射留在契约里，是因为状态码是投影策略而不是存储事实——`Unavailable`、`LeaseLost`、`SqlError` 都是 503，`TimeoutError` 是 504，`Defect` 是 500，领域包不该为它引入 `effect/http-api`。
+problem 是失败在 HTTP 上的投影：一个种类对应一个 `type`、一个状态码、一套扩展字段，字段平铺为 RFC 9457 扩展成员，没有 `context` 袋子，`detail` 取失败自带的或按种类的默认文案。`toProblem` 是 1:1 查表，客户端只看 `type` 就能确定字段。
 
-api 的 handler 只返回领域失败，由 `apps/api/src/api.ts` 的 `handled` 在注册处统一映射；授权中间件属于契约的一部分，按 endpoint 声明直接用 problem 类失败；`apps/relay` 走 `HttpRouter` 自管响应，在自己的边界调用 `toProblem`。
+`ClientFailureCode` 只列客户端可见的种类：`LeaseLost`、`SqlError` 是内部种类，没有投影，边界必须用 `asClientFailure` 显式折叠成 `Unavailable`，所以内部细节在类型上无法泄漏到线上。视图的分页、配额等内部信息同理不进 problem。
 
-仍缺的是结构化字段：`context` 是自由 record，problem 的扩展字段在 OpenAPI 里不可见；要让客户端按类型解码，需要给不同用途的问题对象分配独立 `type` URI，属于协议改动。
+relay 的请求校验错误（解帧、载荷映射、协议版本、体积、配额）属协议词汇而非领域失败，各自独立的 `type`：`envelope-invalid`（`code`、`offset`）、`payload-invalid`（`reason`）、`unsupported-protocol-version`（`version`）、`payload-too-large`（`limit`）、`rate-limited`（`limit`、`retry_after`）。
+
+持久化只保留 `code`、`detail`、`reason`（`FailureSchema`），与 problem 的扩展字段解耦。
 
 ## 授权
 
