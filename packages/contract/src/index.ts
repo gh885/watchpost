@@ -20,6 +20,17 @@ export {
   UnsupportedProtocolVersion,
 } from "./problem.ts"
 
+export { alertsGroup } from "./groups/alerts.ts"
+export type {
+  AlertHitView,
+  AlertRuleId,
+  AlertRuleView,
+  CreateAlertRuleArgs,
+  DeleteAlertRuleArgs,
+  ListAlertHitsArgs,
+  ListAlertRulesArgs,
+  UpdateAlertRuleArgs,
+} from "./groups/alerts.ts"
 export { configGroup } from "./groups/config.ts"
 export { eventsGroup } from "./groups/events.ts"
 export type { GetEventArgs, ListEventsArgs } from "./groups/events.ts"

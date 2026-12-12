@@ -81,6 +81,11 @@ const PERMISSION_GROUPS = [
     label: (t: TFunction<"settings">) => t("tokens.permissions.event"),
     scopes: ["event:read", "event:write"],
   },
+  {
+    id: "alert",
+    label: (t: TFunction<"settings">) => t("tokens.permissions.alert"),
+    scopes: ["alert:read", "alert:write"],
+  },
 ] as const satisfies readonly {
   readonly id: string
   readonly label: (t: TFunction<"settings">) => string

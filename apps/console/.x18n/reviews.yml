@@ -3,6 +3,8 @@ x18n: 1
 sources:
   common:actions.cancel:
     en-US: ac7950f3a317e
+  common:actions.edit:
+    zh-Hans-CN: 10621f8443f6f1
   issues:detail.body.noEvent:
     en-US: 18a9f5e7fc5a6b
   issues:detail.body.noEventDescription:
@@ -397,6 +399,24 @@ sources:
     en-US: 1391ddbd9021b2
   settings:account.tokens:
     en-US: 7ec0bed77db34
+  settings:alerts.deleteDescription:
+    zh-Hans-CN: "7570154493059"
+  settings:alerts.dialog.throttle:
+    zh-Hans-CN: 1c355536fbdeb4
+  settings:alerts.dialog.throttleHint:
+    zh-Hans-CN: 17c3712e50d918
+  settings:alerts.rules.actionsWebhook:
+    zh-Hans-CN: 3f7c15a238b2
+  settings:alerts.rules.emptyDescription:
+    zh-Hans-CN: 1d5759cf7781f2
+  settings:alerts.rules.hitsLabel:
+    zh-Hans-CN: 1e5ce2794cf47a
+  settings:alerts.rules.lastFired:
+    zh-Hans-CN: 15a989a829c2a9
+  settings:alerts.rules.throttleSummary:
+    zh-Hans-CN: 41c5f38f5d68b
+  settings:alerts.throttle.none:
+    zh-Hans-CN: 1ba701293e5dda
   settings:groups.billing:
     en-US: 4b9beb4f2c72f
   settings:groups.developer:
@@ -689,6 +709,8 @@ sources:
     en-US: 19d3153fbefa9a
   settings:tokens.never:
     en-US: 2750b65304233
+  settings:tokens.permissions.alert:
+    zh-Hans-CN: 1a03d2644d70b5
   settings:tokens.permissions.event:
     en-US: b699b048796c2
   settings:tokens.permissions.label:

@@ -37,6 +37,30 @@ export type CreateRuleInput = {
   readonly actions: readonly AlertAction[]
 }
 
+export type UpdateRuleInput = {
+  readonly name: string
+  readonly condition: AlertCondition
+  readonly throttleSeconds: number
+  readonly enabled: boolean
+  readonly actions: readonly AlertAction[]
+}
+
+export type AlertHit = {
+  readonly id: string
+  readonly ruleId: AlertRuleId
+  readonly ruleName: string
+  readonly projectId: ProjectId
+  readonly issueId: IssueId
+  readonly eventId: typeof EventIdSchema.Type
+  readonly observed: number
+  readonly firedAt: number
+}
+
+export type RuleStats = {
+  readonly hits: number
+  readonly lastFiredAt: Option.Option<number>
+}
+
 export type Occurrence = {
   readonly type: "issue_created" | "event_counted" | "issue_regressed"
   readonly issueId: IssueId
@@ -60,7 +84,24 @@ export class AlertStore extends Context.Service<
   AlertStore,
   {
     readonly rules: (projectId: ProjectId) => Effect.Effect<readonly AlertRule[], AlertError, Db>
+    readonly allRules: (projectId: ProjectId) => Effect.Effect<readonly AlertRule[], AlertError, Db>
     readonly createRule: (input: CreateRuleInput) => Effect.Effect<AlertRule, AlertError, Db>
+    readonly updateRule: (
+      projectId: ProjectId,
+      ruleId: AlertRuleId,
+      input: UpdateRuleInput,
+    ) => Effect.Effect<Option.Option<AlertRule>, AlertError, Db>
+    readonly deleteRule: (
+      projectId: ProjectId,
+      ruleId: AlertRuleId,
+    ) => Effect.Effect<boolean, AlertError, Db>
+    readonly stats: (
+      projectId: ProjectId,
+    ) => Effect.Effect<ReadonlyMap<AlertRuleId, RuleStats>, AlertError, Db>
+    readonly recentHits: (
+      projectId: ProjectId,
+      limit: number,
+    ) => Effect.Effect<readonly AlertHit[], AlertError, Db>
     readonly lastFiredAt: (
       ruleId: AlertRuleId,
       issueId: IssueId,

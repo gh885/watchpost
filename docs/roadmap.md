@@ -113,7 +113,7 @@ transaction/span、Replay、Profiling、Crons/Uptime、Dashboards、SSO 与计�
 ## 已知缺口（沿用现有记录，待实现时核验）
 
 - Issue 事实流（`issue_action_log`）已落地，有打日志与告警求值两个消费者。
-- 告警已有规则、节流状态、命中记录与 webhook 投递（事务 outbox + 退避重试）；邮件渠道、environment 过滤、用户数阈值、规则编辑与投递记录的 API 与控制台、失败投递的重试入口待补齐。
+- 告警已有规则、节流状态、命中记录与 webhook 投递（事务 outbox + 退避重试）；规则可在控制台的项目设置里增删改与启停，最近命中一并展示（`/settings/projects/:projectId/alerts`）。邮件渠道、environment 过滤、用户数阈值、投递记录页面、失败投递的重试入口与命中记录分页待补齐。
 - 事实流与 `issue_activities` 双写，展示面改读事实流后删掉后者；事实流的保留与清理口径未定。
 - `release` 只是事件上的过滤字符串，release 实体待补齐；自动重开已按解决时间生效，但缺少 Sentry 的“仅更新 release 才重开”条件。
 - Issue 已有状态、优先级、负责人修改与单条删除，合并、ignore-until、评论与批量删除待补齐。

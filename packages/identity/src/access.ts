@@ -11,6 +11,7 @@ const statement = {
   member: [...defaultStatements.member, "read"],
   project: ["create", "read", "update", "delete"],
   issue: ["read", "write"],
+  alert: ["read", "write"],
 } as const
 
 export const orgAccess = createAccessControl(statement)
@@ -23,6 +24,7 @@ export const orgRoles = {
     member: ["create", "read", "update", "delete"],
     project: ["create", "read", "update", "delete"],
     issue: ["read", "write"],
+    alert: ["read", "write"],
   }),
   manager: orgAccess.newRole({
     ...ownerAc.statements,
@@ -30,6 +32,7 @@ export const orgRoles = {
     organization: ["update"],
     project: ["create", "read", "update", "delete"],
     issue: ["read", "write"],
+    alert: ["read", "write"],
   }),
   admin: orgAccess.newRole({
     ...adminAc.statements,
@@ -37,11 +40,13 @@ export const orgRoles = {
     member: ["read", "delete"],
     project: ["create", "read", "update", "delete"],
     issue: ["read", "write"],
+    alert: ["read", "write"],
   }),
   member: orgAccess.newRole({
     ...memberAc.statements,
     project: ["read"],
     issue: ["read", "write"],
+    alert: ["read"],
   }),
   billing: orgAccess.newRole({}),
 }

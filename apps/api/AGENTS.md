@@ -7,3 +7,5 @@ handler 的项目与操作者取授权上下文，不信任客户端自报身份
 端点与错误定义在 `@watchpost/contract`，应用只提供 handler 与授权实现，不复制契约。handler 原样返回领域 Schema 值，Schema 与契约同源，不做逐字段映射。
 
 失败经 `asProblems` 转换，不在 handler 手写 code→状态映射；分页默认值取 `PageSize` 服务，上限归契约。
+
+组织级与项目级读模型不共用 handler：组织级端点自己算可读项目集合，不复用把项目 id 绑在路由参数上的 `Authorization` 中间件。契约只从领域包的 `*model` 子路径取词汇，包根会把 drizzle 拉进浏览器依赖图。

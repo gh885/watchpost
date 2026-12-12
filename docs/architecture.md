@@ -121,7 +121,13 @@ Issue 的 last_seen 会变化，跨页查询不提供快照保证。
 
 webhook 地址不做网段限制，自托管部署需要自己限制出站；跨网段回调由部署方负责。
 
-尚未实现：邮件渠道、environment 过滤、用户数阈值、规则编辑与投递记录的 API 与控制台、失败投递的重试入口。
+规则读写走项目级端点，形状对照 Sentry 的 `ProjectRulesEndpoint`（`api/endpoints/project_rules.py`）：列表返回该项目的全部规则（含已停用），`PUT /alert-rules/:ruleId` 整条替换，不提供局部 patch。Sentry 的规则是条件数组 + `actionMatch`，我们是单一条件，所以没有 `actionMatch`；`enabled` 是规则自己的列而不是 Sentry 的 `AlertRule` project 关联上的状态。消费者读的 `rules()` 只返回启用中的规则，列表端点另走 `allRules()`，两条路径不复用同一个过滤。
+
+Scope 用 `alert:read` / `alert:write`，Sentry 是 `alerts:write` 一个 scope 管读写；角色映射里 owner / manager / admin 可写，member 只读，billing 没有。契约层只从 `@watchpost/alerts/model` 取 schema，不从包根取，否则 drizzle 会进浏览器依赖图。
+
+控制台账单把规则的条件、节流、动作与最近命中放在一张列表里，命中记录单独列出（时间 / 规则 / Issue / 观测值），不做 Sentry 的「规则详情 + 命中图表」两级页面。
+
+尚未实现：邮件渠道、environment 过滤、用户数阈值、失败投递的重试入口、命中记录的过滤与分页。
 
 ## 采集用量与限流
 

@@ -26,11 +26,14 @@ const roleScopes = (role: OrgRole): readonly AuthScope[] => {
   if (role === "billing") return []
   const issuePermissions = orgRoles[role].statements.issue
   const projectPermissions: readonly string[] = orgRoles[role].statements.project
+  const alertPermissions: readonly string[] = orgRoles[role].statements.alert
   return [
     ...(projectPermissions.includes("read") ? (["project:read"] as const) : []),
     ...(projectPermissions.includes("update") ? (["project:write"] as const) : []),
     ...(issuePermissions.includes("read") ? (["event:read"] as const) : []),
     ...(issuePermissions.includes("write") ? (["event:write"] as const) : []),
+    ...(alertPermissions.includes("read") ? (["alert:read"] as const) : []),
+    ...(alertPermissions.includes("write") ? (["alert:write"] as const) : []),
   ]
 }
 
