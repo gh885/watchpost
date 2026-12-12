@@ -1,5 +1,6 @@
 import { Option } from "effect"
-import type { AlertCondition, AlertRule, Occurrence } from "./alert-store.ts"
+import type { AlertRule, Occurrence } from "./alert-store.ts"
+import type { AlertCondition } from "./model.ts"
 
 export type Evaluation = {
   readonly condition: AlertCondition

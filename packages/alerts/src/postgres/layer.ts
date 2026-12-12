@@ -3,13 +3,14 @@ import { and, desc, eq } from "drizzle-orm"
 import { createSelectSchema } from "drizzle-orm/effect-schema"
 import { Effect, Layer, Option, Schema, SchemaGetter } from "effect"
 import {
-  AlertConditionSchema,
   AlertError,
   AlertRuleSchema,
   AlertStore,
   type CreateRuleInput,
   type HitInput,
 } from "../alert-store.ts"
+import { AlertActionSchema, AlertConditionSchema } from "../model.ts"
+import { enqueue } from "./outbox.ts"
 import { alertHits, alertRuleStates, alertRules } from "./schema.ts"
 
 const toUnavailable = (cause: unknown) => new AlertError({ code: "Unavailable", cause })
@@ -25,6 +26,7 @@ const ruleRow = Schema.Struct({
   condition: AlertConditionSchema,
   throttleSeconds: ruleColumns.fields.throttleSeconds,
   enabled: ruleColumns.fields.enabled,
+  actions: Schema.Array(AlertActionSchema),
   createdAt: ruleColumns.fields.createdAt,
 })
 
@@ -37,6 +39,7 @@ const alertRuleCodec = ruleRow.pipe(
       condition: row.condition,
       throttle_seconds: row.throttleSeconds,
       enabled: row.enabled,
+      actions: row.actions,
       created_at: row.createdAt,
     })),
     encode: SchemaGetter.transform((rule: typeof AlertRuleSchema.Encoded): typeof ruleRow.Type => ({
@@ -46,6 +49,7 @@ const alertRuleCodec = ruleRow.pipe(
       condition: rule.condition,
       throttleSeconds: rule.throttle_seconds,
       enabled: rule.enabled,
+      actions: rule.actions,
       createdAt: rule.created_at,
     })),
   }),
@@ -75,6 +79,11 @@ export const createRule = Effect.fn("alerts.createRule")(function* (
   input: CreateRuleInput,
 ) {
   const condition = yield* encodeCondition(input.condition).pipe(Effect.mapError(toCorrupt))
+  const actions = yield* Effect.forEach(
+    input.actions,
+    (action) => Schema.encodeEffect(AlertActionSchema)(action).pipe(Effect.mapError(toCorrupt)),
+    { concurrency: 1 },
+  )
   const rows = yield* db
     .insert(alertRules)
     .values({
@@ -83,6 +92,7 @@ export const createRule = Effect.fn("alerts.createRule")(function* (
       condition,
       throttleSeconds: input.throttleSeconds,
       enabled: input.enabled,
+      actions,
     })
     .returning()
     .pipe(Effect.mapError(toUnavailable))
@@ -110,7 +120,7 @@ export const lastFiredAt = Effect.fn("alerts.lastFiredAt")(function* (
 export const recordHit = Effect.fn("alerts.recordHit")(function* (db: Queryable, input: HitInput) {
   const condition = yield* encodeCondition(input.condition).pipe(Effect.mapError(toCorrupt))
   const firedAt = toDate(input.firedAt)
-  yield* db
+  const hits = yield* db
     .insert(alertHits)
     .values({
       ruleId: input.ruleId,
@@ -122,7 +132,21 @@ export const recordHit = Effect.fn("alerts.recordHit")(function* (db: Queryable,
       firedAt,
     })
     .onConflictDoNothing({ target: [alertHits.ruleId, alertHits.eventId] })
+    .returning({ id: alertHits.id })
     .pipe(Effect.mapError(toUnavailable))
+  const hit = hits[0]
+  if (hit === undefined) return
+  yield* enqueue(db, hit.id, {
+    ruleId: input.ruleId,
+    ruleName: input.ruleName,
+    projectId: input.projectId,
+    issueId: input.issueId,
+    eventId: input.eventId,
+    condition: input.condition,
+    observed: input.observed,
+    firedAt: input.firedAt,
+    actions: input.actions,
+  })
   yield* db
     .insert(alertRuleStates)
     .values({ ruleId: input.ruleId, issueId: input.issueId, lastFiredAt: firedAt })
