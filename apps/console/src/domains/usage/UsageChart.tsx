@@ -20,14 +20,6 @@ const SERIES_ORDER: readonly UsageOutcomeKey[] = [
   "clientDiscard",
 ]
 
-const OUTCOME_LABEL_KEY = {
-  accepted: "usage.outcome.accepted",
-  filtered: "usage.outcome.filtered",
-  rateLimited: "usage.outcome.rateLimited",
-  invalid: "usage.outcome.invalid",
-  clientDiscard: "usage.outcome.clientDiscard",
-} as const
-
 const SERIES_COLOR: Record<UsageOutcomeKey, string> = {
   accepted: "var(--color-chart-1)",
   filtered: "var(--color-chart-2)",
@@ -129,7 +121,16 @@ export function UsageChart({
     invalid: series.invalid[index] ?? 0,
     clientDiscard: series.clientDiscard[index] ?? 0,
   }))
-  const countLabel = (key: UsageOutcomeKey) => t(OUTCOME_LABEL_KEY[key])
+  const countLabel = (key: UsageOutcomeKey) => {
+    const labels = {
+      accepted: t("usage.outcome.accepted"),
+      filtered: t("usage.outcome.filtered"),
+      rateLimited: t("usage.outcome.rateLimited"),
+      invalid: t("usage.outcome.invalid"),
+      clientDiscard: t("usage.outcome.clientDiscard"),
+    } satisfies Record<UsageOutcomeKey, string>
+    return labels[key]
+  }
   const chartConfig = Object.fromEntries(
     visible.map((key) => [key, { label: countLabel(key), color: SERIES_COLOR[key] }]),
   )

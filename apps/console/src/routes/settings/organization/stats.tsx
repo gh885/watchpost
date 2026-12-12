@@ -1,6 +1,7 @@
 import { IconChevron } from "@sentry/icons/chevron"
 import { createFileRoute } from "@tanstack/react-router"
 import { Option } from "effect"
+import type { TFunction } from "i18next"
 import { useTranslation } from "react-i18next"
 import {
   Button,
@@ -23,23 +24,6 @@ import { collectProjectRows, collectTotals } from "#/domains/usage/series.ts"
 import { UsageCards } from "#/domains/usage/UsageCards.tsx"
 import { UsageChart, type UsageTransform } from "#/domains/usage/UsageChart.tsx"
 import { UsageProjectsTable } from "#/domains/usage/UsageProjectsTable.tsx"
-
-const RANGE_LABEL_KEY: Record<
-  UsageRange,
-  "usage.range.24h" | "usage.range.7d" | "usage.range.30d"
-> = {
-  "24h": "usage.range.24h",
-  "7d": "usage.range.7d",
-  "30d": "usage.range.30d",
-}
-
-const TRANSFORM_LABEL_KEY: Record<
-  UsageTransform,
-  "usage.transform.cumulative" | "usage.transform.periodic"
-> = {
-  cumulative: "usage.transform.cumulative",
-  periodic: "usage.transform.periodic",
-}
 
 type StatsSearch = {
   readonly range?: UsageRange
@@ -68,6 +52,23 @@ export const Route = createFileRoute("/settings/organization/stats")({
   component: OrganizationStatsRoute,
 })
 
+function rangeLabel(t: TFunction<"settings">, value: UsageRange) {
+  const labels = {
+    "24h": t("usage.range.24h"),
+    "7d": t("usage.range.7d"),
+    "30d": t("usage.range.30d"),
+  } satisfies Record<UsageRange, string>
+  return labels[value]
+}
+
+function transformLabel(t: TFunction<"settings">, value: UsageTransform) {
+  const labels = {
+    cumulative: t("usage.transform.cumulative"),
+    periodic: t("usage.transform.periodic"),
+  } satisfies Record<UsageTransform, string>
+  return labels[value]
+}
+
 function RangeSelect({
   value,
   onChange,
@@ -79,7 +80,7 @@ function RangeSelect({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger data-slot="button" render={<Button variant="outline" size="lg" />}>
-        <span>{t(RANGE_LABEL_KEY[value])}</span>
+        <span>{rangeLabel(t, value)}</span>
         <IconChevron aria-hidden="true" direction="down" className="size-2.5" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" sideOffset={6}>
@@ -92,7 +93,7 @@ function RangeSelect({
         >
           {USAGE_RANGES.map((range) => (
             <DropdownMenuRadioItem key={range} value={range} closeOnClick>
-              {t(RANGE_LABEL_KEY[range])}
+              {rangeLabel(t, range)}
             </DropdownMenuRadioItem>
           ))}
         </DropdownMenuRadioGroup>
@@ -112,7 +113,7 @@ function TransformSelect({
   return (
     <DropdownMenu>
       <DropdownMenuTrigger data-slot="button" render={<Button variant="outline" size="lg" />}>
-        <span>{t(TRANSFORM_LABEL_KEY[value])}</span>
+        <span>{transformLabel(t, value)}</span>
         <IconChevron aria-hidden="true" direction="down" className="size-2.5" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" sideOffset={6}>
@@ -123,10 +124,10 @@ function TransformSelect({
           }}
         >
           <DropdownMenuRadioItem value="cumulative" closeOnClick>
-            {t(TRANSFORM_LABEL_KEY.cumulative)}
+            {t("usage.transform.cumulative")}
           </DropdownMenuRadioItem>
           <DropdownMenuRadioItem value="periodic" closeOnClick>
-            {t(TRANSFORM_LABEL_KEY.periodic)}
+            {t("usage.transform.periodic")}
           </DropdownMenuRadioItem>
         </DropdownMenuRadioGroup>
       </DropdownMenuContent>
