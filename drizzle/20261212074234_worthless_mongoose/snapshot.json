@@ -1,0 +1,57 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "eee021e4-3292-4309-bace-f93769b02eef",
+  "prevIds": ["422a3bf9-7d7b-428c-ae70-613591782e35"],
+  "footprints": [
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "alert_hits", "alert_hits_rule_event_idx"],
+      "writes": [
+        "s|idx|public.alert_hits_rule_event_idx",
+        "n|idx|public.alert_hits_rule_event_idx",
+        "e|idx|public.alert_hits_rule_event_idx",
+        "n|rel|public.alert_hits_rule_event_idx"
+      ],
+      "reads": [
+        "n|tbl|public.alert_hits",
+        "n|sch|public",
+        "n|col|public.alert_hits.rule_id",
+        "n|col|public.alert_hits.event_id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "alert_hits",
+        "name": "alert_hits_rule_event_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "rule_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "event_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

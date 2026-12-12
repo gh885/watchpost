@@ -29,6 +29,9 @@ export const issueActionLog = snakeCase.table(
   (table) => [
     index("issue_action_log_position_idx").on(table.occurredAt, table.id),
     index("issue_action_log_issue_idx").on(table.projectId, table.issueId, table.id),
+    index("issue_action_log_occurrence_idx")
+      .on(table.issueId, table.occurredAt)
+      .where(sql`${table.type} = 'event_counted'`),
   ],
 )
 
