@@ -18,6 +18,8 @@ import {
   type IssueTagsOptions,
   type RecordInput,
 } from "../issue-store.ts"
+import type { ActionError, RecordActionInput } from "../action-log.ts"
+import { recordAction } from "./action-log.ts"
 import { DEFAULT_SEARCH_WINDOW_SECONDS, issueStats } from "./list-metrics.ts"
 import type { EventTable } from "./event-table.ts"
 import {
@@ -38,6 +40,13 @@ import {
 const toUnavailable = (cause: unknown): IssueError => new IssueError({ code: "Unavailable", cause })
 
 const toCorrupt = (cause: unknown): IssueError => new IssueError({ code: "Corrupt", cause })
+
+const recordIssueAction = (db: Queryable, input: RecordActionInput) =>
+  recordAction(db, input).pipe(
+    Effect.mapError(
+      (error: ActionError): IssueError => new IssueError({ code: error.code, cause: error }),
+    ),
+  )
 
 const REGRESSION_GRACE_SECONDS = 5
 
@@ -71,12 +80,12 @@ const isRegression = Effect.fn("issues.isRegression")(function* (
   eventTimestamp: Date,
   existing: { readonly status: IssueStatus; readonly lastSeen: Date },
 ) {
-  if (existing.status !== "resolved") return false
+  if (existing.status !== "resolved") return Option.none<number>()
   const resolvedAt = yield* resolutionTime(db, projectId, issueId)
   const lastSeen = existing.lastSeen.getTime() / 1000
   const latest = Math.max(eventTimestamp.getTime() / 1000, lastSeen)
   const boundary = resolvedAt > 0 ? resolvedAt : lastSeen
-  return latest - REGRESSION_GRACE_SECONDS > boundary
+  return latest - REGRESSION_GRACE_SECONDS > boundary ? Option.some(boundary) : Option.none()
 })
 
 export const recordIssue = Effect.fn("issues.record")(function* (
@@ -128,6 +137,28 @@ export const recordIssue = Effect.fn("issues.record")(function* (
     const issueId = yield* Schema.decodeEffect(IssueIdSchema)(row.id).pipe(
       Effect.mapError(toCorrupt),
     )
+    yield* recordIssueAction(db, {
+      projectId: input.projectId,
+      actorId: Option.none(),
+      source: "ingest",
+      action: {
+        type: "event_counted",
+        issueId,
+        eventId: input.eventId,
+        timestamp: input.timestamp,
+      },
+    })
+    yield* recordIssueAction(db, {
+      projectId: input.projectId,
+      actorId: Option.none(),
+      source: "ingest",
+      action: {
+        type: "issue_created",
+        issueId,
+        eventId: input.eventId,
+        timestamp: input.timestamp,
+      },
+    })
     return { issueId, isNew: true }
   }
   const timestamp = toDate(input.timestamp)
@@ -140,14 +171,14 @@ export const recordIssue = Effect.fn("issues.record")(function* (
     .pipe(Effect.mapError(toUnavailable))
   const existing = current[0]
   if (existing === undefined) return yield* toUnavailable("Issue 已被删除")
-  const regressed = yield* isRegression(db, input.projectId, hash.issueId, timestamp, existing)
+  const regression = yield* isRegression(db, input.projectId, hash.issueId, timestamp, existing)
   yield* db
     .update(issues)
     .set({
       count: sql`${issues.count} + 1`,
       firstSeen: sql`least(${issues.firstSeen}, ${timestamp})`,
       lastSeen: sql`greatest(${issues.lastSeen}, ${timestamp})`,
-      status: regressed ? "unresolved" : existing.status,
+      status: Option.isSome(regression) ? "unresolved" : existing.status,
       level: sql`case when ${newer} then coalesce(${Option.getOrNull(input.level)}, ${issues.level}) else ${issues.level} end`,
       title: sql`case when ${newer} then ${input.title} else ${issues.title} end`,
       location: sql`case when ${newer} then coalesce(${Option.match(input.location, { onNone: () => null, onSome: (location) => JSON.stringify(location) })}::jsonb, ${issues.location}) else ${issues.location} end`,
@@ -155,7 +186,7 @@ export const recordIssue = Effect.fn("issues.record")(function* (
     })
     .where(and(eq(issues.id, hash.issueId), eq(issues.projectId, input.projectId)))
     .pipe(Effect.mapError(toUnavailable))
-  if (regressed)
+  if (Option.isSome(regression))
     yield* db
       .insert(issueActivities)
       .values({
@@ -169,6 +200,30 @@ export const recordIssue = Effect.fn("issues.record")(function* (
   const issueId = yield* Schema.decodeEffect(IssueIdSchema)(hash.issueId).pipe(
     Effect.mapError(toCorrupt),
   )
+  yield* recordIssueAction(db, {
+    projectId: input.projectId,
+    actorId: Option.none(),
+    source: "ingest",
+    action: {
+      type: "event_counted",
+      issueId,
+      eventId: input.eventId,
+      timestamp: input.timestamp,
+    },
+  })
+  if (Option.isSome(regression))
+    yield* recordIssueAction(db, {
+      projectId: input.projectId,
+      actorId: Option.none(),
+      source: "ingest",
+      action: {
+        type: "issue_regressed",
+        issueId,
+        eventId: input.eventId,
+        timestamp: input.timestamp,
+        resolvedAt: regression.value,
+      },
+    })
   return { issueId, isNew: false }
 })
 
@@ -429,16 +484,25 @@ const updateIssue = Effect.fn("issues.update")(function* (
     readonly assigneeId?: Option.Option<string>
   },
 ) {
+  const target = issueTarget(projectId, issueId)
+  const current = yield* db
+    .select({ priority: issues.priority, assigneeId: issues.assigneeId })
+    .from(issues)
+    .where(target)
+    .for("update")
+    .pipe(Effect.mapError(toUnavailable))
+  const previous = current[0]
+  if (previous === undefined) return yield* new IssueError({ code: "NotFound", cause: issueId })
   const values = yield* encodeIssueUpdate(patch).pipe(Effect.mapError(toCorrupt))
   const rows = yield* db
     .update(issues)
     .set(values)
-    .where(issueTarget(projectId, issueId))
+    .where(target)
     .returning()
     .pipe(Effect.mapError(toUnavailable))
   const row = rows[0]
   if (row === undefined) return yield* new IssueError({ code: "NotFound", cause: issueId })
-  return yield* decodeIssue(row)
+  return { previous, issue: yield* decodeIssue(row) }
 })
 
 export const getIssue = Effect.fn("issues.get")(function* (
@@ -542,8 +606,22 @@ export const setIssuePriority = Effect.fn("issues.setPriority")(function* (
   projectId: ProjectId,
   issueId: IssueId,
   priority: IssuePriority,
+  actorId: string,
 ) {
-  return yield* updateIssue(db, projectId, issueId, { priority })
+  const { previous, issue } = yield* updateIssue(db, projectId, issueId, { priority })
+  if (previous.priority !== priority)
+    yield* recordIssueAction(db, {
+      projectId,
+      actorId: Option.some(actorId),
+      source: "api",
+      action: {
+        type: "priority_changed",
+        issueId,
+        previousPriority: previous.priority,
+        priority,
+      },
+    })
+  return issue
 })
 
 export const setIssueAssignee = Effect.fn("issues.setAssignee")(function* (
@@ -551,8 +629,18 @@ export const setIssueAssignee = Effect.fn("issues.setAssignee")(function* (
   projectId: ProjectId,
   issueId: IssueId,
   assigneeId: Option.Option<string>,
+  actorId: string,
 ) {
-  return yield* updateIssue(db, projectId, issueId, { assigneeId })
+  const { previous, issue } = yield* updateIssue(db, projectId, issueId, { assigneeId })
+  const previousAssigneeId = Option.fromNullOr(previous.assigneeId)
+  if (Option.getOrNull(previousAssigneeId) !== Option.getOrNull(assigneeId))
+    yield* recordIssueAction(db, {
+      projectId,
+      actorId: Option.some(actorId),
+      source: "api",
+      action: { type: "assignee_changed", issueId, previousAssigneeId, assigneeId },
+    })
+  return issue
 })
 
 export const setIssueStatus = Effect.fn("issues.setStatus")(function* (
@@ -582,6 +670,12 @@ export const setIssueStatus = Effect.fn("issues.setStatus")(function* (
     .insert(issueActivities)
     .values({ projectId, issueId, actorId, previousStatus: previous.status, status })
     .pipe(Effect.mapError(toUnavailable))
+  yield* recordIssueAction(db, {
+    projectId,
+    actorId: Option.some(actorId),
+    source: "api",
+    action: { type: "status_changed", issueId, previousStatus: previous.status, status },
+  })
   return yield* decodeIssue(rows[0])
 })
 
@@ -592,6 +686,7 @@ export const deleteIssue = Effect.fn("issues.delete")(function* (
   events: EventTable,
   projectId: ProjectId,
   issueId: IssueId,
+  actorId: string,
 ) {
   yield* db
     .select({ hash: groupHashes.hash })
@@ -610,5 +705,11 @@ export const deleteIssue = Effect.fn("issues.delete")(function* (
     if ((removed.rowCount ?? 0) < DELETE_BATCH_SIZE) break
   }
   yield* db.delete(issues).where(target)
+  yield* recordIssueAction(db, {
+    projectId,
+    actorId: Option.some(actorId),
+    source: "api",
+    action: { type: "issue_deleted", issueId },
+  })
   return true
 }, Effect.mapError(toUnavailable))

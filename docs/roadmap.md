@@ -112,7 +112,8 @@ transaction/span、Replay、Profiling、Crons/Uptime、Dashboards、SSO 与计�
 
 ## 已知缺口（沿用现有记录，待实现时核验）
 
-- outbox、告警规则与通知渠道尚未实现，`architecture.md` 的 outbox 要求待落地。
+- Issue 事实流（`issue_action_log`）已落地，但只有一个打日志的消费者；告警规则、通知渠道与投递用 outbox 尚未实现，`architecture.md` 的 outbox 要求待落地。
+- 事实流与 `issue_activities` 双写，展示面改读事实流后删掉后者；事实流的保留与清理口径未定。
 - `release` 只是事件上的过滤字符串，release 实体待补齐；自动重开已按解决时间生效，但缺少 Sentry 的“仅更新 release 才重开”条件。
 - Issue 已有状态、优先级、负责人修改与单条删除，合并、ignore-until、评论与批量删除待补齐。
 - 控制台设置页按 Sentry 的信息结构落地：组织 / 项目 / 账户三层范围，项目列表、新建项目、项目常规、Project Teams、Client Keys（DSN）、个人令牌可用，其余入口是占位页。项目级别保留期、key 详情页（secret key、rate limit、用量图）与令牌编辑（改名、改权限、改到期）待补齐。

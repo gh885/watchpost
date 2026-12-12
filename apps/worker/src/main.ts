@@ -4,21 +4,24 @@ import { NodeFileSystem, NodeRuntime } from "@effect/platform-node"
 import { events as eventTable, postgres as eventStore } from "@watchpost/eventstore"
 import { postgres as ingest } from "@watchpost/inbox/postgres"
 import { postgres as issues } from "@watchpost/issues"
+import { postgres as actions } from "@watchpost/issues/postgres/actions"
 import { live as postgres } from "@watchpost/postgres"
 import { workerConfig } from "./config.ts"
+import { actionConsumer } from "./action_consumer.ts"
 import { consumer } from "./consumer.ts"
 import { EventManager } from "./event_manager.ts"
 import { pruner } from "./pruner.ts"
 
 const program = Effect.gen(function* () {
   const config = yield* workerConfig
-  const app = Layer.merge(
+  const app = Layer.mergeAll(
     consumer(config),
+    actionConsumer(config),
     pruner(config.eventRetentionDays, config.inboxRetentionDays),
   ).pipe(
     Layer.provide(EventManager.layer),
     Layer.provide(Digest.layerWebCrypto),
-    Layer.provide([eventStore, issues(eventTable), ingest]),
+    Layer.provide([eventStore, issues(eventTable), actions, ingest]),
     Layer.provide(postgres({ url: config.databaseUrl })),
   )
   return yield* Layer.launch(app).pipe(
