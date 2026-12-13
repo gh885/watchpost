@@ -1,4 +1,4 @@
-import { UnavailableError } from "@watchpost/model"
+import { UnavailableError, withCause } from "@watchpost/model"
 import type { ProjectId } from "@watchpost/projects/model"
 import { toDate, type Queryable } from "@watchpost/postgres"
 import { and, desc, eq, sql } from "drizzle-orm"
@@ -10,7 +10,7 @@ import { DEFAULT_SEARCH_WINDOW_SECONDS, issueStats, listMetrics } from "./list-m
 import type { EventTable } from "./event-table.ts"
 import { decodeIssue, issues } from "./schema.ts"
 
-const toUnavailable = (cause: unknown): IssueError => new UnavailableError({ cause })
+const toUnavailable = (cause: unknown): IssueError => withCause(new UnavailableError(), cause)
 
 export const listIssues = Effect.fn("issues.list")(function* (
   db: Queryable,

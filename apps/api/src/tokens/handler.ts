@@ -4,7 +4,6 @@ import { DeniedError } from "@watchpost/model"
 import { ProjectStore } from "@watchpost/projects"
 import { Effect, Option } from "effect"
 import { requireSessionOnly } from "../auth/session.ts"
-import { handleFailure } from "../http/problem.ts"
 
 const assertProjects = Effect.fn("tokens.assertProjects")(function* (
   userId: string,
@@ -29,7 +28,7 @@ export const listTokens = Effect.fn("tokens.list")(function* () {
   const session = yield* requireSessionOnly()
   const store = yield* UserTokenStore
   return { tokens: yield* store.list(session.userId) }
-}, handleFailure)
+})
 
 export const createToken = Effect.fn("tokens.create")(function* ({ payload }: CreateTokenArgs) {
   const session = yield* requireSessionOnly()
@@ -44,7 +43,7 @@ export const createToken = Effect.fn("tokens.create")(function* ({ payload }: Cr
     projectIds: payload.projectIds ?? [],
     expiresInDays: Option.fromUndefinedOr(payload.expiresInDays),
   })
-}, handleFailure)
+})
 
 export const revokeToken = Effect.fn("tokens.revoke")(function* ({ params }: RevokeTokenArgs) {
   const session = yield* requireSessionOnly()
@@ -52,4 +51,4 @@ export const revokeToken = Effect.fn("tokens.revoke")(function* ({ params }: Rev
   return {
     deleted: yield* store.revoke(session.userId, params.tokenId),
   }
-}, handleFailure)
+})

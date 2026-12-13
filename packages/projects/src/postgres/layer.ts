@@ -4,6 +4,7 @@ import {
   InvalidError,
   NotFoundError,
   UnavailableError,
+  withCause,
 } from "@watchpost/model"
 import { Database, Db } from "@watchpost/postgres"
 import { and, eq, sql } from "drizzle-orm"
@@ -26,11 +27,11 @@ const isProjectError = (cause: unknown): cause is ProjectError =>
   cause instanceof NotFoundError ||
   cause instanceof UnavailableError
 
-const unavailable = (cause: unknown) => new UnavailableError({ cause })
-const corrupt = (cause: unknown) => new CorruptError({ cause })
+const unavailable = (cause: unknown) => withCause(new UnavailableError(), cause)
+const corrupt = (cause: unknown) => withCause(new CorruptError(), cause)
 const denied = () => new DeniedError()
 const missing = () => new NotFoundError()
-const invalid = (reason: string) => new InvalidError({ cause: new Error(reason) })
+const invalid = (reason: string) => withCause(new InvalidError(), new Error(reason))
 
 const teamIdsSelection = sql<
   string[]

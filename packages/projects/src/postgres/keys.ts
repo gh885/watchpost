@@ -1,4 +1,4 @@
-import { CorruptError, InvalidError, UnavailableError } from "@watchpost/model"
+import { CorruptError, InvalidError, UnavailableError, withCause } from "@watchpost/model"
 import { Db, epochSeconds } from "@watchpost/postgres"
 import { and, desc, eq } from "drizzle-orm"
 import { Effect, Layer, Option, Schema } from "effect"
@@ -13,9 +13,9 @@ import {
 import { type ProjectId, ProjectIdSchema } from "../model.ts"
 import { projectKeys } from "./schema.ts"
 
-const unavailable = (cause: unknown) => new UnavailableError({ cause })
-const corrupt = (cause: unknown) => new CorruptError({ cause })
-const invalid = (reason: string) => new InvalidError({ cause: new Error(reason) })
+const unavailable = (cause: unknown) => withCause(new UnavailableError(), cause)
+const corrupt = (cause: unknown) => withCause(new CorruptError(), cause)
+const invalid = (reason: string) => withCause(new InvalidError(), new Error(reason))
 
 const keyRow = Schema.Struct({
   publicKey: Schema.String,

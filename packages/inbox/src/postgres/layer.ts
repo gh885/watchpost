@@ -1,12 +1,18 @@
 import { Database, Db, type Queryable } from "@watchpost/postgres"
 import { and, asc, eq, inArray, lt, lte, or, sql } from "drizzle-orm"
 import { Effect, Layer, Option, Schema } from "effect"
-import { CorruptError, LeaseLostError, UnavailableError, FailureSchema } from "@watchpost/model"
+import {
+  CorruptError,
+  FailureSchema,
+  LeaseLostError,
+  UnavailableError,
+  withCause,
+} from "@watchpost/model"
 import { type Delivery, type IngestError, IngestQueue } from "../inbox.ts"
 import { encodeInboxInsert, inbox, inboxColumns } from "./schema.ts"
 
-const unavailable = (cause: unknown) => new UnavailableError({ cause })
-const leaseLost = (delivery: Delivery) => new LeaseLostError({ cause: delivery.id })
+const unavailable = (cause: unknown) => withCause(new UnavailableError(), cause)
+const leaseLost = (delivery: Delivery) => withCause(new LeaseLostError(), delivery.id)
 const ownership = (delivery: Delivery) =>
   and(
     eq(inbox.id, delivery.id),
@@ -14,7 +20,7 @@ const ownership = (delivery: Delivery) =>
     eq(inbox.state, "processing"),
   )
 
-const corrupt = (cause: unknown) => new CorruptError({ cause })
+const corrupt = (cause: unknown) => withCause(new CorruptError(), cause)
 
 const isIngestError = (cause: unknown): cause is IngestError =>
   cause instanceof CorruptError ||

@@ -20,9 +20,12 @@ export {
   TooLargeError,
   UnauthenticatedError,
   UnavailableError,
+  asClientFailure,
   failureFromCode,
   failureFromRecord,
+  PROBLEM_BASE_URL,
   toFailureRecord,
+  withCause,
 } from "./failure.ts"
 export { FAILURE_CODE_VALUES, FailureCodeSchema, FailureSchema } from "./failure.ts"
 export type { Cursor, Page } from "./pagination.ts"

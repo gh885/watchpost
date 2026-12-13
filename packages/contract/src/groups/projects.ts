@@ -9,22 +9,22 @@ import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 import { Authorization } from "../authorization.ts"
 import {
-  CorruptData,
-  Forbidden,
-  InvalidRequest,
-  NotFound,
-  ServiceUnavailable,
-  Unauthenticated,
-} from "../problem.ts"
+  CorruptError,
+  DeniedError,
+  InvalidError,
+  NotFoundError,
+  UnauthenticatedError,
+  UnavailableError,
+} from "@watchpost/model"
 import { ProjectKeyParamsSchema, ProjectParamsSchema } from "../schema/params.ts"
 
 const errors = [
-  Unauthenticated,
-  Forbidden,
-  InvalidRequest,
-  CorruptData,
-  NotFound,
-  ServiceUnavailable,
+  UnauthenticatedError,
+  DeniedError,
+  InvalidError,
+  CorruptError,
+  NotFoundError,
+  UnavailableError,
 ]
 
 const ProjectListItemSchema = Schema.Struct({

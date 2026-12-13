@@ -9,7 +9,6 @@ import { DeniedError, type UsageGroupBy } from "@watchpost/model"
 import { ProjectStore, type OrganizationId, type ProjectId } from "@watchpost/projects"
 import { DateTime, Effect, Option } from "effect"
 import { requireScope } from "../auth/scopes.ts"
-import { handleFailure } from "../http/problem.ts"
 import { sessionOf } from "../auth/session.ts"
 
 const DEFAULT_RANGE_SECONDS = 86_400
@@ -52,7 +51,7 @@ export const getUsage = Effect.fn("usage.project")(function* ({ query }: GetUsag
 
   const config = yield* projects.config(projectId)
   return { buckets, quota: Option.flatMap(config, (value) => value.eventQuotaPerHour) }
-}, handleFailure)
+})
 
 export const getOrganizationUsage = Effect.fn("usage.organization")(function* ({
   params,
@@ -75,4 +74,4 @@ export const getOrganizationUsage = Effect.fn("usage.organization")(function* ({
     intervalSeconds: query.intervalSeconds ?? BUCKET_SECONDS,
     groupBy: query.groupBy ?? GROUP_BY_DEFAULT,
   })
-}, handleFailure)
+})

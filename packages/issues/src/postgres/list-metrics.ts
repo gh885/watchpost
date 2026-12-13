@@ -1,4 +1,4 @@
-import { UnavailableError } from "@watchpost/model"
+import { UnavailableError, withCause } from "@watchpost/model"
 import type { IssueTrendRange } from "../model.ts"
 import type { ProjectId } from "@watchpost/projects/model"
 import { toDate, type Queryable } from "@watchpost/postgres"
@@ -8,7 +8,7 @@ import type { IssueError } from "../issue-store.ts"
 import type { EventTable } from "./event-table.ts"
 import { issues } from "./schema.ts"
 
-const toUnavailable = (cause: unknown): IssueError => new UnavailableError({ cause })
+const toUnavailable = (cause: unknown): IssueError => withCause(new UnavailableError(), cause)
 
 export const eventMatch = (db: Queryable, events: EventTable, condition: SQL | undefined) =>
   db

@@ -1,4 +1,9 @@
-import { UnavailableError, USAGE_OUTCOME_VALUES, type UsageBucket } from "@watchpost/model"
+import {
+  UnavailableError,
+  USAGE_OUTCOME_VALUES,
+  withCause,
+  type UsageBucket,
+} from "@watchpost/model"
 import { Db, toDate, type Queryable } from "@watchpost/postgres"
 import { ProjectIdSchema, type ProjectId } from "@watchpost/projects/model"
 import { and, asc, eq, gte, inArray, lt, lte, sql } from "drizzle-orm"
@@ -13,7 +18,7 @@ import {
 } from "../outcome.ts"
 import { ingestOutcomes } from "./outcome-schema.ts"
 
-const unavailable = (cause: unknown) => new UnavailableError({ cause })
+const unavailable = (cause: unknown) => withCause(new UnavailableError(), cause)
 
 const decodeProjectId = Schema.decodeUnknownOption(ProjectIdSchema)
 

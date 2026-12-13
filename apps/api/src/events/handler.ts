@@ -3,7 +3,6 @@ import { EventStore } from "@watchpost/eventstore"
 import { Effect, Option } from "effect"
 import { PageSize } from "../http/pagination.ts"
 import { requireScope } from "../auth/scopes.ts"
-import { handleFailure } from "../http/problem.ts"
 
 export const listEvents = Effect.fn("events.list")(function* ({ query }: ListEventsArgs) {
   yield* requireScope("event:read")
@@ -19,18 +18,18 @@ export const listEvents = Effect.fn("events.list")(function* ({ query }: ListEve
     end: Option.fromUndefinedOr(query.end),
   })
   return { events: page.items, nextCursor: page.nextCursor }
-}, handleFailure)
+})
 
 export const getRawEvent = Effect.fn("events.raw")(function* ({ params }: GetEventArgs) {
   yield* requireScope("event:read")
   const store = yield* EventStore
   const stored = yield* store.get(yield* CurrentProject, params.eventId)
   return stored.raw
-}, handleFailure)
+})
 
 export const getEvent = Effect.fn("events.get")(function* ({ params }: GetEventArgs) {
   yield* requireScope("event:read")
   const store = yield* EventStore
   const stored = yield* store.get(yield* CurrentProject, params.eventId)
   return stored
-}, handleFailure)
+})

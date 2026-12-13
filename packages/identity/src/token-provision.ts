@@ -1,4 +1,4 @@
-import { InvalidError, NotFoundError, UnavailableError } from "@watchpost/model"
+import { InvalidError, NotFoundError, UnavailableError, withCause } from "@watchpost/model"
 import { type ProjectId, type Slug } from "@watchpost/projects/model"
 import { Database, Db } from "@watchpost/postgres"
 import { projects } from "@watchpost/projects/postgres/schema"
@@ -43,9 +43,9 @@ const isProvisionTokenError = (cause: unknown): cause is ProvisionTokenError =>
   cause instanceof UnavailableError
 
 const unavailable = (cause: unknown) =>
-  isProvisionTokenError(cause) ? cause : new UnavailableError({ cause })
+  isProvisionTokenError(cause) ? cause : withCause(new UnavailableError(), cause)
 
-const invalid = (reason: string) => new InvalidError({ cause: new Error(reason) })
+const invalid = (reason: string) => withCause(new InvalidError(), new Error(reason))
 
 const resolveSubject = Effect.fn("identity.resolveTokenSubject")(function* (
   input: ProvisionTokenInput,
@@ -119,7 +119,7 @@ export const provisionToken = Effect.fn("identity.provisionToken")(function* (
           tokenHash,
           scopes: [...input.scopes],
           expiresAt,
-        }).pipe(Effect.mapError((cause) => new InvalidError({ cause })))
+        }).pipe(Effect.mapError((cause) => withCause(new InvalidError(), cause)))
         const inserted = yield* tx
           .insert(authTokens)
           .values(values)

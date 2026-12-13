@@ -1,4 +1,4 @@
-import { CorruptError, UnauthenticatedError, UnavailableError } from "@watchpost/model"
+import { CorruptError, UnauthenticatedError, UnavailableError, withCause } from "@watchpost/model"
 import { Db, epochMillis } from "@watchpost/postgres"
 import { eq, sql } from "drizzle-orm"
 import { Clock, Effect, Layer, Option, Schema } from "effect"
@@ -9,9 +9,9 @@ import { authTokenProjects, authTokens } from "./schema.ts"
 
 const unauthorized = () => new UnauthenticatedError()
 
-const unavailable = (cause: unknown) => new UnavailableError({ cause })
+const unavailable = (cause: unknown) => withCause(new UnavailableError(), cause)
 
-const corrupt = (cause: unknown) => new CorruptError({ cause })
+const corrupt = (cause: unknown) => withCause(new CorruptError(), cause)
 
 const tokenRow = Schema.Struct({
   id: Schema.String.check(Schema.isUUID()),
@@ -30,7 +30,7 @@ const subject = (row: typeof tokenRow.Type) =>
       Option.match(row.organizationId, {
         onSome: (organizationId) =>
           Effect.succeed({ kind: "organization" as const, organizationId }),
-        onNone: () => Effect.fail(new CorruptError({ cause: "token 没有主体" })),
+        onNone: () => Effect.fail(withCause(new CorruptError(), "token 没有主体")),
       }),
   })
 

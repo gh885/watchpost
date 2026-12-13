@@ -1,11 +1,5 @@
-import {
-  asClientFailure,
-  InvalidRequest,
-  type Problem,
-  RateLimited,
-  toProblem,
-} from "@watchpost/contract"
-import type { Failure } from "@watchpost/model"
+import { asClientFailure, type ClientFailure, type Failure, InvalidError } from "@watchpost/model"
+import { RateLimited } from "@watchpost/contract"
 import { IngestQueue, OutcomeStore } from "@watchpost/inbox"
 import { ProjectStore } from "@watchpost/projects"
 import { DateTime, Effect, Option } from "effect"
@@ -16,7 +10,7 @@ import { readEnvelopeBody } from "./body.ts"
 import { readClientReports } from "./client-report.ts"
 import { readEvent } from "./payload.ts"
 
-const problemOf = (failure: Failure): Problem => toProblem(asClientFailure(failure))
+const problemOf = (failure: Failure): ClientFailure => asClientFailure(failure)
 
 const QUOTA_WINDOW_SECONDS = 3600
 
@@ -52,7 +46,7 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
         },
       ])
       .pipe(Effect.ignore)
-    return yield* new InvalidRequest({ detail: `item 数量超过 ${MAX_ITEMS} 上限` })
+    return yield* new InvalidError({ detail: `item 数量超过 ${MAX_ITEMS} 上限` })
   }
 
   const reports = readClientReports(envelope)

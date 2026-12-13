@@ -1,4 +1,4 @@
-import { CorruptError, UnavailableError } from "@watchpost/model"
+import { CorruptError, UnavailableError, withCause } from "@watchpost/model"
 import { EffectSqlAdapter } from "better-auth-effect"
 import { Effect, Layer, Option, Schema } from "effect"
 import { SqlClient } from "effect/sql"
@@ -13,9 +13,9 @@ const SessionResponseSchema = Schema.Struct({
   user: Schema.Struct({ email: Schema.String }),
 })
 
-const unavailable = (cause: unknown) => new UnavailableError({ cause })
+const unavailable = (cause: unknown) => withCause(new UnavailableError(), cause)
 
-const corrupt = (cause: unknown) => new CorruptError({ cause })
+const corrupt = (cause: unknown) => withCause(new CorruptError(), cause)
 
 export const live = (config: AuthConfig) =>
   Layer.effect(

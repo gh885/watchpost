@@ -1,7 +1,7 @@
 import { type OrganizationId, type ProjectId, type TeamId } from "./model.ts"
 import { Database, Db } from "@watchpost/postgres"
 import { Effect } from "effect"
-import { InvalidError, UnavailableError } from "@watchpost/model"
+import { InvalidError, UnavailableError, withCause } from "@watchpost/model"
 import { SecureRandom } from "effect/crypto"
 import type { ProjectSlug } from "./project.ts"
 import { projectKeys, projects, projectTeams } from "./postgres/schema.ts"
@@ -25,15 +25,13 @@ const isProvisionError = (cause: unknown): cause is ProvisionError =>
   cause instanceof InvalidError || cause instanceof UnavailableError
 
 const unavailable = (cause: unknown) =>
-  isProvisionError(cause) ? cause : new UnavailableError({ cause })
+  isProvisionError(cause) ? cause : withCause(new UnavailableError(), cause)
 
 export const provisionProject = Effect.fn("projects.provision")(function* (
   input: ProvisionProjectInput,
 ): Effect.fn.Return<ProvisionedProject, ProvisionError, Database | Db | SecureRandom.SecureRandom> {
   if (input.teamIds.length === 0) {
-    return yield* new InvalidError({
-      cause: new Error("项目必须至少属于一个 team"),
-    })
+    return yield* withCause(new InvalidError(), new Error("项目必须至少属于一个 team"))
   }
   const databaseLayer = yield* Database
   const random = yield* SecureRandom.SecureRandom

@@ -11,13 +11,13 @@
 
 ## 错误映射
 
-失败的种类冻结在 `packages/model`：`FailureCode` 的每个值对应一个错误类（`NotFoundError`、`UnavailableError`、`CorruptError`…），字段就是该种类的载荷，`detail` 是唯一的自由文本，`cause` 只进日志。它们只依赖 `effect`，不认识 HTTP；每个类的 `code` 固定成字面量，所以持久化与重试仍按粗粒度 code 判定。
+失败的种类冻结在 `packages/model`：`FailureCode` 的每个值对应一个错误类（`NotFoundError`、`UnavailableError`、`CorruptError`…），字段就是该种类的载荷，`detail` 是唯一的自由文本，`cause` 只进日志。每个类的 `code` 固定成字面量，所以持久化与重试仍按粗粒度 code 判定。
 
 领域包按自己会产生的种类声明联合（`IngestError = CorruptError | LeaseLostError | UnavailableError`），服务签名不变；把 `unknown` 收敛成联合时写 `instanceof` 守卫。
 
-problem 是失败在 HTTP 上的投影：一个种类对应一个 `type`、一个状态码、一套扩展字段，字段平铺为 RFC 9457 扩展成员，没有 `context` 袋子，`detail` 取失败自带的或按种类的默认文案。`toProblem` 是 1:1 查表，客户端只看 `type` 就能确定字段。
+客户端可见的失败类同时就是 problem 声明：`UnauthenticatedError`…`DefectError` 继承 `HttpApiError.Problem`，`type`、状态码与默认文案（`title`）固定在类上，扩展字段只有 `reason`，`detail` 由产生处覆盖；端点 `error:` 直接列出这些类，由框架序列化，没有查表投影。协议专属错误（relay 的解帧、版本、体积、配额）另立 problem 类，不进通用词汇。`cause` 不在 schema 里，用 `withCause` 附加，只进日志。
 
-`ClientFailureCode` 只列客户端可见的种类：`LeaseLost`、`SqlError` 是内部种类，没有投影，必须在产生处或边界折成 `Unavailable`：数据库事务在 `@watchpost/postgres` 的 `Database.transaction` 里把 `SqlError` 折成 `UnavailableError`，relay 的请求校验路径用 `asClientFailure` 显式折叠，所以两边在类型上都拿不到内部种类；`LeaseLostError` 只留在 worker 面向的队列方法签名里，api 的读路径不返回它。视图的分页、配额等内部信息同理不进 problem。
+`ClientFailureCode` 只列客户端可见的种类：`LeaseLost`、`SqlError` 是内部种类，不是 problem，必须在产生处或边界折成 `UnavailableError`：数据库事务在 `@watchpost/postgres` 的 `Database.transaction` 里折 `SqlError`，relay 用 `asClientFailure` 折；`LeaseLostError` 只留在 worker 面向的队列方法签名里，api 的读路径不返回它。视图的分页、配额等内部信息同理不进 problem。
 
 relay 的请求校验错误（解帧、载荷映射、协议版本、体积、配额）属协议词汇而非领域失败，各自独立的 `type`：`envelope-invalid`（`code`、`offset`）、`payload-invalid`（`reason`）、`unsupported-protocol-version`（`version`）、`payload-too-large`（`limit`）、`rate-limited`（`limit`、`retry_after`）。
 

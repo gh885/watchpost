@@ -1,4 +1,4 @@
-import { CorruptError, UnavailableError, LeaseLostError } from "@watchpost/model"
+import { CorruptError, LeaseLostError, UnavailableError, withCause } from "@watchpost/model"
 import { Database, Db, epochOf, type Queryable } from "@watchpost/postgres"
 import { IssueIdSchema } from "@watchpost/issues/model"
 import { ProjectIdSchema, type ProjectId } from "@watchpost/projects/model"
@@ -23,11 +23,11 @@ const isAlertError = (cause: unknown): cause is AlertError =>
   cause instanceof LeaseLostError ||
   cause instanceof UnavailableError
 
-const toUnavailable = (cause: unknown) => new UnavailableError({ cause })
+const toUnavailable = (cause: unknown) => withCause(new UnavailableError(), cause)
 
-const toCorrupt = (cause: unknown) => new CorruptError({ cause })
+const toCorrupt = (cause: unknown) => withCause(new CorruptError(), cause)
 
-const leaseLost = (delivery: Delivery) => new LeaseLostError({ cause: delivery.id })
+const leaseLost = (delivery: Delivery) => withCause(new LeaseLostError(), delivery.id)
 
 const ownership = (delivery: Delivery) =>
   and(

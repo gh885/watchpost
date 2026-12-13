@@ -1,4 +1,4 @@
-import { CorruptError } from "@watchpost/model"
+import { CorruptError, withCause } from "@watchpost/model"
 import {
   EVENT_TYPE_VALUES,
   LEVEL_VALUES,
@@ -250,7 +250,7 @@ const issueUpdate = createUpdateSchema(issues, {
   assigneeId: () => Schema.OptionFromNullOr(Schema.String),
 })
 
-const corrupt = (cause: unknown) => new CorruptError({ cause })
+const corrupt = (cause: unknown) => withCause(new CorruptError(), cause)
 
 export const encodeIssueInsert = Schema.encodeEffect(issueInsert)
 

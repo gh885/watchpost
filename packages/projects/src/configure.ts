@@ -4,6 +4,7 @@ import {
   InvalidError,
   NotFoundError,
   UnavailableError,
+  withCause,
 } from "@watchpost/model"
 import type { ProjectId } from "./model.ts"
 import { Db } from "@watchpost/postgres"
@@ -31,7 +32,7 @@ const isProjectError = (cause: unknown): cause is ProjectError =>
   cause instanceof UnavailableError
 
 const unavailable = (cause: unknown) =>
-  isProjectError(cause) ? cause : new UnavailableError({ cause })
+  isProjectError(cause) ? cause : withCause(new UnavailableError(), cause)
 
 export const configureProject = Effect.fn("projects.configure")(function* (
   input: ConfigureProjectInput,

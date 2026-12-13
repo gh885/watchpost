@@ -22,7 +22,6 @@ import {
 import { Effect, Option } from "effect"
 import { requireRole } from "../auth/session.ts"
 import { requireScope } from "../auth/scopes.ts"
-import { handleFailure } from "../http/problem.ts"
 
 const projectView = (
   project: ProjectSummary,
@@ -68,7 +67,7 @@ export const listProjects = Effect.fn("projects.list")(function* ({ query }: Lis
       )
       .map((project) => projectView(project, permissionsOf)),
   }
-}, handleFailure)
+})
 
 export const createProject = Effect.fn("projects.create")(function* ({
   payload,
@@ -86,7 +85,7 @@ export const createProject = Effect.fn("projects.create")(function* ({
     teamIds: payload.teamIds,
   })
   return projectView(project, { canWrite: true, canAdmin: true })
-}, handleFailure)
+})
 
 export const updateProject = Effect.fn("projects.update")(function* ({
   params,
@@ -119,7 +118,7 @@ export const updateProject = Effect.fn("projects.update")(function* ({
     canWrite: scopes.includes("event:write"),
     canAdmin: true,
   })
-}, handleFailure)
+})
 
 export const deleteProject = Effect.fn("projects.delete")(function* ({
   params,
@@ -127,7 +126,7 @@ export const deleteProject = Effect.fn("projects.delete")(function* ({
   yield* requireScope("project:write")
   const store = yield* ProjectStore
   return { deleted: yield* store.remove(params.projectId) }
-}, handleFailure)
+})
 
 export const listProjectKeys = Effect.fn("projects.listKeys")(function* (
   _args: ListProjectKeysArgs,
@@ -136,7 +135,7 @@ export const listProjectKeys = Effect.fn("projects.listKeys")(function* (
   const projectId = yield* CurrentProject
   const store = yield* ProjectKeyStore
   return { keys: yield* store.list(projectId) }
-}, handleFailure)
+})
 
 export const createProjectKey = Effect.fn("projects.createKey")(function* ({
   payload,
@@ -145,7 +144,7 @@ export const createProjectKey = Effect.fn("projects.createKey")(function* ({
   const projectId = yield* CurrentProject
   const store = yield* ProjectKeyStore
   return yield* store.create({ projectId, name: Option.fromUndefinedOr(payload.name) })
-}, handleFailure)
+})
 
 export const updateProjectKey = Effect.fn("projects.updateKey")(function* ({
   params,
@@ -162,7 +161,7 @@ export const updateProjectKey = Effect.fn("projects.updateKey")(function* ({
   })
   if (Option.isNone(updated)) return yield* new NotFoundError()
   return updated.value
-}, handleFailure)
+})
 
 export const deleteProjectKey = Effect.fn("projects.deleteKey")(function* ({
   params,
@@ -172,4 +171,4 @@ export const deleteProjectKey = Effect.fn("projects.deleteKey")(function* ({
   return {
     deleted: yield* store.remove(params.projectId, params.publicKey),
   }
-}, handleFailure)
+})

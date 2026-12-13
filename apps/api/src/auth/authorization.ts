@@ -3,11 +3,9 @@ import {
   CurrentActor,
   CurrentProject,
   CurrentScopes,
-  Forbidden,
-  Unauthenticated,
-  toProblem,
   ProjectIdSchema,
 } from "@watchpost/contract"
+import { DeniedError, UnauthenticatedError } from "@watchpost/model"
 import {
   Identity,
   MembershipStore,
@@ -61,16 +59,15 @@ export const authorization = Layer.effect(
       userId: string,
       project: ProjectDescriptor,
     ) {
-      const role = yield* memberships
-        .role(project.organizationId, userId)
-        .pipe(Effect.mapError(toProblem))
-      if (Option.isNone(role)) return yield* new Forbidden({ detail: "不在该组织" })
+      const role = yield* memberships.role(project.organizationId, userId)
+
+      if (Option.isNone(role)) return yield* new DeniedError({ detail: "不在该组织" })
       if (role.value !== "owner" && role.value !== "manager") {
-        if (project.teamIds.length === 0) return yield* new Forbidden({ detail: "项目未关联 team" })
-        const memberTeams = yield* memberships
-          .teams(userId, project.teamIds)
-          .pipe(Effect.mapError(toProblem))
-        if (memberTeams.size === 0) return yield* new Forbidden({ detail: "不在项目所属 team" })
+        if (project.teamIds.length === 0)
+          return yield* new DeniedError({ detail: "项目未关联 team" })
+        const memberTeams = yield* memberships.teams(userId, project.teamIds)
+
+        if (memberTeams.size === 0) return yield* new DeniedError({ detail: "不在项目所属 team" })
       }
       return roleScopes(role.value)
     })
@@ -80,20 +77,20 @@ export const authorization = Layer.effect(
         const request = yield* HttpServerRequest.HttpServerRequest
         const route = yield* HttpRouter.RouteContext
         const projectId = yield* decodeProjectId(route.params.projectId ?? "").pipe(
-          Effect.mapError(() => new Forbidden({ detail: "项目访问被拒绝" })),
+          Effect.mapError(() => new DeniedError({ detail: "项目访问被拒绝" })),
         )
-        const project = yield* projects.get(projectId).pipe(Effect.mapError(toProblem))
+        const project = yield* projects.get(projectId)
         const token = Redacted.value(credential)
 
         if (token.length > 0) {
-          const access = yield* tokens.authorize(token).pipe(Effect.mapError(toProblem))
+          const access = yield* tokens.authorize(token)
           if (access.projectIds.length > 0 && !access.projectIds.includes(projectId)) {
-            return yield* new Forbidden({ detail: "token 未授权该项目" })
+            return yield* new DeniedError({ detail: "token 未授权该项目" })
           }
           let scopes: readonly AuthScope[]
           if (access.subject.kind === "organization") {
             if (access.subject.organizationId !== project.organizationId) {
-              return yield* new Forbidden({ detail: "项目不属于该组织" })
+              return yield* new DeniedError({ detail: "项目不属于该组织" })
             }
             scopes = access.scopes
           } else {
@@ -107,10 +104,10 @@ export const authorization = Layer.effect(
           return yield* authorized(httpEffect, projectId, actor, scopes)
         }
 
-        const session = yield* identity
-          .session(new Headers(request.headers as Record<string, string>))
-          .pipe(Effect.mapError(toProblem))
-        if (Option.isNone(session)) return yield* new Unauthenticated({ detail: "缺少访问凭据" })
+        const session = yield* identity.session(new Headers(request.headers))
+
+        if (Option.isNone(session))
+          return yield* new UnauthenticatedError({ detail: "缺少访问凭据" })
         const scopes = yield* requireTeamAccess(session.value.userId, project)
         return yield* authorized(httpEffect, projectId, `user:${session.value.userId}`, scopes)
       }),

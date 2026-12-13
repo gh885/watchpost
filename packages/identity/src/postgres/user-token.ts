@@ -1,4 +1,10 @@
-import { CorruptError, InvalidError, NotFoundError, UnavailableError } from "@watchpost/model"
+import {
+  CorruptError,
+  InvalidError,
+  NotFoundError,
+  UnavailableError,
+  withCause,
+} from "@watchpost/model"
 import { Database, Db, epochSeconds } from "@watchpost/postgres"
 import { ProjectIdSchema } from "@watchpost/projects/model"
 import { projects } from "@watchpost/projects/postgres/schema"
@@ -16,11 +22,11 @@ const isUserTokenError = (cause: unknown): cause is UserTokenError =>
   cause instanceof UnavailableError
 
 const unavailable = (cause: unknown) =>
-  isUserTokenError(cause) ? cause : new UnavailableError({ cause })
+  isUserTokenError(cause) ? cause : withCause(new UnavailableError(), cause)
 
-const corrupt = (cause: unknown) => new CorruptError({ cause })
+const corrupt = (cause: unknown) => withCause(new CorruptError(), cause)
 
-const invalid = (reason: string) => new InvalidError({ cause: new Error(reason) })
+const invalid = (reason: string) => withCause(new InvalidError(), new Error(reason))
 
 const projectIdsSelection = sql<
   string[]

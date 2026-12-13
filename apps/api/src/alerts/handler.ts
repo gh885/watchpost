@@ -12,7 +12,6 @@ import {
 import { AlertStore, NotificationOutbox, type AlertRule } from "@watchpost/alerts"
 import { NotFoundError } from "@watchpost/model"
 import { Effect, Option } from "effect"
-import { handleFailure } from "../http/problem.ts"
 import { requireScope } from "../auth/scopes.ts"
 
 const RECENT_HITS_LIMIT = 20
@@ -44,7 +43,7 @@ export const listAlertRules = Effect.fn("alerts.listRules")(function* (_args: Li
   return {
     rules: rules.map((rule) => toView(rule, stats.get(rule.id))),
   }
-}, handleFailure)
+})
 
 export const createAlertRule = Effect.fn("alerts.createRule")(function* ({
   payload,
@@ -61,7 +60,7 @@ export const createAlertRule = Effect.fn("alerts.createRule")(function* ({
     actions: payload.actions,
   })
   return toView(rule, undefined)
-}, handleFailure)
+})
 
 export const updateAlertRule = Effect.fn("alerts.updateRule")(function* ({
   params,
@@ -80,7 +79,7 @@ export const updateAlertRule = Effect.fn("alerts.updateRule")(function* ({
   if (Option.isNone(updated)) return yield* new NotFoundError()
   const stats = yield* store.stats(projectId)
   return toView(updated.value, stats.get(updated.value.id))
-}, handleFailure)
+})
 
 export const deleteAlertRule = Effect.fn("alerts.deleteRule")(function* ({
   params,
@@ -91,7 +90,7 @@ export const deleteAlertRule = Effect.fn("alerts.deleteRule")(function* ({
   const deleted = yield* store.deleteRule(projectId, params.ruleId)
   if (!deleted) return yield* new NotFoundError()
   return { deleted }
-}, handleFailure)
+})
 
 export const listAlertHits = Effect.fn("alerts.hits")(function* ({ query }: ListAlertHitsArgs) {
   yield* requireScope("alert:read")
@@ -99,7 +98,7 @@ export const listAlertHits = Effect.fn("alerts.hits")(function* ({ query }: List
   const projectId = yield* CurrentProject
   const hits = yield* store.recentHits(projectId, query.limit ?? RECENT_HITS_LIMIT)
   return { hits }
-}, handleFailure)
+})
 
 export const listAlertDeliveries = Effect.fn("alerts.deliveries")(function* ({
   query,
@@ -112,7 +111,7 @@ export const listAlertDeliveries = Effect.fn("alerts.deliveries")(function* ({
     limit: query.limit ?? RECENT_DELIVERIES_LIMIT,
   })
   return { deliveries }
-}, handleFailure)
+})
 
 export const retryAlertDelivery = Effect.fn("alerts.retryDelivery")(function* ({
   params,
@@ -123,4 +122,4 @@ export const retryAlertDelivery = Effect.fn("alerts.retryDelivery")(function* ({
   const retried = yield* outbox.retry(projectId, params.deliveryId)
   if (Option.isNone(retried)) return yield* new NotFoundError()
   return retried.value
-}, handleFailure)
+})

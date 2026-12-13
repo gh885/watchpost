@@ -1,4 +1,4 @@
-import { CorruptError, type UnavailableError } from "@watchpost/model"
+import { CorruptError, withCause, type UnavailableError } from "@watchpost/model"
 import { ProjectEventSchema, type ProjectEvent } from "@watchpost/events/interfaces"
 import { EventStore, type StoreError } from "@watchpost/eventstore"
 import { describe, getGrouping, GroupingResultSchema, normalize } from "@watchpost/events"
@@ -45,12 +45,12 @@ export class EventManager extends Context.Service<
             now: options.receivedAt,
             projectRoot: options.projectRoot,
           }),
-        ).pipe(Effect.mapError((cause) => new CorruptError({ cause })))
+        ).pipe(Effect.mapError((cause) => withCause(new CorruptError(), cause)))
         const descriptor = describe(event.event)
         const grouping = getGrouping(event.event)
         const serialized = yield* Schema.encodeEffect(Schema.fromJsonString(GroupingResultSchema))(
           grouping,
-        ).pipe(Effect.mapError((cause) => new CorruptError({ cause })))
+        ).pipe(Effect.mapError((cause) => withCause(new CorruptError(), cause)))
         const hash = yield* digest.digestHex(Digest.sha256, new TextEncoder().encode(serialized))
 
         return yield* database

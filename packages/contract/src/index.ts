@@ -2,21 +2,10 @@ export { api } from "./api.ts"
 export { Authorization, CurrentActor, CurrentProject, CurrentScopes } from "./authorization.ts"
 export type { Problem } from "./problem.ts"
 export {
-  asClientFailure,
-  CorruptData,
-  Forbidden,
-  GatewayTimeout,
-  InternalError,
   InvalidEnvelope,
   InvalidPayload,
-  InvalidRequest,
-  NotFound,
   PayloadTooLarge,
   RateLimited,
-  RequestTooLarge,
-  ServiceUnavailable,
-  toProblem,
-  Unauthenticated,
   UnsupportedProtocolVersion,
 } from "./problem.ts"
 

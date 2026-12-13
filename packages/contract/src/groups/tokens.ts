@@ -4,21 +4,21 @@ import { ProjectIdSchema } from "@watchpost/projects/model"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 import {
-  CorruptData,
-  Forbidden,
-  InvalidRequest,
-  NotFound,
-  ServiceUnavailable,
-  Unauthenticated,
-} from "../problem.ts"
+  CorruptError,
+  DeniedError,
+  InvalidError,
+  NotFoundError,
+  UnauthenticatedError,
+  UnavailableError,
+} from "@watchpost/model"
 
 const errors = [
-  Unauthenticated,
-  Forbidden,
-  InvalidRequest,
-  CorruptData,
-  NotFound,
-  ServiceUnavailable,
+  UnauthenticatedError,
+  DeniedError,
+  InvalidError,
+  CorruptError,
+  NotFoundError,
+  UnavailableError,
 ]
 
 const tokenParams = Schema.Struct({ tokenId: Schema.String.check(Schema.isUUID()) })

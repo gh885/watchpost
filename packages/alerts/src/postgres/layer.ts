@@ -1,4 +1,4 @@
-import { CorruptError, UnavailableError } from "@watchpost/model"
+import { CorruptError, UnavailableError, withCause } from "@watchpost/model"
 import { epochOf, epochSeconds, toDate, Db, type Queryable } from "@watchpost/postgres"
 import { EventIdSchema } from "@watchpost/events/interfaces"
 import { IssueIdSchema } from "@watchpost/issues/model"
@@ -24,9 +24,9 @@ import {
 import { enqueue } from "./outbox.ts"
 import { alertHits, alertRuleStates, alertRules } from "./schema.ts"
 
-const toUnavailable = (cause: unknown) => new UnavailableError({ cause })
+const toUnavailable = (cause: unknown) => withCause(new UnavailableError(), cause)
 
-const toCorrupt = (cause: unknown) => new CorruptError({ cause })
+const toCorrupt = (cause: unknown) => withCause(new CorruptError(), cause)
 
 const ruleColumns = createSelectSchema(alertRules, { createdAt: () => epochSeconds })
 

@@ -1,4 +1,9 @@
 import { Schema } from "effect"
+import { HttpApiError } from "effect/http-api"
+
+export const PROBLEM_BASE_URL = "https://watchpost.dev/problems"
+
+const problemType = (slug: string) => `${PROBLEM_BASE_URL}/${slug}`
 
 export const FAILURE_CODE_VALUES = [
   "Unauthenticated",
@@ -18,77 +23,103 @@ export type FailureCode = (typeof FAILURE_CODE_VALUES)[number]
 
 export const FailureCodeSchema = Schema.Literals(FAILURE_CODE_VALUES)
 
-const failureFields = {
+const internalFields = {
   detail: Schema.optionalKey(Schema.String),
   cause: Schema.optionalKey(Schema.Defect()),
 }
 
-const reasonFields = {
-  ...failureFields,
+const internalReasonFields = {
+  ...internalFields,
   reason: Schema.optionalKey(Schema.String),
 }
 
-export class UnauthenticatedError extends Schema.TaggedError<
-  UnauthenticatedError,
-  { readonly brand: unique symbol }
->()("UnauthenticatedError", {
-  ...failureFields,
-  code: Schema.tag("Unauthenticated"),
-}) {}
+const detailField = { detail: Schema.optionalKey(Schema.String) }
 
-export class DeniedError extends Schema.TaggedError<
-  DeniedError,
-  { readonly brand: unique symbol }
->()("DeniedError", {
-  ...failureFields,
-  code: Schema.tag("Denied"),
-}) {}
+const reasonDetailFields = {
+  detail: Schema.optionalKey(Schema.String),
+  reason: Schema.optionalKey(Schema.String),
+}
 
-export class NotFoundError extends Schema.TaggedError<
-  NotFoundError,
-  { readonly brand: unique symbol }
->()("NotFoundError", {
-  ...failureFields,
-  code: Schema.tag("NotFound"),
-}) {}
+export const withCause = <A extends object>(failure: A, cause: unknown): A =>
+  Object.assign(failure, { cause })
 
-export class TooLargeError extends Schema.TaggedError<
-  TooLargeError,
-  { readonly brand: unique symbol }
->()("TooLargeError", {
-  ...failureFields,
-  code: Schema.tag("TooLarge"),
-}) {}
+export class UnauthenticatedError extends HttpApiError.Problem<UnauthenticatedError>()(
+  "UnauthenticatedError",
+  { type: problemType("unauthenticated"), status: 401, title: "缺少或无效的访问凭据" },
+  detailField,
+) {
+  readonly code = "Unauthenticated" as const
+}
 
-export class InvalidError extends Schema.TaggedError<
-  InvalidError,
-  { readonly brand: unique symbol }
->()("InvalidError", {
-  ...reasonFields,
-  code: Schema.tag("Invalid"),
-}) {}
+export class DeniedError extends HttpApiError.Problem<DeniedError>()(
+  "DeniedError",
+  { type: problemType("forbidden"), status: 403, title: "访问被拒绝" },
+  detailField,
+) {
+  readonly code = "Denied" as const
+}
 
-export class CorruptError extends Schema.TaggedError<
-  CorruptError,
-  { readonly brand: unique symbol }
->()("CorruptError", {
-  ...reasonFields,
-  code: Schema.tag("Corrupt"),
-}) {}
+export class NotFoundError extends HttpApiError.Problem<NotFoundError>()(
+  "NotFoundError",
+  { type: problemType("not-found"), status: 404, title: "资源不存在" },
+  detailField,
+) {
+  readonly code = "NotFound" as const
+}
 
-export class UnavailableError extends Schema.TaggedError<
-  UnavailableError,
-  { readonly brand: unique symbol }
->()("UnavailableError", {
-  ...reasonFields,
-  code: Schema.tag("Unavailable"),
-}) {}
+export class TooLargeError extends HttpApiError.Problem<TooLargeError>()(
+  "TooLargeError",
+  { type: problemType("request-too-large"), status: 413, title: "请求体超过上限" },
+  detailField,
+) {
+  readonly code = "TooLarge" as const
+}
+
+export class InvalidError extends HttpApiError.Problem<InvalidError>()(
+  "InvalidError",
+  { type: problemType("invalid-request"), status: 400, title: "请求不合法" },
+  reasonDetailFields,
+) {
+  readonly code = "Invalid" as const
+}
+
+export class CorruptError extends HttpApiError.Problem<CorruptError>()(
+  "CorruptError",
+  { type: problemType("corrupt-data"), status: 500, title: "存储的数据无法解码" },
+  reasonDetailFields,
+) {
+  readonly code = "Corrupt" as const
+}
+
+export class UnavailableError extends HttpApiError.Problem<UnavailableError>()(
+  "UnavailableError",
+  { type: problemType("service-unavailable"), status: 503, title: "依赖服务暂时不可用" },
+  reasonDetailFields,
+) {
+  readonly code = "Unavailable" as const
+}
+
+export class TimeoutError extends HttpApiError.Problem<TimeoutError>()(
+  "TimeoutError",
+  { type: problemType("gateway-timeout"), status: 504, title: "操作超时" },
+  reasonDetailFields,
+) {
+  readonly code = "TimeoutError" as const
+}
+
+export class DefectError extends HttpApiError.Problem<DefectError>()(
+  "DefectError",
+  { type: problemType("internal-error"), status: 500, title: "处理过程中发生内部错误" },
+  reasonDetailFields,
+) {
+  readonly code = "Defect" as const
+}
 
 export class LeaseLostError extends Schema.TaggedError<
   LeaseLostError,
   { readonly brand: unique symbol }
 >()("LeaseLostError", {
-  ...failureFields,
+  ...internalFields,
   code: Schema.tag("LeaseLost"),
 }) {}
 
@@ -96,24 +127,8 @@ export class DatabaseError extends Schema.TaggedError<
   DatabaseError,
   { readonly brand: unique symbol }
 >()("DatabaseError", {
-  ...reasonFields,
+  ...internalReasonFields,
   code: Schema.tag("SqlError"),
-}) {}
-
-export class TimeoutError extends Schema.TaggedError<
-  TimeoutError,
-  { readonly brand: unique symbol }
->()("TimeoutError", {
-  ...reasonFields,
-  code: Schema.tag("TimeoutError"),
-}) {}
-
-export class DefectError extends Schema.TaggedError<
-  DefectError,
-  { readonly brand: unique symbol }
->()("DefectError", {
-  ...reasonFields,
-  code: Schema.tag("Defect"),
 }) {}
 
 export type Failure =
@@ -144,6 +159,14 @@ export const CLIENT_FAILURE_CODES = [
 export type ClientFailureCode = (typeof CLIENT_FAILURE_CODES)[number]
 
 export type ClientFailure = Extract<Failure, { readonly code: ClientFailureCode }>
+
+export const asClientFailure = (failure: Failure): ClientFailure =>
+  failure.code === "LeaseLost" || failure.code === "SqlError"
+    ? new UnavailableError({
+        ...(failure.detail === undefined ? {} : { detail: failure.detail }),
+        reason: failure.code,
+      })
+    : failure
 
 export const FailureSchema = Schema.Struct({
   code: FailureCodeSchema,

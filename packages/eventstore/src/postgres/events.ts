@@ -1,4 +1,4 @@
-import { CorruptError, NotFoundError, UnavailableError } from "@watchpost/model"
+import { CorruptError, NotFoundError, UnavailableError, withCause } from "@watchpost/model"
 import { eventColumns } from "@watchpost/events"
 import type { ProjectEvent, EventId, RawEvent } from "@watchpost/events/interfaces"
 
@@ -19,8 +19,8 @@ import { EventSummarySchema, StoredEventSchema } from "../model.ts"
 import { getNode, putNode } from "./node.ts"
 import { encodeEventInsert, eventEdgeColumns, events } from "./schema.ts"
 
-const unavailable = (cause: unknown) => new UnavailableError({ cause })
-const corrupt = (cause: unknown) => new CorruptError({ cause })
+const unavailable = (cause: unknown) => withCause(new UnavailableError(), cause)
+const corrupt = (cause: unknown) => withCause(new CorruptError(), cause)
 
 const decodeEventEdge = Schema.decodeUnknownEffect(eventEdgeColumns)
 const decodeEventSummary = Schema.decodeUnknownEffect(EventSummarySchema)
@@ -201,7 +201,7 @@ const loadStoredEvent = (
 ): Effect.Effect<StoredEvent, StoreError> =>
   Effect.flatMap(getNode(db, projectId, eventId), (raw): Effect.Effect<StoredEvent, StoreError> =>
     Option.match(raw, {
-      onNone: () => Effect.fail(new NotFoundError({ cause: eventId })),
+      onNone: () => Effect.fail(withCause(new NotFoundError(), eventId)),
       onSome: (node: RawEvent) =>
         decodeStoredEvent({ ...row, event: node, raw: node }).pipe(Effect.mapError(corrupt)),
     }),
@@ -247,7 +247,7 @@ export const selectIssueEvent = Effect.fn("eventstore.selectIssueEvent")(functio
     .limit(1)
     .pipe(Effect.mapError(unavailable))
   if (row === undefined) {
-    return yield* new NotFoundError({ cause: target.value })
+    return yield* withCause(new NotFoundError(), target.value)
   }
   const key = sql`(${row.timestamp}::timestamptz, ${target.value}::text)`
   const position = sql`(${events.timestamp}, ${events.eventId})`
@@ -279,6 +279,6 @@ export const getEvent = Effect.fn("eventstore.get")(function* (
     .limit(1)
     .pipe(Effect.mapError(unavailable))
   const row = rows[0]
-  if (row === undefined) return yield* new NotFoundError({ cause: eventId })
+  if (row === undefined) return yield* withCause(new NotFoundError(), eventId)
   return yield* loadStoredEvent(db, projectId, row, eventId)
 })

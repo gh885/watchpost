@@ -12,11 +12,11 @@ import { IssueIdSchema } from "@watchpost/issues/model"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 import { Authorization } from "../authorization.ts"
-import { CorruptData, NotFound, ServiceUnavailable } from "../problem.ts"
+import { CorruptError, NotFoundError, UnavailableError } from "@watchpost/model"
 import { AlertRuleParamsSchema, ProjectParamsSchema } from "../schema/params.ts"
 import { TimestampSchema } from "../schema/vocabulary.ts"
 
-const errors = [CorruptData, NotFound, ServiceUnavailable]
+const errors = [CorruptError, NotFoundError, UnavailableError]
 
 const AlertRuleViewSchema = Schema.Struct({
   id: AlertRuleIdSchema,

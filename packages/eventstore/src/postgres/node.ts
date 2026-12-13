@@ -1,4 +1,4 @@
-import { CorruptError, UnavailableError } from "@watchpost/model"
+import { CorruptError, UnavailableError, withCause } from "@watchpost/model"
 import type { Queryable } from "@watchpost/postgres"
 import { type EventId, type RawEvent, RawEventSchema } from "@watchpost/events/interfaces"
 import { and, eq, inArray, sql } from "drizzle-orm"
@@ -7,8 +7,8 @@ import { deflateSync, inflateSync } from "node:zlib"
 import type { StoreError } from "../eventstore.ts"
 import { eventNodes } from "./node-schema.ts"
 
-const unavailable = (cause: unknown) => new UnavailableError({ cause })
-const corrupt = (cause: unknown) => new CorruptError({ cause })
+const unavailable = (cause: unknown) => withCause(new UnavailableError(), cause)
+const corrupt = (cause: unknown) => withCause(new CorruptError(), cause)
 
 const jsonCodec = Schema.fromJsonString(RawEventSchema)
 

@@ -1,4 +1,4 @@
-import { CorruptError, UnavailableError } from "@watchpost/model"
+import { CorruptError, UnavailableError, withCause } from "@watchpost/model"
 import { betterAuth } from "better-auth"
 import { EffectSqlAdapter } from "better-auth-effect"
 import { Effect, Option, type Redacted } from "effect"
@@ -25,7 +25,7 @@ export type ProvisionedIdentity = {
   readonly teamId: string
 }
 
-const unavailable = (cause: unknown) => new UnavailableError({ cause })
+const unavailable = (cause: unknown) => withCause(new UnavailableError(), cause)
 
 const cookieOf = (response: Response): Option.Option<string> =>
   Option.map(Option.fromNullOr(response.headers.get("set-cookie")), (raw) =>
@@ -67,9 +67,7 @@ export const provisionIdentity = Effect.fn("identity.provision")(function* (
     .pipe(Effect.mapError(unavailable))
   const cookie = cookieOf(signUp)
   if (Option.isNone(cookie)) {
-    return yield* new CorruptError({
-      cause: new Error("注册未返回会话 cookie"),
-    })
+    return yield* withCause(new CorruptError(), new Error("注册未返回会话 cookie"))
   }
   const headers = new Headers({ cookie: cookie.value })
 
