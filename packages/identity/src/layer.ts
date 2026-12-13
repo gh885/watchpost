@@ -4,6 +4,7 @@ import { Effect, Layer, Option, Schema } from "effect"
 import { SqlClient } from "effect/sql"
 import { createAuth, type AuthConfig } from "./auth.ts"
 import { Identity } from "./identity.ts"
+import { PasswordResetNotifier } from "./password-reset.ts"
 
 const SessionResponseSchema = Schema.Struct({
   session: Schema.Struct({
@@ -18,8 +19,17 @@ export const live = (config: AuthConfig) =>
     Identity,
     Effect.gen(function* () {
       const client = yield* SqlClient.SqlClient
+      const notifier = yield* PasswordResetNotifier
+      const context = yield* Effect.context()
       const database = yield* EffectSqlAdapter.make().pipe(Effect.mapError(toUnavailable))
-      const bound = EffectSqlAdapter.bind(createAuth(database, config))
+      const bound = EffectSqlAdapter.bind(
+        createAuth(database, {
+          ...config,
+          notifyPasswordReset: (input) => {
+            Effect.runForkWith(context)(notifier.notify(input))
+          },
+        }),
+      )
       const inClient = Effect.provideService(SqlClient.SqlClient, client)
       const decodeSession = Schema.decodeUnknownEffect(SessionResponseSchema)
 

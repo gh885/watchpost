@@ -6,6 +6,7 @@ import {
   configuredProviders,
   live as identity,
   membershipStore,
+  passwordResetNotifier,
   tokenStore,
   userTokenStore,
 } from "@watchpost/identity"
@@ -15,7 +16,7 @@ import { live as postgres } from "@watchpost/postgres"
 import { postgres as projects } from "@watchpost/projects/postgres"
 import { keys as projectKeysStore } from "@watchpost/projects/postgres/keys"
 import { NodeHttpServer } from "@effect/platform-node"
-import { type Context, Effect, ErrorReporter, Layer, Option } from "effect"
+import { Effect, Layer, Option } from "effect"
 import { Digest, SecureRandom } from "effect/crypto"
 import { HttpMiddleware, HttpRouter } from "effect/http"
 import { apiRoutes } from "./api.ts"
@@ -28,7 +29,7 @@ import { reporting } from "./http/reporting.ts"
 
 type ApiConfig = Effect.Success<typeof apiConfig>
 
-export const appLayer = (config: ApiConfig, context: Context.Context<never>) =>
+export const appLayer = (config: ApiConfig) =>
   HttpRouter.serve(Layer.merge(apiRoutes, authRoutes), {
     middleware: (app) =>
       app.pipe(
@@ -37,38 +38,45 @@ export const appLayer = (config: ApiConfig, context: Context.Context<never>) =>
           credentials: true,
         }),
       ),
-  }).pipe(
-    Layer.provide(ErrorReporter.layer([reporting(context)])),
-    Layer.provide(pageSize(config.pageSize)),
-    Layer.provide(
-      authProviders(configuredProviders(Option.fromUndefinedOr(config.authSocialProviders))),
-    ),
-    Layer.provide(eventRetention(config.eventRetentionDays)),
-    Layer.provide(authorization),
-    Layer.provide(
-      identity({
-        secret: config.authSecret,
-        baseUrl: config.authBaseUrl,
-        consoleUrl: config.authConsoleUrl,
-        socialProviders: config.authSocialProviders,
-        trustedOrigins: config.authTrustedOrigins,
-        notifyPasswordReset: ({ email, url }) => {
-          Effect.runForkWith(context)(Effect.logInfo("password reset link", { email, url }))
-        },
-      }),
-    ),
-    Layer.provide(tokenStore),
-    Layer.provide(userTokenStore),
-    Layer.provide(membershipStore),
-    Layer.provide(projects),
-    Layer.provide(projectKeysStore({ ingestUrl: config.ingestUrl })),
-    Layer.provide(Digest.layerWebCrypto),
-    Layer.provide(SecureRandom.layerWebCrypto),
-    Layer.provide(outcomes),
-    Layer.provide(alerts),
-    Layer.provide(alertOutbox),
-    Layer.provide(eventStorePostgres),
-    Layer.provide(issueStorePostgres(eventTable)),
-    Layer.provide(postgres({ url: config.databaseUrl })),
-    Layer.provide(NodeHttpServer.layer(() => createServer(), { port: config.port })),
-  )
+  })
+    .pipe(
+      Layer.provide(reporting),
+      Layer.provide(pageSize(config.pageSize)),
+      Layer.provide(
+        authProviders(configuredProviders(Option.fromUndefinedOr(config.authSocialProviders))),
+      ),
+      Layer.provide(eventRetention(config.eventRetentionDays)),
+      Layer.provide(authorization),
+      Layer.provide(
+        identity({
+          secret: config.authSecret,
+          baseUrl: config.authBaseUrl,
+          consoleUrl: config.authConsoleUrl,
+          socialProviders: config.authSocialProviders,
+          trustedOrigins: config.authTrustedOrigins,
+        }),
+      ),
+      Layer.provide(
+        passwordResetNotifier(
+          Effect.fn("identity.passwordReset")(function* ({ email, url }) {
+            yield* Effect.logInfo("password reset link", { email, url })
+          }),
+        ),
+      ),
+      Layer.provide(tokenStore),
+      Layer.provide(userTokenStore),
+      Layer.provide(membershipStore),
+      Layer.provide(projects),
+      Layer.provide(projectKeysStore({ ingestUrl: config.ingestUrl })),
+      Layer.provide(Digest.layerWebCrypto),
+      Layer.provide(SecureRandom.layerWebCrypto),
+      Layer.provide(outcomes),
+      Layer.provide(alerts),
+      Layer.provide(alertOutbox),
+      Layer.provide(eventStorePostgres),
+      Layer.provide(issueStorePostgres(eventTable)),
+    )
+    .pipe(
+      Layer.provide(postgres({ url: config.databaseUrl })),
+      Layer.provide(NodeHttpServer.layer(() => createServer(), { port: config.port })),
+    )

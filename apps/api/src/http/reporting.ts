@@ -1,4 +1,4 @@
-import { type Context, Effect, ErrorReporter } from "effect"
+import { Effect, ErrorReporter, Layer } from "effect"
 
 type ProblemLike = { readonly type: string; readonly status: number }
 
@@ -10,7 +10,13 @@ const attributesOf = (error: Error) => ({
   ...(isProblem(error) ? { type: error.type, status: error.status } : {}),
 })
 
-export const reporting = (context: Context.Context<never>) =>
-  ErrorReporter.make(({ cause, error }) => {
-    Effect.runForkWith(context)(Effect.logError(error.message, attributesOf(error), cause))
-  })
+export const reporting = Layer.unwrap(
+  Effect.gen(function* () {
+    const context = yield* Effect.context()
+    return ErrorReporter.layer([
+      ErrorReporter.make(({ cause, error }) => {
+        Effect.runForkWith(context)(Effect.logError(error.message, attributesOf(error), cause))
+      }),
+    ])
+  }),
+)
