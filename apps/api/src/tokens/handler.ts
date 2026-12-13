@@ -1,8 +1,9 @@
 import { type CreateTokenArgs, type RevokeTokenArgs } from "@watchpost/contract"
-import { MembershipStore, UserTokenStore } from "@watchpost/identity"
+import { UserTokenStore } from "@watchpost/identity"
 import { DeniedError } from "@watchpost/model"
 import { ProjectStore } from "@watchpost/projects"
 import { Effect, Option } from "effect"
+import { teamAccess } from "../auth/access.ts"
 import { requireSessionOnly } from "../auth/session.ts"
 
 const assertProjects = Effect.fn("tokens.assertProjects")(function* (
@@ -10,16 +11,9 @@ const assertProjects = Effect.fn("tokens.assertProjects")(function* (
   projectIds: CreateTokenArgs["payload"]["projectIds"],
 ) {
   const projects = yield* ProjectStore
-  const memberships = yield* MembershipStore
   for (const projectId of projectIds ?? []) {
-    const project = yield* projects.get(projectId)
-    const role = yield* memberships.role(project.organizationId, userId)
-    if (Option.isNone(role)) return false
-    if (role.value !== "owner" && role.value !== "manager") {
-      if (project.teamIds.length === 0) return false
-      const teams = yield* memberships.teams(userId, project.teamIds)
-      if (teams.size === 0) return false
-    }
+    const access = yield* teamAccess(userId, yield* projects.get(projectId))
+    if ("denied" in access) return false
   }
   return true
 })

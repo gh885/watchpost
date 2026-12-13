@@ -3,11 +3,12 @@ import {
   type GetOrganizationUsageArgs,
   type GetUsageArgs,
 } from "@watchpost/contract"
-import { MembershipStore, orgRoles } from "@watchpost/identity"
+import { MembershipStore } from "@watchpost/identity"
 import { OutcomeStore } from "@watchpost/inbox"
 import { DeniedError, type UsageGroupBy } from "@watchpost/model"
 import { ProjectStore, type OrganizationId, type ProjectId } from "@watchpost/projects"
 import { DateTime, Effect, Option } from "effect"
+import { managesTeams, memberTeamsOf, readsIssues, visibleProjects } from "../auth/access.ts"
 import { requireScope } from "../auth/scopes.ts"
 import { sessionOf } from "../auth/session.ts"
 
@@ -25,18 +26,12 @@ const readableProjects = Effect.fn("usage.readableProjects")(function* (
   const store = yield* ProjectStore
   const role = yield* memberships.role(organizationId, userId)
   if (Option.isNone(role)) return yield* new DeniedError()
-  if (role.value === "billing") return [] as readonly ProjectId[]
-  if (!orgRoles[role.value].statements.issue.includes("read")) return [] as readonly ProjectId[]
   const projects = yield* store.list(organizationId)
-  if (role.value === "owner" || role.value === "manager") {
-    return projects.map((project) => project.projectId)
-  }
-  const memberTeams = yield* memberships.teams(userId, [
-    ...new Set(projects.flatMap((project) => project.teamIds)),
-  ])
-  return projects
-    .filter((project) => project.teamIds.some((teamId) => memberTeams.has(teamId)))
-    .map((project) => project.projectId)
+  if (!readsIssues(role.value)) return [] as readonly ProjectId[]
+  const visible = managesTeams(role.value)
+    ? projects
+    : visibleProjects(projects, yield* memberTeamsOf(userId, projects))
+  return visible.map((project) => project.projectId)
 })
 
 export const getUsage = Effect.fn("usage.project")(function* ({ query }: GetUsageArgs) {
@@ -60,10 +55,9 @@ export const getOrganizationUsage = Effect.fn("usage.organization")(function* ({
   const session = yield* sessionOf()
   const outcomes = yield* OutcomeStore
   const readable = yield* readableProjects(params.organizationId, session.userId)
+  const wanted = query.projectIds
   const selected =
-    query.projectIds === undefined
-      ? readable
-      : readable.filter((projectId) => query.projectIds?.includes(projectId) === true)
+    wanted === undefined ? readable : readable.filter((projectId) => wanted.includes(projectId))
   const now = DateTime.toEpochMillis(yield* DateTime.now) / 1000
   const end = query.end ?? now
   const start = query.start ?? end - DEFAULT_RANGE_SECONDS

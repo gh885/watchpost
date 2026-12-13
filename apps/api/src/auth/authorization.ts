@@ -10,26 +10,37 @@ import {
   Identity,
   MembershipStore,
   TokenStore,
-  orgRoles,
   type AuthScope,
   type OrgRole,
 } from "@watchpost/identity"
-import { type ProjectId, ProjectStore, type ProjectDescriptor } from "@watchpost/projects"
+import { type ProjectId, ProjectStore } from "@watchpost/projects"
 import { Effect, Layer, Option, Redacted, Schema } from "effect"
 import { HttpRouter, HttpServerRequest } from "effect/http"
+import {
+  alertPermissions,
+  issuePermissions,
+  projectPermissions,
+  teamAccess,
+  type TeamAccess,
+} from "./access.ts"
+
+const DENIAL_DETAILS = {
+  OutsideOrganization: "不在该组织",
+  ProjectWithoutTeams: "项目未关联 team",
+  NotInTeam: "不在项目所属 team",
+} satisfies Record<Extract<TeamAccess, { denied: string }>["denied"], string>
 
 const roleScopes = (role: OrgRole): readonly AuthScope[] => {
-  if (role === "billing") return []
-  const issuePermissions = orgRoles[role].statements.issue
-  const projectPermissions: readonly string[] = orgRoles[role].statements.project
-  const alertPermissions: readonly string[] = orgRoles[role].statements.alert
+  const issues = issuePermissions(role)
+  const projects = projectPermissions(role)
+  const alerts = alertPermissions(role)
   return [
-    ...(projectPermissions.includes("read") ? (["project:read"] as const) : []),
-    ...(projectPermissions.includes("update") ? (["project:write"] as const) : []),
-    ...(issuePermissions.includes("read") ? (["event:read"] as const) : []),
-    ...(issuePermissions.includes("write") ? (["event:write"] as const) : []),
-    ...(alertPermissions.includes("read") ? (["alert:read"] as const) : []),
-    ...(alertPermissions.includes("write") ? (["alert:write"] as const) : []),
+    ...(projects.read ? (["project:read"] as const) : []),
+    ...(projects.update ? (["project:write"] as const) : []),
+    ...(issues.read ? (["event:read"] as const) : []),
+    ...(issues.write ? (["event:write"] as const) : []),
+    ...(alerts.read ? (["alert:read"] as const) : []),
+    ...(alerts.write ? (["alert:write"] as const) : []),
   ]
 }
 
@@ -57,19 +68,14 @@ export const authorization = Layer.effect(
 
     const requireTeamAccess = Effect.fn("auth.teamAccess")(function* (
       userId: string,
-      project: ProjectDescriptor,
+      project: Parameters<typeof teamAccess>[1],
     ) {
-      const role = yield* memberships.role(project.organizationId, userId)
-
-      if (Option.isNone(role)) return yield* new DeniedError({ detail: "不在该组织" })
-      if (role.value !== "owner" && role.value !== "manager") {
-        if (project.teamIds.length === 0)
-          return yield* new DeniedError({ detail: "项目未关联 team" })
-        const memberTeams = yield* memberships.teams(userId, project.teamIds)
-
-        if (memberTeams.size === 0) return yield* new DeniedError({ detail: "不在项目所属 team" })
-      }
-      return roleScopes(role.value)
+      const access = yield* teamAccess(userId, project).pipe(
+        Effect.provideService(MembershipStore, memberships),
+      )
+      if ("denied" in access)
+        return yield* new DeniedError({ detail: DENIAL_DETAILS[access.denied] })
+      return roleScopes(access.granted)
     })
 
     return Authorization.of({

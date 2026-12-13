@@ -10,7 +10,7 @@ import {
   type UpdateProjectArgs,
   type UpdateProjectKeyArgs,
 } from "@watchpost/contract"
-import { MembershipStore, orgRoles, type OrgRole } from "@watchpost/identity"
+import { MembershipStore } from "@watchpost/identity"
 import { DeniedError, InvalidError, NotFoundError } from "@watchpost/model"
 import {
   type OrganizationId,
@@ -20,6 +20,14 @@ import {
   type TeamId,
 } from "@watchpost/projects"
 import { Effect, Option } from "effect"
+import {
+  issuePermissions,
+  managesTeams,
+  memberTeamsOf,
+  projectPermissions,
+  readsIssues,
+  visibleProjects,
+} from "../auth/access.ts"
 import { requireRole } from "../auth/session.ts"
 import { requireScope } from "../auth/scopes.ts"
 
@@ -27,12 +35,6 @@ const projectView = (
   project: ProjectSummary,
   permissions: { readonly canWrite: boolean; readonly canAdmin: boolean },
 ) => ({ ...project, ...permissions })
-
-const permits = (role: OrgRole, permission: "create" | "read" | "update" | "delete") => {
-  if (role === "billing") return false
-  const statements: readonly string[] = orgRoles[role].statements.project
-  return statements.includes(permission)
-}
 
 const knownTeams = Effect.fn("projects.knownTeams")(function* (
   organizationId: OrganizationId,
@@ -44,36 +46,25 @@ const knownTeams = Effect.fn("projects.knownTeams")(function* (
 })
 
 export const listProjects = Effect.fn("projects.list")(function* ({ query }: ListProjectsArgs) {
-  const memberships = yield* MembershipStore
   const store = yield* ProjectStore
   const { role, userId } = yield* requireRole(query.organizationId)
-  if (role === "billing") return { projects: [] }
-  const permissions = orgRoles[role].statements.issue
-  if (!permissions.includes("read")) return { projects: [] }
+  if (!readsIssues(role)) return { projects: [] }
   const projects = yield* store.list(query.organizationId)
-  const canReadAll = role === "owner" || role === "manager"
-  const memberTeams = canReadAll
-    ? undefined
-    : yield* memberships.teams(userId, [...new Set(projects.flatMap((project) => project.teamIds))])
+  const visible = managesTeams(role)
+    ? projects
+    : visibleProjects(projects, yield* memberTeamsOf(userId, projects))
   const permissionsOf = {
-    canWrite: permissions.includes("write"),
-    canAdmin: permits(role, "update"),
+    canWrite: issuePermissions(role).write,
+    canAdmin: projectPermissions(role).update,
   }
-  return {
-    projects: projects
-      .filter(
-        (project) =>
-          memberTeams === undefined || project.teamIds.some((teamId) => memberTeams.has(teamId)),
-      )
-      .map((project) => projectView(project, permissionsOf)),
-  }
+  return { projects: visible.map((project) => projectView(project, permissionsOf)) }
 })
 
 export const createProject = Effect.fn("projects.create")(function* ({
   payload,
 }: CreateProjectArgs) {
   const { role } = yield* requireRole(payload.organizationId)
-  if (!permits(role, "create")) return yield* new DeniedError()
+  if (!projectPermissions(role).create) return yield* new DeniedError()
   if (!(yield* knownTeams(payload.organizationId, payload.teamIds))) {
     return yield* new DeniedError({ detail: "team 不属于该组织" })
   }

@@ -2,10 +2,12 @@ import {
   EventIdSchema,
   IssueRangeSchema,
   IssueSortSchema,
+  IssueTagSortSchema,
   IssueTrendRangeSchema,
   IssueViewStatusSchema,
   type IssueRange,
   type IssueSort,
+  type IssueTagSort,
   type IssueTrendRange,
   type IssueViewStatus,
 } from "@watchpost/contract"
@@ -54,7 +56,7 @@ export type IssueDetailSearch = {
   readonly panel?: IssueDetailPanel
   readonly drawer?: "distributions"
   readonly tagKey?: string
-  readonly tagSort?: string
+  readonly tagSort?: IssueTagSort
 }
 
 export type IssueDetailSearchPatch = {
@@ -65,10 +67,14 @@ const parseStatus = Schema.decodeUnknownOption(IssueViewStatusSchema)
 const parseSort = Schema.decodeUnknownOption(IssueSortSchema)
 const parseTrend = Schema.decodeUnknownOption(IssueTrendRangeSchema)
 const parseRange = Schema.decodeUnknownOption(IssueRangeSchema)
+const parseTagSortValue = Schema.decodeUnknownOption(IssueTagSortSchema)
 const parseEventId = Schema.decodeUnknownOption(EventIdSchema)
 
 const parseEnvironment = (value: unknown): string | undefined =>
   typeof value === "string" && value !== "" ? value : undefined
+
+const parseTagSort = (value: unknown): IssueTagSort | undefined =>
+  Option.getOrUndefined(parseTagSortValue(value))
 
 function parseTimestamp(value: unknown): Option.Option<number> {
   const time =
@@ -129,7 +135,7 @@ export function parseIssueDetailSearch(search: Record<string, unknown>): IssueDe
   const drawer: "distributions" | undefined =
     search.drawer === "distributions" ? "distributions" : undefined
   const tagKey = parseEnvironment(search.tagKey)
-  const tagSort = parseEnvironment(search.tagSort)
+  const tagSort = parseTagSort(search.tagSort)
   const result: { -readonly [K in keyof IssueDetailSearch]?: IssueDetailSearch[K] } = {}
   if (projectId !== undefined) result.projectId = projectId
   if (environment !== undefined) result.environment = environment

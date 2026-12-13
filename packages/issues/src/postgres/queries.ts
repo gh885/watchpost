@@ -3,6 +3,7 @@ import {
   IssueIdSchema,
   type IssuePriority,
   type IssueStatus,
+  type IssueTagSort,
   type SavedIssueView,
   type SavedIssueViewInput,
 } from "../model.ts"
@@ -11,12 +12,11 @@ import { toCorrupt, toDate, toUnavailable, type Queryable } from "@watchpost/pos
 import { NotFoundError, UnavailableError, type Cursor } from "@watchpost/model"
 import { and, asc, count, desc, eq, gte, isNotNull, lt, sql } from "drizzle-orm"
 import { DateTime, Effect, Option, Schema } from "effect"
-import {
-  type IssueDetailOptions,
-  type IssueError,
-  type IssueTagSort,
-  type IssueTagsOptions,
-  type RecordInput,
+import type {
+  IssueDetailOptions,
+  IssueError,
+  IssueTagsOptions,
+  RecordInput,
 } from "../issue-store.ts"
 import type { ActionError, RecordActionInput } from "../action-log.ts"
 import { recordAction } from "./action-log.ts"

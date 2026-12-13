@@ -18,7 +18,7 @@ const RECENT_HITS_LIMIT = 20
 
 const RECENT_DELIVERIES_LIMIT = 20
 
-const toView = (
+const toAlertRuleView = (
   rule: AlertRule,
   stats: { readonly hits: number; readonly lastFiredAt: Option.Option<number> } | undefined,
 ): AlertRuleView => ({
@@ -41,7 +41,7 @@ export const listAlertRules = Effect.fn("alerts.listRules")(function* (_args: Li
   const rules = yield* store.allRules(projectId)
   const stats = yield* store.stats(projectId)
   return {
-    rules: rules.map((rule) => toView(rule, stats.get(rule.id))),
+    rules: rules.map((rule) => toAlertRuleView(rule, stats.get(rule.id))),
   }
 })
 
@@ -59,7 +59,7 @@ export const createAlertRule = Effect.fn("alerts.createRule")(function* ({
     enabled: payload.enabled,
     actions: payload.actions,
   })
-  return toView(rule, undefined)
+  return toAlertRuleView(rule, undefined)
 })
 
 export const updateAlertRule = Effect.fn("alerts.updateRule")(function* ({
@@ -78,7 +78,7 @@ export const updateAlertRule = Effect.fn("alerts.updateRule")(function* ({
   })
   if (Option.isNone(updated)) return yield* new NotFoundError()
   const stats = yield* store.stats(projectId)
-  return toView(updated.value, stats.get(updated.value.id))
+  return toAlertRuleView(updated.value, stats.get(updated.value.id))
 })
 
 export const deleteAlertRule = Effect.fn("alerts.deleteRule")(function* ({

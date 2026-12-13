@@ -13,6 +13,7 @@ import {
   IssueSchema,
   IssueSortSchema,
   IssueStatusSchema,
+  IssueTagSortSchema,
   IssueTrendRangeSchema,
   IssueTagsSchema,
   LevelSchema,
@@ -46,7 +47,7 @@ const issueTagsQuery = Schema.Struct({
   ...eventFilterFields,
   key: Schema.optionalKey(Schema.String),
   search: Schema.optionalKey(Schema.String),
-  sort: Schema.optionalKey(Schema.String),
+  sort: Schema.optionalKey(IssueTagSortSchema),
   limit: Schema.optionalKey(PageLimitSchema),
   offset: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
 }).check(validEventRange)

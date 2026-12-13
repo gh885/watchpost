@@ -18,14 +18,14 @@ import {
   type UpdateSavedViewArgs,
 } from "@watchpost/contract"
 import { EventStore } from "@watchpost/eventstore"
-import { type IssueTagSort, IssueStore, type IssueError } from "@watchpost/issues"
+import { IssueStore, type IssueError } from "@watchpost/issues"
 import { Database, type Db } from "@watchpost/postgres"
 import { Effect, Option } from "effect"
 import { PageSize } from "../http/pagination.ts"
 import { requireScope } from "../auth/scopes.ts"
 
 const storeTransaction = <A>(effect: Effect.Effect<A, IssueError, Db>) =>
-  Effect.flatMap(Database, (database) => database.transaction(effect))
+  Database.use((database) => database.transaction(effect))
 
 export const listIssues = Effect.fn("issues.list")(function* ({ query }: ListIssuesArgs) {
   yield* requireScope("event:read")
@@ -65,17 +65,6 @@ export const getIssueTagValues = Effect.fn("issues.tagValues")(function* ({
   return { values: result.values }
 })
 
-const TAG_SORTS = ["count", "last_seen", "value"] as const
-
-const parseTagSort = (value: string | undefined): IssueTagSort => {
-  const raw = value ?? ""
-  const descending = raw.startsWith("-")
-  const field = descending ? raw.slice(1) : raw
-  const match = TAG_SORTS.find((sort) => sort === field)
-  if (match === undefined) return "-count"
-  return `${descending ? "-" : ""}${match}` as IssueTagSort
-}
-
 export const listIssueTags = Effect.fn("issues.tags")(function* ({ params, query }: IssueTagsArgs) {
   yield* requireScope("event:read")
   const projectId = yield* CurrentProject
@@ -86,7 +75,7 @@ export const listIssueTags = Effect.fn("issues.tags")(function* ({ params, query
     end: Option.fromUndefinedOr(query.end),
     key: Option.fromUndefinedOr(query.key),
     search: Option.fromUndefinedOr(query.search),
-    sort: parseTagSort(query.sort),
+    sort: query.sort ?? "-count",
     limit: query.limit ?? 50,
     offset: query.offset ?? 0,
   })
@@ -141,9 +130,10 @@ export const setIssuePriority = Effect.fn("issues.setPriority")(function* ({
 }: SetIssuePriorityArgs) {
   yield* requireScope("event:write")
   const store = yield* IssueStore
+  const projectId = yield* CurrentProject
   const actorId = yield* CurrentActor
   return yield* store
-    .setPriority(yield* CurrentProject, params.issueId, payload.priority, actorId)
+    .setPriority(projectId, params.issueId, payload.priority, actorId)
     .pipe(storeTransaction)
 })
 
@@ -153,14 +143,10 @@ export const setIssueAssignee = Effect.fn("issues.setAssignee")(function* ({
 }: SetIssueAssigneeArgs) {
   yield* requireScope("event:write")
   const store = yield* IssueStore
+  const projectId = yield* CurrentProject
   const actorId = yield* CurrentActor
   return yield* store
-    .setAssignee(
-      yield* CurrentProject,
-      params.issueId,
-      Option.fromNullOr(payload.assigneeId),
-      actorId,
-    )
+    .setAssignee(projectId, params.issueId, Option.fromNullOr(payload.assigneeId), actorId)
     .pipe(storeTransaction)
 })
 
@@ -202,7 +188,8 @@ export const selectIssueEvent = Effect.fn("issues.selectEvent")(function* ({
 }: SelectIssueEventArgs) {
   yield* requireScope("event:read")
   const store = yield* EventStore
-  const selection = yield* store.selectIssueEvent(yield* CurrentProject, params.issueId, {
+  const projectId = yield* CurrentProject
+  const selection = yield* store.selectIssueEvent(projectId, params.issueId, {
     eventId: Option.fromUndefinedOr(query.eventId),
     environment: Option.fromUndefinedOr(query.environment),
     release: Option.fromUndefinedOr(query.release),
@@ -224,9 +211,10 @@ export const listIssueActivity = Effect.fn("issues.activity")(function* ({
 }: ListIssueActivityArgs) {
   yield* requireScope("event:read")
   const store = yield* IssueStore
+  const projectId = yield* CurrentProject
   const pageSize = yield* PageSize
   const page = yield* store.listStatusActivity(
-    yield* CurrentProject,
+    projectId,
     params.issueId,
     query.limit ?? pageSize,
     Option.fromUndefinedOr(query.cursor),
@@ -237,7 +225,8 @@ export const listIssueActivity = Effect.fn("issues.activity")(function* ({
 export const getIssue = Effect.fn("issues.get")(function* ({ params, query }: GetIssueArgs) {
   yield* requireScope("event:read")
   const store = yield* IssueStore
-  const issue = yield* store.get(yield* CurrentProject, params.issueId, {
+  const projectId = yield* CurrentProject
+  const issue = yield* store.get(projectId, params.issueId, {
     environment: Option.fromUndefinedOr(query.environment),
     release: Option.fromUndefinedOr(query.release),
     start: Option.fromUndefinedOr(query.start),

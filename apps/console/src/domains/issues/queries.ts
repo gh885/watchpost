@@ -14,6 +14,7 @@ import {
   type Issue,
   type IssuePriority,
   type IssueStatus,
+  type IssueTagSort,
   type ListIssuesArgs,
   type SavedIssueViewInput,
 } from "@watchpost/contract"
@@ -150,7 +151,7 @@ type IssueTagsFilters = {
   readonly end: number | undefined
   readonly key: string | undefined
   readonly search: string | undefined
-  readonly sort: string
+  readonly sort: IssueTagSort
   readonly offset: number
 }
 
