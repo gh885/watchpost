@@ -3,8 +3,9 @@ import { authBaseUrl, authSecret, authTrustedOrigins, databaseUrl } from "@watch
 import { EventManager } from "worker/event-manager"
 import { events as eventTable, postgres as eventStorePostgres } from "@watchpost/eventstore"
 import { postgres as issueStorePostgres } from "@watchpost/issues"
+import { postgres as artifacts } from "@watchpost/artifacts/postgres"
 import { live as postgres } from "@watchpost/postgres"
-import { Digest } from "effect/crypto"
+import { Digest, SecureRandom } from "effect/crypto"
 import { Config, ConfigProvider, Console, Effect, Exit, Layer, Redacted, Schema } from "effect"
 import { faker } from "@faker-js/faker"
 import { seedProjectEvents } from "./factories/events.ts"
@@ -90,6 +91,8 @@ const program = Effect.gen(function* () {
 
 const app = Layer.effectDiscard(program).pipe(
   Layer.provide(EventManager.layer),
+  Layer.provide(artifacts({ retentionDays: 90 })),
+  Layer.provide(SecureRandom.layerWebCrypto),
   Layer.provide(Digest.layerWebCrypto),
   Layer.provide([eventStorePostgres, issueStorePostgres(eventTable)]),
   Layer.provide(postgresLayer),

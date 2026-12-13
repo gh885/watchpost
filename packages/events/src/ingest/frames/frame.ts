@@ -1,9 +1,13 @@
 import type { Frame } from "@watchpost/events/interfaces"
 import { Option } from "effect"
-import { sanitize } from "../text.ts"
+import { clip, sanitize } from "../text.ts"
 import { normalizePath } from "./path.ts"
 
 const UNKNOWN_FUNCTION = "?"
+
+const CONTEXT_LINE_LENGTH = 256
+
+const MAX_CONTEXT_LINES = 5
 const VENDOR_MARKERS = ["node_modules/", "node:", "<anonymous>"]
 
 const isVendor = (path: string): boolean =>
@@ -14,6 +18,24 @@ const cleanFunction = (name: Option.Option<string>): Option.Option<string> =>
     const text = sanitize(value)
     return text === "" || text === UNKNOWN_FUNCTION ? Option.none() : Option.some(text)
   })
+
+const cleanLines = (lines: readonly string[]): readonly string[] =>
+  lines.slice(0, MAX_CONTEXT_LINES).map((line) => clip(line, CONTEXT_LINE_LENGTH))
+
+const contextFields = (frame: Frame) => ({
+  ...Option.match(Option.fromUndefinedOr(frame.context_line), {
+    onNone: () => ({}),
+    onSome: (value) => ({ context_line: clip(value, CONTEXT_LINE_LENGTH) }),
+  }),
+  ...Option.match(Option.fromUndefinedOr(frame.pre_context), {
+    onNone: () => ({}),
+    onSome: (value) => ({ pre_context: cleanLines(value) }),
+  }),
+  ...Option.match(Option.fromUndefinedOr(frame.post_context), {
+    onNone: () => ({}),
+    onSome: (value) => ({ post_context: cleanLines(value) }),
+  }),
+})
 
 const normalizeInApp = (
   path: Option.Option<string>,
@@ -58,6 +80,7 @@ export const normalizeFrame = (frame: Frame, projectRoot: Option.Option<string>)
       onNone: () => ({}),
       onSome: (value) => ({ in_app: value }),
     }),
+    ...contextFields(frame),
   }
 }
 

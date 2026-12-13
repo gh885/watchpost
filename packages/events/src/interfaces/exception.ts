@@ -7,6 +7,9 @@ export const FrameSchema = Schema.Struct({
   lineno: Schema.optionalKey(Schema.Int),
   colno: Schema.optionalKey(Schema.Int),
   in_app: Schema.optionalKey(Schema.Boolean),
+  context_line: Schema.optionalKey(Schema.String),
+  pre_context: Schema.optionalKey(Schema.Array(Schema.String)),
+  post_context: Schema.optionalKey(Schema.Array(Schema.String)),
 })
 
 export type Frame = typeof FrameSchema.Type
