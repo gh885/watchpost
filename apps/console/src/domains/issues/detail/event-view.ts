@@ -138,3 +138,34 @@ export function traceFrom(raw: Raw): {
     spanId: Option.flatMap(trace, (value) => asText(value.span_id)),
   }
 }
+
+type DiagnosticView = {
+  readonly code: string
+  readonly filename: Option.Option<string>
+  readonly debugId: Option.Option<string>
+}
+
+export function diagnosticsFrom(raw: Raw): readonly DiagnosticView[] {
+  return asArray(raw.errors).flatMap((item) =>
+    Option.match(
+      Option.gen(function* () {
+        const record = yield* asRecord(item)
+        const code = yield* asText(record.type)
+        return { record, code }
+      }),
+      {
+        onNone: () => [],
+        onSome: ({ record, code }) => {
+          const data: Record<string, unknown> = Option.getOrElse(asRecord(record.data), () => ({}))
+          return [
+            {
+              code,
+              filename: asText(data.filename),
+              debugId: asText(data.debug_id),
+            },
+          ]
+        },
+      },
+    ),
+  )
+}

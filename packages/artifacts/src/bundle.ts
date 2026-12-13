@@ -88,6 +88,7 @@ export type LoadedBundle = {
     readonly url: string
     readonly type: SourceFileType
     readonly debugId: Option.Option<string>
+    readonly size: number
   }[]
   readonly read: (path: string) => Option.Option<Uint8Array>
 }
@@ -104,13 +105,15 @@ export const loadBundle = (zip: Uint8Array): Option.Option<LoadedBundle> => {
   if (Option.isNone(manifest)) return Option.none()
   const byPath = new Map(entries.map((entry) => [entry.path, entry]))
   const files = Object.entries(manifest.value.files).flatMap(([path, info]) => {
-    if (!byPath.has(path)) return []
+    const entry = byPath.get(path)
+    if (entry === undefined) return []
     return [
       {
         path,
         url: info.url,
         type: info.type,
         debugId: parseDebugId(Option.fromUndefinedOr(normalizedHeaders(info.headers)["debug-id"])),
+        size: entry.uncompressedSize,
       },
     ]
   })

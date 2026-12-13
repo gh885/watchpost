@@ -10,6 +10,11 @@ import {
   retryAlertDelivery,
   updateAlertRule,
 } from "./alerts/handler.ts"
+import {
+  deleteArtifactBundle,
+  getArtifactBundle,
+  listArtifactBundles,
+} from "./artifacts/handler.ts"
 import { getConfig } from "./config/handler.ts"
 import { getEvent, getRawEvent, listEvents } from "./events/handler.ts"
 import {
@@ -45,6 +50,10 @@ import { getOrganizationUsage, getUsage } from "./usage/handler.ts"
 
 const healthHandlers = HttpApiBuilder.group(api, "health", (handlers) =>
   handlers.handle("health", () => Effect.succeed({ ok: true })),
+)
+
+const artifactsHandlers = HttpApiBuilder.group(api, "artifacts", (handlers) =>
+  handlers.handleAll({ listArtifactBundles, getArtifactBundle, deleteArtifactBundle }),
 )
 
 const configHandlers = HttpApiBuilder.group(api, "config", (handlers) =>
@@ -112,6 +121,7 @@ const usageHandlers = HttpApiBuilder.group(api, "usage", (handlers) =>
 export const apiRoutes = HttpApiBuilder.layer(api).pipe(
   Layer.provide([
     healthHandlers,
+    artifactsHandlers,
     configHandlers,
     eventsHandlers,
     issuesHandlers,

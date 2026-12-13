@@ -9,9 +9,11 @@ import { useRef, type MouseEvent, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
 import { Button, Separator } from "@/index.ts"
+import { Link } from "@tanstack/react-router"
 import {
   breadcrumbsFrom,
   contextsFrom,
+  diagnosticsFrom,
   extraFrom,
   handledFrom,
   tagsFrom,
@@ -22,6 +24,43 @@ import { useStuck } from "#/domains/issues/detail/stuck.ts"
 import type { StoredEvent } from "#/shared/api/client.ts"
 import { API_BASE_URL } from "#/shared/lib/env.ts"
 import { formatTime } from "#/shared/lib/time.ts"
+
+type EventFrame = {
+  readonly function?: string | undefined
+  readonly filename?: string | undefined
+  readonly abs_path?: string | undefined
+  readonly lineno?: number | undefined
+  readonly colno?: number | undefined
+  readonly in_app?: boolean | undefined
+  readonly context_line?: string | undefined
+  readonly pre_context?: readonly string[] | undefined
+  readonly post_context?: readonly string[] | undefined
+}
+
+function FrameSource({ frame }: { readonly frame: EventFrame }) {
+  const contextLine = frame.context_line
+  if (contextLine === undefined) return null
+  const pre = frame.pre_context ?? []
+  const post = frame.post_context ?? []
+  const first = (frame.lineno ?? pre.length + 1) - pre.length
+  const lines = [...pre, contextLine, ...post]
+  return (
+    <table className="console-issue-detail-frame-source">
+      <tbody>
+        {lines.map((line, index) => {
+          const number = first + index
+          const current = index === pre.length
+          return (
+            <tr key={number} data-current={current}>
+              <td className="console-issue-detail-frame-source-number">{number}</td>
+              <td className="console-issue-detail-frame-source-code">{line}</td>
+            </tr>
+          )
+        })}
+      </tbody>
+    </table>
+  )
+}
 
 function EventSection({
   id,
@@ -140,6 +179,7 @@ export function IssueEventBody({
   const contexts = contextsFrom(event.raw)
   const extra = extraFrom(event.raw)
   const trace = traceFrom(event.raw)
+  const diagnostics = diagnosticsFrom(event.raw)
   const handled = Option.map(handledFrom(event.raw), (value) =>
     value ? t("detail.event.handledYes") : t("detail.event.handledNo"),
   )
@@ -284,6 +324,36 @@ export function IssueEventBody({
             </>
           }
         >
+          {diagnostics.length === 0 ? null : (
+            <div className="console-issue-detail-diagnostics">
+              <ul className="console-issue-detail-diagnostic-list">
+                {diagnostics.map((diagnostic) => (
+                  <li
+                    key={`${diagnostic.code}-${Option.getOrElse(diagnostic.filename, () => "")}`}
+                    className="console-issue-detail-diagnostic"
+                  >
+                    <span className="console-issue-detail-diagnostic-title">
+                      {t(`detail.event.diagnostics.${diagnostic.code}`, {
+                        defaultValue: t("detail.event.diagnostics.unknown", {
+                          code: diagnostic.code,
+                        }),
+                      })}
+                    </span>
+                    <span className="console-issue-detail-diagnostic-detail">
+                      {Option.getOrElse(diagnostic.filename, () => "")}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              <Link
+                to="/settings/projects/$projectId/source-maps"
+                params={{ projectId }}
+                className="console-issue-detail-diagnostic-action"
+              >
+                {t("detail.event.diagnosticsAction")}
+              </Link>
+            </div>
+          )}
           {frames.length === 0 ? (
             <p className="console-issue-detail-event-empty">{t("detail.event.noFrames")}</p>
           ) : (
@@ -294,13 +364,16 @@ export function IssueEventBody({
                   className="console-issue-detail-frame"
                   data-in-app={frame.in_app === true}
                 >
-                  <span className="console-issue-detail-frame-function">
-                    {Option.getOrElse(Option.fromUndefinedOr(frame.function), () => "anonymous")}
-                  </span>
-                  <span className="console-issue-detail-frame-file">
-                    {Option.getOrElse(Option.fromUndefinedOr(frame.filename), () => "")}
-                    {frame.lineno === undefined ? "" : `:${frame.lineno}`}
-                  </span>
+                  <div className="console-issue-detail-frame-line">
+                    <span className="console-issue-detail-frame-function">
+                      {Option.getOrElse(Option.fromUndefinedOr(frame.function), () => "anonymous")}
+                    </span>
+                    <span className="console-issue-detail-frame-file">
+                      {Option.getOrElse(Option.fromUndefinedOr(frame.filename), () => "")}
+                      {frame.lineno === undefined ? "" : `:${frame.lineno}`}
+                    </span>
+                  </div>
+                  <FrameSource frame={frame} />
                 </li>
               ))}
             </ol>

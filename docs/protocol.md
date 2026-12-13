@@ -44,6 +44,12 @@
 
 `:reference` 接受组织 slug 或 uuid，鉴权用同一套 Bearer token 或会话，要求 `project:write`。产物只按 debug id 索引，`version`/`dist` 仅记录，详见 [Source Maps](source-maps.md)。
 
+控制台读产物走内部 HTTP API（`/api/:projectId/...`，Bearer token 或会话，读取要求 `project:read`，删除要求 `project:write`）：
+
+- `GET /api/:projectId/artifact-bundles`：`query` 匹配上传 ID、release、dist 或 debug id，加 `cursor` 与 `limit`，返回 `{bundles, nextCursor}`，按上传时间倒序。
+- `GET /api/:projectId/artifact-bundles/:bundleId`：`{bundle, files}`，`files` 带路径、URL、类型、debug id 与解压后大小。
+- `DELETE /api/:projectId/artifact-bundles/:bundleId`：多项目共用的包只解绑当前项目，独占则整包删除。
+
 ## 范围与样本
 
 当前不支持单 item 体积上限、附件、user/request/tags/breadcrumbs、mechanism、源码片段与完整 contexts。能力边界见[路线图](roadmap.md)。

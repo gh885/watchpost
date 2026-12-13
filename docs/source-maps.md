@@ -129,7 +129,7 @@ _/_/assets/index-CCHQyPjR.js.map
 1. 协议兼容：chunk-upload 两个方法与 assemble，加存储与 debug id 索引，跑通真实 `sentry-cli` 上传。
 2. `packages/symbolication`：解码、帧还原、源码上下文、诊断码。
 3. worker 接入：`event_manager.save` 里的符号化步骤，诊断码写进事件。
-4. 控制台：项目设置的 Source Maps 页（bundle 列表、debug id、上传指引）与 Issue 详情的诊断提示。
+4. 控制台：项目设置的 Source Maps 页（bundle 列表、debug id、上传指引）与 Issue 详情的诊断提示。已完成：列表与详情页复刻 Sentry 的 `Source Map Uploads` 版式，Issue 详情的栈帧显示源码上下文，`errors` 里的诊断码翻成一句话并链到上传页。
 
 ## 进展
 

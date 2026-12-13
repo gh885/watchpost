@@ -22,6 +22,14 @@ export type {
   RetryAlertDeliveryArgs,
   UpdateAlertRuleArgs,
 } from "./groups/alerts.ts"
+export { artifactsGroup } from "./groups/artifacts.ts"
+export type {
+  ArtifactBundle,
+  ArtifactBundleArgs,
+  ArtifactBundleDetail,
+  ArtifactBundleFile,
+  ListArtifactBundlesArgs,
+} from "./groups/artifacts.ts"
 export { configGroup } from "./groups/config.ts"
 export { eventsGroup } from "./groups/events.ts"
 export type { GetEventArgs, ListEventsArgs } from "./groups/events.ts"

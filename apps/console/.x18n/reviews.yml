@@ -27,6 +27,22 @@ sources:
     en-US: c781b971bf02e
   issues:detail.event.copyAs:
     en-US: 156d70304c7507
+  issues:detail.event.diagnostics.bundle_missing:
+    en-US: f94bae3fb733d
+  issues:detail.event.diagnostics.frame_without_debug_id:
+    en-US: 1b1bbe2b63d45e
+  issues:detail.event.diagnostics.position_not_found:
+    en-US: 6e72cf2563ed0
+  issues:detail.event.diagnostics.source_missing:
+    en-US: 21a2e087c0fda
+  issues:detail.event.diagnostics.sourcemap_invalid:
+    en-US: 5e810c7292a0b
+  issues:detail.event.diagnostics.sourcemap_missing:
+    en-US: 170b39aae38ff1
+  issues:detail.event.diagnostics.unknown:
+    en-US: b9fc3f1aecf78
+  issues:detail.event.diagnosticsAction:
+    en-US: cc7558b52e073
   issues:detail.event.display:
     en-US: 12d6267e47b09
   issues:detail.event.edit:
@@ -665,6 +681,70 @@ sources:
     en-US: 13ecb6b9a5dce3
   settings:scopes.project:
     en-US: dae57a5308a20
+  settings:sourceMaps.clearSearch:
+    en-US: 52ebd9e871de2
+  settings:sourceMaps.debugId:
+    en-US: 11dacd00de9614
+  settings:sourceMaps.debugIds:
+    en-US: 11dacd00de9614
+  settings:sourceMaps.delete:
+    en-US: 3f2159d63b46b
+  settings:sourceMaps.deleteDescription:
+    en-US: f2df60c6550d2
+  settings:sourceMaps.deleteFailed:
+    en-US: 12b7282815f0ea
+  settings:sourceMaps.deleteTitle:
+    en-US: e75ca0a3c323a
+  settings:sourceMaps.deleted:
+    en-US: 16d4e529475f7a
+  settings:sourceMaps.description:
+    en-US: 1a77d20f10d691
+  settings:sourceMaps.emptyDescription:
+    en-US: 1e2a22b201cca6
+  settings:sourceMaps.emptyFiles:
+    en-US: bab7bfb9cd129
+  settings:sourceMaps.emptySearchTitle:
+    en-US: f70e0050524d0
+  settings:sourceMaps.emptyTitle:
+    en-US: 101e08dcef025b
+  settings:sourceMaps.expiresAt:
+    en-US: 1f8d05152af4b5
+  settings:sourceMaps.filePath:
+    en-US: 17f5ffc7b33c3b
+  settings:sourceMaps.fileSize:
+    en-US: 170c93f8777d2
+  settings:sourceMaps.fileType:
+    en-US: 12180ad6a7bb92
+  settings:sourceMaps.filterPlaceholder:
+    en-US: 3c886f06c14e8
+  settings:sourceMaps.loadMore:
+    en-US: 19c32481d37812
+  settings:sourceMaps.noDebugIds:
+    en-US: 8aa7ac1f8f17b
+  settings:sourceMaps.notFound:
+    en-US: 158a8993a0ba33
+  settings:sourceMaps.size:
+    en-US: 170c93f8777d2
+  settings:sourceMaps.status:
+    en-US: e00a4949557f2
+  settings:sourceMaps.title:
+    en-US: 6e9e1d7089ae9
+  settings:sourceMaps.typeIndexedRamBundle:
+    en-US: 19b91e3b45205
+  settings:sourceMaps.typeMinified:
+    en-US: 1d5e21bf57ce70
+  settings:sourceMaps.typeSource:
+    en-US: 1ddcd449d37384
+  settings:sourceMaps.typeSourceMap:
+    en-US: 60ac34ba1a2c2
+  settings:sourceMaps.uploadId:
+    en-US: 1dba9b297d9e50
+  settings:sourceMaps.uploadTitle:
+    en-US: 8a98a8492429
+  settings:sourceMaps.uploadedAt:
+    en-US: 11be6741d5e891
+  settings:sourceMaps.withoutDebugIds:
+    en-US: 12853d88c035aa
   settings:tokens.api:
     en-US: 11bc0d233c2ae
   settings:tokens.columns.created:
