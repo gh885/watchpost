@@ -34,6 +34,7 @@ import { savedViewSearch } from "#/domains/issues/SavedIssueViews.tsx"
 import { NavRail } from "./NavRail.tsx"
 
 import {
+  EXPLORE_SECTIONS,
   issueViewLabels,
   sectionLabel,
   settingsGroups,
@@ -113,6 +114,8 @@ function SectionNavigationContent({ section }: { readonly section: SectionId }) 
       <SidebarContent>
         {section === "issues" ? (
           <IssueNavigation />
+        ) : section === "events" ? (
+          <ExploreNavigation />
         ) : section === "settings" ? (
           <SettingsNavigation />
         ) : (
@@ -122,13 +125,7 @@ function SectionNavigationContent({ section }: { readonly section: SectionId }) 
                 isActive
                 render={
                   <Link
-                    to={
-                      section === "events"
-                        ? "/events"
-                        : section === "dashboards"
-                          ? "/dashboards"
-                          : "/monitors"
-                    }
+                    to={section === "dashboards" ? "/dashboards" : "/monitors"}
                     onClick={() => {
                       setOpenMobile(false)
                     }}
@@ -142,6 +139,37 @@ function SectionNavigationContent({ section }: { readonly section: SectionId }) 
         )}
       </SidebarContent>
     </nav>
+  )
+}
+
+function ExploreNavigation() {
+  const { t } = useTranslation("nav")
+  const { setOpenMobile } = useSidebar()
+  const pathname = useRouterState({ select: (state) => state.location.pathname })
+  return (
+    <SidebarMenu className="console-section-menu">
+      {EXPLORE_SECTIONS.map((entry) => (
+        <SidebarMenuItem key={entry.id}>
+          <SidebarMenuButton
+            isActive={
+              entry.id === "releases"
+                ? pathname.startsWith(entry.to)
+                : pathname === entry.to || pathname === `${entry.to}/`
+            }
+            render={
+              <Link
+                to={entry.to}
+                onClick={() => {
+                  setOpenMobile(false)
+                }}
+              />
+            }
+          >
+            <span>{entry.label(t)}</span>
+          </SidebarMenuButton>
+        </SidebarMenuItem>
+      ))}
+    </SidebarMenu>
   )
 }
 

@@ -36,6 +36,7 @@ export type IssuesSearch = {
   readonly sort?: IssueSort
   readonly trend?: IssueTrendRange
   readonly environment?: string
+  readonly release?: string
   readonly start?: number
   readonly end?: number
 }
@@ -109,6 +110,8 @@ export function parseIssuesSearch(search: Record<string, unknown>): IssuesSearch
   const sort = parseSort(search.sort)
   const trend = parseTrend(search.trend)
   const environment = parseEnvironment(search.environment)
+  const release =
+    typeof search.release === "string" && search.release !== "" ? search.release : undefined
   const query = typeof search.query === "string" ? search.query : undefined
   const customWindow = parseCustomWindow(range, search.start, search.end)
   const result: { -readonly [K in keyof IssuesSearch]?: IssuesSearch[K] } = {}
@@ -120,6 +123,7 @@ export function parseIssuesSearch(search: Record<string, unknown>): IssuesSearch
   if (Option.isSome(sort)) result.sort = sort.value
   if (Option.isSome(trend)) result.trend = trend.value
   if (environment !== undefined) result.environment = environment
+  if (release !== undefined) result.release = release
   if (Option.isSome(customWindow)) {
     result.start = customWindow.value.start
     result.end = customWindow.value.end

@@ -23,6 +23,7 @@ import {
   snakeCase,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core"
 import {
@@ -158,6 +159,42 @@ export const issueActivities = snakeCase.table(
       table.createdAt,
       table.id,
     ),
+  ],
+)
+
+export const GROUP_RESOLUTION_VALUES = ["in_next_release", "in_release"] as const
+
+export const groupResolutions = snakeCase.table(
+  "group_resolutions",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    projectId: text().notNull(),
+    issueId: uuid()
+      .notNull()
+      .references(() => issues.id, { onDelete: "cascade" }),
+    type: text({ enum: GROUP_RESOLUTION_VALUES }).notNull(),
+    anchorAt: timestamp({ withTimezone: true }).notNull(),
+    actorId: text(),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [uniqueIndex("group_resolutions_issue_idx").on(table.issueId)],
+)
+
+export const groupReleases = snakeCase.table(
+  "group_releases",
+  {
+    issueId: uuid()
+      .notNull()
+      .references(() => issues.id, { onDelete: "cascade" }),
+    releaseId: uuid().notNull(),
+    environment: text().notNull().default(""),
+    firstSeen: timestamp({ withTimezone: true }).notNull(),
+    lastSeen: timestamp({ withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.issueId, table.releaseId, table.environment] }),
+    index("group_releases_release_issue_idx").on(table.releaseId, table.issueId),
+    index("group_releases_issue_last_seen_idx").on(table.issueId, table.lastSeen.desc()),
   ],
 )
 

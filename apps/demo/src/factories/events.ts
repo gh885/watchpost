@@ -465,7 +465,13 @@ export const seedProjectEvents = Effect.fn("demo.seedProjectEvents")(function* (
         const issueId = yield* decodeIssueId(plan.issueId).pipe(Effect.orDie)
         yield* issues.setPriority(projectId, issueId, priority, identity.ownerId)
         yield* issues.setAssignee(projectId, issueId, assigneeId, identity.ownerId)
-        yield* issues.setStatus(projectId, issueId, statusForIndex(plan.index), identity.ownerId)
+        yield* issues.setStatus(
+          projectId,
+          issueId,
+          statusForIndex(plan.index),
+          identity.ownerId,
+          Option.none(),
+        )
       }),
     )
   }

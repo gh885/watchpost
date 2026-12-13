@@ -11,7 +11,7 @@ import type { ProjectId } from "@watchpost/projects/model"
 import { atDecode, toDate, atDatabase, type Queryable } from "@watchpost/postgres"
 import { NotFoundError, UnavailableError } from "@watchpost/failure"
 import { type Cursor } from "@watchpost/wire"
-import { and, asc, count, desc, eq, gte, isNotNull, lt, sql } from "drizzle-orm"
+import { and, asc, count, desc, eq, gte, inArray, isNotNull, lt, sql } from "drizzle-orm"
 import { DateTime, Effect, Option, Schema } from "effect"
 import type {
   IssueDetailOptions,
@@ -33,6 +33,8 @@ import {
   encodeSavedIssueViewInsert,
   encodeSavedIssueViewUpdate,
   groupHashes,
+  groupReleases,
+  groupResolutions,
   issueActivities,
   issues,
   savedIssueViews,
@@ -66,14 +68,34 @@ const resolutionTime = Effect.fn("issues.resolutionTime")(function* (
   return rows[0]?.at ?? 0
 })
 
+const resolutionAnchor = Effect.fn("issues.resolutionAnchor")(function* (
+  db: Queryable,
+  projectId: ProjectId,
+  issueId: string,
+) {
+  const rows = yield* db
+    .select({ anchorAt: groupResolutions.anchorAt })
+    .from(groupResolutions)
+    .where(and(eq(groupResolutions.projectId, projectId), eq(groupResolutions.issueId, issueId)))
+    .limit(1)
+    .pipe(atDatabase)
+  return Option.fromNullishOr(rows[0]?.anchorAt)
+})
+
 const isRegression = Effect.fn("issues.isRegression")(function* (
   db: Queryable,
   projectId: ProjectId,
   issueId: string,
   eventTimestamp: Date,
   existing: { readonly status: IssueStatus; readonly lastSeen: Date },
+  release: Option.Option<{ readonly createdAt: number }>,
 ) {
   if (existing.status !== "resolved") return Option.none<number>()
+  const anchor = yield* resolutionAnchor(db, projectId, issueId)
+  if (Option.isSome(anchor)) {
+    if (Option.isNone(release)) return Option.none<number>()
+    if (release.value.createdAt * 1000 <= anchor.value.getTime()) return Option.none<number>()
+  }
   const resolvedAt = yield* resolutionTime(db, projectId, issueId)
   const lastSeen = existing.lastSeen.getTime() / 1000
   const latest = Math.max(eventTimestamp.getTime() / 1000, lastSeen)
@@ -153,7 +175,14 @@ export const recordIssue = Effect.fn("issues.record")(function* (
     .pipe(atDatabase)
   const existing = current[0]
   if (existing === undefined) return yield* new UnavailableError({ reason: "Issue 已被删除" })
-  const regression = yield* isRegression(db, input.projectId, hash.issueId, timestamp, existing)
+  const regression = yield* isRegression(
+    db,
+    input.projectId,
+    hash.issueId,
+    timestamp,
+    existing,
+    input.release,
+  )
   yield* db
     .update(issues)
     .set({
@@ -205,6 +234,47 @@ export const recordIssue = Effect.fn("issues.record")(function* (
       },
     })
   return { issueId, isNew: false }
+})
+
+export const recordIssueRelease = Effect.fn("issues.recordRelease")(function* (
+  db: Queryable,
+  input: {
+    readonly issueId: string
+    readonly releaseId: string
+    readonly environment: string
+    readonly timestamp: number
+  },
+) {
+  const at = toDate(input.timestamp)
+  yield* db
+    .insert(groupReleases)
+    .values({
+      issueId: input.issueId,
+      releaseId: input.releaseId,
+      environment: input.environment,
+      firstSeen: at,
+      lastSeen: at,
+    })
+    .onConflictDoUpdate({
+      target: [groupReleases.issueId, groupReleases.releaseId, groupReleases.environment],
+      set: {
+        firstSeen: sql`least(${groupReleases.firstSeen}, ${at})`,
+        lastSeen: sql`greatest(${groupReleases.lastSeen}, ${at})`,
+      },
+    })
+    .pipe(atDatabase)
+})
+
+export const forgetIssueReleases = Effect.fn("issues.forgetReleases")(function* (
+  db: Queryable,
+  releaseIds: readonly string[],
+) {
+  const removed = yield* db
+    .delete(groupReleases)
+    .where(inArray(groupReleases.releaseId, [...releaseIds]))
+    .returning({ issueId: groupReleases.issueId })
+    .pipe(atDatabase)
+  return removed.length
 })
 
 export const listTagValues = Effect.fn("issues.tagValues")(function* (
@@ -618,11 +688,34 @@ export const setIssueStatus = Effect.fn("issues.setStatus")(function* (
   issueId: IssueId,
   status: IssueStatus,
   actorId: string,
+  resolution: Option.Option<{
+    readonly type: "in_next_release" | "in_release"
+    readonly anchorAt: number
+  }>,
 ) {
   const target = issueTarget(projectId, issueId)
   const current = yield* db.select().from(issues).where(target).for("update").pipe(atDatabase)
   const previous = current[0]
   if (previous === undefined) return yield* new NotFoundError()
+  yield* Option.match(status === "resolved" ? resolution : Option.none(), {
+    onNone: () =>
+      db.delete(groupResolutions).where(eq(groupResolutions.issueId, issueId)).pipe(atDatabase),
+    onSome: (value) =>
+      db
+        .insert(groupResolutions)
+        .values({
+          projectId,
+          issueId,
+          type: value.type,
+          anchorAt: toDate(value.anchorAt),
+          actorId,
+        })
+        .onConflictDoUpdate({
+          target: groupResolutions.issueId,
+          set: { type: value.type, anchorAt: toDate(value.anchorAt), actorId },
+        })
+        .pipe(atDatabase),
+  })
   if (previous.status === status) return yield* decodeIssue(previous)
   const rows = yield* db.update(issues).set({ status }).where(target).returning().pipe(atDatabase)
   yield* db

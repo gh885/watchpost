@@ -4,7 +4,7 @@
 
 - `apps/worker` 持有事件处理编排：领取、并发、超时与重试策略；单次 delivery 的跨领域事务在 `event_manager.ts`。
 - `packages/events` 只放事件词汇与纯逻辑（归一化、描述、归组），不依赖存储包。
-- `packages/eventstore`、`issues`、`identity`、`projects`、`inbox`、`alerts`、`artifacts` 各自持有领域与存储；PostgreSQL 实现留在包内，连接与迁移由应用装配。
+- `packages/eventstore`、`issues`、`identity`、`projects`、`inbox`、`alerts`、`artifacts`、`releases` 各自持有领域与存储；PostgreSQL 实现留在包内，连接与迁移由应用装配。
 - `packages/symbolication` 只有纯函数：帧加 debug id 与一个取 bundle 的回调，输出还原帧与诊断码，不做 IO；`packages/artifacts` 负责 zip、清单、索引与保留，向上提供回调需要的数据。
 - `packages/failure` 是失败词汇本身：9 个客户端可见的失败类同时是对外 problem、队列重试依据与 `last_error` 记录；`packages/wire` 只在服务端与浏览器之间共享线格式（游标、用量桶）；`packages/contract` 只描述对外形状与错误，可在浏览器执行。
 - `apps/ops` 只做运维命令入口，领域操作留在包内。

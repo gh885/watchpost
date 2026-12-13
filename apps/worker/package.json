@@ -21,6 +21,7 @@
     "@watchpost/inbox": "workspace:*",
     "@watchpost/issues": "workspace:*",
     "@watchpost/postgres": "workspace:*",
+    "@watchpost/releases": "workspace:*",
     "@watchpost/symbolication": "workspace:*",
     "effect": "catalog:"
   },

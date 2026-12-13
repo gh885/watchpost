@@ -31,6 +31,19 @@ export type RecordInput = {
   readonly location: Option.Option<Location>
   readonly level: Option.Option<typeof LevelSchema.Type>
   readonly timestamp: number
+  readonly release: Option.Option<{ readonly createdAt: number }>
+}
+
+type IssueResolution = {
+  readonly type: "in_next_release" | "in_release"
+  readonly anchorAt: number
+}
+
+export type IssueReleaseInput = {
+  readonly issueId: IssueId
+  readonly releaseId: string
+  readonly environment: string
+  readonly timestamp: number
 }
 
 export type IssueTagsOptions = {
@@ -54,6 +67,7 @@ export type IssueDetailOptions = {
 
 export type ListOptions = {
   readonly status: Option.Option<IssueStatus>
+  readonly releaseId: Option.Option<string>
   readonly search: Option.Option<string>
   readonly level: Option.Option<typeof LevelSchema.Type>
   readonly environments: Option.Option<readonly string[]>
@@ -72,6 +86,10 @@ export class IssueStore extends Context.Service<
     readonly record: (
       input: RecordInput,
     ) => Effect.Effect<{ readonly issueId: IssueId; readonly isNew: boolean }, IssueError, Db>
+    readonly recordRelease: (input: IssueReleaseInput) => Effect.Effect<void, IssueError, Db>
+    readonly forgetReleases: (
+      releaseIds: readonly string[],
+    ) => Effect.Effect<number, IssueError, Db>
     readonly list: (
       projectId: ProjectId,
       options: ListOptions,
@@ -132,6 +150,7 @@ export class IssueStore extends Context.Service<
       issueId: IssueId,
       status: IssueStatus,
       actorId: string,
+      resolution: Option.Option<IssueResolution>,
     ) => Effect.Effect<Issue, IssueError, Db>
     readonly delete: (
       projectId: ProjectId,

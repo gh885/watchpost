@@ -20,7 +20,7 @@ import { toDate, type Queryable } from "@watchpost/postgres"
 import { eventMatch, type IssueMetrics } from "./list-metrics.ts"
 import type { EventTable } from "./event-table.ts"
 import { alias } from "drizzle-orm/pg-core"
-import { issueActivities, issues } from "./schema.ts"
+import { groupReleases, issueActivities, issues } from "./schema.ts"
 
 const ESCALATION_MIN_EVENTS = 5
 const ESCALATION_GROWTH_FACTOR = 2
@@ -95,6 +95,18 @@ export const issueConditions = (
     ...parsed.excludedEnvironments.map((environment) =>
       notExists(eventMatch(db, events, eq(events.environment, environment))),
     ),
+    Option.match(options.releaseId, {
+      onNone: () => undefined,
+      onSome: (releaseId) =>
+        exists(
+          db
+            .select({ value: sql`1` })
+            .from(groupReleases)
+            .where(
+              and(eq(groupReleases.issueId, issues.id), eq(groupReleases.releaseId, releaseId)),
+            ),
+        ),
+    }),
     parsed.assigneeIds.length > 0 ? inArray(issues.assigneeId, parsed.assigneeIds) : undefined,
     ...parsed.excludedAssigneeIds.map((id) => sql`${issues.assigneeId} is distinct from ${id}`),
     parsed.requireAssigned ? isNotNull(issues.assigneeId) : undefined,

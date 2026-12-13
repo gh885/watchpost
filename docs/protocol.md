@@ -50,6 +50,13 @@
 - `GET /api/:projectId/artifact-bundles/:bundleId`：`{bundle, files}`，`files` 带路径、URL、类型、debug id 与解压后大小。
 - `DELETE /api/:projectId/artifact-bundles/:bundleId`：多项目共用的包只解绑当前项目，独占则整包删除。
 
+Release 走同一套内部 API：
+
+- `GET /api/:projectId/releases`：`query` 匹配版本、`cursor` 与 `limit`，返回 `{releases, nextCursor}`，按创建时间倒序。
+- `GET /api/:projectId/releases/:version`：单个 Release 的 `created_at`、`released_at`、`first_seen`、`last_seen`、`new_groups`。
+- `GET /api/:projectId/issues/:issueId/releases`：该 Issue 出现过的 Release 与环境。
+- `PATCH /api/:projectId/issues/:issueId` 的 `resolvedInNextRelease`：解决时写重开闸门，见 [Release](releases.md)。
+
 ## 范围与样本
 
 当前不支持单 item 体积上限、附件、user/request/tags/breadcrumbs、mechanism、源码片段与完整 contexts。能力边界见[路线图](roadmap.md)。

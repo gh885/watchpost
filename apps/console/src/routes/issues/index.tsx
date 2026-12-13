@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next"
 import { Option } from "effect"
 
 import {
+  Badge,
   Button,
   Empty,
   EmptyDescription,
@@ -81,6 +82,7 @@ function IssuesRoute() {
         search: deferredQuery,
         ...(level === undefined ? {} : { level }),
         ...(environments.length > 0 ? { environments } : {}),
+        ...(search.release === undefined ? {} : { release: search.release }),
         ...(search.sort === undefined ? {} : { sort: search.sort }),
         ...(search.trend === undefined ? {} : { trend: search.trend }),
         start: windowStart,
@@ -219,6 +221,27 @@ function IssuesRoute() {
                   </Button>
                 </div>
               ) : null}
+              {search.release === undefined ? null : (
+                <div className="mb-2 flex items-center gap-2">
+                  <Badge variant="secondary">
+                    {t("filters.release", { version: search.release })}
+                    <button
+                      type="button"
+                      aria-label={t("filters.clearRelease")}
+                      className="text-muted-foreground hover:text-foreground"
+                      onClick={() => {
+                        void navigate({
+                          search: (previous) =>
+                            parseIssuesSearch({ ...previous, release: undefined }),
+                          replace: true,
+                        })
+                      }}
+                    >
+                      ×
+                    </button>
+                  </Badge>
+                </div>
+              )}
               <IssueRetentionNotice start={windowStart} />
               <div data-slot="issue-table">
                 <IssuesTable

@@ -6,6 +6,7 @@ import { eventsGroup } from "./groups/events.ts"
 import { healthGroup } from "./groups/health.ts"
 import { issuesGroup } from "./groups/issues.ts"
 import { projectsGroup } from "./groups/projects.ts"
+import { releasesGroup } from "./groups/releases.ts"
 import { tokensGroup } from "./groups/tokens.ts"
 import { usageGroup } from "./groups/usage.ts"
 
@@ -19,4 +20,5 @@ export const api = HttpApi.make("api")
   .add(usageGroup)
   .add(alertsGroup)
   .add(artifactsGroup)
+  .add(releasesGroup)
   .middleware(HttpApiMiddleware.ProblemDetails)

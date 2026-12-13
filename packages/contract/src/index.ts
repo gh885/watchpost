@@ -30,6 +30,14 @@ export type {
   ArtifactBundleFile,
   ListArtifactBundlesArgs,
 } from "./groups/artifacts.ts"
+export { releasesGroup } from "./groups/releases.ts"
+export type {
+  IssueRelease,
+  IssueReleasesArgs,
+  ListReleasesArgs,
+  ReleaseArgs,
+  ReleaseSummary,
+} from "./groups/releases.ts"
 export { configGroup } from "./groups/config.ts"
 export { eventsGroup } from "./groups/events.ts"
 export type { GetEventArgs, ListEventsArgs } from "./groups/events.ts"
