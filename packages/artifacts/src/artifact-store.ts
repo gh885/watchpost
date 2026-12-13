@@ -9,7 +9,13 @@ import type {
 import type { OrganizationId, ProjectId } from "@watchpost/projects/model"
 import { Context, type Effect, type Option } from "effect"
 
-import type { AssembleResult, Checksum } from "./model.ts"
+import type {
+  AssembleResult,
+  BundleDetail,
+  Checksum,
+  ListBundlesRequest,
+  ListedBundles,
+} from "./model.ts"
 
 export type ArtifactError =
   | CorruptError
@@ -59,6 +65,17 @@ export class ArtifactStore extends Context.Service<
       projectId: ProjectId,
       debugIds: readonly string[],
     ) => Effect.Effect<readonly ResolvedBundle[], ArtifactError>
+    readonly listBundles: (
+      request: ListBundlesRequest,
+    ) => Effect.Effect<ListedBundles, ArtifactError>
+    readonly bundleDetail: (
+      projectId: ProjectId,
+      bundleId: string,
+    ) => Effect.Effect<Option.Option<BundleDetail>, ArtifactError>
+    readonly deleteBundle: (
+      projectId: ProjectId,
+      bundleId: string,
+    ) => Effect.Effect<boolean, ArtifactError>
     readonly prune: (now: Date) => Effect.Effect<PruneResult, ArtifactError>
   }
 >()("watchpost/artifacts/ArtifactStore") {}

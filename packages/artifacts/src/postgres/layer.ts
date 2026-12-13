@@ -1,12 +1,21 @@
 import { CorruptError, InvalidError } from "@watchpost/failure"
 import { Database, Db, atDatabase, atDecode } from "@watchpost/postgres"
-import { and, desc, eq, inArray, lt, notInArray } from "drizzle-orm"
-import { Effect, Layer, Option } from "effect"
+import { and, desc, eq, inArray, lt, notInArray, or, sql } from "drizzle-orm"
+import { Effect, Layer, Option, Schema } from "effect"
 import { Digest, SecureRandom } from "effect/crypto"
 
 import { type AssembleRequest, ArtifactStore, type ResolvedBundle } from "../artifact-store.ts"
-import { prepareBundle } from "../bundle.ts"
-import { type AssembleResult, ARTIFACTS_CHUNK_RETENTION_HOURS, checksumList } from "../model.ts"
+import { loadBundle, prepareBundle } from "../bundle.ts"
+import {
+  type AssembleResult,
+  ARTIFACTS_CHUNK_RETENTION_HOURS,
+  type BundleDetail,
+  type BundleEntry,
+  type BundleSummary,
+  checksumList,
+  DebugIdSchema,
+  type ListBundlesRequest,
+} from "../model.ts"
 import {
   artifactBlobs,
   artifactBundleFiles,
@@ -20,6 +29,42 @@ const MILLIS_PER_HOUR = 3_600_000
 const MILLIS_PER_DAY = 86_400_000
 
 const invalid = (reason: string) => new InvalidError({ reason })
+
+type SummaryRow = {
+  readonly bundleId: string
+  readonly release: string | null
+  readonly dist: string | null
+  readonly fileCount: number
+  readonly size: number
+  readonly hasDebugIds: boolean
+  readonly createdAt: Date
+  readonly expiresAt: Date
+}
+
+const toSummary = (row: SummaryRow): Omit<BundleSummary, "debugIds"> => ({
+  bundleId: row.bundleId,
+  release: row.release,
+  dist: row.dist,
+  fileCount: row.fileCount,
+  size: row.size,
+  hasDebugIds: row.hasDebugIds,
+  dateUploaded: row.createdAt.getTime(),
+  expiresAt: row.expiresAt.getTime(),
+})
+
+const toBundleSummary =
+  (debugIds: ReadonlyMap<string, ReadonlySet<string>>) =>
+  (row: SummaryRow): BundleSummary => ({
+    ...toSummary(row),
+    debugIds: [...(debugIds.get(row.bundleId) ?? [])],
+  })
+
+const matchingBundles = (query: string) =>
+  sql`exists (
+    select 1 from ${artifactBundleFiles}
+    where ${artifactBundleFiles.bundleId} = ${artifactBundles.id}
+      and ${artifactBundleFiles.debugId} ilike ${`%${query}%`}
+  )`
 
 const pending = (missing: readonly string[]): AssembleResult => ({
   state: "not_found",
@@ -246,6 +291,149 @@ export const postgres = (options: { readonly retentionDays: number }) =>
         return bundles
       })
 
+      const summaryColumns = {
+        bundleId: artifactBundles.id,
+        release: artifactBundles.release,
+        dist: artifactBundles.dist,
+        fileCount: artifactBundles.artifactCount,
+        size: artifactBundles.size,
+        hasDebugIds: artifactBundles.hasDebugIds,
+        createdAt: artifactBundles.createdAt,
+        expiresAt: artifactBundles.expiresAt,
+      }
+
+      const listBundles = Effect.fn("ArtifactStore.listBundles")(function* (
+        request: ListBundlesRequest,
+      ) {
+        const filter = Option.match(request.query, {
+          onNone: () => undefined,
+          onSome: (query) => {
+            const pattern = `%${query}%`
+            return or(
+              sql`${artifactBundles.id}::text = ${query}`,
+              sql`${artifactBundles.release} ilike ${pattern}`,
+              sql`${artifactBundles.dist} ilike ${pattern}`,
+              matchingBundles(query),
+            )
+          },
+        })
+        const cursor = Option.match(request.cursor, {
+          onNone: () => undefined,
+          onSome: (value) =>
+            sql`(${artifactBundles.createdAt}, ${artifactBundles.id}) < (${new Date(value.timestamp)}, ${value.id}::uuid)`,
+        })
+        const rows = yield* db
+          .select(summaryColumns)
+          .from(artifactBundles)
+          .innerJoin(
+            artifactBundleProjects,
+            eq(artifactBundleProjects.bundleId, artifactBundles.id),
+          )
+          .where(and(eq(artifactBundleProjects.projectId, request.projectId), filter, cursor))
+          .orderBy(desc(artifactBundles.createdAt), desc(artifactBundles.id))
+          .limit(request.limit + 1)
+          .pipe(atDatabase)
+        const selected = rows.slice(0, request.limit)
+        const last = selected.at(-1)
+        const debugIds =
+          selected.length === 0
+            ? []
+            : yield* db
+                .select({
+                  bundleId: artifactBundleFiles.bundleId,
+                  debugId: artifactBundleFiles.debugId,
+                })
+                .from(artifactBundleFiles)
+                .where(
+                  inArray(
+                    artifactBundleFiles.bundleId,
+                    selected.map((row) => row.bundleId),
+                  ),
+                )
+                .pipe(atDatabase)
+        const byBundle = new Map<string, Set<string>>()
+        for (const row of debugIds) {
+          if (row.debugId === null) continue
+          const list = byBundle.get(row.bundleId) ?? new Set<string>()
+          list.add(row.debugId)
+          byBundle.set(row.bundleId, list)
+        }
+        return {
+          bundles: selected.map(toBundleSummary(byBundle)),
+          nextCursor:
+            rows.length > request.limit && last !== undefined
+              ? Option.some({ timestamp: last.createdAt.getTime(), id: last.bundleId })
+              : Option.none(),
+        }
+      })
+
+      const bundleDetail = Effect.fn("ArtifactStore.bundleDetail")(function* (
+        projectId: string,
+        bundleId: string,
+      ) {
+        if (!Schema.is(Schema.String.check(Schema.isUUID()))(bundleId)) return Option.none()
+        const rows = yield* db
+          .select({ ...summaryColumns, content: artifactBlobs.content })
+          .from(artifactBundles)
+          .innerJoin(
+            artifactBundleProjects,
+            eq(artifactBundleProjects.bundleId, artifactBundles.id),
+          )
+          .innerJoin(artifactBlobs, eq(artifactBlobs.checksum, artifactBundles.checksum))
+          .where(
+            and(eq(artifactBundles.id, bundleId), eq(artifactBundleProjects.projectId, projectId)),
+          )
+          .limit(1)
+          .pipe(atDatabase)
+        const row = rows[0]
+        if (row === undefined) return Option.none()
+        const entries: readonly BundleEntry[] = Option.match(loadBundle(row.content), {
+          onNone: () => [],
+          onSome: (bundle) =>
+            bundle.entries.map((entry) => ({
+              path: entry.path,
+              url: entry.url,
+              type: entry.type,
+              debugId: Option.getOrNull(
+                Option.flatMap(entry.debugId, (value) => Schema.decodeOption(DebugIdSchema)(value)),
+              ),
+              size: entry.size,
+            })),
+        })
+        const debugIds = entries.flatMap((entry) => (entry.debugId === null ? [] : [entry.debugId]))
+        return Option.some({
+          summary: { ...toSummary(row), debugIds: [...new Set(debugIds)] },
+          entries,
+        } satisfies BundleDetail)
+      })
+
+      const deleteBundle = Effect.fn("ArtifactStore.deleteBundle")(function* (
+        projectId: string,
+        bundleId: string,
+      ) {
+        if (!Schema.is(Schema.String.check(Schema.isUUID()))(bundleId)) return false
+        const links = yield* db
+          .select({ projectId: artifactBundleProjects.projectId })
+          .from(artifactBundleProjects)
+          .where(eq(artifactBundleProjects.bundleId, bundleId))
+          .pipe(atDatabase)
+        if (!links.some((link) => link.projectId === projectId)) return false
+        const shared = links.length > 1
+        yield* (
+          shared
+            ? db
+                .delete(artifactBundleProjects)
+                .where(
+                  and(
+                    eq(artifactBundleProjects.bundleId, bundleId),
+                    eq(artifactBundleProjects.projectId, projectId),
+                  ),
+                )
+            : db.delete(artifactBundles).where(eq(artifactBundles.id, bundleId))
+        ).pipe(atDatabase)
+        return true
+      })
+
       return ArtifactStore.of({
         missingChunks,
         saveChunks: Effect.fn("ArtifactStore.saveChunks")(function* (organizationId, chunks) {
@@ -267,6 +455,9 @@ export const postgres = (options: { readonly retentionDays: number }) =>
         }),
         assemble,
         bundlesForDebugIds,
+        listBundles,
+        bundleDetail,
+        deleteBundle,
         prune,
       })
     }),

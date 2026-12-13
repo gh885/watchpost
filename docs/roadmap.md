@@ -104,7 +104,7 @@ Sentry 页面职责参考 [Issues](https://docs.sentry.io/product/issues/)、[Is
 - 控制台覆盖组织 / 项目 / 账户三层设置，项目列表、新建项目、通用设置、Project Teams、Client Keys、个人令牌可用，其余入口是占位页；缺项目级保留期、key 详情、令牌编辑。
 - 清理覆盖正文、索引行与 inbox 去重记录，Issue 行与活动永久增长；缺已删 Issue 正文的即时回收与过期直链文案。
 - 接入覆盖用量记账、项目小时配额与 429、item 数量上限与 `client_report`；缺 store/minidump/security 端点、单 item 体积上限、附件与上下文字段，浏览器 SDK 待验证。
-- Source Maps 已完成上传协议、debug id 索引、帧还原与源码上下文，诊断码写进事件的 `raw.errors`；缺控制台的 Source Maps 页与 Issue 详情里的诊断提示，方案见 [Source Maps](source-maps.md)。
+- Source Maps 已完成上传协议、debug id 索引、帧还原、源码上下文与控制台页面（项目 Source Maps 列表与详情、Issue 详情的诊断提示）；剩余的是调试符号（原生/metro）与分片压缩的验证，见 [Source Maps](source-maps.md)。
 - 用量页覆盖区间与粒度、累计/分段、客户端丢弃、各结果 score card 与按项目表；配额只能命令行设置，缺 CSV 导出与按 key 限流。
 - 缺实时推送（SSE/WebSocket），worker 指标只定义未装配导出。
 

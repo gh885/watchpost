@@ -30,6 +30,8 @@ import { Route as SettingsProjectsProjectIdSectionRouteImport } from './routes/s
 import { Route as SettingsProjectsProjectIdAlertsRouteImport } from './routes/settings/projects/$projectId/alerts'
 import { Route as SettingsProjectsProjectIdKeysRouteImport } from './routes/settings/projects/$projectId/keys'
 import { Route as SettingsProjectsProjectIdTeamsRouteImport } from './routes/settings/projects/$projectId/teams'
+import { Route as SettingsProjectsProjectIdSourceMapsIndexRouteImport } from './routes/settings/projects/$projectId/source-maps.index'
+import { Route as SettingsProjectsProjectIdSourceMapsBundleIdRouteImport } from './routes/settings/projects/$projectId/source-maps.$bundleId'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -146,6 +148,18 @@ const SettingsProjectsProjectIdTeamsRoute =
     path: '/settings/projects/$projectId/teams',
     getParentRoute: () => rootRouteImport,
   } as any)
+const SettingsProjectsProjectIdSourceMapsIndexRoute =
+  SettingsProjectsProjectIdSourceMapsIndexRouteImport.update({
+    id: '/settings/projects/$projectId/source-maps/',
+    path: '/settings/projects/$projectId/source-maps/',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const SettingsProjectsProjectIdSourceMapsBundleIdRoute =
+  SettingsProjectsProjectIdSourceMapsBundleIdRouteImport.update({
+    id: '/settings/projects/$projectId/source-maps/$bundleId',
+    path: '/settings/projects/$projectId/source-maps/$bundleId',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -169,6 +183,8 @@ export interface FileRoutesByFullPath {
   '/settings/projects/$projectId/teams': typeof SettingsProjectsProjectIdTeamsRoute
   '/settings/organization/projects/': typeof SettingsOrganizationProjectsIndexRoute
   '/settings/projects/$projectId/': typeof SettingsProjectsProjectIdIndexRoute
+  '/settings/projects/$projectId/source-maps/$bundleId': typeof SettingsProjectsProjectIdSourceMapsBundleIdRoute
+  '/settings/projects/$projectId/source-maps/': typeof SettingsProjectsProjectIdSourceMapsIndexRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -192,6 +208,8 @@ export interface FileRoutesByTo {
   '/settings/projects/$projectId/teams': typeof SettingsProjectsProjectIdTeamsRoute
   '/settings/organization/projects': typeof SettingsOrganizationProjectsIndexRoute
   '/settings/projects/$projectId': typeof SettingsProjectsProjectIdIndexRoute
+  '/settings/projects/$projectId/source-maps/$bundleId': typeof SettingsProjectsProjectIdSourceMapsBundleIdRoute
+  '/settings/projects/$projectId/source-maps': typeof SettingsProjectsProjectIdSourceMapsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -216,6 +234,8 @@ export interface FileRoutesById {
   '/settings/projects/$projectId/teams': typeof SettingsProjectsProjectIdTeamsRoute
   '/settings/organization/projects/': typeof SettingsOrganizationProjectsIndexRoute
   '/settings/projects/$projectId/': typeof SettingsProjectsProjectIdIndexRoute
+  '/settings/projects/$projectId/source-maps/$bundleId': typeof SettingsProjectsProjectIdSourceMapsBundleIdRoute
+  '/settings/projects/$projectId/source-maps/': typeof SettingsProjectsProjectIdSourceMapsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -241,6 +261,8 @@ export interface FileRouteTypes {
     | '/settings/projects/$projectId/teams'
     | '/settings/organization/projects/'
     | '/settings/projects/$projectId/'
+    | '/settings/projects/$projectId/source-maps/$bundleId'
+    | '/settings/projects/$projectId/source-maps/'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -264,6 +286,8 @@ export interface FileRouteTypes {
     | '/settings/projects/$projectId/teams'
     | '/settings/organization/projects'
     | '/settings/projects/$projectId'
+    | '/settings/projects/$projectId/source-maps/$bundleId'
+    | '/settings/projects/$projectId/source-maps'
   id:
     | '__root__'
     | '/'
@@ -287,6 +311,8 @@ export interface FileRouteTypes {
     | '/settings/projects/$projectId/teams'
     | '/settings/organization/projects/'
     | '/settings/projects/$projectId/'
+    | '/settings/projects/$projectId/source-maps/$bundleId'
+    | '/settings/projects/$projectId/source-maps/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -311,6 +337,8 @@ export interface RootRouteChildren {
   SettingsProjectsProjectIdTeamsRoute: typeof SettingsProjectsProjectIdTeamsRoute
   SettingsOrganizationProjectsIndexRoute: typeof SettingsOrganizationProjectsIndexRoute
   SettingsProjectsProjectIdIndexRoute: typeof SettingsProjectsProjectIdIndexRoute
+  SettingsProjectsProjectIdSourceMapsBundleIdRoute: typeof SettingsProjectsProjectIdSourceMapsBundleIdRoute
+  SettingsProjectsProjectIdSourceMapsIndexRoute: typeof SettingsProjectsProjectIdSourceMapsIndexRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -462,6 +490,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof SettingsProjectsProjectIdTeamsRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/settings/projects/$projectId/source-maps/': {
+      id: '/settings/projects/$projectId/source-maps/'
+      path: '/settings/projects/$projectId/source-maps'
+      fullPath: '/settings/projects/$projectId/source-maps/'
+      preLoaderRoute: typeof SettingsProjectsProjectIdSourceMapsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/settings/projects/$projectId/source-maps/$bundleId': {
+      id: '/settings/projects/$projectId/source-maps/$bundleId'
+      path: '/settings/projects/$projectId/source-maps/$bundleId'
+      fullPath: '/settings/projects/$projectId/source-maps/$bundleId'
+      preLoaderRoute: typeof SettingsProjectsProjectIdSourceMapsBundleIdRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -488,6 +530,10 @@ const rootRouteChildren: RootRouteChildren = {
   SettingsOrganizationProjectsIndexRoute:
     SettingsOrganizationProjectsIndexRoute,
   SettingsProjectsProjectIdIndexRoute: SettingsProjectsProjectIdIndexRoute,
+  SettingsProjectsProjectIdSourceMapsBundleIdRoute:
+    SettingsProjectsProjectIdSourceMapsBundleIdRoute,
+  SettingsProjectsProjectIdSourceMapsIndexRoute:
+    SettingsProjectsProjectIdSourceMapsIndexRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

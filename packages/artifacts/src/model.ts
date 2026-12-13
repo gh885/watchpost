@@ -1,5 +1,5 @@
-import type { OrganizationIdSchema, ProjectIdSchema } from "@watchpost/projects/model"
-import { Schema } from "effect"
+import type { OrganizationIdSchema, ProjectId, ProjectIdSchema } from "@watchpost/projects/model"
+import { type Option, Schema } from "effect"
 
 export const ChecksumSchema = Schema.String.check(Schema.isPattern(/^[0-9a-f]{40}$/u))
 
@@ -108,4 +108,50 @@ export type PreparedBundle = {
 export type BundleProject = {
   readonly organizationId: typeof OrganizationIdSchema.Type
   readonly projectIds: readonly (typeof ProjectIdSchema.Type)[]
+}
+
+export const ARTIFACT_BUNDLE_PAGE_DEFAULT = 25
+
+export const ARTIFACT_BUNDLE_PAGE_MAX = 100
+
+export type BundleCursor = {
+  readonly timestamp: number
+  readonly id: string
+}
+
+export type BundleSummary = {
+  readonly bundleId: string
+  readonly release: string | null
+  readonly dist: string | null
+  readonly fileCount: number
+  readonly size: number
+  readonly hasDebugIds: boolean
+  readonly debugIds: readonly string[]
+  readonly dateUploaded: number
+  readonly expiresAt: number
+}
+
+export type BundleEntry = {
+  readonly path: string
+  readonly url: string
+  readonly type: SourceFileType
+  readonly debugId: DebugId | null
+  readonly size: number
+}
+
+export type BundleDetail = {
+  readonly summary: BundleSummary
+  readonly entries: readonly BundleEntry[]
+}
+
+export type ListBundlesRequest = {
+  readonly projectId: ProjectId
+  readonly query: Option.Option<string>
+  readonly cursor: Option.Option<BundleCursor>
+  readonly limit: number
+}
+
+export type ListedBundles = {
+  readonly bundles: readonly BundleSummary[]
+  readonly nextCursor: Option.Option<BundleCursor>
 }

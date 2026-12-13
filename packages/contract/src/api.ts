@@ -1,5 +1,6 @@
 import { HttpApi, HttpApiMiddleware } from "effect/http-api"
 import { alertsGroup } from "./groups/alerts.ts"
+import { artifactsGroup } from "./groups/artifacts.ts"
 import { configGroup } from "./groups/config.ts"
 import { eventsGroup } from "./groups/events.ts"
 import { healthGroup } from "./groups/health.ts"
@@ -17,4 +18,5 @@ export const api = HttpApi.make("api")
   .add(tokensGroup)
   .add(usageGroup)
   .add(alertsGroup)
+  .add(artifactsGroup)
   .middleware(HttpApiMiddleware.ProblemDetails)
