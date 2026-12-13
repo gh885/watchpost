@@ -3,33 +3,20 @@ import {
   type GetOrganizationUsageArgs,
   type GetUsageArgs,
 } from "@watchpost/contract"
-import { Identity, MembershipStore, orgRoles } from "@watchpost/identity"
+import { MembershipStore, orgRoles } from "@watchpost/identity"
 import { OutcomeStore } from "@watchpost/inbox"
-import {
-  DeniedError,
-  UnavailableError,
-  UnauthenticatedError,
-  type UsageGroupBy,
-} from "@watchpost/model"
+import { DeniedError, type UsageGroupBy } from "@watchpost/model"
 import { ProjectStore, type OrganizationId, type ProjectId } from "@watchpost/projects"
 import { DateTime, Effect, Option } from "effect"
-import { HttpServerRequest } from "effect/http"
 import { requireScope } from "../scopes.ts"
-import { handed } from "../handlers.ts"
+import { handed, storeFailure } from "../handlers.ts"
+import { sessionOf } from "../session.ts"
 
 const DEFAULT_RANGE_SECONDS = 86_400
 
 const BUCKET_SECONDS = 3600
 
 const GROUP_BY_DEFAULT: readonly UsageGroupBy[] = ["outcome"]
-
-const sessionOf = Effect.fn("api.usageSession")(function* () {
-  const request = yield* HttpServerRequest.HttpServerRequest
-  const identity = yield* Identity
-  const session = yield* identity.session(new Headers(request.headers))
-  if (Option.isNone(session)) return yield* new UnauthenticatedError()
-  return session.value
-})
 
 const readableProjects = Effect.fn("api.readableProjects")(function* (
   organizationId: OrganizationId,
@@ -64,16 +51,7 @@ export const getUsage = handed(
     const start = query.start ?? end - DEFAULT_RANGE_SECONDS
     const buckets = yield* outcomes
       .usage(projectId, { start, end, bucketSeconds: BUCKET_SECONDS })
-      .pipe(
-        Effect.catchTag("LeaseLostError", (failure) =>
-          Effect.fail(
-            new UnavailableError({
-              reason: "LeaseLost",
-              ...(failure.detail === undefined ? {} : { detail: failure.detail }),
-            }),
-          ),
-        ),
-      )
+      .pipe(storeFailure)
     const config = yield* projects.config(projectId)
     return { buckets, quota: Option.flatMap(config, (value) => value.eventQuotaPerHour) }
   }),
@@ -99,15 +77,6 @@ export const getOrganizationUsage = handed(
         intervalSeconds: query.intervalSeconds ?? BUCKET_SECONDS,
         groupBy: query.groupBy ?? GROUP_BY_DEFAULT,
       })
-      .pipe(
-        Effect.catchTag("LeaseLostError", (failure) =>
-          Effect.fail(
-            new UnavailableError({
-              reason: "LeaseLost",
-              ...(failure.detail === undefined ? {} : { detail: failure.detail }),
-            }),
-          ),
-        ),
-      )
+      .pipe(storeFailure)
   }),
 )

@@ -19,21 +19,14 @@ import {
 } from "@watchpost/contract"
 import { EventStore } from "@watchpost/eventstore"
 import { type IssueTagSort, IssueStore, type IssueError } from "@watchpost/issues"
-import { UnavailableError } from "@watchpost/model"
 import { Database, type Db } from "@watchpost/postgres"
 import { Effect, Option } from "effect"
 import { PageSize } from "../pagination.ts"
 import { requireScope } from "../scopes.ts"
-import { handed } from "../handlers.ts"
+import { handed, storeFailure } from "../handlers.ts"
 
 const storeTransaction = <A>(effect: Effect.Effect<A, IssueError, Db>) =>
-  Effect.flatMap(Database, (database) =>
-    database
-      .transaction(effect)
-      .pipe(
-        Effect.catchTag("SqlError", (error) => new UnavailableError({ reason: error.reason._tag })),
-      ),
-  )
+  Effect.flatMap(Database, (database) => database.transaction(effect).pipe(storeFailure))
 
 export const listIssues = handed(
   Effect.fn("api.listIssues")(function* ({ query }: ListIssuesArgs) {
@@ -185,7 +178,7 @@ export const setIssuesStatus = handed(
     yield* Effect.forEach(
       ids,
       (issueId) => store.setStatus(projectId, issueId, payload.status, actorId),
-      { concurrency: 1 },
+      { concurrency: 1, discard: true },
     ).pipe(storeTransaction)
     return { updated: ids.length }
   }),
@@ -201,9 +194,7 @@ export const setIssuesPriority = handed(
     yield* Effect.forEach(
       ids,
       (issueId) => store.setPriority(projectId, issueId, payload.priority, actorId),
-      {
-        concurrency: 1,
-      },
+      { concurrency: 1, discard: true },
     ).pipe(storeTransaction)
     return { updated: ids.length }
   }),

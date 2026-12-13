@@ -10,8 +10,8 @@ import {
   type UpdateProjectArgs,
   type UpdateProjectKeyArgs,
 } from "@watchpost/contract"
-import { Identity, MembershipStore, orgRoles, type OrgRole } from "@watchpost/identity"
-import { DeniedError, InvalidError, NotFoundError, UnauthenticatedError } from "@watchpost/model"
+import { MembershipStore, orgRoles, type OrgRole } from "@watchpost/identity"
+import { DeniedError, InvalidError, NotFoundError } from "@watchpost/model"
 import {
   type OrganizationId,
   ProjectKeyStore,
@@ -20,7 +20,7 @@ import {
   type TeamId,
 } from "@watchpost/projects"
 import { Effect, Option } from "effect"
-import { HttpServerRequest } from "effect/http"
+import { requireRole } from "../session.ts"
 import { requireScope } from "../scopes.ts"
 import { handed } from "../handlers.ts"
 
@@ -28,24 +28,6 @@ const projectView = (
   project: ProjectSummary,
   permissions: { readonly canWrite: boolean; readonly canAdmin: boolean },
 ) => ({ ...project, ...permissions })
-
-const headersOf = (request: HttpServerRequest.HttpServerRequest) => new Headers(request.headers)
-
-const requireSession = Effect.fn("api.requireSession")(function* () {
-  const request = yield* HttpServerRequest.HttpServerRequest
-  const identity = yield* Identity
-  const session = yield* identity.session(headersOf(request))
-  if (Option.isNone(session)) return yield* new UnauthenticatedError()
-  return session.value
-})
-
-const requireRole = Effect.fn("api.requireRole")(function* (organizationId: OrganizationId) {
-  const session = yield* requireSession()
-  const memberships = yield* MembershipStore
-  const role = yield* memberships.role(organizationId, session.userId)
-  if (Option.isNone(role)) return yield* new DeniedError()
-  return role.value
-})
 
 const permits = (role: OrgRole, permission: "create" | "read" | "update" | "delete") => {
   if (role === "billing") return false
@@ -64,27 +46,22 @@ const knownTeams = Effect.fn("api.knownTeams")(function* (
 
 export const listProjects = handed(
   Effect.fn("api.listProjects")(function* ({ query }: ListProjectsArgs) {
-    const request = yield* HttpServerRequest.HttpServerRequest
-    const identity = yield* Identity
     const memberships = yield* MembershipStore
     const store = yield* ProjectStore
-    const session = yield* identity.session(headersOf(request))
-    if (Option.isNone(session)) return yield* new UnauthenticatedError()
-    const role = yield* memberships.role(query.organizationId, session.value.userId)
-    if (Option.isNone(role)) return yield* new DeniedError()
-    if (role.value === "billing") return { projects: [] }
-    const permissions = orgRoles[role.value].statements.issue
+    const { role, userId } = yield* requireRole(query.organizationId)
+    if (role === "billing") return { projects: [] }
+    const permissions = orgRoles[role].statements.issue
     if (!permissions.includes("read")) return { projects: [] }
     const projects = yield* store.list(query.organizationId)
-    const canReadAll = role.value === "owner" || role.value === "manager"
+    const canReadAll = role === "owner" || role === "manager"
     const memberTeams = canReadAll
       ? undefined
-      : yield* memberships.teams(session.value.userId, [
+      : yield* memberships.teams(userId, [
           ...new Set(projects.flatMap((project) => project.teamIds)),
         ])
     const permissionsOf = {
       canWrite: permissions.includes("write"),
-      canAdmin: permits(role.value, "update"),
+      canAdmin: permits(role, "update"),
     }
     return {
       projects: projects
@@ -99,7 +76,7 @@ export const listProjects = handed(
 
 export const createProject = handed(
   Effect.fn("api.createProject")(function* ({ payload }: CreateProjectArgs) {
-    const role = yield* requireRole(payload.organizationId)
+    const { role } = yield* requireRole(payload.organizationId)
     if (!permits(role, "create")) return yield* new DeniedError()
     if (!(yield* knownTeams(payload.organizationId, payload.teamIds))) {
       return yield* new DeniedError({ detail: "team 不属于该组织" })

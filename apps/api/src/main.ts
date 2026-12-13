@@ -53,7 +53,7 @@ const program = Effect.gen(function* () {
         socialProviders: config.authSocialProviders,
         trustedOrigins: config.authTrustedOrigins,
         notifyPasswordReset: ({ email, url }) => {
-          Effect.runSyncWith(context)(Effect.logInfo("password reset link", { email, url }))
+          Effect.runForkWith(context)(Effect.logInfo("password reset link", { email, url }))
         },
       }),
     ),

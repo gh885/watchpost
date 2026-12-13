@@ -16,11 +16,10 @@ import {
   type AuthScope,
   type OrgRole,
 } from "@watchpost/identity"
-import { ProjectStore, type ProjectDescriptor } from "@watchpost/projects"
+import { type ProjectId, ProjectStore, type ProjectDescriptor } from "@watchpost/projects"
 import { Effect, Layer, Option, Schema } from "effect"
 import { HttpRouter, HttpServerRequest } from "effect/http"
-
-const BEARER = /^Bearer (.+)$/iu
+import { bearerOf } from "./session.ts"
 
 const roleScopes = (role: OrgRole): readonly AuthScope[] => {
   if (role === "billing") return []
@@ -37,8 +36,18 @@ const roleScopes = (role: OrgRole): readonly AuthScope[] => {
   ]
 }
 
-const bearerToken = (headers: Record<string, string>): string | undefined =>
-  BEARER.exec(headers.authorization ?? "")?.[1]
+const authorized = <A, E, R>(
+  httpEffect: Effect.Effect<A, E, R>,
+  projectId: ProjectId,
+  actor: string,
+  scopes: readonly AuthScope[],
+) =>
+  httpEffect.pipe(
+    Effect.annotateSpans({ projectId, actor, scopes: scopes.join(",") }),
+    Effect.provideService(CurrentProject, projectId),
+    Effect.provideService(CurrentActor, actor),
+    Effect.provideService(CurrentScopes, scopes),
+  )
 
 export const authorization = Layer.effect(
   Authorization,
@@ -75,7 +84,7 @@ export const authorization = Layer.effect(
           Effect.mapError(() => new Forbidden({ detail: "项目访问被拒绝" })),
         )
         const project = yield* projects.get(projectId).pipe(Effect.mapError(toProblem))
-        const token = bearerToken(request.headers)
+        const token = Option.getOrUndefined(bearerOf(request.headers))
 
         if (token !== undefined) {
           const access = yield* tokens.authorize(token).pipe(Effect.mapError(toProblem))
@@ -96,23 +105,15 @@ export const authorization = Layer.effect(
             access.subject.kind === "user"
               ? `user:${access.subject.userId}`
               : `token:${access.tokenId}`
-          return yield* httpEffect.pipe(
-            Effect.provideService(CurrentProject, projectId),
-            Effect.provideService(CurrentActor, actor),
-            Effect.provideService(CurrentScopes, scopes),
-          )
+          return yield* authorized(httpEffect, projectId, actor, scopes)
         }
 
         const session = yield* identity
-          .session(new globalThis.Headers(request.headers as Record<string, string>))
+          .session(new Headers(request.headers as Record<string, string>))
           .pipe(Effect.mapError(toProblem))
         if (Option.isNone(session)) return yield* new Unauthenticated({ detail: "缺少访问凭据" })
         const scopes = yield* requireTeamAccess(session.value.userId, project)
-        return yield* httpEffect.pipe(
-          Effect.provideService(CurrentProject, projectId),
-          Effect.provideService(CurrentActor, `user:${session.value.userId}`),
-          Effect.provideService(CurrentScopes, scopes),
-        )
+        return yield* authorized(httpEffect, projectId, `user:${session.value.userId}`, scopes)
       }),
     )
   }),

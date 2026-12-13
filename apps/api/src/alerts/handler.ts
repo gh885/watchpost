@@ -9,27 +9,15 @@ import {
   type UpdateAlertRuleArgs,
   type AlertRuleView,
 } from "@watchpost/contract"
-import { AlertStore, NotificationOutbox, type AlertError, type AlertRule } from "@watchpost/alerts"
-import { NotFoundError, UnavailableError } from "@watchpost/model"
+import { AlertStore, NotificationOutbox, type AlertRule } from "@watchpost/alerts"
+import { NotFoundError } from "@watchpost/model"
 import { Effect, Option } from "effect"
-import { handed } from "../handlers.ts"
+import { handed, storeFailure } from "../handlers.ts"
 import { requireScope } from "../scopes.ts"
 
 const RECENT_HITS_LIMIT = 20
 
 const RECENT_DELIVERIES_LIMIT = 20
-
-const storeFailure = <A, R>(effect: Effect.Effect<A, AlertError, R>) =>
-  effect.pipe(
-    Effect.catchTag("LeaseLostError", (failure) =>
-      Effect.fail(
-        new UnavailableError({
-          reason: "LeaseLost",
-          ...(failure.detail === undefined ? {} : { detail: failure.detail }),
-        }),
-      ),
-    ),
-  )
 
 const toView = (
   rule: AlertRule,
