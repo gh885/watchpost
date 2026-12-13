@@ -12,8 +12,8 @@ import {
 import { AlertStore, NotificationOutbox, type AlertRule } from "@watchpost/alerts"
 import { NotFoundError } from "@watchpost/model"
 import { Effect, Option } from "effect"
-import { handed, storeFailure } from "../handlers.ts"
-import { requireScope } from "../scopes.ts"
+import { handed, storeFailure } from "../http/problem.ts"
+import { requireScope } from "../auth/scopes.ts"
 
 const RECENT_HITS_LIMIT = 20
 

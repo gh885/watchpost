@@ -8,9 +8,9 @@ import { OutcomeStore } from "@watchpost/inbox"
 import { DeniedError, type UsageGroupBy } from "@watchpost/model"
 import { ProjectStore, type OrganizationId, type ProjectId } from "@watchpost/projects"
 import { DateTime, Effect, Option } from "effect"
-import { requireScope } from "../scopes.ts"
-import { handed, storeFailure } from "../handlers.ts"
-import { sessionOf } from "../session.ts"
+import { requireScope } from "../auth/scopes.ts"
+import { handed, storeFailure } from "../http/problem.ts"
+import { sessionOf } from "../auth/session.ts"
 
 const DEFAULT_RANGE_SECONDS = 86_400
 

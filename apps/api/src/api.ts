@@ -10,7 +10,7 @@ import {
   retryAlertDelivery,
   updateAlertRule,
 } from "./alerts/handler.ts"
-import { getConfig } from "./auth-providers.ts"
+import { getConfig } from "./config/handler.ts"
 import { getEvent, getRawEvent, listEvents } from "./events/handler.ts"
 import {
   createSavedView,

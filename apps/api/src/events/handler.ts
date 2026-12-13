@@ -1,9 +1,9 @@
 import { CurrentProject, type GetEventArgs, type ListEventsArgs } from "@watchpost/contract"
 import { EventStore } from "@watchpost/eventstore"
 import { Effect, Option } from "effect"
-import { PageSize } from "../pagination.ts"
-import { requireScope } from "../scopes.ts"
-import { handed } from "../handlers.ts"
+import { PageSize } from "../http/pagination.ts"
+import { requireScope } from "../auth/scopes.ts"
+import { handed } from "../http/problem.ts"
 
 export const listEvents = handed(
   Effect.fn("api.listEvents")(function* ({ query }: ListEventsArgs) {

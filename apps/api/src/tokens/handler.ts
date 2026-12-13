@@ -3,8 +3,8 @@ import { MembershipStore, UserTokenStore } from "@watchpost/identity"
 import { DeniedError } from "@watchpost/model"
 import { ProjectStore } from "@watchpost/projects"
 import { Effect, Option } from "effect"
-import { requireSessionOnly } from "../session.ts"
-import { handed } from "../handlers.ts"
+import { requireSessionOnly } from "../auth/session.ts"
+import { handed } from "../http/problem.ts"
 
 const assertProjects = Effect.fn("api.assertTokenProjects")(function* (
   userId: string,

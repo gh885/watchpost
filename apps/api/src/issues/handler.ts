@@ -21,9 +21,9 @@ import { EventStore } from "@watchpost/eventstore"
 import { type IssueTagSort, IssueStore, type IssueError } from "@watchpost/issues"
 import { Database, type Db } from "@watchpost/postgres"
 import { Effect, Option } from "effect"
-import { PageSize } from "../pagination.ts"
-import { requireScope } from "../scopes.ts"
-import { handed, storeFailure } from "../handlers.ts"
+import { PageSize } from "../http/pagination.ts"
+import { requireScope } from "../auth/scopes.ts"
+import { handed, storeFailure } from "../http/problem.ts"
 
 const storeTransaction = <A>(effect: Effect.Effect<A, IssueError, Db>) =>
   Effect.flatMap(Database, (database) => database.transaction(effect).pipe(storeFailure))

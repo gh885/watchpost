@@ -20,9 +20,9 @@ import {
   type TeamId,
 } from "@watchpost/projects"
 import { Effect, Option } from "effect"
-import { requireRole } from "../session.ts"
-import { requireScope } from "../scopes.ts"
-import { handed } from "../handlers.ts"
+import { requireRole } from "../auth/session.ts"
+import { requireScope } from "../auth/scopes.ts"
+import { handed } from "../http/problem.ts"
 
 const projectView = (
   project: ProjectSummary,
