@@ -1,5 +1,3 @@
 # worker
 
-失败状态写入失败时保留租约供下一轮恢复，不回滚已完成的业务写入；消费循环自身的缺陷不停止后续轮询。这两条是可用性底线，改重试逻辑时不要把失败改成「直接丢弃」。
-
-Effect 指标 `ingest.processing.outcomes` 记录处理结果，导出需部署时装配。
+`vp run dev:worker` 启动，与 relay 共享 `.env`。消费三条队列（ingest、事实流、通知投递），部署需装配 Effect 指标导出。
