@@ -1,6 +1,6 @@
 import { InvalidError, NotFoundError, UnavailableError, withCause } from "@watchpost/model"
 import { type ProjectId, type Slug } from "@watchpost/projects/model"
-import { Database, Db } from "@watchpost/postgres"
+import { Database, Db, toUnavailable } from "@watchpost/postgres"
 import { projects } from "@watchpost/projects/postgres/schema"
 import { eq, inArray } from "drizzle-orm"
 import { DateTime, Effect, Option } from "effect"
@@ -42,10 +42,10 @@ const isProvisionTokenError = (cause: unknown): cause is ProvisionTokenError =>
   cause instanceof NotFoundError ||
   cause instanceof UnavailableError
 
-const unavailable = (cause: unknown) =>
-  isProvisionTokenError(cause) ? cause : withCause(new UnavailableError(), cause)
+const toProvisionTokenError = (cause: unknown) =>
+  isProvisionTokenError(cause) ? cause : toUnavailable(cause)
 
-const invalid = (reason: string) => withCause(new InvalidError(), new Error(reason))
+const invalid = (reason: string) => new InvalidError({ reason })
 
 const resolveSubject = Effect.fn("identity.resolveTokenSubject")(function* (
   input: ProvisionTokenInput,
@@ -61,7 +61,7 @@ const resolveSubject = Effect.fn("identity.resolveTokenSubject")(function* (
       .from(organizations)
       .where(eq(organizations.slug, slug))
       .limit(1)
-      .pipe(Effect.mapError(unavailable))
+      .pipe(Effect.mapError(toProvisionTokenError))
     const row = rows[0]
     if (row === undefined) return yield* invalid(`组织不存在: ${slug}`)
     const denied = input.scopes.filter(
@@ -79,7 +79,7 @@ const resolveSubject = Effect.fn("identity.resolveTokenSubject")(function* (
       .from(users)
       .where(eq(users.email, address))
       .limit(1)
-      .pipe(Effect.mapError(unavailable))
+      .pipe(Effect.mapError(toProvisionTokenError))
     const row = rows[0]
     if (row === undefined) return yield* invalid(`用户不存在: ${address}`)
     return { userId: row.id, organizationId: null }
@@ -157,7 +157,7 @@ export const provisionToken = Effect.fn("identity.provisionToken")(function* (
         return id
       }),
     )
-    .pipe(Effect.mapError(unavailable))
+    .pipe(Effect.mapError(toProvisionTokenError))
 
   return { tokenId, scopes: input.scopes, token }
 })

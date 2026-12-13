@@ -1,8 +1,6 @@
-import { type ClientFailure, PROBLEM_BASE_URL } from "@watchpost/model"
+import { PROBLEM_BASE_URL } from "@watchpost/model"
 import { Schema } from "effect"
 import { HttpApiError } from "effect/http-api"
-
-export type Problem = ClientFailure
 
 const problemType = (slug: string) => `${PROBLEM_BASE_URL}/${slug}`
 

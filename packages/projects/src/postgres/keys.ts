@@ -1,5 +1,5 @@
-import { CorruptError, InvalidError, UnavailableError, withCause } from "@watchpost/model"
-import { Db, epochSeconds } from "@watchpost/postgres"
+import { CorruptError, InvalidError } from "@watchpost/model"
+import { Db, epochSeconds, toCorrupt, toUnavailable } from "@watchpost/postgres"
 import { and, desc, eq } from "drizzle-orm"
 import { Effect, Layer, Option, Schema } from "effect"
 import { SecureRandom } from "effect/crypto"
@@ -13,9 +13,7 @@ import {
 import { type ProjectId, ProjectIdSchema } from "../model.ts"
 import { projectKeys } from "./schema.ts"
 
-const unavailable = (cause: unknown) => withCause(new UnavailableError(), cause)
-const corrupt = (cause: unknown) => withCause(new CorruptError(), cause)
-const invalid = (reason: string) => withCause(new InvalidError(), new Error(reason))
+const invalid = (reason: string) => new InvalidError({ reason })
 
 const keyRow = Schema.Struct({
   publicKey: Schema.String,
@@ -59,8 +57,8 @@ export const keys = (options: { readonly ingestUrl: string }) =>
           .from(projectKeys)
           .where(and(eq(projectKeys.projectId, projectId), eq(projectKeys.publicKey, publicKey)))
           .limit(1)
-          .pipe(Effect.mapError(unavailable))
-        const decoded = yield* decodeKeys(rows).pipe(Effect.mapError(corrupt))
+          .pipe(Effect.mapError(toUnavailable))
+        const decoded = yield* decodeKeys(rows).pipe(Effect.mapError(toCorrupt))
         const key = decoded[0]
         return key === undefined ? Option.none<ProjectKey>() : Option.some(toKey(key))
       })
@@ -72,8 +70,8 @@ export const keys = (options: { readonly ingestUrl: string }) =>
             .from(projectKeys)
             .where(eq(projectKeys.projectId, projectId))
             .orderBy(desc(projectKeys.createdAt), desc(projectKeys.publicKey))
-            .pipe(Effect.mapError(unavailable))
-          const decoded = yield* decodeKeys(rows).pipe(Effect.mapError(corrupt))
+            .pipe(Effect.mapError(toUnavailable))
+          const decoded = yield* decodeKeys(rows).pipe(Effect.mapError(toCorrupt))
           return decoded.map(toKey)
         }),
         create: Effect.fn("ProjectKeyStore.create")(function* (input: CreateKeyInput) {
@@ -87,10 +85,11 @@ export const keys = (options: { readonly ingestUrl: string }) =>
             })
             .onConflictDoNothing()
             .returning({ publicKey: projectKeys.publicKey })
-            .pipe(Effect.mapError(unavailable))
+            .pipe(Effect.mapError(toUnavailable))
           if (rows.length === 0) return yield* invalid("采集 key 生成冲突")
           const created = yield* read(input.projectId, publicKey)
-          if (Option.isNone(created)) return yield* corrupt("读取新建的 key 失败")
+          if (Option.isNone(created))
+            return yield* new CorruptError({ reason: "读取新建的 key 失败" })
           return created.value
         }),
         update: Effect.fn("ProjectKeyStore.update")(function* (
@@ -107,10 +106,11 @@ export const keys = (options: { readonly ingestUrl: string }) =>
             .set(patch)
             .where(and(eq(projectKeys.projectId, projectId), eq(projectKeys.publicKey, publicKey)))
             .returning({ publicKey: projectKeys.publicKey })
-            .pipe(Effect.mapError(unavailable))
+            .pipe(Effect.mapError(toUnavailable))
           if (rows.length === 0) return Option.none()
           const updated = yield* read(projectId, publicKey)
-          if (Option.isNone(updated)) return yield* corrupt("读取更新后的 key 失败")
+          if (Option.isNone(updated))
+            return yield* new CorruptError({ reason: "读取更新后的 key 失败" })
           return updated
         }),
         remove: Effect.fn("ProjectKeyStore.remove")(function* (projectId, publicKey) {
@@ -118,7 +118,7 @@ export const keys = (options: { readonly ingestUrl: string }) =>
             .delete(projectKeys)
             .where(and(eq(projectKeys.projectId, projectId), eq(projectKeys.publicKey, publicKey)))
             .returning({ publicKey: projectKeys.publicKey })
-            .pipe(Effect.mapError(unavailable))
+            .pipe(Effect.mapError(toUnavailable))
           return rows.length > 0
         }),
       })

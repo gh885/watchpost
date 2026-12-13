@@ -1,5 +1,13 @@
-import { CorruptError, UnavailableError, withCause } from "@watchpost/model"
-import { epochOf, epochSeconds, toDate, Db, type Queryable } from "@watchpost/postgres"
+import { UnavailableError } from "@watchpost/model"
+import {
+  Db,
+  epochOf,
+  epochSeconds,
+  toCorrupt,
+  toDate,
+  toUnavailable,
+  type Queryable,
+} from "@watchpost/postgres"
 import { EventIdSchema } from "@watchpost/events/interfaces"
 import { IssueIdSchema } from "@watchpost/issues/model"
 import { ProjectIdSchema } from "@watchpost/projects/model"
@@ -23,10 +31,6 @@ import {
 } from "../model.ts"
 import { enqueue } from "./outbox.ts"
 import { alertHits, alertRuleStates, alertRules } from "./schema.ts"
-
-const toUnavailable = (cause: unknown) => withCause(new UnavailableError(), cause)
-
-const toCorrupt = (cause: unknown) => withCause(new CorruptError(), cause)
 
 const ruleColumns = createSelectSchema(alertRules, { createdAt: () => epochSeconds })
 
@@ -243,7 +247,7 @@ export const createRule = Effect.fn("alerts.createRule")(function* (
     .returning()
     .pipe(Effect.mapError(toUnavailable))
   const row = rows[0]
-  if (row === undefined) return yield* toUnavailable("规则写入没有返回行")
+  if (row === undefined) return yield* new UnavailableError({ reason: "规则写入没有返回行" })
   return yield* decodeRule(row).pipe(Effect.mapError(toCorrupt))
 })
 

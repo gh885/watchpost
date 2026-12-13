@@ -40,12 +40,9 @@ const reasonDetailFields = {
   reason: Schema.optionalKey(Schema.String),
 }
 
-export const withCause = <A extends object>(failure: A, cause: unknown): A =>
-  Object.assign(failure, { cause })
-
 export class UnauthenticatedError extends HttpApiError.Problem<UnauthenticatedError>()(
   "UnauthenticatedError",
-  { type: problemType("unauthenticated"), status: 401, title: "缺少或无效的访问凭据" },
+  { type: problemType("unauthenticated"), status: 401, title: "Unauthenticated" },
   detailField,
 ) {
   readonly code = "Unauthenticated" as const
@@ -53,7 +50,7 @@ export class UnauthenticatedError extends HttpApiError.Problem<UnauthenticatedEr
 
 export class DeniedError extends HttpApiError.Problem<DeniedError>()(
   "DeniedError",
-  { type: problemType("forbidden"), status: 403, title: "访问被拒绝" },
+  { type: problemType("forbidden"), status: 403, title: "Forbidden" },
   detailField,
 ) {
   readonly code = "Denied" as const
@@ -61,7 +58,7 @@ export class DeniedError extends HttpApiError.Problem<DeniedError>()(
 
 export class NotFoundError extends HttpApiError.Problem<NotFoundError>()(
   "NotFoundError",
-  { type: problemType("not-found"), status: 404, title: "资源不存在" },
+  { type: problemType("not-found"), status: 404, title: "Not Found" },
   detailField,
 ) {
   readonly code = "NotFound" as const
@@ -69,7 +66,7 @@ export class NotFoundError extends HttpApiError.Problem<NotFoundError>()(
 
 export class TooLargeError extends HttpApiError.Problem<TooLargeError>()(
   "TooLargeError",
-  { type: problemType("request-too-large"), status: 413, title: "请求体超过上限" },
+  { type: problemType("request-too-large"), status: 413, title: "Request Too Large" },
   detailField,
 ) {
   readonly code = "TooLarge" as const
@@ -77,7 +74,7 @@ export class TooLargeError extends HttpApiError.Problem<TooLargeError>()(
 
 export class InvalidError extends HttpApiError.Problem<InvalidError>()(
   "InvalidError",
-  { type: problemType("invalid-request"), status: 400, title: "请求不合法" },
+  { type: problemType("invalid-request"), status: 400, title: "Invalid Request" },
   reasonDetailFields,
 ) {
   readonly code = "Invalid" as const
@@ -85,7 +82,7 @@ export class InvalidError extends HttpApiError.Problem<InvalidError>()(
 
 export class CorruptError extends HttpApiError.Problem<CorruptError>()(
   "CorruptError",
-  { type: problemType("corrupt-data"), status: 500, title: "存储的数据无法解码" },
+  { type: problemType("corrupt-data"), status: 500, title: "Corrupt Data" },
   reasonDetailFields,
 ) {
   readonly code = "Corrupt" as const
@@ -93,7 +90,7 @@ export class CorruptError extends HttpApiError.Problem<CorruptError>()(
 
 export class UnavailableError extends HttpApiError.Problem<UnavailableError>()(
   "UnavailableError",
-  { type: problemType("service-unavailable"), status: 503, title: "依赖服务暂时不可用" },
+  { type: problemType("service-unavailable"), status: 503, title: "Service Unavailable" },
   reasonDetailFields,
 ) {
   readonly code = "Unavailable" as const
@@ -101,7 +98,7 @@ export class UnavailableError extends HttpApiError.Problem<UnavailableError>()(
 
 export class TimeoutError extends HttpApiError.Problem<TimeoutError>()(
   "TimeoutError",
-  { type: problemType("gateway-timeout"), status: 504, title: "操作超时" },
+  { type: problemType("gateway-timeout"), status: 504, title: "Gateway Timeout" },
   reasonDetailFields,
 ) {
   readonly code = "TimeoutError" as const
@@ -109,7 +106,7 @@ export class TimeoutError extends HttpApiError.Problem<TimeoutError>()(
 
 export class DefectError extends HttpApiError.Problem<DefectError>()(
   "DefectError",
-  { type: problemType("internal-error"), status: 500, title: "处理过程中发生内部错误" },
+  { type: problemType("internal-error"), status: 500, title: "Internal Error" },
   reasonDetailFields,
 ) {
   readonly code = "Defect" as const
@@ -160,12 +157,18 @@ export type ClientFailureCode = (typeof CLIENT_FAILURE_CODES)[number]
 
 export type ClientFailure = Extract<Failure, { readonly code: ClientFailureCode }>
 
+export const withCause = <A extends Failure>(failure: A, cause: unknown): A =>
+  Object.assign(failure, { cause })
+
 export const asClientFailure = (failure: Failure): ClientFailure =>
   failure.code === "LeaseLost" || failure.code === "SqlError"
-    ? new UnavailableError({
-        ...(failure.detail === undefined ? {} : { detail: failure.detail }),
-        reason: failure.code,
-      })
+    ? withCause(
+        new UnavailableError({
+          ...(failure.detail === undefined ? {} : { detail: failure.detail }),
+          reason: failure.code,
+        }),
+        failure,
+      )
     : failure
 
 export const FailureSchema = Schema.Struct({

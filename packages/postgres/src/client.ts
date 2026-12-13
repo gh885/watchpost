@@ -1,7 +1,8 @@
-import { UnavailableError, withCause } from "@watchpost/model"
+import { type UnavailableError } from "@watchpost/model"
 import { DrizzlePostgresClient } from "drizzle-orm/postgres/client/effect/node"
 import * as PostgresDrizzle from "drizzle-orm/postgres/effect"
 import { Context, Effect, Layer, type Redacted } from "effect"
+import { toUnavailable } from "./failure.ts"
 
 export type Connection = Effect.Success<ReturnType<typeof PostgresDrizzle.makeWithDefaults>>
 
@@ -31,7 +32,7 @@ export const live = (options: { readonly url: Redacted.Redacted }) =>
         transaction: (body) =>
           connection
             .transaction((tx) => Effect.provideService(body, Db, tx))
-            .pipe(Effect.catchTag("SqlError", (error) => withCause(new UnavailableError(), error))),
+            .pipe(Effect.catchTag("SqlError", toUnavailable)),
       })
       return Context.add(Context.make(Db, connection), Database, database)
     }),

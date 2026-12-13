@@ -1,4 +1,4 @@
-import { asClientFailure, type ClientFailure, type Failure, InvalidError } from "@watchpost/model"
+import { asClientFailure, InvalidError } from "@watchpost/model"
 import { RateLimited } from "@watchpost/contract"
 import { IngestQueue, OutcomeStore } from "@watchpost/inbox"
 import { ProjectStore } from "@watchpost/projects"
@@ -9,8 +9,6 @@ import { readSentryAuth } from "./auth.ts"
 import { readEnvelopeBody } from "./body.ts"
 import { readClientReports } from "./client-report.ts"
 import { readEvent } from "./payload.ts"
-
-const problemOf = (failure: Failure): ClientFailure => asClientFailure(failure)
 
 const QUOTA_WINDOW_SECONDS = 3600
 
@@ -30,7 +28,7 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
   const projects = yield* ProjectStore
   const config = yield* projects
     .authorize(params.projectId, auth.sentry_key)
-    .pipe(Effect.mapError(problemOf))
+    .pipe(Effect.mapError(asClientFailure))
   const outcomes = yield* OutcomeStore
 
   const envelope = yield* readEnvelopeBody(request)
@@ -51,7 +49,9 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
 
   const reports = readClientReports(envelope)
   if (reports.length > 0)
-    yield* outcomes.record(params.projectId, receivedAt, reports).pipe(Effect.mapError(problemOf))
+    yield* outcomes
+      .record(params.projectId, receivedAt, reports)
+      .pipe(Effect.mapError(asClientFailure))
 
   const hasEvent = envelope.items.some((item) => item.header.type === "event")
   const quota = Option.getOrNull(config.eventQuotaPerHour)
@@ -59,7 +59,7 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
     const windowStart = Math.floor(receivedAt / QUOTA_WINDOW_SECONDS) * QUOTA_WINDOW_SECONDS
     const accepted = yield* outcomes
       .acceptedCount(params.projectId, windowStart, windowStart + QUOTA_WINDOW_SECONDS)
-      .pipe(Effect.mapError(problemOf))
+      .pipe(Effect.mapError(asClientFailure))
     if (accepted >= quota) {
       const retryAfter = Math.ceil(windowStart + QUOTA_WINDOW_SECONDS - receivedAt)
       yield* outcomes
@@ -72,7 +72,7 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
             quantity: 1,
           },
         ])
-        .pipe(Effect.mapError(problemOf))
+        .pipe(Effect.mapError(asClientFailure))
       const problem = new RateLimited({
         detail: "项目用量超出配额",
         limit: quota,
@@ -117,7 +117,7 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
         }),
         configRevision: config.revision,
       })
-      .pipe(Effect.mapError(problemOf))
+      .pipe(Effect.mapError(asClientFailure))
     yield* outcomes
       .record(params.projectId, receivedAt, [
         {
@@ -128,7 +128,7 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
           quantity: 1,
         },
       ])
-      .pipe(Effect.mapError(problemOf))
+      .pipe(Effect.mapError(asClientFailure))
   }
 
   return {

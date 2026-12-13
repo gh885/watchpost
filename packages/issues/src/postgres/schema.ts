@@ -1,4 +1,3 @@
-import { CorruptError, withCause } from "@watchpost/model"
 import {
   EVENT_TYPE_VALUES,
   LEVEL_VALUES,
@@ -7,7 +6,7 @@ import {
   type Location,
 } from "@watchpost/events/interfaces"
 
-import { epochSeconds } from "@watchpost/postgres"
+import { epochSeconds, toCorrupt } from "@watchpost/postgres"
 import { sql } from "drizzle-orm"
 import {
   createInsertSchema,
@@ -250,14 +249,12 @@ const issueUpdate = createUpdateSchema(issues, {
   assigneeId: () => Schema.OptionFromNullOr(Schema.String),
 })
 
-const corrupt = (cause: unknown) => withCause(new CorruptError(), cause)
-
 export const encodeIssueInsert = Schema.encodeEffect(issueInsert)
 
 export const encodeIssueUpdate = Schema.encodeEffect(issueUpdate)
 
 export const decodeIssue = (row: unknown): Effect.Effect<Issue, IssueError> =>
-  Schema.decodeUnknownEffect(issueCodec)(row).pipe(Effect.mapError(corrupt))
+  Schema.decodeUnknownEffect(issueCodec)(row).pipe(Effect.mapError(toCorrupt))
 
 const savedIssueViewColumns = createSelectSchema(savedIssueViews, {
   range: () => IssueRangeSchema,
@@ -338,7 +335,7 @@ export const encodeSavedIssueViewUpdate = Schema.encodeEffect(
 )
 
 export const decodeSavedIssueView = (row: unknown) =>
-  Schema.decodeUnknownEffect(savedIssueViewCodec)(row).pipe(Effect.mapError(corrupt))
+  Schema.decodeUnknownEffect(savedIssueViewCodec)(row).pipe(Effect.mapError(toCorrupt))
 
 const issueActivityColumns = createSelectSchema(issueActivities, {
   createdAt: () => epochSeconds,
@@ -374,9 +371,9 @@ const statusActivityCodec = statusActivityColumns.pipe(
 )
 
 export const decodeStatusActivity = (row: unknown) =>
-  Schema.decodeUnknownEffect(statusActivityCodec)(row).pipe(Effect.mapError(corrupt))
+  Schema.decodeUnknownEffect(statusActivityCodec)(row).pipe(Effect.mapError(toCorrupt))
 
 const groupHashColumns = createSelectSchema(groupHashes)
 
 export const decodeGroupHash = (row: unknown) =>
-  Schema.decodeUnknownEffect(groupHashColumns)(row).pipe(Effect.mapError(corrupt))
+  Schema.decodeUnknownEffect(groupHashColumns)(row).pipe(Effect.mapError(toCorrupt))

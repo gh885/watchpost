@@ -1,5 +1,4 @@
-import { CorruptError, UnavailableError, withCause } from "@watchpost/model"
-import { Db } from "@watchpost/postgres"
+import { Db, toCorrupt, toUnavailable } from "@watchpost/postgres"
 import { and, eq, inArray } from "drizzle-orm"
 import { Effect, Layer, Option, Schema } from "effect"
 import { type TeamId, TeamIdSchema } from "@watchpost/projects/model"
@@ -7,12 +6,8 @@ import { OrgRoleSchema } from "../identity.ts"
 import { MembershipStore } from "../membership.ts"
 import { organizationMembers, teamMembers, teams } from "./schema.ts"
 
-const unavailable = (cause: unknown) => withCause(new UnavailableError(), cause)
-
 const decodeRole = (input: string) =>
-  Schema.decodeUnknownEffect(OrgRoleSchema)(input).pipe(
-    Effect.mapError((cause) => withCause(new CorruptError(), cause)),
-  )
+  Schema.decodeUnknownEffect(OrgRoleSchema)(input).pipe(Effect.mapError(toCorrupt))
 
 export const membershipStore = Layer.effect(
   MembershipStore,
@@ -31,7 +26,7 @@ export const membershipStore = Layer.effect(
             ),
           )
           .limit(1)
-          .pipe(Effect.mapError(unavailable))
+          .pipe(Effect.mapError(toUnavailable))
         const row = rows[0]
         if (row === undefined) return Option.none()
         const role = yield* decodeRole(row.role)
@@ -43,10 +38,10 @@ export const membershipStore = Layer.effect(
           .select({ teamId: teamMembers.teamId })
           .from(teamMembers)
           .where(and(eq(teamMembers.userId, userId), inArray(teamMembers.teamId, [...teamIds])))
-          .pipe(Effect.mapError(unavailable))
+          .pipe(Effect.mapError(toUnavailable))
         const memberTeams = yield* Schema.decodeEffect(Schema.Array(TeamIdSchema))(
           rows.map((row) => row.teamId),
-        ).pipe(Effect.mapError((cause) => withCause(new CorruptError(), cause)))
+        ).pipe(Effect.mapError(toCorrupt))
         return new Set(memberTeams)
       }),
       organizationTeams: Effect.fn("MembershipStore.organizationTeams")(function* (organizationId) {
@@ -54,11 +49,11 @@ export const membershipStore = Layer.effect(
           .select({ teamId: teams.id })
           .from(teams)
           .where(eq(teams.organizationId, organizationId))
-          .pipe(Effect.mapError(unavailable))
+          .pipe(Effect.mapError(toUnavailable))
         return new Set(
           yield* Schema.decodeEffect(Schema.Array(TeamIdSchema))(
             rows.map((row) => row.teamId),
-          ).pipe(Effect.mapError((cause) => withCause(new CorruptError(), cause))),
+          ).pipe(Effect.mapError(toCorrupt)),
         )
       }),
     })

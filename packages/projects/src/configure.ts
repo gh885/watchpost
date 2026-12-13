@@ -4,10 +4,9 @@ import {
   InvalidError,
   NotFoundError,
   UnavailableError,
-  withCause,
 } from "@watchpost/model"
 import type { ProjectId } from "./model.ts"
-import { Db } from "@watchpost/postgres"
+import { Db, toUnavailable } from "@watchpost/postgres"
 import { eq, sql } from "drizzle-orm"
 import { Effect, Option } from "effect"
 import type { ProjectError } from "./project.ts"
@@ -31,8 +30,7 @@ const isProjectError = (cause: unknown): cause is ProjectError =>
   cause instanceof NotFoundError ||
   cause instanceof UnavailableError
 
-const unavailable = (cause: unknown) =>
-  isProjectError(cause) ? cause : withCause(new UnavailableError(), cause)
+const toProjectError = (cause: unknown) => (isProjectError(cause) ? cause : toUnavailable(cause))
 
 export const configureProject = Effect.fn("projects.configure")(function* (
   input: ConfigureProjectInput,
@@ -47,7 +45,7 @@ export const configureProject = Effect.fn("projects.configure")(function* (
     })
     .where(eq(projects.id, input.projectId))
     .returning({ configRevision: projects.configRevision })
-    .pipe(Effect.mapError(unavailable))
+    .pipe(Effect.mapError(toProjectError))
   const row = rows[0]
   if (row === undefined) return Option.none()
   return Option.some({ projectId: input.projectId, configRevision: row.configRevision })

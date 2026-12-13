@@ -11,13 +11,13 @@
 
 ## 错误映射
 
-失败的种类冻结在 `packages/model`：`FailureCode` 的每个值对应一个错误类（`NotFoundError`、`UnavailableError`、`CorruptError`…），字段就是该种类的载荷，`detail` 是唯一的自由文本，`cause` 只进日志。每个类的 `code` 固定成字面量，所以持久化与重试仍按粗粒度 code 判定。
+失败的种类冻结在 `packages/model`：`FailureCode` 的每个值对应一个错误类（`NotFoundError`、`UnavailableError`、`CorruptError`…），字段就是该种类的载荷，`detail` 是唯一的自由文本，`cause` 只进日志。每个类的 `code` 固定成字面量，所以持久化与重试仍按粗粒度 code 判定；`code` 只在进程内判定，不进 problem 响应。
 
 领域包按自己会产生的种类声明联合（`IngestError = CorruptError | LeaseLostError | UnavailableError`），服务签名不变；把 `unknown` 收敛成联合时写 `instanceof` 守卫。
 
-客户端可见的失败类同时就是 problem 声明：`UnauthenticatedError`…`DefectError` 继承 `HttpApiError.Problem`，`type`、状态码与默认文案（`title`）固定在类上，扩展字段只有 `reason`，`detail` 由产生处覆盖；端点 `error:` 直接列出这些类，由框架序列化，没有查表投影。协议专属错误（relay 的解帧、版本、体积、配额）另立 problem 类，不进通用词汇。`cause` 不在 schema 里，用 `withCause` 附加，只进日志。
+客户端可见的失败类同时就是 problem 声明：`UnauthenticatedError`…`DefectError` 继承 `HttpApiError.Problem`，`type`、状态码与 `title` 固定在类上，`title` 是稳定的英文摘要，与协议专属 problem 一致，中文文案由产生处写在 `detail` 或 `reason` 上；端点 `error:` 直接列出这些类，由框架序列化，没有查表投影。协议专属错误（relay 的解帧、版本、体积、配额）另立 problem 类，不进通用词汇。`cause` 不在 schema 里（放进扩展字段会被序列化），用 `withCause` 附加，只接真实异常；id、slug 这类上下文走 `detail`、`reason` 或 span 属性，不塞进 `cause`。
 
-`ClientFailureCode` 只列客户端可见的种类：`LeaseLost`、`SqlError` 是内部种类，不是 problem，必须在产生处或边界折成 `UnavailableError`：数据库事务在 `@watchpost/postgres` 的 `Database.transaction` 里折 `SqlError`，relay 用 `asClientFailure` 折；`LeaseLostError` 只留在 worker 面向的队列方法签名里，api 的读路径不返回它。视图的分页、配额等内部信息同理不进 problem。
+`ClientFailureCode` 只列客户端可见的种类：`LeaseLost`、`SqlError` 是内部种类，不是 problem，必须在产生处或边界折成 `UnavailableError`：数据库事务在 `@watchpost/postgres` 的 `Database.transaction` 里折 `SqlError`，relay 用 `asClientFailure` 折；领域包的 postgres 适配层用同一个包的 `toUnavailable`/`toCorrupt` 折驱动与解码异常，所以适配层以外不再出现 `cause` 组装。`LeaseLostError` 只留在 worker 面向的队列方法签名里，api 的读路径不返回它。视图的分页、配额等内部信息同理不进 problem。
 
 relay 的请求校验错误（解帧、载荷映射、协议版本、体积、配额）属协议词汇而非领域失败，各自独立的 `type`：`envelope-invalid`（`code`、`offset`）、`payload-invalid`（`reason`）、`unsupported-protocol-version`（`version`）、`payload-too-large`（`limit`）、`rate-limited`（`limit`、`retry_after`）。
 

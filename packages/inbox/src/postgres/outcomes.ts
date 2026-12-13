@@ -1,10 +1,5 @@
-import {
-  UnavailableError,
-  USAGE_OUTCOME_VALUES,
-  withCause,
-  type UsageBucket,
-} from "@watchpost/model"
-import { Db, toDate, type Queryable } from "@watchpost/postgres"
+import { USAGE_OUTCOME_VALUES, type UsageBucket } from "@watchpost/model"
+import { Db, toDate, toUnavailable, type Queryable } from "@watchpost/postgres"
 import { ProjectIdSchema, type ProjectId } from "@watchpost/projects/model"
 import { and, asc, eq, gte, inArray, lt, lte, sql } from "drizzle-orm"
 import { Effect, Layer, Option, Schema } from "effect"
@@ -17,8 +12,6 @@ import {
   type UsageWindow,
 } from "../outcome.ts"
 import { ingestOutcomes } from "./outcome-schema.ts"
-
-const unavailable = (cause: unknown) => withCause(new UnavailableError(), cause)
 
 const decodeProjectId = Schema.decodeUnknownOption(ProjectIdSchema)
 
@@ -42,7 +35,7 @@ export const recordOutcomes = Effect.fn("outcomes.record")(function* (
         receivedAt: toDate(receivedAt),
       })),
     )
-    .pipe(Effect.mapError(unavailable))
+    .pipe(Effect.mapError(toUnavailable))
 })
 
 export const acceptedCount = Effect.fn("outcomes.acceptedCount")(function* (
@@ -62,7 +55,7 @@ export const acceptedCount = Effect.fn("outcomes.acceptedCount")(function* (
         lt(ingestOutcomes.receivedAt, toDate(end)),
       ),
     )
-    .pipe(Effect.mapError(unavailable))
+    .pipe(Effect.mapError(toUnavailable))
   return rows[0]?.value ?? 0
 })
 
@@ -145,7 +138,7 @@ export const usageSeries = Effect.fn("outcomes.usageSeries")(function* (
       )
       .groupBy(bucket, ingestOutcomes.projectId, ingestOutcomes.outcome, ingestOutcomes.reason)
       .orderBy(asc(bucket))
-      .pipe(Effect.mapError(unavailable))
+      .pipe(Effect.mapError(toUnavailable))
 
     for (const row of rows) {
       const key = groupKey(query, row)
@@ -213,7 +206,7 @@ export const pruneOutcomes = Effect.fn("outcomes.prune")(function* (db: Queryabl
   const result = yield* db
     .delete(ingestOutcomes)
     .where(lte(ingestOutcomes.receivedAt, before))
-    .pipe(Effect.mapError(unavailable))
+    .pipe(Effect.mapError(toUnavailable))
   return result.rowCount ?? 0
 })
 

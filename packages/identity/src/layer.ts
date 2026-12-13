@@ -1,4 +1,4 @@
-import { CorruptError, UnavailableError, withCause } from "@watchpost/model"
+import { toCorrupt, toUnavailable } from "@watchpost/postgres"
 import { EffectSqlAdapter } from "better-auth-effect"
 import { Effect, Layer, Option, Schema } from "effect"
 import { SqlClient } from "effect/sql"
@@ -13,16 +13,12 @@ const SessionResponseSchema = Schema.Struct({
   user: Schema.Struct({ email: Schema.String }),
 })
 
-const unavailable = (cause: unknown) => withCause(new UnavailableError(), cause)
-
-const corrupt = (cause: unknown) => withCause(new CorruptError(), cause)
-
 export const live = (config: AuthConfig) =>
   Layer.effect(
     Identity,
     Effect.gen(function* () {
       const client = yield* SqlClient.SqlClient
-      const database = yield* EffectSqlAdapter.make().pipe(Effect.mapError(unavailable))
+      const database = yield* EffectSqlAdapter.make().pipe(Effect.mapError(toUnavailable))
       const bound = EffectSqlAdapter.bind(createAuth(database, config))
       const inClient = Effect.provideService(SqlClient.SqlClient, client)
       const decodeSession = Schema.decodeUnknownEffect(SessionResponseSchema)
@@ -30,10 +26,10 @@ export const live = (config: AuthConfig) =>
       return Identity.of({
         session: Effect.fn("Identity.session")(function* (headers) {
           const result = yield* inClient(bound.use((api) => api.getSession({ headers }))).pipe(
-            Effect.mapError(unavailable),
+            Effect.mapError(toUnavailable),
           )
           if (result === null) return Option.none()
-          const decoded = yield* decodeSession(result).pipe(Effect.mapError(corrupt))
+          const decoded = yield* decodeSession(result).pipe(Effect.mapError(toCorrupt))
           return Option.some({
             userId: decoded.session.userId,
             email: decoded.user.email,
@@ -44,7 +40,7 @@ export const live = (config: AuthConfig) =>
           })
         }),
         handler: Effect.fn("Identity.handler")(function* (request) {
-          return yield* inClient(bound.handler(request)).pipe(Effect.mapError(unavailable))
+          return yield* inClient(bound.handler(request)).pipe(Effect.mapError(toUnavailable))
         }),
       })
     }),

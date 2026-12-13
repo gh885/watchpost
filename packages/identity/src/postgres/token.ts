@@ -1,5 +1,5 @@
-import { CorruptError, UnauthenticatedError, UnavailableError, withCause } from "@watchpost/model"
-import { Db, epochMillis } from "@watchpost/postgres"
+import { CorruptError, UnauthenticatedError } from "@watchpost/model"
+import { Db, epochMillis, toCorrupt, toUnavailable } from "@watchpost/postgres"
 import { eq, sql } from "drizzle-orm"
 import { Clock, Effect, Layer, Option, Schema } from "effect"
 import { Digest } from "effect/crypto"
@@ -8,10 +8,6 @@ import { TokenAccessSchema, TokenStore } from "../token.ts"
 import { authTokenProjects, authTokens } from "./schema.ts"
 
 const unauthorized = () => new UnauthenticatedError()
-
-const unavailable = (cause: unknown) => withCause(new UnavailableError(), cause)
-
-const corrupt = (cause: unknown) => withCause(new CorruptError(), cause)
 
 const tokenRow = Schema.Struct({
   id: Schema.String.check(Schema.isUUID()),
@@ -30,7 +26,7 @@ const subject = (row: typeof tokenRow.Type) =>
       Option.match(row.organizationId, {
         onSome: (organizationId) =>
           Effect.succeed({ kind: "organization" as const, organizationId }),
-        onNone: () => Effect.fail(withCause(new CorruptError(), "token 没有主体")),
+        onNone: () => Effect.fail(new CorruptError({ reason: "token 没有主体" })),
       }),
   })
 
@@ -61,10 +57,10 @@ export const tokenStore = Layer.effect(
           .where(eq(authTokens.tokenHash, hash))
           .groupBy(authTokens.id)
           .limit(1)
-          .pipe(Effect.mapError(unavailable))
+          .pipe(Effect.mapError(toUnavailable))
         const candidate = rows[0]
         if (candidate === undefined) return yield* unauthorized()
-        const row = yield* Schema.decodeEffect(tokenRow)(candidate).pipe(Effect.mapError(corrupt))
+        const row = yield* Schema.decodeEffect(tokenRow)(candidate).pipe(Effect.mapError(toCorrupt))
         if (!row.enabled) return yield* unauthorized()
         const now = yield* Clock.currentTimeMillis
         const expired = Option.match(row.expiresAt, {
@@ -77,7 +73,7 @@ export const tokenStore = Layer.effect(
           subject: yield* subject(row),
           scopes: row.scopes,
           projectIds: row.projectIds,
-        }).pipe(Effect.mapError(corrupt))
+        }).pipe(Effect.mapError(toCorrupt))
       }),
     })
   }),
