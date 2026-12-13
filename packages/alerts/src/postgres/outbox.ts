@@ -310,10 +310,12 @@ export const postgres = Layer.effect(
         const rows = yield* connection
           .update(notificationOutbox)
           .set({
-            state: Option.isNone(options.retryAfter) ? "failed" : "pending",
-            availableAt: Option.match(options.retryAfter, {
-              onNone: () => sql`now()`,
-              onSome: (seconds) => sql`now() + ${seconds} * interval '1 second'`,
+            ...Option.match(options.retryAfter, {
+              onNone: () => ({ state: "failed" as const, availableAt: sql`now()` }),
+              onSome: (seconds) => ({
+                state: "pending" as const,
+                availableAt: sql`now() + ${seconds} * interval '1 second'`,
+              }),
             }),
             leaseToken: null,
             leaseUntil: null,

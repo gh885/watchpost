@@ -121,15 +121,16 @@ export const postgres = Layer.effect(
         return yield* Effect.void
       }),
       fail: Effect.fn("IngestQueue.fail")(function* (delivery, options) {
-        const retry = options.retryAfter
         const lastError = yield* encodeFailure(options.failure).pipe(Effect.mapError(toUnavailable))
         const rows = yield* connection
           .update(inbox)
           .set({
-            state: Option.isNone(retry) ? "failed" : "pending",
-            availableAt: Option.match(retry, {
-              onNone: () => sql`now()`,
-              onSome: (seconds) => sql`now() + ${seconds} * interval '1 second'`,
+            ...Option.match(options.retryAfter, {
+              onNone: () => ({ state: "failed" as const, availableAt: sql`now()` }),
+              onSome: (seconds) => ({
+                state: "pending" as const,
+                availableAt: sql`now() + ${seconds} * interval '1 second'`,
+              }),
             }),
             leaseToken: null,
             leaseUntil: null,
