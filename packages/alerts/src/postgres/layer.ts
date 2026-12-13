@@ -1,11 +1,11 @@
-import { CorruptError, UnavailableError } from "@watchpost/model"
+import { CorruptError, UnavailableError } from "@watchpost/failure"
 import {
   Db,
   epochOf,
   epochSeconds,
-  toCorrupt,
+  atDecode,
   toDate,
-  toUnavailable,
+  atDatabase,
   type Queryable,
 } from "@watchpost/postgres"
 import { EventIdSchema } from "@watchpost/events/interfaces"
@@ -131,8 +131,8 @@ const listRules = Effect.fn("alerts.listRules")(function* (
         : eq(alertRules.projectId, projectId),
     )
     .orderBy(desc(alertRules.createdAt), desc(alertRules.id))
-    .pipe(Effect.mapError(toUnavailable))
-  return yield* Effect.forEach(rows, (row) => decodeRule(row).pipe(Effect.mapError(toCorrupt)), {
+    .pipe(atDatabase)
+  return yield* Effect.forEach(rows, (row) => decodeRule(row).pipe(atDecode), {
     concurrency: 1,
   })
 })
@@ -143,10 +143,10 @@ export const updateRule = Effect.fn("alerts.updateRule")(function* (
   ruleId: string,
   input: UpdateRuleInput,
 ) {
-  const condition = yield* encodeCondition(input.condition).pipe(Effect.mapError(toCorrupt))
+  const condition = yield* encodeCondition(input.condition).pipe(atDecode)
   const actions = yield* Effect.forEach(
     input.actions,
-    (action) => Schema.encodeEffect(AlertActionSchema)(action).pipe(Effect.mapError(toCorrupt)),
+    (action) => Schema.encodeEffect(AlertActionSchema)(action).pipe(atDecode),
     { concurrency: 1 },
   )
   const rows = yield* db
@@ -160,10 +160,10 @@ export const updateRule = Effect.fn("alerts.updateRule")(function* (
     })
     .where(and(eq(alertRules.projectId, projectId), eq(alertRules.id, ruleId)))
     .returning()
-    .pipe(Effect.mapError(toUnavailable))
+    .pipe(atDatabase)
   const row = rows[0]
   if (row === undefined) return Option.none()
-  return Option.some(yield* decodeRule(row).pipe(Effect.mapError(toCorrupt)))
+  return Option.some(yield* decodeRule(row).pipe(atDecode))
 })
 
 export const deleteRule = Effect.fn("alerts.deleteRule")(function* (
@@ -175,7 +175,7 @@ export const deleteRule = Effect.fn("alerts.deleteRule")(function* (
     .delete(alertRules)
     .where(and(eq(alertRules.projectId, projectId), eq(alertRules.id, ruleId)))
     .returning({ id: alertRules.id })
-    .pipe(Effect.mapError(toUnavailable))
+    .pipe(atDatabase)
   return rows.length > 0
 })
 
@@ -192,7 +192,7 @@ export const stats = Effect.fn("alerts.stats")(function* (db: Queryable, project
     .from(alertHits)
     .where(eq(alertHits.projectId, projectId))
     .groupBy(alertHits.ruleId)
-    .pipe(Effect.mapError(toUnavailable))
+    .pipe(atDatabase)
   const result = new Map<AlertRuleId, RuleStats>()
   for (const row of rows) {
     const ruleId = decodeRuleId(row.ruleId)
@@ -224,7 +224,7 @@ export const recentHits = Effect.fn("alerts.recentHits")(function* (
     .where(eq(alertHits.projectId, projectId))
     .orderBy(desc(alertHits.firedAt), desc(alertHits.id))
     .limit(limit)
-    .pipe(Effect.mapError(toUnavailable))
+    .pipe(atDatabase)
   return yield* Effect.forEach(rows, decodeHit, { concurrency: 1 })
 })
 
@@ -232,10 +232,10 @@ export const createRule = Effect.fn("alerts.createRule")(function* (
   db: Queryable,
   input: CreateRuleInput,
 ) {
-  const condition = yield* encodeCondition(input.condition).pipe(Effect.mapError(toCorrupt))
+  const condition = yield* encodeCondition(input.condition).pipe(atDecode)
   const actions = yield* Effect.forEach(
     input.actions,
-    (action) => Schema.encodeEffect(AlertActionSchema)(action).pipe(Effect.mapError(toCorrupt)),
+    (action) => Schema.encodeEffect(AlertActionSchema)(action).pipe(atDecode),
     { concurrency: 1 },
   )
   const rows = yield* db
@@ -249,10 +249,10 @@ export const createRule = Effect.fn("alerts.createRule")(function* (
       actions,
     })
     .returning()
-    .pipe(Effect.mapError(toUnavailable))
+    .pipe(atDatabase)
   const row = rows[0]
   if (row === undefined) return yield* new UnavailableError({ reason: "规则写入没有返回行" })
-  return yield* decodeRule(row).pipe(Effect.mapError(toCorrupt))
+  return yield* decodeRule(row).pipe(atDecode)
 })
 
 export const lastFiredAt = Effect.fn("alerts.lastFiredAt")(function* (
@@ -265,14 +265,14 @@ export const lastFiredAt = Effect.fn("alerts.lastFiredAt")(function* (
     .from(alertRuleStates)
     .where(and(eq(alertRuleStates.ruleId, ruleId), eq(alertRuleStates.issueId, issueId)))
     .limit(1)
-    .pipe(Effect.mapError(toUnavailable))
+    .pipe(atDatabase)
   const row = rows[0]
   if (row === undefined) return Option.none<number>()
   return Option.some(row.lastFiredAt)
 })
 
 export const recordHit = Effect.fn("alerts.recordHit")(function* (db: Queryable, input: HitInput) {
-  const condition = yield* encodeCondition(input.condition).pipe(Effect.mapError(toCorrupt))
+  const condition = yield* encodeCondition(input.condition).pipe(atDecode)
   const firedAt = toDate(input.firedAt)
   const hits = yield* db
     .insert(alertHits)
@@ -287,7 +287,7 @@ export const recordHit = Effect.fn("alerts.recordHit")(function* (db: Queryable,
     })
     .onConflictDoNothing({ target: [alertHits.ruleId, alertHits.eventId] })
     .returning({ id: alertHits.id })
-    .pipe(Effect.mapError(toUnavailable))
+    .pipe(atDatabase)
   const hit = hits[0]
   if (hit === undefined) return
   yield* enqueue(db, hit.id, {
@@ -308,7 +308,7 @@ export const recordHit = Effect.fn("alerts.recordHit")(function* (db: Queryable,
       target: [alertRuleStates.ruleId, alertRuleStates.issueId],
       set: { lastFiredAt: firedAt, updatedAt: firedAt },
     })
-    .pipe(Effect.mapError(toUnavailable))
+    .pipe(atDatabase)
 })
 
 export const postgres = Layer.succeed(

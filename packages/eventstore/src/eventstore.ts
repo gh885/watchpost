@@ -5,7 +5,8 @@ import {
   type ProjectEvent,
   type EventId,
 } from "@watchpost/events/interfaces"
-import type { CorruptError, Cursor, NotFoundError, Page, UnavailableError } from "@watchpost/model"
+import type { CorruptError, NotFoundError, UnavailableError } from "@watchpost/failure"
+import type { Cursor, Page } from "@watchpost/wire"
 
 import type { IssueIdSchema } from "@watchpost/issues/model"
 import { type ProjectId } from "@watchpost/projects/model"

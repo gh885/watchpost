@@ -1,5 +1,5 @@
-import { CorruptError, UnauthenticatedError } from "@watchpost/model"
-import { Db, epochMillis, toCorrupt, toUnavailable } from "@watchpost/postgres"
+import { CorruptError, UnauthenticatedError } from "@watchpost/failure"
+import { Db, epochMillis, atDecode, atDatabase } from "@watchpost/postgres"
 import { eq, sql } from "drizzle-orm"
 import { Clock, Effect, Layer, Option, Schema } from "effect"
 import { Digest } from "effect/crypto"
@@ -57,10 +57,10 @@ export const tokenStore = Layer.effect(
           .where(eq(authTokens.tokenHash, hash))
           .groupBy(authTokens.id)
           .limit(1)
-          .pipe(Effect.mapError(toUnavailable))
+          .pipe(atDatabase)
         const candidate = rows[0]
         if (candidate === undefined) return yield* unauthorized()
-        const row = yield* Schema.decodeEffect(tokenRow)(candidate).pipe(Effect.mapError(toCorrupt))
+        const row = yield* Schema.decodeEffect(tokenRow)(candidate).pipe(atDecode)
         if (!row.enabled) return yield* unauthorized()
         const now = yield* Clock.currentTimeMillis
         const expired = Option.match(row.expiresAt, {
@@ -73,7 +73,7 @@ export const tokenStore = Layer.effect(
           subject: yield* subject(row),
           scopes: row.scopes,
           projectIds: row.projectIds,
-        }).pipe(Effect.mapError(toCorrupt))
+        }).pipe(atDecode)
       }),
     })
   }),

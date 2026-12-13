@@ -1,4 +1,4 @@
-export type SearchToken =
+type SearchToken =
   | { type: "filter"; key: string; value: string; negated: boolean }
   | { type: "text"; value: string; negated: boolean }
 

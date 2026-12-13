@@ -1,5 +1,5 @@
-import { toUnavailable } from "@watchpost/postgres"
-import { CorruptError } from "@watchpost/model"
+import { atDatabase } from "@watchpost/postgres"
+import { CorruptError } from "@watchpost/failure"
 import { betterAuth } from "better-auth"
 import { EffectSqlAdapter } from "better-auth-effect"
 import { Effect, Option, type Redacted } from "effect"
@@ -45,7 +45,7 @@ export const provisionIdentity = Effect.fn("identity.provision")(function* (
   const random = yield* SecureRandom.SecureRandom
   const credential = Option.getOrElse(input.password, () => "")
   const password = credential === "" ? yield* random.uuidV4() : credential
-  const database = yield* EffectSqlAdapter.make().pipe(Effect.mapError(toUnavailable))
+  const database = yield* EffectSqlAdapter.make().pipe(atDatabase)
   const auth = betterAuth({
     ...authOptions({
       secret: input.secret,
@@ -63,7 +63,7 @@ export const provisionIdentity = Effect.fn("identity.provision")(function* (
         asResponse: true,
       }),
     )
-    .pipe(Effect.mapError(toUnavailable))
+    .pipe(atDatabase)
   const cookie = cookieOf(signUp)
   if (Option.isNone(cookie)) {
     return yield* new CorruptError({ reason: "注册未返回会话 cookie" })
@@ -77,7 +77,7 @@ export const provisionIdentity = Effect.fn("identity.provision")(function* (
         headers,
       }),
     )
-    .pipe(Effect.mapError(toUnavailable))
+    .pipe(atDatabase)
   const team = yield* bound
     .use((api) =>
       api.createTeam({
@@ -85,7 +85,7 @@ export const provisionIdentity = Effect.fn("identity.provision")(function* (
         headers,
       }),
     )
-    .pipe(Effect.mapError(toUnavailable))
+    .pipe(atDatabase)
 
   return {
     email: input.email,

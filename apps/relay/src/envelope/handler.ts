@@ -1,4 +1,4 @@
-import { asClientFailure, InvalidError } from "@watchpost/model"
+import { InvalidError } from "@watchpost/failure"
 import { RateLimited } from "@watchpost/contract"
 import { IngestQueue, OutcomeStore } from "@watchpost/inbox"
 import { ProjectStore } from "@watchpost/projects"
@@ -26,9 +26,7 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
   const receivedAt = DateTime.toEpochMillis(yield* DateTime.now) / 1000
   const auth = yield* readSentryAuth(request)
   const projects = yield* ProjectStore
-  const config = yield* projects
-    .authorize(params.projectId, auth.sentry_key)
-    .pipe(Effect.mapError(asClientFailure))
+  const config = yield* projects.authorize(params.projectId, auth.sentry_key)
   const outcomes = yield* OutcomeStore
 
   const envelope = yield* readEnvelopeBody(request)
@@ -48,31 +46,28 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
   }
 
   const reports = readClientReports(envelope)
-  if (reports.length > 0)
-    yield* outcomes
-      .record(params.projectId, receivedAt, reports)
-      .pipe(Effect.mapError(asClientFailure))
+  if (reports.length > 0) yield* outcomes.record(params.projectId, receivedAt, reports)
 
   const hasEvent = envelope.items.some((item) => item.header.type === "event")
   const quota = Option.getOrNull(config.eventQuotaPerHour)
   if (hasEvent && quota !== null) {
     const windowStart = Math.floor(receivedAt / QUOTA_WINDOW_SECONDS) * QUOTA_WINDOW_SECONDS
-    const accepted = yield* outcomes
-      .acceptedCount(params.projectId, windowStart, windowStart + QUOTA_WINDOW_SECONDS)
-      .pipe(Effect.mapError(asClientFailure))
+    const accepted = yield* outcomes.acceptedCount(
+      params.projectId,
+      windowStart,
+      windowStart + QUOTA_WINDOW_SECONDS,
+    )
     if (accepted >= quota) {
       const retryAfter = Math.ceil(windowStart + QUOTA_WINDOW_SECONDS - receivedAt)
-      yield* outcomes
-        .record(params.projectId, receivedAt, [
-          {
-            eventId: Option.none(),
-            category: "error",
-            outcome: "rate_limited",
-            reason: Option.some(RATE_LIMIT_REASON),
-            quantity: 1,
-          },
-        ])
-        .pipe(Effect.mapError(asClientFailure))
+      yield* outcomes.record(params.projectId, receivedAt, [
+        {
+          eventId: Option.none(),
+          category: "error",
+          outcome: "rate_limited",
+          reason: Option.some(RATE_LIMIT_REASON),
+          quantity: 1,
+        },
+      ])
       const problem = new RateLimited({
         detail: "项目用量超出配额",
         limit: quota,
@@ -106,29 +101,25 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
 
   if (Option.isSome(event)) {
     const projectRoot = config.projectRoot
-    yield* queue
-      .insert({
-        version: 1,
-        event: { project_id: params.projectId, event: event.value.event, raw: event.value.raw },
-        receivedAt,
-        ...Option.match(projectRoot, {
-          onNone: () => ({}),
-          onSome: (value) => ({ projectRoot: value }),
-        }),
-        configRevision: config.revision,
-      })
-      .pipe(Effect.mapError(asClientFailure))
-    yield* outcomes
-      .record(params.projectId, receivedAt, [
-        {
-          eventId: Option.some(event.value.event.event_id),
-          category: "error",
-          outcome: "accepted",
-          reason: Option.none(),
-          quantity: 1,
-        },
-      ])
-      .pipe(Effect.mapError(asClientFailure))
+    yield* queue.insert({
+      version: 1,
+      event: { project_id: params.projectId, event: event.value.event, raw: event.value.raw },
+      receivedAt,
+      ...Option.match(projectRoot, {
+        onNone: () => ({}),
+        onSome: (value) => ({ projectRoot: value }),
+      }),
+      configRevision: config.revision,
+    })
+    yield* outcomes.record(params.projectId, receivedAt, [
+      {
+        eventId: Option.some(event.value.event.event_id),
+        category: "error",
+        outcome: "accepted",
+        reason: Option.none(),
+        quantity: 1,
+      },
+    ])
   }
 
   return {

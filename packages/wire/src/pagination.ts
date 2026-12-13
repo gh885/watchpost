@@ -1,5 +1,6 @@
 import { type Option, Schema } from "effect"
-import { RowIdSchema } from "./id.ts"
+
+const RowIdSchema = Schema.String.check(Schema.isUUID())
 
 const TimestampMillisSchema = Schema.Int.check(
   Schema.isBetween({ minimum: 0, maximum: 253402300799000 }),

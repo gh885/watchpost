@@ -15,7 +15,7 @@ import {
   NotFoundError,
   UnauthenticatedError,
   UnavailableError,
-} from "@watchpost/model"
+} from "@watchpost/failure"
 import { ProjectKeyParamsSchema, ProjectParamsSchema } from "../schema/params.ts"
 
 const errors = [

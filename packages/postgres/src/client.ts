@@ -1,8 +1,8 @@
-import { type UnavailableError } from "@watchpost/model"
+import type { UnavailableError } from "@watchpost/failure"
 import { DrizzlePostgresClient } from "drizzle-orm/postgres/client/effect/node"
 import * as PostgresDrizzle from "drizzle-orm/postgres/effect"
 import { Context, Effect, Layer, type Redacted } from "effect"
-import { toUnavailable } from "./failure.ts"
+import { atDatabase, type DatabaseFault, isDatabaseFault } from "./failure.ts"
 
 export type Connection = Effect.Success<ReturnType<typeof PostgresDrizzle.makeWithDefaults>>
 
@@ -14,8 +14,8 @@ export class Database extends Context.Service<
   Database,
   {
     readonly transaction: <A, E, R>(
-      body: Effect.Effect<A, E, Db | R>,
-    ) => Effect.Effect<A, E | UnavailableError, Exclude<R, Db>>
+      body: Effect.Effect<A, E | DatabaseFault, Db | R>,
+    ) => Effect.Effect<A, Exclude<E, DatabaseFault> | UnavailableError, Exclude<R, Db>>
   }
 >()("watchpost/postgres/Database") {}
 
@@ -32,7 +32,13 @@ export const live = (options: { readonly url: Redacted.Redacted }) =>
         transaction: (body) =>
           connection
             .transaction((tx) => Effect.provideService(body, Db, tx))
-            .pipe(Effect.catchTag("SqlError", toUnavailable)),
+            .pipe(
+              Effect.catchIf(
+                isDatabaseFault,
+                (error) => Effect.fail(error).pipe(atDatabase),
+                (error) => Effect.fail(error),
+              ),
+            ),
       })
       return Context.add(Context.make(Db, connection), Database, database)
     }),

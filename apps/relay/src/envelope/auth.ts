@@ -1,5 +1,5 @@
 import { UnsupportedProtocolVersion } from "@watchpost/contract"
-import { UnauthenticatedError } from "@watchpost/model"
+import { UnauthenticatedError } from "@watchpost/failure"
 import { Effect, Option, Schema } from "effect"
 import type { HttpServerRequest } from "effect/http"
 

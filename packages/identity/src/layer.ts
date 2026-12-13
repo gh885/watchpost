@@ -1,4 +1,4 @@
-import { toCorrupt, toUnavailable } from "@watchpost/postgres"
+import { atDecode, atDatabase } from "@watchpost/postgres"
 import { EffectSqlAdapter } from "better-auth-effect"
 import { Effect, Layer, Option, Schema } from "effect"
 import { SqlClient } from "effect/sql"
@@ -21,7 +21,7 @@ export const live = (config: AuthConfig) =>
       const client = yield* SqlClient.SqlClient
       const notifier = yield* PasswordResetNotifier
       const context = yield* Effect.context()
-      const database = yield* EffectSqlAdapter.make().pipe(Effect.mapError(toUnavailable))
+      const database = yield* EffectSqlAdapter.make().pipe(atDatabase)
       const bound = EffectSqlAdapter.bind(
         createAuth(database, {
           ...config,
@@ -36,10 +36,10 @@ export const live = (config: AuthConfig) =>
       return Identity.of({
         session: Effect.fn("Identity.session")(function* (headers) {
           const result = yield* inClient(bound.use((api) => api.getSession({ headers }))).pipe(
-            Effect.mapError(toUnavailable),
+            atDatabase,
           )
           if (result === null) return Option.none()
-          const decoded = yield* decodeSession(result).pipe(Effect.mapError(toCorrupt))
+          const decoded = yield* decodeSession(result).pipe(atDecode)
           return Option.some({
             userId: decoded.session.userId,
             email: decoded.user.email,
@@ -47,7 +47,7 @@ export const live = (config: AuthConfig) =>
           })
         }),
         handler: Effect.fn("Identity.handler")(function* (request) {
-          return yield* inClient(bound.handler(request)).pipe(Effect.mapError(toUnavailable))
+          return yield* inClient(bound.handler(request)).pipe(atDatabase)
         }),
       })
     }),

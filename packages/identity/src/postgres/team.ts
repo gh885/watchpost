@@ -1,4 +1,4 @@
-import { Db, toCorrupt, toUnavailable } from "@watchpost/postgres"
+import { Db, atDecode, atDatabase } from "@watchpost/postgres"
 import { type OrganizationId, type TeamId, TeamIdSchema } from "@watchpost/projects/model"
 import { eq } from "drizzle-orm"
 import { Effect, Schema } from "effect"
@@ -13,9 +13,9 @@ export const organizationTeamIds = Effect.fn("identity.organizationTeamIds")(fun
     .select({ teamId: teams.id })
     .from(teams)
     .where(eq(teams.organizationId, organizationId))
-    .pipe(Effect.mapError(toUnavailable))
+    .pipe(atDatabase)
   const teamIds = yield* Schema.decodeEffect(Schema.Array(TeamIdSchema))(
     rows.map((row) => row.teamId),
-  ).pipe(Effect.mapError(toCorrupt))
+  ).pipe(atDecode)
   return new Set(teamIds)
 })

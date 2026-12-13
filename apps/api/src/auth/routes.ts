@@ -1,4 +1,4 @@
-import { InvalidError } from "@watchpost/model"
+import { InvalidError } from "@watchpost/failure"
 import { Identity } from "@watchpost/identity"
 import { Effect, Layer } from "effect"
 import {

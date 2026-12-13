@@ -15,7 +15,7 @@
     "db:generate": "drizzle-kit generate"
   },
   "dependencies": {
-    "@watchpost/model": "workspace:*",
+    "@watchpost/failure": "workspace:*",
     "@watchpost/postgres": "workspace:*",
     "drizzle-orm": "catalog:",
     "effect": "catalog:"

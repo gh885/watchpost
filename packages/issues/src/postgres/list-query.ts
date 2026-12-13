@@ -1,5 +1,5 @@
 import type { ProjectId } from "@watchpost/projects/model"
-import { toDate, toUnavailable, type Queryable } from "@watchpost/postgres"
+import { toDate, atDatabase, type Queryable } from "@watchpost/postgres"
 import { and, desc, eq, sql } from "drizzle-orm"
 import { DateTime, Effect, Option } from "effect"
 import type { ListOptions } from "../issue-store.ts"
@@ -74,7 +74,7 @@ export const listIssues = Effect.fn("issues.list")(function* (
         : [desc(sortTimestamp), desc(issues.id)]),
     )
     .limit(options.limit + 1)
-    .pipe(Effect.mapError(toUnavailable))
+    .pipe(atDatabase)
   const selected = rows.slice(0, options.limit).map((row) => row.issue)
   const stats =
     selected.length === 0

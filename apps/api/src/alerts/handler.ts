@@ -10,7 +10,7 @@ import {
   type AlertRuleView,
 } from "@watchpost/contract"
 import { AlertStore, NotificationOutbox, type AlertRule } from "@watchpost/alerts"
-import { NotFoundError } from "@watchpost/model"
+import { NotFoundError } from "@watchpost/failure"
 import { Effect, Option } from "effect"
 import { requireScope } from "../auth/scopes.ts"
 

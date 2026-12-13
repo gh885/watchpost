@@ -5,16 +5,16 @@
 - `apps/worker` 持有事件处理编排：领取、并发、超时与重试策略；单次 delivery 的跨领域事务在 `event_manager.ts`。
 - `packages/events` 只放事件词汇与纯逻辑（归一化、描述、归组），不依赖存储包。
 - `packages/eventstore`、`issues`、`identity`、`projects`、`inbox`、`alerts` 各自持有领域与存储；PostgreSQL 实现留在包内，连接与迁移由应用装配。
-- `packages/model` 是跨领域冻结词汇（ID、游标、搜索词法、失败码）；`packages/contract` 只描述对外形状与错误，可在浏览器执行。
+- `packages/failure` 是失败词汇本身：9 个客户端可见的失败类同时是对外 problem、队列重试依据与 `last_error` 记录；`packages/wire` 只在服务端与浏览器之间共享线格式（游标、用量桶）；`packages/contract` 只描述对外形状与错误，可在浏览器执行。
 - `apps/ops` 只做运维命令入口，领域操作留在包内。
 
 ## 错误映射
 
-客户端可见的失败类就是 problem 声明（`HttpApiError.Problem` 子类，`type`、状态码、英文 `title` 随类走），端点 `error:` 直接列出，由框架序列化，没有查表投影。中文文案由产生处写进 `detail`/`reason`，`cause` 只经 `unavailable(cause)`/`corrupt(cause)` 附加且只接真实异常，所以 `cause` 不会进响应。
+客户端可见的失败类就是 problem 声明（`HttpApiError.Problem` 子类，`type`、状态码、英文 `title` 随类走），端点 `error:` 直接列出，由框架序列化，没有查表投影。中文文案由产生处写进 `detail`/`reason`。失败值不带 `cause`：`cause` 是事件的属性，在折口 `atDatabase`/`atDecode` 里随 `Cause` 进日志，所以既不进响应也不进 `last_error`。
 
-`LeaseLost`、`SqlError` 是内部种类，不是 problem，必须折成 `UnavailableError`：数据库事务在 `@watchpost/postgres` 的 `Database.transaction` 里折，relay 用 `asClientFailure` 折。领域包的 postgres 适配层统一用 `toUnavailable`/`toCorrupt`，适配层以外不再就地组装 `cause`。5xx problem 与未捕获异常经 `ErrorReporter` 进日志，4xx 在框架里已标记忽略，api 与 relay 各装一个。
+实现故障不进词汇表：drizzle 与 `effect/sql` 的异常属于 `DatabaseFault`，由 `@watchpost/postgres` 的 `atDatabase` 折成 `UnavailableError`，`Database.transaction` 统一折体内查询故障并保留调用方自有的失败类型；解码/编码故障由 `atDecode` 折成 `CorruptError`。租约丢失不是错误：`complete`/`fail`/`exhaust` 返回布尔，`false` 表示该行已不属于本次领取，worker 记 debug 后放弃，不写 `last_error`、不计 outcome。5xx problem 与未捕获异常经 `ErrorReporter` 进日志，4xx 在框架里已标记忽略，api 与 relay 各装一个。
 
-协议专属错误（解帧、载荷映射、协议版本、体积、配额）属 relay 的词汇，各自独立的 problem 类，不进 `packages/model`。
+协议专属错误（解帧、载荷映射、协议版本、体积、配额）属 relay 的词汇，各自独立的 problem 类，不进 `packages/failure`。
 
 ## 可观测性
 

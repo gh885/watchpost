@@ -1,11 +1,12 @@
-import type { UnavailableError } from "@watchpost/model"
+import type { UnavailableError } from "@watchpost/failure"
+
 import { ProjectEventSchema, type ProjectEvent } from "@watchpost/events/interfaces"
 import { EventStore, type StoreError } from "@watchpost/eventstore"
 import { describe, getGrouping, GroupingResultSchema, normalize } from "@watchpost/events"
 import { Digest } from "effect/crypto"
 import { IssueStore, type IssueError } from "@watchpost/issues"
 import type { IngestError } from "@watchpost/inbox"
-import { Database, type Db, toCorrupt } from "@watchpost/postgres"
+import { Database, type Db, atDecode } from "@watchpost/postgres"
 import { Context, Effect, Layer, Option, Schema } from "effect"
 
 export type SaveOptions = {
@@ -45,12 +46,12 @@ export class EventManager extends Context.Service<
             now: options.receivedAt,
             projectRoot: options.projectRoot,
           }),
-        ).pipe(Effect.mapError(toCorrupt))
+        ).pipe(atDecode)
         const descriptor = describe(event.event)
         const grouping = getGrouping(event.event)
         const serialized = yield* Schema.encodeEffect(Schema.fromJsonString(GroupingResultSchema))(
           grouping,
-        ).pipe(Effect.mapError(toCorrupt))
+        ).pipe(atDecode)
         const hash = yield* digest.digestHex(Digest.sha256, new TextEncoder().encode(serialized))
 
         return yield* database

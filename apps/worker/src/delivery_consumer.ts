@@ -45,15 +45,23 @@ export const deliveryConsumer = (options: {
         }
         const response = yield* post(delivery)
         if (response.status >= 200 && response.status < 300) {
-          yield* outbox.complete(delivery)
+          const settled = yield* outbox.complete(delivery)
+          if (!settled) {
+            yield* Effect.logDebug("租约已失效", { delivery: delivery.id })
+            return
+          }
           yield* Metric.update(outcomes, "delivered")
           yield* Effect.logDebug("通知已投递", { delivery: delivery.id, rule: delivery.target.url })
-          return yield* Effect.void
+          return
         }
         const reason = `http_${response.status}`
         yield* Effect.logWarning("通知投递失败", { delivery: delivery.id, reason })
+        const settled = yield* retryFrom(reason)
+        if (!settled) {
+          yield* Effect.logDebug("租约已失效", { delivery: delivery.id })
+          return
+        }
         yield* Metric.update(outcomes, RETRYABLE_STATUS(response.status) ? "retry" : "failed")
-        return yield* retryFrom(reason)
       })
 
       const drain = Effect.fn("notification.drain")(function* () {
@@ -73,6 +81,11 @@ export const deliveryConsumer = (options: {
                       ? Option.none()
                       : Option.some(Math.min(BACKOFF_CAP_SECONDS, 2 ** claimed.value.attempts)),
                 }),
+              ),
+              Effect.andThen((settled) =>
+                settled
+                  ? Effect.void
+                  : Effect.logDebug("租约已失效", { delivery: claimed.value.id }),
               ),
             ),
           ),

@@ -6,9 +6,8 @@ import {
   NotFoundError,
   UnauthenticatedError,
   UnavailableError,
-  UsageBucketSchema,
-  UsageGroupBySchema,
-} from "@watchpost/model"
+} from "@watchpost/failure"
+import { UsageBucketSchema, UsageGroupBySchema } from "@watchpost/wire"
 import { OrganizationIdSchema, ProjectIdSchema } from "@watchpost/projects/model"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"

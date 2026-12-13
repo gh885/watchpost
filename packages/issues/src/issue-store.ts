@@ -1,11 +1,6 @@
 import type { EventId, EventTypeSchema, LevelSchema, Location } from "@watchpost/events/interfaces"
-import {
-  type CorruptError,
-  type Cursor,
-  type NotFoundError,
-  type Page,
-  type UnavailableError,
-} from "@watchpost/model"
+import { type CorruptError, type NotFoundError, type UnavailableError } from "@watchpost/failure"
+import { type Cursor, type Page } from "@watchpost/wire"
 import {
   type Issue,
   type IssueId,

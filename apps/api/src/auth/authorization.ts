@@ -5,7 +5,7 @@ import {
   CurrentScopes,
   ProjectIdSchema,
 } from "@watchpost/contract"
-import { DeniedError, UnauthenticatedError } from "@watchpost/model"
+import { DeniedError, UnauthenticatedError } from "@watchpost/failure"
 import {
   Identity,
   MembershipStore,

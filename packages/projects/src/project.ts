@@ -4,7 +4,8 @@ import type {
   InvalidError,
   NotFoundError,
   UnavailableError,
-} from "@watchpost/model"
+} from "@watchpost/failure"
+
 import {
   OrganizationIdSchema,
   type OrganizationId,

@@ -1,11 +1,5 @@
-import {
-  CorruptError,
-  DeniedError,
-  InvalidError,
-  NotFoundError,
-  UnavailableError,
-} from "@watchpost/model"
-import { Database, Db, toCorrupt, toUnavailable } from "@watchpost/postgres"
+import { CorruptError, DeniedError, InvalidError, NotFoundError } from "@watchpost/failure"
+import { Database, Db, atDecode, atDatabase } from "@watchpost/postgres"
 import { and, eq, sql } from "drizzle-orm"
 import { Effect, Layer, Option, Schema } from "effect"
 import { SecureRandom } from "effect/crypto"
@@ -13,18 +7,10 @@ import { SecureRandom } from "effect/crypto"
 import {
   ProjectConfigSchema,
   ProjectDescriptorSchema,
-  type ProjectError,
   ProjectStore,
   ProjectSummarySchema,
 } from "../project.ts"
 import { projectKeys, projectTeams, projects } from "./schema.ts"
-
-const isProjectError = (cause: unknown): cause is ProjectError =>
-  cause instanceof CorruptError ||
-  cause instanceof DeniedError ||
-  cause instanceof InvalidError ||
-  cause instanceof NotFoundError ||
-  cause instanceof UnavailableError
 
 const denied = () => new DeniedError()
 const missing = () => new NotFoundError()
@@ -67,8 +53,8 @@ export const postgres = Layer.effect(
         .where(eq(projects.id, projectId))
         .groupBy(projects.id)
         .limit(1)
-        .pipe(Effect.mapError(toUnavailable))
-      const summaries = yield* decodeSummaries(rows).pipe(Effect.mapError(toCorrupt))
+        .pipe(atDatabase)
+      const summaries = yield* decodeSummaries(rows).pipe(atDecode)
       const summary = summaries[0]
       if (summary === undefined) return yield* new CorruptError({ reason: "项目读取为空" })
       return summary
@@ -83,36 +69,34 @@ export const postgres = Layer.effect(
           .where(and(eq(projects.organizationId, organizationId), eq(projects.enabled, true)))
           .groupBy(projects.id)
           .orderBy(projects.slug)
-          .pipe(Effect.mapError(toUnavailable))
-        return yield* decodeSummaries(rows).pipe(Effect.mapError(toCorrupt))
+          .pipe(atDatabase)
+        return yield* decodeSummaries(rows).pipe(atDecode)
       }),
       create: Effect.fn("ProjectStore.create")(function* (input) {
         if (input.teamIds.length === 0) return yield* invalid("项目必须至少属于一个 team")
         const projectId = (yield* random.uuidV4()).replaceAll("-", "")
         const publicKey = (yield* random.uuidV4()).replaceAll("-", "")
-        yield* database
-          .transaction(
-            Effect.gen(function* () {
-              const tx = yield* Db
-              const inserted = yield* tx
-                .insert(projects)
-                .values({
-                  id: projectId,
-                  organizationId: input.organizationId,
-                  slug: input.slug,
-                  platform: Option.getOrNull(input.platform),
-                })
-                .onConflictDoNothing()
-                .returning({ id: projects.id })
-              if (inserted.length === 0) return yield* invalid(`项目 slug 已存在: ${input.slug}`)
-              yield* tx
-                .insert(projectTeams)
-                .values(input.teamIds.map((teamId) => ({ projectId, teamId })))
-              yield* tx.insert(projectKeys).values({ projectId, publicKey })
-              return true
-            }),
-          )
-          .pipe(Effect.mapError((cause) => (isProjectError(cause) ? cause : toUnavailable(cause))))
+        yield* database.transaction(
+          Effect.gen(function* () {
+            const tx = yield* Db
+            const inserted = yield* tx
+              .insert(projects)
+              .values({
+                id: projectId,
+                organizationId: input.organizationId,
+                slug: input.slug,
+                platform: Option.getOrNull(input.platform),
+              })
+              .onConflictDoNothing()
+              .returning({ id: projects.id })
+            if (inserted.length === 0) return yield* invalid(`项目 slug 已存在: ${input.slug}`)
+            yield* tx
+              .insert(projectTeams)
+              .values(input.teamIds.map((teamId) => ({ projectId, teamId })))
+            yield* tx.insert(projectKeys).values({ projectId, publicKey })
+            return true
+          }),
+        )
         return yield* summaryOf(projectId)
       }),
       update: Effect.fn("ProjectStore.update")(function* (projectId, input) {
@@ -147,7 +131,7 @@ export const postgres = Layer.effect(
               return true
             }),
           )
-          .pipe(Effect.mapError(toUnavailable))
+          .pipe(atDatabase)
         if (!found) return Option.none()
         return Option.some(yield* summaryOf(projectId))
       }),
@@ -157,7 +141,7 @@ export const postgres = Layer.effect(
           .set({ enabled: false })
           .where(and(eq(projects.id, projectId), eq(projects.enabled, true)))
           .returning({ id: projects.id })
-          .pipe(Effect.mapError(toUnavailable))
+          .pipe(atDatabase)
         return rows.length > 0
       }),
       authorize: Effect.fn("ProjectStore.authorize")(function* (projectId, key) {
@@ -179,10 +163,10 @@ export const postgres = Layer.effect(
             ),
           )
           .limit(1)
-          .pipe(Effect.mapError(toUnavailable))
+          .pipe(atDatabase)
         const row = rows[0]
         if (row === undefined) return yield* denied()
-        return yield* Schema.decodeEffect(ProjectConfigSchema)(row).pipe(Effect.mapError(toCorrupt))
+        return yield* Schema.decodeEffect(ProjectConfigSchema)(row).pipe(atDecode)
       }),
       config: Effect.fn("ProjectStore.config")(function* (projectId) {
         const rows = yield* db
@@ -194,12 +178,10 @@ export const postgres = Layer.effect(
           .from(projects)
           .where(and(eq(projects.id, projectId), eq(projects.enabled, true)))
           .limit(1)
-          .pipe(Effect.mapError(toUnavailable))
+          .pipe(atDatabase)
         const row = rows[0]
         if (row === undefined) return Option.none()
-        const decoded = yield* Schema.decodeEffect(ProjectConfigSchema)(row).pipe(
-          Effect.mapError(toCorrupt),
-        )
+        const decoded = yield* Schema.decodeEffect(ProjectConfigSchema)(row).pipe(atDecode)
         return Option.some(decoded)
       }),
       get: Effect.fn("ProjectStore.get")(function* (projectId) {
@@ -214,12 +196,10 @@ export const postgres = Layer.effect(
           .where(and(eq(projects.id, projectId), eq(projects.enabled, true)))
           .groupBy(projects.id)
           .limit(1)
-          .pipe(Effect.mapError(toUnavailable))
+          .pipe(atDatabase)
         const row = rows[0]
         if (row === undefined) return yield* missing()
-        return yield* Schema.decodeEffect(ProjectDescriptorSchema)(row).pipe(
-          Effect.mapError(toCorrupt),
-        )
+        return yield* Schema.decodeEffect(ProjectDescriptorSchema)(row).pipe(atDecode)
       }),
     })
   }),

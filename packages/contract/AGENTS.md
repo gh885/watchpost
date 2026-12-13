@@ -10,4 +10,4 @@ HTTP 契约只描述形状与错误，不实现授权与存储，不依赖 `apps
 
 错误响应的 `type` 是客户端判别依据，不加 `code` 扩展（失败类的 `code` 只用于进程内与持久化判定）；`title` 是稳定英文摘要，实例文案用 `detail` 覆盖，面向用户的中文不落在 `title` 上。problem 的扩展字段必须可公开，禁止放驱动或异常原文。
 
-通用失败类归 `@watchpost/model`（带 problem 声明），契约只定义协议专属 problem（解帧、版本、体积、配额），不维护种类→problem 的映射表。
+通用失败类归 `@watchpost/failure`（带 problem 声明），契约只定义协议专属 problem（解帧、版本、体积、配额），不维护种类→problem 的映射表。

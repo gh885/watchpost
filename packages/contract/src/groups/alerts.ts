@@ -12,7 +12,7 @@ import { IssueIdSchema } from "@watchpost/issues/model"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 import { Authorization } from "../authorization.ts"
-import { CorruptError, NotFoundError, UnavailableError } from "@watchpost/model"
+import { CorruptError, NotFoundError, UnavailableError } from "@watchpost/failure"
 import { AlertRuleParamsSchema, ProjectParamsSchema } from "../schema/params.ts"
 import { TimestampSchema } from "../schema/vocabulary.ts"
 

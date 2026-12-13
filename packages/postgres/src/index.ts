@@ -1,3 +1,3 @@
 export { Database, Db, live, type Connection, type Queryable } from "./client.ts"
 export { epochMillis, epochOf, epochSeconds, toDate } from "./epoch.ts"
-export { toCorrupt, toUnavailable } from "./failure.ts"
+export { atDatabase, atDecode, attemptDecode, isDatabaseFault } from "./failure.ts"

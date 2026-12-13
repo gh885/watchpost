@@ -1,12 +1,5 @@
-import {
-  CorruptError,
-  DeniedError,
-  InvalidError,
-  NotFoundError,
-  UnavailableError,
-} from "@watchpost/model"
 import type { ProjectId } from "./model.ts"
-import { Db, toUnavailable } from "@watchpost/postgres"
+import { Db, atDatabase } from "@watchpost/postgres"
 import { eq, sql } from "drizzle-orm"
 import { Effect, Option } from "effect"
 import type { ProjectError } from "./project.ts"
@@ -23,15 +16,6 @@ export type ConfiguredProject = {
   readonly configRevision: number
 }
 
-const isProjectError = (cause: unknown): cause is ProjectError =>
-  cause instanceof CorruptError ||
-  cause instanceof DeniedError ||
-  cause instanceof InvalidError ||
-  cause instanceof NotFoundError ||
-  cause instanceof UnavailableError
-
-const toProjectError = (cause: unknown) => (isProjectError(cause) ? cause : toUnavailable(cause))
-
 export const configureProject = Effect.fn("projects.configure")(function* (
   input: ConfigureProjectInput,
 ): Effect.fn.Return<Option.Option<ConfiguredProject>, ProjectError, Db> {
@@ -45,7 +29,7 @@ export const configureProject = Effect.fn("projects.configure")(function* (
     })
     .where(eq(projects.id, input.projectId))
     .returning({ configRevision: projects.configRevision })
-    .pipe(Effect.mapError(toProjectError))
+    .pipe(atDatabase)
   const row = rows[0]
   if (row === undefined) return Option.none()
   return Option.some({ projectId: input.projectId, configRevision: row.configRevision })

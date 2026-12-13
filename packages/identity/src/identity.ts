@@ -1,4 +1,5 @@
-import type { CorruptError, UnauthenticatedError, UnavailableError } from "@watchpost/model"
+import type { CorruptError, UnauthenticatedError, UnavailableError } from "@watchpost/failure"
+
 import { Context, type Effect, type Option, Schema } from "effect"
 import { ORG_ROLE_VALUES } from "./access.ts"
 

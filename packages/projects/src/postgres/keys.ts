@@ -1,5 +1,5 @@
-import { CorruptError, InvalidError } from "@watchpost/model"
-import { Db, epochSeconds, toCorrupt, toUnavailable } from "@watchpost/postgres"
+import { CorruptError, InvalidError } from "@watchpost/failure"
+import { Db, epochSeconds, atDecode, atDatabase } from "@watchpost/postgres"
 import { and, desc, eq } from "drizzle-orm"
 import { Effect, Layer, Option, Schema } from "effect"
 import { SecureRandom } from "effect/crypto"
@@ -57,8 +57,8 @@ export const keys = (options: { readonly ingestUrl: string }) =>
           .from(projectKeys)
           .where(and(eq(projectKeys.projectId, projectId), eq(projectKeys.publicKey, publicKey)))
           .limit(1)
-          .pipe(Effect.mapError(toUnavailable))
-        const decoded = yield* decodeKeys(rows).pipe(Effect.mapError(toCorrupt))
+          .pipe(atDatabase)
+        const decoded = yield* decodeKeys(rows).pipe(atDecode)
         const key = decoded[0]
         return key === undefined ? Option.none<ProjectKey>() : Option.some(toKey(key))
       })
@@ -70,8 +70,8 @@ export const keys = (options: { readonly ingestUrl: string }) =>
             .from(projectKeys)
             .where(eq(projectKeys.projectId, projectId))
             .orderBy(desc(projectKeys.createdAt), desc(projectKeys.publicKey))
-            .pipe(Effect.mapError(toUnavailable))
-          const decoded = yield* decodeKeys(rows).pipe(Effect.mapError(toCorrupt))
+            .pipe(atDatabase)
+          const decoded = yield* decodeKeys(rows).pipe(atDecode)
           return decoded.map(toKey)
         }),
         create: Effect.fn("ProjectKeyStore.create")(function* (input: CreateKeyInput) {
@@ -85,7 +85,7 @@ export const keys = (options: { readonly ingestUrl: string }) =>
             })
             .onConflictDoNothing()
             .returning({ publicKey: projectKeys.publicKey })
-            .pipe(Effect.mapError(toUnavailable))
+            .pipe(atDatabase)
           if (rows.length === 0) return yield* invalid("采集 key 生成冲突")
           const created = yield* read(input.projectId, publicKey)
           if (Option.isNone(created))
@@ -106,7 +106,7 @@ export const keys = (options: { readonly ingestUrl: string }) =>
             .set(patch)
             .where(and(eq(projectKeys.projectId, projectId), eq(projectKeys.publicKey, publicKey)))
             .returning({ publicKey: projectKeys.publicKey })
-            .pipe(Effect.mapError(toUnavailable))
+            .pipe(atDatabase)
           if (rows.length === 0) return Option.none()
           const updated = yield* read(projectId, publicKey)
           if (Option.isNone(updated))
@@ -118,7 +118,7 @@ export const keys = (options: { readonly ingestUrl: string }) =>
             .delete(projectKeys)
             .where(and(eq(projectKeys.projectId, projectId), eq(projectKeys.publicKey, publicKey)))
             .returning({ publicKey: projectKeys.publicKey })
-            .pipe(Effect.mapError(toUnavailable))
+            .pipe(atDatabase)
           return rows.length > 0
         }),
       })

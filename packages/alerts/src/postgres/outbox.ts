@@ -1,17 +1,9 @@
-import { CorruptError, LeaseLostError, UnavailableError } from "@watchpost/model"
-import {
-  Database,
-  Db,
-  epochOf,
-  toCorrupt,
-  toUnavailable,
-  type Queryable,
-} from "@watchpost/postgres"
+import { CorruptError, UnavailableError } from "@watchpost/failure"
+import { Database, Db, atDatabase, atDecode, epochOf, type Queryable } from "@watchpost/postgres"
 import { IssueIdSchema } from "@watchpost/issues/model"
 import { ProjectIdSchema, type ProjectId } from "@watchpost/projects/model"
 import { and, asc, desc, eq, lte, or, sql } from "drizzle-orm"
 import { Effect, Layer, Option, Schema } from "effect"
-import type { AlertError } from "../alert-store.ts"
 import {
   DeliveryStateSchema,
   NotificationOutbox,
@@ -24,13 +16,6 @@ import {
 } from "../notification.ts"
 import { AlertActionSchema, AlertRuleIdSchema } from "../model.ts"
 import { alertHits, alertRules, notificationOutbox } from "./schema.ts"
-
-const isAlertError = (cause: unknown): cause is AlertError =>
-  cause instanceof CorruptError ||
-  cause instanceof LeaseLostError ||
-  cause instanceof UnavailableError
-
-const leaseLost = (delivery: Delivery) => new LeaseLostError({ detail: delivery.id })
 
 const ownership = (delivery: Delivery) =>
   and(
@@ -94,7 +79,7 @@ const decodeDelivery = Effect.fn("alerts.decodeDelivery")(function* (row: Delive
   if (Option.isNone(issueId))
     return yield* new CorruptError({ reason: `非法 issue id: ${row.issueId}` })
   if (Option.isNone(state)) return yield* new CorruptError({ reason: `非法投递状态: ${row.state}` })
-  const target = yield* decodeTarget(row.target).pipe(Effect.mapError(toCorrupt))
+  const target = yield* decodeTarget(row.target).pipe(atDecode)
   return {
     id: row.id,
     ruleId: ruleId.value,
@@ -129,10 +114,10 @@ export const enqueue = Effect.fn("alerts.enqueue")(function* (
     condition: input.condition,
     observed: input.observed,
     fired_at: input.firedAt,
-  }).pipe(Effect.mapError(toCorrupt))
+  }).pipe(atDecode)
   const targets = yield* Effect.forEach(
     input.actions,
-    (action) => Schema.encodeEffect(AlertActionSchema)(action).pipe(Effect.mapError(toCorrupt)),
+    (action) => Schema.encodeEffect(AlertActionSchema)(action).pipe(atDecode),
     { concurrency: 1 },
   )
   yield* db
@@ -149,7 +134,7 @@ export const enqueue = Effect.fn("alerts.enqueue")(function* (
     .onConflictDoNothing({
       target: [notificationOutbox.hitId, notificationOutbox.actionIndex],
     })
-    .pipe(Effect.mapError(toUnavailable))
+    .pipe(atDatabase)
 })
 
 const deliveriesOf = Effect.fn("alerts.deliveries")(function* (
@@ -169,7 +154,7 @@ const deliveriesOf = Effect.fn("alerts.deliveries")(function* (
     )
     .orderBy(desc(notificationOutbox.createdAt), desc(notificationOutbox.id))
     .limit(query.limit)
-    .pipe(Effect.mapError(toUnavailable))
+    .pipe(atDatabase)
   return yield* Effect.forEach(rows, decodeDelivery, { concurrency: 1 })
 })
 
@@ -196,7 +181,7 @@ const retryDelivery = Effect.fn("alerts.retryDelivery")(function* (
       ),
     )
     .returning({ id: notificationOutbox.id })
-    .pipe(Effect.mapError(toUnavailable))
+    .pipe(atDatabase)
   if (updated.length === 0) return Option.none()
   const rows = yield* db
     .select(deliveryColumns)
@@ -205,7 +190,7 @@ const retryDelivery = Effect.fn("alerts.retryDelivery")(function* (
     .innerJoin(alertRules, eq(alertRules.id, notificationOutbox.ruleId))
     .where(eq(notificationOutbox.id, deliveryId))
     .limit(1)
-    .pipe(Effect.mapError(toUnavailable))
+    .pipe(atDatabase)
   const row = rows[0]
   if (row === undefined) return Option.none()
   return Option.some(yield* decodeDelivery(row))
@@ -233,7 +218,7 @@ const claimNext = Effect.fn("NotificationOutbox.claimNext")(function* (
     .orderBy(asc(notificationOutbox.availableAt), asc(notificationOutbox.id))
     .limit(1)
     .for("update", { skipLocked: true })
-    .pipe(Effect.mapError(toUnavailable))
+    .pipe(atDatabase)
   const candidate = candidates[0]
   if (candidate === undefined) return Option.none()
   const rows = yield* db
@@ -246,11 +231,11 @@ const claimNext = Effect.fn("NotificationOutbox.claimNext")(function* (
     })
     .where(eq(notificationOutbox.id, candidate.id))
     .returning()
-    .pipe(Effect.mapError(toUnavailable))
+    .pipe(atDatabase)
   const claimed = rows[0]
   if (claimed === undefined) return yield* new UnavailableError({ reason: "领取没有返回租约" })
-  const target = yield* decodeTarget(claimed.target).pipe(Effect.mapError(toCorrupt))
-  const payload = yield* decodePayload(claimed.payload).pipe(Effect.mapError(toCorrupt))
+  const target = yield* decodeTarget(claimed.target).pipe(atDecode)
+  const payload = yield* decodePayload(claimed.payload).pipe(atDecode)
   const token = claimed.leaseToken ?? ""
   return Option.some({
     id: claimed.id,
@@ -268,17 +253,11 @@ export const postgres = Layer.effect(
     const database = yield* Database
     return NotificationOutbox.of({
       claim: Effect.fn("NotificationOutbox.claim")(function* (leaseSeconds) {
-        return yield* database
-          .transaction(
-            Effect.gen(function* () {
-              return yield* claimNext(yield* Db, leaseSeconds)
-            }),
-          )
-          .pipe(
-            Effect.mapError((cause: unknown) =>
-              isAlertError(cause) ? cause : toUnavailable(cause),
-            ),
-          )
+        return yield* database.transaction(
+          Effect.gen(function* () {
+            return yield* claimNext(yield* Db, leaseSeconds)
+          }),
+        )
       }),
       deliveries: Effect.fn("NotificationOutbox.deliveries")(function* (projectId, query) {
         return yield* deliveriesOf(yield* Db, projectId, query)
@@ -299,9 +278,8 @@ export const postgres = Layer.effect(
           })
           .where(and(ownership(delivery), sql`${notificationOutbox.leaseUntil} > now()`))
           .returning({ id: notificationOutbox.id })
-          .pipe(Effect.mapError(toUnavailable))
-        if (rows.length === 0) return yield* leaseLost(delivery)
-        return yield* Effect.void
+          .pipe(atDatabase)
+        return rows.length > 0
       }),
       fail: Effect.fn("NotificationOutbox.fail")(function* (
         delivery: Delivery,
@@ -323,9 +301,8 @@ export const postgres = Layer.effect(
           })
           .where(ownership(delivery))
           .returning({ id: notificationOutbox.id })
-          .pipe(Effect.mapError(toUnavailable))
-        if (rows.length === 0) return yield* leaseLost(delivery)
-        return yield* Effect.void
+          .pipe(atDatabase)
+        return rows.length > 0
       }),
     })
   }),
