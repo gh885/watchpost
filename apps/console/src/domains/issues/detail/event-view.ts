@@ -48,7 +48,7 @@ export function breadcrumbsFrom(raw: Raw, locale: string): readonly BreadcrumbVi
   return asArray(raw.breadcrumbs).flatMap((item, index) => {
     const record = asRecord(item)
     if (Option.isNone(record)) return []
-    const timestamp = Option.getOrUndefined(Option.fromUndefinedOr(record.value.timestamp))
+    const timestamp = record.value.timestamp
     return [
       {
         id: `${index}-${textOr(record.value.category, "default")}`,

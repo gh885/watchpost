@@ -17,6 +17,13 @@ const decodeIssueId = Schema.decodeUnknownSync(IssueIdSchema)
 
 export type EventFilters = Omit<ListEventsArgs["query"], "cursor" | "limit">
 
+const eventKeys = {
+  list: (userId: Option.Option<string>, projectId: string, filters: EventFilters) =>
+    ["events", Option.getOrUndefined(userId), projectId, "list", filters] as const,
+  detail: (userId: Option.Option<string>, projectId: string, eventId: string) =>
+    ["events", Option.getOrUndefined(userId), projectId, "detail", eventId] as const,
+}
+
 export function eventsQueryOptions(
   userId: Option.Option<string>,
   projectId: string,
@@ -24,7 +31,7 @@ export function eventsQueryOptions(
 ) {
   const { issueId: filterIssueId, ...restFilters } = filters
   return infiniteQueryOptions({
-    queryKey: ["events", Option.getOrUndefined(userId), projectId, "list", filters],
+    queryKey: eventKeys.list(userId, projectId, filters),
     enabled: Boolean(projectId && Option.isSome(userId)),
     initialPageParam: undefined as Cursor | undefined,
     queryFn: ({ pageParam, signal }) =>
@@ -56,7 +63,7 @@ export function eventQueryOptions(
   eventId: string,
 ) {
   return queryOptions({
-    queryKey: ["events", Option.getOrUndefined(userId), projectId, "detail", eventId],
+    queryKey: eventKeys.detail(userId, projectId, eventId),
     enabled: Boolean(projectId && eventId && Option.isSome(userId)),
     queryFn: ({ signal }) =>
       request(

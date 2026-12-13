@@ -30,20 +30,20 @@ const decodeEventId = Schema.decodeUnknownSync(EventIdSchema)
 type IssueFilters = Omit<ListIssuesArgs["query"], "cursor" | "limit">
 
 const issueKeys = {
-  project: (userId: string | undefined, projectId: string) =>
+  project: (userId: Option.Option<string>, projectId: string) =>
     ["issues", userId, projectId] as const,
-  details: (userId: string | undefined, projectId: string) =>
+  details: (userId: Option.Option<string>, projectId: string) =>
     [...issueKeys.project(userId, projectId), "detail"] as const,
-  detailScope: (userId: string | undefined, projectId: string, issueId: string) =>
+  detailScope: (userId: Option.Option<string>, projectId: string, issueId: string) =>
     [...issueKeys.details(userId, projectId), issueId] as const,
   detail: (
-    userId: string | undefined,
+    userId: Option.Option<string>,
     projectId: string,
     issueId: string,
     filters: IssueDetailFilters,
   ) => [...issueKeys.detailScope(userId, projectId, issueId), filters] as const,
   event: (
-    userId: string | undefined,
+    userId: Option.Option<string>,
     projectId: string,
     issueId: string,
     filters: IssueDetailFilters & { readonly eventId?: string },
@@ -58,7 +58,7 @@ export function issuesQueryOptions(
   filters: IssueFilters,
 ) {
   return infiniteQueryOptions({
-    queryKey: [...issueKeys.project(Option.getOrUndefined(userId), projectId), "list", filters],
+    queryKey: [...issueKeys.project(userId, projectId), "list", filters],
     enabled: Boolean(projectId && Option.isSome(userId)),
     initialPageParam: undefined as Cursor | undefined,
     queryFn: ({ pageParam, signal }) =>
@@ -90,7 +90,7 @@ export function issueQueryOptions(
   filters: IssueDetailFilters,
 ) {
   return queryOptions({
-    queryKey: issueKeys.detail(Option.getOrUndefined(userId), projectId, issueId, filters),
+    queryKey: issueKeys.detail(userId, projectId, issueId, filters),
     enabled: Boolean(projectId && issueId && Option.isSome(userId)),
     queryFn: ({ signal }) =>
       request(
@@ -112,7 +112,7 @@ export function issueEventQueryOptions(
 ) {
   const { eventId, ...eventFilters } = filters
   return queryOptions({
-    queryKey: issueKeys.event(Option.getOrUndefined(userId), projectId, issueId, filters),
+    queryKey: issueKeys.event(userId, projectId, issueId, filters),
     enabled: Boolean(projectId && issueId && Option.isSome(userId)),
     queryFn: ({ signal }) =>
       request(
@@ -131,7 +131,7 @@ export function issueEventQueryOptions(
 
 function issueTagValuesQueryOptions(userId: Option.Option<string>, projectId: string, key: string) {
   return queryOptions({
-    queryKey: [...issueKeys.project(Option.getOrUndefined(userId), projectId), "tags", key],
+    queryKey: [...issueKeys.project(userId, projectId), "tags", key],
     enabled: Boolean(projectId && Option.isSome(userId)),
     queryFn: ({ signal }) =>
       request(
@@ -162,12 +162,7 @@ export function issueTagsQueryOptions(
   filters: IssueTagsFilters,
 ) {
   return queryOptions({
-    queryKey: [
-      ...issueKeys.project(Option.getOrUndefined(userId), projectId),
-      "tags",
-      issueId,
-      filters,
-    ],
+    queryKey: [...issueKeys.project(userId, projectId), "tags", issueId, filters],
     enabled: Boolean(projectId && issueId && Option.isSome(userId)),
     queryFn: ({ signal }) =>
       request(
@@ -212,10 +207,10 @@ export function useBatchIssueStatus(userId: Option.Option<string>, projectId: st
       ),
     onSuccess: async () => {
       await queryClient.invalidateQueries({
-        queryKey: [...issueKeys.project(Option.getOrUndefined(userId), projectId), "list"],
+        queryKey: [...issueKeys.project(userId, projectId), "list"],
       })
       await queryClient.invalidateQueries({
-        queryKey: issueKeys.details(Option.getOrUndefined(userId), projectId),
+        queryKey: issueKeys.details(userId, projectId),
       })
     },
   })
@@ -239,10 +234,10 @@ export function useIssuePriority(userId: Option.Option<string>, projectId: strin
       ),
     onSuccess: async () => {
       await queryClient.invalidateQueries({
-        queryKey: [...issueKeys.project(Option.getOrUndefined(userId), projectId), "list"],
+        queryKey: [...issueKeys.project(userId, projectId), "list"],
       })
       await queryClient.invalidateQueries({
-        queryKey: issueKeys.details(Option.getOrUndefined(userId), projectId),
+        queryKey: issueKeys.details(userId, projectId),
       })
     },
   })
@@ -266,13 +261,13 @@ export function useIssueAssignee(userId: Option.Option<string>, projectId: strin
       ),
     onSuccess: async () => {
       await queryClient.invalidateQueries({
-        queryKey: [...issueKeys.project(Option.getOrUndefined(userId), projectId), "list"],
+        queryKey: [...issueKeys.project(userId, projectId), "list"],
       })
       await queryClient.invalidateQueries({
-        queryKey: issueKeys.details(Option.getOrUndefined(userId), projectId),
+        queryKey: issueKeys.details(userId, projectId),
       })
       await queryClient.invalidateQueries({
-        queryKey: [...issueKeys.project(Option.getOrUndefined(userId), projectId), "tags"],
+        queryKey: [...issueKeys.project(userId, projectId), "tags"],
       })
     },
   })
@@ -280,7 +275,7 @@ export function useIssueAssignee(userId: Option.Option<string>, projectId: strin
 
 function savedViewsQueryOptions(userId: Option.Option<string>, projectId: string) {
   return queryOptions({
-    queryKey: [...issueKeys.project(Option.getOrUndefined(userId), projectId), "views"],
+    queryKey: [...issueKeys.project(userId, projectId), "views"],
     enabled: Boolean(projectId && Option.isSome(userId)),
     queryFn: ({ signal }) =>
       request(
@@ -306,7 +301,7 @@ export function useCreateSavedView(userId: Option.Option<string>, projectId: str
       ),
     onSuccess: async () => {
       await queryClient.invalidateQueries({
-        queryKey: [...issueKeys.project(Option.getOrUndefined(userId), projectId), "views"],
+        queryKey: [...issueKeys.project(userId, projectId), "views"],
       })
     },
   })
@@ -324,7 +319,7 @@ export function useUpdateSavedView(userId: Option.Option<string>, projectId: str
       ),
     onSuccess: async () => {
       await queryClient.invalidateQueries({
-        queryKey: [...issueKeys.project(Option.getOrUndefined(userId), projectId), "views"],
+        queryKey: [...issueKeys.project(userId, projectId), "views"],
       })
     },
   })
@@ -341,7 +336,7 @@ export function useDeleteSavedView(userId: Option.Option<string>, projectId: str
       ),
     onSuccess: async () => {
       await queryClient.invalidateQueries({
-        queryKey: [...issueKeys.project(Option.getOrUndefined(userId), projectId), "views"],
+        queryKey: [...issueKeys.project(userId, projectId), "views"],
       })
     },
   })
@@ -359,14 +354,14 @@ export function useIssueStatus(userId: Option.Option<string>, projectId: string,
       ),
     onSuccess: async (issue) => {
       await queryClient.cancelQueries({
-        queryKey: issueKeys.project(Option.getOrUndefined(userId), projectId),
+        queryKey: issueKeys.project(userId, projectId),
       })
       queryClient.setQueriesData<Issue>(
-        { queryKey: issueKeys.detailScope(Option.getOrUndefined(userId), projectId, issueId) },
+        { queryKey: issueKeys.detailScope(userId, projectId, issueId) },
         (previous) => (previous === undefined ? previous : { ...previous, status: issue.status }),
       )
       await queryClient.invalidateQueries({
-        queryKey: [...issueKeys.project(Option.getOrUndefined(userId), projectId), "list"],
+        queryKey: [...issueKeys.project(userId, projectId), "list"],
       })
     },
   })
@@ -383,10 +378,10 @@ export function useDeleteIssue(userId: Option.Option<string>, projectId: string,
       ),
     onSuccess: async () => {
       queryClient.removeQueries({
-        queryKey: issueKeys.detailScope(Option.getOrUndefined(userId), projectId, issueId),
+        queryKey: issueKeys.detailScope(userId, projectId, issueId),
       })
       await queryClient.invalidateQueries({
-        queryKey: [...issueKeys.project(Option.getOrUndefined(userId), projectId), "list"],
+        queryKey: [...issueKeys.project(userId, projectId), "list"],
       })
     },
   })
