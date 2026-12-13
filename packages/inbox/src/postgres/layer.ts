@@ -141,6 +141,16 @@ export const postgres = Layer.effect(
         if (rows.length === 0) return yield* leaseLost(delivery)
         return yield* Effect.void
       }),
+      exhaust: Effect.fn("IngestQueue.exhaust")(function* (delivery) {
+        const rows = yield* connection
+          .update(inbox)
+          .set({ state: "failed", leaseToken: null, leaseUntil: null })
+          .where(ownership(delivery))
+          .returning({ id: inbox.id })
+          .pipe(Effect.mapError(toUnavailable))
+        if (rows.length === 0) return yield* leaseLost(delivery)
+        return yield* Effect.void
+      }),
       prune: Effect.fn("IngestQueue.prune")(function* (before) {
         const db = yield* Db
         const result = yield* db

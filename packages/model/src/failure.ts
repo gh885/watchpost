@@ -157,8 +157,12 @@ export type ClientFailureCode = (typeof CLIENT_FAILURE_CODES)[number]
 
 export type ClientFailure = Extract<Failure, { readonly code: ClientFailureCode }>
 
-export const withCause = <A extends Failure>(failure: A, cause: unknown): A =>
+const withCause = <A extends Failure>(failure: A, cause: unknown): A =>
   Object.assign(failure, { cause })
+
+export const unavailable = (cause: unknown) => withCause(new UnavailableError(), cause)
+
+export const corrupt = (cause: unknown) => withCause(new CorruptError(), cause)
 
 export const asClientFailure = (failure: Failure): ClientFailure =>
   failure.code === "LeaseLost" || failure.code === "SqlError"

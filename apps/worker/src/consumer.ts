@@ -87,9 +87,10 @@ export const consumer = (options: {
         }
         const delivery = claimed.value
         if (delivery.attempts > options.maxAttempts) {
-          yield* queue.fail(delivery, {
-            failure: new DefectError({ reason: "AttemptsExhausted" }),
-            retryAfter: Option.none(),
+          yield* queue.exhaust(delivery)
+          yield* Effect.logWarning("事件重试耗尽", {
+            deliveryId: delivery.id,
+            attempts: delivery.attempts,
           })
           yield* recordFailure(delivery, "attempts_exhausted")
           yield* Metric.update(outcomes, "exhausted")

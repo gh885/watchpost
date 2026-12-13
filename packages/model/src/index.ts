@@ -21,11 +21,12 @@ export {
   UnauthenticatedError,
   UnavailableError,
   asClientFailure,
+  corrupt,
   failureFromCode,
   failureFromRecord,
   PROBLEM_BASE_URL,
   toFailureRecord,
-  withCause,
+  unavailable,
 } from "./failure.ts"
 export { FAILURE_CODE_VALUES, FailureCodeSchema, FailureSchema } from "./failure.ts"
 export type { Cursor, Page } from "./pagination.ts"

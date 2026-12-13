@@ -15,7 +15,7 @@
 
 领域包按自己会产生的种类声明联合（`IngestError = CorruptError | LeaseLostError | UnavailableError`），服务签名不变；把 `unknown` 收敛成联合时写 `instanceof` 守卫。
 
-客户端可见的失败类同时就是 problem 声明：`UnauthenticatedError`…`DefectError` 继承 `HttpApiError.Problem`，`type`、状态码与 `title` 固定在类上，`title` 是稳定的英文摘要，与协议专属 problem 一致，中文文案由产生处写在 `detail` 或 `reason` 上；端点 `error:` 直接列出这些类，由框架序列化，没有查表投影。协议专属错误（relay 的解帧、版本、体积、配额）另立 problem 类，不进通用词汇。`cause` 不在 schema 里（放进扩展字段会被序列化），用 `withCause` 附加，只接真实异常；id、slug 这类上下文走 `detail`、`reason` 或 span 属性，不塞进 `cause`。
+客户端可见的失败类同时就是 problem 声明：`UnauthenticatedError`…`DefectError` 继承 `HttpApiError.Problem`，`type`、状态码与 `title` 固定在类上，`title` 是稳定的英文摘要，与协议专属 problem 一致，中文文案由产生处写在 `detail` 或 `reason` 上；端点 `error:` 直接列出这些类，由框架序列化，没有查表投影。协议专属错误（relay 的解帧、版本、体积、配额）另立 problem 类，不进通用词汇。`cause` 不在 schema 里（放进扩展字段会被序列化），只能经 `unavailable(cause)`/`corrupt(cause)` 附加，且只接真实异常；id、slug 这类上下文走 `detail`、`reason` 或 span 属性，不塞进 `cause`。5xx problem 与未捕获异常经 `ErrorReporter` 进日志（4xx problem 在框架里已标记忽略），api 与 relay 各装一个 reporter。
 
 `ClientFailureCode` 只列客户端可见的种类：`LeaseLost`、`SqlError` 是内部种类，不是 problem，必须在产生处或边界折成 `UnavailableError`：数据库事务在 `@watchpost/postgres` 的 `Database.transaction` 里折 `SqlError`，relay 用 `asClientFailure` 折；领域包的 postgres 适配层用同一个包的 `toUnavailable`/`toCorrupt` 折驱动与解码异常，所以适配层以外不再出现 `cause` 组装。`LeaseLostError` 只留在 worker 面向的队列方法签名里，api 的读路径不返回它。视图的分页、配额等内部信息同理不进 problem。
 
@@ -55,7 +55,7 @@ Client Keys 每个 key 一个面板，表头放配置 / 启停 / 删除，正文
 
 `IngestQueue.complete` 与 `fail` 取调用方事务的 `Db`；worker 在 `Database.transaction` 内完成业务写入与任务确认，两者原子提交。
 
-失败码是持久化的外部分类；是否重试由 worker 的 `RETRYABLE` 决定，未知错误与次数耗尽记为 `Defect`，不重试。
+失败码是持久化的外部分类；是否重试由 worker 的 `RETRYABLE` 决定，未知错误记为 `Defect`，不重试。次数耗尽不是失败种类：终态由 `exhaust` 把行改成 `failed`，`last_error` 保留最后一次真实失败，耗尽本身只进 outcome 的 `attempts_exhausted` 与 metric。
 
 归一化、归组和描述是纯函数。
 

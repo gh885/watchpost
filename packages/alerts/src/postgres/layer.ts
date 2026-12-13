@@ -1,4 +1,4 @@
-import { UnavailableError } from "@watchpost/model"
+import { CorruptError, UnavailableError } from "@watchpost/model"
 import {
   Db,
   epochOf,
@@ -97,10 +97,14 @@ const decodeHit = Effect.fn("alerts.decodeHit")(function* (row: HitRow) {
   const projectId = decodeProjectId(row.projectId)
   const issueId = decodeIssueId(row.issueId)
   const eventId = decodeEventId(row.eventId)
-  if (Option.isNone(ruleId)) return yield* toCorrupt(`非法规则 id: ${row.ruleId}`)
-  if (Option.isNone(projectId)) return yield* toCorrupt(`非法项目 id: ${row.projectId}`)
-  if (Option.isNone(issueId)) return yield* toCorrupt(`非法 issue id: ${row.issueId}`)
-  if (Option.isNone(eventId)) return yield* toCorrupt(`非法事件 id: ${row.eventId}`)
+  if (Option.isNone(ruleId))
+    return yield* new CorruptError({ reason: `非法规则 id: ${row.ruleId}` })
+  if (Option.isNone(projectId))
+    return yield* new CorruptError({ reason: `非法项目 id: ${row.projectId}` })
+  if (Option.isNone(issueId))
+    return yield* new CorruptError({ reason: `非法 issue id: ${row.issueId}` })
+  if (Option.isNone(eventId))
+    return yield* new CorruptError({ reason: `非法事件 id: ${row.eventId}` })
   return {
     id: row.id,
     ruleId: ruleId.value,

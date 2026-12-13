@@ -1,6 +1,6 @@
-import { InvalidError, NotFoundError, UnavailableError, withCause } from "@watchpost/model"
+import { CorruptError, InvalidError, NotFoundError, UnavailableError } from "@watchpost/model"
 import { type ProjectId, type Slug } from "@watchpost/projects/model"
-import { Database, Db, toUnavailable } from "@watchpost/postgres"
+import { Database, Db, toCorrupt, toUnavailable } from "@watchpost/postgres"
 import { projects } from "@watchpost/projects/postgres/schema"
 import { eq, inArray } from "drizzle-orm"
 import { DateTime, Effect, Option } from "effect"
@@ -15,7 +15,7 @@ import {
 } from "./postgres/schema.ts"
 import { READ_SCOPE_VALUES, type AuthScope } from "./scope.ts"
 
-export type ProvisionTokenError = InvalidError | NotFoundError | UnavailableError
+export type ProvisionTokenError = CorruptError | InvalidError | NotFoundError | UnavailableError
 
 export type ProvisionTokenInput = {
   readonly name: string
@@ -38,6 +38,7 @@ type Subject = {
 }
 
 const isProvisionTokenError = (cause: unknown): cause is ProvisionTokenError =>
+  cause instanceof CorruptError ||
   cause instanceof InvalidError ||
   cause instanceof NotFoundError ||
   cause instanceof UnavailableError
@@ -119,7 +120,7 @@ export const provisionToken = Effect.fn("identity.provisionToken")(function* (
           tokenHash,
           scopes: [...input.scopes],
           expiresAt,
-        }).pipe(Effect.mapError((cause) => withCause(new InvalidError(), cause)))
+        }).pipe(Effect.mapError(toCorrupt))
         const inserted = yield* tx
           .insert(authTokens)
           .values(values)

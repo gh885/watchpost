@@ -87,10 +87,13 @@ const decodeDelivery = Effect.fn("alerts.decodeDelivery")(function* (row: Delive
   const projectId = decodeProjectId(row.projectId)
   const issueId = decodeIssueId(row.issueId)
   const state = decodeState(row.state)
-  if (Option.isNone(ruleId)) return yield* toCorrupt(`非法规则 id: ${row.ruleId}`)
-  if (Option.isNone(projectId)) return yield* toCorrupt(`非法项目 id: ${row.projectId}`)
-  if (Option.isNone(issueId)) return yield* toCorrupt(`非法 issue id: ${row.issueId}`)
-  if (Option.isNone(state)) return yield* toCorrupt(`非法投递状态: ${row.state}`)
+  if (Option.isNone(ruleId))
+    return yield* new CorruptError({ reason: `非法规则 id: ${row.ruleId}` })
+  if (Option.isNone(projectId))
+    return yield* new CorruptError({ reason: `非法项目 id: ${row.projectId}` })
+  if (Option.isNone(issueId))
+    return yield* new CorruptError({ reason: `非法 issue id: ${row.issueId}` })
+  if (Option.isNone(state)) return yield* new CorruptError({ reason: `非法投递状态: ${row.state}` })
   const target = yield* decodeTarget(row.target).pipe(Effect.mapError(toCorrupt))
   return {
     id: row.id,

@@ -15,7 +15,7 @@ import { live as postgres } from "@watchpost/postgres"
 import { postgres as projects } from "@watchpost/projects/postgres"
 import { keys as projectKeysStore } from "@watchpost/projects/postgres/keys"
 import { NodeHttpServer } from "@effect/platform-node"
-import { type Context, Effect, Layer, Option } from "effect"
+import { type Context, Effect, ErrorReporter, Layer, Option } from "effect"
 import { Digest, SecureRandom } from "effect/crypto"
 import { HttpMiddleware, HttpRouter } from "effect/http"
 import { apiRoutes } from "./api.ts"
@@ -24,6 +24,7 @@ import { authRoutes } from "./auth/routes.ts"
 import type { apiConfig } from "./config/env.ts"
 import { authProviders, eventRetention } from "./config/handler.ts"
 import { pageSize } from "./http/pagination.ts"
+import { reporting } from "./http/reporting.ts"
 
 type ApiConfig = Effect.Success<typeof apiConfig>
 
@@ -37,6 +38,7 @@ export const appLayer = (config: ApiConfig, context: Context.Context<never>) =>
         }),
       ),
   }).pipe(
+    Layer.provide(ErrorReporter.layer([reporting(context)])),
     Layer.provide(pageSize(config.pageSize)),
     Layer.provide(
       authProviders(configuredProviders(Option.fromUndefinedOr(config.authSocialProviders))),
