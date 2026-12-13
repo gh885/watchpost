@@ -41,11 +41,14 @@ export const readSentryAuth = Effect.fn("relay.readSentryAuth")(function* (
     return yield* new UnauthenticatedError({ detail: "缺少鉴权信息" })
   }
 
-  const version = Option.fromUndefinedOr(auth.value.sentry_version)
-  if (Option.isSome(version) && version.value !== SUPPORTED_PROTOCOL_VERSION) {
+  const unsupported = Option.filter(
+    Option.fromUndefinedOr(auth.value.sentry_version),
+    (version) => version !== SUPPORTED_PROTOCOL_VERSION,
+  )
+  if (Option.isSome(unsupported)) {
     return yield* new UnsupportedProtocolVersion({
-      detail: `不支持的协议版本 ${version.value}`,
-      version: version.value,
+      detail: `不支持的协议版本 ${unsupported.value}`,
+      version: unsupported.value,
     })
   }
 

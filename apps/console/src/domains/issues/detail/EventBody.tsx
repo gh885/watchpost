@@ -143,12 +143,12 @@ export function IssueEventBody({
   const handled = Option.map(handledFrom(event.raw), (value) =>
     value ? t("detail.event.handledYes") : t("detail.event.handledNo"),
   )
-  const frames = Option.fromUndefinedOr(data.exception).pipe(
-    Option.flatMap((exception) => Option.fromUndefinedOr(exception.values[0])),
-    Option.flatMap((value) => Option.fromUndefinedOr(value.stacktrace)),
-    Option.map((stacktrace) => stacktrace.frames),
-    Option.getOrElse(() => []),
-  )
+  const frames = Option.gen(function* () {
+    const exception = yield* Option.fromUndefinedOr(data.exception)
+    const value = yield* Option.fromUndefinedOr(exception.values[0])
+    const stacktrace = yield* Option.fromUndefinedOr(value.stacktrace)
+    return stacktrace.frames
+  }).pipe(Option.getOrElse(() => []))
   return (
     <article className="console-issue-detail-event">
       <header ref={headerRef} data-stuck={stuck} className="console-issue-detail-event-header">

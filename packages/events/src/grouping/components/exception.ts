@@ -18,12 +18,7 @@ export const exceptionComponents = (
           Option.getOrNull(Option.fromUndefinedOr(entry.type)),
           frames.length > 0
             ? ["stacktrace", ...frames]
-            : [
-                "value",
-                normalizeValue(
-                  Option.getOrElse(Option.fromUndefinedOr(entry.value), () => "<unlabeled>"),
-                ),
-              ],
+            : ["value", normalizeValue(entry.value ?? "<unlabeled>")],
         ])
       }),
     )

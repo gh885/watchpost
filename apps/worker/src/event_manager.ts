@@ -76,7 +76,7 @@ export class EventManager extends Context.Service<
                 location: descriptor.location,
                 grouping: { ...grouping, hash },
               })
-              if (Option.isSome(options.complete)) yield* options.complete.value
+              yield* Option.getOrElse(options.complete, () => Effect.void)
               return { kind: "stored", eventId: event.event.event_id, issueId } as const
             }),
           )
@@ -87,7 +87,7 @@ export class EventManager extends Context.Service<
                 database.transaction(
                   Effect.gen(function* () {
                     yield* events.writeBody(event, options.receivedAt)
-                    if (Option.isSome(options.complete)) yield* options.complete.value
+                    yield* Option.getOrElse(options.complete, () => Effect.void)
                     return { kind: "duplicate", eventId: error.eventId } as const
                   }),
                 ),

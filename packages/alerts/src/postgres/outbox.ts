@@ -251,7 +251,7 @@ const claimNext = Effect.fn("NotificationOutbox.claimNext")(function* (
   if (claimed === undefined) return yield* new UnavailableError({ reason: "领取没有返回租约" })
   const target = yield* decodeTarget(claimed.target).pipe(Effect.mapError(toCorrupt))
   const payload = yield* decodePayload(claimed.payload).pipe(Effect.mapError(toCorrupt))
-  const token = Option.getOrElse(Option.fromNullOr(claimed.leaseToken), () => "")
+  const token = claimed.leaseToken ?? ""
   return Option.some({
     id: claimed.id,
     token,

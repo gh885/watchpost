@@ -32,14 +32,15 @@ export const listIssues = Effect.fn("issues.list")(function* ({ query }: ListIss
   const projectId = yield* CurrentProject
   const store = yield* IssueStore
   const pageSize = yield* PageSize
+  const environments = Option.filter(
+    Option.fromUndefinedOr(query.environment),
+    (environment) => environment !== "",
+  )
   const issues = yield* store.list(projectId, {
     status: Option.fromUndefinedOr(query.status),
     search: Option.fromUndefinedOr(query.search),
     level: Option.fromUndefinedOr(query.level),
-    environments: Option.some([
-      ...(query.environments ?? []),
-      ...(query.environment === undefined || query.environment === "" ? [] : [query.environment]),
-    ]),
+    environments: Option.some([...(query.environments ?? []), ...Option.toArray(environments)]),
     sort: Option.fromUndefinedOr(query.sort),
     trend: Option.fromUndefinedOr(query.trend),
     start: Option.fromUndefinedOr(query.start),

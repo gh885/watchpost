@@ -125,7 +125,7 @@ export const issueConditions = (
       onNone: () => undefined,
       onSome: (cursorValue) =>
         input.byMetric
-          ? sql`(${input.sortMetric}, ${issues.lastSeen}, ${issues.id}) < (${Option.getOrElse(Option.fromUndefinedOr(cursorValue.count), () => 0)}, ${new Date(cursorValue.timestamp)}, ${cursorValue.id}::uuid)`
+          ? sql`(${input.sortMetric}, ${issues.lastSeen}, ${issues.id}) < (${cursorValue.count ?? 0}, ${new Date(cursorValue.timestamp)}, ${cursorValue.id}::uuid)`
           : sql`(${input.sortTimestamp}, ${issues.id}) < (${new Date(cursorValue.timestamp)}, ${cursorValue.id}::uuid)`,
     }),
   ]

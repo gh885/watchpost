@@ -91,11 +91,13 @@ function parseCustomWindow(
   start: unknown,
   end: unknown,
 ): Option.Option<{ readonly start: number; readonly end: number }> {
-  if (Option.getOrUndefined(range) !== "custom") return Option.none()
-  return Option.flatMap(parseTimestamp(start), (started) =>
-    Option.flatMap(parseTimestamp(end), (ended) =>
-      started < ended ? Option.some({ start: started, end: ended }) : Option.none(),
-    ),
+  return Option.flatMap(
+    Option.filter(range, (value) => value === "custom"),
+    () =>
+      Option.all([parseTimestamp(start), parseTimestamp(end)]).pipe(
+        Option.filter(([started, ended]) => started < ended),
+        Option.map(([started, ended]) => ({ start: started, end: ended })),
+      ),
   )
 }
 
