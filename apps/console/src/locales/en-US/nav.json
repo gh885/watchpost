@@ -13,6 +13,8 @@
   "aria.main": "Primary navigation",
   "aria.secondary": "Secondary navigation",
   "aria.skipToContent": "Skip to main content",
+  "explore.errors": "Errors",
+  "explore.releases": "Releases",
   "issues.autofix": "Autofix",
   "issues.errors": "Errors & Outages",
   "issues.feed": "Feed",

@@ -19,6 +19,8 @@ import { Route as EventsEventIdRouteImport } from './routes/events/$eventId'
 import { Route as IssuesIndexRouteImport } from './routes/issues/index'
 import { Route as IssuesIssueIdRouteImport } from './routes/issues/$issueId'
 import { Route as SettingsIndexRouteImport } from './routes/settings/index'
+import { Route as EventsReleasesIndexRouteImport } from './routes/events/releases/index'
+import { Route as EventsReleasesVersionRouteImport } from './routes/events/releases/$version'
 import { Route as SettingsAccountSectionRouteImport } from './routes/settings/account/$section'
 import { Route as SettingsOrganizationSectionRouteImport } from './routes/settings/organization/$section'
 import { Route as SettingsOrganizationStatsRouteImport } from './routes/settings/organization/stats'
@@ -81,6 +83,16 @@ const IssuesIssueIdRoute = IssuesIssueIdRouteImport.update({
 const SettingsIndexRoute = SettingsIndexRouteImport.update({
   id: '/settings/',
   path: '/settings/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EventsReleasesIndexRoute = EventsReleasesIndexRouteImport.update({
+  id: '/events/releases/',
+  path: '/events/releases/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const EventsReleasesVersionRoute = EventsReleasesVersionRouteImport.update({
+  id: '/events/releases/$version',
+  path: '/events/releases/$version',
   getParentRoute: () => rootRouteImport,
 } as any)
 const SettingsAccountSectionRoute = SettingsAccountSectionRouteImport.update({
@@ -172,9 +184,11 @@ export interface FileRoutesByFullPath {
   '/events/': typeof EventsIndexRoute
   '/issues/': typeof IssuesIndexRoute
   '/settings/': typeof SettingsIndexRoute
+  '/events/releases/$version': typeof EventsReleasesVersionRoute
   '/settings/account/$section': typeof SettingsAccountSectionRoute
   '/settings/organization/$section': typeof SettingsOrganizationSectionRoute
   '/settings/organization/stats': typeof SettingsOrganizationStatsRoute
+  '/events/releases/': typeof EventsReleasesIndexRoute
   '/settings/account/api/auth-tokens': typeof SettingsAccountApiAuthTokensRoute
   '/settings/organization/projects/new': typeof SettingsOrganizationProjectsNewRoute
   '/settings/projects/$projectId/$section': typeof SettingsProjectsProjectIdSectionRoute
@@ -197,9 +211,11 @@ export interface FileRoutesByTo {
   '/events': typeof EventsIndexRoute
   '/issues': typeof IssuesIndexRoute
   '/settings': typeof SettingsIndexRoute
+  '/events/releases/$version': typeof EventsReleasesVersionRoute
   '/settings/account/$section': typeof SettingsAccountSectionRoute
   '/settings/organization/$section': typeof SettingsOrganizationSectionRoute
   '/settings/organization/stats': typeof SettingsOrganizationStatsRoute
+  '/events/releases': typeof EventsReleasesIndexRoute
   '/settings/account/api/auth-tokens': typeof SettingsAccountApiAuthTokensRoute
   '/settings/organization/projects/new': typeof SettingsOrganizationProjectsNewRoute
   '/settings/projects/$projectId/$section': typeof SettingsProjectsProjectIdSectionRoute
@@ -223,9 +239,11 @@ export interface FileRoutesById {
   '/events/': typeof EventsIndexRoute
   '/issues/': typeof IssuesIndexRoute
   '/settings/': typeof SettingsIndexRoute
+  '/events/releases/$version': typeof EventsReleasesVersionRoute
   '/settings/account/$section': typeof SettingsAccountSectionRoute
   '/settings/organization/$section': typeof SettingsOrganizationSectionRoute
   '/settings/organization/stats': typeof SettingsOrganizationStatsRoute
+  '/events/releases/': typeof EventsReleasesIndexRoute
   '/settings/account/api/auth-tokens': typeof SettingsAccountApiAuthTokensRoute
   '/settings/organization/projects/new': typeof SettingsOrganizationProjectsNewRoute
   '/settings/projects/$projectId/$section': typeof SettingsProjectsProjectIdSectionRoute
@@ -250,9 +268,11 @@ export interface FileRouteTypes {
     | '/events/'
     | '/issues/'
     | '/settings/'
+    | '/events/releases/$version'
     | '/settings/account/$section'
     | '/settings/organization/$section'
     | '/settings/organization/stats'
+    | '/events/releases/'
     | '/settings/account/api/auth-tokens'
     | '/settings/organization/projects/new'
     | '/settings/projects/$projectId/$section'
@@ -275,9 +295,11 @@ export interface FileRouteTypes {
     | '/events'
     | '/issues'
     | '/settings'
+    | '/events/releases/$version'
     | '/settings/account/$section'
     | '/settings/organization/$section'
     | '/settings/organization/stats'
+    | '/events/releases'
     | '/settings/account/api/auth-tokens'
     | '/settings/organization/projects/new'
     | '/settings/projects/$projectId/$section'
@@ -300,9 +322,11 @@ export interface FileRouteTypes {
     | '/events/'
     | '/issues/'
     | '/settings/'
+    | '/events/releases/$version'
     | '/settings/account/$section'
     | '/settings/organization/$section'
     | '/settings/organization/stats'
+    | '/events/releases/'
     | '/settings/account/api/auth-tokens'
     | '/settings/organization/projects/new'
     | '/settings/projects/$projectId/$section'
@@ -326,9 +350,11 @@ export interface RootRouteChildren {
   EventsIndexRoute: typeof EventsIndexRoute
   IssuesIndexRoute: typeof IssuesIndexRoute
   SettingsIndexRoute: typeof SettingsIndexRoute
+  EventsReleasesVersionRoute: typeof EventsReleasesVersionRoute
   SettingsAccountSectionRoute: typeof SettingsAccountSectionRoute
   SettingsOrganizationSectionRoute: typeof SettingsOrganizationSectionRoute
   SettingsOrganizationStatsRoute: typeof SettingsOrganizationStatsRoute
+  EventsReleasesIndexRoute: typeof EventsReleasesIndexRoute
   SettingsAccountApiAuthTokensRoute: typeof SettingsAccountApiAuthTokensRoute
   SettingsOrganizationProjectsNewRoute: typeof SettingsOrganizationProjectsNewRoute
   SettingsProjectsProjectIdSectionRoute: typeof SettingsProjectsProjectIdSectionRoute
@@ -411,6 +437,20 @@ declare module '@tanstack/react-router' {
       path: '/settings'
       fullPath: '/settings/'
       preLoaderRoute: typeof SettingsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/events/releases/': {
+      id: '/events/releases/'
+      path: '/events/releases'
+      fullPath: '/events/releases/'
+      preLoaderRoute: typeof EventsReleasesIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/events/releases/$version': {
+      id: '/events/releases/$version'
+      path: '/events/releases/$version'
+      fullPath: '/events/releases/$version'
+      preLoaderRoute: typeof EventsReleasesVersionRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/settings/account/$section': {
@@ -518,9 +558,11 @@ const rootRouteChildren: RootRouteChildren = {
   EventsIndexRoute: EventsIndexRoute,
   IssuesIndexRoute: IssuesIndexRoute,
   SettingsIndexRoute: SettingsIndexRoute,
+  EventsReleasesVersionRoute: EventsReleasesVersionRoute,
   SettingsAccountSectionRoute: SettingsAccountSectionRoute,
   SettingsOrganizationSectionRoute: SettingsOrganizationSectionRoute,
   SettingsOrganizationStatsRoute: SettingsOrganizationStatsRoute,
+  EventsReleasesIndexRoute: EventsReleasesIndexRoute,
   SettingsAccountApiAuthTokensRoute: SettingsAccountApiAuthTokensRoute,
   SettingsOrganizationProjectsNewRoute: SettingsOrganizationProjectsNewRoute,
   SettingsProjectsProjectIdSectionRoute: SettingsProjectsProjectIdSectionRoute,

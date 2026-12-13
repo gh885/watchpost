@@ -16,6 +16,7 @@ import { postgres as issueStorePostgres } from "@watchpost/issues"
 import { postgres as outcomes } from "@watchpost/inbox/postgres/outcomes"
 import { live as postgres } from "@watchpost/postgres"
 import { postgres as projects } from "@watchpost/projects/postgres"
+import { postgres as releases } from "@watchpost/releases/postgres"
 import { keys as projectKeysStore } from "@watchpost/projects/postgres/keys"
 import { NodeHttpServer } from "@effect/platform-node"
 import { Effect, Layer, Option } from "effect"
@@ -82,9 +83,7 @@ export const appLayer = (config: ApiConfig) =>
       Layer.provide(Digest.layerWebCrypto),
       Layer.provide(SecureRandom.layerWebCrypto),
       Layer.provide(outcomes),
-      Layer.provide(alerts),
-      Layer.provide(alertOutbox),
-      Layer.provide(eventStorePostgres),
+      Layer.provide([alerts, releases, alertOutbox, eventStorePostgres]),
     )
     .pipe(
       Layer.provide(issueStorePostgres(eventTable)),

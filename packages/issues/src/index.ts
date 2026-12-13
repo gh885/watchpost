@@ -39,7 +39,12 @@ export {
 } from "./model.ts"
 export type { ActionPosition, RecordedAction } from "./action-log.ts"
 export { ActionLog, RecordedActionSchema } from "./action-log.ts"
-export type { IssueTagsOptions, ListOptions, RecordInput } from "./issue-store.ts"
+export type {
+  IssueReleaseInput,
+  IssueTagsOptions,
+  ListOptions,
+  RecordInput,
+} from "./issue-store.ts"
 export type { IssueTagSort } from "./model.ts"
 export type { IssueError } from "./issue-store.ts"
 export { IssueStore } from "./issue-store.ts"

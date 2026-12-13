@@ -17,6 +17,11 @@ export const SECTIONS = [
 
 export type SectionId = (typeof SECTIONS)[number]["id"] | "settings"
 
+export const EXPLORE_SECTIONS = [
+  { id: "errors", to: "/events", label: (t: TFunction<"nav">) => t("explore.errors") },
+  { id: "releases", to: "/events/releases", label: (t: TFunction<"nav">) => t("explore.releases") },
+] as const
+
 export type SettingsScope = "organization" | "project" | "account"
 
 export type SettingsNavItem = {

@@ -98,7 +98,7 @@ Sentry 页面职责参考 [Issues](https://docs.sentry.io/product/issues/)、[Is
 
 - 事实流已落地，有打日志与告警求值两个消费者；与 `issue_activities` 双写，展示面改读事实流后删掉后者，事实流的保留与清理口径未定。
 - 告警已有规则、节流、命中与 webhook 投递（事务 outbox + 退避重试），控制台可增删改启停并查看命中与投递、手动重试失败投递；本期不再补邮件渠道、用户数阈值、environment 过滤、命中记录分页与投递批量重试。
-- `release` 只是事件上的过滤字符串；自动重开按解决时间生效，缺「仅更新 release 才重开」的条件。
+- Release 已有实体、项目/环境关联与「在下一个 Release 中解决」的重开闸门，控制台有列表与详情；缺 commits/deploys、归档与按 release 的 Issue 统计，见 [Release](releases.md)。
 - Issue 有状态、优先级、负责人与单条删除；缺合并、ignore-until、评论、批量删除。
 - 控制台覆盖组织 / 项目 / 账户三层设置，项目列表、新建项目、通用设置、Project Teams、Client Keys、个人令牌可用，其余入口是占位页；缺项目级保留期、key 详情、令牌编辑。
 - 清理覆盖正文、索引行与 inbox 去重记录，Issue 行与活动永久增长；缺已删 Issue 正文的即时回收与过期直链文案。

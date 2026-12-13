@@ -227,6 +227,13 @@ export function IssueDetailHeader({
                   </DropdownMenuItem>
                   <DropdownMenuItem
                     onClick={() => {
+                      status.mutate({ status: "resolved", resolvedInNextRelease: true })
+                    }}
+                  >
+                    {t("feed.resolveInNextRelease")}
+                  </DropdownMenuItem>
+                  <DropdownMenuItem
+                    onClick={() => {
                       status.mutate("unresolved")
                     }}
                   >

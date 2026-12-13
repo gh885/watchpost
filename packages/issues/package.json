@@ -6,7 +6,8 @@
   "exports": {
     ".": "./src/index.ts",
     "./model": "./src/model.ts",
-    "./postgres/actions": "./src/postgres/action-log.ts"
+    "./postgres/actions": "./src/postgres/action-log.ts",
+    "./postgres/schema": "./src/postgres/schema.ts"
   },
   "scripts": {
     "db:generate": "drizzle-kit generate"

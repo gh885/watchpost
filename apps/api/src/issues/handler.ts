@@ -20,7 +20,8 @@ import {
 import { EventStore } from "@watchpost/eventstore"
 import { IssueStore, type IssueError } from "@watchpost/issues"
 import { Database, type Db } from "@watchpost/postgres"
-import { Effect, Option } from "effect"
+import { ReleaseStore } from "@watchpost/releases"
+import { DateTime, Effect, Option } from "effect"
 import { PageSize } from "../http/pagination.ts"
 import { requireScope } from "../auth/scopes.ts"
 
@@ -31,13 +32,21 @@ export const listIssues = Effect.fn("issues.list")(function* ({ query }: ListIss
   yield* requireScope("event:read")
   const projectId = yield* CurrentProject
   const store = yield* IssueStore
+  const releases = yield* ReleaseStore
   const pageSize = yield* PageSize
   const environments = Option.filter(
     Option.fromUndefinedOr(query.environment),
     (environment) => environment !== "",
   )
+  const release = yield* Option.match(Option.fromUndefinedOr(query.release), {
+    onNone: () => Effect.succeedNone,
+    onSome: (version) => releases.find(projectId, version),
+  })
+  if (Option.isNone(release) && query.release !== undefined)
+    return { issues: [], nextCursor: Option.none() }
   const issues = yield* store.list(projectId, {
     status: Option.fromUndefinedOr(query.status),
+    releaseId: release,
     search: Option.fromUndefinedOr(query.search),
     level: Option.fromUndefinedOr(query.level),
     environments: Option.some([...(query.environments ?? []), ...Option.toArray(environments)]),
@@ -167,7 +176,7 @@ export const setIssuesStatus = Effect.fn("issues.setStatuses")(function* ({
   yield* Effect.annotateCurrentSpan({ issueIds: ids.length, status: payload.status })
   yield* Effect.forEach(
     ids,
-    (issueId) => store.setStatus(projectId, issueId, payload.status, actorId),
+    (issueId) => store.setStatus(projectId, issueId, payload.status, actorId, Option.none()),
     { concurrency: 1, discard: true },
   ).pipe(storeTransaction)
   return { updated: ids.length }
@@ -256,8 +265,16 @@ export const setIssueStatus = Effect.fn("issues.setStatus")(function* ({
   const store = yield* IssueStore
   const actorId = yield* CurrentActor
   yield* Effect.annotateCurrentSpan({ issueId: params.issueId, status: payload.status })
+  const now = yield* DateTime.now
+  const resolution =
+    payload.resolvedInNextRelease === true
+      ? Option.some({
+          type: "in_next_release" as const,
+          anchorAt: Math.floor(DateTime.toEpochMillis(now) / 1000),
+        })
+      : Option.none()
   return yield* store
-    .setStatus(projectId, params.issueId, payload.status, actorId)
+    .setStatus(projectId, params.issueId, payload.status, actorId, resolution)
     .pipe(storeTransaction)
 })
 

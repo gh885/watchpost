@@ -213,6 +213,8 @@ sources:
     zh-Hans-CN: 1e714fbe13a81f
   issues:feed.priorityTooltip:
     zh-Hans-CN: 13976ef830d400
+  issues:feed.resolveInNextRelease:
+    en-US: 1d1c9e39640c51
   issues:feed.resolveNow:
     zh-Hans-CN: 1eef9ca71e68ee
   issues:feed.resolveOptions:
@@ -233,6 +235,8 @@ sources:
     zh-Hans-CN: 271cac6d2428f
   issues:feed.you:
     zh-Hans-CN: 149a27fd59108c
+  issues:filters.clearRelease:
+    en-US: 19da5033785aba
   issues:filters.environments:
     zh-Hans-CN: c5ae4ceba1c8b
   issues:filters.environmentsHint:
@@ -245,6 +249,8 @@ sources:
     zh-Hans-CN: 2cd9691af627b
   issues:filters.projectsHint:
     zh-Hans-CN: 1e3e4e8580533f
+  issues:filters.release:
+    en-US: 8cc0d8e21048b
   issues:filters.reset:
     zh-Hans-CN: 832c9e36486e6
   issues:filters.search:
@@ -395,10 +401,144 @@ sources:
     en-US: 588dc80b9bb07
   nav:actions.backToApp:
     en-US: 4ab4ac6caa835
+  nav:explore.errors:
+    en-US: b564da8895d78
+  nav:explore.releases:
+    en-US: 173f6ffcf6d30d
   nav:settings.projects:
     en-US: dae57a5308a20
   nav:settings.tokens:
     en-US: 7ec0bed77db34
+  releases:actions.loadMore:
+    en-US: 19c32481d37812
+  releases:actions.view:
+    en-US: 269baef7546e0
+  releases:columns.adoption:
+    en-US: 140debe11855fc
+  releases:columns.crashFreeRate:
+    en-US: 17c07f60940785
+  releases:columns.crashes:
+    en-US: 5a0380c71712f
+  releases:columns.newIssues:
+    en-US: 17432eaff9e261
+  releases:columns.project:
+    en-US: dae57a5308a20
+  releases:columns.release:
+    en-US: 173f6ffcf6d30d
+  releases:detail.allEnvironments:
+    en-US: de915985dd97b
+  releases:detail.created:
+    en-US: dc8be0ac9a43f
+  releases:detail.dateCreated:
+    en-US: 3cd1958e8c5dc
+  releases:detail.entireReleasePeriod:
+    en-US: 55416fd14f102
+  releases:detail.finalized:
+    en-US: 6cd745498b52a
+  releases:detail.firstActivity:
+    en-US: 1f755e4593125b
+  releases:detail.healthUnavailable:
+    en-US: 14a3968a5b99da
+  releases:detail.issueFilters.all:
+    en-US: bf1a5ba2dfb16
+  releases:detail.issueFilters.ignored:
+    en-US: 1743135e6415ea
+  releases:detail.issueFilters.resolved:
+    en-US: 194c18f516a333
+  releases:detail.issueFilters.unresolved:
+    en-US: 16b919b69b9e9b
+  releases:detail.issues.assignee:
+    en-US: e9a19bc1a7a68
+  releases:detail.issues.events:
+    en-US: 1ee80565b5af97
+  releases:detail.issues.issue:
+    en-US: eadef8cf2a404
+  releases:detail.issues.lastSeen:
+    en-US: 7b52fa2706565
+  releases:detail.issues.users:
+    en-US: db11ee93ec0fc
+  releases:detail.lastActivity:
+    en-US: 17035351efaa9b
+  releases:detail.lastDeploy:
+    en-US: 1369458c1d46d0
+  releases:detail.metrics.allReleases:
+    en-US: 1163ba43ae31f8
+  releases:detail.metrics.change:
+    en-US: 1274d83691afe4
+  releases:detail.metrics.description:
+    en-US: 4a719fdb47de0
+  releases:detail.metrics.errorCount:
+    en-US: 16a881e4c5e13
+  releases:detail.metrics.failureRate:
+    en-US: 1a9e03e6f6cb59
+  releases:detail.metrics.thisRelease:
+    en-US: 167990dab403f4
+  releases:detail.metrics.transactionCount:
+    en-US: 1e1a6bbb59dc4a
+  releases:detail.no:
+    en-US: 7836d01d88f35
+  releases:detail.noIssues:
+    en-US: 11cfad62346064
+  releases:detail.openInIssues:
+    en-US: 1137d6ede823a1
+  releases:detail.package:
+    en-US: e1fb0cfd95939
+  releases:detail.projectRelease:
+    en-US: 2c63256defc04
+  releases:detail.sdkVersions:
+    en-US: 17691b41b25b03
+  releases:detail.semver:
+    en-US: fc31890ffc5c0
+  releases:detail.sourceMaps:
+    en-US: 60ac34ba1a2c2
+  releases:detail.sourceMapsLink:
+    en-US: f5ca764274834
+  releases:detail.tabs.commits:
+    en-US: 1c27a2bcb3a9fc
+  releases:detail.tabs.filesChanged:
+    en-US: f539d1b23f0b7
+  releases:detail.tabs.overview:
+    en-US: 969c473ec654c
+  releases:detail.version:
+    en-US: 1fe7cd9832d7c9
+  releases:detail.yes:
+    en-US: 6f8fce09640e9
+  releases:empty.clear:
+    en-US: 11c5c331d30cca
+  releases:empty.clearAction:
+    en-US: 52ebd9e871de2
+  releases:empty.description:
+    en-US: 141740ef43f9eb
+  releases:empty.noMatch:
+    en-US: 58d478b91db1c
+  releases:empty.title:
+    en-US: 2fd9086687c99
+  releases:filters.displaySessions:
+    en-US: 96e538e0a609c
+  releases:filters.environmentProduction:
+    en-US: 392997af2620f
+  releases:filters.project:
+    en-US: dae57a5308a20
+  releases:filters.range14d:
+    en-US: 4a25fb41d9f97
+  releases:filters.sortCreated:
+    en-US: 5673bc9e4a0de
+  releases:filters.statusActive:
+    en-US: 9a87646d385fc
+  releases:health.banner:
+    en-US: c396e168dc0a3
+  releases:metrics.adoptionPlaceholder:
+    en-US: 73a46d258e899
+  releases:metrics.notAvailable:
+    en-US: 195456e25073e
+  releases:search.placeholder:
+    en-US: 1f9db1a973ebf2
+  releases:tabs.releases:
+    en-US: 173f6ffcf6d30d
+  releases:tabs.snapshots:
+    en-US: 1d205249d8d012
+  releases:title:
+    en-US: 173f6ffcf6d30d
   settings:account.details:
     en-US: 29ac222d424a3
   settings:account.emails:

@@ -345,11 +345,13 @@ export function useDeleteSavedView(userId: Option.Option<string>, projectId: str
 export function useIssueStatus(userId: Option.Option<string>, projectId: string, issueId: string) {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (status: IssueStatus) =>
+    mutationFn: (
+      input: IssueStatus | { readonly status: IssueStatus; readonly resolvedInNextRelease: true },
+    ) =>
       request((api) =>
         api.issues.setIssueStatus({
           params: { projectId: decodeProjectId(projectId), issueId: decodeIssueId(issueId) },
-          payload: { status },
+          payload: typeof input === "string" ? { status: input } : input,
         }),
       ),
     onSuccess: async (issue) => {

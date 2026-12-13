@@ -26,6 +26,7 @@ import {
 
 const listIssuesQuery = Schema.Struct({
   status: Schema.optionalKey(IssueStatusSchema),
+  release: Schema.optionalKey(Schema.String),
   search: Schema.optionalKey(Schema.String),
   level: Schema.optionalKey(LevelSchema),
   environment: Schema.optionalKey(Schema.String),
@@ -69,7 +70,10 @@ const tagValuesQuery = Schema.Struct({
 })
 
 const issueIds = Schema.Array(IssueIdSchema).check(Schema.isBetweenLength(1, PAGE_LIMIT_MAX))
-const statusPayload = Schema.Struct({ status: IssueStatusSchema })
+const statusPayload = Schema.Struct({
+  status: IssueStatusSchema,
+  resolvedInNextRelease: Schema.optionalKey(Schema.Boolean),
+})
 const priorityPayload = Schema.Struct({ priority: IssuePrioritySchema })
 const assigneePayload = Schema.Struct({ assigneeId: Schema.NullOr(Schema.String) })
 const batchStatusPayload = Schema.Struct({ issueIds, status: IssueStatusSchema })

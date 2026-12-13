@@ -16,6 +16,7 @@ import {
   listArtifactBundles,
 } from "./artifacts/handler.ts"
 import { getConfig } from "./config/handler.ts"
+import { getRelease, listIssueReleases, listReleases } from "./releases/handler.ts"
 import { getEvent, getRawEvent, listEvents } from "./events/handler.ts"
 import {
   createSavedView,
@@ -114,6 +115,10 @@ const tokensHandlers = HttpApiBuilder.group(api, "tokens", (handlers) =>
   handlers.handleAll({ listTokens, createToken, revokeToken }),
 )
 
+const releasesHandlers = HttpApiBuilder.group(api, "releases", (handlers) =>
+  handlers.handleAll({ listReleases, getRelease, listIssueReleases }),
+)
+
 const usageHandlers = HttpApiBuilder.group(api, "usage", (handlers) =>
   handlers.handleAll({ getUsage, getOrganizationUsage }),
 )
@@ -129,6 +134,7 @@ export const apiRoutes = HttpApiBuilder.layer(api).pipe(
     tokensHandlers,
     usageHandlers,
     alertsHandlers,
+    releasesHandlers,
   ]),
   Layer.provide(HttpApiMiddleware.layerProblemDetails({ includeDetails: true })),
   Layer.provide(HttpApiSwagger.layer(api)),

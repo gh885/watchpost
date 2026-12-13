@@ -1,0 +1,953 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "f16df612-9a50-48c2-90e0-86f9e40f63a8",
+  "prevIds": ["4d79b00d-cea6-4be9-b830-afe59f3acd9d"],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "group_releases"],
+      "writes": [
+        "s|tbl|public.group_releases",
+        "n|tbl|public.group_releases",
+        "e|tbl|public.group_releases",
+        "n|rel|public.group_releases",
+        "n|type|public.group_releases",
+        "n|rel|public.group_releases_pkey"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "release_project_environments"],
+      "writes": [
+        "s|tbl|public.release_project_environments",
+        "n|tbl|public.release_project_environments",
+        "e|tbl|public.release_project_environments",
+        "n|rel|public.release_project_environments",
+        "n|type|public.release_project_environments",
+        "n|rel|public.release_project_environments_pkey"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "release_projects"],
+      "writes": [
+        "s|tbl|public.release_projects",
+        "n|tbl|public.release_projects",
+        "e|tbl|public.release_projects",
+        "n|rel|public.release_projects",
+        "n|type|public.release_projects",
+        "n|rel|public.release_projects_pkey"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "releases"],
+      "writes": [
+        "s|tbl|public.releases",
+        "n|tbl|public.releases",
+        "e|tbl|public.releases",
+        "n|rel|public.releases",
+        "n|type|public.releases",
+        "n|rel|public.releases_pkey"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "group_releases", "group_releases_release_issue_idx"],
+      "writes": [
+        "s|idx|public.group_releases_release_issue_idx",
+        "n|idx|public.group_releases_release_issue_idx",
+        "e|idx|public.group_releases_release_issue_idx",
+        "n|rel|public.group_releases_release_issue_idx"
+      ],
+      "reads": [
+        "n|tbl|public.group_releases",
+        "n|sch|public",
+        "n|col|public.group_releases.release_id",
+        "n|col|public.group_releases.issue_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "group_releases",
+        "group_releases_issue_last_seen_idx"
+      ],
+      "writes": [
+        "s|idx|public.group_releases_issue_last_seen_idx",
+        "n|idx|public.group_releases_issue_last_seen_idx",
+        "e|idx|public.group_releases_issue_last_seen_idx",
+        "n|rel|public.group_releases_issue_last_seen_idx"
+      ],
+      "reads": [
+        "n|tbl|public.group_releases",
+        "n|sch|public",
+        "n|col|public.group_releases.issue_id",
+        "n|col|public.group_releases.last_seen"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "release_project_environments",
+        "release_project_environments_project_last_seen_idx"
+      ],
+      "writes": [
+        "s|idx|public.release_project_environments_project_last_seen_idx",
+        "n|idx|public.release_project_environments_project_last_seen_idx",
+        "e|idx|public.release_project_environments_project_last_seen_idx",
+        "n|rel|public.release_project_environments_project_last_seen_idx"
+      ],
+      "reads": [
+        "n|tbl|public.release_project_environments",
+        "n|sch|public",
+        "n|col|public.release_project_environments.project_id",
+        "n|col|public.release_project_environments.environment",
+        "n|col|public.release_project_environments.last_seen"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "release_projects",
+        "release_projects_project_last_seen_idx"
+      ],
+      "writes": [
+        "s|idx|public.release_projects_project_last_seen_idx",
+        "n|idx|public.release_projects_project_last_seen_idx",
+        "e|idx|public.release_projects_project_last_seen_idx",
+        "n|rel|public.release_projects_project_last_seen_idx"
+      ],
+      "reads": [
+        "n|tbl|public.release_projects",
+        "n|sch|public",
+        "n|col|public.release_projects.project_id",
+        "n|col|public.release_projects.last_seen"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "releases", "releases_organization_version_idx"],
+      "writes": [
+        "s|idx|public.releases_organization_version_idx",
+        "n|idx|public.releases_organization_version_idx",
+        "e|idx|public.releases_organization_version_idx",
+        "n|rel|public.releases_organization_version_idx"
+      ],
+      "reads": [
+        "n|tbl|public.releases",
+        "n|sch|public",
+        "n|col|public.releases.organization_id",
+        "n|col|public.releases.version"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "releases", "releases_organization_created_idx"],
+      "writes": [
+        "s|idx|public.releases_organization_created_idx",
+        "n|idx|public.releases_organization_created_idx",
+        "e|idx|public.releases_organization_created_idx",
+        "n|rel|public.releases_organization_created_idx"
+      ],
+      "reads": [
+        "n|tbl|public.releases",
+        "n|sch|public",
+        "n|col|public.releases.organization_id",
+        "n|col|public.releases.created_at"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "group_releases"],
+      "writes": [
+        "s|fk|public.group_releases.group_releases_issue_id_issues_id_fkey",
+        "n|fk|public.group_releases.group_releases_issue_id_issues_id_fkey",
+        "e|fk|public.group_releases.group_releases_issue_id_issues_id_fkey",
+        "n|con|public.group_releases.group_releases_issue_id_issues_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.group_releases",
+        "n|sch|public",
+        "n|tbl|public.issues",
+        "n|sch|public",
+        "n|col|public.group_releases.issue_id",
+        "n|col|public.issues.id",
+        "e|uniqueness|public.issues.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "release_project_environments"],
+      "writes": [
+        "s|fk|public.release_project_environments.release_project_environments_release_id_releases_id_fkey",
+        "n|fk|public.release_project_environments.release_project_environments_release_id_releases_id_fkey",
+        "e|fk|public.release_project_environments.release_project_environments_release_id_releases_id_fkey",
+        "n|con|public.release_project_environments.release_project_environments_release_id_releases_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.release_project_environments",
+        "n|sch|public",
+        "n|tbl|public.releases",
+        "n|sch|public",
+        "n|col|public.release_project_environments.release_id",
+        "n|col|public.releases.id",
+        "e|uniqueness|public.releases.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "release_project_environments"],
+      "writes": [
+        "s|fk|public.release_project_environments.release_project_environments_project_id_projects_id_fkey",
+        "n|fk|public.release_project_environments.release_project_environments_project_id_projects_id_fkey",
+        "e|fk|public.release_project_environments.release_project_environments_project_id_projects_id_fkey",
+        "n|con|public.release_project_environments.release_project_environments_project_id_projects_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.release_project_environments",
+        "n|sch|public",
+        "n|tbl|public.projects",
+        "n|sch|public",
+        "n|col|public.release_project_environments.project_id",
+        "n|col|public.projects.id",
+        "e|uniqueness|public.projects.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "release_projects"],
+      "writes": [
+        "s|fk|public.release_projects.release_projects_release_id_releases_id_fkey",
+        "n|fk|public.release_projects.release_projects_release_id_releases_id_fkey",
+        "e|fk|public.release_projects.release_projects_release_id_releases_id_fkey",
+        "n|con|public.release_projects.release_projects_release_id_releases_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.release_projects",
+        "n|sch|public",
+        "n|tbl|public.releases",
+        "n|sch|public",
+        "n|col|public.release_projects.release_id",
+        "n|col|public.releases.id",
+        "e|uniqueness|public.releases.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "release_projects"],
+      "writes": [
+        "s|fk|public.release_projects.release_projects_project_id_projects_id_fkey",
+        "n|fk|public.release_projects.release_projects_project_id_projects_id_fkey",
+        "e|fk|public.release_projects.release_projects_project_id_projects_id_fkey",
+        "n|con|public.release_projects.release_projects_project_id_projects_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.release_projects",
+        "n|sch|public",
+        "n|tbl|public.projects",
+        "n|sch|public",
+        "n|col|public.release_projects.project_id",
+        "n|col|public.projects.id",
+        "e|uniqueness|public.projects.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "group_releases",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "release_project_environments",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "release_projects",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "releases",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "group_releases",
+        "name": "issue_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "group_releases",
+        "name": "release_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "group_releases",
+        "name": "environment",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "''",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "group_releases",
+        "name": "first_seen",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "group_releases",
+        "name": "last_seen",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "release_project_environments",
+        "name": "release_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "release_project_environments",
+        "name": "project_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "release_project_environments",
+        "name": "environment",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "''",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "release_project_environments",
+        "name": "new_issues_count",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "release_project_environments",
+        "name": "first_seen",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "release_project_environments",
+        "name": "last_seen",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "release_projects",
+        "name": "release_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "release_projects",
+        "name": "project_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "release_projects",
+        "name": "new_groups",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "release_projects",
+        "name": "first_seen",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "release_projects",
+        "name": "last_seen",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "releases",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "releases",
+        "name": "organization_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "releases",
+        "name": "version",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "releases",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "releases",
+        "name": "released_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "group_releases",
+        "name": "group_releases_release_issue_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "release_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "issue_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "group_releases",
+        "name": "group_releases_issue_last_seen_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "issue_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "last_seen",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "release_project_environments",
+        "name": "release_project_environments_project_last_seen_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "project_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "environment",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "last_seen",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "release_projects",
+        "name": "release_projects_project_last_seen_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "project_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "last_seen",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "releases",
+        "name": "releases_organization_version_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "organization_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "version",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "releases",
+        "name": "releases_organization_created_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "organization_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "created_at",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "group_releases",
+        "name": "group_releases_issue_id_issues_id_fkey",
+        "nameExplicit": false,
+        "columns": ["issue_id"],
+        "schemaTo": "public",
+        "tableTo": "issues",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "release_project_environments",
+        "name": "release_project_environments_release_id_releases_id_fkey",
+        "nameExplicit": false,
+        "columns": ["release_id"],
+        "schemaTo": "public",
+        "tableTo": "releases",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "release_project_environments",
+        "name": "release_project_environments_project_id_projects_id_fkey",
+        "nameExplicit": false,
+        "columns": ["project_id"],
+        "schemaTo": "public",
+        "tableTo": "projects",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "release_projects",
+        "name": "release_projects_release_id_releases_id_fkey",
+        "nameExplicit": false,
+        "columns": ["release_id"],
+        "schemaTo": "public",
+        "tableTo": "releases",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "release_projects",
+        "name": "release_projects_project_id_projects_id_fkey",
+        "nameExplicit": false,
+        "columns": ["project_id"],
+        "schemaTo": "public",
+        "tableTo": "projects",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "group_releases",
+        "name": "group_releases_pkey",
+        "columns": ["issue_id", "release_id", "environment"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "release_project_environments",
+        "name": "release_project_environments_pkey",
+        "columns": ["release_id", "project_id", "environment"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "release_projects",
+        "name": "release_projects_pkey",
+        "columns": ["release_id", "project_id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "releases",
+        "name": "releases_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

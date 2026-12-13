@@ -30,6 +30,11 @@ export const ProjectKeyParamsSchema = Schema.Struct({
   publicKey: PublicKeySchema,
 })
 
+export const ReleaseParamsSchema = Schema.Struct({
+  projectId: ProjectIdSchema,
+  version: Schema.NonEmptyString,
+})
+
 export const ArtifactBundleParamsSchema = Schema.Struct({
   projectId: ProjectIdSchema,
   bundleId: Schema.String.check(Schema.isUUID()),

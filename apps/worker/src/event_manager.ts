@@ -5,6 +5,7 @@ import { ProjectEventSchema, type ProjectEvent } from "@watchpost/events/interfa
 import { EventStore, type StoreError } from "@watchpost/eventstore"
 import { describe, getGrouping, GroupingResultSchema, normalize } from "@watchpost/events"
 import { symbolicateEvent } from "./symbolication.ts"
+import { ReleaseStore, type ReleaseError } from "@watchpost/releases"
 import { Digest } from "effect/crypto"
 import { IssueStore, type IssueError } from "@watchpost/issues"
 import type { IngestError } from "@watchpost/inbox"
@@ -30,7 +31,7 @@ export class EventManager extends Context.Service<
       options: SaveOptions,
     ) => Effect.Effect<
       SaveResult,
-      StoreError | IssueError | ArtifactError | UnavailableError | IngestError
+      StoreError | IssueError | ArtifactError | ReleaseError | UnavailableError | IngestError
     >
   }
 >()("watchpost/event-manager/EventManager") {
@@ -40,6 +41,7 @@ export class EventManager extends Context.Service<
       const events = yield* EventStore
       const artifacts = yield* ArtifactStore
       const issues = yield* IssueStore
+      const releases = yield* ReleaseStore
       const database = yield* Database
       const digest = yield* Digest.Digest
 
@@ -66,8 +68,19 @@ export class EventManager extends Context.Service<
         return yield* database
           .transaction(
             Effect.gen(function* () {
+              const release = yield* Option.match(Option.fromUndefinedOr(event.event.release), {
+                onNone: () => Effect.succeedNone,
+                onSome: (version) =>
+                  releases.ensure({
+                    projectId: event.project_id,
+                    version,
+                    environment: Option.fromUndefinedOr(event.event.environment),
+                    timestamp: event.event.timestamp,
+                  }),
+              })
               const recorded = yield* issues.record({
                 projectId: event.project_id,
+                release: Option.map(release, (value) => ({ createdAt: value.createdAt })),
                 type: event.event.type,
                 hash,
                 strategy: grouping.strategy,
@@ -78,6 +91,29 @@ export class EventManager extends Context.Service<
                 timestamp: event.event.timestamp,
               })
               const issueId = recorded.issueId
+              const environment = Option.fromUndefinedOr(event.event.environment)
+              yield* Option.match(release, {
+                onNone: () => Effect.void,
+                onSome: (ensured) =>
+                  issues.recordRelease({
+                    issueId,
+                    releaseId: ensured.id,
+                    environment: Option.getOrElse(environment, () => ""),
+                    timestamp: event.event.timestamp,
+                  }),
+              })
+              yield* Option.match(release, {
+                onNone: () => Effect.void,
+                onSome: (ensured) =>
+                  recorded.isNew
+                    ? releases.markNewIssue({
+                        projectId: event.project_id,
+                        releaseId: ensured.id,
+                        environment,
+                        timestamp: event.event.timestamp,
+                      })
+                    : Effect.void,
+              })
               yield* events.insert(event, {
                 issueId,
                 receivedAt: options.receivedAt,

@@ -13,6 +13,8 @@
   "aria.main": "主导航",
   "aria.secondary": "二级导航",
   "aria.skipToContent": "跳至主要内容",
+  "explore.errors": "错误",
+  "explore.releases": "Release",
   "issues.autofix": "自动修复",
   "issues.errors": "错误与故障",
   "issues.feed": "动态",

@@ -7,6 +7,7 @@ import { postgres as outcomes } from "@watchpost/inbox/postgres/outcomes"
 import { postgres as issues } from "@watchpost/issues"
 import { postgres as actions } from "@watchpost/issues/postgres/actions"
 import { postgres as artifacts } from "@watchpost/artifacts/postgres"
+import { postgres as releases } from "@watchpost/releases/postgres"
 import { outbox } from "@watchpost/alerts"
 import { postgres as alerts } from "@watchpost/alerts/postgres"
 import { live as postgres } from "@watchpost/postgres"
@@ -33,7 +34,7 @@ const program = Effect.gen(function* () {
     Layer.provide(EventManager.layer),
     Layer.provide(outbox),
     Layer.provide(NodeHttpClient.layerFetch),
-    Layer.provide([eventStore, issues(eventTable), actions, alerts, ingest, outcomes]),
+    Layer.provide([eventStore, issues(eventTable), actions, alerts, ingest, outcomes, releases]),
     Layer.provide(artifacts({ retentionDays: config.artifactsRetentionDays })),
     Layer.provide(Digest.layerWebCrypto),
     Layer.provide(SecureRandom.layerWebCrypto),

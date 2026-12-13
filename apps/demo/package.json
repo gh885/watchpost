@@ -17,6 +17,7 @@
     "@watchpost/identity": "workspace:*",
     "@watchpost/issues": "workspace:*",
     "@watchpost/postgres": "workspace:*",
+    "@watchpost/releases": "workspace:*",
     "better-auth-effect": "catalog:",
     "effect": "catalog:",
     "worker": "workspace:*"
