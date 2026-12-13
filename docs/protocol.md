@@ -33,6 +33,17 @@
 
 项目与组织级的告警、用量等 REST 端点由 `@watchpost/contract` 定义，见 api 的 `/docs`。
 
+## 产物上传
+
+兼容 `sentry-cli` 与 `sentry sourcemaps upload` 的产物上传协议，路径沿用 Sentry 的 `/api/0/`：
+
+- `GET /api/0/organizations/:reference/chunk-upload/`：返回 `url`、`chunkSize`、`chunksPerRequest`、`maxFileSize`、`maxRequestSize`、`concurrency`、`hashAlgorithm`、`compression` 与 `accept`。`accept` 含 `artifact_bundles_v2` 时 CLI 才走产物包流程。
+- `POST` 同一路径：multipart，part 名 `file`，文件名是 chunk 内容的 sha1，服务端重算校验。
+- `POST /api/0/organizations/:reference/artifactbundle/assemble/`：`{checksum, chunks, projects, version?, dist?}`，返回 `{state, missingChunks, detail}`。缺 chunk 返回 `not_found` 与缺的列表，组装成功返回 `created`，同 checksum 已存在返回 `ok`。
+- `GET /api/0/organizations/:reference/`：组织元信息，CLI 用它解析组织。
+
+`:reference` 接受组织 slug 或 uuid，鉴权用同一套 Bearer token 或会话，要求 `project:write`。产物只按 debug id 索引，`version`/`dist` 仅记录，详见 [Source Maps](source-maps.md)。
+
 ## 范围与样本
 
 当前不支持单 item 体积上限、附件、user/request/tags/breadcrumbs、mechanism、源码片段与完整 contexts。能力边界见[路线图](roadmap.md)。

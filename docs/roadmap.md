@@ -61,7 +61,7 @@
 
 ### 剩余待定
 
-1. **接入与产物兼容范围**。固定 SDK 与上传工具版本、支持的 item、部分失败策略、debug id 匹配及产物迁移方式。
+1. **接入兼容范围**。固定 SDK 版本与支持的 item、部分失败策略。产物侧已定：完全兼容 `sentry-cli` 上传协议、只按 debug id 匹配，见 [Source Maps](source-maps.md)。
 2. **查询契约**。确定语法子集、原有文本搜索的兼容行为与版本演进方式。
 
 已定：解决与回归的判定（事件时间、5 秒宽限，见 [issues](../packages/issues/AGENTS.md)）、保留与归组身份（[架构](architecture.md)）、告警的可信边界（[alerts](../packages/alerts/AGENTS.md)）、半开区间时间边界与正文索引分离。
@@ -104,6 +104,7 @@ Sentry 页面职责参考 [Issues](https://docs.sentry.io/product/issues/)、[Is
 - 控制台覆盖组织 / 项目 / 账户三层设置，项目列表、新建项目、通用设置、Project Teams、Client Keys、个人令牌可用，其余入口是占位页；缺项目级保留期、key 详情、令牌编辑。
 - 清理覆盖正文、索引行与 inbox 去重记录，Issue 行与活动永久增长；缺已删 Issue 正文的即时回收与过期直链文案。
 - 接入覆盖用量记账、项目小时配额与 429、item 数量上限与 `client_report`；缺 store/minidump/security 端点、单 item 体积上限、附件与上下文字段，浏览器 SDK 待验证。
+- Source Maps 已完成上传协议、debug id 索引、帧还原与源码上下文，诊断码写进事件的 `raw.errors`；缺控制台的 Source Maps 页与 Issue 详情里的诊断提示，方案见 [Source Maps](source-maps.md)。
 - 用量页覆盖区间与粒度、累计/分段、客户端丢弃、各结果 score card 与按项目表；配额只能命令行设置，缺 CSV 导出与按 key 限流。
 - 缺实时推送（SSE/WebSocket），worker 指标只定义未装配导出。
 

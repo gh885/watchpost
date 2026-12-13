@@ -1,11 +1,13 @@
 import { createServer } from "node:http"
 import { outbox as alertOutbox } from "@watchpost/alerts"
 import { postgres as alerts } from "@watchpost/alerts/postgres"
+import { postgres as artifacts } from "@watchpost/artifacts/postgres"
 import { events as eventTable, postgres as eventStorePostgres } from "@watchpost/eventstore"
 import {
   configuredProviders,
   live as identity,
   membershipStore,
+  organizationStore,
   passwordResetNotifier,
   tokenStore,
   userTokenStore,
@@ -25,6 +27,7 @@ import { authorization } from "./auth/authorization.ts"
 import { authRoutes } from "./auth/routes.ts"
 import type { apiConfig } from "./config/env.ts"
 import { authProviders, eventRetention } from "./config/handler.ts"
+import { artifactRoutes } from "./artifacts/routes.ts"
 import { pageSize } from "./http/pagination.ts"
 import { reporting } from "./http/reporting.ts"
 
@@ -36,7 +39,7 @@ const tracing = OtlpTracer.layerFromConfig({ resource: { serviceName: "watchpost
 )
 
 export const appLayer = (config: ApiConfig) =>
-  HttpRouter.serve(Layer.merge(apiRoutes, authRoutes), {
+  HttpRouter.serve(Layer.mergeAll(apiRoutes, authRoutes, artifactRoutes), {
     middleware: (app) =>
       app.pipe(
         HttpMiddleware.cors({
@@ -72,17 +75,19 @@ export const appLayer = (config: ApiConfig) =>
       Layer.provide(tokenStore),
       Layer.provide(userTokenStore),
       Layer.provide(membershipStore),
+      Layer.provide(organizationStore),
       Layer.provide(projects),
       Layer.provide(projectKeysStore({ ingestUrl: config.ingestUrl })),
+      Layer.provide(artifacts({ retentionDays: config.artifactsRetentionDays })),
       Layer.provide(Digest.layerWebCrypto),
       Layer.provide(SecureRandom.layerWebCrypto),
       Layer.provide(outcomes),
       Layer.provide(alerts),
       Layer.provide(alertOutbox),
       Layer.provide(eventStorePostgres),
-      Layer.provide(issueStorePostgres(eventTable)),
     )
     .pipe(
+      Layer.provide(issueStorePostgres(eventTable)),
       Layer.provide(postgres({ url: config.databaseUrl })),
       Layer.provide(NodeHttpServer.layer(() => createServer(), { port: config.port })),
       Layer.provide(tracing),

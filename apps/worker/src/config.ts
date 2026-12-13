@@ -1,4 +1,9 @@
-import { databaseUrl as databaseUrlSecret, eventRetentionDays, logLevel } from "@watchpost/config"
+import {
+  artifactsRetentionDays,
+  databaseUrl as databaseUrlSecret,
+  eventRetentionDays,
+  logLevel,
+} from "@watchpost/config"
 import { Config, Effect, Schema } from "effect"
 
 const positive = Schema.Int.check(Schema.isGreaterThan(0))
@@ -18,6 +23,7 @@ export const workerConfig = Effect.gen(function* () {
       Config.withDefault(300),
     ),
     eventRetentionDays,
+    artifactsRetentionDays,
     inboxRetentionDays: Config.schema(positive, "WORKER_INBOX_RETENTION_DAYS").pipe(
       Config.withDefault(30),
     ),

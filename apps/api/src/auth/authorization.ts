@@ -6,43 +6,17 @@ import {
   ProjectIdSchema,
 } from "@watchpost/contract"
 import { DeniedError, UnauthenticatedError } from "@watchpost/failure"
-import {
-  Identity,
-  MembershipStore,
-  TokenStore,
-  type AuthScope,
-  type OrgRole,
-} from "@watchpost/identity"
+import { Identity, MembershipStore, TokenStore, type AuthScope } from "@watchpost/identity"
 import { type ProjectId, ProjectStore } from "@watchpost/projects"
 import { Effect, Layer, Option, Redacted, Schema } from "effect"
 import { HttpRouter, HttpServerRequest } from "effect/http"
-import {
-  alertPermissions,
-  issuePermissions,
-  projectPermissions,
-  teamAccess,
-  type TeamAccess,
-} from "./access.ts"
+import { scopesOf, teamAccess, type TeamAccess } from "./access.ts"
 
 const DENIAL_DETAILS = {
   OutsideOrganization: "不在该组织",
   ProjectWithoutTeams: "项目未关联 team",
   NotInTeam: "不在项目所属 team",
 } satisfies Record<Extract<TeamAccess, { denied: string }>["denied"], string>
-
-const roleScopes = (role: OrgRole): readonly AuthScope[] => {
-  const issues = issuePermissions(role)
-  const projects = projectPermissions(role)
-  const alerts = alertPermissions(role)
-  return [
-    ...(projects.read ? (["project:read"] as const) : []),
-    ...(projects.update ? (["project:write"] as const) : []),
-    ...(issues.read ? (["event:read"] as const) : []),
-    ...(issues.write ? (["event:write"] as const) : []),
-    ...(alerts.read ? (["alert:read"] as const) : []),
-    ...(alerts.write ? (["alert:write"] as const) : []),
-  ]
-}
 
 const authorized = <A, E, R>(
   httpEffect: Effect.Effect<A, E, R>,
@@ -75,7 +49,7 @@ export const authorization = Layer.effect(
       )
       if ("denied" in access)
         return yield* new DeniedError({ detail: DENIAL_DETAILS[access.denied] })
-      return roleScopes(access.granted)
+      return scopesOf(access.granted)
     })
 
     return Authorization.of({

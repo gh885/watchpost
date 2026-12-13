@@ -10,6 +10,7 @@
   "dependencies": {
     "@effect/platform-node": "catalog:",
     "@watchpost/alerts": "workspace:*",
+    "@watchpost/artifacts": "workspace:*",
     "@watchpost/config": "workspace:*",
     "@watchpost/contract": "workspace:*",
     "@watchpost/eventstore": "workspace:*",

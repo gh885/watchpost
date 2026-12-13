@@ -1,3 +1,4 @@
+import { ArtifactStore } from "@watchpost/artifacts"
 import { EventStore } from "@watchpost/eventstore"
 import { IngestQueue, OutcomeStore } from "@watchpost/inbox"
 import { DateTime, Duration, Effect, Layer, Schedule } from "effect"
@@ -14,6 +15,7 @@ export const pruner = (eventRetentionDays: number, inboxRetentionDays: number) =
       const store = yield* EventStore
       const inbox = yield* IngestQueue
       const outcomes = yield* OutcomeStore
+      const artifacts = yield* ArtifactStore
       const sweep = Effect.gen(function* () {
         const now = DateTime.toEpochMillis(yield* DateTime.now)
         const eventBefore = DateTime.toDate(
@@ -31,6 +33,12 @@ export const pruner = (eventRetentionDays: number, inboxRetentionDays: number) =
         const removedInbox = yield* inbox.prune(inboxBefore)
         if (removedInbox > 0)
           yield* Effect.logInfo("已清理过期 Inbox 记录", { removed: removedInbox })
+        const removedArtifacts = yield* artifacts.prune(DateTime.toDate(DateTime.makeUnsafe(now)))
+        if (removedArtifacts.bundles > 0 || removedArtifacts.chunks > 0)
+          yield* Effect.logInfo("已清理过期产物", {
+            bundles: removedArtifacts.bundles,
+            chunks: removedArtifacts.chunks,
+          })
       })
       yield* sweep.pipe(
         Effect.catchCause((cause) => Effect.logWarning("清理过期数据失败", cause)),

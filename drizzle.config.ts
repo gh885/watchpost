@@ -19,6 +19,7 @@ export default defineConfig({
     "./packages/alerts/src/postgres/schema.ts",
     "./packages/inbox/src/postgres/schema.ts",
     "./packages/inbox/src/postgres/outcome-schema.ts",
+    "./packages/artifacts/src/postgres/schema.ts",
   ],
   out: "./drizzle",
   migrations: { table: "__drizzle_migrations" },

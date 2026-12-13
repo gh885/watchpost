@@ -23,6 +23,11 @@ export const eventRetentionDays = Config.schema(
   "EVENT_RETENTION_DAYS",
 ).pipe(Config.withDefault(30))
 
+export const artifactsRetentionDays = Config.schema(
+  Schema.Int.check(Schema.isGreaterThan(0)),
+  "ARTIFACTS_RETENTION_DAYS",
+).pipe(Config.withDefault(90))
+
 export const ingestUrl = Config.String("INGEST_URL").pipe(
   Config.withDefault("http://localhost:4400"),
 )

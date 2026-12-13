@@ -1,8 +1,10 @@
+import { type ArtifactError, ArtifactStore } from "@watchpost/artifacts"
 import type { UnavailableError } from "@watchpost/failure"
 
 import { ProjectEventSchema, type ProjectEvent } from "@watchpost/events/interfaces"
 import { EventStore, type StoreError } from "@watchpost/eventstore"
 import { describe, getGrouping, GroupingResultSchema, normalize } from "@watchpost/events"
+import { symbolicateEvent } from "./symbolication.ts"
 import { Digest } from "effect/crypto"
 import { IssueStore, type IssueError } from "@watchpost/issues"
 import type { IngestError } from "@watchpost/inbox"
@@ -26,13 +28,17 @@ export class EventManager extends Context.Service<
     readonly save: (
       event: ProjectEvent,
       options: SaveOptions,
-    ) => Effect.Effect<SaveResult, StoreError | IssueError | UnavailableError | IngestError>
+    ) => Effect.Effect<
+      SaveResult,
+      StoreError | IssueError | ArtifactError | UnavailableError | IngestError
+    >
   }
 >()("watchpost/event-manager/EventManager") {
   static readonly layer = Layer.effect(
     EventManager,
     Effect.gen(function* () {
       const events = yield* EventStore
+      const artifacts = yield* ArtifactStore
       const issues = yield* IssueStore
       const database = yield* Database
       const digest = yield* Digest.Digest
@@ -41,8 +47,11 @@ export class EventManager extends Context.Service<
         input: ProjectEvent,
         options: SaveOptions,
       ) {
+        const symbolicated = yield* symbolicateEvent(input).pipe(
+          Effect.provideService(ArtifactStore, artifacts),
+        )
         const event = yield* Schema.decodeEffect(ProjectEventSchema)(
-          normalize(input, {
+          normalize(symbolicated, {
             now: options.receivedAt,
             projectRoot: options.projectRoot,
           }),
