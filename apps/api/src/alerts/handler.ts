@@ -69,6 +69,7 @@ export const updateAlertRule = Effect.fn("alerts.updateRule")(function* ({
   yield* requireScope("alert:write")
   const store = yield* AlertStore
   const projectId = yield* CurrentProject
+  yield* Effect.annotateCurrentSpan({ ruleId: params.ruleId })
   const updated = yield* store.updateRule(projectId, params.ruleId, {
     name: payload.name,
     condition: payload.condition,
@@ -87,6 +88,7 @@ export const deleteAlertRule = Effect.fn("alerts.deleteRule")(function* ({
   yield* requireScope("alert:write")
   const store = yield* AlertStore
   const projectId = yield* CurrentProject
+  yield* Effect.annotateCurrentSpan({ ruleId: params.ruleId })
   const deleted = yield* store.deleteRule(projectId, params.ruleId)
   if (!deleted) return yield* new NotFoundError()
   return { deleted }
@@ -119,6 +121,7 @@ export const retryAlertDelivery = Effect.fn("alerts.retryDelivery")(function* ({
   yield* requireScope("alert:write")
   const outbox = yield* NotificationOutbox
   const projectId = yield* CurrentProject
+  yield* Effect.annotateCurrentSpan({ deliveryId: params.deliveryId })
   const retried = yield* outbox.retry(projectId, params.deliveryId)
   if (Option.isNone(retried)) return yield* new NotFoundError()
   return retried.value

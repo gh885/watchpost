@@ -18,7 +18,8 @@ import { keys as projectKeysStore } from "@watchpost/projects/postgres/keys"
 import { NodeHttpServer } from "@effect/platform-node"
 import { Effect, Layer, Option } from "effect"
 import { Digest, SecureRandom } from "effect/crypto"
-import { HttpMiddleware, HttpRouter } from "effect/http"
+import { FetchHttpClient, HttpMiddleware, HttpRouter } from "effect/http"
+import { OtlpSerialization, OtlpTracer } from "effect/observability"
 import { apiRoutes } from "./api.ts"
 import { authorization } from "./auth/authorization.ts"
 import { authRoutes } from "./auth/routes.ts"
@@ -28,6 +29,11 @@ import { pageSize } from "./http/pagination.ts"
 import { reporting } from "./http/reporting.ts"
 
 type ApiConfig = Effect.Success<typeof apiConfig>
+
+const tracing = OtlpTracer.layerFromConfig({ resource: { serviceName: "watchpost-api" } }).pipe(
+  Layer.provide(OtlpSerialization.layerJson),
+  Layer.provide(FetchHttpClient.layer),
+)
 
 export const appLayer = (config: ApiConfig) =>
   HttpRouter.serve(Layer.merge(apiRoutes, authRoutes), {
@@ -79,4 +85,5 @@ export const appLayer = (config: ApiConfig) =>
     .pipe(
       Layer.provide(postgres({ url: config.databaseUrl })),
       Layer.provide(NodeHttpServer.layer(() => createServer(), { port: config.port })),
+      Layer.provide(tracing),
     )

@@ -146,6 +146,7 @@ export const updateProjectKey = Effect.fn("projects.updateKey")(function* ({
     return yield* new InvalidError({ detail: "没有需要修改的字段" })
   }
   const store = yield* ProjectKeyStore
+  yield* Effect.annotateCurrentSpan({ publicKey: params.publicKey })
   const updated = yield* store.update(params.projectId, params.publicKey, {
     name: Option.fromUndefinedOr(payload.name),
     enabled: Option.fromUndefinedOr(payload.enabled),
@@ -159,6 +160,7 @@ export const deleteProjectKey = Effect.fn("projects.deleteKey")(function* ({
 }: DeleteProjectKeyArgs) {
   yield* requireScope("project:write")
   const store = yield* ProjectKeyStore
+  yield* Effect.annotateCurrentSpan({ publicKey: params.publicKey })
   return {
     deleted: yield* store.remove(params.projectId, params.publicKey),
   }

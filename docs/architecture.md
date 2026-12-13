@@ -19,6 +19,12 @@
 
 `ClientFailureCode` 只列客户端可见的种类：`LeaseLost`、`SqlError` 是内部种类，不是 problem，必须在产生处或边界折成 `UnavailableError`：数据库事务在 `@watchpost/postgres` 的 `Database.transaction` 里折 `SqlError`，relay 用 `asClientFailure` 折；领域包的 postgres 适配层用同一个包的 `toUnavailable`/`toCorrupt` 折驱动与解码异常，所以适配层以外不再出现 `cause` 组装。`LeaseLostError` 只留在 worker 面向的队列方法签名里，api 的读路径不返回它。视图的分页、配额等内部信息同理不进 problem。
 
+## 可观测性
+
+span 名等于函数名，形如 `issues.setStatus`、`alerts.retryDelivery`，和 `Effect.fn` 的名字一致，不另起自定义 span。`projectId`、`actor`、`scopes` 这类跨端点属性由授权中间件一次加上；端点自己的 `issueId`、`eventId` 等参数在 handler 里用 `annotateCurrentSpan` 加。
+
+导出走 `effect/observability` 的 `OtlpTracer.layerFromConfig`，不引 `@effect/opentelemetry`：标准 `OTEL_EXPORTER_OTLP_ENDPOINT` 与 `OTEL_TRACES_EXPORTER=otlp` 同时存在才导出，采样、批量、压缩全走 `OTEL_*`，因此部署侧开关是环境变量，代码里没有分支。
+
 relay 的请求校验错误（解帧、载荷映射、协议版本、体积、配额）属协议词汇而非领域失败，各自独立的 `type`：`envelope-invalid`（`code`、`offset`）、`payload-invalid`（`reason`）、`unsupported-protocol-version`（`version`）、`payload-too-large`（`limit`）、`rate-limited`（`limit`、`retry_after`）。
 
 持久化只保留 `code`、`detail`、`reason`（`FailureSchema`），与 problem 的扩展字段解耦。

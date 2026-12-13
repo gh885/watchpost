@@ -12,4 +12,6 @@ handler 直接 `yield* new XxxError(...)`，失败类自己带 problem 声明、
 
 组织级与项目级读模型不共用 handler：组织级端点自己算可读项目集合，不复用把项目 id 绑在路由参数上的 `Authorization` 中间件。契约只从领域包的 `*model` 子路径取词汇，包根会把 drizzle 拉进浏览器依赖图。
 
-团队访问判定与权限映射只在 `auth/access.ts`，handler 不重复写 owner/manager 或 team 成员判断。需要上下文服务的层（`ErrorReporter`、密码重置通知）在自己构造时取 `Effect.context()`，不从 `main.ts` 传 `Context` 下来。
+团队访问判定与权限映射只在 `auth/access.ts`，handler 不重复写 owner/manager 或 team 成员判断。
+
+span 名与函数名一致（`<域>.<动作>`）；跨端点的属性（projectId、actor、scopes）由授权中间件加，端点自己的路径标识与关键参数用 `Effect.annotateCurrentSpan` 在 handler 里加，不用 `Effect.withSpan` 另起一层。需要上下文服务的层（`ErrorReporter`、密码重置通知）在自己构造时取 `Effect.context()`，不从 `main.ts` 传 `Context` 下来。

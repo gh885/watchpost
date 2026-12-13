@@ -25,6 +25,7 @@ export const getRawEvent = Effect.fn("events.raw")(function* ({ params }: GetEve
   yield* requireScope("event:read")
   const store = yield* EventStore
   const projectId = yield* CurrentProject
+  yield* Effect.annotateCurrentSpan({ eventId: params.eventId })
   const stored = yield* store.get(projectId, params.eventId)
   return stored.raw
 })
@@ -33,5 +34,6 @@ export const getEvent = Effect.fn("events.get")(function* ({ params }: GetEventA
   yield* requireScope("event:read")
   const store = yield* EventStore
   const projectId = yield* CurrentProject
+  yield* Effect.annotateCurrentSpan({ eventId: params.eventId })
   return yield* store.get(projectId, params.eventId)
 })

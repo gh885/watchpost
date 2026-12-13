@@ -69,6 +69,7 @@ export const listIssueTags = Effect.fn("issues.tags")(function* ({ params, query
   yield* requireScope("event:read")
   const projectId = yield* CurrentProject
   const store = yield* IssueStore
+  yield* Effect.annotateCurrentSpan({ issueId: params.issueId, key: query.key, sort: query.sort })
   return yield* store.tags(projectId, params.issueId, {
     environment: Option.fromUndefinedOr(query.environment),
     start: Option.fromUndefinedOr(query.start),
@@ -109,6 +110,7 @@ export const updateSavedView = Effect.fn("issues.updateView")(function* ({
   const projectId = yield* CurrentProject
   const actorId = yield* CurrentActor
   const store = yield* IssueStore
+  yield* Effect.annotateCurrentSpan({ viewId: params.viewId })
   const view = yield* store.updateView(projectId, actorId, params.viewId, payload)
   return view
 })
@@ -120,6 +122,7 @@ export const deleteSavedView = Effect.fn("issues.deleteView")(function* ({
   const projectId = yield* CurrentProject
   const actorId = yield* CurrentActor
   const store = yield* IssueStore
+  yield* Effect.annotateCurrentSpan({ viewId: params.viewId })
   const result = yield* store.deleteView(projectId, actorId, params.viewId)
   return { deleted: result.deleted }
 })
@@ -132,6 +135,7 @@ export const setIssuePriority = Effect.fn("issues.setPriority")(function* ({
   const store = yield* IssueStore
   const projectId = yield* CurrentProject
   const actorId = yield* CurrentActor
+  yield* Effect.annotateCurrentSpan({ issueId: params.issueId, priority: payload.priority })
   return yield* store
     .setPriority(projectId, params.issueId, payload.priority, actorId)
     .pipe(storeTransaction)
@@ -145,6 +149,7 @@ export const setIssueAssignee = Effect.fn("issues.setAssignee")(function* ({
   const store = yield* IssueStore
   const projectId = yield* CurrentProject
   const actorId = yield* CurrentActor
+  yield* Effect.annotateCurrentSpan({ issueId: params.issueId })
   return yield* store
     .setAssignee(projectId, params.issueId, Option.fromNullOr(payload.assigneeId), actorId)
     .pipe(storeTransaction)
@@ -158,6 +163,7 @@ export const setIssuesStatus = Effect.fn("issues.setStatuses")(function* ({
   const actorId = yield* CurrentActor
   const store = yield* IssueStore
   const ids = [...new Set(payload.issueIds)]
+  yield* Effect.annotateCurrentSpan({ issueIds: ids.length, status: payload.status })
   yield* Effect.forEach(
     ids,
     (issueId) => store.setStatus(projectId, issueId, payload.status, actorId),
@@ -174,6 +180,7 @@ export const setIssuesPriority = Effect.fn("issues.setPriorities")(function* ({
   const store = yield* IssueStore
   const ids = [...new Set(payload.issueIds)]
   const actorId = yield* CurrentActor
+  yield* Effect.annotateCurrentSpan({ issueIds: ids.length, priority: payload.priority })
   yield* Effect.forEach(
     ids,
     (issueId) => store.setPriority(projectId, issueId, payload.priority, actorId),
@@ -189,6 +196,7 @@ export const selectIssueEvent = Effect.fn("issues.selectEvent")(function* ({
   yield* requireScope("event:read")
   const store = yield* EventStore
   const projectId = yield* CurrentProject
+  yield* Effect.annotateCurrentSpan({ issueId: params.issueId, eventId: query.eventId })
   const selection = yield* store.selectIssueEvent(projectId, params.issueId, {
     eventId: Option.fromUndefinedOr(query.eventId),
     environment: Option.fromUndefinedOr(query.environment),
@@ -213,6 +221,7 @@ export const listIssueActivity = Effect.fn("issues.activity")(function* ({
   const store = yield* IssueStore
   const projectId = yield* CurrentProject
   const pageSize = yield* PageSize
+  yield* Effect.annotateCurrentSpan({ issueId: params.issueId })
   const page = yield* store.listStatusActivity(
     projectId,
     params.issueId,
@@ -226,6 +235,7 @@ export const getIssue = Effect.fn("issues.get")(function* ({ params, query }: Ge
   yield* requireScope("event:read")
   const store = yield* IssueStore
   const projectId = yield* CurrentProject
+  yield* Effect.annotateCurrentSpan({ issueId: params.issueId })
   const issue = yield* store.get(projectId, params.issueId, {
     environment: Option.fromUndefinedOr(query.environment),
     release: Option.fromUndefinedOr(query.release),
@@ -244,6 +254,7 @@ export const setIssueStatus = Effect.fn("issues.setStatus")(function* ({
   const projectId = yield* CurrentProject
   const store = yield* IssueStore
   const actorId = yield* CurrentActor
+  yield* Effect.annotateCurrentSpan({ issueId: params.issueId, status: payload.status })
   return yield* store
     .setStatus(projectId, params.issueId, payload.status, actorId)
     .pipe(storeTransaction)
@@ -254,6 +265,7 @@ export const deleteIssue = Effect.fn("issues.delete")(function* ({ params }: Del
   const projectId = yield* CurrentProject
   const store = yield* IssueStore
   const actorId = yield* CurrentActor
+  yield* Effect.annotateCurrentSpan({ issueId: params.issueId })
   const deleted = yield* store.delete(projectId, params.issueId, actorId).pipe(storeTransaction)
   return { deleted }
 })

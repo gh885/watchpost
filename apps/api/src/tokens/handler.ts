@@ -42,6 +42,7 @@ export const createToken = Effect.fn("tokens.create")(function* ({ payload }: Cr
 export const revokeToken = Effect.fn("tokens.revoke")(function* ({ params }: RevokeTokenArgs) {
   const session = yield* requireSessionOnly()
   const store = yield* UserTokenStore
+  yield* Effect.annotateCurrentSpan({ tokenId: params.tokenId })
   return {
     deleted: yield* store.revoke(session.userId, params.tokenId),
   }
