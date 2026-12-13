@@ -26,6 +26,7 @@ permissions:
 catalog:
   "@effect/platform-node": ^4.2.1
   "@faker-js/faker": ^10.6.0
+  "@jridgewell/trace-mapping": ^0.3.31
   "@sentry/icons": ^0.1.0
   "@sentry/node": ^11.22.0
   "@shadcn/lint": 0.2.5

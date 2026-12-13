@@ -189,6 +189,9 @@ catalogs:
     '@faker-js/faker':
       specifier: ^10.6.0
       version: 10.6.0
+    '@jridgewell/trace-mapping':
+      specifier: ^0.3.31
+      version: 0.3.31
     '@sentry/icons':
       specifier: ^0.1.0
       version: 0.1.0
@@ -345,6 +348,9 @@ importers:
       '@watchpost/alerts':
         specifier: workspace:*
         version: link:../../packages/alerts
+      '@watchpost/artifacts':
+        specifier: workspace:*
+        version: link:../../packages/artifacts
       '@watchpost/config':
         specifier: workspace:*
         version: link:../../packages/config
@@ -500,6 +506,9 @@ importers:
       '@faker-js/faker':
         specifier: 'catalog:'
         version: 10.6.0
+      '@watchpost/artifacts':
+        specifier: workspace:*
+        version: link:../../packages/artifacts
       '@watchpost/config':
         specifier: workspace:*
         version: link:../../packages/config
@@ -626,6 +635,9 @@ importers:
       '@watchpost/alerts':
         specifier: workspace:*
         version: link:../../packages/alerts
+      '@watchpost/artifacts':
+        specifier: workspace:*
+        version: link:../../packages/artifacts
       '@watchpost/config':
         specifier: workspace:*
         version: link:../../packages/config
@@ -647,6 +659,9 @@ importers:
       '@watchpost/postgres':
         specifier: workspace:*
         version: link:../../packages/postgres
+      '@watchpost/symbolication':
+        specifier: workspace:*
+        version: link:../../packages/symbolication
       effect:
         specifier: 'catalog:'
         version: 4.2.1
@@ -672,6 +687,34 @@ importers:
       '@watchpost/issues':
         specifier: workspace:*
         version: link:../issues
+      '@watchpost/postgres':
+        specifier: workspace:*
+        version: link:../postgres
+      '@watchpost/projects':
+        specifier: workspace:*
+        version: link:../projects
+      drizzle-orm:
+        specifier: 'catalog:'
+        version: 1.0.0-rc.6(@opentelemetry/api@1.10.0)(effect@4.2.1)(valibot@1.5.0(typescript@7.0.2))(zod@4.6.7)
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.9.0(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(@vitest/ui@5.1.2)(jiti@2.7.0)(svelte@5.59.2(@typescript-eslint/types@8.75.0))(typescript@7.0.2)(yaml@2.9.1)
+
+  packages/artifacts:
+    dependencies:
+      '@watchpost/failure':
+        specifier: workspace:*
+        version: link:../failure
       '@watchpost/postgres':
         specifier: workspace:*
         version: link:../postgres
@@ -956,6 +999,25 @@ importers:
       drizzle-orm:
         specifier: 'catalog:'
         version: 1.0.0-rc.6(@opentelemetry/api@1.10.0)(effect@4.2.1)(valibot@1.5.0(typescript@7.0.2))(zod@4.6.7)
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
+      typescript:
+        specifier: 'catalog:'
+        version: 7.0.2
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.9.0(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(@vitest/ui@5.1.2)(jiti@2.7.0)(svelte@5.59.2(@typescript-eslint/types@8.75.0))(typescript@7.0.2)(yaml@2.9.1)
+
+  packages/symbolication:
+    dependencies:
+      '@jridgewell/trace-mapping':
+        specifier: 'catalog:'
+        version: 0.3.31
       effect:
         specifier: 'catalog:'
         version: 4.2.1

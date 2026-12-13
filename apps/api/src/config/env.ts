@@ -1,5 +1,6 @@
 import { PAGE_LIMIT_MAX } from "@watchpost/contract"
 import {
+  artifactsRetentionDays,
   authBaseUrl,
   authConsoleUrl,
   authSocialProviders as authSocialProvidersValue,
@@ -25,6 +26,7 @@ export const apiConfig = Effect.gen(function* () {
     authConsoleUrl,
     authTrustedOrigins,
     eventRetentionDays,
+    artifactsRetentionDays,
     ingestUrl,
   })
   const databaseUrl = yield* databaseUrlSecret

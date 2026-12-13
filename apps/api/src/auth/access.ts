@@ -1,4 +1,4 @@
-import { MembershipStore, orgRoles, type OrgRole } from "@watchpost/identity"
+import { MembershipStore, orgRoles, type AuthScope, type OrgRole } from "@watchpost/identity"
 import type { OrganizationId, TeamId } from "@watchpost/projects"
 import { Effect, Option } from "effect"
 
@@ -32,9 +32,23 @@ export const projectPermissions = (role: OrgRole) => {
   }
 }
 
-export const alertPermissions = (role: OrgRole) => {
+const alertPermissions = (role: OrgRole) => {
   const statements = statementsOf(role).alert
   return { read: statements.includes("read"), write: statements.includes("write") }
+}
+
+export const scopesOf = (role: OrgRole): readonly AuthScope[] => {
+  const issues = issuePermissions(role)
+  const projects = projectPermissions(role)
+  const alerts = alertPermissions(role)
+  return [
+    ...(projects.read ? (["project:read"] as const) : []),
+    ...(projects.update ? (["project:write"] as const) : []),
+    ...(issues.read ? (["event:read"] as const) : []),
+    ...(issues.write ? (["event:write"] as const) : []),
+    ...(alerts.read ? (["alert:read"] as const) : []),
+    ...(alerts.write ? (["alert:write"] as const) : []),
+  ]
 }
 
 export const readsIssues = (role: OrgRole) => issuePermissions(role).read
