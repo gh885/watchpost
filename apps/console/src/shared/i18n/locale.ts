@@ -6,6 +6,8 @@ export type { AppLocale }
 
 export const LOCALE_COOKIE = "watchpost.locale"
 
+const asIntlLocale = Option.liftThrowable((tag: string) => new Intl.Locale(tag))
+
 function isAppLocale(value: unknown): value is AppLocale {
   return SUPPORTED_LOCALES.some((locale) => locale === value)
 }
@@ -15,8 +17,7 @@ export function normalizeLocale(value: Option.Option<string>): Option.Option<App
     const input = raw.trim().replaceAll("_", "-")
     if (input.length === 0) return Option.none()
 
-    try {
-      const requested = new Intl.Locale(input)
+    return Option.flatMap(asIntlLocale(input), (requested) => {
       if (isAppLocale(requested.baseName)) return Option.some(requested.baseName)
 
       const match = SUPPORTED_LOCALES.find((locale) => {
@@ -29,9 +30,7 @@ export function normalizeLocale(value: Option.Option<string>): Option.Option<App
       })
 
       return Option.fromUndefinedOr(match)
-    } catch {
-      return Option.none()
-    }
+    })
   })
 }
 

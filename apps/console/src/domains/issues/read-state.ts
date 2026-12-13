@@ -1,7 +1,11 @@
+import { Option, Schema } from "effect"
 import { useSyncExternalStore } from "react"
+import { readStored, writeStored } from "#/shared/lib/storage.ts"
 
 const READ_EVENT = "watchpost:issue-read"
 const READ_LIMIT = 1000
+
+const idsOf = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Array(Schema.String)))
 
 function subscribe(callback: () => void) {
   window.addEventListener("storage", callback)
@@ -15,36 +19,16 @@ function subscribe(callback: () => void) {
 export function useIssueReadState(key: string) {
   const snapshot = useSyncExternalStore(
     subscribe,
-    () => {
-      try {
-        return window.localStorage.getItem(key) ?? "[]"
-      } catch {
-        return "[]"
-      }
-    },
+    () => readStored(key).pipe(Option.getOrElse(() => "[]")),
     () => "[]",
   )
-  let parsed: unknown
-  try {
-    parsed = JSON.parse(snapshot)
-  } catch {
-    parsed = []
-  }
-  const read = new Set(
-    Array.isArray(parsed)
-      ? parsed.filter((value): value is string => typeof value === "string")
-      : [],
-  )
+  const read = new Set(Option.getOrElse(idsOf(snapshot), () => []))
   return {
     read,
     markRead: (ids: string | readonly string[]) => {
-      try {
-        const next = new Set([...(typeof ids === "string" ? [ids] : ids), ...read])
-        window.localStorage.setItem(key, JSON.stringify([...next].slice(0, READ_LIMIT)))
-        window.dispatchEvent(new Event(READ_EVENT))
-      } catch {
-        return
-      }
+      const next = new Set([...(typeof ids === "string" ? [ids] : ids), ...read])
+      writeStored(key, JSON.stringify([...next].slice(0, READ_LIMIT)))
+      window.dispatchEvent(new Event(READ_EVENT))
     },
   }
 }
