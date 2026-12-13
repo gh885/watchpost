@@ -9,6 +9,7 @@ import {
 import { clampTimestamp } from "./event/timestamp.ts"
 import { normalizeException } from "./exception/value.ts"
 import { normalizeMessage } from "./message/sanitize.ts"
+import { scrubEvent } from "./scrub/scrub.ts"
 
 export type NormalizeOptions = {
   readonly now: number
@@ -79,5 +80,9 @@ export const normalize = (input: ProjectEvent, options: NormalizeOptions): Proje
     ...present(Option.fromUndefinedOr(source.fingerprint), "fingerprint"),
     ...present(Option.fromUndefinedOr(source.level), "level"),
   }
-  return { project_id: input.project_id, event, raw: patchRaw(input.raw, event, contexts) }
+  return {
+    project_id: input.project_id,
+    event,
+    raw: scrubEvent(patchRaw(input.raw, event, contexts)),
+  }
 }

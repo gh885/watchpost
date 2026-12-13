@@ -6,6 +6,6 @@ export const buildMiddleware =
   <E, R>(app: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>) =>
     app.pipe(
       HttpMiddleware.decompression(),
-      HttpMiddleware.cors(),
+      HttpMiddleware.cors({ exposedHeaders: ["x-sentry-rate-limits", "retry-after"] }),
       Effect.provideService(HttpServerRequest.MaxBodySize, maxDecompressedSize),
     )
