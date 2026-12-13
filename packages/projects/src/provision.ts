@@ -1,6 +1,6 @@
 import { type OrganizationId, type ProjectId, type TeamId } from "./model.ts"
 import { Database, Db, toUnavailable } from "@watchpost/postgres"
-import { Effect } from "effect"
+import { Effect, Option } from "effect"
 import { InvalidError, UnavailableError } from "@watchpost/model"
 import { SecureRandom } from "effect/crypto"
 import type { ProjectSlug } from "./project.ts"
@@ -11,7 +11,7 @@ export type ProvisionProjectInput = {
   readonly organizationId: OrganizationId
   readonly slug: ProjectSlug
   readonly teamIds: readonly TeamId[]
-  readonly projectRoot: string | undefined
+  readonly projectRoot: Option.Option<string>
 }
 
 export type ProvisionError = InvalidError | UnavailableError
@@ -44,7 +44,7 @@ export const provisionProject = Effect.fn("projects.provision")(function* (
           id: input.projectId,
           organizationId: input.organizationId,
           slug: input.slug,
-          projectRoot: input.projectRoot ?? null,
+          projectRoot: Option.getOrNull(input.projectRoot),
         })
         yield* db
           .insert(projectTeams)

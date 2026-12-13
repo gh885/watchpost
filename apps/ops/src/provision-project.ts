@@ -4,7 +4,7 @@ import { organizationTeamIds } from "@watchpost/identity"
 import { OrganizationIdSchema, ProjectIdSchema, TeamIdSchema } from "@watchpost/projects/model"
 import { live as postgres } from "@watchpost/postgres"
 import { provisionProject, ProjectSlugSchema } from "@watchpost/projects"
-import { ConfigProvider, Console, Effect, Layer, Option, Schema } from "effect"
+import { ConfigProvider, Console, Effect, Layer, Schema } from "effect"
 import { Argument, Command, Flag } from "effect/cli"
 import { SecureRandom } from "effect/crypto"
 
@@ -49,7 +49,7 @@ const provision = Command.make(
       organizationId,
       slug,
       teamIds,
-      projectRoot: Option.getOrUndefined(projectRoot),
+      projectRoot,
     }).pipe(Effect.orDie)
     const output = yield* Schema.encodeEffect(Schema.fromJsonString(outputSchema))(provisioned)
     return yield* Console.log(output)

@@ -14,8 +14,8 @@ import { projects } from "./postgres/schema.ts"
 
 export type ConfigureProjectInput = {
   readonly projectId: ProjectId
-  readonly projectRoot: string | undefined
-  readonly eventQuotaPerHour: number | undefined
+  readonly projectRoot: Option.Option<string>
+  readonly eventQuotaPerHour: Option.Option<number>
 }
 
 export type ConfiguredProject = {
@@ -39,8 +39,8 @@ export const configureProject = Effect.fn("projects.configure")(function* (
   const rows = yield* db
     .update(projects)
     .set({
-      projectRoot: input.projectRoot ?? null,
-      eventQuotaPerHour: input.eventQuotaPerHour ?? null,
+      projectRoot: Option.getOrNull(input.projectRoot),
+      eventQuotaPerHour: Option.getOrNull(input.eventQuotaPerHour),
       configRevision: sql`${projects.configRevision} + 1`,
     })
     .where(eq(projects.id, input.projectId))

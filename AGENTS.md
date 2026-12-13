@@ -26,7 +26,12 @@
 - 目录按职责组织，目录名承担共享前缀；不建 `utils`、`errors`、`constants` 这类集合文件。
 - 不主动新增测试。
 - 面向用户的文案进 x18n 词条，不写死在组件里；词条用 `x18n` 命令改，不手改 JSON。
-- 缺失表达：领域与服务契约用 `Option`；`null/undefined` 只在边界适配器（`postgres/` 适配层、envelope、API 编码、框架 props）出现并就地转换，不传入纯函数与领域逻辑内部。
+- 缺失表达：领域与服务签名用 `Option`；`null`/`undefined` 只在边界出现并就地转换，不传入纯函数与领域逻辑内部。各边界的 sentinel 固定，不跨层协商：
+  - URL query 与表单只有「缺失」，契约用 `Schema.optionalKey`，handler 入口 `Option.fromUndefinedOr`。
+  - JSON body 与响应区分「缺键」与「显式 null」，用 `NullOr`；需要 Option 时用 `OptionFromNullOr`，两者都代表缺失的第三方响应才用 `Option.fromNullishOr`。
+  - 存储行是 `null`，适配层用 `OptionFromNullOr` 与 `Option.getOrNull` 双向转换；确实可能读到 `undefined` 的行（未 select 的连接列）保留 `Schema.optional`。
+  - 框架 props 与 CLI flag 沿用宿主形态（`undefined`、`Option`），不为统一而改写。
+  - 用 `Schema.OptionFromOptionalKey` 会把「键必填、值为 Option」推到浏览器调用侧，只在键缺失本身承载语义时使用。
 - 写 Effect 代码前先读完 `node_modules/effect/AGENTS.md`。
 - skill 由 pnpm 从依赖包装到 `.agents/skills`，仓库不自带 skill。
 - Fallow 只用 `fallow dead-code`。

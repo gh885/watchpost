@@ -25,8 +25,8 @@ const configure = Command.make(
   Effect.fn("ops.configureProject")(function* ({ projectId, projectRoot, eventQuota }) {
     const configured = yield* configureProject({
       projectId,
-      projectRoot: Option.getOrUndefined(projectRoot),
-      eventQuotaPerHour: Option.getOrUndefined(eventQuota),
+      projectRoot,
+      eventQuotaPerHour: eventQuota,
     }).pipe(Effect.orDie)
     if (Option.isNone(configured)) return yield* Effect.die(`项目不存在: ${projectId}`)
     const output = yield* Schema.encodeEffect(Schema.fromJsonString(outputSchema))(configured.value)

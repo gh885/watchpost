@@ -85,6 +85,10 @@ Issue 的状态只有 `unresolved`、`resolved`、`ignored`。`resolved` 收到�
 
 Sentry 用 `GroupResolution` 与 `GroupCommitResolution` 记录“在哪个 release 解决”，只在更新 release 的事件上重开。我们没有 release 实体，暂时只要解决时间；接入 release 后按同一规则补上 release 条件。
 
+## 缺失与 null
+
+三层各用各的 sentinel，转换只发生在边界：URL query 与表单只有缺失，契约用 `Schema.optionalKey`，handler 开头用 `Option.fromUndefinedOr` 转成 Option；JSON body 分「缺键」与「显式 null」（`assigneeId: null` 表示取消指派），需要 Option 时用 `OptionFromNullOr`；存储行是 `null`，领域 Schema 用 `OptionFromNullOr` 声明、适配层用 `Option.getOrNull` 写回。裸 `Schema.Option` 会编码成 `{_id, _tag, value}`，不能出现在 wire 上。`Schema.OptionFromOptionalKey` 能让解码直接产出 Option，但类型侧键必填，把 Option 推到浏览器调用点，只在键缺失本身有语义时才用。
+
 ## 查询与时间边界
 
 查询的时间过滤统一为半开区间 `[start, end)`；事件列表、Issue 统计与趋势分桶使用同一约定。改动任一处都要同步游标与次级排序，避免重复或漏数。

@@ -9,7 +9,7 @@ import { PasswordResetNotifier } from "./password-reset.ts"
 const SessionResponseSchema = Schema.Struct({
   session: Schema.Struct({
     userId: Schema.String,
-    activeOrganizationId: Schema.optional(Schema.NullOr(Schema.String)),
+    activeOrganizationId: Schema.optionalKey(Schema.NullOr(Schema.String)),
   }),
   user: Schema.Struct({ email: Schema.String }),
 })
@@ -43,10 +43,7 @@ export const live = (config: AuthConfig) =>
           return Option.some({
             userId: decoded.session.userId,
             email: decoded.user.email,
-            activeOrganizationId:
-              decoded.session.activeOrganizationId === undefined
-                ? Option.none()
-                : Option.fromNullOr(decoded.session.activeOrganizationId),
+            activeOrganizationId: Option.fromNullishOr(decoded.session.activeOrganizationId),
           })
         }),
         handler: Effect.fn("Identity.handler")(function* (request) {
