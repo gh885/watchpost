@@ -2,6 +2,7 @@ import { IconChevron } from "@sentry/icons/chevron"
 import { IconClose } from "@sentry/icons/close"
 import { IconSearch } from "@sentry/icons/search"
 import { useQuery } from "@tanstack/react-query"
+import type { IssueTagSort } from "@watchpost/contract"
 import type { Option } from "effect"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
@@ -21,6 +22,11 @@ import { QueryState } from "#/shared/query/QueryState.tsx"
 import { formatTime } from "#/shared/lib/time.ts"
 
 const SORT_FIELDS = ["count", "value", "last_seen"] as const
+
+type SortField = (typeof SORT_FIELDS)[number]
+
+const sortValue = (field: SortField, descending: boolean): IssueTagSort =>
+  descending ? `-${field}` : field
 
 export function IssueTagDrawer({
   userId,
@@ -42,10 +48,10 @@ export function IssueTagDrawer({
   readonly start: number | undefined
   readonly end: number | undefined
   readonly tagKey: string | undefined
-  readonly tagSort: string
+  readonly tagSort: IssueTagSort
   readonly onOpenChange: (open: boolean) => void
   readonly onTagKeyChange: (tagKey: string | undefined) => void
-  readonly onSortChange: (sort: string) => void
+  readonly onSortChange: (sort: IssueTagSort) => void
 }) {
   const { t, i18n } = useTranslation("issues")
   const [search, setSearch] = useState("")
@@ -65,12 +71,8 @@ export function IssueTagDrawer({
   const sortField = tagSort.startsWith("-") ? tagSort.slice(1) : tagSort
   const sortDescending = tagSort.startsWith("-")
 
-  function toggleSort(field: (typeof SORT_FIELDS)[number]) {
-    if (field === sortField) {
-      onSortChange(`${sortDescending ? "" : "-"}${field}`)
-      return
-    }
-    onSortChange(`-${field}`)
+  function toggleSort(field: SortField) {
+    onSortChange(sortValue(field, field !== sortField || !sortDescending))
   }
 
   return (

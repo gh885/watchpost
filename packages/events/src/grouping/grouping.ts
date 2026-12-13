@@ -24,10 +24,12 @@ export const getGrouping = (event: Event): GroupingResult => {
       () => ["<unlabeled>"] as const,
     ),
   ]
-  const custom = Option.fromUndefinedOr(event.fingerprint)
+  const custom = Option.filter(
+    Option.fromUndefinedOr(event.fingerprint),
+    (value) => value.length > 0,
+  )
   const strategy = GROUPING_STRATEGY
-  if (Option.isNone(custom) || custom.value.length === 0)
-    return { strategy, source: "default", components: defaults }
+  if (Option.isNone(custom)) return { strategy, source: "default", components: defaults }
   if (!custom.value.some(isDefault))
     return { strategy, source: "custom", components: [...custom.value] }
   return {

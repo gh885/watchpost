@@ -1,5 +1,13 @@
 import { CorruptError, UnavailableError } from "@watchpost/model"
-import { epochOf, epochSeconds, toDate, Db, type Queryable } from "@watchpost/postgres"
+import {
+  Db,
+  epochOf,
+  epochSeconds,
+  toCorrupt,
+  toDate,
+  toUnavailable,
+  type Queryable,
+} from "@watchpost/postgres"
 import { EventIdSchema } from "@watchpost/events/interfaces"
 import { IssueIdSchema } from "@watchpost/issues/model"
 import { ProjectIdSchema } from "@watchpost/projects/model"
@@ -23,10 +31,6 @@ import {
 } from "../model.ts"
 import { enqueue } from "./outbox.ts"
 import { alertHits, alertRuleStates, alertRules } from "./schema.ts"
-
-const toUnavailable = (cause: unknown) => new UnavailableError({ cause })
-
-const toCorrupt = (cause: unknown) => new CorruptError({ cause })
 
 const ruleColumns = createSelectSchema(alertRules, { createdAt: () => epochSeconds })
 
@@ -93,10 +97,14 @@ const decodeHit = Effect.fn("alerts.decodeHit")(function* (row: HitRow) {
   const projectId = decodeProjectId(row.projectId)
   const issueId = decodeIssueId(row.issueId)
   const eventId = decodeEventId(row.eventId)
-  if (Option.isNone(ruleId)) return yield* toCorrupt(`非法规则 id: ${row.ruleId}`)
-  if (Option.isNone(projectId)) return yield* toCorrupt(`非法项目 id: ${row.projectId}`)
-  if (Option.isNone(issueId)) return yield* toCorrupt(`非法 issue id: ${row.issueId}`)
-  if (Option.isNone(eventId)) return yield* toCorrupt(`非法事件 id: ${row.eventId}`)
+  if (Option.isNone(ruleId))
+    return yield* new CorruptError({ reason: `非法规则 id: ${row.ruleId}` })
+  if (Option.isNone(projectId))
+    return yield* new CorruptError({ reason: `非法项目 id: ${row.projectId}` })
+  if (Option.isNone(issueId))
+    return yield* new CorruptError({ reason: `非法 issue id: ${row.issueId}` })
+  if (Option.isNone(eventId))
+    return yield* new CorruptError({ reason: `非法事件 id: ${row.eventId}` })
   return {
     id: row.id,
     ruleId: ruleId.value,
@@ -243,7 +251,7 @@ export const createRule = Effect.fn("alerts.createRule")(function* (
     .returning()
     .pipe(Effect.mapError(toUnavailable))
   const row = rows[0]
-  if (row === undefined) return yield* toUnavailable("规则写入没有返回行")
+  if (row === undefined) return yield* new UnavailableError({ reason: "规则写入没有返回行" })
   return yield* decodeRule(row).pipe(Effect.mapError(toCorrupt))
 })
 

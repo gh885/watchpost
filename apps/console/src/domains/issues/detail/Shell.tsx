@@ -46,7 +46,7 @@ type EventState = {
 }
 
 function edgeId(edge: Option.Option<{ readonly eventId: string }>): string | undefined {
-  return Option.getOrUndefined(Option.map(edge, (value) => value.eventId))
+  return Option.getOrUndefined(edge)?.eventId
 }
 
 function IssueDetailView({

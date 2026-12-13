@@ -48,7 +48,7 @@ export function breadcrumbsFrom(raw: Raw, locale: string): readonly BreadcrumbVi
   return asArray(raw.breadcrumbs).flatMap((item, index) => {
     const record = asRecord(item)
     if (Option.isNone(record)) return []
-    const timestamp = Option.getOrUndefined(Option.fromUndefinedOr(record.value.timestamp))
+    const timestamp = record.value.timestamp
     return [
       {
         id: `${index}-${textOr(record.value.category, "default")}`,
@@ -119,16 +119,13 @@ export function extraFrom(raw: Raw): readonly EntryView[] {
 }
 
 export function handledFrom(raw: Raw): Option.Option<boolean> {
-  const exception = asRecord(raw.exception)
-  const value = Option.flatMap(exception, (record) =>
-    Option.fromUndefinedOr(asArray(record.values)[0]),
-  )
-  const mechanism = Option.flatMap(value, (entry) =>
-    Option.flatMap(asRecord(entry), (record) => asRecord(record.mechanism)),
-  )
-  return Option.flatMap(mechanism, (record) =>
-    typeof record.handled === "boolean" ? Option.some(record.handled) : Option.none(),
-  )
+  return Option.gen(function* () {
+    const exception = yield* asRecord(raw.exception)
+    const record = yield* asRecord(asArray(exception.values)[0])
+    const mechanism = yield* asRecord(record.mechanism)
+    if (typeof mechanism.handled !== "boolean") return yield* Option.none()
+    return mechanism.handled
+  })
 }
 
 export function traceFrom(raw: Raw): {

@@ -2,31 +2,35 @@
 
 ## 交流与协作
 
-- 与用户交流、项目文档和提交信息统一使用中文。
-- 提交信息用 Conventional Commits 前缀（`feat:`、`fix:`、`chore:`、`docs:` 等），摘要用中文。
+- 与用户交流、项目文档和提交信息统一使用中文；提交信息用 Conventional Commits 前缀，摘要用中文。
 - 文档与提交信息说清即可，简短，不铺垫、不重复。
 - 包内 `AGENTS.md` 只写代码表达不了的规范（边界、取舍、被否决的做法），类型、命名、目录能看出的不写。
 - `README.md` 只写跑起来需要的事实（命令顺序、前置条件、外部依赖），字段、端点、默认值交给 Schema、Swagger 与 `--help`；`docs/` 写协议现状、不变量、取舍与阶段目标，不写实现清单。
-- 提交前检查涉及的文档，过时内容直接删除或改写，不叠加。阶段目标与已知缺口只记在 `docs/roadmap.md`，其它文档不复制。
+- 提交前检查涉及的文档，过时内容直接删除或改写，不叠加。阶段目标与已知缺口只记在 `docs/roadmap.md`。
 - GitHub Flow：从 `main` 开短期分支，检查通过后提 PR，评审后合并。提交与推送可以做，开 PR 前先征得用户同意。
 - 拉取远程改动后用 `vp install`，开 PR 前跑 `vp run ready`，本地开发用 `vp run dev`。
-- 本地库用仓库的 `compose.yaml` 与 `.env`，不连机器上的共享实例。Docker 在 WSL 中运行，从 Windows 终端在仓库根目录用 `wsl.exe -- docker compose ps` 查看服务。
+- 本地库用仓库的 `compose.yaml` 与 `.env`，不连机器上的共享实例。Docker 在 WSL 中运行，从 Windows 终端用 `wsl.exe -- docker compose ps` 查看服务。
 - `vp run` 不透传环境变量，入口自己读 `.env`。
 
 ## 参考实现
 
-- 框架性决策优先抄答案：数据模型、保留与清理、状态机、协议与查询边界这类结构问题，先对照 Sentry 源码（`D:\Code\source\sentry\src\sentry`），能抄结构就抄，不重新发明。
+- 框架性决策优先抄答案：数据模型、保留与清理、状态机、协议与查询边界这类结构问题，先对照 Sentry 源码（`D:\Code\source\sentry\src\sentry`），能抄结构就抄。
 - 抄的时候落到本仓库的词汇与分层上，引用原路径（如 `services/nodestore/django/backend.py`），并在 PR 描述里写明抄了哪部分、哪部分不适用。
 - 只抄结构与语义，不抄技术栈：ClickHouse TTL、Bigtable GC、taskbroker、配额服务在单库 Postgres 里没有对应物，替换方案写进 `docs/`。
-- 抄不动时说明理由与替代方案，不静默自创；抄来的行为与本仓库现有结构冲突，改自己对齐，不保留两边差异。
+- 抄不动时说明理由与替代方案，不静默自创；抄来的行为与本仓库结构冲突时改自己对齐，不保留两边差异。
 
 ## 代码规范
 
 - 源码不写注释，用命名、类型和文档表达意图。
 - 目录按职责组织，目录名承担共享前缀；不建 `utils`、`errors`、`constants` 这类集合文件。
 - 不主动新增测试。
-- 面向用户的文案进 x18n 词条，不写死在组件里；词条用 `x18n` 命令改，不手改 JSON。
-- 缺失表达：领域与服务契约用 `Option`；`null/undefined` 只在边界适配器（`postgres/` 适配层、envelope、API 编码、框架 props）出现并就地转换，不传入纯函数与领域逻辑内部。
+- 面向用户的文案进 x18n 词条，用 `x18n` 命令改，不手改 JSON。
+- 缺失表达：领域与服务签名用 `Option`；`null`/`undefined` 只在边界就地转换，不进入纯函数与领域逻辑。各边界 sentinel 固定，不跨层协商：
+  - URL query 与表单只有缺失：契约用 `Schema.optionalKey`，handler 入口 `Option.fromUndefinedOr`。
+  - JSON body 与响应区分「缺键」与「显式 null」：用 `NullOr`，需要 Option 时用 `OptionFromNullOr`；两者都代表缺失的第三方响应才用 `Option.fromNullishOr`。
+  - 存储行是 `null`：适配层用 `OptionFromNullOr` 与 `Option.getOrNull` 双向转换；确实可能读到 `undefined` 的行保留 `Schema.optional`。
+  - 框架 props 与 CLI flag 沿用宿主形态（`undefined`、`Option`），不为统一而改写。
+  - `Schema.OptionFromOptionalKey` 会把「键必填、值为 Option」推到浏览器调用侧，只在键缺失本身有语义时用。
 - 写 Effect 代码前先读完 `node_modules/effect/AGENTS.md`。
 - skill 由 pnpm 从依赖包装到 `.agents/skills`，仓库不自带 skill。
 - Fallow 只用 `fallow dead-code`。

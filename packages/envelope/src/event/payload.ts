@@ -71,7 +71,7 @@ export const decodePayload = (
   const { logentry, message, exception, ...fields } = decoded.success
   const event: EventFields = {
     ...fields,
-    type: Option.getOrElse(Option.fromUndefinedOr(fields.type), () => "error" as const),
+    type: fields.type ?? ("error" as const),
     ...Option.match(
       mergeMessage(Option.fromUndefinedOr(message), Option.fromUndefinedOr(logentry)),
       {

@@ -3,7 +3,7 @@ import type { Db } from "@watchpost/postgres"
 import { ProjectIdSchema, type ProjectId } from "@watchpost/projects/model"
 import type { IssueId } from "@watchpost/issues/model"
 import { Context, Schema, type Effect, type Option } from "effect"
-import type { AlertError } from "./alert-store.ts"
+import type { AlertError, AlertStoreError } from "./alert-store.ts"
 import {
   AlertConditionSchema,
   AlertRuleIdSchema,
@@ -84,11 +84,11 @@ export class NotificationOutbox extends Context.Service<
     readonly deliveries: (
       projectId: ProjectId,
       query: DeliveryQuery,
-    ) => Effect.Effect<readonly DeliveryRecord[], AlertError, Db>
+    ) => Effect.Effect<readonly DeliveryRecord[], AlertStoreError, Db>
     readonly retry: (
       projectId: ProjectId,
       deliveryId: string,
-    ) => Effect.Effect<Option.Option<DeliveryRecord>, AlertError, Db>
+    ) => Effect.Effect<Option.Option<DeliveryRecord>, AlertStoreError, Db>
     readonly complete: (delivery: Delivery) => Effect.Effect<void, AlertError, Db>
     readonly fail: (delivery: Delivery, options: FailOptions) => Effect.Effect<void, AlertError>
   }

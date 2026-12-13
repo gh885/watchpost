@@ -1,23 +1,15 @@
 # issues
 
-GroupHash 行在调用方事务中锁定，再创建或定位 Issue。record 与事件插入、任务确认必须同事务，重复事件由回滚保证不重复计数。
+GroupHash 行在调用方事务中锁定，再创建或定位 Issue。record 与事件插入、任务确认必须同事务，重复事件由回滚保证不重复计数。缺失的位置与级别不覆盖已有值。
 
-缺失位置与级别不覆盖已有值。
+resolved 的 Issue 收到解决之后的事件时重开为 unresolved 并写活动记录，`actor_id` 为空表示自动回归。基准是事件时间而非接收时间，5 秒宽限避免与并发解决抢跑；迟到事件不重开，与 [Sentry `_handle_regression`](https://github.com/getsentry/sentry/blob/master/src/sentry/event_manager.py) 一致，不按接收顺序改判。状态修改先锁定 Issue，活动记录同事务；相同状态不新增活动，操作者取授权上下文。
 
-resolved 的 Issue 收到解决之后的事件时重开为 unresolved 并写活动记录，活动 `actor_id` 为空表示自动回归。判断基准是事件时间而非接收时间，5 秒宽限避免与并发解决抢跑；迟到事件（时间早于解决时刻）不重开，与 [Sentry `_handle_regression`](https://github.com/getsentry/sentry/blob/master/src/sentry/event_manager.py) 一致，不按接收顺序改判。
+删除按 ingest 的锁顺序：先锁 `group_hashes` 再锁 Issue，分批删事件索引行，最后删 Issue，活动记录与归组指纹随外键级联删除。指纹被删意味着同一错误再上报会新建 Issue；正文交给保留期清理。
 
-状态修改先锁定 Issue，活动记录同事务；相同状态不新增活动，操作者取授权上下文，禁止传入凭据明文。
+归组与描述规则不在这里。列表查询分模块（指标、筛选与游标、排序与投影），游标、排序主键与次级排序必须一起改。
 
-删除按 ingest 的锁顺序：先锁 `group_hashes` 再锁 Issue，然后分批删事件索引行，最后删 Issue，活动记录与归组指纹随外键级联删除。归组指纹被删意味着同一错误再上报会新建 Issue；事件正文不在这里删，交给保留期清理回收。
+`issue_action_log` 是 Issue 的事实流：只追加、不更新、不随 Issue 删除。行上没有外键，Issue 删除后事实仍在，消费者才能解释「这条 Issue 已经不在了」。载荷按 `IssueActionSchema` 的联合类型写死形状，类型的含义不可改、只能新增成员，因为存量行不会迁移。
 
-归组与描述规则不在这里。
+`occurred_at` 是写入日志的时刻而不是事件发生时刻，事件时间在载荷里。游标只按 `id` 比较与排序，`occurred_at` 不参与：Postgres 时间戳是微秒精度，而游标要经 JS `Date` 往返只能到毫秒，按 `(occurred_at, id)` 比较会让 `...0245` 永远大于裁剪后的 `...024`，消费者无限重读同一批（表现为日志刷屏、CPU 空转，命中被唯一索引挡掉所以数据上看不出重复）。`action_log_cursors.occurred_at` 只是给人看的。
 
-列表查询分模块（指标、筛选与游标、排序与投影），游标、排序主键与次级排序必须一起改。Issue 的规范 Schema 与枚举词汇只在 `model` 子路径，根入口含存储实现，不供前端使用。
-
-`issue_action_log` 是 Issue 的事实流：只追加、不更新、不随 Issue 删除。行上没有外键，Issue 删除后事实仍在，消费者才能解释“这条 Issue 已经不在了”。载荷按 `IssueActionSchema` 的联合类型写死形状，不放开放式字典；类型的含义不可改，只能新增成员，因为存量行不会被迁移。
-
-`occurred_at` 是写入日志的时刻而不是事件发生时刻，事件时间在载荷里。同一事件的多个事实按 `event_counted`、再到状态转换的顺序写。
-
-游标只按 `id` 比较、只按 `id` 排序，`occurred_at` 不参与：Postgres 时间戳是微秒精度，而游标要经 JS `Date` 往返，只能到毫秒。按 `(occurred_at, id)` 比较时，行里的 `...0245` 永远大于裁剪后的游标 `...024`，消费者会无限重读同一批事实（表现为日志刷屏、CPU 空转，命中被唯一索引挡掉所以数据上看不出重复）。`action_log_cursors.occurred_at` 现在只是给人看的。
-
-`issue_activities` 只服务 Issue 详情页的展示，事实流服务异步消费；两者当前同时写，收敛方向是展示面改读事实流后删掉前者。
+`issue_activities` 只服务详情页展示，事实流服务异步消费；两者当前同时写，收敛方向是展示面改读事实流后删掉前者。Issue 的规范 Schema 与枚举词汇只在 `model` 子路径，根入口含存储实现，不供前端使用。

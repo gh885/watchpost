@@ -1,4 +1,5 @@
-import { CorruptError, UnavailableError } from "@watchpost/model"
+import { toUnavailable } from "@watchpost/postgres"
+import { CorruptError } from "@watchpost/model"
 import { betterAuth } from "better-auth"
 import { EffectSqlAdapter } from "better-auth-effect"
 import { Effect, Option, type Redacted } from "effect"
@@ -25,8 +26,6 @@ export type ProvisionedIdentity = {
   readonly teamId: string
 }
 
-const unavailable = (cause: unknown) => new UnavailableError({ cause })
-
 const cookieOf = (response: Response): Option.Option<string> =>
   Option.map(Option.fromNullOr(response.headers.get("set-cookie")), (raw) =>
     raw
@@ -46,7 +45,7 @@ export const provisionIdentity = Effect.fn("identity.provision")(function* (
   const random = yield* SecureRandom.SecureRandom
   const credential = Option.getOrElse(input.password, () => "")
   const password = credential === "" ? yield* random.uuidV4() : credential
-  const database = yield* EffectSqlAdapter.make().pipe(Effect.mapError(unavailable))
+  const database = yield* EffectSqlAdapter.make().pipe(Effect.mapError(toUnavailable))
   const auth = betterAuth({
     ...authOptions({
       secret: input.secret,
@@ -64,12 +63,10 @@ export const provisionIdentity = Effect.fn("identity.provision")(function* (
         asResponse: true,
       }),
     )
-    .pipe(Effect.mapError(unavailable))
+    .pipe(Effect.mapError(toUnavailable))
   const cookie = cookieOf(signUp)
   if (Option.isNone(cookie)) {
-    return yield* new CorruptError({
-      cause: new Error("注册未返回会话 cookie"),
-    })
+    return yield* new CorruptError({ reason: "注册未返回会话 cookie" })
   }
   const headers = new Headers({ cookie: cookie.value })
 
@@ -80,7 +77,7 @@ export const provisionIdentity = Effect.fn("identity.provision")(function* (
         headers,
       }),
     )
-    .pipe(Effect.mapError(unavailable))
+    .pipe(Effect.mapError(toUnavailable))
   const team = yield* bound
     .use((api) =>
       api.createTeam({
@@ -88,7 +85,7 @@ export const provisionIdentity = Effect.fn("identity.provision")(function* (
         headers,
       }),
     )
-    .pipe(Effect.mapError(unavailable))
+    .pipe(Effect.mapError(toUnavailable))
 
   return {
     email: input.email,

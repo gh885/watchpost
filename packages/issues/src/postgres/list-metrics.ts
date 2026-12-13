@@ -1,14 +1,10 @@
-import { UnavailableError } from "@watchpost/model"
 import type { IssueTrendRange } from "../model.ts"
 import type { ProjectId } from "@watchpost/projects/model"
-import { toDate, type Queryable } from "@watchpost/postgres"
+import { toDate, toUnavailable, type Queryable } from "@watchpost/postgres"
 import { and, count, countDistinct, eq, exists, gte, inArray, lt, sql, type SQL } from "drizzle-orm"
 import { Effect, Option } from "effect"
-import type { IssueError } from "../issue-store.ts"
 import type { EventTable } from "./event-table.ts"
 import { issues } from "./schema.ts"
-
-const toUnavailable = (cause: unknown): IssueError => new UnavailableError({ cause })
 
 export const eventMatch = (db: Queryable, events: EventTable, condition: SQL | undefined) =>
   db

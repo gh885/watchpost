@@ -3,20 +3,20 @@ import {
   IssueIdSchema,
   type IssuePriority,
   type IssueStatus,
+  type IssueTagSort,
   type SavedIssueView,
   type SavedIssueViewInput,
 } from "../model.ts"
 import type { ProjectId } from "@watchpost/projects/model"
-import { toDate, type Queryable } from "@watchpost/postgres"
-import { CorruptError, NotFoundError, UnavailableError, type Cursor } from "@watchpost/model"
+import { toCorrupt, toDate, toUnavailable, type Queryable } from "@watchpost/postgres"
+import { NotFoundError, UnavailableError, type Cursor } from "@watchpost/model"
 import { and, asc, count, desc, eq, gte, isNotNull, lt, sql } from "drizzle-orm"
 import { DateTime, Effect, Option, Schema } from "effect"
-import {
-  type IssueDetailOptions,
-  type IssueError,
-  type IssueTagSort,
-  type IssueTagsOptions,
-  type RecordInput,
+import type {
+  IssueDetailOptions,
+  IssueError,
+  IssueTagsOptions,
+  RecordInput,
 } from "../issue-store.ts"
 import type { ActionError, RecordActionInput } from "../action-log.ts"
 import { recordAction } from "./action-log.ts"
@@ -36,10 +36,6 @@ import {
   issues,
   savedIssueViews,
 } from "./schema.ts"
-
-const toUnavailable = (cause: unknown): IssueError => new UnavailableError({ cause })
-
-const toCorrupt = (cause: unknown): IssueError => new CorruptError({ cause })
 
 const recordIssueAction = (db: Queryable, input: RecordActionInput) =>
   recordAction(db, input).pipe(Effect.mapError((error: ActionError): IssueError => error))
@@ -105,7 +101,7 @@ export const recordIssue = Effect.fn("issues.record")(function* (
     .for("update")
     .pipe(Effect.mapError(toUnavailable))
   const locked = hashes[0]
-  if (locked === undefined) return yield* toUnavailable("指纹锁定失败")
+  if (locked === undefined) return yield* new UnavailableError({ reason: "指纹锁定失败" })
   const hash = yield* decodeGroupHash(locked)
   if (hash.issueId === null) {
     const values = yield* encodeIssueInsert({
@@ -124,7 +120,7 @@ export const recordIssue = Effect.fn("issues.record")(function* (
       .returning({ id: issues.id })
       .pipe(Effect.mapError(toUnavailable))
     const row = rows[0]
-    if (row === undefined) return yield* toUnavailable("Issue 写入没有返回行")
+    if (row === undefined) return yield* new UnavailableError({ reason: "Issue 写入没有返回行" })
     yield* db
       .update(groupHashes)
       .set({ issueId: row.id })
@@ -166,7 +162,7 @@ export const recordIssue = Effect.fn("issues.record")(function* (
     .for("update")
     .pipe(Effect.mapError(toUnavailable))
   const existing = current[0]
-  if (existing === undefined) return yield* toUnavailable("Issue 已被删除")
+  if (existing === undefined) return yield* new UnavailableError({ reason: "Issue 已被删除" })
   const regression = yield* isRegression(db, input.projectId, hash.issueId, timestamp, existing)
   yield* db
     .update(issues)
@@ -420,7 +416,7 @@ export const createSavedView = Effect.fn("issues.createView")(function* (
     .returning()
     .pipe(Effect.mapError(toUnavailable))
   const row = rows[0]
-  if (row === undefined) return yield* toUnavailable("视图写入没有返回行")
+  if (row === undefined) return yield* new UnavailableError({ reason: "视图写入没有返回行" })
   return yield* decodeSavedIssueView(row)
 })
 
@@ -445,7 +441,7 @@ export const updateSavedView = Effect.fn("issues.updateView")(function* (
     .returning()
     .pipe(Effect.mapError(toUnavailable))
   const row = rows[0]
-  if (row === undefined) return yield* new NotFoundError({ cause: viewId })
+  if (row === undefined) return yield* new NotFoundError()
   return yield* decodeSavedIssueView(row)
 })
 
@@ -488,7 +484,7 @@ const updateIssue = Effect.fn("issues.update")(function* (
     .for("update")
     .pipe(Effect.mapError(toUnavailable))
   const previous = current[0]
-  if (previous === undefined) return yield* new NotFoundError({ cause: issueId })
+  if (previous === undefined) return yield* new NotFoundError()
   const values = yield* encodeIssueUpdate(patch).pipe(Effect.mapError(toCorrupt))
   const rows = yield* db
     .update(issues)
@@ -497,7 +493,7 @@ const updateIssue = Effect.fn("issues.update")(function* (
     .returning()
     .pipe(Effect.mapError(toUnavailable))
   const row = rows[0]
-  if (row === undefined) return yield* new NotFoundError({ cause: issueId })
+  if (row === undefined) return yield* new NotFoundError()
   return { previous, issue: yield* decodeIssue(row) }
 })
 
@@ -515,7 +511,7 @@ export const getIssue = Effect.fn("issues.get")(function* (
     .limit(1)
     .pipe(Effect.mapError(toUnavailable))
   const row = rows[0]
-  if (row === undefined) return yield* new NotFoundError({ cause: issueId })
+  if (row === undefined) return yield* new NotFoundError()
   const now = yield* DateTime.now
   const end = Option.getOrElse(options.end, () => DateTime.toEpochMillis(now) / 1000)
   const start = Option.getOrElse(options.start, () =>
@@ -582,7 +578,7 @@ export const listStatusActivity = Effect.fn("issues.listStatusActivity")(functio
     .where(issueTarget(projectId, issueId))
     .orderBy(desc(page.createdAt), desc(page.id))
     .pipe(Effect.mapError(toUnavailable))
-  if (rows.length === 0) return yield* new NotFoundError({ cause: issueId })
+  if (rows.length === 0) return yield* new NotFoundError()
   const selected = rows
     .flatMap(({ activity }) => (activity === null ? [] : [activity]))
     .slice(0, limit)
@@ -654,7 +650,7 @@ export const setIssueStatus = Effect.fn("issues.setStatus")(function* (
     .for("update")
     .pipe(Effect.mapError(toUnavailable))
   const previous = current[0]
-  if (previous === undefined) return yield* new NotFoundError({ cause: issueId })
+  if (previous === undefined) return yield* new NotFoundError()
   if (previous.status === status) return yield* decodeIssue(previous)
   const rows = yield* db
     .update(issues)

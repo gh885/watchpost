@@ -7,7 +7,7 @@ export type {
   RuleStats,
   UpdateRuleInput,
 } from "./alert-store.ts"
-export type { AlertError } from "./alert-store.ts"
+export type { AlertError, AlertStoreError } from "./alert-store.ts"
 export { AlertRuleSchema, AlertStore } from "./alert-store.ts"
 export type { Evaluation } from "./engine.ts"
 export { evaluate } from "./engine.ts"

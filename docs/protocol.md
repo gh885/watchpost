@@ -13,9 +13,7 @@
 
 按 `\n` 解帧，支持显式 length 和单行隐式载荷。JSON 接受末尾 `\r`，显式长度载荷后必须为 `\n` 或结束。
 
-未知 item 正常解帧后忽略；其结构损坏仍会导致整包失败。只映射第一个 `event` item，其他类型不处理。
-
-载荷 type=transaction 可被解码，不代表支持性能监控：正常 `transaction` item 仍被忽略。
+未知 item 正常解帧后忽略；其结构损坏仍会导致整包失败。只映射第一个 `event` item，其余类型解码后丢弃——`transaction` 能解码不代表支持性能监控。
 
 ## 字段
 
@@ -33,14 +31,10 @@
 
 `client_report` 在配额判断之前处理，限流期间仍然记账；只有包含 `event` item 的 envelope 才可能被限流。一个 envelope 超过 100 个 item 时整包返回 400（`too_many_items`）。
 
-告警投递记录：`GET /api/:projectId/alert-deliveries?state&limit` 返回最近投递（状态 / 目标 / 尝试次数 / 最后错误 / 入队与投递时间），`POST /api/:projectId/alert-deliveries/:deliveryId/retry` 把失败的投递改回待投递并清零尝试次数；对非 `failed` 的投递返回 404。读要 `alert:read`，重试要 `alert:write`。
-
-告警规则是项目级资源：`GET /api/:projectId/alert-rules` 返回含停用规则的全量列表，`POST` 新建，`PUT /api/:projectId/alert-rules/:ruleId` 整条替换，`DELETE` 删除；`GET /api/:projectId/alert-hits?limit` 返回最近的命中记录（规则名已连接好）。读取要 `alert:read`，写入要 `alert:write`。列表项附带 `hits` 与 `lastFiredAt`，来自 `alert_hits` 的聚合。
-
-用量有两个读接口：项目级 `GET /api/:projectId/usage` 返回小时桶与配额；组织级 `GET /api/organizations/:organizationId/usage?start&end&intervalSeconds&groupBy&projectIds` 返回 `{ start, end, intervalSeconds, intervals, groups: [{ outcome, reason, projectId, series, totals }] }`，`groupBy` 取 `outcome` / `reason` / `project`，未分组维度在结果里为 `null`。组织级接口只认会话登录，项目级接口也接受令牌。
+项目与组织级的告警、用量等 REST 端点由 `@watchpost/contract` 定义，见 api 的 `/docs`。
 
 ## 范围与样本
 
-当前不支持单个 item 的体积上限、附件、user/request/tags/breadcrumbs、mechanism、源码片段与完整 contexts；一个 envelope 只处理第一个 `event` item，其余丢弃。浏览器 SDK 尚未验证。能力边界见 [路线图](roadmap.md) 第 1 期「接入与可读堆栈」。
+当前不支持单 item 体积上限、附件、user/request/tags/breadcrumbs、mechanism、源码片段与完整 contexts。能力边界见[路线图](roadmap.md)。
 
-[请求样本](samples/envelope-raw.txt) 由 `vp run capture-envelope` 使用 Node SDK 生成；采集版本见依赖锁文件。
+[请求样本](samples/envelope-raw.txt) 由 `vp run capture-envelope` 用 Node SDK 生成；采集版本见依赖锁文件。

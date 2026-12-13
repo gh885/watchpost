@@ -1,4 +1,5 @@
-import { type InvalidRequest, InvalidPayload, PayloadTooLarge } from "@watchpost/contract"
+import { InvalidPayload, PayloadTooLarge } from "@watchpost/contract"
+import type { InvalidError } from "@watchpost/model"
 import {
   decodeEvent,
   type DecodedEvent,
@@ -23,7 +24,7 @@ export const readEvent = (
   envelope: Envelope,
 ): Effect.Effect<
   Option.Option<DecodedEvent>,
-  InvalidPayload | InvalidRequest | PayloadTooLarge,
+  InvalidPayload | InvalidError | PayloadTooLarge,
   SecureRandom.SecureRandom
 > =>
   decodeEvent(envelope).pipe(

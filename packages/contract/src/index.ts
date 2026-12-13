@@ -1,22 +1,10 @@
 export { api } from "./api.ts"
 export { Authorization, CurrentActor, CurrentProject, CurrentScopes } from "./authorization.ts"
-export type { Problem } from "./problem.ts"
 export {
-  asClientFailure,
-  CorruptData,
-  Forbidden,
-  GatewayTimeout,
-  InternalError,
   InvalidEnvelope,
   InvalidPayload,
-  InvalidRequest,
-  NotFound,
   PayloadTooLarge,
   RateLimited,
-  RequestTooLarge,
-  ServiceUnavailable,
-  toProblem,
-  Unauthenticated,
   UnsupportedProtocolVersion,
 } from "./problem.ts"
 
@@ -83,6 +71,7 @@ export type {
   IssueRange,
   IssueSort,
   IssueStatus,
+  IssueTagSort,
   IssueTrendRange,
   IssueTag,
   IssueTagValue,
@@ -106,6 +95,7 @@ export {
   ISSUE_RANGE_VALUES,
   ISSUE_SORT_VALUES,
   ISSUE_STATUS_VALUES,
+  ISSUE_TAG_SORT_VALUES,
   ISSUE_TREND_VALUES,
   ISSUE_VIEW_STATUS_VALUES,
   ISSUE_VIEW_VALUES,
@@ -115,6 +105,7 @@ export {
   IssueSchema,
   IssueSortSchema,
   IssueStatusSchema,
+  IssueTagSortSchema,
   IssueTrendRangeSchema,
   IssueTagSchema,
   IssueTagValueSchema,

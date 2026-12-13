@@ -24,6 +24,19 @@ export const IssueSortSchema = Schema.Literals(ISSUE_SORT_VALUES)
 
 export type IssueSort = typeof IssueSortSchema.Type
 
+export const ISSUE_TAG_SORT_VALUES = [
+  "count",
+  "-count",
+  "last_seen",
+  "-last_seen",
+  "value",
+  "-value",
+] as const
+
+export const IssueTagSortSchema = Schema.Literals(ISSUE_TAG_SORT_VALUES)
+
+export type IssueTagSort = typeof IssueTagSortSchema.Type
+
 export const ISSUE_TREND_VALUES = ["24h", "14d", "auto"] as const
 
 export const IssueTrendRangeSchema = Schema.Literals(ISSUE_TREND_VALUES)

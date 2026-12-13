@@ -104,9 +104,7 @@ export function IssueDetailHeader({
   const busy = status.isPending || priority.isPending || assignee.isPending || remove.isPending
   const disabled = !canWrite || busy
   const { heading, message } = splitTitle(issue.title)
-  const location = Option.getOrUndefined(
-    Option.flatMap(issue.location, (value) => Option.fromUndefinedOr(value.filename)),
-  )
+  const location = Option.getOrUndefined(issue.location)?.filename
   const statusLabel =
     issue.status === "unresolved"
       ? t("feed.new")

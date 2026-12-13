@@ -2,7 +2,7 @@ import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 import { Authorization } from "../authorization.ts"
 import { NextCursorSchema, PAGE_LIMIT_MAX, PageLimitSchema } from "../schema/pagination.ts"
-import { CorruptData, NotFound, ServiceUnavailable } from "../problem.ts"
+import { CorruptError, NotFoundError, UnavailableError } from "@watchpost/model"
 import { eventFilterFields, validEventRange } from "../schema/filters.ts"
 import { IssueParamsSchema, ProjectParamsSchema, SavedViewParamsSchema } from "../schema/params.ts"
 import {
@@ -13,6 +13,7 @@ import {
   IssueSchema,
   IssueSortSchema,
   IssueStatusSchema,
+  IssueTagSortSchema,
   IssueTrendRangeSchema,
   IssueTagsSchema,
   LevelSchema,
@@ -46,7 +47,7 @@ const issueTagsQuery = Schema.Struct({
   ...eventFilterFields,
   key: Schema.optionalKey(Schema.String),
   search: Schema.optionalKey(Schema.String),
-  sort: Schema.optionalKey(Schema.String),
+  sort: Schema.optionalKey(IssueTagSortSchema),
   limit: Schema.optionalKey(PageLimitSchema),
   offset: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
 }).check(validEventRange)
@@ -80,7 +81,7 @@ const eventEdgeSchema = Schema.Struct({
   timestamp: TimestampSchema,
 })
 
-const errors = [CorruptData, NotFound, ServiceUnavailable]
+const errors = [CorruptError, NotFoundError, UnavailableError]
 
 const listIssuesEndpoint = HttpApiEndpoint.get("listIssues", "/api/:projectId/issues", {
   params: ProjectParamsSchema,

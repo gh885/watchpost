@@ -1,15 +1,14 @@
+import { Option, Schema } from "effect"
+import { readStored, writeStored } from "#/shared/lib/storage.ts"
+
 const RECENT_SEARCH_LIMIT = 10
 
+const searchesOf = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Array(Schema.String)))
+
 export function loadRecentSearches(key: string): string[] {
-  if (typeof window === "undefined") return []
-  try {
-    const parsed: unknown = JSON.parse(window.localStorage.getItem(key) ?? "[]")
-    return Array.isArray(parsed)
-      ? parsed.filter((value): value is string => typeof value === "string")
-      : []
-  } catch {
-    return []
-  }
+  return [
+    ...Option.flatMap(readStored(key), (raw) => searchesOf(raw)).pipe(Option.getOrElse(() => [])),
+  ]
 }
 
 export function recordRecentSearch(key: string, query: string): string[] {
@@ -17,11 +16,6 @@ export function recordRecentSearch(key: string, query: string): string[] {
     0,
     RECENT_SEARCH_LIMIT,
   )
-  if (typeof window === "undefined") return next
-  try {
-    window.localStorage.setItem(key, JSON.stringify(next))
-  } catch {
-    return next
-  }
+  writeStored(key, JSON.stringify(next))
   return next
 }

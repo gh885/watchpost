@@ -1,3 +1,3 @@
 # inbox
 
-任务保留接收时间和项目配置。worker 按 `WORKER_INBOX_RETENTION_DAYS` 清理超过去重窗口的 `completed` 与 `failed` 记录；当前没有人工重放命令。
+入库任务表与用量流水。清理周期由 `WORKER_INBOX_RETENTION_DAYS` 控制，没有人工重放命令；判定条件见 [AGENTS.md](AGENTS.md)。

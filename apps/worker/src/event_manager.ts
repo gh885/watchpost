@@ -1,13 +1,12 @@
-import { CorruptError } from "@watchpost/model"
+import type { UnavailableError } from "@watchpost/model"
 import { ProjectEventSchema, type ProjectEvent } from "@watchpost/events/interfaces"
 import { EventStore, type StoreError } from "@watchpost/eventstore"
 import { describe, getGrouping, GroupingResultSchema, normalize } from "@watchpost/events"
 import { Digest } from "effect/crypto"
 import { IssueStore, type IssueError } from "@watchpost/issues"
 import type { IngestError } from "@watchpost/inbox"
-import { Database, type Db } from "@watchpost/postgres"
+import { Database, type Db, toCorrupt } from "@watchpost/postgres"
 import { Context, Effect, Layer, Option, Schema } from "effect"
-import type { SqlError } from "effect/sql/SqlError"
 
 export type SaveOptions = {
   readonly receivedAt: number
@@ -26,7 +25,7 @@ export class EventManager extends Context.Service<
     readonly save: (
       event: ProjectEvent,
       options: SaveOptions,
-    ) => Effect.Effect<SaveResult, StoreError | IssueError | SqlError | IngestError>
+    ) => Effect.Effect<SaveResult, StoreError | IssueError | UnavailableError | IngestError>
   }
 >()("watchpost/event-manager/EventManager") {
   static readonly layer = Layer.effect(
@@ -46,12 +45,12 @@ export class EventManager extends Context.Service<
             now: options.receivedAt,
             projectRoot: options.projectRoot,
           }),
-        ).pipe(Effect.mapError((cause) => new CorruptError({ cause })))
+        ).pipe(Effect.mapError(toCorrupt))
         const descriptor = describe(event.event)
         const grouping = getGrouping(event.event)
         const serialized = yield* Schema.encodeEffect(Schema.fromJsonString(GroupingResultSchema))(
           grouping,
-        ).pipe(Effect.mapError((cause) => new CorruptError({ cause })))
+        ).pipe(Effect.mapError(toCorrupt))
         const hash = yield* digest.digestHex(Digest.sha256, new TextEncoder().encode(serialized))
 
         return yield* database
@@ -77,18 +76,18 @@ export class EventManager extends Context.Service<
                 location: descriptor.location,
                 grouping: { ...grouping, hash },
               })
-              if (Option.isSome(options.complete)) yield* options.complete.value
+              yield* Option.getOrElse(options.complete, () => Effect.void)
               return { kind: "stored", eventId: event.event.event_id, issueId } as const
             }),
           )
           .pipe(
             Effect.catchTag(
               "DuplicateEvent",
-              (error): Effect.Effect<SaveResult, StoreError | IngestError | SqlError> =>
+              (error): Effect.Effect<SaveResult, StoreError | IngestError | UnavailableError> =>
                 database.transaction(
                   Effect.gen(function* () {
                     yield* events.writeBody(event, options.receivedAt)
-                    if (Option.isSome(options.complete)) yield* options.complete.value
+                    yield* Option.getOrElse(options.complete, () => Effect.void)
                     return { kind: "duplicate", eventId: error.eventId } as const
                   }),
                 ),

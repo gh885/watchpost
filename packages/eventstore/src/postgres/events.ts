@@ -1,9 +1,9 @@
-import { CorruptError, NotFoundError, UnavailableError } from "@watchpost/model"
+import { NotFoundError } from "@watchpost/model"
 import { eventColumns } from "@watchpost/events"
 import type { ProjectEvent, EventId, RawEvent } from "@watchpost/events/interfaces"
 
 import type { IssueId } from "@watchpost/issues/model"
-import { epochOf, toDate, type Queryable } from "@watchpost/postgres"
+import { epochOf, toCorrupt, toDate, toUnavailable, type Queryable } from "@watchpost/postgres"
 import { and, asc, desc, eq, gte, lt, sql } from "drizzle-orm"
 import { Effect, Option, Schema } from "effect"
 import {
@@ -18,9 +18,6 @@ import {
 import { EventSummarySchema, StoredEventSchema } from "../model.ts"
 import { getNode, putNode } from "./node.ts"
 import { encodeEventInsert, eventEdgeColumns, events } from "./schema.ts"
-
-const unavailable = (cause: unknown) => new UnavailableError({ cause })
-const corrupt = (cause: unknown) => new CorruptError({ cause })
 
 const decodeEventEdge = Schema.decodeUnknownEffect(eventEdgeColumns)
 const decodeEventSummary = Schema.decodeUnknownEffect(EventSummarySchema)
@@ -54,13 +51,13 @@ export const insertEvent = Effect.fn("eventstore.insert")(function* (
     grouping: metadata.grouping,
     title: metadata.title,
     location: metadata.location,
-  }).pipe(Effect.mapError(corrupt))
+  }).pipe(Effect.mapError(toCorrupt))
   const rows = yield* db
     .insert(events)
     .values(values)
     .onConflictDoNothing({ target: [events.projectId, events.eventId] })
     .returning({ id: events.id })
-    .pipe(Effect.mapError(unavailable))
+    .pipe(Effect.mapError(toUnavailable))
   if (rows.length === 0) return yield* new DuplicateEvent({ eventId: event.event.event_id })
   yield* putNode(db, {
     projectId: event.project_id,
@@ -96,7 +93,7 @@ export const pruneEvents = Effect.fn("eventstore.pruneEvents")(function* (
       .where(
         sql`ctid = any(array(select ctid from ${events} where ${events.receivedAt} < ${before} limit ${batchSize}))`,
       )
-      .pipe(Effect.mapError(unavailable))
+      .pipe(Effect.mapError(toUnavailable))
     const deleted = result.rowCount ?? 0
     removed += deleted
     if (deleted < batchSize) return removed
@@ -166,11 +163,11 @@ export const listEvents = Effect.fn("eventstore.list")(function* (
     )
     .orderBy(desc(events.receivedAt), desc(events.id))
     .limit(options.limit + 1)
-    .pipe(Effect.mapError(unavailable))
+    .pipe(Effect.mapError(toUnavailable))
   const selected = rows.slice(0, options.limit)
   const items = yield* Effect.forEach(selected, (row) => decodeEventSummary(row), {
     concurrency: 1,
-  }).pipe(Effect.mapError(corrupt))
+  }).pipe(Effect.mapError(toCorrupt))
   const last = selected.at(-1)
   return {
     items,
@@ -201,9 +198,9 @@ const loadStoredEvent = (
 ): Effect.Effect<StoredEvent, StoreError> =>
   Effect.flatMap(getNode(db, projectId, eventId), (raw): Effect.Effect<StoredEvent, StoreError> =>
     Option.match(raw, {
-      onNone: () => Effect.fail(new NotFoundError({ cause: eventId })),
+      onNone: () => Effect.fail(new NotFoundError()),
       onSome: (node: RawEvent) =>
-        decodeStoredEvent({ ...row, event: node, raw: node }).pipe(Effect.mapError(corrupt)),
+        decodeStoredEvent({ ...row, event: node, raw: node }).pipe(Effect.mapError(toCorrupt)),
     }),
   )
 
@@ -226,11 +223,11 @@ export const selectIssueEvent = Effect.fn("eventstore.selectIssueEvent")(functio
       .orderBy(order(events.timestamp), order(events.eventId))
       .limit(1)
       .pipe(
-        Effect.mapError(unavailable),
+        Effect.mapError(toUnavailable),
         Effect.flatMap((rows) =>
           Option.match(Option.fromUndefinedOr(rows[0]), {
             onNone: () => Effect.succeedNone,
-            onSome: (row) => decodeEventEdge(row).pipe(Effect.mapError(corrupt), Effect.asSome),
+            onSome: (row) => decodeEventEdge(row).pipe(Effect.mapError(toCorrupt), Effect.asSome),
           }),
         ),
       )
@@ -245,9 +242,9 @@ export const selectIssueEvent = Effect.fn("eventstore.selectIssueEvent")(functio
     .from(events)
     .where(and(scope, eq(events.eventId, target.value)))
     .limit(1)
-    .pipe(Effect.mapError(unavailable))
+    .pipe(Effect.mapError(toUnavailable))
   if (row === undefined) {
-    return yield* new NotFoundError({ cause: target.value })
+    return yield* new NotFoundError()
   }
   const key = sql`(${row.timestamp}::timestamptz, ${target.value}::text)`
   const position = sql`(${events.timestamp}, ${events.eventId})`
@@ -277,8 +274,8 @@ export const getEvent = Effect.fn("eventstore.get")(function* (
     .from(events)
     .where(and(eq(events.projectId, projectId), eq(events.eventId, eventId)))
     .limit(1)
-    .pipe(Effect.mapError(unavailable))
+    .pipe(Effect.mapError(toUnavailable))
   const row = rows[0]
-  if (row === undefined) return yield* new NotFoundError({ cause: eventId })
+  if (row === undefined) return yield* new NotFoundError()
   return yield* loadStoredEvent(db, projectId, row, eventId)
 })

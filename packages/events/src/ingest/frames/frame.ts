@@ -62,5 +62,4 @@ export const normalizeFrame = (frame: Frame, projectRoot: Option.Option<string>)
 }
 
 export const hasLocation = (frame: Frame): boolean =>
-  Option.isSome(Option.fromUndefinedOr(frame.filename)) ||
-  Option.isSome(Option.fromUndefinedOr(frame.abs_path))
+  frame.filename !== undefined || frame.abs_path !== undefined

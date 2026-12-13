@@ -2,7 +2,7 @@ import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 import { Authorization } from "../authorization.ts"
 import { NextCursorSchema, PageLimitSchema } from "../schema/pagination.ts"
-import { CorruptData, NotFound, ServiceUnavailable } from "../problem.ts"
+import { CorruptError, NotFoundError, UnavailableError } from "@watchpost/model"
 import { eventFilterFields, validEventRange } from "../schema/filters.ts"
 import { EventParamsSchema, ProjectParamsSchema } from "../schema/params.ts"
 import {
@@ -20,7 +20,7 @@ const listEventsQuery = Schema.Struct({
   issueId: Schema.optionalKey(IssueIdSchema),
 }).check(validEventRange)
 
-const errors = [CorruptData, NotFound, ServiceUnavailable]
+const errors = [CorruptError, NotFoundError, UnavailableError]
 
 const listEventsEndpoint = HttpApiEndpoint.get("listEvents", "/api/:projectId/events", {
   params: ProjectParamsSchema,

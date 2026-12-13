@@ -1,5 +1,12 @@
-import { CorruptError, UnavailableError, LeaseLostError } from "@watchpost/model"
-import { Database, Db, epochOf, type Queryable } from "@watchpost/postgres"
+import { CorruptError, LeaseLostError, UnavailableError } from "@watchpost/model"
+import {
+  Database,
+  Db,
+  epochOf,
+  toCorrupt,
+  toUnavailable,
+  type Queryable,
+} from "@watchpost/postgres"
 import { IssueIdSchema } from "@watchpost/issues/model"
 import { ProjectIdSchema, type ProjectId } from "@watchpost/projects/model"
 import { and, asc, desc, eq, lte, or, sql } from "drizzle-orm"
@@ -23,11 +30,7 @@ const isAlertError = (cause: unknown): cause is AlertError =>
   cause instanceof LeaseLostError ||
   cause instanceof UnavailableError
 
-const toUnavailable = (cause: unknown) => new UnavailableError({ cause })
-
-const toCorrupt = (cause: unknown) => new CorruptError({ cause })
-
-const leaseLost = (delivery: Delivery) => new LeaseLostError({ cause: delivery.id })
+const leaseLost = (delivery: Delivery) => new LeaseLostError({ detail: delivery.id })
 
 const ownership = (delivery: Delivery) =>
   and(
@@ -84,10 +87,13 @@ const decodeDelivery = Effect.fn("alerts.decodeDelivery")(function* (row: Delive
   const projectId = decodeProjectId(row.projectId)
   const issueId = decodeIssueId(row.issueId)
   const state = decodeState(row.state)
-  if (Option.isNone(ruleId)) return yield* toCorrupt(`非法规则 id: ${row.ruleId}`)
-  if (Option.isNone(projectId)) return yield* toCorrupt(`非法项目 id: ${row.projectId}`)
-  if (Option.isNone(issueId)) return yield* toCorrupt(`非法 issue id: ${row.issueId}`)
-  if (Option.isNone(state)) return yield* toCorrupt(`非法投递状态: ${row.state}`)
+  if (Option.isNone(ruleId))
+    return yield* new CorruptError({ reason: `非法规则 id: ${row.ruleId}` })
+  if (Option.isNone(projectId))
+    return yield* new CorruptError({ reason: `非法项目 id: ${row.projectId}` })
+  if (Option.isNone(issueId))
+    return yield* new CorruptError({ reason: `非法 issue id: ${row.issueId}` })
+  if (Option.isNone(state)) return yield* new CorruptError({ reason: `非法投递状态: ${row.state}` })
   const target = yield* decodeTarget(row.target).pipe(Effect.mapError(toCorrupt))
   return {
     id: row.id,
@@ -242,10 +248,10 @@ const claimNext = Effect.fn("NotificationOutbox.claimNext")(function* (
     .returning()
     .pipe(Effect.mapError(toUnavailable))
   const claimed = rows[0]
-  if (claimed === undefined) return yield* toUnavailable("领取没有返回租约")
+  if (claimed === undefined) return yield* new UnavailableError({ reason: "领取没有返回租约" })
   const target = yield* decodeTarget(claimed.target).pipe(Effect.mapError(toCorrupt))
   const payload = yield* decodePayload(claimed.payload).pipe(Effect.mapError(toCorrupt))
-  const token = Option.getOrElse(Option.fromNullOr(claimed.leaseToken), () => "")
+  const token = claimed.leaseToken ?? ""
   return Option.some({
     id: claimed.id,
     token,
@@ -304,10 +310,12 @@ export const postgres = Layer.effect(
         const rows = yield* connection
           .update(notificationOutbox)
           .set({
-            state: Option.isNone(options.retryAfter) ? "failed" : "pending",
-            availableAt: Option.match(options.retryAfter, {
-              onNone: () => sql`now()`,
-              onSome: (seconds) => sql`now() + ${seconds} * interval '1 second'`,
+            ...Option.match(options.retryAfter, {
+              onNone: () => ({ state: "failed" as const, availableAt: sql`now()` }),
+              onSome: (seconds) => ({
+                state: "pending" as const,
+                availableAt: sql`now() + ${seconds} * interval '1 second'`,
+              }),
             }),
             leaseToken: null,
             leaseUntil: null,

@@ -14,7 +14,7 @@ export const authProviders = (providers: readonly SocialProvider[]) =>
 
 export const eventRetention = (days: number) => Layer.succeed(EventRetention, days)
 
-export const getConfig = Effect.fn("api.getConfig")(function* () {
+export const getConfig = Effect.fn("config.public")(function* () {
   const socialProviders = yield* AuthProviders
   const days = yield* EventRetention
   const retentionStart = DateTime.toEpochMillis(

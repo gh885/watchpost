@@ -1,5 +1,5 @@
 import { CorruptError, InvalidError, NotFoundError, UnavailableError } from "@watchpost/model"
-import { Database, Db, epochSeconds } from "@watchpost/postgres"
+import { Database, Db, epochSeconds, toCorrupt, toUnavailable } from "@watchpost/postgres"
 import { ProjectIdSchema } from "@watchpost/projects/model"
 import { projects } from "@watchpost/projects/postgres/schema"
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm"
@@ -15,12 +15,10 @@ const isUserTokenError = (cause: unknown): cause is UserTokenError =>
   cause instanceof NotFoundError ||
   cause instanceof UnavailableError
 
-const unavailable = (cause: unknown) =>
-  isUserTokenError(cause) ? cause : new UnavailableError({ cause })
+const toUserTokenError = (cause: unknown) =>
+  isUserTokenError(cause) ? cause : toUnavailable(cause)
 
-const corrupt = (cause: unknown) => new CorruptError({ cause })
-
-const invalid = (reason: string) => new InvalidError({ cause: new Error(reason) })
+const invalid = (reason: string) => new InvalidError({ reason })
 
 const projectIdsSelection = sql<
   string[]
@@ -63,8 +61,8 @@ export const userTokenStore = Layer.effect(
           .where(and(eq(authTokens.userId, userId), isNull(authTokens.organizationId)))
           .groupBy(authTokens.id)
           .orderBy(desc(authTokens.createdAt))
-          .pipe(Effect.mapError(unavailable))
-        return yield* decodeTokens(rows).pipe(Effect.mapError(corrupt))
+          .pipe(Effect.mapError(toUserTokenError))
+        return yield* decodeTokens(rows).pipe(Effect.mapError(toCorrupt))
       }),
       create: Effect.fn("UserTokenStore.create")(function* (input: CreateUserTokenInput) {
         if (input.scopes.length === 0) return yield* invalid("至少需要一个 scope")
@@ -117,7 +115,7 @@ export const userTokenStore = Layer.effect(
               return id
             }),
           )
-          .pipe(Effect.mapError(unavailable))
+          .pipe(Effect.mapError(toUserTokenError))
 
         const created = yield* db
           .select(selection)
@@ -126,10 +124,11 @@ export const userTokenStore = Layer.effect(
           .where(eq(authTokens.id, tokenId))
           .groupBy(authTokens.id)
           .limit(1)
-          .pipe(Effect.mapError(unavailable))
-        const tokens = yield* decodeTokens(created).pipe(Effect.mapError(corrupt))
+          .pipe(Effect.mapError(toUserTokenError))
+        const tokens = yield* decodeTokens(created).pipe(Effect.mapError(toCorrupt))
         const issued = tokens[0]
-        if (issued === undefined) return yield* corrupt("读取新建的 token 失败")
+        if (issued === undefined)
+          return yield* new CorruptError({ reason: "读取新建的 token 失败" })
         return { ...issued, token }
       }),
       revoke: Effect.fn("UserTokenStore.revoke")(function* (userId, tokenId) {
@@ -137,7 +136,7 @@ export const userTokenStore = Layer.effect(
           .delete(authTokens)
           .where(and(eq(authTokens.id, tokenId), eq(authTokens.userId, userId)))
           .returning({ id: authTokens.id })
-          .pipe(Effect.mapError(unavailable))
+          .pipe(Effect.mapError(toUserTokenError))
         return rows.length > 0
       }),
     })

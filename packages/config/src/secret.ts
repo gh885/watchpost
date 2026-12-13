@@ -2,7 +2,7 @@ import { Config, Effect, Option, Redacted } from "effect"
 import { FileSystem } from "effect/FileSystem"
 
 const readSecretFile = (path: string) =>
-  Effect.flatMap(FileSystem, (fs) => fs.readFileString(path)).pipe(
+  FileSystem.use((fs) => fs.readFileString(path)).pipe(
     Effect.map((content) => Redacted.make(content.trim())),
     Effect.orDie,
   )

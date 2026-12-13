@@ -1,17 +1,18 @@
 import { OutcomeSchema } from "@watchpost/inbox"
-import { UsageBucketSchema, UsageGroupBySchema } from "@watchpost/model"
+import {
+  CorruptError,
+  DeniedError,
+  InvalidError,
+  NotFoundError,
+  UnauthenticatedError,
+  UnavailableError,
+  UsageBucketSchema,
+  UsageGroupBySchema,
+} from "@watchpost/model"
 import { OrganizationIdSchema, ProjectIdSchema } from "@watchpost/projects/model"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 import { Authorization } from "../authorization.ts"
-import {
-  CorruptData,
-  Forbidden,
-  InvalidRequest,
-  NotFound,
-  ServiceUnavailable,
-  Unauthenticated,
-} from "../problem.ts"
 import { ProjectParamsSchema } from "../schema/params.ts"
 import { TimestampSchema } from "../schema/vocabulary.ts"
 
@@ -62,7 +63,14 @@ const getOrganizationUsageEndpoint = HttpApiEndpoint.get(
       intervals: Schema.Array(Schema.Finite),
       groups: Schema.Array(UsageGroupSchema),
     }),
-    error: [Unauthenticated, Forbidden, InvalidRequest, CorruptData, NotFound, ServiceUnavailable],
+    error: [
+      UnauthenticatedError,
+      DeniedError,
+      InvalidError,
+      CorruptError,
+      NotFoundError,
+      UnavailableError,
+    ],
   },
 )
 

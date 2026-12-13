@@ -10,7 +10,7 @@ import {
   retryAlertDelivery,
   updateAlertRule,
 } from "./alerts/handler.ts"
-import { getConfig } from "./auth-providers.ts"
+import { getConfig } from "./config/handler.ts"
 import { getEvent, getRawEvent, listEvents } from "./events/handler.ts"
 import {
   createSavedView,
@@ -21,8 +21,8 @@ import {
   listIssueTags,
   listIssueActivity,
   listIssues,
-  selectIssueEvent,
   listSavedViews,
+  selectIssueEvent,
   setIssueAssignee,
   setIssuePriority,
   setIssuesPriority,
@@ -48,68 +48,65 @@ const healthHandlers = HttpApiBuilder.group(api, "health", (handlers) =>
 )
 
 const configHandlers = HttpApiBuilder.group(api, "config", (handlers) =>
-  handlers.handle("getConfig", getConfig),
+  handlers.handleAll({ getConfig }),
 )
 
 const eventsHandlers = HttpApiBuilder.group(api, "events", (handlers) =>
-  handlers
-    .handle("listEvents", listEvents)
-    .handle("getEvent", getEvent)
-    .handle("getRawEvent", getRawEvent),
+  handlers.handleAll({ listEvents, getEvent, getRawEvent }),
 )
 
 const issuesHandlers = HttpApiBuilder.group(api, "issues", (handlers) =>
-  handlers
-    .handle("listIssues", listIssues)
-    .handle("getIssueTagValues", getIssueTagValues)
-    .handle("listIssueTags", listIssueTags)
-    .handle("listIssueActivity", listIssueActivity)
-    .handle("selectIssueEvent", selectIssueEvent)
-    .handle("listSavedViews", listSavedViews)
-    .handle("createSavedView", createSavedView)
-    .handle("updateSavedView", updateSavedView)
-    .handle("deleteSavedView", deleteSavedView)
-    .handle("getIssue", getIssue)
-    .handle("setIssueStatus", setIssueStatus)
-    .handle("setIssuePriority", setIssuePriority)
-    .handle("setIssueAssignee", setIssueAssignee)
-    .handle("deleteIssue", deleteIssue)
-    .handle("setIssuesStatus", setIssuesStatus)
-    .handle("setIssuesPriority", setIssuesPriority),
+  handlers.handleAll({
+    listIssues,
+    getIssueTagValues,
+    listIssueTags,
+    listIssueActivity,
+    selectIssueEvent,
+    listSavedViews,
+    createSavedView,
+    updateSavedView,
+    deleteSavedView,
+    getIssue,
+    setIssueStatus,
+    setIssuePriority,
+    setIssueAssignee,
+    deleteIssue,
+    setIssuesStatus,
+    setIssuesPriority,
+  }),
 )
 
 const alertsHandlers = HttpApiBuilder.group(api, "alerts", (handlers) =>
-  handlers
-    .handle("listAlertRules", listAlertRules)
-    .handle("createAlertRule", createAlertRule)
-    .handle("updateAlertRule", updateAlertRule)
-    .handle("deleteAlertRule", deleteAlertRule)
-    .handle("listAlertHits", listAlertHits)
-    .handle("listAlertDeliveries", listAlertDeliveries)
-    .handle("retryAlertDelivery", retryAlertDelivery),
+  handlers.handleAll({
+    listAlertRules,
+    createAlertRule,
+    updateAlertRule,
+    deleteAlertRule,
+    listAlertHits,
+    listAlertDeliveries,
+    retryAlertDelivery,
+  }),
 )
 
 const projectsHandlers = HttpApiBuilder.group(api, "projects", (handlers) =>
-  handlers
-    .handle("listProjects", listProjects)
-    .handle("createProject", createProject)
-    .handle("updateProject", updateProject)
-    .handle("deleteProject", deleteProject)
-    .handle("listProjectKeys", listProjectKeys)
-    .handle("createProjectKey", createProjectKey)
-    .handle("updateProjectKey", updateProjectKey)
-    .handle("deleteProjectKey", deleteProjectKey),
+  handlers.handleAll({
+    listProjects,
+    createProject,
+    updateProject,
+    deleteProject,
+    listProjectKeys,
+    createProjectKey,
+    updateProjectKey,
+    deleteProjectKey,
+  }),
 )
 
 const tokensHandlers = HttpApiBuilder.group(api, "tokens", (handlers) =>
-  handlers
-    .handle("listTokens", listTokens)
-    .handle("createToken", createToken)
-    .handle("revokeToken", revokeToken),
+  handlers.handleAll({ listTokens, createToken, revokeToken }),
 )
 
 const usageHandlers = HttpApiBuilder.group(api, "usage", (handlers) =>
-  handlers.handle("getUsage", getUsage).handle("getOrganizationUsage", getOrganizationUsage),
+  handlers.handleAll({ getUsage, getOrganizationUsage }),
 )
 
 export const apiRoutes = HttpApiBuilder.layer(api).pipe(

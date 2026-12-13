@@ -12,6 +12,7 @@ import {
   type IssuePriority,
   type IssueSort,
   type IssueStatus,
+  type IssueTagSort,
   type IssueTrendRange,
   type IssueTags,
   type SavedIssueView,
@@ -36,8 +37,6 @@ export type RecordInput = {
   readonly level: Option.Option<typeof LevelSchema.Type>
   readonly timestamp: number
 }
-
-export type IssueTagSort = "count" | "-count" | "last_seen" | "-last_seen" | "value" | "-value"
 
 export type IssueTagsOptions = {
   readonly environment: Option.Option<string>
