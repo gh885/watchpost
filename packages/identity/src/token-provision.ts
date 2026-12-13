@@ -1,6 +1,11 @@
-import { CorruptError, InvalidError, NotFoundError, UnavailableError } from "@watchpost/model"
+import {
+  type CorruptError,
+  InvalidError,
+  type NotFoundError,
+  type UnavailableError,
+} from "@watchpost/failure"
 import { type ProjectId, type Slug } from "@watchpost/projects/model"
-import { Database, Db, toCorrupt, toUnavailable } from "@watchpost/postgres"
+import { Database, Db, atDatabase, atDecode } from "@watchpost/postgres"
 import { projects } from "@watchpost/projects/postgres/schema"
 import { eq, inArray } from "drizzle-orm"
 import { DateTime, Effect, Option } from "effect"
@@ -37,15 +42,6 @@ type Subject = {
   readonly organizationId: string | null
 }
 
-const isProvisionTokenError = (cause: unknown): cause is ProvisionTokenError =>
-  cause instanceof CorruptError ||
-  cause instanceof InvalidError ||
-  cause instanceof NotFoundError ||
-  cause instanceof UnavailableError
-
-const toProvisionTokenError = (cause: unknown) =>
-  isProvisionTokenError(cause) ? cause : toUnavailable(cause)
-
 const invalid = (reason: string) => new InvalidError({ reason })
 
 const resolveSubject = Effect.fn("identity.resolveTokenSubject")(function* (
@@ -62,7 +58,8 @@ const resolveSubject = Effect.fn("identity.resolveTokenSubject")(function* (
       .from(organizations)
       .where(eq(organizations.slug, slug))
       .limit(1)
-      .pipe(Effect.mapError(toProvisionTokenError))
+      .pipe(atDatabase)
+
     const row = rows[0]
     if (row === undefined) return yield* invalid(`组织不存在: ${slug}`)
     const denied = input.scopes.filter(
@@ -80,7 +77,8 @@ const resolveSubject = Effect.fn("identity.resolveTokenSubject")(function* (
       .from(users)
       .where(eq(users.email, address))
       .limit(1)
-      .pipe(Effect.mapError(toProvisionTokenError))
+      .pipe(atDatabase)
+
     const row = rows[0]
     if (row === undefined) return yield* invalid(`用户不存在: ${address}`)
     return { userId: row.id, organizationId: null }
@@ -109,56 +107,51 @@ export const provisionToken = Effect.fn("identity.provisionToken")(function* (
     DateTime.toDate(DateTime.add(now, { days })),
   )
 
-  const tokenId = yield* database
-    .transaction(
-      Effect.gen(function* () {
-        const tx = yield* Db
-        const values = yield* encodeAuthTokenInsert({
-          userId: subject.userId,
-          organizationId: subject.organizationId,
-          name: input.name,
-          tokenHash,
-          scopes: [...input.scopes],
-          expiresAt,
-        }).pipe(Effect.mapError(toCorrupt))
-        const inserted = yield* tx
-          .insert(authTokens)
-          .values(values)
-          .returning({ id: authTokens.id })
-        const id = inserted[0]?.id
-        if (id === undefined) return yield* invalid("创建 token 失败")
-        if (projectIds.length > 0) {
-          const rows = yield* tx
-            .select({ id: projects.id, organizationId: projects.organizationId })
-            .from(projects)
-            .where(inArray(projects.id, projectIds))
-          if (rows.length !== projectIds.length) return yield* invalid("项目不存在")
-          if (
-            subject.organizationId !== null &&
-            rows.some((project) => project.organizationId !== subject.organizationId)
-          ) {
-            return yield* invalid("项目不属于组织")
-          }
-          if (subject.userId !== null) {
-            const memberships = yield* tx
-              .select({ organizationId: organizationMembers.organizationId })
-              .from(organizationMembers)
-              .where(eq(organizationMembers.userId, subject.userId))
-            const organizationIds = new Set(
-              memberships.map((membership) => membership.organizationId),
-            )
-            if (rows.some((project) => !organizationIds.has(project.organizationId))) {
-              return yield* invalid("项目不属于用户所在组织")
-            }
-          }
-          yield* tx
-            .insert(authTokenProjects)
-            .values(projectIds.map((projectId) => ({ tokenId: id, projectId })))
+  const tokenId = yield* database.transaction(
+    Effect.gen(function* () {
+      const tx = yield* Db
+      const values = yield* encodeAuthTokenInsert({
+        userId: subject.userId,
+        organizationId: subject.organizationId,
+        name: input.name,
+        tokenHash,
+        scopes: [...input.scopes],
+        expiresAt,
+      }).pipe(atDecode)
+      const inserted = yield* tx.insert(authTokens).values(values).returning({ id: authTokens.id })
+      const id = inserted[0]?.id
+      if (id === undefined) return yield* invalid("创建 token 失败")
+      if (projectIds.length > 0) {
+        const rows = yield* tx
+          .select({ id: projects.id, organizationId: projects.organizationId })
+          .from(projects)
+          .where(inArray(projects.id, projectIds))
+        if (rows.length !== projectIds.length) return yield* invalid("项目不存在")
+        if (
+          subject.organizationId !== null &&
+          rows.some((project) => project.organizationId !== subject.organizationId)
+        ) {
+          return yield* invalid("项目不属于组织")
         }
-        return id
-      }),
-    )
-    .pipe(Effect.mapError(toProvisionTokenError))
+        if (subject.userId !== null) {
+          const memberships = yield* tx
+            .select({ organizationId: organizationMembers.organizationId })
+            .from(organizationMembers)
+            .where(eq(organizationMembers.userId, subject.userId))
+          const organizationIds = new Set(
+            memberships.map((membership) => membership.organizationId),
+          )
+          if (rows.some((project) => !organizationIds.has(project.organizationId))) {
+            return yield* invalid("项目不属于用户所在组织")
+          }
+        }
+        yield* tx
+          .insert(authTokenProjects)
+          .values(projectIds.map((projectId) => ({ tokenId: id, projectId })))
+      }
+      return id
+    }),
+  )
 
   return { tokenId, scopes: input.scopes, token }
 })

@@ -13,8 +13,8 @@
     "@watchpost/contract": "workspace:*",
     "@watchpost/envelope": "workspace:*",
     "@watchpost/events": "workspace:*",
+    "@watchpost/failure": "workspace:*",
     "@watchpost/inbox": "workspace:*",
-    "@watchpost/model": "workspace:*",
     "@watchpost/postgres": "workspace:*",
     "@watchpost/projects": "workspace:*",
     "effect": "catalog:"

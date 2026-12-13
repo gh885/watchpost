@@ -58,5 +58,5 @@ export {
   TeamIdSchema,
 } from "@watchpost/projects/model"
 export type { OrganizationId, ProjectId, Slug, TeamId } from "@watchpost/projects/model"
-export { CursorSchema } from "@watchpost/model"
-export type { Cursor } from "@watchpost/model"
+export { CursorSchema } from "@watchpost/wire"
+export type { Cursor } from "@watchpost/wire"

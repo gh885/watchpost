@@ -11,7 +11,7 @@ import {
   type UpdateProjectKeyArgs,
 } from "@watchpost/contract"
 import { MembershipStore } from "@watchpost/identity"
-import { DeniedError, InvalidError, NotFoundError } from "@watchpost/model"
+import { DeniedError, InvalidError, NotFoundError } from "@watchpost/failure"
 import {
   type OrganizationId,
   ProjectKeyStore,

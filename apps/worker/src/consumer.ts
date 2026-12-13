@@ -1,17 +1,14 @@
 import { IngestQueue, OutcomeStore, type Delivery, type OutcomeRecord } from "@watchpost/inbox"
 import {
   DefectError,
-  type Failure,
-  type FailureCode,
-  FailureCodeSchema,
-  failureFromCode,
   failureFromRecord,
   FailureSchema,
-} from "@watchpost/model"
+  type Failure,
+  type FailureCode,
+} from "@watchpost/failure"
 import { Cause, DateTime, Duration, Effect, Layer, Metric, Option, Schedule, Schema } from "effect"
 import { EventManager } from "./event_manager.ts"
 
-const taggedFailureShape = Schema.Struct({ _tag: FailureCodeSchema })
 const DEFECT_FAILURE: Failure = new DefectError()
 
 const RETRYABLE = {
@@ -22,20 +19,17 @@ const RETRYABLE = {
   NotFound: false,
   Corrupt: false,
   Unavailable: true,
-  LeaseLost: true,
-  SqlError: true,
   TimeoutError: true,
   Defect: false,
 } as const satisfies Record<FailureCode, boolean>
 
 const retryable = (code: FailureCode): boolean => RETRYABLE[code]
 
-const failureOf = (error: unknown): Failure => {
-  const failure = Schema.decodeUnknownOption(FailureSchema)(error)
-  if (Option.isSome(failure)) return failureFromRecord(failure.value)
-  const tagged = Schema.decodeUnknownOption(taggedFailureShape)(error)
-  return Option.isSome(tagged) ? failureFromCode(tagged.value._tag) : DEFECT_FAILURE
-}
+const failureOf = (error: unknown): Failure =>
+  Option.match(Schema.decodeUnknownOption(FailureSchema)(error), {
+    onNone: () => DEFECT_FAILURE,
+    onSome: failureFromRecord,
+  })
 
 const LEASE_TIMEOUT_RATIO = 0.8
 
@@ -87,7 +81,11 @@ export const consumer = (options: {
         }
         const delivery = claimed.value
         if (delivery.attempts > options.maxAttempts) {
-          yield* queue.exhaust(delivery)
+          const settled = yield* queue.exhaust(delivery)
+          if (!settled) {
+            yield* Effect.logDebug("租约已失效", { deliveryId: delivery.id })
+            return
+          }
           yield* Effect.logWarning("事件重试耗尽", {
             deliveryId: delivery.id,
             attempts: delivery.attempts,
@@ -112,14 +110,18 @@ export const consumer = (options: {
                   { deliveryId: delivery.id, attempts: delivery.attempts, failure },
                   cause,
                 )
-                yield* Metric.update(outcomes, transient ? "retry" : "failed")
                 const terminal = !transient || delivery.attempts >= options.maxAttempts
-                yield* queue.fail(delivery, {
+                const settled = yield* queue.fail(delivery, {
                   failure,
                   retryAfter: terminal
                     ? Option.none()
                     : Option.some(Math.min(options.retryBackoffCapSeconds, 2 ** delivery.attempts)),
                 })
+                if (!settled) {
+                  yield* Effect.logDebug("租约已失效", { deliveryId: delivery.id })
+                  return
+                }
+                yield* Metric.update(outcomes, transient ? "retry" : "failed")
                 if (terminal) yield* recordFailure(delivery, failure.code)
               }),
           ),

@@ -1,6 +1,7 @@
 import { LEVEL_VALUES, type Level } from "@watchpost/events/interfaces"
-import { tokenizeSearchQuery } from "@watchpost/model"
 import { Option } from "effect"
+
+import { tokenizeSearchQuery } from "./search-query.ts"
 
 import {
   ISSUE_PRIORITY_VALUES,

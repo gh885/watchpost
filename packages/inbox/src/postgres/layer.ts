@@ -1,25 +1,16 @@
-import { Database, Db, toCorrupt, toUnavailable, type Queryable } from "@watchpost/postgres"
+import { Database, Db, atDatabase, atDecode, type Queryable } from "@watchpost/postgres"
 import { and, asc, eq, inArray, lt, lte, or, sql } from "drizzle-orm"
 import { Effect, Layer, Option, Schema } from "effect"
-import { CorruptError, FailureSchema, LeaseLostError, UnavailableError } from "@watchpost/model"
+import { CorruptError, FailureSchema, UnavailableError } from "@watchpost/failure"
 import { type Delivery, type IngestError, IngestQueue } from "../inbox.ts"
 import { encodeInboxInsert, inbox, inboxColumns } from "./schema.ts"
 
-const leaseLost = (delivery: Delivery) => new LeaseLostError({ detail: delivery.id })
 const ownership = (delivery: Delivery) =>
   and(
     eq(inbox.id, delivery.id),
     eq(inbox.leaseToken, delivery.token),
     eq(inbox.state, "processing"),
   )
-
-const isIngestError = (cause: unknown): cause is IngestError =>
-  cause instanceof CorruptError ||
-  cause instanceof LeaseLostError ||
-  cause instanceof UnavailableError
-
-const asIngestError = (cause: unknown): IngestError =>
-  isIngestError(cause) ? cause : toUnavailable(cause)
 
 const encodeFailure = Schema.encodeEffect(Schema.fromJsonString(FailureSchema))
 
@@ -39,7 +30,7 @@ const claimNext = Effect.fn("IngestQueue.claimNext")(function* (
     .orderBy(asc(inbox.availableAt), asc(inbox.id))
     .limit(1)
     .for("update", { skipLocked: true })
-    .pipe(Effect.mapError(toUnavailable))
+    .pipe(atDatabase)
   const candidate = candidates[0]
   if (candidate === undefined) return Option.none()
   const rows = yield* db
@@ -52,19 +43,19 @@ const claimNext = Effect.fn("IngestQueue.claimNext")(function* (
     })
     .where(eq(inbox.id, candidate.id))
     .returning()
-    .pipe(Effect.mapError(toUnavailable))
+    .pipe(atDatabase)
   const claimed = rows[0]
   if (claimed === undefined) return yield* new UnavailableError({ reason: "领取没有返回租约" })
   const decoded = yield* Schema.decodeUnknownEffect(inboxColumns)(claimed).pipe(Effect.option)
   if (Option.isNone(decoded)) {
     const lastError = yield* encodeFailure(
       new CorruptError({ reason: "PayloadDecodeFailed" }),
-    ).pipe(Effect.mapError(toUnavailable))
+    ).pipe(atDatabase)
     yield* db
       .update(inbox)
       .set({ state: "failed", leaseToken: null, leaseUntil: null, lastError })
       .where(eq(inbox.id, claimed.id))
-      .pipe(Effect.mapError(toUnavailable))
+      .pipe(atDatabase)
     return yield* claimNext(db, leaseSeconds)
   }
   const row = decoded.value
@@ -92,22 +83,20 @@ export const postgres = Layer.effect(
           eventId: payload.event.event.event_id,
           payload,
           receivedAt: payload.receivedAt,
-        }).pipe(Effect.mapError(toCorrupt))
+        }).pipe(atDecode)
         yield* connection
           .insert(inbox)
           .values(values)
           .onConflictDoNothing({ target: [inbox.projectId, inbox.eventId] })
-          .pipe(Effect.mapError(toUnavailable))
+          .pipe(atDatabase)
       }),
       claim: Effect.fn("IngestQueue.claim")(function* (leaseSeconds) {
-        return yield* database
-          .transaction(
-            Effect.gen(function* () {
-              const db = yield* Db
-              return yield* claimNext(db, leaseSeconds)
-            }),
-          )
-          .pipe(Effect.mapError(asIngestError))
+        return yield* database.transaction(
+          Effect.gen(function* () {
+            const db = yield* Db
+            return yield* claimNext(db, leaseSeconds)
+          }),
+        )
       }),
       complete: Effect.fn("IngestQueue.complete")(function* (delivery) {
         const db = yield* Db
@@ -116,12 +105,11 @@ export const postgres = Layer.effect(
           .set({ state: "completed", leaseToken: null, leaseUntil: null, lastError: null })
           .where(and(ownership(delivery), sql`${inbox.leaseUntil} > now()`))
           .returning({ id: inbox.id })
-          .pipe(Effect.mapError(toUnavailable))
-        if (rows.length === 0) return yield* leaseLost(delivery)
-        return yield* Effect.void
+          .pipe(atDatabase)
+        return rows.length > 0
       }),
       fail: Effect.fn("IngestQueue.fail")(function* (delivery, options) {
-        const lastError = yield* encodeFailure(options.failure).pipe(Effect.mapError(toUnavailable))
+        const lastError = yield* encodeFailure(options.failure).pipe(atDatabase)
         const rows = yield* connection
           .update(inbox)
           .set({
@@ -138,9 +126,8 @@ export const postgres = Layer.effect(
           })
           .where(ownership(delivery))
           .returning({ id: inbox.id })
-          .pipe(Effect.mapError(toUnavailable))
-        if (rows.length === 0) return yield* leaseLost(delivery)
-        return yield* Effect.void
+          .pipe(atDatabase)
+        return rows.length > 0
       }),
       exhaust: Effect.fn("IngestQueue.exhaust")(function* (delivery) {
         const rows = yield* connection
@@ -148,16 +135,15 @@ export const postgres = Layer.effect(
           .set({ state: "failed", leaseToken: null, leaseUntil: null })
           .where(ownership(delivery))
           .returning({ id: inbox.id })
-          .pipe(Effect.mapError(toUnavailable))
-        if (rows.length === 0) return yield* leaseLost(delivery)
-        return yield* Effect.void
+          .pipe(atDatabase)
+        return rows.length > 0
       }),
       prune: Effect.fn("IngestQueue.prune")(function* (before) {
         const db = yield* Db
         const result = yield* db
           .delete(inbox)
           .where(and(inArray(inbox.state, ["completed", "failed"]), lt(inbox.availableAt, before)))
-          .pipe(Effect.mapError(toUnavailable))
+          .pipe(atDatabase)
         return result.rowCount ?? 0
       }),
     })

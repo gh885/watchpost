@@ -1,5 +1,5 @@
-import { USAGE_OUTCOME_VALUES, type UsageBucket } from "@watchpost/model"
-import { Db, toDate, toUnavailable, type Queryable } from "@watchpost/postgres"
+import { type UsageBucket, USAGE_OUTCOME_VALUES } from "@watchpost/wire"
+import { Db, toDate, atDatabase, type Queryable } from "@watchpost/postgres"
 import { ProjectIdSchema, type ProjectId } from "@watchpost/projects/model"
 import { and, asc, eq, gte, inArray, lt, lte, sql } from "drizzle-orm"
 import { Effect, Layer, Option, Schema } from "effect"
@@ -35,7 +35,7 @@ export const recordOutcomes = Effect.fn("outcomes.record")(function* (
         receivedAt: toDate(receivedAt),
       })),
     )
-    .pipe(Effect.mapError(toUnavailable))
+    .pipe(atDatabase)
 })
 
 export const acceptedCount = Effect.fn("outcomes.acceptedCount")(function* (
@@ -55,7 +55,7 @@ export const acceptedCount = Effect.fn("outcomes.acceptedCount")(function* (
         lt(ingestOutcomes.receivedAt, toDate(end)),
       ),
     )
-    .pipe(Effect.mapError(toUnavailable))
+    .pipe(atDatabase)
   return rows[0]?.value ?? 0
 })
 
@@ -138,7 +138,7 @@ export const usageSeries = Effect.fn("outcomes.usageSeries")(function* (
       )
       .groupBy(bucket, ingestOutcomes.projectId, ingestOutcomes.outcome, ingestOutcomes.reason)
       .orderBy(asc(bucket))
-      .pipe(Effect.mapError(toUnavailable))
+      .pipe(atDatabase)
 
     for (const row of rows) {
       const key = groupKey(query, row)
@@ -206,7 +206,7 @@ export const pruneOutcomes = Effect.fn("outcomes.prune")(function* (db: Queryabl
   const result = yield* db
     .delete(ingestOutcomes)
     .where(lte(ingestOutcomes.receivedAt, before))
-    .pipe(Effect.mapError(toUnavailable))
+    .pipe(atDatabase)
   return result.rowCount ?? 0
 })
 

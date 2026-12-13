@@ -1,6 +1,6 @@
 import type { IssueTrendRange } from "../model.ts"
 import type { ProjectId } from "@watchpost/projects/model"
-import { toDate, toUnavailable, type Queryable } from "@watchpost/postgres"
+import { toDate, atDatabase, type Queryable } from "@watchpost/postgres"
 import { and, count, countDistinct, eq, exists, gte, inArray, lt, sql, type SQL } from "drizzle-orm"
 import { Effect, Option } from "effect"
 import type { EventTable } from "./event-table.ts"
@@ -152,4 +152,4 @@ export const issueStats = Effect.fn("issues.stats")(function* (
     }
   }
   return stats
-}, Effect.mapError(toUnavailable))
+}, atDatabase)

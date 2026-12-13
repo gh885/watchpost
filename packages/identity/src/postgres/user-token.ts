@@ -1,22 +1,13 @@
-import { CorruptError, InvalidError, NotFoundError, UnavailableError } from "@watchpost/model"
-import { Database, Db, epochSeconds, toCorrupt, toUnavailable } from "@watchpost/postgres"
+import { CorruptError, InvalidError } from "@watchpost/failure"
+import { Database, Db, epochSeconds, atDecode, atDatabase } from "@watchpost/postgres"
 import { ProjectIdSchema } from "@watchpost/projects/model"
 import { projects } from "@watchpost/projects/postgres/schema"
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm"
 import { DateTime, Effect, Layer, Option, Schema } from "effect"
 import { Digest, SecureRandom } from "effect/crypto"
 import { AuthScopeSchema } from "../scope.ts"
-import { type CreateUserTokenInput, UserTokenStore, type UserTokenError } from "../user-token.ts"
+import { type CreateUserTokenInput, UserTokenStore } from "../user-token.ts"
 import { authTokenProjects, authTokens, organizationMembers } from "./schema.ts"
-
-const isUserTokenError = (cause: unknown): cause is UserTokenError =>
-  cause instanceof CorruptError ||
-  cause instanceof InvalidError ||
-  cause instanceof NotFoundError ||
-  cause instanceof UnavailableError
-
-const toUserTokenError = (cause: unknown) =>
-  isUserTokenError(cause) ? cause : toUnavailable(cause)
 
 const invalid = (reason: string) => new InvalidError({ reason })
 
@@ -61,8 +52,9 @@ export const userTokenStore = Layer.effect(
           .where(and(eq(authTokens.userId, userId), isNull(authTokens.organizationId)))
           .groupBy(authTokens.id)
           .orderBy(desc(authTokens.createdAt))
-          .pipe(Effect.mapError(toUserTokenError))
-        return yield* decodeTokens(rows).pipe(Effect.mapError(toCorrupt))
+          .pipe(atDatabase)
+
+        return yield* decodeTokens(rows).pipe(atDecode)
       }),
       create: Effect.fn("UserTokenStore.create")(function* (input: CreateUserTokenInput) {
         if (input.scopes.length === 0) return yield* invalid("至少需要一个 scope")
@@ -74,48 +66,46 @@ export const userTokenStore = Layer.effect(
         )
         const projectIds = [...new Set(input.projectIds)]
 
-        const tokenId = yield* database
-          .transaction(
-            Effect.gen(function* () {
-              const tx = yield* Db
-              if (projectIds.length > 0) {
-                const rows = yield* tx
-                  .select({ id: projects.id, organizationId: projects.organizationId })
-                  .from(projects)
-                  .where(and(inArray(projects.id, projectIds), eq(projects.enabled, true)))
-                if (rows.length !== projectIds.length) return yield* invalid("项目不存在")
-                const memberships = yield* tx
-                  .select({ organizationId: organizationMembers.organizationId })
-                  .from(organizationMembers)
-                  .where(eq(organizationMembers.userId, input.userId))
-                const organizationIds = new Set(
-                  memberships.map((membership) => membership.organizationId),
-                )
-                if (rows.some((project) => !organizationIds.has(project.organizationId))) {
-                  return yield* invalid("项目不属于用户所在组织")
-                }
+        const tokenId = yield* database.transaction(
+          Effect.gen(function* () {
+            const tx = yield* Db
+            if (projectIds.length > 0) {
+              const rows = yield* tx
+                .select({ id: projects.id, organizationId: projects.organizationId })
+                .from(projects)
+                .where(and(inArray(projects.id, projectIds), eq(projects.enabled, true)))
+              if (rows.length !== projectIds.length) return yield* invalid("项目不存在")
+              const memberships = yield* tx
+                .select({ organizationId: organizationMembers.organizationId })
+                .from(organizationMembers)
+                .where(eq(organizationMembers.userId, input.userId))
+              const organizationIds = new Set(
+                memberships.map((membership) => membership.organizationId),
+              )
+              if (rows.some((project) => !organizationIds.has(project.organizationId))) {
+                return yield* invalid("项目不属于用户所在组织")
               }
-              const inserted = yield* tx
-                .insert(authTokens)
-                .values({
-                  userId: input.userId,
-                  name: Option.getOrElse(input.name, () => ""),
-                  tokenHash,
-                  scopes: [...input.scopes],
-                  expiresAt,
-                })
-                .returning({ id: authTokens.id })
-              const id = inserted[0]?.id
-              if (id === undefined) return yield* invalid("创建 token 失败")
-              if (projectIds.length > 0) {
-                yield* tx
-                  .insert(authTokenProjects)
-                  .values(projectIds.map((projectId) => ({ tokenId: id, projectId })))
-              }
-              return id
-            }),
-          )
-          .pipe(Effect.mapError(toUserTokenError))
+            }
+            const inserted = yield* tx
+              .insert(authTokens)
+              .values({
+                userId: input.userId,
+                name: Option.getOrElse(input.name, () => ""),
+                tokenHash,
+                scopes: [...input.scopes],
+                expiresAt,
+              })
+              .returning({ id: authTokens.id })
+            const id = inserted[0]?.id
+            if (id === undefined) return yield* invalid("创建 token 失败")
+            if (projectIds.length > 0) {
+              yield* tx
+                .insert(authTokenProjects)
+                .values(projectIds.map((projectId) => ({ tokenId: id, projectId })))
+            }
+            return id
+          }),
+        )
 
         const created = yield* db
           .select(selection)
@@ -124,8 +114,9 @@ export const userTokenStore = Layer.effect(
           .where(eq(authTokens.id, tokenId))
           .groupBy(authTokens.id)
           .limit(1)
-          .pipe(Effect.mapError(toUserTokenError))
-        const tokens = yield* decodeTokens(created).pipe(Effect.mapError(toCorrupt))
+          .pipe(atDatabase)
+
+        const tokens = yield* decodeTokens(created).pipe(atDecode)
         const issued = tokens[0]
         if (issued === undefined)
           return yield* new CorruptError({ reason: "读取新建的 token 失败" })
@@ -136,7 +127,8 @@ export const userTokenStore = Layer.effect(
           .delete(authTokens)
           .where(and(eq(authTokens.id, tokenId), eq(authTokens.userId, userId)))
           .returning({ id: authTokens.id })
-          .pipe(Effect.mapError(toUserTokenError))
+          .pipe(atDatabase)
+
         return rows.length > 0
       }),
     })

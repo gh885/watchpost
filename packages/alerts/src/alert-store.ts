@@ -1,5 +1,5 @@
 import type { EventIdSchema } from "@watchpost/events/interfaces"
-import type { CorruptError, LeaseLostError, UnavailableError } from "@watchpost/model"
+import type { CorruptError, UnavailableError } from "@watchpost/failure"
 import type { Db } from "@watchpost/postgres"
 import { ProjectIdSchema, type ProjectId } from "@watchpost/projects/model"
 import type { IssueId } from "@watchpost/issues/model"
@@ -13,7 +13,7 @@ import {
   type AlertRuleId,
 } from "./model.ts"
 
-export type AlertError = CorruptError | LeaseLostError | UnavailableError
+export type AlertError = CorruptError | UnavailableError
 
 export type AlertStoreError = CorruptError | UnavailableError
 

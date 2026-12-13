@@ -1,5 +1,5 @@
 import { CurrentScopes } from "@watchpost/contract"
-import { DeniedError } from "@watchpost/model"
+import { DeniedError } from "@watchpost/failure"
 import type { AuthScope } from "@watchpost/identity"
 import { Effect } from "effect"
 

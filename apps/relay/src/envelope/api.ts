@@ -7,15 +7,15 @@ import {
 } from "@watchpost/contract"
 import {
   CorruptError,
-  DeniedError,
   DefectError,
+  DeniedError,
   InvalidError,
   NotFoundError,
   TimeoutError,
   TooLargeError,
   UnauthenticatedError,
   UnavailableError,
-} from "@watchpost/model"
+} from "@watchpost/failure"
 import { ProjectIdSchema } from "@watchpost/projects/model"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"

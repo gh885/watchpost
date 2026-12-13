@@ -10,7 +10,7 @@ import {
   NotFoundError,
   UnauthenticatedError,
   UnavailableError,
-} from "@watchpost/model"
+} from "@watchpost/failure"
 
 const errors = [
   UnauthenticatedError,

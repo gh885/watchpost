@@ -9,7 +9,7 @@ import {
   NotFoundError,
   UnauthenticatedError,
   UnavailableError,
-} from "@watchpost/model"
+} from "@watchpost/failure"
 
 export class CurrentActor extends Context.Service<CurrentActor, string>()(
   "watchpost/api/CurrentActor",

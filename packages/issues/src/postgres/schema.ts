@@ -6,14 +6,14 @@ import {
   type Location,
 } from "@watchpost/events/interfaces"
 
-import { epochSeconds, toCorrupt } from "@watchpost/postgres"
+import { epochSeconds, atDecode } from "@watchpost/postgres"
 import { sql } from "drizzle-orm"
 import {
   createInsertSchema,
   createSelectSchema,
   createUpdateSchema,
 } from "drizzle-orm/effect-schema"
-import { Effect, Schema, SchemaGetter } from "effect"
+import { type Effect, Schema, SchemaGetter } from "effect"
 import {
   check,
   index,
@@ -254,7 +254,7 @@ export const encodeIssueInsert = Schema.encodeEffect(issueInsert)
 export const encodeIssueUpdate = Schema.encodeEffect(issueUpdate)
 
 export const decodeIssue = (row: unknown): Effect.Effect<Issue, IssueError> =>
-  Schema.decodeUnknownEffect(issueCodec)(row).pipe(Effect.mapError(toCorrupt))
+  Schema.decodeUnknownEffect(issueCodec)(row).pipe(atDecode)
 
 const savedIssueViewColumns = createSelectSchema(savedIssueViews, {
   range: () => IssueRangeSchema,
@@ -335,7 +335,7 @@ export const encodeSavedIssueViewUpdate = Schema.encodeEffect(
 )
 
 export const decodeSavedIssueView = (row: unknown) =>
-  Schema.decodeUnknownEffect(savedIssueViewCodec)(row).pipe(Effect.mapError(toCorrupt))
+  Schema.decodeUnknownEffect(savedIssueViewCodec)(row).pipe(atDecode)
 
 const issueActivityColumns = createSelectSchema(issueActivities, {
   createdAt: () => epochSeconds,
@@ -371,9 +371,9 @@ const statusActivityCodec = statusActivityColumns.pipe(
 )
 
 export const decodeStatusActivity = (row: unknown) =>
-  Schema.decodeUnknownEffect(statusActivityCodec)(row).pipe(Effect.mapError(toCorrupt))
+  Schema.decodeUnknownEffect(statusActivityCodec)(row).pipe(atDecode)
 
 const groupHashColumns = createSelectSchema(groupHashes)
 
 export const decodeGroupHash = (row: unknown) =>
-  Schema.decodeUnknownEffect(groupHashColumns)(row).pipe(Effect.mapError(toCorrupt))
+  Schema.decodeUnknownEffect(groupHashColumns)(row).pipe(atDecode)

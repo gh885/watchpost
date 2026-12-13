@@ -1,4 +1,4 @@
-import { PROBLEM_BASE_URL } from "@watchpost/model"
+import { PROBLEM_BASE_URL } from "@watchpost/failure"
 import { Schema } from "effect"
 import { HttpApiError } from "effect/http-api"
 

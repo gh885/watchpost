@@ -1,4 +1,4 @@
-import { Db, toCorrupt, toUnavailable } from "@watchpost/postgres"
+import { Db, atDecode, atDatabase } from "@watchpost/postgres"
 import { and, eq, inArray } from "drizzle-orm"
 import { Effect, Layer, Option, Schema } from "effect"
 import { type TeamId, TeamIdSchema } from "@watchpost/projects/model"
@@ -7,7 +7,7 @@ import { MembershipStore } from "../membership.ts"
 import { organizationMembers, teamMembers, teams } from "./schema.ts"
 
 const decodeRole = (input: string) =>
-  Schema.decodeUnknownEffect(OrgRoleSchema)(input).pipe(Effect.mapError(toCorrupt))
+  Schema.decodeUnknownEffect(OrgRoleSchema)(input).pipe(atDecode)
 
 export const membershipStore = Layer.effect(
   MembershipStore,
@@ -26,7 +26,7 @@ export const membershipStore = Layer.effect(
             ),
           )
           .limit(1)
-          .pipe(Effect.mapError(toUnavailable))
+          .pipe(atDatabase)
         const row = rows[0]
         if (row === undefined) return Option.none()
         const role = yield* decodeRole(row.role)
@@ -38,10 +38,10 @@ export const membershipStore = Layer.effect(
           .select({ teamId: teamMembers.teamId })
           .from(teamMembers)
           .where(and(eq(teamMembers.userId, userId), inArray(teamMembers.teamId, [...teamIds])))
-          .pipe(Effect.mapError(toUnavailable))
+          .pipe(atDatabase)
         const memberTeams = yield* Schema.decodeEffect(Schema.Array(TeamIdSchema))(
           rows.map((row) => row.teamId),
-        ).pipe(Effect.mapError(toCorrupt))
+        ).pipe(atDecode)
         return new Set(memberTeams)
       }),
       organizationTeams: Effect.fn("MembershipStore.organizationTeams")(function* (organizationId) {
@@ -49,11 +49,11 @@ export const membershipStore = Layer.effect(
           .select({ teamId: teams.id })
           .from(teams)
           .where(eq(teams.organizationId, organizationId))
-          .pipe(Effect.mapError(toUnavailable))
+          .pipe(atDatabase)
         return new Set(
           yield* Schema.decodeEffect(Schema.Array(TeamIdSchema))(
             rows.map((row) => row.teamId),
-          ).pipe(Effect.mapError(toCorrupt)),
+          ).pipe(atDecode),
         )
       }),
     })

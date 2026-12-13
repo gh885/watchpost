@@ -13,8 +13,8 @@
   },
   "dependencies": {
     "@watchpost/events": "workspace:*",
+    "@watchpost/failure": "workspace:*",
     "@watchpost/issues": "workspace:*",
-    "@watchpost/model": "workspace:*",
     "@watchpost/postgres": "workspace:*",
     "@watchpost/projects": "workspace:*",
     "drizzle-orm": "catalog:",

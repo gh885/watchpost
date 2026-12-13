@@ -1,5 +1,5 @@
 import { ProjectIdSchema } from "@watchpost/projects/model"
-import { Db, epochOf, toCorrupt, toDate, toUnavailable, type Queryable } from "@watchpost/postgres"
+import { Db, epochOf, atDecode, toDate, atDatabase, type Queryable } from "@watchpost/postgres"
 import { and, asc, count, eq, gte, sql } from "drizzle-orm"
 import { DateTime, Effect, Layer, Option, Schema } from "effect"
 import {
@@ -35,7 +35,7 @@ export const recordAction = Effect.fn("issues.recordAction")(function* (
   db: Queryable,
   input: RecordActionInput,
 ) {
-  const { type, ...data } = yield* encodeAction(input.action).pipe(Effect.mapError(toCorrupt))
+  const { type, ...data } = yield* encodeAction(input.action).pipe(atDecode)
   yield* db
     .insert(issueActionLog)
     .values({
@@ -46,7 +46,7 @@ export const recordAction = Effect.fn("issues.recordAction")(function* (
       actorId: Option.getOrNull(input.actorId),
       data,
     })
-    .pipe(Effect.mapError(toUnavailable))
+    .pipe(atDatabase)
 })
 
 export const readActions = Effect.fn("issues.readActions")(function* (
@@ -78,15 +78,15 @@ export const readActions = Effect.fn("issues.readActions")(function* (
     )
     .orderBy(asc(issueActionLog.id))
     .limit(options.limit)
-    .pipe(Effect.mapError(toUnavailable))
+    .pipe(atDatabase)
   return yield* Effect.forEach(
     rows,
     (row) =>
       decodeActionRow(row).pipe(
-        Effect.mapError(toCorrupt),
+        atDecode,
         Effect.flatMap((decoded) =>
           decodeAction({ ...decoded.data, type: decoded.type }).pipe(
-            Effect.mapError(toCorrupt),
+            atDecode,
             Effect.map((action): RecordedAction => ({
               position: { occurredAt: decoded.occurredAt, id: decoded.id },
               projectId: decoded.projectId,
@@ -116,7 +116,7 @@ export const countOccurrences = Effect.fn("issues.countOccurrences")(function* (
         gte(issueActionLog.occurredAt, toDate(since)),
       ),
     )
-    .pipe(Effect.mapError(toUnavailable))
+    .pipe(atDatabase)
   return rows[0]?.value ?? 0
 })
 
@@ -132,7 +132,7 @@ export const readCursor = Effect.fn("issues.readActionCursor")(function* (
     .from(actionLogCursors)
     .where(eq(actionLogCursors.name, name))
     .limit(1)
-    .pipe(Effect.mapError(toUnavailable))
+    .pipe(atDatabase)
   const row = rows[0]
   if (row === undefined) return Option.none<ActionPosition>()
   return Option.some({ occurredAt: row.occurredAt, id: row.actionId })
@@ -151,7 +151,7 @@ export const advanceCursor = Effect.fn("issues.advanceActionCursor")(function* (
       target: actionLogCursors.name,
       set: { ...values, updatedAt: sql`now()` },
     })
-    .pipe(Effect.mapError(toUnavailable))
+    .pipe(atDatabase)
 })
 
 export const postgres = Layer.succeed(

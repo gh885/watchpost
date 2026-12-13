@@ -2,7 +2,7 @@ import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 import { Authorization } from "../authorization.ts"
 import { NextCursorSchema, PAGE_LIMIT_MAX, PageLimitSchema } from "../schema/pagination.ts"
-import { CorruptError, NotFoundError, UnavailableError } from "@watchpost/model"
+import { CorruptError, NotFoundError, UnavailableError } from "@watchpost/failure"
 import { eventFilterFields, validEventRange } from "../schema/filters.ts"
 import { IssueParamsSchema, ProjectParamsSchema, SavedViewParamsSchema } from "../schema/params.ts"
 import {

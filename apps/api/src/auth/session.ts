@@ -1,4 +1,4 @@
-import { DeniedError, UnauthenticatedError } from "@watchpost/model"
+import { DeniedError, UnauthenticatedError } from "@watchpost/failure"
 import { Identity, MembershipStore } from "@watchpost/identity"
 import type { OrganizationId } from "@watchpost/projects"
 import { Effect, Option, Redacted } from "effect"

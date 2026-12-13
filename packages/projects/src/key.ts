@@ -1,4 +1,10 @@
-import type { CorruptError, InvalidError, NotFoundError, UnavailableError } from "@watchpost/model"
+import type {
+  CorruptError,
+  InvalidError,
+  NotFoundError,
+  UnavailableError,
+} from "@watchpost/failure"
+
 import { Context, type Effect, type Option, Schema } from "effect"
 import { type ProjectId, ProjectIdSchema } from "./model.ts"
 

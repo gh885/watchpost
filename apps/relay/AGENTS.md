@@ -2,7 +2,7 @@
 
 入口只做协议适配、授权与持久接收，不执行归组或业务存储。
 
-错误用 RFC 9457 problem 类：`type` 表达类别，`detail` 只在本应用填，结构字段（解帧 `code`/`offset`、载荷 `reason`、体积 `limit` 等）作为扩展成员平铺在顶层。这些是协议词汇，不进 `@watchpost/model`。
+错误用 RFC 9457 problem 类：`type` 表达类别，`detail` 只在本应用填，结构字段（解帧 `code`/`offset`、载荷 `reason`、体积 `limit` 等）作为扩展成员平铺在顶层。这些是协议词汇，不进 `@watchpost/failure`。
 
 上报契约留在应用内：SDK 端点没有 TS 消费方，不建契约包，也不挂 `/docs`。
 

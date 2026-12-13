@@ -1,5 +1,6 @@
 import { EventIdSchema, TimestampSchema } from "@watchpost/events/interfaces"
-import type { CorruptError, UnavailableError } from "@watchpost/model"
+import type { CorruptError, UnavailableError } from "@watchpost/failure"
+
 import type { Db } from "@watchpost/postgres"
 import { ProjectIdSchema, type ProjectId } from "@watchpost/projects/model"
 import { Context, Schema, type Effect, type Option } from "effect"

@@ -1,5 +1,6 @@
 import { AuthScopeSchema } from "./scope.ts"
-import type { CorruptError, UnauthenticatedError, UnavailableError } from "@watchpost/model"
+import type { CorruptError, UnauthenticatedError, UnavailableError } from "@watchpost/failure"
+
 import { ProjectIdSchema } from "@watchpost/projects/model"
 import { Context, type Effect, Schema } from "effect"
 

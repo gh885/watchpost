@@ -16,9 +16,9 @@
     "@watchpost/config": "workspace:*",
     "@watchpost/events": "workspace:*",
     "@watchpost/eventstore": "workspace:*",
+    "@watchpost/failure": "workspace:*",
     "@watchpost/inbox": "workspace:*",
     "@watchpost/issues": "workspace:*",
-    "@watchpost/model": "workspace:*",
     "@watchpost/postgres": "workspace:*",
     "effect": "catalog:"
   },

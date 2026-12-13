@@ -89,7 +89,7 @@ export class NotificationOutbox extends Context.Service<
       projectId: ProjectId,
       deliveryId: string,
     ) => Effect.Effect<Option.Option<DeliveryRecord>, AlertStoreError, Db>
-    readonly complete: (delivery: Delivery) => Effect.Effect<void, AlertError, Db>
-    readonly fail: (delivery: Delivery, options: FailOptions) => Effect.Effect<void, AlertError>
+    readonly complete: (delivery: Delivery) => Effect.Effect<boolean, AlertError, Db>
+    readonly fail: (delivery: Delivery, options: FailOptions) => Effect.Effect<boolean, AlertError>
   }
 >()("watchpost/alerts/NotificationOutbox") {}
