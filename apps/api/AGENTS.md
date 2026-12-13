@@ -6,6 +6,8 @@ handler 的项目与操作者取授权上下文，不信任客户端自报身份
 
 端点与错误定义在 `@watchpost/contract`，应用只提供 handler 与授权实现，不复制契约。handler 原样返回领域 Schema 值，Schema 与契约同源，不做逐字段映射。
 
-失败经 `toProblem`（handler 层包装为 `handed`）转换，不在 handler 手写 code→状态映射；存储内部种类（`LeaseLost`、`SqlError`）先经 `storeFailure` 用 `asClientFailure` 折叠成 `Unavailable`。分页默认值取 `PageSize` 服务，上限归契约。
+失败经 `toProblem` 投影成 problem：`Effect.fn` 的第二个参数传 `handleFailure`，不在 handler 里手工包一层，也不手写 code→状态映射。handler 只允许拿到客户端可见种类：`SqlError` 在 `@watchpost/postgres` 的 `Database.transaction` 里折成 `UnavailableError`，`LeaseLostError` 只出现在 worker 面向的队列方法上。分页默认值取 `PageSize` 服务，上限归契约。
+
+凭据由 `HttpApiSecurity.bearer` 声明与解析，`Authorization` 中间件不手写 `Authorization` 头解析；没有 Bearer 时回落会话 cookie。
 
 组织级与项目级读模型不共用 handler：组织级端点自己算可读项目集合，不复用把项目 id 绑在路由参数上的 `Authorization` 中间件。契约只从领域包的 `*model` 子路径取词汇，包根会把 drizzle 拉进浏览器依赖图。

@@ -6,6 +6,7 @@ export type { Delivery } from "./inbox.ts"
 export type {
   DataCategory,
   Outcome,
+  OutcomeError,
   OutcomeRecord,
   UsageGroup,
   UsageSeries,

@@ -15,6 +15,8 @@ import {
 
 export type AlertError = CorruptError | LeaseLostError | UnavailableError
 
+export type AlertStoreError = CorruptError | UnavailableError
+
 export const AlertRuleSchema = Schema.Struct({
   id: AlertRuleIdSchema,
   project_id: ProjectIdSchema,
@@ -83,29 +85,33 @@ export type HitInput = {
 export class AlertStore extends Context.Service<
   AlertStore,
   {
-    readonly rules: (projectId: ProjectId) => Effect.Effect<readonly AlertRule[], AlertError, Db>
-    readonly allRules: (projectId: ProjectId) => Effect.Effect<readonly AlertRule[], AlertError, Db>
-    readonly createRule: (input: CreateRuleInput) => Effect.Effect<AlertRule, AlertError, Db>
+    readonly rules: (
+      projectId: ProjectId,
+    ) => Effect.Effect<readonly AlertRule[], AlertStoreError, Db>
+    readonly allRules: (
+      projectId: ProjectId,
+    ) => Effect.Effect<readonly AlertRule[], AlertStoreError, Db>
+    readonly createRule: (input: CreateRuleInput) => Effect.Effect<AlertRule, AlertStoreError, Db>
     readonly updateRule: (
       projectId: ProjectId,
       ruleId: AlertRuleId,
       input: UpdateRuleInput,
-    ) => Effect.Effect<Option.Option<AlertRule>, AlertError, Db>
+    ) => Effect.Effect<Option.Option<AlertRule>, AlertStoreError, Db>
     readonly deleteRule: (
       projectId: ProjectId,
       ruleId: AlertRuleId,
-    ) => Effect.Effect<boolean, AlertError, Db>
+    ) => Effect.Effect<boolean, AlertStoreError, Db>
     readonly stats: (
       projectId: ProjectId,
-    ) => Effect.Effect<ReadonlyMap<AlertRuleId, RuleStats>, AlertError, Db>
+    ) => Effect.Effect<ReadonlyMap<AlertRuleId, RuleStats>, AlertStoreError, Db>
     readonly recentHits: (
       projectId: ProjectId,
       limit: number,
-    ) => Effect.Effect<readonly AlertHit[], AlertError, Db>
+    ) => Effect.Effect<readonly AlertHit[], AlertStoreError, Db>
     readonly lastFiredAt: (
       ruleId: AlertRuleId,
       issueId: IssueId,
-    ) => Effect.Effect<Option.Option<number>, AlertError, Db>
-    readonly record: (input: HitInput) => Effect.Effect<void, AlertError, Db>
+    ) => Effect.Effect<Option.Option<number>, AlertStoreError, Db>
+    readonly record: (input: HitInput) => Effect.Effect<void, AlertStoreError, Db>
   }
 >()("watchpost/alerts/AlertStore") {}

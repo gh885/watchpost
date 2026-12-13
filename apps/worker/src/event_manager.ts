@@ -1,4 +1,4 @@
-import { CorruptError } from "@watchpost/model"
+import { CorruptError, type UnavailableError } from "@watchpost/model"
 import { ProjectEventSchema, type ProjectEvent } from "@watchpost/events/interfaces"
 import { EventStore, type StoreError } from "@watchpost/eventstore"
 import { describe, getGrouping, GroupingResultSchema, normalize } from "@watchpost/events"
@@ -7,7 +7,6 @@ import { IssueStore, type IssueError } from "@watchpost/issues"
 import type { IngestError } from "@watchpost/inbox"
 import { Database, type Db } from "@watchpost/postgres"
 import { Context, Effect, Layer, Option, Schema } from "effect"
-import type { SqlError } from "effect/sql/SqlError"
 
 export type SaveOptions = {
   readonly receivedAt: number
@@ -26,7 +25,7 @@ export class EventManager extends Context.Service<
     readonly save: (
       event: ProjectEvent,
       options: SaveOptions,
-    ) => Effect.Effect<SaveResult, StoreError | IssueError | SqlError | IngestError>
+    ) => Effect.Effect<SaveResult, StoreError | IssueError | UnavailableError | IngestError>
   }
 >()("watchpost/event-manager/EventManager") {
   static readonly layer = Layer.effect(
@@ -84,7 +83,7 @@ export class EventManager extends Context.Service<
           .pipe(
             Effect.catchTag(
               "DuplicateEvent",
-              (error): Effect.Effect<SaveResult, StoreError | IngestError | SqlError> =>
+              (error): Effect.Effect<SaveResult, StoreError | IngestError | UnavailableError> =>
                 database.transaction(
                   Effect.gen(function* () {
                     yield* events.writeBody(event, options.receivedAt)

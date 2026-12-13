@@ -17,7 +17,7 @@
 
 problem 是失败在 HTTP 上的投影：一个种类对应一个 `type`、一个状态码、一套扩展字段，字段平铺为 RFC 9457 扩展成员，没有 `context` 袋子，`detail` 取失败自带的或按种类的默认文案。`toProblem` 是 1:1 查表，客户端只看 `type` 就能确定字段。
 
-`ClientFailureCode` 只列客户端可见的种类：`LeaseLost`、`SqlError` 是内部种类，没有投影，边界必须用 `asClientFailure` 显式折叠成 `Unavailable`，所以内部细节在类型上无法泄漏到线上。视图的分页、配额等内部信息同理不进 problem。
+`ClientFailureCode` 只列客户端可见的种类：`LeaseLost`、`SqlError` 是内部种类，没有投影，必须在产生处或边界折成 `Unavailable`：数据库事务在 `@watchpost/postgres` 的 `Database.transaction` 里把 `SqlError` 折成 `UnavailableError`，relay 的请求校验路径用 `asClientFailure` 显式折叠，所以两边在类型上都拿不到内部种类；`LeaseLostError` 只留在 worker 面向的队列方法签名里，api 的读路径不返回它。视图的分页、配额等内部信息同理不进 problem。
 
 relay 的请求校验错误（解帧、载荷映射、协议版本、体积、配额）属协议词汇而非领域失败，各自独立的 `type`：`envelope-invalid`（`code`、`offset`）、`payload-invalid`（`reason`）、`unsupported-protocol-version`（`version`）、`payload-too-large`（`limit`）、`rate-limited`（`limit`、`retry_after`）。
 

@@ -1,15 +1,16 @@
 import { DeniedError, UnauthenticatedError } from "@watchpost/model"
 import { Identity, MembershipStore } from "@watchpost/identity"
 import type { OrganizationId } from "@watchpost/projects"
-import { Effect, Option } from "effect"
+import { Effect, Option, Redacted } from "effect"
 import { HttpServerRequest } from "effect/http"
+import { HttpApiBuilder, HttpApiSecurity } from "effect/http-api"
 
-const BEARER = /^Bearer (.+)$/iu
+const bearerToken = Effect.map(
+  HttpApiBuilder.securityDecode(HttpApiSecurity.bearer),
+  (credential) => Redacted.value(credential),
+)
 
-export const bearerOf = (headers: Record<string, string>): Option.Option<string> =>
-  Option.fromUndefinedOr(BEARER.exec(headers.authorization ?? "")?.[1])
-
-export const sessionOf = Effect.fn("api.sessionOf")(function* () {
+export const sessionOf = Effect.fn("auth.session")(function* () {
   const request = yield* HttpServerRequest.HttpServerRequest
   const identity = yield* Identity
   const session = yield* identity.session(new Headers(request.headers))
@@ -17,15 +18,16 @@ export const sessionOf = Effect.fn("api.sessionOf")(function* () {
   return session.value
 })
 
-export const requireSessionOnly = Effect.fn("api.requireSessionOnly")(function* () {
-  const request = yield* HttpServerRequest.HttpServerRequest
-  if (Option.isSome(bearerOf(request.headers))) {
+export const requireSessionOnly = Effect.fn("auth.sessionOnly")(function* () {
+  if ((yield* bearerToken) !== "") {
     return yield* new DeniedError({ detail: "token 不能用于签发或吊销 token" })
   }
   return yield* sessionOf()
 })
 
-export const requireRole = Effect.fn("api.requireRole")(function* (organizationId: OrganizationId) {
+export const requireRole = Effect.fn("auth.requireRole")(function* (
+  organizationId: OrganizationId,
+) {
   const session = yield* sessionOf()
   const memberships = yield* MembershipStore
   const role = yield* memberships.role(organizationId, session.userId)

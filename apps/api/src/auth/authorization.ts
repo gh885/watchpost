@@ -17,9 +17,8 @@ import {
   type OrgRole,
 } from "@watchpost/identity"
 import { type ProjectId, ProjectStore, type ProjectDescriptor } from "@watchpost/projects"
-import { Effect, Layer, Option, Schema } from "effect"
+import { Effect, Layer, Option, Redacted, Schema } from "effect"
 import { HttpRouter, HttpServerRequest } from "effect/http"
-import { bearerOf } from "./session.ts"
 
 const roleScopes = (role: OrgRole): readonly AuthScope[] => {
   if (role === "billing") return []
@@ -58,7 +57,7 @@ export const authorization = Layer.effect(
     const identity = yield* Identity
     const decodeProjectId = Schema.decodeUnknownEffect(ProjectIdSchema)
 
-    const requireTeamAccess = Effect.fn("api.requireTeamAccess")(function* (
+    const requireTeamAccess = Effect.fn("auth.teamAccess")(function* (
       userId: string,
       project: ProjectDescriptor,
     ) {
@@ -76,17 +75,17 @@ export const authorization = Layer.effect(
       return roleScopes(role.value)
     })
 
-    return Authorization.of((httpEffect) =>
-      Effect.gen(function* () {
+    return Authorization.of({
+      bearer: Effect.fn("auth.authorize")(function* (httpEffect, { credential }) {
         const request = yield* HttpServerRequest.HttpServerRequest
         const route = yield* HttpRouter.RouteContext
         const projectId = yield* decodeProjectId(route.params.projectId ?? "").pipe(
           Effect.mapError(() => new Forbidden({ detail: "项目访问被拒绝" })),
         )
         const project = yield* projects.get(projectId).pipe(Effect.mapError(toProblem))
-        const token = Option.getOrUndefined(bearerOf(request.headers))
+        const token = Redacted.value(credential)
 
-        if (token !== undefined) {
+        if (token.length > 0) {
           const access = yield* tokens.authorize(token).pipe(Effect.mapError(toProblem))
           if (access.projectIds.length > 0 && !access.projectIds.includes(projectId)) {
             return yield* new Forbidden({ detail: "token 未授权该项目" })
@@ -115,6 +114,6 @@ export const authorization = Layer.effect(
         const scopes = yield* requireTeamAccess(session.value.userId, project)
         return yield* authorized(httpEffect, projectId, `user:${session.value.userId}`, scopes)
       }),
-    )
+    })
   }),
 )

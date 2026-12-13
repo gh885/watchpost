@@ -1,8 +1,8 @@
-import type { UsageBucket, UsageGroupBy } from "@watchpost/model"
+import type { CorruptError, UnavailableError, UsageBucket, UsageGroupBy } from "@watchpost/model"
 import type { Db } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects/model"
 import { Context, Schema, type Effect, type Option } from "effect"
-import type { IngestError } from "./inbox.ts"
+export type OutcomeError = CorruptError | UnavailableError
 
 export const OUTCOME_VALUES = [
   "accepted",
@@ -69,17 +69,17 @@ export class OutcomeStore extends Context.Service<
       projectId: ProjectId,
       receivedAt: number,
       outcomes: readonly OutcomeRecord[],
-    ) => Effect.Effect<void, IngestError, Db>
+    ) => Effect.Effect<void, OutcomeError, Db>
     readonly acceptedCount: (
       projectId: ProjectId,
       start: number,
       end: number,
-    ) => Effect.Effect<number, IngestError, Db>
+    ) => Effect.Effect<number, OutcomeError, Db>
     readonly usage: (
       projectId: ProjectId,
       window: UsageWindow,
-    ) => Effect.Effect<readonly UsageBucket[], IngestError, Db>
-    readonly series: (query: UsageSeriesQuery) => Effect.Effect<UsageSeries, IngestError, Db>
-    readonly prune: (before: Date) => Effect.Effect<number, IngestError, Db>
+    ) => Effect.Effect<readonly UsageBucket[], OutcomeError, Db>
+    readonly series: (query: UsageSeriesQuery) => Effect.Effect<UsageSeries, OutcomeError, Db>
+    readonly prune: (before: Date) => Effect.Effect<number, OutcomeError, Db>
   }
 >()("watchpost/inbox/OutcomeStore") {}

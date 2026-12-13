@@ -1,9 +1,7 @@
 import {
   type ClientFailure,
   type ClientFailureCode,
-  type DatabaseError,
   type Failure,
-  type LeaseLostError,
   UnavailableError,
 } from "@watchpost/model"
 import { Schema } from "effect"
@@ -152,18 +150,14 @@ const PROBLEM_CONSTRUCTORS: {
   Defect: (failure) => new InternalError(withReason(failure, detailOf(failure))),
 }
 
-export function asClientFailure(failure: LeaseLostError | DatabaseError): UnavailableError
-export function asClientFailure<F extends ClientFailure>(failure: F): F
-export function asClientFailure(failure: Failure): ClientFailure
-export function asClientFailure(failure: Failure): ClientFailure {
-  return failure.code === "LeaseLost" || failure.code === "SqlError"
+export const asClientFailure = (failure: Failure): ClientFailure =>
+  failure.code === "LeaseLost" || failure.code === "SqlError"
     ? new UnavailableError(
         failure.detail === undefined
           ? { reason: failure.code }
           : { detail: failure.detail, reason: failure.code },
       )
     : failure
-}
 
 export const toProblem = <F extends ClientFailure>(failure: F): ProblemOf<F["code"]> =>
   PROBLEM_CONSTRUCTORS[failure.code](failure) as ProblemOf<F["code"]>

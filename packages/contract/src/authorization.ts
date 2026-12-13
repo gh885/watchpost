@@ -1,7 +1,7 @@
 import type { ProjectId } from "@watchpost/projects/model"
 import type { AuthScope } from "@watchpost/identity/scope"
 import { Context } from "effect"
-import { HttpApiMiddleware } from "effect/http-api"
+import { HttpApiMiddleware, HttpApiSecurity } from "effect/http-api"
 import {
   CorruptData,
   Forbidden,
@@ -27,5 +27,6 @@ export class Authorization extends HttpApiMiddleware.Service<
   Authorization,
   { provides: CurrentProject | CurrentActor | CurrentScopes }
 >()("watchpost/api/Authorization", {
+  security: { bearer: HttpApiSecurity.bearer },
   error: [Unauthenticated, Forbidden, InvalidRequest, NotFound, CorruptData, ServiceUnavailable],
 }) {}

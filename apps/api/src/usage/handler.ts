@@ -9,7 +9,7 @@ import { DeniedError, type UsageGroupBy } from "@watchpost/model"
 import { ProjectStore, type OrganizationId, type ProjectId } from "@watchpost/projects"
 import { DateTime, Effect, Option } from "effect"
 import { requireScope } from "../auth/scopes.ts"
-import { handed, storeFailure } from "../http/problem.ts"
+import { handleFailure } from "../http/problem.ts"
 import { sessionOf } from "../auth/session.ts"
 
 const DEFAULT_RANGE_SECONDS = 86_400
@@ -18,7 +18,7 @@ const BUCKET_SECONDS = 3600
 
 const GROUP_BY_DEFAULT: readonly UsageGroupBy[] = ["outcome"]
 
-const readableProjects = Effect.fn("api.readableProjects")(function* (
+const readableProjects = Effect.fn("usage.readableProjects")(function* (
   organizationId: OrganizationId,
   userId: string,
 ) {
@@ -40,43 +40,39 @@ const readableProjects = Effect.fn("api.readableProjects")(function* (
     .map((project) => project.projectId)
 })
 
-export const getUsage = handed(
-  Effect.fn("api.getUsage")(function* ({ query }: GetUsageArgs) {
-    yield* requireScope("event:read")
-    const projectId = yield* CurrentProject
-    const outcomes = yield* OutcomeStore
-    const projects = yield* ProjectStore
-    const now = DateTime.toEpochMillis(yield* DateTime.now) / 1000
-    const end = query.end ?? now
-    const start = query.start ?? end - DEFAULT_RANGE_SECONDS
-    const buckets = yield* outcomes
-      .usage(projectId, { start, end, bucketSeconds: BUCKET_SECONDS })
-      .pipe(storeFailure)
-    const config = yield* projects.config(projectId)
-    return { buckets, quota: Option.flatMap(config, (value) => value.eventQuotaPerHour) }
-  }),
-)
+export const getUsage = Effect.fn("usage.project")(function* ({ query }: GetUsageArgs) {
+  yield* requireScope("event:read")
+  const projectId = yield* CurrentProject
+  const outcomes = yield* OutcomeStore
+  const projects = yield* ProjectStore
+  const now = DateTime.toEpochMillis(yield* DateTime.now) / 1000
+  const end = query.end ?? now
+  const start = query.start ?? end - DEFAULT_RANGE_SECONDS
+  const buckets = yield* outcomes.usage(projectId, { start, end, bucketSeconds: BUCKET_SECONDS })
 
-export const getOrganizationUsage = handed(
-  Effect.fn("api.getOrganizationUsage")(function* ({ params, query }: GetOrganizationUsageArgs) {
-    const session = yield* sessionOf()
-    const outcomes = yield* OutcomeStore
-    const readable = yield* readableProjects(params.organizationId, session.userId)
-    const selected =
-      query.projectIds === undefined
-        ? readable
-        : readable.filter((projectId) => query.projectIds?.includes(projectId) === true)
-    const now = DateTime.toEpochMillis(yield* DateTime.now) / 1000
-    const end = query.end ?? now
-    const start = query.start ?? end - DEFAULT_RANGE_SECONDS
-    return yield* outcomes
-      .series({
-        projectIds: selected,
-        start,
-        end,
-        intervalSeconds: query.intervalSeconds ?? BUCKET_SECONDS,
-        groupBy: query.groupBy ?? GROUP_BY_DEFAULT,
-      })
-      .pipe(storeFailure)
-  }),
-)
+  const config = yield* projects.config(projectId)
+  return { buckets, quota: Option.flatMap(config, (value) => value.eventQuotaPerHour) }
+}, handleFailure)
+
+export const getOrganizationUsage = Effect.fn("usage.organization")(function* ({
+  params,
+  query,
+}: GetOrganizationUsageArgs) {
+  const session = yield* sessionOf()
+  const outcomes = yield* OutcomeStore
+  const readable = yield* readableProjects(params.organizationId, session.userId)
+  const selected =
+    query.projectIds === undefined
+      ? readable
+      : readable.filter((projectId) => query.projectIds?.includes(projectId) === true)
+  const now = DateTime.toEpochMillis(yield* DateTime.now) / 1000
+  const end = query.end ?? now
+  const start = query.start ?? end - DEFAULT_RANGE_SECONDS
+  return yield* outcomes.series({
+    projectIds: selected,
+    start,
+    end,
+    intervalSeconds: query.intervalSeconds ?? BUCKET_SECONDS,
+    groupBy: query.groupBy ?? GROUP_BY_DEFAULT,
+  })
+}, handleFailure)
