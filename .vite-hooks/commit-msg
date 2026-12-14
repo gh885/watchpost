@@ -1,0 +1,14 @@
+#!/usr/bin/env sh
+subject=$(head -n 1 "$1")
+
+case "$subject" in
+  "Merge "*|"Revert \""*|"fixup! "*|"squash! "*)
+    exit 0
+    ;;
+esac
+
+printf '%s' "$subject" | grep -Eq '^(feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert)(\([^)]+\))?!?: [^ ]' && exit 0
+
+printf '提交信息不符合 Conventional Commits：%s\n' "$subject" >&2
+printf '示例：refactor: 导入规范与跨包边界收敛\n' >&2
+exit 1

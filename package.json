@@ -4,14 +4,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "ready": "vp check --deny-warnings && vp run stylelint && vp run dead-code && pnpm run i18n:check && vp test && vp run -r build",
+    "ready": "vp check --deny-warnings && vp run stylelint && vp run dead-code && vp run i18n:check && vp run test && vp run -r build",
     "dead-code": "fallow dead-code",
-    "capture-envelope": "node --env-file-if-exists=.env scripts/capture-envelope.ts",
+    "capture-envelope": "vpx --env-file-if-exists=.env ./scripts/capture-envelope.ts",
+    "coverage": "vp test run --coverage",
     "i18n:check": "x18n check --max-warnings 0",
     "i18n:ui": "x18n ui",
-    "test": "vp test",
-    "test:unit": "vp test --project unit",
-    "test:integration": "vp test --project integration",
     "dev": "vp run dev:all",
     "dev:all": "vp run --parallel --log labeled --filter ./apps/api --filter ./apps/relay --filter ./apps/worker --filter ./apps/console dev",
     "dev:relay": "vp run relay#dev",
@@ -29,6 +27,7 @@
     "@sentry/node": "catalog:",
     "@shadcn/lint": "catalog:",
     "@types/node": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
     "@watchpost/config": "workspace:*",
     "@watchpost/envelope": "workspace:*",
     "@x18n/cli": "catalog:",
@@ -54,6 +53,11 @@
     "packageManager": {
       "name": "pnpm",
       "version": "12.29.0",
+      "onFail": "download"
+    },
+    "runtime": {
+      "name": "node",
+      "version": "22.24.0",
       "onFail": "download"
     }
   },

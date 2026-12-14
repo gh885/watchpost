@@ -18,6 +18,7 @@
 vp run test              # 全量 unit + integration（需本地 PostgreSQL 运行）
 vp run test:unit         # 仅纯逻辑与 PBT，不依赖数据库
 vp run test:integration  # 仅真实 PostgreSQL 集成测试
+vp run coverage          # 行覆盖报告，只作定点审计参考，不作闸门
 ```
 
 本地数据库通过仓库 `compose.yaml` 与 `.env` 提供；CI 的 `test` job 起 PostgreSQL service 并用 `TEST_DATABASE_URL` 指向它。`integration` 项目的 `globalSetup` 按 `drizzle/` 迁移内容哈希维护 `watchpost_test_template`（无变更时直接复用）；每个测试套件通过 `withTestPostgres`（底层 `testPostgresLayer`）克隆独立库 `watchpost_test_<hex>`，默认使用真实时钟并在每个用例前自动清空 `public` 业务表，退出后强制删除临时库，绝不触碰开发库。需要确定性推进虚拟时钟时显式传 `{ clock: "test" }`。
