@@ -9,6 +9,7 @@ import {
 } from "@watchpost/contract"
 import { NotFoundError } from "@watchpost/failure"
 import { Effect, Option } from "effect"
+
 import { requireScope } from "../auth/scopes.ts"
 
 const view = (bundle: {

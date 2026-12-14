@@ -1,4 +1,5 @@
 import { Option } from "effect"
+
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES, type AppLocale } from "./locales.ts"
 
 export { DEFAULT_LOCALE, SUPPORTED_LOCALES }

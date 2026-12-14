@@ -3,12 +3,13 @@ import {
   type GetOrganizationUsageArgs,
   type GetUsageArgs,
 } from "@watchpost/contract"
+import { DeniedError } from "@watchpost/failure"
 import { MembershipStore } from "@watchpost/identity"
 import { OutcomeStore } from "@watchpost/inbox"
-import { DeniedError } from "@watchpost/failure"
-import { type UsageGroupBy } from "@watchpost/wire"
 import { ProjectStore, type OrganizationId, type ProjectId } from "@watchpost/projects"
+import { type UsageGroupBy } from "@watchpost/wire"
 import { DateTime, Effect, Option } from "effect"
+
 import { managesTeams, memberTeamsOf, readsIssues, visibleProjects } from "../auth/access.ts"
 import { requireScope } from "../auth/scopes.ts"
 import { sessionOf } from "../auth/session.ts"

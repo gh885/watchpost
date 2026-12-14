@@ -3,9 +3,15 @@ import { IconChevron } from "@sentry/icons/chevron"
 import { IconClose } from "@sentry/icons/close"
 import { IconProject } from "@sentry/icons/project"
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router"
-import { useTranslation } from "react-i18next"
 import { Option } from "effect"
+import { useTranslation } from "react-i18next"
 
+import { authClient } from "#/auth/client.ts"
+import { useSavedIssueViews } from "#/domains/issues/queries.ts"
+import { savedViewSearch } from "#/domains/issues/SavedIssueViews.tsx"
+import type { IssueFeedView, IssuesSearch } from "#/domains/issues/search.ts"
+import { useActiveOrganization } from "#/domains/organizations/queries.ts"
+import { useProjects } from "#/domains/projects/queries.ts"
 import {
   Button,
   Collapsible,
@@ -24,15 +30,6 @@ import {
   useSidebar,
 } from "@/index.ts"
 
-import type { IssueFeedView, IssuesSearch } from "#/domains/issues/search.ts"
-import { authClient } from "#/auth/client.ts"
-import { useSavedIssueViews } from "#/domains/issues/queries.ts"
-import { useActiveOrganization } from "#/domains/organizations/queries.ts"
-import { useProjects } from "#/domains/projects/queries.ts"
-import { savedViewSearch } from "#/domains/issues/SavedIssueViews.tsx"
-
-import { NavRail } from "./NavRail.tsx"
-
 import {
   EXPLORE_SECTIONS,
   issueViewLabels,
@@ -45,6 +42,7 @@ import {
   type SettingsNavItem,
   type SectionId,
 } from "./nav.ts"
+import { NavRail } from "./NavRail.tsx"
 
 export function SectionNav({ section }: { readonly section: SectionId }) {
   const { t } = useTranslation("nav")

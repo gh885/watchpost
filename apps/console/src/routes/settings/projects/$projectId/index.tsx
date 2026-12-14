@@ -1,9 +1,16 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
-import { useState } from "react"
-import { Option } from "effect"
-import { useTranslation } from "react-i18next"
 import type { ProjectListItem } from "@watchpost/contract"
+import { Option } from "effect"
+import { useState } from "react"
+import { useTranslation } from "react-i18next"
 
+import { useActiveOrganization } from "#/domains/organizations/queries.ts"
+import { useDeleteProject, useUpdateProject } from "#/domains/projects/admin.ts"
+import { useProjects } from "#/domains/projects/queries.ts"
+import { SettingsCard, SettingsPage, SettingsRow } from "#/domains/settings/SettingsCard.tsx"
+import { PageHeader } from "#/layout/PageHeader.tsx"
+import { pageTitle } from "#/shared/lib/route.ts"
+import { QueryState } from "#/shared/query/QueryState.tsx"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -17,14 +24,6 @@ import {
   Input,
   toast,
 } from "@/index.ts"
-
-import { PageHeader } from "#/layout/PageHeader.tsx"
-import { QueryState } from "#/shared/query/QueryState.tsx"
-import { pageTitle } from "#/shared/lib/route.ts"
-import { useActiveOrganization } from "#/domains/organizations/queries.ts"
-import { useDeleteProject, useUpdateProject } from "#/domains/projects/admin.ts"
-import { useProjects } from "#/domains/projects/queries.ts"
-import { SettingsCard, SettingsPage, SettingsRow } from "#/domains/settings/SettingsCard.tsx"
 
 export const Route = createFileRoute("/settings/projects/$projectId/")({
   head: ({ match }) => ({

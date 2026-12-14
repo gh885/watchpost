@@ -1,4 +1,3 @@
-import type { Db } from "@watchpost/postgres"
 import {
   EventSchema,
   type Location,
@@ -6,11 +5,12 @@ import {
   type EventId,
 } from "@watchpost/events/interfaces"
 import type { CorruptError, NotFoundError, UnavailableError } from "@watchpost/failure"
-import type { Cursor, Page } from "@watchpost/wire"
-
 import type { IssueIdSchema } from "@watchpost/issues/model"
+import type { Db } from "@watchpost/postgres"
 import { type ProjectId } from "@watchpost/projects/model"
+import type { Cursor, Page } from "@watchpost/wire"
 import { Context, type Effect, type Option, Schema } from "effect"
+
 import { type EventSummary, type Grouping, type StoredEvent } from "./model.ts"
 
 export { EventSummarySchema, GroupingSchema, StoredEventSchema } from "./model.ts"

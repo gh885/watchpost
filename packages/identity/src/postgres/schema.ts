@@ -1,4 +1,5 @@
 import { sql } from "drizzle-orm"
+import { createInsertSchema } from "drizzle-orm/effect-schema"
 import {
   boolean,
   check,
@@ -10,9 +11,9 @@ import {
   timestamp,
   uuid,
 } from "drizzle-orm/pg-core"
-import { AuthScopeSchema, type AuthScope } from "../scope.ts"
-import { createInsertSchema } from "drizzle-orm/effect-schema"
 import { Schema } from "effect"
+
+import { AuthScopeSchema, type AuthScope } from "../scope.ts"
 
 export const users = snakeCase.table("user", {
   id: uuid().primaryKey().defaultRandom(),

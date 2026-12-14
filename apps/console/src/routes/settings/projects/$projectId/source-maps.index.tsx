@@ -1,9 +1,20 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router"
 import { IconDelete } from "@sentry/icons/delete"
 import { IconSearch } from "@sentry/icons/search"
 import { IconUpload } from "@sentry/icons/upload"
-import { useTranslation } from "react-i18next"
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router"
 import { useState } from "react"
+import { useTranslation } from "react-i18next"
+
+import {
+  formatBytes,
+  useArtifactBundles,
+  useDeleteArtifactBundle,
+} from "#/domains/projects/source-maps.ts"
+import { SettingsPage } from "#/domains/settings/SettingsCard.tsx"
+import { PageHeader } from "#/layout/PageHeader.tsx"
+import { pageTitle } from "#/shared/lib/route.ts"
+import { formatTime } from "#/shared/lib/time.ts"
+import { QueryState } from "#/shared/query/QueryState.tsx"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -21,16 +32,6 @@ import {
   Skeleton,
   toast,
 } from "@/index.ts"
-import { PageHeader } from "#/layout/PageHeader.tsx"
-import { pageTitle } from "#/shared/lib/route.ts"
-import { formatTime } from "#/shared/lib/time.ts"
-import {
-  formatBytes,
-  useArtifactBundles,
-  useDeleteArtifactBundle,
-} from "#/domains/projects/source-maps.ts"
-import { SettingsPage } from "#/domains/settings/SettingsCard.tsx"
-import { QueryState } from "#/shared/query/QueryState.tsx"
 
 export const Route = createFileRoute("/settings/projects/$projectId/source-maps/")({
   validateSearch: (search: Record<string, unknown>) =>

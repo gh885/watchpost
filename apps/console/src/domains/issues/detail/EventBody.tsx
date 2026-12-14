@@ -4,12 +4,11 @@ import { IconGlobe } from "@sentry/icons/globe"
 import { IconTag } from "@sentry/icons/tag"
 import { IconTerminal } from "@sentry/icons/terminal"
 import { IconWindow } from "@sentry/icons/window"
+import { Link } from "@tanstack/react-router"
 import { Option } from "effect"
 import { useRef, type MouseEvent, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
-import { Button, Separator } from "@/index.ts"
-import { Link } from "@tanstack/react-router"
 import {
   breadcrumbsFrom,
   contextsFrom,
@@ -24,6 +23,7 @@ import { useStuck } from "#/domains/issues/detail/stuck.ts"
 import type { StoredEvent } from "#/shared/api/client.ts"
 import { API_BASE_URL } from "#/shared/lib/env.ts"
 import { formatTime } from "#/shared/lib/time.ts"
+import { Button, Separator } from "@/index.ts"
 
 type EventFrame = {
   readonly function?: string | undefined

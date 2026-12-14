@@ -11,11 +11,10 @@ import {
 import type { i18n as I18nInstance } from "i18next"
 import { I18nextProvider, useTranslation } from "react-i18next"
 
-import { buttonVariants, ThemeProvider, ThemeScript, Toaster, TooltipProvider } from "@/index.ts"
-
 import { AuthLayout } from "#/auth/layout.tsx"
 import { parseProjectSearch } from "#/domains/projects/search.ts"
 import { ConsoleLayout } from "#/layout/ConsoleLayout.tsx"
+import { buttonVariants, ThemeProvider, ThemeScript, Toaster, TooltipProvider } from "@/index.ts"
 
 import appCss from "#/styles.css?url"
 

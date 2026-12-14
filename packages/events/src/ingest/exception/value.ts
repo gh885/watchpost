@@ -1,7 +1,8 @@
 import type { Exception, ExceptionValue } from "@watchpost/events/interfaces"
 import { Option } from "effect"
-import { clean } from "../text.ts"
+
 import { normalizeFrames } from "../frames/list.ts"
+import { clean } from "../text.ts"
 
 const MAX_VALUES = 10
 const MAX_VALUE_LENGTH = 8192

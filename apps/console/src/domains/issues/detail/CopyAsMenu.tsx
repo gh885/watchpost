@@ -1,6 +1,8 @@
 import { IconChevron } from "@sentry/icons/chevron"
 import { useTranslation } from "react-i18next"
 
+import { eventMarkdown } from "#/domains/issues/detail/markdown.ts"
+import type { Issue, StoredEvent } from "#/shared/api/client.ts"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -8,8 +10,6 @@ import {
   DropdownMenuTrigger,
   toast,
 } from "@/index.ts"
-import { eventMarkdown } from "#/domains/issues/detail/markdown.ts"
-import type { Issue, StoredEvent } from "#/shared/api/client.ts"
 
 export function IssueCopyAsMenu({
   issue,

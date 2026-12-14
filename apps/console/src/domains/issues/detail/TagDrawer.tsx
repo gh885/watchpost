@@ -7,6 +7,9 @@ import type { Option } from "effect"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
+import { issueTagsQueryOptions } from "#/domains/issues/queries.ts"
+import { formatTime } from "#/shared/lib/time.ts"
+import { QueryState } from "#/shared/query/QueryState.tsx"
 import {
   Button,
   Drawer,
@@ -17,9 +20,6 @@ import {
   InputGroupInput,
   Progress,
 } from "@/index.ts"
-import { issueTagsQueryOptions } from "#/domains/issues/queries.ts"
-import { QueryState } from "#/shared/query/QueryState.tsx"
-import { formatTime } from "#/shared/lib/time.ts"
 
 const SORT_FIELDS = ["count", "value", "last_seen"] as const
 

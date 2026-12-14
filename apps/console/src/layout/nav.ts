@@ -6,6 +6,7 @@ import { IconProject } from "@sentry/icons/project"
 import { IconSiren } from "@sentry/icons/siren"
 import { IconUser } from "@sentry/icons/user"
 import type { TFunction } from "i18next"
+
 import type { IssueFeedView } from "#/domains/issues/search.ts"
 
 export const SECTIONS = [

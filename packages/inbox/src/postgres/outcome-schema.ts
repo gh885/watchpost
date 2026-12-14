@@ -1,6 +1,7 @@
 import { sql } from "drizzle-orm"
 import { check, index, integer, snakeCase, text, timestamp, uuid } from "drizzle-orm/pg-core"
-import { DATA_CATEGORY_VALUES, OUTCOME_VALUES } from "../outcome.ts"
+
+import { DATA_CATEGORY_VALUES, OUTCOME_VALUES } from "../model.ts"
 
 export const ingestOutcomes = snakeCase.table(
   "ingest_outcomes",

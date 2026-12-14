@@ -1,8 +1,9 @@
 import { faker } from "@faker-js/faker"
-import { DateTime, Effect, Record as EffectRecord, Schema, type Redacted } from "effect"
-import { SqlClient } from "effect/sql"
 import { createAuth } from "@watchpost/identity"
 import { EffectSqlAdapter } from "better-auth-effect"
+import { DateTime, Effect, Record as EffectRecord, Schema, type Redacted } from "effect"
+import { SqlClient } from "effect/sql"
+
 import {
   DEMO_INVITATION,
   DEMO_ORG,

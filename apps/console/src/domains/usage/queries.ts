@@ -1,6 +1,7 @@
 import { queryOptions, useQuery } from "@tanstack/react-query"
 import { OrganizationIdSchema } from "@watchpost/contract"
 import { Schema } from "effect"
+
 import { request } from "#/shared/api/client.ts"
 
 export type UsageRange = "24h" | "7d" | "30d"

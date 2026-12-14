@@ -1,4 +1,3 @@
-import { OutcomeSchema } from "@watchpost/inbox"
 import {
   CorruptError,
   DeniedError,
@@ -7,10 +6,12 @@ import {
   UnauthenticatedError,
   UnavailableError,
 } from "@watchpost/failure"
-import { UsageBucketSchema, UsageGroupBySchema } from "@watchpost/wire"
+import { OutcomeSchema } from "@watchpost/inbox/model"
 import { OrganizationIdSchema, ProjectIdSchema } from "@watchpost/projects/model"
+import { UsageBucketSchema, UsageGroupBySchema } from "@watchpost/wire"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
+
 import { Authorization } from "../authorization.ts"
 import { ProjectParamsSchema } from "../schema/params.ts"
 import { TimestampSchema } from "../schema/vocabulary.ts"

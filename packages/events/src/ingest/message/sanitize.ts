@@ -1,5 +1,6 @@
 import type { Message } from "@watchpost/events/interfaces"
 import { Option } from "effect"
+
 import { clean } from "../text.ts"
 import { format } from "./format.ts"
 

@@ -1,5 +1,5 @@
-import type { Cursor } from "@watchpost/wire"
 import type { ProjectId } from "@watchpost/projects/model"
+import type { Cursor } from "@watchpost/wire"
 import { Schema, type Option } from "effect"
 
 export const ReleaseIdSchema = Schema.String.check(Schema.isUUID()).pipe(Schema.brand("ReleaseId"))

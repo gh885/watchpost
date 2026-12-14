@@ -1,6 +1,7 @@
+import { join } from "node:path"
+
 import { loadEnvFile, secretValue } from "@watchpost/config/tooling"
 import { defineConfig } from "drizzle-kit"
-import { join } from "node:path"
 
 loadEnvFile(join(import.meta.dirname, ".env"))
 

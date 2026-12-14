@@ -1,6 +1,7 @@
 import { faker } from "@faker-js/faker"
 import { Effect } from "effect"
 import { SqlClient } from "effect/sql"
+
 import { DEMO_PROJECTS } from "../scenario.ts"
 import type { DemoIdentity } from "./identity.ts"
 

@@ -1,5 +1,7 @@
-import { useTranslation } from "react-i18next"
 import { Option } from "effect"
+import { useTranslation } from "react-i18next"
+
+import type { SavedIssueView } from "#/shared/api/client.ts"
 import {
   Alert,
   AlertDescription,
@@ -14,7 +16,6 @@ import {
 } from "@/index.ts"
 
 import { useCreateSavedView, useUpdateSavedView } from "./queries.ts"
-import type { SavedIssueView } from "#/shared/api/client.ts"
 import type { IssuesSearch } from "./search.ts"
 
 export function SaveIssueViewDialog({

@@ -1,9 +1,11 @@
 import { IconCheckmark } from "@sentry/icons/checkmark"
 import { IconChevron } from "@sentry/icons/chevron"
 import { IconSearch } from "@sentry/icons/search"
+import { enUS, zhCN } from "date-fns/locale"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
-import { enUS, zhCN } from "date-fns/locale"
+
+import { dateFormat } from "#/shared/lib/intl.ts"
 import {
   Button,
   Calendar,
@@ -15,8 +17,8 @@ import {
   PopoverContent,
   PopoverTrigger,
 } from "@/index.ts"
+
 import { IssueFilterHeading } from "./IssueFilterHeading.tsx"
-import { dateFormat } from "#/shared/lib/intl.ts"
 import type { IssuesSearch, IssuesSearchPatch } from "./search.ts"
 
 function pad(value: number): string {

@@ -3,13 +3,12 @@ import { useNavigate, useRouterState } from "@tanstack/react-router"
 import { type CSSProperties, type ReactNode, useEffect } from "react"
 import { useTranslation } from "react-i18next"
 
-import { Button, SidebarProvider, Spinner, useSidebar } from "@/index.ts"
-
 import { authClient } from "#/auth/client.ts"
 import { useOrganizations } from "#/domains/organizations/queries.ts"
+import { Button, SidebarProvider, Spinner, useSidebar } from "@/index.ts"
 
-import { NavRail } from "./NavRail.tsx"
 import { resolveSection } from "./nav.ts"
+import { NavRail } from "./NavRail.tsx"
 import { SectionNav } from "./SectionNav.tsx"
 
 const SIDEBAR_STYLE: CSSProperties = { "--sidebar-width": "201px" }

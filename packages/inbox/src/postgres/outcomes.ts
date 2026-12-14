@@ -1,11 +1,12 @@
-import { type UsageBucket, USAGE_OUTCOME_VALUES } from "@watchpost/wire"
 import { Db, toDate, atDatabase, type Queryable } from "@watchpost/postgres"
 import { ProjectIdSchema, type ProjectId } from "@watchpost/projects/model"
+import { type UsageBucket, USAGE_OUTCOME_VALUES } from "@watchpost/wire"
 import { and, asc, eq, gte, inArray, lt, sql } from "drizzle-orm"
 import { Effect, Layer, Option, Schema } from "effect"
+
+import type { Outcome } from "../model.ts"
 import {
   OutcomeStore,
-  type Outcome,
   type OutcomeRecord,
   type UsageSeries,
   type UsageSeriesQuery,

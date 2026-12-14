@@ -1,8 +1,15 @@
 import { IconGlobe } from "@sentry/icons/globe"
+import { Option } from "effect"
 import type { TFunction } from "i18next"
 import { useTranslation } from "react-i18next"
-import { Option } from "effect"
 
+import { setLocale } from "#/shared/i18n/i18n.ts"
+import {
+  DEFAULT_LOCALE,
+  normalizeLocale,
+  SUPPORTED_LOCALES,
+  type AppLocale,
+} from "#/shared/i18n/locale.ts"
 import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
@@ -10,14 +17,6 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
 } from "@/index.ts"
-
-import {
-  DEFAULT_LOCALE,
-  normalizeLocale,
-  SUPPORTED_LOCALES,
-  type AppLocale,
-} from "#/shared/i18n/locale.ts"
-import { setLocale } from "#/shared/i18n/i18n.ts"
 
 function localeLabel(t: TFunction<"nav">, locale: AppLocale): string {
   switch (locale) {

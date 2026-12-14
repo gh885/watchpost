@@ -18,8 +18,8 @@ import {
   type ListIssuesArgs,
   type SavedIssueViewInput,
 } from "@watchpost/contract"
-
 import { Option, Schema } from "effect"
+
 import { request } from "#/shared/api/client.ts"
 import { uniqueBy } from "#/shared/lib/array.ts"
 

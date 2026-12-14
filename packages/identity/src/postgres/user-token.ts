@@ -5,6 +5,7 @@ import { projects } from "@watchpost/projects/postgres/schema"
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm"
 import { DateTime, Effect, Layer, Option, Schema } from "effect"
 import { Digest, SecureRandom } from "effect/crypto"
+
 import { AuthScopeSchema } from "../scope.ts"
 import { type CreateUserTokenInput, UserTokenStore } from "../user-token.ts"
 import { authTokenProjects, authTokens, organizationMembers } from "./schema.ts"

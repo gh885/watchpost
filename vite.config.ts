@@ -1,6 +1,45 @@
-import { RECOMMENDED_RULES } from "oxlint-plugin-react-doctor"
 import { antipattern, correctness, strict } from "@effect/tsgo/oxlint-presets"
+import { RECOMMENDED_RULES } from "oxlint-plugin-react-doctor"
 import { defineConfig } from "vite-plus"
+
+const effectImportRestriction = {
+  group: ["effect/[A-Z]*"],
+  caseSensitive: true,
+  message: "Effect 核心从 effect 命名导入，子系统保留官方子路径。",
+}
+
+const browserImportRestrictions = {
+  paths: [
+    { name: "drizzle-orm", message: "浏览器与契约不能依赖存储实现。" },
+    { name: "better-auth", message: "浏览器与契约不能依赖服务端认证实现。" },
+  ],
+  patterns: [
+    effectImportRestriction,
+    {
+      group: [
+        "@watchpost/alerts",
+        "@watchpost/artifacts",
+        "@watchpost/config",
+        "@watchpost/config/tooling",
+        "@watchpost/eventstore",
+        "@watchpost/events",
+        "@watchpost/identity",
+        "@watchpost/inbox",
+        "@watchpost/issues",
+        "@watchpost/postgres",
+        "@watchpost/projects",
+        "@watchpost/releases",
+        "@watchpost/*/postgres",
+        "@watchpost/*/postgres/**",
+      ],
+      message: "浏览器与契约只从领域包的无服务端依赖子路径导入词汇。",
+    },
+    {
+      group: ["@watchpost/failure/*"],
+      message: "failure 包没有浏览器安全的子路径。",
+    },
+  ],
+}
 
 export default defineConfig({
   staged: {
@@ -8,6 +47,7 @@ export default defineConfig({
   },
   fmt: {
     semi: false,
+    sortImports: true,
     ignorePatterns: ["apps/console/src/ui/components/ui/**", "apps/console/src/routeTree.gen.ts"],
   },
   lint: {
@@ -74,7 +114,11 @@ export default defineConfig({
       "no-fallthrough": "error",
       "no-self-compare": "error",
       "no-case-declarations": "error",
-      "typescript/consistent-type-imports": "error",
+      "typescript/consistent-type-imports": [
+        "error",
+        { prefer: "type-imports", fixStyle: "inline-type-imports" },
+      ],
+      "no-restricted-imports": ["error", { patterns: [effectImportRestriction] }],
       "typescript/consistent-type-exports": "error",
       "typescript/array-type": "error",
       "typescript/prefer-readonly": "error",
@@ -164,6 +208,23 @@ export default defineConfig({
           "react/button-has-type": "error",
           "react/require-render-return": "error",
           "jsx-a11y/anchor-ambiguous-text": "error",
+          "no-restricted-imports": [
+            "error",
+            {
+              ...browserImportRestrictions,
+              patterns: [
+                ...browserImportRestrictions.patterns,
+                {
+                  group: ["../**"],
+                  message: "跨目录导入使用 #/，UI 内部使用 @/；同目录保留相对路径。",
+                },
+                {
+                  group: ["#/ui/**"],
+                  message: "UI 导入使用 @/，不从 #/ui/ 导入。",
+                },
+              ],
+            },
+          ],
         },
       },
       {
@@ -214,33 +275,7 @@ export default defineConfig({
       {
         files: ["packages/contract/src/**"],
         rules: {
-          "no-restricted-imports": [
-            "error",
-            {
-              paths: [
-                { name: "drizzle-orm", message: "契约不能依赖存储实现。" },
-                { name: "better-auth", message: "契约不能依赖服务端认证实现。" },
-              ],
-              patterns: [
-                {
-                  group: [
-                    "@watchpost/config",
-                    "@watchpost/eventstore",
-                    "@watchpost/events",
-                    "@watchpost/identity",
-                    "@watchpost/issues",
-                    "@watchpost/postgres",
-                    "@watchpost/projects",
-                  ],
-                  message: "契约只从领域包的无服务端依赖子路径导入词汇。",
-                },
-                {
-                  group: ["@watchpost/failure/*"],
-                  message: "failure 包没有浏览器安全的子路径。",
-                },
-              ],
-            },
-          ],
+          "no-restricted-imports": ["error", browserImportRestrictions],
         },
       },
       {
@@ -250,6 +285,7 @@ export default defineConfig({
             "error",
             {
               paths: [{ name: "node:fs", message: "运行时代码使用 FileSystem 服务。" }, "fs"],
+              patterns: [effectImportRestriction],
             },
           ],
         },
@@ -257,7 +293,7 @@ export default defineConfig({
       {
         files: ["packages/config/src/tooling.ts"],
         rules: {
-          "no-restricted-imports": "off",
+          "no-restricted-imports": ["error", { patterns: [effectImportRestriction] }],
         },
       },
       {

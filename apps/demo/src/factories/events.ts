@@ -1,5 +1,5 @@
 import { faker } from "@faker-js/faker"
-import { EventManager } from "worker/event-manager"
+import { IssueIdSchema, ProjectIdSchema } from "@watchpost/contract"
 import {
   EventSchema,
   type Event,
@@ -7,11 +7,11 @@ import {
   type ProjectEvent,
   type RawEvent,
 } from "@watchpost/events/interfaces"
-import { IssueIdSchema, ProjectIdSchema } from "@watchpost/contract"
-
 import { IssueStore } from "@watchpost/issues"
 import { Database } from "@watchpost/postgres"
 import { DateTime, Effect, Option, Schema } from "effect"
+import { EventManager } from "worker/event-manager"
+
 import type { DemoProject } from "../scenario.ts"
 import type { DemoIdentity } from "./identity.ts"
 

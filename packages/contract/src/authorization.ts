@@ -1,7 +1,3 @@
-import type { ProjectId } from "@watchpost/projects/model"
-import type { AuthScope } from "@watchpost/identity/scope"
-import { Context } from "effect"
-import { HttpApiMiddleware, HttpApiSecurity } from "effect/http-api"
 import {
   CorruptError,
   DeniedError,
@@ -10,6 +6,10 @@ import {
   UnauthenticatedError,
   UnavailableError,
 } from "@watchpost/failure"
+import type { AuthScope } from "@watchpost/identity/scope"
+import type { ProjectId } from "@watchpost/projects/model"
+import { Context } from "effect"
+import { HttpApiMiddleware, HttpApiSecurity } from "effect/http-api"
 
 export class CurrentActor extends Context.Service<CurrentActor, string>()(
   "watchpost/api/CurrentActor",

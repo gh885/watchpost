@@ -1,5 +1,6 @@
 import type { Exception } from "@watchpost/events/interfaces"
 import { Option } from "effect"
+
 import { normalizeValue } from "../value.ts"
 import { frameComponents } from "./frames.ts"
 

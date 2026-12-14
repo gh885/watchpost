@@ -1,12 +1,13 @@
-import type { ProjectId } from "@watchpost/projects/model"
 import { toDate, atDatabase, type Queryable } from "@watchpost/postgres"
+import type { ProjectId } from "@watchpost/projects/model"
 import { and, desc, eq, sql } from "drizzle-orm"
 import { DateTime, Effect, Option } from "effect"
+
 import type { ListOptions } from "../issue-store.ts"
 import { parseIssueSearch } from "../search.ts"
+import type { EventTable } from "./event-table.ts"
 import { issueConditions } from "./list-conditions.ts"
 import { DEFAULT_SEARCH_WINDOW_SECONDS, issueStats, listMetrics } from "./list-metrics.ts"
-import type { EventTable } from "./event-table.ts"
 import { decodeIssue, issues } from "./schema.ts"
 
 export const listIssues = Effect.fn("issues.list")(function* (

@@ -1,4 +1,5 @@
 import { Option, Schema } from "effect"
+
 import { readStored, writeStored } from "#/shared/lib/storage.ts"
 
 const RECENT_SEARCH_LIMIT = 10

@@ -1,6 +1,5 @@
 import { IconArrow } from "@sentry/icons/arrow"
 import { IconChevron } from "@sentry/icons/chevron"
-import * as React from "react"
 import {
   columnFilteringFeature,
   columnSizingFeature,
@@ -41,12 +40,26 @@ import {
   type TableState,
 } from "@tanstack/react-table"
 import { cn } from "cn"
+import * as React from "react"
 
-import { Button } from "../ui/button.tsx"
-import { Checkbox } from "../ui/checkbox.tsx"
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "../ui/select.tsx"
-import { Spinner } from "../ui/spinner.tsx"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "../ui/table.tsx"
+import { Button } from "@/components/ui/button.tsx"
+import { Checkbox } from "@/components/ui/checkbox.tsx"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select.tsx"
+import { Spinner } from "@/components/ui/spinner.tsx"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table.tsx"
 
 const DEFAULT_PAGE_SIZE_OPTIONS: readonly number[] = [10, 20, 30, 40, 50]
 

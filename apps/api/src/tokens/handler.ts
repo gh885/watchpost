@@ -1,8 +1,9 @@
 import { type CreateTokenArgs, type RevokeTokenArgs } from "@watchpost/contract"
-import { UserTokenStore } from "@watchpost/identity"
 import { DeniedError } from "@watchpost/failure"
+import { UserTokenStore } from "@watchpost/identity"
 import { ProjectStore } from "@watchpost/projects"
 import { Effect, Option } from "effect"
+
 import { teamAccess } from "../auth/access.ts"
 import { requireSessionOnly } from "../auth/session.ts"
 

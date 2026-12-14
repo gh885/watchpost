@@ -4,9 +4,9 @@ import type {
   NotFoundError,
   UnavailableError,
 } from "@watchpost/failure"
-
 import { type ProjectId, ProjectIdSchema } from "@watchpost/projects/model"
 import { Context, type Effect, type Option, Schema } from "effect"
+
 import { AuthScopeSchema, type AuthScope } from "./scope.ts"
 
 export const UserTokenSchema = Schema.Struct({

@@ -1,7 +1,9 @@
 import { useTranslation } from "react-i18next"
-import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/index.ts"
-import { numberFormat } from "#/shared/lib/intl.ts"
+
 import { ProjectIcon } from "#/domains/issues/ProjectIcon.tsx"
+import { numberFormat } from "#/shared/lib/intl.ts"
+import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/index.ts"
+
 import type { ProjectUsageRow } from "./series.ts"
 
 export function UsageProjectsTable({

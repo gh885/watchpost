@@ -1,9 +1,11 @@
 import { IconCheckmark } from "@sentry/icons/checkmark"
 import { IconChevron } from "@sentry/icons/chevron"
 import { IconSearch } from "@sentry/icons/search"
+import { Option } from "effect"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
-import { Option } from "effect"
+
+import type { ProjectListItem } from "#/shared/api/client.ts"
 import {
   Button,
   DropdownMenu,
@@ -15,7 +17,7 @@ import {
   InputGroupAddon,
   InputGroupInput,
 } from "@/index.ts"
-import type { ProjectListItem } from "#/shared/api/client.ts"
+
 import { IssueFilterHeading } from "./IssueFilterHeading.tsx"
 import { ProjectIcon } from "./ProjectIcon.tsx"
 

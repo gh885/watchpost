@@ -1,6 +1,8 @@
 import { useTranslation } from "react-i18next"
-import { Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/index.ts"
+
 import type { ProjectListItem } from "#/shared/api/client.ts"
+import { Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/index.ts"
+
 import type { EventsSearch, EventsSearchPatch } from "./search.ts"
 
 export function EventsToolbar({

@@ -1,10 +1,16 @@
 import { IconChevron } from "@sentry/icons/chevron"
 import { createFileRoute } from "@tanstack/react-router"
+import { TeamIdSchema } from "@watchpost/contract"
 import { Option, Schema } from "effect"
 import { useTranslation } from "react-i18next"
 
-import { TeamIdSchema } from "@watchpost/contract"
-
+import { useActiveOrganization, useOrganizationTeams } from "#/domains/organizations/queries.ts"
+import { useUpdateProject } from "#/domains/projects/admin.ts"
+import { useProjects } from "#/domains/projects/queries.ts"
+import { SettingsPage } from "#/domains/settings/SettingsCard.tsx"
+import { PageHeader } from "#/layout/PageHeader.tsx"
+import { pageTitle } from "#/shared/lib/route.ts"
+import { QueryState } from "#/shared/query/QueryState.tsx"
 import {
   Button,
   DropdownMenu,
@@ -13,14 +19,6 @@ import {
   DropdownMenuTrigger,
   toast,
 } from "@/index.ts"
-
-import { PageHeader } from "#/layout/PageHeader.tsx"
-import { QueryState } from "#/shared/query/QueryState.tsx"
-import { pageTitle } from "#/shared/lib/route.ts"
-import { useActiveOrganization, useOrganizationTeams } from "#/domains/organizations/queries.ts"
-import { useUpdateProject } from "#/domains/projects/admin.ts"
-import { useProjects } from "#/domains/projects/queries.ts"
-import { SettingsPage } from "#/domains/settings/SettingsCard.tsx"
 
 export const Route = createFileRoute("/settings/projects/$projectId/teams")({
   head: ({ match }) => ({

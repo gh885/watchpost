@@ -1,4 +1,5 @@
 import { Schema } from "effect"
+
 import { TimestampSchema } from "./vocabulary.ts"
 
 export const eventFilterFields = {

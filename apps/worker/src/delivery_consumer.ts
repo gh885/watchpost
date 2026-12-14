@@ -1,6 +1,6 @@
 import { NotificationOutbox, NotificationPayloadSchema, type Delivery } from "@watchpost/alerts"
-import { HttpClient, HttpClientRequest } from "effect/http"
 import { Cause, Duration, Effect, Layer, Metric, Option, Schedule, Schema } from "effect"
+import { HttpClient, HttpClientRequest } from "effect/http"
 
 const LEASE_SECONDS = 60
 

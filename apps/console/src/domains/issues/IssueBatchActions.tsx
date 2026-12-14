@@ -2,6 +2,8 @@ import { IconChevron } from "@sentry/icons/chevron"
 import { IconCopy } from "@sentry/icons/copy"
 import { IconEllipsis } from "@sentry/icons/ellipsis"
 import { useTranslation } from "react-i18next"
+
+import type { IssuePriority, IssueStatus } from "#/shared/api/client.ts"
 import {
   Button,
   ButtonGroup,
@@ -14,7 +16,7 @@ import {
   TooltipTrigger,
   toast,
 } from "@/index.ts"
-import type { IssuePriority, IssueStatus } from "#/shared/api/client.ts"
+
 import { PriorityMenu } from "./PriorityMenu.tsx"
 
 export function IssueBatchActions({

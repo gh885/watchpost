@@ -1,9 +1,10 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query"
 import { Option } from "effect"
 import { useTranslation } from "react-i18next"
-import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/index.ts"
+
 import { eventQueryOptions, eventsQueryOptions } from "#/domains/events/queries.ts"
 import type { Issue } from "#/shared/api/client.ts"
+import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/index.ts"
 
 function StackPreview({
   issue,

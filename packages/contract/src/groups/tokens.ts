@@ -1,8 +1,3 @@
-import { AuthScopeSchema } from "@watchpost/identity/scope"
-import { IssuedUserTokenSchema, UserTokenSchema } from "@watchpost/identity/user-token"
-import { ProjectIdSchema } from "@watchpost/projects/model"
-import { Schema } from "effect"
-import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 import {
   CorruptError,
   DeniedError,
@@ -11,6 +6,11 @@ import {
   UnauthenticatedError,
   UnavailableError,
 } from "@watchpost/failure"
+import { AuthScopeSchema } from "@watchpost/identity/scope"
+import { IssuedUserTokenSchema, UserTokenSchema } from "@watchpost/identity/user-token"
+import { ProjectIdSchema } from "@watchpost/projects/model"
+import { Schema } from "effect"
+import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 
 const errors = [
   UnauthenticatedError,

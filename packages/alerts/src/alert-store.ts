@@ -1,9 +1,10 @@
 import type { EventIdSchema } from "@watchpost/events/interfaces"
 import type { CorruptError, UnavailableError } from "@watchpost/failure"
+import type { IssueId } from "@watchpost/issues/model"
 import type { Db } from "@watchpost/postgres"
 import { ProjectIdSchema, type ProjectId } from "@watchpost/projects/model"
-import type { IssueId } from "@watchpost/issues/model"
 import { Context, Schema, type Effect, type Option } from "effect"
+
 import {
   AlertActionSchema,
   AlertConditionSchema,

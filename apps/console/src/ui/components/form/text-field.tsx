@@ -1,6 +1,7 @@
+import { Input } from "@/components/ui/input.tsx"
+
 import { useFieldContext } from "./contexts.ts"
 import { FieldShell } from "./field-parts.tsx"
-import { Input } from "../ui/input.tsx"
 
 export function TextField({
   label,

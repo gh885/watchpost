@@ -1,5 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Effect, Exit, Schema } from "effect"
+
 import { CursorSchema } from "../src/pagination.ts"
 
 describe("CursorSchema", () => {

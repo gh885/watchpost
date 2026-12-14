@@ -1,5 +1,6 @@
 import type { Event, EventType } from "@watchpost/events/interfaces"
 import { Option } from "effect"
+
 import { errorHandler } from "./error.ts"
 import { unlabeledDescriptor } from "./generic.ts"
 import type { Descriptor, EventTypeHandler } from "./handler.ts"

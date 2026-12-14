@@ -1,5 +1,6 @@
 import { Option, Schema } from "effect"
 import { useSyncExternalStore } from "react"
+
 import { readStored, writeStored } from "#/shared/lib/storage.ts"
 
 const READ_EVENT = "watchpost:issue-read"

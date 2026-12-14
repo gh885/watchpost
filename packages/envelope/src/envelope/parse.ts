@@ -1,8 +1,9 @@
 import { Option, Result } from "effect"
+
+import { decodeUtf8, parseJsonObject } from "../json.ts"
 import type { Envelope, EnvelopeItem } from "./envelope.ts"
 import type { ParseErrorCode, ParseFailure } from "./failure.ts"
 import { decodeEnvelopeHeader, decodeItemHeader } from "./header.ts"
-import { decodeUtf8, parseJsonObject } from "../json.ts"
 
 const NEWLINE = 0x0a
 

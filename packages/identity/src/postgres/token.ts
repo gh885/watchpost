@@ -3,6 +3,7 @@ import { Db, epochMillis, atDecode, atDatabase } from "@watchpost/postgres"
 import { eq, sql } from "drizzle-orm"
 import { Clock, Effect, Layer, Option, Schema } from "effect"
 import { Digest } from "effect/crypto"
+
 import { AuthScopeSchema } from "../scope.ts"
 import { TokenAccessSchema, TokenStore } from "../token.ts"
 import { authTokenProjects, authTokens } from "./schema.ts"

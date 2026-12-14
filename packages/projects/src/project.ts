@@ -5,6 +5,8 @@ import type {
   NotFoundError,
   UnavailableError,
 } from "@watchpost/failure"
+import type { Db } from "@watchpost/postgres"
+import { Context, type Effect, type Option, Schema } from "effect"
 
 import {
   OrganizationIdSchema,
@@ -17,8 +19,6 @@ import {
   type TeamId,
   TeamIdSchema,
 } from "./model.ts"
-import { Context, type Effect, type Option, Schema } from "effect"
-import type { Db } from "@watchpost/postgres"
 
 export const ProjectConfigSchema = Schema.Struct({
   revision: Schema.Int.check(Schema.isGreaterThan(0)),

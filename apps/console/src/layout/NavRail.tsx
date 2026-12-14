@@ -1,16 +1,19 @@
 import { IconArrow } from "@sentry/icons/arrow"
-import { IconEllipsis } from "@sentry/icons/ellipsis"
 import { IconBroadcast } from "@sentry/icons/broadcast"
-import { IconLightning } from "@sentry/icons/lightning"
-import { IconSearch } from "@sentry/icons/search"
 import { IconCircleDashed } from "@sentry/icons/circleDashed"
+import { IconEllipsis } from "@sentry/icons/ellipsis"
+import { IconLightning } from "@sentry/icons/lightning"
 import { IconMenu } from "@sentry/icons/menu"
 import { IconQuestion } from "@sentry/icons/question"
+import { IconSearch } from "@sentry/icons/search"
 import { IconSettings } from "@sentry/icons/settings"
-import { Link, useNavigate, useRouterState } from "@tanstack/react-router"
 import { useQueryClient } from "@tanstack/react-query"
+import { Link, useNavigate, useRouterState } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 
+import { authClient } from "#/auth/client.ts"
+import { useOrganizations } from "#/domains/organizations/queries.ts"
+import { useProjects } from "#/domains/projects/queries.ts"
 import {
   Button,
   DropdownMenu,
@@ -25,9 +28,6 @@ import {
   useTheme,
 } from "@/index.ts"
 
-import { authClient } from "#/auth/client.ts"
-import { useOrganizations } from "#/domains/organizations/queries.ts"
-import { useProjects } from "#/domains/projects/queries.ts"
 import { LocaleSwitcher } from "./LocaleSwitcher.tsx"
 import {
   resolveSection,

@@ -1,11 +1,25 @@
 import { IconDelete } from "@sentry/icons/delete"
 import { createFileRoute, Link } from "@tanstack/react-router"
-import { useState } from "react"
-import type { TFunction } from "i18next"
-import { useTranslation } from "react-i18next"
 import type { AlertRuleView, CreateAlertRuleArgs } from "@watchpost/contract"
 import { Option } from "effect"
+import type { TFunction } from "i18next"
+import { useState } from "react"
+import { useTranslation } from "react-i18next"
 
+import { AlertDeliveriesCard } from "#/domains/alerts/AlertDeliveriesCard.tsx"
+import {
+  useAlertHits,
+  useAlertRules,
+  useCreateAlertRule,
+  useDeleteAlertRule,
+  useUpdateAlertRule,
+} from "#/domains/alerts/queries.ts"
+import { useProjects } from "#/domains/projects/queries.ts"
+import { SettingsCard, SettingsPage } from "#/domains/settings/SettingsCard.tsx"
+import { PageHeader } from "#/layout/PageHeader.tsx"
+import { pageTitle } from "#/shared/lib/route.ts"
+import { formatTime } from "#/shared/lib/time.ts"
+import { QueryState } from "#/shared/query/QueryState.tsx"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -34,21 +48,6 @@ import {
   Switch,
   toast,
 } from "@/index.ts"
-
-import { PageHeader } from "#/layout/PageHeader.tsx"
-import { QueryState } from "#/shared/query/QueryState.tsx"
-import { formatTime } from "#/shared/lib/time.ts"
-import { pageTitle } from "#/shared/lib/route.ts"
-import { AlertDeliveriesCard } from "#/domains/alerts/AlertDeliveriesCard.tsx"
-import {
-  useAlertHits,
-  useAlertRules,
-  useCreateAlertRule,
-  useDeleteAlertRule,
-  useUpdateAlertRule,
-} from "#/domains/alerts/queries.ts"
-import { useProjects } from "#/domains/projects/queries.ts"
-import { SettingsCard, SettingsPage } from "#/domains/settings/SettingsCard.tsx"
 
 export const Route = createFileRoute("/settings/projects/$projectId/alerts")({
   head: ({ match }) => ({

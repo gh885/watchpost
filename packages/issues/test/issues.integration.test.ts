@@ -8,6 +8,7 @@ import { eq, sql } from "drizzle-orm"
 import { integer, jsonb, snakeCase, text, timestamp, uuid } from "drizzle-orm/pg-core"
 import { DateTime, Effect, Exit, Layer, Option, Schema } from "effect"
 import { TestClock } from "effect/testing"
+
 import { ActionLog, COMMIT_WINDOW_SECONDS, type RecordedAction } from "../src/action-log.ts"
 import {
   IssueStore,

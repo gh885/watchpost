@@ -1,5 +1,4 @@
 import type { CorruptError, UnavailableError } from "@watchpost/failure"
-
 import { Context, type Effect, Layer } from "effect"
 
 export type PasswordResetInput = {

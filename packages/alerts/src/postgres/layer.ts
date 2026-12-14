@@ -1,4 +1,6 @@
+import { EventIdSchema } from "@watchpost/events/interfaces"
 import { CorruptError, UnavailableError } from "@watchpost/failure"
+import { IssueIdSchema } from "@watchpost/issues/model"
 import {
   Db,
   epochOf,
@@ -8,12 +10,11 @@ import {
   atDatabase,
   type Queryable,
 } from "@watchpost/postgres"
-import { EventIdSchema } from "@watchpost/events/interfaces"
-import { IssueIdSchema } from "@watchpost/issues/model"
 import { ProjectIdSchema } from "@watchpost/projects/model"
 import { and, count, desc, eq, sql } from "drizzle-orm"
 import { createSelectSchema } from "drizzle-orm/effect-schema"
 import { Effect, Layer, Option, Schema, SchemaGetter } from "effect"
+
 import {
   AlertRuleSchema,
   AlertStore,

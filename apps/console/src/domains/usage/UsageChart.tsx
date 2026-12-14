@@ -1,7 +1,9 @@
 import { useTranslation } from "react-i18next"
 import { Bar, BarChart, CartesianGrid, XAxis, YAxis } from "recharts"
-import { ChartContainer, ChartTooltip } from "@/components/ui/chart.tsx"
+
 import { dateFormat, numberFormat } from "#/shared/lib/intl.ts"
+import { ChartContainer, ChartTooltip } from "@/components/ui/chart.tsx"
+
 import {
   accumulateAll,
   collectSeries,

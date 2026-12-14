@@ -1,9 +1,9 @@
 import { type Event, EventIdSchema, type RawEvent } from "@watchpost/events/interfaces"
-
 import { DateTime, Effect, Option, Schema } from "effect"
 import { SecureRandom } from "effect/crypto"
-import { decodePayload, PayloadErrorSchema } from "./payload.ts"
+
 import type { Envelope } from "../envelope/envelope.ts"
+import { decodePayload, PayloadErrorSchema } from "./payload.ts"
 
 const EVENT_ITEM_TYPE = "event"
 

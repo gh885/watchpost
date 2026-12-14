@@ -1,5 +1,6 @@
 import type { Contexts } from "@watchpost/events/interfaces"
 import { Option } from "effect"
+
 import { clean } from "../text.ts"
 
 const MAX_FIELD_LENGTH = 200

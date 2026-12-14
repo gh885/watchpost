@@ -1,6 +1,10 @@
 import type { EventId, EventTypeSchema, LevelSchema, Location } from "@watchpost/events/interfaces"
 import { type CorruptError, type NotFoundError, type UnavailableError } from "@watchpost/failure"
+import type { Db } from "@watchpost/postgres"
+import { type ProjectId } from "@watchpost/projects/model"
 import { type Cursor, type Page } from "@watchpost/wire"
+import { Context, type Effect, type Option } from "effect"
+
 import {
   type Issue,
   type IssueId,
@@ -14,10 +18,6 @@ import {
   type SavedIssueViewInput,
   type StatusActivity,
 } from "./model.ts"
-import { type ProjectId } from "@watchpost/projects/model"
-
-import type { Db } from "@watchpost/postgres"
-import { Context, type Effect, type Option } from "effect"
 
 export type IssueError = CorruptError | NotFoundError | UnavailableError
 

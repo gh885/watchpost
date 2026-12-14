@@ -1,4 +1,5 @@
 import { Schema } from "effect"
+
 import { CursorSchema } from "./vocabulary.ts"
 
 export const PAGE_LIMIT_MAX = 200

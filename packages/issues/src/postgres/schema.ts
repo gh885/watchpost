@@ -5,7 +5,6 @@ import {
   LocationSchema,
   type Location,
 } from "@watchpost/events/interfaces"
-
 import { epochSeconds, atDecode } from "@watchpost/postgres"
 import { sql } from "drizzle-orm"
 import {
@@ -13,7 +12,6 @@ import {
   createSelectSchema,
   createUpdateSchema,
 } from "drizzle-orm/effect-schema"
-import { type Effect, Schema, SchemaGetter } from "effect"
 import {
   check,
   index,
@@ -26,6 +24,9 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core"
+import { type Effect, Schema, SchemaGetter } from "effect"
+
+import type { IssueError } from "../issue-store.ts"
 import {
   type Issue,
   IssuePrioritySchema,
@@ -44,7 +45,6 @@ import {
   SavedIssueViewSchema,
   StatusActivitySchema,
 } from "../model.ts"
-import type { IssueError } from "../issue-store.ts"
 
 export const issues = snakeCase.table(
   "issues",

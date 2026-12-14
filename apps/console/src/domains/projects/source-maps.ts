@@ -5,8 +5,9 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query"
-import { Option, Schema } from "effect"
 import { type Cursor, ProjectIdSchema } from "@watchpost/contract"
+import { Option, Schema } from "effect"
+
 import { request } from "#/shared/api/client.ts"
 
 const decodeProjectId = Schema.decodeUnknownSync(ProjectIdSchema)

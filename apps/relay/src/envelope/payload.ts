@@ -1,12 +1,11 @@
 import { InvalidPayload, PayloadTooLarge } from "@watchpost/contract"
-import type { InvalidError } from "@watchpost/failure"
-
 import {
   decodeEvent,
   type DecodedEvent,
   type Envelope,
   type PayloadErrorCode,
 } from "@watchpost/envelope"
+import type { InvalidError } from "@watchpost/failure"
 import { Effect, Option } from "effect"
 import type { SecureRandom } from "effect/crypto"
 

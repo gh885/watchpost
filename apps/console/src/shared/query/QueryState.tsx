@@ -1,4 +1,5 @@
 import { useTranslation } from "react-i18next"
+
 import { Button, Empty, EmptyDescription, EmptyHeader, EmptyTitle, Skeleton } from "@/index.ts"
 
 export function QueryState({

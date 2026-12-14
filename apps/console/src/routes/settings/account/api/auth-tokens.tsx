@@ -1,11 +1,20 @@
+import { IconCopy } from "@sentry/icons/copy"
 import { createFileRoute } from "@tanstack/react-router"
-import { useState } from "react"
-import type { TFunction } from "i18next"
-import { useTranslation } from "react-i18next"
 import { ProjectIdSchema } from "@watchpost/contract"
-import type { AuthScope } from "@watchpost/identity"
+import type { AuthScope } from "@watchpost/identity/scope"
 import { Schema } from "effect"
+import type { TFunction } from "i18next"
+import { useState } from "react"
+import { useTranslation } from "react-i18next"
 
+import { authClient } from "#/auth/client.ts"
+import { useCreateToken, useRevokeToken, useTokens } from "#/domains/account/tokens.ts"
+import { useProjects } from "#/domains/projects/queries.ts"
+import { SettingsPage, SettingsToolbar } from "#/domains/settings/SettingsCard.tsx"
+import { PageHeader } from "#/layout/PageHeader.tsx"
+import { pageTitle } from "#/shared/lib/route.ts"
+import { formatTime } from "#/shared/lib/time.ts"
+import { QueryState } from "#/shared/query/QueryState.tsx"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -37,16 +46,6 @@ import {
   SelectValue,
   toast,
 } from "@/index.ts"
-import { IconCopy } from "@sentry/icons/copy"
-
-import { PageHeader } from "#/layout/PageHeader.tsx"
-import { QueryState } from "#/shared/query/QueryState.tsx"
-import { formatTime } from "#/shared/lib/time.ts"
-import { pageTitle } from "#/shared/lib/route.ts"
-import { authClient } from "#/auth/client.ts"
-import { useProjects } from "#/domains/projects/queries.ts"
-import { useCreateToken, useRevokeToken, useTokens } from "#/domains/account/tokens.ts"
-import { SettingsPage, SettingsToolbar } from "#/domains/settings/SettingsCard.tsx"
 
 export const Route = createFileRoute("/settings/account/api/auth-tokens")({
   head: ({ match }) => ({

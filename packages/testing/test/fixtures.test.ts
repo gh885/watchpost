@@ -1,5 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
+
 import { readFixtureBytes, readFixtureText } from "../src/fixtures.ts"
 
 describe("fixtures 读取", () => {

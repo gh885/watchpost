@@ -2,15 +2,16 @@ import { useQueryClient } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 import { useDeferredValue, useState } from "react"
 import { useTranslation } from "react-i18next"
-import { Button } from "@/index.ts"
-import { PageHeader } from "#/layout/PageHeader.tsx"
-import { QueryState } from "#/shared/query/QueryState.tsx"
-import { useProjects } from "#/domains/projects/queries.ts"
+
 import { EventsList } from "#/domains/events/EventsList.tsx"
 import { EventsToolbar } from "#/domains/events/EventsToolbar.tsx"
 import { parseEventsSearch } from "#/domains/events/search.ts"
+import { useProjects } from "#/domains/projects/queries.ts"
+import { PageHeader } from "#/layout/PageHeader.tsx"
 import { pageTitle } from "#/shared/lib/route.ts"
 import { resolveRangeWindow } from "#/shared/lib/time.ts"
+import { QueryState } from "#/shared/query/QueryState.tsx"
+import { Button } from "@/index.ts"
 
 export const Route = createFileRoute("/events/")({
   validateSearch: parseEventsSearch,

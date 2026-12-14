@@ -1,5 +1,6 @@
 import type { Event, ExceptionValue, Frame, Location } from "@watchpost/events/interfaces"
 import { Option } from "effect"
+
 import type { Descriptor, EventTypeHandler } from "./handler.ts"
 import { formatTitle } from "./title.ts"
 

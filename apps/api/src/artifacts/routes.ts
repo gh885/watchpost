@@ -9,8 +9,8 @@ import {
 } from "@watchpost/artifacts"
 import { DeniedError, InvalidError } from "@watchpost/failure"
 import { type OrganizationId, ProjectStore, type ProjectId } from "@watchpost/projects"
-import { Digest } from "effect/crypto"
 import { Effect, Layer, Option, Schema } from "effect"
+import { Digest } from "effect/crypto"
 import {
   HttpRouter,
   HttpServerRequest,

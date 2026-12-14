@@ -21,6 +21,7 @@ import { withTestPostgresLayer } from "@watchpost/testing/postgres"
 import { and, eq, sql } from "drizzle-orm"
 import { Duration, Effect, Layer, Option, Schema } from "effect"
 import { Digest, SecureRandom } from "effect/crypto"
+
 import { consumer } from "../src/consumer.ts"
 import { EventManager, type SaveResult } from "../src/event_manager.ts"
 

@@ -1,8 +1,6 @@
 import { epochSeconds } from "@watchpost/postgres"
-import { Schema } from "effect"
-import { createInsertSchema, createSelectSchema } from "drizzle-orm/effect-schema"
 import { sql } from "drizzle-orm"
-import { EventPayloadSchema } from "../event-payload.ts"
+import { createInsertSchema, createSelectSchema } from "drizzle-orm/effect-schema"
 import {
   check,
   index,
@@ -14,6 +12,9 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core"
+import { Schema } from "effect"
+
+import { EventPayloadSchema } from "../event-payload.ts"
 
 const INBOX_STATE_VALUES = ["pending", "processing", "completed", "failed"] as const
 

@@ -1,6 +1,7 @@
 import type { CorruptError, Failure, UnavailableError } from "@watchpost/failure"
 import type { Db } from "@watchpost/postgres"
 import { Context, type Effect, type Option } from "effect"
+
 import type { EventPayload } from "./event-payload.ts"
 
 export type IngestError = CorruptError | UnavailableError

@@ -12,6 +12,7 @@ import {
   type IssueViewStatus,
 } from "@watchpost/contract"
 import { Option, Schema } from "effect"
+
 import { parseProjectId } from "#/domains/projects/search.ts"
 
 const ISSUE_FEED_VIEWS = [

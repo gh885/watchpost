@@ -1,4 +1,6 @@
 import { createServer } from "node:http"
+
+import { NodeHttpServer } from "@effect/platform-node"
 import { outbox as alertOutbox } from "@watchpost/alerts"
 import { postgres as alerts } from "@watchpost/alerts/postgres"
 import { postgres as artifacts } from "@watchpost/artifacts/postgres"
@@ -12,23 +14,23 @@ import {
   tokenStore,
   userTokenStore,
 } from "@watchpost/identity"
-import { postgres as issueStorePostgres } from "@watchpost/issues"
 import { postgres as outcomes } from "@watchpost/inbox/postgres/outcomes"
+import { postgres as issueStorePostgres } from "@watchpost/issues"
 import { live as postgres } from "@watchpost/postgres"
 import { postgres as projects } from "@watchpost/projects/postgres"
-import { postgres as releases } from "@watchpost/releases/postgres"
 import { keys as projectKeysStore } from "@watchpost/projects/postgres/keys"
-import { NodeHttpServer } from "@effect/platform-node"
+import { postgres as releases } from "@watchpost/releases/postgres"
 import { Effect, Layer, Option } from "effect"
 import { Digest, SecureRandom } from "effect/crypto"
 import { FetchHttpClient, HttpMiddleware, HttpRouter } from "effect/http"
 import { OtlpSerialization, OtlpTracer } from "effect/observability"
+
 import { apiRoutes } from "./api.ts"
+import { artifactRoutes } from "./artifacts/routes.ts"
 import { authorization } from "./auth/authorization.ts"
 import { authRoutes } from "./auth/routes.ts"
 import type { apiConfig } from "./config/env.ts"
 import { authProviders, eventRetention } from "./config/handler.ts"
-import { artifactRoutes } from "./artifacts/routes.ts"
 import { pageSize } from "./http/pagination.ts"
 import { reporting } from "./http/reporting.ts"
 
