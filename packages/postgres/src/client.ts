@@ -24,7 +24,10 @@ const snakeCase = (name: string) => name.replace(/[A-Z]/gu, (char) => `_${char.t
 const camelCase = (name: string) =>
   name.replace(/_([a-z])/gu, (_, char: string) => char.toUpperCase())
 
-export const live = (options: { readonly url: Redacted.Redacted }) =>
+export const live = (options: {
+  readonly url: Redacted.Redacted
+  readonly maxConnections?: number
+}) =>
   Layer.effectContext(
     Effect.gen(function* () {
       const connection = yield* PostgresDrizzle.makeWithDefaults().pipe(Effect.orDie)
@@ -47,6 +50,7 @@ export const live = (options: { readonly url: Redacted.Redacted }) =>
       Layer.orDie(
         DrizzlePostgresClient.layer({
           url: options.url,
+          maxConnections: options.maxConnections,
           transformQueryNames: snakeCase,
           transformResultNames: camelCase,
         }),
