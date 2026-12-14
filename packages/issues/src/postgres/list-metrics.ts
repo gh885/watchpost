@@ -1,8 +1,9 @@
-import type { IssueTrendRange } from "../model.ts"
-import type { ProjectId } from "@watchpost/projects/model"
 import { toDate, atDatabase, type Queryable } from "@watchpost/postgres"
+import type { ProjectId } from "@watchpost/projects/model"
 import { and, count, countDistinct, eq, exists, gte, inArray, lt, sql, type SQL } from "drizzle-orm"
 import { Effect, Option } from "effect"
+
+import type { IssueTrendRange } from "../model.ts"
 import type { EventTable } from "./event-table.ts"
 import { issues } from "./schema.ts"
 

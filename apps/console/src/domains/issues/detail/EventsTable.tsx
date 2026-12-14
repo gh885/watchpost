@@ -1,15 +1,15 @@
 import { IconArrow } from "@sentry/icons/arrow"
 import { IconChevron } from "@sentry/icons/chevron"
 import { useInfiniteQuery } from "@tanstack/react-query"
+import type { IssueId } from "@watchpost/contract"
 import { Option } from "effect"
 import { useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import { Button } from "@/index.ts"
 import { eventsQueryOptions, type EventFilters } from "#/domains/events/queries.ts"
-import type { IssueId } from "@watchpost/contract"
 import type { EventSummary } from "#/shared/api/client.ts"
 import { formatUtcTime } from "#/shared/lib/time.ts"
+import { Button } from "@/index.ts"
 
 const PAGE_SIZE = 50
 

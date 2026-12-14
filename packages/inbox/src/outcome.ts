@@ -1,29 +1,12 @@
 import type { CorruptError, UnavailableError } from "@watchpost/failure"
-import type { UsageBucket, UsageGroupBy } from "@watchpost/wire"
-
 import type { Db } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects/model"
-import { Context, Schema, type Effect, type Option } from "effect"
+import type { UsageBucket, UsageGroupBy } from "@watchpost/wire"
+import { Context, type Effect, type Option } from "effect"
+
+import type { DataCategory, Outcome } from "./model.ts"
+
 export type OutcomeError = CorruptError | UnavailableError
-
-export const OUTCOME_VALUES = [
-  "accepted",
-  "filtered",
-  "rate_limited",
-  "invalid",
-  "abuse",
-  "client_discard",
-] as const
-
-export const OutcomeSchema = Schema.Literals(OUTCOME_VALUES)
-
-export type Outcome = typeof OutcomeSchema.Type
-
-export const DATA_CATEGORY_VALUES = ["error", "transaction", "attachment", "default"] as const
-
-export const DataCategorySchema = Schema.Literals(DATA_CATEGORY_VALUES)
-
-export type DataCategory = typeof DataCategorySchema.Type
 
 export type OutcomeRecord = {
   readonly eventId: Option.Option<string>

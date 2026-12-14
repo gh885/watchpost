@@ -1,8 +1,22 @@
+import { IconCopy } from "@sentry/icons/copy"
+import { IconDelete } from "@sentry/icons/delete"
 import { createFileRoute } from "@tanstack/react-router"
-import { useState } from "react"
 import { Option } from "effect"
+import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
+import {
+  useCreateProjectKey,
+  useDeleteProjectKey,
+  useProjectKeys,
+  useUpdateProjectKey,
+} from "#/domains/projects/admin.ts"
+import { useProjects } from "#/domains/projects/queries.ts"
+import { SettingsPage, SettingsToolbar } from "#/domains/settings/SettingsCard.tsx"
+import { PageHeader } from "#/layout/PageHeader.tsx"
+import { pageTitle } from "#/shared/lib/route.ts"
+import { formatTime } from "#/shared/lib/time.ts"
+import { QueryState } from "#/shared/query/QueryState.tsx"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -29,21 +43,6 @@ import {
   Switch,
   toast,
 } from "@/index.ts"
-import { IconCopy } from "@sentry/icons/copy"
-import { IconDelete } from "@sentry/icons/delete"
-
-import { PageHeader } from "#/layout/PageHeader.tsx"
-import { QueryState } from "#/shared/query/QueryState.tsx"
-import { formatTime } from "#/shared/lib/time.ts"
-import { pageTitle } from "#/shared/lib/route.ts"
-import {
-  useCreateProjectKey,
-  useDeleteProjectKey,
-  useProjectKeys,
-  useUpdateProjectKey,
-} from "#/domains/projects/admin.ts"
-import { useProjects } from "#/domains/projects/queries.ts"
-import { SettingsPage, SettingsToolbar } from "#/domains/settings/SettingsCard.tsx"
 
 export const Route = createFileRoute("/settings/projects/$projectId/keys")({
   head: ({ match }) => ({

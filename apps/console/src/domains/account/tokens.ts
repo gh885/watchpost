@@ -1,6 +1,7 @@
 import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
 import { type CreateTokenArgs, ProjectIdSchema } from "@watchpost/contract"
 import { Schema } from "effect"
+
 import { request } from "#/shared/api/client.ts"
 
 const decodeProjectId = Schema.decodeUnknownSync(ProjectIdSchema)

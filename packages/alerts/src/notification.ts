@@ -1,8 +1,9 @@
 import { EventIdSchema } from "@watchpost/events/interfaces"
+import type { IssueId } from "@watchpost/issues/model"
 import type { Db } from "@watchpost/postgres"
 import { ProjectIdSchema, type ProjectId } from "@watchpost/projects/model"
-import type { IssueId } from "@watchpost/issues/model"
 import { Context, Schema, type Effect, type Option } from "effect"
+
 import type { AlertError, AlertStoreError } from "./alert-store.ts"
 import {
   AlertConditionSchema,

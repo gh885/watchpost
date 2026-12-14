@@ -1,5 +1,6 @@
 import type { Contexts, Event, ProjectEvent, RawEvent } from "@watchpost/events/interfaces"
 import { Option, Predicate } from "effect"
+
 import {
   normalizeContexts,
   normalizeEnvironment,

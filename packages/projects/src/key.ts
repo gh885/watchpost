@@ -4,8 +4,8 @@ import type {
   NotFoundError,
   UnavailableError,
 } from "@watchpost/failure"
-
 import { Context, type Effect, type Option, Schema } from "effect"
+
 import { type ProjectId, ProjectIdSchema } from "./model.ts"
 
 export const PublicKeySchema = Schema.String.check(

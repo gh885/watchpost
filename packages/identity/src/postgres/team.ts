@@ -2,6 +2,7 @@ import { Db, atDecode, atDatabase } from "@watchpost/postgres"
 import { type OrganizationId, type TeamId, TeamIdSchema } from "@watchpost/projects/model"
 import { eq } from "drizzle-orm"
 import { Effect, Schema } from "effect"
+
 import type { MembershipError } from "../membership.ts"
 import { teams } from "./schema.ts"
 

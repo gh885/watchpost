@@ -2,6 +2,7 @@ import type { UnavailableError } from "@watchpost/failure"
 import { DrizzlePostgresClient } from "drizzle-orm/postgres/client/effect/node"
 import * as PostgresDrizzle from "drizzle-orm/postgres/effect"
 import { Context, Effect, Layer, type Redacted } from "effect"
+
 import { atDatabase, type DatabaseFault, isDatabaseFault } from "./failure.ts"
 
 export type Connection = Effect.Success<ReturnType<typeof PostgresDrizzle.makeWithDefaults>>

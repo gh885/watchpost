@@ -13,6 +13,7 @@ import {
   ReleaseStore,
 } from "@watchpost/releases"
 import { Effect, Option } from "effect"
+
 import { requireScope } from "../auth/scopes.ts"
 
 const summary = (release: StoredRelease): ReleaseSummary => ({

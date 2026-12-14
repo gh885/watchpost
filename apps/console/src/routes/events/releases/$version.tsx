@@ -1,19 +1,20 @@
-import { createFileRoute, Link } from "@tanstack/react-router"
 import { IconChevron } from "@sentry/icons/chevron"
 import { IconCommit } from "@sentry/icons/commit"
 import { IconInfo } from "@sentry/icons/info"
+import { createFileRoute, Link } from "@tanstack/react-router"
 import { Option } from "effect"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
-import { Badge, Button, buttonVariants, Skeleton, Tabs, TabsList, TabsTrigger } from "@/index.ts"
-import { PageHeader } from "#/layout/PageHeader.tsx"
+
 import { useProjects } from "#/domains/projects/queries.ts"
-import { useRelease, useReleaseIssues } from "#/domains/releases/queries.ts"
 import { relativeTime, semver, shortDate } from "#/domains/releases/format.ts"
-import { pageTitle } from "#/shared/lib/route.ts"
-import { numberFormat } from "#/shared/lib/intl.ts"
-import { QueryState } from "#/shared/query/QueryState.tsx"
+import { useRelease, useReleaseIssues } from "#/domains/releases/queries.ts"
+import { PageHeader } from "#/layout/PageHeader.tsx"
 import type { IssueStatus } from "#/shared/api/client.ts"
+import { numberFormat } from "#/shared/lib/intl.ts"
+import { pageTitle } from "#/shared/lib/route.ts"
+import { QueryState } from "#/shared/query/QueryState.tsx"
+import { Badge, Button, buttonVariants, Skeleton, Tabs, TabsList, TabsTrigger } from "@/index.ts"
 
 export const Route = createFileRoute("/events/releases/$version")({
   validateSearch: (search: Record<string, unknown>) =>

@@ -3,18 +3,19 @@ import { IconClose } from "@sentry/icons/close"
 import { IconMegaphone } from "@sentry/icons/megaphone"
 import { IconSearch } from "@sentry/icons/search"
 import { IconSeer } from "@sentry/icons/seer"
-import * as React from "react"
 import { cn } from "cn"
+import * as React from "react"
 
+import { Button } from "@/components/ui/button.tsx"
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
   InputGroupInput,
-} from "../ui/input-group.tsx"
-import { Spinner } from "../ui/spinner.tsx"
-import { Popover, PopoverContent, PopoverTrigger } from "../ui/popover.tsx"
-import { Button } from "../ui/button.tsx"
+} from "@/components/ui/input-group.tsx"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover.tsx"
+import { Spinner } from "@/components/ui/spinner.tsx"
+
 import {
   findSearchFilterKey,
   isSearchTokenInvalid,

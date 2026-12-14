@@ -1,5 +1,6 @@
 import type { Frame } from "@watchpost/events/interfaces"
 import type { Option } from "effect"
+
 import { hasLocation, normalizeFrame } from "./frame.ts"
 
 const MAX_FRAMES = 100

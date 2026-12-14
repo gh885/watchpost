@@ -1,6 +1,6 @@
 import type { CorruptError, UnavailableError } from "@watchpost/failure"
-import type { Db } from "@watchpost/postgres"
 import type { IssueId } from "@watchpost/issues/model"
+import type { Db } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects/model"
 import { Context, type Effect, type Option } from "effect"
 

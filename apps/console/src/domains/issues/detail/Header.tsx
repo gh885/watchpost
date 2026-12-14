@@ -6,6 +6,20 @@ import { Option } from "effect"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
+import { AssigneeMenu } from "#/domains/issues/AssigneeMenu.tsx"
+import { IssueAssistantActions } from "#/domains/issues/IssueAssistantActions.tsx"
+import { PriorityMenu } from "#/domains/issues/PriorityMenu.tsx"
+import { ProjectIcon } from "#/domains/issues/ProjectIcon.tsx"
+import {
+  useDeleteIssue,
+  useIssueAssignee,
+  useIssuePriority,
+  useIssueStatus,
+} from "#/domains/issues/queries.ts"
+import type { OrganizationMember } from "#/domains/organizations/queries.ts"
+import { PageHeader } from "#/layout/PageHeader.tsx"
+import type { Issue } from "#/shared/api/client.ts"
+import { numberFormat } from "#/shared/lib/intl.ts"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -30,20 +44,6 @@ import {
   DropdownMenuTrigger,
   toast,
 } from "@/index.ts"
-import { AssigneeMenu } from "#/domains/issues/AssigneeMenu.tsx"
-import { IssueAssistantActions } from "#/domains/issues/IssueAssistantActions.tsx"
-import { PriorityMenu } from "#/domains/issues/PriorityMenu.tsx"
-import { ProjectIcon } from "#/domains/issues/ProjectIcon.tsx"
-import {
-  useDeleteIssue,
-  useIssueAssignee,
-  useIssuePriority,
-  useIssueStatus,
-} from "#/domains/issues/queries.ts"
-import type { OrganizationMember } from "#/domains/organizations/queries.ts"
-import { PageHeader } from "#/layout/PageHeader.tsx"
-import type { Issue } from "#/shared/api/client.ts"
-import { numberFormat } from "#/shared/lib/intl.ts"
 
 export type IssueProject = {
   readonly projectId: string

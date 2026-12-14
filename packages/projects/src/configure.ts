@@ -1,9 +1,10 @@
-import type { ProjectId } from "./model.ts"
 import { Db, atDatabase } from "@watchpost/postgres"
 import { eq, sql } from "drizzle-orm"
 import { Effect, Option } from "effect"
-import type { ProjectError } from "./project.ts"
+
+import type { ProjectId } from "./model.ts"
 import { projects } from "./postgres/schema.ts"
+import type { ProjectError } from "./project.ts"
 
 export type ConfigureProjectInput = {
   readonly projectId: ProjectId

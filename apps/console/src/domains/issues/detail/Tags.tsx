@@ -2,8 +2,8 @@ import { useQuery } from "@tanstack/react-query"
 import type { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
-import { Progress } from "@/index.ts"
 import { issueTagsQueryOptions } from "#/domains/issues/queries.ts"
+import { Progress } from "@/index.ts"
 
 export function IssueTagsPanel({
   userId,

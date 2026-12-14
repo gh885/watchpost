@@ -1,9 +1,10 @@
 import { IconBarAntennaOne } from "@sentry/icons/barAntennaOne"
-import { IconBarAntennaTwo } from "@sentry/icons/barAntennaTwo"
 import { IconBarAntennaThree } from "@sentry/icons/barAntennaThree"
+import { IconBarAntennaTwo } from "@sentry/icons/barAntennaTwo"
 import { IconChevron } from "@sentry/icons/chevron"
 import { useTranslation } from "react-i18next"
 
+import type { IssuePriority } from "#/shared/api/client.ts"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -16,7 +17,6 @@ import {
   TooltipTrigger,
   TooltipContent,
 } from "@/index.ts"
-import type { IssuePriority } from "#/shared/api/client.ts"
 
 export function PriorityMenu({
   priority,

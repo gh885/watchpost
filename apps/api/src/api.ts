@@ -1,6 +1,7 @@
 import { api } from "@watchpost/contract"
 import { Effect, Layer } from "effect"
 import { HttpApiBuilder, HttpApiMiddleware, HttpApiSwagger } from "effect/http-api"
+
 import {
   createAlertRule,
   deleteAlertRule,
@@ -16,7 +17,6 @@ import {
   listArtifactBundles,
 } from "./artifacts/handler.ts"
 import { getConfig } from "./config/handler.ts"
-import { getRelease, listIssueReleases, listReleases } from "./releases/handler.ts"
 import { getEvent, getRawEvent, listEvents } from "./events/handler.ts"
 import {
   createSavedView,
@@ -46,6 +46,7 @@ import {
   updateProject,
   updateProjectKey,
 } from "./projects/handler.ts"
+import { getRelease, listIssueReleases, listReleases } from "./releases/handler.ts"
 import { createToken, listTokens, revokeToken } from "./tokens/handler.ts"
 import { getOrganizationUsage, getUsage } from "./usage/handler.ts"
 

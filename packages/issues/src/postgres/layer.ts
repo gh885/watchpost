@@ -1,6 +1,8 @@
 import { Db } from "@watchpost/postgres"
 import { Effect, Layer } from "effect"
+
 import { IssueStore } from "../issue-store.ts"
+import type { EventTable } from "./event-table.ts"
 import { listIssues } from "./list-query.ts"
 import {
   createSavedView,
@@ -19,8 +21,6 @@ import {
   setIssueStatus,
   updateSavedView,
 } from "./queries.ts"
-
-import type { EventTable } from "./event-table.ts"
 
 export const postgres = (events: EventTable) =>
   Layer.succeed(

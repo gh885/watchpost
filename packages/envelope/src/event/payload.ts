@@ -7,12 +7,12 @@ import {
   type EventId,
   type RawEvent,
 } from "@watchpost/events/interfaces"
-
 import { Option, Result, Schema, SchemaGetter } from "effect"
+
+import { discardInvalid, discardInvalidFields } from "../field.ts"
 import { decodeUtf8, parseJsonObject } from "../json.ts"
 import { contextsSchema } from "./contexts.ts"
 import { exceptionSchema, flattenException } from "./exception.ts"
-import { discardInvalid, discardInvalidFields } from "../field.ts"
 import { mergeMessage, messageSchema } from "./message.ts"
 
 export const PayloadErrorSchema = Schema.Literals([

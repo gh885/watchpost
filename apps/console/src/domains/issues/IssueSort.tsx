@@ -1,6 +1,7 @@
 import { IconChevron } from "@sentry/icons/chevron"
 import { IconSort } from "@sentry/icons/sort"
 import { useTranslation } from "react-i18next"
+
 import {
   Button,
   DropdownMenu,
@@ -9,6 +10,7 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/index.ts"
+
 import type { IssuesSearch } from "./search.ts"
 
 export function IssueSort({

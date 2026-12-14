@@ -13,6 +13,7 @@ import { withTestPostgresLayer } from "@watchpost/testing/postgres"
 import type { Cursor } from "@watchpost/wire"
 import { and, eq } from "drizzle-orm"
 import { Effect, Exit, Option, Schema } from "effect"
+
 import {
   EventStore,
   type EventMetadata,

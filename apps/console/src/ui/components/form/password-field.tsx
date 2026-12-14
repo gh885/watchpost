@@ -2,14 +2,15 @@ import { IconHide } from "@sentry/icons/hide"
 import { IconShow } from "@sentry/icons/show"
 import { useState } from "react"
 
-import { useFieldContext } from "./contexts.ts"
-import { FieldShell } from "./field-parts.tsx"
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
   InputGroupInput,
-} from "../ui/input-group.tsx"
+} from "@/components/ui/input-group.tsx"
+
+import { useFieldContext } from "./contexts.ts"
+import { FieldShell } from "./field-parts.tsx"
 
 export function PasswordField({
   label,

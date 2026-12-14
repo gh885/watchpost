@@ -1,3 +1,4 @@
+import { toDate, type Queryable } from "@watchpost/postgres"
 import {
   and,
   eq,
@@ -13,13 +14,13 @@ import {
   type SQL,
   type SQLWrapper,
 } from "drizzle-orm"
+import { alias } from "drizzle-orm/pg-core"
 import { Option } from "effect"
+
 import type { ListOptions } from "../issue-store.ts"
 import type { ParsedIssueSearch } from "../search.ts"
-import { toDate, type Queryable } from "@watchpost/postgres"
-import { eventMatch, type IssueMetrics } from "./list-metrics.ts"
 import type { EventTable } from "./event-table.ts"
-import { alias } from "drizzle-orm/pg-core"
+import { eventMatch, type IssueMetrics } from "./list-metrics.ts"
 import { groupReleases, issueActivities, issues } from "./schema.ts"
 
 const ESCALATION_MIN_EVENTS = 5

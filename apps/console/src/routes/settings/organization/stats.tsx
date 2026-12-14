@@ -3,6 +3,18 @@ import { createFileRoute } from "@tanstack/react-router"
 import { Option } from "effect"
 import type { TFunction } from "i18next"
 import { useTranslation } from "react-i18next"
+
+import { useActiveOrganization } from "#/domains/organizations/queries.ts"
+import { useProjects } from "#/domains/projects/queries.ts"
+import { SettingsCard, SettingsPage } from "#/domains/settings/SettingsCard.tsx"
+import { USAGE_RANGES, useOrganizationUsage, type UsageRange } from "#/domains/usage/queries.ts"
+import { collectProjectRows, collectTotals } from "#/domains/usage/series.ts"
+import { UsageCards } from "#/domains/usage/UsageCards.tsx"
+import { UsageChart, type UsageTransform } from "#/domains/usage/UsageChart.tsx"
+import { UsageProjectsTable } from "#/domains/usage/UsageProjectsTable.tsx"
+import { PageHeader } from "#/layout/PageHeader.tsx"
+import { pageTitle } from "#/shared/lib/route.ts"
+import { QueryState } from "#/shared/query/QueryState.tsx"
 import {
   Button,
   DropdownMenu,
@@ -12,18 +24,6 @@ import {
   DropdownMenuTrigger,
   Switch,
 } from "@/index.ts"
-
-import { PageHeader } from "#/layout/PageHeader.tsx"
-import { QueryState } from "#/shared/query/QueryState.tsx"
-import { pageTitle } from "#/shared/lib/route.ts"
-import { SettingsCard, SettingsPage } from "#/domains/settings/SettingsCard.tsx"
-import { useActiveOrganization } from "#/domains/organizations/queries.ts"
-import { useProjects } from "#/domains/projects/queries.ts"
-import { USAGE_RANGES, useOrganizationUsage, type UsageRange } from "#/domains/usage/queries.ts"
-import { collectProjectRows, collectTotals } from "#/domains/usage/series.ts"
-import { UsageCards } from "#/domains/usage/UsageCards.tsx"
-import { UsageChart, type UsageTransform } from "#/domains/usage/UsageChart.tsx"
-import { UsageProjectsTable } from "#/domains/usage/UsageProjectsTable.tsx"
 
 type StatsSearch = {
   readonly range?: UsageRange

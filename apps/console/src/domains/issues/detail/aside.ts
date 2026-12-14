@@ -1,5 +1,6 @@
 import { Option } from "effect"
 import { useCallback, useEffect, useState } from "react"
+
 import { readStored, writeStored } from "#/shared/lib/storage.ts"
 
 const STORAGE_KEY = "watchpost.issue-detail.aside"

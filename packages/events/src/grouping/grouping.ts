@@ -1,5 +1,6 @@
 import { GROUPING_STRATEGY, GroupingSourceSchema, type Event } from "@watchpost/events/interfaces"
 import { Option, Schema } from "effect"
+
 import { exceptionComponents } from "./components/exception.ts"
 import { messageComponents } from "./components/message.ts"
 

@@ -10,8 +10,8 @@ import {
   type UpdateProjectArgs,
   type UpdateProjectKeyArgs,
 } from "@watchpost/contract"
-import { MembershipStore } from "@watchpost/identity"
 import { DeniedError, InvalidError, NotFoundError } from "@watchpost/failure"
+import { MembershipStore } from "@watchpost/identity"
 import {
   type OrganizationId,
   ProjectKeyStore,
@@ -20,6 +20,7 @@ import {
   type TeamId,
 } from "@watchpost/projects"
 import { Effect, Option } from "effect"
+
 import {
   issuePermissions,
   managesTeams,
@@ -28,8 +29,8 @@ import {
   readsIssues,
   visibleProjects,
 } from "../auth/access.ts"
-import { requireRole } from "../auth/session.ts"
 import { requireScope } from "../auth/scopes.ts"
+import { requireRole } from "../auth/session.ts"
 
 const projectView = (
   project: ProjectSummary,

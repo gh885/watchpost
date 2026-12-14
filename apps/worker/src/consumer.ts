@@ -1,4 +1,3 @@
-import { IngestQueue, OutcomeStore, type Delivery, type OutcomeRecord } from "@watchpost/inbox"
 import {
   DefectError,
   failureFromRecord,
@@ -6,7 +5,9 @@ import {
   type Failure,
   type FailureCode,
 } from "@watchpost/failure"
+import { IngestQueue, OutcomeStore, type Delivery, type OutcomeRecord } from "@watchpost/inbox"
 import { Cause, DateTime, Duration, Effect, Layer, Metric, Option, Schedule, Schema } from "effect"
+
 import { EventManager } from "./event_manager.ts"
 
 const DEFECT_FAILURE: Failure = new DefectError()

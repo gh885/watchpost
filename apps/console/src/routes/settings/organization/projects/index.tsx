@@ -5,14 +5,13 @@ import { Option } from "effect"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import { Button, InputGroup, InputGroupAddon, InputGroupInput } from "@/index.ts"
-
-import { PageHeader } from "#/layout/PageHeader.tsx"
-import { QueryState } from "#/shared/query/QueryState.tsx"
-import { pageTitle } from "#/shared/lib/route.ts"
 import { ProjectIcon } from "#/domains/issues/ProjectIcon.tsx"
 import { useActiveOrganization, useOrganizationTeams } from "#/domains/organizations/queries.ts"
 import { useProjects } from "#/domains/projects/queries.ts"
+import { PageHeader } from "#/layout/PageHeader.tsx"
+import { pageTitle } from "#/shared/lib/route.ts"
+import { QueryState } from "#/shared/query/QueryState.tsx"
+import { Button, InputGroup, InputGroupAddon, InputGroupInput } from "@/index.ts"
 
 export const Route = createFileRoute("/settings/organization/projects/")({
   head: ({ match }) => ({

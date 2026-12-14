@@ -1,5 +1,7 @@
 import { useTranslation } from "react-i18next"
+
 import { numberFormat } from "#/shared/lib/intl.ts"
+
 import type { UsageTotals } from "./series.ts"
 
 export function UsageCards({ totals }: { readonly totals: UsageTotals }) {

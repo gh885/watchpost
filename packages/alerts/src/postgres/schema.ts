@@ -12,6 +12,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core"
+
 import type { AlertActionSchema, AlertConditionSchema } from "../model.ts"
 import type { NotificationPayloadSchema } from "../notification.ts"
 

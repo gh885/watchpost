@@ -1,5 +1,6 @@
 import type { RawEvent } from "@watchpost/events/interfaces"
 import { Predicate } from "effect"
+
 import {
   BEARER_TOKEN_REGEX,
   COOKIE_KEY_REGEX,

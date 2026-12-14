@@ -1,5 +1,5 @@
-import type { TFunction } from "i18next"
 import { Option } from "effect"
+import type { TFunction } from "i18next"
 
 import { breadcrumbsFrom, contextsFrom, tagsFrom } from "#/domains/issues/detail/event-view.ts"
 import type { Issue, StoredEvent } from "#/shared/api/client.ts"

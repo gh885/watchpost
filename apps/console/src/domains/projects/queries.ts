@@ -1,11 +1,12 @@
 import { queryOptions, useQuery } from "@tanstack/react-query"
-import { Option, Schema } from "effect"
-import { useEffect } from "react"
 import { useNavigate } from "@tanstack/react-router"
 import { OrganizationIdSchema } from "@watchpost/contract"
+import { Option, Schema } from "effect"
+import { useEffect } from "react"
+
 import { authClient } from "#/auth/client.ts"
-import { request } from "#/shared/api/client.ts"
 import { useActiveOrganization } from "#/domains/organizations/queries.ts"
+import { request } from "#/shared/api/client.ts"
 
 export const projectsQueryKey = (userId: string | undefined, organizationId: string | undefined) =>
   ["projects", userId, organizationId] as const

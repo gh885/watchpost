@@ -6,6 +6,7 @@ import { ProjectIdSchema, type ProjectId } from "@watchpost/projects/model"
 import { withTestPostgresLayer } from "@watchpost/testing/postgres"
 import { eq, sql } from "drizzle-orm"
 import { Effect, Layer, Option, Schema } from "effect"
+
 import type { EventPayload } from "../src/event-payload.ts"
 import { IngestQueue } from "../src/inbox.ts"
 import { OutcomeStore } from "../src/outcome.ts"

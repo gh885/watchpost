@@ -4,10 +4,28 @@ import { IconPlay } from "@sentry/icons/play"
 import { useInfiniteQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 import { getUnixTime, subHours } from "date-fns"
+import { Option } from "effect"
 import { useDeferredValue, useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
-import { Option } from "effect"
 
+import { IssueAssistantActions } from "#/domains/issues/IssueAssistantActions.tsx"
+import { IssueRetentionNotice } from "#/domains/issues/IssueRetentionNotice.tsx"
+import { IssuesTable } from "#/domains/issues/IssuesTable.tsx"
+import { IssuesToolbar } from "#/domains/issues/IssuesToolbar.tsx"
+import {
+  issuesQueryOptions,
+  useBatchIssueStatus,
+  useIssueAssignee,
+  useIssuePriority,
+} from "#/domains/issues/queries.ts"
+import { SavedIssueViews } from "#/domains/issues/SavedIssueViews.tsx"
+import { parseIssuesSearch } from "#/domains/issues/search.ts"
+import { useOrganizationMembers } from "#/domains/organizations/queries.ts"
+import { useProjects } from "#/domains/projects/queries.ts"
+import { issueViewLabels } from "#/layout/nav.ts"
+import { PageHeader } from "#/layout/PageHeader.tsx"
+import { resolveRangeWindow } from "#/shared/lib/time.ts"
+import { QueryState } from "#/shared/query/QueryState.tsx"
 import {
   Badge,
   Button,
@@ -20,24 +38,6 @@ import {
   PaginationItem,
   toast,
 } from "@/index.ts"
-import { IssueAssistantActions } from "#/domains/issues/IssueAssistantActions.tsx"
-import { IssueRetentionNotice } from "#/domains/issues/IssueRetentionNotice.tsx"
-import { IssuesTable } from "#/domains/issues/IssuesTable.tsx"
-import { IssuesToolbar } from "#/domains/issues/IssuesToolbar.tsx"
-import { SavedIssueViews } from "#/domains/issues/SavedIssueViews.tsx"
-import {
-  issuesQueryOptions,
-  useBatchIssueStatus,
-  useIssueAssignee,
-  useIssuePriority,
-} from "#/domains/issues/queries.ts"
-import { useOrganizationMembers } from "#/domains/organizations/queries.ts"
-import { parseIssuesSearch } from "#/domains/issues/search.ts"
-import { useProjects } from "#/domains/projects/queries.ts"
-import { PageHeader } from "#/layout/PageHeader.tsx"
-import { issueViewLabels } from "#/layout/nav.ts"
-import { QueryState } from "#/shared/query/QueryState.tsx"
-import { resolveRangeWindow } from "#/shared/lib/time.ts"
 
 const PAGE_SIZE = 50
 

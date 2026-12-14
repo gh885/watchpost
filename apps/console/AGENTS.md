@@ -8,6 +8,7 @@
 
 ## UI 与样式
 
+- 跨目录用 `#/`，UI 用 `@/`，同目录保留相对路径。应用层使用 `@/index.ts`，图表与高亮按子路径加载，不并入总入口；UI 内部组件互引使用子路径，不反向依赖总入口。
 - shadcn 生成组件不手改结构（可改视觉类与变体，不改 DOM 结构、ARIA 与 props 契约）。例外皮肤（button、input、menu、calendar、accordion、pagination、toast 及共置的 SearchBar）保持未分层、优先于工具类，经 `src/ui/index.css` 按序引入，勿改由组件文件引入（自动样式包的顺序不可靠）。TSX 与应用层禁止直引 `--scraps-*`，原始色值只许在 `tokens.css`，`!important` 仅限 `base.css` 的 reduced-motion 例外。尺寸与形状用 size/variant，调用方 className 仅安排布局与排版，颜色归组件皮肤。修改原规则，不叠加覆盖补丁。
 - SearchBar 不做业务校验，filterKeys 与文案由调用方供给；静态 `values` 与异步 `getValues` 二选一。
 - 深色中性色以 sentry.io 实际主题为准；上游只引入字体与 reset，不再导入其 theme/variables 或添加局部颜色覆盖。不重复执行 `add @sentry/scraps`。

@@ -1,3 +1,4 @@
+import { AlertStore, NotificationOutbox, type AlertRule } from "@watchpost/alerts"
 import {
   CurrentProject,
   type CreateAlertRuleArgs,
@@ -9,9 +10,9 @@ import {
   type UpdateAlertRuleArgs,
   type AlertRuleView,
 } from "@watchpost/contract"
-import { AlertStore, NotificationOutbox, type AlertRule } from "@watchpost/alerts"
 import { NotFoundError } from "@watchpost/failure"
 import { Effect, Option } from "effect"
+
 import { requireScope } from "../auth/scopes.ts"
 
 const RECENT_HITS_LIMIT = 20

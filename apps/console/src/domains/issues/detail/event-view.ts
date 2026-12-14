@@ -1,4 +1,5 @@
 import { Option, Predicate } from "effect"
+
 import type { StoredEvent } from "#/shared/api/client.ts"
 
 type Raw = StoredEvent["raw"]

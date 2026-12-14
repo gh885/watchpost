@@ -1,7 +1,8 @@
+import { Option } from "effect"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
-import { Option } from "effect"
 
+import type { OrganizationMember } from "#/domains/organizations/queries.ts"
 import {
   Avatar,
   AvatarFallback,
@@ -19,7 +20,6 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from "@/index.ts"
-import type { OrganizationMember } from "#/domains/organizations/queries.ts"
 
 export function AssigneeMenu({
   assigneeId,

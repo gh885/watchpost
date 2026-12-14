@@ -1,6 +1,7 @@
 import { useTranslation } from "react-i18next"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/index.ts"
+
 import { dateFormat, numberFormat } from "#/shared/lib/intl.ts"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/index.ts"
 
 function relativeTime(seconds: number, language: string) {
   const elapsed = Math.max(0, Date.now() / 1000 - seconds)

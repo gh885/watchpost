@@ -1,7 +1,10 @@
-import { useState } from "react"
 import { Link } from "@tanstack/react-router"
-import { useTranslation } from "react-i18next"
 import { Option } from "effect"
+import { useState } from "react"
+import { useTranslation } from "react-i18next"
+
+import type { SavedIssueView } from "#/shared/api/client.ts"
+import { QueryState } from "#/shared/query/QueryState.tsx"
 import {
   AlertDialog,
   AlertDialogAction,
@@ -18,8 +21,6 @@ import {
   CardTitle,
 } from "@/index.ts"
 
-import { QueryState } from "#/shared/query/QueryState.tsx"
-import type { SavedIssueView } from "#/shared/api/client.ts"
 import { useDeleteSavedView, useSavedIssueViews } from "./queries.ts"
 import { SaveIssueViewDialog } from "./SaveIssueViewDialog.tsx"
 import { parseIssuesSearch, type IssuesSearch } from "./search.ts"

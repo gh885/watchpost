@@ -1,6 +1,7 @@
 import { AlertRuleIdSchema } from "@watchpost/alerts/model"
 import { PublicKeySchema } from "@watchpost/projects/key"
 import { Schema } from "effect"
+
 import { EventIdSchema, IssueIdSchema, ProjectIdSchema } from "./vocabulary.ts"
 
 export const ProjectParamsSchema = Schema.Struct({ projectId: ProjectIdSchema })

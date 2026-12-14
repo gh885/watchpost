@@ -2,24 +2,23 @@ import { useQuery } from "@tanstack/react-query"
 import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/index.ts"
 import { useAsideOpen } from "#/domains/issues/detail/aside.ts"
-import { IssueDetailHeader, type IssueProject } from "#/domains/issues/detail/Header.tsx"
-import { IssueEventBody } from "#/domains/issues/detail/EventBody.tsx"
-import { demoDetailSections } from "#/domains/issues/detail/demo.ts"
-import { IssueDetailRail } from "#/domains/issues/detail/Rail.tsx"
-import { IssueTagDrawer } from "#/domains/issues/detail/TagDrawer.tsx"
-import { IssueTagsPanel } from "#/domains/issues/detail/Tags.tsx"
 import { IssueCopyAsMenu } from "#/domains/issues/detail/CopyAsMenu.tsx"
+import { demoDetailSections } from "#/domains/issues/detail/demo.ts"
+import { IssueEventBody } from "#/domains/issues/detail/EventBody.tsx"
 import { IssueEventsTable } from "#/domains/issues/detail/EventsTable.tsx"
+import { IssueDetailHeader, type IssueProject } from "#/domains/issues/detail/Header.tsx"
+import { IssueDetailRail } from "#/domains/issues/detail/Rail.tsx"
 import {
   IssueEventTabs,
   type IssueEventMode,
   type IssueEventView,
 } from "#/domains/issues/detail/Tabs.tsx"
-import { IssueRetentionNotice } from "#/domains/issues/IssueRetentionNotice.tsx"
+import { IssueTagDrawer } from "#/domains/issues/detail/TagDrawer.tsx"
+import { IssueTagsPanel } from "#/domains/issues/detail/Tags.tsx"
 import { IssueDetailToolbar } from "#/domains/issues/detail/Toolbar.tsx"
 import { IssueEventVolume } from "#/domains/issues/detail/Volume.tsx"
+import { IssueRetentionNotice } from "#/domains/issues/IssueRetentionNotice.tsx"
 import {
   issueEventQueryOptions,
   issueQueryOptions,
@@ -30,6 +29,7 @@ import { useOrganizationMembers, type OrganizationMember } from "#/domains/organ
 import type { Issue, StoredEvent } from "#/shared/api/client.ts"
 import { resolveRangeWindow } from "#/shared/lib/time.ts"
 import { QueryState } from "#/shared/query/QueryState.tsx"
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/index.ts"
 
 type IssueEventSelection = {
   readonly event?: StoredEvent | undefined

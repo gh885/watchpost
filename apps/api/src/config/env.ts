@@ -1,4 +1,3 @@
-import { PAGE_LIMIT_MAX } from "@watchpost/contract"
 import {
   artifactsRetentionDays,
   authBaseUrl,
@@ -12,6 +11,7 @@ import {
   logLevel,
   port,
 } from "@watchpost/config"
+import { PAGE_LIMIT_MAX } from "@watchpost/contract"
 import { Config, Effect, Schema } from "effect"
 
 export const apiConfig = Effect.gen(function* () {

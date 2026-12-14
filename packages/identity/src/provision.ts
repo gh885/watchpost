@@ -1,13 +1,14 @@
-import { atDatabase } from "@watchpost/postgres"
 import { CorruptError } from "@watchpost/failure"
+import { atDatabase } from "@watchpost/postgres"
+import type { Slug } from "@watchpost/projects/model"
 import { betterAuth } from "better-auth"
 import { EffectSqlAdapter } from "better-auth-effect"
 import { Effect, Option, type Redacted } from "effect"
-import type { SqlClient } from "effect/sql"
 import { SecureRandom } from "effect/crypto"
+import type { SqlClient } from "effect/sql"
+
 import { authOptions } from "./auth.ts"
 import type { IdentityError } from "./identity.ts"
-import type { Slug } from "@watchpost/projects/model"
 
 export type ProvisionIdentityInput = {
   readonly email: string

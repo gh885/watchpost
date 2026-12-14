@@ -1,9 +1,12 @@
-import { useTranslation } from "react-i18next"
-import { useState } from "react"
-import type { TFunction } from "i18next"
-import { Option } from "effect"
 import type { DeliveryView } from "@watchpost/contract"
+import { Option } from "effect"
+import type { TFunction } from "i18next"
+import { useState } from "react"
+import { useTranslation } from "react-i18next"
 
+import { SettingsCard } from "#/domains/settings/SettingsCard.tsx"
+import { formatTime } from "#/shared/lib/time.ts"
+import { QueryState } from "#/shared/query/QueryState.tsx"
 import {
   Badge,
   Button,
@@ -15,9 +18,6 @@ import {
   Skeleton,
 } from "@/index.ts"
 
-import { QueryState } from "#/shared/query/QueryState.tsx"
-import { formatTime } from "#/shared/lib/time.ts"
-import { SettingsCard } from "#/domains/settings/SettingsCard.tsx"
 import { useAlertDeliveries, useRetryAlertDelivery, type DeliveryState } from "./queries.ts"
 
 const STATE_VALUES = ["pending", "processing", "delivered", "failed"] as const

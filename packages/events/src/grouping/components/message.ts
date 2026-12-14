@@ -1,5 +1,6 @@
 import type { Message } from "@watchpost/events/interfaces"
 import { Option } from "effect"
+
 import { normalizeValue } from "../value.ts"
 
 export const messageComponents = (

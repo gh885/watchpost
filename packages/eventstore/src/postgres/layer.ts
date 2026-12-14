@@ -1,5 +1,6 @@
 import { Db } from "@watchpost/postgres"
 import { Effect, Layer } from "effect"
+
 import { EventStore } from "../eventstore.ts"
 import {
   getEvent,

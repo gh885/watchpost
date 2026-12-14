@@ -1,8 +1,9 @@
 import { CurrentProject, type GetEventArgs, type ListEventsArgs } from "@watchpost/contract"
 import { EventStore } from "@watchpost/eventstore"
 import { Effect, Option } from "effect"
-import { PageSize } from "../http/pagination.ts"
+
 import { requireScope } from "../auth/scopes.ts"
+import { PageSize } from "../http/pagination.ts"
 
 export const listEvents = Effect.fn("events.list")(function* ({ query }: ListEventsArgs) {
   yield* requireScope("event:read")

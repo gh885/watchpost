@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next"
 
-import { PageHeader } from "#/layout/PageHeader.tsx"
 import { SettingsPage } from "#/domains/settings/SettingsCard.tsx"
+import { PageHeader } from "#/layout/PageHeader.tsx"
 
 export function SettingsPlaceholder({ title }: { readonly title: string }) {
   const { t } = useTranslation("settings")

@@ -1,5 +1,6 @@
 import { IconInfo } from "@sentry/icons/info"
 import type { ReactNode } from "react"
+
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/index.ts"
 
 export function IssueFilterHeading({

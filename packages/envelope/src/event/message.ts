@@ -1,5 +1,6 @@
 import type { Message } from "@watchpost/events/interfaces"
 import { Option, Schema } from "effect"
+
 import { discardInvalid } from "../field.ts"
 
 export const messageSchema = Schema.Struct({

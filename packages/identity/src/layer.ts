@@ -2,6 +2,7 @@ import { atDecode, atDatabase } from "@watchpost/postgres"
 import { EffectSqlAdapter } from "better-auth-effect"
 import { Effect, Layer, Option, Schema } from "effect"
 import { SqlClient } from "effect/sql"
+
 import { createAuth, type AuthConfig } from "./auth.ts"
 import { Identity } from "./identity.ts"
 import { PasswordResetNotifier } from "./password-reset.ts"

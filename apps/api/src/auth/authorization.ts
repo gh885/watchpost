@@ -10,6 +10,7 @@ import { Identity, MembershipStore, TokenStore, type AuthScope } from "@watchpos
 import { type ProjectId, ProjectStore } from "@watchpost/projects"
 import { Effect, Layer, Option, Redacted, Schema } from "effect"
 import { HttpRouter, HttpServerRequest } from "effect/http"
+
 import { scopesOf, teamAccess, type TeamAccess } from "./access.ts"
 
 const DENIAL_DETAILS = {

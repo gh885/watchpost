@@ -1,7 +1,8 @@
-import { Bar, BarChart, ReferenceLine, XAxis, YAxis } from "recharts"
 import { useTranslation } from "react-i18next"
-import { ChartContainer, ChartTooltip } from "@/components/ui/chart.tsx"
+import { Bar, BarChart, ReferenceLine, XAxis, YAxis } from "recharts"
+
 import { dateFormat, numberFormat } from "#/shared/lib/intl.ts"
+import { ChartContainer, ChartTooltip } from "@/components/ui/chart.tsx"
 
 type TrendPoint = {
   readonly index: number

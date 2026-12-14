@@ -3,6 +3,7 @@ import { IconChevron } from "@sentry/icons/chevron"
 import { IconSearch } from "@sentry/icons/search"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
+
 import {
   Button,
   DropdownMenu,
@@ -14,6 +15,7 @@ import {
   InputGroupAddon,
   InputGroupInput,
 } from "@/index.ts"
+
 import { IssueFilterHeading } from "./IssueFilterHeading.tsx"
 
 export function IssueEnvironmentFilter({

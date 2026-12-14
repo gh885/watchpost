@@ -1,14 +1,20 @@
-import { Config, Effect, Option, type Redacted, Schema } from "effect"
-import type { FileSystem } from "effect/FileSystem"
+import { Config, Effect, type FileSystem, Option, type Redacted, Schema } from "effect"
+
 import { secret } from "./secret.ts"
 
 export { secret } from "./secret.ts"
 
-export const databaseUrl: Effect.Effect<Redacted.Redacted, Config.ConfigError, FileSystem> =
-  secret("DATABASE_URL")
+export const databaseUrl: Effect.Effect<
+  Redacted.Redacted,
+  Config.ConfigError,
+  FileSystem.FileSystem
+> = secret("DATABASE_URL")
 
-export const authSecret: Effect.Effect<Redacted.Redacted, Config.ConfigError, FileSystem> =
-  secret("AUTH_SECRET")
+export const authSecret: Effect.Effect<
+  Redacted.Redacted,
+  Config.ConfigError,
+  FileSystem.FileSystem
+> = secret("AUTH_SECRET")
 
 export const authBaseUrl = Config.String("AUTH_BASE_URL").pipe(
   Config.withDefault("http://localhost:4401"),
@@ -45,7 +51,7 @@ type SocialProviderConfig = {
 const socialProvider = (
   clientIdName: string,
   clientSecretName: string,
-): Effect.Effect<Option.Option<SocialProviderConfig>, Config.ConfigError, FileSystem> =>
+): Effect.Effect<Option.Option<SocialProviderConfig>, Config.ConfigError, FileSystem.FileSystem> =>
   Effect.all(
     {
       clientId: Config.String(clientIdName).pipe(Config.option),

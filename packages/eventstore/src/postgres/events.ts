@@ -1,11 +1,11 @@
-import { NotFoundError } from "@watchpost/failure"
 import { eventColumns } from "@watchpost/events"
 import type { ProjectEvent, EventId, RawEvent } from "@watchpost/events/interfaces"
-
+import { NotFoundError } from "@watchpost/failure"
 import type { IssueId } from "@watchpost/issues/model"
 import { epochOf, atDecode, toDate, atDatabase, type Queryable } from "@watchpost/postgres"
 import { and, asc, desc, eq, gte, lt, sql } from "drizzle-orm"
 import { Effect, Option, Schema } from "effect"
+
 import {
   DuplicateEvent,
   type EventMetadata,

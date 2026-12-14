@@ -1,7 +1,8 @@
 import { Db, atDecode, atDatabase } from "@watchpost/postgres"
+import { type TeamId, TeamIdSchema } from "@watchpost/projects/model"
 import { and, eq, inArray } from "drizzle-orm"
 import { Effect, Layer, Option, Schema } from "effect"
-import { type TeamId, TeamIdSchema } from "@watchpost/projects/model"
+
 import { OrgRoleSchema } from "../identity.ts"
 import { MembershipStore } from "../membership.ts"
 import { organizationMembers, teamMembers, teams } from "./schema.ts"

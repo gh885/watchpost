@@ -1,9 +1,10 @@
+import { CorruptError, NotFoundError, UnavailableError } from "@watchpost/failure"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
+
 import { Authorization } from "../authorization.ts"
-import { NextCursorSchema, PageLimitSchema } from "../schema/pagination.ts"
-import { CorruptError, NotFoundError, UnavailableError } from "@watchpost/failure"
 import { eventFilterFields, validEventRange } from "../schema/filters.ts"
+import { NextCursorSchema, PageLimitSchema } from "../schema/pagination.ts"
 import { EventParamsSchema, ProjectParamsSchema } from "../schema/params.ts"
 import {
   CursorSchema,

@@ -1,8 +1,8 @@
-import { AuthScopeSchema } from "./scope.ts"
 import type { CorruptError, UnauthenticatedError, UnavailableError } from "@watchpost/failure"
-
 import { ProjectIdSchema } from "@watchpost/projects/model"
 import { Context, type Effect, Schema } from "effect"
+
+import { AuthScopeSchema } from "./scope.ts"
 
 const TokenSubjectSchema = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("user"), userId: Schema.String }),

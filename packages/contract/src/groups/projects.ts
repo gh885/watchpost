@@ -1,3 +1,11 @@
+import {
+  CorruptError,
+  DeniedError,
+  InvalidError,
+  NotFoundError,
+  UnauthenticatedError,
+  UnavailableError,
+} from "@watchpost/failure"
 import { ProjectKeySchema } from "@watchpost/projects/key"
 import {
   OrganizationIdSchema,
@@ -7,15 +15,8 @@ import {
 } from "@watchpost/projects/model"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
+
 import { Authorization } from "../authorization.ts"
-import {
-  CorruptError,
-  DeniedError,
-  InvalidError,
-  NotFoundError,
-  UnauthenticatedError,
-  UnavailableError,
-} from "@watchpost/failure"
 import { ProjectKeyParamsSchema, ProjectParamsSchema } from "../schema/params.ts"
 
 const errors = [

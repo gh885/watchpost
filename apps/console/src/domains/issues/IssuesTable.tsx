@@ -1,8 +1,10 @@
 import { Link, useNavigate } from "@tanstack/react-router"
+import { Option } from "effect"
 import { lazy, Suspense, useRef } from "react"
 import { useTranslation } from "react-i18next"
-import { Option } from "effect"
 
+import type { OrganizationMember } from "#/domains/organizations/queries.ts"
+import type { Issue, IssuePriority, IssueStatus, IssueTrendRange } from "#/shared/api/client.ts"
 import {
   Checkbox,
   TableRow,
@@ -14,15 +16,13 @@ import {
 } from "@/index.ts"
 
 import { AssigneeMenu } from "./AssigneeMenu.tsx"
-import { IssueTime } from "./IssueTime.tsx"
+import { IssueBatchActions } from "./IssueBatchActions.tsx"
 import { IssueCount } from "./IssueCount.tsx"
 import { IssuePreview } from "./IssuePreview.tsx"
-import { IssueBatchActions } from "./IssueBatchActions.tsx"
-import { useIssueReadState } from "./read-state.ts"
+import { IssueTime } from "./IssueTime.tsx"
 import { PriorityMenu } from "./PriorityMenu.tsx"
 import { ProjectIcon } from "./ProjectIcon.tsx"
-import type { OrganizationMember } from "#/domains/organizations/queries.ts"
-import type { Issue, IssuePriority, IssueStatus, IssueTrendRange } from "#/shared/api/client.ts"
+import { useIssueReadState } from "./read-state.ts"
 
 const helper = createDataTableColumnHelper<Issue>()
 const IssueTrend = lazy(() =>

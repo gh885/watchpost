@@ -4,12 +4,13 @@ import {
   type NotFoundError,
   type UnavailableError,
 } from "@watchpost/failure"
-import { type ProjectId, type Slug } from "@watchpost/projects/model"
 import { Database, Db, atDatabase, atDecode } from "@watchpost/postgres"
+import { type ProjectId, type Slug } from "@watchpost/projects/model"
 import { projects } from "@watchpost/projects/postgres/schema"
 import { eq, inArray } from "drizzle-orm"
 import { DateTime, Effect, Option } from "effect"
 import { Digest, SecureRandom } from "effect/crypto"
+
 import {
   authTokenProjects,
   authTokens,

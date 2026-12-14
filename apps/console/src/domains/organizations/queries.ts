@@ -1,5 +1,6 @@
 import { queryOptions, useQuery } from "@tanstack/react-query"
 import { Option } from "effect"
+
 import { authClient } from "#/auth/client.ts"
 
 const requestFailed = (cause: unknown) => new Error(undefined, { cause })

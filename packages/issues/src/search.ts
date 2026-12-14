@@ -1,14 +1,13 @@
 import { LEVEL_VALUES, type Level } from "@watchpost/events/interfaces"
 import { Option } from "effect"
 
-import { tokenizeSearchQuery } from "./search-query.ts"
-
 import {
   ISSUE_PRIORITY_VALUES,
   ISSUE_STATUS_VALUES,
   type IssuePriority,
   type IssueStatus,
 } from "./model.ts"
+import { tokenizeSearchQuery } from "./search-query.ts"
 
 export interface ParsedIssueSearch {
   readonly texts: readonly string[]

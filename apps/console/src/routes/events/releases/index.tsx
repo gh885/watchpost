@@ -1,10 +1,18 @@
-import { createFileRoute, Link, useNavigate } from "@tanstack/react-router"
 import { IconChevron } from "@sentry/icons/chevron"
 import { IconInfo } from "@sentry/icons/info"
 import { IconReleases } from "@sentry/icons/releases"
 import { IconSearch } from "@sentry/icons/search"
+import { createFileRoute, Link, useNavigate } from "@tanstack/react-router"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
+
+import { useProjects } from "#/domains/projects/queries.ts"
+import { relativeTime } from "#/domains/releases/format.ts"
+import { useReleases } from "#/domains/releases/queries.ts"
+import { PageHeader } from "#/layout/PageHeader.tsx"
+import { numberFormat } from "#/shared/lib/intl.ts"
+import { pageTitle } from "#/shared/lib/route.ts"
+import { QueryState } from "#/shared/query/QueryState.tsx"
 import {
   Button,
   buttonVariants,
@@ -20,13 +28,6 @@ import {
   TabsList,
   TabsTrigger,
 } from "@/index.ts"
-import { PageHeader } from "#/layout/PageHeader.tsx"
-import { useProjects } from "#/domains/projects/queries.ts"
-import { useReleases } from "#/domains/releases/queries.ts"
-import { relativeTime } from "#/domains/releases/format.ts"
-import { pageTitle } from "#/shared/lib/route.ts"
-import { numberFormat } from "#/shared/lib/intl.ts"
-import { QueryState } from "#/shared/query/QueryState.tsx"
 
 export const Route = createFileRoute("/events/releases/")({
   validateSearch: (search: Record<string, unknown>) => ({

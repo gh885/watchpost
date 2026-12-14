@@ -1,8 +1,8 @@
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
 import { databaseUrl } from "@watchpost/config"
-import { ProjectIdSchema } from "@watchpost/projects/model"
 import { live as postgres } from "@watchpost/postgres"
 import { configureProject } from "@watchpost/projects"
+import { ProjectIdSchema } from "@watchpost/projects/model"
 import { ConfigProvider, Console, Effect, Layer, Option, Schema } from "effect"
 import { Argument, Command, Flag } from "effect/cli"
 

@@ -1,15 +1,14 @@
-import { Config, Effect, Option, Redacted } from "effect"
-import { FileSystem } from "effect/FileSystem"
+import { Config, Effect, FileSystem, Option, Redacted } from "effect"
 
 const readSecretFile = (path: string) =>
-  FileSystem.use((fs) => fs.readFileString(path)).pipe(
+  FileSystem.FileSystem.use((fs) => fs.readFileString(path)).pipe(
     Effect.map((content) => Redacted.make(content.trim())),
     Effect.orDie,
   )
 
 export const secret = (
   name: string,
-): Effect.Effect<Redacted.Redacted, Config.ConfigError, FileSystem> =>
+): Effect.Effect<Redacted.Redacted, Config.ConfigError, FileSystem.FileSystem> =>
   Config.String(`${name}_FILE`).pipe(
     Config.option,
     Effect.flatMap((path) =>

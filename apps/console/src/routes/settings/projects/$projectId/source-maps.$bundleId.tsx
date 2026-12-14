@@ -1,12 +1,13 @@
 import { createFileRoute } from "@tanstack/react-router"
+import type { ArtifactBundleFile } from "@watchpost/contract"
 import { useTranslation } from "react-i18next"
+
+import { formatBytes, useArtifactBundle } from "#/domains/projects/source-maps.ts"
+import { SettingsPage } from "#/domains/settings/SettingsCard.tsx"
 import { PageHeader } from "#/layout/PageHeader.tsx"
 import { pageTitle } from "#/shared/lib/route.ts"
 import { formatTime } from "#/shared/lib/time.ts"
-import { formatBytes, useArtifactBundle } from "#/domains/projects/source-maps.ts"
-import { SettingsPage } from "#/domains/settings/SettingsCard.tsx"
 import { QueryState } from "#/shared/query/QueryState.tsx"
-import type { ArtifactBundleFile } from "@watchpost/contract"
 
 export const Route = createFileRoute("/settings/projects/$projectId/source-maps/$bundleId")({
   head: ({ match }) => ({

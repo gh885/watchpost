@@ -1,16 +1,16 @@
 import { type ArtifactError, ArtifactStore } from "@watchpost/artifacts"
-import type { UnavailableError } from "@watchpost/failure"
-
+import { describe, getGrouping, GroupingResultSchema, normalize } from "@watchpost/events"
 import { ProjectEventSchema, type ProjectEvent } from "@watchpost/events/interfaces"
 import { EventStore, type StoreError } from "@watchpost/eventstore"
-import { describe, getGrouping, GroupingResultSchema, normalize } from "@watchpost/events"
-import { symbolicateEvent } from "./symbolication.ts"
-import { ReleaseStore, type ReleaseError } from "@watchpost/releases"
-import { Digest } from "effect/crypto"
-import { IssueStore, type IssueError } from "@watchpost/issues"
+import type { UnavailableError } from "@watchpost/failure"
 import type { IngestError } from "@watchpost/inbox"
+import { IssueStore, type IssueError } from "@watchpost/issues"
 import { Database, type Db, atDecode } from "@watchpost/postgres"
+import { ReleaseStore, type ReleaseError } from "@watchpost/releases"
 import { Context, Effect, Layer, Option, Schema } from "effect"
+import { Digest } from "effect/crypto"
+
+import { symbolicateEvent } from "./symbolication.ts"
 
 export type SaveOptions = {
   readonly receivedAt: number

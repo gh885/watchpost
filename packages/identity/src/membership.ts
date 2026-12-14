@@ -1,6 +1,7 @@
 import { type CorruptError, type UnavailableError } from "@watchpost/failure"
 import type { OrganizationId, TeamId } from "@watchpost/projects/model"
 import { Context, type Effect, type Option } from "effect"
+
 import type { OrgRole } from "./identity.ts"
 
 export type MembershipError = CorruptError | UnavailableError

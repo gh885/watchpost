@@ -4,8 +4,8 @@ import { Link } from "@tanstack/react-router"
 import { useRef, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
-import { Button, ToggleGroup, ToggleGroupItem } from "@/index.ts"
 import { useStuck } from "#/domains/issues/detail/stuck.ts"
+import { Button, ToggleGroup, ToggleGroupItem } from "@/index.ts"
 
 const STICKY_TOP = 49
 

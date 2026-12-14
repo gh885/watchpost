@@ -1,4 +1,4 @@
-import { Field, FieldDescription, FieldError, FieldLabel } from "../ui/field.tsx"
+import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field.tsx"
 
 const normalizeErrors = (errors: readonly unknown[]) =>
   errors.map((error): { message?: string } | undefined => {

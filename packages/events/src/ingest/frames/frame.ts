@@ -1,5 +1,6 @@
 import type { Frame } from "@watchpost/events/interfaces"
 import { Option } from "effect"
+
 import { clip, sanitize } from "../text.ts"
 import { normalizePath } from "./path.ts"
 

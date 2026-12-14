@@ -1,9 +1,15 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
-import { useState } from "react"
-import { Option, Schema } from "effect"
-import { useTranslation } from "react-i18next"
 import { OrganizationIdSchema, SlugSchema, TeamIdSchema } from "@watchpost/contract"
+import { Option, Schema } from "effect"
+import { useState } from "react"
+import { useTranslation } from "react-i18next"
 
+import { ProjectIcon } from "#/domains/issues/ProjectIcon.tsx"
+import { useActiveOrganization, useOrganizationTeams } from "#/domains/organizations/queries.ts"
+import { useCreateProject } from "#/domains/projects/admin.ts"
+import { PLATFORMS } from "#/domains/projects/platforms.ts"
+import { PageHeader } from "#/layout/PageHeader.tsx"
+import { pageTitle } from "#/shared/lib/route.ts"
 import {
   Button,
   Checkbox,
@@ -16,13 +22,6 @@ import {
   Skeleton,
   toast,
 } from "@/index.ts"
-
-import { PageHeader } from "#/layout/PageHeader.tsx"
-import { pageTitle } from "#/shared/lib/route.ts"
-import { ProjectIcon } from "#/domains/issues/ProjectIcon.tsx"
-import { PLATFORMS } from "#/domains/projects/platforms.ts"
-import { useActiveOrganization, useOrganizationTeams } from "#/domains/organizations/queries.ts"
-import { useCreateProject } from "#/domains/projects/admin.ts"
 
 export const Route = createFileRoute("/settings/organization/projects/new")({
   head: ({ match }) => ({

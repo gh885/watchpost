@@ -1,15 +1,14 @@
 import { IconArrow } from "@sentry/icons/arrow"
 import { IconGithub } from "@sentry/icons/github"
 import { IconGoogle } from "@sentry/icons/google"
-import { SOCIAL_PROVIDER_VALUES, type SocialProvider } from "@watchpost/identity/provider"
 import { useNavigate } from "@tanstack/react-router"
+import { SOCIAL_PROVIDER_VALUES, type SocialProvider } from "@watchpost/identity/provider"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import { Alert, AlertDescription, Button, toast, useAppForm } from "@/index.ts"
-
 import { authClient } from "#/auth/client.ts"
 import { useSocialProviders } from "#/shared/api/public-config.ts"
+import { Alert, AlertDescription, Button, toast, useAppForm } from "@/index.ts"
 
 type Mode = "signIn" | "recovery"
 

@@ -1,17 +1,18 @@
 import { useQuery } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
-import { useTranslation } from "react-i18next"
 import { Option } from "effect"
-import { Badge, Card, CardContent, Tabs, TabsContent, TabsList, TabsTrigger } from "@/index.ts"
-import { JsonCodeBlock } from "#/shared/ui/JsonCodeBlock.tsx"
-import { PageHeader } from "#/layout/PageHeader.tsx"
-import { QueryState } from "#/shared/query/QueryState.tsx"
-import { useProjects } from "#/domains/projects/queries.ts"
-import type { StoredEvent } from "#/shared/api/client.ts"
-import { formatTime } from "#/shared/lib/time.ts"
+import { useTranslation } from "react-i18next"
+
 import { eventQueryOptions } from "#/domains/events/queries.ts"
+import { useProjects } from "#/domains/projects/queries.ts"
 import { parseProjectSearch } from "#/domains/projects/search.ts"
+import { PageHeader } from "#/layout/PageHeader.tsx"
+import type { StoredEvent } from "#/shared/api/client.ts"
 import { pageTitle } from "#/shared/lib/route.ts"
+import { formatTime } from "#/shared/lib/time.ts"
+import { QueryState } from "#/shared/query/QueryState.tsx"
+import { JsonCodeBlock } from "#/shared/ui/JsonCodeBlock.tsx"
+import { Badge, Card, CardContent, Tabs, TabsContent, TabsList, TabsTrigger } from "@/index.ts"
 
 export const Route = createFileRoute("/events/$eventId")({
   validateSearch: parseProjectSearch,

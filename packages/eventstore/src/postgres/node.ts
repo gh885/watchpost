@@ -1,8 +1,10 @@
-import { type Queryable, atDatabase, atDecode, attemptDecode } from "@watchpost/postgres"
+import { deflateSync, inflateSync } from "node:zlib"
+
 import { type EventId, type RawEvent, RawEventSchema } from "@watchpost/events/interfaces"
+import { type Queryable, atDatabase, atDecode, attemptDecode } from "@watchpost/postgres"
 import { and, eq, inArray, sql } from "drizzle-orm"
 import { Effect, Option, Schema } from "effect"
-import { deflateSync, inflateSync } from "node:zlib"
+
 import type { StoreError } from "../eventstore.ts"
 import { eventNodes } from "./node-schema.ts"
 

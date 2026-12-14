@@ -1,16 +1,18 @@
 import { createServer } from "node:http"
-import { ConfigProvider, Effect, ErrorReporter, Layer, References } from "effect"
-import { HttpRouter } from "effect/http"
-import { Digest, SecureRandom } from "effect/crypto"
+
 import { NodeFileSystem, NodeHttpServer, NodeRuntime } from "@effect/platform-node"
 import { postgres as ingest } from "@watchpost/inbox/postgres"
 import { postgres as outcomes } from "@watchpost/inbox/postgres/outcomes"
 import { live as postgres } from "@watchpost/postgres"
 import { postgres as projects } from "@watchpost/projects/postgres"
+import { ConfigProvider, Effect, ErrorReporter, Layer, References } from "effect"
+import { Digest, SecureRandom } from "effect/crypto"
+import { HttpRouter } from "effect/http"
+
+import { apiRoutes } from "./api.ts"
 import { relayConfig } from "./config.ts"
 import { buildMiddleware } from "./http/middleware.ts"
 import { reporting } from "./http/reporting.ts"
-import { apiRoutes } from "./api.ts"
 
 const program = Effect.gen(function* () {
   const config = yield* relayConfig
