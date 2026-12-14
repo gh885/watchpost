@@ -194,6 +194,10 @@ export default defineConfig({
           "packages/issues/**",
           "packages/postgres/**",
           "packages/projects/**",
+          "packages/testing/**",
+          "packages/*/test/**",
+          "apps/*/test/**",
+          "tests/**",
         ],
         env: { node: true },
         rules: {
@@ -289,5 +293,29 @@ export default defineConfig({
   },
   test: {
     passWithNoTests: true,
+    projects: [
+      {
+        test: {
+          name: "unit",
+          environment: "node",
+          include: ["packages/*/test/**/*.test.ts", "apps/*/test/**/*.test.ts"],
+          exclude: ["**/*.integration.test.ts"],
+        },
+      },
+      {
+        test: {
+          name: "integration",
+          environment: "node",
+          include: [
+            "packages/*/test/**/*.integration.test.ts",
+            "apps/*/test/**/*.integration.test.ts",
+            "tests/integration/**/*.test.ts",
+          ],
+          globalSetup: ["./packages/testing/src/global-setup.ts"],
+          testTimeout: 30_000,
+          hookTimeout: 30_000,
+        },
+      },
+    ],
   },
 })
