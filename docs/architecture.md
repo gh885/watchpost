@@ -8,6 +8,7 @@
 - `packages/symbolication` 只有纯函数：帧加 debug id 与一个取 bundle 的回调，输出还原帧与诊断码，不做 IO；`packages/artifacts` 负责 zip、清单、索引与保留，向上提供回调需要的数据。
 - `packages/failure` 是失败词汇本身：9 个客户端可见的失败类同时是对外 problem、队列重试依据与 `last_error` 记录；`packages/wire` 只在服务端与浏览器之间共享线格式（游标、用量桶）；`packages/contract` 只描述对外形状与错误，可在浏览器执行。
 - `apps/ops` 只做运维命令入口，领域操作留在包内。
+- `packages/testing` 只是测试基础设施：数据库隔离、冻结语料读取；只能出现在 `devDependencies` 中，生产代码不得依赖。
 
 ## 错误映射
 

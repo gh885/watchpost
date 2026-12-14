@@ -1,0 +1,39 @@
+# 测试策略
+
+以不变量与真实依赖验证为主，少写 Mock 隔离单测：AI 补隔离单测会把实现的 bug 固化成断言，改代码时也容易顺手改测试修绿，行覆盖率高而变异得分低是常态。静态底座（`vp check`、`drizzle-kit check`、`fallow`、`x18n`、PostgreSQL 表约束）已经拦截类型与结构错误，自动化测试只补静态分析覆盖不到的运行时语义；E2E 只兜少数用户闭环，不测边界分支。
+
+## 目录结构
+
+| 路径                                                                               | 职责                                                         | Vitest Project |
+| ---------------------------------------------------------------------------------- | ------------------------------------------------------------ | -------------- |
+| `packages/*/test/**/*.test.ts`、`apps/*/test/**/*.test.ts`                         | 纯逻辑性质测试（PBT）、语料回归、应用内无库逻辑              | `unit`         |
+| `packages/*/test/**/*.integration.test.ts`、`apps/*/test/**/*.integration.test.ts` | 单包 / 单应用真实 PostgreSQL 与 `TestClock` 集成测试         | `integration`  |
+| `tests/integration/**/*.test.ts`                                                   | 跨应用（`relay` → `worker` → `api`）真实 PostgreSQL 闭环测试 | `integration`  |
+| `tests/fixtures/`                                                                  | 冻结语料库（真实 SDK envelope、sourcemap zip、脱敏样本）     | 数据文件       |
+| `packages/testing/`                                                                | 测试基础设施（`@watchpost/testing`，仅 `devDependencies`）   | 基础设施       |
+
+## 运行命令
+
+```bash
+vp run test              # 全量 unit + integration（需本地 PostgreSQL 运行）
+vp run test:unit         # 仅纯逻辑与 PBT，不依赖数据库
+vp run test:integration  # 仅真实 PostgreSQL 集成测试
+```
+
+本地数据库通过仓库 `compose.yaml` 与 `.env` 提供；CI 的 `test` job 起 PostgreSQL service 并用 `TEST_DATABASE_URL` 指向它。`integration` 项目的 `globalSetup` 按 `drizzle/` 迁移内容哈希维护 `watchpost_test_template`（无变更时直接复用）；每个测试套件通过 `withTestPostgres`（底层 `testPostgresLayer`）克隆独立库 `watchpost_test_<hex>`，默认使用真实时钟并在每个用例前自动清空 `public` 业务表，退出后强制删除临时库，绝不触碰开发库。需要确定性推进虚拟时钟时显式传 `{ clock: "test" }`。
+
+## 编写约定
+
+- **不 Mock 数据库**：涉及事务、约束、并发租约、时间边界与游标分页的测试一律连真实 PostgreSQL。
+- **从规格与不变量出发**：依据 `docs/`、包内 `AGENTS.md`、`@watchpost/contract`、外部协议与参考实现定义断言，不从刚写完的实现反推；必要时用独立上下文做对抗性验证。
+- **纯逻辑优先 PBT 与数据驱动**：使用 `@effect/vitest` 的 `it.effect.prop` 结合 `Schema` 生成边界样本；协议与脱敏边界优先沉淀到 `tests/fixtures/`。
+- **时序用 `TestClock`**：退避重试、租约超时、5 秒回归宽限、提交窗口推进通过 `effect/testing` 的 `TestClock` 确定性驱动，不依赖真实 `sleep`。
+- **冻结语料独立评审**：`tests/fixtures/` 中的真实样本冻结后不随功能改动顺手修改期望值。
+- **中文描述**：测试套件名、用例名与自定义断言信息统一使用中文。
+
+## 定点审计
+
+两者都不进 `vp run ready`，只在不影响日常反馈速度的时机手动跑。
+
+- **变异测试**（Stryker）：每期收尾或大重构前，只跑 `packages/events`（脱敏、归组）、`packages/issues`（状态机）与 `apps/worker` 的核心逻辑，筛掉覆盖了但没真正断言的水测试。
+- **形式化**（Quint）：只建模最怕并发交错的两个协议——事实流写入与 `COMMIT_WINDOW_SECONDS` 游标（慢事务与并发提交下会不会永久漏读）、inbox 租约与去重窗口叠加保留期清理（清理与重复上报交错时违不违背不丢正文、不重复计数）。不进常规 CRUD，也不收容空洞规约。
