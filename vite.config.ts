@@ -326,6 +326,14 @@ export default defineConfig({
   },
   run: {
     cache: true,
+    tasks: {
+      test: { command: "vp test", cache: { env: ["TEST_DATABASE_URL"] } },
+      "test:unit": { command: "vp test --project unit", cache: { env: ["TEST_DATABASE_URL"] } },
+      "test:integration": {
+        command: "vp test --project integration",
+        cache: { env: ["TEST_DATABASE_URL"] },
+      },
+    },
   },
   test: {
     passWithNoTests: true,
