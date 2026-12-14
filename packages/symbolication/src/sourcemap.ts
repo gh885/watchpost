@@ -1,4 +1,4 @@
-import { TraceMap, originalPositionFor } from "@jridgewell/trace-mapping"
+import { AnyMap, type TraceMap, originalPositionFor } from "@jridgewell/trace-mapping"
 import { Option } from "effect"
 
 import type { BundleEntry, BundleSource, SourceContext } from "./model.ts"
@@ -38,7 +38,7 @@ export const resolveSource = (mapUrl: string, source: string): string => {
 
 export const parseSourcemap = (content: Uint8Array): Option.Option<TraceMap> => {
   try {
-    return Option.some(new TraceMap(new TextDecoder("utf-8").decode(content)))
+    return Option.some(new AnyMap(new TextDecoder("utf-8").decode(content)))
   } catch {
     return Option.none()
   }

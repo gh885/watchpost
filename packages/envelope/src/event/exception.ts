@@ -1,7 +1,7 @@
 import type { Exception } from "@watchpost/events/interfaces"
 import { Option, Schema } from "effect"
 
-import { discardInvalid } from "../field.ts"
+import { discardInvalid, discardInvalidItems } from "../field.ts"
 
 const frameSchema = Schema.Struct({
   filename: discardInvalid(Schema.String),
@@ -13,7 +13,7 @@ const frameSchema = Schema.Struct({
 }).check(Schema.makeFilter((frame) => frame.filename !== undefined || frame.abs_path !== undefined))
 
 const stacktraceSchema = Schema.Struct({
-  frames: Schema.Array(discardInvalid(frameSchema)),
+  frames: discardInvalidItems(frameSchema),
 })
 
 const mechanismSchema = Schema.Struct({
@@ -29,7 +29,7 @@ const valueSchema = Schema.Struct({
 }).check(Schema.makeFilter((value) => value.type !== undefined || value.value !== undefined))
 
 export const exceptionSchema = Schema.Struct({
-  values: Schema.Array(discardInvalid(valueSchema)),
+  values: discardInvalidItems(valueSchema),
 })
 
 type ExceptionFields = typeof exceptionSchema.Type
@@ -38,15 +38,13 @@ export const flattenException = (
   exception: Option.Option<ExceptionFields>,
 ): Option.Option<Exception> =>
   Option.flatMap(exception, (value) => {
-    const values = value.values.flatMap((item) => {
-      const entry = Option.fromUndefinedOr(item)
-      if (Option.isNone(entry)) return []
-      const { stacktrace, ...rest } = entry.value
+    const values = value.values.map((entry) => {
+      const { stacktrace, ...rest } = entry
       const frames = Option.match(Option.fromUndefinedOr(stacktrace), {
         onNone: () => [],
         onSome: (trace) => trace.frames,
       })
-      return frames.length === 0 ? [rest] : [{ ...rest, stacktrace: { frames } }]
+      return frames.length === 0 ? rest : { ...rest, stacktrace: { frames } }
     })
     return values.length === 0 ? Option.none() : Option.some({ values })
   })

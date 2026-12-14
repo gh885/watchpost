@@ -1,9 +1,28 @@
-import { Effect, Schema, Struct } from "effect"
+import { Effect, Option, Schema, SchemaGetter, Struct } from "effect"
 
 export const discardInvalid = <S extends Schema.Constraint>(schema: S) =>
   Schema.optionalKey(schema).pipe(
     Schema.catchDecoding<Schema.optionalKey<S>>(() => Effect.succeedNone),
   )
+
+export const discardInvalidItems = <S extends Schema.Top & { readonly DecodingServices: never }>(
+  schema: S,
+) => {
+  const decodeItem = Schema.decodeUnknownOption(schema)
+  return Schema.Array(Schema.Unknown).pipe(
+    Schema.decodeTo(Schema.Array(Schema.toType(schema)), {
+      decode: SchemaGetter.transform((items) =>
+        items.flatMap((item) =>
+          Option.match(decodeItem(item), {
+            onNone: () => [],
+            onSome: (value) => [value],
+          }),
+        ),
+      ),
+      encode: SchemaGetter.transform((items) => [...items]),
+    }),
+  )
+}
 
 interface Optionalize extends Struct.Lambda {
   <S extends Schema.Constraint>(self: S): Schema.optionalKey<S>

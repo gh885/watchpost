@@ -31,6 +31,16 @@ const isLuhnValid = (value: string): boolean => {
   return sum % 10 === 0
 }
 
+const isDigit = (character: string | undefined): boolean =>
+  character !== undefined && character >= "0" && character <= "9"
+
+const isCreditCardMatch = (match: string, offset: number, full: string): boolean => {
+  if (full[offset - 1] === "." && isDigit(full[offset - 2])) return false
+  const end = offset + match.length
+  if (full[end] === "." && isDigit(full[end + 1])) return false
+  return isLuhnValid(match)
+}
+
 const maskTrailing = (match: string, captured: string): string =>
   `${match.slice(0, match.length - captured.length)}${REDACTED_TEXT}`
 
@@ -38,7 +48,9 @@ const redactBody = (value: string): string =>
   value
     .replace(BEARER_TOKEN_REGEX, (_match: string, prefix: string) => `${prefix}${REDACTED_TEXT}`)
     .replace(JWT_REGEX, REDACTED_TEXT)
-    .replace(CREDITCARD_REGEX, (match: string) => (isLuhnValid(match) ? REDACTED_TEXT : match))
+    .replace(CREDITCARD_REGEX, (match: string, offset: number, full: string) =>
+      isCreditCardMatch(match, offset, full) ? REDACTED_TEXT : match,
+    )
     .replace(IBAN_REGEX, REDACTED_TEXT)
     .replace(US_SSN_REGEX, REDACTED_TEXT)
     .replace(URL_AUTH_REGEX, (_match: string, prefix: string) => `${prefix}${REDACTED_TEXT}@`)
@@ -56,6 +68,8 @@ const redactString = (value: string, key: string | undefined): string => {
     : redacted
 }
 
+const PAIR_LIST_KEYS = new Set(["headers", "tags"])
+
 const isProtectedPath = (path: readonly string[]): boolean => {
   const key = path.at(-1)?.toLowerCase()
   if (key === "debug_meta" || path.includes("debug_meta")) return true
@@ -64,12 +78,29 @@ const isProtectedPath = (path: readonly string[]): boolean => {
   return path[0] === "exception" && key === "value"
 }
 
+const isKeyValuePair = (item: unknown): item is readonly [string, unknown] =>
+  Array.isArray(item) && item.length === 2 && typeof item[0] === "string"
+
+const scrubEntry = (key: string, entry: unknown, entryPath: readonly string[]): unknown => {
+  if (isProtectedPath(entryPath)) return entry
+  if (SENSITIVE_KEY_REGEX.test(key) || SENSITIVE_COOKIE_KEY_REGEX.test(key)) return REDACTED_TEXT
+  return scrubValue(entry, entryPath)
+}
+
 const scrubValue = (value: unknown, path: readonly string[]): unknown => {
   if (typeof value === "string") {
     return isProtectedPath(path) ? value : redactString(value, path.at(-1))
   }
   if (Array.isArray(value)) {
-    return value.map((item, index) => scrubValue(item, [...path, String(index)]))
+    const parentKey = path.at(-1)?.toLowerCase()
+    const treatAsPairs = parentKey !== undefined && PAIR_LIST_KEYS.has(parentKey)
+    return value.map((item, index) => {
+      if (treatAsPairs && isKeyValuePair(item)) {
+        const [pairKey, pairValue] = item
+        return [pairKey, scrubEntry(pairKey, pairValue, [...path, pairKey])]
+      }
+      return scrubValue(item, [...path, String(index)])
+    })
   }
   if (Predicate.isObject(value)) return scrubRecord(value, path)
   return value
@@ -78,11 +109,7 @@ const scrubValue = (value: unknown, path: readonly string[]): unknown => {
 const scrubRecord = (record: RawEvent, path: readonly string[]): Record<string, unknown> => {
   const result: Record<string, unknown> = {}
   for (const [key, entry] of Object.entries(record)) {
-    const entryPath = [...path, key]
-    if (isProtectedPath(entryPath)) result[key] = entry
-    else if (SENSITIVE_KEY_REGEX.test(key) || SENSITIVE_COOKIE_KEY_REGEX.test(key))
-      result[key] = REDACTED_TEXT
-    else result[key] = scrubValue(entry, entryPath)
+    result[key] = scrubEntry(key, entry, [...path, key])
   }
   return result
 }

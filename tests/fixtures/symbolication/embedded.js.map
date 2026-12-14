@@ -1,0 +1,11 @@
+{
+  "version": 3,
+  "file": "bundle.min.js",
+  "sources": ["../src/checkout.ts", "../node_modules/helper/index.js"],
+  "sourcesContent": [
+    "line 1\nline 2\nline 3\nline 4\nline 5\nline 6\nexport function submitOrder(id: string) {\n  if (!id) throw new Error(\"empty id\")\n  return id\n}\nline 11\nline 12\nline 13\nline 14",
+    "export function wrap(fn) {\n  return fn()\n}"
+  ],
+  "names": ["submitOrder", "wrap"],
+  "mappings": "AAOMA,WAAW;ACLXC,IAAI"
+}

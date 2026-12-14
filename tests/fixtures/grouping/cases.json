@@ -1,0 +1,311 @@
+[
+  {
+    "name": "仅异常类型与消息（无栈帧）",
+    "input": {
+      "type": "error",
+      "event_id": "11111111111111111111111111111111",
+      "timestamp": 1700000000,
+      "exception": {
+        "values": [{ "type": "ValueError", "value": "hello world" }]
+      }
+    },
+    "expected": {
+      "strategy": "stacktrace:2026-12-03",
+      "source": "default",
+      "components": ["error", "exception", "[\"ValueError\",[\"value\",\"hello world\"]]"]
+    }
+  },
+  {
+    "name": "异常缺 type 仅保留 value",
+    "input": {
+      "type": "error",
+      "event_id": "11111111111111111111111111111112",
+      "timestamp": 1700000000,
+      "exception": {
+        "values": [{ "value": "connection reset by peer" }]
+      }
+    },
+    "expected": {
+      "strategy": "stacktrace:2026-12-03",
+      "source": "default",
+      "components": ["error", "exception", "[null,[\"value\",\"connection reset by peer\"]]"]
+    }
+  },
+  {
+    "name": "异常缺 value 仅保留 type 兜底 unlabeled",
+    "input": {
+      "type": "error",
+      "event_id": "11111111111111111111111111111113",
+      "timestamp": 1700000000,
+      "exception": {
+        "values": [{ "type": "AbortError" }]
+      }
+    },
+    "expected": {
+      "strategy": "stacktrace:2026-12-03",
+      "source": "default",
+      "components": ["error", "exception", "[\"AbortError\",[\"value\",\"<unlabeled>\"]]"]
+    }
+  },
+  {
+    "name": "混合系统帧与 in_app 帧仅取末尾最多 3 个 in_app 帧",
+    "input": {
+      "type": "error",
+      "event_id": "11111111111111111111111111111114",
+      "timestamp": 1700000000,
+      "exception": {
+        "values": [
+          {
+            "type": "TypeError",
+            "value": "boom",
+            "stacktrace": {
+              "frames": [
+                { "filename": "node:internal/process", "function": "tick", "in_app": false },
+                { "filename": "src/a.ts", "function": "stepA", "in_app": true },
+                { "filename": "src/b.ts", "function": "stepB", "in_app": true },
+                { "filename": "node_modules/pkg/index.js", "function": "wrap", "in_app": false },
+                { "filename": "src/c.ts", "function": "stepC", "in_app": true },
+                { "filename": "src/d.ts", "function": "stepD", "in_app": true }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "expected": {
+      "strategy": "stacktrace:2026-12-03",
+      "source": "default",
+      "components": [
+        "error",
+        "exception",
+        "[\"TypeError\",[\"stacktrace\",\"[\\\"src/b.ts\\\",\\\"stepB\\\"]\",\"[\\\"src/c.ts\\\",\\\"stepC\\\"]\",\"[\\\"src/d.ts\\\",\\\"stepD\\\"]\"]]"
+      ]
+    }
+  },
+  {
+    "name": "无 in_app 帧时回退至全部帧末尾最多 3 个",
+    "input": {
+      "type": "error",
+      "event_id": "11111111111111111111111111111115",
+      "timestamp": 1700000000,
+      "exception": {
+        "values": [
+          {
+            "type": "RangeError",
+            "stacktrace": {
+              "frames": [
+                { "filename": "vendor/1.js", "function": "f1", "in_app": false },
+                { "filename": "vendor/2.js", "function": "f2", "in_app": false },
+                { "filename": "vendor/3.js", "function": "f3", "in_app": false },
+                { "filename": "vendor/4.js", "function": "f4", "in_app": false }
+              ]
+            }
+          }
+        ]
+      }
+    },
+    "expected": {
+      "strategy": "stacktrace:2026-12-03",
+      "source": "default",
+      "components": [
+        "error",
+        "exception",
+        "[\"RangeError\",[\"stacktrace\",\"[\\\"vendor/2.js\\\",\\\"f2\\\"]\",\"[\\\"vendor/3.js\\\",\\\"f3\\\"]\",\"[\\\"vendor/4.js\\\",\\\"f4\\\"]\"]]"
+      ]
+    }
+  },
+  {
+    "name": "帧缺 filename 时回退 abs_path 且缺 function 记 null",
+    "input": {
+      "type": "error",
+      "event_id": "11111111111111111111111111111116",
+      "timestamp": 1700000000,
+      "exception": {
+        "values": [
+          {
+            "type": "Error",
+            "stacktrace": {
+              "frames": [{ "abs_path": "/srv/app/checkout.ts", "in_app": true }]
+            }
+          }
+        ]
+      }
+    },
+    "expected": {
+      "strategy": "stacktrace:2026-12-03",
+      "source": "default",
+      "components": [
+        "error",
+        "exception",
+        "[\"Error\",[\"stacktrace\",\"[\\\"/srv/app/checkout.ts\\\",null]\"]]"
+      ]
+    }
+  },
+  {
+    "name": "空栈帧列表回退至异常 value 归一化",
+    "input": {
+      "type": "error",
+      "event_id": "11111111111111111111111111111117",
+      "timestamp": 1700000000,
+      "exception": {
+        "values": [
+          {
+            "type": "DatabaseError",
+            "value": "deadlock on row 42",
+            "stacktrace": { "frames": [] }
+          }
+        ]
+      }
+    },
+    "expected": {
+      "strategy": "stacktrace:2026-12-03",
+      "source": "default",
+      "components": [
+        "error",
+        "exception",
+        "[\"DatabaseError\",[\"value\",\"deadlock on row <num>\"]]"
+      ]
+    }
+  },
+  {
+    "name": "链式异常逐条参与归组",
+    "input": {
+      "type": "error",
+      "event_id": "11111111111111111111111111111118",
+      "timestamp": 1700000000,
+      "exception": {
+        "values": [
+          {
+            "type": "PgError",
+            "value": "timeout after 5000 ms"
+          },
+          {
+            "type": "OrderError",
+            "stacktrace": {
+              "frames": [{ "filename": "src/order.ts", "function": "submit", "in_app": true }]
+            }
+          }
+        ]
+      }
+    },
+    "expected": {
+      "strategy": "stacktrace:2026-12-03",
+      "source": "default",
+      "components": [
+        "error",
+        "exception",
+        "[\"PgError\",[\"value\",\"timeout after <num> ms\"]]",
+        "[\"OrderError\",[\"stacktrace\",\"[\\\"src/order.ts\\\",\\\"submit\\\"]\"]]"
+      ]
+    }
+  },
+  {
+    "name": "异常值内 UUID、URL、引号串、十六进制与数字统一占位归一化",
+    "input": {
+      "type": "error",
+      "event_id": "11111111111111111111111111111119",
+      "timestamp": 1700000000,
+      "exception": {
+        "values": [
+          {
+            "type": "FetchError",
+            "value": "req 91d597eb-dba9-460b-81e9-b412615d42a7 to https://api.example.com/v1/orders?id=99 failed at 0xdeadbeef hash 0123abcd99ef code 503 \"bad gateway\""
+          }
+        ]
+      }
+    },
+    "expected": {
+      "strategy": "stacktrace:2026-12-03",
+      "source": "default",
+      "components": [
+        "error",
+        "exception",
+        "[\"FetchError\",[\"value\",\"req <uuid> to <url> failed at <hex> hash <hex> code <num> <str>\"]]"
+      ]
+    }
+  },
+  {
+    "name": "消息事件优先使用 template 而非 formatted",
+    "input": {
+      "type": "error",
+      "event_id": "1111111111111111111111111111111a",
+      "timestamp": 1700000000,
+      "message": {
+        "template": "User %s exceeded quota %d",
+        "formatted": "User alice exceeded quota 100",
+        "params": ["alice", 100]
+      }
+    },
+    "expected": {
+      "strategy": "stacktrace:2026-12-03",
+      "source": "default",
+      "components": ["error", "message", "User %s exceeded quota %d"]
+    }
+  },
+  {
+    "name": "仅 formatted 消息事件归一动态值与空白",
+    "input": {
+      "type": "error",
+      "event_id": "1111111111111111111111111111111b",
+      "timestamp": 1700000000,
+      "message": {
+        "formatted": "  Retry   3   failed   for  'order-99'  "
+      }
+    },
+    "expected": {
+      "strategy": "stacktrace:2026-12-03",
+      "source": "default",
+      "components": ["error", "message", "Retry <num> failed for <str>"]
+    }
+  },
+  {
+    "name": "空事件无异常无消息兜底 unlabeled",
+    "input": {
+      "type": "error",
+      "event_id": "1111111111111111111111111111111c",
+      "timestamp": 1700000000
+    },
+    "expected": {
+      "strategy": "stacktrace:2026-12-03",
+      "source": "default",
+      "components": ["error", "message", "<unlabeled>"]
+    }
+  },
+  {
+    "name": "纯自定义指纹覆盖默认归组",
+    "input": {
+      "type": "error",
+      "event_id": "1111111111111111111111111111111d",
+      "timestamp": 1700000000,
+      "exception": {
+        "values": [{ "type": "TypeError", "value": "ignored by custom" }]
+      },
+      "fingerprint": ["payment-gateway", "timeout"]
+    },
+    "expected": {
+      "strategy": "stacktrace:2026-12-03",
+      "source": "custom",
+      "components": ["payment-gateway", "timeout"]
+    }
+  },
+  {
+    "name": "混合指纹合并 default 与字面量（允许空白变体）",
+    "input": {
+      "type": "error",
+      "event_id": "1111111111111111111111111111111e",
+      "timestamp": 1700000000,
+      "exception": {
+        "values": [{ "type": "ChunkLoadError", "value": "Loading chunk 42 failed" }]
+      },
+      "fingerprint": ["{{default}}", "region:cn-east"]
+    },
+    "expected": {
+      "strategy": "stacktrace:2026-12-03",
+      "source": "hybrid",
+      "components": [
+        "[\"default\",\"error\",\"exception\",\"[\\\"ChunkLoadError\\\",[\\\"value\\\",\\\"Loading chunk <num> failed\\\"]]\"]",
+        "[\"literal\",\"region:cn-east\"]"
+      ]
+    }
+  }
+]
