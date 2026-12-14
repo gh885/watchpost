@@ -2,7 +2,7 @@ import { CorruptError, UnavailableError } from "@watchpost/failure"
 import { groupReleases } from "@watchpost/issues/postgres/schema"
 import { atDatabase, atDecode, Db, type Queryable, toDate } from "@watchpost/postgres"
 import { projects } from "@watchpost/projects/postgres/schema"
-import { and, desc, eq, inArray, lt, sql } from "drizzle-orm"
+import { and, desc, eq, inArray, lt, max, sql } from "drizzle-orm"
 import { Effect, Layer, Option, Schema } from "effect"
 
 import {
@@ -283,7 +283,8 @@ const pruneReleases = Effect.fn("releases.prune")(function* (
     .select({ id: releases.id })
     .from(releases)
     .innerJoin(releaseProjects, eq(releaseProjects.releaseId, releases.id))
-    .where(lt(releaseProjects.lastSeen, before))
+    .groupBy(releases.id)
+    .having(lt(max(releaseProjects.lastSeen), before))
     .limit(limit)
     .pipe(atDatabase)
   if (rows.length === 0) return []

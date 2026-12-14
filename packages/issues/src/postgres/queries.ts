@@ -197,7 +197,11 @@ export const recordIssue = Effect.fn("issues.record")(function* (
     })
     .where(and(eq(issues.id, hash.issueId), eq(issues.projectId, input.projectId)))
     .pipe(atDatabase)
-  if (Option.isSome(regression))
+  if (Option.isSome(regression)) {
+    yield* db
+      .delete(groupResolutions)
+      .where(eq(groupResolutions.issueId, hash.issueId))
+      .pipe(atDatabase)
     yield* db
       .insert(issueActivities)
       .values({
@@ -208,6 +212,7 @@ export const recordIssue = Effect.fn("issues.record")(function* (
         status: "unresolved",
       })
       .pipe(atDatabase)
+  }
   const issueId = yield* Schema.decodeEffect(IssueIdSchema)(hash.issueId).pipe(atDecode)
   yield* recordIssueAction(db, {
     projectId: input.projectId,
