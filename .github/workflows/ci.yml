@@ -21,25 +21,22 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: voidzero-dev/setup-vp@12ac3887d08942687c0a9b09c59b320aacd7bf11 # v1.22.1
         with:
-          version: 12.29.0
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22.24.0
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
-      - run: pnpm install --frozen-lockfile
+          cache: true
+          cache-toolchain: true
+          run-install: |
+            - args: ['--frozen-lockfile']
       - name: Typecheck, lint, and format
-        run: pnpm exec vp check --deny-warnings
+        run: vp check --deny-warnings --continue-on-error
       - name: Lint styles
-        run: pnpm run stylelint
+        run: vp run stylelint
       - name: Dead code
-        run: pnpm run dead-code
+        run: vp run dead-code
       - name: Check translations
-        run: pnpm run i18n:check
+        run: vp run i18n:check
       - name: Check Drizzle migrations
-        run: pnpm run db:check
+        run: vp run db:check
 
   test:
     name: Test
@@ -65,16 +62,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: voidzero-dev/setup-vp@12ac3887d08942687c0a9b09c59b320aacd7bf11 # v1.22.1
         with:
-          version: 12.29.0
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22.24.0
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm test
+          cache: true
+          cache-toolchain: true
+          run-install: |
+            - args: ['--frozen-lockfile']
+      - run: vp run test
 
   build:
     name: Build
@@ -84,16 +78,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+      - uses: voidzero-dev/setup-vp@12ac3887d08942687c0a9b09c59b320aacd7bf11 # v1.22.1
         with:
-          version: 12.29.0
-      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
-        with:
-          node-version: 22.24.0
-          cache: pnpm
-          cache-dependency-path: pnpm-lock.yaml
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm exec vp run -r build
+          cache: true
+          cache-toolchain: true
+          run-install: |
+            - args: ['--frozen-lockfile']
+      - run: vp run -r build
 
   validate:
     name: Check, test, and build
