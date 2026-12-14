@@ -17,6 +17,7 @@ import {
   Redacted,
   Schema,
 } from "effect"
+import type { SqlClient } from "effect/sql"
 
 const TEMPLATE_DATABASE = "watchpost_test_template"
 const DATABASE_PREFIX = "watchpost_test_"
@@ -310,7 +311,9 @@ const makeTestDatabaseService = (name: string, url: Redacted.Redacted) =>
     }),
   )
 
-export const testPostgresLayer: Layer.Layer<Db | Database | TestDatabase> = Layer.unwrap(
+export type TestPostgresServices = Db | Database | TestDatabase | SqlClient.SqlClient
+
+export const testPostgresLayer: Layer.Layer<TestPostgresServices> = Layer.unwrap(
   Effect.gen(function* () {
     const { base } = yield* readTestTarget()
     const name = `${DATABASE_PREFIX}${randomBytes(6).toString("hex")}`
@@ -338,7 +341,7 @@ export interface TestPostgresOptions {
 
 export const withTestPostgres = (
   name: string,
-  body: (it: Vitest.MethodsNonLive<Db | Database | TestDatabase>) => void,
+  body: (it: Vitest.MethodsNonLive<TestPostgresServices>) => void,
   options?: TestPostgresOptions,
 ): void => {
   const excludeTestServices = (options?.clock ?? "live") === "live"
@@ -355,8 +358,8 @@ export const withTestPostgres = (
 
 export const withTestPostgresLayer = <R, E>(
   name: string,
-  extend: Layer.Layer<R, E, Db | Database | TestDatabase>,
-  body: (it: Vitest.MethodsNonLive<Db | Database | TestDatabase | R>) => void,
+  extend: Layer.Layer<R, E, TestPostgresServices>,
+  body: (it: Vitest.MethodsNonLive<TestPostgresServices | R>) => void,
   options?: TestPostgresOptions,
 ): void => {
   const combinedLayer = Layer.provideMerge(extend, testPostgresLayer)

@@ -271,7 +271,7 @@ export const setIssueStatus = Effect.fn("issues.setStatus")(function* ({
     payload.resolvedInNextRelease === true
       ? Option.some({
           type: "in_next_release" as const,
-          anchorAt: Math.floor(DateTime.toEpochMillis(now) / 1000),
+          anchorAt: DateTime.toEpochMillis(now) / 1000,
         })
       : Option.none()
   return yield* store

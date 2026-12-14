@@ -34,13 +34,14 @@ export const deliveryConsumer = (options: {
       const outcomes = Metric.frequency("notification.delivery.outcomes")
 
       const deliver = Effect.fn("notification.deliver")(function* (delivery: Delivery) {
-        const retryFrom = (reason: string) => {
+        const failFrom = (reason: string, retryable: boolean) => {
           const exhausted = delivery.attempts >= options.maxAttempts
           return outbox.fail(delivery, {
             reason,
-            retryAfter: exhausted
-              ? Option.none()
-              : Option.some(Math.min(BACKOFF_CAP_SECONDS, 2 ** delivery.attempts)),
+            retryAfter:
+              retryable && !exhausted
+                ? Option.some(Math.min(BACKOFF_CAP_SECONDS, 2 ** delivery.attempts))
+                : Option.none(),
           })
         }
         const response = yield* post(delivery)
@@ -55,13 +56,14 @@ export const deliveryConsumer = (options: {
           return
         }
         const reason = `http_${response.status}`
+        const retryable = RETRYABLE_STATUS(response.status)
         yield* Effect.logWarning("通知投递失败", { delivery: delivery.id, reason })
-        const settled = yield* retryFrom(reason)
+        const settled = yield* failFrom(reason, retryable)
         if (!settled) {
           yield* Effect.logDebug("租约已失效", { delivery: delivery.id })
           return
         }
-        yield* Metric.update(outcomes, RETRYABLE_STATUS(response.status) ? "retry" : "failed")
+        yield* Metric.update(outcomes, retryable ? "retry" : "failed")
       })
 
       const drain = Effect.fn("notification.drain")(function* () {
