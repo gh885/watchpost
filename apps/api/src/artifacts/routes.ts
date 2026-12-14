@@ -5,17 +5,17 @@ import {
   ARTIFACTS_MAX_REQUEST_BYTES,
   ArtifactStore,
   ChecksumSchema,
-  parseMultipart,
 } from "@watchpost/artifacts"
-import { DeniedError, InvalidError } from "@watchpost/failure"
+import { DeniedError, InvalidError, TooLargeError } from "@watchpost/failure"
 import { type OrganizationId, ProjectStore, type ProjectId } from "@watchpost/projects"
-import { Effect, Layer, Option, Schema } from "effect"
+import { Effect, Layer, Option, Schema, Stream } from "effect"
 import { Digest } from "effect/crypto"
 import {
   HttpRouter,
   HttpServerRequest,
   HttpServerResponse,
   HttpServerRespondable,
+  Multipart,
 } from "effect/http"
 
 import { requireOrganizationAccess, requireProjectWrite } from "../auth/organization.ts"
@@ -35,6 +35,22 @@ const AssembleBodySchema = Schema.Struct({
 const decodeBody = Schema.decodeEffect(Schema.fromJsonString(AssembleBodySchema))
 
 const invalid = (reason: string) => new InvalidError({ reason })
+
+const MULTIPART_LIMITS = Multipart.limitsServices({
+  maxParts: ARTIFACTS_CHUNKS_PER_REQUEST,
+  maxFileSize: ARTIFACTS_CHUNK_BYTES,
+  maxTotalSize: ARTIFACTS_MAX_REQUEST_BYTES,
+})
+
+const multipartFailure = (error: Multipart.MultipartError) =>
+  error.reason._tag === "Parse" || error.reason._tag === "InternalError"
+    ? new InvalidError({ reason: "multipart 解析失败" })
+    : new TooLargeError({ reason: "chunk 请求体超过限制" })
+
+const chunkPart = (part: Multipart.Part) =>
+  Multipart.isFile(part)
+    ? Effect.map(part.contentEffect, (content) => ({ name: part.name, content }))
+    : Effect.succeed({ name: part.key, content: new TextEncoder().encode(part.value) })
 
 const toResponse = <E, R>(effect: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>) =>
   effect.pipe(
@@ -82,16 +98,18 @@ const uploadChunks = Effect.fn("artifacts.uploadChunks")(function* () {
   const access = yield* requireOrganizationAccess(reference)
   if (!access.scopes.includes("project:write"))
     return yield* new DeniedError({ detail: "缺少 scope: project:write" })
-  const body = yield* request.arrayBuffer
-  const parts = parseMultipart(new Uint8Array(body), request.headers["content-type"] ?? "")
+  const parts = yield* request.multipartStream.pipe(
+    Stream.mapEffect(chunkPart, { concurrency: 1 }),
+    Stream.runCollect,
+    Effect.mapError(multipartFailure),
+    Effect.provide(MULTIPART_LIMITS),
+  )
   if (parts.length === 0) return yield* invalid("请求里没有 chunk")
-  if (parts.length > ARTIFACTS_CHUNKS_PER_REQUEST)
-    return yield* invalid(`chunk 数量超过 ${ARTIFACTS_CHUNKS_PER_REQUEST}`)
   const chunks = []
   for (const part of parts) {
-    const checksum = yield* Schema.decodeEffect(ChecksumSchema)(
-      (part.filename ?? part.name ?? "").toLowerCase(),
-    ).pipe(Effect.mapError(() => invalid("chunk 名不是 sha1")))
+    const checksum = yield* Schema.decodeEffect(ChecksumSchema)(part.name.toLowerCase()).pipe(
+      Effect.mapError(() => invalid("chunk 名不是 sha1")),
+    )
     const actual = yield* digest.digestHex(Digest.sha1, part.content)
     if (actual !== checksum) return yield* invalid(`chunk 校验和不匹配: ${checksum}`)
     chunks.push({ checksum, content: part.content })

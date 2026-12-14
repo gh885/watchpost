@@ -7,33 +7,19 @@ const CONTEXT_LINES = 5
 
 const URL_SCHEME = /^[a-z][a-z0-9+.-]*:\/\//iu
 
-const segments = (path: string): readonly string[] => path.split("/")
+const SYNTHETIC_BASE = "file:///"
 
-const normalizeSegments = (parts: readonly string[]): string => {
-  const stack: string[] = []
-  for (const part of parts) {
-    if (part === "" || part === ".") continue
-    if (part === "..") {
-      if (stack.length > 0 && stack[stack.length - 1] !== "..") stack.pop()
-      else if (stack.length === 0) continue
-      else stack.push(part)
-      continue
-    }
-    stack.push(part)
-  }
-  return stack.join("/")
-}
+const collapseSlashes = (path: string): string => path.replace(/\/{2,}/gu, "/")
 
 export const resolveSource = (mapUrl: string, source: string): string => {
   if (URL_SCHEME.test(source)) return source
   if (URL_SCHEME.test(mapUrl)) return new URL(source, mapUrl).toString()
-  const base = segments(mapUrl)
-  if (base.length === 0) return normalizeSegments(segments(source))
-  const directory = base.slice(0, -1)
-  const absolute = source.startsWith("/")
-  const merged = absolute ? segments(source) : [...directory, ...segments(source)]
-  const normalized = normalizeSegments(merged)
-  return mapUrl.startsWith("/") && !normalized.startsWith("/") ? `/${normalized}` : normalized
+  const absolute = mapUrl.startsWith("/")
+  const base = new URL(absolute ? mapUrl : `/${mapUrl}`, SYNTHETIC_BASE)
+  const resolved = new URL(source, base)
+  const path = collapseSlashes(resolved.pathname)
+  const suffix = `${resolved.search}${resolved.hash}`
+  return absolute ? `${path}${suffix}` : `${path.replace(/^\/+/u, "")}${suffix}`
 }
 
 export const parseSourcemap = (content: Uint8Array): Option.Option<TraceMap> => {

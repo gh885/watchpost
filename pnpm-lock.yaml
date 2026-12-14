@@ -240,6 +240,9 @@ catalogs:
     fallow:
       specifier: ^3.57.0
       version: 3.57.0
+    fflate:
+      specifier: ^0.8.3
+      version: 0.8.3
     i18next:
       specifier: ^27.2.12
       version: 27.2.12
@@ -760,6 +763,9 @@ importers:
       effect:
         specifier: 'catalog:'
         version: 4.2.1
+      fflate:
+        specifier: 'catalog:'
+        version: 0.8.3
     devDependencies:
       '@types/node':
         specifier: 'catalog:'

@@ -13,7 +13,7 @@ import {
   DebugIdSchema,
   type PreparedBundle,
 } from "./model.ts"
-import { readZipEntries, readZipFile, type ZipEntry } from "./zip.ts"
+import { readZipEntries, readZipFile } from "./zip.ts"
 
 const MANIFEST_PATH = "manifest.json"
 
@@ -29,9 +29,9 @@ const normalizedHeaders = (headers: Readonly<Record<string, string>>) =>
 const parseDebugId = (raw: Option.Option<string>): Option.Option<DebugId> =>
   Option.flatMap(raw, (value) => Schema.decodeOption(DebugIdSchema)(value.toLowerCase()))
 
-const readManifest = (zip: Uint8Array, entry: ZipEntry) =>
+const readManifest = (zip: Uint8Array, path: string) =>
   Effect.gen(function* () {
-    const content = readZipFile(zip, entry)
+    const content = readZipFile(zip, path)
     if (content === null) return yield* invalid("manifest.json 无法解压")
     return yield* decodeManifest(new TextDecoder("utf-8").decode(content)).pipe(
       Effect.mapError(() => invalid("manifest.json 不符合产物清单格式")),
@@ -55,7 +55,7 @@ export const prepareBundle = (zip: Uint8Array, checksum: Checksum) =>
 
     const manifestEntry = entries.find((entry) => entry.path === MANIFEST_PATH)
     if (manifestEntry === undefined) return yield* invalid("产物缺少 manifest.json")
-    const manifest = yield* readManifest(zip, manifestEntry)
+    const manifest = yield* readManifest(zip, manifestEntry.path)
     const paths = new Set(entries.map((entry) => entry.path))
 
     const files: BundleFile[] = []
@@ -97,7 +97,7 @@ export const loadBundle = (zip: Uint8Array): Option.Option<LoadedBundle> => {
   const entries = readZipEntries(zip)
   const manifestEntry = entries.find((entry) => entry.path === MANIFEST_PATH)
   if (manifestEntry === undefined) return Option.none()
-  const content = readZipFile(zip, manifestEntry)
+  const content = readZipFile(zip, manifestEntry.path)
   if (content === null) return Option.none()
   const manifest = Schema.decodeOption(Schema.fromJsonString(BundleManifestSchema))(
     new TextDecoder("utf-8").decode(content),
@@ -122,7 +122,7 @@ export const loadBundle = (zip: Uint8Array): Option.Option<LoadedBundle> => {
     read: (path) => {
       const entry = byPath.get(path)
       if (entry === undefined) return Option.none()
-      const file = readZipFile(zip, entry)
+      const file = readZipFile(zip, entry.path)
       return file === null ? Option.none() : Option.some(file)
     },
   })
