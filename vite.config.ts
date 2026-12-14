@@ -48,10 +48,18 @@ export default defineConfig({
   fmt: {
     semi: false,
     sortImports: true,
-    ignorePatterns: ["apps/console/src/ui/components/ui/**", "apps/console/src/routeTree.gen.ts"],
+    ignorePatterns: [
+      "apps/console/src/ui/components/ui/**",
+      "apps/console/src/routeTree.gen.ts",
+      "tests/fixtures/**",
+    ],
   },
   lint: {
-    ignorePatterns: ["apps/console/src/ui/components/ui/**", "apps/console/src/routeTree.gen.ts"],
+    ignorePatterns: [
+      "apps/console/src/ui/components/ui/**",
+      "apps/console/src/routeTree.gen.ts",
+      "tests/fixtures/**",
+    ],
     extends: [correctness, antipattern, strict],
     plugins: [
       "react",

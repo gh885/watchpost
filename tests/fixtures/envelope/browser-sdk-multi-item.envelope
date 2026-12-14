@@ -1,0 +1,9 @@
+{"event_id":"9ec79c33ec9942ab8353589fcb2e04dc","sent_at":"2026-12-10T08:00:00.000Z","dsn":"https://e12d836b15bb49d7bbf99e64295d995b@watchpost.example/1","sdk":{"name":"sentry.javascript.browser","version":"9.47.2"}}
+{"type":"attachment","filename":"note.txt","content_type":"text/plain","length":23}
+第一行
+第二行
+end
+{"type":"session"}
+{"sid":"00000000-0000-4000-8000-000000000001","init":true,"status":"ok"}
+{"type":"event","length":577}
+{"type":"default","level":"error","platform":"javascript","release":"web@1.4.0","environment":"production","timestamp":1796127600.5,"exception":{"values":[{"type":"TypeError","value":"无法读取空对象的属性","stacktrace":{"frames":[{"filename":"https://cdn.example/assets/index-CCHQyPjR.js","abs_path":"https://cdn.example/assets/index-CCHQyPjR.js","function":"checkout","lineno":1,"colno":57,"in_app":true}]}}]},"debug_meta":{"images":[{"type":"sourcemap","code_file":"https://cdn.example/assets/index-CCHQyPjR.js","debug_id":"91d597eb-dba9-460b-81e9-b412615d42a7"}]}}
