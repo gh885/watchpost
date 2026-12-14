@@ -8,8 +8,6 @@ export type {
 export { ArtifactStore } from "./artifact-store.ts"
 export type { LoadedBundle } from "./bundle.ts"
 export { loadBundle, prepareBundle } from "./bundle.ts"
-export type { MultipartPart } from "./multipart.ts"
-export { parseMultipart } from "./multipart.ts"
 export type {
   AssembleResult,
   AssembleState,
