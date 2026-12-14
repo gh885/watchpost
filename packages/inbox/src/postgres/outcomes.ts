@@ -1,7 +1,7 @@
 import { type UsageBucket, USAGE_OUTCOME_VALUES } from "@watchpost/wire"
 import { Db, toDate, atDatabase, type Queryable } from "@watchpost/postgres"
 import { ProjectIdSchema, type ProjectId } from "@watchpost/projects/model"
-import { and, asc, eq, gte, inArray, lt, lte, sql } from "drizzle-orm"
+import { and, asc, eq, gte, inArray, lt, sql } from "drizzle-orm"
 import { Effect, Layer, Option, Schema } from "effect"
 import {
   OutcomeStore,
@@ -205,7 +205,7 @@ export const usage = Effect.fn("outcomes.usage")(function* (
 export const pruneOutcomes = Effect.fn("outcomes.prune")(function* (db: Queryable, before: Date) {
   const result = yield* db
     .delete(ingestOutcomes)
-    .where(lte(ingestOutcomes.receivedAt, before))
+    .where(lt(ingestOutcomes.receivedAt, before))
     .pipe(atDatabase)
   return result.rowCount ?? 0
 })

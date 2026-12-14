@@ -21,6 +21,8 @@
     "effect": "catalog:"
   },
   "devDependencies": {
+    "@effect/vitest": "catalog:",
+    "@watchpost/testing": "workspace:*",
     "typescript": "catalog:",
     "vite-plus": "catalog:"
   }
