@@ -54,7 +54,7 @@
 - Source Maps 已完成上传协议、debug id 索引、帧还原、源码上下文与控制台页面；剩余的是调试符号（原生/metro）与分片压缩的验证，见 [Source Maps](source-maps.md)。
 - 用量页覆盖区间与粒度、累计/分段、客户端丢弃、各结果 score card 与按项目表；配额只能命令行设置，CSV 导出未定，按 key 限流与配额界面推迟。
 - 缺实时推送（SSE/WebSocket），worker 指标只定义未装配导出。
-- 测试有 `unit`/`integration` 两层与真实 PostgreSQL 隔离库，见 [测试策略](testing.md)；`issues` 与 `releases` 已覆盖状态机、回归宽限、重开闸门、事实流提交窗口与版本清理，集成层缺接入幂等、并发租约、告警不变量、授权矩阵，纯函数层缺 `envelope`、`events`、`symbolication`、`wire` 的 PBT 与语料回归。
+- 测试有 `unit`/`integration` 两层与真实 PostgreSQL 隔离库，见 [测试策略](testing.md)；`issues`、`releases`、`inbox`、`eventstore` 与 `worker` 已覆盖状态机、回归与重开闸门、事实流提交窗口、接入幂等、并发租约与保留期清理，集成层缺告警不变量与授权矩阵，纯函数层缺 `envelope`、`events`、`symbolication`、`wire` 的 PBT 与语料回归。
 - 缺 Playwright 关键路径冒烟（压缩包报错还原、告警与手动重试、Release 回归、限流头）、变异测试与 Quint 规约（事实流提交窗口、inbox 租约与清理）。
 
 ## 运行验收
