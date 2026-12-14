@@ -4,9 +4,10 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "ready": "vp check --deny-warnings && vp run stylelint && vp run dead-code && pnpm run i18n:check && vp test && vp run -r build",
+    "ready": "vp check --deny-warnings && vp run stylelint && vp run dead-code && vp run i18n:check && vp test && vp run -r build",
     "dead-code": "fallow dead-code",
-    "capture-envelope": "node --env-file-if-exists=.env scripts/capture-envelope.ts",
+    "capture-envelope": "vpx --env-file-if-exists=.env ./scripts/capture-envelope.ts",
+    "coverage": "vp test run --coverage",
     "i18n:check": "x18n check --max-warnings 0",
     "i18n:ui": "x18n ui",
     "test": "vp test",
@@ -29,6 +30,7 @@
     "@sentry/node": "catalog:",
     "@shadcn/lint": "catalog:",
     "@types/node": "catalog:",
+    "@vitest/coverage-v8": "catalog:",
     "@watchpost/config": "workspace:*",
     "@watchpost/envelope": "workspace:*",
     "@x18n/cli": "catalog:",
@@ -54,6 +56,11 @@
     "packageManager": {
       "name": "pnpm",
       "version": "12.29.0",
+      "onFail": "download"
+    },
+    "runtime": {
+      "name": "node",
+      "version": "22.24.0",
       "onFail": "download"
     }
   },

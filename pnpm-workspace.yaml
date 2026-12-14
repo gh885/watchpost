@@ -33,6 +33,7 @@ catalog:
   "@shadcn/lint": 0.2.5
   "@tanstack/react-table": ^9.3.1
   "@types/node": ^26.6.12
+  "@vitest/coverage-v8": 5.1.2
   "@x18n/cli": ^0.1.15
   "@x18n/core": ^0.1.15
   "better-auth": ^1.7.30
