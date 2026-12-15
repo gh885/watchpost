@@ -94,7 +94,7 @@ export const requireProjectWrite = Effect.fn("auth.projectWrite")(function* (
     return yield* new DeniedError({ detail: "缺少 scope: project:write" })
   if (Option.isSome(access.projectIds)) {
     const limited = access.projectIds.value
-    if (!projectIds.every((projectId) => limited.includes(projectId)))
+    if (limited.length > 0 && !projectIds.every((projectId) => limited.includes(projectId)))
       return yield* new DeniedError({ detail: "token 未授权该项目" })
   }
   if (Option.isSome(access.userId)) {
