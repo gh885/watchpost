@@ -30,6 +30,7 @@
     "@sentry/browser": "catalog:",
     "@sentry/node": "catalog:",
     "@shadcn/lint": "catalog:",
+    "@tanstack/oracles": "catalog:",
     "@types/node": "catalog:",
     "@vitest/coverage-v8": "catalog:",
     "@watchpost/alerts": "workspace:*",
@@ -52,12 +53,14 @@
     "effect": "catalog:",
     "esbuild": "catalog:",
     "fallow": "catalog:",
+    "fast-check": "catalog:",
     "fflate": "catalog:",
     "oxlint-plugin-react-doctor": "catalog:",
     "relay": "workspace:*",
     "stylelint": "catalog:",
     "typescript": "catalog:",
     "vite-plus": "catalog:",
+    "vitest": "catalog:",
     "worker": "workspace:*"
   },
   "optionalDependencies": {

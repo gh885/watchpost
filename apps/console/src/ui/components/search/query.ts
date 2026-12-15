@@ -57,10 +57,10 @@ function unquote(value: string): string {
   return value
 }
 
+const quoteValue = (value: string): string => `"${value.replace(/"/g, '\\"')}"`
+
 function quoteIfNeeded(value: string): string {
-  if (value === "" || /[\s"]/.test(value)) {
-    return `"${value.replace(/"/g, '\\"')}"`
-  }
+  if (value === "" || /[\s"]/.test(value)) return quoteValue(value)
   return value
 }
 
@@ -77,22 +77,21 @@ export function parseSearchQuery(query: string): SearchToken[] {
           value,
           negated: match[1] === "-",
         })
-        continue
       }
+      continue
     }
     const value = unquote(chunk)
-    const last = tokens[tokens.length - 1]
-    if (last?.type === "text") {
-      tokens[tokens.length - 1] = { type: "text", value: `${last.value} ${value}` }
-    } else {
-      tokens.push({ type: "text", value })
-    }
+    if (value !== "") tokens.push({ type: "text", value })
   }
   return tokens
 }
 
 export function serializeSearchToken(token: SearchToken): string {
-  if (token.type === "text") return quoteIfNeeded(token.value)
+  if (token.type === "text") {
+    return FILTER_TOKEN_PATTERN.test(token.value)
+      ? quoteValue(token.value)
+      : quoteIfNeeded(token.value)
+  }
   return `${token.negated ? "-" : ""}${token.key}:${quoteIfNeeded(token.value)}`
 }
 
