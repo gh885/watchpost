@@ -1,7 +1,8 @@
 {
   "extends": "./tsconfig.base.json",
   "compilerOptions": {
-    "module": "nodenext",
-    "moduleResolution": "nodenext"
-  }
+    "types": ["node"]
+  },
+  "include": ["*.config.ts", "scripts", "tests"],
+  "exclude": ["apps", "packages", "node_modules", "coverage", "test-results", "playwright-report"]
 }
