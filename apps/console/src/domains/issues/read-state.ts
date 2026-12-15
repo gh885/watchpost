@@ -1,5 +1,5 @@
 import { Option, Schema } from "effect"
-import { useSyncExternalStore } from "react"
+import { useCallback, useSyncExternalStore } from "react"
 
 import { readStored, writeStored } from "#/shared/lib/storage.ts"
 
@@ -8,16 +8,21 @@ const READ_LIMIT = 1000
 
 const idsOf = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Array(Schema.String)))
 
-function subscribe(callback: () => void) {
-  window.addEventListener("storage", callback)
-  window.addEventListener(READ_EVENT, callback)
-  return () => {
-    window.removeEventListener("storage", callback)
-    window.removeEventListener(READ_EVENT, callback)
-  }
-}
-
 export function useIssueReadState(key: string) {
+  const subscribe = useCallback(
+    (callback: () => void) => {
+      const onStorage = (event: StorageEvent) => {
+        if (event.key === key || event.key === null) callback()
+      }
+      window.addEventListener("storage", onStorage)
+      window.addEventListener(READ_EVENT, callback)
+      return () => {
+        window.removeEventListener("storage", onStorage)
+        window.removeEventListener(READ_EVENT, callback)
+      }
+    },
+    [key],
+  )
   const snapshot = useSyncExternalStore(
     subscribe,
     () => readStored(key).pipe(Option.getOrElse(() => "[]")),

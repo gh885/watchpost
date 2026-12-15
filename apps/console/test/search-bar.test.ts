@@ -123,13 +123,16 @@ describe("SearchBar 状态机不变量", () => {
   it("异步联想遵循 200ms 防抖、过期请求丢弃与缓存命中立即返回", async () => {
     const clock = new SimulatedClock()
     const resolvers = new Map<string, (values: { value: string }[]) => void>()
+    const signals = new Map<string, AbortSignal>()
     const fetched: string[] = []
 
-    const getValues = (search: string) =>
-      new Promise<{ value: string }[]>((resolve) => {
+    const getValues = (search: string, signal?: AbortSignal) => {
+      if (signal !== undefined) signals.set(search, signal)
+      return new Promise<{ value: string }[]>((resolve) => {
         fetched.push(search)
         resolvers.set(search, resolve)
       })
+    }
 
     const actor = createActor(searchBarMachine, {
       input: { initialTab: "all" },
@@ -161,6 +164,7 @@ describe("SearchBar 状态机不变量", () => {
       query: { contextKey: "environment:prod", valuePart: "prod", getValues },
     })
     expect(actor.getSnapshot().matches({ asyncLookup: "debouncing" })).toBe(true)
+    expect(signals.get("pr")?.aborted).toBe(true)
 
     resolvers.get("pr")?.([{ value: "stale" }])
     await flushMicrotasks()

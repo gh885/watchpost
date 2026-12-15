@@ -24,19 +24,33 @@ function writeScrollTop(scroller: HTMLElement | null, value: number): void {
   scroller.scrollTop = value
 }
 
+let cancelActiveScroll: (() => void) | null = null
+
 export function scrollElementIntoView(element: HTMLElement, offset: number, duration = 600): void {
   const scroller = findScrollParent(element)
   const from = readScrollTop(scroller)
   const to = from + element.getBoundingClientRect().top - offset
+  cancelActiveScroll?.()
   if (window.matchMedia("(prefers-reduced-motion: reduce)").matches) {
     writeScrollTop(scroller, to)
     return
   }
   const start = performance.now()
+  let frame = 0
+  const stop = () => {
+    cancelAnimationFrame(frame)
+    window.removeEventListener("wheel", stop)
+    window.removeEventListener("touchstart", stop)
+    if (cancelActiveScroll === stop) cancelActiveScroll = null
+  }
   const step = (now: number) => {
     const progress = Math.min((now - start) / duration, 1)
     writeScrollTop(scroller, from + (to - from) * easeInOutCubic(progress))
-    if (progress < 1) requestAnimationFrame(step)
+    if (progress < 1) frame = requestAnimationFrame(step)
+    else stop()
   }
-  requestAnimationFrame(step)
+  cancelActiveScroll = stop
+  window.addEventListener("wheel", stop, { passive: true })
+  window.addEventListener("touchstart", stop, { passive: true })
+  frame = requestAnimationFrame(step)
 }

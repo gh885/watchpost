@@ -5,15 +5,21 @@ export function useStuck(ref: RefObject<HTMLElement | null>, top: number): boole
   useEffect(() => {
     const element = ref.current
     if (element === null) return undefined
-    const update = () => {
+    let frame: number | null = null
+    const measure = () => {
+      frame = null
       setStuck(element.getBoundingClientRect().top <= top + 0.5)
     }
-    update()
-    document.addEventListener("scroll", update, { capture: true, passive: true })
-    window.addEventListener("resize", update)
+    const schedule = () => {
+      frame ??= requestAnimationFrame(measure)
+    }
+    schedule()
+    document.addEventListener("scroll", schedule, { capture: true, passive: true })
+    window.addEventListener("resize", schedule, { passive: true })
     return () => {
-      document.removeEventListener("scroll", update, { capture: true })
-      window.removeEventListener("resize", update)
+      if (frame !== null) cancelAnimationFrame(frame)
+      document.removeEventListener("scroll", schedule, { capture: true })
+      window.removeEventListener("resize", schedule)
     }
   }, [ref, top])
   return stuck

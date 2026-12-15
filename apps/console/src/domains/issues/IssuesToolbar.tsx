@@ -1,6 +1,6 @@
 import { LEVEL_VALUES } from "@watchpost/contract"
 import { Option } from "effect"
-import { useCallback, useEffect, useState } from "react"
+import { useCallback, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import type { OrganizationMember } from "#/domains/organizations/queries.ts"
@@ -37,6 +37,12 @@ export function IssuesToolbar({
     projectId ?? "",
     "assigned",
   )
+  const environmentFacets = useIssueTagValues(
+    Option.fromUndefinedOr(userId),
+    projectId ?? "",
+    "environment",
+  )
+  const envValues = (environmentFacets.data?.values ?? []).map((facet) => facet.value)
   const recentKey = `watchpost:recent-issue-searches:${userId ?? "anonymous"}:${projectId ?? "all"}`
   const [recentQueries, setRecentQueries] = useState<string[]>(() => loadRecentSearches(recentKey))
   const [loadedRecentKey, setLoadedRecentKey] = useState(recentKey)
@@ -46,14 +52,16 @@ export function IssuesToolbar({
   }
 
   const loadTagValues = useCallback(
-    async (key: string, searchTerm: string) => {
+    async (key: string, searchTerm: string, signal?: AbortSignal) => {
       if (projectId === undefined || projectId === "") return []
       try {
-        const result = await request((api) =>
-          api.issues.getIssueTagValues({
-            params: { projectId: decodeProjectId(projectId) },
-            query: { key, ...(searchTerm === "" ? {} : { search: searchTerm }), limit: 20 },
-          }),
+        const result = await request(
+          (api) =>
+            api.issues.getIssueTagValues({
+              params: { projectId: decodeProjectId(projectId) },
+              query: { key, ...(searchTerm === "" ? {} : { search: searchTerm }), limit: 20 },
+            }),
+          signal,
         )
         return result.values
       } catch {
@@ -63,23 +71,6 @@ export function IssuesToolbar({
     [projectId],
   )
 
-  const [envState, setEnvState] = useState<{
-    for: typeof loadTagValues
-    values: string[]
-  } | null>(null)
-  const envValues = envState?.for === loadTagValues ? envState.values : []
-  useEffect(() => {
-    let cancelled = false
-    const load = async () => {
-      const values = await loadTagValues("environment", "")
-      if (cancelled) return
-      setEnvState({ for: loadTagValues, values: values.map((value) => value.value) })
-    }
-    void load()
-    return () => {
-      cancelled = true
-    }
-  }, [loadTagValues])
   const [saveOpen, setSaveOpen] = useState(false)
 
   const filterKeySections = [
@@ -159,7 +150,8 @@ export function IssuesToolbar({
         {
           key: "environment",
           description: t("search.keyEnvironment"),
-          getValues: (searchTerm: string) => loadTagValues("environment", searchTerm),
+          getValues: (searchTerm: string, signal?: AbortSignal) =>
+            loadTagValues("environment", searchTerm, signal),
         },
       ],
     },

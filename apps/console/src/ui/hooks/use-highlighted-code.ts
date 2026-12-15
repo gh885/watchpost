@@ -22,7 +22,9 @@ export function useHighlightedCode(value: string, language: string) {
     }
 
     load().catch(() => {
-      setLoaded(null)
+      if (!cancelled) {
+        setLoaded(null)
+      }
     })
 
     return () => {
