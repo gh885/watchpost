@@ -7,16 +7,13 @@ import { withTestPostgresLayer } from "@watchpost/testing/postgres"
 import { eq, sql } from "drizzle-orm"
 import { Effect, Layer, Option, Schema } from "effect"
 
-import {
-  ingestQueueLayer as inboxPostgres,
-  outcomeStoreLayer as outcomesPostgres,
-} from "../src/db/index.ts"
+import { ingestQueueLayer, outcomeStoreLayer } from "../src/db/index.ts"
 import { inbox, ingestOutcomes } from "../src/db/schema.ts"
 import { OutcomeStore } from "../src/outcome/service.ts"
 import type { EventPayload } from "../src/queue/model.ts"
 import { IngestQueue } from "../src/queue/service.ts"
 
-const combinedLayer = Layer.merge(inboxPostgres, outcomesPostgres)
+const combinedLayer = Layer.merge(ingestQueueLayer, outcomeStoreLayer)
 
 const projectId = (value: string): ProjectId =>
   Option.getOrThrow(Schema.decodeOption(ProjectIdSchema)(value))

@@ -1,23 +1,20 @@
 import { assert } from "@effect/vitest"
-import { artifactStoreLayer as artifactsPostgres } from "@watchpost/artifacts/db"
+import { artifactStoreLayer } from "@watchpost/artifacts/db"
 import { EventIdSchema, type EventId, type ProjectEvent } from "@watchpost/events/interfaces"
-import { eventStoreLayer as eventStorePostgres } from "@watchpost/eventstore/db"
+import { eventStoreLayer } from "@watchpost/eventstore/db"
 import { eventNodes, events as eventTable } from "@watchpost/eventstore/db/schema"
 import { EventStore } from "@watchpost/eventstore/service"
 import { CorruptError, FailureSchema, UnavailableError } from "@watchpost/failure"
 import type { EventPayload } from "@watchpost/inbox"
-import {
-  ingestQueueLayer as inboxPostgres,
-  outcomeStoreLayer as outcomesPostgres,
-} from "@watchpost/inbox/db"
+import { ingestQueueLayer, outcomeStoreLayer } from "@watchpost/inbox/db"
 import { IngestQueue, OutcomeStore } from "@watchpost/inbox/service"
 import { IssueIdSchema } from "@watchpost/issues"
-import { issueStoreLayer as issueStorePostgres } from "@watchpost/issues/db"
+import { issueStoreLayer } from "@watchpost/issues/db"
 import { IssueStore } from "@watchpost/issues/service"
 import { Db } from "@watchpost/postgres"
 import { ProjectIdSchema, type ProjectId } from "@watchpost/projects"
 import { projects } from "@watchpost/projects/db/schema"
-import { releaseStoreLayer as releaseStorePostgres } from "@watchpost/releases/db"
+import { releaseStoreLayer } from "@watchpost/releases/db"
 import { ReleaseStore } from "@watchpost/releases/service"
 import { withTestPostgresLayer } from "@watchpost/testing/postgres"
 import { and, eq, sql } from "drizzle-orm"
@@ -31,12 +28,12 @@ const cryptoLayer = Layer.merge(Digest.layerWebCrypto, SecureRandom.layerWebCryp
 
 const storageLayer = Layer.provideMerge(
   Layer.mergeAll(
-    eventStorePostgres,
-    issueStorePostgres(eventTable),
-    releaseStorePostgres,
-    inboxPostgres,
-    outcomesPostgres,
-    artifactsPostgres({ retentionDays: 30 }),
+    eventStoreLayer,
+    issueStoreLayer(eventTable),
+    releaseStoreLayer,
+    ingestQueueLayer,
+    outcomeStoreLayer,
+    artifactStoreLayer({ retentionDays: 30 }),
   ),
   cryptoLayer,
 )
@@ -345,7 +342,7 @@ withTestPostgresLayer(
   },
 )
 
-const consumerBaseLayer = Layer.merge(inboxPostgres, outcomesPostgres)
+const consumerBaseLayer = Layer.merge(ingestQueueLayer, outcomeStoreLayer)
 
 withTestPostgresLayer(
   "worker consumer 重试退避、终态失败、耗尽保留与租约失效放弃不变量",

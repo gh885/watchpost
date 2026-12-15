@@ -2,32 +2,23 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 
 import { NodeHttpClient, NodeHttpServer } from "@effect/platform-node"
 import { layer as vitestLayer, type Vitest } from "@effect/vitest"
-import {
-  alertStoreLayer as alertsPostgres,
-  notificationOutboxLayer as alertOutbox,
-} from "@watchpost/alerts/db"
-import { artifactStoreLayer as artifactsPostgres } from "@watchpost/artifacts/db"
-import { eventStoreLayer as eventStorePostgres } from "@watchpost/eventstore/db"
-import { events as eventTable } from "@watchpost/eventstore/db/schema"
+import { alertStoreLayer, notificationOutboxLayer } from "@watchpost/alerts/db"
+import { artifactStoreLayer } from "@watchpost/artifacts/db"
+import { eventStoreLayer } from "@watchpost/eventstore/db"
+import { events } from "@watchpost/eventstore/db/schema"
 import { AUTH_SCOPE_VALUES } from "@watchpost/identity"
 import {
   identityLayer,
-  membershipStoreLayer as membershipStore,
-  organizationStoreLayer as organizationStore,
+  membershipStoreLayer,
+  organizationStoreLayer,
   provisionIdentity,
   provisionToken,
-  tokenStoreLayer as tokenStore,
-  userTokenStoreLayer as userTokenStore,
+  tokenStoreLayer,
+  userTokenStoreLayer,
 } from "@watchpost/identity/db"
 import { passwordResetNotifier } from "@watchpost/identity/service"
-import {
-  ingestQueueLayer as inboxPostgres,
-  outcomeStoreLayer as outcomesPostgres,
-} from "@watchpost/inbox/db"
-import {
-  actionLogLayer as actionsPostgres,
-  issueStoreLayer as issueStorePostgres,
-} from "@watchpost/issues/db"
+import { ingestQueueLayer, outcomeStoreLayer } from "@watchpost/inbox/db"
+import { actionLogLayer, issueStoreLayer } from "@watchpost/issues/db"
 import {
   dsnOf,
   OrganizationIdSchema,
@@ -39,12 +30,8 @@ import {
   type ProjectSlug,
   type TeamId,
 } from "@watchpost/projects"
-import {
-  projectKeyStoreLayer as projectKeysStore,
-  projectStoreLayer as projectsPostgres,
-  provisionProject,
-} from "@watchpost/projects/db"
-import { releaseStoreLayer as releasesPostgres } from "@watchpost/releases/db"
+import { projectKeyStoreLayer, projectStoreLayer, provisionProject } from "@watchpost/projects/db"
+import { releaseStoreLayer } from "@watchpost/releases/db"
 import {
   cleanDatabaseLayer,
   testPostgresLayer,
@@ -250,20 +237,20 @@ const cryptoLayer = Layer.merge(Digest.layerWebCrypto, SecureRandom.layerWebCryp
 
 const sharedDomainLayer = Layer.provideMerge(
   Layer.mergeAll(
-    eventStorePostgres,
-    issueStorePostgres(eventTable),
-    actionsPostgres,
-    alertsPostgres,
-    alertOutbox,
-    inboxPostgres,
-    outcomesPostgres,
-    releasesPostgres,
-    projectsPostgres,
-    artifactsPostgres({ retentionDays: ARTIFACTS_RETENTION_DAYS }),
-    tokenStore,
-    userTokenStore,
-    membershipStore,
-    organizationStore,
+    eventStoreLayer,
+    issueStoreLayer(events),
+    actionLogLayer,
+    alertStoreLayer,
+    notificationOutboxLayer,
+    ingestQueueLayer,
+    outcomeStoreLayer,
+    releaseStoreLayer,
+    projectStoreLayer,
+    artifactStoreLayer({ retentionDays: ARTIFACTS_RETENTION_DAYS }),
+    tokenStoreLayer,
+    userTokenStoreLayer,
+    membershipStoreLayer,
+    organizationStoreLayer,
     passwordResetNotifier(() => Effect.void),
   ),
   cryptoLayer,
@@ -317,7 +304,7 @@ const buildServersLayer = Layer.effect(
       Layer.provide(eventRetention(EVENT_RETENTION_DAYS)),
       Layer.provide(authorization),
       Layer.provide(apiIdentityLayer),
-      Layer.provide(projectKeysStore({ ingestUrl: relayUrl })),
+      Layer.provide(projectKeyStoreLayer({ ingestUrl: relayUrl })),
       Layer.provide(Layer.succeed(HttpServer.HttpServer, apiServer)),
       Layer.provide(NodeHttpServer.layerHttpServices),
       Layer.provide(Layer.succeedContext(baseContext)),

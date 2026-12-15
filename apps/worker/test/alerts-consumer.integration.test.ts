@@ -1,12 +1,9 @@
 import { assert } from "@effect/vitest"
-import {
-  alertStoreLayer as alertStorePostgres,
-  notificationOutboxLayer as outboxPostgres,
-} from "@watchpost/alerts/db"
+import { alertStoreLayer, notificationOutboxLayer } from "@watchpost/alerts/db"
 import { AlertStore, NotificationOutbox } from "@watchpost/alerts/service"
 import { EventIdSchema, type EventId } from "@watchpost/events/interfaces"
 import { IssueIdSchema, type IssueId } from "@watchpost/issues"
-import { actionLogLayer as actionLogPostgres } from "@watchpost/issues/db"
+import { actionLogLayer } from "@watchpost/issues/db"
 import { ActionLog } from "@watchpost/issues/service"
 import { Db, toDate } from "@watchpost/postgres"
 import { ProjectIdSchema, type ProjectId } from "@watchpost/projects"
@@ -19,9 +16,9 @@ import { alertConsumer } from "../src/alert_consumer.ts"
 import { deliveryConsumer } from "../src/delivery_consumer.ts"
 
 const storageLayer = Layer.mergeAll(
-  alertStorePostgres,
-  outboxPostgres,
-  actionLogPostgres,
+  alertStoreLayer,
+  notificationOutboxLayer,
+  actionLogLayer,
   Layer.succeed(References.MinimumLogLevel, "Error"),
 )
 

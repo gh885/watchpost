@@ -1,9 +1,9 @@
 import { createServer } from "node:http"
 
 import { NodeFileSystem, NodeHttpServer, NodeRuntime } from "@effect/platform-node"
-import { ingestQueueLayer as ingest, outcomeStoreLayer as outcomes } from "@watchpost/inbox/db"
+import { ingestQueueLayer, outcomeStoreLayer } from "@watchpost/inbox/db"
 import { live as postgres } from "@watchpost/postgres"
-import { projectStoreLayer as projects } from "@watchpost/projects/db"
+import { projectStoreLayer } from "@watchpost/projects/db"
 import { ConfigProvider, Effect, ErrorReporter, Layer, References } from "effect"
 import { Digest, SecureRandom } from "effect/crypto"
 import { HttpRouter } from "effect/http"
@@ -20,7 +20,7 @@ const program = Effect.gen(function* () {
     middleware: buildMiddleware(config.maxBodyBytes),
   }).pipe(
     Layer.provide(ErrorReporter.layer([reporting(context)])),
-    Layer.provide([ingest, outcomes, projects]),
+    Layer.provide([ingestQueueLayer, outcomeStoreLayer, projectStoreLayer]),
     Layer.provide(Digest.layerWebCrypto),
     Layer.provide(postgres({ url: config.databaseUrl })),
     Layer.provide(SecureRandom.layerWebCrypto),

@@ -11,10 +11,7 @@ import { TestClock } from "effect/testing"
 
 import { COMMIT_WINDOW_SECONDS, type RecordedAction } from "../src/action-log/model.ts"
 import { ActionLog } from "../src/action-log/service.ts"
-import {
-  actionLogLayer as actionLogPostgres,
-  issueStoreLayer as issueStorePostgres,
-} from "../src/db/index.ts"
+import { actionLogLayer, issueStoreLayer } from "../src/db/index.ts"
 import {
   issueActionLog,
   groupHashes,
@@ -48,7 +45,7 @@ const testEventsTable = snakeCase.table("events", {
   title: text().notNull(),
 })
 
-const issuesLayer = Layer.merge(issueStorePostgres(testEventsTable), actionLogPostgres)
+const issuesLayer = Layer.merge(issueStoreLayer(testEventsTable), actionLogLayer)
 
 const projectId = (value: string): ProjectId =>
   Option.getOrThrow(Schema.decodeOption(ProjectIdSchema)(value))

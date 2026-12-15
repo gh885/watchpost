@@ -6,7 +6,7 @@ import {
   type AlertCondition,
   type AlertRule,
 } from "@watchpost/alerts"
-import { alertStoreLayer as alerts } from "@watchpost/alerts/db"
+import { alertStoreLayer } from "@watchpost/alerts/db"
 import { AlertStore } from "@watchpost/alerts/service"
 import { databaseUrl } from "@watchpost/config"
 import { live as postgres } from "@watchpost/postgres"
@@ -97,7 +97,7 @@ const runtimeLayers = Layer.mergeAll(
   NodeServices.layer,
   ConfigProvider.layer(ConfigProvider.fromEnv()),
   connection.pipe(Layer.provide(NodeServices.layer)),
-  alerts,
+  alertStoreLayer,
 )
 
 NodeRuntime.runMain(program.pipe(Command.run({ version: "0.0.0" }), Effect.provide(runtimeLayers)))

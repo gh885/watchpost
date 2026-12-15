@@ -1,13 +1,10 @@
 import { createServer } from "node:http"
 
 import { NodeHttpServer } from "@effect/platform-node"
-import {
-  alertStoreLayer as alerts,
-  notificationOutboxLayer as alertOutbox,
-} from "@watchpost/alerts/db"
-import { artifactStoreLayer as artifacts } from "@watchpost/artifacts/db"
-import { eventStoreLayer as eventStorePostgres } from "@watchpost/eventstore/db"
-import { events as eventTable } from "@watchpost/eventstore/db/schema"
+import { alertStoreLayer, notificationOutboxLayer } from "@watchpost/alerts/db"
+import { artifactStoreLayer } from "@watchpost/artifacts/db"
+import { eventStoreLayer } from "@watchpost/eventstore/db"
+import { events } from "@watchpost/eventstore/db/schema"
 import {
   configuredProviders,
   identityLayer,
@@ -17,14 +14,11 @@ import {
   userTokenStoreLayer,
 } from "@watchpost/identity/db"
 import { passwordResetNotifier } from "@watchpost/identity/service"
-import { outcomeStoreLayer as outcomes } from "@watchpost/inbox/db"
-import { issueStoreLayer as issueStorePostgres } from "@watchpost/issues/db"
+import { outcomeStoreLayer } from "@watchpost/inbox/db"
+import { issueStoreLayer } from "@watchpost/issues/db"
 import { live as postgres } from "@watchpost/postgres"
-import {
-  projectKeyStoreLayer as projectKeysStore,
-  projectStoreLayer as projects,
-} from "@watchpost/projects/db"
-import { releaseStoreLayer as releases } from "@watchpost/releases/db"
+import { projectKeyStoreLayer, projectStoreLayer } from "@watchpost/projects/db"
+import { releaseStoreLayer } from "@watchpost/releases/db"
 import { Effect, Layer, Option } from "effect"
 import { Digest, SecureRandom } from "effect/crypto"
 import { FetchHttpClient, HttpMiddleware, HttpRouter } from "effect/http"
@@ -84,16 +78,16 @@ export const appLayer = (config: ApiConfig) =>
       Layer.provide(userTokenStoreLayer),
       Layer.provide(membershipStoreLayer),
       Layer.provide(organizationStoreLayer),
-      Layer.provide(projects),
-      Layer.provide(projectKeysStore({ ingestUrl: config.ingestUrl })),
-      Layer.provide(artifacts({ retentionDays: config.artifactsRetentionDays })),
+      Layer.provide(projectStoreLayer),
+      Layer.provide(projectKeyStoreLayer({ ingestUrl: config.ingestUrl })),
+      Layer.provide(artifactStoreLayer({ retentionDays: config.artifactsRetentionDays })),
       Layer.provide(Digest.layerWebCrypto),
       Layer.provide(SecureRandom.layerWebCrypto),
-      Layer.provide(outcomes),
-      Layer.provide([alerts, releases, alertOutbox, eventStorePostgres]),
+      Layer.provide(outcomeStoreLayer),
+      Layer.provide([alertStoreLayer, releaseStoreLayer, notificationOutboxLayer, eventStoreLayer]),
     )
     .pipe(
-      Layer.provide(issueStorePostgres(eventTable)),
+      Layer.provide(issueStoreLayer(events)),
       Layer.provide(postgres({ url: config.databaseUrl })),
       Layer.provide(NodeHttpServer.layer(() => createServer(), { port: config.port })),
       Layer.provide(tracing),

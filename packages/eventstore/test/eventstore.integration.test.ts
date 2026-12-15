@@ -14,7 +14,7 @@ import type { Cursor } from "@watchpost/wire"
 import { and, eq } from "drizzle-orm"
 import { Effect, Exit, Option, Schema } from "effect"
 
-import { eventStoreLayer as eventStorePostgres } from "../src/db/index.ts"
+import { eventStoreLayer } from "../src/db/index.ts"
 import { eventNodes, events } from "../src/db/schema.ts"
 import type { EventSummary } from "../src/index.ts"
 import {
@@ -103,7 +103,7 @@ const makeSelectOptions = (overrides: Partial<IssueEventOptions> = {}): IssueEve
 
 withTestPostgresLayer(
   "EventStore 正文与索引分离、重复拦截及缺失语义不变量",
-  eventStorePostgres,
+  eventStoreLayer,
   (test) => {
     test.effect(
       "写入同时落索引与压缩正文，保留 raw 扩展字段，重复写入报错，跨项目独立且 user_key 按优先级投影",
@@ -239,7 +239,7 @@ withTestPostgresLayer(
 
 withTestPostgresLayer(
   "EventStore 游标分页、事件前后导航与接收时间保留清理不变量",
-  eventStorePostgres,
+  eventStoreLayer,
   (test) => {
     test.effect(
       "list 按 received_at 游标分页不重不漏，selectIssueEvent 按 (timestamp, event_id) 稳定导航",
