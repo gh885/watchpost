@@ -2,11 +2,11 @@ import { expect, test as base, type Page } from "@playwright/test"
 
 import { createE2ERuntime, type E2ERuntimeHandle, type Tenant } from "./runtime.ts"
 
-type WorkerFixtures = {
+export type WorkerFixtures = {
   readonly runtime: E2ERuntimeHandle
 }
 
-type TestFixtures = {
+export type TestFixtures = {
   readonly env: E2ERuntimeHandle
 }
 

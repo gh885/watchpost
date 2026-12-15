@@ -5,7 +5,7 @@ import {
   type AppLocale,
 } from "./locales.ts"
 
-type Catalog = Record<AppLocale, Record<string, Record<string, string>>>
+export type Catalog = Record<AppLocale, Record<string, Record<string, string>>>
 
 function emptyCatalog(): Catalog {
   return Object.fromEntries(SUPPORTED_LOCALES.map((locale) => [locale, {}]))

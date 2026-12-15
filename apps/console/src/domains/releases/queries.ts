@@ -2,7 +2,7 @@ import { queryOptions, useInfiniteQuery, useQuery } from "@tanstack/react-query"
 import { type Cursor, ProjectIdSchema } from "@watchpost/contract"
 import { Option, Schema } from "effect"
 
-import { type IssueStatus, request } from "#/shared/api/client.ts"
+import { type IssueStatus, callApi } from "#/shared/api/client.ts"
 
 const decodeProjectId = Schema.decodeUnknownSync(ProjectIdSchema)
 
@@ -14,7 +14,7 @@ export function useReleases(projectId: string | undefined, query: string | undef
     enabled: projectId !== undefined,
     initialPageParam: undefined as Cursor | undefined,
     queryFn: ({ pageParam, signal }) =>
-      request(
+      callApi(
         (api) =>
           api.releases.listReleases({
             params: { projectId: decodeProjectId(projectId ?? "") },
@@ -36,7 +36,7 @@ export function useRelease(projectId: string | undefined, version: string | unde
       queryKey: ["release", projectId ?? "", version ?? ""],
       enabled: projectId !== undefined && version !== undefined,
       queryFn: ({ signal }) =>
-        request(
+        callApi(
           (api) =>
             api.releases.getRelease({
               params: { projectId: decodeProjectId(projectId ?? ""), version: version ?? "" },
@@ -57,7 +57,7 @@ export function useReleaseIssues(
       queryKey: ["release-issues", projectId ?? "", version ?? "", status ?? "all"],
       enabled: projectId !== undefined && version !== undefined,
       queryFn: ({ signal }) =>
-        request(
+        callApi(
           (api) =>
             api.issues.listIssues({
               params: { projectId: decodeProjectId(projectId ?? "") },

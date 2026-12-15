@@ -71,7 +71,7 @@ export const authOptions = (config: AuthConfig) =>
     ],
   }) satisfies BetterAuthOptions
 
-type AuthDatabase = (options: BetterAuthOptions) => DBAdapter
+export type AuthDatabase = (options: BetterAuthOptions) => DBAdapter
 
 export const createAuth = (database: AuthDatabase, config: AuthConfig) =>
   betterAuth({ ...authOptions(config), database })

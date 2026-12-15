@@ -9,7 +9,7 @@ export const messageSchema = Schema.Struct({
   params: discardInvalid(Schema.Array(Schema.Unknown)),
 })
 
-type MessageFields = typeof messageSchema.Type
+export type MessageFields = typeof messageSchema.Type
 
 export const mergeMessage = (
   message: Option.Option<string | MessageFields>,

@@ -120,7 +120,7 @@ const usageSeries = Effect.fn("outcomes.usageSeries")(function* (
   const intervals = intervalsOf(query)
   const groups = new Map<string, MutableGroup>()
   if (query.projectIds.length > 0 && intervals.length > 0) {
-    const bucket = sql`date_bin(make_interval(secs => ${sql.raw(String(query.intervalSeconds))}), ${ingestOutcomes.receivedAt}, to_timestamp(0))`
+    const bucket = sql`date_bin(make_interval(secs => ${query.intervalSeconds}), ${ingestOutcomes.receivedAt}, to_timestamp(0))`
     const rows = yield* db
       .select({
         start: sql<number>`extract(epoch from ${bucket})::double precision`.mapWith(Number),
@@ -137,8 +137,8 @@ const usageSeries = Effect.fn("outcomes.usageSeries")(function* (
           lt(ingestOutcomes.receivedAt, toDate(query.end)),
         ),
       )
-      .groupBy(bucket, ingestOutcomes.projectId, ingestOutcomes.outcome, ingestOutcomes.reason)
-      .orderBy(asc(bucket))
+      .groupBy(sql`1`, ingestOutcomes.projectId, ingestOutcomes.outcome, ingestOutcomes.reason)
+      .orderBy(asc(sql`1`))
       .pipe(atDatabase)
 
     for (const row of rows) {

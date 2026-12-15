@@ -1,4 +1,6 @@
 {
+  "$schema": "./node_modules/fallow/schema.json",
+  "minimumVersion": "3.57.0",
   "entry": [
     "apps/console/src/ui/index.ts",
     "x18n.config.ts",
@@ -9,6 +11,37 @@
     "tests/e2e/**/*.spec.ts",
     "tests/e2e/target-entry.ts"
   ],
-  "ignoreDependencies": ["@effect/tsgo-*"],
-  "ignoreFindings": ["apps/console/src/ui/components/ui/**"]
+  "ignoreFindings": ["apps/console/src/ui/components/ui/**"],
+  "ignoreExportsUsedInFile": { "type": true },
+  "duplicates": {
+    "ignore": ["apps/console/src/ui/components/ui/**", "apps/console/src/routeTree.gen.ts"]
+  },
+  "health": {
+    "ignore": ["apps/console/src/ui/components/ui/**", "apps/console/src/routeTree.gen.ts"]
+  },
+  "boundaries": {
+    "zones": [
+      { "name": "apps", "patterns": ["apps/**"] },
+      { "name": "packages", "patterns": ["packages/**"] },
+      { "name": "tests", "patterns": ["tests/**"] },
+      { "name": "scripts", "patterns": ["scripts/**"] }
+    ],
+    "rules": [
+      { "from": "apps", "allow": ["apps", "packages"] },
+      { "from": "packages", "allow": ["packages"] },
+      { "from": "tests", "allow": ["apps", "packages", "tests"] },
+      { "from": "scripts", "allow": ["apps", "packages", "scripts"] }
+    ]
+  },
+  "rules": {
+    "policy-violation": "off",
+    "feature-flags": "warn",
+    "private-type-leaks": "error"
+  },
+  "baselines": {
+    "dupes": "fallow-baselines/dupes.json"
+  },
+  "mutation": {
+    "runner": "vitest"
+  }
 }

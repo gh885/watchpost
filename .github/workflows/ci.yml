@@ -20,6 +20,7 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
+          fetch-depth: 0
           persist-credentials: false
       - uses: voidzero-dev/setup-vp@12ac3887d08942687c0a9b09c59b320aacd7bf11 # v1.22.1
         with:
@@ -31,8 +32,14 @@ jobs:
         run: vp check --deny-warnings --continue-on-error
       - name: Lint styles
         run: vp run stylelint
-      - name: Dead code
-        run: vp run dead-code
+      - name: Fallow checks
+        run: vp run fallow:check
+      - name: Fallow changed-code audit
+        if: github.event_name == 'pull_request'
+        run: vp exec fallow audit --base "${{ github.event.pull_request.base.sha }}" --format compact --quiet
+      - name: Fallow security gate
+        if: github.event_name == 'pull_request'
+        run: vp exec fallow security --gate new --changed-since "${{ github.event.pull_request.base.sha }}" --quiet
       - name: Check translations
         run: vp run i18n:check
       - name: Check Drizzle migrations
@@ -117,7 +124,7 @@ jobs:
           run-install: |
             - args: ['--frozen-lockfile']
       - name: Install Playwright Chromium
-        run: pnpm exec playwright install --with-deps chromium --only-shell
+        run: vp exec playwright install --with-deps chromium --only-shell
       - name: Run browser smoke tests
         run: vp run test:e2e
 

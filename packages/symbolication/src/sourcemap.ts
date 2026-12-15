@@ -30,7 +30,7 @@ export const parseSourcemap = (content: Uint8Array): Option.Option<TraceMap> => 
   }
 }
 
-type OriginalPosition = {
+export type OriginalPosition = {
   readonly source: string
   readonly line: number
   readonly column: number

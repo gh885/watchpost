@@ -2,7 +2,7 @@ import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/r
 import { ProjectIdSchema, type AlertRuleView, type CreateAlertRuleArgs } from "@watchpost/contract"
 import { Schema } from "effect"
 
-import { request } from "#/shared/api/client.ts"
+import { callApi } from "#/shared/api/client.ts"
 
 const decodeProjectId = Schema.decodeUnknownSync(ProjectIdSchema)
 
@@ -22,7 +22,7 @@ const alertDeliveriesQueryOptions = (projectId: string, state: DeliveryState | u
   queryOptions({
     queryKey: alertDeliveryKeys.list(projectId, state ?? "all"),
     queryFn: ({ signal }) =>
-      request(
+      callApi(
         (api) =>
           api.alerts.listAlertDeliveries({
             params: { projectId: decodeProjectId(projectId) },
@@ -36,7 +36,7 @@ const alertRulesQueryOptions = (projectId: string) =>
   queryOptions({
     queryKey: alertRuleKeys.rules(projectId),
     queryFn: ({ signal }) =>
-      request(
+      callApi(
         (api) => api.alerts.listAlertRules({ params: { projectId: decodeProjectId(projectId) } }),
         signal,
       ),
@@ -46,7 +46,7 @@ const alertHitsQueryOptions = (projectId: string) =>
   queryOptions({
     queryKey: alertRuleKeys.hits(projectId),
     queryFn: ({ signal }) =>
-      request(
+      callApi(
         (api) =>
           api.alerts.listAlertHits({
             params: { projectId: decodeProjectId(projectId) },
@@ -82,7 +82,7 @@ export function useCreateAlertRule(projectId: string | undefined) {
   const invalidate = useInvalidateRules(projectId)
   return useMutation({
     mutationFn: (payload: CreateAlertRuleArgs["payload"]) =>
-      request((api) =>
+      callApi((api) =>
         api.alerts.createAlertRule({
           params: { projectId: decodeProjectId(projectId ?? "") },
           payload,
@@ -99,7 +99,7 @@ export function useUpdateAlertRule(projectId: string | undefined) {
       readonly ruleId: AlertRuleView["id"]
       readonly payload: CreateAlertRuleArgs["payload"]
     }) =>
-      request((api) =>
+      callApi((api) =>
         api.alerts.updateAlertRule({
           params: { projectId: decodeProjectId(projectId ?? ""), ruleId: input.ruleId },
           payload: input.payload,
@@ -113,7 +113,7 @@ export function useDeleteAlertRule(projectId: string | undefined) {
   const invalidate = useInvalidateRules(projectId)
   return useMutation({
     mutationFn: (ruleId: AlertRuleView["id"]) =>
-      request((api) =>
+      callApi((api) =>
         api.alerts.deleteAlertRule({
           params: { projectId: decodeProjectId(projectId ?? ""), ruleId },
         }),
@@ -136,7 +136,7 @@ export function useRetryAlertDelivery(projectId: string | undefined) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (deliveryId: string) =>
-      request((api) =>
+      callApi((api) =>
         api.alerts.retryAlertDelivery({
           params: { projectId: decodeProjectId(projectId ?? ""), deliveryId },
         }),

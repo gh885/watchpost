@@ -1,7 +1,7 @@
 import { Effect, Option } from "effect"
 import { assign, initialTransition, setup, transition } from "xstate"
 
-type DeliveryPolicy = {
+export type DeliveryPolicy = {
   readonly attempts: number
   readonly maxAttempts: number
   readonly backoffCapSeconds: number
@@ -11,7 +11,7 @@ export type DeliveryExecution<A, F> =
   | { readonly kind: "succeeded"; readonly value: A }
   | { readonly kind: "failed"; readonly failure: F; readonly retryable: boolean }
 
-type DeliveryOutcome<A, F> =
+export type DeliveryOutcome<A, F> =
   | { readonly kind: "completed"; readonly value: A }
   | { readonly kind: "retried"; readonly failure: F; readonly retryAfterSeconds: number }
   | { readonly kind: "failed"; readonly failure: F }

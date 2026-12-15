@@ -22,7 +22,7 @@ const credentialOf = (headers: Readonly<Record<string, string | undefined>>): st
     : ""
 }
 
-type OrganizationAccess = {
+export type OrganizationAccess = {
   readonly organizationId: OrganizationId
   readonly slug: string
   readonly actor: string

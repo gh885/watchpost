@@ -1,9 +1,9 @@
-type VolumeBar = {
+export type VolumeBar = {
   readonly percent: number
   readonly tone: "error" | "neutral"
 }
 
-type VolumeBucket = {
+export type VolumeBucket = {
   readonly bucket: number
   readonly bars: readonly VolumeBar[]
 }
@@ -17,7 +17,7 @@ export type VolumeSnapshot = {
   readonly buckets: number
 }
 
-type DetailSections = {
+export type DetailSections = {
   readonly volume: VolumeSnapshot
 }
 

@@ -16,6 +16,7 @@ import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 import { Authorization } from "../authorization.ts"
 import { AlertRuleParamsSchema, ProjectParamsSchema } from "../schema/params.ts"
 import { TimestampSchema } from "../schema/vocabulary.ts"
+import type { ParamsOf, PayloadOf, QueryOf } from "./endpoint.ts"
 
 const errors = [CorruptError, NotFoundError, UnavailableError]
 
@@ -171,10 +172,6 @@ export const alertsGroup = HttpApiGroup.make("alerts")
     retryAlertDeliveryEndpoint,
   )
   .middleware(Authorization)
-
-type ParamsOf<Endpoint> = HttpApiEndpoint.Params<Endpoint>["Type"]
-type QueryOf<Endpoint> = HttpApiEndpoint.Query<Endpoint>["Type"]
-type PayloadOf<Endpoint> = HttpApiEndpoint.Payload<Endpoint>["Type"]
 
 export type ListAlertRulesArgs = {
   readonly params: ParamsOf<typeof listAlertRulesEndpoint>

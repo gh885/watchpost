@@ -18,6 +18,7 @@ import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 
 import { Authorization } from "../authorization.ts"
 import { ProjectKeyParamsSchema, ProjectParamsSchema } from "../schema/params.ts"
+import type { ParamsOf, PayloadOf, QueryOf } from "./endpoint.ts"
 
 const errors = [
   UnauthenticatedError,
@@ -130,10 +131,6 @@ export const projectsGroup = HttpApiGroup.make("projects").add(
   updateProjectKeyEndpoint,
   deleteProjectKeyEndpoint,
 )
-
-type ParamsOf<Endpoint> = HttpApiEndpoint.Params<Endpoint>["Type"]
-type QueryOf<Endpoint> = HttpApiEndpoint.Query<Endpoint>["Type"]
-type PayloadOf<Endpoint> = HttpApiEndpoint.Payload<Endpoint>["Type"]
 
 export type ListProjectsArgs = { readonly query: QueryOf<typeof listProjectsEndpoint> }
 

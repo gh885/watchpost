@@ -5,7 +5,7 @@ import { breadcrumbsFrom, contextsFrom, tagsFrom } from "#/domains/issues/detail
 import type { Issue, StoredEvent } from "#/shared/api/client.ts"
 import { formatUtcTime } from "#/shared/lib/time.ts"
 
-type MarkdownInput = {
+export type MarkdownInput = {
   readonly issue: Issue
   readonly slug: string
   readonly event: StoredEvent

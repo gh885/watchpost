@@ -35,7 +35,7 @@
   - `Schema.OptionFromOptionalKey` 会把「键必填、值为 Option」推到浏览器调用侧，只在键缺失本身有语义时用。
 - 写 Effect 代码前先读完 `node_modules/effect/AGENTS.md`。
 - skill 优先由 pnpm 从依赖包装到 `.agents/skills`；上游包未内置 skill 的依赖用 `skills` CLI 装进 `.agents/skills` 并锁定在 `skills-lock.json`。
-- Fallow 只用 `fallow dead-code`。
+- Fallow：`vp run fallow:check` 进 `ready` 与 CI（`dead-code --type-aware` + `private-type-leaks`、`dupes`、`health`、`architecture`、`flags`；已有重复基线在 `fallow-baselines/dupes.json`，只拦新增）；PR 的 `fallow audit` 只拦本次变更引入的问题，`fallow security --gate new` 只拦新增安全候选；`fallow mutation`、`fallow security` 全量核实等按需通过 `vpx fallow` 手动跑。
 
 ## 配置分层
 

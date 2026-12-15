@@ -90,14 +90,14 @@ const DEFAULT_PAGE_SIZE = 25
 const CONSOLE_READY_TIMEOUT_MS = 45_000
 const CONSOLE_POLL_INTERVAL_MS = 250
 
-type WebhookRequest = {
+export type WebhookRequest = {
   readonly method: string
   readonly path: string
   readonly headers: Readonly<Record<string, string | undefined>>
   readonly body: string
 }
 
-type WebhookController = {
+export type WebhookController = {
   readonly url: string
   readonly received: () => readonly WebhookRequest[]
   readonly enqueueStatuses: (statuses: readonly number[]) => void
@@ -117,7 +117,7 @@ export type Tenant = {
   readonly token: string
 }
 
-type ProvisionTenantOptions = {
+export type ProvisionTenantOptions = {
   readonly organizationSlug?: string
   readonly projectId?: string
   readonly projectSlug?: string

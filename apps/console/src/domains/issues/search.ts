@@ -46,7 +46,7 @@ export type IssuesSearchPatch = {
   readonly [K in keyof IssuesSearch]?: IssuesSearch[K] | undefined
 }
 
-type IssueDetailPanel = "event" | "events"
+export type IssueDetailPanel = "event" | "events"
 
 export type IssueDetailSearch = {
   readonly projectId?: string

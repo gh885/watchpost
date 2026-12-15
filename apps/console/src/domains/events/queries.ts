@@ -8,7 +8,7 @@ import {
 } from "@watchpost/contract"
 import { Option, Schema } from "effect"
 
-import { request } from "#/shared/api/client.ts"
+import { callApi } from "#/shared/api/client.ts"
 import { uniqueBy } from "#/shared/lib/array.ts"
 
 const decodeProjectId = Schema.decodeUnknownSync(ProjectIdSchema)
@@ -35,7 +35,7 @@ export function eventsQueryOptions(
     enabled: Boolean(projectId && Option.isSome(userId)),
     initialPageParam: undefined as Cursor | undefined,
     queryFn: ({ pageParam, signal }) =>
-      request(
+      callApi(
         (api) =>
           api.events.listEvents({
             params: { projectId: decodeProjectId(projectId) },
@@ -66,7 +66,7 @@ export function eventQueryOptions(
     queryKey: eventKeys.detail(userId, projectId, eventId),
     enabled: Boolean(projectId && eventId && Option.isSome(userId)),
     queryFn: ({ signal }) =>
-      request(
+      callApi(
         (api) =>
           api.events.getEvent({
             params: { projectId: decodeProjectId(projectId), eventId: decodeEventId(eventId) },

@@ -139,7 +139,7 @@ const dropDatabase = Effect.fnUntraced(function* (name: string) {
   const safe = assertTestIdentifier(name)
   const db = yield* Db
   yield* db
-    .execute(sql.raw(`DROP DATABASE IF EXISTS ${quoteIdentifier(safe)} WITH (FORCE)`))
+    .execute(sql`DROP DATABASE IF EXISTS ${sql.identifier(safe)} WITH (FORCE)`)
     .pipe(Effect.orDie)
 })
 
@@ -202,17 +202,13 @@ const setTemplateCommentOnAdmin = Effect.fnUntraced(function* (comment: string) 
 const resetTemplateOnAdmin = Effect.fnUntraced(function* () {
   const db = yield* Db
   yield* dropDatabase(TEMPLATE_DATABASE)
-  yield* db
-    .execute(sql.raw(`CREATE DATABASE ${quoteIdentifier(TEMPLATE_DATABASE)}`))
-    .pipe(Effect.orDie)
+  yield* db.execute(sql`CREATE DATABASE ${sql.identifier(TEMPLATE_DATABASE)}`).pipe(Effect.orDie)
 })
 
 const cloneOnce = Effect.fnUntraced(function* (safe: string) {
   const db = yield* Db
   yield* db.execute(
-    sql.raw(
-      `CREATE DATABASE ${quoteIdentifier(safe)} TEMPLATE ${quoteIdentifier(TEMPLATE_DATABASE)}`,
-    ),
+    sql`CREATE DATABASE ${sql.identifier(safe)} TEMPLATE ${sql.identifier(TEMPLATE_DATABASE)}`,
   )
 })
 
@@ -285,8 +281,11 @@ const truncatePublicTables = Effect.fn("testing.truncatePublicTables")(function*
     result.rows,
   ).pipe(Effect.orDie)
   if (rows.length === 0) return
-  const tables = rows.map((row) => quoteIdentifier(row.tablename)).join(", ")
-  yield* db.execute(sql.raw(`TRUNCATE TABLE ${tables} RESTART IDENTITY CASCADE`)).pipe(Effect.orDie)
+  const tables = sql.join(
+    rows.map((row) => sql.identifier(row.tablename)),
+    sql.raw(", "),
+  )
+  yield* db.execute(sql`TRUNCATE TABLE ${tables} RESTART IDENTITY CASCADE`).pipe(Effect.orDie)
 })
 
 export class TestDatabase extends Context.Service<

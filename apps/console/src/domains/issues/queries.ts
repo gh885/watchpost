@@ -20,7 +20,7 @@ import {
 } from "@watchpost/contract"
 import { Option, Schema } from "effect"
 
-import { request } from "#/shared/api/client.ts"
+import { callApi } from "#/shared/api/client.ts"
 import { uniqueBy } from "#/shared/lib/array.ts"
 import { resolveRangeWindow } from "#/shared/lib/time.ts"
 
@@ -28,9 +28,9 @@ export const decodeProjectId = Schema.decodeUnknownSync(ProjectIdSchema)
 const decodeIssueId = Schema.decodeUnknownSync(IssueIdSchema)
 const decodeEventId = Schema.decodeUnknownSync(EventIdSchema)
 
-type IssueFilters = Omit<ListIssuesArgs["query"], "cursor" | "limit">
+export type IssueFilters = Omit<ListIssuesArgs["query"], "cursor" | "limit">
 
-type IssueListFilters = Omit<IssueFilters, "start" | "end"> & {
+export type IssueListFilters = Omit<IssueFilters, "start" | "end"> & {
   readonly range?: string
   readonly start?: number
   readonly end?: number
@@ -71,13 +71,13 @@ export function issuesQueryOptions(
     enabled: Boolean(projectId && Option.isSome(userId)),
     initialPageParam: undefined as Cursor | undefined,
     queryFn: ({ pageParam, signal }) => {
-      const { range, start: requestedStart, end: requestedEnd, ...rest } = filters
+      const { range, start: callApiedStart, end: callApiedEnd, ...rest } = filters
       const window =
         range === undefined
-          ? { start: requestedStart, end: requestedEnd }
-          : resolveRangeWindow(range, requestedStart, requestedEnd)
+          ? { start: callApiedStart, end: callApiedEnd }
+          : resolveRangeWindow(range, callApiedStart, callApiedEnd)
       const start = window.start ?? Math.floor(Date.now() / 1000) - DEFAULT_ISSUES_RANGE_SECONDS
-      return request(
+      return callApi(
         (api) =>
           api.issues.listIssues({
             params: { projectId: decodeProjectId(projectId) },
@@ -111,7 +111,7 @@ export function issueQueryOptions(
     queryKey: issueKeys.detail(userId, projectId, issueId, filters),
     enabled: Boolean(projectId && issueId && Option.isSome(userId)),
     queryFn: ({ signal }) =>
-      request(
+      callApi(
         (api) =>
           api.issues.getIssue({
             params: { projectId: decodeProjectId(projectId), issueId: decodeIssueId(issueId) },
@@ -133,7 +133,7 @@ export function issueEventQueryOptions(
     queryKey: issueKeys.event(userId, projectId, issueId, filters),
     enabled: Boolean(projectId && issueId && Option.isSome(userId)),
     queryFn: ({ signal }) =>
-      request(
+      callApi(
         (api) =>
           api.issues.selectIssueEvent({
             params: { projectId: decodeProjectId(projectId), issueId: decodeIssueId(issueId) },
@@ -152,7 +152,7 @@ function issueTagValuesQueryOptions(userId: Option.Option<string>, projectId: st
     queryKey: [...issueKeys.project(userId, projectId), "tags", key],
     enabled: Boolean(projectId && Option.isSome(userId)),
     queryFn: ({ signal }) =>
-      request(
+      callApi(
         (api) =>
           api.issues.getIssueTagValues({
             params: { projectId: decodeProjectId(projectId) },
@@ -163,7 +163,7 @@ function issueTagValuesQueryOptions(userId: Option.Option<string>, projectId: st
   })
 }
 
-type IssueTagsFilters = {
+export type IssueTagsFilters = {
   readonly environment: string | undefined
   readonly start: number | undefined
   readonly end: number | undefined
@@ -183,7 +183,7 @@ export function issueTagsQueryOptions(
     queryKey: [...issueKeys.project(userId, projectId), "tags", issueId, filters],
     enabled: Boolean(projectId && issueId && Option.isSome(userId)),
     queryFn: ({ signal }) =>
-      request(
+      callApi(
         (api) =>
           api.issues.listIssueTags({
             params: { projectId: decodeProjectId(projectId), issueId: decodeIssueId(issueId) },
@@ -217,7 +217,7 @@ export function useBatchIssueStatus(userId: Option.Option<string>, projectId: st
       readonly ids: readonly string[]
       readonly status: IssueStatus
     }) =>
-      request((api) =>
+      callApi((api) =>
         api.issues.setIssuesStatus({
           params: { projectId: decodeProjectId(projectId) },
           payload: { issueIds: ids.map((issueId) => decodeIssueId(issueId)), status },
@@ -244,7 +244,7 @@ export function useIssuePriority(userId: Option.Option<string>, projectId: strin
       readonly issueIds: readonly string[]
       readonly priority: IssuePriority
     }) =>
-      request((api) =>
+      callApi((api) =>
         api.issues.setIssuesPriority({
           params: { projectId: decodeProjectId(projectId) },
           payload: { issueIds: issueIds.map((issueId) => decodeIssueId(issueId)), priority },
@@ -271,7 +271,7 @@ export function useIssueAssignee(userId: Option.Option<string>, projectId: strin
       readonly issueId: string
       readonly assigneeId: Option.Option<string>
     }) =>
-      request((api) =>
+      callApi((api) =>
         api.issues.setIssueAssignee({
           params: { projectId: decodeProjectId(projectId), issueId: decodeIssueId(issueId) },
           payload: { assigneeId: Option.getOrNull(assigneeId) },
@@ -296,7 +296,7 @@ function savedViewsQueryOptions(userId: Option.Option<string>, projectId: string
     queryKey: [...issueKeys.project(userId, projectId), "views"],
     enabled: Boolean(projectId && Option.isSome(userId)),
     queryFn: ({ signal }) =>
-      request(
+      callApi(
         (api) => api.issues.listSavedViews({ params: { projectId: decodeProjectId(projectId) } }),
         signal,
       ),
@@ -311,7 +311,7 @@ export function useCreateSavedView(userId: Option.Option<string>, projectId: str
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (input: SavedIssueViewInput) =>
-      request((api) =>
+      callApi((api) =>
         api.issues.createSavedView({
           params: { projectId: decodeProjectId(projectId) },
           payload: input,
@@ -329,7 +329,7 @@ export function useUpdateSavedView(userId: Option.Option<string>, projectId: str
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: ({ viewId, input }: { viewId: string; input: SavedIssueViewInput }) =>
-      request((api) =>
+      callApi((api) =>
         api.issues.updateSavedView({
           params: { projectId: decodeProjectId(projectId), viewId },
           payload: input,
@@ -347,7 +347,7 @@ export function useDeleteSavedView(userId: Option.Option<string>, projectId: str
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (viewId: string) =>
-      request((api) =>
+      callApi((api) =>
         api.issues.deleteSavedView({
           params: { projectId: decodeProjectId(projectId), viewId },
         }),
@@ -366,7 +366,7 @@ export function useIssueStatus(userId: Option.Option<string>, projectId: string,
     mutationFn: (
       input: IssueStatus | { readonly status: IssueStatus; readonly resolvedInNextRelease: true },
     ) =>
-      request((api) =>
+      callApi((api) =>
         api.issues.setIssueStatus({
           params: { projectId: decodeProjectId(projectId), issueId: decodeIssueId(issueId) },
           payload: typeof input === "string" ? { status: input } : input,
@@ -391,7 +391,7 @@ export function useDeleteIssue(userId: Option.Option<string>, projectId: string,
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: () =>
-      request((api) =>
+      callApi((api) =>
         api.issues.deleteIssue({
           params: { projectId: decodeProjectId(projectId), issueId: decodeIssueId(issueId) },
         }),

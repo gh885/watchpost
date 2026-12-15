@@ -2,9 +2,9 @@ import { Option, Predicate } from "effect"
 
 import type { StoredEvent } from "#/shared/api/client.ts"
 
-type Raw = StoredEvent["raw"]
+export type Raw = StoredEvent["raw"]
 
-type BreadcrumbView = {
+export type BreadcrumbView = {
   readonly id: string
   readonly time: string
   readonly category: string
@@ -12,12 +12,12 @@ type BreadcrumbView = {
   readonly level: Option.Option<string>
 }
 
-type EntryView = {
+export type EntryView = {
   readonly key: string
   readonly value: string
 }
 
-type ContextView = {
+export type ContextView = {
   readonly name: string
   readonly entries: readonly EntryView[]
 }
@@ -140,7 +140,7 @@ export function traceFrom(raw: Raw): {
   }
 }
 
-type DiagnosticView = {
+export type DiagnosticView = {
   readonly code: string
   readonly filename: Option.Option<string>
   readonly debugId: Option.Option<string>

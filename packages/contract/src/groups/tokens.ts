@@ -11,6 +11,8 @@ import { ProjectIdSchema } from "@watchpost/projects"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 
+import type { ParamsOf, PayloadOf } from "./endpoint.ts"
+
 const errors = [
   UnauthenticatedError,
   DeniedError,
@@ -55,9 +57,6 @@ export const tokensGroup = HttpApiGroup.make("tokens").add(
   createTokenEndpoint,
   revokeTokenEndpoint,
 )
-
-type ParamsOf<Endpoint> = HttpApiEndpoint.Params<Endpoint>["Type"]
-type PayloadOf<Endpoint> = HttpApiEndpoint.Payload<Endpoint>["Type"]
 
 export type CreateTokenArgs = { readonly payload: PayloadOf<typeof createTokenEndpoint> }
 
