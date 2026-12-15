@@ -87,12 +87,14 @@ export const requireOrganizationAccess = Effect.fn("auth.organization")(function
   } satisfies OrganizationAccess
 })
 
-export const requireProjectWrite = Effect.fn("auth.projectWrite")(function* (
+const requireProjectScope = Effect.fnUntraced(function* (
   access: OrganizationAccess,
   projectIds: readonly ProjectId[],
+  scope: AuthScope,
 ) {
-  if (!access.scopes.includes("project:write"))
-    return yield* new DeniedError({ detail: "缺少 scope: project:write" })
+  if (!access.scopes.includes(scope)) {
+    return yield* new DeniedError({ detail: `缺少 scope: ${scope}` })
+  }
   if (Option.isSome(access.projectIds)) {
     const limited = access.projectIds.value
     if (limited.length > 0 && !projectIds.every((projectId) => limited.includes(projectId)))
@@ -108,4 +110,18 @@ export const requireProjectWrite = Effect.fn("auth.projectWrite")(function* (
     }
   }
   return yield* Effect.void
+})
+
+export const requireProjectWrite = Effect.fn("auth.projectWrite")(function* (
+  access: OrganizationAccess,
+  projectIds: readonly ProjectId[],
+) {
+  yield* requireProjectScope(access, projectIds, "project:write")
+})
+
+export const requireProjectRead = Effect.fn("auth.projectRead")(function* (
+  access: OrganizationAccess,
+  projectIds: readonly ProjectId[],
+) {
+  yield* requireProjectScope(access, projectIds, "project:read")
 })

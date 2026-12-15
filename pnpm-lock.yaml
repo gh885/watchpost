@@ -942,6 +942,9 @@ importers:
       '@watchpost/projects':
         specifier: workspace:*
         version: link:../projects
+      '@watchpost/releases':
+        specifier: workspace:*
+        version: link:../releases
       '@watchpost/wire':
         specifier: workspace:*
         version: link:../wire

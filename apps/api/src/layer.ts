@@ -32,6 +32,7 @@ import type { apiConfig } from "./config/env.ts"
 import { authProviders, eventRetention } from "./config/handler.ts"
 import { pageSize } from "./http/pagination.ts"
 import { reporting } from "./http/reporting.ts"
+import { releaseCliRoutes } from "./releases/routes.ts"
 
 export type ApiConfig = Effect.Success<typeof apiConfig>
 
@@ -41,7 +42,7 @@ const tracing = OtlpTracer.layerFromConfig({ resource: { serviceName: "watchpost
 )
 
 export const appLayer = (config: ApiConfig) =>
-  HttpRouter.serve(Layer.mergeAll(apiRoutes, authRoutes, artifactRoutes), {
+  HttpRouter.serve(Layer.mergeAll(apiRoutes, authRoutes, artifactRoutes, releaseCliRoutes), {
     middleware: (app) =>
       app.pipe(
         HttpMiddleware.cors({

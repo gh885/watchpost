@@ -1,8 +1,14 @@
 import { IconExpand } from "@sentry/icons/expand"
 import { IconInfo } from "@sentry/icons/info"
+import { Link } from "@tanstack/react-router"
+import { Option } from "effect"
 import { type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
+import { relativeTime } from "#/domains/releases/format.ts"
+import { useIssueReleases, useReleaseCommits } from "#/domains/releases/queries.ts"
+import type { Issue } from "#/shared/api/client.ts"
+import { QueryState } from "#/shared/query/QueryState.tsx"
 import {
   Accordion,
   AccordionContent,
@@ -42,22 +48,39 @@ function Section({
   )
 }
 
-export function IssueDetailRail() {
-  const { t } = useTranslation("issues")
+export function IssueDetailRail({
+  issue,
+  projectId,
+}: {
+  readonly issue: Issue
+  readonly projectId: string
+}) {
+  const { t, i18n } = useTranslation("issues")
+  const releases = useIssueReleases(projectId, issue.id)
+  const releaseList = releases.data?.releases ?? []
+  const newestRelease = releaseList[0]
+  const firstRelease = releaseList.reduce<(typeof releaseList)[number] | undefined>(
+    (earliest, release) =>
+      earliest === undefined || release.first_seen < earliest.first_seen ? release : earliest,
+    undefined,
+  )
+  const commits = useReleaseCommits(projectId, firstRelease?.version)
   const seen = [
     {
       id: "lastSeen",
       label: t("detail.rail.lastSeen"),
-      value: t("detail.rail.lastSeenValue"),
-      release: "2.14.0",
+      value: relativeTime(issue.last_seen, i18n.language),
+      release: newestRelease?.version,
     },
     {
       id: "firstSeen",
       label: t("detail.rail.firstSeen"),
-      value: t("detail.rail.firstSeenValue"),
-      release: "2.14.0",
+      value: relativeTime(issue.first_seen, i18n.language),
+      release: firstRelease?.version,
     },
   ] as const
+  const commitList = commits.data?.commits ?? []
+
   return (
     <aside className="console-issue-detail-rail" id="issue-detail-rail">
       <div className="console-issue-detail-seen">
@@ -69,11 +92,73 @@ export function IssueDetailRail() {
             </p>
             <p className="console-issue-detail-seen-release">
               <span>{t("detail.rail.inRelease")}</span>
-              <span className="console-issue-detail-seen-release-value">{item.release}</span>
+              {item.release === undefined ? (
+                <span className="console-issue-detail-seen-release-value">
+                  {t("detail.rail.noReleases")}
+                </span>
+              ) : (
+                <Link
+                  to="/events/releases/$version"
+                  params={{ version: item.release }}
+                  search={{ projectId }}
+                  className="console-issue-detail-seen-release-value"
+                >
+                  {item.release}
+                </Link>
+              )}
             </p>
           </div>
         ))}
       </div>
+
+      <Separator className="console-issue-detail-rail-divider" />
+
+      <Section id="commits" title={t("detail.rail.suspectCommits")}>
+        {firstRelease === undefined ? (
+          <span className="console-issue-detail-rail-link">{t("detail.rail.noReleases")}</span>
+        ) : commits.isPending ? (
+          <QueryState pending />
+        ) : commits.isError ? (
+          <QueryState
+            error={commits.error}
+            onRetry={() => {
+              void commits.refetch()
+            }}
+          />
+        ) : commitList.length === 0 ? (
+          <span className="console-issue-detail-rail-link">
+            {t("detail.rail.noSuspectCommits")}
+          </span>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {commitList.map((commit) => {
+              const message = Option.getOrNull(commit.message)
+              const [title] = (message ?? "").split("\n")
+              const author = [
+                Option.getOrNull(commit.author_name),
+                Option.getOrNull(commit.author_email),
+              ]
+                .filter((part): part is string => part !== null && part !== "")
+                .join(" ")
+              return (
+                <li key={`${commit.repository}:${commit.id}`} className="flex flex-col gap-0.5">
+                  <span className="flex items-baseline gap-1.5">
+                    <code className="shrink-0 text-xs text-muted-foreground">
+                      {commit.id.slice(0, 7)}
+                    </code>
+                    <span className="min-w-0 truncate" title={message ?? commit.id}>
+                      {title === undefined || title === "" ? commit.id : title}
+                    </span>
+                  </span>
+                  <span className="truncate text-xs text-muted-foreground">
+                    {author === "" ? commit.repository : `${author} · ${commit.repository}`}
+                  </span>
+                </li>
+              )
+            })}
+          </ul>
+        )}
+      </Section>
 
       <Separator className="console-issue-detail-rail-divider" />
 

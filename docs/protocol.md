@@ -54,10 +54,20 @@
 
 Release 走同一套内部 API：
 
-- `GET /api/:projectId/releases`：`query` 匹配版本、`cursor` 与 `limit`，返回 `{releases, nextCursor}`，按创建时间倒序。
-- `GET /api/:projectId/releases/:version`：单个 Release 的 `created_at`、`released_at`、`first_seen`、`last_seen`、`new_groups`。
+- `GET /api/:projectId/releases`：`query` 匹配版本、`cursor` 与 `limit`，返回 `{releases, nextCursor}`，按 `coalesce(released_at, created_at)` 倒序。
+- `GET /api/:projectId/releases/:version`：单个 Release 的 `created_at`、`released_at`、`url`、`status`、`first_seen`、`last_seen`、`new_groups`、`commit_count`、`deploy_count`。
+- `PATCH /api/:projectId/releases/:version`：`{status}` 归档或恢复 Release。
+- `GET /api/:projectId/releases/:version/commits`、`/files`、`/deploys`：提交列表、按提交汇总的改动文件、该项目可见的部署记录。
 - `GET /api/:projectId/issues/:issueId/releases`：该 Issue 出现过的 Release 与环境。
 - `PATCH /api/:projectId/issues/:issueId` 的 `resolvedInNextRelease`：解决时写重开闸门，见 [Release](releases.md)。
+
+兼容 `sentry-cli` 的发布管理端点同样在 `/api/0/organizations/:reference/` 下，scope 与产物上传一致（读取 `project:read`，写入 `project:write`）：
+
+- `GET repos/`：返回空数组；没有代码仓库集成时 CLI 据此回退到本地 Git 提交。
+- `POST releases/`：按版本幂等创建 Release，`projects` 接受项目 slug 或 id；已有 Release 同时带 `status` 时更新归档状态。
+- `GET|PUT|DELETE releases/:version/`：更新 `dateReleased`、`url`、`status`、`commits`；`refs` 仅接受空数组表示清空提交，非空返回 400；DELETE 遇到未解决 Issue 关联返回 400。
+- `GET releases/:version/commits/`、`GET releases/:version/previous-with-commits/`：提交列表与最近一个有提交的 Release（无则返回 `{}`）。
+- `GET|POST releases/:version/deploys/`：部署列表与创建部署。
 
 ## 范围与样本
 

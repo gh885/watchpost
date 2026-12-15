@@ -1,14 +1,19 @@
 import type { CorruptError, UnavailableError } from "@watchpost/failure"
 import type { IssueId } from "@watchpost/issues"
 import type { Db } from "@watchpost/postgres"
-import type { ProjectId } from "@watchpost/projects"
+import type { OrganizationId, ProjectId } from "@watchpost/projects"
 import { Context, type Effect, type Option } from "effect"
 
 import type {
   IssueRelease,
   ListedReleases,
   ListReleasesRequest,
+  ReleaseCommit,
+  ReleaseCommitInput,
+  ReleaseDeploy,
+  ReleaseFileChange,
   ReleaseId,
+  ReleaseStatus,
   ReleaseSummary,
 } from "./index.ts"
 
@@ -33,6 +38,57 @@ export type EnsuredRelease = {
   readonly createdAt: number
 }
 
+export type ReleaseProjectSummary = {
+  readonly projectId: ProjectId
+  readonly slug: string
+  readonly newGroups: number
+  readonly firstSeen: number
+  readonly lastSeen: number
+}
+
+export type OrganizationRelease = {
+  readonly id: ReleaseId
+  readonly version: string
+  readonly createdAt: number
+  readonly releasedAt: Option.Option<number>
+  readonly url: Option.Option<string>
+  readonly status: ReleaseStatus
+  readonly projects: readonly ReleaseProjectSummary[]
+  readonly lastEvent: Option.Option<number>
+  readonly commitCount: number
+  readonly deployCount: number
+  readonly lastCommit: Option.Option<ReleaseCommit>
+}
+
+export type CreateReleaseInput = {
+  readonly organizationId: OrganizationId
+  readonly version: string
+  readonly projectIds: readonly ProjectId[]
+  readonly url: Option.Option<string>
+  readonly releasedAt: Option.Option<number>
+  readonly status: Option.Option<ReleaseStatus>
+  readonly createdAt: number
+}
+
+export type UpdateReleaseInput = {
+  readonly url: Option.Option<string>
+  readonly releasedAt: Option.Option<number>
+  readonly status: Option.Option<ReleaseStatus>
+}
+
+export type DeployInput = {
+  readonly releaseId: ReleaseId
+  readonly organizationId: OrganizationId
+  readonly projectIds: readonly ProjectId[]
+  readonly environment: string
+  readonly name: Option.Option<string>
+  readonly url: Option.Option<string>
+  readonly dateStarted: Option.Option<number>
+  readonly dateFinished: number
+}
+
+export type DeleteReleaseResult = "deleted" | "missing" | "unsafe"
+
 /** @effect-expect-leaking Db */
 export class ReleaseStore extends Context.Service<
   ReleaseStore,
@@ -50,6 +106,11 @@ export class ReleaseStore extends Context.Service<
       projectId: ProjectId,
       version: string,
     ) => Effect.Effect<Option.Option<ReleaseSummary>, ReleaseError, Db>
+    readonly setStatus: (
+      projectId: ProjectId,
+      version: string,
+      status: ReleaseStatus,
+    ) => Effect.Effect<Option.Option<ReleaseSummary>, ReleaseError, Db>
     readonly issueReleases: (
       projectId: ProjectId,
       issueId: IssueId,
@@ -58,5 +119,45 @@ export class ReleaseStore extends Context.Service<
       before: Date,
       limit: number,
     ) => Effect.Effect<readonly ReleaseId[], ReleaseError, Db>
+    readonly organizationRelease: (
+      organizationId: OrganizationId,
+      version: string,
+    ) => Effect.Effect<Option.Option<OrganizationRelease>, ReleaseError, Db>
+    readonly create: (
+      input: CreateReleaseInput,
+    ) => Effect.Effect<
+      { readonly created: boolean; readonly release: OrganizationRelease },
+      ReleaseError,
+      Db
+    >
+    readonly update: (
+      organizationId: OrganizationId,
+      version: string,
+      changes: UpdateReleaseInput,
+    ) => Effect.Effect<Option.Option<OrganizationRelease>, ReleaseError, Db>
+    readonly delete: (
+      organizationId: OrganizationId,
+      version: string,
+    ) => Effect.Effect<DeleteReleaseResult, ReleaseError, Db>
+    readonly previousWithCommits: (
+      organizationId: OrganizationId,
+      version: string,
+    ) => Effect.Effect<Option.Option<OrganizationRelease>, ReleaseError, Db>
+    readonly setCommits: (
+      releaseId: ReleaseId,
+      commits: readonly ReleaseCommitInput[],
+    ) => Effect.Effect<number, ReleaseError, Db>
+    readonly clearCommits: (releaseId: ReleaseId) => Effect.Effect<void, ReleaseError, Db>
+    readonly commitsForRelease: (
+      releaseId: ReleaseId,
+    ) => Effect.Effect<readonly ReleaseCommit[], ReleaseError, Db>
+    readonly fileChangesForRelease: (
+      releaseId: ReleaseId,
+    ) => Effect.Effect<readonly ReleaseFileChange[], ReleaseError, Db>
+    readonly createDeploy: (input: DeployInput) => Effect.Effect<ReleaseDeploy, ReleaseError, Db>
+    readonly deploysForRelease: (
+      releaseId: ReleaseId,
+      projectId: Option.Option<ProjectId>,
+    ) => Effect.Effect<readonly ReleaseDeploy[], ReleaseError, Db>
   }
 >()("watchpost/releases/ReleaseStore") {}

@@ -25,7 +25,7 @@
 - Effect 核心从 `effect` 命名导入，子系统沿用官方子路径；纯类型用 `import type`，同来源混合导入用 `type` 修饰符。
 - 跨包只使用公开 `exports`；不新增只为缩短导入的集合 barrel，浏览器与契约只从领域包根入口取词汇。
 - 目录按职责组织，目录名承担共享前缀；不建 `utils`、`errors`、`constants` 这类集合文件。
-- 测试分层与编写约定见 `docs/testing.md`；不新增只为覆盖率或复制实现细节的测试。
+- 测试分层与编写约定见 `docs/testing.md`；不主动新增测试，只在重构时修改失败的测试。
 - 面向用户的文案进 x18n 词条，用 `x18n` 命令改，不手改 JSON。
 - 缺失表达：领域与服务签名用 `Option`；`null`/`undefined` 只在边界就地转换，不进入纯函数与领域逻辑。各边界 sentinel 固定，不跨层协商：
   - URL query 与表单只有缺失：契约用 `Schema.optionalKey`，handler 入口 `Option.fromUndefinedOr`。

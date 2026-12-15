@@ -1,1 +1,9 @@
-export { releases, releaseProjectEnvironments, releaseProjects } from "../tables.ts"
+export {
+  commitFileChanges,
+  commits,
+  deploys,
+  releaseCommits,
+  releaseProjectEnvironments,
+  releaseProjects,
+  releases,
+} from "../tables.ts"

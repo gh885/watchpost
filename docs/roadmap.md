@@ -7,7 +7,7 @@
 | 期  | 主题                   | 状态   | 结束时可替代                                                 |
 | --- | ---------------------- | ------ | ------------------------------------------------------------ |
 | 1   | 生产可用的错误监控闭环 | 已完成 | 浏览器与 Node 项目的日常 error 值班（Issues + Webhook 告警） |
-| 2   | 性能与发布诊断         | 未开始 | APM 基础（Tracing / Performance）与进阶错误分诊              |
+| 2   | 性能与发布诊断         | 进行中 | APM 基础（Tracing / Performance）与进阶错误分诊              |
 | 3   | 上下文与发现面         | 未开始 | Replay、反馈、附件、Monitors/Uptime/Crons                    |
 | 4   | 平台化                 | 未开始 | 集成、SSO、审计、计量与配额经济                              |
 | 5   | 深度与规模             | 未开始 | Profiling、Logs、Metrics、minidump、水平扩展                 |
@@ -29,7 +29,7 @@
 
 ## 后续期次
 
-第 2 期：commit/deploy 关联（`sentry-cli releases set-commits`）、条件忽略、merge/unmerge、评论、Sentry 查询语法子集与非法查询反馈、高级搜索，以及 transaction/span 与 trace 视图、性能用量与配额。索引、分区与查询方案按[运行验收](#运行验收)的结果演进。
+第 2 期进行中：commit/deploy 关联已落地（`sentry-cli` 发布管理、提交/改动文件/部署记录、归档与删除保护）；剩余条件忽略、merge/unmerge、评论、Sentry 查询语法子集与非法查询反馈、高级搜索，以及 transaction/span 与 trace 视图、性能用量与配额。索引、分区与查询方案按[运行验收](#运行验收)的结果演进。
 
 第 1 期收窄或收尾时推迟的：
 
@@ -45,7 +45,7 @@
 
 - 事实流已落地，有打日志与告警求值两个消费者；与 `issue_activities` 双写，展示面改读事实流后删掉后者，事实流的保留与清理口径未定。
 - 告警已有规则、节流、命中与 webhook 投递，控制台可增删改启停并查看命中与投递、手动重试失败投递；缺邮件渠道、用户数阈值、environment 过滤、命中记录分页与投递批量重试。
-- Release 已有实体、项目/环境关联与「在下一个 Release 中解决」的重开闸门，控制台有列表与详情；缺 commits/deploys、归档与按 release 的 Issue 统计，见 [Release](releases.md)。
+- Release 已有实体、项目/环境关联、提交与部署关联、归档与删除保护，以及「在下一个 Release 中解决」的重开闸门，控制台有列表与详情（提交、改动文件、部署记录）与 Issue 详情可疑提交；缺按 ref 拉取提交的 SCM 集成、按 release 的 Issue 统计与孤儿提交清理，见 [Release](releases.md)。
 - Issue 有状态、优先级、负责人与单条删除；缺合并、ignore-until、评论、批量删除。
 - 控制台覆盖组织 / 项目 / 账户三层设置，项目列表、新建项目、通用设置、Project Teams、Client Keys、个人令牌可用，其余入口是占位页；缺项目级保留期、key 详情、令牌编辑。
 - 清理覆盖正文、索引行与 inbox 去重记录，Issue 行与活动永久增长；缺已删 Issue 正文的即时回收与过期直链文案。

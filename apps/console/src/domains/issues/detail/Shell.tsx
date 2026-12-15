@@ -184,7 +184,7 @@ function IssueDetailView({
             />
           )}
         </div>
-        {asideOpen ? <IssueDetailRail /> : null}
+        {asideOpen ? <IssueDetailRail issue={issue} projectId={project.projectId} /> : null}
       </div>
       {search.drawer === "distributions" ? (
         <IssueTagDrawer
