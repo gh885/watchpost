@@ -338,6 +338,10 @@ export default defineConfig({
         command: "vp test --project integration",
         cache: { env: ["TEST_DATABASE_URL"] },
       },
+      "test:e2e": {
+        command: "playwright test",
+        cache: { env: ["TEST_DATABASE_URL"] },
+      },
     },
   },
   test: {

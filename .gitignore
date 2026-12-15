@@ -38,3 +38,5 @@ dist-ssr
 # TanStack Router 缓存
 .tanstack/
 coverage/
+test-results/
+playwright-report/
