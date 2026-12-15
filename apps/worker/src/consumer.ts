@@ -13,7 +13,8 @@ import {
 } from "@watchpost/inbox/service"
 import { Cause, DateTime, Duration, Effect, Layer, Metric, Option, Schedule, Schema } from "effect"
 
-import { EventManager } from "./event_manager.ts"
+import { runDeliveryLifecycle, type DeliveryExecution } from "./delivery_lifecycle.ts"
+import { EventManager, type SaveResult } from "./event_manager.ts"
 
 const DEFECT_FAILURE: Failure = new DefectError()
 
@@ -53,30 +54,56 @@ export const consumer = (options: {
       const manager = yield* EventManager
       const outcomes = Metric.frequency("ingest.processing.outcomes")
 
-      const recordFailure = (delivery: Delivery, code: string) =>
-        Effect.gen(function* () {
-          const receivedAt = DateTime.toEpochMillis(yield* DateTime.now) / 1000
-          const record: OutcomeRecord = {
-            eventId: Option.some(delivery.payload.event.event.event_id),
-            category: "error",
-            outcome: "invalid",
-            reason: Option.some(code),
-            quantity: 1,
-          }
-          yield* recorded
-            .record(delivery.payload.event.project_id, receivedAt, [record])
-            .pipe(Effect.ignore)
-        })
+      const recordFailure = Effect.fnUntraced(function* (delivery: Delivery, code: string) {
+        const receivedAt = DateTime.toEpochMillis(yield* DateTime.now) / 1000
+        const record: OutcomeRecord = {
+          eventId: Option.some(delivery.payload.event.event.event_id),
+          category: "error",
+          outcome: "invalid",
+          reason: Option.some(code),
+          quantity: 1,
+        }
+        yield* recorded
+          .record(delivery.payload.event.project_id, receivedAt, [record])
+          .pipe(Effect.ignore)
+      })
 
-      const process = Effect.fn("ingest.processEvent")(function* (delivery: Delivery) {
-        const result = yield* manager.save(delivery.payload.event, {
-          receivedAt: delivery.payload.receivedAt,
-          configRevision: delivery.payload.configRevision,
-          projectRoot: Option.fromUndefinedOr(delivery.payload.projectRoot),
-          complete: Option.some(queue.complete(delivery)),
-        })
-        yield* Metric.update(outcomes, result.kind)
-        yield* Effect.logDebug("事件处理完成", result)
+      const execute = Effect.fn("ingest.processEvent")(function* (
+        delivery: Delivery,
+      ): Effect.fn.Return<DeliveryExecution<SaveResult, Failure>> {
+        return yield* manager
+          .save(delivery.payload.event, {
+            receivedAt: delivery.payload.receivedAt,
+            configRevision: delivery.payload.configRevision,
+            projectRoot: Option.fromUndefinedOr(delivery.payload.projectRoot),
+            complete: Option.some(queue.complete(delivery)),
+          })
+          .pipe(
+            Effect.map((value): DeliveryExecution<SaveResult, Failure> => ({
+              kind: "succeeded",
+              value,
+            })),
+            Effect.timeout(Duration.seconds(options.leaseSeconds * LEASE_TIMEOUT_RATIO)),
+            Effect.catchCause((cause) => {
+              if (Cause.hasInterrupts(cause)) return Effect.interrupt
+              return Effect.gen(function* () {
+                const failure = Option.match(Cause.findErrorOption(cause), {
+                  onNone: () => DEFECT_FAILURE,
+                  onSome: failureOf,
+                })
+                yield* Effect.logError(
+                  "事件处理失败",
+                  { deliveryId: delivery.id, attempts: delivery.attempts, failure },
+                  cause,
+                )
+                return {
+                  kind: "failed",
+                  failure,
+                  retryable: retryable(failure.code),
+                } satisfies DeliveryExecution<SaveResult, Failure>
+              })
+            }),
+          )
       })
 
       const poll = Effect.fn("ingest.consume")(function* () {
@@ -86,52 +113,41 @@ export const consumer = (options: {
           return
         }
         const delivery = claimed.value
-        if (delivery.attempts > options.maxAttempts) {
-          const settled = yield* queue.exhaust(delivery)
-          if (!settled) {
+        const outcome = yield* runDeliveryLifecycle({
+          policy: {
+            attempts: delivery.attempts,
+            maxAttempts: options.maxAttempts,
+            backoffCapSeconds: options.retryBackoffCapSeconds,
+          },
+          execute: execute(delivery),
+          exhaust: queue.exhaust(delivery),
+          complete: () => Effect.succeed(true),
+          fail: (failure, retryAfter) => queue.fail(delivery, { failure, retryAfter }),
+        })
+        switch (outcome.kind) {
+          case "completed":
+            yield* Metric.update(outcomes, outcome.value.kind)
+            yield* Effect.logDebug("事件处理完成", outcome.value)
+            return
+          case "exhausted":
+            yield* Effect.logWarning("事件重试耗尽", {
+              deliveryId: delivery.id,
+              attempts: delivery.attempts,
+            })
+            yield* recordFailure(delivery, "attempts_exhausted")
+            yield* Metric.update(outcomes, "exhausted")
+            return
+          case "retried":
+            yield* Metric.update(outcomes, "retry")
+            return
+          case "failed":
+            yield* Metric.update(outcomes, "failed")
+            yield* recordFailure(delivery, outcome.failure.code)
+            return
+          case "lease_lost":
             yield* Effect.logDebug("租约已失效", { deliveryId: delivery.id })
             return
-          }
-          yield* Effect.logWarning("事件重试耗尽", {
-            deliveryId: delivery.id,
-            attempts: delivery.attempts,
-          })
-          yield* recordFailure(delivery, "attempts_exhausted")
-          yield* Metric.update(outcomes, "exhausted")
-          return
         }
-        yield* process(delivery).pipe(
-          Effect.timeout(Duration.seconds(options.leaseSeconds * LEASE_TIMEOUT_RATIO)),
-          Effect.catchCauseIf(
-            (cause) => !Cause.hasInterrupts(cause),
-            (cause) =>
-              Effect.gen(function* () {
-                const failure = Option.match(Cause.findErrorOption(cause), {
-                  onNone: () => DEFECT_FAILURE,
-                  onSome: failureOf,
-                })
-                const transient = retryable(failure.code)
-                yield* Effect.logError(
-                  "事件处理失败",
-                  { deliveryId: delivery.id, attempts: delivery.attempts, failure },
-                  cause,
-                )
-                const terminal = !transient || delivery.attempts >= options.maxAttempts
-                const settled = yield* queue.fail(delivery, {
-                  failure,
-                  retryAfter: terminal
-                    ? Option.none()
-                    : Option.some(Math.min(options.retryBackoffCapSeconds, 2 ** delivery.attempts)),
-                })
-                if (!settled) {
-                  yield* Effect.logDebug("租约已失效", { deliveryId: delivery.id })
-                  return
-                }
-                yield* Metric.update(outcomes, transient ? "retry" : "failed")
-                if (terminal) yield* recordFailure(delivery, failure.code)
-              }),
-          ),
-        )
       })
 
       const loop = poll().pipe(

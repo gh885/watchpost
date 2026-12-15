@@ -105,6 +105,12 @@ const scopesOf = (levels: Record<string, PermissionLevel>): readonly AuthScope[]
     return group.scopes.filter((scope) => (level === "read" ? scope.endsWith(":read") : true))
   })
 
+type TokenDialog =
+  | { readonly kind: "idle" }
+  | { readonly kind: "create" }
+  | { readonly kind: "issued"; readonly token: string }
+  | { readonly kind: "revoke"; readonly tokenId: string }
+
 function TokensRoute() {
   const { t, i18n } = useTranslation("settings")
   const { t: tc } = useTranslation("common")
@@ -113,9 +119,7 @@ function TokensRoute() {
   const tokens = useTokens(session?.user.id)
   const create = useCreateToken(session?.user.id)
   const revoke = useRevokeToken(session?.user.id)
-  const [creating, setCreating] = useState(false)
-  const [revoking, setRevoking] = useState<string | undefined>(undefined)
-  const [issued, setIssued] = useState<string | undefined>(undefined)
+  const [dialog, setDialog] = useState<TokenDialog>({ kind: "idle" })
   const [name, setName] = useState("")
   const [levels, setLevels] = useState<Record<string, PermissionLevel>>({})
   const [projectIds, setProjectIds] = useState<readonly string[]>([])
@@ -149,7 +153,7 @@ function TokensRoute() {
             <Button
               size="sm"
               onClick={() => {
-                setCreating(true)
+                setDialog({ kind: "create" })
               }}
             >
               {t("tokens.create")}
@@ -205,7 +209,7 @@ function TokensRoute() {
                     variant="outline"
                     size="sm"
                     onClick={() => {
-                      setRevoking(token.tokenId)
+                      setDialog({ kind: "revoke", tokenId: token.tokenId })
                     }}
                   >
                     {t("tokens.revoke")}
@@ -218,10 +222,14 @@ function TokensRoute() {
       </SettingsPage>
 
       <Dialog
-        open={creating}
+        open={dialog.kind === "create"}
         onOpenChange={(open) => {
-          setCreating(open)
-          if (!open) reset()
+          if (open) {
+            setDialog({ kind: "create" })
+          } else {
+            setDialog({ kind: "idle" })
+            reset()
+          }
         }}
       >
         <DialogContent className="sm:max-w-2xl">
@@ -313,7 +321,7 @@ function TokensRoute() {
             <Button
               variant="outline"
               onClick={() => {
-                setCreating(false)
+                setDialog({ kind: "idle" })
                 reset()
               }}
             >
@@ -332,9 +340,8 @@ function TokensRoute() {
                   },
                   {
                     onSuccess: (result) => {
-                      setCreating(false)
                       reset()
-                      setIssued(result.token)
+                      setDialog({ kind: "issued", token: result.token })
                     },
                     onError: () => {
                       toast.add({ title: t("tokens.createFailed") })
@@ -350,9 +357,9 @@ function TokensRoute() {
       </Dialog>
 
       <Dialog
-        open={issued !== undefined}
+        open={dialog.kind === "issued"}
         onOpenChange={(open) => {
-          if (!open) setIssued(undefined)
+          if (!open) setDialog({ kind: "idle" })
         }}
       >
         <DialogContent>
@@ -363,11 +370,15 @@ function TokensRoute() {
             <AlertDescription>{t("tokens.issued.warning")}</AlertDescription>
           </Alert>
           <InputGroup>
-            <InputGroupInput value={issued ?? ""} readOnly className="font-mono text-xs" />
+            <InputGroupInput
+              value={dialog.kind === "issued" ? dialog.token : ""}
+              readOnly
+              className="font-mono text-xs"
+            />
             <InputGroupButton
               aria-label={t("tokens.issued.copy")}
               onClick={() => {
-                if (issued !== undefined) void copy(issued)
+                if (dialog.kind === "issued") void copy(dialog.token)
               }}
             >
               <IconCopy aria-hidden="true" />
@@ -376,7 +387,7 @@ function TokensRoute() {
           <DialogFooter>
             <Button
               onClick={() => {
-                setIssued(undefined)
+                setDialog({ kind: "idle" })
               }}
             >
               {t("tokens.issued.confirm")}
@@ -386,9 +397,9 @@ function TokensRoute() {
       </Dialog>
 
       <AlertDialog
-        open={revoking !== undefined}
+        open={dialog.kind === "revoke"}
         onOpenChange={(open) => {
-          if (!open) setRevoking(undefined)
+          if (!open) setDialog({ kind: "idle" })
         }}
       >
         <AlertDialogContent>
@@ -400,10 +411,10 @@ function TokensRoute() {
             <AlertDialogCancel>{tc("actions.cancel")}</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
-                if (revoking === undefined) return
-                revoke.mutate(revoking, {
+                if (dialog.kind !== "revoke") return
+                revoke.mutate(dialog.tokenId, {
                   onSuccess: () => {
-                    setRevoking(undefined)
+                    setDialog({ kind: "idle" })
                     toast.add({ title: t("tokens.revoked") })
                   },
                   onError: () => {

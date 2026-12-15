@@ -34,7 +34,7 @@
   - 框架 props 与 CLI flag 沿用宿主形态（`undefined`、`Option`），不为统一而改写。
   - `Schema.OptionFromOptionalKey` 会把「键必填、值为 Option」推到浏览器调用侧，只在键缺失本身有语义时用。
 - 写 Effect 代码前先读完 `node_modules/effect/AGENTS.md`。
-- skill 由 pnpm 从依赖包装到 `.agents/skills`，仓库不自带 skill。
+- skill 优先由 pnpm 从依赖包装到 `.agents/skills`；上游包未内置 skill 的依赖用 `skills` CLI 装进 `.agents/skills` 并锁定在 `skills-lock.json`。
 - Fallow 只用 `fallow dead-code`。
 
 ## 配置分层

@@ -502,5 +502,68 @@ withTestPostgresLayer(
         }
       }),
     )
+
+    test.effect(
+      "领取时 attempts 已超过 maxAttempts 直接 exhaust，不发起外部请求且保留原 last_error",
+      () =>
+        Effect.gen(function* () {
+          const store = yield* AlertStore
+          const outbox = yield* NotificationOutbox
+          const db = yield* Db
+          const p1 = projectId("404")
+          const rule = yield* store.createRule({
+            projectId: p1,
+            name: "超预算耗尽规则",
+            condition: { type: "new_issue" },
+            throttleSeconds: 0,
+            enabled: true,
+            actions: [{ type: "webhook", url: "https://hook.example.invalid/exhaust" }],
+          })
+
+          yield* store.record({
+            ruleId: rule.id,
+            ruleName: rule.name,
+            actions: rule.actions,
+            projectId: p1,
+            issueId: issueId(53),
+            eventId: eventId(404),
+            condition: rule.condition,
+            observed: 1,
+            firedAt: 1_700_040_300,
+          })
+
+          yield* db
+            .execute(
+              sql`UPDATE notification_outbox
+                SET attempts = 2, last_error = 'http_503', state = 'pending', available_at = now() - interval '1 second'
+                WHERE rule_id = ${rule.id}::uuid`,
+            )
+            .pipe(Effect.orDie)
+
+          const calls = { count: 0 }
+          const fiber = yield* Effect.forkChild(
+            Layer.launch(deliveryConsumer({ pollMilliseconds: 20, maxAttempts: 2 })).pipe(
+              Effect.provideService(HttpClient.HttpClient, makeMockHttpClient([200], calls)),
+            ),
+          )
+          try {
+            const exhausted = yield* waitUntil(
+              "超预算投递经 exhaust 进入 failed 终态",
+              Effect.gen(function* () {
+                const rows = yield* outbox.deliveries(p1, {
+                  state: Option.some("failed"),
+                  limit: 5,
+                })
+                return rows[0] !== undefined ? Option.some(rows[0]) : Option.none()
+              }),
+            )
+            assert.strictEqual(exhausted.attempts, 3)
+            assert.deepStrictEqual(exhausted.lastError, Option.some("http_503"))
+            assert.strictEqual(calls.count, 0, "超预算耗尽时不得再发起 Webhook HTTP 请求")
+          } finally {
+            yield* Fiber.interrupt(fiber)
+          }
+        }),
+    )
   },
 )

@@ -3,14 +3,13 @@ import { IconGithub } from "@sentry/icons/github"
 import { IconGoogle } from "@sentry/icons/google"
 import { useNavigate } from "@tanstack/react-router"
 import { SOCIAL_PROVIDER_VALUES, type SocialProvider } from "@watchpost/identity"
-import { useState } from "react"
+import { useMachine } from "@xstate/react"
 import { useTranslation } from "react-i18next"
 
 import { authClient } from "#/auth/client.ts"
+import { emailAuthMachine } from "#/auth/email-auth.machine.ts"
 import { useSocialProviders } from "#/shared/api/public-config.ts"
 import { Alert, AlertDescription, Button, toast, useAppForm } from "@/index.ts"
-
-type Mode = "signIn" | "recovery"
 
 const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+$/u
 
@@ -18,23 +17,22 @@ export function EmailAuth() {
   const { t } = useTranslation("app")
   const navigate = useNavigate()
   const providers = useSocialProviders()
-  const [mode, setMode] = useState<Mode>("signIn")
-  const [failure, setFailure] = useState<string | undefined>(undefined)
-  const [recoveryEmail, setRecoveryEmail] = useState("")
-  const [recoverySent, setRecoverySent] = useState(false)
+  const [snapshot, send] = useMachine(emailAuthMachine)
+  const isRecovery = snapshot.matches("recovery")
+  const recoverySent = snapshot.matches({ recovery: "sent" })
+  const { failure, recoveryEmail } = snapshot.context
 
   const form = useAppForm({
     defaultValues: { email: "", password: "" },
     onSubmit: async ({ value }) => {
-      setFailure(undefined)
-      if (mode === "recovery") {
+      send({ type: "CLEAR_FAILURE" })
+      if (isRecovery) {
         const result = await authClient.requestPasswordReset({ email: value.email })
         if (result.error) {
-          setFailure(t("auth.resetRequestFailed"))
+          send({ type: "FAIL", message: t("auth.resetRequestFailed") })
           return
         }
-        setRecoveryEmail(value.email)
-        setRecoverySent(true)
+        send({ type: "RECOVERY_SENT", email: value.email })
         return
       }
       const result = await authClient.signIn.email({
@@ -42,7 +40,7 @@ export function EmailAuth() {
         password: value.password,
       })
       if (result.error) {
-        setFailure(t("auth.invalidCredentials"))
+        send({ type: "FAIL", message: t("auth.invalidCredentials") })
         return
       }
       await navigate({ to: "/issues", search: {} })
@@ -64,12 +62,6 @@ export function EmailAuth() {
       provider,
       callbackURL: `${globalThis.location.origin}/issues`,
     })
-  }
-
-  const switchMode = (next: Mode) => {
-    setFailure(undefined)
-    setRecoverySent(false)
-    setMode(next)
   }
 
   return (
@@ -126,17 +118,17 @@ export function EmailAuth() {
               <field.TextField
                 type="email"
                 autoComplete="email"
-                placeholder={mode === "recovery" ? t("auth.recoveryEmailHint") : t("auth.email")}
+                placeholder={isRecovery ? t("auth.recoveryEmailHint") : t("auth.email")}
                 aria-label={t("auth.email")}
                 required
                 onChange={() => {
-                  if (failure !== undefined) setFailure(undefined)
+                  if (failure !== undefined) send({ type: "CLEAR_FAILURE" })
                 }}
               />
             )}
           </form.AppField>
         )}
-        {mode === "recovery" || recoverySent ? null : (
+        {isRecovery ? null : (
           <form.AppField
             name="password"
             validators={{
@@ -152,20 +144,20 @@ export function EmailAuth() {
                 hideLabel={t("auth.hidePassword")}
                 required
                 onChange={() => {
-                  if (failure !== undefined) setFailure(undefined)
+                  if (failure !== undefined) send({ type: "CLEAR_FAILURE" })
                 }}
               />
             )}
           </form.AppField>
         )}
         <div className="auth-form-actions">
-          {mode === "recovery" ? (
+          {isRecovery ? (
             <Button
               type="button"
               variant="ghost"
               size="xs"
               onClick={() => {
-                switchMode("signIn")
+                send({ type: "SWITCH_TO_SIGN_IN" })
               }}
             >
               <IconArrow direction="left" aria-hidden="true" />
@@ -177,7 +169,7 @@ export function EmailAuth() {
               variant="ghost"
               size="xs"
               onClick={() => {
-                switchMode("recovery")
+                send({ type: "SWITCH_TO_RECOVERY" })
               }}
             >
               {t("auth.forgotPassword")}
@@ -186,7 +178,7 @@ export function EmailAuth() {
           {recoverySent ? null : (
             <form.Subscribe
               selector={(state) =>
-                mode === "recovery"
+                isRecovery
                   ? state.values.email !== ""
                   : state.values.email !== "" && state.values.password !== ""
               }
@@ -195,7 +187,7 @@ export function EmailAuth() {
                 visible ? (
                   <form.AppForm>
                     <form.SubmitButton size="sm" className="auth-submit">
-                      {mode === "recovery" ? t("auth.resetPassword") : t("auth.submit")}
+                      {isRecovery ? t("auth.resetPassword") : t("auth.submit")}
                     </form.SubmitButton>
                   </form.AppForm>
                 ) : null

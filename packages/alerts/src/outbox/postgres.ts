@@ -305,6 +305,15 @@ export const notificationOutboxLayer = Layer.effect(
           .pipe(atDatabase)
         return rows.length > 0
       }),
+      exhaust: Effect.fn("NotificationOutbox.exhaust")(function* (delivery: Delivery) {
+        const rows = yield* connection
+          .update(notificationOutbox)
+          .set({ state: "failed", leaseToken: null, leaseUntil: null })
+          .where(ownership(delivery))
+          .returning({ id: notificationOutbox.id })
+          .pipe(atDatabase)
+        return rows.length > 0
+      }),
     })
   }),
 )
