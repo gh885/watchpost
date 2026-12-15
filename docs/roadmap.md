@@ -54,8 +54,8 @@
 - Source Maps 已完成上传协议、debug id 索引、帧还原、源码上下文与控制台页面；剩余的是调试符号（原生/metro）与分片压缩的验证，见 [Source Maps](source-maps.md)。
 - 用量页覆盖区间与粒度、累计/分段、客户端丢弃、各结果 score card 与按项目表；配额只能命令行设置，CSV 导出未定，按 key 限流与配额界面推迟。
 - 缺实时推送（SSE/WebSocket），worker 指标只定义未装配导出。
-- 测试有 `unit`/`integration` 两层与真实 PostgreSQL 隔离库，见 [测试策略](testing.md)；纯函数层已覆盖 `envelope`、`events`（脱敏、归一化、归组）、`symbolication` 与 `alerts` 求值引擎的 PBT 与 `tests/fixtures/` 冻结语料；集成层已覆盖 `issues`、`releases`、`inbox`、`eventstore`、`alerts`、`worker`（含告警与投递消费者）、`api` 授权与多租户隔离矩阵，以及 `tests/integration/` 跨应用（`relay` → `worker` → `api`）闭环。
-- 缺 Playwright 关键路径冒烟（压缩包报错还原、告警与手动重试、Release 回归、限流头）、变异测试与 Quint 规约（事实流提交窗口、inbox 租约与清理）。
+- 测试覆盖 `unit`、`integration` 与 Playwright 浏览器冒烟三层，全部连真实 PostgreSQL 隔离库，见 [测试策略](testing.md)：纯函数层覆盖 `envelope`、`events`（脱敏、归一化、归组）、`symbolication` 与 `alerts` 求值引擎的 PBT 与 `tests/fixtures/` 冻结语料；集成层覆盖 `issues`、`releases`、`inbox`、`eventstore`、`alerts`、`worker`（含告警与投递消费者）、`api` 授权与多租户隔离矩阵，以及 `tests/integration/` 跨应用（`relay` → `worker` → `api`）闭环；浏览器冒烟（`tests/e2e/`）覆盖压缩包 `@sentry/browser` 报错 Debug ID 还原、控制台告警与失败投递手动重试、Release 回归闸门，以及跨源 `X-Sentry-Rate-Limits` 限流退避与用量展示。
+- 缺变异测试（Stryker）与 Quint 规约（事实流提交窗口、inbox 租约与清理）。
 
 ## 运行验收
 

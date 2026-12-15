@@ -28,6 +28,8 @@ catalog:
   "@effect/vitest": ^4.2.1
   "@faker-js/faker": ^10.6.0
   "@jridgewell/trace-mapping": ^0.3.31
+  "@playwright/test": ^1.66.0
+  "@sentry/browser": ^11.27.0
   "@sentry/icons": ^0.1.0
   "@sentry/node": ^11.22.0
   "@shadcn/lint": 0.2.5
@@ -42,6 +44,7 @@ catalog:
   drizzle-kit: 1.0.0-rc.6
   drizzle-orm: 1.0.0-rc.6
   effect: ^4.2.1
+  esbuild: ^0.28.2
   fflate: ^0.8.3
   fallow: ^3.57.0
   i18next: ^27.2.12
