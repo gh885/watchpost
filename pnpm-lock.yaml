@@ -205,8 +205,8 @@ catalogs:
       specifier: ^0.1.0
       version: 0.1.0
     '@sentry/node':
-      specifier: ^11.22.0
-      version: 11.22.0
+      specifier: ^11.24.0
+      version: 11.24.0
     '@shadcn/lint':
       specifier: 0.2.5
       version: 0.2.5
@@ -223,11 +223,11 @@ catalogs:
       specifier: 5.1.2
       version: 5.1.2
     '@x18n/cli':
-      specifier: ^0.1.15
-      version: 0.1.15
+      specifier: ^0.2.0
+      version: 0.2.0
     '@x18n/core':
-      specifier: ^0.1.15
-      version: 0.1.15
+      specifier: ^0.2.0
+      version: 0.2.0
     '@xstate/react':
       specifier: ^6.1.0
       version: 6.1.0
@@ -262,8 +262,8 @@ catalogs:
       specifier: ^4.11.0
       version: 4.11.0
     fflate:
-      specifier: ^0.8.3
-      version: 0.8.3
+      specifier: ^0.8.4
+      version: 0.8.4
     i18next:
       specifier: ^27.2.12
       version: 27.2.12
@@ -325,7 +325,7 @@ importers:
         version: 11.27.0
       '@sentry/node':
         specifier: 'catalog:'
-        version: 11.22.0
+        version: 11.24.0
       '@shadcn/lint':
         specifier: 'catalog:'
         version: 0.2.5
@@ -376,10 +376,10 @@ importers:
         version: link:packages/testing
       '@x18n/cli':
         specifier: 'catalog:'
-        version: 0.1.15(@typescript-eslint/types@8.75.0)(crossws@0.4.17(srvx@1.0.8))(srvx@1.0.8)(typescript@7.0.2)
+        version: 0.2.0(@typescript-eslint/types@8.75.0)(crossws@0.4.17(srvx@1.0.8))(srvx@1.0.8)(typescript@7.0.2)
       '@x18n/core':
         specifier: 'catalog:'
-        version: 0.1.15(typescript@7.0.2)
+        version: 0.2.0(typescript@7.0.2)
       api:
         specifier: workspace:*
         version: link:apps/api
@@ -406,7 +406,7 @@ importers:
         version: 4.11.0
       fflate:
         specifier: 'catalog:'
-        version: 0.8.3
+        version: 0.8.4
       node:
         specifier: runtime:22.24.0
         version: runtime:22.24.0
@@ -891,7 +891,7 @@ importers:
         version: 4.2.1
       fflate:
         specifier: 'catalog:'
-        version: 0.8.3
+        version: 0.8.4
     devDependencies:
       '@types/node':
         specifier: 'catalog:'
@@ -1896,6 +1896,16 @@ packages:
   '@faker-js/faker@10.6.0':
     resolution: {integrity: sha512-3RQHgEtvL1Frl/d1cSreo7qhJ3Gk1OdNUai/CtZ8G+wYeRQnJih3s9xJ9/kgYekPQRdwgh0HXRPqMlzWGwivIQ==}
     engines: {node: ^20.19.0 || ^22.13.0 || ^23.5.0 || >=24.0.0, npm: '>=10'}
+
+  '@fallow-cli/darwin-arm64@3.57.0':
+    resolution: {integrity: sha512-agJTT1R77dW3MmH+Ch/XsTj1fX27JZ8Cugz9DWXS0/BhSpxXQY0ver+usY1eXKGYgrNDKTONpfpI+0/cxjXyGA==}
+    cpu: [arm64]
+    os: [darwin]
+
+  '@fallow-cli/darwin-x64@3.57.0':
+    resolution: {integrity: sha512-0uXZuXhcHMD/SRqSfJMnJ++hYE+CbGpsT7/8obM5N7H2NzpVuctWDC4Aad910KYpkHv+ZrRGnjOqL5t7kbfGUw==}
+    cpu: [x64]
+    os: [darwin]
 
   '@fallow-cli/linux-arm64-gnu@3.57.0':
     resolution: {integrity: sha512-wI1xDYFjyHzKlQ5Vgy8B1J6HLwA6Cnj6c6oRORWHKNgedHS9fkwJZz3+3sZrpXazMazeJgYOr6TFThqlykCSnw==}
@@ -2922,8 +2932,8 @@ packages:
     resolution: {integrity: sha512-IcijOfXOpmZ9IMiGL53mwDFwqI1fvj1J1F9tgNpN57uo8jBryvN0tuLutiS0uNJ9ZOoeE9dHX6fLwVThggpyRw==}
     engines: {node: '>=20.19.0 <22.0.0 || >=22.12.0 <23.0.0 || >=23.2.0'}
 
-  '@sentry/bundler-plugins@11.22.0':
-    resolution: {integrity: sha512-r9S8uZpjscs+rBZYWjlbVbKkrN/mUV/8SFKYHX2A+nyv1foLmBrjFrMhMh+Ode+rQGKqrYoVlfESKmXV0K3dvQ==}
+  '@sentry/bundler-plugins@11.24.0':
+    resolution: {integrity: sha512-6MHOy8QzlQ6ZMo0BahyakjNAgJUFRZfs+7Vy/DvkYb7ka7al2q21BQQfXb0p1Nv6EYtGpDJLoVccngqmVOF3cQ==}
     engines: {node: '>=20.19.0 <22.0.0 || >=22.12.0 <23.0.0 || >=23.2.0'}
     peerDependencies:
       rollup: '>=3.2.0'
@@ -2942,8 +2952,8 @@ packages:
     resolution: {integrity: sha512-JMjECG8vRRZUffebxoqx9BVorVd0J0u4t9xJGY3E2VAGce47v/C6JutV+5muoEXHgDrx68OnMFaQA8qNeD/0tw==}
     engines: {node: '>=14'}
 
-  '@sentry/core@11.22.0':
-    resolution: {integrity: sha512-geC4ZSe/hcSTZ1VhxOVjzny/zDOyHWBy55pr1RqYTufVdw5RNxtyA4SJoRV0ADZmTU+StF9gvkC9v1wXagL1ow==}
+  '@sentry/core@11.24.0':
+    resolution: {integrity: sha512-iDz/1vLF9CmJlZhhiK8I8lr6T2F0o+1A6SiniP65rnYc/3HmYJkwIeQtEGoDLN7KnHwAHH3UQKCMqz44/gzgAA==}
     engines: {node: '>=20.19.0 <22.0.0 || >=22.12.0 <23.0.0 || >=23.2.0'}
 
   '@sentry/core@11.27.0':
@@ -2960,12 +2970,12 @@ packages:
       '@emotion/react': ^11.14.0
       react: ^19.0.0
 
-  '@sentry/node@11.22.0':
-    resolution: {integrity: sha512-TXincG4vSzuzDh4w0W8zGGHyDIQYih0zImJKQf5hvB84GVvTIgzajvxJThy2l+EKybnwT55EEiaj+tZ8kjnMYQ==}
+  '@sentry/node@11.24.0':
+    resolution: {integrity: sha512-oujK6DLO/aEg0dX+NIyY74DRtEhtUmPn87pZQnfH5p+85RTKUYEvmKo4QyNSIFOumORVhERjEJ4mQ688eck6aw==}
     engines: {node: '>=20.19.0 <22.0.0 || >=22.12.0 <23.0.0 || >=23.2.0'}
 
-  '@sentry/opentelemetry@11.22.0':
-    resolution: {integrity: sha512-zXwQf8+xQ6Y9dXh3N80Z9rhu1khIC4A2qGBXTReTqt2LuJZZobNTvXsT8FLe5ca68Oxbo9AqP7YR/KklkDLTPw==}
+  '@sentry/opentelemetry@11.24.0':
+    resolution: {integrity: sha512-Sen/mSCZ6cAzEeisRLBa7LeH0EAIZ6z6yYsDEXxDnmDWi2CPr6pOcofhDIb6QsiQXKg544flTBhNv5F7bvmJrg==}
     engines: {node: '>=20.19.0 <22.0.0 || >=22.12.0 <23.0.0 || >=23.2.0'}
     peerDependencies:
       '@opentelemetry/api': ^1.9.0
@@ -2988,12 +2998,12 @@ packages:
       react-dom: ^19.0.0
       zod: ^4.6.7
 
-  '@sentry/server-runtime-injection@11.22.0':
-    resolution: {integrity: sha512-ZSbpfSiigeR86mkCcWXsIs+P3Kf8Nz7x+0Y06Dk9g4VkjhIHxgtqR1ldgBvOfqlespOjU6HPGsFBBnp63g1itg==}
+  '@sentry/server-runtime-injection@11.24.0':
+    resolution: {integrity: sha512-5yxQA35oTaYi2GnHWyobGT1hOBPCBBz0MJ6wV7elCZ9mW+Cf0Q8I+jJVjL6X5J52AeDMQKDQbNFL1JFWjxzx3g==}
     engines: {node: '>=20.19.0 <22.0.0 || >=22.12.0 <23.0.0 || >=23.2.0'}
 
-  '@sentry/server-utils@11.22.0':
-    resolution: {integrity: sha512-c7GodLu4sViUxwo8Afr1CowMusKFTNjop1ktSvPhendJ5WTDwPDjc8AmwiwcP7ZJzlgHpT6KOE6yS0gkgkMsrg==}
+  '@sentry/server-utils@11.24.0':
+    resolution: {integrity: sha512-ZdG409H/Bi/FES6IpkYB+3UcDH9RyzwGBGpCqVrtKdrKE9dP6QWrrpDkNzSpKELCABE1qwX5XfJJEvWryMilwA==}
     engines: {node: '>=20.19.0 <22.0.0 || >=22.12.0 <23.0.0 || >=23.2.0'}
 
   '@shadcn/lint@0.2.5':
@@ -3870,35 +3880,26 @@ packages:
   '@vue/compiler-core@3.5.46':
     resolution: {integrity: sha512-yb+N8/mgBcoeqCJPVyJI/D3OphLrSMXnB3ZQUNmRLU/1fsMW4bFfdJWNi9oIj7+EA3ULKKkP7b/VCpcYQYeiuQ==}
 
-  '@vue/compiler-dom@3.5.46':
-    resolution: {integrity: sha512-Bj3lCSw3DQnDRDxw115XqdLDd0+18Nftlgd8OXSGG+ud74hxJIE17eYrM+VWgQrTMsvJbLh9Hzf2MkwAzru36Q==}
-
-  '@vue/compiler-sfc@3.5.46':
-    resolution: {integrity: sha512-hjUvMxGh+QIgegwksfp6BRBYleE/a8veZHvTR6sa+o+bM4HU+WnrUZlhN0X+pDcsl8Lhwmbu72xPvLMk3XUwog==}
-
-  '@vue/compiler-ssr@3.5.46':
-    resolution: {integrity: sha512-qebChL3aP0m1k+TlSf+fZWvOwAf3flBCi5o+n01ykR3DX4mTIWheFltmoiQ12+z66/4cGeXqbB2P7sPWkGhQNQ==}
-
   '@vue/shared@3.5.46':
     resolution: {integrity: sha512-P1WePbdzHrcIciWtmY2Im9EFhdakd3rZxYqvalOa3SfoxtF35Q8Uhmj1tKn6bWP4utcOpN8ao6BoJUItq0Uf+g==}
 
-  '@x18n/builtins@0.1.15':
-    resolution: {integrity: sha512-zYYwipEEPfp3eJwhvlrj1/u11EvkLYPD8qN+6z74mRZGoyHYE6LNEXJUGTeziRhbo87D/mDmkPcL0YQtY33OTA==}
+  '@x18n/builtins@0.2.0':
+    resolution: {integrity: sha512-rrMGsKmxvUCfC2j6bUovOZOy/rjcUbJxYEkSYb/SfTzgiirakTZJaj4BrdjtJ7EJN8f1zSMA3frqFFkHEdMqJQ==}
 
-  '@x18n/cli@0.1.15':
-    resolution: {integrity: sha512-l4nZcK5aIxHmQT7GpBdzkogZshSe4tu7EUkEndv4CXk7jhR9qtHyaWrNm8/0EH3rb5dfYFDa+4Ceo3hNGnMN4A==}
+  '@x18n/cli@0.2.0':
+    resolution: {integrity: sha512-QV8wYO+nGFOQpIh5ca8AsUqrQbi7m6MQ43acWvpV1LJ5jD8zLp182VGfXIXQ2yN77tEhYrVFr1MjJSnl3W4PBA==}
     engines: {node: '>=22'}
     hasBin: true
 
-  '@x18n/core@0.1.15':
-    resolution: {integrity: sha512-5Fk7faOaiMOodTUMx8nK+ezgxbIny97fQjK4MATWvczW1WiUu1BO+ngSwGbA/tXwGtMQT32v0fCSl/C0Czs87g==}
+  '@x18n/core@0.2.0':
+    resolution: {integrity: sha512-lANUfOVORWuQfDdiJx8ZAdSPjZYiHcWKkaEXyM06paXhN5oeCbiy4Pl9GSxh4c7P1sIk6EUZUMU2FJiuJIBPTg==}
 
-  '@x18n/node@0.1.15':
-    resolution: {integrity: sha512-DnyZMcSiq1/HV3Rs3N/WctFRBNif/7fEigkbLQyX0T+vqGO1lo+/gQSfTPV6nDB66ZwNbT3+AMF2EG8A3p4eMw==}
+  '@x18n/node@0.2.0':
+    resolution: {integrity: sha512-o37RSs2GnStrBJRBtpGL323F9g/ZX0E3Y/Ya8MW/2iwA9bhcMmG38PHxbjVR41Z1NzAT/c9SwzDIMIFM7iTvVQ==}
     engines: {node: '>=22'}
 
-  '@x18n/ui@0.1.15':
-    resolution: {integrity: sha512-ysBrjRsi79yRI2NEn8R7wV65iqIRlGbxgZiJl0ZDhxquJC6Teq3KgBzyrwqvC/JBYRwiBTAEFKbP5Qcn+OX/jA==}
+  '@x18n/ui@0.2.0':
+    resolution: {integrity: sha512-KLtNwA3ui38bBcopik6i+I4fcYbjq8KCG7B6wGlEGZOp/OxecTi052/NCSPG1yDXaUjvgVFqgOIMH8mBp9pU4Q==}
     engines: {node: '>=22'}
 
   '@xstate/react@6.1.0':
@@ -4710,8 +4711,8 @@ packages:
   fetchdts@0.2.2:
     resolution: {integrity: sha512-K1uYQ9JMv2/r7gCMC+J8uX1YfRqakhgq0/38nvlDNgJf0DUif/Qhu+Za8j+cH2JMauziN0YO2QfcoVvSdfzgzQ==}
 
-  fflate@0.8.3:
-    resolution: {integrity: sha512-tbZNuJrLwGUp3zshBtdy4W+ORxZuIh8a5ilyIEQDC5rY1f3U20JMry0Ll3WBzU58EZKsEuJFXhb5gwv8CsPvgA==}
+  fflate@0.8.4:
+    resolution: {integrity: sha512-31zLjOeUJqsPvFbeH42HtJbWsD1yuoqmx8qkBr34rC7FbWbN8R8wdFydoXLcT2zM+LjOdXZxUQ6e7lcub5vuoQ==}
 
   figures@6.1.0:
     resolution: {integrity: sha512-d+l3qxjSesT4V7v2fh+QnmFnUWv9lSpjarhShNTgBOfA0ttejbQUAlHLitbjkoRiDulW0OPoQPYIGhIC8ohejg==}
@@ -6888,6 +6889,12 @@ snapshots:
 
   '@faker-js/faker@10.6.0': {}
 
+  '@fallow-cli/darwin-arm64@3.57.0':
+    optional: true
+
+  '@fallow-cli/darwin-x64@3.57.0':
+    optional: true
+
   '@fallow-cli/linux-arm64-gnu@3.57.0':
     optional: true
 
@@ -7605,10 +7612,9 @@ snapshots:
       '@sentry/replay': 11.27.0
       '@sentry/replay-canvas': 11.27.0
 
-  '@sentry/bundler-plugins@11.22.0':
+  '@sentry/bundler-plugins@11.24.0':
     dependencies:
-      '@sentry/core': 11.22.0
-      dotenv: 17.4.2
+      '@sentry/core': 11.24.0
       glob: 14.0.7
       magic-string: 1.4.5
       oxc-parser: 0.152.0
@@ -7618,7 +7624,7 @@ snapshots:
 
   '@sentry/conventions@0.38.0': {}
 
-  '@sentry/core@11.22.0':
+  '@sentry/core@11.24.0':
     dependencies:
       '@sentry/conventions': 0.37.0
 
@@ -7654,24 +7660,24 @@ snapshots:
       - react-dom
       - supports-color
 
-  '@sentry/node@11.22.0':
+  '@sentry/node@11.24.0':
     dependencies:
       '@opentelemetry/api': 1.10.0
-      '@sentry/bundler-plugins': 11.22.0
+      '@sentry/bundler-plugins': 11.24.0
       '@sentry/conventions': 0.37.0
-      '@sentry/core': 11.22.0
-      '@sentry/opentelemetry': 11.22.0(@opentelemetry/api@1.10.0)
-      '@sentry/server-runtime-injection': 11.22.0
-      '@sentry/server-utils': 11.22.0
+      '@sentry/core': 11.24.0
+      '@sentry/opentelemetry': 11.24.0(@opentelemetry/api@1.10.0)
+      '@sentry/server-runtime-injection': 11.24.0
+      '@sentry/server-utils': 11.24.0
     transitivePeerDependencies:
       - rollup
       - webpack
 
-  '@sentry/opentelemetry@11.22.0(@opentelemetry/api@1.10.0)':
+  '@sentry/opentelemetry@11.24.0(@opentelemetry/api@1.10.0)':
     dependencies:
       '@opentelemetry/api': 1.10.0
       '@sentry/conventions': 0.37.0
-      '@sentry/core': 11.22.0
+      '@sentry/core': 11.24.0
 
   '@sentry/replay-canvas@11.27.0':
     dependencies:
@@ -7745,16 +7751,16 @@ snapshots:
       - supports-color
       - use-sync-external-store
 
-  '@sentry/server-runtime-injection@11.22.0':
+  '@sentry/server-runtime-injection@11.24.0':
     dependencies:
-      '@sentry/core': 11.22.0
-      '@sentry/server-utils': 11.22.0
+      '@sentry/core': 11.24.0
+      '@sentry/server-utils': 11.24.0
 
-  '@sentry/server-utils@11.22.0':
+  '@sentry/server-utils@11.24.0':
     dependencies:
       '@opentelemetry/api': 1.10.0
       '@sentry/conventions': 0.37.0
-      '@sentry/core': 11.22.0
+      '@sentry/core': 11.24.0
 
   '@shadcn/lint@0.2.5':
     dependencies:
@@ -8510,7 +8516,7 @@ snapshots:
   '@vitest/ui@5.1.2(vitest@5.1.2)':
     dependencies:
       '@vitest/utils': 5.1.2
-      fflate: 0.8.3
+      fflate: 0.8.4
       flatted: 3.4.4
       pathe: 2.0.3
       sirv: 3.0.2
@@ -8582,34 +8588,12 @@ snapshots:
       estree-walker: 2.0.2
       source-map-js: 1.3.0
 
-  '@vue/compiler-dom@3.5.46':
-    dependencies:
-      '@vue/compiler-core': 3.5.46
-      '@vue/shared': 3.5.46
-
-  '@vue/compiler-sfc@3.5.46':
-    dependencies:
-      '@babel/parser': 7.29.15
-      '@vue/compiler-core': 3.5.46
-      '@vue/compiler-dom': 3.5.46
-      '@vue/compiler-ssr': 3.5.46
-      '@vue/shared': 3.5.46
-      estree-walker: 2.0.2
-      magic-string: 0.30.21
-      postcss: 8.5.34
-      source-map-js: 1.3.0
-
-  '@vue/compiler-ssr@3.5.46':
-    dependencies:
-      '@vue/compiler-dom': 3.5.46
-      '@vue/shared': 3.5.46
-
   '@vue/shared@3.5.46': {}
 
-  '@x18n/builtins@0.1.15(@typescript-eslint/types@8.75.0)(typescript@7.0.2)':
+  '@x18n/builtins@0.2.0(@typescript-eslint/types@8.75.0)(typescript@7.0.2)':
     dependencies:
-      '@vue/compiler-sfc': 3.5.46
-      '@x18n/core': 0.1.15(typescript@7.0.2)
+      '@vue/compiler-core': 3.5.46
+      '@x18n/core': 0.2.0(typescript@7.0.2)
       json5: 2.2.3
       jsonc-parser: 3.3.1
       oxc-parser: 0.155.0
@@ -8619,12 +8603,12 @@ snapshots:
       - '@typescript-eslint/types'
       - typescript
 
-  '@x18n/cli@0.1.15(@typescript-eslint/types@8.75.0)(crossws@0.4.17(srvx@1.0.8))(srvx@1.0.8)(typescript@7.0.2)':
+  '@x18n/cli@0.2.0(@typescript-eslint/types@8.75.0)(crossws@0.4.17(srvx@1.0.8))(srvx@1.0.8)(typescript@7.0.2)':
     dependencies:
-      '@x18n/builtins': 0.1.15(@typescript-eslint/types@8.75.0)(typescript@7.0.2)
-      '@x18n/core': 0.1.15(typescript@7.0.2)
-      '@x18n/node': 0.1.15(@typescript-eslint/types@8.75.0)(typescript@7.0.2)
-      '@x18n/ui': 0.1.15(@typescript-eslint/types@8.75.0)(cac@7.1.1)(crossws@0.4.17(srvx@1.0.8))(srvx@1.0.8)(typescript@7.0.2)
+      '@x18n/builtins': 0.2.0(@typescript-eslint/types@8.75.0)(typescript@7.0.2)
+      '@x18n/core': 0.2.0(typescript@7.0.2)
+      '@x18n/node': 0.2.0(@typescript-eslint/types@8.75.0)(typescript@7.0.2)
+      '@x18n/ui': 0.2.0(@typescript-eslint/types@8.75.0)(cac@7.1.1)(crossws@0.4.17(srvx@1.0.8))(srvx@1.0.8)(typescript@7.0.2)
       cac: 7.1.1
       devframe: 1.4.0(@devframes/agentic@1.2.5)(cac@7.1.1)(srvx@1.0.8)
       nostics: 1.4.0
@@ -8637,17 +8621,17 @@ snapshots:
       - srvx
       - typescript
 
-  '@x18n/core@0.1.15(typescript@7.0.2)':
+  '@x18n/core@0.2.0(typescript@7.0.2)':
     dependencies:
       nostics: 1.4.0
       valibot: 1.5.0(typescript@7.0.2)
     transitivePeerDependencies:
       - typescript
 
-  '@x18n/node@0.1.15(@typescript-eslint/types@8.75.0)(typescript@7.0.2)':
+  '@x18n/node@0.2.0(@typescript-eslint/types@8.75.0)(typescript@7.0.2)':
     dependencies:
-      '@x18n/builtins': 0.1.15(@typescript-eslint/types@8.75.0)(typescript@7.0.2)
-      '@x18n/core': 0.1.15(typescript@7.0.2)
+      '@x18n/builtins': 0.2.0(@typescript-eslint/types@8.75.0)(typescript@7.0.2)
+      '@x18n/core': 0.2.0(typescript@7.0.2)
       chokidar: 6.0.0
       ignore: 7.0.17
       jiti: 2.7.0
@@ -8658,12 +8642,12 @@ snapshots:
       - '@typescript-eslint/types'
       - typescript
 
-  '@x18n/ui@0.1.15(@typescript-eslint/types@8.75.0)(cac@7.1.1)(crossws@0.4.17(srvx@1.0.8))(srvx@1.0.8)(typescript@7.0.2)':
+  '@x18n/ui@0.2.0(@typescript-eslint/types@8.75.0)(cac@7.1.1)(crossws@0.4.17(srvx@1.0.8))(srvx@1.0.8)(typescript@7.0.2)':
     dependencies:
       '@devframes/agentic': 1.2.5(crossws@0.4.17(srvx@1.0.8))(devframe@1.4.0)
       '@valibot/to-json-schema': 1.8.0(valibot@1.5.0(typescript@7.0.2))
-      '@x18n/builtins': 0.1.15(@typescript-eslint/types@8.75.0)(typescript@7.0.2)
-      '@x18n/core': 0.1.15(typescript@7.0.2)
+      '@x18n/builtins': 0.2.0(@typescript-eslint/types@8.75.0)(typescript@7.0.2)
+      '@x18n/core': 0.2.0(typescript@7.0.2)
       devframe: 1.4.0(@devframes/agentic@1.2.5)(cac@7.1.1)(srvx@1.0.8)
       valibot: 1.5.0(typescript@7.0.2)
     transitivePeerDependencies:
@@ -9201,6 +9185,8 @@ snapshots:
     dependencies:
       detect-libc: 2.1.2
     optionalDependencies:
+      '@fallow-cli/darwin-arm64': 3.57.0
+      '@fallow-cli/darwin-x64': 3.57.0
       '@fallow-cli/linux-arm64-gnu': 3.57.0
       '@fallow-cli/linux-arm64-musl': 3.57.0
       '@fallow-cli/linux-x64-gnu': 3.57.0
@@ -9234,7 +9220,7 @@ snapshots:
 
   fetchdts@0.2.2: {}
 
-  fflate@0.8.3: {}
+  fflate@0.8.4: {}
 
   figures@6.1.0:
     dependencies:
