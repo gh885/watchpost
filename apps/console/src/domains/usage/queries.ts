@@ -2,7 +2,7 @@ import { queryOptions, useQuery } from "@tanstack/react-query"
 import { OrganizationIdSchema } from "@watchpost/contract"
 import { Schema } from "effect"
 
-import { request } from "#/shared/api/client.ts"
+import { callApi } from "#/shared/api/client.ts"
 
 export type UsageRange = "24h" | "7d" | "30d"
 
@@ -20,7 +20,7 @@ const USAGE_RANGE_INTERVAL_SECONDS: Record<UsageRange, number> = {
   "30d": 4 * 3600,
 }
 
-type UsageGroupBy = "outcome" | "reason" | "project"
+export type UsageGroupBy = "outcome" | "reason" | "project"
 
 const decodeOrganizationId = Schema.decodeSync(OrganizationIdSchema)
 
@@ -34,7 +34,7 @@ function organizationUsageQueryOptions(
     enabled: organizationId !== undefined,
     queryFn: ({ signal }) => {
       const end = Math.floor(Date.now() / 1000)
-      return request(
+      return callApi(
         (api) =>
           api.usage.getOrganizationUsage({
             params: { organizationId: decodeOrganizationId(organizationId ?? "") },

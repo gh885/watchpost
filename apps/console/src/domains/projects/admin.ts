@@ -6,7 +6,7 @@ import {
 } from "@watchpost/contract"
 import { Option, Schema } from "effect"
 
-import { request } from "#/shared/api/client.ts"
+import { callApi } from "#/shared/api/client.ts"
 
 import { projectsQueryKey } from "./queries.ts"
 
@@ -24,7 +24,7 @@ export function useCreateProject(userId: string | undefined, organizationId: str
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (payload: CreateProjectArgs["payload"]) =>
-      request((api) => api.projects.createProject({ payload })),
+      callApi((api) => api.projects.createProject({ payload })),
     onSuccess: () => invalidateProjects(queryClient, userId, organizationId),
   })
 }
@@ -37,7 +37,7 @@ export function useUpdateProject(
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (payload: UpdateProjectArgs["payload"]) =>
-      request((api) =>
+      callApi((api) =>
         api.projects.updateProject({ params: { projectId: decodeProjectId(projectId) }, payload }),
       ),
     onSuccess: () => invalidateProjects(queryClient, userId, organizationId),
@@ -52,7 +52,7 @@ export function useDeleteProject(
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: () =>
-      request((api) =>
+      callApi((api) =>
         api.projects.deleteProject({ params: { projectId: decodeProjectId(projectId) } }),
       ),
     onSuccess: () => invalidateProjects(queryClient, userId, organizationId),
@@ -65,7 +65,7 @@ export function useProjectKeys(projectId: string | undefined) {
       queryKey: ["project-keys", projectId],
       enabled: projectId !== undefined,
       queryFn: ({ signal }) =>
-        request(
+        callApi(
           (api) =>
             api.projects.listProjectKeys({
               params: { projectId: decodeProjectId(projectId ?? "") },
@@ -80,7 +80,7 @@ export function useCreateProjectKey(projectId: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (name: Option.Option<string>) =>
-      request((api) =>
+      callApi((api) =>
         api.projects.createProjectKey({
           params: { projectId: decodeProjectId(projectId) },
           payload: Option.match(name, {
@@ -101,7 +101,7 @@ export function useUpdateProjectKey(projectId: string) {
       readonly name: Option.Option<string>
       readonly enabled: Option.Option<boolean>
     }) =>
-      request((api) =>
+      callApi((api) =>
         api.projects.updateProjectKey({
           params: { projectId: decodeProjectId(projectId), publicKey: input.publicKey },
           payload: {
@@ -124,7 +124,7 @@ export function useDeleteProjectKey(projectId: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (publicKey: string) =>
-      request((api) =>
+      callApi((api) =>
         api.projects.deleteProjectKey({
           params: { projectId: decodeProjectId(projectId), publicKey },
         }),

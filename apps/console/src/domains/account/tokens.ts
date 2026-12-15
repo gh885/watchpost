@@ -2,7 +2,7 @@ import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/r
 import { type CreateTokenArgs, ProjectIdSchema } from "@watchpost/contract"
 import { Schema } from "effect"
 
-import { request } from "#/shared/api/client.ts"
+import { callApi } from "#/shared/api/client.ts"
 
 const decodeProjectId = Schema.decodeUnknownSync(ProjectIdSchema)
 
@@ -15,7 +15,7 @@ export function useTokens(userId: string | undefined) {
     queryOptions({
       queryKey: tokenKeys.list(userId),
       enabled: userId !== undefined,
-      queryFn: ({ signal }) => request((api) => api.tokens.listTokens(), signal),
+      queryFn: ({ signal }) => callApi((api) => api.tokens.listTokens(), signal),
     }),
   )
 }
@@ -29,7 +29,7 @@ export function useCreateToken(userId: string | undefined) {
       readonly projectIds: readonly string[]
       readonly expiresInDays: number | undefined
     }) =>
-      request((api) =>
+      callApi((api) =>
         api.tokens.createToken({
           payload: {
             ...(payload.name === undefined ? {} : { name: payload.name }),
@@ -51,7 +51,7 @@ export function useRevokeToken(userId: string | undefined) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (tokenId: string) =>
-      request((api) => api.tokens.revokeToken({ params: { tokenId } })),
+      callApi((api) => api.tokens.revokeToken({ params: { tokenId } })),
     onSuccess: () => queryClient.invalidateQueries({ queryKey: tokenKeys.list(userId) }),
   })
 }

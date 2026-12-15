@@ -8,7 +8,7 @@ import {
 import { type Cursor, ProjectIdSchema } from "@watchpost/contract"
 import { Option, Schema } from "effect"
 
-import { request } from "#/shared/api/client.ts"
+import { callApi } from "#/shared/api/client.ts"
 
 const decodeProjectId = Schema.decodeUnknownSync(ProjectIdSchema)
 
@@ -19,7 +19,7 @@ export function useArtifactBundles(projectId: string, query: string | undefined)
     queryKey: ["artifact-bundles", projectId, query ?? ""],
     initialPageParam: undefined as Cursor | undefined,
     queryFn: ({ pageParam, signal }) =>
-      request(
+      callApi(
         (api) =>
           api.artifacts.listArtifactBundles({
             params: { projectId: decodeProjectId(projectId) },
@@ -41,7 +41,7 @@ export function useArtifactBundle(projectId: string | undefined, bundleId: strin
       queryKey: ["artifact-bundle", projectId, bundleId],
       enabled: projectId !== undefined && bundleId !== undefined,
       queryFn: ({ signal }) =>
-        request(
+        callApi(
           (api) =>
             api.artifacts.getArtifactBundle({
               params: {
@@ -59,7 +59,7 @@ export function useDeleteArtifactBundle(projectId: string) {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (bundleId: string) =>
-      request((api) =>
+      callApi((api) =>
         api.artifacts.deleteArtifactBundle({
           params: { projectId: decodeProjectId(projectId), bundleId },
         }),

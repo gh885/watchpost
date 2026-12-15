@@ -32,7 +32,7 @@ export const exceptionSchema = Schema.Struct({
   values: discardInvalidItems(valueSchema),
 })
 
-type ExceptionFields = typeof exceptionSchema.Type
+export type ExceptionFields = typeof exceptionSchema.Type
 
 export const flattenException = (
   exception: Option.Option<ExceptionFields>,

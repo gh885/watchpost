@@ -32,9 +32,11 @@ function resolveTheme(stored: Theme | null): Theme {
   return stored ?? DEFAULT_THEME
 }
 
+const THEME_SCRIPT =
+  'try{var t=localStorage.getItem("watchpost.theme");document.documentElement.dataset.colorScheme=t==="light"||t==="dark"?t:"dark"}catch{document.documentElement.dataset.colorScheme="dark"}'
+
 export function ThemeScript() {
-  const script = `document.documentElement.dataset.colorScheme=(${resolveTheme.toString()})(${storedTheme.toString()}(${JSON.stringify(STORAGE_KEY)}))`
-  return <script dangerouslySetInnerHTML={{ __html: script }} />
+  return <script>{THEME_SCRIPT}</script>
 }
 
 function applyTheme(theme: Theme) {

@@ -1,6 +1,6 @@
 import { unzipSync } from "fflate"
 
-type ZipEntry = {
+export type ZipEntry = {
   readonly path: string
   readonly uncompressedSize: number
 }

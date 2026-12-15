@@ -6,7 +6,7 @@ import { useEffect } from "react"
 
 import { authClient } from "#/auth/client.ts"
 import { useActiveOrganization } from "#/domains/organizations/queries.ts"
-import { request } from "#/shared/api/client.ts"
+import { callApi } from "#/shared/api/client.ts"
 
 export const projectsQueryKey = (userId: string | undefined, organizationId: string | undefined) =>
   ["projects", userId, organizationId] as const
@@ -22,7 +22,7 @@ function projectsQueryOptions(
     ),
     enabled: Option.isSome(organizationId) && Option.isSome(userId),
     queryFn: ({ signal }) =>
-      request(
+      callApi(
         (api) =>
           api.projects.listProjects({
             query: {

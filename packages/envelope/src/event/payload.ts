@@ -23,7 +23,7 @@ export const PayloadErrorSchema = Schema.Literals([
 
 export type PayloadErrorCode = typeof PayloadErrorSchema.Type
 
-type EventFields = Omit<Event, "event_id" | "timestamp"> & {
+export type EventFields = Omit<Event, "event_id" | "timestamp"> & {
   readonly event_id?: EventId
   readonly timestamp?: number
 }

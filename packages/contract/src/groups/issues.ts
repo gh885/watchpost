@@ -24,6 +24,7 @@ import {
   StoredEventSchema,
   TimestampSchema,
 } from "../schema/vocabulary.ts"
+import type { ParamsOf, PayloadOf, QueryOf } from "./endpoint.ts"
 
 const listIssuesQuery = Schema.Struct({
   status: Schema.optionalKey(IssueStatusSchema),
@@ -287,10 +288,6 @@ export const issuesGroup = HttpApiGroup.make("issues")
     getIssueTagValuesEndpoint,
   )
   .middleware(Authorization)
-
-type ParamsOf<Endpoint> = HttpApiEndpoint.Params<Endpoint>["Type"]
-type QueryOf<Endpoint> = HttpApiEndpoint.Query<Endpoint>["Type"]
-type PayloadOf<Endpoint> = HttpApiEndpoint.Payload<Endpoint>["Type"]
 
 export type ListIssuesArgs = {
   readonly params: ParamsOf<typeof listIssuesEndpoint>

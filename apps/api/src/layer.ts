@@ -33,7 +33,7 @@ import { authProviders, eventRetention } from "./config/handler.ts"
 import { pageSize } from "./http/pagination.ts"
 import { reporting } from "./http/reporting.ts"
 
-type ApiConfig = Effect.Success<typeof apiConfig>
+export type ApiConfig = Effect.Success<typeof apiConfig>
 
 const tracing = OtlpTracer.layerFromConfig({ resource: { serviceName: "watchpost-api" } }).pipe(
   Layer.provide(OtlpSerialization.layerJson),

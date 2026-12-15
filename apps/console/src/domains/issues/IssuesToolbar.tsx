@@ -4,7 +4,7 @@ import { useCallback, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import type { OrganizationMember } from "#/domains/organizations/queries.ts"
-import { request, type ProjectListItem } from "#/shared/api/client.ts"
+import { callApi, type ProjectListItem } from "#/shared/api/client.ts"
 import { Button, ButtonGroup, SearchBar, toast } from "@/index.ts"
 
 import { IssueDateRange } from "./IssueDateRange.tsx"
@@ -55,7 +55,7 @@ export function IssuesToolbar({
     async (key: string, searchTerm: string, signal?: AbortSignal) => {
       if (projectId === undefined || projectId === "") return []
       try {
-        const result = await request(
+        const result = await callApi(
           (api) =>
             api.issues.getIssueTagValues({
               params: { projectId: decodeProjectId(projectId) },

@@ -62,5 +62,6 @@ catalog:
   "@tanstack/oracles": 0.0.7
   fast-check: ^4.11.0
   vitest: 5.1.2
+  fallow-type-aware: 3.57.0
 overrides:
   vite@*: "catalog:"

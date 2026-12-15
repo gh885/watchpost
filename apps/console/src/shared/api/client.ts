@@ -11,7 +11,7 @@ const client = Effect.runSync(
   }).pipe(Effect.provide(FetchHttpClient.layer)),
 )
 
-type ApiClient = typeof client
+export type ApiClient = typeof client
 
 export type {
   EventSummary,
@@ -24,7 +24,7 @@ export type {
   StoredEvent,
 } from "@watchpost/contract"
 
-export function request<A, E>(
+export function callApi<A, E>(
   operation: (api: ApiClient) => Effect.Effect<A, E>,
   signal?: AbortSignal,
 ): Promise<A> {
