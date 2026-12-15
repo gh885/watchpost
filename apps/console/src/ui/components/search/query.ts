@@ -17,7 +17,7 @@ export interface SearchFilterKeyOption {
   description?: string
   type?: SearchFilterKeyType
   values?: readonly SearchFilterValueOption[]
-  getValues?: (search: string) => Promise<readonly SearchFilterValueOption[]>
+  getValues?: (search: string, signal?: AbortSignal) => Promise<readonly SearchFilterValueOption[]>
 }
 
 export interface SearchFilterKeySection {

@@ -53,8 +53,15 @@ const serverTheme = (): Theme => DEFAULT_THEME
 const themeListeners = new Set<() => void>()
 
 function subscribeTheme(onChange: () => void) {
+  const onStorage = (event: StorageEvent) => {
+    if (event.key !== STORAGE_KEY && event.key !== null) return
+    applyTheme(resolveTheme(storedTheme(STORAGE_KEY)))
+    onChange()
+  }
+  window.addEventListener("storage", onStorage)
   themeListeners.add(onChange)
   return () => {
+    window.removeEventListener("storage", onStorage)
     themeListeners.delete(onChange)
   }
 }

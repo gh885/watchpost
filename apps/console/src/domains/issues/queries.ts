@@ -22,12 +22,21 @@ import { Option, Schema } from "effect"
 
 import { request } from "#/shared/api/client.ts"
 import { uniqueBy } from "#/shared/lib/array.ts"
+import { resolveRangeWindow } from "#/shared/lib/time.ts"
 
 export const decodeProjectId = Schema.decodeUnknownSync(ProjectIdSchema)
 const decodeIssueId = Schema.decodeUnknownSync(IssueIdSchema)
 const decodeEventId = Schema.decodeUnknownSync(EventIdSchema)
 
 type IssueFilters = Omit<ListIssuesArgs["query"], "cursor" | "limit">
+
+type IssueListFilters = Omit<IssueFilters, "start" | "end"> & {
+  readonly range?: string
+  readonly start?: number
+  readonly end?: number
+}
+
+const DEFAULT_ISSUES_RANGE_SECONDS = 7 * 24 * 3600
 
 const issueKeys = {
   project: (userId: Option.Option<string>, projectId: string) =>
@@ -55,25 +64,34 @@ export type IssueDetailFilters = Pick<GetIssueArgs["query"], "environment" | "st
 export function issuesQueryOptions(
   userId: Option.Option<string>,
   projectId: string,
-  filters: IssueFilters,
+  filters: IssueListFilters,
 ) {
   return infiniteQueryOptions({
     queryKey: [...issueKeys.project(userId, projectId), "list", filters],
     enabled: Boolean(projectId && Option.isSome(userId)),
     initialPageParam: undefined as Cursor | undefined,
-    queryFn: ({ pageParam, signal }) =>
-      request(
+    queryFn: ({ pageParam, signal }) => {
+      const { range, start: requestedStart, end: requestedEnd, ...rest } = filters
+      const window =
+        range === undefined
+          ? { start: requestedStart, end: requestedEnd }
+          : resolveRangeWindow(range, requestedStart, requestedEnd)
+      const start = window.start ?? Math.floor(Date.now() / 1000) - DEFAULT_ISSUES_RANGE_SECONDS
+      return request(
         (api) =>
           api.issues.listIssues({
             params: { projectId: decodeProjectId(projectId) },
             query: {
-              ...filters,
+              ...rest,
+              start,
+              ...(window.end === undefined ? {} : { end: window.end }),
               ...(pageParam === undefined ? {} : { cursor: pageParam }),
               limit: 50,
             },
           }),
         signal,
-      ),
+      )
+    },
     getNextPageParam: (page) => Option.getOrUndefined(page.nextCursor),
     select: (data) =>
       uniqueBy(

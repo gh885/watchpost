@@ -5,7 +5,7 @@ import { useInfiniteQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 import { getUnixTime, subHours } from "date-fns"
 import { Option } from "effect"
-import { useDeferredValue, useEffect, useState } from "react"
+import { useDeferredValue, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { IssueAssistantActions } from "#/domains/issues/IssueAssistantActions.tsx"
@@ -60,19 +60,16 @@ function IssuesRoute() {
   const { t: tc } = useTranslation("common")
   const projects = useProjects(search.projectId)
   const [realtime, setRealtime] = useState(false)
-  const [now, setNow] = useState(() => new Date())
   const deferredQuery = useDeferredValue(search.query ?? "is:unresolved")
   const status = search.status
   const level =
     search.view === "errors" ? "error" : search.view === "warnings" ? "warning" : undefined
   const environments = search.environment?.split(",").filter(Boolean) ?? []
+  const range = search.range ?? "7d"
   const customWindow =
     search.range === "custom" && search.start !== undefined && search.end !== undefined
       ? { start: search.start, end: search.end }
       : undefined
-  const windowStart =
-    resolveRangeWindow(search.range ?? "7d", search.start, search.end, now).start ??
-    getUnixTime(subHours(now, 7 * 24))
   const query = useInfiniteQuery({
     ...issuesQueryOptions(
       Option.fromUndefinedOr(projects.userId),
@@ -85,21 +82,16 @@ function IssuesRoute() {
         ...(search.release === undefined ? {} : { release: search.release }),
         ...(search.sort === undefined ? {} : { sort: search.sort }),
         ...(search.trend === undefined ? {} : { trend: search.trend }),
-        start: windowStart,
-        ...(customWindow === undefined ? {} : { end: customWindow.end }),
+        range,
+        ...customWindow,
       },
     ),
     refetchInterval: realtime ? 10_000 : false,
   })
-  useEffect(() => {
-    if (!realtime) return undefined
-    const timer = globalThis.setInterval(() => {
-      setNow(new Date())
-    }, 10_000)
-    return () => {
-      globalThis.clearInterval(timer)
-    }
-  }, [realtime])
+  const referenceTime = new Date(query.dataUpdatedAt)
+  const windowStart =
+    resolveRangeWindow(range, search.start, search.end, referenceTime).start ??
+    getUnixTime(subHours(referenceTime, 7 * 24))
   const view = search.view ?? "feed"
   const unavailable = !["feed", "errors", "warnings"].includes(view)
   const key = JSON.stringify([projects.userId, projects.project?.projectId, search])
@@ -158,7 +150,7 @@ function IssuesRoute() {
               aria-label={realtime ? t("feed.pause") : t("feed.realtime")}
               aria-pressed={realtime}
               onClick={() => {
-                if (!realtime) setNow(new Date())
+                if (!realtime) void query.refetch()
                 setRealtime(!realtime)
               }}
             >

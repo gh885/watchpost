@@ -23,7 +23,10 @@ export type SearchSuggestion =
 type AsyncValuesQuery = {
   readonly contextKey: string
   readonly valuePart: string
-  readonly getValues: (search: string) => Promise<readonly SearchFilterValueOption[]>
+  readonly getValues: (
+    search: string,
+    signal?: AbortSignal,
+  ) => Promise<readonly SearchFilterValueOption[]>
 }
 
 type SearchBarInput = {
@@ -107,15 +110,17 @@ export const searchBarMachine = setup({
     fetchValues: fromPromise(
       async ({
         input,
+        signal,
       }: {
         readonly input: AsyncValuesQuery | null
+        readonly signal: AbortSignal
       }): Promise<{
         readonly contextKey: string
         readonly values: readonly SearchFilterValueOption[]
       }> => {
         if (input === null) return { contextKey: "", values: [] }
         try {
-          const values = await input.getValues(input.valuePart)
+          const values = await input.getValues(input.valuePart, signal)
           return { contextKey: input.contextKey, values }
         } catch {
           return { contextKey: input.contextKey, values: [] }
