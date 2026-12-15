@@ -1,7 +1,6 @@
 import { InvalidError, NotFoundError } from "@watchpost/failure"
 import { Database } from "@watchpost/postgres"
 import type { OrganizationId, ProjectId } from "@watchpost/projects"
-import { ProjectStore } from "@watchpost/projects/service"
 import {
   CommitFileChangeTypeSchema,
   ReleaseStatusSchema,
@@ -10,18 +9,14 @@ import {
 } from "@watchpost/releases"
 import { ReleaseStore, type OrganizationRelease } from "@watchpost/releases/service"
 import { Clock, Effect, Layer, Option, Schema } from "effect"
-import {
-  HttpRouter,
-  HttpServerRequest,
-  HttpServerResponse,
-  HttpServerRespondable,
-} from "effect/http"
+import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 
 import {
   requireOrganizationAccess,
   requireProjectRead,
   requireProjectWrite,
 } from "../auth/organization.ts"
+import { resolveOrganizationProjects, toResponse } from "../http/route.ts"
 
 const ORGANIZATION_REF = "organizationReference"
 const VERSION = "version"
@@ -121,15 +116,6 @@ const organizationReference = Effect.map(
 
 const versionOf = Effect.map(HttpRouter.RouteContext, (route) => route.params[VERSION] ?? "")
 
-const toResponse = <E, R>(effect: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>) =>
-  effect.pipe(
-    Effect.catch((error) =>
-      HttpServerRespondable.isRespondable(error)
-        ? HttpServerRespondable.toResponse(error)
-        : Effect.die(error),
-    ),
-  )
-
 const commitInputOf = (commit: typeof CommitPayloadSchema.Type): ReleaseCommitInput => ({
   id: commit.id,
   repository: present(commit.repository).pipe(Option.getOrElse(() => "")),
@@ -222,28 +208,25 @@ const deployJson = (deploy: {
   dateFinished: iso(deploy.date_finished),
 })
 
-const resolveProjects = Effect.fnUntraced(function* (
-  organizationId: OrganizationId,
-  requested: readonly string[],
-) {
-  const projects = yield* ProjectStore
-  const available = yield* projects.list(organizationId)
-  const resolved: ProjectId[] = []
-  for (const reference of requested) {
-    const found = available.find(
-      (project) => project.projectId === reference || project.slug === reference,
-    )
-    if (found === undefined) return yield* invalid(`项目不存在: ${reference}`)
-    if (!resolved.includes(found.projectId)) resolved.push(found.projectId)
-  }
-  return resolved
-})
-
 const releaseOf = Effect.fnUntraced(function* (organizationId: OrganizationId, version: string) {
   const store = yield* ReleaseStore
   const release = yield* store.organizationRelease(organizationId, version)
   if (Option.isNone(release)) return yield* new NotFoundError({ detail: "Release 不存在" })
   return release.value
+})
+
+const organizationReleaseContext = Effect.fnUntraced(function* (mode: "read" | "write") {
+  const reference = yield* organizationReference
+  const version = yield* versionOf
+  const access = yield* requireOrganizationAccess(reference)
+  const release = yield* releaseOf(access.organizationId, version)
+  const projectIds = release.projects.map((project) => project.projectId)
+  if (mode === "read") {
+    yield* requireProjectRead(access, projectIds)
+  } else {
+    yield* requireProjectWrite(access, projectIds)
+  }
+  return { access, version, release }
 })
 
 const unsupportedRefs = (body: {
@@ -262,7 +245,7 @@ const createOrganizationRelease = Effect.fn("releases.cli.create")(function* () 
   const access = yield* requireOrganizationAccess(reference)
   const body = yield* decodeBody(CreateReleaseBodySchema)
   const requested = present(body.projects).pipe(Option.getOrElse(() => []))
-  const projectIds = yield* resolveProjects(access.organizationId, requested)
+  const projectIds = yield* resolveOrganizationProjects(access.organizationId, requested)
   const store = yield* ReleaseStore
   const existing = yield* store.organizationRelease(access.organizationId, body.version)
   const permissionProjects = Option.match(existing, {
@@ -304,15 +287,8 @@ const createOrganizationRelease = Effect.fn("releases.cli.create")(function* () 
 })
 
 const updateOrganizationRelease = Effect.fn("releases.cli.update")(function* () {
-  const reference = yield* organizationReference
-  const version = yield* versionOf
-  const access = yield* requireOrganizationAccess(reference)
+  const { access, version } = yield* organizationReleaseContext("write")
   const body = yield* decodeBody(UpdateReleaseBodySchema)
-  const target = yield* releaseOf(access.organizationId, version)
-  yield* requireProjectWrite(
-    access,
-    target.projects.map((project) => project.projectId),
-  )
   yield* unsupportedRefs(body)
   const changes = {
     url: nonEmptyText(present(body.url)),
@@ -341,26 +317,12 @@ const updateOrganizationRelease = Effect.fn("releases.cli.update")(function* () 
 })
 
 const getOrganizationRelease = Effect.fn("releases.cli.get")(function* () {
-  const reference = yield* organizationReference
-  const version = yield* versionOf
-  const access = yield* requireOrganizationAccess(reference)
-  const release = yield* releaseOf(access.organizationId, version)
-  yield* requireProjectRead(
-    access,
-    release.projects.map((project) => project.projectId),
-  )
+  const { release } = yield* organizationReleaseContext("read")
   return HttpServerResponse.jsonUnsafe(releaseJson(release))
 })
 
 const deleteOrganizationRelease = Effect.fn("releases.cli.delete")(function* () {
-  const reference = yield* organizationReference
-  const version = yield* versionOf
-  const access = yield* requireOrganizationAccess(reference)
-  const target = yield* releaseOf(access.organizationId, version)
-  yield* requireProjectWrite(
-    access,
-    target.projects.map((project) => project.projectId),
-  )
+  const { access, version } = yield* organizationReleaseContext("write")
   const database = yield* Database
   const result = yield* database.transaction(
     Effect.gen(function* () {
@@ -376,28 +338,14 @@ const deleteOrganizationRelease = Effect.fn("releases.cli.delete")(function* () 
 })
 
 const listOrganizationReleaseCommits = Effect.fn("releases.cli.commits")(function* () {
-  const reference = yield* organizationReference
-  const version = yield* versionOf
-  const access = yield* requireOrganizationAccess(reference)
-  const release = yield* releaseOf(access.organizationId, version)
-  yield* requireProjectRead(
-    access,
-    release.projects.map((project) => project.projectId),
-  )
+  const { release } = yield* organizationReleaseContext("read")
   const store = yield* ReleaseStore
   const commits = yield* store.commitsForRelease(release.id)
   return HttpServerResponse.jsonUnsafe(commits.map(commitJson))
 })
 
 const previousReleaseWithCommits = Effect.fn("releases.cli.previous")(function* () {
-  const reference = yield* organizationReference
-  const version = yield* versionOf
-  const access = yield* requireOrganizationAccess(reference)
-  const release = yield* releaseOf(access.organizationId, version)
-  yield* requireProjectRead(
-    access,
-    release.projects.map((project) => project.projectId),
-  )
+  const { access, version } = yield* organizationReleaseContext("read")
   const store = yield* ReleaseStore
   const previous = yield* store.previousWithCommits(access.organizationId, version)
   if (Option.isNone(previous)) return HttpServerResponse.jsonUnsafe({})
@@ -405,15 +353,8 @@ const previousReleaseWithCommits = Effect.fn("releases.cli.previous")(function* 
 })
 
 const createOrganizationDeploy = Effect.fn("releases.cli.createDeploy")(function* () {
-  const reference = yield* organizationReference
-  const version = yield* versionOf
-  const access = yield* requireOrganizationAccess(reference)
+  const { access, version, release } = yield* organizationReleaseContext("write")
   const body = yield* decodeBody(DeployBodySchema)
-  const release = yield* releaseOf(access.organizationId, version)
-  yield* requireProjectWrite(
-    access,
-    release.projects.map((project) => project.projectId),
-  )
   const requested = present(body.projects)
   const projectIds = Option.match(requested, {
     onNone: () => release.projects.map((project) => project.projectId),
@@ -455,14 +396,7 @@ const createOrganizationDeploy = Effect.fn("releases.cli.createDeploy")(function
 })
 
 const listOrganizationDeploys = Effect.fn("releases.cli.deploys")(function* () {
-  const reference = yield* organizationReference
-  const version = yield* versionOf
-  const access = yield* requireOrganizationAccess(reference)
-  const release = yield* releaseOf(access.organizationId, version)
-  yield* requireProjectRead(
-    access,
-    release.projects.map((project) => project.projectId),
-  )
+  const { release } = yield* organizationReleaseContext("read")
   const store = yield* ReleaseStore
   const deploys = yield* store.deploysForRelease(release.id, Option.none())
   return HttpServerResponse.jsonUnsafe(deploys.map(deployJson))

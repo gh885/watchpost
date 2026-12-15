@@ -1,7 +1,9 @@
+import type { ReleaseCommit } from "@watchpost/contract"
 import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
-import { relativeTime, shortDate } from "#/domains/releases/format.ts"
+import { CommitHeading } from "#/domains/releases/CommitHeading.tsx"
+import { commitAuthor, relativeTime, shortDate } from "#/domains/releases/format.ts"
 import { useReleaseCommits } from "#/domains/releases/queries.ts"
 import { QueryState } from "#/shared/query/QueryState.tsx"
 import { Skeleton } from "@/index.ts"
@@ -12,6 +14,30 @@ const CELL_TIME =
   "px-3 py-2 text-left text-sm font-normal align-top whitespace-nowrap text-muted-foreground"
 const HEAD = "border-b px-3 py-2 text-left text-xs font-medium text-muted-foreground"
 
+function CommitRow({ commit }: { readonly commit: ReleaseCommit }) {
+  const { t, i18n } = useTranslation("releases")
+  const author = commitAuthor(commit)
+  return (
+    <tr className="border-b last:border-b-0">
+      <td className={`${CELL} max-w-xl`}>
+        <CommitHeading commit={commit} showBody />
+      </td>
+      <td className={CELL_MUTED}>{commit.repository}</td>
+      <td className={CELL_MUTED}>{author === "" ? t("metrics.notAvailable") : author}</td>
+      <td className={CELL_TIME}>
+        {Option.match(commit.committed_at, {
+          onNone: () => t("metrics.notAvailable"),
+          onSome: (seconds) => (
+            <span title={shortDate(seconds, i18n.language)}>
+              {relativeTime(seconds, i18n.language)}
+            </span>
+          ),
+        })}
+      </td>
+    </tr>
+  )
+}
+
 export function ReleaseCommitsPanel({
   projectId,
   version,
@@ -19,7 +45,7 @@ export function ReleaseCommitsPanel({
   readonly projectId: string | undefined
   readonly version: string
 }) {
-  const { t, i18n } = useTranslation("releases")
+  const { t } = useTranslation("releases")
   const commits = useReleaseCommits(projectId, version)
 
   if (commits.isPending) {
@@ -61,47 +87,9 @@ export function ReleaseCommitsPanel({
           </tr>
         </thead>
         <tbody>
-          {commits.data.commits.map((commit) => {
-            const message = Option.getOrNull(commit.message)
-            const [title, ...body] = (message ?? "").split("\n")
-            const author = [
-              Option.getOrNull(commit.author_name),
-              Option.getOrNull(commit.author_email),
-            ]
-              .filter((part): part is string => part !== null && part !== "")
-              .join(" ")
-            return (
-              <tr key={`${commit.repository}:${commit.id}`} className="border-b last:border-b-0">
-                <td className={`${CELL} max-w-xl`}>
-                  <div className="flex items-baseline gap-2">
-                    <code className="shrink-0 text-xs text-muted-foreground">
-                      {commit.id.slice(0, 7)}
-                    </code>
-                    <span className="min-w-0 truncate font-medium" title={message ?? commit.id}>
-                      {title === undefined || title === "" ? commit.id : title}
-                    </span>
-                  </div>
-                  {body.length > 0 ? (
-                    <p className="mt-1 truncate text-xs text-muted-foreground">
-                      {body.join(" ").trim()}
-                    </p>
-                  ) : null}
-                </td>
-                <td className={CELL_MUTED}>{commit.repository}</td>
-                <td className={CELL_MUTED}>{author === "" ? t("metrics.notAvailable") : author}</td>
-                <td className={CELL_TIME}>
-                  {Option.match(commit.committed_at, {
-                    onNone: () => t("metrics.notAvailable"),
-                    onSome: (seconds) => (
-                      <span title={shortDate(seconds, i18n.language)}>
-                        {relativeTime(seconds, i18n.language)}
-                      </span>
-                    ),
-                  })}
-                </td>
-              </tr>
-            )
-          })}
+          {commits.data.commits.map((commit) => (
+            <CommitRow key={`${commit.repository}:${commit.id}`} commit={commit} />
+          ))}
         </tbody>
       </table>
     </div>

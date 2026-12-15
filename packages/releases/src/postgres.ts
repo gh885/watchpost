@@ -63,21 +63,18 @@ const releaseId = Effect.fn("releases.releaseId")(function* (
     readonly at: Date
   },
 ) {
-  yield* db
+  const rows = yield* db
     .insert(releases)
     .values({
       organizationId: input.organizationId,
       version: input.version,
       createdAt: input.at,
     })
-    .onConflictDoNothing()
-    .pipe(atDatabase)
-  const rows = yield* db
-    .select({ id: releases.id })
-    .from(releases)
-    .where(
-      and(eq(releases.organizationId, input.organizationId), eq(releases.version, input.version)),
-    )
+    .onConflictDoUpdate({
+      target: [releases.organizationId, releases.version],
+      set: { version: sql`${releases.version}` },
+    })
+    .returning({ id: releases.id })
     .pipe(atDatabase)
   const row = rows[0]
   if (row === undefined) return yield* new UnavailableError({ reason: "Release 写入没有找到行" })
@@ -370,8 +367,12 @@ const commitFromRow = (row: {
   committed_at: Option.map(Option.fromNullishOr(row.committedAt), seconds),
 })
 
-const lastCommitOf = Effect.fnUntraced(function* (db: Queryable, releaseIdValue: string) {
-  const rows = yield* db
+const releaseCommitRows = Effect.fnUntraced(function* (
+  db: Queryable,
+  releaseIdValue: string,
+  limit?: number,
+) {
+  const query = db
     .select({
       key: commits.key,
       repository: commits.repository,
@@ -384,8 +385,12 @@ const lastCommitOf = Effect.fnUntraced(function* (db: Queryable, releaseIdValue:
     .innerJoin(commits, eq(commits.id, releaseCommits.commitId))
     .where(eq(releaseCommits.releaseId, releaseIdValue))
     .orderBy(asc(releaseCommits.order))
-    .limit(1)
-    .pipe(atDatabase)
+  const bounded = limit === undefined ? query : query.limit(limit)
+  return yield* bounded.pipe(atDatabase)
+})
+
+const lastCommitOf = Effect.fnUntraced(function* (db: Queryable, releaseIdValue: string) {
+  const rows = yield* releaseCommitRows(db, releaseIdValue, 1)
   const row = rows[0]
   if (row === undefined) return Option.none()
   return Option.some(commitFromRow(row))
@@ -496,30 +501,21 @@ const createRelease = Effect.fn("releases.create")(function* (input: CreateRelea
       )
       .pipe(atDatabase)
   }
-  if (input.projectIds.length > 0) {
-    const rows = yield* db
-      .select({ id: releases.id })
-      .from(releases)
-      .where(
-        and(eq(releases.organizationId, input.organizationId), eq(releases.version, input.version)),
-      )
-      .limit(1)
-      .pipe(atDatabase)
-    const found = rows[0]
-    if (found === undefined) return yield* new CorruptError({ reason: "Release 创建后不存在" })
-    yield* db
-      .insert(releaseProjects)
-      .values(
-        input.projectIds.map((projectId) => ({
-          releaseId: found.id,
-          projectId,
-          firstSeen: at,
-          lastSeen: at,
-        })),
-      )
-      .onConflictDoNothing()
-      .pipe(atDatabase)
-  }
+  const current = yield* organizationReleaseOf(db, input.organizationId, input.version)
+  if (Option.isNone(current)) return yield* new CorruptError({ reason: "Release 创建后不存在" })
+  if (input.projectIds.length === 0) return { created, release: current.value }
+  yield* db
+    .insert(releaseProjects)
+    .values(
+      input.projectIds.map((projectId) => ({
+        releaseId: current.value.id,
+        projectId,
+        firstSeen: at,
+        lastSeen: at,
+      })),
+    )
+    .onConflictDoNothing()
+    .pipe(atDatabase)
   const release = yield* organizationReleaseOf(db, input.organizationId, input.version)
   if (Option.isNone(release)) return yield* new CorruptError({ reason: "Release 读取为空" })
   return { created, release: release.value }
@@ -697,20 +693,7 @@ const commitsForRelease = Effect.fn("releases.commitsForRelease")(function* (
   db: Queryable,
   releaseIdValue: ReleaseId,
 ) {
-  const rows = yield* db
-    .select({
-      key: commits.key,
-      repository: commits.repository,
-      message: commits.message,
-      authorName: commits.authorName,
-      authorEmail: commits.authorEmail,
-      committedAt: commits.committedAt,
-    })
-    .from(releaseCommits)
-    .innerJoin(commits, eq(commits.id, releaseCommits.commitId))
-    .where(eq(releaseCommits.releaseId, releaseIdValue))
-    .orderBy(asc(releaseCommits.order))
-    .pipe(atDatabase)
+  const rows = yield* releaseCommitRows(db, releaseIdValue)
   return rows.map(commitFromRow)
 })
 
