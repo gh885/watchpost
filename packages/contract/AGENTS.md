@@ -2,7 +2,7 @@
 
 HTTP 契约只描述形状与错误，不实现授权与存储，不依赖 `apps`，也不依赖领域存储实现。
 
-实体与投影 Schema 只有一份，归各领域的 `model` 子路径，契约直接引用并转发，handler 原样返回领域值，不逐字段映射。契约只从这些子路径取词汇，不从领域根入口或 `postgres/` 取运行时实现——包根会把 Drizzle、better-auth 拉进浏览器依赖图。
+实体与投影 Schema 只有一份，归各领域包根入口，契约直接引用并转发，handler 原样返回领域值，不逐字段映射。契约只从根入口取词汇，不从 `./service`、`./db`、`./db/schema` 取运行时实现——这些子路径会把 Drizzle、better-auth 等拉进浏览器依赖图。
 
 契约自己只定义 API 独有的形状：请求参数、查询串、payload、组合响应（如 `canWrite`、`nextCursor`）。`config` 组无需授权，只暴露可以给匿名访问者看的内容；`projects` 组按 `organizationId` 在 handler 内授权，不挂依赖 `:projectId` 的中间件。
 

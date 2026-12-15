@@ -6,13 +6,13 @@ import {
   UnauthenticatedError,
   UnavailableError,
 } from "@watchpost/failure"
-import { ProjectKeySchema } from "@watchpost/projects/key"
 import {
   OrganizationIdSchema,
+  ProjectKeySchema,
   ProjectProfileSchema,
   SlugSchema,
   TeamIdSchema,
-} from "@watchpost/projects/model"
+} from "@watchpost/projects"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 

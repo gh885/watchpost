@@ -6,8 +6,8 @@ export {
   TimestampSchema,
 } from "@watchpost/events/interfaces"
 export type { EventId, Level } from "@watchpost/events/interfaces"
-export { EventSummarySchema, StoredEventSchema } from "@watchpost/eventstore/model"
-export type { EventSummary, StoredEvent } from "@watchpost/eventstore/model"
+export { EventSummarySchema, StoredEventSchema } from "@watchpost/eventstore"
+export type { EventSummary, StoredEvent } from "@watchpost/eventstore"
 export {
   ISSUE_PRIORITY_VALUES,
   ISSUE_RANGE_VALUES,
@@ -33,7 +33,7 @@ export {
   SavedIssueViewInputSchema,
   SavedIssueViewSchema,
   StatusActivitySchema,
-} from "@watchpost/issues/model"
+} from "@watchpost/issues"
 export type {
   Issue,
   IssueId,
@@ -50,13 +50,13 @@ export type {
   IssueViewStatus,
   SavedIssueView,
   SavedIssueViewInput,
-} from "@watchpost/issues/model"
+} from "@watchpost/issues"
 export {
   OrganizationIdSchema,
   ProjectIdSchema,
   SlugSchema,
   TeamIdSchema,
-} from "@watchpost/projects/model"
-export type { OrganizationId, ProjectId, Slug, TeamId } from "@watchpost/projects/model"
+} from "@watchpost/projects"
+export type { OrganizationId, ProjectId, Slug, TeamId } from "@watchpost/projects"
 export { CursorSchema } from "@watchpost/wire"
 export type { Cursor } from "@watchpost/wire"

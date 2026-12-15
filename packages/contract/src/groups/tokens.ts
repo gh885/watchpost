@@ -6,9 +6,8 @@ import {
   UnauthenticatedError,
   UnavailableError,
 } from "@watchpost/failure"
-import { AuthScopeSchema } from "@watchpost/identity/scope"
-import { IssuedUserTokenSchema, UserTokenSchema } from "@watchpost/identity/user-token"
-import { ProjectIdSchema } from "@watchpost/projects/model"
+import { AuthScopeSchema, IssuedUserTokenSchema, UserTokenSchema } from "@watchpost/identity"
+import { ProjectIdSchema } from "@watchpost/projects"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 

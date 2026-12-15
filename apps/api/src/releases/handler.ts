@@ -10,8 +10,8 @@ import { NotFoundError } from "@watchpost/failure"
 import {
   type IssueRelease as StoredIssueRelease,
   type ReleaseSummary as StoredRelease,
-  ReleaseStore,
 } from "@watchpost/releases"
+import { ReleaseStore } from "@watchpost/releases/service"
 import { Effect, Option } from "effect"
 
 import { requireScope } from "../auth/scopes.ts"

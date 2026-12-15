@@ -1,0 +1,40 @@
+import type { CorruptError, UnavailableError } from "@watchpost/failure"
+import type { Db } from "@watchpost/postgres"
+import type { ProjectId } from "@watchpost/projects"
+import { Context, type Effect, type Option } from "effect"
+
+import type { IssueId } from "../issue/model.ts"
+import type { ActionPosition, ActionSource, IssueAction, RecordedAction } from "./model.ts"
+
+export type RecordActionInput = {
+  readonly projectId: ProjectId
+  readonly actorId: Option.Option<string>
+  readonly source: ActionSource
+  readonly action: IssueAction
+}
+
+export type ReadOptions = {
+  readonly cursor: Option.Option<ActionPosition>
+  readonly limit: number
+}
+
+export type ActionError = CorruptError | UnavailableError
+
+/** @effect-expect-leaking Db */
+export class ActionLog extends Context.Service<
+  ActionLog,
+  {
+    readonly read: (
+      options: ReadOptions,
+    ) => Effect.Effect<readonly RecordedAction[], ActionError, Db>
+    readonly cursor: (name: string) => Effect.Effect<Option.Option<ActionPosition>, ActionError, Db>
+    readonly countOccurrences: (
+      issueId: IssueId,
+      since: number,
+    ) => Effect.Effect<number, ActionError, Db>
+    readonly advance: (
+      name: string,
+      position: ActionPosition,
+    ) => Effect.Effect<void, ActionError, Db>
+  }
+>()("watchpost/issues/ActionLog") {}

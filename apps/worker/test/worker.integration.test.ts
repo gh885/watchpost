@@ -1,22 +1,24 @@
 import { assert } from "@effect/vitest"
-import { postgres as artifactsPostgres } from "@watchpost/artifacts/postgres"
+import { artifactStoreLayer as artifactsPostgres } from "@watchpost/artifacts/db"
 import { EventIdSchema, type EventId, type ProjectEvent } from "@watchpost/events/interfaces"
-import {
-  EventStore,
-  eventNodes,
-  events as eventTable,
-  postgres as eventStorePostgres,
-} from "@watchpost/eventstore"
+import { eventStoreLayer as eventStorePostgres } from "@watchpost/eventstore/db"
+import { eventNodes, events as eventTable } from "@watchpost/eventstore/db/schema"
+import { EventStore } from "@watchpost/eventstore/service"
 import { CorruptError, FailureSchema, UnavailableError } from "@watchpost/failure"
-import { IngestQueue, OutcomeStore, type EventPayload } from "@watchpost/inbox"
-import { postgres as inboxPostgres } from "@watchpost/inbox/postgres"
-import { postgres as outcomesPostgres } from "@watchpost/inbox/postgres/outcomes"
-import { IssueIdSchema, IssueStore, postgres as issueStorePostgres } from "@watchpost/issues"
+import type { EventPayload } from "@watchpost/inbox"
+import {
+  ingestQueueLayer as inboxPostgres,
+  outcomeStoreLayer as outcomesPostgres,
+} from "@watchpost/inbox/db"
+import { IngestQueue, OutcomeStore } from "@watchpost/inbox/service"
+import { IssueIdSchema } from "@watchpost/issues"
+import { issueStoreLayer as issueStorePostgres } from "@watchpost/issues/db"
+import { IssueStore } from "@watchpost/issues/service"
 import { Db } from "@watchpost/postgres"
-import { ProjectIdSchema, type ProjectId } from "@watchpost/projects/model"
-import { projects } from "@watchpost/projects/postgres/schema"
-import { ReleaseStore } from "@watchpost/releases"
-import { postgres as releaseStorePostgres } from "@watchpost/releases/postgres"
+import { ProjectIdSchema, type ProjectId } from "@watchpost/projects"
+import { projects } from "@watchpost/projects/db/schema"
+import { releaseStoreLayer as releaseStorePostgres } from "@watchpost/releases/db"
+import { ReleaseStore } from "@watchpost/releases/service"
 import { withTestPostgresLayer } from "@watchpost/testing/postgres"
 import { and, eq, sql } from "drizzle-orm"
 import { Duration, Effect, Layer, Option, Schema } from "effect"

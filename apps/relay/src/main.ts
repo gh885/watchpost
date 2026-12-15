@@ -1,10 +1,9 @@
 import { createServer } from "node:http"
 
 import { NodeFileSystem, NodeHttpServer, NodeRuntime } from "@effect/platform-node"
-import { postgres as ingest } from "@watchpost/inbox/postgres"
-import { postgres as outcomes } from "@watchpost/inbox/postgres/outcomes"
+import { ingestQueueLayer as ingest, outcomeStoreLayer as outcomes } from "@watchpost/inbox/db"
 import { live as postgres } from "@watchpost/postgres"
-import { postgres as projects } from "@watchpost/projects/postgres"
+import { projectStoreLayer as projects } from "@watchpost/projects/db"
 import { ConfigProvider, Effect, ErrorReporter, Layer, References } from "effect"
 import { Digest, SecureRandom } from "effect/crypto"
 import { HttpRouter } from "effect/http"

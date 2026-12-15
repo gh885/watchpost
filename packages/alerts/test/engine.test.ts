@@ -1,12 +1,17 @@
 import { assert, describe, it } from "@effect/vitest"
 import { EventIdSchema, type EventId } from "@watchpost/events/interfaces"
-import { IssueIdSchema, type IssueId } from "@watchpost/issues/model"
-import { ProjectIdSchema, type ProjectId } from "@watchpost/projects/model"
+import { IssueIdSchema, type IssueId } from "@watchpost/issues"
+import { ProjectIdSchema, type ProjectId } from "@watchpost/projects"
 import { Option, Schema } from "effect"
 
-import type { AlertRule, Occurrence } from "../src/alert-store.ts"
-import { evaluate } from "../src/engine.ts"
-import { AlertRuleIdSchema, type AlertCondition, type AlertRuleId } from "../src/model.ts"
+import { evaluate } from "../src/rule/engine.ts"
+import {
+  AlertRuleIdSchema,
+  type AlertCondition,
+  type AlertRule,
+  type AlertRuleId,
+  type Occurrence,
+} from "../src/rule/model.ts"
 
 const ruleId: AlertRuleId = Option.getOrThrow(
   Schema.decodeOption(AlertRuleIdSchema)("019845e1-682f-4b02-a706-3b2422d13e10"),

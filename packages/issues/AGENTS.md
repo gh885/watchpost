@@ -14,4 +14,4 @@ resolved 的 Issue 收到解决之后的事件时重开为 unresolved 并写活�
 
 `occurred_at` 是写入日志的时刻而不是事件发生时刻，事件时间在载荷里。游标只按 `id` 比较与排序，`occurred_at` 不参与：Postgres 时间戳是微秒精度，而游标要经 JS `Date` 往返只能到毫秒，按 `(occurred_at, id)` 比较会让 `...0245` 永远大于裁剪后的 `...024`，消费者无限重读同一批（表现为日志刷屏、CPU 空转，命中被唯一索引挡掉所以数据上看不出重复）。`action_log_cursors.occurred_at` 只是给人看的。
 
-`issue_activities` 只服务详情页展示，事实流服务异步消费；两者当前同时写，收敛方向是展示面改读事实流后删掉前者。Issue 的规范 Schema 与枚举词汇只在 `model` 子路径，根入口含存储实现，不供前端使用。
+`issue_activities` 只服务详情页展示，事实流服务异步消费；两者当前同时写，收敛方向是展示面改读事实流后删掉前者。Issue 的规范 Schema 与枚举词汇只在根入口，`./service` 与 `./db` 不供前端使用。

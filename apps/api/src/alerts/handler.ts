@@ -1,4 +1,5 @@
-import { AlertStore, NotificationOutbox, type AlertRule } from "@watchpost/alerts"
+import type { AlertRule } from "@watchpost/alerts"
+import { AlertStore, NotificationOutbox } from "@watchpost/alerts/service"
 import {
   CurrentProject,
   type CreateAlertRuleArgs,

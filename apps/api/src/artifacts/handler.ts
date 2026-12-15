@@ -1,4 +1,4 @@
-import { ArtifactStore } from "@watchpost/artifacts"
+import { ArtifactStore } from "@watchpost/artifacts/service"
 import {
   type ArtifactBundle,
   type ArtifactBundleArgs,

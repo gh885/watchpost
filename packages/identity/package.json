@@ -5,10 +5,9 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./provider": "./src/provider.ts",
-    "./postgres/schema": "./src/postgres/schema.ts",
-    "./scope": "./src/scope.ts",
-    "./user-token": "./src/user-token.ts"
+    "./service": "./src/service.ts",
+    "./db": "./src/db/index.ts",
+    "./db/schema": "./src/db/schema.ts"
   },
   "scripts": {
     "db:generate": "drizzle-kit generate"

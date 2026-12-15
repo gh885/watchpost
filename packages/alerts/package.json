@@ -5,8 +5,9 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./model": "./src/model.ts",
-    "./postgres": "./src/postgres/layer.ts"
+    "./service": "./src/service.ts",
+    "./db": "./src/db/index.ts",
+    "./db/schema": "./src/db/schema.ts"
   },
   "scripts": {
     "db:generate": "drizzle-kit generate"

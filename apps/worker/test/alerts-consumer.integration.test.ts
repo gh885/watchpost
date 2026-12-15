@@ -1,11 +1,15 @@
 import { assert } from "@effect/vitest"
-import { AlertStore, NotificationOutbox, outbox as outboxPostgres } from "@watchpost/alerts"
-import { postgres as alertStorePostgres } from "@watchpost/alerts/postgres"
+import {
+  alertStoreLayer as alertStorePostgres,
+  notificationOutboxLayer as outboxPostgres,
+} from "@watchpost/alerts/db"
+import { AlertStore, NotificationOutbox } from "@watchpost/alerts/service"
 import { EventIdSchema, type EventId } from "@watchpost/events/interfaces"
-import { ActionLog, IssueIdSchema, type IssueId } from "@watchpost/issues"
-import { postgres as actionLogPostgres } from "@watchpost/issues/postgres/actions"
+import { IssueIdSchema, type IssueId } from "@watchpost/issues"
+import { actionLogLayer as actionLogPostgres } from "@watchpost/issues/db"
+import { ActionLog } from "@watchpost/issues/service"
 import { Db, toDate } from "@watchpost/postgres"
-import { ProjectIdSchema, type ProjectId } from "@watchpost/projects/model"
+import { ProjectIdSchema, type ProjectId } from "@watchpost/projects"
 import { withTestPostgresLayer } from "@watchpost/testing/postgres"
 import { sql } from "drizzle-orm"
 import { Clock, DateTime, Duration, Effect, Fiber, Layer, Option, References, Schema } from "effect"

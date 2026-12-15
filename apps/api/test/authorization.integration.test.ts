@@ -2,50 +2,57 @@ import { createServer } from "node:http"
 
 import { NodeHttpServer } from "@effect/platform-node"
 import { assert, layer as vitestLayer, type Vitest } from "@effect/vitest"
-import { AlertStore, outbox as alertOutbox } from "@watchpost/alerts"
-import { postgres as alertsPostgres } from "@watchpost/alerts/postgres"
-import { postgres as artifactsPostgres } from "@watchpost/artifacts/postgres"
-import { EventIdSchema, type EventId } from "@watchpost/events/interfaces"
-import { events as eventTable, postgres as eventStorePostgres } from "@watchpost/eventstore"
 import {
-  AUTH_SCOPE_VALUES,
-  live as identityLayer,
-  membershipStore,
-  organizationStore,
-  passwordResetNotifier,
+  alertStoreLayer as alertsPostgres,
+  notificationOutboxLayer as alertOutbox,
+} from "@watchpost/alerts/db"
+import { AlertStore } from "@watchpost/alerts/service"
+import { artifactStoreLayer as artifactsPostgres } from "@watchpost/artifacts/db"
+import { EventIdSchema, type EventId } from "@watchpost/events/interfaces"
+import { eventStoreLayer as eventStorePostgres } from "@watchpost/eventstore/db"
+import { events as eventTable } from "@watchpost/eventstore/db/schema"
+import { AUTH_SCOPE_VALUES, type OrgRole } from "@watchpost/identity"
+import {
+  identityLayer,
+  membershipStoreLayer as membershipStore,
+  organizationStoreLayer as organizationStore,
   provisionIdentity,
   provisionToken,
-  tokenStore,
-  userTokenStore,
-  type OrgRole,
-} from "@watchpost/identity"
+  tokenStoreLayer as tokenStore,
+  userTokenStoreLayer as userTokenStore,
+} from "@watchpost/identity/db"
 import {
   authTokens,
   organizationMembers,
   teamMembers,
   teams,
   users,
-} from "@watchpost/identity/postgres/schema"
-import { OutcomeStore } from "@watchpost/inbox"
-import { postgres as outcomesPostgres } from "@watchpost/inbox/postgres/outcomes"
-import { IssueStore, postgres as issueStorePostgres } from "@watchpost/issues"
-import { postgres as actionsPostgres } from "@watchpost/issues/postgres/actions"
+} from "@watchpost/identity/db/schema"
+import { passwordResetNotifier } from "@watchpost/identity/service"
+import { outcomeStoreLayer as outcomesPostgres } from "@watchpost/inbox/db"
+import { OutcomeStore } from "@watchpost/inbox/service"
+import {
+  actionLogLayer as actionsPostgres,
+  issueStoreLayer as issueStorePostgres,
+} from "@watchpost/issues/db"
+import { IssueStore } from "@watchpost/issues/service"
 import { Database, Db } from "@watchpost/postgres"
 import {
   OrganizationIdSchema,
   ProjectIdSchema,
-  ProjectKeyStore,
   ProjectSlugSchema,
-  ProjectStore,
   TeamIdSchema,
   type OrganizationId,
   type ProjectId,
   type TeamId,
 } from "@watchpost/projects"
-import { postgres as projectsPostgres } from "@watchpost/projects/postgres"
-import { keys as projectKeysStore } from "@watchpost/projects/postgres/keys"
-import { projects as projectsTable } from "@watchpost/projects/postgres/schema"
-import { postgres as releasesPostgres } from "@watchpost/releases/postgres"
+import {
+  projectKeyStoreLayer as projectKeysStore,
+  projectStoreLayer as projectsPostgres,
+} from "@watchpost/projects/db"
+import { projects as projectsTable } from "@watchpost/projects/db/schema"
+import { ProjectKeyStore, ProjectStore } from "@watchpost/projects/service"
+import { releaseStoreLayer as releasesPostgres } from "@watchpost/releases/db"
 import {
   cleanDatabaseLayer,
   testPostgresLayer,

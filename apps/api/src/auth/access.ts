@@ -1,4 +1,6 @@
-import { MembershipStore, orgRoles, type AuthScope, type OrgRole } from "@watchpost/identity"
+import { type AuthScope, type OrgRole } from "@watchpost/identity"
+import { orgRoles } from "@watchpost/identity/db"
+import { MembershipStore } from "@watchpost/identity/service"
 import type { OrganizationId, TeamId } from "@watchpost/projects"
 import { Effect, Option } from "effect"
 

@@ -1,7 +1,7 @@
 import { IconCopy } from "@sentry/icons/copy"
 import { createFileRoute } from "@tanstack/react-router"
 import { ProjectIdSchema } from "@watchpost/contract"
-import type { AuthScope } from "@watchpost/identity/scope"
+import type { AuthScope } from "@watchpost/identity"
 import { Schema } from "effect"
 import type { TFunction } from "i18next"
 import { useState } from "react"

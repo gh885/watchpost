@@ -2,7 +2,7 @@ import { IconArrow } from "@sentry/icons/arrow"
 import { IconGithub } from "@sentry/icons/github"
 import { IconGoogle } from "@sentry/icons/google"
 import { useNavigate } from "@tanstack/react-router"
-import { SOCIAL_PROVIDER_VALUES, type SocialProvider } from "@watchpost/identity/provider"
+import { SOCIAL_PROVIDER_VALUES, type SocialProvider } from "@watchpost/identity"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 

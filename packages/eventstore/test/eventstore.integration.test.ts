@@ -6,24 +6,23 @@ import {
   type ProjectEvent,
   type User,
 } from "@watchpost/events/interfaces"
-import { IssueIdSchema, type IssueId } from "@watchpost/issues/model"
+import { IssueIdSchema, type IssueId } from "@watchpost/issues"
 import { Db, toDate } from "@watchpost/postgres"
-import { ProjectIdSchema, type ProjectId } from "@watchpost/projects/model"
+import { ProjectIdSchema, type ProjectId } from "@watchpost/projects"
 import { withTestPostgresLayer } from "@watchpost/testing/postgres"
 import type { Cursor } from "@watchpost/wire"
 import { and, eq } from "drizzle-orm"
 import { Effect, Exit, Option, Schema } from "effect"
 
+import { eventStoreLayer as eventStorePostgres } from "../src/db/index.ts"
+import { eventNodes, events } from "../src/db/schema.ts"
+import type { EventSummary } from "../src/index.ts"
 import {
   EventStore,
   type EventMetadata,
-  type EventSummary,
   type IssueEventOptions,
   type ListOptions,
-} from "../src/eventstore.ts"
-import { postgres as eventStorePostgres } from "../src/postgres/layer.ts"
-import { eventNodes } from "../src/postgres/node-schema.ts"
-import { events } from "../src/postgres/schema.ts"
+} from "../src/service.ts"
 
 const projectId = (value: string): ProjectId =>
   Option.getOrThrow(Schema.decodeOption(ProjectIdSchema)(value))

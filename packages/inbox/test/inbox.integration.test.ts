@@ -2,18 +2,19 @@ import { assert } from "@effect/vitest"
 import { EventIdSchema, type EventId, type ProjectEvent } from "@watchpost/events/interfaces"
 import { CorruptError, FailureSchema, UnavailableError } from "@watchpost/failure"
 import { Database, Db, toDate } from "@watchpost/postgres"
-import { ProjectIdSchema, type ProjectId } from "@watchpost/projects/model"
+import { ProjectIdSchema, type ProjectId } from "@watchpost/projects"
 import { withTestPostgresLayer } from "@watchpost/testing/postgres"
 import { eq, sql } from "drizzle-orm"
 import { Effect, Layer, Option, Schema } from "effect"
 
-import type { EventPayload } from "../src/event-payload.ts"
-import { IngestQueue } from "../src/inbox.ts"
-import { OutcomeStore } from "../src/outcome.ts"
-import { postgres as inboxPostgres } from "../src/postgres/layer.ts"
-import { ingestOutcomes } from "../src/postgres/outcome-schema.ts"
-import { postgres as outcomesPostgres } from "../src/postgres/outcomes.ts"
-import { inbox } from "../src/postgres/schema.ts"
+import {
+  ingestQueueLayer as inboxPostgres,
+  outcomeStoreLayer as outcomesPostgres,
+} from "../src/db/index.ts"
+import { inbox, ingestOutcomes } from "../src/db/schema.ts"
+import { OutcomeStore } from "../src/outcome/service.ts"
+import type { EventPayload } from "../src/queue/model.ts"
+import { IngestQueue } from "../src/queue/service.ts"
 
 const combinedLayer = Layer.merge(inboxPostgres, outcomesPostgres)
 

@@ -2,40 +2,49 @@ import { createServer, type IncomingMessage, type ServerResponse } from "node:ht
 
 import { NodeHttpClient, NodeHttpServer } from "@effect/platform-node"
 import { layer as vitestLayer, type Vitest } from "@effect/vitest"
-import { outbox as alertOutbox } from "@watchpost/alerts"
-import { postgres as alertsPostgres } from "@watchpost/alerts/postgres"
-import { postgres as artifactsPostgres } from "@watchpost/artifacts/postgres"
-import { events as eventTable, postgres as eventStorePostgres } from "@watchpost/eventstore"
 import {
-  AUTH_SCOPE_VALUES,
-  live as identityLayer,
-  membershipStore,
-  organizationStore,
-  passwordResetNotifier,
+  alertStoreLayer as alertsPostgres,
+  notificationOutboxLayer as alertOutbox,
+} from "@watchpost/alerts/db"
+import { artifactStoreLayer as artifactsPostgres } from "@watchpost/artifacts/db"
+import { eventStoreLayer as eventStorePostgres } from "@watchpost/eventstore/db"
+import { events as eventTable } from "@watchpost/eventstore/db/schema"
+import { AUTH_SCOPE_VALUES } from "@watchpost/identity"
+import {
+  identityLayer,
+  membershipStoreLayer as membershipStore,
+  organizationStoreLayer as organizationStore,
   provisionIdentity,
   provisionToken,
-  tokenStore,
-  userTokenStore,
-} from "@watchpost/identity"
-import { postgres as inboxPostgres } from "@watchpost/inbox/postgres"
-import { postgres as outcomesPostgres } from "@watchpost/inbox/postgres/outcomes"
-import { postgres as issueStorePostgres } from "@watchpost/issues"
-import { postgres as actionsPostgres } from "@watchpost/issues/postgres/actions"
+  tokenStoreLayer as tokenStore,
+  userTokenStoreLayer as userTokenStore,
+} from "@watchpost/identity/db"
+import { passwordResetNotifier } from "@watchpost/identity/service"
+import {
+  ingestQueueLayer as inboxPostgres,
+  outcomeStoreLayer as outcomesPostgres,
+} from "@watchpost/inbox/db"
+import {
+  actionLogLayer as actionsPostgres,
+  issueStoreLayer as issueStorePostgres,
+} from "@watchpost/issues/db"
 import {
   dsnOf,
   OrganizationIdSchema,
   ProjectIdSchema,
   ProjectSlugSchema,
-  provisionProject,
   TeamIdSchema,
   type OrganizationId,
   type ProjectId,
   type ProjectSlug,
   type TeamId,
 } from "@watchpost/projects"
-import { postgres as projectsPostgres } from "@watchpost/projects/postgres"
-import { keys as projectKeysStore } from "@watchpost/projects/postgres/keys"
-import { postgres as releasesPostgres } from "@watchpost/releases/postgres"
+import {
+  projectKeyStoreLayer as projectKeysStore,
+  projectStoreLayer as projectsPostgres,
+  provisionProject,
+} from "@watchpost/projects/db"
+import { releaseStoreLayer as releasesPostgres } from "@watchpost/releases/db"
 import {
   cleanDatabaseLayer,
   testPostgresLayer,

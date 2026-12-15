@@ -1,12 +1,13 @@
 import { DeniedError, NotFoundError, UnauthenticatedError } from "@watchpost/failure"
+import type { AuthScope } from "@watchpost/identity"
 import {
   Identity,
   MembershipStore,
   OrganizationStore,
   TokenStore,
-  type AuthScope,
-} from "@watchpost/identity"
-import { ProjectStore, type OrganizationId, type ProjectId } from "@watchpost/projects"
+} from "@watchpost/identity/service"
+import type { OrganizationId, ProjectId } from "@watchpost/projects"
+import { ProjectStore } from "@watchpost/projects/service"
 import { Effect, Option } from "effect"
 import { HttpServerRequest } from "effect/http"
 

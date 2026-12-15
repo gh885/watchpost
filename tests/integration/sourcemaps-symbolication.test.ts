@@ -1,7 +1,7 @@
 import { createHash } from "node:crypto"
 
 import { assert } from "@effect/vitest"
-import { StoredEventSchema } from "@watchpost/eventstore/model"
+import { StoredEventSchema } from "@watchpost/eventstore"
 import { readFixtureBytes } from "@watchpost/testing/fixtures"
 import { DateTime, Effect, Option, Schema } from "effect"
 import { zipSync } from "fflate"

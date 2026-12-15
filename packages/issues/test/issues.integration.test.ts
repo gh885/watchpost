@@ -1,7 +1,7 @@
 import { assert } from "@effect/vitest"
 import { EventIdSchema, type EventId, type Location } from "@watchpost/events/interfaces"
 import { Database, Db, toDate } from "@watchpost/postgres"
-import { ProjectIdSchema, type ProjectId } from "@watchpost/projects/model"
+import { ProjectIdSchema, type ProjectId } from "@watchpost/projects"
 import { withTestPostgresLayer } from "@watchpost/testing/postgres"
 import type { Cursor } from "@watchpost/wire"
 import { eq, sql } from "drizzle-orm"
@@ -9,24 +9,27 @@ import { integer, jsonb, snakeCase, text, timestamp, uuid } from "drizzle-orm/pg
 import { DateTime, Effect, Exit, Layer, Option, Schema } from "effect"
 import { TestClock } from "effect/testing"
 
-import { ActionLog, COMMIT_WINDOW_SECONDS, type RecordedAction } from "../src/action-log.ts"
+import { COMMIT_WINDOW_SECONDS, type RecordedAction } from "../src/action-log/model.ts"
+import { ActionLog } from "../src/action-log/service.ts"
 import {
-  IssueStore,
-  type IssueDetailOptions,
-  type ListOptions,
-  type RecordInput,
-} from "../src/issue-store.ts"
-import type { Issue, IssueId } from "../src/model.ts"
-import { postgres as actionLogPostgres } from "../src/postgres/action-log.ts"
-import { issueActionLog } from "../src/postgres/action-schema.ts"
-import { postgres as issueStorePostgres } from "../src/postgres/layer.ts"
+  actionLogLayer as actionLogPostgres,
+  issueStoreLayer as issueStorePostgres,
+} from "../src/db/index.ts"
 import {
+  issueActionLog,
   groupHashes,
   groupReleases,
   groupResolutions,
   issueActivities,
   issues,
-} from "../src/postgres/schema.ts"
+} from "../src/db/schema.ts"
+import type { Issue, IssueId } from "../src/issue/model.ts"
+import {
+  IssueStore,
+  type IssueDetailOptions,
+  type ListOptions,
+  type RecordInput,
+} from "../src/issue/service.ts"
 
 const testEventsTable = snakeCase.table("events", {
   id: uuid().primaryKey().defaultRandom(),

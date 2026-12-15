@@ -1,4 +1,4 @@
-import type { OrganizationIdSchema, ProjectId, ProjectIdSchema } from "@watchpost/projects/model"
+import type { OrganizationIdSchema, ProjectId, ProjectIdSchema } from "@watchpost/projects"
 import { type Option, Schema } from "effect"
 
 export const ChecksumSchema = Schema.String.check(Schema.isPattern(/^[0-9a-f]{40}$/u))
