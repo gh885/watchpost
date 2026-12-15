@@ -1,5 +1,5 @@
 import { assert } from "@effect/vitest"
-import { IssueSchema, StatusActivitySchema } from "@watchpost/issues/model"
+import { IssueSchema, StatusActivitySchema } from "@watchpost/issues"
 import { DateTime, Effect, Option, Schema } from "effect"
 
 import { EndToEndEnv, waitUntil, withEndToEnd } from "./harness.ts"

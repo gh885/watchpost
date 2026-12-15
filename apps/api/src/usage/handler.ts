@@ -4,9 +4,10 @@ import {
   type GetUsageArgs,
 } from "@watchpost/contract"
 import { DeniedError } from "@watchpost/failure"
-import { MembershipStore } from "@watchpost/identity"
-import { OutcomeStore } from "@watchpost/inbox"
-import { ProjectStore, type OrganizationId, type ProjectId } from "@watchpost/projects"
+import { MembershipStore } from "@watchpost/identity/service"
+import { OutcomeStore } from "@watchpost/inbox/service"
+import type { OrganizationId, ProjectId } from "@watchpost/projects"
+import { ProjectStore } from "@watchpost/projects/service"
 import { type UsageGroupBy } from "@watchpost/wire"
 import { DateTime, Effect, Option } from "effect"
 

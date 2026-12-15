@@ -1,5 +1,5 @@
-import { AlertRuleIdSchema } from "@watchpost/alerts/model"
-import { PublicKeySchema } from "@watchpost/projects/key"
+import { AlertRuleIdSchema } from "@watchpost/alerts"
+import { PublicKeySchema } from "@watchpost/projects"
 import { Schema } from "effect"
 
 import { EventIdSchema, IssueIdSchema, ProjectIdSchema } from "./vocabulary.ts"

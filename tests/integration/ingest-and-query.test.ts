@@ -2,8 +2,8 @@ import { gzipSync } from "node:zlib"
 
 import { assert } from "@effect/vitest"
 import * as Sentry from "@sentry/node"
-import { EventSummarySchema, StoredEventSchema } from "@watchpost/eventstore/model"
-import { IssueSchema } from "@watchpost/issues/model"
+import { EventSummarySchema, StoredEventSchema } from "@watchpost/eventstore"
+import { IssueSchema } from "@watchpost/issues"
 import { DateTime, Effect, Option, Schema } from "effect"
 
 import { EndToEndEnv, waitUntil, withEndToEnd } from "./harness.ts"

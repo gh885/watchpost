@@ -5,11 +5,11 @@ import {
   DELIVERY_STATE_VALUES,
   DeliveryStateSchema,
   type AlertRuleId,
-} from "@watchpost/alerts/model"
+} from "@watchpost/alerts"
 import { EventIdSchema } from "@watchpost/events/interfaces"
 import { CorruptError, NotFoundError, UnavailableError } from "@watchpost/failure"
-import { IssueIdSchema } from "@watchpost/issues/model"
-import { ProjectIdSchema } from "@watchpost/projects/model"
+import { IssueIdSchema } from "@watchpost/issues"
+import { ProjectIdSchema } from "@watchpost/projects"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 

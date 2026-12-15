@@ -1,5 +1,5 @@
 import { InvalidError } from "@watchpost/failure"
-import { Identity } from "@watchpost/identity"
+import { Identity } from "@watchpost/identity/service"
 import { Effect, Layer } from "effect"
 import {
   HttpRouter,

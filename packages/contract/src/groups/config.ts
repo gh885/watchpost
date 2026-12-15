@@ -1,4 +1,4 @@
-import { SocialProviderSchema } from "@watchpost/identity/provider"
+import { SocialProviderSchema } from "@watchpost/identity"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 

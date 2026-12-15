@@ -6,8 +6,8 @@ import {
   UnauthenticatedError,
   UnavailableError,
 } from "@watchpost/failure"
-import { OutcomeSchema } from "@watchpost/inbox/model"
-import { OrganizationIdSchema, ProjectIdSchema } from "@watchpost/projects/model"
+import { OutcomeSchema } from "@watchpost/inbox"
+import { OrganizationIdSchema, ProjectIdSchema } from "@watchpost/projects"
 import { UsageBucketSchema, UsageGroupBySchema } from "@watchpost/wire"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"

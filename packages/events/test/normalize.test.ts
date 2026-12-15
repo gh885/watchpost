@@ -5,7 +5,7 @@ import {
   type Frame,
   type ProjectEvent,
 } from "@watchpost/events/interfaces"
-import { ProjectIdSchema } from "@watchpost/projects/model"
+import { ProjectIdSchema } from "@watchpost/projects"
 import { Option, Schema } from "effect"
 
 import { describe as describeEvent, eventColumns, normalize } from "../src/index.ts"

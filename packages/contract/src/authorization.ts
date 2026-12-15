@@ -6,8 +6,8 @@ import {
   UnauthenticatedError,
   UnavailableError,
 } from "@watchpost/failure"
-import type { AuthScope } from "@watchpost/identity/scope"
-import type { ProjectId } from "@watchpost/projects/model"
+import type { AuthScope } from "@watchpost/identity"
+import type { ProjectId } from "@watchpost/projects"
 import { Context } from "effect"
 import { HttpApiMiddleware, HttpApiSecurity } from "effect/http-api"
 

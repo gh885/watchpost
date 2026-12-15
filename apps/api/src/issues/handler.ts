@@ -17,10 +17,10 @@ import {
   type TagValuesArgs,
   type UpdateSavedViewArgs,
 } from "@watchpost/contract"
-import { EventStore } from "@watchpost/eventstore"
-import { IssueStore, type IssueError } from "@watchpost/issues"
+import { EventStore } from "@watchpost/eventstore/service"
+import { IssueStore, type IssueError } from "@watchpost/issues/service"
 import { Database, type Db } from "@watchpost/postgres"
-import { ReleaseStore } from "@watchpost/releases"
+import { ReleaseStore } from "@watchpost/releases/service"
 import { DateTime, Effect, Option } from "effect"
 
 import { requireScope } from "../auth/scopes.ts"

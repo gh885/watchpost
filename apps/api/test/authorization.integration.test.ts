@@ -2,50 +2,48 @@ import { createServer } from "node:http"
 
 import { NodeHttpServer } from "@effect/platform-node"
 import { assert, layer as vitestLayer, type Vitest } from "@effect/vitest"
-import { AlertStore, outbox as alertOutbox } from "@watchpost/alerts"
-import { postgres as alertsPostgres } from "@watchpost/alerts/postgres"
-import { postgres as artifactsPostgres } from "@watchpost/artifacts/postgres"
+import { alertStoreLayer, notificationOutboxLayer } from "@watchpost/alerts/db"
+import { AlertStore } from "@watchpost/alerts/service"
+import { artifactStoreLayer } from "@watchpost/artifacts/db"
 import { EventIdSchema, type EventId } from "@watchpost/events/interfaces"
-import { events as eventTable, postgres as eventStorePostgres } from "@watchpost/eventstore"
+import { eventStoreLayer } from "@watchpost/eventstore/db"
+import { events } from "@watchpost/eventstore/db/schema"
+import { AUTH_SCOPE_VALUES, type OrgRole } from "@watchpost/identity"
 import {
-  AUTH_SCOPE_VALUES,
-  live as identityLayer,
-  membershipStore,
-  organizationStore,
-  passwordResetNotifier,
+  identityLayer,
+  membershipStoreLayer,
+  organizationStoreLayer,
   provisionIdentity,
   provisionToken,
-  tokenStore,
-  userTokenStore,
-  type OrgRole,
-} from "@watchpost/identity"
+  tokenStoreLayer,
+  userTokenStoreLayer,
+} from "@watchpost/identity/db"
 import {
   authTokens,
   organizationMembers,
   teamMembers,
   teams,
   users,
-} from "@watchpost/identity/postgres/schema"
-import { OutcomeStore } from "@watchpost/inbox"
-import { postgres as outcomesPostgres } from "@watchpost/inbox/postgres/outcomes"
-import { IssueStore, postgres as issueStorePostgres } from "@watchpost/issues"
-import { postgres as actionsPostgres } from "@watchpost/issues/postgres/actions"
+} from "@watchpost/identity/db/schema"
+import { passwordResetNotifier } from "@watchpost/identity/service"
+import { outcomeStoreLayer } from "@watchpost/inbox/db"
+import { OutcomeStore } from "@watchpost/inbox/service"
+import { actionLogLayer, issueStoreLayer } from "@watchpost/issues/db"
+import { IssueStore } from "@watchpost/issues/service"
 import { Database, Db } from "@watchpost/postgres"
 import {
   OrganizationIdSchema,
   ProjectIdSchema,
-  ProjectKeyStore,
   ProjectSlugSchema,
-  ProjectStore,
   TeamIdSchema,
   type OrganizationId,
   type ProjectId,
   type TeamId,
 } from "@watchpost/projects"
-import { postgres as projectsPostgres } from "@watchpost/projects/postgres"
-import { keys as projectKeysStore } from "@watchpost/projects/postgres/keys"
-import { projects as projectsTable } from "@watchpost/projects/postgres/schema"
-import { postgres as releasesPostgres } from "@watchpost/releases/postgres"
+import { projectKeyStoreLayer, projectStoreLayer } from "@watchpost/projects/db"
+import { projects as projectsTable } from "@watchpost/projects/db/schema"
+import { ProjectKeyStore, ProjectStore } from "@watchpost/projects/service"
+import { releaseStoreLayer } from "@watchpost/releases/db"
 import {
   cleanDatabaseLayer,
   testPostgresLayer,
@@ -122,20 +120,20 @@ const cryptoLayer = Layer.merge(Digest.layerWebCrypto, SecureRandom.layerWebCryp
 
 const sharedStoresLayer = Layer.provideMerge(
   Layer.mergeAll(
-    eventStorePostgres,
-    issueStorePostgres(eventTable),
-    actionsPostgres,
-    releasesPostgres,
-    alertsPostgres,
-    alertOutbox,
-    outcomesPostgres,
-    artifactsPostgres({ retentionDays: 30 }),
-    projectsPostgres,
-    projectKeysStore({ ingestUrl: "http://127.0.0.1:1" }),
-    tokenStore,
-    userTokenStore,
-    membershipStore,
-    organizationStore,
+    eventStoreLayer,
+    issueStoreLayer(events),
+    actionLogLayer,
+    releaseStoreLayer,
+    alertStoreLayer,
+    notificationOutboxLayer,
+    outcomeStoreLayer,
+    artifactStoreLayer({ retentionDays: 30 }),
+    projectStoreLayer,
+    projectKeyStoreLayer({ ingestUrl: "http://127.0.0.1:1" }),
+    tokenStoreLayer,
+    userTokenStoreLayer,
+    membershipStoreLayer,
+    organizationStoreLayer,
     passwordResetNotifier(() => Effect.void),
   ),
   cryptoLayer,

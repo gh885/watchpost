@@ -3,11 +3,12 @@ import {
   ARTIFACTS_CHUNKS_PER_REQUEST,
   ARTIFACTS_MAX_BUNDLE_BYTES,
   ARTIFACTS_MAX_REQUEST_BYTES,
-  ArtifactStore,
   ChecksumSchema,
 } from "@watchpost/artifacts"
+import { ArtifactStore } from "@watchpost/artifacts/service"
 import { DeniedError, InvalidError, TooLargeError } from "@watchpost/failure"
-import { type OrganizationId, ProjectStore, type ProjectId } from "@watchpost/projects"
+import { type OrganizationId, type ProjectId } from "@watchpost/projects"
+import { ProjectStore } from "@watchpost/projects/service"
 import { Effect, Layer, Option, Schema, Stream } from "effect"
 import { Digest } from "effect/crypto"
 import {

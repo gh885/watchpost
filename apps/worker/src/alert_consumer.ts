@@ -1,5 +1,7 @@
-import { AlertStore, evaluate, type AlertRule, type Occurrence } from "@watchpost/alerts"
-import { ActionLog, type RecordedAction } from "@watchpost/issues"
+import { evaluate, type AlertRule, type Occurrence } from "@watchpost/alerts"
+import { AlertStore } from "@watchpost/alerts/service"
+import type { RecordedAction } from "@watchpost/issues"
+import { ActionLog } from "@watchpost/issues/service"
 import { Database } from "@watchpost/postgres"
 import { Cause, DateTime, Duration, Effect, Layer, Metric, Option, Schedule } from "effect"
 

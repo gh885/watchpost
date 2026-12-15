@@ -5,7 +5,12 @@ import {
   type Failure,
   type FailureCode,
 } from "@watchpost/failure"
-import { IngestQueue, OutcomeStore, type Delivery, type OutcomeRecord } from "@watchpost/inbox"
+import {
+  IngestQueue,
+  OutcomeStore,
+  type Delivery,
+  type OutcomeRecord,
+} from "@watchpost/inbox/service"
 import { Cause, DateTime, Duration, Effect, Layer, Metric, Option, Schedule, Schema } from "effect"
 
 import { EventManager } from "./event_manager.ts"

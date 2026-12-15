@@ -1,8 +1,8 @@
-import { ArtifactStore } from "@watchpost/artifacts"
-import { EventStore } from "@watchpost/eventstore"
-import { IngestQueue, OutcomeStore } from "@watchpost/inbox"
-import { IssueStore } from "@watchpost/issues"
-import { ReleaseStore } from "@watchpost/releases"
+import { ArtifactStore } from "@watchpost/artifacts/service"
+import { EventStore } from "@watchpost/eventstore/service"
+import { IngestQueue, OutcomeStore } from "@watchpost/inbox/service"
+import { IssueStore } from "@watchpost/issues/service"
+import { ReleaseStore } from "@watchpost/releases/service"
 import { DateTime, Duration, Effect, Layer, Schedule } from "effect"
 
 const MILLIS_PER_DAY = 86_400_000

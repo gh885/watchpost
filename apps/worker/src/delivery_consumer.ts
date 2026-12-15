@@ -1,4 +1,5 @@
-import { NotificationOutbox, NotificationPayloadSchema, type Delivery } from "@watchpost/alerts"
+import { NotificationPayloadSchema } from "@watchpost/alerts"
+import { NotificationOutbox, type Delivery } from "@watchpost/alerts/service"
 import { Cause, Duration, Effect, Layer, Metric, Option, Schedule, Schema } from "effect"
 import { HttpClient, HttpClientRequest } from "effect/http"
 

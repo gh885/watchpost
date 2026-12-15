@@ -1,4 +1,4 @@
-import { ProjectIdSchema } from "@watchpost/projects/model"
+import { ProjectIdSchema } from "@watchpost/projects"
 import { Schema } from "effect"
 
 import { EventSchema } from "./event.ts"

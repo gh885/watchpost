@@ -1,20 +1,21 @@
 import { assert } from "@effect/vitest"
 import { EventIdSchema, type EventId } from "@watchpost/events/interfaces"
-import { IssueStore, postgres as issueStorePostgres } from "@watchpost/issues"
-import { groupReleases } from "@watchpost/issues/postgres/schema"
+import { issueStoreLayer } from "@watchpost/issues/db"
+import { groupReleases } from "@watchpost/issues/db/schema"
+import { IssueStore } from "@watchpost/issues/service"
 import { Database, Db, toDate } from "@watchpost/postgres"
-import { ProjectIdSchema, type ProjectId } from "@watchpost/projects/model"
-import { projects } from "@watchpost/projects/postgres/schema"
+import { ProjectIdSchema, type ProjectId } from "@watchpost/projects"
+import { projects } from "@watchpost/projects/db/schema"
 import { withTestPostgresLayer } from "@watchpost/testing/postgres"
 import type { Cursor } from "@watchpost/wire"
 import { and, eq } from "drizzle-orm"
 import { integer, jsonb, snakeCase, text, timestamp, uuid } from "drizzle-orm/pg-core"
 import { DateTime, Effect, Layer, Option, Schema } from "effect"
 
-import type { ReleaseSummary } from "../src/model.ts"
-import { postgres as releaseStorePostgres } from "../src/postgres/layer.ts"
-import { releaseProjectEnvironments, releaseProjects, releases } from "../src/postgres/schema.ts"
-import { ReleaseStore } from "../src/release-store.ts"
+import { releaseStoreLayer } from "../src/db/index.ts"
+import { releaseProjectEnvironments, releaseProjects, releases } from "../src/db/schema.ts"
+import type { ReleaseSummary } from "../src/index.ts"
+import { ReleaseStore } from "../src/service.ts"
 
 const testEventsTable = snakeCase.table("events", {
   id: uuid().primaryKey().defaultRandom(),
@@ -33,7 +34,7 @@ const testEventsTable = snakeCase.table("events", {
   title: text().notNull(),
 })
 
-const combinedLayer = Layer.merge(releaseStorePostgres, issueStorePostgres(testEventsTable))
+const combinedLayer = Layer.merge(releaseStoreLayer, issueStoreLayer(testEventsTable))
 
 const projectId = (value: string): ProjectId =>
   Option.getOrThrow(Schema.decodeOption(ProjectIdSchema)(value))

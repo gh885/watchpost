@@ -1,14 +1,12 @@
 import { NodeFileSystem, NodeHttpClient, NodeRuntime } from "@effect/platform-node"
-import { outbox } from "@watchpost/alerts"
-import { postgres as alerts } from "@watchpost/alerts/postgres"
-import { postgres as artifacts } from "@watchpost/artifacts/postgres"
-import { events as eventTable, postgres as eventStore } from "@watchpost/eventstore"
-import { postgres as ingest } from "@watchpost/inbox/postgres"
-import { postgres as outcomes } from "@watchpost/inbox/postgres/outcomes"
-import { postgres as issues } from "@watchpost/issues"
-import { postgres as actions } from "@watchpost/issues/postgres/actions"
+import { alertStoreLayer, notificationOutboxLayer } from "@watchpost/alerts/db"
+import { artifactStoreLayer } from "@watchpost/artifacts/db"
+import { eventStoreLayer } from "@watchpost/eventstore/db"
+import { events } from "@watchpost/eventstore/db/schema"
+import { ingestQueueLayer, outcomeStoreLayer } from "@watchpost/inbox/db"
+import { actionLogLayer, issueStoreLayer } from "@watchpost/issues/db"
 import { live as postgres } from "@watchpost/postgres"
-import { postgres as releases } from "@watchpost/releases/postgres"
+import { releaseStoreLayer } from "@watchpost/releases/db"
 import { ConfigProvider, Effect, Layer, References } from "effect"
 import { Digest, SecureRandom } from "effect/crypto"
 
@@ -33,10 +31,18 @@ const program = Effect.gen(function* () {
     pruner(config.eventRetentionDays, config.inboxRetentionDays),
   ).pipe(
     Layer.provide(EventManager.layer),
-    Layer.provide(outbox),
+    Layer.provide(notificationOutboxLayer),
     Layer.provide(NodeHttpClient.layerFetch),
-    Layer.provide([eventStore, issues(eventTable), actions, alerts, ingest, outcomes, releases]),
-    Layer.provide(artifacts({ retentionDays: config.artifactsRetentionDays })),
+    Layer.provide([
+      eventStoreLayer,
+      issueStoreLayer(events),
+      actionLogLayer,
+      alertStoreLayer,
+      ingestQueueLayer,
+      outcomeStoreLayer,
+      releaseStoreLayer,
+    ]),
+    Layer.provide(artifactStoreLayer({ retentionDays: config.artifactsRetentionDays })),
     Layer.provide(Digest.layerWebCrypto),
     Layer.provide(SecureRandom.layerWebCrypto),
     Layer.provide(postgres({ url: config.databaseUrl })),

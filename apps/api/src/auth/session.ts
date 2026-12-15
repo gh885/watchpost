@@ -1,5 +1,5 @@
 import { DeniedError, UnauthenticatedError } from "@watchpost/failure"
-import { Identity, MembershipStore } from "@watchpost/identity"
+import { Identity, MembershipStore } from "@watchpost/identity/service"
 import type { OrganizationId } from "@watchpost/projects"
 import { Effect, Option, Redacted } from "effect"
 import { HttpServerRequest } from "effect/http"

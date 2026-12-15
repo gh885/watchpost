@@ -6,24 +6,23 @@ import {
   type ProjectEvent,
   type User,
 } from "@watchpost/events/interfaces"
-import { IssueIdSchema, type IssueId } from "@watchpost/issues/model"
+import { IssueIdSchema, type IssueId } from "@watchpost/issues"
 import { Db, toDate } from "@watchpost/postgres"
-import { ProjectIdSchema, type ProjectId } from "@watchpost/projects/model"
+import { ProjectIdSchema, type ProjectId } from "@watchpost/projects"
 import { withTestPostgresLayer } from "@watchpost/testing/postgres"
 import type { Cursor } from "@watchpost/wire"
 import { and, eq } from "drizzle-orm"
 import { Effect, Exit, Option, Schema } from "effect"
 
+import { eventStoreLayer } from "../src/db/index.ts"
+import { eventNodes, events } from "../src/db/schema.ts"
+import type { EventSummary } from "../src/index.ts"
 import {
   EventStore,
   type EventMetadata,
-  type EventSummary,
   type IssueEventOptions,
   type ListOptions,
-} from "../src/eventstore.ts"
-import { postgres as eventStorePostgres } from "../src/postgres/layer.ts"
-import { eventNodes } from "../src/postgres/node-schema.ts"
-import { events } from "../src/postgres/schema.ts"
+} from "../src/service.ts"
 
 const projectId = (value: string): ProjectId =>
   Option.getOrThrow(Schema.decodeOption(ProjectIdSchema)(value))
@@ -104,7 +103,7 @@ const makeSelectOptions = (overrides: Partial<IssueEventOptions> = {}): IssueEve
 
 withTestPostgresLayer(
   "EventStore 正文与索引分离、重复拦截及缺失语义不变量",
-  eventStorePostgres,
+  eventStoreLayer,
   (test) => {
     test.effect(
       "写入同时落索引与压缩正文，保留 raw 扩展字段，重复写入报错，跨项目独立且 user_key 按优先级投影",
@@ -240,7 +239,7 @@ withTestPostgresLayer(
 
 withTestPostgresLayer(
   "EventStore 游标分页、事件前后导航与接收时间保留清理不变量",
-  eventStorePostgres,
+  eventStoreLayer,
   (test) => {
     test.effect(
       "list 按 received_at 游标分页不重不漏，selectIssueEvent 按 (timestamp, event_id) 稳定导航",

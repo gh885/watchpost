@@ -7,7 +7,7 @@ import {
   type ProjectEvent,
   type RawEvent,
 } from "@watchpost/events/interfaces"
-import { IssueStore } from "@watchpost/issues"
+import { IssueStore } from "@watchpost/issues/service"
 import { Database } from "@watchpost/postgres"
 import { DateTime, Effect, Option, Schema } from "effect"
 import { EventManager } from "worker/event-manager"

@@ -1,7 +1,7 @@
 import { RateLimited } from "@watchpost/contract"
 import { InvalidError } from "@watchpost/failure"
-import { IngestQueue, OutcomeStore } from "@watchpost/inbox"
-import { ProjectStore } from "@watchpost/projects"
+import { IngestQueue, OutcomeStore } from "@watchpost/inbox/service"
+import { ProjectStore } from "@watchpost/projects/service"
 import { DateTime, Effect, Option } from "effect"
 import { HttpServerRespondable, HttpServerResponse, type HttpServerRequest } from "effect/http"
 

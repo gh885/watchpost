@@ -1,11 +1,12 @@
 import { NodeFileSystem, NodeRuntime } from "@effect/platform-node"
 import { faker } from "@faker-js/faker"
-import { postgres as artifacts } from "@watchpost/artifacts/postgres"
+import { artifactStoreLayer } from "@watchpost/artifacts/db"
 import { authBaseUrl, authSecret, authTrustedOrigins, databaseUrl } from "@watchpost/config"
-import { events as eventTable, postgres as eventStorePostgres } from "@watchpost/eventstore"
-import { postgres as issueStorePostgres } from "@watchpost/issues"
+import { eventStoreLayer } from "@watchpost/eventstore/db"
+import { events as eventTable } from "@watchpost/eventstore/db/schema"
+import { issueStoreLayer } from "@watchpost/issues/db"
 import { live as postgres } from "@watchpost/postgres"
-import { postgres as releaseStorePostgres } from "@watchpost/releases/postgres"
+import { releaseStoreLayer } from "@watchpost/releases/db"
 import { Config, ConfigProvider, Console, Effect, Exit, Layer, Redacted, Schema } from "effect"
 import { Digest, SecureRandom } from "effect/crypto"
 import { EventManager } from "worker/event-manager"
@@ -93,10 +94,10 @@ const program = Effect.gen(function* () {
 
 const app = Layer.effectDiscard(program).pipe(
   Layer.provide(EventManager.layer),
-  Layer.provide(artifacts({ retentionDays: 90 })),
+  Layer.provide(artifactStoreLayer({ retentionDays: 90 })),
   Layer.provide(SecureRandom.layerWebCrypto),
   Layer.provide(Digest.layerWebCrypto),
-  Layer.provide([eventStorePostgres, issueStorePostgres(eventTable), releaseStorePostgres]),
+  Layer.provide([eventStoreLayer, issueStoreLayer(eventTable), releaseStoreLayer]),
   Layer.provide(postgresLayer),
   Layer.provide([ConfigProvider.layer(ConfigProvider.fromEnv()), NodeFileSystem.layer]),
 )

@@ -5,7 +5,7 @@ import {
   RELEASE_VERSION_INVALID_CHARS,
   RELEASE_VERSION_MAX_LENGTH,
   ReleaseVersionSchema,
-} from "../src/model.ts"
+} from "../src/index.ts"
 
 const SafeVersionSchema = Schema.String.check(
   Schema.isPattern(/^[a-zA-Z0-9._:@+-]{1,64}$/u),

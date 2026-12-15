@@ -11,14 +11,9 @@ import {
   type UpdateProjectKeyArgs,
 } from "@watchpost/contract"
 import { DeniedError, InvalidError, NotFoundError } from "@watchpost/failure"
-import { MembershipStore } from "@watchpost/identity"
-import {
-  type OrganizationId,
-  ProjectKeyStore,
-  ProjectStore,
-  type ProjectSummary,
-  type TeamId,
-} from "@watchpost/projects"
+import { MembershipStore } from "@watchpost/identity/service"
+import { type OrganizationId, type ProjectSummary, type TeamId } from "@watchpost/projects"
+import { ProjectKeyStore, ProjectStore } from "@watchpost/projects/service"
 import { Effect, Option } from "effect"
 
 import {

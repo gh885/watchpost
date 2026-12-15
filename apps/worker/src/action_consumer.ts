@@ -1,4 +1,4 @@
-import { ActionLog } from "@watchpost/issues"
+import { ActionLog } from "@watchpost/issues/service"
 import { Cause, Duration, Effect, Layer, Metric, Schedule } from "effect"
 
 const CONSUMER_NAME = "worker"

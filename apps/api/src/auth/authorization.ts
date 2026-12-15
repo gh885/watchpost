@@ -6,8 +6,10 @@ import {
   ProjectIdSchema,
 } from "@watchpost/contract"
 import { DeniedError, UnauthenticatedError } from "@watchpost/failure"
-import { Identity, MembershipStore, TokenStore, type AuthScope } from "@watchpost/identity"
-import { type ProjectId, ProjectStore } from "@watchpost/projects"
+import type { AuthScope } from "@watchpost/identity"
+import { Identity, MembershipStore, TokenStore } from "@watchpost/identity/service"
+import type { ProjectId } from "@watchpost/projects"
+import { ProjectStore } from "@watchpost/projects/service"
 import { Effect, Layer, Option, Redacted, Schema } from "effect"
 import { HttpRouter, HttpServerRequest } from "effect/http"
 

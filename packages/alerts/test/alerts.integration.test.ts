@@ -1,19 +1,18 @@
 import { assert } from "@effect/vitest"
 import { EventIdSchema, type EventId } from "@watchpost/events/interfaces"
-import { IssueIdSchema, type IssueId } from "@watchpost/issues/model"
+import { IssueIdSchema, type IssueId } from "@watchpost/issues"
 import { Database, Db } from "@watchpost/postgres"
-import { ProjectIdSchema, type ProjectId } from "@watchpost/projects/model"
+import { ProjectIdSchema, type ProjectId } from "@watchpost/projects"
 import { withTestPostgresLayer } from "@watchpost/testing/postgres"
 import { eq, sql } from "drizzle-orm"
 import { Effect, Layer, Option, Schema } from "effect"
 
-import { AlertStore } from "../src/alert-store.ts"
-import { NotificationOutbox } from "../src/notification.ts"
-import { postgres as alertStorePostgres } from "../src/postgres/layer.ts"
-import { postgres as outboxPostgres } from "../src/postgres/outbox.ts"
-import { alertHits, alertRuleStates, notificationOutbox } from "../src/postgres/schema.ts"
+import { alertStoreLayer, notificationOutboxLayer } from "../src/db/index.ts"
+import { alertHits, alertRuleStates, notificationOutbox } from "../src/db/schema.ts"
+import { NotificationOutbox } from "../src/outbox/service.ts"
+import { AlertStore } from "../src/rule/service.ts"
 
-const alertsLayer = Layer.merge(alertStorePostgres, outboxPostgres)
+const alertsLayer = Layer.merge(alertStoreLayer, notificationOutboxLayer)
 
 const projectId = (value: string): ProjectId =>
   Option.getOrThrow(Schema.decodeOption(ProjectIdSchema)(value))

@@ -1,9 +1,14 @@
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
 import { databaseUrl } from "@watchpost/config"
-import { organizationTeamIds } from "@watchpost/identity"
+import { organizationTeamIds } from "@watchpost/identity/db"
 import { live as postgres } from "@watchpost/postgres"
-import { provisionProject, ProjectSlugSchema } from "@watchpost/projects"
-import { OrganizationIdSchema, ProjectIdSchema, TeamIdSchema } from "@watchpost/projects/model"
+import {
+  OrganizationIdSchema,
+  ProjectIdSchema,
+  ProjectSlugSchema,
+  TeamIdSchema,
+} from "@watchpost/projects"
+import { provisionProject } from "@watchpost/projects/db"
 import { ConfigProvider, Console, Effect, Layer, Schema } from "effect"
 import { Argument, Command, Flag } from "effect/cli"
 import { SecureRandom } from "effect/crypto"

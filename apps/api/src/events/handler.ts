@@ -1,5 +1,5 @@
 import { CurrentProject, type GetEventArgs, type ListEventsArgs } from "@watchpost/contract"
-import { EventStore } from "@watchpost/eventstore"
+import { EventStore } from "@watchpost/eventstore/service"
 import { Effect, Option } from "effect"
 
 import { requireScope } from "../auth/scopes.ts"

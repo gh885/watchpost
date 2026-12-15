@@ -3,14 +3,14 @@ import {
   ALERT_CONDITION_VALUES,
   AlertConditionSchema,
   AlertRuleSchema,
-  AlertStore,
   type AlertCondition,
   type AlertRule,
 } from "@watchpost/alerts"
-import { postgres as alerts } from "@watchpost/alerts/postgres"
+import { alertStoreLayer } from "@watchpost/alerts/db"
+import { AlertStore } from "@watchpost/alerts/service"
 import { databaseUrl } from "@watchpost/config"
 import { live as postgres } from "@watchpost/postgres"
-import { ProjectIdSchema } from "@watchpost/projects/model"
+import { ProjectIdSchema } from "@watchpost/projects"
 import { ConfigProvider, Console, Effect, Layer, Option, Schema } from "effect"
 import { Command, Flag } from "effect/cli"
 
@@ -97,7 +97,7 @@ const runtimeLayers = Layer.mergeAll(
   NodeServices.layer,
   ConfigProvider.layer(ConfigProvider.fromEnv()),
   connection.pipe(Layer.provide(NodeServices.layer)),
-  alerts,
+  alertStoreLayer,
 )
 
 NodeRuntime.runMain(program.pipe(Command.run({ version: "0.0.0" }), Effect.provide(runtimeLayers)))

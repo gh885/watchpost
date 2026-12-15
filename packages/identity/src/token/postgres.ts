@@ -1,0 +1,82 @@
+import { CorruptError, UnauthenticatedError } from "@watchpost/failure"
+import { Db, epochMillis, atDecode, atDatabase } from "@watchpost/postgres"
+import { eq, sql } from "drizzle-orm"
+import { Clock, Effect, Layer, Option, Schema } from "effect"
+import { Digest } from "effect/crypto"
+
+import { AuthScopeSchema } from "../scope/model.ts"
+import { TokenAccessSchema } from "./model.ts"
+import { TokenStore } from "./service.ts"
+import { authTokenProjects, authTokens } from "./tables.ts"
+
+const unauthorized = () => new UnauthenticatedError()
+
+const tokenRow = Schema.Struct({
+  id: Schema.String.check(Schema.isUUID()),
+  userId: Schema.OptionFromNullOr(Schema.String),
+  organizationId: Schema.OptionFromNullOr(Schema.String.check(Schema.isUUID())),
+  scopes: Schema.Array(AuthScopeSchema),
+  projectIds: Schema.Array(Schema.String),
+  expiresAt: Schema.OptionFromNullOr(epochMillis),
+  enabled: Schema.Boolean,
+})
+
+const subject = (row: typeof tokenRow.Type) =>
+  Option.match(row.userId, {
+    onSome: (userId) => Effect.succeed({ kind: "user" as const, userId }),
+    onNone: () =>
+      Option.match(row.organizationId, {
+        onSome: (organizationId) =>
+          Effect.succeed({ kind: "organization" as const, organizationId }),
+        onNone: () => Effect.fail(new CorruptError({ reason: "token 没有主体" })),
+      }),
+  })
+
+export const tokenStoreLayer = Layer.effect(
+  TokenStore,
+  Effect.gen(function* () {
+    const db = yield* Db
+    const digest = yield* Digest.Digest
+
+    return TokenStore.of({
+      authorize: Effect.fn("TokenStore.authorize")(function* (token) {
+        if (token === "") return yield* unauthorized()
+        const hash = yield* digest.digestHex(Digest.sha256, new TextEncoder().encode(token))
+        const rows = yield* db
+          .select({
+            id: authTokens.id,
+            userId: authTokens.userId,
+            organizationId: authTokens.organizationId,
+            scopes: authTokens.scopes,
+            projectIds: sql<
+              string[]
+            >`coalesce(array_agg(${authTokenProjects.projectId}) filter (where ${authTokenProjects.projectId} is not null), '{}')`,
+            expiresAt: authTokens.expiresAt,
+            enabled: authTokens.enabled,
+          })
+          .from(authTokens)
+          .leftJoin(authTokenProjects, eq(authTokenProjects.tokenId, authTokens.id))
+          .where(eq(authTokens.tokenHash, hash))
+          .groupBy(authTokens.id)
+          .limit(1)
+          .pipe(atDatabase)
+        const candidate = rows[0]
+        if (candidate === undefined) return yield* unauthorized()
+        const row = yield* Schema.decodeEffect(tokenRow)(candidate).pipe(atDecode)
+        if (!row.enabled) return yield* unauthorized()
+        const now = yield* Clock.currentTimeMillis
+        const expired = Option.match(row.expiresAt, {
+          onNone: () => false,
+          onSome: (expiresAt) => expiresAt <= now,
+        })
+        if (expired) return yield* unauthorized()
+        return yield* Schema.decodeEffect(TokenAccessSchema)({
+          tokenId: row.id,
+          subject: yield* subject(row),
+          scopes: row.scopes,
+          projectIds: row.projectIds,
+        }).pipe(atDecode)
+      }),
+    })
+  }),
+)

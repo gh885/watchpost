@@ -1,7 +1,8 @@
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
 import { databaseUrl } from "@watchpost/config"
-import { ActionLog, RecordedActionSchema } from "@watchpost/issues"
-import { postgres as actions } from "@watchpost/issues/postgres/actions"
+import { RecordedActionSchema } from "@watchpost/issues"
+import { actionLogLayer } from "@watchpost/issues/db"
+import { ActionLog } from "@watchpost/issues/service"
 import { live as postgres } from "@watchpost/postgres"
 import { ConfigProvider, Console, Effect, Layer, Schema } from "effect"
 import { Command, Flag } from "effect/cli"
@@ -54,7 +55,7 @@ const runtimeLayers = Layer.mergeAll(
   NodeServices.layer,
   ConfigProvider.layer(ConfigProvider.fromEnv()),
   connection.pipe(Layer.provide(NodeServices.layer)),
-  actions,
+  actionLogLayer,
 )
 
 NodeRuntime.runMain(program.pipe(Command.run({ version: "0.0.0" }), Effect.provide(runtimeLayers)))
