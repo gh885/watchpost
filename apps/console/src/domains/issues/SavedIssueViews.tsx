@@ -40,6 +40,11 @@ export function savedViewSearch(view: SavedIssueView): IssuesSearch {
   })
 }
 
+type SavedViewDialog =
+  | { readonly kind: "idle" }
+  | { readonly kind: "edit"; readonly view: SavedIssueView }
+  | { readonly kind: "delete"; readonly view: SavedIssueView }
+
 export function SavedIssueViews({
   userId,
   projectId,
@@ -50,8 +55,7 @@ export function SavedIssueViews({
   const { t } = useTranslation("issues")
   const query = useSavedIssueViews(Option.fromUndefinedOr(userId), projectId)
   const remove = useDeleteSavedView(Option.fromUndefinedOr(userId), projectId)
-  const [editing, setEditing] = useState<SavedIssueView | null>(null)
-  const [deletingView, setDeletingView] = useState<SavedIssueView | null>(null)
+  const [dialog, setDialog] = useState<SavedViewDialog>({ kind: "idle" })
   if (query.isPending) return <QueryState pending />
   if (query.isError)
     return (
@@ -90,7 +94,7 @@ export function SavedIssueViews({
                   variant="outline"
                   size="sm"
                   onClick={() => {
-                    setEditing(view)
+                    setDialog({ kind: "edit", view })
                   }}
                 >
                   {t("views.edit")}
@@ -99,7 +103,7 @@ export function SavedIssueViews({
                   variant="ghost"
                   size="sm"
                   onClick={() => {
-                    setDeletingView(view)
+                    setDialog({ kind: "delete", view })
                   }}
                 >
                   {t("views.delete")}
@@ -109,11 +113,11 @@ export function SavedIssueViews({
           </CardContent>
         </Card>
       ))}
-      {deletingView ? (
+      {dialog.kind === "delete" ? (
         <AlertDialog
           open
           onOpenChange={(next) => {
-            if (!next && !remove.isPending) setDeletingView(null)
+            if (!next && !remove.isPending) setDialog({ kind: "idle" })
           }}
         >
           <AlertDialogContent size="sm">
@@ -121,7 +125,7 @@ export function SavedIssueViews({
               <AlertDialogTitle>{t("views.deleteTitle")}</AlertDialogTitle>
               <AlertDialogDescription>{t("views.deleteDescription")}</AlertDialogDescription>
             </AlertDialogHeader>
-            {remove.isError && remove.variables === deletingView.id ? (
+            {remove.isError && remove.variables === dialog.view.id ? (
               <p role="alert" className="text-sm text-destructive">
                 {t("views.deleteError")}
               </p>
@@ -134,9 +138,9 @@ export function SavedIssueViews({
                 variant="destructive"
                 disabled={remove.isPending}
                 onClick={() => {
-                  remove.mutate(deletingView.id, {
+                  remove.mutate(dialog.view.id, {
                     onSuccess: () => {
-                      setDeletingView(null)
+                      setDialog({ kind: "idle" })
                     },
                   })
                 }}
@@ -147,15 +151,15 @@ export function SavedIssueViews({
           </AlertDialogContent>
         </AlertDialog>
       ) : null}
-      {editing ? (
+      {dialog.kind === "edit" ? (
         <SaveIssueViewDialog
-          key={editing.id}
-          search={savedViewSearch(editing)}
-          existing={editing}
+          key={dialog.view.id}
+          search={savedViewSearch(dialog.view)}
+          existing={dialog.view}
           projectId={projectId}
           userId={userId}
           onClose={() => {
-            setEditing(null)
+            setDialog({ kind: "idle" })
           }}
         />
       ) : null}

@@ -52,6 +52,11 @@ function toSeconds(date: Date, time: string, utc: boolean): number {
       ).getTime() / 1000
 }
 
+type DateRangePanel =
+  | { readonly kind: "closed" }
+  | { readonly kind: "relative"; readonly query: string }
+  | { readonly kind: "absolute" }
+
 export function IssueDateRange({
   search,
   onChange,
@@ -60,9 +65,10 @@ export function IssueDateRange({
   readonly onChange: (value: IssuesSearchPatch) => void
 }) {
   const { t, i18n } = useTranslation("issues")
-  const [open, setOpen] = useState(false)
-  const [absolute, setAbsolute] = useState(false)
-  const [query, setQuery] = useState("")
+  const [panel, setPanel] = useState<DateRangePanel>({ kind: "closed" })
+  const open = panel.kind !== "closed"
+  const absolute = panel.kind === "absolute"
+  const query = panel.kind === "relative" ? panel.query : ""
   const options = [
     { value: "1h", label: t("range.lastHour") },
     { value: "24h", label: t("range.last24Hours") },
@@ -103,17 +109,13 @@ export function IssueDateRange({
   ]
   function apply(range: string) {
     onChange({ range, start: undefined, end: undefined })
-    setOpen(false)
+    setPanel({ kind: "closed" })
   }
   return (
     <Popover
       open={open}
       onOpenChange={(next) => {
-        setOpen(next)
-        if (next) {
-          setAbsolute(false)
-          setQuery("")
-        }
+        setPanel(next ? { kind: "relative", query: "" } : { kind: "closed" })
       }}
     >
       <PopoverTrigger
@@ -158,11 +160,11 @@ export function IssueDateRange({
             start={search.start}
             end={search.end}
             onBack={() => {
-              setAbsolute(false)
+              setPanel({ kind: "relative", query: "" })
             }}
             onApply={(start, end) => {
               onChange({ range: "custom", start, end })
-              setOpen(false)
+              setPanel({ kind: "closed" })
             }}
           />
         ) : (
@@ -177,7 +179,7 @@ export function IssueDateRange({
                   placeholder={t("range.relativePlaceholder")}
                   value={query}
                   onChange={(event) => {
-                    setQuery(event.target.value)
+                    setPanel({ kind: "relative", query: event.target.value })
                   }}
                   onKeyDown={(event) => {
                     if (event.key === "Enter" && relativeOption !== undefined) {
@@ -215,7 +217,7 @@ export function IssueDateRange({
               data-absolute-row="true"
               variant="ghost"
               onClick={() => {
-                setAbsolute(true)
+                setPanel({ kind: "absolute" })
               }}
             >
               <span data-slot="issue-filter-check" aria-hidden="true" />

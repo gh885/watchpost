@@ -51,6 +51,11 @@ export const Route = createFileRoute("/settings/projects/$projectId/keys")({
   component: ProjectKeysRoute,
 })
 
+type KeyDialogState =
+  | { readonly kind: "idle" }
+  | { readonly kind: "configure"; readonly publicKey: string }
+  | { readonly kind: "delete"; readonly publicKey: string }
+
 function ProjectKeysRoute() {
   const { projectId } = Route.useParams()
   const { t } = useTranslation("settings")
@@ -62,8 +67,7 @@ function ProjectKeysRoute() {
   const create = useCreateProjectKey(projectId)
   const remove = useDeleteProjectKey(projectId)
   const update = useUpdateProjectKey(projectId)
-  const [configuring, setConfiguring] = useState<string | undefined>(undefined)
-  const [deleting, setDeleting] = useState<string | undefined>(undefined)
+  const [dialog, setDialog] = useState<KeyDialogState>({ kind: "idle" })
   const canAdmin = project?.canAdmin ?? false
 
   async function copy(value: string) {
@@ -134,7 +138,7 @@ function ProjectKeysRoute() {
                     size="sm"
                     disabled={!canAdmin}
                     onClick={() => {
-                      setConfiguring(key.publicKey)
+                      setDialog({ kind: "configure", publicKey: key.publicKey })
                     }}
                   >
                     {t("keys.configure")}
@@ -169,7 +173,7 @@ function ProjectKeysRoute() {
                     aria-label={t("keys.delete")}
                     disabled={!canAdmin || remove.isPending}
                     onClick={() => {
-                      setDeleting(key.publicKey)
+                      setDialog({ kind: "delete", publicKey: key.publicKey })
                     }}
                   >
                     <IconDelete aria-hidden="true" />
@@ -205,17 +209,17 @@ function ProjectKeysRoute() {
 
       <KeyConfigDialog
         projectId={projectId}
-        publicKey={configuring}
+        publicKey={dialog.kind === "configure" ? dialog.publicKey : undefined}
         onClose={() => {
-          setConfiguring(undefined)
+          setDialog({ kind: "idle" })
         }}
         canAdmin={canAdmin}
       />
 
       <AlertDialog
-        open={deleting !== undefined}
+        open={dialog.kind === "delete"}
         onOpenChange={(open) => {
-          if (!open) setDeleting(undefined)
+          if (!open) setDialog({ kind: "idle" })
         }}
       >
         <AlertDialogContent>
@@ -227,11 +231,10 @@ function ProjectKeysRoute() {
             <AlertDialogCancel>{tc("actions.cancel")}</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
-                if (deleting === undefined) return
-                remove.mutate(deleting, {
+                if (dialog.kind !== "delete") return
+                remove.mutate(dialog.publicKey, {
                   onSuccess: () => {
-                    setDeleting(undefined)
-                    setConfiguring(undefined)
+                    setDialog({ kind: "idle" })
                     toast.add({ title: t("keys.deleted") })
                   },
                 })

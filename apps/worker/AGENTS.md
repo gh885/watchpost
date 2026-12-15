@@ -1,10 +1,10 @@
 # worker
 
-`consumer.ts` 只管领取、并发、超时、失败归类、重试退避与生命周期；单次 delivery 的跨领域编排在 `event_manager.ts`。
+`consumer.ts` 只管领取、并发、超时、失败归类与事件处理编排；单次 delivery 的预算判定、退避重试、终态失败与租约结算由 `delivery_lifecycle.ts` 的纯 XState 状态机统一驱动，`consumer.ts` 与 `delivery_consumer.ts` 共用，跨领域业务事务留在 `event_manager.ts`。
 
 失败状态写入失败时保留租约供下一轮恢复，不回滚已完成的业务写入；消费循环自身的缺陷不停止后续轮询。这是可用性底线，改重试逻辑时不要把失败改成「直接丢弃」。
 
-重试策略留在 worker：`RETRYABLE` 是运行时策略，不是持久化词汇；未知 typed 错误折成 `Defect` 不重试。次数耗尽走 `IngestQueue.exhaust`，只把行改成 `failed`、保留最后一次真实失败，耗尽本身只进 outcome 与指标，不当作失败种类。
+重试策略留在 worker：`RETRYABLE` 是运行时策略，不是持久化词汇；未知 typed 错误折成 `Defect` 不重试。次数耗尽走队列的 `exhaust`，只把行改成 `failed`、保留最后一次真实失败，耗尽本身只进 outcome 与指标，不当作失败种类。
 
 `IngestQueue.complete` / `fail` 通过 `Db` 取连接，必须在 `Database.transaction` 内调用才会与事件、Issue 写入同事务提交；在事务外调用会另开连接，失去原子性。
 

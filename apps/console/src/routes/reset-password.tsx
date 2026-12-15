@@ -1,12 +1,13 @@
 import { IconArrow } from "@sentry/icons/arrow"
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
-import { useEffect, useState } from "react"
+import { useMachine } from "@xstate/react"
+import { useEffect } from "react"
 import { useTranslation } from "react-i18next"
 
 import { authClient } from "#/auth/client.ts"
+import { resetPasswordMachine } from "#/auth/reset-password.machine.ts"
 import { Alert, AlertDescription, Button, useAppForm } from "@/index.ts"
 
-const REDIRECT_SECONDS = 3
 const MIN_PASSWORD_LENGTH = 8
 
 export const Route = createFileRoute("/reset-password")({
@@ -21,39 +22,38 @@ function ResetPasswordPage() {
   const { t } = useTranslation("app")
   const navigate = useNavigate()
   const { token } = Route.useSearch()
-  const [failure, setFailure] = useState<"invalid" | "error" | undefined>(undefined)
-  const [done, setDone] = useState(false)
-  const [remaining, setRemaining] = useState(REDIRECT_SECONDS)
+  const hasToken = token !== ""
+
+  const [snapshot, send] = useMachine(
+    resetPasswordMachine.provide({
+      actions: {
+        onRedirect: () => {
+          void navigate({ to: "/login" })
+        },
+      },
+    }),
+    { input: { hasToken } },
+  )
+
+  useEffect(() => {
+    send({ type: "TOKEN_CHANGED", hasToken })
+  }, [hasToken, send])
 
   const form = useAppForm({
     defaultValues: { password: "" },
     onSubmit: async ({ value }) => {
-      setFailure(undefined)
+      send({ type: "SUBMIT_START" })
       const result = await authClient.resetPassword({
         newPassword: value.password,
         token,
       })
       if (result.error) {
-        setFailure(result.error.status === 400 ? "invalid" : "error")
+        send({ type: result.error.status === 400 ? "INVALID_TOKEN" : "FAILED" })
         return
       }
-      setDone(true)
+      send({ type: "SUCCEEDED" })
     },
   })
-
-  useEffect(() => {
-    if (!done) return () => {}
-    if (remaining === 0) {
-      void navigate({ to: "/login" })
-      return () => {}
-    }
-    const timer = globalThis.setTimeout(() => {
-      setRemaining((seconds) => seconds - 1)
-    }, 1000)
-    return () => {
-      globalThis.clearTimeout(timer)
-    }
-  }, [done, remaining, navigate])
 
   const backToSignIn = (
     <Button
@@ -66,6 +66,9 @@ function ResetPasswordPage() {
     </Button>
   )
 
+  const done = snapshot.matches("countdown") || snapshot.matches("redirecting")
+  const invalid = snapshot.matches("invalidToken")
+
   return (
     <>
       <h1 className="auth-page-title">{t("auth.resetTitle")}</h1>
@@ -73,10 +76,10 @@ function ResetPasswordPage() {
         <div className="flex flex-col gap-4">
           <p className="text-center">{t("auth.resetDone")}</p>
           <p className="text-center text-sm text-muted-foreground">
-            {t("auth.resetRedirect", { seconds: remaining })}
+            {t("auth.resetRedirect", { seconds: snapshot.context.remaining })}
           </p>
         </div>
-      ) : token === "" || failure === "invalid" ? (
+      ) : invalid ? (
         <div className="flex flex-col gap-4">
           <Alert variant="warning">
             <AlertDescription>{t("auth.resetInvalid")}</AlertDescription>
@@ -93,7 +96,7 @@ function ResetPasswordPage() {
             void form.handleSubmit()
           }}
         >
-          {failure === "error" ? (
+          {snapshot.context.failed ? (
             <Alert variant="destructive">
               <AlertDescription>{t("auth.resetFailed")}</AlertDescription>
             </Alert>

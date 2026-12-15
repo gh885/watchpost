@@ -1,3 +1,5 @@
+import { resolve } from "node:path"
+
 import { antipattern, correctness, strict } from "@effect/tsgo/oxlint-presets"
 import { RECOMMENDED_RULES } from "oxlint-plugin-react-doctor"
 import { defineConfig } from "vite-plus"
@@ -342,6 +344,11 @@ export default defineConfig({
     passWithNoTests: true,
     projects: [
       {
+        resolve: {
+          alias: {
+            "@": resolve(import.meta.dirname, "./apps/console/src/ui"),
+          },
+        },
         test: {
           name: "unit",
           environment: "node",

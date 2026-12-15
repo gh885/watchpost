@@ -26,7 +26,8 @@
     "@watchpost/postgres": "workspace:*",
     "@watchpost/releases": "workspace:*",
     "@watchpost/symbolication": "workspace:*",
-    "effect": "catalog:"
+    "effect": "catalog:",
+    "xstate": "catalog:"
   },
   "devDependencies": {
     "@effect/vitest": "catalog:",

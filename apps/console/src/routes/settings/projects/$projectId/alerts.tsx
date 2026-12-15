@@ -98,6 +98,12 @@ const conditionSummary = (t: TFunction<"settings">, rule: AlertRuleView) => {
   })
 }
 
+type AlertDialogState =
+  | { readonly kind: "idle" }
+  | { readonly kind: "create" }
+  | { readonly kind: "edit"; readonly rule: AlertRuleView }
+  | { readonly kind: "delete"; readonly rule: AlertRuleView }
+
 function ProjectAlertsRoute() {
   const { projectId } = Route.useParams()
   const { t, i18n } = useTranslation("settings")
@@ -110,8 +116,7 @@ function ProjectAlertsRoute() {
   const create = useCreateAlertRule(projectId)
   const update = useUpdateAlertRule(projectId)
   const remove = useDeleteAlertRule(projectId)
-  const [editing, setEditing] = useState<AlertRuleView | "new" | undefined>(undefined)
-  const [deleting, setDeleting] = useState<AlertRuleView | undefined>(undefined)
+  const [dialog, setDialog] = useState<AlertDialogState>({ kind: "idle" })
 
   const toggle = (rule: AlertRuleView, enabled: boolean) => {
     update.mutate(
@@ -148,7 +153,7 @@ function ProjectAlertsRoute() {
               size="sm"
               disabled={!canAdmin}
               onClick={() => {
-                setEditing("new")
+                setDialog({ kind: "create" })
               }}
             >
               {t("alerts.rules.create")}
@@ -226,7 +231,7 @@ function ProjectAlertsRoute() {
                       size="sm"
                       disabled={!canAdmin}
                       onClick={() => {
-                        setEditing(rule)
+                        setDialog({ kind: "edit", rule })
                       }}
                     >
                       {tc("actions.edit")}
@@ -237,7 +242,7 @@ function ProjectAlertsRoute() {
                       aria-label={t("alerts.rules.delete")}
                       disabled={!canAdmin}
                       onClick={() => {
-                        setDeleting(rule)
+                        setDialog({ kind: "delete", rule })
                       }}
                     >
                       <IconDelete aria-hidden="true" />
@@ -309,17 +314,17 @@ function ProjectAlertsRoute() {
       </SettingsPage>
 
       <RuleDialog
-        key={editing === "new" ? "new" : (editing?.id ?? "closed")}
-        rule={editing}
+        key={dialog.kind === "create" ? "new" : dialog.kind === "edit" ? dialog.rule.id : "closed"}
+        rule={dialog.kind === "create" ? "new" : dialog.kind === "edit" ? dialog.rule : undefined}
         busy={create.isPending || update.isPending}
         onClose={() => {
-          setEditing(undefined)
+          setDialog({ kind: "idle" })
         }}
         onSubmit={(payload) => {
-          if (editing === "new") {
+          if (dialog.kind === "create") {
             create.mutate(payload, {
               onSuccess: () => {
-                setEditing(undefined)
+                setDialog({ kind: "idle" })
                 toast.add({ title: t("alerts.created") })
               },
               onError: () => {
@@ -328,12 +333,12 @@ function ProjectAlertsRoute() {
             })
             return
           }
-          if (editing === undefined) return
+          if (dialog.kind !== "edit") return
           update.mutate(
-            { ruleId: editing.id, payload },
+            { ruleId: dialog.rule.id, payload },
             {
               onSuccess: () => {
-                setEditing(undefined)
+                setDialog({ kind: "idle" })
                 toast.add({ title: t("alerts.updated") })
               },
               onError: () => {
@@ -345,9 +350,9 @@ function ProjectAlertsRoute() {
       />
 
       <AlertDialog
-        open={deleting !== undefined}
+        open={dialog.kind === "delete"}
         onOpenChange={(open) => {
-          if (!open) setDeleting(undefined)
+          if (!open) setDialog({ kind: "idle" })
         }}
       >
         <AlertDialogContent>
@@ -359,10 +364,10 @@ function ProjectAlertsRoute() {
             <AlertDialogCancel>{tc("actions.cancel")}</AlertDialogCancel>
             <AlertDialogAction
               onClick={() => {
-                if (deleting === undefined) return
-                remove.mutate(deleting.id, {
+                if (dialog.kind !== "delete") return
+                remove.mutate(dialog.rule.id, {
                   onSuccess: () => {
-                    setDeleting(undefined)
+                    setDialog({ kind: "idle" })
                     toast.add({ title: t("alerts.deleted") })
                   },
                   onError: () => {
