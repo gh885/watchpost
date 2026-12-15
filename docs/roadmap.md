@@ -54,7 +54,7 @@
 - Source Maps 已完成上传协议、debug id 索引、帧还原、源码上下文与控制台页面；剩余的是调试符号（原生/metro）与分片压缩的验证，见 [Source Maps](source-maps.md)。
 - 用量页覆盖区间与粒度、累计/分段、客户端丢弃、各结果 score card 与按项目表；配额只能命令行设置，CSV 导出未定，按 key 限流与配额界面推迟。
 - 缺实时推送（SSE/WebSocket），worker 指标只定义未装配导出。
-- 测试有 `unit`/`integration` 两层与真实 PostgreSQL 隔离库，见 [测试策略](testing.md)；集成层已覆盖 `issues`、`releases`、`inbox`、`eventstore` 与 `worker`（状态机、回归与重开闸门、事实流提交窗口、接入幂等、并发租约与保留期清理），纯函数层已覆盖 `envelope`、`events`（脱敏、归一化、归组）与 `symbolication` 的 PBT 与 `tests/fixtures/` 冻结语料；集成层缺告警不变量与授权矩阵。
+- 测试有 `unit`/`integration` 两层与真实 PostgreSQL 隔离库，见 [测试策略](testing.md)；纯函数层已覆盖 `envelope`、`events`（脱敏、归一化、归组）、`symbolication` 与 `alerts` 求值引擎的 PBT 与 `tests/fixtures/` 冻结语料；集成层已覆盖 `issues`、`releases`、`inbox`、`eventstore`、`alerts`、`worker`（含告警与投递消费者）、`api` 授权与多租户隔离矩阵，以及 `tests/integration/` 跨应用（`relay` → `worker` → `api`）闭环。
 - 缺 Playwright 关键路径冒烟（压缩包报错还原、告警与手动重试、Release 回归、限流头）、变异测试与 Quint 规约（事实流提交窗口、inbox 租约与清理）。
 
 ## 运行验收
