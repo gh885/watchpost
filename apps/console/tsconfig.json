@@ -15,5 +15,5 @@
       "@/index.ts": ["./src/ui/index.ts"]
     }
   },
-  "include": ["src", "test", "vite.config.ts"]
+  "include": ["src", "test", "vite.config.ts", "x18n.config.ts"]
 }
