@@ -93,14 +93,10 @@ sources:
     en-US: 54195fb6eed9b
   issues:detail.rail.firstSeen:
     en-US: 4985a1c5d5851
-  issues:detail.rail.firstSeenValue:
-    en-US: 155dbccc22b0af
   issues:detail.rail.inRelease:
     en-US: 3c90f386af90f
   issues:detail.rail.lastSeen:
     en-US: 7b52fa2706565
-  issues:detail.rail.lastSeenValue:
-    en-US: 155dbccc22b0af
   issues:detail.rail.merged:
     en-US: 8e7240db8b42e
   issues:detail.rail.seerAction:

@@ -7,19 +7,12 @@ import {
 } from "@watchpost/artifacts"
 import { ArtifactStore } from "@watchpost/artifacts/service"
 import { DeniedError, InvalidError, TooLargeError } from "@watchpost/failure"
-import { type OrganizationId, type ProjectId } from "@watchpost/projects"
-import { ProjectStore } from "@watchpost/projects/service"
 import { Effect, Layer, Option, Schema, Stream } from "effect"
 import { Digest } from "effect/crypto"
-import {
-  HttpRouter,
-  HttpServerRequest,
-  HttpServerResponse,
-  HttpServerRespondable,
-  Multipart,
-} from "effect/http"
+import { HttpRouter, HttpServerRequest, HttpServerResponse, Multipart } from "effect/http"
 
 import { requireOrganizationAccess, requireProjectWrite } from "../auth/organization.ts"
+import { resolveOrganizationProjects, toResponse } from "../http/route.ts"
 
 const ORGANIZATION_REF = "organizationReference"
 
@@ -52,15 +45,6 @@ const chunkPart = (part: Multipart.Part) =>
   Multipart.isFile(part)
     ? Effect.map(part.contentEffect, (content) => ({ name: part.name, content }))
     : Effect.succeed({ name: part.key, content: new TextEncoder().encode(part.value) })
-
-const toResponse = <E, R>(effect: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>) =>
-  effect.pipe(
-    Effect.catch((error) =>
-      HttpServerRespondable.isRespondable(error)
-        ? HttpServerRespondable.toResponse(error)
-        : Effect.die(error),
-    ),
-  )
 
 const organizationReference = Effect.map(
   HttpRouter.RouteContext,
@@ -119,23 +103,6 @@ const uploadChunks = Effect.fn("artifacts.uploadChunks")(function* () {
   return HttpServerResponse.empty()
 })
 
-const resolveProjects = Effect.fn("artifacts.resolveProjects")(function* (
-  organizationId: OrganizationId,
-  requested: readonly string[],
-) {
-  const projects = yield* ProjectStore
-  const available = yield* projects.list(organizationId)
-  const resolved: ProjectId[] = []
-  for (const reference of requested) {
-    const found = available.find(
-      (project) => project.projectId === reference || project.slug === reference,
-    )
-    if (found === undefined) return yield* invalid(`项目不存在: ${reference}`)
-    resolved.push(found.projectId)
-  }
-  return resolved
-})
-
 const assembleBundle = Effect.fn("artifacts.assembleBundle")(function* () {
   const store = yield* ArtifactStore
   const request = yield* HttpServerRequest.HttpServerRequest
@@ -145,7 +112,7 @@ const assembleBundle = Effect.fn("artifacts.assembleBundle")(function* () {
   const body = yield* decodeBody(text).pipe(
     Effect.mapError(() => invalid("请求体不符合 assemble 格式")),
   )
-  const projectIds = yield* resolveProjects(access.organizationId, body.projects)
+  const projectIds = yield* resolveOrganizationProjects(access.organizationId, body.projects)
   yield* requireProjectWrite(access, projectIds)
   const result = yield* store.assemble({
     organizationId: access.organizationId,

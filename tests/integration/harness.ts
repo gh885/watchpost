@@ -43,6 +43,7 @@ import { authRoutes } from "api/auth"
 import { authorization } from "api/authorization"
 import { authProviders, eventRetention } from "api/config"
 import { pageSize } from "api/pagination"
+import { releaseCliRoutes } from "api/releases"
 import { reporting as apiReporting } from "api/reporting"
 import { Context, Duration, Effect, Layer, Option, Redacted, References, Schema } from "effect"
 import { Digest, SecureRandom } from "effect/crypto"
@@ -292,7 +293,7 @@ const buildServersLayer = Layer.effect(
       trustedOrigins: [apiUrl],
     })
     const apiServeLayer = HttpRouter.serve(
-      Layer.mergeAll(apiAppRoutes, authRoutes, artifactRoutes),
+      Layer.mergeAll(apiAppRoutes, authRoutes, artifactRoutes, releaseCliRoutes),
       {
         middleware: (app) =>
           app.pipe(HttpMiddleware.cors({ allowedOrigins: [apiUrl], credentials: true })),

@@ -1,4 +1,18 @@
-import { CorruptError, InvalidError, NotFoundError, UnavailableError } from "@watchpost/failure"
+import {
+  CorruptError,
+  DeniedError,
+  InvalidError,
+  NotFoundError,
+  UnavailableError,
+} from "@watchpost/failure"
+import {
+  IssueReleaseSchema,
+  ReleaseCommitSchema,
+  ReleaseDeploySchema,
+  ReleaseFileChangeSchema,
+  ReleaseStatusSchema,
+  ReleaseSummarySchema,
+} from "@watchpost/releases"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 
@@ -7,27 +21,7 @@ import { NextCursorSchema, PageLimitSchema } from "../schema/pagination.ts"
 import { IssueParamsSchema, ProjectParamsSchema, ReleaseParamsSchema } from "../schema/params.ts"
 import { CursorSchema } from "../schema/vocabulary.ts"
 
-const errors = [InvalidError, CorruptError, NotFoundError, UnavailableError]
-
-const ReleaseSummarySchema = Schema.Struct({
-  version: Schema.String,
-  created_at: Schema.Finite,
-  released_at: Schema.OptionFromNullOr(Schema.Finite),
-  first_seen: Schema.Finite,
-  last_seen: Schema.Finite,
-  new_groups: Schema.Int,
-})
-
-export type ReleaseSummary = typeof ReleaseSummarySchema.Type
-
-const IssueReleaseSchema = Schema.Struct({
-  version: Schema.String,
-  environment: Schema.String,
-  first_seen: Schema.Finite,
-  last_seen: Schema.Finite,
-})
-
-export type IssueRelease = typeof IssueReleaseSchema.Type
+const errors = [DeniedError, InvalidError, CorruptError, NotFoundError, UnavailableError]
 
 const listQuery = Schema.Struct({
   query: Schema.optionalKey(Schema.String),
@@ -51,6 +45,47 @@ const getReleaseEndpoint = HttpApiEndpoint.get("getRelease", "/api/:projectId/re
   error: errors,
 })
 
+const updateReleaseEndpoint = HttpApiEndpoint.patch(
+  "updateRelease",
+  "/api/:projectId/releases/:version",
+  {
+    params: ReleaseParamsSchema,
+    payload: Schema.Struct({ status: ReleaseStatusSchema }),
+    success: ReleaseSummarySchema,
+    error: errors,
+  },
+)
+
+const listReleaseCommitsEndpoint = HttpApiEndpoint.get(
+  "listReleaseCommits",
+  "/api/:projectId/releases/:version/commits",
+  {
+    params: ReleaseParamsSchema,
+    success: Schema.Struct({ commits: Schema.Array(ReleaseCommitSchema) }),
+    error: errors,
+  },
+)
+
+const listReleaseFilesEndpoint = HttpApiEndpoint.get(
+  "listReleaseFiles",
+  "/api/:projectId/releases/:version/files",
+  {
+    params: ReleaseParamsSchema,
+    success: Schema.Struct({ files: Schema.Array(ReleaseFileChangeSchema) }),
+    error: errors,
+  },
+)
+
+const listReleaseDeploysEndpoint = HttpApiEndpoint.get(
+  "listReleaseDeploys",
+  "/api/:projectId/releases/:version/deploys",
+  {
+    params: ReleaseParamsSchema,
+    success: Schema.Struct({ deploys: Schema.Array(ReleaseDeploySchema) }),
+    error: errors,
+  },
+)
+
 const listIssueReleasesEndpoint = HttpApiEndpoint.get(
   "listIssueReleases",
   "/api/:projectId/issues/:issueId/releases",
@@ -62,8 +97,25 @@ const listIssueReleasesEndpoint = HttpApiEndpoint.get(
 )
 
 export const releasesGroup = HttpApiGroup.make("releases")
-  .add(listReleasesEndpoint, getReleaseEndpoint, listIssueReleasesEndpoint)
+  .add(
+    listReleasesEndpoint,
+    getReleaseEndpoint,
+    updateReleaseEndpoint,
+    listReleaseCommitsEndpoint,
+    listReleaseFilesEndpoint,
+    listReleaseDeploysEndpoint,
+    listIssueReleasesEndpoint,
+  )
   .middleware(Authorization)
+
+export type {
+  IssueRelease,
+  ReleaseCommit,
+  ReleaseDeploy,
+  ReleaseFileChange,
+  ReleaseStatus,
+  ReleaseSummary,
+} from "@watchpost/releases"
 
 export type ListReleasesArgs = {
   readonly query: HttpApiEndpoint.Query<typeof listReleasesEndpoint>["Type"]
@@ -71,6 +123,11 @@ export type ListReleasesArgs = {
 
 export type ReleaseArgs = {
   readonly params: HttpApiEndpoint.Params<typeof getReleaseEndpoint>["Type"]
+}
+
+export type UpdateReleaseArgs = {
+  readonly params: HttpApiEndpoint.Params<typeof updateReleaseEndpoint>["Type"]
+  readonly payload: HttpApiEndpoint.Payload<typeof updateReleaseEndpoint>["Type"]
 }
 
 export type IssueReleasesArgs = {

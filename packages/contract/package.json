@@ -15,6 +15,7 @@
     "@watchpost/inbox": "workspace:*",
     "@watchpost/issues": "workspace:*",
     "@watchpost/projects": "workspace:*",
+    "@watchpost/releases": "workspace:*",
     "@watchpost/wire": "workspace:*",
     "effect": "catalog:"
   },

@@ -1,0 +1,1145 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "e3285e24-8754-4d64-9aa8-678408cf3918",
+  "prevIds": ["b579be09-1a7c-4f3c-8d68-a01d3a415147"],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "commit_file_changes"],
+      "writes": [
+        "s|tbl|public.commit_file_changes",
+        "n|tbl|public.commit_file_changes",
+        "e|tbl|public.commit_file_changes",
+        "n|rel|public.commit_file_changes",
+        "n|type|public.commit_file_changes",
+        "n|rel|public.commit_file_changes_pkey"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "commits"],
+      "writes": [
+        "s|tbl|public.commits",
+        "n|tbl|public.commits",
+        "e|tbl|public.commits",
+        "n|rel|public.commits",
+        "n|type|public.commits",
+        "n|rel|public.commits_pkey"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "deploys"],
+      "writes": [
+        "s|tbl|public.deploys",
+        "n|tbl|public.deploys",
+        "e|tbl|public.deploys",
+        "n|rel|public.deploys",
+        "n|type|public.deploys",
+        "n|rel|public.deploys_pkey"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "release_commits"],
+      "writes": [
+        "s|tbl|public.release_commits",
+        "n|tbl|public.release_commits",
+        "e|tbl|public.release_commits",
+        "n|rel|public.release_commits",
+        "n|type|public.release_commits",
+        "n|rel|public.release_commits_pkey"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "release_project_environments", "last_deploy_id"],
+      "writes": [
+        "s|col|public.release_project_environments.last_deploy_id",
+        "n|col|public.release_project_environments.last_deploy_id",
+        "e|col|public.release_project_environments.last_deploy_id"
+      ],
+      "reads": ["n|tbl|public.release_project_environments", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "releases", "url"],
+      "writes": [
+        "s|col|public.releases.url",
+        "n|col|public.releases.url",
+        "e|col|public.releases.url"
+      ],
+      "reads": ["n|tbl|public.releases", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "releases", "status"],
+      "writes": [
+        "s|col|public.releases.status",
+        "n|col|public.releases.status",
+        "e|col|public.releases.status"
+      ],
+      "reads": ["n|tbl|public.releases", "n|sch|public"]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "commits", "commits_organization_repository_key_idx"],
+      "writes": [
+        "s|idx|public.commits_organization_repository_key_idx",
+        "n|idx|public.commits_organization_repository_key_idx",
+        "e|idx|public.commits_organization_repository_key_idx",
+        "n|rel|public.commits_organization_repository_key_idx"
+      ],
+      "reads": [
+        "n|tbl|public.commits",
+        "n|sch|public",
+        "n|col|public.commits.organization_id",
+        "n|col|public.commits.repository",
+        "n|col|public.commits.key"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "commits", "commits_organization_key_idx"],
+      "writes": [
+        "s|idx|public.commits_organization_key_idx",
+        "n|idx|public.commits_organization_key_idx",
+        "e|idx|public.commits_organization_key_idx",
+        "n|rel|public.commits_organization_key_idx"
+      ],
+      "reads": [
+        "n|tbl|public.commits",
+        "n|sch|public",
+        "n|col|public.commits.organization_id",
+        "n|col|public.commits.key"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "deploys", "deploys_release_finished_idx"],
+      "writes": [
+        "s|idx|public.deploys_release_finished_idx",
+        "n|idx|public.deploys_release_finished_idx",
+        "e|idx|public.deploys_release_finished_idx",
+        "n|rel|public.deploys_release_finished_idx"
+      ],
+      "reads": [
+        "n|tbl|public.deploys",
+        "n|sch|public",
+        "n|col|public.deploys.release_id",
+        "n|col|public.deploys.date_finished"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "deploys", "deploys_organization_created_idx"],
+      "writes": [
+        "s|idx|public.deploys_organization_created_idx",
+        "n|idx|public.deploys_organization_created_idx",
+        "e|idx|public.deploys_organization_created_idx",
+        "n|rel|public.deploys_organization_created_idx"
+      ],
+      "reads": [
+        "n|tbl|public.deploys",
+        "n|sch|public",
+        "n|col|public.deploys.organization_id",
+        "n|col|public.deploys.created_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "release_commits",
+        "release_commits_release_order_idx"
+      ],
+      "writes": [
+        "s|idx|public.release_commits_release_order_idx",
+        "n|idx|public.release_commits_release_order_idx",
+        "e|idx|public.release_commits_release_order_idx",
+        "n|rel|public.release_commits_release_order_idx"
+      ],
+      "reads": [
+        "n|tbl|public.release_commits",
+        "n|sch|public",
+        "n|col|public.release_commits.release_id",
+        "n|col|public.release_commits.order"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "release_commits", "release_commits_commit_idx"],
+      "writes": [
+        "s|idx|public.release_commits_commit_idx",
+        "n|idx|public.release_commits_commit_idx",
+        "e|idx|public.release_commits_commit_idx",
+        "n|rel|public.release_commits_commit_idx"
+      ],
+      "reads": [
+        "n|tbl|public.release_commits",
+        "n|sch|public",
+        "n|col|public.release_commits.commit_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "release_project_environments",
+        "release_project_environments_last_deploy_idx"
+      ],
+      "writes": [
+        "s|idx|public.release_project_environments_last_deploy_idx",
+        "n|idx|public.release_project_environments_last_deploy_idx",
+        "e|idx|public.release_project_environments_last_deploy_idx",
+        "n|rel|public.release_project_environments_last_deploy_idx"
+      ],
+      "reads": [
+        "n|tbl|public.release_project_environments",
+        "n|sch|public",
+        "n|col|public.release_project_environments.last_deploy_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "commit_file_changes"],
+      "writes": [
+        "s|fk|public.commit_file_changes.commit_file_changes_commit_id_commits_id_fkey",
+        "n|fk|public.commit_file_changes.commit_file_changes_commit_id_commits_id_fkey",
+        "e|fk|public.commit_file_changes.commit_file_changes_commit_id_commits_id_fkey",
+        "n|con|public.commit_file_changes.commit_file_changes_commit_id_commits_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.commit_file_changes",
+        "n|sch|public",
+        "n|tbl|public.commits",
+        "n|sch|public",
+        "n|col|public.commit_file_changes.commit_id",
+        "n|col|public.commits.id",
+        "e|uniqueness|public.commits.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "deploys"],
+      "writes": [
+        "s|fk|public.deploys.deploys_release_id_releases_id_fkey",
+        "n|fk|public.deploys.deploys_release_id_releases_id_fkey",
+        "e|fk|public.deploys.deploys_release_id_releases_id_fkey",
+        "n|con|public.deploys.deploys_release_id_releases_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.deploys",
+        "n|sch|public",
+        "n|tbl|public.releases",
+        "n|sch|public",
+        "n|col|public.deploys.release_id",
+        "n|col|public.releases.id",
+        "e|uniqueness|public.releases.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "release_commits"],
+      "writes": [
+        "s|fk|public.release_commits.release_commits_release_id_releases_id_fkey",
+        "n|fk|public.release_commits.release_commits_release_id_releases_id_fkey",
+        "e|fk|public.release_commits.release_commits_release_id_releases_id_fkey",
+        "n|con|public.release_commits.release_commits_release_id_releases_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.release_commits",
+        "n|sch|public",
+        "n|tbl|public.releases",
+        "n|sch|public",
+        "n|col|public.release_commits.release_id",
+        "n|col|public.releases.id",
+        "e|uniqueness|public.releases.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "release_commits"],
+      "writes": [
+        "s|fk|public.release_commits.release_commits_commit_id_commits_id_fkey",
+        "n|fk|public.release_commits.release_commits_commit_id_commits_id_fkey",
+        "e|fk|public.release_commits.release_commits_commit_id_commits_id_fkey",
+        "n|con|public.release_commits.release_commits_commit_id_commits_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.release_commits",
+        "n|sch|public",
+        "n|tbl|public.commits",
+        "n|sch|public",
+        "n|col|public.release_commits.commit_id",
+        "n|col|public.commits.id",
+        "e|uniqueness|public.commits.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "release_project_environments"],
+      "writes": [
+        "s|fk|public.release_project_environments.release_project_environments_last_deploy_id_deploys_id_fkey",
+        "n|fk|public.release_project_environments.release_project_environments_last_deploy_id_deploys_id_fkey",
+        "e|fk|public.release_project_environments.release_project_environments_last_deploy_id_deploys_id_fkey",
+        "n|con|public.release_project_environments.release_project_environments_last_deploy_id_deploys_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.release_project_environments",
+        "n|sch|public",
+        "n|tbl|public.deploys",
+        "n|sch|public",
+        "n|col|public.release_project_environments.last_deploy_id",
+        "n|col|public.deploys.id",
+        "e|uniqueness|public.deploys.id"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": ["table", "public", "releases"],
+      "writes": [
+        "s|ck|public.releases.releases_status_check",
+        "n|ck|public.releases.releases_status_check",
+        "e|ck|public.releases.releases_status_check",
+        "n|con|public.releases.releases_status_check"
+      ],
+      "reads": ["n|tbl|public.releases", "n|sch|public", "n|col|public.releases.status"]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "commit_file_changes",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "commits",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "deploys",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "release_commits",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "commit_file_changes",
+        "name": "commit_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "commit_file_changes",
+        "name": "filename",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "commit_file_changes",
+        "name": "type",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "commits",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "commits",
+        "name": "organization_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "commits",
+        "name": "repository",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "commits",
+        "name": "key",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "commits",
+        "name": "message",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "commits",
+        "name": "author_name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "commits",
+        "name": "author_email",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "commits",
+        "name": "committed_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "commits",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "deploys",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "deploys",
+        "name": "organization_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "deploys",
+        "name": "release_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "deploys",
+        "name": "environment",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "deploys",
+        "name": "name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "deploys",
+        "name": "url",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "deploys",
+        "name": "date_started",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "deploys",
+        "name": "date_finished",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "deploys",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "release_commits",
+        "name": "release_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "release_commits",
+        "name": "commit_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "release_commits",
+        "name": "order",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "release_project_environments",
+        "name": "last_deploy_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "releases",
+        "name": "url",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "releases",
+        "name": "status",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'open'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "commits",
+        "name": "commits_organization_repository_key_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "organization_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "repository",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "key",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "commits",
+        "name": "commits_organization_key_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "organization_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "key",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "deploys",
+        "name": "deploys_release_finished_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "release_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "date_finished",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "deploys",
+        "name": "deploys_organization_created_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "organization_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "created_at",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "release_commits",
+        "name": "release_commits_release_order_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "release_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "order",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "release_commits",
+        "name": "release_commits_commit_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "commit_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "release_project_environments",
+        "name": "release_project_environments_last_deploy_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "last_deploy_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "commit_file_changes",
+        "name": "commit_file_changes_commit_id_commits_id_fkey",
+        "nameExplicit": false,
+        "columns": ["commit_id"],
+        "schemaTo": "public",
+        "tableTo": "commits",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "deploys",
+        "name": "deploys_release_id_releases_id_fkey",
+        "nameExplicit": false,
+        "columns": ["release_id"],
+        "schemaTo": "public",
+        "tableTo": "releases",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "release_commits",
+        "name": "release_commits_release_id_releases_id_fkey",
+        "nameExplicit": false,
+        "columns": ["release_id"],
+        "schemaTo": "public",
+        "tableTo": "releases",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "release_commits",
+        "name": "release_commits_commit_id_commits_id_fkey",
+        "nameExplicit": false,
+        "columns": ["commit_id"],
+        "schemaTo": "public",
+        "tableTo": "commits",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "release_project_environments",
+        "name": "release_project_environments_last_deploy_id_deploys_id_fkey",
+        "nameExplicit": false,
+        "columns": ["last_deploy_id"],
+        "schemaTo": "public",
+        "tableTo": "deploys",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "SET NULL",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "commit_file_changes",
+        "name": "commit_file_changes_pkey",
+        "columns": ["commit_id", "filename"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "release_commits",
+        "name": "release_commits_pkey",
+        "columns": ["release_id", "commit_id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "commits",
+        "name": "commits_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "deploys",
+        "name": "deploys_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "commit_file_changes",
+        "name": "commit_file_changes_type_check",
+        "value": "\"type\" in ('A', 'D', 'M')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "release_commits",
+        "name": "release_commits_order_check",
+        "value": "\"order\" >= 0",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "releases",
+        "name": "releases_status_check",
+        "value": "\"status\" in ('open', 'archived')",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

@@ -36,7 +36,12 @@ export type {
   IssueReleasesArgs,
   ListReleasesArgs,
   ReleaseArgs,
+  ReleaseCommit,
+  ReleaseDeploy,
+  ReleaseFileChange,
+  ReleaseStatus,
   ReleaseSummary,
+  UpdateReleaseArgs,
 } from "./groups/releases.ts"
 export { configGroup } from "./groups/config.ts"
 export { eventsGroup } from "./groups/events.ts"

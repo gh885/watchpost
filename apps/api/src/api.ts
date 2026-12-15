@@ -46,7 +46,15 @@ import {
   updateProject,
   updateProjectKey,
 } from "./projects/handler.ts"
-import { getRelease, listIssueReleases, listReleases } from "./releases/handler.ts"
+import {
+  getRelease,
+  listIssueReleases,
+  listReleaseCommits,
+  listReleaseDeploys,
+  listReleaseFiles,
+  listReleases,
+  updateRelease,
+} from "./releases/handler.ts"
 import { createToken, listTokens, revokeToken } from "./tokens/handler.ts"
 import { getOrganizationUsage, getUsage } from "./usage/handler.ts"
 
@@ -117,7 +125,15 @@ const tokensHandlers = HttpApiBuilder.group(api, "tokens", (handlers) =>
 )
 
 const releasesHandlers = HttpApiBuilder.group(api, "releases", (handlers) =>
-  handlers.handleAll({ listReleases, getRelease, listIssueReleases }),
+  handlers.handleAll({
+    listReleases,
+    getRelease,
+    updateRelease,
+    listReleaseCommits,
+    listReleaseFiles,
+    listReleaseDeploys,
+    listIssueReleases,
+  }),
 )
 
 const usageHandlers = HttpApiBuilder.group(api, "usage", (handlers) =>

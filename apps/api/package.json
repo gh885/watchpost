@@ -10,7 +10,8 @@
     "./authorization": "./src/auth/authorization.ts",
     "./config": "./src/config/handler.ts",
     "./pagination": "./src/http/pagination.ts",
-    "./reporting": "./src/http/reporting.ts"
+    "./reporting": "./src/http/reporting.ts",
+    "./releases": "./src/releases/routes.ts"
   },
   "scripts": {
     "dev": "node --watch --env-file-if-exists=../../.env src/main.ts",
