@@ -155,6 +155,73 @@ function getSuggestions(
 
 const NO_FILTER_KEY_SECTIONS: readonly SearchFilterKeySection[] = []
 
+function isRecentCompositionEnter(
+  event: React.KeyboardEvent<HTMLInputElement>,
+  lastCompositionEndAt: number | null,
+): boolean {
+  return (
+    event.key === "Enter" &&
+    lastCompositionEndAt !== null &&
+    Math.abs(event.timeStamp - lastCompositionEndAt) < 50
+  )
+}
+
+type BrowsingKeyEvent =
+  | { readonly type: "ARROW_DOWN"; readonly count: number }
+  | { readonly type: "ARROW_UP"; readonly count: number }
+  | {
+      readonly type: "MOVE_TAB"
+      readonly direction: -1 | 1
+      readonly tabIds: readonly string[]
+      readonly activeTab: string
+    }
+  | { readonly type: "ESCAPE" }
+  | { readonly type: "SELECT_SUGGESTION"; readonly suggestion: SearchSuggestion }
+
+function handleBrowsingKeyDown(
+  event: React.KeyboardEvent<HTMLInputElement>,
+  context: {
+    readonly browseItemsCount: number
+    readonly tabIds: readonly string[]
+    readonly activeTab: string
+    readonly browseActive: SearchSuggestion | undefined
+    readonly send: (action: BrowsingKeyEvent) => void
+  },
+): boolean {
+  if (event.key === "ArrowDown" && context.browseItemsCount > 0) {
+    event.preventDefault()
+    context.send({ type: "ARROW_DOWN", count: context.browseItemsCount })
+    return true
+  }
+  if (event.key === "ArrowUp" && context.browseItemsCount > 0) {
+    event.preventDefault()
+    context.send({ type: "ARROW_UP", count: context.browseItemsCount })
+    return true
+  }
+  if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
+    event.preventDefault()
+    context.send({
+      type: "MOVE_TAB",
+      direction: event.key === "ArrowRight" ? 1 : -1,
+      tabIds: context.tabIds,
+      activeTab: context.activeTab,
+    })
+    return true
+  }
+  if (event.key === "Escape") {
+    event.preventDefault()
+    context.send({ type: "ESCAPE" })
+    return true
+  }
+  if (event.key === "Enter") {
+    event.preventDefault()
+    if (context.browseActive)
+      context.send({ type: "SELECT_SUGGESTION", suggestion: context.browseActive })
+    return true
+  }
+  return false
+}
+
 export function SearchBar({
   value,
   onChange,
@@ -412,44 +479,18 @@ export function SearchBar({
 
   function handleKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
     if (event.nativeEvent.isComposing) return
+    if (isRecentCompositionEnter(event, lastCompositionEndAt.current)) return
     if (
-      event.key === "Enter" &&
-      lastCompositionEndAt.current !== null &&
-      Math.abs(event.timeStamp - lastCompositionEndAt.current) < 50
+      browsing &&
+      handleBrowsingKeyDown(event, {
+        browseItemsCount: browseItems.length,
+        tabIds: tabs.map((entry) => entry.id),
+        activeTab,
+        browseActive,
+        send,
+      })
     ) {
       return
-    }
-    if (browsing) {
-      if (event.key === "ArrowDown" && browseItems.length > 0) {
-        event.preventDefault()
-        send({ type: "ARROW_DOWN", count: browseItems.length })
-        return
-      }
-      if (event.key === "ArrowUp" && browseItems.length > 0) {
-        event.preventDefault()
-        send({ type: "ARROW_UP", count: browseItems.length })
-        return
-      }
-      if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
-        event.preventDefault()
-        send({
-          type: "MOVE_TAB",
-          direction: event.key === "ArrowRight" ? 1 : -1,
-          tabIds: tabs.map((entry) => entry.id),
-          activeTab,
-        })
-        return
-      }
-      if (event.key === "Escape") {
-        event.preventDefault()
-        send({ type: "ESCAPE" })
-        return
-      }
-      if (event.key === "Enter") {
-        event.preventDefault()
-        if (browseActive) send({ type: "SELECT_SUGGESTION", suggestion: browseActive })
-        return
-      }
     }
     if (event.key === "ArrowDown" && open && flat.length > 0) {
       event.preventDefault()
