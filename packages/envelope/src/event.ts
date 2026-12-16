@@ -2,10 +2,8 @@ import { type Event, EventIdSchema, type RawEvent } from "@watchpost/events/inte
 import { DateTime, Effect, Option, Schema } from "effect"
 import { SecureRandom } from "effect/crypto"
 
-import type { Envelope } from "../envelope/envelope.ts"
+import type { Envelope } from "./parse.ts"
 import { decodePayload, PayloadErrorSchema } from "./payload.ts"
-
-const EVENT_ITEM_TYPE = "event"
 
 export class UnreadableEvent extends Schema.TaggedError<
   UnreadableEvent,
@@ -22,12 +20,10 @@ export type DecodedEvent = {
 export const decodeEvent = Effect.fn("envelope.decodeEvent")(function* (
   envelope: Envelope,
 ): Effect.fn.Return<Option.Option<DecodedEvent>, UnreadableEvent, SecureRandom.SecureRandom> {
-  const item = Option.fromUndefinedOr(
-    envelope.items.find((candidate) => candidate.header.type === EVENT_ITEM_TYPE),
-  )
-  if (Option.isNone(item)) return Option.none()
+  const item = envelope.items.find((candidate) => candidate.header.type === "event")
+  if (item === undefined) return Option.none()
 
-  const fields = yield* Effect.fromResult(decodePayload(item.value.payload)).pipe(
+  const fields = yield* Effect.fromResult(decodePayload(item.payload)).pipe(
     Effect.mapError((reason) => new UnreadableEvent({ reason })),
   )
   const generated = (yield* (yield* SecureRandom.SecureRandom).uuidV4()).replaceAll("-", "")
