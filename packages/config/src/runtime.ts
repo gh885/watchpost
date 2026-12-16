@@ -1,18 +1,18 @@
 import { Effect, ErrorReporter, Layer, type LogLevel, References } from "effect"
 
-const isProblem = (
-  error: Error,
-): error is Error & { readonly type: string; readonly status: number } =>
-  "type" in error && "status" in error
+const problemAttributes = (error: Error) => {
+  const problem = error as Error & { readonly type?: string; readonly status?: number }
+  return {
+    ...(problem.type === undefined ? {} : { type: problem.type }),
+    ...(problem.status === undefined ? {} : { status: problem.status }),
+  }
+}
 
 export const problemErrorReporter = Layer.unwrap(
   Effect.map(Effect.context(), (context) =>
     ErrorReporter.layer([
       ErrorReporter.make(({ cause, error }) => {
-        const attributes = {
-          name: error.name,
-          ...(isProblem(error) ? { type: error.type, status: error.status } : {}),
-        }
+        const attributes = { name: error.name, ...problemAttributes(error) }
         Effect.runForkWith(context)(Effect.logError(error.message, attributes, cause))
       }),
     ]),
