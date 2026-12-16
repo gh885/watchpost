@@ -23,6 +23,9 @@ export type SaveResult =
   | { readonly kind: "stored"; readonly eventId: string; readonly issueId: string }
   | { readonly kind: "duplicate"; readonly eventId: string }
 
+const decodeProjectEvent = Schema.decodeEffect(ProjectEventSchema)
+const encodeGrouping = Schema.encodeEffect(Schema.fromJsonString(GroupingResultSchema))
+
 export class EventManager extends Context.Service<
   EventManager,
   {
@@ -52,78 +55,63 @@ export class EventManager extends Context.Service<
         const symbolicated = yield* symbolicateEvent(input).pipe(
           Effect.provideService(ArtifactStore, artifacts),
         )
-        const event = yield* Schema.decodeEffect(ProjectEventSchema)(
-          normalize(symbolicated, {
-            now: options.receivedAt,
-            projectRoot: options.projectRoot,
-          }),
+        const event = yield* decodeProjectEvent(
+          normalize(symbolicated, { now: options.receivedAt, projectRoot: options.projectRoot }),
         ).pipe(atDecode)
-        const descriptor = describe(event.event)
-        const grouping = getGrouping(event.event)
-        const serialized = yield* Schema.encodeEffect(Schema.fromJsonString(GroupingResultSchema))(
-          grouping,
-        ).pipe(atDecode)
+        const { event: data, project_id: projectId } = event
+        const { title, location } = describe(data)
+        const grouping = getGrouping(data)
+        const serialized = yield* encodeGrouping(grouping).pipe(atDecode)
         const hash = yield* digest.digestHex(Digest.sha256, new TextEncoder().encode(serialized))
+        const environment = Option.fromUndefinedOr(data.environment)
+        const complete = Option.getOrElse(options.complete, () => Effect.void)
 
         return yield* database
           .transaction(
             Effect.gen(function* () {
-              const release = yield* Option.match(Option.fromUndefinedOr(event.event.release), {
+              const release = yield* Option.match(Option.fromUndefinedOr(data.release), {
                 onNone: () => Effect.succeedNone,
                 onSome: (version) =>
-                  releases.ensure({
-                    projectId: event.project_id,
-                    version,
-                    environment: Option.fromUndefinedOr(event.event.environment),
-                    timestamp: event.event.timestamp,
-                  }),
+                  releases.ensure({ projectId, version, environment, timestamp: data.timestamp }),
               })
-              const recorded = yield* issues.record({
-                projectId: event.project_id,
-                release: Option.map(release, (value) => ({ createdAt: value.createdAt })),
-                type: event.event.type,
+              const { issueId, isNew } = yield* issues.record({
+                projectId,
+                release: Option.map(release, ({ createdAt }) => ({ createdAt })),
+                type: data.type,
                 hash,
                 strategy: grouping.strategy,
-                eventId: event.event.event_id,
-                title: descriptor.title,
-                location: descriptor.location,
-                level: Option.fromUndefinedOr(event.event.level),
-                timestamp: event.event.timestamp,
+                eventId: data.event_id,
+                title,
+                location,
+                level: Option.fromUndefinedOr(data.level),
+                timestamp: data.timestamp,
               })
-              const issueId = recorded.issueId
-              const environment = Option.fromUndefinedOr(event.event.environment)
-              yield* Option.match(release, {
-                onNone: () => Effect.void,
-                onSome: (ensured) =>
-                  issues.recordRelease({
-                    issueId,
-                    releaseId: ensured.id,
-                    environment: Option.getOrElse(environment, () => ""),
-                    timestamp: event.event.timestamp,
-                  }),
-              })
-              yield* Option.match(release, {
-                onNone: () => Effect.void,
-                onSome: (ensured) =>
-                  recorded.isNew
-                    ? releases.markNewIssue({
-                        projectId: event.project_id,
-                        releaseId: ensured.id,
-                        environment,
-                        timestamp: event.event.timestamp,
-                      })
-                    : Effect.void,
-              })
+              if (Option.isSome(release)) {
+                yield* issues.recordRelease({
+                  issueId,
+                  releaseId: release.value.id,
+                  environment: Option.getOrElse(environment, () => ""),
+                  timestamp: data.timestamp,
+                })
+                if (isNew) {
+                  yield* releases.markNewIssue({
+                    projectId,
+                    releaseId: release.value.id,
+                    environment,
+                    timestamp: data.timestamp,
+                  })
+                }
+              }
               yield* events.insert(event, {
                 issueId,
                 receivedAt: options.receivedAt,
                 configRevision: options.configRevision,
-                title: descriptor.title,
-                location: descriptor.location,
+                title,
+                location,
                 grouping: { ...grouping, hash },
               })
-              yield* Option.getOrElse(options.complete, () => Effect.void)
-              return { kind: "stored", eventId: event.event.event_id, issueId } as const
+              yield* complete
+              return { kind: "stored", eventId: data.event_id, issueId } as const
             }),
           )
           .pipe(
@@ -133,7 +121,7 @@ export class EventManager extends Context.Service<
                 database.transaction(
                   Effect.gen(function* () {
                     yield* events.writeBody(event, options.receivedAt)
-                    yield* Option.getOrElse(options.complete, () => Effect.void)
+                    yield* complete
                     return { kind: "duplicate", eventId: error.eventId } as const
                   }),
                 ),
