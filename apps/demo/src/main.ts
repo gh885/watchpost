@@ -14,36 +14,37 @@ import { EventManager } from "worker/event-manager"
 import { seedProjectEvents } from "./factories/events.ts"
 import { cleanupDemoIdentity, seedDemoIdentity } from "./factories/identity.ts"
 import { seedDemoProjects } from "./factories/projects.ts"
-import { DEMO_PROJECTS, DEMO_SCALE_ISSUES, type DemoScale } from "./scenario.ts"
+import { DEMO_PROJECTS, DEMO_SCALE_ISSUES } from "./scenario.ts"
 
 faker.seed(20261207)
 
-const parseScale = Effect.gen(function* () {
-  const raw = yield* Config.String("DEMO_SCALE").pipe(Config.withDefault("demo"))
-  const scale: DemoScale | undefined =
-    raw === "smoke" || raw === "demo" || raw === "large" ? raw : undefined
-  if (scale === undefined) {
-    return yield* Effect.die(new Error(`DEMO_SCALE 仅支持 smoke/demo/large，收到：${raw}`))
-  }
-  return scale
-})
-
-const assertDemoDatabase = (url: Redacted.Redacted) =>
-  Effect.gen(function* () {
-    const exit = Schema.decodeExit(Schema.URLFromString)(Redacted.value(url))
-    if (Exit.isFailure(exit)) {
-      return yield* Effect.die(new Error("DATABASE_URL 格式无效"))
-    }
-    const parsed = exit.value
-    const local = ["localhost", "127.0.0.1", "::1"].includes(parsed.hostname)
-    if (local || parsed.pathname.toLowerCase().includes("demo")) return yield* Effect.void
-    return yield* Effect.die(new Error("演示种子仅允许本地数据库或库名包含 demo 的数据库"))
-  })
+const ScaleSchema = Schema.Literals(["smoke", "demo", "large"])
+const demoScale = Config.schema(ScaleSchema, "DEMO_SCALE").pipe(Config.withDefault("demo"))
+const encodeSummary = Schema.encodeEffect(
+  Schema.fromJsonString(
+    Schema.Struct({
+      scale: ScaleSchema,
+      organizationId: Schema.String,
+      ownerId: Schema.String,
+      projects: Schema.Int,
+      issues: Schema.Int,
+      events: Schema.Int,
+    }),
+  ),
+)
 
 const postgresLayer = Layer.unwrap(
   Effect.gen(function* () {
     const url = yield* databaseUrl
-    yield* assertDemoDatabase(url)
+    const exit = Schema.decodeExit(Schema.URLFromString)(Redacted.value(url))
+    if (Exit.isFailure(exit)) return yield* Effect.die(new Error("DATABASE_URL 格式无效"))
+    const { hostname, pathname } = exit.value
+    if (
+      !["localhost", "127.0.0.1", "::1"].includes(hostname) &&
+      !pathname.toLowerCase().includes("demo")
+    ) {
+      return yield* Effect.die(new Error("演示种子仅允许本地数据库或库名包含 demo 的数据库"))
+    }
     return postgres({ url })
   }),
 )
@@ -51,11 +52,8 @@ const postgresLayer = Layer.unwrap(
 const program = Effect.gen(function* () {
   const secret = yield* authSecret
   const baseUrl = yield* authBaseUrl
-  const configuredOrigins = yield* authTrustedOrigins
-  const trustedOrigins = configuredOrigins
-    .map((origin) => origin.trim())
-    .filter((origin) => origin !== "")
-  const scale = yield* parseScale
+  const trustedOrigins = (yield* authTrustedOrigins).map((o) => o.trim()).filter((o) => o !== "")
+  const scale = yield* demoScale
   yield* cleanupDemoIdentity()
   const identity = yield* seedDemoIdentity({
     secret,
@@ -70,18 +68,7 @@ const program = Effect.gen(function* () {
     issues += result.issues
     events += result.events
   }
-  const summary = yield* Schema.encodeEffect(
-    Schema.fromJsonString(
-      Schema.Struct({
-        scale: Schema.Literals(["smoke", "demo", "large"]),
-        organizationId: Schema.String,
-        ownerId: Schema.String,
-        projects: Schema.Int,
-        issues: Schema.Int,
-        events: Schema.Int,
-      }),
-    ),
-  )({
+  const summary = yield* encodeSummary({
     scale,
     organizationId: identity.organizationId,
     ownerId: identity.ownerId,
@@ -94,11 +81,13 @@ const program = Effect.gen(function* () {
 
 const app = Layer.effectDiscard(program).pipe(
   Layer.provide(EventManager.layer),
-  Layer.provide(artifactStoreLayer({ retentionDays: 90 })),
-  Layer.provide(SecureRandom.layerWebCrypto),
-  Layer.provide(Digest.layerWebCrypto),
-  Layer.provide([eventStoreLayer, issueStoreLayer(eventTable), releaseStoreLayer]),
-  Layer.provide(postgresLayer),
+  Layer.provide([
+    artifactStoreLayer({ retentionDays: 90 }),
+    eventStoreLayer,
+    issueStoreLayer(eventTable),
+    releaseStoreLayer,
+  ]),
+  Layer.provide([Digest.layerWebCrypto, SecureRandom.layerWebCrypto, postgresLayer]),
   Layer.provide([ConfigProvider.layer(ConfigProvider.fromEnv()), NodeFileSystem.layer]),
 )
 

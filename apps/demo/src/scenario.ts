@@ -6,58 +6,28 @@ export const DEMO_TEAMS = [
 ] as const
 
 export const DEMO_OWNER_EMAIL = "demo@watchpost.dev"
+export const DEMO_OUTSIDER_EMAIL = "outsider@watchpost.dev"
+const DEMO_OWNER_PASSWORD = "26e04009-da5d-4ec5-9d9f-63fe23abfa23"
+const DEMO_MEMBER_PASSWORD = "demo-member-password"
+
+const user = <const E extends string, const R extends string, const T extends string | undefined>(
+  email: E,
+  name: string,
+  role: R,
+  team: T,
+  password = DEMO_MEMBER_PASSWORD,
+) => ({ email, name, password, role, team })
 
 export const DEMO_USERS = [
-  {
-    email: DEMO_OWNER_EMAIL,
-    name: "Demo Owner",
-    password: "26e04009-da5d-4ec5-9d9f-63fe23abfa23",
-    role: "owner",
-    team: "frontend",
-  },
-  {
-    email: "manager@watchpost.dev",
-    name: "Demo Manager",
-    password: "demo-member-password",
-    role: "manager",
-    team: "backend",
-  },
-  {
-    email: "member-a@watchpost.dev",
-    name: "Demo Member A",
-    password: "demo-member-password",
-    role: "member",
-    team: "frontend",
-  },
-  {
-    email: "member-b@watchpost.dev",
-    name: "Demo Member B",
-    password: "demo-member-password",
-    role: "member",
-    team: "backend",
-  },
-  {
-    email: "billing@watchpost.dev",
-    name: "Demo Billing",
-    password: "demo-member-password",
-    role: "billing",
-    team: undefined,
-  },
-  {
-    email: "outsider@watchpost.dev",
-    name: "Demo Outsider",
-    password: "demo-member-password",
-    role: "member",
-    team: undefined,
-  },
+  user(DEMO_OWNER_EMAIL, "Demo Owner", "owner", "frontend", DEMO_OWNER_PASSWORD),
+  user("manager@watchpost.dev", "Demo Manager", "manager", "backend"),
+  user("member-a@watchpost.dev", "Demo Member A", "member", "frontend"),
+  user("member-b@watchpost.dev", "Demo Member B", "member", "backend"),
+  user("billing@watchpost.dev", "Demo Billing", "billing", undefined),
+  user(DEMO_OUTSIDER_EMAIL, "Demo Outsider", "member", undefined),
 ] as const
 
-export const DEMO_OUTSIDER_EMAIL = "outsider@watchpost.dev"
-
-export const DEMO_INVITATION = {
-  email: "invited@watchpost.dev",
-  role: "member",
-} as const
+export const DEMO_INVITATION = { email: "invited@watchpost.dev", role: "member" } as const
 
 export const DEMO_PROJECTS = [
   { id: "1001", slug: "storefront-web", platform: "javascript", team: "frontend", kind: "web" },
@@ -66,11 +36,6 @@ export const DEMO_PROJECTS = [
 ] as const
 
 export type DemoProject = (typeof DEMO_PROJECTS)[number]
-
 export const DEMO_SCALE_ISSUES = { smoke: 2, demo: 8, large: 24 } as const
-
-export type DemoScale = keyof typeof DEMO_SCALE_ISSUES
-
 export type DemoEmail = (typeof DEMO_USERS)[number]["email"]
-
 export type DemoTeamKey = (typeof DEMO_TEAMS)[number]["key"]
