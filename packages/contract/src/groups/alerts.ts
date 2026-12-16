@@ -20,9 +20,6 @@ import {
   projectParams,
 } from "../schema/params.ts"
 
-const opt = Schema.optionalKey
-const maybe = Schema.OptionFromNullOr
-
 const AlertRuleViewSchema = Schema.Struct({
   id: AlertRuleIdSchema,
   projectId: ProjectIdSchema,
@@ -33,7 +30,7 @@ const AlertRuleViewSchema = Schema.Struct({
   actions: Schema.Array(AlertActionSchema),
   createdAt: TimestampSchema,
   hits: Schema.Int,
-  lastFiredAt: maybe(TimestampSchema),
+  lastFiredAt: Schema.OptionFromNullOr(TimestampSchema),
 })
 
 export type AlertRuleView = typeof AlertRuleViewSchema.Type
@@ -62,15 +59,17 @@ const DeliveryViewSchema = Schema.Struct({
   target: AlertActionSchema,
   state: DeliveryStateSchema,
   attempts: Schema.Int,
-  lastError: maybe(Schema.String),
+  lastError: Schema.OptionFromNullOr(Schema.String),
   availableAt: TimestampSchema,
   createdAt: TimestampSchema,
-  deliveredAt: maybe(TimestampSchema),
+  deliveredAt: Schema.OptionFromNullOr(TimestampSchema),
 })
 
 export type DeliveryView = typeof DeliveryViewSchema.Type
 
-const recentLimit = opt(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100 })))
+const recentLimit = Schema.optionalKey(
+  Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100 })),
+)
 
 const rulePayload = Schema.Struct({
   name: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(64)),
@@ -110,7 +109,7 @@ export const alertsGroup = HttpApiGroup.make("alerts")
     }),
     HttpApiEndpoint.get("listAlertDeliveries", "/alert-deliveries", {
       params: ProjectParamsSchema,
-      query: Schema.Struct({ state: opt(DeliveryStateSchema), limit: recentLimit }),
+      query: Schema.Struct({ state: Schema.optionalKey(DeliveryStateSchema), limit: recentLimit }),
       success: Schema.Struct({ deliveries: Schema.Array(DeliveryViewSchema) }),
     }),
     HttpApiEndpoint.post("retryAlertDelivery", "/alert-deliveries/:deliveryId/retry", {

@@ -1,4 +1,4 @@
-import { atDecode, atDatabase } from "@watchpost/postgres"
+import { atDatabase, decodeRow } from "@watchpost/postgres"
 import { EffectSqlAdapter } from "better-auth-effect"
 import { Effect, Layer, Option, Schema } from "effect"
 import { SqlClient } from "effect/sql"
@@ -6,13 +6,15 @@ import { SqlClient } from "effect/sql"
 import { Identity, PasswordResetNotifier } from "../service.ts"
 import { createAuth, type AuthConfig } from "./auth.ts"
 
-const SessionResponseSchema = Schema.Struct({
-  session: Schema.Struct({
-    userId: Schema.String,
-    activeOrganizationId: Schema.optionalKey(Schema.NullOr(Schema.String)),
+const decodeSession = decodeRow(
+  Schema.Struct({
+    session: Schema.Struct({
+      userId: Schema.String,
+      activeOrganizationId: Schema.optionalKey(Schema.NullOr(Schema.String)),
+    }),
+    user: Schema.Struct({ email: Schema.String }),
   }),
-  user: Schema.Struct({ email: Schema.String }),
-})
+)
 
 export const identityLayer = (config: AuthConfig) =>
   Layer.effect(
@@ -31,7 +33,6 @@ export const identityLayer = (config: AuthConfig) =>
         }),
       )
       const inClient = Effect.provideService(SqlClient.SqlClient, client)
-      const decodeSession = Schema.decodeUnknownEffect(SessionResponseSchema)
 
       return Identity.of({
         session: Effect.fn("Identity.session")(function* (headers) {
@@ -39,11 +40,11 @@ export const identityLayer = (config: AuthConfig) =>
             atDatabase,
           )
           if (result === null) return Option.none()
-          const decoded = yield* decodeSession(result).pipe(atDecode)
+          const { session, user } = yield* decodeSession(result)
           return Option.some({
-            userId: decoded.session.userId,
-            email: decoded.user.email,
-            activeOrganizationId: Option.fromNullishOr(decoded.session.activeOrganizationId),
+            userId: session.userId,
+            email: user.email,
+            activeOrganizationId: Option.fromNullishOr(session.activeOrganizationId),
           })
         }),
         handler: Effect.fn("Identity.handler")(function* (request) {

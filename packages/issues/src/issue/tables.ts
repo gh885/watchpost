@@ -5,7 +5,7 @@ import {
   LocationSchema,
   type Location,
 } from "@watchpost/events/interfaces"
-import { atDecode, epochOf, epochSeconds } from "@watchpost/postgres"
+import { decodeRow, decodeRows, epochOf, epochSeconds } from "@watchpost/postgres"
 import { sql } from "drizzle-orm"
 import {
   createInsertSchema,
@@ -24,7 +24,7 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core"
-import { type Effect, Schema } from "effect"
+import { Schema } from "effect"
 
 import {
   ISSUE_PRIORITY_VALUES,
@@ -33,7 +33,6 @@ import {
   ISSUE_TREND_VALUES,
   ISSUE_VIEW_STATUS_VALUES,
   ISSUE_VIEW_VALUES,
-  type Issue,
   IssuePrioritySchema,
   IssueRangeSchema,
   IssueSchema,
@@ -44,7 +43,6 @@ import {
   SavedIssueViewSchema,
   StatusActivitySchema,
 } from "./model.ts"
-import type { IssueError } from "./service.ts"
 
 export const issues = snakeCase.table(
   "issues",
@@ -265,16 +263,8 @@ export const encodeSavedIssueViewUpdate = Schema.encodeEffect(
   createUpdateSchema(savedIssueViews, viewRefinements),
 )
 
-export const decodeIssue = (row: unknown): Effect.Effect<Issue, IssueError> =>
-  Schema.decodeUnknownEffect(IssueSchema)(row).pipe(atDecode)
-
-export const decodeSavedIssueView = (row: unknown) =>
-  Schema.decodeUnknownEffect(SavedIssueViewSchema)(row).pipe(atDecode)
-
-export const decodeStatusActivity = (row: unknown) =>
-  Schema.decodeUnknownEffect(StatusActivitySchema)(row).pipe(atDecode)
-
-const groupHashColumns = createSelectSchema(groupHashes)
-
-export const decodeGroupHash = (row: unknown) =>
-  Schema.decodeUnknownEffect(groupHashColumns)(row).pipe(atDecode)
+export const decodeIssue = decodeRow(IssueSchema)
+export const decodeSavedIssueView = decodeRow(SavedIssueViewSchema)
+export const decodeSavedIssueViews = decodeRows(SavedIssueViewSchema)
+export const decodeStatusActivities = decodeRows(StatusActivitySchema)
+export const decodeGroupHash = decodeRow(createSelectSchema(groupHashes))

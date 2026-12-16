@@ -18,14 +18,24 @@ type ErrorTemplate = readonly [
 ]
 
 const KIND = {
-  web: ["src/", "lib/run.ts", "/checkout", ["GET /products", "POST /checkout"]],
-  api: ["app/", "lib/run.py", "/v1/orders", ["GET /api/orders", "POST /api/payments/charge"]],
-  worker: [
-    "internal/",
-    "lib/run.go",
-    "/internal/ledger",
-    ["job.processInvoice", "job.exportReports"],
-  ],
+  web: {
+    prefix: "src/",
+    runner: "lib/run.ts",
+    transaction: "/checkout",
+    routes: ["GET /products", "POST /checkout"],
+  },
+  api: {
+    prefix: "app/",
+    runner: "lib/run.py",
+    transaction: "/v1/orders",
+    routes: ["GET /api/orders", "POST /api/payments/charge"],
+  },
+  worker: {
+    prefix: "internal/",
+    runner: "lib/run.go",
+    transaction: "/internal/ledger",
+    routes: ["job.processInvoice", "job.exportReports"],
+  },
 } as const
 
 const TEMPLATES: Record<DemoProject["kind"], readonly ErrorTemplate[]> = {
@@ -199,7 +209,7 @@ const makeErrorEvent = (
   variant: number,
 ): typeof EventSchema.Encoded => {
   const n = userIndex + 1
-  const [prefix, runner] = KIND[project.kind]
+  const { prefix, runner } = KIND[project.kind]
   return {
     ...baseEvent("error", project, timestamp),
     level: level ?? "error",
@@ -262,7 +272,7 @@ const withPayloadExtras = (raw: RawEvent, kind: DemoProject["kind"]): RawEvent =
       retries: faker.number.int({ min: 0, max: 5 }),
     },
     tags,
-    transaction: KIND[kind][2],
+    transaction: KIND[kind].transaction,
     request: { url: `https://shop.example.com/${kind}` },
     sdk: { name: "sentry.javascript.node", version: "9.4.0" },
     contexts: {
@@ -336,7 +346,7 @@ export const seedProjectEvents = Effect.fn("demo.seedProjectEvents")(function* (
       plans.push({ issueId: issueId.value, index })
   }
 
-  for (const route of KIND[project.kind][3]) {
+  for (const route of KIND[project.kind].routes) {
     const timestamp = now - faker.number.int({ min: 60, max: 7200 })
     const encoded: typeof EventSchema.Encoded = {
       ...baseEvent("transaction", project, timestamp),

@@ -1,25 +1,30 @@
 import type { EventId, EventTypeSchema, LevelSchema, Location } from "@watchpost/events/interfaces"
-import { type CorruptError, type NotFoundError, type UnavailableError } from "@watchpost/failure"
+import type { CorruptError, NotFoundError, UnavailableError } from "@watchpost/failure"
 import type { Db } from "@watchpost/postgres"
-import { type ProjectId } from "@watchpost/projects"
-import { type Cursor, type Page } from "@watchpost/wire"
+import type { ProjectId } from "@watchpost/projects"
+import type { Cursor, Page } from "@watchpost/wire"
 import { Context, type Effect, type Option } from "effect"
 
-import {
-  type Issue,
-  type IssueId,
-  type IssuePriority,
-  type IssueSort,
-  type IssueStatus,
-  type IssueTagSort,
-  type IssueTrendRange,
-  type IssueTags,
-  type SavedIssueView,
-  type SavedIssueViewInput,
-  type StatusActivity,
+import type {
+  Issue,
+  IssueId,
+  IssuePriority,
+  IssueSort,
+  IssueStatus,
+  IssueTagSort,
+  IssueTags,
+  IssueTrendRange,
+  SavedIssueView,
+  SavedIssueViewInput,
+  StatusActivity,
 } from "./model.ts"
 
 export type IssueError = CorruptError | NotFoundError | UnavailableError
+
+export type TimeWindowOptions = {
+  readonly start: Option.Option<number>
+  readonly end: Option.Option<number>
+}
 
 export type RecordInput = {
   readonly projectId: ProjectId
@@ -46,10 +51,8 @@ export type IssueReleaseInput = {
   readonly timestamp: number
 }
 
-export type IssueTagsOptions = {
+export type IssueTagsOptions = TimeWindowOptions & {
   readonly environment: Option.Option<string>
-  readonly start: Option.Option<number>
-  readonly end: Option.Option<number>
   readonly key: Option.Option<string>
   readonly search: Option.Option<string>
   readonly sort: IssueTagSort
@@ -57,15 +60,13 @@ export type IssueTagsOptions = {
   readonly offset: number
 }
 
-export type IssueDetailOptions = {
+export type IssueDetailOptions = TimeWindowOptions & {
   readonly environment: Option.Option<string>
   readonly release: Option.Option<string>
   readonly trend: Option.Option<IssueTrendRange>
-  readonly start: Option.Option<number>
-  readonly end: Option.Option<number>
 }
 
-export type ListOptions = {
+export type ListOptions = TimeWindowOptions & {
   readonly status: Option.Option<IssueStatus>
   readonly releaseId: Option.Option<string>
   readonly search: Option.Option<string>
@@ -73,8 +74,6 @@ export type ListOptions = {
   readonly environments: Option.Option<readonly string[]>
   readonly sort: Option.Option<IssueSort>
   readonly trend: Option.Option<IssueTrendRange>
-  readonly start: Option.Option<number>
-  readonly end: Option.Option<number>
   readonly limit: number
   readonly cursor: Option.Option<Cursor>
 }
@@ -105,12 +104,7 @@ export class IssueStore extends Context.Service<
       search: Option.Option<string>,
       limit: number,
     ) => Effect.Effect<
-      {
-        readonly values: readonly {
-          readonly value: string
-          readonly count: number
-        }[]
-      },
+      { readonly values: readonly { readonly value: string; readonly count: number }[] },
       IssueError,
       Db
     >

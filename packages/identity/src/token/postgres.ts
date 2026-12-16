@@ -4,6 +4,8 @@ import {
   Db,
   atDatabase,
   atDecode,
+  decodeRow,
+  decodeRows,
   epochMillis,
   epochOf,
   epochOfNullable,
@@ -34,20 +36,24 @@ import { authTokenProjects, authTokens, encodeAuthTokenInsert } from "./tables.t
 const unauthorized = () => new UnauthenticatedError()
 const invalid = (reason: string) => new InvalidError({ reason })
 
-const tokenRow = Schema.Struct({
-  id: Schema.String.check(Schema.isUUID()),
-  userId: Schema.OptionFromNullOr(Schema.String),
-  organizationId: Schema.OptionFromNullOr(Schema.String.check(Schema.isUUID())),
-  scopes: Schema.Array(AuthScopeSchema),
-  projectIds: Schema.Array(Schema.String),
-  expiresAt: Schema.OptionFromNullOr(epochMillis),
-  enabled: Schema.Boolean,
-})
+const decodeTokenRow = decodeRow(
+  Schema.Struct({
+    id: Schema.String.check(Schema.isUUID()),
+    userId: Schema.OptionFromNullOr(Schema.String),
+    organizationId: Schema.OptionFromNullOr(Schema.String.check(Schema.isUUID())),
+    scopes: Schema.Array(AuthScopeSchema),
+    projectIds: Schema.Array(Schema.String),
+    expiresAt: Schema.OptionFromNullOr(epochMillis),
+    enabled: Schema.Boolean,
+  }),
+)
+const decodeTokenAccess = decodeRow(TokenAccessSchema)
+const decodeUserTokens = decodeRows(UserTokenSchema)
+const decodeIssuedToken = decodeRow(IssuedUserTokenSchema)
 
-const decodeTokenRow = Schema.decodeEffect(tokenRow)
-const decodeTokenAccess = Schema.decodeEffect(TokenAccessSchema)
-const decodeUserTokens = Schema.decodeEffect(Schema.Array(UserTokenSchema))
-const decodeIssuedToken = Schema.decodeEffect(IssuedUserTokenSchema)
+const projectIdsSql = sql<
+  string[]
+>`coalesce(array_agg(${authTokenProjects.projectId} order by ${authTokenProjects.projectId}) filter (where ${authTokenProjects.projectId} is not null), '{}')`
 
 export type IssueAuthTokenInput = {
   readonly userId: string | null
@@ -59,18 +65,13 @@ export type IssueAuthTokenInput = {
   readonly requireEnabledProjects: boolean
 }
 
-export const issueAuthToken = Effect.fn("identity.issueAuthToken")(function* (
+const issueWith = Effect.fn("identity.issueAuthToken")(function* (
+  database: Database["Service"],
+  digest: Digest.Digest["Service"],
+  random: SecureRandom.SecureRandom["Service"],
   input: IssueAuthTokenInput,
-): Effect.fn.Return<
-  IssuedUserToken,
-  UserTokenError,
-  Database | Digest.Digest | SecureRandom.SecureRandom
-> {
+): Effect.fn.Return<IssuedUserToken, UserTokenError> {
   if (input.scopes.length === 0) return yield* invalid("至少需要一个 scope")
-  const database = yield* Database
-  const digest = yield* Digest.Digest
-  const random = yield* SecureRandom.SecureRandom
-
   const projectIds = [...new Set(input.projectIds)].toSorted()
   const token = `${yield* random.uuidV4()}${yield* random.uuidV4()}`.replaceAll("-", "")
   const tokenHash = yield* digest.digestHex(Digest.sha256, new TextEncoder().encode(token))
@@ -103,8 +104,8 @@ export const issueAuthToken = Effect.fn("identity.issueAuthToken")(function* (
             .select({ organizationId: organizationMembers.organizationId })
             .from(organizationMembers)
             .where(eq(organizationMembers.userId, input.userId))
-          const organizationIds = new Set(memberships.map((m) => m.organizationId))
-          if (rows.some((project) => !organizationIds.has(project.organizationId))) {
+          const orgIds = new Set(memberships.map((membership) => membership.organizationId))
+          if (rows.some((project) => !orgIds.has(project.organizationId))) {
             return yield* invalid("项目不属于用户所在组织")
           }
         }
@@ -117,7 +118,7 @@ export const issueAuthToken = Effect.fn("identity.issueAuthToken")(function* (
         scopes: [...input.scopes],
         expiresAt,
       }).pipe(atDecode)
-      const inserted = yield* tx
+      const [created] = yield* tx
         .insert(authTokens)
         .values(values)
         .returning({
@@ -127,7 +128,6 @@ export const issueAuthToken = Effect.fn("identity.issueAuthToken")(function* (
           expiresAt: epochOfNullable(authTokens.expiresAt),
           createdAt: epochOf(authTokens.createdAt),
         })
-      const created = inserted[0]
       if (created === undefined) return yield* invalid("创建 token 失败")
       if (projectIds.length > 0) {
         yield* tx
@@ -138,7 +138,22 @@ export const issueAuthToken = Effect.fn("identity.issueAuthToken")(function* (
     }),
   )
 
-  return yield* decodeIssuedToken({ ...row, projectIds, token }).pipe(atDecode)
+  return yield* decodeIssuedToken({ ...row, projectIds, token })
+})
+
+export const issueAuthToken = Effect.fn("identity.issueAuthToken")(function* (
+  input: IssueAuthTokenInput,
+): Effect.fn.Return<
+  IssuedUserToken,
+  UserTokenError,
+  Database | Digest.Digest | SecureRandom.SecureRandom
+> {
+  return yield* issueWith(
+    yield* Database,
+    yield* Digest.Digest,
+    yield* SecureRandom.SecureRandom,
+    input,
+  )
 })
 
 export const tokenStoreLayer = Layer.effect(
@@ -151,15 +166,13 @@ export const tokenStoreLayer = Layer.effect(
       authorize: Effect.fn("TokenStore.authorize")(function* (token) {
         if (token === "") return yield* unauthorized()
         const hash = yield* digest.digestHex(Digest.sha256, new TextEncoder().encode(token))
-        const rows = yield* db
+        const [candidate] = yield* db
           .select({
             id: authTokens.id,
             userId: authTokens.userId,
             organizationId: authTokens.organizationId,
             scopes: authTokens.scopes,
-            projectIds: sql<
-              string[]
-            >`coalesce(array_agg(${authTokenProjects.projectId}) filter (where ${authTokenProjects.projectId} is not null), '{}')`,
+            projectIds: projectIdsSql,
             expiresAt: authTokens.expiresAt,
             enabled: authTokens.enabled,
           })
@@ -169,9 +182,8 @@ export const tokenStoreLayer = Layer.effect(
           .groupBy(authTokens.id)
           .limit(1)
           .pipe(atDatabase)
-        const candidate = rows[0]
         if (candidate === undefined) return yield* unauthorized()
-        const row = yield* decodeTokenRow(candidate).pipe(atDecode)
+        const row = yield* decodeTokenRow(candidate)
         const now = yield* Clock.currentTimeMillis
         if (!row.enabled || Option.exists(row.expiresAt, (expiresAt) => expiresAt <= now)) {
           return yield* unauthorized()
@@ -186,7 +198,7 @@ export const tokenStoreLayer = Layer.effect(
           subject,
           scopes: row.scopes,
           projectIds: row.projectIds,
-        }).pipe(atDecode)
+        })
       }),
     })
   }),
@@ -202,14 +214,12 @@ export const userTokenStoreLayer = Layer.effect(
 
     return UserTokenStore.of({
       list: Effect.fn("UserTokenStore.list")(function* (userId) {
-        const rows = yield* db
+        return yield* db
           .select({
             tokenId: authTokens.id,
             name: authTokens.name,
             scopes: authTokens.scopes,
-            projectIds: sql<
-              string[]
-            >`coalesce(array_agg(${authTokenProjects.projectId} order by ${authTokenProjects.projectId}) filter (where ${authTokenProjects.projectId} is not null), '{}')`,
+            projectIds: projectIdsSql,
             expiresAt: epochOfNullable(authTokens.expiresAt),
             createdAt: epochOf(authTokens.createdAt),
           })
@@ -218,11 +228,10 @@ export const userTokenStoreLayer = Layer.effect(
           .where(and(eq(authTokens.userId, userId), isNull(authTokens.organizationId)))
           .groupBy(authTokens.id)
           .orderBy(desc(authTokens.createdAt))
-          .pipe(atDatabase)
-        return yield* decodeUserTokens(rows).pipe(atDecode)
+          .pipe(atDatabase, Effect.flatMap(decodeUserTokens))
       }),
       create: Effect.fn("UserTokenStore.create")(function* (input: CreateUserTokenInput) {
-        return yield* issueAuthToken({
+        return yield* issueWith(database, digest, random, {
           userId: input.userId,
           organizationId: null,
           name: Option.getOrElse(input.name, () => ""),
@@ -230,11 +239,7 @@ export const userTokenStoreLayer = Layer.effect(
           projectIds: input.projectIds,
           expiresInDays: input.expiresInDays,
           requireEnabledProjects: true,
-        }).pipe(
-          Effect.provideService(Database, database),
-          Effect.provideService(Digest.Digest, digest),
-          Effect.provideService(SecureRandom.SecureRandom, random),
-        )
+        })
       }),
       revoke: Effect.fn("UserTokenStore.revoke")(function* (userId, tokenId) {
         const rows = yield* db

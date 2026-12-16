@@ -13,7 +13,17 @@ import { EventManager, type SaveResult } from "./event_manager.ts"
 import { queueConsumer } from "./polling.ts"
 
 const DEFECT_FAILURE: Failure = new DefectError()
-const RETRYABLE: ReadonlySet<FailureCode> = new Set(["Unavailable", "TimeoutError"])
+const RETRYABLE: Record<FailureCode, boolean> = {
+  Unauthenticated: false,
+  Denied: false,
+  Invalid: false,
+  TooLarge: false,
+  NotFound: false,
+  Corrupt: false,
+  Unavailable: true,
+  TimeoutError: true,
+  Defect: false,
+}
 const LEASE_TIMEOUT_RATIO = 0.8
 
 const decodeFailure = Schema.decodeUnknownOption(FailureSchema)
@@ -79,7 +89,7 @@ export const consumer = (options: {
                 Effect.as<DeliveryExecution<SaveResult, Failure>>({
                   kind: "failed",
                   failure,
-                  retryable: RETRYABLE.has(failure.code),
+                  retryable: RETRYABLE[failure.code],
                 }),
               )
             }),

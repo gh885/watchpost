@@ -1,5 +1,14 @@
 import { UnavailableError } from "@watchpost/failure"
-import { Db, atDatabase, atDecode, epochOf, toDate } from "@watchpost/postgres"
+import {
+  Db,
+  atDatabase,
+  atDecode,
+  decodeFirst,
+  decodeRow,
+  decodeRows,
+  epochOf,
+  toDate,
+} from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects"
 import { and, count, desc, eq, sql } from "drizzle-orm"
 import { Effect, Layer, Option, Schema } from "effect"
@@ -26,12 +35,16 @@ const ruleSelection = {
   created_at: epochOf(alertRules.createdAt),
 }
 
-const decodeRule = Schema.decodeUnknownEffect(AlertRuleSchema)
-const decodeRules = Schema.decodeUnknownEffect(Schema.Array(AlertRuleSchema))
-const decodeHits = Schema.decodeUnknownEffect(Schema.Array(AlertHitSchema))
+const decodeRule = decodeRow(AlertRuleSchema)
+const decodeRuleFirst = decodeFirst(AlertRuleSchema)
+const decodeRules = decodeRows(AlertRuleSchema)
+const decodeHits = decodeRows(AlertHitSchema)
 const decodeRuleId = Schema.decodeUnknownOption(AlertRuleIdSchema)
 const encodeCondition = Schema.encodeEffect(AlertConditionSchema)
 const encodeActions = Schema.encodeEffect(Schema.Array(AlertActionSchema))
+
+const ruleTarget = (projectId: ProjectId, ruleId: AlertRuleId) =>
+  and(eq(alertRules.projectId, projectId), eq(alertRules.id, ruleId))
 
 const encodeRuleFields = Effect.fnUntraced(function* (input: UpdateRuleInput) {
   return {
@@ -45,7 +58,7 @@ const encodeRuleFields = Effect.fnUntraced(function* (input: UpdateRuleInput) {
 
 const listRules = (name: string, onlyEnabled: boolean) =>
   Effect.fn(name)(function* (projectId: ProjectId) {
-    const rows = yield* (yield* Db)
+    return yield* (yield* Db)
       .select(ruleSelection)
       .from(alertRules)
       .where(
@@ -55,8 +68,7 @@ const listRules = (name: string, onlyEnabled: boolean) =>
         ),
       )
       .orderBy(desc(alertRules.createdAt), desc(alertRules.id))
-      .pipe(atDatabase)
-    return yield* decodeRules(rows).pipe(atDecode)
+      .pipe(atDatabase, Effect.flatMap(decodeRules))
   })
 
 export const alertStoreLayer = Layer.succeed(
@@ -71,21 +83,20 @@ export const alertStoreLayer = Layer.succeed(
         .returning(ruleSelection)
         .pipe(atDatabase)
       if (row === undefined) return yield* new UnavailableError({ reason: "规则写入没有返回行" })
-      return yield* decodeRule(row).pipe(atDecode)
+      return yield* decodeRule(row)
     }),
     updateRule: Effect.fn("AlertStore.updateRule")(function* (projectId, ruleId, input) {
-      const [row] = yield* (yield* Db)
+      return yield* (yield* Db)
         .update(alertRules)
         .set(yield* encodeRuleFields(input))
-        .where(and(eq(alertRules.projectId, projectId), eq(alertRules.id, ruleId)))
+        .where(ruleTarget(projectId, ruleId))
         .returning(ruleSelection)
-        .pipe(atDatabase)
-      return row === undefined ? Option.none() : Option.some(yield* decodeRule(row).pipe(atDecode))
+        .pipe(atDatabase, Effect.flatMap(decodeRuleFirst))
     }),
     deleteRule: Effect.fn("AlertStore.deleteRule")(function* (projectId, ruleId) {
       const result = yield* (yield* Db)
         .delete(alertRules)
-        .where(and(eq(alertRules.projectId, projectId), eq(alertRules.id, ruleId)))
+        .where(ruleTarget(projectId, ruleId))
         .pipe(atDatabase)
       return (result.rowCount ?? 0) > 0
     }),
@@ -106,13 +117,14 @@ export const alertStoreLayer = Layer.succeed(
       const result = new Map<AlertRuleId, RuleStats>()
       for (const row of rows) {
         const ruleId = decodeRuleId(row.ruleId)
-        if (Option.isSome(ruleId))
+        if (Option.isSome(ruleId)) {
           result.set(ruleId.value, { hits: row.hits, lastFiredAt: Option.some(row.lastFiredAt) })
+        }
       }
       return result
     }),
     recentHits: Effect.fn("AlertStore.recentHits")(function* (projectId, limit) {
-      const rows = yield* (yield* Db)
+      return yield* (yield* Db)
         .select({
           id: alertHits.id,
           ruleId: alertHits.ruleId,
@@ -128,8 +140,7 @@ export const alertStoreLayer = Layer.succeed(
         .where(eq(alertHits.projectId, projectId))
         .orderBy(desc(alertHits.firedAt), desc(alertHits.id))
         .limit(limit)
-        .pipe(atDatabase)
-      return yield* decodeHits(rows).pipe(atDecode)
+        .pipe(atDatabase, Effect.flatMap(decodeHits))
     }),
     lastFiredAt: Effect.fn("AlertStore.lastFiredAt")(function* (ruleId, issueId) {
       const [row] = yield* (yield* Db)
@@ -138,7 +149,7 @@ export const alertStoreLayer = Layer.succeed(
         .where(and(eq(alertRuleStates.ruleId, ruleId), eq(alertRuleStates.issueId, issueId)))
         .limit(1)
         .pipe(atDatabase)
-      return row === undefined ? Option.none<number>() : Option.some(row.lastFiredAt)
+      return Option.map(Option.fromUndefinedOr(row), (r) => r.lastFiredAt)
     }),
     record: Effect.fn("AlertStore.record")(function* (input) {
       const db = yield* Db

@@ -8,15 +8,25 @@ import { Authorization, STANDARD_ERRORS } from "../authorization.ts"
 import { timeRangeFields } from "../schema/filters.ts"
 import { ProjectParamsSchema } from "../schema/params.ts"
 
-const opt = Schema.optionalKey
-const maybe = Schema.OptionFromNullOr
-
 const UsageGroupSchema = Schema.Struct({
-  outcome: maybe(OutcomeSchema),
-  reason: maybe(Schema.String),
-  projectId: maybe(ProjectIdSchema),
+  outcome: Schema.OptionFromNullOr(OutcomeSchema),
+  reason: Schema.OptionFromNullOr(Schema.String),
+  projectId: Schema.OptionFromNullOr(ProjectIdSchema),
   series: Schema.Array(Schema.Int),
   totals: Schema.Int,
+})
+
+export const ProjectUsageResponseSchema = Schema.Struct({
+  buckets: Schema.Array(UsageBucketSchema),
+  quota: Schema.OptionFromNullOr(Schema.Int),
+})
+
+export const OrganizationUsageResponseSchema = Schema.Struct({
+  start: Schema.Finite,
+  end: Schema.Finite,
+  intervalSeconds: Schema.Int,
+  intervals: Schema.Array(Schema.Finite),
+  groups: Schema.Array(UsageGroupSchema),
 })
 
 export const usageGroup = HttpApiGroup.make("usage")
@@ -24,10 +34,7 @@ export const usageGroup = HttpApiGroup.make("usage")
     HttpApiEndpoint.get("getUsage", "/api/:projectId/usage", {
       params: ProjectParamsSchema,
       query: Schema.Struct(timeRangeFields),
-      success: Schema.Struct({
-        buckets: Schema.Array(UsageBucketSchema),
-        quota: maybe(Schema.Int),
-      }),
+      success: ProjectUsageResponseSchema,
     }),
   )
   .middleware(Authorization)
@@ -36,17 +43,13 @@ export const usageGroup = HttpApiGroup.make("usage")
       params: Schema.Struct({ organizationId: OrganizationIdSchema }),
       query: Schema.Struct({
         ...timeRangeFields,
-        intervalSeconds: opt(Schema.Int.check(Schema.isBetween({ minimum: 60, maximum: 86_400 }))),
-        groupBy: opt(Schema.Array(UsageGroupBySchema)),
-        projectIds: opt(Schema.Array(ProjectIdSchema)),
+        intervalSeconds: Schema.optionalKey(
+          Schema.Int.check(Schema.isBetween({ minimum: 60, maximum: 86_400 })),
+        ),
+        groupBy: Schema.optionalKey(Schema.Array(UsageGroupBySchema)),
+        projectIds: Schema.optionalKey(Schema.Array(ProjectIdSchema)),
       }),
-      success: Schema.Struct({
-        start: Schema.Finite,
-        end: Schema.Finite,
-        intervalSeconds: Schema.Int,
-        intervals: Schema.Array(Schema.Finite),
-        groups: Schema.Array(UsageGroupSchema),
-      }),
+      success: OrganizationUsageResponseSchema,
       error: STANDARD_ERRORS,
     }),
   )

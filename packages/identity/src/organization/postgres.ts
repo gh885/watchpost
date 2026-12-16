@@ -1,4 +1,4 @@
-import { Db, type Queryable, atDatabase, atDecode } from "@watchpost/postgres"
+import { Db, type Queryable, atDatabase, decodeFirst, decodeRows } from "@watchpost/postgres"
 import {
   type OrganizationId,
   OrganizationIdSchema,
@@ -12,19 +12,21 @@ import { OrgRoleSchema, OrganizationRefSchema } from "../index.ts"
 import { type MembershipError, MembershipStore, OrganizationStore } from "../service.ts"
 import { organizationMembers, organizations, teamMembers, teams } from "./tables.ts"
 
-const decodeRef = Schema.decodeEffect(OrganizationRefSchema)
-const decodeRole = Schema.decodeUnknownEffect(OrgRoleSchema)
-const decodeTeamIds = Schema.decodeEffect(Schema.Array(TeamIdSchema))
+const decodeRefFirst = decodeFirst(OrganizationRefSchema)
+const decodeRoleFirst = decodeFirst(Schema.Struct({ role: OrgRoleSchema }))
+const decodeTeamIds = decodeRows(TeamIdSchema)
+
+const toTeamSet = (rows: readonly { readonly teamId: string }[]) =>
+  decodeTeamIds(rows.map((row) => row.teamId)).pipe(
+    Effect.map((ids): ReadonlySet<TeamId> => new Set(ids)),
+  )
 
 const queryOrganizationTeams = (db: Queryable, organizationId: OrganizationId) =>
-  Effect.gen(function* () {
-    const rows = yield* db
-      .select({ teamId: teams.id })
-      .from(teams)
-      .where(eq(teams.organizationId, organizationId))
-      .pipe(atDatabase)
-    return new Set(yield* decodeTeamIds(rows.map((row) => row.teamId)).pipe(atDecode))
-  })
+  db
+    .select({ teamId: teams.id })
+    .from(teams)
+    .where(eq(teams.organizationId, organizationId))
+    .pipe(atDatabase, Effect.flatMap(toTeamSet))
 
 export const organizationTeamIds = Effect.fn("identity.organizationTeamIds")(function* (
   organizationId: OrganizationId,
@@ -34,12 +36,11 @@ export const organizationTeamIds = Effect.fn("identity.organizationTeamIds")(fun
 
 export const organizationStoreLayer = Layer.effect(
   OrganizationStore,
-  Effect.gen(function* () {
-    const db = yield* Db
-    return OrganizationStore.of({
+  Effect.map(Db, (db) =>
+    OrganizationStore.of({
       resolve: Effect.fn("OrganizationStore.resolve")(function* (reference) {
         const asId = Schema.decodeOption(OrganizationIdSchema)(reference)
-        const rows = yield* db
+        return yield* db
           .select({
             organizationId: organizations.id,
             slug: organizations.slug,
@@ -52,22 +53,18 @@ export const organizationStoreLayer = Layer.effect(
               : eq(organizations.slug, reference),
           )
           .limit(1)
-          .pipe(atDatabase)
-        const row = rows[0]
-        if (row === undefined) return Option.none()
-        return Option.some(yield* decodeRef(row).pipe(atDecode))
+          .pipe(atDatabase, Effect.flatMap(decodeRefFirst))
       }),
-    })
-  }),
+    }),
+  ),
 )
 
 export const membershipStoreLayer = Layer.effect(
   MembershipStore,
-  Effect.gen(function* () {
-    const db = yield* Db
-    return MembershipStore.of({
+  Effect.map(Db, (db) =>
+    MembershipStore.of({
       role: Effect.fn("MembershipStore.role")(function* (organizationId, userId) {
-        const rows = yield* db
+        return yield* db
           .select({ role: organizationMembers.role })
           .from(organizationMembers)
           .where(
@@ -77,23 +74,19 @@ export const membershipStoreLayer = Layer.effect(
             ),
           )
           .limit(1)
-          .pipe(atDatabase)
-        const row = rows[0]
-        if (row === undefined) return Option.none()
-        return Option.some(yield* decodeRole(row.role).pipe(atDecode))
+          .pipe(atDatabase, Effect.flatMap(decodeRoleFirst), Effect.map(Option.map((r) => r.role)))
       }),
       teams: Effect.fn("MembershipStore.teams")(function* (userId, teamIds) {
         if (teamIds.length === 0) return new Set<TeamId>()
-        const rows = yield* db
+        return yield* db
           .select({ teamId: teamMembers.teamId })
           .from(teamMembers)
           .where(and(eq(teamMembers.userId, userId), inArray(teamMembers.teamId, [...teamIds])))
-          .pipe(atDatabase)
-        return new Set(yield* decodeTeamIds(rows.map((row) => row.teamId)).pipe(atDecode))
+          .pipe(atDatabase, Effect.flatMap(toTeamSet))
       }),
       organizationTeams: Effect.fn("MembershipStore.organizationTeams")(function* (organizationId) {
         return yield* queryOrganizationTeams(db, organizationId)
       }),
-    })
-  }),
+    }),
+  ),
 )

@@ -10,12 +10,11 @@ import { actionLogConsumer } from "./polling.ts"
 const fired = Metric.frequency("alert.fired")
 
 const toOccurrence = ({ action }: RecordedAction): Option.Option<Occurrence> =>
-  action.type === "status_changed" ||
-  action.type === "priority_changed" ||
-  action.type === "assignee_changed" ||
-  action.type === "issue_deleted"
-    ? Option.none()
-    : Option.some({ type: action.type, issueId: action.issueId, eventId: action.eventId })
+  action.type === "event_counted" ||
+  action.type === "issue_created" ||
+  action.type === "issue_regressed"
+    ? Option.some({ type: action.type, issueId: action.issueId, eventId: action.eventId })
+    : Option.none()
 
 const decide = Effect.fn("alerts.decide")(function* (
   rule: AlertRule,

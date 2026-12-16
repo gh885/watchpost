@@ -1,10 +1,13 @@
 import { eventColumns } from "@watchpost/events"
-import type { EventId, RawEvent } from "@watchpost/events/interfaces"
+import type { EventId } from "@watchpost/events/interfaces"
 import { NotFoundError } from "@watchpost/failure"
 import {
   Db,
   atDatabase,
   atDecode,
+  decodeFirst,
+  decodeRow,
+  decodeRows,
   deleteInBatches,
   epochOf,
   slicePage,
@@ -13,17 +16,17 @@ import {
   type Queryable,
 } from "@watchpost/postgres"
 import { and, asc, desc, eq, gte, lt, sql } from "drizzle-orm"
-import { Effect, Layer, Option, Schema } from "effect"
+import { Effect, Layer, Option } from "effect"
 
 import { getNode, putNode } from "../nodes/postgres.ts"
 import { eventNodes } from "../nodes/tables.ts"
-import { DuplicateEvent, EventStore, type IssueEventOptions, type StoreError } from "../service.ts"
+import { DuplicateEvent, EventStore, type IssueEventOptions } from "../service.ts"
 import { EventSummarySchema, StoredEventSchema, type StoredEvent } from "./model.ts"
 import { encodeEventInsert, eventEdgeColumns, events } from "./tables.ts"
 
-const decodeEventEdge = Schema.decodeUnknownEffect(eventEdgeColumns)
-const decodeEventSummaries = Schema.decodeUnknownEffect(Schema.Array(EventSummarySchema))
-const decodeStoredEvent = Schema.decodeUnknownEffect(StoredEventSchema)
+const decodeEventEdgeFirst = decodeFirst(eventEdgeColumns)
+const decodeEventSummaries = decodeRows(EventSummarySchema)
+const decodeStoredEvent = decodeRow(StoredEventSchema)
 
 const eventConditions = (filters: Omit<IssueEventOptions, "eventId">) => [
   whenSome(filters.environment, (environment) => eq(events.environment, environment)),
@@ -39,7 +42,7 @@ const storedEventHeader = {
   grouping: events.grouping,
 }
 
-const loadStoredEvent = (
+const loadStoredEvent = Effect.fnUntraced(function* (
   db: Queryable,
   projectId: string,
   row: {
@@ -49,14 +52,11 @@ const loadStoredEvent = (
     readonly grouping: StoredEvent["grouping"]
   },
   eventId: EventId,
-): Effect.Effect<StoredEvent, StoreError> =>
-  Effect.flatMap(getNode(db, projectId, eventId), (raw): Effect.Effect<StoredEvent, StoreError> =>
-    Option.match(raw, {
-      onNone: () => Effect.fail(new NotFoundError()),
-      onSome: (node: RawEvent) =>
-        decodeStoredEvent({ ...row, event: node, raw: node }).pipe(atDecode),
-    }),
-  )
+) {
+  const node = yield* getNode(db, projectId, eventId)
+  if (Option.isNone(node)) return yield* new NotFoundError()
+  return yield* decodeStoredEvent({ ...row, event: node.value, raw: node.value })
+})
 
 export const eventStoreLayer = Layer.succeed(
   EventStore,
@@ -100,7 +100,7 @@ export const eventStoreLayer = Layer.succeed(
         raw: event.raw,
         receivedAt: toDate(metadata.receivedAt),
       })
-      return yield* Effect.void
+      return undefined
     }),
     list: Effect.fn("EventStore.list")(function* (projectId, options) {
       const rows = yield* (yield* Db)
@@ -144,10 +144,7 @@ export const eventStoreLayer = Layer.succeed(
         timestamp: last.received_at * 1000,
         id: last.id,
       }))
-      return {
-        items: yield* decodeEventSummaries(page.items).pipe(atDecode),
-        nextCursor: page.nextCursor,
-      }
+      return { items: yield* decodeEventSummaries(page.items), nextCursor: page.nextCursor }
     }),
     selectIssueEvent: Effect.fn("EventStore.selectIssueEvent")(
       function* (projectId, issueId, options) {
@@ -168,14 +165,7 @@ export const eventStoreLayer = Layer.succeed(
             .where(and(scope, boundary))
             .orderBy(order(events.timestamp), order(events.eventId))
             .limit(1)
-            .pipe(
-              atDatabase,
-              Effect.flatMap(([row]) =>
-                row === undefined
-                  ? Effect.succeedNone
-                  : decodeEventEdge(row).pipe(atDecode, Effect.asSome),
-              ),
-            )
+            .pipe(atDatabase, Effect.flatMap(decodeEventEdgeFirst))
         const [first, latest] = yield* Effect.all([edge(asc), edge(desc)], { concurrency: 2 })
         const target = Option.orElse(options.eventId, () =>
           Option.map(latest, (row) => row.eventId),

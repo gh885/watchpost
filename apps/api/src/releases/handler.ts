@@ -1,4 +1,5 @@
 import { api, type ProjectId } from "@watchpost/contract"
+import type { ReleaseId } from "@watchpost/releases"
 import { ReleaseStore } from "@watchpost/releases/service"
 import { Effect, Option, Record } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
@@ -15,10 +16,7 @@ export const releasesHandlers = HttpApiBuilder.group(api, "releases", (handlers)
     const releaseSubResource = <const K extends string, A, E, R>(
       span: string,
       key: K,
-      load: (
-        releaseId: Parameters<typeof store.commitsForRelease>[0],
-        projectId: ProjectId,
-      ) => Effect.Effect<readonly A[], E, R>,
+      load: (releaseId: ReleaseId, projectId: ProjectId) => Effect.Effect<readonly A[], E, R>,
     ) =>
       Effect.fn(span)(function* ({ params }: { readonly params: { readonly version: string } }) {
         const projectId = yield* requireProject("project:read")

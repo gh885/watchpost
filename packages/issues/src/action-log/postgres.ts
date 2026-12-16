@@ -1,34 +1,27 @@
-import { Db, epochOf, atDecode, toDate, atDatabase, type Queryable } from "@watchpost/postgres"
-import { ProjectIdSchema } from "@watchpost/projects"
+import {
+  Db,
+  type Queryable,
+  atDatabase,
+  atDecode,
+  decodeRows,
+  epochOf,
+  toDate,
+  whenSome,
+} from "@watchpost/postgres"
 import { and, asc, count, eq, gte, sql } from "drizzle-orm"
-import { DateTime, Effect, Layer, Option, Schema } from "effect"
+import { DateTime, Effect, Layer, Option, Predicate, Schema } from "effect"
 
 import {
-  ActionSourceSchema,
+  type ActionPosition,
   COMMIT_WINDOW_SECONDS,
   IssueActionSchema,
-  IssueActionTypeSchema,
-  type ActionPosition,
-  type RecordedAction,
+  RecordedActionSchema,
 } from "./model.ts"
 import { ActionLog, type ReadOptions, type RecordActionInput } from "./service.ts"
 import { actionLogCursors, issueActionLog } from "./tables.ts"
 
-const decodeAction = Schema.decodeUnknownEffect(IssueActionSchema)
-
-const actionRowSchema = Schema.Struct({
-  id: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
-  projectId: ProjectIdSchema,
-  type: IssueActionTypeSchema,
-  source: ActionSourceSchema,
-  actorId: Schema.OptionFromNullOr(Schema.String),
-  data: Schema.Record(Schema.String, Schema.Unknown),
-  occurredAt: Schema.Finite,
-})
-
-const decodeActionRow = Schema.decodeUnknownEffect(actionRowSchema)
-
 const encodeAction = Schema.encodeEffect(IssueActionSchema)
+const decodeRecordedActions = decodeRows(RecordedActionSchema)
 
 export const recordAction = Effect.fn("issues.recordAction")(function* (
   db: Queryable,
@@ -48,14 +41,11 @@ export const recordAction = Effect.fn("issues.recordAction")(function* (
     .pipe(atDatabase)
 })
 
-const readActions = Effect.fn("issues.readActions")(function* (
-  db: Queryable,
-  options: ReadOptions,
-) {
+const read = Effect.fn("ActionLog.read")(function* (options: ReadOptions) {
   const settledBefore = toDate(
     DateTime.toEpochMillis(yield* DateTime.now) / 1000 - COMMIT_WINDOW_SECONDS,
   )
-  const rows = yield* db
+  const rows = yield* (yield* Db)
     .select({
       id: issueActionLog.id,
       projectId: issueActionLog.projectId,
@@ -69,43 +59,28 @@ const readActions = Effect.fn("issues.readActions")(function* (
     .where(
       and(
         sql`${issueActionLog.occurredAt} < ${settledBefore}`,
-        Option.match(options.cursor, {
-          onNone: () => undefined,
-          onSome: (position: ActionPosition) => sql`${issueActionLog.id} > ${position.id}`,
-        }),
+        whenSome(options.cursor, (p) => sql`${issueActionLog.id} > ${p.id}`),
       ),
     )
     .orderBy(asc(issueActionLog.id))
     .limit(options.limit)
     .pipe(atDatabase)
-  return yield* Effect.forEach(
-    rows,
-    (row) =>
-      decodeActionRow(row).pipe(
-        atDecode,
-        Effect.flatMap((decoded) =>
-          decodeAction({ ...decoded.data, type: decoded.type }).pipe(
-            atDecode,
-            Effect.map((action): RecordedAction => ({
-              position: { occurredAt: decoded.occurredAt, id: decoded.id },
-              projectId: decoded.projectId,
-              actorId: decoded.actorId,
-              source: decoded.source,
-              action,
-            })),
-          ),
-        ),
-      ),
-    { concurrency: 1 },
+  return yield* decodeRecordedActions(
+    rows.map((row) => ({
+      position: { occurredAt: row.occurredAt, id: row.id },
+      projectId: row.projectId,
+      actorId: row.actorId,
+      source: row.source,
+      action: Predicate.isObject(row.data) ? { ...row.data, type: row.type } : null,
+    })),
   )
 })
 
-const countOccurrences = Effect.fn("issues.countOccurrences")(function* (
-  db: Queryable,
+const countOccurrences = Effect.fn("ActionLog.countOccurrences")(function* (
   issueId: string,
   since: number,
 ) {
-  const rows = yield* db
+  const [row] = yield* (yield* Db)
     .select({ value: count() })
     .from(issueActionLog)
     .where(
@@ -116,31 +91,25 @@ const countOccurrences = Effect.fn("issues.countOccurrences")(function* (
       ),
     )
     .pipe(atDatabase)
-  return rows[0]?.value ?? 0
+  return row?.value ?? 0
 })
 
-const readCursor = Effect.fn("issues.readActionCursor")(function* (db: Queryable, name: string) {
-  const rows = yield* db
+const cursor = Effect.fn("ActionLog.cursor")(function* (name: string) {
+  const [row] = yield* (yield* Db)
     .select({
       occurredAt: epochOf(actionLogCursors.occurredAt),
-      actionId: actionLogCursors.actionId,
+      id: actionLogCursors.actionId,
     })
     .from(actionLogCursors)
     .where(eq(actionLogCursors.name, name))
     .limit(1)
     .pipe(atDatabase)
-  const row = rows[0]
-  if (row === undefined) return Option.none<ActionPosition>()
-  return Option.some({ occurredAt: row.occurredAt, id: row.actionId })
+  return Option.fromUndefinedOr(row)
 })
 
-const advanceCursor = Effect.fn("issues.advanceActionCursor")(function* (
-  db: Queryable,
-  name: string,
-  position: ActionPosition,
-) {
+const advance = Effect.fn("ActionLog.advance")(function* (name: string, position: ActionPosition) {
   const values = { occurredAt: toDate(position.occurredAt), actionId: position.id }
-  yield* db
+  yield* (yield* Db)
     .insert(actionLogCursors)
     .values({ name, ...values })
     .onConflictDoUpdate({
@@ -152,18 +121,5 @@ const advanceCursor = Effect.fn("issues.advanceActionCursor")(function* (
 
 export const actionLogLayer = Layer.succeed(
   ActionLog,
-  ActionLog.of({
-    read: Effect.fn("ActionLog.read")(function* (options) {
-      return yield* readActions(yield* Db, options)
-    }),
-    cursor: Effect.fn("ActionLog.cursor")(function* (name) {
-      return yield* readCursor(yield* Db, name)
-    }),
-    countOccurrences: Effect.fn("ActionLog.countOccurrences")(function* (issueId, since) {
-      return yield* countOccurrences(yield* Db, issueId, since)
-    }),
-    advance: Effect.fn("ActionLog.advance")(function* (name, position) {
-      return yield* advanceCursor(yield* Db, name, position)
-    }),
-  }),
+  ActionLog.of({ read, cursor, countOccurrences, advance }),
 )

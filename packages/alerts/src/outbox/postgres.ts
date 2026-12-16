@@ -6,6 +6,9 @@ import {
   atDecode,
   claimLeaseCandidate,
   completeLease,
+  decodeFirst,
+  decodeRow,
+  decodeRows,
   epochOf,
   epochOfNullable,
   exhaustLease,
@@ -23,38 +26,36 @@ import { NOTIFICATION_PAYLOAD_VERSION, NotificationPayloadSchema } from "./model
 import { DeliveryRecordSchema, NotificationOutbox, type EnqueueInput } from "./service.ts"
 import { notificationOutbox } from "./tables.ts"
 
-const ClaimedSchema = Schema.Struct({
-  id: Schema.String,
-  attempts: Schema.Int,
-  target: AlertActionSchema,
-  payload: NotificationPayloadSchema,
-})
-
-const decodeDelivery = Schema.decodeUnknownEffect(DeliveryRecordSchema)
-const decodeDeliveries = Schema.decodeUnknownEffect(Schema.Array(DeliveryRecordSchema))
-const decodeClaimed = Schema.decodeUnknownEffect(ClaimedSchema)
+const decodeDeliveryFirst = decodeFirst(DeliveryRecordSchema)
+const decodeDeliveries = decodeRows(DeliveryRecordSchema)
+const decodeClaimed = decodeRow(
+  Schema.Struct({
+    id: Schema.String,
+    attempts: Schema.Int,
+    target: AlertActionSchema,
+    payload: NotificationPayloadSchema,
+  }),
+)
 const encodePayload = Schema.encodeEffect(NotificationPayloadSchema)
 const encodeActions = Schema.encodeEffect(Schema.Array(AlertActionSchema))
 
-const deliveryColumns = {
-  id: notificationOutbox.id,
-  ruleId: notificationOutbox.ruleId,
-  ruleName: alertRules.name,
-  hitId: notificationOutbox.hitId,
-  projectId: alertHits.projectId,
-  issueId: alertHits.issueId,
-  target: notificationOutbox.target,
-  state: notificationOutbox.state,
-  attempts: notificationOutbox.attempts,
-  lastError: notificationOutbox.lastError,
-  availableAt: epochOf(notificationOutbox.availableAt),
-  createdAt: epochOf(notificationOutbox.createdAt),
-  deliveredAt: epochOfNullable(notificationOutbox.deliveredAt),
-}
-
 const deliveryBaseQuery = (db: Queryable) =>
   db
-    .select(deliveryColumns)
+    .select({
+      id: notificationOutbox.id,
+      ruleId: notificationOutbox.ruleId,
+      ruleName: alertRules.name,
+      hitId: notificationOutbox.hitId,
+      projectId: alertHits.projectId,
+      issueId: alertHits.issueId,
+      target: notificationOutbox.target,
+      state: notificationOutbox.state,
+      attempts: notificationOutbox.attempts,
+      lastError: notificationOutbox.lastError,
+      availableAt: epochOf(notificationOutbox.availableAt),
+      createdAt: epochOf(notificationOutbox.createdAt),
+      deliveredAt: epochOfNullable(notificationOutbox.deliveredAt),
+    })
     .from(notificationOutbox)
     .innerJoin(alertHits, eq(alertHits.id, notificationOutbox.hitId))
     .innerJoin(alertRules, eq(alertRules.id, notificationOutbox.ruleId))
@@ -109,15 +110,18 @@ export const notificationOutboxLayer = Layer.effect(
               .where(eq(notificationOutbox.id, candidate.value))
               .returning()
               .pipe(atDatabase)
-            if (claimed === undefined)
+            if (claimed === undefined) {
               return yield* new UnavailableError({ reason: "领取没有返回租约" })
-            const decoded = yield* decodeClaimed(claimed).pipe(atDecode)
-            return Option.some({ ...decoded, token: claimed.leaseToken ?? "" })
+            }
+            return Option.some({
+              ...(yield* decodeClaimed(claimed)),
+              token: claimed.leaseToken ?? "",
+            })
           }),
         )
       }),
       deliveries: Effect.fn("NotificationOutbox.deliveries")(function* (projectId, query) {
-        const rows = yield* deliveryBaseQuery(yield* Db)
+        return yield* deliveryBaseQuery(yield* Db)
           .where(
             and(
               eq(alertHits.projectId, projectId),
@@ -126,8 +130,7 @@ export const notificationOutboxLayer = Layer.effect(
           )
           .orderBy(desc(notificationOutbox.createdAt), desc(notificationOutbox.id))
           .limit(query.limit)
-          .pipe(atDatabase)
-        return yield* decodeDeliveries(rows).pipe(atDecode)
+          .pipe(atDatabase, Effect.flatMap(decodeDeliveries))
       }),
       retry: Effect.fn("NotificationOutbox.retry")(function* (projectId, deliveryId) {
         const db = yield* Db
@@ -150,13 +153,10 @@ export const notificationOutboxLayer = Layer.effect(
           )
           .pipe(atDatabase)
         if ((updated.rowCount ?? 0) === 0) return Option.none()
-        const [row] = yield* deliveryBaseQuery(db)
+        return yield* deliveryBaseQuery(db)
           .where(eq(notificationOutbox.id, deliveryId))
           .limit(1)
-          .pipe(atDatabase)
-        return row === undefined
-          ? Option.none()
-          : Option.some(yield* decodeDelivery(row).pipe(atDecode))
+          .pipe(atDatabase, Effect.flatMap(decodeDeliveryFirst))
       }),
       complete: Effect.fn("NotificationOutbox.complete")(function* (delivery) {
         return yield* completeLease(

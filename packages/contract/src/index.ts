@@ -23,6 +23,7 @@ export {
   type DeliveryView,
 } from "./groups/alerts.ts"
 export {
+  ArtifactBundleSchema,
   artifactsGroup,
   type ArtifactBundle,
   type ArtifactBundleDetail,
@@ -43,7 +44,11 @@ export {
   type ReleaseSummary,
 } from "./groups/releases.ts"
 export { tokensGroup } from "./groups/tokens.ts"
-export { usageGroup } from "./groups/usage.ts"
+export {
+  OrganizationUsageResponseSchema,
+  ProjectUsageResponseSchema,
+  usageGroup,
+} from "./groups/usage.ts"
 
 export { PAGE_LIMIT_MAX } from "./schema/pagination.ts"
 

@@ -6,12 +6,10 @@ import { Authorization } from "../authorization.ts"
 import { DeletedSchema, SearchPageQuerySchema, paginated } from "../schema/pagination.ts"
 import { ArtifactBundleParamsSchema, ProjectParamsSchema } from "../schema/params.ts"
 
-const maybe = Schema.OptionFromNullOr
-
-const ArtifactBundleSchema = Schema.Struct({
+export const ArtifactBundleSchema = Schema.Struct({
   bundleId: Schema.String,
-  release: maybe(Schema.String),
-  dist: maybe(Schema.String),
+  release: Schema.OptionFromNullOr(Schema.String),
+  dist: Schema.OptionFromNullOr(Schema.String),
   fileCount: Schema.Int,
   size: Schema.Int,
   hasDebugIds: Schema.Boolean,
@@ -32,7 +30,7 @@ const ArtifactBundleFileSchema = Schema.Struct({
     "source",
     "indexed_ram_bundle",
   ]),
-  debugId: maybe(Schema.String),
+  debugId: Schema.OptionFromNullOr(Schema.String),
   size: Schema.Int,
 })
 

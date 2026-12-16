@@ -27,36 +27,29 @@ function splitChunks(query: string): string[] {
   return chunks
 }
 
-function unquote(value: string): string {
-  if (value.length >= 2 && value.startsWith('"') && value.endsWith('"')) {
-    return value.slice(1, -1).replace(/\\"/g, '"')
-  }
-  return value
-}
+const unquote = (value: string): string =>
+  value.length >= 2 && value.startsWith('"') && value.endsWith('"')
+    ? value.slice(1, -1).replace(/\\"/g, '"')
+    : value
 
-export function tokenizeSearchQuery(query: string): SearchToken[] {
+export function tokenizeSearchQuery(
+  query: string,
+  options?: { readonly negateText?: boolean },
+): SearchToken[] {
+  const negateText = options?.negateText ?? true
   const tokens: SearchToken[] = []
   for (const chunk of splitChunks(query)) {
     const match = FILTER_TOKEN_PATTERN.exec(chunk)
     if (match) {
       const value = unquote(match[3] ?? "")
       if (value !== "") {
-        tokens.push({
-          type: "filter",
-          key: match[2] ?? "",
-          value,
-          negated: match[1] === "-",
-        })
+        tokens.push({ type: "filter", key: match[2] ?? "", value, negated: match[1] === "-" })
       }
       continue
     }
-    if (chunk.startsWith("-") && chunk.length > 1) {
-      const value = unquote(chunk.slice(1))
-      if (value !== "") tokens.push({ type: "text", value, negated: true })
-    } else {
-      const value = unquote(chunk)
-      if (value !== "") tokens.push({ type: "text", value, negated: false })
-    }
+    const negated = negateText && chunk.startsWith("-") && chunk.length > 1
+    const value = unquote(negated ? chunk.slice(1) : chunk)
+    if (value !== "") tokens.push({ type: "text", value, negated })
   }
   return tokens
 }

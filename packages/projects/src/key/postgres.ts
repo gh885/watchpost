@@ -1,5 +1,12 @@
 import { InvalidError } from "@watchpost/failure"
-import { Db, atDatabase, atDecode, epochSeconds } from "@watchpost/postgres"
+import {
+  Db,
+  atDatabase,
+  decodeFirst,
+  decodeRow,
+  decodeRows,
+  epochSeconds,
+} from "@watchpost/postgres"
 import { and, desc, eq } from "drizzle-orm"
 import { Effect, Layer, Option, Schema } from "effect"
 import { SecureRandom } from "effect/crypto"
@@ -19,15 +26,13 @@ const selection = {
   createdAt: projectKeys.createdAt,
 }
 
-const decodeKey = Schema.decodeEffect(KeyRowSchema)
-const decodeKeys = Schema.decodeEffect(Schema.Array(KeyRowSchema))
+const decodeKey = decodeRow(KeyRowSchema)
+const decodeKeyFirst = decodeFirst(KeyRowSchema)
+const decodeKeys = decodeRows(KeyRowSchema)
 
 const withDsn =
   (ingestUrl: string) =>
-  (key: Omit<ProjectKey, "dsn">): ProjectKey => ({
-    ...key,
-    dsn: dsnOf(ingestUrl, key),
-  })
+  (key: Omit<ProjectKey, "dsn">): ProjectKey => ({ ...key, dsn: dsnOf(ingestUrl, key) })
 
 export const projectKeyStoreLayer = (options: { readonly ingestUrl: string }) =>
   Layer.effect(
@@ -39,45 +44,42 @@ export const projectKeyStoreLayer = (options: { readonly ingestUrl: string }) =>
 
       return ProjectKeyStore.of({
         list: Effect.fn("ProjectKeyStore.list")(function* (projectId) {
-          const rows = yield* db
+          return yield* db
             .select(selection)
             .from(projectKeys)
             .where(eq(projectKeys.projectId, projectId))
             .orderBy(desc(projectKeys.createdAt), desc(projectKeys.publicKey))
-            .pipe(atDatabase)
-          return (yield* decodeKeys(rows).pipe(atDecode)).map(toKey)
+            .pipe(
+              atDatabase,
+              Effect.flatMap(decodeKeys),
+              Effect.map((rows) => rows.map(toKey)),
+            )
         }),
         create: Effect.fn("ProjectKeyStore.create")(function* (input) {
           const publicKey = (yield* random.uuidV4()).replaceAll("-", "")
           const [row] = yield* db
             .insert(projectKeys)
-            .values({
-              publicKey,
-              projectId: input.projectId,
-              name: Option.getOrNull(input.name),
-            })
+            .values({ publicKey, projectId: input.projectId, name: Option.getOrNull(input.name) })
             .onConflictDoNothing()
             .returning(selection)
             .pipe(atDatabase)
           if (row === undefined) return yield* new InvalidError({ reason: "采集 key 生成冲突" })
-          return toKey(yield* decodeKey(row).pipe(atDecode))
+          return toKey(yield* decodeKey(row))
         }),
         update: Effect.fn("ProjectKeyStore.update")(function* (projectId, publicKey, input) {
-          const patch: { name?: string; enabled?: boolean } = {}
-          if (Option.isSome(input.name)) patch.name = input.name.value
-          if (Option.isSome(input.enabled)) patch.enabled = input.enabled.value
+          const patch = {
+            ...(Option.isSome(input.name) ? { name: input.name.value } : {}),
+            ...(Option.isSome(input.enabled) ? { enabled: input.enabled.value } : {}),
+          }
           const scope = and(
             eq(projectKeys.projectId, projectId),
             eq(projectKeys.publicKey, publicKey),
           )
-          const [row] = yield* (
+          return yield* (
             Object.keys(patch).length === 0
               ? db.select(selection).from(projectKeys).where(scope).limit(1)
               : db.update(projectKeys).set(patch).where(scope).returning(selection)
-          ).pipe(atDatabase)
-          return row === undefined
-            ? Option.none()
-            : Option.some(toKey(yield* decodeKey(row).pipe(atDecode)))
+          ).pipe(atDatabase, Effect.flatMap(decodeKeyFirst), Effect.map(Option.map(toKey)))
         }),
         remove: Effect.fn("ProjectKeyStore.remove")(function* (projectId, publicKey) {
           const result = yield* db

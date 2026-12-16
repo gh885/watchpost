@@ -29,7 +29,7 @@ export type EventMetadata = {
   readonly grouping: Grouping
 }
 
-type IssueEventEdge = {
+export type IssueEventEdge = {
   readonly eventId: EventId
   readonly release: Option.Option<string>
   readonly timestamp: number
@@ -43,7 +43,7 @@ export type IssueEventSelection = {
   readonly next: Option.Option<EventId>
 }
 
-type EventFilters = {
+export type EventFilters = {
   readonly environment: Option.Option<string>
   readonly release: Option.Option<string>
   readonly start: Option.Option<number>

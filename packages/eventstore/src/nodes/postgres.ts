@@ -1,24 +1,15 @@
 import { deflateSync, inflateSync } from "node:zlib"
 
 import { type EventId, type RawEvent, RawEventSchema } from "@watchpost/events/interfaces"
-import { type Queryable, atDatabase, atDecode, attemptDecode } from "@watchpost/postgres"
+import { type Queryable, atDatabase, atDecode, attemptDecode, decodeRow } from "@watchpost/postgres"
 import { and, eq } from "drizzle-orm"
 import { Effect, Option, Schema } from "effect"
 
-import type { StoreError } from "../service.ts"
 import { eventNodes } from "./tables.ts"
 
 const jsonCodec = Schema.fromJsonString(RawEventSchema)
 const encodeNode = Schema.encodeEffect(jsonCodec)
-const decodeNode = Schema.decodeEffect(jsonCodec)
-
-const encode = (raw: RawEvent) =>
-  Effect.map(encodeNode(raw), (text) => deflateSync(Buffer.from(text, "utf8"))).pipe(atDecode)
-
-const decode = (data: Buffer): Effect.Effect<RawEvent, StoreError> =>
-  attemptDecode(() => inflateSync(data).toString("utf8")).pipe(
-    Effect.flatMap((text) => decodeNode(text).pipe(atDecode)),
-  )
+const decodeNode = decodeRow(jsonCodec)
 
 export const putNode = Effect.fn("eventstore.putNode")(function* (
   db: Queryable,
@@ -29,7 +20,9 @@ export const putNode = Effect.fn("eventstore.putNode")(function* (
     readonly receivedAt: Date
   },
 ) {
-  const data = yield* encode(entry.raw)
+  const data = yield* Effect.map(encodeNode(entry.raw), (text) =>
+    deflateSync(Buffer.from(text, "utf8")),
+  ).pipe(atDecode)
   yield* db
     .insert(eventNodes)
     .values({
@@ -56,5 +49,7 @@ export const getNode = Effect.fn("eventstore.getNode")(function* (
     .where(and(eq(eventNodes.projectId, projectId), eq(eventNodes.eventId, eventId)))
     .limit(1)
     .pipe(atDatabase)
-  return row === undefined ? Option.none<RawEvent>() : Option.some(yield* decode(row.data))
+  if (row === undefined) return Option.none<RawEvent>()
+  const text = yield* attemptDecode(() => inflateSync(row.data).toString("utf8"))
+  return Option.some(yield* decodeNode(text))
 })

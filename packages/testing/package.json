@@ -5,7 +5,12 @@
   "type": "module",
   "exports": {
     "./postgres": "./src/postgres.ts",
-    "./fixtures": "./src/fixtures.ts"
+    "./fixtures": "./src/fixtures.ts",
+    "./http": "./src/http.ts",
+    "./envelope": "./src/envelope.ts",
+    "./effect": "./src/effect.ts",
+    "./schema": "./src/schema.ts",
+    "./ids": "./src/ids.ts"
   },
   "dependencies": {
     "@effect/vitest": "catalog:",

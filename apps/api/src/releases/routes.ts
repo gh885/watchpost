@@ -1,4 +1,4 @@
-import { InvalidError } from "@watchpost/failure"
+import { InvalidError, NotFoundError } from "@watchpost/failure"
 import { Database, type Db } from "@watchpost/postgres"
 import {
   CommitFileChangeTypeSchema,
@@ -246,7 +246,7 @@ const updateRelease = Effect.fn("releases.cli.update")(function* () {
 const deleteRelease = Effect.fn("releases.cli.delete")(function* () {
   const { access, version } = yield* releaseContext("write")
   const result = yield* inTx((store) => store.delete(access.organizationId, version))
-  if (result === "missing") return yield* requireFound(Effect.succeedNone, RELEASE_NOT_FOUND)
+  if (result === "missing") return yield* new NotFoundError({ detail: RELEASE_NOT_FOUND })
   if (result === "unsafe") return yield* invalid("仍有未解决的 Issue 关联该 Release，不能删除")
   return HttpServerResponse.setStatus(HttpServerResponse.empty(), 204)
 })

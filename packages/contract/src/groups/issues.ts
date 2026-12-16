@@ -28,13 +28,11 @@ import {
 } from "../schema/pagination.ts"
 import { IssueParamsSchema, ProjectParamsSchema, SavedViewParamsSchema } from "../schema/params.ts"
 
-const opt = Schema.optionalKey
-const maybe = Schema.OptionFromNullOr
 const issueIds = Schema.Array(IssueIdSchema).check(Schema.isBetweenLength(1, PAGE_LIMIT_MAX))
 
 const eventEdgeSchema = Schema.Struct({
   eventId: EventIdSchema,
-  release: maybe(Schema.String),
+  release: Schema.OptionFromNullOr(Schema.String),
   timestamp: TimestampSchema,
 })
 
@@ -43,33 +41,34 @@ export const issuesGroup = HttpApiGroup.make("issues")
     HttpApiEndpoint.get("listIssues", "/issues", {
       params: ProjectParamsSchema,
       query: Schema.Struct({
-        status: opt(IssueStatusSchema),
+        status: Schema.optionalKey(IssueStatusSchema),
         ...eventFilterFields,
-        search: opt(Schema.String),
-        level: opt(LevelSchema),
-        environments: opt(Schema.Array(Schema.String)),
-        sort: opt(IssueSortSchema),
-        trend: opt(IssueTrendRangeSchema),
+        search: Schema.optionalKey(Schema.String),
+        level: Schema.optionalKey(LevelSchema),
+        environments: Schema.optionalKey(Schema.Array(Schema.String)),
+        sort: Schema.optionalKey(IssueSortSchema),
+        trend: Schema.optionalKey(IssueTrendRangeSchema),
         ...pageQueryFields,
       }),
       success: paginated("issues", IssueSchema),
     }),
     HttpApiEndpoint.get("getIssue", "/issues/:issueId", {
       params: IssueParamsSchema,
-      query: Schema.Struct({ ...eventFilterFields, trend: opt(IssueTrendRangeSchema) }).check(
-        validEventRange,
-      ),
+      query: Schema.Struct({
+        ...eventFilterFields,
+        trend: Schema.optionalKey(IssueTrendRangeSchema),
+      }).check(validEventRange),
       success: IssueSchema,
     }),
     HttpApiEndpoint.get("listIssueTags", "/issues/:issueId/tags", {
       params: IssueParamsSchema,
       query: Schema.Struct({
         ...eventFilterFields,
-        key: opt(Schema.String),
-        search: opt(Schema.String),
-        sort: opt(IssueTagSortSchema),
-        limit: opt(PageLimitSchema),
-        offset: opt(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
+        key: Schema.optionalKey(Schema.String),
+        search: Schema.optionalKey(Schema.String),
+        sort: Schema.optionalKey(IssueTagSortSchema),
+        limit: Schema.optionalKey(PageLimitSchema),
+        offset: Schema.optionalKey(Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))),
       }).check(validEventRange),
       success: IssueTagsSchema,
     }),
@@ -77,7 +76,7 @@ export const issuesGroup = HttpApiGroup.make("issues")
       params: IssueParamsSchema,
       payload: Schema.Struct({
         status: IssueStatusSchema,
-        resolvedInNextRelease: opt(Schema.Boolean),
+        resolvedInNextRelease: Schema.optionalKey(Schema.Boolean),
       }),
       success: IssueSchema,
     }),
@@ -107,15 +106,16 @@ export const issuesGroup = HttpApiGroup.make("issues")
     }),
     HttpApiEndpoint.get("selectIssueEvent", "/issues/:issueId/event", {
       params: IssueParamsSchema,
-      query: Schema.Struct({ ...eventFilterFields, eventId: opt(EventIdSchema) }).check(
-        validEventRange,
-      ),
+      query: Schema.Struct({
+        ...eventFilterFields,
+        eventId: Schema.optionalKey(EventIdSchema),
+      }).check(validEventRange),
       success: Schema.Struct({
-        first: maybe(eventEdgeSchema),
-        latest: maybe(eventEdgeSchema),
-        selected: maybe(StoredEventSchema),
-        previous: maybe(EventIdSchema),
-        next: maybe(EventIdSchema),
+        first: Schema.OptionFromNullOr(eventEdgeSchema),
+        latest: Schema.OptionFromNullOr(eventEdgeSchema),
+        selected: Schema.OptionFromNullOr(StoredEventSchema),
+        previous: Schema.OptionFromNullOr(EventIdSchema),
+        next: Schema.OptionFromNullOr(EventIdSchema),
       }),
     }),
     HttpApiEndpoint.get("listIssueActivity", "/issues/:issueId/activity", {
@@ -145,8 +145,8 @@ export const issuesGroup = HttpApiGroup.make("issues")
       params: ProjectParamsSchema,
       query: Schema.Struct({
         key: Schema.String,
-        search: opt(Schema.String),
-        limit: opt(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 50 }))),
+        search: Schema.optionalKey(Schema.String),
+        limit: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 50 }))),
       }),
       success: Schema.Struct({
         values: Schema.Array(Schema.Struct({ value: Schema.String, count: Schema.Int })),

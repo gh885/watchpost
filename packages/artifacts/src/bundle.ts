@@ -5,7 +5,6 @@ import {
   ARTIFACTS_MAX_ARTIFACTS,
   ARTIFACTS_MAX_FILE_BYTES,
   ARTIFACTS_MAX_UNCOMPRESSED_BYTES,
-  type BundleFile,
   type BundleManifest,
   BundleManifestSchema,
   type Checksum,
@@ -51,16 +50,19 @@ export const prepareBundle = (zip: Uint8Array, checksum: Checksum) =>
   Effect.gen(function* () {
     const entries = readZipEntries(zip)
     if (entries.length === 0) return yield* invalid("产物不是有效的 zip")
-    if (entries.length > ARTIFACTS_MAX_ARTIFACTS)
+    if (entries.length > ARTIFACTS_MAX_ARTIFACTS) {
       return yield* tooLarge(`产物条目超过 ${ARTIFACTS_MAX_ARTIFACTS} 个`)
+    }
     let uncompressed = 0
     for (const entry of entries) {
-      if (entry.uncompressedSize > ARTIFACTS_MAX_FILE_BYTES)
+      if (entry.uncompressedSize > ARTIFACTS_MAX_FILE_BYTES) {
         return yield* tooLarge(`产物内文件超过 ${ARTIFACTS_MAX_FILE_BYTES} 字节: ${entry.path}`)
+      }
       uncompressed += entry.uncompressedSize
     }
-    if (uncompressed > ARTIFACTS_MAX_UNCOMPRESSED_BYTES)
+    if (uncompressed > ARTIFACTS_MAX_UNCOMPRESSED_BYTES) {
       return yield* tooLarge(`产物解压后超过 ${ARTIFACTS_MAX_UNCOMPRESSED_BYTES} 字节`)
+    }
 
     const byPath = new Map(entries.map((entry) => [entry.path, entry]))
     if (!byPath.has(MANIFEST_PATH)) return yield* invalid("产物缺少 manifest.json")
@@ -70,11 +72,11 @@ export const prepareBundle = (zip: Uint8Array, checksum: Checksum) =>
       Effect.mapError(() => invalid("manifest.json 不符合产物清单格式")),
     )
 
-    const files: BundleFile[] = indexManifestFiles(manifest, byPath).map((entry) => ({
-      path: entry.path,
-      url: entry.url,
-      type: entry.type,
-      debugId: Option.getOrNull(entry.debugId),
+    const files = indexManifestFiles(manifest, byPath).map(({ path, url, type, debugId }) => ({
+      path,
+      url,
+      type,
+      debugId: Option.getOrNull(debugId),
     }))
     if (files.length === 0) return yield* invalid("产物清单没有可索引的文件")
 
@@ -99,20 +101,14 @@ export type LoadedBundle = {
 }
 
 export const loadBundle = (zip: Uint8Array): Option.Option<LoadedBundle> => {
-  const entries = readZipEntries(zip)
-  const byPath = new Map(entries.map((entry) => [entry.path, entry]))
-  if (!byPath.has(MANIFEST_PATH)) return Option.none()
-  const content = readZipFile(zip, MANIFEST_PATH)
+  const byPath = new Map(readZipEntries(zip).map((entry) => [entry.path, entry]))
+  const content = byPath.has(MANIFEST_PATH) ? readZipFile(zip, MANIFEST_PATH) : null
   if (content === null) return Option.none()
-  const manifest = decodeManifestOption(utf8.decode(content))
-  if (Option.isNone(manifest)) return Option.none()
-  return Option.some({
-    entries: indexManifestFiles(manifest.value, byPath),
-    read: (path) => {
-      const entry = byPath.get(path)
-      if (entry === undefined) return Option.none()
-      const file = readZipFile(zip, entry.path)
-      return file === null ? Option.none() : Option.some(file)
-    },
-  })
+  return Option.map(decodeManifestOption(utf8.decode(content)), (manifest) => ({
+    entries: indexManifestFiles(manifest, byPath),
+    read: (path) =>
+      Option.flatMap(Option.fromUndefinedOr(byPath.get(path)), (entry) =>
+        Option.fromNullOr(readZipFile(zip, entry.path)),
+      ),
+  }))
 }

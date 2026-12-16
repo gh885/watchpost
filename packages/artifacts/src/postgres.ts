@@ -4,6 +4,8 @@ import {
   Db,
   atDatabase,
   atDecode,
+  decodeRow,
+  decodeRows,
   epochMillis,
   slicePage,
   whenSome,
@@ -18,7 +20,6 @@ import {
   checksumList,
   type AssembleResult,
   type BundleDetail,
-  type BundleEntry,
 } from "./model.ts"
 import { ArtifactStore, type AssembleRequest, type ResolvedBundle } from "./service.ts"
 import {
@@ -45,13 +46,10 @@ const SummaryBaseSchema = Schema.Struct({
   expiresAt: epochMillis,
 })
 
-const BundleSummaryRowSchema = Schema.Struct({
-  ...SummaryBaseSchema.fields,
-  debugIds: Schema.Array(Schema.String),
-})
-
-const decodeSummary = Schema.decodeUnknownEffect(SummaryBaseSchema)
-const decodeBundleSummaries = Schema.decodeUnknownEffect(Schema.Array(BundleSummaryRowSchema))
+const decodeSummary = decodeRow(SummaryBaseSchema)
+const decodeBundleSummaries = decodeRows(
+  Schema.Struct({ ...SummaryBaseSchema.fields, debugIds: Schema.Array(Schema.String) }),
+)
 
 const summaryColumns = {
   bundleId: artifactBundles.id,
@@ -135,8 +133,7 @@ export const artifactStoreLayer = (options: { readonly retentionDays: number }) 
             )
             .limit(1)
             .pipe(atDatabase)
-          if (existing.length > 0)
-            return { state: "ok", missingChunks: [] } satisfies AssembleResult
+          if (existing.length > 0) return { state: "ok", missingChunks: [] }
           if (request.chunks.length === 0) return pending([])
 
           const rows = yield* db
@@ -153,8 +150,9 @@ export const artifactStoreLayer = (options: { readonly retentionDays: number }) 
 
           const zip = Buffer.concat(ordered)
           const actual = yield* digest.digestHex(Digest.sha1, new Uint8Array(zip)).pipe(atDecode)
-          if (actual !== request.checksum)
+          if (actual !== request.checksum) {
             return yield* new InvalidError({ reason: "chunk 拼接后的校验和与 checksum 不一致" })
+          }
 
           const prepared = yield* prepareBundle(zip, request.checksum)
           const created = yield* database
@@ -203,7 +201,7 @@ export const artifactStoreLayer = (options: { readonly retentionDays: number }) 
               }),
             )
             .pipe(atDatabase)
-          return { state: created ? "created" : "ok", missingChunks: [] } satisfies AssembleResult
+          return { state: created ? "created" : "ok", missingChunks: [] }
         }),
         bundlesForDebugIds: Effect.fn("ArtifactStore.bundlesForDebugIds")(
           function* (projectId, debugIds) {
@@ -236,20 +234,6 @@ export const artifactStoreLayer = (options: { readonly retentionDays: number }) 
           },
         ),
         listBundles: Effect.fn("ArtifactStore.listBundles")(function* (request) {
-          const filter = whenSome(request.query, (query) => {
-            const pattern = `%${query}%`
-            return or(
-              sql`${artifactBundles.id}::text = ${query}`,
-              sql`${artifactBundles.release} ilike ${pattern}`,
-              sql`${artifactBundles.dist} ilike ${pattern}`,
-              sql`exists (select 1 from ${artifactBundleFiles} where ${artifactBundleFiles.bundleId} = ${artifactBundles.id} and ${artifactBundleFiles.debugId} ilike ${pattern})`,
-            )
-          })
-          const cursor = whenSome(
-            request.cursor,
-            (value) =>
-              sql`(${artifactBundles.createdAt}, ${artifactBundles.id}) < (${new Date(value.timestamp)}, ${value.id}::uuid)`,
-          )
           const rows = yield* db
             .select({ ...summaryColumns, debugIds: bundleDebugIdsSql })
             .from(artifactBundles)
@@ -257,7 +241,25 @@ export const artifactStoreLayer = (options: { readonly retentionDays: number }) 
               artifactBundleProjects,
               eq(artifactBundleProjects.bundleId, artifactBundles.id),
             )
-            .where(and(eq(artifactBundleProjects.projectId, request.projectId), filter, cursor))
+            .where(
+              and(
+                eq(artifactBundleProjects.projectId, request.projectId),
+                whenSome(request.query, (query) => {
+                  const pattern = `%${query}%`
+                  return or(
+                    sql`${artifactBundles.id}::text = ${query}`,
+                    sql`${artifactBundles.release} ilike ${pattern}`,
+                    sql`${artifactBundles.dist} ilike ${pattern}`,
+                    sql`exists (select 1 from ${artifactBundleFiles} where ${artifactBundleFiles.bundleId} = ${artifactBundles.id} and ${artifactBundleFiles.debugId} ilike ${pattern})`,
+                  )
+                }),
+                whenSome(
+                  request.cursor,
+                  (cursor) =>
+                    sql`(${artifactBundles.createdAt}, ${artifactBundles.id}) < (${new Date(cursor.timestamp)}, ${cursor.id}::uuid)`,
+                ),
+              ),
+            )
             .orderBy(desc(artifactBundles.createdAt), desc(artifactBundles.id))
             .limit(request.limit + 1)
             .pipe(atDatabase)
@@ -265,10 +267,7 @@ export const artifactStoreLayer = (options: { readonly retentionDays: number }) 
             timestamp: last.dateUploaded.getTime(),
             id: last.bundleId,
           }))
-          return {
-            bundles: yield* decodeBundleSummaries(page.items).pipe(atDecode),
-            nextCursor: page.nextCursor,
-          }
+          return { bundles: yield* decodeBundleSummaries(page.items), nextCursor: page.nextCursor }
         }),
         bundleDetail: Effect.fn("ArtifactStore.bundleDetail")(function* (projectId, bundleId) {
           if (!isUuid(bundleId)) return Option.none()
@@ -289,23 +288,20 @@ export const artifactStoreLayer = (options: { readonly retentionDays: number }) 
             .limit(1)
             .pipe(atDatabase)
           if (row === undefined) return Option.none()
-          const summary = yield* decodeSummary(row).pipe(atDecode)
-          const entries: readonly BundleEntry[] = Option.match(loadBundle(row.content), {
+          const summary = yield* decodeSummary(row)
+          const entries = Option.match(loadBundle(row.content), {
             onNone: () => [],
             onSome: (bundle) =>
               bundle.entries.map((entry) => ({
-                path: entry.path,
-                url: entry.url,
-                type: entry.type,
+                ...entry,
                 debugId: Option.getOrNull(entry.debugId),
-                size: entry.size,
               })),
           })
-          const debugIds = entries.flatMap((entry) =>
-            entry.debugId === null ? [] : [entry.debugId],
-          )
+          const debugIds = [
+            ...new Set(entries.flatMap((entry) => (entry.debugId === null ? [] : [entry.debugId]))),
+          ]
           return Option.some({
-            summary: { ...summary, debugIds: [...new Set(debugIds)] },
+            summary: { ...summary, debugIds },
             entries,
           } satisfies BundleDetail)
         }),
@@ -332,12 +328,14 @@ export const artifactStoreLayer = (options: { readonly retentionDays: number }) 
           return true
         }),
         prune: Effect.fn("ArtifactStore.prune")(function* (now) {
-          const chunkBefore = new Date(
-            now.getTime() - ARTIFACTS_CHUNK_RETENTION_HOURS * MILLIS_PER_HOUR,
-          )
           const removedChunks = yield* db
             .delete(artifactChunks)
-            .where(lt(artifactChunks.createdAt, chunkBefore))
+            .where(
+              lt(
+                artifactChunks.createdAt,
+                new Date(now.getTime() - ARTIFACTS_CHUNK_RETENTION_HOURS * MILLIS_PER_HOUR),
+              ),
+            )
             .pipe(atDatabase)
           const removedBundles = yield* db
             .delete(artifactBundles)
