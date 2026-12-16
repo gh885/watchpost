@@ -1,0 +1,104 @@
+import type { UnavailableError } from "@watchpost/failure"
+import { type SQL, sql } from "drizzle-orm"
+import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core"
+import { Effect, Option } from "effect"
+
+import type { Queryable } from "./client.ts"
+import { atDatabase } from "./failure.ts"
+
+export type LeaseTable = PgTable & {
+  readonly id: AnyPgColumn
+  readonly state: AnyPgColumn
+  readonly attempts: AnyPgColumn
+  readonly availableAt: AnyPgColumn
+  readonly leaseToken: AnyPgColumn
+  readonly leaseUntil: AnyPgColumn
+  readonly lastError: AnyPgColumn
+}
+
+export type LeaseHandle = {
+  readonly id: string
+  readonly token: string
+}
+
+const leaseOwned = (table: LeaseTable, lease: LeaseHandle) =>
+  sql`${table.id} = ${lease.id} and ${table.leaseToken} = ${lease.token} and ${table.state} = 'processing'`
+
+export const claimLeaseCandidate = (
+  db: Queryable,
+  table: LeaseTable,
+): Effect.Effect<Option.Option<string>, UnavailableError> =>
+  db
+    .select({ id: table.id })
+    .from(table)
+    .where(
+      sql`(${table.state} = 'pending' and ${table.availableAt} <= now()) or (${table.state} = 'processing' and ${table.leaseUntil} <= now())`,
+    )
+    .orderBy(table.availableAt, table.id)
+    .limit(1)
+    .for("update", { skipLocked: true })
+    .pipe(
+      atDatabase,
+      Effect.map((rows) => {
+        const first = rows[0]
+        return first === undefined ? Option.none() : Option.some(String(first.id))
+      }),
+    )
+
+export const leaseClaimSet = (table: LeaseTable, leaseSeconds: number) => ({
+  state: "processing" as const,
+  attempts: sql`${table.attempts} + 1`,
+  leaseToken: sql`gen_random_uuid()`,
+  leaseUntil: sql`now() + ${leaseSeconds} * interval '1 second'`,
+})
+
+export const completeLease = (
+  db: Queryable,
+  table: LeaseTable,
+  lease: LeaseHandle,
+  doneState: string,
+  extraSet?: SQL,
+): Effect.Effect<boolean, UnavailableError> =>
+  db
+    .execute(
+      sql`update ${table} set state = ${doneState}, lease_token = null, lease_until = null, last_error = null${extraSet === undefined ? sql`` : sql`, ${extraSet}`} where ${leaseOwned(table, lease)} and ${table.leaseUntil} > now()`,
+    )
+    .pipe(
+      atDatabase,
+      Effect.map((result) => (result.rowCount ?? 0) > 0),
+    )
+
+export const failLease = (
+  db: Queryable,
+  table: LeaseTable,
+  lease: LeaseHandle,
+  options: { readonly retryAfter: Option.Option<number>; readonly lastError: string },
+): Effect.Effect<boolean, UnavailableError> => {
+  const schedule = Option.match(options.retryAfter, {
+    onNone: () => sql`state = 'failed', available_at = now()`,
+    onSome: (seconds) =>
+      sql`state = 'pending', available_at = now() + ${seconds} * interval '1 second'`,
+  })
+  return db
+    .execute(
+      sql`update ${table} set ${schedule}, lease_token = null, lease_until = null, last_error = ${options.lastError} where ${leaseOwned(table, lease)}`,
+    )
+    .pipe(
+      atDatabase,
+      Effect.map((result) => (result.rowCount ?? 0) > 0),
+    )
+}
+
+export const exhaustLease = (
+  db: Queryable,
+  table: LeaseTable,
+  lease: LeaseHandle,
+): Effect.Effect<boolean, UnavailableError> =>
+  db
+    .execute(
+      sql`update ${table} set state = 'failed', lease_token = null, lease_until = null where ${leaseOwned(table, lease)}`,
+    )
+    .pipe(
+      atDatabase,
+      Effect.map((result) => (result.rowCount ?? 0) > 0),
+    )

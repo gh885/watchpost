@@ -5,7 +5,7 @@ import {
   LocationSchema,
   type Location,
 } from "@watchpost/events/interfaces"
-import { epochSeconds, atDecode } from "@watchpost/postgres"
+import { atDecode, epochOf, epochSeconds } from "@watchpost/postgres"
 import { sql } from "drizzle-orm"
 import {
   createInsertSchema,
@@ -24,19 +24,19 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core"
-import { type Effect, Schema, SchemaGetter } from "effect"
+import { type Effect, Schema } from "effect"
 
 import {
-  type Issue,
-  IssuePrioritySchema,
   ISSUE_PRIORITY_VALUES,
   ISSUE_SORT_VALUES,
   ISSUE_STATUS_VALUES,
   ISSUE_TREND_VALUES,
-  IssueSchema,
   ISSUE_VIEW_STATUS_VALUES,
   ISSUE_VIEW_VALUES,
+  type Issue,
+  IssuePrioritySchema,
   IssueRangeSchema,
+  IssueSchema,
   IssueSortSchema,
   IssueTrendRangeSchema,
   IssueViewSchema,
@@ -198,157 +198,51 @@ export const groupReleases = snakeCase.table(
   ],
 )
 
-const issueColumns = createSelectSchema(issues, {
-  location: () => LocationSchema,
-  count: (column) => column.check(Schema.isGreaterThanOrEqualTo(0)),
-  firstSeen: () => epochSeconds,
-  lastSeen: () => epochSeconds,
-})
+export const issueProjection = {
+  id: issues.id,
+  project_id: issues.projectId,
+  type: issues.type,
+  title: issues.title,
+  location: issues.location,
+  level: issues.level,
+  status: issues.status,
+  priority: issues.priority,
+  assignee_id: issues.assigneeId,
+  count: issues.count,
+  first_seen: epochOf(issues.firstSeen),
+  last_seen: epochOf(issues.lastSeen),
+}
 
-const issueRow = Schema.Struct({
-  id: issueColumns.fields.id,
-  projectId: issueColumns.fields.projectId,
-  type: issueColumns.fields.type,
-  title: issueColumns.fields.title,
-  location: issueColumns.fields.location,
-  level: issueColumns.fields.level,
-  status: issueColumns.fields.status,
-  priority: issueColumns.fields.priority,
-  assigneeId: issueColumns.fields.assigneeId,
-  count: issueColumns.fields.count,
-  firstSeen: issueColumns.fields.firstSeen,
-  lastSeen: issueColumns.fields.lastSeen,
-  user_count: Schema.optional(Schema.Int),
-  period_count: Schema.optional(Schema.Int),
-  period_user_count: Schema.optional(Schema.Int),
-  trend: Schema.optional(Schema.Array(Schema.Int)),
-  trend_start: Schema.optional(Schema.Finite),
-  trend_interval: Schema.optional(Schema.Finite),
-})
+export const savedIssueViewProjection = {
+  id: savedIssueViews.id,
+  project_id: savedIssueViews.projectId,
+  owner_id: savedIssueViews.ownerId,
+  name: savedIssueViews.name,
+  query: savedIssueViews.query,
+  sort: savedIssueViews.sort,
+  range: savedIssueViews.range,
+  environment: savedIssueViews.environment,
+  status: savedIssueViews.status,
+  view: savedIssueViews.view,
+  trend: savedIssueViews.trend,
+  start: savedIssueViews.start,
+  end: savedIssueViews.end,
+}
 
-type IssueRow = typeof issueRow.Type
-
-const issueCodec = issueRow.pipe(
-  Schema.decodeTo(IssueSchema, {
-    decode: SchemaGetter.transform((row: IssueRow): typeof IssueSchema.Encoded => ({
-      id: row.id,
-      project_id: row.projectId,
-      type: row.type,
-      title: row.title,
-      location: row.location,
-      level: row.level,
-      status: row.status,
-      priority: row.priority,
-      assignee_id: row.assigneeId,
-      count: row.count,
-      user_count: row.user_count ?? null,
-      period_count: row.period_count ?? null,
-      period_user_count: row.period_user_count ?? null,
-      trend: row.trend ?? null,
-      trend_start: row.trend_start ?? null,
-      trend_interval: row.trend_interval ?? null,
-      first_seen: row.firstSeen,
-      last_seen: row.lastSeen,
-    })),
-    encode: SchemaGetter.transform((issue: typeof IssueSchema.Encoded): IssueRow => ({
-      id: issue.id,
-      projectId: issue.project_id,
-      type: issue.type,
-      title: issue.title,
-      location: issue.location,
-      level: issue.level,
-      status: issue.status,
-      priority: issue.priority,
-      assigneeId: issue.assignee_id,
-      count: issue.count,
-      user_count: issue.user_count ?? undefined,
-      period_count: issue.period_count ?? undefined,
-      period_user_count: issue.period_user_count ?? undefined,
-      trend: issue.trend ?? undefined,
-      trend_start: issue.trend_start ?? undefined,
-      trend_interval: issue.trend_interval ?? undefined,
-      firstSeen: issue.first_seen,
-      lastSeen: issue.last_seen,
-    })),
+export const encodeIssueInsert = Schema.encodeEffect(
+  createInsertSchema(issues, {
+    location: () => Schema.OptionFromNullOr(LocationSchema),
+    level: () => Schema.OptionFromNullOr(LevelSchema),
+    firstSeen: () => epochSeconds,
+    lastSeen: () => epochSeconds,
   }),
 )
 
-const issueInsert = createInsertSchema(issues, {
-  location: () => Schema.OptionFromNullOr(LocationSchema),
-  level: () => Schema.OptionFromNullOr(LevelSchema),
-  firstSeen: () => epochSeconds,
-  lastSeen: () => epochSeconds,
-})
-
-const issueUpdate = createUpdateSchema(issues, {
-  priority: () => IssuePrioritySchema,
-  location: () => LocationSchema,
-  assigneeId: () => Schema.OptionFromNullOr(Schema.String),
-})
-
-export const encodeIssueInsert = Schema.encodeEffect(issueInsert)
-
-export const encodeIssueUpdate = Schema.encodeEffect(issueUpdate)
-
-export const decodeIssue = (row: unknown): Effect.Effect<Issue, IssueError> =>
-  Schema.decodeUnknownEffect(issueCodec)(row).pipe(atDecode)
-
-const savedIssueViewColumns = createSelectSchema(savedIssueViews, {
-  range: () => IssueRangeSchema,
-})
-
-const savedIssueViewRow = Schema.Struct({
-  id: savedIssueViewColumns.fields.id,
-  projectId: savedIssueViewColumns.fields.projectId,
-  ownerId: savedIssueViewColumns.fields.ownerId,
-  name: savedIssueViewColumns.fields.name,
-  query: savedIssueViewColumns.fields.query,
-  sort: savedIssueViewColumns.fields.sort,
-  range: savedIssueViewColumns.fields.range,
-  environment: savedIssueViewColumns.fields.environment,
-  status: savedIssueViewColumns.fields.status,
-  view: savedIssueViewColumns.fields.view,
-  trend: savedIssueViewColumns.fields.trend,
-  start: savedIssueViewColumns.fields.start,
-  end: savedIssueViewColumns.fields.end,
-})
-
-const savedIssueViewCodec = savedIssueViewRow.pipe(
-  Schema.decodeTo(SavedIssueViewSchema, {
-    decode: SchemaGetter.transform(
-      (row: typeof savedIssueViewRow.Type): typeof SavedIssueViewSchema.Encoded => ({
-        id: row.id,
-        project_id: row.projectId,
-        owner_id: row.ownerId,
-        name: row.name,
-        query: row.query,
-        sort: row.sort,
-        range: row.range,
-        environment: row.environment,
-        status: row.status,
-        view: row.view,
-        trend: row.trend,
-        start: row.start,
-        end: row.end,
-      }),
-    ),
-    encode: SchemaGetter.transform(
-      (view: typeof SavedIssueViewSchema.Encoded): typeof savedIssueViewRow.Type => ({
-        id: view.id,
-        projectId: view.project_id,
-        ownerId: view.owner_id,
-        name: view.name,
-        query: view.query,
-        sort: view.sort,
-        range: view.range,
-        environment: view.environment,
-        status: view.status,
-        view: view.view,
-        trend: view.trend,
-        start: view.start,
-        end: view.end,
-      }),
-    ),
+export const encodeIssueUpdate = Schema.encodeEffect(
+  createUpdateSchema(issues, {
+    priority: () => IssuePrioritySchema,
+    location: () => LocationSchema,
+    assigneeId: () => Schema.OptionFromNullOr(Schema.String),
   }),
 )
 
@@ -371,44 +265,14 @@ export const encodeSavedIssueViewUpdate = Schema.encodeEffect(
   createUpdateSchema(savedIssueViews, viewRefinements),
 )
 
+export const decodeIssue = (row: unknown): Effect.Effect<Issue, IssueError> =>
+  Schema.decodeUnknownEffect(IssueSchema)(row).pipe(atDecode)
+
 export const decodeSavedIssueView = (row: unknown) =>
-  Schema.decodeUnknownEffect(savedIssueViewCodec)(row).pipe(atDecode)
-
-const issueActivityColumns = createSelectSchema(issueActivities, {
-  createdAt: () => epochSeconds,
-})
-
-const statusActivityColumns = Schema.Struct({
-  id: issueActivityColumns.fields.id,
-  actorId: issueActivityColumns.fields.actorId,
-  previousStatus: issueActivityColumns.fields.previousStatus,
-  status: issueActivityColumns.fields.status,
-  createdAt: issueActivityColumns.fields.createdAt,
-})
-
-const statusActivityCodec = statusActivityColumns.pipe(
-  Schema.decodeTo(StatusActivitySchema, {
-    decode: SchemaGetter.transform((row: typeof statusActivityColumns.Type) => ({
-      id: row.id,
-      actorId: row.actorId,
-      previousStatus: row.previousStatus,
-      status: row.status,
-      timestamp: row.createdAt,
-    })),
-    encode: SchemaGetter.transform(
-      (activity: typeof StatusActivitySchema.Encoded): typeof statusActivityColumns.Type => ({
-        id: activity.id,
-        actorId: activity.actorId,
-        previousStatus: activity.previousStatus,
-        status: activity.status,
-        createdAt: activity.timestamp,
-      }),
-    ),
-  }),
-)
+  Schema.decodeUnknownEffect(SavedIssueViewSchema)(row).pipe(atDecode)
 
 export const decodeStatusActivity = (row: unknown) =>
-  Schema.decodeUnknownEffect(statusActivityCodec)(row).pipe(atDecode)
+  Schema.decodeUnknownEffect(StatusActivitySchema)(row).pipe(atDecode)
 
 const groupHashColumns = createSelectSchema(groupHashes)
 

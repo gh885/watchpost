@@ -1,4 +1,16 @@
 export { Database, Db, live, type Connection, type Queryable } from "./client.ts"
-export { epochMillis, epochOf, epochSeconds, toDate } from "./epoch.ts"
+export { epochMillis, epochOf, epochOfNullable, epochSeconds, toDate } from "./epoch.ts"
 export { atDatabase, atDecode, attemptDecode, isDatabaseFault } from "./failure.ts"
+export { deleteInBatches } from "./batch.ts"
+export { whenSome } from "./conditions.ts"
+export {
+  claimLeaseCandidate,
+  completeLease,
+  exhaustLease,
+  failLease,
+  leaseClaimSet,
+  type LeaseHandle,
+  type LeaseTable,
+} from "./lease-queue.ts"
 export { migrate } from "./migrate.ts"
+export { slicePage } from "./pagination.ts"

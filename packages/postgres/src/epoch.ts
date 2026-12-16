@@ -20,3 +20,8 @@ export const epochMillis = Schema.Date.pipe(
 
 export const epochOf = (column: AnyPgColumn) =>
   sql<number>`extract(epoch from ${column})::double precision`.mapWith(Number)
+
+export const epochOfNullable = (column: AnyPgColumn) =>
+  sql<number | null>`extract(epoch from ${column})::double precision`.mapWith((value: unknown) =>
+    value === null ? null : Number(value),
+  )
