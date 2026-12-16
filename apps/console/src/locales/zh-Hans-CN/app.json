@@ -1,4 +1,6 @@
 {
+  "auth.artwork.pause": "暂停背景动画",
+  "auth.artwork.play": "播放背景动画",
   "auth.backToSignIn": "返回登录",
   "auth.email": "邮箱",
   "auth.emailInvalid": "请输入有效的邮箱地址。",

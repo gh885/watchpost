@@ -11,13 +11,16 @@ export function TextField({
   readonly label?: string | undefined
   readonly description?: string | undefined
 }) {
-  const { field, invalid, inputProps } = useTextFieldBinding(onChange)
+  const { field, invalid, normalizedErrors, descriptionId, errorId, inputProps } =
+    useTextFieldBinding(onChange, description !== undefined)
   return (
     <FieldShell
       id={field.name}
       label={label}
       description={description}
-      errors={field.state.meta.errors}
+      descriptionId={descriptionId}
+      errors={normalizedErrors}
+      errorId={errorId}
       invalid={invalid}
     >
       <Input {...inputProps} {...props} />

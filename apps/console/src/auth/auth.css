@@ -20,7 +20,9 @@
 .auth-page-star {
   transform-box: fill-box;
   transform-origin: center;
-  animation: auth-twinkle 2.5s ease-in-out infinite;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: auth-twinkle 2.5s ease-in-out infinite;
+  }
 }
 
 .auth-page-art-canvas {
@@ -37,31 +39,35 @@
   --enter-y: 0%;
   --drift-x: 0%;
   --drift-y: 0%;
-  opacity: 0;
-  animation: auth-layer-enter 300ms cubic-bezier(0.22, 1, 0.36, 1) var(--enter-delay, 0s) forwards;
+  @media (prefers-reduced-motion: no-preference) {
+    opacity: 0;
+    animation: auth-layer-enter 300ms cubic-bezier(0.22, 1, 0.36, 1) var(--enter-delay, 0s) forwards;
+    &[data-playback="idle"] .auth-page-art-sprite,
+    &[data-playback="hover"] .auth-page-art-sprite {
+      animation: auth-sprite var(--sprite-duration) steps(var(--frames), end) infinite;
+    }
+    &[data-playback="hover"] {
+      .auth-page-art-sprite {
+        animation-play-state: paused;
+      }
+      &:hover .auth-page-art-sprite {
+        animation-play-state: running;
+      }
+    }
+    &[data-playback="reaction"]:hover .auth-page-art-sprite {
+      object-position: 100% 0;
+    }
+  }
   &[data-playback="hover"],
   &[data-playback="reaction"] {
     pointer-events: auto;
   }
-  &[data-playback="idle"] .auth-page-art-sprite,
-  &[data-playback="hover"] .auth-page-art-sprite {
-    animation: auth-sprite var(--sprite-duration) steps(var(--frames), end) infinite;
-  }
-  &[data-playback="hover"] {
-    .auth-page-art-sprite {
-      animation-play-state: paused;
-    }
-    &:hover .auth-page-art-sprite {
-      animation-play-state: running;
-    }
-  }
-  &[data-playback="reaction"]:hover .auth-page-art-sprite {
-    object-position: 100% 0;
-  }
 }
 
 .auth-page-art-drift {
-  animation: auth-drift 1.5s ease-in-out infinite alternate;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: auth-drift 1.5s ease-in-out infinite alternate;
+  }
 }
 
 .auth-page-art-sprite,
@@ -75,11 +81,37 @@
   top: calc(100% + 32px);
   width: clamp(140px, 18vw, 200px);
   aspect-ratio: 400 / 503;
-  animation: auth-sprite 0.2s steps(4, end) infinite;
+  @media (prefers-reduced-motion: no-preference) {
+    animation: auth-sprite 0.2s steps(4, end) infinite;
+  }
 }
 
 .auth-submit {
-  animation: auth-submit-in 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  @media (prefers-reduced-motion: no-preference) {
+    animation: auth-submit-in 200ms cubic-bezier(0.22, 1, 0.36, 1);
+  }
+}
+
+.auth-motion-toggle {
+  border-color: var(--auth-border);
+  background: var(--auth-surface);
+  color: var(--auth-content-muted);
+  &:hover {
+    color: var(--auth-content);
+  }
+  @media (prefers-reduced-motion: reduce) {
+    display: none;
+  }
+}
+
+.auth-page[data-motion-paused="true"] {
+  .auth-page-star,
+  .auth-page-art-layer,
+  .auth-page-art-drift,
+  .auth-page-art-sprite,
+  .auth-page-critter {
+    animation-play-state: paused;
+  }
 }
 
 @keyframes auth-submit-in {
@@ -171,25 +203,6 @@
   }
   .auth-form-actions button {
     color: var(--auth-content-muted);
-    font-size: 13px;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .auth-page-art-layer {
-    opacity: 1;
-    transform: none;
-    &[data-playback="reaction"] .auth-page-art-sprite {
-      object-position: 0 0;
-    }
-  }
-  .auth-page-art-layer,
-  .auth-page-art-drift,
-  .auth-page-art-sprite,
-  .auth-page-stars,
-  .auth-page-star,
-  .auth-page-critter,
-  .auth-submit {
-    animation: none;
+    font-size: var(--font-size-caption);
   }
 }

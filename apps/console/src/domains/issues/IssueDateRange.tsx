@@ -2,7 +2,7 @@ import { IconCheckmark } from "@sentry/icons/checkmark"
 import { IconChevron } from "@sentry/icons/chevron"
 import { IconSearch } from "@sentry/icons/search"
 import { enUS, zhCN } from "date-fns/locale"
-import { useState } from "react"
+import { useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { dateFormat } from "#/shared/lib/intl.ts"
@@ -93,6 +93,7 @@ export function IssueDateRange({
         query === "" || text.toLowerCase().includes(relative) || value === relative,
     ),
   ]
+  const lastCompositionEndAt = useRef<number | null>(null)
   const apply = (range: string) => {
     onChange({ range, start: undefined, end: undefined })
     setPanel({ kind: "closed" })
@@ -167,7 +168,18 @@ export function IssueDateRange({
                   onChange={(e) => {
                     setPanel({ kind: "relative", query: e.target.value })
                   }}
+                  onCompositionEnd={(e) => {
+                    lastCompositionEndAt.current = e.timeStamp
+                  }}
                   onKeyDown={(e) => {
+                    if (e.nativeEvent.isComposing) return
+                    if (
+                      e.key === "Enter" &&
+                      lastCompositionEndAt.current !== null &&
+                      Math.abs(e.timeStamp - lastCompositionEndAt.current) < 50
+                    ) {
+                      return
+                    }
                     if (e.key === "Enter" && relativeOption) {
                       e.preventDefault()
                       apply(relativeOption[0])

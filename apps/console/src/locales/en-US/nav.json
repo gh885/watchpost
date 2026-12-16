@@ -90,6 +90,8 @@
   "settings.scopes.account": "Account",
   "settings.scopes.organization": "Org",
   "settings.scopes.project": "Project",
-  "theme.toDark": "Switch to dark",
-  "theme.toLight": "Switch to light"
+  "theme.dark": "Dark",
+  "theme.label": "Theme",
+  "theme.light": "Light",
+  "theme.system": "System"
 }

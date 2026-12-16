@@ -75,7 +75,7 @@ function CodeBlockActions({
     <div
       data-slot="code-block-actions"
       className={cn(
-        "-my-1 ms-auto -me-1.5 flex shrink-0 items-center gap-1 [[data-slot=code-block]>&]:absolute [[data-slot=code-block]>&]:end-2 [[data-slot=code-block]>&]:top-2 [[data-slot=code-block]>&]:z-10 [[data-slot=code-block]>&]:m-0 [[data-slot=code-block]>&]:opacity-0 [[data-slot=code-block]>&]:transition-opacity [[data-slot=code-block]>&]:group-focus-within/code-block:opacity-100 [[data-slot=code-block]>&]:group-hover/code-block:opacity-100 group-data-[size=sm]/code-block:[[data-slot=code-block]>&]:end-1.5 group-data-[size=sm]/code-block:[[data-slot=code-block]>&]:top-1.5 [[data-slot=code-block]>&]:pointer-coarse:opacity-100 [[data-slot=code-block]>&]:*:[button]:bg-background [[data-slot=code-block]>&]:*:[button]:ring-1 [[data-slot=code-block]>&]:*:[button]:ring-foreground/10",
+        "-my-1 ms-auto -me-1.5 flex shrink-0 items-center gap-1 [[data-slot=code-block]>&]:absolute [[data-slot=code-block]>&]:end-2 [[data-slot=code-block]>&]:top-2 [[data-slot=code-block]>&]:z-10 [[data-slot=code-block]>&]:m-0 [[data-slot=code-block]>&]:opacity-0 [[data-slot=code-block]>&]:transition-opacity [[data-slot=code-block]>&]:group-focus-within/code-block:opacity-100 [[data-slot=code-block]>&]:group-hover/code-block:opacity-100 [[data-slot=code-block]>&]:has-[[data-copied],[data-failed]]:opacity-100 group-data-[size=sm]/code-block:[[data-slot=code-block]>&]:end-1.5 group-data-[size=sm]/code-block:[[data-slot=code-block]>&]:top-1.5 [[data-slot=code-block]>&]:pointer-coarse:opacity-100 [[data-slot=code-block]>&]:*:[button]:bg-background [[data-slot=code-block]>&]:*:[button]:ring-1 [[data-slot=code-block]>&]:*:[button]:ring-foreground/10",
         className
       )}
       {...props}
@@ -85,38 +85,51 @@ function CodeBlockActions({
 
 function CodeBlockCopyButton({
   value,
+  copyLabel = "Copy",
+  copiedLabel = "Copied",
+  failedLabel = "Copy failed",
   variant = "ghost",
   size = "icon-xs",
   className,
   onClick,
   ...props
-}: React.ComponentProps<typeof Button> & { value: string }) {
-  const [copied, setCopied] = React.useState(false)
+}: React.ComponentProps<typeof Button> & {
+  value: string
+  copyLabel?: string
+  copiedLabel?: string
+  failedLabel?: string
+}) {
+  const [status, setStatus] = React.useState<"idle" | "copied" | "failed">("idle")
 
   React.useEffect(() => {
-    if (!copied) {
+    if (status === "idle") {
       return
     }
 
-    const timeout = setTimeout(() => setCopied(false), 2000)
+    const timeout = setTimeout(() => setStatus("idle"), 2000)
     return () => clearTimeout(timeout)
-  }, [copied])
+  }, [status])
+
+  const copied = status === "copied"
+  const failed = status === "failed"
+  const announcement = copied ? copiedLabel : failed ? failedLabel : ""
 
   return (
     <>
       <Button
         data-slot="code-block-copy-button"
         data-copied={copied || undefined}
+        data-failed={failed || undefined}
         variant={variant}
         size={size}
-        aria-label={copied ? "Copied" : "Copy"}
+        aria-label={copied ? copiedLabel : failed ? failedLabel : copyLabel}
         className={cn(className)}
         onClick={(event) => {
           onClick?.(event)
           navigator.clipboard
             .writeText(value)
-            .then(() => setCopied(true))
-            .catch(() => {})
+            .then(() => setStatus("copied"))
+            .catch(() => setStatus("failed"))
         }}
         {...props}
       >
@@ -127,7 +140,7 @@ function CodeBlockCopyButton({
         )}
       </Button>
       <span aria-live="polite" className="sr-only">
-        {copied ? "Copied" : ""}
+        {announcement}
       </span>
     </>
   )

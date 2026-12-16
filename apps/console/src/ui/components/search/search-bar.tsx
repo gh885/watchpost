@@ -404,8 +404,21 @@ export function SearchBar({
       ?.scrollIntoView({ block: "nearest" })
   }, [browseIndex, browsing, clampedIndex, open, panelId])
 
+  const lastCompositionEndAt = React.useRef<number | null>(null)
+
+  function handleCompositionEnd(event: React.CompositionEvent<HTMLInputElement>) {
+    lastCompositionEndAt.current = event.timeStamp
+  }
+
   function handleKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
     if (event.nativeEvent.isComposing) return
+    if (
+      event.key === "Enter" &&
+      lastCompositionEndAt.current !== null &&
+      Math.abs(event.timeStamp - lastCompositionEndAt.current) < 50
+    ) {
+      return
+    }
     if (browsing) {
       if (event.key === "ArrowDown" && browseItems.length > 0) {
         event.preventDefault()
@@ -557,6 +570,7 @@ export function SearchBar({
                           onChange={(event) => {
                             send({ type: "CHANGE_DRAFT", value: event.target.value })
                           }}
+                          onCompositionEnd={handleCompositionEnd}
                           onKeyDown={handleKeyDown}
                           onBlur={() => {
                             send({ type: "BLUR" })
@@ -622,6 +636,7 @@ export function SearchBar({
           onChange={(event) => {
             send({ type: "CHANGE_DRAFT", value: event.target.value })
           }}
+          onCompositionEnd={handleCompositionEnd}
           onKeyDown={handleKeyDown}
           onClick={() => {
             send({ type: "CLICK_INPUT" })

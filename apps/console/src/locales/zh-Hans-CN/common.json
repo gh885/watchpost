@@ -1,5 +1,9 @@
 {
   "actions.cancel": "取消",
+  "actions.closeNotification": "关闭通知",
+  "actions.copied": "已复制",
+  "actions.copy": "复制",
+  "actions.copyFailed": "复制失败",
   "actions.edit": "编辑",
   "actions.refresh": "刷新",
   "actions.save": "保存",

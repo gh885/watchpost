@@ -5,6 +5,12 @@
 
   html {
     font-family: var(--font-sans);
+    color-scheme: dark light;
+    accent-color: var(--color-primary);
+    scrollbar-color: var(--color-border-strong) transparent;
+  }
+
+  [data-color-scheme="dark"] {
     color-scheme: dark;
   }
 
@@ -45,12 +51,28 @@
 }
 
 @media (prefers-reduced-motion: reduce) {
-  *,
-  *::before,
-  *::after {
+  html {
     scroll-behavior: auto;
-    animation-duration: 0.01ms !important;
-    animation-iteration-count: 1 !important;
-    transition-duration: 0.01ms !important;
+  }
+
+  [data-slot="button"] {
+    transition-property: background-color, color, border-color;
+  }
+
+  [data-slot="button"]:hover,
+  [data-slot="button"]:active {
+    transform: none;
+  }
+
+  [data-slot="skeleton"] {
+    animation: none;
+  }
+
+  [data-slot="spinner"] {
+    animation-duration: 6s;
+  }
+
+  [data-slot="toast"] {
+    transition-property: opacity;
   }
 }

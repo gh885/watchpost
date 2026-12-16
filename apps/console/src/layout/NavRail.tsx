@@ -23,11 +23,17 @@ import {
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
   toast,
   useSidebar,
   useTheme,
+  type ThemePreference,
 } from "@/index.ts"
 
 import { LocaleSwitcher } from "./LocaleSwitcher.tsx"
@@ -168,7 +174,6 @@ export function NavRail({ inDrawer = false }: { readonly inDrawer?: boolean }) {
                 <a
                   key={id}
                   href={scopeHrefs[id]}
-                  aria-label={label}
                   aria-current={active ? "page" : undefined}
                   data-active={active}
                   className={RAIL_LINK}
@@ -182,7 +187,7 @@ export function NavRail({ inDrawer = false }: { readonly inDrawer?: boolean }) {
               <Link
                 key={id}
                 to={to}
-                aria-label={sectionLabel(t, id)}
+                aria-current={id === section ? "page" : undefined}
                 data-active={id === section}
                 className={RAIL_LINK}
                 onClick={closeDrawer}
@@ -295,11 +300,16 @@ function NavigationTools({ mobile = false }: { readonly mobile?: boolean }) {
 
 function AccountMenu() {
   const { t } = useTranslation("nav")
-  const { theme, setTheme } = useTheme()
+  const { preference, setTheme } = useTheme()
   const { isMobile } = useSidebar()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
   const email = authClient.useSession().data?.user.email
+  const themeOptions: readonly { readonly value: ThemePreference; readonly label: string }[] = [
+    { value: "system", label: t("theme.system") },
+    { value: "light", label: t("theme.light") },
+    { value: "dark", label: t("theme.dark") },
+  ]
 
   return (
     <DropdownMenu>
@@ -321,13 +331,23 @@ function AccountMenu() {
       >
         <DropdownMenuGroup>
           <DropdownMenuLabel>{email ?? t("actions.account")}</DropdownMenuLabel>
-          <DropdownMenuItem
-            onClick={() => {
-              setTheme(theme === "dark" ? "light" : "dark")
-            }}
-          >
-            {theme === "dark" ? t("theme.toLight") : t("theme.toDark")}
-          </DropdownMenuItem>
+          <DropdownMenuSub>
+            <DropdownMenuSubTrigger>{t("theme.label")}</DropdownMenuSubTrigger>
+            <DropdownMenuSubContent>
+              <DropdownMenuRadioGroup
+                value={preference}
+                onValueChange={(value: unknown) => {
+                  if (value === "system" || value === "light" || value === "dark") setTheme(value)
+                }}
+              >
+                {themeOptions.map((option) => (
+                  <DropdownMenuRadioItem key={option.value} value={option.value}>
+                    {option.label}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuRadioGroup>
+            </DropdownMenuSubContent>
+          </DropdownMenuSub>
         </DropdownMenuGroup>
         <DropdownMenuSeparator />
         <LocaleSwitcher />
