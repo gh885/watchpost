@@ -1,5 +1,7 @@
+import { api } from "@watchpost/contract"
 import type { SocialProvider } from "@watchpost/identity"
 import { Context, DateTime, Duration, Effect, Layer } from "effect"
+import { HttpApiBuilder } from "effect/http-api"
 
 class AuthProviders extends Context.Service<AuthProviders, readonly SocialProvider[]>()(
   "watchpost/api/AuthProviders",
@@ -14,11 +16,17 @@ export const authProviders = (providers: readonly SocialProvider[]) =>
 
 export const eventRetention = (days: number) => Layer.succeed(EventRetention, days)
 
-export const getConfig = Effect.fn("config.public")(function* () {
-  const socialProviders = yield* AuthProviders
-  const days = yield* EventRetention
-  const retentionStart = DateTime.toEpochMillis(
-    DateTime.subtractDuration(yield* DateTime.now, Duration.days(days)),
-  )
-  return { socialProviders, eventRetentionStart: Math.floor(retentionStart / 1000) }
-})
+export const configHandlers = HttpApiBuilder.group(api, "config", (handlers) =>
+  Effect.gen(function* () {
+    const socialProviders = yield* AuthProviders
+    const days = yield* EventRetention
+    return handlers.handleAll({
+      getConfig: Effect.fn("config.public")(function* () {
+        const retentionStart = DateTime.toEpochMillis(
+          DateTime.subtractDuration(yield* DateTime.now, Duration.days(days)),
+        )
+        return { socialProviders, eventRetentionStart: Math.floor(retentionStart / 1000) }
+      }),
+    })
+  }),
+)

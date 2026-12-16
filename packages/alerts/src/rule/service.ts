@@ -1,24 +1,20 @@
-import type { EventIdSchema } from "@watchpost/events/interfaces"
+import { EventIdSchema } from "@watchpost/events/interfaces"
 import type { CorruptError, UnavailableError } from "@watchpost/failure"
-import type { IssueId } from "@watchpost/issues"
+import { IssueIdSchema, type IssueId } from "@watchpost/issues"
 import type { Db } from "@watchpost/postgres"
-import type { ProjectId } from "@watchpost/projects"
-import { Context, type Effect, type Option } from "effect"
+import { ProjectIdSchema, type ProjectId } from "@watchpost/projects"
+import { Context, type Effect, type Option, Schema } from "effect"
 
-import type { AlertAction, AlertCondition, AlertRule, AlertRuleId } from "./model.ts"
+import {
+  AlertRuleIdSchema,
+  type AlertAction,
+  type AlertCondition,
+  type AlertRule,
+  type AlertRuleId,
+} from "./model.ts"
 
 export type AlertError = CorruptError | UnavailableError
-
-export type AlertStoreError = CorruptError | UnavailableError
-
-export type CreateRuleInput = {
-  readonly projectId: ProjectId
-  readonly name: string
-  readonly condition: AlertCondition
-  readonly throttleSeconds: number
-  readonly enabled: boolean
-  readonly actions: readonly AlertAction[]
-}
+export type AlertStoreError = AlertError
 
 export type UpdateRuleInput = {
   readonly name: string
@@ -28,16 +24,20 @@ export type UpdateRuleInput = {
   readonly actions: readonly AlertAction[]
 }
 
-export type AlertHit = {
-  readonly id: string
-  readonly ruleId: AlertRuleId
-  readonly ruleName: string
-  readonly projectId: ProjectId
-  readonly issueId: IssueId
-  readonly eventId: typeof EventIdSchema.Type
-  readonly observed: number
-  readonly firedAt: number
-}
+export type CreateRuleInput = UpdateRuleInput & { readonly projectId: ProjectId }
+
+export const AlertHitSchema = Schema.Struct({
+  id: Schema.String,
+  ruleId: AlertRuleIdSchema,
+  ruleName: Schema.String,
+  projectId: ProjectIdSchema,
+  issueId: IssueIdSchema,
+  eventId: EventIdSchema,
+  observed: Schema.Int,
+  firedAt: Schema.Finite,
+})
+
+export type AlertHit = typeof AlertHitSchema.Type
 
 export type RuleStats = {
   readonly hits: number

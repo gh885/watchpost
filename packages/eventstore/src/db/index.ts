@@ -1,1 +1,1 @@
-export { eventStoreLayer } from "./layer.ts"
+export { eventStoreLayer } from "../events/postgres.ts"

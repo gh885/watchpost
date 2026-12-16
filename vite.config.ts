@@ -169,16 +169,6 @@ export default defineConfig({
             { pattern: "^SidebarHeader$", allow: ["console-secondary-header"] },
             { pattern: "^SidebarMenu$", allow: ["console-section-menu"] },
             { pattern: "^CollapsibleTrigger$", allow: ["console-navigation-group"] },
-            {
-              pattern: "^Button$",
-              allow: [
-                "console-sort-trigger",
-                "console-environment-filter",
-                "console-project-filter",
-                "console-range-filter",
-                "console-save-view",
-              ],
-            },
             { pattern: "^ButtonGroup$", allow: ["console-feed-filters"] },
             {
               pattern: "^Separator$",
@@ -186,7 +176,6 @@ export default defineConfig({
             },
             { pattern: "^TableHead$", allow: ["console-select-column", "layout", "typography"] },
             { pattern: "^TableCell$", allow: ["console-select-column", "layout", "typography"] },
-            { pattern: "^DropdownMenuContent$", allow: ["console-navigation-menu"] },
           ],
         },
       ],
@@ -275,6 +264,14 @@ export default defineConfig({
           "effecttsgo/missing-concurrency-option": "error",
           "effecttsgo/nested-effect-gen-yield": "warn",
           "effecttsgo/process-env": "error",
+        },
+      },
+      {
+        files: ["packages/*/test/**", "apps/*/test/**", "tests/**"],
+        rules: {
+          "effecttsgo/global-date-in-effect": "off",
+          "effecttsgo/global-json-in-effect": "off",
+          "effecttsgo/nested-effect-gen-yield": "off",
         },
       },
       {

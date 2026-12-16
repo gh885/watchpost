@@ -1,7 +1,11 @@
-export { decodeEvent, UnreadableEvent } from "./event/event.ts"
-export type { DecodedPayload, PayloadErrorCode } from "./event/payload.ts"
-export type { DecodedEvent } from "./event/event.ts"
-export type { Envelope, EnvelopeItem } from "./envelope/envelope.ts"
-export type { EnvelopeHeader, ItemHeader } from "./envelope/header.ts"
-export type { ParseErrorCode, ParseFailure } from "./envelope/failure.ts"
-export { parseEnvelope } from "./envelope/parse.ts"
+export { decodeEvent, UnreadableEvent, type DecodedEvent } from "./event.ts"
+export {
+  parseEnvelope,
+  type Envelope,
+  type EnvelopeHeader,
+  type EnvelopeItem,
+  type ParseErrorCode,
+  type ParseFailure,
+  type ItemHeader,
+} from "./parse.ts"
+export type { DecodedPayload, PayloadErrorCode } from "./payload.ts"

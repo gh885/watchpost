@@ -11,6 +11,18 @@
   --font-mono: var(--scraps-font-family-mono);
   --font-heading: var(--scraps-font-family-sans);
 
+  --text-micro: var(--scraps-font-size-xs);
+  --text-micro--line-height: 1.4;
+  --text-caption: var(--scraps-font-size-sm);
+  --text-caption--line-height: var(--scraps-font-line-height-fixed);
+  --text-body: var(--scraps-font-size-md);
+  --text-body--line-height: var(--scraps-font-line-height-comfortable);
+  --text-title: var(--scraps-font-size-lg);
+  --text-title--line-height: var(--scraps-font-line-height-compressed);
+
+  --spacing-rail: 74px;
+  --spacing-header: 49px;
+
   --radius-2xs: var(--scraps-radius-2xs);
   --radius-xs: var(--scraps-radius-xs);
   --radius-sm: var(--scraps-radius-sm);

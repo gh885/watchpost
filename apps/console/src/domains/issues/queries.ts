@@ -5,28 +5,23 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query"
-import {
-  EventIdSchema,
-  IssueIdSchema,
-  ProjectIdSchema,
-  type Cursor,
-  type GetIssueArgs,
-  type Issue,
-  type IssuePriority,
-  type IssueStatus,
-  type IssueTagSort,
-  type ListIssuesArgs,
-  type SavedIssueViewInput,
+import type {
+  Cursor,
+  GetIssueArgs,
+  Issue,
+  IssuePriority,
+  IssueStatus,
+  IssueTagSort,
+  ListIssuesArgs,
+  SavedIssueViewInput,
 } from "@watchpost/contract"
-import { Option, Schema } from "effect"
+import { type Effect, Option } from "effect"
 
-import { callApi } from "#/shared/api/client.ts"
+import { type ApiClient, callApi } from "#/shared/api/client.ts"
+import { decodeEventId, decodeIssueId, decodeProjectId } from "#/shared/api/ids.ts"
 import { uniqueBy } from "#/shared/lib/array.ts"
 import { resolveRangeWindow } from "#/shared/lib/time.ts"
-
-export const decodeProjectId = Schema.decodeUnknownSync(ProjectIdSchema)
-const decodeIssueId = Schema.decodeUnknownSync(IssueIdSchema)
-const decodeEventId = Schema.decodeUnknownSync(EventIdSchema)
+import { useInvalidatingMutation } from "#/shared/query/mutations.ts"
 
 export type IssueFilters = Omit<ListIssuesArgs["query"], "cursor" | "limit">
 
@@ -36,55 +31,77 @@ export type IssueListFilters = Omit<IssueFilters, "start" | "end"> & {
   readonly end?: number
 }
 
-const DEFAULT_ISSUES_RANGE_SECONDS = 7 * 24 * 3600
-
-const issueKeys = {
-  project: (userId: Option.Option<string>, projectId: string) =>
-    ["issues", userId, projectId] as const,
-  details: (userId: Option.Option<string>, projectId: string) =>
-    [...issueKeys.project(userId, projectId), "detail"] as const,
-  detailScope: (userId: Option.Option<string>, projectId: string, issueId: string) =>
-    [...issueKeys.details(userId, projectId), issueId] as const,
-  detail: (
-    userId: Option.Option<string>,
-    projectId: string,
-    issueId: string,
-    filters: IssueDetailFilters,
-  ) => [...issueKeys.detailScope(userId, projectId, issueId), filters] as const,
-  event: (
-    userId: Option.Option<string>,
-    projectId: string,
-    issueId: string,
-    filters: IssueDetailFilters & { readonly eventId?: string },
-  ) => [...issueKeys.project(userId, projectId), "event", issueId, filters] as const,
-}
-
 export type IssueDetailFilters = Pick<GetIssueArgs["query"], "environment" | "start" | "end">
 
-export function issuesQueryOptions(
+export type IssueTagsFilters = {
+  readonly environment: string | undefined
+  readonly start: number | undefined
+  readonly end: number | undefined
+  readonly key: string | undefined
+  readonly search: string | undefined
+  readonly sort: IssueTagSort
+  readonly offset: number
+}
+
+const DEFAULT_ISSUES_RANGE_SECONDS = 7 * 24 * 3600
+
+const keyOf = (userId: Option.Option<string>, projectId: string, ...rest: readonly unknown[]) =>
+  ["issues", userId, projectId, ...rest] as const
+
+const projectParams = (projectId: string) => ({ projectId: decodeProjectId(projectId) })
+
+const issueParams = (projectId: string, issueId: string) => ({
+  projectId: decodeProjectId(projectId),
+  issueId: decodeIssueId(issueId),
+})
+
+const hasScope = (userId: Option.Option<string>, projectId: string, issueId = "1") =>
+  Boolean(projectId && issueId && Option.isSome(userId))
+
+const scopedQuery = <A, E>(
+  userId: Option.Option<string>,
+  projectId: string,
+  rest: readonly unknown[],
+  operation: (api: ApiClient) => Effect.Effect<A, E>,
+  issueId = "1",
+) =>
+  queryOptions({
+    queryKey: keyOf(userId, projectId, ...rest),
+    enabled: hasScope(userId, projectId, issueId),
+    queryFn: ({ signal }) => callApi(operation, signal),
+  })
+
+const useIssueActionMutation = <A, E, TVariables>(
+  userId: Option.Option<string>,
+  projectId: string,
+  scopes: readonly string[],
+  operation: (api: ApiClient, variables: TVariables) => Effect.Effect<A, E>,
+) =>
+  useInvalidatingMutation(
+    (variables: TVariables) => callApi((api) => operation(api, variables)),
+    () => scopes.map((scope) => keyOf(userId, projectId, scope)),
+  )
+
+export const issuesQueryOptions = (
   userId: Option.Option<string>,
   projectId: string,
   filters: IssueListFilters,
-) {
-  return infiniteQueryOptions({
-    queryKey: [...issueKeys.project(userId, projectId), "list", filters],
-    enabled: Boolean(projectId && Option.isSome(userId)),
+) =>
+  infiniteQueryOptions({
+    queryKey: keyOf(userId, projectId, "list", filters),
+    enabled: hasScope(userId, projectId),
     initialPageParam: undefined as Cursor | undefined,
     queryFn: ({ pageParam, signal }) => {
-      const { range, start: callApiedStart, end: callApiedEnd, ...rest } = filters
-      const window =
-        range === undefined
-          ? { start: callApiedStart, end: callApiedEnd }
-          : resolveRangeWindow(range, callApiedStart, callApiedEnd)
-      const start = window.start ?? Math.floor(Date.now() / 1000) - DEFAULT_ISSUES_RANGE_SECONDS
+      const { range, start, end, ...rest } = filters
+      const win = range === undefined ? { start, end } : resolveRangeWindow(range, start, end)
       return callApi(
         (api) =>
           api.issues.listIssues({
-            params: { projectId: decodeProjectId(projectId) },
+            params: projectParams(projectId),
             query: {
               ...rest,
-              start,
-              ...(window.end === undefined ? {} : { end: window.end }),
+              start: win.start ?? Math.floor(Date.now() / 1000) - DEFAULT_ISSUES_RANGE_SECONDS,
+              ...(win.end === undefined ? {} : { end: win.end }),
               ...(pageParam === undefined ? {} : { cursor: pageParam }),
               limit: 50,
             },
@@ -99,268 +116,159 @@ export function issuesQueryOptions(
         (issue) => issue.id,
       ),
   })
-}
 
-export function issueQueryOptions(
+export const issueQueryOptions = (
   userId: Option.Option<string>,
   projectId: string,
   issueId: string,
   filters: IssueDetailFilters,
-) {
-  return queryOptions({
-    queryKey: issueKeys.detail(userId, projectId, issueId, filters),
-    enabled: Boolean(projectId && issueId && Option.isSome(userId)),
-    queryFn: ({ signal }) =>
-      callApi(
-        (api) =>
-          api.issues.getIssue({
-            params: { projectId: decodeProjectId(projectId), issueId: decodeIssueId(issueId) },
-            query: filters,
-          }),
-        signal,
-      ),
-  })
-}
+) =>
+  scopedQuery(
+    userId,
+    projectId,
+    ["detail", issueId, filters],
+    (api) => api.issues.getIssue({ params: issueParams(projectId, issueId), query: filters }),
+    issueId,
+  )
 
-export function issueEventQueryOptions(
+export const issueEventQueryOptions = (
   userId: Option.Option<string>,
   projectId: string,
   issueId: string,
-  filters: IssueDetailFilters & { readonly eventId?: string },
-) {
-  const { eventId, ...eventFilters } = filters
-  return queryOptions({
-    queryKey: issueKeys.event(userId, projectId, issueId, filters),
-    enabled: Boolean(projectId && issueId && Option.isSome(userId)),
-    queryFn: ({ signal }) =>
-      callApi(
-        (api) =>
-          api.issues.selectIssueEvent({
-            params: { projectId: decodeProjectId(projectId), issueId: decodeIssueId(issueId) },
-            query:
-              eventId === undefined
-                ? eventFilters
-                : { ...eventFilters, eventId: decodeEventId(eventId) },
-          }),
-        signal,
-      ),
-  })
-}
+  { eventId, ...filters }: IssueDetailFilters & { readonly eventId?: string },
+) =>
+  scopedQuery(
+    userId,
+    projectId,
+    ["event", issueId, { ...filters, ...(eventId === undefined ? {} : { eventId }) }],
+    (api) =>
+      api.issues.selectIssueEvent({
+        params: issueParams(projectId, issueId),
+        query: eventId === undefined ? filters : { ...filters, eventId: decodeEventId(eventId) },
+      }),
+    issueId,
+  )
 
-function issueTagValuesQueryOptions(userId: Option.Option<string>, projectId: string, key: string) {
-  return queryOptions({
-    queryKey: [...issueKeys.project(userId, projectId), "tags", key],
-    enabled: Boolean(projectId && Option.isSome(userId)),
-    queryFn: ({ signal }) =>
-      callApi(
-        (api) =>
-          api.issues.getIssueTagValues({
-            params: { projectId: decodeProjectId(projectId) },
-            query: { key, limit: 20 },
-          }),
-        signal,
-      ),
-  })
-}
-
-export type IssueTagsFilters = {
-  readonly environment: string | undefined
-  readonly start: number | undefined
-  readonly end: number | undefined
-  readonly key: string | undefined
-  readonly search: string | undefined
-  readonly sort: IssueTagSort
-  readonly offset: number
-}
-
-export function issueTagsQueryOptions(
+export const issueTagsQueryOptions = (
   userId: Option.Option<string>,
   projectId: string,
   issueId: string,
   filters: IssueTagsFilters,
-) {
-  return queryOptions({
-    queryKey: [...issueKeys.project(userId, projectId), "tags", issueId, filters],
-    enabled: Boolean(projectId && issueId && Option.isSome(userId)),
-    queryFn: ({ signal }) =>
-      callApi(
-        (api) =>
-          api.issues.listIssueTags({
-            params: { projectId: decodeProjectId(projectId), issueId: decodeIssueId(issueId) },
-            query: {
-              ...(filters.environment === undefined ? {} : { environment: filters.environment }),
-              ...(filters.start === undefined ? {} : { start: filters.start }),
-              ...(filters.end === undefined ? {} : { end: filters.end }),
-              ...(filters.key === undefined ? {} : { key: filters.key }),
-              ...(filters.search === undefined ? {} : { search: filters.search }),
-              sort: filters.sort,
-              limit: 50,
-              offset: filters.offset,
-            },
-          }),
-        signal,
-      ),
-  })
+) => {
+  const { environment, start, end, key, search, sort, offset } = filters
+  return scopedQuery(
+    userId,
+    projectId,
+    ["tags", issueId, filters],
+    (api) =>
+      api.issues.listIssueTags({
+        params: issueParams(projectId, issueId),
+        query: {
+          ...(environment === undefined ? {} : { environment }),
+          ...(start === undefined ? {} : { start }),
+          ...(end === undefined ? {} : { end }),
+          ...(key === undefined ? {} : { key }),
+          ...(search === undefined ? {} : { search }),
+          sort,
+          limit: 50,
+          offset,
+        },
+      }),
+    issueId,
+  )
 }
 
-export function useIssueTagValues(userId: Option.Option<string>, projectId: string, key: string) {
-  return useQuery(issueTagValuesQueryOptions(userId, projectId, key))
-}
+export const useIssueTagValues = (userId: Option.Option<string>, projectId: string, key: string) =>
+  useQuery(
+    scopedQuery(userId, projectId, ["tags", key], (api) =>
+      api.issues.getIssueTagValues({ params: projectParams(projectId), query: { key, limit: 20 } }),
+    ),
+  )
 
-export function useBatchIssueStatus(userId: Option.Option<string>, projectId: string) {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: ({
-      ids,
-      status,
-    }: {
-      readonly ids: readonly string[]
-      readonly status: IssueStatus
-    }) =>
-      callApi((api) =>
-        api.issues.setIssuesStatus({
-          params: { projectId: decodeProjectId(projectId) },
-          payload: { issueIds: ids.map((issueId) => decodeIssueId(issueId)), status },
-        }),
-      ),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({
-        queryKey: [...issueKeys.project(userId, projectId), "list"],
-      })
-      await queryClient.invalidateQueries({
-        queryKey: issueKeys.details(userId, projectId),
-      })
-    },
-  })
-}
+const decodeIssueIds = (ids: readonly string[]) => ids.map((id) => decodeIssueId(id))
 
-export function useIssuePriority(userId: Option.Option<string>, projectId: string) {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: ({
-      issueIds,
-      priority,
-    }: {
-      readonly issueIds: readonly string[]
-      readonly priority: IssuePriority
-    }) =>
-      callApi((api) =>
-        api.issues.setIssuesPriority({
-          params: { projectId: decodeProjectId(projectId) },
-          payload: { issueIds: issueIds.map((issueId) => decodeIssueId(issueId)), priority },
-        }),
-      ),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({
-        queryKey: [...issueKeys.project(userId, projectId), "list"],
-      })
-      await queryClient.invalidateQueries({
-        queryKey: issueKeys.details(userId, projectId),
-      })
-    },
-  })
-}
+export const useBatchIssueStatus = (userId: Option.Option<string>, projectId: string) =>
+  useIssueActionMutation(
+    userId,
+    projectId,
+    ["list", "detail"],
+    (api, { ids, status }: { readonly ids: readonly string[]; readonly status: IssueStatus }) =>
+      api.issues.setIssuesStatus({
+        params: projectParams(projectId),
+        payload: { issueIds: decodeIssueIds(ids), status },
+      }),
+  )
 
-export function useIssueAssignee(userId: Option.Option<string>, projectId: string) {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: ({
-      issueId,
-      assigneeId,
-    }: {
-      readonly issueId: string
-      readonly assigneeId: Option.Option<string>
-    }) =>
-      callApi((api) =>
-        api.issues.setIssueAssignee({
-          params: { projectId: decodeProjectId(projectId), issueId: decodeIssueId(issueId) },
-          payload: { assigneeId: Option.getOrNull(assigneeId) },
-        }),
-      ),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({
-        queryKey: [...issueKeys.project(userId, projectId), "list"],
-      })
-      await queryClient.invalidateQueries({
-        queryKey: issueKeys.details(userId, projectId),
-      })
-      await queryClient.invalidateQueries({
-        queryKey: [...issueKeys.project(userId, projectId), "tags"],
-      })
-    },
-  })
-}
+export const useIssuePriority = (userId: Option.Option<string>, projectId: string) =>
+  useIssueActionMutation(
+    userId,
+    projectId,
+    ["list", "detail"],
+    (
+      api,
+      {
+        issueIds,
+        priority,
+      }: { readonly issueIds: readonly string[]; readonly priority: IssuePriority },
+    ) =>
+      api.issues.setIssuesPriority({
+        params: projectParams(projectId),
+        payload: { issueIds: decodeIssueIds(issueIds), priority },
+      }),
+  )
 
-function savedViewsQueryOptions(userId: Option.Option<string>, projectId: string) {
-  return queryOptions({
-    queryKey: [...issueKeys.project(userId, projectId), "views"],
-    enabled: Boolean(projectId && Option.isSome(userId)),
-    queryFn: ({ signal }) =>
-      callApi(
-        (api) => api.issues.listSavedViews({ params: { projectId: decodeProjectId(projectId) } }),
-        signal,
-      ),
-  })
-}
+export const useIssueAssignee = (userId: Option.Option<string>, projectId: string) =>
+  useIssueActionMutation(
+    userId,
+    projectId,
+    ["list", "detail", "tags"],
+    (
+      api,
+      {
+        issueId,
+        assigneeId,
+      }: { readonly issueId: string; readonly assigneeId: Option.Option<string> },
+    ) =>
+      api.issues.setIssueAssignee({
+        params: issueParams(projectId, issueId),
+        payload: { assigneeId: Option.getOrNull(assigneeId) },
+      }),
+  )
 
-export function useSavedIssueViews(userId: Option.Option<string>, projectId: string) {
-  return useQuery(savedViewsQueryOptions(userId, projectId))
-}
+export const useSavedIssueViews = (userId: Option.Option<string>, projectId: string) =>
+  useQuery(
+    scopedQuery(userId, projectId, ["views"], (api) =>
+      api.issues.listSavedViews({ params: projectParams(projectId) }),
+    ),
+  )
 
-export function useCreateSavedView(userId: Option.Option<string>, projectId: string) {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (input: SavedIssueViewInput) =>
-      callApi((api) =>
-        api.issues.createSavedView({
-          params: { projectId: decodeProjectId(projectId) },
-          payload: input,
-        }),
-      ),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({
-        queryKey: [...issueKeys.project(userId, projectId), "views"],
-      })
-    },
-  })
-}
+export const useCreateSavedView = (userId: Option.Option<string>, projectId: string) =>
+  useIssueActionMutation(userId, projectId, ["views"], (api, payload: SavedIssueViewInput) =>
+    api.issues.createSavedView({ params: projectParams(projectId), payload }),
+  )
 
-export function useUpdateSavedView(userId: Option.Option<string>, projectId: string) {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: ({ viewId, input }: { viewId: string; input: SavedIssueViewInput }) =>
-      callApi((api) =>
-        api.issues.updateSavedView({
-          params: { projectId: decodeProjectId(projectId), viewId },
-          payload: input,
-        }),
-      ),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({
-        queryKey: [...issueKeys.project(userId, projectId), "views"],
-      })
-    },
-  })
-}
+export const useUpdateSavedView = (userId: Option.Option<string>, projectId: string) =>
+  useIssueActionMutation(
+    userId,
+    projectId,
+    ["views"],
+    (api, { viewId, input }: { viewId: string; input: SavedIssueViewInput }) =>
+      api.issues.updateSavedView({
+        params: { ...projectParams(projectId), viewId },
+        payload: input,
+      }),
+  )
 
-export function useDeleteSavedView(userId: Option.Option<string>, projectId: string) {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (viewId: string) =>
-      callApi((api) =>
-        api.issues.deleteSavedView({
-          params: { projectId: decodeProjectId(projectId), viewId },
-        }),
-      ),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({
-        queryKey: [...issueKeys.project(userId, projectId), "views"],
-      })
-    },
-  })
-}
+export const useDeleteSavedView = (userId: Option.Option<string>, projectId: string) =>
+  useIssueActionMutation(userId, projectId, ["views"], (api, viewId: string) =>
+    api.issues.deleteSavedView({ params: { ...projectParams(projectId), viewId } }),
+  )
 
-export function useIssueStatus(userId: Option.Option<string>, projectId: string, issueId: string) {
+export const useIssueStatus = (
+  userId: Option.Option<string>,
+  projectId: string,
+  issueId: string,
+) => {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (
@@ -368,41 +276,33 @@ export function useIssueStatus(userId: Option.Option<string>, projectId: string,
     ) =>
       callApi((api) =>
         api.issues.setIssueStatus({
-          params: { projectId: decodeProjectId(projectId), issueId: decodeIssueId(issueId) },
+          params: issueParams(projectId, issueId),
           payload: typeof input === "string" ? { status: input } : input,
         }),
       ),
     onSuccess: async (issue) => {
-      await queryClient.cancelQueries({
-        queryKey: issueKeys.project(userId, projectId),
-      })
+      await queryClient.cancelQueries({ queryKey: keyOf(userId, projectId) })
       queryClient.setQueriesData<Issue>(
-        { queryKey: issueKeys.detailScope(userId, projectId, issueId) },
+        { queryKey: keyOf(userId, projectId, "detail", issueId) },
         (previous) => (previous === undefined ? previous : { ...previous, status: issue.status }),
       )
-      await queryClient.invalidateQueries({
-        queryKey: [...issueKeys.project(userId, projectId), "list"],
-      })
+      await queryClient.invalidateQueries({ queryKey: keyOf(userId, projectId, "list") })
     },
   })
 }
 
-export function useDeleteIssue(userId: Option.Option<string>, projectId: string, issueId: string) {
+export const useDeleteIssue = (
+  userId: Option.Option<string>,
+  projectId: string,
+  issueId: string,
+) => {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: () =>
-      callApi((api) =>
-        api.issues.deleteIssue({
-          params: { projectId: decodeProjectId(projectId), issueId: decodeIssueId(issueId) },
-        }),
-      ),
+      callApi((api) => api.issues.deleteIssue({ params: issueParams(projectId, issueId) })),
     onSuccess: async () => {
-      queryClient.removeQueries({
-        queryKey: issueKeys.detailScope(userId, projectId, issueId),
-      })
-      await queryClient.invalidateQueries({
-        queryKey: [...issueKeys.project(userId, projectId), "list"],
-      })
+      queryClient.removeQueries({ queryKey: keyOf(userId, projectId, "detail", issueId) })
+      await queryClient.invalidateQueries({ queryKey: keyOf(userId, projectId, "list") })
     },
   })
 }

@@ -2,41 +2,11 @@ import type { ReleaseFileChange } from "@watchpost/contract"
 import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
-import { firstLine } from "#/domains/releases/format.ts"
-import { useReleaseFiles } from "#/domains/releases/queries.ts"
-import { QueryState } from "#/shared/query/QueryState.tsx"
-import { Badge, Skeleton } from "@/index.ts"
+import { Badge } from "@/index.ts"
 
-const CELL = "px-3 py-2 text-left text-sm font-normal align-top"
-const CELL_MONO = "px-3 py-2 text-left font-mono text-xs"
-const HEAD = "border-b px-3 py-2 text-left text-xs font-medium text-muted-foreground"
-
-function FileChangeBadge({ type }: { readonly type: ReleaseFileChange["type"] }) {
-  const { t } = useTranslation("releases")
-  if (type === "A") return <Badge variant="outline">{t("detail.fileTypes.added")}</Badge>
-  if (type === "D") return <Badge variant="outline">{t("detail.fileTypes.deleted")}</Badge>
-  return <Badge variant="outline">{t("detail.fileTypes.modified")}</Badge>
-}
-
-function FileChangeRow({ file }: { readonly file: ReleaseFileChange }) {
-  const message = Option.getOrNull(file.commit_message)
-  const title = firstLine(message, file.commit_id)
-  return (
-    <tr className="border-b last:border-b-0">
-      <td className={CELL_MONO}>{file.filename}</td>
-      <td className={CELL}>
-        <FileChangeBadge type={file.type} />
-      </td>
-      <td className={`${CELL} max-w-md`}>
-        <span className="min-w-0 truncate" title={message ?? file.commit_id}>
-          <code className="mr-2 text-xs text-muted-foreground">{file.commit_id.slice(0, 7)}</code>
-          {title}
-        </span>
-      </td>
-      <td className={`${CELL} text-muted-foreground`}>{file.repository}</td>
-    </tr>
-  )
-}
+import { firstLine } from "./format.ts"
+import { useReleaseFiles } from "./queries.ts"
+import { RELEASE_CELL_TOP, RELEASE_CELL_TOP_MUTED, ReleaseQueryTable } from "./ReleaseTableCard.tsx"
 
 export function ReleaseFilesPanel({
   projectId,
@@ -46,52 +16,45 @@ export function ReleaseFilesPanel({
   readonly version: string
 }) {
   const { t } = useTranslation("releases")
-  const files = useReleaseFiles(projectId, version)
-
-  if (files.isPending) {
-    return (
-      <div className="flex flex-col gap-2">
-        {[0, 1, 2].map((index) => (
-          <Skeleton key={index} className="h-10 w-full" />
-        ))}
-      </div>
-    )
-  }
-  if (files.isError) {
-    return (
-      <QueryState
-        pending={false}
-        error={files.error}
-        onRetry={() => {
-          void files.refetch()
-        }}
-      />
-    )
-  }
-  if (files.data.files.length === 0) {
-    return (
-      <p className="rounded-md border bg-card px-4 py-10 text-center text-sm text-muted-foreground">
-        {t("detail.files.empty")}
-      </p>
-    )
+  const fileTypes: Record<ReleaseFileChange["type"], string> = {
+    A: t("detail.fileTypes.added"),
+    D: t("detail.fileTypes.deleted"),
+    M: t("detail.fileTypes.modified"),
   }
   return (
-    <div className="overflow-hidden rounded-md border bg-card">
-      <table className="w-full">
-        <thead>
-          <tr>
-            <th className={HEAD}>{t("detail.files.file")}</th>
-            <th className={HEAD}>{t("detail.files.change")}</th>
-            <th className={HEAD}>{t("detail.files.commit")}</th>
-            <th className={HEAD}>{t("detail.files.repository")}</th>
+    <ReleaseQueryTable
+      query={useReleaseFiles(projectId, version)}
+      select={(data) => data.files}
+      emptyTitle={t("detail.files.empty")}
+      headers={[
+        t("detail.files.file"),
+        t("detail.files.change"),
+        t("detail.files.commit"),
+        t("detail.files.repository"),
+      ]}
+      renderRow={(file) => {
+        const message = Option.getOrNull(file.commit_message)
+        return (
+          <tr
+            key={`${file.commit_id}:${file.filename}:${file.type}`}
+            className="border-b last:border-b-0"
+          >
+            <td className="px-3 py-2 text-left font-mono text-xs">{file.filename}</td>
+            <td className={RELEASE_CELL_TOP}>
+              <Badge variant="outline">{fileTypes[file.type]}</Badge>
+            </td>
+            <td className={`${RELEASE_CELL_TOP} max-w-md`}>
+              <span className="min-w-0 truncate" title={message ?? file.commit_id}>
+                <code className="mr-2 text-xs text-muted-foreground">
+                  {file.commit_id.slice(0, 7)}
+                </code>
+                {firstLine(message, file.commit_id)}
+              </span>
+            </td>
+            <td className={RELEASE_CELL_TOP_MUTED}>{file.repository}</td>
           </tr>
-        </thead>
-        <tbody>
-          {files.data.files.map((file) => (
-            <FileChangeRow key={`${file.commit_id}:${file.filename}:${file.type}`} file={file} />
-          ))}
-        </tbody>
-      </table>
-    </div>
+        )
+      }}
+    />
   )
 }

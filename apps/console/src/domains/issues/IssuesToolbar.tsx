@@ -5,16 +5,16 @@ import { useTranslation } from "react-i18next"
 
 import type { OrganizationMember } from "#/domains/organizations/queries.ts"
 import { callApi, type ProjectListItem } from "#/shared/api/client.ts"
+import { decodeProjectId } from "#/shared/api/ids.ts"
 import { Button, ButtonGroup, SearchBar, toast } from "@/index.ts"
 
 import { IssueDateRange } from "./IssueDateRange.tsx"
-import { IssueEnvironmentFilter } from "./IssueEnvironmentFilter.tsx"
-import { IssueProjectFilter } from "./IssueProjectFilter.tsx"
 import { IssueSort } from "./IssueSort.tsx"
-import { decodeProjectId, useIssueTagValues } from "./queries.ts"
+import { useIssueTagValues } from "./queries.ts"
 import { loadRecentSearches, recordRecentSearch } from "./recent-searches.ts"
 import { SaveIssueViewDialog } from "./SaveIssueViewDialog.tsx"
 import type { IssuesSearch, IssuesSearchPatch } from "./search.ts"
+import { IssueEnvironmentFilter, IssueProjectFilter } from "./SearchableFilterMenu.tsx"
 
 export function IssuesToolbar({
   search,
@@ -32,46 +32,40 @@ export function IssuesToolbar({
   readonly onChange: (value: IssuesSearchPatch, replace?: boolean) => void
 }) {
   const { t } = useTranslation("issues")
-  const assignedFacets = useIssueTagValues(
-    Option.fromUndefinedOr(userId),
-    projectId ?? "",
-    "assigned",
-  )
-  const environmentFacets = useIssueTagValues(
-    Option.fromUndefinedOr(userId),
-    projectId ?? "",
-    "environment",
-  )
-  const envValues = (environmentFacets.data?.values ?? []).map((facet) => facet.value)
+  const userOption = Option.fromUndefinedOr(userId)
+  const assignedFacets = useIssueTagValues(userOption, projectId ?? "", "assigned")
+  const envValues = (
+    useIssueTagValues(userOption, projectId ?? "", "environment").data?.values ?? []
+  ).map((facet) => facet.value)
   const recentKey = `watchpost:recent-issue-searches:${userId ?? "anonymous"}:${projectId ?? "all"}`
-  const [recentQueries, setRecentQueries] = useState<string[]>(() => loadRecentSearches(recentKey))
-  const [loadedRecentKey, setLoadedRecentKey] = useState(recentKey)
-  if (loadedRecentKey !== recentKey) {
-    setLoadedRecentKey(recentKey)
-    setRecentQueries(loadRecentSearches(recentKey))
-  }
+  const [recentState, setRecentState] = useState(() => ({
+    key: recentKey,
+    queries: loadRecentSearches(recentKey),
+  }))
+  const recentQueries =
+    recentState.key === recentKey ? recentState.queries : loadRecentSearches(recentKey)
+  const [saveOpen, setSaveOpen] = useState(false)
 
   const loadTagValues = useCallback(
     async (key: string, searchTerm: string, signal?: AbortSignal) => {
       if (projectId === undefined || projectId === "") return []
       try {
-        const result = await callApi(
-          (api) =>
-            api.issues.getIssueTagValues({
-              params: { projectId: decodeProjectId(projectId) },
-              query: { key, ...(searchTerm === "" ? {} : { search: searchTerm }), limit: 20 },
-            }),
-          signal,
-        )
-        return result.values
+        return (
+          await callApi(
+            (api) =>
+              api.issues.getIssueTagValues({
+                params: { projectId: decodeProjectId(projectId) },
+                query: { key, ...(searchTerm !== "" ? { search: searchTerm } : {}), limit: 20 },
+              }),
+            signal,
+          )
+        ).values
       } catch {
         return []
       }
     },
     [projectId],
   )
-
-  const [saveOpen, setSaveOpen] = useState(false)
 
   const filterKeySections = [
     {
@@ -101,9 +95,8 @@ export function IssuesToolbar({
           key: "assigned",
           description: t("search.assignedDescription"),
           getValues: (searchTerm: string) => {
-            const facets = assignedFacets.data?.values ?? []
             const wanted = searchTerm.toLowerCase()
-            const options = facets
+            const options = (assignedFacets.data?.values ?? [])
               .map((facet) => {
                 const member = members.find((item) => item.id === facet.value)
                 return {
@@ -113,9 +106,8 @@ export function IssuesToolbar({
                 }
               })
               .filter(
-                (option) =>
-                  option.value.toLowerCase().includes(wanted) ||
-                  option.label.toLowerCase().includes(wanted),
+                (o) =>
+                  o.value.toLowerCase().includes(wanted) || o.label.toLowerCase().includes(wanted),
               )
             return Promise.resolve([
               { value: "none", description: t("feed.unassigned") },
@@ -157,10 +149,6 @@ export function IssuesToolbar({
     },
   ]
 
-  function updateSearch(next: IssuesSearchPatch, replace = false) {
-    onChange(next, replace)
-  }
-
   return (
     <div className="console-feed-toolbar mb-4 grid min-w-0 items-start gap-2">
       <ButtonGroup className="console-feed-filters">
@@ -168,33 +156,33 @@ export function IssuesToolbar({
           projects={projects}
           projectId={projectId}
           onChange={(nextProjectId) => {
-            updateSearch({ projectId: nextProjectId, environment: undefined })
+            onChange({ projectId: nextProjectId, environment: undefined })
           }}
         />
         <IssueEnvironmentFilter
           values={envValues}
           value={search.environment}
           onChange={(environment) => {
-            updateSearch({ environment })
+            onChange({ environment })
           }}
         />
-        <IssueDateRange search={search} onChange={updateSearch} />
+        <IssueDateRange search={search} onChange={onChange} />
       </ButtonGroup>
       <SearchBar
         key={projectId ?? "all"}
         id="issue-search"
-        className="console-feed-search"
+        className="console-feed-search min-w-0"
         ariaLabel={t("search.placeholder")}
         placeholder={search.query === "" ? t("search.placeholder") : undefined}
         value={search.query ?? "is:unresolved"}
         onChange={(query) => {
-          updateSearch({ query }, true)
+          onChange({ query }, true)
         }}
         filterKeySections={filterKeySections}
         recentQueries={recentQueries}
         recentLabel={t("search.recentLabel")}
         onSubmitQuery={(query) => {
-          setRecentQueries(recordRecentSearch(recentKey, query))
+          setRecentState({ key: recentKey, queries: recordRecentSearch(recentKey, query) })
         }}
         onAskAI={() => {
           toast.add({ title: t("feed.seerUnavailable") })
@@ -224,15 +212,15 @@ export function IssuesToolbar({
               : t("search.removeText", { value: token.value }),
         }}
       />
-      <div className="console-feed-sort-save flex items-start gap-2">
+      <div className="console-feed-sort-save flex items-start gap-2 justify-self-end">
         <IssueSort
           value={search.sort}
           onChange={(sort) => {
-            updateSearch({ sort })
+            onChange({ sort })
           }}
         />
         <Button
-          className="console-save-view"
+          className="min-w-20"
           size="lg"
           disabled={
             projectId === undefined || projectId === "" || userId === undefined || userId === ""
@@ -244,7 +232,7 @@ export function IssuesToolbar({
           {t("feed.saveAs")}
         </Button>
       </div>
-      {saveOpen && projectId !== undefined && projectId !== "" ? (
+      {saveOpen && projectId !== undefined && projectId !== "" && (
         <SaveIssueViewDialog
           search={search}
           projectId={projectId}
@@ -253,7 +241,7 @@ export function IssuesToolbar({
             setSaveOpen(false)
           }}
         />
-      ) : null}
+      )}
     </div>
   )
 }

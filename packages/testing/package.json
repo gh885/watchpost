@@ -5,7 +5,9 @@
   "type": "module",
   "exports": {
     "./postgres": "./src/postgres.ts",
-    "./fixtures": "./src/fixtures.ts"
+    "./fixtures": "./src/fixtures.ts",
+    "./http": "./src/http.ts",
+    "./effect": "./src/effect.ts"
   },
   "dependencies": {
     "@effect/vitest": "catalog:",

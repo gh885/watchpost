@@ -51,7 +51,6 @@ const inboxRow = createSelectSchema(inbox, {
   attempts: (column) => column.check(Schema.isGreaterThanOrEqualTo(0)),
   receivedAt: () => epochSeconds,
   availableAt: () => epochSeconds,
-  leaseUntil: () => epochSeconds,
 })
 
 export const inboxColumns = Schema.Struct({

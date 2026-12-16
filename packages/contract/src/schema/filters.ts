@@ -1,12 +1,15 @@
+import { TimestampSchema } from "@watchpost/events/interfaces"
 import { Schema } from "effect"
 
-import { TimestampSchema } from "./vocabulary.ts"
+export const timeRangeFields = {
+  start: Schema.optionalKey(TimestampSchema),
+  end: Schema.optionalKey(TimestampSchema),
+}
 
 export const eventFilterFields = {
   environment: Schema.optionalKey(Schema.String),
   release: Schema.optionalKey(Schema.String),
-  start: Schema.optionalKey(TimestampSchema),
-  end: Schema.optionalKey(TimestampSchema),
+  ...timeRangeFields,
 }
 
 export const validEventRange = Schema.makeFilter(

@@ -1,22 +1,29 @@
-const isControl = (code: number): boolean => {
-  if (code === 0x0a || code === 0x09) return false
-  return code < 0x20 || code === 0x7f
-}
+import { Option } from "effect"
 
-export const sanitize = (text: string): string =>
-  Array.from(text, (character) => (isControl(character.codePointAt(0) ?? 0) ? " " : character))
-    .join("")
-    .trim()
+const isControl = (code: number): boolean =>
+  code !== 0x0a && code !== 0x09 && (code < 0x20 || code === 0x7f)
 
-const clamp = (text: string, limit: number): string =>
-  text.length > limit ? text.slice(0, limit) : text
+const stripControl = (text: string): string =>
+  Array.from(text, (character) =>
+    isControl(character.codePointAt(0) ?? 0) ? " " : character,
+  ).join("")
 
-export const clean = (text: string, limit: number): string => clamp(sanitize(text), limit)
+export const sanitize = (text: string): string => stripControl(text).trim()
 
-export const clip = (text: string, limit: number): string =>
-  clamp(
-    Array.from(text, (character) =>
-      isControl(character.codePointAt(0) ?? 0) ? " " : character,
-    ).join(""),
-    limit,
+export const clip = (text: string, limit: number): string => stripControl(text).slice(0, limit)
+
+export const cleanNonEmpty = (value: Option.Option<string>, limit: number): Option.Option<string> =>
+  Option.filter(
+    Option.map(value, (text) => sanitize(text).slice(0, limit)),
+    (text) => text !== "",
   )
+
+export const present = <K extends string, V>(
+  key: K,
+  option: Option.Option<V>,
+): { readonly [P in K]?: V } => {
+  if (Option.isNone(option)) return {}
+  const entry: { [P in K]?: V } = {}
+  entry[key] = option.value
+  return entry
+}

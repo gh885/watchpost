@@ -1,40 +1,37 @@
-import type { EventIdSchema } from "@watchpost/events/interfaces"
-import type { IssueId } from "@watchpost/issues"
+import { IssueIdSchema } from "@watchpost/issues"
 import type { Db } from "@watchpost/postgres"
-import type { ProjectId } from "@watchpost/projects"
-import { Context, type Effect, type Option } from "effect"
+import { ProjectIdSchema, type ProjectId } from "@watchpost/projects"
+import { Context, type Effect, type Option, Schema } from "effect"
 
-import type { AlertAction, AlertCondition, AlertRuleId, DeliveryState } from "../rule/model.ts"
-import type { AlertError, AlertStoreError } from "../rule/service.ts"
+import {
+  AlertActionSchema,
+  AlertRuleIdSchema,
+  DeliveryStateSchema,
+  type AlertAction,
+  type DeliveryState,
+} from "../rule/model.ts"
+import type { AlertError, AlertStoreError, HitInput } from "../rule/service.ts"
 import type { NotificationPayload } from "./model.ts"
 
-export type EnqueueInput = {
-  readonly ruleId: AlertRuleId
-  readonly ruleName: string
-  readonly projectId: ProjectId
-  readonly issueId: IssueId
-  readonly eventId: typeof EventIdSchema.Type
-  readonly condition: AlertCondition
-  readonly observed: number
-  readonly firedAt: number
-  readonly actions: readonly AlertAction[]
-}
+export type EnqueueInput = HitInput
 
-export type DeliveryRecord = {
-  readonly id: string
-  readonly ruleId: AlertRuleId
-  readonly ruleName: string
-  readonly hitId: string
-  readonly projectId: ProjectId
-  readonly issueId: IssueId
-  readonly target: AlertAction
-  readonly state: DeliveryState
-  readonly attempts: number
-  readonly lastError: Option.Option<string>
-  readonly availableAt: number
-  readonly createdAt: number
-  readonly deliveredAt: Option.Option<number>
-}
+export const DeliveryRecordSchema = Schema.Struct({
+  id: Schema.String,
+  ruleId: AlertRuleIdSchema,
+  ruleName: Schema.String,
+  hitId: Schema.String,
+  projectId: ProjectIdSchema,
+  issueId: IssueIdSchema,
+  target: AlertActionSchema,
+  state: DeliveryStateSchema,
+  attempts: Schema.Int,
+  lastError: Schema.OptionFromNullOr(Schema.String),
+  availableAt: Schema.Finite,
+  createdAt: Schema.Finite,
+  deliveredAt: Schema.OptionFromNullOr(Schema.Finite),
+})
+
+export type DeliveryRecord = typeof DeliveryRecordSchema.Type
 
 export type DeliveryQuery = {
   readonly state: Option.Option<DeliveryState>

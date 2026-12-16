@@ -1,61 +1,35 @@
-import { NodeRuntime, NodeServices } from "@effect/platform-node"
-import { databaseUrl } from "@watchpost/config"
 import { RecordedActionSchema } from "@watchpost/issues"
 import { actionLogLayer } from "@watchpost/issues/db"
 import { ActionLog } from "@watchpost/issues/service"
-import { live as postgres } from "@watchpost/postgres"
-import { ConfigProvider, Console, Effect, Layer, Schema } from "effect"
+import { Console, Effect } from "effect"
 import { Command, Flag } from "effect/cli"
 
-const connection = Layer.unwrap(Effect.map(databaseUrl, (url) => postgres({ url }))).pipe(
-  Layer.orDie,
-)
+import { logJson, runCli } from "./cli.ts"
 
-const consumerName = Flag.String("consumer").pipe(Flag.withDefault("worker"))
+const consumer = Flag.String("consumer").pipe(Flag.withDefault("worker"))
+const printAction = logJson(RecordedActionSchema)
 
 const dump = Command.make(
   "dump",
-  {
-    limit: Flag.Int("limit").pipe(Flag.withDefault(100)),
-    consumer: consumerName,
-  },
-  Effect.fn("ops.dumpActions")(function* ({ limit, consumer }) {
+  { limit: Flag.Int("limit").pipe(Flag.withDefault(100)), consumer },
+  Effect.fn("ops.dumpActions")(function* ({ limit, consumer: name }) {
     const log = yield* ActionLog
-    const cursor = yield* log.cursor(consumer).pipe(Effect.orDie)
+    const cursor = yield* log.cursor(name).pipe(Effect.orDie)
     const recorded = yield* log.read({ cursor, limit }).pipe(Effect.orDie)
-    yield* Effect.forEach(
-      recorded,
-      (entry) =>
-        Effect.flatMap(
-          Schema.encodeEffect(Schema.fromJsonString(RecordedActionSchema))(entry),
-          (line) => Console.log(line),
-        ),
-      { discard: true, concurrency: 1 },
-    )
+    yield* Effect.forEach(recorded, printAction, { discard: true, concurrency: 1 })
     const last = recorded.at(-1)
     yield* Console.log(last === undefined ? "没有可读取的活动" : `最后位置 ${last.position.id}`)
-    return yield* Effect.void
   }),
 )
 
 const reset = Command.make(
   "reset",
-  { consumer: consumerName },
-  Effect.fn("ops.resetActions")(function* ({ consumer }) {
+  { consumer },
+  Effect.fn("ops.resetActions")(function* ({ consumer: name }) {
     const log = yield* ActionLog
-    yield* log.advance(consumer, { occurredAt: 0, id: 0 }).pipe(Effect.orDie)
-    yield* Console.log(`已把 ${consumer} 的游标复位到起点`)
-    return yield* Effect.void
+    yield* log.advance(name, { occurredAt: 0, id: 0 }).pipe(Effect.orDie)
+    yield* Console.log(`已把 ${name} 的游标复位到起点`)
   }),
 )
 
-const program = Command.make("action-log").pipe(Command.withSubcommands([dump, reset]))
-
-const runtimeLayers = Layer.mergeAll(
-  NodeServices.layer,
-  ConfigProvider.layer(ConfigProvider.fromEnv()),
-  connection.pipe(Layer.provide(NodeServices.layer)),
-  actionLogLayer,
-)
-
-NodeRuntime.runMain(program.pipe(Command.run({ version: "0.0.0" }), Effect.provide(runtimeLayers)))
+runCli(Command.make("action-log").pipe(Command.withSubcommands([dump, reset])), actionLogLayer)

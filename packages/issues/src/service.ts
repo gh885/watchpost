@@ -1,11 +1,15 @@
-export type { ActionError, ReadOptions, RecordActionInput } from "./action-log/service.ts"
-export { ActionLog } from "./action-log/service.ts"
-export type {
-  IssueDetailOptions,
-  IssueError,
-  IssueReleaseInput,
-  IssueTagsOptions,
-  ListOptions,
-  RecordInput,
+export {
+  ActionLog,
+  type ActionError,
+  type ReadOptions,
+  type RecordActionInput,
+} from "./action-log/service.ts"
+export {
+  IssueStore,
+  type IssueDetailOptions,
+  type IssueError,
+  type IssueReleaseInput,
+  type IssueTagsOptions,
+  type ListOptions,
+  type RecordInput,
 } from "./issue/service.ts"
-export { IssueStore } from "./issue/service.ts"

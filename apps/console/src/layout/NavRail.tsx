@@ -9,10 +9,12 @@ import { IconSearch } from "@sentry/icons/search"
 import { IconSettings } from "@sentry/icons/settings"
 import { useQueryClient } from "@tanstack/react-query"
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router"
+import { cn } from "cn"
+import type { ComponentType, MouseEvent } from "react"
 import { useTranslation } from "react-i18next"
 
 import { authClient } from "#/auth/client.ts"
-import { useOrganizations } from "#/domains/organizations/queries.ts"
+import { useActiveOrganization } from "#/domains/organizations/queries.ts"
 import { useProjects } from "#/domains/projects/queries.ts"
 import {
   Button,
@@ -37,45 +39,96 @@ import {
   settingsProjectIdOf,
   settingsScopeLabel,
   settingsScopeOf,
-  type SettingsScope,
 } from "./nav.ts"
 
-const FALLBACK_INITIAL = "W"
+const RAIL_LINK =
+  "console-rail-link flex h-15 min-w-0 flex-none flex-col items-center gap-1 rounded-2xs px-1 pt-1 pb-2 text-muted-foreground no-underline"
+const AVATAR_BTN =
+  "flex size-8 cursor-pointer items-center justify-center overflow-hidden rounded-md border text-base font-medium shadow-popup"
+
+const railBody = (
+  Icon: ComponentType<{ readonly "aria-hidden"?: "true"; readonly className?: string }>,
+  label: string,
+) => (
+  <>
+    <span className="console-rail-icon flex size-8 items-center justify-center rounded-md border border-transparent">
+      <Icon aria-hidden="true" className="size-6" />
+    </span>
+    <span className="block max-w-full text-micro leading-4 font-medium tracking-tighter">
+      {label}
+    </span>
+  </>
+)
 
 export function NavRail({ inDrawer = false }: { readonly inDrawer?: boolean }) {
   const { t } = useTranslation("nav")
-  const pathname = useRouterState({ select: (state) => state.location.pathname })
+  const pathname = useRouterState({ select: (s) => s.location.pathname })
   const section = resolveSection(pathname)
-  const { isMobile, setOpenMobile } = useSidebar()
+  const { isMobile, openMobile, setOpenMobile, toggleSidebar } = useSidebar()
   const navigate = useNavigate()
-  const organizations = useOrganizations()
+  const { organizationId, organizations } = useActiveOrganization()
   const projects = useProjects(undefined, { autoSelect: false })
-  const { data: session } = authClient.useSession()
-  const activeOrganization = organizations.data?.find(
-    (item) => item.id === session?.session.activeOrganizationId,
-  )
-  const organizationName = activeOrganization?.name ?? t("organization")
 
-  if (isMobile && !inDrawer) return <MobileNavigationHeader />
+  if (isMobile && !inDrawer) {
+    return (
+      <header
+        data-slot="mobile-header"
+        className="flex h-header flex-none items-center justify-between border-b bg-surface px-3"
+      >
+        <Button
+          size="icon"
+          variant="outline"
+          aria-label={openMobile ? t("actions.collapse") : t("actions.expand")}
+          aria-controls="section-navigation"
+          aria-expanded={openMobile}
+          onClick={toggleSidebar}
+        >
+          <IconMenu aria-hidden="true" />
+        </Button>
+        <div className="flex items-center gap-2">
+          <div className="flex h-8 items-center rounded-md border shadow-popup">
+            <NavigationTools mobile />
+          </div>
+          <AccountMenu />
+        </div>
+      </header>
+    )
+  }
+
+  const orgName = organizations.find((o) => o.id === organizationId)?.name ?? t("organization")
+  const closeDrawer = () => {
+    if (!inDrawer) setOpenMobile(false)
+  }
+  const go = (href: string) => (e: MouseEvent<HTMLAnchorElement>) => {
+    e.preventDefault()
+    closeDrawer()
+    void navigate({ href })
+  }
+  const projectId = settingsProjectIdOf(pathname) ?? projects.projects[0]?.projectId
+  const activeScope = settingsScopeOf(pathname)
+  const scopeHrefs = {
+    organization: "/settings/organization/projects",
+    account: "/settings/account/api/auth-tokens",
+    project:
+      projectId === undefined
+        ? "/settings/organization/projects"
+        : `/settings/projects/${projectId}`,
+  }
 
   return (
     <nav
       aria-label={t("aria.main")}
-      className="console-rail flex h-full flex-none flex-col items-center"
+      className="z-20 flex h-full w-rail flex-none flex-col items-center border-r bg-card"
     >
-      <div className="console-rail-header flex w-full flex-none items-center justify-center border-b">
+      <div className="flex h-header w-full flex-none items-center justify-center border-b">
         {section === "settings" ? (
           <a
             href="/issues"
             aria-label={t("actions.backToApp")}
-            className="console-rail-back"
-            onClick={(event) => {
-              event.preventDefault()
-              if (!inDrawer) setOpenMobile(false)
-              void navigate({ href: "/issues" })
-            }}
+            className="flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-hover hover:text-foreground"
+            onClick={go("/issues")}
           >
-            <IconArrow direction="left" aria-hidden="true" />
+            <IconArrow direction="left" aria-hidden="true" className="size-4" />
           </a>
         ) : (
           <DropdownMenu>
@@ -83,20 +136,20 @@ export function NavRail({ inDrawer = false }: { readonly inDrawer?: boolean }) {
               render={
                 <button
                   type="button"
-                  className="console-brand flex size-8 items-center justify-center overflow-hidden border rounded-md font-medium cursor-pointer"
+                  className={cn(AVATAR_BTN, "bg-brand-accent text-on-vibrant")}
                   aria-label={t("actions.organization")}
                 />
               }
             >
-              {organizationName.slice(0, 1).toUpperCase()}
+              {orgName.slice(0, 1).toUpperCase()}
             </DropdownMenuTrigger>
             <DropdownMenuContent
               side={isMobile ? "bottom" : "right"}
               align="start"
-              className="console-navigation-menu"
+              className="min-w-50"
             >
               <DropdownMenuGroup>
-                <DropdownMenuLabel>{organizationName}</DropdownMenuLabel>
+                <DropdownMenuLabel>{orgName}</DropdownMenuLabel>
                 <DropdownMenuItem render={<Link to="/settings/organization/projects" />}>
                   <IconSettings aria-hidden="true" />
                   {t("sections.settings")}
@@ -106,49 +159,41 @@ export function NavRail({ inDrawer = false }: { readonly inDrawer?: boolean }) {
           </DropdownMenu>
         )}
       </div>
-      <div className="flex w-full min-h-0 flex-1 flex-col overflow-y-auto overscroll-contain p-1">
+      <div className="flex min-h-0 w-full flex-1 flex-col overflow-y-auto overscroll-contain p-1">
         {section === "settings"
-          ? settingsRailEntries(pathname, projects.projects[0]?.projectId).map((entry) => (
-              <a
-                key={entry.id}
-                href={entry.href}
-                aria-label={settingsScopeLabel(t, entry.id)}
-                aria-current={entry.id === settingsScopeOf(pathname) ? "page" : undefined}
-                data-active={entry.id === settingsScopeOf(pathname)}
-                className="console-rail-link flex min-w-0 flex-none flex-col items-center gap-1 text-muted-foreground no-underline"
-                onClick={settingsRailClick(navigate, entry.href, inDrawer, setOpenMobile)}
-              >
-                <span className="console-rail-icon flex w-8 h-8 items-center justify-center rounded-md">
-                  <entry.icon aria-hidden="true" />
-                </span>
-                <span className="console-rail-label max-w-full block font-medium leading-4">
-                  {settingsScopeLabel(t, entry.id)}
-                </span>
-              </a>
-            ))
-          : SECTIONS.map((item) => (
+          ? SETTINGS_SCOPES.map(({ id, icon }) => {
+              const label = settingsScopeLabel(t, id)
+              const active = id === activeScope
+              return (
+                <a
+                  key={id}
+                  href={scopeHrefs[id]}
+                  aria-label={label}
+                  aria-current={active ? "page" : undefined}
+                  data-active={active}
+                  className={RAIL_LINK}
+                  onClick={go(scopeHrefs[id])}
+                >
+                  {railBody(icon, label)}
+                </a>
+              )
+            })
+          : SECTIONS.map(({ id, to, icon }) => (
               <Link
-                key={item.id}
-                to={item.to}
-                aria-label={sectionLabel(t, item.id)}
-                data-active={item.id === section}
-                className="console-rail-link flex min-w-0 flex-none flex-col items-center gap-1 text-muted-foreground no-underline"
-                onClick={() => {
-                  if (!inDrawer) setOpenMobile(false)
-                }}
+                key={id}
+                to={to}
+                aria-label={sectionLabel(t, id)}
+                data-active={id === section}
+                className={RAIL_LINK}
+                onClick={closeDrawer}
               >
-                <span className="console-rail-icon flex w-8 h-8 items-center justify-center rounded-md">
-                  <item.icon aria-hidden="true" />
-                </span>
-                <span className="console-rail-label max-w-full block font-medium leading-4">
-                  {sectionLabel(t, item.id)}
-                </span>
+                {railBody(icon, sectionLabel(t, id))}
               </Link>
             ))}
       </div>
       {!inDrawer && (
-        <div className="flex flex-none flex-col items-center gap-2 py-2 px-0">
-          <div className="console-rail-tools flex flex-col w-8 border rounded-md">
+        <div className="flex flex-none flex-col items-center gap-2 py-2">
+          <div className="console-rail-tools flex w-8 flex-col rounded-md border bg-card shadow-popup">
             <NavigationTools />
           </div>
           <AccountMenu />
@@ -156,43 +201,6 @@ export function NavRail({ inDrawer = false }: { readonly inDrawer?: boolean }) {
       )}
     </nav>
   )
-}
-
-function settingsRailEntries(
-  pathname: string,
-  fallbackProjectId?: string,
-): readonly {
-  readonly id: SettingsScope
-  readonly icon: (typeof SETTINGS_SCOPES)[number]["icon"]
-  readonly href: string
-}[] {
-  const projectId = settingsProjectIdOf(pathname) ?? fallbackProjectId
-  return SETTINGS_SCOPES.map((scope) => ({
-    id: scope.id,
-    icon: scope.icon,
-    href: settingsScopeHref(scope.id, projectId),
-  }))
-}
-
-function settingsScopeHref(scope: SettingsScope, projectId: string | undefined): string {
-  if (scope === "organization") return "/settings/organization/projects"
-  if (scope === "account") return "/settings/account/api/auth-tokens"
-  return projectId === undefined
-    ? "/settings/organization/projects"
-    : `/settings/projects/${projectId}`
-}
-
-function settingsRailClick(
-  navigate: ReturnType<typeof useNavigate>,
-  href: string,
-  inDrawer: boolean,
-  setOpenMobile: (open: boolean) => void,
-) {
-  return (event: React.MouseEvent<HTMLAnchorElement>) => {
-    event.preventDefault()
-    if (!inDrawer) setOpenMobile(false)
-    void navigate({ href })
-  }
 }
 
 function NavigationTools({ mobile = false }: { readonly mobile?: boolean }) {
@@ -203,38 +211,66 @@ function NavigationTools({ mobile = false }: { readonly mobile?: boolean }) {
   }
   const actions = {
     search: {
+      name: "search",
       label: t("actions.search"),
       icon: IconSearch,
       onClick: () => document.getElementById("issue-search")?.focus(),
     },
-    onboarding: { label: t("actions.onboarding"), icon: IconCircleDashed, onClick: unavailable },
-    upgrade: { label: t("actions.upgrade"), icon: IconLightning, onClick: unavailable },
-    whatsNew: { label: t("actions.whatsNew"), icon: IconBroadcast, onClick: unavailable },
+    onboarding: {
+      name: "onboarding",
+      label: t("actions.onboarding"),
+      icon: IconCircleDashed,
+      onClick: unavailable,
+    },
+    upgrade: {
+      name: "upgrade",
+      label: t("actions.upgrade"),
+      icon: IconLightning,
+      onClick: unavailable,
+    },
+    whatsNew: {
+      name: "whatsNew",
+      label: t("actions.whatsNew"),
+      icon: IconBroadcast,
+      onClick: unavailable,
+    },
   }
-  const order = mobile
-    ? (["onboarding", "upgrade", "search"] as const)
-    : (["search", "onboarding", "upgrade", "whatsNew"] as const)
+  const items = mobile
+    ? [actions.onboarding, actions.upgrade, actions.search]
+    : [actions.search, actions.onboarding, actions.upgrade, actions.whatsNew]
+  const buttonClassName = mobile
+    ? "flex size-7.5 cursor-pointer items-center justify-center border-r last-of-type:border-r-0"
+    : "relative flex h-8 w-7.5 cursor-pointer items-center justify-center border-b text-foreground last:border-b-0"
+  const iconClassName = mobile ? "size-3.5" : "size-4"
+
   return (
     <>
-      {order.map((name) => {
-        const { label, icon: Icon, onClick } = actions[name]
-        return (
-          <button key={name} type="button" aria-label={label} onClick={onClick}>
-            <Icon aria-hidden="true" />
-            {!mobile && name === "onboarding" && (
-              <span className="console-onboarding-count absolute text-accent-foreground">{5}</span>
-            )}
-          </button>
-        )
-      })}
+      {items.map(({ name, label, icon: Icon, onClick }) => (
+        <button
+          key={name}
+          type="button"
+          className={buttonClassName}
+          aria-label={label}
+          onClick={onClick}
+        >
+          <Icon aria-hidden="true" className={iconClassName} />
+          {!mobile && name === "onboarding" && (
+            <span className="absolute text-micro text-accent-foreground">{5}</span>
+          )}
+        </button>
+      ))}
       <DropdownMenu>
-        <DropdownMenuTrigger render={<button type="button" aria-label={t("actions.help")} />}>
-          <IconEllipsis aria-hidden="true" />
+        <DropdownMenuTrigger
+          render={
+            <button type="button" className={buttonClassName} aria-label={t("actions.help")} />
+          }
+        >
+          <IconEllipsis aria-hidden="true" className={iconClassName} />
         </DropdownMenuTrigger>
         <DropdownMenuContent
           side={mobile ? undefined : isMobile ? "bottom" : "right"}
           align={mobile || !isMobile ? "end" : "center"}
-          className={mobile ? undefined : "console-navigation-menu"}
+          className={mobile ? undefined : "min-w-50"}
         >
           <DropdownMenuItem
             onClick={() => {
@@ -263,26 +299,25 @@ function AccountMenu() {
   const { isMobile } = useSidebar()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const { data: session } = authClient.useSession()
-  const email = session?.user.email
-  const initial = (email ?? FALLBACK_INITIAL).slice(0, 1).toUpperCase()
+  const email = authClient.useSession().data?.user.email
+
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
         render={
           <button
             type="button"
-            className="console-user flex w-8 h-8 items-center justify-center overflow-hidden border rounded-md font-medium cursor-pointer"
+            className={cn(AVATAR_BTN, "bg-brand-user text-on-vibrant-light")}
             aria-label={t("actions.account")}
           />
         }
       >
-        {initial}
+        {(email ?? "W").slice(0, 1).toUpperCase()}
       </DropdownMenuTrigger>
       <DropdownMenuContent
         side={isMobile ? "bottom" : "right"}
         align={isMobile ? "center" : "end"}
-        className="console-navigation-menu"
+        className="min-w-50"
       >
         <DropdownMenuGroup>
           <DropdownMenuLabel>{email ?? t("actions.account")}</DropdownMenuLabel>
@@ -315,30 +350,5 @@ function AccountMenu() {
         </DropdownMenuItem>
       </DropdownMenuContent>
     </DropdownMenu>
-  )
-}
-
-function MobileNavigationHeader() {
-  const { t } = useTranslation("nav")
-  const { openMobile, toggleSidebar } = useSidebar()
-  return (
-    <header className="console-mobile-header flex flex-none items-center justify-between border-b bg-surface">
-      <Button
-        size="icon"
-        variant="outline"
-        aria-label={openMobile ? t("actions.collapse") : t("actions.expand")}
-        aria-controls="section-navigation"
-        aria-expanded={openMobile}
-        onClick={toggleSidebar}
-      >
-        <IconMenu aria-hidden="true" />
-      </Button>
-      <div className="flex items-center gap-2">
-        <div className="console-mobile-tools flex items-center border rounded-md">
-          <NavigationTools mobile />
-        </div>
-        <AccountMenu />
-      </div>
-    </header>
   )
 }

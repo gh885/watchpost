@@ -1,181 +1,39 @@
 import { eventColumns } from "@watchpost/events"
-import type { ProjectEvent, EventId, RawEvent } from "@watchpost/events/interfaces"
+import type { EventId } from "@watchpost/events/interfaces"
 import { NotFoundError } from "@watchpost/failure"
-import type { IssueId } from "@watchpost/issues"
-import { epochOf, atDecode, toDate, atDatabase, type Queryable } from "@watchpost/postgres"
+import {
+  Db,
+  atDatabase,
+  atDecode,
+  decodeFirst,
+  decodeRow,
+  decodeRows,
+  deleteInBatches,
+  epochOf,
+  slicePage,
+  toDate,
+  whenSome,
+  type Queryable,
+} from "@watchpost/postgres"
 import { and, asc, desc, eq, gte, lt, sql } from "drizzle-orm"
-import { Effect, Option, Schema } from "effect"
+import { Effect, Layer, Option } from "effect"
 
 import { getNode, putNode } from "../nodes/postgres.ts"
+import { eventNodes } from "../nodes/tables.ts"
+import { DuplicateEvent, EventStore, type IssueEventOptions } from "../service.ts"
 import { EventSummarySchema, StoredEventSchema, type StoredEvent } from "./model.ts"
-import {
-  DuplicateEvent,
-  type EventMetadata,
-  type IssueEventOptions,
-  type IssueEventSelection,
-  type ListOptions,
-  type StoreError,
-} from "./service.ts"
 import { encodeEventInsert, eventEdgeColumns, events } from "./tables.ts"
 
-const decodeEventEdge = Schema.decodeUnknownEffect(eventEdgeColumns)
-const decodeEventSummary = Schema.decodeUnknownEffect(EventSummarySchema)
-const decodeStoredEvent = Schema.decodeUnknownEffect(StoredEventSchema)
-
-export const insertEvent = Effect.fn("eventstore.insert")(function* (
-  db: Queryable,
-  event: ProjectEvent,
-  metadata: EventMetadata,
-) {
-  const columns = eventColumns(event.raw)
-  const values = yield* encodeEventInsert({
-    projectId: event.project_id,
-    eventId: event.event.event_id,
-    timestamp: event.event.timestamp,
-    type: event.event.type,
-    level: Option.fromUndefinedOr(event.event.level),
-    platform: Option.fromUndefinedOr(event.event.platform),
-    environment: Option.fromUndefinedOr(event.event.environment),
-    release: Option.fromUndefinedOr(event.event.release),
-    traceId: Option.fromUndefinedOr(event.event.contexts?.trace?.trace_id),
-    transaction: columns.transaction,
-    userKey: columns.user,
-    os: columns.os,
-    browser: columns.browser,
-    device: columns.device,
-    url: columns.url,
-    issueId: metadata.issueId,
-    receivedAt: metadata.receivedAt,
-    configRevision: metadata.configRevision,
-    grouping: metadata.grouping,
-    title: metadata.title,
-    location: metadata.location,
-  }).pipe(atDecode)
-  const rows = yield* db
-    .insert(events)
-    .values(values)
-    .onConflictDoNothing({ target: [events.projectId, events.eventId] })
-    .returning({ id: events.id })
-    .pipe(atDatabase)
-  if (rows.length === 0) return yield* new DuplicateEvent({ eventId: event.event.event_id })
-  yield* putNode(db, {
-    projectId: event.project_id,
-    eventId: event.event.event_id,
-    raw: event.raw,
-    receivedAt: toDate(metadata.receivedAt),
-  })
-  return yield* Effect.void
-})
-
-export const writeEventBody = Effect.fn("eventstore.writeBody")(function* (
-  db: Queryable,
-  event: ProjectEvent,
-  receivedAt: number,
-) {
-  yield* putNode(db, {
-    projectId: event.project_id,
-    eventId: event.event.event_id,
-    raw: event.raw,
-    receivedAt: toDate(receivedAt),
-  })
-})
-
-export const pruneEvents = Effect.fn("eventstore.pruneEvents")(function* (
-  db: Queryable,
-  before: Date,
-  batchSize: number,
-) {
-  let removed = 0
-  for (;;) {
-    const result = yield* db
-      .delete(events)
-      .where(
-        sql`ctid = any(array(select ctid from ${events} where ${events.receivedAt} < ${before} limit ${batchSize}))`,
-      )
-      .pipe(atDatabase)
-    const deleted = result.rowCount ?? 0
-    removed += deleted
-    if (deleted < batchSize) return removed
-  }
-})
+const decodeEventEdgeFirst = decodeFirst(eventEdgeColumns)
+const decodeEventSummaries = decodeRows(EventSummarySchema)
+const decodeStoredEvent = decodeRow(StoredEventSchema)
 
 const eventConditions = (filters: Omit<IssueEventOptions, "eventId">) => [
-  Option.match(filters.environment, {
-    onNone: () => undefined,
-    onSome: (environment) => eq(events.environment, environment),
-  }),
-  Option.match(filters.release, {
-    onNone: () => undefined,
-    onSome: (release) => eq(events.release, release),
-  }),
-  Option.match(filters.start, {
-    onNone: () => undefined,
-    onSome: (start) => gte(events.timestamp, toDate(start)),
-  }),
-  Option.match(filters.end, {
-    onNone: () => undefined,
-    onSome: (end) => lt(events.timestamp, toDate(end)),
-  }),
+  whenSome(filters.environment, (environment) => eq(events.environment, environment)),
+  whenSome(filters.release, (release) => eq(events.release, release)),
+  whenSome(filters.start, (start) => gte(events.timestamp, toDate(start))),
+  whenSome(filters.end, (end) => lt(events.timestamp, toDate(end))),
 ]
-
-export const listEvents = Effect.fn("eventstore.list")(function* (
-  db: Queryable,
-  projectId: string,
-  options: ListOptions,
-) {
-  const rows = yield* db
-    .select({
-      id: events.id,
-      event_id: events.eventId,
-      issue_id: events.issueId,
-      type: events.type,
-      level: events.level,
-      environment: events.environment,
-      release: events.release,
-      timestamp: epochOf(events.timestamp),
-      received_at: epochOf(events.receivedAt),
-      title: events.title,
-      location: events.location,
-      transaction: events.transaction,
-      user_key: events.userKey,
-      os: events.os,
-      browser: events.browser,
-      device: events.device,
-      url: events.url,
-      trace_id: events.traceId,
-    })
-    .from(events)
-    .where(
-      and(
-        eq(events.projectId, projectId),
-        Option.match(options.issueId, {
-          onNone: () => undefined,
-          onSome: (issueId) => eq(events.issueId, issueId),
-        }),
-        ...eventConditions(options),
-        Option.match(options.cursor, {
-          onNone: () => undefined,
-          onSome: (cursor) =>
-            sql`(${events.receivedAt}, ${events.id}) < (${new Date(cursor.timestamp)}, ${cursor.id}::uuid)`,
-        }),
-      ),
-    )
-    .orderBy(desc(events.receivedAt), desc(events.id))
-    .limit(options.limit + 1)
-    .pipe(atDatabase)
-  const selected = rows.slice(0, options.limit)
-  const items = yield* Effect.forEach(selected, (row) => decodeEventSummary(row), {
-    concurrency: 1,
-  }).pipe(atDecode)
-  const last = selected.at(-1)
-  return {
-    items,
-    nextCursor:
-      rows.length > options.limit && last !== undefined
-        ? Option.some({ timestamp: last.received_at * 1000, id: last.id })
-        : Option.none(),
-  }
-})
 
 const storedEventHeader = {
   issue_id: events.issueId,
@@ -184,7 +42,7 @@ const storedEventHeader = {
   grouping: events.grouping,
 }
 
-const loadStoredEvent = (
+const loadStoredEvent = Effect.fnUntraced(function* (
   db: Queryable,
   projectId: string,
   row: {
@@ -194,87 +52,193 @@ const loadStoredEvent = (
     readonly grouping: StoredEvent["grouping"]
   },
   eventId: EventId,
-): Effect.Effect<StoredEvent, StoreError> =>
-  Effect.flatMap(getNode(db, projectId, eventId), (raw): Effect.Effect<StoredEvent, StoreError> =>
-    Option.match(raw, {
-      onNone: () => Effect.fail(new NotFoundError()),
-      onSome: (node: RawEvent) =>
-        decodeStoredEvent({ ...row, event: node, raw: node }).pipe(atDecode),
-    }),
-  )
-
-export const selectIssueEvent = Effect.fn("eventstore.selectIssueEvent")(function* (
-  db: Queryable,
-  projectId: string,
-  issueId: IssueId,
-  options: IssueEventOptions,
-): Effect.fn.Return<IssueEventSelection, StoreError> {
-  const scope = and(
-    eq(events.projectId, projectId),
-    eq(events.issueId, issueId),
-    ...eventConditions(options),
-  )
-  const edge = (order: typeof asc, boundary?: ReturnType<typeof sql>) =>
-    db
-      .select({ eventId: events.eventId, release: events.release, timestamp: events.timestamp })
-      .from(events)
-      .where(and(scope, boundary))
-      .orderBy(order(events.timestamp), order(events.eventId))
-      .limit(1)
-      .pipe(
-        atDatabase,
-        Effect.flatMap((rows) =>
-          Option.match(Option.fromUndefinedOr(rows[0]), {
-            onNone: () => Effect.succeedNone,
-            onSome: (row) => decodeEventEdge(row).pipe(atDecode, Effect.asSome),
-          }),
-        ),
-      )
-  const [first, latest] = yield* Effect.all([edge(asc), edge(desc)], { concurrency: 2 })
-  const edges = { first, latest }
-  const target = Option.orElse(options.eventId, () => Option.map(latest, (row) => row.eventId))
-  if (Option.isNone(target)) {
-    return { ...edges, selected: Option.none(), previous: Option.none(), next: Option.none() }
-  }
-  const [row] = yield* db
-    .select({ ...storedEventHeader, timestamp: sql<string>`${events.timestamp}::text` })
-    .from(events)
-    .where(and(scope, eq(events.eventId, target.value)))
-    .limit(1)
-    .pipe(atDatabase)
-  if (row === undefined) {
-    return yield* new NotFoundError()
-  }
-  const key = sql`(${row.timestamp}::timestamptz, ${target.value}::text)`
-  const position = sql`(${events.timestamp}, ${events.eventId})`
-  const [selected, previous, next] = yield* Effect.all(
-    [
-      loadStoredEvent(db, projectId, row, target.value),
-      edge(desc, sql`${position} < ${key}`),
-      edge(asc, sql`${position} > ${key}`),
-    ],
-    { concurrency: 3 },
-  )
-  return {
-    ...edges,
-    selected: Option.some(selected),
-    previous: Option.map(previous, (entry) => entry.eventId),
-    next: Option.map(next, (entry) => entry.eventId),
-  }
-})
-
-export const getEvent = Effect.fn("eventstore.get")(function* (
-  db: Queryable,
-  projectId: string,
-  eventId: EventId,
 ) {
-  const rows = yield* db
-    .select(storedEventHeader)
-    .from(events)
-    .where(and(eq(events.projectId, projectId), eq(events.eventId, eventId)))
-    .limit(1)
-    .pipe(atDatabase)
-  const row = rows[0]
-  if (row === undefined) return yield* new NotFoundError()
-  return yield* loadStoredEvent(db, projectId, row, eventId)
+  const node = yield* getNode(db, projectId, eventId)
+  if (Option.isNone(node)) return yield* new NotFoundError()
+  return yield* decodeStoredEvent({ ...row, event: node.value, raw: node.value })
 })
+
+export const eventStoreLayer = Layer.succeed(
+  EventStore,
+  EventStore.of({
+    insert: Effect.fn("EventStore.insert")(function* (event, metadata) {
+      const db = yield* Db
+      const columns = eventColumns(event.raw)
+      const values = yield* encodeEventInsert({
+        projectId: event.project_id,
+        eventId: event.event.event_id,
+        timestamp: event.event.timestamp,
+        type: event.event.type,
+        level: Option.fromUndefinedOr(event.event.level),
+        platform: Option.fromUndefinedOr(event.event.platform),
+        environment: Option.fromUndefinedOr(event.event.environment),
+        release: Option.fromUndefinedOr(event.event.release),
+        traceId: Option.fromUndefinedOr(event.event.contexts?.trace?.trace_id),
+        transaction: columns.transaction,
+        userKey: columns.user,
+        os: columns.os,
+        browser: columns.browser,
+        device: columns.device,
+        url: columns.url,
+        issueId: metadata.issueId,
+        receivedAt: metadata.receivedAt,
+        configRevision: metadata.configRevision,
+        grouping: metadata.grouping,
+        title: metadata.title,
+        location: metadata.location,
+      }).pipe(atDecode)
+      const rows = yield* db
+        .insert(events)
+        .values(values)
+        .onConflictDoNothing({ target: [events.projectId, events.eventId] })
+        .returning({ id: events.id })
+        .pipe(atDatabase)
+      if (rows.length === 0) return yield* new DuplicateEvent({ eventId: event.event.event_id })
+      yield* putNode(db, {
+        projectId: event.project_id,
+        eventId: event.event.event_id,
+        raw: event.raw,
+        receivedAt: toDate(metadata.receivedAt),
+      })
+      return undefined
+    }),
+    list: Effect.fn("EventStore.list")(function* (projectId, options) {
+      const rows = yield* (yield* Db)
+        .select({
+          id: events.id,
+          event_id: events.eventId,
+          issue_id: events.issueId,
+          type: events.type,
+          level: events.level,
+          environment: events.environment,
+          release: events.release,
+          timestamp: epochOf(events.timestamp),
+          received_at: epochOf(events.receivedAt),
+          title: events.title,
+          location: events.location,
+          transaction: events.transaction,
+          user_key: events.userKey,
+          os: events.os,
+          browser: events.browser,
+          device: events.device,
+          url: events.url,
+          trace_id: events.traceId,
+        })
+        .from(events)
+        .where(
+          and(
+            eq(events.projectId, projectId),
+            whenSome(options.issueId, (issueId) => eq(events.issueId, issueId)),
+            ...eventConditions(options),
+            whenSome(
+              options.cursor,
+              (cursor) =>
+                sql`(${events.receivedAt}, ${events.id}) < (${new Date(cursor.timestamp)}, ${cursor.id}::uuid)`,
+            ),
+          ),
+        )
+        .orderBy(desc(events.receivedAt), desc(events.id))
+        .limit(options.limit + 1)
+        .pipe(atDatabase)
+      const page = slicePage(rows, options.limit, (last) => ({
+        timestamp: last.received_at * 1000,
+        id: last.id,
+      }))
+      return { items: yield* decodeEventSummaries(page.items), nextCursor: page.nextCursor }
+    }),
+    selectIssueEvent: Effect.fn("EventStore.selectIssueEvent")(
+      function* (projectId, issueId, options) {
+        const db = yield* Db
+        const scope = and(
+          eq(events.projectId, projectId),
+          eq(events.issueId, issueId),
+          ...eventConditions(options),
+        )
+        const edge = (order: typeof asc, boundary?: ReturnType<typeof sql>) =>
+          db
+            .select({
+              eventId: events.eventId,
+              release: events.release,
+              timestamp: events.timestamp,
+            })
+            .from(events)
+            .where(and(scope, boundary))
+            .orderBy(order(events.timestamp), order(events.eventId))
+            .limit(1)
+            .pipe(atDatabase, Effect.flatMap(decodeEventEdgeFirst))
+        const [first, latest] = yield* Effect.all([edge(asc), edge(desc)], { concurrency: 2 })
+        const target = Option.orElse(options.eventId, () =>
+          Option.map(latest, (row) => row.eventId),
+        )
+        if (Option.isNone(target)) {
+          return {
+            first,
+            latest,
+            selected: Option.none(),
+            previous: Option.none(),
+            next: Option.none(),
+          }
+        }
+        const [row] = yield* db
+          .select({ ...storedEventHeader, timestamp: sql<string>`${events.timestamp}::text` })
+          .from(events)
+          .where(and(scope, eq(events.eventId, target.value)))
+          .limit(1)
+          .pipe(atDatabase)
+        if (row === undefined) return yield* new NotFoundError()
+        const key = sql`(${row.timestamp}::timestamptz, ${target.value}::text)`
+        const position = sql`(${events.timestamp}, ${events.eventId})`
+        const [selected, previous, next] = yield* Effect.all(
+          [
+            loadStoredEvent(db, projectId, row, target.value),
+            edge(desc, sql`${position} < ${key}`),
+            edge(asc, sql`${position} > ${key}`),
+          ],
+          { concurrency: 3 },
+        )
+        return {
+          first,
+          latest,
+          selected: Option.some(selected),
+          previous: Option.map(previous, (entry) => entry.eventId),
+          next: Option.map(next, (entry) => entry.eventId),
+        }
+      },
+    ),
+    get: Effect.fn("EventStore.get")(function* (projectId, eventId) {
+      const db = yield* Db
+      const [row] = yield* db
+        .select(storedEventHeader)
+        .from(events)
+        .where(and(eq(events.projectId, projectId), eq(events.eventId, eventId)))
+        .limit(1)
+        .pipe(atDatabase)
+      if (row === undefined) return yield* new NotFoundError()
+      return yield* loadStoredEvent(db, projectId, row, eventId)
+    }),
+    writeBody: Effect.fn("EventStore.writeBody")(function* (event, receivedAt) {
+      yield* putNode(yield* Db, {
+        projectId: event.project_id,
+        eventId: event.event.event_id,
+        raw: event.raw,
+        receivedAt: toDate(receivedAt),
+      })
+    }),
+    prune: Effect.fn("EventStore.prune")(function* (before, batchSize) {
+      const db = yield* Db
+      const eventsCount = yield* deleteInBatches(
+        db,
+        events,
+        lt(events.receivedAt, before),
+        batchSize,
+      )
+      const nodesCount = yield* deleteInBatches(
+        db,
+        eventNodes,
+        lt(eventNodes.receivedAt, before),
+        batchSize,
+      )
+      return { events: eventsCount, nodes: nodesCount }
+    }),
+  }),
+)

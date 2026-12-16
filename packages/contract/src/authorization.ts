@@ -11,6 +11,15 @@ import type { ProjectId } from "@watchpost/projects"
 import { Context } from "effect"
 import { HttpApiMiddleware, HttpApiSecurity } from "effect/http-api"
 
+export const STANDARD_ERRORS = [
+  UnauthenticatedError,
+  DeniedError,
+  InvalidError,
+  NotFoundError,
+  CorruptError,
+  UnavailableError,
+] as const
+
 export class CurrentActor extends Context.Service<CurrentActor, string>()(
   "watchpost/api/CurrentActor",
 ) {}
@@ -28,12 +37,5 @@ export class Authorization extends HttpApiMiddleware.Service<
   { provides: CurrentProject | CurrentActor | CurrentScopes }
 >()("watchpost/api/Authorization", {
   security: { bearer: HttpApiSecurity.bearer },
-  error: [
-    UnauthenticatedError,
-    DeniedError,
-    InvalidError,
-    NotFoundError,
-    CorruptError,
-    UnavailableError,
-  ],
+  error: STANDARD_ERRORS,
 }) {}

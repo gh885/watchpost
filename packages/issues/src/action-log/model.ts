@@ -5,9 +5,7 @@ import { Schema } from "effect"
 import { IssueIdSchema, IssuePrioritySchema, IssueStatusSchema } from "../issue/model.ts"
 
 export const ACTION_SOURCE_VALUES = ["ingest", "api"] as const
-
 export const ActionSourceSchema = Schema.Literals(ACTION_SOURCE_VALUES)
-
 export type ActionSource = typeof ActionSourceSchema.Type
 
 export const ISSUE_ACTION_TYPE_VALUES = [
@@ -19,7 +17,6 @@ export const ISSUE_ACTION_TYPE_VALUES = [
   "assignee_changed",
   "issue_deleted",
 ] as const
-
 export const IssueActionTypeSchema = Schema.Literals(ISSUE_ACTION_TYPE_VALUES)
 
 const occurrence = {
@@ -27,6 +24,8 @@ const occurrence = {
   eventId: EventIdSchema,
   timestamp: TimestampSchema,
 }
+
+const optString = Schema.OptionFromNullOr(Schema.String)
 
 export const IssueActionSchema = Schema.Union([
   Schema.Struct({ type: Schema.Literal("event_counted"), ...occurrence }),
@@ -51,19 +50,17 @@ export const IssueActionSchema = Schema.Union([
   Schema.Struct({
     type: Schema.Literal("assignee_changed"),
     issueId: IssueIdSchema,
-    previousAssigneeId: Schema.OptionFromNullOr(Schema.String),
-    assigneeId: Schema.OptionFromNullOr(Schema.String),
+    previousAssigneeId: optString,
+    assigneeId: optString,
   }),
   Schema.Struct({ type: Schema.Literal("issue_deleted"), issueId: IssueIdSchema }),
 ])
-
 export type IssueAction = typeof IssueActionSchema.Type
 
 export const ActionPositionSchema = Schema.Struct({
   occurredAt: Schema.Finite,
   id: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
 })
-
 export type ActionPosition = typeof ActionPositionSchema.Type
 
 export const COMMIT_WINDOW_SECONDS = 5
@@ -71,9 +68,8 @@ export const COMMIT_WINDOW_SECONDS = 5
 export const RecordedActionSchema = Schema.Struct({
   position: ActionPositionSchema,
   projectId: ProjectIdSchema,
-  actorId: Schema.OptionFromNullOr(Schema.String),
+  actorId: optString,
   source: ActionSourceSchema,
   action: IssueActionSchema,
 })
-
 export type RecordedAction = typeof RecordedActionSchema.Type

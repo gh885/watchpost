@@ -5,9 +5,7 @@
   "type": "module",
   "exports": {
     "./event-manager": "./src/event_manager.ts",
-    "./consumer": "./src/consumer.ts",
-    "./alert-consumer": "./src/alert_consumer.ts",
-    "./delivery-consumer": "./src/delivery_consumer.ts"
+    "./layer": "./src/layer.ts"
   },
   "scripts": {
     "dev": "node --watch --env-file-if-exists=../../.env src/main.ts",

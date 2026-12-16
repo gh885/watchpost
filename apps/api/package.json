@@ -4,14 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./api": "./src/api.ts",
-    "./artifacts": "./src/artifacts/routes.ts",
-    "./auth": "./src/auth/routes.ts",
-    "./authorization": "./src/auth/authorization.ts",
-    "./config": "./src/config/handler.ts",
-    "./pagination": "./src/http/pagination.ts",
-    "./reporting": "./src/http/reporting.ts",
-    "./releases": "./src/releases/routes.ts"
+    "./layer": "./src/layer.ts"
   },
   "scripts": {
     "dev": "node --watch --env-file-if-exists=../../.env src/main.ts",

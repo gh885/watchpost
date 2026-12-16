@@ -26,7 +26,9 @@ const failureFields = {
   reason: Schema.optionalKey(Schema.String),
 }
 
-const failureDetails = (record: FailureRecord) => ({
+type FailureDetails = { readonly detail?: string; readonly reason?: string }
+
+const failureDetails = (record: FailureDetails) => ({
   ...(record.detail === undefined ? {} : { detail: record.detail }),
   ...(record.reason === undefined ? {} : { reason: record.reason }),
 })
@@ -122,23 +124,24 @@ export const FailureSchema = Schema.Struct({
 
 export type FailureRecord = typeof FailureSchema.Type
 
-const FAILURE_FACTORIES: { readonly [Code in FailureCode]: (record: FailureRecord) => Failure } = {
-  Unauthenticated: (record) => new UnauthenticatedError(failureDetails(record)),
-  Denied: (record) => new DeniedError(failureDetails(record)),
-  Invalid: (record) => new InvalidError(failureDetails(record)),
-  TooLarge: (record) => new TooLargeError(failureDetails(record)),
-  NotFound: (record) => new NotFoundError(failureDetails(record)),
-  Corrupt: (record) => new CorruptError(failureDetails(record)),
-  Unavailable: (record) => new UnavailableError(failureDetails(record)),
-  TimeoutError: (record) => new TimeoutError(failureDetails(record)),
-  Defect: (record) => new DefectError(failureDetails(record)),
+const FAILURE_FACTORIES: {
+  readonly [Code in FailureCode]: new (fields?: FailureDetails) => Failure
+} = {
+  Unauthenticated: UnauthenticatedError,
+  Denied: DeniedError,
+  Invalid: InvalidError,
+  TooLarge: TooLargeError,
+  NotFound: NotFoundError,
+  Corrupt: CorruptError,
+  Unavailable: UnavailableError,
+  TimeoutError,
+  Defect: DefectError,
 }
 
 export const failureFromRecord = (record: FailureRecord): Failure =>
-  FAILURE_FACTORIES[record.code](record)
+  new FAILURE_FACTORIES[record.code](failureDetails(record))
 
 export const toFailureRecord = (failure: Failure): FailureRecord => ({
   code: failure.code,
-  ...(failure.detail === undefined ? {} : { detail: failure.detail }),
-  ...(failure.reason === undefined ? {} : { reason: failure.reason }),
+  ...failureDetails(failure),
 })

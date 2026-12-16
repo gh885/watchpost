@@ -4,14 +4,15 @@
 
 ## 目录结构
 
-| 路径                                                                               | 职责                                                         | Vitest Project |
-| ---------------------------------------------------------------------------------- | ------------------------------------------------------------ | -------------- |
-| `packages/*/test/**/*.test.ts`、`apps/*/test/**/*.test.ts`                         | 纯逻辑性质测试（PBT）、语料回归、应用内无库逻辑              | `unit`         |
-| `packages/*/test/**/*.integration.test.ts`、`apps/*/test/**/*.integration.test.ts` | 单包 / 单应用真实 PostgreSQL 与 `TestClock` 集成测试         | `integration`  |
-| `tests/integration/**/*.test.ts`                                                   | 跨应用（`relay` → `worker` → `api`）真实 PostgreSQL 闭环测试 | `integration`  |
-| `tests/e2e/**/*.spec.ts`                                                           | Playwright 浏览器关键路径冒烟（真实 Chromium + `console`）   | Playwright     |
-| `tests/fixtures/`                                                                  | 冻结语料库（真实 SDK envelope、sourcemap zip、脱敏样本）     | 数据文件       |
-| `packages/testing/`                                                                | 测试基础设施（`@watchpost/testing`，仅 `devDependencies`）   | 基础设施       |
+| 路径                                                                               | 职责                                                                 | Vitest Project |
+| ---------------------------------------------------------------------------------- | -------------------------------------------------------------------- | -------------- |
+| `packages/*/test/**/*.test.ts`、`apps/*/test/**/*.test.ts`                         | 纯逻辑性质测试（PBT）、语料回归、应用内无库逻辑                      | `unit`         |
+| `packages/*/test/**/*.integration.test.ts`、`apps/*/test/**/*.integration.test.ts` | 单包 / 单应用真实 PostgreSQL 与 `TestClock` 集成测试                 | `integration`  |
+| `tests/integration/**/*.test.ts`                                                   | 跨应用（`relay` → `worker` → `api`）真实 PostgreSQL 闭环测试         | `integration`  |
+| `tests/shared/`                                                                    | 跨应用测试栈（relay/api/worker/租户）与跨应用协议辅助                | 共享源码       |
+| `tests/e2e/**/*.spec.ts`                                                           | Playwright 浏览器关键路径冒烟（真实 Chromium + `console`）           | Playwright     |
+| `tests/fixtures/`                                                                  | 冻结语料库（真实 SDK envelope、sourcemap zip、脱敏样本）             | 数据文件       |
+| `packages/testing/`                                                                | 无应用依赖的测试基础设施（`@watchpost/testing`，仅 devDependencies） | 基础设施       |
 
 ## 运行命令
 
@@ -37,6 +38,9 @@ vp run fallow:audit      # 只检查相对基准分支的变更文件
 - **时序用 `TestClock`**：退避重试、租约超时、5 秒回归宽限、提交窗口推进通过 `effect/testing` 的 `TestClock` 确定性驱动，不依赖真实 `sleep`。
 - **冻结语料独立评审**：`tests/fixtures/` 中的真实样本冻结后不随功能改动顺手修改期望值。
 - **中文描述**：测试套件名、用例名与自定义断言信息统一使用中文。
+- **辅助代码分层**：无应用依赖、可跨包复用的测试辅助放 `@watchpost/testing` 的 4 个职责子路径（`postgres`、`fixtures`、`http`、`effect`）；依赖 `apps` 的跨应用测试栈与协议客户端（envelope、artifact）放 `tests/shared/`，并直接复用 `api/layer`、`relay/layer`、`worker/layer` 的生产装配层；Playwright fixture 与页面动作放 `tests/e2e/fixtures.ts`。
+- **协议 Schema 复用**：HTTP 响应与领域结构优先从 `@watchpost/contract` 或领域包复用，不在测试里手写平行副本。
+- **跨包单向依赖边界**：`@watchpost/eventstore` 依赖 `@watchpost/issues`，因此 `packages/issues/test/issues.integration.test.ts` 不反向依赖 `@watchpost/eventstore`，而是按 `EventTable` 最小结构接口声明表投影，由真实 PostgreSQL 迁移表与生产装配层 `issueStoreLayer(events)` 共同兜住一致性。
 
 ## Fallow 静态检查与定点审计
 

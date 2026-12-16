@@ -1,24 +1,22 @@
 import { assert } from "@effect/vitest"
-import { alertStoreLayer, notificationOutboxLayer } from "@watchpost/alerts/db"
 import { AlertStore, NotificationOutbox } from "@watchpost/alerts/service"
 import { EventIdSchema, type EventId } from "@watchpost/events/interfaces"
 import { IssueIdSchema, type IssueId } from "@watchpost/issues"
-import { actionLogLayer } from "@watchpost/issues/db"
 import { ActionLog } from "@watchpost/issues/service"
 import { Db, toDate } from "@watchpost/postgres"
 import { ProjectIdSchema, type ProjectId } from "@watchpost/projects"
+import { waitUntil } from "@watchpost/testing/effect"
 import { withTestPostgresLayer } from "@watchpost/testing/postgres"
 import { sql } from "drizzle-orm"
-import { Clock, DateTime, Duration, Effect, Fiber, Layer, Option, References, Schema } from "effect"
+import { DateTime, Duration, Effect, Fiber, Layer, Option, References, Schema } from "effect"
 import { HttpClient, HttpClientError, HttpClientResponse } from "effect/http"
 
 import { alertConsumer } from "../src/alert_consumer.ts"
 import { deliveryConsumer } from "../src/delivery_consumer.ts"
+import { workerStoresLayer } from "../src/layer.ts"
 
-const storageLayer = Layer.mergeAll(
-  alertStoreLayer,
-  notificationOutboxLayer,
-  actionLogLayer,
+const storageLayer = Layer.merge(
+  workerStoresLayer({ artifactsRetentionDays: 30 }),
   Layer.succeed(References.MinimumLogLevel, "Error"),
 )
 
@@ -45,20 +43,6 @@ const encodeActionData = Schema.encodeEffect(
     }),
   ),
 )
-
-const waitUntil = Effect.fnUntraced(function* <A, E, R>(
-  label: string,
-  check: Effect.Effect<Option.Option<A>, E, R>,
-  timeoutMs = 5_000,
-) {
-  const deadline = (yield* Clock.currentTimeMillis) + timeoutMs
-  while ((yield* Clock.currentTimeMillis) < deadline) {
-    const result = yield* check
-    if (Option.isSome(result)) return result.value
-    yield* Effect.sleep(Duration.millis(25))
-  }
-  return assert.fail(`等待超时（${timeoutMs}ms）：${label}`)
-})
 
 const insertAction = Effect.fnUntraced(function* (input: {
   readonly projectId: ProjectId

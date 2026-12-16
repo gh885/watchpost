@@ -6,10 +6,9 @@ import {
   LocationSchema,
   type Location,
 } from "@watchpost/events/interfaces"
-import { IssueIdSchema } from "@watchpost/issues"
 import { epochSeconds } from "@watchpost/postgres"
 import { sql } from "drizzle-orm"
-import { createInsertSchema, createSelectSchema } from "drizzle-orm/effect-schema"
+import { createInsertSchema } from "drizzle-orm/effect-schema"
 import {
   check,
   index,
@@ -23,7 +22,7 @@ import {
 } from "drizzle-orm/pg-core"
 import { Schema } from "effect"
 
-import { GroupingSchema } from "./model.ts"
+import { GroupingSchema, optionalString } from "./model.ts"
 
 export const events = snakeCase.table(
   "events",
@@ -94,21 +93,10 @@ export const events = snakeCase.table(
   ],
 )
 
-const eventColumns = createSelectSchema(events, {
-  eventId: () => EventIdSchema,
-  issueId: () => IssueIdSchema,
-  level: () => LevelSchema,
-  location: () => LocationSchema,
-  grouping: () => GroupingSchema,
-  timestamp: () => epochSeconds,
-  receivedAt: () => epochSeconds,
-  configRevision: (column) => column.check(Schema.isGreaterThan(0)),
-})
-
 export const eventEdgeColumns = Schema.Struct({
-  eventId: eventColumns.fields.eventId,
-  release: Schema.OptionFromNullOr(Schema.String),
-  timestamp: eventColumns.fields.timestamp,
+  eventId: EventIdSchema,
+  release: optionalString,
+  timestamp: epochSeconds,
 })
 
 export const encodeEventInsert = Schema.encodeEffect(
@@ -116,16 +104,16 @@ export const encodeEventInsert = Schema.encodeEffect(
     timestamp: () => epochSeconds,
     receivedAt: () => epochSeconds,
     level: () => Schema.OptionFromNullOr(LevelSchema),
-    platform: () => Schema.OptionFromNullOr(Schema.String),
-    environment: () => Schema.OptionFromNullOr(Schema.String),
-    release: () => Schema.OptionFromNullOr(Schema.String),
-    traceId: () => Schema.OptionFromNullOr(Schema.String),
-    transaction: () => Schema.OptionFromNullOr(Schema.String),
-    userKey: () => Schema.OptionFromNullOr(Schema.String),
-    os: () => Schema.OptionFromNullOr(Schema.String),
-    browser: () => Schema.OptionFromNullOr(Schema.String),
-    device: () => Schema.OptionFromNullOr(Schema.String),
-    url: () => Schema.OptionFromNullOr(Schema.String),
+    platform: () => optionalString,
+    environment: () => optionalString,
+    release: () => optionalString,
+    traceId: () => optionalString,
+    transaction: () => optionalString,
+    userKey: () => optionalString,
+    os: () => optionalString,
+    browser: () => optionalString,
+    device: () => optionalString,
+    url: () => optionalString,
     location: () => Schema.OptionFromNullOr(LocationSchema),
     grouping: () => GroupingSchema,
     configRevision: (column) => column.check(Schema.isGreaterThan(0)),

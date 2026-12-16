@@ -1,15 +1,15 @@
 import { IconExpand } from "@sentry/icons/expand"
 import { IconInfo } from "@sentry/icons/info"
 import { Link } from "@tanstack/react-router"
-import type { IssueRelease, ReleaseCommit } from "@watchpost/contract"
-import { type ReactNode } from "react"
+import type { IssueRelease } from "@watchpost/contract"
+import { Fragment, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
 import { CommitHeading } from "#/domains/releases/CommitHeading.tsx"
 import { commitAuthor, relativeTime } from "#/domains/releases/format.ts"
 import { useIssueReleases, useReleaseCommits } from "#/domains/releases/queries.ts"
 import type { Issue } from "#/shared/api/client.ts"
-import { QueryState } from "#/shared/query/QueryState.tsx"
+import { QueryBoundary } from "#/shared/query/QueryState.tsx"
 import {
   Accordion,
   AccordionContent,
@@ -23,6 +23,10 @@ import {
   Textarea,
 } from "@/index.ts"
 
+const DIVIDER = "console-issue-detail-rail-divider"
+const RELEASE_VALUE =
+  "text-sm underline decoration-dotted decoration-border-strong underline-offset-2"
+
 function Section({
   id,
   title,
@@ -35,141 +39,21 @@ function Section({
   readonly children: ReactNode
 }) {
   return (
-    <Accordion defaultValue={[id]}>
-      <AccordionItem value={id}>
-        <AccordionTrigger>
-          <span>{title}</span>
-          {aside}
-        </AccordionTrigger>
-        <AccordionContent>
-          <div className="console-issue-detail-rail-content">{children}</div>
-        </AccordionContent>
-      </AccordionItem>
-    </Accordion>
+    <>
+      <Separator className={DIVIDER} />
+      <Accordion defaultValue={[id]}>
+        <AccordionItem value={id}>
+          <AccordionTrigger>
+            <span>{title}</span>
+            {aside}
+          </AccordionTrigger>
+          <AccordionContent>
+            <div className="flex flex-col gap-2 py-2 ps-5.5">{children}</div>
+          </AccordionContent>
+        </AccordionItem>
+      </Accordion>
+    </>
   )
-}
-
-const firstReleaseOf = (releases: readonly IssueRelease[]): IssueRelease | undefined =>
-  releases.reduce<IssueRelease | undefined>(
-    (earliest, release) =>
-      earliest === undefined || release.first_seen < earliest.first_seen ? release : earliest,
-    undefined,
-  )
-
-function SeenReleases({
-  issue,
-  releases,
-  projectId,
-}: {
-  readonly issue: Issue
-  readonly releases: readonly IssueRelease[]
-  readonly projectId: string
-}) {
-  const { t, i18n } = useTranslation("issues")
-  const seen = [
-    {
-      id: "lastSeen",
-      label: t("detail.rail.lastSeen"),
-      value: relativeTime(issue.last_seen, i18n.language),
-      release: releases[0]?.version,
-    },
-    {
-      id: "firstSeen",
-      label: t("detail.rail.firstSeen"),
-      value: relativeTime(issue.first_seen, i18n.language),
-      release: firstReleaseOf(releases)?.version,
-    },
-  ] as const
-  return (
-    <div className="console-issue-detail-seen">
-      {seen.map((item) => (
-        <div key={item.id} className="console-issue-detail-seen-group">
-          <p className="console-issue-detail-seen-row">
-            <span className="console-issue-detail-seen-label">{item.label}</span>
-            <span>{item.value}</span>
-          </p>
-          <p className="console-issue-detail-seen-release">
-            <span>{t("detail.rail.inRelease")}</span>
-            {item.release === undefined ? (
-              <span className="console-issue-detail-seen-release-value">
-                {t("detail.rail.noReleases")}
-              </span>
-            ) : (
-              <Link
-                to="/events/releases/$version"
-                params={{ version: item.release }}
-                search={{ projectId }}
-                className="console-issue-detail-seen-release-value"
-              >
-                {item.release}
-              </Link>
-            )}
-          </p>
-        </div>
-      ))}
-    </div>
-  )
-}
-
-function SuspectCommitItem({ commit }: { readonly commit: ReleaseCommit }) {
-  const author = commitAuthor(commit)
-  return (
-    <li className="flex flex-col gap-0.5">
-      <CommitHeading commit={commit} />
-      <span className="truncate text-xs text-muted-foreground">
-        {author === "" ? commit.repository : `${author} · ${commit.repository}`}
-      </span>
-    </li>
-  )
-}
-
-function LoadedSuspectCommits({
-  projectId,
-  version,
-}: {
-  readonly projectId: string
-  readonly version: string
-}) {
-  const { t } = useTranslation("issues")
-  const commits = useReleaseCommits(projectId, version)
-  if (commits.isPending) return <QueryState pending />
-  if (commits.isError) {
-    return (
-      <QueryState
-        error={commits.error}
-        onRetry={() => {
-          void commits.refetch()
-        }}
-      />
-    )
-  }
-  const commitList = commits.data.commits
-  if (commitList.length === 0) {
-    return (
-      <span className="console-issue-detail-rail-link">{t("detail.rail.noSuspectCommits")}</span>
-    )
-  }
-  return (
-    <ul className="flex flex-col gap-2">
-      {commitList.map((commit) => (
-        <SuspectCommitItem key={`${commit.repository}:${commit.id}`} commit={commit} />
-      ))}
-    </ul>
-  )
-}
-
-function SuspectCommits({
-  projectId,
-  firstRelease,
-}: {
-  readonly projectId: string
-  readonly firstRelease: IssueRelease | undefined
-}) {
-  const { t } = useTranslation("issues")
-  if (firstRelease === undefined) {
-    return <span className="console-issue-detail-rail-link">{t("detail.rail.noReleases")}</span>
-  }
-  return <LoadedSuspectCommits projectId={projectId} version={firstRelease.version} />
 }
 
 export function IssueDetailRail({
@@ -179,66 +63,133 @@ export function IssueDetailRail({
   readonly issue: Issue
   readonly projectId: string
 }) {
-  const { t } = useTranslation("issues")
-  const releases = useIssueReleases(projectId, issue.id)
-  const releaseList = releases.data?.releases ?? []
-  const firstRelease = firstReleaseOf(releaseList)
+  const { t, i18n } = useTranslation("issues")
+  const releaseList = useIssueReleases(projectId, issue.id).data?.releases ?? []
+  const firstRelease = releaseList.reduce<IssueRelease | undefined>(
+    (earliest, release) =>
+      earliest === undefined || release.first_seen < earliest.first_seen ? release : earliest,
+    undefined,
+  )
+  const commits = useReleaseCommits(projectId, firstRelease?.version)
+  const seen = [
+    [
+      "lastSeen",
+      t("detail.rail.lastSeen"),
+      relativeTime(issue.last_seen, i18n.language),
+      releaseList[0]?.version,
+    ],
+    [
+      "firstSeen",
+      t("detail.rail.firstSeen"),
+      relativeTime(issue.first_seen, i18n.language),
+      firstRelease?.version,
+    ],
+  ] as const
 
   return (
-    <aside className="console-issue-detail-rail" id="issue-detail-rail">
-      <SeenReleases issue={issue} releases={releaseList} projectId={projectId} />
-
-      <Separator className="console-issue-detail-rail-divider" />
+    <aside
+      className="console-issue-detail-rail flex min-w-0 flex-col border-l border-border-secondary bg-background px-4 py-3"
+      id="issue-detail-rail"
+    >
+      <div className="flex flex-col gap-1.5 ps-5.5">
+        {seen.map(([id, label, value, release]) => (
+          <div key={id} className="flex flex-col">
+            <p className="flex h-5 items-center gap-1 leading-5 text-foreground">
+              <span className="font-medium">{label}</span>
+              <span>{value}</span>
+            </p>
+            <p className="flex h-5 items-center gap-1.25 text-xs leading-5 text-muted-foreground">
+              <span>{t("detail.rail.inRelease")}</span>
+              {release === undefined ? (
+                <span className={RELEASE_VALUE}>{t("detail.rail.noReleases")}</span>
+              ) : (
+                <Link
+                  to="/events/releases/$version"
+                  params={{ version: release }}
+                  search={{ projectId }}
+                  className={RELEASE_VALUE}
+                >
+                  {release}
+                </Link>
+              )}
+            </p>
+          </div>
+        ))}
+      </div>
 
       <Section id="commits" title={t("detail.rail.suspectCommits")}>
-        <SuspectCommits projectId={projectId} firstRelease={firstRelease} />
+        {firstRelease === undefined ? (
+          <span className="text-link">{t("detail.rail.noReleases")}</span>
+        ) : (
+          <QueryBoundary query={commits}>
+            {(data) =>
+              data.commits.length === 0 ? (
+                <span className="text-link">{t("detail.rail.noSuspectCommits")}</span>
+              ) : (
+                <ul className="flex flex-col gap-2">
+                  {data.commits.map((commit) => {
+                    const author = commitAuthor(commit)
+                    return (
+                      <li
+                        key={`${commit.repository}:${commit.id}`}
+                        className="flex flex-col gap-0.5"
+                      >
+                        <CommitHeading commit={commit} />
+                        <span className="truncate text-xs text-muted-foreground">
+                          {author === "" ? commit.repository : `${author} · ${commit.repository}`}
+                        </span>
+                      </li>
+                    )
+                  })}
+                </ul>
+              )
+            }
+          </QueryBoundary>
+        )}
       </Section>
-
-      <Separator className="console-issue-detail-rail-divider" />
 
       <Section
         id="seer"
         title={t("detail.rail.seerAutofix")}
-        aside={<IconInfo aria-hidden="true" size="sm" className="console-issue-detail-rail-info" />}
+        aside={<IconInfo aria-hidden="true" size="sm" className="text-muted-foreground" />}
       >
-        <div className="console-issue-detail-seer">
-          <p className="console-issue-detail-seer-title">{t("detail.rail.seerTitle")}</p>
-          <p className="console-issue-detail-seer-text">{t("detail.rail.seerText")}</p>
-          <div>
-            <Button size="sm" variant="outline">
-              <IconExpand aria-hidden="true" size="xs" />
-              {t("detail.rail.seerAction")}
-            </Button>
-          </div>
+        <div className="flex flex-col items-start gap-3 rounded-md border p-3">
+          <p className="font-medium">{t("detail.rail.seerTitle")}</p>
+          <p className="text-muted-foreground">{t("detail.rail.seerText")}</p>
+          <Button size="sm" variant="outline">
+            <IconExpand aria-hidden="true" size="xs" />
+            {t("detail.rail.seerAction")}
+          </Button>
         </div>
       </Section>
 
-      <Separator className="console-issue-detail-rail-divider" />
-
       <Section id="links" title={t("detail.rail.externalLinks")}>
-        <span className="console-issue-detail-rail-link">{t("detail.rail.externalLinksHint")}</span>
+        <span className="text-link">{t("detail.rail.externalLinksHint")}</span>
       </Section>
 
-      <Separator className="console-issue-detail-rail-divider" />
-
       <Section id="activity" title={t("detail.rail.activity")}>
-        <div className="console-issue-detail-activity">
+        <div className="flex flex-col items-stretch gap-3">
           <Textarea
             aria-label={t("detail.rail.addComment")}
             placeholder={t("detail.rail.addComment")}
             rows={2}
           />
-          <div className="console-issue-detail-activity-item">
-            <span className="console-issue-detail-activity-avatar" aria-hidden="true" />
-            <div className="console-issue-detail-activity-content">
-              <p className="console-issue-detail-activity-text">
-                <strong>{t("detail.rail.firstSeen")}</strong>{" "}
+          <div className="console-issue-detail-activity-row grid items-start gap-2">
+            <span
+              className="mx-2 my-1.75 size-2 rounded-full bg-border-strong"
+              aria-hidden="true"
+            />
+            <div className="flex flex-col gap-0.5">
+              <p className="flex items-center gap-1 text-muted-foreground">
+                <strong className="font-medium text-foreground">
+                  {t("detail.rail.firstSeen")}
+                </strong>{" "}
                 <span>{t("detail.rail.withPriority")}</span>
-                <span className="console-issue-detail-activity-badge">
+                <span className="rounded-xs bg-neutral-muted pr-1 pl-1.5 text-xs leading-5">
                   {t("detail.rail.priorityHigh")}
                 </span>
               </p>
-              <p className="console-issue-detail-activity-time">{t("detail.rail.timeAgo")}</p>
+              <p className="text-muted-foreground">{t("detail.rail.timeAgo")}</p>
             </div>
           </div>
           <div>
@@ -249,29 +200,20 @@ export function IssueDetailRail({
         </div>
       </Section>
 
-      <Separator className="console-issue-detail-rail-divider" />
-
-      <Item size="xs">
-        <ItemTitle>{t("detail.rail.similar")}</ItemTitle>
-        <ItemActions className="ml-auto">
-          <Button size="xs" variant="ghost">
-            {t("detail.rail.view")}
-          </Button>
-        </ItemActions>
-      </Item>
-
-      <Separator className="console-issue-detail-rail-divider" />
-
-      <Item size="xs">
-        <ItemTitle>{t("detail.rail.merged")}</ItemTitle>
-        <ItemActions className="ml-auto">
-          <Button size="xs" variant="ghost">
-            {t("detail.rail.view")}
-          </Button>
-        </ItemActions>
-      </Item>
-
-      <Separator className="console-issue-detail-rail-divider" />
+      {[t("detail.rail.similar"), t("detail.rail.merged")].map((label) => (
+        <Fragment key={label}>
+          <Separator className={DIVIDER} />
+          <Item size="xs">
+            <ItemTitle>{label}</ItemTitle>
+            <ItemActions className="ml-auto">
+              <Button size="xs" variant="ghost">
+                {t("detail.rail.view")}
+              </Button>
+            </ItemActions>
+          </Item>
+        </Fragment>
+      ))}
+      <Separator className={DIVIDER} />
     </aside>
   )
 }

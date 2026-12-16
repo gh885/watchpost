@@ -1,17 +1,35 @@
-import { CorruptError, DeniedError, InvalidError, NotFoundError } from "@watchpost/failure"
-import { Database, Db, atDecode, atDatabase } from "@watchpost/postgres"
+import {
+  CorruptError,
+  DeniedError,
+  InvalidError,
+  NotFoundError,
+  type UnavailableError,
+} from "@watchpost/failure"
+import {
+  Database,
+  Db,
+  atDatabase,
+  decodeFirst,
+  decodeRow,
+  decodeRows,
+  type Queryable,
+} from "@watchpost/postgres"
 import { and, eq, sql } from "drizzle-orm"
-import { Effect, Layer, Option, Schema } from "effect"
+import { Effect, Layer, Option } from "effect"
 import { SecureRandom } from "effect/crypto"
 
+import {
+  ProjectConfigSchema,
+  ProjectDescriptorSchema,
+  ProjectSummarySchema,
+  type OrganizationId,
+  type ProjectId,
+  type ProjectSlug,
+  type TeamId,
+} from "../index.ts"
 import { projectKeys } from "../key/tables.ts"
-import { ProjectConfigSchema, ProjectDescriptorSchema, ProjectSummarySchema } from "./model.ts"
-import { ProjectStore } from "./service.ts"
+import { ProjectStore, type ProjectError } from "../service.ts"
 import { projectTeams, projects } from "./tables.ts"
-
-const denied = () => new DeniedError()
-const missing = () => new NotFoundError()
-const invalid = (reason: string) => new InvalidError({ reason })
 
 const teamIdsSelection = sql<
   string[]
@@ -25,15 +43,62 @@ const summarySelection = {
   teamIds: teamIdsSelection,
 }
 
-const listSelection = {
-  projectId: projects.id,
-  organizationId: projects.organizationId,
-  slug: projects.slug,
-  platform: projects.platform,
-  teamIds: teamIdsSelection,
+const configSelection = {
+  revision: projects.configRevision,
+  projectRoot: projects.projectRoot,
+  eventQuotaPerHour: projects.eventQuotaPerHour,
 }
 
-const decodeSummaries = Schema.decodeEffect(Schema.Array(ProjectSummarySchema))
+const decodeSummary = decodeRow(ProjectSummarySchema)
+const decodeSummaries = decodeRows(ProjectSummarySchema)
+const decodeConfig = decodeRow(ProjectConfigSchema)
+const decodeConfigFirst = decodeFirst(ProjectConfigSchema)
+const decodeDescriptor = decodeRow(ProjectDescriptorSchema)
+
+const enabledProject = (projectId: string) =>
+  and(eq(projects.id, projectId), eq(projects.enabled, true))
+
+const projectSummaryQuery = (db: Queryable) =>
+  db
+    .select(summarySelection)
+    .from(projects)
+    .leftJoin(projectTeams, eq(projectTeams.projectId, projects.id))
+
+const insertProjectGraph = (
+  tx: Queryable,
+  input: {
+    readonly projectId: string
+    readonly organizationId: OrganizationId
+    readonly slug: ProjectSlug
+    readonly teamIds: readonly TeamId[]
+    readonly publicKey: string
+    readonly platform?: string | null
+    readonly projectRoot?: string | null
+    readonly rejectDuplicateSlug?: boolean
+  },
+) =>
+  Effect.gen(function* () {
+    const insert = tx.insert(projects).values({
+      id: input.projectId,
+      organizationId: input.organizationId,
+      slug: input.slug,
+      platform: input.platform ?? null,
+      projectRoot: input.projectRoot ?? null,
+    })
+    if (input.rejectDuplicateSlug === true) {
+      const inserted = yield* insert.onConflictDoNothing().returning({ id: projects.id })
+      if (inserted.length === 0) {
+        return yield* new InvalidError({ reason: `项目 slug 已存在: ${input.slug}` })
+      }
+    } else {
+      yield* insert
+    }
+    yield* tx
+      .insert(projectTeams)
+      .values(input.teamIds.map((teamId) => ({ projectId: input.projectId, teamId })))
+    yield* tx.insert(projectKeys).values({ projectId: input.projectId, publicKey: input.publicKey })
+    return undefined
+  })
 
 export const projectStoreLayer = Layer.effect(
   ProjectStore,
@@ -41,58 +106,44 @@ export const projectStoreLayer = Layer.effect(
     const db = yield* Db
     const database = yield* Database
     const random = yield* SecureRandom.SecureRandom
+    const nextHex = () => Effect.map(random.uuidV4(), (id) => id.replaceAll("-", ""))
 
     const summaryOf = Effect.fn("ProjectStore.summaryOf")(function* (projectId: string) {
-      const rows = yield* db
-        .select(summarySelection)
-        .from(projects)
-        .leftJoin(projectTeams, eq(projectTeams.projectId, projects.id))
+      const [row] = yield* projectSummaryQuery(db)
         .where(eq(projects.id, projectId))
         .groupBy(projects.id)
         .limit(1)
         .pipe(atDatabase)
-      const summaries = yield* decodeSummaries(rows).pipe(atDecode)
-      const summary = summaries[0]
-      if (summary === undefined) return yield* new CorruptError({ reason: "项目读取为空" })
-      return summary
+      if (row === undefined) return yield* new CorruptError({ reason: "项目读取为空" })
+      return yield* decodeSummary(row)
     })
 
     return ProjectStore.of({
       list: Effect.fn("ProjectStore.list")(function* (organizationId) {
-        const rows = yield* db
-          .select(listSelection)
-          .from(projects)
-          .leftJoin(projectTeams, eq(projectTeams.projectId, projects.id))
+        return yield* projectSummaryQuery(db)
           .where(and(eq(projects.organizationId, organizationId), eq(projects.enabled, true)))
           .groupBy(projects.id)
           .orderBy(projects.slug)
-          .pipe(atDatabase)
-        return yield* decodeSummaries(rows).pipe(atDecode)
+          .pipe(atDatabase, Effect.flatMap(decodeSummaries))
       }),
       create: Effect.fn("ProjectStore.create")(function* (input) {
-        if (input.teamIds.length === 0) return yield* invalid("项目必须至少属于一个 team")
-        const projectId = (yield* random.uuidV4()).replaceAll("-", "")
-        const publicKey = (yield* random.uuidV4()).replaceAll("-", "")
+        if (input.teamIds.length === 0) {
+          return yield* new InvalidError({ reason: "项目必须至少属于一个 team" })
+        }
+        const projectId = yield* nextHex()
+        const publicKey = yield* nextHex()
         yield* database.transaction(
-          Effect.gen(function* () {
-            const tx = yield* Db
-            const inserted = yield* tx
-              .insert(projects)
-              .values({
-                id: projectId,
-                organizationId: input.organizationId,
-                slug: input.slug,
-                platform: Option.getOrNull(input.platform),
-              })
-              .onConflictDoNothing()
-              .returning({ id: projects.id })
-            if (inserted.length === 0) return yield* invalid(`项目 slug 已存在: ${input.slug}`)
-            yield* tx
-              .insert(projectTeams)
-              .values(input.teamIds.map((teamId) => ({ projectId, teamId })))
-            yield* tx.insert(projectKeys).values({ projectId, publicKey })
-            return true
-          }),
+          Effect.flatMap(Db, (tx) =>
+            insertProjectGraph(tx, {
+              projectId,
+              organizationId: input.organizationId,
+              slug: input.slug,
+              teamIds: input.teamIds,
+              publicKey,
+              platform: Option.getOrNull(input.platform),
+              rejectDuplicateSlug: true,
+            }),
+          ),
         )
         return yield* summaryOf(projectId)
       }),
@@ -104,20 +155,15 @@ export const projectStoreLayer = Layer.effect(
               const existing = yield* tx
                 .select({ id: projects.id })
                 .from(projects)
-                .where(and(eq(projects.id, projectId), eq(projects.enabled, true)))
+                .where(enabledProject(projectId))
                 .limit(1)
               if (existing.length === 0) return false
-              if (Option.isSome(input.slug)) {
-                yield* tx
-                  .update(projects)
-                  .set({ slug: input.slug.value })
-                  .where(eq(projects.id, projectId))
+              const patch = {
+                ...(Option.isSome(input.slug) ? { slug: input.slug.value } : {}),
+                ...(Option.isSome(input.platform) ? { platform: input.platform.value } : {}),
               }
-              if (Option.isSome(input.platform)) {
-                yield* tx
-                  .update(projects)
-                  .set({ platform: input.platform.value })
-                  .where(eq(projects.id, projectId))
+              if (Object.keys(patch).length > 0) {
+                yield* tx.update(projects).set(patch).where(eq(projects.id, projectId))
               }
               if (Option.isSome(input.teamIds)) {
                 yield* tx.delete(projectTeams).where(eq(projectTeams.projectId, projectId))
@@ -129,26 +175,20 @@ export const projectStoreLayer = Layer.effect(
             }),
           )
           .pipe(atDatabase)
-        if (!found) return Option.none()
-        return Option.some(yield* summaryOf(projectId))
+        return found ? Option.some(yield* summaryOf(projectId)) : Option.none()
       }),
       remove: Effect.fn("ProjectStore.remove")(function* (projectId) {
-        const rows = yield* db
+        const result = yield* db
           .update(projects)
           .set({ enabled: false })
-          .where(and(eq(projects.id, projectId), eq(projects.enabled, true)))
-          .returning({ id: projects.id })
+          .where(enabledProject(projectId))
           .pipe(atDatabase)
-        return rows.length > 0
+        return (result.rowCount ?? 0) > 0
       }),
       authorize: Effect.fn("ProjectStore.authorize")(function* (projectId, key) {
-        if (key === "") return yield* denied()
-        const rows = yield* db
-          .select({
-            revision: projects.configRevision,
-            projectRoot: projects.projectRoot,
-            eventQuotaPerHour: projects.eventQuotaPerHour,
-          })
+        if (key === "") return yield* new DeniedError()
+        const [row] = yield* db
+          .select(configSelection)
           .from(projectKeys)
           .innerJoin(projects, eq(projects.id, projectKeys.projectId))
           .where(
@@ -161,28 +201,19 @@ export const projectStoreLayer = Layer.effect(
           )
           .limit(1)
           .pipe(atDatabase)
-        const row = rows[0]
-        if (row === undefined) return yield* denied()
-        return yield* Schema.decodeEffect(ProjectConfigSchema)(row).pipe(atDecode)
+        if (row === undefined) return yield* new DeniedError()
+        return yield* decodeConfig(row)
       }),
       config: Effect.fn("ProjectStore.config")(function* (projectId) {
-        const rows = yield* db
-          .select({
-            revision: projects.configRevision,
-            projectRoot: projects.projectRoot,
-            eventQuotaPerHour: projects.eventQuotaPerHour,
-          })
+        return yield* db
+          .select(configSelection)
           .from(projects)
-          .where(and(eq(projects.id, projectId), eq(projects.enabled, true)))
+          .where(enabledProject(projectId))
           .limit(1)
-          .pipe(atDatabase)
-        const row = rows[0]
-        if (row === undefined) return Option.none()
-        const decoded = yield* Schema.decodeEffect(ProjectConfigSchema)(row).pipe(atDecode)
-        return Option.some(decoded)
+          .pipe(atDatabase, Effect.flatMap(decodeConfigFirst))
       }),
       get: Effect.fn("ProjectStore.get")(function* (projectId) {
-        const rows = yield* db
+        const [row] = yield* db
           .select({
             projectId: projects.id,
             organizationId: projects.organizationId,
@@ -190,14 +221,81 @@ export const projectStoreLayer = Layer.effect(
           })
           .from(projects)
           .leftJoin(projectTeams, eq(projectTeams.projectId, projects.id))
-          .where(and(eq(projects.id, projectId), eq(projects.enabled, true)))
+          .where(enabledProject(projectId))
           .groupBy(projects.id)
           .limit(1)
           .pipe(atDatabase)
-        const row = rows[0]
-        if (row === undefined) return yield* missing()
-        return yield* Schema.decodeEffect(ProjectDescriptorSchema)(row).pipe(atDecode)
+        if (row === undefined) return yield* new NotFoundError()
+        return yield* decodeDescriptor(row)
       }),
     })
   }),
 )
+
+export type ProvisionProjectInput = {
+  readonly projectId: ProjectId
+  readonly organizationId: OrganizationId
+  readonly slug: ProjectSlug
+  readonly teamIds: readonly TeamId[]
+  readonly projectRoot: Option.Option<string>
+}
+
+export type ProvisionError = InvalidError | UnavailableError
+
+export type ProvisionedProject = {
+  readonly projectId: ProjectId
+  readonly publicKey: string
+}
+
+export const provisionProject = Effect.fn("projects.provision")(function* (
+  input: ProvisionProjectInput,
+): Effect.fn.Return<ProvisionedProject, ProvisionError, Database | Db | SecureRandom.SecureRandom> {
+  if (input.teamIds.length === 0) {
+    return yield* new InvalidError({ reason: "项目必须至少属于一个 team" })
+  }
+  const database = yield* Database
+  const random = yield* SecureRandom.SecureRandom
+  const publicKey = (yield* random.uuidV4()).replaceAll("-", "")
+  yield* database.transaction(
+    Effect.flatMap(Db, (tx) =>
+      insertProjectGraph(tx, {
+        projectId: input.projectId,
+        organizationId: input.organizationId,
+        slug: input.slug,
+        teamIds: input.teamIds,
+        publicKey,
+        projectRoot: Option.getOrNull(input.projectRoot),
+      }),
+    ),
+  )
+  return { projectId: input.projectId, publicKey }
+})
+
+export type ConfigureProjectInput = {
+  readonly projectId: ProjectId
+  readonly projectRoot: Option.Option<string>
+  readonly eventQuotaPerHour: Option.Option<number>
+}
+
+export type ConfiguredProject = {
+  readonly projectId: ProjectId
+  readonly configRevision: number
+}
+
+export const configureProject = Effect.fn("projects.configure")(function* (
+  input: ConfigureProjectInput,
+): Effect.fn.Return<Option.Option<ConfiguredProject>, ProjectError, Db> {
+  const [row] = yield* (yield* Db)
+    .update(projects)
+    .set({
+      projectRoot: Option.getOrNull(input.projectRoot),
+      eventQuotaPerHour: Option.getOrNull(input.eventQuotaPerHour),
+      configRevision: sql`${projects.configRevision} + 1`,
+    })
+    .where(eq(projects.id, input.projectId))
+    .returning({ configRevision: projects.configRevision })
+    .pipe(atDatabase)
+  return row === undefined
+    ? Option.none()
+    : Option.some({ projectId: input.projectId, configRevision: row.configRevision })
+})

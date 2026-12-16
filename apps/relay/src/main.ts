@@ -1,35 +1,22 @@
 import { createServer } from "node:http"
 
 import { NodeFileSystem, NodeHttpServer, NodeRuntime } from "@effect/platform-node"
-import { ingestQueueLayer, outcomeStoreLayer } from "@watchpost/inbox/db"
+import { launchWithConfig } from "@watchpost/config/runtime"
 import { live as postgres } from "@watchpost/postgres"
-import { projectStoreLayer } from "@watchpost/projects/db"
-import { ConfigProvider, Effect, ErrorReporter, Layer, References } from "effect"
-import { Digest, SecureRandom } from "effect/crypto"
-import { HttpRouter } from "effect/http"
+import { ConfigProvider, Effect, Layer } from "effect"
 
-import { apiRoutes } from "./api.ts"
 import { relayConfig } from "./config.ts"
-import { buildMiddleware } from "./http/middleware.ts"
-import { reporting } from "./http/reporting.ts"
+import { relayServerLayer, relayStoresLayer } from "./layer.ts"
 
-const program = Effect.gen(function* () {
-  const config = yield* relayConfig
-  const context = yield* Effect.context()
-  const appLayer = HttpRouter.serve(apiRoutes, {
-    middleware: buildMiddleware(config.maxBodyBytes),
-  }).pipe(
-    Layer.provide(ErrorReporter.layer([reporting(context)])),
-    Layer.provide([ingestQueueLayer, outcomeStoreLayer, projectStoreLayer]),
-    Layer.provide(Digest.layerWebCrypto),
-    Layer.provide(postgres({ url: config.databaseUrl })),
-    Layer.provide(SecureRandom.layerWebCrypto),
-    Layer.provide(NodeHttpServer.layer(() => createServer(), { port: config.port })),
-  )
-  return yield* Layer.launch(appLayer).pipe(
-    Effect.provideService(References.MinimumLogLevel, config.logLevel),
-  )
-})
+const program = launchWithConfig(relayConfig, (config) =>
+  relayServerLayer({ maxBodyBytes: config.maxBodyBytes }).pipe(
+    Layer.provide(relayStoresLayer),
+    Layer.provide([
+      postgres({ url: config.databaseUrl }),
+      NodeHttpServer.layer(() => createServer(), { port: config.port }),
+    ]),
+  ),
+)
 
 NodeRuntime.runMain(
   program.pipe(

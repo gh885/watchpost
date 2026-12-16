@@ -1,6 +1,14 @@
 .console-issues-body {
-  padding-right: var(--space-lg);
-  padding-left: var(--space-lg);
+  padding-inline: var(--space-lg);
+
+  @container console-pane (min-width: 1024px) {
+    padding-inline: var(--space-xl);
+  }
+
+  @media (width < 992px) {
+    flex: none;
+    overflow: visible;
+  }
 }
 
 .console-issues-toolbar-container,
@@ -12,101 +20,42 @@
 .console-feed-toolbar {
   grid-template-columns: 100%;
   grid-template-areas: "filters" "search" "sort-save";
+
+  @container console-pane (min-width: 768px) {
+    grid-template-columns: 1fr auto;
+    grid-template-areas: "filters sort-save" "search search";
+  }
+
+  @container console-pane (min-width: 1152px) {
+    grid-template-columns: auto minmax(0, 1fr) auto;
+    grid-template-areas: "filters search sort-save";
+  }
 }
 
 .console-feed-filters {
   grid-area: filters;
   justify-self: start;
   max-width: 100%;
-}
 
-.console-feed-sort-save {
-  grid-area: sort-save;
-  justify-self: end;
-}
+  > [data-slot="button"] {
+    justify-content: flex-start;
+    gap: var(--space-md);
 
-.console-project-filter {
-  min-width: 140px;
-  max-width: 210px;
-}
+    > svg:last-child {
+      margin-left: auto;
+      transition: rotate 120ms var(--ease-smooth);
+    }
 
-.console-environment-filter {
-  min-width: 102px;
-  max-width: 170px;
-}
-
-.console-range-filter {
-  min-width: 67px;
-  max-width: 240px;
-}
-
-.console-sort-trigger {
-  min-width: 172px;
-}
-
-.console-save-view {
-  min-width: 83px;
-}
-
-.console-feed-filters > [data-slot="button"] {
-  justify-content: flex-start;
-  gap: var(--space-md);
-
-  > svg:last-child {
-    margin-left: auto;
-    transition: rotate 120ms var(--ease-smooth);
-  }
-
-  &[data-popup-open] > svg:last-child {
-    rotate: 180deg;
+    &[data-popup-open] > svg:last-child {
+      rotate: 180deg;
+    }
   }
 }
 
 .console-feed-search {
   grid-area: search;
-  min-width: 0;
 }
 
-@container console-pane (min-width: 768px) {
-  .console-feed-toolbar {
-    grid-template-columns: 1fr auto;
-    grid-template-areas: "filters sort-save" "search search";
-  }
-}
-
-@container console-pane (min-width: 1152px) {
-  .console-feed-toolbar {
-    grid-template-columns: auto minmax(0, 1fr) auto;
-    grid-template-areas: "filters search sort-save";
-  }
-}
-
-@container console-pane (min-width: 1024px) {
-  .console-issues-body {
-    padding-right: var(--space-xl);
-    padding-left: var(--space-xl);
-  }
-}
-
-@media (width < 480px) {
-  .console-feed-filters > .console-project-filter {
-    min-width: 120px;
-    max-width: 150px;
-  }
-
-  .console-feed-filters > .console-environment-filter {
-    min-width: 98px;
-    max-width: 115px;
-  }
-
-  .console-range-filter {
-    max-width: 110px;
-  }
-}
-
-@media (width < 992px) {
-  .console-issues-body {
-    flex: none;
-    overflow: visible;
-  }
+.console-feed-sort-save {
+  grid-area: sort-save;
 }

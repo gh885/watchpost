@@ -12,24 +12,28 @@
 
   [data-slot="table-header"] {
     background: var(--color-surface);
+
+    [data-slot="table-row"]:hover {
+      background: transparent;
+    }
   }
 
   [data-slot="table-head"] {
     position: relative;
     height: 40px;
     line-height: var(--line-height-comfortable);
-  }
 
-  [data-slot="table-head"]:not(.console-select-column, .console-issue-column)::before {
-    content: "";
-    position: absolute;
-    top: 50%;
-    left: 0;
-    width: 1px;
-    height: 14px;
-    border-radius: var(--radius-md);
-    background: var(--color-overlay);
-    transform: translateY(-50%);
+    &:not(.console-select-column, .console-issue-column)::before {
+      content: "";
+      position: absolute;
+      top: 50%;
+      left: 0;
+      width: 1px;
+      height: 14px;
+      border-radius: var(--radius-md);
+      background: var(--color-overlay);
+      transform: translateY(-50%);
+    }
   }
 
   [data-slot="table-cell"] {
@@ -40,22 +44,17 @@
   [data-slot="table-row"] {
     position: relative;
     transition: none;
-  }
 
-  [data-slot="table-row"][data-state="selected"] {
-    background: transparent;
-  }
-
-  [data-slot="table-header"] [data-slot="table-row"]:hover {
-    background: transparent;
+    &[data-state="selected"] {
+      background: transparent;
+    }
   }
 
   .console-select-column {
     width: 32px;
   }
 
-  [data-slot="table-cell"].console-select-column,
-  [data-slot="table-head"].console-select-column {
+  :is([data-slot="table-cell"], [data-slot="table-head"]).console-select-column {
     padding-right: 0;
     padding-left: var(--space-xl);
   }
@@ -84,53 +83,52 @@
   ) {
     display: none;
   }
-}
 
-[data-slot="issue-selection"] {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: var(--space-md);
-}
+  @container (min-width: 512px) {
+    :is(.console-last-seen-column, .console-assignee-column) {
+      display: revert;
+    }
+  }
 
-[data-slot="issue-unread"] {
-  width: 8px;
-  height: 8px;
-  border-radius: var(--radius-full);
-  background: var(--color-accent-foreground);
-}
+  @container (min-width: 640px) {
+    .console-number-column {
+      display: revert;
+    }
+  }
 
-[data-slot="issue-summary"] {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-  line-height: var(--line-height-comfortable);
-}
+  @container (min-width: 768px) {
+    .console-trend-column {
+      display: revert;
+    }
+  }
 
-[data-slot="issue-title-link"] {
-  display: block;
-  width: fit-content;
-  max-width: 100%;
-  overflow: hidden;
-  color: var(--color-foreground);
-  text-overflow: ellipsis;
-  white-space: nowrap;
-}
+  @container (min-width: 896px) {
+    :is(.console-age-column, .console-users-column) {
+      display: revert;
+    }
+  }
 
-[data-slot="issue-title"] {
-  position: relative;
-  font-size: var(--font-size-body);
-  font-weight: var(--font-weight-medium);
+  @container (min-width: 1152px) {
+    .console-priority-column {
+      display: revert;
+    }
+  }
+
+  @container (width < 768px) {
+    .console-select-column {
+      display: none;
+    }
+
+    .console-issue-column {
+      padding-left: var(--space-xl);
+    }
+  }
 }
 
 [data-slot="issue-message"] {
-  position: relative;
-  overflow: hidden;
   margin-bottom: 5px;
   padding-left: 9px;
   line-height: 1.2;
-  text-overflow: ellipsis;
-  white-space: nowrap;
 
   &::before {
     content: "";
@@ -151,216 +149,21 @@
     background: var(--color-chart-bad);
   }
 
-  &[data-level="info"]::before,
-  &[data-level="debug"]::before {
+  &:is([data-level="info"], [data-level="debug"])::before {
     background: var(--color-chart-accent);
-  }
-}
-
-[data-slot="issue-meta"] {
-  display: flex;
-  min-width: 0;
-  align-items: center;
-  gap: var(--space-xs);
-  color: var(--color-muted-foreground);
-  font-size: var(--font-size-caption);
-  line-height: var(--line-height-comfortable);
-
-  > span {
-    overflow: hidden;
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-}
-
-[data-slot="issue-location"] {
-  min-width: 0;
-  padding-left: var(--space-xs);
-  border-left: 1px solid var(--color-border-muted);
-}
-
-[data-slot="issue-time"] {
-  position: relative;
-  z-index: 1;
-  color: var(--color-foreground);
-  font-size: var(--font-size-caption);
-  font-variant-numeric: tabular-nums;
-  text-decoration: underline dotted var(--color-muted-foreground);
-  text-underline-offset: 2px;
-  cursor: default;
-}
-
-[data-slot="issue-time-tooltip"] {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-md);
-
-  > div {
-    display: flex;
-    justify-content: center;
-    gap: var(--space-md);
-  }
-
-  strong {
-    font-weight: var(--font-weight-medium);
-  }
-}
-
-[data-slot="issue-count"] {
-  position: relative;
-  z-index: 1;
-  font-variant-numeric: tabular-nums;
-  cursor: default;
-}
-
-[data-slot="issue-count-tooltip"] {
-  display: grid;
-  grid-template-columns: 1fr max-content;
-  align-items: center;
-  gap: var(--space-md) var(--space-2xl);
-  text-align: left;
-  font-size: var(--font-size-body);
-
-  > strong {
-    grid-column: 1 / -1;
-    color: var(--color-muted-foreground);
-    font-size: var(--font-size-micro);
-    font-weight: var(--font-weight-medium);
-    text-transform: uppercase;
-  }
-
-  > span:nth-child(odd) {
-    text-align: right;
-  }
-}
-
-[data-slot="issue-trend-heading"] {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-
-  > div {
-    display: flex;
-    gap: var(--space-md);
-  }
-
-  button {
-    padding: 0;
-    border: 0;
-    background: transparent;
-    color: var(--color-muted-foreground);
-    font: inherit;
-    font-weight: var(--font-weight-regular);
-    cursor: pointer;
-  }
-
-  button[aria-pressed="true"] {
-    color: var(--color-foreground);
-  }
-}
-
-[data-slot="issue-trend"] {
-  display: flex;
-  flex-direction: column;
-  color: var(--color-muted-foreground);
-  font-size: var(--font-size-caption);
-  line-height: var(--line-height-comfortable);
-}
-
-[data-slot="issue-trend-plot"] {
-  position: relative;
-  z-index: 1;
-  display: block;
-  width: 100%;
-  height: 36px;
-}
-
-[data-slot="issue-trend-peak"] {
-  position: absolute;
-  top: 0;
-  right: 0;
-  color: var(--color-muted-foreground);
-  font-size: 10px;
-  line-height: 1;
-  pointer-events: none;
-}
-
-[data-slot="issue-trend-tooltip"] {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-md);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-lg);
-  background-color: var(--color-overlay);
-  box-shadow: var(--shadow-popup);
-  padding: var(--space-md) var(--space-lg);
-  color: var(--color-foreground);
-  font-size: var(--font-size-caption);
-  white-space: nowrap;
-
-  > div {
-    display: flex;
-    justify-content: space-between;
-    gap: var(--space-3xl);
   }
 }
 
 [data-slot="issue-priority"],
 [data-slot="issue-assignee"] {
-  position: relative;
-  z-index: 1;
-  display: inline-flex;
-  height: 24px;
-  align-items: center;
-  justify-content: center;
-  gap: var(--space-2xs);
-  padding: 0 var(--space-xs);
-  border: 0;
-  border-radius: var(--radius-full);
-  background: transparent;
-  color: var(--color-muted-foreground);
-  cursor: pointer;
-
   svg {
     width: 12px;
     height: 12px;
   }
+
   &[data-popup-open] > svg:last-child {
     transform: rotate(180deg);
   }
-  &:disabled {
-    opacity: 0.5;
-    cursor: default;
-  }
-}
-
-[data-slot="issue-assignee"] {
-  gap: 1px;
-  border: 1px dashed var(--color-border);
-  border-radius: var(--radius-full);
-
-  &[data-assigned] {
-    border-color: transparent;
-  }
-}
-
-[data-slot="issue-priority"][data-size="default"],
-[data-slot="issue-assignee"][data-size="default"] {
-  height: 24px;
-  border-radius: var(--radius-full);
-  color: var(--color-foreground);
-}
-
-[data-slot="issue-priority"][data-size="default"] {
-  gap: var(--space-sm);
-  padding: 0;
-  background: var(--color-overlay);
-}
-
-[data-slot="issue-assignee"][data-size="default"] {
-  gap: var(--space-2xs);
-  padding: 0 var(--space-xs);
-  border: 1px solid var(--color-border-secondary);
 }
 
 [data-slot="issue-priority"][data-size="default"] > svg:first-of-type {
@@ -368,139 +171,109 @@
   height: 16px;
 }
 
-[data-slot="issue-assignee"][data-size="default"] [data-slot="avatar"] {
-  width: 20px;
-  height: 20px;
-}
-
-[data-slot="issue-assignee"][data-size="default"] > svg {
+[data-slot="issue-assignee"] {
+  position: relative;
+  z-index: 1;
+  display: inline-flex;
+  height: 24px;
+  align-items: center;
+  justify-content: center;
+  gap: 1px;
+  padding: 0 var(--space-xs);
+  border: 1px dashed var(--color-border);
+  border-radius: var(--radius-full);
+  background: transparent;
   color: var(--color-muted-foreground);
-}
+  cursor: pointer;
 
-[data-slot="issue-assignee-name"] {
-  font-size: 12px;
-  line-height: 1.4;
-}
+  &:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
 
-[data-slot="issue-assignee"] [data-slot="avatar"],
-[data-issue-menu="assignee"] [data-slot="avatar"] {
-  width: 16px;
-  height: 16px;
+  &[data-assigned] {
+    border-color: transparent;
+  }
 
-  &::after {
-    content: none;
+  &[data-size="default"] {
+    gap: var(--space-2xs);
+    padding: 0 var(--space-xs);
+    border: 1px solid var(--color-border-secondary);
+    color: var(--color-foreground);
+
+    [data-slot="avatar"] {
+      width: 20px;
+      height: 20px;
+    }
+
+    > svg {
+      color: var(--color-muted-foreground);
+    }
+  }
+
+  &:hover {
+    background: var(--color-hover);
+    color: var(--color-foreground);
   }
 }
 
-[data-slot="issue-assignee"] [data-slot="avatar-fallback"],
-[data-issue-menu="assignee"] [data-slot="avatar-fallback"] {
-  background: var(--color-accent-foreground);
-  color: var(--color-background);
-  font-size: var(--font-size-caption);
-  font-weight: var(--font-weight-medium);
+:is([data-slot="issue-assignee"], [data-issue-menu="assignee"]) {
+  [data-slot="avatar"] {
+    width: 16px;
+    height: 16px;
+
+    &::after {
+      content: none;
+    }
+  }
+
+  [data-slot="avatar-fallback"] {
+    background: var(--color-accent-foreground);
+    color: var(--color-background);
+    font-size: var(--font-size-caption);
+    font-weight: var(--font-weight-medium);
+  }
 }
 
 [data-slot="avatar"][data-unassigned] [data-slot="avatar-fallback"] {
   background: var(--color-surface-raised);
 }
 
-[data-issue-batch-header] {
-  [data-slot="table-head"] {
-    height: 40px;
-    padding-top: 0;
-    padding-bottom: 0;
-  }
-  [data-slot="table-head"]::before {
+[data-issue-batch-header] [data-slot="table-head"] {
+  height: 40px;
+  padding-block: 0;
+
+  &::before {
     display: none;
   }
-  [data-slot="table-head"]:last-child {
+
+  &:last-child {
     padding-left: var(--space-md);
   }
 }
 
-[data-slot="issue-batch-actions"] {
-  display: flex;
-  height: 40px;
-  align-items: center;
-  gap: var(--space-md);
-  overflow-x: auto;
-
-  [data-slot="button"],
-  [data-slot="issue-batch-priority"] {
-    flex-shrink: 0;
-  }
+[data-slot="issue-batch-actions"] [data-slot="button"] {
+  flex-shrink: 0;
 }
 
-[data-slot="issue-batch-priority"] {
-  display: inline-flex;
-  height: 24px;
-  align-items: center;
-  gap: var(--space-sm);
-  padding: 0 var(--space-md);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-md);
-  background: var(--color-background);
-  box-shadow: var(--shadow-low);
-  color: var(--color-foreground);
-  font-size: var(--font-size-caption);
-  font-weight: var(--font-weight-medium);
-  cursor: pointer;
+[data-slot="issue-count-tooltip"] {
+  grid-template-columns: 1fr max-content;
 }
 
-[data-issue-menu="priority"] {
-  min-width: 230px;
-}
-
-[data-slot="issue-priority-label"] {
-  display: inline-flex;
-  height: 24px;
-  align-items: center;
-  gap: var(--space-xs);
-  padding: 0 var(--space-xs);
-  border-radius: var(--radius-md);
-  background: var(--color-neutral-muted);
-  color: var(--color-muted-foreground);
-  font-size: var(--font-size-caption);
+[data-slot="issue-stack-preview"] {
+  min-width: min(500px, calc(100vw - 32px));
 }
 
 [data-issue-menu="assignee"] {
-  width: 300px;
-
   [data-slot="input-group"] {
     width: calc(100% - 16px);
     margin: var(--space-xs) var(--space-md);
   }
+
   [data-slot="combobox-label"] {
     color: var(--color-muted-foreground);
     font-size: var(--font-size-caption);
   }
-}
-
-[data-slot="issue-assignee-header"] {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  padding: var(--space-md) var(--space-lg);
-
-  strong {
-    font-weight: var(--font-weight-medium);
-  }
-  button {
-    border: 0;
-    padding: 0;
-    background: transparent;
-    color: var(--color-accent-foreground);
-    cursor: pointer;
-  }
-  button:disabled {
-    color: var(--color-disabled);
-    cursor: default;
-  }
-}
-
-[data-slot="issue-preview-message"] {
-  padding: var(--space-xl);
-  color: var(--color-muted-foreground);
 }
 
 [data-slot="hover-card-content"]:has([data-slot="issue-stack-preview"]) {
@@ -509,116 +282,23 @@
   padding: 0;
 }
 
-[data-slot="issue-stack-preview"] {
-  min-width: min(500px, calc(100vw - 32px));
-}
-
-[data-slot="issue-stack-frame"] {
-  padding: var(--space-md) var(--space-lg);
-  border-bottom: 1px solid var(--color-border-secondary);
-  font-size: var(--font-size-caption);
-  text-align: left;
-  overflow-wrap: anywhere;
-
-  &:last-child {
-    border-bottom: 0;
-  }
-  > div {
-    display: flex;
-    align-items: center;
-    gap: var(--space-xs);
-  }
-  > div:first-child {
-    font-family: var(--font-mono);
-  }
-  > div:last-child {
-    color: var(--color-muted-foreground);
-  }
-  > div > span:last-child:not(:first-child) {
-    margin-left: auto;
-  }
-  strong {
-    font-weight: var(--font-weight-medium);
-  }
-}
-
 @media (hover: hover) and (pointer: fine) {
-  [data-slot="issue-table"] [data-slot="table-body"] [data-slot="table-row"]:hover {
-    background: color-mix(in srgb, var(--color-foreground) 6%, var(--color-background));
-  }
+  [data-slot="issue-table"] {
+    [data-slot="table-body"] [data-slot="table-row"]:hover {
+      background: color-mix(in srgb, var(--color-foreground) 6%, var(--color-background));
+    }
 
-  [data-slot="issue-table"]
     [data-slot="table-row"]:hover:not(
-      :has(
-        [data-slot="issue-time"]:hover,
-        [data-slot="issue-count"]:hover,
-        [data-slot="issue-trend-plot"]:hover,
-        button:hover,
-        [role="checkbox"]:hover
+        :has(
+          [data-slot="issue-time"]:hover,
+          [data-slot="issue-count"]:hover,
+          [data-slot="issue-trend-plot"]:hover,
+          button:hover,
+          [role="checkbox"]:hover
+        )
       )
-    )
-    [data-slot="issue-title"] {
-    text-decoration: underline;
-  }
-
-  [data-slot="issue-priority"]:hover,
-  [data-slot="issue-assignee"]:hover,
-  [data-slot="issue-batch-priority"]:hover {
-    background: var(--color-hover);
-    color: var(--color-foreground);
-  }
-}
-
-@container (min-width: 512px) {
-  [data-slot="issue-table"] :is(th, td):is(.console-last-seen-column, .console-assignee-column) {
-    display: table-cell;
-  }
-  [data-slot="issue-table"] col:is(.console-last-seen-column, .console-assignee-column) {
-    display: table-column;
-  }
-}
-
-@container (min-width: 640px) {
-  [data-slot="issue-table"] :is(th, td).console-number-column {
-    display: table-cell;
-  }
-  [data-slot="issue-table"] col.console-number-column {
-    display: table-column;
-  }
-}
-
-@container (min-width: 768px) {
-  [data-slot="issue-table"] :is(th, td).console-trend-column {
-    display: table-cell;
-  }
-  [data-slot="issue-table"] col.console-trend-column {
-    display: table-column;
-  }
-}
-
-@container (min-width: 896px) {
-  [data-slot="issue-table"] :is(th, td):is(.console-age-column, .console-users-column) {
-    display: table-cell;
-  }
-  [data-slot="issue-table"] col:is(.console-age-column, .console-users-column) {
-    display: table-column;
-  }
-}
-
-@container (min-width: 1152px) {
-  [data-slot="issue-table"] :is(th, td).console-priority-column {
-    display: table-cell;
-  }
-  [data-slot="issue-table"] col.console-priority-column {
-    display: table-column;
-  }
-}
-
-@container (width < 768px) {
-  [data-slot="issue-table"] .console-select-column {
-    display: none;
-  }
-  [data-slot="issue-table"] .console-issue-column {
-    padding-left: var(--space-xl);
+      [data-slot="issue-title"] {
+      text-decoration: underline;
+    }
   }
 }

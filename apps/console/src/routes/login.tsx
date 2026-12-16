@@ -21,7 +21,7 @@ function LoginPage() {
 
   return (
     <>
-      <h1 className="auth-page-title">{t("auth.title")}</h1>
+      <h1 className="m-0 text-center text-3xl leading-tight font-medium">{t("auth.title")}</h1>
       <EmailAuth />
     </>
   )

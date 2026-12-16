@@ -71,7 +71,7 @@ function ResetPasswordPage() {
 
   return (
     <>
-      <h1 className="auth-page-title">{t("auth.resetTitle")}</h1>
+      <h1 className="m-0 text-center text-3xl leading-tight font-medium">{t("auth.resetTitle")}</h1>
       {done ? (
         <div className="flex flex-col gap-4">
           <p className="text-center">{t("auth.resetDone")}</p>

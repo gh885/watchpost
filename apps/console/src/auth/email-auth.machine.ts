@@ -6,63 +6,49 @@ type EmailAuthContext = {
 }
 
 type EmailAuthEvent =
-  | { readonly type: "CLEAR_FAILURE" }
+  | { readonly type: "CLEAR_FAILURE" | "SWITCH_TO_RECOVERY" | "SWITCH_TO_SIGN_IN" }
   | { readonly type: "FAIL"; readonly message: string }
-  | { readonly type: "SWITCH_TO_RECOVERY" }
-  | { readonly type: "SWITCH_TO_SIGN_IN" }
   | { readonly type: "RECOVERY_SENT"; readonly email: string }
 
-const emailAuthTypes: {
-  context?: EmailAuthContext
-  events?: EmailAuthEvent
-} = {}
+const types: { context?: EmailAuthContext; events?: EmailAuthEvent } = {}
+const failureHandlers = {
+  CLEAR_FAILURE: { actions: "clearFailure" },
+  FAIL: { actions: "setFailure" },
+} as const
 
 export const emailAuthMachine = setup({
-  types: emailAuthTypes,
+  types,
   actions: {
     clearFailure: assign({ failure: undefined }),
     setFailure: assign({
       failure: ({ context, event }) => (event.type === "FAIL" ? event.message : context.failure),
     }),
-    setRecoveryEmail: assign({
-      recoveryEmail: ({ context, event }) =>
-        event.type === "RECOVERY_SENT" ? event.email : context.recoveryEmail,
-    }),
-    clearRecoveryEmail: assign({ recoveryEmail: "" }),
   },
 }).createMachine({
   id: "emailAuth",
   initial: "signIn",
-  context: {
-    failure: undefined,
-    recoveryEmail: "",
-  },
+  context: { failure: undefined, recoveryEmail: "" },
   states: {
     signIn: {
       on: {
-        CLEAR_FAILURE: { actions: "clearFailure" },
-        FAIL: { actions: "setFailure" },
-        SWITCH_TO_RECOVERY: {
-          actions: "clearFailure",
-          target: "recovery.editing",
-        },
+        ...failureHandlers,
+        SWITCH_TO_RECOVERY: { actions: "clearFailure", target: "recovery.editing" },
       },
     },
     recovery: {
       initial: "editing",
       on: {
         SWITCH_TO_SIGN_IN: {
-          actions: ["clearFailure", "clearRecoveryEmail"],
+          actions: assign({ failure: undefined, recoveryEmail: "" }),
           target: "signIn",
         },
       },
       states: {
         editing: {
           on: {
-            CLEAR_FAILURE: { actions: "clearFailure" },
-            FAIL: { actions: "setFailure" },
+            ...failureHandlers,
             RECOVERY_SENT: {
-              actions: ["clearFailure", "setRecoveryEmail"],
+              actions: assign({ failure: undefined, recoveryEmail: ({ event }) => event.email }),
               target: "sent",
             },
           },

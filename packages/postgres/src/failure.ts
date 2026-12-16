@@ -1,6 +1,6 @@
 import { CorruptError, UnavailableError } from "@watchpost/failure"
 import { EffectDrizzleError, EffectDrizzleQueryError } from "drizzle-orm/effect-core"
-import { Effect, Schema } from "effect"
+import { Effect, type Option, Schema } from "effect"
 import { SqlError } from "effect/sql/SqlError"
 
 class DecodeFault extends Schema.TaggedError<DecodeFault, { readonly brand: unique symbol }>()(
@@ -35,3 +35,25 @@ export const atDecode = <A, E, R>(
 
 export const attemptDecode = <A>(run: () => A) =>
   Effect.try({ try: run, catch: (cause) => new DecodeFault({ cause }) }).pipe(atDecode)
+
+export const decodeRow = <S extends Schema.Top>(schema: S) => {
+  const decode = Schema.decodeUnknownEffect(schema)
+  return (row: unknown): Effect.Effect<S["Type"], CorruptError, S["DecodingServices"]> =>
+    decode(row).pipe(atDecode)
+}
+
+export const decodeRows = <S extends Schema.Top>(schema: S) => {
+  const decode = Schema.decodeUnknownEffect(Schema.Array(schema))
+  return (
+    rows: readonly unknown[],
+  ): Effect.Effect<readonly S["Type"][], CorruptError, S["DecodingServices"]> =>
+    decode(rows).pipe(atDecode)
+}
+
+export const decodeFirst = <S extends Schema.Top>(schema: S) => {
+  const decode = decodeRow(schema)
+  return (
+    rows: readonly unknown[],
+  ): Effect.Effect<Option.Option<S["Type"]>, CorruptError, S["DecodingServices"]> =>
+    rows[0] === undefined ? Effect.succeedNone : Effect.asSome(decode(rows[0]))
+}

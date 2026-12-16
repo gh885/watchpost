@@ -5,72 +5,79 @@ import {
   ARTIFACTS_MAX_ARTIFACTS,
   ARTIFACTS_MAX_FILE_BYTES,
   ARTIFACTS_MAX_UNCOMPRESSED_BYTES,
-  type BundleFile,
+  type BundleManifest,
   BundleManifestSchema,
   type Checksum,
-  type SourceFileType,
   type DebugId,
   DebugIdSchema,
   type PreparedBundle,
+  type SourceFileType,
 } from "./model.ts"
-import { readZipEntries, readZipFile } from "./zip.ts"
+import { readZipEntries, readZipFile, type ZipEntry } from "./zip.ts"
 
 const MANIFEST_PATH = "manifest.json"
+const ManifestJsonSchema = Schema.fromJsonString(BundleManifestSchema)
+const decodeManifest = Schema.decodeEffect(ManifestJsonSchema)
+const decodeManifestOption = Schema.decodeOption(ManifestJsonSchema)
+const decodeDebugId = Schema.decodeOption(DebugIdSchema)
+const utf8 = new TextDecoder("utf-8")
 
 const invalid = (reason: string) => new InvalidError({ reason })
-
 const tooLarge = (reason: string) => new TooLargeError({ reason })
 
-const decodeManifest = Schema.decodeEffect(Schema.fromJsonString(BundleManifestSchema))
+const debugIdOf = (headers: Readonly<Record<string, string>>): Option.Option<DebugId> => {
+  const raw = Object.entries(headers).find(([key]) => key.toLowerCase() === "debug-id")?.[1]
+  return Option.flatMap(Option.fromUndefinedOr(raw), (value) => decodeDebugId(value.toLowerCase()))
+}
 
-const normalizedHeaders = (headers: Readonly<Record<string, string>>) =>
-  Object.fromEntries(Object.entries(headers).map(([key, value]) => [key.toLowerCase(), value]))
-
-const parseDebugId = (raw: Option.Option<string>): Option.Option<DebugId> =>
-  Option.flatMap(raw, (value) => Schema.decodeOption(DebugIdSchema)(value.toLowerCase()))
-
-const readManifest = (zip: Uint8Array, path: string) =>
-  Effect.gen(function* () {
-    const content = readZipFile(zip, path)
-    if (content === null) return yield* invalid("manifest.json 无法解压")
-    return yield* decodeManifest(new TextDecoder("utf-8").decode(content)).pipe(
-      Effect.mapError(() => invalid("manifest.json 不符合产物清单格式")),
-    )
+const indexManifestFiles = (manifest: BundleManifest, byPath: ReadonlyMap<string, ZipEntry>) =>
+  Object.entries(manifest.files).flatMap(([path, info]) => {
+    const entry = byPath.get(path)
+    return entry === undefined
+      ? []
+      : [
+          {
+            path,
+            url: info.url,
+            type: info.type,
+            debugId: debugIdOf(info.headers),
+            size: entry.uncompressedSize,
+          },
+        ]
   })
 
 export const prepareBundle = (zip: Uint8Array, checksum: Checksum) =>
   Effect.gen(function* () {
     const entries = readZipEntries(zip)
     if (entries.length === 0) return yield* invalid("产物不是有效的 zip")
-    if (entries.length > ARTIFACTS_MAX_ARTIFACTS)
+    if (entries.length > ARTIFACTS_MAX_ARTIFACTS) {
       return yield* tooLarge(`产物条目超过 ${ARTIFACTS_MAX_ARTIFACTS} 个`)
+    }
     let uncompressed = 0
     for (const entry of entries) {
-      if (entry.uncompressedSize > ARTIFACTS_MAX_FILE_BYTES)
+      if (entry.uncompressedSize > ARTIFACTS_MAX_FILE_BYTES) {
         return yield* tooLarge(`产物内文件超过 ${ARTIFACTS_MAX_FILE_BYTES} 字节: ${entry.path}`)
+      }
       uncompressed += entry.uncompressedSize
     }
-    if (uncompressed > ARTIFACTS_MAX_UNCOMPRESSED_BYTES)
+    if (uncompressed > ARTIFACTS_MAX_UNCOMPRESSED_BYTES) {
       return yield* tooLarge(`产物解压后超过 ${ARTIFACTS_MAX_UNCOMPRESSED_BYTES} 字节`)
-
-    const manifestEntry = entries.find((entry) => entry.path === MANIFEST_PATH)
-    if (manifestEntry === undefined) return yield* invalid("产物缺少 manifest.json")
-    const manifest = yield* readManifest(zip, manifestEntry.path)
-    const paths = new Set(entries.map((entry) => entry.path))
-
-    const files: BundleFile[] = []
-    for (const [path, info] of Object.entries(manifest.files)) {
-      if (!paths.has(path)) continue
-      const debugId = parseDebugId(
-        Option.fromUndefinedOr(normalizedHeaders(info.headers)["debug-id"]),
-      )
-      files.push({
-        path,
-        url: info.url,
-        type: info.type,
-        debugId: Option.getOrNull(debugId),
-      })
     }
+
+    const byPath = new Map(entries.map((entry) => [entry.path, entry]))
+    if (!byPath.has(MANIFEST_PATH)) return yield* invalid("产物缺少 manifest.json")
+    const content = readZipFile(zip, MANIFEST_PATH)
+    if (content === null) return yield* invalid("manifest.json 无法解压")
+    const manifest = yield* decodeManifest(utf8.decode(content)).pipe(
+      Effect.mapError(() => invalid("manifest.json 不符合产物清单格式")),
+    )
+
+    const files = indexManifestFiles(manifest, byPath).map(({ path, url, type, debugId }) => ({
+      path,
+      url,
+      type,
+      debugId: Option.getOrNull(debugId),
+    }))
     if (files.length === 0) return yield* invalid("产物清单没有可索引的文件")
 
     return {
@@ -87,43 +94,21 @@ export type LoadedBundle = {
     readonly path: string
     readonly url: string
     readonly type: SourceFileType
-    readonly debugId: Option.Option<string>
+    readonly debugId: Option.Option<DebugId>
     readonly size: number
   }[]
   readonly read: (path: string) => Option.Option<Uint8Array>
 }
 
 export const loadBundle = (zip: Uint8Array): Option.Option<LoadedBundle> => {
-  const entries = readZipEntries(zip)
-  const manifestEntry = entries.find((entry) => entry.path === MANIFEST_PATH)
-  if (manifestEntry === undefined) return Option.none()
-  const content = readZipFile(zip, manifestEntry.path)
+  const byPath = new Map(readZipEntries(zip).map((entry) => [entry.path, entry]))
+  const content = byPath.has(MANIFEST_PATH) ? readZipFile(zip, MANIFEST_PATH) : null
   if (content === null) return Option.none()
-  const manifest = Schema.decodeOption(Schema.fromJsonString(BundleManifestSchema))(
-    new TextDecoder("utf-8").decode(content),
-  )
-  if (Option.isNone(manifest)) return Option.none()
-  const byPath = new Map(entries.map((entry) => [entry.path, entry]))
-  const files = Object.entries(manifest.value.files).flatMap(([path, info]) => {
-    const entry = byPath.get(path)
-    if (entry === undefined) return []
-    return [
-      {
-        path,
-        url: info.url,
-        type: info.type,
-        debugId: parseDebugId(Option.fromUndefinedOr(normalizedHeaders(info.headers)["debug-id"])),
-        size: entry.uncompressedSize,
-      },
-    ]
-  })
-  return Option.some({
-    entries: files,
-    read: (path) => {
-      const entry = byPath.get(path)
-      if (entry === undefined) return Option.none()
-      const file = readZipFile(zip, entry.path)
-      return file === null ? Option.none() : Option.some(file)
-    },
-  })
+  return Option.map(decodeManifestOption(utf8.decode(content)), (manifest) => ({
+    entries: indexManifestFiles(manifest, byPath),
+    read: (path) =>
+      Option.flatMap(Option.fromUndefinedOr(byPath.get(path)), (entry) =>
+        Option.fromNullOr(readZipFile(zip, entry.path)),
+      ),
+  }))
 }

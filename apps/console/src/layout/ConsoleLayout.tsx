@@ -16,7 +16,6 @@ const SIDEBAR_STYLE: CSSProperties = { "--sidebar-width": "201px" }
 export function ConsoleLayout({ children }: { readonly children: ReactNode }) {
   const { t } = useTranslation("nav")
   const pathname = useRouterState({ select: (state) => state.location.pathname })
-  const section = resolveSection(pathname)
   const navigate = useNavigate()
   const { data: session, isPending } = authClient.useSession()
   const organizations = useOrganizations()
@@ -26,13 +25,17 @@ export function ConsoleLayout({ children }: { readonly children: ReactNode }) {
   }, [isPending, session, navigate])
 
   useEffect(() => {
-    const organization = organizations.data?.[0]
-    if (session === null || organization === undefined) return
+    const first = organizations.data?.[0]
     if (
-      organizations.data?.some((item) => item.id === session.session.activeOrganizationId) === true
-    )
+      session === null ||
+      first === undefined ||
+      organizations.data?.some(
+        (organization) => organization.id === session.session.activeOrganizationId,
+      ) === true
+    ) {
       return
-    void authClient.organization.setActive({ organizationId: organization.id })
+    }
+    void authClient.organization.setActive({ organizationId: first.id })
   }, [session, organizations.data])
 
   if (isPending || session === null) {
@@ -46,14 +49,18 @@ export function ConsoleLayout({ children }: { readonly children: ReactNode }) {
   return (
     <SidebarProvider mobileBreakpoint={992} className="console-shell" style={SIDEBAR_STYLE}>
       <a
-        className="console-skip-link top-2 left-2 rounded-md fixed py-2 px-4 border bg-background text-foreground"
+        className="console-skip-link fixed top-2 left-2 rounded-md border bg-background px-4 py-2 text-foreground"
         href="#main"
       >
         {t("aria.skipToContent")}
       </a>
       <NavRail />
-      <SectionNav section={section} />
-      <main id="main" tabIndex={-1} className="console-main flex min-w-0 min-h-0 flex-1 flex-col">
+      <SectionNav section={resolveSection(pathname)} />
+      <main
+        id="main"
+        tabIndex={-1}
+        className="console-main relative flex min-h-0 min-w-0 flex-1 flex-col"
+      >
         <ExpandNavigation />
         {children}
       </main>
@@ -64,13 +71,9 @@ export function ConsoleLayout({ children }: { readonly children: ReactNode }) {
 function ExpandNavigation() {
   const { t } = useTranslation("nav")
   const { open, isMobile, toggleSidebar } = useSidebar()
-
-  if (open || isMobile) {
-    return null
-  }
-
+  if (open || isMobile) return null
   return (
-    <div className="console-expand-navigation flex w-10 items-center justify-center">
+    <div className="console-expand-navigation absolute top-0 left-0 z-20 flex h-header w-10 items-center justify-center">
       <Button
         variant="ghost"
         size="icon-sm"

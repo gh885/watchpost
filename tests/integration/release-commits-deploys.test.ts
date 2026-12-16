@@ -1,13 +1,16 @@
 import { assert } from "@effect/vitest"
+import { IssueSchema } from "@watchpost/issues"
 import {
   ReleaseCommitSchema,
   ReleaseDeploySchema,
   ReleaseFileChangeSchema,
   ReleaseSummarySchema,
 } from "@watchpost/releases"
-import { Clock, Effect, Option, Schema } from "effect"
+import { listSchema, nowSeconds } from "@watchpost/testing/effect"
+import { Effect, Option, Schema } from "effect"
 
-import { EndToEndEnv, waitUntil, withEndToEnd } from "./harness.ts"
+import { buildEventEnvelope, errorPayload } from "../shared/envelope.ts"
+import { EndToEndEnv, withEndToEnd } from "./harness.ts"
 
 const ReleaseInfoSchema = Schema.Struct({
   version: Schema.String,
@@ -17,88 +20,49 @@ const ReleaseInfoSchema = Schema.Struct({
   status: Schema.String,
   url: Schema.OptionFromNullOr(Schema.String),
 })
-
 const CommitListSchema = Schema.Array(
   Schema.Struct({ id: Schema.String, repository: Schema.Struct({ name: Schema.String }) }),
 )
+const DeployInfoSchema = Schema.Struct({ environment: Schema.String, dateFinished: Schema.String })
 
-const DeploySchema = Schema.Struct({
-  environment: Schema.String,
-  dateFinished: Schema.String,
-})
-
-const IssuesSchema = Schema.Struct({
-  issues: Schema.Array(
-    Schema.Struct({ id: Schema.String, status: Schema.String, count: Schema.Int }),
-  ),
-})
-
-const iso = (seconds: number) => new Date(seconds * 1000).toISOString()
-const stringifyJson = (value: unknown): string => JSON.stringify(value)
-
-const releaseEventEnvelope = (eventId: string, release: string, timestamp: number): string => {
-  const payload = {
-    event_id: eventId,
-    timestamp,
-    level: "error",
-    environment: "production",
-    release,
-    exception: {
-      values: [
-        {
-          type: "TypeError",
-          value: "cannot read release commits",
-          stacktrace: {
-            frames: [
-              { filename: "app/release.ts", function: "loadRelease", lineno: 12, in_app: true },
-            ],
-          },
-        },
-      ],
-    },
-  }
-  return `${stringifyJson({ event_id: eventId })}\n${stringifyJson({ type: "event" })}\n${stringifyJson(payload)}\n`
-}
+const isoFromSeconds = (seconds: number) => new Date(seconds * 1000).toISOString()
+const shaOf = (char: string) => char.repeat(40)
 
 withEndToEnd("跨应用闭环：Release 提交、部署、归档与删除保护", (test) => {
   test.effect("CLI 契约与内部 API 共享提交、文件、部署数据并执行删除保护", () =>
     Effect.gen(function* () {
       const env = yield* EndToEndEnv
       const tenant = yield* env.provisionTenant()
-      const authHeaders = { authorization: `Bearer ${tenant.token}` }
-      const jsonHeaders = { ...authHeaders, "content-type": "application/json" }
-      const org = encodeURIComponent(tenant.organizationSlug)
-      const cli = (path: string, init?: RequestInit) =>
-        env.apiFetch(`/api/0/organizations/${org}${path}`, { ...init, headers: jsonHeaders })
-      const internal = (path: string) =>
-        env.apiJson(ReleaseSummarySchema, `/api/${tenant.projectId}${path}`, {
-          headers: authHeaders,
-        })
+      const client = env.forTenant(tenant)
+      const cliPath = (suffix: string) =>
+        `/api/0/organizations/${encodeURIComponent(tenant.organizationSlug)}${suffix}`
+      const cliFetch = (suffix: string, method: "POST" | "PUT" | "DELETE", body?: unknown) =>
+        client.fetch(
+          cliPath(suffix),
+          body === undefined
+            ? { method }
+            : {
+                method,
+                headers: { "content-type": "application/json" },
+                body: JSON.stringify(body),
+              },
+        )
+      const releaseSummary = (version: string) =>
+        client.getJson(ReleaseSummarySchema, `/releases/${version}`)
 
-      const unauthenticated = yield* env.apiFetch(`/api/0/organizations/${org}/repos/`)
-      assert.strictEqual(unauthenticated.status, 401)
-      const repos = yield* env.apiJson(
-        Schema.Array(Schema.Unknown),
-        `/api/0/organizations/${org}/repos/`,
-        { headers: authHeaders },
+      assert.strictEqual((yield* env.apiFetch(cliPath("/repos/"))).status, 401)
+      assert.deepStrictEqual(
+        yield* client.getJson(Schema.Array(Schema.Unknown), cliPath("/repos/")),
+        [],
       )
-      assert.deepStrictEqual(repos, [])
 
-      const created = yield* env.apiJson(
-        ReleaseInfoSchema,
-        `/api/0/organizations/${org}/releases/`,
-        {
-          method: "POST",
-          headers: jsonHeaders,
-          body: stringifyJson({
-            version: "2.5.0",
-            projects: [tenant.projectSlug],
-            url: "https://example.com/releases/2.5.0",
-            dateStarted: iso(1_700_600_000),
-            dateReleased: null,
-          }),
-        },
-      )
+      const created = yield* client.postJson(ReleaseInfoSchema, cliPath("/releases/"), {
+        version: "2.5.0",
+        projects: [tenant.projectSlug],
+        url: "https://example.com/releases/2.5.0",
+        dateStarted: isoFromSeconds(1_700_600_000),
+        dateReleased: null,
+      })
       assert.strictEqual(created.version, "2.5.0")
       assert.deepStrictEqual(
         created.projects.map((project) => project.slug),
@@ -106,199 +70,157 @@ withEndToEnd("跨应用闭环：Release 提交、部署、归档与删除保护"
       )
       assert.strictEqual(Option.getOrNull(created.url), "https://example.com/releases/2.5.0")
       assert.strictEqual(created.commitCount, 0)
-
-      const invalidProject = yield* cli("/releases/", {
-        method: "POST",
-        body: stringifyJson({ version: "2.5.1", projects: ["missing-project"] }),
-      })
-      assert.strictEqual(invalidProject.status, 400)
+      assert.strictEqual(
+        (yield* cliFetch("/releases/", "POST", { version: "2.5.1", projects: ["missing-project"] }))
+          .status,
+        400,
+      )
 
       const commits = [
         {
-          id: "b".repeat(40),
+          id: shaOf("b"),
           repository: "watchpost/app",
           message: "fix: handle empty release commits\n\nbody",
           author_name: "Ada",
           author_email: "ada@example.com",
-          timestamp: iso(1_700_600_300),
+          timestamp: isoFromSeconds(1_700_600_300),
           patch_set: [
             { path: "src/release.ts", type: "M" },
             { path: "src/new.ts", type: "A" },
           ],
         },
         {
-          id: "a".repeat(40),
+          id: shaOf("a"),
           repository: "watchpost/app",
           message: "chore: earlier commit #skipsentry",
-          timestamp: iso(1_700_600_200),
+          timestamp: isoFromSeconds(1_700_600_200),
           patch_set: [{ path: "src/old.ts", type: "D" }],
         },
         {
-          id: "c".repeat(40),
+          id: shaOf("c"),
           repository: "watchpost/app",
           message: "feat: previous change",
-          timestamp: iso(1_700_600_100),
+          timestamp: isoFromSeconds(1_700_600_100),
           patch_set: [{ path: "src/release.ts", type: "M" }],
         },
       ]
-      const putCommits = yield* cli("/releases/2.5.0/", {
-        method: "PUT",
-        body: stringifyJson({ commits }),
-      })
-      assert.strictEqual(putCommits.status, 200, putCommits.text)
+      const put = yield* cliFetch("/releases/2.5.0/", "PUT", { commits })
+      assert.strictEqual(put.status, 200, put.text)
 
-      const cliCommits = yield* env.apiJson(
+      const cliCommits = yield* client.getJson(
         CommitListSchema,
-        `/api/0/organizations/${org}/releases/2.5.0/commits/`,
-        { headers: authHeaders },
+        cliPath("/releases/2.5.0/commits/"),
       )
       assert.deepStrictEqual(
         cliCommits.map((commit) => commit.id),
-        ["b".repeat(40), "c".repeat(40)],
+        [shaOf("b"), shaOf("c")],
       )
-      const summary = yield* internal("/releases/2.5.0")
-      assert.strictEqual(summary.commit_count, 2)
+      assert.strictEqual((yield* releaseSummary("2.5.0")).commit_count, 2)
 
-      const internalCommits = yield* env.apiJson(
-        Schema.Struct({ commits: Schema.Array(ReleaseCommitSchema) }),
-        `/api/${tenant.projectId}/releases/2.5.0/commits`,
-        { headers: authHeaders },
+      const internalCommits = yield* client.getJson(
+        listSchema("commits", ReleaseCommitSchema),
+        "/releases/2.5.0/commits",
       )
       assert.strictEqual(
         Option.getOrNull(internalCommits.commits[0]?.author_name ?? Option.none()),
         "Ada",
       )
-      const internalFiles = yield* env.apiJson(
-        Schema.Struct({ files: Schema.Array(ReleaseFileChangeSchema) }),
-        `/api/${tenant.projectId}/releases/2.5.0/files`,
-        { headers: authHeaders },
+      const internalFiles = yield* client.getJson(
+        listSchema("files", ReleaseFileChangeSchema),
+        "/releases/2.5.0/files",
       )
       assert.deepStrictEqual(
-        internalFiles.files.map((file) => [file.filename, file.type, file.commit_id]),
+        internalFiles.files.map((file) => ({
+          filename: file.filename,
+          type: file.type,
+          commitId: file.commit_id,
+        })),
         [
-          ["src/new.ts", "A", "b".repeat(40)],
-          ["src/release.ts", "M", "b".repeat(40)],
-          ["src/release.ts", "M", "c".repeat(40)],
+          { filename: "src/new.ts", type: "A", commitId: shaOf("b") },
+          { filename: "src/release.ts", type: "M", commitId: shaOf("b") },
+          { filename: "src/release.ts", type: "M", commitId: shaOf("c") },
         ],
       )
 
-      yield* env.apiJson(ReleaseInfoSchema, `/api/0/organizations/${org}/releases/`, {
-        method: "POST",
-        headers: jsonHeaders,
-        body: stringifyJson({ version: "2.6.0", projects: [tenant.projectSlug] }),
+      yield* client.postJson(ReleaseInfoSchema, cliPath("/releases/"), {
+        version: "2.6.0",
+        projects: [tenant.projectSlug],
       })
-      const previous = yield* env.apiJson(
+      const previous = yield* client.getJson(
         ReleaseInfoSchema,
-        `/api/0/organizations/${org}/releases/2.6.0/previous-with-commits/`,
-        { headers: authHeaders },
+        cliPath("/releases/2.6.0/previous-with-commits/"),
       )
       assert.strictEqual(previous.version, "2.5.0")
 
       const finalizedAt = 1_700_700_000
-      const finalized = yield* env.apiJson(
-        ReleaseInfoSchema,
-        `/api/0/organizations/${org}/releases/2.6.0/`,
-        {
-          method: "PUT",
-          headers: jsonHeaders,
-          body: stringifyJson({
-            projects: [tenant.projectSlug],
-            dateReleased: iso(finalizedAt),
-          }),
-        },
-      )
-      assert.strictEqual(Option.getOrNull(finalized.dateReleased), iso(finalizedAt))
+      const finalized = yield* client.putJson(ReleaseInfoSchema, cliPath("/releases/2.6.0/"), {
+        projects: [tenant.projectSlug],
+        dateReleased: isoFromSeconds(finalizedAt),
+      })
+      assert.strictEqual(Option.getOrNull(finalized.dateReleased), isoFromSeconds(finalizedAt))
       assert.strictEqual(
-        Option.getOrNull((yield* internal("/releases/2.6.0")).released_at),
+        Option.getOrNull((yield* releaseSummary("2.6.0")).released_at),
         finalizedAt,
       )
 
-      const deploy = yield* env.apiJson(
-        DeploySchema,
-        `/api/0/organizations/${org}/releases/2.6.0/deploys/`,
-        {
-          method: "POST",
-          headers: jsonHeaders,
-          body: stringifyJson({
-            environment: "production",
-            name: "deploy-1",
-            dateStarted: iso(1_700_700_010),
-            dateFinished: iso(1_700_700_100),
-          }),
-        },
-      )
-      assert.strictEqual(deploy.dateFinished, iso(1_700_700_100))
-      const internalDeploys = yield* env.apiJson(
-        Schema.Struct({ deploys: Schema.Array(ReleaseDeploySchema) }),
-        `/api/${tenant.projectId}/releases/2.6.0/deploys`,
-        { headers: authHeaders },
+      const deploy = yield* client.postJson(DeployInfoSchema, cliPath("/releases/2.6.0/deploys/"), {
+        environment: "production",
+        name: "deploy-1",
+        dateStarted: isoFromSeconds(1_700_700_010),
+        dateFinished: isoFromSeconds(1_700_700_100),
+      })
+      assert.strictEqual(deploy.dateFinished, isoFromSeconds(1_700_700_100))
+      const internalDeploys = yield* client.getJson(
+        listSchema("deploys", ReleaseDeploySchema),
+        "/releases/2.6.0/deploys",
       )
       assert.deepStrictEqual(
-        internalDeploys.deploys.map((item) => [item.environment, item.date_finished]),
-        [["production", 1_700_700_100]],
+        internalDeploys.deploys.map((item) => ({
+          environment: item.environment,
+          dateFinished: item.date_finished,
+        })),
+        [{ environment: "production", dateFinished: 1_700_700_100 }],
       )
 
-      const archived = yield* env.apiJson(
-        ReleaseInfoSchema,
-        `/api/0/organizations/${org}/releases/`,
-        {
-          method: "POST",
-          headers: jsonHeaders,
-          body: stringifyJson({ version: "2.5.0", projects: [], status: "archived" }),
-        },
-      )
+      const archived = yield* client.postJson(ReleaseInfoSchema, cliPath("/releases/"), {
+        version: "2.5.0",
+        projects: [],
+        status: "archived",
+      })
       assert.strictEqual(archived.status, "archived")
-      assert.strictEqual((yield* internal("/releases/2.5.0")).status, "archived")
+      assert.strictEqual((yield* releaseSummary("2.5.0")).status, "archived")
 
-      const rejectedRefs = yield* cli("/releases/2.5.0/", {
-        method: "PUT",
-        body: stringifyJson({ refs: [{ repository: "watchpost/app", commit: "d".repeat(40) }] }),
-      })
-      assert.strictEqual(rejectedRefs.status, 400)
-      const cleared = yield* cli("/releases/2.5.0/", {
-        method: "PUT",
-        body: stringifyJson({ refs: [] }),
-      })
+      assert.strictEqual(
+        (yield* cliFetch("/releases/2.5.0/", "PUT", {
+          refs: [{ repository: "watchpost/app", commit: shaOf("d") }],
+        })).status,
+        400,
+      )
+      const cleared = yield* cliFetch("/releases/2.5.0/", "PUT", { refs: [] })
       assert.strictEqual(cleared.status, 200, cleared.text)
 
-      const now = Math.floor((yield* Clock.currentTimeMillis) / 1000)
-      const response = yield* env.relayFetch(`/api/${tenant.projectId}/envelope/`, {
-        method: "POST",
-        headers: {
-          "content-type": "application/x-sentry-envelope",
-          "x-sentry-auth": `Sentry sentry_version=7, sentry_key=${tenant.publicKey}`,
-        },
-        body: releaseEventEnvelope("40000000000040008000000000000001", "2.6.0", now - 5),
+      const payload = errorPayload({
+        timestamp: Math.floor(yield* nowSeconds) - 5,
+        environment: "production",
+        release: "2.6.0",
+        type: "TypeError",
+        value: "cannot read release commits",
+        frames: [{ filename: "app/release.ts", function: "loadRelease", lineno: 12, in_app: true }],
       })
+      const response = yield* client.sendEnvelope(
+        buildEventEnvelope("40000000000040008000000000000001", payload),
+      )
       assert.strictEqual(response.status, 200, response.text)
-      const issue = yield* waitUntil(
-        "Release 事件建立未解决 Issue",
-        Effect.gen(function* () {
-          const listed = yield* env.apiJson(IssuesSchema, `/api/${tenant.projectId}/issues`, {
-            headers: authHeaders,
-          })
-          return Option.fromUndefinedOr(listed.issues.find((item) => item.count === 1))
-        }),
+      const issue = yield* client.waitForIssue("Release 事件建立未解决 Issue", (issues) =>
+        issues.find((item) => item.count === 1),
       )
       assert.strictEqual(issue.status, "unresolved")
 
-      const blocked = yield* cli("/releases/2.6.0/", { method: "DELETE" })
-      assert.strictEqual(blocked.status, 400)
-      yield* env.apiJson(
-        Schema.Struct({ status: Schema.String }),
-        `/api/${tenant.projectId}/issues/${issue.id}`,
-        {
-          method: "PATCH",
-          headers: jsonHeaders,
-          body: stringifyJson({ status: "resolved" }),
-        },
-      )
-      const deleted = yield* cli("/releases/2.6.0/", { method: "DELETE" })
+      assert.strictEqual((yield* cliFetch("/releases/2.6.0/", "DELETE")).status, 400)
+      yield* client.patchJson(IssueSchema, `/issues/${issue.id}`, { status: "resolved" })
+      const deleted = yield* cliFetch("/releases/2.6.0/", "DELETE")
       assert.strictEqual(deleted.status, 204, deleted.text)
-      const gone = yield* env.apiFetch(`/api/${tenant.projectId}/releases/2.6.0`, {
-        headers: authHeaders,
-      })
-      assert.strictEqual(gone.status, 404)
+      assert.strictEqual((yield* client.fetch("/releases/2.6.0")).status, 404)
     }),
   )
 })

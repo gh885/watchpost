@@ -1,12 +1,11 @@
-import { IconChevron } from "@sentry/icons/chevron"
 import { IconCopy } from "@sentry/icons/copy"
 import { IconEllipsis } from "@sentry/icons/ellipsis"
 import { useTranslation } from "react-i18next"
 
 import type { IssuePriority, IssueStatus } from "#/shared/api/client.ts"
+import { copyWithToast } from "#/shared/lib/clipboard.ts"
 import {
   Button,
-  ButtonGroup,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
@@ -14,10 +13,10 @@ import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
-  toast,
 } from "@/index.ts"
 
 import { PriorityMenu } from "./PriorityMenu.tsx"
+import { SplitActionButton } from "./SplitActionButton.tsx"
 
 export function IssueBatchActions({
   busy,
@@ -39,106 +38,49 @@ export function IssueBatchActions({
   readonly onMarkRead: () => void
 }) {
   const { t } = useTranslation("issues")
-  async function copy(links: boolean) {
-    try {
-      await navigator.clipboard.writeText(
-        selected
-          .map((id) =>
-            links
-              ? `${window.location.origin}/issues/${id}?projectId=${encodeURIComponent(projectId)}`
-              : `${projectSlug.toUpperCase()}-${id.slice(0, 8)}`,
-          )
-          .join("\n"),
-      )
-      toast.add({ title: t("feed.copied"), type: "success" })
-    } catch {
-      toast.add({ title: t("feed.copyError"), type: "error" })
-    }
+  const setStatus = (status: IssueStatus) => () => {
+    onStatus(status)
   }
+  const copy = (links: boolean) => () =>
+    void copyWithToast(
+      selected
+        .map((id) =>
+          links
+            ? `${window.location.origin}/issues/${id}?projectId=${encodeURIComponent(projectId)}`
+            : `${projectSlug.toUpperCase()}-${id.slice(0, 8)}`,
+        )
+        .join("\n"),
+      t("feed.copied"),
+      t("feed.copyError"),
+    )
+
   return (
     <div
       data-slot="issue-batch-actions"
+      className="flex h-10 items-center gap-2 overflow-x-auto"
       aria-label={t("feed.selected", { count: selected.length })}
     >
-      <ButtonGroup>
-        <Button
-          variant="outline"
-          size="xs"
-          disabled={busy}
-          onClick={() => {
-            onStatus("resolved")
-          }}
-        >
-          {t("detail.actions.resolve")}
-        </Button>
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            data-slot="button"
-            render={
-              <Button
-                variant="outline"
-                size="icon-xs"
-                disabled={busy}
-                aria-label={t("feed.resolveOptions")}
-              />
-            }
-          >
-            <IconChevron aria-hidden="true" direction="down" size="xs" />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start">
-            <DropdownMenuItem
-              onClick={() => {
-                onStatus("resolved")
-              }}
-            >
-              {t("feed.resolveNow")}
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onClick={() => {
-                onStatus("unresolved")
-              }}
-            >
-              {t("detail.actions.reopen")}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </ButtonGroup>
-      <ButtonGroup>
-        <Button
-          variant="outline"
-          size="xs"
-          disabled={busy}
-          onClick={() => {
-            onStatus("ignored")
-          }}
-        >
-          {t("detail.actions.archive")}
-        </Button>
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            data-slot="button"
-            render={
-              <Button
-                variant="outline"
-                size="icon-xs"
-                disabled={busy}
-                aria-label={t("feed.archiveOptions")}
-              />
-            }
-          >
-            <IconChevron aria-hidden="true" direction="down" size="xs" />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start">
-            <DropdownMenuItem
-              onClick={() => {
-                onStatus("ignored")
-              }}
-            >
-              {t("feed.forever")}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </ButtonGroup>
+      <SplitActionButton
+        variant="outline"
+        size="xs"
+        disabled={busy}
+        label={t("detail.actions.resolve")}
+        onClick={setStatus("resolved")}
+        menuLabel={t("feed.resolveOptions")}
+        items={[
+          [t("feed.resolveNow"), setStatus("resolved")],
+          [t("detail.actions.reopen"), setStatus("unresolved")],
+        ]}
+      />
+      <SplitActionButton
+        variant="outline"
+        size="xs"
+        disabled={busy}
+        label={t("detail.actions.archive")}
+        onClick={setStatus("ignored")}
+        menuLabel={t("feed.archiveOptions")}
+        items={[[t("feed.forever"), setStatus("ignored")]]}
+      />
       <Tooltip>
         <TooltipTrigger render={<span />}>
           <Button variant="outline" size="xs" disabled>
@@ -148,42 +90,22 @@ export function IssueBatchActions({
         <TooltipContent>{t("feed.mergeUnavailable")}</TooltipContent>
       </Tooltip>
       <PriorityMenu priority={undefined} batch disabled={busy} onChange={onPriority} />
-      <ButtonGroup>
-        <Button
-          variant="outline"
-          size="xs"
-          onClick={() => {
-            void copy(false)
-          }}
-        >
-          <IconCopy aria-hidden="true" size="xs" />
-          {t("feed.copyShortIds")}
-        </Button>
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            data-slot="button"
-            render={<Button variant="outline" size="icon-xs" aria-label={t("feed.copyOptions")} />}
-          >
-            <IconChevron aria-hidden="true" direction="down" size="xs" />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start">
-            <DropdownMenuItem
-              onClick={() => {
-                void copy(false)
-              }}
-            >
-              {t("feed.copyIssueIds")}
-            </DropdownMenuItem>
-            <DropdownMenuItem
-              onClick={() => {
-                void copy(true)
-              }}
-            >
-              {t("feed.copyIssueLinks")}
-            </DropdownMenuItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </ButtonGroup>
+      <SplitActionButton
+        variant="outline"
+        size="xs"
+        label={
+          <>
+            <IconCopy aria-hidden="true" size="xs" />
+            {t("feed.copyShortIds")}
+          </>
+        }
+        onClick={copy(false)}
+        menuLabel={t("feed.copyOptions")}
+        items={[
+          [t("feed.copyIssueIds"), copy(false)],
+          [t("feed.copyIssueLinks"), copy(true)],
+        ]}
+      />
       <DropdownMenu>
         <DropdownMenuTrigger
           data-slot="button"

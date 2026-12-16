@@ -17,6 +17,7 @@ import {
   handledFrom,
   tagsFrom,
   traceFrom,
+  type EntryView,
 } from "#/domains/issues/detail/event-view.ts"
 import { scrollElementIntoView } from "#/domains/issues/detail/scroll.ts"
 import { useStuck } from "#/domains/issues/detail/stuck.ts"
@@ -25,132 +26,104 @@ import { API_BASE_URL } from "#/shared/lib/env.ts"
 import { formatTime } from "#/shared/lib/time.ts"
 import { Button, Separator } from "@/index.ts"
 
-type EventFrame = {
-  readonly function?: string | undefined
-  readonly filename?: string | undefined
-  readonly abs_path?: string | undefined
-  readonly lineno?: number | undefined
-  readonly colno?: number | undefined
-  readonly in_app?: boolean | undefined
-  readonly context_line?: string | undefined
-  readonly pre_context?: readonly string[] | undefined
-  readonly post_context?: readonly string[] | undefined
-}
+type HighlightItem = EntryView & { readonly label?: string; readonly tone?: "plain" }
 
-function FrameSource({ frame }: { readonly frame: EventFrame }) {
-  const contextLine = frame.context_line
-  if (contextLine === undefined) return null
-  const pre = frame.pre_context ?? []
-  const post = frame.post_context ?? []
-  const first = (frame.lineno ?? pre.length + 1) - pre.length
-  const lines = [...pre, contextLine, ...post]
-  return (
-    <table className="console-issue-detail-frame-source">
-      <tbody>
-        {lines.map((line, index) => {
-          const number = first + index
-          const current = index === pre.length
-          return (
-            <tr key={number} data-current={current}>
-              <td className="console-issue-detail-frame-source-number">{number}</td>
-              <td className="console-issue-detail-frame-source-code">{line}</td>
-            </tr>
-          )
-        })}
-      </tbody>
-    </table>
-  )
+const STICKY_STACK = 136
+const STICKY_HEADER_TOP = 91
+
+const jumpTo = (id: string) => (event: MouseEvent<HTMLAnchorElement>) => {
+  event.preventDefault()
+  const target = document.getElementById(id)
+  if (target === null) return
+  scrollElementIntoView(target, STICKY_STACK)
+  window.history.replaceState(null, "", `#${id}`)
 }
 
 function EventSection({
   id,
   title,
   actions,
+  empty,
   children,
 }: {
   readonly id: string
   readonly title: string
   readonly actions?: ReactNode
+  readonly empty?: string
   readonly children?: ReactNode
 }) {
   return (
-    <section id={id} className="console-issue-detail-event-section">
-      <div className="console-issue-detail-event-section-header">
-        <h3 className="console-issue-detail-event-section-title">
-          <IconChevron direction="down" size="xs" aria-hidden="true" />
-          {title}
-        </h3>
-        {actions === undefined ? null : (
-          <div className="console-issue-detail-event-section-actions">{actions}</div>
-        )}
-      </div>
-      {children === undefined ? null : (
-        <div className="console-issue-detail-event-section-body">{children}</div>
-      )}
-    </section>
+    <>
+      <Separator className="console-issue-detail-event-rule" />
+      <section id={id} className="scroll-mt-34">
+        <div className="flex items-center justify-between gap-2 pr-1">
+          <h3 className="flex items-center gap-2 py-2 pr-4 pl-1 text-base leading-snug font-medium text-foreground">
+            <IconChevron direction="down" size="xs" aria-hidden="true" />
+            {title}
+          </h3>
+          {actions !== undefined && <div className="flex items-center gap-1">{actions}</div>}
+        </div>
+        <div className="py-2 pr-2 pl-6.5">
+          {empty === undefined ? (
+            children
+          ) : (
+            <p className="text-xs text-muted-foreground">{empty}</p>
+          )}
+        </div>
+      </section>
+    </>
   )
 }
 
-function HighlightRow({
-  label,
-  value,
-  tone,
-  onClick,
+function HighlightColumns({
+  items,
+  onSelect,
 }: {
-  readonly label: string
-  readonly value: string
-  readonly tone?: "plain"
-  readonly onClick?: () => void
+  readonly items: readonly HighlightItem[]
+  readonly onSelect?: (key: string) => void
 }) {
-  if (onClick === undefined) {
-    return (
-      <div className="console-issue-detail-highlight-row" data-tone={tone}>
-        <span className="console-issue-detail-highlight-key">{label}</span>
-        <span className="console-issue-detail-highlight-value">{value}</span>
-      </div>
-    )
-  }
-  return (
-    <button
-      type="button"
-      className="console-issue-detail-highlight-row"
-      data-tone={tone}
-      onClick={onClick}
-    >
-      <span className="console-issue-detail-highlight-key">{label}</span>
-      <span className="console-issue-detail-highlight-value">{value}</span>
-    </button>
-  )
-}
-
-function EventChip({ icon, value }: { readonly icon: ReactNode; readonly value: string }) {
-  return (
-    <span className="console-issue-detail-event-chip">
-      <span className="console-issue-detail-event-chip-icon" aria-hidden="true">
-        {icon}
-      </span>
-      {value}
-    </span>
-  )
-}
-
-const STICKY_STACK = 136
-
-const STICKY_HEADER_TOP = 91
-
-function splitInHalf<T>(items: readonly T[]): readonly [readonly T[], readonly T[]] {
   const middle = Math.ceil(items.length / 2)
-  return [items.slice(0, middle), items.slice(middle)]
-}
-
-function jumpTo(id: string) {
-  return (event: MouseEvent<HTMLAnchorElement>) => {
-    event.preventDefault()
-    const target = document.getElementById(id)
-    if (target === null) return
-    scrollElementIntoView(target, STICKY_STACK)
-    window.history.replaceState(null, "", `#${id}`)
-  }
+  return (
+    <div className="grid grid-cols-2 gap-3">
+      {[items.slice(0, middle), items.slice(middle)].map((group, col) => (
+        <div key={col} className="flex flex-col gap-0.5">
+          {group.map((item) => {
+            const inner = (
+              <>
+                <span className="w-24 shrink-0 truncate text-muted-foreground">
+                  {item.label ?? item.key}
+                </span>
+                <span className="min-w-0 truncate text-foreground group-hover:text-link">
+                  {item.value}
+                </span>
+              </>
+            )
+            return onSelect === undefined ? (
+              <div
+                key={item.key}
+                className="flex h-6 items-center gap-3 rounded-xs border-0 bg-surface px-2 text-start text-xs leading-snug data-[tone=plain]:bg-transparent"
+                data-tone={item.tone}
+              >
+                {inner}
+              </div>
+            ) : (
+              <button
+                key={item.key}
+                type="button"
+                className="group flex h-6 cursor-pointer items-center gap-3 rounded-xs border-0 bg-surface px-2 text-start text-xs leading-snug data-[tone=plain]:bg-transparent"
+                data-tone={item.tone}
+                onClick={() => {
+                  onSelect(item.key)
+                }}
+              >
+                {inner}
+              </button>
+            )
+          })}
+        </div>
+      ))}
+    </div>
+  )
 }
 
 export function IssueEventBody({
@@ -163,45 +136,53 @@ export function IssueEventBody({
   readonly onShowTag: (key: string) => void
 }) {
   const { t, i18n } = useTranslation("issues")
-  const jumpLinks = [
-    { id: "highlights", label: t("detail.event.highlights") },
-    { id: "stack-trace", label: t("detail.event.stackTrace") },
-    { id: "breadcrumbs", label: t("detail.event.breadcrumbs") },
-    { id: "trace", label: t("detail.event.trace") },
-    { id: "tags", label: t("detail.event.tags") },
-    { id: "context", label: t("detail.event.context") },
-  ] as const
   const headerRef = useRef<HTMLElement | null>(null)
   const stuck = useStuck(headerRef, STICKY_HEADER_TOP)
   const data = event.event
+  const unknown = t("detail.event.unknown")
   const breadcrumbs = breadcrumbsFrom(event.raw, i18n.language)
   const tags = tagsFrom(event.raw)
   const contexts = contextsFrom(event.raw)
   const extra = extraFrom(event.raw)
   const trace = traceFrom(event.raw)
   const diagnostics = diagnosticsFrom(event.raw)
-  const handled = Option.map(handledFrom(event.raw), (value) =>
-    value ? t("detail.event.handledYes") : t("detail.event.handledNo"),
-  )
-  const frames = Option.gen(function* () {
-    const exception = yield* Option.fromUndefinedOr(data.exception)
-    const value = yield* Option.fromUndefinedOr(exception.values[0])
-    const stacktrace = yield* Option.fromUndefinedOr(value.stacktrace)
-    return stacktrace.frames
-  }).pipe(Option.getOrElse(() => []))
+  const handled = Option.match(handledFrom(event.raw), {
+    onNone: () => "--",
+    onSome: (v) => (v ? t("detail.event.handledYes") : t("detail.event.handledNo")),
+  })
+  const frames = data.exception?.values[0]?.stacktrace?.frames ?? []
+  const jumpLinks = [
+    ["highlights", t("detail.event.highlights")],
+    ["stack-trace", t("detail.event.stackTrace")],
+    ["breadcrumbs", t("detail.event.breadcrumbs")],
+    ["trace", t("detail.event.trace")],
+    ["tags", t("detail.event.tags")],
+    ["context", t("detail.event.context")],
+  ] as const
+  const chips = [
+    ["platform", data.platform, IconTerminal],
+    ["release", data.release, IconTag],
+    ["environment", data.environment, IconGlobe],
+    ["level", data.level ?? unknown, IconWindow],
+  ] as const
+
   return (
-    <article className="console-issue-detail-event">
-      <header ref={headerRef} data-stuck={stuck} className="console-issue-detail-event-header">
-        <div className="console-issue-detail-event-id">
-          <span className="console-issue-detail-event-id-label">
+    <article className="mt-0.5 rounded-md border bg-background">
+      <header
+        ref={headerRef}
+        data-stuck={stuck}
+        className="console-issue-detail-event-header sticky z-1 grid h-11.25 items-center gap-2 border-b border-border-secondary bg-background px-3"
+      >
+        <div className="flex min-w-0 items-center gap-1.5 leading-snug">
+          <span className="font-medium text-foreground">
             {t("detail.event.id", { id: data.event_id.slice(0, 8) })}
           </span>
-          <span className="console-issue-detail-event-time">
+          <span className="ml-3 text-foreground underline decoration-border-strong underline-offset-2">
             {formatTime(data.timestamp, i18n.language)}
           </span>
-          <span className="console-issue-detail-event-divider" aria-hidden="true" />
+          <span className="h-3.5 w-px bg-border-strong" aria-hidden="true" />
           <a
-            className="console-issue-detail-event-json"
+            className="text-foreground underline decoration-border-strong underline-offset-2 hover:text-heading"
             href={`${API_BASE_URL}/api/${projectId}/events/${data.event_id}/json`}
             target="_blank"
             rel="noreferrer"
@@ -209,59 +190,53 @@ export function IssueEventBody({
             {t("detail.event.json")}
           </a>
         </div>
-        <nav className="console-issue-detail-event-jump" aria-label={t("detail.event.jumpTo")}>
-          <span className="console-issue-detail-event-jump-label">{t("detail.event.jumpTo")}</span>
-          {jumpLinks.map((link) => (
+        <nav
+          className="flex items-center gap-1 text-xs leading-snug"
+          aria-label={t("detail.event.jumpTo")}
+        >
+          <span className="text-muted-foreground">{t("detail.event.jumpTo")}</span>
+          {jumpLinks.map(([id, label]) => (
             <a
-              key={link.id}
-              href={`#${link.id}`}
-              className="console-issue-detail-event-jump-link"
-              onClick={jumpTo(link.id)}
+              key={id}
+              href={`#${id}`}
+              className="rounded-sm px-2 py-1.5 text-foreground transition-colors hover:bg-hover"
+              onClick={jumpTo(id)}
             >
-              {link.label}
+              {label}
             </a>
           ))}
         </nav>
       </header>
-      <div className="console-issue-detail-event-body">
-        <div className="console-issue-detail-event-meta">
-          {Option.match(Option.fromUndefinedOr(data.user), {
-            onNone: () => null,
-            onSome: (user) => (
-              <span className="console-issue-detail-event-user">
-                <span className="console-issue-detail-event-avatar" aria-hidden="true">
-                  {Option.getOrElse(Option.fromUndefinedOr(user.username), () => "?").slice(0, 1)}
-                </span>
-                <span className="console-issue-detail-event-user-name">
-                  {Option.getOrElse(Option.fromUndefinedOr(user.username), () =>
-                    t("detail.event.anonymous"),
-                  )}
-                </span>
+      <div className="px-3 py-2">
+        <div className="flex h-6 items-center gap-4 text-foreground">
+          {data.user !== undefined && (
+            <span className="flex items-center gap-2">
+              <span
+                className="flex size-5 items-center justify-center rounded-full bg-accent-muted text-xs font-medium uppercase"
+                aria-hidden="true"
+              >
+                {(data.user.username ?? "?").slice(0, 1)}
               </span>
-            ),
-          })}
-          {Option.match(Option.fromUndefinedOr(data.platform), {
-            onNone: () => null,
-            onSome: (platform) => <EventChip icon={<IconTerminal size="xs" />} value={platform} />,
-          })}
-          {Option.match(Option.fromUndefinedOr(data.release), {
-            onNone: () => null,
-            onSome: (release) => <EventChip icon={<IconTag size="xs" />} value={release} />,
-          })}
-          {Option.match(Option.fromUndefinedOr(data.environment), {
-            onNone: () => null,
-            onSome: (environment) => (
-              <EventChip icon={<IconGlobe size="xs" />} value={environment} />
-            ),
-          })}
-          <EventChip
-            icon={<IconWindow size="xs" />}
-            value={Option.getOrElse(Option.fromUndefinedOr(data.level), () =>
-              t("detail.event.unknown"),
-            )}
-          />
+              <span className="console-issue-detail-event-user-name font-medium">
+                {data.user.username ?? t("detail.event.anonymous")}
+              </span>
+            </span>
+          )}
+          {chips.map(
+            ([key, value, Icon]) =>
+              value !== undefined && (
+                <span key={key} className="flex items-center gap-1 font-medium">
+                  <span
+                    className="flex size-4 items-center justify-center text-muted-foreground"
+                    aria-hidden="true"
+                  >
+                    <Icon size="xs" />
+                  </span>
+                  {value}
+                </span>
+              ),
+          )}
         </div>
-        <Separator className="console-issue-detail-event-rule" />
         <EventSection
           id="highlights"
           title={t("detail.event.highlights")}
@@ -272,44 +247,30 @@ export function IssueEventBody({
             </Button>
           }
         >
-          <div className="console-issue-detail-highlights">
-            <div className="console-issue-detail-highlight-group">
-              <HighlightRow
-                label={t("detail.event.handled")}
-                value={Option.getOrElse(handled, () => "--")}
-              />
-              <HighlightRow
-                label={t("detail.event.level")}
-                value={Option.getOrElse(Option.fromUndefinedOr(data.level), () =>
-                  t("detail.event.unknown"),
-                )}
-              />
-              <HighlightRow
-                label={t("detail.event.platform")}
-                value={Option.getOrElse(Option.fromUndefinedOr(data.platform), () =>
-                  t("detail.event.unknown"),
-                )}
-              />
-            </div>
-            <div className="console-issue-detail-highlight-group">
-              <HighlightRow
-                label={t("detail.event.release")}
-                value={Option.getOrElse(Option.fromUndefinedOr(data.release), () =>
-                  t("detail.event.unknown"),
-                )}
-                tone="plain"
-              />
-              <HighlightRow
-                label={t("detail.event.environment")}
-                value={Option.getOrElse(Option.fromUndefinedOr(data.environment), () =>
-                  t("detail.event.unknown"),
-                )}
-                tone="plain"
-              />
-            </div>
-          </div>
+          <HighlightColumns
+            items={[
+              { key: "handled", label: t("detail.event.handled"), value: handled },
+              { key: "level", label: t("detail.event.level"), value: data.level ?? unknown },
+              {
+                key: "platform",
+                label: t("detail.event.platform"),
+                value: data.platform ?? unknown,
+              },
+              {
+                key: "release",
+                label: t("detail.event.release"),
+                value: data.release ?? unknown,
+                tone: "plain",
+              },
+              {
+                key: "environment",
+                label: t("detail.event.environment"),
+                value: data.environment ?? unknown,
+                tone: "plain",
+              },
+            ]}
+          />
         </EventSection>
-        <Separator className="console-issue-detail-event-rule" />
         <EventSection
           id="stack-trace"
           title={t("detail.event.stackTrace")}
@@ -323,24 +284,25 @@ export function IssueEventBody({
               </Button>
             </>
           }
+          {...(diagnostics.length === 0 && frames.length === 0
+            ? { empty: t("detail.event.noFrames") }
+            : {})}
         >
-          {diagnostics.length === 0 ? null : (
-            <div className="console-issue-detail-diagnostics">
-              <ul className="console-issue-detail-diagnostic-list">
-                {diagnostics.map((diagnostic) => (
+          {diagnostics.length > 0 && (
+            <div className="console-issue-detail-diagnostics mb-2 flex flex-wrap items-center justify-between gap-2 rounded-md border bg-surface px-3 py-2">
+              <ul className="flex flex-col gap-1 text-xs">
+                {diagnostics.map((d) => (
                   <li
-                    key={`${diagnostic.code}-${Option.getOrElse(diagnostic.filename, () => "")}`}
-                    className="console-issue-detail-diagnostic"
+                    key={`${d.code}-${Option.getOrElse(d.filename, () => "")}`}
+                    className="flex flex-wrap gap-1.5"
                   >
-                    <span className="console-issue-detail-diagnostic-title">
-                      {t(`detail.event.diagnostics.${diagnostic.code}`, {
-                        defaultValue: t("detail.event.diagnostics.unknown", {
-                          code: diagnostic.code,
-                        }),
+                    <span className="text-foreground">
+                      {t(`detail.event.diagnostics.${d.code}`, {
+                        defaultValue: t("detail.event.diagnostics.unknown", { code: d.code }),
                       })}
                     </span>
-                    <span className="console-issue-detail-diagnostic-detail">
-                      {Option.getOrElse(diagnostic.filename, () => "")}
+                    <span className="font-mono text-muted-foreground">
+                      {Option.getOrElse(d.filename, () => "")}
                     </span>
                   </li>
                 ))}
@@ -348,146 +310,119 @@ export function IssueEventBody({
               <Link
                 to="/settings/projects/$projectId/source-maps"
                 params={{ projectId }}
-                className="console-issue-detail-diagnostic-action"
+                className="shrink-0 text-xs underline underline-offset-2"
               >
                 {t("detail.event.diagnosticsAction")}
               </Link>
             </div>
           )}
           {frames.length === 0 ? (
-            <p className="console-issue-detail-event-empty">{t("detail.event.noFrames")}</p>
+            diagnostics.length > 0 && (
+              <p className="text-xs text-muted-foreground">{t("detail.event.noFrames")}</p>
+            )
           ) : (
-            <ol className="console-issue-detail-frames">
-              {frames.map((frame) => (
-                <li
-                  key={`${frame.filename ?? frame.abs_path ?? ""}-${frame.lineno ?? ""}-${frame.function ?? ""}`}
-                  className="console-issue-detail-frame"
-                  data-in-app={frame.in_app === true}
-                >
-                  <div className="console-issue-detail-frame-line">
-                    <span className="console-issue-detail-frame-function">
-                      {Option.getOrElse(Option.fromUndefinedOr(frame.function), () => "anonymous")}
-                    </span>
-                    <span className="console-issue-detail-frame-file">
-                      {Option.getOrElse(Option.fromUndefinedOr(frame.filename), () => "")}
-                      {frame.lineno === undefined ? "" : `:${frame.lineno}`}
-                    </span>
-                  </div>
-                  <FrameSource frame={frame} />
-                </li>
-              ))}
+            <ol className="flex flex-col gap-0.5">
+              {frames.map((frame) => {
+                const pre = frame.pre_context ?? []
+                const first = (frame.lineno ?? pre.length + 1) - pre.length
+                return (
+                  <li
+                    key={`${frame.filename ?? frame.abs_path ?? ""}-${frame.lineno ?? ""}-${frame.function ?? ""}`}
+                    className="flex flex-col gap-1 rounded-xs px-2 py-1 font-mono text-xs data-[in-app=true]:bg-surface"
+                    data-in-app={frame.in_app === true}
+                  >
+                    <div className="flex items-baseline gap-2">
+                      <span className="font-medium text-foreground">
+                        {frame.function ?? "anonymous"}
+                      </span>
+                      <span className="text-muted-foreground">
+                        {frame.filename ?? ""}
+                        {frame.lineno === undefined ? "" : `:${frame.lineno}`}
+                      </span>
+                    </div>
+                    {frame.context_line !== undefined && (
+                      <table className="console-issue-detail-frame-source border-collapse overflow-x-auto text-xs whitespace-pre">
+                        <tbody>
+                          {[...pre, frame.context_line, ...(frame.post_context ?? [])].map(
+                            (line, index) => (
+                              <tr key={first + index} data-current={index === pre.length}>
+                                <td className="console-issue-detail-frame-source-number pr-2 pl-1.5 text-right text-muted-foreground select-none">
+                                  {first + index}
+                                </td>
+                                <td className="p-0">{line}</td>
+                              </tr>
+                            ),
+                          )}
+                        </tbody>
+                      </table>
+                    )}
+                  </li>
+                )
+              })}
             </ol>
           )}
         </EventSection>
-        <Separator className="console-issue-detail-event-rule" />
-        <EventSection id="breadcrumbs" title={t("detail.event.breadcrumbs")}>
-          {breadcrumbs.length === 0 ? (
-            <p className="console-issue-detail-event-empty">{t("detail.event.noBreadcrumbs")}</p>
-          ) : (
-            <div className="console-issue-detail-panel">
-              <ol className="console-issue-detail-crumbs">
-                {breadcrumbs.map((crumb) => (
-                  <li key={crumb.id} className="console-issue-detail-crumb">
-                    <span className="console-issue-detail-crumb-time">{crumb.time}</span>
-                    <span className="console-issue-detail-crumb-category">{crumb.category}</span>
-                    <span className="console-issue-detail-crumb-message">{crumb.message}</span>
-                    {Option.match(crumb.level, {
-                      onNone: () => null,
-                      onSome: (level) => (
-                        <span className="console-issue-detail-crumb-level">{level}</span>
-                      ),
-                    })}
-                  </li>
-                ))}
-              </ol>
-            </div>
-          )}
-        </EventSection>
-        <Separator className="console-issue-detail-event-rule" />
-        <EventSection id="trace" title={t("detail.event.trace")}>
-          <div className="console-issue-detail-panel console-issue-detail-trace">
-            <p className="console-issue-detail-seen-row">
-              <span className="console-issue-detail-highlight-key">
-                {t("detail.event.traceId")}
-              </span>
-              <span className="console-issue-detail-trace-value">
-                {Option.getOrElse(trace.traceId, () => t("detail.event.unknown"))}
-              </span>
-            </p>
-            <p className="console-issue-detail-seen-row">
-              <span className="console-issue-detail-highlight-key">{t("detail.event.spanId")}</span>
-              <span className="console-issue-detail-trace-value">
-                {Option.getOrElse(trace.spanId, () => t("detail.event.unknown"))}
-              </span>
-            </p>
+        <EventSection
+          id="breadcrumbs"
+          title={t("detail.event.breadcrumbs")}
+          {...(breadcrumbs.length === 0 ? { empty: t("detail.event.noBreadcrumbs") } : {})}
+        >
+          <div className="rounded-md border bg-surface p-3">
+            <ol className="flex flex-col gap-0.5 text-xs leading-5">
+              {breadcrumbs.map((crumb) => (
+                <li key={crumb.id} className="flex items-center gap-2 font-mono">
+                  <span className="w-16 shrink-0 text-muted-foreground">{crumb.time}</span>
+                  <span className="w-22.5 shrink-0 text-muted-foreground">{crumb.category}</span>
+                  <span className="min-w-0 truncate text-foreground">{crumb.message}</span>
+                  {Option.match(crumb.level, {
+                    onNone: () => null,
+                    onSome: (level) => (
+                      <span className="shrink-0 rounded-xs bg-neutral-muted px-1.5 text-micro leading-4 text-muted-foreground uppercase">
+                        {level}
+                      </span>
+                    ),
+                  })}
+                </li>
+              ))}
+            </ol>
           </div>
         </EventSection>
-        <Separator className="console-issue-detail-event-rule" />
+        <EventSection id="trace" title={t("detail.event.trace")}>
+          <div className="flex flex-col gap-1 rounded-md border bg-surface p-3">
+            {[
+              [t("detail.event.traceId"), Option.getOrElse(trace.traceId, () => unknown)],
+              [t("detail.event.spanId"), Option.getOrElse(trace.spanId, () => unknown)],
+            ].map(([label, value]) => (
+              <p key={label} className="flex h-5 items-center gap-1 leading-5 text-foreground">
+                <span className="w-24 shrink-0 truncate text-muted-foreground">{label}</span>
+                <span className="min-w-0 truncate font-mono text-accent-foreground">{value}</span>
+              </p>
+            ))}
+          </div>
+        </EventSection>
         <EventSection id="tags" title={t("detail.event.tags")}>
-          <div className="console-issue-detail-highlights">
-            {splitInHalf(tags).map((group) => (
-              <div
-                key={group.map((tag) => tag.key).join(":")}
-                className="console-issue-detail-highlight-group"
-              >
-                {group.map((tag) => (
-                  <HighlightRow
-                    key={tag.key}
-                    label={tag.key}
-                    value={tag.value}
-                    onClick={() => {
-                      onShowTag(tag.key)
-                    }}
-                  />
-                ))}
+          <HighlightColumns items={tags} onSelect={onShowTag} />
+        </EventSection>
+        <EventSection
+          id="context"
+          title={t("detail.event.context")}
+          {...(contexts.length === 0 ? { empty: t("detail.event.noContext") } : {})}
+        >
+          <div className="flex flex-col gap-3 rounded-md border bg-surface p-3">
+            {contexts.map((context) => (
+              <div key={context.name} className="flex flex-col gap-1.5">
+                <h4 className="text-caption leading-snug font-medium text-muted-foreground capitalize">
+                  {context.name}
+                </h4>
+                <HighlightColumns items={context.entries} />
               </div>
             ))}
           </div>
         </EventSection>
-        <Separator className="console-issue-detail-event-rule" />
-        <EventSection id="context" title={t("detail.event.context")}>
-          {contexts.length === 0 ? (
-            <p className="console-issue-detail-event-empty">{t("detail.event.noContext")}</p>
-          ) : (
-            <div className="console-issue-detail-panel console-issue-detail-contexts">
-              {contexts.map((context) => (
-                <div key={context.name} className="console-issue-detail-context">
-                  <h4 className="console-issue-detail-context-name">{context.name}</h4>
-                  <div className="console-issue-detail-highlights">
-                    {splitInHalf(context.entries).map((group) => (
-                      <div
-                        key={group.map((entry) => entry.key).join(":")}
-                        className="console-issue-detail-highlight-group"
-                      >
-                        {group.map((entry) => (
-                          <HighlightRow key={entry.key} label={entry.key} value={entry.value} />
-                        ))}
-                      </div>
-                    ))}
-                  </div>
-                </div>
-              ))}
-            </div>
-          )}
-        </EventSection>
-        {extra.length === 0 ? null : (
-          <>
-            <Separator className="console-issue-detail-event-rule" />
-            <EventSection id="additional-data" title={t("detail.event.additionalData")}>
-              <div className="console-issue-detail-highlights">
-                {splitInHalf(extra).map((group) => (
-                  <div
-                    key={group.map((entry) => entry.key).join(":")}
-                    className="console-issue-detail-highlight-group"
-                  >
-                    {group.map((entry) => (
-                      <HighlightRow key={entry.key} label={entry.key} value={entry.value} />
-                    ))}
-                  </div>
-                ))}
-              </div>
-            </EventSection>
-          </>
+        {extra.length > 0 && (
+          <EventSection id="additional-data" title={t("detail.event.additionalData")}>
+            <HighlightColumns items={extra} />
+          </EventSection>
         )}
       </div>
     </article>

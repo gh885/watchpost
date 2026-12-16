@@ -23,24 +23,22 @@ export {
   SavedIssueViewInputSchema,
   SavedIssueViewSchema,
   StatusActivitySchema,
-} from "./issue/model.ts"
-export type {
-  Issue,
-  IssueId,
-  IssuePriority,
-  IssueRange,
-  IssueSort,
-  IssueStatus,
-  IssueTag,
-  IssueTagSort,
-  IssueTagValue,
-  IssueTags,
-  IssueTrendRange,
-  IssueView,
-  IssueViewStatus,
-  SavedIssueView,
-  SavedIssueViewInput,
-  StatusActivity,
+  type Issue,
+  type IssueId,
+  type IssuePriority,
+  type IssueRange,
+  type IssueSort,
+  type IssueStatus,
+  type IssueTag,
+  type IssueTagSort,
+  type IssueTagValue,
+  type IssueTags,
+  type IssueTrendRange,
+  type IssueView,
+  type IssueViewStatus,
+  type SavedIssueView,
+  type SavedIssueViewInput,
+  type StatusActivity,
 } from "./issue/model.ts"
 export {
   ACTION_SOURCE_VALUES,
@@ -51,13 +49,10 @@ export {
   IssueActionSchema,
   IssueActionTypeSchema,
   RecordedActionSchema,
+  type ActionPosition,
+  type ActionSource,
+  type IssueAction,
+  type RecordedAction,
 } from "./action-log/model.ts"
-export type {
-  ActionPosition,
-  ActionSource,
-  IssueAction,
-  RecordedAction,
-} from "./action-log/model.ts"
-export type { ParsedIssueSearch } from "./search/parse.ts"
-export { parseIssueSearch } from "./search/parse.ts"
+export { parseIssueSearch, type ParsedIssueSearch } from "./search/parse.ts"
 export { tokenizeSearchQuery } from "./search/query.ts"

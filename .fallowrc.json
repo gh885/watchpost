@@ -6,7 +6,6 @@
     "x18n.config.ts",
     "apps/*/x18n.config.ts",
     "packages/testing/src/global-setup.ts",
-    "packages/*/vitest.oracle.config.ts",
     "playwright.config.ts",
     "tests/e2e/**/*.spec.ts",
     "tests/e2e/target-entry.ts"
@@ -17,7 +16,11 @@
     "ignore": ["apps/console/src/ui/components/ui/**", "apps/console/src/routeTree.gen.ts"]
   },
   "health": {
-    "ignore": ["apps/console/src/ui/components/ui/**", "apps/console/src/routeTree.gen.ts"]
+    "ignore": ["apps/console/src/ui/components/ui/**", "apps/console/src/routeTree.gen.ts"],
+    "maxCyclomatic": 30,
+    "maxCognitive": 30,
+    "maxCrap": 0,
+    "maxUnitSize": 100
   },
   "boundaries": {
     "zones": [
@@ -38,6 +41,14 @@
     "feature-flags": "warn",
     "private-type-leaks": "error"
   },
+  "overrides": [
+    {
+      "files": ["packages/testing/**"],
+      "rules": {
+        "security-sink": "off"
+      }
+    }
+  ],
   "baselines": {
     "dupes": "fallow-baselines/dupes.json"
   },

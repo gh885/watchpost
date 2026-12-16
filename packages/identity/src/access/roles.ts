@@ -6,39 +6,37 @@ import {
   ownerAc,
 } from "better-auth/plugins/organization/access"
 
-const statement = {
-  ...defaultStatements,
-  member: [...defaultStatements.member, "read"],
+const FULL_ACCESS = {
   project: ["create", "read", "update", "delete"],
   issue: ["read", "write"],
   alert: ["read", "write"],
 } as const
 
-export const orgAccess = createAccessControl(statement)
+export const orgAccess = createAccessControl({
+  ...defaultStatements,
+  member: [...defaultStatements.member, "read"],
+  ...FULL_ACCESS,
+} as const)
+
+const FULL_MEMBERS = ["create", "read", "update", "delete"] as const
 
 export const orgRoles = {
   owner: orgAccess.newRole({
     ...ownerAc.statements,
-    member: ["create", "read", "update", "delete"],
-    project: ["create", "read", "update", "delete"],
-    issue: ["read", "write"],
-    alert: ["read", "write"],
+    member: [...FULL_MEMBERS],
+    ...FULL_ACCESS,
   }),
   manager: orgAccess.newRole({
     ...ownerAc.statements,
-    member: ["create", "read", "update", "delete"],
+    member: [...FULL_MEMBERS],
     organization: ["update"],
-    project: ["create", "read", "update", "delete"],
-    issue: ["read", "write"],
-    alert: ["read", "write"],
+    ...FULL_ACCESS,
   }),
   admin: orgAccess.newRole({
     ...adminAc.statements,
     invitation: ["cancel"],
     member: ["read", "delete"],
-    project: ["create", "read", "update", "delete"],
-    issue: ["read", "write"],
-    alert: ["read", "write"],
+    ...FULL_ACCESS,
   }),
   member: orgAccess.newRole({
     ...memberAc.statements,

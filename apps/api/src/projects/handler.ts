@@ -1,163 +1,117 @@
-import {
-  type CreateProjectArgs,
-  type CreateProjectKeyArgs,
-  CurrentProject,
-  CurrentScopes,
-  type DeleteProjectArgs,
-  type DeleteProjectKeyArgs,
-  type ListProjectKeysArgs,
-  type ListProjectsArgs,
-  type UpdateProjectArgs,
-  type UpdateProjectKeyArgs,
-} from "@watchpost/contract"
-import { DeniedError, InvalidError, NotFoundError } from "@watchpost/failure"
+import { CurrentScopes, api } from "@watchpost/contract"
+import { DeniedError, InvalidError } from "@watchpost/failure"
 import { MembershipStore } from "@watchpost/identity/service"
-import { type OrganizationId, type ProjectSummary, type TeamId } from "@watchpost/projects"
+import type { OrganizationId, ProjectSummary, TeamId } from "@watchpost/projects"
 import { ProjectKeyStore, ProjectStore } from "@watchpost/projects/service"
 import { Effect, Option } from "effect"
+import { HttpApiBuilder } from "effect/http-api"
 
 import {
   issuePermissions,
-  managesTeams,
-  memberTeamsOf,
   projectPermissions,
-  readsIssues,
-  visibleProjects,
+  readableOrganizationProjects,
 } from "../auth/access.ts"
-import { requireScope } from "../auth/scopes.ts"
-import { requireRole } from "../auth/session.ts"
+import { requireFound, requireProject } from "../auth/scopes.ts"
+import { requireRole, sessionOf } from "../auth/session.ts"
+
+const opt = Option.fromUndefinedOr
 
 const projectView = (
   project: ProjectSummary,
   permissions: { readonly canWrite: boolean; readonly canAdmin: boolean },
 ) => ({ ...project, ...permissions })
 
-const knownTeams = Effect.fn("projects.knownTeams")(function* (
-  organizationId: OrganizationId,
-  teamIds: readonly TeamId[],
-) {
-  const memberships = yield* MembershipStore
-  const allowed = yield* memberships.organizationTeams(organizationId)
-  return teamIds.every((teamId) => allowed.has(teamId))
-})
+const requireAnyDefined = (...values: readonly unknown[]) =>
+  values.every((value) => value === undefined)
+    ? Effect.fail(new InvalidError({ detail: "没有需要修改的字段" }))
+    : Effect.void
 
-export const listProjects = Effect.fn("projects.list")(function* ({ query }: ListProjectsArgs) {
-  const store = yield* ProjectStore
-  const { role, userId } = yield* requireRole(query.organizationId)
-  if (!readsIssues(role)) return { projects: [] }
-  const projects = yield* store.list(query.organizationId)
-  const visible = managesTeams(role)
-    ? projects
-    : visibleProjects(projects, yield* memberTeamsOf(userId, projects))
-  const permissionsOf = {
-    canWrite: issuePermissions(role).write,
-    canAdmin: projectPermissions(role).update,
-  }
-  return { projects: visible.map((project) => projectView(project, permissionsOf)) }
-})
+export const projectsHandlers = HttpApiBuilder.group(api, "projects", (handlers) =>
+  Effect.gen(function* () {
+    const store = yield* ProjectStore
+    const keys = yield* ProjectKeyStore
+    const memberships = yield* MembershipStore
 
-export const createProject = Effect.fn("projects.create")(function* ({
-  payload,
-}: CreateProjectArgs) {
-  const { role } = yield* requireRole(payload.organizationId)
-  if (!projectPermissions(role).create) return yield* new DeniedError()
-  if (!(yield* knownTeams(payload.organizationId, payload.teamIds))) {
-    return yield* new DeniedError({ detail: "team 不属于该组织" })
-  }
-  const store = yield* ProjectStore
-  const project = yield* store.create({
-    organizationId: payload.organizationId,
-    slug: payload.slug,
-    platform: Option.fromUndefinedOr(payload.platform),
-    teamIds: payload.teamIds,
-  })
-  return projectView(project, { canWrite: true, canAdmin: true })
-})
+    const requireKnownTeams = Effect.fn("projects.knownTeams")(function* (
+      organizationId: OrganizationId,
+      teamIds: readonly TeamId[],
+    ) {
+      const allowed = yield* memberships.organizationTeams(organizationId)
+      if (!teamIds.every((teamId) => allowed.has(teamId))) {
+        return yield* new DeniedError({ detail: "team 不属于该组织" })
+      }
+      return yield* Effect.void
+    })
 
-export const updateProject = Effect.fn("projects.update")(function* ({
-  params,
-  payload,
-}: UpdateProjectArgs) {
-  yield* requireScope("project:write")
-  if (
-    payload.slug === undefined &&
-    payload.platform === undefined &&
-    payload.teamIds === undefined
-  ) {
-    return yield* new InvalidError({ detail: "没有需要修改的字段" })
-  }
-  const store = yield* ProjectStore
-  const project = yield* store.get(params.projectId)
-  if (
-    payload.teamIds !== undefined &&
-    !(yield* knownTeams(project.organizationId, payload.teamIds))
-  ) {
-    return yield* new DeniedError({ detail: "team 不属于该组织" })
-  }
-  const updated = yield* store.update(params.projectId, {
-    slug: Option.fromUndefinedOr(payload.slug),
-    platform: Option.fromUndefinedOr(payload.platform),
-    teamIds: Option.fromUndefinedOr(payload.teamIds),
-  })
-  if (Option.isNone(updated)) return yield* new NotFoundError()
-  const scopes = yield* CurrentScopes
-  return projectView(updated.value, {
-    canWrite: scopes.includes("event:write"),
-    canAdmin: true,
-  })
-})
-
-export const deleteProject = Effect.fn("projects.delete")(function* ({
-  params,
-}: DeleteProjectArgs) {
-  yield* requireScope("project:write")
-  const store = yield* ProjectStore
-  return { deleted: yield* store.remove(params.projectId) }
-})
-
-export const listProjectKeys = Effect.fn("projects.listKeys")(function* (
-  _args: ListProjectKeysArgs,
-) {
-  yield* requireScope("project:read")
-  const projectId = yield* CurrentProject
-  const store = yield* ProjectKeyStore
-  return { keys: yield* store.list(projectId) }
-})
-
-export const createProjectKey = Effect.fn("projects.createKey")(function* ({
-  payload,
-}: CreateProjectKeyArgs) {
-  yield* requireScope("project:write")
-  const projectId = yield* CurrentProject
-  const store = yield* ProjectKeyStore
-  return yield* store.create({ projectId, name: Option.fromUndefinedOr(payload.name) })
-})
-
-export const updateProjectKey = Effect.fn("projects.updateKey")(function* ({
-  params,
-  payload,
-}: UpdateProjectKeyArgs) {
-  yield* requireScope("project:write")
-  if (payload.name === undefined && payload.enabled === undefined) {
-    return yield* new InvalidError({ detail: "没有需要修改的字段" })
-  }
-  const store = yield* ProjectKeyStore
-  yield* Effect.annotateCurrentSpan({ publicKey: params.publicKey })
-  const updated = yield* store.update(params.projectId, params.publicKey, {
-    name: Option.fromUndefinedOr(payload.name),
-    enabled: Option.fromUndefinedOr(payload.enabled),
-  })
-  if (Option.isNone(updated)) return yield* new NotFoundError()
-  return updated.value
-})
-
-export const deleteProjectKey = Effect.fn("projects.deleteKey")(function* ({
-  params,
-}: DeleteProjectKeyArgs) {
-  yield* requireScope("project:write")
-  const store = yield* ProjectKeyStore
-  yield* Effect.annotateCurrentSpan({ publicKey: params.publicKey })
-  return {
-    deleted: yield* store.remove(params.projectId, params.publicKey),
-  }
-})
+    return handlers.handleAll({
+      listProjects: Effect.fn("projects.list")(function* ({ query }) {
+        const session = yield* sessionOf()
+        const { role, projects } = yield* readableOrganizationProjects(
+          query.organizationId,
+          session.userId,
+        )
+        const perms = {
+          canWrite: issuePermissions(role).write,
+          canAdmin: projectPermissions(role).update,
+        }
+        return { projects: projects.map((project) => projectView(project, perms)) }
+      }),
+      createProject: Effect.fn("projects.create")(function* ({ payload }) {
+        const { role } = yield* requireRole(payload.organizationId)
+        if (!projectPermissions(role).create) return yield* new DeniedError()
+        yield* requireKnownTeams(payload.organizationId, payload.teamIds)
+        const project = yield* store.create({
+          organizationId: payload.organizationId,
+          slug: payload.slug,
+          platform: opt(payload.platform),
+          teamIds: payload.teamIds,
+        })
+        return { ...project, canWrite: true, canAdmin: true }
+      }),
+      updateProject: Effect.fn("projects.update")(function* ({ params, payload }) {
+        yield* requireProject("project:write")
+        yield* requireAnyDefined(payload.slug, payload.platform, payload.teamIds)
+        const project = yield* store.get(params.projectId)
+        if (payload.teamIds !== undefined) {
+          yield* requireKnownTeams(project.organizationId, payload.teamIds)
+        }
+        const updated = yield* requireFound(
+          store.update(params.projectId, {
+            slug: opt(payload.slug),
+            platform: opt(payload.platform),
+            teamIds: opt(payload.teamIds),
+          }),
+        )
+        const scopes = yield* CurrentScopes
+        return { ...updated, canWrite: scopes.includes("event:write"), canAdmin: true }
+      }),
+      deleteProject: Effect.fn("projects.delete")(function* ({ params }) {
+        yield* requireProject("project:write")
+        return { deleted: yield* store.remove(params.projectId) }
+      }),
+      listProjectKeys: Effect.fn("projects.listKeys")(function* () {
+        return { keys: yield* keys.list(yield* requireProject("project:read")) }
+      }),
+      createProjectKey: Effect.fn("projects.createKey")(function* ({ payload }) {
+        const projectId = yield* requireProject("project:write")
+        return yield* keys.create({ projectId, name: opt(payload.name) })
+      }),
+      updateProjectKey: Effect.fn("projects.updateKey")(function* ({ params, payload }) {
+        yield* requireProject("project:write")
+        yield* requireAnyDefined(payload.name, payload.enabled)
+        yield* Effect.annotateCurrentSpan({ publicKey: params.publicKey })
+        return yield* requireFound(
+          keys.update(params.projectId, params.publicKey, {
+            name: opt(payload.name),
+            enabled: opt(payload.enabled),
+          }),
+        )
+      }),
+      deleteProjectKey: Effect.fn("projects.deleteKey")(function* ({ params }) {
+        yield* requireProject("project:write")
+        yield* Effect.annotateCurrentSpan({ publicKey: params.publicKey })
+        return { deleted: yield* keys.remove(params.projectId, params.publicKey) }
+      }),
+    })
+  }),
+)

@@ -1,199 +1,182 @@
 import { faker } from "@faker-js/faker"
 import { IssueIdSchema, ProjectIdSchema } from "@watchpost/contract"
-import {
-  EventSchema,
-  type Event,
-  type Level,
-  type ProjectEvent,
-  type RawEvent,
-} from "@watchpost/events/interfaces"
+import { EventSchema, type Level, type RawEvent } from "@watchpost/events/interfaces"
 import { IssueStore } from "@watchpost/issues/service"
 import { Database } from "@watchpost/postgres"
-import { DateTime, Effect, Option, Schema } from "effect"
+import { DateTime, Effect, Option, Predicate, Schema } from "effect"
 import { EventManager } from "worker/event-manager"
 
 import type { DemoProject } from "../scenario.ts"
 import type { DemoIdentity } from "./identity.ts"
 
-type ErrorTemplate = {
-  readonly type: string
-  readonly value: string
-  readonly filename: string
-  readonly fn: string
-  readonly level?: Extract<Level, "error" | "warning" | "fatal">
-}
-
-const WEB_TEMPLATES: readonly ErrorTemplate[] = [
-  {
-    type: "TypeError",
-    value: "Cannot read properties of undefined (reading 'cart')",
-    filename: "src/cart/CartSummary.tsx",
-    fn: "CartSummary",
-  },
-  {
-    type: "ChunkLoadError",
-    value: "Loading checkout page chunk failed",
-    filename: "src/router/loadCheckout.ts",
-    fn: "loadCheckout",
-  },
-  {
-    type: "NetworkError",
-    value: "Product search request timed out",
-    filename: "src/api/products.ts",
-    fn: "fetchProducts",
-  },
-  {
-    type: "ValidationError",
-    value: "Checkout address is missing postal code",
-    filename: "src/checkout/address.ts",
-    fn: "validateAddress",
-    level: "warning",
-  },
-  {
-    type: "RateLimitWarning",
-    value: "Payment provider rate limit is approaching",
-    filename: "src/payments/provider.ts",
-    fn: "charge",
-    level: "warning",
-  },
-  {
-    type: "DatabaseError",
-    value: "Connection pool exhausted while fetching orders",
-    filename: "src/orders/repository.ts",
-    fn: "listOrders",
-  },
-  {
-    type: "ReferenceError",
-    value: "analytics is not defined",
-    filename: "src/analytics/track.ts",
-    fn: "trackEvent",
-  },
-  {
-    type: "RangeError",
-    value: "Maximum call stack size exceeded",
-    filename: "src/search/parser.ts",
-    fn: "parseQuery",
-  },
+type ErrorTemplate = readonly [
+  type: string,
+  value: string,
+  filename: string,
+  fn: string,
+  level?: Extract<Level, "error" | "warning" | "fatal">,
 ]
 
-const API_TEMPLATES: readonly ErrorTemplate[] = [
-  {
-    type: "ConnectionError",
-    value: "Redis connection timed out after 30s",
-    filename: "app/cache/redis_client.py",
-    fn: "get_session",
+const KIND = {
+  web: {
+    prefix: "src/",
+    runner: "lib/run.ts",
+    transaction: "/checkout",
+    routes: ["GET /products", "POST /checkout"],
   },
-  {
-    type: "IntegrityError",
-    value: "duplicate key value violates unique constraint",
-    filename: "app/orders/repository.py",
-    fn: "insert_order",
+  api: {
+    prefix: "app/",
+    runner: "lib/run.py",
+    transaction: "/v1/orders",
+    routes: ["GET /api/orders", "POST /api/payments/charge"],
   },
-  {
-    type: "Timeout",
-    value: "Payment provider request timed out",
-    filename: "app/payments/gateway.py",
-    fn: "charge_card",
+  worker: {
+    prefix: "internal/",
+    runner: "lib/run.go",
+    transaction: "/internal/ledger",
+    routes: ["job.processInvoice", "job.exportReports"],
   },
-  {
-    type: "ValidationError",
-    value: "postal_code is required",
-    filename: "app/checkout/schema.py",
-    fn: "validate_payload",
-    level: "warning",
-  },
-  {
-    type: "RateLimitError",
-    value: "Upstream rate limit reached for tenant acme",
-    filename: "app/ratelimit/middleware.py",
-    fn: "check_limit",
-    level: "warning",
-  },
-  { type: "KeyError", value: "'user_id'", filename: "app/users/service.py", fn: "load_profile" },
-  {
-    type: "OperationalError",
-    value: "Too many clients already",
-    filename: "app/db/engine.py",
-    fn: "connect",
-  },
-  {
-    type: "TemplateNotFound",
-    value: "receipt.html",
-    filename: "app/mailer/renderer.py",
-    fn: "render_receipt",
-  },
-]
-
-const WORKER_TEMPLATES: readonly ErrorTemplate[] = [
-  {
-    type: "PanicError",
-    value: "runtime error: index out of range [3] with length 3",
-    filename: "internal/jobs/import.go",
-    fn: "runImport",
-  },
-  {
-    type: "TimeoutError",
-    value: "context deadline exceeded while locking invoice",
-    filename: "internal/billing/lock.go",
-    fn: "LockInvoice",
-  },
-  {
-    type: "DeadlockError",
-    value: "deadlock detected while updating ledger",
-    filename: "internal/ledger/post.go",
-    fn: "Post",
-  },
-  {
-    type: "ThrottlingError",
-    value: "request throttled by downstream",
-    filename: "internal/queue/publisher.go",
-    fn: "Publish",
-    level: "warning",
-  },
-  {
-    type: "SerializationError",
-    value: "cannot unmarshal report payload",
-    filename: "internal/reports/decode.go",
-    fn: "Decode",
-    level: "warning",
-  },
-  {
-    type: "NilPointerError",
-    value: "invalid memory address or nil pointer dereference",
-    filename: "internal/jobs/sweep.go",
-    fn: "Sweep",
-  },
-  {
-    type: "IOError",
-    value: "write /data/report.csv: no space left on device",
-    filename: "internal/reports/export.go",
-    fn: "Export",
-  },
-  {
-    type: "ConfigError",
-    value: "missing required env REPORT_BUCKET",
-    filename: "internal/config/load.go",
-    fn: "Load",
-  },
-]
+} as const
 
 const TEMPLATES: Record<DemoProject["kind"], readonly ErrorTemplate[]> = {
-  web: WEB_TEMPLATES,
-  api: API_TEMPLATES,
-  worker: WORKER_TEMPLATES,
+  web: [
+    [
+      "TypeError",
+      "Cannot read properties of undefined (reading 'cart')",
+      "cart/CartSummary.tsx",
+      "CartSummary",
+    ],
+    [
+      "ChunkLoadError",
+      "Loading checkout page chunk failed",
+      "router/loadCheckout.ts",
+      "loadCheckout",
+    ],
+    ["NetworkError", "Product search request timed out", "api/products.ts", "fetchProducts"],
+    [
+      "ValidationError",
+      "Checkout address is missing postal code",
+      "checkout/address.ts",
+      "validateAddress",
+      "warning",
+    ],
+    [
+      "RateLimitWarning",
+      "Payment provider rate limit is approaching",
+      "payments/provider.ts",
+      "charge",
+      "warning",
+    ],
+    [
+      "DatabaseError",
+      "Connection pool exhausted while fetching orders",
+      "orders/repository.ts",
+      "listOrders",
+    ],
+    ["ReferenceError", "analytics is not defined", "analytics/track.ts", "trackEvent"],
+    ["RangeError", "Maximum call stack size exceeded", "search/parser.ts", "parseQuery"],
+  ],
+  api: [
+    [
+      "ConnectionError",
+      "Redis connection timed out after 30s",
+      "cache/redis_client.py",
+      "get_session",
+    ],
+    [
+      "IntegrityError",
+      "duplicate key value violates unique constraint",
+      "orders/repository.py",
+      "insert_order",
+    ],
+    ["Timeout", "Payment provider request timed out", "payments/gateway.py", "charge_card"],
+    [
+      "ValidationError",
+      "postal_code is required",
+      "checkout/schema.py",
+      "validate_payload",
+      "warning",
+    ],
+    [
+      "RateLimitError",
+      "Upstream rate limit reached for tenant acme",
+      "ratelimit/middleware.py",
+      "check_limit",
+      "warning",
+    ],
+    ["KeyError", "'user_id'", "users/service.py", "load_profile"],
+    ["OperationalError", "Too many clients already", "db/engine.py", "connect"],
+    ["TemplateNotFound", "receipt.html", "mailer/renderer.py", "render_receipt"],
+  ],
+  worker: [
+    [
+      "PanicError",
+      "runtime error: index out of range [3] with length 3",
+      "jobs/import.go",
+      "runImport",
+    ],
+    [
+      "TimeoutError",
+      "context deadline exceeded while locking invoice",
+      "billing/lock.go",
+      "LockInvoice",
+    ],
+    ["DeadlockError", "deadlock detected while updating ledger", "ledger/post.go", "Post"],
+    [
+      "ThrottlingError",
+      "request throttled by downstream",
+      "queue/publisher.go",
+      "Publish",
+      "warning",
+    ],
+    [
+      "SerializationError",
+      "cannot unmarshal report payload",
+      "reports/decode.go",
+      "Decode",
+      "warning",
+    ],
+    [
+      "NilPointerError",
+      "invalid memory address or nil pointer dereference",
+      "jobs/sweep.go",
+      "Sweep",
+    ],
+    ["IOError", "write /data/report.csv: no space left on device", "reports/export.go", "Export"],
+    ["ConfigError", "missing required env REPORT_BUCKET", "config/load.go", "Load"],
+  ],
 }
 
-const TRANSACTION_ROUTES: Record<DemoProject["kind"], readonly string[]> = {
-  web: ["GET /products", "POST /checkout"],
-  api: ["GET /api/orders", "POST /api/payments/charge"],
-  worker: ["job.processInvoice", "job.exportReports"],
+const BREADCRUMBS: Record<DemoProject["kind"], readonly (readonly [string, string])[]> = {
+  web: [
+    ["navigation", "/products"],
+    ["ui.click", "button.add-to-cart"],
+    ["http", "POST /api/cart 200"],
+    ["ui.click", "button.checkout"],
+    ["http", "POST /api/checkout 500"],
+  ],
+  api: [
+    ["http", "GET /api/orders 200"],
+    ["query", "SELECT orders WHERE id = $1"],
+    ["http", "POST /api/payments/charge 500"],
+  ],
+  worker: [
+    ["queue", "job.processInvoice claimed"],
+    ["console", "loaded invoice batch"],
+    ["http", "POST /internal/ledger 500"],
+  ],
 }
 
-const RUNNER_FILES: Record<DemoProject["kind"], string> = {
-  web: "src/lib/run.ts",
-  api: "app/lib/run.py",
-  worker: "internal/lib/run.go",
-}
+const RELEASES = ["v2.4.1", "v2.4.0"] as const
+const ISSUE_PRIORITIES = ["high", "medium", "low"] as const
+const decodeEvent = Schema.decodeUnknownEffect(EventSchema)
+const decodeProjectId = Schema.decodeUnknownEffect(ProjectIdSchema)
+const decodeIssueId = Schema.decodeUnknownEffect(IssueIdSchema)
+
+const hex = (length: number, prefix?: string) =>
+  faker.string.hexadecimal(
+    prefix === undefined ? { length, casing: "lower" } : { length, casing: "lower", prefix },
+  )
 
 const variantFilename = (filename: string, variant: number) => {
   if (variant === 0) return filename
@@ -203,52 +186,50 @@ const variantFilename = (filename: string, variant: number) => {
     : `v${variant + 1}/${filename}`
 }
 
-const decodeEvent = Schema.decodeUnknownEffect(EventSchema)
-const decodeProjectId = Schema.decodeUnknownEffect(ProjectIdSchema)
-const decodeIssueId = Schema.decodeUnknownEffect(IssueIdSchema)
-
-const RELEASES = ["v2.4.1", "v2.4.0"] as const
-
-function pickEnvironment() {
-  return faker.number.float() < 0.7 ? "production" : "staging"
-}
-
-function pickRelease() {
-  return faker.number.float() < 0.8 ? RELEASES[0] : RELEASES[1]
-}
-
-function makeErrorEvent(
+const baseEvent = <T extends "error" | "transaction">(
+  type: T,
   project: DemoProject,
-  template: ErrorTemplate,
+  timestamp: number,
+) => ({
+  type,
+  event_id: hex(32, ""),
+  timestamp,
+  platform: project.platform,
+  environment: faker.number.float() < 0.7 ? "production" : "staging",
+  release: faker.number.float() < 0.8 ? RELEASES[0] : RELEASES[1],
+})
+
+const traceContext = () => ({ trace: { trace_id: hex(32, ""), span_id: hex(16) } })
+
+const makeErrorEvent = (
+  project: DemoProject,
+  [type, value, filename, fn, level]: ErrorTemplate,
   timestamp: number,
   userIndex: number,
   variant: number,
-): typeof EventSchema.Encoded {
+): typeof EventSchema.Encoded => {
+  const n = userIndex + 1
+  const { prefix, runner } = KIND[project.kind]
   return {
-    type: "error",
-    event_id: faker.string.hexadecimal({ length: 32, casing: "lower", prefix: "" }),
-    timestamp,
-    level: template.level ?? "error",
-    platform: project.platform,
-    environment: pickEnvironment(),
-    release: pickRelease(),
+    ...baseEvent("error", project, timestamp),
+    level: level ?? "error",
     exception: {
       values: [
         {
-          type: template.type,
-          value: template.value,
+          type,
+          value,
           mechanism: { type: "generic", handled: false },
           stacktrace: {
             frames: [
               {
-                filename: RUNNER_FILES[project.kind],
+                filename: `${prefix}${runner}`,
                 function: "run",
                 lineno: faker.number.int({ min: 10, max: 200 }),
                 in_app: false,
               },
               {
-                filename: variantFilename(template.filename, variant),
-                function: template.fn,
+                filename: variantFilename(`${prefix}${filename}`, variant),
+                function: fn,
                 lineno: faker.number.int({ min: 5, max: 480 }),
                 colno: faker.number.int({ min: 1, max: 40 }),
                 in_app: true,
@@ -258,86 +239,14 @@ function makeErrorEvent(
         },
       ],
     },
-    contexts: {
-      trace: {
-        trace_id: faker.string.hexadecimal({ length: 32, casing: "lower", prefix: "" }),
-        span_id: faker.string.hexadecimal({ length: 16, casing: "lower" }),
-      },
-    },
-    user: {
-      id: `user-${userIndex + 1}`,
-      username: `user${userIndex + 1}`,
-      email: `user${userIndex + 1}@example.com`,
-    },
+    contexts: traceContext(),
+    user: { id: `user-${n}`, username: `user${n}`, email: `user${n}@example.com` },
   }
-}
-
-function makeTransactionEvent(
-  project: DemoProject,
-  route: string,
-  timestamp: number,
-): typeof EventSchema.Encoded {
-  return {
-    type: "transaction",
-    event_id: faker.string.hexadecimal({ length: 32, casing: "lower", prefix: "" }),
-    timestamp,
-    platform: project.platform,
-    environment: pickEnvironment(),
-    release: pickRelease(),
-    message: { formatted: route },
-    contexts: {
-      trace: {
-        trace_id: faker.string.hexadecimal({ length: 32, casing: "lower", prefix: "" }),
-        span_id: faker.string.hexadecimal({ length: 16, casing: "lower" }),
-      },
-    },
-  }
-}
-
-const BREADCRUMBS: Record<DemoProject["kind"], readonly { category: string; message: string }[]> = {
-  web: [
-    { category: "navigation", message: "/products" },
-    { category: "ui.click", message: "button.add-to-cart" },
-    { category: "http", message: "POST /api/cart 200" },
-    { category: "ui.click", message: "button.checkout" },
-    { category: "http", message: "POST /api/checkout 500" },
-  ],
-  api: [
-    { category: "http", message: "GET /api/orders 200" },
-    { category: "query", message: "SELECT orders WHERE id = $1" },
-    { category: "http", message: "POST /api/payments/charge 500" },
-  ],
-  worker: [
-    { category: "queue", message: "job.processInvoice claimed" },
-    { category: "console", message: "loaded invoice batch" },
-    { category: "http", message: "POST /internal/ledger 500" },
-  ],
-}
-
-const BREADCRUMB_INTERVAL_SECONDS = 12
-
-const breadcrumbsFor = (kind: DemoProject["kind"], timestamp: number) => {
-  const templates = BREADCRUMBS[kind]
-  return templates.map((template, index) => ({
-    timestamp: timestamp - (templates.length - index) * BREADCRUMB_INTERVAL_SECONDS,
-    type: "default",
-    category: template.category,
-    level: "info",
-    message: template.message,
-  }))
-}
-
-const isRawEvent = (value: unknown): value is RawEvent =>
-  typeof value === "object" && value !== null
-
-const transactions: Record<DemoProject["kind"], string> = {
-  web: "/checkout",
-  worker: "/internal/ledger",
-  api: "/v1/orders",
 }
 
 const withPayloadExtras = (raw: RawEvent, kind: DemoProject["kind"]): RawEvent => {
   const timestamp = typeof raw.timestamp === "number" ? raw.timestamp : 0
+  const crumbs = BREADCRUMBS[kind]
   const tags = Object.fromEntries(
     Object.entries({
       environment: raw.environment,
@@ -348,21 +257,26 @@ const withPayloadExtras = (raw: RawEvent, kind: DemoProject["kind"]): RawEvent =
       browser: "Chrome 141",
     }).filter(([, value]) => value !== undefined),
   )
-  const contexts: RawEvent = isRawEvent(raw.contexts) ? raw.contexts : {}
   return {
     ...raw,
-    breadcrumbs: breadcrumbsFor(kind, timestamp),
+    breadcrumbs: crumbs.map(([category, message], index) => ({
+      timestamp: timestamp - (crumbs.length - index) * 12,
+      type: "default",
+      category,
+      level: "info",
+      message,
+    })),
     extra: {
       requestId: faker.string.uuid(),
       queue: kind === "worker" ? "invoice-batch" : "web",
       retries: faker.number.int({ min: 0, max: 5 }),
     },
     tags,
-    transaction: transactions[kind],
-    request: { url: tags.url ?? `https://shop.example.com/${kind}` },
+    transaction: KIND[kind].transaction,
+    request: { url: `https://shop.example.com/${kind}` },
     sdk: { name: "sentry.javascript.node", version: "9.4.0" },
     contexts: {
-      ...contexts,
+      ...(Predicate.isObject(raw.contexts) ? raw.contexts : {}),
       browser: { name: "Chrome", version: "141.0.7390" },
       os: { name: "Windows", version: "11" },
       device: { family: "MacBook Pro", model: "MacBookPro18,3", brand: "Apple" },
@@ -371,12 +285,8 @@ const withPayloadExtras = (raw: RawEvent, kind: DemoProject["kind"]): RawEvent =
   }
 }
 
-const ISSUE_PRIORITIES = ["high", "medium", "low"] as const
-
-const statusForIndex = (index: number) => {
-  const slot = index % 8
-  return slot < 5 ? "unresolved" : slot < 7 ? "resolved" : "ignored"
-}
+const statusForIndex = (index: number) =>
+  index % 8 < 5 ? "unresolved" : index % 8 < 7 ? "resolved" : "ignored"
 
 export const seedProjectEvents = Effect.fn("demo.seedProjectEvents")(function* (
   project: DemoProject,
@@ -386,18 +296,26 @@ export const seedProjectEvents = Effect.fn("demo.seedProjectEvents")(function* (
   const events = yield* EventManager
   const issues = yield* IssueStore
   const database = yield* Database
+  const projectId = yield* decodeProjectId(project.id).pipe(Effect.orDie)
   const now = Math.floor(DateTime.toEpochMillis(yield* DateTime.now) / 1000)
   const templates = faker.helpers.shuffle([...TEMPLATES[project.kind]])
-  const toProjectEvent = Effect.fn("demo.projectEvent")(function* (
-    encoded: RawEvent,
-    event: Event,
+
+  const saveEvent = Effect.fn("demo.projectEvent")(function* (
+    encoded: typeof EventSchema.Encoded,
+    timestamp: number,
   ) {
-    return {
-      project_id: yield* decodeProjectId(project.id).pipe(Effect.orDie),
-      event,
-      raw: withPayloadExtras(encoded, project.kind),
-    } satisfies ProjectEvent
+    const event = yield* decodeEvent(encoded).pipe(Effect.orDie)
+    return yield* events.save(
+      { project_id: projectId, event, raw: withPayloadExtras(encoded, project.kind) },
+      {
+        receivedAt: timestamp,
+        configRevision: 1,
+        complete: Option.none(),
+        projectRoot: Option.none(),
+      },
+    )
   })
+
   let eventTotal = 0
   const plans: { issueId: string; index: number }[] = []
 
@@ -420,13 +338,7 @@ export const seedProjectEvents = Effect.fn("demo.seedProjectEvents")(function* (
         faker.number.int({ min: 0, max: 6 }),
         variant,
       )
-      const event = yield* decodeEvent(encoded).pipe(Effect.orDie)
-      const result = yield* events.save(yield* toProjectEvent(encoded, event), {
-        receivedAt: timestamp,
-        configRevision: 1,
-        complete: Option.none(),
-        projectRoot: Option.none(),
-      })
+      const result = yield* saveEvent(encoded, timestamp)
       eventTotal += 1
       if (result.kind === "stored" && Option.isNone(issueId)) issueId = Option.some(result.issueId)
     }
@@ -434,16 +346,14 @@ export const seedProjectEvents = Effect.fn("demo.seedProjectEvents")(function* (
       plans.push({ issueId: issueId.value, index })
   }
 
-  for (const route of TRANSACTION_ROUTES[project.kind]) {
+  for (const route of KIND[project.kind].routes) {
     const timestamp = now - faker.number.int({ min: 60, max: 7200 })
-    const encoded = makeTransactionEvent(project, route, timestamp)
-    const event = yield* decodeEvent(encoded).pipe(Effect.orDie)
-    yield* events.save(yield* toProjectEvent(encoded, event), {
-      receivedAt: timestamp,
-      configRevision: 1,
-      complete: Option.none(),
-      projectRoot: Option.none(),
-    })
+    const encoded: typeof EventSchema.Encoded = {
+      ...baseEvent("transaction", project, timestamp),
+      message: { formatted: route },
+      contexts: traceContext(),
+    }
+    yield* saveEvent(encoded, timestamp)
     eventTotal += 1
   }
 
@@ -453,7 +363,6 @@ export const seedProjectEvents = Effect.fn("demo.seedProjectEvents")(function* (
     identity.userIds["member-a@watchpost.dev"],
     identity.userIds["member-b@watchpost.dev"],
   ]
-  const projectId = yield* decodeProjectId(project.id).pipe(Effect.orDie)
   for (const plan of plans) {
     const priority = ISSUE_PRIORITIES[plan.index % ISSUE_PRIORITIES.length] ?? "medium"
     const assigneeId =

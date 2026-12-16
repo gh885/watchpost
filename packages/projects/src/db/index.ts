@@ -1,10 +1,9 @@
 export { projectKeyStoreLayer } from "../key/postgres.ts"
-export { configureProject } from "../project/configure.ts"
-export type { ConfiguredProject, ConfigureProjectInput } from "../project/configure.ts"
-export { projectStoreLayer } from "../project/postgres.ts"
-export { provisionProject } from "../project/provision.ts"
+export { configureProject, projectStoreLayer, provisionProject } from "../project/postgres.ts"
 export type {
-  ProvisionedProject,
+  ConfigureProjectInput,
+  ConfiguredProject,
   ProvisionError,
   ProvisionProjectInput,
-} from "../project/provision.ts"
+  ProvisionedProject,
+} from "../project/postgres.ts"

@@ -1,0 +1,100 @@
+import {
+  GROUPING_STRATEGY,
+  GroupingSourceSchema,
+  type Event,
+  type Exception,
+  type Frame,
+  type Message,
+} from "@watchpost/events/interfaces"
+import { Option, Schema } from "effect"
+
+export const GroupingResultSchema = Schema.Struct({
+  strategy: Schema.Literal(GROUPING_STRATEGY),
+  source: GroupingSourceSchema,
+  components: Schema.Array(Schema.String),
+})
+
+export type GroupingResult = typeof GroupingResultSchema.Type
+
+const MAX_VALUE_LENGTH = 200
+
+const PLACEHOLDERS: readonly (readonly [RegExp, string])[] = [
+  [/\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/giu, "<uuid>"],
+  [/https?:\/\/\S+/giu, "<url>"],
+  [/"[^"]*"|'[^']*'|`[^`]*`/gu, "<str>"],
+  [/\b0x[0-9a-f]+\b/giu, "<hex>"],
+  [/\b[0-9a-f]{8,}\b/giu, "<hex>"],
+  [/\b\d+(?:\.\d+)?\b/gu, "<num>"],
+]
+
+const normalizeValue = (text: string): string =>
+  PLACEHOLDERS.reduce(
+    (current, [pattern, placeholder]) => current.replaceAll(pattern, placeholder),
+    text,
+  )
+    .trim()
+    .replaceAll(/\s+/gu, " ")
+    .slice(0, MAX_VALUE_LENGTH)
+
+const frameComponents = (frames: readonly Frame[]): readonly string[] => {
+  const inApp = frames.filter((frame) => frame.in_app === true)
+  return (inApp.length === 0 ? frames : inApp)
+    .slice(-3)
+    .map((frame) =>
+      JSON.stringify([frame.filename ?? frame.abs_path ?? null, frame.function ?? null]),
+    )
+}
+
+const exceptionComponents = (
+  exception: Exception | undefined,
+): Option.Option<readonly string[]> => {
+  if (exception === undefined || exception.values.length === 0) return Option.none()
+  return Option.some(
+    exception.values.map((entry) => {
+      const frames = entry.stacktrace ? frameComponents(entry.stacktrace.frames) : []
+      return JSON.stringify([
+        entry.type ?? null,
+        frames.length > 0
+          ? ["stacktrace", ...frames]
+          : ["value", normalizeValue(entry.value ?? "<unlabeled>")],
+      ])
+    }),
+  )
+}
+
+const messageComponents = (message: Message | undefined): Option.Option<readonly string[]> => {
+  const text = message?.template ?? message?.formatted
+  if (text === undefined) return Option.none()
+  const normalized = normalizeValue(text)
+  return normalized === "" ? Option.none() : Option.some([normalized])
+}
+
+const isDefault = (value: string): boolean => /^\{\{\s*default\s*\}\}$/u.test(value)
+
+export const getGrouping = (event: Event): GroupingResult => {
+  const exception = exceptionComponents(event.exception)
+  const message = messageComponents(event.message)
+  const defaults = [
+    event.type,
+    Option.isSome(exception) ? "exception" : "message",
+    ...Option.getOrElse(
+      Option.orElse(exception, () => message),
+      () => ["<unlabeled>"] as const,
+    ),
+  ]
+  const custom = event.fingerprint
+  const strategy = GROUPING_STRATEGY
+  if (custom === undefined || custom.length === 0) {
+    return { strategy, source: "default", components: defaults }
+  }
+  if (!custom.some(isDefault)) return { strategy, source: "custom", components: [...custom] }
+  return {
+    strategy,
+    source: "hybrid",
+    components: custom.map((value) =>
+      isDefault(value)
+        ? JSON.stringify(["default", ...defaults])
+        : JSON.stringify(["literal", value]),
+    ),
+  }
+}

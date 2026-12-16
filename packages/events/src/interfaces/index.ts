@@ -1,31 +1,117 @@
-export type { Contexts, TraceContext } from "./contexts.ts"
-export { ContextsSchema, TraceContextSchema } from "./contexts.ts"
-export type { Event, EventId, EventType, Level, Timestamp, User } from "./event.ts"
-export {
-  EventIdSchema,
-  EventSchema,
-  EventTypeSchema,
-  EVENT_TYPE_VALUES,
-  LevelSchema,
-  LEVEL_VALUES,
-  TimestampSchema,
-  UserSchema,
-} from "./event.ts"
-export type { Exception, ExceptionValue, Frame, Mechanism, Stacktrace } from "./exception.ts"
-export {
-  ExceptionSchema,
-  ExceptionValueSchema,
-  FrameSchema,
-  MechanismSchema,
-  StacktraceSchema,
-} from "./exception.ts"
-export type { GroupingSource } from "./grouping.ts"
-export { GROUPING_SOURCE_VALUES, GROUPING_STRATEGY, GroupingSourceSchema } from "./grouping.ts"
-export type { Location } from "./location.ts"
-export { LocationSchema } from "./location.ts"
-export type { Message } from "./message.ts"
-export { MessageSchema } from "./message.ts"
-export type { RawEvent } from "./payload.ts"
-export { RawEventSchema } from "./payload.ts"
-export type { ProjectEvent } from "./project-event.ts"
-export { ProjectEventSchema } from "./project-event.ts"
+import { ProjectIdSchema } from "@watchpost/projects"
+import { Schema } from "effect"
+
+export const TraceContextSchema = Schema.Struct({
+  trace_id: Schema.optionalKey(Schema.String),
+  span_id: Schema.optionalKey(Schema.String),
+})
+export type TraceContext = typeof TraceContextSchema.Type
+
+export const ContextsSchema = Schema.Struct({
+  trace: Schema.optionalKey(TraceContextSchema),
+})
+export type Contexts = typeof ContextsSchema.Type
+
+export const FrameSchema = Schema.Struct({
+  filename: Schema.optionalKey(Schema.String),
+  abs_path: Schema.optionalKey(Schema.String),
+  function: Schema.optionalKey(Schema.String),
+  lineno: Schema.optionalKey(Schema.Int),
+  colno: Schema.optionalKey(Schema.Int),
+  in_app: Schema.optionalKey(Schema.Boolean),
+  context_line: Schema.optionalKey(Schema.String),
+  pre_context: Schema.optionalKey(Schema.Array(Schema.String)),
+  post_context: Schema.optionalKey(Schema.Array(Schema.String)),
+})
+export type Frame = typeof FrameSchema.Type
+
+export const StacktraceSchema = Schema.Struct({ frames: Schema.Array(FrameSchema) })
+export type Stacktrace = typeof StacktraceSchema.Type
+
+export const MechanismSchema = Schema.Struct({
+  type: Schema.optionalKey(Schema.String),
+  handled: Schema.optionalKey(Schema.Boolean),
+})
+export type Mechanism = typeof MechanismSchema.Type
+
+export const ExceptionValueSchema = Schema.Struct({
+  type: Schema.optionalKey(Schema.String),
+  value: Schema.optionalKey(Schema.String),
+  mechanism: Schema.optionalKey(MechanismSchema),
+  stacktrace: Schema.optionalKey(StacktraceSchema),
+})
+export type ExceptionValue = typeof ExceptionValueSchema.Type
+
+export const ExceptionSchema = Schema.Struct({ values: Schema.Array(ExceptionValueSchema) })
+export type Exception = typeof ExceptionSchema.Type
+
+export const GROUPING_STRATEGY = "stacktrace:2026-12-03"
+export const GROUPING_SOURCE_VALUES = ["default", "custom", "hybrid"] as const
+export const GroupingSourceSchema = Schema.Literals(GROUPING_SOURCE_VALUES)
+export type GroupingSource = typeof GroupingSourceSchema.Type
+
+export const LocationSchema = Schema.Struct({
+  filename: Schema.optionalKey(Schema.String),
+  function: Schema.optionalKey(Schema.String),
+  lineno: Schema.optionalKey(Schema.Int),
+})
+export type Location = typeof LocationSchema.Type
+
+export const MessageSchema = Schema.Struct({
+  template: Schema.optionalKey(Schema.String),
+  formatted: Schema.optionalKey(Schema.String),
+  params: Schema.optionalKey(Schema.Array(Schema.Unknown)),
+})
+export type Message = typeof MessageSchema.Type
+
+export const RawEventSchema = Schema.Record(Schema.String, Schema.Unknown)
+export type RawEvent = typeof RawEventSchema.Type
+
+export const EventIdSchema = Schema.String.check(Schema.isPattern(/^[0-9a-f]{32}$/u)).pipe(
+  Schema.brand("EventId"),
+)
+export type EventId = typeof EventIdSchema.Type
+
+export const TimestampSchema = Schema.Finite.check(
+  Schema.isBetween({ minimum: 0, maximum: 253402300799 }),
+)
+export type Timestamp = typeof TimestampSchema.Type
+
+export const LEVEL_VALUES = ["fatal", "error", "warning", "info", "debug"] as const
+export const LevelSchema = Schema.Literals(LEVEL_VALUES)
+export type Level = typeof LevelSchema.Type
+
+export const EVENT_TYPE_VALUES = ["error", "transaction", "generic"] as const
+export const EventTypeSchema = Schema.Literals(EVENT_TYPE_VALUES)
+export type EventType = typeof EventTypeSchema.Type
+
+export const UserSchema = Schema.Struct({
+  id: Schema.optionalKey(Schema.String),
+  username: Schema.optionalKey(Schema.String),
+  email: Schema.optionalKey(Schema.String),
+  ip_address: Schema.optionalKey(Schema.String),
+})
+export type User = typeof UserSchema.Type
+
+export const EventSchema = Schema.Struct({
+  type: EventTypeSchema,
+  event_id: EventIdSchema,
+  timestamp: TimestampSchema,
+  level: Schema.optionalKey(LevelSchema),
+  platform: Schema.optionalKey(Schema.String),
+  environment: Schema.optionalKey(Schema.String),
+  release: Schema.optionalKey(Schema.String),
+  message: Schema.optionalKey(MessageSchema),
+  exception: Schema.optionalKey(ExceptionSchema),
+  contexts: Schema.optionalKey(ContextsSchema),
+  user: Schema.optionalKey(UserSchema),
+  fingerprint: Schema.optionalKey(Schema.Array(Schema.String)),
+})
+export type Event = typeof EventSchema.Type
+
+export const ProjectEventSchema = Schema.Struct({
+  project_id: ProjectIdSchema,
+  event: EventSchema,
+  raw: RawEventSchema,
+})
+export type ProjectEvent = typeof ProjectEventSchema.Type

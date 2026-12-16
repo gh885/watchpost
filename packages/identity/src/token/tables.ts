@@ -12,8 +12,8 @@ import {
 } from "drizzle-orm/pg-core"
 import { Schema } from "effect"
 
+import { AuthScopeSchema, type AuthScope } from "../index.ts"
 import { organizations } from "../organization/tables.ts"
-import { AuthScopeSchema, type AuthScope } from "../scope/model.ts"
 import { users } from "../session/tables.ts"
 
 export const authTokens = snakeCase.table(

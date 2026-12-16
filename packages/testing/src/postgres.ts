@@ -4,8 +4,8 @@ import { join, resolve } from "node:path"
 
 import { layer as vitestLayer, type Vitest } from "@effect/vitest"
 import { loadEnvFile, secretValue } from "@watchpost/config/tooling"
-import { type Database, Db, live, migrate } from "@watchpost/postgres"
-import { sql } from "drizzle-orm"
+import { Database, Db, live, migrate, type Queryable } from "@watchpost/postgres"
+import { sql, type SQL } from "drizzle-orm"
 import {
   Config,
   ConfigProvider,
@@ -27,21 +27,8 @@ const CLONE_RETRY_DELAY_MS = 50
 const SAFE_IDENTIFIER = /^[a-z0-9_]+$/u
 const SAFE_COMMENT = /^[a-z0-9:-]+$/u
 const ALLOWED_HOSTS = new Set(["localhost", "127.0.0.1", "::1"])
-
 const WORKSPACE_ROOT = resolve(import.meta.dirname, "../../..")
 const MIGRATIONS_FOLDER = join(WORKSPACE_ROOT, "drizzle")
-
-const DatabaseNameRowSchema = Schema.Struct({
-  datname: Schema.String,
-})
-
-const TemplateCommentRowSchema = Schema.Struct({
-  comment: Schema.NullOr(Schema.String),
-})
-
-const TableNameRowSchema = Schema.Struct({
-  tablename: Schema.String,
-})
 
 const envConfig = Config.all({
   testDatabaseUrl: Config.option(Config.String("TEST_DATABASE_URL")),
@@ -51,34 +38,22 @@ const envConfig = Config.all({
   ),
 })
 
-const assertTestIdentifier = (name: string): string => {
+const assertTestId = (name: string): string => {
   if (!name.startsWith(DATABASE_PREFIX) || !SAFE_IDENTIFIER.test(name)) {
     throw new Error(`非法测试数据库名：${name}`)
   }
   return name
 }
 
-const quoteIdentifier = (name: string): string => {
-  if (!SAFE_IDENTIFIER.test(name)) {
-    throw new Error(`非法标识符：${name}`)
-  }
-  return `"${name}"`
-}
-
 const computeMigrationsDigest = (): string => {
   const hash = createHash("sha256")
-  const entries = readdirSync(MIGRATIONS_FOLDER, { withFileTypes: true })
-    .filter((entry) => entry.isDirectory())
-    .map((entry) => entry.name)
+  const dirs = readdirSync(MIGRATIONS_FOLDER, { withFileTypes: true })
+    .filter((e) => e.isDirectory())
+    .map((e) => e.name)
     .toSorted()
-  for (const dir of entries) {
+  for (const dir of dirs) {
     const file = join(MIGRATIONS_FOLDER, dir, "migration.sql")
-    if (existsSync(file)) {
-      hash.update(dir)
-      hash.update("\0")
-      hash.update(readFileSync(file))
-      hash.update("\0")
-    }
+    if (existsSync(file)) hash.update(dir).update("\0").update(readFileSync(file)).update("\0")
   }
   return `watchpost-migrations:${hash.digest("hex").slice(0, 32)}`
 }
@@ -89,9 +64,8 @@ const readTestTarget = Effect.fnUntraced(function* () {
     Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnv()),
     Effect.orDie,
   )
-  const explicit = Option.filter(cfg.testDatabaseUrl, (value) => value.trim() !== "")
-  const rawUrl = Option.isSome(explicit) ? explicit.value : secretValue("DATABASE_URL")
-  const parsed = new URL(rawUrl)
+  const explicit = Option.filter(cfg.testDatabaseUrl, (v) => v.trim() !== "")
+  const parsed = new URL(Option.isSome(explicit) ? explicit.value : secretValue("DATABASE_URL"))
   if (!cfg.ci && Option.isNone(explicit) && !ALLOWED_HOSTS.has(parsed.hostname)) {
     throw new Error(`测试数据库仅允许本机实例，收到主机：${parsed.hostname}`)
   }
@@ -104,28 +78,25 @@ const databaseUrlFor = (base: URL, name: string): Redacted.Redacted => {
   return Redacted.make(next.toString())
 }
 
-const describeTarget = (base: URL): string => `${base.hostname}:${base.port || "5432"}`
-
-const connectFailure = (base: URL) => (defect: unknown) =>
-  Effect.die(
-    new Error(
-      `无法连接测试 PostgreSQL（${describeTarget(base)}），请先启动本地数据库（wsl.exe -- docker compose up -d --wait）`,
-      { cause: defect },
-    ),
-  )
+const execSql = (query: SQL) => Effect.flatMap(Db, (db) => db.execute(query).pipe(Effect.orDie))
 
 const runOnAdmin = <A>(
   base: URL,
   effect: Effect.Effect<A, never, Db | Database>,
-): Effect.Effect<A> => {
-  const adminUrl = databaseUrlFor(base, "postgres")
-  return Effect.scoped(
-    Layer.build(live({ url: adminUrl, maxConnections: 1 })).pipe(
-      Effect.catchDefect(connectFailure(base)),
-      Effect.flatMap((context) => Effect.provideContext(effect, context)),
+): Effect.Effect<A> =>
+  Effect.scoped(
+    Layer.build(live({ url: databaseUrlFor(base, "postgres"), maxConnections: 1 })).pipe(
+      Effect.catchDefect((defect) =>
+        Effect.die(
+          new Error(
+            `无法连接测试 PostgreSQL（${base.hostname}:${base.port || "5432"}），请先启动本地数据库（wsl.exe -- docker compose up -d --wait）`,
+            { cause: defect },
+          ),
+        ),
+      ),
+      Effect.flatMap((ctx) => Effect.provideContext(effect, ctx)),
     ),
   )
-}
 
 const realDelay = (ms: number): Effect.Effect<void> =>
   Effect.promise(
@@ -135,119 +106,58 @@ const realDelay = (ms: number): Effect.Effect<void> =>
       }),
   )
 
-const dropDatabase = Effect.fnUntraced(function* (name: string) {
-  const safe = assertTestIdentifier(name)
-  const db = yield* Db
-  yield* db
-    .execute(sql`DROP DATABASE IF EXISTS ${sql.identifier(safe)} WITH (FORCE)`)
-    .pipe(Effect.orDie)
-})
+const dropDatabase = (name: string) =>
+  execSql(sql`DROP DATABASE IF EXISTS ${sql.identifier(assertTestId(name))} WITH (FORCE)`)
 
-const terminateConnections = Effect.fnUntraced(function* (name: string) {
-  const safe = assertTestIdentifier(name)
-  const db = yield* Db
-  yield* db
-    .execute(
-      sql`SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = ${safe} AND pid <> pg_backend_pid()`,
-    )
-    .pipe(Effect.orDie)
-})
+const terminateConnections = (name: string) =>
+  execSql(
+    sql`SELECT pg_terminate_backend(pid) FROM pg_stat_activity WHERE datname = ${assertTestId(name)} AND pid <> pg_backend_pid()`,
+  )
 
-const listLingeringTestDatabases = Effect.fnUntraced(function* () {
-  const db = yield* Db
-  const result = yield* db
-    .execute(
-      sql`SELECT datname FROM pg_database WHERE starts_with(datname, ${DATABASE_PREFIX}) AND datname <> ${TEMPLATE_DATABASE}`,
-    )
-    .pipe(Effect.orDie)
-  const rows = yield* Schema.decodeUnknownEffect(Schema.Array(DatabaseNameRowSchema))(
-    result.rows,
-  ).pipe(Effect.orDie)
-  return rows.map((row) => row.datname)
-})
+export const inTx = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
+  Effect.flatMap(Database, (database) => database.transaction(effect))
+
+export const queryRows = <S extends Schema.Top>(
+  query: SQL,
+  schema: S,
+  db?: Queryable,
+): Effect.Effect<readonly S["Type"][], never, Db | S["DecodingServices"]> =>
+  Effect.gen(function* () {
+    const client = db ?? (yield* Db)
+    const rows: unknown = (yield* client.execute(query).pipe(Effect.orDie)).rows
+    return yield* Schema.decodeUnknownEffect(Schema.Array(schema))(rows).pipe(Effect.orDie)
+  })
 
 const cleanupLingeringOnAdmin = Effect.fnUntraced(function* () {
-  const databases = yield* listLingeringTestDatabases()
-  for (const name of databases) {
-    yield* dropDatabase(name)
-  }
-})
-
-const readTemplateCommentOnAdmin = Effect.fnUntraced(function* () {
-  const db = yield* Db
-  const result = yield* db
-    .execute(
-      sql`SELECT shobj_description(oid, 'pg_database') AS comment FROM pg_database WHERE datname = ${TEMPLATE_DATABASE}`,
-    )
-    .pipe(Effect.orDie)
-  const rows = yield* Schema.decodeUnknownEffect(Schema.Array(TemplateCommentRowSchema))(
-    result.rows,
-  ).pipe(Effect.orDie)
-  const first = rows[0]
-  if (first === undefined) return Option.none<string>()
-  return Option.fromNullOr(first.comment)
-})
-
-const setTemplateCommentOnAdmin = Effect.fnUntraced(function* (comment: string) {
-  if (!SAFE_COMMENT.test(comment)) {
-    throw new Error(`非法模板库注释：${comment}`)
-  }
-  const db = yield* Db
-  yield* terminateConnections(TEMPLATE_DATABASE)
-  yield* db
-    .execute(sql.raw(`COMMENT ON DATABASE ${quoteIdentifier(TEMPLATE_DATABASE)} IS '${comment}'`))
-    .pipe(Effect.orDie)
-})
-
-const resetTemplateOnAdmin = Effect.fnUntraced(function* () {
-  const db = yield* Db
-  yield* dropDatabase(TEMPLATE_DATABASE)
-  yield* db.execute(sql`CREATE DATABASE ${sql.identifier(TEMPLATE_DATABASE)}`).pipe(Effect.orDie)
-})
-
-const cloneOnce = Effect.fnUntraced(function* (safe: string) {
-  const db = yield* Db
-  yield* db.execute(
-    sql`CREATE DATABASE ${sql.identifier(safe)} TEMPLATE ${sql.identifier(TEMPLATE_DATABASE)}`,
+  const rows = yield* queryRows(
+    sql`SELECT datname FROM pg_database WHERE starts_with(datname, ${DATABASE_PREFIX}) AND datname <> ${TEMPLATE_DATABASE}`,
+    Schema.Struct({ datname: Schema.String }),
   )
-})
-
-const cloneWithRetry = Effect.fnUntraced(function* (safe: string) {
-  for (let attempt = 1; ; attempt += 1) {
-    const exit = yield* Effect.exit(cloneOnce(safe))
-    if (Exit.isSuccess(exit)) return undefined
-    if (attempt >= CLONE_MAX_ATTEMPTS) {
-      return yield* Effect.failCause(exit.cause).pipe(Effect.orDie)
-    }
-    yield* terminateConnections(TEMPLATE_DATABASE)
-    yield* realDelay(CLONE_RETRY_DELAY_MS)
-  }
+  for (const { datname } of rows) yield* dropDatabase(datname)
 })
 
 const cloneFromTemplateOnAdmin = Effect.fnUntraced(function* (name: string) {
-  const safe = assertTestIdentifier(name)
+  const safe = assertTestId(name)
   const db = yield* Db
-  yield* db.execute(sql`SELECT pg_advisory_lock(${TEMPLATE_LOCK_KEY})`).pipe(Effect.orDie)
-  yield* cloneWithRetry(safe).pipe(
+  yield* execSql(sql`SELECT pg_advisory_lock(${TEMPLATE_LOCK_KEY})`)
+  yield* Effect.gen(function* () {
+    for (let attempt = 1; ; attempt += 1) {
+      const exit = yield* Effect.exit(
+        db.execute(
+          sql`CREATE DATABASE ${sql.identifier(safe)} TEMPLATE ${sql.identifier(TEMPLATE_DATABASE)}`,
+        ),
+      )
+      if (Exit.isSuccess(exit)) return undefined
+      if (attempt >= CLONE_MAX_ATTEMPTS)
+        return yield* Effect.failCause(exit.cause).pipe(Effect.orDie)
+      yield* terminateConnections(TEMPLATE_DATABASE)
+      yield* realDelay(CLONE_RETRY_DELAY_MS)
+    }
+  }).pipe(
     Effect.ensuring(
       db.execute(sql`SELECT pg_advisory_unlock(${TEMPLATE_LOCK_KEY})`).pipe(Effect.ignore),
     ),
   )
-})
-
-const checkAndPrepareOnAdmin = Effect.fnUntraced(function* (options: {
-  readonly digest: string
-  readonly rebuildTemplate: boolean
-}) {
-  yield* cleanupLingeringOnAdmin()
-  if (!options.rebuildTemplate) {
-    const existing = yield* readTemplateCommentOnAdmin()
-    if (Option.isSome(existing) && existing.value === options.digest) {
-      return false
-    }
-  }
-  yield* resetTemplateOnAdmin()
-  return true
 })
 
 export const prepareTemplateDatabase = Effect.fn("testing.prepareTemplateDatabase")(function* () {
@@ -255,14 +165,33 @@ export const prepareTemplateDatabase = Effect.fn("testing.prepareTemplateDatabas
   const digest = computeMigrationsDigest()
   const needsMigration = yield* runOnAdmin(
     base,
-    checkAndPrepareOnAdmin({ digest, rebuildTemplate }),
+    Effect.gen(function* () {
+      yield* cleanupLingeringOnAdmin()
+      if (!rebuildTemplate) {
+        const [row] = yield* queryRows(
+          sql`SELECT shobj_description(oid, 'pg_database') AS comment FROM pg_database WHERE datname = ${TEMPLATE_DATABASE}`,
+          Schema.Struct({ comment: Schema.NullOr(Schema.String) }),
+        )
+        if (row?.comment === digest) return false
+      }
+      yield* dropDatabase(TEMPLATE_DATABASE)
+      yield* execSql(sql`CREATE DATABASE ${sql.identifier(TEMPLATE_DATABASE)}`)
+      return true
+    }),
   )
   if (!needsMigration) return
   yield* migrate({
     url: databaseUrlFor(base, TEMPLATE_DATABASE),
     migrationsFolder: MIGRATIONS_FOLDER,
   })
-  yield* runOnAdmin(base, setTemplateCommentOnAdmin(digest))
+  if (!SAFE_COMMENT.test(digest)) throw new Error(`非法模板库注释：${digest}`)
+  if (!SAFE_IDENTIFIER.test(TEMPLATE_DATABASE)) throw new Error(`非法标识符：${TEMPLATE_DATABASE}`)
+  yield* runOnAdmin(
+    base,
+    terminateConnections(TEMPLATE_DATABASE).pipe(
+      Effect.andThen(execSql(sql.raw(`COMMENT ON DATABASE "${TEMPLATE_DATABASE}" IS '${digest}'`))),
+    ),
+  )
 })
 
 export const cleanupTestDatabases = Effect.fn("testing.cleanupTestDatabases")(function* () {
@@ -271,44 +200,22 @@ export const cleanupTestDatabases = Effect.fn("testing.cleanupTestDatabases")(fu
 })
 
 const truncatePublicTables = Effect.fn("testing.truncatePublicTables")(function* () {
-  const db = yield* Db
-  const result = yield* db
-    .execute(
-      sql`SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> '__drizzle_migrations' ORDER BY tablename`,
-    )
-    .pipe(Effect.orDie)
-  const rows = yield* Schema.decodeUnknownEffect(Schema.Array(TableNameRowSchema))(
-    result.rows,
-  ).pipe(Effect.orDie)
+  const rows = yield* queryRows(
+    sql`SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> '__drizzle_migrations' ORDER BY tablename`,
+    Schema.Struct({ tablename: Schema.String }),
+  )
   if (rows.length === 0) return
   const tables = sql.join(
-    rows.map((row) => sql.identifier(row.tablename)),
+    rows.map((r) => sql.identifier(r.tablename)),
     sql.raw(", "),
   )
-  yield* db.execute(sql`TRUNCATE TABLE ${tables} RESTART IDENTITY CASCADE`).pipe(Effect.orDie)
+  yield* execSql(sql`TRUNCATE TABLE ${tables} RESTART IDENTITY CASCADE`)
 })
 
 export class TestDatabase extends Context.Service<
   TestDatabase,
-  {
-    readonly name: string
-    readonly url: Redacted.Redacted
-    readonly truncate: Effect.Effect<void>
-  }
+  { readonly name: string; readonly url: Redacted.Redacted; readonly truncate: Effect.Effect<void> }
 >()("watchpost/testing/TestDatabase") {}
-
-const makeTestDatabaseService = (name: string, url: Redacted.Redacted) =>
-  Layer.effect(
-    TestDatabase,
-    Effect.gen(function* () {
-      const db = yield* Db
-      return TestDatabase.of({
-        name,
-        url,
-        truncate: truncatePublicTables().pipe(Effect.provideService(Db, db)),
-      })
-    }),
-  )
 
 export type TestPostgresServices = Db | Database | TestDatabase | SqlClient.SqlClient
 
@@ -321,16 +228,22 @@ export const testPostgresLayer: Layer.Layer<TestPostgresServices> = Layer.unwrap
       (created) => runOnAdmin(base, dropDatabase(created)).pipe(Effect.ignore),
     )
     const url = databaseUrlFor(base, name)
-    const dbLayer = live({ url })
-    return Layer.provideMerge(makeTestDatabaseService(name, url), dbLayer)
+    const serviceLayer = Layer.effect(
+      TestDatabase,
+      Effect.map(Db, (db) =>
+        TestDatabase.of({
+          name,
+          url,
+          truncate: truncatePublicTables().pipe(Effect.provideService(Db, db)),
+        }),
+      ),
+    )
+    return Layer.provideMerge(serviceLayer, live({ url }))
   }),
 )
 
 export const cleanDatabaseLayer: Layer.Layer<never, never, TestDatabase> = Layer.effectDiscard(
-  Effect.gen(function* () {
-    const db = yield* TestDatabase
-    yield* db.truncate
-  }),
+  Effect.flatMap(TestDatabase, (db) => db.truncate),
 )
 
 export interface TestPostgresOptions {
@@ -343,16 +256,7 @@ export const withTestPostgres = (
   body: (it: Vitest.MethodsNonLive<TestPostgresServices>) => void,
   options?: TestPostgresOptions,
 ): void => {
-  const excludeTestServices = (options?.clock ?? "live") === "live"
-  const truncateEach = options?.truncateEach ?? true
-
-  vitestLayer(testPostgresLayer, { excludeTestServices })(name, (outerIt) => {
-    if (truncateEach) {
-      outerIt.layer(cleanDatabaseLayer, { buildPerTest: true })(body)
-      return
-    }
-    body(outerIt)
-  })
+  withTestPostgresLayer(name, Layer.empty, body, options)
 }
 
 export const withTestPostgresLayer = <R, E>(
@@ -361,15 +265,11 @@ export const withTestPostgresLayer = <R, E>(
   body: (it: Vitest.MethodsNonLive<TestPostgresServices | R>) => void,
   options?: TestPostgresOptions,
 ): void => {
-  const combinedLayer = Layer.provideMerge(extend, testPostgresLayer)
+  const combined = Layer.provideMerge(extend, testPostgresLayer)
   const excludeTestServices = (options?.clock ?? "live") === "live"
-  const truncateEach = options?.truncateEach ?? true
-
-  vitestLayer(combinedLayer, { excludeTestServices })(name, (outerIt) => {
-    if (truncateEach) {
+  vitestLayer(combined, { excludeTestServices })(name, (outerIt) => {
+    if (options?.truncateEach ?? true)
       outerIt.layer(cleanDatabaseLayer, { buildPerTest: true })(body)
-      return
-    }
-    body(outerIt)
+    else body(outerIt)
   })
 }

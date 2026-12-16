@@ -1,4 +1,14 @@
-import { Effect, Option, Schema, SchemaGetter, Struct } from "effect"
+import { Array, Effect, Option, Schema, SchemaGetter, Struct } from "effect"
+
+const utf8 = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true })
+const decodeObject = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown)),
+)
+
+export const decodeUtf8 = Option.liftThrowable((bytes: Uint8Array) => utf8.decode(bytes))
+
+export const parseJsonObject = (line: string): Option.Option<Record<string, unknown>> =>
+  decodeObject(line)
 
 export const discardInvalid = <S extends Schema.Constraint>(schema: S) =>
   Schema.optionalKey(schema).pipe(
@@ -8,17 +18,10 @@ export const discardInvalid = <S extends Schema.Constraint>(schema: S) =>
 export const discardInvalidItems = <S extends Schema.Top & { readonly DecodingServices: never }>(
   schema: S,
 ) => {
-  const decodeItem = Schema.decodeUnknownOption(schema)
+  const decodeItem = Schema.decodeUnknownResult(schema)
   return Schema.Array(Schema.Unknown).pipe(
     Schema.decodeTo(Schema.Array(Schema.toType(schema)), {
-      decode: SchemaGetter.transform((items) =>
-        items.flatMap((item) =>
-          Option.match(decodeItem(item), {
-            onNone: () => [],
-            onSome: (value) => [value],
-          }),
-        ),
-      ),
+      decode: SchemaGetter.transform((items) => Array.filterMap(items, (item) => decodeItem(item))),
       encode: SchemaGetter.transform((items) => [...items]),
     }),
   )

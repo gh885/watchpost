@@ -1,0 +1,170 @@
+import {
+  EventIdSchema,
+  EventSchema,
+  EventTypeSchema,
+  type Event,
+  type EventId,
+  type EventType,
+  type Exception,
+  type Message,
+  type RawEvent,
+} from "@watchpost/events/interfaces"
+import { Option, Result, Schema, SchemaGetter } from "effect"
+
+import {
+  decodeUtf8,
+  discardInvalid,
+  discardInvalidFields,
+  discardInvalidItems,
+  parseJsonObject,
+} from "./field.ts"
+
+export const PayloadErrorSchema = Schema.Literals([
+  "MalformedPayload",
+  "UnsupportedType",
+  "InvalidEventId",
+])
+
+export type PayloadErrorCode = typeof PayloadErrorSchema.Type
+
+export type EventFields = Omit<Event, "event_id" | "timestamp"> & {
+  readonly event_id?: EventId
+  readonly timestamp?: number
+}
+
+export type DecodedPayload = {
+  readonly event: EventFields
+  readonly raw: RawEvent
+}
+
+const traceSchema = Schema.Struct(
+  discardInvalidFields({ trace_id: Schema.String, span_id: Schema.String }),
+).check(Schema.makeFilter((trace) => trace.trace_id !== undefined || trace.span_id !== undefined))
+
+const contextsSchema = Schema.Struct({
+  trace: discardInvalid(traceSchema),
+}).check(Schema.makeFilter((contexts) => contexts.trace !== undefined))
+
+const frameSchema = Schema.Struct(
+  discardInvalidFields({
+    filename: Schema.String,
+    abs_path: Schema.String,
+    function: Schema.String,
+    lineno: Schema.Int,
+    colno: Schema.Int,
+    in_app: Schema.Boolean,
+  }),
+).check(Schema.makeFilter((frame) => frame.filename !== undefined || frame.abs_path !== undefined))
+
+const exceptionSchema = Schema.Struct({
+  values: discardInvalidItems(
+    Schema.Struct({
+      ...discardInvalidFields({
+        type: Schema.String,
+        value: Schema.String,
+        mechanism: Schema.Struct(
+          discardInvalidFields({ type: Schema.String, handled: Schema.Boolean }),
+        ),
+        stacktrace: Schema.Struct({ frames: discardInvalidItems(frameSchema) }),
+      }),
+    }).check(Schema.makeFilter((value) => value.type !== undefined || value.value !== undefined)),
+  ),
+})
+
+const messageSchema = Schema.Struct(
+  discardInvalidFields({
+    message: Schema.String,
+    formatted: Schema.String,
+    params: Schema.Array(Schema.Unknown),
+  }),
+)
+
+type MessageFields = typeof messageSchema.Type
+
+const payloadType = Schema.Union([EventTypeSchema, Schema.Literal("default")]).pipe(
+  Schema.decodeTo(EventTypeSchema, {
+    decode: SchemaGetter.transform((type): EventType => (type === "default" ? "error" : type)),
+    encode: SchemaGetter.transform((type) => type),
+  }),
+)
+
+const payloadSchema = Schema.Struct({
+  ...discardInvalidFields(EventSchema.fields),
+  type: Schema.optionalKey(payloadType),
+  event_id: Schema.optionalKey(EventIdSchema),
+  message: discardInvalid(Schema.Union([Schema.String, messageSchema])),
+  logentry: discardInvalid(messageSchema),
+  exception: discardInvalid(exceptionSchema),
+  contexts: discardInvalid(contextsSchema),
+})
+
+const decodeFields = Schema.decodeUnknownResult(payloadSchema)
+const decodeEventId = Schema.decodeUnknownOption(EventIdSchema)
+
+const pickField = <K extends keyof MessageFields>(
+  a: Option.Option<MessageFields>,
+  b: Option.Option<MessageFields>,
+  key: K,
+) =>
+  Option.orElse(
+    Option.flatMap(a, (value) => Option.fromUndefinedOr(value[key])),
+    () => Option.flatMap(b, (value) => Option.fromUndefinedOr(value[key])),
+  )
+
+const mergeMessage = (
+  message: Option.Option<string | MessageFields>,
+  logentry: Option.Option<MessageFields>,
+): Option.Option<Message> => {
+  const fields = Option.filter(message, (value) => typeof value !== "string")
+  const template = pickField(fields, logentry, "message")
+  const formatted = Option.orElse(
+    Option.filter(message, (value) => typeof value === "string"),
+    () => pickField(fields, logentry, "formatted"),
+  )
+  const params = pickField(fields, logentry, "params")
+  if (Option.isNone(template) && Option.isNone(formatted)) return Option.none()
+  return Option.some({
+    ...(Option.isSome(template) ? { template: template.value } : {}),
+    ...(Option.isSome(formatted) ? { formatted: formatted.value } : {}),
+    ...(Option.isSome(params) ? { params: params.value } : {}),
+  })
+}
+
+const flattenException = (
+  exception: Option.Option<typeof exceptionSchema.Type>,
+): Option.Option<Exception> =>
+  Option.flatMap(exception, ({ values }) => {
+    const flattened = values.map(({ stacktrace, ...rest }) =>
+      stacktrace && stacktrace.frames.length > 0
+        ? { ...rest, stacktrace: { frames: stacktrace.frames } }
+        : rest,
+    )
+    return flattened.length === 0 ? Option.none() : Option.some({ values: flattened })
+  })
+
+export const decodePayload = (
+  payload: Uint8Array,
+): Result.Result<DecodedPayload, PayloadErrorCode> => {
+  const body = Option.flatMap(decodeUtf8(payload), parseJsonObject)
+  if (Option.isNone(body)) return Result.fail("MalformedPayload")
+
+  if (body.value.event_id !== undefined && Option.isNone(decodeEventId(body.value.event_id))) {
+    return Result.fail("InvalidEventId")
+  }
+
+  const decoded = decodeFields(body.value)
+  if (Result.isFailure(decoded)) return Result.fail("UnsupportedType")
+
+  const { logentry, message, exception, ...fields } = decoded.success
+  const merged = mergeMessage(Option.fromUndefinedOr(message), Option.fromUndefinedOr(logentry))
+  const flattened = flattenException(Option.fromUndefinedOr(exception))
+  return Result.succeed({
+    event: {
+      ...fields,
+      type: fields.type ?? ("error" as const),
+      ...(Option.isSome(merged) ? { message: merged.value } : {}),
+      ...(Option.isSome(flattened) ? { exception: flattened.value } : {}),
+    },
+    raw: body.value,
+  })
+}

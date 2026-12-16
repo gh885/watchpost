@@ -2,22 +2,10 @@ import { createServer } from "node:http"
 
 import { NodeHttpServer } from "@effect/platform-node"
 import { assert, layer as vitestLayer, type Vitest } from "@effect/vitest"
-import { alertStoreLayer, notificationOutboxLayer } from "@watchpost/alerts/db"
 import { AlertStore } from "@watchpost/alerts/service"
-import { artifactStoreLayer } from "@watchpost/artifacts/db"
 import { EventIdSchema, type EventId } from "@watchpost/events/interfaces"
-import { eventStoreLayer } from "@watchpost/eventstore/db"
-import { events } from "@watchpost/eventstore/db/schema"
 import { AUTH_SCOPE_VALUES, type OrgRole } from "@watchpost/identity"
-import {
-  identityLayer,
-  membershipStoreLayer,
-  organizationStoreLayer,
-  provisionIdentity,
-  provisionToken,
-  tokenStoreLayer,
-  userTokenStoreLayer,
-} from "@watchpost/identity/db"
+import { provisionIdentity, provisionToken } from "@watchpost/identity/db"
 import {
   authTokens,
   organizationMembers,
@@ -26,9 +14,7 @@ import {
   users,
 } from "@watchpost/identity/db/schema"
 import { passwordResetNotifier } from "@watchpost/identity/service"
-import { outcomeStoreLayer } from "@watchpost/inbox/db"
 import { OutcomeStore } from "@watchpost/inbox/service"
-import { actionLogLayer, issueStoreLayer } from "@watchpost/issues/db"
 import { IssueStore } from "@watchpost/issues/service"
 import { Database, Db } from "@watchpost/postgres"
 import {
@@ -40,10 +26,9 @@ import {
   type ProjectId,
   type TeamId,
 } from "@watchpost/projects"
-import { projectKeyStoreLayer, projectStoreLayer } from "@watchpost/projects/db"
 import { projects as projectsTable } from "@watchpost/projects/db/schema"
 import { ProjectKeyStore, ProjectStore } from "@watchpost/projects/service"
-import { releaseStoreLayer } from "@watchpost/releases/db"
+import { extractCookie, fetchHttp, tcpUrlOf, type HttpResult } from "@watchpost/testing/http"
 import {
   cleanDatabaseLayer,
   testPostgresLayer,
@@ -61,43 +46,13 @@ import {
   References,
   Schema,
 } from "effect"
-import { Digest, SecureRandom } from "effect/crypto"
-import { HttpRouter, HttpServer } from "effect/http"
-import type { NetAddress } from "effect/net"
+import { HttpServer } from "effect/http"
 
-import { apiRoutes } from "../src/api.ts"
-import { artifactRoutes } from "../src/artifacts/routes.ts"
-import { authorization } from "../src/auth/authorization.ts"
-import { authRoutes } from "../src/auth/routes.ts"
-import { authProviders, eventRetention } from "../src/config/handler.ts"
-import { pageSize } from "../src/http/pagination.ts"
-import { reporting } from "../src/http/reporting.ts"
+import { apiServerLayer, apiStoresLayer } from "../src/layer.ts"
 
 const AUTH_SECRET = Redacted.make("watchpost-authz-integration-test-secret-0123456789")
 const DEFAULT_PASSWORD = "watchpost-test-password-123"
 const SAMPLE_SHA1 = "da39a3ee5e6b4b0d3255bfef95601890afd80709"
-
-const tcpUrlOf = (address: NetAddress.SocketAddress): string => {
-  if (address._tag === "InetAddressV4" || address._tag === "InetAddressV6") {
-    return `http://127.0.0.1:${address.port}`
-  }
-  throw new Error(`预期 TCP 地址，实际收到：${address._tag}`)
-}
-
-const cookieFromHeaders = (headers: Headers): string => {
-  const raw = headers.get("set-cookie") ?? ""
-  return raw
-    .split(/,(?=[^;]+?=)/u)
-    .map((part) => part.split(";")[0] ?? "")
-    .filter((pair) => pair.includes("="))
-    .join("; ")
-}
-
-type HttpResult = {
-  readonly status: number
-  readonly headers: Headers
-  readonly text: string
-}
 
 class AuthzTestEnv extends Context.Service<
   AuthzTestEnv,
@@ -116,27 +71,9 @@ class AuthzTestEnv extends Context.Service<
   }
 >()("watchpost/api/test/AuthzTestEnv") {}
 
-const cryptoLayer = Layer.merge(Digest.layerWebCrypto, SecureRandom.layerWebCrypto)
-
-const sharedStoresLayer = Layer.provideMerge(
-  Layer.mergeAll(
-    eventStoreLayer,
-    issueStoreLayer(events),
-    actionLogLayer,
-    releaseStoreLayer,
-    alertStoreLayer,
-    notificationOutboxLayer,
-    outcomeStoreLayer,
-    artifactStoreLayer({ retentionDays: 30 }),
-    projectStoreLayer,
-    projectKeyStoreLayer({ ingestUrl: "http://127.0.0.1:1" }),
-    tokenStoreLayer,
-    userTokenStoreLayer,
-    membershipStoreLayer,
-    organizationStoreLayer,
-    passwordResetNotifier(() => Effect.void),
-  ),
-  cryptoLayer,
+const sharedStoresLayer = Layer.merge(
+  apiStoresLayer({ ingestUrl: "http://127.0.0.1:1", artifactsRetentionDays: 30 }),
+  passwordResetNotifier(() => Effect.void),
 )
 
 const makeApiServer = Effect.gen(function* () {
@@ -150,37 +87,27 @@ const makeApiServer = Effect.gen(function* () {
   })
   const apiUrl = tcpUrlOf(apiServer.address)
 
-  const authLayer = identityLayer({
-    secret: AUTH_SECRET,
-    baseUrl: apiUrl,
-    consoleUrl: apiUrl,
-    trustedOrigins: [apiUrl],
-  })
-
-  const serverLayer = HttpRouter.serve(Layer.mergeAll(apiRoutes, authRoutes, artifactRoutes), {
-    disableListenLog: true,
-    disableLogger: true,
-  }).pipe(
-    Layer.provide(reporting),
-    Layer.provide(pageSize(25)),
-    Layer.provide(authProviders([])),
-    Layer.provide(eventRetention(30)),
-    Layer.provide(authorization),
-    Layer.provide(authLayer),
-    Layer.provide(Layer.succeed(HttpServer.HttpServer, apiServer)),
-    Layer.provide(NodeHttpServer.layerHttpServices),
-    Layer.provide(Layer.succeedContext(baseContext)),
+  yield* Layer.build(
+    apiServerLayer({
+      authSecret: AUTH_SECRET,
+      authBaseUrl: apiUrl,
+      authConsoleUrl: apiUrl,
+      authTrustedOrigins: [apiUrl],
+      pageSize: 25,
+      eventRetentionDays: 30,
+      disableListenLog: true,
+      disableLogger: true,
+    }).pipe(
+      Layer.provide([
+        Layer.succeed(HttpServer.HttpServer, apiServer),
+        NodeHttpServer.layerHttpServices,
+        Layer.succeedContext(baseContext),
+      ]),
+    ),
   )
 
-  yield* Layer.build(serverLayer)
-
-  const request = Effect.fnUntraced(function* (path: string, init?: RequestInit) {
-    return yield* Effect.promise(async () => {
-      const response = await fetch(`${apiUrl}${path}`, init)
-      const text = await response.text()
-      return { status: response.status, headers: response.headers, text } satisfies HttpResult
-    })
-  })
+  const request = (path: string, init?: RequestInit) =>
+    Effect.promise(() => fetchHttp(`${apiUrl}${path}`, init))
 
   const json = <S extends Schema.Top>(schema: S, path: string, init?: RequestInit) =>
     Effect.gen(function* () {
@@ -323,7 +250,7 @@ const signInCookie = Effect.fnUntraced(function* (email: string, password: strin
     body,
   })
   assert.strictEqual(response.status, 200, `登录失败：${email} (${response.text})`)
-  const cookie = cookieFromHeaders(response.headers)
+  const cookie = extractCookie(response.headers)
   assert.isAbove(cookie.length, 0, "登录响应必须携带会话 cookie")
   return cookie
 })
@@ -401,7 +328,7 @@ const registerMember = Effect.fnUntraced(function* (input: {
     body,
   })
   assert.strictEqual(signUp.status, 200, `注册失败：${input.email} (${signUp.text})`)
-  const cookie = cookieFromHeaders(signUp.headers)
+  const cookie = extractCookie(signUp.headers)
   const [userRow] = yield* db
     .select({ id: users.id })
     .from(users)

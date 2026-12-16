@@ -16,60 +16,67 @@ function StackPreview({
   readonly userId: string | undefined
 }) {
   const { t } = useTranslation("issues")
-  const events = useInfiniteQuery(
-    eventsQueryOptions(Option.fromUndefinedOr(userId), projectId, { issueId: issue.id }),
-  )
+  const userOption = Option.fromUndefinedOr(userId)
+  const events = useInfiniteQuery(eventsQueryOptions(userOption, projectId, { issueId: issue.id }))
   const latest = events.data?.[0]?.event_id
-  const event = useQuery(eventQueryOptions(Option.fromUndefinedOr(userId), projectId, latest ?? ""))
+  const event = useQuery(eventQueryOptions(userOption, projectId, latest ?? ""))
   if (events.isError || event.isError)
-    return <div data-slot="issue-preview-message">{t("feed.stackError")}</div>
-  if (events.isPending || (latest !== undefined && event.isPending)) {
-    return <output data-slot="issue-preview-message">{t("search.loading")}</output>
-  }
-  const frames =
-    event.data?.event.exception?.values.flatMap((value) => value.stacktrace?.frames ?? []) ?? []
-  if (frames.length === 0)
-    return <div data-slot="issue-preview-message">{t("feed.noStackTrace")}</div>
-  const occurrences = new Map<string, number>()
-  const frameKeys = frames
+    return (
+      <div data-slot="issue-preview-message" className="p-4 text-muted-foreground">
+        {t("feed.stackError")}
+      </div>
+    )
+  if (events.isPending || (latest !== undefined && event.isPending))
+    return (
+      <output data-slot="issue-preview-message" className="block p-4 text-muted-foreground">
+        {t("search.loading")}
+      </output>
+    )
+  const frames = (
+    event.data?.event.exception?.values.flatMap((v) => v.stacktrace?.frames ?? []) ?? []
+  )
     .slice(-8)
     .toReversed()
-    .map((frame) => {
-      const identity = `${frame.filename ?? frame.abs_path ?? ""}:${frame.lineno ?? ""}:${frame.function ?? ""}`
-      const occurrence = occurrences.get(identity) ?? 0
-      occurrences.set(identity, occurrence + 1)
-      return `${identity}:${occurrence}`
-    })
+  if (frames.length === 0)
+    return (
+      <div data-slot="issue-preview-message" className="p-4 text-muted-foreground">
+        {t("feed.noStackTrace")}
+      </div>
+    )
+  const occurrences = new Map<string, number>()
   return (
     <div data-slot="issue-stack-preview">
-      {frames
-        .slice(-8)
-        .toReversed()
-        .map((frame, index) => (
+      {frames.map((frame) => {
+        const identity = `${frame.filename ?? frame.abs_path ?? ""}:${frame.lineno ?? ""}:${frame.function ?? ""}`
+        const count = occurrences.get(identity) ?? 0
+        occurrences.set(identity, count + 1)
+        return (
           <div
-            key={frameKeys[index]}
+            key={`${identity}:${count}`}
             data-slot="issue-stack-frame"
             data-in-app={frame.in_app ?? undefined}
+            className="border-b border-border-secondary px-3 py-2 text-left text-xs wrap-anywhere last:border-b-0"
           >
-            <div>
+            <div className="flex items-center gap-1 font-mono">
               <span>
                 {frame.filename ?? frame.abs_path ?? "—"}
                 {frame.lineno === undefined ? "" : `:${frame.lineno}`}
                 {frame.colno === undefined ? "" : `:${frame.colno}`}
               </span>
             </div>
-            <div>
-              {frame.function === undefined || frame.function === "" ? (
-                "—"
-              ) : (
+            <div className="flex items-center gap-1 text-muted-foreground">
+              {frame.function !== undefined && frame.function !== "" ? (
                 <>
-                  {t("feed.inFunction")} <strong>{frame.function}</strong>
+                  {t("feed.inFunction")} <strong className="font-medium">{frame.function}</strong>
                 </>
+              ) : (
+                "—"
               )}
-              {frame.in_app === true ? <span>{t("feed.inApp")}</span> : null}
+              {frame.in_app === true && <span className="ml-auto">{t("feed.inApp")}</span>}
             </div>
           </div>
-        ))}
+        )
+      })}
     </div>
   )
 }
@@ -87,7 +94,10 @@ export function IssuePreview({
 }) {
   return (
     <HoverCard>
-      <HoverCardTrigger delay={400} render={<strong data-slot="issue-title" />}>
+      <HoverCardTrigger
+        delay={400}
+        render={<strong data-slot="issue-title" className="relative font-medium" />}
+      >
         {title}
       </HoverCardTrigger>
       <HoverCardContent side="top" align="start" sideOffset={8}>

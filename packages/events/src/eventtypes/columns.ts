@@ -28,29 +28,34 @@ const text = (value: unknown): Option.Option<string> => {
   )
 }
 
-const firstPresent = (values: readonly Option.Option<string>[]): Option.Option<string> =>
-  values.find(Option.isSome) ?? Option.none()
+const firstText = (raw: RawEvent, paths: readonly (readonly string[])[]): Option.Option<string> => {
+  for (const path of paths) {
+    const found = text(pick(raw, ...path))
+    if (Option.isSome(found)) return found
+  }
+  return Option.none()
+}
 
 const versioned = (value: unknown): Option.Option<string> =>
-  Option.match(Option.all([text(pick(value, "name")), text(pick(value, "version"))]), {
-    onNone: () => Option.none(),
-    onSome: ([name, version]) => Option.some(`${name} ${version}`),
-  })
+  Option.map(
+    Option.all([text(pick(value, "name")), text(pick(value, "version"))]),
+    ([name, version]) => `${name} ${version}`,
+  )
 
 export const eventColumns = (raw: RawEvent): EventColumns => ({
-  transaction: firstPresent([text(pick(raw, "transaction")), text(pick(raw, "request", "url"))]),
-  user: firstPresent([
-    text(pick(raw, "user", "username")),
-    text(pick(raw, "user", "email")),
-    text(pick(raw, "user", "id")),
-    text(pick(raw, "user", "ip_address")),
+  transaction: firstText(raw, [["transaction"], ["request", "url"]]),
+  user: firstText(raw, [
+    ["user", "username"],
+    ["user", "email"],
+    ["user", "id"],
+    ["user", "ip_address"],
   ]),
   os: versioned(pick(raw, "contexts", "os")),
   browser: versioned(pick(raw, "contexts", "browser")),
-  device: firstPresent([
-    text(pick(raw, "contexts", "device", "family")),
-    text(pick(raw, "contexts", "device", "model")),
-    text(pick(raw, "contexts", "device", "brand")),
+  device: firstText(raw, [
+    ["contexts", "device", "family"],
+    ["contexts", "device", "model"],
+    ["contexts", "device", "brand"],
   ]),
   url: text(pick(raw, "request", "url")),
 })

@@ -1,4 +1,8 @@
+import type * as React from "react"
+
 import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field.tsx"
+
+import { useFieldContext } from "./contexts.ts"
 
 const normalizeErrors = (errors: readonly unknown[]) =>
   errors.map((error): { message?: string } | undefined => {
@@ -9,6 +13,26 @@ const normalizeErrors = (errors: readonly unknown[]) =>
     }
     return undefined
   })
+
+export function useTextFieldBinding(onChange?: React.ChangeEventHandler<HTMLInputElement>) {
+  const field = useFieldContext<string>()
+  const invalid = field.state.meta.isTouched && !field.state.meta.isValid
+  return {
+    field,
+    invalid,
+    inputProps: {
+      id: field.name,
+      name: field.name,
+      value: field.state.value,
+      "aria-invalid": invalid,
+      onBlur: field.handleBlur,
+      onChange: (event: React.ChangeEvent<HTMLInputElement>) => {
+        field.handleChange(event.target.value)
+        onChange?.(event)
+      },
+    },
+  }
+}
 
 export function FieldShell({
   id,

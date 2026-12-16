@@ -1,62 +1,35 @@
-import { CorruptError, NotFoundError, UnavailableError } from "@watchpost/failure"
+import { RawEventSchema } from "@watchpost/events/interfaces"
+import { EventSummarySchema, StoredEventSchema } from "@watchpost/eventstore"
+import { IssueIdSchema } from "@watchpost/issues"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 
 import { Authorization } from "../authorization.ts"
 import { eventFilterFields, validEventRange } from "../schema/filters.ts"
-import { NextCursorSchema, PageLimitSchema } from "../schema/pagination.ts"
+import { pageQueryFields, paginated } from "../schema/pagination.ts"
 import { EventParamsSchema, ProjectParamsSchema } from "../schema/params.ts"
-import {
-  CursorSchema,
-  EventSummarySchema,
-  IssueIdSchema,
-  RawEventSchema,
-  StoredEventSchema,
-} from "../schema/vocabulary.ts"
 
 const listEventsQuery = Schema.Struct({
   ...eventFilterFields,
-  limit: Schema.optionalKey(PageLimitSchema),
-  cursor: Schema.optionalKey(CursorSchema),
+  ...pageQueryFields,
   issueId: Schema.optionalKey(IssueIdSchema),
 }).check(validEventRange)
 
-const errors = [CorruptError, NotFoundError, UnavailableError]
-
-const listEventsEndpoint = HttpApiEndpoint.get("listEvents", "/api/:projectId/events", {
-  params: ProjectParamsSchema,
-  query: listEventsQuery,
-  success: Schema.Struct({
-    events: Schema.Array(EventSummarySchema),
-    nextCursor: NextCursorSchema,
-  }),
-  error: errors,
-})
-
-const getEventEndpoint = HttpApiEndpoint.get("getEvent", "/api/:projectId/events/:eventId", {
-  params: EventParamsSchema,
-  success: StoredEventSchema,
-  error: errors,
-})
-
-const getRawEventEndpoint = HttpApiEndpoint.get(
-  "getRawEvent",
-  "/api/:projectId/events/:eventId/json",
-  {
-    params: EventParamsSchema,
-    success: RawEventSchema,
-    error: errors,
-  },
-)
-
 export const eventsGroup = HttpApiGroup.make("events")
-  .add(listEventsEndpoint, getEventEndpoint, getRawEventEndpoint)
+  .add(
+    HttpApiEndpoint.get("listEvents", "/", {
+      params: ProjectParamsSchema,
+      query: listEventsQuery,
+      success: paginated("events", EventSummarySchema),
+    }),
+    HttpApiEndpoint.get("getEvent", "/:eventId", {
+      params: EventParamsSchema,
+      success: StoredEventSchema,
+    }),
+    HttpApiEndpoint.get("getRawEvent", "/:eventId/json", {
+      params: EventParamsSchema,
+      success: RawEventSchema,
+    }),
+  )
+  .prefix("/api/:projectId/events")
   .middleware(Authorization)
-
-export type ListEventsArgs = {
-  readonly query: HttpApiEndpoint.Query<typeof listEventsEndpoint>["Type"]
-}
-
-export type GetEventArgs = {
-  readonly params: HttpApiEndpoint.Params<typeof getEventEndpoint>["Type"]
-}

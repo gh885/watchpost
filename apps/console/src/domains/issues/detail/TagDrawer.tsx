@@ -1,6 +1,5 @@
 import { IconChevron } from "@sentry/icons/chevron"
 import { IconClose } from "@sentry/icons/close"
-import { IconSearch } from "@sentry/icons/search"
 import { useQuery } from "@tanstack/react-query"
 import type { IssueTagSort } from "@watchpost/contract"
 import type { Option } from "effect"
@@ -9,24 +8,12 @@ import { useTranslation } from "react-i18next"
 
 import { issueTagsQueryOptions } from "#/domains/issues/queries.ts"
 import { formatTime } from "#/shared/lib/time.ts"
-import { QueryState } from "#/shared/query/QueryState.tsx"
-import {
-  Button,
-  Drawer,
-  DrawerContent,
-  DrawerTitle,
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-  Progress,
-} from "@/index.ts"
+import { QueryBoundary } from "#/shared/query/QueryState.tsx"
+import { SearchInput } from "#/shared/ui/SearchInput.tsx"
+import { Button, Drawer, DrawerContent, DrawerTitle, Progress } from "@/index.ts"
 
 const SORT_FIELDS = ["count", "value", "last_seen"] as const
-
-type SortField = (typeof SORT_FIELDS)[number]
-
-const sortValue = (field: SortField, descending: boolean): IssueTagSort =>
-  descending ? `-${field}` : field
+const shareOf = (count: number, total: number) => (total === 0 ? 0 : (count / total) * 100)
 
 export function IssueTagDrawer({
   userId,
@@ -67,13 +54,8 @@ export function IssueTagDrawer({
     }),
   )
   const tags = query.data?.tags ?? []
-  const total = query.data?.total ?? 0
-  const sortField = tagSort.startsWith("-") ? tagSort.slice(1) : tagSort
   const sortDescending = tagSort.startsWith("-")
-
-  function toggleSort(field: SortField) {
-    onSortChange(sortValue(field, field !== sortField || !sortDescending))
-  }
+  const sortField = sortDescending ? tagSort.slice(1) : tagSort
 
   return (
     <Drawer
@@ -85,8 +67,8 @@ export function IssueTagDrawer({
       }}
     >
       <DrawerContent>
-        <div className="console-issue-detail-tag-drawer">
-          <div className="console-issue-detail-tag-drawer-header">
+        <div className="console-issue-detail-tag-drawer flex min-h-0 flex-1 flex-col border-l bg-surface">
+          <div className="flex h-header shrink-0 items-center gap-2 border-b px-2">
             <Button
               variant="ghost"
               size="sm"
@@ -100,7 +82,7 @@ export function IssueTagDrawer({
             <DrawerTitle className="text-sm font-medium">
               <button
                 type="button"
-                className="console-issue-detail-tag-drawer-crumb"
+                className="cursor-pointer border-0 bg-transparent text-foreground data-[active=false]:text-link"
                 onClick={() => {
                   onTagKeyChange(undefined)
                 }}
@@ -108,138 +90,128 @@ export function IssueTagDrawer({
               >
                 {t("detail.tags.allTags")}
               </button>
-              {tagKey === undefined ? null : (
+              {tagKey !== undefined && (
                 <>
                   <span aria-hidden="true">/</span>
-                  <span className="console-issue-detail-tag-drawer-current">{tagKey}</span>
+                  <span className="text-muted-foreground">{tagKey}</span>
                 </>
               )}
             </DrawerTitle>
           </div>
-          <div className="console-issue-detail-tag-drawer-toolbar">
-            <InputGroup>
-              <InputGroupAddon>
-                <IconSearch aria-hidden="true" className="size-4" />
-              </InputGroupAddon>
-              <InputGroupInput
-                aria-label={t("detail.tags.filter")}
-                placeholder={t("detail.tags.filter")}
-                value={search}
-                onChange={(event) => {
-                  setSearch(event.target.value)
-                }}
-              />
-            </InputGroup>
-            <div className="console-issue-detail-tag-drawer-sort">
-              {SORT_FIELDS.map((field) => (
-                <Button
-                  key={field}
-                  variant="ghost"
-                  size="sm"
-                  aria-pressed={field === sortField}
-                  data-active={field === sortField}
-                  onClick={() => {
-                    toggleSort(field)
-                  }}
-                >
-                  {t(`detail.tags.sort.${field}`)}
-                  {field === sortField ? (
-                    <IconChevron
-                      aria-hidden="true"
-                      size="xs"
-                      direction={sortDescending ? "down" : "up"}
-                    />
-                  ) : null}
-                </Button>
-              ))}
-            </div>
-          </div>
-          <div className="console-issue-detail-tag-drawer-body">
-            {query.isPending ? (
-              <QueryState pending />
-            ) : query.isError ? (
-              <QueryState
-                error={query.error}
-                onRetry={() => {
-                  void query.refetch()
-                }}
-              />
-            ) : tags.length === 0 ? (
-              <QueryState
-                emptyTitle={t("detail.tags.empty")}
-                emptyDescription={t("detail.tags.emptyDescription")}
-              />
-            ) : tagKey === undefined ? (
-              <div className="console-issue-detail-tag-grid">
-                {tags.map((tag) => (
-                  <button
-                    key={tag.key}
-                    type="button"
-                    className="console-issue-detail-tag-card"
+          <div className="console-issue-detail-tag-drawer-toolbar flex shrink-0 items-center gap-2 px-4 py-2">
+            <SearchInput
+              value={search}
+              onChange={setSearch}
+              placeholder={t("detail.tags.filter")}
+            />
+            <div className="console-issue-detail-tag-drawer-sort flex shrink-0 items-center gap-1">
+              {SORT_FIELDS.map((field) => {
+                const active = field === sortField
+                return (
+                  <Button
+                    key={field}
+                    variant="ghost"
+                    size="sm"
+                    aria-pressed={active}
+                    data-active={active}
                     onClick={() => {
-                      onTagKeyChange(tag.key)
+                      onSortChange(active && sortDescending ? field : (`-${field}` as IssueTagSort))
                     }}
                   >
-                    <span className="console-issue-detail-tag-card-key">{tag.key}</span>
-                    <span className="console-issue-detail-tag-card-values">
-                      {tag.values.slice(0, 3).map((value) => {
-                        const share = tag.total === 0 ? 0 : (value.count / tag.total) * 100
+                    {t(`detail.tags.sort.${field}`)}
+                    {active && (
+                      <IconChevron
+                        aria-hidden="true"
+                        size="xs"
+                        direction={sortDescending ? "down" : "up"}
+                      />
+                    )}
+                  </Button>
+                )
+              })}
+            </div>
+          </div>
+          <div className="min-h-0 flex-1 overflow-auto px-4 pb-4">
+            <QueryBoundary
+              query={query}
+              isEmpty={(data) => data.tags.length === 0}
+              emptyTitle={t("detail.tags.empty")}
+              emptyDescription={t("detail.tags.emptyDescription")}
+            >
+              {(data) =>
+                tagKey === undefined ? (
+                  <div className="grid grid-cols-2 gap-2">
+                    {data.tags.map((tag) => (
+                      <button
+                        key={tag.key}
+                        type="button"
+                        className="flex cursor-pointer flex-col gap-1 rounded-md border bg-background px-3 py-2 text-start hover:border-border-strong"
+                        onClick={() => {
+                          onTagKeyChange(tag.key)
+                        }}
+                      >
+                        <span className="font-medium text-foreground">{tag.key}</span>
+                        <span className="flex flex-col gap-1">
+                          {tag.values.slice(0, 3).map((value) => {
+                            const share = shareOf(value.count, tag.total)
+                            return (
+                              <span
+                                key={value.value}
+                                className="console-issue-detail-tag-card-row grid items-center gap-x-1.5 gap-y-1"
+                              >
+                                <span className="truncate text-foreground">{value.value}</span>
+                                <span className="text-xs text-muted-foreground">
+                                  {t("detail.tags.percent", { value: Math.round(share) })}
+                                </span>
+                                <span className="console-issue-detail-tags-progress col-span-full block">
+                                  <Progress value={share} />
+                                </span>
+                              </span>
+                            )
+                          })}
+                        </span>
+                      </button>
+                    ))}
+                  </div>
+                ) : (
+                  <table className="console-issue-detail-tag-table w-full">
+                    <thead>
+                      <tr>
+                        <th scope="col">{t("detail.tags.value")}</th>
+                        <th scope="col">{t("detail.tags.lastSeen")}</th>
+                        <th scope="col" data-align="end">
+                          {t("detail.tags.count")}
+                        </th>
+                        <th scope="col">{t("detail.tags.share")}</th>
+                      </tr>
+                    </thead>
+                    <tbody>
+                      {(data.tags[0]?.values ?? []).map((value) => {
+                        const share = shareOf(value.count, data.tags[0]?.total ?? 0)
                         return (
-                          <span key={value.value} className="console-issue-detail-tag-card-row">
-                            <span className="console-issue-detail-tag-card-value">
-                              {value.value}
-                            </span>
-                            <span className="console-issue-detail-tag-card-share">
-                              {t("detail.tags.percent", { value: Math.round(share) })}
-                            </span>
-                            <span className="console-issue-detail-tag-card-progress">
-                              <Progress value={share} />
-                            </span>
-                          </span>
+                          <tr key={value.value}>
+                            <td title={value.value}>{value.value}</td>
+                            <td>{formatTime(value.last_seen, i18n.language)}</td>
+                            <td data-align="end">{value.count}</td>
+                            <td className="flex items-center gap-1.5">
+                              <span>{t("detail.tags.percent", { value: Math.round(share) })}</span>
+                              <span className="console-issue-detail-tags-progress block w-15 shrink-0">
+                                <Progress value={share} />
+                              </span>
+                            </td>
+                          </tr>
                         )
                       })}
-                    </span>
-                  </button>
-                ))}
-              </div>
-            ) : (
-              <table className="console-issue-detail-tag-table">
-                <thead>
-                  <tr>
-                    <th scope="col">{t("detail.tags.value")}</th>
-                    <th scope="col">{t("detail.tags.lastSeen")}</th>
-                    <th scope="col" data-align="end">
-                      {t("detail.tags.count")}
-                    </th>
-                    <th scope="col">{t("detail.tags.share")}</th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {(tags[0]?.values ?? []).map((value) => {
-                    const tagTotal = tags[0]?.total ?? 0
-                    const share = tagTotal === 0 ? 0 : (value.count / tagTotal) * 100
-                    return (
-                      <tr key={value.value}>
-                        <td title={value.value}>{value.value}</td>
-                        <td>{formatTime(value.last_seen, i18n.language)}</td>
-                        <td data-align="end">{value.count}</td>
-                        <td className="console-issue-detail-tags-share">
-                          <span>{t("detail.tags.percent", { value: Math.round(share) })}</span>
-                          <span className="console-issue-detail-tags-progress">
-                            <Progress value={share} />
-                          </span>
-                        </td>
-                      </tr>
-                    )
-                  })}
-                </tbody>
-              </table>
-            )}
+                    </tbody>
+                  </table>
+                )
+              }
+            </QueryBoundary>
           </div>
-          <p className="console-issue-detail-tag-drawer-footer">
+          <p className="m-0 shrink-0 border-t px-4 py-2 text-xs text-muted-foreground">
             {t("detail.tags.results", {
               count: tagKey === undefined ? tags.length : (tags[0]?.values.length ?? 0),
-              events: total,
+              events: query.data?.total ?? 0,
             })}
           </p>
         </div>

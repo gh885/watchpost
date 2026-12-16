@@ -4,6 +4,7 @@ import { IconClose } from "@sentry/icons/close"
 import { IconProject } from "@sentry/icons/project"
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router"
 import { Option } from "effect"
+import type { MouseEvent, ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
 import { authClient } from "#/auth/client.ts"
@@ -31,56 +32,23 @@ import {
 } from "@/index.ts"
 
 import {
-  EXPLORE_SECTIONS,
   issueViewLabels,
   sectionLabel,
   settingsGroups,
   settingsProjectIdOf,
   settingsScopeLabel,
   settingsScopeOf,
-  type SettingsNavGroup,
-  type SettingsNavItem,
   type SectionId,
 } from "./nav.ts"
 import { NavRail } from "./NavRail.tsx"
 
+const DIVIDER = "h-px box-content border-b border-border-secondary"
+
 export function SectionNav({ section }: { readonly section: SectionId }) {
   const { t } = useTranslation("nav")
-  const { isMobile, openMobile, setOpenMobile } = useSidebar()
-
-  if (isMobile) {
-    return (
-      <Sheet open={openMobile} onOpenChange={setOpenMobile}>
-        <SheetContent
-          side="left"
-          data-presentation="navigation"
-          showCloseButton={false}
-          finalFocus={() =>
-            document.querySelector<HTMLButtonElement>(".console-mobile-header > button")
-          }
-        >
-          <SheetTitle className="sr-only">{sectionLabel(t, section)}</SheetTitle>
-          <SheetDescription className="sr-only">{t("aria.secondary")}</SheetDescription>
-          <NavRail inDrawer />
-          <SectionNavigationContent section={section} />
-        </SheetContent>
-      </Sheet>
-    )
-  }
-
-  return (
-    <Sidebar className="console-secondary" data-settings={section === "settings"}>
-      <SectionNavigationContent section={section} />
-    </Sidebar>
-  )
-}
-
-function SectionNavigationContent({ section }: { readonly section: SectionId }) {
-  const { t } = useTranslation("nav")
-  const { isMobile, toggleSidebar, setOpenMobile } = useSidebar()
-  const pathname = useRouterState({ select: (state) => state.location.pathname })
-
-  return (
+  const { isMobile, openMobile, setOpenMobile, toggleSidebar } = useSidebar()
+  const pathname = useRouterState({ select: (s) => s.location.pathname })
+  const nav = (
     <nav
       id="section-navigation"
       aria-label={t("aria.secondary")}
@@ -113,61 +81,80 @@ function SectionNavigationContent({ section }: { readonly section: SectionId }) 
         {section === "issues" ? (
           <IssueNavigation />
         ) : section === "events" ? (
-          <ExploreNavigation />
+          <SidebarMenu className="console-section-menu">
+            <NavMenuLink to="/events" isActive={pathname === "/events" || pathname === "/events/"}>
+              <span>{t("explore.errors")}</span>
+            </NavMenuLink>
+            <NavMenuLink to="/events/releases" isActive={pathname.startsWith("/events/releases")}>
+              <span>{t("explore.releases")}</span>
+            </NavMenuLink>
+          </SidebarMenu>
         ) : section === "settings" ? (
           <SettingsNavigation />
         ) : (
           <SidebarMenu className="console-section-menu">
-            <SidebarMenuItem>
-              <SidebarMenuButton
-                isActive
-                render={
-                  <Link
-                    to={section === "dashboards" ? "/dashboards" : "/monitors"}
-                    onClick={() => {
-                      setOpenMobile(false)
-                    }}
-                  />
-                }
-              >
-                <span>{sectionLabel(t, section)}</span>
-              </SidebarMenuButton>
-            </SidebarMenuItem>
+            <NavMenuLink to={section === "dashboards" ? "/dashboards" : "/monitors"} isActive>
+              <span>{sectionLabel(t, section)}</span>
+            </NavMenuLink>
           </SidebarMenu>
         )}
       </SidebarContent>
     </nav>
   )
+
+  return isMobile ? (
+    <Sheet open={openMobile} onOpenChange={setOpenMobile}>
+      <SheetContent
+        side="left"
+        data-presentation="navigation"
+        showCloseButton={false}
+        finalFocus={() =>
+          document.querySelector<HTMLButtonElement>('[data-slot="mobile-header"] > button')
+        }
+      >
+        <SheetTitle className="sr-only">{sectionLabel(t, section)}</SheetTitle>
+        <SheetDescription className="sr-only">{t("aria.secondary")}</SheetDescription>
+        <NavRail inDrawer />
+        {nav}
+      </SheetContent>
+    </Sheet>
+  ) : (
+    <Sidebar className="console-secondary" data-settings={section === "settings"}>
+      {nav}
+    </Sidebar>
+  )
 }
 
-function ExploreNavigation() {
-  const { t } = useTranslation("nav")
+function NavMenuLink({
+  to,
+  search,
+  isActive,
+  children,
+}: {
+  readonly to: "/issues" | "/events" | "/events/releases" | "/dashboards" | "/monitors"
+  readonly search?: IssuesSearch
+  readonly isActive?: boolean
+  readonly children: ReactNode
+}) {
   const { setOpenMobile } = useSidebar()
-  const pathname = useRouterState({ select: (state) => state.location.pathname })
+  const close = () => {
+    setOpenMobile(false)
+  }
   return (
-    <SidebarMenu className="console-section-menu">
-      {EXPLORE_SECTIONS.map((entry) => (
-        <SidebarMenuItem key={entry.id}>
-          <SidebarMenuButton
-            isActive={
-              entry.id === "releases"
-                ? pathname.startsWith(entry.to)
-                : pathname === entry.to || pathname === `${entry.to}/`
-            }
-            render={
-              <Link
-                to={entry.to}
-                onClick={() => {
-                  setOpenMobile(false)
-                }}
-              />
-            }
-          >
-            <span>{entry.label(t)}</span>
-          </SidebarMenuButton>
-        </SidebarMenuItem>
-      ))}
-    </SidebarMenu>
+    <SidebarMenuItem>
+      <SidebarMenuButton
+        isActive={isActive ?? false}
+        render={
+          to === "/issues" ? (
+            <Link to="/issues" search={search ?? {}} onClick={close} />
+          ) : (
+            <Link to={to} onClick={close} />
+          )
+        }
+      >
+        {children}
+      </SidebarMenuButton>
+    </SidebarMenuItem>
   )
 }
 
@@ -175,31 +162,28 @@ function SettingsHeader({ pathname }: { readonly pathname: string }) {
   const { t } = useTranslation("nav")
   const scope = settingsScopeOf(pathname)
   const projectId = settingsProjectIdOf(pathname)
-  const organization = useActiveOrganization()
+  const { organizationId, organizations } = useActiveOrganization()
   const projects = useProjects(projectId, { autoSelect: false })
-  const project = projects.projects.find((candidate) => candidate.projectId === projectId)
-  const active = organization.organizations.find(
-    (candidate) => candidate.id === organization.organizationId,
-  )
   const name =
     scope === "project"
-      ? (project?.slug ?? projectId ?? "")
+      ? (projects.projects.find((project) => project.projectId === projectId)?.slug ??
+        projectId ??
+        "")
       : scope === "account"
         ? settingsScopeLabel(t, "account")
-        : (active?.name ?? t("organization"))
+        : (organizations.find((organization) => organization.id === organizationId)?.name ??
+          t("organization"))
 
   return (
-    <div className="console-settings-header">
-      {scope === "organization" ? (
-        <span className="console-settings-header-avatar" aria-hidden="true">
-          {name.slice(0, 1)}
+    <div className="flex min-w-0 flex-1 items-center gap-2 text-sm font-medium">
+      {scope !== "account" && (
+        <span
+          className="flex size-5 flex-none items-center justify-center overflow-hidden rounded-2xs bg-surface-raised text-micro font-semibold uppercase"
+          aria-hidden="true"
+        >
+          {scope === "project" ? <IconProject className="size-5" /> : name.slice(0, 1)}
         </span>
-      ) : null}
-      {scope === "project" ? (
-        <span className="console-settings-header-avatar" aria-hidden="true">
-          <IconProject />
-        </span>
-      ) : null}
+      )}
       <span className="truncate">{name}</span>
     </div>
   )
@@ -210,38 +194,51 @@ function SettingsNavigation() {
   const { setOpenMobile } = useSidebar()
   const navigate = useNavigate()
   const pathname = useRouterState({ select: (state) => state.location.pathname })
-  const scope = settingsScopeOf(pathname)
-  const projectId = settingsProjectIdOf(pathname) ?? ""
-  const groups = settingsGroups(scope, projectId)
-
-  const go = (href: string) => (event: React.MouseEvent<HTMLAnchorElement>) => {
+  const groups = settingsGroups(t, settingsScopeOf(pathname), settingsProjectIdOf(pathname) ?? "")
+  const go = (href: string) => (event: MouseEvent<HTMLAnchorElement>) => {
     event.preventDefault()
     setOpenMobile(false)
     void navigate({ href })
   }
-
-  const isActive = (item: SettingsNavItem) =>
-    pathname === item.href || (item.match === "prefix" && pathname.startsWith(`${item.href}/`))
+  const renderItems = (items: (typeof groups)[number]["items"]) => (
+    <ul className="flex flex-col gap-0.5">
+      {items.map((item) => (
+        <li key={item.id}>
+          <a
+            href={item.href}
+            aria-current={
+              pathname === item.href ||
+              (item.match === "prefix" && pathname.startsWith(`${item.href}/`))
+                ? "page"
+                : undefined
+            }
+            className="console-settings-item relative flex h-8 items-center rounded-md pr-2 pl-9 text-sm text-muted-foreground hover:bg-hover hover:text-foreground active:bg-active active:text-foreground"
+            onClick={go(item.href)}
+          >
+            <span className="truncate">{item.label}</span>
+          </a>
+        </li>
+      ))}
+    </ul>
+  )
 
   return (
-    <div className="console-settings-sections">
+    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1 py-2">
       {groups.map((group, index) => (
         <div key={group.id} className="console-settings-group">
-          {index === 0 ? null : (
-            <div className="console-navigation-divider console-settings-divider" />
-          )}
           {index === 0 ? (
-            <SettingsItems group={group} isActive={isActive} go={go} />
+            renderItems(group.items)
           ) : (
-            <Collapsible defaultOpen>
-              <CollapsibleTrigger className="console-navigation-group">
-                <IconChevron aria-hidden="true" direction="down" />
-                <span>{group.title(t)}</span>
-              </CollapsibleTrigger>
-              <CollapsibleContent>
-                <SettingsItems group={group} isActive={isActive} go={go} />
-              </CollapsibleContent>
-            </Collapsible>
+            <>
+              <div className={`${DIVIDER} my-2 mr-2 ml-9`} />
+              <Collapsible defaultOpen>
+                <CollapsibleTrigger className="console-navigation-group">
+                  <IconChevron aria-hidden="true" direction="down" />
+                  <span>{group.title}</span>
+                </CollapsibleTrigger>
+                <CollapsibleContent>{renderItems(group.items)}</CollapsibleContent>
+              </Collapsible>
+            </>
           )}
         </div>
       ))}
@@ -249,77 +246,44 @@ function SettingsNavigation() {
   )
 }
 
-function SettingsItems({
-  group,
-  isActive,
-  go,
-}: {
-  readonly group: SettingsNavGroup
-  readonly isActive: (item: SettingsNavItem) => boolean
-  readonly go: (href: string) => (event: React.MouseEvent<HTMLAnchorElement>) => void
-}) {
-  const { t } = useTranslation("nav")
-  return (
-    <ul className="console-settings-items">
-      {group.items.map((item) => (
-        <li key={item.id}>
-          <a
-            href={item.href}
-            aria-current={isActive(item) ? "page" : undefined}
-            className="console-settings-item"
-            onClick={go(item.href)}
-          >
-            <span className="truncate">{item.label(t)}</span>
-          </a>
-        </li>
-      ))}
-    </ul>
-  )
-}
-
 function IssueNavigation() {
   const { t } = useTranslation("nav")
-  const { setOpenMobile } = useSidebar()
-  const search = useRouterState({ select: (state) => state.location.search as IssuesSearch })
+  const search = useRouterState({ select: (s) => s.location.search as IssuesSearch })
   const activeView = search.view ?? "feed"
-  const { data: session } = authClient.useSession()
-  const saved = useSavedIssueViews(Option.fromUndefinedOr(session?.user.id), search.projectId ?? "")
+  const saved = useSavedIssueViews(
+    Option.fromUndefinedOr(authClient.useSession().data?.user.id),
+    search.projectId ?? "",
+  )
   const labels = issueViewLabels(t)
   const menu = (views: readonly IssueFeedView[]) => (
     <SidebarMenu>
       {views.map((view) => (
-        <SidebarMenuItem key={view}>
-          <SidebarMenuButton
-            isActive={activeView === view}
-            render={
-              <Link
-                to="/issues"
-                search={view === "feed" ? {} : { view }}
-                onClick={() => {
-                  setOpenMobile(false)
-                }}
+        <NavMenuLink
+          key={view}
+          to="/issues"
+          search={view === "feed" ? {} : { view }}
+          isActive={activeView === view}
+        >
+          <span className="flex w-5.5 flex-none items-center justify-center" aria-hidden="true">
+            {view === "autofix" && (
+              <IconBroadcast
+                aria-hidden="true"
+                className="rounded-xs bg-success-muted p-0.75 text-success"
               />
-            }
-          >
-            <span
-              className="console-secondary-leading flex w-5.5 flex-none items-center justify-center"
-              aria-hidden="true"
-            >
-              {view === "autofix" && <IconBroadcast aria-hidden="true" />}
-            </span>
-            <span>{labels[view]}</span>
-          </SidebarMenuButton>
-        </SidebarMenuItem>
+            )}
+          </span>
+          <span>{labels[view]}</span>
+        </NavMenuLink>
       ))}
     </SidebarMenu>
   )
 
   return (
-    <div className="console-issue-navigation">
+    <div className="px-1 py-2">
       {menu(["feed"])}
-      <div className="console-navigation-divider m-2" />
+      <div className={`${DIVIDER} m-2`} />
       {menu(["errors", "metrics", "warnings", "feedback"])}
-      <div className="console-navigation-divider m-2" />
+      <div className={`${DIVIDER} m-2`} />
       <Collapsible defaultOpen>
         <CollapsibleTrigger className="console-navigation-group">
           <IconChevron aria-hidden="true" direction="down" />
@@ -327,25 +291,13 @@ function IssueNavigation() {
         </CollapsibleTrigger>
         <CollapsibleContent>{menu(["autofix", "recent"])}</CollapsibleContent>
       </Collapsible>
-      <div className="console-navigation-divider m-2" />
+      <div className={`${DIVIDER} m-2`} />
       {menu(["views"])}
       <SidebarMenu>
         {saved.data?.views.map((view) => (
-          <SidebarMenuItem key={view.id}>
-            <SidebarMenuButton
-              render={
-                <Link
-                  to="/issues"
-                  search={savedViewSearch(view)}
-                  onClick={() => {
-                    setOpenMobile(false)
-                  }}
-                />
-              }
-            >
-              <span className="truncate">{view.name}</span>
-            </SidebarMenuButton>
-          </SidebarMenuItem>
+          <NavMenuLink key={view.id} to="/issues" search={savedViewSearch(view)}>
+            <span className="truncate">{view.name}</span>
+          </NavMenuLink>
         ))}
       </SidebarMenu>
     </div>

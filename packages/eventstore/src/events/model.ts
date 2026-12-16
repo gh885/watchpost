@@ -9,6 +9,8 @@ import {
 import { IssueIdSchema } from "@watchpost/issues"
 import { Schema } from "effect"
 
+export const optionalString = Schema.OptionFromNullOr(Schema.String)
+
 export const GroupingSchema = Schema.Struct({
   strategy: Schema.Literal(GROUPING_STRATEGY),
   source: GroupingSourceSchema,
@@ -23,19 +25,19 @@ export const EventSummarySchema = Schema.Struct({
   issue_id: IssueIdSchema,
   type: EventSchema.fields.type,
   level: Schema.OptionFromNullOr(LevelSchema),
-  environment: Schema.OptionFromNullOr(Schema.String),
-  release: Schema.OptionFromNullOr(Schema.String),
+  environment: optionalString,
+  release: optionalString,
   timestamp: EventSchema.fields.timestamp,
   received_at: Schema.Finite,
   title: Schema.String,
   location: Schema.OptionFromNullOr(LocationSchema),
-  transaction: Schema.OptionFromNullOr(Schema.String),
-  user_key: Schema.OptionFromNullOr(Schema.String),
-  os: Schema.OptionFromNullOr(Schema.String),
-  browser: Schema.OptionFromNullOr(Schema.String),
-  device: Schema.OptionFromNullOr(Schema.String),
-  url: Schema.OptionFromNullOr(Schema.String),
-  trace_id: Schema.OptionFromNullOr(Schema.String),
+  transaction: optionalString,
+  user_key: optionalString,
+  os: optionalString,
+  browser: optionalString,
+  device: optionalString,
+  url: optionalString,
+  trace_id: optionalString,
 })
 
 export type EventSummary = typeof EventSummarySchema.Type

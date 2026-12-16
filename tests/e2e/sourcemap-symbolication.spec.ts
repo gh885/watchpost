@@ -1,16 +1,4 @@
-import { expect, signInConsole, test, waitForEventStored } from "./fixtures.ts"
-
-type TargetWindow = Window & {
-  readonly watchpostTarget?: {
-    readonly init: (config: {
-      readonly dsn: string
-      readonly release: string
-      readonly environment: string
-      readonly failureDetail?: string
-    }) => void
-    readonly waitLastCrashEventId: () => Promise<string>
-  }
-}
+import { expect, openTargetPage, signInConsole, test, waitForEventStored } from "./fixtures.ts"
 
 test("压缩包浏览器报错通过 Debug ID 还原源码上下文并在控制台 Issue 详情可见", async ({
   page,
@@ -28,28 +16,15 @@ test("压缩包浏览器报错通过 Debug ID 还原源码上下文并在控制�
     release,
   })
 
-  const appPage = await context.newPage()
-  await appPage.goto(env.targetApp.url)
-  await appPage.evaluate(
-    ({ dsn, version }) => {
-      const target = (window as TargetWindow).watchpostTarget
-      if (target === undefined) throw new Error("目标页未加载 watchpostTarget")
-      target.init({
-        dsn,
-        release: version,
-        environment: "production",
-        failureDetail: "card-declined-smoke",
-      })
-    },
-    { dsn: tenant.dsn, version: release },
-  )
-  await appPage.locator("#crash-btn").click()
-  const eventId = await appPage.evaluate(async () => {
-    const target = (window as TargetWindow).watchpostTarget
-    if (target === undefined) throw new Error("目标页未加载 watchpostTarget")
-    return target.waitLastCrashEventId()
+  const target = await openTargetPage(context, env.targetApp.url, {
+    dsn: tenant.dsn,
+    release,
+    environment: "production",
+    failureDetail: "card-declined-smoke",
   })
-  await appPage.close()
+  await target.page.locator("#crash-btn").click()
+  const eventId = await target.waitLastCrashEventId()
+  await target.page.close()
 
   expect(eventId).toMatch(/^[0-9a-f]{32}$/u)
   await waitForEventStored(env.apiUrl, tenant, eventId)

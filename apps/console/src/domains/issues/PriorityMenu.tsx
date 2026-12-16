@@ -14,8 +14,8 @@ import {
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
   Tooltip,
-  TooltipTrigger,
   TooltipContent,
+  TooltipTrigger,
 } from "@/index.ts"
 
 export function PriorityMenu({
@@ -32,13 +32,13 @@ export function PriorityMenu({
   readonly size?: "sm" | "default"
 }) {
   const { t } = useTranslation("issues")
-  const medium = { value: "medium" as const, label: t("feed.mediumShort"), Icon: IconBarAntennaTwo }
   const priorities = [
-    { value: "high" as const, label: t("feed.high"), Icon: IconBarAntennaThree },
-    medium,
-    { value: "low" as const, label: t("feed.low"), Icon: IconBarAntennaOne },
-  ]
-  const current = priorities.find((option) => option.value === priority) ?? medium
+    { value: "high", label: t("feed.high"), icon: IconBarAntennaThree },
+    { value: "medium", label: t("feed.mediumShort"), icon: IconBarAntennaTwo },
+    { value: "low", label: t("feed.low"), icon: IconBarAntennaOne },
+  ] as const
+  const current = priorities.find((item) => item.value === priority) ?? priorities[1]
+  const CurrentIcon = current.icon
 
   return (
     <DropdownMenu>
@@ -49,16 +49,33 @@ export function PriorityMenu({
           render={
             <DropdownMenuTrigger
               disabled={disabled}
-              render={<button type="button" aria-label={t("feed.modifyPriority")} />}
+              render={
+                <button
+                  type="button"
+                  aria-label={t("feed.modifyPriority")}
+                  className={
+                    batch
+                      ? "inline-flex h-6 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-background px-1.5 text-caption font-medium text-foreground shadow-low hover:bg-hover"
+                      : size === "default"
+                        ? "relative z-1 inline-flex h-6 cursor-pointer items-center justify-center gap-1.5 rounded-full border-0 bg-overlay p-0 text-foreground hover:bg-hover disabled:cursor-default disabled:opacity-50"
+                        : "relative z-1 inline-flex h-6 cursor-pointer items-center justify-center gap-0.5 rounded-full border-0 bg-transparent px-1 text-muted-foreground hover:bg-hover hover:text-foreground disabled:cursor-default disabled:opacity-50"
+                  }
+                />
+              }
             />
           }
         >
-          {batch ? t("feed.setPriority") : <current.Icon aria-hidden="true" size="xs" />}
+          {batch ? t("feed.setPriority") : <CurrentIcon aria-hidden="true" size="xs" />}
           <IconChevron aria-hidden="true" direction="down" size="xs" />
         </TooltipTrigger>
         <TooltipContent>{t("feed.priorityTooltip")}</TooltipContent>
       </Tooltip>
-      <DropdownMenuContent align="end" data-issue-menu="priority" sideOffset={4}>
+      <DropdownMenuContent
+        align="end"
+        data-issue-menu="priority"
+        sideOffset={4}
+        className="min-w-56"
+      >
         <DropdownMenuGroup>
           <DropdownMenuLabel>{t("feed.setPriority")}</DropdownMenuLabel>
         </DropdownMenuGroup>
@@ -68,11 +85,14 @@ export function PriorityMenu({
             if (value === "high" || value === "medium" || value === "low") onChange(value)
           }}
         >
-          {priorities.map((option) => (
-            <DropdownMenuRadioItem key={option.value} value={option.value}>
-              <span data-slot="issue-priority-label">
-                <option.Icon aria-hidden="true" size="xs" />
-                {option.label}
+          {priorities.map(({ value, label, icon: Icon }) => (
+            <DropdownMenuRadioItem key={value} value={value}>
+              <span
+                data-slot="issue-priority-label"
+                className="inline-flex h-6 items-center gap-1 rounded-md bg-neutral-muted px-1 text-xs text-muted-foreground"
+              >
+                <Icon aria-hidden="true" size="xs" />
+                {label}
               </span>
             </DropdownMenuRadioItem>
           ))}

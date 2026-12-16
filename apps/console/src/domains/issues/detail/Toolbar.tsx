@@ -1,14 +1,14 @@
 import { IconChevron } from "@sentry/icons/chevron"
-import { IconSearch } from "@sentry/icons/search"
 import type { Option } from "effect"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { IssueDateRange } from "#/domains/issues/IssueDateRange.tsx"
-import { IssueEnvironmentFilter } from "#/domains/issues/IssueEnvironmentFilter.tsx"
 import { useIssueTagValues } from "#/domains/issues/queries.ts"
 import type { IssueDetailSearch, IssueDetailSearchPatch } from "#/domains/issues/search.ts"
-import { Button, ButtonGroup, InputGroup, InputGroupAddon, InputGroupInput } from "@/index.ts"
+import { IssueEnvironmentFilter } from "#/domains/issues/SearchableFilterMenu.tsx"
+import { SearchInput } from "#/shared/ui/SearchInput.tsx"
+import { Button, ButtonGroup } from "@/index.ts"
 
 export function IssueDetailToolbar({
   userId,
@@ -27,10 +27,11 @@ export function IssueDetailToolbar({
 }) {
   const { t } = useTranslation("issues")
   const [query, setQuery] = useState("")
-  const environments = useIssueTagValues(userId, projectId, "environment")
-  const values = (environments.data?.values ?? []).map((item) => item.value)
+  const values = (useIssueTagValues(userId, projectId, "environment").data?.values ?? []).map(
+    (item) => item.value,
+  )
   return (
-    <div className="console-issue-detail-toolbar">
+    <div className="flex h-9 shrink-0 items-center gap-1.5">
       <ButtonGroup>
         <IssueEnvironmentFilter
           values={values}
@@ -41,32 +42,22 @@ export function IssueDetailToolbar({
         />
         <IssueDateRange
           search={search}
-          onChange={(value) => {
-            onSearchChange({
-              range: value.range,
-              start: value.start,
-              end: value.end,
-              eventId: undefined,
-            })
+          onChange={({ range, start, end }) => {
+            onSearchChange({ range, start, end, eventId: undefined })
           }}
         />
       </ButtonGroup>
-      <div className="console-issue-detail-search">
-        <InputGroup>
-          <InputGroupAddon>
-            <IconSearch aria-hidden="true" className="size-4" />
-          </InputGroupAddon>
-          <InputGroupInput
-            aria-label={t("detail.toolbar.filterEvents")}
-            placeholder={t("detail.toolbar.filterEvents")}
-            value={query}
-            onChange={(event) => {
-              setQuery(event.target.value)
-            }}
-          />
-        </InputGroup>
+      <div className="console-issue-detail-search flex min-w-0 flex-1">
+        <SearchInput
+          value={query}
+          onChange={setQuery}
+          placeholder={t("detail.toolbar.filterEvents")}
+        />
       </div>
-      <div className="console-issue-detail-aside" data-open={asideOpen}>
+      <div
+        className="console-issue-detail-aside relative z-1 ml-auto flex shrink-0 items-center"
+        data-open={asideOpen}
+      >
         <Button
           variant="ghost"
           size="icon"

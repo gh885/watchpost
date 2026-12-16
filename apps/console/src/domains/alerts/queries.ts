@@ -1,149 +1,85 @@
-import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { ProjectIdSchema, type AlertRuleView, type CreateAlertRuleArgs } from "@watchpost/contract"
-import { Schema } from "effect"
+import { useQuery } from "@tanstack/react-query"
+import type { AlertRuleView, CreateAlertRuleArgs } from "@watchpost/contract"
 
 import { callApi } from "#/shared/api/client.ts"
-
-const decodeProjectId = Schema.decodeUnknownSync(ProjectIdSchema)
-
-const alertRuleKeys = {
-  rules: (projectId: string) => ["alert-rules", projectId] as const,
-  hits: (projectId: string) => ["alert-hits", projectId] as const,
-}
-
-const alertDeliveryKeys = {
-  all: (projectId: string) => ["alert-deliveries", projectId] as const,
-  list: (projectId: string, state: string) => ["alert-deliveries", projectId, state] as const,
-}
+import { decodeProjectId } from "#/shared/api/ids.ts"
+import { useInvalidatingMutation } from "#/shared/query/mutations.ts"
 
 export type DeliveryState = "pending" | "processing" | "delivered" | "failed"
 
-const alertDeliveriesQueryOptions = (projectId: string, state: DeliveryState | undefined) =>
-  queryOptions({
-    queryKey: alertDeliveryKeys.list(projectId, state ?? "all"),
-    queryFn: ({ signal }) =>
-      callApi(
-        (api) =>
-          api.alerts.listAlertDeliveries({
-            params: { projectId: decodeProjectId(projectId) },
-            query: { limit: 20, ...(state === undefined ? {} : { state }) },
-          }),
-        signal,
-      ),
-  })
+const paramsOf = (projectId: string | undefined) => ({
+  projectId: decodeProjectId(projectId ?? ""),
+})
 
-const alertRulesQueryOptions = (projectId: string) =>
-  queryOptions({
-    queryKey: alertRuleKeys.rules(projectId),
-    queryFn: ({ signal }) =>
-      callApi(
-        (api) => api.alerts.listAlertRules({ params: { projectId: decodeProjectId(projectId) } }),
-        signal,
-      ),
-  })
+const useAlertQuery = <T>(
+  queryKey: readonly unknown[],
+  projectId: string | undefined,
+  fn: (signal: AbortSignal) => Promise<T>,
+) => useQuery({ queryKey, enabled: projectId !== undefined, queryFn: ({ signal }) => fn(signal) })
 
-const alertHitsQueryOptions = (projectId: string) =>
-  queryOptions({
-    queryKey: alertRuleKeys.hits(projectId),
-    queryFn: ({ signal }) =>
-      callApi(
-        (api) =>
-          api.alerts.listAlertHits({
-            params: { projectId: decodeProjectId(projectId) },
-            query: { limit: 20 },
-          }),
-        signal,
-      ),
-  })
+const useAlertMutation = <TData, TVars>(
+  scope: "alert-rules" | "alert-deliveries",
+  projectId: string | undefined,
+  fn: (vars: TVars) => Promise<TData>,
+) => useInvalidatingMutation(fn, () => (projectId === undefined ? [] : [[scope, projectId]]))
 
-export function useAlertRules(projectId: string | undefined) {
-  return useQuery({
-    ...alertRulesQueryOptions(projectId ?? ""),
-    enabled: projectId !== undefined,
-  })
-}
+export const useAlertRules = (projectId: string | undefined) =>
+  useAlertQuery(["alert-rules", projectId ?? ""], projectId, (signal) =>
+    callApi((api) => api.alerts.listAlertRules({ params: paramsOf(projectId) }), signal),
+  )
 
-export function useAlertHits(projectId: string | undefined) {
-  return useQuery({
-    ...alertHitsQueryOptions(projectId ?? ""),
-    enabled: projectId !== undefined,
-  })
-}
+export const useAlertHits = (projectId: string | undefined) =>
+  useAlertQuery(["alert-hits", projectId ?? ""], projectId, (signal) =>
+    callApi(
+      (api) => api.alerts.listAlertHits({ params: paramsOf(projectId), query: { limit: 20 } }),
+      signal,
+    ),
+  )
 
-const useInvalidateRules = (projectId: string | undefined) => {
-  const queryClient = useQueryClient()
-  return async () => {
-    if (projectId === undefined) return
-    await queryClient.invalidateQueries({ queryKey: alertRuleKeys.rules(projectId) })
-  }
-}
+export const useCreateAlertRule = (projectId: string | undefined) =>
+  useAlertMutation("alert-rules", projectId, (payload: CreateAlertRuleArgs["payload"]) =>
+    callApi((api) => api.alerts.createAlertRule({ params: paramsOf(projectId), payload })),
+  )
 
-export function useCreateAlertRule(projectId: string | undefined) {
-  const invalidate = useInvalidateRules(projectId)
-  return useMutation({
-    mutationFn: (payload: CreateAlertRuleArgs["payload"]) =>
-      callApi((api) =>
-        api.alerts.createAlertRule({
-          params: { projectId: decodeProjectId(projectId ?? "") },
-          payload,
-        }),
-      ),
-    onSuccess: invalidate,
-  })
-}
-
-export function useUpdateAlertRule(projectId: string | undefined) {
-  const invalidate = useInvalidateRules(projectId)
-  return useMutation({
-    mutationFn: (input: {
+export const useUpdateAlertRule = (projectId: string | undefined) =>
+  useAlertMutation(
+    "alert-rules",
+    projectId,
+    (input: {
       readonly ruleId: AlertRuleView["id"]
       readonly payload: CreateAlertRuleArgs["payload"]
     }) =>
       callApi((api) =>
         api.alerts.updateAlertRule({
-          params: { projectId: decodeProjectId(projectId ?? ""), ruleId: input.ruleId },
+          params: { ...paramsOf(projectId), ruleId: input.ruleId },
           payload: input.payload,
         }),
       ),
-    onSuccess: invalidate,
-  })
-}
+  )
 
-export function useDeleteAlertRule(projectId: string | undefined) {
-  const invalidate = useInvalidateRules(projectId)
-  return useMutation({
-    mutationFn: (ruleId: AlertRuleView["id"]) =>
-      callApi((api) =>
-        api.alerts.deleteAlertRule({
-          params: { projectId: decodeProjectId(projectId ?? ""), ruleId },
-        }),
-      ),
-    onSuccess: invalidate,
-  })
-}
+export const useDeleteAlertRule = (projectId: string | undefined) =>
+  useAlertMutation("alert-rules", projectId, (ruleId: AlertRuleView["id"]) =>
+    callApi((api) => api.alerts.deleteAlertRule({ params: { ...paramsOf(projectId), ruleId } })),
+  )
 
-export function useAlertDeliveries(
+export const useAlertDeliveries = (
   projectId: string | undefined,
   state: DeliveryState | undefined,
-) {
-  return useQuery({
-    ...alertDeliveriesQueryOptions(projectId ?? "", state),
-    enabled: projectId !== undefined,
-  })
-}
-
-export function useRetryAlertDelivery(projectId: string | undefined) {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (deliveryId: string) =>
-      callApi((api) =>
-        api.alerts.retryAlertDelivery({
-          params: { projectId: decodeProjectId(projectId ?? ""), deliveryId },
+) =>
+  useAlertQuery(["alert-deliveries", projectId ?? "", state ?? "all"], projectId, (signal) =>
+    callApi(
+      (api) =>
+        api.alerts.listAlertDeliveries({
+          params: paramsOf(projectId),
+          query: { limit: 20, ...(state === undefined ? {} : { state }) },
         }),
-      ),
-    onSuccess: async () => {
-      if (projectId === undefined) return
-      await queryClient.invalidateQueries({ queryKey: alertDeliveryKeys.all(projectId) })
-    },
-  })
-}
+      signal,
+    ),
+  )
+
+export const useRetryAlertDelivery = (projectId: string | undefined) =>
+  useAlertMutation("alert-deliveries", projectId, (deliveryId: string) =>
+    callApi((api) =>
+      api.alerts.retryAlertDelivery({ params: { ...paramsOf(projectId), deliveryId } }),
+    ),
+  )

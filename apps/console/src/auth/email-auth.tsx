@@ -21,47 +21,35 @@ export function EmailAuth() {
   const isRecovery = snapshot.matches("recovery")
   const recoverySent = snapshot.matches({ recovery: "sent" })
   const { failure, recoveryEmail } = snapshot.context
+  const clearFailure = () => {
+    if (failure !== undefined) send({ type: "CLEAR_FAILURE" })
+  }
 
   const form = useAppForm({
     defaultValues: { email: "", password: "" },
     onSubmit: async ({ value }) => {
       send({ type: "CLEAR_FAILURE" })
       if (isRecovery) {
-        const result = await authClient.requestPasswordReset({ email: value.email })
-        if (result.error) {
-          send({ type: "FAIL", message: t("auth.resetRequestFailed") })
-          return
-        }
-        send({ type: "RECOVERY_SENT", email: value.email })
+        const { error } = await authClient.requestPasswordReset({ email: value.email })
+        send(
+          error
+            ? { type: "FAIL", message: t("auth.resetRequestFailed") }
+            : { type: "RECOVERY_SENT", email: value.email },
+        )
         return
       }
-      const result = await authClient.signIn.email({
+      const { error } = await authClient.signIn.email({
         email: value.email,
         password: value.password,
       })
-      if (result.error) {
-        send({ type: "FAIL", message: t("auth.invalidCredentials") })
-        return
-      }
-      await navigate({ to: "/issues", search: {} })
+      if (error) send({ type: "FAIL", message: t("auth.invalidCredentials") })
+      else await navigate({ to: "/issues", search: {} })
     },
   })
 
-  const providerLabel = (provider: SocialProvider) =>
-    provider === "google" ? t("auth.provider.google") : t("auth.provider.github")
-
-  const signInWithProvider = (provider: SocialProvider) => {
-    if (!providers.includes(provider)) {
-      toast.add({
-        title: t("auth.providerUnavailable", { provider: providerLabel(provider) }),
-        type: "error",
-      })
-      return
-    }
-    void authClient.signIn.social({
-      provider,
-      callbackURL: `${globalThis.location.origin}/issues`,
-    })
+  const providerLabels: Record<SocialProvider, string> = {
+    google: t("auth.provider.google"),
+    github: t("auth.provider.github"),
   }
 
   return (
@@ -74,7 +62,17 @@ export function EmailAuth() {
               type="button"
               variant="outline"
               onClick={() => {
-                signInWithProvider(provider)
+                if (!providers.includes(provider)) {
+                  toast.add({
+                    title: t("auth.providerUnavailable", { provider: providerLabels[provider] }),
+                    type: "error",
+                  })
+                  return
+                }
+                void authClient.signIn.social({
+                  provider,
+                  callbackURL: `${globalThis.location.origin}/issues`,
+                })
               }}
             >
               {provider === "google" ? (
@@ -82,14 +80,16 @@ export function EmailAuth() {
               ) : (
                 <IconGithub aria-hidden="true" />
               )}
-              {providerLabel(provider)}
+              {providerLabels[provider]}
             </Button>
           ))}
         </div>
-        <div className="auth-divider">{t("auth.or")}</div>
+        <div className="auth-divider text-center text-micro tracking-widest uppercase">
+          {t("auth.or")}
+        </div>
       </div>
       <form
-        className="auth-form"
+        className="auth-form flex flex-col gap-2"
         noValidate
         onSubmit={(event) => {
           event.preventDefault()
@@ -97,7 +97,7 @@ export function EmailAuth() {
           void form.handleSubmit()
         }}
       >
-        {failure === undefined ? null : (
+        {failure !== undefined && (
           <Alert variant="destructive">
             <AlertDescription>{failure}</AlertDescription>
           </Alert>
@@ -121,14 +121,12 @@ export function EmailAuth() {
                 placeholder={isRecovery ? t("auth.recoveryEmailHint") : t("auth.email")}
                 aria-label={t("auth.email")}
                 required
-                onChange={() => {
-                  if (failure !== undefined) send({ type: "CLEAR_FAILURE" })
-                }}
+                onChange={clearFailure}
               />
             )}
           </form.AppField>
         )}
-        {isRecovery ? null : (
+        {!isRecovery && (
           <form.AppField
             name="password"
             validators={{
@@ -143,39 +141,24 @@ export function EmailAuth() {
                 showLabel={t("auth.showPassword")}
                 hideLabel={t("auth.hidePassword")}
                 required
-                onChange={() => {
-                  if (failure !== undefined) send({ type: "CLEAR_FAILURE" })
-                }}
+                onChange={clearFailure}
               />
             )}
           </form.AppField>
         )}
-        <div className="auth-form-actions">
-          {isRecovery ? (
-            <Button
-              type="button"
-              variant="ghost"
-              size="xs"
-              onClick={() => {
-                send({ type: "SWITCH_TO_SIGN_IN" })
-              }}
-            >
-              <IconArrow direction="left" aria-hidden="true" />
-              {t("auth.backToSignIn")}
-            </Button>
-          ) : (
-            <Button
-              type="button"
-              variant="ghost"
-              size="xs"
-              onClick={() => {
-                send({ type: "SWITCH_TO_RECOVERY" })
-              }}
-            >
-              {t("auth.forgotPassword")}
-            </Button>
-          )}
-          {recoverySent ? null : (
+        <div className="auth-form-actions flex items-center justify-between pt-2">
+          <Button
+            type="button"
+            variant="ghost"
+            size="xs"
+            onClick={() => {
+              send({ type: isRecovery ? "SWITCH_TO_SIGN_IN" : "SWITCH_TO_RECOVERY" })
+            }}
+          >
+            {isRecovery && <IconArrow direction="left" aria-hidden="true" />}
+            {isRecovery ? t("auth.backToSignIn") : t("auth.forgotPassword")}
+          </Button>
+          {!recoverySent && (
             <form.Subscribe
               selector={(state) =>
                 isRecovery

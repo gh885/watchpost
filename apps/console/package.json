@@ -23,6 +23,7 @@
     "@tanstack/react-table": "catalog:",
     "@watchpost/contract": "workspace:*",
     "@watchpost/identity": "workspace:*",
+    "@watchpost/issues": "workspace:*",
     "@xstate/react": "catalog:",
     "better-auth": "catalog:",
     "class-variance-authority": "^0.7.1",

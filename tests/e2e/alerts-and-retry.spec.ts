@@ -1,4 +1,5 @@
-import { buildEventEnvelope, expect, signInConsole, test, waitForEventStored } from "./fixtures.ts"
+import { errorPayload } from "../shared/envelope.ts"
+import { expect, reloadUntil, sendAndWaitEvent, signInConsole, test } from "./fixtures.ts"
 
 test("控制台创建告警规则后触发命中、投递失败并可通过手动重试成功送达", async ({ page, env }) => {
   const tenant = await env.provisionTenant({ projectSlug: "alerts-web" })
@@ -15,46 +16,28 @@ test("控制台创建告警规则后触发命中、投递失败并可通过手�
 
   await expect(page.getByText("新问题 Webhook 告警")).toBeVisible()
 
-  const eventId = "a1000000000040008000000000000001"
-  const nowSeconds = Math.floor(Date.now() / 1000)
-  const relayResponse = await env.sendEnvelope(
-    tenant.projectId,
-    tenant.publicKey,
-    buildEventEnvelope(eventId, {
-      timestamp: nowSeconds,
-      level: "error",
+  await sendAndWaitEvent(
+    env,
+    tenant,
+    "a1000000000040008000000000000001",
+    errorPayload({
+      timestamp: Math.floor(Date.now() / 1000),
       environment: "production",
-      exception: {
-        values: [
-          {
-            type: "TypeError",
-            value: "alert-smoke-failure",
-            stacktrace: {
-              frames: [
-                {
-                  filename: "src/alert-probe.ts",
-                  function: "runAlertProbe",
-                  lineno: 12,
-                  in_app: true,
-                },
-              ],
-            },
-          },
-        ],
-      },
+      type: "TypeError",
+      value: "alert-smoke-failure",
+      frames: [
+        { filename: "src/alert-probe.ts", function: "runAlertProbe", lineno: 12, in_app: true },
+      ],
     }),
   )
-  expect(relayResponse.status).toBe(200)
-  await waitForEventStored(env.apiUrl, tenant, eventId)
 
   await expect
     .poll(() => env.webhook.received().length, { message: "等待首次失败投递到达本地 webhook" })
     .toBe(1)
 
-  await expect(async () => {
-    await page.reload()
+  await reloadUntil(page, async () => {
     await expect(page.getByRole("button", { name: "重试" })).toBeVisible()
-  }).toPass({ timeout: 15_000 })
+  })
 
   await expect(page.getByText("失败", { exact: true })).toBeVisible()
   await expect(page.getByText("最后错误：")).toBeVisible()
@@ -65,10 +48,9 @@ test("控制台创建告警规则后触发命中、投递失败并可通过手�
     .poll(() => env.webhook.received().length, { message: "等待手动重试再次投递到 webhook" })
     .toBe(2)
 
-  await expect(async () => {
-    await page.reload()
+  await reloadUntil(page, async () => {
     await expect(page.getByText("已投递", { exact: true })).toBeVisible()
-  }).toPass({ timeout: 15_000 })
+  })
 
   await expect(page.getByRole("button", { name: "重试" })).toHaveCount(0)
   const secondDelivery = env.webhook.received()[1]

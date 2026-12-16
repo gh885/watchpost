@@ -11,7 +11,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core"
 
-import type { AlertActionSchema } from "../rule/model.ts"
+import { DELIVERY_STATE_VALUES, type AlertActionSchema } from "../rule/model.ts"
 import type { NotificationPayloadSchema } from "./model.ts"
 
 export const notificationOutbox = snakeCase.table(
@@ -23,9 +23,7 @@ export const notificationOutbox = snakeCase.table(
     actionIndex: integer().notNull().default(0),
     target: jsonb().$type<typeof AlertActionSchema.Encoded>().notNull(),
     payload: jsonb().$type<typeof NotificationPayloadSchema.Encoded>().notNull(),
-    state: text({ enum: ["pending", "processing", "delivered", "failed"] })
-      .notNull()
-      .default("pending"),
+    state: text({ enum: DELIVERY_STATE_VALUES }).notNull().default("pending"),
     attempts: integer().notNull().default(0),
     availableAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
     leaseToken: uuid(),
