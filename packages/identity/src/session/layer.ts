@@ -3,9 +3,8 @@ import { EffectSqlAdapter } from "better-auth-effect"
 import { Effect, Layer, Option, Schema } from "effect"
 import { SqlClient } from "effect/sql"
 
+import { Identity, PasswordResetNotifier } from "../service.ts"
 import { createAuth, type AuthConfig } from "./auth.ts"
-import { PasswordResetNotifier } from "./password-reset.ts"
-import { Identity } from "./service.ts"
 
 const SessionResponseSchema = Schema.Struct({
   session: Schema.Struct({
