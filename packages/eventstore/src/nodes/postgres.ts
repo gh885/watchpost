@@ -2,16 +2,14 @@ import { deflateSync, inflateSync } from "node:zlib"
 
 import { type EventId, type RawEvent, RawEventSchema } from "@watchpost/events/interfaces"
 import { type Queryable, atDatabase, atDecode, attemptDecode } from "@watchpost/postgres"
-import { and, eq, inArray, sql } from "drizzle-orm"
+import { and, eq } from "drizzle-orm"
 import { Effect, Option, Schema } from "effect"
 
-import type { StoreError } from "../events/service.ts"
+import type { StoreError } from "../service.ts"
 import { eventNodes } from "./tables.ts"
 
 const jsonCodec = Schema.fromJsonString(RawEventSchema)
-
 const encodeNode = Schema.encodeEffect(jsonCodec)
-
 const decodeNode = Schema.decodeEffect(jsonCodec)
 
 const encode = (raw: RawEvent) =>
@@ -47,49 +45,16 @@ export const putNode = Effect.fn("eventstore.putNode")(function* (
     .pipe(atDatabase)
 })
 
-const getNodes = Effect.fn("eventstore.getNodes")(function* (
-  db: Queryable,
-  projectId: string,
-  eventIds: readonly EventId[],
-) {
-  if (eventIds.length === 0) return new Map<string, RawEvent>()
-  const rows = yield* db
-    .select({ eventId: eventNodes.eventId, data: eventNodes.data })
-    .from(eventNodes)
-    .where(and(eq(eventNodes.projectId, projectId), inArray(eventNodes.eventId, [...eventIds])))
-    .pipe(atDatabase)
-  const decoded = yield* Effect.forEach(
-    rows,
-    (row) => Effect.map(decode(row.data), (raw) => [row.eventId, raw] as const),
-    { concurrency: 1 },
-  )
-  return new Map<string, RawEvent>(decoded)
-})
-
 export const getNode = Effect.fn("eventstore.getNode")(function* (
   db: Queryable,
   projectId: string,
   eventId: EventId,
 ) {
-  const nodes = yield* getNodes(db, projectId, [eventId])
-  return Option.fromUndefinedOr(nodes.get(eventId))
-})
-
-export const pruneNodes = Effect.fn("eventstore.pruneNodes")(function* (
-  db: Queryable,
-  before: Date,
-  batchSize: number,
-) {
-  let removed = 0
-  for (;;) {
-    const result = yield* db
-      .delete(eventNodes)
-      .where(
-        sql`ctid = any(array(select ctid from ${eventNodes} where ${eventNodes.receivedAt} < ${before} limit ${batchSize}))`,
-      )
-      .pipe(atDatabase)
-    const deleted = result.rowCount ?? 0
-    removed += deleted
-    if (deleted < batchSize) return removed
-  }
+  const [row] = yield* db
+    .select({ data: eventNodes.data })
+    .from(eventNodes)
+    .where(and(eq(eventNodes.projectId, projectId), eq(eventNodes.eventId, eventId)))
+    .limit(1)
+    .pipe(atDatabase)
+  return row === undefined ? Option.none<RawEvent>() : Option.some(yield* decode(row.data))
 })
