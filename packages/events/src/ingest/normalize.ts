@@ -1,21 +1,28 @@
-import type { Contexts, Event, ProjectEvent, RawEvent } from "@watchpost/events/interfaces"
+import type {
+  Contexts,
+  Event,
+  Exception,
+  ExceptionValue,
+  ProjectEvent,
+  RawEvent,
+} from "@watchpost/events/interfaces"
 import { Option, Predicate } from "effect"
 
-import {
-  normalizeContexts,
-  normalizeEnvironment,
-  normalizePlatform,
-  normalizeRelease,
-} from "./event/fields.ts"
-import { clampTimestamp } from "./event/timestamp.ts"
-import { normalizeException } from "./exception/value.ts"
-import { normalizeMessage } from "./message/sanitize.ts"
+import { normalizeFrames } from "./frames.ts"
+import { normalizeMessage } from "./message.ts"
 import { scrubEvent } from "./scrub/scrub.ts"
+import { cleanNonEmpty, present } from "./text.ts"
 
 export type NormalizeOptions = {
   readonly now: number
   readonly projectRoot: Option.Option<string>
 }
+
+const MAX_FIELD_LENGTH = 200
+const MAX_FUTURE_SECONDS = 60
+const MAX_EXCEPTION_VALUES = 10
+const MAX_EXCEPTION_VALUE_LENGTH = 8192
+const TRACE_ID_PATTERN = /^[0-9a-f]{32}$/u
 
 const CANONICAL_KEYS = [
   "type",
@@ -29,17 +36,52 @@ const CANONICAL_KEYS = [
   "exception",
 ] as const
 
-const present = <A>(option: Option.Option<A>, key: string): Record<string, A> =>
-  Option.match(option, {
-    onNone: () => ({}),
-    onSome: (value) => ({ [key]: value }),
+const normalizeContexts = (contexts: Option.Option<Contexts>): Option.Option<Contexts> =>
+  Option.flatMap(contexts, (value) =>
+    Option.map(Option.fromUndefinedOr(value.trace), (trace) => ({
+      trace: {
+        ...present(
+          "trace_id",
+          Option.filter(
+            Option.map(Option.fromUndefinedOr(trace.trace_id), (id) => id.toLowerCase()),
+            (id) => TRACE_ID_PATTERN.test(id),
+          ),
+        ),
+        ...present("span_id", Option.fromUndefinedOr(trace.span_id)),
+      },
+    })),
+  )
+
+const normalizeExceptionValue = (
+  entry: ExceptionValue,
+  projectRoot: Option.Option<string>,
+): ExceptionValue => {
+  const frames = entry.stacktrace ? normalizeFrames(entry.stacktrace.frames, projectRoot) : []
+  return {
+    ...present("type", Option.fromUndefinedOr(entry.type)),
+    ...present("mechanism", Option.fromUndefinedOr(entry.mechanism)),
+    ...present(
+      "value",
+      cleanNonEmpty(Option.fromUndefinedOr(entry.value), MAX_EXCEPTION_VALUE_LENGTH),
+    ),
+    ...(frames.length === 0 ? {} : { stacktrace: { frames } }),
+  }
+}
+
+const normalizeException = (
+  exception: Option.Option<Exception>,
+  projectRoot: Option.Option<string>,
+): Option.Option<Exception> =>
+  Option.flatMap(exception, ({ values }) => {
+    const normalized = values
+      .slice(-MAX_EXCEPTION_VALUES)
+      .map((entry) => normalizeExceptionValue(entry, projectRoot))
+    return normalized.length === 0 ? Option.none() : Option.some({ values: normalized })
   })
 
-const rawContexts = (raw: RawEvent): Record<string, unknown> =>
-  Predicate.isObject(raw.contexts) && !Array.isArray(raw.contexts) ? { ...raw.contexts } : {}
-
 const mergeContexts = (raw: RawEvent, contexts: Option.Option<Contexts>): RawEvent["contexts"] => {
-  const existing = rawContexts(raw)
+  const existing =
+    Predicate.isObject(raw.contexts) && !Array.isArray(raw.contexts) ? { ...raw.contexts } : {}
   const trace = Option.getOrUndefined(Option.map(contexts, (value) => value.trace))
   if (trace !== undefined) return { ...existing, trace }
   const { trace: _dropped, ...rest } = existing
@@ -67,19 +109,27 @@ export const normalize = (input: ProjectEvent, options: NormalizeOptions): Proje
   const event: Event = {
     type: source.type,
     event_id: source.event_id,
-    timestamp: clampTimestamp(source.timestamp, options.now),
-    ...present(normalizeEnvironment(Option.fromUndefinedOr(source.environment)), "environment"),
-    ...present(normalizeRelease(Option.fromUndefinedOr(source.release)), "release"),
-    ...present(normalizePlatform(Option.fromUndefinedOr(source.platform)), "platform"),
-    ...present(normalizeMessage(Option.fromUndefinedOr(source.message)), "message"),
+    timestamp: source.timestamp > options.now + MAX_FUTURE_SECONDS ? options.now : source.timestamp,
     ...present(
-      normalizeException(Option.fromUndefinedOr(source.exception), options.projectRoot),
-      "exception",
+      "environment",
+      cleanNonEmpty(Option.fromUndefinedOr(source.environment), MAX_FIELD_LENGTH),
     ),
-    ...present(contexts, "contexts"),
-    ...present(Option.fromUndefinedOr(source.user), "user"),
-    ...present(Option.fromUndefinedOr(source.fingerprint), "fingerprint"),
-    ...present(Option.fromUndefinedOr(source.level), "level"),
+    ...present("release", cleanNonEmpty(Option.fromUndefinedOr(source.release), MAX_FIELD_LENGTH)),
+    ...present(
+      "platform",
+      Option.map(cleanNonEmpty(Option.fromUndefinedOr(source.platform), MAX_FIELD_LENGTH), (text) =>
+        text.toLowerCase(),
+      ),
+    ),
+    ...present("message", normalizeMessage(Option.fromUndefinedOr(source.message))),
+    ...present(
+      "exception",
+      normalizeException(Option.fromUndefinedOr(source.exception), options.projectRoot),
+    ),
+    ...present("contexts", contexts),
+    ...present("user", Option.fromUndefinedOr(source.user)),
+    ...present("fingerprint", Option.fromUndefinedOr(source.fingerprint)),
+    ...present("level", Option.fromUndefinedOr(source.level)),
   }
   return {
     project_id: input.project_id,
