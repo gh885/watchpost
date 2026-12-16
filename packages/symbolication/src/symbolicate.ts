@@ -6,19 +6,22 @@ import type {
   BundleSource,
   DebugImage,
   Frame,
+  SourceContext,
   SymbolicatedFrame,
   SymbolicationIssue,
   SymbolicationIssueCode,
   SymbolicationResult,
 } from "./model.ts"
-import { contextOf, originalPosition, parseSourcemap, sourcemapEntryFor } from "./sourcemap.ts"
+import {
+  type OriginalPosition,
+  contextOf,
+  originalPosition,
+  parseSourcemap,
+  sourcemapEntryFor,
+} from "./sourcemap.ts"
 
 const VENDOR_MARKERS = ["node_modules/", "node:", "<anonymous>", "webpack/bootstrap"]
-
-const isVendor = (path: string): boolean =>
-  VENDOR_MARKERS.some((marker) => path.startsWith(marker) || path.includes(marker))
-
-type ResolutionFailure = "bundle_missing" | "sourcemap_missing" | "sourcemap_invalid"
+const EMPTY_CONTEXT: SourceContext = { context_line: "", pre_context: [], post_context: [] }
 
 type Resolution =
   | {
@@ -27,7 +30,17 @@ type Resolution =
       readonly trace: TraceMap
       readonly mapUrl: string
     }
-  | { readonly kind: ResolutionFailure }
+  | { readonly kind: "bundle_missing" | "sourcemap_missing" | "sourcemap_invalid" }
+
+const resolveUncached = (debugId: string, lookup: BundleLookup): Resolution => {
+  const bundle = lookup(debugId)
+  if (Option.isNone(bundle)) return { kind: "bundle_missing" }
+  const entry = sourcemapEntryFor(bundle.value, debugId)
+  if (Option.isNone(entry)) return { kind: "sourcemap_missing" }
+  const trace = Option.flatMap(bundle.value.read(entry.value.path), parseSourcemap)
+  if (Option.isNone(trace)) return { kind: "sourcemap_invalid" }
+  return { kind: "resolved", bundle: bundle.value, trace: trace.value, mapUrl: entry.value.url }
+}
 
 const resolveBundle = (
   debugId: string,
@@ -36,57 +49,28 @@ const resolveBundle = (
 ): Resolution => {
   const cached = cache.get(debugId)
   if (cached !== undefined) return cached
-  const resolution: Resolution = Option.match(lookup(debugId), {
-    onNone: () => ({ kind: "bundle_missing" }),
-    onSome: (bundle) =>
-      Option.match(sourcemapEntryFor(bundle, debugId), {
-        onNone: () => ({ kind: "sourcemap_missing" }),
-        onSome: (entry) =>
-          Option.match(Option.flatMap(bundle.read(entry.path), parseSourcemap), {
-            onNone: () => ({ kind: "sourcemap_invalid" }),
-            onSome: (trace) => ({ kind: "resolved", bundle, trace, mapUrl: entry.url }),
-          }),
-      }),
-  })
+  const resolution = resolveUncached(debugId, lookup)
   cache.set(debugId, resolution)
   return resolution
 }
 
-const framePath = (frame: Frame): string | undefined => frame.abs_path ?? frame.filename
-
-const issue = (
-  code: SymbolicationIssueCode,
-  path: string | undefined,
-  debugId: string | undefined,
-): SymbolicationIssue => ({
-  code,
-  filename: Option.fromUndefinedOr(path),
-  debugId: Option.fromUndefinedOr(debugId),
-})
-
-const functionOf = (frame: Frame, name: string | null) => {
-  const resolved = name === null || name === "" ? frame.function : name
-  return resolved === undefined ? {} : { function: resolved }
-}
-
 const symbolicatedFrame = (
   frame: Frame,
-  source: string,
-  name: string | null,
-  lineno: number,
-  colno: number,
-): SymbolicatedFrame => ({
-  filename: source,
-  abs_path: source,
-  ...functionOf(frame, name),
-  lineno,
-  colno,
-  in_app: !isVendor(source),
-  context_line: "",
-  pre_context: [],
-  post_context: [],
-  symbolicated: true,
-})
+  position: OriginalPosition,
+  context: SourceContext,
+): SymbolicatedFrame => {
+  const fn = position.name === null || position.name === "" ? frame.function : position.name
+  return {
+    filename: position.source,
+    abs_path: position.source,
+    ...(fn === undefined ? {} : { function: fn }),
+    lineno: position.line,
+    colno: position.column + 1,
+    in_app: !VENDOR_MARKERS.some((marker) => position.source.includes(marker)),
+    ...context,
+    symbolicated: true,
+  }
+}
 
 export const symbolicateStacktrace = (
   frames: readonly Frame[],
@@ -97,54 +81,41 @@ export const symbolicateStacktrace = (
   const cache = new Map<string, Resolution>()
 
   const resolved = frames.map((frame): Frame | SymbolicatedFrame => {
-    const path = framePath(frame)
-    const image = images.find((candidate) => candidate.codeFile === path)
-    if (image === undefined) {
-      issues.push(issue("frame_without_debug_id", path, undefined))
+    const path = frame.abs_path ?? frame.filename
+    const fail = (code: SymbolicationIssueCode, debugId?: string) => {
+      issues.push({
+        code,
+        filename: Option.fromUndefinedOr(path),
+        debugId: Option.fromUndefinedOr(debugId),
+      })
       return frame
     }
+    const image = images.find((candidate) => candidate.codeFile === path)
+    if (image === undefined) return fail("frame_without_debug_id")
     if (frame.lineno === undefined || frame.colno === undefined) {
-      issues.push(issue("frame_without_debug_id", path, image.debugId))
-      return frame
+      return fail("frame_without_debug_id", image.debugId)
     }
     const resolution = resolveBundle(image.debugId, lookup, cache)
-    if (resolution.kind !== "resolved") {
-      issues.push(issue(resolution.kind, path, image.debugId))
-      return frame
-    }
+    if (resolution.kind !== "resolved") return fail(resolution.kind, image.debugId)
     const position = originalPosition(
       resolution.trace,
       resolution.mapUrl,
       frame.lineno,
       frame.colno,
     )
-    if (Option.isNone(position)) {
-      issues.push(issue("position_not_found", path, image.debugId))
-      return frame
-    }
-    const base = symbolicatedFrame(
-      frame,
-      position.value.source,
-      position.value.name,
-      position.value.line,
-      position.value.column + 1,
-    )
+    if (Option.isNone(position)) return fail("position_not_found", image.debugId)
     const context = contextOf(
       resolution.trace,
       resolution.bundle,
       resolution.mapUrl,
       position.value,
     )
-    if (Option.isNone(context)) {
-      issues.push(issue("source_missing", path, image.debugId))
-      return base
-    }
-    return {
-      ...base,
-      context_line: context.value.context_line,
-      pre_context: context.value.pre_context,
-      post_context: context.value.post_context,
-    }
+    if (Option.isNone(context)) fail("source_missing", image.debugId)
+    return symbolicatedFrame(
+      frame,
+      position.value,
+      Option.getOrElse(context, () => EMPTY_CONTEXT),
+    )
   })
 
   return { frames: resolved, issues }
