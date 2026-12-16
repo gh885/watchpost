@@ -1,24 +1,70 @@
-import { healthGroup } from "@watchpost/contract"
-import { Effect, Layer } from "effect"
-import { HttpApi, HttpApiBuilder, HttpApiMiddleware } from "effect/http-api"
+import {
+  healthGroup,
+  InvalidEnvelope,
+  InvalidPayload,
+  PayloadTooLarge,
+  RateLimited,
+  UnsupportedProtocolVersion,
+} from "@watchpost/contract"
+import {
+  CorruptError,
+  DefectError,
+  DeniedError,
+  InvalidError,
+  NotFoundError,
+  TimeoutError,
+  TooLargeError,
+  UnauthenticatedError,
+  UnavailableError,
+} from "@watchpost/failure"
+import { ProjectIdSchema } from "@watchpost/projects"
+import { Effect, Layer, Schema } from "effect"
+import {
+  HttpApi,
+  HttpApiBuilder,
+  HttpApiEndpoint,
+  HttpApiGroup,
+  HttpApiMiddleware,
+} from "effect/http-api"
 
-import { envelopeGroup } from "./envelope/api.ts"
 import { handleEnvelope } from "./envelope/handler.ts"
 
 const api = HttpApi.make("relay")
   .add(healthGroup)
-  .add(envelopeGroup)
+  .add(
+    HttpApiGroup.make("envelope").add(
+      HttpApiEndpoint.post("envelope", "/api/:projectId/envelope/", {
+        params: Schema.Struct({ projectId: ProjectIdSchema }),
+        success: Schema.Struct({ id: Schema.NullOr(Schema.String) }),
+        error: [
+          UnauthenticatedError,
+          DeniedError,
+          TimeoutError,
+          DefectError,
+          InvalidError,
+          UnsupportedProtocolVersion,
+          InvalidEnvelope,
+          InvalidPayload,
+          TooLargeError,
+          RateLimited,
+          CorruptError,
+          NotFoundError,
+          PayloadTooLarge,
+          UnavailableError,
+        ],
+      }),
+    ),
+  )
   .middleware(HttpApiMiddleware.ProblemDetails)
 
-const healthHandlers = HttpApiBuilder.group(api, "health", (handlers) =>
-  handlers.handle("health", () => Effect.succeed({ ok: true })),
-)
-
-const envelopeHandlers = HttpApiBuilder.group(api, "envelope", (handlers) =>
-  handlers.handleRaw("envelope", handleEnvelope),
-)
-
 export const apiRoutes = HttpApiBuilder.layer(api).pipe(
-  Layer.provide([healthHandlers, envelopeHandlers]),
+  Layer.provide([
+    HttpApiBuilder.group(api, "health", (handlers) =>
+      handlers.handle("health", () => Effect.succeed({ ok: true })),
+    ),
+    HttpApiBuilder.group(api, "envelope", (handlers) =>
+      handlers.handleRaw("envelope", handleEnvelope),
+    ),
+  ]),
   Layer.provide(HttpApiMiddleware.layerProblemDetails()),
 )

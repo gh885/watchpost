@@ -1,13 +1,6 @@
 import { InvalidPayload, PayloadTooLarge } from "@watchpost/contract"
-import {
-  decodeEvent,
-  type DecodedEvent,
-  type Envelope,
-  type PayloadErrorCode,
-} from "@watchpost/envelope"
-import type { InvalidError } from "@watchpost/failure"
+import { decodeEvent, type Envelope, type PayloadErrorCode } from "@watchpost/envelope"
 import { Effect, Option } from "effect"
-import type { SecureRandom } from "effect/crypto"
 
 const PAYLOAD_ERROR_DETAIL = {
   MalformedPayload: "事件载荷无法解析",
@@ -17,36 +10,17 @@ const PAYLOAD_ERROR_DETAIL = {
 
 const MAX_EVENT_BYTES = 1_048_576
 
-const withinLimit = (payload: DecodedEvent): boolean =>
-  Buffer.byteLength(JSON.stringify(payload.raw), "utf8") <= MAX_EVENT_BYTES
+const withinLimit = (raw: unknown) =>
+  Buffer.byteLength(JSON.stringify(raw), "utf8") <= MAX_EVENT_BYTES
 
-export const readEvent = (
-  envelope: Envelope,
-): Effect.Effect<
-  Option.Option<DecodedEvent>,
-  InvalidPayload | InvalidError | PayloadTooLarge,
-  SecureRandom.SecureRandom
-> =>
-  decodeEvent(envelope).pipe(
+export const readEvent = Effect.fnUntraced(function* (envelope: Envelope) {
+  const decoded = yield* decodeEvent(envelope).pipe(
     Effect.mapError(
-      (error) =>
-        new InvalidPayload({
-          detail: PAYLOAD_ERROR_DETAIL[error.reason],
-          reason: error.reason,
-        }),
-    ),
-    Effect.flatMap((decoded) =>
-      Option.match(decoded, {
-        onNone: () => Effect.succeed(Option.none<DecodedEvent>()),
-        onSome: (payload) =>
-          withinLimit(payload)
-            ? Effect.succeedSome(payload)
-            : Effect.fail(
-                new PayloadTooLarge({
-                  detail: "事件体积超出上限",
-                  limit: MAX_EVENT_BYTES,
-                }),
-              ),
-      }),
+      ({ reason }) => new InvalidPayload({ detail: PAYLOAD_ERROR_DETAIL[reason], reason }),
     ),
   )
+  if (Option.isSome(decoded) && !withinLimit(decoded.value.raw)) {
+    return yield* new PayloadTooLarge({ detail: "事件体积超出上限", limit: MAX_EVENT_BYTES })
+  }
+  return decoded
+})

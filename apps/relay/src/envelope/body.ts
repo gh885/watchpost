@@ -1,8 +1,8 @@
 import { InvalidEnvelope } from "@watchpost/contract"
 import { parseEnvelope, type Envelope, type ParseErrorCode } from "@watchpost/envelope"
 import { InvalidError, TooLargeError } from "@watchpost/failure"
-import { Effect, Option, Result } from "effect"
-import type { HttpServerError, HttpServerRequest } from "effect/http"
+import { Effect, Result } from "effect"
+import type { HttpServerRequest } from "effect/http"
 
 const PARSE_ERROR_DETAIL = {
   EnvelopeHeaderMissingNewline: "Envelope 头部缺少换行",
@@ -16,29 +16,18 @@ const PARSE_ERROR_DETAIL = {
   ItemPayloadMissingNewline: "item 载荷后不是换行",
 } satisfies Record<ParseErrorCode, string>
 
-const readFailure = (
-  error: HttpServerError.HttpServerError,
-): Option.Option<InvalidError | TooLargeError> => {
-  const reason = error.reason
-  if (reason._tag !== "RequestParseError") return Option.none()
-
-  return Option.some(
-    reason.reason === "BodyTooLarge"
-      ? new TooLargeError({ detail: "请求体超过上限" })
-      : new InvalidError({ detail: "请求体无法解析" }),
-  )
-}
-
 export const readEnvelopeBody = Effect.fn("relay.readEnvelopeBody")(function* (
   request: HttpServerRequest.HttpServerRequest,
 ): Effect.fn.Return<Envelope, InvalidEnvelope | InvalidError | TooLargeError> {
   const bytes = yield* request.arrayBuffer.pipe(
-    Effect.catchTag("HttpServerError", (error) =>
-      Option.match(readFailure(error), {
-        onNone: () => Effect.die(error),
-        onSome: (failure) => Effect.fail(failure),
-      }),
-    ),
+    Effect.catchTag("HttpServerError", (error) => {
+      if (error.reason._tag !== "RequestParseError") return Effect.die(error)
+      return Effect.fail(
+        error.reason.reason === "BodyTooLarge"
+          ? new TooLargeError({ detail: "请求体超过上限" })
+          : new InvalidError({ detail: "请求体无法解析" }),
+      )
+    }),
   )
 
   const parsed = parseEnvelope(new Uint8Array(bytes))
