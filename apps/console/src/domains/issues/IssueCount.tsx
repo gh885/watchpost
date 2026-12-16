@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next"
 
+import { numberFormat } from "#/shared/lib/intl.ts"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/index.ts"
 
 export function IssueCount({
@@ -15,7 +16,7 @@ export function IssueCount({
 }) {
   const { t, i18n } = useTranslation("issues")
   const format = (count: number) =>
-    new Intl.NumberFormat(i18n.language, {
+    numberFormat(i18n.language, {
       notation: count >= 1000 ? "compact" : "standard",
       maximumFractionDigits: 1,
     }).format(count)

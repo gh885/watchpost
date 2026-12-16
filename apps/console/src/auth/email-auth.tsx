@@ -9,7 +9,7 @@ import { useTranslation } from "react-i18next"
 import { authClient } from "#/auth/client.ts"
 import { emailAuthMachine } from "#/auth/email-auth.machine.ts"
 import { useSocialProviders } from "#/shared/api/public-config.ts"
-import { Alert, AlertDescription, Button, toast, useAppForm } from "@/index.ts"
+import { Alert, AlertDescription, Button, submitFormWithFocus, toast, useAppForm } from "@/index.ts"
 
 const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+$/u
 
@@ -92,9 +92,7 @@ export function EmailAuth() {
         className="auth-form flex flex-col gap-2"
         noValidate
         onSubmit={(event) => {
-          event.preventDefault()
-          event.stopPropagation()
-          void form.handleSubmit()
+          submitFormWithFocus(event, () => form.handleSubmit())
         }}
       >
         {failure !== undefined && (
@@ -117,7 +115,9 @@ export function EmailAuth() {
             {(field) => (
               <field.TextField
                 type="email"
-                autoComplete="email"
+                autoComplete="username"
+                spellCheck={false}
+                enterKeyHint={isRecovery ? "done" : "next"}
                 placeholder={isRecovery ? t("auth.recoveryEmailHint") : t("auth.email")}
                 aria-label={t("auth.email")}
                 required
@@ -136,6 +136,7 @@ export function EmailAuth() {
             {(field) => (
               <field.PasswordField
                 autoComplete="current-password"
+                enterKeyHint="done"
                 placeholder={t("auth.password")}
                 aria-label={t("auth.password")}
                 showLabel={t("auth.showPassword")}
@@ -159,23 +160,11 @@ export function EmailAuth() {
             {isRecovery ? t("auth.backToSignIn") : t("auth.forgotPassword")}
           </Button>
           {!recoverySent && (
-            <form.Subscribe
-              selector={(state) =>
-                isRecovery
-                  ? state.values.email !== ""
-                  : state.values.email !== "" && state.values.password !== ""
-              }
-            >
-              {(visible) =>
-                visible ? (
-                  <form.AppForm>
-                    <form.SubmitButton size="sm" className="auth-submit">
-                      {isRecovery ? t("auth.resetPassword") : t("auth.submit")}
-                    </form.SubmitButton>
-                  </form.AppForm>
-                ) : null
-              }
-            </form.Subscribe>
+            <form.AppForm>
+              <form.SubmitButton size="sm" className="auth-submit">
+                {isRecovery ? t("auth.resetPassword") : t("auth.submit")}
+              </form.SubmitButton>
+            </form.AppForm>
           )}
         </div>
       </form>

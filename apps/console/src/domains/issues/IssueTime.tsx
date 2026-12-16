@@ -23,15 +23,15 @@ export function IssueTime({
     <Tooltip>
       <TooltipTrigger
         render={
-          <time
+          <button
+            type="button"
             data-slot="issue-time"
-            className="relative z-1 cursor-default text-xs text-foreground underline decoration-muted-foreground decoration-dotted underline-offset-2 tabular-nums"
-            dateTime={date.toISOString()}
-            aria-label={label}
+            className="relative z-1 cursor-default border-0 bg-transparent p-0 text-xs text-foreground underline decoration-muted-foreground decoration-dotted underline-offset-2 tabular-nums"
+            aria-label={`${label}: ${relative}`}
           />
         }
       >
-        {relative}
+        <time dateTime={date.toISOString()}>{relative}</time>
       </TooltipTrigger>
       <TooltipContent>
         <div data-slot="issue-time-tooltip" className="flex flex-col gap-2">

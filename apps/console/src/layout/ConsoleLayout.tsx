@@ -41,7 +41,7 @@ export function ConsoleLayout({ children }: { readonly children: ReactNode }) {
   if (isPending || session === null) {
     return (
       <div className="flex min-h-dvh items-center justify-center bg-background">
-        <Spinner />
+        <Spinner aria-label={t("common:query.loading")} />
       </div>
     )
   }

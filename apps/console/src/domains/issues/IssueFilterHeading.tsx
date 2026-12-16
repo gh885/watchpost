@@ -28,7 +28,7 @@ export function IssueFilterHeading({
               <button
                 type="button"
                 aria-label={hint}
-                className="inline-flex size-3 cursor-default items-center justify-center text-muted-foreground"
+                className="-m-1.5 inline-flex size-6 cursor-default items-center justify-center rounded-xs text-muted-foreground"
               />
             }
           >

@@ -1,3 +1,5 @@
+import { useTranslation } from "react-i18next"
+
 import {
   CodeBlock,
   CodeBlockActions,
@@ -16,6 +18,7 @@ export function JsonCodeBlock({
   readonly size?: "default" | "sm" | undefined
   readonly className?: string | undefined
 }) {
+  const { t } = useTranslation("common")
   const lines = useHighlightedCode(code, "json")
   const occurrences = new Map<string, number>()
   const lineKeys = code
@@ -32,7 +35,12 @@ export function JsonCodeBlock({
       {...(className === undefined ? {} : { className })}
     >
       <CodeBlockActions>
-        <CodeBlockCopyButton value={code} />
+        <CodeBlockCopyButton
+          value={code}
+          copyLabel={t("actions.copy")}
+          copiedLabel={t("actions.copied")}
+          failedLabel={t("actions.copyFailed")}
+        />
       </CodeBlockActions>
       <CodeBlockContent wrap>
         {lines.map((line, index) => (

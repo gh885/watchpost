@@ -28,14 +28,13 @@ import { Button, Separator } from "@/index.ts"
 
 type HighlightItem = EntryView & { readonly label?: string; readonly tone?: "plain" }
 
-const STICKY_STACK = 136
 const STICKY_HEADER_TOP = 91
 
 const jumpTo = (id: string) => (event: MouseEvent<HTMLAnchorElement>) => {
   event.preventDefault()
   const target = document.getElementById(id)
   if (target === null) return
-  scrollElementIntoView(target, STICKY_STACK)
+  scrollElementIntoView(target)
   window.history.replaceState(null, "", `#${id}`)
 }
 
@@ -44,18 +43,20 @@ function EventSection({
   title,
   actions,
   empty,
+  deferred = false,
   children,
 }: {
   readonly id: string
   readonly title: string
   readonly actions?: ReactNode
   readonly empty?: string
+  readonly deferred?: boolean
   readonly children?: ReactNode
 }) {
   return (
     <>
       <Separator className="console-issue-detail-event-rule" />
-      <section id={id} className="scroll-mt-34">
+      <section id={id} className="scroll-mt-34" data-deferred={deferred || undefined}>
         <div className="flex items-center justify-between gap-2 pr-1">
           <h3 className="flex items-center gap-2 py-2 pr-4 pl-1 text-base leading-snug font-medium text-foreground">
             <IconChevron direction="down" size="xs" aria-hidden="true" />
@@ -171,8 +172,9 @@ export function IssueEventBody({
       <header
         ref={headerRef}
         data-stuck={stuck}
-        className="console-issue-detail-event-header sticky z-1 grid h-11.25 items-center gap-2 border-b border-border-secondary bg-background px-3"
+        className="console-issue-detail-event-header sticky z-1 grid min-h-11.25 items-center gap-2 border-b border-border-secondary bg-background px-3"
       >
+        <span data-slot="sticky-backdrop" aria-hidden="true" />
         <div className="flex min-w-0 items-center gap-1.5 leading-snug">
           <span className="font-medium text-foreground">
             {t("detail.event.id", { id: data.event_id.slice(0, 8) })}
@@ -365,6 +367,7 @@ export function IssueEventBody({
         <EventSection
           id="breadcrumbs"
           title={t("detail.event.breadcrumbs")}
+          deferred
           {...(breadcrumbs.length === 0 ? { empty: t("detail.event.noBreadcrumbs") } : {})}
         >
           <div className="rounded-md border bg-surface p-3">
@@ -387,7 +390,7 @@ export function IssueEventBody({
             </ol>
           </div>
         </EventSection>
-        <EventSection id="trace" title={t("detail.event.trace")}>
+        <EventSection id="trace" title={t("detail.event.trace")} deferred>
           <div className="flex flex-col gap-1 rounded-md border bg-surface p-3">
             {[
               [t("detail.event.traceId"), Option.getOrElse(trace.traceId, () => unknown)],
@@ -400,12 +403,13 @@ export function IssueEventBody({
             ))}
           </div>
         </EventSection>
-        <EventSection id="tags" title={t("detail.event.tags")}>
+        <EventSection id="tags" title={t("detail.event.tags")} deferred>
           <HighlightColumns items={tags} onSelect={onShowTag} />
         </EventSection>
         <EventSection
           id="context"
           title={t("detail.event.context")}
+          deferred
           {...(contexts.length === 0 ? { empty: t("detail.event.noContext") } : {})}
         >
           <div className="flex flex-col gap-3 rounded-md border bg-surface p-3">
@@ -420,7 +424,7 @@ export function IssueEventBody({
           </div>
         </EventSection>
         {extra.length > 0 && (
-          <EventSection id="additional-data" title={t("detail.event.additionalData")}>
+          <EventSection id="additional-data" title={t("detail.event.additionalData")} deferred>
             <HighlightColumns items={extra} />
           </EventSection>
         )}

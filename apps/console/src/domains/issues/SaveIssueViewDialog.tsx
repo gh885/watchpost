@@ -12,6 +12,7 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  submitFormWithFocus,
   useAppForm,
 } from "@/index.ts"
 
@@ -79,8 +80,7 @@ export function SaveIssueViewDialog({
           noValidate
           className="flex flex-col gap-4"
           onSubmit={(e) => {
-            e.preventDefault()
-            void form.handleSubmit()
+            submitFormWithFocus(e, () => form.handleSubmit())
           }}
         >
           <form.AppField
