@@ -86,7 +86,7 @@ export function AssigneeMenu({
         </TooltipTrigger>
         <TooltipContent>{label}</TooltipContent>
       </Tooltip>
-      <ComboboxContent align="end" data-issue-menu="assignee" sideOffset={4}>
+      <ComboboxContent align="end" data-issue-menu="assignee" sideOffset={4} className="w-72">
         <div
           data-slot="issue-assignee-header"
           className="flex items-center justify-between px-3 py-2"

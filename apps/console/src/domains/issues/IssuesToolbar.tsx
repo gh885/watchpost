@@ -220,7 +220,7 @@ export function IssuesToolbar({
           }}
         />
         <Button
-          className="console-save-view"
+          className="min-w-20"
           size="lg"
           disabled={
             projectId === undefined || projectId === "" || userId === undefined || userId === ""

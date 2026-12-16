@@ -84,10 +84,12 @@ export function EmailAuth() {
             </Button>
           ))}
         </div>
-        <div className="auth-divider text-center uppercase">{t("auth.or")}</div>
+        <div className="auth-divider text-center text-micro tracking-widest uppercase">
+          {t("auth.or")}
+        </div>
       </div>
       <form
-        className="auth-form"
+        className="auth-form flex flex-col gap-2"
         noValidate
         onSubmit={(event) => {
           event.preventDefault()

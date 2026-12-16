@@ -42,7 +42,7 @@ import {
 } from "./nav.ts"
 
 const RAIL_LINK =
-  "console-rail-link flex min-w-0 flex-none flex-col items-center gap-1 px-1 pt-1 pb-2 text-muted-foreground no-underline"
+  "console-rail-link flex h-15 min-w-0 flex-none flex-col items-center gap-1 rounded-2xs px-1 pt-1 pb-2 text-muted-foreground no-underline"
 const AVATAR_BTN =
   "flex size-8 cursor-pointer items-center justify-center overflow-hidden rounded-md border text-base font-medium shadow-popup"
 
@@ -54,7 +54,7 @@ const railBody = (
     <span className="console-rail-icon flex size-8 items-center justify-center rounded-md border border-transparent">
       <Icon aria-hidden="true" className="size-6" />
     </span>
-    <span className="console-rail-label block max-w-full leading-4 font-medium tracking-tighter">
+    <span className="block max-w-full text-micro leading-4 font-medium tracking-tighter">
       {label}
     </span>
   </>
@@ -71,7 +71,10 @@ export function NavRail({ inDrawer = false }: { readonly inDrawer?: boolean }) {
 
   if (isMobile && !inDrawer) {
     return (
-      <header className="console-mobile-header flex flex-none items-center justify-between border-b bg-surface px-3">
+      <header
+        data-slot="mobile-header"
+        className="flex h-header flex-none items-center justify-between border-b bg-surface px-3"
+      >
         <Button
           size="icon"
           variant="outline"
@@ -115,9 +118,9 @@ export function NavRail({ inDrawer = false }: { readonly inDrawer?: boolean }) {
   return (
     <nav
       aria-label={t("aria.main")}
-      className="console-rail z-20 flex h-full flex-none flex-col items-center border-r bg-card"
+      className="z-20 flex h-full w-rail flex-none flex-col items-center border-r bg-card"
     >
-      <div className="console-rail-header flex w-full flex-none items-center justify-center border-b">
+      <div className="flex h-header w-full flex-none items-center justify-center border-b">
         {section === "settings" ? (
           <a
             href="/issues"
@@ -143,7 +146,7 @@ export function NavRail({ inDrawer = false }: { readonly inDrawer?: boolean }) {
             <DropdownMenuContent
               side={isMobile ? "bottom" : "right"}
               align="start"
-              className="console-navigation-menu"
+              className="min-w-50"
             >
               <DropdownMenuGroup>
                 <DropdownMenuLabel>{orgName}</DropdownMenuLabel>
@@ -237,7 +240,7 @@ function NavigationTools({ mobile = false }: { readonly mobile?: boolean }) {
     : [actions.search, actions.onboarding, actions.upgrade, actions.whatsNew]
   const buttonClassName = mobile
     ? "flex size-7.5 cursor-pointer items-center justify-center border-r last-of-type:border-r-0"
-    : "relative flex w-7.5 cursor-pointer items-center justify-center border-b text-foreground last:border-b-0"
+    : "relative flex h-8 w-7.5 cursor-pointer items-center justify-center border-b text-foreground last:border-b-0"
   const iconClassName = mobile ? "size-3.5" : "size-4"
 
   return (
@@ -252,7 +255,7 @@ function NavigationTools({ mobile = false }: { readonly mobile?: boolean }) {
         >
           <Icon aria-hidden="true" className={iconClassName} />
           {!mobile && name === "onboarding" && (
-            <span className="console-onboarding-count absolute text-accent-foreground">{5}</span>
+            <span className="absolute text-micro text-accent-foreground">{5}</span>
           )}
         </button>
       ))}
@@ -267,7 +270,7 @@ function NavigationTools({ mobile = false }: { readonly mobile?: boolean }) {
         <DropdownMenuContent
           side={mobile ? undefined : isMobile ? "bottom" : "right"}
           align={mobile || !isMobile ? "end" : "center"}
-          className={mobile ? undefined : "console-navigation-menu"}
+          className={mobile ? undefined : "min-w-50"}
         >
           <DropdownMenuItem
             onClick={() => {
@@ -314,7 +317,7 @@ function AccountMenu() {
       <DropdownMenuContent
         side={isMobile ? "bottom" : "right"}
         align={isMobile ? "center" : "end"}
-        className="console-navigation-menu"
+        className="min-w-50"
       >
         <DropdownMenuGroup>
           <DropdownMenuLabel>{email ?? t("actions.account")}</DropdownMenuLabel>

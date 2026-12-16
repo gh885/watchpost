@@ -38,7 +38,7 @@ export function IssueSort({
     <DropdownMenu>
       <DropdownMenuTrigger
         data-slot="button"
-        className="console-sort-trigger"
+        className="min-w-44"
         render={<Button variant="outline" size="lg" />}
       >
         <IconSort aria-hidden="true" className="size-3.5" />

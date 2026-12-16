@@ -107,7 +107,7 @@ export function IssueTrend({
         {peak > 0 && (
           <span
             data-slot="issue-trend-peak"
-            className="pointer-events-none absolute top-0 right-0 leading-none text-muted-foreground"
+            className="pointer-events-none absolute top-0 right-0 text-micro leading-none text-muted-foreground"
           >
             {numFmt.format(peak)}
           </span>

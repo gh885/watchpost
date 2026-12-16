@@ -91,7 +91,16 @@ function SearchableFilterMenu({
               closeOnClick={closeOnClick}
               onCheckedChange={option.onSelect}
             >
-              <span data-slot="issue-filter-check" data-checked={option.checked} aria-hidden="true">
+              <span
+                data-slot="issue-filter-check"
+                data-checked={option.checked}
+                aria-hidden="true"
+                className={
+                  option.checked
+                    ? "inline-flex size-4 flex-none items-center justify-center rounded-xs border border-embossed-accent-chonk bg-embossed-accent text-on-vibrant-light"
+                    : "inline-flex size-4 flex-none items-center justify-center rounded-xs border border-border bg-transparent-neutral text-on-vibrant-light"
+                }
+              >
                 {option.checked && <IconCheckmark size="xs" />}
               </span>
               {option.label}
@@ -133,14 +142,14 @@ export function IssueEnvironmentFilter({
   return (
     <SearchableFilterMenu
       filter="environment"
-      trigger={<Button variant="outline" size="lg" className="console-environment-filter" />}
+      trigger={<Button variant="outline" size="lg" className="min-w-26 max-w-44" />}
       triggerContent={
         <>
           <span className="truncate">{allSelected ? t("feed.allEnvs") : shown.join(", ")}</span>
           {remaining > 0 && (
             <span
               data-slot="issue-filter-count"
-              className="flex-none rounded-sm bg-neutral-muted px-1 py-px leading-4 text-muted-foreground"
+              className="flex-none rounded-sm bg-neutral-muted px-1 py-px text-micro leading-4 text-muted-foreground"
             >{`+${remaining}`}</span>
           )}
         </>
@@ -195,7 +204,7 @@ export function IssueProjectFilter({
   return (
     <SearchableFilterMenu
       filter="project"
-      trigger={<Button variant="outline" size="lg" className="console-project-filter" />}
+      trigger={<Button variant="outline" size="lg" className="min-w-36 max-w-52" />}
       triggerContent={
         <>
           <ProjectIcon platform={project && Option.getOrUndefined(project.platform)} />

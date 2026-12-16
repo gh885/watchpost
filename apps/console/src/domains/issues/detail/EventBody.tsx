@@ -101,7 +101,7 @@ function HighlightColumns({
             return onSelect === undefined ? (
               <div
                 key={item.key}
-                className="console-issue-detail-highlight-row flex h-6 items-center gap-3 rounded-xs border-0 bg-surface px-2 text-start text-xs data-[tone=plain]:bg-transparent"
+                className="flex h-6 items-center gap-3 rounded-xs border-0 bg-surface px-2 text-start text-xs leading-snug data-[tone=plain]:bg-transparent"
                 data-tone={item.tone}
               >
                 {inner}
@@ -110,7 +110,7 @@ function HighlightColumns({
               <button
                 key={item.key}
                 type="button"
-                className="console-issue-detail-highlight-row group flex h-6 cursor-pointer items-center gap-3 rounded-xs border-0 bg-surface px-2 text-start text-xs data-[tone=plain]:bg-transparent"
+                className="group flex h-6 cursor-pointer items-center gap-3 rounded-xs border-0 bg-surface px-2 text-start text-xs leading-snug data-[tone=plain]:bg-transparent"
                 data-tone={item.tone}
                 onClick={() => {
                   onSelect(item.key)
@@ -168,7 +168,11 @@ export function IssueEventBody({
 
   return (
     <article className="mt-0.5 rounded-md border bg-background">
-      <header ref={headerRef} data-stuck={stuck} className="console-issue-detail-event-header">
+      <header
+        ref={headerRef}
+        data-stuck={stuck}
+        className="console-issue-detail-event-header sticky z-1 grid h-11.25 items-center gap-2 border-b border-border-secondary bg-background px-3"
+      >
         <div className="flex min-w-0 items-center gap-1.5 leading-snug">
           <span className="font-medium text-foreground">
             {t("detail.event.id", { id: data.event_id.slice(0, 8) })}
@@ -373,7 +377,7 @@ export function IssueEventBody({
                   {Option.match(crumb.level, {
                     onNone: () => null,
                     onSome: (level) => (
-                      <span className="console-issue-detail-breadcrumb-level shrink-0 rounded-xs bg-neutral-muted px-1.5 leading-4 text-muted-foreground uppercase">
+                      <span className="shrink-0 rounded-xs bg-neutral-muted px-1.5 text-micro leading-4 text-muted-foreground uppercase">
                         {level}
                       </span>
                     ),
@@ -407,7 +411,7 @@ export function IssueEventBody({
           <div className="flex flex-col gap-3 rounded-md border bg-surface p-3">
             {contexts.map((context) => (
               <div key={context.name} className="flex flex-col gap-1.5">
-                <h4 className="console-issue-detail-context-title font-medium text-muted-foreground capitalize">
+                <h4 className="text-caption leading-snug font-medium text-muted-foreground capitalize">
                   {context.name}
                 </h4>
                 <HighlightColumns items={context.entries} />

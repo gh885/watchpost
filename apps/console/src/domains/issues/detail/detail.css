@@ -27,11 +27,6 @@
   grid-template-columns: 80px minmax(0, 1fr);
 }
 
-.console-issue-detail-volume-legend {
-  font-size: 11px;
-  line-height: 15.4px;
-}
-
 .console-issue-detail-tag-list {
   display: grid;
   gap: 1px var(--space-xs);
@@ -40,10 +35,6 @@
 
 .console-issue-detail-activity-row {
   grid-template-columns: 24px minmax(0, 1fr);
-}
-
-.console-issue-detail-tag-drawer-header {
-  height: var(--console-header-height, 49px);
 }
 
 .console-issue-detail-tag-drawer-sort > [data-slot="button"][data-active="true"] {
@@ -65,19 +56,6 @@
 
 .console-issue-detail-diagnostics {
   margin-bottom: var(--space-md);
-}
-
-.console-issue-detail-highlight-row {
-  line-height: 16.8px;
-}
-
-.console-issue-detail-breadcrumb-level {
-  font-size: var(--font-size-micro);
-}
-
-.console-issue-detail-context-title {
-  font-size: 13px;
-  line-height: 16.8px;
 }
 
 .console-issue-detail-frame-source-number {
@@ -250,23 +228,6 @@
 }
 
 .console-issue-detail-tabs {
-  position: sticky;
-  z-index: 2;
-  top: 49px;
-  display: flex;
-  min-width: 0;
-  height: 42px;
-  align-items: center;
-  justify-content: space-between;
-  gap: var(--space-md);
-  margin-inline: calc(var(--space-xl) * -1);
-  background: var(--color-surface);
-  padding: 6px var(--space-xl) 4px;
-
-  &[data-stuck="true"] {
-    background: var(--color-background);
-  }
-
   [data-slot="toggle-group"] {
     height: 28px;
     border: 0;
@@ -284,37 +245,10 @@
   }
 }
 
-.console-issue-detail-tab-button {
-  display: flex;
-  height: 28px;
-  align-items: center;
-  gap: var(--space-xs);
-  padding: 6px var(--space-md);
-  border: 0;
-  border-radius: var(--radius-sm);
-  background: var(--color-embossed-neutral);
-  box-shadow: var(--shadow-embossed);
-  font-size: var(--font-size-caption);
-  font-weight: var(--font-weight-medium);
-  line-height: 16px;
-  color: var(--color-embossed-neutral-content);
-  white-space: nowrap;
-  cursor: pointer;
-}
-
 .console-issue-detail-event-header {
-  position: sticky;
   isolation: isolate;
-  z-index: 1;
   top: 91px;
-  display: grid;
   grid-template-columns: minmax(0, 1fr) auto;
-  height: 45px;
-  background: var(--color-background);
-  align-items: center;
-  gap: var(--space-md);
-  border-bottom: 1px solid var(--color-border-secondary);
-  padding: 0 var(--space-lg);
 
   &::before {
     content: "";

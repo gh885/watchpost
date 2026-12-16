@@ -62,7 +62,7 @@ function ReleasesRoute() {
             <DropdownMenu>
               <DropdownMenuTrigger
                 data-slot="button"
-                className="console-project-filter"
+                className="min-w-36 max-w-52"
                 render={<Button variant="outline" size="lg" />}
               >
                 <span className="truncate">{projects.project?.slug ?? t("filters.project")}</span>

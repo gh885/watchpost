@@ -6,42 +6,13 @@
   }
 }
 
-.console-rail {
-  width: var(--console-rail-width, 74px);
-}
-
-.console-rail-header,
-.console-expand-navigation,
-.console-page-header,
-.console-mobile-header,
-.console-secondary-header[data-slot="sidebar-header"] {
-  height: var(--console-header-height, 49px);
-}
-
-.console-rail-link {
-  height: 61px;
-  border-radius: 2px;
-  &[data-active="true"] {
+.console-rail-link[data-active="true"] {
+  color: var(--color-foreground);
+  .console-rail-icon {
+    border-color: var(--color-border-accent-muted);
+    background: var(--color-selected);
     color: var(--color-foreground);
-    .console-rail-icon {
-      border-color: var(--color-border-accent-muted);
-      background: var(--color-selected);
-      color: var(--color-foreground);
-    }
   }
-}
-
-.console-rail-label,
-.console-settings-header-avatar {
-  font-size: 11px;
-}
-
-.console-rail-tools > button {
-  height: 31px;
-}
-
-.console-onboarding-count {
-  font-size: 10px;
 }
 
 .console-secondary {
@@ -68,6 +39,7 @@
 }
 
 .console-secondary-header[data-slot="sidebar-header"] {
+  height: var(--spacing-header);
   flex: none;
   flex-direction: row;
   align-items: center;
@@ -117,20 +89,6 @@
     text-transform: uppercase;
     white-space: nowrap;
   }
-}
-
-.console-page-icon {
-  display: flex;
-  width: 16px;
-  height: 16px;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  border-radius: var(--radius-xs);
-}
-
-.console-navigation-menu[data-slot="dropdown-menu-content"] {
-  min-width: 200px;
 }
 
 .console-main {

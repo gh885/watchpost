@@ -156,24 +156,11 @@
   }
 }
 
-.auth-page-title {
-  margin: 0;
-  font-size: 32px;
-  font-weight: 500;
-  line-height: 1.2;
-  text-align: center;
-}
-
 .auth-divider {
   color: var(--auth-content-muted);
-  font-size: 11px;
-  letter-spacing: 0.08em;
 }
 
 .auth-form {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-md);
   [data-slot="input-group"],
   input:not([data-slot="input-group-control"]) {
     height: 36px;

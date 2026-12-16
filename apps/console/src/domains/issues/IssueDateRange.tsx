@@ -107,7 +107,7 @@ export function IssueDateRange({
     >
       <PopoverTrigger
         data-slot="button"
-        className="console-range-filter"
+        className="min-w-16 max-w-60"
         render={<Button variant="outline" size="lg" />}
       >
         <span className="truncate">{label}</span>
@@ -195,7 +195,12 @@ export function IssueDateRange({
                       apply(value)
                     }}
                   >
-                    <span data-slot="issue-filter-check" data-checked={checked} aria-hidden="true">
+                    <span
+                      data-slot="issue-filter-check"
+                      data-checked={checked}
+                      aria-hidden="true"
+                      className="inline-flex size-4 flex-none items-center justify-center rounded-xs text-on-vibrant-light"
+                    >
                       {checked && <IconCheckmark size="xs" />}
                     </span>
                     {text}
@@ -211,7 +216,11 @@ export function IssueDateRange({
                 setPanel({ kind: "absolute" })
               }}
             >
-              <span data-slot="issue-filter-check" aria-hidden="true" />
+              <span
+                data-slot="issue-filter-check"
+                aria-hidden="true"
+                className="inline-flex size-4 flex-none items-center justify-center"
+              />
               {t("range.absolute")}
               <IconChevron aria-hidden="true" direction="right" size="xs" />
             </Button>

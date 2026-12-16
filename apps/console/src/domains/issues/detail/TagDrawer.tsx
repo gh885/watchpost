@@ -68,7 +68,7 @@ export function IssueTagDrawer({
     >
       <DrawerContent>
         <div className="console-issue-detail-tag-drawer flex min-h-0 flex-1 flex-col border-l bg-surface">
-          <div className="console-issue-detail-tag-drawer-header flex shrink-0 items-center gap-2 border-b px-2">
+          <div className="flex h-header shrink-0 items-center gap-2 border-b px-2">
             <Button
               variant="ghost"
               size="sm"

@@ -492,6 +492,7 @@ export function SearchBar({
                   data-slot="search-bar-token"
                   data-type={token.type}
                   data-invalid={invalid || undefined}
+                  className="inline-flex h-6 max-w-full min-w-0 items-center gap-0 rounded-sm border border-surface-raised bg-transparent p-0 text-body leading-4 whitespace-nowrap text-muted-foreground"
                 >
                   {token.type === "filter" ? (
                     <>
@@ -508,6 +509,7 @@ export function SearchBar({
                             <button
                               type="button"
                               aria-label={labels.editKey?.(token) ?? token.key}
+                              className="h-5.5 cursor-pointer overflow-hidden rounded-l-2xs border-0 bg-transparent pr-0.5 pl-1 text-body leading-4 text-ellipsis text-foreground hover:bg-hover"
                             />
                           }
                         >
@@ -548,6 +550,7 @@ export function SearchBar({
                           }
                           value={draft}
                           size={Math.max(3, draft.length + 1)}
+                          className="h-5.5 max-w-full min-w-9 overflow-hidden border-0 bg-transparent px-0.5 text-body leading-4 text-ellipsis text-accent-foreground outline-1 outline-ring"
                           onFocus={(event) => {
                             event.currentTarget.select()
                           }}
@@ -564,6 +567,7 @@ export function SearchBar({
                           type="button"
                           data-slot="search-bar-token-value"
                           aria-label={labels.editValue?.(token)}
+                          className="h-5.5 cursor-pointer overflow-hidden border-0 bg-transparent px-0.5 text-body leading-4 text-ellipsis text-accent-foreground hover:bg-hover"
                           onClick={() => {
                             send({ type: "BEGIN_EDIT_TOKEN", index, value: token.value })
                           }}
@@ -576,6 +580,7 @@ export function SearchBar({
                     <button
                       type="button"
                       data-slot="search-bar-token-value"
+                      className="h-5.5 cursor-pointer overflow-hidden border-0 bg-transparent px-0.5 text-body leading-4 text-ellipsis text-foreground hover:bg-hover"
                       onClick={() => {
                         send({ type: "EDIT_TEXT_TOKEN", index, value: token.value })
                       }}
@@ -587,6 +592,7 @@ export function SearchBar({
                     type="button"
                     data-slot="search-bar-token-remove"
                     aria-label={labels.removeToken(token)}
+                    className="inline-flex h-5.5 flex-none cursor-pointer items-center justify-center rounded-r-2xs border-0 bg-transparent pr-1.5 pl-1 text-inherit hover:bg-hover"
                     onMouseDown={(event) => {
                       event.preventDefault()
                     }}
@@ -594,7 +600,7 @@ export function SearchBar({
                       send({ type: "REMOVE_TOKEN", index })
                     }}
                   >
-                    <IconClose aria-hidden="true" />
+                    <IconClose aria-hidden="true" className="size-2.5" />
                   </button>
                 </span>
               )
@@ -643,15 +649,25 @@ export function SearchBar({
         ) : null}
       </InputGroup>
       {browsing ? (
-        <div id={panelId} data-slot="search-bar-panel" data-browse="" aria-label={ariaLabel}>
+        <div
+          id={panelId}
+          data-slot="search-bar-panel"
+          data-browse=""
+          aria-label={ariaLabel}
+          className="absolute inset-x-0 z-50 grid w-auto overflow-hidden rounded-b-lg border border-border bg-overlay p-0 shadow-popup"
+        >
           {tokens.length > 0 ? (
-            <div data-slot="search-bar-preview">
+            <div
+              data-slot="search-bar-preview"
+              className="flex flex-wrap gap-0.5 bg-surface px-2.5 py-2"
+            >
               {tokens.map((token, index) =>
                 token.type === "filter" ? (
                   <button
                     key={tokenKeys[index]}
                     type="button"
                     data-slot="search-bar-preview-token"
+                    className="inline-flex h-5.5 cursor-pointer items-center gap-0.5 border-0 bg-transparent p-0 text-body leading-4 whitespace-nowrap text-foreground"
                     onMouseDown={(event) => {
                       event.preventDefault()
                       send({
@@ -661,21 +677,39 @@ export function SearchBar({
                       })
                     }}
                   >
-                    <span data-slot="search-bar-preview-key">
+                    <span
+                      data-slot="search-bar-preview-key"
+                      className="inline-flex h-5.5 items-center rounded-l-md bg-background px-1.5 text-body leading-4"
+                    >
                       {token.negated ? "-" : ""}
                       {token.key}
                     </span>
-                    <span data-slot="search-bar-preview-value">{token.value}</span>
+                    <span
+                      data-slot="search-bar-preview-value"
+                      className="inline-flex h-5.5 items-center rounded-r-md bg-background px-1.5 text-body leading-4 text-accent-foreground"
+                    >
+                      {token.value}
+                    </span>
                   </button>
                 ) : (
-                  <span key={index} data-slot="search-bar-preview-token" data-type="text">
+                  <span
+                    key={index}
+                    data-slot="search-bar-preview-token"
+                    data-type="text"
+                    className="inline-flex h-5.5 cursor-default items-center rounded-md bg-background px-1.5 text-body leading-4 whitespace-nowrap text-foreground"
+                  >
                     {token.value}
                   </span>
                 ),
               )}
             </div>
           ) : null}
-          <div role="tablist" data-slot="search-bar-tabs" aria-label={ariaLabel}>
+          <div
+            role="tablist"
+            data-slot="search-bar-tabs"
+            aria-label={ariaLabel}
+            className="flex flex-wrap gap-0.5 px-1.5 py-1"
+          >
             {tabs.map((entry) => (
               <button
                 key={entry.id}
@@ -683,6 +717,7 @@ export function SearchBar({
                 role="tab"
                 aria-selected={entry.id === activeTab}
                 data-active={entry.id === activeTab || undefined}
+                className="h-6 cursor-pointer rounded-sm border-0 bg-transparent px-3 text-caption font-normal leading-4 whitespace-nowrap text-muted-foreground hover:bg-hover hover:text-foreground aria-selected:bg-accent-muted aria-selected:font-medium aria-selected:text-accent-foreground"
                 onMouseDown={(event) => {
                   event.preventDefault()
                   if (entry.id !== activeTab) {
@@ -699,12 +734,14 @@ export function SearchBar({
           <div
             data-slot="search-bar-browser"
             data-details={activeTab === "recent" ? undefined : true}
+            className="grid min-h-0 overflow-hidden"
           >
             <div
               tabIndex={0}
               role="listbox"
               data-slot="search-bar-key-list"
               aria-label={tabs.find((entry) => entry.id === activeTab)?.label}
+              className="overflow-y-auto pt-1 pb-2"
               onMouseLeave={() => {
                 send({ type: "LEAVE_LIST" })
               }}
@@ -722,6 +759,7 @@ export function SearchBar({
                     aria-selected={isActive}
                     data-slot="search-bar-key-row"
                     data-active={isActive || undefined}
+                    className="mx-1.5 flex h-9 cursor-pointer items-center justify-between gap-2 rounded-md px-2 text-body leading-4 text-foreground"
                     onMouseEnter={() => {
                       send({ type: "HOVER_ITEM", index })
                     }}
@@ -731,18 +769,34 @@ export function SearchBar({
                     }}
                   >
                     {item.kind === "recent" ? (
-                      <span data-slot="search-bar-recent-query">
+                      <span
+                        data-slot="search-bar-recent-query"
+                        className="flex items-center gap-0.5 overflow-hidden"
+                      >
                         {parseSearchQuery(item.query).map((token, tokenIndex) =>
                           token.type === "filter" ? (
-                            <span key={tokenIndex} data-slot="search-bar-recent-token">
+                            <span
+                              key={tokenIndex}
+                              data-slot="search-bar-recent-token"
+                              className="inline-flex h-5.5 flex-none items-center rounded-sm bg-background px-1.5 text-body leading-4 text-foreground"
+                            >
                               <span>
                                 {token.negated ? "-" : ""}
                                 {token.key}
                               </span>
-                              <span data-slot="search-bar-preview-value">{token.value}</span>
+                              <span
+                                data-slot="search-bar-preview-value"
+                                className="inline-flex h-5.5 items-center rounded-r-md bg-background px-1.5 text-body leading-4 text-accent-foreground"
+                              >
+                                {token.value}
+                              </span>
                             </span>
                           ) : (
-                            <span key={tokenIndex} data-slot="search-bar-recent-token">
+                            <span
+                              key={tokenIndex}
+                              data-slot="search-bar-recent-token"
+                              className="inline-flex h-5.5 flex-none items-center rounded-sm bg-background px-1.5 text-body leading-4 text-foreground"
+                            >
                               {token.value}
                             </span>
                           ),
@@ -750,12 +804,18 @@ export function SearchBar({
                       </span>
                     ) : (
                       <>
-                        <span data-slot="search-bar-key-label">
+                        <span data-slot="search-bar-key-label" className="min-w-0 truncate">
                           {item.filterKey.label ?? item.filterKey.key}
                         </span>
                         <span
                           data-slot="search-bar-key-type"
                           data-type={item.filterKey.type ?? "string"}
+                          className={cn(
+                            "flex-none text-body leading-4",
+                            item.filterKey.type === "date"
+                              ? "text-destructive"
+                              : "text-accent-foreground",
+                          )}
                         >
                           {item.filterKey.type ?? "string"}
                         </span>
@@ -766,24 +826,50 @@ export function SearchBar({
               })}
             </div>
             {activeTab === "recent" ? null : (
-              <div data-slot="search-bar-details">
+              <div
+                data-slot="search-bar-details"
+                className="min-h-45 overflow-y-auto border-l border-surface-raised px-3.5 py-2.5"
+              >
                 {detailKey === undefined ? (
-                  <div data-slot="search-bar-details-empty">
-                    <p>{labels.noFilterSelected}</p>
-                    <p>{labels.filterDetailsHint}</p>
+                  <div
+                    data-slot="search-bar-details-empty"
+                    className="flex h-full flex-col items-center justify-center gap-1.5 p-4 text-center text-body leading-normal text-muted-foreground"
+                  >
+                    <p className="max-w-58">{labels.noFilterSelected}</p>
+                    <p className="max-w-58">{labels.filterDetailsHint}</p>
                   </div>
                 ) : (
-                  <div data-slot="search-bar-detail">
-                    <div data-slot="search-bar-detail-heading">
+                  <div data-slot="search-bar-detail" className="flex flex-col gap-0.5">
+                    <div
+                      data-slot="search-bar-detail-heading"
+                      className="flex flex-col gap-0.5 font-medium"
+                    >
                       <span>{detailKey.label ?? detailKey.key}</span>
-                      <span data-slot="search-bar-key-type" data-type={detailKey.type}>
+                      <span
+                        data-slot="search-bar-key-type"
+                        data-type={detailKey.type}
+                        className={cn(
+                          "flex-none text-body leading-4",
+                          detailKey.type === "date" ? "text-destructive" : "text-accent-foreground",
+                        )}
+                      >
                         {detailKey.type ?? "string"}
                       </span>
                     </div>
                     {detailKey.description !== undefined && detailKey.description !== "" ? (
                       <>
-                        <span data-slot="search-bar-detail-label">{labels.description}</span>
-                        <p data-slot="search-bar-detail-text">{detailKey.description}</p>
+                        <span
+                          data-slot="search-bar-detail-label"
+                          className="mt-2 leading-4 text-muted-foreground"
+                        >
+                          {labels.description}
+                        </span>
+                        <p
+                          data-slot="search-bar-detail-text"
+                          className="text-body leading-normal text-foreground"
+                        >
+                          {detailKey.description}
+                        </p>
                       </>
                     ) : null}
                   </div>
@@ -792,7 +878,10 @@ export function SearchBar({
             )}
           </div>
           {onAskAI === undefined && onFeedback === undefined ? null : (
-            <div data-slot="search-bar-footer">
+            <div
+              data-slot="search-bar-footer"
+              className="flex items-center justify-between gap-2 border-t border-border-secondary px-2.5 py-2"
+            >
               {onAskAI === undefined ? null : (
                 <Button
                   variant="outline"
@@ -824,11 +913,22 @@ export function SearchBar({
           )}
         </div>
       ) : open ? (
-        <div id={panelId} role="listbox" data-slot="search-bar-panel" aria-label={ariaLabel}>
+        <div
+          id={panelId}
+          role="listbox"
+          data-slot="search-bar-panel"
+          aria-label={ariaLabel}
+          className="absolute left-0 z-50 w-max min-w-50 overflow-y-auto rounded-lg border border-border bg-overlay p-1 shadow-popup"
+        >
           {groups.map((group, groupIndex) => (
             <div key={group.label ?? groupIndex} role="group" aria-label={group.label}>
               {group.label !== undefined && group.label !== "" && draft === "" ? (
-                <div data-slot="search-bar-section">{group.label}</div>
+                <div
+                  data-slot="search-bar-section"
+                  className="px-1 pt-1 pb-0.5 text-micro font-medium text-muted-foreground"
+                >
+                  {group.label}
+                </div>
               ) : null}
               {group.items.map((suggestion, localIndex) => {
                 const itemIndex = (groupOffsets[groupIndex] ?? 0) + localIndex
@@ -842,6 +942,7 @@ export function SearchBar({
                     aria-selected={isActive}
                     data-slot="search-bar-option"
                     data-active={isActive || undefined}
+                    className="relative flex cursor-pointer flex-col gap-px rounded-md p-1.5"
                     onMouseEnter={() => {
                       send({ type: "HOVER_ITEM", index: itemIndex })
                     }}
@@ -866,6 +967,12 @@ export function SearchBar({
                         <span
                           data-slot="search-bar-key-type"
                           data-type={suggestion.filterKey.type ?? "string"}
+                          className={cn(
+                            "flex-none text-body leading-4",
+                            suggestion.filterKey.type === "date"
+                              ? "text-destructive"
+                              : "text-accent-foreground",
+                          )}
                         >
                           {suggestion.filterKey.type ?? "string"}
                         </span>
@@ -873,16 +980,26 @@ export function SearchBar({
                     ) : (
                       <>
                         <span data-slot="search-bar-option-label">
-                          <span data-slot="search-bar-option-key">{suggestion.filterKey.key}:</span>
+                          <span data-slot="search-bar-option-key" className="text-muted-foreground">
+                            {suggestion.filterKey.key}:
+                          </span>
                           {suggestion.label}
                         </span>
                         {suggestion.description !== undefined && suggestion.description !== "" ? (
-                          <span data-slot="search-bar-option-description">
+                          <span
+                            data-slot="search-bar-option-description"
+                            className="text-caption leading-normal text-muted-foreground"
+                          >
                             {suggestion.description}
                           </span>
                         ) : null}
                         {suggestion.count !== undefined ? (
-                          <span data-slot="search-bar-option-count">{suggestion.count}</span>
+                          <span
+                            data-slot="search-bar-option-count"
+                            className="absolute top-1.5 right-1.5 text-micro text-muted-foreground tabular-nums"
+                          >
+                            {suggestion.count}
+                          </span>
                         ) : null}
                       </>
                     )}
@@ -892,13 +1009,19 @@ export function SearchBar({
             </div>
           ))}
           {asyncLoading && flat.length === 0 ? (
-            <div data-slot="search-bar-loading">
+            <div
+              data-slot="search-bar-loading"
+              className="flex items-center gap-1.5 p-1.5 text-caption text-muted-foreground"
+            >
               <Spinner />
               {labels.loading}
             </div>
           ) : null}
           {onAskAI === undefined ? null : (
-            <div data-slot="search-bar-footer">
+            <div
+              data-slot="search-bar-footer"
+              className="flex items-center justify-between gap-2 border-t border-border-secondary px-2.5 py-2"
+            >
               <Button
                 variant="outline"
                 size="xs"

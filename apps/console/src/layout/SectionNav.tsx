@@ -109,7 +109,7 @@ export function SectionNav({ section }: { readonly section: SectionId }) {
         data-presentation="navigation"
         showCloseButton={false}
         finalFocus={() =>
-          document.querySelector<HTMLButtonElement>(".console-mobile-header > button")
+          document.querySelector<HTMLButtonElement>('[data-slot="mobile-header"] > button')
         }
       >
         <SheetTitle className="sr-only">{sectionLabel(t, section)}</SheetTitle>
@@ -178,7 +178,7 @@ function SettingsHeader({ pathname }: { readonly pathname: string }) {
     <div className="flex min-w-0 flex-1 items-center gap-2 text-sm font-medium">
       {scope !== "account" && (
         <span
-          className="console-settings-header-avatar flex size-5 flex-none items-center justify-center overflow-hidden rounded-2xs bg-surface-raised font-semibold uppercase"
+          className="flex size-5 flex-none items-center justify-center overflow-hidden rounded-2xs bg-surface-raised text-micro font-semibold uppercase"
           aria-hidden="true"
         >
           {scope === "project" ? <IconProject className="size-5" /> : name.slice(0, 1)}

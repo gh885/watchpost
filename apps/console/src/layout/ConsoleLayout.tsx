@@ -73,7 +73,7 @@ function ExpandNavigation() {
   const { open, isMobile, toggleSidebar } = useSidebar()
   if (open || isMobile) return null
   return (
-    <div className="console-expand-navigation absolute top-0 left-0 z-20 flex w-10 items-center justify-center">
+    <div className="console-expand-navigation absolute top-0 left-0 z-20 flex h-header w-10 items-center justify-center">
       <Button
         variant="ghost"
         size="icon-sm"

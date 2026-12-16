@@ -57,24 +57,6 @@
   }
 }
 
-[data-slot="issue-filter-check"] {
-  display: inline-flex;
-  width: 16px;
-  height: 16px;
-  flex: none;
-  align-items: center;
-  justify-content: center;
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-xs);
-  background: var(--color-transparent-neutral);
-  color: var(--color-on-vibrant-light);
-
-  &[data-checked="true"] {
-    border-color: var(--color-embossed-accent-chonk);
-    background: var(--color-embossed-accent);
-  }
-}
-
 [data-slot="issue-filter-search"] {
   height: 30px;
   gap: var(--space-md);
@@ -124,11 +106,6 @@
   &[data-absolute-row] > svg:last-child {
     margin-left: auto;
     color: var(--color-muted-foreground);
-  }
-
-  [data-slot="issue-filter-check"] {
-    border: 0;
-    background: transparent;
   }
 }
 
@@ -180,10 +157,6 @@
       var(--shadow-debossed),
       0 0 0 2px var(--color-ring);
   }
-}
-
-[data-slot="issue-filter-count"] {
-  font-size: var(--font-size-micro);
 }
 
 [data-slot="issue-date-times"] {

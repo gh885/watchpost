@@ -52,49 +52,10 @@
   }
 }
 
-.console-project-filter {
-  min-width: 140px;
-  max-width: 210px;
-}
-
-.console-environment-filter {
-  min-width: 102px;
-  max-width: 170px;
-}
-
-.console-range-filter {
-  min-width: 67px;
-  max-width: 240px;
-}
-
 .console-feed-search {
   grid-area: search;
 }
 
 .console-feed-sort-save {
   grid-area: sort-save;
-}
-
-.console-sort-trigger {
-  min-width: 172px;
-}
-
-.console-save-view {
-  min-width: 83px;
-}
-
-@media (width < 480px) {
-  .console-feed-filters > .console-project-filter {
-    min-width: 120px;
-    max-width: 150px;
-  }
-
-  .console-feed-filters > .console-environment-filter {
-    min-width: 98px;
-    max-width: 115px;
-  }
-
-  .console-range-filter {
-    max-width: 110px;
-  }
 }

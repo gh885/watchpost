@@ -122,7 +122,7 @@ export function IssueDetailHeader({
               </BreadcrumbItem>
               <BreadcrumbSeparator>/</BreadcrumbSeparator>
               <BreadcrumbItem>
-                <span className="console-page-icon">
+                <span className="flex size-4 flex-none items-center justify-center rounded-xs">
                   <ProjectIcon platform={Option.getOrUndefined(project.platform)} />
                 </span>
                 <BreadcrumbPage>{project.slug}</BreadcrumbPage>

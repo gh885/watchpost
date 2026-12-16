@@ -51,7 +51,11 @@ export function IssueEventTabs({
   ] as const
 
   return (
-    <div ref={tabsRef} data-stuck={stuck} className="console-issue-detail-tabs">
+    <div
+      ref={tabsRef}
+      data-stuck={stuck}
+      className="console-issue-detail-tabs sticky top-header z-2 -mx-4 flex h-10.5 min-w-0 items-center justify-between gap-2 bg-surface px-4 pt-1.5 pb-1 data-[stuck=true]:bg-background"
+    >
       <div className="flex items-center gap-1">
         {demoTabs.map(({ id, label, count, active }) => (
           <span
@@ -129,7 +133,7 @@ export function IssueEventTabs({
             </ToggleGroup>
             <button
               type="button"
-              className="console-issue-detail-tab-button"
+              className="flex h-7 cursor-pointer items-center gap-1 rounded-sm border-0 bg-embossed-neutral px-2 py-1.5 text-caption leading-4 font-medium whitespace-nowrap text-embossed-neutral-content shadow-embossed"
               onClick={() => {
                 onViewChange("events")
               }}

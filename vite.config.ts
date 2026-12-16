@@ -169,16 +169,6 @@ export default defineConfig({
             { pattern: "^SidebarHeader$", allow: ["console-secondary-header"] },
             { pattern: "^SidebarMenu$", allow: ["console-section-menu"] },
             { pattern: "^CollapsibleTrigger$", allow: ["console-navigation-group"] },
-            {
-              pattern: "^Button$",
-              allow: [
-                "console-sort-trigger",
-                "console-environment-filter",
-                "console-project-filter",
-                "console-range-filter",
-                "console-save-view",
-              ],
-            },
             { pattern: "^ButtonGroup$", allow: ["console-feed-filters"] },
             {
               pattern: "^Separator$",
@@ -186,7 +176,6 @@ export default defineConfig({
             },
             { pattern: "^TableHead$", allow: ["console-select-column", "layout", "typography"] },
             { pattern: "^TableCell$", allow: ["console-select-column", "layout", "typography"] },
-            { pattern: "^DropdownMenuContent$", allow: ["console-navigation-menu"] },
           ],
         },
       ],

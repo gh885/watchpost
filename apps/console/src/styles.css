@@ -8,8 +8,6 @@
 @source "./ui";
 
 .console-shell {
-  --console-rail-width: 74px;
-  --console-header-height: 49px;
   display: flex;
   min-height: 0;
   height: 100dvh;

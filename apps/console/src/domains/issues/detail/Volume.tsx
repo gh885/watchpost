@@ -24,7 +24,7 @@ export function IssueEventVolume({ volume }: { readonly volume: VolumeSnapshot }
         ))}
       </div>
       <div className="flex min-w-0 flex-col py-1.5 pr-2">
-        <p className="console-issue-detail-volume-legend mt-1 flex shrink-0 items-center justify-end gap-1 text-foreground">
+        <p className="mt-1 flex shrink-0 items-center justify-end gap-1 text-micro leading-snug text-foreground">
           <span className="size-1.5 rounded-full bg-muted-foreground" aria-hidden="true" />
           {t("detail.volume.releases")}
         </p>

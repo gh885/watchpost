@@ -38,7 +38,7 @@ export function IssueCount({
           data-slot="issue-count-tooltip"
           className="grid items-center gap-x-6 gap-y-2 text-left text-sm"
         >
-          <strong className="col-span-full font-medium text-muted-foreground uppercase">
+          <strong className="col-span-full text-micro font-medium text-muted-foreground uppercase">
             {users ? t("feed.affectedUsers") : t("columns.eventCount")}
           </strong>
           <span>{t("feed.totalInPeriod", { period })}</span>
