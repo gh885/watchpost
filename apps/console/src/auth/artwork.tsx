@@ -223,13 +223,13 @@ const offset = (value: number | undefined, total: number) =>
 export function BrandBackground() {
   return (
     <svg
-      className="auth-page-art-background"
+      className="pointer-events-none absolute inset-0 size-full overflow-hidden"
       viewBox="0 0 2048 1152"
       preserveAspectRatio="xMaxYMid slice"
       aria-hidden="true"
     >
       <image href="/brand/nebula.svg" width="2048" height="1152" />
-      <g className="auth-page-stars" fill="currentColor">
+      <g className="auth-page-stars text-on-vibrant-light" fill="currentColor">
         {DOT_STARS.map(([x, y, radius, opacity], index) => (
           <circle
             key={`${x}-${y}`}
@@ -262,11 +262,11 @@ export function BrandBackground() {
 
 export function BrandArtwork() {
   return (
-    <div className="auth-page-art-canvas">
+    <div className="auth-page-art-canvas absolute top-0 right-0 h-full">
       {ARTWORK_LAYERS.map((layer) => (
         <div
           key={layer.id}
-          className="auth-page-art-layer"
+          className="auth-page-art-layer absolute"
           data-layer={layer.id}
           data-playback={layer.playback}
           data-frames={layer.frames}
@@ -286,9 +286,9 @@ export function BrandArtwork() {
             ["--sprite-duration" as string]: `${layer.frames / (layer.fps * PLAYBACK_RATE)}s`,
           }}
         >
-          <div className="auth-page-art-drift">
+          <div className="auth-page-art-drift absolute inset-0">
             <img
-              className="auth-page-art-sprite"
+              className="auth-page-art-sprite block size-full object-cover select-none"
               src={`/brand/${layer.id}.avif`}
               alt=""
               draggable={false}
@@ -302,5 +302,12 @@ export function BrandArtwork() {
 }
 
 export function BrandCritter() {
-  return <img className="auth-page-critter" src="/brand/critter.avif" alt="" aria-hidden="true" />
+  return (
+    <img
+      className="auth-page-critter pointer-events-none absolute right-0 hidden object-cover md:block"
+      src="/brand/critter.avif"
+      alt=""
+      aria-hidden="true"
+    />
+  )
 }

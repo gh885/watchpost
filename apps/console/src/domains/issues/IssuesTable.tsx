@@ -1,17 +1,17 @@
 import { Link, useNavigate } from "@tanstack/react-router"
 import { Option } from "effect"
-import { lazy, Suspense, useRef } from "react"
+import { lazy, Suspense, useRef, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
 import type { OrganizationMember } from "#/domains/organizations/queries.ts"
 import type { Issue, IssuePriority, IssueStatus, IssueTrendRange } from "#/shared/api/client.ts"
 import {
   Checkbox,
-  TableRow,
-  TableHead,
   createDataTableColumnHelper,
   DataTable,
   functionalUpdate,
+  TableHead,
+  TableRow,
   type RowSelectionState,
 } from "@/index.ts"
 
@@ -25,9 +25,44 @@ import { ProjectIcon } from "./ProjectIcon.tsx"
 import { useIssueReadState } from "./read-state.ts"
 
 const helper = createDataTableColumnHelper<Issue>()
-const IssueTrend = lazy(() =>
-  import("./IssueTrend.tsx").then((module) => ({ default: module.IssueTrend })),
-)
+const IssueTrend = lazy(() => import("./IssueTrend.tsx").then((m) => ({ default: m.IssueTrend })))
+const CLICK_IGNORE =
+  "a,button,input,[role=checkbox],[data-slot=issue-trend-plot],[data-slot=issue-time],[data-slot=issue-count],[role=menu]"
+
+const colMeta = (className: string, align: "left" | "right" = "right", flexible = false) => ({
+  align,
+  ...(flexible ? { flexible: true } : {}),
+  columnClassName: className,
+  headerClassName: className,
+  cellClassName: className,
+})
+
+const rightCol = <K extends keyof Issue>(
+  accessor: K,
+  header: string,
+  size: number,
+  className: string,
+  cell: (issue: Issue) => ReactNode,
+) =>
+  helper.accessor(accessor, {
+    header,
+    size,
+    enableSorting: false,
+    meta: colMeta(className),
+    cell: ({ row }) => cell(row.original),
+  })
+
+export function splitIssueTitle(
+  title: string,
+  fallbackHeading?: string,
+): { readonly heading: string; readonly message: string | undefined } {
+  const sep = title.indexOf(": ")
+  if (sep < 0)
+    return fallbackHeading === undefined
+      ? { heading: title, message: undefined }
+      : { heading: fallbackHeading, message: title }
+  return { heading: title.slice(0, sep), message: title.slice(sep + 2) }
+}
 
 export function IssuesTable({
   rows,
@@ -77,50 +112,44 @@ export function IssuesTable({
   const anchor = useRef<string | undefined>(undefined)
   const { read, markRead } = useIssueReadState(`watchpost.issues.read:${userId}:${projectId}`)
   const selectedSet = new Set(selected)
+  const allSelected = rows.length > 0 && rows.every((row) => selectedSet.has(row.id))
+  const someSelected = rows.some((row) => selectedSet.has(row.id))
+  const rowSelection: RowSelectionState = Object.fromEntries(selected.map((id) => [id, true]))
+
   const toggle = (id: string, checked: boolean, shift: boolean) => {
     const index = rows.findIndex((row) => row.id === id)
-    const previous = rows.findIndex((row) => row.id === anchor.current)
+    const prev = rows.findIndex((row) => row.id === anchor.current)
     const ids =
-      shift && previous >= 0
-        ? rows.slice(Math.min(index, previous), Math.max(index, previous) + 1).map((row) => row.id)
+      shift && prev >= 0
+        ? rows.slice(Math.min(index, prev), Math.max(index, prev) + 1).map((row) => row.id)
         : [id]
-    const selectedIds = new Set(ids)
+    const idSet = new Set(ids)
     onSelectedChange(
-      checked
-        ? [...new Set([...selected, ...ids])]
-        : selected.filter((value) => !selectedIds.has(value)),
+      checked ? [...new Set([...selected, ...ids])] : selected.filter((v) => !idSet.has(v)),
     )
     anchor.current = id
   }
+
   const selectAll = (
     <Checkbox
       aria-label={t("feed.selectAll")}
-      checked={rows.length > 0 && rows.every((row) => selectedSet.has(row.id))}
-      indeterminate={
-        rows.some((row) => selectedSet.has(row.id)) && !rows.every((row) => selectedSet.has(row.id))
-      }
+      checked={allSelected}
+      indeterminate={someSelected && !allSelected}
       onCheckedChange={(checked) => {
         onSelectedChange(checked ? rows.map((row) => row.id) : [])
       }}
     />
   )
-  const rowSelection: RowSelectionState = {}
-  for (const id of selected) rowSelection[id] = true
+
   const columns = helper.columns([
     helper.display({
       id: "select",
       size: 32,
       enableSorting: false,
-      enableHiding: false,
-      meta: {
-        align: "left",
-        columnClassName: "console-select-column",
-        headerClassName: "console-select-column",
-        cellClassName: "console-select-column",
-      },
+      meta: colMeta("console-select-column", "left"),
       header: () => selectAll,
       cell: ({ row }) => (
-        <div data-slot="issue-selection">
+        <div data-slot="issue-selection" className="flex flex-col items-center gap-2">
           <Checkbox
             aria-label={t("feed.selectIssue", { issue: row.original.id })}
             checked={row.getIsSelected()}
@@ -132,128 +161,107 @@ export function IssuesTable({
               )
             }}
           />
-          {!read.has(row.original.id) && <span data-slot="issue-unread" />}
+          {!read.has(row.original.id) && (
+            <span data-slot="issue-unread" className="size-2 rounded-full bg-accent-foreground" />
+          )}
         </div>
       ),
     }),
     helper.accessor("title", {
       header: t("columns.issue"),
       enableSorting: false,
-      meta: {
-        align: "left",
-        flexible: true,
-        columnClassName: "console-issue-column",
-        headerClassName: "console-issue-column",
-        cellClassName: "console-issue-column",
-      },
-      cell: ({ row }) => {
-        const issue = row.original
-        const separator = issue.title.indexOf(": ")
-        const title = separator < 0 ? issue.type : issue.title.slice(0, separator)
-        const message = separator < 0 ? issue.title : issue.title.slice(separator + 2)
+      meta: colMeta("console-issue-column", "left", true),
+      cell: ({ row: { original: issue } }) => {
+        const { heading, message } = splitIssueTitle(issue.title, issue.type)
         return (
-          <div data-slot="issue-summary">
+          <div data-slot="issue-summary" className="flex min-w-0 flex-col">
             <Link
               to="/issues/$issueId"
               params={{ issueId: issue.id }}
               search={{ projectId }}
               data-slot="issue-title-link"
+              className="block w-fit max-w-full truncate text-foreground"
               onClick={() => {
                 markRead(issue.id)
               }}
               preload="intent"
             >
-              <IssuePreview issue={issue} title={title} projectId={projectId} userId={userId} />
+              <IssuePreview issue={issue} title={heading} projectId={projectId} userId={userId} />
             </Link>
-            <span data-slot="issue-message" data-level={Option.getOrUndefined(issue.level)}>
+            <span
+              data-slot="issue-message"
+              data-level={Option.getOrUndefined(issue.level)}
+              className="relative truncate"
+            >
               {message}
             </span>
-            <div data-slot="issue-meta">
+            <div
+              data-slot="issue-meta"
+              className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground"
+            >
               <ProjectIcon platform={platform} size="sm" />
-              <span>{`${projectSlug.toUpperCase()}-${issue.id.slice(0, 8)}`}</span>
-              <span data-slot="issue-location">
-                {Option.match(issue.location, {
-                  onNone: () => "—",
-                  onSome: (location) => location.filename ?? "—",
-                })}
+              <span className="truncate">{`${projectSlug.toUpperCase()}-${issue.id.slice(0, 8)}`}</span>
+              <span
+                data-slot="issue-location"
+                className="min-w-0 truncate border-l border-border-muted pl-1"
+              >
+                {Option.getOrUndefined(issue.location)?.filename ?? "—"}
               </span>
             </div>
           </div>
         )
       },
     }),
-    helper.accessor("last_seen", {
-      header: t("columns.lastSeen"),
-      size: 102,
-      enableSorting: false,
-      meta: {
-        align: "right",
-        columnClassName: "console-last-seen-column",
-        headerClassName: "console-last-seen-column",
-        cellClassName: "console-last-seen-column",
-      },
-      cell: ({ row }) => <IssueTime seconds={row.original.last_seen} />,
-    }),
-    helper.accessor("first_seen", {
-      header: t("feed.age"),
-      size: 90,
-      enableSorting: false,
-      meta: {
-        align: "right",
-        columnClassName: "console-age-column",
-        headerClassName: "console-age-column",
-        cellClassName: "console-age-column",
-      },
-      cell: ({ row }) => <IssueTime seconds={row.original.first_seen} first />,
-    }),
+    rightCol("last_seen", t("columns.lastSeen"), 102, "console-last-seen-column", (issue) => (
+      <IssueTime seconds={issue.last_seen} />
+    )),
+    rightCol("first_seen", t("feed.age"), 90, "console-age-column", (issue) => (
+      <IssueTime seconds={issue.first_seen} first />
+    )),
     helper.accessor("trend", {
       size: 191,
       enableSorting: false,
-      meta: {
-        align: "right",
-        columnClassName: "console-trend-column",
-        headerClassName: "console-trend-column",
-        cellClassName: "console-trend-column",
-      },
+      meta: colMeta("console-trend-column"),
       header: () => (
-        <div data-slot="issue-trend-heading">
+        <div data-slot="issue-trend-heading" className="flex items-center justify-between">
           <span>{t("columns.trend")}</span>
-          <div>
-            {[
-              { value: "24h" as const, label: t("feed.trend24h") },
-              ...(period === "24h" ? [] : [{ value: "auto" as const, label: period }]),
-            ].map((option) => (
+          <div className="flex gap-2">
+            {(
+              [
+                ["24h", t("feed.trend24h")],
+                ...(period === "24h" ? [] : ([["auto", period]] as const)),
+              ] as const
+            ).map(([value, label]) => (
               <button
-                key={option.value}
+                key={value}
                 type="button"
+                className="cursor-pointer border-0 bg-transparent p-0 font-normal text-muted-foreground aria-pressed:text-foreground"
                 aria-pressed={
-                  option.value === "auto"
-                    ? trendRange !== "24h"
-                    : trendRange === "24h" || period === "24h"
+                  value === "auto" ? trendRange !== "24h" : trendRange === "24h" || period === "24h"
                 }
                 onClick={() => {
-                  onTrendRangeChange(option.value)
+                  onTrendRangeChange(value)
                 }}
               >
-                {option.label}
+                {label}
               </button>
             ))}
           </div>
         </div>
       ),
-      cell: ({ row }) => (
+      cell: ({ row: { original: issue } }) => (
         <Suspense fallback={<div data-slot="issue-trend" className="h-9" />}>
           <IssueTrend
-            trend={Option.getOrElse(row.original.trend, () => [])}
-            events={Option.getOrElse(row.original.period_count, () => row.original.count)}
-            start={Option.getOrUndefined(row.original.trend_start)}
-            interval={Option.getOrUndefined(row.original.trend_interval)}
+            trend={Option.getOrElse(issue.trend, () => [])}
+            events={Option.getOrElse(issue.period_count, () => issue.count)}
+            start={Option.getOrUndefined(issue.trend_start)}
+            interval={Option.getOrUndefined(issue.trend_interval)}
             status={
-              row.original.status === "resolved"
+              issue.status === "resolved"
                 ? t("feed.resolved")
-                : row.original.status === "ignored"
+                : issue.status === "ignored"
                   ? t("feed.archived")
-                  : row.original.first_seen >= periodStart
+                  : issue.first_seen >= periodStart
                     ? t("feed.new")
                     : t("feed.ongoing")
             }
@@ -261,88 +269,44 @@ export function IssuesTable({
         </Suspense>
       ),
     }),
-    helper.accessor("count", {
-      header: t("columns.eventCount"),
-      size: 90,
-      enableSorting: false,
-      meta: {
-        align: "right",
-        columnClassName: "console-number-column",
-        headerClassName: "console-number-column",
-        cellClassName: "console-number-column",
-      },
-      cell: ({ row }) => (
-        <IssueCount
-          value={Option.getOrElse(row.original.period_count, () => row.original.count)}
-          lifetime={row.original.count}
-          period={periodLabel}
-        />
-      ),
-    }),
-    helper.accessor("user_count", {
-      header: t("feed.users"),
-      size: 90,
-      enableSorting: false,
-      meta: {
-        align: "right",
-        columnClassName: "console-users-column",
-        headerClassName: "console-users-column",
-        cellClassName: "console-users-column",
-      },
-      cell: ({ row }) => (
-        <IssueCount
-          value={Option.getOrElse(
-            Option.orElse(row.original.period_user_count, () => row.original.user_count),
-            () => 0,
-          )}
-          lifetime={Option.getOrElse(row.original.user_count, () => 0)}
-          period={periodLabel}
-          users
-        />
-      ),
-    }),
-    helper.accessor("priority", {
-      header: t("feed.priority"),
-      size: 90,
-      enableSorting: false,
-      meta: {
-        align: "right",
-        columnClassName: "console-priority-column",
-        headerClassName: "console-priority-column",
-        cellClassName: "console-priority-column",
-      },
-      cell: ({ row }) => (
-        <PriorityMenu
-          priority={row.original.priority}
-          disabled={fieldsBusy}
-          onChange={(priority) => {
-            onPriorityChange(row.original.id, priority)
-          }}
-        />
-      ),
-    }),
-    helper.accessor("assignee_id", {
-      header: t("feed.assignee"),
-      size: 100,
-      enableSorting: false,
-      meta: {
-        align: "right",
-        columnClassName: "console-assignee-column",
-        headerClassName: "console-assignee-column",
-        cellClassName: "console-assignee-column",
-      },
-      cell: ({ row }) => (
-        <AssigneeMenu
-          assigneeId={row.original.assignee_id}
-          members={members}
-          currentUserId={currentUserId}
-          disabled={fieldsBusy}
-          onAssign={(assigneeId) => {
-            onAssigneeChange(row.original.id, assigneeId)
-          }}
-        />
-      ),
-    }),
+    rightCol("count", t("columns.eventCount"), 90, "console-number-column", (issue) => (
+      <IssueCount
+        value={Option.getOrElse(issue.period_count, () => issue.count)}
+        lifetime={issue.count}
+        period={periodLabel}
+      />
+    )),
+    rightCol("user_count", t("feed.users"), 90, "console-users-column", (issue) => (
+      <IssueCount
+        value={Option.getOrElse(
+          Option.orElse(issue.period_user_count, () => issue.user_count),
+          () => 0,
+        )}
+        lifetime={Option.getOrElse(issue.user_count, () => 0)}
+        period={periodLabel}
+        users
+      />
+    )),
+    rightCol("priority", t("feed.priority"), 90, "console-priority-column", (issue) => (
+      <PriorityMenu
+        priority={issue.priority}
+        disabled={fieldsBusy}
+        onChange={(priority) => {
+          onPriorityChange(issue.id, priority)
+        }}
+      />
+    )),
+    rightCol("assignee_id", t("feed.assignee"), 100, "console-assignee-column", (issue) => (
+      <AssigneeMenu
+        assigneeId={issue.assignee_id}
+        members={members}
+        currentUserId={currentUserId}
+        disabled={fieldsBusy}
+        onAssign={(assigneeId) => {
+          onAssigneeChange(issue.id, assigneeId)
+        }}
+      />
+    )),
   ])
 
   return (
@@ -381,21 +345,13 @@ export function IssuesTable({
           : undefined
       }
       onRowClick={(row, event) => {
-        const target = event.target
-        if (
-          !(target instanceof Element) ||
-          target.closest(
-            "a,button,input,[role=checkbox],[data-slot=issue-trend-plot],[data-slot=issue-time],[data-slot=issue-count],[role=menu]",
-          )
-        )
-          return
+        if (!(event.target instanceof Element) || event.target.closest(CLICK_IGNORE)) return
         if (event.shiftKey || event.ctrlKey || event.metaKey) {
-          toggle(row.id, !selected.includes(row.id), event.shiftKey)
+          toggle(row.id, !selectedSet.has(row.id), event.shiftKey)
           window.getSelection()?.removeAllRanges()
           return
         }
-        const selectionText = window.getSelection()?.toString()
-        if (selectionText !== undefined && selectionText !== "") return
+        if ((window.getSelection()?.toString() ?? "") !== "") return
         markRead(row.id)
         void navigate({
           to: "/issues/$issueId",

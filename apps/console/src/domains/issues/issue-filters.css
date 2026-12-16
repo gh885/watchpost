@@ -4,11 +4,7 @@
   max-height: var(--available-height, 80vh);
   overflow-y: auto;
   gap: 0;
-  padding: var(--space-xs);
-  border: 1px solid var(--color-border);
   border-radius: var(--radius-md);
-  background: var(--color-overlay);
-  box-shadow: var(--shadow-popup);
 
   &[data-issue-filter="environment"] {
     width: 224px;
@@ -43,31 +39,6 @@
   }
 }
 
-[data-slot="issue-filter-heading"] {
-  display: flex;
-  align-items: center;
-  gap: var(--space-sm);
-  height: 28px;
-  padding: 0 var(--space-md);
-  color: var(--color-foreground);
-}
-
-[data-slot="issue-filter-title"] {
-  font-size: var(--font-size-caption);
-  font-weight: var(--font-weight-medium);
-  line-height: 16px;
-}
-
-[data-slot="issue-filter-info"] {
-  display: inline-flex;
-  width: 12px;
-  height: 12px;
-  align-items: center;
-  justify-content: center;
-  color: var(--color-muted-foreground);
-  cursor: default;
-}
-
 [data-slot="issue-filter-reset"] {
   height: 24px;
   margin-left: auto;
@@ -97,11 +68,11 @@
   border-radius: var(--radius-xs);
   background: var(--color-transparent-neutral);
   color: var(--color-on-vibrant-light);
-}
 
-[data-slot="issue-filter-check"][data-checked="true"] {
-  border-color: var(--color-embossed-accent-chonk);
-  background: var(--color-embossed-accent);
+  &[data-checked="true"] {
+    border-color: var(--color-embossed-accent-chonk);
+    background: var(--color-embossed-accent);
+  }
 }
 
 [data-slot="issue-filter-search"] {
@@ -118,51 +89,12 @@
 
   [data-slot="input-group-control"] {
     height: 28px;
-    font-size: var(--font-size-md);
     line-height: 1.2;
+
+    &::placeholder {
+      color: var(--color-muted-foreground);
+    }
   }
-
-  [data-slot="input-group-control"]::placeholder {
-    color: var(--color-muted-foreground);
-  }
-}
-
-[data-slot="issue-filter-count"] {
-  flex: none;
-  padding: 1px var(--space-xs);
-  border-radius: var(--radius-sm);
-  background: var(--color-neutral-muted);
-  color: var(--color-muted-foreground);
-  font-size: var(--font-size-micro);
-  line-height: 16px;
-}
-
-[data-slot="issue-filter-empty"] {
-  padding: var(--space-xl) var(--space-md);
-  color: var(--color-muted-foreground);
-  font-size: var(--font-size-caption);
-}
-
-[data-slot="issue-sort-option"] {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-2xs);
-  font-weight: var(--font-weight-regular);
-
-  > span:first-child {
-    line-height: 16px;
-  }
-
-  > span:last-child {
-    color: var(--color-muted-foreground);
-    font-size: var(--font-size-caption);
-    line-height: 16.8px;
-  }
-}
-
-[data-slot="issue-range-options"] {
-  display: flex;
-  flex-direction: column;
 }
 
 [data-slot="issue-range-option"] {
@@ -193,23 +125,25 @@
     margin-left: auto;
     color: var(--color-muted-foreground);
   }
-}
 
-[data-slot="issue-range-option"] [data-slot="issue-filter-check"] {
-  border: 0;
-  background: transparent;
+  [data-slot="issue-filter-check"] {
+    border: 0;
+    background: transparent;
+  }
 }
 
 [data-slot="issue-absolute-range"] {
-  display: flex;
-  flex-direction: column;
-  gap: var(--space-md);
-  padding: 0 var(--space-xs) var(--space-xs);
-
   [data-slot="calendar"] {
     --cell-size: 36px;
     width: 100%;
     padding: 0;
+
+    [data-slot="button"] {
+      width: 100%;
+      height: 34px;
+      border-radius: 0;
+      font-size: var(--font-size-body);
+    }
   }
 
   .rdp-dropdowns {
@@ -234,70 +168,28 @@
   .rdp-day {
     padding: 1px;
   }
-
-  [data-slot="calendar"] [data-slot="button"] {
-    width: 100%;
-    height: 34px;
-    border-radius: 0;
-    font-size: var(--font-size-body);
-  }
-}
-
-[data-slot="issue-date-times"] {
-  display: grid;
-  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
-  align-items: center;
-  gap: var(--space-md);
 }
 
 [data-slot="issue-time-input"] {
-  width: 100%;
-  height: 28px;
-  padding: 0 var(--space-md);
-  border: 1px solid var(--color-border);
-  border-radius: var(--radius-sm);
-  background: var(--color-debossed-neutral);
-  color: var(--color-foreground);
-  font-size: var(--font-size-body);
-  text-align: center;
-  box-shadow: var(--shadow-debossed);
-
   &::-webkit-calendar-picker-indicator {
     display: none;
   }
 
   &:focus-visible {
-    border-color: var(--color-ring);
     box-shadow:
       var(--shadow-debossed),
       0 0 0 2px var(--color-ring);
-    outline: none;
   }
 }
 
-[data-slot="issue-date-utc"] {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--space-sm);
-  color: var(--color-foreground);
-  font-size: var(--font-size-body);
-  line-height: 16px;
-  white-space: nowrap;
+[data-slot="issue-filter-count"] {
+  font-size: var(--font-size-micro);
 }
 
-[data-slot="issue-date-footer"] {
-  display: flex;
-  align-items: center;
-  justify-content: flex-end;
-  gap: var(--space-md);
-}
+[data-slot="issue-date-times"] {
+  grid-template-columns: minmax(0, 1fr) minmax(0, 1fr) auto;
 
-@media (width < 640px) {
-  [data-slot="issue-date-times"] {
+  @media (width < 640px) {
     grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
-  }
-
-  [data-slot="issue-date-utc"] {
-    grid-column: span 2;
   }
 }

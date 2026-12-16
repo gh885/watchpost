@@ -1,27 +1,28 @@
-import {
-  queryOptions,
-  useInfiniteQuery,
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query"
-import {
-  type Cursor,
-  IssueIdSchema,
-  ProjectIdSchema,
-  type ReleaseStatus,
-} from "@watchpost/contract"
-import { Option, Schema } from "effect"
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query"
+import type { Cursor, ProjectId, ReleaseStatus } from "@watchpost/contract"
+import { type Effect, Option } from "effect"
 
-import { type IssueStatus, callApi } from "#/shared/api/client.ts"
-
-const decodeProjectId = Schema.decodeUnknownSync(ProjectIdSchema)
-const decodeIssueId = Schema.decodeUnknownSync(IssueIdSchema)
+import { type ApiClient, type IssueStatus, callApi } from "#/shared/api/client.ts"
+import { decodeIssueId, decodeProjectId } from "#/shared/api/ids.ts"
+import { useInvalidatingMutation } from "#/shared/query/mutations.ts"
 
 const PAGE_SIZE = 25
 
-export function useReleases(projectId: string | undefined, query: string | undefined) {
-  return useInfiniteQuery({
+const useReleaseQuery = <A, E>(
+  queryKey: readonly unknown[],
+  projectId: string | undefined,
+  target: string | undefined,
+  operation: (api: ApiClient, projectId: ProjectId, target: string) => Effect.Effect<A, E>,
+) =>
+  useQuery({
+    queryKey,
+    enabled: projectId !== undefined && target !== undefined,
+    queryFn: ({ signal }) =>
+      callApi((api) => operation(api, decodeProjectId(projectId ?? ""), target ?? ""), signal),
+  })
+
+export const useReleases = (projectId: string | undefined, query: string | undefined) =>
+  useInfiniteQuery({
     queryKey: ["releases", projectId ?? "", query ?? ""],
     enabled: projectId !== undefined,
     initialPageParam: undefined as Cursor | undefined,
@@ -31,7 +32,7 @@ export function useReleases(projectId: string | undefined, query: string | undef
           api.releases.listReleases({
             params: { projectId: decodeProjectId(projectId ?? "") },
             query: {
-              ...(query === undefined || query === "" ? {} : { query }),
+              ...(query !== undefined && query !== "" ? { query } : {}),
               ...(pageParam === undefined ? {} : { cursor: pageParam }),
               limit: PAGE_SIZE,
             },
@@ -40,135 +41,93 @@ export function useReleases(projectId: string | undefined, query: string | undef
       ),
     getNextPageParam: (page) => Option.getOrUndefined(page.nextCursor),
   })
-}
 
-export function useRelease(projectId: string | undefined, version: string | undefined) {
-  return useQuery(
-    queryOptions({
-      queryKey: ["release", projectId ?? "", version ?? ""],
-      enabled: projectId !== undefined && version !== undefined,
-      queryFn: ({ signal }) =>
-        callApi(
-          (api) =>
-            api.releases.getRelease({
-              params: { projectId: decodeProjectId(projectId ?? ""), version: version ?? "" },
-            }),
-          signal,
-        ),
-    }),
+export const useRelease = (projectId: string | undefined, version: string | undefined) =>
+  useReleaseQuery(
+    ["release", projectId ?? "", version ?? ""],
+    projectId,
+    version,
+    (api, resolvedProjectId, resolvedVersion) =>
+      api.releases.getRelease({
+        params: { projectId: resolvedProjectId, version: resolvedVersion },
+      }),
   )
-}
 
-export function useReleaseIssues(
+export const useReleaseCommits = (projectId: string | undefined, version: string | undefined) =>
+  useReleaseQuery(
+    ["release-commits", projectId ?? "", version ?? ""],
+    projectId,
+    version,
+    (api, resolvedProjectId, resolvedVersion) =>
+      api.releases.listReleaseCommits({
+        params: { projectId: resolvedProjectId, version: resolvedVersion },
+      }),
+  )
+
+export const useReleaseFiles = (projectId: string | undefined, version: string | undefined) =>
+  useReleaseQuery(
+    ["release-files", projectId ?? "", version ?? ""],
+    projectId,
+    version,
+    (api, resolvedProjectId, resolvedVersion) =>
+      api.releases.listReleaseFiles({
+        params: { projectId: resolvedProjectId, version: resolvedVersion },
+      }),
+  )
+
+export const useReleaseDeploys = (projectId: string | undefined, version: string | undefined) =>
+  useReleaseQuery(
+    ["release-deploys", projectId ?? "", version ?? ""],
+    projectId,
+    version,
+    (api, resolvedProjectId, resolvedVersion) =>
+      api.releases.listReleaseDeploys({
+        params: { projectId: resolvedProjectId, version: resolvedVersion },
+      }),
+  )
+
+export const useReleaseIssues = (
   projectId: string | undefined,
   version: string | undefined,
   status: IssueStatus | undefined,
-) {
-  return useQuery(
-    queryOptions({
-      queryKey: ["release-issues", projectId ?? "", version ?? "", status ?? "all"],
-      enabled: projectId !== undefined && version !== undefined,
-      queryFn: ({ signal }) =>
-        callApi(
-          (api) =>
-            api.issues.listIssues({
-              params: { projectId: decodeProjectId(projectId ?? "") },
-              query: {
-                release: version ?? "",
-                ...(status === undefined ? {} : { status }),
-                limit: PAGE_SIZE,
-              },
-            }),
-          signal,
-        ),
-    }),
+) =>
+  useReleaseQuery(
+    ["release-issues", projectId ?? "", version ?? "", status ?? "all"],
+    projectId,
+    version,
+    (api, resolvedProjectId, resolvedVersion) =>
+      api.issues.listIssues({
+        params: { projectId: resolvedProjectId },
+        query: {
+          release: resolvedVersion,
+          ...(status === undefined ? {} : { status }),
+          limit: PAGE_SIZE,
+        },
+      }),
   )
-}
 
-export function useUpdateReleaseStatus(projectId: string | undefined, version: string) {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (status: ReleaseStatus) =>
+export const useUpdateReleaseStatus = (projectId: string | undefined, version: string) =>
+  useInvalidatingMutation(
+    (status: ReleaseStatus) =>
       callApi((api) =>
         api.releases.updateRelease({
           params: { projectId: decodeProjectId(projectId ?? ""), version },
           payload: { status },
         }),
       ),
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ["release", projectId ?? "", version] })
-      await queryClient.invalidateQueries({ queryKey: ["releases", projectId ?? ""] })
-    },
-  })
-}
-
-export function useReleaseCommits(projectId: string | undefined, version: string | undefined) {
-  return useQuery(
-    queryOptions({
-      queryKey: ["release-commits", projectId ?? "", version ?? ""],
-      enabled: projectId !== undefined && version !== undefined,
-      queryFn: ({ signal }) =>
-        callApi(
-          (api) =>
-            api.releases.listReleaseCommits({
-              params: { projectId: decodeProjectId(projectId ?? ""), version: version ?? "" },
-            }),
-          signal,
-        ),
-    }),
+    () => [
+      ["release", projectId ?? "", version],
+      ["releases", projectId ?? ""],
+    ],
   )
-}
 
-export function useReleaseFiles(projectId: string | undefined, version: string | undefined) {
-  return useQuery(
-    queryOptions({
-      queryKey: ["release-files", projectId ?? "", version ?? ""],
-      enabled: projectId !== undefined && version !== undefined,
-      queryFn: ({ signal }) =>
-        callApi(
-          (api) =>
-            api.releases.listReleaseFiles({
-              params: { projectId: decodeProjectId(projectId ?? ""), version: version ?? "" },
-            }),
-          signal,
-        ),
-    }),
+export const useIssueReleases = (projectId: string | undefined, issueId: string | undefined) =>
+  useReleaseQuery(
+    ["issue-releases", projectId ?? "", issueId ?? ""],
+    projectId,
+    issueId,
+    (api, resolvedProjectId, resolvedIssueId) =>
+      api.releases.listIssueReleases({
+        params: { projectId: resolvedProjectId, issueId: decodeIssueId(resolvedIssueId) },
+      }),
   )
-}
-
-export function useReleaseDeploys(projectId: string | undefined, version: string | undefined) {
-  return useQuery(
-    queryOptions({
-      queryKey: ["release-deploys", projectId ?? "", version ?? ""],
-      enabled: projectId !== undefined && version !== undefined,
-      queryFn: ({ signal }) =>
-        callApi(
-          (api) =>
-            api.releases.listReleaseDeploys({
-              params: { projectId: decodeProjectId(projectId ?? ""), version: version ?? "" },
-            }),
-          signal,
-        ),
-    }),
-  )
-}
-
-export function useIssueReleases(projectId: string | undefined, issueId: string | undefined) {
-  return useQuery(
-    queryOptions({
-      queryKey: ["issue-releases", projectId ?? "", issueId ?? ""],
-      enabled: projectId !== undefined && issueId !== undefined,
-      queryFn: ({ signal }) =>
-        callApi(
-          (api) =>
-            api.releases.listIssueReleases({
-              params: {
-                projectId: decodeProjectId(projectId ?? ""),
-                issueId: decodeIssueId(issueId ?? ""),
-              },
-            }),
-          signal,
-        ),
-    }),
-  )
-}

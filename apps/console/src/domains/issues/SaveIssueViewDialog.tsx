@@ -32,8 +32,9 @@ export function SaveIssueViewDialog({
   readonly onClose: () => void
 }) {
   const { t } = useTranslation("issues")
-  const create = useCreateSavedView(Option.fromUndefinedOr(userId), projectId)
-  const update = useUpdateSavedView(Option.fromUndefinedOr(userId), projectId)
+  const userOption = Option.fromUndefinedOr(userId)
+  const create = useCreateSavedView(userOption, projectId)
+  const update = useUpdateSavedView(userOption, projectId)
   const form = useAppForm({
     defaultValues: { name: existing?.name ?? "" },
     onSubmit: async ({ value }) => {
@@ -77,8 +78,8 @@ export function SaveIssueViewDialog({
         <form
           noValidate
           className="flex flex-col gap-4"
-          onSubmit={(event) => {
-            event.preventDefault()
+          onSubmit={(e) => {
+            e.preventDefault()
             void form.handleSubmit()
           }}
         >
@@ -93,11 +94,11 @@ export function SaveIssueViewDialog({
           >
             {(field) => <field.TextField label={t("views.name")} maxLength={120} />}
           </form.AppField>
-          {create.isError || update.isError ? (
+          {(create.isError || update.isError) && (
             <Alert variant="destructive">
               <AlertDescription>{t("views.saveError")}</AlertDescription>
             </Alert>
-          ) : null}
+          )}
           <DialogFooter>
             <Button variant="outline" onClick={onClose}>
               {t("views.cancel")}

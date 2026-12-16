@@ -21,35 +21,28 @@ import {
 import { IssueFilterHeading } from "./IssueFilterHeading.tsx"
 import type { IssuesSearch, IssuesSearchPatch } from "./search.ts"
 
-function pad(value: number): string {
-  return `${value}`.padStart(2, "0")
-}
-
-function toTimeValue(seconds: number, utc: boolean): string {
+const pad = (value: number) => `${value}`.padStart(2, "0")
+const toDateParts = (seconds: number, utc: boolean) => {
   const date = new Date(seconds * 1000)
-  return `${pad(utc ? date.getUTCHours() : date.getHours())}:${pad(utc ? date.getUTCMinutes() : date.getMinutes())}`
+  return {
+    date: utc
+      ? new Date(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate())
+      : new Date(date.getFullYear(), date.getMonth(), date.getDate()),
+    time: `${pad(utc ? date.getUTCHours() : date.getHours())}:${pad(utc ? date.getUTCMinutes() : date.getMinutes())}`,
+  }
 }
-
-function toDateValue(seconds: number, utc: boolean): Date {
-  const date = new Date(seconds * 1000)
-  return utc
-    ? new Date(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate())
-    : new Date(date.getFullYear(), date.getMonth(), date.getDate())
-}
-
-function toSeconds(date: Date, time: string, utc: boolean): number {
-  const [hours, minutes] = time.split(":").map((part) => Number(part))
-  const safeHours = Number.isFinite(hours) ? hours : 0
-  const safeMinutes = Number.isFinite(minutes) ? minutes : 0
-  return utc
-    ? Date.UTC(date.getFullYear(), date.getMonth(), date.getDate(), safeHours, safeMinutes) / 1000
-    : new Date(
-        date.getFullYear(),
-        date.getMonth(),
-        date.getDate(),
-        safeHours,
-        safeMinutes,
-      ).getTime() / 1000
+const toSeconds = (date: Date, time: string, utc: boolean) => {
+  const [hours = 0, minutes = 0] = time
+    .split(":")
+    .map((part) => (Number.isFinite(Number(part)) ? Number(part) : 0))
+  const year = date.getFullYear()
+  const month = date.getMonth()
+  const day = date.getDate()
+  return (
+    (utc
+      ? Date.UTC(year, month, day, hours, minutes)
+      : new Date(year, month, day, hours, minutes).getTime()) / 1000
+  )
 }
 
 type DateRangePanel =
@@ -66,54 +59,48 @@ export function IssueDateRange({
 }) {
   const { t, i18n } = useTranslation("issues")
   const [panel, setPanel] = useState<DateRangePanel>({ kind: "closed" })
-  const open = panel.kind !== "closed"
   const absolute = panel.kind === "absolute"
   const query = panel.kind === "relative" ? panel.query : ""
   const options = [
-    { value: "1h", label: t("range.lastHour") },
-    { value: "24h", label: t("range.last24Hours") },
-    { value: "7d", label: t("range.last7Days") },
-    { value: "14d", label: t("range.last14Days") },
-    { value: "30d", label: t("range.last30Days") },
-  ]
+    ["1h", t("range.lastHour")],
+    ["24h", t("range.last24Hours")],
+    ["7d", t("range.last7Days")],
+    ["14d", t("range.last14Days")],
+    ["30d", t("range.last30Days")],
+  ] as const
   const relative = query.trim().toLowerCase()
-  const relativeMatch = /^([1-9]\d{0,2})([hdw])$/.exec(relative)
+  const match = /^([1-9]\d{0,2})([hdw])$/.exec(relative)
   const relativeOption =
-    relativeMatch === null
-      ? undefined
-      : {
-          value: relative,
-          label:
-            relativeMatch[2] === "h"
-              ? t("range.lastHours", { count: Number(relativeMatch[1]) })
-              : relativeMatch[2] === "d"
-                ? t("range.lastDays", { count: Number(relativeMatch[1]) })
-                : t("range.lastWeeks", { count: Number(relativeMatch[1]) }),
-        }
+    match &&
+    ([
+      relative,
+      match[2] === "h"
+        ? t("range.lastHours", { count: Number(match[1]) })
+        : match[2] === "d"
+          ? t("range.lastDays", { count: Number(match[1]) })
+          : t("range.lastWeeks", { count: Number(match[1]) }),
+    ] as const)
   const selectedRange = search.range ?? "7d"
-  const dateFormatter = dateFormat(i18n.language, {
-    month: "short",
-    day: "numeric",
-    timeZone: "UTC",
-  })
+  const fmt = dateFormat(i18n.language, { month: "short", day: "numeric", timeZone: "UTC" })
   const label =
     search.range === "custom" && search.start !== undefined && search.end !== undefined
-      ? `${dateFormatter.format(new Date(search.start * 1000))} – ${dateFormatter.format(new Date(search.end * 1000))}`
+      ? `${fmt.format(new Date(search.start * 1000))} – ${fmt.format(new Date(search.end * 1000))}`
       : selectedRange.toUpperCase()
   const visible = [
-    ...(relativeOption === undefined ? [] : [relativeOption]),
+    ...(relativeOption ? [relativeOption] : []),
     ...options.filter(
-      (option) =>
-        query === "" || option.label.toLowerCase().includes(relative) || option.value === relative,
+      ([value, text]) =>
+        query === "" || text.toLowerCase().includes(relative) || value === relative,
     ),
   ]
-  function apply(range: string) {
+  const apply = (range: string) => {
     onChange({ range, start: undefined, end: undefined })
     setPanel({ kind: "closed" })
   }
+
   return (
     <Popover
-      open={open}
+      open={panel.kind !== "closed"}
       onOpenChange={(next) => {
         setPanel(next ? { kind: "relative", query: "" } : { kind: "closed" })
       }}
@@ -139,17 +126,16 @@ export function IssueDateRange({
               "[data-slot='issue-range-option']",
             ),
           ]
-          const activeElement = document.activeElement
-          const current =
-            activeElement instanceof HTMLButtonElement ? choices.indexOf(activeElement) : -1
+          const cur =
+            document.activeElement instanceof HTMLButtonElement
+              ? choices.indexOf(document.activeElement)
+              : -1
           const next =
             event.key === "Home"
               ? 0
               : event.key === "End"
                 ? choices.length - 1
-                : event.key === "ArrowDown"
-                  ? (current + 1) % choices.length
-                  : (current - 1 + choices.length) % choices.length
+                : (cur + (event.key === "ArrowDown" ? 1 : -1) + choices.length) % choices.length
           event.preventDefault()
           choices[next]?.focus()
         }}
@@ -178,36 +164,41 @@ export function IssueDateRange({
                   aria-label={t("range.relative")}
                   placeholder={t("range.relativePlaceholder")}
                   value={query}
-                  onChange={(event) => {
-                    setPanel({ kind: "relative", query: event.target.value })
+                  onChange={(e) => {
+                    setPanel({ kind: "relative", query: e.target.value })
                   }}
-                  onKeyDown={(event) => {
-                    if (event.key === "Enter" && relativeOption !== undefined) {
-                      event.preventDefault()
-                      apply(relativeOption.value)
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter" && relativeOption) {
+                      e.preventDefault()
+                      apply(relativeOption[0])
                     }
                   }}
                 />
               </InputGroup>
             </div>
-            <div role="listbox" aria-label={t("filters.timeRange")} data-slot="issue-range-options">
-              {visible.map((option) => {
-                const checked = selectedRange === option.value
+            <div
+              role="listbox"
+              aria-label={t("filters.timeRange")}
+              data-slot="issue-range-options"
+              className="flex flex-col"
+            >
+              {visible.map(([value, text]) => {
+                const checked = selectedRange === value
                 return (
                   <Button
                     data-slot="issue-range-option"
                     variant="ghost"
-                    key={option.value}
+                    key={value}
                     role="option"
                     aria-selected={checked}
                     onClick={() => {
-                      apply(option.value)
+                      apply(value)
                     }}
                   >
                     <span data-slot="issue-filter-check" data-checked={checked} aria-hidden="true">
-                      {checked ? <IconCheckmark size="xs" /> : null}
+                      {checked && <IconCheckmark size="xs" />}
                     </span>
-                    {option.label}
+                    {text}
                   </Button>
                 )
               })}
@@ -244,20 +235,17 @@ function AbsoluteRange({
 }) {
   const { t, i18n } = useTranslation("issues")
   const [utc, setUtc] = useState(false)
-  const [fallbackEnd] = useState(() => Math.floor(Date.now() / 1000))
-  const [startDate, setStartDate] = useState(() =>
-    toDateValue(start ?? fallbackEnd - 7 * 86400, utc),
-  )
-  const [endDate, setEndDate] = useState(() => toDateValue(end ?? fallbackEnd, utc))
-  const [startTime, setStartTime] = useState(() =>
-    toTimeValue(start ?? fallbackEnd - 7 * 86400, utc),
-  )
-  const [endTime, setEndTime] = useState(() => toTimeValue(end ?? fallbackEnd, utc))
-  const startEpoch = toSeconds(startDate, startTime, utc)
-  const endEpoch = toSeconds(endDate, endTime, utc)
+  const [range, setRange] = useState(() => {
+    const now = Math.floor(Date.now() / 1000)
+    const s = toDateParts(start ?? now - 7 * 86400, false)
+    const e = toDateParts(end ?? now, false)
+    return { startDate: s.date, endDate: e.date, startTime: s.time, endTime: e.time }
+  })
+  const startEpoch = toSeconds(range.startDate, range.startTime, utc)
+  const endEpoch = toSeconds(range.endDate, range.endTime, utc)
   const valid = Number.isFinite(startEpoch) && Number.isFinite(endEpoch) && endEpoch > startEpoch
   return (
-    <div data-slot="issue-absolute-range">
+    <div data-slot="issue-absolute-range" className="flex flex-col gap-2 px-1 pb-1">
       <Calendar
         mode="range"
         numberOfMonths={1}
@@ -267,47 +255,45 @@ function AbsoluteRange({
         formatters={{
           formatMonthDropdown: (date) => date.toLocaleString(i18n.language, { month: "long" }),
         }}
-        defaultMonth={startDate}
-        selected={{ from: startDate, to: endDate }}
-        onSelect={(range) => {
-          if (range?.from) setStartDate(range.from)
-          if (range?.to) setEndDate(range.to)
+        defaultMonth={range.startDate}
+        selected={{ from: range.startDate, to: range.endDate }}
+        onSelect={(next) => {
+          setRange((prev) => ({
+            ...prev,
+            startDate: next?.from ?? prev.startDate,
+            endDate: next?.to ?? prev.endDate,
+          }))
         }}
       />
-      <div data-slot="issue-date-times">
-        <label data-slot="issue-time-field">
-          <span className="sr-only">{t("range.start")}</span>
-          <input
-            type="time"
-            data-slot="issue-time-input"
-            value={startTime}
-            onChange={(event) => {
-              setStartTime(event.target.value)
-            }}
-          />
-        </label>
-        <label data-slot="issue-time-field">
-          <span className="sr-only">{t("range.end")}</span>
-          <input
-            type="time"
-            data-slot="issue-time-input"
-            value={endTime}
-            onChange={(event) => {
-              setEndTime(event.target.value)
-            }}
-          />
-        </label>
-        <label data-slot="issue-date-utc">
-          <Checkbox
-            checked={utc}
-            onCheckedChange={(checked) => {
-              setUtc(checked)
-            }}
-          />
+      <div data-slot="issue-date-times" className="grid items-center gap-2">
+        {(
+          [
+            { label: t("range.start"), field: "startTime", value: range.startTime },
+            { label: t("range.end"), field: "endTime", value: range.endTime },
+          ] as const
+        ).map(({ label: fieldLabel, field, value }) => (
+          <label key={field} data-slot="issue-time-field">
+            <span className="sr-only">{fieldLabel}</span>
+            <input
+              type="time"
+              data-slot="issue-time-input"
+              className="h-7 w-full rounded-sm border bg-debossed-neutral px-2 text-center text-sm text-foreground shadow-debossed focus-visible:border-ring focus-visible:outline-none"
+              value={value}
+              onChange={(event) => {
+                setRange((prev) => ({ ...prev, [field]: event.target.value }))
+              }}
+            />
+          </label>
+        ))}
+        <label
+          data-slot="issue-date-utc"
+          className="inline-flex items-center gap-1.5 leading-4 whitespace-nowrap text-foreground max-sm:col-span-2"
+        >
+          <Checkbox checked={utc} onCheckedChange={setUtc} />
           <span>{t("range.utc")}</span>
         </label>
       </div>
-      <div data-slot="issue-date-footer">
+      <div data-slot="issue-date-footer" className="flex items-center justify-end gap-2">
         <Button variant="ghost" size="sm" onClick={onBack}>
           <IconChevron aria-hidden="true" direction="left" size="xs" />
           {t("range.back")}

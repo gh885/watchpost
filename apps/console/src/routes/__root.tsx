@@ -3,9 +3,9 @@ import {
   createRootRouteWithContext,
   HeadContent,
   Link,
-  Scripts,
   Outlet,
   retainSearchParams,
+  Scripts,
   useMatches,
 } from "@tanstack/react-router"
 import type { i18n as I18nInstance } from "i18next"
@@ -27,7 +27,6 @@ export const Route = createRootRouteWithContext<{
   component: RootLayout,
   head: ({ match }) => {
     const { t } = match.context.i18n
-
     return {
       meta: [
         { charSet: "utf-8" },
@@ -39,8 +38,8 @@ export const Route = createRootRouteWithContext<{
     }
   },
   shellComponent: RootDocument,
-  notFoundComponent: NotFound,
-  errorComponent: ErrorBoundary,
+  notFoundComponent: () => <RouteFallback kind="notFound" />,
+  errorComponent: () => <RouteFallback kind="error" />,
 })
 
 function RootLayout() {
@@ -59,31 +58,20 @@ function RootLayout() {
   )
 }
 
-function NotFound() {
+function RouteFallback({ kind }: { readonly kind: "notFound" | "error" }) {
   const { t } = useTranslation("app")
+  const [code, title, description, back] =
+    kind === "notFound"
+      ? [t("notFound.code"), t("notFound.title"), t("notFound.description"), t("notFound.back")]
+      : [t("error.code"), t("error.title"), t("error.description"), t("error.back")]
 
   return (
     <div className="flex flex-1 flex-col items-start gap-3 p-6">
-      <p className="text-xs text-muted-foreground">{t("notFound.code")}</p>
-      <h2 className="text-lg">{t("notFound.title")}</h2>
-      <p className="text-sm text-muted-foreground">{t("notFound.description")}</p>
+      <p className="text-xs text-muted-foreground">{code}</p>
+      <h2 className="text-lg">{title}</h2>
+      <p className="text-sm text-muted-foreground">{description}</p>
       <Link to="/issues" search={{}} className={buttonVariants({ size: "sm" })}>
-        {t("notFound.back")}
-      </Link>
-    </div>
-  )
-}
-
-function ErrorBoundary() {
-  const { t } = useTranslation("app")
-
-  return (
-    <div className="flex flex-1 flex-col items-start gap-3 p-6">
-      <p className="text-xs text-muted-foreground">{t("error.code")}</p>
-      <h2 className="text-lg">{t("error.title")}</h2>
-      <p className="text-sm text-muted-foreground">{t("error.description")}</p>
-      <Link to="/issues" search={{}} className={buttonVariants({ size: "sm" })}>
-        {t("error.back")}
+        {back}
       </Link>
     </div>
   )

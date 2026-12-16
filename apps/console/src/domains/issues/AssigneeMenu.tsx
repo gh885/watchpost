@@ -38,9 +38,10 @@ export function AssigneeMenu({
 }) {
   const { t } = useTranslation("issues")
   const [open, setOpen] = useState(false)
-  const currentAssigneeId = Option.getOrUndefined(assigneeId)
-  const assignee = members.find((member) => member.id === currentAssigneeId)
+  const currentId = Option.getOrUndefined(assigneeId)
+  const assignee = members.find((member) => member.id === currentId)
   const initials = assignee?.name.slice(0, 1).toUpperCase()
+  const label = assignee?.name ?? t("feed.unassigned")
 
   return (
     <Combobox
@@ -51,9 +52,7 @@ export function AssigneeMenu({
       value={assignee ?? null}
       onValueChange={(member) => {
         onAssign(
-          member === null || member.id === currentAssigneeId
-            ? Option.none()
-            : Option.some(member.id),
+          member === null || member.id === currentId ? Option.none() : Option.some(member.id),
         )
         setOpen(false)
       }}
@@ -68,7 +67,7 @@ export function AssigneeMenu({
         <TooltipTrigger
           data-slot="issue-assignee"
           data-size={size}
-          data-assigned={assignee === undefined ? undefined : true}
+          data-assigned={assignee ? true : undefined}
           render={
             <ComboboxTrigger
               disabled={disabled}
@@ -79,17 +78,23 @@ export function AssigneeMenu({
           <Avatar data-unassigned={initials === undefined || undefined}>
             <AvatarFallback>{initials}</AvatarFallback>
           </Avatar>
-          {size === "sm" ? null : (
-            <span data-slot="issue-assignee-name">{assignee?.name ?? t("feed.unassigned")}</span>
+          {size !== "sm" && (
+            <span data-slot="issue-assignee-name" className="text-xs">
+              {label}
+            </span>
           )}
         </TooltipTrigger>
-        <TooltipContent>{assignee?.name ?? t("feed.unassigned")}</TooltipContent>
+        <TooltipContent>{label}</TooltipContent>
       </Tooltip>
       <ComboboxContent align="end" data-issue-menu="assignee" sideOffset={4}>
-        <div data-slot="issue-assignee-header">
-          <strong>{t("feed.assignee")}</strong>
+        <div
+          data-slot="issue-assignee-header"
+          className="flex items-center justify-between px-3 py-2"
+        >
+          <strong className="font-medium">{t("feed.assignee")}</strong>
           <button
             type="button"
+            className="cursor-pointer border-0 bg-transparent p-0 text-accent-foreground disabled:cursor-default disabled:text-disabled"
             disabled={Option.isNone(assigneeId) || disabled}
             onClick={() => {
               onAssign(Option.none())

@@ -33,6 +33,7 @@ export function IssueSort({
     { value: "events", label: t("columns.eventCount"), description: t("sort.eventsDescription") },
     { value: "users", label: t("feed.users"), description: t("sort.usersDescription") },
   ] as const
+  const active = value ?? "recommended"
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -41,12 +42,12 @@ export function IssueSort({
         render={<Button variant="outline" size="lg" />}
       >
         <IconSort aria-hidden="true" className="size-3.5" />
-        <span>{options.find((option) => option.value === (value ?? "recommended"))?.label}</span>
+        <span>{options.find((option) => option.value === active)?.label}</span>
         <IconChevron aria-hidden="true" direction="down" className="size-2.5" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" sideOffset={6} data-issue-filter="sort">
         <DropdownMenuRadioGroup
-          value={value ?? "recommended"}
+          value={active}
           onValueChange={(next) => {
             const option = options.find((item) => item.value === next)
             if (option) onChange(option.value === "recommended" ? undefined : option.value)
@@ -54,9 +55,9 @@ export function IssueSort({
         >
           {options.map((option) => (
             <DropdownMenuRadioItem key={option.value} value={option.value} closeOnClick>
-              <span data-slot="issue-sort-option">
-                <span>{option.label}</span>
-                <span>{option.description}</span>
+              <span data-slot="issue-sort-option" className="flex flex-col gap-0.5 font-normal">
+                <span className="leading-4">{option.label}</span>
+                <span className="text-xs text-muted-foreground">{option.description}</span>
               </span>
             </DropdownMenuRadioItem>
           ))}

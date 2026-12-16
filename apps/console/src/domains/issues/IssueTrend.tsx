@@ -4,10 +4,7 @@ import { Bar, BarChart, ReferenceLine, XAxis, YAxis } from "recharts"
 import { dateFormat, numberFormat } from "#/shared/lib/intl.ts"
 import { ChartContainer, ChartTooltip } from "@/components/ui/chart.tsx"
 
-type TrendPoint = {
-  readonly index: number
-  readonly value: number
-}
+type TrendPoint = { readonly index: number; readonly value: number }
 
 function TrendTooltip({
   active,
@@ -24,12 +21,15 @@ function TrendTooltip({
   if (active !== true || point === undefined) return null
   const date = dateForIndex(point.index)
   return (
-    <div data-slot="issue-trend-tooltip">
-      <div>
+    <div
+      data-slot="issue-trend-tooltip"
+      className="flex flex-col gap-2 rounded-lg border bg-overlay px-3 py-2 text-xs whitespace-nowrap text-foreground shadow-popup"
+    >
+      <div className="flex justify-between gap-8">
         <span>{countLabel}</span>
         <strong>{point.value}</strong>
       </div>
-      {date === undefined ? null : <span>{date}</span>}
+      {date !== undefined && <span>{date}</span>}
     </div>
   )
 }
@@ -49,11 +49,7 @@ export function IssueTrend({
 }) {
   const { t, i18n } = useTranslation("issues")
   const peak = Math.max(0, ...trend)
-  const points = trend.map((value, index) => ({ index, value }))
-  const chartConfig = {
-    value: { label: t("columns.eventCount"), color: "var(--color-chart-1)" },
-  }
-  const dateFormatter = dateFormat(i18n.language, {
+  const dateFmt = dateFormat(i18n.language, {
     month: "short",
     day: "numeric",
     year: "numeric",
@@ -63,45 +59,59 @@ export function IssueTrend({
     timeZone: "UTC",
     timeZoneName: "short",
   })
-  const numberFormatter = numberFormat(i18n.language, { notation: "compact" })
-  const dateForIndex = (index: number) => {
-    if (start === undefined || interval === undefined) return undefined
-    return dateFormatter.format(new Date((start + index * interval) * 1000))
-  }
+  const numFmt = numberFormat(i18n.language, { notation: "compact" })
 
   return (
-    <div data-slot="issue-trend">
-      <div data-slot="issue-trend-plot" aria-label={t("feed.trendLabel", { count: events })}>
+    <div data-slot="issue-trend" className="flex flex-col text-xs text-muted-foreground">
+      <div
+        data-slot="issue-trend-plot"
+        className="relative z-1 block h-9 w-full"
+        aria-label={t("feed.trendLabel", { count: events })}
+      >
         <ChartContainer
-          config={chartConfig}
+          config={{ value: { label: t("columns.eventCount"), color: "var(--color-chart-1)" } }}
           initialDimension={{ width: 159, height: 36 }}
           className="aspect-auto h-9 w-full"
         >
           <BarChart
             accessibilityLayer
-            data={points}
+            data={trend.map((value, index) => ({ index, value }))}
             margin={{ top: 0, right: peak > 0 ? 30 : 0, bottom: 0, left: 0 }}
           >
             <XAxis dataKey="index" hide />
             <YAxis hide domain={[0, peak > 0 ? peak * 1.6 : 1]} />
-            {peak > 0 ? (
+            {peak > 0 && (
               <ReferenceLine
                 y={peak}
                 stroke="var(--color-border)"
                 strokeOpacity={0.6}
                 strokeDasharray="4 3"
               />
-            ) : null}
+            )}
             <ChartTooltip
               content={
-                <TrendTooltip countLabel={t("columns.eventCount")} dateForIndex={dateForIndex} />
+                <TrendTooltip
+                  countLabel={t("columns.eventCount")}
+                  dateForIndex={(i) =>
+                    start !== undefined && interval !== undefined
+                      ? dateFmt.format(new Date((start + i * interval) * 1000))
+                      : undefined
+                  }
+                />
               }
               cursor={{ fill: "var(--color-neutral-muted)" }}
             />
             <Bar dataKey="value" fill="var(--color-value)" radius={0} isAnimationActive={false} />
           </BarChart>
         </ChartContainer>
-        {peak > 0 ? <span data-slot="issue-trend-peak">{numberFormatter.format(peak)}</span> : null}
+        {peak > 0 && (
+          <span
+            data-slot="issue-trend-peak"
+            className="pointer-events-none absolute top-0 right-0 leading-none text-muted-foreground"
+          >
+            {numFmt.format(peak)}
+          </span>
+        )}
       </div>
       <span>{status}</span>
     </div>

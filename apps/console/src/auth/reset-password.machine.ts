@@ -2,10 +2,6 @@ import { assign, setup } from "xstate"
 
 export const REDIRECT_SECONDS = 3
 
-type ResetPasswordInput = {
-  readonly hasToken: boolean
-}
-
 type ResetPasswordContext = {
   readonly hasToken: boolean
   readonly remaining: number
@@ -13,37 +9,25 @@ type ResetPasswordContext = {
 }
 
 type ResetPasswordEvent =
-  | { readonly type: "SUBMIT_START" }
-  | { readonly type: "SUCCEEDED" }
-  | { readonly type: "INVALID_TOKEN" }
-  | { readonly type: "FAILED" }
+  | { readonly type: "SUBMIT_START" | "SUCCEEDED" | "INVALID_TOKEN" | "FAILED" }
   | { readonly type: "TOKEN_CHANGED"; readonly hasToken: boolean }
 
-const resetPasswordTypes: {
-  input?: ResetPasswordInput
+const types: {
+  input?: { readonly hasToken: boolean }
   context?: ResetPasswordContext
   events?: ResetPasswordEvent
 } = {}
 
 export const resetPasswordMachine = setup({
-  types: resetPasswordTypes,
-  guards: {
-    hasInitialToken: ({ context }) => context.hasToken,
-    eventHasToken: ({ event }) => event.type === "TOKEN_CHANGED" && event.hasToken,
-    eventMissingToken: ({ event }) => event.type === "TOKEN_CHANGED" && !event.hasToken,
-    isLastSecond: ({ context }) => context.remaining <= 1,
-  },
+  types,
   actions: {
     onRedirect: () => {},
     clearFailed: assign({ failed: false }),
-    markFailed: assign({ failed: true }),
-    syncHasToken: assign({
+    syncToken: assign({
       hasToken: ({ context, event }) =>
         event.type === "TOKEN_CHANGED" ? event.hasToken : context.hasToken,
+      failed: false,
     }),
-    resetCountdown: assign({ remaining: REDIRECT_SECONDS, failed: false }),
-    decrementRemaining: assign({ remaining: ({ context }) => context.remaining - 1 }),
-    zeroRemaining: assign({ remaining: 0 }),
   },
 }).createMachine({
   id: "resetPassword",
@@ -55,13 +39,16 @@ export const resetPasswordMachine = setup({
   }),
   states: {
     checking: {
-      always: [{ guard: "hasInitialToken", target: "editing" }, { target: "invalidToken" }],
+      always: [
+        { guard: ({ context }) => context.hasToken, target: "editing" },
+        { target: "invalidToken" },
+      ],
     },
     invalidToken: {
       on: {
         TOKEN_CHANGED: {
-          guard: "eventHasToken",
-          actions: ["syncHasToken", "clearFailed"],
+          guard: ({ event }) => event.hasToken,
+          actions: "syncToken",
           target: "editing",
         },
       },
@@ -69,43 +56,39 @@ export const resetPasswordMachine = setup({
     editing: {
       on: {
         TOKEN_CHANGED: {
-          guard: "eventMissingToken",
-          actions: ["syncHasToken", "clearFailed"],
+          guard: ({ event }) => !event.hasToken,
+          actions: "syncToken",
           target: "invalidToken",
         },
-        SUBMIT_START: {
-          actions: "clearFailed",
-          target: "submitting",
-        },
+        SUBMIT_START: { actions: "clearFailed", target: "submitting" },
       },
     },
     submitting: {
       on: {
         SUCCEEDED: {
-          actions: "resetCountdown",
+          actions: assign({ remaining: REDIRECT_SECONDS, failed: false }),
           target: "countdown",
         },
-        INVALID_TOKEN: {
-          actions: "clearFailed",
-          target: "invalidToken",
-        },
-        FAILED: {
-          actions: "markFailed",
-          target: "editing",
-        },
+        INVALID_TOKEN: { actions: "clearFailed", target: "invalidToken" },
+        FAILED: { actions: assign({ failed: true }), target: "editing" },
       },
     },
     countdown: {
       after: {
         1000: [
-          { guard: "isLastSecond", actions: "zeroRemaining", target: "redirecting" },
-          { actions: "decrementRemaining", target: "countdown", reenter: true },
+          {
+            guard: ({ context }) => context.remaining <= 1,
+            actions: assign({ remaining: 0 }),
+            target: "redirecting",
+          },
+          {
+            actions: assign({ remaining: ({ context }) => context.remaining - 1 }),
+            target: "countdown",
+            reenter: true,
+          },
         ],
       },
     },
-    redirecting: {
-      entry: "onRedirect",
-      type: "final",
-    },
+    redirecting: { entry: "onRedirect", type: "final" },
   },
 })

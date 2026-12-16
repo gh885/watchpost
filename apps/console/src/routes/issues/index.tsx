@@ -19,13 +19,14 @@ import {
   useIssuePriority,
 } from "#/domains/issues/queries.ts"
 import { SavedIssueViews } from "#/domains/issues/SavedIssueViews.tsx"
-import { parseIssuesSearch } from "#/domains/issues/search.ts"
+import { parseIssuesSearch, type IssuesSearchPatch } from "#/domains/issues/search.ts"
 import { useOrganizationMembers } from "#/domains/organizations/queries.ts"
 import { useProjects } from "#/domains/projects/queries.ts"
 import { issueViewLabels } from "#/layout/nav.ts"
 import { PageHeader } from "#/layout/PageHeader.tsx"
+import { pageTitle } from "#/shared/lib/route.ts"
 import { resolveRangeWindow } from "#/shared/lib/time.ts"
-import { QueryState } from "#/shared/query/QueryState.tsx"
+import { QueryState, RefetchErrorBanner } from "#/shared/query/QueryState.tsx"
 import {
   Badge,
   Button,
@@ -40,15 +41,13 @@ import {
 } from "@/index.ts"
 
 const PAGE_SIZE = 50
+const notifyError = (title: string) => () => {
+  toast.add({ title, type: "error" })
+}
 
 export const Route = createFileRoute("/issues/")({
   validateSearch: parseIssuesSearch,
-  head: ({ match }) => {
-    const { t } = match.context.i18n
-    return {
-      meta: [{ title: t("app:pageTitle", { app: t("app:title"), page: t("issues:title") }) }],
-    }
-  },
+  head: ({ match }) => ({ meta: [{ title: pageTitle(match.context.i18n, "issues:title") }] }),
   component: IssuesRoute,
 })
 
@@ -57,62 +56,46 @@ function IssuesRoute() {
   const navigate = Route.useNavigate()
   const { t } = useTranslation("issues")
   const { t: tn } = useTranslation("nav")
-  const { t: tc } = useTranslation("common")
   const projects = useProjects(search.projectId)
   const [realtime, setRealtime] = useState(false)
   const deferredQuery = useDeferredValue(search.query ?? "is:unresolved")
-  const status = search.status
+  const userIdOption = Option.fromUndefinedOr(projects.userId)
+  const projectId = projects.project?.projectId ?? ""
   const level =
     search.view === "errors" ? "error" : search.view === "warnings" ? "warning" : undefined
   const environments = search.environment?.split(",").filter(Boolean) ?? []
   const range = search.range ?? "7d"
-  const customWindow =
-    search.range === "custom" && search.start !== undefined && search.end !== undefined
-      ? { start: search.start, end: search.end }
-      : undefined
   const query = useInfiniteQuery({
-    ...issuesQueryOptions(
-      Option.fromUndefinedOr(projects.userId),
-      projects.project?.projectId ?? "",
-      {
-        ...(status === undefined || status === "all" ? {} : { status }),
-        search: deferredQuery,
-        ...(level === undefined ? {} : { level }),
-        ...(environments.length > 0 ? { environments } : {}),
-        ...(search.release === undefined ? {} : { release: search.release }),
-        ...(search.sort === undefined ? {} : { sort: search.sort }),
-        ...(search.trend === undefined ? {} : { trend: search.trend }),
-        range,
-        ...customWindow,
-      },
-    ),
+    ...issuesQueryOptions(userIdOption, projectId, {
+      ...(search.status === undefined || search.status === "all" ? {} : { status: search.status }),
+      search: deferredQuery,
+      ...(level === undefined ? {} : { level }),
+      ...(environments.length > 0 ? { environments } : {}),
+      ...(search.release === undefined ? {} : { release: search.release }),
+      ...(search.sort === undefined ? {} : { sort: search.sort }),
+      ...(search.trend === undefined ? {} : { trend: search.trend }),
+      range,
+      ...(search.range === "custom" && search.start !== undefined && search.end !== undefined
+        ? { start: search.start, end: search.end }
+        : {}),
+    }),
     refetchInterval: realtime ? 10_000 : false,
   })
-  const referenceTime = new Date(query.dataUpdatedAt)
+  const refTime = new Date(query.dataUpdatedAt)
   const windowStart =
-    resolveRangeWindow(range, search.start, search.end, referenceTime).start ??
-    getUnixTime(subHours(referenceTime, 7 * 24))
+    resolveRangeWindow(range, search.start, search.end, refTime).start ??
+    getUnixTime(subHours(refTime, 7 * 24))
   const view = search.view ?? "feed"
-  const unavailable = !["feed", "errors", "warnings"].includes(view)
-  const key = JSON.stringify([projects.userId, projects.project?.projectId, search])
+  const key = JSON.stringify([projects.userId, projectId, search])
   const [pagination, setPagination] = useState({ key, index: 0 })
   const [selection, setSelection] = useState<{ key: string; ids: readonly string[] }>({
     key,
     ids: [],
   })
   const selected = selection.key === key ? selection.ids : []
-  const batch = useBatchIssueStatus(
-    Option.fromUndefinedOr(projects.userId),
-    projects.project?.projectId ?? "",
-  )
-  const priorityMutation = useIssuePriority(
-    Option.fromUndefinedOr(projects.userId),
-    projects.project?.projectId ?? "",
-  )
-  const assigneeMutation = useIssueAssignee(
-    Option.fromUndefinedOr(projects.userId),
-    projects.project?.projectId ?? "",
-  )
+  const batch = useBatchIssueStatus(userIdOption, projectId)
+  const priorityMutation = useIssuePriority(userIdOption, projectId)
+  const assigneeMutation = useIssueAssignee(userIdOption, projectId)
   const members = useOrganizationMembers(Option.fromUndefinedOr(projects.project?.organizationId))
   const issues = query.data ?? []
   const pageIndex = Math.min(
@@ -121,12 +104,13 @@ function IssuesRoute() {
   )
   const rows = issues.slice(pageIndex * PAGE_SIZE, (pageIndex + 1) * PAGE_SIZE)
   const period = search.range === "custom" ? t("range.custom") : (search.range ?? "7d")
-  const periodLabel =
-    search.range === "custom" ? t("feed.selectedPeriod") : t("feed.lastPeriod", { period })
   const hasLoadedNextPage = (pageIndex + 1) * PAGE_SIZE < issues.length
-  const retry = () => {
-    void query.refetch()
+  const retry = () => void query.refetch()
+  const clearSelection = () => {
+    setSelection({ key, ids: [] })
   }
+  const patchSearch = (patch: IssuesSearchPatch, replace = false) =>
+    void navigate({ search: (prev) => parseIssuesSearch({ ...prev, ...patch }), replace })
 
   async function nextPage() {
     const index = pageIndex + 1
@@ -164,7 +148,7 @@ function IssuesRoute() {
           </>
         }
       />
-      <div className="console-issues-body pt-3 px-4 pb-3 min-h-0 flex-1 overflow-y-auto overscroll-contain">
+      <div className="console-issues-body min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-3 pb-3">
         <div className="console-issues-toolbar-container">
           <IssuesToolbar
             search={search}
@@ -172,12 +156,7 @@ function IssuesRoute() {
             projectId={projects.project?.projectId}
             userId={projects.userId}
             members={members.data ?? []}
-            onChange={(next, replace = false) => {
-              void navigate({
-                search: (previous) => parseIssuesSearch({ ...previous, ...next }),
-                replace,
-              })
-            }}
+            onChange={patchSearch}
           />
         </div>
         <div className="console-issues-content">
@@ -185,13 +164,11 @@ function IssuesRoute() {
             <QueryState
               pending={projects.isPending}
               error={projects.error}
-              onRetry={() => {
-                void projects.refetch()
-              }}
+              onRetry={() => void projects.refetch()}
             />
           ) : view === "views" ? (
             <SavedIssueViews userId={projects.userId} projectId={projects.project.projectId} />
-          ) : unavailable ? (
+          ) : !["feed", "errors", "warnings"].includes(view) ? (
             <QueryState
               emptyTitle={tn("preview.unavailable")}
               emptyDescription={tn("preview.description")}
@@ -202,18 +179,8 @@ function IssuesRoute() {
             <QueryState error={query.error} onRetry={retry} />
           ) : (
             <>
-              {query.isRefetchError ? (
-                <div
-                  role="alert"
-                  className="mb-2 flex items-center justify-between gap-2 rounded-md border p-2 text-xs"
-                >
-                  <span className="text-destructive">{tc("query.error")}</span>
-                  <Button variant="outline" size="xs" onClick={retry}>
-                    {tc("query.retry")}
-                  </Button>
-                </div>
-              ) : null}
-              {search.release === undefined ? null : (
+              {query.isRefetchError && <RefetchErrorBanner onRetry={retry} />}
+              {search.release !== undefined && (
                 <div className="mb-2 flex items-center gap-2">
                   <Badge variant="secondary">
                     {t("filters.release", { version: search.release })}
@@ -222,11 +189,7 @@ function IssuesRoute() {
                       aria-label={t("filters.clearRelease")}
                       className="text-muted-foreground hover:text-foreground"
                       onClick={() => {
-                        void navigate({
-                          search: (previous) =>
-                            parseIssuesSearch({ ...previous, release: undefined }),
-                          replace: true,
-                        })
+                        patchSearch({ release: undefined }, true)
                       }}
                     >
                       ×
@@ -244,34 +207,27 @@ function IssuesRoute() {
                   }}
                   userId={projects.userId}
                   period={period}
-                  periodLabel={periodLabel}
+                  periodLabel={
+                    search.range === "custom"
+                      ? t("feed.selectedPeriod")
+                      : t("feed.lastPeriod", { period })
+                  }
                   periodStart={windowStart}
                   trendRange={search.trend ?? "auto"}
                   onTrendRangeChange={(trend) => {
-                    void navigate({ search: (previous) => ({ ...previous, trend }) })
+                    patchSearch({ trend })
                   }}
                   batchBusy={batch.isPending}
                   onBatchPriority={(priority) => {
                     priorityMutation.mutate(
                       { issueIds: selected, priority },
-                      {
-                        onSuccess: () => {
-                          setSelection({ key, ids: [] })
-                        },
-                      },
+                      { onSuccess: clearSelection },
                     )
                   }}
                   onBatchStatus={(nextStatus) => {
                     batch.mutate(
                       { ids: selected, status: nextStatus },
-                      {
-                        onSuccess: () => {
-                          setSelection({ key, ids: [] })
-                        },
-                        onError: () => {
-                          toast.add({ title: t("detail.updateError"), type: "error" })
-                        },
-                      },
+                      { onSuccess: clearSelection, onError: notifyError(t("detail.updateError")) },
                     )
                   }}
                   members={members.data ?? []}
@@ -280,28 +236,20 @@ function IssuesRoute() {
                   onPriorityChange={(issueId, priority) => {
                     priorityMutation.mutate(
                       { issueIds: [issueId], priority },
-                      {
-                        onError: () => {
-                          toast.add({ title: t("feed.priorityError"), type: "error" })
-                        },
-                      },
+                      { onError: notifyError(t("feed.priorityError")) },
                     )
                   }}
                   onAssigneeChange={(issueId, assigneeId) => {
                     assigneeMutation.mutate(
                       { issueId, assigneeId },
-                      {
-                        onError: () => {
-                          toast.add({ title: t("feed.assigneeError"), type: "error" })
-                        },
-                      },
+                      { onError: notifyError(t("feed.assigneeError")) },
                     )
                   }}
                   platform={Option.getOrUndefined(projects.project.platform)}
                   projectId={projects.project.projectId}
                   projectSlug={projects.project.slug}
                 />
-                {rows.length === 0 ? (
+                {rows.length === 0 && (
                   <Empty>
                     <EmptyHeader>
                       <EmptyTitle>{t("feed.noResults")}</EmptyTitle>
@@ -310,21 +258,18 @@ function IssuesRoute() {
                     <Button
                       variant="outline"
                       size="sm"
-                      onClick={() => {
+                      onClick={() =>
                         void navigate({
-                          search:
-                            projects.project === undefined
-                              ? {}
-                              : { projectId: projects.project.projectId },
+                          search: projects.project ? { projectId: projects.project.projectId } : {},
                         })
-                      }}
+                      }
                     >
                       {t("feed.reset")}
                     </Button>
                   </Empty>
-                ) : null}
+                )}
               </div>
-              <div className="flex flex-wrap items-center justify-between gap-4 mt-4 text-muted-foreground">
+              <div className="mt-4 flex flex-wrap items-center justify-between gap-4 text-muted-foreground">
                 <span />
                 <div className="flex items-center gap-4">
                   <span>
@@ -363,9 +308,7 @@ function IssuesRoute() {
                           disabled={
                             (!hasLoadedNextPage && !query.hasNextPage) || query.isFetchingNextPage
                           }
-                          onClick={() => {
-                            void nextPage()
-                          }}
+                          onClick={() => void nextPage()}
                         >
                           <IconChevron aria-hidden="true" direction="right" />
                         </Button>

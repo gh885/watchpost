@@ -1,5 +1,8 @@
 import { IconChevron } from "@sentry/icons/chevron"
 import type { ReactNode } from "react"
+import { useTranslation } from "react-i18next"
+
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/index.ts"
 
 export function PageHeader({
   leading,
@@ -13,7 +16,7 @@ export function PageHeader({
   readonly actions?: ReactNode
 }) {
   return (
-    <header className="console-page-header flex min-w-0 flex-none items-center justify-between gap-4 border-b py-0 px-4 bg-card">
+    <header className="console-page-header sticky top-0 z-10 flex min-w-0 flex-none items-center justify-between gap-4 border-b bg-card px-3 py-0">
       <div className="flex min-w-0 flex-1 items-center gap-1.5">
         {leading ?? (
           <>
@@ -31,5 +34,20 @@ export function PageHeader({
         <div className="console-page-actions flex flex-none items-center gap-1.5">{actions}</div>
       )}
     </header>
+  )
+}
+
+export function PlaceholderPage({ title }: { readonly title: string }) {
+  const { t } = useTranslation("nav")
+  return (
+    <>
+      <PageHeader title={title} />
+      <Empty>
+        <EmptyHeader>
+          <EmptyTitle>{title}</EmptyTitle>
+          <EmptyDescription>{t("preview.unavailable")}</EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    </>
   )
 }

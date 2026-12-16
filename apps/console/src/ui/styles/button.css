@@ -49,11 +49,8 @@
     transition: none;
   }
 
-  &:disabled,
-  &[aria-disabled="true"] {
-    box-shadow: 0 var(--btn-lift, 2px) 0 0 var(--btn-chonk, transparent);
+  &:is(:disabled, [aria-disabled="true"]) {
     opacity: var(--opacity-disabled);
-    transform: none;
   }
 }
 
@@ -76,7 +73,7 @@
     border-end-end-radius: var(--button-group-radius);
   }
 
-  & > [data-slot="button"]:is(:focus-visible, [data-popup-open]) {
+  > [data-slot="button"]:is(:focus-visible, [data-popup-open]) {
     position: relative;
     z-index: 1;
   }

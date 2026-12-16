@@ -40,10 +40,10 @@
   .rdp-outside {
     opacity: 0.5;
   }
-}
 
-@media (width < 640px) {
-  [data-slot="calendar"] .rdp-month + .rdp-month {
-    display: none;
+  @media (width < 640px) {
+    .rdp-month + .rdp-month {
+      display: none;
+    }
   }
 }

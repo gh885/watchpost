@@ -1,29 +1,22 @@
-import { queryOptions, useMutation, useQuery, useQueryClient } from "@tanstack/react-query"
-import { type CreateTokenArgs, ProjectIdSchema } from "@watchpost/contract"
-import { Schema } from "effect"
+import { useQuery } from "@tanstack/react-query"
+import type { CreateTokenArgs } from "@watchpost/contract"
 
 import { callApi } from "#/shared/api/client.ts"
+import { decodeProjectId } from "#/shared/api/ids.ts"
+import { useInvalidatingMutation } from "#/shared/query/mutations.ts"
 
-const decodeProjectId = Schema.decodeUnknownSync(ProjectIdSchema)
+const listKey = (userId: string | undefined) => ["tokens", userId] as const
 
-const tokenKeys = {
-  list: (userId: string | undefined) => ["tokens", userId] as const,
-}
+export const useTokens = (userId: string | undefined) =>
+  useQuery({
+    queryKey: listKey(userId),
+    enabled: userId !== undefined,
+    queryFn: ({ signal }) => callApi((api) => api.tokens.listTokens(), signal),
+  })
 
-export function useTokens(userId: string | undefined) {
-  return useQuery(
-    queryOptions({
-      queryKey: tokenKeys.list(userId),
-      enabled: userId !== undefined,
-      queryFn: ({ signal }) => callApi((api) => api.tokens.listTokens(), signal),
-    }),
-  )
-}
-
-export function useCreateToken(userId: string | undefined) {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (payload: {
+export const useCreateToken = (userId: string | undefined) =>
+  useInvalidatingMutation(
+    (payload: {
       readonly name: string | undefined
       readonly scopes: CreateTokenArgs["payload"]["scopes"]
       readonly projectIds: readonly string[]
@@ -43,15 +36,11 @@ export function useCreateToken(userId: string | undefined) {
           },
         }),
       ),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: tokenKeys.list(userId) }),
-  })
-}
+    () => [listKey(userId)],
+  )
 
-export function useRevokeToken(userId: string | undefined) {
-  const queryClient = useQueryClient()
-  return useMutation({
-    mutationFn: (tokenId: string) =>
-      callApi((api) => api.tokens.revokeToken({ params: { tokenId } })),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: tokenKeys.list(userId) }),
-  })
-}
+export const useRevokeToken = (userId: string | undefined) =>
+  useInvalidatingMutation(
+    (tokenId: string) => callApi((api) => api.tokens.revokeToken({ params: { tokenId } })),
+    () => [listKey(userId)],
+  )

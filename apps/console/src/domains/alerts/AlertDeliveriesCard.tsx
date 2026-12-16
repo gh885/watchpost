@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next"
 
 import { SettingsCard } from "#/domains/settings/SettingsCard.tsx"
 import { formatTime } from "#/shared/lib/time.ts"
-import { QueryState } from "#/shared/query/QueryState.tsx"
+import { QueryBoundary } from "#/shared/query/QueryState.tsx"
 import {
   Badge,
   Button,
@@ -21,6 +21,17 @@ import {
 import { useAlertDeliveries, useRetryAlertDelivery, type DeliveryState } from "./queries.ts"
 
 const STATE_VALUES = ["pending", "processing", "delivered", "failed"] as const
+const STATE_VARIANT: Record<DeliveryState, "default" | "destructive" | "outline"> = {
+  pending: "outline",
+  processing: "outline",
+  delivered: "default",
+  failed: "destructive",
+}
+const CARD_SKELETON = (
+  <div className="p-4">
+    <Skeleton className="h-16 w-full" />
+  </div>
+)
 
 type StateFilter = DeliveryState | "all"
 
@@ -37,12 +48,6 @@ const stateLabel = (t: TFunction<"settings">, state: DeliveryState) => {
     failed: t("alerts.delivery.state.failed"),
   } satisfies Record<DeliveryState, string>
   return labels[state]
-}
-
-const variantOf = (state: DeliveryState) => {
-  if (state === "delivered") return "default" as const
-  if (state === "failed") return "destructive" as const
-  return "outline" as const
 }
 
 export function AlertDeliveriesCard({
@@ -84,43 +89,30 @@ export function AlertDeliveriesCard({
         </Select>
       }
     >
-      {deliveries.isPending ? (
-        <div className="p-4">
-          <Skeleton className="h-16 w-full" />
-        </div>
-      ) : deliveries.isError ? (
-        <div className="p-4">
-          <QueryState
-            pending={false}
-            error={deliveries.error}
-            onRetry={() => {
-              void deliveries.refetch()
-            }}
-          />
-        </div>
-      ) : deliveries.data.deliveries.length === 0 ? (
-        <div className="p-4">
-          <QueryState
-            emptyTitle={t("alerts.delivery.empty")}
-            emptyDescription={t("alerts.delivery.emptyDescription")}
-          />
-        </div>
-      ) : (
-        <ul className="divide-y">
-          {deliveries.data.deliveries.map((delivery) => (
-            <DeliveryRow
-              key={delivery.id}
-              delivery={delivery}
-              canAdmin={canAdmin}
-              busy={retry.isPending}
-              language={i18n.language}
-              onRetry={() => {
-                retry.mutate(delivery.id)
-              }}
-            />
-          ))}
-        </ul>
-      )}
+      <QueryBoundary
+        query={deliveries}
+        isEmpty={(data) => data.deliveries.length === 0}
+        emptyTitle={t("alerts.delivery.empty")}
+        emptyDescription={t("alerts.delivery.emptyDescription")}
+        pendingFallback={CARD_SKELETON}
+      >
+        {(data) => (
+          <ul className="divide-y">
+            {data.deliveries.map((delivery) => (
+              <DeliveryRow
+                key={delivery.id}
+                delivery={delivery}
+                canAdmin={canAdmin}
+                busy={retry.isPending}
+                language={i18n.language}
+                onRetry={() => {
+                  retry.mutate(delivery.id)
+                }}
+              />
+            ))}
+          </ul>
+        )}
+      </QueryBoundary>
     </SettingsCard>
   )
 }
@@ -143,7 +135,7 @@ function DeliveryRow({
     <li className="flex flex-wrap items-start gap-3 px-4 py-3">
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex flex-wrap items-center gap-2">
-          <Badge variant={variantOf(delivery.state)}>{stateLabel(t, delivery.state)}</Badge>
+          <Badge variant={STATE_VARIANT[delivery.state]}>{stateLabel(t, delivery.state)}</Badge>
           <span className="truncate text-sm font-medium">{delivery.ruleName}</span>
           <span className="truncate font-mono text-xs text-muted-foreground">
             {delivery.target.url}

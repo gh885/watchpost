@@ -1,27 +1,16 @@
-export type VolumeBar = {
-  readonly percent: number
-  readonly tone: "error" | "neutral"
-}
-
-export type VolumeBucket = {
-  readonly bucket: number
-  readonly bars: readonly VolumeBar[]
-}
-
 export type VolumeSnapshot = {
   readonly events: string
   readonly users: string
   readonly ticks: readonly number[]
   readonly labels: readonly string[]
-  readonly bars: readonly VolumeBucket[]
+  readonly bars: readonly {
+    readonly bucket: number
+    readonly bars: readonly { readonly percent: number; readonly tone: "error" | "neutral" }[]
+  }[]
   readonly buckets: number
 }
 
-export type DetailSections = {
-  readonly volume: VolumeSnapshot
-}
-
-export const demoDetailSections: DetailSections = {
+export const demoDetailSections: { readonly volume: VolumeSnapshot } = {
   volume: {
     events: "6",
     users: "6",

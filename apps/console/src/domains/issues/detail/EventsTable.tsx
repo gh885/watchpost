@@ -12,11 +12,13 @@ import { formatUtcTime } from "#/shared/lib/time.ts"
 import { Button } from "@/index.ts"
 
 const PAGE_SIZE = 50
+const opt = (value: Option.Option<string>) => Option.getOrElse(value, () => "")
 
 type Column = {
   readonly id: string
   readonly label: string
   readonly width: number
+  readonly value: (event: EventSummary) => string
 }
 
 export function IssueEventsTable({
@@ -38,30 +40,74 @@ export function IssueEventsTable({
   const [descending, setDescending] = useState(true)
   const [page, setPage] = useState(0)
   const query = useInfiniteQuery(eventsQueryOptions(userId, projectId, { ...filters, issueId }))
-  const events = useMemo(() => query.data ?? [], [query.data])
   const columns: readonly Column[] = useMemo(
     () => [
-      { id: "eventId", label: t("detail.events.eventId"), width: 100 },
-      { id: "timestamp", label: t("detail.events.timestamp"), width: 220 },
-      { id: "title", label: t("detail.events.title"), width: 200 },
-      { id: "transaction", label: t("detail.events.transaction"), width: 200 },
-      { id: "release", label: t("detail.events.release"), width: 150 },
-      { id: "environment", label: t("detail.events.environment"), width: 115 },
-      { id: "user", label: t("detail.events.user"), width: 150 },
-      { id: "device", label: t("detail.events.device"), width: 150 },
-      { id: "os", label: t("detail.events.os"), width: 150 },
-      { id: "url", label: t("detail.events.url"), width: 300 },
-      { id: "browser", label: t("detail.events.browser"), width: 150 },
-      { id: "trace", label: t("detail.events.trace"), width: 100 },
+      {
+        id: "eventId",
+        label: t("detail.events.eventId"),
+        width: 100,
+        value: (event) => event.event_id.slice(0, 8),
+      },
+      {
+        id: "timestamp",
+        label: t("detail.events.timestamp"),
+        width: 220,
+        value: (event) => formatUtcTime(event.timestamp, i18n.language),
+      },
+      { id: "title", label: t("detail.events.title"), width: 200, value: (event) => event.title },
+      {
+        id: "transaction",
+        label: t("detail.events.transaction"),
+        width: 200,
+        value: (event) => opt(event.transaction),
+      },
+      {
+        id: "release",
+        label: t("detail.events.release"),
+        width: 150,
+        value: (event) => opt(event.release),
+      },
+      {
+        id: "environment",
+        label: t("detail.events.environment"),
+        width: 115,
+        value: (event) => opt(event.environment),
+      },
+      {
+        id: "user",
+        label: t("detail.events.user"),
+        width: 150,
+        value: (event) => opt(event.user_key),
+      },
+      {
+        id: "device",
+        label: t("detail.events.device"),
+        width: 150,
+        value: (event) => opt(event.device),
+      },
+      { id: "os", label: t("detail.events.os"), width: 150, value: (event) => opt(event.os) },
+      { id: "url", label: t("detail.events.url"), width: 300, value: (event) => opt(event.url) },
+      {
+        id: "browser",
+        label: t("detail.events.browser"),
+        width: 150,
+        value: (event) => opt(event.browser),
+      },
+      {
+        id: "trace",
+        label: t("detail.events.trace"),
+        width: 100,
+        value: (event) => opt(event.trace_id).slice(0, 8),
+      },
     ],
-    [t],
+    [t, i18n.language],
   )
   const sorted = useMemo(
     () =>
-      events.toSorted((left, right) =>
-        descending ? right.timestamp - left.timestamp : left.timestamp - right.timestamp,
+      (query.data ?? []).toSorted((a, b) =>
+        descending ? b.timestamp - a.timestamp : a.timestamp - b.timestamp,
       ),
-    [events, descending],
+    [query.data, descending],
   )
   const tableWidth = columns.reduce((total, column) => total + column.width, 0)
   const pageCount = Math.max(1, Math.ceil(sorted.length / PAGE_SIZE))
@@ -69,27 +115,11 @@ export function IssueEventsTable({
   const rows = sorted.slice(pageIndex * PAGE_SIZE, (pageIndex + 1) * PAGE_SIZE)
   const hasNext = pageIndex + 1 < pageCount || query.hasNextPage
 
-  function readCell(event: EventSummary, column: Column): string {
-    if (column.id === "eventId") return event.event_id.slice(0, 8)
-    if (column.id === "timestamp") return formatUtcTime(event.timestamp, i18n.language)
-    if (column.id === "title") return event.title
-    if (column.id === "transaction") return Option.getOrElse(event.transaction, () => "")
-    if (column.id === "release") return Option.getOrElse(event.release, () => "")
-    if (column.id === "environment") return Option.getOrElse(event.environment, () => "")
-    if (column.id === "user") return Option.getOrElse(event.user_key, () => "")
-    if (column.id === "device") return Option.getOrElse(event.device, () => "")
-    if (column.id === "os") return Option.getOrElse(event.os, () => "")
-    if (column.id === "url") return Option.getOrElse(event.url, () => "")
-    if (column.id === "browser") return Option.getOrElse(event.browser, () => "")
-    if (column.id === "trace") return Option.getOrElse(event.trace_id, () => "").slice(0, 8)
-    return Option.getOrElse(event.level, () => event.type)
-  }
-
   return (
-    <section className="console-issue-detail-events">
-      <div className="console-issue-detail-events-header">
-        <h2 className="console-issue-detail-events-title">{t("detail.events.all")}</h2>
-        <div className="console-issue-detail-events-meta">
+    <section className="mt-3 rounded-md border bg-background">
+      <div className="console-issue-detail-events-header grid h-11.25 items-center gap-2 rounded-b-md py-2 pr-2 pl-3">
+        <h2 className="m-0 text-sm leading-5 font-medium">{t("detail.events.all")}</h2>
+        <div className="flex items-center gap-1 text-xs text-muted-foreground">
           <span>
             {t("detail.events.showing", {
               start: rows.length === 0 ? 0 : pageIndex * PAGE_SIZE + 1,
@@ -114,19 +144,19 @@ export function IssueEventsTable({
             aria-label={t("detail.navigation.next")}
             disabled={!hasNext || query.isFetchingNextPage}
             onClick={() => {
-              if (pageIndex + 1 < pageCount) {
-                setPage(pageIndex + 1)
-                return
-              }
-              void query.fetchNextPage()
+              if (pageIndex + 1 < pageCount) setPage(pageIndex + 1)
+              else void query.fetchNextPage()
             }}
           >
             <IconChevron direction="right" aria-hidden="true" size="xs" />
           </Button>
         </div>
       </div>
-      <div className="console-issue-detail-events-scroll">
-        <table className="console-issue-detail-events-table" style={{ width: `${tableWidth}px` }}>
+      <div className="overflow-x-auto overscroll-x-contain">
+        <table
+          className="console-issue-detail-events-table min-w-full table-fixed"
+          style={{ width: `${tableWidth}px` }}
+        >
           <colgroup>
             {columns.map((column) => (
               <col key={column.id} style={{ width: `${column.width}px` }} />
@@ -149,7 +179,7 @@ export function IssueEventsTable({
                   {column.id === "timestamp" ? (
                     <button
                       type="button"
-                      className="console-issue-detail-events-sort"
+                      className="inline-flex cursor-pointer items-center gap-1 border-0 bg-transparent text-foreground"
                       onClick={() => {
                         setDescending(!descending)
                       }}
@@ -171,33 +201,36 @@ export function IssueEventsTable({
           <tbody>
             {rows.map((event) => (
               <tr key={event.event_id} data-selected={event.event_id === selected}>
-                {columns.map((column) => (
-                  <td key={column.id} title={readCell(event, column)}>
-                    {column.id === "eventId" ? (
-                      <button
-                        type="button"
-                        className="console-issue-detail-events-link"
-                        onClick={() => {
-                          onSelect(event.event_id)
-                        }}
-                      >
-                        {readCell(event, column)}
-                      </button>
-                    ) : (
-                      readCell(event, column)
-                    )}
-                  </td>
-                ))}
+                {columns.map((column) => {
+                  const text = column.value(event)
+                  return (
+                    <td key={column.id} title={text}>
+                      {column.id === "eventId" ? (
+                        <button
+                          type="button"
+                          className="cursor-pointer border-0 bg-transparent text-link"
+                          onClick={() => {
+                            onSelect(event.event_id)
+                          }}
+                        >
+                          {text}
+                        </button>
+                      ) : (
+                        text
+                      )}
+                    </td>
+                  )
+                })}
               </tr>
             ))}
           </tbody>
         </table>
       </div>
-      {query.isPending ? (
-        <p className="console-issue-detail-events-status">{t("detail.events.loading")}</p>
-      ) : rows.length === 0 ? (
-        <p className="console-issue-detail-events-status">{t("detail.events.empty")}</p>
-      ) : null}
+      {(query.isPending || rows.length === 0) && (
+        <p className="m-0 p-4 text-center text-muted-foreground">
+          {query.isPending ? t("detail.events.loading") : t("detail.events.empty")}
+        </p>
+      )}
     </section>
   )
 }

@@ -1,5 +1,22 @@
 import { Option } from "effect"
+import type { TFunction } from "i18next"
 
+export const OUTCOME_KEYS = [
+  "accepted",
+  "filtered",
+  "rateLimited",
+  "invalid",
+  "clientDiscard",
+] as const
+export const SUMMARY_KEYS = [
+  "total",
+  "accepted",
+  "rateLimited",
+  "invalid",
+  "clientDiscard",
+] as const
+
+export type UsageOutcomeKey = (typeof OUTCOME_KEYS)[number]
 export type UsageGroup = {
   readonly outcome: Option.Option<string>
   readonly reason: Option.Option<string>
@@ -7,25 +24,34 @@ export type UsageGroup = {
   readonly series: readonly number[]
   readonly totals: number
 }
+export type UsageOutcomeSeries = Readonly<Record<UsageOutcomeKey, readonly number[]>>
+export type UsageTotals = Readonly<Record<UsageOutcomeKey | "total", number>>
 
-export type UsageOutcomeSeries = {
-  readonly accepted: readonly number[]
-  readonly filtered: readonly number[]
-  readonly rateLimited: readonly number[]
-  readonly invalid: readonly number[]
-  readonly clientDiscard: readonly number[]
+export const fromOutcomeKeys = <T>(
+  build: (key: UsageOutcomeKey) => T,
+): Record<UsageOutcomeKey, T> => ({
+  accepted: build("accepted"),
+  filtered: build("filtered"),
+  rateLimited: build("rateLimited"),
+  invalid: build("invalid"),
+  clientDiscard: build("clientDiscard"),
+})
+
+export const outcomeLabels = (
+  t: TFunction<"settings">,
+): Record<UsageOutcomeKey | "total", string> => ({
+  total: t("usage.outcome.total"),
+  accepted: t("usage.outcome.accepted"),
+  filtered: t("usage.outcome.filtered"),
+  rateLimited: t("usage.outcome.rateLimited"),
+  invalid: t("usage.outcome.invalid"),
+  clientDiscard: t("usage.outcome.clientDiscard"),
+})
+
+export type ProjectUsageRow = {
+  readonly projectId: string
+  readonly totals: UsageTotals
 }
-
-export type UsageTotals = {
-  readonly total: number
-  readonly accepted: number
-  readonly filtered: number
-  readonly rateLimited: number
-  readonly invalid: number
-  readonly clientDiscard: number
-}
-
-export type UsageOutcomeKey = keyof UsageOutcomeSeries
 
 const bucketOf = (outcome: string): UsageOutcomeKey => {
   switch (outcome) {
@@ -42,49 +68,25 @@ const bucketOf = (outcome: string): UsageOutcomeKey => {
   }
 }
 
-const addTo = (
-  series: Record<UsageOutcomeKey, number[]>,
-  key: UsageOutcomeKey,
-  interval: number,
-  value: number,
-) => {
-  const buckets = series[key]
-  buckets[interval] = (buckets[interval] ?? 0) + value
-}
-
 export function collectSeries(
   groups: readonly UsageGroup[],
   intervalCount: number,
 ): UsageOutcomeSeries {
-  const series: Record<UsageOutcomeKey, number[]> = {
-    accepted: Array.from<number>({ length: intervalCount }).fill(0),
-    filtered: Array.from<number>({ length: intervalCount }).fill(0),
-    rateLimited: Array.from<number>({ length: intervalCount }).fill(0),
-    invalid: Array.from<number>({ length: intervalCount }).fill(0),
-    clientDiscard: Array.from<number>({ length: intervalCount }).fill(0),
-  }
+  const series = fromOutcomeKeys(() => Array.from<number>({ length: intervalCount }).fill(0))
   for (const group of groups) {
     if (Option.isNone(group.outcome)) continue
-    const key = bucketOf(group.outcome.value)
-    group.series.forEach((value, interval) => {
-      if (value === 0) return
-      addTo(series, key, interval, value)
+    const buckets = series[bucketOf(group.outcome.value)]
+    group.series.forEach((value, index) => {
+      if (value !== 0) buckets[index] = (buckets[index] ?? 0) + value
     })
   }
   return series
 }
 
 export function collectTotals(groups: readonly UsageGroup[]): UsageTotals {
-  const totals: Record<UsageOutcomeKey, number> = {
-    accepted: 0,
-    filtered: 0,
-    rateLimited: 0,
-    invalid: 0,
-    clientDiscard: 0,
-  }
+  const totals = fromOutcomeKeys(() => 0)
   for (const group of groups) {
-    if (Option.isNone(group.outcome)) continue
-    totals[bucketOf(group.outcome.value)] += group.totals
+    if (Option.isSome(group.outcome)) totals[bucketOf(group.outcome.value)] += group.totals
   }
   return {
     ...totals,
@@ -92,28 +94,11 @@ export function collectTotals(groups: readonly UsageGroup[]): UsageTotals {
   }
 }
 
-function accumulate(series: readonly number[]): readonly number[] {
-  let running = 0
-  return series.map((value) => {
-    running += value
-    return running
+export const accumulateAll = (series: UsageOutcomeSeries): UsageOutcomeSeries =>
+  fromOutcomeKeys((key) => {
+    let running = 0
+    return series[key].map((value) => (running += value))
   })
-}
-
-export function accumulateAll(series: UsageOutcomeSeries): UsageOutcomeSeries {
-  return {
-    accepted: accumulate(series.accepted),
-    filtered: accumulate(series.filtered),
-    rateLimited: accumulate(series.rateLimited),
-    invalid: accumulate(series.invalid),
-    clientDiscard: accumulate(series.clientDiscard),
-  }
-}
-
-export type ProjectUsageRow = {
-  readonly projectId: string
-  readonly totals: UsageTotals
-}
 
 export function collectProjectRows(groups: readonly UsageGroup[]): readonly ProjectUsageRow[] {
   const rows = new Map<string, UsageGroup[]>()
@@ -124,6 +109,6 @@ export function collectProjectRows(groups: readonly UsageGroup[]): readonly Proj
     rows.set(group.projectId.value, current)
   }
   return [...rows.entries()]
-    .map(([projectId, projectGroups]) => ({ projectId, totals: collectTotals(projectGroups) }))
+    .map(([projectId, list]) => ({ projectId, totals: collectTotals(list) }))
     .toSorted((left, right) => right.totals.total - left.totals.total)
 }

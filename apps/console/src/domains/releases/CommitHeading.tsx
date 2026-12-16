@@ -1,6 +1,6 @@
 import type { ReleaseCommit } from "@watchpost/contract"
 
-import { commitBody, commitTitle } from "#/domains/releases/format.ts"
+import { commitBody, commitTitle } from "./format.ts"
 
 export function CommitHeading({
   commit,

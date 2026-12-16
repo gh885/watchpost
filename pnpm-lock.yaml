@@ -347,6 +347,9 @@ importers:
       '@watchpost/config':
         specifier: workspace:*
         version: link:packages/config
+      '@watchpost/contract':
+        specifier: workspace:*
+        version: link:packages/contract
       '@watchpost/envelope':
         specifier: workspace:*
         version: link:packages/envelope

@@ -9,21 +9,19 @@ export type EventsSearch = {
   readonly range?: (typeof EVENT_RANGES)[number]
 }
 
-export type EventsSearchPatch = {
-  readonly [K in keyof EventsSearch]?: EventsSearch[K] | undefined
-}
+export type EventsSearchPatch = { readonly [K in keyof EventsSearch]?: EventsSearch[K] | undefined }
+
+const nonEmpty = (v: unknown) => (typeof v === "string" && v !== "" ? v : undefined)
 
 export function parseEventsSearch(search: Record<string, unknown>): EventsSearch {
   const projectId = parseProjectId(search.projectId)
-  const range = EVENT_RANGES.find((value) => value === search.range)
+  const environment = nonEmpty(search.environment)
+  const release = nonEmpty(search.release)
+  const range = EVENT_RANGES.find((v) => v === search.range)
   return {
     ...(projectId === undefined ? {} : { projectId }),
-    ...(typeof search.environment === "string" && search.environment !== ""
-      ? { environment: search.environment }
-      : {}),
-    ...(typeof search.release === "string" && search.release !== ""
-      ? { release: search.release }
-      : {}),
+    ...(environment === undefined ? {} : { environment }),
+    ...(release === undefined ? {} : { release }),
     ...(range === undefined ? {} : { range }),
   }
 }

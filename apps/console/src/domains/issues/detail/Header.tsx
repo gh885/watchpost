@@ -1,4 +1,3 @@
-import { IconChevron } from "@sentry/icons/chevron"
 import { IconCopy } from "@sentry/icons/copy"
 import { IconEllipsis } from "@sentry/icons/ellipsis"
 import { Link, useNavigate } from "@tanstack/react-router"
@@ -8,6 +7,7 @@ import { useTranslation } from "react-i18next"
 
 import { AssigneeMenu } from "#/domains/issues/AssigneeMenu.tsx"
 import { IssueAssistantActions } from "#/domains/issues/IssueAssistantActions.tsx"
+import { splitIssueTitle } from "#/domains/issues/IssuesTable.tsx"
 import { PriorityMenu } from "#/domains/issues/PriorityMenu.tsx"
 import { ProjectIcon } from "#/domains/issues/ProjectIcon.tsx"
 import {
@@ -16,19 +16,14 @@ import {
   useIssuePriority,
   useIssueStatus,
 } from "#/domains/issues/queries.ts"
+import { SplitActionButton } from "#/domains/issues/SplitActionButton.tsx"
 import type { OrganizationMember } from "#/domains/organizations/queries.ts"
 import { PageHeader } from "#/layout/PageHeader.tsx"
 import type { Issue } from "#/shared/api/client.ts"
+import { copyWithToast } from "#/shared/lib/clipboard.ts"
 import { numberFormat } from "#/shared/lib/intl.ts"
+import { ConfirmDialog } from "#/shared/ui/ConfirmDialog.tsx"
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
   Breadcrumb,
   BreadcrumbItem,
   BreadcrumbLink,
@@ -36,42 +31,17 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
   Button,
-  ButtonGroup,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-  toast,
 } from "@/index.ts"
 
 export type IssueProject = {
   readonly projectId: string
   readonly slug: string
   readonly platform: Option.Option<string>
-}
-
-function splitTitle(title: string): { readonly heading: string; readonly message?: string } {
-  const separator = title.indexOf(": ")
-  if (separator === -1) return { heading: title }
-  return { heading: title.slice(0, separator), message: title.slice(separator + 2) }
-}
-
-function Count({
-  label,
-  value,
-  onClick,
-}: {
-  readonly label: string
-  readonly value: string
-  readonly onClick: () => void
-}) {
-  return (
-    <button type="button" className="console-issue-detail-count" onClick={onClick}>
-      <span className="console-issue-detail-count-label">{label}</span>
-      <span className="console-issue-detail-count-value">{value}</span>
-    </button>
-  )
 }
 
 export function IssueDetailHeader({
@@ -101,9 +71,9 @@ export function IssueDetailHeader({
   const remove = useDeleteIssue(userId, project.projectId, issue.id)
   const priority = useIssuePriority(userId, project.projectId)
   const assignee = useIssueAssignee(userId, project.projectId)
-  const busy = status.isPending || priority.isPending || assignee.isPending || remove.isPending
-  const disabled = !canWrite || busy
-  const { heading, message } = splitTitle(issue.title)
+  const disabled =
+    !canWrite || status.isPending || priority.isPending || assignee.isPending || remove.isPending
+  const { heading, message } = splitIssueTitle(issue.title)
   const location = Option.getOrUndefined(issue.location)?.filename
   const statusLabel =
     issue.status === "unresolved"
@@ -111,18 +81,31 @@ export function IssueDetailHeader({
       : issue.status === "resolved"
         ? tc("status.resolved")
         : tc("status.ignored")
-  const formatter = numberFormat(i18n.language)
-  const format = (count: number) => formatter.format(count)
-  const link = `/issues/${issue.id}?projectId=${encodeURIComponent(project.projectId)}`
-
-  async function copy(value: string) {
-    try {
-      await navigator.clipboard.writeText(new URL(value, window.location.origin).href)
-      toast.add({ title: t("feed.copied"), type: "success" })
-    } catch {
-      toast.add({ title: t("feed.copyError"), type: "error" })
-    }
+  const fmt = numberFormat(i18n.language)
+  const copy = (value: string) => void copyWithToast(value, t("feed.copied"), t("feed.copyError"))
+  const copyLink = () => {
+    copy(
+      new URL(
+        `/issues/${issue.id}?projectId=${encodeURIComponent(project.projectId)}`,
+        window.location.origin,
+      ).href,
+    )
   }
+  const setStatus = (input: Parameters<typeof status.mutate>[0]) => () => {
+    status.mutate(input)
+  }
+  const counts = [
+    [
+      t("detail.summary.events"),
+      fmt.format(Option.getOrElse(issue.period_count, () => issue.count)),
+      onShowEvents,
+    ],
+    [
+      t("detail.summary.users", { period }),
+      fmt.format(Option.getOrElse(issue.period_user_count, () => 0)),
+      onShowUsers,
+    ],
+  ] as const
 
   return (
     <>
@@ -149,9 +132,7 @@ export function IssueDetailHeader({
                   variant="ghost"
                   size="icon-xs"
                   aria-label={t("feed.copyIssueLinks")}
-                  onClick={() => {
-                    void copy(link)
-                  }}
+                  onClick={copyLink}
                 >
                   <IconCopy aria-hidden="true" size="xs" />
                 </Button>
@@ -161,122 +142,71 @@ export function IssueDetailHeader({
         }
         actions={<IssueAssistantActions />}
       />
-      <header className="console-issue-detail-header">
-        <div className="console-issue-detail-summary">
-          <div className="console-issue-detail-heading-row">
-            <h1 className="console-issue-detail-heading">{heading}</h1>
+      <header className="border-b bg-background">
+        <div className="console-issue-detail-summary grid items-start gap-1.5 border-b px-4 py-2">
+          <div className="flex h-8 min-w-0 items-center gap-1.5">
+            <h1 className="text-base leading-tight font-medium wrap-anywhere text-foreground">
+              {heading}
+            </h1>
           </div>
-          <div className="console-issue-detail-counts">
-            <Count
-              label={t("detail.summary.events")}
-              value={format(Option.getOrElse(issue.period_count, () => issue.count))}
-              onClick={() => {
-                onShowEvents()
-              }}
-            />
-            <Count
-              label={t("detail.summary.users", { period })}
-              value={format(Option.getOrElse(issue.period_user_count, () => 0))}
-              onClick={() => {
-                onShowUsers()
-              }}
-            />
+          <div className="flex h-8 flex-nowrap items-center justify-end gap-4">
+            {counts.map(([label, value, onClick]) => (
+              <button
+                key={label}
+                type="button"
+                className="group flex cursor-pointer items-baseline gap-1 border-0 bg-transparent p-0"
+                onClick={onClick}
+              >
+                <span className="text-xs font-medium text-link group-hover:underline">{label}</span>
+                <span className="text-base font-medium text-foreground">{value}</span>
+              </button>
+            ))}
           </div>
           <div className="col-span-full">
-            {message === undefined ? null : (
-              <div className="console-issue-detail-message">
-                <span aria-hidden="true" className="console-issue-detail-level-bar" />
-                <p>{message}</p>
+            {message !== undefined && (
+              <div className="flex h-6 items-center gap-1.5 leading-tight text-foreground">
+                <span
+                  aria-hidden="true"
+                  className="h-3.5 w-0.75 shrink-0 rounded-2xs bg-level-error"
+                />
+                <p className="min-w-0 truncate">{message}</p>
               </div>
             )}
-            <div className="console-issue-detail-meta">
+            <div className="console-issue-detail-meta flex h-6 items-center gap-2 text-foreground">
               <span className="font-medium">{statusLabel}</span>
-              {location === undefined ? null : <span>{location}</span>}
+              {location !== undefined && <span>{location}</span>}
             </div>
           </div>
         </div>
-        <div className="console-issue-detail-actions">
-          <div className="console-issue-detail-action-group">
-            <ButtonGroup>
-              <Button
-                disabled={disabled}
-                onClick={() => {
-                  status.mutate(issue.status === "resolved" ? "unresolved" : "resolved")
-                }}
-              >
-                {issue.status === "resolved"
+        <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2">
+          <div className="flex flex-wrap items-center gap-1">
+            <SplitActionButton
+              disabled={disabled}
+              label={
+                issue.status === "resolved"
                   ? t("detail.actions.reopen")
-                  : t("detail.actions.resolve")}
-              </Button>
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  data-slot="button"
-                  render={
-                    <Button disabled={disabled} size="icon" aria-label={t("feed.resolveOptions")} />
-                  }
-                >
-                  <IconChevron aria-hidden="true" direction="down" size="xs" />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start">
-                  <DropdownMenuItem
-                    onClick={() => {
-                      status.mutate("resolved")
-                    }}
-                  >
-                    {t("feed.resolveNow")}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() => {
-                      status.mutate({ status: "resolved", resolvedInNextRelease: true })
-                    }}
-                  >
-                    {t("feed.resolveInNextRelease")}
-                  </DropdownMenuItem>
-                  <DropdownMenuItem
-                    onClick={() => {
-                      status.mutate("unresolved")
-                    }}
-                  >
-                    {t("detail.actions.reopen")}
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </ButtonGroup>
-            <ButtonGroup>
-              <Button
-                variant="secondary"
-                disabled={disabled || issue.status === "ignored"}
-                onClick={() => {
-                  status.mutate("ignored")
-                }}
-              >
-                {t("detail.actions.archive")}
-              </Button>
-              <DropdownMenu>
-                <DropdownMenuTrigger
-                  data-slot="button"
-                  render={
-                    <Button
-                      variant="secondary"
-                      size="icon"
-                      disabled={disabled}
-                      aria-label={t("feed.archiveOptions")}
-                    />
-                  }
-                >
-                  <IconChevron aria-hidden="true" direction="down" size="xs" />
-                </DropdownMenuTrigger>
-                <DropdownMenuContent align="start">
-                  <DropdownMenuItem
-                    onClick={() => {
-                      status.mutate("ignored")
-                    }}
-                  >
-                    {t("feed.forever")}
-                  </DropdownMenuItem>
-                </DropdownMenuContent>
-              </DropdownMenu>
-            </ButtonGroup>
+                  : t("detail.actions.resolve")
+              }
+              onClick={setStatus(issue.status === "resolved" ? "unresolved" : "resolved")}
+              menuLabel={t("feed.resolveOptions")}
+              items={[
+                [t("feed.resolveNow"), setStatus("resolved")],
+                [
+                  t("feed.resolveInNextRelease"),
+                  setStatus({ status: "resolved", resolvedInNextRelease: true }),
+                ],
+                [t("detail.actions.reopen"), setStatus("unresolved")],
+              ]}
+            />
+            <SplitActionButton
+              variant="secondary"
+              disabled={disabled}
+              primaryDisabled={disabled || issue.status === "ignored"}
+              label={t("detail.actions.archive")}
+              onClick={setStatus("ignored")}
+              menuLabel={t("feed.archiveOptions")}
+              items={[[t("feed.forever"), setStatus("ignored")]]}
+            />
             <DropdownMenu>
               <DropdownMenuTrigger
                 data-slot="button"
@@ -287,16 +217,10 @@ export function IssueDetailHeader({
                 <IconEllipsis aria-hidden="true" size="xs" />
               </DropdownMenuTrigger>
               <DropdownMenuContent align="start">
+                <DropdownMenuItem onClick={copyLink}>{t("feed.copyIssueLinks")}</DropdownMenuItem>
                 <DropdownMenuItem
                   onClick={() => {
-                    void copy(link)
-                  }}
-                >
-                  {t("feed.copyIssueLinks")}
-                </DropdownMenuItem>
-                <DropdownMenuItem
-                  onClick={() => {
-                    void copy(`${project.slug.toUpperCase()}-${issue.id.slice(0, 8)}`)
+                    copy(`${project.slug.toUpperCase()}-${issue.id.slice(0, 8)}`)
                   }}
                 >
                   {t("feed.copyIssueIds")}
@@ -314,9 +238,9 @@ export function IssueDetailHeader({
               </DropdownMenuContent>
             </DropdownMenu>
           </div>
-          <div className="console-issue-detail-action-group console-issue-detail-fields">
-            <div className="console-issue-detail-field">
-              <span className="console-issue-detail-field-label">{t("feed.priority")}</span>
+          <div className="flex flex-wrap items-center gap-4">
+            <div className="flex h-8 items-center gap-1">
+              <span className="shrink-0 text-muted-foreground">{t("feed.priority")}</span>
               <PriorityMenu
                 priority={issue.priority}
                 size="default"
@@ -326,8 +250,8 @@ export function IssueDetailHeader({
                 }}
               />
             </div>
-            <div className="console-issue-detail-field">
-              <span className="console-issue-detail-field-label">{t("feed.assignee")}</span>
+            <div className="flex h-8 items-center gap-1">
+              <span className="shrink-0 text-muted-foreground">{t("feed.assignee")}</span>
               <AssigneeMenu
                 assigneeId={issue.assignee_id}
                 size="default"
@@ -341,34 +265,27 @@ export function IssueDetailHeader({
             </div>
           </div>
         </div>
-        {status.isError ? (
+        {status.isError && (
           <p role="alert" className="px-4 pb-2 text-xs text-destructive">
             {t("detail.updateError")}
           </p>
-        ) : null}
+        )}
       </header>
-      <AlertDialog open={deleteOpen} onOpenChange={setDeleteOpen}>
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("detail.delete.title")}</AlertDialogTitle>
-            <AlertDialogDescription>{t("detail.delete.description")}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{t("detail.delete.cancel")}</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                remove.mutate(undefined, {
-                  onSuccess: () => {
-                    void navigate({ to: "/issues", search: { projectId: project.projectId } })
-                  },
-                })
-              }}
-            >
-              {t("detail.delete.confirm")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+      <ConfirmDialog
+        open={deleteOpen}
+        onOpenChange={setDeleteOpen}
+        title={t("detail.delete.title")}
+        description={t("detail.delete.description")}
+        cancelLabel={t("detail.delete.cancel")}
+        confirmLabel={t("detail.delete.confirm")}
+        pending={remove.isPending}
+        onConfirm={() => {
+          remove.mutate(undefined, {
+            onSuccess: () =>
+              void navigate({ to: "/issues", search: { projectId: project.projectId } }),
+          })
+        }}
+      />
     </>
   )
 }

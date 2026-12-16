@@ -10,14 +10,12 @@ import { useProjects } from "#/domains/projects/queries.ts"
 import { PageHeader } from "#/layout/PageHeader.tsx"
 import { pageTitle } from "#/shared/lib/route.ts"
 import { resolveRangeWindow } from "#/shared/lib/time.ts"
-import { QueryState } from "#/shared/query/QueryState.tsx"
+import { QueryBoundary } from "#/shared/query/QueryState.tsx"
 import { Button } from "@/index.ts"
 
 export const Route = createFileRoute("/events/")({
   validateSearch: parseEventsSearch,
-  head: ({ match }) => ({
-    meta: [{ title: pageTitle(match.context.i18n, "events:title") }],
-  }),
+  head: ({ match }) => ({ meta: [{ title: pageTitle(match.context.i18n, "events:title") }] }),
   component: EventsRoute,
 })
 
@@ -40,6 +38,7 @@ function EventsRoute() {
     ...(release === undefined ? {} : { release }),
     ...(start === undefined ? {} : { start }),
   }
+
   return (
     <>
       <PageHeader
@@ -47,7 +46,7 @@ function EventsRoute() {
         actions={
           <Button
             variant="outline"
-            disabled={!projects.project}
+            disabled={projects.project === undefined}
             onClick={() => {
               setNow(new Date())
               void queryClient.invalidateQueries({
@@ -64,28 +63,18 @@ function EventsRoute() {
           search={search}
           projects={projects.projects}
           projectId={projects.project?.projectId}
-          onChange={(next) => {
+          onChange={(next) =>
             void navigate({
-              search: (previous) => parseEventsSearch({ ...previous, ...next }),
+              search: (prev) => parseEventsSearch({ ...prev, ...next }),
               replace: next.projectId === undefined,
             })
-          }}
+          }
         />
-        {projects.isPending || projects.isError || !projects.project ? (
-          <QueryState
-            pending={projects.isPending}
-            error={projects.error}
-            onRetry={() => {
-              void projects.refetch()
-            }}
-          />
-        ) : (
-          <EventsList
-            userId={projects.userId}
-            projectId={projects.project.projectId}
-            filters={filters}
-          />
-        )}
+        <QueryBoundary query={{ ...projects, data: projects.project }}>
+          {(project) => (
+            <EventsList userId={projects.userId} projectId={project.projectId} filters={filters} />
+          )}
+        </QueryBoundary>
       </div>
     </>
   )

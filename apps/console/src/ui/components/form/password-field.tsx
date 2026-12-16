@@ -9,8 +9,7 @@ import {
   InputGroupInput,
 } from "@/components/ui/input-group.tsx"
 
-import { useFieldContext } from "./contexts.ts"
-import { FieldShell } from "./field-parts.tsx"
+import { FieldShell, useTextFieldBinding } from "./field-parts.tsx"
 
 export function PasswordField({
   label,
@@ -25,9 +24,8 @@ export function PasswordField({
   readonly showLabel: string
   readonly hideLabel: string
 }) {
-  const field = useFieldContext<string>()
+  const { field, invalid, inputProps } = useTextFieldBinding(onChange)
   const [visible, setVisible] = useState(false)
-  const invalid = field.state.meta.isTouched && !field.state.meta.isValid
 
   return (
     <FieldShell
@@ -38,19 +36,7 @@ export function PasswordField({
       invalid={invalid}
     >
       <InputGroup>
-        <InputGroupInput
-          id={field.name}
-          name={field.name}
-          type={visible ? "text" : "password"}
-          value={field.state.value}
-          aria-invalid={invalid}
-          onBlur={field.handleBlur}
-          onChange={(event) => {
-            field.handleChange(event.target.value)
-            onChange?.(event)
-          }}
-          {...props}
-        />
+        <InputGroupInput type={visible ? "text" : "password"} {...inputProps} {...props} />
         {field.state.value === "" ? null : (
           <InputGroupAddon align="inline-end">
             <InputGroupButton

@@ -1,6 +1,7 @@
 import { IconDelete } from "@sentry/icons/delete"
 import { createFileRoute, Link } from "@tanstack/react-router"
 import type { AlertRuleView, CreateAlertRuleArgs } from "@watchpost/contract"
+import { cn } from "cn"
 import { Option } from "effect"
 import type { TFunction } from "i18next"
 import { useState } from "react"
@@ -19,16 +20,9 @@ import { SettingsCard, SettingsPage } from "#/domains/settings/SettingsCard.tsx"
 import { PageHeader } from "#/layout/PageHeader.tsx"
 import { pageTitle } from "#/shared/lib/route.ts"
 import { formatTime } from "#/shared/lib/time.ts"
-import { QueryState } from "#/shared/query/QueryState.tsx"
+import { QueryBoundary } from "#/shared/query/QueryState.tsx"
+import { ConfirmDialog } from "#/shared/ui/ConfirmDialog.tsx"
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
   Badge,
   Button,
   Dialog,
@@ -57,88 +51,80 @@ export const Route = createFileRoute("/settings/projects/$projectId/alerts")({
 })
 
 type ConditionType = CreateAlertRuleArgs["payload"]["condition"]["type"]
-
-const conditionLabel = (t: TFunction<"settings">, type: ConditionType) => {
-  const labels = {
-    new_issue: t("alerts.condition.newIssue"),
-    regression: t("alerts.condition.regression"),
-    event_frequency: t("alerts.condition.frequency"),
-  } satisfies Record<ConditionType, string>
-  return labels[type]
-}
-
-const throttleLabel = (t: TFunction<"settings">, seconds: number) => {
-  const labels: Record<string, string> = {
-    "0": t("alerts.throttle.none"),
-    "300": t("alerts.throttle.5m"),
-    "1800": t("alerts.throttle.30m"),
-    "3600": t("alerts.throttle.1h"),
-    "86400": t("alerts.throttle.1d"),
-  }
-  return labels[String(seconds)] ?? t("alerts.throttle.seconds", { count: seconds })
-}
-
-const windowLabel = (t: TFunction<"settings">, seconds: number) => {
-  const labels: Record<string, string> = {
-    "300": t("alerts.window.5m"),
-    "900": t("alerts.window.15m"),
-    "3600": t("alerts.window.1h"),
-    "21600": t("alerts.window.6h"),
-    "86400": t("alerts.window.1d"),
-  }
-  return labels[String(seconds)] ?? t("alerts.window.seconds", { count: seconds })
-}
-
-const conditionSummary = (t: TFunction<"settings">, rule: AlertRuleView) => {
-  const condition = rule.condition
-  if (condition.type !== "event_frequency") return conditionLabel(t, condition.type)
-  return t("alerts.condition.frequencySummary", {
-    count: condition.threshold,
-    window: windowLabel(t, condition.window_seconds),
-  })
-}
-
 type AlertDialogState =
   | { readonly kind: "idle" }
   | { readonly kind: "create" }
-  | { readonly kind: "edit"; readonly rule: AlertRuleView }
-  | { readonly kind: "delete"; readonly rule: AlertRuleView }
+  | { readonly kind: "edit" | "delete"; readonly rule: AlertRuleView }
+
+const conditionLabel = (t: TFunction<"settings">, type: ConditionType) =>
+  ({
+    new_issue: t("alerts.condition.newIssue"),
+    regression: t("alerts.condition.regression"),
+    event_frequency: t("alerts.condition.frequency"),
+  })[type]
+
+const durationLabel = (t: TFunction<"settings">, kind: "throttle" | "window", seconds: number) => {
+  if (kind === "throttle") {
+    switch (seconds) {
+      case 0:
+        return t("alerts.throttle.none")
+      case 300:
+        return t("alerts.throttle.5m")
+      case 1800:
+        return t("alerts.throttle.30m")
+      case 3600:
+        return t("alerts.throttle.1h")
+      case 86400:
+        return t("alerts.throttle.1d")
+      default:
+        return t("alerts.throttle.seconds", { count: seconds })
+    }
+  }
+  switch (seconds) {
+    case 300:
+      return t("alerts.window.5m")
+    case 900:
+      return t("alerts.window.15m")
+    case 3600:
+      return t("alerts.window.1h")
+    case 21600:
+      return t("alerts.window.6h")
+    case 86400:
+      return t("alerts.window.1d")
+    default:
+      return t("alerts.window.seconds", { count: seconds })
+  }
+}
+
+const toastOpts = (ok: string, err: string, after?: () => void) => ({
+  onSuccess: () => {
+    after?.()
+    toast.add({ title: ok })
+  },
+  onError: () => {
+    toast.add({ title: err })
+  },
+})
+
+const CARD_SKELETON = (
+  <div className="p-4">
+    <Skeleton className="h-16 w-full" />
+  </div>
+)
 
 function ProjectAlertsRoute() {
   const { projectId } = Route.useParams()
   const { t, i18n } = useTranslation("settings")
   const { t: tc } = useTranslation("common")
-  const projects = useProjects(projectId, { autoSelect: false })
-  const project = projects.projects.find((candidate) => candidate.projectId === projectId)
-  const canAdmin = project?.canAdmin ?? false
+  const canAdmin = useProjects(projectId, { autoSelect: false }).project?.canAdmin ?? false
   const rules = useAlertRules(projectId)
   const hits = useAlertHits(projectId)
   const create = useCreateAlertRule(projectId)
   const update = useUpdateAlertRule(projectId)
   const remove = useDeleteAlertRule(projectId)
   const [dialog, setDialog] = useState<AlertDialogState>({ kind: "idle" })
-
-  const toggle = (rule: AlertRuleView, enabled: boolean) => {
-    update.mutate(
-      {
-        ruleId: rule.id,
-        payload: {
-          name: rule.name,
-          condition: rule.condition,
-          throttleSeconds: rule.throttleSeconds,
-          enabled,
-          actions: rule.actions,
-        },
-      },
-      {
-        onSuccess: () => {
-          toast.add({ title: t("alerts.updated") })
-        },
-        onError: () => {
-          toast.add({ title: t("alerts.updateFailed") })
-        },
-      },
-    )
+  const close = () => {
+    setDialog({ kind: "idle" })
   }
 
   return (
@@ -160,156 +146,158 @@ function ProjectAlertsRoute() {
             </Button>
           }
         >
-          {rules.isPending ? (
-            <div className="flex flex-col gap-2 p-4">
-              <Skeleton className="h-12 w-full" />
-              <Skeleton className="h-12 w-full" />
-            </div>
-          ) : rules.isError ? (
-            <div className="p-4">
-              <QueryState
-                pending={false}
-                error={rules.error}
-                onRetry={() => {
-                  void rules.refetch()
-                }}
-              />
-            </div>
-          ) : rules.data.rules.length === 0 ? (
-            <div className="p-4">
-              <QueryState
-                emptyTitle={t("alerts.rules.empty")}
-                emptyDescription={t("alerts.rules.emptyDescription")}
-              />
-            </div>
-          ) : (
-            <ul className="divide-y">
-              {rules.data.rules.map((rule) => (
-                <li key={rule.id} className="flex flex-wrap items-start gap-3 px-4 py-3">
-                  <div className="flex min-w-0 flex-1 flex-col gap-1">
-                    <div className="flex flex-wrap items-center gap-2">
-                      <span className="truncate text-sm font-medium">{rule.name}</span>
-                      {rule.enabled ? null : (
-                        <Badge variant="outline">{t("alerts.rules.disabled")}</Badge>
-                      )}
-                      {rule.actions.length === 0 ? (
-                        <Badge variant="outline">{t("alerts.rules.noAction")}</Badge>
-                      ) : null}
+          <QueryBoundary
+            query={rules}
+            isEmpty={(d) => d.rules.length === 0}
+            emptyTitle={t("alerts.rules.empty")}
+            emptyDescription={t("alerts.rules.emptyDescription")}
+            pendingFallback={
+              <div className="flex flex-col gap-2 p-4">
+                <Skeleton className="h-12 w-full" />
+                <Skeleton className="h-12 w-full" />
+              </div>
+            }
+          >
+            {(data) => (
+              <ul className="divide-y">
+                {data.rules.map((rule) => (
+                  <li key={rule.id} className="flex flex-wrap items-start gap-3 px-4 py-3">
+                    <div className="flex min-w-0 flex-1 flex-col gap-1">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="truncate text-sm font-medium">{rule.name}</span>
+                        {!rule.enabled && (
+                          <Badge variant="outline">{t("alerts.rules.disabled")}</Badge>
+                        )}
+                        {rule.actions.length === 0 && (
+                          <Badge variant="outline">{t("alerts.rules.noAction")}</Badge>
+                        )}
+                      </div>
+                      <span className="text-xs text-muted-foreground">
+                        {rule.condition.type === "event_frequency"
+                          ? t("alerts.condition.frequencySummary", {
+                              count: rule.condition.threshold,
+                              window: durationLabel(t, "window", rule.condition.window_seconds),
+                            })
+                          : conditionLabel(t, rule.condition.type)}
+                        {" · "}
+                        {rule.throttleSeconds === 0
+                          ? t("alerts.throttle.none")
+                          : t("alerts.rules.throttleSummary", {
+                              value: durationLabel(t, "throttle", rule.throttleSeconds),
+                            })}
+                        {" · "}
+                        {rule.actions.length === 0
+                          ? t("alerts.rules.actionsNone")
+                          : t("alerts.rules.actionsWebhook", { count: rule.actions.length })}
+                      </span>
+                      <span className="text-xs text-muted-foreground">
+                        {Option.match(rule.lastFiredAt, {
+                          onNone: () => t("alerts.rules.neverFired"),
+                          onSome: (firedAt) =>
+                            `${t("alerts.rules.hitsLabel", { count: rule.hits })} · ${t("alerts.rules.lastFired", { time: formatTime(firedAt, i18n.language) })}`,
+                        })}
+                      </span>
                     </div>
-                    <span className="text-xs text-muted-foreground">
-                      {conditionSummary(t, rule)}
-                      {" · "}
-                      {rule.throttleSeconds === 0
-                        ? t("alerts.throttle.none")
-                        : t("alerts.rules.throttleSummary", {
-                            value: throttleLabel(t, rule.throttleSeconds),
-                          })}
-                      {" · "}
-                      {rule.actions.length === 0
-                        ? t("alerts.rules.actionsNone")
-                        : t("alerts.rules.actionsWebhook", { count: rule.actions.length })}
-                    </span>
-                    <span className="text-xs text-muted-foreground">
-                      {Option.match(rule.lastFiredAt, {
-                        onNone: () => t("alerts.rules.neverFired"),
-                        onSome: (firedAt) =>
-                          `${t("alerts.rules.hitsLabel", { count: rule.hits })} · ${t("alerts.rules.lastFired", { time: formatTime(firedAt, i18n.language) })}`,
-                      })}
-                    </span>
-                  </div>
-                  <div className="flex flex-none items-center gap-2">
-                    <Switch
-                      aria-label={t("alerts.rules.toggle")}
-                      checked={rule.enabled}
-                      disabled={!canAdmin || update.isPending}
-                      onCheckedChange={(checked) => {
-                        toggle(rule, checked)
-                      }}
-                    />
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={!canAdmin}
-                      onClick={() => {
-                        setDialog({ kind: "edit", rule })
-                      }}
-                    >
-                      {tc("actions.edit")}
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      aria-label={t("alerts.rules.delete")}
-                      disabled={!canAdmin}
-                      onClick={() => {
-                        setDialog({ kind: "delete", rule })
-                      }}
-                    >
-                      <IconDelete aria-hidden="true" />
-                    </Button>
-                  </div>
-                </li>
-              ))}
-            </ul>
-          )}
+                    <div className="flex flex-none items-center gap-2">
+                      <Switch
+                        aria-label={t("alerts.rules.toggle")}
+                        checked={rule.enabled}
+                        disabled={!canAdmin || update.isPending}
+                        onCheckedChange={(enabled) => {
+                          update.mutate(
+                            {
+                              ruleId: rule.id,
+                              payload: {
+                                name: rule.name,
+                                condition: rule.condition,
+                                throttleSeconds: rule.throttleSeconds,
+                                enabled,
+                                actions: rule.actions,
+                              },
+                            },
+                            toastOpts(t("alerts.updated"), t("alerts.updateFailed")),
+                          )
+                        }}
+                      />
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        disabled={!canAdmin}
+                        onClick={() => {
+                          setDialog({ kind: "edit", rule })
+                        }}
+                      >
+                        {tc("actions.edit")}
+                      </Button>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        aria-label={t("alerts.rules.delete")}
+                        disabled={!canAdmin}
+                        onClick={() => {
+                          setDialog({ kind: "delete", rule })
+                        }}
+                      >
+                        <IconDelete aria-hidden="true" />
+                      </Button>
+                    </div>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </QueryBoundary>
         </SettingsCard>
 
         <SettingsCard title={t("alerts.hits.title")} description={t("alerts.hits.description")}>
-          {hits.isPending ? (
-            <div className="p-4">
-              <Skeleton className="h-16 w-full" />
-            </div>
-          ) : hits.isError ? (
-            <div className="p-4">
-              <QueryState
-                pending={false}
-                error={hits.error}
-                onRetry={() => {
-                  void hits.refetch()
-                }}
-              />
-            </div>
-          ) : hits.data.hits.length === 0 ? (
-            <div className="p-4">
-              <QueryState
-                emptyTitle={t("alerts.hits.empty")}
-                emptyDescription={t("alerts.hits.emptyDescription")}
-              />
-            </div>
-          ) : (
-            <table className="w-full text-sm">
-              <thead>
-                <tr className="border-b text-xs text-muted-foreground">
-                  <th className="px-4 py-2 text-left font-medium">{t("alerts.hits.firedAt")}</th>
-                  <th className="px-4 py-2 text-left font-medium">{t("alerts.hits.rule")}</th>
-                  <th className="px-4 py-2 text-left font-medium">{t("alerts.hits.issue")}</th>
-                  <th className="px-4 py-2 text-right font-medium">{t("alerts.hits.observed")}</th>
-                </tr>
-              </thead>
-              <tbody>
-                {hits.data.hits.map((hit) => (
-                  <tr key={hit.id} className="border-b last:border-0">
-                    <td className="px-4 py-2 whitespace-nowrap text-muted-foreground">
-                      {formatTime(hit.firedAt, i18n.language)}
-                    </td>
-                    <td className="px-4 py-2">{hit.ruleName}</td>
-                    <td className="px-4 py-2">
-                      <Link
-                        to="/issues/$issueId"
-                        params={{ issueId: hit.issueId }}
-                        search={{ projectId }}
-                        className="underline-offset-2 hover:underline"
-                      >
-                        {hit.issueId.slice(0, 8)}
-                      </Link>
-                    </td>
-                    <td className="px-4 py-2 text-right tabular-nums">{hit.observed}</td>
+          <QueryBoundary
+            query={hits}
+            isEmpty={(d) => d.hits.length === 0}
+            emptyTitle={t("alerts.hits.empty")}
+            emptyDescription={t("alerts.hits.emptyDescription")}
+            pendingFallback={CARD_SKELETON}
+          >
+            {(data) => (
+              <table className="w-full text-sm">
+                <thead>
+                  <tr className="border-b text-xs text-muted-foreground">
+                    {[
+                      [t("alerts.hits.firedAt"), "text-left"],
+                      [t("alerts.hits.rule"), "text-left"],
+                      [t("alerts.hits.issue"), "text-left"],
+                      [t("alerts.hits.observed"), "text-right"],
+                    ].map(([label, align]) => (
+                      <th key={label} className={cn("px-4 py-2 font-medium", align)}>
+                        {label}
+                      </th>
+                    ))}
                   </tr>
-                ))}
-              </tbody>
-            </table>
-          )}
+                </thead>
+                <tbody>
+                  {data.hits.map((hit) => (
+                    <tr key={hit.id} className="border-b last:border-0">
+                      <td className="px-4 py-2 whitespace-nowrap text-muted-foreground">
+                        {formatTime(hit.firedAt, i18n.language)}
+                      </td>
+                      <td className="px-4 py-2">{hit.ruleName}</td>
+                      <td className="px-4 py-2">
+                        <Link
+                          to="/issues/$issueId"
+                          params={{ issueId: hit.issueId }}
+                          search={{ projectId }}
+                          className="underline-offset-2 hover:underline"
+                        >
+                          {hit.issueId.slice(0, 8)}
+                        </Link>
+                      </td>
+                      <td className="px-4 py-2 text-right tabular-nums">{hit.observed}</td>
+                    </tr>
+                  ))}
+                </tbody>
+              </table>
+            )}
+          </QueryBoundary>
         </SettingsCard>
+
         <AlertDeliveriesCard projectId={projectId} canAdmin={canAdmin} />
       </SettingsPage>
 
@@ -317,80 +305,42 @@ function ProjectAlertsRoute() {
         key={dialog.kind === "create" ? "new" : dialog.kind === "edit" ? dialog.rule.id : "closed"}
         rule={dialog.kind === "create" ? "new" : dialog.kind === "edit" ? dialog.rule : undefined}
         busy={create.isPending || update.isPending}
-        onClose={() => {
-          setDialog({ kind: "idle" })
-        }}
+        onClose={close}
         onSubmit={(payload) => {
           if (dialog.kind === "create") {
-            create.mutate(payload, {
-              onSuccess: () => {
-                setDialog({ kind: "idle" })
-                toast.add({ title: t("alerts.created") })
-              },
-              onError: () => {
-                toast.add({ title: t("alerts.createFailed") })
-              },
-            })
-            return
+            create.mutate(payload, toastOpts(t("alerts.created"), t("alerts.createFailed"), close))
+          } else if (dialog.kind === "edit") {
+            update.mutate(
+              { ruleId: dialog.rule.id, payload },
+              toastOpts(t("alerts.updated"), t("alerts.updateFailed"), close),
+            )
           }
-          if (dialog.kind !== "edit") return
-          update.mutate(
-            { ruleId: dialog.rule.id, payload },
-            {
-              onSuccess: () => {
-                setDialog({ kind: "idle" })
-                toast.add({ title: t("alerts.updated") })
-              },
-              onError: () => {
-                toast.add({ title: t("alerts.updateFailed") })
-              },
-            },
-          )
         }}
       />
 
-      <AlertDialog
+      <ConfirmDialog
         open={dialog.kind === "delete"}
         onOpenChange={(open) => {
-          if (!open) setDialog({ kind: "idle" })
+          if (!open) close()
         }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>{t("alerts.deleteTitle")}</AlertDialogTitle>
-            <AlertDialogDescription>{t("alerts.deleteDescription")}</AlertDialogDescription>
-          </AlertDialogHeader>
-          <AlertDialogFooter>
-            <AlertDialogCancel>{tc("actions.cancel")}</AlertDialogCancel>
-            <AlertDialogAction
-              onClick={() => {
-                if (dialog.kind !== "delete") return
-                remove.mutate(dialog.rule.id, {
-                  onSuccess: () => {
-                    setDialog({ kind: "idle" })
-                    toast.add({ title: t("alerts.deleted") })
-                  },
-                  onError: () => {
-                    toast.add({ title: t("alerts.deleteFailed") })
-                  },
-                })
-              }}
-            >
-              {t("alerts.rules.delete")}
-            </AlertDialogAction>
-          </AlertDialogFooter>
-        </AlertDialogContent>
-      </AlertDialog>
+        title={t("alerts.deleteTitle")}
+        description={t("alerts.deleteDescription")}
+        confirmLabel={t("alerts.rules.delete")}
+        pending={remove.isPending}
+        onConfirm={() => {
+          if (dialog.kind === "delete") {
+            remove.mutate(
+              dialog.rule.id,
+              toastOpts(t("alerts.deleted"), t("alerts.deleteFailed"), close),
+            )
+          }
+        }}
+      />
     </>
   )
 }
 
-function RuleDialog({
-  rule,
-  busy,
-  onClose,
-  onSubmit,
-}: {
+function RuleDialog(p: {
   readonly rule: AlertRuleView | "new" | undefined
   readonly busy: boolean
   readonly onClose: () => void
@@ -398,38 +348,64 @@ function RuleDialog({
 }) {
   const { t } = useTranslation("settings")
   const { t: tc } = useTranslation("common")
-  const existing = rule === "new" ? undefined : rule
-  const [name, setName] = useState(existing?.name ?? "")
-  const [type, setType] = useState<ConditionType>(existing?.condition.type ?? "new_issue")
-  const [threshold, setThreshold] = useState(
-    String(existing?.condition.type === "event_frequency" ? existing.condition.threshold : 10),
-  )
-  const [windowSeconds, setWindowSeconds] = useState(
-    String(
-      existing?.condition.type === "event_frequency" ? existing.condition.window_seconds : 3600,
-    ),
-  )
-  const [throttleSeconds, setThrottleSeconds] = useState(String(existing?.throttleSeconds ?? 300))
-  const [webhook, setWebhook] = useState(() => existing?.actions[0]?.url ?? "")
-  const [enabled, setEnabled] = useState(existing?.enabled ?? true)
-  const thresholdValue = Number.parseInt(threshold, 10)
-  const windowValue = Number.parseInt(windowSeconds, 10)
-  const throttleValue = Number.parseInt(throttleSeconds, 10)
+  const existing = p.rule === "new" ? undefined : p.rule
+  const freq = existing?.condition.type === "event_frequency" ? existing.condition : undefined
+  const [form, setForm] = useState({
+    name: existing?.name ?? "",
+    type: existing?.condition.type ?? "new_issue",
+    threshold: String(freq?.threshold ?? 10),
+    windowSeconds: String(freq?.window_seconds ?? 3600),
+    throttleSeconds: String(existing?.throttleSeconds ?? 300),
+    webhook: existing?.actions[0]?.url ?? "",
+    enabled: existing?.enabled ?? true,
+  })
+  const patch = (next: Partial<typeof form>) => {
+    setForm((prev) => ({ ...prev, ...next }))
+  }
+  const thresholdValue = Number.parseInt(form.threshold, 10)
+  const windowValue = Number.parseInt(form.windowSeconds, 10)
+  const throttleValue = Number.parseInt(form.throttleSeconds, 10)
   const valid =
-    name.trim().length > 0 &&
+    form.name.trim().length > 0 &&
     Number.isFinite(throttleValue) &&
     throttleValue >= 0 &&
-    (type !== "event_frequency" ||
+    (form.type !== "event_frequency" ||
       (Number.isFinite(thresholdValue) &&
         thresholdValue >= 0 &&
         Number.isFinite(windowValue) &&
         windowValue > 0))
 
+  const field = (
+    id: string,
+    label: string,
+    key: "name" | "threshold" | "windowSeconds" | "throttleSeconds" | "webhook",
+    opts?: {
+      readonly hint?: string
+      readonly placeholder?: string
+      readonly numeric?: boolean
+      readonly className?: string
+    },
+  ) => (
+    <div className={cn("flex flex-col gap-2", opts?.className)}>
+      <Label htmlFor={id}>{label}</Label>
+      <Input
+        id={id}
+        inputMode={opts?.numeric === true ? "numeric" : undefined}
+        placeholder={opts?.placeholder}
+        value={form[key]}
+        onChange={(e) => {
+          patch({ [key]: e.target.value })
+        }}
+      />
+      {opts?.hint !== undefined && <p className="text-xs text-muted-foreground">{opts.hint}</p>}
+    </div>
+  )
+
   return (
     <Dialog
-      open={rule !== undefined}
+      open={p.rule !== undefined}
       onOpenChange={(open) => {
-        if (!open) onClose()
+        if (!open) p.onClose()
       }}
     >
       <DialogContent className="sm:max-w-lg">
@@ -440,26 +416,17 @@ function RuleDialog({
           <DialogDescription>{t("alerts.dialog.description")}</DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-4">
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="alert-name">{t("alerts.dialog.name")}</Label>
-            <Input
-              id="alert-name"
-              value={name}
-              onChange={(event) => {
-                setName(event.target.value)
-              }}
-            />
-          </div>
+          {field("alert-name", t("alerts.dialog.name"), "name")}
           <div className="flex flex-col gap-2">
             <Label htmlFor="alert-condition">{t("alerts.dialog.condition")}</Label>
             <Select
-              value={type}
-              onValueChange={(value) => {
-                setType(value === "regression" || value === "event_frequency" ? value : "new_issue")
+              value={form.type}
+              onValueChange={(v) => {
+                patch({ type: v === "regression" || v === "event_frequency" ? v : "new_issue" })
               }}
             >
               <SelectTrigger id="alert-condition">
-                <SelectValue>{conditionLabel(t, type)}</SelectValue>
+                <SelectValue>{conditionLabel(t, form.type)}</SelectValue>
               </SelectTrigger>
               <SelectContent>
                 <SelectItem value="new_issue">{t("alerts.condition.newIssue")}</SelectItem>
@@ -468,88 +435,58 @@ function RuleDialog({
               </SelectContent>
             </Select>
           </div>
-          {type !== "event_frequency" ? null : (
+          {form.type === "event_frequency" && (
             <div className="flex gap-3">
-              <div className="flex flex-1 flex-col gap-2">
-                <Label htmlFor="alert-threshold">{t("alerts.dialog.threshold")}</Label>
-                <Input
-                  id="alert-threshold"
-                  inputMode="numeric"
-                  value={threshold}
-                  onChange={(event) => {
-                    setThreshold(event.target.value)
-                  }}
-                />
-              </div>
-              <div className="flex flex-1 flex-col gap-2">
-                <Label htmlFor="alert-window">{t("alerts.dialog.window")}</Label>
-                <Input
-                  id="alert-window"
-                  inputMode="numeric"
-                  value={windowSeconds}
-                  onChange={(event) => {
-                    setWindowSeconds(event.target.value)
-                  }}
-                />
-                <p className="text-xs text-muted-foreground">{t("alerts.dialog.windowHint")}</p>
-              </div>
+              {field("alert-threshold", t("alerts.dialog.threshold"), "threshold", {
+                numeric: true,
+                className: "flex-1",
+              })}
+              {field("alert-window", t("alerts.dialog.window"), "windowSeconds", {
+                hint: t("alerts.dialog.windowHint"),
+                numeric: true,
+                className: "flex-1",
+              })}
             </div>
           )}
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="alert-throttle">{t("alerts.dialog.throttle")}</Label>
-            <Input
-              id="alert-throttle"
-              inputMode="numeric"
-              value={throttleSeconds}
-              onChange={(event) => {
-                setThrottleSeconds(event.target.value)
-              }}
-            />
-            <p className="text-xs text-muted-foreground">{t("alerts.dialog.throttleHint")}</p>
-          </div>
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="alert-webhook">{t("alerts.dialog.webhook")}</Label>
-            <Input
-              id="alert-webhook"
-              placeholder="https://example.com/hook"
-              value={webhook}
-              onChange={(event) => {
-                setWebhook(event.target.value)
-              }}
-            />
-            <p className="text-xs text-muted-foreground">{t("alerts.dialog.webhookHint")}</p>
-          </div>
+          {field("alert-throttle", t("alerts.dialog.throttle"), "throttleSeconds", {
+            hint: t("alerts.dialog.throttleHint"),
+            numeric: true,
+          })}
+          {field("alert-webhook", t("alerts.dialog.webhook"), "webhook", {
+            placeholder: "https://example.com/hook",
+            hint: t("alerts.dialog.webhookHint"),
+          })}
           <div className="flex items-center gap-2">
             <Switch
               id="alert-enabled"
-              checked={enabled}
-              onCheckedChange={(checked) => {
-                setEnabled(checked)
+              checked={form.enabled}
+              onCheckedChange={(enabled) => {
+                patch({ enabled })
               }}
             />
             <Label htmlFor="alert-enabled">{t("alerts.dialog.enabled")}</Label>
           </div>
         </div>
         <DialogFooter>
-          <Button variant="outline" onClick={onClose}>
+          <Button variant="outline" onClick={p.onClose}>
             {tc("actions.cancel")}
           </Button>
           <Button
-            disabled={!valid || busy}
+            disabled={!valid || p.busy}
             onClick={() => {
-              const url = webhook.trim()
-              onSubmit({
-                name: name.trim(),
+              const url = form.webhook.trim()
+              p.onSubmit({
+                name: form.name.trim(),
                 condition:
-                  type === "event_frequency"
+                  form.type === "event_frequency"
                     ? {
                         type: "event_frequency",
                         threshold: thresholdValue,
                         window_seconds: windowValue,
                       }
-                    : { type },
+                    : { type: form.type },
                 throttleSeconds: throttleValue,
-                enabled,
+                enabled: form.enabled,
                 actions: url === "" ? [] : [{ type: "webhook", url }],
               })
             }}

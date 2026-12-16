@@ -1,57 +1,54 @@
-import { queryOptions, useQuery } from "@tanstack/react-query"
+import { useQuery } from "@tanstack/react-query"
 import { Option } from "effect"
 
 import { authClient } from "#/auth/client.ts"
 
-const requestFailed = (cause: unknown) => new Error(undefined, { cause })
-
-const organizationKeys = {
-  list: (userId: Option.Option<string>) =>
-    ["organizations", Option.getOrUndefined(userId)] as const,
-  members: (userId: Option.Option<string>, organizationId: Option.Option<string>) =>
-    [
-      "organization-members",
-      Option.getOrUndefined(userId),
-      Option.getOrUndefined(organizationId),
-    ] as const,
-  teams: (userId: Option.Option<string>, organizationId: Option.Option<string>) =>
-    [
-      "organization-teams",
-      Option.getOrUndefined(userId),
-      Option.getOrUndefined(organizationId),
-    ] as const,
+async function runAuthOrg<T>(
+  call: Promise<
+    { readonly data: T; readonly error: null } | { readonly data: null; readonly error: object }
+  >,
+): Promise<NonNullable<T>> {
+  const result = await call
+  if (result.error !== null || result.data === null || result.data === undefined) {
+    throw new Error(undefined, { cause: result.error })
+  }
+  return result.data
 }
 
-function organizationsQueryOptions(userId: Option.Option<string>) {
-  return queryOptions({
-    queryKey: organizationKeys.list(userId),
-    enabled: Option.isSome(userId),
-    queryFn: async ({ signal }) => {
-      const result = await authClient.organization.list({ fetchOptions: { signal } })
-      if (result.error) {
-        throw requestFailed(result.error)
-      }
-      return result.data
-    },
+function useOrgScopedQuery<T>(
+  scope: "organization-teams" | "organization-members",
+  organizationId: Option.Option<string>,
+  queryFn: (orgId: string, signal: AbortSignal) => Promise<T>,
+) {
+  const userId = authClient.useSession().data?.user.id
+  const orgId = Option.getOrUndefined(organizationId)
+  return useQuery({
+    queryKey: [scope, userId, orgId],
+    enabled: orgId !== undefined && userId !== undefined,
+    queryFn: ({ signal }) => queryFn(orgId ?? "", signal),
   })
 }
 
 export function useOrganizations() {
-  const { data: session } = authClient.useSession()
-  return useQuery(organizationsQueryOptions(Option.fromUndefinedOr(session?.user.id)))
+  const userId = authClient.useSession().data?.user.id
+  return useQuery({
+    queryKey: ["organizations", userId],
+    enabled: userId !== undefined,
+    queryFn: ({ signal }) => runAuthOrg(authClient.organization.list({ fetchOptions: { signal } })),
+  })
 }
 
 export function useActiveOrganization() {
   const { data: session } = authClient.useSession()
   const organizations = useOrganizations()
+  const list = organizations.data ?? []
   const organizationId =
-    organizations.data?.find(
-      (organization) => organization.id === session?.session.activeOrganizationId,
-    )?.id ?? organizations.data?.[0]?.id
+    list.find((organization) => organization.id === session?.session.activeOrganizationId)?.id ??
+    list[0]?.id
   return {
     userId: session?.user.id,
     organizationId,
-    organizations: organizations.data ?? [],
+    organizations: list,
     isPending: organizations.isPending,
     error: organizations.error ?? undefined,
   }
@@ -63,55 +60,37 @@ export type OrganizationMember = {
   readonly email: string
 }
 
-function membersQueryOptions(userId: Option.Option<string>, organizationId: Option.Option<string>) {
-  return queryOptions({
-    queryKey: organizationKeys.members(userId, organizationId),
-    enabled: Option.isSome(organizationId) && Option.isSome(userId),
-    queryFn: async ({ signal }): Promise<OrganizationMember[]> => {
-      const result = await authClient.organization.listMembers({
-        query: { organizationId: Option.getOrElse(organizationId, () => "") },
-        fetchOptions: { signal },
-      })
-      if (result.error) {
-        throw requestFailed(result.error)
-      }
-      return result.data.members.map((member) => ({
-        id: member.user.id,
-        name: member.user.name,
-        email: member.user.email,
-      }))
-    },
-  })
-}
-
-type OrganizationTeam = {
+export type OrganizationTeam = {
   readonly id: string
   readonly name: string
 }
 
-function teamsQueryOptions(userId: Option.Option<string>, organizationId: Option.Option<string>) {
-  return queryOptions({
-    queryKey: organizationKeys.teams(userId, organizationId),
-    enabled: Option.isSome(organizationId) && Option.isSome(userId),
-    queryFn: async ({ signal }): Promise<OrganizationTeam[]> => {
-      const result = await authClient.organization.listTeams({
-        query: { organizationId: Option.getOrElse(organizationId, () => "") },
-        fetchOptions: { signal },
-      })
-      if (result.error) {
-        throw requestFailed(result.error)
-      }
-      return result.data.map((team) => ({ id: team.id, name: team.name }))
+export const useOrganizationTeams = (organizationId: Option.Option<string>) =>
+  useOrgScopedQuery(
+    "organization-teams",
+    organizationId,
+    async (orgId, signal): Promise<readonly OrganizationTeam[]> => {
+      const data = await runAuthOrg(
+        authClient.organization.listTeams({
+          query: { organizationId: orgId },
+          fetchOptions: { signal },
+        }),
+      )
+      return data.map(({ id, name }) => ({ id, name }))
     },
-  })
-}
+  )
 
-export function useOrganizationTeams(organizationId: Option.Option<string>) {
-  const { data: session } = authClient.useSession()
-  return useQuery(teamsQueryOptions(Option.fromUndefinedOr(session?.user.id), organizationId))
-}
-
-export function useOrganizationMembers(organizationId: Option.Option<string>) {
-  const { data: session } = authClient.useSession()
-  return useQuery(membersQueryOptions(Option.fromUndefinedOr(session?.user.id), organizationId))
-}
+export const useOrganizationMembers = (organizationId: Option.Option<string>) =>
+  useOrgScopedQuery(
+    "organization-members",
+    organizationId,
+    async (orgId, signal): Promise<OrganizationMember[]> => {
+      const data = await runAuthOrg(
+        authClient.organization.listMembers({
+          query: { organizationId: orgId },
+          fetchOptions: { signal },
+        }),
+      )
+      return data.members.map(({ user: { id, name, email } }) => ({ id, name, email }))
+    },
+  )

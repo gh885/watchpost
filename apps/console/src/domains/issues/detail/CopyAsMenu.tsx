@@ -3,12 +3,12 @@ import { useTranslation } from "react-i18next"
 
 import { eventMarkdown } from "#/domains/issues/detail/markdown.ts"
 import type { Issue, StoredEvent } from "#/shared/api/client.ts"
+import { copyWithToast } from "#/shared/lib/clipboard.ts"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-  toast,
 } from "@/index.ts"
 
 export function IssueCopyAsMenu({
@@ -38,15 +38,11 @@ export function IssueCopyAsMenu({
       <DropdownMenuContent align="end">
         <DropdownMenuItem
           onClick={() => {
-            const markdown = eventMarkdown({ issue, slug, event, locale: i18n.language, t })
-            void (async () => {
-              try {
-                await navigator.clipboard.writeText(markdown)
-                toast.add({ title: t("feed.copied"), type: "success" })
-              } catch {
-                toast.add({ title: t("feed.copyError"), type: "error" })
-              }
-            })()
+            void copyWithToast(
+              eventMarkdown({ issue, slug, event, locale: i18n.language, t }),
+              t("feed.copied"),
+              t("feed.copyError"),
+            )
           }}
         >
           {t("detail.copyAs.markdown")}
