@@ -1,74 +1,61 @@
-import {
-  CurrentProject,
-  type GetOrganizationUsageArgs,
-  type GetUsageArgs,
-} from "@watchpost/contract"
-import { DeniedError } from "@watchpost/failure"
-import { MembershipStore } from "@watchpost/identity/service"
+import { api } from "@watchpost/contract"
 import { OutcomeStore } from "@watchpost/inbox/service"
-import type { OrganizationId, ProjectId } from "@watchpost/projects"
 import { ProjectStore } from "@watchpost/projects/service"
-import { type UsageGroupBy } from "@watchpost/wire"
+import type { UsageGroupBy } from "@watchpost/wire"
 import { DateTime, Effect, Option } from "effect"
+import { HttpApiBuilder } from "effect/http-api"
 
-import { managesTeams, memberTeamsOf, readsIssues, visibleProjects } from "../auth/access.ts"
-import { requireScope } from "../auth/scopes.ts"
+import { readableOrganizationProjects } from "../auth/access.ts"
+import { requireProject } from "../auth/scopes.ts"
 import { sessionOf } from "../auth/session.ts"
 
 const DEFAULT_RANGE_SECONDS = 86_400
-
 const BUCKET_SECONDS = 3600
-
 const GROUP_BY_DEFAULT: readonly UsageGroupBy[] = ["outcome"]
 
-const readableProjects = Effect.fn("usage.readableProjects")(function* (
-  organizationId: OrganizationId,
-  userId: string,
-) {
-  const memberships = yield* MembershipStore
-  const store = yield* ProjectStore
-  const role = yield* memberships.role(organizationId, userId)
-  if (Option.isNone(role)) return yield* new DeniedError()
-  const projects = yield* store.list(organizationId)
-  if (!readsIssues(role.value)) return [] as readonly ProjectId[]
-  const visible = managesTeams(role.value)
-    ? projects
-    : visibleProjects(projects, yield* memberTeamsOf(userId, projects))
-  return visible.map((project) => project.projectId)
-})
-
-export const getUsage = Effect.fn("usage.project")(function* ({ query }: GetUsageArgs) {
-  yield* requireScope("event:read")
-  const projectId = yield* CurrentProject
-  const outcomes = yield* OutcomeStore
-  const projects = yield* ProjectStore
+const usageRange = Effect.fnUntraced(function* (query: {
+  readonly start?: number
+  readonly end?: number
+}) {
   const now = DateTime.toEpochMillis(yield* DateTime.now) / 1000
   const end = query.end ?? now
-  const start = query.start ?? end - DEFAULT_RANGE_SECONDS
-  const buckets = yield* outcomes.usage(projectId, { start, end, bucketSeconds: BUCKET_SECONDS })
-
-  const config = yield* projects.config(projectId)
-  return { buckets, quota: Option.flatMap(config, (value) => value.eventQuotaPerHour) }
+  return { start: query.start ?? end - DEFAULT_RANGE_SECONDS, end }
 })
 
-export const getOrganizationUsage = Effect.fn("usage.organization")(function* ({
-  params,
-  query,
-}: GetOrganizationUsageArgs) {
-  const session = yield* sessionOf()
-  const outcomes = yield* OutcomeStore
-  const readable = yield* readableProjects(params.organizationId, session.userId)
-  const wanted = query.projectIds
-  const selected =
-    wanted === undefined ? readable : readable.filter((projectId) => wanted.includes(projectId))
-  const now = DateTime.toEpochMillis(yield* DateTime.now) / 1000
-  const end = query.end ?? now
-  const start = query.start ?? end - DEFAULT_RANGE_SECONDS
-  return yield* outcomes.series({
-    projectIds: selected,
-    start,
-    end,
-    intervalSeconds: query.intervalSeconds ?? BUCKET_SECONDS,
-    groupBy: query.groupBy ?? GROUP_BY_DEFAULT,
-  })
-})
+export const usageHandlers = HttpApiBuilder.group(api, "usage", (handlers) =>
+  Effect.gen(function* () {
+    const outcomes = yield* OutcomeStore
+    const projects = yield* ProjectStore
+
+    return handlers.handleAll({
+      getUsage: Effect.fn("usage.project")(function* ({ query }) {
+        const projectId = yield* requireProject("event:read")
+        const range = yield* usageRange(query)
+        const buckets = yield* outcomes.usage(projectId, {
+          ...range,
+          bucketSeconds: BUCKET_SECONDS,
+        })
+        const config = yield* projects.config(projectId)
+        return { buckets, quota: Option.flatMap(config, (value) => value.eventQuotaPerHour) }
+      }),
+      getOrganizationUsage: Effect.fn("usage.organization")(function* ({ params, query }) {
+        const session = yield* sessionOf()
+        const { projects: visible } = yield* readableOrganizationProjects(
+          params.organizationId,
+          session.userId,
+        )
+        const readable = visible.map((project) => project.projectId)
+        const wanted = query.projectIds
+        const projectIds =
+          wanted === undefined ? readable : readable.filter((id) => wanted.includes(id))
+        const range = yield* usageRange(query)
+        return yield* outcomes.series({
+          projectIds,
+          ...range,
+          intervalSeconds: query.intervalSeconds ?? BUCKET_SECONDS,
+          groupBy: query.groupBy ?? GROUP_BY_DEFAULT,
+        })
+      }),
+    })
+  }),
+)

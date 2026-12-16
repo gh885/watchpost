@@ -5,7 +5,7 @@ import { Effect, Option, Redacted } from "effect"
 import { HttpServerRequest } from "effect/http"
 import { HttpApiBuilder, HttpApiSecurity } from "effect/http-api"
 
-const bearerToken = Effect.map(
+export const bearerToken = Effect.map(
   HttpApiBuilder.securityDecode(HttpApiSecurity.bearer),
   (credential) => Redacted.value(credential),
 )
@@ -29,8 +29,7 @@ export const requireRole = Effect.fn("auth.requireRole")(function* (
   organizationId: OrganizationId,
 ) {
   const session = yield* sessionOf()
-  const memberships = yield* MembershipStore
-  const role = yield* memberships.role(organizationId, session.userId)
+  const role = yield* MembershipStore.use((store) => store.role(organizationId, session.userId))
   if (Option.isNone(role)) return yield* new DeniedError()
   return { role: role.value, userId: session.userId }
 })

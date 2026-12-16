@@ -9,14 +9,16 @@ import { ArtifactStore } from "@watchpost/artifacts/service"
 import { DeniedError, InvalidError, TooLargeError } from "@watchpost/failure"
 import { Effect, Layer, Option, Schema, Stream } from "effect"
 import { Digest } from "effect/crypto"
-import { HttpRouter, HttpServerRequest, HttpServerResponse, Multipart } from "effect/http"
+import { HttpServerRequest, HttpServerResponse, Multipart } from "effect/http"
 
 import { requireOrganizationAccess, requireProjectWrite } from "../auth/organization.ts"
-import { resolveOrganizationProjects, toResponse } from "../http/route.ts"
-
-const ORGANIZATION_REF = "organizationReference"
-
-const CHUNK_UPLOAD_ACCEPT = ["artifact_bundles", "artifact_bundles_v2"]
+import {
+  decodeJsonBody,
+  jsonResponse,
+  orgRoute,
+  organizationReference,
+  resolveOrganizationProjects,
+} from "../http/route.ts"
 
 const AssembleBodySchema = Schema.Struct({
   checksum: ChecksumSchema,
@@ -25,8 +27,6 @@ const AssembleBodySchema = Schema.Struct({
   version: Schema.optionalKey(Schema.String),
   dist: Schema.optionalKey(Schema.String),
 })
-
-const decodeBody = Schema.decodeEffect(Schema.fromJsonString(AssembleBodySchema))
 
 const invalid = (reason: string) => new InvalidError({ reason })
 
@@ -38,7 +38,7 @@ const MULTIPART_LIMITS = Multipart.limitsServices({
 
 const multipartFailure = (error: Multipart.MultipartError) =>
   error.reason._tag === "Parse" || error.reason._tag === "InternalError"
-    ? new InvalidError({ reason: "multipart 解析失败" })
+    ? invalid("multipart 解析失败")
     : new TooLargeError({ reason: "chunk 请求体超过限制" })
 
 const chunkPart = (part: Multipart.Part) =>
@@ -46,24 +46,15 @@ const chunkPart = (part: Multipart.Part) =>
     ? Effect.map(part.contentEffect, (content) => ({ name: part.name, content }))
     : Effect.succeed({ name: part.key, content: new TextEncoder().encode(part.value) })
 
-const organizationReference = Effect.map(
-  HttpRouter.RouteContext,
-  (route) => route.params[ORGANIZATION_REF] ?? "",
-)
-
-const originOf = (request: HttpServerRequest.HttpServerRequest) => {
-  const forwarded = request.headers["x-forwarded-proto"]
-  const scheme = forwarded === undefined || forwarded === "" ? "http" : forwarded
-  const host = request.headers.host ?? "localhost"
-  return `${scheme}://${host}`
-}
-
 const chunkOptions = Effect.fn("artifacts.chunkOptions")(function* () {
   const request = yield* HttpServerRequest.HttpServerRequest
   const reference = yield* organizationReference
   yield* requireOrganizationAccess(reference)
-  return HttpServerResponse.jsonUnsafe({
-    url: `${originOf(request)}/api/0/organizations/${encodeURIComponent(reference)}/chunk-upload/`,
+  const forwarded = request.headers["x-forwarded-proto"]
+  const scheme = forwarded === undefined || forwarded === "" ? "http" : forwarded
+  const origin = `${scheme}://${request.headers.host ?? "localhost"}`
+  return jsonResponse({
+    url: `${origin}/api/0/organizations/${encodeURIComponent(reference)}/chunk-upload/`,
     chunkSize: ARTIFACTS_CHUNK_BYTES,
     chunksPerRequest: ARTIFACTS_CHUNKS_PER_REQUEST,
     maxFileSize: ARTIFACTS_MAX_BUNDLE_BYTES,
@@ -71,7 +62,7 @@ const chunkOptions = Effect.fn("artifacts.chunkOptions")(function* () {
     concurrency: 4,
     hashAlgorithm: "sha1",
     compression: [],
-    accept: CHUNK_UPLOAD_ACCEPT,
+    accept: ["artifact_bundles", "artifact_bundles_v2"],
   })
 })
 
@@ -79,10 +70,10 @@ const uploadChunks = Effect.fn("artifacts.uploadChunks")(function* () {
   const store = yield* ArtifactStore
   const digest = yield* Digest.Digest
   const request = yield* HttpServerRequest.HttpServerRequest
-  const reference = yield* organizationReference
-  const access = yield* requireOrganizationAccess(reference)
-  if (!access.scopes.includes("project:write"))
+  const access = yield* requireOrganizationAccess(yield* organizationReference)
+  if (!access.scopes.includes("project:write")) {
     return yield* new DeniedError({ detail: "缺少 scope: project:write" })
+  }
   const parts = yield* request.multipartStream.pipe(
     Stream.mapEffect(chunkPart, { concurrency: 1 }),
     Stream.runCollect,
@@ -95,8 +86,9 @@ const uploadChunks = Effect.fn("artifacts.uploadChunks")(function* () {
     const checksum = yield* Schema.decodeEffect(ChecksumSchema)(part.name.toLowerCase()).pipe(
       Effect.mapError(() => invalid("chunk 名不是 sha1")),
     )
-    const actual = yield* digest.digestHex(Digest.sha1, part.content)
-    if (actual !== checksum) return yield* invalid(`chunk 校验和不匹配: ${checksum}`)
+    if ((yield* digest.digestHex(Digest.sha1, part.content)) !== checksum) {
+      return yield* invalid(`chunk 校验和不匹配: ${checksum}`)
+    }
     chunks.push({ checksum, content: part.content })
   }
   yield* store.saveChunks(access.organizationId, chunks)
@@ -105,13 +97,8 @@ const uploadChunks = Effect.fn("artifacts.uploadChunks")(function* () {
 
 const assembleBundle = Effect.fn("artifacts.assembleBundle")(function* () {
   const store = yield* ArtifactStore
-  const request = yield* HttpServerRequest.HttpServerRequest
-  const reference = yield* organizationReference
-  const access = yield* requireOrganizationAccess(reference)
-  const text = yield* request.text
-  const body = yield* decodeBody(text).pipe(
-    Effect.mapError(() => invalid("请求体不符合 assemble 格式")),
-  )
+  const access = yield* requireOrganizationAccess(yield* organizationReference)
+  const body = yield* decodeJsonBody(AssembleBodySchema, "请求体不符合 assemble 格式")
   const projectIds = yield* resolveOrganizationProjects(access.organizationId, body.projects)
   yield* requireProjectWrite(access, projectIds)
   const result = yield* store.assemble({
@@ -122,7 +109,7 @@ const assembleBundle = Effect.fn("artifacts.assembleBundle")(function* () {
     checksum: body.checksum,
     chunks: body.chunks,
   })
-  return HttpServerResponse.jsonUnsafe({
+  return jsonResponse({
     state: result.state,
     missingChunks: [...result.missingChunks],
     detail: null,
@@ -130,34 +117,13 @@ const assembleBundle = Effect.fn("artifacts.assembleBundle")(function* () {
 })
 
 const organizationInfo = Effect.fn("artifacts.organizationInfo")(function* () {
-  const reference = yield* organizationReference
-  const access = yield* requireOrganizationAccess(reference)
-  return HttpServerResponse.jsonUnsafe({
-    id: access.organizationId,
-    slug: access.slug,
-    status: { id: "active" },
-  })
+  const access = yield* requireOrganizationAccess(yield* organizationReference)
+  return jsonResponse({ id: access.organizationId, slug: access.slug, status: { id: "active" } })
 })
 
 export const artifactRoutes = Layer.mergeAll(
-  HttpRouter.add(
-    "GET",
-    `/api/0/organizations/:${ORGANIZATION_REF}/chunk-upload/`,
-    toResponse(chunkOptions()),
-  ),
-  HttpRouter.add(
-    "POST",
-    `/api/0/organizations/:${ORGANIZATION_REF}/chunk-upload/`,
-    toResponse(uploadChunks()),
-  ),
-  HttpRouter.add(
-    "POST",
-    `/api/0/organizations/:${ORGANIZATION_REF}/artifactbundle/assemble/`,
-    toResponse(assembleBundle()),
-  ),
-  HttpRouter.add(
-    "GET",
-    `/api/0/organizations/:${ORGANIZATION_REF}/`,
-    toResponse(organizationInfo()),
-  ),
+  orgRoute("GET", "/chunk-upload/", chunkOptions()),
+  orgRoute("POST", "/chunk-upload/", uploadChunks()),
+  orgRoute("POST", "/artifactbundle/assemble/", assembleBundle()),
+  orgRoute("GET", "/", organizationInfo()),
 )

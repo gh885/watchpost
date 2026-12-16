@@ -8,7 +8,6 @@ import {
 import { DeniedError, UnauthenticatedError } from "@watchpost/failure"
 import type { AuthScope } from "@watchpost/identity"
 import { Identity, MembershipStore, TokenStore } from "@watchpost/identity/service"
-import type { ProjectId } from "@watchpost/projects"
 import { ProjectStore } from "@watchpost/projects/service"
 import { Effect, Layer, Option, Redacted, Schema } from "effect"
 import { HttpRouter, HttpServerRequest } from "effect/http"
@@ -21,19 +20,6 @@ const DENIAL_DETAILS = {
   NotInTeam: "不在项目所属 team",
 } satisfies Record<Extract<TeamAccess, { denied: string }>["denied"], string>
 
-const authorized = <A, E, R>(
-  httpEffect: Effect.Effect<A, E, R>,
-  projectId: ProjectId,
-  actor: string,
-  scopes: readonly AuthScope[],
-) =>
-  httpEffect.pipe(
-    Effect.annotateSpans({ projectId, actor, scopes: scopes.join(",") }),
-    Effect.provideService(CurrentProject, projectId),
-    Effect.provideService(CurrentActor, actor),
-    Effect.provideService(CurrentScopes, scopes),
-  )
-
 export const authorization = Layer.effect(
   Authorization,
   Effect.gen(function* () {
@@ -43,15 +29,16 @@ export const authorization = Layer.effect(
     const identity = yield* Identity
     const decodeProjectId = Schema.decodeUnknownEffect(ProjectIdSchema)
 
-    const requireTeamAccess = Effect.fn("auth.teamAccess")(function* (
+    const requireTeamAccess = Effect.fnUntraced(function* (
       userId: string,
       project: Parameters<typeof teamAccess>[1],
     ) {
       const access = yield* teamAccess(userId, project).pipe(
         Effect.provideService(MembershipStore, memberships),
       )
-      if ("denied" in access)
+      if ("denied" in access) {
         return yield* new DeniedError({ detail: DENIAL_DETAILS[access.denied] })
+      }
       return scopesOf(access.granted)
     })
 
@@ -64,35 +51,40 @@ export const authorization = Layer.effect(
         )
         const project = yield* projects.get(projectId)
         const token = Redacted.value(credential)
+        const grant = (actor: string, scopes: readonly AuthScope[]) =>
+          httpEffect.pipe(
+            Effect.annotateSpans({ projectId, actor, scopes: scopes.join(",") }),
+            Effect.provideService(CurrentProject, projectId),
+            Effect.provideService(CurrentActor, actor),
+            Effect.provideService(CurrentScopes, scopes),
+          )
 
         if (token.length > 0) {
           const access = yield* tokens.authorize(token)
           if (access.projectIds.length > 0 && !access.projectIds.includes(projectId)) {
             return yield* new DeniedError({ detail: "token 未授权该项目" })
           }
-          let scopes: readonly AuthScope[]
           if (access.subject.kind === "organization") {
             if (access.subject.organizationId !== project.organizationId) {
               return yield* new DeniedError({ detail: "项目不属于该组织" })
             }
-            scopes = access.scopes
-          } else {
-            const rolePermissions = yield* requireTeamAccess(access.subject.userId, project)
-            scopes = access.scopes.filter((scope) => rolePermissions.includes(scope))
+            return yield* grant(`token:${access.tokenId}`, access.scopes)
           }
-          const actor =
-            access.subject.kind === "user"
-              ? `user:${access.subject.userId}`
-              : `token:${access.tokenId}`
-          return yield* authorized(httpEffect, projectId, actor, scopes)
+          const allowed = yield* requireTeamAccess(access.subject.userId, project)
+          return yield* grant(
+            `user:${access.subject.userId}`,
+            access.scopes.filter((scope) => allowed.includes(scope)),
+          )
         }
 
         const session = yield* identity.session(new Headers(request.headers))
-
-        if (Option.isNone(session))
+        if (Option.isNone(session)) {
           return yield* new UnauthenticatedError({ detail: "缺少访问凭据" })
-        const scopes = yield* requireTeamAccess(session.value.userId, project)
-        return yield* authorized(httpEffect, projectId, `user:${session.value.userId}`, scopes)
+        }
+        return yield* grant(
+          `user:${session.value.userId}`,
+          yield* requireTeamAccess(session.value.userId, project),
+        )
       }),
     })
   }),

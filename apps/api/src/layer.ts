@@ -50,46 +50,46 @@ export const appLayer = (config: ApiConfig) =>
           credentials: true,
         }),
       ),
-  })
-    .pipe(
-      Layer.provide(reporting),
-      Layer.provide(pageSize(config.pageSize)),
-      Layer.provide(
-        authProviders(configuredProviders(Option.fromUndefinedOr(config.authSocialProviders))),
-      ),
-      Layer.provide(eventRetention(config.eventRetentionDays)),
-      Layer.provide(authorization),
-      Layer.provide(
-        identityLayer({
-          secret: config.authSecret,
-          baseUrl: config.authBaseUrl,
-          consoleUrl: config.authConsoleUrl,
-          socialProviders: config.authSocialProviders,
-          trustedOrigins: config.authTrustedOrigins,
+  }).pipe(
+    Layer.provide([
+      reporting,
+      pageSize(config.pageSize),
+      authProviders(configuredProviders(Option.fromUndefinedOr(config.authSocialProviders))),
+      eventRetention(config.eventRetentionDays),
+      authorization,
+    ]),
+    Layer.provide([
+      identityLayer({
+        secret: config.authSecret,
+        baseUrl: config.authBaseUrl,
+        consoleUrl: config.authConsoleUrl,
+        socialProviders: config.authSocialProviders,
+        trustedOrigins: config.authTrustedOrigins,
+      }),
+      tokenStoreLayer,
+      userTokenStoreLayer,
+      membershipStoreLayer,
+      organizationStoreLayer,
+      projectStoreLayer,
+      projectKeyStoreLayer({ ingestUrl: config.ingestUrl }),
+      artifactStoreLayer({ retentionDays: config.artifactsRetentionDays }),
+      outcomeStoreLayer,
+      alertStoreLayer,
+      releaseStoreLayer,
+      notificationOutboxLayer,
+      eventStoreLayer,
+      issueStoreLayer(events),
+    ]),
+    Layer.provide([
+      passwordResetNotifier(
+        Effect.fn("identity.passwordReset")(function* ({ email, url }) {
+          yield* Effect.logInfo("password reset link", { email, url })
         }),
       ),
-      Layer.provide(
-        passwordResetNotifier(
-          Effect.fn("identity.passwordReset")(function* ({ email, url }) {
-            yield* Effect.logInfo("password reset link", { email, url })
-          }),
-        ),
-      ),
-      Layer.provide(tokenStoreLayer),
-      Layer.provide(userTokenStoreLayer),
-      Layer.provide(membershipStoreLayer),
-      Layer.provide(organizationStoreLayer),
-      Layer.provide(projectStoreLayer),
-      Layer.provide(projectKeyStoreLayer({ ingestUrl: config.ingestUrl })),
-      Layer.provide(artifactStoreLayer({ retentionDays: config.artifactsRetentionDays })),
-      Layer.provide(Digest.layerWebCrypto),
-      Layer.provide(SecureRandom.layerWebCrypto),
-      Layer.provide(outcomeStoreLayer),
-      Layer.provide([alertStoreLayer, releaseStoreLayer, notificationOutboxLayer, eventStoreLayer]),
-    )
-    .pipe(
-      Layer.provide(issueStoreLayer(events)),
-      Layer.provide(postgres({ url: config.databaseUrl })),
-      Layer.provide(NodeHttpServer.layer(() => createServer(), { port: config.port })),
-      Layer.provide(tracing),
-    )
+      Digest.layerWebCrypto,
+      SecureRandom.layerWebCrypto,
+      postgres({ url: config.databaseUrl }),
+      NodeHttpServer.layer(() => createServer(), { port: config.port }),
+      tracing,
+    ]),
+  )

@@ -1,12 +1,12 @@
-import { type AuthScope, type OrgRole } from "@watchpost/identity"
+import { DeniedError } from "@watchpost/failure"
+import type { AuthScope, OrgRole } from "@watchpost/identity"
 import { orgRoles } from "@watchpost/identity/db"
 import { MembershipStore } from "@watchpost/identity/service"
-import type { OrganizationId, TeamId } from "@watchpost/projects"
+import type { OrganizationId, ProjectId, ProjectSummary, TeamId } from "@watchpost/projects"
+import { ProjectStore } from "@watchpost/projects/service"
 import { Effect, Option } from "effect"
 
 const TEAM_WIDE_ROLES: ReadonlySet<OrgRole> = new Set(["owner", "manager"])
-
-export const managesTeams = (role: OrgRole) => TEAM_WIDE_ROLES.has(role)
 
 const NO_STATEMENTS = { issue: [], project: [], alert: [] } as const
 
@@ -18,6 +18,15 @@ type Statements = {
 
 const statementsOf = (role: OrgRole): Statements =>
   role === "billing" ? NO_STATEMENTS : orgRoles[role].statements
+
+const SCOPE_STATEMENTS = [
+  ["project", "read", "project:read"],
+  ["project", "update", "project:write"],
+  ["issue", "read", "event:read"],
+  ["issue", "write", "event:write"],
+  ["alert", "read", "alert:read"],
+  ["alert", "write", "alert:write"],
+] as const satisfies readonly (readonly [keyof Statements, string, AuthScope])[]
 
 export const issuePermissions = (role: OrgRole) => {
   const statements = statementsOf(role).issue
@@ -34,26 +43,12 @@ export const projectPermissions = (role: OrgRole) => {
   }
 }
 
-const alertPermissions = (role: OrgRole) => {
-  const statements = statementsOf(role).alert
-  return { read: statements.includes("read"), write: statements.includes("write") }
-}
-
 export const scopesOf = (role: OrgRole): readonly AuthScope[] => {
-  const issues = issuePermissions(role)
-  const projects = projectPermissions(role)
-  const alerts = alertPermissions(role)
-  return [
-    ...(projects.read ? (["project:read"] as const) : []),
-    ...(projects.update ? (["project:write"] as const) : []),
-    ...(issues.read ? (["event:read"] as const) : []),
-    ...(issues.write ? (["event:write"] as const) : []),
-    ...(alerts.read ? (["alert:read"] as const) : []),
-    ...(alerts.write ? (["alert:write"] as const) : []),
-  ]
+  const statements = statementsOf(role)
+  return SCOPE_STATEMENTS.flatMap(([resource, action, scope]) =>
+    statements[resource].includes(action) ? [scope] : [],
+  )
 }
-
-export const readsIssues = (role: OrgRole) => issuePermissions(role).read
 
 export type TeamAccess =
   | { readonly granted: OrgRole }
@@ -66,24 +61,48 @@ export const teamAccess = Effect.fn("auth.teamAccess")(function* (
   const memberships = yield* MembershipStore
   const role = yield* memberships.role(project.organizationId, userId)
   if (Option.isNone(role)) return { denied: "OutsideOrganization" } as const
-  if (managesTeams(role.value)) return { granted: role.value } as const
+  if (TEAM_WIDE_ROLES.has(role.value)) return { granted: role.value } as const
   if (project.teamIds.length === 0) return { denied: "ProjectWithoutTeams" } as const
   const memberTeams = yield* memberships.teams(userId, project.teamIds)
-  if (memberTeams.size === 0) return { denied: "NotInTeam" } as const
-  return { granted: role.value } as const
+  return memberTeams.size === 0
+    ? ({ denied: "NotInTeam" } as const)
+    : ({ granted: role.value } as const)
 })
 
-export const memberTeamsOf = Effect.fn("auth.memberTeams")(function* (
+export const readableOrganizationProjects = Effect.fn("auth.readableProjects")(function* (
+  organizationId: OrganizationId,
   userId: string,
-  projects: readonly { readonly teamIds: readonly TeamId[] }[],
 ) {
   const memberships = yield* MembershipStore
-  return yield* memberships.teams(userId, [
+  const role = yield* memberships.role(organizationId, userId)
+  if (Option.isNone(role)) return yield* new DeniedError()
+  if (!issuePermissions(role.value).read) {
+    return { role: role.value, projects: [] as readonly ProjectSummary[] }
+  }
+  const projects = yield* ProjectStore.use((store) => store.list(organizationId))
+  if (TEAM_WIDE_ROLES.has(role.value)) return { role: role.value, projects }
+  const memberTeams = yield* memberships.teams(userId, [
     ...new Set(projects.flatMap((project) => project.teamIds)),
   ])
+  return {
+    role: role.value,
+    projects: projects.filter((project) =>
+      project.teamIds.some((teamId) => memberTeams.has(teamId)),
+    ),
+  }
 })
 
-export const visibleProjects = <A extends { readonly teamIds: readonly TeamId[] }>(
-  projects: readonly A[],
-  memberTeams: ReadonlySet<TeamId>,
-) => projects.filter((project) => project.teamIds.some((teamId) => memberTeams.has(teamId)))
+export const requireProjectsTeamAccess = Effect.fnUntraced(function* (
+  userId: string,
+  projectIds: readonly ProjectId[],
+  detail?: string,
+) {
+  const projects = yield* ProjectStore
+  for (const projectId of projectIds) {
+    const granted = yield* teamAccess(userId, yield* projects.get(projectId))
+    if ("denied" in granted) {
+      return yield* new DeniedError({ detail: detail ?? "不在项目所属 team" })
+    }
+  }
+  return yield* Effect.void
+})
