@@ -1,6 +1,6 @@
 import {
   boolean,
-  customType,
+  bytea,
   index,
   integer,
   primaryKey,
@@ -10,12 +10,6 @@ import {
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core"
-
-const bytea = customType<{ data: Uint8Array; driverData: Buffer }>({
-  dataType: () => "bytea",
-  toDriver: (value) => Buffer.from(value),
-  fromDriver: (value) => new Uint8Array(value),
-})
 
 export const artifactChunks = snakeCase.table(
   "artifact_chunks",
