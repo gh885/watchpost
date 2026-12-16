@@ -4,8 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./api": "./src/api.ts",
-    "./middleware": "./src/http/middleware.ts"
+    "./layer": "./src/layer.ts"
   },
   "scripts": {
     "dev": "node --watch --env-file-if-exists=../../.env src/main.ts",

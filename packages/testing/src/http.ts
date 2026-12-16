@@ -9,8 +9,6 @@ export type HttpResult = {
   readonly text: string
 }
 
-export const stringifyJson = (value: unknown): string => JSON.stringify(value)
-
 export const fetchHttp = async (url: string, init?: RequestInit): Promise<HttpResult> => {
   const response = await fetch(url, init)
   return { status: response.status, headers: response.headers, text: await response.text() }

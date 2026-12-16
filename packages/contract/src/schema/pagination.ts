@@ -7,7 +7,7 @@ export const PageLimitSchema = Schema.Int.check(
   Schema.isBetween({ minimum: 1, maximum: PAGE_LIMIT_MAX }),
 )
 
-export const NextCursorSchema = Schema.OptionFromNullOr(CursorSchema)
+const NextCursorSchema = Schema.OptionFromNullOr(CursorSchema)
 
 export const DeletedSchema = Schema.Struct({ deleted: Schema.Boolean })
 

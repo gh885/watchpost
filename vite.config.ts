@@ -278,6 +278,14 @@ export default defineConfig({
         },
       },
       {
+        files: ["packages/*/test/**", "apps/*/test/**", "tests/**"],
+        rules: {
+          "effecttsgo/global-date-in-effect": "off",
+          "effecttsgo/global-json-in-effect": "off",
+          "effecttsgo/nested-effect-gen-yield": "off",
+        },
+      },
+      {
         files: ["packages/contract/src/**"],
         rules: {
           "no-restricted-imports": ["error", browserImportRestrictions],

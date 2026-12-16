@@ -19,7 +19,7 @@ import { issueStoreLayer } from "@watchpost/issues/db"
 import { live as postgres } from "@watchpost/postgres"
 import { projectKeyStoreLayer, projectStoreLayer } from "@watchpost/projects/db"
 import { releaseStoreLayer } from "@watchpost/releases/db"
-import { Effect, Layer, Option } from "effect"
+import { Effect, Layer, Option, type Redacted } from "effect"
 import { Digest, SecureRandom } from "effect/crypto"
 import { FetchHttpClient, HttpMiddleware, HttpRouter } from "effect/http"
 import { OtlpSerialization, OtlpTracer } from "effect/observability"
@@ -36,58 +36,104 @@ import { releaseCliRoutes } from "./releases/routes.ts"
 
 export type ApiConfig = Effect.Success<typeof apiConfig>
 
+export interface ApiStoresOptions {
+  readonly ingestUrl: string
+  readonly artifactsRetentionDays: number
+}
+
+export interface ApiServerOptions {
+  readonly authSecret: Redacted.Redacted
+  readonly authBaseUrl: string
+  readonly authConsoleUrl: string
+  readonly authTrustedOrigins: readonly string[]
+  readonly authSocialProviders?: ApiConfig["authSocialProviders"]
+  readonly pageSize: number
+  readonly eventRetentionDays: number
+  readonly disableListenLog?: boolean
+  readonly disableLogger?: boolean
+}
+
 const tracing = OtlpTracer.layerFromConfig({ resource: { serviceName: "watchpost-api" } }).pipe(
   Layer.provide(OtlpSerialization.layerJson),
   Layer.provide(FetchHttpClient.layer),
 )
 
-export const appLayer = (config: ApiConfig) =>
-  HttpRouter.serve(Layer.mergeAll(apiRoutes, authRoutes, artifactRoutes, releaseCliRoutes), {
-    middleware: (app) =>
-      app.pipe(
-        HttpMiddleware.cors({
-          allowedOrigins: [...config.authTrustedOrigins],
-          credentials: true,
-        }),
-      ),
-  }).pipe(
-    Layer.provide([
-      reporting,
-      pageSize(config.pageSize),
-      authProviders(configuredProviders(Option.fromUndefinedOr(config.authSocialProviders))),
-      eventRetention(config.eventRetentionDays),
-      authorization,
-    ]),
-    Layer.provide([
-      identityLayer({
-        secret: config.authSecret,
-        baseUrl: config.authBaseUrl,
-        consoleUrl: config.authConsoleUrl,
-        socialProviders: config.authSocialProviders,
-        trustedOrigins: config.authTrustedOrigins,
-      }),
+export const apiStoresLayer = (options: ApiStoresOptions) =>
+  Layer.provideMerge(
+    Layer.mergeAll(
       tokenStoreLayer,
       userTokenStoreLayer,
       membershipStoreLayer,
       organizationStoreLayer,
       projectStoreLayer,
-      projectKeyStoreLayer({ ingestUrl: config.ingestUrl }),
-      artifactStoreLayer({ retentionDays: config.artifactsRetentionDays }),
+      projectKeyStoreLayer({ ingestUrl: options.ingestUrl }),
+      artifactStoreLayer({ retentionDays: options.artifactsRetentionDays }),
       outcomeStoreLayer,
       alertStoreLayer,
       releaseStoreLayer,
       notificationOutboxLayer,
       eventStoreLayer,
       issueStoreLayer(events),
+    ),
+    Layer.merge(Digest.layerWebCrypto, SecureRandom.layerWebCrypto),
+  )
+
+export const apiServerLayer = (options: ApiServerOptions) =>
+  HttpRouter.serve(Layer.mergeAll(apiRoutes, authRoutes, artifactRoutes, releaseCliRoutes), {
+    middleware: (app) =>
+      app.pipe(
+        HttpMiddleware.cors({
+          allowedOrigins: [...options.authTrustedOrigins],
+          credentials: true,
+        }),
+      ),
+    ...(options.disableListenLog !== undefined
+      ? { disableListenLog: options.disableListenLog }
+      : {}),
+    ...(options.disableLogger !== undefined ? { disableLogger: options.disableLogger } : {}),
+  }).pipe(
+    Layer.provide([
+      reporting,
+      pageSize(options.pageSize),
+      authProviders(configuredProviders(Option.fromUndefinedOr(options.authSocialProviders))),
+      eventRetention(options.eventRetentionDays),
+      authorization,
     ]),
+    Layer.provide(
+      identityLayer({
+        secret: options.authSecret,
+        baseUrl: options.authBaseUrl,
+        consoleUrl: options.authConsoleUrl,
+        ...(options.authSocialProviders !== undefined
+          ? { socialProviders: options.authSocialProviders }
+          : {}),
+        trustedOrigins: options.authTrustedOrigins,
+      }),
+    ),
+  )
+
+export const appLayer = (config: ApiConfig) =>
+  apiServerLayer({
+    authSecret: config.authSecret,
+    authBaseUrl: config.authBaseUrl,
+    authConsoleUrl: config.authConsoleUrl,
+    authTrustedOrigins: config.authTrustedOrigins,
+    authSocialProviders: config.authSocialProviders,
+    pageSize: config.pageSize,
+    eventRetentionDays: config.eventRetentionDays,
+  }).pipe(
+    Layer.provide(
+      apiStoresLayer({
+        ingestUrl: config.ingestUrl,
+        artifactsRetentionDays: config.artifactsRetentionDays,
+      }),
+    ),
     Layer.provide([
       passwordResetNotifier(
         Effect.fn("identity.passwordReset")(function* ({ email, url }) {
           yield* Effect.logInfo("password reset link", { email, url })
         }),
       ),
-      Digest.layerWebCrypto,
-      SecureRandom.layerWebCrypto,
       postgres({ url: config.databaseUrl }),
       NodeHttpServer.layer(() => createServer(), { port: config.port }),
       tracing,

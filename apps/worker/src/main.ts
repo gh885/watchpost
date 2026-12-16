@@ -1,51 +1,21 @@
-import { NodeFileSystem, NodeHttpClient, NodeRuntime } from "@effect/platform-node"
-import { alertStoreLayer, notificationOutboxLayer } from "@watchpost/alerts/db"
-import { artifactStoreLayer } from "@watchpost/artifacts/db"
+import { NodeFileSystem, NodeRuntime } from "@effect/platform-node"
 import { launchWithConfig } from "@watchpost/config/runtime"
-import { eventStoreLayer } from "@watchpost/eventstore/db"
-import { events } from "@watchpost/eventstore/db/schema"
-import { ingestQueueLayer, outcomeStoreLayer } from "@watchpost/inbox/db"
-import { actionLogLayer, issueStoreLayer } from "@watchpost/issues/db"
 import { live as postgres } from "@watchpost/postgres"
-import { releaseStoreLayer } from "@watchpost/releases/db"
 import { ConfigProvider, Effect, Layer } from "effect"
-import { Digest, SecureRandom } from "effect/crypto"
 
 import { actionConsumer } from "./action_consumer.ts"
-import { alertConsumer } from "./alert_consumer.ts"
 import { workerConfig } from "./config.ts"
-import { consumer } from "./consumer.ts"
-import { deliveryConsumer } from "./delivery_consumer.ts"
-import { EventManager } from "./event_manager.ts"
+import { workerConsumersLayer, workerStoresLayer } from "./layer.ts"
 import { pruner } from "./pruner.ts"
 
 const program = launchWithConfig(workerConfig, (config) =>
   Layer.mergeAll(
-    consumer(config),
+    workerConsumersLayer(config),
     actionConsumer(config),
-    alertConsumer(config),
-    deliveryConsumer({
-      pollMilliseconds: config.pollMilliseconds,
-      maxAttempts: config.deliveryMaxAttempts,
-    }),
     pruner(config.eventRetentionDays, config.inboxRetentionDays),
   ).pipe(
-    Layer.provide([EventManager.layer, notificationOutboxLayer, NodeHttpClient.layerFetch]),
-    Layer.provide([
-      eventStoreLayer,
-      issueStoreLayer(events),
-      actionLogLayer,
-      alertStoreLayer,
-      ingestQueueLayer,
-      outcomeStoreLayer,
-      releaseStoreLayer,
-      artifactStoreLayer({ retentionDays: config.artifactsRetentionDays }),
-    ]),
-    Layer.provide([
-      Digest.layerWebCrypto,
-      SecureRandom.layerWebCrypto,
-      postgres({ url: config.databaseUrl }),
-    ]),
+    Layer.provide(workerStoresLayer({ artifactsRetentionDays: config.artifactsRetentionDays })),
+    Layer.provide(postgres({ url: config.databaseUrl })),
   ),
 )
 

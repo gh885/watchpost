@@ -2,51 +2,22 @@ import { gzipSync } from "node:zlib"
 
 import { assert } from "@effect/vitest"
 import * as Sentry from "@sentry/node"
-import { EventSummarySchema, StoredEventSchema } from "@watchpost/eventstore"
+import { ProjectUsageResponseSchema } from "@watchpost/contract"
+import { EventSummarySchema } from "@watchpost/eventstore"
 import { IssueSchema } from "@watchpost/issues"
-import { DateTime, Effect, Option, Schema } from "effect"
+import { decodeJson, listSchema, nowSeconds } from "@watchpost/testing/effect"
+import { Effect, Schema } from "effect"
 
-import { EndToEndEnv, waitUntil, withEndToEnd } from "./harness.ts"
+import { buildEventEnvelope, errorPayload } from "../shared/envelope.ts"
+import { EndToEndEnv, withEndToEnd } from "./harness.ts"
 
-const IssueListResponseSchema = Schema.Struct({
-  issues: Schema.Array(IssueSchema),
-})
+const IssueListSchema = listSchema("issues", IssueSchema)
+const EventListSchema = listSchema("events", EventSummarySchema)
+const RelayAckSchema = Schema.Struct({ id: Schema.NullOr(Schema.String) })
+const RawRecordSchema = Schema.Record(Schema.String, Schema.Unknown)
 
-const EventListResponseSchema = Schema.Struct({
-  events: Schema.Array(EventSummarySchema),
-})
-
-const UsageResponseSchema = Schema.Struct({
-  buckets: Schema.Array(
-    Schema.Struct({
-      start: Schema.Finite,
-      accepted: Schema.Int,
-      rate_limited: Schema.Int,
-      invalid: Schema.Int,
-      client_discard: Schema.Int,
-    }),
-  ),
-  quota: Schema.OptionFromNullOr(Schema.Int),
-})
-
-const RelayAckSchema = Schema.Struct({
-  id: Schema.NullOr(Schema.String),
-})
-
-const RawEventRecordSchema = Schema.Record(Schema.String, Schema.Unknown)
-
-const stringifyJson = (value: unknown): string => JSON.stringify(value)
-
-const buildEventEnvelope = (
-  eventId: string,
-  payload: Readonly<Record<string, unknown>>,
-): string => {
-  const body = stringifyJson({ event_id: eventId, ...payload })
-  return `${stringifyJson({ event_id: eventId })}\n${stringifyJson({ type: "event" })}\n${body}\n`
-}
-
-const sendWithNodeSdk = Effect.fnUntraced(function* (dsn: string) {
-  return yield* Effect.promise(async () => {
+const sendWithNodeSdk = (dsn: string) =>
+  Effect.promise(async () => {
     const client = new Sentry.NodeClient({
       dsn,
       transport: Sentry.makeNodeTransport,
@@ -65,187 +36,115 @@ const sendWithNodeSdk = Effect.fnUntraced(function* (dsn: string) {
       api_key: "sk_live_0123456789abcdef",
       custom_order_id: "ord-999",
     })
-    const error = new TypeError("checkout total is undefined")
-    const eventId = scope.captureException(error)
+    const eventId = scope.captureException(new TypeError("checkout total is undefined"))
     const flushed = await client.flush(5_000)
     await client.close(2_000)
     return { eventId, flushed }
   })
-})
 
 withEndToEnd("跨应用闭环：SDK 与 Gzip Envelope 接入、脱敏、归组与 API 查询", (test) => {
   test.effect("真实 @sentry/node SDK 直连 Relay 上报后落库、脱敏并可通过 API 完整读取", () =>
     Effect.gen(function* () {
       const env = yield* EndToEndEnv
       const tenant = yield* env.provisionTenant()
-      const authHeaders = { authorization: `Bearer ${tenant.token}` }
+      const client = env.forTenant(tenant)
 
       const sent = yield* sendWithNodeSdk(tenant.dsn)
       assert.isTrue(sent.flushed, "SDK flush 应成功送达本地 Relay")
       assert.isDefined(sent.eventId, "SDK 应返回已上报的 event_id")
       const eventId = sent.eventId
 
-      const stored = yield* waitUntil(
-        "SDK 事件落库并可通过 API 读取",
-        Effect.gen(function* () {
-          const response = yield* env.apiFetch(`/api/${tenant.projectId}/events/${eventId}`, {
-            headers: authHeaders,
-          })
-          if (response.status === 404) return Option.none()
-          if (response.status !== 200) {
-            return yield* Effect.die(
-              new Error(`查询事件异常：HTTP ${response.status} ${response.text}`),
-            )
-          }
-          const decoded = yield* Schema.decodeEffect(Schema.fromJsonString(StoredEventSchema))(
-            response.text,
-          ).pipe(Effect.orDie)
-          return Option.some(decoded)
-        }),
-      )
-
+      const stored = yield* client.waitForEvent(eventId, "SDK 事件落库并可通过 API 读取")
       assert.strictEqual(stored.event.event_id, eventId)
       assert.strictEqual(stored.event.environment, "prod")
       assert.strictEqual(stored.event.release, "sdk-e2e@1.0.0")
-      assert.deepStrictEqual(
-        stored.raw.extra,
-        {
-          password: "[Filtered]",
-          api_key: "[Filtered]",
-          custom_order_id: "ord-999",
-        },
-        "敏感字段应在落库前脱敏，普通扩展字段应原样保留",
-      )
 
-      const raw = yield* env.apiJson(
-        RawEventRecordSchema,
-        `/api/${tenant.projectId}/events/${eventId}/json`,
-        { headers: authHeaders },
-      )
-      assert.deepStrictEqual(raw.extra, {
+      const expectedExtra = {
         password: "[Filtered]",
         api_key: "[Filtered]",
         custom_order_id: "ord-999",
-      })
+      }
+      assert.deepStrictEqual(
+        stored.raw.extra,
+        expectedExtra,
+        "敏感字段应在落库前脱敏，普通扩展字段应原样保留",
+      )
+
+      const raw = yield* client.getJson(RawRecordSchema, `/events/${eventId}/json`)
+      assert.deepStrictEqual(raw.extra, expectedExtra)
       assert.isDefined(raw.sdk, "raw 事件应保留 SDK 原始元数据")
 
-      const listedIssues = yield* env.apiJson(
-        IssueListResponseSchema,
-        `/api/${tenant.projectId}/issues`,
-        { headers: authHeaders },
-      )
-      assert.strictEqual(listedIssues.issues.length, 1)
-      const issue = listedIssues.issues[0]
+      const listed = yield* client.getJson(IssueListSchema, "/issues")
+      assert.strictEqual(listed.issues.length, 1)
+      const issue = listed.issues[0]
       assert.isDefined(issue)
       assert.strictEqual(issue.id, stored.issue_id)
       assert.strictEqual(issue.count, 1)
 
-      const detail = yield* env.apiJson(
-        IssueSchema,
-        `/api/${tenant.projectId}/issues/${stored.issue_id}`,
-        { headers: authHeaders },
-      )
+      const detail = yield* client.getJson(IssueSchema, `/issues/${stored.issue_id}`)
       assert.strictEqual(detail.count, 1)
       assert.strictEqual(detail.status, "unresolved")
 
-      const usage = yield* env.apiJson(UsageResponseSchema, `/api/${tenant.projectId}/usage`, {
-        headers: authHeaders,
-      })
-      const acceptedTotal = usage.buckets.reduce((sum, bucket) => sum + bucket.accepted, 0)
-      assert.strictEqual(acceptedTotal, 1, "项目用量应记录 1 条 accepted")
+      const usage = yield* client.getJson(ProjectUsageResponseSchema, "/usage")
+      assert.strictEqual(
+        usage.buckets.reduce((sum, bucket) => sum + bucket.accepted, 0),
+        1,
+        "项目用量应记录 1 条 accepted",
+      )
     }),
   )
 
   test.effect("Gzip Envelope 同源错误归入同一 Issue，重复 event_id 幂等不重复计数", () =>
     Effect.gen(function* () {
       const env = yield* EndToEndEnv
-      const tenant = yield* env.provisionTenant()
-      const authHeaders = { authorization: `Bearer ${tenant.token}` }
-      const now = DateTime.toEpochMillis(yield* DateTime.now) / 1000
+      const client = env.forTenant(yield* env.provisionTenant())
+      const now = yield* nowSeconds
 
-      const postGzipEvent = (eventId: string, timestamp: number) =>
-        Effect.gen(function* () {
-          const envelope = buildEventEnvelope(eventId, {
-            timestamp,
-            level: "error",
-            environment: "prod",
-            exception: {
-              values: [
-                {
-                  type: "ReferenceError",
-                  value: "cart is not defined",
-                  stacktrace: {
-                    frames: [
-                      {
-                        filename: "app/checkout.js",
-                        function: "submitOrder",
-                        lineno: 42,
-                        colno: 13,
-                        in_app: true,
-                      },
-                    ],
-                  },
-                },
-              ],
+      const postGzip = Effect.fnUntraced(function* (eventId: string, timestamp: number) {
+        const payload = errorPayload({
+          timestamp,
+          type: "ReferenceError",
+          value: "cart is not defined",
+          frames: [
+            {
+              filename: "app/checkout.js",
+              function: "submitOrder",
+              lineno: 42,
+              colno: 13,
+              in_app: true,
             },
-          })
-          const compressed = gzipSync(Buffer.from(envelope, "utf8"))
-          const response = yield* env.relayFetch(`/api/${tenant.projectId}/envelope/`, {
-            method: "POST",
-            headers: {
-              "content-type": "application/x-sentry-envelope",
-              "content-encoding": "gzip",
-              "x-sentry-auth": `Sentry sentry_version=7, sentry_key=${tenant.publicKey}`,
-            },
-            body: compressed,
-          })
-          assert.strictEqual(response.status, 200, `Relay 应接收 gzip envelope：${response.text}`)
-          const ack = yield* Schema.decodeEffect(Schema.fromJsonString(RelayAckSchema))(
-            response.text,
-          ).pipe(Effect.orDie)
-          assert.strictEqual(ack.id, eventId)
+          ],
         })
+        const response = yield* client.sendEnvelope(
+          gzipSync(Buffer.from(buildEventEnvelope(eventId, payload), "utf8")),
+          { "content-encoding": "gzip" },
+        )
+        assert.strictEqual(response.status, 200, `Relay 应接收 gzip envelope：${response.text}`)
+        assert.strictEqual((yield* decodeJson(RelayAckSchema, response.text)).id, eventId)
+      })
 
       const firstId = "10000000000040008000000000000001"
       const secondId = "10000000000040008000000000000002"
+      yield* postGzip(firstId, now - 2)
+      yield* postGzip(secondId, now - 1)
+      yield* postGzip(secondId, now - 1)
 
-      yield* postGzipEvent(firstId, now - 2)
-      yield* postGzipEvent(secondId, now - 1)
-      yield* postGzipEvent(secondId, now - 1)
-
-      const issue = yield* waitUntil(
+      const issue = yield* client.waitForIssue(
         "两条不同 event_id 归组到同一 Issue 且 count=2",
-        Effect.gen(function* () {
-          const listed = yield* env.apiJson(
-            IssueListResponseSchema,
-            `/api/${tenant.projectId}/issues`,
-            { headers: authHeaders },
-          )
-          const first = listed.issues[0]
-          if (listed.issues.length === 1 && first?.count === 2) {
-            return Option.some(first)
-          }
-          return Option.none()
-        }),
+        (issues) => (issues.length === 1 && issues[0]?.count === 2 ? issues[0] : undefined),
       )
 
-      const events = yield* env.apiJson(
-        EventListResponseSchema,
-        `/api/${tenant.projectId}/events?issueId=${issue.id}`,
-        { headers: authHeaders },
-      )
+      const events = yield* client.getJson(EventListSchema, `/events?issueId=${issue.id}`)
       assert.strictEqual(events.events.length, 2, "重复 event_id 不应新增事件行")
       assert.deepStrictEqual(events.events.map((item) => item.event_id).toSorted(), [
         firstId,
         secondId,
       ])
-
-      const refreshed = yield* env.apiJson(
-        IssueSchema,
-        `/api/${tenant.projectId}/issues/${issue.id}`,
-        { headers: authHeaders },
+      assert.strictEqual(
+        (yield* client.getJson(IssueSchema, `/issues/${issue.id}`)).count,
+        2,
+        "重复 event_id 不应重复累加 Issue 计数",
       )
-      assert.strictEqual(refreshed.count, 2, "重复 event_id 不应重复累加 Issue 计数")
     }),
   )
 })

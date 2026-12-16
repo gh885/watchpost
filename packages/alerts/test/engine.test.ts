@@ -2,9 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import { EventIdSchema } from "@watchpost/events/interfaces"
 import { IssueIdSchema } from "@watchpost/issues"
 import { ProjectIdSchema } from "@watchpost/projects"
-import { expectSome } from "@watchpost/testing/effect"
-import { hex32, testUuid } from "@watchpost/testing/ids"
-import { makeDecoder } from "@watchpost/testing/schema"
+import { expectSome, makeDecoder } from "@watchpost/testing/effect"
 import { Option, Schema } from "effect"
 
 import { evaluate } from "../src/rule/engine.ts"
@@ -15,10 +13,10 @@ import {
   type Occurrence,
 } from "../src/rule/model.ts"
 
-const ruleId = makeDecoder(AlertRuleIdSchema)(testUuid(10))
+const ruleId = makeDecoder(AlertRuleIdSchema)("00000000-0000-4000-8000-00000000000a")
 const projectId = makeDecoder(ProjectIdSchema)("101")
-const issueId = makeDecoder(IssueIdSchema)(testUuid(11))
-const eventId = makeDecoder(EventIdSchema)(hex32(1))
+const issueId = makeDecoder(IssueIdSchema)("00000000-0000-4000-8000-00000000000b")
+const eventId = makeDecoder(EventIdSchema)("00000000000000000000000000000001")
 
 const makeRule = (condition: AlertCondition, throttleSeconds = 300): AlertRule => ({
   id: ruleId,

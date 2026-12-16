@@ -1,93 +1,51 @@
-import { expect, signInConsole, test, waitForEventStored } from "./fixtures.ts"
-
-type ProbeRequest = {
-  readonly url: string
-  readonly status: number
-  readonly rateLimits: string | null
-  readonly retryAfter: string | null
-}
-
-type ProbeResult = {
-  readonly eventId: string
-  readonly requests: readonly ProbeRequest[]
-}
-
-type TargetWindow = Window & {
-  readonly watchpostTarget?: {
-    readonly init: (config: {
-      readonly dsn: string
-      readonly release: string
-      readonly environment: string
-    }) => void
-    readonly captureWithFetchProbe: (message: string) => Promise<ProbeResult>
-  }
-}
+import { expect, openTargetPage, signInConsole, test, waitForEventStored } from "./fixtures.ts"
 
 test("浏览器跨源超额收到 429 与 X-Sentry-Rate-Limits 后 SDK 自动退避且用量页同源展示", async ({
   page,
   context,
   env,
 }) => {
-  const tenant = await env.provisionTenant({
-    projectSlug: "quota-web",
-    eventQuotaPerHour: 1,
-  })
+  const tenant = await env.provisionTenant({ projectSlug: "quota-web", eventQuotaPerHour: 1 })
 
-  const appPage = await context.newPage()
   let networkEventEnvelopeRequests = 0
   const exposedHeadersSeen: string[] = []
-  appPage.on("request", (request) => {
-    if (
-      request.url().startsWith(env.relayUrl) &&
-      request.url().includes("/envelope/") &&
-      (request.postData() ?? "").includes('"type":"event"')
-    ) {
-      networkEventEnvelopeRequests += 1
-    }
-  })
-  appPage.on("response", (response) => {
-    if (response.url().startsWith(env.relayUrl) && response.status() === 429) {
-      const exposed = response.headers()["access-control-expose-headers"]
-      if (exposed !== undefined) exposedHeadersSeen.push(exposed.toLowerCase())
-    }
-  })
-
-  await appPage.goto(env.targetApp.url)
-  await appPage.evaluate(
-    ({ dsn }) => {
-      const target = (window as TargetWindow).watchpostTarget
-      if (target === undefined) throw new Error("目标页未加载 watchpostTarget")
-      target.init({ dsn, release: "quota-web@1.0.0", environment: "production" })
+  const target = await openTargetPage(
+    context,
+    env.targetApp.url,
+    { dsn: tenant.dsn, release: "quota-web@1.0.0", environment: "production" },
+    (appPage) => {
+      appPage.on("request", (request) => {
+        if (
+          request.url().startsWith(env.relayUrl) &&
+          request.url().includes("/envelope/") &&
+          (request.postData() ?? "").includes('"type":"event"')
+        ) {
+          networkEventEnvelopeRequests += 1
+        }
+      })
+      appPage.on("response", (response) => {
+        if (response.url().startsWith(env.relayUrl) && response.status() === 429) {
+          const exposed = response.headers()["access-control-expose-headers"]
+          if (exposed !== undefined) exposedHeadersSeen.push(exposed.toLowerCase())
+        }
+      })
     },
-    { dsn: tenant.dsn },
   )
 
-  const first = await appPage.evaluate(async () => {
-    const target = (window as TargetWindow).watchpostTarget
-    if (target === undefined) throw new Error("目标页未加载 watchpostTarget")
-    return target.captureWithFetchProbe("quota-event-accepted")
-  })
+  const first = await target.captureWithFetchProbe("quota-event-accepted")
   expect(first.requests).toHaveLength(1)
   expect(first.requests[0]?.status).toBe(200)
   await waitForEventStored(env.apiUrl, tenant, first.eventId)
 
-  const second = await appPage.evaluate(async () => {
-    const target = (window as TargetWindow).watchpostTarget
-    if (target === undefined) throw new Error("目标页未加载 watchpostTarget")
-    return target.captureWithFetchProbe("quota-event-rate-limited")
-  })
+  const second = await target.captureWithFetchProbe("quota-event-rate-limited")
   expect(second.requests).toHaveLength(1)
   expect(second.requests[0]?.status).toBe(429)
   expect(second.requests[0]?.rateLimits).toMatch(/^\d+:error:project:quota_exceeded$/u)
   expect(exposedHeadersSeen.some((header) => header.includes("x-sentry-rate-limits"))).toBe(true)
 
   const requestsBeforeThird = networkEventEnvelopeRequests
-  const third = await appPage.evaluate(async () => {
-    const target = (window as TargetWindow).watchpostTarget
-    if (target === undefined) throw new Error("目标页未加载 watchpostTarget")
-    return target.captureWithFetchProbe("quota-event-backed-off-by-sdk")
-  })
-  await appPage.close()
+  const third = await target.captureWithFetchProbe("quota-event-backed-off-by-sdk")
+  await target.page.close()
 
   expect(third.requests).toHaveLength(0)
   expect(networkEventEnvelopeRequests).toBe(requestsBeforeThird)

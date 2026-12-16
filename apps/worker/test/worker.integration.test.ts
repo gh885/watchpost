@@ -1,43 +1,25 @@
 import { assert } from "@effect/vitest"
-import { artifactStoreLayer } from "@watchpost/artifacts/db"
 import { EventIdSchema, type EventId, type ProjectEvent } from "@watchpost/events/interfaces"
-import { eventStoreLayer } from "@watchpost/eventstore/db"
-import { eventNodes, events as eventTable } from "@watchpost/eventstore/db/schema"
+import { eventNodes } from "@watchpost/eventstore/db/schema"
 import { EventStore } from "@watchpost/eventstore/service"
 import { CorruptError, FailureSchema, UnavailableError } from "@watchpost/failure"
 import type { EventPayload } from "@watchpost/inbox"
-import { ingestQueueLayer, outcomeStoreLayer } from "@watchpost/inbox/db"
 import { IngestQueue, OutcomeStore } from "@watchpost/inbox/service"
 import { IssueIdSchema } from "@watchpost/issues"
-import { issueStoreLayer } from "@watchpost/issues/db"
 import { IssueStore } from "@watchpost/issues/service"
 import { Db } from "@watchpost/postgres"
 import { ProjectIdSchema, type ProjectId } from "@watchpost/projects"
 import { projects } from "@watchpost/projects/db/schema"
-import { releaseStoreLayer } from "@watchpost/releases/db"
 import { ReleaseStore } from "@watchpost/releases/service"
 import { withTestPostgresLayer } from "@watchpost/testing/postgres"
 import { and, eq, sql } from "drizzle-orm"
 import { Duration, Effect, Layer, Option, Schema } from "effect"
-import { Digest, SecureRandom } from "effect/crypto"
 
 import { consumer } from "../src/consumer.ts"
 import { EventManager, type SaveResult } from "../src/event_manager.ts"
+import { workerStoresLayer } from "../src/layer.ts"
 
-const cryptoLayer = Layer.merge(Digest.layerWebCrypto, SecureRandom.layerWebCrypto)
-
-const storageLayer = Layer.provideMerge(
-  Layer.mergeAll(
-    eventStoreLayer,
-    issueStoreLayer(eventTable),
-    releaseStoreLayer,
-    ingestQueueLayer,
-    outcomeStoreLayer,
-    artifactStoreLayer({ retentionDays: 30 }),
-  ),
-  cryptoLayer,
-)
-
+const storageLayer = workerStoresLayer({ artifactsRetentionDays: 30 })
 const eventManagerLayer = Layer.provideMerge(EventManager.layer, storageLayer)
 
 const projectId = (value: string): ProjectId =>
@@ -342,11 +324,9 @@ withTestPostgresLayer(
   },
 )
 
-const consumerBaseLayer = Layer.merge(ingestQueueLayer, outcomeStoreLayer)
-
 withTestPostgresLayer(
   "worker consumer 重试退避、终态失败、耗尽保留与租约失效放弃不变量",
-  consumerBaseLayer,
+  storageLayer,
   (test) => {
     test.effect("可重试错误退避后重试成功，不可重试错误立即终态并记 outcome", () =>
       Effect.gen(function* () {

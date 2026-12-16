@@ -1,10 +1,10 @@
-import { fetchHttp, stringifyJson, type HttpResult } from "./http.ts"
+import { fetchHttp, type HttpResult } from "@watchpost/testing/http"
 
 export const buildEventEnvelope = (
   eventId: string,
   payload: Readonly<Record<string, unknown>>,
 ): string =>
-  `${stringifyJson({ event_id: eventId })}\n${stringifyJson({ type: "event" })}\n${stringifyJson({ event_id: eventId, ...payload })}\n`
+  `${JSON.stringify({ event_id: eventId })}\n${JSON.stringify({ type: "event" })}\n${JSON.stringify({ event_id: eventId, ...payload })}\n`
 
 export const errorPayload = (options: {
   readonly timestamp: number
