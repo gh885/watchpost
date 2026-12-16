@@ -75,7 +75,7 @@ export const apiStoresLayer = (options: ApiStoresOptions) =>
       eventStoreLayer,
       issueStoreLayer(events),
     ),
-    Layer.merge(Digest.layerWebCrypto, SecureRandom.layerWebCrypto),
+    Layer.mergeAll(Digest.layerWebCrypto, SecureRandom.layerWebCrypto),
   )
 
 export const apiServerLayer = (options: ApiServerOptions) =>

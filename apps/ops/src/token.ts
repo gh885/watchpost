@@ -40,5 +40,5 @@ runCli(
       yield* print(provisioned)
     }),
   ),
-  Layer.merge(Digest.layerWebCrypto, SecureRandom.layerWebCrypto),
+  Layer.mergeAll(Digest.layerWebCrypto, SecureRandom.layerWebCrypto),
 )

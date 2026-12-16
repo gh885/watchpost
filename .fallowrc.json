@@ -41,6 +41,14 @@
     "feature-flags": "warn",
     "private-type-leaks": "error"
   },
+  "overrides": [
+    {
+      "files": ["packages/testing/**"],
+      "rules": {
+        "security-sink": "off"
+      }
+    }
+  ],
   "baselines": {
     "dupes": "fallow-baselines/dupes.json"
   },

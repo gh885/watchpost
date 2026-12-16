@@ -16,7 +16,7 @@ export interface RelayServerOptions {
 
 export const relayStoresLayer = Layer.provideMerge(
   Layer.mergeAll(ingestQueueLayer, outcomeStoreLayer, projectStoreLayer),
-  Layer.merge(Digest.layerWebCrypto, SecureRandom.layerWebCrypto),
+  Layer.mergeAll(Digest.layerWebCrypto, SecureRandom.layerWebCrypto),
 )
 
 export const relayServerLayer = (options: RelayServerOptions) =>

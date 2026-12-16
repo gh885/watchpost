@@ -36,7 +36,7 @@ export const workerStoresLayer = (options: { readonly artifactsRetentionDays: nu
       releaseStoreLayer,
       artifactStoreLayer({ retentionDays: options.artifactsRetentionDays }),
     ),
-    Layer.merge(Digest.layerWebCrypto, SecureRandom.layerWebCrypto),
+    Layer.mergeAll(Digest.layerWebCrypto, SecureRandom.layerWebCrypto),
   )
 
 export const workerConsumersLayer = (options: WorkerConsumersOptions) =>
