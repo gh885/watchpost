@@ -1,42 +1,19 @@
 import { AlertRuleIdSchema } from "@watchpost/alerts"
-import { PublicKeySchema } from "@watchpost/projects"
+import { EventIdSchema } from "@watchpost/events/interfaces"
+import { IssueIdSchema } from "@watchpost/issues"
+import { ProjectIdSchema, PublicKeySchema } from "@watchpost/projects"
 import { Schema } from "effect"
 
-import { EventIdSchema, IssueIdSchema, ProjectIdSchema } from "./vocabulary.ts"
+export const UuidSchema = Schema.String.check(Schema.isUUID())
+
+export const projectParams = <const Fields extends Schema.Struct.Fields>(extra: Fields) =>
+  Schema.Struct({ projectId: ProjectIdSchema, ...extra })
 
 export const ProjectParamsSchema = Schema.Struct({ projectId: ProjectIdSchema })
-
-export const EventParamsSchema = Schema.Struct({
-  projectId: ProjectIdSchema,
-  eventId: EventIdSchema,
-})
-
-export const IssueParamsSchema = Schema.Struct({
-  projectId: ProjectIdSchema,
-  issueId: IssueIdSchema,
-})
-
-export const SavedViewParamsSchema = Schema.Struct({
-  projectId: ProjectIdSchema,
-  viewId: Schema.String.check(Schema.isUUID()),
-})
-
-export const AlertRuleParamsSchema = Schema.Struct({
-  projectId: ProjectIdSchema,
-  ruleId: AlertRuleIdSchema,
-})
-
-export const ProjectKeyParamsSchema = Schema.Struct({
-  projectId: ProjectIdSchema,
-  publicKey: PublicKeySchema,
-})
-
-export const ReleaseParamsSchema = Schema.Struct({
-  projectId: ProjectIdSchema,
-  version: Schema.NonEmptyString,
-})
-
-export const ArtifactBundleParamsSchema = Schema.Struct({
-  projectId: ProjectIdSchema,
-  bundleId: Schema.String.check(Schema.isUUID()),
-})
+export const EventParamsSchema = projectParams({ eventId: EventIdSchema })
+export const IssueParamsSchema = projectParams({ issueId: IssueIdSchema })
+export const SavedViewParamsSchema = projectParams({ viewId: UuidSchema })
+export const AlertRuleParamsSchema = projectParams({ ruleId: AlertRuleIdSchema })
+export const ProjectKeyParamsSchema = projectParams({ publicKey: PublicKeySchema })
+export const ReleaseParamsSchema = projectParams({ version: Schema.NonEmptyString })
+export const ArtifactBundleParamsSchema = projectParams({ bundleId: UuidSchema })

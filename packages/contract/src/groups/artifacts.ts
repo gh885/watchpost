@@ -1,34 +1,17 @@
-import {
-  CorruptError,
-  DeniedError,
-  InvalidError,
-  NotFoundError,
-  TooLargeError,
-  UnauthenticatedError,
-  UnavailableError,
-} from "@watchpost/failure"
+import { TooLargeError } from "@watchpost/failure"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 
 import { Authorization } from "../authorization.ts"
-import { NextCursorSchema, PageLimitSchema } from "../schema/pagination.ts"
+import { DeletedSchema, SearchPageQuerySchema, paginated } from "../schema/pagination.ts"
 import { ArtifactBundleParamsSchema, ProjectParamsSchema } from "../schema/params.ts"
-import { CursorSchema } from "../schema/vocabulary.ts"
 
-const errors = [
-  UnauthenticatedError,
-  DeniedError,
-  InvalidError,
-  CorruptError,
-  NotFoundError,
-  TooLargeError,
-  UnavailableError,
-]
+const maybe = Schema.OptionFromNullOr
 
 const ArtifactBundleSchema = Schema.Struct({
   bundleId: Schema.String,
-  release: Schema.OptionFromNullOr(Schema.String),
-  dist: Schema.OptionFromNullOr(Schema.String),
+  release: maybe(Schema.String),
+  dist: maybe(Schema.String),
   fileCount: Schema.Int,
   size: Schema.Int,
   hasDebugIds: Schema.Boolean,
@@ -49,7 +32,7 @@ const ArtifactBundleFileSchema = Schema.Struct({
     "source",
     "indexed_ram_bundle",
   ]),
-  debugId: Schema.OptionFromNullOr(Schema.String),
+  debugId: maybe(Schema.String),
   size: Schema.Int,
 })
 
@@ -62,54 +45,24 @@ const ArtifactBundleDetailSchema = Schema.Struct({
 
 export type ArtifactBundleDetail = typeof ArtifactBundleDetailSchema.Type
 
-const listQuery = Schema.Struct({
-  query: Schema.optionalKey(Schema.String),
-  limit: Schema.optionalKey(PageLimitSchema),
-  cursor: Schema.optionalKey(CursorSchema),
-})
-
-const listArtifactBundlesEndpoint = HttpApiEndpoint.get(
-  "listArtifactBundles",
-  "/api/:projectId/artifact-bundles",
-  {
-    params: ProjectParamsSchema,
-    query: listQuery,
-    success: Schema.Struct({
-      bundles: Schema.Array(ArtifactBundleSchema),
-      nextCursor: NextCursorSchema,
-    }),
-    error: errors,
-  },
-)
-
-const getArtifactBundleEndpoint = HttpApiEndpoint.get(
-  "getArtifactBundle",
-  "/api/:projectId/artifact-bundles/:bundleId",
-  {
-    params: ArtifactBundleParamsSchema,
-    success: ArtifactBundleDetailSchema,
-    error: errors,
-  },
-)
-
-const deleteArtifactBundleEndpoint = HttpApiEndpoint.delete(
-  "deleteArtifactBundle",
-  "/api/:projectId/artifact-bundles/:bundleId",
-  {
-    params: ArtifactBundleParamsSchema,
-    success: Schema.Struct({ deleted: Schema.Boolean }),
-    error: errors,
-  },
-)
-
 export const artifactsGroup = HttpApiGroup.make("artifacts")
-  .add(listArtifactBundlesEndpoint, getArtifactBundleEndpoint, deleteArtifactBundleEndpoint)
+  .add(
+    HttpApiEndpoint.get("listArtifactBundles", "/", {
+      params: ProjectParamsSchema,
+      query: SearchPageQuerySchema,
+      success: paginated("bundles", ArtifactBundleSchema),
+      error: TooLargeError,
+    }),
+    HttpApiEndpoint.get("getArtifactBundle", "/:bundleId", {
+      params: ArtifactBundleParamsSchema,
+      success: ArtifactBundleDetailSchema,
+      error: TooLargeError,
+    }),
+    HttpApiEndpoint.delete("deleteArtifactBundle", "/:bundleId", {
+      params: ArtifactBundleParamsSchema,
+      success: DeletedSchema,
+      error: TooLargeError,
+    }),
+  )
+  .prefix("/api/:projectId/artifact-bundles")
   .middleware(Authorization)
-
-export type ListArtifactBundlesArgs = {
-  readonly query: HttpApiEndpoint.Query<typeof listArtifactBundlesEndpoint>["Type"]
-}
-
-export type ArtifactBundleArgs = {
-  readonly params: HttpApiEndpoint.Params<typeof getArtifactBundleEndpoint>["Type"]
-}
