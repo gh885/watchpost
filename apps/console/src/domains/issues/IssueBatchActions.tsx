@@ -70,8 +70,8 @@ export function IssueBatchActions({
         onClick={setStatus("resolved")}
         menuLabel={t("feed.resolveOptions")}
         items={[
-          [t("feed.resolveNow"), setStatus("resolved")],
-          [t("detail.actions.reopen"), setStatus("unresolved")],
+          { label: t("feed.resolveNow"), onSelect: setStatus("resolved") },
+          { label: t("detail.actions.unresolve"), onSelect: setStatus("unresolved") },
         ]}
       />
       <SplitActionButton
@@ -81,7 +81,7 @@ export function IssueBatchActions({
         label={t("detail.actions.archive")}
         onClick={setStatus("ignored")}
         menuLabel={t("feed.archiveOptions")}
-        items={[[t("feed.forever"), setStatus("ignored")]]}
+        items={[{ label: t("feed.forever"), onSelect: setStatus("ignored") }]}
       />
       <Tooltip>
         <TooltipTrigger
@@ -111,8 +111,8 @@ export function IssueBatchActions({
         onClick={copy(false)}
         menuLabel={t("feed.copyOptions")}
         items={[
-          [t("feed.copyIssueIds"), copy(false)],
-          [t("feed.copyIssueLinks"), copy(true)],
+          { label: t("feed.copyIssueIds"), onSelect: copy(false) },
+          { label: t("feed.copyIssueLinks"), onSelect: copy(true) },
         ]}
       />
       <DropdownMenu>

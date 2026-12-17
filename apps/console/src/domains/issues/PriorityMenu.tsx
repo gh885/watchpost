@@ -57,7 +57,7 @@ export function PriorityMenu({
                     batch
                       ? "inline-flex h-6 shrink-0 cursor-pointer items-center gap-1.5 rounded-md border border-border bg-background px-1.5 text-caption font-medium text-foreground shadow-low hover:bg-hover"
                       : size === "default"
-                        ? "relative z-1 inline-flex h-6 cursor-pointer items-center justify-center gap-1.5 rounded-full border-0 bg-overlay p-0 text-foreground hover:bg-hover disabled:cursor-default disabled:opacity-50"
+                        ? "relative z-1 inline-flex h-6 cursor-pointer items-center justify-center gap-1 rounded-full border-0 bg-neutral-muted px-1.5 text-foreground hover:bg-hover disabled:cursor-default disabled:opacity-50"
                         : "relative z-1 inline-flex h-6 cursor-pointer items-center justify-center gap-0.5 rounded-full border-0 bg-transparent px-1 text-muted-foreground hover:bg-hover hover:text-foreground disabled:cursor-default disabled:opacity-50"
                   }
                 />

@@ -5,6 +5,12 @@ sources:
     en-US: ac7950f3a317e
   common:actions.edit:
     zh-Hans-CN: 10621f8443f6f1
+  issues:detail.actions.resolve:
+    en-US: 184d38c7a79594
+  issues:detail.actions.unarchive:
+    en-US: 1ac5983e7df7cc
+  issues:detail.actions.unresolve:
+    en-US: 1b9f0afda9ca86
   issues:detail.body.noEvent:
     en-US: 18a9f5e7fc5a6b
   issues:detail.body.noEventDescription:
@@ -222,13 +228,17 @@ sources:
   issues:feed.priorityTooltip:
     zh-Hans-CN: 13976ef830d400
   issues:feed.resolveInNextRelease:
-    en-US: 1d1c9e39640c51
+    en-US: e8a73c8d59c76
+  issues:feed.resolveInNextReleaseDetail:
+    en-US: 1ee31339a43ed2
   issues:feed.resolveNow:
     zh-Hans-CN: 1eef9ca71e68ee
   issues:feed.resolveOptions:
     zh-Hans-CN: 151d4de831ab8c
   issues:feed.resolved:
     zh-Hans-CN: be836e54389a8
+  issues:feed.resolvedIn:
+    en-US: 13c9e6ef6e025c
   issues:feed.selectedPeriod:
     zh-Hans-CN: 1aa6dba20ffddd
   issues:feed.setPriority:

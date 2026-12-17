@@ -6,14 +6,23 @@ import {
   ButtonGroup,
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/index.ts"
+
+export type SplitActionItem = {
+  readonly label: string
+  readonly detail?: string
+  readonly onSelect: () => void
+}
 
 export function SplitActionButton({
   label,
   onClick,
   menuLabel,
+  menuTitle,
   items,
   variant,
   size,
@@ -23,7 +32,8 @@ export function SplitActionButton({
   readonly label: ReactNode
   readonly onClick: () => void
   readonly menuLabel: string
-  readonly items: readonly (readonly [string, () => void])[]
+  readonly menuTitle?: string
+  readonly items: readonly SplitActionItem[]
   readonly variant?: "default" | "secondary" | "outline"
   readonly size?: "xs" | "default"
   readonly disabled?: boolean
@@ -53,10 +63,20 @@ export function SplitActionButton({
         >
           <IconChevron aria-hidden="true" direction="down" size="xs" />
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="start">
-          {items.map(([itemLabel, handle]) => (
-            <DropdownMenuItem key={itemLabel} onClick={handle}>
-              {itemLabel}
+        <DropdownMenuContent align="start" className="min-w-56">
+          {menuTitle !== undefined && (
+            <DropdownMenuGroup>
+              <DropdownMenuLabel>{menuTitle}</DropdownMenuLabel>
+            </DropdownMenuGroup>
+          )}
+          {items.map((item) => (
+            <DropdownMenuItem key={item.label} onClick={item.onSelect}>
+              <span className="flex min-w-0 flex-col">
+                <span>{item.label}</span>
+                {item.detail !== undefined && (
+                  <span className="text-xs text-muted-foreground">{item.detail}</span>
+                )}
+              </span>
             </DropdownMenuItem>
           ))}
         </DropdownMenuContent>
