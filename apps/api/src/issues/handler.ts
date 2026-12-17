@@ -88,6 +88,7 @@ export const issuesHandlers = HttpApiBuilder.group(api, "issues", (handlers) =>
         const actorId = yield* CurrentActor
         const ids = [...new Set(payload.issueIds)]
         yield* Effect.annotateCurrentSpan({ issueIds: ids.length })
+        // fallow-ignore-next-line security-sink -- Issue 合并按 UUID 列表迁移记录，不做对象递归合并
         return yield* tx(store.merge(projectId, ids, actorId))
       }),
       listMergedIssues: Effect.fn("issues.listMerged")(function* ({ params }) {
