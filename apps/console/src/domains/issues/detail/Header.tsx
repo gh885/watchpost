@@ -142,7 +142,7 @@ export function IssueDetailHeader({
         }
         actions={<IssueAssistantActions />}
       />
-      <header className="border-b bg-background">
+      <header className="border-b bg-card">
         <div className="console-issue-detail-summary grid items-start gap-1.5 border-b px-4 py-2">
           <div className="flex h-8 min-w-0 items-center gap-1.5">
             <h1 className="text-base leading-tight font-medium wrap-anywhere text-foreground">

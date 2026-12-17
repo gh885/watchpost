@@ -36,7 +36,7 @@ export function IssueTagsPanel({
   )
   return (
     <section
-      className="flex w-87 shrink-0 flex-col justify-center gap-1 rounded-md border bg-background px-3 py-1.5"
+      className="flex w-87 shrink-0 flex-col justify-center gap-1 rounded-md border bg-card px-3 py-1.5"
       aria-label={t("detail.tags.label")}
     >
       <div className="console-issue-detail-tag-list grid">

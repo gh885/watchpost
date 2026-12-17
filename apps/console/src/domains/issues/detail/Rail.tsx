@@ -98,7 +98,7 @@ export function IssueDetailRail({
 
   return (
     <aside
-      className="console-issue-detail-rail flex min-w-0 flex-col border-l border-border-secondary bg-background px-4 py-3"
+      className="console-issue-detail-rail flex min-w-0 flex-col border-l border-border bg-card px-4 py-3"
       id="issue-detail-rail"
     >
       <div className="flex flex-col gap-1.5 ps-5.5">

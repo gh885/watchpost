@@ -116,7 +116,7 @@ export function IssueEventsTable({
   const hasNext = pageIndex + 1 < pageCount || query.hasNextPage
 
   return (
-    <section className="mt-3 rounded-md border bg-background">
+    <section className="mt-3 rounded-md border bg-card">
       <div className="console-issue-detail-events-header grid h-11.25 items-center gap-2 rounded-b-md py-2 pr-2 pl-3">
         <h2 className="m-0 text-sm leading-5 font-medium">{t("detail.events.all")}</h2>
         <div className="flex items-center gap-1 text-xs text-muted-foreground">

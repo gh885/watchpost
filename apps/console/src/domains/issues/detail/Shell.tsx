@@ -77,7 +77,7 @@ export function IssueDetailShell({
   return (
     <QueryBoundary query={issueQuery}>
       {(issue) => (
-        <div className="console-issue-detail flex min-h-full flex-col bg-surface">
+        <div className="console-issue-detail flex min-h-full flex-col bg-card">
           <IssueDetailHeader
             issue={issue}
             project={project}
@@ -92,8 +92,8 @@ export function IssueDetailShell({
               openDrawer("user")
             }}
           />
-          <div className="console-issue-detail-body grid items-start bg-surface">
-            <div className="relative flex min-w-0 flex-col px-4 pt-3">
+          <div className="console-issue-detail-body grid flex-1 items-stretch bg-card">
+            <div className="relative flex min-w-0 flex-col bg-background px-4 pt-3">
               <IssueDetailToolbar
                 userId={userId}
                 projectId={projectId}
