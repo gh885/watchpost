@@ -69,6 +69,7 @@ const makeRecord = (
   level: overrides.level ?? Option.some("error"),
   timestamp: overrides.timestamp,
   release: overrides.release ?? Option.none(),
+  userKey: overrides.userKey ?? Option.none(),
 })
 
 const defaultDetailOptions: IssueDetailOptions = {

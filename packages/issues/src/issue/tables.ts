@@ -5,7 +5,7 @@ import {
   LocationSchema,
   type Location,
 } from "@watchpost/events/interfaces"
-import { decodeRow, decodeRows, epochOf, epochSeconds } from "@watchpost/postgres"
+import { decodeRow, decodeRows, epochOf, epochOfNullable, epochSeconds } from "@watchpost/postgres"
 import { sql } from "drizzle-orm"
 import {
   createInsertSchema,
@@ -27,6 +27,7 @@ import {
 import { Schema } from "effect"
 
 import {
+  type IssueIgnoreState,
   type MergeHash,
   type MergeRelease,
   type MergeSnapshot,
@@ -36,6 +37,7 @@ import {
   ISSUE_TREND_VALUES,
   ISSUE_VIEW_STATUS_VALUES,
   ISSUE_VIEW_VALUES,
+  IssueIgnoreStateSchema,
   IssuePrioritySchema,
   IssueRangeSchema,
   IssueSchema,
@@ -58,6 +60,12 @@ export const issues = snakeCase.table(
     level: text({ enum: LEVEL_VALUES }),
     status: text({ enum: ISSUE_STATUS_VALUES }).notNull().default("unresolved"),
     priority: text({ enum: ISSUE_PRIORITY_VALUES }).notNull().default("medium"),
+    ignoreUntil: timestamp({ withTimezone: true }),
+    ignoreCount: integer(),
+    ignoreWindow: integer(),
+    ignoreUserCount: integer(),
+    ignoreUserWindow: integer(),
+    ignoreState: jsonb().$type<IssueIgnoreState>(),
     assigneeId: text(),
     count: integer().notNull().default(1),
     firstSeen: timestamp({ withTimezone: true }).notNull(),
@@ -76,6 +84,9 @@ export const issues = snakeCase.table(
       table.id.desc(),
     ),
     index("issues_project_assignee_idx").on(table.projectId, table.assigneeId),
+    index("issues_ignore_until_idx")
+      .on(table.ignoreUntil)
+      .where(sql`${table.ignoreUntil} is not null`),
     index("issues_project_status_last_seen_idx").on(
       table.projectId,
       table.status,
@@ -101,6 +112,13 @@ export const issues = snakeCase.table(
         .inlineParams()})`,
     ),
     check("issues_count_check", sql`${table.count} >= 0`),
+    check(
+      "issues_ignore_check",
+      sql`(${table.ignoreCount} is null or ${table.ignoreCount} > 0)
+        and (${table.ignoreWindow} is null or ${table.ignoreWindow} > 0)
+        and (${table.ignoreUserCount} is null or ${table.ignoreUserCount} > 0)
+        and (${table.ignoreUserWindow} is null or ${table.ignoreUserWindow} > 0)`,
+    ),
     check("issues_seen_order_check", sql`${table.firstSeen} <= ${table.lastSeen}`),
   ],
 )
@@ -238,6 +256,11 @@ export const issueProjection = {
   level: issues.level,
   status: issues.status,
   priority: issues.priority,
+  ignore_until: epochOfNullable(issues.ignoreUntil),
+  ignore_count: issues.ignoreCount,
+  ignore_window: issues.ignoreWindow,
+  ignore_user_count: issues.ignoreUserCount,
+  ignore_user_window: issues.ignoreUserWindow,
   assignee_id: issues.assigneeId,
   count: issues.count,
   first_seen: epochOf(issues.firstSeen),
@@ -264,6 +287,7 @@ export const encodeIssueInsert = Schema.encodeEffect(
   createInsertSchema(issues, {
     location: () => Schema.OptionFromNullOr(LocationSchema),
     level: () => Schema.OptionFromNullOr(LevelSchema),
+    ignoreState: () => Schema.OptionFromNullOr(IssueIgnoreStateSchema),
     firstSeen: () => epochSeconds,
     lastSeen: () => epochSeconds,
   }),
@@ -274,6 +298,7 @@ export const encodeIssueUpdate = Schema.encodeEffect(
     priority: () => IssuePrioritySchema,
     location: () => LocationSchema,
     assigneeId: () => Schema.OptionFromNullOr(Schema.String),
+    ignoreState: () => Schema.OptionFromNullOr(IssueIgnoreStateSchema),
   }),
 )
 

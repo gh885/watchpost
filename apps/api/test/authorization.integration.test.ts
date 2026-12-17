@@ -400,6 +400,7 @@ const seedIssue = Effect.fnUntraced(function* (projectId: ProjectId, index: numb
         level: Option.some("error"),
         timestamp: nowSec,
         release: Option.none(),
+        userKey: Option.none(),
       }),
     )
     .pipe(Effect.orDie)

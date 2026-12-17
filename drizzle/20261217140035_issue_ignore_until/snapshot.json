@@ -1,0 +1,229 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "8d51f1b7-8e9c-4655-a406-a76ec460a51a",
+  "prevIds": ["dfbab57c-e5df-4439-8088-2d77667ddbb4"],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "issues", "ignore_until"],
+      "writes": [
+        "s|col|public.issues.ignore_until",
+        "n|col|public.issues.ignore_until",
+        "e|col|public.issues.ignore_until"
+      ],
+      "reads": ["n|tbl|public.issues", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "issues", "ignore_count"],
+      "writes": [
+        "s|col|public.issues.ignore_count",
+        "n|col|public.issues.ignore_count",
+        "e|col|public.issues.ignore_count"
+      ],
+      "reads": ["n|tbl|public.issues", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "issues", "ignore_window"],
+      "writes": [
+        "s|col|public.issues.ignore_window",
+        "n|col|public.issues.ignore_window",
+        "e|col|public.issues.ignore_window"
+      ],
+      "reads": ["n|tbl|public.issues", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "issues", "ignore_user_count"],
+      "writes": [
+        "s|col|public.issues.ignore_user_count",
+        "n|col|public.issues.ignore_user_count",
+        "e|col|public.issues.ignore_user_count"
+      ],
+      "reads": ["n|tbl|public.issues", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "issues", "ignore_user_window"],
+      "writes": [
+        "s|col|public.issues.ignore_user_window",
+        "n|col|public.issues.ignore_user_window",
+        "e|col|public.issues.ignore_user_window"
+      ],
+      "reads": ["n|tbl|public.issues", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "issues", "ignore_state"],
+      "writes": [
+        "s|col|public.issues.ignore_state",
+        "n|col|public.issues.ignore_state",
+        "e|col|public.issues.ignore_state"
+      ],
+      "reads": ["n|tbl|public.issues", "n|sch|public"]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "issues", "issues_ignore_until_idx"],
+      "writes": [
+        "s|idx|public.issues_ignore_until_idx",
+        "n|idx|public.issues_ignore_until_idx",
+        "e|idx|public.issues_ignore_until_idx",
+        "n|rel|public.issues_ignore_until_idx"
+      ],
+      "reads": ["n|tbl|public.issues", "n|sch|public", "n|col|public.issues.ignore_until"]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": ["table", "public", "issues"],
+      "writes": [
+        "s|ck|public.issues.issues_ignore_check",
+        "n|ck|public.issues.issues_ignore_check",
+        "e|ck|public.issues.issues_ignore_check",
+        "n|con|public.issues.issues_ignore_check"
+      ],
+      "reads": [
+        "n|tbl|public.issues",
+        "n|sch|public",
+        "n|col|public.issues.ignore_count",
+        "n|col|public.issues.ignore_window",
+        "n|col|public.issues.ignore_user_count",
+        "n|col|public.issues.ignore_user_window"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issues",
+        "name": "ignore_until",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issues",
+        "name": "ignore_count",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issues",
+        "name": "ignore_window",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issues",
+        "name": "ignore_user_count",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issues",
+        "name": "ignore_user_window",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issues",
+        "name": "ignore_state",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issues",
+        "name": "issues_ignore_until_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "ignore_until",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"ignore_until\" is not null",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issues",
+        "name": "issues_ignore_check",
+        "value": "(\"ignore_count\" is null or \"ignore_count\" > 0)\n        and (\"ignore_window\" is null or \"ignore_window\" > 0)\n        and (\"ignore_user_count\" is null or \"ignore_user_count\" > 0)\n        and (\"ignore_user_window\" is null or \"ignore_user_window\" > 0)",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

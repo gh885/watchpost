@@ -19,3 +19,7 @@ resolved 的 Issue 收到解决之后的事件时重开为 unresolved 并写活�
 合并只接受同一项目的 error 类型 Issue，主 Issue 按首次出现更早、次数更多、id 更小选出，与 Sentry `issues/merge.py` 一致。子 Issue 的事件、指纹、状态活动与 Release 关联移到主 Issue，写入 `issue_merges` 快照（指纹、Issue 字段与 Release 归属）和 `issue_redirects`（旧 id 指向主 Issue），然后删除子 Issue；主 Issue 的计数、首末出现与代表字段取合并后的聚合结果。旧 id 的读取端点先经 `issue_redirects` 链解析，链上限 8 跳。
 
 取消合并按快照重建新 id 的 Issue，恢复合并前的状态、优先级与负责人，把快照指纹对应的事件与指纹移回，并把旧 id 重定向到新 Issue；主 Issue 按剩余事件重算计数、首末出现与代表字段。与 Sentry 不同：Sentry 新建目标 Issue 继承源 Issue 状态；这里恢复子 Issue 合并前的分诊状态。Release 归属按合并时快照恢复，不反推合并期间主 Issue 新事件带来的 Release 行。合并与取消合并各写一条 `issues_merged` / `issues_unmerged` 事实。
+
+归档条件记在 Issue 行的 `ignore_*` 字段上，不单独建表：`ignore_until`、`ignore_count`、`ignore_window`、`ignore_user_count`、`ignore_user_window` 与无窗口条件所需的基线快照 `ignore_state`（归档时的 `timesSeen` / `usersSeen`）。Sentry 用独立的 `GroupSnooze` 行与缓存，这里单库事务内直接读写 Issue 行，删除与合并的级联天然成立；有窗口的条件按事件表的时间窗口实时统计，不设额外计数器。
+
+事件到达时在更新 Issue 的同一事务里判断归档条件，命中即转为 `unresolved`、清空条件并写无操作者活动与 `status_changed` 事实（`source` 为 `ingest`）。按持续时间的到期由 worker 定期扫描 `ignore_until` 自动流转（`source` 为 `system`），不依赖新事件到达。手动转为非 `ignored` 状态时清空条件；已忽略 Issue 再次归档会覆盖旧条件。合并快照保存 `ignore_*` 字段，取消合并时恢复。暂不支持 Sentry 的「Until escalating」周预测，记在[路线图](../../docs/roadmap.md)。

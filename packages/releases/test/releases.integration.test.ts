@@ -317,6 +317,7 @@ withTestPostgresLayer("ReleaseStore 与 IssueStore 跨包协同不变量", combi
                 level: Option.some("error"),
                 timestamp: input.timestamp,
                 release: Option.map(ensured, (value) => ({ createdAt: value.createdAt })),
+                userKey: Option.none(),
               })
               if (Option.isSome(ensured)) {
                 yield* issueStore.recordRelease({
@@ -556,6 +557,7 @@ withTestPostgresLayer("ReleaseStore 列表分页与保留期清理不变量", co
             level: Option.some("error"),
             timestamp: cutoff - 100,
             release: Option.none(),
+            userKey: Option.none(),
           }),
         )
         yield* inTx(

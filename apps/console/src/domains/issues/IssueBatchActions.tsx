@@ -2,7 +2,7 @@ import { IconCopy } from "@sentry/icons/copy"
 import { IconEllipsis } from "@sentry/icons/ellipsis"
 import { useTranslation } from "react-i18next"
 
-import type { IssuePriority, IssueStatus } from "#/shared/api/client.ts"
+import type { IssuePriority } from "#/shared/api/client.ts"
 import { copyWithToast } from "#/shared/lib/clipboard.ts"
 import {
   Button,
@@ -15,7 +15,9 @@ import {
   TooltipTrigger,
 } from "@/index.ts"
 
+import { IssueArchiveMenu } from "./ArchiveMenu.tsx"
 import { PriorityMenu } from "./PriorityMenu.tsx"
+import type { IssueStatusUpdate } from "./queries.ts"
 import { SplitActionButton } from "./SplitActionButton.tsx"
 
 export function IssueBatchActions({
@@ -33,15 +35,15 @@ export function IssueBatchActions({
   readonly selected: readonly string[]
   readonly projectId: string
   readonly projectSlug: string
-  readonly onStatus: (status: IssueStatus) => void
+  readonly onStatus: (status: IssueStatusUpdate) => void
   readonly onPriority: (priority: IssuePriority) => void
   readonly onMerge: () => void
   readonly onClear: () => void
   readonly onMarkRead: () => void
 }) {
   const { t } = useTranslation("issues")
-  const setStatus = (status: IssueStatus) => () => {
-    onStatus(status)
+  const setStatus = (status: IssueStatusUpdate["status"]) => () => {
+    onStatus({ status })
   }
   const copy = (links: boolean) => () =>
     void copyWithToast(
@@ -74,14 +76,13 @@ export function IssueBatchActions({
           { label: t("detail.actions.unresolve"), onSelect: setStatus("unresolved") },
         ]}
       />
-      <SplitActionButton
+      <IssueArchiveMenu
         variant="outline"
         size="xs"
         disabled={busy}
-        label={t("detail.actions.archive")}
-        onClick={setStatus("ignored")}
-        menuLabel={t("feed.archiveOptions")}
-        items={[{ label: t("feed.forever"), onSelect: setStatus("ignored") }]}
+        onArchive={(options) => {
+          onStatus({ status: "ignored", ...options })
+        }}
       />
       <Tooltip>
         <TooltipTrigger

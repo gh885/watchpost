@@ -44,11 +44,20 @@ export type RecordInput = {
   readonly level: Option.Option<typeof LevelSchema.Type>
   readonly timestamp: number
   readonly release: Option.Option<{ readonly createdAt: number }>
+  readonly userKey: Option.Option<string>
 }
 
 type IssueResolution = {
   readonly type: "in_next_release" | "in_release"
   readonly anchorAt: number
+}
+
+export type IssueIgnoreInput = {
+  readonly duration: Option.Option<number>
+  readonly count: Option.Option<number>
+  readonly window: Option.Option<number>
+  readonly userCount: Option.Option<number>
+  readonly userWindow: Option.Option<number>
 }
 
 export type IssueReleaseInput = {
@@ -152,7 +161,9 @@ export class IssueStore extends Context.Service<
       status: IssueStatus,
       actorId: string,
       resolution: Option.Option<IssueResolution>,
+      ignore?: Option.Option<IssueIgnoreInput>,
     ) => Effect.Effect<Issue, IssueError, Db>
+    readonly expireSnoozes: (now: number) => Effect.Effect<number, IssueError, Db>
     readonly delete: (
       projectId: ProjectId,
       issueId: IssueId,

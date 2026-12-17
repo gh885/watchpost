@@ -7,6 +7,7 @@ import {
   createSavedView,
   deleteIssue,
   deleteSavedView,
+  expireSnoozes,
   forgetIssueReleases,
   getIssue,
   listIssueTags,
@@ -29,7 +30,7 @@ export const issueStoreLayer = (events: EventTable) =>
   Layer.succeed(
     IssueStore,
     IssueStore.of({
-      record: recordIssue,
+      record: (input) => recordIssue(events, input),
       recordRelease: recordIssueRelease,
       forgetReleases: forgetIssueReleases,
       list: (projectId, options) => listIssues(events, projectId, options),
@@ -42,7 +43,9 @@ export const issueStoreLayer = (events: EventTable) =>
       deleteView: deleteSavedView,
       listStatusActivity,
       get: (projectId, issueId, options) => getIssue(events, projectId, issueId, options),
-      setStatus: setIssueStatus,
+      setStatus: (projectId, issueId, status, actorId, resolution, ignore) =>
+        setIssueStatus(events, projectId, issueId, status, actorId, resolution, ignore),
+      expireSnoozes,
       delete: (projectId, issueId, actorId) => deleteIssue(events, projectId, issueId, actorId),
       setPriority: setIssuePriority,
       setAssignee: setIssueAssignee,

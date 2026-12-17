@@ -23,6 +23,22 @@ import { uniqueBy } from "#/shared/lib/array.ts"
 import { resolveRangeWindow } from "#/shared/lib/time.ts"
 import { useInvalidatingMutation } from "#/shared/query/mutations.ts"
 
+export type IssueArchiveOptions = {
+  readonly ignoreDuration?: number
+  readonly ignoreCount?: number
+  readonly ignoreWindow?: number
+  readonly ignoreUserCount?: number
+  readonly ignoreUserWindow?: number
+}
+
+export type IssueStatusUpdate = {
+  readonly status: IssueStatus
+  readonly resolvedInNextRelease?: boolean
+} & IssueArchiveOptions
+
+const statusPayload = (input: IssueStatus | IssueStatusUpdate) =>
+  typeof input === "string" ? { status: input } : input
+
 export type IssueFilters = Omit<ListIssuesArgs["query"], "cursor" | "limit">
 
 export type IssueListFilters = Omit<IssueFilters, "start" | "end"> & {
@@ -192,10 +208,13 @@ export const useBatchIssueStatus = (userId: Option.Option<string>, projectId: st
     userId,
     projectId,
     ["list", "detail"],
-    (api, { ids, status }: { readonly ids: readonly string[]; readonly status: IssueStatus }) =>
+    (
+      api,
+      { ids, status }: { readonly ids: readonly string[]; readonly status: IssueStatusUpdate },
+    ) =>
       api.issues.setIssuesStatus({
         params: projectParams(projectId),
-        payload: { issueIds: decodeIssueIds(ids), status },
+        payload: { issueIds: decodeIssueIds(ids), ...status },
       }),
   )
 
@@ -312,20 +331,29 @@ export const useIssueStatus = (
 ) => {
   const queryClient = useQueryClient()
   return useMutation({
-    mutationFn: (
-      input: IssueStatus | { readonly status: IssueStatus; readonly resolvedInNextRelease: true },
-    ) =>
+    mutationFn: (input: IssueStatus | IssueStatusUpdate) =>
       callApi((api) =>
         api.issues.setIssueStatus({
           params: issueParams(projectId, issueId),
-          payload: typeof input === "string" ? { status: input } : input,
+          payload: statusPayload(input),
         }),
       ),
     onSuccess: async (issue) => {
       await queryClient.cancelQueries({ queryKey: keyOf(userId, projectId) })
       queryClient.setQueriesData<Issue>(
         { queryKey: keyOf(userId, projectId, "detail", issueId) },
-        (previous) => (previous === undefined ? previous : { ...previous, status: issue.status }),
+        (previous) =>
+          previous === undefined
+            ? previous
+            : {
+                ...previous,
+                status: issue.status,
+                ignore_until: issue.ignore_until,
+                ignore_count: issue.ignore_count,
+                ignore_window: issue.ignore_window,
+                ignore_user_count: issue.ignore_user_count,
+                ignore_user_window: issue.ignore_user_window,
+              },
       )
       await queryClient.invalidateQueries({ queryKey: keyOf(userId, projectId, "list") })
     },

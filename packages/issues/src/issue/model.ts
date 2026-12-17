@@ -64,6 +64,11 @@ export const IssueSchema = Schema.Struct({
   level: Schema.OptionFromNullOr(LevelSchema),
   status: IssueStatusSchema,
   priority: IssuePrioritySchema,
+  ignore_until: optFinite,
+  ignore_count: optInt,
+  ignore_window: optInt,
+  ignore_user_count: optInt,
+  ignore_user_window: optInt,
   assignee_id: optString,
   count: Schema.Int,
   user_count: optInt,
@@ -138,6 +143,12 @@ export type MergeHash = {
   readonly hash: string
 }
 
+export const IssueIgnoreStateSchema = Schema.Struct({
+  timesSeen: Schema.optionalKey(Schema.Int),
+  usersSeen: Schema.optionalKey(Schema.Int),
+})
+export type IssueIgnoreState = typeof IssueIgnoreStateSchema.Type
+
 export type MergeSnapshot = {
   readonly type: typeof EventTypeSchema.Type
   readonly title: string
@@ -146,6 +157,12 @@ export type MergeSnapshot = {
   readonly status: IssueStatus
   readonly priority: IssuePriority
   readonly assigneeId: string | null
+  readonly ignoreUntil?: number | null
+  readonly ignoreCount?: number | null
+  readonly ignoreWindow?: number | null
+  readonly ignoreUserCount?: number | null
+  readonly ignoreUserWindow?: number | null
+  readonly ignoreState?: IssueIgnoreState | null
   readonly representativeEventId: string
   readonly count: number
   readonly firstSeen: number

@@ -32,6 +32,15 @@ import { IssueParamsSchema, ProjectParamsSchema, SavedViewParamsSchema } from ".
 
 const issueIds = Schema.Array(IssueIdSchema).check(Schema.isBetweenLength(1, PAGE_LIMIT_MAX))
 
+const ignoreLimit = Schema.Int.check(Schema.isGreaterThan(0), Schema.isLessThanOrEqualTo(5_256_000))
+const issueIgnoreFields = {
+  ignoreDuration: Schema.optionalKey(ignoreLimit),
+  ignoreCount: Schema.optionalKey(ignoreLimit),
+  ignoreWindow: Schema.optionalKey(ignoreLimit),
+  ignoreUserCount: Schema.optionalKey(ignoreLimit),
+  ignoreUserWindow: Schema.optionalKey(ignoreLimit),
+}
+
 const eventEdgeSchema = Schema.Struct({
   eventId: EventIdSchema,
   release: Schema.OptionFromNullOr(Schema.String),
@@ -79,6 +88,7 @@ export const issuesGroup = HttpApiGroup.make("issues")
       payload: Schema.Struct({
         status: IssueStatusSchema,
         resolvedInNextRelease: Schema.optionalKey(Schema.Boolean),
+        ...issueIgnoreFields,
       }),
       success: IssueSchema,
     }),
@@ -98,7 +108,7 @@ export const issuesGroup = HttpApiGroup.make("issues")
     }),
     HttpApiEndpoint.patch("setIssuesStatus", "/issue-batch/status", {
       params: ProjectParamsSchema,
-      payload: Schema.Struct({ issueIds, status: IssueStatusSchema }),
+      payload: Schema.Struct({ issueIds, status: IssueStatusSchema, ...issueIgnoreFields }),
       success: UpdatedSchema,
     }),
     HttpApiEndpoint.patch("setIssuesPriority", "/issue-batch/priority", {

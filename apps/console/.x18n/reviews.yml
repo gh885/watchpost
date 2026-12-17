@@ -11,6 +11,18 @@ sources:
     en-US: 1ac5983e7df7cc
   issues:detail.actions.unresolve:
     en-US: 1b9f0afda9ca86
+  issues:detail.archive.forever:
+    en-US: bd73ff5a8009e
+  issues:detail.archive.untilDate:
+    en-US: 154af55f4b1c6d
+  issues:detail.archive.untilOccurrences:
+    en-US: 17b3fdcc8f75a3
+  issues:detail.archive.untilOccurrencesWindow:
+    en-US: cb204244e898
+  issues:detail.archive.untilUsers:
+    en-US: e580e36d6d4cd
+  issues:detail.archive.untilUsersWindow:
+    en-US: 1e9a85e8b0b54e
   issues:detail.body.noEvent:
     en-US: 18a9f5e7fc5a6b
   issues:detail.body.noEventDescription:
@@ -169,6 +181,66 @@ sources:
     en-US: 1a1c0129fb146b
   issues:feed.affectedUsers:
     zh-Hans-CN: d1246964a1c46
+  issues:feed.archive.cancel:
+    en-US: ac7950f3a317e
+  issues:feed.archive.countLabel:
+    en-US: "62e5101204343"
+  issues:feed.archive.countTitle:
+    en-US: 1a597dc53650cc
+  issues:feed.archive.custom:
+    en-US: 6e8b8d168805d
+  issues:feed.archive.date:
+    en-US: 1c83a587be9be2
+  issues:feed.archive.days:
+    en-US: 53fe215e11a0e
+  issues:feed.archive.durationDescription:
+    en-US: 169707a155202a
+  issues:feed.archive.durationTitle:
+    en-US: 1f88353c9bbcc2
+  issues:feed.archive.for:
+    en-US: f8a61cf497425
+  issues:feed.archive.fromNow:
+    en-US: a159243e5d90e
+  issues:feed.archive.hours:
+    en-US: 191d60875f9079
+  issues:feed.archive.invalidCount:
+    en-US: 1e961065fbebfa
+  issues:feed.archive.invalidFuture:
+    en-US: 12705321cf72ca
+  issues:feed.archive.minutes:
+    en-US: 1a2abd88f87de6
+  issues:feed.archive.noWindow:
+    en-US: 5b70435014524
+  issues:feed.archive.oneTime:
+    en-US: 1e6a5625d227b3
+  issues:feed.archive.oneUser:
+    en-US: 3cea3e532252b
+  issues:feed.archive.perDay:
+    en-US: 1fb3e5d206f970
+  issues:feed.archive.perHour:
+    en-US: 4cf41aa59aa83
+  issues:feed.archive.perWeek:
+    en-US: 8a60ac86baafe
+  issues:feed.archive.submit:
+    en-US: a44ca46bbc3d1
+  issues:feed.archive.timeUtc:
+    en-US: 1bb24f42cf7ca4
+  issues:feed.archive.times:
+    en-US: 1a76581f3ea791
+  issues:feed.archive.untilAffects:
+    en-US: 292c111def94
+  issues:feed.archive.untilOccurs:
+    en-US: 459a4c8e47b62
+  issues:feed.archive.userCountLabel:
+    en-US: db11ee93ec0fc
+  issues:feed.archive.userCountTitle:
+    en-US: 68d972c7102d0
+  issues:feed.archive.users:
+    en-US: 1e1ac7feedfa77
+  issues:feed.archive.windowHelp:
+    en-US: "8996183847891"
+  issues:feed.archive.windowLabel:
+    en-US: 10a78eca1e3b06
   issues:feed.archiveOptions:
     zh-Hans-CN: 63bae1a19db27
   issues:feed.archived:

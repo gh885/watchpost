@@ -1,5 +1,11 @@
 import { type ArtifactError, ArtifactStore } from "@watchpost/artifacts/service"
-import { describe, getGrouping, GroupingResultSchema, normalize } from "@watchpost/events"
+import {
+  describe,
+  eventColumns,
+  getGrouping,
+  GroupingResultSchema,
+  normalize,
+} from "@watchpost/events"
 import { ProjectEventSchema, type ProjectEvent } from "@watchpost/events/interfaces"
 import { EventStore, type StoreError } from "@watchpost/eventstore/service"
 import type { UnavailableError } from "@watchpost/failure"
@@ -85,6 +91,7 @@ export class EventManager extends Context.Service<
                 location,
                 level: Option.fromUndefinedOr(data.level),
                 timestamp: data.timestamp,
+                userKey: eventColumns(event.raw).user,
               })
               if (Option.isSome(release)) {
                 yield* issues.recordRelease({
