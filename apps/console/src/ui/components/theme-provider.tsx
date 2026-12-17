@@ -7,62 +7,118 @@ import {
   type ReactNode,
 } from "react"
 
-type Theme = "light" | "dark"
-type ThemeState = { theme: Theme; setTheme: (theme: Theme) => void }
+export type ThemePreference = "system" | "light" | "dark"
+export type ResolvedTheme = "light" | "dark"
+type ThemeState = {
+  readonly preference: ThemePreference
+  readonly theme: ResolvedTheme
+  readonly setTheme: (theme: ThemePreference) => void
+}
 
 const ThemeContext = createContext<ThemeState | null>(null)
 const STORAGE_KEY = "watchpost.theme"
-const DEFAULT_THEME: Theme = "dark"
+const DEFAULT_PREFERENCE: ThemePreference = "system"
+const DEFAULT_RESOLVED: ResolvedTheme = "dark"
+const DARK_QUERY = "(prefers-color-scheme: dark)"
 const THEME_SCRIPT =
-  'try{var t=localStorage.getItem("watchpost.theme");document.documentElement.dataset.colorScheme=t==="light"||t==="dark"?t:"dark"}catch{document.documentElement.dataset.colorScheme="dark"}'
+  'try{var s=localStorage.getItem("watchpost.theme"),p=s==="light"||s==="dark"?s:"system",m=document.querySelector(\'meta[name="color-scheme"]\');if(m)m.setAttribute("content",p==="system"?"dark light":p);document.documentElement.dataset.colorScheme=p==="system"?(window.matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"):p}catch{document.documentElement.dataset.colorScheme="dark"}'
 const themeListeners = new Set<() => void>()
 
-const storedTheme = (): Theme => {
+const storedPreference = (): ThemePreference => {
   try {
     const stored = localStorage.getItem(STORAGE_KEY)
-    return stored === "light" || stored === "dark" ? stored : DEFAULT_THEME
+    return stored === "light" || stored === "dark" ? stored : DEFAULT_PREFERENCE
   } catch {
-    return DEFAULT_THEME
+    return DEFAULT_PREFERENCE
   }
 }
 
-const readTheme = (): Theme => {
-  const applied = document.documentElement.dataset.colorScheme
-  return applied === "dark" || applied === "light" ? applied : storedTheme()
+const systemTheme = (): ResolvedTheme => {
+  if (typeof window === "undefined") return DEFAULT_RESOLVED
+  return window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"
 }
+
+const resolveTheme = (preference: ThemePreference): ResolvedTheme =>
+  preference === "system" ? systemTheme() : preference
+
+const applyThemeToDom = (preference: ThemePreference): ResolvedTheme => {
+  const resolved = resolveTheme(preference)
+  document.documentElement.dataset.colorScheme = resolved
+  const meta = document.querySelector('meta[name="color-scheme"]')
+  if (meta !== null) {
+    meta.setAttribute("content", preference === "system" ? "dark light" : preference)
+  }
+  return resolved
+}
+
+const readSnapshot = (): `${ThemePreference}:${ResolvedTheme}` => {
+  const preference = storedPreference()
+  return `${preference}:${resolveTheme(preference)}`
+}
+
+const SERVER_SNAPSHOT: `${ThemePreference}:${ResolvedTheme}` = `${DEFAULT_PREFERENCE}:${DEFAULT_RESOLVED}`
 
 function subscribeTheme(onChange: () => void) {
   const onStorage = (event: StorageEvent) => {
     if (event.key !== STORAGE_KEY && event.key !== null) return
-    document.documentElement.dataset.colorScheme = storedTheme()
+    applyThemeToDom(storedPreference())
+    onChange()
+  }
+  const mql = window.matchMedia(DARK_QUERY)
+  const onMediaChange = () => {
+    if (storedPreference() !== "system") return
+    applyThemeToDom("system")
     onChange()
   }
   window.addEventListener("storage", onStorage)
+  mql.addEventListener("change", onMediaChange)
   themeListeners.add(onChange)
   return () => {
     window.removeEventListener("storage", onStorage)
+    mql.removeEventListener("change", onMediaChange)
     themeListeners.delete(onChange)
   }
 }
 
-function commitTheme(theme: Theme) {
-  document.documentElement.dataset.colorScheme = theme
+function commitTheme(preference: ThemePreference) {
   try {
-    localStorage.setItem(STORAGE_KEY, theme)
+    if (preference === "system") localStorage.removeItem(STORAGE_KEY)
+    else localStorage.setItem(STORAGE_KEY, preference)
   } catch {}
+  applyThemeToDom(preference)
   for (const listener of themeListeners) listener()
 }
 
 export function ThemeScript() {
-  return <script>{THEME_SCRIPT}</script>
+  return (
+    <>
+      <meta name="color-scheme" content="dark light" />
+      <script>{THEME_SCRIPT}</script>
+    </>
+  )
+}
+
+function parseSnapshot(snapshot: string): {
+  readonly preference: ThemePreference
+  readonly theme: ResolvedTheme
+} {
+  const [rawPreference, rawTheme] = snapshot.split(":")
+  const preference: ThemePreference =
+    rawPreference === "light" || rawPreference === "dark" ? rawPreference : DEFAULT_PREFERENCE
+  const theme: ResolvedTheme = rawTheme === "light" ? "light" : "dark"
+  return { preference, theme }
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const theme = useSyncExternalStore(subscribeTheme, readTheme, () => DEFAULT_THEME)
+  const snapshot = useSyncExternalStore(subscribeTheme, readSnapshot, () => SERVER_SNAPSHOT)
+  const { preference, theme } = parseSnapshot(snapshot)
   useEffect(() => {
-    document.documentElement.dataset.colorScheme = theme
-  }, [theme])
-  const value = useMemo<ThemeState>(() => ({ theme, setTheme: commitTheme }), [theme])
+    applyThemeToDom(preference)
+  }, [preference, theme])
+  const value = useMemo<ThemeState>(
+    () => ({ preference, theme, setTheme: commitTheme }),
+    [preference, theme],
+  )
   return <ThemeContext value={value}>{children}</ThemeContext>
 }
 

@@ -1,5 +1,9 @@
 {
   "actions.cancel": "Cancel",
+  "actions.closeNotification": "Close notification",
+  "actions.copied": "Copied",
+  "actions.copy": "Copy",
+  "actions.copyFailed": "Copy failed",
   "actions.edit": "Edit",
   "actions.refresh": "Refresh",
   "actions.save": "Save",

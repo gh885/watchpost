@@ -82,10 +82,20 @@ export function IssueBatchActions({
         items={[[t("feed.forever"), setStatus("ignored")]]}
       />
       <Tooltip>
-        <TooltipTrigger render={<span />}>
-          <Button variant="outline" size="xs" disabled>
-            {t("feed.merge")}
-          </Button>
+        <TooltipTrigger
+          render={
+            <Button
+              variant="outline"
+              size="xs"
+              aria-disabled="true"
+              className="cursor-not-allowed"
+              onClick={(event) => {
+                event.preventDefault()
+              }}
+            />
+          }
+        >
+          {t("feed.merge")}
         </TooltipTrigger>
         <TooltipContent>{t("feed.mergeUnavailable")}</TooltipContent>
       </Tooltip>

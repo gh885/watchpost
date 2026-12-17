@@ -20,10 +20,10 @@
   --scraps-font-line-height-comfortable: 1.4;
   --scraps-font-line-height-compressed: 1;
   --scraps-font-line-height-fixed: 1rem;
-  --scraps-font-size-lg: 16px;
-  --scraps-font-size-md: 14px;
-  --scraps-font-size-sm: 12px;
-  --scraps-font-size-xs: 11px;
+  --scraps-font-size-lg: 1rem;
+  --scraps-font-size-md: 0.875rem;
+  --scraps-font-size-sm: 0.75rem;
+  --scraps-font-size-xs: 0.6875rem;
   --scraps-font-weight-sans-medium: 500;
   --scraps-font-weight-sans-regular: 400;
   --scraps-font-weight-sans-bold: 700;

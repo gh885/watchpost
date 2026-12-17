@@ -13,7 +13,7 @@
   height: 100dvh;
   overflow: hidden;
   background: var(--color-background);
-  font-size: 14px;
+  font-size: var(--font-size-body);
   line-height: 1.4;
 }
 

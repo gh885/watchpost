@@ -1,4 +1,6 @@
 {
+  "auth.artwork.pause": "Pause background animation",
+  "auth.artwork.play": "Play background animation",
   "auth.backToSignIn": "Back to sign in",
   "auth.email": "Email",
   "auth.emailInvalid": "Enter a valid email address.",

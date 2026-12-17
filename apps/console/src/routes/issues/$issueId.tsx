@@ -20,7 +20,7 @@ function IssueDetailRoute() {
   const projects = useProjects(search.projectId)
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain">
+    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain scroll-pt-34">
       {projects.isPending || projects.isError || !projects.project ? (
         <div className="p-4">
           <QueryState

@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next"
 
 import { authClient } from "#/auth/client.ts"
 import { resetPasswordMachine } from "#/auth/reset-password.machine.ts"
-import { Alert, AlertDescription, Button, useAppForm } from "@/index.ts"
+import { Alert, AlertDescription, Button, submitFormWithFocus, useAppForm } from "@/index.ts"
 
 const MIN_PASSWORD_LENGTH = 8
 
@@ -91,9 +91,7 @@ function ResetPasswordPage() {
           className="auth-form gap-6"
           noValidate
           onSubmit={(event) => {
-            event.preventDefault()
-            event.stopPropagation()
-            void form.handleSubmit()
+            submitFormWithFocus(event, () => form.handleSubmit())
           }}
         >
           {snapshot.context.failed ? (
@@ -112,6 +110,7 @@ function ResetPasswordPage() {
               <field.PasswordField
                 label={t("auth.newPassword")}
                 autoComplete="new-password"
+                enterKeyHint="done"
                 minLength={MIN_PASSWORD_LENGTH}
                 showLabel={t("auth.showPassword")}
                 hideLabel={t("auth.hidePassword")}

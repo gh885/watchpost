@@ -1,5 +1,12 @@
 {
   "skills": {
+    "modern-web-guidance": {
+      "commit": "f86bda736bdb4cf7391e097b74adb0c2c8b700d0",
+      "computedHash": "cea4e1fd92b904de76fde0c8509b57ee371872d132aedcf67ba343579371d5f9",
+      "skillPath": "skills/modern-web-guidance/SKILL.md",
+      "source": "GoogleChrome/modern-web-guidance",
+      "sourceType": "github"
+    },
     "xstate-v5": {
       "commit": "044862ca2eeff2546823d58ce43f4db0e8c7870a",
       "computedHash": "dd52f8894b60c2e5dd2621603c5b1bcb846c4d72e0340c4931f80de6d9d9f433",

@@ -31,6 +31,7 @@ export const Route = createRootRouteWithContext<{
       meta: [
         { charSet: "utf-8" },
         { name: "viewport", content: "width=device-width, initial-scale=1" },
+        { name: "text-scale", content: "scale" },
         { title: t("app:title") },
         { name: "description", content: t("app:description") },
       ],
@@ -90,7 +91,7 @@ function RootDocument({ children }: { readonly children: React.ReactNode }) {
         <QueryClientProvider client={queryClient}>
           <I18nextProvider i18n={i18n}>
             <ThemeProvider>
-              <Toaster>
+              <Toaster closeLabel={i18n.t("common:actions.closeNotification")}>
                 <TooltipProvider delay={200}>{children}</TooltipProvider>
               </Toaster>
             </ThemeProvider>

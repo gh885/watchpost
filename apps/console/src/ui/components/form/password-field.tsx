@@ -24,7 +24,8 @@ export function PasswordField({
   readonly showLabel: string
   readonly hideLabel: string
 }) {
-  const { field, invalid, inputProps } = useTextFieldBinding(onChange)
+  const { field, invalid, normalizedErrors, descriptionId, errorId, inputProps } =
+    useTextFieldBinding(onChange, description !== undefined)
   const [visible, setVisible] = useState(false)
 
   return (
@@ -32,7 +33,9 @@ export function PasswordField({
       id={field.name}
       label={label}
       description={description}
-      errors={field.state.meta.errors}
+      descriptionId={descriptionId}
+      errors={normalizedErrors}
+      errorId={errorId}
       invalid={invalid}
     >
       <InputGroup>

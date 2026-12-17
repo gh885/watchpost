@@ -229,7 +229,7 @@ export function BrandBackground() {
       aria-hidden="true"
     >
       <image href="/brand/nebula.svg" width="2048" height="1152" />
-      <g className="auth-page-stars text-on-vibrant-light" fill="currentColor">
+      <g className="text-on-vibrant-light" fill="currentColor">
         {DOT_STARS.map(([x, y, radius, opacity], index) => (
           <circle
             key={`${x}-${y}`}
@@ -291,8 +291,11 @@ export function BrandArtwork() {
               className="auth-page-art-sprite block size-full object-cover select-none"
               src={`/brand/${layer.id}.avif`}
               alt=""
+              width={Math.round(layer.width)}
+              height={Math.round(layer.height)}
               draggable={false}
               decoding="async"
+              fetchPriority={layer.delay > 0.6 || layer.playback !== "static" ? "low" : undefined}
             />
           </div>
         </div>
@@ -307,6 +310,10 @@ export function BrandCritter() {
       className="auth-page-critter pointer-events-none absolute right-0 hidden object-cover md:block"
       src="/brand/critter.avif"
       alt=""
+      width={400}
+      height={503}
+      decoding="async"
+      fetchPriority="low"
       aria-hidden="true"
     />
   )

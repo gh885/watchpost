@@ -54,8 +54,9 @@ export function IssueEventTabs({
     <div
       ref={tabsRef}
       data-stuck={stuck}
-      className="console-issue-detail-tabs sticky top-header z-2 -mx-4 flex h-10.5 min-w-0 items-center justify-between gap-2 bg-surface px-4 pt-1.5 pb-1 data-[stuck=true]:bg-background"
+      className="console-issue-detail-tabs sticky top-header z-2 -mx-4 flex min-h-10.5 min-w-0 items-center justify-between gap-2 bg-surface px-4 pt-1.5 pb-1"
     >
+      <span data-slot="sticky-backdrop" aria-hidden="true" />
       <div className="flex items-center gap-1">
         {demoTabs.map(({ id, label, count, active }) => (
           <span
