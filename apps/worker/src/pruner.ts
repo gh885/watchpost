@@ -2,11 +2,13 @@ import { ArtifactStore } from "@watchpost/artifacts/service"
 import { EventStore } from "@watchpost/eventstore/service"
 import { IngestQueue, OutcomeStore } from "@watchpost/inbox/service"
 import { IssueStore } from "@watchpost/issues/service"
+import { Database } from "@watchpost/postgres"
 import { ReleaseStore } from "@watchpost/releases/service"
 import { DateTime, Duration, Effect, Layer, Schedule } from "effect"
 
 const MILLIS_PER_DAY = 86_400_000
 const SWEEP_INTERVAL = Duration.hours(1)
+const SNOOZE_SWEEP_INTERVAL = Duration.seconds(30)
 const SWEEP_BATCH_SIZE = 1000
 const RELEASE_PRUNE_BATCH_SIZE = 500
 
@@ -15,6 +17,23 @@ const daysAgo = (now: number, days: number) =>
 
 const logIf = (condition: boolean, message: string, data: Record<string, unknown>) =>
   condition ? Effect.logInfo(message, data) : Effect.void
+
+export const snoozeExpiry = Layer.effectDiscard(
+  Effect.gen(function* () {
+    const issueStore = yield* IssueStore
+    const database = yield* Database
+    const sweep = Effect.gen(function* () {
+      const now = DateTime.toEpochMillis(yield* DateTime.now) / 1000
+      const expired = yield* database.transaction(issueStore.expireSnoozes(now))
+      if (expired > 0) yield* Effect.logInfo("已自动取消归档到期 Issue", { expired })
+    })
+    yield* sweep.pipe(
+      Effect.catchCause((cause) => Effect.logWarning("清理到期归档失败", cause)),
+      Effect.repeat(Schedule.spaced(SNOOZE_SWEEP_INTERVAL)),
+      Effect.forkScoped,
+    )
+  }),
+)
 
 export const pruner = (eventRetentionDays: number, inboxRetentionDays: number) =>
   Layer.effectDiscard(

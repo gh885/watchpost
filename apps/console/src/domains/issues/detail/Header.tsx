@@ -5,6 +5,7 @@ import { Option } from "effect"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
+import { IssueArchiveDetails, IssueArchiveMenu } from "#/domains/issues/ArchiveMenu.tsx"
 import { AssigneeMenu } from "#/domains/issues/AssigneeMenu.tsx"
 import { IssueAssistantActions } from "#/domains/issues/IssueAssistantActions.tsx"
 import { splitIssueTitle } from "#/domains/issues/IssuesTable.tsx"
@@ -15,6 +16,7 @@ import {
   useIssueAssignee,
   useIssuePriority,
   useIssueStatus,
+  type IssueStatusUpdate,
 } from "#/domains/issues/queries.ts"
 import { SplitActionButton } from "#/domains/issues/SplitActionButton.tsx"
 import type { OrganizationMember } from "#/domains/organizations/queries.ts"
@@ -91,7 +93,7 @@ export function IssueDetailHeader({
       ).href,
     )
   }
-  const setStatus = (input: Parameters<typeof status.mutate>[0]) => () => {
+  const setStatus = (input: IssueStatusUpdate["status"] | IssueStatusUpdate) => () => {
     status.mutate(input)
   }
   const counts = [
@@ -174,6 +176,11 @@ export function IssueDetailHeader({
             )}
             <div className="console-issue-detail-meta flex h-6 items-center gap-2 text-foreground">
               <span className="font-medium">{statusLabel}</span>
+              {issue.status === "ignored" && (
+                <span className="text-muted-foreground">
+                  <IssueArchiveDetails issue={issue} />
+                </span>
+              )}
               {location !== undefined && <span>{location}</span>}
             </div>
           </div>
@@ -204,14 +211,12 @@ export function IssueDetailHeader({
                     },
                   ]}
                 />
-                <SplitActionButton
+                <IssueArchiveMenu
                   variant="secondary"
                   disabled={disabled}
-                  label={t("detail.actions.archive")}
-                  onClick={setStatus("ignored")}
-                  menuLabel={t("feed.archiveOptions")}
-                  menuTitle={t("detail.actions.archive")}
-                  items={[{ label: t("feed.forever"), onSelect: setStatus("ignored") }]}
+                  onArchive={(options) => {
+                    status.mutate({ status: "ignored", ...options })
+                  }}
                 />
               </>
             )}

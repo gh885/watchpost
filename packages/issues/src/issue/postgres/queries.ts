@@ -14,11 +14,24 @@ import {
   toDate,
   whenSome,
 } from "@watchpost/postgres"
-import type { ProjectId } from "@watchpost/projects"
+import { ProjectIdSchema, type ProjectId } from "@watchpost/projects"
 import type { Cursor } from "@watchpost/wire"
-import { and, asc, count, desc, eq, gte, inArray, isNotNull, lt, sql } from "drizzle-orm"
+import {
+  and,
+  asc,
+  count,
+  countDistinct,
+  desc,
+  eq,
+  gte,
+  inArray,
+  isNotNull,
+  lt,
+  lte,
+  sql,
+} from "drizzle-orm"
 import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core"
-import { Effect, Option, Schema } from "effect"
+import { DateTime, Effect, Option, Schema } from "effect"
 
 import type { IssueAction } from "../../action-log/model.ts"
 import { recordAction } from "../../action-log/postgres.ts"
@@ -26,6 +39,7 @@ import type { EventTable } from "../event-table.ts"
 import {
   type IssueId,
   IssueIdSchema,
+  type IssueIgnoreState,
   type IssuePriority,
   MergedIssueSchema,
   type IssueStatus,
@@ -34,6 +48,7 @@ import {
 } from "../model.ts"
 import type {
   IssueDetailOptions,
+  IssueIgnoreInput,
   IssueReleaseInput,
   IssueTagsOptions,
   RecordInput,
@@ -64,6 +79,7 @@ const REGRESSION_GRACE_SECONDS = 5
 const DELETE_BATCH_SIZE = 1000
 
 const decodeIssueId = decodeRow(IssueIdSchema)
+const decodeProjectId = decodeRow(ProjectIdSchema)
 
 const recordApiAction = (
   db: Queryable,
@@ -142,8 +158,121 @@ const isRegression = Effect.fn("issues.isRegression")(function* (
     : Option.none()
 })
 
+const clearedIgnore = {
+  ignoreUntil: null,
+  ignoreCount: null,
+  ignoreWindow: null,
+  ignoreUserCount: null,
+  ignoreUserWindow: null,
+  ignoreState: null,
+} as const
+
+const emptyIgnoreInput: IssueIgnoreInput = {
+  duration: Option.none(),
+  count: Option.none(),
+  window: Option.none(),
+  userCount: Option.none(),
+  userWindow: Option.none(),
+}
+
+type ExistingIgnore = {
+  readonly status: IssueStatus
+  readonly lastSeen: Date
+  readonly count: number
+  readonly ignoreUntil: Date | null
+  readonly ignoreCount: number | null
+  readonly ignoreWindow: number | null
+  readonly ignoreUserCount: number | null
+  readonly ignoreUserWindow: number | null
+  readonly ignoreState: IssueIgnoreState | null
+}
+
+type IgnoreEventContext = {
+  readonly db: Queryable
+  readonly events: EventTable
+  readonly projectId: ProjectId
+  readonly issueId: string
+  readonly existing: ExistingIgnore
+  readonly input: RecordInput
+  readonly nowSeconds: number
+}
+
+const countConditionExpiredOnEvent = Effect.fnUntraced(function* (
+  context: IgnoreEventContext,
+  nextCount: number,
+) {
+  const { db, events, projectId, issueId, existing, input, nowSeconds } = context
+  if (existing.ignoreCount === null) return false
+  if (existing.ignoreWindow !== null) {
+    const start = nowSeconds - existing.ignoreWindow * 60
+    const [row] = yield* db
+      .select({ value: count() })
+      .from(events)
+      .where(
+        and(
+          eq(events.projectId, projectId),
+          eq(events.issueId, issueId),
+          gte(events.timestamp, toDate(start)),
+        ),
+      )
+      .pipe(atDatabase)
+    const current = input.timestamp >= start ? 1 : 0
+    return (row?.value ?? 0) + current >= existing.ignoreCount
+  }
+  const baseline = existing.ignoreState?.timesSeen ?? existing.count
+  return nextCount - baseline >= existing.ignoreCount
+})
+
+const userConditionExpiredOnEvent = Effect.fnUntraced(function* (context: IgnoreEventContext) {
+  const { db, events, projectId, issueId, existing, input, nowSeconds } = context
+  if (existing.ignoreUserCount === null) return false
+  const window = existing.ignoreUserWindow
+  const start = window === null ? undefined : nowSeconds - window * 60
+  const currentUser = Option.getOrNull(input.userKey)
+  const includeCurrent = currentUser !== null && (start === undefined || input.timestamp >= start)
+  const condition = and(
+    eq(events.projectId, projectId),
+    eq(events.issueId, issueId),
+    start === undefined ? undefined : gte(events.timestamp, toDate(start)),
+  )
+  const currentSeen =
+    currentUser === null
+      ? sql<boolean>`false`
+      : sql<boolean>`coalesce(bool_or(${events.userKey} = ${currentUser}), false)`
+  const [row] = yield* db
+    .select({ value: countDistinct(events.userKey), hasCurrent: currentSeen })
+    .from(events)
+    .where(condition)
+    .pipe(atDatabase)
+  const total = (row?.value ?? 0) + (includeCurrent && row?.hasCurrent !== true ? 1 : 0)
+  const threshold =
+    window === null
+      ? (existing.ignoreState?.usersSeen ?? 0) + existing.ignoreUserCount
+      : existing.ignoreUserCount
+  return total >= threshold
+})
+
+const ignoreExpiredOnEvent = Effect.fnUntraced(function* (
+  context: IgnoreEventContext,
+  nextCount: number,
+) {
+  const { existing, nowSeconds } = context
+  if (existing.status !== "ignored") return false
+  const hasCondition =
+    existing.ignoreUntil !== null ||
+    existing.ignoreCount !== null ||
+    existing.ignoreUserCount !== null
+  if (!hasCondition) return false
+  if (existing.ignoreUntil !== null && existing.ignoreUntil.getTime() <= nowSeconds * 1000) {
+    return true
+  }
+  if (yield* countConditionExpiredOnEvent(context, nextCount)) return true
+  return yield* userConditionExpiredOnEvent(context)
+})
+
 const recordExistingIssue = Effect.fn("issues.recordExisting")(function* (
   db: Queryable,
+  events: EventTable,
   rawIssueId: string,
   input: RecordInput,
 ) {
@@ -151,12 +280,24 @@ const recordExistingIssue = Effect.fn("issues.recordExisting")(function* (
   const newer = sql`${timestamp} >= ${issues.lastSeen}`
   const target = and(eq(issues.id, rawIssueId), eq(issues.projectId, input.projectId))
   const [existing] = yield* db
-    .select({ status: issues.status, lastSeen: issues.lastSeen })
+    .select({
+      status: issues.status,
+      lastSeen: issues.lastSeen,
+      count: issues.count,
+      ignoreUntil: issues.ignoreUntil,
+      ignoreCount: issues.ignoreCount,
+      ignoreWindow: issues.ignoreWindow,
+      ignoreUserCount: issues.ignoreUserCount,
+      ignoreUserWindow: issues.ignoreUserWindow,
+      ignoreState: issues.ignoreState,
+    })
     .from(issues)
     .where(target)
     .for("update")
     .pipe(atDatabase)
   if (existing === undefined) return yield* new UnavailableError({ reason: "Issue 已被删除" })
+  const issueId = yield* decodeIssueId(rawIssueId)
+  const nowSeconds = DateTime.toEpochMillis(yield* DateTime.now) / 1000
   const regression = yield* isRegression(
     db,
     input.projectId,
@@ -165,13 +306,29 @@ const recordExistingIssue = Effect.fn("issues.recordExisting")(function* (
     existing,
     input.release,
   )
+  const ignoredExpired =
+    Option.isNone(regression) &&
+    (yield* ignoreExpiredOnEvent(
+      {
+        db,
+        events,
+        projectId: input.projectId,
+        issueId: rawIssueId,
+        existing,
+        input,
+        nowSeconds,
+      },
+      existing.count + 1,
+    ))
+  const reopen = Option.isSome(regression) || ignoredExpired
   yield* db
     .update(issues)
     .set({
       count: sql`${issues.count} + 1`,
       firstSeen: sql`least(${issues.firstSeen}, ${timestamp})`,
       lastSeen: sql`greatest(${issues.lastSeen}, ${timestamp})`,
-      status: Option.isSome(regression) ? "unresolved" : existing.status,
+      status: reopen ? "unresolved" : existing.status,
+      ...(ignoredExpired ? clearedIgnore : {}),
       level: sql`case when ${newer} then coalesce(${Option.getOrNull(input.level)}, ${issues.level}) else ${issues.level} end`,
       title: sql`case when ${newer} then ${input.title} else ${issues.title} end`,
       location: sql`case when ${newer} then coalesce(${Option.getOrNull(Option.map(input.location, (loc) => JSON.stringify(loc)))}::jsonb, ${issues.location}) else ${issues.location} end`,
@@ -182,23 +339,32 @@ const recordExistingIssue = Effect.fn("issues.recordExisting")(function* (
   if (Option.isSome(regression)) {
     yield* clearResolution(db, rawIssueId)
     yield* insertActivity(db, input.projectId, rawIssueId, null, "resolved", "unresolved")
+  } else if (ignoredExpired) {
+    yield* insertActivity(db, input.projectId, rawIssueId, null, "ignored", "unresolved")
   }
-  const issueId = yield* decodeIssueId(rawIssueId)
-  return {
-    issueId,
-    followUp: Option.isSome(regression)
-      ? ({
-          type: "issue_regressed",
+  const followUp: IssueAction | undefined = Option.isSome(regression)
+    ? {
+        type: "issue_regressed",
+        issueId,
+        eventId: input.eventId,
+        timestamp: input.timestamp,
+        resolvedAt: regression.value,
+      }
+    : ignoredExpired
+      ? {
+          type: "status_changed",
           issueId,
-          eventId: input.eventId,
-          timestamp: input.timestamp,
-          resolvedAt: regression.value,
-        } satisfies IssueAction)
-      : undefined,
-  }
+          previousStatus: "ignored",
+          status: "unresolved",
+        }
+      : undefined
+  return { issueId, followUp }
 })
 
-export const recordIssue = Effect.fn("IssueStore.record")(function* (input: RecordInput) {
+export const recordIssue = Effect.fn("IssueStore.record")(function* (
+  events: EventTable,
+  input: RecordInput,
+) {
   const db = yield* Db
   const identity = and(
     eq(groupHashes.projectId, input.projectId),
@@ -230,6 +396,7 @@ export const recordIssue = Effect.fn("IssueStore.record")(function* (input: Reco
       title: input.title,
       location: input.location,
       level: input.level,
+      ignoreState: Option.none(),
       firstSeen: input.timestamp,
       lastSeen: input.timestamp,
       representativeEventId: input.eventId,
@@ -250,7 +417,7 @@ export const recordIssue = Effect.fn("IssueStore.record")(function* (input: Reco
       timestamp: input.timestamp,
     }
   } else {
-    const result = yield* recordExistingIssue(db, hash.issueId, input)
+    const result = yield* recordExistingIssue(db, events, hash.issueId, input)
     issueId = result.issueId
     isNew = false
     followUp = result.followUp
@@ -633,7 +800,63 @@ export const setIssueAssignee = Effect.fn("IssueStore.setAssignee")(function* (
   return issue
 })
 
+const ignorePatch = Effect.fnUntraced(function* (
+  db: Queryable,
+  events: EventTable,
+  projectId: ProjectId,
+  issueId: string,
+  previousCount: number,
+  input: IssueIgnoreInput,
+) {
+  if (Option.isSome(input.window) && Option.isNone(input.count)) {
+    return yield* new InvalidError({ reason: "忽略时间窗口必须配合忽略次数" })
+  }
+  if (Option.isSome(input.userWindow) && Option.isNone(input.userCount)) {
+    return yield* new InvalidError({ reason: "忽略用户窗口必须配合忽略用户数" })
+  }
+  const duration = Option.getOrNull(input.duration)
+  if (duration !== null && duration <= 0) {
+    return yield* new InvalidError({ reason: "忽略时长必须大于 0" })
+  }
+  for (const value of [
+    Option.getOrNull(input.count),
+    Option.getOrNull(input.window),
+    Option.getOrNull(input.userCount),
+    Option.getOrNull(input.userWindow),
+  ]) {
+    if (value !== null && value <= 0) {
+      return yield* new InvalidError({ reason: "忽略条件必须大于 0" })
+    }
+  }
+  const hasCondition =
+    Option.isSome(input.duration) || Option.isSome(input.count) || Option.isSome(input.userCount)
+  if (!hasCondition) return clearedIgnore
+  const nowSeconds = DateTime.toEpochMillis(yield* DateTime.now) / 1000
+  const until = duration === null ? null : toDate(nowSeconds + duration * 60)
+  const state: { timesSeen?: number; usersSeen?: number } = {}
+  if (Option.isSome(input.count) && Option.isNone(input.window)) {
+    state.timesSeen = previousCount
+  }
+  if (Option.isSome(input.userCount) && Option.isNone(input.userWindow)) {
+    const [row] = yield* db
+      .select({ value: countDistinct(events.userKey) })
+      .from(events)
+      .where(and(eq(events.projectId, projectId), eq(events.issueId, issueId)))
+      .pipe(atDatabase)
+    state.usersSeen = row?.value ?? 0
+  }
+  return {
+    ignoreUntil: until,
+    ignoreCount: Option.getOrNull(input.count),
+    ignoreWindow: Option.getOrNull(input.window),
+    ignoreUserCount: Option.getOrNull(input.userCount),
+    ignoreUserWindow: Option.getOrNull(input.userWindow),
+    ignoreState: state.timesSeen === undefined && state.usersSeen === undefined ? null : state,
+  }
+})
+
 export const setIssueStatus = Effect.fn("IssueStore.setStatus")(function* (
+  events: EventTable,
   projectId: ProjectId,
   issueId: IssueId,
   status: IssueStatus,
@@ -642,6 +865,7 @@ export const setIssueStatus = Effect.fn("IssueStore.setStatus")(function* (
     readonly type: "in_next_release" | "in_release"
     readonly anchorAt: number
   }>,
+  ignore: Option.Option<IssueIgnoreInput> = Option.none(),
 ) {
   const db = yield* Db
   const target = issueTarget(projectId, issueId)
@@ -667,10 +891,31 @@ export const setIssueStatus = Effect.fn("IssueStore.setStatus")(function* (
       })
       .pipe(atDatabase)
   }
-  if (previous.status === status) return yield* withIssueStats(previous)
+  const ignoreValues =
+    status === "ignored"
+      ? yield* ignorePatch(
+          db,
+          events,
+          projectId,
+          issueId,
+          previous.count,
+          Option.getOrElse(ignore, () => emptyIgnoreInput),
+        )
+      : clearedIgnore
+  if (previous.status === status) {
+    if (status !== "ignored" || Option.isNone(ignore)) return yield* withIssueStats(previous)
+    const [sameStatus] = yield* db
+      .update(issues)
+      .set(ignoreValues)
+      .where(target)
+      .returning(issueProjection)
+      .pipe(atDatabase)
+    if (sameStatus === undefined) return yield* new NotFoundError()
+    return yield* withIssueStats(sameStatus)
+  }
   const [row] = yield* db
     .update(issues)
-    .set({ status })
+    .set({ status, ...ignoreValues })
     .where(target)
     .returning(issueProjection)
     .pipe(atDatabase)
@@ -683,6 +928,53 @@ export const setIssueStatus = Effect.fn("IssueStore.setStatus")(function* (
     status,
   })
   return yield* withIssueStats(row)
+})
+
+export const expireSnoozes = Effect.fn("IssueStore.expireSnoozes")(function* (now: number) {
+  const db = yield* Db
+  const due = yield* db
+    .select({ id: issues.id, projectId: issues.projectId })
+    .from(issues)
+    .where(
+      and(
+        eq(issues.status, "ignored"),
+        isNotNull(issues.ignoreUntil),
+        lte(issues.ignoreUntil, toDate(now)),
+      ),
+    )
+    .orderBy(asc(issues.ignoreUntil), asc(issues.id))
+    .limit(500)
+    .for("update", { skipLocked: true })
+    .pipe(atDatabase)
+  if (due.length === 0) return 0
+  yield* Effect.forEach(
+    due,
+    (item) =>
+      Effect.gen(function* () {
+        const projectId = yield* decodeProjectId(item.projectId)
+        const issueId = yield* decodeIssueId(item.id)
+        const target = issueTarget(projectId, issueId)
+        yield* db
+          .update(issues)
+          .set({ status: "unresolved", ...clearedIgnore })
+          .where(target)
+          .pipe(atDatabase)
+        yield* insertActivity(db, projectId, item.id, null, "ignored", "unresolved")
+        yield* recordAction(db, {
+          projectId,
+          actorId: Option.none(),
+          source: "system",
+          action: {
+            type: "status_changed",
+            issueId,
+            previousStatus: "ignored",
+            status: "unresolved",
+          },
+        })
+      }),
+    { concurrency: 1, discard: true },
+  )
+  return due.length
 })
 
 export const deleteIssue = Effect.fn("IssueStore.delete")(function* (
@@ -730,6 +1022,12 @@ const rawIssueColumns = {
   level: issues.level,
   status: issues.status,
   priority: issues.priority,
+  ignoreUntil: issues.ignoreUntil,
+  ignoreCount: issues.ignoreCount,
+  ignoreWindow: issues.ignoreWindow,
+  ignoreUserCount: issues.ignoreUserCount,
+  ignoreUserWindow: issues.ignoreUserWindow,
+  ignoreState: issues.ignoreState,
   assigneeId: issues.assigneeId,
   count: issues.count,
   firstSeen: issues.firstSeen,
@@ -850,6 +1148,12 @@ export const mergeIssues = Effect.fn("IssueStore.merge")(function* (
       status: child.status,
       priority: child.priority,
       assigneeId: child.assigneeId,
+      ignoreUntil: child.ignoreUntil === null ? null : child.ignoreUntil.getTime() / 1000,
+      ignoreCount: child.ignoreCount,
+      ignoreWindow: child.ignoreWindow,
+      ignoreUserCount: child.ignoreUserCount,
+      ignoreUserWindow: child.ignoreUserWindow,
+      ignoreState: child.ignoreState,
       representativeEventId: child.representativeEventId,
       count: child.count,
       firstSeen: child.firstSeen.getTime() / 1000,
@@ -1200,6 +1504,15 @@ export const unmergeIssue = Effect.fn("IssueStore.unmerge")(function* (
         status: snapshot.status,
         priority: snapshot.priority,
         assigneeId: snapshot.assigneeId,
+        ignoreUntil:
+          snapshot.ignoreUntil === null || snapshot.ignoreUntil === undefined
+            ? null
+            : toDate(snapshot.ignoreUntil),
+        ignoreCount: snapshot.ignoreCount ?? null,
+        ignoreWindow: snapshot.ignoreWindow ?? null,
+        ignoreUserCount: snapshot.ignoreUserCount ?? null,
+        ignoreUserWindow: snapshot.ignoreUserWindow ?? null,
+        ignoreState: snapshot.ignoreState ?? null,
         count: summary.count > 0 ? summary.count : snapshot.count,
         firstSeen: summary.firstSeen ?? toDate(snapshot.firstSeen),
         lastSeen: summary.lastSeen ?? toDate(snapshot.lastSeen),

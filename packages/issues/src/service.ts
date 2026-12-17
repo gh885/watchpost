@@ -8,6 +8,7 @@ export {
   IssueStore,
   type IssueDetailOptions,
   type IssueError,
+  type IssueIgnoreInput,
   type IssueReleaseInput,
   type IssueTagsOptions,
   type ListOptions,

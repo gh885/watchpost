@@ -4,7 +4,7 @@ import { lazy, Suspense, useRef, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
 import type { OrganizationMember } from "#/domains/organizations/queries.ts"
-import type { Issue, IssuePriority, IssueStatus, IssueTrendRange } from "#/shared/api/client.ts"
+import type { Issue, IssuePriority, IssueTrendRange } from "#/shared/api/client.ts"
 import {
   Checkbox,
   createDataTableColumnHelper,
@@ -22,6 +22,7 @@ import { IssuePreview } from "./IssuePreview.tsx"
 import { IssueTime } from "./IssueTime.tsx"
 import { PriorityMenu } from "./PriorityMenu.tsx"
 import { ProjectIcon } from "./ProjectIcon.tsx"
+import type { IssueStatusUpdate } from "./queries.ts"
 import { useIssueReadState } from "./read-state.ts"
 
 const helper = createDataTableColumnHelper<Issue>()
@@ -100,7 +101,7 @@ export function IssuesTable({
   readonly userId: string | undefined
   readonly onBatchPriority: (value: IssuePriority) => void
   readonly batchBusy: boolean
-  readonly onBatchStatus: (value: IssueStatus) => void
+  readonly onBatchStatus: (value: IssueStatusUpdate) => void
   readonly onBatchMerge: () => void
   readonly members: readonly OrganizationMember[]
   readonly currentUserId: string | undefined

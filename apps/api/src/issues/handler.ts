@@ -1,6 +1,6 @@
 import { CurrentActor, api, type IssueId, type ProjectId } from "@watchpost/contract"
 import { EventStore } from "@watchpost/eventstore/service"
-import { IssueStore, type IssueError } from "@watchpost/issues/service"
+import { IssueStore, type IssueError, type IssueIgnoreInput } from "@watchpost/issues/service"
 import { Database, type Db } from "@watchpost/postgres"
 import { ReleaseStore } from "@watchpost/releases/service"
 import { DateTime, Effect, Option } from "effect"
@@ -10,6 +10,27 @@ import { requireProject } from "../auth/scopes.ts"
 import { PageSize, eventFilters } from "../http/pagination.ts"
 
 const opt = Option.fromUndefinedOr
+
+const ignoreInput = (payload: {
+  readonly ignoreDuration?: number
+  readonly ignoreCount?: number
+  readonly ignoreWindow?: number
+  readonly ignoreUserCount?: number
+  readonly ignoreUserWindow?: number
+}): Option.Option<IssueIgnoreInput> =>
+  payload.ignoreDuration === undefined &&
+  payload.ignoreCount === undefined &&
+  payload.ignoreWindow === undefined &&
+  payload.ignoreUserCount === undefined &&
+  payload.ignoreUserWindow === undefined
+    ? Option.none()
+    : Option.some({
+        duration: opt(payload.ignoreDuration),
+        count: opt(payload.ignoreCount),
+        window: opt(payload.ignoreWindow),
+        userCount: opt(payload.ignoreUserCount),
+        userWindow: opt(payload.ignoreUserWindow),
+      })
 
 export const issuesHandlers = HttpApiBuilder.group(api, "issues", (handlers) =>
   Effect.gen(function* () {
@@ -179,11 +200,12 @@ export const issuesHandlers = HttpApiBuilder.group(api, "issues", (handlers) =>
         )
       }),
       setIssuesStatus: Effect.fn("issues.setStatuses")(function* ({ payload }) {
+        const ignore = ignoreInput(payload)
         return yield* batchIssues(
           payload.issueIds,
           { status: payload.status },
           (projectId, issueId, actorId) =>
-            store.setStatus(projectId, issueId, payload.status, actorId, Option.none()),
+            store.setStatus(projectId, issueId, payload.status, actorId, Option.none(), ignore),
         )
       }),
       setIssuesPriority: Effect.fn("issues.setPriorities")(function* ({ payload }) {
@@ -233,11 +255,12 @@ export const issuesHandlers = HttpApiBuilder.group(api, "issues", (handlers) =>
                 anchorAt: DateTime.toEpochMillis(now) / 1000,
               })
             : Option.none()
+        const ignore = ignoreInput(payload)
         return yield* mutateIssue(
           params.issueId,
           { status: payload.status },
           (projectId, actorId) =>
-            store.setStatus(projectId, params.issueId, payload.status, actorId, resolution),
+            store.setStatus(projectId, params.issueId, payload.status, actorId, resolution, ignore),
         )
       }),
       deleteIssue: Effect.fn("issues.delete")(function* ({ params }) {
