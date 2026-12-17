@@ -102,7 +102,7 @@ function HighlightColumns({
             return onSelect === undefined ? (
               <div
                 key={item.key}
-                className="flex h-6 items-center gap-3 rounded-xs border-0 bg-surface px-2 text-start text-xs leading-snug data-[tone=plain]:bg-transparent"
+                className="flex h-6 items-center gap-3 rounded-xs border-0 bg-card px-2 text-start text-xs leading-snug odd:bg-surface data-[tone=plain]:bg-transparent"
                 data-tone={item.tone}
               >
                 {inner}
@@ -111,7 +111,7 @@ function HighlightColumns({
               <button
                 key={item.key}
                 type="button"
-                className="group flex h-6 cursor-pointer items-center gap-3 rounded-xs border-0 bg-surface px-2 text-start text-xs leading-snug data-[tone=plain]:bg-transparent"
+                className="group flex h-6 cursor-pointer items-center gap-3 rounded-xs border-0 bg-card px-2 text-start text-xs leading-snug odd:bg-surface data-[tone=plain]:bg-transparent"
                 data-tone={item.tone}
                 onClick={() => {
                   onSelect(item.key)
@@ -168,11 +168,11 @@ export function IssueEventBody({
   ] as const
 
   return (
-    <article className="mt-0.5 rounded-md border bg-background">
+    <article className="mt-0.5 rounded-md border bg-card">
       <header
         ref={headerRef}
         data-stuck={stuck}
-        className="console-issue-detail-event-header sticky z-1 grid min-h-11.25 items-center gap-2 border-b border-border-secondary bg-background px-3"
+        className="console-issue-detail-event-header sticky z-1 grid min-h-11.25 items-center gap-2 border-b border-border-secondary bg-card px-3"
       >
         <span data-slot="sticky-backdrop" aria-hidden="true" />
         <div className="flex min-w-0 items-center gap-1.5 leading-snug">

@@ -41,10 +41,10 @@ test("在下一个 Release 中解决后旧版本不回归、新版本自动重�
   await page.waitForURL(/\/issues\/[^/?]+/u)
 
   await page.getByRole("button", { name: "更多解决选项" }).click()
-  await page.getByRole("menuitem", { name: "在下一个 Release 中解决" }).click()
+  await page.getByRole("menuitem", { name: "下一个 Release" }).click()
 
   await expect(page.locator(".console-issue-detail-meta")).toContainText("已解决")
-  await expect(page.getByRole("button", { name: "重新打开" })).toBeVisible()
+  await expect(page.getByRole("button", { name: "取消解决" })).toBeVisible()
 
   await sendAndWaitEvent(
     env,
@@ -64,7 +64,7 @@ test("在下一个 Release 中解决后旧版本不回归、新版本自动重�
   )
 
   await reloadUntil(page, async () => {
-    await expect(page.getByRole("button", { name: "标记已解决" })).toBeVisible()
+    await expect(page.getByRole("button", { name: "解决", exact: true })).toBeVisible()
   })
 
   await page.goto(`${env.consoleUrl}/events/releases?projectId=${tenant.projectId}`)

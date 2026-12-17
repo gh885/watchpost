@@ -2,6 +2,7 @@ import { EventIdSchema, LevelSchema, TimestampSchema } from "@watchpost/events/i
 import { StoredEventSchema } from "@watchpost/eventstore"
 import {
   IssueIdSchema,
+  IssueMergeResultSchema,
   IssuePrioritySchema,
   IssueSchema,
   IssueSortSchema,
@@ -9,6 +10,7 @@ import {
   IssueTagSortSchema,
   IssueTagsSchema,
   IssueTrendRangeSchema,
+  MergedIssueSchema,
   SavedIssueViewInputSchema,
   SavedIssueViewSchema,
   StatusActivitySchema,
@@ -117,6 +119,22 @@ export const issuesGroup = HttpApiGroup.make("issues")
         previous: Schema.OptionFromNullOr(EventIdSchema),
         next: Schema.OptionFromNullOr(EventIdSchema),
       }),
+    }),
+    HttpApiEndpoint.post("mergeIssues", "/issue-batch/merge", {
+      params: ProjectParamsSchema,
+      payload: Schema.Struct({
+        issueIds: Schema.Array(IssueIdSchema).check(Schema.isBetweenLength(2, PAGE_LIMIT_MAX)),
+      }),
+      success: IssueMergeResultSchema,
+    }),
+    HttpApiEndpoint.get("listMergedIssues", "/issues/:issueId/merges", {
+      params: IssueParamsSchema,
+      success: Schema.Struct({ merged: Schema.Array(MergedIssueSchema) }),
+    }),
+    HttpApiEndpoint.post("unmergeIssue", "/issues/:issueId/unmerge", {
+      params: IssueParamsSchema,
+      payload: Schema.Struct({ mergedIssueId: IssueIdSchema }),
+      success: IssueSchema,
     }),
     HttpApiEndpoint.get("listIssueActivity", "/issues/:issueId/activity", {
       params: IssueParamsSchema,

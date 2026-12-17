@@ -1,5 +1,10 @@
 import type { EventId, EventTypeSchema, LevelSchema, Location } from "@watchpost/events/interfaces"
-import type { CorruptError, NotFoundError, UnavailableError } from "@watchpost/failure"
+import type {
+  CorruptError,
+  InvalidError,
+  NotFoundError,
+  UnavailableError,
+} from "@watchpost/failure"
 import type { Db } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects"
 import type { Cursor, Page } from "@watchpost/wire"
@@ -8,18 +13,20 @@ import { Context, type Effect, type Option } from "effect"
 import type {
   Issue,
   IssueId,
+  IssueMergeResult,
   IssuePriority,
   IssueSort,
   IssueStatus,
   IssueTagSort,
   IssueTags,
   IssueTrendRange,
+  MergedIssue,
   SavedIssueView,
   SavedIssueViewInput,
   StatusActivity,
 } from "./model.ts"
 
-export type IssueError = CorruptError | NotFoundError | UnavailableError
+export type IssueError = CorruptError | InvalidError | NotFoundError | UnavailableError
 
 export type TimeWindowOptions = {
   readonly start: Option.Option<number>
@@ -161,6 +168,25 @@ export class IssueStore extends Context.Service<
       projectId: ProjectId,
       issueId: IssueId,
       assigneeId: Option.Option<string>,
+      actorId: string,
+    ) => Effect.Effect<Issue, IssueError, Db>
+    readonly resolveId: (
+      projectId: ProjectId,
+      issueId: IssueId,
+    ) => Effect.Effect<IssueId, IssueError, Db>
+    readonly merge: (
+      projectId: ProjectId,
+      issueIds: readonly IssueId[],
+      actorId: string,
+    ) => Effect.Effect<IssueMergeResult, IssueError, Db>
+    readonly listMerged: (
+      projectId: ProjectId,
+      issueId: IssueId,
+    ) => Effect.Effect<readonly MergedIssue[], IssueError, Db>
+    readonly unmerge: (
+      projectId: ProjectId,
+      issueId: IssueId,
+      mergedIssueId: IssueId,
       actorId: string,
     ) => Effect.Effect<Issue, IssueError, Db>
   }

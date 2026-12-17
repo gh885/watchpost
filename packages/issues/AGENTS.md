@@ -15,3 +15,7 @@ resolved 的 Issue 收到解决之后的事件时重开为 unresolved 并写活�
 `occurred_at` 是写入日志的时刻而不是事件发生时刻，事件时间在载荷里。游标只按 `id` 比较与排序，`occurred_at` 不参与：Postgres 时间戳是微秒精度，而游标要经 JS `Date` 往返只能到毫秒，按 `(occurred_at, id)` 比较会让 `...0245` 永远大于裁剪后的 `...024`，消费者无限重读同一批（表现为日志刷屏、CPU 空转，命中被唯一索引挡掉所以数据上看不出重复）。`action_log_cursors.occurred_at` 只是给人看的。
 
 `issue_activities` 只服务详情页展示，事实流服务异步消费；两者当前同时写，收敛方向是展示面改读事实流后删掉前者。Issue 的规范 Schema 与枚举词汇只在根入口，`./service` 与 `./db` 不供前端使用。
+
+合并只接受同一项目的 error 类型 Issue，主 Issue 按首次出现更早、次数更多、id 更小选出，与 Sentry `issues/merge.py` 一致。子 Issue 的事件、指纹、状态活动与 Release 关联移到主 Issue，写入 `issue_merges` 快照（指纹、Issue 字段与 Release 归属）和 `issue_redirects`（旧 id 指向主 Issue），然后删除子 Issue；主 Issue 的计数、首末出现与代表字段取合并后的聚合结果。旧 id 的读取端点先经 `issue_redirects` 链解析，链上限 8 跳。
+
+取消合并按快照重建新 id 的 Issue，恢复合并前的状态、优先级与负责人，把快照指纹对应的事件与指纹移回，并把旧 id 重定向到新 Issue；主 Issue 按剩余事件重算计数、首末出现与代表字段。与 Sentry 不同：Sentry 新建目标 Issue 继承源 Issue 状态；这里恢复子 Issue 合并前的分诊状态。Release 归属按合并时快照恢复，不反推合并期间主 Issue 新事件带来的 Release 行。合并与取消合并各写一条 `issues_merged` / `issues_unmerged` 事实。

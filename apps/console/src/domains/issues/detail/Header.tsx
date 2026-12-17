@@ -142,7 +142,7 @@ export function IssueDetailHeader({
         }
         actions={<IssueAssistantActions />}
       />
-      <header className="border-b bg-background">
+      <header className="border-b bg-card">
         <div className="console-issue-detail-summary grid items-start gap-1.5 border-b px-4 py-2">
           <div className="flex h-8 min-w-0 items-center gap-1.5">
             <h1 className="text-base leading-tight font-medium wrap-anywhere text-foreground">
@@ -180,33 +180,41 @@ export function IssueDetailHeader({
         </div>
         <div className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2">
           <div className="flex flex-wrap items-center gap-1">
-            <SplitActionButton
-              disabled={disabled}
-              label={
-                issue.status === "resolved"
-                  ? t("detail.actions.reopen")
-                  : t("detail.actions.resolve")
-              }
-              onClick={setStatus(issue.status === "resolved" ? "unresolved" : "resolved")}
-              menuLabel={t("feed.resolveOptions")}
-              items={[
-                [t("feed.resolveNow"), setStatus("resolved")],
-                [
-                  t("feed.resolveInNextRelease"),
-                  setStatus({ status: "resolved", resolvedInNextRelease: true }),
-                ],
-                [t("detail.actions.reopen"), setStatus("unresolved")],
-              ]}
-            />
-            <SplitActionButton
-              variant="secondary"
-              disabled={disabled}
-              primaryDisabled={disabled || issue.status === "ignored"}
-              label={t("detail.actions.archive")}
-              onClick={setStatus("ignored")}
-              menuLabel={t("feed.archiveOptions")}
-              items={[[t("feed.forever"), setStatus("ignored")]]}
-            />
+            {issue.status === "resolved" ? (
+              <Button variant="default" disabled={disabled} onClick={setStatus("unresolved")}>
+                {t("detail.actions.unresolve")}
+              </Button>
+            ) : issue.status === "ignored" ? (
+              <Button variant="default" disabled={disabled} onClick={setStatus("unresolved")}>
+                {t("detail.actions.unarchive")}
+              </Button>
+            ) : (
+              <>
+                <SplitActionButton
+                  disabled={disabled}
+                  label={t("detail.actions.resolve")}
+                  onClick={setStatus("resolved")}
+                  menuLabel={t("feed.resolveOptions")}
+                  menuTitle={t("feed.resolvedIn")}
+                  items={[
+                    {
+                      label: t("feed.resolveInNextRelease"),
+                      detail: t("feed.resolveInNextReleaseDetail"),
+                      onSelect: setStatus({ status: "resolved", resolvedInNextRelease: true }),
+                    },
+                  ]}
+                />
+                <SplitActionButton
+                  variant="secondary"
+                  disabled={disabled}
+                  label={t("detail.actions.archive")}
+                  onClick={setStatus("ignored")}
+                  menuLabel={t("feed.archiveOptions")}
+                  menuTitle={t("detail.actions.archive")}
+                  items={[{ label: t("feed.forever"), onSelect: setStatus("ignored") }]}
+                />
+              </>
+            )}
             <DropdownMenu>
               <DropdownMenuTrigger
                 data-slot="button"

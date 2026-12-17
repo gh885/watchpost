@@ -73,6 +73,7 @@ export function IssuesTable({
   batchBusy,
   onBatchStatus,
   onBatchPriority,
+  onBatchMerge,
   period,
   periodStart,
   periodLabel,
@@ -100,6 +101,7 @@ export function IssuesTable({
   readonly onBatchPriority: (value: IssuePriority) => void
   readonly batchBusy: boolean
   readonly onBatchStatus: (value: IssueStatus) => void
+  readonly onBatchMerge: () => void
   readonly members: readonly OrganizationMember[]
   readonly currentUserId: string | undefined
   readonly fieldsBusy: boolean
@@ -331,6 +333,7 @@ export function IssuesTable({
                     projectSlug={projectSlug}
                     onStatus={onBatchStatus}
                     onPriority={onBatchPriority}
+                    onMerge={onBatchMerge}
                     onClear={() => {
                       onSelectedChange([])
                     }}

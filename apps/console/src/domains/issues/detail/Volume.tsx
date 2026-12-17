@@ -6,7 +6,7 @@ export function IssueEventVolume({ volume }: { readonly volume: VolumeSnapshot }
   const { t } = useTranslation("issues")
   return (
     <section
-      className="console-issue-detail-volume grid min-w-0 flex-1 rounded-md border bg-background"
+      className="console-issue-detail-volume grid min-w-0 flex-1 rounded-md border bg-card"
       aria-label={t("detail.volume.label")}
     >
       <div className="flex flex-col gap-1.5 py-3 pr-1 pl-3">

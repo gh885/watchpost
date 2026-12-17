@@ -83,6 +83,34 @@ export const issuesHandlers = HttpApiBuilder.group(api, "issues", (handlers) =>
         })
         return { issues: issues.items, nextCursor: issues.nextCursor }
       }),
+      mergeIssues: Effect.fn("issues.merge")(function* ({ payload }) {
+        const projectId = yield* requireProject("event:write")
+        const actorId = yield* CurrentActor
+        const ids = [...new Set(payload.issueIds)]
+        yield* Effect.annotateCurrentSpan({ issueIds: ids.length })
+        // fallow-ignore-next-line security-sink -- Issue 合并按 UUID 列表迁移记录，不做对象递归合并
+        return yield* tx(store.merge(projectId, ids, actorId))
+      }),
+      listMergedIssues: Effect.fn("issues.listMerged")(function* ({ params }) {
+        const projectId = yield* requireProject("event:read")
+        const issueId = yield* store.resolveId(projectId, params.issueId)
+        yield* Effect.annotateCurrentSpan({ issueId })
+        return { merged: yield* store.listMerged(projectId, issueId) }
+      }),
+      unmergeIssue: Effect.fn("issues.unmerge")(function* ({ params, payload }) {
+        const projectId = yield* requireProject("event:write")
+        const actorId = yield* CurrentActor
+        yield* Effect.annotateCurrentSpan({
+          issueId: params.issueId,
+          mergedIssueId: payload.mergedIssueId,
+        })
+        return yield* tx(
+          Effect.gen(function* () {
+            const issueId = yield* store.resolveId(projectId, params.issueId)
+            return yield* store.unmerge(projectId, issueId, payload.mergedIssueId, actorId)
+          }),
+        )
+      }),
       getIssueTagValues: Effect.fn("issues.tagValues")(function* ({ query }) {
         const projectId = yield* requireProject("event:read")
         const result = yield* store.tagValues(
@@ -95,12 +123,13 @@ export const issuesHandlers = HttpApiBuilder.group(api, "issues", (handlers) =>
       }),
       listIssueTags: Effect.fn("issues.tags")(function* ({ params, query }) {
         const projectId = yield* requireProject("event:read")
+        const issueId = yield* store.resolveId(projectId, params.issueId)
         yield* Effect.annotateCurrentSpan({
-          issueId: params.issueId,
+          issueId,
           key: query.key,
           sort: query.sort,
         })
-        return yield* store.tags(projectId, params.issueId, {
+        return yield* store.tags(projectId, issueId, {
           environment: opt(query.environment),
           start: opt(query.start),
           end: opt(query.end),
@@ -167,18 +196,20 @@ export const issuesHandlers = HttpApiBuilder.group(api, "issues", (handlers) =>
       }),
       selectIssueEvent: Effect.fn("issues.selectEvent")(function* ({ params, query }) {
         const projectId = yield* requireProject("event:read")
-        yield* Effect.annotateCurrentSpan({ issueId: params.issueId, eventId: query.eventId })
-        return yield* events.selectIssueEvent(projectId, params.issueId, {
+        const issueId = yield* store.resolveId(projectId, params.issueId)
+        yield* Effect.annotateCurrentSpan({ issueId, eventId: query.eventId })
+        return yield* events.selectIssueEvent(projectId, issueId, {
           ...eventFilters(query),
           eventId: opt(query.eventId),
         })
       }),
       listIssueActivity: Effect.fn("issues.activity")(function* ({ params, query }) {
         const projectId = yield* requireProject("event:read")
-        yield* Effect.annotateCurrentSpan({ issueId: params.issueId })
+        const issueId = yield* store.resolveId(projectId, params.issueId)
+        yield* Effect.annotateCurrentSpan({ issueId })
         const page = yield* store.listStatusActivity(
           projectId,
-          params.issueId,
+          issueId,
           query.limit ?? pageSize,
           opt(query.cursor),
         )
@@ -186,8 +217,9 @@ export const issuesHandlers = HttpApiBuilder.group(api, "issues", (handlers) =>
       }),
       getIssue: Effect.fn("issues.get")(function* ({ params, query }) {
         const projectId = yield* requireProject("event:read")
-        yield* Effect.annotateCurrentSpan({ issueId: params.issueId })
-        return yield* store.get(projectId, params.issueId, {
+        const issueId = yield* store.resolveId(projectId, params.issueId)
+        yield* Effect.annotateCurrentSpan({ issueId })
+        return yield* store.get(projectId, issueId, {
           ...eventFilters(query),
           trend: opt(query.trend),
         })

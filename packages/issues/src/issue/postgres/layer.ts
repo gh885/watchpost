@@ -10,14 +10,18 @@ import {
   forgetIssueReleases,
   getIssue,
   listIssueTags,
+  listMergedIssues,
   listSavedViews,
   listStatusActivity,
   listTagValues,
+  mergeIssues,
   recordIssue,
   recordIssueRelease,
+  resolveIssueId,
   setIssueAssignee,
   setIssuePriority,
   setIssueStatus,
+  unmergeIssue,
   updateSavedView,
 } from "./queries.ts"
 
@@ -42,5 +46,10 @@ export const issueStoreLayer = (events: EventTable) =>
       delete: (projectId, issueId, actorId) => deleteIssue(events, projectId, issueId, actorId),
       setPriority: setIssuePriority,
       setAssignee: setIssueAssignee,
+      resolveId: resolveIssueId,
+      merge: (projectId, issueIds, actorId) => mergeIssues(events, projectId, issueIds, actorId),
+      listMerged: listMergedIssues,
+      unmerge: (projectId, issueId, mergedIssueId, actorId) =>
+        unmergeIssue(events, projectId, issueId, mergedIssueId, actorId),
     }),
   )

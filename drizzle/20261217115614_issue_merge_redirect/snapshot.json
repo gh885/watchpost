@@ -1,0 +1,423 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "dfbab57c-e5df-4439-8088-2d77667ddbb4",
+  "prevIds": ["e3285e24-8754-4d64-9aa8-678408cf3918"],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "issue_merges"],
+      "writes": [
+        "s|tbl|public.issue_merges",
+        "n|tbl|public.issue_merges",
+        "e|tbl|public.issue_merges",
+        "n|rel|public.issue_merges",
+        "n|type|public.issue_merges",
+        "n|rel|public.issue_merges_pkey"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "issue_redirects"],
+      "writes": [
+        "s|tbl|public.issue_redirects",
+        "n|tbl|public.issue_redirects",
+        "e|tbl|public.issue_redirects",
+        "n|rel|public.issue_redirects",
+        "n|type|public.issue_redirects",
+        "n|rel|public.issue_redirects_pkey"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "issue_merges", "issue_merges_parent_idx"],
+      "writes": [
+        "s|idx|public.issue_merges_parent_idx",
+        "n|idx|public.issue_merges_parent_idx",
+        "e|idx|public.issue_merges_parent_idx",
+        "n|rel|public.issue_merges_parent_idx"
+      ],
+      "reads": [
+        "n|tbl|public.issue_merges",
+        "n|sch|public",
+        "n|col|public.issue_merges.parent_issue_id",
+        "n|col|public.issue_merges.merged_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "issue_redirects", "issue_redirects_issue_idx"],
+      "writes": [
+        "s|idx|public.issue_redirects_issue_idx",
+        "n|idx|public.issue_redirects_issue_idx",
+        "e|idx|public.issue_redirects_issue_idx",
+        "n|rel|public.issue_redirects_issue_idx"
+      ],
+      "reads": [
+        "n|tbl|public.issue_redirects",
+        "n|sch|public",
+        "n|col|public.issue_redirects.issue_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "issue_merges"],
+      "writes": [
+        "s|fk|public.issue_merges.issue_merges_parent_issue_id_issues_id_fkey",
+        "n|fk|public.issue_merges.issue_merges_parent_issue_id_issues_id_fkey",
+        "e|fk|public.issue_merges.issue_merges_parent_issue_id_issues_id_fkey",
+        "n|con|public.issue_merges.issue_merges_parent_issue_id_issues_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.issue_merges",
+        "n|sch|public",
+        "n|tbl|public.issues",
+        "n|sch|public",
+        "n|col|public.issue_merges.parent_issue_id",
+        "n|col|public.issues.id",
+        "e|uniqueness|public.issues.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "issue_redirects"],
+      "writes": [
+        "s|fk|public.issue_redirects.issue_redirects_issue_id_issues_id_fkey",
+        "n|fk|public.issue_redirects.issue_redirects_issue_id_issues_id_fkey",
+        "e|fk|public.issue_redirects.issue_redirects_issue_id_issues_id_fkey",
+        "n|con|public.issue_redirects.issue_redirects_issue_id_issues_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.issue_redirects",
+        "n|sch|public",
+        "n|tbl|public.issues",
+        "n|sch|public",
+        "n|col|public.issue_redirects.issue_id",
+        "n|col|public.issues.id",
+        "e|uniqueness|public.issues.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "issue_merges",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "issue_redirects",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue_merges",
+        "name": "child_issue_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue_merges",
+        "name": "project_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue_merges",
+        "name": "parent_issue_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue_merges",
+        "name": "hashes",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue_merges",
+        "name": "snapshot",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue_merges",
+        "name": "releases",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue_merges",
+        "name": "actor_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue_merges",
+        "name": "merged_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue_redirects",
+        "name": "previous_issue_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue_redirects",
+        "name": "project_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue_redirects",
+        "name": "issue_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue_redirects",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue_merges",
+        "name": "issue_merges_parent_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "parent_issue_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "merged_at",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue_redirects",
+        "name": "issue_redirects_issue_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "issue_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue_merges",
+        "name": "issue_merges_parent_issue_id_issues_id_fkey",
+        "nameExplicit": false,
+        "columns": ["parent_issue_id"],
+        "schemaTo": "public",
+        "tableTo": "issues",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue_redirects",
+        "name": "issue_redirects_issue_id_issues_id_fkey",
+        "nameExplicit": false,
+        "columns": ["issue_id"],
+        "schemaTo": "public",
+        "tableTo": "issues",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue_merges",
+        "name": "issue_merges_pkey",
+        "columns": ["child_issue_id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue_redirects",
+        "name": "issue_redirects_pkey",
+        "columns": ["previous_issue_id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    }
+  ]
+}

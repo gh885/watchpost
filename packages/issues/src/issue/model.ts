@@ -1,4 +1,9 @@
-import { EventTypeSchema, LevelSchema, LocationSchema } from "@watchpost/events/interfaces"
+import {
+  EventTypeSchema,
+  LevelSchema,
+  LocationSchema,
+  type Location,
+} from "@watchpost/events/interfaces"
 import { ProjectIdSchema } from "@watchpost/projects"
 import { Schema } from "effect"
 
@@ -113,6 +118,47 @@ export const SavedIssueViewSchema = Schema.Struct({
   owner_id: Schema.String,
 })
 export type SavedIssueView = typeof SavedIssueViewSchema.Type
+
+export const IssueMergeResultSchema = Schema.Struct({
+  parent: IssueIdSchema,
+  children: Schema.Array(IssueIdSchema),
+})
+export type IssueMergeResult = typeof IssueMergeResultSchema.Type
+
+export const MergedIssueSchema = Schema.Struct({
+  id: IssueIdSchema,
+  title: Schema.String,
+  merged_at: Schema.Finite,
+  actor_id: optString,
+})
+export type MergedIssue = typeof MergedIssueSchema.Type
+
+export type MergeHash = {
+  readonly strategy: string
+  readonly hash: string
+}
+
+export type MergeSnapshot = {
+  readonly type: typeof EventTypeSchema.Type
+  readonly title: string
+  readonly location: Location | null
+  readonly level: typeof LevelSchema.Type | null
+  readonly status: IssueStatus
+  readonly priority: IssuePriority
+  readonly assigneeId: string | null
+  readonly representativeEventId: string
+  readonly count: number
+  readonly firstSeen: number
+  readonly lastSeen: number
+}
+
+export type MergeRelease = {
+  readonly releaseId: string
+  readonly environment: string
+  readonly firstSeen: number
+  readonly lastSeen: number
+  readonly newToParent: boolean
+}
 
 export const StatusActivitySchema = Schema.Struct({
   id: Schema.String.check(Schema.isUUID()),
