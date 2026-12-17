@@ -177,7 +177,14 @@ export function IssueDetailShell({
                 </QueryBoundary>
               )}
             </div>
-            {asideOpen && <IssueDetailRail issue={issue} projectId={projectId} />}
+            {asideOpen && (
+              <IssueDetailRail
+                issue={issue}
+                projectId={projectId}
+                userId={userId}
+                canWrite={canWrite}
+              />
+            )}
           </div>
           {search.drawer === "distributions" && (
             <IssueTagDrawer

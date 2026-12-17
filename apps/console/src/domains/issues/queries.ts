@@ -199,6 +199,47 @@ export const useBatchIssueStatus = (userId: Option.Option<string>, projectId: st
       }),
   )
 
+export const useMergeIssues = (userId: Option.Option<string>, projectId: string) =>
+  useIssueActionMutation(
+    userId,
+    projectId,
+    ["list", "detail", "merges"],
+    (api, issueIds: readonly string[]) =>
+      api.issues.mergeIssues({
+        params: projectParams(projectId),
+        payload: { issueIds: decodeIssueIds(issueIds) },
+      }),
+  )
+
+export const useMergedIssues = (
+  userId: Option.Option<string>,
+  projectId: string,
+  issueId: string,
+) =>
+  scopedQuery(
+    userId,
+    projectId,
+    ["merges", issueId],
+    (api) => api.issues.listMergedIssues({ params: issueParams(projectId, issueId) }),
+    issueId,
+  )
+
+export const useUnmergeIssue = (
+  userId: Option.Option<string>,
+  projectId: string,
+  issueId: string,
+) =>
+  useIssueActionMutation(
+    userId,
+    projectId,
+    ["list", "detail", "merges"],
+    (api, mergedIssueId: string) =>
+      api.issues.unmergeIssue({
+        params: issueParams(projectId, issueId),
+        payload: { mergedIssueId: decodeIssueId(mergedIssueId) },
+      }),
+  )
+
 export const useIssuePriority = (userId: Option.Option<string>, projectId: string) =>
   useIssueActionMutation(
     userId,

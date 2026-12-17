@@ -99,6 +99,8 @@ sources:
     en-US: 7b52fa2706565
   issues:detail.rail.merged:
     en-US: 8e7240db8b42e
+  issues:detail.rail.noMerged:
+    en-US: 104c693f503fd7
   issues:detail.rail.seerAction:
     en-US: fbc632ac9f21d
   issues:detail.rail.seerAutofix:
@@ -109,6 +111,12 @@ sources:
     en-US: 1d7d42873be207
   issues:detail.rail.similar:
     en-US: 1e9b5c5b596377
+  issues:detail.rail.unmerge:
+    en-US: 16024ad0359177
+  issues:detail.rail.unmergeError:
+    en-US: 14be2197d6117a
+  issues:detail.rail.unmerged:
+    en-US: 252c2e8725eb4
   issues:detail.rail.view:
     en-US: 269baef7546e0
   issues:detail.summary.events:
@@ -195,8 +203,12 @@ sources:
     zh-Hans-CN: 1050e61b436519
   issues:feed.merge:
     zh-Hans-CN: b513be4656410
-  issues:feed.mergeUnavailable:
-    zh-Hans-CN: 166ac84a746b59
+  issues:feed.mergeError:
+    en-US: 565f29ea33fc8
+  issues:feed.mergeHint:
+    en-US: 1dc136e47a7c92
+  issues:feed.merged:
+    en-US: 178737f60a2577
   issues:feed.modifyPriority:
     zh-Hans-CN: 1109a1a9eb7286
   issues:feed.moreActions:

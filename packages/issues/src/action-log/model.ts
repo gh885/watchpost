@@ -16,6 +16,8 @@ export const ISSUE_ACTION_TYPE_VALUES = [
   "priority_changed",
   "assignee_changed",
   "issue_deleted",
+  "issues_merged",
+  "issues_unmerged",
 ] as const
 export const IssueActionTypeSchema = Schema.Literals(ISSUE_ACTION_TYPE_VALUES)
 
@@ -54,6 +56,17 @@ export const IssueActionSchema = Schema.Union([
     assigneeId: optString,
   }),
   Schema.Struct({ type: Schema.Literal("issue_deleted"), issueId: IssueIdSchema }),
+  Schema.Struct({
+    type: Schema.Literal("issues_merged"),
+    issueId: IssueIdSchema,
+    childIssueIds: Schema.Array(IssueIdSchema),
+  }),
+  Schema.Struct({
+    type: Schema.Literal("issues_unmerged"),
+    issueId: IssueIdSchema,
+    mergedIssueId: IssueIdSchema,
+    unmergedIssueId: IssueIdSchema,
+  }),
 ])
 export type IssueAction = typeof IssueActionSchema.Type
 

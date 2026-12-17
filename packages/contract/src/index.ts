@@ -96,6 +96,7 @@ export {
   IssueTrendRangeSchema,
   IssueViewSchema,
   IssueViewStatusSchema,
+  MergedIssueSchema,
   SavedIssueViewInputSchema,
   SavedIssueViewSchema,
   type Issue,
@@ -111,6 +112,7 @@ export {
   type IssueTrendRange,
   type IssueView,
   type IssueViewStatus,
+  type MergedIssue,
   type SavedIssueView,
   type SavedIssueViewInput,
 } from "@watchpost/issues"

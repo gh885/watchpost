@@ -17,6 +17,7 @@ import {
   useBatchIssueStatus,
   useIssueAssignee,
   useIssuePriority,
+  useMergeIssues,
 } from "#/domains/issues/queries.ts"
 import { SavedIssueViews } from "#/domains/issues/SavedIssueViews.tsx"
 import { parseIssuesSearch, type IssuesSearchPatch } from "#/domains/issues/search.ts"
@@ -94,6 +95,7 @@ function IssuesRoute() {
   })
   const selected = selection.key === key ? selection.ids : []
   const batch = useBatchIssueStatus(userIdOption, projectId)
+  const merge = useMergeIssues(userIdOption, projectId)
   const priorityMutation = useIssuePriority(userIdOption, projectId)
   const assigneeMutation = useIssueAssignee(userIdOption, projectId)
   const members = useOrganizationMembers(Option.fromUndefinedOr(projects.project?.organizationId))
@@ -217,7 +219,16 @@ function IssuesRoute() {
                   onTrendRangeChange={(trend) => {
                     patchSearch({ trend })
                   }}
-                  batchBusy={batch.isPending}
+                  batchBusy={batch.isPending || merge.isPending}
+                  onBatchMerge={() => {
+                    merge.mutate(selected, {
+                      onSuccess: (result) => {
+                        clearSelection()
+                        toast.add({ title: t("feed.merged", { count: result.children.length }) })
+                      },
+                      onError: notifyError(t("feed.mergeError")),
+                    })
+                  }}
                   onBatchPriority={(priority) => {
                     priorityMutation.mutate(
                       { issueIds: selected, priority },

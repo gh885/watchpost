@@ -25,6 +25,7 @@ export function IssueBatchActions({
   projectSlug,
   onStatus,
   onPriority,
+  onMerge,
   onClear,
   onMarkRead,
 }: {
@@ -34,6 +35,7 @@ export function IssueBatchActions({
   readonly projectSlug: string
   readonly onStatus: (status: IssueStatus) => void
   readonly onPriority: (priority: IssuePriority) => void
+  readonly onMerge: () => void
   readonly onClear: () => void
   readonly onMarkRead: () => void
 }) {
@@ -87,17 +89,14 @@ export function IssueBatchActions({
             <Button
               variant="outline"
               size="xs"
-              aria-disabled="true"
-              className="cursor-not-allowed"
-              onClick={(event) => {
-                event.preventDefault()
-              }}
+              disabled={busy || selected.length < 2}
+              onClick={onMerge}
             />
           }
         >
           {t("feed.merge")}
         </TooltipTrigger>
-        <TooltipContent>{t("feed.mergeUnavailable")}</TooltipContent>
+        <TooltipContent>{t("feed.mergeHint")}</TooltipContent>
       </Tooltip>
       <PriorityMenu priority={undefined} batch disabled={busy} onChange={onPriority} />
       <SplitActionButton

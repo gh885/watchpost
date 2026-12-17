@@ -27,6 +27,9 @@ import {
 import { Schema } from "effect"
 
 import {
+  type MergeHash,
+  type MergeRelease,
+  type MergeSnapshot,
   ISSUE_PRIORITY_VALUES,
   ISSUE_SORT_VALUES,
   ISSUE_STATUS_VALUES,
@@ -176,6 +179,36 @@ export const groupResolutions = snakeCase.table(
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [uniqueIndex("group_resolutions_issue_idx").on(table.issueId)],
+)
+
+export const issueMerges = snakeCase.table(
+  "issue_merges",
+  {
+    childIssueId: uuid().primaryKey(),
+    projectId: text().notNull(),
+    parentIssueId: uuid()
+      .notNull()
+      .references(() => issues.id, { onDelete: "cascade" }),
+    hashes: jsonb().$type<readonly MergeHash[]>().notNull(),
+    snapshot: jsonb().$type<MergeSnapshot>().notNull(),
+    releases: jsonb().$type<readonly MergeRelease[]>().notNull(),
+    actorId: text(),
+    mergedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("issue_merges_parent_idx").on(table.parentIssueId, table.mergedAt.desc())],
+)
+
+export const issueRedirects = snakeCase.table(
+  "issue_redirects",
+  {
+    previousIssueId: uuid().primaryKey(),
+    projectId: text().notNull(),
+    issueId: uuid()
+      .notNull()
+      .references(() => issues.id, { onDelete: "cascade" }),
+    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [index("issue_redirects_issue_idx").on(table.issueId)],
 )
 
 export const groupReleases = snakeCase.table(

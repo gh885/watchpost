@@ -1,10 +1,13 @@
 import { IconExpand } from "@sentry/icons/expand"
 import { IconInfo } from "@sentry/icons/info"
+import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import type { IssueRelease } from "@watchpost/contract"
+import { type Option } from "effect"
 import { Fragment, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
+import { useMergedIssues, useUnmergeIssue } from "#/domains/issues/queries.ts"
 import { CommitHeading } from "#/domains/releases/CommitHeading.tsx"
 import { commitAuthor, relativeTime } from "#/domains/releases/format.ts"
 import { useIssueReleases, useReleaseCommits } from "#/domains/releases/queries.ts"
@@ -21,6 +24,7 @@ import {
   ItemTitle,
   Separator,
   Textarea,
+  toast,
 } from "@/index.ts"
 
 const DIVIDER = "console-issue-detail-rail-divider"
@@ -59,11 +63,17 @@ function Section({
 export function IssueDetailRail({
   issue,
   projectId,
+  userId,
+  canWrite,
 }: {
   readonly issue: Issue
   readonly projectId: string
+  readonly userId: Option.Option<string>
+  readonly canWrite: boolean
 }) {
   const { t, i18n } = useTranslation("issues")
+  const mergedQuery = useQuery(useMergedIssues(userId, projectId, issue.id))
+  const unmerge = useUnmergeIssue(userId, projectId, issue.id)
   const releaseList = useIssueReleases(projectId, issue.id).data?.releases ?? []
   const firstRelease = releaseList.reduce<IssueRelease | undefined>(
     (earliest, release) =>
@@ -200,19 +210,58 @@ export function IssueDetailRail({
         </div>
       </Section>
 
-      {[t("detail.rail.similar"), t("detail.rail.merged")].map((label) => (
-        <Fragment key={label}>
-          <Separator className={DIVIDER} />
-          <Item size="xs">
-            <ItemTitle>{label}</ItemTitle>
-            <ItemActions className="ml-auto">
-              <Button size="xs" variant="ghost">
-                {t("detail.rail.view")}
-              </Button>
-            </ItemActions>
-          </Item>
-        </Fragment>
-      ))}
+      <Fragment>
+        <Separator className={DIVIDER} />
+        <Item size="xs">
+          <ItemTitle>{t("detail.rail.similar")}</ItemTitle>
+          <ItemActions className="ml-auto">
+            <Button size="xs" variant="ghost">
+              {t("detail.rail.view")}
+            </Button>
+          </ItemActions>
+        </Item>
+      </Fragment>
+      <Section id="merged" title={t("detail.rail.merged")}>
+        <QueryBoundary query={mergedQuery}>
+          {(data) =>
+            data.merged.length === 0 ? (
+              <span className="text-link">{t("detail.rail.noMerged")}</span>
+            ) : (
+              <ul className="flex flex-col gap-2">
+                {data.merged.map((merged) => (
+                  <li key={merged.id} className="flex items-center justify-between gap-2">
+                    <span className="min-w-0 truncate" title={merged.title}>
+                      {merged.title}
+                    </span>
+                    {canWrite && (
+                      <Button
+                        size="xs"
+                        variant="outline"
+                        disabled={unmerge.isPending}
+                        onClick={() => {
+                          unmerge.mutate(merged.id, {
+                            onSuccess: () => {
+                              toast.add({ title: t("detail.rail.unmerged") })
+                            },
+                            onError: () => {
+                              toast.add({
+                                title: t("detail.rail.unmergeError"),
+                                type: "error",
+                              })
+                            },
+                          })
+                        }}
+                      >
+                        {t("detail.rail.unmerge")}
+                      </Button>
+                    )}
+                  </li>
+                ))}
+              </ul>
+            )
+          }
+        </QueryBoundary>
+      </Section>
       <Separator className={DIVIDER} />
     </aside>
   )
