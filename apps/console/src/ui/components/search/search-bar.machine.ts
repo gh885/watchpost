@@ -207,15 +207,15 @@ export const searchBarMachine = setup({
         if (event.type !== "SELECT_SUGGESTION" || event.suggestion.kind !== "key") {
           return context.draft
         }
-        const negated = context.draft.trim().startsWith("-")
-        return `${negated ? "-" : ""}${event.suggestion.filterKey.key}:`
+        const negated = context.draft.trim().startsWith("!")
+        return `${negated ? "!" : ""}${event.suggestion.filterKey.key}:`
       },
       activeIndex: 0,
     }),
     applyPreviewToken: assign({
       draft: ({ context, event }) => {
         if (event.type !== "PICK_PREVIEW_TOKEN") return context.draft
-        return `${event.negated ? "-" : ""}${event.key}:`
+        return `${event.negated ? "!" : ""}${event.key}:`
       },
       activeIndex: 0,
     }),

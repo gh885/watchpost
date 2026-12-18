@@ -104,18 +104,18 @@ describe("SearchBar 状态机不变量", () => {
     expect(actor.getSnapshot().context.draft).toBe("   ")
 
     actor.send({ type: "FOCUS_INPUT" })
-    actor.send({ type: "CHANGE_DRAFT", value: "-env" })
+    actor.send({ type: "CHANGE_DRAFT", value: "!env" })
     const keySuggestion: SearchSuggestion = {
       kind: "key",
       filterKey: { key: "environment" },
     }
     actor.send({ type: "SELECT_SUGGESTION", suggestion: keySuggestion })
-    expect(actor.getSnapshot().context.draft).toBe("-environment:")
+    expect(actor.getSnapshot().context.draft).toBe("!environment:")
     expect(actor.getSnapshot().matches({ interaction: { focused: "suggesting" } })).toBe(true)
 
-    actor.send({ type: "CHANGE_DRAFT", value: "-environment:prod" })
+    actor.send({ type: "CHANGE_DRAFT", value: "!environment:prod" })
     actor.send({ type: "BLUR" })
-    expect(committed).toEqual(["-environment:prod"])
+    expect(committed).toEqual(["!environment:prod"])
     expect(actor.getSnapshot().context.draft).toBe("")
     actor.stop()
   })

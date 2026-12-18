@@ -60,5 +60,20 @@ export {
   type IssueAction,
   type RecordedAction,
 } from "./action-log/model.ts"
-export { parseIssueSearch, type ParsedIssueSearch } from "./search/parse.ts"
-export { tokenizeSearchQuery } from "./search/query.ts"
+export {
+  parseIssueSearch,
+  type IssueSearchDiagnostic,
+  type IssueSearchResult,
+  type ParsedIssueSearch,
+} from "./search/parse.ts"
+export {
+  ISSUE_SEARCH_INVALID_TYPES,
+  ISSUE_SEARCH_IS_VALUES,
+  ISSUE_SEARCH_LEVEL_VALUES,
+  ISSUE_SEARCH_PRIORITY_VALUES,
+  parseIssueSearchSyntax,
+  splitIssueSearchFreeText,
+  type IssueSearchSyntaxResult,
+  type IssueSearchSyntaxToken,
+  type IssueSearchTokenInvalid,
+} from "./search/syntax.ts"

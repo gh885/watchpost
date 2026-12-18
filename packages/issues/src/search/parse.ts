@@ -7,7 +7,14 @@ import {
   type IssuePriority,
   type IssueStatus,
 } from "../issue/model.ts"
-import { tokenizeSearchQuery } from "./query.ts"
+import {
+  parseIssueSearchSyntax,
+  splitIssueSearchFreeText,
+  type IssueSearchDiagnostic,
+  type IssueSearchSyntaxToken,
+} from "./syntax.ts"
+
+export type { IssueSearchDiagnostic } from "./syntax.ts"
 
 export interface ParsedIssueSearch {
   readonly texts: readonly string[]
@@ -34,6 +41,11 @@ export interface ParsedIssueSearch {
   readonly excludeRegressed: boolean
 }
 
+export type IssueSearchResult = {
+  readonly parsed: ParsedIssueSearch
+  readonly diagnostics: readonly IssueSearchDiagnostic[]
+}
+
 type MutableSearch = {
   -readonly [K in keyof ParsedIssueSearch]: ParsedIssueSearch[K] extends readonly (infer U)[]
     ? U[]
@@ -53,6 +65,10 @@ const IS_FLAGS = new Map<string, readonly [FlagKey, FlagKey]>([
   ["regressed", ["requireRegressed", "excludeRegressed"]],
 ])
 
+const STATUS_ALIASES: Readonly<Record<string, IssueStatus>> = {
+  archived: "ignored",
+}
+
 const isOneOf = <T extends string>(values: readonly T[], value: string): value is T =>
   (values as readonly string[]).includes(value)
 
@@ -61,66 +77,110 @@ const pushNegated = <T>(included: T[], excluded: T[], negated: boolean, value: T
   if (!target.includes(value)) target.push(value)
 }
 
-export function parseIssueSearch(search: Option.Option<string>): ParsedIssueSearch {
-  const parsed: MutableSearch = {
-    texts: [],
-    excludedTexts: [],
-    statuses: [],
-    excludedStatuses: [],
-    levels: [],
-    excludedLevels: [],
-    priorities: [],
-    excludedPriorities: [],
-    environments: [],
-    excludedEnvironments: [],
-    assigneeIds: [],
-    excludedAssigneeIds: [],
-    requireAssigned: false,
-    requireUnassigned: false,
-    requireNew: false,
-    excludeNew: false,
-    requireOngoing: false,
-    excludeOngoing: false,
-    requireEscalating: false,
-    excludeEscalating: false,
-    requireRegressed: false,
-    excludeRegressed: false,
-  }
+const emptyParsed = (): MutableSearch => ({
+  texts: [],
+  excludedTexts: [],
+  statuses: [],
+  excludedStatuses: [],
+  levels: [],
+  excludedLevels: [],
+  priorities: [],
+  excludedPriorities: [],
+  environments: [],
+  excludedEnvironments: [],
+  assigneeIds: [],
+  excludedAssigneeIds: [],
+  requireAssigned: false,
+  requireUnassigned: false,
+  requireNew: false,
+  excludeNew: false,
+  requireOngoing: false,
+  excludeOngoing: false,
+  requireEscalating: false,
+  excludeEscalating: false,
+  requireRegressed: false,
+  excludeRegressed: false,
+})
 
-  for (const token of tokenizeSearchQuery(Option.getOrElse(search, () => ""))) {
-    if (token.type === "text") {
-      pushNegated(parsed.texts, parsed.excludedTexts, token.negated, token.value)
-      continue
-    }
-    const { negated, value } = token
-    const lowered = value.toLowerCase()
-    switch (token.key.toLowerCase()) {
-      case "is": {
-        const flag = IS_FLAGS.get(lowered)
-        if (flag !== undefined) parsed[negated ? flag[1] : flag[0]] = true
-        else if (isOneOf(ISSUE_STATUS_VALUES, lowered)) {
-          pushNegated(parsed.statuses, parsed.excludedStatuses, negated, lowered)
-        }
-        break
-      }
-      case "level":
+const applyIsValue = (parsed: MutableSearch, rawValue: string, negated: boolean) => {
+  const lowered = rawValue.toLowerCase()
+  const flag = IS_FLAGS.get(lowered)
+  if (flag !== undefined) {
+    parsed[negated ? flag[1] : flag[0]] = true
+    return
+  }
+  const status = STATUS_ALIASES[lowered] ?? lowered
+  if (isOneOf(ISSUE_STATUS_VALUES, status)) {
+    pushNegated(parsed.statuses, parsed.excludedStatuses, negated, status)
+  }
+}
+
+const applyFilter = (
+  parsed: MutableSearch,
+  token: Extract<IssueSearchSyntaxToken, { kind: "filter" }>,
+) => {
+  const key = token.key.toLowerCase()
+  const negated = token.negated
+  if (key === "is") {
+    for (const value of token.values) applyIsValue(parsed, value, negated)
+    return
+  }
+  for (const value of token.values) {
+    switch (key) {
+      case "level": {
+        const lowered = value.toLowerCase()
         if (isOneOf(LEVEL_VALUES, lowered)) {
           pushNegated(parsed.levels, parsed.excludedLevels, negated, lowered)
         }
         break
+      }
       case "priority":
+      case "issue.priority": {
+        const lowered = value.toLowerCase()
         if (isOneOf(ISSUE_PRIORITY_VALUES, lowered)) {
           pushNegated(parsed.priorities, parsed.excludedPriorities, negated, lowered)
         }
         break
+      }
       case "environment":
         pushNegated(parsed.environments, parsed.excludedEnvironments, negated, value)
         break
-      case "assigned":
-        if (lowered === "none") parsed[negated ? "requireAssigned" : "requireUnassigned"] = true
-        else pushNegated(parsed.assigneeIds, parsed.excludedAssigneeIds, negated, value)
+      case "assigned": {
+        if (value.toLowerCase() === "none") {
+          parsed[negated ? "requireAssigned" : "requireUnassigned"] = true
+        } else {
+          pushNegated(parsed.assigneeIds, parsed.excludedAssigneeIds, negated, value)
+        }
+        break
+      }
+      default:
         break
     }
   }
-  return parsed
+}
+
+const applyFreeText = (
+  parsed: MutableSearch,
+  token: Extract<IssueSearchSyntaxToken, { kind: "text" }>,
+) => {
+  if (token.value === "") return
+  if (token.quoted) {
+    if (!parsed.texts.includes(token.value)) parsed.texts.push(token.value)
+    return
+  }
+  for (const word of splitIssueSearchFreeText(token.value)) {
+    if (!parsed.texts.includes(word)) parsed.texts.push(word)
+  }
+}
+
+export function parseIssueSearch(search: Option.Option<string>): IssueSearchResult {
+  const query = Option.getOrElse(search, () => "")
+  const syntax = parseIssueSearchSyntax(query)
+  const parsed = emptyParsed()
+  for (const token of syntax.tokens) {
+    if (token.invalid !== null) continue
+    if (token.kind === "filter") applyFilter(parsed, token)
+    else if (token.kind === "text") applyFreeText(parsed, token)
+  }
+  return { parsed, diagnostics: syntax.diagnostics }
 }

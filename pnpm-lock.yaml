@@ -207,6 +207,9 @@ catalogs:
     '@sentry/node':
       specifier: ^11.24.0
       version: 11.24.0
+    '@sentry/search-syntax':
+      specifier: ^1.0.0
+      version: 1.0.0
     '@shadcn/lint':
       specifier: 0.2.5
       version: 0.2.5
@@ -1132,6 +1135,9 @@ importers:
 
   packages/issues:
     dependencies:
+      '@sentry/search-syntax':
+        specifier: 'catalog:'
+        version: 1.0.0
       '@watchpost/events':
         specifier: workspace:*
         version: link:../events
@@ -3003,6 +3009,9 @@ packages:
       react: ^19.0.0
       react-dom: ^19.0.0
       zod: ^4.6.7
+
+  '@sentry/search-syntax@1.0.0':
+    resolution: {integrity: sha512-R+raAe4PixC+e7Zn6uPH7NSK7nzfHy2MA1kRWDn7dFH8zaU10edFBVPj8qO3TlSb58yts0tejPdy+s1acq80wQ==}
 
   '@sentry/server-runtime-injection@11.24.0':
     resolution: {integrity: sha512-5yxQA35oTaYi2GnHWyobGT1hOBPCBBz0MJ6wV7elCZ9mW+Cf0Q8I+jJVjL6X5J52AeDMQKDQbNFL1JFWjxzx3g==}
@@ -7753,6 +7762,8 @@ snapshots:
       - immer
       - supports-color
       - use-sync-external-store
+
+  '@sentry/search-syntax@1.0.0': {}
 
   '@sentry/server-runtime-injection@11.24.0':
     dependencies:
