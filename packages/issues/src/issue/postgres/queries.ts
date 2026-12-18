@@ -87,7 +87,33 @@ const recordApiAction = (
   projectId: ProjectId,
   actorId: string,
   action: IssueAction,
-) => recordAction(db, { projectId, actorId: Option.some(actorId), source: "api", action })
+) =>
+  recordAction(db, {
+    projectId,
+    actorId: Option.some(actorId),
+    source: "api",
+    action,
+    idempotencyKey: Option.none(),
+  })
+
+const ingestActionKey = (action: IssueAction): Option.Option<string> => {
+  switch (action.type) {
+    case "event_counted":
+      return Option.some(`event_counted:${action.issueId}:${action.eventId}`)
+    case "issue_created":
+      return Option.some(`issue_created:${action.issueId}`)
+    case "issue_regressed":
+      return Option.some(`issue_regressed:${action.issueId}:${action.eventId}`)
+    case "status_changed":
+    case "priority_changed":
+    case "assignee_changed":
+    case "issue_deleted":
+    case "issues_merged":
+    case "issues_unmerged":
+      return Option.none()
+  }
+  return Option.none()
+}
 
 const issueTarget = (projectId: ProjectId, issueId: IssueId) =>
   and(eq(issues.projectId, projectId), eq(issues.id, issueId))
@@ -430,6 +456,7 @@ export const recordIssue = Effect.fn("IssueStore.record")(function* (
       actorId: Option.none(),
       source: "ingest",
       action,
+      idempotencyKey: ingestActionKey(action),
     })
   yield* ingest({
     type: "event_counted",
@@ -1041,6 +1068,7 @@ export const expireSnoozes = Effect.fn("IssueStore.expireSnoozes")(function* (no
           projectId,
           actorId: Option.none(),
           source: "system",
+          idempotencyKey: Option.none(),
           action: {
             type: "status_changed",
             issueId,

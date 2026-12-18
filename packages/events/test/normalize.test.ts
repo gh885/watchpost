@@ -1,6 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import {
   EventIdSchema,
+  RAW_EVENT_VERSION,
   type Event,
   type Frame,
   type ProjectEvent,
@@ -111,6 +112,7 @@ describe("normalize 归一化与 raw 合并/脱敏不变量", () => {
 
     const result = normalize(input, { now: 1_700_000_000, projectRoot: Option.none() })
 
+    assert.strictEqual(result.raw.version, RAW_EVENT_VERSION)
     assert.strictEqual(result.event.environment, "prod -cn")
     assert.strictEqual(result.event.release, "web@2.1.0")
     assert.strictEqual(result.event.platform, "javascript")

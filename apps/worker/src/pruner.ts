@@ -1,7 +1,7 @@
 import { ArtifactStore } from "@watchpost/artifacts/service"
 import { EventStore } from "@watchpost/eventstore/service"
 import { IngestQueue, OutcomeStore } from "@watchpost/inbox/service"
-import { IssueStore } from "@watchpost/issues/service"
+import { ActionLog, IssueStore } from "@watchpost/issues/service"
 import { Database } from "@watchpost/postgres"
 import { ReleaseStore } from "@watchpost/releases/service"
 import { DateTime, Duration, Effect, Layer, Schedule } from "effect"
@@ -44,6 +44,7 @@ export const pruner = (eventRetentionDays: number, inboxRetentionDays: number) =
       const artifacts = yield* ArtifactStore
       const releaseStore = yield* ReleaseStore
       const issueStore = yield* IssueStore
+      const actionLog = yield* ActionLog
       const sweep = Effect.gen(function* () {
         const now = DateTime.toEpochMillis(yield* DateTime.now)
         const eventBefore = daysAgo(now, eventRetentionDays)
@@ -51,6 +52,10 @@ export const pruner = (eventRetentionDays: number, inboxRetentionDays: number) =
         yield* logIf(removed.events > 0 || removed.nodes > 0, "已清理过期事件", removed)
         const removedOutcomes = yield* outcomes.prune(eventBefore)
         yield* logIf(removedOutcomes > 0, "已清理过期用量记录", { removed: removedOutcomes })
+        const removedOccurrences = yield* actionLog.pruneOccurrences(eventBefore)
+        yield* logIf(removedOccurrences > 0, "已清理过期事件事实", {
+          removed: removedOccurrences,
+        })
         const removedInbox = yield* inbox.prune(daysAgo(now, inboxRetentionDays))
         yield* logIf(removedInbox > 0, "已清理过期 Inbox 记录", { removed: removedInbox })
         const removedReleases = yield* releaseStore.prune(eventBefore, RELEASE_PRUNE_BATCH_SIZE)

@@ -8,8 +8,8 @@ import {
   toDate,
   whenSome,
 } from "@watchpost/postgres"
-import { and, asc, count, eq, gte, sql } from "drizzle-orm"
-import { DateTime, Effect, Layer, Option, Predicate, Schema } from "effect"
+import { and, asc, count, eq, gte, lt, sql } from "drizzle-orm"
+import { Effect, Layer, Option, Predicate, Schema } from "effect"
 
 import {
   type ActionPosition,
@@ -36,15 +36,14 @@ export const recordAction = Effect.fn("issues.recordAction")(function* (
       type,
       source: input.source,
       actorId: Option.getOrNull(input.actorId),
+      idempotencyKey: Option.getOrNull(input.idempotencyKey),
       data,
     })
+    .onConflictDoNothing()
     .pipe(atDatabase)
 })
 
 const read = Effect.fn("ActionLog.read")(function* (options: ReadOptions) {
-  const settledBefore = toDate(
-    DateTime.toEpochMillis(yield* DateTime.now) / 1000 - COMMIT_WINDOW_SECONDS,
-  )
   const rows = yield* (yield* Db)
     .select({
       id: issueActionLog.id,
@@ -58,7 +57,7 @@ const read = Effect.fn("ActionLog.read")(function* (options: ReadOptions) {
     .from(issueActionLog)
     .where(
       and(
-        sql`${issueActionLog.occurredAt} < ${settledBefore}`,
+        sql`${issueActionLog.occurredAt} < now() - ${COMMIT_WINDOW_SECONDS} * interval '1 second'`,
         whenSome(options.cursor, (p) => sql`${issueActionLog.id} > ${p.id}`),
       ),
     )
@@ -119,7 +118,15 @@ const advance = Effect.fn("ActionLog.advance")(function* (name: string, position
     .pipe(atDatabase)
 })
 
+const pruneOccurrences = Effect.fn("ActionLog.pruneOccurrences")(function* (before: Date) {
+  const result = yield* (yield* Db)
+    .delete(issueActionLog)
+    .where(and(eq(issueActionLog.type, "event_counted"), lt(issueActionLog.occurredAt, before)))
+    .pipe(atDatabase)
+  return result.rowCount ?? 0
+})
+
 export const actionLogLayer = Layer.succeed(
   ActionLog,
-  ActionLog.of({ read, cursor, countOccurrences, advance }),
+  ActionLog.of({ read, cursor, countOccurrences, advance, pruneOccurrences }),
 )

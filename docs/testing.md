@@ -35,7 +35,7 @@ vp run fallow:audit      # 只检查相对基准分支的变更文件
 - **不 Mock 数据库**：涉及事务、约束、并发租约、时间边界与游标分页的测试一律连真实 PostgreSQL。
 - **从规格与不变量出发**：依据 `docs/`、包内 `AGENTS.md`、`@watchpost/contract`、外部协议与参考实现定义断言，不从刚写完的实现反推；必要时用独立上下文做对抗性验证。
 - **纯逻辑优先 PBT 与数据驱动**：使用 `@effect/vitest` 的 `it.effect.prop` 结合 `Schema` 生成边界样本；协议与脱敏边界优先沉淀到 `tests/fixtures/`。
-- **时序用 `TestClock`**：退避重试、租约超时、5 秒回归宽限、提交窗口推进通过 `effect/testing` 的 `TestClock` 确定性驱动，不依赖真实 `sleep`。
+- **时序用 `TestClock`**：退避重试、租约超时、5 秒回归宽限通过 `effect/testing` 的 `TestClock` 确定性驱动，不依赖真实 `sleep`；事实流提交窗口按数据库时钟验证，用 SQL 把 `occurred_at` 移到窗口外。
 - **冻结语料独立评审**：`tests/fixtures/` 中的真实样本冻结后不随功能改动顺手修改期望值。
 - **中文描述**：测试套件名、用例名与自定义断言信息统一使用中文。
 - **辅助代码分层**：无应用依赖、可跨包复用的测试辅助放 `@watchpost/testing` 的 4 个职责子路径（`postgres`、`fixtures`、`http`、`effect`）；依赖 `apps` 的跨应用测试栈与协议客户端（envelope、artifact）放 `tests/shared/`，并直接复用 `api/layer`、`relay/layer`、`worker/layer` 的生产装配层；Playwright fixture 与页面动作放 `tests/e2e/fixtures.ts`。

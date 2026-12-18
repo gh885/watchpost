@@ -1,0 +1,88 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "420915ba-9356-4260-a542-0840c8a545a6",
+  "prevIds": ["168994c4-7432-451e-baae-d5686338b257"],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "issue_action_log", "idempotency_key"],
+      "writes": [
+        "s|col|public.issue_action_log.idempotency_key",
+        "n|col|public.issue_action_log.idempotency_key",
+        "e|col|public.issue_action_log.idempotency_key"
+      ],
+      "reads": ["n|tbl|public.issue_action_log", "n|sch|public"]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "issue_action_log",
+        "issue_action_log_project_idempotency_idx"
+      ],
+      "writes": [
+        "s|idx|public.issue_action_log_project_idempotency_idx",
+        "n|idx|public.issue_action_log_project_idempotency_idx",
+        "e|idx|public.issue_action_log_project_idempotency_idx",
+        "n|rel|public.issue_action_log_project_idempotency_idx"
+      ],
+      "reads": [
+        "n|tbl|public.issue_action_log",
+        "n|sch|public",
+        "n|col|public.issue_action_log.project_id",
+        "n|col|public.issue_action_log.idempotency_key"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue_action_log",
+        "name": "idempotency_key",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue_action_log",
+        "name": "issue_action_log_project_idempotency_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "project_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "idempotency_key",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": "\"idempotency_key\" is not null",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    }
+  ]
+}
