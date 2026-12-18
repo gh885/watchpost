@@ -11,10 +11,11 @@ import {
   IssueTagsSchema,
   IssueTrendRangeSchema,
   MergedIssueSchema,
+  RecordedActionSchema,
   SavedIssueViewInputSchema,
   SavedIssueViewSchema,
-  StatusActivitySchema,
 } from "@watchpost/issues"
+import { IssueActivityCursorSchema } from "@watchpost/wire"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 
@@ -149,8 +150,14 @@ export const issuesGroup = HttpApiGroup.make("issues")
     }),
     HttpApiEndpoint.get("listIssueActivity", "/issues/:issueId/activity", {
       params: IssueParamsSchema,
-      query: Schema.Struct(pageQueryFields),
-      success: paginated("activities", StatusActivitySchema),
+      query: Schema.Struct({
+        limit: Schema.optionalKey(PageLimitSchema),
+        cursor: Schema.optionalKey(IssueActivityCursorSchema),
+      }),
+      success: Schema.Struct({
+        activities: Schema.Array(RecordedActionSchema),
+        nextCursor: Schema.OptionFromNullOr(IssueActivityCursorSchema),
+      }),
     }),
     HttpApiEndpoint.get("listSavedViews", "/issue-views", {
       params: ProjectParamsSchema,

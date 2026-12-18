@@ -16,7 +16,6 @@ import {
   groupHashes,
   groupReleases,
   groupResolutions,
-  issueActivities,
   issues,
 } from "../src/db/schema.ts"
 import type { Issue, IssueId } from "../src/issue/model.ts"
@@ -343,6 +342,7 @@ withTestPostgresLayer("IssueStore 状态机、活动记录与删除级联不变�
   test.effect("相同状态、优先级或负责人不重复写活动与事实流，真实变更按序落账", () =>
     Effect.gen(function* () {
       const store = yield* IssueStore
+      const log = yield* ActionLog
       const pid = projectId("201")
 
       const { issueId } = yield* inTx(
@@ -360,8 +360,11 @@ withTestPostgresLayer("IssueStore 状态机、活动记录与删除级联不变�
       yield* inTx(store.setPriority(pid, issueId, "medium", "user-1"))
       yield* inTx(store.setAssignee(pid, issueId, Option.none(), "user-1"))
 
-      const initialActivities = yield* store.listStatusActivity(pid, issueId, 20, Option.none())
-      assert.strictEqual(initialActivities.items.length, 0)
+      const initialActivities = yield* log.listForIssue(pid, issueId, 20, Option.none())
+      assert.deepStrictEqual(
+        initialActivities.items.map((item) => item.action.type),
+        ["issue_created"],
+      )
 
       yield* inTx(store.setStatus(pid, issueId, "resolved", "user-1", Option.none()))
       yield* inTx(store.setStatus(pid, issueId, "resolved", "user-2", Option.none()))
@@ -370,14 +373,28 @@ withTestPostgresLayer("IssueStore 状态机、活动记录与删除级联不变�
       yield* inTx(store.setAssignee(pid, issueId, Option.some("owner-1"), "user-2"))
       yield* inTx(store.setAssignee(pid, issueId, Option.some("owner-1"), "user-3"))
 
-      const activities = yield* store.listStatusActivity(pid, issueId, 20, Option.none())
-      assert.strictEqual(activities.items.length, 2)
-      assert.strictEqual(activities.items[0]?.previousStatus, "resolved")
-      assert.strictEqual(activities.items[0]?.status, "ignored")
-      assert.deepStrictEqual(activities.items[0]?.actorId, Option.some("user-2"))
-      assert.strictEqual(activities.items[1]?.previousStatus, "unresolved")
-      assert.strictEqual(activities.items[1]?.status, "resolved")
-      assert.deepStrictEqual(activities.items[1]?.actorId, Option.some("user-1"))
+      const activities = yield* log.listForIssue(pid, issueId, 20, Option.none())
+      assert.deepStrictEqual(
+        activities.items.map((item) => item.action.type),
+        [
+          "assignee_changed",
+          "priority_changed",
+          "status_changed",
+          "status_changed",
+          "issue_created",
+        ],
+      )
+      const statusItems = activities.items.filter((item) => item.action.type === "status_changed")
+      if (statusItems[0]?.action.type === "status_changed") {
+        assert.strictEqual(statusItems[0].action.previousStatus, "resolved")
+        assert.strictEqual(statusItems[0].action.status, "ignored")
+        assert.deepStrictEqual(statusItems[0].actorId, Option.some("user-2"))
+      }
+      if (statusItems[1]?.action.type === "status_changed") {
+        assert.strictEqual(statusItems[1].action.previousStatus, "unresolved")
+        assert.strictEqual(statusItems[1].action.status, "resolved")
+        assert.deepStrictEqual(statusItems[1].actorId, Option.some("user-1"))
+      }
 
       const actions = yield* readAllActionsForIssue(issueId)
       assert.deepStrictEqual(
@@ -451,11 +468,6 @@ withTestPostgresLayer("IssueStore 状态机、活动记录与删除级联不变�
         .from(groupHashes)
         .where(eq(groupHashes.issueId, issueId))
         .pipe(Effect.orDie)
-      const remainingActivities = yield* db
-        .select()
-        .from(issueActivities)
-        .where(eq(issueActivities.issueId, issueId))
-        .pipe(Effect.orDie)
       const remainingResolutions = yield* readResolutionRows(issueId)
       const remainingReleases = yield* db
         .select()
@@ -465,7 +477,6 @@ withTestPostgresLayer("IssueStore 状态机、活动记录与删除级联不变�
 
       assert.strictEqual(remainingEvents.length, 0)
       assert.strictEqual(remainingHashes.length, 0)
-      assert.strictEqual(remainingActivities.length, 0)
       assert.strictEqual(remainingResolutions.length, 0)
       assert.strictEqual(remainingReleases.length, 0)
 
@@ -493,6 +504,7 @@ withTestPostgresLayer("IssueStore 5 秒回归宽限与迟到事件不变量", is
   test.effect("迟到事件与 5 秒宽限边界内不重开，超过 5 秒自动回归并记无操作者活动与事实", () =>
     Effect.gen(function* () {
       const store = yield* IssueStore
+      const log = yield* ActionLog
       const pid = projectId("301")
       const pgNow = yield* readPgEpochSeconds()
 
@@ -508,8 +520,10 @@ withTestPostgresLayer("IssueStore 5 秒回归宽限与迟到事件不变量", is
       )
 
       yield* inTx(store.setStatus(pid, issueId, "resolved", "user-1", Option.none()))
-      const resolvedPage = yield* store.listStatusActivity(pid, issueId, 5, Option.none())
-      const resolvedAt = resolvedPage.items[0]?.timestamp
+      const resolvedPage = yield* log.listForIssue(pid, issueId, 10, Option.none())
+      const resolvedAt = resolvedPage.items.find(
+        (item) => item.action.type === "status_changed" && item.action.status === "resolved",
+      )?.position.occurredAt
       if (resolvedAt === undefined) {
         assert.fail("未记录解决活动时间")
       }
@@ -568,9 +582,8 @@ withTestPostgresLayer("IssueStore 5 秒回归宽限与迟到事件不变量", is
       assert.strictEqual(regressed.status, "unresolved")
       assert.strictEqual(regressed.count, 5)
 
-      const activities = yield* store.listStatusActivity(pid, issueId, 10, Option.none())
-      assert.strictEqual(activities.items[0]?.previousStatus, "resolved")
-      assert.strictEqual(activities.items[0]?.status, "unresolved")
+      const activities = yield* log.listForIssue(pid, issueId, 10, Option.none())
+      assert.strictEqual(activities.items[0]?.action.type, "issue_regressed")
       assert.isTrue(Option.isNone(activities.items[0]?.actorId ?? Option.some("unexpected")))
 
       const actions = yield* readAllActionsForIssue(issueId)
@@ -621,6 +634,7 @@ withTestPostgresLayer("IssueStore 在下一个 Release 中解决重开闸门不�
     () =>
       Effect.gen(function* () {
         const store = yield* IssueStore
+        const log = yield* ActionLog
         const pid = projectId("401")
         const pgNow = yield* readPgEpochSeconds()
 
@@ -646,8 +660,10 @@ withTestPostgresLayer("IssueStore 在下一个 Release 中解决重开闸门不�
             Option.some({ type: "in_next_release", anchorAt }),
           ),
         )
-        const resolvedPage = yield* store.listStatusActivity(pid, issueId, 5, Option.none())
-        const resolvedAt = resolvedPage.items[0]?.timestamp
+        const resolvedPage = yield* log.listForIssue(pid, issueId, 10, Option.none())
+        const resolvedAt = resolvedPage.items.find(
+          (item) => item.action.type === "status_changed" && item.action.status === "resolved",
+        )?.position.occurredAt
         if (resolvedAt === undefined) {
           assert.fail("未记录解决活动时间")
         }
@@ -704,13 +720,15 @@ withTestPostgresLayer("IssueStore 在下一个 Release 中解决重开闸门不�
             Option.some({ type: "in_next_release", anchorAt }),
           ),
         )
-        const secondResolved = yield* store.listStatusActivity(
+        const secondResolved = yield* log.listForIssue(
           pid,
           gateOnlyIssue.issueId,
-          5,
+          10,
           Option.none(),
         )
-        const secondResolvedAt = secondResolved.items[0]?.timestamp
+        const secondResolvedAt = secondResolved.items.find(
+          (item) => item.action.type === "status_changed" && item.action.status === "resolved",
+        )?.position.occurredAt
         if (secondResolvedAt === undefined) {
           assert.fail("未记录第二个 Issue 的解决活动时间")
         }
@@ -757,6 +775,7 @@ withTestPostgresLayer("IssueStore 在下一个 Release 中解决重开闸门不�
   test.effect("手动转为非 resolved 或普通解决覆盖时删除 group_resolutions 行", () =>
     Effect.gen(function* () {
       const store = yield* IssueStore
+      const log = yield* ActionLog
       const pid = projectId("402")
 
       const { issueId } = yield* inTx(
@@ -808,8 +827,11 @@ withTestPostgresLayer("IssueStore 在下一个 Release 中解决重开闸门不�
       assert.strictEqual(updatedRows.length, 1)
       assert.strictEqual(updatedRows[0]?.anchorAt.getTime(), 1_700_004_300 * 1000)
       assert.strictEqual(updatedRows[0]?.actorId, "user-2")
-      const activities = yield* store.listStatusActivity(pid, issueId, 10, Option.none())
-      assert.strictEqual(activities.items.length, 1)
+      const activities = yield* log.listForIssue(pid, issueId, 10, Option.none())
+      assert.strictEqual(
+        activities.items.filter((item) => item.action.type === "status_changed").length,
+        1,
+      )
 
       yield* inTx(store.setStatus(pid, issueId, "ignored", "user-1", Option.none()))
       assert.strictEqual((yield* readResolutionRows(issueId)).length, 0)

@@ -13,7 +13,6 @@ import {
   listIssueTags,
   listMergedIssues,
   listSavedViews,
-  listStatusActivity,
   listTagKeys,
   listTagValues,
   mergeIssues,
@@ -43,7 +42,6 @@ export const issueStoreLayer = (events: EventTable) =>
       createView: createSavedView,
       updateView: updateSavedView,
       deleteView: deleteSavedView,
-      listStatusActivity,
       get: (projectId, issueId, options) => getIssue(events, projectId, issueId, options),
       setStatus: (projectId, issueId, status, actorId, resolution, ignore) =>
         setIssueStatus(events, projectId, issueId, status, actorId, resolution, ignore),

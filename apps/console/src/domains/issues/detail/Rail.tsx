@@ -1,18 +1,23 @@
 import { IconExpand } from "@sentry/icons/expand"
 import { IconInfo } from "@sentry/icons/info"
-import { useQuery } from "@tanstack/react-query"
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
-import type { IssueRelease } from "@watchpost/contract"
-import { type Option } from "effect"
+import type { IssueRelease, RecordedAction } from "@watchpost/contract"
+import { Option } from "effect"
 import { Fragment, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
-import { useMergedIssues, useUnmergeIssue } from "#/domains/issues/queries.ts"
+import {
+  issueActivitiesQueryOptions,
+  useMergedIssues,
+  useUnmergeIssue,
+} from "#/domains/issues/queries.ts"
+import type { OrganizationMember } from "#/domains/organizations/queries.ts"
 import { CommitHeading } from "#/domains/releases/CommitHeading.tsx"
 import { commitAuthor, relativeTime } from "#/domains/releases/format.ts"
 import { useIssueReleases, useReleaseCommits } from "#/domains/releases/queries.ts"
 import type { Issue } from "#/shared/api/client.ts"
-import { QueryBoundary } from "#/shared/query/QueryState.tsx"
+import { LoadMoreButton, QueryBoundary } from "#/shared/query/QueryState.tsx"
 import {
   Accordion,
   AccordionContent,
@@ -23,7 +28,6 @@ import {
   ItemActions,
   ItemTitle,
   Separator,
-  Textarea,
   toast,
 } from "@/index.ts"
 
@@ -64,14 +68,18 @@ export function IssueDetailRail({
   issue,
   projectId,
   userId,
+  members,
   canWrite,
 }: {
   readonly issue: Issue
   readonly projectId: string
   readonly userId: Option.Option<string>
+  readonly members: readonly OrganizationMember[]
   readonly canWrite: boolean
 }) {
   const { t, i18n } = useTranslation("issues")
+  const { t: tc } = useTranslation("common")
+  const activities = useInfiniteQuery(issueActivitiesQueryOptions(userId, projectId, issue.id))
   const mergedQuery = useQuery(useMergedIssues(userId, projectId, issue.id))
   const unmerge = useUnmergeIssue(userId, projectId, issue.id)
   const releaseList = useIssueReleases(projectId, issue.id).data?.releases ?? []
@@ -81,6 +89,64 @@ export function IssueDetailRail({
     undefined,
   )
   const commits = useReleaseCommits(projectId, firstRelease?.version)
+  const memberName = (id: string) => members.find((member) => member.id === id)?.name ?? id
+  const statusLabel = (status: "unresolved" | "resolved" | "ignored") =>
+    status === "unresolved"
+      ? t("detail.activity.unresolved")
+      : status === "resolved"
+        ? tc("status.resolved")
+        : tc("status.ignored")
+  const priorityLabel = (priority: "high" | "medium" | "low") =>
+    priority === "high"
+      ? t("feed.high")
+      : priority === "medium"
+        ? t("feed.mediumShort")
+        : t("feed.low")
+  const assigneeLabel = (assignee: Option.Option<string>) =>
+    Option.match(assignee, {
+      onNone: () => t("feed.unassigned"),
+      onSome: memberName,
+    })
+  const describe = (record: RecordedAction): string | null => {
+    const actor = Option.match(record.actorId, {
+      onNone: () => t("detail.activity.system"),
+      onSome: memberName,
+    })
+    const action = record.action
+    switch (action.type) {
+      case "event_counted":
+        return null
+      case "issue_created":
+        return t("detail.activity.issueCreated", { actor })
+      case "issue_regressed":
+        return t("detail.activity.issueRegressed", { actor })
+      case "status_changed":
+        return t("detail.activity.statusChanged", {
+          actor,
+          from: statusLabel(action.previousStatus),
+          to: statusLabel(action.status),
+        })
+      case "priority_changed":
+        return t("detail.activity.priorityChanged", {
+          actor,
+          from: priorityLabel(action.previousPriority),
+          to: priorityLabel(action.priority),
+        })
+      case "assignee_changed":
+        return t("detail.activity.assigneeChanged", {
+          actor,
+          from: assigneeLabel(action.previousAssigneeId),
+          to: assigneeLabel(action.assigneeId),
+        })
+      case "issue_deleted":
+        return t("detail.activity.issueDeleted", { actor })
+      case "issues_merged":
+        return t("detail.activity.issuesMerged", { actor, count: action.childIssueIds.length })
+      case "issues_unmerged":
+        return t("detail.activity.issuesUnmerged", { actor })
+    }
+    return null
+  }
   const seen = [
     [
       "lastSeen",
@@ -178,36 +244,51 @@ export function IssueDetailRail({
       </Section>
 
       <Section id="activity" title={t("detail.rail.activity")}>
-        <div className="flex flex-col items-stretch gap-3">
-          <Textarea
-            aria-label={t("detail.rail.addComment")}
-            placeholder={t("detail.rail.addComment")}
-            rows={2}
-          />
-          <div className="console-issue-detail-activity-row grid items-start gap-2">
-            <span
-              className="mx-2 my-1.75 size-2 rounded-full bg-border-strong"
-              aria-hidden="true"
-            />
-            <div className="flex flex-col gap-0.5">
-              <p className="flex items-center gap-1 text-muted-foreground">
-                <strong className="font-medium text-foreground">
-                  {t("detail.rail.firstSeen")}
-                </strong>{" "}
-                <span>{t("detail.rail.withPriority")}</span>
-                <span className="rounded-xs bg-neutral-muted pr-1 pl-1.5 text-xs leading-5">
-                  {t("detail.rail.priorityHigh")}
-                </span>
-              </p>
-              <p className="text-muted-foreground">{t("detail.rail.timeAgo")}</p>
-            </div>
-          </div>
-          <div>
-            <Button size="xs" variant="outline">
-              {t("detail.rail.expand")}
-            </Button>
-          </div>
-        </div>
+        <QueryBoundary
+          query={activities}
+          isEmpty={(data) => data.pages.every((page) => page.activities.length === 0)}
+          emptyTitle={t("detail.activity.empty")}
+          emptyDescription=""
+        >
+          {(data) => {
+            const entries = data.pages.flatMap((page) => page.activities)
+            return (
+              <div className="flex flex-col gap-3">
+                <ul className="flex flex-col gap-3">
+                  {entries.map((record) => {
+                    const text = describe(record)
+                    if (text === null) return null
+                    return (
+                      <li
+                        key={record.position.id}
+                        className="console-issue-detail-activity-row grid items-start gap-2"
+                      >
+                        <span
+                          className="mx-2 my-1.75 size-2 rounded-full bg-border-strong"
+                          aria-hidden="true"
+                        />
+                        <div className="flex flex-col gap-0.5">
+                          <p className="text-muted-foreground">{text}</p>
+                          <p className="text-muted-foreground">
+                            {relativeTime(record.position.occurredAt, i18n.language)}
+                          </p>
+                        </div>
+                      </li>
+                    )
+                  })}
+                </ul>
+                <LoadMoreButton
+                  hasNextPage={activities.hasNextPage}
+                  isFetchingNextPage={activities.isFetchingNextPage}
+                  onLoadMore={() => {
+                    void activities.fetchNextPage()
+                  }}
+                  label={t("detail.rail.expand")}
+                />
+              </div>
+            )
+          }}
+        </QueryBoundary>
       </Section>
 
       <Fragment>

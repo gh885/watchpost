@@ -1,5 +1,5 @@
 import { assert } from "@effect/vitest"
-import { IssueSchema, StatusActivitySchema } from "@watchpost/issues"
+import { IssueSchema, RecordedActionSchema } from "@watchpost/issues"
 import { IssueReleaseSchema, ReleaseSummarySchema } from "@watchpost/releases"
 import { listSchema, nowSeconds, waitUntil } from "@watchpost/testing/effect"
 import { Effect, Option } from "effect"
@@ -7,7 +7,7 @@ import { Effect, Option } from "effect"
 import { buildEventEnvelope, errorPayload } from "../shared/envelope.ts"
 import { EndToEndEnv, withEndToEnd } from "./harness.ts"
 
-const ActivityListSchema = listSchema("activities", StatusActivitySchema)
+const ActivityListSchema = listSchema("activities", RecordedActionSchema)
 const ReleaseListSchema = listSchema("releases", ReleaseSummarySchema)
 const IssueReleaseListSchema = listSchema("releases", IssueReleaseSchema)
 
@@ -85,10 +85,7 @@ withEndToEnd("跨应用闭环：Issue 处置与「在下一个 Release 中解决
 
         const activity = yield* client.getJson(ActivityListSchema, `/issues/${initial.id}/activity`)
         const autoRegression = activity.activities.find(
-          (entry) =>
-            entry.previousStatus === "resolved" &&
-            entry.status === "unresolved" &&
-            Option.isNone(entry.actorId),
+          (entry) => entry.action.type === "issue_regressed" && Option.isNone(entry.actorId),
         )
         assert.isDefined(autoRegression, "活动流应记录 actorId 为空的自动回归条目")
 

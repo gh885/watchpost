@@ -25,7 +25,6 @@ export {
   MergedIssueSchema,
   SavedIssueViewInputSchema,
   SavedIssueViewSchema,
-  StatusActivitySchema,
   type Issue,
   type IssueId,
   type IssueIgnoreState,
@@ -44,7 +43,6 @@ export {
   type MergedIssue,
   type SavedIssueView,
   type SavedIssueViewInput,
-  type StatusActivity,
 } from "./issue/model.ts"
 export {
   ACTION_SOURCE_VALUES,

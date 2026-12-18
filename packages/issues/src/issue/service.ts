@@ -23,7 +23,6 @@ import type {
   MergedIssue,
   SavedIssueView,
   SavedIssueViewInput,
-  StatusActivity,
 } from "./model.ts"
 
 export type IssueError = CorruptError | InvalidError | NotFoundError | UnavailableError
@@ -153,12 +152,6 @@ export class IssueStore extends Context.Service<
       ownerId: string,
       viewId: string,
     ) => Effect.Effect<{ readonly deleted: boolean }, IssueError, Db>
-    readonly listStatusActivity: (
-      projectId: ProjectId,
-      issueId: IssueId,
-      limit: number,
-      cursor: Option.Option<Cursor>,
-    ) => Effect.Effect<Page<StatusActivity>, IssueError, Db>
     readonly get: (
       projectId: ProjectId,
       issueId: IssueId,

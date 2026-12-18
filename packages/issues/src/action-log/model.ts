@@ -4,7 +4,7 @@ import { Schema } from "effect"
 
 import { IssueIdSchema, IssuePrioritySchema, IssueStatusSchema } from "../issue/model.ts"
 
-export const ACTION_SOURCE_VALUES = ["ingest", "api", "system"] as const
+export const ACTION_SOURCE_VALUES = ["ingest", "api", "system", "backfill"] as const
 export const ActionSourceSchema = Schema.Literals(ACTION_SOURCE_VALUES)
 export type ActionSource = typeof ActionSourceSchema.Type
 
