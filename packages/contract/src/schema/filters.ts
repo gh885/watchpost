@@ -12,6 +12,10 @@ export const eventFilterFields = {
   ...timeRangeFields,
 }
 
+export const eventSearchFields = {
+  query: Schema.optionalKey(Schema.String),
+}
+
 export const validEventRange = Schema.makeFilter(
   (query: { readonly start?: number; readonly end?: number }) =>
     query.start === undefined || query.end === undefined || query.start <= query.end,

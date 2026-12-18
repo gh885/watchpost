@@ -9,11 +9,17 @@ import {
   type IssueStatus,
 } from "../issue/model.ts"
 import {
+  buildSearchExpression,
+  effectiveSearchOperator,
+  groupNodeOf,
   parseIssueSearchSyntax,
+  rawExpressionTag,
   splitIssueSearchFreeText,
   type IssueSearchDiagnostic,
   type IssueSearchKeyKind,
   type IssueSearchSyntaxToken,
+  type SearchExpressionItem,
+  type SearchExpressionNode,
 } from "./syntax.ts"
 import {
   comparisonDateRange,
@@ -85,13 +91,7 @@ export type IssueSearchCondition =
       readonly seconds: number
     }
 
-export type IssueSearchNode =
-  | {
-      readonly kind: "group"
-      readonly operator: "and" | "or"
-      readonly children: readonly IssueSearchNode[]
-    }
-  | { readonly kind: "condition"; readonly condition: IssueSearchCondition }
+export type IssueSearchNode = SearchExpressionNode<IssueSearchCondition>
 
 export interface ParsedIssueSearch {
   readonly expression: IssueSearchNode | null
@@ -102,37 +102,6 @@ export type IssueSearchResult = {
   readonly diagnostics: readonly IssueSearchDiagnostic[]
 }
 
-const NEGATED_OPERATOR: Readonly<Record<string, IssueSearchComparisonOperator>> = {
-  "=": "!=",
-  "!=": "=",
-  ">": "<=",
-  ">=": "<",
-  "<": ">=",
-  "<=": ">",
-}
-
-const normalizeOperator = (operator: string): IssueSearchComparisonOperator => {
-  switch (operator) {
-    case ">":
-      return ">"
-    case ">=":
-      return ">="
-    case "<":
-      return "<"
-    case "<=":
-      return "<="
-    case "!=":
-      return "!="
-    default:
-      return "="
-  }
-}
-
-const effectiveOperator = (operator: string, negated: boolean): IssueSearchComparisonOperator => {
-  const normalized = normalizeOperator(operator)
-  return negated ? (NEGATED_OPERATOR[normalized] ?? normalized) : normalized
-}
-
 const unique = <T>(values: readonly T[]): readonly T[] => [...new Set(values)]
 
 const conditionNode = (condition: IssueSearchCondition): IssueSearchNode => ({
@@ -140,19 +109,8 @@ const conditionNode = (condition: IssueSearchCondition): IssueSearchNode => ({
   condition,
 })
 
-const groupNode = (
-  operator: "and" | "or",
-  children: readonly IssueSearchNode[],
-): IssueSearchNode => {
-  const flattened = children.flatMap((child) =>
-    child.kind === "group" && child.operator === operator ? child.children : [child],
-  )
-  if (flattened.length === 1) {
-    const single = flattened[0]
-    if (single !== undefined) return single
-  }
-  return { kind: "group", operator, children: flattened }
-}
+const groupNode = (operator: "and" | "or", children: readonly IssueSearchNode[]): IssueSearchNode =>
+  groupNodeOf(operator, children)
 
 const isOneOf = <T extends string>(values: readonly T[], value: string): value is T =>
   (values as readonly string[]).includes(value)
@@ -247,7 +205,7 @@ const numericCondition = (
   return {
     kind: "numeric",
     field,
-    operator: effectiveOperator(token.operator, token.negated),
+    operator: effectiveSearchOperator(token.operator, token.negated),
     value: parsed,
   }
 }
@@ -296,19 +254,16 @@ const applyFilterCondition = (
         values: unique(token.values),
         negated,
       }
+    case "timestamp":
+    case "event":
+      return null
   }
   return null
 }
 
-type StackOperator = "and" | "or" | "("
-
-interface ExpressionItem {
-  readonly kind: "term" | "operator" | "lparen" | "rparen" | "and" | "or"
-  readonly node?: IssueSearchNode
-  readonly operator?: "and" | "or"
-}
-
-const tokenItems = (token: IssueSearchSyntaxToken): readonly ExpressionItem[] => {
+const tokenItems = (
+  token: IssueSearchSyntaxToken,
+): readonly SearchExpressionItem<IssueSearchNode>[] => {
   if (token.invalid !== null) return []
   if (token.kind === "filter") {
     const condition = applyFilterCondition(token)
@@ -324,90 +279,14 @@ const tokenItems = (token: IssueSearchSyntaxToken): readonly ExpressionItem[] =>
     const nodes = words.map((word) => conditionNode({ kind: "text" as const, value: word }))
     return [{ kind: "term", node: groupNode("and", nodes) }]
   }
-  if (token.value === "(") return [{ kind: "lparen" }]
-  if (token.value === ")") return [{ kind: "rparen" }]
-  if (token.value === "AND") return [{ kind: "and" }]
-  if (token.value === "OR") return [{ kind: "or" }]
-  return []
-}
-
-const precedence = (operator: "and" | "or"): number => (operator === "and" ? 2 : 1)
-
-const applyPendingOperator = (output: IssueSearchNode[], operators: StackOperator[]) => {
-  const operator = operators.pop()
-  if (operator === undefined || operator === "(") return
-  const right = output.pop()
-  const left = output.pop()
-  if (left === undefined || right === undefined) return
-  output.push(groupNode(operator, [left, right]))
-}
-
-const reduceOperator = (
-  output: IssueSearchNode[],
-  operators: StackOperator[],
-  operator: "and" | "or",
-) => {
-  while (operators.length > 0) {
-    const top = operators.at(-1)
-    if (top === undefined || top === "(" || precedence(top) < precedence(operator)) break
-    applyPendingOperator(output, operators)
-  }
-  operators.push(operator)
-}
-
-interface ExpressionState {
-  readonly output: IssueSearchNode[]
-  readonly operators: StackOperator[]
-  expectOperand: boolean
-}
-
-const handleTerm = (state: ExpressionState, item: ExpressionItem) => {
-  if (item.node === undefined) return
-  if (!state.expectOperand) reduceOperator(state.output, state.operators, "and")
-  state.output.push(item.node)
-  state.expectOperand = false
-}
-
-const handleOperator = (state: ExpressionState, operator: "and" | "or") => {
-  if (state.expectOperand) return
-  reduceOperator(state.output, state.operators, operator)
-  state.expectOperand = true
-}
-
-const handleLeftParen = (state: ExpressionState) => {
-  if (!state.expectOperand) reduceOperator(state.output, state.operators, "and")
-  state.operators.push("(")
-  state.expectOperand = true
-}
-
-const handleRightParen = (state: ExpressionState) => {
-  while (state.operators.length > 0) {
-    const top = state.operators.at(-1)
-    if (top === "(") break
-    applyPendingOperator(state.output, state.operators)
-  }
-  if (state.operators.at(-1) === "(") state.operators.pop()
-  state.expectOperand = false
-}
-
-const buildExpression = (items: readonly ExpressionItem[]): IssueSearchNode | null => {
-  const state: ExpressionState = { output: [], operators: [], expectOperand: true }
-  for (const item of items) {
-    if (item.kind === "term") handleTerm(state, item)
-    else if (item.kind === "and" || item.kind === "or") handleOperator(state, item.kind)
-    else if (item.kind === "lparen") handleLeftParen(state)
-    else if (item.kind === "rparen") handleRightParen(state)
-  }
-  while (state.operators.length > 0) applyPendingOperator(state.output, state.operators)
-  const [first, ...rest] = state.output
-  if (first === undefined) return null
-  return rest.length === 0 ? first : groupNode("and", [first, ...rest])
+  const tag = rawExpressionTag(token)
+  return tag === null ? [] : [{ kind: tag }]
 }
 
 export function parseIssueSearch(search: Option.Option<string>): IssueSearchResult {
   const query = Option.getOrElse(search, () => "")
   const syntax = parseIssueSearchSyntax(query)
-  const expression = buildExpression(syntax.tokens.flatMap(tokenItems))
+  const expression = buildSearchExpression(syntax.tokens.flatMap(tokenItems), groupNode)
   return { parsed: { expression }, diagnostics: syntax.diagnostics }
 }
 

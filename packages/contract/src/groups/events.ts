@@ -5,12 +5,13 @@ import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 
 import { Authorization } from "../authorization.ts"
-import { eventFilterFields, validEventRange } from "../schema/filters.ts"
+import { eventFilterFields, eventSearchFields, validEventRange } from "../schema/filters.ts"
 import { pageQueryFields, paginated } from "../schema/pagination.ts"
 import { EventParamsSchema, ProjectParamsSchema } from "../schema/params.ts"
 
 const listEventsQuery = Schema.Struct({
   ...eventFilterFields,
+  ...eventSearchFields,
   ...pageQueryFields,
   issueId: Schema.optionalKey(IssueIdSchema),
 }).check(validEventRange)

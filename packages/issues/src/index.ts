@@ -84,3 +84,15 @@ export {
   type IssueSearchSyntaxToken,
   type IssueSearchTokenInvalid,
 } from "./search/syntax.ts"
+export {
+  EVENT_SEARCH_FIELD_KEYS,
+  EVENT_SEARCH_KNOWN_KEYS,
+  eventSearchFieldForKey,
+  parseEventSearch,
+  parseEventSearchSyntax,
+  type EventSearchCondition,
+  type EventSearchField,
+  type EventSearchNode,
+  type EventSearchResult,
+  type ParsedEventSearch,
+} from "./search/events.ts"

@@ -16,6 +16,7 @@ export const eventsHandlers = HttpApiBuilder.group(api, "events", (handlers) =>
         const projectId = yield* requireProject("event:read")
         const page = yield* store.list(projectId, {
           ...eventFilters(query),
+          query: Option.fromUndefinedOr(query.query),
           limit: query.limit ?? pageSize,
           cursor: Option.fromUndefinedOr(query.cursor),
           issueId: Option.fromUndefinedOr(query.issueId),

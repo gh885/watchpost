@@ -1,9 +1,12 @@
 import {
   parseIssueSearchSyntax,
   splitIssueSearchFreeText,
+  type IssueSearchSyntaxResult,
   type IssueSearchSyntaxToken,
   type IssueSearchTokenInvalid,
 } from "@watchpost/issues"
+
+export type SearchSyntaxParser = (query: string) => IssueSearchSyntaxResult
 
 export type SearchToken =
   | {
@@ -125,8 +128,11 @@ const mapSyntaxToken = (token: IssueSearchSyntaxToken): readonly SearchToken[] =
   }))
 }
 
-export function parseSearchQuery(query: string): SearchToken[] {
-  const syntax = parseIssueSearchSyntax(query)
+export function parseSearchQuery(
+  query: string,
+  parseSyntax: SearchSyntaxParser = parseIssueSearchSyntax,
+): SearchToken[] {
+  const syntax = parseSyntax(query)
   if (syntax.syntaxError !== null) {
     const value = query.trim()
     return value === ""

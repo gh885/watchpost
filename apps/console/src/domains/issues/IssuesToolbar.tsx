@@ -5,12 +5,11 @@ import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import type { OrganizationMember } from "#/domains/organizations/queries.ts"
-import { callApi, type ProjectListItem } from "#/shared/api/client.ts"
-import { decodeProjectId } from "#/shared/api/ids.ts"
-import type {
-  SearchFilterKeyOption,
-  SearchFilterKeySection,
-  SearchFilterValueOption,
+import type { ProjectListItem } from "#/shared/api/client.ts"
+import {
+  parseSearchQuery,
+  type SearchFilterKeyOption,
+  type SearchFilterKeySection,
 } from "@/components/search/query.ts"
 import { Button, ButtonGroup, SearchBar, toast } from "@/index.ts"
 
@@ -19,7 +18,13 @@ import { IssueSort } from "./IssueSort.tsx"
 import { useIssueTagKeys, useIssueTagValues } from "./queries.ts"
 import { loadRecentSearches, recordRecentSearch } from "./recent-searches.ts"
 import { SaveIssueViewDialog } from "./SaveIssueViewDialog.tsx"
-import { issueSearchErrorMessage } from "./search-errors.ts"
+import { issueSearchLabels } from "./search-labels.ts"
+import {
+  customTagKeyOptions,
+  hasFilterValuesLoader,
+  tagValuesLoader,
+  type TagCount,
+} from "./search-suggestions.ts"
 import type { IssuesSearch, IssuesSearchPatch } from "./search.ts"
 import { IssueEnvironmentFilter, IssueProjectFilter } from "./SearchableFilterMenu.tsx"
 
@@ -63,56 +68,6 @@ const KNOWN_SEARCH_KEYS = new Set([
   "lastseen",
   "date",
 ])
-
-type TagCount = {
-  readonly value: string
-  readonly count: number
-}
-
-const fetchTagValues = async (
-  projectId: string | undefined,
-  key: string,
-  searchTerm: string,
-  signal?: AbortSignal,
-): Promise<readonly SearchFilterValueOption[]> => {
-  if (projectId === undefined || projectId === "") return []
-  try {
-    return (
-      await callApi(
-        (api) =>
-          api.issues.getIssueTagValues({
-            params: { projectId: decodeProjectId(projectId) },
-            query: { key, ...(searchTerm !== "" ? { search: searchTerm } : {}), limit: 20 },
-          }),
-        signal,
-      )
-    ).values
-  } catch {
-    return []
-  }
-}
-
-const fetchTagKeys = async (
-  projectId: string | undefined,
-  searchTerm: string,
-  signal?: AbortSignal,
-): Promise<readonly TagCount[]> => {
-  if (projectId === undefined || projectId === "") return []
-  try {
-    return (
-      await callApi(
-        (api) =>
-          api.issues.getIssueTagKeys({
-            params: { projectId: decodeProjectId(projectId) },
-            query: { ...(searchTerm !== "" ? { search: searchTerm } : {}), limit: 20 },
-          }),
-        signal,
-      )
-    ).keys
-  } catch {
-    return []
-  }
-}
 
 const issueKeyOptions = (
   t: TFunction<"issues">,
@@ -223,49 +178,33 @@ const eventTagKeyOptions = ({
   readonly t: TFunction<"issues">
   readonly projectId: string | undefined
   readonly customKeys: readonly TagCount[]
-}): readonly SearchFilterKeyOption[] => {
-  const getValues =
-    (key: string) =>
-    (searchTerm: string, signal?: AbortSignal): Promise<readonly SearchFilterValueOption[]> =>
-      fetchTagValues(projectId, key, searchTerm, signal)
-  const hasValues = async (
-    searchTerm: string,
-    signal?: AbortSignal,
-  ): Promise<readonly SearchFilterValueOption[]> => {
-    const wanted = searchTerm.toLowerCase()
-    const builtin = BUILTIN_EVENT_TAG_KEYS.filter((key) => key.includes(wanted)).map((key) => ({
-      value: key,
-    }))
-    const custom = (await fetchTagKeys(projectId, searchTerm, signal))
-      .filter((item) => !KNOWN_SEARCH_KEYS.has(item.value.toLowerCase()))
-      .map((item) => ({ value: item.value, count: item.count }))
-    return [...builtin, ...custom]
-  }
-  return [
-    {
-      key: "environment",
-      description: t("search.keyEnvironment"),
-      getValues: getValues("environment"),
-    },
-    {
-      key: "release",
-      description: t("search.keyRelease"),
-      getValues: getValues("release"),
-    },
-    {
-      key: "has",
-      description: t("search.keyHas"),
-      getValues: hasValues,
-    },
-    ...customKeys
-      .filter((item) => !KNOWN_SEARCH_KEYS.has(item.value.toLowerCase()))
-      .map((item) => ({
-        key: item.value,
-        description: t("search.keyTag", { key: item.value }),
-        getValues: getValues(item.value),
-      })),
-  ]
-}
+}): readonly SearchFilterKeyOption[] => [
+  {
+    key: "environment",
+    description: t("search.keyEnvironment"),
+    getValues: tagValuesLoader(projectId, "environment"),
+  },
+  {
+    key: "release",
+    description: t("search.keyRelease"),
+    getValues: tagValuesLoader(projectId, "release"),
+  },
+  {
+    key: "has",
+    description: t("search.keyHas"),
+    getValues: hasFilterValuesLoader({
+      projectId,
+      builtinKeys: BUILTIN_EVENT_TAG_KEYS,
+      isKnownKey: (key) => KNOWN_SEARCH_KEYS.has(key),
+    }),
+  },
+  ...customTagKeyOptions({
+    t,
+    projectId,
+    customKeys,
+    isKnownKey: (key) => KNOWN_SEARCH_KEYS.has(key),
+  }),
+]
 
 const issueSearchSections = ({
   t,
@@ -352,6 +291,7 @@ export function IssuesToolbar({
         ariaLabel={t("search.placeholder")}
         placeholder={search.query === "" ? t("search.placeholder") : undefined}
         value={search.query ?? "is:unresolved"}
+        parseQuery={parseSearchQuery}
         onChange={(query) => {
           onChange({ query }, true)
         }}
@@ -367,36 +307,7 @@ export function IssuesToolbar({
         onFeedback={() => {
           toast.add({ title: t("feed.feedbackUnavailable") })
         }}
-        labels={{
-          recentTab: t("search.recentTab"),
-          allTab: t("search.allTab"),
-          noFilterSelected: t("search.noFilterSelected"),
-          filterDetailsHint: t("search.filterDetailsHint"),
-          description: t("search.detailsDescription"),
-          askAI: t("search.askAI"),
-          feedback: t("feed.feedback"),
-          clearAll: t("feed.clear"),
-          loading: t("search.loading"),
-          equals: t("search.equals"),
-          doesNotEqual: t("search.doesNotEqual"),
-          editKey: (token) =>
-            t("search.editKey", { key: token.type === "filter" ? token.key : token.value }),
-          editValue: (token) =>
-            t("search.editValue", { key: token.type === "filter" ? token.key : token.value }),
-          removeToken: (token) =>
-            token.type === "filter"
-              ? t("search.removeFilter", { key: token.key, value: token.value })
-              : t("search.removeText", { value: token.value }),
-          tokenError: (token) =>
-            token.invalid === undefined
-              ? ""
-              : issueSearchErrorMessage(
-                  token.invalid,
-                  token.type === "filter" ? token.key : undefined,
-                  token.type === "filter" ? token.value : undefined,
-                  t,
-                ),
-        }}
+        labels={issueSearchLabels(t)}
       />
       <div className="console-feed-sort-save flex items-start gap-2 justify-self-end">
         <IssueSort

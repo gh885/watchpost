@@ -47,6 +47,7 @@ export type IssuesSearchPatch = { readonly [K in keyof IssuesSearch]?: IssuesSea
 export type IssueDetailSearch = {
   readonly projectId?: string
   readonly environment?: string
+  readonly query?: string
   readonly range?: IssueRange
   readonly start?: number
   readonly end?: number
@@ -117,6 +118,7 @@ export const parseIssuesSearch = (search: Record<string, unknown>): IssuesSearch
 }
 
 export const parseIssueDetailSearch = (search: Record<string, unknown>): IssueDetailSearch => {
+  const query = nonEmpty(search.query)
   const eventId = parseEventId(search.eventId)
   const panel = search.panel === "events" ? ("events" as const) : undefined
   const drawer = search.drawer === "distributions" ? ("distributions" as const) : undefined
@@ -124,6 +126,7 @@ export const parseIssueDetailSearch = (search: Record<string, unknown>): IssueDe
   const tagSort = parseTagSort(search.tagSort)
   return {
     ...parseBaseSearch(search),
+    ...(query !== undefined ? { query } : {}),
     ...(eventId !== undefined ? { eventId } : {}),
     ...(panel !== undefined ? { panel } : {}),
     ...(drawer !== undefined ? { drawer } : {}),

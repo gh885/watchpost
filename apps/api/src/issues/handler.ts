@@ -227,6 +227,7 @@ export const issuesHandlers = HttpApiBuilder.group(api, "issues", (handlers) =>
         yield* Effect.annotateCurrentSpan({ issueId, eventId: query.eventId })
         return yield* events.selectIssueEvent(projectId, issueId, {
           ...eventFilters(query),
+          query: opt(query.query),
           eventId: opt(query.eventId),
         })
       }),

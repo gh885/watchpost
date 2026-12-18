@@ -88,6 +88,7 @@ const makeListOptions = (overrides: Partial<ListOptions> = {}): ListOptions => (
   release: overrides.release ?? Option.none(),
   start: overrides.start ?? Option.none(),
   end: overrides.end ?? Option.none(),
+  query: overrides.query ?? Option.none(),
   issueId: overrides.issueId ?? Option.none(),
   limit: overrides.limit ?? 25,
   cursor: overrides.cursor ?? Option.none(),
@@ -99,6 +100,7 @@ const makeSelectOptions = (overrides: Partial<IssueEventOptions> = {}): IssueEve
   release: overrides.release ?? Option.none(),
   start: overrides.start ?? Option.none(),
   end: overrides.end ?? Option.none(),
+  query: overrides.query ?? Option.none(),
 })
 
 withTestPostgresLayer(

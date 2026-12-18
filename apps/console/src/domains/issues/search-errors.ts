@@ -29,6 +29,10 @@ export function issueSearchErrorMessage(
       return t("search.errors.invalidNumber", { key: key ?? "", value: value ?? "" })
     case ISSUE_SEARCH_INVALID_TYPES.invalidDate:
       return t("search.errors.invalidDate", { key: key ?? "", value: value ?? "" })
+    case ISSUE_SEARCH_INVALID_TYPES.invalidEventType:
+      return t("search.errors.invalidEventType", { value: value ?? "", values })
+    case ISSUE_SEARCH_INVALID_TYPES.freeText:
+      return t("search.errors.freeText")
     case ISSUE_SEARCH_INVALID_TYPES.invalidPriorityValue:
       return t("search.errors.invalidPriority", { value: value ?? "", values })
     case ISSUE_SEARCH_INVALID_TYPES.invalidLevelValue:

@@ -1,6 +1,7 @@
 import { eventColumns } from "@watchpost/events"
 import type { EventId } from "@watchpost/events/interfaces"
-import { NotFoundError } from "@watchpost/failure"
+import { InvalidError, NotFoundError } from "@watchpost/failure"
+import { parseEventSearch } from "@watchpost/issues"
 import {
   Db,
   atDatabase,
@@ -20,20 +21,33 @@ import { Effect, Layer, Option } from "effect"
 
 import { getNode, putNode } from "../nodes/postgres.ts"
 import { eventNodes } from "../nodes/tables.ts"
-import { DuplicateEvent, EventStore, type IssueEventOptions } from "../service.ts"
+import { DuplicateEvent, EventStore, type EventFilters } from "../service.ts"
 import { EventSummarySchema, StoredEventSchema, type StoredEvent } from "./model.ts"
+import { eventSearchCondition } from "./search-conditions.ts"
 import { encodeEventInsert, eventEdgeColumns, events } from "./tables.ts"
 
 const decodeEventEdgeFirst = decodeFirst(eventEdgeColumns)
 const decodeEventSummaries = decodeRows(EventSummarySchema)
 const decodeStoredEvent = decodeRow(StoredEventSchema)
 
-const eventConditions = (filters: Omit<IssueEventOptions, "eventId">) => [
+type EventConditionFilters = Pick<EventFilters, "environment" | "release" | "start" | "end">
+
+const eventConditions = (filters: EventConditionFilters) => [
   whenSome(filters.environment, (environment) => eq(events.environment, environment)),
   whenSome(filters.release, (release) => eq(events.release, release)),
   whenSome(filters.start, (start) => gte(events.timestamp, toDate(start))),
   whenSome(filters.end, (end) => lt(events.timestamp, toDate(end))),
 ]
+
+const eventSearchFilter = Effect.fnUntraced(function* (options: EventFilters) {
+  const referenceDate = toDate(Option.getOrElse(options.end, () => Math.floor(Date.now() / 1000)))
+  const search = parseEventSearch(options.query)
+  const [diagnostic] = search.diagnostics
+  if (diagnostic !== undefined) {
+    return yield* new InvalidError({ reason: diagnostic.reason, detail: diagnostic.type })
+  }
+  return eventSearchCondition(search.parsed.expression, referenceDate)
+})
 
 const storedEventHeader = {
   issue_id: events.issueId,
@@ -104,6 +118,7 @@ export const eventStoreLayer = Layer.succeed(
       return undefined
     }),
     list: Effect.fn("EventStore.list")(function* (projectId, options) {
+      const searchFilter = yield* eventSearchFilter(options)
       const rows = yield* (yield* Db)
         .select({
           id: events.id,
@@ -131,6 +146,7 @@ export const eventStoreLayer = Layer.succeed(
             eq(events.projectId, projectId),
             whenSome(options.issueId, (issueId) => eq(events.issueId, issueId)),
             ...eventConditions(options),
+            searchFilter,
             whenSome(
               options.cursor,
               (cursor) =>
@@ -150,10 +166,12 @@ export const eventStoreLayer = Layer.succeed(
     selectIssueEvent: Effect.fn("EventStore.selectIssueEvent")(
       function* (projectId, issueId, options) {
         const db = yield* Db
+        const searchFilter = yield* eventSearchFilter(options)
         const scope = and(
           eq(events.projectId, projectId),
           eq(events.issueId, issueId),
           ...eventConditions(options),
+          searchFilter,
         )
         const edge = (order: typeof asc, boundary?: ReturnType<typeof sql>) =>
           db

@@ -46,7 +46,7 @@
 - 事实流已落地，有打日志与告警求值两个消费者；与 `issue_activities` 双写，展示面改读事实流后删掉后者，事实流的保留与清理口径未定。
 - 告警已有规则、节流、命中与 webhook 投递，控制台可增删改启停并查看命中与投递、手动重试失败投递；缺邮件渠道、用户数阈值、environment 过滤、命中记录分页与投递批量重试。
 - Release 已有实体、项目/环境关联、提交与部署关联、归档与删除保护，以及「在下一个 Release 中解决」的重开闸门，控制台有列表与详情（提交、改动文件、部署记录）与 Issue 详情可疑提交；缺按 ref 拉取提交的 SCM 集成、按 release 的 Issue 统计与孤儿提交清理，见 [Release](releases.md)。
-- Issue 有状态、优先级、负责人、单条删除、合并/取消合并、条件忽略（时长、次数/发生率、用户数阈值）与基于 Sentry 语法解析器的查询校验和错误反馈；高级搜索支持 `AND`/`OR`、括号、`!` 否定、任意事件标签与 `has:`、`times_seen`/`user_count` 数值比较、`first_seen`/`last_seen` 日期与 `release:` 条件，控制台提供字段与标签值/键建议。仍缺通配符、聚合字段、`first_release`/`regressed_in_release`/`issue.type`/`category`、更多分诊筛选项（bookmarks/subscribed/linked 等），以及评论、批量删除与 Until escalating 周预测。
+- Issue 有状态、优先级、负责人、单条删除、合并/取消合并、条件忽略（时长、次数/发生率、用户数阈值）与基于 Sentry 语法解析器的查询校验和错误反馈；高级搜索支持 `AND`/`OR`、括号、`!` 否定、任意事件标签与 `has:`、`times_seen`/`user_count` 数值比较、`first_seen`/`last_seen` 日期与 `release:` 条件，控制台提供字段与标签值/键建议。详情页的事件搜索复用同一套布尔/标签语法，按事件投影列、时间范围与标签筛选该 Issue 的事件列表、事件详情与前后导航，非法条件就地反馈并阻止请求；事件搜索不支持自由文本，也只覆盖 `events` 投影列与标签，不含正文里的 SDK、HTTP、堆栈等未索引字段。仍缺通配符、聚合字段、`first_release`/`regressed_in_release`/`issue.type`/`category`、更多分诊筛选项（bookmarks/subscribed/linked 等），以及评论、批量删除与 Until escalating 周预测。
 - 控制台覆盖组织 / 项目 / 账户三层设置，项目列表、新建项目、通用设置、Project Teams、Client Keys、个人令牌可用，其余入口是占位页；缺项目级保留期、key 详情、令牌编辑。
 - 清理覆盖正文、索引行与 inbox 去重记录，Issue 行与活动永久增长；缺已删 Issue 正文的即时回收与过期直链文案。
 - 接入覆盖用量记账、项目小时配额与 429、item 数量上限与 `client_report`；浏览器侧用 `@sentry/browser` 9.47.2 的压缩包实测过接入、debug id 匹配、上下文与 429 退避头。事件标签在写入时从原始事件 `tags` 提取到 `events.tags`，存量事件未回填。缺 store/minidump/security 端点、单 item 体积上限、附件与上下文字段。

@@ -1,4 +1,4 @@
-import { type Queryable, toDate, whenSome } from "@watchpost/postgres"
+import { combineSql, type Queryable, toDate, whenSome } from "@watchpost/postgres"
 import {
   and,
   eq,
@@ -13,7 +13,6 @@ import {
   max,
   notExists,
   notInArray,
-  or,
   sql,
   type SQL,
   type SQLWrapper,
@@ -46,19 +45,8 @@ type ConditionContext = {
   readonly flags: ReturnType<typeof buildFlags>
 }
 
-const combine = (operator: "and" | "or", children: readonly (SQL | undefined)[]): SQL => {
-  const valid = children.filter((child): child is SQL => child !== undefined)
-  if (valid.length === 0) return operator === "and" ? sql`true` : sql`false`
-  if (valid.length === 1) {
-    const single = valid[0]
-    if (single !== undefined) return single
-  }
-  const combined = operator === "and" ? and(...valid) : or(...valid)
-  return combined ?? sql`true`
-}
-
 const nullableNotIn = (column: SQLWrapper, values: readonly string[]): SQL =>
-  combine(
+  combineSql(
     "and",
     values.map((value) => sql`${column} is distinct from ${value}`),
   )
@@ -97,12 +85,12 @@ const eventColumnForTag = (events: EventTable, key: string): AnyPgColumn | undef
 const tagMatch = (events: EventTable, key: string, values: readonly string[]): SQL => {
   const column = eventColumnForTag(events, key)
   if (column !== undefined) {
-    return combine(
+    return combineSql(
       "or",
       values.map((value) => sql`${column} = ${value}`),
     )
   }
-  return combine(
+  return combineSql(
     "or",
     values.map((value) => sql`${events.tags} ->> ${key} = ${value}`),
   )
@@ -145,7 +133,7 @@ const assigneeMatch = (value: string): SQL =>
 
 const assigneeCondition = (condition: Extract<IssueSearchCondition, { kind: "assignee" }>): SQL => {
   if (condition.negated) {
-    return combine(
+    return combineSql(
       "and",
       condition.values.map((value) =>
         value === "none"
@@ -154,7 +142,7 @@ const assigneeCondition = (condition: Extract<IssueSearchCondition, { kind: "ass
       ),
     )
   }
-  return combine(
+  return combineSql(
     "or",
     condition.values.map((value) => assigneeMatch(value)),
   )
@@ -215,7 +203,7 @@ const dateCondition = (
     return condition.sign === "-" ? gte(field, at) : lte(field, at)
   }
   const { range } = condition
-  return combine("and", [
+  return combineSql("and", [
     range.from === undefined
       ? undefined
       : range.from.inclusive
@@ -319,7 +307,7 @@ const buildCondition = (context: ConditionContext, condition: IssueSearchConditi
 
 const buildNode = (context: ConditionContext, node: IssueSearchNode): SQL => {
   if (node.kind === "condition") return buildCondition(context, node.condition)
-  return combine(
+  return combineSql(
     node.operator,
     node.children.map((child) => buildNode(context, child)),
   )

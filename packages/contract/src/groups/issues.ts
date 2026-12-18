@@ -19,7 +19,7 @@ import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 
 import { Authorization } from "../authorization.ts"
-import { eventFilterFields, validEventRange } from "../schema/filters.ts"
+import { eventFilterFields, eventSearchFields, validEventRange } from "../schema/filters.ts"
 import {
   DeletedSchema,
   PAGE_LIMIT_MAX,
@@ -120,6 +120,7 @@ export const issuesGroup = HttpApiGroup.make("issues")
       params: IssueParamsSchema,
       query: Schema.Struct({
         ...eventFilterFields,
+        ...eventSearchFields,
         eventId: Schema.optionalKey(EventIdSchema),
       }).check(validEventRange),
       success: Schema.Struct({

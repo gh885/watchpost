@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query"
+import { parseEventSearch } from "@watchpost/issues"
 import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
@@ -23,11 +24,13 @@ import {
   issueEventQueryOptions,
   issueQueryOptions,
   type IssueDetailFilters,
+  type IssueEventFilters,
 } from "#/domains/issues/queries.ts"
+import { issueSearchErrorMessage } from "#/domains/issues/search-errors.ts"
 import type { IssueDetailSearch, IssueDetailSearchPatch } from "#/domains/issues/search.ts"
 import { useOrganizationMembers } from "#/domains/organizations/queries.ts"
 import { resolveRangeWindow } from "#/shared/lib/time.ts"
-import { QueryBoundary } from "#/shared/query/QueryState.tsx"
+import { QueryBoundary, QueryState } from "#/shared/query/QueryState.tsx"
 
 export function IssueDetailShell({
   issueId,
@@ -53,12 +56,24 @@ export function IssueDetailShell({
     ...(search.environment === undefined ? {} : { environment: search.environment }),
     ...resolveRangeWindow(search.range, search.start, search.end),
   }
+  const queryValidation = parseEventSearch(Option.some(search.query ?? ""))
+  const queryDiagnostic = queryValidation.diagnostics[0]
+  const eventFilters: IssueEventFilters = {
+    ...filters,
+    ...(search.query === undefined ? {} : { query: search.query }),
+  }
   const issueQuery = useQuery(issueQueryOptions(userId, projectId, issueId, filters))
   const eventQuery = useQuery(
-    issueEventQueryOptions(userId, projectId, issueId, {
-      ...filters,
-      ...(search.eventId === undefined ? {} : { eventId: search.eventId }),
-    }),
+    issueEventQueryOptions(
+      userId,
+      projectId,
+      issueId,
+      {
+        ...eventFilters,
+        ...(search.eventId === undefined ? {} : { eventId: search.eventId }),
+      },
+      queryDiagnostic === undefined,
+    ),
   )
   const members = useOrganizationMembers(Option.fromUndefinedOr(organizationId))
   const data = eventQuery.data
@@ -117,64 +132,85 @@ export function IssueDetailShell({
                   }}
                 />
               </div>
-              <IssueEventTabs
-                view={view}
-                projectId={projectId}
-                copyAs={
-                  selectedEvent && (
-                    <IssueCopyAsMenu issue={issue} slug={project.slug} event={selectedEvent} />
-                  )
-                }
-                first={first}
-                latest={latest}
-                previous={previous}
-                next={next}
-                selected={selectedEvent?.event.event_id}
-                mode={mode}
-                onSelect={(eventId) => {
-                  onSearchChange({ eventId })
-                }}
-                onViewChange={(nextView) => {
-                  onSearchChange({ panel: nextView === "events" ? "events" : undefined })
-                }}
-                onModeChange={(nextMode) => {
-                  const target =
-                    nextMode === "recommended" ? undefined : nextMode === "first" ? first : latest
-                  if (nextMode === "recommended" || target !== undefined)
-                    onSearchChange({ eventId: target })
-                }}
-              />
-              {view === "events" ? (
-                <IssueEventsTable
-                  userId={userId}
-                  projectId={projectId}
-                  issueId={issue.id}
-                  filters={filters}
-                  selected={selectedEvent?.event.event_id}
-                  onSelect={(eventId) => {
-                    onSearchChange({ eventId, panel: undefined })
-                  }}
-                />
+              {queryDiagnostic !== undefined ? (
+                <div className="mt-3">
+                  <QueryState
+                    errorTitle={t("search.errorTitle")}
+                    errorDescription={issueSearchErrorMessage(
+                      queryDiagnostic,
+                      queryDiagnostic.key,
+                      queryDiagnostic.value,
+                      t,
+                    )}
+                  />
+                </div>
               ) : (
-                <QueryBoundary
-                  query={eventQuery}
-                  isEmpty={(result) => Option.isNone(result.selected)}
-                  emptyTitle={t("detail.body.noEvent")}
-                  emptyDescription={t("detail.body.noEventDescription")}
-                >
-                  {(result) =>
-                    Option.match(result.selected, {
-                      onNone: () => null,
-                      onSome: (selected) => (
-                        <IssueEventBody
-                          event={selected}
-                          projectId={projectId}
-                          onShowTag={openDrawer}
-                        />
-                      ),
-                    })
-                  }
-                </QueryBoundary>
+                <>
+                  <IssueEventTabs
+                    view={view}
+                    projectId={projectId}
+                    copyAs={
+                      selectedEvent && (
+                        <IssueCopyAsMenu issue={issue} slug={project.slug} event={selectedEvent} />
+                      )
+                    }
+                    first={first}
+                    latest={latest}
+                    previous={previous}
+                    next={next}
+                    selected={selectedEvent?.event.event_id}
+                    mode={mode}
+                    onSelect={(eventId) => {
+                      onSearchChange({ eventId })
+                    }}
+                    onViewChange={(nextView) => {
+                      onSearchChange({ panel: nextView === "events" ? "events" : undefined })
+                    }}
+                    onModeChange={(nextMode) => {
+                      const target =
+                        nextMode === "recommended"
+                          ? undefined
+                          : nextMode === "first"
+                            ? first
+                            : latest
+                      if (nextMode === "recommended" || target !== undefined)
+                        onSearchChange({ eventId: target })
+                    }}
+                  />
+                  {view === "events" ? (
+                    <IssueEventsTable
+                      key={search.query ?? ""}
+                      userId={userId}
+                      projectId={projectId}
+                      issueId={issue.id}
+                      filters={eventFilters}
+                      selected={selectedEvent?.event.event_id}
+                      onSelect={(eventId) => {
+                        onSearchChange({ eventId, panel: undefined })
+                      }}
+                    />
+                  ) : (
+                    <QueryBoundary
+                      query={eventQuery}
+                      isEmpty={(result) => Option.isNone(result.selected)}
+                      emptyTitle={t("detail.body.noEvent")}
+                      emptyDescription={t("detail.body.noEventDescription")}
+                    >
+                      {(result) =>
+                        Option.match(result.selected, {
+                          onNone: () => null,
+                          onSome: (selected) => (
+                            <IssueEventBody
+                              event={selected}
+                              projectId={projectId}
+                              onShowTag={openDrawer}
+                            />
+                          ),
+                        })
+                      }
+                    </QueryBoundary>
+                  )}
+                </>
               )}
             </div>
             {asideOpen && (
