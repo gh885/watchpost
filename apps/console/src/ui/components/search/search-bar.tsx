@@ -19,7 +19,6 @@ import { Spinner } from "@/components/ui/spinner.tsx"
 
 import {
   findSearchFilterKey,
-  isSearchTokenInvalid,
   parseSearchQuery,
   serializeSearchQuery,
   serializeSearchToken,
@@ -50,6 +49,7 @@ export interface SearchBarLabels {
   description?: string
   askAI?: string
   feedback?: string
+  tokenError?: (token: SearchToken) => string
 }
 
 interface SuggestionGroup {
@@ -77,7 +77,7 @@ type DraftContext =
 
 function getDraftContext(draft: string, sections: readonly SearchFilterKeySection[]): DraftContext {
   const trimmed = draft.trim()
-  const negated = trimmed.startsWith("-")
+  const negated = trimmed.startsWith("!")
   const body = negated ? trimmed.slice(1) : trimmed
   if (/\s/.test(body)) return { kind: "none" }
   const colonIndex = body.indexOf(":")
@@ -220,6 +220,426 @@ function handleBrowsingKeyDown(
     return true
   }
   return false
+}
+
+function SearchTokenError({ message }: { readonly message: string | undefined }) {
+  if (message === undefined) return null
+  return (
+    <p
+      role="alert"
+      data-slot="search-bar-error"
+      className="mt-1 text-xs leading-4 text-destructive"
+    >
+      {message}
+    </p>
+  )
+}
+
+function tokenErrorMessage(token: SearchToken, labels: SearchBarLabels): string | undefined {
+  if (token.invalid === undefined) return undefined
+  return labels.tokenError?.(token) ?? token.invalid.reason
+}
+
+function firstTokenErrorMessage(
+  tokens: readonly SearchToken[],
+  labels: SearchBarLabels,
+): string | undefined {
+  for (const token of tokens) {
+    const message = tokenErrorMessage(token, labels)
+    if (message !== undefined) return message
+  }
+  return undefined
+}
+
+const operatorAction = (
+  index: number,
+  open: boolean,
+):
+  | BrowsingKeyEvent
+  | { readonly type: "OPEN_OPERATOR"; readonly index: number }
+  | { readonly type: "CLOSE_OPERATOR" } =>
+  open ? { type: "OPEN_OPERATOR", index } : { type: "CLOSE_OPERATOR" }
+
+const editTokenAction = (
+  tokenType: SearchToken["type"],
+  index: number,
+  value: string,
+):
+  | { readonly type: "BEGIN_EDIT_TOKEN"; readonly index: number; readonly value: string }
+  | { readonly type: "EDIT_TEXT_TOKEN"; readonly index: number; readonly value: string } =>
+  tokenType === "filter"
+    ? { type: "BEGIN_EDIT_TOKEN", index, value }
+    : { type: "EDIT_TEXT_TOKEN", index, value }
+
+function TokenRemoveButton({
+  label,
+  onRemove,
+}: {
+  readonly label: string
+  readonly onRemove: () => void
+}) {
+  return (
+    <button
+      type="button"
+      data-slot="search-bar-token-remove"
+      aria-label={label}
+      className="inline-flex h-5.5 flex-none cursor-pointer items-center justify-center rounded-r-2xs border-0 bg-transparent pr-1.5 pl-1 text-inherit hover:bg-hover"
+      onMouseDown={(event) => {
+        event.preventDefault()
+      }}
+      onClick={onRemove}
+    >
+      <IconClose aria-hidden="true" className="size-2.5" />
+    </button>
+  )
+}
+
+function TokenChip({
+  tokenKey,
+  tokenType,
+  invalid,
+  errorMessage,
+  children,
+}: {
+  readonly tokenKey: string | undefined
+  readonly tokenType: SearchToken["type"]
+  readonly invalid: boolean
+  readonly errorMessage: string | undefined
+  readonly children: React.ReactNode
+}) {
+  return (
+    <span
+      key={tokenKey}
+      data-slot="search-bar-token"
+      data-type={tokenType}
+      data-invalid={invalid || undefined}
+      aria-invalid={invalid || undefined}
+      title={errorMessage}
+      className="inline-flex h-6 max-w-full min-w-0 items-center gap-0 rounded-sm border border-surface-raised bg-transparent p-0 text-body leading-4 whitespace-nowrap text-muted-foreground"
+    >
+      {children}
+    </span>
+  )
+}
+
+function FilterTokenKey({
+  token,
+  operatorOpen,
+  labels,
+  onOperatorOpenChange,
+  onSetOperator,
+}: {
+  readonly token: Extract<SearchToken, { readonly type: "filter" }>
+  readonly operatorOpen: boolean
+  readonly labels: SearchBarLabels
+  readonly onOperatorOpenChange: (open: boolean) => void
+  readonly onSetOperator: (negated: boolean) => void
+}) {
+  return (
+    <Popover open={operatorOpen} onOpenChange={onOperatorOpenChange}>
+      <PopoverTrigger
+        data-slot="search-bar-token-key"
+        render={
+          <button
+            type="button"
+            aria-label={labels.editKey?.(token) ?? token.key}
+            className="h-5.5 cursor-pointer overflow-hidden rounded-l-2xs border-0 bg-transparent pr-0.5 pl-1 text-body leading-4 text-ellipsis text-foreground hover:bg-hover"
+          />
+        }
+      >
+        {token.negated ? "!" : ""}
+        {token.key}
+      </PopoverTrigger>
+      <PopoverContent data-slot="search-bar-operator" align="start">
+        <Button
+          variant="ghost"
+          aria-pressed={!token.negated}
+          onClick={() => {
+            onSetOperator(false)
+          }}
+        >
+          {labels.equals ?? "="}
+        </Button>
+        <Button
+          variant="ghost"
+          aria-pressed={token.negated}
+          onClick={() => {
+            onSetOperator(true)
+          }}
+        >
+          {labels.doesNotEqual ?? "≠"}
+        </Button>
+      </PopoverContent>
+    </Popover>
+  )
+}
+
+function FilterTokenValue({
+  token,
+  editing,
+  draft,
+  open,
+  panelId,
+  clampedIndex,
+  active,
+  labels,
+  onBeginEditValue,
+  onDraftChange,
+  onEditKeyDown,
+  onEditCompositionEnd,
+  onEditBlur,
+}: {
+  readonly token: Extract<SearchToken, { readonly type: "filter" }>
+  readonly editing: boolean
+  readonly draft: string
+  readonly open: boolean
+  readonly panelId: string
+  readonly clampedIndex: number
+  readonly active: SearchSuggestion | undefined
+  readonly labels: SearchBarLabels
+  readonly onBeginEditValue: (value: string) => void
+  readonly onDraftChange: (value: string) => void
+  readonly onEditKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => void
+  readonly onEditCompositionEnd: (event: React.CompositionEvent<HTMLInputElement>) => void
+  readonly onEditBlur: () => void
+}) {
+  if (editing) {
+    return (
+      <input
+        data-slot="search-bar-token-input"
+        role="combobox"
+        aria-label={labels.editValue?.(token)}
+        aria-expanded={open}
+        aria-controls={open ? panelId : undefined}
+        aria-autocomplete="list"
+        aria-activedescendant={open && active ? `${panelId}-option-${clampedIndex}` : undefined}
+        value={draft}
+        size={Math.max(3, draft.length + 1)}
+        className="h-5.5 max-w-full min-w-9 overflow-hidden border-0 bg-transparent px-0.5 text-body leading-4 text-ellipsis text-accent-foreground outline-1 outline-ring"
+        onFocus={(event) => {
+          event.currentTarget.select()
+        }}
+        onChange={(event) => {
+          onDraftChange(event.target.value)
+        }}
+        onCompositionEnd={onEditCompositionEnd}
+        onKeyDown={onEditKeyDown}
+        onBlur={onEditBlur}
+      />
+    )
+  }
+  return (
+    <button
+      type="button"
+      data-slot="search-bar-token-value"
+      aria-label={labels.editValue?.(token)}
+      className="h-5.5 cursor-pointer overflow-hidden border-0 bg-transparent px-0.5 text-body leading-4 text-ellipsis text-accent-foreground hover:bg-hover"
+      onClick={() => {
+        onBeginEditValue(token.value)
+      }}
+    >
+      {token.value}
+    </button>
+  )
+}
+
+function FilterTokenEditor({
+  token,
+  tokenKey,
+  editing,
+  operatorOpen,
+  draft,
+  open,
+  panelId,
+  clampedIndex,
+  active,
+  labels,
+  onOperatorOpenChange,
+  onSetOperator,
+  onBeginEditValue,
+  onDraftChange,
+  onEditKeyDown,
+  onEditCompositionEnd,
+  onEditBlur,
+  onRemove,
+}: {
+  readonly token: Extract<SearchToken, { readonly type: "filter" }>
+  readonly tokenKey: string | undefined
+  readonly editing: boolean
+  readonly operatorOpen: boolean
+  readonly draft: string
+  readonly open: boolean
+  readonly panelId: string
+  readonly clampedIndex: number
+  readonly active: SearchSuggestion | undefined
+  readonly labels: SearchBarLabels
+  readonly onOperatorOpenChange: (open: boolean) => void
+  readonly onSetOperator: (negated: boolean) => void
+  readonly onBeginEditValue: (value: string) => void
+  readonly onDraftChange: (value: string) => void
+  readonly onEditKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => void
+  readonly onEditCompositionEnd: (event: React.CompositionEvent<HTMLInputElement>) => void
+  readonly onEditBlur: () => void
+  readonly onRemove: () => void
+}) {
+  const errorMessage = tokenErrorMessage(token, labels)
+  return (
+    <TokenChip
+      tokenKey={tokenKey}
+      tokenType="filter"
+      invalid={errorMessage !== undefined}
+      errorMessage={errorMessage}
+    >
+      <FilterTokenKey
+        token={token}
+        operatorOpen={operatorOpen}
+        labels={labels}
+        onOperatorOpenChange={onOperatorOpenChange}
+        onSetOperator={onSetOperator}
+      />
+      <FilterTokenValue
+        token={token}
+        editing={editing}
+        draft={draft}
+        open={open}
+        panelId={panelId}
+        clampedIndex={clampedIndex}
+        active={active}
+        labels={labels}
+        onBeginEditValue={onBeginEditValue}
+        onDraftChange={onDraftChange}
+        onEditKeyDown={onEditKeyDown}
+        onEditCompositionEnd={onEditCompositionEnd}
+        onEditBlur={onEditBlur}
+      />
+      <TokenRemoveButton label={labels.removeToken(token)} onRemove={onRemove} />
+    </TokenChip>
+  )
+}
+
+function SearchTokenEditor({
+  token,
+  tokenKey,
+  index,
+  editing,
+  operatorOpen,
+  draft,
+  open,
+  panelId,
+  clampedIndex,
+  active,
+  labels,
+  onOperatorOpenChange,
+  onSetOperator,
+  onBeginEditValue,
+  onDraftChange,
+  onEditKeyDown,
+  onEditCompositionEnd,
+  onEditBlur,
+  onRemoveToken,
+}: {
+  readonly token: SearchToken
+  readonly tokenKey: string | undefined
+  readonly index: number
+  readonly editing: boolean
+  readonly operatorOpen: boolean
+  readonly draft: string
+  readonly open: boolean
+  readonly panelId: string
+  readonly clampedIndex: number
+  readonly active: SearchSuggestion | undefined
+  readonly labels: SearchBarLabels
+  readonly onOperatorOpenChange: (index: number, open: boolean) => void
+  readonly onSetOperator: (index: number, negated: boolean) => void
+  readonly onBeginEditValue: (index: number, value: string) => void
+  readonly onDraftChange: (value: string) => void
+  readonly onEditKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => void
+  readonly onEditCompositionEnd: (event: React.CompositionEvent<HTMLInputElement>) => void
+  readonly onEditBlur: () => void
+  readonly onRemoveToken: (index: number) => void
+}) {
+  if (token.type === "raw") {
+    const errorMessage = tokenErrorMessage(token, labels)
+    return (
+      <TokenChip
+        tokenKey={tokenKey}
+        tokenType="raw"
+        invalid={errorMessage !== undefined}
+        errorMessage={errorMessage}
+      >
+        <span
+          data-slot="search-bar-token-value"
+          className="h-5.5 overflow-hidden px-1.5 text-body leading-4 text-ellipsis"
+        >
+          {token.value}
+        </span>
+        <TokenRemoveButton
+          label={labels.removeToken(token)}
+          onRemove={() => {
+            onRemoveToken(index)
+          }}
+        />
+      </TokenChip>
+    )
+  }
+  if (token.type === "filter") {
+    return (
+      <FilterTokenEditor
+        token={token}
+        tokenKey={tokenKey}
+        editing={editing}
+        operatorOpen={operatorOpen}
+        draft={draft}
+        open={open}
+        panelId={panelId}
+        clampedIndex={clampedIndex}
+        active={active}
+        labels={labels}
+        onOperatorOpenChange={(next) => {
+          onOperatorOpenChange(index, next)
+        }}
+        onSetOperator={(negated) => {
+          onSetOperator(index, negated)
+        }}
+        onBeginEditValue={(next) => {
+          onBeginEditValue(index, next)
+        }}
+        onDraftChange={onDraftChange}
+        onEditKeyDown={onEditKeyDown}
+        onEditCompositionEnd={onEditCompositionEnd}
+        onEditBlur={onEditBlur}
+        onRemove={() => {
+          onRemoveToken(index)
+        }}
+      />
+    )
+  }
+  const errorMessage = tokenErrorMessage(token, labels)
+  return (
+    <TokenChip
+      tokenKey={tokenKey}
+      tokenType="text"
+      invalid={errorMessage !== undefined}
+      errorMessage={errorMessage}
+    >
+      <button
+        type="button"
+        data-slot="search-bar-token-value"
+        className="h-5.5 cursor-pointer overflow-hidden border-0 bg-transparent px-0.5 text-body leading-4 text-ellipsis text-foreground hover:bg-hover"
+        onClick={() => {
+          onBeginEditValue(index, token.value)
+        }}
+      >
+        {token.value}
+      </button>
+      <TokenRemoveButton
+        label={labels.removeToken(token)}
+        onRemove={() => {
+          onRemoveToken(index)
+        }}
+      />
+    </TokenChip>
+  )
 }
 
 export function SearchBar({
@@ -366,7 +786,7 @@ export function SearchBar({
   const editingToken = editingIndex === null ? undefined : tokens[editingIndex]
   const suggestionDraft =
     editingToken?.type === "filter"
-      ? `${editingToken.negated ? "-" : ""}${editingToken.key}:${draft}`
+      ? `${editingToken.negated ? "!" : ""}${editingToken.key}:${draft}`
       : draft
   const draftContext = React.useMemo(
     () => getDraftContext(suggestionDraft, filterKeySections),
@@ -522,6 +942,7 @@ export function SearchBar({
   const groupOffsets = groups.map((_, groupIndex) =>
     groups.slice(0, groupIndex).reduce((offset, entry) => offset + entry.items.length, 0),
   )
+  const firstInvalid = firstTokenErrorMessage(tokens, labels)
   return (
     <div
       data-slot="search-bar"
@@ -538,128 +959,42 @@ export function SearchBar({
         </InputGroupAddon>
         {browsing
           ? null
-          : tokens.map((token, index) => {
-              const invalid = isSearchTokenInvalid(token, filterKeySections)
-              return (
-                <span
-                  key={tokenKeys[index]}
-                  data-slot="search-bar-token"
-                  data-type={token.type}
-                  data-invalid={invalid || undefined}
-                  className="inline-flex h-6 max-w-full min-w-0 items-center gap-0 rounded-sm border border-surface-raised bg-transparent p-0 text-body leading-4 whitespace-nowrap text-muted-foreground"
-                >
-                  {token.type === "filter" ? (
-                    <>
-                      <Popover
-                        open={operatorIndex === index}
-                        onOpenChange={(next) => {
-                          if (next) send({ type: "OPEN_OPERATOR", index })
-                          else send({ type: "CLOSE_OPERATOR" })
-                        }}
-                      >
-                        <PopoverTrigger
-                          data-slot="search-bar-token-key"
-                          render={
-                            <button
-                              type="button"
-                              aria-label={labels.editKey?.(token) ?? token.key}
-                              className="h-5.5 cursor-pointer overflow-hidden rounded-l-2xs border-0 bg-transparent pr-0.5 pl-1 text-body leading-4 text-ellipsis text-foreground hover:bg-hover"
-                            />
-                          }
-                        >
-                          {token.negated ? "-" : ""}
-                          {token.key}
-                        </PopoverTrigger>
-                        <PopoverContent data-slot="search-bar-operator" align="start">
-                          <Button
-                            variant="ghost"
-                            aria-pressed={!token.negated}
-                            onClick={() => {
-                              send({ type: "SET_OPERATOR", index, negated: false })
-                            }}
-                          >
-                            {labels.equals ?? "="}
-                          </Button>
-                          <Button
-                            variant="ghost"
-                            aria-pressed={token.negated}
-                            onClick={() => {
-                              send({ type: "SET_OPERATOR", index, negated: true })
-                            }}
-                          >
-                            {labels.doesNotEqual ?? "≠"}
-                          </Button>
-                        </PopoverContent>
-                      </Popover>
-                      {editingIndex === index ? (
-                        <input
-                          data-slot="search-bar-token-input"
-                          role="combobox"
-                          aria-label={labels.editValue?.(token)}
-                          aria-expanded={open}
-                          aria-controls={open ? panelId : undefined}
-                          aria-autocomplete="list"
-                          aria-activedescendant={
-                            open && active ? `${panelId}-option-${clampedIndex}` : undefined
-                          }
-                          value={draft}
-                          size={Math.max(3, draft.length + 1)}
-                          className="h-5.5 max-w-full min-w-9 overflow-hidden border-0 bg-transparent px-0.5 text-body leading-4 text-ellipsis text-accent-foreground outline-1 outline-ring"
-                          onFocus={(event) => {
-                            event.currentTarget.select()
-                          }}
-                          onChange={(event) => {
-                            send({ type: "CHANGE_DRAFT", value: event.target.value })
-                          }}
-                          onCompositionEnd={handleCompositionEnd}
-                          onKeyDown={handleKeyDown}
-                          onBlur={() => {
-                            send({ type: "BLUR" })
-                          }}
-                        />
-                      ) : (
-                        <button
-                          type="button"
-                          data-slot="search-bar-token-value"
-                          aria-label={labels.editValue?.(token)}
-                          className="h-5.5 cursor-pointer overflow-hidden border-0 bg-transparent px-0.5 text-body leading-4 text-ellipsis text-accent-foreground hover:bg-hover"
-                          onClick={() => {
-                            send({ type: "BEGIN_EDIT_TOKEN", index, value: token.value })
-                          }}
-                        >
-                          {token.value}
-                        </button>
-                      )}
-                    </>
-                  ) : (
-                    <button
-                      type="button"
-                      data-slot="search-bar-token-value"
-                      className="h-5.5 cursor-pointer overflow-hidden border-0 bg-transparent px-0.5 text-body leading-4 text-ellipsis text-foreground hover:bg-hover"
-                      onClick={() => {
-                        send({ type: "EDIT_TEXT_TOKEN", index, value: token.value })
-                      }}
-                    >
-                      {token.value}
-                    </button>
-                  )}
-                  <button
-                    type="button"
-                    data-slot="search-bar-token-remove"
-                    aria-label={labels.removeToken(token)}
-                    className="inline-flex h-5.5 flex-none cursor-pointer items-center justify-center rounded-r-2xs border-0 bg-transparent pr-1.5 pl-1 text-inherit hover:bg-hover"
-                    onMouseDown={(event) => {
-                      event.preventDefault()
-                    }}
-                    onClick={() => {
-                      send({ type: "REMOVE_TOKEN", index })
-                    }}
-                  >
-                    <IconClose aria-hidden="true" className="size-2.5" />
-                  </button>
-                </span>
-              )
-            })}
+          : tokens.map((token, index) => (
+              <SearchTokenEditor
+                key={tokenKeys[index]}
+                token={token}
+                tokenKey={tokenKeys[index]}
+                index={index}
+                editing={editingIndex === index}
+                operatorOpen={operatorIndex === index}
+                draft={draft}
+                open={open}
+                panelId={panelId}
+                clampedIndex={clampedIndex}
+                active={active}
+                labels={labels}
+                onOperatorOpenChange={(target, next) => {
+                  send(operatorAction(target, next))
+                }}
+                onSetOperator={(target, negated) => {
+                  send({ type: "SET_OPERATOR", index: target, negated })
+                }}
+                onBeginEditValue={(target, initialValue) => {
+                  send(editTokenAction(token.type, target, initialValue))
+                }}
+                onDraftChange={(next) => {
+                  send({ type: "CHANGE_DRAFT", value: next })
+                }}
+                onEditKeyDown={handleKeyDown}
+                onEditCompositionEnd={handleCompositionEnd}
+                onEditBlur={() => {
+                  send({ type: "BLUR" })
+                }}
+                onRemoveToken={(target) => {
+                  send({ type: "REMOVE_TOKEN", index: target })
+                }}
+              />
+            ))}
         <InputGroupInput
           ref={inputRef}
           id={id}
@@ -704,6 +1039,7 @@ export function SearchBar({
           </InputGroupButton>
         ) : null}
       </InputGroup>
+      <SearchTokenError message={firstInvalid} />
       {browsing ? (
         <div
           id={panelId}
@@ -737,7 +1073,7 @@ export function SearchBar({
                       data-slot="search-bar-preview-key"
                       className="inline-flex h-5.5 items-center rounded-l-md bg-background px-1.5 text-body leading-4"
                     >
-                      {token.negated ? "-" : ""}
+                      {token.negated ? "!" : ""}
                       {token.key}
                     </span>
                     <span
@@ -837,7 +1173,7 @@ export function SearchBar({
                               className="inline-flex h-5.5 flex-none items-center rounded-sm bg-background px-1.5 text-body leading-4 text-foreground"
                             >
                               <span>
-                                {token.negated ? "-" : ""}
+                                {token.negated ? "!" : ""}
                                 {token.key}
                               </span>
                               <span

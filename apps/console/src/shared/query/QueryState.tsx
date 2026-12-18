@@ -6,12 +6,16 @@ import { Button, Empty, EmptyDescription, EmptyHeader, EmptyTitle, Skeleton } fr
 export function QueryState({
   pending = false,
   error,
+  errorTitle,
+  errorDescription,
   emptyTitle,
   emptyDescription,
   onRetry,
 }: {
   readonly pending?: boolean
   readonly error?: unknown
+  readonly errorTitle?: string | undefined
+  readonly errorDescription?: string | undefined
   readonly emptyTitle?: string | undefined
   readonly emptyDescription?: string | undefined
   readonly onRetry?: (() => void) | undefined
@@ -27,12 +31,14 @@ export function QueryState({
       </output>
     )
   const description = hasError
-    ? t("query.errorDescription")
+    ? (errorDescription ?? t("query.errorDescription"))
     : (emptyDescription ?? t("projects.emptyDescription"))
   return (
     <Empty role={hasError ? "alert" : undefined}>
       <EmptyHeader>
-        <EmptyTitle>{hasError ? t("query.error") : (emptyTitle ?? t("projects.empty"))}</EmptyTitle>
+        <EmptyTitle>
+          {hasError ? (errorTitle ?? t("query.error")) : (emptyTitle ?? t("projects.empty"))}
+        </EmptyTitle>
         {description !== "" ? <EmptyDescription>{description}</EmptyDescription> : null}
       </EmptyHeader>
       {hasError && onRetry !== undefined ? (

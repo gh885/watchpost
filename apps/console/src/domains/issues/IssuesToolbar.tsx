@@ -13,6 +13,7 @@ import { IssueSort } from "./IssueSort.tsx"
 import { useIssueTagValues } from "./queries.ts"
 import { loadRecentSearches, recordRecentSearch } from "./recent-searches.ts"
 import { SaveIssueViewDialog } from "./SaveIssueViewDialog.tsx"
+import { issueSearchErrorMessage } from "./search-errors.ts"
 import type { IssuesSearch, IssuesSearchPatch } from "./search.ts"
 import { IssueEnvironmentFilter, IssueProjectFilter } from "./SearchableFilterMenu.tsx"
 
@@ -210,6 +211,15 @@ export function IssuesToolbar({
             token.type === "filter"
               ? t("search.removeFilter", { key: token.key, value: token.value })
               : t("search.removeText", { value: token.value }),
+          tokenError: (token) =>
+            token.invalid === undefined
+              ? ""
+              : issueSearchErrorMessage(
+                  token.invalid,
+                  token.type === "filter" ? token.key : undefined,
+                  token.type === "filter" ? token.value : undefined,
+                  t,
+                ),
         }}
       />
       <div className="console-feed-sort-save flex items-start gap-2 justify-self-end">

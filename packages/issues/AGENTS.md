@@ -23,3 +23,5 @@ resolved 的 Issue 收到解决之后的事件时重开为 unresolved 并写活�
 归档条件记在 Issue 行的 `ignore_*` 字段上，不单独建表：`ignore_until`、`ignore_count`、`ignore_window`、`ignore_user_count`、`ignore_user_window` 与无窗口条件所需的基线快照 `ignore_state`（归档时的 `timesSeen` / `usersSeen`）。Sentry 用独立的 `GroupSnooze` 行与缓存，这里单库事务内直接读写 Issue 行，删除与合并的级联天然成立；有窗口的条件按事件表的时间窗口实时统计，不设额外计数器。
 
 事件到达时在更新 Issue 的同一事务里判断归档条件，命中即转为 `unresolved`、清空条件并写无操作者活动与 `status_changed` 事实（`source` 为 `ingest`）。按持续时间的到期由 worker 定期扫描 `ignore_until` 自动流转（`source` 为 `system`），不依赖新事件到达。手动转为非 `ignored` 状态时清空条件；已忽略 Issue 再次归档会覆盖旧条件。合并快照保存 `ignore_*` 字段，取消合并时恢复。暂不支持 Sentry 的「Until escalating」周预测，记在[路线图](../../docs/roadmap.md)。
+
+Issue 搜索语法直接使用 `@sentry/search-syntax` 的语法解析器，校验转换器对齐 Sentry Issue 搜索前端解析器：否定用 `!`，`AND`/`OR` 与括号、`is:`/`level`/`priority` 的非法取值、缺失值、未闭合/非法引号、不支持的字段以及空列表项都会产出诊断并返回 400，不再静默丢弃。当前只支持 `is`、`level`、`priority`（别名 `issue.priority`）、`environment`、`assigned` 与自由文本，其余字段即使语法合法也按不支持字段处理；控制台复用同一解析结果在 token 与搜索框下展示错误。Sentry 后端允许任意事件标签与布尔组合，这里因高级搜索尚未落地而收窄，差异记在[路线图](../../docs/roadmap.md)。

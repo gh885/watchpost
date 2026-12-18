@@ -3,6 +3,7 @@ import { IconPause } from "@sentry/icons/pause"
 import { IconPlay } from "@sentry/icons/play"
 import { useInfiniteQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
+import { parseIssueSearch } from "@watchpost/issues"
 import { getUnixTime, subHours } from "date-fns"
 import { Option } from "effect"
 import { useDeferredValue, useState } from "react"
@@ -18,9 +19,15 @@ import {
   useIssueAssignee,
   useIssuePriority,
   useMergeIssues,
+  type IssueListFilters,
 } from "#/domains/issues/queries.ts"
 import { SavedIssueViews } from "#/domains/issues/SavedIssueViews.tsx"
-import { parseIssuesSearch, type IssuesSearchPatch } from "#/domains/issues/search.ts"
+import { issueSearchErrorMessage } from "#/domains/issues/search-errors.ts"
+import {
+  parseIssuesSearch,
+  type IssuesSearch,
+  type IssuesSearchPatch,
+} from "#/domains/issues/search.ts"
 import { useOrganizationMembers } from "#/domains/organizations/queries.ts"
 import { useProjects } from "#/domains/projects/queries.ts"
 import { issueViewLabels } from "#/layout/nav.ts"
@@ -46,6 +53,30 @@ const notifyError = (title: string) => () => {
   toast.add({ title, type: "error" })
 }
 
+function issueListFilters(
+  search: IssuesSearch,
+  query: string,
+): { readonly range: string; readonly filters: IssueListFilters } {
+  const level =
+    search.view === "errors" ? "error" : search.view === "warnings" ? "warning" : undefined
+  const environments = search.environment?.split(",").filter(Boolean) ?? []
+  const range = search.range ?? "7d"
+  const filters: IssueListFilters = {
+    ...(search.status === undefined || search.status === "all" ? {} : { status: search.status }),
+    search: query,
+    ...(level === undefined ? {} : { level }),
+    ...(environments.length > 0 ? { environments } : {}),
+    ...(search.release === undefined ? {} : { release: search.release }),
+    ...(search.sort === undefined ? {} : { sort: search.sort }),
+    ...(search.trend === undefined ? {} : { trend: search.trend }),
+    range,
+    ...(search.range === "custom" && search.start !== undefined && search.end !== undefined
+      ? { start: search.start, end: search.end }
+      : {}),
+  }
+  return { range, filters }
+}
+
 export const Route = createFileRoute("/issues/")({
   validateSearch: parseIssuesSearch,
   head: ({ match }) => ({ meta: [{ title: pageTitle(match.context.i18n, "issues:title") }] }),
@@ -60,26 +91,14 @@ function IssuesRoute() {
   const projects = useProjects(search.projectId)
   const [realtime, setRealtime] = useState(false)
   const deferredQuery = useDeferredValue(search.query ?? "is:unresolved")
+  const searchValidation = parseIssueSearch(Option.some(deferredQuery))
+  const queryDiagnostic = searchValidation.diagnostics[0]
   const userIdOption = Option.fromUndefinedOr(projects.userId)
   const projectId = projects.project?.projectId ?? ""
-  const level =
-    search.view === "errors" ? "error" : search.view === "warnings" ? "warning" : undefined
-  const environments = search.environment?.split(",").filter(Boolean) ?? []
-  const range = search.range ?? "7d"
+  const { range, filters } = issueListFilters(search, deferredQuery)
   const query = useInfiniteQuery({
-    ...issuesQueryOptions(userIdOption, projectId, {
-      ...(search.status === undefined || search.status === "all" ? {} : { status: search.status }),
-      search: deferredQuery,
-      ...(level === undefined ? {} : { level }),
-      ...(environments.length > 0 ? { environments } : {}),
-      ...(search.release === undefined ? {} : { release: search.release }),
-      ...(search.sort === undefined ? {} : { sort: search.sort }),
-      ...(search.trend === undefined ? {} : { trend: search.trend }),
-      range,
-      ...(search.range === "custom" && search.start !== undefined && search.end !== undefined
-        ? { start: search.start, end: search.end }
-        : {}),
-    }),
+    ...issuesQueryOptions(userIdOption, projectId, filters),
+    enabled: Option.isSome(userIdOption) && projectId !== "" && queryDiagnostic === undefined,
     refetchInterval: realtime ? 10_000 : false,
   })
   const refTime = new Date(query.dataUpdatedAt)
@@ -174,6 +193,17 @@ function IssuesRoute() {
             <QueryState
               emptyTitle={tn("preview.unavailable")}
               emptyDescription={tn("preview.description")}
+            />
+          ) : queryDiagnostic !== undefined ? (
+            <QueryState
+              error={queryDiagnostic}
+              errorTitle={t("search.errorTitle")}
+              errorDescription={issueSearchErrorMessage(
+                queryDiagnostic,
+                queryDiagnostic.key,
+                queryDiagnostic.value,
+                t,
+              )}
             />
           ) : query.isPending ? (
             <QueryState pending />
