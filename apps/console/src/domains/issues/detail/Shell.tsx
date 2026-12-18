@@ -218,6 +218,7 @@ export function IssueDetailShell({
                 issue={issue}
                 projectId={projectId}
                 userId={userId}
+                members={members.data ?? []}
                 canWrite={canWrite}
               />
             )}

@@ -1,6 +1,11 @@
 import { CurrentActor, api, type IssueId, type ProjectId } from "@watchpost/contract"
 import { EventStore } from "@watchpost/eventstore/service"
-import { IssueStore, type IssueError, type IssueIgnoreInput } from "@watchpost/issues/service"
+import {
+  ActionLog,
+  IssueStore,
+  type IssueError,
+  type IssueIgnoreInput,
+} from "@watchpost/issues/service"
 import { Database, type Db } from "@watchpost/postgres"
 import { ReleaseStore } from "@watchpost/releases/service"
 import { DateTime, Effect, Option } from "effect"
@@ -35,6 +40,7 @@ const ignoreInput = (payload: {
 export const issuesHandlers = HttpApiBuilder.group(api, "issues", (handlers) =>
   Effect.gen(function* () {
     const store = yield* IssueStore
+    const actionLog = yield* ActionLog
     const events = yield* EventStore
     const releases = yield* ReleaseStore
     const database = yield* Database
@@ -235,7 +241,7 @@ export const issuesHandlers = HttpApiBuilder.group(api, "issues", (handlers) =>
         const projectId = yield* requireProject("event:read")
         const issueId = yield* store.resolveId(projectId, params.issueId)
         yield* Effect.annotateCurrentSpan({ issueId })
-        const page = yield* store.listStatusActivity(
+        const page = yield* actionLog.listForIssue(
           projectId,
           issueId,
           query.limit ?? pageSize,

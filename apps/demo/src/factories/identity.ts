@@ -20,7 +20,6 @@ const decodeIdRows = Schema.decodeUnknownEffect(Schema.Array(Schema.Struct({ id:
 const PROJECT_TABLES = [
   "events",
   "group_hashes",
-  "issue_activities",
   "issue_action_log",
   "ingest_outcomes",
   "alert_hits",

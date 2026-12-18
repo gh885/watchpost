@@ -17,8 +17,9 @@ import {
   type SQL,
   type SQLWrapper,
 } from "drizzle-orm"
-import { alias, type AnyPgColumn } from "drizzle-orm/pg-core"
+import type { AnyPgColumn } from "drizzle-orm/pg-core"
 
+import { issueActionLog } from "../../../action-log/tables.ts"
 import {
   issueSearchEnvironments,
   type IssueSearchCondition,
@@ -26,7 +27,7 @@ import {
 } from "../../../search/parse.ts"
 import type { EventTable } from "../../event-table.ts"
 import type { ListOptions } from "../../service.ts"
-import { groupReleases, issueActivities, issues } from "../../tables.ts"
+import { groupReleases, issues } from "../../tables.ts"
 import { eventMatch, type IssueMetrics } from "./metrics.ts"
 
 const ESCALATION_MIN_EVENTS = 5
@@ -232,16 +233,16 @@ const buildFlags = ({
   readonly referenceDate: Date
 }) => {
   const escalating = sql`${issues.status} = 'unresolved' and ${issues.firstSeen} < ${startDate} and ${metrics.currentEvents} >= ${ESCALATION_MIN_EVENTS} and ${metrics.currentEvents} > ${metrics.previousEvents} * ${ESCALATION_GROWTH_FACTOR}`
-  const activities = alias(issueActivities, "activities")
   const resolvedAt = db
-    .select({ value: max(activities.createdAt) })
-    .from(activities)
+    .select({ value: max(issueActionLog.occurredAt) })
+    .from(issueActionLog)
     .where(
       and(
-        eq(activities.issueId, issues.id),
-        eq(activities.projectId, issues.projectId),
-        eq(activities.status, "resolved"),
-        lt(activities.createdAt, referenceDate),
+        eq(issueActionLog.issueId, issues.id),
+        eq(issueActionLog.projectId, issues.projectId),
+        eq(issueActionLog.type, "status_changed"),
+        sql`${issueActionLog.data} ->> 'status' = ${"resolved"}`,
+        lt(issueActionLog.occurredAt, referenceDate),
       ),
     )
   const regressed = exists(

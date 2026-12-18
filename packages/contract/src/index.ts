@@ -98,6 +98,7 @@ export {
   IssueViewSchema,
   IssueViewStatusSchema,
   MergedIssueSchema,
+  RecordedActionSchema,
   SavedIssueViewInputSchema,
   SavedIssueViewSchema,
   type Issue,
@@ -113,7 +114,9 @@ export {
   type IssueTrendRange,
   type IssueView,
   type IssueViewStatus,
+  type IssueAction,
   type MergedIssue,
+  type RecordedAction,
   type SavedIssueView,
   type SavedIssueViewInput,
 } from "@watchpost/issues"
@@ -127,4 +130,9 @@ export {
   type Slug,
   type TeamId,
 } from "@watchpost/projects"
-export { CursorSchema, type Cursor } from "@watchpost/wire"
+export {
+  CursorSchema,
+  IssueActivityCursorSchema,
+  type Cursor,
+  type IssueActivityCursor,
+} from "@watchpost/wire"

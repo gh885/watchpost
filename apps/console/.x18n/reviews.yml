@@ -11,6 +11,28 @@ sources:
     en-US: 1ac5983e7df7cc
   issues:detail.actions.unresolve:
     en-US: 1b9f0afda9ca86
+  issues:detail.activity.assigneeChanged:
+    en-US: 162c4de14bd7a7
+  issues:detail.activity.empty:
+    en-US: 44bfdafca63bb
+  issues:detail.activity.issueCreated:
+    en-US: 857b9acaf7488
+  issues:detail.activity.issueDeleted:
+    en-US: b24ecbbf1ab23
+  issues:detail.activity.issueRegressed:
+    en-US: 1a370d99ebda4a
+  issues:detail.activity.issuesMerged:
+    en-US: 1948ae57835d08
+  issues:detail.activity.issuesUnmerged:
+    en-US: 1842ba56413b02
+  issues:detail.activity.priorityChanged:
+    en-US: ffe0f6693742b
+  issues:detail.activity.statusChanged:
+    en-US: 450533b695c8
+  issues:detail.activity.system:
+    en-US: 546f2c4860a4a
+  issues:detail.activity.unresolved:
+    en-US: 16b919b69b9e9b
   issues:detail.archive.forever:
     en-US: bd73ff5a8009e
   issues:detail.archive.untilDate:
@@ -133,8 +155,6 @@ sources:
     en-US: 11620f0ea20a3d
   issues:detail.rail.activity:
     en-US: 1404f72f4846c9
-  issues:detail.rail.addComment:
-    en-US: 17b2f334d16178
   issues:detail.rail.externalLinks:
     en-US: 15e9392e8e26ca
   issues:detail.rail.externalLinksHint:

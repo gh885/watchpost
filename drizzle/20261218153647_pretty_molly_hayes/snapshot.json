@@ -1,0 +1,67 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "e01cc93b-ad6f-49ab-a483-35d695ae8613",
+  "prevIds": ["420915ba-9356-4260-a542-0840c8a545a6"],
+  "footprints": [
+    {
+      "statementType": "drop_table",
+      "statementTarget": ["table", "public", "issue_activities"],
+      "writes": [
+        "s|tbl|public.issue_activities",
+        "n|tbl|public.issue_activities",
+        "e|tbl|public.issue_activities",
+        "n|rel|public.issue_activities",
+        "n|type|public.issue_activities"
+      ],
+      "reads": ["n|sch|public"]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "drop",
+      "key": "tables\u0000[\"public\",\"issue_activities\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"issue_activities\",\"id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"issue_activities\",\"project_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"issue_activities\",\"issue_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"issue_activities\",\"actor_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"issue_activities\",\"previous_status\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"issue_activities\",\"status\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"issue_activities\",\"created_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"issue_activities_issue_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"issue_activities\",\"issue_activities_issue_id_issues_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "pks\u0000[\"public\",\"issue_activities\",\"issue_activities_pkey\"]"
+    }
+  ]
+}

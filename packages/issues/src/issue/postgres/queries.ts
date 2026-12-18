@@ -9,13 +9,10 @@ import {
   decodeRows,
   deleteInBatches,
   epochOf,
-  epochOfNullable,
-  slicePage,
   toDate,
   whenSome,
 } from "@watchpost/postgres"
 import { ProjectIdSchema, type ProjectId } from "@watchpost/projects"
-import type { Cursor } from "@watchpost/wire"
 import {
   and,
   asc,
@@ -36,6 +33,7 @@ import { DateTime, Effect, Option, Schema } from "effect"
 
 import type { IssueAction } from "../../action-log/model.ts"
 import { recordAction } from "../../action-log/postgres.ts"
+import { issueActionLog } from "../../action-log/tables.ts"
 import type { EventTable } from "../event-table.ts"
 import {
   type IssueId,
@@ -58,7 +56,6 @@ import {
   decodeGroupHash,
   decodeSavedIssueView,
   decodeSavedIssueViews,
-  decodeStatusActivities,
   encodeIssueInsert,
   encodeIssueUpdate,
   encodeSavedIssueViewInsert,
@@ -66,7 +63,6 @@ import {
   groupHashes,
   groupReleases,
   groupResolutions,
-  issueActivities,
   issueMerges,
   issueProjection,
   issueRedirects,
@@ -128,19 +124,6 @@ const savedViewTarget = (projectId: ProjectId, ownerId: string, viewId: string) 
 const clearResolution = (db: Queryable, issueId: string) =>
   db.delete(groupResolutions).where(eq(groupResolutions.issueId, issueId)).pipe(atDatabase)
 
-const insertActivity = (
-  db: Queryable,
-  projectId: ProjectId,
-  issueId: string,
-  actorId: string | null,
-  previousStatus: IssueStatus,
-  status: IssueStatus,
-) =>
-  db
-    .insert(issueActivities)
-    .values({ projectId, issueId, actorId, previousStatus, status })
-    .pipe(atDatabase)
-
 const isRegression = Effect.fn("issues.isRegression")(function* (
   db: Queryable,
   projectId: ProjectId,
@@ -164,16 +147,17 @@ const isRegression = Effect.fn("issues.isRegression")(function* (
   }
   const [resolvedRow] = yield* db
     .select({
-      at: sql<number>`coalesce(extract(epoch from max(${issueActivities.createdAt})), 0)`.mapWith(
+      at: sql<number>`coalesce(extract(epoch from max(${issueActionLog.occurredAt})), 0)`.mapWith(
         Number,
       ),
     })
-    .from(issueActivities)
+    .from(issueActionLog)
     .where(
       and(
-        eq(issueActivities.projectId, projectId),
-        eq(issueActivities.issueId, issueId),
-        eq(issueActivities.status, "resolved"),
+        eq(issueActionLog.projectId, projectId),
+        eq(issueActionLog.issueId, issueId),
+        eq(issueActionLog.type, "status_changed"),
+        sql`${issueActionLog.data} ->> 'status' = ${"resolved"}`,
       ),
     )
     .pipe(atDatabase)
@@ -365,9 +349,6 @@ const recordExistingIssue = Effect.fn("issues.recordExisting")(function* (
     .pipe(atDatabase)
   if (Option.isSome(regression)) {
     yield* clearResolution(db, rawIssueId)
-    yield* insertActivity(db, input.projectId, rawIssueId, null, "resolved", "unresolved")
-  } else if (ignoredExpired) {
-    yield* insertActivity(db, input.projectId, rawIssueId, null, "ignored", "unresolved")
   }
   const followUp: IssueAction | undefined = Option.isSome(regression)
     ? {
@@ -816,55 +797,6 @@ export const getIssue = Effect.fn("IssueStore.get")(function* (
   return yield* withIssueStats(row, stats.get(issueId))
 })
 
-export const listStatusActivity = Effect.fn("IssueStore.listStatusActivity")(function* (
-  projectId: ProjectId,
-  issueId: IssueId,
-  limit: number,
-  cursor: Option.Option<Cursor>,
-) {
-  const db = yield* Db
-  const page = db
-    .select()
-    .from(issueActivities)
-    .where(
-      and(
-        eq(issueActivities.projectId, projectId),
-        eq(issueActivities.issueId, issueId),
-        whenSome(
-          cursor,
-          ({ id, timestamp }) =>
-            sql`(${issueActivities.createdAt}, ${issueActivities.id}) < (${new Date(timestamp)}, ${id}::uuid)`,
-        ),
-      ),
-    )
-    .orderBy(desc(issueActivities.createdAt), desc(issueActivities.id))
-    .limit(limit + 1)
-    .as("activity_page")
-  const rows = yield* db
-    .select({
-      activity: {
-        id: page.id,
-        actorId: page.actorId,
-        previousStatus: page.previousStatus,
-        status: page.status,
-        timestamp: epochOfNullable(page.createdAt),
-        cursorAt: page.createdAt,
-      },
-    })
-    .from(issues)
-    .leftJoinLateral(page, sql`true`)
-    .where(issueTarget(projectId, issueId))
-    .orderBy(desc(page.createdAt), desc(page.id))
-    .pipe(atDatabase)
-  if (rows.length === 0) return yield* new NotFoundError()
-  const activities = rows.flatMap(({ activity }) => (activity === null ? [] : [activity]))
-  const sliced = slicePage(activities, limit, (row) => ({
-    id: row.id,
-    timestamp: row.cursorAt.getTime(),
-  }))
-  return { items: yield* decodeStatusActivities(sliced.items), nextCursor: sliced.nextCursor }
-})
-
 export const setIssuePriority = Effect.fn("IssueStore.setPriority")(function* (
   projectId: ProjectId,
   issueId: IssueId,
@@ -1024,7 +956,6 @@ export const setIssueStatus = Effect.fn("IssueStore.setStatus")(function* (
     .returning(issueProjection)
     .pipe(atDatabase)
   if (row === undefined) return yield* new NotFoundError()
-  yield* insertActivity(db, projectId, issueId, actorId, previous.status, status)
   yield* recordApiAction(db, projectId, actorId, {
     type: "status_changed",
     issueId,
@@ -1063,7 +994,6 @@ export const expireSnoozes = Effect.fn("IssueStore.expireSnoozes")(function* (no
           .set({ status: "unresolved", ...clearedIgnore })
           .where(target)
           .pipe(atDatabase)
-        yield* insertActivity(db, projectId, item.id, null, "ignored", "unresolved")
         yield* recordAction(db, {
           projectId,
           actorId: Option.none(),
@@ -1330,9 +1260,12 @@ export const mergeIssues = Effect.fn("IssueStore.merge")(function* (
       .where(and(eq(groupHashes.projectId, projectId), eq(groupHashes.issueId, child.id)))
       .pipe(atDatabase)
     yield* db
-      .update(issueActivities)
-      .set({ issueId: primary.id })
-      .where(and(eq(issueActivities.projectId, projectId), eq(issueActivities.issueId, child.id)))
+      .update(issueActionLog)
+      .set({
+        issueId: primary.id,
+        data: sql`jsonb_set(${issueActionLog.data}, '{issueId}', to_jsonb(${primary.id}::text))`,
+      })
+      .where(and(eq(issueActionLog.projectId, projectId), eq(issueActionLog.issueId, child.id)))
       .pipe(atDatabase)
     yield* db
       .update(issueMerges)

@@ -54,9 +54,13 @@ identity 只判会话与 token 有效性，资源可达性由 api 中间件判�
 
 事实在写入点产生、与业务写入同事务：回滚意味着事实不存在，重复事件不产生事实。Sentry 由 outbox 在提交后落日志，顺序即提交顺序；我们在业务事务内直接落日志，用读者侧的提交窗口补偿——消费者只读早于 `COMMIT_WINDOW_SECONDS` 的事实，窗口基准取数据库时钟（`now()`），不受应用与数据库时钟漂移影响，游标因此不会越过尚未提交的行。
 
-两个消费者共用同一份事实：`action_consumer.ts` 只打日志并推进游标，`alert_consumer.ts` 用编号 `alerts` 的游标做规则求值。`issue_activities` 仍是 Issue 详情页的展示数据，收敛方向是展示面改读事实流后删掉它。
+两个消费者共用同一份事实：`action_consumer.ts` 只打日志并推进游标，`alert_consumer.ts` 用编号 `alerts` 的游标做规则求值。Issue 详情页时间线也直接读事实流，排除 `event_counted`，按毫秒截断的 `occurred_at` 与 `id` 倒序分页；历史 `issue_activities` 以 `activity:{id}` 幂等键回填为 `status_changed` 事实（已存在的同义事实跳过），随后删除该表。
 
-Issue 动作事实按 `(project_id, idempotency_key)` 唯一，空键不去重，重试与回填不重复落账。动作事实永久保留、不迁移；逐事件的 `event_counted` 属于事件量级数据，随事件保留期一起清理。
+Issue 动作事实按 `(project_id, idempotency_key)` 唯一，空键不去重，重试与回填不重复落账。动作事实永久保留、不迁移，唯一例外是 Issue 合并把子 Issue 的事实行归属改到主 Issue；逐事件的 `event_counted` 属于事件量级数据，随事件保留期一起清理。
+
+## Issue 活动与评论边界
+
+评论不按独立功能或独立包建模，也不单独建评论表。Sentry 的评论属于 Issue 活动/协作子系统：正文存在可变 `Activity NOTE`，事实流记 `COMMENT` / `COMMENT_EDIT` / `COMMENT_DELETE` 并只引用 `comment_id`，评论事件同时驱动订阅、通知、收件箱提及、外部 issue 同步与时间线展示。将来做评论时归入 `packages/issues` 的活动/协作域：正文作为可变 Note 存储，事实流只追加评论引用事件，时间线读模型统一解析事实与 Note 当前状态，订阅/通知/收件箱/外部同步经 outbox 端口接入。在通知与收件箱等依赖具备前不做独立评论 CRUD，控制台不放独立评论框。
 
 ## 告警
 

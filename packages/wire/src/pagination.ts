@@ -19,4 +19,20 @@ export const CursorSchema = Schema.StringFromBase64Url.pipe(
 )
 
 export type Cursor = typeof CursorSchema.Type
-export type Page<A> = { readonly items: readonly A[]; readonly nextCursor: Option.Option<Cursor> }
+
+export const IssueActivityCursorSchema = Schema.StringFromBase64Url.pipe(
+  Schema.decodeTo(
+    Schema.fromJsonString(
+      Schema.Struct({
+        timestamp: TimestampMillisSchema,
+        actionId: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+      }),
+    ),
+  ),
+)
+
+export type IssueActivityCursor = typeof IssueActivityCursorSchema.Type
+export type Page<A, C = Cursor> = {
+  readonly items: readonly A[]
+  readonly nextCursor: Option.Option<C>
+}

@@ -5,7 +5,6 @@ export {
   issueMerges,
   issueRedirects,
   groupResolutions,
-  issueActivities,
   issues,
   savedIssueViews,
 } from "../issue/tables.ts"

@@ -176,12 +176,3 @@ export type MergeRelease = {
   readonly lastSeen: number
   readonly newToParent: boolean
 }
-
-export const StatusActivitySchema = Schema.Struct({
-  id: Schema.String.check(Schema.isUUID()),
-  actorId: optString,
-  previousStatus: IssueStatusSchema,
-  status: IssueStatusSchema,
-  timestamp: Schema.Finite,
-})
-export type StatusActivity = typeof StatusActivitySchema.Type

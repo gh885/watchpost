@@ -9,6 +9,7 @@ import type {
   Cursor,
   GetIssueArgs,
   Issue,
+  IssueActivityCursor,
   IssuePriority,
   IssueStatus,
   IssueTagSort,
@@ -205,6 +206,30 @@ export const issueTagsQueryOptions = (
   )
 }
 
+export const issueActivitiesQueryOptions = (
+  userId: Option.Option<string>,
+  projectId: string,
+  issueId: string,
+) =>
+  infiniteQueryOptions({
+    queryKey: keyOf(userId, projectId, "activities", issueId),
+    enabled: hasScope(userId, projectId, issueId),
+    initialPageParam: undefined as IssueActivityCursor | undefined,
+    queryFn: ({ pageParam, signal }) =>
+      callApi(
+        (api) =>
+          api.issues.listIssueActivity({
+            params: issueParams(projectId, issueId),
+            query: {
+              limit: 20,
+              ...(pageParam === undefined ? {} : { cursor: pageParam }),
+            },
+          }),
+        signal,
+      ),
+    getNextPageParam: (page) => Option.getOrUndefined(page.nextCursor),
+  })
+
 export const useIssueTagValues = (userId: Option.Option<string>, projectId: string, key: string) =>
   useQuery(
     scopedQuery(userId, projectId, ["tags", key], (api) =>
@@ -225,7 +250,7 @@ export const useBatchIssueStatus = (userId: Option.Option<string>, projectId: st
   useIssueActionMutation(
     userId,
     projectId,
-    ["list", "detail"],
+    ["list", "detail", "activities"],
     (
       api,
       { ids, status }: { readonly ids: readonly string[]; readonly status: IssueStatusUpdate },
@@ -240,7 +265,7 @@ export const useMergeIssues = (userId: Option.Option<string>, projectId: string)
   useIssueActionMutation(
     userId,
     projectId,
-    ["list", "detail", "merges"],
+    ["list", "detail", "merges", "activities"],
     (api, issueIds: readonly string[]) =>
       api.issues.mergeIssues({
         params: projectParams(projectId),
@@ -269,7 +294,7 @@ export const useUnmergeIssue = (
   useIssueActionMutation(
     userId,
     projectId,
-    ["list", "detail", "merges"],
+    ["list", "detail", "merges", "activities"],
     (api, mergedIssueId: string) =>
       api.issues.unmergeIssue({
         params: issueParams(projectId, issueId),
@@ -281,7 +306,7 @@ export const useIssuePriority = (userId: Option.Option<string>, projectId: strin
   useIssueActionMutation(
     userId,
     projectId,
-    ["list", "detail"],
+    ["list", "detail", "activities"],
     (
       api,
       {
@@ -299,7 +324,7 @@ export const useIssueAssignee = (userId: Option.Option<string>, projectId: strin
   useIssueActionMutation(
     userId,
     projectId,
-    ["list", "detail", "tags"],
+    ["list", "detail", "tags", "activities"],
     (
       api,
       {
@@ -374,6 +399,7 @@ export const useIssueStatus = (
               },
       )
       await queryClient.invalidateQueries({ queryKey: keyOf(userId, projectId, "list") })
+      await queryClient.invalidateQueries({ queryKey: keyOf(userId, projectId, "activities") })
     },
   })
 }

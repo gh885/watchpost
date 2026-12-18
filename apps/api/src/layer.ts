@@ -15,7 +15,7 @@ import {
 } from "@watchpost/identity/db"
 import { passwordResetNotifier } from "@watchpost/identity/service"
 import { outcomeStoreLayer } from "@watchpost/inbox/db"
-import { issueStoreLayer } from "@watchpost/issues/db"
+import { actionLogLayer, issueStoreLayer } from "@watchpost/issues/db"
 import { live as postgres } from "@watchpost/postgres"
 import { projectKeyStoreLayer, projectStoreLayer } from "@watchpost/projects/db"
 import { releaseStoreLayer } from "@watchpost/releases/db"
@@ -73,6 +73,7 @@ export const apiStoresLayer = (options: ApiStoresOptions) =>
       releaseStoreLayer,
       notificationOutboxLayer,
       eventStoreLayer,
+      actionLogLayer,
       issueStoreLayer(events),
     ),
     Layer.mergeAll(Digest.layerWebCrypto, SecureRandom.layerWebCrypto),

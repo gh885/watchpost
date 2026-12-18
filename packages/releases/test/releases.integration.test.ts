@@ -1,8 +1,8 @@
 import { assert } from "@effect/vitest"
 import { EventIdSchema, type EventId } from "@watchpost/events/interfaces"
-import { issueStoreLayer } from "@watchpost/issues/db"
+import { actionLogLayer, issueStoreLayer } from "@watchpost/issues/db"
 import { groupReleases } from "@watchpost/issues/db/schema"
-import { IssueStore } from "@watchpost/issues/service"
+import { ActionLog, IssueStore } from "@watchpost/issues/service"
 import { Database, Db, toDate } from "@watchpost/postgres"
 import { ProjectIdSchema, type ProjectId } from "@watchpost/projects"
 import { projects } from "@watchpost/projects/db/schema"
@@ -42,7 +42,11 @@ const testEventsTable = snakeCase.table("events", {
   tags: jsonb().$type<Readonly<Record<string, string>>>().notNull().default({}),
 })
 
-const combinedLayer = Layer.merge(releaseStoreLayer, issueStoreLayer(testEventsTable))
+const combinedLayer = Layer.mergeAll(
+  releaseStoreLayer,
+  issueStoreLayer(testEventsTable),
+  actionLogLayer,
+)
 
 const projectId = (value: string): ProjectId =>
   Option.getOrThrow(Schema.decodeOption(ProjectIdSchema)(value))
@@ -366,8 +370,11 @@ withTestPostgresLayer("ReleaseStore 与 IssueStore 跨包协同不变量", combi
             Option.some({ type: "in_next_release", anchorAt: baseNow }),
           ),
         )
-        const activities = yield* issueStore.listStatusActivity(p1, issueId, 5, Option.none())
-        const resolvedAt = activities.items[0]?.timestamp
+        const log = yield* ActionLog
+        const activities = yield* log.listForIssue(p1, issueId, 10, Option.none())
+        const resolvedAt = activities.items.find(
+          (item) => item.action.type === "status_changed" && item.action.status === "resolved",
+        )?.position.occurredAt
         if (resolvedAt === undefined) {
           assert.fail("未读到解决活动时间")
         }

@@ -22,14 +22,14 @@
 | 通知与回归   | 新问题、次数阈值与回归都能触发 webhook。回归由 5 秒宽限与「在下一个 Release 中解决」的闸门共同决定，迟到事件按事件时间归属，见 [issues](../packages/issues/AGENTS.md) 与 [Release](releases.md)。 |
 | 故障恢复     | 事件、计数与 Issue 同事务提交，inbox 去重保证重复消费不重复计数；告警走事务 outbox 与退避重试，失败可手动重试。worker 指标只定义未导出。                                                          |
 | 超限与清理   | 项目小时配额与 429、`X-Sentry-Rate-Limits` 生效，浏览器读得到限流头并退避；清理覆盖正文、索引行、inbox、产物与 Release。                                                                          |
-| 生命周期一致 | 正文与索引分离、半开区间时间边界、过期数据统一返回不可得并提示，见[架构](architecture.md)。Issue 行与活动不清理，见[已知缺口](#已知缺口)。                                                        |
+| 生命周期一致 | 正文与索引分离、半开区间时间边界、过期数据统一返回不可得并提示，见[架构](architecture.md)。Issue 行与动作事实不清理，见[已知缺口](#已知缺口)。                                                    |
 | 安全与自助   | 项目、key、token 与告警都能自助配置；组织与项目隔离、落库前[脱敏](scrubbing.md)、删除行为的语义齐备。                                                                                             |
 
 [运行验收](#运行验收)不在本期完成，上线前单独过。
 
 ## 后续期次
 
-第 2 期进行中：commit/deploy 关联已落地（`sentry-cli` 发布管理、提交/改动文件/部署记录、归档与删除保护），Issue 合并/取消合并、条件忽略与高级搜索已落地；剩余评论，以及 transaction/span 与 trace 视图、性能用量与配额。索引、分区与查询方案按[运行验收](#运行验收)的结果演进。
+第 2 期进行中：commit/deploy 关联已落地（`sentry-cli` 发布管理、提交/改动文件/部署记录、归档与删除保护），Issue 合并/取消合并、条件忽略、高级搜索与活动流收敛已落地；剩余 transaction/span 与 trace 视图、性能用量与配额。评论不单独立项，归入 Issue 活动/协作子系统，与订阅、通知、收件箱和外部同步一起设计（见[架构](architecture.md)）。索引、分区与查询方案按[运行验收](#运行验收)的结果演进。
 
 第 1 期收窄或收尾时推迟的：
 
@@ -37,18 +37,18 @@
 - 告警：邮件渠道、用户数阈值、environment 过滤、命中记录分页、投递批量重试、渠道侧的脱敏边界。
 - 分诊：批量删除；条件忽略暂不支持 Until escalating 周预测。
 - 管理：项目级保留期与配额界面、key 详情、令牌编辑、CSV 用量导出、按 key 限流。
-- 保留：Issue 行与活动的清理、已删 Issue 正文的即时回收。
+- 保留：Issue 行与动作事实的清理、已删 Issue 正文的即时回收。
 - 观测：实时推送（SSE/WebSocket）、worker 指标导出。
 - 产物：原生与 metro 的调试符号、分片压缩的验证。
 
 ## 已知缺口
 
-- 事实流已落地，有打日志与告警求值两个消费者；与 `issue_activities` 双写，展示面改读事实流并回填历史活动后删掉后者。动作事实永久保留，逐事件 `event_counted` 随事件保留期清理。
+- 事实流已落地，有打日志与告警求值两个消费者，Issue 详情时间线直接读事实流；历史 `issue_activities` 已按 `activity:{id}` 回填后删除。动作事实永久保留，逐事件 `event_counted` 随事件保留期清理。评论不按独立功能实现，归入 Issue 活动/协作子系统，待通知、收件箱、订阅与外部同步一起做，见[架构](architecture.md)。
 - 告警已有规则、节流、命中与 webhook 投递，控制台可增删改启停并查看命中与投递、手动重试失败投递；缺邮件渠道、用户数阈值、environment 过滤、命中记录分页与投递批量重试。
 - Release 已有实体、项目/环境关联、提交与部署关联、归档与删除保护，以及「在下一个 Release 中解决」的重开闸门，控制台有列表与详情（提交、改动文件、部署记录）与 Issue 详情可疑提交；缺按 ref 拉取提交的 SCM 集成、按 release 的 Issue 统计与孤儿提交清理，见 [Release](releases.md)。
-- Issue 有状态、优先级、负责人、单条删除、合并/取消合并、条件忽略（时长、次数/发生率、用户数阈值）与基于 Sentry 语法解析器的查询校验和错误反馈；高级搜索支持 `AND`/`OR`、括号、`!` 否定、任意事件标签与 `has:`、`times_seen`/`user_count` 数值比较、`first_seen`/`last_seen` 日期与 `release:` 条件，控制台提供字段与标签值/键建议。详情页的事件搜索复用同一套布尔/标签语法，按事件投影列、时间范围与标签筛选该 Issue 的事件列表、事件详情与前后导航，非法条件就地反馈并阻止请求；事件搜索不支持自由文本，也只覆盖 `events` 投影列与标签，不含正文里的 SDK、HTTP、堆栈等未索引字段。仍缺通配符、聚合字段、`first_release`/`regressed_in_release`/`issue.type`/`category`、更多分诊筛选项（bookmarks/subscribed/linked 等），以及评论、批量删除与 Until escalating 周预测。
+- Issue 有状态、优先级、负责人、单条删除、合并/取消合并、条件忽略（时长、次数/发生率、用户数阈值）与基于 Sentry 语法解析器的查询校验和错误反馈；高级搜索支持 `AND`/`OR`、括号、`!` 否定、任意事件标签与 `has:`、`times_seen`/`user_count` 数值比较、`first_seen`/`last_seen` 日期与 `release:` 条件，控制台提供字段与标签值/键建议。详情页的事件搜索复用同一套布尔/标签语法，按事件投影列、时间范围与标签筛选该 Issue 的事件列表、事件详情与前后导航，非法条件就地反馈并阻止请求；事件搜索不支持自由文本，也只覆盖 `events` 投影列与标签，不含正文里的 SDK、HTTP、堆栈等未索引字段。仍缺通配符、聚合字段、`first_release`/`regressed_in_release`/`issue.type`/`category`、更多分诊筛选项（bookmarks/subscribed/linked 等），以及批量删除与 Until escalating 周预测。
 - 控制台覆盖组织 / 项目 / 账户三层设置，项目列表、新建项目、通用设置、Project Teams、Client Keys、个人令牌可用，其余入口是占位页；缺项目级保留期、key 详情、令牌编辑。
-- 清理覆盖正文、索引行与 inbox 去重记录，Issue 行与活动永久增长；缺已删 Issue 正文的即时回收与过期直链文案。
+- 清理覆盖正文、索引行与 inbox 去重记录，Issue 行与动作事实永久增长；缺已删 Issue 正文的即时回收与过期直链文案。
 - 接入覆盖用量记账、项目小时配额与 429、item 数量上限与 `client_report`；浏览器侧用 `@sentry/browser` 9.47.2 的压缩包实测过接入、debug id 匹配、上下文与 429 退避头。事件标签在写入时从原始事件 `tags` 提取到 `events.tags`，存量事件未回填。缺 store/minidump/security 端点、单 item 体积上限、附件与上下文字段。
 - 脱敏按 Relay 的 `@common:filter` 在 `normalize` 落地（见 [脱敏](scrubbing.md)）；缺项目级 `sensitiveFields`/`safeFields`/IP 开关。
 - Source Maps 已完成上传协议、debug id 索引、帧还原、源码上下文与控制台页面；剩余的是调试符号（原生/metro）与分片压缩的验证，见 [Source Maps](source-maps.md)。

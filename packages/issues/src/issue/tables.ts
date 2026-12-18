@@ -46,7 +46,6 @@ import {
   IssueViewSchema,
   IssueViewStatusSchema,
   SavedIssueViewSchema,
-  StatusActivitySchema,
 } from "./model.ts"
 
 export const issues = snakeCase.table(
@@ -155,29 +154,6 @@ export const groupHashes = snakeCase.table(
   (table) => [
     primaryKey({ columns: [table.projectId, table.strategy, table.hash] }),
     index("group_hashes_issue_idx").on(table.issueId),
-  ],
-)
-
-export const issueActivities = snakeCase.table(
-  "issue_activities",
-  {
-    id: uuid().primaryKey().defaultRandom(),
-    projectId: text().notNull(),
-    issueId: uuid()
-      .notNull()
-      .references(() => issues.id, { onDelete: "cascade" }),
-    actorId: text(),
-    previousStatus: text({ enum: ISSUE_STATUS_VALUES }).notNull(),
-    status: text({ enum: ISSUE_STATUS_VALUES }).notNull(),
-    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
-  },
-  (table) => [
-    index("issue_activities_issue_idx").on(
-      table.projectId,
-      table.issueId,
-      table.createdAt,
-      table.id,
-    ),
   ],
 )
 
@@ -324,5 +300,4 @@ export const encodeSavedIssueViewUpdate = Schema.encodeEffect(
 export const decodeIssue = decodeRow(IssueSchema)
 export const decodeSavedIssueView = decodeRow(SavedIssueViewSchema)
 export const decodeSavedIssueViews = decodeRows(SavedIssueViewSchema)
-export const decodeStatusActivities = decodeRows(StatusActivitySchema)
 export const decodeGroupHash = decodeRow(createSelectSchema(groupHashes))
