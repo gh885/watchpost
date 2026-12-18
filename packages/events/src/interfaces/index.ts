@@ -4,6 +4,9 @@ import { Schema } from "effect"
 export const TraceContextSchema = Schema.Struct({
   trace_id: Schema.optionalKey(Schema.String),
   span_id: Schema.optionalKey(Schema.String),
+  parent_span_id: Schema.optionalKey(Schema.String),
+  op: Schema.optionalKey(Schema.String),
+  status: Schema.optionalKey(Schema.String),
 })
 export type TraceContext = typeof TraceContextSchema.Type
 
@@ -11,6 +14,19 @@ export const ContextsSchema = Schema.Struct({
   trace: Schema.optionalKey(TraceContextSchema),
 })
 export type Contexts = typeof ContextsSchema.Type
+
+export const SpanSchema = Schema.Struct({
+  span_id: Schema.String,
+  trace_id: Schema.optionalKey(Schema.String),
+  parent_span_id: Schema.optionalKey(Schema.String),
+  op: Schema.optionalKey(Schema.String),
+  description: Schema.optionalKey(Schema.String),
+  start_timestamp: Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 253402300799 })),
+  timestamp: Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 253402300799 })),
+  status: Schema.optionalKey(Schema.String),
+  tags: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
+})
+export type Span = typeof SpanSchema.Type
 
 export const FrameSchema = Schema.Struct({
   filename: Schema.optionalKey(Schema.String),
@@ -105,6 +121,10 @@ export const EventSchema = Schema.Struct({
   message: Schema.optionalKey(MessageSchema),
   exception: Schema.optionalKey(ExceptionSchema),
   contexts: Schema.optionalKey(ContextsSchema),
+  transaction: Schema.optionalKey(Schema.String),
+  start_timestamp: Schema.optionalKey(TimestampSchema),
+  spans: Schema.optionalKey(Schema.Array(SpanSchema)),
+  measurements: Schema.optionalKey(Schema.Record(Schema.String, Schema.Finite)),
   user: Schema.optionalKey(UserSchema),
   fingerprint: Schema.optionalKey(Schema.Array(Schema.String)),
 })

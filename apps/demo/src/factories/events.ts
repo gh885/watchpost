@@ -199,7 +199,7 @@ const baseEvent = <T extends "error" | "transaction">(
   release: faker.number.float() < 0.8 ? RELEASES[0] : RELEASES[1],
 })
 
-const traceContext = () => ({ trace: { trace_id: hex(32, ""), span_id: hex(16) } })
+const traceContext = () => ({ trace: { trace_id: hex(32, ""), span_id: hex(16, "") } })
 
 const makeErrorEvent = (
   project: DemoProject,
@@ -348,10 +348,25 @@ export const seedProjectEvents = Effect.fn("demo.seedProjectEvents")(function* (
 
   for (const route of KIND[project.kind].routes) {
     const timestamp = now - faker.number.int({ min: 60, max: 7200 })
+    const trace = traceContext()
+    const start = timestamp - faker.number.float({ min: 0.1, max: 1.2 })
     const encoded: typeof EventSchema.Encoded = {
       ...baseEvent("transaction", project, timestamp),
-      message: { formatted: route },
-      contexts: traceContext(),
+      transaction: route,
+      start_timestamp: start,
+      contexts: { trace: { ...trace.trace, op: "http.server", status: "ok" } },
+      spans: [
+        {
+          span_id: hex(16, ""),
+          parent_span_id: trace.trace.span_id,
+          op: "db.query",
+          description: route,
+          start_timestamp: start + 0.05,
+          timestamp,
+          status: "ok",
+          tags: { route },
+        },
+      ],
     }
     yield* saveEvent(encoded, timestamp)
     eventTotal += 1

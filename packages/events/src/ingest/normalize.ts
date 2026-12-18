@@ -6,6 +6,7 @@ import {
   type ExceptionValue,
   type ProjectEvent,
   type RawEvent,
+  type Span,
 } from "@watchpost/events/interfaces"
 import { Option, Predicate } from "effect"
 
@@ -23,7 +24,9 @@ const MAX_FIELD_LENGTH = 200
 const MAX_FUTURE_SECONDS = 60
 const MAX_EXCEPTION_VALUES = 10
 const MAX_EXCEPTION_VALUE_LENGTH = 8192
+const MAX_SPANS = 1000
 const TRACE_ID_PATTERN = /^[0-9a-f]{32}$/u
+const SPAN_ID_PATTERN = /^[0-9a-f]{16}$/u
 
 const CANONICAL_KEYS = [
   "type",
@@ -35,23 +38,59 @@ const CANONICAL_KEYS = [
   "release",
   "message",
   "exception",
+  "transaction",
+  "start_timestamp",
+  "measurements",
 ] as const
+
+const clampTimestamp = (value: number, now: number): number =>
+  value > now + MAX_FUTURE_SECONDS ? now : value
+
+const normalizeTraceId = (value: Option.Option<string>): Option.Option<string> =>
+  Option.filter(
+    Option.map(value, (id) => id.toLowerCase()),
+    (id) => TRACE_ID_PATTERN.test(id),
+  )
+
+const normalizeSpanId = (value: Option.Option<string>): Option.Option<string> =>
+  Option.filter(
+    Option.map(value, (id) => id.toLowerCase()),
+    (id) => SPAN_ID_PATTERN.test(id),
+  )
 
 const normalizeContexts = (contexts: Option.Option<Contexts>): Option.Option<Contexts> =>
   Option.flatMap(contexts, (value) =>
     Option.map(Option.fromUndefinedOr(value.trace), (trace) => ({
       trace: {
-        ...present(
-          "trace_id",
-          Option.filter(
-            Option.map(Option.fromUndefinedOr(trace.trace_id), (id) => id.toLowerCase()),
-            (id) => TRACE_ID_PATTERN.test(id),
-          ),
-        ),
+        ...present("trace_id", normalizeTraceId(Option.fromUndefinedOr(trace.trace_id))),
         ...present("span_id", Option.fromUndefinedOr(trace.span_id)),
+        ...present("parent_span_id", normalizeSpanId(Option.fromUndefinedOr(trace.parent_span_id))),
+        ...present("op", cleanNonEmpty(Option.fromUndefinedOr(trace.op), MAX_FIELD_LENGTH)),
+        ...present("status", cleanNonEmpty(Option.fromUndefinedOr(trace.status), MAX_FIELD_LENGTH)),
       },
     })),
   )
+
+const normalizeSpan = (span: Span, options: NormalizeOptions): Option.Option<Span> =>
+  Option.gen(function* () {
+    const spanId = yield* normalizeSpanId(Option.some(span.span_id))
+    const start = clampTimestamp(span.start_timestamp, options.now)
+    const end = Math.max(start, clampTimestamp(span.timestamp, options.now))
+    return {
+      span_id: spanId,
+      ...present("trace_id", normalizeTraceId(Option.fromUndefinedOr(span.trace_id))),
+      ...present("parent_span_id", normalizeSpanId(Option.fromUndefinedOr(span.parent_span_id))),
+      ...present("op", cleanNonEmpty(Option.fromUndefinedOr(span.op), MAX_FIELD_LENGTH)),
+      ...present(
+        "description",
+        cleanNonEmpty(Option.fromUndefinedOr(span.description), MAX_FIELD_LENGTH),
+      ),
+      start_timestamp: start,
+      timestamp: end,
+      ...present("status", cleanNonEmpty(Option.fromUndefinedOr(span.status), MAX_FIELD_LENGTH)),
+      ...present("tags", Option.fromUndefinedOr(span.tags)),
+    }
+  })
 
 const normalizeExceptionValue = (
   entry: ExceptionValue,
@@ -108,10 +147,33 @@ const patchRaw = (raw: RawEvent, event: Event, contexts: Option.Option<Contexts>
 export const normalize = (input: ProjectEvent, options: NormalizeOptions): ProjectEvent => {
   const source = input.event
   const contexts = normalizeContexts(Option.fromUndefinedOr(source.contexts))
+  const startTimestamp = Option.map(Option.fromUndefinedOr(source.start_timestamp), (value) =>
+    clampTimestamp(value, options.now),
+  )
+  const clampedEnd = clampTimestamp(source.timestamp, options.now)
+  const timestamp = Option.match(startTimestamp, {
+    onNone: () => clampedEnd,
+    onSome: (start) => Math.max(start, clampedEnd),
+  })
+  const spans = Option.map(Option.fromUndefinedOr(source.spans), (entries) =>
+    entries.slice(0, MAX_SPANS).flatMap((entry) =>
+      Option.match(normalizeSpan(entry, options), {
+        onNone: () => [],
+        onSome: (span) => [span],
+      }),
+    ),
+  )
   const event: Event = {
     type: source.type,
     event_id: source.event_id,
-    timestamp: source.timestamp > options.now + MAX_FUTURE_SECONDS ? options.now : source.timestamp,
+    timestamp,
+    ...present(
+      "transaction",
+      cleanNonEmpty(Option.fromUndefinedOr(source.transaction), MAX_FIELD_LENGTH),
+    ),
+    ...present("start_timestamp", startTimestamp),
+    ...present("spans", spans),
+    ...present("measurements", Option.fromUndefinedOr(source.measurements)),
     ...present(
       "environment",
       cleanNonEmpty(Option.fromUndefinedOr(source.environment), MAX_FIELD_LENGTH),

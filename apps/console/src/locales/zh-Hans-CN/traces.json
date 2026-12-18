@@ -1,0 +1,16 @@
+{
+  "empty.spans": "该 Trace 还没有 Span 数据。",
+  "errors.levelFallback": "错误",
+  "errors.noTransaction": "无事务",
+  "errors.title": "关联错误（{{count}}）",
+  "span.defaultOp": "Span",
+  "span.environment": "环境 {{environment}}",
+  "span.errors": "{{count}} 个错误",
+  "span.parent": "父 Span {{id}}",
+  "span.release": "Release {{release}}",
+  "span.transaction": "事务",
+  "summary.duration": "总耗时 {{duration}}",
+  "summary.errors": "{{count}} 个错误",
+  "summary.spans": "{{count}} 个 Span",
+  "title": "Trace"
+}

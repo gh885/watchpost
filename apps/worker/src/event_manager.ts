@@ -13,6 +13,7 @@ import type { IngestError } from "@watchpost/inbox/service"
 import { IssueStore, type IssueError } from "@watchpost/issues/service"
 import { Database, type Db, atDecode } from "@watchpost/postgres"
 import { ReleaseStore, type ReleaseError } from "@watchpost/releases/service"
+import { TraceStore, type TraceStoreError } from "@watchpost/traces/service"
 import { Context, Effect, Layer, Option, Schema } from "effect"
 import { Digest } from "effect/crypto"
 
@@ -27,6 +28,7 @@ export type SaveOptions = {
 
 export type SaveResult =
   | { readonly kind: "stored"; readonly eventId: string; readonly issueId: string }
+  | { readonly kind: "transaction"; readonly eventId: string }
   | { readonly kind: "duplicate"; readonly eventId: string }
 
 const decodeProjectEvent = Schema.decodeEffect(ProjectEventSchema)
@@ -40,7 +42,13 @@ export class EventManager extends Context.Service<
       options: SaveOptions,
     ) => Effect.Effect<
       SaveResult,
-      StoreError | IssueError | ArtifactError | ReleaseError | UnavailableError | IngestError
+      | StoreError
+      | IssueError
+      | ArtifactError
+      | ReleaseError
+      | TraceStoreError
+      | UnavailableError
+      | IngestError
     >
   }
 >()("watchpost/event-manager/EventManager") {
@@ -51,6 +59,7 @@ export class EventManager extends Context.Service<
       const artifacts = yield* ArtifactStore
       const issues = yield* IssueStore
       const releases = yield* ReleaseStore
+      const traces = yield* TraceStore
       const database = yield* Database
       const digest = yield* Digest.Digest
 
@@ -65,12 +74,42 @@ export class EventManager extends Context.Service<
           normalize(symbolicated, { now: options.receivedAt, projectRoot: options.projectRoot }),
         ).pipe(atDecode)
         const { event: data, project_id: projectId } = event
+        const complete = Option.getOrElse(options.complete, () => Effect.void)
+        if (data.type === "transaction") {
+          return yield* database.transaction(
+            Effect.gen(function* () {
+              const result = yield* traces.recordTransaction({
+                projectId,
+                event: data,
+                raw: event.raw,
+                receivedAt: options.receivedAt,
+              })
+              yield* events.writeBody(event, options.receivedAt)
+              if (result.created) {
+                const environment = Option.fromUndefinedOr(data.environment)
+                yield* Option.match(Option.fromUndefinedOr(data.release), {
+                  onNone: () => Effect.void,
+                  onSome: (version) =>
+                    releases.ensure({
+                      projectId,
+                      version,
+                      environment,
+                      timestamp: data.timestamp,
+                    }),
+                })
+              }
+              yield* complete
+              return result.created
+                ? ({ kind: "transaction", eventId: data.event_id } as const)
+                : ({ kind: "duplicate", eventId: data.event_id } as const)
+            }),
+          )
+        }
         const { title, location } = describe(data)
         const grouping = getGrouping(data)
         const serialized = yield* encodeGrouping(grouping).pipe(atDecode)
         const hash = yield* digest.digestHex(Digest.sha256, new TextEncoder().encode(serialized))
         const environment = Option.fromUndefinedOr(data.environment)
-        const complete = Option.getOrElse(options.complete, () => Effect.void)
 
         return yield* database
           .transaction(
@@ -124,7 +163,12 @@ export class EventManager extends Context.Service<
           .pipe(
             Effect.catchTag(
               "DuplicateEvent",
-              (error): Effect.Effect<SaveResult, StoreError | IngestError | UnavailableError> =>
+              (
+                error,
+              ): Effect.Effect<
+                SaveResult,
+                StoreError | TraceStoreError | IngestError | UnavailableError
+              > =>
                 database.transaction(
                   Effect.gen(function* () {
                     yield* events.writeBody(event, options.receivedAt)

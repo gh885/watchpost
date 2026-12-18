@@ -1,5 +1,6 @@
 import { RateLimited } from "@watchpost/contract"
 import { InvalidError } from "@watchpost/failure"
+import type { DataCategory } from "@watchpost/inbox"
 import { IngestQueue, OutcomeStore, type OutcomeRecord } from "@watchpost/inbox/service"
 import type { ProjectId } from "@watchpost/projects"
 import { ProjectStore } from "@watchpost/projects/service"
@@ -29,12 +30,17 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
 
   const recordOutcome = (
     outcome: OutcomeRecord["outcome"],
-    opts?: { readonly eventId?: string; readonly reason?: string; readonly ignore?: boolean },
+    opts?: {
+      readonly eventId?: string
+      readonly reason?: string
+      readonly ignore?: boolean
+      readonly category?: DataCategory
+    },
   ) => {
     const effect = outcomes.record(projectId, receivedAt, [
       {
         eventId: Option.fromUndefinedOr(opts?.eventId),
-        category: "error",
+        category: opts?.category ?? "error",
         outcome,
         reason: Option.fromUndefinedOr(opts?.reason),
         quantity: 1,
@@ -52,8 +58,13 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
   const reports = readClientReports(envelope)
   if (reports.length > 0) yield* outcomes.record(projectId, receivedAt, reports)
 
+  const eventItem = envelope.items.find(
+    (item) => item.header.type === "event" || item.header.type === "transaction",
+  )
+  const itemCategory: DataCategory =
+    eventItem?.header.type === "transaction" ? "transaction" : "error"
   const quota = Option.getOrNull(config.eventQuotaPerHour)
-  if (quota !== null && envelope.items.some((item) => item.header.type === "event")) {
+  if (quota !== null && eventItem !== undefined) {
     const windowStart = Math.floor(receivedAt / QUOTA_WINDOW_SECONDS) * QUOTA_WINDOW_SECONDS
     const accepted = yield* outcomes.acceptedCount(
       projectId,
@@ -62,22 +73,30 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
     )
     if (accepted >= quota) {
       const retryAfter = Math.ceil(windowStart + QUOTA_WINDOW_SECONDS - receivedAt)
-      yield* recordOutcome("rate_limited", { reason: RATE_LIMIT_REASON })
+      yield* recordOutcome("rate_limited", { reason: RATE_LIMIT_REASON, category: itemCategory })
       const response = yield* HttpServerRespondable.toResponse(
         new RateLimited({ detail: "项目用量超出配额", limit: quota, retry_after: retryAfter }),
       )
       return HttpServerResponse.setHeader(
         response,
         "x-sentry-rate-limits",
-        `${retryAfter}:error:project:${RATE_LIMIT_REASON}`,
+        `${retryAfter}:${itemCategory}:project:${RATE_LIMIT_REASON}`,
       )
     }
   }
 
   const event = yield* readEvent(envelope).pipe(
-    Effect.tapError(() => recordOutcome("invalid", { reason: "invalid_event", ignore: true })),
+    Effect.tapError(() =>
+      recordOutcome("invalid", {
+        reason: "invalid_event",
+        ignore: true,
+        category: itemCategory,
+      }),
+    ),
   )
   if (Option.isSome(event)) {
+    const category: DataCategory =
+      event.value.event.type === "transaction" ? "transaction" : "error"
     yield* (yield* IngestQueue).insert({
       version: 1,
       event: { project_id: projectId, event: event.value.event, raw: event.value.raw },
@@ -85,7 +104,7 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
       ...(Option.isSome(config.projectRoot) ? { projectRoot: config.projectRoot.value } : {}),
       configRevision: config.revision,
     })
-    yield* recordOutcome("accepted", { eventId: event.value.event.event_id })
+    yield* recordOutcome("accepted", { eventId: event.value.event.event_id, category })
   }
 
   return { id: Option.getOrNull(Option.map(event, (value) => value.event.event_id)) }

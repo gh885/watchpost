@@ -38,8 +38,33 @@ export type DecodedPayload = {
 }
 
 const traceSchema = Schema.Struct(
-  discardInvalidFields({ trace_id: Schema.String, span_id: Schema.String }),
-).check(Schema.makeFilter((trace) => trace.trace_id !== undefined || trace.span_id !== undefined))
+  discardInvalidFields({
+    trace_id: Schema.String,
+    span_id: Schema.String,
+    parent_span_id: Schema.String,
+    op: Schema.String,
+    status: Schema.String,
+  }),
+).check(
+  Schema.makeFilter(
+    (trace) =>
+      trace.trace_id !== undefined ||
+      trace.span_id !== undefined ||
+      trace.parent_span_id !== undefined,
+  ),
+)
+
+const spanPayloadSchema = Schema.Struct({
+  span_id: Schema.String,
+  start_timestamp: Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 253402300799 })),
+  timestamp: Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 253402300799 })),
+  trace_id: discardInvalid(Schema.String),
+  parent_span_id: discardInvalid(Schema.String),
+  op: discardInvalid(Schema.String),
+  description: discardInvalid(Schema.String),
+  status: discardInvalid(Schema.String),
+  tags: discardInvalid(Schema.Record(Schema.String, Schema.String)),
+})
 
 const contextsSchema = Schema.Struct({
   trace: discardInvalid(traceSchema),
@@ -96,6 +121,7 @@ const payloadSchema = Schema.Struct({
   logentry: discardInvalid(messageSchema),
   exception: discardInvalid(exceptionSchema),
   contexts: discardInvalid(contextsSchema),
+  spans: discardInvalid(discardInvalidItems(spanPayloadSchema)),
 })
 
 const decodeFields = Schema.decodeUnknownResult(payloadSchema)
@@ -144,6 +170,7 @@ const flattenException = (
 
 export const decodePayload = (
   payload: Uint8Array,
+  defaultType: EventType = "error",
 ): Result.Result<DecodedPayload, PayloadErrorCode> => {
   const body = Option.flatMap(decodeUtf8(payload), parseJsonObject)
   if (Option.isNone(body)) return Result.fail("MalformedPayload")
@@ -161,7 +188,7 @@ export const decodePayload = (
   return Result.succeed({
     event: {
       ...fields,
-      type: fields.type ?? ("error" as const),
+      type: fields.type ?? defaultType,
       ...(Option.isSome(merged) ? { message: merged.value } : {}),
       ...(Option.isSome(flattened) ? { exception: flattened.value } : {}),
     },

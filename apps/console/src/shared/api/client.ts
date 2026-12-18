@@ -22,6 +22,8 @@ export type {
   ProjectListItem,
   SavedIssueView,
   StoredEvent,
+  TraceError,
+  TraceSpan,
 } from "@watchpost/contract"
 
 export function callApi<A, E>(

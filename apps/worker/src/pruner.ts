@@ -4,6 +4,7 @@ import { IngestQueue, OutcomeStore } from "@watchpost/inbox/service"
 import { ActionLog, IssueStore } from "@watchpost/issues/service"
 import { Database } from "@watchpost/postgres"
 import { ReleaseStore } from "@watchpost/releases/service"
+import { TraceStore } from "@watchpost/traces/service"
 import { DateTime, Duration, Effect, Layer, Schedule } from "effect"
 
 const MILLIS_PER_DAY = 86_400_000
@@ -45,11 +46,14 @@ export const pruner = (eventRetentionDays: number, inboxRetentionDays: number) =
       const releaseStore = yield* ReleaseStore
       const issueStore = yield* IssueStore
       const actionLog = yield* ActionLog
+      const traces = yield* TraceStore
       const sweep = Effect.gen(function* () {
         const now = DateTime.toEpochMillis(yield* DateTime.now)
         const eventBefore = daysAgo(now, eventRetentionDays)
         const removed = yield* store.prune(eventBefore, SWEEP_BATCH_SIZE)
         yield* logIf(removed.events > 0 || removed.nodes > 0, "已清理过期事件", removed)
+        const removedSpans = yield* traces.prune(eventBefore, SWEEP_BATCH_SIZE)
+        yield* logIf(removedSpans > 0, "已清理过期 Span", { removed: removedSpans })
         const removedOutcomes = yield* outcomes.prune(eventBefore)
         yield* logIf(removedOutcomes > 0, "已清理过期用量记录", { removed: removedOutcomes })
         const removedOccurrences = yield* actionLog.pruneOccurrences(eventBefore)

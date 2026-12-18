@@ -45,11 +45,13 @@ export const consumer = (options: {
 
       const recordFailure = Effect.fnUntraced(function* (delivery: Delivery, code: string) {
         const receivedAt = DateTime.toEpochMillis(yield* DateTime.now) / 1000
+        const category =
+          delivery.payload.event.event.type === "transaction" ? "transaction" : "error"
         yield* recorded
           .record(delivery.payload.event.project_id, receivedAt, [
             {
               eventId: Option.some(delivery.payload.event.event.event_id),
-              category: "error",
+              category,
               outcome: "invalid",
               reason: Option.some(code),
               quantity: 1,

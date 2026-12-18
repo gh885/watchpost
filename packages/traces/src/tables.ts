@@ -1,0 +1,52 @@
+import { epochSeconds } from "@watchpost/postgres"
+import { createInsertSchema } from "drizzle-orm/effect-schema"
+import { boolean, index, jsonb, primaryKey, snakeCase, text, timestamp } from "drizzle-orm/pg-core"
+import { Schema } from "effect"
+
+const optionalString = Schema.OptionFromNullOr(Schema.String)
+
+export const spans = snakeCase.table(
+  "spans",
+  {
+    projectId: text().notNull(),
+    traceId: text().notNull(),
+    spanId: text().notNull(),
+    parentSpanId: text(),
+    transactionEventId: text().notNull(),
+    isTransaction: boolean().notNull(),
+    op: text(),
+    description: text(),
+    startTimestamp: timestamp({ withTimezone: true }).notNull(),
+    endTimestamp: timestamp({ withTimezone: true }).notNull(),
+    status: text(),
+    tags: jsonb().$type<Readonly<Record<string, string>>>().notNull().default({}),
+    release: text(),
+    environment: text(),
+    receivedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.projectId, table.traceId, table.spanId] }),
+    index("spans_timeline_idx").on(
+      table.projectId,
+      table.traceId,
+      table.startTimestamp,
+      table.spanId,
+    ),
+    index("spans_received_at_idx").on(table.receivedAt),
+  ],
+)
+
+export const encodeSpanInsert = Schema.encodeEffect(
+  createInsertSchema(spans, {
+    startTimestamp: () => epochSeconds,
+    endTimestamp: () => epochSeconds,
+    receivedAt: () => epochSeconds,
+    parentSpanId: () => optionalString,
+    op: () => optionalString,
+    description: () => optionalString,
+    status: () => optionalString,
+    tags: () => Schema.Record(Schema.String, Schema.String),
+    release: () => optionalString,
+    environment: () => optionalString,
+  }),
+)
