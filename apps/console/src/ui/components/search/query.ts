@@ -1,9 +1,12 @@
 import {
   parseIssueSearchSyntax,
   splitIssueSearchFreeText,
+  type IssueSearchSyntaxResult,
   type IssueSearchSyntaxToken,
   type IssueSearchTokenInvalid,
 } from "@watchpost/issues"
+
+export type SearchSyntaxParser = (query: string) => IssueSearchSyntaxResult
 
 export type SearchToken =
   | {
@@ -11,6 +14,7 @@ export type SearchToken =
       readonly key: string
       readonly value: string
       readonly negated: boolean
+      readonly operator?: string
       readonly invalid?: IssueSearchTokenInvalid
     }
   | {
@@ -51,8 +55,12 @@ const FILTER_TOKEN_PATTERN = /^!?[A-Za-z][A-Za-z0-9_.-]*:/
 
 const quoteValue = (value: string): string => `"${value.replace(/"/g, '\\"')}"`
 
+const RESERVED_TEXT_PATTERN = /^(AND|OR)$/i
+
 const quoteIfNeeded = (value: string): string =>
-  value === "" || /[\s"]/.test(value) ? quoteValue(value) : value
+  value === "" || /[()\s"]/.test(value) || RESERVED_TEXT_PATTERN.test(value)
+    ? quoteValue(value)
+    : value
 
 const quoteKey = (key: string): string => (/^[A-Za-z0-9_.-]+$/.test(key) ? key : quoteValue(key))
 
@@ -66,6 +74,7 @@ const withInvalid = <T extends object>(
 
 const mapSyntaxToken = (token: IssueSearchSyntaxToken): readonly SearchToken[] => {
   if (token.kind === "filter") {
+    const operator = token.operator === "" || token.operator === "=" ? undefined : token.operator
     return [
       withInvalid(
         {
@@ -73,6 +82,7 @@ const mapSyntaxToken = (token: IssueSearchSyntaxToken): readonly SearchToken[] =
           key: token.key,
           value: token.value,
           negated: token.negated,
+          ...(operator === undefined ? {} : { operator }),
         },
         token.invalid,
       ),
@@ -118,8 +128,11 @@ const mapSyntaxToken = (token: IssueSearchSyntaxToken): readonly SearchToken[] =
   }))
 }
 
-export function parseSearchQuery(query: string): SearchToken[] {
-  const syntax = parseIssueSearchSyntax(query)
+export function parseSearchQuery(
+  query: string,
+  parseSyntax: SearchSyntaxParser = parseIssueSearchSyntax,
+): SearchToken[] {
+  const syntax = parseSyntax(query)
   if (syntax.syntaxError !== null) {
     const value = query.trim()
     return value === ""
@@ -146,7 +159,7 @@ export function serializeSearchToken(token: SearchToken): string {
       : quoteIfNeeded(token.value)
   }
   const value = isListValue(token.value) ? token.value : quoteIfNeeded(token.value)
-  return `${token.negated ? "!" : ""}${quoteKey(token.key)}:${value}`
+  return `${token.negated ? "!" : ""}${quoteKey(token.key)}:${token.operator ?? ""}${value}`
 }
 
 export function serializeSearchQuery(tokens: readonly SearchToken[]): string {

@@ -49,6 +49,7 @@ export const events = snakeCase.table(
     grouping: jsonb().$type<typeof GroupingSchema.Encoded>().notNull(),
     title: text().notNull(),
     location: jsonb().$type<Location>(),
+    tags: jsonb().$type<Readonly<Record<string, string>>>().notNull().default({}),
   },
   (table) => [
     uniqueIndex("events_project_event_id_idx").on(table.projectId, table.eventId),
@@ -116,6 +117,7 @@ export const encodeEventInsert = Schema.encodeEffect(
     url: () => optionalString,
     location: () => Schema.OptionFromNullOr(LocationSchema),
     grouping: () => GroupingSchema,
+    tags: () => Schema.Record(Schema.String, Schema.String),
     configRevision: (column) => column.check(Schema.isGreaterThan(0)),
   }),
 )

@@ -4,7 +4,7 @@ import type { ProjectId } from "@watchpost/projects"
 import { and, desc, eq, sql } from "drizzle-orm"
 import { Effect, Option } from "effect"
 
-import { parseIssueSearch } from "../../../search/parse.ts"
+import { issueSearchEnvironments, parseIssueSearch } from "../../../search/parse.ts"
 import type { EventTable } from "../../event-table.ts"
 import type { ListOptions } from "../../service.ts"
 import { issueProjection, issues } from "../../tables.ts"
@@ -27,9 +27,10 @@ export const listIssues = Effect.fn("IssueStore.list")(function* (
   const window = yield* resolveWindow(options, true)
   const startDate = toDate(window.start)
   const referenceDate = toDate(window.end)
+  const searchEnvironments = issueSearchEnvironments(parsed.expression)
   const envScope =
-    parsed.environments.length > 0
-      ? parsed.environments
+    searchEnvironments.length > 0
+      ? searchEnvironments
       : Option.getOrElse(options.environments, () => [])
   const metrics = listMetrics({
     db,

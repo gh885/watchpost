@@ -49,6 +49,8 @@ export type IssueListFilters = Omit<IssueFilters, "start" | "end"> & {
 
 export type IssueDetailFilters = Pick<GetIssueArgs["query"], "environment" | "start" | "end">
 
+export type IssueEventFilters = IssueDetailFilters & { readonly query?: string }
+
 export type IssueTagsFilters = {
   readonly environment: string | undefined
   readonly start: number | undefined
@@ -80,10 +82,11 @@ const scopedQuery = <A, E>(
   rest: readonly unknown[],
   operation: (api: ApiClient) => Effect.Effect<A, E>,
   issueId = "1",
+  enabled = true,
 ) =>
   queryOptions({
     queryKey: keyOf(userId, projectId, ...rest),
-    enabled: hasScope(userId, projectId, issueId),
+    enabled: enabled && hasScope(userId, projectId, issueId),
     queryFn: ({ signal }) => callApi(operation, signal),
   })
 
@@ -151,19 +154,27 @@ export const issueEventQueryOptions = (
   userId: Option.Option<string>,
   projectId: string,
   issueId: string,
-  { eventId, ...filters }: IssueDetailFilters & { readonly eventId?: string },
-) =>
-  scopedQuery(
+  { eventId, query, ...filters }: IssueEventFilters & { readonly eventId?: string },
+  enabled = true,
+) => {
+  const search = query === undefined ? {} : { query }
+  return scopedQuery(
     userId,
     projectId,
-    ["event", issueId, { ...filters, ...(eventId === undefined ? {} : { eventId }) }],
+    ["event", issueId, { ...filters, ...search, ...(eventId === undefined ? {} : { eventId }) }],
     (api) =>
       api.issues.selectIssueEvent({
         params: issueParams(projectId, issueId),
-        query: eventId === undefined ? filters : { ...filters, eventId: decodeEventId(eventId) },
+        query: {
+          ...filters,
+          ...search,
+          ...(eventId === undefined ? {} : { eventId: decodeEventId(eventId) }),
+        },
       }),
     issueId,
+    enabled,
   )
+}
 
 export const issueTagsQueryOptions = (
   userId: Option.Option<string>,
@@ -198,6 +209,13 @@ export const useIssueTagValues = (userId: Option.Option<string>, projectId: stri
   useQuery(
     scopedQuery(userId, projectId, ["tags", key], (api) =>
       api.issues.getIssueTagValues({ params: projectParams(projectId), query: { key, limit: 20 } }),
+    ),
+  )
+
+export const useIssueTagKeys = (userId: Option.Option<string>, projectId: string) =>
+  useQuery(
+    scopedQuery(userId, projectId, ["tag-keys"], (api) =>
+      api.issues.getIssueTagKeys({ params: projectParams(projectId), query: { limit: 50 } }),
     ),
   )
 

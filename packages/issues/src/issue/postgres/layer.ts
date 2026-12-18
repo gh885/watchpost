@@ -14,6 +14,7 @@ import {
   listMergedIssues,
   listSavedViews,
   listStatusActivity,
+  listTagKeys,
   listTagValues,
   mergeIssues,
   recordIssue,
@@ -37,6 +38,7 @@ export const issueStoreLayer = (events: EventTable) =>
       tags: (projectId, issueId, options) => listIssueTags(events, projectId, issueId, options),
       tagValues: (projectId, key, search, limit) =>
         listTagValues(events, projectId, key, search, limit),
+      tagKeys: (projectId, search, limit) => listTagKeys(events, projectId, search, limit),
       listViews: listSavedViews,
       createView: createSavedView,
       updateView: updateSavedView,

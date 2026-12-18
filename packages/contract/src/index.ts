@@ -61,6 +61,7 @@ export type CreateProjectArgs = EndpointArgs<typeof projectsGroup, "createProjec
 export type UpdateProjectArgs = EndpointArgs<typeof projectsGroup, "updateProject">
 
 export {
+  EVENT_TYPE_VALUES,
   EventIdSchema,
   LEVEL_VALUES,
   LevelSchema,

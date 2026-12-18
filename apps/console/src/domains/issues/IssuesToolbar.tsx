@@ -1,21 +1,231 @@
 import { LEVEL_VALUES } from "@watchpost/contract"
 import { Option } from "effect"
-import { useCallback, useState } from "react"
+import type { TFunction } from "i18next"
+import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import type { OrganizationMember } from "#/domains/organizations/queries.ts"
-import { callApi, type ProjectListItem } from "#/shared/api/client.ts"
-import { decodeProjectId } from "#/shared/api/ids.ts"
+import type { ProjectListItem } from "#/shared/api/client.ts"
+import {
+  parseSearchQuery,
+  type SearchFilterKeyOption,
+  type SearchFilterKeySection,
+} from "@/components/search/query.ts"
 import { Button, ButtonGroup, SearchBar, toast } from "@/index.ts"
 
 import { IssueDateRange } from "./IssueDateRange.tsx"
 import { IssueSort } from "./IssueSort.tsx"
-import { useIssueTagValues } from "./queries.ts"
+import { useIssueTagKeys, useIssueTagValues } from "./queries.ts"
 import { loadRecentSearches, recordRecentSearch } from "./recent-searches.ts"
 import { SaveIssueViewDialog } from "./SaveIssueViewDialog.tsx"
-import { issueSearchErrorMessage } from "./search-errors.ts"
+import { issueSearchLabels } from "./search-labels.ts"
+import {
+  customTagKeyOptions,
+  hasFilterValuesLoader,
+  tagValuesLoader,
+  type TagCount,
+} from "./search-suggestions.ts"
 import type { IssuesSearch, IssuesSearchPatch } from "./search.ts"
 import { IssueEnvironmentFilter, IssueProjectFilter } from "./SearchableFilterMenu.tsx"
+
+const QUICK_DATE_VALUES = ["-1h", "-24h", "-7d", "-30d"] as const
+const BUILTIN_EVENT_TAG_KEYS = [
+  "environment",
+  "release",
+  "user",
+  "browser",
+  "os",
+  "device",
+  "url",
+  "transaction",
+  "trace",
+  "platform",
+  "level",
+  "interface_type",
+] as const
+const KNOWN_SEARCH_KEYS = new Set([
+  "is",
+  "status",
+  "level",
+  "priority",
+  "issue.priority",
+  "environment",
+  "assigned",
+  "release",
+  "has",
+  "times_seen",
+  "timesseen",
+  "user_count",
+  "usercount",
+  "affectedusers",
+  "affected_users",
+  "users_seen",
+  "usersseen",
+  "first_seen",
+  "firstseen",
+  "age",
+  "last_seen",
+  "lastseen",
+  "date",
+])
+
+const issueKeyOptions = (
+  t: TFunction<"issues">,
+  assignedFacets: readonly TagCount[],
+  members: readonly OrganizationMember[],
+): readonly SearchFilterKeyOption[] => {
+  const assignedOptions = assignedFacets
+    .map((facet) => {
+      const member = members.find((item) => item.id === facet.value)
+      return {
+        value: facet.value,
+        label: member?.name ?? member?.email ?? facet.value,
+        count: facet.count,
+      }
+    })
+    .filter(Boolean)
+  return [
+    {
+      key: "is",
+      type: "string",
+      description: t("search.keyIs"),
+      values: [
+        {
+          value: "unresolved",
+          label: t("feed.queryUnresolved"),
+          description: t("search.isUnresolved"),
+        },
+        { value: "resolved", description: t("search.isResolved") },
+        { value: "ignored", description: t("search.isIgnored") },
+        { value: "assigned", description: t("search.isAssigned") },
+        { value: "unassigned", description: t("search.isUnassigned") },
+        { value: "new", description: t("search.isNew") },
+        { value: "ongoing", description: t("search.isOngoing") },
+        { value: "escalating", description: t("search.isEscalating") },
+        { value: "regressed", description: t("search.isRegressed") },
+      ],
+    },
+    {
+      key: "status",
+      type: "string",
+      description: t("search.keyStatus"),
+      values: [
+        { value: "unresolved", description: t("search.isUnresolved") },
+        { value: "resolved", description: t("search.isResolved") },
+        { value: "ignored", description: t("search.isIgnored") },
+      ],
+    },
+    {
+      key: "assigned",
+      description: t("search.assignedDescription"),
+      getValues: (searchTerm: string) => {
+        const wanted = searchTerm.toLowerCase()
+        const options = assignedOptions.filter(
+          (option) =>
+            option.value.toLowerCase().includes(wanted) ||
+            option.label.toLowerCase().includes(wanted),
+        )
+        return Promise.resolve([{ value: "none", description: t("feed.unassigned") }, ...options])
+      },
+    },
+    {
+      key: "priority",
+      description: t("search.keyPriority"),
+      values: [
+        { value: "high", label: t("feed.high") },
+        { value: "medium", label: t("feed.medium") },
+        { value: "low", label: t("feed.low") },
+      ],
+    },
+    {
+      key: "times_seen",
+      type: "number",
+      description: t("search.keyTimesSeen"),
+    },
+    {
+      key: "user_count",
+      type: "number",
+      description: t("search.keyUserCount"),
+    },
+  ]
+}
+
+const eventFilterKeyOptions = (t: TFunction<"issues">): readonly SearchFilterKeyOption[] => [
+  {
+    key: "level",
+    description: t("search.keyLevel"),
+    values: LEVEL_VALUES.map((value) => ({ value })),
+  },
+  {
+    key: "first_seen",
+    type: "date",
+    description: t("search.keyFirstSeen"),
+    values: QUICK_DATE_VALUES.map((value) => ({ value })),
+  },
+  {
+    key: "last_seen",
+    type: "date",
+    description: t("search.keyLastSeen"),
+    values: QUICK_DATE_VALUES.map((value) => ({ value })),
+  },
+]
+
+const eventTagKeyOptions = ({
+  t,
+  projectId,
+  customKeys,
+}: {
+  readonly t: TFunction<"issues">
+  readonly projectId: string | undefined
+  readonly customKeys: readonly TagCount[]
+}): readonly SearchFilterKeyOption[] => [
+  {
+    key: "environment",
+    description: t("search.keyEnvironment"),
+    getValues: tagValuesLoader(projectId, "environment"),
+  },
+  {
+    key: "release",
+    description: t("search.keyRelease"),
+    getValues: tagValuesLoader(projectId, "release"),
+  },
+  {
+    key: "has",
+    description: t("search.keyHas"),
+    getValues: hasFilterValuesLoader({
+      projectId,
+      builtinKeys: BUILTIN_EVENT_TAG_KEYS,
+      isKnownKey: (key) => KNOWN_SEARCH_KEYS.has(key),
+    }),
+  },
+  ...customTagKeyOptions({
+    t,
+    projectId,
+    customKeys,
+    isKnownKey: (key) => KNOWN_SEARCH_KEYS.has(key),
+  }),
+]
+
+const issueSearchSections = ({
+  t,
+  projectId,
+  assignedFacets,
+  members,
+  customKeys,
+}: {
+  readonly t: TFunction<"issues">
+  readonly projectId: string | undefined
+  readonly assignedFacets: readonly TagCount[]
+  readonly members: readonly OrganizationMember[]
+  readonly customKeys: readonly TagCount[]
+}): readonly SearchFilterKeySection[] => [
+  { label: t("search.sectionIssues"), keys: issueKeyOptions(t, assignedFacets, members) },
+  { label: t("search.sectionEventFilters"), keys: eventFilterKeyOptions(t) },
+  {
+    label: t("search.sectionEventTags"),
+    keys: eventTagKeyOptions({ t, projectId, customKeys }),
+  },
+]
 
 export function IssuesToolbar({
   search,
@@ -38,6 +248,7 @@ export function IssuesToolbar({
   const envValues = (
     useIssueTagValues(userOption, projectId ?? "", "environment").data?.values ?? []
   ).map((facet) => facet.value)
+  const tagKeys = useIssueTagKeys(userOption, projectId ?? "").data?.keys ?? []
   const recentKey = `watchpost:recent-issue-searches:${userId ?? "anonymous"}:${projectId ?? "all"}`
   const [recentState, setRecentState] = useState(() => ({
     key: recentKey,
@@ -46,109 +257,13 @@ export function IssuesToolbar({
   const recentQueries =
     recentState.key === recentKey ? recentState.queries : loadRecentSearches(recentKey)
   const [saveOpen, setSaveOpen] = useState(false)
-
-  const loadTagValues = useCallback(
-    async (key: string, searchTerm: string, signal?: AbortSignal) => {
-      if (projectId === undefined || projectId === "") return []
-      try {
-        return (
-          await callApi(
-            (api) =>
-              api.issues.getIssueTagValues({
-                params: { projectId: decodeProjectId(projectId) },
-                query: { key, ...(searchTerm !== "" ? { search: searchTerm } : {}), limit: 20 },
-              }),
-            signal,
-          )
-        ).values
-      } catch {
-        return []
-      }
-    },
-    [projectId],
-  )
-
-  const filterKeySections = [
-    {
-      label: t("search.sectionIssues"),
-      keys: [
-        {
-          key: "is",
-          type: "string" as const,
-          description: t("search.keyIs"),
-          values: [
-            {
-              value: "unresolved",
-              label: t("feed.queryUnresolved"),
-              description: t("search.isUnresolved"),
-            },
-            { value: "resolved", description: t("search.isResolved") },
-            { value: "ignored", description: t("search.isIgnored") },
-            { value: "assigned", description: t("search.isAssigned") },
-            { value: "unassigned", description: t("search.isUnassigned") },
-            { value: "new", description: t("search.isNew") },
-            { value: "ongoing", description: t("search.isOngoing") },
-            { value: "escalating", description: t("search.isEscalating") },
-            { value: "regressed", description: t("search.isRegressed") },
-          ],
-        },
-        {
-          key: "assigned",
-          description: t("search.assignedDescription"),
-          getValues: (searchTerm: string) => {
-            const wanted = searchTerm.toLowerCase()
-            const options = (assignedFacets.data?.values ?? [])
-              .map((facet) => {
-                const member = members.find((item) => item.id === facet.value)
-                return {
-                  value: facet.value,
-                  label: member?.name ?? member?.email ?? facet.value,
-                  count: facet.count,
-                }
-              })
-              .filter(
-                (o) =>
-                  o.value.toLowerCase().includes(wanted) || o.label.toLowerCase().includes(wanted),
-              )
-            return Promise.resolve([
-              { value: "none", description: t("feed.unassigned") },
-              ...options,
-            ])
-          },
-        },
-        {
-          key: "priority",
-          description: t("search.keyPriority"),
-          values: [
-            { value: "high", label: t("feed.high") },
-            { value: "medium", label: t("feed.medium") },
-            { value: "low", label: t("feed.low") },
-          ],
-        },
-      ],
-    },
-    {
-      label: t("search.sectionEventFilters"),
-      keys: [
-        {
-          key: "level",
-          description: t("search.keyLevel"),
-          values: LEVEL_VALUES.map((value) => ({ value })),
-        },
-      ],
-    },
-    {
-      label: t("search.sectionEventTags"),
-      keys: [
-        {
-          key: "environment",
-          description: t("search.keyEnvironment"),
-          getValues: (searchTerm: string, signal?: AbortSignal) =>
-            loadTagValues("environment", searchTerm, signal),
-        },
-      ],
-    },
-  ]
+  const filterKeySections = issueSearchSections({
+    t,
+    projectId,
+    assignedFacets: assignedFacets.data?.values ?? [],
+    members,
+    customKeys: tagKeys,
+  })
 
   return (
     <div className="console-feed-toolbar mb-4 grid min-w-0 items-start gap-2">
@@ -176,6 +291,7 @@ export function IssuesToolbar({
         ariaLabel={t("search.placeholder")}
         placeholder={search.query === "" ? t("search.placeholder") : undefined}
         value={search.query ?? "is:unresolved"}
+        parseQuery={parseSearchQuery}
         onChange={(query) => {
           onChange({ query }, true)
         }}
@@ -191,36 +307,7 @@ export function IssuesToolbar({
         onFeedback={() => {
           toast.add({ title: t("feed.feedbackUnavailable") })
         }}
-        labels={{
-          recentTab: t("search.recentTab"),
-          allTab: t("search.allTab"),
-          noFilterSelected: t("search.noFilterSelected"),
-          filterDetailsHint: t("search.filterDetailsHint"),
-          description: t("search.detailsDescription"),
-          askAI: t("search.askAI"),
-          feedback: t("feed.feedback"),
-          clearAll: t("feed.clear"),
-          loading: t("search.loading"),
-          equals: t("search.equals"),
-          doesNotEqual: t("search.doesNotEqual"),
-          editKey: (token) =>
-            t("search.editKey", { key: token.type === "filter" ? token.key : token.value }),
-          editValue: (token) =>
-            t("search.editValue", { key: token.type === "filter" ? token.key : token.value }),
-          removeToken: (token) =>
-            token.type === "filter"
-              ? t("search.removeFilter", { key: token.key, value: token.value })
-              : t("search.removeText", { value: token.value }),
-          tokenError: (token) =>
-            token.invalid === undefined
-              ? ""
-              : issueSearchErrorMessage(
-                  token.invalid,
-                  token.type === "filter" ? token.key : undefined,
-                  token.type === "filter" ? token.value : undefined,
-                  t,
-                ),
-        }}
+        labels={issueSearchLabels(t)}
       />
       <div className="console-feed-sort-save flex items-start gap-2 justify-self-end">
         <IssueSort

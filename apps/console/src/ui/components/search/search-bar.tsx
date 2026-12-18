@@ -19,7 +19,6 @@ import { Spinner } from "@/components/ui/spinner.tsx"
 
 import {
   findSearchFilterKey,
-  parseSearchQuery,
   serializeSearchQuery,
   serializeSearchToken,
   type SearchFilterKeyOption,
@@ -348,7 +347,7 @@ function FilterTokenKey({
         }
       >
         {token.negated ? "!" : ""}
-        {token.key}
+        {token.key}:{token.operator ?? ""}
       </PopoverTrigger>
       <PopoverContent data-slot="search-bar-operator" align="start">
         <Button
@@ -642,9 +641,84 @@ function SearchTokenEditor({
   )
 }
 
+function buildSuggestionGroups({
+  focused,
+  suggestionDraft,
+  filterKeySections,
+  asyncValues,
+  draft,
+  tokens,
+  recentQueries,
+  recentLabel,
+}: {
+  readonly focused: boolean
+  readonly suggestionDraft: string
+  readonly filterKeySections: readonly SearchFilterKeySection[]
+  readonly asyncValues: readonly SearchFilterValueOption[] | undefined
+  readonly draft: string
+  readonly tokens: readonly SearchToken[]
+  readonly recentQueries: readonly string[] | undefined
+  readonly recentLabel: string | undefined
+}): readonly SuggestionGroup[] {
+  if (!focused) return []
+  const base = getSuggestions(suggestionDraft, filterKeySections, asyncValues)
+  if (draft.trim() !== "" || tokens.length > 0 || !recentQueries || recentQueries.length === 0) {
+    return base
+  }
+  return [
+    {
+      label: recentLabel,
+      items: recentQueries.map<SearchSuggestion>((query) => ({ kind: "recent", query })),
+    },
+    ...base,
+  ]
+}
+
+function tokenKeysOf(tokens: readonly SearchToken[]): readonly string[] {
+  const counts = new Map<string, number>()
+  return tokens.map((token) => {
+    const serialized = serializeSearchToken(token)
+    const occurrence = counts.get(serialized) ?? 0
+    counts.set(serialized, occurrence + 1)
+    return `${serialized}:${occurrence}`
+  })
+}
+
+function resolveTabs({
+  filterKeySections,
+  hasRecents,
+  labels,
+  recentLabel,
+  tabTouched,
+  tab,
+}: {
+  readonly filterKeySections: readonly SearchFilterKeySection[]
+  readonly hasRecents: boolean
+  readonly labels: SearchBarLabels
+  readonly recentLabel: string | undefined
+  readonly tabTouched: boolean
+  readonly tab: string
+}) {
+  const sectionTabs = filterKeySections.map((section, index) => ({
+    id: `section-${index}`,
+    label: section.label ?? section.keys.map((item) => item.key).join(", "),
+  }))
+  const tabs = [
+    ...(hasRecents ? [{ id: "recent", label: labels.recentTab ?? recentLabel ?? "" }] : []),
+    { id: "all", label: labels.allTab ?? "" },
+    ...sectionTabs,
+  ]
+  const preferredTab = tabTouched ? tab : hasRecents ? "recent" : "all"
+  const activeTab = tabs.some((entry) => entry.id === preferredTab)
+    ? preferredTab
+    : (tabs[0]?.id ?? "all")
+  return { tabs, activeTab }
+}
+
 export function SearchBar({
   value,
   onChange,
+  parseQuery,
   filterKeySections = NO_FILTER_KEY_SECTIONS,
   recentQueries,
   recentLabel,
@@ -659,6 +733,7 @@ export function SearchBar({
 }: {
   value: string
   onChange: (value: string) => void
+  parseQuery: (query: string) => SearchToken[]
   filterKeySections?: readonly SearchFilterKeySection[] | undefined
   recentQueries?: readonly string[] | undefined
   recentLabel?: string | undefined
@@ -675,16 +750,8 @@ export function SearchBar({
   const panelId = `${inputId}-panel`
   const inputRef = React.useRef<HTMLInputElement>(null)
 
-  const tokens = React.useMemo(() => parseSearchQuery(value), [value])
-  const tokenKeys = React.useMemo(() => {
-    const counts = new Map<string, number>()
-    return tokens.map((token) => {
-      const serialized = serializeSearchToken(token)
-      const occurrence = counts.get(serialized) ?? 0
-      counts.set(serialized, occurrence + 1)
-      return `${serialized}:${occurrence}`
-    })
-  }, [tokens])
+  const tokens = React.useMemo(() => parseQuery(value), [parseQuery, value])
+  const tokenKeys = React.useMemo(() => tokenKeysOf(tokens), [tokens])
   const currentQuery = React.useMemo(() => serializeSearchQuery(tokens), [tokens])
   const usableRecents = React.useMemo(
     () => (recentQueries ?? []).filter((query) => query !== currentQuery),
@@ -709,7 +776,7 @@ export function SearchBar({
           commitTokens([])
         },
         onCommitDraft: ({ context }) => {
-          const parsed = committableDraftTokens(context.draft)
+          const parsed = committableDraftTokens(context.draft, parseQuery)
           if (parsed.length === 0) return
           const nextTokens = [...tokens, ...parsed]
           commitTokens(nextTokens)
@@ -765,7 +832,7 @@ export function SearchBar({
         },
       },
     }),
-    { input: { initialTab: hasRecents ? "recent" : "all" } },
+    { input: { initialTab: hasRecents ? "recent" : "all", parseDraft: parseQuery } },
   )
 
   const { draft, editingIndex, operatorIndex, activeIndex, tab, tabTouched, asyncResult } =
@@ -819,49 +886,46 @@ export function SearchBar({
     })
   }, [asyncContextKey, asyncGetter, asyncValuePart, focused, send])
 
-  const groups = React.useMemo(() => {
-    if (!focused) return []
-    const base = getSuggestions(suggestionDraft, filterKeySections, asyncValues)
-    if (draft.trim() !== "" || tokens.length > 0 || !recentQueries || recentQueries.length === 0) {
-      return base
-    }
-    return [
-      {
-        label: recentLabel,
-        items: recentQueries.map<SearchSuggestion>((query) => ({ kind: "recent", query })),
-      },
-      ...base,
-    ]
-  }, [
-    asyncValues,
-    suggestionDraft,
-    draft,
-    filterKeySections,
-    focused,
-    recentLabel,
-    recentQueries,
-    tokens.length,
-  ])
+  const groups = React.useMemo(
+    () =>
+      buildSuggestionGroups({
+        focused,
+        suggestionDraft,
+        filterKeySections,
+        asyncValues,
+        draft,
+        tokens,
+        recentQueries,
+        recentLabel,
+      }),
+    [
+      asyncValues,
+      suggestionDraft,
+      draft,
+      filterKeySections,
+      focused,
+      recentLabel,
+      recentQueries,
+      tokens,
+    ],
+  )
   const flat = React.useMemo(() => groups.flatMap((group) => group.items), [groups])
   const open = focused && !dismissed && (flat.length > 0 || asyncLoading)
   const clampedIndex = Math.min(activeIndex, Math.max(flat.length - 1, 0))
   const active = flat[clampedIndex]
 
-  const tabs = React.useMemo(() => {
-    const sectionTabs = filterKeySections.map((section, index) => ({
-      id: `section-${index}`,
-      label: section.label ?? section.keys.map((item) => item.key).join(", "),
-    }))
-    return [
-      ...(hasRecents ? [{ id: "recent", label: labels.recentTab ?? recentLabel ?? "" }] : []),
-      { id: "all", label: labels.allTab ?? "" },
-      ...sectionTabs,
-    ]
-  }, [filterKeySections, hasRecents, labels.allTab, labels.recentTab, recentLabel])
-  const preferredTab = tabTouched ? tab : hasRecents ? "recent" : "all"
-  const activeTab = tabs.some((entry) => entry.id === preferredTab)
-    ? preferredTab
-    : (tabs[0]?.id ?? "all")
+  const { tabs, activeTab } = React.useMemo(
+    () =>
+      resolveTabs({
+        filterKeySections,
+        hasRecents,
+        labels,
+        recentLabel,
+        tabTouched,
+        tab,
+      }),
+    [filterKeySections, hasRecents, labels, recentLabel, tabTouched, tab],
+  )
   const browseItems = React.useMemo<readonly SearchSuggestion[]>(() => {
     if (activeTab === "recent") {
       return usableRecents.map((query) => ({ kind: "recent", query }))
@@ -1165,7 +1229,7 @@ export function SearchBar({
                         data-slot="search-bar-recent-query"
                         className="flex items-center gap-0.5 overflow-hidden"
                       >
-                        {parseSearchQuery(item.query).map((token, tokenIndex) =>
+                        {parseQuery(item.query).map((token, tokenIndex) =>
                           token.type === "filter" ? (
                             <span
                               key={tokenIndex}

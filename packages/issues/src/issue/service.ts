@@ -124,6 +124,15 @@ export class IssueStore extends Context.Service<
       IssueError,
       Db
     >
+    readonly tagKeys: (
+      projectId: ProjectId,
+      search: Option.Option<string>,
+      limit: number,
+    ) => Effect.Effect<
+      { readonly keys: readonly { readonly value: string; readonly count: number }[] },
+      IssueError,
+      Db
+    >
     readonly listViews: (
       projectId: ProjectId,
       ownerId: string,

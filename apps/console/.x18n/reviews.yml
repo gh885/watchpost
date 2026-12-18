@@ -26,7 +26,7 @@ sources:
   issues:detail.body.noEvent:
     en-US: 18a9f5e7fc5a6b
   issues:detail.body.noEventDescription:
-    en-US: cf4e064d491bc
+    en-US: e3e0ef23d9a31
   issues:detail.delete.action:
     en-US: 14a9fcabb82f88
   issues:detail.delete.cancel:
@@ -97,6 +97,36 @@ sources:
     en-US: ff5995e7ac3d4
   issues:detail.event.unknown:
     en-US: 19e7af4d60a6c2
+  issues:detail.eventSearch.keyBrowser:
+    en-US: 1a6b4ab73d8b79
+  issues:detail.eventSearch.keyDevice:
+    en-US: 1ce21e102e388d
+  issues:detail.eventSearch.keyHas:
+    en-US: 1e63a575ceffca
+  issues:detail.eventSearch.keyId:
+    en-US: 113a0972366e87
+  issues:detail.eventSearch.keyOs:
+    en-US: 169f6dff12d14b
+  issues:detail.eventSearch.keyPlatform:
+    en-US: 119c916d57e71e
+  issues:detail.eventSearch.keyTimestamp:
+    en-US: 1b66d99746ce21
+  issues:detail.eventSearch.keyTitle:
+    en-US: 83b6aa7094abe
+  issues:detail.eventSearch.keyTrace:
+    en-US: a418e1d3fb436
+  issues:detail.eventSearch.keyTransaction:
+    en-US: 1c1ea3acfcf204
+  issues:detail.eventSearch.keyType:
+    en-US: 1e0e3c25c073b8
+  issues:detail.eventSearch.keyUrl:
+    en-US: 1ea97bbe35287a
+  issues:detail.eventSearch.keyUser:
+    en-US: 189f13cfbc9079
+  issues:detail.eventSearch.sectionFields:
+    en-US: 1d4c420cb6c8e2
+  issues:detail.eventSearch.sectionTags:
+    en-US: 334793f965379
   issues:detail.navigation.next:
     en-US: f945cfceb9307
   issues:detail.navigation.previous:
@@ -405,28 +435,34 @@ sources:
     zh-Hans-CN: 82872d0052959
   issues:search.errorTitle:
     en-US: c52baa1f2e802
-  issues:search.errors.andNotAllowed:
-    en-US: 14338b75c2103d
   issues:search.errors.emptyListValue:
     en-US: 10b8da7795c05a
+  issues:search.errors.freeText:
+    en-US: 56073601d9995
   issues:search.errors.inListForIs:
     en-US: 18136ef78f5d6c
+  issues:search.errors.invalidDate:
+    en-US: 1f0ceb29c0a7c1
+  issues:search.errors.invalidEventType:
+    en-US: 17edb31b455cdf
+  issues:search.errors.invalidHas:
+    en-US: 296a7b2fc07d2
   issues:search.errors.invalidIs:
     en-US: eaeb6e99598ae
   issues:search.errors.invalidKey:
     en-US: f1dafba312188
   issues:search.errors.invalidLevel:
     en-US: 1a8d24d1d4d520
+  issues:search.errors.invalidNumber:
+    en-US: 141d15b58ab1e5
   issues:search.errors.invalidPriority:
     en-US: 2e4eae3129491
+  issues:search.errors.invalidStatus:
+    en-US: 130d73aa877afe
   issues:search.errors.missingValue:
     en-US: 1e57ee841d9645
   issues:search.errors.mustBeQuoted:
     en-US: 177dfe6a31450d
-  issues:search.errors.orNotAllowed:
-    en-US: 107c435dbc0fd4
-  issues:search.errors.parensNotAllowed:
-    en-US: 9a65bc6b6cfed
   issues:search.errors.parse:
     en-US: 159c870ea6ed5a
   issues:search.filterDetailsHint:
@@ -451,12 +487,28 @@ sources:
     en-US: 70b0433389aa9
   issues:search.keyEnvironment:
     zh-Hans-CN: 1718f4cd97111c
+  issues:search.keyFirstSeen:
+    en-US: 1f6dbee7cdd565
+  issues:search.keyHas:
+    en-US: d9f284104ab1c
   issues:search.keyIs:
     zh-Hans-CN: 1c5ceea85b81d3
+  issues:search.keyLastSeen:
+    en-US: 1f092dd7a54e91
   issues:search.keyLevel:
     zh-Hans-CN: 2b9d24564d240
   issues:search.keyPriority:
     zh-Hans-CN: 10ca6e54c9366c
+  issues:search.keyRelease:
+    en-US: 1030fc381e3607
+  issues:search.keyStatus:
+    en-US: 7876dcfdb60bb
+  issues:search.keyTag:
+    en-US: 1995f7af2a5324
+  issues:search.keyTimesSeen:
+    en-US: 19276f086b418c
+  issues:search.keyUserCount:
+    en-US: 3ed2ad356d340
   issues:search.loading:
     en-US: 71f8090779f2b
   issues:search.noFilterSelected:

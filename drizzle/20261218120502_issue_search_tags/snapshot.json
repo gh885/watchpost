@@ -1,0 +1,37 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "168994c4-7432-451e-baae-d5686338b257",
+  "prevIds": ["8d51f1b7-8e9c-4655-a406-a76ec460a51a"],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "events", "tags"],
+      "writes": [
+        "s|col|public.events.tags",
+        "n|col|public.events.tags",
+        "e|col|public.events.tags"
+      ],
+      "reads": ["n|tbl|public.events", "n|sch|public"]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "events",
+        "name": "tags",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'{}'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

@@ -28,10 +28,18 @@ const testEventsTable = snakeCase.table("events", {
   environment: text(),
   release: text(),
   userKey: text(),
+  browser: text(),
+  os: text(),
+  device: text(),
+  url: text(),
+  transaction: text(),
+  traceId: text(),
+  platform: text(),
   issueId: uuid().notNull(),
   configRevision: integer().notNull(),
   grouping: jsonb().$type<Record<string, unknown>>().notNull(),
   title: text().notNull(),
+  tags: jsonb().$type<Readonly<Record<string, string>>>().notNull().default({}),
 })
 
 const combinedLayer = Layer.merge(releaseStoreLayer, issueStoreLayer(testEventsTable))

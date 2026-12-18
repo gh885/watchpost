@@ -10,7 +10,7 @@ export {
   isDatabaseFault,
 } from "./failure.ts"
 export { deleteInBatches } from "./batch.ts"
-export { whenSome } from "./conditions.ts"
+export { combineSql, whenSome } from "./conditions.ts"
 export {
   claimLeaseCandidate,
   completeLease,

@@ -19,7 +19,7 @@ import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 
 import { Authorization } from "../authorization.ts"
-import { eventFilterFields, validEventRange } from "../schema/filters.ts"
+import { eventFilterFields, eventSearchFields, validEventRange } from "../schema/filters.ts"
 import {
   DeletedSchema,
   PAGE_LIMIT_MAX,
@@ -120,6 +120,7 @@ export const issuesGroup = HttpApiGroup.make("issues")
       params: IssueParamsSchema,
       query: Schema.Struct({
         ...eventFilterFields,
+        ...eventSearchFields,
         eventId: Schema.optionalKey(EventIdSchema),
       }).check(validEventRange),
       success: Schema.Struct({
@@ -178,6 +179,16 @@ export const issuesGroup = HttpApiGroup.make("issues")
       }),
       success: Schema.Struct({
         values: Schema.Array(Schema.Struct({ value: Schema.String, count: Schema.Int })),
+      }),
+    }),
+    HttpApiEndpoint.get("getIssueTagKeys", "/issue-tag-keys", {
+      params: ProjectParamsSchema,
+      query: Schema.Struct({
+        search: Schema.optionalKey(Schema.String),
+        limit: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 50 }))),
+      }),
+      success: Schema.Struct({
+        keys: Schema.Array(Schema.Struct({ value: Schema.String, count: Schema.Int })),
       }),
     }),
   )

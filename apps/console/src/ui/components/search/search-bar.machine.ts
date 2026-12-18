@@ -31,9 +31,11 @@ type AsyncValuesQuery = {
 
 type SearchBarInput = {
   readonly initialTab: string
+  readonly parseDraft?: (query: string) => SearchToken[]
 }
 
 type SearchBarContext = {
+  readonly parseDraft: (query: string) => SearchToken[]
   readonly draft: string
   readonly editingIndex: number | null
   readonly operatorIndex: number | null
@@ -78,8 +80,11 @@ type SearchBarEvent =
   | { readonly type: "CLEAR_ALL" }
   | { readonly type: "SYNC_ASYNC_QUERY"; readonly query: AsyncValuesQuery | null }
 
-export const committableDraftTokens = (draft: string): SearchToken[] =>
-  parseSearchQuery(draft.trim()).filter((token) => token.type !== "filter" || token.value !== "")
+export const committableDraftTokens = (
+  draft: string,
+  parseDraft: (query: string) => SearchToken[] = parseSearchQuery,
+): SearchToken[] =>
+  parseDraft(draft.trim()).filter((token) => token.type !== "filter" || token.value !== "")
 
 const hasAsyncCache = (
   cache: Readonly<Record<string, readonly SearchFilterValueOption[]>>,
@@ -132,7 +137,8 @@ export const searchBarMachine = setup({
     isDraftEmpty: ({ context }) => context.draft === "",
     isEventValueEmpty: ({ event }) => event.type === "CHANGE_DRAFT" && event.value === "",
     isEditTextEmpty: ({ event }) => event.type === "EDIT_TEXT_TOKEN" && event.value === "",
-    hasCommittableDraft: ({ context }) => committableDraftTokens(context.draft).length > 0,
+    hasCommittableDraft: ({ context }) =>
+      committableDraftTokens(context.draft, context.parseDraft).length > 0,
     isRecentSuggestion: ({ event }) =>
       event.type === "SELECT_SUGGESTION" && event.suggestion.kind === "recent",
     isKeySuggestion: ({ event }) =>
@@ -275,6 +281,7 @@ export const searchBarMachine = setup({
   id: "searchBar",
   type: "parallel",
   context: ({ input }) => ({
+    parseDraft: input.parseDraft ?? parseSearchQuery,
     draft: "",
     editingIndex: null,
     operatorIndex: null,

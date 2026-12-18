@@ -1,3 +1,4 @@
+import { FilterType } from "@sentry/search-syntax/tokens"
 import { LEVEL_VALUES, type Level } from "@watchpost/events/interfaces"
 import { Option } from "effect"
 
@@ -8,37 +9,92 @@ import {
   type IssueStatus,
 } from "../issue/model.ts"
 import {
+  buildSearchExpression,
+  effectiveSearchOperator,
+  groupNodeOf,
   parseIssueSearchSyntax,
+  rawExpressionTag,
   splitIssueSearchFreeText,
   type IssueSearchDiagnostic,
+  type IssueSearchKeyKind,
   type IssueSearchSyntaxToken,
+  type SearchExpressionItem,
+  type SearchExpressionNode,
 } from "./syntax.ts"
+import {
+  comparisonDateRange,
+  parseNumericValue,
+  parseRelativeDate,
+  specificDateRange,
+  type DateRange,
+} from "./value.ts"
 
 export type { IssueSearchDiagnostic } from "./syntax.ts"
+export type { DateRange } from "./value.ts"
+
+export type IssueSearchComparisonOperator = "=" | "!=" | ">" | ">=" | "<" | "<="
+
+export type IssueSearchCondition =
+  | { readonly kind: "text"; readonly value: string }
+  | { readonly kind: "status"; readonly values: readonly IssueStatus[]; readonly negated: boolean }
+  | { readonly kind: "level"; readonly values: readonly Level[]; readonly negated: boolean }
+  | {
+      readonly kind: "priority"
+      readonly values: readonly IssuePriority[]
+      readonly negated: boolean
+    }
+  | {
+      readonly kind: "environment"
+      readonly values: readonly string[]
+      readonly negated: boolean
+    }
+  | { readonly kind: "assigned"; readonly negated: boolean }
+  | {
+      readonly kind: "assignee"
+      readonly values: readonly string[]
+      readonly negated: boolean
+    }
+  | {
+      readonly kind: "insight"
+      readonly flag: "new" | "ongoing" | "escalating" | "regressed"
+      readonly negated: boolean
+    }
+  | { readonly kind: "release"; readonly values: readonly string[]; readonly negated: boolean }
+  | {
+      readonly kind: "tag"
+      readonly key: string
+      readonly values: readonly string[]
+      readonly negated: boolean
+    }
+  | { readonly kind: "has"; readonly key: string; readonly negated: boolean }
+  | {
+      readonly kind: "numeric"
+      readonly field: "times_seen" | "user_count"
+      readonly operator: IssueSearchComparisonOperator
+      readonly value: number
+    }
+  | {
+      readonly kind: "numeric-in"
+      readonly field: "times_seen" | "user_count"
+      readonly values: readonly number[]
+      readonly negated: boolean
+    }
+  | {
+      readonly kind: "date-range"
+      readonly field: "first_seen" | "last_seen"
+      readonly range: DateRange
+    }
+  | {
+      readonly kind: "date-relative"
+      readonly field: "first_seen" | "last_seen"
+      readonly sign: "+" | "-"
+      readonly seconds: number
+    }
+
+export type IssueSearchNode = SearchExpressionNode<IssueSearchCondition>
 
 export interface ParsedIssueSearch {
-  readonly texts: readonly string[]
-  readonly excludedTexts: readonly string[]
-  readonly statuses: readonly IssueStatus[]
-  readonly excludedStatuses: readonly IssueStatus[]
-  readonly levels: readonly Level[]
-  readonly excludedLevels: readonly Level[]
-  readonly priorities: readonly IssuePriority[]
-  readonly excludedPriorities: readonly IssuePriority[]
-  readonly environments: readonly string[]
-  readonly excludedEnvironments: readonly string[]
-  readonly assigneeIds: readonly string[]
-  readonly excludedAssigneeIds: readonly string[]
-  readonly requireAssigned: boolean
-  readonly requireUnassigned: boolean
-  readonly requireNew: boolean
-  readonly excludeNew: boolean
-  readonly requireOngoing: boolean
-  readonly excludeOngoing: boolean
-  readonly requireEscalating: boolean
-  readonly excludeEscalating: boolean
-  readonly requireRegressed: boolean
-  readonly excludeRegressed: boolean
+  readonly expression: IssueSearchNode | null
 }
 
 export type IssueSearchResult = {
@@ -46,141 +102,211 @@ export type IssueSearchResult = {
   readonly diagnostics: readonly IssueSearchDiagnostic[]
 }
 
-type MutableSearch = {
-  -readonly [K in keyof ParsedIssueSearch]: ParsedIssueSearch[K] extends readonly (infer U)[]
-    ? U[]
-    : ParsedIssueSearch[K]
-}
+const unique = <T>(values: readonly T[]): readonly T[] => [...new Set(values)]
 
-type FlagKey = {
-  [K in keyof MutableSearch]: MutableSearch[K] extends boolean ? K : never
-}[keyof MutableSearch]
+const conditionNode = (condition: IssueSearchCondition): IssueSearchNode => ({
+  kind: "condition",
+  condition,
+})
 
-const IS_FLAGS = new Map<string, readonly [FlagKey, FlagKey]>([
-  ["assigned", ["requireAssigned", "requireUnassigned"]],
-  ["unassigned", ["requireUnassigned", "requireAssigned"]],
-  ["new", ["requireNew", "excludeNew"]],
-  ["ongoing", ["requireOngoing", "excludeOngoing"]],
-  ["escalating", ["requireEscalating", "excludeEscalating"]],
-  ["regressed", ["requireRegressed", "excludeRegressed"]],
-])
-
-const STATUS_ALIASES: Readonly<Record<string, IssueStatus>> = {
-  archived: "ignored",
-}
+const groupNode = (operator: "and" | "or", children: readonly IssueSearchNode[]): IssueSearchNode =>
+  groupNodeOf(operator, children)
 
 const isOneOf = <T extends string>(values: readonly T[], value: string): value is T =>
   (values as readonly string[]).includes(value)
 
-const pushNegated = <T>(included: T[], excluded: T[], negated: boolean, value: T) => {
-  const target = negated ? excluded : included
-  if (!target.includes(value)) target.push(value)
+const statusOf = (value: string): IssueStatus | null => {
+  const lowered = value.toLowerCase()
+  if (lowered === "archived") return "ignored"
+  return isOneOf(ISSUE_STATUS_VALUES, lowered) ? lowered : null
 }
 
-const emptyParsed = (): MutableSearch => ({
-  texts: [],
-  excludedTexts: [],
-  statuses: [],
-  excludedStatuses: [],
-  levels: [],
-  excludedLevels: [],
-  priorities: [],
-  excludedPriorities: [],
-  environments: [],
-  excludedEnvironments: [],
-  assigneeIds: [],
-  excludedAssigneeIds: [],
-  requireAssigned: false,
-  requireUnassigned: false,
-  requireNew: false,
-  excludeNew: false,
-  requireOngoing: false,
-  excludeOngoing: false,
-  requireEscalating: false,
-  excludeEscalating: false,
-  requireRegressed: false,
-  excludeRegressed: false,
-})
+const statusesOf = (values: readonly string[]): readonly IssueStatus[] =>
+  unique(
+    values.flatMap((value) => {
+      const status = statusOf(value)
+      return status === null ? [] : [status]
+    }),
+  )
 
-const applyIsValue = (parsed: MutableSearch, rawValue: string, negated: boolean) => {
-  const lowered = rawValue.toLowerCase()
-  const flag = IS_FLAGS.get(lowered)
-  if (flag !== undefined) {
-    parsed[negated ? flag[1] : flag[0]] = true
-    return
-  }
-  const status = STATUS_ALIASES[lowered] ?? lowered
-  if (isOneOf(ISSUE_STATUS_VALUES, status)) {
-    pushNegated(parsed.statuses, parsed.excludedStatuses, negated, status)
-  }
+const levelOf = (value: string): Level | null => {
+  const lowered = value.toLowerCase()
+  return isOneOf(LEVEL_VALUES, lowered) ? lowered : null
 }
 
-const applyFilter = (
-  parsed: MutableSearch,
+const priorityOf = (value: string): IssuePriority | null => {
+  const lowered = value.toLowerCase()
+  return isOneOf(ISSUE_PRIORITY_VALUES, lowered) ? lowered : null
+}
+
+const applyIs = (
   token: Extract<IssueSearchSyntaxToken, { kind: "filter" }>,
-) => {
-  const key = token.key.toLowerCase()
-  const negated = token.negated
-  if (key === "is") {
-    for (const value of token.values) applyIsValue(parsed, value, negated)
-    return
+): IssueSearchCondition | null => {
+  const raw = token.values[0]
+  if (raw === undefined) return null
+  const value = raw.toLowerCase()
+  if (value === "assigned") return { kind: "assigned", negated: token.negated }
+  if (value === "unassigned") return { kind: "assigned", negated: !token.negated }
+  if (value === "new" || value === "ongoing" || value === "escalating" || value === "regressed") {
+    return { kind: "insight", flag: value, negated: token.negated }
   }
-  for (const value of token.values) {
-    switch (key) {
-      case "level": {
-        const lowered = value.toLowerCase()
-        if (isOneOf(LEVEL_VALUES, lowered)) {
-          pushNegated(parsed.levels, parsed.excludedLevels, negated, lowered)
-        }
-        break
-      }
-      case "priority":
-      case "issue.priority": {
-        const lowered = value.toLowerCase()
-        if (isOneOf(ISSUE_PRIORITY_VALUES, lowered)) {
-          pushNegated(parsed.priorities, parsed.excludedPriorities, negated, lowered)
-        }
-        break
-      }
-      case "environment":
-        pushNegated(parsed.environments, parsed.excludedEnvironments, negated, value)
-        break
-      case "assigned": {
-        if (value.toLowerCase() === "none") {
-          parsed[negated ? "requireAssigned" : "requireUnassigned"] = true
-        } else {
-          pushNegated(parsed.assigneeIds, parsed.excludedAssigneeIds, negated, value)
-        }
-        break
-      }
-      default:
-        break
-    }
+  return { kind: "status", values: statusesOf([value]), negated: token.negated }
+}
+
+const assigneeCondition = (values: readonly string[], negated: boolean): IssueSearchCondition => {
+  const normalized = unique(
+    values.map((value) => (value.toLowerCase() === "none" ? "none" : value)),
+  )
+  if (normalized.length === 1 && normalized[0] === "none") {
+    return { kind: "assigned", negated: !negated }
+  }
+  return { kind: "assignee", values: normalized, negated }
+}
+
+const dateFieldOf = (keyKind: IssueSearchKeyKind): "first_seen" | "last_seen" =>
+  keyKind === "first_seen" ? "first_seen" : "last_seen"
+
+const dateCondition = (
+  token: Extract<IssueSearchSyntaxToken, { kind: "filter" }>,
+): IssueSearchCondition | null => {
+  if (token.keyKind !== "first_seen" && token.keyKind !== "last_seen") return null
+  const field = dateFieldOf(token.keyKind)
+  if (token.filterType === FilterType.RELATIVE_DATE) {
+    const relative = parseRelativeDate(token.value)
+    if (relative === null) return null
+    return { kind: "date-relative", field, sign: relative.sign, seconds: relative.seconds }
+  }
+  if (token.filterType === FilterType.SPECIFIC_DATE) {
+    const range = specificDateRange(token.value)
+    return range === null ? null : { kind: "date-range", field, range }
+  }
+  if (token.filterType === FilterType.DATE) {
+    const range = comparisonDateRange(token.operator, token.value)
+    return range === null ? null : { kind: "date-range", field, range }
+  }
+  return null
+}
+
+const numericCondition = (
+  token: Extract<IssueSearchSyntaxToken, { kind: "filter" }>,
+): IssueSearchCondition | null => {
+  if (token.keyKind !== "times_seen" && token.keyKind !== "user_count") return null
+  const field = token.keyKind
+  if (token.filterType === FilterType.NUMERIC_IN) {
+    const values = token.values.flatMap((value) => {
+      const parsed = parseNumericValue(value)
+      return parsed === null ? [] : [parsed]
+    })
+    if (values.length === 0) return null
+    return { kind: "numeric-in", field, values, negated: token.negated }
+  }
+  const parsed = parseNumericValue(token.value)
+  if (parsed === null) return null
+  return {
+    kind: "numeric",
+    field,
+    operator: effectiveSearchOperator(token.operator, token.negated),
+    value: parsed,
   }
 }
 
-const applyFreeText = (
-  parsed: MutableSearch,
-  token: Extract<IssueSearchSyntaxToken, { kind: "text" }>,
-) => {
-  if (token.value === "") return
-  if (token.quoted) {
-    if (!parsed.texts.includes(token.value)) parsed.texts.push(token.value)
-    return
+const applyFilterCondition = (
+  token: Extract<IssueSearchSyntaxToken, { kind: "filter" }>,
+): IssueSearchCondition | null => {
+  const negated = token.negated
+  switch (token.keyKind) {
+    case "is":
+      return applyIs(token)
+    case "status":
+      return { kind: "status", values: statusesOf(token.values), negated }
+    case "level":
+      return {
+        kind: "level",
+        values: unique(token.values.flatMap((value) => levelOf(value) ?? [])),
+        negated,
+      }
+    case "priority":
+      return {
+        kind: "priority",
+        values: unique(token.values.flatMap((value) => priorityOf(value) ?? [])),
+        negated,
+      }
+    case "environment":
+      return { kind: "environment", values: unique(token.values), negated }
+    case "assigned":
+      return assigneeCondition(token.values, negated)
+    case "release":
+      return { kind: "release", values: unique(token.values), negated }
+    case "has": {
+      const key = (token.values[0] ?? token.value).toLowerCase()
+      return key === "" ? null : { kind: "has", key, negated }
+    }
+    case "times_seen":
+    case "user_count":
+      return numericCondition(token)
+    case "first_seen":
+    case "last_seen":
+      return dateCondition(token)
+    case "tag":
+      return {
+        kind: "tag",
+        key: token.key.toLowerCase(),
+        values: unique(token.values),
+        negated,
+      }
+    case "timestamp":
+    case "event":
+      return null
   }
-  for (const word of splitIssueSearchFreeText(token.value)) {
-    if (!parsed.texts.includes(word)) parsed.texts.push(word)
+  return null
+}
+
+const tokenItems = (
+  token: IssueSearchSyntaxToken,
+): readonly SearchExpressionItem<IssueSearchNode>[] => {
+  if (token.invalid !== null) return []
+  if (token.kind === "filter") {
+    const condition = applyFilterCondition(token)
+    return condition === null ? [] : [{ kind: "term", node: conditionNode(condition) }]
   }
+  if (token.kind === "text") {
+    if (token.value === "") return []
+    if (token.quoted) {
+      return [{ kind: "term", node: conditionNode({ kind: "text", value: token.value }) }]
+    }
+    const words = splitIssueSearchFreeText(token.value)
+    if (words.length === 0) return []
+    const nodes = words.map((word) => conditionNode({ kind: "text" as const, value: word }))
+    return [{ kind: "term", node: groupNode("and", nodes) }]
+  }
+  const tag = rawExpressionTag(token)
+  return tag === null ? [] : [{ kind: tag }]
 }
 
 export function parseIssueSearch(search: Option.Option<string>): IssueSearchResult {
   const query = Option.getOrElse(search, () => "")
   const syntax = parseIssueSearchSyntax(query)
-  const parsed = emptyParsed()
-  for (const token of syntax.tokens) {
-    if (token.invalid !== null) continue
-    if (token.kind === "filter") applyFilter(parsed, token)
-    else if (token.kind === "text") applyFreeText(parsed, token)
+  const expression = buildSearchExpression(syntax.tokens.flatMap(tokenItems), groupNode)
+  return { parsed: { expression }, diagnostics: syntax.diagnostics }
+}
+
+const collectEnvironments = (node: IssueSearchNode, result: string[]) => {
+  if (node.kind === "condition") {
+    if (node.condition.kind === "environment" && !node.condition.negated) {
+      for (const value of node.condition.values) {
+        if (!result.includes(value)) result.push(value)
+      }
+    }
+    return
   }
-  return { parsed, diagnostics: syntax.diagnostics }
+  if (node.operator === "and") {
+    for (const child of node.children) collectEnvironments(child, result)
+  }
+}
+
+export const issueSearchEnvironments = (expression: IssueSearchNode | null): readonly string[] => {
+  if (expression === null) return []
+  const result: string[] = []
+  collectEnvironments(expression, result)
+  return result
 }

@@ -29,8 +29,9 @@ import {
   lt,
   lte,
   sql,
+  type SQLWrapper,
 } from "drizzle-orm"
-import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core"
+import type { AnyPgColumn } from "drizzle-orm/pg-core"
 import { DateTime, Effect, Option, Schema } from "effect"
 
 import type { IssueAction } from "../../action-log/model.ts"
@@ -475,6 +476,17 @@ export const forgetIssueReleases = Effect.fn("IssueStore.forgetReleases")(functi
   return removed.length
 })
 
+const tagValueRows = (
+  rows: readonly { readonly value: string | null; readonly count: number }[],
+) => ({
+  values: rows.flatMap((row) =>
+    row.value === null ? [] : [{ value: row.value, count: row.count }],
+  ),
+})
+
+const tagValueSearch = (value: SQLWrapper, term: string | undefined): SQLWrapper | undefined =>
+  term !== undefined && term !== "" ? sql`strpos(lower(${value}), lower(${term})) > 0` : undefined
+
 export const listTagValues = Effect.fn("IssueStore.tagValues")(function* (
   events: EventTable,
   projectId: ProjectId,
@@ -482,35 +494,100 @@ export const listTagValues = Effect.fn("IssueStore.tagValues")(function* (
   search: Option.Option<string>,
   limit: number,
 ) {
-  const sources = new Map<string, readonly [PgTable, AnyPgColumn, AnyPgColumn]>([
-    ["environment", [events, events.projectId, events.environment]],
-    ["assigned", [issues, issues.projectId, issues.assigneeId]],
-  ])
-  const source = sources.get(key)
-  if (source === undefined) return { values: [] }
-  const [table, projectCol, valueCol] = source
+  const db = yield* Db
   const term = Option.getOrUndefined(search)
-  const rows = yield* (yield* Db)
-    .select({ value: sql<string | null>`${valueCol}`, count: count() })
-    .from(table)
+  const max = Math.max(1, Math.min(limit, 50))
+  const keyName = key.toLowerCase()
+  const eventColumns: Readonly<Record<string, AnyPgColumn>> = {
+    environment: events.environment,
+    release: events.release,
+    user: events.userKey,
+    browser: events.browser,
+    os: events.os,
+    device: events.device,
+    url: events.url,
+    transaction: events.transaction,
+    trace: events.traceId,
+    platform: events.platform,
+    level: events.level,
+    interface_type: events.type,
+  }
+  if (keyName === "assigned") {
+    const rows = yield* db
+      .select({ value: sql<string | null>`${issues.assigneeId}`, count: count() })
+      .from(issues)
+      .where(
+        and(
+          eq(issues.projectId, projectId),
+          isNotNull(issues.assigneeId),
+          tagValueSearch(issues.assigneeId, term),
+        ),
+      )
+      .groupBy(issues.assigneeId)
+      .orderBy(desc(count()), asc(issues.assigneeId))
+      .limit(max)
+      .pipe(atDatabase)
+    return tagValueRows(rows)
+  }
+  const column = eventColumns[keyName]
+  if (column !== undefined) {
+    const rows = yield* db
+      .select({ value: sql<string | null>`${column}`, count: count() })
+      .from(events)
+      .where(
+        and(
+          eq(events.projectId, projectId),
+          isNotNull(column),
+          sql`${column} <> ''`,
+          tagValueSearch(column, term),
+        ),
+      )
+      .groupBy(column)
+      .orderBy(desc(count()), asc(column))
+      .limit(max)
+      .pipe(atDatabase)
+    return tagValueRows(rows)
+  }
+  const valueExpr = sql<string | null>`${events.tags} ->> ${keyName}`
+  const rows = yield* db
+    .select({ value: valueExpr.as("tag_value"), count: count() })
+    .from(events)
     .where(
       and(
-        eq(projectCol, projectId),
-        isNotNull(valueCol),
-        term !== undefined && term !== ""
-          ? sql`strpos(lower(${valueCol}), lower(${term})) > 0`
-          : undefined,
+        eq(events.projectId, projectId),
+        sql`jsonb_exists(${events.tags}, ${keyName})`,
+        sql`${valueExpr} <> ''`,
+        tagValueSearch(valueExpr, term),
       ),
     )
-    .groupBy(valueCol)
-    .orderBy(desc(count()), asc(valueCol))
-    .limit(Math.max(1, Math.min(limit, 50)))
+    .groupBy(sql`"tag_value"`)
+    .orderBy(desc(count()), asc(sql`"tag_value"`))
+    .limit(max)
     .pipe(atDatabase)
-  return {
-    values: rows.flatMap((row) =>
-      row.value === null ? [] : [{ value: row.value, count: row.count }],
-    ),
-  }
+  return tagValueRows(rows)
+})
+
+export const listTagKeys = Effect.fn("IssueStore.tagKeys")(function* (
+  events: EventTable,
+  projectId: ProjectId,
+  search: Option.Option<string>,
+  limit: number,
+) {
+  const term = Option.getOrUndefined(search)
+  const max = Math.max(1, Math.min(limit, 50))
+  const { rows } = yield* (yield* Db)
+    .execute<{ value: string; count: number }>(sql`
+      select tag_key as value, count(*)::int as count
+      from ${events}
+      cross join lateral jsonb_object_keys(${events.tags}) as tag_key
+      where ${events.projectId} = ${projectId}
+        and ${term !== undefined && term !== "" ? sql`strpos(lower(tag_key), lower(${term})) > 0` : sql`true`}
+      group by tag_key
+      order by count(*) desc, tag_key asc
+      limit ${max}
+    `)
+    .pipe(atDatabase)
+  return { keys: rows.map((row) => ({ value: row.value, count: row.count })) }
 })
 
 const TAG_COLUMNS = [

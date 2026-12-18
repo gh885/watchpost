@@ -4,7 +4,12 @@ import {
   type Location,
   type ProjectEvent,
 } from "@watchpost/events/interfaces"
-import type { CorruptError, NotFoundError, UnavailableError } from "@watchpost/failure"
+import type {
+  CorruptError,
+  InvalidError,
+  NotFoundError,
+  UnavailableError,
+} from "@watchpost/failure"
 import type { IssueId } from "@watchpost/issues"
 import type { Db } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects"
@@ -13,7 +18,7 @@ import { Context, type Effect, type Option, Schema } from "effect"
 
 import type { EventSummary, Grouping, StoredEvent } from "./events/model.ts"
 
-export type StoreError = CorruptError | NotFoundError | UnavailableError
+export type StoreError = CorruptError | InvalidError | NotFoundError | UnavailableError
 
 export class DuplicateEvent extends Schema.TaggedError<
   DuplicateEvent,
@@ -48,6 +53,7 @@ export type EventFilters = {
   readonly release: Option.Option<string>
   readonly start: Option.Option<number>
   readonly end: Option.Option<number>
+  readonly query: Option.Option<string>
 }
 
 export type ListOptions = EventFilters & {

@@ -61,8 +61,13 @@ export {
   type RecordedAction,
 } from "./action-log/model.ts"
 export {
+  issueSearchEnvironments,
   parseIssueSearch,
+  type DateRange,
+  type IssueSearchComparisonOperator,
+  type IssueSearchCondition,
   type IssueSearchDiagnostic,
+  type IssueSearchNode,
   type IssueSearchResult,
   type ParsedIssueSearch,
 } from "./search/parse.ts"
@@ -71,9 +76,23 @@ export {
   ISSUE_SEARCH_IS_VALUES,
   ISSUE_SEARCH_LEVEL_VALUES,
   ISSUE_SEARCH_PRIORITY_VALUES,
+  ISSUE_SEARCH_STATUS_VALUES,
   parseIssueSearchSyntax,
   splitIssueSearchFreeText,
   type IssueSearchSyntaxResult,
+  type IssueSearchKeyKind,
   type IssueSearchSyntaxToken,
   type IssueSearchTokenInvalid,
 } from "./search/syntax.ts"
+export {
+  EVENT_SEARCH_FIELD_KEYS,
+  EVENT_SEARCH_KNOWN_KEYS,
+  eventSearchFieldForKey,
+  parseEventSearch,
+  parseEventSearchSyntax,
+  type EventSearchCondition,
+  type EventSearchField,
+  type EventSearchNode,
+  type EventSearchResult,
+  type ParsedEventSearch,
+} from "./search/events.ts"
