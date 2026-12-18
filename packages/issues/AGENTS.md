@@ -10,9 +10,9 @@ resolved 的 Issue 收到解决之后的事件时重开为 unresolved 并写活�
 
 归组与描述规则不在这里。列表查询分模块（指标、筛选与游标、排序与投影），游标、排序主键与次级排序必须一起改。
 
-`issue_action_log` 是 Issue 的事实流：只追加、不更新、不随 Issue 删除。行上没有外键，Issue 删除后事实仍在，消费者才能解释「这条 Issue 已经不在了」。载荷按 `IssueActionSchema` 的联合类型写死形状，类型的含义不可改、只能新增成员，因为存量行不会迁移。
+`issue_action_log` 是 Issue 的事实流：只追加、不更新、不随 Issue 删除。行上没有外键，Issue 删除后事实仍在，消费者才能解释「这条 Issue 已经不在了」。载荷按 `IssueActionSchema` 的联合类型写死形状，类型的含义不可改、只能新增成员，因为存量行不会迁移。动作事实按 `(project_id, idempotency_key)` 唯一（空键不去重），重试与回填不重复落账；动作事实永久保留，逐事件的 `event_counted` 随事件保留期清理。
 
-`occurred_at` 是写入日志的时刻而不是事件发生时刻，事件时间在载荷里。游标只按 `id` 比较与排序，`occurred_at` 不参与：Postgres 时间戳是微秒精度，而游标要经 JS `Date` 往返只能到毫秒，按 `(occurred_at, id)` 比较会让 `...0245` 永远大于裁剪后的 `...024`，消费者无限重读同一批（表现为日志刷屏、CPU 空转，命中被唯一索引挡掉所以数据上看不出重复）。`action_log_cursors.occurred_at` 只是给人看的。
+`occurred_at` 是写入日志的时刻而不是事件发生时刻，事件时间在载荷里；提交窗口按数据库时钟计算，不用应用时钟。游标只按 `id` 比较与排序，`occurred_at` 不参与：Postgres 时间戳是微秒精度，而游标要经 JS `Date` 往返只能到毫秒，按 `(occurred_at, id)` 比较会让 `...0245` 永远大于裁剪后的 `...024`，消费者无限重读同一批（表现为日志刷屏、CPU 空转，命中被唯一索引挡掉所以数据上看不出重复）。`action_log_cursors.occurred_at` 只是给人看的。
 
 `issue_activities` 只服务详情页展示，事实流服务异步消费；两者当前同时写，收敛方向是展示面改读事实流后删掉前者。Issue 的规范 Schema 与枚举词汇只在根入口，`./service` 与 `./db` 不供前端使用。
 

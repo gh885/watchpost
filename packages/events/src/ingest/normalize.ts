@@ -1,10 +1,11 @@
-import type {
-  Contexts,
-  Event,
-  Exception,
-  ExceptionValue,
-  ProjectEvent,
-  RawEvent,
+import {
+  RAW_EVENT_VERSION,
+  type Contexts,
+  type Event,
+  type Exception,
+  type ExceptionValue,
+  type ProjectEvent,
+  type RawEvent,
 } from "@watchpost/events/interfaces"
 import { Option, Predicate } from "effect"
 
@@ -100,6 +101,7 @@ const patchRaw = (raw: RawEvent, event: Event, contexts: Option.Option<Contexts>
   const merged = mergeContexts(raw, contexts)
   if (merged === undefined) delete patched.contexts
   else patched.contexts = merged
+  patched.version = RAW_EVENT_VERSION
   return patched
 }
 

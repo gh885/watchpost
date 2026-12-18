@@ -46,13 +46,17 @@ identity 只判会话与 token 有效性，资源可达性由 api 中间件判�
 
 正文与索引行按同一保留期清理，基准是接收时间而不是事件自带的时间戳，SDK 时钟错误不会让正文提前消失。先删 `events` 索引行再删正文，一次 sweep 内两侧 cutoff 相同，不会出现列表还在、详情打不开。Issue 行不过期，窗口指标（`period_count`、`user_count`、趋势）来自 `events`，过期后归零；Issue 与 `group_hashes` 不依赖事件行，所以事件过期仍能识别复发。
 
+落库正文带 `version`（`RAW_EVENT_VERSION`）标识存储结构版本。旧正文缺省按初始版本解释，新增字段只追加可选并在读取处给默认值，不改已有字段含义。归组结果以 `strategy` 作为配置版本（值带日期后缀），改归组规则必须换新值，存量 hash 的含义不变。
+
 保留期是 `EVENT_RETENTION_DAYS`，API 通过 `/api/config` 的 `eventRetentionStart` 把边界交给控制台：查询范围早于边界时提示统计不完整，不把截断后的数字当全集。
 
 ## 事实流
 
-事实在写入点产生、与业务写入同事务：回滚意味着事实不存在，重复事件不产生事实。Sentry 由 outbox 在提交后落日志，顺序即提交顺序；我们在业务事务内直接落日志，用读者侧的提交窗口补偿——消费者只读早于 `COMMIT_WINDOW_SECONDS` 的事实，游标因此不会越过尚未提交的行。
+事实在写入点产生、与业务写入同事务：回滚意味着事实不存在，重复事件不产生事实。Sentry 由 outbox 在提交后落日志，顺序即提交顺序；我们在业务事务内直接落日志，用读者侧的提交窗口补偿——消费者只读早于 `COMMIT_WINDOW_SECONDS` 的事实，窗口基准取数据库时钟（`now()`），不受应用与数据库时钟漂移影响，游标因此不会越过尚未提交的行。
 
 两个消费者共用同一份事实：`action_consumer.ts` 只打日志并推进游标，`alert_consumer.ts` 用编号 `alerts` 的游标做规则求值。`issue_activities` 仍是 Issue 详情页的展示数据，收敛方向是展示面改读事实流后删掉它。
+
+Issue 动作事实按 `(project_id, idempotency_key)` 唯一，空键不去重，重试与回填不重复落账。动作事实永久保留、不迁移；逐事件的 `event_counted` 属于事件量级数据，随事件保留期一起清理。
 
 ## 告警
 

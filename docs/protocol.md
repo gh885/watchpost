@@ -71,6 +71,6 @@ Release 走同一套内部 API：
 
 ## 范围与样本
 
-事件正文按 SDK 上报原样保留（含 user、request、tags、breadcrumbs、mechanism、contexts 与源码片段），落库前按[脱敏](scrubbing.md)处理。当前不支持单 item 体积上限与附件，能力边界见[路线图](roadmap.md)。
+事件正文按 SDK 上报原样保留（含 user、request、tags、breadcrumbs、mechanism、contexts 与源码片段），落库前按[脱敏](scrubbing.md)处理并写入存储版本 `version`。当前不支持单 item 体积上限与附件，能力边界见[路线图](roadmap.md)。
 
 [请求样本](samples/envelope-raw.txt) 由 `vp run capture-envelope` 用 Node SDK 生成；采集版本见依赖锁文件。

@@ -6,8 +6,7 @@ import { withTestPostgresLayer } from "@watchpost/testing/postgres"
 import type { Cursor } from "@watchpost/wire"
 import { eq, sql } from "drizzle-orm"
 import { integer, jsonb, snakeCase, text, timestamp, uuid } from "drizzle-orm/pg-core"
-import { DateTime, Effect, Exit, Layer, Option, Schema } from "effect"
-import { TestClock } from "effect/testing"
+import { Effect, Exit, Layer, Option, Schema } from "effect"
 
 import { COMMIT_WINDOW_SECONDS, type RecordedAction } from "../src/action-log/model.ts"
 import { ActionLog } from "../src/action-log/service.ts"
@@ -818,78 +817,77 @@ withTestPostgresLayer("IssueStore 在下一个 Release 中解决重开闸门不�
   )
 })
 
-withTestPostgresLayer(
-  "ActionLog 提交窗口（TestClock）与纯 id 游标不变量",
-  issuesLayer,
-  (test) => {
-    test.effect(
-      "未跨过 COMMIT_WINDOW_SECONDS 前不可见，推进虚拟时钟后读出且微秒时间下推进游标不重读",
-      () =>
-        Effect.gen(function* () {
-          const store = yield* IssueStore
-          const log = yield* ActionLog
-          const db = yield* Db
-          const pid = projectId("501")
+withTestPostgresLayer("ActionLog 数据库时钟提交窗口与纯 id 游标不变量", issuesLayer, (test) => {
+  test.effect(
+    "未跨过 COMMIT_WINDOW_SECONDS 前不可见，越过数据库时钟窗口后读出且推进游标不重读",
+    () =>
+      Effect.gen(function* () {
+        const store = yield* IssueStore
+        const log = yield* ActionLog
+        const db = yield* Db
+        const pid = projectId("501")
 
-          const { issueId } = yield* inTx(
-            store.record(
-              makeRecord({
-                projectId: pid,
-                hash: "action-log-hash",
-                eventId: eventId(501),
-                timestamp: 1_700_005_000,
-              }),
-            ),
+        const { issueId } = yield* inTx(
+          store.record(
+            makeRecord({
+              projectId: pid,
+              hash: "action-log-hash",
+              eventId: eventId(501),
+              timestamp: 1_700_005_000,
+            }),
+          ),
+        )
+
+        const beforeWindow = yield* log.read({ cursor: Option.none(), limit: 50 })
+        assert.strictEqual(beforeWindow.length, 0)
+
+        yield* db
+          .execute(
+            sql`UPDATE issue_action_log
+                  SET occurred_at = now() - make_interval(secs => ${COMMIT_WINDOW_SECONDS + 1})
+                  WHERE issue_id = ${issueId}::uuid`,
           )
+          .pipe(Effect.orDie)
 
-          yield* db
-            .execute(
-              sql`UPDATE issue_action_log SET occurred_at = '2026-06-01T12:00:00.123456Z'::timestamptz WHERE issue_id = ${issueId}::uuid`,
-            )
-            .pipe(Effect.orDie)
+        const firstBatch: readonly RecordedAction[] = yield* log.read({
+          cursor: Option.none(),
+          limit: 50,
+        })
+        assert.deepStrictEqual(
+          firstBatch.map((item) => item.action.type),
+          ["event_counted", "issue_created"],
+        )
 
-          const baseEpochMs = DateTime.toEpochMillis(
-            DateTime.makeUnsafe("2026-06-01T12:00:00.123Z"),
-          )
-          yield* TestClock.setTime(baseEpochMs + (COMMIT_WINDOW_SECONDS - 1) * 1000)
+        const lastPosition = firstBatch.at(-1)?.position
+        if (lastPosition === undefined) {
+          assert.fail("未读到事实流位置")
+        }
+        yield* log.advance("test-consumer", lastPosition)
 
-          const beforeWindow = yield* log.read({ cursor: Option.none(), limit: 50 })
-          assert.strictEqual(beforeWindow.length, 0)
+        const savedCursor = yield* log.cursor("test-consumer")
+        assert.isTrue(Option.isSome(savedCursor))
+        if (Option.isNone(savedCursor)) {
+          assert.fail("未保存事实流游标")
+        }
 
-          yield* TestClock.adjust("2 seconds")
+        const secondBatch = yield* log.read({ cursor: savedCursor, limit: 50 })
+        assert.strictEqual(secondBatch.length, 0)
 
-          const firstBatch: readonly RecordedAction[] = yield* log.read({
-            cursor: Option.none(),
-            limit: 50,
-          })
-          assert.deepStrictEqual(
-            firstBatch.map((item) => item.action.type),
-            ["event_counted", "issue_created"],
-          )
+        const baseSeconds = yield* readPgEpochSeconds()
+        assert.strictEqual(yield* log.countOccurrences(issueId, baseSeconds - 10), 1)
+        assert.strictEqual(yield* log.countOccurrences(issueId, baseSeconds), 0)
 
-          const lastPosition = firstBatch.at(-1)?.position
-          if (lastPosition === undefined) {
-            assert.fail("未读到事实流位置")
-          }
-          yield* log.advance("test-consumer", lastPosition)
-
-          const savedCursor = yield* log.cursor("test-consumer")
-          assert.isTrue(Option.isSome(savedCursor))
-          if (Option.isNone(savedCursor)) {
-            assert.fail("未保存事实流游标")
-          }
-
-          const secondBatch = yield* log.read({ cursor: savedCursor, limit: 50 })
-          assert.strictEqual(secondBatch.length, 0)
-
-          const baseSeconds = baseEpochMs / 1000
-          assert.strictEqual(yield* log.countOccurrences(issueId, baseSeconds), 1)
-          assert.strictEqual(yield* log.countOccurrences(issueId, baseSeconds + 1), 0)
-        }),
-    )
-  },
-  { clock: "test" },
-)
+        const pruned = yield* log.pruneOccurrences(toDate(baseSeconds))
+        assert.strictEqual(pruned, 1)
+        assert.strictEqual(yield* log.countOccurrences(issueId, baseSeconds - 10), 0)
+        const keptActions = yield* readAllActionsForIssue(issueId)
+        assert.deepStrictEqual(
+          keptActions.map((item) => item.type),
+          ["issue_created"],
+        )
+      }),
+  )
+})
 
 withTestPostgresLayer("IssueStore 列表筛选与游标分页不变量", issuesLayer, (test) => {
   test.effect("按 last_seen 游标分页走完所有页不重复不漏行，且按 releaseId 精确过滤", () =>

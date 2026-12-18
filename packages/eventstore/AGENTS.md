@@ -2,7 +2,7 @@
 
 事件正文与索引分离。原文压缩后存 `event_node`（按 `project_id` + `event_id`，语义等同 Sentry 的 nodestore）；`events` 只存可查询的投影列与归组结果，不存正文。
 
-读单个事件要合并两处：`events` 行 + `event_node` 正文。正文缺失返回 `NotFound`，不降级为只有索引列的事件；列表接口不读正文。
+读单个事件要合并两处：`events` 行 + `event_node` 正文。正文缺失返回 `NotFound`，不降级为只有索引列的事件；列表接口不读正文。`event_node.data` 是压缩的 `RawEvent` 记录，解码必须宽容：缺 `version` 或新增可选字段都按默认值读出，不能把历史正文解成 `Corrupt`。
 
 `events.user_key` 是用户身份的写入投影（username → email → id → ip 取第一个存在的），统计只查这一列，不回表正文。
 

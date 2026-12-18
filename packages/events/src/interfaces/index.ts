@@ -45,6 +45,7 @@ export type ExceptionValue = typeof ExceptionValueSchema.Type
 export const ExceptionSchema = Schema.Struct({ values: Schema.Array(ExceptionValueSchema) })
 export type Exception = typeof ExceptionSchema.Type
 
+export const RAW_EVENT_VERSION = "1"
 export const GROUPING_STRATEGY = "stacktrace:2026-12-03"
 export const GROUPING_SOURCE_VALUES = ["default", "custom", "hybrid"] as const
 export const GroupingSourceSchema = Schema.Literals(GROUPING_SOURCE_VALUES)

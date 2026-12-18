@@ -11,6 +11,7 @@ export type RecordActionInput = {
   readonly actorId: Option.Option<string>
   readonly source: ActionSource
   readonly action: IssueAction
+  readonly idempotencyKey: Option.Option<string>
 }
 
 export type ReadOptions = {
@@ -36,5 +37,6 @@ export class ActionLog extends Context.Service<
       name: string,
       position: ActionPosition,
     ) => Effect.Effect<void, ActionError, Db>
+    readonly pruneOccurrences: (before: Date) => Effect.Effect<number, ActionError, Db>
   }
 >()("watchpost/issues/ActionLog") {}

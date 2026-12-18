@@ -8,6 +8,7 @@ import {
   snakeCase,
   text,
   timestamp,
+  uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core"
 
@@ -22,6 +23,7 @@ export const issueActionLog = snakeCase.table(
     type: text({ enum: ISSUE_ACTION_TYPE_VALUES }).notNull(),
     source: text({ enum: ACTION_SOURCE_VALUES }).notNull(),
     actorId: text(),
+    idempotencyKey: text(),
     data: jsonb().$type<Record<string, unknown>>().notNull(),
     occurredAt: timestamp({ withTimezone: true })
       .notNull()
@@ -33,6 +35,9 @@ export const issueActionLog = snakeCase.table(
     index("issue_action_log_occurrence_idx")
       .on(table.issueId, table.occurredAt)
       .where(sql`${table.type} = 'event_counted'`),
+    uniqueIndex("issue_action_log_project_idempotency_idx")
+      .on(table.projectId, table.idempotencyKey)
+      .where(sql`${table.idempotencyKey} is not null`),
   ],
 )
 

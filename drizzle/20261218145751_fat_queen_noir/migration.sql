@@ -1,0 +1,2 @@
+ALTER TABLE "issue_action_log" ADD COLUMN "idempotency_key" text;--> statement-breakpoint
+CREATE UNIQUE INDEX "issue_action_log_project_idempotency_idx" ON "issue_action_log" ("project_id","idempotency_key") WHERE "idempotency_key" is not null;

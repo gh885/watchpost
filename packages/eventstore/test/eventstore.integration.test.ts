@@ -2,6 +2,7 @@ import { assert } from "@effect/vitest"
 import {
   EventIdSchema,
   GROUPING_STRATEGY,
+  RAW_EVENT_VERSION,
   type EventId,
   type ProjectEvent,
   type User,
@@ -123,7 +124,7 @@ withTestPostgresLayer(
             environment: "prod",
             release: "1.0.0",
             user: { id: "u-1", username: "alice", email: "a@example.com", ip_address: "1.2.3.4" },
-            extraRaw: { custom_sdk_field: { kept: true } },
+            extraRaw: { custom_sdk_field: { kept: true }, version: RAW_EVENT_VERSION },
           })
           yield* store.insert(primary, makeMetadata({ issueId: gid, receivedAt: 1_700_000_110 }))
 
@@ -168,6 +169,7 @@ withTestPostgresLayer(
           const stored = yield* store.get(p1, eventId(1))
           assert.strictEqual(stored.issue_id, gid)
           assert.deepStrictEqual(stored.raw.custom_sdk_field, { kept: true })
+          assert.strictEqual(stored.raw.version, RAW_EVENT_VERSION)
 
           const p1Page = yield* store.list(p1, makeListOptions({ limit: 10 }))
           const userKeys = new Map(
