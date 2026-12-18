@@ -10,6 +10,7 @@ import { issuesHandlers } from "./issues/handler.ts"
 import { projectsHandlers } from "./projects/handler.ts"
 import { releasesHandlers } from "./releases/handler.ts"
 import { tokensHandlers } from "./tokens/handler.ts"
+import { tracesHandlers } from "./traces/handler.ts"
 import { usageHandlers } from "./usage/handler.ts"
 
 const healthHandlers = HttpApiBuilder.group(api, "health", (handlers) =>
@@ -28,6 +29,7 @@ export const apiRoutes = HttpApiBuilder.layer(api).pipe(
     usageHandlers,
     alertsHandlers,
     releasesHandlers,
+    tracesHandlers,
   ]),
   Layer.provide(HttpApiMiddleware.layerProblemDetails({ includeDetails: true })),
   Layer.provide(HttpApiSwagger.layer(api)),

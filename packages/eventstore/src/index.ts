@@ -1,2 +1,7 @@
-export { EventSummarySchema, GroupingSchema, StoredEventSchema } from "./events/model.ts"
-export type { EventSummary, Grouping, StoredEvent } from "./events/model.ts"
+export {
+  EventSummarySchema,
+  GroupingSchema,
+  StoredEventSchema,
+  TraceErrorSchema,
+} from "./events/model.ts"
+export type { EventSummary, Grouping, StoredEvent, TraceError } from "./events/model.ts"

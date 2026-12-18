@@ -1,0 +1,73 @@
+import { Db, atDatabase, atDecode, decodeRows, deleteInBatches, epochOf } from "@watchpost/postgres"
+import type { ProjectId } from "@watchpost/projects"
+import { and, asc, eq, lt } from "drizzle-orm"
+import { Effect, Layer, Option } from "effect"
+
+import { TraceSpanSchema, type TraceId } from "./model.ts"
+import { TraceStore } from "./service.ts"
+import { encodeSpanInsert, spans } from "./tables.ts"
+import { spansFromTransaction } from "./transaction.ts"
+
+const decodeTraceSpans = decodeRows(TraceSpanSchema)
+
+export const traceStoreLayer = Layer.succeed(
+  TraceStore,
+  TraceStore.of({
+    recordTransaction: Effect.fn("TraceStore.recordTransaction")(function* (input) {
+      const db = yield* Db
+      const transaction = yield* spansFromTransaction(input.event, input.raw)
+      const values = yield* Effect.forEach(transaction.spans, (row) =>
+        encodeSpanInsert({
+          projectId: input.projectId,
+          traceId: transaction.traceId,
+          spanId: row.span_id,
+          parentSpanId: row.parent_span_id,
+          transactionEventId: row.transaction_event_id,
+          isTransaction: row.is_transaction,
+          op: row.op,
+          description: row.description,
+          startTimestamp: row.start_timestamp,
+          endTimestamp: row.end_timestamp,
+          status: row.status,
+          tags: row.tags,
+          release: row.release,
+          environment: row.environment,
+          receivedAt: input.receivedAt,
+        }),
+      ).pipe(atDecode)
+      const inserted = yield* db
+        .insert(spans)
+        .values(values)
+        .onConflictDoNothing()
+        .returning({ spanId: spans.spanId, isTransaction: spans.isTransaction })
+        .pipe(atDatabase)
+      return { created: inserted.some((row) => row.isTransaction) }
+    }),
+    getTrace: Effect.fn("TraceStore.getTrace")(function* (projectId: ProjectId, traceId: TraceId) {
+      const rows = yield* (yield* Db)
+        .select({
+          span_id: spans.spanId,
+          parent_span_id: spans.parentSpanId,
+          transaction_event_id: spans.transactionEventId,
+          is_transaction: spans.isTransaction,
+          op: spans.op,
+          description: spans.description,
+          start_timestamp: epochOf(spans.startTimestamp),
+          end_timestamp: epochOf(spans.endTimestamp),
+          status: spans.status,
+          tags: spans.tags,
+          release: spans.release,
+          environment: spans.environment,
+        })
+        .from(spans)
+        .where(and(eq(spans.projectId, projectId), eq(spans.traceId, traceId)))
+        .orderBy(asc(spans.startTimestamp), asc(spans.spanId))
+        .pipe(atDatabase)
+      if (rows.length === 0) return Option.none()
+      return Option.some(yield* decodeTraceSpans(rows))
+    }),
+    prune: Effect.fn("TraceStore.prune")(function* (before, batchSize) {
+      return yield* deleteInBatches(yield* Db, spans, lt(spans.receivedAt, before), batchSize)
+    }),
+  }),
+)

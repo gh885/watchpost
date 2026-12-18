@@ -16,7 +16,7 @@ import type { ProjectId } from "@watchpost/projects"
 import type { Cursor, Page } from "@watchpost/wire"
 import { Context, type Effect, type Option, Schema } from "effect"
 
-import type { EventSummary, Grouping, StoredEvent } from "./events/model.ts"
+import type { EventSummary, Grouping, StoredEvent, TraceError } from "./events/model.ts"
 
 export type StoreError = CorruptError | InvalidError | NotFoundError | UnavailableError
 
@@ -85,6 +85,10 @@ export class EventStore extends Context.Service<
       projectId: ProjectId,
       eventId: EventId,
     ) => Effect.Effect<StoredEvent, StoreError, Db>
+    readonly listByTrace: (
+      projectId: ProjectId,
+      traceId: string,
+    ) => Effect.Effect<readonly TraceError[], StoreError, Db>
     readonly writeBody: (
       event: ProjectEvent,
       receivedAt: number,

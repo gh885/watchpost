@@ -19,6 +19,7 @@ import { Route as EventsEventIdRouteImport } from './routes/events/$eventId'
 import { Route as IssuesIndexRouteImport } from './routes/issues/index'
 import { Route as IssuesIssueIdRouteImport } from './routes/issues/$issueId'
 import { Route as SettingsIndexRouteImport } from './routes/settings/index'
+import { Route as TracesTraceIdRouteImport } from './routes/traces/$traceId'
 import { Route as EventsReleasesIndexRouteImport } from './routes/events/releases/index'
 import { Route as EventsReleasesVersionRouteImport } from './routes/events/releases/$version'
 import { Route as SettingsAccountSectionRouteImport } from './routes/settings/account/$section'
@@ -83,6 +84,11 @@ const IssuesIssueIdRoute = IssuesIssueIdRouteImport.update({
 const SettingsIndexRoute = SettingsIndexRouteImport.update({
   id: '/settings/',
   path: '/settings/',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const TracesTraceIdRoute = TracesTraceIdRouteImport.update({
+  id: '/traces/$traceId',
+  path: '/traces/$traceId',
   getParentRoute: () => rootRouteImport,
 } as any)
 const EventsReleasesIndexRoute = EventsReleasesIndexRouteImport.update({
@@ -181,6 +187,7 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof ResetPasswordRoute
   '/events/$eventId': typeof EventsEventIdRoute
   '/issues/$issueId': typeof IssuesIssueIdRoute
+  '/traces/$traceId': typeof TracesTraceIdRoute
   '/events/': typeof EventsIndexRoute
   '/issues/': typeof IssuesIndexRoute
   '/settings/': typeof SettingsIndexRoute
@@ -208,6 +215,7 @@ export interface FileRoutesByTo {
   '/reset-password': typeof ResetPasswordRoute
   '/events/$eventId': typeof EventsEventIdRoute
   '/issues/$issueId': typeof IssuesIssueIdRoute
+  '/traces/$traceId': typeof TracesTraceIdRoute
   '/events': typeof EventsIndexRoute
   '/issues': typeof IssuesIndexRoute
   '/settings': typeof SettingsIndexRoute
@@ -236,6 +244,7 @@ export interface FileRoutesById {
   '/reset-password': typeof ResetPasswordRoute
   '/events/$eventId': typeof EventsEventIdRoute
   '/issues/$issueId': typeof IssuesIssueIdRoute
+  '/traces/$traceId': typeof TracesTraceIdRoute
   '/events/': typeof EventsIndexRoute
   '/issues/': typeof IssuesIndexRoute
   '/settings/': typeof SettingsIndexRoute
@@ -265,6 +274,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/events/$eventId'
     | '/issues/$issueId'
+    | '/traces/$traceId'
     | '/events/'
     | '/issues/'
     | '/settings/'
@@ -292,6 +302,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/events/$eventId'
     | '/issues/$issueId'
+    | '/traces/$traceId'
     | '/events'
     | '/issues'
     | '/settings'
@@ -319,6 +330,7 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/events/$eventId'
     | '/issues/$issueId'
+    | '/traces/$traceId'
     | '/events/'
     | '/issues/'
     | '/settings/'
@@ -347,6 +359,7 @@ export interface RootRouteChildren {
   ResetPasswordRoute: typeof ResetPasswordRoute
   EventsEventIdRoute: typeof EventsEventIdRoute
   IssuesIssueIdRoute: typeof IssuesIssueIdRoute
+  TracesTraceIdRoute: typeof TracesTraceIdRoute
   EventsIndexRoute: typeof EventsIndexRoute
   IssuesIndexRoute: typeof IssuesIndexRoute
   SettingsIndexRoute: typeof SettingsIndexRoute
@@ -437,6 +450,13 @@ declare module '@tanstack/react-router' {
       path: '/settings'
       fullPath: '/settings/'
       preLoaderRoute: typeof SettingsIndexRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/traces/$traceId': {
+      id: '/traces/$traceId'
+      path: '/traces/$traceId'
+      fullPath: '/traces/$traceId'
+      preLoaderRoute: typeof TracesTraceIdRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/events/releases/': {
@@ -555,6 +575,7 @@ const rootRouteChildren: RootRouteChildren = {
   ResetPasswordRoute: ResetPasswordRoute,
   EventsEventIdRoute: EventsEventIdRoute,
   IssuesIssueIdRoute: IssuesIssueIdRoute,
+  TracesTraceIdRoute: TracesTraceIdRoute,
   EventsIndexRoute: EventsIndexRoute,
   IssuesIndexRoute: IssuesIndexRoute,
   SettingsIndexRoute: SettingsIndexRoute,

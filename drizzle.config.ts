@@ -19,6 +19,7 @@ export default defineConfig({
     "./packages/inbox/src/db/schema.ts",
     "./packages/artifacts/src/db/schema.ts",
     "./packages/releases/src/db/schema.ts",
+    "./packages/traces/src/db/schema.ts",
   ],
   out: "./drizzle",
   migrations: { table: "__drizzle_migrations" },

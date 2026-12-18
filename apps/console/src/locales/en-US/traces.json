@@ -1,0 +1,16 @@
+{
+  "empty.spans": "No spans recorded for this trace.",
+  "errors.levelFallback": "Error",
+  "errors.noTransaction": "No transaction",
+  "errors.title": "Related errors ({{count}})",
+  "span.defaultOp": "Span",
+  "span.environment": "Environment {{environment}}",
+  "span.errors": "{{count}} errors",
+  "span.parent": "Parent {{id}}",
+  "span.release": "Release {{release}}",
+  "span.transaction": "Transaction",
+  "summary.duration": "Duration {{duration}}",
+  "summary.errors": "{{count}} errors",
+  "summary.spans": "{{count}} spans",
+  "title": "Trace"
+}

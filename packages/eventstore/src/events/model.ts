@@ -52,3 +52,15 @@ export const StoredEventSchema = Schema.Struct({
 })
 
 export type StoredEvent = typeof StoredEventSchema.Type
+
+export const TraceErrorSchema = Schema.Struct({
+  event_id: EventSchema.fields.event_id,
+  issue_id: IssueIdSchema,
+  title: Schema.String,
+  level: Schema.OptionFromNullOr(LevelSchema),
+  timestamp: EventSchema.fields.timestamp,
+  transaction: optionalString,
+  span_id: optionalString,
+})
+
+export type TraceError = typeof TraceErrorSchema.Type

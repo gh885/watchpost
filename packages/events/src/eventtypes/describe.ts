@@ -58,7 +58,13 @@ const HANDLERS: Record<EventType, EventTypeHandler> = {
   error: {
     describe: (event) => Option.orElse(describeException(event), () => describeMessage(event)),
   },
-  transaction: { describe: (event) => Option.some(unlabeled(event)) },
+  transaction: {
+    describe: (event) =>
+      Option.map(formatTitle([event.transaction]), (title) => ({
+        title,
+        location: Option.none(),
+      })),
+  },
   generic: { describe: (event) => Option.some(unlabeled(event)) },
 }
 

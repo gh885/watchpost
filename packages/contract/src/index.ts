@@ -72,8 +72,10 @@ export {
 export {
   EventSummarySchema,
   StoredEventSchema,
+  TraceErrorSchema,
   type EventSummary,
   type StoredEvent,
+  type TraceError,
 } from "@watchpost/eventstore"
 export {
   ISSUE_PRIORITY_VALUES,
@@ -130,6 +132,15 @@ export {
   type Slug,
   type TeamId,
 } from "@watchpost/projects"
+export {
+  SpanIdSchema,
+  TraceIdSchema,
+  TraceSpanSchema,
+  type SpanId,
+  type TraceId,
+  type TraceSpan,
+} from "@watchpost/traces"
+export { TraceResponseSchema, tracesGroup, type TraceResponse } from "./groups/traces.ts"
 export {
   CursorSchema,
   IssueActivityCursorSchema,

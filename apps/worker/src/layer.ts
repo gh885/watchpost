@@ -6,6 +6,7 @@ import { events } from "@watchpost/eventstore/db/schema"
 import { ingestQueueLayer, outcomeStoreLayer } from "@watchpost/inbox/db"
 import { actionLogLayer, issueStoreLayer } from "@watchpost/issues/db"
 import { releaseStoreLayer } from "@watchpost/releases/db"
+import { traceStoreLayer } from "@watchpost/traces/db"
 import { Layer } from "effect"
 import { Digest, SecureRandom } from "effect/crypto"
 
@@ -35,6 +36,7 @@ export const workerStoresLayer = (options: { readonly artifactsRetentionDays: nu
       outcomeStoreLayer,
       releaseStoreLayer,
       artifactStoreLayer({ retentionDays: options.artifactsRetentionDays }),
+      traceStoreLayer,
     ),
     Layer.mergeAll(Digest.layerWebCrypto, SecureRandom.layerWebCrypto),
   )

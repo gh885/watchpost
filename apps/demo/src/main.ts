@@ -7,6 +7,7 @@ import { events as eventTable } from "@watchpost/eventstore/db/schema"
 import { issueStoreLayer } from "@watchpost/issues/db"
 import { live as postgres } from "@watchpost/postgres"
 import { releaseStoreLayer } from "@watchpost/releases/db"
+import { traceStoreLayer } from "@watchpost/traces/db"
 import { Config, ConfigProvider, Console, Effect, Exit, Layer, Redacted, Schema } from "effect"
 import { Digest, SecureRandom } from "effect/crypto"
 import { EventManager } from "worker/event-manager"
@@ -86,6 +87,7 @@ const app = Layer.effectDiscard(program).pipe(
     eventStoreLayer,
     issueStoreLayer(eventTable),
     releaseStoreLayer,
+    traceStoreLayer,
   ]),
   Layer.provide([Digest.layerWebCrypto, SecureRandom.layerWebCrypto, postgresLayer]),
   Layer.provide([ConfigProvider.layer(ConfigProvider.fromEnv()), NodeFileSystem.layer]),

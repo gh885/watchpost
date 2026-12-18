@@ -392,15 +392,37 @@ export function IssueEventBody({
         </EventSection>
         <EventSection id="trace" title={t("detail.event.trace")} deferred>
           <div className="flex flex-col gap-1 rounded-md border bg-surface p-3">
-            {[
-              [t("detail.event.traceId"), Option.getOrElse(trace.traceId, () => unknown)],
-              [t("detail.event.spanId"), Option.getOrElse(trace.spanId, () => unknown)],
-            ].map(([label, value]) => (
-              <p key={label} className="flex h-5 items-center gap-1 leading-5 text-foreground">
-                <span className="w-24 shrink-0 truncate text-muted-foreground">{label}</span>
-                <span className="min-w-0 truncate font-mono text-accent-foreground">{value}</span>
-              </p>
-            ))}
+            <p className="flex h-5 items-center gap-1 leading-5 text-foreground">
+              <span className="w-24 shrink-0 truncate text-muted-foreground">
+                {t("detail.event.traceId")}
+              </span>
+              {Option.match(trace.traceId, {
+                onNone: () => <span className="font-mono text-accent-foreground">{unknown}</span>,
+                onSome: (traceId) =>
+                  /^[0-9a-f]{32}$/u.test(traceId) ? (
+                    <Link
+                      to="/traces/$traceId"
+                      params={{ traceId }}
+                      search={{ projectId }}
+                      className="min-w-0 truncate font-mono text-link hover:underline"
+                    >
+                      {traceId}
+                    </Link>
+                  ) : (
+                    <span className="min-w-0 truncate font-mono text-accent-foreground">
+                      {traceId}
+                    </span>
+                  ),
+              })}
+            </p>
+            <p className="flex h-5 items-center gap-1 leading-5 text-foreground">
+              <span className="w-24 shrink-0 truncate text-muted-foreground">
+                {t("detail.event.spanId")}
+              </span>
+              <span className="min-w-0 truncate font-mono text-accent-foreground">
+                {Option.getOrElse(trace.spanId, () => unknown)}
+              </span>
+            </p>
           </div>
         </EventSection>
         <EventSection id="tags" title={t("detail.event.tags")} deferred>

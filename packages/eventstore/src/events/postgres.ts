@@ -21,14 +21,23 @@ import { Effect, Layer, Option } from "effect"
 
 import { getNode, putNode } from "../nodes/postgres.ts"
 import { eventNodes } from "../nodes/tables.ts"
-import { DuplicateEvent, EventStore, type EventFilters } from "../service.ts"
-import { EventSummarySchema, StoredEventSchema, type StoredEvent } from "./model.ts"
+import { DuplicateEvent, EventStore, type EventFilters, type StoreError } from "../service.ts"
+import {
+  EventSummarySchema,
+  StoredEventSchema,
+  TraceErrorSchema,
+  type StoredEvent,
+  type TraceError,
+} from "./model.ts"
 import { eventSearchCondition } from "./search-conditions.ts"
 import { encodeEventInsert, eventEdgeColumns, events } from "./tables.ts"
 
 const decodeEventEdgeFirst = decodeFirst(eventEdgeColumns)
 const decodeEventSummaries = decodeRows(EventSummarySchema)
 const decodeStoredEvent = decodeRow(StoredEventSchema)
+const decodeTraceErrors = decodeRows(TraceErrorSchema)
+const SPAN_ID_PATTERN = /^[0-9a-f]{16}$/u
+const TRACE_ERROR_LIMIT = 1000
 
 type EventConditionFilters = Pick<EventFilters, "environment" | "release" | "start" | "end">
 
@@ -78,6 +87,10 @@ export const eventStoreLayer = Layer.succeed(
     insert: Effect.fn("EventStore.insert")(function* (event, metadata) {
       const db = yield* Db
       const columns = eventColumns(event.raw)
+      const spanId = Option.fromUndefinedOr(event.event.contexts?.trace?.span_id).pipe(
+        Option.map((value) => value.toLowerCase()),
+        Option.filter((value) => SPAN_ID_PATTERN.test(value)),
+      )
       const values = yield* encodeEventInsert({
         projectId: event.project_id,
         eventId: event.event.event_id,
@@ -88,6 +101,7 @@ export const eventStoreLayer = Layer.succeed(
         environment: Option.fromUndefinedOr(event.event.environment),
         release: Option.fromUndefinedOr(event.event.release),
         traceId: Option.fromUndefinedOr(event.event.contexts?.trace?.trace_id),
+        spanId,
         transaction: columns.transaction,
         userKey: columns.user,
         os: columns.os,
@@ -235,6 +249,26 @@ export const eventStoreLayer = Layer.succeed(
       if (row === undefined) return yield* new NotFoundError()
       return yield* loadStoredEvent(db, projectId, row, eventId)
     }),
+    listByTrace: Effect.fn("EventStore.listByTrace")(
+      function* (projectId, traceId): Effect.fn.Return<readonly TraceError[], StoreError, Db> {
+        const rows = yield* (yield* Db)
+          .select({
+            event_id: events.eventId,
+            issue_id: events.issueId,
+            title: events.title,
+            level: events.level,
+            timestamp: epochOf(events.timestamp),
+            transaction: events.transaction,
+            span_id: events.spanId,
+          })
+          .from(events)
+          .where(and(eq(events.projectId, projectId), eq(events.traceId, traceId)))
+          .orderBy(asc(events.timestamp), asc(events.eventId))
+          .limit(TRACE_ERROR_LIMIT)
+          .pipe(atDatabase)
+        return yield* decodeTraceErrors(rows)
+      },
+    ),
     writeBody: Effect.fn("EventStore.writeBody")(function* (event, receivedAt) {
       yield* putNode(yield* Db, {
         projectId: event.project_id,

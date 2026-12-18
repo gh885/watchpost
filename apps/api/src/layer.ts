@@ -19,6 +19,7 @@ import { actionLogLayer, issueStoreLayer } from "@watchpost/issues/db"
 import { live as postgres } from "@watchpost/postgres"
 import { projectKeyStoreLayer, projectStoreLayer } from "@watchpost/projects/db"
 import { releaseStoreLayer } from "@watchpost/releases/db"
+import { traceStoreLayer } from "@watchpost/traces/db"
 import { Effect, Layer, Option, type Redacted } from "effect"
 import { Digest, SecureRandom } from "effect/crypto"
 import { FetchHttpClient, HttpMiddleware, HttpRouter } from "effect/http"
@@ -73,6 +74,7 @@ export const apiStoresLayer = (options: ApiStoresOptions) =>
       releaseStoreLayer,
       notificationOutboxLayer,
       eventStoreLayer,
+      traceStoreLayer,
       actionLogLayer,
       issueStoreLayer(events),
     ),
