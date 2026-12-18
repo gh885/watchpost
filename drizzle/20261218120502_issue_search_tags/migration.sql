@@ -1,0 +1,1 @@
+ALTER TABLE "events" ADD COLUMN "tags" jsonb DEFAULT '{}' NOT NULL;

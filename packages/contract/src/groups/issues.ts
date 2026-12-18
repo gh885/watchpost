@@ -180,6 +180,16 @@ export const issuesGroup = HttpApiGroup.make("issues")
         values: Schema.Array(Schema.Struct({ value: Schema.String, count: Schema.Int })),
       }),
     }),
+    HttpApiEndpoint.get("getIssueTagKeys", "/issue-tag-keys", {
+      params: ProjectParamsSchema,
+      query: Schema.Struct({
+        search: Schema.optionalKey(Schema.String),
+        limit: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 50 }))),
+      }),
+      success: Schema.Struct({
+        keys: Schema.Array(Schema.Struct({ value: Schema.String, count: Schema.Int })),
+      }),
+    }),
   )
   .prefix("/api/:projectId")
   .middleware(Authorization)

@@ -15,18 +15,20 @@ export function issueSearchErrorMessage(
       return t("search.errors.missingValue")
     case ISSUE_SEARCH_INVALID_TYPES.mustBeQuoted:
       return t("search.errors.mustBeQuoted")
-    case ISSUE_SEARCH_INVALID_TYPES.andNotAllowed:
-      return t("search.errors.andNotAllowed")
-    case ISSUE_SEARCH_INVALID_TYPES.orNotAllowed:
-      return t("search.errors.orNotAllowed")
-    case ISSUE_SEARCH_INVALID_TYPES.parensNotAllowed:
-      return t("search.errors.parensNotAllowed")
     case ISSUE_SEARCH_INVALID_TYPES.emptyListValue:
       return t("search.errors.emptyListValue")
     case ISSUE_SEARCH_INVALID_TYPES.invalidIsValue:
       return t("search.errors.invalidIs", { value: value ?? "", values })
     case ISSUE_SEARCH_INVALID_TYPES.inListForIs:
       return t("search.errors.inListForIs")
+    case ISSUE_SEARCH_INVALID_TYPES.invalidStatusValue:
+      return t("search.errors.invalidStatus", { value: value ?? "", values })
+    case ISSUE_SEARCH_INVALID_TYPES.invalidHasValue:
+      return t("search.errors.invalidHas")
+    case ISSUE_SEARCH_INVALID_TYPES.invalidNumber:
+      return t("search.errors.invalidNumber", { key: key ?? "", value: value ?? "" })
+    case ISSUE_SEARCH_INVALID_TYPES.invalidDate:
+      return t("search.errors.invalidDate", { key: key ?? "", value: value ?? "" })
     case ISSUE_SEARCH_INVALID_TYPES.invalidPriorityValue:
       return t("search.errors.invalidPriority", { value: value ?? "", values })
     case ISSUE_SEARCH_INVALID_TYPES.invalidLevelValue:

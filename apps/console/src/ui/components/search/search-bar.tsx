@@ -348,7 +348,7 @@ function FilterTokenKey({
         }
       >
         {token.negated ? "!" : ""}
-        {token.key}
+        {token.key}:{token.operator ?? ""}
       </PopoverTrigger>
       <PopoverContent data-slot="search-bar-operator" align="start">
         <Button

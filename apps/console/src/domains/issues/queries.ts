@@ -201,6 +201,13 @@ export const useIssueTagValues = (userId: Option.Option<string>, projectId: stri
     ),
   )
 
+export const useIssueTagKeys = (userId: Option.Option<string>, projectId: string) =>
+  useQuery(
+    scopedQuery(userId, projectId, ["tag-keys"], (api) =>
+      api.issues.getIssueTagKeys({ params: projectParams(projectId), query: { limit: 50 } }),
+    ),
+  )
+
 const decodeIssueIds = (ids: readonly string[]) => ids.map((id) => decodeIssueId(id))
 
 export const useBatchIssueStatus = (userId: Option.Option<string>, projectId: string) =>

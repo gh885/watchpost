@@ -142,6 +142,11 @@ export const issuesHandlers = HttpApiBuilder.group(api, "issues", (handlers) =>
         )
         return { values: result.values }
       }),
+      getIssueTagKeys: Effect.fn("issues.tagKeys")(function* ({ query }) {
+        const projectId = yield* requireProject("event:read")
+        const result = yield* store.tagKeys(projectId, opt(query.search), query.limit ?? 20)
+        return { keys: result.keys }
+      }),
       listIssueTags: Effect.fn("issues.tags")(function* ({ params, query }) {
         const projectId = yield* requireProject("event:read")
         const issueId = yield* store.resolveId(projectId, params.issueId)

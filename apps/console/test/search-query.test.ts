@@ -54,6 +54,7 @@ describe("SearchBar 查询分词与序列化", () => {
     expect(serializeSearchQuery(tokens)).toBe('"is:new"')
     expect(parseSearchQuery(serializeSearchQuery(tokens))).toEqual(tokens)
     expect(serializeSearchToken({ type: "text", value: "foo:bar" })).toBe('"foo:bar"')
+    expect(serializeSearchToken({ type: "text", value: "AND" })).toBe('"AND"')
   })
 
   it("空文本词被忽略，空值筛选项保留并标记无效，多余空白被规范化", () => {
@@ -76,7 +77,7 @@ describe("SearchBar 查询分词与序列化", () => {
     expect(serializeSearchQuery(tokens)).toBe('level:"" checkout timeout')
   })
 
-  it("否定使用 Sentry 的 ! 前缀，不支持的字段与值会标记无效", () => {
+  it("否定使用 Sentry 的 ! 前缀，任意标签与高级比较会保留并校验无效值", () => {
     expect(parseSearchQuery("!level:error")).toEqual([
       { type: "filter", key: "level", value: "error", negated: true },
     ])
@@ -89,32 +90,45 @@ describe("SearchBar 查询分词与序列化", () => {
       value: "banana",
       invalid: { type: "invalid-is-value" },
     })
-    expect(parseSearchQuery("foo:bar")[0]).toMatchObject({
-      type: "filter",
-      key: "foo",
-      value: "bar",
-      invalid: { type: "invalid-key" },
-    })
-    expect(parseSearchQuery("level:error AND priority:high")).toEqual([
-      { type: "filter", key: "level", value: "error", negated: false },
-      {
-        type: "raw",
-        value: "AND",
-        invalid: {
-          type: "logic-and-not-allowed",
-          reason: "The AND operator is not allowed in this search",
-        },
-      },
-      { type: "filter", key: "priority", value: "high", negated: false },
+    expect(parseSearchQuery("server:example.com")).toEqual([
+      { type: "filter", key: "server", value: "example.com", negated: false },
     ])
-    expect(parseSearchQuery("(level:error)")[0]).toMatchObject({
-      type: "raw",
-      value: "(",
-      invalid: { type: "parens-not-allowed" },
+    expect(parseSearchQuery("times_seen:>1t")[0]).toMatchObject({
+      type: "filter",
+      key: "times_seen",
+      value: ">1t",
+      invalid: { type: "invalid-number" },
+    })
+    expect(parseSearchQuery("has:[a]")[0]).toMatchObject({
+      type: "filter",
+      key: "has",
+      value: "[a]",
+      invalid: { type: "invalid-has-value" },
     })
     expect(parseSearchQuery("level:error\npriority:high")[0]).toMatchObject({
       type: "raw",
       invalid: { type: "parse-error" },
     })
+  })
+
+  it("布尔运算符与括号作为合法 token 往返，值建议支持日期与数值", () => {
+    const tokens = parseSearchQuery("(level:error OR priority:high) times_seen:>1k")
+    expect(tokens).toEqual([
+      { type: "raw", value: "(" },
+      { type: "filter", key: "level", value: "error", negated: false },
+      { type: "raw", value: "OR" },
+      { type: "filter", key: "priority", value: "high", negated: false },
+      { type: "raw", value: ")" },
+      { type: "filter", key: "times_seen", value: "1k", operator: ">", negated: false },
+    ])
+    expect(parseSearchQuery(serializeSearchQuery(tokens))).toEqual(tokens)
+    expect(
+      serializeSearchToken({
+        type: "filter",
+        key: "first_seen",
+        value: "-24h",
+        negated: false,
+      }),
+    ).toBe("first_seen:-24h")
   })
 })

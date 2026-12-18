@@ -86,6 +86,7 @@ export const eventStoreLayer = Layer.succeed(
         grouping: metadata.grouping,
         title: metadata.title,
         location: metadata.location,
+        tags: columns.tags,
       }).pipe(atDecode)
       const rows = yield* db
         .insert(events)
