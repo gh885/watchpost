@@ -1,3 +1,4 @@
+import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
 import {
@@ -15,25 +16,25 @@ export function JsonCodeBlock({
   className,
 }: {
   readonly code: string
-  readonly size?: "default" | "sm" | undefined
-  readonly className?: string | undefined
+  readonly size?: "default" | "sm"
+  readonly className?: string
 }) {
   const { t } = useTranslation("common")
   const lines = useHighlightedCode(code, "json")
-  const occurrences = new Map<string, number>()
-  const lineKeys = code
-    .replace(/\n$/u, "")
-    .split("\n")
-    .map((line) => {
-      const occurrence = occurrences.get(line) ?? 0
-      occurrences.set(line, occurrence + 1)
-      return `${line}:${occurrence}`
-    })
+  const lineKeys = useMemo(() => {
+    const occurrences = new Map<string, number>()
+    return code
+      .replace(/\n$/u, "")
+      .split("\n")
+      .map((line) => {
+        const occurrence = occurrences.get(line) ?? 0
+        occurrences.set(line, occurrence + 1)
+        return `${line}:${occurrence}`
+      })
+  }, [code])
+
   return (
-    <CodeBlock
-      {...(size === undefined ? {} : { size })}
-      {...(className === undefined ? {} : { className })}
-    >
+    <CodeBlock size={size} className={className}>
       <CodeBlockActions>
         <CodeBlockCopyButton
           value={code}

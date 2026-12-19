@@ -1,10 +1,12 @@
-import { useQuery } from "@tanstack/react-query"
+import { queryOptions } from "@tanstack/react-query"
+import { Effect } from "effect"
 
-import { callApi } from "#/shared/api/client.ts"
+import { ApiClient, apiRuntime } from "#/shared/api/client.ts"
 import { decodeOrganizationId } from "#/shared/api/ids.ts"
+import { organizationScope } from "#/shared/query/scopes.ts"
 
-export type UsageRange = "24h" | "7d" | "30d"
-export const USAGE_RANGES: readonly UsageRange[] = ["24h", "7d", "30d"]
+export const USAGE_RANGES = ["24h", "7d", "30d"] as const
+export type UsageRange = (typeof USAGE_RANGES)[number]
 
 const RANGE_SECONDS: Record<UsageRange, readonly [seconds: number, interval: number]> = {
   "24h": [86_400, 3600],
@@ -12,24 +14,26 @@ const RANGE_SECONDS: Record<UsageRange, readonly [seconds: number, interval: num
   "30d": [30 * 86_400, 4 * 3600],
 }
 
-export const useOrganizationUsage = (
-  organizationId: string | undefined,
-  range: UsageRange,
-  groupBy: readonly ("outcome" | "reason" | "project")[],
-) =>
-  useQuery({
-    queryKey: ["usage", organizationId, range, groupBy.join(",")],
-    enabled: organizationId !== undefined,
-    queryFn: ({ signal }) => {
-      const end = Math.floor(Date.now() / 1000)
-      const [seconds, intervalSeconds] = RANGE_SECONDS[range]
-      return callApi(
-        (api) =>
-          api.usage.getOrganizationUsage({
-            params: { organizationId: decodeOrganizationId(organizationId ?? "") },
-            query: { start: end - seconds, end, intervalSeconds, groupBy: [...groupBy] },
-          }),
-        signal,
-      )
-    },
-  })
+export const usageQueries = {
+  organization: (
+    range: UsageRange,
+    groupBy: readonly ("outcome" | "reason" | "project")[],
+    organizationId: string,
+  ) =>
+    queryOptions({
+      queryKey: [...organizationScope(organizationId), "usage", { range, groupBy }] as const,
+      queryFn: ({ signal }) => {
+        const end = Math.floor(Date.now() / 1000)
+        const [seconds, intervalSeconds] = RANGE_SECONDS[range]
+        return apiRuntime.runPromise(
+          Effect.flatMap(ApiClient, (api) =>
+            api.usage.getOrganizationUsage({
+              params: { organizationId: decodeOrganizationId(organizationId) },
+              query: { start: end - seconds, end, intervalSeconds, groupBy: [...groupBy] },
+            }),
+          ),
+          { signal },
+        )
+      },
+    }),
+}

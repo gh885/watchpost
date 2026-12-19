@@ -1,27 +1,22 @@
-import { parseProjectId } from "#/domains/projects/search.ts"
+import { Schema } from "effect"
+
+import {
+  NonEmptyStringSchema,
+  ProjectIdParamSchema,
+  createSearchParser,
+  type SearchPatch,
+} from "#/shared/router/search.ts"
 
 const EVENT_RANGES = ["24h", "14d", "all"] as const
 
-export type EventsSearch = {
-  readonly projectId?: string
-  readonly environment?: string
-  readonly release?: string
-  readonly range?: (typeof EVENT_RANGES)[number]
-}
+const EventsSearchSchema = Schema.Struct({
+  projectId: Schema.optionalKey(ProjectIdParamSchema),
+  environment: Schema.optionalKey(NonEmptyStringSchema),
+  release: Schema.optionalKey(NonEmptyStringSchema),
+  range: Schema.optionalKey(Schema.Literals(EVENT_RANGES)),
+})
 
-export type EventsSearchPatch = { readonly [K in keyof EventsSearch]?: EventsSearch[K] | undefined }
+export type EventsSearch = typeof EventsSearchSchema.Type
+export type EventsSearchPatch = SearchPatch<EventsSearch>
 
-const nonEmpty = (v: unknown) => (typeof v === "string" && v !== "" ? v : undefined)
-
-export function parseEventsSearch(search: Record<string, unknown>): EventsSearch {
-  const projectId = parseProjectId(search.projectId)
-  const environment = nonEmpty(search.environment)
-  const release = nonEmpty(search.release)
-  const range = EVENT_RANGES.find((v) => v === search.range)
-  return {
-    ...(projectId === undefined ? {} : { projectId }),
-    ...(environment === undefined ? {} : { environment }),
-    ...(release === undefined ? {} : { release }),
-    ...(range === undefined ? {} : { range }),
-  }
-}
+export const parseEventsSearch = createSearchParser(EventsSearchSchema)

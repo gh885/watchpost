@@ -2,10 +2,10 @@ import { Effect, ErrorReporter, Layer } from "effect"
 
 const problemAttributes = (error: Error) => {
   const problem = error as Error & { readonly type?: string; readonly status?: number }
-  return {
-    ...(problem.type === undefined ? {} : { type: problem.type }),
-    ...(problem.status === undefined ? {} : { status: problem.status }),
-  }
+  const attributes: { type?: string; status?: number } = {}
+  if (problem.type !== undefined) attributes.type = problem.type
+  if (problem.status !== undefined) attributes.status = problem.status
+  return attributes
 }
 
 export const problemErrorReporter = Layer.unwrap(

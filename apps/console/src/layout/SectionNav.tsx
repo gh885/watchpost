@@ -2,15 +2,17 @@ import { IconBroadcast } from "@sentry/icons/broadcast"
 import { IconChevron } from "@sentry/icons/chevron"
 import { IconClose } from "@sentry/icons/close"
 import { IconProject } from "@sentry/icons/project"
-import { Link, useNavigate, useRouterState } from "@tanstack/react-router"
-import { Option } from "effect"
-import type { MouseEvent, ReactNode } from "react"
+import { Link, useParams, useRouterState } from "@tanstack/react-router"
+import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
-import { authClient } from "#/auth/client.ts"
 import { useSavedIssueViews } from "#/domains/issues/queries.ts"
-import { savedViewSearch } from "#/domains/issues/SavedIssueViews.tsx"
-import type { IssueFeedView, IssuesSearch } from "#/domains/issues/search.ts"
+import {
+  parseIssuesSearch,
+  savedViewSearch,
+  type IssueFeedView,
+  type IssuesSearch,
+} from "#/domains/issues/search.ts"
 import { useActiveOrganization } from "#/domains/organizations/queries.ts"
 import { useProjects } from "#/domains/projects/queries.ts"
 import {
@@ -35,9 +37,8 @@ import {
   issueViewLabels,
   sectionLabel,
   settingsGroups,
-  settingsProjectIdOf,
   settingsScopeLabel,
-  settingsScopeOf,
+  useActiveSettingsScope,
   type SectionId,
 } from "./nav.ts"
 import { NavRail } from "./NavRail.tsx"
@@ -56,7 +57,7 @@ export function SectionNav({ section }: { readonly section: SectionId }) {
     >
       <SidebarHeader className="console-secondary-header">
         {section === "settings" ? (
-          <SettingsHeader pathname={pathname} />
+          <SettingsHeader />
         ) : (
           <h2 className="min-w-0 flex-1 truncate text-sm font-medium">
             {sectionLabel(t, section)}
@@ -158,12 +159,12 @@ function NavMenuLink({
   )
 }
 
-function SettingsHeader({ pathname }: { readonly pathname: string }) {
+function SettingsHeader() {
   const { t } = useTranslation("nav")
-  const scope = settingsScopeOf(pathname)
-  const projectId = settingsProjectIdOf(pathname)
+  const scope = useActiveSettingsScope()
+  const projectId = useParams({ strict: false, select: (params) => params.projectId })
   const { organizationId, organizations } = useActiveOrganization()
-  const projects = useProjects(projectId, { autoSelect: false })
+  const projects = useProjects(projectId)
   const name =
     scope === "project"
       ? (projects.projects.find((project) => project.projectId === projectId)?.slug ??
@@ -192,31 +193,24 @@ function SettingsHeader({ pathname }: { readonly pathname: string }) {
 function SettingsNavigation() {
   const { t } = useTranslation("nav")
   const { setOpenMobile } = useSidebar()
-  const navigate = useNavigate()
-  const pathname = useRouterState({ select: (state) => state.location.pathname })
-  const groups = settingsGroups(t, settingsScopeOf(pathname), settingsProjectIdOf(pathname) ?? "")
-  const go = (href: string) => (event: MouseEvent<HTMLAnchorElement>) => {
-    event.preventDefault()
+  const scope = useActiveSettingsScope()
+  const projectId = useParams({ strict: false, select: (params) => params.projectId }) ?? ""
+  const groups = settingsGroups(t, scope, projectId)
+  const close = () => {
     setOpenMobile(false)
-    void navigate({ href })
   }
   const renderItems = (items: (typeof groups)[number]["items"]) => (
     <ul className="flex flex-col gap-0.5">
       {items.map((item) => (
         <li key={item.id}>
-          <a
-            href={item.href}
-            aria-current={
-              pathname === item.href ||
-              (item.match === "prefix" && pathname.startsWith(`${item.href}/`))
-                ? "page"
-                : undefined
-            }
+          <Link
+            {...item.link}
+            activeProps={{ "aria-current": "page" }}
             className="console-settings-item relative flex h-8 items-center rounded-md pr-2 pl-9 text-sm text-muted-foreground hover:bg-hover hover:text-foreground active:bg-active active:text-foreground"
-            onClick={go(item.href)}
+            onClick={close}
           >
             <span className="truncate">{item.label}</span>
-          </a>
+          </Link>
         </li>
       ))}
     </ul>
@@ -248,12 +242,9 @@ function SettingsNavigation() {
 
 function IssueNavigation() {
   const { t } = useTranslation("nav")
-  const search = useRouterState({ select: (s) => s.location.search as IssuesSearch })
+  const search = useRouterState({ select: (s) => parseIssuesSearch(s.location.search) })
   const activeView = search.view ?? "feed"
-  const saved = useSavedIssueViews(
-    Option.fromUndefinedOr(authClient.useSession().data?.user.id),
-    search.projectId ?? "",
-  )
+  const saved = useSavedIssueViews(search.projectId)
   const labels = issueViewLabels(t)
   const menu = (views: readonly IssueFeedView[]) => (
     <SidebarMenu>

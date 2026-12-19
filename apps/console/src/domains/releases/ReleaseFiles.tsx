@@ -2,11 +2,11 @@ import type { ReleaseFileChange } from "@watchpost/contract"
 import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
-import { Badge } from "@/index.ts"
+import { Badge, TableCell, TableRow } from "@/index.ts"
 
 import { firstLine } from "./format.ts"
 import { useReleaseFiles } from "./queries.ts"
-import { RELEASE_CELL_TOP, RELEASE_CELL_TOP_MUTED, ReleaseQueryTable } from "./ReleaseTableCard.tsx"
+import { ReleaseQueryTable } from "./ReleaseTableCard.tsx"
 
 export function ReleaseFilesPanel({
   projectId,
@@ -35,24 +35,21 @@ export function ReleaseFilesPanel({
       renderRow={(file) => {
         const message = Option.getOrNull(file.commit_message)
         return (
-          <tr
-            key={`${file.commit_id}:${file.filename}:${file.type}`}
-            className="border-b last:border-b-0"
-          >
-            <td className="px-3 py-2 text-left font-mono text-xs">{file.filename}</td>
-            <td className={RELEASE_CELL_TOP}>
+          <TableRow key={`${file.commit_id}:${file.filename}:${file.type}`}>
+            <TableCell className="align-top font-mono text-xs">{file.filename}</TableCell>
+            <TableCell className="align-top">
               <Badge variant="outline">{fileTypes[file.type]}</Badge>
-            </td>
-            <td className={`${RELEASE_CELL_TOP} max-w-md`}>
-              <span className="min-w-0 truncate" title={message ?? file.commit_id}>
-                <code className="mr-2 text-xs text-muted-foreground">
-                  {file.commit_id.slice(0, 7)}
-                </code>
-                {firstLine(message, file.commit_id)}
-              </span>
-            </td>
-            <td className={RELEASE_CELL_TOP_MUTED}>{file.repository}</td>
-          </tr>
+            </TableCell>
+            <TableCell className="max-w-md truncate align-top" title={message ?? file.commit_id}>
+              <code className="mr-2 text-xs text-muted-foreground">
+                {file.commit_id.slice(0, 7)}
+              </code>
+              {firstLine(message, file.commit_id)}
+            </TableCell>
+            <TableCell data-tone="muted" className="align-top">
+              {file.repository}
+            </TableCell>
+          </TableRow>
         )
       }}
     />

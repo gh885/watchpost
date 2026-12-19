@@ -97,15 +97,15 @@ const normalizeExceptionValue = (
   projectRoot: Option.Option<string>,
 ): ExceptionValue => {
   const frames = entry.stacktrace ? normalizeFrames(entry.stacktrace.frames, projectRoot) : []
-  return {
+  const normalized = {
     ...present("type", Option.fromUndefinedOr(entry.type)),
     ...present("mechanism", Option.fromUndefinedOr(entry.mechanism)),
     ...present(
       "value",
       cleanNonEmpty(Option.fromUndefinedOr(entry.value), MAX_EXCEPTION_VALUE_LENGTH),
     ),
-    ...(frames.length === 0 ? {} : { stacktrace: { frames } }),
   }
+  return frames.length === 0 ? normalized : { ...normalized, stacktrace: { frames } }
 }
 
 const normalizeException = (

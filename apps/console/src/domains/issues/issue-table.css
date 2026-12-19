@@ -12,10 +12,6 @@
 
   [data-slot="table-header"] {
     background: var(--color-surface);
-
-    [data-slot="table-row"]:hover {
-      background: transparent;
-    }
   }
 
   [data-slot="table-head"] {
@@ -23,7 +19,7 @@
     height: 40px;
     line-height: var(--line-height-comfortable);
 
-    &:not(.console-select-column, .console-issue-column)::before {
+    &:not([data-column="select"], [data-column="issue"])::before {
       content: "";
       position: absolute;
       top: 50%;
@@ -50,76 +46,76 @@
     }
   }
 
-  .console-select-column {
+  [data-column="select"] {
     width: 32px;
   }
 
-  :is([data-slot="table-cell"], [data-slot="table-head"]).console-select-column {
+  :is([data-slot="table-cell"], [data-slot="table-head"])[data-column="select"] {
     padding-right: 0;
     padding-left: var(--space-xl);
   }
 
-  [data-slot="table-cell"].console-select-column {
+  [data-slot="table-cell"][data-column="select"] {
     vertical-align: top;
   }
 
-  .console-issue-column {
+  [data-column="issue"] {
     padding-left: var(--space-md);
     text-align: left;
   }
 
-  .console-trend-column {
+  [data-column="trend"] {
     text-align: left;
   }
 
   :is(
-    .console-last-seen-column,
-    .console-assignee-column,
-    .console-number-column,
-    .console-trend-column,
-    .console-age-column,
-    .console-users-column,
-    .console-priority-column
+    [data-column="last-seen"],
+    [data-column="assignee"],
+    [data-column="number"],
+    [data-column="trend"],
+    [data-column="age"],
+    [data-column="users"],
+    [data-column="priority"]
   ) {
     display: none;
   }
 
   @container (min-width: 512px) {
-    :is(.console-last-seen-column, .console-assignee-column) {
+    :is([data-column="last-seen"], [data-column="assignee"]) {
       display: revert;
     }
   }
 
   @container (min-width: 640px) {
-    .console-number-column {
+    [data-column="number"] {
       display: revert;
     }
   }
 
   @container (min-width: 768px) {
-    .console-trend-column {
+    [data-column="trend"] {
       display: revert;
     }
   }
 
   @container (min-width: 896px) {
-    :is(.console-age-column, .console-users-column) {
+    :is([data-column="age"], [data-column="users"]) {
       display: revert;
     }
   }
 
   @container (min-width: 1152px) {
-    .console-priority-column {
+    [data-column="priority"] {
       display: revert;
     }
   }
 
   @container (width < 768px) {
-    .console-select-column {
+    [data-column="select"] {
       display: none;
     }
 
-    .console-issue-column {
+    [data-column="issue"] {
       padding-left: var(--space-xl);
     }
   }

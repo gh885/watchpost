@@ -1,0 +1,30 @@
+<!doctype html>
+<html lang="en-US" data-color-scheme="dark">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="text-scale" content="scale" />
+    <meta name="color-scheme" content="dark light" />
+    <title>Watchpost</title>
+    <script>
+      try {
+        var s = localStorage.getItem("watchpost.theme")
+        var p = s === "light" || s === "dark" ? s : "system"
+        var m = document.querySelector('meta[name="color-scheme"]')
+        if (m) m.setAttribute("content", p === "system" ? "dark light" : p)
+        document.documentElement.dataset.colorScheme =
+          p === "system"
+            ? window.matchMedia("(prefers-color-scheme: light)").matches
+              ? "light"
+              : "dark"
+            : p
+      } catch {
+        document.documentElement.dataset.colorScheme = "dark"
+      }
+    </script>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.tsx"></script>
+  </body>
+</html>

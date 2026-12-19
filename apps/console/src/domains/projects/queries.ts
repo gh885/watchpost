@@ -1,52 +1,243 @@
-import { useQuery } from "@tanstack/react-query"
-import { useNavigate } from "@tanstack/react-router"
-import { useEffect } from "react"
+import {
+  infiniteQueryOptions,
+  queryOptions,
+  skipToken,
+  useMutation,
+  useQuery,
+  useQueryClient,
+  useSuspenseInfiniteQuery,
+  useSuspenseQuery,
+} from "@tanstack/react-query"
+import type { CreateProjectArgs, ProjectListItem, UpdateProjectArgs } from "@watchpost/contract"
+import { Effect, Option } from "effect"
 
-import { authClient } from "#/auth/client.ts"
 import { useActiveOrganization } from "#/domains/organizations/queries.ts"
-import { callApi } from "#/shared/api/client.ts"
-import { decodeOrganizationId } from "#/shared/api/ids.ts"
+import { ApiClient, apiRuntime } from "#/shared/api/client.ts"
+import { decodeOrganizationId, decodeProjectId } from "#/shared/api/ids.ts"
+import { compact } from "#/shared/lib/object.ts"
+import { initialCursor } from "#/shared/query/cursor.ts"
+import { useInvalidatingMutation } from "#/shared/query/mutations.ts"
+import { hasId, organizationScope, projectScope } from "#/shared/query/scopes.ts"
 
-export const projectsQueryKey = (userId: string | undefined, organizationId: string | undefined) =>
-  ["projects", userId, organizationId] as const
+export const projectQueries = {
+  byOrganization: (organizationId?: string) =>
+    [...organizationScope(organizationId), "projects"] as const,
+  list: (organizationId?: string) =>
+    queryOptions({
+      queryKey: projectQueries.byOrganization(organizationId),
+      staleTime: 2 * 60_000,
+      queryFn: hasId(organizationId)
+        ? ({ signal }) =>
+            apiRuntime.runPromise(
+              Effect.flatMap(ApiClient, (api) =>
+                api.projects.listProjects({
+                  query: { organizationId: decodeOrganizationId(organizationId) },
+                }),
+              ).pipe(Effect.map((data) => data.projects)),
+              { signal },
+            )
+        : skipToken,
+    }),
+}
 
-export function useProjects(projectId?: string, options?: { readonly autoSelect?: boolean }) {
-  const autoSelect = options?.autoSelect ?? true
-  const navigate = useNavigate({ from: "/" })
-  const userId = authClient.useSession().data?.user.id
+export const projectKeyQueries = {
+  list: (projectId: string) =>
+    queryOptions({
+      queryKey: [...projectScope(projectId), "keys"] as const,
+      queryFn: ({ signal }) =>
+        apiRuntime.runPromise(
+          Effect.flatMap(ApiClient, (api) =>
+            api.projects.listProjectKeys({ params: { projectId: decodeProjectId(projectId) } }),
+          ),
+          { signal },
+        ),
+    }),
+}
+
+export const artifactQueries = {
+  all: (projectId: string) => [...projectScope(projectId), "artifacts"] as const,
+  lists: (projectId: string) => [...artifactQueries.all(projectId), "list"] as const,
+  list: (projectId: string, query?: string) =>
+    infiniteQueryOptions({
+      queryKey: [...artifactQueries.lists(projectId), { query }] as const,
+      initialPageParam: initialCursor,
+      queryFn: ({ pageParam, signal }) =>
+        apiRuntime.runPromise(
+          Effect.flatMap(ApiClient, (api) =>
+            api.artifacts.listArtifactBundles({
+              params: { projectId: decodeProjectId(projectId) },
+              query: compact({
+                limit: 25,
+                query: query === undefined || query === "" ? undefined : query,
+                cursor: pageParam,
+              }),
+            }),
+          ),
+          { signal },
+        ),
+      getNextPageParam: (page) => Option.getOrUndefined(page.nextCursor),
+    }),
+  details: (projectId: string) => [...artifactQueries.all(projectId), "detail"] as const,
+  detail: (projectId: string, bundleId: string) =>
+    queryOptions({
+      queryKey: [...artifactQueries.details(projectId), bundleId] as const,
+      queryFn: ({ signal }) =>
+        apiRuntime.runPromise(
+          Effect.flatMap(ApiClient, (api) =>
+            api.artifacts.getArtifactBundle({
+              params: { projectId: decodeProjectId(projectId), bundleId },
+            }),
+          ),
+          { signal },
+        ),
+    }),
+}
+
+export const resolveProject = (
+  projects: readonly ProjectListItem[],
+  projectId?: string,
+): ProjectListItem | undefined =>
+  projectId === undefined
+    ? projects[0]
+    : projects.find((project) => project.projectId === projectId)
+
+export function useProjects(projectId?: string) {
   const organizations = useActiveOrganization()
   const orgId = organizations.organizationId
-  const query = useQuery({
-    queryKey: projectsQueryKey(userId, orgId),
-    staleTime: 2 * 60_000,
-    enabled: orgId !== undefined && userId !== undefined,
-    queryFn: ({ signal }) =>
-      callApi(
-        (api) =>
-          api.projects.listProjects({
-            query: { organizationId: decodeOrganizationId(orgId ?? "") },
-          }),
-        signal,
-      ),
-    select: (data) => data.projects,
-  })
+  const query = useQuery(projectQueries.list(orgId))
   const projects = query.data ?? []
-  const project =
-    projectId === undefined ? projects[0] : projects.find((p) => p.projectId === projectId)
-  useEffect(() => {
-    if (!autoSelect || projectId !== undefined || project === undefined) return
-    void navigate({ search: (prev) => ({ ...prev, projectId: project.projectId }), replace: true })
-  }, [autoSelect, projectId, project, navigate])
+  const project = resolveProject(projects, projectId)
   return {
     ...query,
     isPending: organizations.isPending || (orgId !== undefined && query.isPending),
     isError: organizations.error !== undefined || query.isError,
     error: organizations.error ?? query.error,
     refetch: async () => {
-      if (orgId !== undefined) await query.refetch()
+      if (organizations.error !== undefined || orgId === undefined) {
+        await organizations.refetch()
+        return
+      }
+      await query.refetch()
     },
     projects,
     project,
-    userId,
+    organizationId: orgId,
   }
 }
+
+export const useProjectKeys = (projectId: string) =>
+  useSuspenseQuery(projectKeyQueries.list(projectId))
+
+export const useCreateProject = () => {
+  const { organizationId } = useActiveOrganization()
+  return useInvalidatingMutation(
+    (payload: CreateProjectArgs["payload"]) =>
+      apiRuntime.runPromise(
+        Effect.flatMap(ApiClient, (api) => api.projects.createProject({ payload })),
+      ),
+    () => [projectQueries.byOrganization(organizationId)],
+  )
+}
+
+export const useUpdateProject = (projectId: string) => {
+  const { organizationId } = useActiveOrganization()
+  return useInvalidatingMutation(
+    (payload: UpdateProjectArgs["payload"]) =>
+      apiRuntime.runPromise(
+        Effect.flatMap(ApiClient, (api) =>
+          api.projects.updateProject({
+            params: { projectId: decodeProjectId(projectId) },
+            payload,
+          }),
+        ),
+      ),
+    () => [projectQueries.byOrganization(organizationId)],
+  )
+}
+
+export const useDeleteProject = (projectId: string) => {
+  const { organizationId } = useActiveOrganization()
+  const queryClient = useQueryClient()
+  return useMutation({
+    mutationFn: () =>
+      apiRuntime.runPromise(
+        Effect.flatMap(ApiClient, (api) =>
+          api.projects.deleteProject({ params: { projectId: decodeProjectId(projectId) } }),
+        ),
+      ),
+    onSuccess: async () => {
+      queryClient.removeQueries({ queryKey: projectScope(projectId) })
+      await queryClient.invalidateQueries({
+        queryKey: projectQueries.byOrganization(organizationId),
+      })
+    },
+  })
+}
+
+export const useCreateProjectKey = (projectId: string) =>
+  useInvalidatingMutation(
+    (input?: { readonly name?: string }) =>
+      apiRuntime.runPromise(
+        Effect.flatMap(ApiClient, (api) =>
+          api.projects.createProjectKey({
+            params: { projectId: decodeProjectId(projectId) },
+            payload: compact({ name: input?.name }),
+          }),
+        ),
+      ),
+    () => [projectKeyQueries.list(projectId).queryKey],
+  )
+
+export const useUpdateProjectKey = (projectId: string) =>
+  useInvalidatingMutation(
+    ({
+      publicKey,
+      name,
+      enabled,
+    }: {
+      readonly publicKey: string
+      readonly name?: string
+      readonly enabled?: boolean
+    }) =>
+      apiRuntime.runPromise(
+        Effect.flatMap(ApiClient, (api) =>
+          api.projects.updateProjectKey({
+            params: { projectId: decodeProjectId(projectId), publicKey },
+            payload: compact({ name, enabled }),
+          }),
+        ),
+      ),
+    () => [projectKeyQueries.list(projectId).queryKey],
+  )
+
+export const useDeleteProjectKey = (projectId: string) =>
+  useInvalidatingMutation(
+    (publicKey: string) =>
+      apiRuntime.runPromise(
+        Effect.flatMap(ApiClient, (api) =>
+          api.projects.deleteProjectKey({
+            params: { projectId: decodeProjectId(projectId), publicKey },
+          }),
+        ),
+      ),
+    () => [projectKeyQueries.list(projectId).queryKey],
+  )
+
+export const useArtifactBundles = (projectId: string, query?: string) =>
+  useSuspenseInfiniteQuery(artifactQueries.list(projectId, query))
+
+export const useArtifactBundle = (projectId: string, bundleId: string) =>
+  useSuspenseQuery(artifactQueries.detail(projectId, bundleId))
+
+export const useDeleteArtifactBundle = (projectId: string) =>
+  useInvalidatingMutation(
+    (bundleId: string) =>
+      apiRuntime.runPromise(
+        Effect.flatMap(ApiClient, (api) =>
+          api.artifacts.deleteArtifactBundle({
+            params: { projectId: decodeProjectId(projectId), bundleId },
+          }),
+        ),
+      ),
+    () => [artifactQueries.all(projectId)],
+  )

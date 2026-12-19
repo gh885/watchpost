@@ -5,24 +5,19 @@ import { IconTag } from "@sentry/icons/tag"
 import { IconTerminal } from "@sentry/icons/terminal"
 import { IconWindow } from "@sentry/icons/window"
 import { Link } from "@tanstack/react-router"
+import type { StoredEvent } from "@watchpost/contract"
 import { Option } from "effect"
-import { useRef, type MouseEvent, type ReactNode } from "react"
+import { useMemo, useRef, type MouseEvent, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
+import { eventJsonUrl } from "#/domains/events/queries.ts"
 import {
-  breadcrumbsFrom,
-  contextsFrom,
-  diagnosticsFrom,
-  extraFrom,
-  handledFrom,
-  tagsFrom,
-  traceFrom,
+  eventViewFrom,
+  isValidTraceId,
   type EntryView,
 } from "#/domains/issues/detail/event-view.ts"
 import { scrollElementIntoView } from "#/domains/issues/detail/scroll.ts"
 import { useStuck } from "#/domains/issues/detail/stuck.ts"
-import type { StoredEvent } from "#/shared/api/client.ts"
-import { API_BASE_URL } from "#/shared/lib/env.ts"
 import { formatTime } from "#/shared/lib/time.ts"
 import { Button, Separator } from "@/index.ts"
 
@@ -49,7 +44,7 @@ function EventSection({
   readonly id: string
   readonly title: string
   readonly actions?: ReactNode
-  readonly empty?: string
+  readonly empty?: string | undefined
   readonly deferred?: boolean
   readonly children?: ReactNode
 }) {
@@ -141,13 +136,16 @@ export function IssueEventBody({
   const stuck = useStuck(headerRef, STICKY_HEADER_TOP)
   const data = event.event
   const unknown = t("detail.event.unknown")
-  const breadcrumbs = breadcrumbsFrom(event.raw, i18n.language)
-  const tags = tagsFrom(event.raw)
-  const contexts = contextsFrom(event.raw)
-  const extra = extraFrom(event.raw)
-  const trace = traceFrom(event.raw)
-  const diagnostics = diagnosticsFrom(event.raw)
-  const handled = Option.match(handledFrom(event.raw), {
+  const {
+    breadcrumbs,
+    tags,
+    contexts,
+    extra,
+    trace,
+    diagnostics,
+    handled: handledOpt,
+  } = useMemo(() => eventViewFrom(event.raw, i18n.language), [event.raw, i18n.language])
+  const handled = Option.match(handledOpt, {
     onNone: () => "--",
     onSome: (v) => (v ? t("detail.event.handledYes") : t("detail.event.handledNo")),
   })
@@ -185,7 +183,7 @@ export function IssueEventBody({
           <span className="h-3.5 w-px bg-border-strong" aria-hidden="true" />
           <a
             className="text-foreground underline decoration-border-strong underline-offset-2 hover:text-heading"
-            href={`${API_BASE_URL}/api/${projectId}/events/${data.event_id}/json`}
+            href={eventJsonUrl(projectId, data.event_id)}
             target="_blank"
             rel="noreferrer"
           >
@@ -286,12 +284,12 @@ export function IssueEventBody({
               </Button>
             </>
           }
-          {...(diagnostics.length === 0 && frames.length === 0
-            ? { empty: t("detail.event.noFrames") }
-            : {})}
+          empty={
+            diagnostics.length === 0 && frames.length === 0 ? t("detail.event.noFrames") : undefined
+          }
         >
           {diagnostics.length > 0 && (
-            <div className="console-issue-detail-diagnostics mb-2 flex flex-wrap items-center justify-between gap-2 rounded-md border bg-surface px-3 py-2">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-md border bg-surface px-3 py-2">
               <ul className="flex flex-col gap-1 text-xs">
                 {diagnostics.map((d) => (
                   <li
@@ -368,7 +366,7 @@ export function IssueEventBody({
           id="breadcrumbs"
           title={t("detail.event.breadcrumbs")}
           deferred
-          {...(breadcrumbs.length === 0 ? { empty: t("detail.event.noBreadcrumbs") } : {})}
+          empty={breadcrumbs.length === 0 ? t("detail.event.noBreadcrumbs") : undefined}
         >
           <div className="rounded-md border bg-surface p-3">
             <ol className="flex flex-col gap-0.5 text-xs leading-5">
@@ -399,7 +397,7 @@ export function IssueEventBody({
               {Option.match(trace.traceId, {
                 onNone: () => <span className="font-mono text-accent-foreground">{unknown}</span>,
                 onSome: (traceId) =>
-                  /^[0-9a-f]{32}$/u.test(traceId) ? (
+                  isValidTraceId(traceId) ? (
                     <Link
                       to="/traces/$traceId"
                       params={{ traceId }}
@@ -432,7 +430,7 @@ export function IssueEventBody({
           id="context"
           title={t("detail.event.context")}
           deferred
-          {...(contexts.length === 0 ? { empty: t("detail.event.noContext") } : {})}
+          empty={contexts.length === 0 ? t("detail.event.noContext") : undefined}
         >
           <div className="flex flex-col gap-3 rounded-md border bg-surface p-3">
             {contexts.map((context) => (

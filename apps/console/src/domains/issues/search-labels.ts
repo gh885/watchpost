@@ -11,8 +11,6 @@ export function issueSearchLabels(t: TFunction<"issues">): SearchBarLabels {
     noFilterSelected: t("search.noFilterSelected"),
     filterDetailsHint: t("search.filterDetailsHint"),
     description: t("search.detailsDescription"),
-    askAI: t("search.askAI"),
-    feedback: t("feed.feedback"),
     clearAll: t("feed.clear"),
     loading: t("search.loading"),
     equals: t("search.equals"),

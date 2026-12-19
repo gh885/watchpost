@@ -54,10 +54,6 @@
   font-weight: var(--font-weight-medium);
 }
 
-.console-issue-detail-diagnostics {
-  margin-bottom: var(--space-md);
-}
-
 .console-issue-detail-frame-source-number {
   width: 1%;
 }
@@ -82,61 +78,6 @@
 
 .console-issue-detail-tags-progress > [data-slot="progress"] {
   display: block;
-}
-
-:is(.console-issue-detail-tag-table, .console-issue-detail-events-table) {
-  border-collapse: collapse;
-
-  th {
-    height: 39px;
-    border-block-end: 1px solid var(--color-border);
-    color: var(--color-muted-foreground);
-    font-weight: var(--font-weight-medium);
-    text-align: start;
-    white-space: nowrap;
-  }
-
-  td {
-    height: 45px;
-    overflow: hidden;
-    border-block-end: 1px solid var(--color-border);
-    text-overflow: ellipsis;
-    white-space: nowrap;
-  }
-}
-
-.console-issue-detail-tag-table {
-  th {
-    padding: 0 var(--space-md);
-  }
-
-  td {
-    padding: var(--space-md);
-  }
-
-  :is(th, td)[data-align="end"] {
-    text-align: end;
-  }
-}
-
-.console-issue-detail-events-table {
-  th {
-    padding: 0 var(--space-xl);
-    border-block-start: 1px solid var(--color-border);
-    border-inline-end: 1px solid var(--color-border);
-
-    &:last-child {
-      border-inline-end: 0;
-    }
-  }
-
-  td {
-    padding: 12px var(--space-xl);
-  }
-
-  tbody tr:last-child td {
-    border-block-end: 0;
-  }
 }
 
 .console-issue-detail-body {
@@ -175,23 +116,9 @@
   }
 }
 
-.console-issue-detail-search {
-  [data-slot="input-group"] {
-    height: 36px;
-    border-radius: var(--radius-lg);
-    background: var(--color-debossed-neutral);
-  }
-
-  [data-slot="input-group-addon"] {
-    padding: 0 0 0 var(--space-md);
-    color: var(--color-muted-foreground);
-  }
-
-  [data-slot="input-group-control"] {
-    height: 34px;
-    padding-left: var(--space-sm);
-    line-height: 1;
-  }
+.console-issue-detail-search [data-slot="input-group"] {
+  border-radius: var(--radius-lg);
+  background: var(--color-debossed-neutral);
 }
 
 .console-issue-detail-volume-grid {

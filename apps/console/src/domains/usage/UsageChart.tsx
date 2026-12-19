@@ -11,6 +11,7 @@ import { useTranslation } from "react-i18next"
 import { dateFormat, numberFormat } from "#/shared/lib/intl.ts"
 import { CHART_THEME, Chart } from "@/components/chart/chart.tsx"
 
+import type { UsageTransform } from "./search.ts"
 import {
   accumulateAll,
   collectSeries,
@@ -19,8 +20,6 @@ import {
   type UsageGroup,
   type UsageOutcomeKey,
 } from "./series.ts"
-
-export type UsageTransform = "periodic" | "cumulative"
 
 const SERIES_COLOR: Record<UsageOutcomeKey, string> = {
   accepted: "var(--color-chart-1)",
@@ -167,23 +166,19 @@ export function UsageChart({
         sort: "color-domain",
         content: (points) => {
           const interval = points[0]?.xValue
-          const heading = interval === undefined ? {} : { title: labelOf(interval) }
           const nonZero = points.filter((point) => point.datum.value > 0)
-          if (nonZero.length === 0) {
-            return {
-              ...heading,
-              rows: [{ label: labels.total, value: countFmt.format(0) }],
-            }
-          }
-          return {
-            ...heading,
-            rows: nonZero.map((point) => ({
-              label: labels[point.datum.outcome],
-              value: countFmt.format(point.datum.value),
-              color: SERIES_COLOR[point.datum.outcome],
-              active: false,
-            })),
-          }
+          const tooltipRows =
+            nonZero.length === 0
+              ? [{ label: labels.total, value: countFmt.format(0) }]
+              : nonZero.map((point) => ({
+                  label: labels[point.datum.outcome],
+                  value: countFmt.format(point.datum.value),
+                  color: SERIES_COLOR[point.datum.outcome],
+                  active: false,
+                }))
+          return interval === undefined
+            ? { rows: tooltipRows }
+            : { title: labelOf(interval), rows: tooltipRows }
         },
       },
     })

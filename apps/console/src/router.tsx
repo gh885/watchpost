@@ -1,8 +1,12 @@
+import { QueryClientProvider } from "@tanstack/react-query"
 import { createRouter } from "@tanstack/react-router"
-import { setupRouterSsrQueryIntegration } from "@tanstack/react-router-ssr-query"
+import { I18nextProvider } from "react-i18next"
 
 import { createQueryClient } from "#/app/query-client.ts"
+import type { SectionId, SettingsScope } from "#/layout/nav.ts"
+import { PagePending, RouteError } from "#/layout/RouteFeedback.tsx"
 import { getI18n } from "#/shared/i18n/i18n.ts"
+import { ThemeProvider, Toaster, TooltipProvider } from "@/index.ts"
 
 import { routeTree } from "./routeTree.gen.ts"
 
@@ -10,22 +14,35 @@ export function getRouter() {
   const queryClient = createQueryClient()
   const i18n = getI18n()
 
-  const router = createRouter({
+  return createRouter({
     routeTree,
     context: { queryClient, i18n },
     scrollRestoration: true,
+    scrollToTopSelectors: ["window", '[data-scroll-restoration-id="console-scroll"]'],
     defaultPreload: "intent",
-    defaultPreloadStaleTime: 30_000,
+    defaultPreloadStaleTime: 0,
+    defaultPendingMs: 200,
+    defaultPendingMinMs: 300,
+    defaultPendingComponent: PagePending,
+    defaultErrorComponent: RouteError,
+    Wrap: ({ children }) => (
+      <QueryClientProvider client={queryClient}>
+        <I18nextProvider i18n={i18n}>
+          <ThemeProvider>
+            <Toaster closeLabel={i18n.t("common:actions.closeNotification")}>
+              <TooltipProvider delay={200}>{children}</TooltipProvider>
+            </Toaster>
+          </ThemeProvider>
+        </I18nextProvider>
+      </QueryClientProvider>
+    ),
   })
-
-  setupRouterSsrQueryIntegration({ router, queryClient })
-
-  return router
 }
 
 declare module "@tanstack/react-router" {
   interface StaticDataRouteOption {
-    readonly layout?: "auth"
+    readonly section?: SectionId
+    readonly settingsScope?: SettingsScope
   }
 
   interface Register {

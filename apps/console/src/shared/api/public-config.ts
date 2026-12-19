@@ -1,7 +1,8 @@
 import { queryOptions, useQuery } from "@tanstack/react-query"
 import { SOCIAL_PROVIDER_VALUES, type SocialProvider } from "@watchpost/identity"
+import { Effect } from "effect"
 
-import { callApi } from "#/shared/api/client.ts"
+import { ApiClient, apiRuntime } from "#/shared/api/client.ts"
 
 const isSocialProvider = (value: unknown): value is SocialProvider =>
   typeof value === "string" && (SOCIAL_PROVIDER_VALUES as readonly string[]).includes(value)
@@ -16,7 +17,10 @@ const publicConfigQueryOptions = queryOptions({
   staleTime: 10 * 60_000,
   queryFn: async ({ signal }): Promise<PublicConfig> => {
     try {
-      const config = await callApi((api) => api.config.getConfig(), signal)
+      const config = await apiRuntime.runPromise(
+        Effect.flatMap(ApiClient, (api) => api.config.getConfig()),
+        { signal },
+      )
       return {
         socialProviders: config.socialProviders.filter(isSocialProvider),
         eventRetentionStart: config.eventRetentionStart,

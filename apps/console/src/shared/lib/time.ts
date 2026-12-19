@@ -48,7 +48,8 @@ export function resolveRangeWindow(
 ): { readonly start?: number; readonly end?: number } {
   if (range === undefined) return {}
   if (range === "custom") {
-    return start === undefined || end === undefined ? {} : { start, end }
+    if (start === undefined || end === undefined) return {}
+    return { start, end }
   }
   const unit = RANGE_UNIT_HOURS[range.slice(-1)]
   const amount = Number.parseInt(range, 10)

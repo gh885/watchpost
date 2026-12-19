@@ -1,5 +1,5 @@
 import * as React from "react"
-import type { GrammarState, HighlighterCore, LanguageInput } from "shiki/core"
+import type { HighlighterCore, LanguageInput } from "shiki/core"
 
 const languages: Readonly<Record<string, LanguageInput>> = {
   bash: () => import("shiki/langs/shellscript.mjs"),
@@ -30,10 +30,7 @@ const aliases: Readonly<Record<string, string>> = {
 }
 
 const MAX_CACHE_ENTRIES = 64
-const highlightCache = new Map<
-  string,
-  { readonly lines: readonly React.ReactNode[]; readonly state: GrammarState | undefined }
->()
+const highlightCache = new Map<string, readonly React.ReactNode[]>()
 
 let highlighter: Promise<HighlighterCore> | undefined
 
@@ -86,48 +83,40 @@ export async function loadHighlighter(language: string) {
   }
 
   return {
-    highlight(code: string, state?: GrammarState) {
-      const cacheKey = state === undefined ? `${lang}\0${code}` : undefined
-      if (cacheKey !== undefined) {
-        const cached = highlightCache.get(cacheKey)
-        if (cached !== undefined) return cached
-      }
+    highlight(code: string): readonly React.ReactNode[] {
+      const cacheKey = `${lang}\0${code}`
+      const cached = highlightCache.get(cacheKey)
+      if (cached !== undefined) return cached
 
       const tokenize = (text: string) =>
         shiki.codeToTokens(text, {
           lang,
           themes: { light: "github-light", dark: "github-dark" },
           defaultColor: false,
-          ...(state === undefined ? {} : { grammarState: state }),
         }).tokens
 
       const tokens =
         lang === "ansi" ? code.split("\n").flatMap((line) => tokenize(line)) : tokenize(code)
 
-      const result = {
-        lines: tokens.map((line) =>
-          line.map((token, index) => (
-            <span
-              key={index}
-              style={toStyle(token.htmlStyle)}
-              className="text-(--shiki-light) dark:text-(--shiki-dark)"
-            >
-              {token.content}
-            </span>
-          )),
-        ),
-        state: shiki.getLastGrammarState(tokens),
-      }
+      const lines = tokens.map((line) =>
+        line.map((token, index) => (
+          <span
+            key={index}
+            style={toStyle(token.htmlStyle)}
+            className="text-(--shiki-light) dark:text-(--shiki-dark)"
+          >
+            {token.content}
+          </span>
+        )),
+      )
 
-      if (cacheKey !== undefined) {
-        if (highlightCache.size >= MAX_CACHE_ENTRIES) {
-          const oldest = highlightCache.keys().next().value
-          if (oldest !== undefined) highlightCache.delete(oldest)
-        }
-        highlightCache.set(cacheKey, result)
+      if (highlightCache.size >= MAX_CACHE_ENTRIES) {
+        const oldest = highlightCache.keys().next().value
+        if (oldest !== undefined) highlightCache.delete(oldest)
       }
+      highlightCache.set(cacheKey, lines)
 
-      return result
+      return lines
     },
   }
 }

@@ -1,13 +1,11 @@
 import { IconPanel } from "@sentry/icons/panel"
-import { useNavigate, useRouterState } from "@tanstack/react-router"
-import { type CSSProperties, type ReactNode, useEffect } from "react"
+import { useRouterState } from "@tanstack/react-router"
+import type { CSSProperties, ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
-import { authClient } from "#/auth/client.ts"
-import { useOrganizations } from "#/domains/organizations/queries.ts"
-import { Button, SidebarProvider, Spinner, useSidebar } from "@/index.ts"
+import { Button, SidebarProvider, useSidebar } from "@/index.ts"
 
-import { resolveSection } from "./nav.ts"
+import { useActiveSection } from "./nav.ts"
 import { NavRail } from "./NavRail.tsx"
 import { SectionNav } from "./SectionNav.tsx"
 
@@ -15,36 +13,7 @@ const SIDEBAR_STYLE: CSSProperties = { "--sidebar-width": "201px" }
 
 export function ConsoleLayout({ children }: { readonly children: ReactNode }) {
   const { t } = useTranslation("nav")
-  const pathname = useRouterState({ select: (state) => state.location.pathname })
-  const navigate = useNavigate()
-  const { data: session, isPending } = authClient.useSession()
-  const organizations = useOrganizations()
-
-  useEffect(() => {
-    if (!isPending && session === null) void navigate({ to: "/login", replace: true })
-  }, [isPending, session, navigate])
-
-  useEffect(() => {
-    const first = organizations.data?.[0]
-    if (
-      session === null ||
-      first === undefined ||
-      organizations.data?.some(
-        (organization) => organization.id === session.session.activeOrganizationId,
-      ) === true
-    ) {
-      return
-    }
-    void authClient.organization.setActive({ organizationId: first.id })
-  }, [session, organizations.data])
-
-  if (isPending || session === null) {
-    return (
-      <div className="flex min-h-dvh items-center justify-center bg-background">
-        <Spinner aria-label={t("common:query.loading")} />
-      </div>
-    )
-  }
+  const section = useActiveSection()
 
   return (
     <SidebarProvider mobileBreakpoint={992} className="console-shell" style={SIDEBAR_STYLE}>
@@ -55,16 +24,28 @@ export function ConsoleLayout({ children }: { readonly children: ReactNode }) {
         {t("aria.skipToContent")}
       </a>
       <NavRail />
-      <SectionNav section={resolveSection(pathname)} />
+      <SectionNav section={section} />
       <main
         id="main"
         tabIndex={-1}
         className="console-main relative flex min-h-0 min-w-0 flex-1 flex-col"
       >
+        <RouteProgressBar />
         <ExpandNavigation />
         {children}
       </main>
     </SidebarProvider>
+  )
+}
+
+function RouteProgressBar() {
+  const isLoading = useRouterState({ select: (state) => state.isLoading })
+  if (!isLoading) return null
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-x-0 top-0 z-30 h-0.5 animate-pulse bg-primary"
+    />
   )
 }
 

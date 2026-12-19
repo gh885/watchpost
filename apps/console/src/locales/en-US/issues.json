@@ -104,7 +104,6 @@
   "detail.events.empty": "No events to show.",
   "detail.events.environment": "Environment",
   "detail.events.eventId": "Event ID",
-  "detail.events.loading": "Loading events…",
   "detail.events.os": "OS",
   "detail.events.release": "Release",
   "detail.events.showing": "Showing {{start}}-{{end}} of {{total}} matching events",

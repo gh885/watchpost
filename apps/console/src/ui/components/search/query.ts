@@ -1,12 +1,8 @@
-import {
-  parseIssueSearchSyntax,
-  splitIssueSearchFreeText,
-  type IssueSearchSyntaxResult,
-  type IssueSearchSyntaxToken,
-  type IssueSearchTokenInvalid,
-} from "@watchpost/issues"
-
-export type SearchSyntaxParser = (query: string) => IssueSearchSyntaxResult
+export type SearchTokenInvalid = {
+  readonly type: string
+  readonly reason: string
+  readonly expected?: readonly string[] | undefined
+}
 
 export type SearchToken =
   | {
@@ -14,48 +10,77 @@ export type SearchToken =
       readonly key: string
       readonly value: string
       readonly negated: boolean
-      readonly operator?: string
-      readonly invalid?: IssueSearchTokenInvalid
+      readonly operator?: string | undefined
+      readonly invalid?: SearchTokenInvalid | undefined
     }
   | {
       readonly type: "text"
       readonly value: string
-      readonly invalid?: IssueSearchTokenInvalid
+      readonly invalid?: SearchTokenInvalid | undefined
     }
   | {
       readonly type: "raw"
       readonly value: string
-      readonly invalid?: IssueSearchTokenInvalid
+      readonly invalid?: SearchTokenInvalid | undefined
     }
 
 export interface SearchFilterValueOption {
   value: string
-  label?: string
-  description?: string
-  count?: number
+  label?: string | undefined
+  description?: string | undefined
+  count?: number | undefined
 }
 
 export type SearchFilterKeyType = "string" | "date" | "number" | "boolean"
 
 export interface SearchFilterKeyOption {
   key: string
-  label?: string
-  description?: string
-  type?: SearchFilterKeyType
-  values?: readonly SearchFilterValueOption[]
-  getValues?: (search: string, signal?: AbortSignal) => Promise<readonly SearchFilterValueOption[]>
+  label?: string | undefined
+  description?: string | undefined
+  type?: SearchFilterKeyType | undefined
+  values?: readonly SearchFilterValueOption[] | undefined
+  getValues?:
+    | ((search: string, signal?: AbortSignal) => Promise<readonly SearchFilterValueOption[]>)
+    | undefined
 }
 
 export interface SearchFilterKeySection {
-  label?: string
+  label?: string | undefined
   keys: readonly SearchFilterKeyOption[]
 }
 
+export type SearchSuggestion =
+  | { readonly kind: "recent"; readonly query: string }
+  | { readonly kind: "key"; readonly filterKey: SearchFilterKeyOption }
+  | {
+      readonly kind: "value"
+      readonly filterKey: SearchFilterKeyOption
+      readonly value: string
+      readonly label: string
+      readonly description?: string | undefined
+      readonly count?: number | undefined
+      readonly negated: boolean
+    }
+
+export interface SuggestionGroup {
+  readonly label?: string | undefined
+  readonly items: readonly SearchSuggestion[]
+}
+
+export type DraftContext =
+  | { readonly kind: "keys"; readonly query: string }
+  | {
+      readonly kind: "values"
+      readonly filterKey: SearchFilterKeyOption
+      readonly valuePart: string
+      readonly negated: boolean
+    }
+  | { readonly kind: "none" }
+
 const FILTER_TOKEN_PATTERN = /^!?[A-Za-z][A-Za-z0-9_.-]*:/
+const RESERVED_TEXT_PATTERN = /^(AND|OR)$/i
 
 const quoteValue = (value: string): string => `"${value.replace(/"/g, '\\"')}"`
-
-const RESERVED_TEXT_PATTERN = /^(AND|OR)$/i
 
 const quoteIfNeeded = (value: string): string =>
   value === "" || /[()\s"]/.test(value) || RESERVED_TEXT_PATTERN.test(value)
@@ -65,91 +90,6 @@ const quoteIfNeeded = (value: string): string =>
 const quoteKey = (key: string): string => (/^[A-Za-z0-9_.-]+$/.test(key) ? key : quoteValue(key))
 
 const isListValue = (value: string): boolean => value.startsWith("[") && value.endsWith("]")
-
-const withInvalid = <T extends object>(
-  token: T,
-  invalid: IssueSearchTokenInvalid | null,
-): T & { readonly invalid?: IssueSearchTokenInvalid } =>
-  invalid === null ? token : { ...token, invalid }
-
-const mapSyntaxToken = (token: IssueSearchSyntaxToken): readonly SearchToken[] => {
-  if (token.kind === "filter") {
-    const operator = token.operator === "" || token.operator === "=" ? undefined : token.operator
-    return [
-      withInvalid(
-        {
-          type: "filter" as const,
-          key: token.key,
-          value: token.value,
-          negated: token.negated,
-          ...(operator === undefined ? {} : { operator }),
-        },
-        token.invalid,
-      ),
-    ]
-  }
-  if (token.kind === "raw") {
-    return [
-      withInvalid(
-        {
-          type: "raw" as const,
-          value: token.value,
-        },
-        token.invalid,
-      ),
-    ]
-  }
-  if (token.quoted) {
-    if (token.value === "") return []
-    return [
-      withInvalid(
-        {
-          type: "text" as const,
-          value: token.value,
-        },
-        token.invalid,
-      ),
-    ]
-  }
-  if (token.invalid !== null) {
-    return [
-      withInvalid(
-        {
-          type: "raw" as const,
-          value: token.value,
-        },
-        token.invalid,
-      ),
-    ]
-  }
-  return splitIssueSearchFreeText(token.value).map((word) => ({
-    type: "text" as const,
-    value: word,
-  }))
-}
-
-export function parseSearchQuery(
-  query: string,
-  parseSyntax: SearchSyntaxParser = parseIssueSearchSyntax,
-): SearchToken[] {
-  const syntax = parseSyntax(query)
-  if (syntax.syntaxError !== null) {
-    const value = query.trim()
-    return value === ""
-      ? []
-      : [
-          {
-            type: "raw",
-            value,
-            invalid: {
-              type: syntax.syntaxError.type,
-              reason: syntax.syntaxError.reason,
-            },
-          },
-        ]
-  }
-  return syntax.tokens.flatMap(mapSyntaxToken)
-}
 
 export function serializeSearchToken(token: SearchToken): string {
   if (token.type === "raw") return token.value
@@ -166,7 +106,7 @@ export function serializeSearchQuery(tokens: readonly SearchToken[]): string {
   return tokens.map(serializeSearchToken).join(" ")
 }
 
-export function findSearchFilterKey(
+function findSearchFilterKey(
   sections: readonly SearchFilterKeySection[],
   key: string,
 ): SearchFilterKeyOption | undefined {
@@ -176,4 +116,190 @@ export function findSearchFilterKey(
     if (found) return found
   }
   return undefined
+}
+
+export function committableDraftTokens(
+  draft: string,
+  parseQuery: (query: string) => SearchToken[],
+): SearchToken[] {
+  return parseQuery(draft.trim()).filter((token) => token.type !== "filter" || token.value !== "")
+}
+
+export function valueTokenOf(
+  suggestion: Extract<SearchSuggestion, { readonly kind: "value" }>,
+): Extract<SearchToken, { readonly type: "filter" }> {
+  return {
+    type: "filter",
+    key: suggestion.filterKey.key,
+    value: suggestion.value,
+    negated: suggestion.negated,
+  }
+}
+
+export function tokenKeysOf(tokens: readonly SearchToken[]): readonly string[] {
+  const counts = new Map<string, number>()
+  return tokens.map((token) => {
+    const serialized = serializeSearchToken(token)
+    const occurrence = counts.get(serialized) ?? 0
+    counts.set(serialized, occurrence + 1)
+    return `${serialized}:${occurrence}`
+  })
+}
+
+function keyMatches(filterKey: SearchFilterKeyOption, query: string): boolean {
+  const wanted = query.toLowerCase()
+  return (
+    filterKey.key.toLowerCase().includes(wanted) ||
+    (filterKey.label?.toLowerCase().includes(wanted) ?? false)
+  )
+}
+
+function toValueSuggestion(
+  filterKey: SearchFilterKeyOption,
+  option: SearchFilterValueOption,
+  negated: boolean,
+): SearchSuggestion {
+  return {
+    kind: "value",
+    filterKey,
+    value: option.value,
+    label: option.label ?? option.value,
+    description: option.description,
+    count: option.count,
+    negated,
+  }
+}
+
+export function getDraftContext(
+  draft: string,
+  sections: readonly SearchFilterKeySection[],
+): DraftContext {
+  const trimmed = draft.trim()
+  const negated = trimmed.startsWith("!")
+  const body = negated ? trimmed.slice(1) : trimmed
+  if (/\s/.test(body)) return { kind: "none" }
+  const colonIndex = body.indexOf(":")
+  if (colonIndex >= 0) {
+    const filterKey = findSearchFilterKey(sections, body.slice(0, colonIndex))
+    if (filterKey) {
+      return {
+        kind: "values",
+        filterKey,
+        valuePart: body.slice(colonIndex + 1).replace(/^"/, ""),
+        negated,
+      }
+    }
+    return { kind: "keys", query: body.slice(0, colonIndex) }
+  }
+  return { kind: "keys", query: body }
+}
+
+function getSuggestions(
+  draft: string,
+  sections: readonly SearchFilterKeySection[],
+  asyncValues?: readonly SearchFilterValueOption[],
+): SuggestionGroup[] {
+  const context = getDraftContext(draft, sections)
+  if (context.kind === "none") return []
+  if (context.kind === "values") {
+    const { filterKey, valuePart, negated } = context
+    if (filterKey.getValues) {
+      const items = (asyncValues ?? []).map((option) =>
+        toValueSuggestion(filterKey, option, negated),
+      )
+      return items.length > 0 ? [{ items }] : []
+    }
+    if (filterKey.values) {
+      const wanted = valuePart.toLowerCase()
+      const items = filterKey.values
+        .filter(
+          (option) =>
+            option.value.toLowerCase().includes(wanted) ||
+            (option.label?.toLowerCase().includes(wanted) ?? false),
+        )
+        .toSorted(
+          (first, second) =>
+            Number(second.value.toLowerCase() === wanted) -
+            Number(first.value.toLowerCase() === wanted),
+        )
+        .map((option) => toValueSuggestion(filterKey, option, negated))
+      return items.length > 0 ? [{ items }] : []
+    }
+    return []
+  }
+  return sections
+    .map<SuggestionGroup>((section) => ({
+      label: section.label,
+      items: section.keys
+        .filter((filterKey) => keyMatches(filterKey, context.query))
+        .map<SearchSuggestion>((filterKey) => ({ kind: "key", filterKey })),
+    }))
+    .filter((group) => group.items.length > 0)
+}
+
+export function buildSuggestionGroups({
+  focused,
+  suggestionDraft,
+  filterKeySections,
+  asyncValues,
+  draft,
+  tokens,
+  recentQueries,
+  recentLabel,
+}: {
+  readonly focused: boolean
+  readonly suggestionDraft: string
+  readonly filterKeySections: readonly SearchFilterKeySection[]
+  readonly asyncValues?: readonly SearchFilterValueOption[] | undefined
+  readonly draft: string
+  readonly tokens: readonly SearchToken[]
+  readonly recentQueries?: readonly string[] | undefined
+  readonly recentLabel?: string | undefined
+}): readonly SuggestionGroup[] {
+  if (!focused) return []
+  const base = getSuggestions(suggestionDraft, filterKeySections, asyncValues)
+  if (draft.trim() !== "" || tokens.length > 0 || !recentQueries || recentQueries.length === 0) {
+    return base
+  }
+  return [
+    {
+      label: recentLabel,
+      items: recentQueries.map<SearchSuggestion>((query) => ({ kind: "recent", query })),
+    },
+    ...base,
+  ]
+}
+
+export interface SearchTabEntry {
+  readonly id: string
+  readonly label: string
+}
+
+export function resolveTabs({
+  filterKeySections,
+  hasRecents,
+  recentTabLabel,
+  allTabLabel,
+  selectedTab,
+}: {
+  readonly filterKeySections: readonly SearchFilterKeySection[]
+  readonly hasRecents: boolean
+  readonly recentTabLabel: string
+  readonly allTabLabel: string
+  readonly selectedTab: string | null
+}): { readonly tabs: readonly SearchTabEntry[]; readonly activeTab: string } {
+  const sectionTabs = filterKeySections.map<SearchTabEntry>((section, index) => ({
+    id: `section-${index}`,
+    label: section.label ?? section.keys.map((item) => item.key).join(", "),
+  }))
+  const tabs: SearchTabEntry[] = [
+    ...(hasRecents ? [{ id: "recent", label: recentTabLabel }] : []),
+    { id: "all", label: allTabLabel },
+    ...sectionTabs,
+  ]
+  const preferredTab = selectedTab ?? (hasRecents ? "recent" : "all")
+  const activeTab = tabs.some((entry) => entry.id === preferredTab)
+    ? preferredTab
+    : (tabs[0]?.id ?? "all")
+  return { tabs, activeTab }
 }

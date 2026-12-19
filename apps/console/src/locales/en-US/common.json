@@ -19,5 +19,8 @@
   "query.loading": "Loading",
   "query.retry": "Retry",
   "status.ignored": "Archived",
-  "status.resolved": "Resolved"
+  "status.resolved": "Resolved",
+  "unsavedChanges.description": "You have unsaved changes. Leaving this page will discard them.",
+  "unsavedChanges.leave": "Leave",
+  "unsavedChanges.title": "Unsaved changes"
 }

@@ -1,4 +1,3 @@
-import { Option } from "effect"
 import { memo, useState } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -30,20 +29,19 @@ export const AssigneeMenu = memo(function AssigneeMenu({
   onAssign,
   size = "sm",
 }: {
-  readonly assigneeId: Option.Option<string>
+  readonly assigneeId?: string | undefined
   readonly assignee?: OrganizationMember | undefined
   readonly members: readonly OrganizationMember[]
-  readonly currentUserId: string | undefined
+  readonly currentUserId?: string | undefined
   readonly disabled: boolean
-  readonly onAssign: (value: Option.Option<string>) => void
+  readonly onAssign: (value: string | null) => void
   readonly size?: "sm" | "default"
 }) {
   const { t } = useTranslation("issues")
   const [open, setOpen] = useState(false)
-  const currentId = Option.getOrUndefined(assigneeId)
   const assignee =
     resolvedAssignee ??
-    (currentId === undefined ? undefined : members.find((member) => member.id === currentId))
+    (assigneeId === undefined ? undefined : members.find((member) => member.id === assigneeId))
   const initials = assignee?.name.slice(0, 1).toUpperCase()
   const label = assignee?.name ?? t("feed.unassigned")
 
@@ -55,9 +53,7 @@ export const AssigneeMenu = memo(function AssigneeMenu({
       items={members}
       value={assignee ?? null}
       onValueChange={(member) => {
-        onAssign(
-          member === null || member.id === currentId ? Option.none() : Option.some(member.id),
-        )
+        onAssign(member === null || member.id === assigneeId ? null : member.id)
         setOpen(false)
       }}
       itemToStringLabel={(member) => member.name}
@@ -99,9 +95,9 @@ export const AssigneeMenu = memo(function AssigneeMenu({
           <button
             type="button"
             className="cursor-pointer border-0 bg-transparent p-0 text-accent-foreground disabled:cursor-default disabled:text-disabled"
-            disabled={Option.isNone(assigneeId) || disabled}
+            disabled={assigneeId === undefined || disabled}
             onClick={() => {
-              onAssign(Option.none())
+              onAssign(null)
               setOpen(false)
             }}
           >

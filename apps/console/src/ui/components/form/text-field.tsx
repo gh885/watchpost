@@ -5,24 +5,18 @@ import { FieldShell, useTextFieldBinding } from "./field-parts.tsx"
 export function TextField({
   label,
   description,
+  fieldClassName,
   onChange,
   ...props
 }: Omit<React.ComponentProps<typeof Input>, "id" | "value" | "onBlur"> & {
   readonly label?: string | undefined
   readonly description?: string | undefined
+  readonly fieldClassName?: string | undefined
 }) {
-  const { field, invalid, normalizedErrors, descriptionId, errorId, inputProps } =
-    useTextFieldBinding(onChange, description !== undefined)
+  const { meta, inputProps } = useTextFieldBinding(onChange, description !== undefined)
+
   return (
-    <FieldShell
-      id={field.name}
-      label={label}
-      description={description}
-      descriptionId={descriptionId}
-      errors={normalizedErrors}
-      errorId={errorId}
-      invalid={invalid}
-    >
+    <FieldShell meta={meta} label={label} description={description} className={fieldClassName}>
       <Input {...inputProps} {...props} />
     </FieldShell>
   )

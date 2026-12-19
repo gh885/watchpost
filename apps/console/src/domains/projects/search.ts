@@ -1,11 +1,18 @@
-export function parseProjectId(value: unknown): string | undefined {
-  if (typeof value === "number" && Number.isSafeInteger(value) && value >= 0) return String(value)
-  return typeof value === "string" && value !== "" ? value : undefined
-}
+import { Schema } from "effect"
 
-export function parseProjectSearch(search: Record<string, unknown>): {
-  readonly projectId?: string
-} {
-  const projectId = parseProjectId(search.projectId)
-  return projectId === undefined ? {} : { projectId }
-}
+import {
+  NonEmptyStringSchema,
+  ProjectIdParamSchema,
+  createSearchParser,
+} from "#/shared/router/search.ts"
+
+const ProjectSearchSchema = Schema.Struct({
+  projectId: Schema.optionalKey(ProjectIdParamSchema),
+})
+
+const SourceMapsSearchSchema = Schema.Struct({
+  query: Schema.optionalKey(NonEmptyStringSchema),
+})
+
+export const parseProjectSearch = createSearchParser(ProjectSearchSchema)
+export const parseSourceMapsSearch = createSearchParser(SourceMapsSearchSchema)

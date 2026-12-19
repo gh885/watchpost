@@ -1,8 +1,9 @@
+import type { QueryClient } from "@tanstack/react-query"
 import type { TFunction } from "i18next"
 
-import { callApi } from "#/shared/api/client.ts"
-import { decodeProjectId } from "#/shared/api/ids.ts"
-import type { SearchFilterKeyOption, SearchFilterValueOption } from "@/components/search/query.ts"
+import type { SearchFilterKeyOption, SearchFilterValueOption } from "@/index.ts"
+
+import { issueQueries } from "./queries.ts"
 
 export type TagCount = {
   readonly value: string
@@ -10,43 +11,29 @@ export type TagCount = {
 }
 
 const fetchTagValues = async (
+  queryClient: QueryClient,
   projectId: string | undefined,
   key: string,
   searchTerm: string,
-  signal?: AbortSignal,
 ): Promise<readonly SearchFilterValueOption[]> => {
   if (projectId === undefined || projectId === "") return []
   try {
-    return (
-      await callApi(
-        (api) =>
-          api.issues.getIssueTagValues({
-            params: { projectId: decodeProjectId(projectId) },
-            query: { key, ...(searchTerm !== "" ? { search: searchTerm } : {}), limit: 20 },
-          }),
-        signal,
-      )
-    ).values
+    return (await queryClient.query(issueQueries.tagValues(projectId, key, searchTerm))).values
   } catch {
     return []
   }
 }
 
 const fetchTagKeys = async (
+  queryClient: QueryClient,
   projectId: string | undefined,
   searchTerm: string,
-  signal?: AbortSignal,
 ): Promise<readonly TagCount[]> => {
   if (projectId === undefined || projectId === "") return []
   try {
     return (
-      await callApi(
-        (api) =>
-          api.issues.getIssueTagKeys({
-            params: { projectId: decodeProjectId(projectId) },
-            query: { ...(searchTerm !== "" ? { search: searchTerm } : {}), limit: 20 },
-          }),
-        signal,
+      await queryClient.query(
+        issueQueries.tagKeys(projectId, searchTerm, searchTerm === "" ? 50 : 20),
       )
     ).keys
   } catch {
@@ -55,35 +42,39 @@ const fetchTagKeys = async (
 }
 
 export const tagValuesLoader =
-  (projectId: string | undefined, key: string) =>
-  (searchTerm: string, signal?: AbortSignal): Promise<readonly SearchFilterValueOption[]> =>
-    fetchTagValues(projectId, key, searchTerm, signal)
+  (queryClient: QueryClient, projectId: string | undefined, key: string) =>
+  (searchTerm: string): Promise<readonly SearchFilterValueOption[]> =>
+    fetchTagValues(queryClient, projectId, key, searchTerm)
 
 export const hasFilterValuesLoader =
   ({
+    queryClient,
     projectId,
     builtinKeys,
     isKnownKey,
   }: {
+    readonly queryClient: QueryClient
     readonly projectId: string | undefined
     readonly builtinKeys: readonly string[]
     readonly isKnownKey: (key: string) => boolean
   }) =>
-  async (searchTerm: string, signal?: AbortSignal): Promise<readonly SearchFilterValueOption[]> => {
+  async (searchTerm: string): Promise<readonly SearchFilterValueOption[]> => {
     const wanted = searchTerm.toLowerCase()
     const builtin = builtinKeys.filter((key) => key.includes(wanted)).map((key) => ({ value: key }))
-    const custom = (await fetchTagKeys(projectId, searchTerm, signal))
+    const custom = (await fetchTagKeys(queryClient, projectId, searchTerm))
       .filter((item) => !isKnownKey(item.value.toLowerCase()))
       .map((item) => ({ value: item.value, count: item.count }))
     return [...builtin, ...custom]
   }
 
 export const customTagKeyOptions = ({
+  queryClient,
   t,
   projectId,
   customKeys,
   isKnownKey,
 }: {
+  readonly queryClient: QueryClient
   readonly t: TFunction<"issues">
   readonly projectId: string | undefined
   readonly customKeys: readonly TagCount[]
@@ -94,5 +85,5 @@ export const customTagKeyOptions = ({
     .map((item) => ({
       key: item.value,
       description: t("search.keyTag", { key: item.value }),
-      getValues: tagValuesLoader(projectId, item.value),
+      getValues: tagValuesLoader(queryClient, projectId, item.value),
     }))

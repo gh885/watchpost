@@ -1,158 +1,43 @@
-import { IconClock } from "@sentry/icons/clock"
 import { IconClose } from "@sentry/icons/close"
-import { IconMegaphone } from "@sentry/icons/megaphone"
 import { IconSearch } from "@sentry/icons/search"
-import { IconSeer } from "@sentry/icons/seer"
-import { useMachine } from "@xstate/react"
+import { skipToken, useQuery } from "@tanstack/react-query"
 import { cn } from "cn"
 import * as React from "react"
 
-import { Button } from "@/components/ui/button.tsx"
 import {
   InputGroup,
   InputGroupAddon,
   InputGroupButton,
   InputGroupInput,
 } from "@/components/ui/input-group.tsx"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover.tsx"
-import { Spinner } from "@/components/ui/spinner.tsx"
 
+import { SearchBrowsePanel } from "./browse-panel.tsx"
 import {
-  findSearchFilterKey,
+  buildSuggestionGroups,
+  committableDraftTokens,
+  getDraftContext,
+  resolveTabs,
   serializeSearchQuery,
-  serializeSearchToken,
-  type SearchFilterKeyOption,
+  tokenKeysOf,
+  valueTokenOf,
   type SearchFilterKeySection,
-  type SearchFilterValueOption,
+  type SearchSuggestion,
   type SearchToken,
 } from "./query.ts"
 import {
-  committableDraftTokens,
-  searchBarMachine,
-  valueTokenOf,
-  type SearchSuggestion,
-} from "./search-bar.machine.ts"
+  INITIAL_SEARCH_BAR_STATE,
+  isSearchBarFocused,
+  searchBarReducer,
+  type SearchBarAction,
+} from "./state.ts"
+import { SearchSuggestPanel } from "./suggest-panel.tsx"
+import { firstTokenErrorMessage, SearchTokenEditor, type SearchBarLabels } from "./token-chip.tsx"
 
-export interface SearchBarLabels {
-  clearAll: string
-  loading?: string
-  editKey?: (token: SearchToken) => string
-  editValue?: (token: SearchToken) => string
-  equals?: string
-  doesNotEqual?: string
-  removeToken: (token: SearchToken) => string
-  recentTab?: string
-  allTab?: string
-  noFilterSelected?: string
-  filterDetailsHint?: string
-  description?: string
-  askAI?: string
-  feedback?: string
-  tokenError?: (token: SearchToken) => string
-}
-
-interface SuggestionGroup {
-  label?: string | undefined
-  items: SearchSuggestion[]
-}
-
-function keyMatches(filterKey: SearchFilterKeyOption, query: string): boolean {
-  const wanted = query.toLowerCase()
-  return (
-    filterKey.key.toLowerCase().includes(wanted) ||
-    (filterKey.label?.toLowerCase().includes(wanted) ?? false)
-  )
-}
-
-type DraftContext =
-  | { kind: "keys"; query: string }
-  | {
-      kind: "values"
-      filterKey: SearchFilterKeyOption
-      valuePart: string
-      negated: boolean
-    }
-  | { kind: "none" }
-
-function getDraftContext(draft: string, sections: readonly SearchFilterKeySection[]): DraftContext {
-  const trimmed = draft.trim()
-  const negated = trimmed.startsWith("!")
-  const body = negated ? trimmed.slice(1) : trimmed
-  if (/\s/.test(body)) return { kind: "none" }
-  const colonIndex = body.indexOf(":")
-  if (colonIndex >= 0) {
-    const filterKey = findSearchFilterKey(sections, body.slice(0, colonIndex))
-    if (filterKey) {
-      return {
-        kind: "values",
-        filterKey,
-        valuePart: body.slice(colonIndex + 1).replace(/^"/, ""),
-        negated,
-      }
-    }
-    return { kind: "keys", query: body.slice(0, colonIndex) }
-  }
-  return { kind: "keys", query: body }
-}
-
-function getSuggestions(
-  draft: string,
-  sections: readonly SearchFilterKeySection[],
-  asyncValues?: readonly SearchFilterValueOption[],
-): SuggestionGroup[] {
-  const context = getDraftContext(draft, sections)
-  if (context.kind === "none") return []
-  if (context.kind === "values") {
-    const { filterKey, valuePart, negated } = context
-    if (filterKey.getValues) {
-      const items = (asyncValues ?? []).map<SearchSuggestion>((option) => ({
-        kind: "value",
-        filterKey,
-        value: option.value,
-        label: option.label ?? option.value,
-        description: option.description,
-        count: option.count,
-        negated,
-      }))
-      return items.length > 0 ? [{ items }] : []
-    }
-    if (filterKey.values) {
-      const wanted = valuePart.toLowerCase()
-      const items = filterKey.values
-        .filter(
-          (option) =>
-            option.value.toLowerCase().includes(wanted) ||
-            (option.label?.toLowerCase().includes(wanted) ?? false),
-        )
-        .toSorted(
-          (first, second) =>
-            Number(second.value.toLowerCase() === wanted) -
-            Number(first.value.toLowerCase() === wanted),
-        )
-        .map<SearchSuggestion>((option) => ({
-          kind: "value",
-          filterKey,
-          value: option.value,
-          label: option.label ?? option.value,
-          description: option.description,
-          count: option.count,
-          negated,
-        }))
-      return items.length > 0 ? [{ items }] : []
-    }
-    return []
-  }
-  return sections
-    .map((section) => ({
-      label: section.label,
-      items: section.keys
-        .filter((filterKey) => keyMatches(filterKey, context.query))
-        .map<SearchSuggestion>((filterKey) => ({ kind: "key", filterKey })),
-    }))
-    .filter((group) => group.items.length > 0)
-}
+export type { SearchBarLabels } from "./token-chip.tsx"
 
 const NO_FILTER_KEY_SECTIONS: readonly SearchFilterKeySection[] = []
+const ASYNC_DEBOUNCE_MS = 200
+const ASYNC_STALE_TIME_MS = 30_000
 
 function isRecentCompositionEnter(
   event: React.KeyboardEvent<HTMLInputElement>,
@@ -165,17 +50,25 @@ function isRecentCompositionEnter(
   )
 }
 
-type BrowsingKeyEvent =
-  | { readonly type: "ARROW_DOWN"; readonly count: number }
-  | { readonly type: "ARROW_UP"; readonly count: number }
-  | {
-      readonly type: "MOVE_TAB"
-      readonly direction: -1 | 1
-      readonly tabIds: readonly string[]
-      readonly activeTab: string
+function useDebouncedAsyncQuery(
+  key: string | undefined,
+  value: string,
+): { readonly key: string | undefined; readonly value: string } {
+  const [debounced, setDebounced] = React.useState({ key, value })
+
+  React.useEffect(() => {
+    if (key === undefined || value === "") return undefined
+    const timer = window.setTimeout(() => {
+      setDebounced({ key, value })
+    }, ASYNC_DEBOUNCE_MS)
+    return () => {
+      window.clearTimeout(timer)
     }
-  | { readonly type: "ESCAPE" }
-  | { readonly type: "SELECT_SUGGESTION"; readonly suggestion: SearchSuggestion }
+  }, [key, value])
+
+  if (key === undefined || value === "") return { key, value }
+  return debounced.key === key ? debounced : { key, value: "" }
+}
 
 function handleBrowsingKeyDown(
   event: React.KeyboardEvent<HTMLInputElement>,
@@ -184,22 +77,23 @@ function handleBrowsingKeyDown(
     readonly tabIds: readonly string[]
     readonly activeTab: string
     readonly browseActive: SearchSuggestion | undefined
-    readonly send: (action: BrowsingKeyEvent) => void
+    readonly dispatch: React.Dispatch<SearchBarAction>
+    readonly onSelectSuggestion: (suggestion: SearchSuggestion) => void
   },
 ): boolean {
   if (event.key === "ArrowDown" && context.browseItemsCount > 0) {
     event.preventDefault()
-    context.send({ type: "ARROW_DOWN", count: context.browseItemsCount })
+    context.dispatch({ type: "ARROW_DOWN", count: context.browseItemsCount })
     return true
   }
   if (event.key === "ArrowUp" && context.browseItemsCount > 0) {
     event.preventDefault()
-    context.send({ type: "ARROW_UP", count: context.browseItemsCount })
+    context.dispatch({ type: "ARROW_UP", count: context.browseItemsCount })
     return true
   }
   if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
     event.preventDefault()
-    context.send({
+    context.dispatch({
       type: "MOVE_TAB",
       direction: event.key === "ArrowRight" ? 1 : -1,
       tabIds: context.tabIds,
@@ -209,546 +103,55 @@ function handleBrowsingKeyDown(
   }
   if (event.key === "Escape") {
     event.preventDefault()
-    context.send({ type: "ESCAPE" })
+    context.dispatch({ type: "ESCAPE" })
     return true
   }
   if (event.key === "Enter") {
     event.preventDefault()
-    if (context.browseActive)
-      context.send({ type: "SELECT_SUGGESTION", suggestion: context.browseActive })
+    if (context.browseActive !== undefined) {
+      context.onSelectSuggestion(context.browseActive)
+    }
     return true
   }
   return false
-}
-
-function SearchTokenError({ message }: { readonly message: string | undefined }) {
-  if (message === undefined) return null
-  return (
-    <p
-      role="alert"
-      data-slot="search-bar-error"
-      className="mt-1 text-xs leading-4 text-destructive"
-    >
-      {message}
-    </p>
-  )
-}
-
-function tokenErrorMessage(token: SearchToken, labels: SearchBarLabels): string | undefined {
-  if (token.invalid === undefined) return undefined
-  return labels.tokenError?.(token) ?? token.invalid.reason
-}
-
-function firstTokenErrorMessage(
-  tokens: readonly SearchToken[],
-  labels: SearchBarLabels,
-): string | undefined {
-  for (const token of tokens) {
-    const message = tokenErrorMessage(token, labels)
-    if (message !== undefined) return message
-  }
-  return undefined
-}
-
-const operatorAction = (
-  index: number,
-  open: boolean,
-):
-  | BrowsingKeyEvent
-  | { readonly type: "OPEN_OPERATOR"; readonly index: number }
-  | { readonly type: "CLOSE_OPERATOR" } =>
-  open ? { type: "OPEN_OPERATOR", index } : { type: "CLOSE_OPERATOR" }
-
-const editTokenAction = (
-  tokenType: SearchToken["type"],
-  index: number,
-  value: string,
-):
-  | { readonly type: "BEGIN_EDIT_TOKEN"; readonly index: number; readonly value: string }
-  | { readonly type: "EDIT_TEXT_TOKEN"; readonly index: number; readonly value: string } =>
-  tokenType === "filter"
-    ? { type: "BEGIN_EDIT_TOKEN", index, value }
-    : { type: "EDIT_TEXT_TOKEN", index, value }
-
-function TokenRemoveButton({
-  label,
-  onRemove,
-}: {
-  readonly label: string
-  readonly onRemove: () => void
-}) {
-  return (
-    <button
-      type="button"
-      data-slot="search-bar-token-remove"
-      aria-label={label}
-      className="inline-flex h-5.5 flex-none cursor-pointer items-center justify-center rounded-r-2xs border-0 bg-transparent pr-1.5 pl-1 text-inherit hover:bg-hover"
-      onMouseDown={(event) => {
-        event.preventDefault()
-      }}
-      onClick={onRemove}
-    >
-      <IconClose aria-hidden="true" className="size-2.5" />
-    </button>
-  )
-}
-
-function TokenChip({
-  tokenKey,
-  tokenType,
-  invalid,
-  errorMessage,
-  children,
-}: {
-  readonly tokenKey: string | undefined
-  readonly tokenType: SearchToken["type"]
-  readonly invalid: boolean
-  readonly errorMessage: string | undefined
-  readonly children: React.ReactNode
-}) {
-  return (
-    <span
-      key={tokenKey}
-      data-slot="search-bar-token"
-      data-type={tokenType}
-      data-invalid={invalid || undefined}
-      aria-invalid={invalid || undefined}
-      title={errorMessage}
-      className="inline-flex h-6 max-w-full min-w-0 items-center gap-0 rounded-sm border border-surface-raised bg-transparent p-0 text-body leading-4 whitespace-nowrap text-muted-foreground"
-    >
-      {children}
-    </span>
-  )
-}
-
-function FilterTokenKey({
-  token,
-  operatorOpen,
-  labels,
-  onOperatorOpenChange,
-  onSetOperator,
-}: {
-  readonly token: Extract<SearchToken, { readonly type: "filter" }>
-  readonly operatorOpen: boolean
-  readonly labels: SearchBarLabels
-  readonly onOperatorOpenChange: (open: boolean) => void
-  readonly onSetOperator: (negated: boolean) => void
-}) {
-  return (
-    <Popover open={operatorOpen} onOpenChange={onOperatorOpenChange}>
-      <PopoverTrigger
-        data-slot="search-bar-token-key"
-        render={
-          <button
-            type="button"
-            aria-label={labels.editKey?.(token) ?? token.key}
-            className="h-5.5 cursor-pointer overflow-hidden rounded-l-2xs border-0 bg-transparent pr-0.5 pl-1 text-body leading-4 text-ellipsis text-foreground hover:bg-hover"
-          />
-        }
-      >
-        {token.negated ? "!" : ""}
-        {token.key}:{token.operator ?? ""}
-      </PopoverTrigger>
-      <PopoverContent data-slot="search-bar-operator" align="start">
-        <Button
-          variant="ghost"
-          aria-pressed={!token.negated}
-          onClick={() => {
-            onSetOperator(false)
-          }}
-        >
-          {labels.equals ?? "="}
-        </Button>
-        <Button
-          variant="ghost"
-          aria-pressed={token.negated}
-          onClick={() => {
-            onSetOperator(true)
-          }}
-        >
-          {labels.doesNotEqual ?? "≠"}
-        </Button>
-      </PopoverContent>
-    </Popover>
-  )
-}
-
-function FilterTokenValue({
-  token,
-  editing,
-  draft,
-  open,
-  panelId,
-  clampedIndex,
-  active,
-  labels,
-  onBeginEditValue,
-  onDraftChange,
-  onEditKeyDown,
-  onEditCompositionEnd,
-  onEditBlur,
-}: {
-  readonly token: Extract<SearchToken, { readonly type: "filter" }>
-  readonly editing: boolean
-  readonly draft: string
-  readonly open: boolean
-  readonly panelId: string
-  readonly clampedIndex: number
-  readonly active: SearchSuggestion | undefined
-  readonly labels: SearchBarLabels
-  readonly onBeginEditValue: (value: string) => void
-  readonly onDraftChange: (value: string) => void
-  readonly onEditKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => void
-  readonly onEditCompositionEnd: (event: React.CompositionEvent<HTMLInputElement>) => void
-  readonly onEditBlur: () => void
-}) {
-  if (editing) {
-    return (
-      <input
-        data-slot="search-bar-token-input"
-        role="combobox"
-        aria-label={labels.editValue?.(token)}
-        aria-expanded={open}
-        aria-controls={open ? panelId : undefined}
-        aria-autocomplete="list"
-        aria-activedescendant={open && active ? `${panelId}-option-${clampedIndex}` : undefined}
-        value={draft}
-        size={Math.max(3, draft.length + 1)}
-        className="h-5.5 max-w-full min-w-9 overflow-hidden border-0 bg-transparent px-0.5 text-body leading-4 text-ellipsis text-accent-foreground outline-1 outline-ring"
-        onFocus={(event) => {
-          event.currentTarget.select()
-        }}
-        onChange={(event) => {
-          onDraftChange(event.target.value)
-        }}
-        onCompositionEnd={onEditCompositionEnd}
-        onKeyDown={onEditKeyDown}
-        onBlur={onEditBlur}
-      />
-    )
-  }
-  return (
-    <button
-      type="button"
-      data-slot="search-bar-token-value"
-      aria-label={labels.editValue?.(token)}
-      className="h-5.5 cursor-pointer overflow-hidden border-0 bg-transparent px-0.5 text-body leading-4 text-ellipsis text-accent-foreground hover:bg-hover"
-      onClick={() => {
-        onBeginEditValue(token.value)
-      }}
-    >
-      {token.value}
-    </button>
-  )
-}
-
-function FilterTokenEditor({
-  token,
-  tokenKey,
-  editing,
-  operatorOpen,
-  draft,
-  open,
-  panelId,
-  clampedIndex,
-  active,
-  labels,
-  onOperatorOpenChange,
-  onSetOperator,
-  onBeginEditValue,
-  onDraftChange,
-  onEditKeyDown,
-  onEditCompositionEnd,
-  onEditBlur,
-  onRemove,
-}: {
-  readonly token: Extract<SearchToken, { readonly type: "filter" }>
-  readonly tokenKey: string | undefined
-  readonly editing: boolean
-  readonly operatorOpen: boolean
-  readonly draft: string
-  readonly open: boolean
-  readonly panelId: string
-  readonly clampedIndex: number
-  readonly active: SearchSuggestion | undefined
-  readonly labels: SearchBarLabels
-  readonly onOperatorOpenChange: (open: boolean) => void
-  readonly onSetOperator: (negated: boolean) => void
-  readonly onBeginEditValue: (value: string) => void
-  readonly onDraftChange: (value: string) => void
-  readonly onEditKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => void
-  readonly onEditCompositionEnd: (event: React.CompositionEvent<HTMLInputElement>) => void
-  readonly onEditBlur: () => void
-  readonly onRemove: () => void
-}) {
-  const errorMessage = tokenErrorMessage(token, labels)
-  return (
-    <TokenChip
-      tokenKey={tokenKey}
-      tokenType="filter"
-      invalid={errorMessage !== undefined}
-      errorMessage={errorMessage}
-    >
-      <FilterTokenKey
-        token={token}
-        operatorOpen={operatorOpen}
-        labels={labels}
-        onOperatorOpenChange={onOperatorOpenChange}
-        onSetOperator={onSetOperator}
-      />
-      <FilterTokenValue
-        token={token}
-        editing={editing}
-        draft={draft}
-        open={open}
-        panelId={panelId}
-        clampedIndex={clampedIndex}
-        active={active}
-        labels={labels}
-        onBeginEditValue={onBeginEditValue}
-        onDraftChange={onDraftChange}
-        onEditKeyDown={onEditKeyDown}
-        onEditCompositionEnd={onEditCompositionEnd}
-        onEditBlur={onEditBlur}
-      />
-      <TokenRemoveButton label={labels.removeToken(token)} onRemove={onRemove} />
-    </TokenChip>
-  )
-}
-
-function SearchTokenEditor({
-  token,
-  tokenKey,
-  index,
-  editing,
-  operatorOpen,
-  draft,
-  open,
-  panelId,
-  clampedIndex,
-  active,
-  labels,
-  onOperatorOpenChange,
-  onSetOperator,
-  onBeginEditValue,
-  onDraftChange,
-  onEditKeyDown,
-  onEditCompositionEnd,
-  onEditBlur,
-  onRemoveToken,
-}: {
-  readonly token: SearchToken
-  readonly tokenKey: string | undefined
-  readonly index: number
-  readonly editing: boolean
-  readonly operatorOpen: boolean
-  readonly draft: string
-  readonly open: boolean
-  readonly panelId: string
-  readonly clampedIndex: number
-  readonly active: SearchSuggestion | undefined
-  readonly labels: SearchBarLabels
-  readonly onOperatorOpenChange: (index: number, open: boolean) => void
-  readonly onSetOperator: (index: number, negated: boolean) => void
-  readonly onBeginEditValue: (index: number, value: string) => void
-  readonly onDraftChange: (value: string) => void
-  readonly onEditKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => void
-  readonly onEditCompositionEnd: (event: React.CompositionEvent<HTMLInputElement>) => void
-  readonly onEditBlur: () => void
-  readonly onRemoveToken: (index: number) => void
-}) {
-  if (token.type === "raw") {
-    const errorMessage = tokenErrorMessage(token, labels)
-    return (
-      <TokenChip
-        tokenKey={tokenKey}
-        tokenType="raw"
-        invalid={errorMessage !== undefined}
-        errorMessage={errorMessage}
-      >
-        <span
-          data-slot="search-bar-token-value"
-          className="h-5.5 overflow-hidden px-1.5 text-body leading-4 text-ellipsis"
-        >
-          {token.value}
-        </span>
-        <TokenRemoveButton
-          label={labels.removeToken(token)}
-          onRemove={() => {
-            onRemoveToken(index)
-          }}
-        />
-      </TokenChip>
-    )
-  }
-  if (token.type === "filter") {
-    return (
-      <FilterTokenEditor
-        token={token}
-        tokenKey={tokenKey}
-        editing={editing}
-        operatorOpen={operatorOpen}
-        draft={draft}
-        open={open}
-        panelId={panelId}
-        clampedIndex={clampedIndex}
-        active={active}
-        labels={labels}
-        onOperatorOpenChange={(next) => {
-          onOperatorOpenChange(index, next)
-        }}
-        onSetOperator={(negated) => {
-          onSetOperator(index, negated)
-        }}
-        onBeginEditValue={(next) => {
-          onBeginEditValue(index, next)
-        }}
-        onDraftChange={onDraftChange}
-        onEditKeyDown={onEditKeyDown}
-        onEditCompositionEnd={onEditCompositionEnd}
-        onEditBlur={onEditBlur}
-        onRemove={() => {
-          onRemoveToken(index)
-        }}
-      />
-    )
-  }
-  const errorMessage = tokenErrorMessage(token, labels)
-  return (
-    <TokenChip
-      tokenKey={tokenKey}
-      tokenType="text"
-      invalid={errorMessage !== undefined}
-      errorMessage={errorMessage}
-    >
-      <button
-        type="button"
-        data-slot="search-bar-token-value"
-        className="h-5.5 cursor-pointer overflow-hidden border-0 bg-transparent px-0.5 text-body leading-4 text-ellipsis text-foreground hover:bg-hover"
-        onClick={() => {
-          onBeginEditValue(index, token.value)
-        }}
-      >
-        {token.value}
-      </button>
-      <TokenRemoveButton
-        label={labels.removeToken(token)}
-        onRemove={() => {
-          onRemoveToken(index)
-        }}
-      />
-    </TokenChip>
-  )
-}
-
-function buildSuggestionGroups({
-  focused,
-  suggestionDraft,
-  filterKeySections,
-  asyncValues,
-  draft,
-  tokens,
-  recentQueries,
-  recentLabel,
-}: {
-  readonly focused: boolean
-  readonly suggestionDraft: string
-  readonly filterKeySections: readonly SearchFilterKeySection[]
-  readonly asyncValues: readonly SearchFilterValueOption[] | undefined
-  readonly draft: string
-  readonly tokens: readonly SearchToken[]
-  readonly recentQueries: readonly string[] | undefined
-  readonly recentLabel: string | undefined
-}): readonly SuggestionGroup[] {
-  if (!focused) return []
-  const base = getSuggestions(suggestionDraft, filterKeySections, asyncValues)
-  if (draft.trim() !== "" || tokens.length > 0 || !recentQueries || recentQueries.length === 0) {
-    return base
-  }
-  return [
-    {
-      label: recentLabel,
-      items: recentQueries.map<SearchSuggestion>((query) => ({ kind: "recent", query })),
-    },
-    ...base,
-  ]
-}
-
-function tokenKeysOf(tokens: readonly SearchToken[]): readonly string[] {
-  const counts = new Map<string, number>()
-  return tokens.map((token) => {
-    const serialized = serializeSearchToken(token)
-    const occurrence = counts.get(serialized) ?? 0
-    counts.set(serialized, occurrence + 1)
-    return `${serialized}:${occurrence}`
-  })
-}
-
-function resolveTabs({
-  filterKeySections,
-  hasRecents,
-  labels,
-  recentLabel,
-  tabTouched,
-  tab,
-}: {
-  readonly filterKeySections: readonly SearchFilterKeySection[]
-  readonly hasRecents: boolean
-  readonly labels: SearchBarLabels
-  readonly recentLabel: string | undefined
-  readonly tabTouched: boolean
-  readonly tab: string
-}) {
-  const sectionTabs = filterKeySections.map((section, index) => ({
-    id: `section-${index}`,
-    label: section.label ?? section.keys.map((item) => item.key).join(", "),
-  }))
-  const tabs = [
-    ...(hasRecents ? [{ id: "recent", label: labels.recentTab ?? recentLabel ?? "" }] : []),
-    { id: "all", label: labels.allTab ?? "" },
-    ...sectionTabs,
-  ]
-  const preferredTab = tabTouched ? tab : hasRecents ? "recent" : "all"
-  const activeTab = tabs.some((entry) => entry.id === preferredTab)
-    ? preferredTab
-    : (tabs[0]?.id ?? "all")
-  return { tabs, activeTab }
 }
 
 export function SearchBar({
   value,
   onChange,
   parseQuery,
+  scopeKey,
   filterKeySections = NO_FILTER_KEY_SECTIONS,
   recentQueries,
   recentLabel,
   onSubmitQuery,
-  onAskAI,
-  onFeedback,
+  footer,
   labels,
   placeholder,
   ariaLabel,
   id,
   className,
 }: {
-  value: string
-  onChange: (value: string) => void
-  parseQuery: (query: string) => SearchToken[]
-  filterKeySections?: readonly SearchFilterKeySection[] | undefined
-  recentQueries?: readonly string[] | undefined
-  recentLabel?: string | undefined
-  onSubmitQuery?: ((query: string) => void) | undefined
-  onAskAI?: (() => void) | undefined
-  onFeedback?: (() => void) | undefined
-  labels: SearchBarLabels
-  placeholder?: string | undefined
-  ariaLabel: string
-  id?: string | undefined
-  className?: string | undefined
+  readonly value: string
+  readonly onChange: (value: string) => void
+  readonly parseQuery: (query: string) => SearchToken[]
+  readonly scopeKey?: string
+  readonly filterKeySections?: readonly SearchFilterKeySection[]
+  readonly recentQueries?: readonly string[] | undefined
+  readonly recentLabel?: string | undefined
+  readonly onSubmitQuery?: ((query: string) => void) | undefined
+  readonly footer?: React.ReactNode | undefined
+  readonly labels: SearchBarLabels
+  readonly placeholder?: string | undefined
+  readonly ariaLabel: string
+  readonly id?: string
+  readonly className?: string
 }) {
   const inputId = React.useId()
   const panelId = `${inputId}-panel`
   const inputRef = React.useRef<HTMLInputElement>(null)
+  const lastCompositionEndAt = React.useRef<number | null>(null)
+  const [state, dispatch] = React.useReducer(searchBarReducer, INITIAL_SEARCH_BAR_STATE)
 
   const tokens = React.useMemo(() => parseQuery(value), [parseQuery, value])
   const tokenKeys = React.useMemo(() => tokenKeysOf(tokens), [tokens])
@@ -759,96 +162,16 @@ export function SearchBar({
   )
   const hasRecents = usableRecents.length > 0
 
-  function commitTokens(nextTokens: readonly SearchToken[]) {
-    onChange(serializeSearchQuery(nextTokens))
-  }
-
-  function replaceTokenAt(index: number, nextToken: SearchToken) {
-    const nextTokens = tokens.map((token, itemIndex) => (itemIndex === index ? nextToken : token))
-    commitTokens(nextTokens)
-    onSubmitQuery?.(serializeSearchQuery(nextTokens))
-  }
-
-  const [snapshot, send, actorRef] = useMachine(
-    searchBarMachine.provide({
-      actions: {
-        onClearTokens: () => {
-          commitTokens([])
-        },
-        onCommitDraft: ({ context }) => {
-          const parsed = committableDraftTokens(context.draft, parseQuery)
-          if (parsed.length === 0) return
-          const nextTokens = [...tokens, ...parsed]
-          commitTokens(nextTokens)
-          if (nextTokens.length > 0) onSubmitQuery?.(serializeSearchQuery(nextTokens))
-        },
-        onCommitEditingToken: ({ context }) => {
-          const index = context.editingIndex
-          if (index === null) return
-          const target = tokens[index]
-          const trimmed = context.draft.trim()
-          if (target !== undefined && trimmed !== "") {
-            replaceTokenAt(index, { ...target, value: trimmed })
-          }
-        },
-        onSelectRecent: ({ event }) => {
-          if (event.type === "SELECT_SUGGESTION" && event.suggestion.kind === "recent") {
-            onChange(event.suggestion.query)
-          }
-        },
-        onAppendValueSuggestion: ({ event }) => {
-          if (event.type !== "SELECT_SUGGESTION" || event.suggestion.kind !== "value") return
-          const nextTokens = [...tokens, valueTokenOf(event.suggestion)]
-          commitTokens(nextTokens)
-          onSubmitQuery?.(serializeSearchQuery(nextTokens))
-        },
-        onReplaceValueSuggestion: ({ context, event }) => {
-          if (
-            context.editingIndex === null ||
-            event.type !== "SELECT_SUGGESTION" ||
-            event.suggestion.kind !== "value"
-          ) {
-            return
-          }
-          replaceTokenAt(context.editingIndex, valueTokenOf(event.suggestion))
-        },
-        onRemoveToken: ({ event }) => {
-          if (event.type !== "REMOVE_TOKEN" && event.type !== "EDIT_TEXT_TOKEN") return
-          commitTokens(tokens.filter((_, tokenIndex) => tokenIndex !== event.index))
-        },
-        onRemoveLastToken: () => {
-          if (tokens.length === 0) return
-          commitTokens(tokens.slice(0, -1))
-        },
-        onSetOperator: ({ event }) => {
-          if (event.type !== "SET_OPERATOR") return
-          commitTokens(
-            tokens.map((item, itemIndex) =>
-              itemIndex === event.index && item.type === "filter"
-                ? { ...item, negated: event.negated }
-                : item,
-            ),
-          )
-        },
-      },
-    }),
-    { input: { initialTab: hasRecents ? "recent" : "all", parseDraft: parseQuery } },
-  )
-
-  const { draft, editingIndex, operatorIndex, activeIndex, tab, tabTouched, asyncResult } =
-    snapshot.context
-  const focused = snapshot.matches({ interaction: "focused" })
-  const browsing = snapshot.matches({ interaction: { focused: "browsing" } })
-  const dismissed = snapshot.matches({ interaction: { focused: "dismissed" } })
-
-  React.useEffect(() => {
-    const subscription = actorRef.on("FOCUS_INPUT", () => {
-      inputRef.current?.focus()
-    })
-    return () => {
-      subscription.unsubscribe()
-    }
-  }, [actorRef])
+  const { mode, draft, tab } = state
+  const focused = isSearchBarFocused(mode)
+  const browsing = mode.kind === "browsing"
+  const dismissed = mode.kind === "dismissed"
+  const editingIndex = mode.kind === "editingToken" ? mode.index : null
+  const operatorIndex = mode.kind === "operator" ? mode.index : null
+  const activeIndex =
+    mode.kind === "browsing" || mode.kind === "suggesting" || mode.kind === "editingToken"
+      ? mode.activeIndex
+      : 0
 
   const editingToken = editingIndex === null ? undefined : tokens[editingIndex]
   const suggestionDraft =
@@ -859,32 +182,36 @@ export function SearchBar({
     () => getDraftContext(suggestionDraft, filterKeySections),
     [suggestionDraft, filterKeySections],
   )
-  const asyncGetter = draftContext.kind === "values" ? draftContext.filterKey.getValues : undefined
-  const asyncValuePart = draftContext.kind === "values" ? draftContext.valuePart : ""
-  const asyncContextKey =
-    draftContext.kind === "values" && asyncGetter !== undefined
-      ? `${draftContext.filterKey.key}:${asyncValuePart}`
-      : undefined
-  const asyncValues =
-    asyncContextKey !== undefined && asyncResult?.contextKey === asyncContextKey
-      ? asyncResult.values
-      : undefined
-  const asyncLoading = focused && asyncContextKey !== undefined && asyncValues === undefined
 
-  React.useEffect(() => {
-    if (!focused || asyncContextKey === undefined || asyncGetter === undefined) {
-      send({ type: "SYNC_ASYNC_QUERY", query: null })
-      return
-    }
-    send({
-      type: "SYNC_ASYNC_QUERY",
-      query: {
-        contextKey: asyncContextKey,
-        valuePart: asyncValuePart,
-        getValues: asyncGetter,
-      },
-    })
-  }, [asyncContextKey, asyncGetter, asyncValuePart, focused, send])
+  const asyncGetter = draftContext.kind === "values" ? draftContext.filterKey.getValues : undefined
+  const asyncKey =
+    draftContext.kind === "values" && asyncGetter !== undefined
+      ? draftContext.filterKey.key
+      : undefined
+  const asyncValuePart = draftContext.kind === "values" ? draftContext.valuePart : ""
+  const debouncedAsync = useDebouncedAsyncQuery(asyncKey, asyncValuePart)
+  const scope = scopeKey ?? ""
+
+  const asyncQuery = useQuery({
+    queryKey: ["search-bar-values", scope, asyncKey ?? "", debouncedAsync.value] as const,
+    queryFn:
+      asyncGetter !== undefined
+        ? ({ signal }) => asyncGetter(debouncedAsync.value, signal)
+        : skipToken,
+    enabled: focused && asyncGetter !== undefined && debouncedAsync.key === asyncKey,
+    staleTime: ASYNC_STALE_TIME_MS,
+    placeholderData: (previousData, previousQuery) =>
+      previousQuery?.queryKey[1] === scope && previousQuery.queryKey[2] === (asyncKey ?? "")
+        ? previousData
+        : undefined,
+  })
+
+  const asyncValues = asyncKey === undefined ? undefined : asyncQuery.data
+  const asyncPending =
+    focused &&
+    asyncKey !== undefined &&
+    (debouncedAsync.value !== asyncValuePart || asyncQuery.isFetching || asyncQuery.isPending)
+  const asyncLoading = asyncPending && (asyncValues === undefined || asyncValues.length === 0)
 
   const groups = React.useMemo(
     () =>
@@ -900,12 +227,12 @@ export function SearchBar({
       }),
     [
       asyncValues,
-      suggestionDraft,
       draft,
       filterKeySections,
       focused,
       recentLabel,
       recentQueries,
+      suggestionDraft,
       tokens,
     ],
   )
@@ -919,13 +246,13 @@ export function SearchBar({
       resolveTabs({
         filterKeySections,
         hasRecents,
-        labels,
-        recentLabel,
-        tabTouched,
-        tab,
+        recentTabLabel: labels.recentTab ?? recentLabel ?? "",
+        allTabLabel: labels.allTab ?? "",
+        selectedTab: tab,
       }),
-    [filterKeySections, hasRecents, labels, recentLabel, tabTouched, tab],
+    [filterKeySections, hasRecents, labels.allTab, labels.recentTab, recentLabel, tab],
   )
+
   const browseItems = React.useMemo<readonly SearchSuggestion[]>(() => {
     if (activeTab === "recent") {
       return usableRecents.map((query) => ({ kind: "recent", query }))
@@ -942,6 +269,7 @@ export function SearchBar({
         : (filterKeySections[Number(activeTab.split("-")[1])]?.keys ?? [])
     return keys.map((filterKey) => ({ kind: "key", filterKey }))
   }, [activeTab, filterKeySections, usableRecents])
+
   const browseIndex =
     activeIndex < 0 ? -1 : Math.min(activeIndex, Math.max(browseItems.length - 1, 0))
   const browseActive = browseIndex < 0 ? undefined : browseItems[browseIndex]
@@ -955,7 +283,88 @@ export function SearchBar({
       ?.scrollIntoView({ block: "nearest" })
   }, [browseIndex, browsing, clampedIndex, open, panelId])
 
-  const lastCompositionEndAt = React.useRef<number | null>(null)
+  function focusInput() {
+    inputRef.current?.focus()
+  }
+
+  function commitTokens(nextTokens: readonly SearchToken[]) {
+    onChange(serializeSearchQuery(nextTokens))
+  }
+
+  function replaceTokenAt(index: number, nextToken: SearchToken) {
+    const nextTokens = tokens.map((token, itemIndex) => (itemIndex === index ? nextToken : token))
+    commitTokens(nextTokens)
+    onSubmitQuery?.(serializeSearchQuery(nextTokens))
+  }
+
+  function commitCurrentDraft(): boolean {
+    const parsed = committableDraftTokens(draft, parseQuery)
+    if (parsed.length === 0) return false
+    const nextTokens = [...tokens, ...parsed]
+    commitTokens(nextTokens)
+    onSubmitQuery?.(serializeSearchQuery(nextTokens))
+    return true
+  }
+
+  function commitEditingToken() {
+    if (editingIndex === null) return
+    const target = tokens[editingIndex]
+    const trimmed = draft.trim()
+    if (target !== undefined && trimmed !== "") {
+      replaceTokenAt(editingIndex, { ...target, value: trimmed })
+    }
+    dispatch({ type: "FINISH_EDIT_TOKEN" })
+  }
+
+  function handleSelectSuggestion(suggestion: SearchSuggestion) {
+    if (suggestion.kind === "recent") {
+      onChange(suggestion.query)
+      dispatch({ type: "FINISH_DRAFT" })
+      focusInput()
+      return
+    }
+    if (suggestion.kind === "key") {
+      dispatch({ type: "APPLY_KEY_SUGGESTION", key: suggestion.filterKey.key })
+      focusInput()
+      return
+    }
+    if (editingIndex !== null) {
+      replaceTokenAt(editingIndex, valueTokenOf(suggestion))
+      dispatch({ type: "FINISH_EDIT_TOKEN" })
+      return
+    }
+    const nextTokens = [...tokens, valueTokenOf(suggestion)]
+    commitTokens(nextTokens)
+    onSubmitQuery?.(serializeSearchQuery(nextTokens))
+    dispatch({ type: "FINISH_DRAFT" })
+    focusInput()
+  }
+
+  function handleBeginEditToken(
+    index: number,
+    tokenType: SearchToken["type"],
+    initialValue: string,
+  ) {
+    if (tokenType === "filter") {
+      if (editingIndex === null) {
+        commitCurrentDraft()
+      }
+      dispatch({ type: "BEGIN_EDIT_TOKEN", index, value: initialValue })
+      return
+    }
+    commitTokens(tokens.filter((_, tokenIndex) => tokenIndex !== index))
+    dispatch({ type: "EDIT_TEXT_TOKEN", value: initialValue })
+    focusInput()
+  }
+
+  function handleRemoveToken(index: number) {
+    commitTokens(tokens.filter((_, tokenIndex) => tokenIndex !== index))
+    if (operatorIndex === index) {
+      dispatch({ type: "CLOSE_OPERATOR" })
+    } else if (editingIndex === index) {
+      dispatch({ type: "FINISH_EDIT_TOKEN" })
+    }
+  }
 
   function handleCompositionEnd(event: React.CompositionEvent<HTMLInputElement>) {
     lastCompositionEndAt.current = event.timeStamp
@@ -971,26 +380,29 @@ export function SearchBar({
         tabIds: tabs.map((entry) => entry.id),
         activeTab,
         browseActive,
-        send,
+        dispatch,
+        onSelectSuggestion: handleSelectSuggestion,
       })
     ) {
       return
     }
     if (event.key === "ArrowDown" && open && flat.length > 0) {
       event.preventDefault()
-      send({ type: "ARROW_DOWN", count: flat.length })
+      dispatch({ type: "ARROW_DOWN", count: flat.length })
     } else if (event.key === "ArrowUp" && open && flat.length > 0) {
       event.preventDefault()
-      send({ type: "ARROW_UP", count: flat.length })
+      dispatch({ type: "ARROW_UP", count: flat.length })
     } else if (event.key === "Escape" && (open || editingIndex !== null)) {
       event.preventDefault()
-      send({ type: "ESCAPE" })
+      dispatch({ type: "ESCAPE" })
     } else if (event.key === "Enter") {
       event.preventDefault()
-      if (open && active) {
-        send({ type: "SELECT_SUGGESTION", suggestion: active })
-      } else {
-        send({ type: "COMMIT_DRAFT" })
+      if (open && active !== undefined) {
+        handleSelectSuggestion(active)
+      } else if (editingIndex !== null) {
+        commitEditingToken()
+      } else if (commitCurrentDraft()) {
+        dispatch({ type: "FINISH_DRAFT" })
       }
     } else if (
       event.key === "Backspace" &&
@@ -999,14 +411,20 @@ export function SearchBar({
       editingIndex === null
     ) {
       event.preventDefault()
-      send({ type: "BACKSPACE_EMPTY" })
+      commitTokens(tokens.slice(0, -1))
     }
   }
 
-  const groupOffsets = groups.map((_, groupIndex) =>
-    groups.slice(0, groupIndex).reduce((offset, entry) => offset + entry.items.length, 0),
-  )
+  const panelOpen = browsing || open
+  const activeDescendantId = browsing
+    ? browseActive !== undefined
+      ? `${panelId}-option-browse-${browseIndex}`
+      : undefined
+    : open && active !== undefined
+      ? `${panelId}-option-${clampedIndex}`
+      : undefined
   const firstInvalid = firstTokenErrorMessage(tokens, labels)
+
   return (
     <div
       data-slot="search-bar"
@@ -1015,7 +433,7 @@ export function SearchBar({
     >
       <InputGroup
         onClick={(event) => {
-          if (event.target === event.currentTarget) inputRef.current?.focus()
+          if (event.target === event.currentTarget) focusInput()
         }}
       >
         <InputGroupAddon>
@@ -1027,7 +445,6 @@ export function SearchBar({
               <SearchTokenEditor
                 key={tokenKeys[index]}
                 token={token}
-                tokenKey={tokenKeys[index]}
                 index={index}
                 editing={editingIndex === index}
                 operatorOpen={operatorIndex === index}
@@ -1038,25 +455,28 @@ export function SearchBar({
                 active={active}
                 labels={labels}
                 onOperatorOpenChange={(target, next) => {
-                  send(operatorAction(target, next))
+                  dispatch(
+                    next ? { type: "OPEN_OPERATOR", index: target } : { type: "CLOSE_OPERATOR" },
+                  )
                 }}
                 onSetOperator={(target, negated) => {
-                  send({ type: "SET_OPERATOR", index: target, negated })
+                  commitTokens(
+                    tokens.map((item, itemIndex) =>
+                      itemIndex === target && item.type === "filter" ? { ...item, negated } : item,
+                    ),
+                  )
+                  dispatch({ type: "CLOSE_OPERATOR" })
                 }}
                 onBeginEditValue={(target, initialValue) => {
-                  send(editTokenAction(token.type, target, initialValue))
+                  handleBeginEditToken(target, token.type, initialValue)
                 }}
                 onDraftChange={(next) => {
-                  send({ type: "CHANGE_DRAFT", value: next })
+                  dispatch({ type: "CHANGE_DRAFT", value: next })
                 }}
                 onEditKeyDown={handleKeyDown}
                 onEditCompositionEnd={handleCompositionEnd}
-                onEditBlur={() => {
-                  send({ type: "BLUR" })
-                }}
-                onRemoveToken={(target) => {
-                  send({ type: "REMOVE_TOKEN", index: target })
-                }}
+                onEditBlur={commitEditingToken}
+                onRemoveToken={handleRemoveToken}
               />
             ))}
         <InputGroupInput
@@ -1065,27 +485,28 @@ export function SearchBar({
           type="text"
           role="combobox"
           aria-label={ariaLabel}
-          aria-expanded={open}
-          aria-controls={open ? panelId : undefined}
+          aria-expanded={panelOpen}
+          aria-controls={panelOpen ? panelId : undefined}
           aria-autocomplete="list"
-          aria-activedescendant={open && active ? `${panelId}-option-${clampedIndex}` : undefined}
+          aria-activedescendant={activeDescendantId}
           autoComplete="off"
           placeholder={browsing || tokens.length > 0 ? undefined : placeholder}
           value={editingIndex === null ? draft : ""}
           className="min-w-32 flex-1"
           onChange={(event) => {
-            send({ type: "CHANGE_DRAFT", value: event.target.value })
+            dispatch({ type: "CHANGE_DRAFT", value: event.target.value })
           }}
           onCompositionEnd={handleCompositionEnd}
           onKeyDown={handleKeyDown}
           onClick={() => {
-            send({ type: "CLICK_INPUT" })
+            dispatch({ type: "CLICK_INPUT" })
           }}
           onFocus={() => {
-            send({ type: "FOCUS_INPUT" })
+            dispatch({ type: "FOCUS_INPUT" })
           }}
           onBlur={() => {
-            send({ type: "BLUR" })
+            const committed = editingIndex === null ? commitCurrentDraft() : false
+            dispatch({ type: "BLUR", clearDraft: committed })
           }}
         />
         {tokens.length > 0 || draft !== "" ? (
@@ -1096,403 +517,70 @@ export function SearchBar({
               event.preventDefault()
             }}
             onClick={() => {
-              send({ type: "CLEAR_ALL" })
+              commitTokens([])
+              dispatch({ type: "CLEAR_ALL" })
+              focusInput()
             }}
           >
             <IconClose aria-hidden="true" />
           </InputGroupButton>
         ) : null}
       </InputGroup>
-      <SearchTokenError message={firstInvalid} />
+      {firstInvalid === undefined ? null : (
+        <p
+          role="alert"
+          data-slot="search-bar-error"
+          className="mt-1 text-xs leading-4 text-destructive"
+        >
+          {firstInvalid}
+        </p>
+      )}
       {browsing ? (
-        <div
-          id={panelId}
-          data-slot="search-bar-panel"
-          data-browse=""
-          aria-label={ariaLabel}
-          className="absolute inset-x-0 z-50 grid w-auto overflow-hidden rounded-b-lg border border-border bg-overlay p-0 shadow-popup"
-        >
-          {tokens.length > 0 ? (
-            <div
-              data-slot="search-bar-preview"
-              className="flex flex-wrap gap-0.5 bg-surface px-2.5 py-2"
-            >
-              {tokens.map((token, index) =>
-                token.type === "filter" ? (
-                  <button
-                    key={tokenKeys[index]}
-                    type="button"
-                    data-slot="search-bar-preview-token"
-                    className="inline-flex h-5.5 cursor-pointer items-center gap-0.5 border-0 bg-transparent p-0 text-body leading-4 whitespace-nowrap text-foreground"
-                    onMouseDown={(event) => {
-                      event.preventDefault()
-                      send({
-                        type: "PICK_PREVIEW_TOKEN",
-                        key: token.key,
-                        negated: token.negated,
-                      })
-                    }}
-                  >
-                    <span
-                      data-slot="search-bar-preview-key"
-                      className="inline-flex h-5.5 items-center rounded-l-md bg-background px-1.5 text-body leading-4"
-                    >
-                      {token.negated ? "!" : ""}
-                      {token.key}
-                    </span>
-                    <span
-                      data-slot="search-bar-preview-value"
-                      className="inline-flex h-5.5 items-center rounded-r-md bg-background px-1.5 text-body leading-4 text-accent-foreground"
-                    >
-                      {token.value}
-                    </span>
-                  </button>
-                ) : (
-                  <span
-                    key={index}
-                    data-slot="search-bar-preview-token"
-                    data-type="text"
-                    className="inline-flex h-5.5 cursor-default items-center rounded-md bg-background px-1.5 text-body leading-4 whitespace-nowrap text-foreground"
-                  >
-                    {token.value}
-                  </span>
-                ),
-              )}
-            </div>
-          ) : null}
-          <div
-            role="tablist"
-            data-slot="search-bar-tabs"
-            aria-label={ariaLabel}
-            className="flex flex-wrap gap-0.5 px-1.5 py-1"
-          >
-            {tabs.map((entry) => (
-              <button
-                key={entry.id}
-                type="button"
-                role="tab"
-                aria-selected={entry.id === activeTab}
-                data-active={entry.id === activeTab || undefined}
-                className="h-6 cursor-pointer rounded-sm border-0 bg-transparent px-3 text-caption font-normal leading-4 whitespace-nowrap text-muted-foreground hover:bg-hover hover:text-foreground aria-selected:bg-accent-muted aria-selected:font-medium aria-selected:text-accent-foreground"
-                onMouseDown={(event) => {
-                  event.preventDefault()
-                  if (entry.id !== activeTab) {
-                    send({ type: "SELECT_TAB", tab: entry.id })
-                  } else {
-                    inputRef.current?.focus()
-                  }
-                }}
-              >
-                {entry.label}
-              </button>
-            ))}
-          </div>
-          <div
-            data-slot="search-bar-browser"
-            data-details={activeTab === "recent" ? undefined : true}
-            className="grid min-h-0 overflow-hidden"
-          >
-            <div
-              tabIndex={0}
-              role="listbox"
-              data-slot="search-bar-key-list"
-              aria-label={tabs.find((entry) => entry.id === activeTab)?.label}
-              className="overflow-y-auto pt-1 pb-2"
-              onMouseLeave={() => {
-                send({ type: "LEAVE_LIST" })
-              }}
-            >
-              {browseItems.map((item, index) => {
-                const isActive = index === browseIndex
-                return (
-                  <div
-                    tabIndex={0}
-                    key={
-                      item.kind === "recent" ? `recent:${item.query}` : `key:${item.filterKey.key}`
-                    }
-                    id={`${panelId}-option-browse-${index}`}
-                    role="option"
-                    aria-selected={isActive}
-                    data-slot="search-bar-key-row"
-                    data-active={isActive || undefined}
-                    className="mx-1.5 flex h-9 cursor-pointer items-center justify-between gap-2 rounded-md px-2 text-body leading-4 text-foreground"
-                    onMouseEnter={() => {
-                      send({ type: "HOVER_ITEM", index })
-                    }}
-                    onMouseDown={(event) => {
-                      event.preventDefault()
-                      send({ type: "SELECT_SUGGESTION", suggestion: item })
-                    }}
-                  >
-                    {item.kind === "recent" ? (
-                      <span
-                        data-slot="search-bar-recent-query"
-                        className="flex items-center gap-0.5 overflow-hidden"
-                      >
-                        {parseQuery(item.query).map((token, tokenIndex) =>
-                          token.type === "filter" ? (
-                            <span
-                              key={tokenIndex}
-                              data-slot="search-bar-recent-token"
-                              className="inline-flex h-5.5 flex-none items-center rounded-sm bg-background px-1.5 text-body leading-4 text-foreground"
-                            >
-                              <span>
-                                {token.negated ? "!" : ""}
-                                {token.key}
-                              </span>
-                              <span
-                                data-slot="search-bar-preview-value"
-                                className="inline-flex h-5.5 items-center rounded-r-md bg-background px-1.5 text-body leading-4 text-accent-foreground"
-                              >
-                                {token.value}
-                              </span>
-                            </span>
-                          ) : (
-                            <span
-                              key={tokenIndex}
-                              data-slot="search-bar-recent-token"
-                              className="inline-flex h-5.5 flex-none items-center rounded-sm bg-background px-1.5 text-body leading-4 text-foreground"
-                            >
-                              {token.value}
-                            </span>
-                          ),
-                        )}
-                      </span>
-                    ) : (
-                      <>
-                        <span data-slot="search-bar-key-label" className="min-w-0 truncate">
-                          {item.filterKey.label ?? item.filterKey.key}
-                        </span>
-                        <span
-                          data-slot="search-bar-key-type"
-                          data-type={item.filterKey.type ?? "string"}
-                          className={cn(
-                            "flex-none text-body leading-4",
-                            item.filterKey.type === "date"
-                              ? "text-destructive"
-                              : "text-accent-foreground",
-                          )}
-                        >
-                          {item.filterKey.type ?? "string"}
-                        </span>
-                      </>
-                    )}
-                  </div>
-                )
-              })}
-            </div>
-            {activeTab === "recent" ? null : (
-              <div
-                data-slot="search-bar-details"
-                className="min-h-45 overflow-y-auto border-l border-surface-raised px-3.5 py-2.5"
-              >
-                {detailKey === undefined ? (
-                  <div
-                    data-slot="search-bar-details-empty"
-                    className="flex h-full flex-col items-center justify-center gap-1.5 p-4 text-center text-body leading-normal text-muted-foreground"
-                  >
-                    <p className="max-w-58">{labels.noFilterSelected}</p>
-                    <p className="max-w-58">{labels.filterDetailsHint}</p>
-                  </div>
-                ) : (
-                  <div data-slot="search-bar-detail" className="flex flex-col gap-0.5">
-                    <div
-                      data-slot="search-bar-detail-heading"
-                      className="flex flex-col gap-0.5 font-medium"
-                    >
-                      <span>{detailKey.label ?? detailKey.key}</span>
-                      <span
-                        data-slot="search-bar-key-type"
-                        data-type={detailKey.type}
-                        className={cn(
-                          "flex-none text-body leading-4",
-                          detailKey.type === "date" ? "text-destructive" : "text-accent-foreground",
-                        )}
-                      >
-                        {detailKey.type ?? "string"}
-                      </span>
-                    </div>
-                    {detailKey.description !== undefined && detailKey.description !== "" ? (
-                      <>
-                        <span
-                          data-slot="search-bar-detail-label"
-                          className="mt-2 leading-4 text-muted-foreground"
-                        >
-                          {labels.description}
-                        </span>
-                        <p
-                          data-slot="search-bar-detail-text"
-                          className="text-body leading-normal text-foreground"
-                        >
-                          {detailKey.description}
-                        </p>
-                      </>
-                    ) : null}
-                  </div>
-                )}
-              </div>
-            )}
-          </div>
-          {onAskAI === undefined && onFeedback === undefined ? null : (
-            <div
-              data-slot="search-bar-footer"
-              className="flex items-center justify-between gap-2 border-t border-border-secondary px-2.5 py-2"
-            >
-              {onAskAI === undefined ? null : (
-                <Button
-                  variant="outline"
-                  size="xs"
-                  data-slot="search-bar-ask-ai"
-                  onMouseDown={(event) => {
-                    event.preventDefault()
-                  }}
-                  onClick={onAskAI}
-                >
-                  <IconSeer aria-hidden="true" className="size-3 shrink-0" />
-                  {labels.askAI}
-                </Button>
-              )}
-              {onFeedback === undefined ? null : (
-                <Button
-                  variant="outline"
-                  size="xs"
-                  onMouseDown={(event) => {
-                    event.preventDefault()
-                  }}
-                  onClick={onFeedback}
-                >
-                  <IconMegaphone aria-hidden="true" className="size-3 shrink-0" />
-                  {labels.feedback}
-                </Button>
-              )}
-            </div>
-          )}
-        </div>
+        <SearchBrowsePanel
+          panelId={panelId}
+          ariaLabel={ariaLabel}
+          tokens={tokens}
+          tokenKeys={tokenKeys}
+          tabs={tabs}
+          activeTab={activeTab}
+          browseItems={browseItems}
+          browseIndex={browseIndex}
+          detailKey={detailKey}
+          parseQuery={parseQuery}
+          labels={labels}
+          footer={footer}
+          onPickPreviewToken={(key, negated) => {
+            dispatch({ type: "PICK_PREVIEW_TOKEN", key, negated })
+            focusInput()
+          }}
+          onSelectTab={(nextTab) => {
+            dispatch({ type: "SELECT_TAB", tab: nextTab })
+            focusInput()
+          }}
+          onFocusInput={focusInput}
+          onHoverItem={(index) => {
+            dispatch({ type: "HOVER_ITEM", index })
+          }}
+          onLeaveList={() => {
+            dispatch({ type: "LEAVE_LIST" })
+          }}
+          onSelectSuggestion={handleSelectSuggestion}
+        />
       ) : open ? (
-        <div
-          id={panelId}
-          role="listbox"
-          data-slot="search-bar-panel"
-          aria-label={ariaLabel}
-          className="absolute left-0 z-50 w-max min-w-50 overflow-y-auto rounded-lg border border-border bg-overlay p-1 shadow-popup"
-        >
-          {groups.map((group, groupIndex) => (
-            <div key={group.label ?? groupIndex} role="group" aria-label={group.label}>
-              {group.label !== undefined && group.label !== "" && draft === "" ? (
-                <div
-                  data-slot="search-bar-section"
-                  className="px-1 pt-1 pb-0.5 text-micro font-medium text-muted-foreground"
-                >
-                  {group.label}
-                </div>
-              ) : null}
-              {group.items.map((suggestion, localIndex) => {
-                const itemIndex = (groupOffsets[groupIndex] ?? 0) + localIndex
-                const isActive = itemIndex === clampedIndex
-                return (
-                  <div
-                    tabIndex={0}
-                    key={itemIndex}
-                    id={`${panelId}-option-${itemIndex}`}
-                    role="option"
-                    aria-selected={isActive}
-                    data-slot="search-bar-option"
-                    data-active={isActive || undefined}
-                    className="relative flex cursor-pointer flex-col gap-px rounded-md p-1.5"
-                    onMouseEnter={() => {
-                      send({ type: "HOVER_ITEM", index: itemIndex })
-                    }}
-                    onMouseDown={(event) => {
-                      event.preventDefault()
-                      send({ type: "SELECT_SUGGESTION", suggestion })
-                    }}
-                  >
-                    {suggestion.kind === "recent" ? (
-                      <span
-                        data-slot="search-bar-option-label"
-                        className="flex min-w-0 items-center gap-2"
-                      >
-                        <IconClock aria-hidden="true" className="size-3.5 shrink-0" />
-                        <span className="truncate">{suggestion.query}</span>
-                      </span>
-                    ) : suggestion.kind === "key" ? (
-                      <>
-                        <span data-slot="search-bar-option-label">
-                          {suggestion.filterKey.label ?? suggestion.filterKey.key}
-                        </span>
-                        <span
-                          data-slot="search-bar-key-type"
-                          data-type={suggestion.filterKey.type ?? "string"}
-                          className={cn(
-                            "flex-none text-body leading-4",
-                            suggestion.filterKey.type === "date"
-                              ? "text-destructive"
-                              : "text-accent-foreground",
-                          )}
-                        >
-                          {suggestion.filterKey.type ?? "string"}
-                        </span>
-                      </>
-                    ) : (
-                      <>
-                        <span data-slot="search-bar-option-label">
-                          <span data-slot="search-bar-option-key" className="text-muted-foreground">
-                            {suggestion.filterKey.key}:
-                          </span>
-                          {suggestion.label}
-                        </span>
-                        {suggestion.description !== undefined && suggestion.description !== "" ? (
-                          <span
-                            data-slot="search-bar-option-description"
-                            className="text-caption leading-normal text-muted-foreground"
-                          >
-                            {suggestion.description}
-                          </span>
-                        ) : null}
-                        {suggestion.count !== undefined ? (
-                          <span
-                            data-slot="search-bar-option-count"
-                            className="absolute top-1.5 right-1.5 text-micro text-muted-foreground tabular-nums"
-                          >
-                            {suggestion.count}
-                          </span>
-                        ) : null}
-                      </>
-                    )}
-                  </div>
-                )
-              })}
-            </div>
-          ))}
-          {asyncLoading && flat.length === 0 ? (
-            <div
-              data-slot="search-bar-loading"
-              className="flex items-center gap-1.5 p-1.5 text-caption text-muted-foreground"
-            >
-              <Spinner />
-              {labels.loading}
-            </div>
-          ) : null}
-          {onAskAI === undefined ? null : (
-            <div
-              data-slot="search-bar-footer"
-              className="flex items-center justify-between gap-2 border-t border-border-secondary px-2.5 py-2"
-            >
-              <Button
-                variant="outline"
-                size="xs"
-                data-slot="search-bar-ask-ai"
-                onMouseDown={(event) => {
-                  event.preventDefault()
-                }}
-                onClick={onAskAI}
-              >
-                <IconSeer aria-hidden="true" className="size-3 shrink-0" />
-                {labels.askAI}
-              </Button>
-            </div>
-          )}
-        </div>
+        <SearchSuggestPanel
+          panelId={panelId}
+          ariaLabel={ariaLabel}
+          groups={groups}
+          draft={draft}
+          clampedIndex={clampedIndex}
+          asyncLoading={asyncLoading}
+          loadingLabel={labels.loading}
+          footer={footer}
+          onHoverItem={(index) => {
+            dispatch({ type: "HOVER_ITEM", index })
+          }}
+          onSelectSuggestion={handleSelectSuggestion}
+        />
       ) : null}
     </div>
   )

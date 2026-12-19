@@ -1,13 +1,15 @@
 import { IconChevron } from "@sentry/icons/chevron"
+import type { Issue } from "@watchpost/contract"
 import { Option } from "effect"
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import type { Issue } from "#/shared/api/client.ts"
 import { dateFormat } from "#/shared/lib/intl.ts"
+import { compact } from "#/shared/lib/object.ts"
 import {
   Alert,
   AlertDescription,
+  AppForm,
   Button,
   ButtonGroup,
   Dialog,
@@ -26,13 +28,8 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
-  Input,
-  Label,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
+  useAppForm,
+  type SelectFieldOption,
 } from "@/index.ts"
 
 import type { IssueArchiveOptions } from "./queries.ts"
@@ -52,37 +49,10 @@ function useDurationLabel() {
   }
 }
 
-function ArchiveDialogError({
-  invalid,
-  message,
-}: {
-  readonly invalid: boolean
-  readonly message: string
-}) {
-  if (!invalid) return null
-  return (
-    <Alert variant="destructive">
-      <AlertDescription>{message}</AlertDescription>
-    </Alert>
-  )
-}
-
-function ArchiveDialogFooter({
-  onClose,
-  onSubmit,
-}: {
-  readonly onClose: () => void
-  readonly onSubmit: () => void
-}) {
-  const { t } = useTranslation("issues")
-  return (
-    <DialogFooter>
-      <Button variant="outline" onClick={onClose}>
-        {t("feed.archive.cancel")}
-      </Button>
-      <Button onClick={onSubmit}>{t("feed.archive.submit")}</Button>
-    </DialogFooter>
-  )
+const parseFutureMinutes = (date: string, time: string) => {
+  const target = Date.parse(`${date}T${time}:00Z`)
+  const minutes = Math.ceil((target - Date.now()) / 60_000)
+  return Number.isFinite(target) && minutes > 0 ? minutes : undefined
 }
 
 function IgnoreDurationDialog({
@@ -100,19 +70,23 @@ function IgnoreDurationDialog({
       time: `${String(date.getUTCHours()).padStart(2, "0")}:00`,
     }
   })
-  const [date, setDate] = useState(defaults.date)
-  const [time, setTime] = useState(defaults.time)
-  const [invalid, setInvalid] = useState(false)
-  const submit = () => {
-    const target = Date.parse(`${date}T${time}:00Z`)
-    const minutes = Math.ceil((target - Date.now()) / 60_000)
-    if (!Number.isFinite(target) || minutes <= 0) {
-      setInvalid(true)
-      return
-    }
-    onSelected({ ignoreDuration: minutes })
-    onClose()
-  }
+
+  const form = useAppForm({
+    defaultValues: defaults,
+    validators: {
+      onDynamic: ({ value }) =>
+        parseFutureMinutes(value.date, value.time) === undefined
+          ? t("feed.archive.invalidFuture")
+          : undefined,
+    },
+    onSubmit: ({ value }) => {
+      const minutes = parseFutureMinutes(value.date, value.time)
+      if (minutes === undefined) return
+      onSelected({ ignoreDuration: minutes })
+      onClose()
+    },
+  })
+
   return (
     <Dialog
       open
@@ -125,32 +99,30 @@ function IgnoreDurationDialog({
           <DialogTitle>{t("feed.archive.durationTitle")}</DialogTitle>
           <DialogDescription>{t("feed.archive.durationDescription")}</DialogDescription>
         </DialogHeader>
-        <div className="flex flex-col gap-4">
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="archive-until-date">{t("feed.archive.date")}</Label>
-            <Input
-              id="archive-until-date"
-              type="date"
-              value={date}
-              onChange={(event) => {
-                setDate(event.target.value)
-              }}
-            />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="archive-until-time">{t("feed.archive.timeUtc")}</Label>
-            <Input
-              id="archive-until-time"
-              type="time"
-              value={time}
-              onChange={(event) => {
-                setTime(event.target.value)
-              }}
-            />
-          </div>
-          <ArchiveDialogError invalid={invalid} message={t("feed.archive.invalidFuture")} />
-        </div>
-        <ArchiveDialogFooter onClose={onClose} onSubmit={submit} />
+        <AppForm form={form} className="flex flex-col gap-4">
+          <form.AppField name="date">
+            {(field) => <field.TextField label={t("feed.archive.date")} type="date" />}
+          </form.AppField>
+          <form.AppField name="time">
+            {(field) => <field.TextField label={t("feed.archive.timeUtc")} type="time" />}
+          </form.AppField>
+          <form.Subscribe selector={(state) => state.errors}>
+            {(errors) => {
+              const message = errors.find((error): error is string => typeof error === "string")
+              return message === undefined ? null : (
+                <Alert variant="destructive">
+                  <AlertDescription>{message}</AlertDescription>
+                </Alert>
+              )
+            }}
+          </form.Subscribe>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              {t("feed.archive.cancel")}
+            </Button>
+            <form.SubmitButton>{t("feed.archive.submit")}</form.SubmitButton>
+          </DialogFooter>
+        </AppForm>
       </DialogContent>
     </Dialog>
   )
@@ -166,31 +138,39 @@ function IgnoreCountDialog({
   readonly onSelected: (options: IssueArchiveOptions) => void
 }) {
   const { t } = useTranslation("issues")
-  const [count, setCount] = useState("100")
-  const [windowValue, setWindowValue] = useState("none")
-  const [invalid, setInvalid] = useState(false)
-  const windowOptionLabel = (minutes: number) => {
-    if (minutes === 60) return t("feed.archive.perHour")
-    if (minutes === 1440) return t("feed.archive.perDay")
-    return t("feed.archive.perWeek")
-  }
-  const submit = () => {
-    const parsed = Number(count)
-    if (!Number.isInteger(parsed) || parsed <= 0) {
-      setInvalid(true)
-      return
+  const windowOptions = useMemo<readonly SelectFieldOption[]>(() => {
+    const windowOptionLabel = (minutes: number) => {
+      if (minutes === 60) return t("feed.archive.perHour")
+      if (minutes === 1440) return t("feed.archive.perDay")
+      return t("feed.archive.perWeek")
     }
-    const window = windowValue === "none" ? undefined : Number(windowValue)
-    onSelected(
-      kind === "count"
-        ? { ignoreCount: parsed, ...(window === undefined ? {} : { ignoreWindow: window }) }
-        : {
-            ignoreUserCount: parsed,
-            ...(window === undefined ? {} : { ignoreUserWindow: window }),
-          },
-    )
-    onClose()
-  }
+    return [
+      { value: "none", label: t("feed.archive.noWindow") },
+      ...IGNORE_WINDOWS.map((minutes) => ({
+        value: String(minutes),
+        label: windowOptionLabel(minutes),
+      })),
+    ]
+  }, [t])
+
+  const form = useAppForm({
+    defaultValues: {
+      count: "100",
+      windowValue: "none",
+    },
+    onSubmit: ({ value }) => {
+      const parsed = Number(value.count)
+      if (!Number.isInteger(parsed) || parsed <= 0) return
+      const window = value.windowValue === "none" ? undefined : Number(value.windowValue)
+      onSelected(
+        kind === "count"
+          ? compact({ ignoreCount: parsed, ignoreWindow: window })
+          : compact({ ignoreUserCount: parsed, ignoreUserWindow: window }),
+      )
+      onClose()
+    },
+  })
+
   return (
     <Dialog
       open
@@ -204,46 +184,44 @@ function IgnoreCountDialog({
             {kind === "count" ? t("feed.archive.countTitle") : t("feed.archive.userCountTitle")}
           </DialogTitle>
         </DialogHeader>
-        <div className="flex flex-col gap-4">
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="archive-count">
-              {kind === "count" ? t("feed.archive.countLabel") : t("feed.archive.userCountLabel")}
-            </Label>
-            <Input
-              id="archive-count"
-              type="number"
-              min={1}
-              value={count}
-              onChange={(event) => {
-                setCount(event.target.value)
-              }}
-            />
-          </div>
-          <div className="flex flex-col gap-1.5">
-            <Label htmlFor="archive-window">{t("feed.archive.windowLabel")}</Label>
-            <Select
-              value={windowValue}
-              onValueChange={(next) => {
-                if (typeof next === "string") setWindowValue(next)
-              }}
-            >
-              <SelectTrigger id="archive-window" className="w-full">
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="none">{t("feed.archive.noWindow")}</SelectItem>
-                {IGNORE_WINDOWS.map((minutes) => (
-                  <SelectItem key={minutes} value={String(minutes)}>
-                    {windowOptionLabel(minutes)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <p className="text-xs text-muted-foreground">{t("feed.archive.windowHelp")}</p>
-          </div>
-          <ArchiveDialogError invalid={invalid} message={t("feed.archive.invalidCount")} />
-        </div>
-        <ArchiveDialogFooter onClose={onClose} onSubmit={submit} />
+        <AppForm form={form} className="flex flex-col gap-4">
+          <form.AppField
+            name="count"
+            validators={{
+              onDynamic: ({ value }) => {
+                const parsed = Number(value)
+                return Number.isInteger(parsed) && parsed > 0
+                  ? undefined
+                  : t("feed.archive.invalidCount")
+              },
+            }}
+          >
+            {(field) => (
+              <field.TextField
+                label={
+                  kind === "count" ? t("feed.archive.countLabel") : t("feed.archive.userCountLabel")
+                }
+                type="number"
+                min={1}
+              />
+            )}
+          </form.AppField>
+          <form.AppField name="windowValue">
+            {(field) => (
+              <field.SelectField
+                label={t("feed.archive.windowLabel")}
+                description={t("feed.archive.windowHelp")}
+                options={windowOptions}
+              />
+            )}
+          </form.AppField>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={onClose}>
+              {t("feed.archive.cancel")}
+            </Button>
+            <form.SubmitButton>{t("feed.archive.submit")}</form.SubmitButton>
+          </DialogFooter>
+        </AppForm>
       </DialogContent>
     </Dialog>
   )
@@ -305,11 +283,8 @@ function CountSubmenu({
   const apply = (count: number, window?: number) => {
     onArchive(
       kind === "count"
-        ? { ignoreCount: count, ...(window === undefined ? {} : { ignoreWindow: window }) }
-        : {
-            ignoreUserCount: count,
-            ...(window === undefined ? {} : { ignoreUserWindow: window }),
-          },
+        ? compact({ ignoreCount: count, ignoreWindow: window })
+        : compact({ ignoreUserCount: count, ignoreUserWindow: window }),
     )
   }
   return (

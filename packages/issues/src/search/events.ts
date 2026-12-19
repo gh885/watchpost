@@ -163,7 +163,7 @@ const invalid = (
 ): IssueSearchTokenInvalid => ({
   type,
   reason,
-  ...(expected === undefined ? {} : { expected }),
+  expected,
 })
 
 const eventSearchConfig: SearchConfig = {

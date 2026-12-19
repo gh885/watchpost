@@ -1,10 +1,11 @@
+import type { SavedIssueView } from "@watchpost/contract"
 import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
-import type { SavedIssueView } from "#/shared/api/client.ts"
 import {
   Alert,
   AlertDescription,
+  AppForm,
   Button,
   Dialog,
   DialogContent,
@@ -12,7 +13,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  submitFormWithFocus,
   useAppForm,
 } from "@/index.ts"
 
@@ -22,20 +22,17 @@ import type { IssuesSearch } from "./search.ts"
 export function SaveIssueViewDialog({
   search,
   projectId,
-  userId,
   existing,
   onClose,
 }: {
   readonly search: IssuesSearch
   readonly projectId: string
-  readonly userId: string | undefined
   readonly existing?: SavedIssueView
   readonly onClose: () => void
 }) {
   const { t } = useTranslation("issues")
-  const userOption = Option.fromUndefinedOr(userId)
-  const create = useCreateSavedView(userOption, projectId)
-  const update = useUpdateSavedView(userOption, projectId)
+  const create = useCreateSavedView(projectId)
+  const update = useUpdateSavedView(projectId)
   const form = useAppForm({
     defaultValues: { name: existing?.name ?? "" },
     onSubmit: async ({ value }) => {
@@ -76,17 +73,11 @@ export function SaveIssueViewDialog({
           <DialogTitle>{existing ? t("views.edit") : t("feed.saveAs")}</DialogTitle>
           <DialogDescription>{t("views.privateDescription")}</DialogDescription>
         </DialogHeader>
-        <form
-          noValidate
-          className="flex flex-col gap-4"
-          onSubmit={(e) => {
-            submitFormWithFocus(e, () => form.handleSubmit())
-          }}
-        >
+        <AppForm form={form} className="flex flex-col gap-4">
           <form.AppField
             name="name"
             validators={{
-              onChange: ({ value }) =>
+              onDynamic: ({ value }) =>
                 value.trim().length > 0 && value.trim().length <= 120
                   ? undefined
                   : t("views.nameInvalid"),
@@ -100,14 +91,12 @@ export function SaveIssueViewDialog({
             </Alert>
           )}
           <DialogFooter>
-            <Button variant="outline" onClick={onClose}>
+            <Button type="button" variant="outline" onClick={onClose}>
               {t("views.cancel")}
             </Button>
-            <form.AppForm>
-              <form.SubmitButton>{t("views.save")}</form.SubmitButton>
-            </form.AppForm>
+            <form.SubmitButton>{t("views.save")}</form.SubmitButton>
           </DialogFooter>
-        </form>
+        </AppForm>
       </DialogContent>
     </Dialog>
   )

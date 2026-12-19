@@ -18,10 +18,7 @@ type ThemeState = {
 const ThemeContext = createContext<ThemeState | null>(null)
 const STORAGE_KEY = "watchpost.theme"
 const DEFAULT_PREFERENCE: ThemePreference = "system"
-const DEFAULT_RESOLVED: ResolvedTheme = "dark"
 const DARK_QUERY = "(prefers-color-scheme: dark)"
-const THEME_SCRIPT =
-  'try{var s=localStorage.getItem("watchpost.theme"),p=s==="light"||s==="dark"?s:"system",m=document.querySelector(\'meta[name="color-scheme"]\');if(m)m.setAttribute("content",p==="system"?"dark light":p);document.documentElement.dataset.colorScheme=p==="system"?(window.matchMedia("(prefers-color-scheme: light)").matches?"light":"dark"):p}catch{document.documentElement.dataset.colorScheme="dark"}'
 const themeListeners = new Set<() => void>()
 
 const storedPreference = (): ThemePreference => {
@@ -33,10 +30,8 @@ const storedPreference = (): ThemePreference => {
   }
 }
 
-const systemTheme = (): ResolvedTheme => {
-  if (typeof window === "undefined") return DEFAULT_RESOLVED
-  return window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"
-}
+const systemTheme = (): ResolvedTheme =>
+  window.matchMedia("(prefers-color-scheme: light)").matches ? "light" : "dark"
 
 const resolveTheme = (preference: ThemePreference): ResolvedTheme =>
   preference === "system" ? systemTheme() : preference
@@ -55,8 +50,6 @@ const readSnapshot = (): `${ThemePreference}:${ResolvedTheme}` => {
   const preference = storedPreference()
   return `${preference}:${resolveTheme(preference)}`
 }
-
-const SERVER_SNAPSHOT: `${ThemePreference}:${ResolvedTheme}` = `${DEFAULT_PREFERENCE}:${DEFAULT_RESOLVED}`
 
 function subscribeTheme(onChange: () => void) {
   const onStorage = (event: StorageEvent) => {
@@ -89,15 +82,6 @@ function commitTheme(preference: ThemePreference) {
   for (const listener of themeListeners) listener()
 }
 
-export function ThemeScript() {
-  return (
-    <>
-      <meta name="color-scheme" content="dark light" />
-      <script>{THEME_SCRIPT}</script>
-    </>
-  )
-}
-
 function parseSnapshot(snapshot: string): {
   readonly preference: ThemePreference
   readonly theme: ResolvedTheme
@@ -110,7 +94,7 @@ function parseSnapshot(snapshot: string): {
 }
 
 export function ThemeProvider({ children }: { children: ReactNode }) {
-  const snapshot = useSyncExternalStore(subscribeTheme, readSnapshot, () => SERVER_SNAPSHOT)
+  const snapshot = useSyncExternalStore(subscribeTheme, readSnapshot)
   const { preference, theme } = parseSnapshot(snapshot)
   useEffect(() => {
     applyThemeToDom(preference)

@@ -9,286 +9,374 @@
 // Additionally, you should also exclude this file from your linter and/or formatter to prevent it from being checked or modified.
 
 import { Route as rootRouteImport } from './routes/__root'
-import { Route as IndexRouteImport } from './routes/index'
-import { Route as DashboardsRouteImport } from './routes/dashboards'
-import { Route as LoginRouteImport } from './routes/login'
-import { Route as MonitorsRouteImport } from './routes/monitors'
-import { Route as ResetPasswordRouteImport } from './routes/reset-password'
-import { Route as EventsIndexRouteImport } from './routes/events/index'
-import { Route as EventsEventIdRouteImport } from './routes/events/$eventId'
-import { Route as IssuesIndexRouteImport } from './routes/issues/index'
-import { Route as IssuesIssueIdRouteImport } from './routes/issues/$issueId'
-import { Route as SettingsIndexRouteImport } from './routes/settings/index'
-import { Route as TracesTraceIdRouteImport } from './routes/traces/$traceId'
-import { Route as EventsReleasesIndexRouteImport } from './routes/events/releases/index'
-import { Route as EventsReleasesVersionRouteImport } from './routes/events/releases/$version'
-import { Route as SettingsAccountSectionRouteImport } from './routes/settings/account/$section'
-import { Route as SettingsOrganizationSectionRouteImport } from './routes/settings/organization/$section'
-import { Route as SettingsOrganizationStatsRouteImport } from './routes/settings/organization/stats'
-import { Route as SettingsAccountApiAuthTokensRouteImport } from './routes/settings/account/api/auth-tokens'
-import { Route as SettingsOrganizationProjectsIndexRouteImport } from './routes/settings/organization/projects/index'
-import { Route as SettingsOrganizationProjectsNewRouteImport } from './routes/settings/organization/projects/new'
-import { Route as SettingsProjectsProjectIdIndexRouteImport } from './routes/settings/projects/$projectId/index'
-import { Route as SettingsProjectsProjectIdSectionRouteImport } from './routes/settings/projects/$projectId/$section'
-import { Route as SettingsProjectsProjectIdAlertsRouteImport } from './routes/settings/projects/$projectId/alerts'
-import { Route as SettingsProjectsProjectIdKeysRouteImport } from './routes/settings/projects/$projectId/keys'
-import { Route as SettingsProjectsProjectIdTeamsRouteImport } from './routes/settings/projects/$projectId/teams'
-import { Route as SettingsProjectsProjectIdSourceMapsIndexRouteImport } from './routes/settings/projects/$projectId/source-maps.index'
-import { Route as SettingsProjectsProjectIdSourceMapsBundleIdRouteImport } from './routes/settings/projects/$projectId/source-maps.$bundleId'
+import { Route as AppRouteImport } from './routes/_app'
+import { Route as AuthRouteImport } from './routes/_auth'
+import { Route as AppIndexRouteImport } from './routes/_app/index'
+import { Route as AppProjectRouteImport } from './routes/_app/_project'
+import { Route as AppDashboardsRouteImport } from './routes/_app/dashboards'
+import { Route as AppMonitorsRouteImport } from './routes/_app/monitors'
+import { Route as AppSettingsRouteImport } from './routes/_app/settings'
+import { Route as AuthLoginRouteImport } from './routes/_auth/login'
+import { Route as AuthResetPasswordRouteImport } from './routes/_auth/reset-password'
+import { Route as AppProjectEventsRouteImport } from './routes/_app/_project/events'
+import { Route as AppProjectIssuesRouteImport } from './routes/_app/_project/issues'
+import { Route as AppSettingsIndexRouteImport } from './routes/_app/settings/index'
+import { Route as AppSettingsAccountRouteImport } from './routes/_app/settings/account'
+import { Route as AppSettingsOrganizationRouteImport } from './routes/_app/settings/organization'
+import { Route as AppProjectEventsIndexRouteImport } from './routes/_app/_project/events/index'
+import { Route as AppProjectEventsEventIdRouteImport } from './routes/_app/_project/events/$eventId'
+import { Route as AppProjectIssuesIndexRouteImport } from './routes/_app/_project/issues/index'
+import { Route as AppProjectIssuesIssueIdRouteImport } from './routes/_app/_project/issues/$issueId'
+import { Route as AppProjectTracesTraceIdRouteImport } from './routes/_app/_project/traces/$traceId'
+import { Route as AppSettingsAccountSectionRouteImport } from './routes/_app/settings/account/$section'
+import { Route as AppSettingsOrganizationSectionRouteImport } from './routes/_app/settings/organization/$section'
+import { Route as AppSettingsOrganizationProjectsRouteImport } from './routes/_app/settings/organization/projects'
+import { Route as AppSettingsOrganizationStatsRouteImport } from './routes/_app/settings/organization/stats'
+import { Route as AppSettingsProjectsProjectIdRouteImport } from './routes/_app/settings/projects/$projectId'
+import { Route as AppProjectEventsReleasesIndexRouteImport } from './routes/_app/_project/events/releases/index'
+import { Route as AppProjectEventsReleasesVersionRouteImport } from './routes/_app/_project/events/releases/$version'
+import { Route as AppSettingsAccountApiAuthTokensRouteImport } from './routes/_app/settings/account/api/auth-tokens'
+import { Route as AppSettingsOrganizationProjectsIndexRouteImport } from './routes/_app/settings/organization/projects/index'
+import { Route as AppSettingsOrganizationProjectsNewRouteImport } from './routes/_app/settings/organization/projects/new'
+import { Route as AppSettingsProjectsProjectIdIndexRouteImport } from './routes/_app/settings/projects/$projectId/index'
+import { Route as AppSettingsProjectsProjectIdSectionRouteImport } from './routes/_app/settings/projects/$projectId/$section'
+import { Route as AppSettingsProjectsProjectIdAlertsRouteImport } from './routes/_app/settings/projects/$projectId/alerts'
+import { Route as AppSettingsProjectsProjectIdKeysRouteImport } from './routes/_app/settings/projects/$projectId/keys'
+import { Route as AppSettingsProjectsProjectIdTeamsRouteImport } from './routes/_app/settings/projects/$projectId/teams'
+import { Route as AppSettingsProjectsProjectIdSourceMapsIndexRouteImport } from './routes/_app/settings/projects/$projectId/source-maps.index'
+import { Route as AppSettingsProjectsProjectIdSourceMapsBundleIdRouteImport } from './routes/_app/settings/projects/$projectId/source-maps.$bundleId'
 
-const IndexRoute = IndexRouteImport.update({
+const AppRoute = AppRouteImport.update({
+  id: '/_app',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthRoute = AuthRouteImport.update({
+  id: '/_auth',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AppIndexRoute = AppIndexRouteImport.update({
   id: '/',
   path: '/',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AppRoute,
 } as any)
-const DashboardsRoute = DashboardsRouteImport.update({
+const AppProjectRoute = AppProjectRouteImport.update({
+  id: '/_project',
+  getParentRoute: () => AppRoute,
+} as any)
+const AppDashboardsRoute = AppDashboardsRouteImport.update({
   id: '/dashboards',
   path: '/dashboards',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AppRoute,
 } as any)
-const LoginRoute = LoginRouteImport.update({
-  id: '/login',
-  path: '/login',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const MonitorsRoute = MonitorsRouteImport.update({
+const AppMonitorsRoute = AppMonitorsRouteImport.update({
   id: '/monitors',
   path: '/monitors',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AppRoute,
 } as any)
-const ResetPasswordRoute = ResetPasswordRouteImport.update({
+const AppSettingsRoute = AppSettingsRouteImport.update({
+  id: '/settings',
+  path: '/settings',
+  getParentRoute: () => AppRoute,
+} as any)
+const AuthLoginRoute = AuthLoginRouteImport.update({
+  id: '/login',
+  path: '/login',
+  getParentRoute: () => AuthRoute,
+} as any)
+const AuthResetPasswordRoute = AuthResetPasswordRouteImport.update({
   id: '/reset-password',
   path: '/reset-password',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AuthRoute,
 } as any)
-const EventsIndexRoute = EventsIndexRouteImport.update({
-  id: '/events/',
-  path: '/events/',
-  getParentRoute: () => rootRouteImport,
+const AppProjectEventsRoute = AppProjectEventsRouteImport.update({
+  id: '/events',
+  path: '/events',
+  getParentRoute: () => AppProjectRoute,
 } as any)
-const EventsEventIdRoute = EventsEventIdRouteImport.update({
-  id: '/events/$eventId',
-  path: '/events/$eventId',
-  getParentRoute: () => rootRouteImport,
+const AppProjectIssuesRoute = AppProjectIssuesRouteImport.update({
+  id: '/issues',
+  path: '/issues',
+  getParentRoute: () => AppProjectRoute,
 } as any)
-const IssuesIndexRoute = IssuesIndexRouteImport.update({
-  id: '/issues/',
-  path: '/issues/',
-  getParentRoute: () => rootRouteImport,
+const AppSettingsIndexRoute = AppSettingsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppSettingsRoute,
 } as any)
-const IssuesIssueIdRoute = IssuesIssueIdRouteImport.update({
-  id: '/issues/$issueId',
-  path: '/issues/$issueId',
-  getParentRoute: () => rootRouteImport,
+const AppSettingsAccountRoute = AppSettingsAccountRouteImport.update({
+  id: '/account',
+  path: '/account',
+  getParentRoute: () => AppSettingsRoute,
 } as any)
-const SettingsIndexRoute = SettingsIndexRouteImport.update({
-  id: '/settings/',
-  path: '/settings/',
-  getParentRoute: () => rootRouteImport,
+const AppSettingsOrganizationRoute = AppSettingsOrganizationRouteImport.update({
+  id: '/organization',
+  path: '/organization',
+  getParentRoute: () => AppSettingsRoute,
 } as any)
-const TracesTraceIdRoute = TracesTraceIdRouteImport.update({
+const AppProjectEventsIndexRoute = AppProjectEventsIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppProjectEventsRoute,
+} as any)
+const AppProjectEventsEventIdRoute = AppProjectEventsEventIdRouteImport.update({
+  id: '/$eventId',
+  path: '/$eventId',
+  getParentRoute: () => AppProjectEventsRoute,
+} as any)
+const AppProjectIssuesIndexRoute = AppProjectIssuesIndexRouteImport.update({
+  id: '/',
+  path: '/',
+  getParentRoute: () => AppProjectIssuesRoute,
+} as any)
+const AppProjectIssuesIssueIdRoute = AppProjectIssuesIssueIdRouteImport.update({
+  id: '/$issueId',
+  path: '/$issueId',
+  getParentRoute: () => AppProjectIssuesRoute,
+} as any)
+const AppProjectTracesTraceIdRoute = AppProjectTracesTraceIdRouteImport.update({
   id: '/traces/$traceId',
   path: '/traces/$traceId',
-  getParentRoute: () => rootRouteImport,
+  getParentRoute: () => AppProjectRoute,
 } as any)
-const EventsReleasesIndexRoute = EventsReleasesIndexRouteImport.update({
-  id: '/events/releases/',
-  path: '/events/releases/',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const EventsReleasesVersionRoute = EventsReleasesVersionRouteImport.update({
-  id: '/events/releases/$version',
-  path: '/events/releases/$version',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SettingsAccountSectionRoute = SettingsAccountSectionRouteImport.update({
-  id: '/settings/account/$section',
-  path: '/settings/account/$section',
-  getParentRoute: () => rootRouteImport,
-} as any)
-const SettingsOrganizationSectionRoute =
-  SettingsOrganizationSectionRouteImport.update({
-    id: '/settings/organization/$section',
-    path: '/settings/organization/$section',
-    getParentRoute: () => rootRouteImport,
+const AppSettingsAccountSectionRoute =
+  AppSettingsAccountSectionRouteImport.update({
+    id: '/$section',
+    path: '/$section',
+    getParentRoute: () => AppSettingsAccountRoute,
   } as any)
-const SettingsOrganizationStatsRoute =
-  SettingsOrganizationStatsRouteImport.update({
-    id: '/settings/organization/stats',
-    path: '/settings/organization/stats',
-    getParentRoute: () => rootRouteImport,
+const AppSettingsOrganizationSectionRoute =
+  AppSettingsOrganizationSectionRouteImport.update({
+    id: '/$section',
+    path: '/$section',
+    getParentRoute: () => AppSettingsOrganizationRoute,
   } as any)
-const SettingsAccountApiAuthTokensRoute =
-  SettingsAccountApiAuthTokensRouteImport.update({
-    id: '/settings/account/api/auth-tokens',
-    path: '/settings/account/api/auth-tokens',
-    getParentRoute: () => rootRouteImport,
+const AppSettingsOrganizationProjectsRoute =
+  AppSettingsOrganizationProjectsRouteImport.update({
+    id: '/projects',
+    path: '/projects',
+    getParentRoute: () => AppSettingsOrganizationRoute,
   } as any)
-const SettingsOrganizationProjectsIndexRoute =
-  SettingsOrganizationProjectsIndexRouteImport.update({
-    id: '/settings/organization/projects/',
-    path: '/settings/organization/projects/',
-    getParentRoute: () => rootRouteImport,
+const AppSettingsOrganizationStatsRoute =
+  AppSettingsOrganizationStatsRouteImport.update({
+    id: '/stats',
+    path: '/stats',
+    getParentRoute: () => AppSettingsOrganizationRoute,
   } as any)
-const SettingsOrganizationProjectsNewRoute =
-  SettingsOrganizationProjectsNewRouteImport.update({
-    id: '/settings/organization/projects/new',
-    path: '/settings/organization/projects/new',
-    getParentRoute: () => rootRouteImport,
+const AppSettingsProjectsProjectIdRoute =
+  AppSettingsProjectsProjectIdRouteImport.update({
+    id: '/projects/$projectId',
+    path: '/projects/$projectId',
+    getParentRoute: () => AppSettingsRoute,
   } as any)
-const SettingsProjectsProjectIdIndexRoute =
-  SettingsProjectsProjectIdIndexRouteImport.update({
-    id: '/settings/projects/$projectId/',
-    path: '/settings/projects/$projectId/',
-    getParentRoute: () => rootRouteImport,
+const AppProjectEventsReleasesIndexRoute =
+  AppProjectEventsReleasesIndexRouteImport.update({
+    id: '/releases/',
+    path: '/releases/',
+    getParentRoute: () => AppProjectEventsRoute,
   } as any)
-const SettingsProjectsProjectIdSectionRoute =
-  SettingsProjectsProjectIdSectionRouteImport.update({
-    id: '/settings/projects/$projectId/$section',
-    path: '/settings/projects/$projectId/$section',
-    getParentRoute: () => rootRouteImport,
+const AppProjectEventsReleasesVersionRoute =
+  AppProjectEventsReleasesVersionRouteImport.update({
+    id: '/releases/$version',
+    path: '/releases/$version',
+    getParentRoute: () => AppProjectEventsRoute,
   } as any)
-const SettingsProjectsProjectIdAlertsRoute =
-  SettingsProjectsProjectIdAlertsRouteImport.update({
-    id: '/settings/projects/$projectId/alerts',
-    path: '/settings/projects/$projectId/alerts',
-    getParentRoute: () => rootRouteImport,
+const AppSettingsAccountApiAuthTokensRoute =
+  AppSettingsAccountApiAuthTokensRouteImport.update({
+    id: '/api/auth-tokens',
+    path: '/api/auth-tokens',
+    getParentRoute: () => AppSettingsAccountRoute,
   } as any)
-const SettingsProjectsProjectIdKeysRoute =
-  SettingsProjectsProjectIdKeysRouteImport.update({
-    id: '/settings/projects/$projectId/keys',
-    path: '/settings/projects/$projectId/keys',
-    getParentRoute: () => rootRouteImport,
+const AppSettingsOrganizationProjectsIndexRoute =
+  AppSettingsOrganizationProjectsIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AppSettingsOrganizationProjectsRoute,
   } as any)
-const SettingsProjectsProjectIdTeamsRoute =
-  SettingsProjectsProjectIdTeamsRouteImport.update({
-    id: '/settings/projects/$projectId/teams',
-    path: '/settings/projects/$projectId/teams',
-    getParentRoute: () => rootRouteImport,
+const AppSettingsOrganizationProjectsNewRoute =
+  AppSettingsOrganizationProjectsNewRouteImport.update({
+    id: '/new',
+    path: '/new',
+    getParentRoute: () => AppSettingsOrganizationProjectsRoute,
   } as any)
-const SettingsProjectsProjectIdSourceMapsIndexRoute =
-  SettingsProjectsProjectIdSourceMapsIndexRouteImport.update({
-    id: '/settings/projects/$projectId/source-maps/',
-    path: '/settings/projects/$projectId/source-maps/',
-    getParentRoute: () => rootRouteImport,
+const AppSettingsProjectsProjectIdIndexRoute =
+  AppSettingsProjectsProjectIdIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AppSettingsProjectsProjectIdRoute,
   } as any)
-const SettingsProjectsProjectIdSourceMapsBundleIdRoute =
-  SettingsProjectsProjectIdSourceMapsBundleIdRouteImport.update({
-    id: '/settings/projects/$projectId/source-maps/$bundleId',
-    path: '/settings/projects/$projectId/source-maps/$bundleId',
-    getParentRoute: () => rootRouteImport,
+const AppSettingsProjectsProjectIdSectionRoute =
+  AppSettingsProjectsProjectIdSectionRouteImport.update({
+    id: '/$section',
+    path: '/$section',
+    getParentRoute: () => AppSettingsProjectsProjectIdRoute,
+  } as any)
+const AppSettingsProjectsProjectIdAlertsRoute =
+  AppSettingsProjectsProjectIdAlertsRouteImport.update({
+    id: '/alerts',
+    path: '/alerts',
+    getParentRoute: () => AppSettingsProjectsProjectIdRoute,
+  } as any)
+const AppSettingsProjectsProjectIdKeysRoute =
+  AppSettingsProjectsProjectIdKeysRouteImport.update({
+    id: '/keys',
+    path: '/keys',
+    getParentRoute: () => AppSettingsProjectsProjectIdRoute,
+  } as any)
+const AppSettingsProjectsProjectIdTeamsRoute =
+  AppSettingsProjectsProjectIdTeamsRouteImport.update({
+    id: '/teams',
+    path: '/teams',
+    getParentRoute: () => AppSettingsProjectsProjectIdRoute,
+  } as any)
+const AppSettingsProjectsProjectIdSourceMapsIndexRoute =
+  AppSettingsProjectsProjectIdSourceMapsIndexRouteImport.update({
+    id: '/source-maps/',
+    path: '/source-maps/',
+    getParentRoute: () => AppSettingsProjectsProjectIdRoute,
+  } as any)
+const AppSettingsProjectsProjectIdSourceMapsBundleIdRoute =
+  AppSettingsProjectsProjectIdSourceMapsBundleIdRouteImport.update({
+    id: '/source-maps/$bundleId',
+    path: '/source-maps/$bundleId',
+    getParentRoute: () => AppSettingsProjectsProjectIdRoute,
   } as any)
 
 export interface FileRoutesByFullPath {
-  '/': typeof IndexRoute
-  '/dashboards': typeof DashboardsRoute
-  '/login': typeof LoginRoute
-  '/monitors': typeof MonitorsRoute
-  '/reset-password': typeof ResetPasswordRoute
-  '/events/$eventId': typeof EventsEventIdRoute
-  '/issues/$issueId': typeof IssuesIssueIdRoute
-  '/traces/$traceId': typeof TracesTraceIdRoute
-  '/events/': typeof EventsIndexRoute
-  '/issues/': typeof IssuesIndexRoute
-  '/settings/': typeof SettingsIndexRoute
-  '/events/releases/$version': typeof EventsReleasesVersionRoute
-  '/settings/account/$section': typeof SettingsAccountSectionRoute
-  '/settings/organization/$section': typeof SettingsOrganizationSectionRoute
-  '/settings/organization/stats': typeof SettingsOrganizationStatsRoute
-  '/events/releases/': typeof EventsReleasesIndexRoute
-  '/settings/account/api/auth-tokens': typeof SettingsAccountApiAuthTokensRoute
-  '/settings/organization/projects/new': typeof SettingsOrganizationProjectsNewRoute
-  '/settings/projects/$projectId/$section': typeof SettingsProjectsProjectIdSectionRoute
-  '/settings/projects/$projectId/alerts': typeof SettingsProjectsProjectIdAlertsRoute
-  '/settings/projects/$projectId/keys': typeof SettingsProjectsProjectIdKeysRoute
-  '/settings/projects/$projectId/teams': typeof SettingsProjectsProjectIdTeamsRoute
-  '/settings/organization/projects/': typeof SettingsOrganizationProjectsIndexRoute
-  '/settings/projects/$projectId/': typeof SettingsProjectsProjectIdIndexRoute
-  '/settings/projects/$projectId/source-maps/$bundleId': typeof SettingsProjectsProjectIdSourceMapsBundleIdRoute
-  '/settings/projects/$projectId/source-maps/': typeof SettingsProjectsProjectIdSourceMapsIndexRoute
+  '/': typeof AppIndexRoute
+  '/dashboards': typeof AppDashboardsRoute
+  '/monitors': typeof AppMonitorsRoute
+  '/settings': typeof AppSettingsRouteWithChildren
+  '/login': typeof AuthLoginRoute
+  '/reset-password': typeof AuthResetPasswordRoute
+  '/events': typeof AppProjectEventsRouteWithChildren
+  '/issues': typeof AppProjectIssuesRouteWithChildren
+  '/settings/account': typeof AppSettingsAccountRouteWithChildren
+  '/settings/organization': typeof AppSettingsOrganizationRouteWithChildren
+  '/settings/': typeof AppSettingsIndexRoute
+  '/events/$eventId': typeof AppProjectEventsEventIdRoute
+  '/issues/$issueId': typeof AppProjectIssuesIssueIdRoute
+  '/traces/$traceId': typeof AppProjectTracesTraceIdRoute
+  '/settings/account/$section': typeof AppSettingsAccountSectionRoute
+  '/settings/organization/$section': typeof AppSettingsOrganizationSectionRoute
+  '/settings/organization/projects': typeof AppSettingsOrganizationProjectsRouteWithChildren
+  '/settings/organization/stats': typeof AppSettingsOrganizationStatsRoute
+  '/settings/projects/$projectId': typeof AppSettingsProjectsProjectIdRouteWithChildren
+  '/events/': typeof AppProjectEventsIndexRoute
+  '/issues/': typeof AppProjectIssuesIndexRoute
+  '/events/releases/$version': typeof AppProjectEventsReleasesVersionRoute
+  '/settings/account/api/auth-tokens': typeof AppSettingsAccountApiAuthTokensRoute
+  '/settings/organization/projects/new': typeof AppSettingsOrganizationProjectsNewRoute
+  '/settings/projects/$projectId/$section': typeof AppSettingsProjectsProjectIdSectionRoute
+  '/settings/projects/$projectId/alerts': typeof AppSettingsProjectsProjectIdAlertsRoute
+  '/settings/projects/$projectId/keys': typeof AppSettingsProjectsProjectIdKeysRoute
+  '/settings/projects/$projectId/teams': typeof AppSettingsProjectsProjectIdTeamsRoute
+  '/events/releases/': typeof AppProjectEventsReleasesIndexRoute
+  '/settings/organization/projects/': typeof AppSettingsOrganizationProjectsIndexRoute
+  '/settings/projects/$projectId/': typeof AppSettingsProjectsProjectIdIndexRoute
+  '/settings/projects/$projectId/source-maps/$bundleId': typeof AppSettingsProjectsProjectIdSourceMapsBundleIdRoute
+  '/settings/projects/$projectId/source-maps/': typeof AppSettingsProjectsProjectIdSourceMapsIndexRoute
 }
 export interface FileRoutesByTo {
-  '/': typeof IndexRoute
-  '/dashboards': typeof DashboardsRoute
-  '/login': typeof LoginRoute
-  '/monitors': typeof MonitorsRoute
-  '/reset-password': typeof ResetPasswordRoute
-  '/events/$eventId': typeof EventsEventIdRoute
-  '/issues/$issueId': typeof IssuesIssueIdRoute
-  '/traces/$traceId': typeof TracesTraceIdRoute
-  '/events': typeof EventsIndexRoute
-  '/issues': typeof IssuesIndexRoute
-  '/settings': typeof SettingsIndexRoute
-  '/events/releases/$version': typeof EventsReleasesVersionRoute
-  '/settings/account/$section': typeof SettingsAccountSectionRoute
-  '/settings/organization/$section': typeof SettingsOrganizationSectionRoute
-  '/settings/organization/stats': typeof SettingsOrganizationStatsRoute
-  '/events/releases': typeof EventsReleasesIndexRoute
-  '/settings/account/api/auth-tokens': typeof SettingsAccountApiAuthTokensRoute
-  '/settings/organization/projects/new': typeof SettingsOrganizationProjectsNewRoute
-  '/settings/projects/$projectId/$section': typeof SettingsProjectsProjectIdSectionRoute
-  '/settings/projects/$projectId/alerts': typeof SettingsProjectsProjectIdAlertsRoute
-  '/settings/projects/$projectId/keys': typeof SettingsProjectsProjectIdKeysRoute
-  '/settings/projects/$projectId/teams': typeof SettingsProjectsProjectIdTeamsRoute
-  '/settings/organization/projects': typeof SettingsOrganizationProjectsIndexRoute
-  '/settings/projects/$projectId': typeof SettingsProjectsProjectIdIndexRoute
-  '/settings/projects/$projectId/source-maps/$bundleId': typeof SettingsProjectsProjectIdSourceMapsBundleIdRoute
-  '/settings/projects/$projectId/source-maps': typeof SettingsProjectsProjectIdSourceMapsIndexRoute
+  '/': typeof AppIndexRoute
+  '/dashboards': typeof AppDashboardsRoute
+  '/monitors': typeof AppMonitorsRoute
+  '/login': typeof AuthLoginRoute
+  '/reset-password': typeof AuthResetPasswordRoute
+  '/settings/account': typeof AppSettingsAccountRouteWithChildren
+  '/settings/organization': typeof AppSettingsOrganizationRouteWithChildren
+  '/settings': typeof AppSettingsIndexRoute
+  '/events/$eventId': typeof AppProjectEventsEventIdRoute
+  '/issues/$issueId': typeof AppProjectIssuesIssueIdRoute
+  '/traces/$traceId': typeof AppProjectTracesTraceIdRoute
+  '/settings/account/$section': typeof AppSettingsAccountSectionRoute
+  '/settings/organization/$section': typeof AppSettingsOrganizationSectionRoute
+  '/settings/organization/stats': typeof AppSettingsOrganizationStatsRoute
+  '/events': typeof AppProjectEventsIndexRoute
+  '/issues': typeof AppProjectIssuesIndexRoute
+  '/events/releases/$version': typeof AppProjectEventsReleasesVersionRoute
+  '/settings/account/api/auth-tokens': typeof AppSettingsAccountApiAuthTokensRoute
+  '/settings/organization/projects/new': typeof AppSettingsOrganizationProjectsNewRoute
+  '/settings/projects/$projectId/$section': typeof AppSettingsProjectsProjectIdSectionRoute
+  '/settings/projects/$projectId/alerts': typeof AppSettingsProjectsProjectIdAlertsRoute
+  '/settings/projects/$projectId/keys': typeof AppSettingsProjectsProjectIdKeysRoute
+  '/settings/projects/$projectId/teams': typeof AppSettingsProjectsProjectIdTeamsRoute
+  '/events/releases': typeof AppProjectEventsReleasesIndexRoute
+  '/settings/organization/projects': typeof AppSettingsOrganizationProjectsIndexRoute
+  '/settings/projects/$projectId': typeof AppSettingsProjectsProjectIdIndexRoute
+  '/settings/projects/$projectId/source-maps/$bundleId': typeof AppSettingsProjectsProjectIdSourceMapsBundleIdRoute
+  '/settings/projects/$projectId/source-maps': typeof AppSettingsProjectsProjectIdSourceMapsIndexRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
-  '/': typeof IndexRoute
-  '/dashboards': typeof DashboardsRoute
-  '/login': typeof LoginRoute
-  '/monitors': typeof MonitorsRoute
-  '/reset-password': typeof ResetPasswordRoute
-  '/events/$eventId': typeof EventsEventIdRoute
-  '/issues/$issueId': typeof IssuesIssueIdRoute
-  '/traces/$traceId': typeof TracesTraceIdRoute
-  '/events/': typeof EventsIndexRoute
-  '/issues/': typeof IssuesIndexRoute
-  '/settings/': typeof SettingsIndexRoute
-  '/events/releases/$version': typeof EventsReleasesVersionRoute
-  '/settings/account/$section': typeof SettingsAccountSectionRoute
-  '/settings/organization/$section': typeof SettingsOrganizationSectionRoute
-  '/settings/organization/stats': typeof SettingsOrganizationStatsRoute
-  '/events/releases/': typeof EventsReleasesIndexRoute
-  '/settings/account/api/auth-tokens': typeof SettingsAccountApiAuthTokensRoute
-  '/settings/organization/projects/new': typeof SettingsOrganizationProjectsNewRoute
-  '/settings/projects/$projectId/$section': typeof SettingsProjectsProjectIdSectionRoute
-  '/settings/projects/$projectId/alerts': typeof SettingsProjectsProjectIdAlertsRoute
-  '/settings/projects/$projectId/keys': typeof SettingsProjectsProjectIdKeysRoute
-  '/settings/projects/$projectId/teams': typeof SettingsProjectsProjectIdTeamsRoute
-  '/settings/organization/projects/': typeof SettingsOrganizationProjectsIndexRoute
-  '/settings/projects/$projectId/': typeof SettingsProjectsProjectIdIndexRoute
-  '/settings/projects/$projectId/source-maps/$bundleId': typeof SettingsProjectsProjectIdSourceMapsBundleIdRoute
-  '/settings/projects/$projectId/source-maps/': typeof SettingsProjectsProjectIdSourceMapsIndexRoute
+  '/_app': typeof AppRouteWithChildren
+  '/_auth': typeof AuthRouteWithChildren
+  '/_app/_project': typeof AppProjectRouteWithChildren
+  '/_app/dashboards': typeof AppDashboardsRoute
+  '/_app/monitors': typeof AppMonitorsRoute
+  '/_app/settings': typeof AppSettingsRouteWithChildren
+  '/_auth/login': typeof AuthLoginRoute
+  '/_auth/reset-password': typeof AuthResetPasswordRoute
+  '/_app/': typeof AppIndexRoute
+  '/_app/_project/events': typeof AppProjectEventsRouteWithChildren
+  '/_app/_project/issues': typeof AppProjectIssuesRouteWithChildren
+  '/_app/settings/account': typeof AppSettingsAccountRouteWithChildren
+  '/_app/settings/organization': typeof AppSettingsOrganizationRouteWithChildren
+  '/_app/settings/': typeof AppSettingsIndexRoute
+  '/_app/_project/events/$eventId': typeof AppProjectEventsEventIdRoute
+  '/_app/_project/issues/$issueId': typeof AppProjectIssuesIssueIdRoute
+  '/_app/_project/traces/$traceId': typeof AppProjectTracesTraceIdRoute
+  '/_app/settings/account/$section': typeof AppSettingsAccountSectionRoute
+  '/_app/settings/organization/$section': typeof AppSettingsOrganizationSectionRoute
+  '/_app/settings/organization/projects': typeof AppSettingsOrganizationProjectsRouteWithChildren
+  '/_app/settings/organization/stats': typeof AppSettingsOrganizationStatsRoute
+  '/_app/settings/projects/$projectId': typeof AppSettingsProjectsProjectIdRouteWithChildren
+  '/_app/_project/events/': typeof AppProjectEventsIndexRoute
+  '/_app/_project/issues/': typeof AppProjectIssuesIndexRoute
+  '/_app/_project/events/releases/$version': typeof AppProjectEventsReleasesVersionRoute
+  '/_app/settings/account/api/auth-tokens': typeof AppSettingsAccountApiAuthTokensRoute
+  '/_app/settings/organization/projects/new': typeof AppSettingsOrganizationProjectsNewRoute
+  '/_app/settings/projects/$projectId/$section': typeof AppSettingsProjectsProjectIdSectionRoute
+  '/_app/settings/projects/$projectId/alerts': typeof AppSettingsProjectsProjectIdAlertsRoute
+  '/_app/settings/projects/$projectId/keys': typeof AppSettingsProjectsProjectIdKeysRoute
+  '/_app/settings/projects/$projectId/teams': typeof AppSettingsProjectsProjectIdTeamsRoute
+  '/_app/_project/events/releases/': typeof AppProjectEventsReleasesIndexRoute
+  '/_app/settings/organization/projects/': typeof AppSettingsOrganizationProjectsIndexRoute
+  '/_app/settings/projects/$projectId/': typeof AppSettingsProjectsProjectIdIndexRoute
+  '/_app/settings/projects/$projectId/source-maps/$bundleId': typeof AppSettingsProjectsProjectIdSourceMapsBundleIdRoute
+  '/_app/settings/projects/$projectId/source-maps/': typeof AppSettingsProjectsProjectIdSourceMapsIndexRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
     | '/dashboards'
-    | '/login'
     | '/monitors'
+    | '/settings'
+    | '/login'
     | '/reset-password'
+    | '/events'
+    | '/issues'
+    | '/settings/account'
+    | '/settings/organization'
+    | '/settings/'
     | '/events/$eventId'
     | '/issues/$issueId'
     | '/traces/$traceId'
-    | '/events/'
-    | '/issues/'
-    | '/settings/'
-    | '/events/releases/$version'
     | '/settings/account/$section'
     | '/settings/organization/$section'
+    | '/settings/organization/projects'
     | '/settings/organization/stats'
-    | '/events/releases/'
+    | '/settings/projects/$projectId'
+    | '/events/'
+    | '/issues/'
+    | '/events/releases/$version'
     | '/settings/account/api/auth-tokens'
     | '/settings/organization/projects/new'
     | '/settings/projects/$projectId/$section'
     | '/settings/projects/$projectId/alerts'
     | '/settings/projects/$projectId/keys'
     | '/settings/projects/$projectId/teams'
+    | '/events/releases/'
     | '/settings/organization/projects/'
     | '/settings/projects/$projectId/'
     | '/settings/projects/$projectId/source-maps/$bundleId'
@@ -297,316 +385,516 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/dashboards'
-    | '/login'
     | '/monitors'
+    | '/login'
     | '/reset-password'
+    | '/settings/account'
+    | '/settings/organization'
+    | '/settings'
     | '/events/$eventId'
     | '/issues/$issueId'
     | '/traces/$traceId'
-    | '/events'
-    | '/issues'
-    | '/settings'
-    | '/events/releases/$version'
     | '/settings/account/$section'
     | '/settings/organization/$section'
     | '/settings/organization/stats'
-    | '/events/releases'
+    | '/events'
+    | '/issues'
+    | '/events/releases/$version'
     | '/settings/account/api/auth-tokens'
     | '/settings/organization/projects/new'
     | '/settings/projects/$projectId/$section'
     | '/settings/projects/$projectId/alerts'
     | '/settings/projects/$projectId/keys'
     | '/settings/projects/$projectId/teams'
+    | '/events/releases'
     | '/settings/organization/projects'
     | '/settings/projects/$projectId'
     | '/settings/projects/$projectId/source-maps/$bundleId'
     | '/settings/projects/$projectId/source-maps'
   id:
     | '__root__'
-    | '/'
-    | '/dashboards'
-    | '/login'
-    | '/monitors'
-    | '/reset-password'
-    | '/events/$eventId'
-    | '/issues/$issueId'
-    | '/traces/$traceId'
-    | '/events/'
-    | '/issues/'
-    | '/settings/'
-    | '/events/releases/$version'
-    | '/settings/account/$section'
-    | '/settings/organization/$section'
-    | '/settings/organization/stats'
-    | '/events/releases/'
-    | '/settings/account/api/auth-tokens'
-    | '/settings/organization/projects/new'
-    | '/settings/projects/$projectId/$section'
-    | '/settings/projects/$projectId/alerts'
-    | '/settings/projects/$projectId/keys'
-    | '/settings/projects/$projectId/teams'
-    | '/settings/organization/projects/'
-    | '/settings/projects/$projectId/'
-    | '/settings/projects/$projectId/source-maps/$bundleId'
-    | '/settings/projects/$projectId/source-maps/'
+    | '/_app'
+    | '/_auth'
+    | '/_app/_project'
+    | '/_app/dashboards'
+    | '/_app/monitors'
+    | '/_app/settings'
+    | '/_auth/login'
+    | '/_auth/reset-password'
+    | '/_app/'
+    | '/_app/_project/events'
+    | '/_app/_project/issues'
+    | '/_app/settings/account'
+    | '/_app/settings/organization'
+    | '/_app/settings/'
+    | '/_app/_project/events/$eventId'
+    | '/_app/_project/issues/$issueId'
+    | '/_app/_project/traces/$traceId'
+    | '/_app/settings/account/$section'
+    | '/_app/settings/organization/$section'
+    | '/_app/settings/organization/projects'
+    | '/_app/settings/organization/stats'
+    | '/_app/settings/projects/$projectId'
+    | '/_app/_project/events/'
+    | '/_app/_project/issues/'
+    | '/_app/_project/events/releases/$version'
+    | '/_app/settings/account/api/auth-tokens'
+    | '/_app/settings/organization/projects/new'
+    | '/_app/settings/projects/$projectId/$section'
+    | '/_app/settings/projects/$projectId/alerts'
+    | '/_app/settings/projects/$projectId/keys'
+    | '/_app/settings/projects/$projectId/teams'
+    | '/_app/_project/events/releases/'
+    | '/_app/settings/organization/projects/'
+    | '/_app/settings/projects/$projectId/'
+    | '/_app/settings/projects/$projectId/source-maps/$bundleId'
+    | '/_app/settings/projects/$projectId/source-maps/'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
-  IndexRoute: typeof IndexRoute
-  DashboardsRoute: typeof DashboardsRoute
-  LoginRoute: typeof LoginRoute
-  MonitorsRoute: typeof MonitorsRoute
-  ResetPasswordRoute: typeof ResetPasswordRoute
-  EventsEventIdRoute: typeof EventsEventIdRoute
-  IssuesIssueIdRoute: typeof IssuesIssueIdRoute
-  TracesTraceIdRoute: typeof TracesTraceIdRoute
-  EventsIndexRoute: typeof EventsIndexRoute
-  IssuesIndexRoute: typeof IssuesIndexRoute
-  SettingsIndexRoute: typeof SettingsIndexRoute
-  EventsReleasesVersionRoute: typeof EventsReleasesVersionRoute
-  SettingsAccountSectionRoute: typeof SettingsAccountSectionRoute
-  SettingsOrganizationSectionRoute: typeof SettingsOrganizationSectionRoute
-  SettingsOrganizationStatsRoute: typeof SettingsOrganizationStatsRoute
-  EventsReleasesIndexRoute: typeof EventsReleasesIndexRoute
-  SettingsAccountApiAuthTokensRoute: typeof SettingsAccountApiAuthTokensRoute
-  SettingsOrganizationProjectsNewRoute: typeof SettingsOrganizationProjectsNewRoute
-  SettingsProjectsProjectIdSectionRoute: typeof SettingsProjectsProjectIdSectionRoute
-  SettingsProjectsProjectIdAlertsRoute: typeof SettingsProjectsProjectIdAlertsRoute
-  SettingsProjectsProjectIdKeysRoute: typeof SettingsProjectsProjectIdKeysRoute
-  SettingsProjectsProjectIdTeamsRoute: typeof SettingsProjectsProjectIdTeamsRoute
-  SettingsOrganizationProjectsIndexRoute: typeof SettingsOrganizationProjectsIndexRoute
-  SettingsProjectsProjectIdIndexRoute: typeof SettingsProjectsProjectIdIndexRoute
-  SettingsProjectsProjectIdSourceMapsBundleIdRoute: typeof SettingsProjectsProjectIdSourceMapsBundleIdRoute
-  SettingsProjectsProjectIdSourceMapsIndexRoute: typeof SettingsProjectsProjectIdSourceMapsIndexRoute
+  AppRoute: typeof AppRouteWithChildren
+  AuthRoute: typeof AuthRouteWithChildren
 }
 
 declare module '@tanstack/react-router' {
   interface FileRoutesByPath {
-    '/': {
-      id: '/'
+    '/_app': {
+      id: '/_app'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AppRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_auth': {
+      id: '/_auth'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AuthRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_app/': {
+      id: '/_app/'
       path: '/'
       fullPath: '/'
-      preLoaderRoute: typeof IndexRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AppIndexRouteImport
+      parentRoute: typeof AppRoute
     }
-    '/dashboards': {
-      id: '/dashboards'
+    '/_app/_project': {
+      id: '/_app/_project'
+      path: ''
+      fullPath: '/'
+      preLoaderRoute: typeof AppProjectRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_app/dashboards': {
+      id: '/_app/dashboards'
       path: '/dashboards'
       fullPath: '/dashboards'
-      preLoaderRoute: typeof DashboardsRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AppDashboardsRouteImport
+      parentRoute: typeof AppRoute
     }
-    '/login': {
-      id: '/login'
-      path: '/login'
-      fullPath: '/login'
-      preLoaderRoute: typeof LoginRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/monitors': {
-      id: '/monitors'
+    '/_app/monitors': {
+      id: '/_app/monitors'
       path: '/monitors'
       fullPath: '/monitors'
-      preLoaderRoute: typeof MonitorsRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AppMonitorsRouteImport
+      parentRoute: typeof AppRoute
     }
-    '/reset-password': {
-      id: '/reset-password'
+    '/_app/settings': {
+      id: '/_app/settings'
+      path: '/settings'
+      fullPath: '/settings'
+      preLoaderRoute: typeof AppSettingsRouteImport
+      parentRoute: typeof AppRoute
+    }
+    '/_auth/login': {
+      id: '/_auth/login'
+      path: '/login'
+      fullPath: '/login'
+      preLoaderRoute: typeof AuthLoginRouteImport
+      parentRoute: typeof AuthRoute
+    }
+    '/_auth/reset-password': {
+      id: '/_auth/reset-password'
       path: '/reset-password'
       fullPath: '/reset-password'
-      preLoaderRoute: typeof ResetPasswordRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AuthResetPasswordRouteImport
+      parentRoute: typeof AuthRoute
     }
-    '/events/': {
-      id: '/events/'
+    '/_app/_project/events': {
+      id: '/_app/_project/events'
       path: '/events'
-      fullPath: '/events/'
-      preLoaderRoute: typeof EventsIndexRouteImport
-      parentRoute: typeof rootRouteImport
+      fullPath: '/events'
+      preLoaderRoute: typeof AppProjectEventsRouteImport
+      parentRoute: typeof AppProjectRoute
     }
-    '/events/$eventId': {
-      id: '/events/$eventId'
-      path: '/events/$eventId'
-      fullPath: '/events/$eventId'
-      preLoaderRoute: typeof EventsEventIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/issues/': {
-      id: '/issues/'
+    '/_app/_project/issues': {
+      id: '/_app/_project/issues'
       path: '/issues'
-      fullPath: '/issues/'
-      preLoaderRoute: typeof IssuesIndexRouteImport
-      parentRoute: typeof rootRouteImport
+      fullPath: '/issues'
+      preLoaderRoute: typeof AppProjectIssuesRouteImport
+      parentRoute: typeof AppProjectRoute
     }
-    '/issues/$issueId': {
-      id: '/issues/$issueId'
-      path: '/issues/$issueId'
-      fullPath: '/issues/$issueId'
-      preLoaderRoute: typeof IssuesIssueIdRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/settings/': {
-      id: '/settings/'
-      path: '/settings'
+    '/_app/settings/': {
+      id: '/_app/settings/'
+      path: '/'
       fullPath: '/settings/'
-      preLoaderRoute: typeof SettingsIndexRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AppSettingsIndexRouteImport
+      parentRoute: typeof AppSettingsRoute
     }
-    '/traces/$traceId': {
-      id: '/traces/$traceId'
+    '/_app/settings/account': {
+      id: '/_app/settings/account'
+      path: '/account'
+      fullPath: '/settings/account'
+      preLoaderRoute: typeof AppSettingsAccountRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
+    '/_app/settings/organization': {
+      id: '/_app/settings/organization'
+      path: '/organization'
+      fullPath: '/settings/organization'
+      preLoaderRoute: typeof AppSettingsOrganizationRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
+    '/_app/_project/events/': {
+      id: '/_app/_project/events/'
+      path: '/'
+      fullPath: '/events/'
+      preLoaderRoute: typeof AppProjectEventsIndexRouteImport
+      parentRoute: typeof AppProjectEventsRoute
+    }
+    '/_app/_project/events/$eventId': {
+      id: '/_app/_project/events/$eventId'
+      path: '/$eventId'
+      fullPath: '/events/$eventId'
+      preLoaderRoute: typeof AppProjectEventsEventIdRouteImport
+      parentRoute: typeof AppProjectEventsRoute
+    }
+    '/_app/_project/issues/': {
+      id: '/_app/_project/issues/'
+      path: '/'
+      fullPath: '/issues/'
+      preLoaderRoute: typeof AppProjectIssuesIndexRouteImport
+      parentRoute: typeof AppProjectIssuesRoute
+    }
+    '/_app/_project/issues/$issueId': {
+      id: '/_app/_project/issues/$issueId'
+      path: '/$issueId'
+      fullPath: '/issues/$issueId'
+      preLoaderRoute: typeof AppProjectIssuesIssueIdRouteImport
+      parentRoute: typeof AppProjectIssuesRoute
+    }
+    '/_app/_project/traces/$traceId': {
+      id: '/_app/_project/traces/$traceId'
       path: '/traces/$traceId'
       fullPath: '/traces/$traceId'
-      preLoaderRoute: typeof TracesTraceIdRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AppProjectTracesTraceIdRouteImport
+      parentRoute: typeof AppProjectRoute
     }
-    '/events/releases/': {
-      id: '/events/releases/'
-      path: '/events/releases'
-      fullPath: '/events/releases/'
-      preLoaderRoute: typeof EventsReleasesIndexRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/events/releases/$version': {
-      id: '/events/releases/$version'
-      path: '/events/releases/$version'
-      fullPath: '/events/releases/$version'
-      preLoaderRoute: typeof EventsReleasesVersionRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/settings/account/$section': {
-      id: '/settings/account/$section'
-      path: '/settings/account/$section'
+    '/_app/settings/account/$section': {
+      id: '/_app/settings/account/$section'
+      path: '/$section'
       fullPath: '/settings/account/$section'
-      preLoaderRoute: typeof SettingsAccountSectionRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AppSettingsAccountSectionRouteImport
+      parentRoute: typeof AppSettingsAccountRoute
     }
-    '/settings/organization/$section': {
-      id: '/settings/organization/$section'
-      path: '/settings/organization/$section'
+    '/_app/settings/organization/$section': {
+      id: '/_app/settings/organization/$section'
+      path: '/$section'
       fullPath: '/settings/organization/$section'
-      preLoaderRoute: typeof SettingsOrganizationSectionRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AppSettingsOrganizationSectionRouteImport
+      parentRoute: typeof AppSettingsOrganizationRoute
     }
-    '/settings/organization/stats': {
-      id: '/settings/organization/stats'
-      path: '/settings/organization/stats'
+    '/_app/settings/organization/projects': {
+      id: '/_app/settings/organization/projects'
+      path: '/projects'
+      fullPath: '/settings/organization/projects'
+      preLoaderRoute: typeof AppSettingsOrganizationProjectsRouteImport
+      parentRoute: typeof AppSettingsOrganizationRoute
+    }
+    '/_app/settings/organization/stats': {
+      id: '/_app/settings/organization/stats'
+      path: '/stats'
       fullPath: '/settings/organization/stats'
-      preLoaderRoute: typeof SettingsOrganizationStatsRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AppSettingsOrganizationStatsRouteImport
+      parentRoute: typeof AppSettingsOrganizationRoute
     }
-    '/settings/account/api/auth-tokens': {
-      id: '/settings/account/api/auth-tokens'
-      path: '/settings/account/api/auth-tokens'
+    '/_app/settings/projects/$projectId': {
+      id: '/_app/settings/projects/$projectId'
+      path: '/projects/$projectId'
+      fullPath: '/settings/projects/$projectId'
+      preLoaderRoute: typeof AppSettingsProjectsProjectIdRouteImport
+      parentRoute: typeof AppSettingsRoute
+    }
+    '/_app/_project/events/releases/': {
+      id: '/_app/_project/events/releases/'
+      path: '/releases'
+      fullPath: '/events/releases/'
+      preLoaderRoute: typeof AppProjectEventsReleasesIndexRouteImport
+      parentRoute: typeof AppProjectEventsRoute
+    }
+    '/_app/_project/events/releases/$version': {
+      id: '/_app/_project/events/releases/$version'
+      path: '/releases/$version'
+      fullPath: '/events/releases/$version'
+      preLoaderRoute: typeof AppProjectEventsReleasesVersionRouteImport
+      parentRoute: typeof AppProjectEventsRoute
+    }
+    '/_app/settings/account/api/auth-tokens': {
+      id: '/_app/settings/account/api/auth-tokens'
+      path: '/api/auth-tokens'
       fullPath: '/settings/account/api/auth-tokens'
-      preLoaderRoute: typeof SettingsAccountApiAuthTokensRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AppSettingsAccountApiAuthTokensRouteImport
+      parentRoute: typeof AppSettingsAccountRoute
     }
-    '/settings/organization/projects/': {
-      id: '/settings/organization/projects/'
-      path: '/settings/organization/projects'
+    '/_app/settings/organization/projects/': {
+      id: '/_app/settings/organization/projects/'
+      path: '/'
       fullPath: '/settings/organization/projects/'
-      preLoaderRoute: typeof SettingsOrganizationProjectsIndexRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AppSettingsOrganizationProjectsIndexRouteImport
+      parentRoute: typeof AppSettingsOrganizationProjectsRoute
     }
-    '/settings/organization/projects/new': {
-      id: '/settings/organization/projects/new'
-      path: '/settings/organization/projects/new'
+    '/_app/settings/organization/projects/new': {
+      id: '/_app/settings/organization/projects/new'
+      path: '/new'
       fullPath: '/settings/organization/projects/new'
-      preLoaderRoute: typeof SettingsOrganizationProjectsNewRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AppSettingsOrganizationProjectsNewRouteImport
+      parentRoute: typeof AppSettingsOrganizationProjectsRoute
     }
-    '/settings/projects/$projectId/': {
-      id: '/settings/projects/$projectId/'
-      path: '/settings/projects/$projectId'
+    '/_app/settings/projects/$projectId/': {
+      id: '/_app/settings/projects/$projectId/'
+      path: '/'
       fullPath: '/settings/projects/$projectId/'
-      preLoaderRoute: typeof SettingsProjectsProjectIdIndexRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AppSettingsProjectsProjectIdIndexRouteImport
+      parentRoute: typeof AppSettingsProjectsProjectIdRoute
     }
-    '/settings/projects/$projectId/$section': {
-      id: '/settings/projects/$projectId/$section'
-      path: '/settings/projects/$projectId/$section'
+    '/_app/settings/projects/$projectId/$section': {
+      id: '/_app/settings/projects/$projectId/$section'
+      path: '/$section'
       fullPath: '/settings/projects/$projectId/$section'
-      preLoaderRoute: typeof SettingsProjectsProjectIdSectionRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AppSettingsProjectsProjectIdSectionRouteImport
+      parentRoute: typeof AppSettingsProjectsProjectIdRoute
     }
-    '/settings/projects/$projectId/alerts': {
-      id: '/settings/projects/$projectId/alerts'
-      path: '/settings/projects/$projectId/alerts'
+    '/_app/settings/projects/$projectId/alerts': {
+      id: '/_app/settings/projects/$projectId/alerts'
+      path: '/alerts'
       fullPath: '/settings/projects/$projectId/alerts'
-      preLoaderRoute: typeof SettingsProjectsProjectIdAlertsRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AppSettingsProjectsProjectIdAlertsRouteImport
+      parentRoute: typeof AppSettingsProjectsProjectIdRoute
     }
-    '/settings/projects/$projectId/keys': {
-      id: '/settings/projects/$projectId/keys'
-      path: '/settings/projects/$projectId/keys'
+    '/_app/settings/projects/$projectId/keys': {
+      id: '/_app/settings/projects/$projectId/keys'
+      path: '/keys'
       fullPath: '/settings/projects/$projectId/keys'
-      preLoaderRoute: typeof SettingsProjectsProjectIdKeysRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AppSettingsProjectsProjectIdKeysRouteImport
+      parentRoute: typeof AppSettingsProjectsProjectIdRoute
     }
-    '/settings/projects/$projectId/teams': {
-      id: '/settings/projects/$projectId/teams'
-      path: '/settings/projects/$projectId/teams'
+    '/_app/settings/projects/$projectId/teams': {
+      id: '/_app/settings/projects/$projectId/teams'
+      path: '/teams'
       fullPath: '/settings/projects/$projectId/teams'
-      preLoaderRoute: typeof SettingsProjectsProjectIdTeamsRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AppSettingsProjectsProjectIdTeamsRouteImport
+      parentRoute: typeof AppSettingsProjectsProjectIdRoute
     }
-    '/settings/projects/$projectId/source-maps/': {
-      id: '/settings/projects/$projectId/source-maps/'
-      path: '/settings/projects/$projectId/source-maps'
+    '/_app/settings/projects/$projectId/source-maps/': {
+      id: '/_app/settings/projects/$projectId/source-maps/'
+      path: '/source-maps'
       fullPath: '/settings/projects/$projectId/source-maps/'
-      preLoaderRoute: typeof SettingsProjectsProjectIdSourceMapsIndexRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AppSettingsProjectsProjectIdSourceMapsIndexRouteImport
+      parentRoute: typeof AppSettingsProjectsProjectIdRoute
     }
-    '/settings/projects/$projectId/source-maps/$bundleId': {
-      id: '/settings/projects/$projectId/source-maps/$bundleId'
-      path: '/settings/projects/$projectId/source-maps/$bundleId'
+    '/_app/settings/projects/$projectId/source-maps/$bundleId': {
+      id: '/_app/settings/projects/$projectId/source-maps/$bundleId'
+      path: '/source-maps/$bundleId'
       fullPath: '/settings/projects/$projectId/source-maps/$bundleId'
-      preLoaderRoute: typeof SettingsProjectsProjectIdSourceMapsBundleIdRouteImport
-      parentRoute: typeof rootRouteImport
+      preLoaderRoute: typeof AppSettingsProjectsProjectIdSourceMapsBundleIdRouteImport
+      parentRoute: typeof AppSettingsProjectsProjectIdRoute
     }
   }
 }
 
+interface AppProjectEventsRouteChildren {
+  AppProjectEventsEventIdRoute: typeof AppProjectEventsEventIdRoute
+  AppProjectEventsIndexRoute: typeof AppProjectEventsIndexRoute
+  AppProjectEventsReleasesVersionRoute: typeof AppProjectEventsReleasesVersionRoute
+  AppProjectEventsReleasesIndexRoute: typeof AppProjectEventsReleasesIndexRoute
+}
+
+const AppProjectEventsRouteChildren: AppProjectEventsRouteChildren = {
+  AppProjectEventsEventIdRoute: AppProjectEventsEventIdRoute,
+  AppProjectEventsIndexRoute: AppProjectEventsIndexRoute,
+  AppProjectEventsReleasesVersionRoute: AppProjectEventsReleasesVersionRoute,
+  AppProjectEventsReleasesIndexRoute: AppProjectEventsReleasesIndexRoute,
+}
+
+const AppProjectEventsRouteWithChildren =
+  AppProjectEventsRoute._addFileChildren(AppProjectEventsRouteChildren)
+
+interface AppProjectIssuesRouteChildren {
+  AppProjectIssuesIssueIdRoute: typeof AppProjectIssuesIssueIdRoute
+  AppProjectIssuesIndexRoute: typeof AppProjectIssuesIndexRoute
+}
+
+const AppProjectIssuesRouteChildren: AppProjectIssuesRouteChildren = {
+  AppProjectIssuesIssueIdRoute: AppProjectIssuesIssueIdRoute,
+  AppProjectIssuesIndexRoute: AppProjectIssuesIndexRoute,
+}
+
+const AppProjectIssuesRouteWithChildren =
+  AppProjectIssuesRoute._addFileChildren(AppProjectIssuesRouteChildren)
+
+interface AppProjectRouteChildren {
+  AppProjectEventsRoute: typeof AppProjectEventsRouteWithChildren
+  AppProjectIssuesRoute: typeof AppProjectIssuesRouteWithChildren
+  AppProjectTracesTraceIdRoute: typeof AppProjectTracesTraceIdRoute
+}
+
+const AppProjectRouteChildren: AppProjectRouteChildren = {
+  AppProjectEventsRoute: AppProjectEventsRouteWithChildren,
+  AppProjectIssuesRoute: AppProjectIssuesRouteWithChildren,
+  AppProjectTracesTraceIdRoute: AppProjectTracesTraceIdRoute,
+}
+
+const AppProjectRouteWithChildren = AppProjectRoute._addFileChildren(
+  AppProjectRouteChildren,
+)
+
+interface AppSettingsAccountRouteChildren {
+  AppSettingsAccountSectionRoute: typeof AppSettingsAccountSectionRoute
+  AppSettingsAccountApiAuthTokensRoute: typeof AppSettingsAccountApiAuthTokensRoute
+}
+
+const AppSettingsAccountRouteChildren: AppSettingsAccountRouteChildren = {
+  AppSettingsAccountSectionRoute: AppSettingsAccountSectionRoute,
+  AppSettingsAccountApiAuthTokensRoute: AppSettingsAccountApiAuthTokensRoute,
+}
+
+const AppSettingsAccountRouteWithChildren =
+  AppSettingsAccountRoute._addFileChildren(AppSettingsAccountRouteChildren)
+
+interface AppSettingsOrganizationProjectsRouteChildren {
+  AppSettingsOrganizationProjectsNewRoute: typeof AppSettingsOrganizationProjectsNewRoute
+  AppSettingsOrganizationProjectsIndexRoute: typeof AppSettingsOrganizationProjectsIndexRoute
+}
+
+const AppSettingsOrganizationProjectsRouteChildren: AppSettingsOrganizationProjectsRouteChildren =
+  {
+    AppSettingsOrganizationProjectsNewRoute:
+      AppSettingsOrganizationProjectsNewRoute,
+    AppSettingsOrganizationProjectsIndexRoute:
+      AppSettingsOrganizationProjectsIndexRoute,
+  }
+
+const AppSettingsOrganizationProjectsRouteWithChildren =
+  AppSettingsOrganizationProjectsRoute._addFileChildren(
+    AppSettingsOrganizationProjectsRouteChildren,
+  )
+
+interface AppSettingsOrganizationRouteChildren {
+  AppSettingsOrganizationSectionRoute: typeof AppSettingsOrganizationSectionRoute
+  AppSettingsOrganizationProjectsRoute: typeof AppSettingsOrganizationProjectsRouteWithChildren
+  AppSettingsOrganizationStatsRoute: typeof AppSettingsOrganizationStatsRoute
+}
+
+const AppSettingsOrganizationRouteChildren: AppSettingsOrganizationRouteChildren =
+  {
+    AppSettingsOrganizationSectionRoute: AppSettingsOrganizationSectionRoute,
+    AppSettingsOrganizationProjectsRoute:
+      AppSettingsOrganizationProjectsRouteWithChildren,
+    AppSettingsOrganizationStatsRoute: AppSettingsOrganizationStatsRoute,
+  }
+
+const AppSettingsOrganizationRouteWithChildren =
+  AppSettingsOrganizationRoute._addFileChildren(
+    AppSettingsOrganizationRouteChildren,
+  )
+
+interface AppSettingsProjectsProjectIdRouteChildren {
+  AppSettingsProjectsProjectIdSectionRoute: typeof AppSettingsProjectsProjectIdSectionRoute
+  AppSettingsProjectsProjectIdAlertsRoute: typeof AppSettingsProjectsProjectIdAlertsRoute
+  AppSettingsProjectsProjectIdKeysRoute: typeof AppSettingsProjectsProjectIdKeysRoute
+  AppSettingsProjectsProjectIdTeamsRoute: typeof AppSettingsProjectsProjectIdTeamsRoute
+  AppSettingsProjectsProjectIdIndexRoute: typeof AppSettingsProjectsProjectIdIndexRoute
+  AppSettingsProjectsProjectIdSourceMapsBundleIdRoute: typeof AppSettingsProjectsProjectIdSourceMapsBundleIdRoute
+  AppSettingsProjectsProjectIdSourceMapsIndexRoute: typeof AppSettingsProjectsProjectIdSourceMapsIndexRoute
+}
+
+const AppSettingsProjectsProjectIdRouteChildren: AppSettingsProjectsProjectIdRouteChildren =
+  {
+    AppSettingsProjectsProjectIdSectionRoute:
+      AppSettingsProjectsProjectIdSectionRoute,
+    AppSettingsProjectsProjectIdAlertsRoute:
+      AppSettingsProjectsProjectIdAlertsRoute,
+    AppSettingsProjectsProjectIdKeysRoute:
+      AppSettingsProjectsProjectIdKeysRoute,
+    AppSettingsProjectsProjectIdTeamsRoute:
+      AppSettingsProjectsProjectIdTeamsRoute,
+    AppSettingsProjectsProjectIdIndexRoute:
+      AppSettingsProjectsProjectIdIndexRoute,
+    AppSettingsProjectsProjectIdSourceMapsBundleIdRoute:
+      AppSettingsProjectsProjectIdSourceMapsBundleIdRoute,
+    AppSettingsProjectsProjectIdSourceMapsIndexRoute:
+      AppSettingsProjectsProjectIdSourceMapsIndexRoute,
+  }
+
+const AppSettingsProjectsProjectIdRouteWithChildren =
+  AppSettingsProjectsProjectIdRoute._addFileChildren(
+    AppSettingsProjectsProjectIdRouteChildren,
+  )
+
+interface AppSettingsRouteChildren {
+  AppSettingsAccountRoute: typeof AppSettingsAccountRouteWithChildren
+  AppSettingsOrganizationRoute: typeof AppSettingsOrganizationRouteWithChildren
+  AppSettingsIndexRoute: typeof AppSettingsIndexRoute
+  AppSettingsProjectsProjectIdRoute: typeof AppSettingsProjectsProjectIdRouteWithChildren
+}
+
+const AppSettingsRouteChildren: AppSettingsRouteChildren = {
+  AppSettingsAccountRoute: AppSettingsAccountRouteWithChildren,
+  AppSettingsOrganizationRoute: AppSettingsOrganizationRouteWithChildren,
+  AppSettingsIndexRoute: AppSettingsIndexRoute,
+  AppSettingsProjectsProjectIdRoute:
+    AppSettingsProjectsProjectIdRouteWithChildren,
+}
+
+const AppSettingsRouteWithChildren = AppSettingsRoute._addFileChildren(
+  AppSettingsRouteChildren,
+)
+
+interface AppRouteChildren {
+  AppProjectRoute: typeof AppProjectRouteWithChildren
+  AppDashboardsRoute: typeof AppDashboardsRoute
+  AppMonitorsRoute: typeof AppMonitorsRoute
+  AppSettingsRoute: typeof AppSettingsRouteWithChildren
+  AppIndexRoute: typeof AppIndexRoute
+}
+
+const AppRouteChildren: AppRouteChildren = {
+  AppProjectRoute: AppProjectRouteWithChildren,
+  AppDashboardsRoute: AppDashboardsRoute,
+  AppMonitorsRoute: AppMonitorsRoute,
+  AppSettingsRoute: AppSettingsRouteWithChildren,
+  AppIndexRoute: AppIndexRoute,
+}
+
+const AppRouteWithChildren = AppRoute._addFileChildren(AppRouteChildren)
+
+interface AuthRouteChildren {
+  AuthLoginRoute: typeof AuthLoginRoute
+  AuthResetPasswordRoute: typeof AuthResetPasswordRoute
+}
+
+const AuthRouteChildren: AuthRouteChildren = {
+  AuthLoginRoute: AuthLoginRoute,
+  AuthResetPasswordRoute: AuthResetPasswordRoute,
+}
+
+const AuthRouteWithChildren = AuthRoute._addFileChildren(AuthRouteChildren)
+
 const rootRouteChildren: RootRouteChildren = {
-  IndexRoute: IndexRoute,
-  DashboardsRoute: DashboardsRoute,
-  LoginRoute: LoginRoute,
-  MonitorsRoute: MonitorsRoute,
-  ResetPasswordRoute: ResetPasswordRoute,
-  EventsEventIdRoute: EventsEventIdRoute,
-  IssuesIssueIdRoute: IssuesIssueIdRoute,
-  TracesTraceIdRoute: TracesTraceIdRoute,
-  EventsIndexRoute: EventsIndexRoute,
-  IssuesIndexRoute: IssuesIndexRoute,
-  SettingsIndexRoute: SettingsIndexRoute,
-  EventsReleasesVersionRoute: EventsReleasesVersionRoute,
-  SettingsAccountSectionRoute: SettingsAccountSectionRoute,
-  SettingsOrganizationSectionRoute: SettingsOrganizationSectionRoute,
-  SettingsOrganizationStatsRoute: SettingsOrganizationStatsRoute,
-  EventsReleasesIndexRoute: EventsReleasesIndexRoute,
-  SettingsAccountApiAuthTokensRoute: SettingsAccountApiAuthTokensRoute,
-  SettingsOrganizationProjectsNewRoute: SettingsOrganizationProjectsNewRoute,
-  SettingsProjectsProjectIdSectionRoute: SettingsProjectsProjectIdSectionRoute,
-  SettingsProjectsProjectIdAlertsRoute: SettingsProjectsProjectIdAlertsRoute,
-  SettingsProjectsProjectIdKeysRoute: SettingsProjectsProjectIdKeysRoute,
-  SettingsProjectsProjectIdTeamsRoute: SettingsProjectsProjectIdTeamsRoute,
-  SettingsOrganizationProjectsIndexRoute:
-    SettingsOrganizationProjectsIndexRoute,
-  SettingsProjectsProjectIdIndexRoute: SettingsProjectsProjectIdIndexRoute,
-  SettingsProjectsProjectIdSourceMapsBundleIdRoute:
-    SettingsProjectsProjectIdSourceMapsBundleIdRoute,
-  SettingsProjectsProjectIdSourceMapsIndexRoute:
-    SettingsProjectsProjectIdSourceMapsIndexRoute,
+  AppRoute: AppRouteWithChildren,
+  AuthRoute: AuthRouteWithChildren,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)
   ._addFileTypes<FileRouteTypes>()
-
-import type { getRouter } from './router.tsx'
-import type { createStart } from '@tanstack/react-start'
-declare module '@tanstack/react-start' {
-  interface Register {
-    ssr: true
-    router: Awaited<ReturnType<typeof getRouter>>
-  }
-}

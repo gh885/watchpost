@@ -1,73 +1,21 @@
+import { useQuery } from "@tanstack/react-query"
 import * as React from "react"
 
 import { loadHighlighter } from "@/lib/highlighter.tsx"
 
-export function useHighlightedCode(value: string, language: string) {
+export function useHighlightedCode(value: string, language: string): readonly React.ReactNode[] {
   const code = value.endsWith("\n") ? value.slice(0, -1) : value
-  const [loaded, setLoaded] = React.useState<{
-    language: string
-    highlighter: Awaited<ReturnType<typeof loadHighlighter>>
-  } | null>(null)
-  const highlighter = loaded?.language === language ? loaded.highlighter : null
-
-  React.useEffect(() => {
-    let cancelled = false
-
-    const load = async () => {
-      const next = await loadHighlighter(language)
-      if (!cancelled) {
-        setLoaded({ language, highlighter: next })
-      }
-    }
-
-    load().catch(() => {
-      if (!cancelled) {
-        setLoaded(null)
-      }
-    })
-
-    return () => {
-      cancelled = true
-    }
-  }, [language])
-
-  const [done, setDone] = React.useState<{
-    highlighter: typeof highlighter
-    text: string
-    lines: React.ReactNode[]
-    state?: Parameters<NonNullable<typeof highlighter>["highlight"]>[1]
-  }>({ highlighter: null, text: "", lines: [] })
-
-  let next = done
-
-  if (next.highlighter !== highlighter || !code.startsWith(next.text)) {
-    next = { highlighter, text: "", lines: [] }
-  }
-
-  const end = code.lastIndexOf("\n") + 1
-
-  if (highlighter && end > next.text.length) {
-    const result = highlighter.highlight(code.slice(next.text.length, end - 1), next.state)
-
-    next = {
-      highlighter,
-      text: code.slice(0, end),
-      lines: [...next.lines, ...result.lines],
-      state: result.state,
-    }
-  }
-
-  if (next !== done) {
-    setDone(next)
-  }
-
-  const tail = code.slice(end)
+  const { data: highlighter } = useQuery({
+    queryKey: ["shiki-highlighter", language] as const,
+    queryFn: () => loadHighlighter(language),
+    staleTime: Number.POSITIVE_INFINITY,
+    gcTime: Number.POSITIVE_INFINITY,
+  })
 
   return React.useMemo(() => {
-    if (!highlighter) {
+    if (highlighter === undefined || highlighter === null) {
       return code.split("\n")
     }
-
-    return [...next.lines, highlighter.highlight(tail, next.state).lines[0]]
-  }, [code, highlighter, next, tail])
+    return highlighter.highlight(code)
+  }, [code, highlighter])
 }

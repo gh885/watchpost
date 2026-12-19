@@ -2,15 +2,9 @@
   "kind": "dupes",
   "clone_groups": [
     "packages/alerts/src/outbox/tables.ts:26-33|packages/inbox/src/queue/tables.ts:29-34",
-    "apps/console/src/ui/components/search/search-bar.tsx:109-119|apps/console/src/ui/components/search/search-bar.tsx:132-143",
     "apps/console/src/domains/issues/detail/event-view.ts:113-119|apps/console/src/domains/issues/detail/event-view.ts:78-84",
     "packages/releases/src/tables.ts:29-36|packages/releases/src/tables.ts:48-55"
   ],
-  "clone_fingerprints": ["dup:63b4312f:2", "dup:3ce3bf89:2", "dup:4d237631:2", "dup:1997f175:2"],
-  "normalized_clone_fingerprints": [
-    "dup:41866ef4:2",
-    "dup:5e1fad2b:2",
-    "dup:b20dd9fe:2",
-    "dup:23b2ead9:2"
-  ]
+  "clone_fingerprints": ["dup:63b4312f:2", "dup:4d237631:2", "dup:1997f175:2"],
+  "normalized_clone_fingerprints": ["dup:41866ef4:2", "dup:b20dd9fe:2", "dup:23b2ead9:2"]
 }

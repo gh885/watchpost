@@ -8,12 +8,13 @@ import { IconQuestion } from "@sentry/icons/question"
 import { IconSearch } from "@sentry/icons/search"
 import { IconSettings } from "@sentry/icons/settings"
 import { useQueryClient } from "@tanstack/react-query"
-import { Link, useNavigate, useRouterState } from "@tanstack/react-router"
+import { Link, linkOptions, useNavigate, useParams } from "@tanstack/react-router"
 import { cn } from "cn"
-import type { ComponentType, MouseEvent } from "react"
+import type { ComponentType } from "react"
 import { useTranslation } from "react-i18next"
 
-import { authClient } from "#/auth/client.ts"
+import { signOutConsole } from "#/app/context.ts"
+import { useSessionEmail } from "#/auth/client.ts"
 import { useActiveOrganization } from "#/domains/organizations/queries.ts"
 import { useProjects } from "#/domains/projects/queries.ts"
 import {
@@ -38,13 +39,12 @@ import {
 
 import { LocaleSwitcher } from "./LocaleSwitcher.tsx"
 import {
-  resolveSection,
   sectionLabel,
   SECTIONS,
   SETTINGS_SCOPES,
-  settingsProjectIdOf,
   settingsScopeLabel,
-  settingsScopeOf,
+  useActiveSection,
+  useActiveSettingsScope,
 } from "./nav.ts"
 
 const RAIL_LINK =
@@ -68,12 +68,12 @@ const railBody = (
 
 export function NavRail({ inDrawer = false }: { readonly inDrawer?: boolean }) {
   const { t } = useTranslation("nav")
-  const pathname = useRouterState({ select: (s) => s.location.pathname })
-  const section = resolveSection(pathname)
+  const routeProjectId = useParams({ strict: false, select: (params) => params.projectId })
+  const section = useActiveSection()
+  const activeScope = useActiveSettingsScope()
   const { isMobile, openMobile, setOpenMobile, toggleSidebar } = useSidebar()
-  const navigate = useNavigate()
   const { organizationId, organizations } = useActiveOrganization()
-  const projects = useProjects(undefined, { autoSelect: false })
+  const projects = useProjects()
 
   if (isMobile && !inDrawer) {
     return (
@@ -105,20 +105,14 @@ export function NavRail({ inDrawer = false }: { readonly inDrawer?: boolean }) {
   const closeDrawer = () => {
     if (!inDrawer) setOpenMobile(false)
   }
-  const go = (href: string) => (e: MouseEvent<HTMLAnchorElement>) => {
-    e.preventDefault()
-    closeDrawer()
-    void navigate({ href })
-  }
-  const projectId = settingsProjectIdOf(pathname) ?? projects.projects[0]?.projectId
-  const activeScope = settingsScopeOf(pathname)
-  const scopeHrefs = {
-    organization: "/settings/organization/projects",
-    account: "/settings/account/api/auth-tokens",
+  const projectId = routeProjectId ?? projects.projects[0]?.projectId
+  const scopeLinks = {
+    organization: linkOptions({ to: "/settings/organization/projects" }),
+    account: linkOptions({ to: "/settings/account/api/auth-tokens" }),
     project:
       projectId === undefined
-        ? "/settings/organization/projects"
-        : `/settings/projects/${projectId}`,
+        ? linkOptions({ to: "/settings/organization/projects" })
+        : linkOptions({ to: "/settings/projects/$projectId", params: { projectId } }),
   }
 
   return (
@@ -128,14 +122,15 @@ export function NavRail({ inDrawer = false }: { readonly inDrawer?: boolean }) {
     >
       <div className="flex h-header w-full flex-none items-center justify-center border-b">
         {section === "settings" ? (
-          <a
-            href="/issues"
+          <Link
+            to="/issues"
+            search={{}}
             aria-label={t("actions.backToApp")}
             className="flex size-8 items-center justify-center rounded-md text-muted-foreground hover:bg-hover hover:text-foreground"
-            onClick={go("/issues")}
+            onClick={closeDrawer}
           >
             <IconArrow direction="left" aria-hidden="true" className="size-4" />
-          </a>
+          </Link>
         ) : (
           <DropdownMenu>
             <DropdownMenuTrigger
@@ -171,16 +166,16 @@ export function NavRail({ inDrawer = false }: { readonly inDrawer?: boolean }) {
               const label = settingsScopeLabel(t, id)
               const active = id === activeScope
               return (
-                <a
+                <Link
                   key={id}
-                  href={scopeHrefs[id]}
+                  {...scopeLinks[id]}
                   aria-current={active ? "page" : undefined}
                   data-active={active}
                   className={RAIL_LINK}
-                  onClick={go(scopeHrefs[id])}
+                  onClick={closeDrawer}
                 >
                   {railBody(icon, label)}
-                </a>
+                </Link>
               )
             })
           : SECTIONS.map(({ id, to, icon }) => (
@@ -304,7 +299,7 @@ function AccountMenu() {
   const { isMobile } = useSidebar()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const email = authClient.useSession().data?.user.email
+  const email = useSessionEmail()
   const themeOptions: readonly { readonly value: ThemePreference; readonly label: string }[] = [
     { value: "system", label: t("theme.system") },
     { value: "light", label: t("theme.light") },
@@ -359,9 +354,7 @@ function AccountMenu() {
         <DropdownMenuItem
           onClick={() => {
             void (async () => {
-              await authClient.signOut()
-              await queryClient.cancelQueries()
-              queryClient.clear()
+              await signOutConsole(queryClient)
               await navigate({ to: "/login", search: {} })
             })()
           }}

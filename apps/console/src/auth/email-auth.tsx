@@ -1,40 +1,51 @@
 import { IconArrow } from "@sentry/icons/arrow"
 import { IconGithub } from "@sentry/icons/github"
 import { IconGoogle } from "@sentry/icons/google"
+import { useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
 import { SOCIAL_PROVIDER_VALUES, type SocialProvider } from "@watchpost/identity"
-import { useMachine } from "@xstate/react"
+import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import { authClient } from "#/auth/client.ts"
-import { emailAuthMachine } from "#/auth/email-auth.machine.ts"
+import { authClient, sessionQueries } from "#/auth/client.ts"
 import { useSocialProviders } from "#/shared/api/public-config.ts"
-import { Alert, AlertDescription, Button, submitFormWithFocus, toast, useAppForm } from "@/index.ts"
+import { Alert, AlertDescription, AppForm, Button, toast, useAppForm } from "@/index.ts"
 
 const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+$/u
+
+type EmailAuthView =
+  | { readonly kind: "signIn"; readonly failure?: string }
+  | { readonly kind: "recovery"; readonly failure?: string }
+  | { readonly kind: "recoverySent"; readonly email: string }
 
 export function EmailAuth() {
   const { t } = useTranslation("app")
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const providers = useSocialProviders()
-  const [snapshot, send] = useMachine(emailAuthMachine)
-  const isRecovery = snapshot.matches("recovery")
-  const recoverySent = snapshot.matches({ recovery: "sent" })
-  const { failure, recoveryEmail } = snapshot.context
+  const [view, setView] = useState<EmailAuthView>({ kind: "signIn" })
+  const isRecovery = view.kind !== "signIn"
+  const recoverySent = view.kind === "recoverySent"
+  const failure = view.kind === "recoverySent" ? undefined : view.failure
+
   const clearFailure = () => {
-    if (failure !== undefined) send({ type: "CLEAR_FAILURE" })
+    setView((current) =>
+      current.kind !== "recoverySent" && current.failure !== undefined
+        ? { kind: current.kind }
+        : current,
+    )
   }
 
   const form = useAppForm({
     defaultValues: { email: "", password: "" },
     onSubmit: async ({ value }) => {
-      send({ type: "CLEAR_FAILURE" })
+      clearFailure()
       if (isRecovery) {
         const { error } = await authClient.requestPasswordReset({ email: value.email })
-        send(
+        setView(
           error
-            ? { type: "FAIL", message: t("auth.resetRequestFailed") }
-            : { type: "RECOVERY_SENT", email: value.email },
+            ? { kind: "recovery", failure: t("auth.resetRequestFailed") }
+            : { kind: "recoverySent", email: value.email },
         )
         return
       }
@@ -42,8 +53,12 @@ export function EmailAuth() {
         email: value.email,
         password: value.password,
       })
-      if (error) send({ type: "FAIL", message: t("auth.invalidCredentials") })
-      else await navigate({ to: "/issues", search: {} })
+      if (error) {
+        setView({ kind: "signIn", failure: t("auth.invalidCredentials") })
+        return
+      }
+      await queryClient.invalidateQueries({ queryKey: sessionQueries.current().queryKey })
+      await navigate({ to: "/issues", search: {} })
     },
   })
 
@@ -88,13 +103,7 @@ export function EmailAuth() {
           {t("auth.or")}
         </div>
       </div>
-      <form
-        className="auth-form flex flex-col gap-2"
-        noValidate
-        onSubmit={(event) => {
-          submitFormWithFocus(event, () => form.handleSubmit())
-        }}
-      >
+      <AppForm form={form} className="auth-form flex flex-col gap-2">
         {failure !== undefined && (
           <Alert variant="destructive">
             <AlertDescription>{failure}</AlertDescription>
@@ -102,13 +111,13 @@ export function EmailAuth() {
         )}
         {recoverySent ? (
           <Alert>
-            <AlertDescription>{t("auth.recoverySent", { email: recoveryEmail })}</AlertDescription>
+            <AlertDescription>{t("auth.recoverySent", { email: view.email })}</AlertDescription>
           </Alert>
         ) : (
           <form.AppField
             name="email"
             validators={{
-              onSubmit: ({ value }) =>
+              onDynamic: ({ value }) =>
                 EMAIL_PATTERN.test(value.trim()) ? undefined : t("auth.emailInvalid"),
             }}
           >
@@ -130,7 +139,7 @@ export function EmailAuth() {
           <form.AppField
             name="password"
             validators={{
-              onSubmit: ({ value }) => (value === "" ? t("auth.passwordRequired") : undefined),
+              onDynamic: ({ value }) => (value === "" ? t("auth.passwordRequired") : undefined),
             }}
           >
             {(field) => (
@@ -153,21 +162,19 @@ export function EmailAuth() {
             variant="ghost"
             size="xs"
             onClick={() => {
-              send({ type: isRecovery ? "SWITCH_TO_SIGN_IN" : "SWITCH_TO_RECOVERY" })
+              setView({ kind: isRecovery ? "signIn" : "recovery" })
             }}
           >
             {isRecovery && <IconArrow direction="left" aria-hidden="true" />}
             {isRecovery ? t("auth.backToSignIn") : t("auth.forgotPassword")}
           </Button>
           {!recoverySent && (
-            <form.AppForm>
-              <form.SubmitButton size="sm" className="auth-submit">
-                {isRecovery ? t("auth.resetPassword") : t("auth.submit")}
-              </form.SubmitButton>
-            </form.AppForm>
+            <form.SubmitButton size="sm" className="auth-submit">
+              {isRecovery ? t("auth.resetPassword") : t("auth.submit")}
+            </form.SubmitButton>
           )}
         </div>
-      </form>
+      </AppForm>
     </>
   )
 }
