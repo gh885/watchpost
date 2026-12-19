@@ -21,6 +21,7 @@ import { QueryBoundary } from "#/shared/query/QueryState.tsx"
 import { ConfirmDialog } from "#/shared/ui/ConfirmDialog.tsx"
 import { CopyableInput } from "#/shared/ui/CopyableInput.tsx"
 import {
+  AppForm,
   Badge,
   Button,
   Dialog,
@@ -29,9 +30,8 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Input,
   Label,
-  Switch,
+  useAppForm,
 } from "@/index.ts"
 
 export const Route = createFileRoute("/settings/projects/$projectId/keys")({
@@ -54,7 +54,6 @@ function ProjectKeysRoute() {
   const remove = useDeleteProjectKey(projectId)
   const update = useUpdateProjectKey(projectId)
   const [dialog, setDialog] = useState<KeyDialogState>({ kind: "idle" })
-  const [configRun, setConfigRun] = useState(0)
   const close = () => {
     setDialog({ kind: "idle" })
   }
@@ -110,7 +109,6 @@ function ProjectKeysRoute() {
                       size="sm"
                       disabled={!canAdmin}
                       onClick={() => {
-                        setConfigRun((count) => count + 1)
                         setDialog({ kind: "configure", publicKey: key.publicKey })
                       }}
                     >
@@ -165,21 +163,19 @@ function ProjectKeysRoute() {
         )}
       </QueryBoundary>
 
-      <KeyConfigDialog
-        key={configRun}
-        projectId={projectId}
-        projectKey={
-          selectedKey === undefined
-            ? undefined
-            : {
-                publicKey: selectedKey.publicKey,
-                name: Option.getOrUndefined(selectedKey.name),
-                enabled: selectedKey.enabled,
-              }
-        }
-        canAdmin={canAdmin}
-        onClose={close}
-      />
+      {selectedKey !== undefined && (
+        <KeyConfigDialog
+          key={selectedKey.publicKey}
+          projectId={projectId}
+          projectKey={{
+            publicKey: selectedKey.publicKey,
+            name: Option.getOrElse(selectedKey.name, () => ""),
+            enabled: selectedKey.enabled,
+          }}
+          canAdmin={canAdmin}
+          onClose={close}
+        />
+      )}
 
       <ConfirmDialog
         open={dialog.kind === "delete"}
@@ -205,27 +201,45 @@ function ProjectKeysRoute() {
 
 function KeyConfigDialog(p: {
   readonly projectId: string
-  readonly projectKey:
-    | {
-        readonly publicKey: string
-        readonly name?: string | undefined
-        readonly enabled: boolean
-      }
-    | undefined
+  readonly projectKey: {
+    readonly publicKey: string
+    readonly name: string
+    readonly enabled: boolean
+  }
   readonly canAdmin: boolean
   readonly onClose: () => void
 }) {
   const { t } = useTranslation("settings")
   const { t: tc } = useTranslation("common")
   const update = useUpdateProjectKey(p.projectId)
-  const initialName = p.projectKey?.name ?? ""
-  const initialEnabled = p.projectKey?.enabled ?? true
-  const [name, setName] = useState(initialName)
-  const [enabled, setEnabled] = useState(initialEnabled)
+  const form = useAppForm({
+    defaultValues: {
+      name: p.projectKey.name,
+      enabled: p.projectKey.enabled,
+    },
+    onSubmit: async ({ value }) => {
+      try {
+        await update.mutateAsync(
+          {
+            publicKey: p.projectKey.publicKey,
+            ...(value.name === p.projectKey.name ? {} : { name: value.name }),
+            ...(value.enabled === p.projectKey.enabled ? {} : { enabled: value.enabled }),
+          },
+          mutationToast({
+            success: t("keys.saved"),
+            error: t("keys.saveFailed"),
+            onSuccess: p.onClose,
+          }),
+        )
+      } catch {
+        return
+      }
+    },
+  })
 
   return (
     <Dialog
-      open={p.projectKey !== undefined}
+      open
       onOpenChange={(open) => {
         if (!open) p.onClose()
       }}
@@ -235,64 +249,32 @@ function KeyConfigDialog(p: {
           <DialogTitle>{t("keys.configure")}</DialogTitle>
           <DialogDescription>{t("keys.configureDescription")}</DialogDescription>
         </DialogHeader>
-        {p.projectKey !== undefined && (
-          <div className="flex flex-col gap-4">
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="key-name">{t("keys.name.label")}</Label>
-              <Input
-                id="key-name"
-                value={name}
+        <AppForm form={form} className="flex flex-col gap-4">
+          <form.AppField name="name">
+            {(field) => <field.TextField label={t("keys.name.label")} disabled={!p.canAdmin} />}
+          </form.AppField>
+          <form.AppField name="enabled">
+            {(field) => (
+              <field.SwitchField
+                label={t("keys.enabledLabel")}
+                description={t("keys.enabledDescription")}
                 disabled={!p.canAdmin}
-                onChange={(e) => {
-                  setName(e.target.value)
-                }}
               />
-            </div>
-            <div className="flex items-center justify-between gap-4">
-              <div className="flex flex-col gap-1">
-                <Label htmlFor="key-enabled">{t("keys.enabledLabel")}</Label>
-                <p className="text-xs text-muted-foreground">{t("keys.enabledDescription")}</p>
-              </div>
-              <Switch
-                id="key-enabled"
-                checked={enabled}
-                disabled={!p.canAdmin}
-                onCheckedChange={setEnabled}
-              />
-            </div>
-            <div className="flex flex-col gap-1">
-              <Label>{t("keys.publicKey")}</Label>
-              <span className="font-mono text-xs break-all text-muted-foreground">
-                {p.projectKey.publicKey}
-              </span>
-            </div>
+            )}
+          </form.AppField>
+          <div className="flex flex-col gap-1">
+            <Label>{t("keys.publicKey")}</Label>
+            <span className="font-mono text-xs break-all text-muted-foreground">
+              {p.projectKey.publicKey}
+            </span>
           </div>
-        )}
-        <DialogFooter>
-          <Button variant="outline" onClick={p.onClose}>
-            {tc("actions.cancel")}
-          </Button>
-          <Button
-            disabled={!p.canAdmin || update.isPending}
-            onClick={() => {
-              if (p.projectKey === undefined) return
-              update.mutate(
-                {
-                  publicKey: p.projectKey.publicKey,
-                  ...(name === initialName ? {} : { name }),
-                  ...(enabled === initialEnabled ? {} : { enabled }),
-                },
-                mutationToast({
-                  success: t("keys.saved"),
-                  error: t("keys.saveFailed"),
-                  onSuccess: p.onClose,
-                }),
-              )
-            }}
-          >
-            {tc("actions.save")}
-          </Button>
-        </DialogFooter>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={p.onClose}>
+              {tc("actions.cancel")}
+            </Button>
+            <form.SubmitButton disabled={!p.canAdmin}>{tc("actions.save")}</form.SubmitButton>
+          </DialogFooter>
+        </AppForm>
       </DialogContent>
     </Dialog>
   )

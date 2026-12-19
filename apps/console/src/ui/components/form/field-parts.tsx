@@ -1,6 +1,13 @@
 import { useId, type ChangeEvent, type ChangeEventHandler, type ReactNode } from "react"
 
-import { Field, FieldDescription, FieldError, FieldLabel } from "@/components/ui/field.tsx"
+import {
+  Field,
+  FieldContent,
+  FieldDescription,
+  FieldError,
+  FieldLabel,
+  FieldTitle,
+} from "@/components/ui/field.tsx"
 
 import { useFieldContext } from "./contexts.ts"
 
@@ -14,31 +21,54 @@ const normalizeErrors = (errors: readonly unknown[]) =>
     return undefined
   })
 
+export interface FieldMetaState {
+  readonly inputId: string
+  readonly invalid: boolean
+  readonly errors: ({ message?: string } | undefined)[]
+  readonly descriptionId: string | undefined
+  readonly errorId: string | undefined
+  readonly describedBy: string | undefined
+}
+
+export function useFieldMeta<T>(hasDescription = false) {
+  const field = useFieldContext<T>()
+  const uid = useId()
+  const invalid = field.state.meta.isTouched && !field.state.meta.isValid
+  const errors = normalizeErrors(field.state.meta.errors)
+  const hasError = errors.some((error) => error?.message !== undefined)
+  const inputId = `${uid}-input`
+  const descriptionId = hasDescription ? `${uid}-description` : undefined
+  const errorId = invalid && hasError ? `${uid}-error` : undefined
+  const describedByValue = [descriptionId, errorId].filter((value) => value !== undefined).join(" ")
+
+  return {
+    field,
+    meta: {
+      inputId,
+      invalid,
+      errors,
+      descriptionId,
+      errorId,
+      describedBy: describedByValue === "" ? undefined : describedByValue,
+    } satisfies FieldMetaState,
+  }
+}
+
 export function useTextFieldBinding(
   onChange?: ChangeEventHandler<HTMLInputElement>,
   hasDescription = false,
 ) {
-  const field = useFieldContext<string>()
-  const uid = useId()
-  const invalid = field.state.meta.isTouched && !field.state.meta.isValid
-  const normalizedErrors = normalizeErrors(field.state.meta.errors)
-  const hasError = normalizedErrors.some((error) => error?.message !== undefined)
-  const descriptionId = hasDescription ? `${uid}-description` : undefined
-  const errorId = invalid && hasError ? `${uid}-error` : undefined
-  const describedBy = [descriptionId, errorId].filter((value) => value !== undefined).join(" ")
+  const { field, meta } = useFieldMeta<string>(hasDescription)
 
   return {
     field,
-    invalid,
-    normalizedErrors,
-    descriptionId,
-    errorId,
+    meta,
     inputProps: {
-      id: field.name,
+      id: meta.inputId,
       name: field.name,
       value: field.state.value,
-      "aria-invalid": invalid,
-      "aria-describedby": describedBy === "" ? undefined : describedBy,
+      "aria-invalid": meta.invalid,
+      "aria-describedby": meta.describedBy,
       onBlur: field.handleBlur,
       onChange: (event: ChangeEvent<HTMLInputElement>) => {
         field.handleChange(event.target.value)
@@ -49,32 +79,89 @@ export function useTextFieldBinding(
 }
 
 export function FieldShell({
-  id,
+  meta,
+  bindLabel = true,
   label,
   description,
-  descriptionId,
-  errors,
-  errorId,
-  invalid,
+  orientation = "vertical",
+  className,
   children,
 }: {
-  readonly id: string
-  readonly label?: string | undefined
-  readonly description?: string | undefined
-  readonly descriptionId?: string | undefined
-  readonly errors: ({ message?: string } | undefined)[]
-  readonly errorId?: string | undefined
-  readonly invalid: boolean
+  readonly meta: FieldMetaState
+  readonly bindLabel?: boolean
+  readonly label?: string
+  readonly description?: string
+  readonly orientation?: "vertical" | "horizontal"
+  readonly className?: string
   readonly children: ReactNode
 }) {
+  const heading =
+    label === undefined ? null : bindLabel ? (
+      <FieldLabel htmlFor={meta.inputId}>{label}</FieldLabel>
+    ) : (
+      <FieldTitle>{label}</FieldTitle>
+    )
+  const helper =
+    description === undefined ? null : (
+      <FieldDescription id={meta.descriptionId}>{description}</FieldDescription>
+    )
+  const errorNode = meta.invalid ? <FieldError id={meta.errorId} errors={meta.errors} /> : null
+
+  if (orientation === "horizontal") {
+    return (
+      <Field orientation="horizontal" data-invalid={meta.invalid} className={className}>
+        <FieldContent>
+          {heading}
+          {helper}
+          {errorNode}
+        </FieldContent>
+        {children}
+      </Field>
+    )
+  }
+
   return (
-    <Field data-invalid={invalid}>
-      {label === undefined ? null : <FieldLabel htmlFor={id}>{label}</FieldLabel>}
+    <Field data-invalid={meta.invalid} className={className}>
+      {heading}
       {children}
-      {description === undefined ? null : (
-        <FieldDescription id={descriptionId}>{description}</FieldDescription>
-      )}
-      <FieldError id={errorId} errors={errors} />
+      {helper}
+      {errorNode}
     </Field>
+  )
+}
+
+export function FieldControl({
+  label,
+  description,
+  orientation,
+  className,
+  children,
+}: {
+  readonly label?: string
+  readonly description?: string
+  readonly orientation?: "vertical" | "horizontal"
+  readonly className?: string
+  readonly children:
+    | ReactNode
+    | ((meta: { readonly invalid: boolean; readonly describedBy?: string }) => ReactNode)
+}) {
+  const { meta } = useFieldMeta<unknown>(description !== undefined)
+
+  return (
+    <FieldShell
+      meta={meta}
+      bindLabel={false}
+      {...(label === undefined ? {} : { label })}
+      {...(description === undefined ? {} : { description })}
+      {...(orientation === undefined ? {} : { orientation })}
+      {...(className === undefined ? {} : { className })}
+    >
+      {typeof children === "function"
+        ? children({
+            invalid: meta.invalid,
+            ...(meta.describedBy === undefined ? {} : { describedBy: meta.describedBy }),
+          })
+        : children}
+    </FieldShell>
   )
 }

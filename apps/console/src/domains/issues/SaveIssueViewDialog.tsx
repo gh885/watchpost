@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next"
 import {
   Alert,
   AlertDescription,
+  AppForm,
   Button,
   Dialog,
   DialogContent,
@@ -12,7 +13,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  submitFormWithFocus,
   useAppForm,
 } from "@/index.ts"
 
@@ -73,17 +73,11 @@ export function SaveIssueViewDialog({
           <DialogTitle>{existing ? t("views.edit") : t("feed.saveAs")}</DialogTitle>
           <DialogDescription>{t("views.privateDescription")}</DialogDescription>
         </DialogHeader>
-        <form
-          noValidate
-          className="flex flex-col gap-4"
-          onSubmit={(e) => {
-            submitFormWithFocus(e, () => form.handleSubmit())
-          }}
-        >
+        <AppForm form={form} className="flex flex-col gap-4">
           <form.AppField
             name="name"
             validators={{
-              onChange: ({ value }) =>
+              onDynamic: ({ value }) =>
                 value.trim().length > 0 && value.trim().length <= 120
                   ? undefined
                   : t("views.nameInvalid"),
@@ -97,14 +91,12 @@ export function SaveIssueViewDialog({
             </Alert>
           )}
           <DialogFooter>
-            <Button variant="outline" onClick={onClose}>
+            <Button type="button" variant="outline" onClick={onClose}>
               {t("views.cancel")}
             </Button>
-            <form.AppForm>
-              <form.SubmitButton>{t("views.save")}</form.SubmitButton>
-            </form.AppForm>
+            <form.SubmitButton>{t("views.save")}</form.SubmitButton>
           </DialogFooter>
-        </form>
+        </AppForm>
       </DialogContent>
     </Dialog>
   )

@@ -1,6 +1,6 @@
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
-import type { ProjectListItem, UpdateProjectArgs } from "@watchpost/contract"
-import { Option } from "effect"
+import { SlugSchema, type ProjectListItem, type UpdateProjectArgs } from "@watchpost/contract"
+import { Option, Schema } from "effect"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -12,7 +12,9 @@ import { pageTitle } from "#/shared/lib/route.ts"
 import { mutationToast } from "#/shared/query/mutations.ts"
 import { QueryBoundary } from "#/shared/query/QueryState.tsx"
 import { ConfirmDialog } from "#/shared/ui/ConfirmDialog.tsx"
-import { Button, Input } from "@/index.ts"
+import { AppForm, Button, Input, useAppForm } from "@/index.ts"
+
+const decodeSlug = Schema.decodeUnknownOption(SlugSchema)
 
 export const Route = createFileRoute("/settings/projects/$projectId/")({
   head: ({ match }) => ({
@@ -48,36 +50,52 @@ function EditableSettingsRow(p: {
   readonly placeholder?: string
   readonly trim?: boolean
   readonly disabled: boolean
-  readonly onSave: (value: string, reset: () => void) => void
+  readonly validate?: (value: string) => string | undefined
+  readonly onSave: (value: string) => Promise<void>
 }) {
   const { t: tc } = useTranslation("common")
-  const [edited, setEdited] = useState<string | undefined>(undefined)
-  const value = edited ?? p.initialValue
-  const normalized = p.trim === true ? value.trim() : value
+  const normalize = (value: string) => (p.trim === true ? value.trim() : value)
+  const form = useAppForm({
+    defaultValues: { value: p.initialValue },
+    onSubmit: async ({ value }) => {
+      const normalized = normalize(value.value)
+      if (normalized === p.initialValue) return
+      await p.onSave(normalized)
+      form.reset({ value: normalized })
+    },
+  })
 
   return (
     <SettingsRow label={p.label} description={p.description}>
-      <Input
-        value={value}
-        disabled={p.disabled}
-        placeholder={p.placeholder}
-        onChange={(e) => {
-          setEdited(e.target.value)
-        }}
-        size="lg"
-        className="min-w-0 flex-1"
-        aria-label={p.label}
-      />
-      <Button
-        disabled={p.disabled || normalized === p.initialValue}
-        onClick={() => {
-          p.onSave(normalized, () => {
-            setEdited(undefined)
-          })
-        }}
-      >
-        {tc("actions.save")}
-      </Button>
+      <AppForm form={form} className="flex w-full items-start gap-2">
+        <form.AppField
+          name="value"
+          {...(p.validate === undefined
+            ? {}
+            : {
+                validators: {
+                  onDynamic: ({ value }) => p.validate?.(normalize(value)),
+                },
+              })}
+        >
+          {(field) => (
+            <field.TextField
+              fieldClassName="min-w-0 flex-1"
+              disabled={p.disabled}
+              placeholder={p.placeholder}
+              size="lg"
+              aria-label={p.label}
+            />
+          )}
+        </form.AppField>
+        <form.Subscribe selector={(state) => normalize(state.values.value) === p.initialValue}>
+          {(unchanged) => (
+            <form.SubmitButton disabled={p.disabled || unchanged}>
+              {tc("actions.save")}
+            </form.SubmitButton>
+          )}
+        </form.Subscribe>
+      </AppForm>
     </SettingsRow>
   )
 }
@@ -90,15 +108,18 @@ function Settings({ project }: { readonly project: ProjectListItem }) {
   const [confirming, setConfirming] = useState(false)
   const disabled = !project.canAdmin || update.isPending
 
-  const save = (payload: UpdateProjectArgs["payload"], reset: () => void) => {
-    update.mutate(
-      payload,
-      mutationToast({
-        success: t("project.details.saved"),
-        error: t("project.details.failed"),
-        onSuccess: reset,
-      }),
-    )
+  const save = async (payload: UpdateProjectArgs["payload"]) => {
+    try {
+      await update.mutateAsync(
+        payload,
+        mutationToast({
+          success: t("project.details.saved"),
+          error: t("project.details.failed"),
+        }),
+      )
+    } catch {
+      return
+    }
   }
 
   return (
@@ -110,9 +131,10 @@ function Settings({ project }: { readonly project: ProjectListItem }) {
           initialValue={project.slug}
           trim
           disabled={disabled}
-          onSave={(slug, reset) => {
-            save({ slug }, reset)
-          }}
+          validate={(slug) =>
+            Option.isSome(decodeSlug(slug)) ? undefined : t("projects.new.slug.invalid")
+          }
+          onSave={(slug) => save({ slug })}
         />
         <SettingsRow
           label={t("project.details.id.label")}
@@ -133,9 +155,7 @@ function Settings({ project }: { readonly project: ProjectListItem }) {
           initialValue={Option.getOrElse(project.platform, () => "")}
           placeholder={t("projects.new.platform.placeholder")}
           disabled={disabled}
-          onSave={(platform, reset) => {
-            save({ platform }, reset)
-          }}
+          onSave={(platform) => save({ platform })}
         />
       </SettingsCard>
 

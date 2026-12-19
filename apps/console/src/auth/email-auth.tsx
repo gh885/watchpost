@@ -9,7 +9,7 @@ import { useTranslation } from "react-i18next"
 import { authClient } from "#/auth/client.ts"
 import { emailAuthMachine } from "#/auth/email-auth.machine.ts"
 import { useSocialProviders } from "#/shared/api/public-config.ts"
-import { Alert, AlertDescription, Button, submitFormWithFocus, toast, useAppForm } from "@/index.ts"
+import { Alert, AlertDescription, AppForm, Button, toast, useAppForm } from "@/index.ts"
 
 const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+$/u
 
@@ -88,13 +88,7 @@ export function EmailAuth() {
           {t("auth.or")}
         </div>
       </div>
-      <form
-        className="auth-form flex flex-col gap-2"
-        noValidate
-        onSubmit={(event) => {
-          submitFormWithFocus(event, () => form.handleSubmit())
-        }}
-      >
+      <AppForm form={form} className="auth-form flex flex-col gap-2">
         {failure !== undefined && (
           <Alert variant="destructive">
             <AlertDescription>{failure}</AlertDescription>
@@ -108,7 +102,7 @@ export function EmailAuth() {
           <form.AppField
             name="email"
             validators={{
-              onSubmit: ({ value }) =>
+              onDynamic: ({ value }) =>
                 EMAIL_PATTERN.test(value.trim()) ? undefined : t("auth.emailInvalid"),
             }}
           >
@@ -130,7 +124,7 @@ export function EmailAuth() {
           <form.AppField
             name="password"
             validators={{
-              onSubmit: ({ value }) => (value === "" ? t("auth.passwordRequired") : undefined),
+              onDynamic: ({ value }) => (value === "" ? t("auth.passwordRequired") : undefined),
             }}
           >
             {(field) => (
@@ -160,14 +154,12 @@ export function EmailAuth() {
             {isRecovery ? t("auth.backToSignIn") : t("auth.forgotPassword")}
           </Button>
           {!recoverySent && (
-            <form.AppForm>
-              <form.SubmitButton size="sm" className="auth-submit">
-                {isRecovery ? t("auth.resetPassword") : t("auth.submit")}
-              </form.SubmitButton>
-            </form.AppForm>
+            <form.SubmitButton size="sm" className="auth-submit">
+              {isRecovery ? t("auth.resetPassword") : t("auth.submit")}
+            </form.SubmitButton>
           )}
         </div>
-      </form>
+      </AppForm>
     </>
   )
 }

@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next"
 
 import { authClient } from "#/auth/client.ts"
 import { resetPasswordMachine } from "#/auth/reset-password.machine.ts"
-import { Alert, AlertDescription, Button, submitFormWithFocus, useAppForm } from "@/index.ts"
+import { Alert, AlertDescription, AppForm, Button, useAppForm } from "@/index.ts"
 
 const MIN_PASSWORD_LENGTH = 8
 
@@ -87,13 +87,7 @@ function ResetPasswordPage() {
           <div>{backToSignIn}</div>
         </div>
       ) : (
-        <form
-          className="auth-form gap-6"
-          noValidate
-          onSubmit={(event) => {
-            submitFormWithFocus(event, () => form.handleSubmit())
-          }}
-        >
+        <AppForm form={form} className="auth-form gap-6">
           {snapshot.context.failed ? (
             <Alert variant="destructive">
               <AlertDescription>{t("auth.resetFailed")}</AlertDescription>
@@ -102,7 +96,7 @@ function ResetPasswordPage() {
           <form.AppField
             name="password"
             validators={{
-              onSubmit: ({ value }) =>
+              onDynamic: ({ value }) =>
                 value.length < MIN_PASSWORD_LENGTH ? t("auth.passwordTooShort") : undefined,
             }}
           >
@@ -120,11 +114,9 @@ function ResetPasswordPage() {
           </form.AppField>
           <div className="flex items-center justify-between">
             {backToSignIn}
-            <form.AppForm>
-              <form.SubmitButton size="sm">{t("auth.resetPassword")}</form.SubmitButton>
-            </form.AppForm>
+            <form.SubmitButton size="sm">{t("auth.resetPassword")}</form.SubmitButton>
           </div>
-        </form>
+        </AppForm>
       )}
     </>
   )

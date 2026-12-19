@@ -18,6 +18,7 @@ import { CopyableInput } from "#/shared/ui/CopyableInput.tsx"
 import {
   Alert,
   AlertDescription,
+  AppForm,
   Button,
   Checkbox,
   Dialog,
@@ -26,13 +27,13 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Input,
   Label,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
+  useAppForm,
 } from "@/index.ts"
 
 export const Route = createFileRoute("/settings/account/api/auth-tokens")({
@@ -52,10 +53,29 @@ const PERMISSION_GROUPS = [
 ] as const satisfies readonly (readonly [string, readonly AuthScope[]])[]
 
 type PermissionLevel = "none" | "read" | "write"
+type PermissionLevels = Readonly<Record<string, PermissionLevel>>
 type TokenDialog =
   | { readonly kind: "idle" | "create" }
   | { readonly kind: "issued"; readonly token: string }
   | { readonly kind: "revoke"; readonly tokenId: string }
+
+const INITIAL_LEVELS: PermissionLevels = {}
+const INITIAL_PROJECT_IDS: string[] = []
+
+const collectScopes = (levels: PermissionLevels): readonly AuthScope[] =>
+  PERMISSION_GROUPS.flatMap(([id, list]) => {
+    const level = levels[id] ?? "none"
+    return level === "none"
+      ? []
+      : list.filter((scope) => (level === "read" ? scope.endsWith(":read") : true))
+  })
+
+const parseExpiryDays = (raw: string): number | undefined => {
+  const trimmed = raw.trim()
+  if (trimmed === "") return undefined
+  if (!/^\d+$/.test(trimmed)) return Number.NaN
+  return Number.parseInt(trimmed, 10)
+}
 
 function TokensRoute() {
   const { t, i18n } = useTranslation("settings")
@@ -64,7 +84,6 @@ function TokensRoute() {
   const create = useCreateToken()
   const revoke = useRevokeToken()
   const [dialog, setDialog] = useState<TokenDialog>({ kind: "idle" })
-  const [createRun, setCreateRun] = useState(0)
   const close = () => {
     setDialog({ kind: "idle" })
   }
@@ -78,7 +97,6 @@ function TokensRoute() {
             <Button
               size="sm"
               onClick={() => {
-                setCreateRun((count) => count + 1)
                 setDialog({ kind: "create" })
               }}
             >
@@ -144,24 +162,27 @@ function TokensRoute() {
         </section>
       </SettingsPage>
 
-      <CreateTokenDialog
-        key={createRun}
-        open={dialog.kind === "create"}
-        projects={projects}
-        pending={create.isPending}
-        onClose={close}
-        onSubmit={(payload) => {
-          create.mutate(
-            payload,
-            mutationToast({
-              error: t("tokens.createFailed"),
-              onSuccess: (result) => {
-                setDialog({ kind: "issued", token: result.token })
-              },
-            }),
-          )
-        }}
-      />
+      {dialog.kind === "create" && (
+        <CreateTokenDialog
+          projects={projects}
+          onClose={close}
+          onSubmit={async (payload) => {
+            try {
+              await create.mutateAsync(
+                payload,
+                mutationToast({
+                  error: t("tokens.createFailed"),
+                  onSuccess: (result) => {
+                    setDialog({ kind: "issued", token: result.token })
+                  },
+                }),
+              )
+            } catch {
+              return
+            }
+          }}
+        />
+      )}
 
       <Dialog
         open={dialog.kind === "issued"}
@@ -217,30 +238,18 @@ function TokensRoute() {
 }
 
 function CreateTokenDialog(p: {
-  readonly open: boolean
   readonly projects: readonly { readonly projectId: string; readonly slug: string }[]
-  readonly pending: boolean
   readonly onClose: () => void
   readonly onSubmit: (payload: {
     readonly name?: string
     readonly scopes: readonly AuthScope[]
     readonly projectIds: readonly string[]
     readonly expiresInDays?: number
-  }) => void
+  }) => Promise<void>
 }) {
   const { t } = useTranslation("settings")
   const { t: tc } = useTranslation("common")
-  const [name, setName] = useState("")
-  const [levels, setLevels] = useState<Record<string, PermissionLevel>>({})
-  const [projectIds, setProjectIds] = useState<readonly string[]>([])
-  const [expiresInDays, setExpiresInDays] = useState("")
-  const selectedProjects = new Set(projectIds)
-  const scopes = PERMISSION_GROUPS.flatMap(([id, list]) => {
-    const level = levels[id] ?? "none"
-    return level === "none"
-      ? []
-      : list.filter((s) => (level === "read" ? s.endsWith(":read") : true))
-  })
+
   const permissionLabels: Record<(typeof PERMISSION_GROUPS)[number][0], string> = {
     organization: t("tokens.permissions.organization"),
     project: t("tokens.permissions.project"),
@@ -249,10 +258,35 @@ function CreateTokenDialog(p: {
     event: t("tokens.permissions.event"),
     alert: t("tokens.permissions.alert"),
   }
+  const levelLabels: Record<PermissionLevel, string> = {
+    none: t("tokens.permissions.none"),
+    read: t("tokens.permissions.read"),
+    write: t("tokens.permissions.write"),
+  }
+
+  const form = useAppForm({
+    defaultValues: {
+      name: "",
+      levels: INITIAL_LEVELS,
+      projectIds: INITIAL_PROJECT_IDS,
+      expiresInDays: "",
+    },
+    onSubmit: async ({ value }) => {
+      const trimmedName = value.name.trim()
+      const scopes = collectScopes(value.levels)
+      const days = parseExpiryDays(value.expiresInDays)
+      await p.onSubmit({
+        ...(trimmedName === "" ? {} : { name: trimmedName }),
+        scopes,
+        projectIds: value.projectIds,
+        ...(days === undefined || Number.isNaN(days) ? {} : { expiresInDays: days }),
+      })
+    },
+  })
 
   return (
     <Dialog
-      open={p.open}
+      open
       onOpenChange={(next) => {
         if (!next) p.onClose()
       }}
@@ -262,106 +296,141 @@ function CreateTokenDialog(p: {
           <DialogTitle>{t("tokens.create")}</DialogTitle>
           <DialogDescription>{t("tokens.createDescription")}</DialogDescription>
         </DialogHeader>
-        <div className="flex flex-col gap-4">
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="token-name">{t("tokens.name.label")}</Label>
-            <Input
-              id="token-name"
-              value={name}
-              placeholder={t("tokens.name.placeholder")}
-              onChange={(e) => {
-                setName(e.target.value)
-              }}
-            />
-          </div>
-          <div className="flex flex-col gap-2">
-            <Label>{t("tokens.permissions.label")}</Label>
-            <div className="divide-y rounded-lg border">
-              {PERMISSION_GROUPS.map(([id]) => (
-                <div key={id} className="flex items-center justify-between gap-4 px-3 py-2">
-                  <span className="text-sm">{permissionLabels[id]}</span>
-                  <Select
-                    value={levels[id] ?? "none"}
-                    onValueChange={(v) => {
-                      setLevels((prev) => ({
-                        ...prev,
-                        [id]: v === "read" || v === "write" ? v : "none",
-                      }))
-                    }}
-                  >
-                    <SelectTrigger size="sm" className="w-40">
-                      <SelectValue />
-                    </SelectTrigger>
-                    <SelectContent>
-                      <SelectItem value="none">{t("tokens.permissions.none")}</SelectItem>
-                      <SelectItem value="read">{t("tokens.permissions.read")}</SelectItem>
-                      <SelectItem value="write">{t("tokens.permissions.write")}</SelectItem>
-                    </SelectContent>
-                  </Select>
-                </div>
-              ))}
-            </div>
-            <p className="font-mono text-xs text-muted-foreground">
-              {scopes.length === 0 ? t("tokens.previewEmpty") : scopes.join(", ")}
-            </p>
-          </div>
-          <div className="flex flex-col gap-2">
-            <Label>{t("tokens.projects.label")}</Label>
-            <p className="text-xs text-muted-foreground">{t("tokens.projects.description")}</p>
-            <div className="flex max-h-40 flex-col gap-2 overflow-y-auto">
-              {p.projects.map((project) => (
-                <div key={project.projectId} className="flex items-center gap-2">
-                  <Checkbox
-                    id={`token-project-${project.projectId}`}
-                    checked={selectedProjects.has(project.projectId)}
-                    onCheckedChange={(checked) => {
-                      setProjectIds((prev) =>
-                        checked
-                          ? [...prev, project.projectId]
-                          : prev.filter((id) => id !== project.projectId),
-                      )
-                    }}
-                  />
-                  <Label htmlFor={`token-project-${project.projectId}`}>{project.slug}</Label>
-                </div>
-              ))}
-            </div>
-          </div>
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="token-expiry">{t("tokens.expiry.label")}</Label>
-            <Input
-              id="token-expiry"
-              type="number"
-              min={1}
-              max={365}
-              value={expiresInDays}
-              placeholder={t("tokens.expiry.placeholder")}
-              onChange={(e) => {
-                setExpiresInDays(e.target.value)
-              }}
-            />
-          </div>
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={p.onClose}>
-            {tc("actions.cancel")}
-          </Button>
-          <Button
-            disabled={scopes.length === 0 || p.pending}
-            onClick={() => {
-              const trimmedName = name.trim()
-              const days = Number.parseInt(expiresInDays, 10)
-              p.onSubmit({
-                ...(trimmedName === "" ? {} : { name: trimmedName }),
-                scopes,
-                projectIds,
-                ...(Number.isNaN(days) ? {} : { expiresInDays: days }),
-              })
+        <AppForm form={form} className="flex flex-col gap-4">
+          <form.AppField name="name">
+            {(field) => (
+              <field.TextField
+                label={t("tokens.name.label")}
+                placeholder={t("tokens.name.placeholder")}
+              />
+            )}
+          </form.AppField>
+          <form.AppField
+            name="levels"
+            validators={{
+              onDynamic: ({ value }) =>
+                collectScopes(value).length > 0 ? undefined : t("tokens.previewEmpty"),
             }}
           >
-            {t("tokens.create")}
-          </Button>
-        </DialogFooter>
+            {(field) => {
+              const scopes = collectScopes(field.state.value)
+              return (
+                <field.FieldControl label={t("tokens.permissions.label")}>
+                  {({ invalid, describedBy }) => (
+                    <>
+                      <div className="divide-y rounded-lg border">
+                        {PERMISSION_GROUPS.map(([id]) => {
+                          const currentLevel = field.state.value[id] ?? "none"
+                          return (
+                            <div
+                              key={id}
+                              className="flex items-center justify-between gap-4 px-3 py-2"
+                            >
+                              <span className="text-sm">{permissionLabels[id]}</span>
+                              <Select
+                                value={currentLevel}
+                                onValueChange={(next) => {
+                                  field.handleChange({
+                                    ...field.state.value,
+                                    [id]: next === "read" || next === "write" ? next : "none",
+                                  })
+                                }}
+                                onOpenChange={(open) => {
+                                  if (!open) field.handleBlur()
+                                }}
+                              >
+                                <SelectTrigger
+                                  size="sm"
+                                  className="w-40"
+                                  aria-label={permissionLabels[id]}
+                                  aria-invalid={invalid}
+                                  aria-describedby={describedBy}
+                                >
+                                  <SelectValue>{levelLabels[currentLevel]}</SelectValue>
+                                </SelectTrigger>
+                                <SelectContent>
+                                  <SelectItem value="none">{levelLabels.none}</SelectItem>
+                                  <SelectItem value="read">{levelLabels.read}</SelectItem>
+                                  <SelectItem value="write">{levelLabels.write}</SelectItem>
+                                </SelectContent>
+                              </Select>
+                            </div>
+                          )
+                        })}
+                      </div>
+                      {scopes.length > 0 ? (
+                        <p className="font-mono text-xs text-muted-foreground">
+                          {scopes.join(", ")}
+                        </p>
+                      ) : invalid ? null : (
+                        <p className="font-mono text-xs text-muted-foreground">
+                          {t("tokens.previewEmpty")}
+                        </p>
+                      )}
+                    </>
+                  )}
+                </field.FieldControl>
+              )
+            }}
+          </form.AppField>
+          <form.AppField name="projectIds">
+            {(field) => {
+              const selectedProjects = new Set(field.state.value)
+              return (
+                <field.FieldControl
+                  label={t("tokens.projects.label")}
+                  description={t("tokens.projects.description")}
+                >
+                  <div className="flex max-h-40 flex-col gap-2 overflow-y-auto">
+                    {p.projects.map((project) => (
+                      <div key={project.projectId} className="flex items-center gap-2">
+                        <Checkbox
+                          id={`token-project-${project.projectId}`}
+                          checked={selectedProjects.has(project.projectId)}
+                          onCheckedChange={(checked) => {
+                            const next = checked
+                              ? [...field.state.value, project.projectId]
+                              : field.state.value.filter((id) => id !== project.projectId)
+                            field.handleChange(next)
+                          }}
+                        />
+                        <Label htmlFor={`token-project-${project.projectId}`}>{project.slug}</Label>
+                      </div>
+                    ))}
+                  </div>
+                </field.FieldControl>
+              )
+            }}
+          </form.AppField>
+          <form.AppField
+            name="expiresInDays"
+            validators={{
+              onDynamic: ({ value }) => {
+                const days = parseExpiryDays(value)
+                if (days === undefined) return undefined
+                return Number.isFinite(days) && days >= 1 && days <= 365
+                  ? undefined
+                  : t("tokens.expiry.invalid")
+              },
+            }}
+          >
+            {(field) => (
+              <field.TextField
+                label={t("tokens.expiry.label")}
+                placeholder={t("tokens.expiry.placeholder")}
+                type="number"
+                min={1}
+                max={365}
+              />
+            )}
+          </form.AppField>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={p.onClose}>
+              {tc("actions.cancel")}
+            </Button>
+            <form.SubmitButton>{t("tokens.create")}</form.SubmitButton>
+          </DialogFooter>
+        </AppForm>
       </DialogContent>
     </Dialog>
   )

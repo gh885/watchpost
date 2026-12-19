@@ -1,10 +1,9 @@
 import { IconDelete } from "@sentry/icons/delete"
 import { createFileRoute, Link } from "@tanstack/react-router"
 import type { AlertRuleView, CreateAlertRuleArgs } from "@watchpost/contract"
-import { cn } from "cn"
 import { Option } from "effect"
 import type { TFunction } from "i18next"
-import { useState } from "react"
+import { useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { AlertDeliveriesCard } from "#/domains/alerts/AlertDeliveriesCard.tsx"
@@ -24,6 +23,7 @@ import { mutationToast } from "#/shared/query/mutations.ts"
 import { QueryBoundary } from "#/shared/query/QueryState.tsx"
 import { ConfirmDialog } from "#/shared/ui/ConfirmDialog.tsx"
 import {
+  AppForm,
   Badge,
   Button,
   Dialog,
@@ -32,13 +32,6 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Input,
-  Label,
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
   Skeleton,
   Switch,
   Table,
@@ -47,6 +40,8 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  useAppForm,
+  type SelectFieldOption,
 } from "@/index.ts"
 
 export const Route = createFileRoute("/settings/projects/$projectId/alerts")({
@@ -294,33 +289,38 @@ function ProjectAlertsRoute() {
         <AlertDeliveriesCard projectId={projectId} canAdmin={canAdmin} />
       </SettingsPage>
 
-      <RuleDialog
-        key={dialog.kind === "create" ? "new" : dialog.kind === "edit" ? dialog.rule.id : "closed"}
-        rule={dialog.kind === "create" ? "new" : dialog.kind === "edit" ? dialog.rule : undefined}
-        busy={create.isPending || update.isPending}
-        onClose={close}
-        onSubmit={(payload) => {
-          if (dialog.kind === "create") {
-            create.mutate(
-              payload,
-              mutationToast({
-                success: t("alerts.created"),
-                error: t("alerts.createFailed"),
-                onSuccess: close,
-              }),
-            )
-          } else if (dialog.kind === "edit") {
-            update.mutate(
-              { ruleId: dialog.rule.id, payload },
-              mutationToast({
-                success: t("alerts.updated"),
-                error: t("alerts.updateFailed"),
-                onSuccess: close,
-              }),
-            )
-          }
-        }}
-      />
+      {(dialog.kind === "create" || dialog.kind === "edit") && (
+        <RuleDialog
+          key={dialog.kind === "create" ? "new" : dialog.rule.id}
+          {...(dialog.kind === "edit" ? { existing: dialog.rule } : {})}
+          onClose={close}
+          onSubmit={async (payload) => {
+            try {
+              if (dialog.kind === "create") {
+                await create.mutateAsync(
+                  payload,
+                  mutationToast({
+                    success: t("alerts.created"),
+                    error: t("alerts.createFailed"),
+                    onSuccess: close,
+                  }),
+                )
+              } else {
+                await update.mutateAsync(
+                  { ruleId: dialog.rule.id, payload },
+                  mutationToast({
+                    success: t("alerts.updated"),
+                    error: t("alerts.updateFailed"),
+                    onSuccess: close,
+                  }),
+                )
+              }
+            } catch {
+              return
+            }
+          }}
+        />
+      )}
 
       <ConfirmDialog
         open={dialog.kind === "delete"}
@@ -348,70 +348,67 @@ function ProjectAlertsRoute() {
   )
 }
 
+const parseStrictInt = (raw: string) =>
+  /^\d+$/.test(raw.trim()) ? Number.parseInt(raw.trim(), 10) : Number.NaN
+
 function RuleDialog(p: {
-  readonly rule: AlertRuleView | "new" | undefined
-  readonly busy: boolean
+  readonly existing?: AlertRuleView
   readonly onClose: () => void
-  readonly onSubmit: (payload: CreateAlertRuleArgs["payload"]) => void
+  readonly onSubmit: (payload: CreateAlertRuleArgs["payload"]) => Promise<void>
 }) {
   const { t } = useTranslation("settings")
   const { t: tc } = useTranslation("common")
-  const existing = p.rule === "new" ? undefined : p.rule
+  const { existing } = p
   const freq = existing?.condition.type === "event_frequency" ? existing.condition : undefined
-  const [form, setForm] = useState({
-    name: existing?.name ?? "",
-    type: existing?.condition.type ?? "new_issue",
-    threshold: String(freq?.threshold ?? 10),
-    windowSeconds: String(freq?.window_seconds ?? 3600),
-    throttleSeconds: String(existing?.throttleSeconds ?? 300),
-    webhook: existing?.actions[0]?.url ?? "",
-    enabled: existing?.enabled ?? true,
-  })
-  const patch = (next: Partial<typeof form>) => {
-    setForm((prev) => ({ ...prev, ...next }))
-  }
-  const thresholdValue = Number.parseInt(form.threshold, 10)
-  const windowValue = Number.parseInt(form.windowSeconds, 10)
-  const throttleValue = Number.parseInt(form.throttleSeconds, 10)
-  const valid =
-    form.name.trim().length > 0 &&
-    Number.isFinite(throttleValue) &&
-    throttleValue >= 0 &&
-    (form.type !== "event_frequency" ||
-      (Number.isFinite(thresholdValue) &&
-        thresholdValue >= 0 &&
-        Number.isFinite(windowValue) &&
-        windowValue > 0))
-
-  const field = (
-    id: string,
-    label: string,
-    key: "name" | "threshold" | "windowSeconds" | "throttleSeconds" | "webhook",
-    opts?: {
-      readonly hint?: string
-      readonly placeholder?: string
-      readonly numeric?: boolean
-      readonly className?: string
-    },
-  ) => (
-    <div className={cn("flex flex-col gap-2", opts?.className)}>
-      <Label htmlFor={id}>{label}</Label>
-      <Input
-        id={id}
-        inputMode={opts?.numeric === true ? "numeric" : undefined}
-        placeholder={opts?.placeholder}
-        value={form[key]}
-        onChange={(e) => {
-          patch({ [key]: e.target.value })
-        }}
-      />
-      {opts?.hint !== undefined && <p className="text-xs text-muted-foreground">{opts.hint}</p>}
-    </div>
+  const conditionOptions = useMemo<readonly SelectFieldOption[]>(
+    () => [
+      { value: "new_issue", label: t("alerts.condition.newIssue") },
+      { value: "regression", label: t("alerts.condition.regression") },
+      { value: "event_frequency", label: t("alerts.condition.frequency") },
+    ],
+    [t],
   )
+
+  const form = useAppForm({
+    defaultValues: {
+      name: existing?.name ?? "",
+      type: existing?.condition.type ?? "new_issue",
+      threshold: String(freq?.threshold ?? 10),
+      windowSeconds: String(freq?.window_seconds ?? 3600),
+      throttleSeconds: String(existing?.throttleSeconds ?? 300),
+      webhook: existing?.actions[0]?.url ?? "",
+      enabled: existing?.enabled ?? true,
+    },
+    onSubmit: async ({ value }) => {
+      const url = value.webhook.trim()
+      const condition: CreateAlertRuleArgs["payload"]["condition"] =
+        value.type === "event_frequency"
+          ? {
+              type: "event_frequency",
+              threshold: parseStrictInt(value.threshold),
+              window_seconds: parseStrictInt(value.windowSeconds),
+            }
+          : { type: value.type }
+      await p.onSubmit({
+        name: value.name.trim(),
+        condition,
+        throttleSeconds: parseStrictInt(value.throttleSeconds),
+        enabled: value.enabled,
+        actions: url === "" ? [] : [{ type: "webhook", url }],
+      })
+    },
+  })
+
+  const validateNonNegativeInt = ({ value }: { readonly value: string }) => {
+    const parsed = parseStrictInt(value)
+    return Number.isFinite(parsed) && parsed >= 0
+      ? undefined
+      : t("alerts.dialog.nonNegativeInteger")
+  }
 
   return (
     <Dialog
-      open={p.rule !== undefined}
+      open
       onOpenChange={(open) => {
         if (!open) p.onClose()
       }}
@@ -423,87 +420,94 @@ function RuleDialog(p: {
           </DialogTitle>
           <DialogDescription>{t("alerts.dialog.description")}</DialogDescription>
         </DialogHeader>
-        <div className="flex flex-col gap-4">
-          {field("alert-name", t("alerts.dialog.name"), "name")}
-          <div className="flex flex-col gap-2">
-            <Label htmlFor="alert-condition">{t("alerts.dialog.condition")}</Label>
-            <Select
-              value={form.type}
-              onValueChange={(v) => {
-                patch({ type: v === "regression" || v === "event_frequency" ? v : "new_issue" })
-              }}
-            >
-              <SelectTrigger id="alert-condition">
-                <SelectValue>{conditionLabel(t, form.type)}</SelectValue>
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value="new_issue">{t("alerts.condition.newIssue")}</SelectItem>
-                <SelectItem value="regression">{t("alerts.condition.regression")}</SelectItem>
-                <SelectItem value="event_frequency">{t("alerts.condition.frequency")}</SelectItem>
-              </SelectContent>
-            </Select>
-          </div>
-          {form.type === "event_frequency" && (
-            <div className="flex gap-3">
-              {field("alert-threshold", t("alerts.dialog.threshold"), "threshold", {
-                numeric: true,
-                className: "flex-1",
-              })}
-              {field("alert-window", t("alerts.dialog.window"), "windowSeconds", {
-                hint: t("alerts.dialog.windowHint"),
-                numeric: true,
-                className: "flex-1",
-              })}
-            </div>
-          )}
-          {field("alert-throttle", t("alerts.dialog.throttle"), "throttleSeconds", {
-            hint: t("alerts.dialog.throttleHint"),
-            numeric: true,
-          })}
-          {field("alert-webhook", t("alerts.dialog.webhook"), "webhook", {
-            placeholder: "https://example.com/hook",
-            hint: t("alerts.dialog.webhookHint"),
-          })}
-          <div className="flex items-center gap-2">
-            <Switch
-              id="alert-enabled"
-              checked={form.enabled}
-              onCheckedChange={(enabled) => {
-                patch({ enabled })
-              }}
-            />
-            <Label htmlFor="alert-enabled">{t("alerts.dialog.enabled")}</Label>
-          </div>
-        </div>
-        <DialogFooter>
-          <Button variant="outline" onClick={p.onClose}>
-            {tc("actions.cancel")}
-          </Button>
-          <Button
-            disabled={!valid || p.busy}
-            onClick={() => {
-              const url = form.webhook.trim()
-              p.onSubmit({
-                name: form.name.trim(),
-                condition:
-                  form.type === "event_frequency"
-                    ? {
-                        type: "event_frequency",
-                        threshold: thresholdValue,
-                        window_seconds: windowValue,
-                      }
-                    : { type: form.type },
-                throttleSeconds: throttleValue,
-                enabled: form.enabled,
-                actions: url === "" ? [] : [{ type: "webhook", url }],
-              })
+        <AppForm form={form} className="flex flex-col gap-4">
+          <form.AppField
+            name="name"
+            validators={{
+              onDynamic: ({ value }) =>
+                value.trim().length > 0 ? undefined : t("alerts.dialog.nameRequired"),
             }}
           >
-            {existing === undefined
-              ? t("alerts.dialog.submitCreate")
-              : t("alerts.dialog.submitSave")}
-          </Button>
-        </DialogFooter>
+            {(field) => <field.TextField label={t("alerts.dialog.name")} required />}
+          </form.AppField>
+          <form.AppField name="type">
+            {(field) => (
+              <field.SelectField label={t("alerts.dialog.condition")} options={conditionOptions} />
+            )}
+          </form.AppField>
+          <form.Subscribe selector={(state) => state.values.type === "event_frequency"}>
+            {(isFrequency) =>
+              isFrequency ? (
+                <div className="flex gap-3">
+                  <form.AppField
+                    name="threshold"
+                    validators={{ onDynamic: validateNonNegativeInt }}
+                  >
+                    {(field) => (
+                      <field.TextField
+                        label={t("alerts.dialog.threshold")}
+                        inputMode="numeric"
+                        fieldClassName="flex-1"
+                      />
+                    )}
+                  </form.AppField>
+                  <form.AppField
+                    name="windowSeconds"
+                    validators={{
+                      onDynamic: ({ value }) => {
+                        const parsed = parseStrictInt(value)
+                        return Number.isFinite(parsed) && parsed > 0
+                          ? undefined
+                          : t("alerts.dialog.positiveInteger")
+                      },
+                    }}
+                  >
+                    {(field) => (
+                      <field.TextField
+                        label={t("alerts.dialog.window")}
+                        description={t("alerts.dialog.windowHint")}
+                        inputMode="numeric"
+                        fieldClassName="flex-1"
+                      />
+                    )}
+                  </form.AppField>
+                </div>
+              ) : null
+            }
+          </form.Subscribe>
+          <form.AppField name="throttleSeconds" validators={{ onDynamic: validateNonNegativeInt }}>
+            {(field) => (
+              <field.TextField
+                label={t("alerts.dialog.throttle")}
+                description={t("alerts.dialog.throttleHint")}
+                inputMode="numeric"
+              />
+            )}
+          </form.AppField>
+          <form.AppField name="webhook">
+            {(field) => (
+              <field.TextField
+                label={t("alerts.dialog.webhook")}
+                description={t("alerts.dialog.webhookHint")}
+                placeholder="https://example.com/hook"
+                spellCheck={false}
+              />
+            )}
+          </form.AppField>
+          <form.AppField name="enabled">
+            {(field) => <field.SwitchField label={t("alerts.dialog.enabled")} />}
+          </form.AppField>
+          <DialogFooter>
+            <Button type="button" variant="outline" onClick={p.onClose}>
+              {tc("actions.cancel")}
+            </Button>
+            <form.SubmitButton>
+              {existing === undefined
+                ? t("alerts.dialog.submitCreate")
+                : t("alerts.dialog.submitSave")}
+            </form.SubmitButton>
+          </DialogFooter>
+        </AppForm>
       </DialogContent>
     </Dialog>
   )
