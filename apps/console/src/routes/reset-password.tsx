@@ -1,14 +1,19 @@
 import { IconArrow } from "@sentry/icons/arrow"
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
-import { useMachine } from "@xstate/react"
-import { useEffect } from "react"
+import { useEffect, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { authClient } from "#/auth/client.ts"
-import { resetPasswordMachine } from "#/auth/reset-password.machine.ts"
 import { Alert, AlertDescription, AppForm, Button, useAppForm } from "@/index.ts"
 
 const MIN_PASSWORD_LENGTH = 8
+const REDIRECT_SECONDS = 3
+
+type ResetPasswordView =
+  | { readonly kind: "editing"; readonly failed: boolean }
+  | { readonly kind: "invalidToken" }
+  | { readonly kind: "countdown"; readonly remaining: number }
+  | { readonly kind: "redirecting" }
 
 export const Route = createFileRoute("/reset-password")({
   staticData: { layout: "auth" },
@@ -19,39 +24,49 @@ export const Route = createFileRoute("/reset-password")({
 })
 
 function ResetPasswordPage() {
+  const { token } = Route.useSearch()
+  return <ResetPasswordContent key={token} token={token} />
+}
+
+function ResetPasswordContent({ token }: { readonly token: string }) {
   const { t } = useTranslation("app")
   const navigate = useNavigate()
-  const { token } = Route.useSearch()
-  const hasToken = token !== ""
-
-  const [snapshot, send] = useMachine(
-    resetPasswordMachine.provide({
-      actions: {
-        onRedirect: () => {
-          void navigate({ to: "/login" })
-        },
-      },
-    }),
-    { input: { hasToken } },
+  const [view, setView] = useState<ResetPasswordView>(() =>
+    token === "" ? { kind: "invalidToken" } : { kind: "editing", failed: false },
   )
 
   useEffect(() => {
-    send({ type: "TOKEN_CHANGED", hasToken })
-  }, [hasToken, send])
+    if (view.kind !== "countdown") return undefined
+    const timer = window.setTimeout(() => {
+      if (view.remaining <= 1) {
+        setView({ kind: "redirecting" })
+        void navigate({ to: "/login" })
+        return
+      }
+      setView({ kind: "countdown", remaining: view.remaining - 1 })
+    }, 1000)
+    return () => {
+      window.clearTimeout(timer)
+    }
+  }, [navigate, view])
 
   const form = useAppForm({
     defaultValues: { password: "" },
     onSubmit: async ({ value }) => {
-      send({ type: "SUBMIT_START" })
+      setView({ kind: "editing", failed: false })
       const result = await authClient.resetPassword({
         newPassword: value.password,
         token,
       })
       if (result.error) {
-        send({ type: result.error.status === 400 ? "INVALID_TOKEN" : "FAILED" })
+        setView(
+          result.error.status === 400
+            ? { kind: "invalidToken" }
+            : { kind: "editing", failed: true },
+        )
         return
       }
-      send({ type: "SUCCEEDED" })
+      setView({ kind: "countdown", remaining: REDIRECT_SECONDS })
     },
   })
 
@@ -66,20 +81,19 @@ function ResetPasswordPage() {
     </Button>
   )
 
-  const done = snapshot.matches("countdown") || snapshot.matches("redirecting")
-  const invalid = snapshot.matches("invalidToken")
-
   return (
     <>
       <h1 className="m-0 text-center text-3xl leading-tight font-medium">{t("auth.resetTitle")}</h1>
-      {done ? (
+      {view.kind === "countdown" || view.kind === "redirecting" ? (
         <div className="flex flex-col gap-4">
           <p className="text-center">{t("auth.resetDone")}</p>
           <p className="text-center text-sm text-muted-foreground">
-            {t("auth.resetRedirect", { seconds: snapshot.context.remaining })}
+            {t("auth.resetRedirect", {
+              seconds: view.kind === "countdown" ? view.remaining : 0,
+            })}
           </p>
         </div>
-      ) : invalid ? (
+      ) : view.kind === "invalidToken" ? (
         <div className="flex flex-col gap-4">
           <Alert variant="warning">
             <AlertDescription>{t("auth.resetInvalid")}</AlertDescription>
@@ -88,7 +102,7 @@ function ResetPasswordPage() {
         </div>
       ) : (
         <AppForm form={form} className="auth-form gap-6">
-          {snapshot.context.failed ? (
+          {view.failed ? (
             <Alert variant="destructive">
               <AlertDescription>{t("auth.resetFailed")}</AlertDescription>
             </Alert>

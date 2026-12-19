@@ -291,7 +291,7 @@ export function IssueEventBody({
             : {})}
         >
           {diagnostics.length > 0 && (
-            <div className="console-issue-detail-diagnostics mb-2 flex flex-wrap items-center justify-between gap-2 rounded-md border bg-surface px-3 py-2">
+            <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-md border bg-surface px-3 py-2">
               <ul className="flex flex-col gap-1 text-xs">
                 {diagnostics.map((d) => (
                   <li

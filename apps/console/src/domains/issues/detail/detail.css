@@ -54,10 +54,6 @@
   font-weight: var(--font-weight-medium);
 }
 
-.console-issue-detail-diagnostics {
-  margin-bottom: var(--space-md);
-}
-
 .console-issue-detail-frame-source-number {
   width: 1%;
 }
@@ -120,23 +116,9 @@
   }
 }
 
-.console-issue-detail-search {
-  [data-slot="input-group"] {
-    height: 36px;
-    border-radius: var(--radius-lg);
-    background: var(--color-debossed-neutral);
-  }
-
-  [data-slot="input-group-addon"] {
-    padding: 0 0 0 var(--space-md);
-    color: var(--color-muted-foreground);
-  }
-
-  [data-slot="input-group-control"] {
-    height: 34px;
-    padding-left: var(--space-sm);
-    line-height: 1;
-  }
+.console-issue-detail-search [data-slot="input-group"] {
+  border-radius: var(--radius-lg);
+  background: var(--color-debossed-neutral);
 }
 
 .console-issue-detail-volume-grid {
