@@ -3,8 +3,17 @@ import "./lib/css-properties.ts"
 export * from "./components/data-table/data-table.tsx"
 export * from "./components/form/form.tsx"
 export type { SelectFieldOption } from "./components/form/select-field.tsx"
-export * from "./components/search/query.ts"
-export * from "./components/search/search-bar.tsx"
+export {
+  serializeSearchQuery,
+  serializeSearchToken,
+  type SearchFilterKeyOption,
+  type SearchFilterKeySection,
+  type SearchFilterKeyType,
+  type SearchFilterValueOption,
+  type SearchToken,
+  type SearchTokenInvalid,
+} from "./components/search/query.ts"
+export { SearchBar, type SearchBarLabels } from "./components/search/search-bar.tsx"
 export * from "./components/theme-provider.tsx"
 export * from "./components/ui/accordion.tsx"
 export * from "./components/ui/alert.tsx"

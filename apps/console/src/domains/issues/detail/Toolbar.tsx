@@ -1,16 +1,14 @@
 import { IconChevron } from "@sentry/icons/chevron"
+import { useQueryClient, type QueryClient } from "@tanstack/react-query"
 import { EVENT_TYPE_VALUES, LEVEL_VALUES } from "@watchpost/contract"
-import {
-  EVENT_SEARCH_FIELD_KEYS,
-  EVENT_SEARCH_KNOWN_KEYS,
-  parseEventSearchSyntax,
-} from "@watchpost/issues"
+import { EVENT_SEARCH_FIELD_KEYS, EVENT_SEARCH_KNOWN_KEYS } from "@watchpost/issues"
 import type { TFunction } from "i18next"
 import { useTranslation } from "react-i18next"
 
 import { IssueDateRange } from "#/domains/issues/IssueDateRange.tsx"
 import { useIssueTagKeys, useIssueTagValues } from "#/domains/issues/queries.ts"
 import { issueSearchLabels } from "#/domains/issues/search-labels.ts"
+import { parseEventSearchTokens } from "#/domains/issues/search-query.ts"
 import {
   customTagKeyOptions,
   hasFilterValuesLoader,
@@ -18,7 +16,6 @@ import {
 } from "#/domains/issues/search-suggestions.ts"
 import type { IssueDetailSearch, IssueDetailSearchPatch } from "#/domains/issues/search.ts"
 import { IssueEnvironmentFilter } from "#/domains/issues/SearchableFilterMenu.tsx"
-import { parseSearchQuery, type SearchToken } from "@/components/search/query.ts"
 import {
   Button,
   ButtonGroup,
@@ -39,9 +36,6 @@ const FIELD_VALUE_KEYS = [
   "url",
   "platform",
 ] as const
-
-const parseEventSearchTokens = (query: string): SearchToken[] =>
-  parseSearchQuery(query, parseEventSearchSyntax)
 
 const eventFieldDescription = (
   key: (typeof EVENT_SEARCH_FIELD_KEYS)[number],
@@ -67,6 +61,7 @@ const eventFieldDescription = (
 }
 
 const eventFieldKeyOptions = (
+  queryClient: QueryClient,
   t: TFunction<"issues">,
   projectId: string,
 ): readonly SearchFilterKeyOption[] =>
@@ -87,16 +82,18 @@ const eventFieldKeyOptions = (
       }
     }
     if (FIELD_VALUE_KEYS.some((value) => value === key)) {
-      return { key, description, getValues: tagValuesLoader(projectId, key) }
+      return { key, description, getValues: tagValuesLoader(queryClient, projectId, key) }
     }
     return { key, type: "string" as const, description }
   })
 
 const eventSearchSections = ({
+  queryClient,
   t,
   projectId,
   customKeys,
 }: {
+  readonly queryClient: QueryClient
   readonly t: TFunction<"issues">
   readonly projectId: string
   readonly customKeys: readonly { readonly value: string; readonly count: number }[]
@@ -106,11 +103,12 @@ const eventSearchSections = ({
     {
       label: t("detail.eventSearch.sectionFields"),
       keys: [
-        ...eventFieldKeyOptions(t, projectId),
+        ...eventFieldKeyOptions(queryClient, t, projectId),
         {
           key: "has",
           description: t("detail.eventSearch.keyHas"),
           getValues: hasFilterValuesLoader({
+            queryClient,
             projectId,
             builtinKeys: EVENT_SEARCH_FIELD_KEYS,
             isKnownKey: (key) => known.has(key),
@@ -121,6 +119,7 @@ const eventSearchSections = ({
     {
       label: t("detail.eventSearch.sectionTags"),
       keys: customTagKeyOptions({
+        queryClient,
         t,
         projectId,
         customKeys,
@@ -144,11 +143,12 @@ export function IssueDetailToolbar({
   readonly onToggleAside: () => void
 }) {
   const { t } = useTranslation("issues")
+  const queryClient = useQueryClient()
   const values = (useIssueTagValues(projectId, "environment").data?.values ?? []).map(
     (item) => item.value,
   )
   const tagKeys = useIssueTagKeys(projectId).data?.keys ?? []
-  const sections = eventSearchSections({ t, projectId, customKeys: tagKeys })
+  const sections = eventSearchSections({ queryClient, t, projectId, customKeys: tagKeys })
   return (
     <div className="flex min-h-9 shrink-0 items-center gap-1.5">
       <ButtonGroup>
@@ -169,6 +169,7 @@ export function IssueDetailToolbar({
       <div className="console-issue-detail-search flex min-w-0 flex-1">
         <SearchBar
           id="issue-event-search"
+          scopeKey={projectId}
           className="min-w-0 flex-1"
           ariaLabel={t("detail.toolbar.filterEvents")}
           placeholder={t("detail.toolbar.filterEvents")}

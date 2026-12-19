@@ -235,9 +235,10 @@ export const issueQueries = {
               )
           : skipToken,
     }),
-  tagValues: (projectId?: string, key?: string) =>
-    queryOptions({
-      queryKey: [...issueQueries.all(projectId), "tag-values", key] as const,
+  tagValues: (projectId?: string, key?: string, search?: string) => {
+    const normalizedSearch = search === "" ? undefined : search
+    return queryOptions({
+      queryKey: [...issueQueries.all(projectId), "tag-values", key, normalizedSearch] as const,
       queryFn:
         hasId(projectId) && hasId(key)
           ? ({ signal }) =>
@@ -245,29 +246,39 @@ export const issueQueries = {
                 Effect.flatMap(ApiClient, (api) =>
                   api.issues.getIssueTagValues({
                     params: { projectId: decodeProjectId(projectId) },
-                    query: { key, limit: 20 },
+                    query: {
+                      key,
+                      ...(normalizedSearch === undefined ? {} : { search: normalizedSearch }),
+                      limit: 20,
+                    },
                   }),
                 ),
                 { signal },
               )
           : skipToken,
-    }),
-  tagKeys: (projectId?: string) =>
-    queryOptions({
-      queryKey: [...issueQueries.all(projectId), "tag-keys"] as const,
+    })
+  },
+  tagKeys: (projectId?: string, search?: string, limit = 50) => {
+    const normalizedSearch = search === "" ? undefined : search
+    return queryOptions({
+      queryKey: [...issueQueries.all(projectId), "tag-keys", normalizedSearch, limit] as const,
       queryFn: hasId(projectId)
         ? ({ signal }) =>
             apiRuntime.runPromise(
               Effect.flatMap(ApiClient, (api) =>
                 api.issues.getIssueTagKeys({
                   params: { projectId: decodeProjectId(projectId) },
-                  query: { limit: 50 },
+                  query: {
+                    ...(normalizedSearch === undefined ? {} : { search: normalizedSearch }),
+                    limit,
+                  },
                 }),
               ),
               { signal },
             )
         : skipToken,
-    }),
+    })
+  },
   views: (projectId?: string) =>
     queryOptions({
       queryKey: [...issueQueries.all(projectId), "views"] as const,

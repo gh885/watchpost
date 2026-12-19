@@ -1,3 +1,6 @@
+import { IconMegaphone } from "@sentry/icons/megaphone"
+import { IconSeer } from "@sentry/icons/seer"
+import { useQueryClient, type QueryClient } from "@tanstack/react-query"
 import { LEVEL_VALUES, type ProjectListItem } from "@watchpost/contract"
 import type { TFunction } from "i18next"
 import { useState } from "react"
@@ -5,11 +8,13 @@ import { useTranslation } from "react-i18next"
 
 import type { OrganizationMember } from "#/domains/organizations/queries.ts"
 import {
-  parseSearchQuery,
+  Button,
+  ButtonGroup,
+  SearchBar,
+  toast,
   type SearchFilterKeyOption,
   type SearchFilterKeySection,
-} from "@/components/search/query.ts"
-import { Button, ButtonGroup, SearchBar, toast } from "@/index.ts"
+} from "@/index.ts"
 
 import { IssueDateRange } from "./IssueDateRange.tsx"
 import { IssueSort } from "./IssueSort.tsx"
@@ -17,6 +22,7 @@ import { useIssueTagKeys, useIssueTagValues } from "./queries.ts"
 import { loadRecentSearches, recordRecentSearch } from "./recent-searches.ts"
 import { SaveIssueViewDialog } from "./SaveIssueViewDialog.tsx"
 import { issueSearchLabels } from "./search-labels.ts"
+import { parseIssueSearchTokens } from "./search-query.ts"
 import {
   customTagKeyOptions,
   hasFilterValuesLoader,
@@ -72,16 +78,14 @@ const issueKeyOptions = (
   assignedFacets: readonly TagCount[],
   members: readonly OrganizationMember[],
 ): readonly SearchFilterKeyOption[] => {
-  const assignedOptions = assignedFacets
-    .map((facet) => {
-      const member = members.find((item) => item.id === facet.value)
-      return {
-        value: facet.value,
-        label: member?.name ?? member?.email ?? facet.value,
-        count: facet.count,
-      }
-    })
-    .filter(Boolean)
+  const assignedOptions = assignedFacets.map((facet) => {
+    const member = members.find((item) => item.id === facet.value)
+    return {
+      value: facet.value,
+      label: member?.name ?? member?.email ?? facet.value,
+      count: facet.count,
+    }
+  })
   return [
     {
       key: "is",
@@ -116,15 +120,7 @@ const issueKeyOptions = (
     {
       key: "assigned",
       description: t("search.assignedDescription"),
-      getValues: (searchTerm: string) => {
-        const wanted = searchTerm.toLowerCase()
-        const options = assignedOptions.filter(
-          (option) =>
-            option.value.toLowerCase().includes(wanted) ||
-            option.label.toLowerCase().includes(wanted),
-        )
-        return Promise.resolve([{ value: "none", description: t("feed.unassigned") }, ...options])
-      },
+      values: [{ value: "none", description: t("feed.unassigned") }, ...assignedOptions],
     },
     {
       key: "priority",
@@ -169,10 +165,12 @@ const eventFilterKeyOptions = (t: TFunction<"issues">): readonly SearchFilterKey
 ]
 
 const eventTagKeyOptions = ({
+  queryClient,
   t,
   projectId,
   customKeys,
 }: {
+  readonly queryClient: QueryClient
   readonly t: TFunction<"issues">
   readonly projectId: string | undefined
   readonly customKeys: readonly TagCount[]
@@ -180,23 +178,25 @@ const eventTagKeyOptions = ({
   {
     key: "environment",
     description: t("search.keyEnvironment"),
-    getValues: tagValuesLoader(projectId, "environment"),
+    getValues: tagValuesLoader(queryClient, projectId, "environment"),
   },
   {
     key: "release",
     description: t("search.keyRelease"),
-    getValues: tagValuesLoader(projectId, "release"),
+    getValues: tagValuesLoader(queryClient, projectId, "release"),
   },
   {
     key: "has",
     description: t("search.keyHas"),
     getValues: hasFilterValuesLoader({
+      queryClient,
       projectId,
       builtinKeys: BUILTIN_EVENT_TAG_KEYS,
       isKnownKey: (key) => KNOWN_SEARCH_KEYS.has(key),
     }),
   },
   ...customTagKeyOptions({
+    queryClient,
     t,
     projectId,
     customKeys,
@@ -205,12 +205,14 @@ const eventTagKeyOptions = ({
 ]
 
 const issueSearchSections = ({
+  queryClient,
   t,
   projectId,
   assignedFacets,
   members,
   customKeys,
 }: {
+  readonly queryClient: QueryClient
   readonly t: TFunction<"issues">
   readonly projectId: string | undefined
   readonly assignedFacets: readonly TagCount[]
@@ -221,7 +223,7 @@ const issueSearchSections = ({
   { label: t("search.sectionEventFilters"), keys: eventFilterKeyOptions(t) },
   {
     label: t("search.sectionEventTags"),
-    keys: eventTagKeyOptions({ t, projectId, customKeys }),
+    keys: eventTagKeyOptions({ queryClient, t, projectId, customKeys }),
   },
 ]
 
@@ -241,6 +243,7 @@ export function IssuesToolbar({
   readonly onChange: (value: IssuesSearchPatch, replace?: boolean) => void
 }) {
   const { t } = useTranslation("issues")
+  const queryClient = useQueryClient()
   const assignedFacets = useIssueTagValues(projectId, "assigned")
   const envValues = (useIssueTagValues(projectId, "environment").data?.values ?? []).map(
     (facet) => facet.value,
@@ -255,6 +258,7 @@ export function IssuesToolbar({
     recentState.key === recentKey ? recentState.queries : loadRecentSearches(recentKey)
   const [saveOpen, setSaveOpen] = useState(false)
   const filterKeySections = issueSearchSections({
+    queryClient,
     t,
     projectId,
     assignedFacets: assignedFacets.data?.values ?? [],
@@ -282,13 +286,13 @@ export function IssuesToolbar({
         <IssueDateRange search={search} onChange={onChange} />
       </ButtonGroup>
       <SearchBar
-        key={projectId ?? "all"}
         id="issue-search"
+        scopeKey={projectId ?? "all"}
         className="console-feed-search min-w-0"
         ariaLabel={t("search.placeholder")}
-        placeholder={search.query === "" ? t("search.placeholder") : undefined}
+        {...(search.query === "" ? { placeholder: t("search.placeholder") } : {})}
         value={search.query ?? "is:unresolved"}
-        parseQuery={parseSearchQuery}
+        parseQuery={parseIssueSearchTokens}
         onChange={(query) => {
           onChange({ query }, true)
         }}
@@ -298,12 +302,37 @@ export function IssuesToolbar({
         onSubmitQuery={(query) => {
           setRecentState({ key: recentKey, queries: recordRecentSearch(recentKey, query) })
         }}
-        onAskAI={() => {
-          toast.add({ title: t("feed.seerUnavailable") })
-        }}
-        onFeedback={() => {
-          toast.add({ title: t("feed.feedbackUnavailable") })
-        }}
+        footer={
+          <>
+            <Button
+              variant="outline"
+              size="xs"
+              data-accent=""
+              onMouseDown={(event) => {
+                event.preventDefault()
+              }}
+              onClick={() => {
+                toast.add({ title: t("feed.seerUnavailable") })
+              }}
+            >
+              <IconSeer aria-hidden="true" className="size-3 shrink-0" />
+              {t("search.askAI")}
+            </Button>
+            <Button
+              variant="outline"
+              size="xs"
+              onMouseDown={(event) => {
+                event.preventDefault()
+              }}
+              onClick={() => {
+                toast.add({ title: t("feed.feedbackUnavailable") })
+              }}
+            >
+              <IconMegaphone aria-hidden="true" className="size-3 shrink-0" />
+              {t("feed.feedback")}
+            </Button>
+          </>
+        }
         labels={issueSearchLabels(t)}
       />
       <div className="console-feed-sort-save flex items-start gap-2 justify-self-end">
