@@ -4,6 +4,7 @@ import { Effect } from "effect"
 
 import { ApiClient, apiRuntime } from "#/shared/api/client.ts"
 import { decodeProjectId } from "#/shared/api/ids.ts"
+import { compact } from "#/shared/lib/object.ts"
 import { useInvalidatingMutation } from "#/shared/query/mutations.ts"
 
 export const tokenQueries = {
@@ -24,24 +25,23 @@ export const useTokens = () => useSuspenseQuery(tokenQueries.list())
 export const useCreateToken = () =>
   useInvalidatingMutation(
     (payload: {
-      readonly name?: string
+      readonly name?: string | undefined
       readonly scopes: CreateTokenArgs["payload"]["scopes"]
       readonly projectIds: readonly string[]
-      readonly expiresInDays?: number
+      readonly expiresInDays?: number | undefined
     }) =>
       apiRuntime.runPromise(
         Effect.flatMap(ApiClient, (api) =>
           api.tokens.createToken({
-            payload: {
-              ...(payload.name === undefined ? {} : { name: payload.name }),
+            payload: compact({
+              name: payload.name,
               scopes: payload.scopes,
-              ...(payload.projectIds.length === 0
-                ? {}
-                : { projectIds: payload.projectIds.map((id) => decodeProjectId(id)) }),
-              ...(payload.expiresInDays === undefined
-                ? {}
-                : { expiresInDays: payload.expiresInDays }),
-            },
+              projectIds:
+                payload.projectIds.length === 0
+                  ? undefined
+                  : payload.projectIds.map((id) => decodeProjectId(id)),
+              expiresInDays: payload.expiresInDays,
+            }),
           }),
         ),
       ),

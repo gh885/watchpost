@@ -1,7 +1,7 @@
 export type SearchTokenInvalid = {
   readonly type: string
   readonly reason: string
-  readonly expected?: readonly string[]
+  readonly expected?: readonly string[] | undefined
 }
 
 export type SearchToken =
@@ -10,40 +10,42 @@ export type SearchToken =
       readonly key: string
       readonly value: string
       readonly negated: boolean
-      readonly operator?: string
-      readonly invalid?: SearchTokenInvalid
+      readonly operator?: string | undefined
+      readonly invalid?: SearchTokenInvalid | undefined
     }
   | {
       readonly type: "text"
       readonly value: string
-      readonly invalid?: SearchTokenInvalid
+      readonly invalid?: SearchTokenInvalid | undefined
     }
   | {
       readonly type: "raw"
       readonly value: string
-      readonly invalid?: SearchTokenInvalid
+      readonly invalid?: SearchTokenInvalid | undefined
     }
 
 export interface SearchFilterValueOption {
   value: string
-  label?: string
-  description?: string
-  count?: number
+  label?: string | undefined
+  description?: string | undefined
+  count?: number | undefined
 }
 
 export type SearchFilterKeyType = "string" | "date" | "number" | "boolean"
 
 export interface SearchFilterKeyOption {
   key: string
-  label?: string
-  description?: string
-  type?: SearchFilterKeyType
-  values?: readonly SearchFilterValueOption[]
-  getValues?: (search: string, signal?: AbortSignal) => Promise<readonly SearchFilterValueOption[]>
+  label?: string | undefined
+  description?: string | undefined
+  type?: SearchFilterKeyType | undefined
+  values?: readonly SearchFilterValueOption[] | undefined
+  getValues?:
+    | ((search: string, signal?: AbortSignal) => Promise<readonly SearchFilterValueOption[]>)
+    | undefined
 }
 
 export interface SearchFilterKeySection {
-  label?: string
+  label?: string | undefined
   keys: readonly SearchFilterKeyOption[]
 }
 
@@ -55,13 +57,13 @@ export type SearchSuggestion =
       readonly filterKey: SearchFilterKeyOption
       readonly value: string
       readonly label: string
-      readonly description?: string
-      readonly count?: number
+      readonly description?: string | undefined
+      readonly count?: number | undefined
       readonly negated: boolean
     }
 
 export interface SuggestionGroup {
-  readonly label?: string
+  readonly label?: string | undefined
   readonly items: readonly SearchSuggestion[]
 }
 
@@ -162,8 +164,8 @@ function toValueSuggestion(
     filterKey,
     value: option.value,
     label: option.label ?? option.value,
-    ...(option.description === undefined ? {} : { description: option.description }),
-    ...(option.count === undefined ? {} : { count: option.count }),
+    description: option.description,
+    count: option.count,
     negated,
   }
 }
@@ -227,7 +229,7 @@ function getSuggestions(
   }
   return sections
     .map<SuggestionGroup>((section) => ({
-      ...(section.label === undefined ? {} : { label: section.label }),
+      label: section.label,
       items: section.keys
         .filter((filterKey) => keyMatches(filterKey, context.query))
         .map<SearchSuggestion>((filterKey) => ({ kind: "key", filterKey })),
@@ -248,11 +250,11 @@ export function buildSuggestionGroups({
   readonly focused: boolean
   readonly suggestionDraft: string
   readonly filterKeySections: readonly SearchFilterKeySection[]
-  readonly asyncValues?: readonly SearchFilterValueOption[]
+  readonly asyncValues?: readonly SearchFilterValueOption[] | undefined
   readonly draft: string
   readonly tokens: readonly SearchToken[]
-  readonly recentQueries?: readonly string[]
-  readonly recentLabel?: string
+  readonly recentQueries?: readonly string[] | undefined
+  readonly recentLabel?: string | undefined
 }): readonly SuggestionGroup[] {
   if (!focused) return []
   const base = getSuggestions(suggestionDraft, filterKeySections, asyncValues)
@@ -261,7 +263,7 @@ export function buildSuggestionGroups({
   }
   return [
     {
-      ...(recentLabel === undefined ? {} : { label: recentLabel }),
+      label: recentLabel,
       items: recentQueries.map<SearchSuggestion>((query) => ({ kind: "recent", query })),
     },
     ...base,

@@ -95,7 +95,7 @@ export function AlertDeliveriesCard({
         <AlertDeliveriesList
           projectId={projectId}
           canAdmin={canAdmin}
-          {...(state === "all" ? {} : { state })}
+          state={state === "all" ? undefined : state}
         />
       </AsyncBoundary>
     </SettingsCard>
@@ -109,7 +109,7 @@ function AlertDeliveriesList({
 }: {
   readonly projectId: string
   readonly canAdmin: boolean
-  readonly state?: DeliveryState
+  readonly state?: DeliveryState | undefined
 }) {
   const { t, i18n } = useTranslation("settings")
   const deliveries = useAlertDeliveries(projectId, state)

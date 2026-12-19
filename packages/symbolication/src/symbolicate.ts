@@ -60,16 +60,16 @@ const symbolicatedFrame = (
   context: SourceContext,
 ): SymbolicatedFrame => {
   const fn = position.name === null || position.name === "" ? frame.function : position.name
-  return {
+  const resolved: SymbolicatedFrame = {
     filename: position.source,
     abs_path: position.source,
-    ...(fn === undefined ? {} : { function: fn }),
     lineno: position.line,
     colno: position.column + 1,
     in_app: !VENDOR_MARKERS.some((marker) => position.source.includes(marker)),
     ...context,
     symbolicated: true,
   }
+  return fn === undefined ? resolved : { ...resolved, function: fn }
 }
 
 export const symbolicateStacktrace = (

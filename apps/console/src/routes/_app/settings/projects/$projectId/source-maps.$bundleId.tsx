@@ -6,7 +6,7 @@ import { artifactQueries, useArtifactBundle } from "#/domains/projects/queries.t
 import { BundleMetaList, DebugIdList, formatBytes } from "#/domains/projects/SourceMapMeta.tsx"
 import { SettingsPage } from "#/domains/settings/SettingsCard.tsx"
 import { PageHeader } from "#/layout/PageHeader.tsx"
-import { pageTitle, queryOrNotFound } from "#/shared/lib/route.ts"
+import { pageHead, queryOrNotFound } from "#/shared/lib/route.ts"
 import { formatTime } from "#/shared/lib/time.ts"
 import { buttonVariants } from "@/index.ts"
 
@@ -15,11 +15,7 @@ export const Route = createFileRoute("/_app/settings/projects/$projectId/source-
     queryOrNotFound(
       context.queryClient.query(artifactQueries.detail(params.projectId, params.bundleId)),
     ),
-  head: ({ match }) => ({
-    meta: [
-      { title: pageTitle(match.context.i18n, match.context.i18n.t("settings:sourceMaps.title")) },
-    ],
-  }),
+  head: pageHead("settings:sourceMaps.title"),
   notFoundComponent: SourceMapBundleNotFound,
   component: ProjectSourceMapBundleRoute,
 })

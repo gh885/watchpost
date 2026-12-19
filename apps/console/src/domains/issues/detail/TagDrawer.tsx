@@ -6,6 +6,7 @@ import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { issueQueries } from "#/domains/issues/queries.ts"
+import { compact } from "#/shared/lib/object.ts"
 import { formatTime } from "#/shared/lib/time.ts"
 import { QueryError } from "#/shared/query/feedback.tsx"
 import { SearchInput } from "#/shared/ui/SearchInput.tsx"
@@ -28,7 +29,15 @@ import {
   TableRow,
 } from "@/index.ts"
 
-const SORT_FIELDS = ["count", "value", "last_seen"] as const
+const SORT_OPTIONS = [
+  { field: "count", asc: "count", desc: "-count" },
+  { field: "value", asc: "value", desc: "-value" },
+  { field: "last_seen", asc: "last_seen", desc: "-last_seen" },
+] as const satisfies readonly {
+  readonly field: string
+  readonly asc: IssueTagSort
+  readonly desc: IssueTagSort
+}[]
 const shareOf = (count: number, total: number) => (total === 0 ? 0 : (count / total) * 100)
 
 export function IssueTagDrawer({
@@ -57,15 +66,19 @@ export function IssueTagDrawer({
   const { t, i18n } = useTranslation("issues")
   const [search, setSearch] = useState("")
   const query = useQuery(
-    issueQueries.tags(projectId, issueId, {
-      ...(environment === undefined ? {} : { environment }),
-      ...(start === undefined ? {} : { start }),
-      ...(end === undefined ? {} : { end }),
-      ...(tagKey === undefined ? {} : { key: tagKey }),
-      ...(search === "" ? {} : { search }),
-      sort: tagSort,
-      offset: 0,
-    }),
+    issueQueries.tags(
+      projectId,
+      issueId,
+      compact({
+        environment,
+        start,
+        end,
+        key: tagKey,
+        search: search === "" ? undefined : search,
+        sort: tagSort,
+        offset: 0,
+      }),
+    ),
   )
   const tags = query.data?.tags ?? []
   const sortDescending = tagSort.startsWith("-")
@@ -119,20 +132,20 @@ export function IssueTagDrawer({
               placeholder={t("detail.tags.filter")}
             />
             <div className="console-issue-detail-tag-drawer-sort flex shrink-0 items-center gap-1">
-              {SORT_FIELDS.map((field) => {
-                const active = field === sortField
+              {SORT_OPTIONS.map((option) => {
+                const active = option.field === sortField
                 return (
                   <Button
-                    key={field}
+                    key={option.field}
                     variant="ghost"
                     size="sm"
                     aria-pressed={active}
                     data-active={active}
                     onClick={() => {
-                      onSortChange(active && sortDescending ? field : (`-${field}` as IssueTagSort))
+                      onSortChange(active && sortDescending ? option.asc : option.desc)
                     }}
                   >
-                    {t(`detail.tags.sort.${field}`)}
+                    {t(`detail.tags.sort.${option.field}`)}
                     {active && (
                       <IconChevron
                         aria-hidden="true"

@@ -27,14 +27,14 @@ export function SelectField({
   triggerClassName,
   onValueChange,
 }: {
-  readonly label?: string
-  readonly description?: string
+  readonly label?: string | undefined
+  readonly description?: string | undefined
   readonly placeholder?: string
   readonly options: readonly SelectFieldOption[]
   readonly renderValue?: (option: SelectFieldOption | undefined) => ReactNode
   readonly size?: "sm" | "default" | "lg"
   readonly disabled?: boolean
-  readonly fieldClassName?: string
+  readonly fieldClassName?: string | undefined
   readonly triggerClassName?: string
   readonly onValueChange?: (value: string) => void
 }) {
@@ -42,12 +42,7 @@ export function SelectField({
   const selected = options.find((option) => option.value === field.state.value)
 
   return (
-    <FieldShell
-      meta={meta}
-      {...(label === undefined ? {} : { label })}
-      {...(description === undefined ? {} : { description })}
-      {...(fieldClassName === undefined ? {} : { className: fieldClassName })}
-    >
+    <FieldShell meta={meta} label={label} description={description} className={fieldClassName}>
       <Select
         value={field.state.value}
         disabled={disabled}

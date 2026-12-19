@@ -18,7 +18,7 @@ import {
 import { useProjects } from "#/domains/projects/queries.ts"
 import { SettingsPage } from "#/domains/settings/SettingsCard.tsx"
 import { PageHeader } from "#/layout/PageHeader.tsx"
-import { pageTitle } from "#/shared/lib/route.ts"
+import { pageHead } from "#/shared/lib/route.ts"
 import { mutationToast } from "#/shared/query/mutations.ts"
 import { ConfirmDialog } from "#/shared/ui/ConfirmDialog.tsx"
 
@@ -30,9 +30,7 @@ export const Route = createFileRoute("/_app/settings/projects/$projectId/alerts"
       context.queryClient.query(alertQueries.deliveries(params.projectId)),
     ])
   },
-  head: ({ match }) => ({
-    meta: [{ title: pageTitle(match.context.i18n, match.context.i18n.t("settings:alerts.title")) }],
-  }),
+  head: pageHead("settings:alerts.title"),
   component: ProjectAlertsRoute,
 })
 
@@ -100,7 +98,7 @@ function ProjectAlertsRoute() {
       {(dialog.kind === "create" || dialog.kind === "edit") && (
         <AlertRuleDialog
           key={dialog.kind === "create" ? "new" : dialog.rule.id}
-          {...(dialog.kind === "edit" ? { existing: dialog.rule } : {})}
+          existing={dialog.kind === "edit" ? dialog.rule : undefined}
           onClose={close}
           onSubmit={async (payload) => {
             try {

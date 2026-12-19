@@ -13,7 +13,7 @@ import { parseSourceMapsSearch } from "#/domains/projects/search.ts"
 import { BundleMetaList, DebugIdList, formatBytes } from "#/domains/projects/SourceMapMeta.tsx"
 import { SettingsPage } from "#/domains/settings/SettingsCard.tsx"
 import { PageHeader } from "#/layout/PageHeader.tsx"
-import { pageTitle } from "#/shared/lib/route.ts"
+import { pageHead } from "#/shared/lib/route.ts"
 import { formatTime } from "#/shared/lib/time.ts"
 import { LoadMoreButton } from "#/shared/query/feedback.tsx"
 import { mutationToast } from "#/shared/query/mutations.ts"
@@ -26,11 +26,7 @@ export const Route = createFileRoute("/_app/settings/projects/$projectId/source-
   loaderDeps: ({ search }) => ({ query: search.query }),
   loader: ({ context, params, deps }) =>
     context.queryClient.infiniteQuery(artifactQueries.list(params.projectId, deps.query)),
-  head: ({ match }) => ({
-    meta: [
-      { title: pageTitle(match.context.i18n, match.context.i18n.t("settings:sourceMaps.title")) },
-    ],
-  }),
+  head: pageHead("settings:sourceMaps.title"),
   component: ProjectSourceMapsRoute,
 })
 

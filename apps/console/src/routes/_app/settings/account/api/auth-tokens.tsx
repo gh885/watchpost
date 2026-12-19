@@ -13,7 +13,7 @@ import {
 import { useProjects } from "#/domains/projects/queries.ts"
 import { SettingsPage, SettingsToolbar } from "#/domains/settings/SettingsCard.tsx"
 import { PageHeader } from "#/layout/PageHeader.tsx"
-import { pageTitle } from "#/shared/lib/route.ts"
+import { pageHead } from "#/shared/lib/route.ts"
 import { formatTime } from "#/shared/lib/time.ts"
 import { mutationToast } from "#/shared/query/mutations.ts"
 import { ConfirmDialog } from "#/shared/ui/ConfirmDialog.tsx"
@@ -21,9 +21,7 @@ import { Button, Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/inde
 
 export const Route = createFileRoute("/_app/settings/account/api/auth-tokens")({
   loader: ({ context }) => context.queryClient.query(tokenQueries.list()),
-  head: ({ match }) => ({
-    meta: [{ title: pageTitle(match.context.i18n, match.context.i18n.t("settings:tokens.title")) }],
-  }),
+  head: pageHead("settings:tokens.title"),
   component: TokensRoute,
 })
 

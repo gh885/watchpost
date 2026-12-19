@@ -7,7 +7,12 @@ import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
 import { useSavedIssueViews } from "#/domains/issues/queries.ts"
-import { savedViewSearch, type IssueFeedView, type IssuesSearch } from "#/domains/issues/search.ts"
+import {
+  parseIssuesSearch,
+  savedViewSearch,
+  type IssueFeedView,
+  type IssuesSearch,
+} from "#/domains/issues/search.ts"
 import { useActiveOrganization } from "#/domains/organizations/queries.ts"
 import { useProjects } from "#/domains/projects/queries.ts"
 import {
@@ -237,7 +242,7 @@ function SettingsNavigation() {
 
 function IssueNavigation() {
   const { t } = useTranslation("nav")
-  const search = useRouterState({ select: (s) => s.location.search as IssuesSearch })
+  const search = useRouterState({ select: (s) => parseIssuesSearch(s.location.search) })
   const activeView = search.view ?? "feed"
   const saved = useSavedIssueViews(search.projectId)
   const labels = issueViewLabels(t)

@@ -16,7 +16,7 @@ import {
 import { SettingsPage, SettingsToolbar } from "#/domains/settings/SettingsCard.tsx"
 import { PageHeader } from "#/layout/PageHeader.tsx"
 import { copyWithToast } from "#/shared/lib/clipboard.ts"
-import { pageTitle } from "#/shared/lib/route.ts"
+import { pageHead } from "#/shared/lib/route.ts"
 import { formatTime } from "#/shared/lib/time.ts"
 import { mutationToast } from "#/shared/query/mutations.ts"
 import { ConfirmDialog } from "#/shared/ui/ConfirmDialog.tsx"
@@ -26,9 +26,7 @@ import { Badge, Button, Empty, EmptyDescription, EmptyHeader, EmptyTitle } from 
 export const Route = createFileRoute("/_app/settings/projects/$projectId/keys")({
   loader: ({ context, params }) =>
     context.queryClient.query(projectKeyQueries.list(params.projectId)),
-  head: ({ match }) => ({
-    meta: [{ title: pageTitle(match.context.i18n, match.context.i18n.t("settings:keys.title")) }],
-  }),
+  head: pageHead("settings:keys.title"),
   component: ProjectKeysRoute,
 })
 

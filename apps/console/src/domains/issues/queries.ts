@@ -8,10 +8,8 @@ import {
   type QueryKey,
 } from "@tanstack/react-query"
 import type {
-  Cursor,
   GetIssueArgs,
   Issue,
-  IssueActivityCursor,
   IssuePriority,
   IssueStatus,
   IssueTagSort,
@@ -23,7 +21,9 @@ import { Effect, Option } from "effect"
 import { ApiClient, apiRuntime } from "#/shared/api/client.ts"
 import { decodeEventId, decodeIssueId, decodeProjectId } from "#/shared/api/ids.ts"
 import { uniqueBy } from "#/shared/lib/array.ts"
+import { compact } from "#/shared/lib/object.ts"
 import { resolveRangeWindow } from "#/shared/lib/time.ts"
+import { initialCursor, initialActivityCursor } from "#/shared/query/cursor.ts"
 import { useInvalidatingMutation } from "#/shared/query/mutations.ts"
 import { hasId, projectScope } from "#/shared/query/scopes.ts"
 
@@ -65,7 +65,7 @@ export type IssueTagsFilters = {
 const DEFAULT_ISSUES_RANGE_SECONDS = 7 * 24 * 3600
 
 const statusPayload = (input: IssueStatus | IssueStatusUpdate) =>
-  typeof input === "string" ? { status: input } : input
+  typeof input === "string" ? { status: input } : compact(input)
 
 const issueParams = (projectId: string, issueId: string) => ({
   projectId: decodeProjectId(projectId),
@@ -80,7 +80,7 @@ export const issueQueries = {
   list: (projectId?: string, filters: IssueListFilters = {}, enabled = true) =>
     infiniteQueryOptions({
       queryKey: [...issueQueries.lists(projectId), filters] as const,
-      initialPageParam: undefined as Cursor | undefined,
+      initialPageParam: initialCursor,
       queryFn:
         enabled && hasId(projectId)
           ? ({ pageParam, signal }) => {
@@ -91,14 +91,14 @@ export const issueQueries = {
                 Effect.flatMap(ApiClient, (api) =>
                   api.issues.listIssues({
                     params: { projectId: decodeProjectId(projectId) },
-                    query: {
+                    query: compact({
                       ...rest,
                       start:
                         win.start ?? Math.floor(Date.now() / 1000) - DEFAULT_ISSUES_RANGE_SECONDS,
-                      ...(win.end === undefined ? {} : { end: win.end }),
-                      ...(pageParam === undefined ? {} : { cursor: pageParam }),
+                      end: win.end,
+                      cursor: pageParam,
                       limit: 50,
-                    },
+                    }),
                   }),
                 ),
                 { signal },
@@ -134,17 +134,9 @@ export const issueQueries = {
     { eventId, query, ...filters }: IssueEventFilters & { readonly eventId?: string } = {},
     enabled = true,
   ) => {
-    const search = query === undefined ? {} : { query }
+    const search = compact({ ...filters, query, eventId })
     return queryOptions({
-      queryKey: [
-        ...issueQueries.detailScope(projectId, issueId),
-        "event",
-        {
-          ...filters,
-          ...search,
-          ...(eventId === undefined ? {} : { eventId }),
-        },
-      ] as const,
+      queryKey: [...issueQueries.detailScope(projectId, issueId), "event", search] as const,
       queryFn:
         enabled && hasId(projectId) && hasId(issueId)
           ? ({ signal }) =>
@@ -152,11 +144,11 @@ export const issueQueries = {
                 Effect.flatMap(ApiClient, (api) =>
                   api.issues.selectIssueEvent({
                     params: issueParams(projectId, issueId),
-                    query: {
+                    query: compact({
                       ...filters,
-                      ...search,
-                      ...(eventId === undefined ? {} : { eventId: decodeEventId(eventId) }),
-                    },
+                      query,
+                      eventId: eventId === undefined ? undefined : decodeEventId(eventId),
+                    }),
                   }),
                 ),
                 { signal },
@@ -179,16 +171,16 @@ export const issueQueries = {
                 Effect.flatMap(ApiClient, (api) =>
                   api.issues.listIssueTags({
                     params: issueParams(projectId, issueId),
-                    query: {
-                      ...(environment === undefined ? {} : { environment }),
-                      ...(start === undefined ? {} : { start }),
-                      ...(end === undefined ? {} : { end }),
-                      ...(key === undefined ? {} : { key }),
-                      ...(search === undefined ? {} : { search }),
+                    query: compact({
+                      environment,
+                      start,
+                      end,
+                      key,
+                      search,
                       sort,
                       limit: 50,
                       offset,
-                    },
+                    }),
                   }),
                 ),
                 { signal },
@@ -199,7 +191,7 @@ export const issueQueries = {
   activities: (projectId?: string, issueId?: string) =>
     infiniteQueryOptions({
       queryKey: [...issueQueries.detailScope(projectId, issueId), "activities"] as const,
-      initialPageParam: undefined as IssueActivityCursor | undefined,
+      initialPageParam: initialActivityCursor,
       queryFn:
         hasId(projectId) && hasId(issueId)
           ? ({ pageParam, signal }) =>
@@ -207,10 +199,7 @@ export const issueQueries = {
                 Effect.flatMap(ApiClient, (api) =>
                   api.issues.listIssueActivity({
                     params: issueParams(projectId, issueId),
-                    query: {
-                      limit: 20,
-                      ...(pageParam === undefined ? {} : { cursor: pageParam }),
-                    },
+                    query: compact({ limit: 20, cursor: pageParam }),
                   }),
                 ),
                 { signal },
@@ -243,11 +232,7 @@ export const issueQueries = {
                 Effect.flatMap(ApiClient, (api) =>
                   api.issues.getIssueTagValues({
                     params: { projectId: decodeProjectId(projectId) },
-                    query: {
-                      key,
-                      ...(normalizedSearch === undefined ? {} : { search: normalizedSearch }),
-                      limit: 20,
-                    },
+                    query: compact({ key, search: normalizedSearch, limit: 20 }),
                   }),
                 ),
                 { signal },
@@ -265,10 +250,7 @@ export const issueQueries = {
               Effect.flatMap(ApiClient, (api) =>
                 api.issues.getIssueTagKeys({
                   params: { projectId: decodeProjectId(projectId) },
-                  query: {
-                    ...(normalizedSearch === undefined ? {} : { search: normalizedSearch }),
-                    limit,
-                  },
+                  query: compact({ search: normalizedSearch, limit }),
                 }),
               ),
               { signal },
@@ -322,7 +304,7 @@ export const useBatchIssueStatus = (projectId: string) =>
     ) =>
       api.issues.setIssuesStatus({
         params: { projectId: decodeProjectId(projectId) },
-        payload: { issueIds: decodeIssueIds(ids), ...status },
+        payload: compact({ issueIds: decodeIssueIds(ids), ...status }),
       }),
   )
 

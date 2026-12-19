@@ -1,5 +1,6 @@
 import { useTranslation } from "react-i18next"
 
+import { compact } from "#/shared/lib/object.ts"
 import {
   AppForm,
   Button,
@@ -37,11 +38,13 @@ export function ProjectKeyConfigDialog(p: {
       enabled: p.projectKey.enabled,
     },
     onSubmit: async ({ value }) => {
-      await p.onSubmit({
-        publicKey: p.projectKey.publicKey,
-        ...(value.name === p.projectKey.name ? {} : { name: value.name }),
-        ...(value.enabled === p.projectKey.enabled ? {} : { enabled: value.enabled }),
-      })
+      await p.onSubmit(
+        compact({
+          publicKey: p.projectKey.publicKey,
+          name: value.name === p.projectKey.name ? undefined : value.name,
+          enabled: value.enabled === p.projectKey.enabled ? undefined : value.enabled,
+        }),
+      )
     },
   })
 

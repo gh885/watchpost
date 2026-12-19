@@ -82,7 +82,7 @@ export function IssuesToolbar({
         scopeKey={projectId ?? "all"}
         className="console-feed-search min-w-0"
         ariaLabel={t("search.placeholder")}
-        {...(search.query === "" ? { placeholder: t("search.placeholder") } : {})}
+        placeholder={search.query === "" ? t("search.placeholder") : undefined}
         value={search.query ?? "is:unresolved"}
         parseQuery={parseIssueSearchTokens}
         onChange={(query) => {

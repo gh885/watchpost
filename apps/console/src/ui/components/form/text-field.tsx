@@ -9,19 +9,14 @@ export function TextField({
   onChange,
   ...props
 }: Omit<React.ComponentProps<typeof Input>, "id" | "value" | "onBlur"> & {
-  readonly label?: string
-  readonly description?: string
-  readonly fieldClassName?: string
+  readonly label?: string | undefined
+  readonly description?: string | undefined
+  readonly fieldClassName?: string | undefined
 }) {
   const { meta, inputProps } = useTextFieldBinding(onChange, description !== undefined)
 
   return (
-    <FieldShell
-      meta={meta}
-      {...(label === undefined ? {} : { label })}
-      {...(description === undefined ? {} : { description })}
-      {...(fieldClassName === undefined ? {} : { className: fieldClassName })}
-    >
+    <FieldShell meta={meta} label={label} description={description} className={fieldClassName}>
       <Input {...inputProps} {...props} />
     </FieldShell>
   )

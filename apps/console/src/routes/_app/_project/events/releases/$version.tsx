@@ -15,10 +15,9 @@ import { ReleaseFilesPanel } from "#/domains/releases/ReleaseFiles.tsx"
 import { ReleaseOverview } from "#/domains/releases/ReleaseOverview.tsx"
 import { parseReleaseDetailSearch, type ReleaseDetailTab } from "#/domains/releases/search.ts"
 import { PageHeader } from "#/layout/PageHeader.tsx"
-import { pageTitle, queryOrNotFound } from "#/shared/lib/route.ts"
+import { pageHead, queryOrNotFound } from "#/shared/lib/route.ts"
+import { prefetch } from "#/shared/query/prefetch.ts"
 import { Badge, Button, Skeleton, Tabs, TabsList, TabsTrigger } from "@/index.ts"
-
-const noop = () => {}
 
 export const Route = createFileRoute("/_app/_project/events/releases/$version")({
   validateSearch: parseReleaseDetailSearch,
@@ -26,22 +25,14 @@ export const Route = createFileRoute("/_app/_project/events/releases/$version")(
   loader: async ({ context, params }) => {
     const { project } = context
     if (project === undefined) return
-    void context.queryClient
-      .query(releaseQueries.commits(project.projectId, params.version))
-      .catch(noop)
-    void context.queryClient
-      .query(releaseQueries.files(project.projectId, params.version))
-      .catch(noop)
-    void context.queryClient
-      .query(releaseQueries.deploys(project.projectId, params.version))
-      .catch(noop)
+    prefetch(context.queryClient.query(releaseQueries.commits(project.projectId, params.version)))
+    prefetch(context.queryClient.query(releaseQueries.files(project.projectId, params.version)))
+    prefetch(context.queryClient.query(releaseQueries.deploys(project.projectId, params.version)))
     await queryOrNotFound(
       context.queryClient.query(releaseQueries.detail(project.projectId, params.version)),
     )
   },
-  head: ({ match }) => ({
-    meta: [{ title: pageTitle(match.context.i18n, match.context.i18n.t("releases:title")) }],
-  }),
+  head: pageHead("releases:title"),
   pendingComponent: ReleaseDetailPending,
   component: ReleaseDetailRoute,
 })

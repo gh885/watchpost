@@ -29,7 +29,7 @@ function CodeBlock({
   size = "default",
   ...props
 }: React.ComponentProps<"div"> &
-  VariantProps<typeof codeBlockVariants> & { size?: "default" | "sm" }) {
+  VariantProps<typeof codeBlockVariants> & { size?: "default" | "sm" | undefined }) {
   return (
     <div
       data-slot="code-block"

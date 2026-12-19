@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next"
 import { eventQueries } from "#/domains/events/queries.ts"
 import { useProjects } from "#/domains/projects/queries.ts"
 import { PageHeader } from "#/layout/PageHeader.tsx"
-import { pageTitle, queryOrNotFound } from "#/shared/lib/route.ts"
+import { pageHead, queryOrNotFound } from "#/shared/lib/route.ts"
 import { formatTime } from "#/shared/lib/time.ts"
 import { JsonCodeBlock } from "#/shared/ui/JsonCodeBlock.tsx"
 import { Badge, Card, CardContent, Tabs, TabsContent, TabsList, TabsTrigger } from "@/index.ts"
@@ -18,9 +18,7 @@ export const Route = createFileRoute("/_app/_project/events/$eventId")({
       context.queryClient.query(eventQueries.detail(project.projectId, params.eventId)),
     )
   },
-  head: ({ match }) => ({
-    meta: [{ title: pageTitle(match.context.i18n, match.context.i18n.t("events:title")) }],
-  }),
+  head: pageHead("events:title"),
   component: EventDetailRoute,
 })
 

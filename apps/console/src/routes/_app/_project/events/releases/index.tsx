@@ -12,7 +12,7 @@ import { DisabledFilter } from "#/domains/releases/ReleaseTableCard.tsx"
 import { parseReleasesSearch } from "#/domains/releases/search.ts"
 import { PageHeader } from "#/layout/PageHeader.tsx"
 import { numberFormat } from "#/shared/lib/intl.ts"
-import { pageTitle } from "#/shared/lib/route.ts"
+import { pageHead } from "#/shared/lib/route.ts"
 import { formatRelativeTime } from "#/shared/lib/time.ts"
 import { LoadMoreButton } from "#/shared/query/feedback.tsx"
 import { SearchInput } from "#/shared/ui/SearchInput.tsx"
@@ -37,9 +37,7 @@ export const Route = createFileRoute("/_app/_project/events/releases/")({
     if (project === undefined) return
     await context.queryClient.infiniteQuery(releaseQueries.list(project.projectId, deps.query))
   },
-  head: ({ match }) => ({
-    meta: [{ title: pageTitle(match.context.i18n, match.context.i18n.t("releases:title")) }],
-  }),
+  head: pageHead("releases:title"),
   pendingComponent: ReleasesPending,
   component: ReleasesRoute,
 })

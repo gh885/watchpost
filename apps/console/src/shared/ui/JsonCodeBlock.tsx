@@ -34,10 +34,7 @@ export function JsonCodeBlock({
   }, [code])
 
   return (
-    <CodeBlock
-      {...(size === undefined ? {} : { size })}
-      {...(className === undefined ? {} : { className })}
-    >
+    <CodeBlock size={size} className={className}>
       <CodeBlockActions>
         <CodeBlockCopyButton
           value={code}

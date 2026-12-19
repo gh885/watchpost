@@ -9,16 +9,12 @@ import { ProjectIcon } from "#/domains/projects/ProjectIcon.tsx"
 import { useProjects } from "#/domains/projects/queries.ts"
 import { SettingsPage } from "#/domains/settings/SettingsCard.tsx"
 import { PageHeader } from "#/layout/PageHeader.tsx"
-import { pageTitle } from "#/shared/lib/route.ts"
+import { pageHead } from "#/shared/lib/route.ts"
 import { SearchInput } from "#/shared/ui/SearchInput.tsx"
 import { Button, Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/index.ts"
 
 export const Route = createFileRoute("/_app/settings/organization/projects/")({
-  head: ({ match }) => ({
-    meta: [
-      { title: pageTitle(match.context.i18n, match.context.i18n.t("settings:projects.title")) },
-    ],
-  }),
+  head: pageHead("settings:projects.title"),
   component: ProjectListRoute,
 })
 

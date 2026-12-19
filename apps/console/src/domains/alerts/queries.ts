@@ -4,6 +4,7 @@ import { Effect } from "effect"
 
 import { ApiClient, apiRuntime } from "#/shared/api/client.ts"
 import { decodeProjectId } from "#/shared/api/ids.ts"
+import { compact } from "#/shared/lib/object.ts"
 import { useInvalidatingMutation } from "#/shared/query/mutations.ts"
 import { projectScope } from "#/shared/query/scopes.ts"
 
@@ -45,7 +46,7 @@ export const alertQueries = {
           Effect.flatMap(ApiClient, (api) =>
             api.alerts.listAlertDeliveries({
               params: { projectId: decodeProjectId(projectId) },
-              query: { limit: 20, ...(state === undefined ? {} : { state }) },
+              query: compact({ limit: 20, state }),
             }),
           ),
           { signal },

@@ -82,10 +82,10 @@ export function SearchBrowsePanel({
   readonly activeTab: string
   readonly browseItems: readonly SearchSuggestion[]
   readonly browseIndex: number
-  readonly detailKey?: SearchFilterKeyOption
+  readonly detailKey?: SearchFilterKeyOption | undefined
   readonly parseQuery: (query: string) => SearchToken[]
   readonly labels: SearchBarLabels
-  readonly footer?: React.ReactNode
+  readonly footer?: React.ReactNode | undefined
   readonly onPickPreviewToken: (key: string, negated: boolean) => void
   readonly onSelectTab: (tab: string) => void
   readonly onFocusInput: () => void

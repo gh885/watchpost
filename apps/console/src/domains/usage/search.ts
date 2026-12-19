@@ -1,23 +1,17 @@
-import { USAGE_RANGES, type UsageRange } from "./queries.ts"
-import type { UsageTransform } from "./UsageChart.tsx"
+import { Schema } from "effect"
 
-export type StatsSearch = {
-  readonly range?: UsageRange
-  readonly transform?: UsageTransform
-  readonly clientDiscard?: boolean
-}
+import { BooleanParamSchema, createSearchParser } from "#/shared/router/search.ts"
 
-export function parseStatsSearch(search: Record<string, unknown>): StatsSearch {
-  const range = USAGE_RANGES.find((v) => v === search.range)
-  const transform =
-    search.transform === "cumulative" || search.transform === "periodic"
-      ? search.transform
-      : undefined
-  return {
-    ...(range === undefined ? {} : { range }),
-    ...(transform === undefined ? {} : { transform }),
-    ...(search.clientDiscard === "true" || search.clientDiscard === true
-      ? { clientDiscard: true }
-      : {}),
-  }
-}
+import { USAGE_RANGES } from "./queries.ts"
+
+const UsageTransformSchema = Schema.Literals(["periodic", "cumulative"])
+
+const StatsSearchSchema = Schema.Struct({
+  range: Schema.optionalKey(Schema.Literals(USAGE_RANGES)),
+  transform: Schema.optionalKey(UsageTransformSchema),
+  clientDiscard: Schema.optionalKey(BooleanParamSchema),
+})
+
+export type StatsSearch = typeof StatsSearchSchema.Type
+export type UsageTransform = typeof UsageTransformSchema.Type
+export const parseStatsSearch = createSearchParser(StatsSearchSchema)

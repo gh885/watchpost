@@ -19,7 +19,7 @@ const parseStrictInt = (raw: string) =>
   /^\d+$/.test(raw.trim()) ? Number.parseInt(raw.trim(), 10) : Number.NaN
 
 export function AlertRuleDialog(p: {
-  readonly existing?: AlertRuleView
+  readonly existing?: AlertRuleView | undefined
   readonly onClose: () => void
   readonly onSubmit: (payload: CreateAlertRuleArgs["payload"]) => Promise<void>
 }) {

@@ -5,8 +5,8 @@ import { ApiClient, apiRuntime } from "#/shared/api/client.ts"
 import { decodeOrganizationId } from "#/shared/api/ids.ts"
 import { organizationScope } from "#/shared/query/scopes.ts"
 
-export type UsageRange = "24h" | "7d" | "30d"
-export const USAGE_RANGES: readonly UsageRange[] = ["24h", "7d", "30d"]
+export const USAGE_RANGES = ["24h", "7d", "30d"] as const
+export type UsageRange = (typeof USAGE_RANGES)[number]
 
 const RANGE_SECONDS: Record<UsageRange, readonly [seconds: number, interval: number]> = {
   "24h": [86_400, 3600],

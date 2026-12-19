@@ -116,9 +116,11 @@ export function SavedIssueViews({ projectId }: { readonly projectId: string }) {
           cancelLabel={t("views.cancel")}
           confirmLabel={t("views.confirmDelete")}
           pending={remove.isPending}
-          {...(remove.isError && remove.variables === dialog.view.id
-            ? { error: t("views.deleteError") }
-            : {})}
+          error={
+            remove.isError && remove.variables === dialog.view.id
+              ? t("views.deleteError")
+              : undefined
+          }
           onOpenChange={(next) => {
             if (!next && !remove.isPending) close()
           }}

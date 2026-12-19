@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 
 import { issueQueries } from "#/domains/issues/queries.ts"
+import { compact } from "#/shared/lib/object.ts"
 import { Progress } from "@/index.ts"
 
 export function IssueTagsPanel({
@@ -21,13 +22,11 @@ export function IssueTagsPanel({
 }) {
   const { t } = useTranslation("issues")
   const query = useQuery(
-    issueQueries.tags(projectId, issueId, {
-      ...(environment === undefined ? {} : { environment }),
-      ...(start === undefined ? {} : { start }),
-      ...(end === undefined ? {} : { end }),
-      sort: "-count",
-      offset: 0,
-    }),
+    issueQueries.tags(
+      projectId,
+      issueId,
+      compact({ environment, start, end, sort: "-count", offset: 0 }),
+    ),
   )
   return (
     <section

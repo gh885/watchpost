@@ -32,14 +32,14 @@ export function ConfirmDialog({
   readonly cancelLabel?: string
   readonly onConfirm: () => void
   readonly pending?: boolean
-  readonly error?: string
+  readonly error?: string | undefined
   readonly destructive?: boolean
   readonly size?: "default" | "sm"
 }) {
   const { t } = useTranslation("common")
   return (
     <AlertDialog open={open} onOpenChange={onOpenChange}>
-      <AlertDialogContent {...(size === undefined ? {} : { size })}>
+      <AlertDialogContent size={size}>
         <AlertDialogHeader>
           <AlertDialogTitle>{title}</AlertDialogTitle>
           <AlertDialogDescription>{description}</AlertDialogDescription>

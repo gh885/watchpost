@@ -39,13 +39,13 @@ import {
 } from "#/domains/issues/search.ts"
 import { organizationQueries, useOrganizationMembers } from "#/domains/organizations/queries.ts"
 import { useProjects } from "#/domains/projects/queries.ts"
-import { pageTitle, queryOrNotFound } from "#/shared/lib/route.ts"
+import { compact } from "#/shared/lib/object.ts"
+import { pageHead, queryOrNotFound } from "#/shared/lib/route.ts"
 import { resolveRangeWindow } from "#/shared/lib/time.ts"
 import { QueryError } from "#/shared/query/feedback.tsx"
 import { mutationToast } from "#/shared/query/mutations.ts"
+import { prefetch } from "#/shared/query/prefetch.ts"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle, Skeleton } from "@/index.ts"
-
-const noop = () => {}
 
 export const Route = createFileRoute("/_app/_project/issues/$issueId")({
   validateSearch: parseIssueDetailSearch,
@@ -60,34 +60,34 @@ export const Route = createFileRoute("/_app/_project/issues/$issueId")({
   loader: async ({ context, params, deps, location }) => {
     const { project } = context
     if (project === undefined) return
-    const filters: IssueDetailFilters = {
-      ...(deps.environment === undefined ? {} : { environment: deps.environment }),
+    const filters: IssueDetailFilters = compact({
+      environment: deps.environment,
       ...resolveRangeWindow(deps.range, deps.start, deps.end),
-    }
+    })
     if (context.organizationId !== undefined) {
-      void context.queryClient
-        .query(organizationQueries.members(context.organizationId))
-        .catch(noop)
+      prefetch(context.queryClient.query(organizationQueries.members(context.organizationId)))
     }
     const currentSearch = parseIssueDetailSearch(location.search)
     if (parseEventSearch(Option.fromUndefinedOr(currentSearch.query)).diagnostics.length === 0) {
-      void context.queryClient
-        .query(
-          issueQueries.event(project.projectId, params.issueId, {
-            ...filters,
-            ...(currentSearch.query === undefined ? {} : { query: currentSearch.query }),
-            ...(currentSearch.eventId === undefined ? {} : { eventId: currentSearch.eventId }),
-          }),
-        )
-        .catch(noop)
+      prefetch(
+        context.queryClient.query(
+          issueQueries.event(
+            project.projectId,
+            params.issueId,
+            compact({
+              ...filters,
+              query: currentSearch.query,
+              eventId: currentSearch.eventId,
+            }),
+          ),
+        ),
+      )
     }
     await queryOrNotFound(
       context.queryClient.query(issueQueries.detail(project.projectId, params.issueId, filters)),
     )
   },
-  head: ({ match }) => ({
-    meta: [{ title: pageTitle(match.context.i18n, match.context.i18n.t("issues:title")) }],
-  }),
+  head: pageHead("issues:title"),
   pendingComponent: IssueDetailPending,
   component: IssueDetailRoute,
 })
@@ -173,25 +173,19 @@ function IssueDetailContent({
   const currentUserId = useSessionUserId()
   const [asideOpen, toggleAside] = useAsideOpen()
   const { projectId } = project
-  const filters: IssueDetailFilters = {
-    ...(search.environment === undefined ? {} : { environment: search.environment }),
+  const filters: IssueDetailFilters = compact({
+    environment: search.environment,
     ...resolveRangeWindow(search.range, search.start, search.end),
-  }
+  })
   const queryValidation = parseEventSearch(Option.fromUndefinedOr(search.query))
   const queryDiagnostic = queryValidation.diagnostics[0]
-  const eventFilters: IssueEventFilters = {
-    ...filters,
-    ...(search.query === undefined ? {} : { query: search.query }),
-  }
+  const eventFilters: IssueEventFilters = compact({ ...filters, query: search.query })
   const { data: issue } = useSuspenseQuery(issueQueries.detail(projectId, issueId, filters))
   const eventQuery = useQuery(
     issueQueries.event(
       projectId,
       issueId,
-      {
-        ...eventFilters,
-        ...(search.eventId === undefined ? {} : { eventId: search.eventId }),
-      },
+      compact({ ...eventFilters, eventId: search.eventId }),
       queryDiagnostic === undefined,
     ),
   )

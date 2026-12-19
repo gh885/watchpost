@@ -44,7 +44,7 @@ function EventSection({
   readonly id: string
   readonly title: string
   readonly actions?: ReactNode
-  readonly empty?: string
+  readonly empty?: string | undefined
   readonly deferred?: boolean
   readonly children?: ReactNode
 }) {
@@ -284,9 +284,9 @@ export function IssueEventBody({
               </Button>
             </>
           }
-          {...(diagnostics.length === 0 && frames.length === 0
-            ? { empty: t("detail.event.noFrames") }
-            : {})}
+          empty={
+            diagnostics.length === 0 && frames.length === 0 ? t("detail.event.noFrames") : undefined
+          }
         >
           {diagnostics.length > 0 && (
             <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-md border bg-surface px-3 py-2">
@@ -366,7 +366,7 @@ export function IssueEventBody({
           id="breadcrumbs"
           title={t("detail.event.breadcrumbs")}
           deferred
-          {...(breadcrumbs.length === 0 ? { empty: t("detail.event.noBreadcrumbs") } : {})}
+          empty={breadcrumbs.length === 0 ? t("detail.event.noBreadcrumbs") : undefined}
         >
           <div className="rounded-md border bg-surface p-3">
             <ol className="flex flex-col gap-0.5 text-xs leading-5">
@@ -430,7 +430,7 @@ export function IssueEventBody({
           id="context"
           title={t("detail.event.context")}
           deferred
-          {...(contexts.length === 0 ? { empty: t("detail.event.noContext") } : {})}
+          empty={contexts.length === 0 ? t("detail.event.noContext") : undefined}
         >
           <div className="flex flex-col gap-3 rounded-md border bg-surface p-3">
             {contexts.map((context) => (

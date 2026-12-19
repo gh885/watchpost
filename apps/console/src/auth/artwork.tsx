@@ -275,15 +275,15 @@ export function BrandArtwork() {
             top: percent(layer.y, ARTWORK_HEIGHT),
             width: percent(layer.width, ARTWORK_WIDTH),
             height: percent(layer.height, ARTWORK_HEIGHT),
-            ["--enter-x" as string]: offset(layer.entrance?.x, layer.width),
-            ["--enter-y" as string]: offset(layer.entrance?.y, layer.height),
-            ["--enter-delay" as string]: `${layer.delay / PLAYBACK_RATE}s`,
-            ["--drift-x" as string]: offset(layer.drift?.x, layer.width),
-            ["--drift-y" as string]: offset(layer.drift?.y, layer.height),
-            ["--frames" as string]: layer.frames,
-            ["--last-frame" as string]:
+            "--enter-x": offset(layer.entrance?.x, layer.width),
+            "--enter-y": offset(layer.entrance?.y, layer.height),
+            "--enter-delay": `${layer.delay / PLAYBACK_RATE}s`,
+            "--drift-x": offset(layer.drift?.x, layer.width),
+            "--drift-y": offset(layer.drift?.y, layer.height),
+            "--frames": layer.frames,
+            "--last-frame":
               layer.frames > 1 ? `${(layer.frames / (layer.frames - 1)) * 100}%` : "0%",
-            ["--sprite-duration" as string]: `${layer.frames / (layer.fps * PLAYBACK_RATE)}s`,
+            "--sprite-duration": `${layer.frames / (layer.fps * PLAYBACK_RATE)}s`,
           }}
         >
           <div className="auth-page-art-drift absolute inset-0">

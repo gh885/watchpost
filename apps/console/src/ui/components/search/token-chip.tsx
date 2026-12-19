@@ -69,7 +69,7 @@ function TokenChip({
 }: {
   readonly tokenType: SearchToken["type"]
   readonly invalid: boolean
-  readonly errorMessage?: string
+  readonly errorMessage?: string | undefined
   readonly children: React.ReactNode
 }) {
   return (
@@ -159,7 +159,7 @@ function FilterTokenValue({
   readonly open: boolean
   readonly panelId: string
   readonly clampedIndex: number
-  readonly active?: SearchSuggestion
+  readonly active?: SearchSuggestion | undefined
   readonly labels: SearchBarLabels
   readonly onBeginEditValue: (value: string) => void
   readonly onDraftChange: (value: string) => void
@@ -235,7 +235,7 @@ export function SearchTokenEditor({
   readonly open: boolean
   readonly panelId: string
   readonly clampedIndex: number
-  readonly active?: SearchSuggestion
+  readonly active?: SearchSuggestion | undefined
   readonly labels: SearchBarLabels
   readonly onOperatorOpenChange: (index: number, open: boolean) => void
   readonly onSetOperator: (index: number, negated: boolean) => void
@@ -248,11 +248,9 @@ export function SearchTokenEditor({
 }) {
   const errorMessage = tokenErrorMessage(token, labels)
   const invalid = errorMessage !== undefined
-  const errorProp = errorMessage === undefined ? {} : { errorMessage }
-
   if (token.type === "raw") {
     return (
-      <TokenChip tokenType="raw" invalid={invalid} {...errorProp}>
+      <TokenChip tokenType="raw" invalid={invalid} errorMessage={errorMessage}>
         <span
           data-slot="search-bar-token-value"
           className="h-5.5 overflow-hidden px-1.5 text-body leading-4 text-ellipsis"
@@ -271,7 +269,7 @@ export function SearchTokenEditor({
 
   if (token.type === "filter") {
     return (
-      <TokenChip tokenType="filter" invalid={invalid} {...errorProp}>
+      <TokenChip tokenType="filter" invalid={invalid} errorMessage={errorMessage}>
         <FilterTokenKey
           token={token}
           operatorOpen={operatorOpen}
@@ -290,7 +288,7 @@ export function SearchTokenEditor({
           open={open}
           panelId={panelId}
           clampedIndex={clampedIndex}
-          {...(active === undefined ? {} : { active })}
+          active={active}
           labels={labels}
           onBeginEditValue={(next) => {
             onBeginEditValue(index, next)
@@ -311,7 +309,7 @@ export function SearchTokenEditor({
   }
 
   return (
-    <TokenChip tokenType="text" invalid={invalid} {...errorProp}>
+    <TokenChip tokenType="text" invalid={invalid} errorMessage={errorMessage}>
       <button
         type="button"
         data-slot="search-bar-token-value"

@@ -27,7 +27,7 @@ const mapSyntaxToken = (token: IssueSearchSyntaxToken): readonly SearchToken[] =
           key: token.key,
           value: token.value,
           negated: token.negated,
-          ...(operator === undefined ? {} : { operator }),
+          operator,
         },
         token.invalid,
       ),

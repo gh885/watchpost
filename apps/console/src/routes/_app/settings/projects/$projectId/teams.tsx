@@ -11,7 +11,7 @@ import { useProjects, useUpdateProject } from "#/domains/projects/queries.ts"
 import { SettingsPage } from "#/domains/settings/SettingsCard.tsx"
 import { PageHeader } from "#/layout/PageHeader.tsx"
 import { decodeTeamId } from "#/shared/api/ids.ts"
-import { pageTitle } from "#/shared/lib/route.ts"
+import { pageHead } from "#/shared/lib/route.ts"
 import { mutationToast } from "#/shared/query/mutations.ts"
 import {
   Button,
@@ -27,12 +27,7 @@ export const Route = createFileRoute("/_app/settings/projects/$projectId/teams")
       await context.queryClient.query(organizationQueries.teams(context.organizationId))
     }
   },
-  head: ({ match }) => {
-    const { i18n } = match.context
-    return {
-      meta: [{ title: pageTitle(i18n, i18n.t("settings:project.teams.title")) }],
-    }
-  },
+  head: pageHead("settings:project.teams.title"),
   component: ProjectTeamsRoute,
 })
 

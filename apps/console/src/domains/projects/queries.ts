@@ -8,17 +8,14 @@ import {
   useSuspenseInfiniteQuery,
   useSuspenseQuery,
 } from "@tanstack/react-query"
-import type {
-  CreateProjectArgs,
-  Cursor,
-  ProjectListItem,
-  UpdateProjectArgs,
-} from "@watchpost/contract"
+import type { CreateProjectArgs, ProjectListItem, UpdateProjectArgs } from "@watchpost/contract"
 import { Effect, Option } from "effect"
 
 import { useActiveOrganization } from "#/domains/organizations/queries.ts"
 import { ApiClient, apiRuntime } from "#/shared/api/client.ts"
 import { decodeOrganizationId, decodeProjectId } from "#/shared/api/ids.ts"
+import { compact } from "#/shared/lib/object.ts"
+import { initialCursor } from "#/shared/query/cursor.ts"
 import { useInvalidatingMutation } from "#/shared/query/mutations.ts"
 import { hasId, organizationScope, projectScope } from "#/shared/query/scopes.ts"
 
@@ -63,17 +60,17 @@ export const artifactQueries = {
   list: (projectId: string, query?: string) =>
     infiniteQueryOptions({
       queryKey: [...artifactQueries.lists(projectId), { query }] as const,
-      initialPageParam: undefined as Cursor | undefined,
+      initialPageParam: initialCursor,
       queryFn: ({ pageParam, signal }) =>
         apiRuntime.runPromise(
           Effect.flatMap(ApiClient, (api) =>
             api.artifacts.listArtifactBundles({
               params: { projectId: decodeProjectId(projectId) },
-              query: {
+              query: compact({
                 limit: 25,
-                ...(query === undefined || query === "" ? {} : { query }),
-                ...(pageParam === undefined ? {} : { cursor: pageParam }),
-              },
+                query: query === undefined || query === "" ? undefined : query,
+                cursor: pageParam,
+              }),
             }),
           ),
           { signal },
@@ -184,7 +181,7 @@ export const useCreateProjectKey = (projectId: string) =>
         Effect.flatMap(ApiClient, (api) =>
           api.projects.createProjectKey({
             params: { projectId: decodeProjectId(projectId) },
-            payload: input?.name === undefined ? {} : { name: input.name },
+            payload: compact({ name: input?.name }),
           }),
         ),
       ),
@@ -206,10 +203,7 @@ export const useUpdateProjectKey = (projectId: string) =>
         Effect.flatMap(ApiClient, (api) =>
           api.projects.updateProjectKey({
             params: { projectId: decodeProjectId(projectId), publicKey },
-            payload: {
-              ...(name === undefined ? {} : { name }),
-              ...(enabled === undefined ? {} : { enabled }),
-            },
+            payload: compact({ name, enabled }),
           }),
         ),
       ),

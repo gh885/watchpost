@@ -1,26 +1,23 @@
-import { parseProjectId } from "#/domains/projects/search.ts"
+import { Schema } from "effect"
 
-export type ReleasesSearch = {
-  readonly projectId?: string
-  readonly query?: string
-}
+import {
+  NonEmptyStringSchema,
+  ProjectIdParamSchema,
+  createSearchParser,
+} from "#/shared/router/search.ts"
 
-export function parseReleasesSearch(search: Record<string, unknown>): ReleasesSearch {
-  const projectId = parseProjectId(search.projectId)
-  return {
-    ...(typeof search.query === "string" && search.query !== "" ? { query: search.query } : {}),
-    ...(projectId === undefined ? {} : { projectId }),
-  }
-}
+const ReleasesSearchSchema = Schema.Struct({
+  projectId: Schema.optionalKey(ProjectIdParamSchema),
+  query: Schema.optionalKey(NonEmptyStringSchema),
+})
 
-export type ReleaseDetailTab = "overview" | "commits" | "files"
+export const parseReleasesSearch = createSearchParser(ReleasesSearchSchema)
 
-export type ReleaseDetailSearch = {
-  readonly tab?: ReleaseDetailTab
-}
+const ReleaseDetailTabSchema = Schema.Literals(["overview", "commits", "files"])
 
-export function parseReleaseDetailSearch(search: Record<string, unknown>): ReleaseDetailSearch {
-  return search.tab === "overview" || search.tab === "commits" || search.tab === "files"
-    ? { tab: search.tab }
-    : {}
-}
+const ReleaseDetailSearchSchema = Schema.Struct({
+  tab: Schema.optionalKey(ReleaseDetailTabSchema),
+})
+
+export type ReleaseDetailTab = typeof ReleaseDetailTabSchema.Type
+export const parseReleaseDetailSearch = createSearchParser(ReleaseDetailSearchSchema)

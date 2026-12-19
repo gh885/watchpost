@@ -89,10 +89,10 @@ export function FieldShell({
 }: {
   readonly meta: FieldMetaState
   readonly bindLabel?: boolean
-  readonly label?: string
-  readonly description?: string
-  readonly orientation?: "vertical" | "horizontal"
-  readonly className?: string
+  readonly label?: string | undefined
+  readonly description?: string | undefined
+  readonly orientation?: "vertical" | "horizontal" | undefined
+  readonly className?: string | undefined
   readonly children: ReactNode
 }) {
   const heading =
@@ -137,13 +137,16 @@ export function FieldControl({
   className,
   children,
 }: {
-  readonly label?: string
-  readonly description?: string
-  readonly orientation?: "vertical" | "horizontal"
-  readonly className?: string
+  readonly label?: string | undefined
+  readonly description?: string | undefined
+  readonly orientation?: "vertical" | "horizontal" | undefined
+  readonly className?: string | undefined
   readonly children:
     | ReactNode
-    | ((meta: { readonly invalid: boolean; readonly describedBy?: string }) => ReactNode)
+    | ((meta: {
+        readonly invalid: boolean
+        readonly describedBy?: string | undefined
+      }) => ReactNode)
 }) {
   const { meta } = useFieldMeta<unknown>(description !== undefined)
 
@@ -151,16 +154,13 @@ export function FieldControl({
     <FieldShell
       meta={meta}
       bindLabel={false}
-      {...(label === undefined ? {} : { label })}
-      {...(description === undefined ? {} : { description })}
-      {...(orientation === undefined ? {} : { orientation })}
-      {...(className === undefined ? {} : { className })}
+      label={label}
+      description={description}
+      orientation={orientation}
+      className={className}
     >
       {typeof children === "function"
-        ? children({
-            invalid: meta.invalid,
-            ...(meta.describedBy === undefined ? {} : { describedBy: meta.describedBy }),
-          })
+        ? children({ invalid: meta.invalid, describedBy: meta.describedBy })
         : children}
     </FieldShell>
   )

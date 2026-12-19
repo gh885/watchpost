@@ -5,6 +5,7 @@ import { useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { dateFormat } from "#/shared/lib/intl.ts"
+import { compact } from "#/shared/lib/object.ts"
 import {
   Alert,
   AlertDescription,
@@ -163,11 +164,8 @@ function IgnoreCountDialog({
       const window = value.windowValue === "none" ? undefined : Number(value.windowValue)
       onSelected(
         kind === "count"
-          ? { ignoreCount: parsed, ...(window === undefined ? {} : { ignoreWindow: window }) }
-          : {
-              ignoreUserCount: parsed,
-              ...(window === undefined ? {} : { ignoreUserWindow: window }),
-            },
+          ? compact({ ignoreCount: parsed, ignoreWindow: window })
+          : compact({ ignoreUserCount: parsed, ignoreUserWindow: window }),
       )
       onClose()
     },
@@ -285,11 +283,8 @@ function CountSubmenu({
   const apply = (count: number, window?: number) => {
     onArchive(
       kind === "count"
-        ? { ignoreCount: count, ...(window === undefined ? {} : { ignoreWindow: window }) }
-        : {
-            ignoreUserCount: count,
-            ...(window === undefined ? {} : { ignoreUserWindow: window }),
-          },
+        ? compact({ ignoreCount: count, ignoreWindow: window })
+        : compact({ ignoreUserCount: count, ignoreUserWindow: window }),
     )
   }
   return (

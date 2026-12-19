@@ -59,7 +59,7 @@ export type IssueSearchInvalidType =
 export type IssueSearchTokenInvalid = {
   readonly type: string
   readonly reason: string
-  readonly expected?: readonly string[]
+  readonly expected?: readonly string[] | undefined
 }
 
 export type IssueSearchDiagnostic = {
@@ -69,7 +69,7 @@ export type IssueSearchDiagnostic = {
   readonly end: number
   readonly key?: string
   readonly value?: string
-  readonly expected?: readonly string[]
+  readonly expected?: readonly string[] | undefined
 }
 
 export type IssueSearchKeyKind =
@@ -192,7 +192,7 @@ const invalid = (
 ): IssueSearchTokenInvalid => ({
   type,
   reason,
-  ...(expected === undefined ? {} : { expected }),
+  expected,
 })
 
 const isValueText = (
@@ -547,7 +547,7 @@ const normalizeInvalid = (value: InvalidToken | null): IssueSearchTokenInvalid |
   return {
     type: value.type,
     reason: value.reason,
-    ...(expected === undefined ? {} : { expected }),
+    expected,
   }
 }
 
@@ -634,7 +634,7 @@ const tokenDiagnostic = (token: IssueSearchSyntaxToken): IssueSearchDiagnostic |
     start: token.start,
     end: token.end,
     ...(token.kind === "filter" ? { key: token.key, value: token.value } : {}),
-    ...(token.invalid.expected === undefined ? {} : { expected: token.invalid.expected }),
+    expected: token.invalid.expected,
   }
 }
 

@@ -41,7 +41,7 @@ export function mutationToast<TData = unknown>(options: {
             const description = detail !== undefined && detail !== "" ? detail : undefined
             toast.add({
               title: options.error,
-              ...(description === undefined ? {} : { description }),
+              description,
               type: "error",
             })
           },

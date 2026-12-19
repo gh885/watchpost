@@ -137,12 +137,12 @@ export function SearchBar({
   readonly parseQuery: (query: string) => SearchToken[]
   readonly scopeKey?: string
   readonly filterKeySections?: readonly SearchFilterKeySection[]
-  readonly recentQueries?: readonly string[]
-  readonly recentLabel?: string
-  readonly onSubmitQuery?: (query: string) => void
-  readonly footer?: React.ReactNode
+  readonly recentQueries?: readonly string[] | undefined
+  readonly recentLabel?: string | undefined
+  readonly onSubmitQuery?: ((query: string) => void) | undefined
+  readonly footer?: React.ReactNode | undefined
   readonly labels: SearchBarLabels
-  readonly placeholder?: string
+  readonly placeholder?: string | undefined
   readonly ariaLabel: string
   readonly id?: string
   readonly className?: string
@@ -219,11 +219,11 @@ export function SearchBar({
         focused,
         suggestionDraft,
         filterKeySections,
-        ...(asyncValues === undefined ? {} : { asyncValues }),
+        asyncValues,
         draft,
         tokens,
-        ...(recentQueries === undefined ? {} : { recentQueries }),
-        ...(recentLabel === undefined ? {} : { recentLabel }),
+        recentQueries,
+        recentLabel,
       }),
     [
       asyncValues,
@@ -452,7 +452,7 @@ export function SearchBar({
                 open={open}
                 panelId={panelId}
                 clampedIndex={clampedIndex}
-                {...(active === undefined ? {} : { active })}
+                active={active}
                 labels={labels}
                 onOperatorOpenChange={(target, next) => {
                   dispatch(
@@ -545,10 +545,10 @@ export function SearchBar({
           activeTab={activeTab}
           browseItems={browseItems}
           browseIndex={browseIndex}
-          {...(detailKey === undefined ? {} : { detailKey })}
+          detailKey={detailKey}
           parseQuery={parseQuery}
           labels={labels}
-          {...(footer === undefined ? {} : { footer })}
+          footer={footer}
           onPickPreviewToken={(key, negated) => {
             dispatch({ type: "PICK_PREVIEW_TOKEN", key, negated })
             focusInput()
@@ -574,8 +574,8 @@ export function SearchBar({
           draft={draft}
           clampedIndex={clampedIndex}
           asyncLoading={asyncLoading}
-          {...(labels.loading === undefined ? {} : { loadingLabel: labels.loading })}
-          {...(footer === undefined ? {} : { footer })}
+          loadingLabel={labels.loading}
+          footer={footer}
           onHoverItem={(index) => {
             dispatch({ type: "HOVER_ITEM", index })
           }}

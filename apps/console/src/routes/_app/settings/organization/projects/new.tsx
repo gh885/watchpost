@@ -12,7 +12,7 @@ import { SettingsPage } from "#/domains/settings/SettingsCard.tsx"
 import { PageHeader } from "#/layout/PageHeader.tsx"
 import { UnsavedChangesBlocker } from "#/layout/RouteFeedback.tsx"
 import { decodeOrganizationId, decodeTeamId } from "#/shared/api/ids.ts"
-import { pageTitle } from "#/shared/lib/route.ts"
+import { pageHead } from "#/shared/lib/route.ts"
 import { mutationToast } from "#/shared/query/mutations.ts"
 import {
   AppForm,
@@ -25,11 +25,7 @@ import {
 } from "@/index.ts"
 
 export const Route = createFileRoute("/_app/settings/organization/projects/new")({
-  head: ({ match }) => ({
-    meta: [
-      { title: pageTitle(match.context.i18n, match.context.i18n.t("settings:projects.new.title")) },
-    ],
-  }),
+  head: pageHead("settings:projects.new.title"),
   component: NewProjectRoute,
 })
 

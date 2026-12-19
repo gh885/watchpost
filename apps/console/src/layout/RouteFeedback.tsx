@@ -26,7 +26,7 @@ export function RouteError({
       }
     >
       <QueryError
-        {...(title === undefined ? {} : { title })}
+        title={title}
         onRetry={() => {
           resetQueries()
           reset()

@@ -24,8 +24,8 @@ export function SearchSuggestPanel({
   readonly draft: string
   readonly clampedIndex: number
   readonly asyncLoading: boolean
-  readonly loadingLabel?: string
-  readonly footer?: React.ReactNode
+  readonly loadingLabel?: string | undefined
+  readonly footer?: React.ReactNode | undefined
   readonly onHoverItem: (index: number) => void
   readonly onSelectSuggestion: (suggestion: SearchSuggestion) => void
 }) {

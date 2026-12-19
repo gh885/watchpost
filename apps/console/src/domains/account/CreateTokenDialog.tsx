@@ -2,6 +2,7 @@ import type { AuthScope } from "@watchpost/identity"
 import { useTranslation } from "react-i18next"
 
 import { copyWithToast } from "#/shared/lib/clipboard.ts"
+import { compact } from "#/shared/lib/object.ts"
 import { CopyableInput } from "#/shared/ui/CopyableInput.tsx"
 import {
   Alert,
@@ -40,10 +41,10 @@ export function CreateTokenDialog(p: {
   readonly projects: readonly { readonly projectId: string; readonly slug: string }[]
   readonly onClose: () => void
   readonly onSubmit: (payload: {
-    readonly name?: string
+    readonly name?: string | undefined
     readonly scopes: readonly AuthScope[]
     readonly projectIds: readonly string[]
-    readonly expiresInDays?: number
+    readonly expiresInDays?: number | undefined
   }) => Promise<void>
 }) {
   const { t } = useTranslation("settings")
@@ -74,12 +75,14 @@ export function CreateTokenDialog(p: {
       const trimmedName = value.name.trim()
       const scopes = collectScopes(value.levels)
       const days = parseExpiryDays(value.expiresInDays)
-      await p.onSubmit({
-        ...(trimmedName === "" ? {} : { name: trimmedName }),
-        scopes,
-        projectIds: value.projectIds,
-        ...(days === undefined || Number.isNaN(days) ? {} : { expiresInDays: days }),
-      })
+      await p.onSubmit(
+        compact({
+          name: trimmedName === "" ? undefined : trimmedName,
+          scopes,
+          projectIds: value.projectIds,
+          expiresInDays: days === undefined || Number.isNaN(days) ? undefined : days,
+        }),
+      )
     },
   })
 

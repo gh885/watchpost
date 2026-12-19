@@ -2,7 +2,7 @@ import { IconChevron } from "@sentry/icons/chevron"
 import { IconPause } from "@sentry/icons/pause"
 import { IconPlay } from "@sentry/icons/play"
 import { useInfiniteQuery } from "@tanstack/react-query"
-import { createFileRoute, stripSearchParams } from "@tanstack/react-router"
+import { createFileRoute, stripSearchParams, useRouterState } from "@tanstack/react-router"
 import { parseIssueSearch } from "@watchpost/issues"
 import { getUnixTime, subHours } from "date-fns"
 import { Option } from "effect"
@@ -32,10 +32,11 @@ import { organizationQueries, useOrganizationMembers } from "#/domains/organizat
 import { useProjects } from "#/domains/projects/queries.ts"
 import { issueViewLabels } from "#/layout/nav.ts"
 import { PageHeader } from "#/layout/PageHeader.tsx"
-import { pageTitle } from "#/shared/lib/route.ts"
+import { pageHead } from "#/shared/lib/route.ts"
 import { resolveRangeWindow } from "#/shared/lib/time.ts"
 import { QueryError } from "#/shared/query/feedback.tsx"
 import { mutationToast } from "#/shared/query/mutations.ts"
+import { prefetch } from "#/shared/query/prefetch.ts"
 import {
   Badge,
   Button,
@@ -51,8 +52,6 @@ import {
 
 const PAGE_SIZE = 50
 
-const noop = () => {}
-
 export const Route = createFileRoute("/_app/_project/issues/")({
   validateSearch: parseIssuesSearch,
   search: { middlewares: [stripSearchParams({ view: "feed", trend: "auto", status: "all" })] },
@@ -61,26 +60,20 @@ export const Route = createFileRoute("/_app/_project/issues/")({
     const { project } = context
     if (project === undefined) return
     if (context.organizationId !== undefined) {
-      void context.queryClient
-        .query(organizationQueries.members(context.organizationId))
-        .catch(noop)
+      prefetch(context.queryClient.query(organizationQueries.members(context.organizationId)))
     }
     const view = deps.view ?? "feed"
     if (view === "views") {
-      void context.queryClient.query(issueQueries.views(project.projectId)).catch(noop)
+      prefetch(context.queryClient.query(issueQueries.views(project.projectId)))
       return
     }
     if (!["feed", "errors", "warnings"].includes(view)) return
     const rawQuery = deps.query ?? "is:unresolved"
     if (parseIssueSearch(Option.some(rawQuery)).diagnostics.length > 0) return
     const { filters } = issueListFilters(deps, rawQuery)
-    void context.queryClient
-      .infiniteQuery(issueQueries.list(project.projectId, filters))
-      .catch(noop)
+    prefetch(context.queryClient.infiniteQuery(issueQueries.list(project.projectId, filters)))
   },
-  head: ({ match }) => ({
-    meta: [{ title: pageTitle(match.context.i18n, match.context.i18n.t("issues:title")) }],
-  }),
+  head: pageHead("issues:title"),
   component: IssuesRoute,
 })
 
@@ -107,7 +100,8 @@ function IssuesRoute() {
     resolveRangeWindow(range, search.start, search.end, refTime).start ??
     getUnixTime(subHours(refTime, 7 * 24))
   const view = search.view ?? "feed"
-  const key = JSON.stringify([userId, projectId, search])
+  const searchStr = useRouterState({ select: (state) => state.location.searchStr })
+  const key = `${userId ?? ""}:${projectId}:${searchStr}`
   const [pagination, setPagination] = useState({ key, index: 0 })
   const [selection, setSelection] = useState<{ key: string; ids: readonly string[] }>({
     key,

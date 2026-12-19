@@ -10,9 +10,9 @@ export function SwitchField({
   onCheckedChange,
 }: {
   readonly label: string
-  readonly description?: string
-  readonly disabled?: boolean
-  readonly fieldClassName?: string
+  readonly description?: string | undefined
+  readonly disabled?: boolean | undefined
+  readonly fieldClassName?: string | undefined
   readonly onCheckedChange?: (checked: boolean) => void
 }) {
   const { field, meta } = useFieldMeta<boolean>(description !== undefined)
@@ -22,8 +22,8 @@ export function SwitchField({
       meta={meta}
       label={label}
       orientation="horizontal"
-      {...(description === undefined ? {} : { description })}
-      {...(fieldClassName === undefined ? {} : { className: fieldClassName })}
+      description={description}
+      className={fieldClassName}
     >
       <Switch
         id={meta.inputId}

@@ -28,10 +28,12 @@ const failureFields = {
 
 type FailureDetails = { readonly detail?: string; readonly reason?: string }
 
-const failureDetails = (record: FailureDetails) => ({
-  ...(record.detail === undefined ? {} : { detail: record.detail }),
-  ...(record.reason === undefined ? {} : { reason: record.reason }),
-})
+const failureDetails = (record: FailureDetails): FailureDetails => {
+  const details: { detail?: string; reason?: string } = {}
+  if (record.detail !== undefined) details.detail = record.detail
+  if (record.reason !== undefined) details.reason = record.reason
+  return details
+}
 
 export class UnauthenticatedError extends HttpApiError.Problem<UnauthenticatedError>()(
   "UnauthenticatedError",

@@ -6,7 +6,7 @@ import { useProjects } from "#/domains/projects/queries.ts"
 import { traceQueries } from "#/domains/traces/queries.ts"
 import { TraceView } from "#/domains/traces/TraceView.tsx"
 import { PageHeader } from "#/layout/PageHeader.tsx"
-import { pageTitle, queryOrNotFound } from "#/shared/lib/route.ts"
+import { pageHead, queryOrNotFound } from "#/shared/lib/route.ts"
 
 export const Route = createFileRoute("/_app/_project/traces/$traceId")({
   staticData: { section: "issues" },
@@ -17,9 +17,7 @@ export const Route = createFileRoute("/_app/_project/traces/$traceId")({
       context.queryClient.query(traceQueries.detail(project.projectId, params.traceId)),
     )
   },
-  head: ({ match }) => ({
-    meta: [{ title: pageTitle(match.context.i18n, match.context.i18n.t("traces:title")) }],
-  }),
+  head: pageHead("traces:title"),
   component: TraceDetailRoute,
 })
 

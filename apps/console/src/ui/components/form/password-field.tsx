@@ -20,22 +20,17 @@ export function PasswordField({
   onChange,
   ...props
 }: Omit<React.ComponentProps<typeof InputGroupInput>, "id" | "value" | "onBlur" | "type"> & {
-  readonly label?: string
-  readonly description?: string
+  readonly label?: string | undefined
+  readonly description?: string | undefined
   readonly showLabel: string
   readonly hideLabel: string
-  readonly fieldClassName?: string
+  readonly fieldClassName?: string | undefined
 }) {
   const { field, meta, inputProps } = useTextFieldBinding(onChange, description !== undefined)
   const [visible, setVisible] = useState(false)
 
   return (
-    <FieldShell
-      meta={meta}
-      {...(label === undefined ? {} : { label })}
-      {...(description === undefined ? {} : { description })}
-      {...(fieldClassName === undefined ? {} : { className: fieldClassName })}
-    >
+    <FieldShell meta={meta} label={label} description={description} className={fieldClassName}>
       <InputGroup>
         <InputGroupInput type={visible ? "text" : "password"} {...inputProps} {...props} />
         {field.state.value === "" ? null : (

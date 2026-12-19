@@ -25,8 +25,8 @@ export function QueryError({
   description,
   onRetry,
 }: {
-  readonly title?: string
-  readonly description?: string
+  readonly title?: string | undefined
+  readonly description?: string | undefined
   readonly onRetry?: () => void
 }) {
   const { t } = useTranslation("common")

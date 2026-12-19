@@ -19,7 +19,7 @@ import {
 } from "#/domains/usage/series.ts"
 import { PageHeader } from "#/layout/PageHeader.tsx"
 import { numberFormat } from "#/shared/lib/intl.ts"
-import { pageTitle } from "#/shared/lib/route.ts"
+import { pageHead } from "#/shared/lib/route.ts"
 import {
   Button,
   DropdownMenu,
@@ -58,9 +58,7 @@ export const Route = createFileRoute("/_app/settings/organization/stats")({
       ),
     ])
   },
-  head: ({ match }) => ({
-    meta: [{ title: pageTitle(match.context.i18n, match.context.i18n.t("settings:usage.title")) }],
-  }),
+  head: pageHead("settings:usage.title"),
   pendingComponent: OrganizationStatsPending,
   component: OrganizationStatsRoute,
 })

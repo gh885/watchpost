@@ -9,12 +9,12 @@ import { eventQueries } from "#/domains/events/queries.ts"
 import { parseEventsSearch } from "#/domains/events/search.ts"
 import { useProjects } from "#/domains/projects/queries.ts"
 import { PageHeader } from "#/layout/PageHeader.tsx"
-import { pageTitle } from "#/shared/lib/route.ts"
+import { compact } from "#/shared/lib/object.ts"
+import { pageHead } from "#/shared/lib/route.ts"
 import { resolveRangeWindow } from "#/shared/lib/time.ts"
 import { AsyncBoundary } from "#/shared/query/feedback.tsx"
+import { prefetch } from "#/shared/query/prefetch.ts"
 import { Button } from "@/index.ts"
-
-const noop = () => {}
 
 export const Route = createFileRoute("/_app/_project/events/")({
   validateSearch: parseEventsSearch,
@@ -32,18 +32,10 @@ export const Route = createFileRoute("/_app/_project/events/")({
       deps.range === "all"
         ? undefined
         : resolveRangeWindow(deps.range ?? "14d", undefined, undefined).start
-    const filters = {
-      ...(deps.environment === undefined ? {} : { environment: deps.environment }),
-      ...(deps.release === undefined ? {} : { release: deps.release }),
-      ...(start === undefined ? {} : { start }),
-    }
-    void context.queryClient
-      .infiniteQuery(eventQueries.list(project.projectId, filters))
-      .catch(noop)
+    const filters = compact({ environment: deps.environment, release: deps.release, start })
+    prefetch(context.queryClient.infiniteQuery(eventQueries.list(project.projectId, filters)))
   },
-  head: ({ match }) => ({
-    meta: [{ title: pageTitle(match.context.i18n, match.context.i18n.t("events:title")) }],
-  }),
+  head: pageHead("events:title"),
   component: EventsRoute,
 })
 
@@ -61,11 +53,7 @@ function EventsRoute() {
     search.range === "all"
       ? undefined
       : resolveRangeWindow(search.range ?? "14d", undefined, undefined, now).start
-  const filters = {
-    ...(environment === undefined ? {} : { environment }),
-    ...(release === undefined ? {} : { release }),
-    ...(start === undefined ? {} : { start }),
-  }
+  const filters = compact({ environment, release, start })
 
   if (projects.project === undefined) return null
   const { project } = projects

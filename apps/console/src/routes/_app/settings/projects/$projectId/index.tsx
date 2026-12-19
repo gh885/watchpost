@@ -8,7 +8,7 @@ import { useDeleteProject, useProjects, useUpdateProject } from "#/domains/proje
 import { SettingsCard, SettingsPage, SettingsRow } from "#/domains/settings/SettingsCard.tsx"
 import { PageHeader } from "#/layout/PageHeader.tsx"
 import { UnsavedChangesBlocker } from "#/layout/RouteFeedback.tsx"
-import { pageTitle } from "#/shared/lib/route.ts"
+import { pageHead } from "#/shared/lib/route.ts"
 import { mutationToast } from "#/shared/query/mutations.ts"
 import { ConfirmDialog } from "#/shared/ui/ConfirmDialog.tsx"
 import { AppForm, Button, Input, useAppForm } from "@/index.ts"
@@ -16,16 +16,7 @@ import { AppForm, Button, Input, useAppForm } from "@/index.ts"
 const decodeSlug = Schema.decodeUnknownOption(SlugSchema)
 
 export const Route = createFileRoute("/_app/settings/projects/$projectId/")({
-  head: ({ match }) => ({
-    meta: [
-      {
-        title: pageTitle(
-          match.context.i18n,
-          match.context.i18n.t("settings:project.general.title"),
-        ),
-      },
-    ],
-  }),
+  head: pageHead("settings:project.general.title"),
   component: ProjectSettingsRoute,
 })
 
@@ -77,13 +68,9 @@ function EditableSettingsRow(p: {
               p.onDirtyChange(normalize(value) !== p.initialValue)
             },
           }}
-          {...(p.validate === undefined
-            ? {}
-            : {
-                validators: {
-                  onDynamic: ({ value }) => p.validate?.(normalize(value)),
-                },
-              })}
+          validators={{
+            onDynamic: ({ value }) => p.validate?.(normalize(value)),
+          }}
         >
           {(field) => (
             <field.TextField

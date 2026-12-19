@@ -7,12 +7,14 @@ import {
   useSuspenseQuery,
   type QueryKey,
 } from "@tanstack/react-query"
-import type { Cursor, IssueStatus, ProjectId, ReleaseStatus } from "@watchpost/contract"
+import type { IssueStatus, ProjectId, ReleaseStatus } from "@watchpost/contract"
 import { Effect, Option } from "effect"
 
 import { issueQueries } from "#/domains/issues/queries.ts"
 import { ApiClient, apiRuntime } from "#/shared/api/client.ts"
 import { decodeIssueId, decodeProjectId } from "#/shared/api/ids.ts"
+import { compact } from "#/shared/lib/object.ts"
+import { initialCursor } from "#/shared/query/cursor.ts"
 import { useInvalidatingMutation } from "#/shared/query/mutations.ts"
 import { hasId, projectScope } from "#/shared/query/scopes.ts"
 
@@ -48,17 +50,17 @@ export const releaseQueries = {
   list: (projectId: string, query?: string) =>
     infiniteQueryOptions({
       queryKey: [...releaseQueries.lists(projectId), { query }] as const,
-      initialPageParam: undefined as Cursor | undefined,
+      initialPageParam: initialCursor,
       queryFn: ({ pageParam, signal }) =>
         apiRuntime.runPromise(
           Effect.flatMap(ApiClient, (api) =>
             api.releases.listReleases({
               params: { projectId: decodeProjectId(projectId) },
-              query: {
-                ...(query !== undefined && query !== "" ? { query } : {}),
-                ...(pageParam === undefined ? {} : { cursor: pageParam }),
+              query: compact({
+                query: query === undefined || query === "" ? undefined : query,
+                cursor: pageParam,
                 limit: PAGE_SIZE,
-              },
+              }),
             }),
           ),
           { signal },
@@ -119,11 +121,7 @@ export const releaseQueries = {
       (api, resolvedProjectId, resolvedVersion) =>
         api.issues.listIssues({
           params: { projectId: resolvedProjectId },
-          query: {
-            release: resolvedVersion,
-            ...(status === undefined ? {} : { status }),
-            limit: PAGE_SIZE,
-          },
+          query: compact({ release: resolvedVersion, status, limit: PAGE_SIZE }),
         }),
     ),
   forIssue: (projectId?: string, issueId?: string) =>
