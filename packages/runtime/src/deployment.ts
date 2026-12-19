@@ -1,12 +1,10 @@
-import { Config, Effect, Option, Schema } from "effect"
-
-import { secret } from "./secret.ts"
+import { Config, Option, Schema } from "effect"
 
 const positiveInt = (name: string, fallback: number) =>
   Config.schema(Schema.Int.check(Schema.isGreaterThan(0)), name).pipe(Config.withDefault(fallback))
 
-export const databaseUrl = secret("DATABASE_URL")
-export const authSecret = secret("AUTH_SECRET")
+export const databaseUrl = Config.Redacted("DATABASE_URL")
+export const authSecret = Config.Redacted("AUTH_SECRET")
 export const authBaseUrl = Config.String("AUTH_BASE_URL").pipe(
   Config.withDefault("http://localhost:4401"),
 )
@@ -24,33 +22,25 @@ export const authTrustedOrigins = Config.String("AUTH_TRUSTED_ORIGINS").pipe(
 )
 
 const socialProvider = (clientIdName: string, clientSecretName: string) =>
-  Effect.all(
-    {
-      clientId: Config.String(clientIdName).pipe(Config.option),
-      clientSecret: Effect.option(secret(clientSecretName)),
-    },
-    { concurrency: 1 },
-  ).pipe(
-    Effect.map(({ clientId, clientSecret }) =>
+  Config.all({
+    clientId: Config.option(Config.String(clientIdName)),
+    clientSecret: Config.option(Config.Redacted(clientSecretName)),
+  }).pipe(
+    Config.map(({ clientId, clientSecret }) =>
       Option.all([clientId, clientSecret]).pipe(
         Option.map(([id, value]) => ({ clientId: id, clientSecret: value })),
       ),
     ),
   )
 
-export const authSocialProviders = Effect.all(
-  {
-    google: socialProvider("AUTH_GOOGLE_CLIENT_ID", "AUTH_GOOGLE_CLIENT_SECRET"),
-    github: socialProvider("AUTH_GITHUB_CLIENT_ID", "AUTH_GITHUB_CLIENT_SECRET"),
-  },
-  { concurrency: 1 },
-).pipe(
-  Effect.map(({ google, github }) =>
-    Object.assign(
-      Option.isSome(google) ? { google: google.value } : {},
-      Option.isSome(github) ? { github: github.value } : {},
-    ),
-  ),
+export const authSocialProviders = Config.all({
+  google: socialProvider("AUTH_GOOGLE_CLIENT_ID", "AUTH_GOOGLE_CLIENT_SECRET"),
+  github: socialProvider("AUTH_GITHUB_CLIENT_ID", "AUTH_GITHUB_CLIENT_SECRET"),
+}).pipe(
+  Config.map(({ google, github }) => ({
+    ...(Option.isSome(google) ? { google: google.value } : {}),
+    ...(Option.isSome(github) ? { github: github.value } : {}),
+  })),
 )
 
 export const logLevel = Config.LogLevel("LOG_LEVEL").pipe(Config.withDefault("Info"))

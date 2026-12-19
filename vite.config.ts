@@ -22,8 +22,8 @@ const browserImportRestrictions = {
         "@watchpost/*/service",
         "@watchpost/*/db",
         "@watchpost/*/db/**",
-        "@watchpost/config",
-        "@watchpost/config/tooling",
+        "@watchpost/runtime",
+        "@watchpost/runtime/*",
         "@watchpost/events",
         "@watchpost/postgres",
         "@watchpost/*/postgres",
@@ -235,7 +235,7 @@ export default defineConfig({
           "apps/relay/**",
           "apps/worker/**",
           "packages/contract/**",
-          "packages/config/**",
+          "packages/runtime/**",
           "packages/envelope/**",
           "packages/eventstore/**",
           "packages/events/**",
@@ -278,7 +278,7 @@ export default defineConfig({
         },
       },
       {
-        files: ["packages/config/src/**"],
+        files: ["packages/runtime/src/**"],
         rules: {
           "no-restricted-imports": [
             "error",
@@ -287,12 +287,6 @@ export default defineConfig({
               patterns: [effectImportRestriction],
             },
           ],
-        },
-      },
-      {
-        files: ["packages/config/src/tooling.ts"],
-        rules: {
-          "no-restricted-imports": ["error", { patterns: [effectImportRestriction] }],
         },
       },
       {
@@ -305,12 +299,6 @@ export default defineConfig({
         files: ["apps/ops/**"],
         rules: {
           "effecttsgo/strict-effect-provide": "off",
-        },
-      },
-      {
-        files: ["packages/config/src/tooling.ts"],
-        rules: {
-          "effecttsgo/process-env": "off",
         },
       },
       {

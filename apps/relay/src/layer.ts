@@ -1,6 +1,6 @@
-import { problemErrorReporter } from "@watchpost/config/runtime"
 import { ingestQueueLayer, outcomeStoreLayer } from "@watchpost/inbox/db"
 import { projectStoreLayer } from "@watchpost/projects/db"
+import { problemErrorReporter } from "@watchpost/runtime/reporting"
 import { Layer } from "effect"
 import { Digest, SecureRandom } from "effect/crypto"
 import { HttpRouter } from "effect/http"

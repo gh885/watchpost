@@ -2,7 +2,7 @@ import { once } from "node:events"
 import { createServer as createNetServer } from "node:net"
 import { resolve } from "node:path"
 
-import { NodeServices } from "@effect/platform-node"
+import { NodeFileSystem, NodeServices } from "@effect/platform-node"
 import { waitUntil } from "@watchpost/testing/effect"
 import {
   prepareTemplateDatabase,
@@ -142,7 +142,7 @@ const suiteLayer = Layer.provideMerge(buildRuntimeLayer, testPostgresLayer).pipe
 )
 
 export const createE2ERuntime = async () => {
-  await Effect.runPromise(prepareTemplateDatabase())
+  await Effect.runPromise(prepareTemplateDatabase().pipe(Effect.provide(NodeFileSystem.layer)))
   const runtime = ManagedRuntime.make(suiteLayer)
   const { startTestWorkers, provisionTenant, ...endpoints } = await runtime.runPromise(
     Effect.map(Effect.context<BrowserRuntime>(), (ctx) => Context.get(ctx, BrowserRuntime)),

@@ -1,14 +1,16 @@
 {
-  "name": "@watchpost/config",
+  "name": "@watchpost/runtime",
   "version": "0.0.0",
   "private": true,
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./runtime": "./src/runtime.ts",
-    "./tooling": "./src/tooling.ts"
+    "./provider": "./src/provider.ts",
+    "./reporting": "./src/reporting.ts",
+    "./runtime": "./src/runtime.ts"
   },
   "dependencies": {
+    "@effect/platform-node": "catalog:",
     "effect": "catalog:"
   },
   "devDependencies": {

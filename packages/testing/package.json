@@ -10,9 +10,10 @@
     "./effect": "./src/effect.ts"
   },
   "dependencies": {
+    "@effect/platform-node": "catalog:",
     "@effect/vitest": "catalog:",
-    "@watchpost/config": "workspace:*",
     "@watchpost/postgres": "workspace:*",
+    "@watchpost/runtime": "workspace:*",
     "drizzle-orm": "catalog:",
     "effect": "catalog:"
   },
