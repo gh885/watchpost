@@ -22,7 +22,10 @@ function TableHeader({ className, ...props }: React.ComponentProps<"thead">) {
   return (
     <thead
       data-slot="table-header"
-      className={cn("border-b border-border group-data-[sticky-header]/table:sticky group-data-[sticky-header]/table:top-0 group-data-[sticky-header]/table:z-2 group-data-[sticky-header]/table:bg-surface [&_tr]:border-b", className)}
+      className={cn(
+        "border-b border-border group-data-[sticky-header]/table:sticky group-data-[sticky-header]/table:top-0 group-data-[sticky-header]/table:z-2 group-data-[sticky-header]/table:bg-surface [&_tr]:border-b [&_tr]:hover:bg-transparent",
+        className,
+      )}
       {...props}
     />
   )
@@ -56,7 +59,7 @@ function TableRow({ className, ...props }: React.ComponentProps<"tr">) {
     <tr
       data-slot="table-row"
       className={cn(
-        "border-b border-border-secondary transition-colors hover:bg-hover has-aria-expanded:bg-muted/50 data-[state=selected]:bg-accent-muted",
+        "border-b border-border-secondary transition-colors hover:bg-hover has-aria-expanded:bg-muted/50 has-[[data-slot=data-table-status-cell]]:hover:bg-transparent data-[state=selected]:bg-accent-muted",
         className
       )}
       {...props}
@@ -69,7 +72,7 @@ function TableHead({ className, ...props }: React.ComponentProps<"th">) {
     <th
       data-slot="table-head"
       className={cn(
-        "h-11.25 px-4 py-0 text-left align-middle text-xs font-medium whitespace-nowrap text-muted-foreground group-data-[density=compact]/table:h-10 aria-[sort]:text-foreground [&:has([role=checkbox])]:pr-0",
+        "h-11.25 px-4 py-0 text-left align-middle text-xs font-medium whitespace-nowrap text-muted-foreground group-data-[column-dividers]/table:border-r group-data-[column-dividers]/table:last:border-r-0 group-data-[density=compact]/table:h-10 aria-[sort]:text-foreground [&:has([role=checkbox])]:pr-0",
         className
       )}
       {...props}
@@ -82,7 +85,7 @@ function TableCell({ className, ...props }: React.ComponentProps<"td">) {
     <td
       data-slot="table-cell"
       className={cn(
-        "px-4 py-3 align-middle whitespace-nowrap [&:has([role=checkbox])]:pr-0",
+        "px-4 py-3 align-middle whitespace-nowrap data-[tone=muted]:text-muted-foreground [&:has([role=checkbox])]:pr-0",
         className
       )}
       {...props}

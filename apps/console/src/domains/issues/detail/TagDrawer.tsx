@@ -9,7 +9,19 @@ import { issueQueries } from "#/domains/issues/queries.ts"
 import { formatTime } from "#/shared/lib/time.ts"
 import { QueryBoundary } from "#/shared/query/QueryState.tsx"
 import { SearchInput } from "#/shared/ui/SearchInput.tsx"
-import { Button, Drawer, DrawerContent, DrawerTitle, Progress } from "@/index.ts"
+import {
+  Button,
+  Drawer,
+  DrawerContent,
+  DrawerTitle,
+  Progress,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/index.ts"
 
 const SORT_FIELDS = ["count", "value", "last_seen"] as const
 const shareOf = (count: number, total: number) => (total === 0 ? 0 : (count / total) * 100)
@@ -171,36 +183,42 @@ export function IssueTagDrawer({
                     ))}
                   </div>
                 ) : (
-                  <table className="console-issue-detail-tag-table w-full">
-                    <thead>
-                      <tr>
-                        <th scope="col">{t("detail.tags.value")}</th>
-                        <th scope="col">{t("detail.tags.lastSeen")}</th>
-                        <th scope="col" data-align="end">
+                  <Table data-density="compact">
+                    <TableHeader>
+                      <TableRow>
+                        <TableHead scope="col">{t("detail.tags.value")}</TableHead>
+                        <TableHead scope="col">{t("detail.tags.lastSeen")}</TableHead>
+                        <TableHead scope="col" className="text-right">
                           {t("detail.tags.count")}
-                        </th>
-                        <th scope="col">{t("detail.tags.share")}</th>
-                      </tr>
-                    </thead>
-                    <tbody>
+                        </TableHead>
+                        <TableHead scope="col">{t("detail.tags.share")}</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
                       {(data.tags[0]?.values ?? []).map((value) => {
                         const share = shareOf(value.count, data.tags[0]?.total ?? 0)
                         return (
-                          <tr key={value.value}>
-                            <td title={value.value}>{value.value}</td>
-                            <td>{formatTime(value.last_seen, i18n.language)}</td>
-                            <td data-align="end">{value.count}</td>
-                            <td className="flex items-center gap-1.5">
-                              <span>{t("detail.tags.percent", { value: Math.round(share) })}</span>
-                              <span className="console-issue-detail-tags-progress block w-15 shrink-0">
-                                <Progress value={share} />
-                              </span>
-                            </td>
-                          </tr>
+                          <TableRow key={value.value}>
+                            <TableCell className="max-w-xs truncate" title={value.value}>
+                              {value.value}
+                            </TableCell>
+                            <TableCell>{formatTime(value.last_seen, i18n.language)}</TableCell>
+                            <TableCell className="text-right tabular-nums">{value.count}</TableCell>
+                            <TableCell>
+                              <div className="flex items-center gap-1.5">
+                                <span className="tabular-nums">
+                                  {t("detail.tags.percent", { value: Math.round(share) })}
+                                </span>
+                                <span className="console-issue-detail-tags-progress block w-15 shrink-0">
+                                  <Progress value={share} />
+                                </span>
+                              </div>
+                            </TableCell>
+                          </TableRow>
                         )
                       })}
-                    </tbody>
-                  </table>
+                    </TableBody>
+                  </Table>
                 )
               }
             </QueryBoundary>

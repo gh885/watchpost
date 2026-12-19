@@ -104,7 +104,6 @@
   "detail.events.empty": "没有可显示的事件。",
   "detail.events.environment": "环境",
   "detail.events.eventId": "事件 ID",
-  "detail.events.loading": "正在加载事件…",
   "detail.events.os": "操作系统",
   "detail.events.release": "版本",
   "detail.events.showing": "显示 {{total}} 个匹配事件中的 {{start}}-{{end}} 条",

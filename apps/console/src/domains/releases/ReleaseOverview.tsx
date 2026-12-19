@@ -8,16 +8,11 @@ import { useTranslation } from "react-i18next"
 
 import { numberFormat } from "#/shared/lib/intl.ts"
 import { formatRelativeTime, formatShortDate } from "#/shared/lib/time.ts"
-import { Button, buttonVariants } from "@/index.ts"
+import { Button, buttonVariants, TableCell, TableRow } from "@/index.ts"
 
 import { semver } from "./format.ts"
 import { useReleaseDeploys, useReleaseIssues } from "./queries.ts"
-import {
-  RELEASE_CELL,
-  RELEASE_CELL_MUTED,
-  ReleaseQueryTable,
-  ReleaseTableCard,
-} from "./ReleaseTableCard.tsx"
+import { ReleaseQueryTable, ReleaseTableCard } from "./ReleaseTableCard.tsx"
 
 type ReleaseTarget = { readonly projectId: string | undefined; readonly version: string }
 
@@ -75,8 +70,8 @@ function ReleaseIssuesSection({ projectId, version }: ReleaseTarget) {
           t("detail.issues.assignee"),
         ]}
         renderRow={(issue) => (
-          <tr key={issue.id} className="border-b last:border-b-0">
-            <td className={RELEASE_CELL}>
+          <TableRow key={issue.id}>
+            <TableCell>
               <Link
                 to="/issues/$issueId"
                 params={{ issueId: issue.id }}
@@ -84,18 +79,16 @@ function ReleaseIssuesSection({ projectId, version }: ReleaseTarget) {
               >
                 {issue.title}
               </Link>
-            </td>
-            <td className={RELEASE_CELL}>
-              {formatRelativeTime(issue.last_seen, i18n.language, "short")}
-            </td>
-            <td className={RELEASE_CELL}>{fmt.format(issue.count)}</td>
-            <td className={RELEASE_CELL}>
+            </TableCell>
+            <TableCell>{formatRelativeTime(issue.last_seen, i18n.language, "short")}</TableCell>
+            <TableCell className="tabular-nums">{fmt.format(issue.count)}</TableCell>
+            <TableCell className="tabular-nums">
               {fmt.format(Option.getOrElse(issue.user_count, () => 0))}
-            </td>
-            <td className={RELEASE_CELL}>
+            </TableCell>
+            <TableCell>
               {Option.getOrElse(issue.assignee_id, () => t("metrics.notAvailable"))}
-            </td>
-          </tr>
+            </TableCell>
+          </TableRow>
         )}
       />
     </>
@@ -236,12 +229,12 @@ export function ReleaseOverview({
             t("detail.metrics.errorCount"),
             t("detail.metrics.transactionCount"),
           ].map((label) => (
-            <tr key={label} className="border-t">
-              <td className={RELEASE_CELL}>{label}</td>
-              <td className={RELEASE_CELL_MUTED}>{na}</td>
-              <td className={RELEASE_CELL_MUTED}>{na}</td>
-              <td className={RELEASE_CELL_MUTED}>{na}</td>
-            </tr>
+            <TableRow key={label}>
+              <TableCell>{label}</TableCell>
+              <TableCell data-tone="muted">{na}</TableCell>
+              <TableCell data-tone="muted">{na}</TableCell>
+              <TableCell data-tone="muted">{na}</TableCell>
+            </TableRow>
           ))}
         </ReleaseTableCard>
         <ReleaseIssuesSection projectId={projectId} version={version} />

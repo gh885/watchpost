@@ -41,6 +41,12 @@ import {
   SelectValue,
   Skeleton,
   Switch,
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
 } from "@/index.ts"
 
 export const Route = createFileRoute("/settings/projects/$projectId/alerts")({
@@ -250,29 +256,23 @@ function ProjectAlertsRoute() {
             pendingFallback={CARD_SKELETON}
           >
             {(data) => (
-              <table className="w-full text-sm">
-                <thead>
-                  <tr className="border-b text-xs text-muted-foreground">
-                    {[
-                      [t("alerts.hits.firedAt"), "text-left"],
-                      [t("alerts.hits.rule"), "text-left"],
-                      [t("alerts.hits.issue"), "text-left"],
-                      [t("alerts.hits.observed"), "text-right"],
-                    ].map(([label, align]) => (
-                      <th key={label} className={cn("px-4 py-2 font-medium", align)}>
-                        {label}
-                      </th>
-                    ))}
-                  </tr>
-                </thead>
-                <tbody>
+              <Table data-density="compact">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead>{t("alerts.hits.firedAt")}</TableHead>
+                    <TableHead>{t("alerts.hits.rule")}</TableHead>
+                    <TableHead>{t("alerts.hits.issue")}</TableHead>
+                    <TableHead className="text-right">{t("alerts.hits.observed")}</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
                   {data.hits.map((hit) => (
-                    <tr key={hit.id} className="border-b last:border-0">
-                      <td className="px-4 py-2 whitespace-nowrap text-muted-foreground">
+                    <TableRow key={hit.id}>
+                      <TableCell data-tone="muted">
                         {formatTime(hit.firedAt, i18n.language)}
-                      </td>
-                      <td className="px-4 py-2">{hit.ruleName}</td>
-                      <td className="px-4 py-2">
+                      </TableCell>
+                      <TableCell>{hit.ruleName}</TableCell>
+                      <TableCell>
                         <Link
                           to="/issues/$issueId"
                           params={{ issueId: hit.issueId }}
@@ -281,12 +281,12 @@ function ProjectAlertsRoute() {
                         >
                           {hit.issueId.slice(0, 8)}
                         </Link>
-                      </td>
-                      <td className="px-4 py-2 text-right tabular-nums">{hit.observed}</td>
-                    </tr>
+                      </TableCell>
+                      <TableCell className="text-right tabular-nums">{hit.observed}</TableCell>
+                    </TableRow>
                   ))}
-                </tbody>
-              </table>
+                </TableBody>
+              </Table>
             )}
           </QueryBoundary>
         </SettingsCard>

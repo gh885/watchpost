@@ -2,11 +2,12 @@ import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
 import { formatRelativeTime, formatShortDate } from "#/shared/lib/time.ts"
+import { TableCell, TableRow } from "@/index.ts"
 
 import { CommitHeading } from "./CommitHeading.tsx"
 import { commitAuthor } from "./format.ts"
 import { useReleaseCommits } from "./queries.ts"
-import { RELEASE_CELL_TOP, RELEASE_CELL_TOP_MUTED, ReleaseQueryTable } from "./ReleaseTableCard.tsx"
+import { ReleaseQueryTable } from "./ReleaseTableCard.tsx"
 
 export function ReleaseCommitsPanel({
   projectId,
@@ -29,13 +30,17 @@ export function ReleaseCommitsPanel({
         t("detail.commits.time"),
       ]}
       renderRow={(commit) => (
-        <tr key={`${commit.repository}:${commit.id}`} className="border-b last:border-b-0">
-          <td className={`${RELEASE_CELL_TOP} max-w-xl`}>
+        <TableRow key={`${commit.repository}:${commit.id}`}>
+          <TableCell className="max-w-xl align-top whitespace-normal">
             <CommitHeading commit={commit} showBody />
-          </td>
-          <td className={RELEASE_CELL_TOP_MUTED}>{commit.repository}</td>
-          <td className={RELEASE_CELL_TOP_MUTED}>{commitAuthor(commit) || na}</td>
-          <td className={`${RELEASE_CELL_TOP_MUTED} whitespace-nowrap`}>
+          </TableCell>
+          <TableCell data-tone="muted" className="align-top">
+            {commit.repository}
+          </TableCell>
+          <TableCell data-tone="muted" className="align-top">
+            {commitAuthor(commit) || na}
+          </TableCell>
+          <TableCell data-tone="muted" className="align-top">
             {Option.match(commit.committed_at, {
               onNone: () => na,
               onSome: (s) => (
@@ -44,8 +49,8 @@ export function ReleaseCommitsPanel({
                 </span>
               ),
             })}
-          </td>
-        </tr>
+          </TableCell>
+        </TableRow>
       )}
     />
   )
