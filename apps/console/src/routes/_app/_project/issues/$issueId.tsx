@@ -153,6 +153,7 @@ function IssueDetailRoute() {
   )
 }
 
+// fallow-ignore-next-line complexity -- 详情页组合事件、标签、工具栏等多个数据面板
 function IssueDetailContent({
   issueId,
   project,

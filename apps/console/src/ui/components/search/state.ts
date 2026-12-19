@@ -66,6 +66,7 @@ export function isSearchBarFocused(mode: SearchBarMode): boolean {
   )
 }
 
+// fallow-ignore-next-line complexity -- 搜索栏全部交互状态迁移集中在一个 reducer
 export function searchBarReducer(state: SearchBarState, action: SearchBarAction): SearchBarState {
   switch (action.type) {
     case "FOCUS_INPUT": {
