@@ -1,8 +1,8 @@
 import { IconCopy } from "@sentry/icons/copy"
 import { IconEllipsis } from "@sentry/icons/ellipsis"
+import type { IssuePriority } from "@watchpost/contract"
 import { useTranslation } from "react-i18next"
 
-import type { IssuePriority } from "#/shared/api/client.ts"
 import { copyWithToast } from "#/shared/lib/clipboard.ts"
 import {
   Button,

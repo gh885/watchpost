@@ -1,10 +1,12 @@
 import { IconCopy } from "@sentry/icons/copy"
 import { IconEllipsis } from "@sentry/icons/ellipsis"
 import { Link, useNavigate } from "@tanstack/react-router"
+import type { Issue } from "@watchpost/contract"
 import { Option } from "effect"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
+import { useSessionUserId } from "#/auth/client.ts"
 import { IssueArchiveDetails, IssueArchiveMenu } from "#/domains/issues/ArchiveMenu.tsx"
 import { AssigneeMenu } from "#/domains/issues/AssigneeMenu.tsx"
 import { IssueAssistantActions } from "#/domains/issues/IssueAssistantActions.tsx"
@@ -21,7 +23,6 @@ import {
 import { SplitActionButton } from "#/domains/issues/SplitActionButton.tsx"
 import type { OrganizationMember } from "#/domains/organizations/queries.ts"
 import { PageHeader } from "#/layout/PageHeader.tsx"
-import type { Issue } from "#/shared/api/client.ts"
 import { copyWithToast } from "#/shared/lib/clipboard.ts"
 import { numberFormat } from "#/shared/lib/intl.ts"
 import { ConfirmDialog } from "#/shared/ui/ConfirmDialog.tsx"
@@ -43,7 +44,7 @@ import {
 export type IssueProject = {
   readonly projectId: string
   readonly slug: string
-  readonly platform: Option.Option<string>
+  readonly platform?: string | undefined
 }
 
 export function IssueDetailHeader({
@@ -51,7 +52,6 @@ export function IssueDetailHeader({
   project,
   period,
   members,
-  userId,
   canWrite,
   onShowEvents,
   onShowUsers,
@@ -60,7 +60,6 @@ export function IssueDetailHeader({
   readonly project: IssueProject
   readonly period: string
   readonly members: readonly OrganizationMember[]
-  readonly userId: Option.Option<string>
   readonly canWrite: boolean
   readonly onShowEvents: () => void
   readonly onShowUsers: () => void
@@ -68,11 +67,12 @@ export function IssueDetailHeader({
   const { t, i18n } = useTranslation("issues")
   const { t: tc } = useTranslation("common")
   const navigate = useNavigate()
+  const userId = useSessionUserId()
   const [deleteOpen, setDeleteOpen] = useState(false)
-  const status = useIssueStatus(userId, project.projectId, issue.id)
-  const remove = useDeleteIssue(userId, project.projectId, issue.id)
-  const priority = useIssuePriority(userId, project.projectId)
-  const assignee = useIssueAssignee(userId, project.projectId)
+  const status = useIssueStatus(project.projectId, issue.id)
+  const remove = useDeleteIssue(project.projectId, issue.id)
+  const priority = useIssuePriority(project.projectId)
+  const assignee = useIssueAssignee(project.projectId)
   const disabled =
     !canWrite || status.isPending || priority.isPending || assignee.isPending || remove.isPending
   const { heading, message } = splitIssueTitle(issue.title)
@@ -125,7 +125,7 @@ export function IssueDetailHeader({
               <BreadcrumbSeparator>/</BreadcrumbSeparator>
               <BreadcrumbItem>
                 <span className="flex size-4 flex-none items-center justify-center rounded-xs">
-                  <ProjectIcon platform={Option.getOrUndefined(project.platform)} />
+                  <ProjectIcon platform={project.platform} />
                 </span>
                 <BreadcrumbPage>{project.slug}</BreadcrumbPage>
               </BreadcrumbItem>
@@ -266,10 +266,10 @@ export function IssueDetailHeader({
             <div className="flex h-8 items-center gap-1">
               <span className="shrink-0 text-muted-foreground">{t("feed.assignee")}</span>
               <AssigneeMenu
-                assigneeId={issue.assignee_id}
+                assigneeId={Option.getOrUndefined(issue.assignee_id)}
                 size="default"
                 members={members}
-                currentUserId={Option.getOrUndefined(userId)}
+                currentUserId={userId}
                 disabled={disabled}
                 onAssign={(assigneeId) => {
                   assignee.mutate({ issueId: issue.id, assigneeId })

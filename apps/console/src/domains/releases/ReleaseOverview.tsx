@@ -1,12 +1,11 @@
 import { IconChevron } from "@sentry/icons/chevron"
 import { IconInfo } from "@sentry/icons/info"
 import { Link } from "@tanstack/react-router"
-import type { ReleaseSummary } from "@watchpost/contract"
+import type { IssueStatus, ReleaseSummary } from "@watchpost/contract"
 import { Option } from "effect"
 import { type ReactNode, useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import type { IssueStatus } from "#/shared/api/client.ts"
 import { numberFormat } from "#/shared/lib/intl.ts"
 import { formatRelativeTime, formatShortDate } from "#/shared/lib/time.ts"
 import { Button, buttonVariants } from "@/index.ts"

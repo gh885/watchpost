@@ -1,6 +1,7 @@
+import { Effect } from "effect"
 import type { TFunction } from "i18next"
 
-import { callApi } from "#/shared/api/client.ts"
+import { ApiClient, apiRuntime } from "#/shared/api/client.ts"
 import { decodeProjectId } from "#/shared/api/ids.ts"
 import type { SearchFilterKeyOption, SearchFilterValueOption } from "@/components/search/query.ts"
 
@@ -18,13 +19,14 @@ const fetchTagValues = async (
   if (projectId === undefined || projectId === "") return []
   try {
     return (
-      await callApi(
-        (api) =>
+      await apiRuntime.runPromise(
+        Effect.flatMap(ApiClient, (api) =>
           api.issues.getIssueTagValues({
             params: { projectId: decodeProjectId(projectId) },
             query: { key, ...(searchTerm !== "" ? { search: searchTerm } : {}), limit: 20 },
           }),
-        signal,
+        ),
+        { signal },
       )
     ).values
   } catch {
@@ -40,13 +42,14 @@ const fetchTagKeys = async (
   if (projectId === undefined || projectId === "") return []
   try {
     return (
-      await callApi(
-        (api) =>
+      await apiRuntime.runPromise(
+        Effect.flatMap(ApiClient, (api) =>
           api.issues.getIssueTagKeys({
             params: { projectId: decodeProjectId(projectId) },
             query: { ...(searchTerm !== "" ? { search: searchTerm } : {}), limit: 20 },
           }),
-        signal,
+        ),
+        { signal },
       )
     ).keys
   } catch {

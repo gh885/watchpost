@@ -1,7 +1,7 @@
+import type { SavedIssueView } from "@watchpost/contract"
 import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
-import type { SavedIssueView } from "#/shared/api/client.ts"
 import {
   Alert,
   AlertDescription,
@@ -22,20 +22,17 @@ import type { IssuesSearch } from "./search.ts"
 export function SaveIssueViewDialog({
   search,
   projectId,
-  userId,
   existing,
   onClose,
 }: {
   readonly search: IssuesSearch
   readonly projectId: string
-  readonly userId: string | undefined
   readonly existing?: SavedIssueView
   readonly onClose: () => void
 }) {
   const { t } = useTranslation("issues")
-  const userOption = Option.fromUndefinedOr(userId)
-  const create = useCreateSavedView(userOption, projectId)
-  const update = useUpdateSavedView(userOption, projectId)
+  const create = useCreateSavedView(projectId)
+  const update = useUpdateSavedView(projectId)
   const form = useAppForm({
     defaultValues: { name: existing?.name ?? "" },
     onSubmit: async ({ value }) => {

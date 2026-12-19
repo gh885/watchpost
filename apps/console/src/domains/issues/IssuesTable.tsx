@@ -1,10 +1,10 @@
 import { Link, useNavigate } from "@tanstack/react-router"
+import type { Issue, IssuePriority, IssueTrendRange } from "@watchpost/contract"
 import { Option } from "effect"
 import { useMemo, useRef, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
 import type { OrganizationMember } from "#/domains/organizations/queries.ts"
-import type { Issue, IssuePriority, IssueTrendRange } from "#/shared/api/client.ts"
 import {
   Checkbox,
   createDataTableColumnHelper,
@@ -107,7 +107,7 @@ export function IssuesTable({
   readonly currentUserId: string | undefined
   readonly fieldsBusy: boolean
   readonly onPriorityChange: (issueId: string, priority: IssuePriority) => void
-  readonly onAssigneeChange: (issueId: string, assigneeId: Option.Option<string>) => void
+  readonly onAssigneeChange: (issueId: string, assigneeId: string | null) => void
   readonly platform: string | undefined
 }) {
   const { t } = useTranslation("issues")
@@ -196,7 +196,7 @@ export function IssuesTable({
               }}
               preload="intent"
             >
-              <IssuePreview issue={issue} title={heading} projectId={projectId} userId={userId} />
+              <IssuePreview issue={issue} title={heading} projectId={projectId} />
             </Link>
             <span
               data-slot="issue-message"
@@ -308,7 +308,7 @@ export function IssuesTable({
       const id = Option.getOrUndefined(issue.assignee_id)
       return (
         <AssigneeMenu
-          assigneeId={issue.assignee_id}
+          assigneeId={id}
           assignee={id === undefined ? undefined : memberById.get(id)}
           members={members}
           currentUserId={currentUserId}

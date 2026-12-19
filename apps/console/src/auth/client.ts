@@ -8,3 +8,7 @@ export const authClient = createAuthClient({
   plugins: [organizationClient({ teams: { enabled: true } })],
   fetchOptions: { credentials: "include" },
 })
+
+export function useSessionUserId(): string | undefined {
+  return authClient.useSession().data?.user.id
+}

@@ -1,11 +1,9 @@
-import { LEVEL_VALUES } from "@watchpost/contract"
-import { Option } from "effect"
+import { LEVEL_VALUES, type ProjectListItem } from "@watchpost/contract"
 import type { TFunction } from "i18next"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import type { OrganizationMember } from "#/domains/organizations/queries.ts"
-import type { ProjectListItem } from "#/shared/api/client.ts"
 import {
   parseSearchQuery,
   type SearchFilterKeyOption,
@@ -243,12 +241,11 @@ export function IssuesToolbar({
   readonly onChange: (value: IssuesSearchPatch, replace?: boolean) => void
 }) {
   const { t } = useTranslation("issues")
-  const userOption = Option.fromUndefinedOr(userId)
-  const assignedFacets = useIssueTagValues(userOption, projectId ?? "", "assigned")
-  const envValues = (
-    useIssueTagValues(userOption, projectId ?? "", "environment").data?.values ?? []
-  ).map((facet) => facet.value)
-  const tagKeys = useIssueTagKeys(userOption, projectId ?? "").data?.keys ?? []
+  const assignedFacets = useIssueTagValues(projectId, "assigned")
+  const envValues = (useIssueTagValues(projectId, "environment").data?.values ?? []).map(
+    (facet) => facet.value,
+  )
+  const tagKeys = useIssueTagKeys(projectId).data?.keys ?? []
   const recentKey = `watchpost:recent-issue-searches:${userId ?? "anonymous"}:${projectId ?? "all"}`
   const [recentState, setRecentState] = useState(() => ({
     key: recentKey,
@@ -333,7 +330,6 @@ export function IssuesToolbar({
         <SaveIssueViewDialog
           search={search}
           projectId={projectId}
-          userId={userId}
           onClose={() => {
             setSaveOpen(false)
           }}

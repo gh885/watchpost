@@ -5,7 +5,6 @@ import { lazy, Suspense } from "react"
 import { useTranslation } from "react-i18next"
 
 import { ProjectIcon } from "#/domains/issues/ProjectIcon.tsx"
-import { useActiveOrganization } from "#/domains/organizations/queries.ts"
 import { useProjects } from "#/domains/projects/queries.ts"
 import { SettingsCard, SettingsPage } from "#/domains/settings/SettingsCard.tsx"
 import { USAGE_RANGES, useOrganizationUsage, type UsageRange } from "#/domains/usage/queries.ts"
@@ -100,8 +99,7 @@ function RadioDropdown<T extends string>(p: {
 
 function OrganizationStatsRoute() {
   const { t, i18n } = useTranslation("settings")
-  const { organizationId } = useActiveOrganization()
-  const { projects } = useProjects(undefined, { autoSelect: false })
+  const { projects } = useProjects()
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
   const range = search.range ?? "24h"
@@ -110,8 +108,8 @@ function OrganizationStatsRoute() {
   const update = (patch: StatsSearch) =>
     void navigate({ search: (prev) => parseStatsSearch({ ...prev, ...patch }) })
 
-  const chart = useOrganizationUsage(organizationId, range, ["outcome", "reason"])
-  const table = useOrganizationUsage(organizationId, range, ["project", "outcome"])
+  const chart = useOrganizationUsage(range, ["outcome", "reason"])
+  const table = useOrganizationUsage(range, ["project", "outcome"])
   const totals = collectTotals(chart.data?.groups ?? [])
   const rows = collectProjectRows(table.data?.groups ?? [])
   const loading = chart.isPending || table.isPending

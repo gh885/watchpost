@@ -5,7 +5,6 @@ import {
   EVENT_SEARCH_KNOWN_KEYS,
   parseEventSearchSyntax,
 } from "@watchpost/issues"
-import type { Option } from "effect"
 import type { TFunction } from "i18next"
 import { useTranslation } from "react-i18next"
 
@@ -132,14 +131,12 @@ const eventSearchSections = ({
 }
 
 export function IssueDetailToolbar({
-  userId,
   projectId,
   search,
   onSearchChange,
   asideOpen,
   onToggleAside,
 }: {
-  readonly userId: Option.Option<string>
   readonly projectId: string
   readonly search: IssueDetailSearch
   readonly onSearchChange: (patch: IssueDetailSearchPatch) => void
@@ -147,10 +144,10 @@ export function IssueDetailToolbar({
   readonly onToggleAside: () => void
 }) {
   const { t } = useTranslation("issues")
-  const values = (useIssueTagValues(userId, projectId, "environment").data?.values ?? []).map(
+  const values = (useIssueTagValues(projectId, "environment").data?.values ?? []).map(
     (item) => item.value,
   )
-  const tagKeys = useIssueTagKeys(userId, projectId).data?.keys ?? []
+  const tagKeys = useIssueTagKeys(projectId).data?.keys ?? []
   const sections = eventSearchSections({ t, projectId, customKeys: tagKeys })
   return (
     <div className="flex min-h-9 shrink-0 items-center gap-1.5">

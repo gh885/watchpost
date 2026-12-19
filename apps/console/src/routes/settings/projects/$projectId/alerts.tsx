@@ -20,6 +20,7 @@ import { SettingsCard, SettingsPage } from "#/domains/settings/SettingsCard.tsx"
 import { PageHeader } from "#/layout/PageHeader.tsx"
 import { pageTitle } from "#/shared/lib/route.ts"
 import { formatTime } from "#/shared/lib/time.ts"
+import { mutationToast } from "#/shared/query/mutations.ts"
 import { QueryBoundary } from "#/shared/query/QueryState.tsx"
 import { ConfirmDialog } from "#/shared/ui/ConfirmDialog.tsx"
 import {
@@ -40,7 +41,6 @@ import {
   SelectValue,
   Skeleton,
   Switch,
-  toast,
 } from "@/index.ts"
 
 export const Route = createFileRoute("/settings/projects/$projectId/alerts")({
@@ -96,16 +96,6 @@ const durationLabel = (t: TFunction<"settings">, kind: "throttle" | "window", se
   }
 }
 
-const toastOpts = (ok: string, err: string, after?: () => void) => ({
-  onSuccess: () => {
-    after?.()
-    toast.add({ title: ok })
-  },
-  onError: () => {
-    toast.add({ title: err })
-  },
-})
-
 const CARD_SKELETON = (
   <div className="p-4">
     <Skeleton className="h-16 w-full" />
@@ -116,7 +106,7 @@ function ProjectAlertsRoute() {
   const { projectId } = Route.useParams()
   const { t, i18n } = useTranslation("settings")
   const { t: tc } = useTranslation("common")
-  const canAdmin = useProjects(projectId, { autoSelect: false }).project?.canAdmin ?? false
+  const canAdmin = useProjects(projectId).project?.canAdmin ?? false
   const rules = useAlertRules(projectId)
   const hits = useAlertHits(projectId)
   const create = useCreateAlertRule(projectId)
@@ -215,7 +205,10 @@ function ProjectAlertsRoute() {
                                 actions: rule.actions,
                               },
                             },
-                            toastOpts(t("alerts.updated"), t("alerts.updateFailed")),
+                            mutationToast({
+                              success: t("alerts.updated"),
+                              error: t("alerts.updateFailed"),
+                            }),
                           )
                         }}
                       />
@@ -308,11 +301,22 @@ function ProjectAlertsRoute() {
         onClose={close}
         onSubmit={(payload) => {
           if (dialog.kind === "create") {
-            create.mutate(payload, toastOpts(t("alerts.created"), t("alerts.createFailed"), close))
+            create.mutate(
+              payload,
+              mutationToast({
+                success: t("alerts.created"),
+                error: t("alerts.createFailed"),
+                onSuccess: close,
+              }),
+            )
           } else if (dialog.kind === "edit") {
             update.mutate(
               { ruleId: dialog.rule.id, payload },
-              toastOpts(t("alerts.updated"), t("alerts.updateFailed"), close),
+              mutationToast({
+                success: t("alerts.updated"),
+                error: t("alerts.updateFailed"),
+                onSuccess: close,
+              }),
             )
           }
         }}
@@ -331,7 +335,11 @@ function ProjectAlertsRoute() {
           if (dialog.kind === "delete") {
             remove.mutate(
               dialog.rule.id,
-              toastOpts(t("alerts.deleted"), t("alerts.deleteFailed"), close),
+              mutationToast({
+                success: t("alerts.deleted"),
+                error: t("alerts.deleteFailed"),
+                onSuccess: close,
+              }),
             )
           }
         }}

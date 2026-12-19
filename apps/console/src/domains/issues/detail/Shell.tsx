@@ -21,8 +21,7 @@ import { IssueDetailToolbar } from "#/domains/issues/detail/Toolbar.tsx"
 import { IssueEventVolume } from "#/domains/issues/detail/Volume.tsx"
 import { IssueRetentionNotice } from "#/domains/issues/IssueRetentionNotice.tsx"
 import {
-  issueEventQueryOptions,
-  issueQueryOptions,
+  issueQueries,
   type IssueDetailFilters,
   type IssueEventFilters,
 } from "#/domains/issues/queries.ts"
@@ -36,7 +35,6 @@ export function IssueDetailShell({
   issueId,
   project,
   organizationId,
-  userId,
   canWrite,
   search,
   onSearchChange,
@@ -44,7 +42,6 @@ export function IssueDetailShell({
   readonly issueId: string
   readonly project: IssueProject
   readonly organizationId: string | undefined
-  readonly userId: Option.Option<string>
   readonly canWrite: boolean
   readonly search: IssueDetailSearch
   readonly onSearchChange: (patch: IssueDetailSearchPatch) => void
@@ -56,16 +53,15 @@ export function IssueDetailShell({
     ...(search.environment === undefined ? {} : { environment: search.environment }),
     ...resolveRangeWindow(search.range, search.start, search.end),
   }
-  const queryValidation = parseEventSearch(Option.some(search.query ?? ""))
+  const queryValidation = parseEventSearch(Option.fromUndefinedOr(search.query))
   const queryDiagnostic = queryValidation.diagnostics[0]
   const eventFilters: IssueEventFilters = {
     ...filters,
     ...(search.query === undefined ? {} : { query: search.query }),
   }
-  const issueQuery = useQuery(issueQueryOptions(userId, projectId, issueId, filters))
+  const issueQuery = useQuery(issueQueries.detail(projectId, issueId, filters))
   const eventQuery = useQuery(
-    issueEventQueryOptions(
-      userId,
+    issueQueries.event(
       projectId,
       issueId,
       {
@@ -75,7 +71,7 @@ export function IssueDetailShell({
       queryDiagnostic === undefined,
     ),
   )
-  const members = useOrganizationMembers(Option.fromUndefinedOr(organizationId))
+  const members = useOrganizationMembers(organizationId)
   const data = eventQuery.data
   const selectedEvent = data && Option.getOrUndefined(data.selected)
   const first = data && Option.getOrUndefined(data.first)?.eventId
@@ -98,7 +94,6 @@ export function IssueDetailShell({
             project={project}
             period={search.range ?? "30d"}
             members={members.data ?? []}
-            userId={userId}
             canWrite={canWrite}
             onShowEvents={() => {
               onSearchChange({ panel: "events" })
@@ -110,7 +105,6 @@ export function IssueDetailShell({
           <div className="console-issue-detail-body grid flex-1 items-stretch bg-card">
             <div className="relative flex min-w-0 flex-col bg-background px-4 pt-3">
               <IssueDetailToolbar
-                userId={userId}
                 projectId={projectId}
                 search={search}
                 onSearchChange={onSearchChange}
@@ -121,7 +115,6 @@ export function IssueDetailShell({
               <div className="mt-3 flex items-stretch gap-2">
                 <IssueEventVolume volume={demoDetailSections.volume} />
                 <IssueTagsPanel
-                  userId={userId}
                   projectId={projectId}
                   issueId={issue.id}
                   environment={search.environment}
@@ -180,7 +173,6 @@ export function IssueDetailShell({
                   {view === "events" ? (
                     <IssueEventsTable
                       key={search.query ?? ""}
-                      userId={userId}
                       projectId={projectId}
                       issueId={issue.id}
                       filters={eventFilters}
@@ -217,7 +209,6 @@ export function IssueDetailShell({
               <IssueDetailRail
                 issue={issue}
                 projectId={projectId}
-                userId={userId}
                 members={members.data ?? []}
                 canWrite={canWrite}
               />
@@ -225,7 +216,6 @@ export function IssueDetailShell({
           </div>
           {search.drawer === "distributions" && (
             <IssueTagDrawer
-              userId={userId}
               projectId={projectId}
               issueId={issue.id}
               environment={search.environment}

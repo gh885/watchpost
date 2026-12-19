@@ -5,8 +5,9 @@ import { useTranslation } from "react-i18next"
 
 import { EventsList } from "#/domains/events/EventsList.tsx"
 import { EventsToolbar } from "#/domains/events/EventsToolbar.tsx"
+import { eventQueries } from "#/domains/events/queries.ts"
 import { parseEventsSearch } from "#/domains/events/search.ts"
-import { useProjects } from "#/domains/projects/queries.ts"
+import { useProjects, useSyncDefaultProject } from "#/domains/projects/queries.ts"
 import { PageHeader } from "#/layout/PageHeader.tsx"
 import { pageTitle } from "#/shared/lib/route.ts"
 import { resolveRangeWindow } from "#/shared/lib/time.ts"
@@ -24,6 +25,7 @@ function EventsRoute() {
   const { t } = useTranslation("events")
   const { t: tc } = useTranslation("common")
   const projects = useProjects(search.projectId)
+  useSyncDefaultProject(search.projectId, projects.project)
   const queryClient = useQueryClient()
   const navigate = Route.useNavigate()
   const [now, setNow] = useState(() => new Date())
@@ -50,7 +52,7 @@ function EventsRoute() {
             onClick={() => {
               setNow(new Date())
               void queryClient.invalidateQueries({
-                queryKey: ["events", projects.userId, projects.project?.projectId],
+                queryKey: eventQueries.all(projects.project?.projectId),
               })
             }}
           >
@@ -71,9 +73,7 @@ function EventsRoute() {
           }
         />
         <QueryBoundary query={{ ...projects, data: projects.project }}>
-          {(project) => (
-            <EventsList userId={projects.userId} projectId={project.projectId} filters={filters} />
-          )}
+          {(project) => <EventsList projectId={project.projectId} filters={filters} />}
         </QueryBoundary>
       </div>
     </>

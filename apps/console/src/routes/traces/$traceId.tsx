@@ -1,11 +1,10 @@
 import { useQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
-import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
-import { useProjects } from "#/domains/projects/queries.ts"
+import { useProjects, useSyncDefaultProject } from "#/domains/projects/queries.ts"
 import { parseProjectSearch } from "#/domains/projects/search.ts"
-import { traceQueryOptions } from "#/domains/traces/queries.ts"
+import { traceQueries } from "#/domains/traces/queries.ts"
 import { TraceView } from "#/domains/traces/TraceView.tsx"
 import { PageHeader } from "#/layout/PageHeader.tsx"
 import { pageTitle } from "#/shared/lib/route.ts"
@@ -22,10 +21,9 @@ function TraceDetailRoute() {
   const search = Route.useSearch()
   const { t } = useTranslation("traces")
   const projects = useProjects(search.projectId)
+  useSyncDefaultProject(search.projectId, projects.project)
   const project = projects.project
-  const query = useQuery(
-    traceQueryOptions(Option.fromUndefinedOr(projects.userId), project?.projectId ?? "", traceId),
-  )
+  const query = useQuery(traceQueries.detail(project?.projectId, traceId))
 
   return (
     <>

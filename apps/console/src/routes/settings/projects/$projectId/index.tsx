@@ -4,15 +4,15 @@ import { Option } from "effect"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import { useActiveOrganization } from "#/domains/organizations/queries.ts"
 import { useDeleteProject, useUpdateProject } from "#/domains/projects/admin.ts"
 import { useProjects } from "#/domains/projects/queries.ts"
 import { SettingsCard, SettingsPage, SettingsRow } from "#/domains/settings/SettingsCard.tsx"
 import { PageHeader } from "#/layout/PageHeader.tsx"
 import { pageTitle } from "#/shared/lib/route.ts"
+import { mutationToast } from "#/shared/query/mutations.ts"
 import { QueryBoundary } from "#/shared/query/QueryState.tsx"
 import { ConfirmDialog } from "#/shared/ui/ConfirmDialog.tsx"
-import { Button, Input, toast } from "@/index.ts"
+import { Button, Input } from "@/index.ts"
 
 export const Route = createFileRoute("/settings/projects/$projectId/")({
   head: ({ match }) => ({
@@ -24,7 +24,7 @@ export const Route = createFileRoute("/settings/projects/$projectId/")({
 function ProjectSettingsRoute() {
   const { projectId } = Route.useParams()
   const { t } = useTranslation("settings")
-  const projects = useProjects(projectId, { autoSelect: false })
+  const projects = useProjects(projectId)
   const { project } = projects
 
   return (
@@ -85,20 +85,20 @@ function EditableSettingsRow(p: {
 function Settings({ project }: { readonly project: ProjectListItem }) {
   const { t } = useTranslation("settings")
   const navigate = useNavigate()
-  const { userId, organizationId } = useActiveOrganization()
-  const update = useUpdateProject(userId, organizationId, project.projectId)
-  const remove = useDeleteProject(userId, organizationId, project.projectId)
+  const update = useUpdateProject(project.projectId)
+  const remove = useDeleteProject(project.projectId)
   const [confirming, setConfirming] = useState(false)
   const disabled = !project.canAdmin || update.isPending
 
   const save = (payload: UpdateProjectArgs["payload"], reset: () => void) => {
-    update.mutate(payload, {
-      onSuccess: () => {
-        reset()
-        toast.add({ title: t("project.details.saved") })
-      },
-      onError: () => void toast.add({ title: t("project.details.failed") }),
-    })
+    update.mutate(
+      payload,
+      mutationToast({
+        success: t("project.details.saved"),
+        error: t("project.details.failed"),
+        onSuccess: reset,
+      }),
+    )
   }
 
   return (
@@ -164,10 +164,13 @@ function Settings({ project }: { readonly project: ProjectListItem }) {
         confirmLabel={t("project.remove.action")}
         pending={remove.isPending}
         onConfirm={() => {
-          remove.mutate(undefined, {
-            onSuccess: () => void navigate({ to: "/settings/organization/projects" }),
-            onError: () => void toast.add({ title: t("project.remove.failed") }),
-          })
+          remove.mutate(
+            undefined,
+            mutationToast({
+              error: t("project.remove.failed"),
+              onSuccess: () => void navigate({ to: "/settings/organization/projects" }),
+            }),
+          )
         }}
       />
     </SettingsPage>

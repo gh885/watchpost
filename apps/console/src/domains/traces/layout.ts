@@ -1,6 +1,5 @@
+import type { TraceError, TraceSpan } from "@watchpost/contract"
 import { Option } from "effect"
-
-import type { TraceError, TraceSpan } from "#/shared/api/client.ts"
 
 const orderSpans = (left: TraceSpan, right: TraceSpan) =>
   left.start_timestamp - right.start_timestamp || left.span_id.localeCompare(right.span_id)

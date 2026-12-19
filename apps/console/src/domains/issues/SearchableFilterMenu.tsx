@@ -1,11 +1,11 @@
 import { IconCheckmark } from "@sentry/icons/checkmark"
 import { IconChevron } from "@sentry/icons/chevron"
 import { IconSearch } from "@sentry/icons/search"
+import type { ProjectListItem } from "@watchpost/contract"
 import { Option } from "effect"
 import { useState, type ReactElement, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
-import type { ProjectListItem } from "#/shared/api/client.ts"
 import {
   Button,
   DropdownMenu,

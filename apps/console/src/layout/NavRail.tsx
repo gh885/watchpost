@@ -73,7 +73,7 @@ export function NavRail({ inDrawer = false }: { readonly inDrawer?: boolean }) {
   const { isMobile, openMobile, setOpenMobile, toggleSidebar } = useSidebar()
   const navigate = useNavigate()
   const { organizationId, organizations } = useActiveOrganization()
-  const projects = useProjects(undefined, { autoSelect: false })
+  const projects = useProjects()
 
   if (isMobile && !inDrawer) {
     return (

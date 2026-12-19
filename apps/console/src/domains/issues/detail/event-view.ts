@@ -1,6 +1,5 @@
+import type { StoredEvent } from "@watchpost/contract"
 import { Option, Predicate } from "effect"
-
-import type { StoredEvent } from "#/shared/api/client.ts"
 
 export type Raw = StoredEvent["raw"]
 

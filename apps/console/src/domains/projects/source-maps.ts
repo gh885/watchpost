@@ -1,54 +1,79 @@
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query"
+import {
+  infiniteQueryOptions,
+  queryOptions,
+  skipToken,
+  useInfiniteQuery,
+  useQuery,
+} from "@tanstack/react-query"
 import type { Cursor } from "@watchpost/contract"
-import { Option } from "effect"
+import { Effect, Option } from "effect"
 
-import { callApi } from "#/shared/api/client.ts"
+import { ApiClient, apiRuntime } from "#/shared/api/client.ts"
 import { decodeProjectId } from "#/shared/api/ids.ts"
 import { useInvalidatingMutation } from "#/shared/query/mutations.ts"
+import { hasId, projectScope } from "#/shared/query/scopes.ts"
 
-export const useArtifactBundles = (projectId: string, query: string | undefined) =>
-  useInfiniteQuery({
-    queryKey: ["artifact-bundles", projectId, query ?? ""],
-    initialPageParam: undefined as Cursor | undefined,
-    queryFn: ({ pageParam, signal }) =>
-      callApi(
-        (api) =>
-          api.artifacts.listArtifactBundles({
-            params: { projectId: decodeProjectId(projectId) },
-            query: {
-              limit: 25,
-              ...(query === undefined || query === "" ? {} : { query }),
-              ...(pageParam === undefined ? {} : { cursor: pageParam }),
-            },
-          }),
-        signal,
-      ),
-    getNextPageParam: (page) => Option.getOrUndefined(page.nextCursor),
-  })
+const artifactQueries = {
+  all: (projectId?: string) => [...projectScope(projectId), "artifacts"] as const,
+  lists: (projectId?: string) => [...artifactQueries.all(projectId), "list"] as const,
+  list: (projectId?: string, query?: string) =>
+    infiniteQueryOptions({
+      queryKey: [...artifactQueries.lists(projectId), { query }] as const,
+      initialPageParam: undefined as Cursor | undefined,
+      queryFn: hasId(projectId)
+        ? ({ pageParam, signal }) =>
+            apiRuntime.runPromise(
+              Effect.flatMap(ApiClient, (api) =>
+                api.artifacts.listArtifactBundles({
+                  params: { projectId: decodeProjectId(projectId) },
+                  query: {
+                    limit: 25,
+                    ...(query === undefined || query === "" ? {} : { query }),
+                    ...(pageParam === undefined ? {} : { cursor: pageParam }),
+                  },
+                }),
+              ),
+              { signal },
+            )
+        : skipToken,
+      getNextPageParam: (page) => Option.getOrUndefined(page.nextCursor),
+    }),
+  details: (projectId?: string) => [...artifactQueries.all(projectId), "detail"] as const,
+  detail: (projectId?: string, bundleId?: string) =>
+    queryOptions({
+      queryKey: [...artifactQueries.details(projectId), bundleId] as const,
+      queryFn:
+        hasId(projectId) && hasId(bundleId)
+          ? ({ signal }) =>
+              apiRuntime.runPromise(
+                Effect.flatMap(ApiClient, (api) =>
+                  api.artifacts.getArtifactBundle({
+                    params: { projectId: decodeProjectId(projectId), bundleId },
+                  }),
+                ),
+                { signal },
+              )
+          : skipToken,
+    }),
+}
 
-export const useArtifactBundle = (projectId: string | undefined, bundleId: string | undefined) =>
-  useQuery({
-    queryKey: ["artifact-bundle", projectId, bundleId],
-    enabled: projectId !== undefined && bundleId !== undefined,
-    queryFn: ({ signal }) =>
-      callApi(
-        (api) =>
-          api.artifacts.getArtifactBundle({
-            params: { projectId: decodeProjectId(projectId ?? ""), bundleId: bundleId ?? "" },
-          }),
-        signal,
-      ),
-  })
+export const useArtifactBundles = (projectId: string, query?: string) =>
+  useInfiniteQuery(artifactQueries.list(projectId, query))
+
+export const useArtifactBundle = (projectId?: string, bundleId?: string) =>
+  useQuery(artifactQueries.detail(projectId, bundleId))
 
 export const useDeleteArtifactBundle = (projectId: string) =>
   useInvalidatingMutation(
     (bundleId: string) =>
-      callApi((api) =>
-        api.artifacts.deleteArtifactBundle({
-          params: { projectId: decodeProjectId(projectId), bundleId },
-        }),
+      apiRuntime.runPromise(
+        Effect.flatMap(ApiClient, (api) =>
+          api.artifacts.deleteArtifactBundle({
+            params: { projectId: decodeProjectId(projectId), bundleId },
+          }),
+        ),
       ),
-    () => [["artifact-bundles", projectId]],
+    () => [artifactQueries.all(projectId)],
   )
 
 export const formatBytes = (bytes: number): string => {

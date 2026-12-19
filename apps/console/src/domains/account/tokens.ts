@@ -1,46 +1,58 @@
-import { useQuery } from "@tanstack/react-query"
+import { queryOptions, useQuery } from "@tanstack/react-query"
 import type { CreateTokenArgs } from "@watchpost/contract"
+import { Effect } from "effect"
 
-import { callApi } from "#/shared/api/client.ts"
+import { ApiClient, apiRuntime } from "#/shared/api/client.ts"
 import { decodeProjectId } from "#/shared/api/ids.ts"
 import { useInvalidatingMutation } from "#/shared/query/mutations.ts"
 
-const listKey = (userId: string | undefined) => ["tokens", userId] as const
+const tokenQueries = {
+  all: ["tokens"] as const,
+  list: () =>
+    queryOptions({
+      queryKey: [...tokenQueries.all, "list"] as const,
+      queryFn: ({ signal }) =>
+        apiRuntime.runPromise(
+          Effect.flatMap(ApiClient, (api) => api.tokens.listTokens()),
+          { signal },
+        ),
+    }),
+}
 
-export const useTokens = (userId: string | undefined) =>
-  useQuery({
-    queryKey: listKey(userId),
-    enabled: userId !== undefined,
-    queryFn: ({ signal }) => callApi((api) => api.tokens.listTokens(), signal),
-  })
+export const useTokens = () => useQuery(tokenQueries.list())
 
-export const useCreateToken = (userId: string | undefined) =>
+export const useCreateToken = () =>
   useInvalidatingMutation(
     (payload: {
-      readonly name: string | undefined
+      readonly name?: string
       readonly scopes: CreateTokenArgs["payload"]["scopes"]
       readonly projectIds: readonly string[]
-      readonly expiresInDays: number | undefined
+      readonly expiresInDays?: number
     }) =>
-      callApi((api) =>
-        api.tokens.createToken({
-          payload: {
-            ...(payload.name === undefined ? {} : { name: payload.name }),
-            scopes: payload.scopes,
-            ...(payload.projectIds.length === 0
-              ? {}
-              : { projectIds: payload.projectIds.map((id) => decodeProjectId(id)) }),
-            ...(payload.expiresInDays === undefined
-              ? {}
-              : { expiresInDays: payload.expiresInDays }),
-          },
-        }),
+      apiRuntime.runPromise(
+        Effect.flatMap(ApiClient, (api) =>
+          api.tokens.createToken({
+            payload: {
+              ...(payload.name === undefined ? {} : { name: payload.name }),
+              scopes: payload.scopes,
+              ...(payload.projectIds.length === 0
+                ? {}
+                : { projectIds: payload.projectIds.map((id) => decodeProjectId(id)) }),
+              ...(payload.expiresInDays === undefined
+                ? {}
+                : { expiresInDays: payload.expiresInDays }),
+            },
+          }),
+        ),
       ),
-    () => [listKey(userId)],
+    () => [tokenQueries.all],
   )
 
-export const useRevokeToken = (userId: string | undefined) =>
+export const useRevokeToken = () =>
   useInvalidatingMutation(
-    (tokenId: string) => callApi((api) => api.tokens.revokeToken({ params: { tokenId } })),
-    () => [listKey(userId)],
+    (tokenId: string) =>
+      apiRuntime.runPromise(
+        Effect.flatMap(ApiClient, (api) => api.tokens.revokeToken({ params: { tokenId } })),
+      ),
+    () => [tokenQueries.all],
   )

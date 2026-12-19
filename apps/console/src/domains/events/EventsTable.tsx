@@ -1,9 +1,9 @@
 import { Link } from "@tanstack/react-router"
+import type { EventSummary } from "@watchpost/contract"
 import { Option } from "effect"
 import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
-import type { EventSummary } from "#/shared/api/client.ts"
 import { formatTime } from "#/shared/lib/time.ts"
 import { Badge, createDataTableColumnHelper, DataTable } from "@/index.ts"
 

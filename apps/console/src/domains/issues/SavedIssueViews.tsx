@@ -1,9 +1,9 @@
 import { Link } from "@tanstack/react-router"
+import type { SavedIssueView } from "@watchpost/contract"
 import { Option } from "effect"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import type { SavedIssueView } from "#/shared/api/client.ts"
 import { QueryBoundary } from "#/shared/query/QueryState.tsx"
 import { ConfirmDialog } from "#/shared/ui/ConfirmDialog.tsx"
 import { Button, Card, CardContent, CardHeader, CardTitle } from "@/index.ts"
@@ -30,17 +30,10 @@ type SavedViewDialog =
   | { readonly kind: "idle" }
   | { readonly kind: "edit" | "delete"; readonly view: SavedIssueView }
 
-export function SavedIssueViews({
-  userId,
-  projectId,
-}: {
-  readonly userId: string | undefined
-  readonly projectId: string
-}) {
+export function SavedIssueViews({ projectId }: { readonly projectId: string }) {
   const { t } = useTranslation("issues")
-  const userOption = Option.fromUndefinedOr(userId)
-  const query = useSavedIssueViews(userOption, projectId)
-  const remove = useDeleteSavedView(userOption, projectId)
+  const query = useSavedIssueViews(projectId)
+  const remove = useDeleteSavedView(projectId)
   const [dialog, setDialog] = useState<SavedViewDialog>({ kind: "idle" })
   const close = () => {
     setDialog({ kind: "idle" })
@@ -123,7 +116,6 @@ export function SavedIssueViews({
               search={savedViewSearch(dialog.view)}
               existing={dialog.view}
               projectId={projectId}
-              userId={userId}
               onClose={close}
             />
           )}

@@ -1,9 +1,9 @@
 import { IconChevron } from "@sentry/icons/chevron"
+import type { Issue } from "@watchpost/contract"
 import { Option } from "effect"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import type { Issue } from "#/shared/api/client.ts"
 import { dateFormat } from "#/shared/lib/intl.ts"
 import {
   Alert,

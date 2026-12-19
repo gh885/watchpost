@@ -1,13 +1,12 @@
 import { IconArrow } from "@sentry/icons/arrow"
 import { IconChevron } from "@sentry/icons/chevron"
 import { useInfiniteQuery } from "@tanstack/react-query"
-import type { IssueId } from "@watchpost/contract"
+import type { EventSummary, IssueId } from "@watchpost/contract"
 import { Option } from "effect"
 import { useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import { eventsQueryOptions, type EventFilters } from "#/domains/events/queries.ts"
-import type { EventSummary } from "#/shared/api/client.ts"
+import { eventQueries, type EventFilters } from "#/domains/events/queries.ts"
 import { formatUtcTime } from "#/shared/lib/time.ts"
 import { Button } from "@/index.ts"
 
@@ -22,14 +21,12 @@ type Column = {
 }
 
 export function IssueEventsTable({
-  userId,
   projectId,
   issueId,
   filters,
   selected,
   onSelect,
 }: {
-  readonly userId: Option.Option<string>
   readonly projectId: string
   readonly issueId: IssueId
   readonly filters: EventFilters
@@ -39,7 +36,7 @@ export function IssueEventsTable({
   const { t, i18n } = useTranslation("issues")
   const [descending, setDescending] = useState(true)
   const [page, setPage] = useState(0)
-  const query = useInfiniteQuery(eventsQueryOptions(userId, projectId, { ...filters, issueId }))
+  const query = useInfiniteQuery(eventQueries.list(projectId, { ...filters, issueId }))
   const columns: readonly Column[] = useMemo(
     () => [
       {

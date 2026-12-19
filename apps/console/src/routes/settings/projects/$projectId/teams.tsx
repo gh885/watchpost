@@ -1,6 +1,5 @@
 import { IconChevron } from "@sentry/icons/chevron"
 import { createFileRoute } from "@tanstack/react-router"
-import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
 import { useActiveOrganization, useOrganizationTeams } from "#/domains/organizations/queries.ts"
@@ -10,6 +9,7 @@ import { SettingsPage } from "#/domains/settings/SettingsCard.tsx"
 import { PageHeader } from "#/layout/PageHeader.tsx"
 import { decodeTeamId } from "#/shared/api/ids.ts"
 import { pageTitle } from "#/shared/lib/route.ts"
+import { mutationToast } from "#/shared/query/mutations.ts"
 import { QueryBoundary } from "#/shared/query/QueryState.tsx"
 import {
   Button,
@@ -17,7 +17,6 @@ import {
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-  toast,
 } from "@/index.ts"
 
 export const Route = createFileRoute("/settings/projects/$projectId/teams")({
@@ -30,21 +29,21 @@ export const Route = createFileRoute("/settings/projects/$projectId/teams")({
 function ProjectTeamsRoute() {
   const { projectId } = Route.useParams()
   const { t } = useTranslation("settings")
-  const projects = useProjects(projectId, { autoSelect: false })
+  const projects = useProjects(projectId)
   const { project } = projects
-  const { userId, organizationId } = useActiveOrganization()
-  const teams = useOrganizationTeams(Option.fromUndefinedOr(organizationId))
-  const update = useUpdateProject(userId, organizationId, projectId)
+  const { organizationId } = useActiveOrganization()
+  const teams = useOrganizationTeams(organizationId)
+  const update = useUpdateProject(projectId)
   const teamNames = new Map((teams.data ?? []).map((team) => [team.id, team.name]))
   const nameOf = (id: string) => teamNames.get(id) ?? id
 
   const save = (next: readonly string[]) => {
     update.mutate(
       { teamIds: next.map((id) => decodeTeamId(id)) },
-      {
-        onSuccess: () => void toast.add({ title: t("project.teams.saved") }),
-        onError: () => void toast.add({ title: t("project.teams.failed") }),
-      },
+      mutationToast({
+        success: t("project.teams.saved"),
+        error: t("project.teams.failed"),
+      }),
     )
   }
 

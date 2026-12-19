@@ -27,12 +27,12 @@ export const Route = createFileRoute("/events/releases/$version")({
 function ReleaseDetailRoute() {
   const { version } = Route.useParams()
   const { t } = useTranslation("releases")
-  const projects = useProjects(Route.useSearch().projectId, { autoSelect: false })
+  const projects = useProjects(Route.useSearch().projectId)
   const projectId = projects.project?.projectId
   const release = useRelease(projectId, version)
   const commits = useReleaseCommits(projectId, version)
   const files = useReleaseFiles(projectId, version)
-  const updateStatus = useUpdateReleaseStatus(projectId, version)
+  const updateStatus = useUpdateReleaseStatus(version)
   const [tab, setTab] = useState<"overview" | "commits" | "files">("overview")
   const archived = release.data?.status === "archived"
   const commitCount = release.data?.commit_count ?? commits.data?.commits.length ?? 0
@@ -49,13 +49,15 @@ function ReleaseDetailRoute() {
           </span>
         }
         actions={
-          release.data !== undefined && (projects.project?.canAdmin ?? false) ? (
+          release.data !== undefined &&
+          projectId !== undefined &&
+          (projects.project?.canAdmin ?? false) ? (
             <Button
               variant="outline"
               size="sm"
               disabled={updateStatus.isPending}
               onClick={() => {
-                updateStatus.mutate(archived ? "open" : "archived")
+                updateStatus.mutate({ projectId, status: archived ? "open" : "archived" })
               }}
             >
               {archived ? t("detail.actions.restore") : t("detail.actions.archive")}

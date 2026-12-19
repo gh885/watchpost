@@ -9,12 +9,13 @@ import { Option } from "effect"
 import { useDeferredValue, useState } from "react"
 import { useTranslation } from "react-i18next"
 
+import { useSessionUserId } from "#/auth/client.ts"
 import { IssueAssistantActions } from "#/domains/issues/IssueAssistantActions.tsx"
 import { IssueRetentionNotice } from "#/domains/issues/IssueRetentionNotice.tsx"
 import { IssuesTable } from "#/domains/issues/IssuesTable.tsx"
 import { IssuesToolbar } from "#/domains/issues/IssuesToolbar.tsx"
 import {
-  issuesQueryOptions,
+  issueQueries,
   useBatchIssueStatus,
   useIssueAssignee,
   useIssuePriority,
@@ -29,11 +30,12 @@ import {
   type IssuesSearchPatch,
 } from "#/domains/issues/search.ts"
 import { useOrganizationMembers } from "#/domains/organizations/queries.ts"
-import { useProjects } from "#/domains/projects/queries.ts"
+import { useProjects, useSyncDefaultProject } from "#/domains/projects/queries.ts"
 import { issueViewLabels } from "#/layout/nav.ts"
 import { PageHeader } from "#/layout/PageHeader.tsx"
 import { pageTitle } from "#/shared/lib/route.ts"
 import { resolveRangeWindow } from "#/shared/lib/time.ts"
+import { mutationToast } from "#/shared/query/mutations.ts"
 import { QueryState, RefetchErrorBanner } from "#/shared/query/QueryState.tsx"
 import {
   Badge,
@@ -45,13 +47,9 @@ import {
   Pagination,
   PaginationContent,
   PaginationItem,
-  toast,
 } from "@/index.ts"
 
 const PAGE_SIZE = 50
-const notifyError = (title: string) => () => {
-  toast.add({ title, type: "error" })
-}
 
 function issueListFilters(
   search: IssuesSearch,
@@ -88,17 +86,17 @@ function IssuesRoute() {
   const navigate = Route.useNavigate()
   const { t } = useTranslation("issues")
   const { t: tn } = useTranslation("nav")
+  const userId = useSessionUserId()
   const projects = useProjects(search.projectId)
+  useSyncDefaultProject(search.projectId, projects.project)
   const [realtime, setRealtime] = useState(false)
   const deferredQuery = useDeferredValue(search.query ?? "is:unresolved")
   const searchValidation = parseIssueSearch(Option.some(deferredQuery))
   const queryDiagnostic = searchValidation.diagnostics[0]
-  const userIdOption = Option.fromUndefinedOr(projects.userId)
   const projectId = projects.project?.projectId ?? ""
   const { range, filters } = issueListFilters(search, deferredQuery)
   const query = useInfiniteQuery({
-    ...issuesQueryOptions(userIdOption, projectId, filters),
-    enabled: Option.isSome(userIdOption) && projectId !== "" && queryDiagnostic === undefined,
+    ...issueQueries.list(projects.project?.projectId, filters, queryDiagnostic === undefined),
     refetchInterval: realtime ? 10_000 : false,
   })
   const refTime = new Date(query.dataUpdatedAt)
@@ -106,18 +104,18 @@ function IssuesRoute() {
     resolveRangeWindow(range, search.start, search.end, refTime).start ??
     getUnixTime(subHours(refTime, 7 * 24))
   const view = search.view ?? "feed"
-  const key = JSON.stringify([projects.userId, projectId, search])
+  const key = JSON.stringify([userId, projectId, search])
   const [pagination, setPagination] = useState({ key, index: 0 })
   const [selection, setSelection] = useState<{ key: string; ids: readonly string[] }>({
     key,
     ids: [],
   })
   const selected = selection.key === key ? selection.ids : []
-  const batch = useBatchIssueStatus(userIdOption, projectId)
-  const merge = useMergeIssues(userIdOption, projectId)
-  const priorityMutation = useIssuePriority(userIdOption, projectId)
-  const assigneeMutation = useIssueAssignee(userIdOption, projectId)
-  const members = useOrganizationMembers(Option.fromUndefinedOr(projects.project?.organizationId))
+  const batch = useBatchIssueStatus(projectId)
+  const merge = useMergeIssues(projectId)
+  const priorityMutation = useIssuePriority(projectId)
+  const assigneeMutation = useIssueAssignee(projectId)
+  const members = useOrganizationMembers(projects.project?.organizationId)
   const issues = query.data ?? []
   const pageIndex = Math.min(
     pagination.key === key ? pagination.index : 0,
@@ -175,7 +173,7 @@ function IssuesRoute() {
             search={search}
             projects={projects.projects}
             projectId={projects.project?.projectId}
-            userId={projects.userId}
+            userId={userId}
             members={members.data ?? []}
             onChange={patchSearch}
           />
@@ -188,7 +186,7 @@ function IssuesRoute() {
               onRetry={() => void projects.refetch()}
             />
           ) : view === "views" ? (
-            <SavedIssueViews userId={projects.userId} projectId={projects.project.projectId} />
+            <SavedIssueViews projectId={projects.project.projectId} />
           ) : !["feed", "errors", "warnings"].includes(view) ? (
             <QueryState
               emptyTitle={tn("preview.unavailable")}
@@ -237,7 +235,7 @@ function IssuesRoute() {
                   onSelectedChange={(ids) => {
                     setSelection({ key, ids })
                   }}
-                  userId={projects.userId}
+                  userId={userId}
                   period={period}
                   periodLabel={
                     search.range === "custom"
@@ -251,13 +249,14 @@ function IssuesRoute() {
                   }}
                   batchBusy={batch.isPending || merge.isPending}
                   onBatchMerge={() => {
-                    merge.mutate(selected, {
-                      onSuccess: (result) => {
-                        clearSelection()
-                        toast.add({ title: t("feed.merged", { count: result.children.length }) })
-                      },
-                      onError: notifyError(t("feed.mergeError")),
-                    })
+                    merge.mutate(
+                      selected,
+                      mutationToast({
+                        success: (result) => t("feed.merged", { count: result.children.length }),
+                        error: t("feed.mergeError"),
+                        onSuccess: clearSelection,
+                      }),
+                    )
                   }}
                   onBatchPriority={(priority) => {
                     priorityMutation.mutate(
@@ -268,22 +267,25 @@ function IssuesRoute() {
                   onBatchStatus={(nextStatus) => {
                     batch.mutate(
                       { ids: selected, status: nextStatus },
-                      { onSuccess: clearSelection, onError: notifyError(t("detail.updateError")) },
+                      mutationToast({
+                        error: t("detail.updateError"),
+                        onSuccess: clearSelection,
+                      }),
                     )
                   }}
                   members={members.data ?? []}
-                  currentUserId={projects.userId}
+                  currentUserId={userId}
                   fieldsBusy={priorityMutation.isPending || assigneeMutation.isPending}
                   onPriorityChange={(issueId, priority) => {
                     priorityMutation.mutate(
                       { issueIds: [issueId], priority },
-                      { onError: notifyError(t("feed.priorityError")) },
+                      mutationToast({ error: t("feed.priorityError") }),
                     )
                   }}
                   onAssigneeChange={(issueId, assigneeId) => {
                     assigneeMutation.mutate(
                       { issueId, assigneeId },
-                      { onError: notifyError(t("feed.assigneeError")) },
+                      mutationToast({ error: t("feed.assigneeError") }),
                     )
                   }}
                   platform={Option.getOrUndefined(projects.project.platform)}

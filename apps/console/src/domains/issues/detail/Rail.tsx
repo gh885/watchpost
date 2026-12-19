@@ -2,21 +2,17 @@ import { IconExpand } from "@sentry/icons/expand"
 import { IconInfo } from "@sentry/icons/info"
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
-import type { IssueRelease, RecordedAction } from "@watchpost/contract"
+import type { Issue, IssueRelease, RecordedAction } from "@watchpost/contract"
 import { Option } from "effect"
 import { Fragment, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
-import {
-  issueActivitiesQueryOptions,
-  useMergedIssues,
-  useUnmergeIssue,
-} from "#/domains/issues/queries.ts"
+import { issueQueries, useUnmergeIssue } from "#/domains/issues/queries.ts"
 import type { OrganizationMember } from "#/domains/organizations/queries.ts"
 import { CommitHeading } from "#/domains/releases/CommitHeading.tsx"
 import { commitAuthor, relativeTime } from "#/domains/releases/format.ts"
 import { useIssueReleases, useReleaseCommits } from "#/domains/releases/queries.ts"
-import type { Issue } from "#/shared/api/client.ts"
+import { mutationToast } from "#/shared/query/mutations.ts"
 import { LoadMoreButton, QueryBoundary } from "#/shared/query/QueryState.tsx"
 import {
   Accordion,
@@ -28,7 +24,6 @@ import {
   ItemActions,
   ItemTitle,
   Separator,
-  toast,
 } from "@/index.ts"
 
 const DIVIDER = "console-issue-detail-rail-divider"
@@ -67,21 +62,19 @@ function Section({
 export function IssueDetailRail({
   issue,
   projectId,
-  userId,
   members,
   canWrite,
 }: {
   readonly issue: Issue
   readonly projectId: string
-  readonly userId: Option.Option<string>
   readonly members: readonly OrganizationMember[]
   readonly canWrite: boolean
 }) {
   const { t, i18n } = useTranslation("issues")
   const { t: tc } = useTranslation("common")
-  const activities = useInfiniteQuery(issueActivitiesQueryOptions(userId, projectId, issue.id))
-  const mergedQuery = useQuery(useMergedIssues(userId, projectId, issue.id))
-  const unmerge = useUnmergeIssue(userId, projectId, issue.id)
+  const activities = useInfiniteQuery(issueQueries.activities(projectId, issue.id))
+  const mergedQuery = useQuery(issueQueries.merges(projectId, issue.id))
+  const unmerge = useUnmergeIssue(projectId, issue.id)
   const releaseList = useIssueReleases(projectId, issue.id).data?.releases ?? []
   const firstRelease = releaseList.reduce<IssueRelease | undefined>(
     (earliest, release) =>
@@ -320,17 +313,13 @@ export function IssueDetailRail({
                         variant="outline"
                         disabled={unmerge.isPending}
                         onClick={() => {
-                          unmerge.mutate(merged.id, {
-                            onSuccess: () => {
-                              toast.add({ title: t("detail.rail.unmerged") })
-                            },
-                            onError: () => {
-                              toast.add({
-                                title: t("detail.rail.unmergeError"),
-                                type: "error",
-                              })
-                            },
-                          })
+                          unmerge.mutate(
+                            merged.id,
+                            mutationToast({
+                              success: t("detail.rail.unmerged"),
+                              error: t("detail.rail.unmergeError"),
+                            }),
+                          )
                         }}
                       >
                         {t("detail.rail.unmerge")}

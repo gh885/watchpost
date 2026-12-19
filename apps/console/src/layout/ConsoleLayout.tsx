@@ -1,6 +1,7 @@
 import { IconPanel } from "@sentry/icons/panel"
+import { useQueryClient } from "@tanstack/react-query"
 import { useNavigate, useRouterState } from "@tanstack/react-router"
-import { type CSSProperties, type ReactNode, useEffect } from "react"
+import { type CSSProperties, type ReactNode, useEffect, useRef } from "react"
 import { useTranslation } from "react-i18next"
 
 import { authClient } from "#/auth/client.ts"
@@ -17,8 +18,19 @@ export function ConsoleLayout({ children }: { readonly children: ReactNode }) {
   const { t } = useTranslation("nav")
   const pathname = useRouterState({ select: (state) => state.location.pathname })
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const { data: session, isPending } = authClient.useSession()
+  const userId = session?.user.id
+  const previousUserId = useRef<string | undefined>(undefined)
   const organizations = useOrganizations()
+
+  useEffect(() => {
+    if (previousUserId.current !== undefined && previousUserId.current !== userId) {
+      void queryClient.cancelQueries()
+      queryClient.clear()
+    }
+    previousUserId.current = userId
+  }, [userId, queryClient])
 
   useEffect(() => {
     if (!isPending && session === null) void navigate({ to: "/login", replace: true })

@@ -3,7 +3,7 @@ import { Option } from "effect"
 
 import { IssueDetailShell } from "#/domains/issues/detail/Shell.tsx"
 import { parseIssueDetailSearch } from "#/domains/issues/search.ts"
-import { useProjects } from "#/domains/projects/queries.ts"
+import { useProjects, useSyncDefaultProject } from "#/domains/projects/queries.ts"
 import { pageTitle } from "#/shared/lib/route.ts"
 import { QueryState } from "#/shared/query/QueryState.tsx"
 
@@ -18,6 +18,7 @@ function IssueDetailRoute() {
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
   const projects = useProjects(search.projectId)
+  useSyncDefaultProject(search.projectId, projects.project)
 
   return (
     <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain scroll-pt-34">
@@ -32,9 +33,12 @@ function IssueDetailRoute() {
       ) : (
         <IssueDetailShell
           issueId={issueId}
-          project={projects.project}
+          project={{
+            projectId: projects.project.projectId,
+            slug: projects.project.slug,
+            platform: Option.getOrUndefined(projects.project.platform),
+          }}
           organizationId={projects.project.organizationId}
-          userId={Option.fromUndefinedOr(projects.userId)}
           canWrite={projects.project.canWrite}
           search={search}
           onSearchChange={(patch) =>

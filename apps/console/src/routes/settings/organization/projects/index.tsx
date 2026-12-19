@@ -23,9 +23,9 @@ export const Route = createFileRoute("/settings/organization/projects/")({
 
 function ProjectListRoute() {
   const { t } = useTranslation("settings")
-  const projects = useProjects(undefined, { autoSelect: false })
+  const projects = useProjects()
   const { organizationId } = useActiveOrganization()
-  const teams = useOrganizationTeams(Option.fromUndefinedOr(organizationId))
+  const teams = useOrganizationTeams(organizationId)
   const [search, setSearch] = useState("")
   const term = search.trim().toLowerCase()
   const visible = projects.projects.filter((p) => term === "" || p.slug.includes(term))

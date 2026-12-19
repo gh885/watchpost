@@ -1,5 +1,3 @@
-import { Option } from "effect"
-
 import { DEFAULT_LOCALE, SUPPORTED_LOCALES, type AppLocale } from "./locales.ts"
 
 export { DEFAULT_LOCALE, SUPPORTED_LOCALES }
@@ -7,31 +5,34 @@ export type { AppLocale }
 
 export const LOCALE_COOKIE = "watchpost.locale"
 
-const asIntlLocale = Option.liftThrowable((tag: string) => new Intl.Locale(tag))
+function parseIntlLocale(tag: string): Intl.Locale | undefined {
+  try {
+    return new Intl.Locale(tag)
+  } catch {
+    return undefined
+  }
+}
 
 function isAppLocale(value: unknown): value is AppLocale {
   return SUPPORTED_LOCALES.some((locale) => locale === value)
 }
 
-export function normalizeLocale(value: Option.Option<string>): Option.Option<AppLocale> {
-  return Option.flatMap(value, (raw) => {
-    const input = raw.trim().replaceAll("_", "-")
-    if (input.length === 0) return Option.none()
+export function normalizeLocale(value?: string): AppLocale | undefined {
+  if (value === undefined) return undefined
+  const input = value.trim().replaceAll("_", "-")
+  if (input.length === 0) return undefined
 
-    return Option.flatMap(asIntlLocale(input), (requested) => {
-      if (isAppLocale(requested.baseName)) return Option.some(requested.baseName)
+  const requested = parseIntlLocale(input)
+  if (requested === undefined) return undefined
+  if (isAppLocale(requested.baseName)) return requested.baseName
 
-      const match = SUPPORTED_LOCALES.find((locale) => {
-        const supported = new Intl.Locale(locale)
-        if (supported.language !== requested.language) return false
-        if (requested.script !== undefined && supported.script !== undefined) {
-          return requested.script === supported.script
-        }
-        return true
-      })
-
-      return Option.fromUndefinedOr(match)
-    })
+  return SUPPORTED_LOCALES.find((locale) => {
+    const supported = new Intl.Locale(locale)
+    if (supported.language !== requested.language) return false
+    if (requested.script !== undefined && supported.script !== undefined) {
+      return requested.script === supported.script
+    }
+    return true
   })
 }
 
@@ -50,26 +51,23 @@ function acceptLanguageTags(header: string): readonly string[] {
     .map((item) => item.tag)
 }
 
-export function resolveLocale(candidates: readonly Option.Option<string>[]): AppLocale {
+export function resolveLocale(candidates: readonly (string | null | undefined)[]): AppLocale {
   for (const candidate of candidates) {
-    for (const tag of Option.match(candidate, {
-      onNone: () => [],
-      onSome: (value) => acceptLanguageTags(value),
-    })) {
-      const locale = normalizeLocale(Option.some(tag))
-      if (Option.isSome(locale)) return locale.value
+    if (candidate === null || candidate === undefined) continue
+    for (const tag of acceptLanguageTags(candidate)) {
+      const locale = normalizeLocale(tag)
+      if (locale !== undefined) return locale
     }
   }
 
   return DEFAULT_LOCALE
 }
 
-export function readCookie(cookie: Option.Option<string>, name: string): Option.Option<string> {
-  return Option.flatMap(cookie, (raw) => {
-    for (const part of raw.split(";")) {
-      const [key = "", ...value] = part.trim().split("=")
-      if (key === name) return Option.some(value.join("="))
-    }
-    return Option.none()
-  })
+export function readCookie(cookie: string | null | undefined, name: string): string | undefined {
+  if (cookie === null || cookie === undefined) return undefined
+  for (const part of cookie.split(";")) {
+    const [key = "", ...value] = part.trim().split("=")
+    if (key === name) return value.join("=")
+  }
+  return undefined
 }

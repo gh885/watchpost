@@ -2,9 +2,9 @@ import { IconBarAntennaOne } from "@sentry/icons/barAntennaOne"
 import { IconBarAntennaThree } from "@sentry/icons/barAntennaThree"
 import { IconBarAntennaTwo } from "@sentry/icons/barAntennaTwo"
 import { IconChevron } from "@sentry/icons/chevron"
+import type { IssuePriority } from "@watchpost/contract"
 import { useTranslation } from "react-i18next"
 
-import type { IssuePriority } from "#/shared/api/client.ts"
 import {
   DropdownMenu,
   DropdownMenuContent,

@@ -16,6 +16,7 @@ import { PageHeader } from "#/layout/PageHeader.tsx"
 import { copyWithToast } from "#/shared/lib/clipboard.ts"
 import { pageTitle } from "#/shared/lib/route.ts"
 import { formatTime } from "#/shared/lib/time.ts"
+import { mutationToast } from "#/shared/query/mutations.ts"
 import { QueryBoundary } from "#/shared/query/QueryState.tsx"
 import { ConfirmDialog } from "#/shared/ui/ConfirmDialog.tsx"
 import { CopyableInput } from "#/shared/ui/CopyableInput.tsx"
@@ -31,7 +32,6 @@ import {
   Input,
   Label,
   Switch,
-  toast,
 } from "@/index.ts"
 
 export const Route = createFileRoute("/settings/projects/$projectId/keys")({
@@ -45,18 +45,10 @@ type KeyDialogState =
   | { readonly kind: "idle" }
   | { readonly kind: "configure" | "delete"; readonly publicKey: string }
 
-const toastOpts = (ok: string, err?: string, after?: () => void) => ({
-  onSuccess: () => {
-    after?.()
-    toast.add({ title: ok })
-  },
-  ...(err === undefined ? {} : { onError: () => void toast.add({ title: err }) }),
-})
-
 function ProjectKeysRoute() {
   const { projectId } = Route.useParams()
   const { t, i18n } = useTranslation("settings")
-  const canAdmin = useProjects(projectId, { autoSelect: false }).project?.canAdmin ?? false
+  const canAdmin = useProjects(projectId).project?.canAdmin ?? false
   const keys = useProjectKeys(projectId)
   const create = useCreateProjectKey(projectId)
   const remove = useDeleteProjectKey(projectId)
@@ -89,8 +81,8 @@ function ProjectKeysRoute() {
                   disabled={!canAdmin || create.isPending}
                   onClick={() => {
                     create.mutate(
-                      Option.none(),
-                      toastOpts(t("keys.created"), t("keys.createFailed")),
+                      undefined,
+                      mutationToast({ success: t("keys.created"), error: t("keys.createFailed") }),
                     )
                   }}
                 >
@@ -130,12 +122,11 @@ function ProjectKeysRoute() {
                       disabled={!canAdmin || update.isPending}
                       onClick={() => {
                         update.mutate(
-                          {
-                            publicKey: key.publicKey,
-                            name: Option.none(),
-                            enabled: Option.some(!key.enabled),
-                          },
-                          toastOpts(t("keys.updated"), t("keys.updateFailed")),
+                          { publicKey: key.publicKey, enabled: !key.enabled },
+                          mutationToast({
+                            success: t("keys.updated"),
+                            error: t("keys.updateFailed"),
+                          }),
                         )
                       }}
                     >
@@ -177,7 +168,15 @@ function ProjectKeysRoute() {
       <KeyConfigDialog
         key={configRun}
         projectId={projectId}
-        projectKey={selectedKey}
+        projectKey={
+          selectedKey === undefined
+            ? undefined
+            : {
+                publicKey: selectedKey.publicKey,
+                name: Option.getOrUndefined(selectedKey.name),
+                enabled: selectedKey.enabled,
+              }
+        }
         canAdmin={canAdmin}
         onClose={close}
       />
@@ -193,7 +192,10 @@ function ProjectKeysRoute() {
         pending={remove.isPending}
         onConfirm={() => {
           if (dialog.kind === "delete") {
-            remove.mutate(dialog.publicKey, toastOpts(t("keys.deleted"), undefined, close))
+            remove.mutate(
+              dialog.publicKey,
+              mutationToast({ success: t("keys.deleted"), onSuccess: close }),
+            )
           }
         }}
       />
@@ -206,7 +208,7 @@ function KeyConfigDialog(p: {
   readonly projectKey:
     | {
         readonly publicKey: string
-        readonly name: Option.Option<string>
+        readonly name?: string | undefined
         readonly enabled: boolean
       }
     | undefined
@@ -216,7 +218,7 @@ function KeyConfigDialog(p: {
   const { t } = useTranslation("settings")
   const { t: tc } = useTranslation("common")
   const update = useUpdateProjectKey(p.projectId)
-  const initialName = Option.getOrElse(p.projectKey?.name ?? Option.none(), () => "")
+  const initialName = p.projectKey?.name ?? ""
   const initialEnabled = p.projectKey?.enabled ?? true
   const [name, setName] = useState(initialName)
   const [enabled, setEnabled] = useState(initialEnabled)
@@ -277,10 +279,14 @@ function KeyConfigDialog(p: {
               update.mutate(
                 {
                   publicKey: p.projectKey.publicKey,
-                  name: name === initialName ? Option.none() : Option.some(name),
-                  enabled: enabled === initialEnabled ? Option.none() : Option.some(enabled),
+                  ...(name === initialName ? {} : { name }),
+                  ...(enabled === initialEnabled ? {} : { enabled }),
                 },
-                toastOpts(t("keys.saved"), t("keys.saveFailed"), p.onClose),
+                mutationToast({
+                  success: t("keys.saved"),
+                  error: t("keys.saveFailed"),
+                  onSuccess: p.onClose,
+                }),
               )
             }}
           >

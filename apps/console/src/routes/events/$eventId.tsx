@@ -1,10 +1,9 @@
 import { useQuery } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
-import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
-import { eventQueryOptions } from "#/domains/events/queries.ts"
-import { useProjects } from "#/domains/projects/queries.ts"
+import { eventQueries } from "#/domains/events/queries.ts"
+import { useProjects, useSyncDefaultProject } from "#/domains/projects/queries.ts"
 import { parseProjectSearch } from "#/domains/projects/search.ts"
 import { PageHeader } from "#/layout/PageHeader.tsx"
 import { pageTitle } from "#/shared/lib/route.ts"
@@ -22,14 +21,10 @@ export const Route = createFileRoute("/events/$eventId")({
 function EventDetailRoute() {
   const { eventId } = Route.useParams()
   const { t, i18n } = useTranslation("events")
-  const projects = useProjects(Route.useSearch().projectId)
-  const query = useQuery(
-    eventQueryOptions(
-      Option.fromUndefinedOr(projects.userId),
-      projects.project?.projectId ?? "",
-      eventId,
-    ),
-  )
+  const { projectId } = Route.useSearch()
+  const projects = useProjects(projectId)
+  useSyncDefaultProject(projectId, projects.project)
+  const query = useQuery(eventQueries.detail(projects.project?.projectId, eventId))
 
   return (
     <>

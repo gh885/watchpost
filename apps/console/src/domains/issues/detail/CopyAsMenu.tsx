@@ -1,8 +1,8 @@
 import { IconChevron } from "@sentry/icons/chevron"
+import type { Issue, StoredEvent } from "@watchpost/contract"
 import { useTranslation } from "react-i18next"
 
 import { eventMarkdown } from "#/domains/issues/detail/markdown.ts"
-import type { Issue, StoredEvent } from "#/shared/api/client.ts"
 import { copyWithToast } from "#/shared/lib/clipboard.ts"
 import {
   DropdownMenu,

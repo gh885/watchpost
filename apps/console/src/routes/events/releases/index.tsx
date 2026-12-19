@@ -39,7 +39,7 @@ function ReleasesRoute() {
   const search = Route.useSearch()
   const navigate = useNavigate()
   const { t, i18n } = useTranslation("releases")
-  const projects = useProjects(search.projectId, { autoSelect: false })
+  const projects = useProjects(search.projectId)
   const releases = useReleases(projects.project?.projectId, search.query)
   const [draft, setDraft] = useState(search.query ?? "")
   const applyQuery = (next: string) =>

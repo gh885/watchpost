@@ -1,42 +1,43 @@
-import { useQuery } from "@tanstack/react-query"
+import { queryOptions, skipToken, useQuery } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
+import type { ProjectListItem } from "@watchpost/contract"
+import { Effect } from "effect"
 import { useEffect } from "react"
 
-import { authClient } from "#/auth/client.ts"
 import { useActiveOrganization } from "#/domains/organizations/queries.ts"
-import { callApi } from "#/shared/api/client.ts"
+import { ApiClient, apiRuntime } from "#/shared/api/client.ts"
 import { decodeOrganizationId } from "#/shared/api/ids.ts"
+import { hasId, organizationScope } from "#/shared/query/scopes.ts"
 
-export const projectsQueryKey = (userId: string | undefined, organizationId: string | undefined) =>
-  ["projects", userId, organizationId] as const
+export const projectQueries = {
+  byOrganization: (organizationId?: string) =>
+    [...organizationScope(organizationId), "projects"] as const,
+  list: (organizationId?: string) =>
+    queryOptions({
+      queryKey: projectQueries.byOrganization(organizationId),
+      staleTime: 2 * 60_000,
+      queryFn: hasId(organizationId)
+        ? ({ signal }) =>
+            apiRuntime.runPromise(
+              Effect.flatMap(ApiClient, (api) =>
+                api.projects.listProjects({
+                  query: { organizationId: decodeOrganizationId(organizationId) },
+                }),
+              ),
+              { signal },
+            )
+        : skipToken,
+      select: (data) => data.projects,
+    }),
+}
 
-export function useProjects(projectId?: string, options?: { readonly autoSelect?: boolean }) {
-  const autoSelect = options?.autoSelect ?? true
-  const navigate = useNavigate({ from: "/" })
-  const userId = authClient.useSession().data?.user.id
+export function useProjects(projectId?: string) {
   const organizations = useActiveOrganization()
   const orgId = organizations.organizationId
-  const query = useQuery({
-    queryKey: projectsQueryKey(userId, orgId),
-    staleTime: 2 * 60_000,
-    enabled: orgId !== undefined && userId !== undefined,
-    queryFn: ({ signal }) =>
-      callApi(
-        (api) =>
-          api.projects.listProjects({
-            query: { organizationId: decodeOrganizationId(orgId ?? "") },
-          }),
-        signal,
-      ),
-    select: (data) => data.projects,
-  })
+  const query = useQuery(projectQueries.list(orgId))
   const projects = query.data ?? []
   const project =
     projectId === undefined ? projects[0] : projects.find((p) => p.projectId === projectId)
-  useEffect(() => {
-    if (!autoSelect || projectId !== undefined || project === undefined) return
-    void navigate({ search: (prev) => ({ ...prev, projectId: project.projectId }), replace: true })
-  }, [autoSelect, projectId, project, navigate])
   return {
     ...query,
     isPending: organizations.isPending || (orgId !== undefined && query.isPending),
@@ -47,6 +48,14 @@ export function useProjects(projectId?: string, options?: { readonly autoSelect?
     },
     projects,
     project,
-    userId,
+    organizationId: orgId,
   }
+}
+
+export function useSyncDefaultProject(projectId?: string, project?: ProjectListItem) {
+  const navigate = useNavigate({ from: "/" })
+  useEffect(() => {
+    if (projectId !== undefined || project === undefined) return
+    void navigate({ search: (prev) => ({ ...prev, projectId: project.projectId }), replace: true })
+  }, [projectId, project, navigate])
 }

@@ -2,11 +2,10 @@ import { IconChevron } from "@sentry/icons/chevron"
 import { IconClose } from "@sentry/icons/close"
 import { useQuery } from "@tanstack/react-query"
 import type { IssueTagSort } from "@watchpost/contract"
-import type { Option } from "effect"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import { issueTagsQueryOptions } from "#/domains/issues/queries.ts"
+import { issueQueries } from "#/domains/issues/queries.ts"
 import { formatTime } from "#/shared/lib/time.ts"
 import { QueryBoundary } from "#/shared/query/QueryState.tsx"
 import { SearchInput } from "#/shared/ui/SearchInput.tsx"
@@ -16,7 +15,6 @@ const SORT_FIELDS = ["count", "value", "last_seen"] as const
 const shareOf = (count: number, total: number) => (total === 0 ? 0 : (count / total) * 100)
 
 export function IssueTagDrawer({
-  userId,
   projectId,
   issueId,
   environment,
@@ -28,7 +26,6 @@ export function IssueTagDrawer({
   onTagKeyChange,
   onSortChange,
 }: {
-  readonly userId: Option.Option<string>
   readonly projectId: string
   readonly issueId: string
   readonly environment: string | undefined
@@ -43,12 +40,12 @@ export function IssueTagDrawer({
   const { t, i18n } = useTranslation("issues")
   const [search, setSearch] = useState("")
   const query = useQuery(
-    issueTagsQueryOptions(userId, projectId, issueId, {
-      environment,
-      start,
-      end,
-      key: tagKey,
-      search: search === "" ? undefined : search,
+    issueQueries.tags(projectId, issueId, {
+      ...(environment === undefined ? {} : { environment }),
+      ...(start === undefined ? {} : { start }),
+      ...(end === undefined ? {} : { end }),
+      ...(tagKey === undefined ? {} : { key: tagKey }),
+      ...(search === "" ? {} : { search }),
       sort: tagSort,
       offset: 0,
     }),

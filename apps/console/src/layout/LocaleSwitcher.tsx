@@ -1,5 +1,4 @@
 import { IconGlobe } from "@sentry/icons/globe"
-import { Option } from "effect"
 import type { TFunction } from "i18next"
 import { useTranslation } from "react-i18next"
 
@@ -29,10 +28,7 @@ function localeLabel(t: TFunction<"nav">, locale: AppLocale): string {
 
 export function LocaleSwitcher() {
   const { t, i18n } = useTranslation("nav")
-  const current = Option.getOrElse(
-    normalizeLocale(Option.fromUndefinedOr(i18n.resolvedLanguage)),
-    () => DEFAULT_LOCALE,
-  )
+  const current = normalizeLocale(i18n.resolvedLanguage) ?? DEFAULT_LOCALE
 
   return (
     <DropdownMenuSub>
@@ -43,11 +39,8 @@ export function LocaleSwitcher() {
       <DropdownMenuSubContent>
         <DropdownMenuRadioGroup
           value={current}
-          onValueChange={(value) => {
-            setLocale(
-              i18n,
-              Option.getOrElse(normalizeLocale(Option.some(value)), () => DEFAULT_LOCALE),
-            )
+          onValueChange={(value: string) => {
+            setLocale(i18n, normalizeLocale(value) ?? DEFAULT_LOCALE)
           }}
         >
           {SUPPORTED_LOCALES.map((locale) => (

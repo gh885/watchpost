@@ -3,11 +3,9 @@ import { IconChevron } from "@sentry/icons/chevron"
 import { IconClose } from "@sentry/icons/close"
 import { IconProject } from "@sentry/icons/project"
 import { Link, useNavigate, useRouterState } from "@tanstack/react-router"
-import { Option } from "effect"
 import type { MouseEvent, ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
-import { authClient } from "#/auth/client.ts"
 import { useSavedIssueViews } from "#/domains/issues/queries.ts"
 import { savedViewSearch } from "#/domains/issues/SavedIssueViews.tsx"
 import type { IssueFeedView, IssuesSearch } from "#/domains/issues/search.ts"
@@ -163,7 +161,7 @@ function SettingsHeader({ pathname }: { readonly pathname: string }) {
   const scope = settingsScopeOf(pathname)
   const projectId = settingsProjectIdOf(pathname)
   const { organizationId, organizations } = useActiveOrganization()
-  const projects = useProjects(projectId, { autoSelect: false })
+  const projects = useProjects(projectId)
   const name =
     scope === "project"
       ? (projects.projects.find((project) => project.projectId === projectId)?.slug ??
@@ -250,10 +248,7 @@ function IssueNavigation() {
   const { t } = useTranslation("nav")
   const search = useRouterState({ select: (s) => s.location.search as IssuesSearch })
   const activeView = search.view ?? "feed"
-  const saved = useSavedIssueViews(
-    Option.fromUndefinedOr(authClient.useSession().data?.user.id),
-    search.projectId ?? "",
-  )
+  const saved = useSavedIssueViews(search.projectId)
   const labels = issueViewLabels(t)
   const menu = (views: readonly IssueFeedView[]) => (
     <SidebarMenu>

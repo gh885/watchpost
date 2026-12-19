@@ -1,9 +1,9 @@
 import { createFileRoute } from "@tanstack/react-router"
 import type { AuthScope } from "@watchpost/identity"
+import { Option } from "effect"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import { authClient } from "#/auth/client.ts"
 import { useCreateToken, useRevokeToken, useTokens } from "#/domains/account/tokens.ts"
 import { useProjects } from "#/domains/projects/queries.ts"
 import { SettingsPage, SettingsToolbar } from "#/domains/settings/SettingsCard.tsx"
@@ -11,6 +11,7 @@ import { PageHeader } from "#/layout/PageHeader.tsx"
 import { copyWithToast } from "#/shared/lib/clipboard.ts"
 import { pageTitle } from "#/shared/lib/route.ts"
 import { formatTime } from "#/shared/lib/time.ts"
+import { mutationToast } from "#/shared/query/mutations.ts"
 import { QueryBoundary } from "#/shared/query/QueryState.tsx"
 import { ConfirmDialog } from "#/shared/ui/ConfirmDialog.tsx"
 import { CopyableInput } from "#/shared/ui/CopyableInput.tsx"
@@ -32,7 +33,6 @@ import {
   SelectItem,
   SelectTrigger,
   SelectValue,
-  toast,
 } from "@/index.ts"
 
 export const Route = createFileRoute("/settings/account/api/auth-tokens")({
@@ -59,11 +59,10 @@ type TokenDialog =
 
 function TokensRoute() {
   const { t, i18n } = useTranslation("settings")
-  const userId = authClient.useSession().data?.user.id
-  const { projects } = useProjects(undefined, { autoSelect: false })
-  const tokens = useTokens(userId)
-  const create = useCreateToken(userId)
-  const revoke = useRevokeToken(userId)
+  const { projects } = useProjects()
+  const tokens = useTokens()
+  const create = useCreateToken()
+  const revoke = useRevokeToken()
   const [dialog, setDialog] = useState<TokenDialog>({ kind: "idle" })
   const [createRun, setCreateRun] = useState(0)
   const close = () => {
@@ -122,9 +121,10 @@ function TokensRoute() {
                     {token.scopes.join(", ")}
                   </span>
                   <span className="px-4 py-4 tabular-nums">
-                    {token.expiresAt._tag === "Some"
-                      ? formatTime(token.expiresAt.value, i18n.language)
-                      : t("tokens.never")}
+                    {Option.match(token.expiresAt, {
+                      onNone: () => t("tokens.never"),
+                      onSome: (expiresAt) => formatTime(expiresAt, i18n.language),
+                    })}
                   </span>
                   <span className="flex items-center justify-end px-4 py-4">
                     <Button
@@ -151,14 +151,15 @@ function TokensRoute() {
         pending={create.isPending}
         onClose={close}
         onSubmit={(payload) => {
-          create.mutate(payload, {
-            onSuccess: (result) => {
-              setDialog({ kind: "issued", token: result.token })
-            },
-            onError: () => {
-              toast.add({ title: t("tokens.createFailed") })
-            },
-          })
+          create.mutate(
+            payload,
+            mutationToast({
+              error: t("tokens.createFailed"),
+              onSuccess: (result) => {
+                setDialog({ kind: "issued", token: result.token })
+              },
+            }),
+          )
         }}
       />
 
@@ -201,13 +202,14 @@ function TokensRoute() {
         pending={revoke.isPending}
         onConfirm={() => {
           if (dialog.kind !== "revoke") return
-          revoke.mutate(dialog.tokenId, {
-            onSuccess: () => {
-              close()
-              toast.add({ title: t("tokens.revoked") })
-            },
-            onError: () => void toast.add({ title: t("tokens.revokeFailed") }),
-          })
+          revoke.mutate(
+            dialog.tokenId,
+            mutationToast({
+              success: t("tokens.revoked"),
+              error: t("tokens.revokeFailed"),
+              onSuccess: close,
+            }),
+          )
         }}
       />
     </>
@@ -220,10 +222,10 @@ function CreateTokenDialog(p: {
   readonly pending: boolean
   readonly onClose: () => void
   readonly onSubmit: (payload: {
-    readonly name: string | undefined
+    readonly name?: string
     readonly scopes: readonly AuthScope[]
     readonly projectIds: readonly string[]
-    readonly expiresInDays: number | undefined
+    readonly expiresInDays?: number
   }) => void
 }) {
   const { t } = useTranslation("settings")
@@ -347,12 +349,13 @@ function CreateTokenDialog(p: {
           <Button
             disabled={scopes.length === 0 || p.pending}
             onClick={() => {
+              const trimmedName = name.trim()
               const days = Number.parseInt(expiresInDays, 10)
               p.onSubmit({
-                name: name.trim() === "" ? undefined : name.trim(),
+                ...(trimmedName === "" ? {} : { name: trimmedName }),
                 scopes,
                 projectIds,
-                expiresInDays: Number.isNaN(days) ? undefined : days,
+                ...(Number.isNaN(days) ? {} : { expiresInDays: days }),
               })
             }}
           >

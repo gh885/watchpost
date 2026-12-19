@@ -1,25 +1,15 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query"
-import { Option } from "effect"
+import type { Issue } from "@watchpost/contract"
 import { useTranslation } from "react-i18next"
 
-import { eventQueryOptions, eventsQueryOptions } from "#/domains/events/queries.ts"
-import type { Issue } from "#/shared/api/client.ts"
+import { eventQueries } from "#/domains/events/queries.ts"
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/index.ts"
 
-function StackPreview({
-  issue,
-  projectId,
-  userId,
-}: {
-  readonly issue: Issue
-  readonly projectId: string
-  readonly userId: string | undefined
-}) {
+function StackPreview({ issue, projectId }: { readonly issue: Issue; readonly projectId: string }) {
   const { t } = useTranslation("issues")
-  const userOption = Option.fromUndefinedOr(userId)
-  const events = useInfiniteQuery(eventsQueryOptions(userOption, projectId, { issueId: issue.id }))
+  const events = useInfiniteQuery(eventQueries.list(projectId, { issueId: issue.id }))
   const latest = events.data?.[0]?.event_id
-  const event = useQuery(eventQueryOptions(userOption, projectId, latest ?? ""))
+  const event = useQuery(eventQueries.detail(projectId, latest))
   if (events.isError || event.isError)
     return (
       <div data-slot="issue-preview-message" className="p-4 text-muted-foreground">
@@ -84,12 +74,10 @@ function StackPreview({
 export function IssuePreview({
   issue,
   projectId,
-  userId,
   title,
 }: {
   readonly issue: Issue
   readonly projectId: string
-  readonly userId: string | undefined
   readonly title: string
 }) {
   return (
@@ -101,7 +89,7 @@ export function IssuePreview({
         {title}
       </HoverCardTrigger>
       <HoverCardContent side="top" align="start" sideOffset={8}>
-        <StackPreview issue={issue} projectId={projectId} userId={userId} />
+        <StackPreview issue={issue} projectId={projectId} />
       </HoverCardContent>
     </HoverCard>
   )

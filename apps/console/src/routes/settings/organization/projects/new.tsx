@@ -12,6 +12,7 @@ import { SettingsPage } from "#/domains/settings/SettingsCard.tsx"
 import { PageHeader } from "#/layout/PageHeader.tsx"
 import { decodeOrganizationId, decodeTeamId } from "#/shared/api/ids.ts"
 import { pageTitle } from "#/shared/lib/route.ts"
+import { mutationToast } from "#/shared/query/mutations.ts"
 import {
   Button,
   Checkbox,
@@ -22,7 +23,6 @@ import {
   SelectItem,
   SelectTrigger,
   Skeleton,
-  toast,
 } from "@/index.ts"
 
 export const Route = createFileRoute("/settings/organization/projects/new")({
@@ -38,9 +38,9 @@ function NewProjectRoute() {
   const { t } = useTranslation("settings")
   const { t: tc } = useTranslation("common")
   const navigate = useNavigate()
-  const { userId, organizationId } = useActiveOrganization()
-  const teams = useOrganizationTeams(Option.fromUndefinedOr(organizationId))
-  const create = useCreateProject(userId, organizationId)
+  const { organizationId } = useActiveOrganization()
+  const teams = useOrganizationTeams(organizationId)
+  const create = useCreateProject()
   const [slug, setSlug] = useState("")
   const [platform, setPlatform] = useState("javascript")
   const [teamIds, setTeamIds] = useState<readonly string[]>([])
@@ -154,14 +154,14 @@ function NewProjectRoute() {
                   platform,
                   teamIds: teamIds.map((id) => decodeTeamId(id)),
                 },
-                {
+                mutationToast({
+                  error: t("projects.new.failed"),
                   onSuccess: (p) =>
                     void navigate({
                       to: "/settings/projects/$projectId",
                       params: { projectId: p.projectId },
                     }),
-                  onError: () => void toast.add({ title: t("projects.new.failed") }),
-                },
+                }),
               )
             }}
           >

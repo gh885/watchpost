@@ -14,10 +14,11 @@ import { SettingsPage } from "#/domains/settings/SettingsCard.tsx"
 import { PageHeader } from "#/layout/PageHeader.tsx"
 import { pageTitle } from "#/shared/lib/route.ts"
 import { formatTime } from "#/shared/lib/time.ts"
+import { mutationToast } from "#/shared/query/mutations.ts"
 import { LoadMoreButton, QueryBoundary } from "#/shared/query/QueryState.tsx"
 import { ConfirmDialog } from "#/shared/ui/ConfirmDialog.tsx"
 import { SearchInput } from "#/shared/ui/SearchInput.tsx"
-import { Badge, Button, Skeleton, toast } from "@/index.ts"
+import { Badge, Button, Skeleton } from "@/index.ts"
 
 export const Route = createFileRoute("/settings/projects/$projectId/source-maps/")({
   validateSearch: (search: Record<string, unknown>) =>
@@ -186,13 +187,16 @@ function ProjectSourceMapsRoute() {
         pending={remove.isPending}
         onConfirm={() => {
           if (deleting === undefined) return
-          remove.mutate(deleting, {
-            onSuccess: () => {
-              setDeleting(undefined)
-              toast.add({ title: t("sourceMaps.deleted") })
-            },
-            onError: () => void toast.add({ title: t("sourceMaps.deleteFailed") }),
-          })
+          remove.mutate(
+            deleting,
+            mutationToast({
+              success: t("sourceMaps.deleted"),
+              error: t("sourceMaps.deleteFailed"),
+              onSuccess: () => {
+                setDeleting(undefined)
+              },
+            }),
+          )
         }}
       />
     </>

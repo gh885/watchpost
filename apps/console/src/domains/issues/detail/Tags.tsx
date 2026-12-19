@@ -1,12 +1,10 @@
 import { useQuery } from "@tanstack/react-query"
-import type { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
-import { issueTagsQueryOptions } from "#/domains/issues/queries.ts"
+import { issueQueries } from "#/domains/issues/queries.ts"
 import { Progress } from "@/index.ts"
 
 export function IssueTagsPanel({
-  userId,
   projectId,
   issueId,
   environment,
@@ -14,7 +12,6 @@ export function IssueTagsPanel({
   end,
   onShowAll,
 }: {
-  readonly userId: Option.Option<string>
   readonly projectId: string
   readonly issueId: string
   readonly environment: string | undefined
@@ -24,12 +21,10 @@ export function IssueTagsPanel({
 }) {
   const { t } = useTranslation("issues")
   const query = useQuery(
-    issueTagsQueryOptions(userId, projectId, issueId, {
-      environment,
-      start,
-      end,
-      key: undefined,
-      search: undefined,
+    issueQueries.tags(projectId, issueId, {
+      ...(environment === undefined ? {} : { environment }),
+      ...(start === undefined ? {} : { start }),
+      ...(end === undefined ? {} : { end }),
       sort: "-count",
       offset: 0,
     }),
