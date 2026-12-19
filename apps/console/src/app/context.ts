@@ -1,10 +1,9 @@
 import type { QueryClient } from "@tanstack/react-query"
 import { redirect } from "@tanstack/react-router"
-import type { ProjectListItem } from "@watchpost/contract"
 
 import { authClient, sessionQueries } from "#/auth/client.ts"
 import { organizationQueries } from "#/domains/organizations/queries.ts"
-import { projectQueries, resolveProject } from "#/domains/projects/queries.ts"
+import { projectQueries } from "#/domains/projects/queries.ts"
 
 let activeUserId: string | undefined
 
@@ -49,21 +48,6 @@ export async function ensureConsoleContext(queryClient: QueryClient) {
     organizationId,
     organizations,
     projects,
-  }
-}
-
-export async function ensureProject(
-  queryClient: QueryClient,
-  projectId?: string,
-): Promise<ProjectListItem | undefined> {
-  const { projects } = await ensureConsoleContext(queryClient)
-  return resolveProject(projects, projectId)
-}
-
-export async function ensureOrganizationTeams(queryClient: QueryClient): Promise<void> {
-  const { organizationId } = await ensureConsoleContext(queryClient)
-  if (organizationId !== undefined) {
-    await queryClient.query(organizationQueries.teams(organizationId))
   }
 }
 

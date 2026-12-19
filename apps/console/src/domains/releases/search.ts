@@ -12,3 +12,15 @@ export function parseReleasesSearch(search: Record<string, unknown>): ReleasesSe
     ...(projectId === undefined ? {} : { projectId }),
   }
 }
+
+export type ReleaseDetailTab = "overview" | "commits" | "files"
+
+export type ReleaseDetailSearch = {
+  readonly tab?: ReleaseDetailTab
+}
+
+export function parseReleaseDetailSearch(search: Record<string, unknown>): ReleaseDetailSearch {
+  return search.tab === "overview" || search.tab === "commits" || search.tab === "files"
+    ? { tab: search.tab }
+    : {}
+}

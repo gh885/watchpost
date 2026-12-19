@@ -70,7 +70,6 @@
   "empty.title": "还没有 Release",
   "filters.displaySessions": "展示：会话",
   "filters.environmentProduction": "production",
-  "filters.project": "项目",
   "filters.range14d": "14D",
   "filters.sortCreated": "排序：创建时间",
   "filters.statusActive": "状态：活跃",

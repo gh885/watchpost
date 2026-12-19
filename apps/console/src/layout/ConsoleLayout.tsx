@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next"
 
 import { Button, SidebarProvider, useSidebar } from "@/index.ts"
 
-import { resolveSection } from "./nav.ts"
+import { useActiveSection } from "./nav.ts"
 import { NavRail } from "./NavRail.tsx"
 import { SectionNav } from "./SectionNav.tsx"
 
@@ -13,7 +13,7 @@ const SIDEBAR_STYLE: CSSProperties = { "--sidebar-width": "201px" }
 
 export function ConsoleLayout({ children }: { readonly children: ReactNode }) {
   const { t } = useTranslation("nav")
-  const pathname = useRouterState({ select: (state) => state.location.pathname })
+  const section = useActiveSection()
 
   return (
     <SidebarProvider mobileBreakpoint={992} className="console-shell" style={SIDEBAR_STYLE}>
@@ -24,16 +24,28 @@ export function ConsoleLayout({ children }: { readonly children: ReactNode }) {
         {t("aria.skipToContent")}
       </a>
       <NavRail />
-      <SectionNav section={resolveSection(pathname)} />
+      <SectionNav section={section} />
       <main
         id="main"
         tabIndex={-1}
         className="console-main relative flex min-h-0 min-w-0 flex-1 flex-col"
       >
+        <RouteProgressBar />
         <ExpandNavigation />
         {children}
       </main>
     </SidebarProvider>
+  )
+}
+
+function RouteProgressBar() {
+  const isLoading = useRouterState({ select: (state) => state.isLoading })
+  if (!isLoading) return null
+  return (
+    <div
+      aria-hidden="true"
+      className="pointer-events-none absolute inset-x-0 top-0 z-30 h-0.5 animate-pulse bg-primary"
+    />
   )
 }
 

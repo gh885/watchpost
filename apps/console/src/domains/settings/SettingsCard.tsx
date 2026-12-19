@@ -83,7 +83,10 @@ export function SettingsPage({
   readonly width?: "wide" | "narrow"
 }) {
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4">
+    <div
+      data-scroll-restoration-id="console-scroll"
+      className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4"
+    >
       <div
         className={cn("mx-auto flex w-full flex-col gap-4", width === "narrow" ? "max-w-2xl" : "")}
       >

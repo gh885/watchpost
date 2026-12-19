@@ -1,5 +1,5 @@
 import { api } from "@watchpost/contract"
-import { Context, Layer, ManagedRuntime } from "effect"
+import { Context, Layer, ManagedRuntime, Predicate } from "effect"
 import { FetchHttpClient } from "effect/http"
 import { HttpApiClient } from "effect/http-api"
 
@@ -19,3 +19,9 @@ export class ApiClient extends Context.Service<ApiClient, HttpApiClient.ForApi<t
 }
 
 export const apiRuntime = ManagedRuntime.make(ApiClient.layer)
+
+const hasNotFoundShape = (value: unknown): boolean =>
+  Predicate.isObject(value) && (value._tag === "NotFoundError" || value.status === 404)
+
+export const isNotFoundError = (error: unknown): boolean =>
+  hasNotFoundShape(error) || (Predicate.isObject(error) && hasNotFoundShape(error.cause))

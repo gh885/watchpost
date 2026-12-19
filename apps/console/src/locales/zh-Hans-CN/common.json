@@ -19,5 +19,8 @@
   "query.loading": "正在加载",
   "query.retry": "重试",
   "status.ignored": "已归档",
-  "status.resolved": "已解决"
+  "status.resolved": "已解决",
+  "unsavedChanges.description": "当前页面存在未保存的更改，离开将会丢失这些修改。",
+  "unsavedChanges.leave": "离开",
+  "unsavedChanges.title": "有未保存的更改"
 }

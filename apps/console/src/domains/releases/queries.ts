@@ -2,8 +2,9 @@ import {
   infiniteQueryOptions,
   queryOptions,
   skipToken,
-  useInfiniteQuery,
   useQuery,
+  useSuspenseInfiniteQuery,
+  useSuspenseQuery,
   type QueryKey,
 } from "@tanstack/react-query"
 import type { Cursor, IssueStatus, ProjectId, ReleaseStatus } from "@watchpost/contract"
@@ -44,41 +45,42 @@ const releaseTargetQuery = <A, E>(
 export const releaseQueries = {
   all: (projectId?: string) => [...projectScope(projectId), "releases"] as const,
   lists: (projectId?: string) => [...releaseQueries.all(projectId), "list"] as const,
-  list: (projectId?: string, query?: string) =>
+  list: (projectId: string, query?: string) =>
     infiniteQueryOptions({
       queryKey: [...releaseQueries.lists(projectId), { query }] as const,
       initialPageParam: undefined as Cursor | undefined,
-      queryFn: hasId(projectId)
-        ? ({ pageParam, signal }) =>
-            apiRuntime.runPromise(
-              Effect.flatMap(ApiClient, (api) =>
-                api.releases.listReleases({
-                  params: { projectId: decodeProjectId(projectId) },
-                  query: {
-                    ...(query !== undefined && query !== "" ? { query } : {}),
-                    ...(pageParam === undefined ? {} : { cursor: pageParam }),
-                    limit: PAGE_SIZE,
-                  },
-                }),
-              ),
-              { signal },
-            )
-        : skipToken,
+      queryFn: ({ pageParam, signal }) =>
+        apiRuntime.runPromise(
+          Effect.flatMap(ApiClient, (api) =>
+            api.releases.listReleases({
+              params: { projectId: decodeProjectId(projectId) },
+              query: {
+                ...(query !== undefined && query !== "" ? { query } : {}),
+                ...(pageParam === undefined ? {} : { cursor: pageParam }),
+                limit: PAGE_SIZE,
+              },
+            }),
+          ),
+          { signal },
+        ),
       getNextPageParam: (page) => Option.getOrUndefined(page.nextCursor),
     }),
   details: (projectId?: string) => [...releaseQueries.all(projectId), "detail"] as const,
   detailScope: (projectId?: string, version?: string) =>
     [...releaseQueries.details(projectId), version] as const,
-  detail: (projectId?: string, version?: string) =>
-    releaseTargetQuery(
-      [...releaseQueries.detailScope(projectId, version), "info"] as const,
-      projectId,
-      version,
-      (api, resolvedProjectId, resolvedVersion) =>
-        api.releases.getRelease({
-          params: { projectId: resolvedProjectId, version: resolvedVersion },
-        }),
-    ),
+  detail: (projectId: string, version: string) =>
+    queryOptions({
+      queryKey: [...releaseQueries.detailScope(projectId, version), "info"] as const,
+      queryFn: ({ signal }) =>
+        apiRuntime.runPromise(
+          Effect.flatMap(ApiClient, (api) =>
+            api.releases.getRelease({
+              params: { projectId: decodeProjectId(projectId), version },
+            }),
+          ),
+          { signal },
+        ),
+    }),
   commits: (projectId?: string, version?: string) =>
     releaseTargetQuery(
       [...releaseQueries.detailScope(projectId, version), "commits"] as const,
@@ -136,11 +138,11 @@ export const releaseQueries = {
     ),
 }
 
-export const useReleases = (projectId?: string, query?: string) =>
-  useInfiniteQuery(releaseQueries.list(projectId, query))
+export const useReleases = (projectId: string, query?: string) =>
+  useSuspenseInfiniteQuery(releaseQueries.list(projectId, query))
 
-export const useRelease = (projectId?: string, version?: string) =>
-  useQuery(releaseQueries.detail(projectId, version))
+export const useRelease = (projectId: string, version: string) =>
+  useSuspenseQuery(releaseQueries.detail(projectId, version))
 
 export const useReleaseCommits = (projectId?: string, version?: string) =>
   useQuery(releaseQueries.commits(projectId, version))

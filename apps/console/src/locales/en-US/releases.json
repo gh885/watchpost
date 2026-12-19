@@ -70,7 +70,6 @@
   "empty.title": "No releases yet",
   "filters.displaySessions": "Display: Sessions",
   "filters.environmentProduction": "production",
-  "filters.project": "Project",
   "filters.range14d": "14D",
   "filters.sortCreated": "Sort By: Date Created",
   "filters.statusActive": "Status: Active",

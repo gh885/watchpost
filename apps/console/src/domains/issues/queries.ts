@@ -117,19 +117,16 @@ export const issueQueries = {
     [...issueQueries.details(projectId), issueId] as const,
   overviewPrefix: (projectId?: string, issueId?: string) =>
     [...issueQueries.detailScope(projectId, issueId), "overview"] as const,
-  detail: (projectId?: string, issueId?: string, filters: IssueDetailFilters = {}) =>
+  detail: (projectId: string, issueId: string, filters: IssueDetailFilters = {}) =>
     queryOptions({
       queryKey: [...issueQueries.overviewPrefix(projectId, issueId), filters] as const,
-      queryFn:
-        hasId(projectId) && hasId(issueId)
-          ? ({ signal }) =>
-              apiRuntime.runPromise(
-                Effect.flatMap(ApiClient, (api) =>
-                  api.issues.getIssue({ params: issueParams(projectId, issueId), query: filters }),
-                ),
-                { signal },
-              )
-          : skipToken,
+      queryFn: ({ signal }) =>
+        apiRuntime.runPromise(
+          Effect.flatMap(ApiClient, (api) =>
+            api.issues.getIssue({ params: issueParams(projectId, issueId), query: filters }),
+          ),
+          { signal },
+        ),
     }),
   event: (
     projectId?: string,
