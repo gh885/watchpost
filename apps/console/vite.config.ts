@@ -25,7 +25,7 @@ export default defineConfig({
             },
             {
               name: "vendor-tanstack",
-              test: /[\\/]node_modules[\\/]@tanstack[\\/]/,
+              test: /[\\/]node_modules[\\/]@tanstack[\\/](?!charts[\\/])/,
               priority: 30,
             },
             {
