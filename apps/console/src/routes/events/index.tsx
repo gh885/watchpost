@@ -11,8 +11,8 @@ import { useProjects, useSyncDefaultProject } from "#/domains/projects/queries.t
 import { PageHeader } from "#/layout/PageHeader.tsx"
 import { pageTitle } from "#/shared/lib/route.ts"
 import { resolveRangeWindow } from "#/shared/lib/time.ts"
-import { QueryBoundary } from "#/shared/query/QueryState.tsx"
-import { Button } from "@/index.ts"
+import { AsyncBoundary } from "#/shared/query/feedback.tsx"
+import { Button, Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/index.ts"
 
 export const Route = createFileRoute("/events/")({
   validateSearch: parseEventsSearch,
@@ -72,9 +72,18 @@ function EventsRoute() {
             })
           }
         />
-        <QueryBoundary query={{ ...projects, data: projects.project }}>
-          {(project) => <EventsList projectId={project.projectId} filters={filters} />}
-        </QueryBoundary>
+        {projects.project === undefined ? (
+          <Empty>
+            <EmptyHeader>
+              <EmptyTitle>{tc("projects.empty")}</EmptyTitle>
+              <EmptyDescription>{tc("projects.emptyDescription")}</EmptyDescription>
+            </EmptyHeader>
+          </Empty>
+        ) : (
+          <AsyncBoundary resetKey={`${projects.project.projectId}:${JSON.stringify(filters)}`}>
+            <EventsList projectId={projects.project.projectId} filters={filters} />
+          </AsyncBoundary>
+        )}
       </div>
     </>
   )

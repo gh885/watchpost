@@ -35,8 +35,8 @@ import { issueViewLabels } from "#/layout/nav.ts"
 import { PageHeader } from "#/layout/PageHeader.tsx"
 import { pageTitle } from "#/shared/lib/route.ts"
 import { resolveRangeWindow } from "#/shared/lib/time.ts"
+import { QueryError } from "#/shared/query/feedback.tsx"
 import { mutationToast } from "#/shared/query/mutations.ts"
-import { QueryState, RefetchErrorBanner } from "#/shared/query/QueryState.tsx"
 import {
   Badge,
   Button,
@@ -47,6 +47,7 @@ import {
   Pagination,
   PaginationContent,
   PaginationItem,
+  Skeleton,
 } from "@/index.ts"
 
 const PAGE_SIZE = 50
@@ -85,6 +86,7 @@ function IssuesRoute() {
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
   const { t } = useTranslation("issues")
+  const { t: tc } = useTranslation("common")
   const { t: tn } = useTranslation("nav")
   const userId = useSessionUserId()
   const projects = useProjects(search.projectId)
@@ -179,24 +181,26 @@ function IssuesRoute() {
           />
         </div>
         <div className="console-issues-content">
-          {projects.isPending || projects.isError || !projects.project ? (
-            <QueryState
-              pending={projects.isPending}
-              error={projects.error}
-              onRetry={() => void projects.refetch()}
-            />
+          {projects.project === undefined ? (
+            <Empty>
+              <EmptyHeader>
+                <EmptyTitle>{tc("projects.empty")}</EmptyTitle>
+                <EmptyDescription>{tc("projects.emptyDescription")}</EmptyDescription>
+              </EmptyHeader>
+            </Empty>
           ) : view === "views" ? (
             <SavedIssueViews projectId={projects.project.projectId} />
           ) : !["feed", "errors", "warnings"].includes(view) ? (
-            <QueryState
-              emptyTitle={tn("preview.unavailable")}
-              emptyDescription={tn("preview.description")}
-            />
+            <Empty>
+              <EmptyHeader>
+                <EmptyTitle>{tn("preview.unavailable")}</EmptyTitle>
+                <EmptyDescription>{tn("preview.description")}</EmptyDescription>
+              </EmptyHeader>
+            </Empty>
           ) : queryDiagnostic !== undefined ? (
-            <QueryState
-              error={queryDiagnostic}
-              errorTitle={t("search.errorTitle")}
-              errorDescription={issueSearchErrorMessage(
+            <QueryError
+              title={t("search.errorTitle")}
+              description={issueSearchErrorMessage(
                 queryDiagnostic,
                 queryDiagnostic.key,
                 queryDiagnostic.value,
@@ -204,12 +208,26 @@ function IssuesRoute() {
               )}
             />
           ) : query.isPending ? (
-            <QueryState pending />
+            <div className="flex flex-col gap-3 p-8">
+              <Skeleton className="h-4 w-1/3" />
+              <Skeleton className="h-4 w-2/3" />
+              <Skeleton className="h-4 w-1/2" />
+            </div>
           ) : query.isLoadingError ? (
-            <QueryState error={query.error} onRetry={retry} />
+            <QueryError onRetry={retry} />
           ) : (
             <>
-              {query.isRefetchError && <RefetchErrorBanner onRetry={retry} />}
+              {query.isRefetchError && (
+                <div
+                  role="alert"
+                  className="flex items-center justify-between gap-4 border-b bg-card px-4 py-2 text-sm text-destructive"
+                >
+                  <span>{tc("query.errorDescription")}</span>
+                  <Button variant="outline" size="sm" onClick={retry}>
+                    {tc("query.retry")}
+                  </Button>
+                </div>
+              )}
               {search.release !== undefined && (
                 <div className="mb-2 flex items-center gap-2">
                   <Badge variant="secondary">

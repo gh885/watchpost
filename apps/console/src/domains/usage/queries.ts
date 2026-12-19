@@ -15,7 +15,7 @@ const RANGE_SECONDS: Record<UsageRange, readonly [seconds: number, interval: num
   "30d": [30 * 86_400, 4 * 3600],
 }
 
-const usageQueries = {
+export const usageQueries = {
   organization: (
     range: UsageRange,
     groupBy: readonly ("outcome" | "reason" | "project")[],

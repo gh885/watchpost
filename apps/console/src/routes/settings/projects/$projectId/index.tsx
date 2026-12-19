@@ -10,9 +10,17 @@ import { SettingsCard, SettingsPage, SettingsRow } from "#/domains/settings/Sett
 import { PageHeader } from "#/layout/PageHeader.tsx"
 import { pageTitle } from "#/shared/lib/route.ts"
 import { mutationToast } from "#/shared/query/mutations.ts"
-import { QueryBoundary } from "#/shared/query/QueryState.tsx"
 import { ConfirmDialog } from "#/shared/ui/ConfirmDialog.tsx"
-import { AppForm, Button, Input, useAppForm } from "@/index.ts"
+import {
+  AppForm,
+  Button,
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+  Input,
+  useAppForm,
+} from "@/index.ts"
 
 const decodeSlug = Schema.decodeUnknownOption(SlugSchema)
 
@@ -26,19 +34,23 @@ export const Route = createFileRoute("/settings/projects/$projectId/")({
 function ProjectSettingsRoute() {
   const { projectId } = Route.useParams()
   const { t } = useTranslation("settings")
+  const { t: tc } = useTranslation("common")
   const projects = useProjects(projectId)
   const { project } = projects
 
   return (
     <>
       <PageHeader title={t("project.general.title")} />
-      <QueryBoundary query={projects} isEmpty={() => project === undefined}>
-        {() =>
-          project === undefined ? null : (
-            <Settings key={`${project.slug}:${project.teamIds.join(",")}`} project={project} />
-          )
-        }
-      </QueryBoundary>
+      {project === undefined ? (
+        <Empty>
+          <EmptyHeader>
+            <EmptyTitle>{tc("projects.empty")}</EmptyTitle>
+            <EmptyDescription>{tc("projects.emptyDescription")}</EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      ) : (
+        <Settings key={`${project.slug}:${project.teamIds.join(",")}`} project={project} />
+      )}
     </>
   )
 }

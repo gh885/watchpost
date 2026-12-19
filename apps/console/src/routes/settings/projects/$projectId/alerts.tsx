@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next"
 
 import { AlertDeliveriesCard } from "#/domains/alerts/AlertDeliveriesCard.tsx"
 import {
+  alertQueries,
   useAlertHits,
   useAlertRules,
   useCreateAlertRule,
@@ -20,7 +21,6 @@ import { PageHeader } from "#/layout/PageHeader.tsx"
 import { pageTitle } from "#/shared/lib/route.ts"
 import { formatTime } from "#/shared/lib/time.ts"
 import { mutationToast } from "#/shared/query/mutations.ts"
-import { QueryBoundary } from "#/shared/query/QueryState.tsx"
 import { ConfirmDialog } from "#/shared/ui/ConfirmDialog.tsx"
 import {
   AppForm,
@@ -32,7 +32,10 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Skeleton,
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
   Switch,
   Table,
   TableBody,
@@ -45,6 +48,13 @@ import {
 } from "@/index.ts"
 
 export const Route = createFileRoute("/settings/projects/$projectId/alerts")({
+  loader: async ({ context, params }) => {
+    await Promise.all([
+      context.queryClient.query(alertQueries.rules(params.projectId)),
+      context.queryClient.query(alertQueries.hits(params.projectId)),
+      context.queryClient.query(alertQueries.deliveries(params.projectId)),
+    ])
+  },
   head: ({ match }) => ({
     meta: [{ title: pageTitle(match.context.i18n, "settings:alerts.title") }],
   }),
@@ -97,12 +107,6 @@ const durationLabel = (t: TFunction<"settings">, kind: "throttle" | "window", se
   }
 }
 
-const CARD_SKELETON = (
-  <div className="p-4">
-    <Skeleton className="h-16 w-full" />
-  </div>
-)
-
 function ProjectAlertsRoute() {
   const { projectId } = Route.useParams()
   const { t, i18n } = useTranslation("settings")
@@ -137,153 +141,146 @@ function ProjectAlertsRoute() {
             </Button>
           }
         >
-          <QueryBoundary
-            query={rules}
-            isEmpty={(d) => d.rules.length === 0}
-            emptyTitle={t("alerts.rules.empty")}
-            emptyDescription={t("alerts.rules.emptyDescription")}
-            pendingFallback={
-              <div className="flex flex-col gap-2 p-4">
-                <Skeleton className="h-12 w-full" />
-                <Skeleton className="h-12 w-full" />
-              </div>
-            }
-          >
-            {(data) => (
-              <ul className="divide-y">
-                {data.rules.map((rule) => (
-                  <li key={rule.id} className="flex flex-wrap items-start gap-3 px-4 py-3">
-                    <div className="flex min-w-0 flex-1 flex-col gap-1">
-                      <div className="flex flex-wrap items-center gap-2">
-                        <span className="truncate text-sm font-medium">{rule.name}</span>
-                        {!rule.enabled && (
-                          <Badge variant="outline">{t("alerts.rules.disabled")}</Badge>
-                        )}
-                        {rule.actions.length === 0 && (
-                          <Badge variant="outline">{t("alerts.rules.noAction")}</Badge>
-                        )}
-                      </div>
-                      <span className="text-xs text-muted-foreground">
-                        {rule.condition.type === "event_frequency"
-                          ? t("alerts.condition.frequencySummary", {
-                              count: rule.condition.threshold,
-                              window: durationLabel(t, "window", rule.condition.window_seconds),
-                            })
-                          : conditionLabel(t, rule.condition.type)}
-                        {" · "}
-                        {rule.throttleSeconds === 0
-                          ? t("alerts.throttle.none")
-                          : t("alerts.rules.throttleSummary", {
-                              value: durationLabel(t, "throttle", rule.throttleSeconds),
-                            })}
-                        {" · "}
-                        {rule.actions.length === 0
-                          ? t("alerts.rules.actionsNone")
-                          : t("alerts.rules.actionsWebhook", { count: rule.actions.length })}
-                      </span>
-                      <span className="text-xs text-muted-foreground">
-                        {Option.match(rule.lastFiredAt, {
-                          onNone: () => t("alerts.rules.neverFired"),
-                          onSome: (firedAt) =>
-                            `${t("alerts.rules.hitsLabel", { count: rule.hits })} · ${t("alerts.rules.lastFired", { time: formatTime(firedAt, i18n.language) })}`,
-                        })}
-                      </span>
+          {rules.data.rules.length === 0 ? (
+            <Empty>
+              <EmptyHeader>
+                <EmptyTitle>{t("alerts.rules.empty")}</EmptyTitle>
+                <EmptyDescription>{t("alerts.rules.emptyDescription")}</EmptyDescription>
+              </EmptyHeader>
+            </Empty>
+          ) : (
+            <ul className="divide-y">
+              {rules.data.rules.map((rule) => (
+                <li key={rule.id} className="flex flex-wrap items-start gap-3 px-4 py-3">
+                  <div className="flex min-w-0 flex-1 flex-col gap-1">
+                    <div className="flex flex-wrap items-center gap-2">
+                      <span className="truncate text-sm font-medium">{rule.name}</span>
+                      {!rule.enabled && (
+                        <Badge variant="outline">{t("alerts.rules.disabled")}</Badge>
+                      )}
+                      {rule.actions.length === 0 && (
+                        <Badge variant="outline">{t("alerts.rules.noAction")}</Badge>
+                      )}
                     </div>
-                    <div className="flex flex-none items-center gap-2">
-                      <Switch
-                        aria-label={t("alerts.rules.toggle")}
-                        checked={rule.enabled}
-                        disabled={!canAdmin || update.isPending}
-                        onCheckedChange={(enabled) => {
-                          update.mutate(
-                            {
-                              ruleId: rule.id,
-                              payload: {
-                                name: rule.name,
-                                condition: rule.condition,
-                                throttleSeconds: rule.throttleSeconds,
-                                enabled,
-                                actions: rule.actions,
-                              },
+                    <span className="text-xs text-muted-foreground">
+                      {rule.condition.type === "event_frequency"
+                        ? t("alerts.condition.frequencySummary", {
+                            count: rule.condition.threshold,
+                            window: durationLabel(t, "window", rule.condition.window_seconds),
+                          })
+                        : conditionLabel(t, rule.condition.type)}
+                      {" · "}
+                      {rule.throttleSeconds === 0
+                        ? t("alerts.throttle.none")
+                        : t("alerts.rules.throttleSummary", {
+                            value: durationLabel(t, "throttle", rule.throttleSeconds),
+                          })}
+                      {" · "}
+                      {rule.actions.length === 0
+                        ? t("alerts.rules.actionsNone")
+                        : t("alerts.rules.actionsWebhook", { count: rule.actions.length })}
+                    </span>
+                    <span className="text-xs text-muted-foreground">
+                      {Option.match(rule.lastFiredAt, {
+                        onNone: () => t("alerts.rules.neverFired"),
+                        onSome: (firedAt) =>
+                          `${t("alerts.rules.hitsLabel", { count: rule.hits })} · ${t("alerts.rules.lastFired", { time: formatTime(firedAt, i18n.language) })}`,
+                      })}
+                    </span>
+                  </div>
+                  <div className="flex flex-none items-center gap-2">
+                    <Switch
+                      aria-label={t("alerts.rules.toggle")}
+                      checked={rule.enabled}
+                      disabled={!canAdmin || update.isPending}
+                      onCheckedChange={(enabled) => {
+                        update.mutate(
+                          {
+                            ruleId: rule.id,
+                            payload: {
+                              name: rule.name,
+                              condition: rule.condition,
+                              throttleSeconds: rule.throttleSeconds,
+                              enabled,
+                              actions: rule.actions,
                             },
-                            mutationToast({
-                              success: t("alerts.updated"),
-                              error: t("alerts.updateFailed"),
-                            }),
-                          )
-                        }}
-                      />
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        disabled={!canAdmin}
-                        onClick={() => {
-                          setDialog({ kind: "edit", rule })
-                        }}
-                      >
-                        {tc("actions.edit")}
-                      </Button>
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        aria-label={t("alerts.rules.delete")}
-                        disabled={!canAdmin}
-                        onClick={() => {
-                          setDialog({ kind: "delete", rule })
-                        }}
-                      >
-                        <IconDelete aria-hidden="true" />
-                      </Button>
-                    </div>
-                  </li>
-                ))}
-              </ul>
-            )}
-          </QueryBoundary>
+                          },
+                          mutationToast({
+                            success: t("alerts.updated"),
+                            error: t("alerts.updateFailed"),
+                          }),
+                        )
+                      }}
+                    />
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={!canAdmin}
+                      onClick={() => {
+                        setDialog({ kind: "edit", rule })
+                      }}
+                    >
+                      {tc("actions.edit")}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      aria-label={t("alerts.rules.delete")}
+                      disabled={!canAdmin}
+                      onClick={() => {
+                        setDialog({ kind: "delete", rule })
+                      }}
+                    >
+                      <IconDelete aria-hidden="true" />
+                    </Button>
+                  </div>
+                </li>
+              ))}
+            </ul>
+          )}
         </SettingsCard>
 
         <SettingsCard title={t("alerts.hits.title")} description={t("alerts.hits.description")}>
-          <QueryBoundary
-            query={hits}
-            isEmpty={(d) => d.hits.length === 0}
-            emptyTitle={t("alerts.hits.empty")}
-            emptyDescription={t("alerts.hits.emptyDescription")}
-            pendingFallback={CARD_SKELETON}
-          >
-            {(data) => (
-              <Table data-density="compact">
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>{t("alerts.hits.firedAt")}</TableHead>
-                    <TableHead>{t("alerts.hits.rule")}</TableHead>
-                    <TableHead>{t("alerts.hits.issue")}</TableHead>
-                    <TableHead className="text-right">{t("alerts.hits.observed")}</TableHead>
+          {hits.data.hits.length === 0 ? (
+            <Empty>
+              <EmptyHeader>
+                <EmptyTitle>{t("alerts.hits.empty")}</EmptyTitle>
+                <EmptyDescription>{t("alerts.hits.emptyDescription")}</EmptyDescription>
+              </EmptyHeader>
+            </Empty>
+          ) : (
+            <Table data-density="compact">
+              <TableHeader>
+                <TableRow>
+                  <TableHead>{t("alerts.hits.firedAt")}</TableHead>
+                  <TableHead>{t("alerts.hits.rule")}</TableHead>
+                  <TableHead>{t("alerts.hits.issue")}</TableHead>
+                  <TableHead className="text-right">{t("alerts.hits.observed")}</TableHead>
+                </TableRow>
+              </TableHeader>
+              <TableBody>
+                {hits.data.hits.map((hit) => (
+                  <TableRow key={hit.id}>
+                    <TableCell data-tone="muted">
+                      {formatTime(hit.firedAt, i18n.language)}
+                    </TableCell>
+                    <TableCell>{hit.ruleName}</TableCell>
+                    <TableCell>
+                      <Link
+                        to="/issues/$issueId"
+                        params={{ issueId: hit.issueId }}
+                        search={{ projectId }}
+                        className="underline-offset-2 hover:underline"
+                      >
+                        {hit.issueId.slice(0, 8)}
+                      </Link>
+                    </TableCell>
+                    <TableCell className="text-right tabular-nums">{hit.observed}</TableCell>
                   </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {data.hits.map((hit) => (
-                    <TableRow key={hit.id}>
-                      <TableCell data-tone="muted">
-                        {formatTime(hit.firedAt, i18n.language)}
-                      </TableCell>
-                      <TableCell>{hit.ruleName}</TableCell>
-                      <TableCell>
-                        <Link
-                          to="/issues/$issueId"
-                          params={{ issueId: hit.issueId }}
-                          search={{ projectId }}
-                          className="underline-offset-2 hover:underline"
-                        >
-                          {hit.issueId.slice(0, 8)}
-                        </Link>
-                      </TableCell>
-                      <TableCell className="text-right tabular-nums">{hit.observed}</TableCell>
-                    </TableRow>
-                  ))}
-                </TableBody>
-              </Table>
-            )}
-          </QueryBoundary>
+                ))}
+              </TableBody>
+            </Table>
+          )}
         </SettingsCard>
 
         <AlertDeliveriesCard projectId={projectId} canAdmin={canAdmin} />

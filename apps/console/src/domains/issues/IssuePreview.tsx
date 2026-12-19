@@ -9,7 +9,10 @@ function StackPreview({ issue, projectId }: { readonly issue: Issue; readonly pr
   const { t } = useTranslation("issues")
   const events = useInfiniteQuery(eventQueries.list(projectId, { issueId: issue.id }))
   const latest = events.data?.[0]?.event_id
-  const event = useQuery(eventQueries.detail(projectId, latest))
+  const event = useQuery({
+    ...eventQueries.detail(projectId, latest ?? ""),
+    enabled: latest !== undefined,
+  })
   if (events.isError || event.isError)
     return (
       <div data-slot="issue-preview-message" className="p-4 text-muted-foreground">

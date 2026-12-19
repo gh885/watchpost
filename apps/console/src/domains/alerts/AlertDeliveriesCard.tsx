@@ -6,10 +6,14 @@ import { useTranslation } from "react-i18next"
 
 import { SettingsCard } from "#/domains/settings/SettingsCard.tsx"
 import { formatTime } from "#/shared/lib/time.ts"
-import { QueryBoundary } from "#/shared/query/QueryState.tsx"
+import { AsyncBoundary } from "#/shared/query/feedback.tsx"
 import {
   Badge,
   Button,
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
   Select,
   SelectContent,
   SelectItem,
@@ -57,10 +61,8 @@ export function AlertDeliveriesCard({
   readonly projectId: string
   readonly canAdmin: boolean
 }) {
-  const { t, i18n } = useTranslation("settings")
+  const { t } = useTranslation("settings")
   const [state, setState] = useState<StateFilter>("all")
-  const deliveries = useAlertDeliveries(projectId, state === "all" ? undefined : state)
-  const retry = useRetryAlertDelivery(projectId)
 
   return (
     <SettingsCard
@@ -89,31 +91,56 @@ export function AlertDeliveriesCard({
         </Select>
       }
     >
-      <QueryBoundary
-        query={deliveries}
-        isEmpty={(data) => data.deliveries.length === 0}
-        emptyTitle={t("alerts.delivery.empty")}
-        emptyDescription={t("alerts.delivery.emptyDescription")}
-        pendingFallback={CARD_SKELETON}
-      >
-        {(data) => (
-          <ul className="divide-y">
-            {data.deliveries.map((delivery) => (
-              <DeliveryRow
-                key={delivery.id}
-                delivery={delivery}
-                canAdmin={canAdmin}
-                busy={retry.isPending}
-                language={i18n.language}
-                onRetry={() => {
-                  retry.mutate(delivery.id)
-                }}
-              />
-            ))}
-          </ul>
-        )}
-      </QueryBoundary>
+      <AsyncBoundary resetKey={`${projectId}:${state}`} pendingFallback={CARD_SKELETON}>
+        <AlertDeliveriesList
+          projectId={projectId}
+          canAdmin={canAdmin}
+          {...(state === "all" ? {} : { state })}
+        />
+      </AsyncBoundary>
     </SettingsCard>
+  )
+}
+
+function AlertDeliveriesList({
+  projectId,
+  canAdmin,
+  state,
+}: {
+  readonly projectId: string
+  readonly canAdmin: boolean
+  readonly state?: DeliveryState
+}) {
+  const { t, i18n } = useTranslation("settings")
+  const deliveries = useAlertDeliveries(projectId, state)
+  const retry = useRetryAlertDelivery(projectId)
+
+  if (deliveries.data.deliveries.length === 0) {
+    return (
+      <Empty>
+        <EmptyHeader>
+          <EmptyTitle>{t("alerts.delivery.empty")}</EmptyTitle>
+          <EmptyDescription>{t("alerts.delivery.emptyDescription")}</EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    )
+  }
+
+  return (
+    <ul className="divide-y">
+      {deliveries.data.deliveries.map((delivery) => (
+        <DeliveryRow
+          key={delivery.id}
+          delivery={delivery}
+          canAdmin={canAdmin}
+          busy={retry.isPending}
+          language={i18n.language}
+          onRetry={() => {
+            retry.mutate(delivery.id)
+          }}
+        />
+      ))}
+    </ul>
   )
 }
 

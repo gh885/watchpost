@@ -41,7 +41,7 @@ const releaseTargetQuery = <A, E>(
         : skipToken,
   })
 
-const releaseQueries = {
+export const releaseQueries = {
   all: (projectId?: string) => [...projectScope(projectId), "releases"] as const,
   lists: (projectId?: string) => [...releaseQueries.all(projectId), "list"] as const,
   list: (projectId?: string, query?: string) =>

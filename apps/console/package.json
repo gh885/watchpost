@@ -19,8 +19,6 @@
     "@tanstack/react-form": "^1.33.6",
     "@tanstack/react-query": "^5.108.7",
     "@tanstack/react-router": "^1.171.0",
-    "@tanstack/react-router-ssr-query": "^1.167.3",
-    "@tanstack/react-start": "^1.170.1",
     "@tanstack/react-table": "catalog:",
     "@watchpost/contract": "workspace:*",
     "@watchpost/identity": "workspace:*",
@@ -43,6 +41,7 @@
   },
   "devDependencies": {
     "@tailwindcss/vite": "^4",
+    "@tanstack/router-plugin": "^1.170.1",
     "@types/react": "^19",
     "@types/react-dom": "^19",
     "@vitejs/plugin-react": "^6.3.1",

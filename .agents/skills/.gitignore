@@ -10,12 +10,10 @@
 /extend-tanstack-charts
 /fallow
 /fallow-setup
-/migrate-from-nextjs
 /migrate-from-react-router
 /migrate-to-tanstack-charts
 /prepare-chart-data
 /react-router
-/react-start
 /router-query
 /ship-accessible-charts
 /update-and-animate-charts

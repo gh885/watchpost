@@ -1,12 +1,13 @@
 import { IconArrow } from "@sentry/icons/arrow"
 import { IconGithub } from "@sentry/icons/github"
 import { IconGoogle } from "@sentry/icons/google"
+import { useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
 import { SOCIAL_PROVIDER_VALUES, type SocialProvider } from "@watchpost/identity"
 import { useMachine } from "@xstate/react"
 import { useTranslation } from "react-i18next"
 
-import { authClient } from "#/auth/client.ts"
+import { authClient, sessionQueries } from "#/auth/client.ts"
 import { emailAuthMachine } from "#/auth/email-auth.machine.ts"
 import { useSocialProviders } from "#/shared/api/public-config.ts"
 import { Alert, AlertDescription, AppForm, Button, toast, useAppForm } from "@/index.ts"
@@ -16,6 +17,7 @@ const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+$/u
 export function EmailAuth() {
   const { t } = useTranslation("app")
   const navigate = useNavigate()
+  const queryClient = useQueryClient()
   const providers = useSocialProviders()
   const [snapshot, send] = useMachine(emailAuthMachine)
   const isRecovery = snapshot.matches("recovery")
@@ -43,7 +45,10 @@ export function EmailAuth() {
         password: value.password,
       })
       if (error) send({ type: "FAIL", message: t("auth.invalidCredentials") })
-      else await navigate({ to: "/issues", search: {} })
+      else {
+        await queryClient.invalidateQueries({ queryKey: sessionQueries.current().queryKey })
+        await navigate({ to: "/issues", search: {} })
+      }
     },
   })
 

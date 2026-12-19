@@ -13,7 +13,7 @@ import { cn } from "cn"
 import type { ComponentType, MouseEvent } from "react"
 import { useTranslation } from "react-i18next"
 
-import { authClient } from "#/auth/client.ts"
+import { authClient, useSessionEmail } from "#/auth/client.ts"
 import { useActiveOrganization } from "#/domains/organizations/queries.ts"
 import { useProjects } from "#/domains/projects/queries.ts"
 import {
@@ -304,7 +304,7 @@ function AccountMenu() {
   const { isMobile } = useSidebar()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const email = authClient.useSession().data?.user.email
+  const email = useSessionEmail()
   const themeOptions: readonly { readonly value: ThemePreference; readonly label: string }[] = [
     { value: "system", label: t("theme.system") },
     { value: "light", label: t("theme.light") },

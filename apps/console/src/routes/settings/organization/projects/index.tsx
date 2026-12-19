@@ -6,15 +6,15 @@ import { useTranslation } from "react-i18next"
 
 import { ProjectIcon } from "#/domains/issues/ProjectIcon.tsx"
 import { useActiveOrganization, useOrganizationTeams } from "#/domains/organizations/queries.ts"
-import { useProjects } from "#/domains/projects/queries.ts"
+import { ensureOrganizationTeams, useProjects } from "#/domains/projects/queries.ts"
 import { SettingsPage } from "#/domains/settings/SettingsCard.tsx"
 import { PageHeader } from "#/layout/PageHeader.tsx"
 import { pageTitle } from "#/shared/lib/route.ts"
-import { QueryBoundary } from "#/shared/query/QueryState.tsx"
 import { SearchInput } from "#/shared/ui/SearchInput.tsx"
-import { Button } from "@/index.ts"
+import { Button, Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/index.ts"
 
 export const Route = createFileRoute("/settings/organization/projects/")({
+  loader: ({ context }) => ensureOrganizationTeams(context.queryClient),
   head: ({ match }) => ({
     meta: [{ title: pageTitle(match.context.i18n, "settings:projects.title") }],
   }),
@@ -55,54 +55,54 @@ function ProjectListRoute() {
           <header className="border-b px-4 py-4 text-xs leading-none font-medium text-muted-foreground uppercase">
             {t("projects.title")}
           </header>
-          <QueryBoundary
-            query={projects}
-            isEmpty={() => visible.length === 0}
-            emptyTitle={t("projects.empty")}
-            emptyDescription={t("projects.emptyDescription")}
-          >
-            {() => (
-              <ul className="divide-y">
-                {visible.map((project) => {
-                  const names = project.teamIds
-                    .map((id) => teamNames.get(id))
-                    .filter((n) => n !== undefined)
-                  return (
-                    <li
-                      key={project.projectId}
-                      className="flex items-center justify-between gap-4 px-4 py-4"
-                    >
-                      <div className="flex min-w-0 items-center gap-2">
-                        <ProjectIcon platform={Option.getOrUndefined(project.platform)} size="lg" />
-                        <Link
-                          to="/settings/projects/$projectId"
-                          params={{ projectId: project.projectId }}
-                          search={{ projectId: project.projectId }}
-                          className="truncate text-sm text-link hover:underline"
-                        >
-                          {project.slug}
-                        </Link>
-                      </div>
-                      <div className="flex flex-none items-center gap-1.5">
-                        {names.length === 0 ? (
-                          <span className="block w-40 border-t border-dashed border-border" />
-                        ) : (
-                          names.map((name) => (
-                            <span
-                              key={name}
-                              className="rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground"
-                            >
-                              {name}
-                            </span>
-                          ))
-                        )}
-                      </div>
-                    </li>
-                  )
-                })}
-              </ul>
-            )}
-          </QueryBoundary>
+          {visible.length === 0 ? (
+            <Empty>
+              <EmptyHeader>
+                <EmptyTitle>{t("projects.empty")}</EmptyTitle>
+                <EmptyDescription>{t("projects.emptyDescription")}</EmptyDescription>
+              </EmptyHeader>
+            </Empty>
+          ) : (
+            <ul className="divide-y">
+              {visible.map((project) => {
+                const names = project.teamIds
+                  .map((id) => teamNames.get(id))
+                  .filter((n) => n !== undefined)
+                return (
+                  <li
+                    key={project.projectId}
+                    className="flex items-center justify-between gap-4 px-4 py-4"
+                  >
+                    <div className="flex min-w-0 items-center gap-2">
+                      <ProjectIcon platform={Option.getOrUndefined(project.platform)} size="lg" />
+                      <Link
+                        to="/settings/projects/$projectId"
+                        params={{ projectId: project.projectId }}
+                        search={{ projectId: project.projectId }}
+                        className="truncate text-sm text-link hover:underline"
+                      >
+                        {project.slug}
+                      </Link>
+                    </div>
+                    <div className="flex flex-none items-center gap-1.5">
+                      {names.length === 0 ? (
+                        <span className="block w-40 border-t border-dashed border-border" />
+                      ) : (
+                        names.map((name) => (
+                          <span
+                            key={name}
+                            className="rounded-full border border-border px-2 py-0.5 text-xs text-muted-foreground"
+                          >
+                            {name}
+                          </span>
+                        ))
+                      )}
+                    </div>
+                  </li>
+                )
+              })}
+            </ul>
+          )}
         </section>
       </SettingsPage>
     </>

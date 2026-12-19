@@ -1,4 +1,4 @@
-import { queryOptions, useQuery } from "@tanstack/react-query"
+import { queryOptions, useSuspenseQuery } from "@tanstack/react-query"
 import type { CreateTokenArgs } from "@watchpost/contract"
 import { Effect } from "effect"
 
@@ -6,7 +6,7 @@ import { ApiClient, apiRuntime } from "#/shared/api/client.ts"
 import { decodeProjectId } from "#/shared/api/ids.ts"
 import { useInvalidatingMutation } from "#/shared/query/mutations.ts"
 
-const tokenQueries = {
+export const tokenQueries = {
   all: ["tokens"] as const,
   list: () =>
     queryOptions({
@@ -19,7 +19,7 @@ const tokenQueries = {
     }),
 }
 
-export const useTokens = () => useQuery(tokenQueries.list())
+export const useTokens = () => useSuspenseQuery(tokenQueries.list())
 
 export const useCreateToken = () =>
   useInvalidatingMutation(

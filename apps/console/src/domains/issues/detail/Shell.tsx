@@ -29,7 +29,8 @@ import { issueSearchErrorMessage } from "#/domains/issues/search-errors.ts"
 import type { IssueDetailSearch, IssueDetailSearchPatch } from "#/domains/issues/search.ts"
 import { useOrganizationMembers } from "#/domains/organizations/queries.ts"
 import { resolveRangeWindow } from "#/shared/lib/time.ts"
-import { QueryBoundary, QueryState } from "#/shared/query/QueryState.tsx"
+import { QueryError } from "#/shared/query/feedback.tsx"
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle, Skeleton } from "@/index.ts"
 
 export function IssueDetailShell({
   issueId,
@@ -85,158 +86,173 @@ export function IssueDetailShell({
     onSearchChange({ drawer: "distributions", tagKey, tagSort: "-count" })
   }
 
+  if (issueQuery.isPending) {
+    return (
+      <div className="flex flex-col gap-3 p-8">
+        <Skeleton className="h-4 w-1/3" />
+        <Skeleton className="h-4 w-2/3" />
+        <Skeleton className="h-4 w-1/2" />
+      </div>
+    )
+  }
+  if (issueQuery.isLoadingError) {
+    return (
+      <QueryError
+        onRetry={() => {
+          void issueQuery.refetch()
+        }}
+      />
+    )
+  }
+  const issue = issueQuery.data
+
   return (
-    <QueryBoundary query={issueQuery}>
-      {(issue) => (
-        <div className="console-issue-detail flex min-h-full flex-col bg-card">
-          <IssueDetailHeader
-            issue={issue}
-            project={project}
-            period={search.range ?? "30d"}
-            members={members.data ?? []}
-            canWrite={canWrite}
-            onShowEvents={() => {
-              onSearchChange({ panel: "events" })
-            }}
-            onShowUsers={() => {
-              openDrawer("user")
-            }}
+    <div className="console-issue-detail flex min-h-full flex-col bg-card">
+      <IssueDetailHeader
+        issue={issue}
+        project={project}
+        period={search.range ?? "30d"}
+        members={members.data ?? []}
+        canWrite={canWrite}
+        onShowEvents={() => {
+          onSearchChange({ panel: "events" })
+        }}
+        onShowUsers={() => {
+          openDrawer("user")
+        }}
+      />
+      <div className="console-issue-detail-body grid flex-1 items-stretch bg-card">
+        <div className="relative flex min-w-0 flex-col bg-background px-4 pt-3">
+          <IssueDetailToolbar
+            projectId={projectId}
+            search={search}
+            onSearchChange={onSearchChange}
+            asideOpen={asideOpen}
+            onToggleAside={toggleAside}
           />
-          <div className="console-issue-detail-body grid flex-1 items-stretch bg-card">
-            <div className="relative flex min-w-0 flex-col bg-background px-4 pt-3">
-              <IssueDetailToolbar
-                projectId={projectId}
-                search={search}
-                onSearchChange={onSearchChange}
-                asideOpen={asideOpen}
-                onToggleAside={toggleAside}
-              />
-              <IssueRetentionNotice start={filters.start} />
-              <div className="mt-3 flex items-stretch gap-2">
-                <IssueEventVolume volume={demoDetailSections.volume} />
-                <IssueTagsPanel
-                  projectId={projectId}
-                  issueId={issue.id}
-                  environment={search.environment}
-                  start={filters.start}
-                  end={filters.end}
-                  onShowAll={() => {
-                    openDrawer()
-                  }}
-                />
-              </div>
-              {queryDiagnostic !== undefined ? (
-                <div className="mt-3">
-                  <QueryState
-                    errorTitle={t("search.errorTitle")}
-                    errorDescription={issueSearchErrorMessage(
-                      queryDiagnostic,
-                      queryDiagnostic.key,
-                      queryDiagnostic.value,
-                      t,
-                    )}
-                  />
-                </div>
-              ) : (
-                <>
-                  <IssueEventTabs
-                    view={view}
-                    projectId={projectId}
-                    copyAs={
-                      selectedEvent && (
-                        <IssueCopyAsMenu issue={issue} slug={project.slug} event={selectedEvent} />
-                      )
-                    }
-                    first={first}
-                    latest={latest}
-                    previous={previous}
-                    next={next}
-                    selected={selectedEvent?.event.event_id}
-                    mode={mode}
-                    onSelect={(eventId) => {
-                      onSearchChange({ eventId })
-                    }}
-                    onViewChange={(nextView) => {
-                      onSearchChange({ panel: nextView === "events" ? "events" : undefined })
-                    }}
-                    onModeChange={(nextMode) => {
-                      const target =
-                        nextMode === "recommended"
-                          ? undefined
-                          : nextMode === "first"
-                            ? first
-                            : latest
-                      if (nextMode === "recommended" || target !== undefined)
-                        onSearchChange({ eventId: target })
-                    }}
-                  />
-                  {view === "events" ? (
-                    <IssueEventsTable
-                      key={search.query ?? ""}
-                      projectId={projectId}
-                      issueId={issue.id}
-                      filters={eventFilters}
-                      selected={selectedEvent?.event.event_id}
-                      onSelect={(eventId) => {
-                        onSearchChange({ eventId, panel: undefined })
-                      }}
-                    />
-                  ) : (
-                    <QueryBoundary
-                      query={eventQuery}
-                      isEmpty={(result) => Option.isNone(result.selected)}
-                      emptyTitle={t("detail.body.noEvent")}
-                      emptyDescription={t("detail.body.noEventDescription")}
-                    >
-                      {(result) =>
-                        Option.match(result.selected, {
-                          onNone: () => null,
-                          onSome: (selected) => (
-                            <IssueEventBody
-                              event={selected}
-                              projectId={projectId}
-                              onShowTag={openDrawer}
-                            />
-                          ),
-                        })
-                      }
-                    </QueryBoundary>
-                  )}
-                </>
-              )}
-            </div>
-            {asideOpen && (
-              <IssueDetailRail
-                issue={issue}
-                projectId={projectId}
-                members={members.data ?? []}
-                canWrite={canWrite}
-              />
-            )}
-          </div>
-          {search.drawer === "distributions" && (
-            <IssueTagDrawer
+          <IssueRetentionNotice start={filters.start} />
+          <div className="mt-3 flex items-stretch gap-2">
+            <IssueEventVolume volume={demoDetailSections.volume} />
+            <IssueTagsPanel
               projectId={projectId}
               issueId={issue.id}
               environment={search.environment}
               start={filters.start}
               end={filters.end}
-              tagKey={search.tagKey}
-              tagSort={search.tagSort ?? "-count"}
-              onOpenChange={(open) => {
-                if (!open)
-                  onSearchChange({ drawer: undefined, tagKey: undefined, tagSort: undefined })
-              }}
-              onTagKeyChange={(tagKey) => {
-                onSearchChange({ tagKey })
-              }}
-              onSortChange={(tagSort) => {
-                onSearchChange({ tagSort })
+              onShowAll={() => {
+                openDrawer()
               }}
             />
+          </div>
+          {queryDiagnostic !== undefined ? (
+            <div className="mt-3">
+              <QueryError
+                title={t("search.errorTitle")}
+                description={issueSearchErrorMessage(
+                  queryDiagnostic,
+                  queryDiagnostic.key,
+                  queryDiagnostic.value,
+                  t,
+                )}
+              />
+            </div>
+          ) : (
+            <>
+              <IssueEventTabs
+                view={view}
+                projectId={projectId}
+                copyAs={
+                  selectedEvent && (
+                    <IssueCopyAsMenu issue={issue} slug={project.slug} event={selectedEvent} />
+                  )
+                }
+                first={first}
+                latest={latest}
+                previous={previous}
+                next={next}
+                selected={selectedEvent?.event.event_id}
+                mode={mode}
+                onSelect={(eventId) => {
+                  onSearchChange({ eventId })
+                }}
+                onViewChange={(nextView) => {
+                  onSearchChange({ panel: nextView === "events" ? "events" : undefined })
+                }}
+                onModeChange={(nextMode) => {
+                  const target =
+                    nextMode === "recommended" ? undefined : nextMode === "first" ? first : latest
+                  if (nextMode === "recommended" || target !== undefined)
+                    onSearchChange({ eventId: target })
+                }}
+              />
+              {view === "events" ? (
+                <IssueEventsTable
+                  key={search.query ?? ""}
+                  projectId={projectId}
+                  issueId={issue.id}
+                  filters={eventFilters}
+                  selected={selectedEvent?.event.event_id}
+                  onSelect={(eventId) => {
+                    onSearchChange({ eventId, panel: undefined })
+                  }}
+                />
+              ) : eventQuery.isPending ? (
+                <div className="flex flex-col gap-3 p-8">
+                  <Skeleton className="h-4 w-1/3" />
+                  <Skeleton className="h-4 w-2/3" />
+                </div>
+              ) : eventQuery.isLoadingError ? (
+                <QueryError
+                  onRetry={() => {
+                    void eventQuery.refetch()
+                  }}
+                />
+              ) : Option.isNone(eventQuery.data.selected) ? (
+                <Empty>
+                  <EmptyHeader>
+                    <EmptyTitle>{t("detail.body.noEvent")}</EmptyTitle>
+                    <EmptyDescription>{t("detail.body.noEventDescription")}</EmptyDescription>
+                  </EmptyHeader>
+                </Empty>
+              ) : (
+                <IssueEventBody
+                  event={eventQuery.data.selected.value}
+                  projectId={projectId}
+                  onShowTag={openDrawer}
+                />
+              )}
+            </>
           )}
         </div>
+        {asideOpen && (
+          <IssueDetailRail
+            issue={issue}
+            projectId={projectId}
+            members={members.data ?? []}
+            canWrite={canWrite}
+          />
+        )}
+      </div>
+      {search.drawer === "distributions" && (
+        <IssueTagDrawer
+          projectId={projectId}
+          issueId={issue.id}
+          environment={search.environment}
+          start={filters.start}
+          end={filters.end}
+          tagKey={search.tagKey}
+          tagSort={search.tagSort ?? "-count"}
+          onOpenChange={(open) => {
+            if (!open) onSearchChange({ drawer: undefined, tagKey: undefined, tagSort: undefined })
+          }}
+          onTagKeyChange={(tagKey) => {
+            onSearchChange({ tagKey })
+          }}
+          onSortChange={(tagSort) => {
+            onSearchChange({ tagSort })
+          }}
+        />
       )}
-    </QueryBoundary>
+    </div>
   )
 }

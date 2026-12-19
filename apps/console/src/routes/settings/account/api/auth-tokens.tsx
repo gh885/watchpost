@@ -4,7 +4,12 @@ import { Option } from "effect"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import { useCreateToken, useRevokeToken, useTokens } from "#/domains/account/tokens.ts"
+import {
+  tokenQueries,
+  useCreateToken,
+  useRevokeToken,
+  useTokens,
+} from "#/domains/account/tokens.ts"
 import { useProjects } from "#/domains/projects/queries.ts"
 import { SettingsPage, SettingsToolbar } from "#/domains/settings/SettingsCard.tsx"
 import { PageHeader } from "#/layout/PageHeader.tsx"
@@ -12,7 +17,6 @@ import { copyWithToast } from "#/shared/lib/clipboard.ts"
 import { pageTitle } from "#/shared/lib/route.ts"
 import { formatTime } from "#/shared/lib/time.ts"
 import { mutationToast } from "#/shared/query/mutations.ts"
-import { QueryBoundary } from "#/shared/query/QueryState.tsx"
 import { ConfirmDialog } from "#/shared/ui/ConfirmDialog.tsx"
 import { CopyableInput } from "#/shared/ui/CopyableInput.tsx"
 import {
@@ -27,6 +31,10 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
   Label,
   Select,
   SelectContent,
@@ -37,6 +45,7 @@ import {
 } from "@/index.ts"
 
 export const Route = createFileRoute("/settings/account/api/auth-tokens")({
+  loader: ({ context }) => context.queryClient.query(tokenQueries.list()),
   head: ({ match }) => ({
     meta: [{ title: pageTitle(match.context.i18n, "settings:tokens.title") }],
   }),
@@ -120,45 +129,45 @@ function TokensRoute() {
             ))}
             <span className="px-4 py-3" />
           </div>
-          <QueryBoundary
-            query={tokens}
-            isEmpty={(d) => d.tokens.length === 0}
-            emptyTitle={t("tokens.empty")}
-            emptyDescription={t("tokens.emptyDescription")}
-          >
-            {(data) =>
-              data.tokens.map((token) => (
-                <div key={token.tokenId} className="console-token-grid border-b last:border-b-0">
-                  <span className="truncate px-4 py-4">
-                    {token.name === "" ? t("tokens.unnamed") : token.name}
-                  </span>
-                  <span className="px-4 py-4 tabular-nums">
-                    {formatTime(token.createdAt, i18n.language)}
-                  </span>
-                  <span className="truncate px-4 py-4 font-mono text-xs">
-                    {token.scopes.join(", ")}
-                  </span>
-                  <span className="px-4 py-4 tabular-nums">
-                    {Option.match(token.expiresAt, {
-                      onNone: () => t("tokens.never"),
-                      onSome: (expiresAt) => formatTime(expiresAt, i18n.language),
-                    })}
-                  </span>
-                  <span className="flex items-center justify-end px-4 py-4">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => {
-                        setDialog({ kind: "revoke", tokenId: token.tokenId })
-                      }}
-                    >
-                      {t("tokens.revoke")}
-                    </Button>
-                  </span>
-                </div>
-              ))
-            }
-          </QueryBoundary>
+          {tokens.data.tokens.length === 0 ? (
+            <Empty>
+              <EmptyHeader>
+                <EmptyTitle>{t("tokens.empty")}</EmptyTitle>
+                <EmptyDescription>{t("tokens.emptyDescription")}</EmptyDescription>
+              </EmptyHeader>
+            </Empty>
+          ) : (
+            tokens.data.tokens.map((token) => (
+              <div key={token.tokenId} className="console-token-grid border-b last:border-b-0">
+                <span className="truncate px-4 py-4">
+                  {token.name === "" ? t("tokens.unnamed") : token.name}
+                </span>
+                <span className="px-4 py-4 tabular-nums">
+                  {formatTime(token.createdAt, i18n.language)}
+                </span>
+                <span className="truncate px-4 py-4 font-mono text-xs">
+                  {token.scopes.join(", ")}
+                </span>
+                <span className="px-4 py-4 tabular-nums">
+                  {Option.match(token.expiresAt, {
+                    onNone: () => t("tokens.never"),
+                    onSome: (expiresAt) => formatTime(expiresAt, i18n.language),
+                  })}
+                </span>
+                <span className="flex items-center justify-end px-4 py-4">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    onClick={() => {
+                      setDialog({ kind: "revoke", tokenId: token.tokenId })
+                    }}
+                  >
+                    {t("tokens.revoke")}
+                  </Button>
+                </span>
+              </div>
+            ))
+          )}
         </section>
       </SettingsPage>
 

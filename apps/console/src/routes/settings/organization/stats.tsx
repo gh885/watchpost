@@ -5,9 +5,14 @@ import { lazy, Suspense } from "react"
 import { useTranslation } from "react-i18next"
 
 import { ProjectIcon } from "#/domains/issues/ProjectIcon.tsx"
-import { useProjects } from "#/domains/projects/queries.ts"
+import { ensureConsoleContext, useProjects } from "#/domains/projects/queries.ts"
 import { SettingsCard, SettingsPage } from "#/domains/settings/SettingsCard.tsx"
-import { USAGE_RANGES, useOrganizationUsage, type UsageRange } from "#/domains/usage/queries.ts"
+import {
+  USAGE_RANGES,
+  usageQueries,
+  useOrganizationUsage,
+  type UsageRange,
+} from "#/domains/usage/queries.ts"
 import {
   collectProjectRows,
   collectTotals,
@@ -18,7 +23,7 @@ import type { UsageTransform } from "#/domains/usage/UsageChart.tsx"
 import { PageHeader } from "#/layout/PageHeader.tsx"
 import { numberFormat } from "#/shared/lib/intl.ts"
 import { pageTitle } from "#/shared/lib/route.ts"
-import { QueryState } from "#/shared/query/QueryState.tsx"
+import { QueryError } from "#/shared/query/feedback.tsx"
 import {
   Button,
   DropdownMenu,
@@ -26,6 +31,7 @@ import {
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
+  Skeleton,
   Switch,
   Table,
   TableBody,
@@ -60,6 +66,19 @@ function parseStatsSearch(search: Record<string, unknown>): StatsSearch {
 
 export const Route = createFileRoute("/settings/organization/stats")({
   validateSearch: parseStatsSearch,
+  loaderDeps: ({ search }) => ({ range: search.range ?? "24h" }),
+  loader: async ({ context, deps }) => {
+    const { organizationId } = await ensureConsoleContext(context.queryClient)
+    if (organizationId === undefined) return
+    await Promise.all([
+      context.queryClient.query(
+        usageQueries.organization(deps.range, ["outcome", "reason"], organizationId),
+      ),
+      context.queryClient.query(
+        usageQueries.organization(deps.range, ["project", "outcome"], organizationId),
+      ),
+    ])
+  },
   head: ({ match }) => ({
     meta: [{ title: pageTitle(match.context.i18n, "settings:usage.title") }],
   }),
@@ -177,8 +196,10 @@ function OrganizationStatsRoute() {
           }
         >
           <div className="p-4">
-            {loading || failed ? (
-              <QueryState pending={loading} error={error} onRetry={() => void chart.refetch()} />
+            {loading ? (
+              <Skeleton className="h-64 w-full" />
+            ) : failed ? (
+              <QueryError onRetry={() => void chart.refetch()} />
             ) : (
               <Suspense fallback={<div className="h-64" />}>
                 <UsageChart
@@ -193,8 +214,12 @@ function OrganizationStatsRoute() {
           </div>
         </SettingsCard>
         <SettingsCard title={t("usage.table.title")} description={t("usage.table.description")}>
-          {loading || failed ? (
-            <QueryState pending={loading} error={error} onRetry={() => void table.refetch()} />
+          {loading ? (
+            <div className="p-4">
+              <Skeleton className="h-24 w-full" />
+            </div>
+          ) : failed ? (
+            <QueryError onRetry={() => void table.refetch()} />
           ) : rows.length === 0 ? (
             <p className="p-4 text-sm text-muted-foreground">{t("usage.table.empty")}</p>
           ) : (

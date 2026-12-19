@@ -5,6 +5,7 @@ import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import {
+  projectKeyQueries,
   useCreateProjectKey,
   useDeleteProjectKey,
   useProjectKeys,
@@ -17,7 +18,6 @@ import { copyWithToast } from "#/shared/lib/clipboard.ts"
 import { pageTitle } from "#/shared/lib/route.ts"
 import { formatTime } from "#/shared/lib/time.ts"
 import { mutationToast } from "#/shared/query/mutations.ts"
-import { QueryBoundary } from "#/shared/query/QueryState.tsx"
 import { ConfirmDialog } from "#/shared/ui/ConfirmDialog.tsx"
 import { CopyableInput } from "#/shared/ui/CopyableInput.tsx"
 import {
@@ -30,11 +30,17 @@ import {
   DialogFooter,
   DialogHeader,
   DialogTitle,
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
   Label,
   useAppForm,
 } from "@/index.ts"
 
 export const Route = createFileRoute("/settings/projects/$projectId/keys")({
+  loader: ({ context, params }) =>
+    context.queryClient.query(projectKeyQueries.list(params.projectId)),
   head: ({ match }) => ({
     meta: [{ title: pageTitle(match.context.i18n, "settings:keys.title") }],
   }),
@@ -59,109 +65,107 @@ function ProjectKeysRoute() {
   }
   const selectedKey =
     dialog.kind === "configure"
-      ? keys.data?.keys.find((candidate) => candidate.publicKey === dialog.publicKey)
+      ? keys.data.keys.find((candidate) => candidate.publicKey === dialog.publicKey)
       : undefined
 
   return (
     <>
       <PageHeader title={t("keys.title")} />
-      <QueryBoundary
-        query={keys}
-        isEmpty={(d) => d.keys.length === 0}
-        emptyTitle={t("keys.empty")}
-        emptyDescription={t("keys.emptyDescription")}
-      >
-        {(data) => (
-          <SettingsPage>
-            <SettingsToolbar
-              actions={
-                <Button
-                  size="sm"
-                  disabled={!canAdmin || create.isPending}
-                  onClick={() => {
-                    create.mutate(
-                      undefined,
-                      mutationToast({ success: t("keys.created"), error: t("keys.createFailed") }),
-                    )
-                  }}
-                >
-                  {t("keys.generate")}
-                </Button>
-              }
+      <SettingsPage>
+        <SettingsToolbar
+          actions={
+            <Button
+              size="sm"
+              disabled={!canAdmin || create.isPending}
+              onClick={() => {
+                create.mutate(
+                  undefined,
+                  mutationToast({ success: t("keys.created"), error: t("keys.createFailed") }),
+                )
+              }}
             >
-              <p className="text-sm text-muted-foreground">{t("keys.description")}</p>
-            </SettingsToolbar>
-            {data.keys.map((key) => (
-              <section key={key.publicKey} className="overflow-hidden rounded-md border bg-card">
-                <header className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2">
-                  <div className="flex min-w-0 items-center gap-2">
-                    <h2 className="truncate text-xs font-medium text-foreground uppercase">
-                      {Option.getOrElse(key.name, () => t("keys.unnamed"))}
-                    </h2>
-                    {!key.enabled && <Badge variant="outline">{t("keys.disabled")}</Badge>}
-                    <span className="text-xs text-muted-foreground">
-                      {formatTime(key.createdAt, i18n.language)}
-                    </span>
-                  </div>
-                  <div className="flex flex-none items-center gap-2">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={!canAdmin}
-                      onClick={() => {
-                        setDialog({ kind: "configure", publicKey: key.publicKey })
-                      }}
-                    >
-                      {t("keys.configure")}
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={!canAdmin || update.isPending}
-                      onClick={() => {
-                        update.mutate(
-                          { publicKey: key.publicKey, enabled: !key.enabled },
-                          mutationToast({
-                            success: t("keys.updated"),
-                            error: t("keys.updateFailed"),
-                          }),
-                        )
-                      }}
-                    >
-                      {key.enabled ? t("keys.disable") : t("keys.enable")}
-                    </Button>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      aria-label={t("keys.delete")}
-                      disabled={!canAdmin || remove.isPending}
-                      onClick={() => {
-                        setDialog({ kind: "delete", publicKey: key.publicKey })
-                      }}
-                    >
-                      <IconDelete aria-hidden="true" />
-                    </Button>
-                  </div>
-                </header>
-                <div className="flex flex-col gap-2 px-4 py-4">
-                  <span className="text-xs font-medium text-muted-foreground uppercase">
-                    {t("keys.dsn.label")}
+              {t("keys.generate")}
+            </Button>
+          }
+        >
+          <p className="text-sm text-muted-foreground">{t("keys.description")}</p>
+        </SettingsToolbar>
+        {keys.data.keys.length === 0 ? (
+          <Empty>
+            <EmptyHeader>
+              <EmptyTitle>{t("keys.empty")}</EmptyTitle>
+              <EmptyDescription>{t("keys.emptyDescription")}</EmptyDescription>
+            </EmptyHeader>
+          </Empty>
+        ) : (
+          keys.data.keys.map((key) => (
+            <section key={key.publicKey} className="overflow-hidden rounded-md border bg-card">
+              <header className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2">
+                <div className="flex min-w-0 items-center gap-2">
+                  <h2 className="truncate text-xs font-medium text-foreground uppercase">
+                    {Option.getOrElse(key.name, () => t("keys.unnamed"))}
+                  </h2>
+                  {!key.enabled && <Badge variant="outline">{t("keys.disabled")}</Badge>}
+                  <span className="text-xs text-muted-foreground">
+                    {formatTime(key.createdAt, i18n.language)}
                   </span>
-                  <CopyableInput
-                    id={`dsn-${key.publicKey}`}
-                    value={key.dsn}
-                    copyLabel={t("keys.dsn.copy")}
-                    onCopy={() =>
-                      void copyWithToast(key.dsn, t("keys.copied"), t("keys.copyFailed"))
-                    }
-                  />
-                  <p className="text-xs text-muted-foreground">{t("keys.dsn.description")}</p>
                 </div>
-              </section>
-            ))}
-          </SettingsPage>
+                <div className="flex flex-none items-center gap-2">
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={!canAdmin}
+                    onClick={() => {
+                      setDialog({ kind: "configure", publicKey: key.publicKey })
+                    }}
+                  >
+                    {t("keys.configure")}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    disabled={!canAdmin || update.isPending}
+                    onClick={() => {
+                      update.mutate(
+                        { publicKey: key.publicKey, enabled: !key.enabled },
+                        mutationToast({
+                          success: t("keys.updated"),
+                          error: t("keys.updateFailed"),
+                        }),
+                      )
+                    }}
+                  >
+                    {key.enabled ? t("keys.disable") : t("keys.enable")}
+                  </Button>
+                  <Button
+                    variant="outline"
+                    size="sm"
+                    aria-label={t("keys.delete")}
+                    disabled={!canAdmin || remove.isPending}
+                    onClick={() => {
+                      setDialog({ kind: "delete", publicKey: key.publicKey })
+                    }}
+                  >
+                    <IconDelete aria-hidden="true" />
+                  </Button>
+                </div>
+              </header>
+              <div className="flex flex-col gap-2 px-4 py-4">
+                <span className="text-xs font-medium text-muted-foreground uppercase">
+                  {t("keys.dsn.label")}
+                </span>
+                <CopyableInput
+                  id={`dsn-${key.publicKey}`}
+                  value={key.dsn}
+                  copyLabel={t("keys.dsn.copy")}
+                  onCopy={() => void copyWithToast(key.dsn, t("keys.copied"), t("keys.copyFailed"))}
+                />
+                <p className="text-xs text-muted-foreground">{t("keys.dsn.description")}</p>
+              </div>
+            </section>
+          ))
         )}
-      </QueryBoundary>
+      </SettingsPage>
 
       {selectedKey !== undefined && (
         <KeyConfigDialog

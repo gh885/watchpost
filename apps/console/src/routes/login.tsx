@@ -1,8 +1,6 @@
-import { createFileRoute, useNavigate } from "@tanstack/react-router"
-import { useEffect } from "react"
+import { createFileRoute } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 
-import { authClient } from "#/auth/client.ts"
 import { EmailAuth } from "#/auth/email-auth.tsx"
 
 export const Route = createFileRoute("/login")({
@@ -12,12 +10,6 @@ export const Route = createFileRoute("/login")({
 
 function LoginPage() {
   const { t } = useTranslation("app")
-  const navigate = useNavigate()
-  const { data: session, isPending } = authClient.useSession()
-
-  useEffect(() => {
-    if (!isPending && session !== null) void navigate({ to: "/issues", search: {} })
-  }, [isPending, session, navigate])
 
   return (
     <>

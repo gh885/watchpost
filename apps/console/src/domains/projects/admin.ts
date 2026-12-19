@@ -1,10 +1,4 @@
-import {
-  queryOptions,
-  skipToken,
-  useMutation,
-  useQuery,
-  useQueryClient,
-} from "@tanstack/react-query"
+import { queryOptions, useMutation, useQueryClient, useSuspenseQuery } from "@tanstack/react-query"
 import type { CreateProjectArgs, UpdateProjectArgs } from "@watchpost/contract"
 import { Effect } from "effect"
 
@@ -12,27 +6,26 @@ import { useActiveOrganization } from "#/domains/organizations/queries.ts"
 import { ApiClient, apiRuntime } from "#/shared/api/client.ts"
 import { decodeProjectId } from "#/shared/api/ids.ts"
 import { useInvalidatingMutation } from "#/shared/query/mutations.ts"
-import { hasId, projectScope } from "#/shared/query/scopes.ts"
+import { projectScope } from "#/shared/query/scopes.ts"
 
 import { projectQueries } from "./queries.ts"
 
-const projectKeyQueries = {
-  list: (projectId?: string) =>
+export const projectKeyQueries = {
+  list: (projectId: string) =>
     queryOptions({
       queryKey: [...projectScope(projectId), "keys"] as const,
-      queryFn: hasId(projectId)
-        ? ({ signal }) =>
-            apiRuntime.runPromise(
-              Effect.flatMap(ApiClient, (api) =>
-                api.projects.listProjectKeys({ params: { projectId: decodeProjectId(projectId) } }),
-              ),
-              { signal },
-            )
-        : skipToken,
+      queryFn: ({ signal }) =>
+        apiRuntime.runPromise(
+          Effect.flatMap(ApiClient, (api) =>
+            api.projects.listProjectKeys({ params: { projectId: decodeProjectId(projectId) } }),
+          ),
+          { signal },
+        ),
     }),
 }
 
-export const useProjectKeys = (projectId?: string) => useQuery(projectKeyQueries.list(projectId))
+export const useProjectKeys = (projectId: string) =>
+  useSuspenseQuery(projectKeyQueries.list(projectId))
 
 export const useCreateProject = () => {
   const { organizationId } = useActiveOrganization()

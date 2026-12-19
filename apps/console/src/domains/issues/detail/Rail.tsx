@@ -12,18 +12,22 @@ import type { OrganizationMember } from "#/domains/organizations/queries.ts"
 import { CommitHeading } from "#/domains/releases/CommitHeading.tsx"
 import { commitAuthor, relativeTime } from "#/domains/releases/format.ts"
 import { useIssueReleases, useReleaseCommits } from "#/domains/releases/queries.ts"
+import { LoadMoreButton, QueryError } from "#/shared/query/feedback.tsx"
 import { mutationToast } from "#/shared/query/mutations.ts"
-import { LoadMoreButton, QueryBoundary } from "#/shared/query/QueryState.tsx"
 import {
   Accordion,
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
   Button,
+  Empty,
+  EmptyHeader,
+  EmptyTitle,
   Item,
   ItemActions,
   ItemTitle,
   Separator,
+  Skeleton,
 } from "@/index.ts"
 
 const DIVIDER = "console-issue-detail-rail-divider"
@@ -189,31 +193,30 @@ export function IssueDetailRail({
       <Section id="commits" title={t("detail.rail.suspectCommits")}>
         {firstRelease === undefined ? (
           <span className="text-link">{t("detail.rail.noReleases")}</span>
+        ) : commits.isPending ? (
+          <Skeleton className="h-8 w-full" />
+        ) : commits.isLoadingError ? (
+          <QueryError
+            onRetry={() => {
+              void commits.refetch()
+            }}
+          />
+        ) : commits.data.commits.length === 0 ? (
+          <span className="text-link">{t("detail.rail.noSuspectCommits")}</span>
         ) : (
-          <QueryBoundary query={commits}>
-            {(data) =>
-              data.commits.length === 0 ? (
-                <span className="text-link">{t("detail.rail.noSuspectCommits")}</span>
-              ) : (
-                <ul className="flex flex-col gap-2">
-                  {data.commits.map((commit) => {
-                    const author = commitAuthor(commit)
-                    return (
-                      <li
-                        key={`${commit.repository}:${commit.id}`}
-                        className="flex flex-col gap-0.5"
-                      >
-                        <CommitHeading commit={commit} />
-                        <span className="truncate text-xs text-muted-foreground">
-                          {author === "" ? commit.repository : `${author} · ${commit.repository}`}
-                        </span>
-                      </li>
-                    )
-                  })}
-                </ul>
+          <ul className="flex flex-col gap-2">
+            {commits.data.commits.map((commit) => {
+              const author = commitAuthor(commit)
+              return (
+                <li key={`${commit.repository}:${commit.id}`} className="flex flex-col gap-0.5">
+                  <CommitHeading commit={commit} />
+                  <span className="truncate text-xs text-muted-foreground">
+                    {author === "" ? commit.repository : `${author} · ${commit.repository}`}
+                  </span>
+                </li>
               )
-            }
-          </QueryBoundary>
+            })}
+          </ul>
         )}
       </Section>
 
@@ -237,51 +240,50 @@ export function IssueDetailRail({
       </Section>
 
       <Section id="activity" title={t("detail.rail.activity")}>
-        <QueryBoundary
-          query={activities}
-          isEmpty={(data) => data.pages.every((page) => page.activities.length === 0)}
-          emptyTitle={t("detail.activity.empty")}
-          emptyDescription=""
-        >
-          {(data) => {
-            const entries = data.pages.flatMap((page) => page.activities)
-            return (
-              <div className="flex flex-col gap-3">
-                <ul className="flex flex-col gap-3">
-                  {entries.map((record) => {
-                    const text = describe(record)
-                    if (text === null) return null
-                    return (
-                      <li
-                        key={record.position.id}
-                        className="console-issue-detail-activity-row grid items-start gap-2"
-                      >
-                        <span
-                          className="mx-2 my-1.75 size-2 rounded-full bg-border-strong"
-                          aria-hidden="true"
-                        />
-                        <div className="flex flex-col gap-0.5">
-                          <p className="text-muted-foreground">{text}</p>
-                          <p className="text-muted-foreground">
-                            {relativeTime(record.position.occurredAt, i18n.language)}
-                          </p>
-                        </div>
-                      </li>
-                    )
-                  })}
-                </ul>
-                <LoadMoreButton
-                  hasNextPage={activities.hasNextPage}
-                  isFetchingNextPage={activities.isFetchingNextPage}
-                  onLoadMore={() => {
-                    void activities.fetchNextPage()
-                  }}
-                  label={t("detail.rail.expand")}
-                />
-              </div>
-            )
-          }}
-        </QueryBoundary>
+        {activities.isPending ? (
+          <Skeleton className="h-12 w-full" />
+        ) : activities.isLoadingError ? (
+          <QueryError
+            onRetry={() => {
+              void activities.refetch()
+            }}
+          />
+        ) : activities.data.pages.every((page) => page.activities.length === 0) ? (
+          <Empty>
+            <EmptyHeader>
+              <EmptyTitle>{t("detail.activity.empty")}</EmptyTitle>
+            </EmptyHeader>
+          </Empty>
+        ) : (
+          <div className="flex flex-col gap-3">
+            <ul className="flex flex-col gap-3">
+              {activities.data.pages
+                .flatMap((page) => page.activities)
+                .map((record) => {
+                  const text = describe(record)
+                  if (text === null) return null
+                  return (
+                    <li
+                      key={record.position.id}
+                      className="console-issue-detail-activity-row grid items-start gap-2"
+                    >
+                      <span
+                        className="mx-2 my-1.75 size-2 rounded-full bg-border-strong"
+                        aria-hidden="true"
+                      />
+                      <div className="flex flex-col gap-0.5">
+                        <p className="text-muted-foreground">{text}</p>
+                        <p className="text-muted-foreground">
+                          {relativeTime(record.position.occurredAt, i18n.language)}
+                        </p>
+                      </div>
+                    </li>
+                  )
+                })}
+            </ul>
+            <LoadMoreButton query={activities} label={t("detail.rail.expand")} />
+          </div>
+        )}
       </Section>
 
       <Fragment>
@@ -296,41 +298,45 @@ export function IssueDetailRail({
         </Item>
       </Fragment>
       <Section id="merged" title={t("detail.rail.merged")}>
-        <QueryBoundary query={mergedQuery}>
-          {(data) =>
-            data.merged.length === 0 ? (
-              <span className="text-link">{t("detail.rail.noMerged")}</span>
-            ) : (
-              <ul className="flex flex-col gap-2">
-                {data.merged.map((merged) => (
-                  <li key={merged.id} className="flex items-center justify-between gap-2">
-                    <span className="min-w-0 truncate" title={merged.title}>
-                      {merged.title}
-                    </span>
-                    {canWrite && (
-                      <Button
-                        size="xs"
-                        variant="outline"
-                        disabled={unmerge.isPending}
-                        onClick={() => {
-                          unmerge.mutate(
-                            merged.id,
-                            mutationToast({
-                              success: t("detail.rail.unmerged"),
-                              error: t("detail.rail.unmergeError"),
-                            }),
-                          )
-                        }}
-                      >
-                        {t("detail.rail.unmerge")}
-                      </Button>
-                    )}
-                  </li>
-                ))}
-              </ul>
-            )
-          }
-        </QueryBoundary>
+        {mergedQuery.isPending ? (
+          <Skeleton className="h-8 w-full" />
+        ) : mergedQuery.isLoadingError ? (
+          <QueryError
+            onRetry={() => {
+              void mergedQuery.refetch()
+            }}
+          />
+        ) : mergedQuery.data.merged.length === 0 ? (
+          <span className="text-link">{t("detail.rail.noMerged")}</span>
+        ) : (
+          <ul className="flex flex-col gap-2">
+            {mergedQuery.data.merged.map((merged) => (
+              <li key={merged.id} className="flex items-center justify-between gap-2">
+                <span className="min-w-0 truncate" title={merged.title}>
+                  {merged.title}
+                </span>
+                {canWrite && (
+                  <Button
+                    size="xs"
+                    variant="outline"
+                    disabled={unmerge.isPending}
+                    onClick={() => {
+                      unmerge.mutate(
+                        merged.id,
+                        mutationToast({
+                          success: t("detail.rail.unmerged"),
+                          error: t("detail.rail.unmergeError"),
+                        }),
+                      )
+                    }}
+                  >
+                    {t("detail.rail.unmerge")}
+                  </Button>
+                )}
+              </li>
+            ))}
+          </ul>
+        )}
       </Section>
       <Separator className={DIVIDER} />
     </aside>

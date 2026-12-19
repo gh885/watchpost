@@ -1,6 +1,6 @@
 import { queryOptions, skipToken, useQuery } from "@tanstack/react-query"
 
-import { authClient, useSessionUserId } from "#/auth/client.ts"
+import { authClient, sessionQueries, useSessionUserId } from "#/auth/client.ts"
 import { hasId, organizationScope } from "#/shared/query/scopes.ts"
 
 export type OrganizationMember = {
@@ -26,9 +26,9 @@ async function runAuthOrg<T>(
   return result.data
 }
 
-const organizationQueries = {
+export const organizationQueries = {
   all: ["organizations"] as const,
-  list: (enabled: boolean) =>
+  list: (enabled = true) =>
     queryOptions({
       queryKey: [...organizationQueries.all, "list"] as const,
       staleTime: 5 * 60_000,
@@ -70,13 +70,13 @@ const organizationQueries = {
     }),
 }
 
-export function useOrganizations() {
+function useOrganizations() {
   const userId = useSessionUserId()
   return useQuery(organizationQueries.list(userId !== undefined))
 }
 
 export function useActiveOrganization() {
-  const { data: session } = authClient.useSession()
+  const session = useQuery(sessionQueries.current()).data
   const organizations = useOrganizations()
   const list = organizations.data ?? []
   const organizationId =
@@ -87,6 +87,7 @@ export function useActiveOrganization() {
     organizations: list,
     isPending: organizations.isPending,
     error: organizations.error ?? undefined,
+    refetch: organizations.refetch,
   }
 }
 

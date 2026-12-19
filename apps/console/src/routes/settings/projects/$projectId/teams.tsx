@@ -4,22 +4,26 @@ import { useTranslation } from "react-i18next"
 
 import { useActiveOrganization, useOrganizationTeams } from "#/domains/organizations/queries.ts"
 import { useUpdateProject } from "#/domains/projects/admin.ts"
-import { useProjects } from "#/domains/projects/queries.ts"
+import { ensureOrganizationTeams, useProjects } from "#/domains/projects/queries.ts"
 import { SettingsPage } from "#/domains/settings/SettingsCard.tsx"
 import { PageHeader } from "#/layout/PageHeader.tsx"
 import { decodeTeamId } from "#/shared/api/ids.ts"
 import { pageTitle } from "#/shared/lib/route.ts"
 import { mutationToast } from "#/shared/query/mutations.ts"
-import { QueryBoundary } from "#/shared/query/QueryState.tsx"
 import {
   Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
 } from "@/index.ts"
 
 export const Route = createFileRoute("/settings/projects/$projectId/teams")({
+  loader: ({ context }) => ensureOrganizationTeams(context.queryClient),
   head: ({ match }) => ({
     meta: [{ title: pageTitle(match.context.i18n, "settings:project.teams.title") }],
   }),
@@ -29,6 +33,7 @@ export const Route = createFileRoute("/settings/projects/$projectId/teams")({
 function ProjectTeamsRoute() {
   const { projectId } = Route.useParams()
   const { t } = useTranslation("settings")
+  const { t: tc } = useTranslation("common")
   const projects = useProjects(projectId)
   const { project } = projects
   const { organizationId } = useActiveOrganization()
@@ -58,9 +63,15 @@ function ProjectTeamsRoute() {
       />
       <SettingsPage>
         <p className="text-sm text-muted-foreground">{t("project.teams.intro")}</p>
-        <QueryBoundary query={projects} isEmpty={() => project === undefined}>
-          {() => {
-            if (project === undefined) return null
+        {project === undefined ? (
+          <Empty>
+            <EmptyHeader>
+              <EmptyTitle>{tc("projects.empty")}</EmptyTitle>
+              <EmptyDescription>{tc("projects.emptyDescription")}</EmptyDescription>
+            </EmptyHeader>
+          </Empty>
+        ) : (
+          (() => {
             const assigned = new Set<string>(project.teamIds)
             const available = (teams.data ?? []).filter((team) => !assigned.has(team.id))
             const disabled = !project.canAdmin || update.isPending
@@ -129,8 +140,8 @@ function ProjectTeamsRoute() {
                 )}
               </section>
             )
-          }}
-        </QueryBoundary>
+          })()
+        )}
       </SettingsPage>
     </>
   )

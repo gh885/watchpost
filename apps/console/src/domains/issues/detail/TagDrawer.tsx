@@ -7,14 +7,19 @@ import { useTranslation } from "react-i18next"
 
 import { issueQueries } from "#/domains/issues/queries.ts"
 import { formatTime } from "#/shared/lib/time.ts"
-import { QueryBoundary } from "#/shared/query/QueryState.tsx"
+import { QueryError } from "#/shared/query/feedback.tsx"
 import { SearchInput } from "#/shared/ui/SearchInput.tsx"
 import {
   Button,
   Drawer,
   DrawerContent,
   DrawerTitle,
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
   Progress,
+  Skeleton,
   Table,
   TableBody,
   TableCell,
@@ -141,87 +146,96 @@ export function IssueTagDrawer({
             </div>
           </div>
           <div className="min-h-0 flex-1 overflow-auto px-4 pb-4">
-            <QueryBoundary
-              query={query}
-              isEmpty={(data) => data.tags.length === 0}
-              emptyTitle={t("detail.tags.empty")}
-              emptyDescription={t("detail.tags.emptyDescription")}
-            >
-              {(data) =>
-                tagKey === undefined ? (
-                  <div className="grid grid-cols-2 gap-2">
-                    {data.tags.map((tag) => (
-                      <button
-                        key={tag.key}
-                        type="button"
-                        className="flex cursor-pointer flex-col gap-1 rounded-md border bg-background px-3 py-2 text-start hover:border-border-strong"
-                        onClick={() => {
-                          onTagKeyChange(tag.key)
-                        }}
-                      >
-                        <span className="font-medium text-foreground">{tag.key}</span>
-                        <span className="flex flex-col gap-1">
-                          {tag.values.slice(0, 3).map((value) => {
-                            const share = shareOf(value.count, tag.total)
-                            return (
-                              <span
-                                key={value.value}
-                                className="console-issue-detail-tag-card-row grid items-center gap-x-1.5 gap-y-1"
-                              >
-                                <span className="truncate text-foreground">{value.value}</span>
-                                <span className="text-xs text-muted-foreground">
-                                  {t("detail.tags.percent", { value: Math.round(share) })}
-                                </span>
-                                <span className="console-issue-detail-tags-progress col-span-full block">
-                                  <Progress value={share} />
-                                </span>
-                              </span>
-                            )
-                          })}
-                        </span>
-                      </button>
-                    ))}
-                  </div>
-                ) : (
-                  <Table data-density="compact">
-                    <TableHeader>
-                      <TableRow>
-                        <TableHead scope="col">{t("detail.tags.value")}</TableHead>
-                        <TableHead scope="col">{t("detail.tags.lastSeen")}</TableHead>
-                        <TableHead scope="col" className="text-right">
-                          {t("detail.tags.count")}
-                        </TableHead>
-                        <TableHead scope="col">{t("detail.tags.share")}</TableHead>
-                      </TableRow>
-                    </TableHeader>
-                    <TableBody>
-                      {(data.tags[0]?.values ?? []).map((value) => {
-                        const share = shareOf(value.count, data.tags[0]?.total ?? 0)
+            {query.isPending ? (
+              <div className="flex flex-col gap-3 p-8">
+                <Skeleton className="h-4 w-1/3" />
+                <Skeleton className="h-4 w-2/3" />
+              </div>
+            ) : query.isLoadingError ? (
+              <QueryError
+                onRetry={() => {
+                  void query.refetch()
+                }}
+              />
+            ) : query.data.tags.length === 0 ? (
+              <Empty>
+                <EmptyHeader>
+                  <EmptyTitle>{t("detail.tags.empty")}</EmptyTitle>
+                  <EmptyDescription>{t("detail.tags.emptyDescription")}</EmptyDescription>
+                </EmptyHeader>
+              </Empty>
+            ) : tagKey === undefined ? (
+              <div className="grid grid-cols-2 gap-2">
+                {query.data.tags.map((tag) => (
+                  <button
+                    key={tag.key}
+                    type="button"
+                    className="flex cursor-pointer flex-col gap-1 rounded-md border bg-background px-3 py-2 text-start hover:border-border-strong"
+                    onClick={() => {
+                      onTagKeyChange(tag.key)
+                    }}
+                  >
+                    <span className="font-medium text-foreground">{tag.key}</span>
+                    <span className="flex flex-col gap-1">
+                      {tag.values.slice(0, 3).map((value) => {
+                        const share = shareOf(value.count, tag.total)
                         return (
-                          <TableRow key={value.value}>
-                            <TableCell className="max-w-xs truncate" title={value.value}>
-                              {value.value}
-                            </TableCell>
-                            <TableCell>{formatTime(value.last_seen, i18n.language)}</TableCell>
-                            <TableCell className="text-right tabular-nums">{value.count}</TableCell>
-                            <TableCell>
-                              <div className="flex items-center gap-1.5">
-                                <span className="tabular-nums">
-                                  {t("detail.tags.percent", { value: Math.round(share) })}
-                                </span>
-                                <span className="console-issue-detail-tags-progress block w-15 shrink-0">
-                                  <Progress value={share} />
-                                </span>
-                              </div>
-                            </TableCell>
-                          </TableRow>
+                          <span
+                            key={value.value}
+                            className="console-issue-detail-tag-card-row grid items-center gap-x-1.5 gap-y-1"
+                          >
+                            <span className="truncate text-foreground">{value.value}</span>
+                            <span className="text-xs text-muted-foreground">
+                              {t("detail.tags.percent", { value: Math.round(share) })}
+                            </span>
+                            <span className="console-issue-detail-tags-progress col-span-full block">
+                              <Progress value={share} />
+                            </span>
+                          </span>
                         )
                       })}
-                    </TableBody>
-                  </Table>
-                )
-              }
-            </QueryBoundary>
+                    </span>
+                  </button>
+                ))}
+              </div>
+            ) : (
+              <Table data-density="compact">
+                <TableHeader>
+                  <TableRow>
+                    <TableHead scope="col">{t("detail.tags.value")}</TableHead>
+                    <TableHead scope="col">{t("detail.tags.lastSeen")}</TableHead>
+                    <TableHead scope="col" className="text-right">
+                      {t("detail.tags.count")}
+                    </TableHead>
+                    <TableHead scope="col">{t("detail.tags.share")}</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {(query.data.tags[0]?.values ?? []).map((value) => {
+                    const share = shareOf(value.count, query.data.tags[0]?.total ?? 0)
+                    return (
+                      <TableRow key={value.value}>
+                        <TableCell className="max-w-xs truncate" title={value.value}>
+                          {value.value}
+                        </TableCell>
+                        <TableCell>{formatTime(value.last_seen, i18n.language)}</TableCell>
+                        <TableCell className="text-right tabular-nums">{value.count}</TableCell>
+                        <TableCell>
+                          <div className="flex items-center gap-1.5">
+                            <span className="tabular-nums">
+                              {t("detail.tags.percent", { value: Math.round(share) })}
+                            </span>
+                            <span className="console-issue-detail-tags-progress block w-15 shrink-0">
+                              <Progress value={share} />
+                            </span>
+                          </div>
+                        </TableCell>
+                      </TableRow>
+                    )
+                  })}
+                </TableBody>
+              </Table>
+            )}
           </div>
           <p className="m-0 shrink-0 border-t px-4 py-2 text-xs text-muted-foreground">
             {t("detail.tags.results", {
