@@ -3,7 +3,7 @@ import type { i18n as I18nInstance } from "i18next"
 
 import { isNotFoundError } from "#/shared/api/client.ts"
 
-function pageTitle(i18n: I18nInstance, page: string): string {
+export function pageTitle(i18n: I18nInstance, page: string): string {
   return i18n.t("app:pageTitle", { app: i18n.t("app:title"), page })
 }
 
