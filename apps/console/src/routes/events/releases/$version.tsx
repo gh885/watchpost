@@ -4,6 +4,7 @@ import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { useProjects } from "#/domains/projects/queries.ts"
+import { parseProjectSearch } from "#/domains/projects/search.ts"
 import {
   useRelease,
   useReleaseCommits,
@@ -18,8 +19,7 @@ import { pageTitle } from "#/shared/lib/route.ts"
 import { Badge, Button, Tabs, TabsList, TabsTrigger } from "@/index.ts"
 
 export const Route = createFileRoute("/events/releases/$version")({
-  validateSearch: (search: Record<string, unknown>) =>
-    typeof search.projectId === "string" ? { projectId: search.projectId } : {},
+  validateSearch: parseProjectSearch,
   head: ({ match }) => ({ meta: [{ title: pageTitle(match.context.i18n, "releases:title") }] }),
   component: ReleaseDetailRoute,
 })

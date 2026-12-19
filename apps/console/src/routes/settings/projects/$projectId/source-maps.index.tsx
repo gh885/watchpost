@@ -6,11 +6,11 @@ import { useTranslation } from "react-i18next"
 
 import {
   artifactQueries,
-  formatBytes,
   useArtifactBundles,
   useDeleteArtifactBundle,
-} from "#/domains/projects/source-maps.ts"
-import { BundleMetaList, DebugIdList } from "#/domains/projects/SourceMapMeta.tsx"
+} from "#/domains/projects/queries.ts"
+import { parseSourceMapsSearch } from "#/domains/projects/search.ts"
+import { BundleMetaList, DebugIdList, formatBytes } from "#/domains/projects/SourceMapMeta.tsx"
 import { SettingsPage } from "#/domains/settings/SettingsCard.tsx"
 import { PageHeader } from "#/layout/PageHeader.tsx"
 import { pageTitle } from "#/shared/lib/route.ts"
@@ -22,8 +22,7 @@ import { SearchInput } from "#/shared/ui/SearchInput.tsx"
 import { Badge, Button } from "@/index.ts"
 
 export const Route = createFileRoute("/settings/projects/$projectId/source-maps/")({
-  validateSearch: (search: Record<string, unknown>) =>
-    typeof search.query === "string" && search.query !== "" ? { query: search.query } : {},
+  validateSearch: parseSourceMapsSearch,
   loaderDeps: ({ search }) => ({ query: search.query }),
   loader: ({ context, params, deps }) =>
     context.queryClient.infiniteQuery(artifactQueries.list(params.projectId, deps.query)),

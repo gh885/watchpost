@@ -4,15 +4,15 @@ import { Option } from "effect"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
+import { ProjectKeyConfigDialog } from "#/domains/projects/ProjectKeyConfigDialog.tsx"
 import {
   projectKeyQueries,
   useCreateProjectKey,
   useDeleteProjectKey,
   useProjectKeys,
+  useProjects,
   useUpdateProjectKey,
-} from "#/domains/projects/admin.ts"
-import { ProjectKeyConfigDialog } from "#/domains/projects/ProjectKeyConfigDialog.tsx"
-import { useProjects } from "#/domains/projects/queries.ts"
+} from "#/domains/projects/queries.ts"
 import { SettingsPage, SettingsToolbar } from "#/domains/settings/SettingsCard.tsx"
 import { PageHeader } from "#/layout/PageHeader.tsx"
 import { copyWithToast } from "#/shared/lib/clipboard.ts"

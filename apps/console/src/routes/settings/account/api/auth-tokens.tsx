@@ -9,7 +9,7 @@ import {
   useCreateToken,
   useRevokeToken,
   useTokens,
-} from "#/domains/account/tokens.ts"
+} from "#/domains/account/queries.ts"
 import { useProjects } from "#/domains/projects/queries.ts"
 import { SettingsPage, SettingsToolbar } from "#/domains/settings/SettingsCard.tsx"
 import { PageHeader } from "#/layout/PageHeader.tsx"

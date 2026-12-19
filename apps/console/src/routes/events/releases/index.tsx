@@ -9,6 +9,7 @@ import { ensureProject } from "#/app/context.ts"
 import { useProjects } from "#/domains/projects/queries.ts"
 import { releaseQueries, useReleases } from "#/domains/releases/queries.ts"
 import { DisabledFilter } from "#/domains/releases/ReleaseTableCard.tsx"
+import { parseReleasesSearch } from "#/domains/releases/search.ts"
 import { PageHeader } from "#/layout/PageHeader.tsx"
 import { numberFormat } from "#/shared/lib/intl.ts"
 import { pageTitle } from "#/shared/lib/route.ts"
@@ -33,10 +34,7 @@ import {
 } from "@/index.ts"
 
 export const Route = createFileRoute("/events/releases/")({
-  validateSearch: (search: Record<string, unknown>) => ({
-    ...(typeof search.query === "string" && search.query !== "" ? { query: search.query } : {}),
-    ...(typeof search.projectId === "string" ? { projectId: search.projectId } : {}),
-  }),
+  validateSearch: parseReleasesSearch,
   loaderDeps: ({ search }) => ({ projectId: search.projectId, query: search.query }),
   loader: async ({ context, deps }) => {
     const project = await ensureProject(context.queryClient, deps.projectId)

@@ -2,8 +2,8 @@ import { createFileRoute, useRouter, type ErrorComponentProps } from "@tanstack/
 import type { ArtifactBundleFile } from "@watchpost/contract"
 import { useTranslation } from "react-i18next"
 
-import { artifactQueries, formatBytes, useArtifactBundle } from "#/domains/projects/source-maps.ts"
-import { BundleMetaList, DebugIdList } from "#/domains/projects/SourceMapMeta.tsx"
+import { artifactQueries, useArtifactBundle } from "#/domains/projects/queries.ts"
+import { BundleMetaList, DebugIdList, formatBytes } from "#/domains/projects/SourceMapMeta.tsx"
 import { SettingsPage } from "#/domains/settings/SettingsCard.tsx"
 import { PageHeader } from "#/layout/PageHeader.tsx"
 import { pageTitle } from "#/shared/lib/route.ts"

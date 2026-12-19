@@ -14,6 +14,12 @@ export function parseProjectSearch(search: Record<string, unknown>): {
   return projectId === undefined ? {} : { projectId }
 }
 
+export function parseSourceMapsSearch(search: Record<string, unknown>): {
+  readonly query?: string
+} {
+  return typeof search.query === "string" && search.query !== "" ? { query: search.query } : {}
+}
+
 export function useSyncDefaultProject(projectId?: string, project?: ProjectListItem) {
   const navigate = useNavigate({ from: "/" })
   useEffect(() => {
