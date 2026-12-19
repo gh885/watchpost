@@ -2,21 +2,12 @@ import { createHash, randomBytes } from "node:crypto"
 import { existsSync, readdirSync, readFileSync } from "node:fs"
 import { join, resolve } from "node:path"
 
+import { NodeFileSystem } from "@effect/platform-node"
 import { layer as vitestLayer, type Vitest } from "@effect/vitest"
-import { loadEnvFile, secretValue } from "@watchpost/config/tooling"
 import { Database, Db, live, migrate, type Queryable } from "@watchpost/postgres"
+import { configProvider } from "@watchpost/runtime/provider"
 import { sql, type SQL } from "drizzle-orm"
-import {
-  Config,
-  ConfigProvider,
-  Context,
-  Effect,
-  Exit,
-  Layer,
-  Option,
-  Redacted,
-  Schema,
-} from "effect"
+import { Config, Context, Effect, Exit, Layer, Option, Redacted, Schema } from "effect"
 import type { SqlClient } from "effect/sql"
 
 const TEMPLATE_DATABASE = "watchpost_test_template"
@@ -32,6 +23,7 @@ const MIGRATIONS_FOLDER = join(WORKSPACE_ROOT, "drizzle")
 
 const envConfig = Config.all({
   testDatabaseUrl: Config.option(Config.String("TEST_DATABASE_URL")),
+  databaseUrl: Config.option(Config.Redacted("DATABASE_URL")),
   ci: Config.Boolean("CI").pipe(Config.withDefault(false)),
   rebuildTemplate: Config.Boolean("WATCHPOST_TEST_REBUILD_TEMPLATE").pipe(
     Config.withDefault(false),
@@ -59,18 +51,23 @@ const computeMigrationsDigest = (): string => {
 }
 
 const readTestTarget = Effect.fnUntraced(function* () {
-  loadEnvFile(join(WORKSPACE_ROOT, ".env"))
-  const cfg = yield* envConfig.pipe(
-    Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnv()),
-    Effect.orDie,
-  )
+  const provider = yield* configProvider()
+  const cfg = yield* envConfig.parse(provider)
   const explicit = Option.filter(cfg.testDatabaseUrl, (v) => v.trim() !== "")
-  const parsed = new URL(Option.isSome(explicit) ? explicit.value : secretValue("DATABASE_URL"))
+  const configured = Option.filter(cfg.databaseUrl, (v) => Redacted.value(v).trim() !== "")
+  if (Option.isNone(explicit) && Option.isNone(configured)) {
+    throw new Error(
+      "DATABASE_URL 未设置：请在根目录 .env 中配置，或通过 DATABASE_URL_FILE 指向密钥文件",
+    )
+  }
+  const parsed = new URL(
+    Option.isSome(explicit) ? explicit.value : Redacted.value(Option.getOrThrow(configured)),
+  )
   if (!cfg.ci && Option.isNone(explicit) && !ALLOWED_HOSTS.has(parsed.hostname)) {
     throw new Error(`测试数据库仅允许本机实例，收到主机：${parsed.hostname}`)
   }
   return { base: parsed, rebuildTemplate: cfg.rebuildTemplate }
-})
+}, Effect.orDie)
 
 const databaseUrlFor = (base: URL, name: string): Redacted.Redacted => {
   const next = new URL(base.toString())
@@ -240,7 +237,7 @@ export const testPostgresLayer: Layer.Layer<TestPostgresServices> = Layer.unwrap
     )
     return Layer.provideMerge(serviceLayer, live({ url }))
   }),
-)
+).pipe(Layer.provide(NodeFileSystem.layer))
 
 export const cleanDatabaseLayer: Layer.Layer<never, never, TestDatabase> = Layer.effectDiscard(
   Effect.flatMap(TestDatabase, (db) => db.truncate),

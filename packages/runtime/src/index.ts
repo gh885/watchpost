@@ -10,5 +10,4 @@ export {
   ingestUrl,
   logLevel,
   port,
-} from "./env.ts"
-export { secret } from "./secret.ts"
+} from "./deployment.ts"

@@ -1,6 +1,6 @@
-import { authBaseUrl, authSecret, authTrustedOrigins } from "@watchpost/config"
 import { provisionIdentity } from "@watchpost/identity/db"
 import { SlugSchema } from "@watchpost/projects"
+import { authBaseUrl, authSecret, authTrustedOrigins } from "@watchpost/runtime"
 import { Effect, Schema } from "effect"
 import { Argument, Command, Flag } from "effect/cli"
 import { SecureRandom } from "effect/crypto"

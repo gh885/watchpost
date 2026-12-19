@@ -8,14 +8,13 @@
     "./layer": "./src/layer.ts"
   },
   "scripts": {
-    "dev": "node --watch --env-file-if-exists=../../.env src/main.ts",
-    "start": "node --env-file-if-exists=../../.env src/main.ts"
+    "dev": "node --watch src/main.ts",
+    "start": "node src/main.ts"
   },
   "dependencies": {
     "@effect/platform-node": "catalog:",
     "@watchpost/alerts": "workspace:*",
     "@watchpost/artifacts": "workspace:*",
-    "@watchpost/config": "workspace:*",
     "@watchpost/events": "workspace:*",
     "@watchpost/eventstore": "workspace:*",
     "@watchpost/failure": "workspace:*",
@@ -23,6 +22,7 @@
     "@watchpost/issues": "workspace:*",
     "@watchpost/postgres": "workspace:*",
     "@watchpost/releases": "workspace:*",
+    "@watchpost/runtime": "workspace:*",
     "@watchpost/symbolication": "workspace:*",
     "@watchpost/traces": "workspace:*",
     "effect": "catalog:",

@@ -4,13 +4,12 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "demo": "node --env-file-if-exists=../../.env src/main.ts"
+    "demo": "node src/main.ts"
   },
   "dependencies": {
     "@effect/platform-node": "catalog:",
     "@faker-js/faker": "catalog:",
     "@watchpost/artifacts": "workspace:*",
-    "@watchpost/config": "workspace:*",
     "@watchpost/contract": "workspace:*",
     "@watchpost/events": "workspace:*",
     "@watchpost/eventstore": "workspace:*",
@@ -18,6 +17,7 @@
     "@watchpost/issues": "workspace:*",
     "@watchpost/postgres": "workspace:*",
     "@watchpost/releases": "workspace:*",
+    "@watchpost/runtime": "workspace:*",
     "@watchpost/traces": "workspace:*",
     "better-auth-effect": "catalog:",
     "effect": "catalog:",

@@ -1,6 +1,6 @@
 import { Link, useNavigate } from "@tanstack/react-router"
 import { Option } from "effect"
-import { lazy, Suspense, useRef, type ReactNode } from "react"
+import { useMemo, useRef, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
 import type { OrganizationMember } from "#/domains/organizations/queries.ts"
@@ -20,13 +20,13 @@ import { IssueBatchActions } from "./IssueBatchActions.tsx"
 import { IssueCount } from "./IssueCount.tsx"
 import { IssuePreview } from "./IssuePreview.tsx"
 import { IssueTime } from "./IssueTime.tsx"
+import { IssueTrend } from "./IssueTrend.tsx"
 import { PriorityMenu } from "./PriorityMenu.tsx"
 import { ProjectIcon } from "./ProjectIcon.tsx"
 import type { IssueStatusUpdate } from "./queries.ts"
 import { useIssueReadState } from "./read-state.ts"
 
 const helper = createDataTableColumnHelper<Issue>()
-const IssueTrend = lazy(() => import("./IssueTrend.tsx").then((m) => ({ default: m.IssueTrend })))
 const CLICK_IGNORE =
   "a,button,input,[role=checkbox],[data-slot=issue-trend-plot],[data-slot=issue-time],[data-slot=issue-count],[role=menu]"
 
@@ -114,10 +114,17 @@ export function IssuesTable({
   const navigate = useNavigate()
   const anchor = useRef<string | undefined>(undefined)
   const { read, markRead } = useIssueReadState(`watchpost.issues.read:${userId}:${projectId}`)
-  const selectedSet = new Set(selected)
+  const selectedSet = useMemo(() => new Set(selected), [selected])
   const allSelected = rows.length > 0 && rows.every((row) => selectedSet.has(row.id))
   const someSelected = rows.some((row) => selectedSet.has(row.id))
-  const rowSelection: RowSelectionState = Object.fromEntries(selected.map((id) => [id, true]))
+  const rowSelection = useMemo<RowSelectionState>(
+    () => Object.fromEntries(selected.map((id) => [id, true])),
+    [selected],
+  )
+  const memberById = useMemo(
+    () => new Map(members.map((member) => [member.id, member] as const)),
+    [members],
+  )
 
   const toggle = (id: string, checked: boolean, shift: boolean) => {
     const index = rows.findIndex((row) => row.id === id)
@@ -253,23 +260,21 @@ export function IssuesTable({
         </div>
       ),
       cell: ({ row: { original: issue } }) => (
-        <Suspense fallback={<div data-slot="issue-trend" className="h-9" />}>
-          <IssueTrend
-            trend={Option.getOrElse(issue.trend, () => [])}
-            events={Option.getOrElse(issue.period_count, () => issue.count)}
-            start={Option.getOrUndefined(issue.trend_start)}
-            interval={Option.getOrUndefined(issue.trend_interval)}
-            status={
-              issue.status === "resolved"
-                ? t("feed.resolved")
-                : issue.status === "ignored"
-                  ? t("feed.archived")
-                  : issue.first_seen >= periodStart
-                    ? t("feed.new")
-                    : t("feed.ongoing")
-            }
-          />
-        </Suspense>
+        <IssueTrend
+          trend={Option.getOrElse(issue.trend, () => [])}
+          events={Option.getOrElse(issue.period_count, () => issue.count)}
+          start={Option.getOrUndefined(issue.trend_start)}
+          interval={Option.getOrUndefined(issue.trend_interval)}
+          status={
+            issue.status === "resolved"
+              ? t("feed.resolved")
+              : issue.status === "ignored"
+                ? t("feed.archived")
+                : issue.first_seen >= periodStart
+                  ? t("feed.new")
+                  : t("feed.ongoing")
+          }
+        />
       ),
     }),
     rightCol("count", t("columns.eventCount"), 90, "console-number-column", (issue) => (
@@ -299,17 +304,21 @@ export function IssuesTable({
         }}
       />
     )),
-    rightCol("assignee_id", t("feed.assignee"), 100, "console-assignee-column", (issue) => (
-      <AssigneeMenu
-        assigneeId={issue.assignee_id}
-        members={members}
-        currentUserId={currentUserId}
-        disabled={fieldsBusy}
-        onAssign={(assigneeId) => {
-          onAssigneeChange(issue.id, assigneeId)
-        }}
-      />
-    )),
+    rightCol("assignee_id", t("feed.assignee"), 100, "console-assignee-column", (issue) => {
+      const id = Option.getOrUndefined(issue.assignee_id)
+      return (
+        <AssigneeMenu
+          assigneeId={issue.assignee_id}
+          assignee={id === undefined ? undefined : memberById.get(id)}
+          members={members}
+          currentUserId={currentUserId}
+          disabled={fieldsBusy}
+          onAssign={(assigneeId) => {
+            onAssigneeChange(issue.id, assigneeId)
+          }}
+        />
+      )
+    }),
   ])
 
   return (

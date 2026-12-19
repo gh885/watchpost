@@ -1,9 +1,10 @@
+import { memo } from "react"
 import { useTranslation } from "react-i18next"
 
-import { numberFormat } from "#/shared/lib/intl.ts"
+import { formatCompactCount } from "#/shared/lib/intl.ts"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/index.ts"
 
-export function IssueCount({
+export const IssueCount = memo(function IssueCount({
   value,
   lifetime,
   users = false,
@@ -15,11 +16,8 @@ export function IssueCount({
   readonly period: string
 }) {
   const { t, i18n } = useTranslation("issues")
-  const format = (count: number) =>
-    numberFormat(i18n.language, {
-      notation: count >= 1000 ? "compact" : "standard",
-      maximumFractionDigits: 1,
-    }).format(count)
+  const formattedValue = formatCompactCount(i18n.language, value)
+
   return (
     <Tooltip>
       <TooltipTrigger
@@ -28,11 +26,11 @@ export function IssueCount({
             type="button"
             data-slot="issue-count"
             className="relative z-1 cursor-default tabular-nums"
-            aria-label={format(value)}
+            aria-label={formattedValue}
           />
         }
       >
-        {format(value)}
+        {formattedValue}
       </TooltipTrigger>
       <TooltipContent>
         <div
@@ -43,11 +41,11 @@ export function IssueCount({
             {users ? t("feed.affectedUsers") : t("columns.eventCount")}
           </strong>
           <span>{t("feed.totalInPeriod", { period })}</span>
-          <span className="text-right">{format(value)}</span>
+          <span className="text-right">{formattedValue}</span>
           <span>{t("feed.sinceIssueBegan")}</span>
-          <span className="text-right">{format(lifetime)}</span>
+          <span className="text-right">{formatCompactCount(i18n.language, lifetime)}</span>
         </div>
       </TooltipContent>
     </Tooltip>
   )
-}
+})

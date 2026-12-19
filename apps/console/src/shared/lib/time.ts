@@ -1,29 +1,18 @@
-import { fromUnixTime, intlFormat } from "date-fns"
-
-import { dateFormat, numberFormat } from "./intl.ts"
+import {
+  mediumDateTimeFormat,
+  shortDateTimeFormat,
+  unitNumberFormat,
+  utcFullDateTimeFormat,
+} from "./intl.ts"
 
 const RANGE_UNIT_HOURS: Record<string, number> = { h: 1, d: 24, w: 168 }
 
 export function formatTime(seconds: number, locale: string): string {
-  return intlFormat(fromUnixTime(seconds), { dateStyle: "medium", timeStyle: "short" }, { locale })
+  return mediumDateTimeFormat(locale).format(new Date(seconds * 1000))
 }
 
 export function formatUtcTime(seconds: number, locale: string): string {
-  const value = intlFormat(
-    fromUnixTime(seconds),
-    {
-      year: "numeric",
-      month: "short",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-      second: "2-digit",
-      hour12: false,
-      timeZone: "UTC",
-    },
-    { locale },
-  )
-  return `${value} UTC`
+  return `${utcFullDateTimeFormat(locale).format(new Date(seconds * 1000))} UTC`
 }
 
 export function formatRelativeTime(
@@ -44,23 +33,11 @@ export function formatRelativeTime(
             : elapsed < 31536000
               ? [Math.floor(elapsed / 2592000), "month" as const]
               : [Math.floor(elapsed / 31536000), "year" as const]
-  return numberFormat(locale, {
-    style: "unit",
-    unit,
-    unitDisplay,
-    maximumFractionDigits: 0,
-  }).format(value)
+  return unitNumberFormat(locale, unit, unitDisplay).format(value)
 }
 
 export function formatShortDate(seconds: number, locale: string): string {
-  return dateFormat(locale, {
-    year: "numeric",
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    hour12: false,
-  }).format(new Date(seconds * 1000))
+  return shortDateTimeFormat(locale).format(new Date(seconds * 1000))
 }
 
 export function resolveRangeWindow(

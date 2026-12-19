@@ -1,17 +1,18 @@
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
-import { databaseUrl } from "@watchpost/config"
 import { live as postgres } from "@watchpost/postgres"
-import { ConfigProvider, Console, Effect, Layer, Schema } from "effect"
+import { databaseUrl } from "@watchpost/runtime"
+import { configProviderLayer } from "@watchpost/runtime/provider"
+import { Console, Effect, Layer, Schema } from "effect"
 import { Command } from "effect/cli"
 
 export const EmailSchema = Schema.String.check(Schema.isPattern(/^[^@\s]+@[^@\s]+$/u))
 
 const baseLayer = Layer.mergeAll(
   NodeServices.layer,
-  ConfigProvider.layer(ConfigProvider.fromEnv()),
+  configProviderLayer,
   Layer.unwrap(Effect.map(databaseUrl, (url) => postgres({ url }))).pipe(
     Layer.orDie,
-    Layer.provide(NodeServices.layer),
+    Layer.provide([NodeServices.layer, configProviderLayer]),
   ),
 )
 

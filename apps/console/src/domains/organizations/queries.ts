@@ -24,6 +24,7 @@ function useOrgScopedQuery<T>(
   const orgId = Option.getOrUndefined(organizationId)
   return useQuery({
     queryKey: [scope, userId, orgId],
+    staleTime: 5 * 60_000,
     enabled: orgId !== undefined && userId !== undefined,
     queryFn: ({ signal }) => queryFn(orgId ?? "", signal),
   })
@@ -33,6 +34,7 @@ export function useOrganizations() {
   const userId = authClient.useSession().data?.user.id
   return useQuery({
     queryKey: ["organizations", userId],
+    staleTime: 5 * 60_000,
     enabled: userId !== undefined,
     queryFn: ({ signal }) => runAuthOrg(authClient.organization.list({ fetchOptions: { signal } })),
   })
