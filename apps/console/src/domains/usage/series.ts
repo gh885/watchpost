@@ -27,9 +27,7 @@ export type UsageGroup = {
 export type UsageOutcomeSeries = Readonly<Record<UsageOutcomeKey, readonly number[]>>
 export type UsageTotals = Readonly<Record<UsageOutcomeKey | "total", number>>
 
-export const fromOutcomeKeys = <T>(
-  build: (key: UsageOutcomeKey) => T,
-): Record<UsageOutcomeKey, T> => ({
+const fromOutcomeKeys = <T>(build: (key: UsageOutcomeKey) => T): Record<UsageOutcomeKey, T> => ({
   accepted: build("accepted"),
   filtered: build("filtered"),
   rateLimited: build("rateLimited"),

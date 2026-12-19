@@ -222,12 +222,6 @@ export default defineConfig({
         },
       },
       {
-        files: ["apps/console/src/domains/usage/UsageChart.tsx"],
-        rules: {
-          "react-doctor/prefer-dynamic-import": "off",
-        },
-      },
-      {
         files: [
           "apps/api/**",
           "apps/demo/**",
