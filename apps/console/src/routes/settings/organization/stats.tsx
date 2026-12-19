@@ -1,6 +1,7 @@
 import { IconChevron } from "@sentry/icons/chevron"
 import { createFileRoute } from "@tanstack/react-router"
 import { Option } from "effect"
+import { lazy, Suspense } from "react"
 import { useTranslation } from "react-i18next"
 
 import { ProjectIcon } from "#/domains/issues/ProjectIcon.tsx"
@@ -14,7 +15,7 @@ import {
   outcomeLabels,
   SUMMARY_KEYS,
 } from "#/domains/usage/series.ts"
-import { UsageChart, type UsageTransform } from "#/domains/usage/UsageChart.tsx"
+import type { UsageTransform } from "#/domains/usage/UsageChart.tsx"
 import { PageHeader } from "#/layout/PageHeader.tsx"
 import { numberFormat } from "#/shared/lib/intl.ts"
 import { pageTitle } from "#/shared/lib/route.ts"
@@ -34,6 +35,10 @@ import {
   TableHeader,
   TableRow,
 } from "@/index.ts"
+
+const UsageChart = lazy(() =>
+  import("#/domains/usage/UsageChart.tsx").then((m) => ({ default: m.UsageChart })),
+)
 
 type StatsSearch = {
   readonly range?: UsageRange
@@ -177,13 +182,15 @@ function OrganizationStatsRoute() {
             {loading || failed ? (
               <QueryState pending={loading} error={error} onRetry={() => void chart.refetch()} />
             ) : (
-              <UsageChart
-                groups={chart.data?.groups ?? []}
-                intervals={chart.data?.intervals ?? []}
-                intervalSeconds={chart.data?.intervalSeconds ?? 3600}
-                transform={transform}
-                showClientDiscard={clientDiscard}
-              />
+              <Suspense fallback={<div className="h-64" />}>
+                <UsageChart
+                  groups={chart.data?.groups ?? []}
+                  intervals={chart.data?.intervals ?? []}
+                  intervalSeconds={chart.data?.intervalSeconds ?? 3600}
+                  transform={transform}
+                  showClientDiscard={clientDiscard}
+                />
+              </Suspense>
             )}
           </div>
         </SettingsCard>

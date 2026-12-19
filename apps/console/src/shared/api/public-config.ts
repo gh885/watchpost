@@ -13,6 +13,7 @@ type PublicConfig = {
 
 const publicConfigQueryOptions = queryOptions({
   queryKey: ["public-config"],
+  staleTime: 10 * 60_000,
   queryFn: async ({ signal }): Promise<PublicConfig> => {
     try {
       const config = await callApi((api) => api.config.getConfig(), signal)

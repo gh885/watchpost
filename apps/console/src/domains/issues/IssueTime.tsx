@@ -1,10 +1,11 @@
+import { memo } from "react"
 import { useTranslation } from "react-i18next"
 
-import { dateFormat } from "#/shared/lib/intl.ts"
+import { utcDateFormat, utcHourMinuteFormat, utcTimeZoneLabel } from "#/shared/lib/intl.ts"
 import { formatRelativeTime } from "#/shared/lib/time.ts"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/index.ts"
 
-export function IssueTime({
+export const IssueTime = memo(function IssueTime({
   seconds,
   first = false,
 }: {
@@ -16,9 +17,7 @@ export function IssueTime({
   const label = first ? t("detail.firstSeen") : t("columns.lastSeen")
   const distance = formatRelativeTime(seconds, i18n.language, "narrow")
   const relative = first ? distance : t("feed.timeAgo", { time: distance })
-  const timeZone = dateFormat(i18n.language, { timeZone: "UTC", timeZoneName: "short" })
-    .formatToParts(date)
-    .find((part) => part.type === "timeZoneName")?.value
+
   return (
     <Tooltip>
       <TooltipTrigger
@@ -39,26 +38,12 @@ export function IssueTime({
             {label} <strong className="font-medium">{relative}</strong>
           </div>
           <div className="flex justify-center gap-2">
-            <span>{timeZone}</span>
-            <span>
-              {dateFormat(i18n.language, {
-                year: "numeric",
-                month: "short",
-                day: "numeric",
-                timeZone: "UTC",
-              }).format(date)}
-            </span>
-            <span>
-              {dateFormat(i18n.language, {
-                hour: "2-digit",
-                minute: "2-digit",
-                hourCycle: "h23",
-                timeZone: "UTC",
-              }).format(date)}
-            </span>
+            <span>{utcTimeZoneLabel(i18n.language)}</span>
+            <span>{utcDateFormat(i18n.language).format(date)}</span>
+            <span>{utcHourMinuteFormat(i18n.language).format(date)}</span>
           </div>
         </div>
       </TooltipContent>
     </Tooltip>
   )
-}
+})

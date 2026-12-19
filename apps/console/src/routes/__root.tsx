@@ -9,14 +9,16 @@ import {
   useMatches,
 } from "@tanstack/react-router"
 import type { i18n as I18nInstance } from "i18next"
+import { lazy, Suspense } from "react"
 import { I18nextProvider, useTranslation } from "react-i18next"
 
-import { AuthLayout } from "#/auth/layout.tsx"
 import { parseProjectSearch } from "#/domains/projects/search.ts"
 import { ConsoleLayout } from "#/layout/ConsoleLayout.tsx"
 import { buttonVariants, ThemeProvider, ThemeScript, Toaster, TooltipProvider } from "@/index.ts"
 
 import appCss from "#/styles.css?url"
+
+const AuthLayout = lazy(() => import("#/auth/layout.tsx").then((m) => ({ default: m.AuthLayout })))
 
 export const Route = createRootRouteWithContext<{
   queryClient: QueryClient
@@ -49,9 +51,11 @@ function RootLayout() {
   })
 
   return isAuthLayout ? (
-    <AuthLayout>
-      <Outlet />
-    </AuthLayout>
+    <Suspense fallback={<div className="min-h-dvh bg-background" />}>
+      <AuthLayout>
+        <Outlet />
+      </AuthLayout>
+    </Suspense>
   ) : (
     <ConsoleLayout>
       <Outlet />

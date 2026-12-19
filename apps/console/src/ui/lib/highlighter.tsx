@@ -1,11 +1,5 @@
 import * as React from "react"
-import {
-  createHighlighterCore,
-  type GrammarState,
-  type HighlighterCore,
-  type LanguageInput,
-} from "shiki/core"
-import { createJavaScriptRegexEngine } from "shiki/engine/javascript"
+import type { GrammarState, HighlighterCore, LanguageInput } from "shiki/core"
 
 const languages: Readonly<Record<string, LanguageInput>> = {
   bash: () => import("shiki/langs/shellscript.mjs"),
@@ -35,14 +29,23 @@ const aliases: Readonly<Record<string, string>> = {
   zsh: "bash",
 }
 
+const MAX_CACHE_ENTRIES = 64
+const highlightCache = new Map<
+  string,
+  { readonly lines: readonly React.ReactNode[]; readonly state: GrammarState | undefined }
+>()
+
 let highlighter: Promise<HighlighterCore> | undefined
 
 function getHighlighter() {
-  highlighter ??= createHighlighterCore({
-    themes: [import("shiki/themes/github-light.mjs"), import("shiki/themes/github-dark.mjs")],
-    langs: [],
-    engine: createJavaScriptRegexEngine({ forgiving: true }),
-  })
+  highlighter ??= Promise.all([import("shiki/core"), import("shiki/engine/javascript")]).then(
+    ([{ createHighlighterCore }, { createJavaScriptRegexEngine }]) =>
+      createHighlighterCore({
+        themes: [import("shiki/themes/github-light.mjs"), import("shiki/themes/github-dark.mjs")],
+        langs: [],
+        engine: createJavaScriptRegexEngine({ forgiving: true }),
+      }),
+  )
 
   return highlighter
 }
@@ -84,6 +87,12 @@ export async function loadHighlighter(language: string) {
 
   return {
     highlight(code: string, state?: GrammarState) {
+      const cacheKey = state === undefined ? `${lang}\0${code}` : undefined
+      if (cacheKey !== undefined) {
+        const cached = highlightCache.get(cacheKey)
+        if (cached !== undefined) return cached
+      }
+
       const tokenize = (text: string) =>
         shiki.codeToTokens(text, {
           lang,
@@ -95,7 +104,7 @@ export async function loadHighlighter(language: string) {
       const tokens =
         lang === "ansi" ? code.split("\n").flatMap((line) => tokenize(line)) : tokenize(code)
 
-      return {
+      const result = {
         lines: tokens.map((line) =>
           line.map((token, index) => (
             <span
@@ -109,6 +118,16 @@ export async function loadHighlighter(language: string) {
         ),
         state: shiki.getLastGrammarState(tokens),
       }
+
+      if (cacheKey !== undefined) {
+        if (highlightCache.size >= MAX_CACHE_ENTRIES) {
+          const oldest = highlightCache.keys().next().value
+          if (oldest !== undefined) highlightCache.delete(oldest)
+        }
+        highlightCache.set(cacheKey, result)
+      }
+
+      return result
     },
   }
 }

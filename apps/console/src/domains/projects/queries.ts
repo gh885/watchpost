@@ -18,6 +18,7 @@ export function useProjects(projectId?: string, options?: { readonly autoSelect?
   const orgId = organizations.organizationId
   const query = useQuery({
     queryKey: projectsQueryKey(userId, orgId),
+    staleTime: 2 * 60_000,
     enabled: orgId !== undefined && userId !== undefined,
     queryFn: ({ signal }) =>
       callApi(

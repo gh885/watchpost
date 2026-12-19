@@ -1,5 +1,5 @@
 import { Option } from "effect"
-import { useState } from "react"
+import { memo, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import type { OrganizationMember } from "#/domains/organizations/queries.ts"
@@ -21,8 +21,9 @@ import {
   TooltipTrigger,
 } from "@/index.ts"
 
-export function AssigneeMenu({
+export const AssigneeMenu = memo(function AssigneeMenu({
   assigneeId,
+  assignee: resolvedAssignee,
   members,
   currentUserId,
   disabled,
@@ -30,6 +31,7 @@ export function AssigneeMenu({
   size = "sm",
 }: {
   readonly assigneeId: Option.Option<string>
+  readonly assignee?: OrganizationMember | undefined
   readonly members: readonly OrganizationMember[]
   readonly currentUserId: string | undefined
   readonly disabled: boolean
@@ -39,7 +41,9 @@ export function AssigneeMenu({
   const { t } = useTranslation("issues")
   const [open, setOpen] = useState(false)
   const currentId = Option.getOrUndefined(assigneeId)
-  const assignee = members.find((member) => member.id === currentId)
+  const assignee =
+    resolvedAssignee ??
+    (currentId === undefined ? undefined : members.find((member) => member.id === currentId))
   const initials = assignee?.name.slice(0, 1).toUpperCase()
   const label = assignee?.name ?? t("feed.unassigned")
 
@@ -131,4 +135,4 @@ export function AssigneeMenu({
       </ComboboxContent>
     </Combobox>
   )
-}
+})
