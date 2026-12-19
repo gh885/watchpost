@@ -21,6 +21,12 @@ export type ContextView = {
   readonly entries: readonly EntryView[]
 }
 
+export type DiagnosticView = {
+  readonly code: string
+  readonly filename: Option.Option<string>
+  readonly debugId: Option.Option<string>
+}
+
 const asRecord = (value: unknown): Option.Option<Record<string, unknown>> =>
   Predicate.isObject(value) && !Array.isArray(value) ? Option.some(value) : Option.none()
 
@@ -105,7 +111,7 @@ export function contextsFrom(raw: Raw): readonly ContextView[] {
   })
 }
 
-export function extraFrom(raw: Raw): readonly EntryView[] {
+function extraFrom(raw: Raw): readonly EntryView[] {
   return Option.match(asRecord(raw.extra), {
     onNone: () => [],
     onSome: (extra) =>
@@ -118,7 +124,7 @@ export function extraFrom(raw: Raw): readonly EntryView[] {
   })
 }
 
-export function handledFrom(raw: Raw): Option.Option<boolean> {
+function handledFrom(raw: Raw): Option.Option<boolean> {
   return Option.gen(function* () {
     const exception = yield* asRecord(raw.exception)
     const record = yield* asRecord(asArray(exception.values)[0])
@@ -128,7 +134,7 @@ export function handledFrom(raw: Raw): Option.Option<boolean> {
   })
 }
 
-export function traceFrom(raw: Raw): {
+function traceFrom(raw: Raw): {
   readonly traceId: Option.Option<string>
   readonly spanId: Option.Option<string>
 } {
@@ -139,13 +145,7 @@ export function traceFrom(raw: Raw): {
   }
 }
 
-export type DiagnosticView = {
-  readonly code: string
-  readonly filename: Option.Option<string>
-  readonly debugId: Option.Option<string>
-}
-
-export function diagnosticsFrom(raw: Raw): readonly DiagnosticView[] {
+function diagnosticsFrom(raw: Raw): readonly DiagnosticView[] {
   return asArray(raw.errors).flatMap((item) =>
     Option.match(
       Option.gen(function* () {
@@ -168,4 +168,18 @@ export function diagnosticsFrom(raw: Raw): readonly DiagnosticView[] {
       },
     ),
   )
+}
+
+export const isValidTraceId = (traceId: string) => /^[0-9a-f]{32}$/u.test(traceId)
+
+export function eventViewFrom(raw: Raw, locale: string) {
+  return {
+    breadcrumbs: breadcrumbsFrom(raw, locale),
+    tags: tagsFrom(raw),
+    contexts: contextsFrom(raw),
+    extra: extraFrom(raw),
+    trace: traceFrom(raw),
+    diagnostics: diagnosticsFrom(raw),
+    handled: handledFrom(raw),
+  }
 }

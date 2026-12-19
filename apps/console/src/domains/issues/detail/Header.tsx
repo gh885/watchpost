@@ -1,27 +1,20 @@
 import { IconCopy } from "@sentry/icons/copy"
 import { IconEllipsis } from "@sentry/icons/ellipsis"
-import { Link, useNavigate } from "@tanstack/react-router"
-import type { Issue } from "@watchpost/contract"
+import { Link } from "@tanstack/react-router"
+import type { Issue, IssuePriority } from "@watchpost/contract"
 import { Option } from "effect"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import { useSessionUserId } from "#/auth/client.ts"
 import { IssueArchiveDetails, IssueArchiveMenu } from "#/domains/issues/ArchiveMenu.tsx"
 import { AssigneeMenu } from "#/domains/issues/AssigneeMenu.tsx"
+import { formatIssueShortId, issueUrl, splitIssueTitle } from "#/domains/issues/format.ts"
 import { IssueAssistantActions } from "#/domains/issues/IssueAssistantActions.tsx"
-import { splitIssueTitle } from "#/domains/issues/IssuesTable.tsx"
 import { PriorityMenu } from "#/domains/issues/PriorityMenu.tsx"
-import { ProjectIcon } from "#/domains/issues/ProjectIcon.tsx"
-import {
-  useDeleteIssue,
-  useIssueAssignee,
-  useIssuePriority,
-  useIssueStatus,
-  type IssueStatusUpdate,
-} from "#/domains/issues/queries.ts"
+import type { IssueStatusUpdate } from "#/domains/issues/queries.ts"
 import { SplitActionButton } from "#/domains/issues/SplitActionButton.tsx"
 import type { OrganizationMember } from "#/domains/organizations/queries.ts"
+import { ProjectIcon } from "#/domains/projects/ProjectIcon.tsx"
 import { PageHeader } from "#/layout/PageHeader.tsx"
 import { copyWithToast } from "#/shared/lib/clipboard.ts"
 import { numberFormat } from "#/shared/lib/intl.ts"
@@ -44,7 +37,7 @@ import {
 export type IssueProject = {
   readonly projectId: string
   readonly slug: string
-  readonly platform?: string | undefined
+  readonly platform: string | undefined
 }
 
 export function IssueDetailHeader({
@@ -52,7 +45,14 @@ export function IssueDetailHeader({
   project,
   period,
   members,
+  currentUserId,
   canWrite,
+  busy,
+  deletePending,
+  onStatusChange,
+  onPriorityChange,
+  onAssigneeChange,
+  onDelete,
   onShowEvents,
   onShowUsers,
 }: {
@@ -60,21 +60,21 @@ export function IssueDetailHeader({
   readonly project: IssueProject
   readonly period: string
   readonly members: readonly OrganizationMember[]
+  readonly currentUserId: string | undefined
   readonly canWrite: boolean
+  readonly busy: boolean
+  readonly deletePending: boolean
+  readonly onStatusChange: (input: IssueStatusUpdate["status"] | IssueStatusUpdate) => void
+  readonly onPriorityChange: (priority: IssuePriority) => void
+  readonly onAssigneeChange: (assigneeId: string | null) => void
+  readonly onDelete: () => void
   readonly onShowEvents: () => void
   readonly onShowUsers: () => void
 }) {
   const { t, i18n } = useTranslation("issues")
   const { t: tc } = useTranslation("common")
-  const navigate = useNavigate()
-  const userId = useSessionUserId()
   const [deleteOpen, setDeleteOpen] = useState(false)
-  const status = useIssueStatus(project.projectId, issue.id)
-  const remove = useDeleteIssue(project.projectId, issue.id)
-  const priority = useIssuePriority(project.projectId)
-  const assignee = useIssueAssignee(project.projectId)
-  const disabled =
-    !canWrite || status.isPending || priority.isPending || assignee.isPending || remove.isPending
+  const disabled = !canWrite || busy || deletePending
   const { heading, message } = splitIssueTitle(issue.title)
   const location = Option.getOrUndefined(issue.location)?.filename
   const statusLabel =
@@ -86,15 +86,10 @@ export function IssueDetailHeader({
   const fmt = numberFormat(i18n.language)
   const copy = (value: string) => void copyWithToast(value, t("feed.copied"), t("feed.copyError"))
   const copyLink = () => {
-    copy(
-      new URL(
-        `/issues/${issue.id}?projectId=${encodeURIComponent(project.projectId)}`,
-        window.location.origin,
-      ).href,
-    )
+    copy(issueUrl(window.location.origin, project.projectId, issue.id))
   }
   const setStatus = (input: IssueStatusUpdate["status"] | IssueStatusUpdate) => () => {
-    status.mutate(input)
+    onStatusChange(input)
   }
   const counts = [
     [
@@ -215,7 +210,7 @@ export function IssueDetailHeader({
                   variant="secondary"
                   disabled={disabled}
                   onArchive={(options) => {
-                    status.mutate({ status: "ignored", ...options })
+                    onStatusChange({ status: "ignored", ...options })
                   }}
                 />
               </>
@@ -233,7 +228,7 @@ export function IssueDetailHeader({
                 <DropdownMenuItem onClick={copyLink}>{t("feed.copyIssueLinks")}</DropdownMenuItem>
                 <DropdownMenuItem
                   onClick={() => {
-                    copy(`${project.slug.toUpperCase()}-${issue.id.slice(0, 8)}`)
+                    copy(formatIssueShortId(project.slug, issue.id))
                   }}
                 >
                   {t("feed.copyIssueIds")}
@@ -258,9 +253,7 @@ export function IssueDetailHeader({
                 priority={issue.priority}
                 size="default"
                 disabled={disabled}
-                onChange={(value) => {
-                  priority.mutate({ issueIds: [issue.id], priority: value })
-                }}
+                onChange={onPriorityChange}
               />
             </div>
             <div className="flex h-8 items-center gap-1">
@@ -269,20 +262,13 @@ export function IssueDetailHeader({
                 assigneeId={Option.getOrUndefined(issue.assignee_id)}
                 size="default"
                 members={members}
-                currentUserId={userId}
+                currentUserId={currentUserId}
                 disabled={disabled}
-                onAssign={(assigneeId) => {
-                  assignee.mutate({ issueId: issue.id, assigneeId })
-                }}
+                onAssign={onAssigneeChange}
               />
             </div>
           </div>
         </div>
-        {status.isError && (
-          <p role="alert" className="px-4 pb-2 text-xs text-destructive">
-            {t("detail.updateError")}
-          </p>
-        )}
       </header>
       <ConfirmDialog
         open={deleteOpen}
@@ -291,13 +277,8 @@ export function IssueDetailHeader({
         description={t("detail.delete.description")}
         cancelLabel={t("detail.delete.cancel")}
         confirmLabel={t("detail.delete.confirm")}
-        pending={remove.isPending}
-        onConfirm={() => {
-          remove.mutate(undefined, {
-            onSuccess: () =>
-              void navigate({ to: "/issues", search: { projectId: project.projectId } }),
-          })
-        }}
+        pending={deletePending}
+        onConfirm={onDelete}
       />
     </>
   )

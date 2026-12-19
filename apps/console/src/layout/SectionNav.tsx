@@ -7,8 +7,7 @@ import type { MouseEvent, ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
 import { useSavedIssueViews } from "#/domains/issues/queries.ts"
-import { savedViewSearch } from "#/domains/issues/SavedIssueViews.tsx"
-import type { IssueFeedView, IssuesSearch } from "#/domains/issues/search.ts"
+import { savedViewSearch, type IssueFeedView, type IssuesSearch } from "#/domains/issues/search.ts"
 import { useActiveOrganization } from "#/domains/organizations/queries.ts"
 import { useProjects } from "#/domains/projects/queries.ts"
 import {

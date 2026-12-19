@@ -13,7 +13,8 @@ import { cn } from "cn"
 import type { ComponentType, MouseEvent } from "react"
 import { useTranslation } from "react-i18next"
 
-import { authClient, useSessionEmail } from "#/auth/client.ts"
+import { signOutConsole } from "#/app/context.ts"
+import { useSessionEmail } from "#/auth/client.ts"
 import { useActiveOrganization } from "#/domains/organizations/queries.ts"
 import { useProjects } from "#/domains/projects/queries.ts"
 import {
@@ -359,9 +360,7 @@ function AccountMenu() {
         <DropdownMenuItem
           onClick={() => {
             void (async () => {
-              await authClient.signOut()
-              await queryClient.cancelQueries()
-              queryClient.clear()
+              await signOutConsole(queryClient)
               await navigate({ to: "/login", search: {} })
             })()
           }}

@@ -1,4 +1,3 @@
-import { IconChevron } from "@sentry/icons/chevron"
 import { IconInfo } from "@sentry/icons/info"
 import { Link } from "@tanstack/react-router"
 import type { IssueStatus, ReleaseSummary } from "@watchpost/contract"
@@ -12,16 +11,9 @@ import { Button, buttonVariants, TableCell, TableRow } from "@/index.ts"
 
 import { semver } from "./format.ts"
 import { useReleaseDeploys, useReleaseIssues } from "./queries.ts"
-import { ReleaseQueryTable, ReleaseTableCard } from "./ReleaseTableCard.tsx"
+import { DisabledFilter, ReleaseQueryTable, ReleaseTableCard } from "./ReleaseTableCard.tsx"
 
 type ReleaseTarget = { readonly projectId: string | undefined; readonly version: string }
-
-export const DisabledFilter = ({ label }: { readonly label: string }) => (
-  <Button variant="outline" size="lg" disabled>
-    {label}
-    <IconChevron aria-hidden="true" direction="down" className="size-2.5" />
-  </Button>
-)
 
 function ReleaseIssuesSection({ projectId, version }: ReleaseTarget) {
   const { t, i18n } = useTranslation("releases")

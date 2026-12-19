@@ -6,6 +6,7 @@ import { Option } from "effect"
 import { useState, type ReactElement, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
+import { ProjectIcon } from "#/domains/projects/ProjectIcon.tsx"
 import {
   Button,
   DropdownMenu,
@@ -19,7 +20,6 @@ import {
 } from "@/index.ts"
 
 import { IssueFilterHeading } from "./IssueFilterHeading.tsx"
-import { ProjectIcon } from "./ProjectIcon.tsx"
 
 type FilterOption = {
   readonly key: string

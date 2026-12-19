@@ -5,7 +5,11 @@ import { Effect, Option } from "effect"
 import { ApiClient, apiRuntime } from "#/shared/api/client.ts"
 import { decodeEventId, decodeIssueId, decodeProjectId } from "#/shared/api/ids.ts"
 import { uniqueBy } from "#/shared/lib/array.ts"
+import { API_BASE_URL } from "#/shared/lib/env.ts"
 import { projectScope } from "#/shared/query/scopes.ts"
+
+export const eventJsonUrl = (projectId: string, eventId: string) =>
+  `${API_BASE_URL}/api/${projectId}/events/${eventId}/json`
 
 export type EventFilters = Omit<ListEventsArgs["query"], "cursor" | "limit">
 

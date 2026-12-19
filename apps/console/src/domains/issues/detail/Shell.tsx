@@ -1,8 +1,10 @@
 import { useQuery } from "@tanstack/react-query"
+import { useNavigate } from "@tanstack/react-router"
 import { parseEventSearch } from "@watchpost/issues"
 import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
+import { useSessionUserId } from "#/auth/client.ts"
 import { useAsideOpen } from "#/domains/issues/detail/aside.ts"
 import { IssueCopyAsMenu } from "#/domains/issues/detail/CopyAsMenu.tsx"
 import { demoDetailSections } from "#/domains/issues/detail/demo.ts"
@@ -22,6 +24,10 @@ import { IssueEventVolume } from "#/domains/issues/detail/Volume.tsx"
 import { IssueRetentionNotice } from "#/domains/issues/IssueRetentionNotice.tsx"
 import {
   issueQueries,
+  useDeleteIssue,
+  useIssueAssignee,
+  useIssuePriority,
+  useIssueStatus,
   type IssueDetailFilters,
   type IssueEventFilters,
 } from "#/domains/issues/queries.ts"
@@ -30,6 +36,7 @@ import type { IssueDetailSearch, IssueDetailSearchPatch } from "#/domains/issues
 import { useOrganizationMembers } from "#/domains/organizations/queries.ts"
 import { resolveRangeWindow } from "#/shared/lib/time.ts"
 import { QueryError } from "#/shared/query/feedback.tsx"
+import { mutationToast } from "#/shared/query/mutations.ts"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle, Skeleton } from "@/index.ts"
 
 export function IssueDetailShell({
@@ -48,6 +55,8 @@ export function IssueDetailShell({
   readonly onSearchChange: (patch: IssueDetailSearchPatch) => void
 }) {
   const { t } = useTranslation("issues")
+  const navigate = useNavigate()
+  const currentUserId = useSessionUserId()
   const [asideOpen, toggleAside] = useAsideOpen()
   const { projectId } = project
   const filters: IssueDetailFilters = {
@@ -73,6 +82,10 @@ export function IssueDetailShell({
     ),
   )
   const members = useOrganizationMembers(organizationId)
+  const statusMutation = useIssueStatus(projectId, issueId)
+  const deleteMutation = useDeleteIssue(projectId, issueId)
+  const priorityMutation = useIssuePriority(projectId)
+  const assigneeMutation = useIssueAssignee(projectId)
   const data = eventQuery.data
   const selectedEvent = data && Option.getOrUndefined(data.selected)
   const first = data && Option.getOrUndefined(data.first)?.eventId
@@ -113,7 +126,34 @@ export function IssueDetailShell({
         project={project}
         period={search.range ?? "30d"}
         members={members.data ?? []}
+        currentUserId={currentUserId}
         canWrite={canWrite}
+        busy={statusMutation.isPending || priorityMutation.isPending || assigneeMutation.isPending}
+        deletePending={deleteMutation.isPending}
+        onStatusChange={(input) => {
+          statusMutation.mutate(input, mutationToast({ error: t("detail.updateError") }))
+        }}
+        onPriorityChange={(priority) => {
+          priorityMutation.mutate(
+            { issueIds: [issue.id], priority },
+            mutationToast({ error: t("feed.priorityError") }),
+          )
+        }}
+        onAssigneeChange={(assigneeId) => {
+          assigneeMutation.mutate(
+            { issueId: issue.id, assigneeId },
+            mutationToast({ error: t("feed.assigneeError") }),
+          )
+        }}
+        onDelete={() => {
+          deleteMutation.mutate(
+            undefined,
+            mutationToast({
+              error: t("detail.updateError"),
+              onSuccess: () => void navigate({ to: "/issues", search: { projectId } }),
+            }),
+          )
+        }}
         onShowEvents={() => {
           onSearchChange({ panel: "events" })
         }}

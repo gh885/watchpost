@@ -11,6 +11,7 @@ import {
   useProjectKeys,
   useUpdateProjectKey,
 } from "#/domains/projects/admin.ts"
+import { ProjectKeyConfigDialog } from "#/domains/projects/ProjectKeyConfigDialog.tsx"
 import { useProjects } from "#/domains/projects/queries.ts"
 import { SettingsPage, SettingsToolbar } from "#/domains/settings/SettingsCard.tsx"
 import { PageHeader } from "#/layout/PageHeader.tsx"
@@ -20,23 +21,7 @@ import { formatTime } from "#/shared/lib/time.ts"
 import { mutationToast } from "#/shared/query/mutations.ts"
 import { ConfirmDialog } from "#/shared/ui/ConfirmDialog.tsx"
 import { CopyableInput } from "#/shared/ui/CopyableInput.tsx"
-import {
-  AppForm,
-  Badge,
-  Button,
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
-  Label,
-  useAppForm,
-} from "@/index.ts"
+import { Badge, Button, Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/index.ts"
 
 export const Route = createFileRoute("/settings/projects/$projectId/keys")({
   loader: ({ context, params }) =>
@@ -168,9 +153,8 @@ function ProjectKeysRoute() {
       </SettingsPage>
 
       {selectedKey !== undefined && (
-        <KeyConfigDialog
+        <ProjectKeyConfigDialog
           key={selectedKey.publicKey}
-          projectId={projectId}
           projectKey={{
             publicKey: selectedKey.publicKey,
             name: Option.getOrElse(selectedKey.name, () => ""),
@@ -178,6 +162,20 @@ function ProjectKeysRoute() {
           }}
           canAdmin={canAdmin}
           onClose={close}
+          onSubmit={async (patch) => {
+            try {
+              await update.mutateAsync(
+                patch,
+                mutationToast({
+                  success: t("keys.saved"),
+                  error: t("keys.saveFailed"),
+                  onSuccess: close,
+                }),
+              )
+            } catch {
+              return
+            }
+          }}
         />
       )}
 
@@ -200,86 +198,5 @@ function ProjectKeysRoute() {
         }}
       />
     </>
-  )
-}
-
-function KeyConfigDialog(p: {
-  readonly projectId: string
-  readonly projectKey: {
-    readonly publicKey: string
-    readonly name: string
-    readonly enabled: boolean
-  }
-  readonly canAdmin: boolean
-  readonly onClose: () => void
-}) {
-  const { t } = useTranslation("settings")
-  const { t: tc } = useTranslation("common")
-  const update = useUpdateProjectKey(p.projectId)
-  const form = useAppForm({
-    defaultValues: {
-      name: p.projectKey.name,
-      enabled: p.projectKey.enabled,
-    },
-    onSubmit: async ({ value }) => {
-      try {
-        await update.mutateAsync(
-          {
-            publicKey: p.projectKey.publicKey,
-            ...(value.name === p.projectKey.name ? {} : { name: value.name }),
-            ...(value.enabled === p.projectKey.enabled ? {} : { enabled: value.enabled }),
-          },
-          mutationToast({
-            success: t("keys.saved"),
-            error: t("keys.saveFailed"),
-            onSuccess: p.onClose,
-          }),
-        )
-      } catch {
-        return
-      }
-    },
-  })
-
-  return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open) p.onClose()
-      }}
-    >
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{t("keys.configure")}</DialogTitle>
-          <DialogDescription>{t("keys.configureDescription")}</DialogDescription>
-        </DialogHeader>
-        <AppForm form={form} className="flex flex-col gap-4">
-          <form.AppField name="name">
-            {(field) => <field.TextField label={t("keys.name.label")} disabled={!p.canAdmin} />}
-          </form.AppField>
-          <form.AppField name="enabled">
-            {(field) => (
-              <field.SwitchField
-                label={t("keys.enabledLabel")}
-                description={t("keys.enabledDescription")}
-                disabled={!p.canAdmin}
-              />
-            )}
-          </form.AppField>
-          <div className="flex flex-col gap-1">
-            <Label>{t("keys.publicKey")}</Label>
-            <span className="font-mono text-xs break-all text-muted-foreground">
-              {p.projectKey.publicKey}
-            </span>
-          </div>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={p.onClose}>
-              {tc("actions.cancel")}
-            </Button>
-            <form.SubmitButton disabled={!p.canAdmin}>{tc("actions.save")}</form.SubmitButton>
-          </DialogFooter>
-        </AppForm>
-      </DialogContent>
-    </Dialog>
   )
 }

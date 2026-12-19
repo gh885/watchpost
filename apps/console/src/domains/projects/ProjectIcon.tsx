@@ -1,16 +1,9 @@
 import { cn } from "cn"
 
-const PLATFORM_ICONS = new Set([
-  "javascript",
-  "python",
-  "go",
-  "java",
-  "php",
-  "ruby",
-  "dotnet",
-  "nodejs",
-  "react",
-  "vue",
+import { PLATFORMS } from "./platforms.ts"
+
+const PLATFORM_ICONS: ReadonlySet<string> = new Set([
+  ...PLATFORMS.map((platform) => platform.id),
   "default",
 ])
 
@@ -18,8 +11,8 @@ export function ProjectIcon({
   platform,
   size = "default",
 }: {
-  readonly platform?: string | undefined
-  readonly size?: "default" | "sm" | "lg" | undefined
+  readonly platform: string | undefined
+  readonly size?: "default" | "sm" | "lg"
 }) {
   const name = platform === "node" ? "nodejs" : platform
   const dimensions = size === "lg" ? 18 : size === "sm" ? 12 : 14

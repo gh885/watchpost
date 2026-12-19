@@ -7,22 +7,17 @@ import { IconWindow } from "@sentry/icons/window"
 import { Link } from "@tanstack/react-router"
 import type { StoredEvent } from "@watchpost/contract"
 import { Option } from "effect"
-import { useRef, type MouseEvent, type ReactNode } from "react"
+import { useMemo, useRef, type MouseEvent, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
+import { eventJsonUrl } from "#/domains/events/queries.ts"
 import {
-  breadcrumbsFrom,
-  contextsFrom,
-  diagnosticsFrom,
-  extraFrom,
-  handledFrom,
-  tagsFrom,
-  traceFrom,
+  eventViewFrom,
+  isValidTraceId,
   type EntryView,
 } from "#/domains/issues/detail/event-view.ts"
 import { scrollElementIntoView } from "#/domains/issues/detail/scroll.ts"
 import { useStuck } from "#/domains/issues/detail/stuck.ts"
-import { API_BASE_URL } from "#/shared/lib/env.ts"
 import { formatTime } from "#/shared/lib/time.ts"
 import { Button, Separator } from "@/index.ts"
 
@@ -141,13 +136,16 @@ export function IssueEventBody({
   const stuck = useStuck(headerRef, STICKY_HEADER_TOP)
   const data = event.event
   const unknown = t("detail.event.unknown")
-  const breadcrumbs = breadcrumbsFrom(event.raw, i18n.language)
-  const tags = tagsFrom(event.raw)
-  const contexts = contextsFrom(event.raw)
-  const extra = extraFrom(event.raw)
-  const trace = traceFrom(event.raw)
-  const diagnostics = diagnosticsFrom(event.raw)
-  const handled = Option.match(handledFrom(event.raw), {
+  const {
+    breadcrumbs,
+    tags,
+    contexts,
+    extra,
+    trace,
+    diagnostics,
+    handled: handledOpt,
+  } = useMemo(() => eventViewFrom(event.raw, i18n.language), [event.raw, i18n.language])
+  const handled = Option.match(handledOpt, {
     onNone: () => "--",
     onSome: (v) => (v ? t("detail.event.handledYes") : t("detail.event.handledNo")),
   })
@@ -185,7 +183,7 @@ export function IssueEventBody({
           <span className="h-3.5 w-px bg-border-strong" aria-hidden="true" />
           <a
             className="text-foreground underline decoration-border-strong underline-offset-2 hover:text-heading"
-            href={`${API_BASE_URL}/api/${projectId}/events/${data.event_id}/json`}
+            href={eventJsonUrl(projectId, data.event_id)}
             target="_blank"
             rel="noreferrer"
           >
@@ -399,7 +397,7 @@ export function IssueEventBody({
               {Option.match(trace.traceId, {
                 onNone: () => <span className="font-mono text-accent-foreground">{unknown}</span>,
                 onSome: (traceId) =>
-                  /^[0-9a-f]{32}$/u.test(traceId) ? (
+                  isValidTraceId(traceId) ? (
                     <Link
                       to="/traces/$traceId"
                       params={{ traceId }}

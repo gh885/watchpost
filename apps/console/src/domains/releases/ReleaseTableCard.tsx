@@ -1,7 +1,9 @@
+import { IconChevron } from "@sentry/icons/chevron"
 import type { ReactNode } from "react"
 
 import { QueryError } from "#/shared/query/feedback.tsx"
 import {
+  Button,
   Empty,
   EmptyHeader,
   EmptyTitle,
@@ -12,6 +14,13 @@ import {
   TableHeader,
   TableRow,
 } from "@/index.ts"
+
+export const DisabledFilter = ({ label }: { readonly label: string }) => (
+  <Button variant="outline" size="lg" disabled>
+    {label}
+    <IconChevron aria-hidden="true" direction="down" className="size-2.5" />
+  </Button>
+)
 
 export const ReleaseTableCard = ({
   headers,

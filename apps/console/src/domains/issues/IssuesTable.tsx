@@ -5,16 +5,17 @@ import { useMemo, useRef } from "react"
 import { useTranslation } from "react-i18next"
 
 import type { OrganizationMember } from "#/domains/organizations/queries.ts"
+import { ProjectIcon } from "#/domains/projects/ProjectIcon.tsx"
 import { Checkbox, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/index.ts"
 
 import { AssigneeMenu } from "./AssigneeMenu.tsx"
+import { formatIssueShortId, splitIssueTitle } from "./format.ts"
 import { IssueBatchActions } from "./IssueBatchActions.tsx"
 import { IssueCount } from "./IssueCount.tsx"
 import { IssuePreview } from "./IssuePreview.tsx"
 import { IssueTime } from "./IssueTime.tsx"
 import { IssueTrend } from "./IssueTrend.tsx"
 import { PriorityMenu } from "./PriorityMenu.tsx"
-import { ProjectIcon } from "./ProjectIcon.tsx"
 import type { IssueStatusUpdate } from "./queries.ts"
 import { useIssueReadState } from "./read-state.ts"
 
@@ -32,18 +33,6 @@ const COLUMNS = [
   { id: "priority", width: 90 },
   { id: "assignee", width: 100 },
 ] as const
-
-export function splitIssueTitle(
-  title: string,
-  fallbackHeading?: string,
-): { readonly heading: string; readonly message: string | undefined } {
-  const sep = title.indexOf(": ")
-  if (sep < 0)
-    return fallbackHeading === undefined
-      ? { heading: title, message: undefined }
-      : { heading: fallbackHeading, message: title }
-  return { heading: title.slice(0, sep), message: title.slice(sep + 2) }
-}
 
 export function IssuesTable({
   rows,
@@ -289,7 +278,7 @@ export function IssuesTable({
                     className="flex min-w-0 items-center gap-1 text-xs text-muted-foreground"
                   >
                     <ProjectIcon platform={platform} size="sm" />
-                    <span className="truncate">{`${projectSlug.toUpperCase()}-${issue.id.slice(0, 8)}`}</span>
+                    <span className="truncate">{formatIssueShortId(projectSlug, issue.id)}</span>
                     <span
                       data-slot="issue-location"
                       className="min-w-0 truncate border-l border-border-muted pl-1"

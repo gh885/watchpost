@@ -16,6 +16,7 @@ import {
 } from "@/index.ts"
 
 import { IssueArchiveMenu } from "./ArchiveMenu.tsx"
+import { formatIssueShortId, issueUrl } from "./format.ts"
 import { PriorityMenu } from "./PriorityMenu.tsx"
 import type { IssueStatusUpdate } from "./queries.ts"
 import { SplitActionButton } from "./SplitActionButton.tsx"
@@ -50,8 +51,8 @@ export function IssueBatchActions({
       selected
         .map((id) =>
           links
-            ? `${window.location.origin}/issues/${id}?projectId=${encodeURIComponent(projectId)}`
-            : `${projectSlug.toUpperCase()}-${id.slice(0, 8)}`,
+            ? issueUrl(window.location.origin, projectId, id)
+            : formatIssueShortId(projectSlug, id),
         )
         .join("\n"),
       t("feed.copied"),

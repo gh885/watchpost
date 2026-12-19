@@ -10,10 +10,13 @@ import {
   type IssueTagSort,
   type IssueTrendRange,
   type IssueViewStatus,
+  type SavedIssueView,
 } from "@watchpost/contract"
 import { Option, Schema } from "effect"
 
 import { parseProjectId } from "#/domains/projects/search.ts"
+
+import type { IssueListFilters } from "./queries.ts"
 
 const ISSUE_FEED_VIEWS = [
   "feed",
@@ -133,4 +136,42 @@ export const parseIssueDetailSearch = (search: Record<string, unknown>): IssueDe
     ...(tagKey !== undefined ? { tagKey } : {}),
     ...(tagSort !== undefined ? { tagSort } : {}),
   }
+}
+
+export const savedViewSearch = (view: SavedIssueView): IssuesSearch =>
+  parseIssuesSearch({
+    projectId: view.project_id,
+    query: view.query,
+    sort: Option.getOrUndefined(view.sort),
+    range: Option.getOrUndefined(view.range),
+    environment: Option.getOrUndefined(view.environment),
+    status: Option.getOrUndefined(view.status),
+    view: Option.getOrElse(view.view, () => "feed"),
+    trend: Option.getOrUndefined(view.trend),
+    start: Option.getOrUndefined(view.start),
+    end: Option.getOrUndefined(view.end),
+  })
+
+export function issueListFilters(
+  search: IssuesSearch,
+  query: string,
+): { readonly range: string; readonly filters: IssueListFilters } {
+  const level =
+    search.view === "errors" ? "error" : search.view === "warnings" ? "warning" : undefined
+  const environments = search.environment?.split(",").filter(Boolean) ?? []
+  const range = search.range ?? "7d"
+  const filters: IssueListFilters = {
+    ...(search.status === undefined || search.status === "all" ? {} : { status: search.status }),
+    search: query,
+    ...(level === undefined ? {} : { level }),
+    ...(environments.length > 0 ? { environments } : {}),
+    ...(search.release === undefined ? {} : { release: search.release }),
+    ...(search.sort === undefined ? {} : { sort: search.sort }),
+    ...(search.trend === undefined ? {} : { trend: search.trend }),
+    range,
+    ...(search.range === "custom" && search.start !== undefined && search.end !== undefined
+      ? { start: search.start, end: search.end }
+      : {}),
+  }
+  return { range, filters }
 }

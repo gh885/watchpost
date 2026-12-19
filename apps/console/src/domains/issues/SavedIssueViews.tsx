@@ -1,6 +1,5 @@
 import { Link } from "@tanstack/react-router"
 import type { SavedIssueView } from "@watchpost/contract"
-import { Option } from "effect"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -21,21 +20,7 @@ import {
 
 import { useDeleteSavedView, useSavedIssueViews } from "./queries.ts"
 import { SaveIssueViewDialog } from "./SaveIssueViewDialog.tsx"
-import { parseIssuesSearch, type IssuesSearch } from "./search.ts"
-
-export const savedViewSearch = (view: SavedIssueView): IssuesSearch =>
-  parseIssuesSearch({
-    projectId: view.project_id,
-    query: view.query,
-    sort: Option.getOrUndefined(view.sort),
-    range: Option.getOrUndefined(view.range),
-    environment: Option.getOrUndefined(view.environment),
-    status: Option.getOrUndefined(view.status),
-    view: Option.getOrElse(view.view, () => "feed"),
-    trend: Option.getOrUndefined(view.trend),
-    start: Option.getOrUndefined(view.start),
-    end: Option.getOrUndefined(view.end),
-  })
+import { savedViewSearch } from "./search.ts"
 
 type SavedViewDialog =
   | { readonly kind: "idle" }

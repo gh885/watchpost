@@ -20,17 +20,17 @@ import {
   useIssueAssignee,
   useIssuePriority,
   useMergeIssues,
-  type IssueListFilters,
 } from "#/domains/issues/queries.ts"
 import { SavedIssueViews } from "#/domains/issues/SavedIssueViews.tsx"
 import { issueSearchErrorMessage } from "#/domains/issues/search-errors.ts"
 import {
+  issueListFilters,
   parseIssuesSearch,
-  type IssuesSearch,
   type IssuesSearchPatch,
 } from "#/domains/issues/search.ts"
 import { useOrganizationMembers } from "#/domains/organizations/queries.ts"
-import { useProjects, useSyncDefaultProject } from "#/domains/projects/queries.ts"
+import { useProjects } from "#/domains/projects/queries.ts"
+import { useSyncDefaultProject } from "#/domains/projects/search.ts"
 import { issueViewLabels } from "#/layout/nav.ts"
 import { PageHeader } from "#/layout/PageHeader.tsx"
 import { pageTitle } from "#/shared/lib/route.ts"
@@ -51,30 +51,6 @@ import {
 } from "@/index.ts"
 
 const PAGE_SIZE = 50
-
-function issueListFilters(
-  search: IssuesSearch,
-  query: string,
-): { readonly range: string; readonly filters: IssueListFilters } {
-  const level =
-    search.view === "errors" ? "error" : search.view === "warnings" ? "warning" : undefined
-  const environments = search.environment?.split(",").filter(Boolean) ?? []
-  const range = search.range ?? "7d"
-  const filters: IssueListFilters = {
-    ...(search.status === undefined || search.status === "all" ? {} : { status: search.status }),
-    search: query,
-    ...(level === undefined ? {} : { level }),
-    ...(environments.length > 0 ? { environments } : {}),
-    ...(search.release === undefined ? {} : { release: search.release }),
-    ...(search.sort === undefined ? {} : { sort: search.sort }),
-    ...(search.trend === undefined ? {} : { trend: search.trend }),
-    range,
-    ...(search.range === "custom" && search.start !== undefined && search.end !== undefined
-      ? { start: search.start, end: search.end }
-      : {}),
-  }
-  return { range, filters }
-}
 
 export const Route = createFileRoute("/issues/")({
   validateSearch: parseIssuesSearch,

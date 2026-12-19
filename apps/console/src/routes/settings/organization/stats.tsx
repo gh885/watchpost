@@ -4,22 +4,18 @@ import { Option } from "effect"
 import { lazy, Suspense } from "react"
 import { useTranslation } from "react-i18next"
 
-import { ProjectIcon } from "#/domains/issues/ProjectIcon.tsx"
-import { ensureConsoleContext, useProjects } from "#/domains/projects/queries.ts"
+import { ensureConsoleContext } from "#/app/context.ts"
+import { ProjectIcon } from "#/domains/projects/ProjectIcon.tsx"
+import { useProjects } from "#/domains/projects/queries.ts"
 import { SettingsCard, SettingsPage } from "#/domains/settings/SettingsCard.tsx"
-import {
-  USAGE_RANGES,
-  usageQueries,
-  useOrganizationUsage,
-  type UsageRange,
-} from "#/domains/usage/queries.ts"
+import { usageQueries, useOrganizationUsage } from "#/domains/usage/queries.ts"
+import { parseStatsSearch, type StatsSearch } from "#/domains/usage/search.ts"
 import {
   collectProjectRows,
   collectTotals,
   outcomeLabels,
   SUMMARY_KEYS,
 } from "#/domains/usage/series.ts"
-import type { UsageTransform } from "#/domains/usage/UsageChart.tsx"
 import { PageHeader } from "#/layout/PageHeader.tsx"
 import { numberFormat } from "#/shared/lib/intl.ts"
 import { pageTitle } from "#/shared/lib/route.ts"
@@ -44,25 +40,6 @@ import {
 const UsageChart = lazy(() =>
   import("#/domains/usage/UsageChart.tsx").then((m) => ({ default: m.UsageChart })),
 )
-
-type StatsSearch = {
-  readonly range?: UsageRange
-  readonly transform?: UsageTransform
-  readonly clientDiscard?: boolean
-}
-
-function parseStatsSearch(search: Record<string, unknown>): StatsSearch {
-  const range = USAGE_RANGES.find((v) => v === search.range)
-  const transform =
-    search.transform === "cumulative" || search.transform === "periodic"
-      ? search.transform
-      : undefined
-  return {
-    ...(range === undefined ? {} : { range }),
-    ...(transform === undefined ? {} : { transform }),
-    ...(search.clientDiscard === "true" ? { clientDiscard: true } : {}),
-  }
-}
 
 export const Route = createFileRoute("/settings/organization/stats")({
   validateSearch: parseStatsSearch,
@@ -250,6 +227,9 @@ function ProjectsUsageTable({
   readonly format: Intl.NumberFormat
   readonly projectHeader: string
 }) {
+  const projectById = new Map<string, (typeof projects)[number]>(
+    projects.map((item) => [item.projectId, item] as const),
+  )
   return (
     <Table>
       <TableHeader>
@@ -264,7 +244,7 @@ function ProjectsUsageTable({
       </TableHeader>
       <TableBody>
         {rows.map((row) => {
-          const project = projects.find((item) => item.projectId === row.projectId)
+          const project = projectById.get(row.projectId)
           return (
             <TableRow key={row.projectId}>
               <TableCell>
