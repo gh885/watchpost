@@ -1,0 +1,137 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "402e71aa-4216-4e8f-92d4-f88a58068c0a",
+  "prevIds": ["669d5b47-1ebf-48f8-a704-cdb70111320e"],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "spans", "user_key"],
+      "writes": [
+        "s|col|public.spans.user_key",
+        "n|col|public.spans.user_key",
+        "e|col|public.spans.user_key"
+      ],
+      "reads": ["n|tbl|public.spans", "n|sch|public"]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "spans", "spans_transactions_start_idx"],
+      "writes": [
+        "s|idx|public.spans_transactions_start_idx",
+        "n|idx|public.spans_transactions_start_idx",
+        "e|idx|public.spans_transactions_start_idx",
+        "n|rel|public.spans_transactions_start_idx"
+      ],
+      "reads": [
+        "n|tbl|public.spans",
+        "n|sch|public",
+        "n|col|public.spans.project_id",
+        "n|col|public.spans.start_timestamp",
+        "n|col|public.spans.span_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "spans", "spans_project_start_idx"],
+      "writes": [
+        "s|idx|public.spans_project_start_idx",
+        "n|idx|public.spans_project_start_idx",
+        "e|idx|public.spans_project_start_idx",
+        "n|rel|public.spans_project_start_idx"
+      ],
+      "reads": [
+        "n|tbl|public.spans",
+        "n|sch|public",
+        "n|col|public.spans.project_id",
+        "n|col|public.spans.start_timestamp"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "spans",
+        "name": "user_key",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "spans",
+        "name": "spans_transactions_start_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "project_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "start_timestamp",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "span_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"is_transaction\"",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "spans",
+        "name": "spans_project_start_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "project_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "start_timestamp",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

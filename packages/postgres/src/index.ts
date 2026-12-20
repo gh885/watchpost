@@ -1,5 +1,12 @@
 export { Database, Db, live, type Connection, type Queryable } from "./client.ts"
-export { epochMillis, epochOf, epochOfNullable, epochSeconds, toDate } from "./epoch.ts"
+export {
+  epochIntervals,
+  epochMillis,
+  epochOf,
+  epochOfNullable,
+  epochSeconds,
+  toDate,
+} from "./epoch.ts"
 export {
   atDatabase,
   atDecode,

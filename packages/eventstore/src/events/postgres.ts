@@ -16,7 +16,7 @@ import {
   whenSome,
   type Queryable,
 } from "@watchpost/postgres"
-import { and, asc, desc, eq, gte, lt, sql } from "drizzle-orm"
+import { and, asc, desc, eq, gte, inArray, lt, sql } from "drizzle-orm"
 import { Effect, Layer, Option } from "effect"
 
 import { getNode, putNode } from "../nodes/postgres.ts"
@@ -265,6 +265,23 @@ export const eventStoreLayer = Layer.succeed(
         return yield* decodeTraceErrors(rows)
       },
     ),
+    countByTraces: Effect.fn("EventStore.countByTraces")(function* (projectId, traceIds) {
+      if (traceIds.length === 0) return {}
+      const rows = yield* (yield* Db)
+        .select({
+          traceId: events.traceId,
+          count: sql<number>`count(*)::int`.mapWith(Number),
+        })
+        .from(events)
+        .where(and(eq(events.projectId, projectId), inArray(events.traceId, [...traceIds])))
+        .groupBy(events.traceId)
+        .pipe(atDatabase)
+      const counts: Record<string, number> = {}
+      for (const row of rows) {
+        if (row.traceId !== null) counts[row.traceId] = row.count
+      }
+      return counts
+    }),
     writeBody: Effect.fn("EventStore.writeBody")(function* (event, receivedAt) {
       yield* putNode(yield* Db, {
         projectId: event.project_id,

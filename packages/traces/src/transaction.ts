@@ -35,6 +35,7 @@ export const spansFromTransaction = Effect.fnUntraced(function* (event: Event, r
   const release = Option.fromUndefinedOr(event.release)
   const environment = Option.fromUndefinedOr(event.environment)
   const measurements = Option.getOrElse(Option.fromUndefinedOr(event.measurements), () => ({}))
+  const columns = eventColumns(raw)
   const root: TraceSpan = {
     span_id: rootSpanId.value,
     parent_span_id: Option.none(),
@@ -45,7 +46,7 @@ export const spansFromTransaction = Effect.fnUntraced(function* (event: Event, r
     start_timestamp: rootStart,
     end_timestamp: rootEnd,
     status: Option.fromUndefinedOr(trace?.status),
-    tags: eventColumns(raw).tags,
+    tags: columns.tags,
     measurements,
     release,
     environment,
@@ -76,5 +77,5 @@ export const spansFromTransaction = Effect.fnUntraced(function* (event: Event, r
       environment,
     })
   }
-  return { traceId: traceId.value, spans: [root, ...children] as const }
+  return { traceId: traceId.value, rootUserKey: columns.user, spans: [root, ...children] as const }
 })

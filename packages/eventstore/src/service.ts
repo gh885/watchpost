@@ -89,6 +89,10 @@ export class EventStore extends Context.Service<
       projectId: ProjectId,
       traceId: string,
     ) => Effect.Effect<readonly TraceError[], StoreError, Db>
+    readonly countByTraces: (
+      projectId: ProjectId,
+      traceIds: readonly string[],
+    ) => Effect.Effect<Readonly<Record<string, number>>, StoreError, Db>
     readonly writeBody: (
       event: ProjectEvent,
       receivedAt: number,

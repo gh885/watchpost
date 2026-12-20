@@ -4,6 +4,12 @@ import { and, asc, eq, lt } from "drizzle-orm"
 import { Effect, Layer, Option } from "effect"
 
 import { TraceSpanSchema, type TraceId } from "./model.ts"
+import { listTracesQuery } from "./queries/traces.ts"
+import {
+  getTransactionStatsQuery,
+  listTransactionEventsQuery,
+  listTransactionsQuery,
+} from "./queries/transactions.ts"
 import { TraceStore } from "./service.ts"
 import { encodeSpanInsert, spans } from "./tables.ts"
 import { spansFromTransaction } from "./transaction.ts"
@@ -33,6 +39,7 @@ export const traceStoreLayer = Layer.succeed(
           measurements: row.measurements,
           release: row.release,
           environment: row.environment,
+          userKey: row.is_transaction ? transaction.rootUserKey : Option.none(),
           receivedAt: input.receivedAt,
         }),
       ).pipe(atDecode)
@@ -68,6 +75,10 @@ export const traceStoreLayer = Layer.succeed(
       if (rows.length === 0) return Option.none()
       return Option.some(yield* decodeTraceSpans(rows))
     }),
+    listTransactions: listTransactionsQuery,
+    getTransactionStats: getTransactionStatsQuery,
+    listTransactionEvents: listTransactionEventsQuery,
+    listTraces: listTracesQuery,
     prune: Effect.fn("TraceStore.prune")(function* (before, batchSize) {
       return yield* deleteInBatches(yield* Db, spans, lt(spans.receivedAt, before), batchSize)
     }),
