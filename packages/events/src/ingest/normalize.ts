@@ -161,12 +161,7 @@ export const normalize = (input: ProjectEvent, options: NormalizeOptions): Proje
     onSome: (start) => Math.max(start, clampedEnd),
   })
   const spans = Option.map(Option.fromUndefinedOr(source.spans), (entries) =>
-    entries.slice(0, MAX_SPANS).flatMap((entry) =>
-      Option.match(normalizeSpan(entry, options), {
-        onNone: () => [],
-        onSome: (span) => [span],
-      }),
-    ),
+    entries.slice(0, MAX_SPANS).flatMap((entry) => Option.toArray(normalizeSpan(entry, options))),
   )
   const event: Event = {
     type: source.type,

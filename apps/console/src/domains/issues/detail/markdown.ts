@@ -122,13 +122,7 @@ export function eventMarkdown({ issue, slug, event, locale, t }: MarkdownInput):
   const optional: readonly (readonly [string, readonly string[]])[] = [
     [t("detail.copyAs.exception"), exceptionBody(event, t)],
     [t("detail.event.breadcrumbs"), breadcrumbBody(event)],
-    [
-      t("detail.copyAs.request"),
-      Option.match(requestLine(event), {
-        onNone: () => [],
-        onSome: (line) => [line],
-      }),
-    ],
+    [t("detail.copyAs.request"), Option.toArray(requestLine(event))],
     [t("detail.event.tags"), tagsFrom(event.raw).map((tag) => label(tag.key, tag.value))],
     [t("detail.copyAs.user"), userBody(event, t)],
     [t("detail.copyAs.contexts"), contextBody(event)],
