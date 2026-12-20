@@ -1,73 +1,20 @@
-import { once } from "node:events"
-import { createServer as createNetServer } from "node:net"
-import { resolve } from "node:path"
-
-import { NodeFileSystem, NodeServices } from "@effect/platform-node"
-import { waitUntil } from "@watchpost/testing/effect"
-import {
-  prepareTemplateDatabase,
-  TestDatabase,
-  testPostgresLayer,
-} from "@watchpost/testing/postgres"
-import {
-  Context,
-  Effect,
-  Exit,
-  Layer,
-  ManagedRuntime,
-  Option,
-  References,
-  Scope,
-  Stream,
-} from "effect"
-import { ChildProcess, ChildProcessSpawner } from "effect/process"
+import { TestDatabase, testPostgresLayer } from "@watchpost/testing/postgres"
+import { Context, Effect, Exit, Layer, ManagedRuntime, References, Scope } from "effect"
 
 import { sendEnvelope } from "../shared/envelope.ts"
 import {
   acquireAppStack,
+  flushActionLogCommitWindow,
   provisionBaseTenant,
   startWorkersInScope,
   type BaseTenant,
   type ProvisionTenantOptions,
   type WebhookController,
 } from "../shared/stack.ts"
+import { acquireStaticConsole } from "./console-dist.ts"
 import { acquireTargetApp, type TargetAppController } from "./target-app.ts"
 
-const ROOT = resolve(import.meta.dirname, "../..")
-const CONSOLE_DIR = resolve(ROOT, "apps/console")
-const VP_BIN = resolve(ROOT, "node_modules/vite-plus/bin/vp")
-
 export type Tenant = BaseTenant
-
-const reserveFreePort = async (): Promise<number> => {
-  const probe = createNetServer()
-  probe.listen(0, "127.0.0.1")
-  await once(probe, "listening")
-  const address = probe.address()
-  probe.close()
-  await once(probe, "close")
-  if (address === null || typeof address === "string") throw new Error("无法分配空闲端口")
-  return address.port
-}
-
-const waitForConsoleReady = (consoleUrl: string, readLogs: () => string) =>
-  waitUntil(
-    `Console 就绪（${consoleUrl}/login）`,
-    Effect.promise(async () => {
-      try {
-        return (await fetch(`${consoleUrl}/login`)).status === 200
-          ? Option.some(true)
-          : Option.none()
-      } catch {
-        return Option.none()
-      }
-    }),
-    { timeoutMs: 45_000, intervalMs: 250 },
-  ).pipe(
-    Effect.catchDefect(() =>
-      Effect.die(new Error(`等待 Console 就绪超时（${consoleUrl}/login）：\n${readLogs()}`)),
-    ),
-  )
 
 class BrowserRuntime extends Context.Service<
   BrowserRuntime,
@@ -79,6 +26,7 @@ class BrowserRuntime extends Context.Service<
     readonly targetApp: TargetAppController
     readonly startTestWorkers: Effect.Effect<Scope.Closeable>
     readonly provisionTenant: (options?: ProvisionTenantOptions) => Effect.Effect<Tenant>
+    readonly flushActionLogWindow: Effect.Effect<void>
   }
 >()("watchpost/tests/e2e/BrowserRuntime") {}
 
@@ -86,38 +34,11 @@ const buildRuntimeLayer = Layer.effect(
   BrowserRuntime,
   Effect.gen(function* () {
     const db = yield* TestDatabase
-    const spawner = yield* ChildProcessSpawner.ChildProcessSpawner
-    const consolePort = yield* Effect.promise(() => reserveFreePort())
-    const consoleUrl = `http://127.0.0.1:${consolePort}`
+    const staticConsole = yield* acquireStaticConsole
+    const consoleUrl = staticConsole.url
     const stack = yield* acquireAppStack({ consoleUrl })
+    yield* staticConsole.bindApiUrl(stack.apiUrl)
     const targetApp = yield* acquireTargetApp
-
-    const consoleLogs: string[] = []
-    const proc = yield* spawner
-      .spawn(
-        ChildProcess.make(
-          process.execPath,
-          [VP_BIN, "dev", "--host", "127.0.0.1", "--port", String(consolePort), "--strictPort"],
-          { cwd: CONSOLE_DIR, env: { VITE_API_BASE_URL: stack.apiUrl }, extendEnv: true },
-        ),
-      )
-      .pipe(Effect.orDie)
-
-    yield* Effect.forkScoped(
-      proc.all.pipe(
-        Stream.decodeText(),
-        Stream.splitLines,
-        Stream.runForEach((line) =>
-          Effect.sync(() => {
-            consoleLogs.push(line)
-            if (consoleLogs.length > 80) consoleLogs.shift()
-          }),
-        ),
-        Effect.ignore,
-      ),
-    )
-
-    yield* waitForConsoleReady(consoleUrl, () => consoleLogs.join("\n"))
 
     return BrowserRuntime.of({
       consoleUrl,
@@ -133,20 +54,21 @@ const buildRuntimeLayer = Layer.effect(
         return testScope
       }),
       provisionTenant: (options) => provisionBaseTenant(stack, options),
+      flushActionLogWindow: flushActionLogCommitWindow.pipe(Effect.provideContext(stack.context)),
     })
   }),
-).pipe(Layer.provide(NodeServices.layer))
+)
 
 const suiteLayer = Layer.provideMerge(buildRuntimeLayer, testPostgresLayer).pipe(
   Layer.provideMerge(Layer.succeed(References.MinimumLogLevel, "Error")),
 )
 
 export const createE2ERuntime = async () => {
-  await Effect.runPromise(prepareTemplateDatabase().pipe(Effect.provide(NodeFileSystem.layer)))
   const runtime = ManagedRuntime.make(suiteLayer)
-  const { startTestWorkers, provisionTenant, ...endpoints } = await runtime.runPromise(
-    Effect.map(Effect.context<BrowserRuntime>(), (ctx) => Context.get(ctx, BrowserRuntime)),
-  )
+  const { startTestWorkers, provisionTenant, flushActionLogWindow, ...endpoints } =
+    await runtime.runPromise(
+      Effect.map(Effect.context<BrowserRuntime>(), (ctx) => Context.get(ctx, BrowserRuntime)),
+    )
 
   return {
     ...endpoints,
@@ -156,6 +78,7 @@ export const createE2ERuntime = async () => {
     },
     provisionTenant: (options?: ProvisionTenantOptions) =>
       runtime.runPromise(provisionTenant(options)),
+    flushActionLogWindow: () => runtime.runPromise(flushActionLogWindow),
     sendEnvelope: (projectId: string, publicKey: string, body: string) =>
       sendEnvelope(endpoints.relayUrl, projectId, publicKey, body),
     dispose: () => runtime.dispose(),

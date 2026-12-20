@@ -303,15 +303,105 @@ export default defineConfig({
   run: {
     cache: true,
     tasks: {
-      test: { command: "vp test", cache: { env: ["TEST_DATABASE_URL"] } },
-      "test:unit": { command: "vp test --project unit", cache: { env: ["TEST_DATABASE_URL"] } },
+      check: {
+        command: "vp check --deny-warnings --continue-on-error",
+        cache: {
+          input: [{ auto: true }, "!.fallow/**", "!test-results/**", "!coverage/**"],
+          output: [],
+        },
+      },
+      stylelint: {
+        command: 'stylelint "apps/console/src/ui/**/*.css" "apps/console/src/**/*.css"',
+        cache: {
+          input: [{ auto: true }, "!apps/console/dist/**"],
+          output: [],
+        },
+      },
+      "fallow:check": {
+        command: [
+          "fallow dead-code --type-aware",
+          "fallow dupes",
+          "fallow health --score --min-score 85",
+          "fallow architecture",
+          "fallow flags",
+        ],
+        cache: {
+          input: [
+            { auto: true },
+            "!.fallow/**",
+            "!apps/console/dist/**",
+            "!test-results/**",
+            "!coverage/**",
+          ],
+          output: [],
+        },
+      },
+      "i18n:check": {
+        command: "x18n check --max-warnings 0",
+        cache: {
+          input: [{ auto: true }, "!apps/console/dist/**", "!.fallow/**"],
+          output: [],
+        },
+      },
+      "db:check": {
+        command: "drizzle-kit check",
+        cache: {
+          output: [],
+        },
+      },
+      test: {
+        command: "vp test",
+        cache: {
+          env: ["TEST_DATABASE_URL"],
+          input: [{ auto: true }, "!.fallow/**", "!test-results/**", "!coverage/**"],
+          output: [],
+        },
+      },
+      "test:unit": {
+        command: "vp test --project unit",
+        cache: {
+          input: [{ auto: true }, "!.fallow/**", "!test-results/**", "!coverage/**"],
+          output: [],
+        },
+      },
       "test:integration": {
         command: "vp test --project integration",
-        cache: { env: ["TEST_DATABASE_URL"] },
+        cache: {
+          env: ["TEST_DATABASE_URL"],
+          input: [{ auto: true }, "!.fallow/**", "!test-results/**", "!coverage/**"],
+          output: [],
+        },
       },
       "test:e2e": {
         command: "playwright test",
-        cache: { env: ["TEST_DATABASE_URL"] },
+        cache: {
+          env: ["TEST_DATABASE_URL"],
+          input: [
+            { auto: true },
+            "!.fallow/**",
+            "!test-results/**",
+            "!playwright-report/**",
+            "!node_modules/.cache/watchpost-e2e-console/**",
+          ],
+          output: [],
+        },
+      },
+      "ci:lint": {
+        command: "node -e ''",
+        dependsOn: [
+          "check",
+          "stylelint",
+          "fallow:check",
+          "i18n:check",
+          "db:check",
+          "console#build",
+        ],
+        cache: false,
+      },
+      "ci:test": {
+        command: "node -e ''",
+        dependsOn: ["test:unit", "test:integration"],
+        cache: false,
       },
     },
   },
@@ -327,6 +417,7 @@ export default defineConfig({
         test: {
           name: "unit",
           environment: "node",
+          isolate: false,
           include: ["packages/*/test/**/*.test.ts", "apps/*/test/**/*.test.ts"],
           exclude: ["**/*.integration.test.ts"],
         },
@@ -335,6 +426,7 @@ export default defineConfig({
         test: {
           name: "integration",
           environment: "node",
+          isolate: false,
           include: [
             "packages/*/test/**/*.integration.test.ts",
             "apps/*/test/**/*.integration.test.ts",

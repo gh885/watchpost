@@ -4,11 +4,9 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "ready": "vp check --deny-warnings && vp run stylelint && vp run fallow:check && vp run i18n:check && vp run test && vp run -r build",
-    "fallow:check": "fallow dead-code --type-aware && fallow dupes && fallow health --score --min-score 85 && fallow architecture && fallow flags",
+    "ready": "vp run --no-bail --log grouped ci:lint && vp run --no-bail --log grouped ci:test",
     "fallow:audit": "fallow audit",
     "coverage": "vp test run --coverage",
-    "i18n:check": "x18n check --max-warnings 0",
     "i18n:ui": "x18n ui",
     "dev": "vp run dev:all",
     "dev:all": "vp run --parallel --log labeled --filter ./apps/api --filter ./apps/relay --filter ./apps/worker --filter ./apps/console dev",
@@ -16,15 +14,13 @@
     "dev:api": "vp run api#dev",
     "dev:console": "vp run console#dev",
     "dev:worker": "vp run worker#dev",
-    "db:check": "drizzle-kit check",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "prepare": "vp config && effect-tsgo patch --typescript --oxlint --tsrs",
-    "stylelint": "stylelint \"apps/console/src/ui/**/*.css\" \"apps/console/src/**/*.css\""
+    "prepare": "vp config && effect-tsgo patch --typescript --oxlint --tsrs"
   },
   "devDependencies": {
     "@effect/platform-node": "catalog:",
-    "@effect/tsgo": "0.78.0",
+    "@effect/tsgo": "0.79.0",
     "@effect/vitest": "catalog:",
     "@playwright/test": "catalog:",
     "@sentry/browser": "catalog:",
@@ -65,13 +61,13 @@
     "worker": "workspace:*"
   },
   "optionalDependencies": {
-    "@effect/tsgo-darwin-arm64": "0.78.0",
-    "@effect/tsgo-darwin-x64": "0.78.0",
-    "@effect/tsgo-linux-arm": "0.78.0",
-    "@effect/tsgo-linux-arm64": "0.78.0",
-    "@effect/tsgo-linux-x64": "0.78.0",
-    "@effect/tsgo-win32-arm64": "0.78.0",
-    "@effect/tsgo-win32-x64": "0.78.0"
+    "@effect/tsgo-darwin-arm64": "0.79.0",
+    "@effect/tsgo-darwin-x64": "0.79.0",
+    "@effect/tsgo-linux-arm": "0.79.0",
+    "@effect/tsgo-linux-arm64": "0.79.0",
+    "@effect/tsgo-linux-x64": "0.79.0",
+    "@effect/tsgo-win32-arm64": "0.79.0",
+    "@effect/tsgo-win32-x64": "0.79.0"
   },
   "devEngines": {
     "packageManager": {

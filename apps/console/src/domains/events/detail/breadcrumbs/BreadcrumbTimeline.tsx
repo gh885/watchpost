@@ -331,12 +331,7 @@ export function BreadcrumbTimeline({
 }) {
   const { t } = useTranslation("issues")
   const startTimestamp =
-    timeDisplay === "relative"
-      ? Option.match(crumbs[0]?.timestamp ?? Option.none(), {
-          onNone: () => null,
-          onSome: (value) => value,
-        })
-      : null
+    timeDisplay === "relative" ? Option.getOrNull(crumbs[0]?.timestamp ?? Option.none()) : null
   const occurredLabel = t("detail.breadcrumbs.occurred")
   return (
     <div

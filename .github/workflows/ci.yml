@@ -14,7 +14,7 @@ concurrency:
 
 jobs:
   lint:
-    name: Lint and typecheck
+    name: Lint, typecheck, and build
     runs-on: ubuntu-latest
     timeout-minutes: 10
     steps:
@@ -22,28 +22,37 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: voidzero-dev/setup-vp@12ac3887d08942687c0a9b09c59b320aacd7bf11 # v1.22.1
+      - uses: voidzero-dev/setup-vp@18364cd6654b7cbd8e66ce9e864c858e19681f28 # v1.23.1
+        env:
+          VP_GIT_HOOKS: "0"
         with:
           cache: true
           cache-toolchain: true
           run-install: |
             - args: ['--frozen-lockfile']
-      - name: Typecheck, lint, and format
-        run: vp check --deny-warnings --continue-on-error
-      - name: Lint styles
-        run: vp run stylelint
-      - name: Fallow checks
-        run: vp run fallow:check
-      - name: Fallow changed-code audit
+      - name: Restore Vite Task cache
+        id: vite-task-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules/.vite/task-cache
+          key: vite-task-lint-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            vite-task-lint-${{ runner.os }}-${{ runner.arch }}-
+      - name: Typecheck, lint, format, Fallow, i18n, migrations, and build
+        run: vp run --no-bail --log grouped ci:lint
+      - name: Fallow PR audit and security gate
         if: github.event_name == 'pull_request'
-        run: vp exec fallow audit --base "${{ github.event.pull_request.base.sha }}" --format compact --quiet
-      - name: Fallow security gate
-        if: github.event_name == 'pull_request'
-        run: vp exec fallow security --gate new --changed-since "${{ github.event.pull_request.base.sha }}" --quiet
-      - name: Check translations
-        run: vp run i18n:check
-      - name: Check Drizzle migrations
-        run: vp run db:check
+        env:
+          PR_BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: |
+          vp exec fallow audit --base "$PR_BASE_SHA" --format compact --quiet
+          vp exec fallow security --gate new --changed-since "$PR_BASE_SHA" --quiet
+      - name: Save Vite Task cache
+        if: success()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules/.vite/task-cache
+          key: ${{ steps.vite-task-cache.outputs.cache-primary-key }}
 
   test:
     name: Test
@@ -51,47 +60,67 @@ jobs:
     timeout-minutes: 10
     env:
       TEST_DATABASE_URL: postgres://watchpost:watchpost@localhost:5432/postgres
-    services:
-      postgres:
-        image: postgres@sha256:123b17998ccaf47e53b502e8c6a1e79afd8f579c6f3eec83c563da026f957395 # 18-alpine
-        env:
-          POSTGRES_USER: watchpost
-          POSTGRES_PASSWORD: watchpost
-          POSTGRES_DB: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U watchpost -d postgres"
-          --health-interval 5s
-          --health-timeout 3s
-          --health-retries 10
     steps:
+      - name: Start PostgreSQL (async)
+        run: |
+          nohup docker run -d --name watchpost-pg \
+            -p 5432:5432 \
+            -e POSTGRES_USER=watchpost \
+            -e POSTGRES_PASSWORD=watchpost \
+            -e POSTGRES_DB=postgres \
+            --mount type=tmpfs,destination=/var/lib/postgresql \
+            postgres@sha256:123b17998ccaf47e53b502e8c6a1e79afd8f579c6f3eec83c563da026f957395 \
+            -c fsync=off \
+            -c synchronous_commit=off \
+            -c full_page_writes=off \
+            -c checkpoint_timeout=30min \
+            -c max_wal_size=1GB \
+            -c shared_buffers=256MB \
+            </dev/null >/tmp/pg-start.log 2>&1 &
+          echo $! > /tmp/pg-start.pid
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: voidzero-dev/setup-vp@12ac3887d08942687c0a9b09c59b320aacd7bf11 # v1.22.1
+      - uses: voidzero-dev/setup-vp@18364cd6654b7cbd8e66ce9e864c858e19681f28 # v1.23.1
         with:
           cache: true
           cache-toolchain: true
           run-install: |
-            - args: ['--frozen-lockfile']
-      - run: vp run test
-
-  build:
-    name: Build
-    runs-on: ubuntu-latest
-    timeout-minutes: 10
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+            - args: ['--frozen-lockfile', '--ignore-scripts']
+      - name: Restore Vite Task cache
+        id: vite-task-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          persist-credentials: false
-      - uses: voidzero-dev/setup-vp@12ac3887d08942687c0a9b09c59b320aacd7bf11 # v1.22.1
+          path: node_modules/.vite/task-cache
+          key: vite-task-test-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            vite-task-test-${{ runner.os }}-${{ runner.arch }}-
+      - name: Wait for PostgreSQL
+        run: |
+          pid=$(cat /tmp/pg-start.pid)
+          while kill -0 "$pid" 2>/dev/null; do
+            sleep 0.2
+          done
+          if ! docker ps -q -f name=^/watchpost-pg$ | grep -q .; then
+            cat /tmp/pg-start.log
+            exit 1
+          fi
+          for _ in $(seq 1 150); do
+            if docker exec watchpost-pg pg_isready -U watchpost -d postgres >/dev/null 2>&1; then
+              exit 0
+            fi
+            sleep 0.2
+          done
+          docker logs watchpost-pg
+          exit 1
+      - name: Run unit and integration tests
+        run: vp run --no-bail --log grouped ci:test
+      - name: Save Vite Task cache
+        if: success()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         with:
-          cache: true
-          cache-toolchain: true
-          run-install: |
-            - args: ['--frozen-lockfile']
-      - run: vp run -r build
+          path: node_modules/.vite/task-cache
+          key: ${{ steps.vite-task-cache.outputs.cache-primary-key }}
 
   e2e:
     name: Browser E2E smoke
@@ -99,38 +128,83 @@ jobs:
     timeout-minutes: 10
     env:
       TEST_DATABASE_URL: postgres://watchpost:watchpost@localhost:5432/postgres
-    services:
-      postgres:
-        image: postgres@sha256:123b17998ccaf47e53b502e8c6a1e79afd8f579c6f3eec83c563da026f957395 # 18-alpine
-        env:
-          POSTGRES_USER: watchpost
-          POSTGRES_PASSWORD: watchpost
-          POSTGRES_DB: postgres
-        ports:
-          - 5432:5432
-        options: >-
-          --health-cmd "pg_isready -U watchpost -d postgres"
-          --health-interval 5s
-          --health-timeout 3s
-          --health-retries 10
     steps:
+      - name: Start PostgreSQL (async)
+        run: |
+          nohup docker run -d --name watchpost-pg \
+            -p 5432:5432 \
+            -e POSTGRES_USER=watchpost \
+            -e POSTGRES_PASSWORD=watchpost \
+            -e POSTGRES_DB=postgres \
+            --mount type=tmpfs,destination=/var/lib/postgresql \
+            postgres@sha256:123b17998ccaf47e53b502e8c6a1e79afd8f579c6f3eec83c563da026f957395 \
+            -c fsync=off \
+            -c synchronous_commit=off \
+            -c full_page_writes=off \
+            -c checkpoint_timeout=30min \
+            -c max_wal_size=1GB \
+            -c shared_buffers=256MB \
+            </dev/null >/tmp/pg-start.log 2>&1 &
+          echo $! > /tmp/pg-start.pid
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: voidzero-dev/setup-vp@12ac3887d08942687c0a9b09c59b320aacd7bf11 # v1.22.1
+      - uses: voidzero-dev/setup-vp@18364cd6654b7cbd8e66ce9e864c858e19681f28 # v1.23.1
         with:
           cache: true
           cache-toolchain: true
           run-install: |
-            - args: ['--frozen-lockfile']
+            - args: ['--frozen-lockfile', '--ignore-scripts']
+      - name: Restore Vite Task cache
+        id: vite-task-cache
+        uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules/.vite/task-cache
+          key: vite-task-e2e-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            vite-task-e2e-${{ runner.os }}-${{ runner.arch }}-
+      - name: Resolve Playwright version
+        id: playwright
+        run: echo "version=$(node -p "require('./node_modules/@playwright/test/package.json').version")" >> "$GITHUB_OUTPUT"
+      - name: Cache Playwright Chromium
+        id: playwright-cache
+        uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ runner.arch }}-${{ steps.playwright.outputs.version }}
       - name: Install Playwright Chromium
-        run: vp exec playwright install --with-deps chromium --only-shell
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
+        run: vp exec playwright install chromium --only-shell
+      - name: Wait for PostgreSQL
+        run: |
+          pid=$(cat /tmp/pg-start.pid)
+          while kill -0 "$pid" 2>/dev/null; do
+            sleep 0.2
+          done
+          if ! docker ps -q -f name=^/watchpost-pg$ | grep -q .; then
+            cat /tmp/pg-start.log
+            exit 1
+          fi
+          for _ in $(seq 1 150); do
+            if docker exec watchpost-pg pg_isready -U watchpost -d postgres >/dev/null 2>&1; then
+              exit 0
+            fi
+            sleep 0.2
+          done
+          docker logs watchpost-pg
+          exit 1
       - name: Run browser smoke tests
         run: vp run test:e2e
+      - name: Save Vite Task cache
+        if: success()
+        uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: node_modules/.vite/task-cache
+          key: ${{ steps.vite-task-cache.outputs.cache-primary-key }}
 
   validate:
     name: Check, test, and build
-    needs: [lint, test, build, e2e]
+    needs: [lint, test, e2e]
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:

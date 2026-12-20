@@ -26,7 +26,7 @@ vp run fallow:check      # dead-code、dupes、health、architecture、flags
 vp run fallow:audit      # 只检查相对基准分支的变更文件
 ```
 
-首次 E2E 前执行 `vpx playwright install chromium --only-shell`。本地数据库来自 `compose.yaml` 与 `.env`；CI 用 PostgreSQL service 与 `TEST_DATABASE_URL`。`integration` 的 `globalSetup` 按 `drizzle/` 哈希维护 `watchpost_test_template`，每个套件通过 `withTestPostgres` 克隆 `watchpost_test_<hex>`，默认真实时钟，每用例前清空业务表，退出后删除临时库，绝不触碰开发库；需要虚拟时钟时传 `{ clock: "test" }`。
+首次 E2E 前执行 `vpx playwright install chromium --only-shell`。本地数据库来自 `compose.yaml` 与 `.env`；CI 用 PostgreSQL 容器与 `TEST_DATABASE_URL`。`integration` 的 `globalSetup` 按 `drizzle/` 哈希维护 `watchpost_test_template`，每个套件通过 `withTestPostgres` 克隆 `watchpost_test_<hex>`，默认真实时钟，每用例前清空业务表，退出后删除临时库，绝不触碰开发库；需要虚拟时钟时传 `{ clock: "test" }`。
 
 ## 编写约定
 

@@ -30,6 +30,7 @@ test("控制台创建告警规则后触发命中、投递失败并可通过手�
       ],
     }),
   )
+  await env.flushActionLogWindow()
 
   await expect
     .poll(() => env.webhook.received().length, { message: "等待首次失败投递到达本地 webhook" })
