@@ -5,10 +5,11 @@ import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
 import { useSessionUserId } from "#/auth/client.ts"
+import { EventBody } from "#/domains/events/detail/EventBody.tsx"
+import { IssueRetentionNotice } from "#/domains/issues/controls/IssueRetentionNotice.tsx"
 import { useAsideOpen } from "#/domains/issues/detail/aside.ts"
 import { IssueCopyAsMenu } from "#/domains/issues/detail/CopyAsMenu.tsx"
 import { demoDetailSections } from "#/domains/issues/detail/demo.ts"
-import { IssueEventBody } from "#/domains/issues/detail/EventBody.tsx"
 import { IssueEventsTable } from "#/domains/issues/detail/EventsTable.tsx"
 import { IssueDetailHeader, type IssueProject } from "#/domains/issues/detail/Header.tsx"
 import { IssueDetailRail } from "#/domains/issues/detail/Rail.tsx"
@@ -21,7 +22,6 @@ import { IssueTagDrawer } from "#/domains/issues/detail/TagDrawer.tsx"
 import { IssueTagsPanel } from "#/domains/issues/detail/Tags.tsx"
 import { IssueDetailToolbar } from "#/domains/issues/detail/Toolbar.tsx"
 import { IssueEventVolume } from "#/domains/issues/detail/Volume.tsx"
-import { IssueRetentionNotice } from "#/domains/issues/IssueRetentionNotice.tsx"
 import {
   issueQueries,
   useDeleteIssue,
@@ -31,12 +31,12 @@ import {
   type IssueDetailFilters,
   type IssueEventFilters,
 } from "#/domains/issues/queries.ts"
-import { issueSearchErrorMessage } from "#/domains/issues/search-errors.ts"
+import { issueSearchErrorMessage } from "#/domains/issues/search/errors.ts"
 import {
   parseIssueDetailSearch,
   type IssueDetailSearch,
   type IssueDetailSearchPatch,
-} from "#/domains/issues/search.ts"
+} from "#/domains/issues/search/params.ts"
 import { organizationQueries, useOrganizationMembers } from "#/domains/organizations/queries.ts"
 import { useProjects } from "#/domains/projects/queries.ts"
 import { compact } from "#/shared/lib/object.ts"
@@ -344,7 +344,7 @@ function IssueDetailContent({
                   </EmptyHeader>
                 </Empty>
               ) : (
-                <IssueEventBody
+                <EventBody
                   event={eventQuery.data.selected.value}
                   projectId={projectId}
                   onShowTag={openDrawer}

@@ -24,15 +24,156 @@
   },
   "boundaries": {
     "zones": [
-      { "name": "apps", "patterns": ["apps/**"] },
+      { "name": "console-ui", "patterns": ["apps/console/src/ui/**"] },
+      { "name": "console-shared", "patterns": ["apps/console/src/shared/**"] },
+      { "name": "console-traces", "patterns": ["apps/console/src/domains/traces/**"] },
+      { "name": "console-events", "patterns": ["apps/console/src/domains/events/**"] },
+      { "name": "console-issues-list", "patterns": ["apps/console/src/domains/issues/list/**"] },
+      {
+        "name": "console-issues-detail",
+        "patterns": ["apps/console/src/domains/issues/detail/**"]
+      },
+      {
+        "name": "console-issues-core",
+        "patterns": [
+          "apps/console/src/domains/issues/queries.ts",
+          "apps/console/src/domains/issues/format.ts",
+          "apps/console/src/domains/issues/search/**",
+          "apps/console/src/domains/issues/controls/**"
+        ]
+      },
+      {
+        "name": "console-domains",
+        "patterns": [
+          "apps/console/src/domains/account/**",
+          "apps/console/src/domains/alerts/**",
+          "apps/console/src/domains/organizations/**",
+          "apps/console/src/domains/projects/**",
+          "apps/console/src/domains/releases/**",
+          "apps/console/src/domains/settings/**",
+          "apps/console/src/domains/usage/**"
+        ]
+      },
+      {
+        "name": "console-auth",
+        "patterns": ["apps/console/src/auth/**"]
+      },
+      {
+        "name": "console-layout",
+        "patterns": ["apps/console/src/app/**", "apps/console/src/layout/**"]
+      },
+      {
+        "name": "console-routes",
+        "patterns": ["apps/console/src/routes/**", "apps/console/src/*", "apps/console/test/**"]
+      },
+      {
+        "name": "apps",
+        "patterns": [
+          "apps/api/**",
+          "apps/demo/**",
+          "apps/ops/**",
+          "apps/relay/**",
+          "apps/worker/**"
+        ]
+      },
       { "name": "packages", "patterns": ["packages/**"] },
       { "name": "tests", "patterns": ["tests/**"] },
       { "name": "scripts", "patterns": ["scripts/**"] }
     ],
     "rules": [
+      { "from": "console-ui", "allow": ["console-ui"] },
+      { "from": "console-shared", "allow": ["console-shared", "console-ui", "packages"] },
+      {
+        "from": "console-auth",
+        "allow": ["console-auth", "console-shared", "console-ui", "packages"]
+      },
+      {
+        "from": "console-traces",
+        "allow": ["console-traces", "console-shared", "console-ui", "packages"]
+      },
+      {
+        "from": "console-events",
+        "allow": ["console-events", "console-traces", "console-shared", "console-ui", "packages"]
+      },
+      {
+        "from": "console-issues-core",
+        "allow": [
+          "console-issues-core",
+          "console-domains",
+          "console-shared",
+          "console-ui",
+          "packages"
+        ]
+      },
+      {
+        "from": "console-issues-list",
+        "allow": [
+          "console-issues-list",
+          "console-issues-core",
+          "console-events",
+          "console-domains",
+          "console-shared",
+          "console-ui",
+          "packages"
+        ]
+      },
+      {
+        "from": "console-issues-detail",
+        "allow": [
+          "console-issues-detail",
+          "console-issues-core",
+          "console-events",
+          "console-domains",
+          "console-layout",
+          "console-shared",
+          "console-ui",
+          "packages"
+        ]
+      },
+      {
+        "from": "console-domains",
+        "allow": [
+          "console-domains",
+          "console-issues-core",
+          "console-auth",
+          "console-layout",
+          "console-shared",
+          "console-ui",
+          "packages"
+        ]
+      },
+      {
+        "from": "console-layout",
+        "allow": [
+          "console-layout",
+          "console-auth",
+          "console-domains",
+          "console-issues-core",
+          "console-shared",
+          "console-ui",
+          "packages"
+        ]
+      },
+      {
+        "from": "console-routes",
+        "allow": [
+          "console-routes",
+          "console-layout",
+          "console-auth",
+          "console-domains",
+          "console-issues-core",
+          "console-issues-list",
+          "console-issues-detail",
+          "console-events",
+          "console-traces",
+          "console-shared",
+          "console-ui",
+          "packages"
+        ]
+      },
       { "from": "apps", "allow": ["apps", "packages"] },
       { "from": "packages", "allow": ["packages"] },
-      { "from": "tests", "allow": ["apps", "packages", "tests"] },
+      { "from": "tests", "allow": ["apps", "console-routes", "packages", "tests"] },
       { "from": "scripts", "allow": ["apps", "packages", "scripts"] }
     ]
   },

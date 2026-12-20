@@ -1,10 +1,13 @@
 @import "./ui/index.css";
-@import "./domains/issues/issue-table.css";
-@import "./domains/issues/issue-filters.css";
 @import "./layout/layout.css";
-@import "./domains/issues/issues.css";
-@import "./domains/issues/detail/detail.css";
 @import "./auth/auth.css";
+@import "./domains/issues/controls/filters.css";
+@import "./domains/issues/list/list.css";
+@import "./domains/issues/detail/detail.css";
+@import "./domains/events/detail/event-detail.css";
+@import "./domains/events/detail/stack-trace/stack-trace.css";
+@import "./domains/events/detail/breadcrumbs/breadcrumbs.css";
+@import "./domains/traces/trace-waterfall.css";
 @source "./ui";
 
 .console-shell {

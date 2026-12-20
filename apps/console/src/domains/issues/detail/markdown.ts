@@ -2,7 +2,7 @@ import type { Issue, StoredEvent } from "@watchpost/contract"
 import { Option } from "effect"
 import type { TFunction } from "i18next"
 
-import { breadcrumbsFrom, contextsFrom, tagsFrom } from "#/domains/issues/detail/event-view.ts"
+import { breadcrumbsFrom, contextsFrom, tagsFrom } from "#/domains/events/detail/event-view.ts"
 import { formatUtcTime } from "#/shared/lib/time.ts"
 
 export type MarkdownInput = {

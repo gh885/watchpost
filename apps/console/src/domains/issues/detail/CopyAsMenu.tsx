@@ -1,18 +1,16 @@
 import { IconChevron } from "@sentry/icons/chevron"
-import { IconCopy } from "@sentry/icons/copy"
 import type { Issue, StoredEvent } from "@watchpost/contract"
-import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
-import { eventMarkdown } from "#/domains/issues/detail/markdown.ts"
 import { copyWithToast } from "#/shared/lib/clipboard.ts"
 import {
-  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/index.ts"
+
+import { eventMarkdown } from "./markdown.ts"
 
 export function IssueCopyAsMenu({
   issue,
@@ -50,32 +48,6 @@ export function IssueCopyAsMenu({
         >
           {t("detail.copyAs.markdown")}
         </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  )
-}
-
-export function EventCopyAsDropdown({
-  children,
-  menu = false,
-}: {
-  readonly children: ReactNode
-  readonly menu?: boolean
-}) {
-  const { t } = useTranslation("issues")
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={<Button size="sm" variant="outline" aria-label={t("detail.event.copyAs")} />}
-      >
-        <span className="flex items-center gap-1.5">
-          <IconCopy aria-hidden="true" className="size-3" />
-          {t("detail.event.copyAs")}
-          <IconChevron direction="down" aria-hidden="true" className="size-3" />
-        </span>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" sideOffset={6}>
-        {menu ? <div className="console-issue-detail-stack-menu">{children}</div> : children}
       </DropdownMenuContent>
     </DropdownMenu>
   )

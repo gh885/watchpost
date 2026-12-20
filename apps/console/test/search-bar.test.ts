@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test"
 
-import { parseIssueSearchTokens } from "#/domains/issues/search-query.ts"
+import { parseIssueSearchTokens } from "#/domains/issues/search/query.ts"
 import { committableDraftTokens } from "@/components/search/query.ts"
 import {
   INITIAL_SEARCH_BAR_STATE,
