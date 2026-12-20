@@ -682,12 +682,10 @@
 
 .console-issue-detail-breadcrumbs-row:last-child {
   margin-bottom: 0;
-  background-color: var(--color-card);
 }
 
-.console-issue-detail-breadcrumbs-timeline[data-continue-line="true"]
-  .console-issue-detail-breadcrumbs-row:last-child {
-  background-color: transparent;
+.console-issue-detail-breadcrumbs-row[data-mask-line="true"] {
+  background-color: var(--color-card);
 }
 
 .console-issue-detail-breadcrumbs-row[data-type="error"],
@@ -1146,7 +1144,7 @@
   line-height: 16.8px;
 }
 
-:root [data-slot="drawer-popup"]:has(.console-issue-detail-breadcrumbs-drawer) {
+[data-slot="drawer-popup"]:has(.console-issue-detail-breadcrumbs-drawer) {
   --drawer-content-width: 50vw;
 
   border: 0;

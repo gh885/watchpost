@@ -33,6 +33,7 @@ import {
   type BreadcrumbView,
 } from "#/domains/issues/detail/event-view.ts"
 import { EventSection } from "#/domains/issues/detail/EventSection.tsx"
+import { EventMenuChoice } from "#/domains/issues/detail/MenuChoice.tsx"
 import { copyWithToast } from "#/shared/lib/clipboard.ts"
 import {
   Button,
@@ -420,6 +421,114 @@ function MessageText({ children }: { readonly children: ReactNode }) {
   return <div className="console-issue-detail-breadcrumbs-message">{children}</div>
 }
 
+function nonEmptyRecord(
+  record: Readonly<Record<string, unknown>>,
+): Readonly<Record<string, unknown>> | undefined {
+  return Object.keys(record).length > 0 ? record : undefined
+}
+
+function HttpCrumbContent({
+  crumb,
+  data,
+  message,
+  maxDepth,
+}: {
+  readonly crumb: BreadcrumbView
+  readonly data: Option.Option<Readonly<Record<string, unknown>>>
+  readonly message: ReactNode
+  readonly maxDepth: number
+}) {
+  const record = Option.getOrElse(data, () => EMPTY_RECORD)
+  const { method, url, status_code: statusCode, ...otherData } = record
+  const showUrlLink = typeof url === "string" && isValidUrl(url)
+  const hasHttpLine = method !== undefined || url !== undefined || statusCode !== undefined
+  const other = nonEmptyRecord(otherData)
+  return (
+    <>
+      {message}
+      {hasHttpLine && (
+        <MessageText>
+          {method !== undefined && `${formatExceptionValue(method)}: `}
+          {typeof url === "string" ? (
+            showUrlLink ? (
+              <a
+                className="console-issue-detail-breadcrumbs-url"
+                href={url}
+                target="_blank"
+                rel="noreferrer"
+              >
+                {url}
+              </a>
+            ) : (
+              url
+            )
+          ) : (
+            formatExceptionValue(url)
+          )}
+          {statusCode !== undefined && ` [${formatExceptionValue(statusCode)}]`}
+        </MessageText>
+      )}
+      {other !== undefined && (
+        <DataBlock value={other} maxDepth={shouldCollapseData(crumb, other) ? 0 : maxDepth} />
+      )}
+    </>
+  )
+}
+
+function ExceptionCrumbContent({
+  data,
+  message,
+  maxDepth,
+}: {
+  readonly data: Option.Option<Readonly<Record<string, unknown>>>
+  readonly message: ReactNode
+  readonly maxDepth: number
+}) {
+  const record = Option.getOrElse(data, () => EMPTY_RECORD)
+  const { type, value, ...otherData } = record
+  const hasValue = value !== null && value !== undefined && value !== ""
+  const formatted = hasValue ? formatExceptionValue(value) : ""
+  const hasExceptionLine = type !== undefined || hasValue
+  const other = nonEmptyRecord(otherData)
+  return (
+    <>
+      {hasExceptionLine && (
+        <MessageText>
+          {type === undefined ? null : formatExceptionValue(type)}
+          {type !== undefined && hasValue ? ": " : null}
+          {hasValue ? formatted : null}
+        </MessageText>
+      )}
+      {message}
+      {other !== undefined && <DataBlock value={other} maxDepth={maxDepth} />}
+    </>
+  )
+}
+
+function DefaultCrumbContent({
+  crumb,
+  data,
+  message,
+  maxDepth,
+}: {
+  readonly crumb: BreadcrumbView
+  readonly data: Option.Option<Readonly<Record<string, unknown>>>
+  readonly message: ReactNode
+  readonly maxDepth: number
+}) {
+  return (
+    <>
+      {message}
+      {Option.match(data, {
+        onNone: () => null,
+        onSome: (value) => (
+          <DataBlock value={value} maxDepth={shouldCollapseData(crumb, value) ? 0 : maxDepth} />
+        ),
+      })}
+    </>
+  )
+}
+
 function CrumbContent({
   crumb,
   fullyExpanded,
@@ -434,74 +543,12 @@ function CrumbContent({
   const data = Option.map(crumb.data, cleanBreadcrumbData)
   const maxDepth = fullyExpanded ? Number.POSITIVE_INFINITY : 1
   if (crumb.type === "http") {
-    const record = Option.getOrElse(data, () => EMPTY_RECORD)
-    const { method, url, status_code: statusCode, ...otherData } = record
-    const showUrlLink = typeof url === "string" && isValidUrl(url)
-    const hasHttpLine = method !== undefined || url !== undefined || statusCode !== undefined
-    const other = Object.keys(otherData).length > 0 ? otherData : undefined
-    return (
-      <>
-        {message}
-        {hasHttpLine && (
-          <MessageText>
-            {method !== undefined && `${formatExceptionValue(method)}: `}
-            {typeof url === "string" ? (
-              showUrlLink ? (
-                <a
-                  className="console-issue-detail-breadcrumbs-url"
-                  href={url}
-                  target="_blank"
-                  rel="noreferrer"
-                >
-                  {url}
-                </a>
-              ) : (
-                url
-              )
-            ) : (
-              formatExceptionValue(url)
-            )}
-            {statusCode !== undefined && ` [${formatExceptionValue(statusCode)}]`}
-          </MessageText>
-        )}
-        {other !== undefined && (
-          <DataBlock value={other} maxDepth={shouldCollapseData(crumb, other) ? 0 : maxDepth} />
-        )}
-      </>
-    )
+    return <HttpCrumbContent crumb={crumb} data={data} message={message} maxDepth={maxDepth} />
   }
   if (crumb.type === "warning" || crumb.type === "error") {
-    const record = Option.getOrElse(data, () => EMPTY_RECORD)
-    const { type, value, ...otherData } = record
-    const hasValue = value !== null && value !== undefined && value !== ""
-    const formatted = hasValue ? formatExceptionValue(value) : ""
-    const hasExceptionLine = type !== undefined || hasValue
-    const other = Object.keys(otherData).length > 0 ? otherData : undefined
-    return (
-      <>
-        {hasExceptionLine && (
-          <MessageText>
-            {type === undefined ? null : formatExceptionValue(type)}
-            {type !== undefined && hasValue ? ": " : null}
-            {hasValue ? formatted : null}
-          </MessageText>
-        )}
-        {message}
-        {other !== undefined && <DataBlock value={other} maxDepth={maxDepth} />}
-      </>
-    )
+    return <ExceptionCrumbContent data={data} message={message} maxDepth={maxDepth} />
   }
-  return (
-    <>
-      {message}
-      {Option.match(data, {
-        onNone: () => null,
-        onSome: (value) => (
-          <DataBlock value={value} maxDepth={shouldCollapseData(crumb, value) ? 0 : maxDepth} />
-        ),
-      })}
-    </>
-  )
+  return <DefaultCrumbContent crumb={crumb} data={data} message={message} maxDepth={maxDepth} />
 }
 
 function CrumbTimestamp({
@@ -546,6 +593,7 @@ function BreadcrumbRow({
   startTimestamp,
   fullyExpanded,
   occurredLabel,
+  maskLine,
 }: {
   readonly crumb: BreadcrumbView
   readonly locale: string
@@ -553,6 +601,7 @@ function BreadcrumbRow({
   readonly startTimestamp: number | null
   readonly fullyExpanded: boolean
   readonly occurredLabel: string
+  readonly maskLine: boolean
 }) {
   const { t } = useTranslation("issues")
   const level = Option.getOrElse(crumb.level, () => undefined)
@@ -562,6 +611,7 @@ function BreadcrumbRow({
       data-type={crumb.type}
       data-level={level}
       data-virtual={crumb.virtual || undefined}
+      data-mask-line={maskLine || undefined}
     >
       <div className="console-issue-detail-breadcrumbs-icon">
         <TypeIcon type={crumb.type} />
@@ -626,7 +676,7 @@ function BreadcrumbTimeline({
       className="console-issue-detail-breadcrumbs-timeline"
       data-continue-line={continueLine || undefined}
     >
-      {crumbs.map((crumb) => (
+      {crumbs.map((crumb, index) => (
         <BreadcrumbRow
           key={crumb.id}
           crumb={crumb}
@@ -635,6 +685,7 @@ function BreadcrumbTimeline({
           startTimestamp={startTimestamp}
           fullyExpanded={fullyExpanded}
           occurredLabel={occurredLabel}
+          maskLine={!continueLine && index === crumbs.length - 1}
         />
       ))}
     </div>
@@ -743,22 +794,43 @@ function CopyDropdown({
   )
 }
 
-function ChoiceItem({
+function FilterOptionRow({
+  option,
   selected,
-  onClick,
-  children,
+  onToggle,
 }: {
+  readonly option: FilterOption
   readonly selected: boolean
-  readonly onClick: () => void
-  readonly children: string
+  readonly onToggle: (value: string, checked: boolean) => void
 }) {
   return (
-    <DropdownMenuItem data-active={selected || undefined} onClick={onClick}>
-      <span className="console-issue-detail-stack-menu-check">
-        {selected && <IconCheckmark aria-hidden="true" />}
-      </span>
-      <span>{children}</span>
-    </DropdownMenuItem>
+    <li>
+      <DropdownMenuCheckboxItem
+        checked={selected}
+        onCheckedChange={(checked) => {
+          onToggle(option.value, checked)
+        }}
+      >
+        <span
+          className="console-issue-detail-breadcrumbs-filter-check"
+          data-checked={selected || undefined}
+        >
+          {selected && <IconCheckmark aria-hidden="true" />}
+        </span>
+        {option.kind === "type" ? (
+          <>
+            <span className="console-issue-detail-breadcrumbs-type-icon" data-type={option.type}>
+              <TypeIcon type={option.type} />
+            </span>
+            <span>{option.label}</span>
+          </>
+        ) : (
+          <span className="console-issue-detail-breadcrumbs-filter-level" data-level={option.level}>
+            {option.label}
+          </span>
+        )}
+      </DropdownMenuCheckboxItem>
+    </li>
   )
 }
 
@@ -799,33 +871,14 @@ function FilterMenu({
                 {t("detail.breadcrumbs.types")}
               </div>
               <ul className="console-issue-detail-breadcrumbs-filter-options">
-                {typeOptions.map((option) => {
-                  const selected = selectedFilters.has(option.value)
-                  return (
-                    <li key={option.value}>
-                      <DropdownMenuCheckboxItem
-                        checked={selected}
-                        onCheckedChange={(checked) => {
-                          onToggle(option.value, checked)
-                        }}
-                      >
-                        <span
-                          className="console-issue-detail-breadcrumbs-filter-check"
-                          data-checked={selected || undefined}
-                        >
-                          {selected && <IconCheckmark aria-hidden="true" />}
-                        </span>
-                        <span
-                          className="console-issue-detail-breadcrumbs-type-icon"
-                          data-type={option.type}
-                        >
-                          <TypeIcon type={option.type} />
-                        </span>
-                        <span>{option.label}</span>
-                      </DropdownMenuCheckboxItem>
-                    </li>
-                  )
-                })}
+                {typeOptions.map((option) => (
+                  <FilterOptionRow
+                    key={option.value}
+                    option={option}
+                    selected={selectedFilters.has(option.value)}
+                    onToggle={onToggle}
+                  />
+                ))}
               </ul>
             </li>
           )}
@@ -835,32 +888,14 @@ function FilterMenu({
                 {t("detail.breadcrumbs.levels")}
               </div>
               <ul className="console-issue-detail-breadcrumbs-filter-options">
-                {levelOptions.map((option) => {
-                  const selected = selectedFilters.has(option.value)
-                  return (
-                    <li key={option.value}>
-                      <DropdownMenuCheckboxItem
-                        checked={selected}
-                        onCheckedChange={(checked) => {
-                          onToggle(option.value, checked)
-                        }}
-                      >
-                        <span
-                          className="console-issue-detail-breadcrumbs-filter-check"
-                          data-checked={selected || undefined}
-                        >
-                          {selected && <IconCheckmark aria-hidden="true" />}
-                        </span>
-                        <span
-                          className="console-issue-detail-breadcrumbs-filter-level"
-                          data-level={option.level}
-                        >
-                          {option.label}
-                        </span>
-                      </DropdownMenuCheckboxItem>
-                    </li>
-                  )
-                })}
+                {levelOptions.map((option) => (
+                  <FilterOptionRow
+                    key={option.value}
+                    option={option}
+                    selected={selectedFilters.has(option.value)}
+                    onToggle={onToggle}
+                  />
+                ))}
               </ul>
             </li>
           )}
@@ -1049,22 +1084,22 @@ function BreadcrumbsDrawer({
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" sideOffset={6}>
                   <div className="console-issue-detail-stack-menu">
-                    <ChoiceItem
+                    <EventMenuChoice
                       selected={sort === "newest"}
                       onClick={() => {
                         onSortChange("newest")
                       }}
                     >
                       {t("detail.breadcrumbs.newest")}
-                    </ChoiceItem>
-                    <ChoiceItem
+                    </EventMenuChoice>
+                    <EventMenuChoice
                       selected={sort === "oldest"}
                       onClick={() => {
                         onSortChange("oldest")
                       }}
                     >
                       {t("detail.breadcrumbs.oldest")}
-                    </ChoiceItem>
+                    </EventMenuChoice>
                   </div>
                 </DropdownMenuContent>
               </DropdownMenu>
@@ -1087,22 +1122,22 @@ function BreadcrumbsDrawer({
                 </DropdownMenuTrigger>
                 <DropdownMenuContent align="end" sideOffset={6}>
                   <div className="console-issue-detail-stack-menu">
-                    <ChoiceItem
+                    <EventMenuChoice
                       selected={timeDisplay === "relative"}
                       onClick={() => {
                         onTimeDisplayChange("relative")
                       }}
                     >
                       {t("detail.breadcrumbs.relative")}
-                    </ChoiceItem>
-                    <ChoiceItem
+                    </EventMenuChoice>
+                    <EventMenuChoice
                       selected={timeDisplay === "absolute"}
                       onClick={() => {
                         onTimeDisplayChange("absolute")
                       }}
                     >
                       {t("detail.breadcrumbs.absolute")}
-                    </ChoiceItem>
+                    </EventMenuChoice>
                   </div>
                 </DropdownMenuContent>
               </DropdownMenu>
