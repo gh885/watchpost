@@ -27,41 +27,109 @@ const SensitiveKeySchema = Schema.Literals([
   "csrf_token",
 ])
 
-const ValidCreditCardSchema = Schema.Literals([
-  "4111111111111111",
-  "4111-1111 1111-1111",
-  "378282246310005",
-  "5500000000000004",
-  "6011000990139424",
+const CardDigits14Schema = Schema.String.check(Schema.isPattern(/^[0-9]{14}$/u))
+
+const CardSeparatorSchema = Schema.Literals(["", "-", " "])
+
+const NonZeroDigitOffsetSchema = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 9 }))
+
+const PathSegmentsSchema = Schema.Array(SafeWordSchema).check(
+  Schema.isMinLength(1),
+  Schema.isMaxLength(6),
+)
+
+const NestedKeySchema = Schema.Union([
+  SafeWordSchema,
+  SensitiveKeySchema,
+  Schema.Literals(["Cookie", "set-cookie", "User-Agent", "headers", "tags"]),
 ])
 
-const InvalidLuhnCardSchema = Schema.Literals([
-  "4111111111111112",
-  "4510944073809921",
-  "378282246310006",
+const NestedLeafSchema = Schema.Union([
+  SafeWordSchema,
+  Schema.Int.check(Schema.isBetween({ minimum: -100, maximum: 100 })),
+  Schema.Boolean,
+  Schema.Null,
 ])
+
+const luhnCheckDigit = (digitsWithoutCheck: string): number => {
+  let sum = 0
+  let doubleNext = true
+  for (let index = digitsWithoutCheck.length - 1; index >= 0; index -= 1) {
+    let digit = Number(digitsWithoutCheck[index])
+    if (doubleNext) {
+      digit *= 2
+      if (digit > 9) digit -= 9
+    }
+    sum += digit
+    doubleNext = !doubleNext
+  }
+  return (10 - (sum % 10)) % 10
+}
+
+const formatVisa16 = (body14: string, checkDigit: number, separator: string): string => {
+  const digits = `4${body14}${checkDigit}`
+  if (separator === "") return digits
+  return `${digits.slice(0, 4)}${separator}${digits.slice(4, 8)}${separator}${digits.slice(8, 12)}${separator}${digits.slice(12, 16)}`
+}
+
+const buildNestedAtPath = (
+  segments: readonly string[],
+  leaf: Record<string, unknown>,
+  wrapInArray: boolean,
+): unknown => {
+  let current: unknown = wrapInArray ? [leaf] : leaf
+  for (let index = segments.length - 1; index >= 0; index -= 1) {
+    const segment = segments[index]
+    if (segment !== undefined) {
+      current = { [segment]: current }
+    }
+  }
+  return current
+}
+
+type ArbitraryNode =
+  | string
+  | number
+  | boolean
+  | null
+  | readonly ArbitraryNode[]
+  | { readonly [key: string]: ArbitraryNode }
+
+const NestedNodeSchema: Schema.Schema<ArbitraryNode> = Schema.suspend(() =>
+  Schema.Union([
+    NestedLeafSchema,
+    Schema.Array(NestedNodeSchema).check(Schema.isMaxLength(4)),
+    Schema.Record(NestedKeySchema, NestedNodeSchema),
+  ]),
+)
 
 const serialize = (value: unknown): string => JSON.stringify(value)
 
 describe("scrubEvent 落库前脱敏不变量与 PBT", () => {
   it.prop(
-    "敏感键在任意嵌套深度与 headers 二元组数组中永不泄漏原文",
-    [SensitiveKeySchema, SecretTokenSchema, SafeWordSchema],
-    ([sensitiveKey, secret, safeKey]) => {
-      const input: RawEvent = {
-        extra: {
-          nested: {
-            [sensitiveKey]: secret,
-            [safeKey]: "plain-value",
-          },
-          list: [{ [sensitiveKey]: secret }],
+    "敏感键在任意嵌套深度与 headers/tags 二元组数组中永不泄漏原文",
+    [PathSegmentsSchema, SensitiveKeySchema, SecretTokenSchema, SafeWordSchema, Schema.Boolean],
+    ([segments, sensitiveKey, secret, safeKey, wrapInArray]) => {
+      const nested = buildNestedAtPath(
+        segments,
+        {
+          [sensitiveKey]: secret,
+          [safeKey]: "plain-value",
         },
+        wrapInArray,
+      )
+      const input: RawEvent = {
+        extra: nested,
         request: {
           headers: [
             [sensitiveKey, secret],
             ["X-Safe-Header", "keep-me"],
           ],
         },
+        tags: [
+          [sensitiveKey, secret],
+          ["safe_tag", "keep-tag"],
+        ],
       }
 
       const scrubbed = scrubEvent(input)
@@ -69,19 +137,21 @@ describe("scrubEvent 落库前脱敏不变量与 PBT", () => {
       assert.notInclude(dumped, secret, `敏感键 ${sensitiveKey} 对应的原文不应残留在脱敏结果中`)
       assert.include(dumped, "plain-value")
       assert.include(dumped, "keep-me")
+      assert.include(dumped, "keep-tag")
     },
   )
 
   it.prop(
-    "值级敏感凭据（Bearer、JWT、Luhn 卡号、URL 密码、SSN、用户路径）在正文与嵌套对象中永不泄漏",
-    [SecretTokenSchema, ValidCreditCardSchema, SafeWordSchema],
-    ([secret, card, username]) => {
+    "随机 Luhn 合法卡号（含不同分隔符）与值级敏感凭据在正文与嵌套对象中永不泄漏",
+    [SecretTokenSchema, CardDigits14Schema, CardSeparatorSchema, SafeWordSchema],
+    ([secret, body14, separator, username]) => {
+      const validCard = formatVisa16(body14, luhnCheckDigit(`4${body14}`), separator)
       const jwt = `eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiI${secret}In0.sig_${secret}`
       const input: RawEvent = {
         extra: {
           bearer: `prefix Bearer ${secret} suffix`,
           jwt,
-          card: `paid with ${card} ok`,
+          card: `paid with ${validCard} ok`,
           url: `postgres://admin:${secret}@db.internal:5432/app`,
           ssn: "tax id 123-45-6789 end",
           posixPath: `/Users/${username}/workspace/app.ts`,
@@ -103,11 +173,28 @@ describe("scrubEvent 落库前脱敏不变量与 PBT", () => {
   )
 
   it.prop(
-    "脱敏操作满足幂等性：scrubEvent(scrubEvent(x)) === scrubEvent(x)",
-    [SecretTokenSchema, ValidCreditCardSchema, SafeWordSchema],
-    ([secret, card, user]) => {
+    "任意随机 Luhn 非法 16 位数字序列不被误杀为信用卡号",
+    [CardDigits14Schema, NonZeroDigitOffsetSchema, CardSeparatorSchema],
+    ([body14, offset, separator]) => {
+      const badCheck = (luhnCheckDigit(`4${body14}`) + offset) % 10
+      const notACard = formatVisa16(body14, badCheck, separator)
+      const scrubbed = scrubEvent({ extra: { orderRef: `ref ${notACard}` } })
+      assert.deepStrictEqual(scrubbed.extra, { orderRef: `ref ${notACard}` })
+    },
+  )
+
+  it.prop(
+    "任意随机嵌套结构与含敏感载荷的 RawEvent 满足脱敏幂等性",
+    [
+      Schema.Record(NestedKeySchema, NestedNodeSchema),
+      SecretTokenSchema,
+      CardDigits14Schema,
+      SafeWordSchema,
+    ],
+    ([extraTree, secret, body14, user]) => {
+      const card = formatVisa16(body14, luhnCheckDigit(`4${body14}`), "-")
       const input: RawEvent = {
-        message: "保留顶层消息 Bearer " + secret,
+        message: `保留顶层消息 Bearer ${secret}`,
         exception: {
           values: [
             {
@@ -134,6 +221,7 @@ describe("scrubEvent 落库前脱敏不变量与 PBT", () => {
           },
         },
         extra: {
+          ...extraTree,
           password: secret,
           pem: `-----BEGIN RSA PRIVATE KEY-----\n${secret}\nSECONDLINE\n-----END RSA PRIVATE KEY-----`,
           iban: "DE89370400440532013000",
@@ -148,13 +236,10 @@ describe("scrubEvent 落库前脱敏不变量与 PBT", () => {
       const once = scrubEvent(input)
       const twice = scrubEvent(once)
       assert.deepStrictEqual(twice, once, "重复脱敏应完全幂等")
+      assert.strictEqual(once.message, input.message, "受保护顶层 message 应保持原样")
+      assert.deepStrictEqual(once.debug_meta, input.debug_meta, "受保护 debug_meta 应保持原样")
     },
   )
-
-  it.prop("Luhn 校验失败的数字序列不被误杀为信用卡号", [InvalidLuhnCardSchema], ([notACard]) => {
-    const scrubbed = scrubEvent({ extra: { orderRef: `ref ${notACard}` } })
-    assert.deepStrictEqual(scrubbed.extra, { orderRef: `ref ${notACard}` })
-  })
 })
 
 describe("scrubEvent 对齐 Relay @common:filter 的误杀与漏杀边界", () => {

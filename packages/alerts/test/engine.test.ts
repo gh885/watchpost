@@ -42,6 +42,20 @@ const positiveInt = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100
 const baseTime = Schema.Int.check(
   Schema.isBetween({ minimum: 1_700_000_000, maximum: 1_800_000_000 }),
 )
+const boundaryOffset = Schema.Literals([-1, 0, 1])
+const wideDelta = Schema.Int.check(Schema.isBetween({ minimum: -3_600, maximum: 200_000 }))
+const countProbeSchema = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("boundary"), offset: boundaryOffset }),
+  Schema.Struct({ kind: Schema.Literal("wide"), value: nonNegInt }),
+])
+const deltaProbeSchema = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("boundary"), offset: boundaryOffset }),
+  Schema.Struct({
+    kind: Schema.Literal("skew"),
+    delta: Schema.Int.check(Schema.isBetween({ minimum: -3_600, maximum: 0 })),
+  }),
+  Schema.Struct({ kind: Schema.Literal("wide"), delta: wideDelta }),
+])
 
 describe("告警求值引擎不变量", () => {
   for (const [title, condition, matchType, ignored] of [
@@ -63,27 +77,51 @@ describe("告警求值引擎不变量", () => {
       const hit = expectSome(evalRule(rule, matchType, now, eventsInWindow))
       assert.strictEqual(hit.observed, 1)
       assert.deepStrictEqual(hit.condition, rule.condition)
-      for (const other of ignored)
+      for (const other of ignored) {
         assert.isTrue(Option.isNone(evalRule(rule, other, now, eventsInWindow)))
+      }
     })
   }
 
   it.prop(
-    "event_frequency 遵循严格大于阈值语义，且仅响应 event_counted",
-    { threshold: nonNegInt, windowSeconds: positiveInt, eventsInWindow: nonNegInt, now: baseTime },
-    ({ threshold, windowSeconds, eventsInWindow, now }) => {
+    "event_frequency 在临界点与全值域遵循严格大于阈值、对计数单调，且仅响应 event_counted",
+    {
+      threshold: nonNegInt,
+      windowSeconds: positiveInt,
+      probe: countProbeSchema,
+      extra: positiveInt,
+      now: baseTime,
+    },
+    ({ threshold, windowSeconds, probe, extra, now }) => {
       const rule = makeRule(
         { type: "event_frequency", threshold, window_seconds: windowSeconds },
         0,
       )
+      const eventsInWindow =
+        probe.kind === "boundary" ? Math.max(0, threshold + probe.offset) : probe.value
       const counted = evalRule(rule, "event_counted", now, eventsInWindow)
+
       if (eventsInWindow > threshold) {
         const hit = expectSome(counted, "窗口内次数严格大于阈值时必须命中")
         assert.strictEqual(hit.observed, eventsInWindow)
         assert.deepStrictEqual(hit.condition, rule.condition)
+        const higher = expectSome(
+          evalRule(rule, "event_counted", now, eventsInWindow + extra),
+          "更大窗口计数必须保持命中单调性",
+        )
+        assert.strictEqual(higher.observed, eventsInWindow + extra)
       } else {
         assert.isTrue(Option.isNone(counted), "窗口内次数小于等于阈值时不得命中")
       }
+
+      assert.isTrue(
+        Option.isNone(evalRule(rule, "event_counted", now, threshold)),
+        "恰好等于阈值时不得命中",
+      )
+      assert.strictEqual(
+        expectSome(evalRule(rule, "event_counted", now, threshold + 1)).observed,
+        threshold + 1,
+      )
       for (const other of ["issue_created", "issue_regressed"] as const) {
         assert.isTrue(Option.isNone(evalRule(rule, other, now, threshold + 10)))
       }
@@ -91,22 +129,47 @@ describe("告警求值引擎不变量", () => {
   )
 
   it.prop(
-    "节流窗口采用左闭右开边界：间隔严格小于 throttle_seconds 抑制，达到或超过放行",
+    "节流窗口采用左闭右开边界、容忍时钟回拨且对时间间隔单调",
     {
-      throttleSeconds: positiveInt,
+      throttleSeconds: nonNegInt,
       firedAt: baseTime,
-      delta: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 200_000 })),
+      probe: deltaProbeSchema,
+      extra: positiveInt,
     },
-    ({ throttleSeconds, firedAt, delta }) => {
-      const res = evalRule(
-        makeRule({ type: "new_issue" }, throttleSeconds),
-        "issue_created",
-        firedAt + delta,
-        1,
-        Option.some(firedAt),
+    ({ throttleSeconds, firedAt, probe, extra }) => {
+      const rule = makeRule({ type: "new_issue" }, throttleSeconds)
+      const delta =
+        probe.kind === "boundary"
+          ? throttleSeconds + probe.offset
+          : probe.kind === "skew"
+            ? probe.delta
+            : probe.delta
+      const res = evalRule(rule, "issue_created", firedAt + delta, 1, Option.some(firedAt))
+
+      if (delta < throttleSeconds) {
+        assert.isTrue(Option.isNone(res), "处于节流期内或时钟回拨时不得再次触发")
+      } else {
+        assert.isTrue(Option.isSome(res), "达到或超过节流间隔边界后应允许触发")
+        assert.isTrue(
+          Option.isSome(
+            evalRule(rule, "issue_created", firedAt + delta + extra, 1, Option.some(firedAt)),
+          ),
+          "更晚时刻必须保持放行单调性",
+        )
+      }
+
+      if (throttleSeconds > 0) {
+        assert.isTrue(
+          Option.isNone(
+            evalRule(rule, "issue_created", firedAt + throttleSeconds - 1, 1, Option.some(firedAt)),
+          ),
+        )
+      }
+      assert.isTrue(
+        Option.isSome(
+          evalRule(rule, "issue_created", firedAt + throttleSeconds, 1, Option.some(firedAt)),
+        ),
       )
-      if (delta < throttleSeconds) assert.isTrue(Option.isNone(res), "处于节流期内不得再次触发")
-      else assert.isTrue(Option.isSome(res), "达到节流间隔边界后应允许触发")
     },
   )
 

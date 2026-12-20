@@ -49,7 +49,6 @@
     "esbuild": "catalog:",
     "fallow": "catalog:",
     "fallow-type-aware": "catalog:",
-    "fast-check": "catalog:",
     "fflate": "catalog:",
     "oxlint-plugin-react-doctor": "catalog:",
     "relay": "workspace:*",

@@ -55,6 +55,33 @@ const RandomBytesSchema = Schema.Array(
   Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 255 })),
 ).check(Schema.isMaxLength(160))
 
+const MutationOpSchema = Schema.Union([
+  Schema.Struct({
+    kind: Schema.Literal("truncate"),
+    ratio: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 100 })),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("flip"),
+    position: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 1000 })),
+    byte: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 255 })),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("insert_newline"),
+    position: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 1000 })),
+  }),
+  Schema.Struct({
+    kind: Schema.Literal("corrupt_length"),
+    delta: Schema.Literals([-5, 1, 50]),
+  }),
+])
+
+const Hex32Schema = Schema.String.check(Schema.isPattern(/^[0-9a-f]{32}$/u))
+const UnknownExtraValueSchema = Schema.Union([
+  Schema.String.check(Schema.isMaxLength(30)),
+  Schema.Int.check(Schema.isBetween({ minimum: -100, maximum: 100 })),
+  Schema.Boolean,
+])
+
 const encodeEnvelope = (
   header: Record<string, unknown>,
   items: readonly {
@@ -78,6 +105,33 @@ const encodeEnvelope = (
     offset += chunk.byteLength
   }
   return output
+}
+
+const mutateEnvelope = (raw: Uint8Array, mutation: typeof MutationOpSchema.Type): Uint8Array => {
+  if (mutation.kind === "truncate") {
+    const length = Math.floor((raw.byteLength * mutation.ratio) / 100)
+    return raw.slice(0, length)
+  }
+  if (mutation.kind === "flip") {
+    if (raw.byteLength === 0) return raw
+    const copy = raw.slice()
+    copy[mutation.position % copy.byteLength] = mutation.byte
+    return copy
+  }
+  if (mutation.kind === "insert_newline") {
+    const pos = raw.byteLength === 0 ? 0 : mutation.position % (raw.byteLength + 1)
+    const out = new Uint8Array(raw.byteLength + 1)
+    out.set(raw.slice(0, pos), 0)
+    out[pos] = 0x0a
+    out.set(raw.slice(pos), pos + 1)
+    return out
+  }
+  const text = decoder.decode(raw)
+  const replaced = text.replace(/"length":(\d+)/u, (_m, n: string) => {
+    const next = Number(n) + mutation.delta
+    return `"length":${next}`
+  })
+  return encoder.encode(replaced)
 }
 
 describe("parseEnvelope 字节流解帧不变量", () => {
@@ -112,6 +166,35 @@ describe("parseEnvelope 字节流解帧不变量", () => {
         assert.isDefined(expectedBytes)
         assert.strictEqual(parsedItem.header.type, item.type)
         assert.deepStrictEqual(parsedItem.payload, expectedBytes)
+      }
+    },
+  )
+
+  it.prop(
+    "合法多 item envelope 经局部截断/字节翻转/换行插入/长度篡改后永不抛异常且错误码与偏移合法",
+    [
+      Schema.Array(GeneratedItemSchema).check(Schema.isMinLength(1), Schema.isMaxLength(5)),
+      Schema.Boolean,
+      MutationOpSchema,
+    ],
+    ([items, trailingNewline, mutation]) => {
+      const encodedItems = items.map((item) => {
+        const bytes = encoder.encode(item.payload)
+        return {
+          header: item.sized ? { type: item.type, length: bytes.byteLength } : { type: item.type },
+          payload: bytes,
+        }
+      })
+      const raw = encodeEnvelope({}, encodedItems, trailingNewline)
+      const mutated = mutateEnvelope(raw, mutation)
+      const parsed = parseEnvelope(mutated)
+      if (Result.isFailure(parsed)) {
+        assert.isTrue(
+          VALID_PARSE_CODES.has(parsed.failure.code),
+          `未知错误码：${parsed.failure.code}`,
+        )
+        assert.isAtLeast(parsed.failure.offset, 0)
+        assert.isAtMost(parsed.failure.offset, mutated.byteLength)
       }
     },
   )
@@ -232,8 +315,11 @@ describe("parseEnvelope 字节流解帧不变量", () => {
 const encodeEventEnvelope = (
   header: Record<string, unknown>,
   payload: Record<string, unknown>,
+  itemType: "event" | "transaction" = "event",
 ): Uint8Array =>
-  encoder.encode(`${JSON.stringify(header)}\n{"type":"event"}\n${JSON.stringify(payload)}\n`)
+  encoder.encode(
+    `${JSON.stringify(header)}\n${JSON.stringify({ type: itemType })}\n${JSON.stringify(payload)}\n`,
+  )
 
 const runDecode = (raw: Uint8Array) =>
   Effect.gen(function* () {
@@ -244,6 +330,67 @@ const runDecode = (raw: Uint8Array) =>
   })
 
 it.layer(SecureRandom.layerWebCrypto)("decodeEvent 协议容错与映射边界", (test) => {
+  test.effect.prop(
+    "随机载荷下的 event/transaction 映射满足 id 优先级、未知字段保真与非法数组项剔除不变量",
+    {
+      itemType: Schema.Literals(["event", "transaction"]),
+      headerId: Schema.UndefinedOr(Hex32Schema),
+      payloadId: Schema.UndefinedOr(Hex32Schema),
+      badLevel: Schema.Boolean,
+      extraFlag: UnknownExtraValueSchema,
+      validFrames: Schema.Array(
+        Schema.Struct({
+          filename: Schema.String.check(Schema.isPattern(/^src\/[a-z]{1,8}\.ts$/u)),
+        }),
+      ).check(Schema.isMaxLength(4)),
+      invalidFrameCount: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 3 })),
+    },
+    ({ itemType, headerId, payloadId, badLevel, extraFlag, validFrames, invalidFrameCount }) =>
+      Effect.gen(function* () {
+        yield* TestClock.setTime(1_700_000_000_000)
+        const brokenFrames = Array.from({ length: invalidFrameCount }, () => ({
+          lineno: 10,
+          function: "noPath",
+        }))
+        const payload: Record<string, unknown> = {
+          ...(payloadId === undefined ? {} : { event_id: payloadId }),
+          level: badLevel ? "not-a-valid-level" : "error",
+          custom_extra: extraFlag,
+          exception: {
+            values: [
+              { mechanism: { type: "generic" } },
+              {
+                type: "RangeError",
+                value: "out of range",
+                stacktrace: { frames: [...validFrames, ...brokenFrames] },
+              },
+            ],
+          },
+        }
+        const header: Record<string, unknown> = headerId === undefined ? {} : { event_id: headerId }
+
+        const decoded = yield* runDecode(encodeEventEnvelope(header, payload, itemType))
+        assert.isTrue(Option.isSome(decoded))
+        if (Option.isNone(decoded)) return
+
+        const { event, raw } = decoded.value
+        assert.match(event.event_id, /^[0-9a-f]{32}$/u)
+        if (payloadId !== undefined) assert.strictEqual(event.event_id, payloadId)
+        else if (headerId !== undefined) assert.strictEqual(event.event_id, headerId)
+        assert.strictEqual(event.type, itemType === "transaction" ? "transaction" : "error")
+        assert.strictEqual(event.level, badLevel ? undefined : "error")
+        assert.strictEqual(raw.custom_extra, extraFlag)
+
+        const values = event.exception?.values ?? []
+        assert.strictEqual(values.length, 1, "缺 type 与 value 的异常项必被剔除")
+        const frames = values[0]?.stacktrace?.frames ?? []
+        assert.strictEqual(frames.length, validFrames.length, "缺路径帧必被剔除")
+        for (const frame of frames) {
+          assert.isTrue(frame.filename !== undefined || frame.abs_path !== undefined)
+        }
+      }),
+  )
+
   test.effect("event_id 按载荷优先于头、缺失自动生成，任一来源非法即拒绝", () =>
     Effect.gen(function* () {
       yield* TestClock.setTime(1_700_000_000_500)
