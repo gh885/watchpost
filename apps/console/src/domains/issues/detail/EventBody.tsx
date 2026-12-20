@@ -10,6 +10,7 @@ import { useMemo, useRef, type MouseEvent } from "react"
 import { useTranslation } from "react-i18next"
 
 import { eventJsonUrl } from "#/domains/events/queries.ts"
+import { IssueBreadcrumbs } from "#/domains/issues/detail/Breadcrumbs.tsx"
 import {
   eventViewFrom,
   isValidTraceId,
@@ -100,13 +101,12 @@ export function IssueEventBody({
   const data = event.event
   const unknown = t("detail.event.unknown")
   const {
-    breadcrumbs,
     tags,
     contexts,
     extra,
     trace,
     handled: handledOpt,
-  } = useMemo(() => eventViewFrom(event.raw, i18n.language), [event.raw, i18n.language])
+  } = useMemo(() => eventViewFrom(event.raw), [event.raw])
   const handled = Option.match(handledOpt, {
     onNone: () => "--",
     onSome: (v) => (v ? t("detail.event.handledYes") : t("detail.event.handledNo")),
@@ -233,32 +233,7 @@ export function IssueEventBody({
           />
         </EventSection>
         <IssueStackTrace event={event} projectId={projectId} />
-        <EventSection
-          id="breadcrumbs"
-          title={t("detail.event.breadcrumbs")}
-          deferred
-          empty={breadcrumbs.length === 0 ? t("detail.event.noBreadcrumbs") : undefined}
-        >
-          <div className="rounded-md border bg-surface p-3">
-            <ol className="flex flex-col gap-0.5 text-xs leading-5">
-              {breadcrumbs.map((crumb) => (
-                <li key={crumb.id} className="flex items-center gap-2 font-mono">
-                  <span className="w-16 shrink-0 text-muted-foreground">{crumb.time}</span>
-                  <span className="w-22.5 shrink-0 text-muted-foreground">{crumb.category}</span>
-                  <span className="min-w-0 truncate text-foreground">{crumb.message}</span>
-                  {Option.match(crumb.level, {
-                    onNone: () => null,
-                    onSome: (level) => (
-                      <span className="shrink-0 rounded-xs bg-neutral-muted px-1.5 text-micro leading-4 text-muted-foreground uppercase">
-                        {level}
-                      </span>
-                    ),
-                  })}
-                </li>
-              ))}
-            </ol>
-          </div>
-        </EventSection>
+        <IssueBreadcrumbs event={event} />
         <EventSection id="trace" title={t("detail.event.trace")} deferred>
           <div className="flex flex-col gap-1 rounded-md border bg-surface p-3">
             <p className="flex h-5 items-center gap-1 leading-5 text-foreground">

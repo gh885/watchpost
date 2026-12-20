@@ -27,7 +27,7 @@ export function EventSection({
             <IconChevron direction="down" aria-hidden="true" className="size-3.5" />
             {title}
           </h3>
-          {actions !== undefined && <div className="flex items-center gap-1.5">{actions}</div>}
+          {actions !== undefined && <div className="flex items-center gap-2">{actions}</div>}
         </div>
         <div className="py-2 pr-2 pl-6.5">
           {empty === undefined ? (
