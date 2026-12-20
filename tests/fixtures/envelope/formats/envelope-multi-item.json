@@ -1,0 +1,77 @@
+{
+  "description": "多 item 浏览器 envelope：attachment（含换行文本，显式 length）+ session + event（含 debug_meta sourcemap 帧）。",
+  "source": "tests/fixtures/envelope/browser-sdk-multi-item.envelope",
+  "note": "可读 JSON 中非 attachment JSON 载荷已格式化，因此省略原 length 头；attachment 的 length 为原值 23 字节。",
+  "envelope_header": {
+    "event_id": "9ec79c33ec9942ab8353589fcb2e04dc",
+    "sent_at": "2026-12-10T08:00:00.000Z",
+    "dsn": "https://e12d836b15bb49d7bbf99e64295d995b@watchpost.example/1",
+    "sdk": {
+      "name": "sentry.javascript.browser",
+      "version": "9.47.2"
+    }
+  },
+  "items": [
+    {
+      "header": {
+        "type": "attachment",
+        "filename": "note.txt",
+        "content_type": "text/plain",
+        "length": 23
+      },
+      "payload": "第一行\n第二行\nend"
+    },
+    {
+      "header": {
+        "type": "session"
+      },
+      "payload": {
+        "sid": "00000000-0000-4000-8000-000000000001",
+        "init": true,
+        "status": "ok"
+      }
+    },
+    {
+      "header": {
+        "type": "event"
+      },
+      "payload": {
+        "type": "default",
+        "level": "error",
+        "platform": "javascript",
+        "release": "web@1.4.0",
+        "environment": "production",
+        "timestamp": 1796127600.5,
+        "exception": {
+          "values": [
+            {
+              "type": "TypeError",
+              "value": "无法读取空对象的属性",
+              "stacktrace": {
+                "frames": [
+                  {
+                    "filename": "https://cdn.example/assets/index-CCHQyPjR.js",
+                    "abs_path": "https://cdn.example/assets/index-CCHQyPjR.js",
+                    "function": "checkout",
+                    "lineno": 1,
+                    "colno": 57,
+                    "in_app": true
+                  }
+                ]
+              }
+            }
+          ]
+        },
+        "debug_meta": {
+          "images": [
+            {
+              "type": "sourcemap",
+              "code_file": "https://cdn.example/assets/index-CCHQyPjR.js",
+              "debug_id": "91d597eb-dba9-460b-81e9-b412615d42a7"
+            }
+          ]
+        }
+      }
+    }
+  ]
+}

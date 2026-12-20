@@ -1,0 +1,46 @@
+{
+  "description": "客户端丢弃报告（client_report item）：按 reason/category/quantity 上报被丢弃的事件；一个 envelope 可含多个 client_report item（示例含 error/transaction 与 log_item/log_byte）。",
+  "source": "https://develop.sentry.dev/sdk/telemetry/client-reports/",
+  "envelope_header": {},
+  "items": [
+    {
+      "header": {
+        "type": "client_report"
+      },
+      "payload": {
+        "timestamp": "2020-02-07T14:16:00Z",
+        "discarded_events": [
+          {
+            "reason": "queue_overflow",
+            "category": "error",
+            "quantity": 23
+          },
+          {
+            "reason": "queue_overflow",
+            "category": "transaction",
+            "quantity": 1321
+          }
+        ]
+      }
+    },
+    {
+      "header": {
+        "type": "client_report"
+      },
+      "payload": {
+        "discarded_events": [
+          {
+            "reason": "buffer_overflow",
+            "category": "log_item",
+            "quantity": 5
+          },
+          {
+            "reason": "buffer_overflow",
+            "category": "log_byte",
+            "quantity": 12400
+          }
+        ]
+      }
+    }
+  ]
+}

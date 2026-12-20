@@ -1,0 +1,81 @@
+{
+  "description": "V1 性能剖析载荷（profile item，已弃用）：由 transaction 同信封携带；这里只放 profile item 便于查看载荷结构。",
+  "source": "https://develop.sentry.dev/sdk/telemetry/profiles/",
+  "note": "规范要求 V1 profile 必须与关联的 transaction item 放在同一个 envelope 中。",
+  "envelope_header": {
+    "event_id": "41fed0925670468bb0457f61a74688ec"
+  },
+  "items": [
+    {
+      "header": {
+        "type": "profile"
+      },
+      "payload": {
+        "debug_meta": {
+          "images": [
+            {
+              "debug_id": "32420279-25E2-34E6-8BC7-8A006A8F2425",
+              "image_addr": "0x000000010258c000",
+              "code_file": "/private/var/containers/Bundle/Application/C3511752-DD67-4FE8-9DA2-ACE18ADFAA61/TrendingMovies.app/TrendingMovies",
+              "type": "macho",
+              "image_size": 1720320,
+              "image_vmaddr": "0x0000000100000000"
+            }
+          ]
+        },
+        "device": {
+          "architecture": "arm64e",
+          "is_emulator": true,
+          "locale": "en_US",
+          "manufacturer": "Apple",
+          "model": "iPhone14,8"
+        },
+        "environment": "development",
+        "event_id": "41fed0925670468bb0457f61a74688ec",
+        "os": {
+          "build_number": "20D47",
+          "name": "iOS",
+          "version": "16.3"
+        },
+        "platform": "cocoa",
+        "release": "1.0 (9999)",
+        "runtime": {
+          "name": "",
+          "version": ""
+        },
+        "timestamp": "2023-01-01T00:00:00.000Z",
+        "transaction": {
+          "active_thread_id": "259",
+          "id": "30976f2ddbe04ac9b6bffe6e35d4710c",
+          "name": "example_ios_movies_sources.MoviesViewController",
+          "trace_id": "4b25bc58f14243d8b208d1e22a054164"
+        },
+        "version": "1",
+        "profile": {
+          "samples": [
+            {
+              "elapsed_since_start_ns": "1234567890",
+              "stack_id": 0,
+              "thread_id": "259"
+            }
+          ],
+          "stacks": [
+            [
+              0
+            ]
+          ],
+          "frames": [
+            {
+              "instruction_addr": "0xa722447ffffffffc"
+            }
+          ],
+          "thread_metadata": {
+            "259": {
+              "priority": 31
+            }
+          }
+        }
+      }
+    }
+  ]
+}

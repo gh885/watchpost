@@ -1,0 +1,192 @@
+{
+  "description": "Trace Metrics（trace_metric item）：item header 带 item_count/content_type，payload 为 items 数组；示例含 counter/gauge/distribution 三种类型。",
+  "source": "https://develop.sentry.dev/sdk/telemetry/metrics/",
+  "envelope_header": {
+    "sdk": {
+      "name": "sentry.javascript.browser",
+      "version": "10.17.0"
+    }
+  },
+  "items": [
+    {
+      "header": {
+        "type": "trace_metric",
+        "item_count": 5,
+        "content_type": "application/vnd.sentry.items.trace-metric+json"
+      },
+      "payload": {
+        "items": [
+          {
+            "timestamp": 1746456149.019,
+            "trace_id": "624f66e93a04469f9992c7e9f1485056",
+            "span_id": "b0e6f15b45c36b12",
+            "name": "api.requests",
+            "value": 1,
+            "type": "counter",
+            "attributes": {
+              "endpoint": {
+                "value": "/api/users",
+                "type": "string"
+              },
+              "method": {
+                "value": "POST",
+                "type": "string"
+              },
+              "status_code": {
+                "value": 201,
+                "type": "integer"
+              },
+              "sentry.sdk.name": {
+                "value": "sentry.javascript.browser",
+                "type": "string"
+              },
+              "sentry.sdk.version": {
+                "value": "10.17.0",
+                "type": "string"
+              },
+              "sentry.environment": {
+                "value": "production",
+                "type": "string"
+              },
+              "sentry.release": {
+                "value": "1.0.0",
+                "type": "string"
+              },
+              "sentry.timestamp.sequence": {
+                "value": 0,
+                "type": "integer"
+              }
+            }
+          },
+          {
+            "timestamp": 1746456149.019,
+            "trace_id": "624f66e93a04469f9992c7e9f1485056",
+            "span_id": "b0e6f15b45c36b12",
+            "name": "api.response_time",
+            "value": 125.5,
+            "unit": "millisecond",
+            "type": "distribution",
+            "attributes": {
+              "endpoint": {
+                "value": "/api/users",
+                "type": "string"
+              },
+              "method": {
+                "value": "POST",
+                "type": "string"
+              },
+              "sentry.sdk.name": {
+                "value": "sentry.javascript.browser",
+                "type": "string"
+              },
+              "sentry.sdk.version": {
+                "value": "10.17.0",
+                "type": "string"
+              },
+              "sentry.timestamp.sequence": {
+                "value": 1,
+                "type": "integer"
+              }
+            }
+          },
+          {
+            "timestamp": 1746456149.02,
+            "trace_id": "624f66e93a04469f9992c7e9f1485056",
+            "span_id": "b0e6f15b45c36b12",
+            "name": "cache.hit_rate",
+            "value": 0.95,
+            "unit": "ratio",
+            "type": "gauge",
+            "attributes": {
+              "cache_name": {
+                "value": "user_sessions",
+                "type": "string"
+              },
+              "region": {
+                "value": "us-west-1",
+                "type": "string"
+              },
+              "sentry.sdk.name": {
+                "value": "sentry.javascript.browser",
+                "type": "string"
+              },
+              "sentry.sdk.version": {
+                "value": "10.17.0",
+                "type": "string"
+              },
+              "sentry.timestamp.sequence": {
+                "value": 2,
+                "type": "integer"
+              }
+            }
+          },
+          {
+            "timestamp": 1746456149.02,
+            "trace_id": "624f66e93a04469f9992c7e9f1485056",
+            "span_id": "b0e6f15b45c36b12",
+            "name": "database.query.duration",
+            "value": 42.3,
+            "unit": "millisecond",
+            "type": "distribution",
+            "attributes": {
+              "query_type": {
+                "value": "SELECT",
+                "type": "string"
+              },
+              "table": {
+                "value": "users",
+                "type": "string"
+              },
+              "sentry.sdk.name": {
+                "value": "sentry.javascript.browser",
+                "type": "string"
+              },
+              "sentry.sdk.version": {
+                "value": "10.17.0",
+                "type": "string"
+              },
+              "sentry.origin": {
+                "value": "auto.db.graphql",
+                "type": "string"
+              },
+              "sentry.timestamp.sequence": {
+                "value": 3,
+                "type": "integer"
+              }
+            }
+          },
+          {
+            "timestamp": 1746456149.021,
+            "trace_id": "624f66e93a04469f9992c7e9f1485056",
+            "span_id": "b0e6f15b45c36b12",
+            "name": "active.users",
+            "value": 12345,
+            "type": "gauge",
+            "attributes": {
+              "cohort": {
+                "value": "beta",
+                "type": "string"
+              },
+              "sentry.sdk.name": {
+                "value": "sentry.javascript.browser",
+                "type": "string"
+              },
+              "sentry.sdk.version": {
+                "value": "10.17.0",
+                "type": "string"
+              },
+              "sentry.replay_id": {
+                "value": "36b75d9fa11f45459412a96c41bdf691",
+                "type": "string"
+              },
+              "sentry.timestamp.sequence": {
+                "value": 4,
+                "type": "integer"
+              }
+            }
+          }
+        ]
+      }
+    }
+  ]
+}

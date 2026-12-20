@@ -1,0 +1,24 @@
+{
+  "description": "单个会话更新（session item）：init 为 true 并带 started/duration/status/attrs。同一 envelope 可放多个 session item。",
+  "source": "https://develop.sentry.dev/sdk/telemetry/sessions/",
+  "envelope_header": {},
+  "items": [
+    {
+      "header": {
+        "type": "session"
+      },
+      "payload": {
+        "sid": "7c7b6585-f901-4351-bf8d-02711b721929",
+        "did": "optional distinct user id",
+        "init": true,
+        "started": "2020-02-07T14:16:00Z",
+        "duration": 60,
+        "status": "exited",
+        "attrs": {
+          "release": "my-project-name@1.0.0",
+          "environment": "production"
+        }
+      }
+    }
+  ]
+}

@@ -1,0 +1,77 @@
+{
+  "description": "用户反馈（feedback item）与截图/日志附件同信封：feedback 载荷使用 contexts.feedback 字段。",
+  "source": "https://develop.sentry.dev/sdk/telemetry/feedbacks/",
+  "note": "后两个 attachment 的 payload 是文档中的占位文本，真实信封里是原始字节。",
+  "envelope_header": {
+    "event_id": "9ec79c33ec9942ab8353589fcb2e04dc",
+    "sent_at": "2024-03-19T15:18:27.581Z",
+    "sdk": {
+      "name": "sentry.javascript.react",
+      "version": "7.105.0"
+    }
+  },
+  "items": [
+    {
+      "header": {
+        "type": "feedback"
+      },
+      "payload": {
+        "event_id": "9ec79c33ec9942ab8353589fcb2e04dc",
+        "timestamp": "2011-05-02T17:41:36Z",
+        "platform": "javascript",
+        "contexts": {
+          "organization": {
+            "id": "0",
+            "slug": "sentry"
+          },
+          "feedback": {
+            "contact_email": "john@example.com",
+            "name": "John Smith",
+            "message": "I love session replay!",
+            "url": "https://sentry.io/replays/",
+            "associated_event_id": "32fd1995636d446385016e2747623e11",
+            "replay_id": "82840977e85b4ed3bc27f7b5b25cec15"
+          }
+        },
+        "level": "error",
+        "environment": "prod",
+        "release": "frontend@f00",
+        "sdk": {
+          "integrations": [
+            "BrowserTracing",
+            "BrowserProfiling",
+            "Replay",
+            "ReplayCanvas"
+          ],
+          "name": "sentry.javascript.react",
+          "version": "7.105.0"
+        },
+        "tags": {
+          "sentry_version": "24.4.0.dev0"
+        },
+        "user": {
+          "ip_address": "127.0.0.1",
+          "email": "john@example.com",
+          "id": 1,
+          "name": "John Smith"
+        }
+      }
+    },
+    {
+      "header": {
+        "type": "attachment",
+        "length": 1234,
+        "filename": "screenshot.png"
+      },
+      "payload": "<binary screenshot data>"
+    },
+    {
+      "header": {
+        "type": "attachment",
+        "length": 567,
+        "filename": "debug-logs.txt"
+      },
+      "payload": "<text file content>"
+    }
+  ]
+}

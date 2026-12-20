@@ -1,0 +1,63 @@
+{
+  "description": "V2 性能剖析分片（profile_chunk item）：独立于 transaction 发送，item header 须带 platform。",
+  "source": "https://develop.sentry.dev/sdk/telemetry/profiles/",
+  "envelope_header": {
+    "event_id": "a229377b82ad4898be7c3a6272d052d9"
+  },
+  "items": [
+    {
+      "header": {
+        "type": "profile_chunk",
+        "platform": "cocoa"
+      },
+      "payload": {
+        "debug_meta": {
+          "images": [
+            {
+              "debug_id": "5819FF25-01CB-3D32-B84F-0634B37D3BBC",
+              "image_addr": "0x00000001023a8000",
+              "type": "macho",
+              "image_size": 16384,
+              "code_file": "/Library/Developer/CoreSimulator/Volumes/iOS_21C62/Library/Developer/CoreSimulator/Profiles/Runtimes/iOS 17.2.simruntime/Contents/Resources/RuntimeRoot/usr/lib/libLogRedirect.dylib"
+            }
+          ]
+        },
+        "profiler_id": "71bba98d90b545c39f2ae73f702d7ef4",
+        "chunk_id": "3e11a5c9831f4e49939c0a81944ea2cb",
+        "client_sdk": {
+          "name": "sentry.cocoa",
+          "version": "8.36.0"
+        },
+        "platform": "cocoa",
+        "release": "io.sentry.sample.iOS-Swift@8.36.0+1",
+        "environment": "simulator",
+        "version": "2",
+        "profile": {
+          "samples": [
+            {
+              "thread_id": "259",
+              "stack_id": 0,
+              "timestamp": 1724777211.50378
+            }
+          ],
+          "stacks": [
+            [
+              0
+            ]
+          ],
+          "frames": [
+            {
+              "instruction_addr": "0x000000010232d144",
+              "function": "_ZNK5dyld311MachOLoaded17findClosestSymbolEyPPKcPy"
+            }
+          ],
+          "thread_metadata": {
+            "259": {
+              "name": "main"
+            }
+          }
+        }
+      }
+    }
+  ]
+}
