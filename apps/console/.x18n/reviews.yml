@@ -141,6 +141,122 @@ sources:
     en-US: 1815744fbba96c
   issues:detail.breadcrumbs.viewMore:
     en-US: 947d62a7586b1
+  issues:detail.contexts.labelAppBuild:
+    en-US: 7c1340cde9bcd
+  issues:detail.contexts.labelArchitecture:
+    en-US: 16e2ecdfd0f992
+  issues:detail.contexts.labelBatteryLevel:
+    en-US: a05079987cdd4
+  issues:detail.contexts.labelBatteryStatus:
+    en-US: 1bd27c0a3da70f
+  issues:detail.contexts.labelBootTime:
+    en-US: 253611a303758
+  issues:detail.contexts.labelBuild:
+    en-US: 1a1671a8655a13
+  issues:detail.contexts.labelBuildId:
+    en-US: 10949915bf0d85
+  issues:detail.contexts.labelBuildName:
+    en-US: a92a901eff4a2
+  issues:detail.contexts.labelBuildType:
+    en-US: c8e9521bf9f6d
+  issues:detail.contexts.labelCalendar:
+    en-US: 1bf59d326046f
+  issues:detail.contexts.labelClientSampleRate:
+    en-US: 1ee22cbc4831f8
+  issues:detail.contexts.labelCpuDescription:
+    en-US: a289147c11dc5
+  issues:detail.contexts.labelData:
+    en-US: c91dfcc783883
+  issues:detail.contexts.labelDevice:
+    en-US: e26d9aff9f245
+  issues:detail.contexts.labelDisplayName:
+    en-US: 1f88b939b32902
+  issues:detail.contexts.labelEmail:
+    en-US: f367630f7e3b9
+  issues:detail.contexts.labelExclusiveTime:
+    en-US: 62bfb502c7813
+  issues:detail.contexts.labelFamily:
+    en-US: bf604997b621
+  issues:detail.contexts.labelFreeMemory:
+    en-US: 12f70f3e09d48d
+  issues:detail.contexts.labelGeography:
+    en-US: 1204697e096b2a
+  issues:detail.contexts.labelId:
+    en-US: f327509db7b4a
+  issues:detail.contexts.labelInForeground:
+    en-US: 4452b1801aa6b
+  issues:detail.contexts.labelIpAddress:
+    en-US: 1bf93dbb1526aa
+  issues:detail.contexts.labelKernelVersion:
+    en-US: 6ccf7b827599c
+  issues:detail.contexts.labelLocale:
+    en-US: 1d4d960cfeb556
+  issues:detail.contexts.labelMemorySize:
+    en-US: 1b68169a02a865
+  issues:detail.contexts.labelMemoryUsage:
+    en-US: 159a2e0e361029
+  issues:detail.contexts.labelModel:
+    en-US: a68d7d91ecea1
+  issues:detail.contexts.labelModelId:
+    en-US: 46496a9e614f1
+  issues:detail.contexts.labelName:
+    en-US: 2513958b917e4
+  issues:detail.contexts.labelOperationName:
+    en-US: 173e64201fe647
+  issues:detail.contexts.labelOrientation:
+    en-US: 9b04560092c23
+  issues:detail.contexts.labelOrigin:
+    en-US: 4af8c42cb9e5e
+  issues:detail.contexts.labelParentSpanId:
+    en-US: 109589db583272
+  issues:detail.contexts.labelRawDescription:
+    en-US: 1982221a5f693a
+  issues:detail.contexts.labelRooted:
+    en-US: 1c56b08d6241cc
+  issues:detail.contexts.labelSpanId:
+    en-US: 10b79017f39b11
+  issues:detail.contexts.labelStartTime:
+    en-US: 1e784eec4b50a7
+  issues:detail.contexts.labelStatus:
+    en-US: e00a4949557f2
+  issues:detail.contexts.labelTimezone:
+    en-US: 9662c0d0c35c5
+  issues:detail.contexts.labelTraceId:
+    en-US: ff5995e7ac3d4
+  issues:detail.contexts.labelUsableMemory:
+    en-US: 11cea993d181f3
+  issues:detail.contexts.labelUsername:
+    en-US: f768bf357a506
+  issues:detail.contexts.labelUses24hFormat:
+    en-US: 1567d0e19c96a4
+  issues:detail.contexts.labelVersion:
+    en-US: 1fe7cd9832d7c9
+  issues:detail.contexts.titleApp:
+    en-US: 109f095a2badd5
+  issues:detail.contexts.titleBrowser:
+    en-US: 2596b34839bee
+  issues:detail.contexts.titleClientOs:
+    en-US: 1065ad0d6245a
+  issues:detail.contexts.titleCulture:
+    en-US: f6a8cf8df37ab
+  issues:detail.contexts.titleDevice:
+    en-US: e26d9aff9f245
+  issues:detail.contexts.titleFeedback:
+    en-US: 4d9ca40eae493
+  issues:detail.contexts.titleOs:
+    en-US: 137a234707037b
+  issues:detail.contexts.titleProfile:
+    en-US: 169d27f38d5085
+  issues:detail.contexts.titleReplay:
+    en-US: 1140d6ae710d4f
+  issues:detail.contexts.titleResponse:
+    en-US: 17523e9e532277
+  issues:detail.contexts.titleRuntime:
+    en-US: 1d68a159a7547f
+  issues:detail.contexts.titleTrace:
+    en-US: 18f0f562d5984e
+  issues:detail.contexts.titleUser:
+    en-US: 1a1c0129fb146b
   issues:detail.delete.action:
     en-US: 14a9fcabb82f88
   issues:detail.delete.cancel:
@@ -157,12 +273,16 @@ sources:
     en-US: 551bd7c25c84c
   issues:detail.event.chainedExceptions:
     en-US: 101bd6eeab830f
+  issues:detail.event.collapseSection:
+    en-US: 17b01dde07f17f
   issues:detail.event.context:
     en-US: c781b971bf02e
   issues:detail.event.copyAs:
     en-US: 156d70304c7507
   issues:detail.event.copyAsText:
     en-US: 1aa026ba5cddc4
+  issues:detail.event.copyToClipboard:
+    en-US: 12b052d6e64c1
   issues:detail.event.diagnostics.bundle_missing:
     en-US: f94bae3fb733d
   issues:detail.event.diagnostics.frame_without_debug_id:
@@ -185,10 +305,24 @@ sources:
     en-US: 16d59411550747
   issues:detail.event.environment:
     en-US: 4269e5ad60a77
+  issues:detail.event.expandSection:
+    en-US: 103114f40bded6
+  issues:detail.event.formatted:
+    en-US: bec7bcd2e856c
   issues:detail.event.frameIn:
     en-US: b2bcca028f1e8
   issues:detail.event.fullStackTrace:
     en-US: 1bd9d921517b91
+  issues:detail.event.groupedBy:
+    en-US: 1fce96a5eaa48f
+  issues:detail.event.grouping:
+    en-US: 28d56cc25b1
+  issues:detail.event.groupingConfig:
+    en-US: 197d62af875e4a
+  issues:detail.event.groupingHash:
+    en-US: a5ae0882b0e7c
+  issues:detail.event.groupingInfo:
+    en-US: 63f0d4d9a2465
   issues:detail.event.handled:
     en-US: a899421763386
   issues:detail.event.hideHiddenFrames:
@@ -211,10 +345,14 @@ sources:
     en-US: 14c707523ee86c
   issues:detail.event.mechanismSource:
     en-US: 4af8c42cb9e5e
+  issues:detail.event.message:
+    en-US: 45adc78fa9458
   issues:detail.event.minified:
     en-US: 110b705a99f063
   issues:detail.event.mostRelevant:
     en-US: 67ffa30635273
+  issues:detail.event.name:
+    en-US: 2513958b917e4
   issues:detail.event.newestFirst:
     en-US: 122f8e00cee10d
   issues:detail.event.noFrames:
@@ -223,16 +361,36 @@ sources:
     en-US: 8d1106d94d112
   issues:detail.event.platform:
     en-US: 1633ab494aebd7
+  issues:detail.event.raw:
+    en-US: d05791c6ddddb
   issues:detail.event.release:
     en-US: 173f6ffcf6d30d
+  issues:detail.event.request:
+    en-US: c092c07d79a3c
+  issues:detail.event.sdk:
+    en-US: 18ec109dfb693c
   issues:detail.event.showHiddenFrames:
     en-US: 1baa957bb00650
+  issues:detail.event.showLess:
+    en-US: 5964bb5b1404f
+  issues:detail.event.showMore:
+    en-US: 49fbcc0c0ae77
   issues:detail.event.sort:
     en-US: 1b3f1f63514b5d
   issues:detail.event.spanId:
     en-US: 10b79017f39b11
   issues:detail.event.stackTrace:
     en-US: b2d216b84f008
+  issues:detail.event.tagFilter.all:
+    en-US: 15ac3bbf255910
+  issues:detail.event.tagFilter.application:
+    en-US: 109f095a2badd5
+  issues:detail.event.tagFilter.client:
+    en-US: ca861bbebdc2
+  issues:detail.event.tagFilter.custom:
+    en-US: d5a9ceaf19d82
+  issues:detail.event.tagFilter.other:
+    en-US: f2e6147082891
   issues:detail.event.tags:
     en-US: 45f3ae033999a
   issues:detail.event.trace:
@@ -241,6 +399,8 @@ sources:
     en-US: ff5995e7ac3d4
   issues:detail.event.unknown:
     en-US: 19e7af4d60a6c2
+  issues:detail.event.version:
+    en-US: 1fe7cd9832d7c9
   issues:detail.event.view:
     en-US: 19cc0df051dcd9
   issues:detail.eventSearch.keyBrowser:
@@ -311,6 +471,24 @@ sources:
     en-US: 252c2e8725eb4
   issues:detail.rail.view:
     en-US: 269baef7546e0
+  issues:detail.request.body:
+    en-US: 4a754213ce4
+  issues:detail.request.cookies:
+    en-US: 1399dc6c055b0a
+  issues:detail.request.curl:
+    en-US: 6c02abd0befe5
+  issues:detail.request.environment:
+    en-US: 4269e5ad60a77
+  issues:detail.request.fragment:
+    en-US: 1ac26843e36b95
+  issues:detail.request.fullUrl:
+    en-US: 1ded576cfe9a03
+  issues:detail.request.headers:
+    en-US: 1e4da31474ead9
+  issues:detail.request.path:
+    en-US: b4f7bb092ecbf
+  issues:detail.request.queryString:
+    en-US: 9c26ad295f06e
   issues:detail.summary.events:
     en-US: 29ca6119b4be5
   issues:detail.summary.users:
