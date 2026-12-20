@@ -34,6 +34,7 @@ export const spansFromTransaction = Effect.fnUntraced(function* (event: Event, r
   const rootEnd = Math.max(rootStart, event.timestamp)
   const release = Option.fromUndefinedOr(event.release)
   const environment = Option.fromUndefinedOr(event.environment)
+  const measurements = Option.getOrElse(Option.fromUndefinedOr(event.measurements), () => ({}))
   const root: TraceSpan = {
     span_id: rootSpanId.value,
     parent_span_id: Option.none(),
@@ -45,6 +46,7 @@ export const spansFromTransaction = Effect.fnUntraced(function* (event: Event, r
     end_timestamp: rootEnd,
     status: Option.fromUndefinedOr(trace?.status),
     tags: eventColumns(raw).tags,
+    measurements,
     release,
     environment,
   }
@@ -69,6 +71,7 @@ export const spansFromTransaction = Effect.fnUntraced(function* (event: Event, r
       end_timestamp: end,
       status: Option.fromUndefinedOr(span.status),
       tags: Option.getOrElse(Option.fromUndefinedOr(span.tags), () => ({})),
+      measurements: {},
       release,
       environment,
     })

@@ -1,0 +1,1 @@
+ALTER TABLE "spans" ADD COLUMN "measurements" jsonb DEFAULT '{}' NOT NULL;

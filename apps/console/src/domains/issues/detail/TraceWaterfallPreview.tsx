@@ -7,6 +7,12 @@ import { Option } from "effect"
 import { useEffect, useMemo, useRef, type CSSProperties } from "react"
 import { useTranslation } from "react-i18next"
 
+import {
+  TraceVitalLine,
+  TraceVitalPill,
+  vitalIndicatorsOf,
+  type PlacedVital,
+} from "#/domains/issues/detail/TraceVitals.tsx"
 import { layoutTrace } from "#/domains/traces/layout.ts"
 
 const MAX_ROWS = 24
@@ -72,13 +78,24 @@ type ErrorRow = {
   readonly markerLeft: number
 }
 
+type MissingRow = {
+  readonly kind: "missing"
+  readonly key: string
+  readonly depth: number
+  readonly current: boolean
+  readonly severity: Severity | undefined
+  readonly left: number
+  readonly width: number
+  readonly durationMs: number
+}
+
 type GapRow = {
   readonly kind: "gap"
   readonly key: string
   readonly count: number
 }
 
-type PreviewRow = TraceRootRow | SpanRow | ErrorRow | GapRow
+type PreviewRow = TraceRootRow | SpanRow | ErrorRow | MissingRow | GapRow
 
 type Tick = {
   readonly percent: number
@@ -216,14 +233,14 @@ const errorRowOf = (
   markerLeft: ratioOf(error.timestamp, bounds),
 })
 
-const buildRows = (
-  trace: TraceResponse,
-  bounds: TraceBounds,
-  currentEventId: string,
-  currentSpanId: Option.Option<string>,
-): readonly PreviewRow[] => {
-  const rows: PreviewRow[] = []
-  const nodes = layoutTrace(trace.spans, trace.errors)
+type SpanGraph = {
+  readonly spansById: ReadonlyMap<string, TraceSpan>
+  readonly parentOf: ReadonlyMap<string, string>
+  readonly childCounts: ReadonlyMap<string, number>
+  readonly spanSeverity: ReadonlyMap<string, Severity>
+}
+
+const spanGraphOf = (trace: TraceResponse): SpanGraph => {
   const spansById = new Map<string, TraceSpan>(trace.spans.map((span) => [span.span_id, span]))
   const parentOf = new Map<string, string>()
   const childCounts = new Map<string, number>()
@@ -243,58 +260,120 @@ const buildRows = (
       cursor = parentOf.get(cursor) ?? null
     }
   }
-  const currentErrorExists = trace.errors.some((error) => error.event_id === currentEventId)
-  const activeSpanId = Option.getOrNull(currentSpanId)
-  if (nodes.length === 0) {
-    const rootSeverity = trace.errors.reduce<Severity | undefined>(
-      (current, error) => severityOf(current, severityOfLevel(error.level)),
-      undefined,
-    )
-    rows.push({
+  return { spansById, parentOf, childCounts, spanSeverity }
+}
+
+const missingRowOf = (
+  previous: TraceSpan | null,
+  span: TraceSpan,
+  depth: number,
+  bounds: TraceBounds,
+): MissingRow | null => {
+  if (previous === null || previous.is_transaction || span.is_transaction) return null
+  const gap = span.start_timestamp - previous.end_timestamp
+  if (gap < 0.1) return null
+  return {
+    kind: "missing",
+    key: `missing:${previous.span_id}:${span.span_id}`,
+    depth,
+    current: false,
+    severity: undefined,
+    left: ratioOf(previous.end_timestamp, bounds) * 100,
+    width: bounds.duration <= 0 ? 100 : clamp((gap / bounds.duration) * 100, 0, 100),
+    durationMs: gap * 1000,
+  }
+}
+
+const widthPercentOf = (start: number, end: number, bounds: TraceBounds): number =>
+  bounds.duration <= 0 ? 100 : clamp(((end - start) / bounds.duration) * 100, 0, 100)
+
+const spanRowOf = (
+  span: TraceSpan,
+  depth: number,
+  errors: readonly TraceError[],
+  graph: SpanGraph,
+  bounds: TraceBounds,
+  currentEventId: string,
+  currentErrorExists: boolean,
+  activeSpanId: string | null,
+): SpanRow => ({
+  kind: "span",
+  key: `span:${span.span_id}`,
+  depth,
+  current:
+    errors.some((error) => error.event_id === currentEventId) ||
+    (!currentErrorExists && activeSpanId === span.span_id),
+  span,
+  childCount: graph.childCounts.get(span.span_id) ?? 0,
+  severity: graph.spanSeverity.get(span.span_id),
+  left: ratioOf(span.start_timestamp, bounds) * 100,
+  width: widthPercentOf(span.start_timestamp, span.end_timestamp, bounds),
+  barColor: pickBarColor(span.op),
+  markers: errors.map((error) => clamp(ratioOf(error.timestamp, bounds) * 100, 2, 98)),
+})
+
+const errorOnlyRows = (
+  trace: TraceResponse,
+  bounds: TraceBounds,
+  currentEventId: string,
+): readonly PreviewRow[] => {
+  const rootSeverity = trace.errors.reduce<Severity | undefined>(
+    (current, error) => severityOf(current, severityOfLevel(error.level)),
+    undefined,
+  )
+  return [
+    {
       kind: "trace",
       key: "trace-root",
       depth: 0,
       current: false,
       childCount: trace.errors.length,
       severity: rootSeverity,
-    })
-    for (const error of trace.errors) {
-      rows.push(errorRowOf(error, 1, currentEventId, bounds))
-    }
-    return collapseRows(rows)
-  }
+    },
+    ...trace.errors.map((error) => errorRowOf(error, 1, currentEventId, bounds)),
+  ]
+}
+
+const buildRows = (
+  trace: TraceResponse,
+  bounds: TraceBounds,
+  currentEventId: string,
+  currentSpanId: Option.Option<string>,
+): readonly PreviewRow[] => {
+  const nodes = layoutTrace(trace.spans, trace.errors)
+  if (nodes.length === 0) return collapseRows(errorOnlyRows(trace, bounds, currentEventId))
+  const graph = spanGraphOf(trace)
+  const currentErrorExists = trace.errors.some((error) => error.event_id === currentEventId)
+  const activeSpanId = Option.getOrNull(currentSpanId)
+  const rows: PreviewRow[] = []
   const attached = new Set<string>()
+  let previous: TraceSpan | null = null
   for (const node of nodes) {
-    const { span, errors } = node
-    for (const error of errors) attached.add(error.event_id)
-    const currentByError = errors.some((error) => error.event_id === currentEventId)
-    rows.push({
-      kind: "span",
-      key: `span:${span.span_id}`,
-      depth: node.depth,
-      current: currentByError || (!currentErrorExists && activeSpanId === span.span_id),
-      span,
-      childCount: childCounts.get(span.span_id) ?? 0,
-      severity: spanSeverity.get(span.span_id),
-      left: ratioOf(span.start_timestamp, bounds) * 100,
-      width:
-        bounds.duration <= 0
-          ? 100
-          : clamp(((span.end_timestamp - span.start_timestamp) / bounds.duration) * 100, 0, 100),
-      barColor: pickBarColor(span.op),
-      markers: errors.map((error) => clamp(ratioOf(error.timestamp, bounds) * 100, 2, 98)),
-    })
+    for (const error of node.errors) attached.add(error.event_id)
+    const missing = missingRowOf(previous, node.span, node.depth, bounds)
+    if (missing !== null) rows.push(missing)
+    rows.push(
+      spanRowOf(
+        node.span,
+        node.depth,
+        node.errors,
+        graph,
+        bounds,
+        currentEventId,
+        currentErrorExists,
+        activeSpanId,
+      ),
+    )
+    previous = missing === null ? node.span : null
   }
   for (const error of trace.errors) {
-    if (!attached.has(error.event_id)) {
-      rows.push(errorRowOf(error, 1, currentEventId, bounds))
-    }
+    if (!attached.has(error.event_id)) rows.push(errorRowOf(error, 1, currentEventId, bounds))
   }
   return collapseRows(rows)
 }
 
-const rowStyle = (depth: number): CSSProperties => ({
-  paddingInlineStart: `${8 + depth * 22}px`,
+const rowStyle = (depth: number, extra = 0): CSSProperties => ({
+  paddingInlineStart: `${8 + depth * 22 + extra}px`,
 })
 
 function SpanLabel({ row }: { readonly row: SpanRow }) {
@@ -368,18 +447,31 @@ function TraceLabel({ row, traceId }: { readonly row: TraceRootRow; readonly tra
   )
 }
 
+function MissingLabel() {
+  const { t } = useTranslation("issues")
+  return (
+    <span className="console-issue-detail-trace-op">
+      {t("detail.trace.missingInstrumentation")}
+    </span>
+  )
+}
+
 function RowLeft({
   row,
   traceId,
 }: {
-  readonly row: TraceRootRow | SpanRow | ErrorRow
+  readonly row: TraceRootRow | SpanRow | ErrorRow | MissingRow
   readonly traceId: string
 }) {
   return (
-    <div className="console-issue-detail-trace-left" style={rowStyle(row.depth)}>
+    <div
+      className="console-issue-detail-trace-left"
+      style={rowStyle(row.depth, row.kind === "missing" ? 36 : 0)}
+    >
       {row.kind === "span" && <SpanLabel row={row} />}
       {row.kind === "error" && <ErrorLabel row={row} />}
       {row.kind === "trace" && <TraceLabel row={row} traceId={traceId} />}
+      {row.kind === "missing" && <MissingLabel />}
     </div>
   )
 }
@@ -396,52 +488,92 @@ function GridLines({ ticks }: { readonly ticks: readonly Tick[] }) {
     ))
 }
 
-function RowRight({
-  row,
-  ticks,
-}: {
-  readonly row: TraceRootRow | SpanRow | ErrorRow
+function VitalLines({ vitals }: { readonly vitals: readonly PlacedVital[] }) {
+  return vitals.map((vital) => <TraceVitalLine key={vital.key} vital={vital} />)
+}
+
+const durationPlacement = (
+  left: number,
+  width: number,
+): { readonly side: "inside" | "left" | "right"; readonly leftPercent: number } => {
+  const end = left + width
+  const side = width >= 70 ? "inside" : end <= 80 ? "right" : left >= 20 ? "left" : "inside"
+  return { side, leftPercent: side === "left" ? left : end }
+}
+
+type RowRightProps = {
+  readonly row: TraceRootRow | SpanRow | ErrorRow | MissingRow
   readonly ticks: readonly Tick[]
-}) {
-  if (row.kind === "span") {
-    const end = row.left + row.width
-    const side =
-      row.width >= 70 ? "inside" : end <= 80 ? "right" : row.left >= 20 ? "left" : "inside"
-    return (
-      <div className="console-issue-detail-trace-right">
-        <GridLines ticks={ticks} />
+  readonly vitals: readonly PlacedVital[]
+}
+
+function SpanRight({ row, ticks, vitals }: RowRightProps & { readonly row: SpanRow }) {
+  const placement = durationPlacement(row.left, row.width)
+  return (
+    <div className="console-issue-detail-trace-right">
+      <GridLines ticks={ticks} />
+      <VitalLines vitals={vitals} />
+      <span
+        className="console-issue-detail-trace-bar"
+        data-has-errors={row.markers.length > 0 || undefined}
+        style={{
+          left: `${row.left}%`,
+          width: `${row.width}%`,
+          backgroundColor: row.barColor,
+        }}
+      />
+      {row.markers.map((marker, index) => (
         <span
-          className="console-issue-detail-trace-bar"
-          data-has-errors={row.markers.length > 0 || undefined}
-          style={{
-            left: `${row.left}%`,
-            width: `${row.width}%`,
-            backgroundColor: row.barColor,
-          }}
-        />
-        {row.markers.map((marker, index) => (
-          <span
-            key={`${row.span.span_id}-${marker}-${index}`}
-            className="console-issue-detail-trace-error-marker"
-            style={{ left: `${marker}%` }}
-          >
-            <IconWarning size="xs" aria-hidden="true" />
-          </span>
-        ))}
-        <span
-          className="console-issue-detail-trace-duration"
-          data-side={side}
-          style={{ left: `${side === "left" ? row.left : end}%` }}
+          key={`${row.span.span_id}-${marker}-${index}`}
+          className="console-issue-detail-trace-error-marker"
+          style={{ left: `${marker}%` }}
         >
-          {formatTraceDuration((row.span.end_timestamp - row.span.start_timestamp) * 1000)}
+          <IconWarning size="xs" aria-hidden="true" />
         </span>
-      </div>
-    )
+      ))}
+      <span
+        className="console-issue-detail-trace-duration"
+        data-side={placement.side}
+        style={{ left: `${placement.leftPercent}%` }}
+      >
+        {formatTraceDuration((row.span.end_timestamp - row.span.start_timestamp) * 1000)}
+      </span>
+    </div>
+  )
+}
+
+function MissingRight({ row, ticks, vitals }: RowRightProps & { readonly row: MissingRow }) {
+  const placement = durationPlacement(row.left, row.width)
+  return (
+    <div className="console-issue-detail-trace-right">
+      <GridLines ticks={ticks} />
+      <VitalLines vitals={vitals} />
+      <span
+        className="console-issue-detail-trace-bar"
+        data-missing="true"
+        style={{ left: `${row.left}%`, width: `${row.width}%` }}
+      />
+      <span
+        className="console-issue-detail-trace-duration"
+        data-side={placement.side}
+        style={{ left: `${placement.leftPercent}%` }}
+      >
+        {formatTraceDuration(row.durationMs)}
+      </span>
+    </div>
+  )
+}
+
+function RowRight({ row, ticks, vitals }: RowRightProps) {
+  if (row.kind === "span") return <SpanRight row={row} ticks={ticks} vitals={vitals} />
+  if (row.kind === "missing") {
+    return <MissingRight row={row} ticks={ticks} vitals={vitals} />
   }
-  if (row.kind === "error") {
-    return (
-      <div className="console-issue-detail-trace-right">
-        <GridLines ticks={ticks} />
+  return (
+    <div className="console-issue-detail-trace-right">
+      <GridLines ticks={ticks} />
+      <VitalLines vitals={vitals} />
+      {row.kind === "error" && (
         <span
           className="console-issue-detail-trace-error-marker"
           data-severity={row.severity}
@@ -449,22 +581,29 @@ function RowRight({
         >
           <IconWarning size="xs" aria-hidden="true" />
         </span>
-      </div>
-    )
-  }
-  return (
-    <div className="console-issue-detail-trace-right">
-      <GridLines ticks={ticks} />
+      )}
     </div>
   )
 }
 
-function TickLabels({ ticks }: { readonly ticks: readonly Tick[] }) {
+function TickLabels({
+  ticks,
+  vitals,
+}: {
+  readonly ticks: readonly Tick[]
+  readonly vitals: readonly PlacedVital[]
+}) {
   return (
     <div className="console-issue-detail-trace-header" aria-hidden="true">
       <div className="console-issue-detail-trace-header-left" />
       <div className="console-issue-detail-trace-header-right">
         <GridLines ticks={ticks} />
+        {vitals.map((vital) => (
+          <TraceVitalLine key={vital.key} vital={vital} header />
+        ))}
+        {vitals.map((vital) => (
+          <TraceVitalPill key={vital.key} vital={vital} />
+        ))}
         {ticks.map((tick, index) => (
           <span
             key={`${tick.percent}-${tick.label}`}
@@ -494,8 +633,26 @@ export function TraceWaterfallPreview({
   readonly spanId: Option.Option<string>
 }) {
   const { t } = useTranslation("issues")
-  const bounds = useMemo(() => traceBoundsOf(trace), [trace])
+  const baseBounds = useMemo(() => traceBoundsOf(trace), [trace])
+  const vitalIndicators = useMemo(() => vitalIndicatorsOf(trace.spans), [trace.spans])
+  const bounds = useMemo(() => {
+    let start = baseBounds.start
+    let end = baseBounds.start + baseBounds.duration
+    for (const vital of vitalIndicators) {
+      start = Math.min(start, vital.timestamp)
+      end = Math.max(end, vital.timestamp)
+    }
+    return { start, duration: Math.max(0, end - start) }
+  }, [baseBounds, vitalIndicators])
   const ticks = useMemo(() => ticksOf(bounds), [bounds])
+  const vitals = useMemo<readonly PlacedVital[]>(
+    () =>
+      vitalIndicators.map((vital) => ({
+        ...vital,
+        percent: bounds.duration <= 0 ? 50 : ratioOf(vital.timestamp, bounds) * 100,
+      })),
+    [bounds, vitalIndicators],
+  )
   const rows = useMemo(
     () => buildRows(trace, bounds, eventId, spanId),
     [trace, bounds, eventId, spanId],
@@ -517,7 +674,7 @@ export function TraceWaterfallPreview({
 
   return (
     <div ref={gridRef} className="console-issue-detail-trace-grid">
-      <TickLabels ticks={ticks} />
+      <TickLabels ticks={ticks} vitals={vitals} />
       {rows.map((row, index) =>
         row.kind === "gap" ? (
           <div key={row.key} className="console-issue-detail-trace-gap">
@@ -536,7 +693,7 @@ export function TraceWaterfallPreview({
             data-stripe={index % 2 === 1 || undefined}
           >
             <RowLeft row={row} traceId={traceId} />
-            <RowRight row={row} ticks={ticks} />
+            <RowRight row={row} ticks={ticks} vitals={vitals} />
           </Link>
         ),
       )}

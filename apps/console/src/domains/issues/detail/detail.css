@@ -2074,3 +2074,86 @@
   font-size: 11px;
   line-height: 1;
 }
+
+.console-issue-detail-trace-vital-pill {
+  position: absolute;
+  top: 2px;
+  z-index: 5;
+  min-width: 34px;
+  padding: 2px;
+  transform: translateX(-50%);
+  border: 0.6667px solid var(--vital-color);
+  border-radius: 999px;
+  background: var(--color-card);
+  color: var(--vital-color);
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1;
+  text-align: center;
+  white-space: nowrap;
+  cursor: default;
+}
+
+.console-issue-detail-trace-vital-pill[data-status="good"] {
+  --vital-color: var(--color-success);
+  background: color-mix(in srgb, var(--color-success) 14%, var(--color-card));
+}
+
+.console-issue-detail-trace-vital-pill[data-status="meh"] {
+  --vital-color: var(--color-warning);
+  background: color-mix(in srgb, var(--color-warning) 14%, var(--color-card));
+}
+
+.console-issue-detail-trace-vital-pill[data-status="poor"] {
+  --vital-color: var(--color-danger-vibrant);
+  background: color-mix(in srgb, var(--color-danger-vibrant) 16%, var(--color-card));
+}
+
+.console-issue-detail-trace-vital-pill[data-status="none"] {
+  --vital-color: var(--color-muted-foreground);
+  background: var(--color-surface);
+}
+
+.console-issue-detail-trace-vital-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 4;
+  width: 1px;
+  transform: translateX(-50%);
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0 4px,
+    var(--vital-line-color) 4px 8px
+  );
+  pointer-events: none;
+}
+
+.console-issue-detail-trace-vital-line[data-header="true"] {
+  top: 20px;
+}
+
+.console-issue-detail-trace-vital-line[data-status="good"] {
+  --vital-line-color: var(--color-success);
+}
+
+.console-issue-detail-trace-vital-line[data-status="meh"] {
+  --vital-line-color: var(--color-warning);
+}
+
+.console-issue-detail-trace-vital-line[data-status="poor"] {
+  --vital-line-color: var(--color-danger-vibrant);
+}
+
+.console-issue-detail-trace-vital-line[data-status="none"] {
+  --vital-line-color: var(--color-muted-foreground);
+}
+
+.console-issue-detail-trace-bar[data-missing="true"] {
+  background-color: var(--color-border-strong);
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent 0 4px,
+    color-mix(in srgb, var(--color-surface-raised) 82%, transparent) 4px 8px
+  );
+}

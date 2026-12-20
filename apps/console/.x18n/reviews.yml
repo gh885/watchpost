@@ -539,10 +539,20 @@ sources:
     en-US: aab4862a9329b
   issues:detail.trace.loading:
     en-US: 8718244f1ffee
+  issues:detail.trace.missingInstrumentation:
+    en-US: 1819444d31fea2
   issues:detail.trace.retry:
     en-US: 6dfcea9b4c1ed
   issues:detail.trace.viewFullTrace:
     en-US: 3ae4f4ec68334
+  issues:detail.trace.vital.fcp:
+    en-US: e2e52e1a49223
+  issues:detail.trace.vital.lcp:
+    en-US: 6ade6175f429d
+  issues:detail.trace.vital.tooltip:
+    en-US: 198e2bc08976f0
+  issues:detail.trace.vital.ttfb:
+    en-US: a9258a5961c7b
   issues:detail.volume.events:
     en-US: 10c74e56f8b22d
   issues:detail.volume.label:
