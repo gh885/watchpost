@@ -1,4 +1,3 @@
-import { IconCheckmark } from "@sentry/icons/checkmark"
 import { IconChevron } from "@sentry/icons/chevron"
 import { IconCopy } from "@sentry/icons/copy"
 import { IconSettings } from "@sentry/icons/settings"
@@ -10,6 +9,7 @@ import { useTranslation } from "react-i18next"
 
 import { diagnosticsFrom } from "#/domains/issues/detail/event-view.ts"
 import { EventSection } from "#/domains/issues/detail/EventSection.tsx"
+import { EventMenuChoice } from "#/domains/issues/detail/MenuChoice.tsx"
 import { copyWithToast } from "#/shared/lib/clipboard.ts"
 import { useHighlightedCode } from "@/hooks/use-highlighted-code.ts"
 import {
@@ -475,25 +475,6 @@ function ChainedException({
   )
 }
 
-function StackMenuOption({
-  selected,
-  onClick,
-  children,
-}: {
-  readonly selected: boolean
-  readonly onClick: () => void
-  readonly children: string
-}) {
-  return (
-    <DropdownMenuItem data-active={selected || undefined} onClick={onClick}>
-      <span className="console-issue-detail-stack-menu-check">
-        {selected && <IconCheckmark aria-hidden="true" />}
-      </span>
-      <span>{children}</span>
-    </DropdownMenuItem>
-  )
-}
-
 function StackTraceToolbar({
   display,
   order,
@@ -531,40 +512,40 @@ function StackTraceToolbar({
         <DropdownMenuContent align="end" sideOffset={6}>
           <div className="console-issue-detail-stack-menu">
             <div className="console-issue-detail-stack-menu-label">{t("detail.event.view")}</div>
-            <StackMenuOption
+            <EventMenuChoice
               selected={display === "relevant"}
               onClick={() => {
                 onDisplayChange("relevant")
               }}
             >
               {t("detail.event.mostRelevant")}
-            </StackMenuOption>
-            <StackMenuOption
+            </EventMenuChoice>
+            <EventMenuChoice
               selected={display === "full"}
               onClick={() => {
                 onDisplayChange("full")
               }}
             >
               {t("detail.event.fullStackTrace")}
-            </StackMenuOption>
+            </EventMenuChoice>
             <hr className="console-issue-detail-stack-menu-separator" />
             <div className="console-issue-detail-stack-menu-label">{t("detail.event.sort")}</div>
-            <StackMenuOption
+            <EventMenuChoice
               selected={order === "newest"}
               onClick={() => {
                 onOrderChange("newest")
               }}
             >
               {t("detail.event.newestFirst")}
-            </StackMenuOption>
-            <StackMenuOption
+            </EventMenuChoice>
+            <EventMenuChoice
               selected={order === "oldest"}
               onClick={() => {
                 onOrderChange("oldest")
               }}
             >
               {t("detail.event.oldestFirst")}
-            </StackMenuOption>
+            </EventMenuChoice>
             <hr className="console-issue-detail-stack-menu-separator" />
             <div className="console-issue-detail-stack-menu-label">{t("detail.event.display")}</div>
             <DropdownMenuItem

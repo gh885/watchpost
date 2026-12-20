@@ -62,10 +62,10 @@ function exceptionBody(event: StoredEvent, t: TFunction<"issues">): readonly str
   return lines
 }
 
-function breadcrumbBody(event: StoredEvent, locale: string): readonly string[] {
-  return breadcrumbsFrom(event.raw, locale).map(
+function breadcrumbBody(event: StoredEvent): readonly string[] {
+  return breadcrumbsFrom(event.raw).map(
     (crumb) =>
-      `[${Option.getOrElse(crumb.level, () => "info")}] ${crumb.category}: ${crumb.message}`,
+      `[${Option.getOrElse(crumb.level, () => "info")}] ${Option.getOrElse(crumb.category, () => "default")}: ${Option.getOrElse(crumb.message, () => "")}`,
   )
 }
 
@@ -121,7 +121,7 @@ export function eventMarkdown({ issue, slug, event, locale, t }: MarkdownInput):
 
   const optional: readonly (readonly [string, readonly string[]])[] = [
     [t("detail.copyAs.exception"), exceptionBody(event, t)],
-    [t("detail.event.breadcrumbs"), breadcrumbBody(event, locale)],
+    [t("detail.event.breadcrumbs"), breadcrumbBody(event)],
     [
       t("detail.copyAs.request"),
       Option.match(requestLine(event), {

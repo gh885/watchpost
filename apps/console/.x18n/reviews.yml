@@ -49,6 +49,98 @@ sources:
     en-US: 18a9f5e7fc5a6b
   issues:detail.body.noEventDescription:
     en-US: e3e0ef23d9a31
+  issues:detail.breadcrumbs.absolute:
+    en-US: 46969d631fcdf
+  issues:detail.breadcrumbs.clear:
+    en-US: 11e3a176637e08
+  issues:detail.breadcrumbs.clearFilters:
+    en-US: 179675ff694326
+  issues:detail.breadcrumbs.close:
+    en-US: 1a1d699a24749c
+  issues:detail.breadcrumbs.collapse:
+    en-US: 134f69ced6ec33
+  issues:detail.breadcrumbs.empty:
+    en-US: d31631bf43c80
+  issues:detail.breadcrumbs.expand:
+    en-US: 11b5b01ce82911
+  issues:detail.breadcrumbs.filter:
+    en-US: 591443f65d731
+  issues:detail.breadcrumbs.filterAll:
+    en-US: 17dd4bc28c6634
+  issues:detail.breadcrumbs.filterBy:
+    en-US: 1fd44b5e614586
+  issues:detail.breadcrumbs.filterPlaceholder:
+    en-US: b66866f64b495
+  issues:detail.breadcrumbs.generic:
+    en-US: e2eeffe42b9
+  issues:detail.breadcrumbs.itemsCount:
+    en-US: 39a55c0c28584
+  issues:detail.breadcrumbs.levels:
+    en-US: 2d27865c1b76a
+  issues:detail.breadcrumbs.newest:
+    en-US: 122f8e00cee10d
+  issues:detail.breadcrumbs.occurred:
+    en-US: 9de8ed9ee3bec
+  issues:detail.breadcrumbs.oldest:
+    en-US: 8d1106d94d112
+  issues:detail.breadcrumbs.openSearch:
+    en-US: 1648502b2eb279
+  issues:detail.breadcrumbs.relative:
+    en-US: 3a3b9027ac945
+  issues:detail.breadcrumbs.searchAll:
+    en-US: 15c4e121c488cc
+  issues:detail.breadcrumbs.sort:
+    en-US: 1b3f1f63514b5d
+  issues:detail.breadcrumbs.sortAll:
+    en-US: 2f0cfcb8c4d6e
+  issues:detail.breadcrumbs.thisEvent:
+    en-US: c1465d4cfa1a6
+  issues:detail.breadcrumbs.timeAll:
+    en-US: 6b0b544e4996d
+  issues:detail.breadcrumbs.timeFormat:
+    en-US: 661bac732d099
+  issues:detail.breadcrumbs.timeToAbsolute:
+    en-US: 137ce0adb26d89
+  issues:detail.breadcrumbs.timeToRelative:
+    en-US: 1612304af02bcb
+  issues:detail.breadcrumbs.type.connectivity:
+    en-US: ddba3ba2df0
+  issues:detail.breadcrumbs.type.debug:
+    en-US: 163797251cf289
+  issues:detail.breadcrumbs.type.default:
+    en-US: e2eeffe42b9
+  issues:detail.breadcrumbs.type.device:
+    en-US: e26d9aff9f245
+  issues:detail.breadcrumbs.type.error:
+    en-US: b564da8895d78
+  issues:detail.breadcrumbs.type.http:
+    en-US: c092c07d79a3c
+  issues:detail.breadcrumbs.type.info:
+    en-US: 1fe6bc6c0bacf8
+  issues:detail.breadcrumbs.type.navigation:
+    en-US: 1847407bc0afcf
+  issues:detail.breadcrumbs.type.network:
+    en-US: 1f005df0be7679
+  issues:detail.breadcrumbs.type.query:
+    en-US: 1212c974526c94
+  issues:detail.breadcrumbs.type.session:
+    en-US: 158ad2cbeba921
+  issues:detail.breadcrumbs.type.system:
+    en-US: 546f2c4860a4a
+  issues:detail.breadcrumbs.type.transaction:
+    en-US: 13997da9573e9f
+  issues:detail.breadcrumbs.type.ui:
+    en-US: 19ef9f529c26f3
+  issues:detail.breadcrumbs.type.warning:
+    en-US: aab4862a9329b
+  issues:detail.breadcrumbs.types:
+    en-US: 12180ad6a7bb92
+  issues:detail.breadcrumbs.uiClick:
+    en-US: 11e512c60a8e1b
+  issues:detail.breadcrumbs.uiInput:
+    en-US: 1815744fbba96c
+  issues:detail.breadcrumbs.viewMore:
+    en-US: 947d62a7586b1
   issues:detail.delete.action:
     en-US: 14a9fcabb82f88
   issues:detail.delete.cancel:

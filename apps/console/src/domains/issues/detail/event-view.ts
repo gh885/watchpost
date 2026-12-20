@@ -5,10 +5,13 @@ export type Raw = StoredEvent["raw"]
 
 export type BreadcrumbView = {
   readonly id: string
-  readonly time: string
-  readonly category: string
-  readonly message: string
+  readonly type: string
+  readonly category: Option.Option<string>
+  readonly timestamp: Option.Option<number>
+  readonly message: Option.Option<string>
   readonly level: Option.Option<string>
+  readonly data: Option.Option<Readonly<Record<string, unknown>>>
+  readonly virtual: boolean
 }
 
 export type EntryView = {
@@ -39,31 +42,109 @@ const asText = (value: unknown): Option.Option<string> => {
   return Option.some(JSON.stringify(value))
 }
 
-const textOr = (value: unknown, fallback: string): string =>
-  Option.getOrElse(asText(value), () => fallback)
+const BREADCRUMB_TYPES = new Set([
+  "default",
+  "debug",
+  "error",
+  "navigation",
+  "http",
+  "info",
+  "query",
+  "ui",
+  "user",
+  "warning",
+  "system",
+  "session",
+  "transaction",
+  "device",
+  "network",
+  "connectivity",
+])
 
-const clock = (seconds: number, locale: string): string =>
-  new Intl.DateTimeFormat(locale, {
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    hour12: false,
-  }).format(new Date(seconds * 1000))
+const normalizeBreadcrumbType = (rawType: string, category: Option.Option<string>): string => {
+  if (rawType === "exception") return "error"
+  if (rawType !== "default") {
+    return BREADCRUMB_TYPES.has(rawType) ? rawType : "default"
+  }
+  return Option.match(category, {
+    onNone: () => "default",
+    onSome: (value) => {
+      const [head, tail] = value.split(".")
+      if (head !== undefined && BREADCRUMB_TYPES.has(head)) return head
+      if (head === "console" || head === "Logcat" || head === "Timber") return "debug"
+      if (head === "session") return "navigation"
+      if (
+        head === "graphql" ||
+        head === "mutation" ||
+        head === "subscription" ||
+        head === "data_loader"
+      ) {
+        return "query"
+      }
+      if (head === "sentry" && (tail === "transaction" || tail === "event")) {
+        return "transaction"
+      }
+      return "default"
+    },
+  })
+}
 
-export function breadcrumbsFrom(raw: Raw, locale: string): readonly BreadcrumbView[] {
+const breadcrumbData = (value: unknown): Option.Option<Readonly<Record<string, unknown>>> =>
+  Option.map(asRecord(value), (record) => record)
+
+const breadcrumbTimestamp = (value: unknown): Option.Option<number> =>
+  typeof value === "number" && Number.isFinite(value) ? Option.some(value) : Option.none()
+
+export function breadcrumbsFrom(raw: Raw): readonly BreadcrumbView[] {
   return asArray(raw.breadcrumbs).flatMap((item, index) => {
     const record = asRecord(item)
     if (Option.isNone(record)) return []
-    const timestamp = record.value.timestamp
+    const category = asText(record.value.category)
+    const rawType = Option.getOrElse(asText(record.value.type), () => "default")
+    const type = normalizeBreadcrumbType(rawType, category)
     return [
       {
-        id: `${index}-${textOr(record.value.category, "default")}`,
-        time: typeof timestamp === "number" ? clock(timestamp, locale) : "",
-        category: textOr(record.value.category, "default"),
-        message: textOr(record.value.message, ""),
-        level: Option.filter(asText(record.value.level), (level) => level !== "info"),
+        id: `${index}-${Option.getOrElse(category, () => "default")}`,
+        type,
+        category,
+        timestamp: breadcrumbTimestamp(record.value.timestamp),
+        message: asText(record.value.message),
+        level: asText(record.value.level),
+        data: breadcrumbData(record.value.data),
+        virtual: false,
       },
     ]
+  })
+}
+
+export function virtualBreadcrumbFrom(event: StoredEvent): Option.Option<BreadcrumbView> {
+  const exception = event.event.exception?.values[0]
+  if (exception !== undefined) {
+    const data: Record<string, unknown> = {}
+    if (exception.type !== undefined) data.type = exception.type
+    if (exception.value !== undefined) data.value = exception.value
+    return Option.some({
+      id: "virtual",
+      type: "error",
+      category: Option.some("exception"),
+      timestamp: Option.some(event.event.timestamp),
+      message: Option.none(),
+      level: Option.some("error"),
+      data: Object.keys(data).length === 0 ? Option.none() : Option.some(data),
+      virtual: true,
+    })
+  }
+  const message = event.event.message?.formatted ?? event.event.message?.template
+  if (message === undefined || message === "") return Option.none()
+  return Option.some({
+    id: "virtual",
+    type: "info",
+    category: Option.some("message"),
+    timestamp: Option.some(event.event.timestamp),
+    message: Option.some(message),
+    level: Option.fromUndefinedOr(event.event.level),
+    data: Option.none(),
+    virtual: true,
   })
 }
 
@@ -172,9 +253,9 @@ export function diagnosticsFrom(raw: Raw): readonly DiagnosticView[] {
 
 export const isValidTraceId = (traceId: string) => /^[0-9a-f]{32}$/u.test(traceId)
 
-export function eventViewFrom(raw: Raw, locale: string) {
+export function eventViewFrom(raw: Raw) {
   return {
-    breadcrumbs: breadcrumbsFrom(raw, locale),
+    breadcrumbs: breadcrumbsFrom(raw),
     tags: tagsFrom(raw),
     contexts: contextsFrom(raw),
     extra: extraFrom(raw),
