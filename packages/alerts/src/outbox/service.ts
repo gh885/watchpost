@@ -1,37 +1,14 @@
-import { IssueIdSchema } from "@watchpost/issues"
 import type { Db } from "@watchpost/postgres"
-import { ProjectIdSchema, type ProjectId } from "@watchpost/projects"
-import { Context, type Effect, type Option, Schema } from "effect"
+import type { ProjectId } from "@watchpost/projects"
+import { Context, type Effect, type Option } from "effect"
 
-import {
-  AlertActionSchema,
-  AlertRuleIdSchema,
-  DeliveryStateSchema,
-  type AlertAction,
-  type DeliveryState,
-} from "../rule/model.ts"
+import type { AlertAction, DeliveryState } from "../rule/model.ts"
 import type { AlertError, AlertStoreError, HitInput } from "../rule/service.ts"
-import type { NotificationPayload } from "./model.ts"
+import { DeliveryRecordSchema, type DeliveryRecord, type NotificationPayload } from "./model.ts"
+
+export { DeliveryRecordSchema, type DeliveryRecord }
 
 export type EnqueueInput = HitInput
-
-export const DeliveryRecordSchema = Schema.Struct({
-  id: Schema.String,
-  ruleId: AlertRuleIdSchema,
-  ruleName: Schema.String,
-  hitId: Schema.String,
-  projectId: ProjectIdSchema,
-  issueId: IssueIdSchema,
-  target: AlertActionSchema,
-  state: DeliveryStateSchema,
-  attempts: Schema.Int,
-  lastError: Schema.OptionFromNullOr(Schema.String),
-  availableAt: Schema.Finite,
-  createdAt: Schema.Finite,
-  deliveredAt: Schema.OptionFromNullOr(Schema.Finite),
-})
-
-export type DeliveryRecord = typeof DeliveryRecordSchema.Type
 
 export type DeliveryQuery = {
   readonly state: Option.Option<DeliveryState>

@@ -6,14 +6,16 @@ import {
   ChecksumSchema,
 } from "@watchpost/artifacts"
 import { ArtifactStore } from "@watchpost/artifacts/service"
-import { DeniedError, InvalidError, TooLargeError } from "@watchpost/failure"
+import { TooLargeError } from "@watchpost/failure"
 import { Effect, Layer, Option, Schema, Stream } from "effect"
 import { Digest } from "effect/crypto"
 import { HttpServerRequest, HttpServerResponse, Multipart } from "effect/http"
 
 import { requireOrganizationAccess, requireProjectWrite } from "../auth/organization.ts"
+import { assertScope } from "../auth/scopes.ts"
 import {
   decodeJsonBody,
+  invalid,
   jsonResponse,
   orgRoute,
   organizationReference,
@@ -28,7 +30,7 @@ const AssembleBodySchema = Schema.Struct({
   dist: Schema.optionalKey(Schema.String),
 })
 
-const invalid = (reason: string) => new InvalidError({ reason })
+const textEncoder = new TextEncoder()
 
 const MULTIPART_LIMITS = Multipart.limitsServices({
   maxParts: ARTIFACTS_CHUNKS_PER_REQUEST,
@@ -44,15 +46,16 @@ const multipartFailure = (error: Multipart.MultipartError) =>
 const chunkPart = (part: Multipart.Part) =>
   Multipart.isFile(part)
     ? Effect.map(part.contentEffect, (content) => ({ name: part.name, content }))
-    : Effect.succeed({ name: part.key, content: new TextEncoder().encode(part.value) })
+    : Effect.succeed({ name: part.key, content: textEncoder.encode(part.value) })
 
 const chunkOptions = Effect.fn("artifacts.chunkOptions")(function* () {
   const request = yield* HttpServerRequest.HttpServerRequest
   const reference = yield* organizationReference
   yield* requireOrganizationAccess(reference)
-  const forwarded = request.headers["x-forwarded-proto"]
-  const scheme = forwarded === undefined || forwarded === "" ? "http" : forwarded
-  const origin = `${scheme}://${request.headers.host ?? "localhost"}`
+  const origin = Option.match(HttpServerRequest.toURL(request), {
+    onNone: () => `http://${request.headers.host ?? "localhost"}`,
+    onSome: (url) => url.origin,
+  })
   return jsonResponse({
     url: `${origin}/api/0/organizations/${encodeURIComponent(reference)}/chunk-upload/`,
     chunkSize: ARTIFACTS_CHUNK_BYTES,
@@ -71,9 +74,7 @@ const uploadChunks = Effect.fn("artifacts.uploadChunks")(function* () {
   const digest = yield* Digest.Digest
   const request = yield* HttpServerRequest.HttpServerRequest
   const access = yield* requireOrganizationAccess(yield* organizationReference)
-  if (!access.scopes.includes("project:write")) {
-    return yield* new DeniedError({ detail: "缺少 scope: project:write" })
-  }
+  yield* assertScope(access.scopes, "project:write")
   const parts = yield* request.multipartStream.pipe(
     Stream.mapEffect(chunkPart, { concurrency: 1 }),
     Stream.runCollect,

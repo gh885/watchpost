@@ -1,15 +1,13 @@
-import { EventIdSchema } from "@watchpost/events/interfaces"
+import {
+  EventIdSchema,
+  SpanIdSchema,
+  TraceIdSchema,
+  type SpanId,
+  type TraceId,
+} from "@watchpost/events/interfaces"
 import { Schema } from "effect"
 
-export const TraceIdSchema = Schema.String.check(Schema.isPattern(/^[0-9a-f]{32}$/u)).pipe(
-  Schema.brand("TraceId"),
-)
-export type TraceId = typeof TraceIdSchema.Type
-
-export const SpanIdSchema = Schema.String.check(Schema.isPattern(/^[0-9a-f]{16}$/u)).pipe(
-  Schema.brand("SpanId"),
-)
-export type SpanId = typeof SpanIdSchema.Type
+export { SpanIdSchema, TraceIdSchema, type SpanId, type TraceId }
 
 const optionalString = Schema.OptionFromNullOr(Schema.String)
 

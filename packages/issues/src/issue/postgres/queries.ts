@@ -28,13 +28,12 @@ import {
   sql,
   type SQLWrapper,
 } from "drizzle-orm"
-import type { AnyPgColumn } from "drizzle-orm/pg-core"
-import { DateTime, Effect, Option, Schema } from "effect"
+import { Array, DateTime, Effect, Option, Schema } from "effect"
 
 import type { IssueAction } from "../../action-log/model.ts"
 import { recordAction } from "../../action-log/postgres.ts"
 import { issueActionLog } from "../../action-log/tables.ts"
-import type { EventTable } from "../event-table.ts"
+import { eventTagColumn, eventTagColumnNames, type EventTable } from "../event-table.ts"
 import {
   type IssueId,
   IssueIdSchema,
@@ -506,20 +505,6 @@ export const listTagValues = Effect.fn("IssueStore.tagValues")(function* (
   const term = Option.getOrUndefined(search)
   const max = Math.max(1, Math.min(limit, 50))
   const keyName = key.toLowerCase()
-  const eventColumns: Readonly<Record<string, AnyPgColumn>> = {
-    environment: events.environment,
-    release: events.release,
-    user: events.userKey,
-    browser: events.browser,
-    os: events.os,
-    device: events.device,
-    url: events.url,
-    transaction: events.transaction,
-    trace: events.traceId,
-    platform: events.platform,
-    level: events.level,
-    interface_type: events.type,
-  }
   if (keyName === "assigned") {
     const rows = yield* db
       .select({ value: sql<string | null>`${issues.assigneeId}`, count: count() })
@@ -537,7 +522,7 @@ export const listTagValues = Effect.fn("IssueStore.tagValues")(function* (
       .pipe(atDatabase)
     return tagValueRows(rows)
   }
-  const column = eventColumns[keyName]
+  const column = eventTagColumn(events, keyName)
   if (column !== undefined) {
     const rows = yield* db
       .select({ value: sql<string | null>`${column}`, count: count() })
@@ -598,21 +583,6 @@ export const listTagKeys = Effect.fn("IssueStore.tagKeys")(function* (
   return { keys: rows.map((row) => ({ value: row.value, count: row.count })) }
 })
 
-const TAG_COLUMNS = [
-  ["environment", "environment"],
-  ["release", "release"],
-  ["user", "user_key"],
-  ["browser", "browser"],
-  ["os", "os"],
-  ["device", "device"],
-  ["url", "url"],
-  ["transaction", "transaction"],
-  ["trace", "trace_id"],
-  ["platform", "platform"],
-  ["level", "level"],
-  ["interface_type", "type"],
-] as const
-
 const tagOrder = (sort: IssueTagSort) => {
   const descending = sort.startsWith("-")
   const field = descending ? sort.slice(1) : sort
@@ -629,9 +599,9 @@ export const listIssueTags = Effect.fn("IssueStore.tags")(function* (
 ) {
   const db = yield* Db
   const values = sql.join(
-    TAG_COLUMNS.filter(([key]) => Option.isNone(options.key) || options.key.value === key).map(
-      ([key, column]) => sql`(${key}, ${sql.identifier(column)})`,
-    ),
+    eventTagColumnNames(events)
+      .filter(([key]) => Option.isNone(options.key) || options.key.value === key)
+      .map(([key, column]) => sql`(${key}, ${sql.identifier(column)})`),
     sql`, `,
   )
   const whereFilters = and(
@@ -664,21 +634,16 @@ export const listIssueTags = Effect.fn("IssueStore.tags")(function* (
     .from(events)
     .where(whereFilters)
     .pipe(atDatabase)
-  const grouped = new Map<string, { value: string; count: number; last_seen: number }[]>()
-  for (const row of rows) {
-    const bucket = grouped.get(row.key) ?? []
-    bucket.push({
-      value: row.value,
-      count: row.count,
-      last_seen: Math.floor(row.max_timestamp.getTime() / 1000),
-    })
-    grouped.set(row.key, bucket)
-  }
+  const grouped = Array.groupBy(rows, (row) => row.key)
   return {
-    tags: [...grouped.entries()].map(([key, items]) => ({
+    tags: Object.entries(grouped).map(([key, items]) => ({
       key,
       total: items.reduce((sum, item) => sum + item.count, 0),
-      values: items.slice(options.offset, options.offset + options.limit),
+      values: items.slice(options.offset, options.offset + options.limit).map((row) => ({
+        value: row.value,
+        count: row.count,
+        last_seen: Math.floor(row.max_timestamp.getTime() / 1000),
+      })),
     })),
     total: totalRow?.value ?? 0,
   }
@@ -1375,49 +1340,46 @@ const eventWindow = (
     eventHashCondition(events, hashes),
   )
 
-const readEventSummary = Effect.fnUntraced(function* (
+const summarizeEvents = Effect.fnUntraced(function* (
   db: Queryable,
   events: EventTable,
-  projectId: ProjectId,
-  issueId: string,
-  hashes: readonly { readonly strategy: string; readonly hash: string }[],
+  where: SQLWrapper | undefined,
 ) {
-  const { rows } = yield* db
-    .execute<{
-      count: number
-      first_seen: Date | null
-      last_seen: Date | null
-    }>(
-      sql`
-        select count(*)::int as count,
-               min(${events}."timestamp") as first_seen,
-               max(${events}."timestamp") as last_seen
-        from ${events}
-        where ${eventWindow(events, projectId, issueId, hashes)}
-      `,
-    )
-    .pipe(atDatabase)
+  const { rows } = yield* db.execute<{
+    count: number
+    first_seen: Date | null
+    last_seen: Date | null
+  }>(
+    sql`
+      select count(*)::int as count,
+             min(${events}."timestamp") as first_seen,
+             max(${events}."timestamp") as last_seen
+      from ${events}
+      where ${where}
+    `,
+  )
   const stats = rows[0]
-  const latest = yield* db
-    .execute<{
-      event_id: string
-      title: string
-      level: string | null
-      location: unknown
-    }>(
-      sql`
-        select ${events}."event_id", ${events}."title", ${events}."level", ${events}."location"
-        from ${events}
-        where ${eventWindow(events, projectId, issueId, hashes)}
-        order by ${events}."timestamp" desc, ${events}."id" desc
-        limit 1
-      `,
-    )
-    .pipe(atDatabase)
+  if (stats === undefined || stats.count === 0) {
+    return { count: 0, firstSeen: null, lastSeen: null, latest: undefined }
+  }
+  const latest = yield* db.execute<{
+    event_id: string
+    title: string
+    level: string | null
+    location: unknown
+  }>(
+    sql`
+      select ${events}."event_id", ${events}."title", ${events}."level", ${events}."location"
+      from ${events}
+      where ${where}
+      order by ${events}."timestamp" desc, ${events}."id" desc
+      limit 1
+    `,
+  )
   return {
-    count: stats?.count ?? 0,
-    firstSeen: stats?.first_seen ?? null,
-    lastSeen: stats?.last_seen ?? null,
+    count: stats.count,
+    firstSeen: stats.first_seen,
+    lastSeen: stats.last_seen,
     latest: latest.rows[0],
   }
 }, atDatabase)
@@ -1428,51 +1390,24 @@ const recomputeIssueFromEvents = Effect.fnUntraced(function* (
   projectId: ProjectId,
   issueId: string,
 ) {
-  const { rows } = yield* db
-    .execute<{
-      count: number
-      first_seen: Date | null
-      last_seen: Date | null
-    }>(
-      sql`
-        select count(*)::int as count,
-               min(${events}."timestamp") as first_seen,
-               max(${events}."timestamp") as last_seen
-        from ${events}
-        where ${events}."project_id" = ${projectId} and ${events}."issue_id" = ${issueId}
-      `,
-    )
-    .pipe(atDatabase)
-  const stats = rows[0]
+  const summary = yield* summarizeEvents(
+    db,
+    events,
+    sql`${events}."project_id" = ${projectId} and ${events}."issue_id" = ${issueId}`,
+  )
   const target = and(eq(issues.projectId, projectId), eq(issues.id, issueId))
-  if (stats === undefined || stats.count === 0) {
+  if (summary.count === 0) {
     yield* db.update(issues).set({ count: 0 }).where(target).pipe(atDatabase)
     return
   }
-  const latest = yield* db
-    .execute<{
-      event_id: string
-      title: string
-      level: string | null
-      location: unknown
-    }>(
-      sql`
-        select ${events}."event_id", ${events}."title", ${events}."level", ${events}."location"
-        from ${events}
-        where ${events}."project_id" = ${projectId} and ${events}."issue_id" = ${issueId}
-        order by ${events}."timestamp" desc, ${events}."id" desc
-        limit 1
-      `,
-    )
-    .pipe(atDatabase)
-  const row = latest.rows[0]
+  const row = summary.latest
   if (row === undefined) return
   yield* db
     .update(issues)
     .set({
-      count: stats.count,
-      firstSeen: stats.first_seen ?? toDate(0),
-      lastSeen: stats.last_seen ?? toDate(0),
+      count: summary.count,
+      firstSeen: summary.firstSeen ?? toDate(0),
+      lastSeen: summary.lastSeen ?? toDate(0),
       representativeEventId: row.event_id,
       title: row.title,
       level: decodeLevel(row.level),
@@ -1480,7 +1415,7 @@ const recomputeIssueFromEvents = Effect.fnUntraced(function* (
     })
     .where(target)
     .pipe(atDatabase)
-}, atDatabase)
+})
 
 export const unmergeIssue = Effect.fn("IssueStore.unmerge")(function* (
   events: EventTable,
@@ -1524,7 +1459,11 @@ export const unmergeIssue = Effect.fn("IssueStore.unmerge")(function* (
     .for("update")
     .pipe(atDatabase)
   if (parent === undefined) return yield* new NotFoundError()
-  const summary = yield* readEventSummary(db, events, projectId, parent.id, hashes)
+  const summary = yield* summarizeEvents(
+    db,
+    events,
+    eventWindow(events, projectId, parent.id, hashes),
+  )
   const snapshot = merge.snapshot
   const representative = summary.latest
   const [created] = yield* db

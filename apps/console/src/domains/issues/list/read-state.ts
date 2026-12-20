@@ -1,40 +1,28 @@
 import { Option, Schema } from "effect"
-import { useCallback, useSyncExternalStore } from "react"
+import { useCallback, useMemo } from "react"
 
-import { readStored, writeStored } from "#/shared/lib/storage.ts"
+import { useStoredState } from "#/shared/lib/storage.ts"
 
-const READ_EVENT = "watchpost:issue-read"
 const READ_LIMIT = 1000
+const EMPTY_IDS: readonly string[] = []
 
 const idsOf = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Array(Schema.String)))
 
+const parseIds = (raw: Option.Option<string>): readonly string[] =>
+  Option.flatMap(raw, idsOf).pipe(Option.getOrElse(() => EMPTY_IDS))
+
+const serializeIds = (ids: readonly string[]): string => JSON.stringify(ids.slice(0, READ_LIMIT))
+
 export function useIssueReadState(key: string) {
-  const subscribe = useCallback(
-    (callback: () => void) => {
-      const onStorage = (event: StorageEvent) => {
-        if (event.key === key || event.key === null) callback()
-      }
-      window.addEventListener("storage", onStorage)
-      window.addEventListener(READ_EVENT, callback)
-      return () => {
-        window.removeEventListener("storage", onStorage)
-        window.removeEventListener(READ_EVENT, callback)
-      }
+  const [ids, , updateIds] = useStoredState(key, parseIds, serializeIds, EMPTY_IDS)
+  const read = useMemo(() => new Set(ids), [ids])
+  const markRead = useCallback(
+    (nextIds: string | readonly string[]) => {
+      updateIds((previous) => [
+        ...new Set([...(typeof nextIds === "string" ? [nextIds] : nextIds), ...previous]),
+      ])
     },
-    [key],
+    [updateIds],
   )
-  const snapshot = useSyncExternalStore(
-    subscribe,
-    () => readStored(key).pipe(Option.getOrElse(() => "[]")),
-    () => "[]",
-  )
-  const read = new Set(Option.getOrElse(idsOf(snapshot), () => []))
-  return {
-    read,
-    markRead: (ids: string | readonly string[]) => {
-      const next = new Set([...(typeof ids === "string" ? [ids] : ids), ...read])
-      writeStored(key, JSON.stringify([...next].slice(0, READ_LIMIT)))
-      window.dispatchEvent(new Event(READ_EVENT))
-    },
-  }
+  return { read, markRead }
 }

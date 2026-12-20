@@ -1,12 +1,13 @@
-import type {
-  CorruptError,
-  InvalidError,
-  NotFoundError,
-  UnauthenticatedError,
-  UnavailableError,
+import {
+  DeniedError,
+  type CorruptError,
+  type InvalidError,
+  type NotFoundError,
+  type UnauthenticatedError,
+  type UnavailableError,
 } from "@watchpost/failure"
 import type { OrganizationId, ProjectId, TeamId } from "@watchpost/projects"
-import { Context, type Effect, Layer, type Option } from "effect"
+import { Context, Effect, Layer, type Option } from "effect"
 
 import type {
   AuthScope,
@@ -36,6 +37,19 @@ export class MembershipStore extends Context.Service<
     ) => Effect.Effect<ReadonlySet<TeamId>, MembershipError>
   }
 >()("watchpost/identity/MembershipStore") {}
+
+export const requireOrganizationTeams = Effect.fn("identity.requireOrganizationTeams")(function* (
+  organizationId: OrganizationId,
+  teamIds: readonly TeamId[],
+): Effect.fn.Return<void, DeniedError | MembershipError, MembershipStore> {
+  if (teamIds.length === 0) return yield* Effect.void
+  const memberships = yield* MembershipStore
+  const allowed = yield* memberships.organizationTeams(organizationId)
+  if (!teamIds.every((teamId) => allowed.has(teamId))) {
+    return yield* new DeniedError({ detail: "team 不属于该组织" })
+  }
+  return yield* Effect.void
+})
 
 export type OrganizationError = CorruptError | UnavailableError
 

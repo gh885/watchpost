@@ -1,6 +1,8 @@
 import type { TraceSpan } from "@watchpost/contract"
 import { useTranslation } from "react-i18next"
 
+import { formatTraceDuration } from "./format.ts"
+
 export type VitalStatus = "good" | "meh" | "poor" | "none"
 
 export type VitalIndicator = {
@@ -136,15 +138,10 @@ export function TraceVitalPill({ vital }: { readonly vital: PlacedVital }) {
       style={{ left: `${Math.min(96, Math.max(4, vital.percent))}%` }}
       title={t("detail.trace.vital.tooltip", {
         name,
-        value: formatVitalValue(vital.valueMs),
+        value: formatTraceDuration(vital.valueMs),
       })}
     >
       {vital.label}
     </span>
   )
-}
-
-const formatVitalValue = (valueMs: number): string => {
-  if (valueMs < 1000) return `${valueMs.toFixed(2)}ms`
-  return `${(valueMs / 1000).toFixed(2)}s`
 }

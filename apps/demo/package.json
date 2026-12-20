@@ -9,16 +9,12 @@
   "dependencies": {
     "@effect/platform-node": "catalog:",
     "@faker-js/faker": "catalog:",
-    "@watchpost/artifacts": "workspace:*",
     "@watchpost/contract": "workspace:*",
     "@watchpost/events": "workspace:*",
-    "@watchpost/eventstore": "workspace:*",
     "@watchpost/identity": "workspace:*",
     "@watchpost/issues": "workspace:*",
     "@watchpost/postgres": "workspace:*",
-    "@watchpost/releases": "workspace:*",
     "@watchpost/runtime": "workspace:*",
-    "@watchpost/traces": "workspace:*",
     "better-auth-effect": "catalog:",
     "effect": "catalog:",
     "worker": "workspace:*"

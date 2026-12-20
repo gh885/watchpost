@@ -1,6 +1,5 @@
 import { createFileRoute } from "@tanstack/react-router"
-import { SlugSchema } from "@watchpost/contract"
-import { Option, Schema } from "effect"
+import { Option } from "effect"
 import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -8,6 +7,7 @@ import { useActiveOrganization, useOrganizationTeams } from "#/domains/organizat
 import { PLATFORMS } from "#/domains/projects/platforms.ts"
 import { ProjectIcon } from "#/domains/projects/ProjectIcon.tsx"
 import { useCreateProject } from "#/domains/projects/queries.ts"
+import { decodeSlug } from "#/domains/projects/slug.ts"
 import { SettingsPage } from "#/domains/settings/SettingsCard.tsx"
 import { PageHeader } from "#/layout/PageHeader.tsx"
 import { UnsavedChangesBlocker } from "#/layout/RouteFeedback.tsx"
@@ -28,8 +28,6 @@ export const Route = createFileRoute("/_app/settings/organization/projects/new")
   head: pageHead("settings:projects.new.title"),
   component: NewProjectRoute,
 })
-
-const decodeSlug = Schema.decodeUnknownOption(SlugSchema)
 
 const INITIAL_TEAMS: string[] = []
 

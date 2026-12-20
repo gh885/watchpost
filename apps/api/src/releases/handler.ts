@@ -7,7 +7,7 @@ import { HttpApiBuilder } from "effect/http-api"
 import { requireFound, requireProject } from "../auth/scopes.ts"
 import { pagedQuery } from "../http/pagination.ts"
 
-const RELEASE_NOT_FOUND = "Release 不存在"
+export const RELEASE_NOT_FOUND = "Release 不存在"
 
 export const releasesHandlers = HttpApiBuilder.group(api, "releases", (handlers) =>
   Effect.gen(function* () {

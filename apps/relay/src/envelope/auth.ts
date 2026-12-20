@@ -1,7 +1,7 @@
 import { UnsupportedProtocolVersion } from "@watchpost/contract"
 import { UnauthenticatedError } from "@watchpost/failure"
 import { Effect, Option, Schema } from "effect"
-import type { HttpServerRequest } from "effect/http"
+import { HttpServerRequest } from "effect/http"
 
 const SUPPORTED_PROTOCOL_VERSION = "7"
 const AUTH_HEADER_PREFIX = /^Sentry\s+/i
@@ -15,14 +15,52 @@ const decodeSentryAuth = Schema.decodeUnknownOption(
   }),
 )
 
+const unquote = (value: string) =>
+  value.length >= 2 && value.startsWith('"') && value.endsWith('"')
+    ? value.slice(1, -1).replace(/\\(.)/g, "$1")
+    : value
+
+const parseAuthParams = (header: string): readonly (readonly [string, string])[] => {
+  const body = header.trim().replace(AUTH_HEADER_PREFIX, "")
+  const entries: [string, string][] = []
+  let start = 0
+  let inQuotes = false
+  let escaped = false
+  for (let i = 0; i <= body.length; i++) {
+    const ch = i < body.length ? body[i] : ","
+    if (inQuotes && i < body.length) {
+      if (escaped) escaped = false
+      else if (ch === "\\") escaped = true
+      else if (ch === '"') inQuotes = false
+      continue
+    }
+    if (ch === '"') {
+      inQuotes = true
+      continue
+    }
+    if (ch !== ",") continue
+    const segment = body.slice(start, i)
+    start = i + 1
+    const eq = segment.indexOf("=")
+    if (eq === -1) continue
+    const name = segment.slice(0, eq).trim()
+    if (name.length === 0) continue
+    entries.push([name, unquote(segment.slice(eq + 1).trim())])
+  }
+  return entries
+}
+
 export const readSentryAuth = Effect.fn("relay.readSentryAuth")(function* (
   request: HttpServerRequest.HttpServerRequest,
 ) {
-  const params = new URL(request.url, "http://localhost").searchParams
+  const params = new Map<string, string>()
+  const url = HttpServerRequest.toURL(request)
+  if (Option.isSome(url)) {
+    for (const [name, value] of url.value.searchParams) params.set(name, value)
+  }
   const header = request.headers["x-sentry-auth"]
   if (header !== undefined) {
-    const parsed = new URLSearchParams(header.replace(AUTH_HEADER_PREFIX, "").replace(/,\s*/g, "&"))
-    for (const [name, value] of parsed) params.set(name, value)
+    for (const [name, value] of parseAuthParams(header)) params.set(name, value)
   }
   const auth = decodeSentryAuth(Object.fromEntries(params))
   if (Option.isNone(auth)) return yield* new UnauthenticatedError({ detail: "缺少鉴权信息" })

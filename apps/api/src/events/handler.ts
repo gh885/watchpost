@@ -4,7 +4,7 @@ import { Effect, Option } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 
 import { requireProject } from "../auth/scopes.ts"
-import { PageSize, eventFilters } from "../http/pagination.ts"
+import { PageSize, eventFilters, pagedQuery } from "../http/pagination.ts"
 
 export const eventsHandlers = HttpApiBuilder.group(api, "events", (handlers) =>
   Effect.gen(function* () {
@@ -16,9 +16,7 @@ export const eventsHandlers = HttpApiBuilder.group(api, "events", (handlers) =>
         const projectId = yield* requireProject("event:read")
         const page = yield* store.list(projectId, {
           ...eventFilters(query),
-          query: Option.fromUndefinedOr(query.query),
-          limit: query.limit ?? pageSize,
-          cursor: Option.fromUndefinedOr(query.cursor),
+          ...pagedQuery(query, pageSize),
           issueId: Option.fromUndefinedOr(query.issueId),
         })
         return { events: page.items, nextCursor: page.nextCursor }

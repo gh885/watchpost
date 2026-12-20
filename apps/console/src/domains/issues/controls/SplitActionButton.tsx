@@ -24,6 +24,7 @@ export function SplitActionButton({
   menuLabel,
   menuTitle,
   items,
+  menuContent,
   variant,
   size,
   disabled,
@@ -32,12 +33,13 @@ export function SplitActionButton({
   readonly label: ReactNode
   readonly onClick: () => void
   readonly menuLabel: string
-  readonly menuTitle?: string
-  readonly items: readonly SplitActionItem[]
-  readonly variant?: "default" | "secondary" | "outline"
-  readonly size?: "xs" | "default"
-  readonly disabled?: boolean
-  readonly primaryDisabled?: boolean
+  readonly menuTitle?: string | undefined
+  readonly items?: readonly SplitActionItem[] | undefined
+  readonly menuContent?: ReactNode | undefined
+  readonly variant?: "default" | "secondary" | "outline" | undefined
+  readonly size?: "xs" | "default" | undefined
+  readonly disabled?: boolean | undefined
+  readonly primaryDisabled?: boolean | undefined
 }) {
   return (
     <ButtonGroup>
@@ -69,16 +71,17 @@ export function SplitActionButton({
               <DropdownMenuLabel>{menuTitle}</DropdownMenuLabel>
             </DropdownMenuGroup>
           )}
-          {items.map((item) => (
-            <DropdownMenuItem key={item.label} onClick={item.onSelect}>
-              <span className="flex min-w-0 flex-col">
-                <span>{item.label}</span>
-                {item.detail !== undefined && (
-                  <span className="text-xs text-muted-foreground">{item.detail}</span>
-                )}
-              </span>
-            </DropdownMenuItem>
-          ))}
+          {menuContent ??
+            items?.map((item) => (
+              <DropdownMenuItem key={item.label} onClick={item.onSelect}>
+                <span className="flex min-w-0 flex-col">
+                  <span>{item.label}</span>
+                  {item.detail !== undefined && (
+                    <span className="text-xs text-muted-foreground">{item.detail}</span>
+                  )}
+                </span>
+              </DropdownMenuItem>
+            ))}
         </DropdownMenuContent>
       </DropdownMenu>
     </ButtonGroup>

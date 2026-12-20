@@ -1,5 +1,7 @@
 import {
   RAW_EVENT_VERSION,
+  SPAN_ID_PATTERN,
+  TRACE_ID_PATTERN,
   type Contexts,
   type Event,
   type Exception,
@@ -25,8 +27,6 @@ const MAX_FUTURE_SECONDS = 60
 const MAX_EXCEPTION_VALUES = 10
 const MAX_EXCEPTION_VALUE_LENGTH = 8192
 const MAX_SPANS = 1000
-const TRACE_ID_PATTERN = /^[0-9a-f]{32}$/u
-const SPAN_ID_PATTERN = /^[0-9a-f]{16}$/u
 
 const CANONICAL_KEYS = [
   "type",
@@ -46,17 +46,17 @@ const CANONICAL_KEYS = [
 const clampTimestamp = (value: number, now: number): number =>
   value > now + MAX_FUTURE_SECONDS ? now : value
 
-const normalizeTraceId = (value: Option.Option<string>): Option.Option<string> =>
+const normalizeHexId = (value: Option.Option<string>, pattern: RegExp): Option.Option<string> =>
   Option.filter(
     Option.map(value, (id) => id.toLowerCase()),
-    (id) => TRACE_ID_PATTERN.test(id),
+    (id) => pattern.test(id),
   )
 
+const normalizeTraceId = (value: Option.Option<string>): Option.Option<string> =>
+  normalizeHexId(value, TRACE_ID_PATTERN)
+
 const normalizeSpanId = (value: Option.Option<string>): Option.Option<string> =>
-  Option.filter(
-    Option.map(value, (id) => id.toLowerCase()),
-    (id) => SPAN_ID_PATTERN.test(id),
-  )
+  normalizeHexId(value, SPAN_ID_PATTERN)
 
 const normalizeContexts = (contexts: Option.Option<Contexts>): Option.Option<Contexts> =>
   Option.flatMap(contexts, (value) =>

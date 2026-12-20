@@ -1,5 +1,7 @@
 import type { RawEvent } from "@watchpost/events/interfaces"
+import cardValidator from "card-validator"
 import { Predicate } from "effect"
+import { electronicFormatIBAN, isValidIBAN } from "ibantools"
 
 import {
   BEARER_TOKEN_REGEX,
@@ -22,22 +24,14 @@ const PAIR_LIST_KEYS = new Set(["headers", "tags"])
 const isDigit = (character: string | undefined): boolean =>
   character !== undefined && character >= "0" && character <= "9"
 
-const isLuhnValid = (value: string): boolean => {
-  const digits = value.split("").filter(isDigit).toReversed()
-  let sum = 0
-  for (const [index, character] of digits.entries()) {
-    const digit = Number(character)
-    sum += index % 2 === 0 ? digit : digit > 4 ? digit * 2 - 9 : digit * 2
-  }
-  return sum % 10 === 0
-}
-
 const isCreditCardMatch = (match: string, offset: number, full: string): boolean => {
   if (full[offset - 1] === "." && isDigit(full[offset - 2])) return false
   const end = offset + match.length
   if (full[end] === "." && isDigit(full[end + 1])) return false
-  return isLuhnValid(match)
+  return cardValidator.number(match).isValid
 }
+
+const isIbanMatch = (match: string): boolean => isValidIBAN(electronicFormatIBAN(match) ?? match)
 
 const maskTrailing = (match: string, captured: string): string =>
   `${match.slice(0, match.length - captured.length)}${REDACTED_TEXT}`
@@ -49,7 +43,7 @@ const redactString = (value: string, key: string | undefined): string => {
     .replace(CREDITCARD_REGEX, (match: string, offset: number, full: string) =>
       isCreditCardMatch(match, offset, full) ? REDACTED_TEXT : match,
     )
-    .replace(IBAN_REGEX, REDACTED_TEXT)
+    .replace(IBAN_REGEX, (match: string) => (isIbanMatch(match) ? REDACTED_TEXT : match))
     .replace(US_SSN_REGEX, REDACTED_TEXT)
     .replace(URL_AUTH_REGEX, (_match: string, prefix: string) => `${prefix}${REDACTED_TEXT}@`)
     .replace(USERPATH_REGEX, (match: string) =>

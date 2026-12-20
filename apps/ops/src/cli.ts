@@ -5,7 +5,7 @@ import { configProviderLayer } from "@watchpost/runtime/provider"
 import { Console, Effect, Layer, Schema } from "effect"
 import { Command } from "effect/cli"
 
-export const EmailSchema = Schema.String.check(Schema.isPattern(/^[^@\s]+@[^@\s]+$/u))
+export { EmailSchema } from "@watchpost/identity"
 
 const baseLayer = Layer.mergeAll(
   NodeServices.layer,

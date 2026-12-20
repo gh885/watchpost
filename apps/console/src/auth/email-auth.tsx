@@ -3,15 +3,13 @@ import { IconGithub } from "@sentry/icons/github"
 import { IconGoogle } from "@sentry/icons/google"
 import { useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
-import { SOCIAL_PROVIDER_VALUES, type SocialProvider } from "@watchpost/identity"
+import { EMAIL_PATTERN, SOCIAL_PROVIDER_VALUES, type SocialProvider } from "@watchpost/identity"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { authClient, sessionQueries } from "#/auth/client.ts"
 import { useSocialProviders } from "#/shared/api/public-config.ts"
 import { Alert, AlertDescription, AppForm, Button, toast, useAppForm } from "@/index.ts"
-
-const EMAIL_PATTERN = /^[^@\s]+@[^@\s]+$/u
 
 type EmailAuthView =
   | { readonly kind: "signIn"; readonly failure?: string }

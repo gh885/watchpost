@@ -1,17 +1,17 @@
 import { type Queryable, atDatabase, toDate, whenSome } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects"
 import { and, count, countDistinct, eq, exists, gte, inArray, lt, sql, type SQL } from "drizzle-orm"
-import { DateTime, Effect, Option } from "effect"
+import { DateTime, Duration, Effect, Option } from "effect"
 
 import type { EventTable } from "../../event-table.ts"
 import type { IssueTrendRange } from "../../model.ts"
 import type { TimeWindowOptions } from "../../service.ts"
 import { decodeIssue, issues } from "../../tables.ts"
 
-const DEFAULT_WINDOW_SECONDS = 14 * 86400
+const DEFAULT_WINDOW_SECONDS = Duration.toSeconds(Duration.days(14))
 const TREND_BUCKETS = {
-  "24h": { seconds: 3600, count: 24 },
-  "14d": { seconds: 86400, count: 14 },
+  "24h": { seconds: Duration.toSeconds(Duration.hours(1)), count: 24 },
+  "14d": { seconds: Duration.toSeconds(Duration.days(1)), count: 14 },
 } as const
 
 export const resolveWindow = Effect.fnUntraced(function* (

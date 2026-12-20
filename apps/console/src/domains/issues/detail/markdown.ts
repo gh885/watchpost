@@ -1,5 +1,5 @@
 import type { Issue, StoredEvent } from "@watchpost/contract"
-import { Option } from "effect"
+import { Option, Predicate } from "effect"
 import type { TFunction } from "i18next"
 
 import { breadcrumbsFrom, contextsFrom, tagsFrom } from "#/domains/events/detail/event-view.ts"
@@ -16,13 +16,10 @@ export type MarkdownInput = {
 const FENCE = "```"
 
 const field = (value: unknown, key: string): Option.Option<string> => {
-  if (!isFields(value)) return Option.none()
+  if (!Predicate.isObject(value)) return Option.none()
   const entry = value[key]
   return typeof entry === "string" && entry !== "" ? Option.some(entry) : Option.none()
 }
-
-const isFields = (value: unknown): value is { readonly [key: string]: unknown } =>
-  typeof value === "object" && value !== null
 
 const label = (name: string, value: string): string => `**${name}:** ${value}`
 

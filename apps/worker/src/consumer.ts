@@ -5,8 +5,10 @@ import {
   type Failure,
   type FailureCode,
 } from "@watchpost/failure"
-import { IngestQueue, OutcomeStore, type Delivery } from "@watchpost/inbox/service"
-import { Cause, DateTime, Duration, Effect, Layer, Option, Schema } from "effect"
+import { categoryOfEventType } from "@watchpost/inbox"
+import { IngestQueue, OutcomeStore, singleOutcome, type Delivery } from "@watchpost/inbox/service"
+import { nowEpochSeconds } from "@watchpost/runtime/runtime"
+import { Cause, Duration, Effect, Layer, Option, Schema } from "effect"
 
 import type { DeliveryExecution } from "./delivery_lifecycle.ts"
 import { EventManager, type SaveResult } from "./event_manager.ts"
@@ -44,25 +46,20 @@ export const consumer = (options: {
       const manager = yield* EventManager
 
       const recordFailure = Effect.fnUntraced(function* (delivery: Delivery, code: string) {
-        const receivedAt = DateTime.toEpochMillis(yield* DateTime.now) / 1000
-        const category =
-          delivery.payload.event.event.type === "transaction" ? "transaction" : "error"
+        const receivedAt = yield* nowEpochSeconds
         yield* recorded
           .record(delivery.payload.event.project_id, receivedAt, [
-            {
+            singleOutcome({
               eventId: Option.some(delivery.payload.event.event.event_id),
-              category,
+              category: categoryOfEventType(delivery.payload.event.event.type),
               outcome: "invalid",
               reason: Option.some(code),
-              quantity: 1,
-            },
+            }),
           ])
           .pipe(Effect.ignore)
       })
 
-      const execute = Effect.fn("ingest.processEvent")(function* (
-        delivery: Delivery,
-      ): Effect.fn.Return<DeliveryExecution<SaveResult, Failure>> {
+      const execute = Effect.fn("ingest.processEvent")(function* (delivery: Delivery) {
         const { event, receivedAt, configRevision, projectRoot } = delivery.payload
         return yield* manager
           .save(event, {
@@ -77,24 +74,26 @@ export const consumer = (options: {
               value,
             })),
             Effect.timeout(Duration.seconds(options.leaseSeconds * LEASE_TIMEOUT_RATIO)),
-            Effect.catchCause((cause) => {
-              if (Cause.hasInterrupts(cause)) return Effect.interrupt
-              const failure = Option.getOrElse(
-                Option.map(Cause.findErrorOption(cause), failureOf),
-                () => DEFECT_FAILURE,
-              )
-              return Effect.logError(
-                "事件处理失败",
-                { deliveryId: delivery.id, attempts: delivery.attempts, failure },
-                cause,
-              ).pipe(
-                Effect.as<DeliveryExecution<SaveResult, Failure>>({
-                  kind: "failed",
-                  failure,
-                  retryable: RETRYABLE[failure.code],
-                }),
-              )
-            }),
+            Effect.catchCauseIf(
+              (cause) => !Cause.hasInterrupts(cause),
+              (cause) => {
+                const failure = Option.getOrElse(
+                  Option.map(Cause.findErrorOption(cause), failureOf),
+                  () => DEFECT_FAILURE,
+                )
+                return Effect.logError(
+                  "事件处理失败",
+                  { deliveryId: delivery.id, attempts: delivery.attempts, failure },
+                  cause,
+                ).pipe(
+                  Effect.as<DeliveryExecution<SaveResult, Failure>>({
+                    kind: "failed",
+                    failure,
+                    retryable: RETRYABLE[failure.code],
+                  }),
+                )
+              },
+            ),
           )
       })
 

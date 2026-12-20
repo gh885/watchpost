@@ -1,4 +1,4 @@
-import { Option } from "effect"
+import { Array, Option } from "effect"
 import type { TFunction } from "i18next"
 
 export const OUTCOME_KEYS = [
@@ -70,7 +70,7 @@ export function collectSeries(
   groups: readonly UsageGroup[],
   intervalCount: number,
 ): UsageOutcomeSeries {
-  const series = fromOutcomeKeys(() => Array.from<number>({ length: intervalCount }).fill(0))
+  const series = fromOutcomeKeys(() => Array.makeBy(intervalCount, () => 0))
   for (const group of groups) {
     if (Option.isNone(group.outcome)) continue
     const buckets = series[bucketOf(group.outcome.value)]
@@ -99,14 +99,11 @@ export const accumulateAll = (series: UsageOutcomeSeries): UsageOutcomeSeries =>
   })
 
 export function collectProjectRows(groups: readonly UsageGroup[]): readonly ProjectUsageRow[] {
-  const rows = new Map<string, UsageGroup[]>()
-  for (const group of groups) {
-    if (Option.isNone(group.projectId)) continue
-    const current = rows.get(group.projectId.value) ?? []
-    current.push(group)
-    rows.set(group.projectId.value, current)
-  }
-  return [...rows.entries()]
+  const grouped = Array.groupBy(
+    groups.filter((group) => Option.isSome(group.projectId)),
+    (group) => Option.getOrElse(group.projectId, () => ""),
+  )
+  return Object.entries(grouped)
     .map(([projectId, list]) => ({ projectId, totals: collectTotals(list) }))
     .toSorted((left, right) => right.totals.total - left.totals.total)
 }

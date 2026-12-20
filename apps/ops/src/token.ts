@@ -1,9 +1,9 @@
 import { AuthScopeSchema } from "@watchpost/identity"
 import { provisionToken } from "@watchpost/identity/db"
 import { ProjectIdSchema, SlugSchema } from "@watchpost/projects"
-import { Effect, Layer, Option, Schema } from "effect"
+import { webCryptoLayer } from "@watchpost/runtime/runtime"
+import { Effect, Option, Schema } from "effect"
 import { Argument, Command, Flag } from "effect/cli"
-import { Digest, SecureRandom } from "effect/crypto"
 
 import { decodeCsv, EmailSchema, logJson, runCli } from "./cli.ts"
 
@@ -19,9 +19,7 @@ runCli(
   Command.make(
     "issue-token",
     {
-      name: Argument.String("name").pipe(
-        Argument.withSchema(Schema.String.check(Schema.isMinLength(1))),
-      ),
+      name: Argument.String("name").pipe(Argument.withSchema(Schema.NonEmptyString)),
       email: Flag.String("email").pipe(Flag.withSchema(EmailSchema), Flag.optional),
       organization: Flag.String("organization").pipe(Flag.withSchema(SlugSchema), Flag.optional),
       scopes: Flag.String("scopes").pipe(Flag.withSchema(Schema.String)),
@@ -40,5 +38,5 @@ runCli(
       yield* print(provisioned)
     }),
   ),
-  Layer.mergeAll(Digest.layerWebCrypto, SecureRandom.layerWebCrypto),
+  webCryptoLayer,
 )

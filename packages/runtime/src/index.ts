@@ -10,4 +10,5 @@ export {
   ingestUrl,
   logLevel,
   port,
+  positiveInt,
 } from "./deployment.ts"

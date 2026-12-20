@@ -3,16 +3,16 @@ const numberFormats = new Map<string, Intl.NumberFormat>()
 const utcTimeZoneNames = new Map<string, string>()
 
 function cachedDate(key: string, locale: string, options: Intl.DateTimeFormatOptions) {
-  const cached = dateFormats.get(key)
-  if (cached !== undefined) return cached
+  const existing = dateFormats.get(key)
+  if (existing !== undefined) return existing
   const formatter = new Intl.DateTimeFormat(locale, options)
   dateFormats.set(key, formatter)
   return formatter
 }
 
 function cachedNumber(key: string, locale: string, options: Intl.NumberFormatOptions) {
-  const cached = numberFormats.get(key)
-  if (cached !== undefined) return cached
+  const existing = numberFormats.get(key)
+  if (existing !== undefined) return existing
   const formatter = new Intl.NumberFormat(locale, options)
   numberFormats.set(key, formatter)
   return formatter
@@ -46,6 +46,7 @@ const UTC_FULL_DATE_TIME_OPTIONS: Intl.DateTimeFormatOptions = {
   second: "2-digit",
   hour12: false,
   timeZone: "UTC",
+  timeZoneName: "short",
 }
 
 const SHORT_DATE_TIME_OPTIONS: Intl.DateTimeFormatOptions = {
@@ -141,3 +142,25 @@ export const unitNumberFormat = (
     unitDisplay,
     maximumFractionDigits: 0,
   })
+
+const PERCENT_OPTIONS: Intl.NumberFormatOptions = {
+  style: "percent",
+  maximumFractionDigits: 0,
+}
+
+export const percentFormat = (locale: string) =>
+  cachedNumber(`p:${locale}`, locale, PERCENT_OPTIONS)
+
+const BYTE_UNITS = ["B", "KiB", "MiB", "GiB", "TiB"] as const
+
+export function formatBytes(bytes: number): string {
+  if (!Number.isFinite(bytes) || bytes < 0) return ""
+  let value = bytes
+  let index = 0
+  while (value >= 1024 && index < BYTE_UNITS.length - 1) {
+    value /= 1024
+    index += 1
+  }
+  const unit = BYTE_UNITS[index] ?? "B"
+  return index === 0 ? `${Math.round(value)} ${unit}` : `${value.toFixed(1)} ${unit}`
+}

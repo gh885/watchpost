@@ -27,8 +27,10 @@ export const RESOURCES: Catalog = Object.entries(LOCALE_MODULES).reduce<Catalog>
   emptyCatalog(),
 )
 
-export const NAMESPACES = Object.keys(LOCALE_MODULES)
-  .map((path) => LOCALE_FILE_PATTERN.exec(path)?.groups?.namespace)
-  .filter((namespace): namespace is string => namespace !== undefined)
-  .filter((namespace, index, all) => all.indexOf(namespace) === index)
-  .toSorted()
+export const NAMESPACES = [
+  ...new Set(
+    Object.keys(LOCALE_MODULES)
+      .map((path) => LOCALE_FILE_PATTERN.exec(path)?.groups?.namespace)
+      .filter((namespace): namespace is string => namespace !== undefined),
+  ),
+].toSorted()

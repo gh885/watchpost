@@ -2,6 +2,7 @@ import type { AlertRuleView, CreateAlertRuleArgs } from "@watchpost/contract"
 import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
+import { parseStrictInt } from "#/shared/lib/number.ts"
 import {
   AppForm,
   Button,
@@ -14,9 +15,6 @@ import {
   useAppForm,
   type SelectFieldOption,
 } from "@/index.ts"
-
-const parseStrictInt = (raw: string) =>
-  /^\d+$/.test(raw.trim()) ? Number.parseInt(raw.trim(), 10) : Number.NaN
 
 export function AlertRuleDialog(p: {
   readonly existing?: AlertRuleView | undefined
@@ -48,18 +46,25 @@ export function AlertRuleDialog(p: {
     },
     onSubmit: async ({ value }) => {
       const url = value.webhook.trim()
-      const condition: CreateAlertRuleArgs["payload"]["condition"] =
-        value.type === "event_frequency"
-          ? {
-              type: "event_frequency",
-              threshold: parseStrictInt(value.threshold),
-              window_seconds: parseStrictInt(value.windowSeconds),
-            }
-          : { type: value.type }
+      const throttleSeconds = parseStrictInt(value.throttleSeconds)
+      if (throttleSeconds === undefined) return
+      let condition: CreateAlertRuleArgs["payload"]["condition"]
+      if (value.type === "event_frequency") {
+        const threshold = parseStrictInt(value.threshold)
+        const windowSeconds = parseStrictInt(value.windowSeconds)
+        if (threshold === undefined || windowSeconds === undefined) return
+        condition = {
+          type: "event_frequency",
+          threshold,
+          window_seconds: windowSeconds,
+        }
+      } else {
+        condition = { type: value.type }
+      }
       await p.onSubmit({
         name: value.name.trim(),
         condition,
-        throttleSeconds: parseStrictInt(value.throttleSeconds),
+        throttleSeconds,
         enabled: value.enabled,
         actions: url === "" ? [] : [{ type: "webhook", url }],
       })
@@ -68,9 +73,7 @@ export function AlertRuleDialog(p: {
 
   const validateNonNegativeInt = ({ value }: { readonly value: string }) => {
     const parsed = parseStrictInt(value)
-    return Number.isFinite(parsed) && parsed >= 0
-      ? undefined
-      : t("alerts.dialog.nonNegativeInteger")
+    return parsed !== undefined && parsed >= 0 ? undefined : t("alerts.dialog.nonNegativeInteger")
   }
 
   return (
@@ -123,7 +126,7 @@ export function AlertRuleDialog(p: {
                     validators={{
                       onDynamic: ({ value }) => {
                         const parsed = parseStrictInt(value)
-                        return Number.isFinite(parsed) && parsed > 0
+                        return parsed !== undefined && parsed > 0
                           ? undefined
                           : t("alerts.dialog.positiveInteger")
                       },

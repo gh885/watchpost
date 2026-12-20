@@ -1,6 +1,6 @@
 import { InvalidPayload, PayloadTooLarge } from "@watchpost/contract"
 import { decodeEvent, type Envelope, type PayloadErrorCode } from "@watchpost/envelope"
-import { Effect, Option } from "effect"
+import { ByteSize, Effect, Option } from "effect"
 
 const PAYLOAD_ERROR_DETAIL = {
   MalformedPayload: "事件载荷无法解析",
@@ -8,7 +8,7 @@ const PAYLOAD_ERROR_DETAIL = {
   InvalidEventId: "事件 ID 必须为 32 位小写十六进制字符串",
 } satisfies Record<PayloadErrorCode, string>
 
-const MAX_EVENT_BYTES = 1_048_576
+const MAX_EVENT_BYTES = Number(ByteSize.megabytes(1))
 
 const withinLimit = (raw: unknown) =>
   Buffer.byteLength(JSON.stringify(raw), "utf8") <= MAX_EVENT_BYTES

@@ -1,25 +1,19 @@
-import { AnyMap, type TraceMap, originalPositionFor } from "@jridgewell/trace-mapping"
+import {
+  AnyMap,
+  type TraceMap,
+  originalPositionFor,
+  sourceContentFor,
+} from "@jridgewell/trace-mapping"
 import { Option } from "effect"
 
 import type { BundleEntry, BundleSource, SourceContext } from "./model.ts"
 
 const CONTEXT_LINES = 5
-const URL_SCHEME = /^[a-z][a-z0-9+.-]*:\/\//iu
 const utf8 = new TextDecoder("utf-8")
 
-export const resolveSource = (mapUrl: string, source: string): string => {
-  if (URL_SCHEME.test(source)) return source
-  if (URL_SCHEME.test(mapUrl)) return new URL(source, mapUrl).toString()
-  const absolute = mapUrl.startsWith("/")
-  const resolved = new URL(source, new URL(absolute ? mapUrl : `/${mapUrl}`, "file:///"))
-  const path = resolved.pathname.replace(/\/{2,}/gu, "/")
-  const suffix = `${resolved.search}${resolved.hash}`
-  return absolute ? `${path}${suffix}` : `${path.replace(/^\/+/u, "")}${suffix}`
-}
-
-export const parseSourcemap = (content: Uint8Array): Option.Option<TraceMap> => {
+export const parseSourcemap = (content: Uint8Array, mapUrl?: string): Option.Option<TraceMap> => {
   try {
-    return Option.some(new AnyMap(utf8.decode(content)))
+    return Option.some(new AnyMap(utf8.decode(content), mapUrl))
   } catch {
     return Option.none()
   }
@@ -34,7 +28,6 @@ export type OriginalPosition = {
 
 export const originalPosition = (
   trace: TraceMap,
-  mapUrl: string,
   lineno: number,
   colno: number,
 ): Option.Option<OriginalPosition> => {
@@ -42,7 +35,7 @@ export const originalPosition = (
   return position.source === null
     ? Option.none()
     : Option.some({
-        source: resolveSource(mapUrl, position.source),
+        source: position.source,
         line: position.line,
         column: position.column,
         name: position.name,
@@ -52,13 +45,9 @@ export const originalPosition = (
 export const sourceContent = (
   trace: TraceMap,
   bundle: BundleSource,
-  mapUrl: string,
   source: string,
 ): Option.Option<string> => {
-  const index = trace.sources.findIndex(
-    (raw) => raw !== null && resolveSource(mapUrl, raw) === source,
-  )
-  const original = index < 0 ? null : trace.sourcesContent?.[index]
+  const original = sourceContentFor(trace, source)
   if (typeof original === "string" && original !== "") return Option.some(original)
   const entry = bundle.entries.find((item) => item.type === "source" && item.url === source)
   return entry === undefined
@@ -69,10 +58,9 @@ export const sourceContent = (
 export const contextOf = (
   trace: TraceMap,
   bundle: BundleSource,
-  mapUrl: string,
   position: OriginalPosition,
 ): Option.Option<SourceContext> =>
-  Option.map(sourceContent(trace, bundle, mapUrl, position.source), (content) => {
+  Option.map(sourceContent(trace, bundle, position.source), (content) => {
     const lines = content.split(/\r?\n/u)
     const index = position.line - 1
     const context_line = lines[index]

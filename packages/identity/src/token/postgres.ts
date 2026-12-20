@@ -15,6 +15,7 @@ import { projects } from "@watchpost/projects/db/schema"
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm"
 import { Clock, DateTime, Effect, Layer, Option, Schema } from "effect"
 import { Digest, SecureRandom } from "effect/crypto"
+import { Hex } from "effect/encoding"
 
 import {
   type AuthScope,
@@ -73,7 +74,7 @@ const issueWith = Effect.fn("identity.issueAuthToken")(function* (
 ): Effect.fn.Return<IssuedUserToken, UserTokenError> {
   if (input.scopes.length === 0) return yield* invalid("至少需要一个 scope")
   const projectIds = [...new Set(input.projectIds)].toSorted()
-  const token = `${yield* random.uuidV4()}${yield* random.uuidV4()}`.replaceAll("-", "")
+  const token = Hex.encode(yield* random.randomBytes(32))
   const tokenHash = yield* digest.digestHex(Digest.sha256, new TextEncoder().encode(token))
   const now = yield* DateTime.now
   const expiresAt = Option.map(input.expiresInDays, (days) =>

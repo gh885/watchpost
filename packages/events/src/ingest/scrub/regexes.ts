@@ -44,9 +44,8 @@ export const SENSITIVE_KEY_REGEX =
 export const COOKIE_KEY_REGEX = /cookie/i
 export const BEARER_TOKEN_REGEX = /\b(Bearer\s+)[^\s]+/gi
 export const JWT_REGEX = /\beyJ[\w-]+\.(?:eyJ[\w-]*|e30)\.[\w-]*/g
-export const CREDITCARD_REGEX = /\b(?:(?:3[47]\d|4\d{3}|5[1-5]\d\d|65\d\d|6011)(?:[-\s]?\d){12})\b/g
-export const IBAN_REGEX =
-  /\b(?:AT|AD|AE|AL|AZ|BA|BE|BG|BH|BR|BY|CH|CR|CY|CZ|DE|DK|DO|EE|EG|ES|FI|FO|FR|GB|GE|GI|GL|GR|GT|HR|HU|IE|IL|IQ|IS|IT|JO|KW|KZ|LB|LC|LI|LT|LU|LV|LY|MC|MD|ME|MK|MR|MT|MU|NL|NO|PK|PL|PS|PT|QA|RO|RU|RS|SA|SC|SE|SI|SK|SM|ST|SV|TL|TN|TR|UA|VA|VG|XK|DZ|AO|BJ|BF|BI|CV|CM|CF|TD|KM|CG|CI|DJ|GQ|GA|GW|HN|IR|MG|ML|MA|MZ|NI|NE|SN|TG)\d{2}[a-zA-Z0-9]{11,29}\b/g
+export const CREDITCARD_REGEX = /\b\d(?:[-\s]?\d){12,18}\b/g
+export const IBAN_REGEX = /\b[A-Za-z]{2}\d{2}[A-Za-z0-9]{11,30}\b/g
 export const PEM_KEY_REGEX =
   /-----BEGIN[A-Z ]+(?:PRIVATE|PUBLIC) KEY-----[\t ]*\r?\n?(.+?)\r?\n?-----END[A-Z ]+(?:PRIVATE|PUBLIC) KEY-----/gs
 export const URL_AUTH_REGEX = /\b((?:[a-z0-9+-]+:)?\/\/[a-zA-Z0-9%_.-]+:)[a-zA-Z0-9%_.-]+@/gi

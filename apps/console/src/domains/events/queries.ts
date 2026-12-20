@@ -1,8 +1,8 @@
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query"
 import type { ListEventsArgs } from "@watchpost/contract"
-import { Effect, Option } from "effect"
+import { Option } from "effect"
 
-import { ApiClient, apiRuntime } from "#/shared/api/client.ts"
+import { runApi } from "#/shared/api/client.ts"
 import { decodeEventId, decodeIssueId, decodeProjectId } from "#/shared/api/ids.ts"
 import { uniqueBy } from "#/shared/lib/array.ts"
 import { API_BASE_URL } from "#/shared/lib/env.ts"
@@ -24,8 +24,8 @@ export const eventQueries = {
       queryKey: [...eventQueries.lists(projectId), filters] as const,
       initialPageParam: initialCursor,
       queryFn: ({ pageParam, signal }) =>
-        apiRuntime.runPromise(
-          Effect.flatMap(ApiClient, (api) =>
+        runApi(
+          (api) =>
             api.events.listEvents({
               params: { projectId: decodeProjectId(projectId) },
               query: compact({
@@ -35,8 +35,7 @@ export const eventQueries = {
                 limit: 50,
               }),
             }),
-          ),
-          { signal },
+          signal,
         ),
       getNextPageParam: (page) => Option.getOrUndefined(page.nextCursor),
       select: (data) =>
@@ -51,16 +50,15 @@ export const eventQueries = {
     queryOptions({
       queryKey: [...eventQueries.details(projectId), eventId] as const,
       queryFn: ({ signal }) =>
-        apiRuntime.runPromise(
-          Effect.flatMap(ApiClient, (api) =>
+        runApi(
+          (api) =>
             api.events.getEvent({
               params: {
                 projectId: decodeProjectId(projectId),
                 eventId: decodeEventId(eventId),
               },
             }),
-          ),
-          { signal },
+          signal,
         ),
     }),
 }

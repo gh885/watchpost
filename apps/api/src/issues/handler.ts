@@ -8,7 +8,8 @@ import {
 } from "@watchpost/issues/service"
 import { Database, type Db } from "@watchpost/postgres"
 import { ReleaseStore } from "@watchpost/releases/service"
-import { DateTime, Effect, Option } from "effect"
+import { nowEpochSeconds } from "@watchpost/runtime/runtime"
+import { Effect, Option } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 
 import { requireProject } from "../auth/scopes.ts"
@@ -259,12 +260,11 @@ export const issuesHandlers = HttpApiBuilder.group(api, "issues", (handlers) =>
         })
       }),
       setIssueStatus: Effect.fn("issues.setStatus")(function* ({ params, payload }) {
-        const now = yield* DateTime.now
         const resolution =
           payload.resolvedInNextRelease === true
             ? Option.some({
                 type: "in_next_release" as const,
-                anchorAt: DateTime.toEpochMillis(now) / 1000,
+                anchorAt: yield* nowEpochSeconds,
               })
             : Option.none()
         const ignore = ignoreInput(payload)

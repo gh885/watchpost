@@ -8,18 +8,21 @@ import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "
 export function EventCopyAsDropdown({
   children,
   menu = false,
+  size = "sm",
 }: {
   readonly children: ReactNode
   readonly menu?: boolean
+  readonly size?: "sm" | "default"
 }) {
   const { t } = useTranslation("issues")
+  const iconClassName = size === "sm" ? "size-3" : "size-4"
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
-        render={<Button size="sm" variant="outline" aria-label={t("detail.event.copyAs")} />}
+        render={<Button size={size} variant="outline" aria-label={t("detail.event.copyAs")} />}
       >
         <span className="flex items-center gap-1.5">
-          <IconCopy aria-hidden="true" className="size-3" />
+          <IconCopy aria-hidden="true" className={iconClassName} />
           {t("detail.event.copyAs")}
           <IconChevron direction="down" aria-hidden="true" className="size-3" />
         </span>

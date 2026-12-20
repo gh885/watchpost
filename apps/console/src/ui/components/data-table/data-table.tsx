@@ -49,11 +49,13 @@ export interface DataTableProps<TFeatures extends TableFeatures, TData extends R
   readonly table: ReactTable<TFeatures, TData>
   readonly density?: "default" | "compact"
   readonly fixedLayout?: boolean
+  readonly truncateCells?: boolean
   readonly stickyHeader?: boolean
   readonly columnDividers?: boolean
   readonly isLoading?: boolean
   readonly error?: React.ReactNode
   readonly empty?: React.ReactNode
+  readonly headerRow?: React.ReactNode
   readonly onRowClick?: (
     row: Row<TFeatures, TData>,
     event: React.MouseEvent<HTMLTableRowElement>,
@@ -99,11 +101,13 @@ export function DataTable<TFeatures extends TableFeatures, TData extends RowData
   table,
   density = "default",
   fixedLayout = false,
+  truncateCells,
   stickyHeader = false,
   columnDividers = false,
   isLoading = false,
   error,
   empty,
+  headerRow,
   onRowClick,
   isRowSelected,
   getCellTitle,
@@ -118,6 +122,7 @@ export function DataTable<TFeatures extends TableFeatures, TData extends RowData
   const hasSizing = "columnSizingFeature" in features
   const hasResizing = "columnResizingFeature" in features
   const hasSelection = "rowSelectionFeature" in features
+  const shouldTruncateCells = truncateCells ?? fixedLayout
 
   const rows = table.getRowModel().rows
   const leafColumns = hasVisibility
@@ -156,6 +161,7 @@ export function DataTable<TFeatures extends TableFeatures, TData extends RowData
               return (
                 <col
                   key={column.id}
+                  data-column={column.id}
                   className={meta?.columnClassName}
                   style={size === undefined ? undefined : { width: `${size}px` }}
                 />
@@ -164,77 +170,79 @@ export function DataTable<TFeatures extends TableFeatures, TData extends RowData
           </colgroup>
         ) : null}
         <TableHeader className={headerClassName}>
-          {table.getHeaderGroups().map((headerGroup) => (
-            <TableRow key={headerGroup.id}>
-              {headerGroup.headers.map((header) => {
-                const column = header.column
-                const meta = getColumnMeta(column)
-                const canSort = hasSorting && column_getCanSort(column)
-                const sorted = hasSorting ? column_getIsSorted(column) : false
-                const canResize =
-                  !header.isPlaceholder && hasResizing && column_getCanResize(column)
-                const isResizing = canResize && column_getIsResizing(column)
-                const headerDef = column.columnDef.header
-                const sortLabel = typeof headerDef === "string" ? headerDef : column.id
-                return (
-                  <TableHead
-                    key={header.id}
-                    scope="col"
-                    colSpan={header.colSpan}
-                    rowSpan={header.rowSpan}
-                    aria-sort={getAriaSort(sorted)}
-                    className={cn(
-                      canResize && "relative select-none",
-                      alignClass(meta?.align),
-                      meta?.headerClassName,
-                    )}
-                  >
-                    {header.isPlaceholder ? null : canSort ? (
-                      <button
-                        type="button"
-                        aria-label={sortLabel}
-                        data-slot="data-table-sort-button"
-                        onClick={column_getToggleSortingHandler(column)}
-                        className={cn(
-                          justifyClass(meta?.align),
-                          "inline-flex max-w-full min-w-0 cursor-pointer items-center gap-1 border-0 bg-transparent p-0 outline-none focus-visible:shadow-ring-inset",
-                        )}
-                      >
-                        <span className="truncate">
-                          <table.FlexRender header={header} />
-                        </span>
-                        {sorted !== false ? (
-                          <IconArrow
-                            aria-hidden="true"
-                            direction={sorted === "desc" ? "down" : "up"}
-                            size="xs"
-                            className="shrink-0"
-                          />
-                        ) : null}
-                      </button>
-                    ) : (
-                      <table.FlexRender header={header} />
-                    )}
-                    {canResize ? (
-                      <span
-                        role="separator"
-                        aria-orientation="vertical"
-                        aria-hidden="true"
-                        data-slot="data-table-resize-handle"
-                        data-resizing={isResizing || undefined}
-                        onMouseDown={header_getResizeHandler(header)}
-                        onTouchStart={header_getResizeHandler(header)}
-                        onDoubleClick={() => {
-                          if (hasSizing) column_resetSize(column)
-                        }}
-                        className="absolute top-0 right-0 h-full w-1.5 cursor-col-resize touch-none bg-transparent transition-colors hover:bg-border-strong data-[resizing]:bg-accent-foreground"
-                      />
-                    ) : null}
-                  </TableHead>
-                )
-              })}
-            </TableRow>
-          ))}
+          {headerRow ??
+            table.getHeaderGroups().map((headerGroup) => (
+              <TableRow key={headerGroup.id}>
+                {headerGroup.headers.map((header) => {
+                  const column = header.column
+                  const meta = getColumnMeta(column)
+                  const canSort = hasSorting && column_getCanSort(column)
+                  const sorted = hasSorting ? column_getIsSorted(column) : false
+                  const canResize =
+                    !header.isPlaceholder && hasResizing && column_getCanResize(column)
+                  const isResizing = canResize && column_getIsResizing(column)
+                  const headerDef = column.columnDef.header
+                  const sortLabel = typeof headerDef === "string" ? headerDef : column.id
+                  return (
+                    <TableHead
+                      key={header.id}
+                      scope="col"
+                      colSpan={header.colSpan}
+                      rowSpan={header.rowSpan}
+                      data-column={column.id}
+                      aria-sort={getAriaSort(sorted)}
+                      className={cn(
+                        canResize && "relative select-none",
+                        alignClass(meta?.align),
+                        meta?.headerClassName,
+                      )}
+                    >
+                      {header.isPlaceholder ? null : canSort ? (
+                        <button
+                          type="button"
+                          aria-label={sortLabel}
+                          data-slot="data-table-sort-button"
+                          onClick={column_getToggleSortingHandler(column)}
+                          className={cn(
+                            justifyClass(meta?.align),
+                            "inline-flex max-w-full min-w-0 cursor-pointer items-center gap-1 border-0 bg-transparent p-0 outline-none focus-visible:shadow-ring-inset",
+                          )}
+                        >
+                          <span className="truncate">
+                            <table.FlexRender header={header} />
+                          </span>
+                          {sorted !== false ? (
+                            <IconArrow
+                              aria-hidden="true"
+                              direction={sorted === "desc" ? "down" : "up"}
+                              size="xs"
+                              className="shrink-0"
+                            />
+                          ) : null}
+                        </button>
+                      ) : (
+                        <table.FlexRender header={header} />
+                      )}
+                      {canResize ? (
+                        <span
+                          role="separator"
+                          aria-orientation="vertical"
+                          aria-hidden="true"
+                          data-slot="data-table-resize-handle"
+                          data-resizing={isResizing || undefined}
+                          onMouseDown={header_getResizeHandler(header)}
+                          onTouchStart={header_getResizeHandler(header)}
+                          onDoubleClick={() => {
+                            if (hasSizing) column_resetSize(column)
+                          }}
+                          className="absolute top-0 right-0 h-full w-1.5 cursor-col-resize touch-none bg-transparent transition-colors hover:bg-border-strong data-[resizing]:bg-accent-foreground"
+                        />
+                      ) : null}
+                    </TableHead>
+                  )
+                })}
+              </TableRow>
+            ))}
         </TableHeader>
         <TableBody>
           {statusContent !== null ? (
@@ -268,9 +276,10 @@ export function DataTable<TFeatures extends TableFeatures, TData extends RowData
                     return (
                       <TableCell
                         key={cell.id}
+                        data-column={cell.column.id}
                         title={getCellTitle?.(cell)}
                         className={cn(
-                          fixedLayout && "truncate",
+                          shouldTruncateCells && "truncate",
                           alignClass(meta?.align),
                           meta?.cellClassName,
                         )}

@@ -1,16 +1,19 @@
 import type { KeyToken, SearchConfig } from "@sentry/search-syntax/parser"
 import { FilterType, Token } from "@sentry/search-syntax/tokens"
 import { EVENT_TYPE_VALUES } from "@watchpost/events/interfaces"
-import { Option } from "effect"
+import { Array, Option } from "effect"
 
 import {
   buildSearchExpression,
+  conditionNode,
   createSearchSyntaxParser,
   effectiveSearchOperator,
   filterValues,
-  hasValueKey,
   groupNodeOf,
+  hasValueKey,
+  invalid,
   ISSUE_SEARCH_INVALID_TYPES,
+  ISSUE_SEARCH_KEYS,
   rawExpressionTag,
   resolveExplicitTagKey,
   validateDate,
@@ -28,12 +31,7 @@ import {
   type SearchSyntaxFilterValidation,
   type SearchSyntaxKeyResolution,
 } from "./syntax.ts"
-import {
-  comparisonDateRange,
-  parseRelativeDate,
-  specificDateRange,
-  type DateRange,
-} from "./value.ts"
+import { comparisonDateRange, specificDateRange, type DateRange } from "./value.ts"
 
 export type EventSearchField =
   | "event_id"
@@ -108,26 +106,11 @@ const EVENT_FIELDS_BY_KEY: Readonly<Record<string, EventSearchField>> = {
 
 const TIMESTAMP_KEYS = new Set(["timestamp", "time", "date", "event.timestamp"])
 
-const ISSUE_ONLY_KEYS = new Set([
-  "is",
-  "status",
-  "priority",
-  "issue.priority",
-  "assigned",
-  "times_seen",
-  "timesseen",
-  "user_count",
-  "usercount",
-  "affectedusers",
-  "affected_users",
-  "users_seen",
-  "usersseen",
-  "first_seen",
-  "firstseen",
-  "age",
-  "last_seen",
-  "lastseen",
-])
+const ISSUE_ONLY_KEYS = new Set(
+  ISSUE_SEARCH_KEYS.filter(
+    (key) => key !== "has" && !TIMESTAMP_KEYS.has(key) && !(key in EVENT_FIELDS_BY_KEY),
+  ),
+)
 
 export const eventSearchFieldForKey = (key: string): EventSearchField | null =>
   EVENT_FIELDS_BY_KEY[key.toLowerCase()] ?? null
@@ -156,16 +139,6 @@ export const EVENT_SEARCH_KNOWN_KEYS: readonly string[] = [
 const EVENT_TYPE_VALUES_LIST = [...EVENT_TYPE_VALUES].toSorted()
 const EVENT_TYPE_VALUE_SET = new Set<string>(EVENT_TYPE_VALUES)
 
-const invalid = (
-  type: string,
-  reason: string,
-  expected?: readonly string[],
-): IssueSearchTokenInvalid => ({
-  type,
-  reason,
-  expected,
-})
-
 const eventSearchConfig: SearchConfig = {
   textOperatorKeys: new Set(),
   durationKeys: new Set(),
@@ -181,37 +154,24 @@ const eventSearchConfig: SearchConfig = {
 const resolveEventKey = (key: KeyToken): SearchSyntaxKeyResolution => {
   const explicit = resolveExplicitTagKey(key)
   if (explicit !== null) return explicit
-  switch (key.type) {
-    case Token.KEY_SIMPLE: {
-      const lowered = key.value.toLowerCase()
-      if (ISSUE_ONLY_KEYS.has(lowered)) return { display: key.value, kind: "invalid" }
-      if (lowered === "has") return { display: key.value, kind: "has" }
-      if (TIMESTAMP_KEYS.has(lowered)) {
-        return { display: key.value, kind: "timestamp", field: "timestamp" }
-      }
-      const field = EVENT_FIELDS_BY_KEY[lowered]
-      if (field !== undefined) {
-        return {
-          display: key.value,
-          kind: field === "level" ? "level" : "event",
-          field,
-        }
-      }
-      return { display: key.value, kind: "tag" }
+  if (key.type === Token.KEY_SIMPLE) {
+    const lowered = key.value.toLowerCase()
+    if (ISSUE_ONLY_KEYS.has(lowered)) return { display: key.value, kind: "invalid" }
+    if (lowered === "has") return { display: key.value, kind: "has" }
+    if (TIMESTAMP_KEYS.has(lowered)) {
+      return { display: key.value, kind: "timestamp", field: "timestamp" }
     }
-    case Token.KEY_EXPLICIT_TAG:
-    case Token.KEY_EXPLICIT_STRING_TAG:
-    case Token.KEY_EXPLICIT_NUMBER_TAG:
-    case Token.KEY_EXPLICIT_BOOLEAN_TAG:
-    case Token.KEY_EXPLICIT_ARRAY_TAG:
-    case Token.KEY_EXPLICIT_FLAG:
-    case Token.KEY_EXPLICIT_NUMBER_FLAG:
-    case Token.KEY_EXPLICIT_STRING_FLAG:
-    case Token.KEY_ARRAY_INCLUDES:
-    case Token.KEY_AGGREGATE:
-      return { display: key.text, kind: "invalid" }
+    const field = EVENT_FIELDS_BY_KEY[lowered]
+    if (field !== undefined) {
+      return {
+        display: key.value,
+        kind: field === "level" ? "level" : "event",
+        field,
+      }
+    }
+    return { display: key.value, kind: "tag" }
   }
-  return { display: "", kind: "invalid" }
+  return { display: key.text, kind: "invalid" }
 }
 
 const validateEventFilter = ({
@@ -259,23 +219,13 @@ const eventSearchDefinition: SearchSyntaxDefinition = {
 
 export const parseEventSearchSyntax = createSearchSyntaxParser(eventSearchDefinition)
 
-const unique = <T>(values: readonly T[]): readonly T[] => [...new Set(values)]
-
-const conditionNode = (condition: EventSearchCondition): EventSearchNode => ({
-  kind: "condition",
-  condition,
-})
-
-const groupNode = (operator: "and" | "or", children: readonly EventSearchNode[]): EventSearchNode =>
-  groupNodeOf(operator, children)
-
 const dateCondition = (
   token: Extract<IssueSearchSyntaxToken, { kind: "filter" }>,
 ): EventSearchCondition | null => {
   if (token.keyKind !== "timestamp") return null
   if (token.filterType === FilterType.RELATIVE_DATE) {
-    const relative = parseRelativeDate(token.value)
-    if (relative === null) return null
+    const relative = token.relativeDate
+    if (relative === undefined) return null
     const sign = token.negated ? (relative.sign === "-" ? "+" : "-") : relative.sign
     return { kind: "date-relative", sign, seconds: relative.seconds }
   }
@@ -307,13 +257,13 @@ const filterCondition = (
       return {
         kind: "field",
         field: "level",
-        values: unique(token.values.map((value) => value.toLowerCase())),
+        values: Array.dedupe(token.values.map((value) => value.toLowerCase())),
         negated: token.negated,
       }
     case "event": {
       const field = EVENT_FIELDS_BY_KEY[token.key.toLowerCase()]
       if (field === undefined) return null
-      const values = unique(
+      const values = Array.dedupe(
         token.values.map((value) =>
           field === "type" || field === "event_id" ? value.toLowerCase() : value,
         ),
@@ -324,7 +274,7 @@ const filterCondition = (
       return {
         kind: "tag",
         key: token.key.toLowerCase(),
-        values: unique(token.values),
+        values: Array.dedupe(token.values),
         negated: token.negated,
       }
     case "is":
@@ -358,6 +308,6 @@ const tokenItems = (
 export function parseEventSearch(search: Option.Option<string>): EventSearchResult {
   const query = Option.getOrElse(search, () => "")
   const syntax: IssueSearchSyntaxResult = parseEventSearchSyntax(query)
-  const expression = buildSearchExpression(syntax.tokens.flatMap(tokenItems), groupNode)
+  const expression = buildSearchExpression(syntax.tokens.flatMap(tokenItems), groupNodeOf)
   return { parsed: { expression }, diagnostics: syntax.diagnostics }
 }

@@ -1,11 +1,14 @@
 import { IconCopy } from "@sentry/icons/copy"
 import { IconOpen } from "@sentry/icons/open"
 import type { StoredEvent } from "@watchpost/contract"
-import { Option } from "effect"
+import { parseCookie } from "cookie"
+import { Option, Predicate } from "effect"
 import { useMemo, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
+import { occurrenceKeys } from "#/shared/lib/array.ts"
 import { copyWithToast } from "#/shared/lib/clipboard.ts"
+import { isValidHttpUrl } from "#/shared/lib/url.ts"
 import { Button, DropdownMenuItem, ToggleGroup, ToggleGroupItem } from "@/index.ts"
 
 import { requestFrom, type RequestView } from "./event-view.ts"
@@ -33,12 +36,8 @@ type UrlInfo = {
 const rowsFromEntries = (
   entries: readonly (readonly [string, unknown])[],
 ): readonly RequestRow[] => {
-  const counts = new Map<string, number>()
-  return entries.map(([label, value]) => {
-    const count = counts.get(label) ?? 0
-    counts.set(label, count + 1)
-    return { id: `${label}-${count}`, label, value }
-  })
+  const keys = occurrenceKeys(entries, ([label]) => label)
+  return entries.map(([label, value], index) => ({ id: keys[index] ?? label, label, value }))
 }
 
 const isPairList = (value: unknown): value is readonly (readonly [unknown, unknown])[] =>
@@ -46,14 +45,11 @@ const isPairList = (value: unknown): value is readonly (readonly [unknown, unkno
   value.length > 0 &&
   value.every((item) => Array.isArray(item) && item.length >= 2)
 
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === "object" && value !== null && !Array.isArray(value)
-
 const pairsFromUnknown = (value: unknown): readonly (readonly [string, unknown])[] => {
   if (isPairList(value)) {
     return value.map(([key, entry]) => [String(key), entry] as const)
   }
-  if (!isRecord(value)) return []
+  if (!Predicate.isObject(value)) return []
   return Object.entries(value)
 }
 
@@ -70,16 +66,13 @@ const queryPairsFromString = (value: string): readonly (readonly [string, unknow
   return [...params.entries()].map(([key, entry]) => [key, entry] as const)
 }
 
-const cookiePairsFromString = (value: string): readonly (readonly [string, unknown])[] =>
-  value
-    .split(";")
-    .map((part) => part.trim())
-    .filter((part) => part !== "")
-    .map((part) => {
-      const separator = part.indexOf("=")
-      if (separator < 0) return [part, ""] as const
-      return [part.slice(0, separator).trim(), part.slice(separator + 1).trim()] as const
-    })
+const encodeSearchParams = (value: unknown): string => {
+  const params = new URLSearchParams()
+  for (const [key, entry] of pairsFromUnknown(value)) {
+    params.append(key, typeof entry === "string" ? entry : String(entry))
+  }
+  return params.toString()
+}
 
 const queryRows = (view: RequestView, parsedUrl: URL | null): readonly RequestRow[] =>
   Option.match(view.query, {
@@ -116,7 +109,11 @@ const cookieRows = (view: RequestView): readonly RequestRow[] =>
   Option.match(view.cookies, {
     onNone: () => [],
     onSome: (value) => {
-      if (typeof value === "string") return rowsFromEntries(cookiePairsFromString(value))
+      if (typeof value === "string") {
+        return rowsFromEntries(
+          Object.entries(parseCookie(value)).map(([key, entry]) => [key, entry ?? ""] as const),
+        )
+      }
       return rowsFromUnknown(value)
     },
   })
@@ -142,31 +139,12 @@ const envRows = (view: RequestView): readonly RequestRow[] =>
     onSome: (value) => rowsFromUnknown(value),
   })
 
-const isValidHttpUrl = (value: string): boolean => {
-  try {
-    const parsed = new URL(value)
-    return parsed.protocol === "http:" || parsed.protocol === "https:"
-  } catch {
-    return false
-  }
-}
-
 const urlText = (view: RequestView): string | undefined => {
   const raw = Option.getOrElse(view.url, () => "")
   if (raw === "") return undefined
   const query = Option.match(view.query, {
     onNone: () => undefined,
-    onSome: (value) => {
-      if (typeof value === "string") return value
-      const pairs = pairsFromUnknown(value)
-      return pairs.length === 0
-        ? undefined
-        : pairs
-            .map(
-              ([key, entry]) => `${encodeURIComponent(key)}=${encodeURIComponent(String(entry))}`,
-            )
-            .join("&")
-    },
+    onSome: (value) => (typeof value === "string" ? value : encodeSearchParams(value)),
   })
   const fragment = Option.match(view.fragment, {
     onNone: () => undefined,
@@ -209,7 +187,7 @@ const escapeBashString = (value: string): string => value.replace(/(["$`\\])/gu,
 
 const sortJsonValue = (value: unknown): unknown => {
   if (Array.isArray(value)) return value.map(sortJsonValue)
-  if (!isRecord(value)) return value
+  if (!Predicate.isObject(value)) return value
   const sorted: Record<string, unknown> = {}
   for (const key of Object.keys(value).toSorted((left, right) =>
     left.localeCompare(right, undefined, { sensitivity: "base", numeric: true }),
@@ -217,14 +195,6 @@ const sortJsonValue = (value: unknown): unknown => {
     sorted[key] = sortJsonValue(value[key])
   }
   return sorted
-}
-
-const formBody = (data: unknown): string => {
-  const params = new URLSearchParams()
-  for (const [key, value] of pairsFromUnknown(data)) {
-    params.append(key, typeof value === "string" ? value : String(value))
-  }
-  return params.toString()
 }
 
 const buildCurl = (view: RequestView, info: UrlInfo, contentType: string | undefined): string => {
@@ -249,7 +219,7 @@ const buildCurl = (view: RequestView, info: UrlInfo, contentType: string | undef
       contentType === "application/x-www-form-urlencoded" ||
       contentType === "multipart/form-data"
     ) {
-      result += ` \\\n --data "${escapeBashString(formBody(data))}"`
+      result += ` \\\n --data "${escapeBashString(encodeSearchParams(data))}"`
     } else if (typeof data === "string") {
       result += ` \\\n --data "${escapeBashString(data)}"`
     }
@@ -346,7 +316,7 @@ function BodyCard({
     contentType === "application/x-www-form-urlencoded" || contentType === "multipart/form-data"
   const isJson =
     contentType === "application/json" ||
-    (contentType === undefined && typeof data === "object" && data !== null)
+    (contentType === undefined && Predicate.isObjectOrArray(data))
   if (isForm) {
     return <RequestDataCard title={t("detail.request.body")} rows={rowsFromUnknown(data)} />
   }

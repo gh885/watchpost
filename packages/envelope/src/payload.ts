@@ -2,6 +2,7 @@ import {
   EventIdSchema,
   EventSchema,
   EventTypeSchema,
+  TimestampSchema,
   type Event,
   type EventId,
   type EventType,
@@ -56,8 +57,8 @@ const traceSchema = Schema.Struct(
 
 const spanPayloadSchema = Schema.Struct({
   span_id: Schema.String,
-  start_timestamp: Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 253402300799 })),
-  timestamp: Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 253402300799 })),
+  start_timestamp: TimestampSchema,
+  timestamp: TimestampSchema,
   trace_id: discardInvalid(Schema.String),
   parent_span_id: discardInvalid(Schema.String),
   op: discardInvalid(Schema.String),

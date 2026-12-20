@@ -1,18 +1,10 @@
 import { IconCheckmark } from "@sentry/icons/checkmark"
-import { IconChevron } from "@sentry/icons/chevron"
-import { IconCopy } from "@sentry/icons/copy"
 import { useTranslation } from "react-i18next"
 
 import type { BreadcrumbView } from "#/domains/events/detail/event-view.ts"
+import { EventCopyAsDropdown } from "#/domains/events/detail/EventCopyAsDropdown.tsx"
 import { copyWithToast } from "#/shared/lib/clipboard.ts"
-import {
-  Button,
-  DropdownMenu,
-  DropdownMenuCheckboxItem,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from "@/index.ts"
+import { DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem } from "@/index.ts"
 
 import { TypeIcon } from "./BreadcrumbTimeline.tsx"
 import {
@@ -32,37 +24,23 @@ export function CopyDropdown({
   const copy = (text: string) => {
     void copyWithToast(text, t("feed.copied"), t("feed.copyError"))
   }
-  const iconClassName = size === "sm" ? "size-3" : "size-4"
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger
-        render={<Button size={size} variant="outline" aria-label={t("detail.event.copyAs")} />}
+    <EventCopyAsDropdown menu size={size}>
+      <DropdownMenuItem
+        onClick={() => {
+          copy(formatBreadcrumbsAsMarkdown(crumbs))
+        }}
       >
-        <span className="flex items-center gap-1.5">
-          <IconCopy aria-hidden="true" className={iconClassName} />
-          {t("detail.event.copyAs")}
-          <IconChevron direction="down" aria-hidden="true" className="size-3" />
-        </span>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="end" sideOffset={6}>
-        <div className="console-issue-detail-stack-menu">
-          <DropdownMenuItem
-            onClick={() => {
-              copy(formatBreadcrumbsAsMarkdown(crumbs))
-            }}
-          >
-            {t("detail.copyAs.markdown")}
-          </DropdownMenuItem>
-          <DropdownMenuItem
-            onClick={() => {
-              copy(formatBreadcrumbsAsText(crumbs))
-            }}
-          >
-            {t("detail.event.copyAsText")}
-          </DropdownMenuItem>
-        </div>
-      </DropdownMenuContent>
-    </DropdownMenu>
+        {t("detail.copyAs.markdown")}
+      </DropdownMenuItem>
+      <DropdownMenuItem
+        onClick={() => {
+          copy(formatBreadcrumbsAsText(crumbs))
+        }}
+      >
+        {t("detail.event.copyAsText")}
+      </DropdownMenuItem>
+    </EventCopyAsDropdown>
   )
 }
 

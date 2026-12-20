@@ -8,6 +8,7 @@
   },
   "dependencies": {
     "@watchpost/alerts": "workspace:*",
+    "@watchpost/artifacts": "workspace:*",
     "@watchpost/events": "workspace:*",
     "@watchpost/eventstore": "workspace:*",
     "@watchpost/failure": "workspace:*",

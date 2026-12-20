@@ -1,15 +1,13 @@
 import { Option, Schema } from "effect"
 
-import { readStored, writeStored } from "#/shared/lib/storage.ts"
+import { readStoredJson, writeStoredJson } from "#/shared/lib/storage.ts"
 
 const RECENT_SEARCH_LIMIT = 10
 
-const searchesOf = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Array(Schema.String)))
+const RecentSearchesSchema = Schema.Array(Schema.String)
 
 export function loadRecentSearches(key: string): string[] {
-  return [
-    ...Option.flatMap(readStored(key), (raw) => searchesOf(raw)).pipe(Option.getOrElse(() => [])),
-  ]
+  return [...Option.getOrElse(readStoredJson(key, RecentSearchesSchema), () => [])]
 }
 
 export function recordRecentSearch(key: string, query: string): string[] {
@@ -17,6 +15,6 @@ export function recordRecentSearch(key: string, query: string): string[] {
     0,
     RECENT_SEARCH_LIMIT,
   )
-  writeStored(key, JSON.stringify(next))
+  writeStoredJson(key, next)
   return next
 }

@@ -11,7 +11,7 @@ import {
   whenSome,
 } from "@watchpost/postgres"
 import { and, desc, eq, inArray, lt, notExists, or, sql } from "drizzle-orm"
-import { Effect, Layer, Option, Schema } from "effect"
+import { DateTime, Effect, Layer, Option, Schema } from "effect"
 import { Digest, SecureRandom } from "effect/crypto"
 
 import { loadBundle, prepareBundle } from "./bundle.ts"
@@ -29,9 +29,6 @@ import {
   artifactBundles,
   artifactChunks,
 } from "./tables.ts"
-
-const MILLIS_PER_HOUR = 3_600_000
-const MILLIS_PER_DAY = 86_400_000
 
 const isUuid = Schema.is(Schema.String.check(Schema.isUUID()))
 
@@ -85,7 +82,6 @@ export const artifactStoreLayer = (options: { readonly retentionDays: number }) 
       const database = yield* Database
       const digest = yield* Digest.Digest
       const random = yield* SecureRandom.SecureRandom
-      const retentionMillis = options.retentionDays * MILLIS_PER_DAY
 
       const missingChunks = Effect.fn("ArtifactStore.missingChunks")(function* (
         organizationId: AssembleRequest["organizationId"],
@@ -160,6 +156,7 @@ export const artifactStoreLayer = (options: { readonly retentionDays: number }) 
               Effect.gen(function* () {
                 const tx = yield* Db
                 const id = yield* random.uuidV4()
+                const now = yield* DateTime.now
                 yield* tx
                   .insert(artifactBlobs)
                   .values({ checksum: prepared.checksum, size: zip.length, content: zip })
@@ -175,7 +172,7 @@ export const artifactStoreLayer = (options: { readonly retentionDays: number }) 
                     size: prepared.size,
                     artifactCount: prepared.artifactCount,
                     hasDebugIds: prepared.hasDebugIds,
-                    expiresAt: new Date(Date.now() + retentionMillis),
+                    expiresAt: DateTime.toDate(DateTime.add(now, { days: options.retentionDays })),
                   })
                   .onConflictDoNothing()
                   .returning({ id: artifactBundles.id })
@@ -328,14 +325,14 @@ export const artifactStoreLayer = (options: { readonly retentionDays: number }) 
           return true
         }),
         prune: Effect.fn("ArtifactStore.prune")(function* (now) {
+          const chunkCutoff = DateTime.toDate(
+            DateTime.subtract(DateTime.fromDateUnsafe(now), {
+              hours: ARTIFACTS_CHUNK_RETENTION_HOURS,
+            }),
+          )
           const removedChunks = yield* db
             .delete(artifactChunks)
-            .where(
-              lt(
-                artifactChunks.createdAt,
-                new Date(now.getTime() - ARTIFACTS_CHUNK_RETENTION_HOURS * MILLIS_PER_HOUR),
-              ),
-            )
+            .where(lt(artifactChunks.createdAt, chunkCutoff))
             .pipe(atDatabase)
           const removedBundles = yield* db
             .delete(artifactBundles)

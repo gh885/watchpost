@@ -1,7 +1,7 @@
 import { InvalidError } from "@watchpost/failure"
 import type { OrganizationId, ProjectId } from "@watchpost/projects"
 import { ProjectStore } from "@watchpost/projects/service"
-import { Effect, Schema } from "effect"
+import { Effect, type Schema } from "effect"
 import {
   HttpRouter,
   HttpServerRequest,
@@ -11,7 +11,11 @@ import {
 
 const ORGANIZATION_REF = "organizationReference"
 
-const toResponse = <E, R>(effect: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>) =>
+export const invalid = (reason: string) => new InvalidError({ reason })
+
+export const toResponse = <E, R>(
+  effect: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>,
+) =>
   effect.pipe(
     Effect.catch((error) =>
       HttpServerRespondable.isRespondable(error)
@@ -32,19 +36,11 @@ export const orgRoute = <E, R>(
 ) =>
   HttpRouter.add(method, `/api/0/organizations/:${ORGANIZATION_REF}${suffix}`, toResponse(effect))
 
-export const decodeJsonBody = <S extends Schema.Top>(schema: S, reason: string) =>
-  Effect.gen(function* () {
-    const request = yield* HttpServerRequest.HttpServerRequest
-    const text = yield* request.text
-    return yield* Schema.decodeEffect(Schema.fromJsonString(schema))(text).pipe(
-      Effect.mapError(() => new InvalidError({ reason })),
-    )
-  })
+export const decodeJsonBody = <A, RD>(schema: Schema.ConstraintDecoder<A, RD>, reason: string) =>
+  HttpServerRequest.schemaBodyJson(schema).pipe(Effect.mapError(() => invalid(reason)))
 
-export const jsonResponse = (body: unknown, status?: number) => {
-  const response = HttpServerResponse.jsonUnsafe(body)
-  return status === undefined ? response : HttpServerResponse.setStatus(response, status)
-}
+export const jsonResponse = (body: unknown, status?: number) =>
+  HttpServerResponse.jsonUnsafe(body, status === undefined ? undefined : { status })
 
 export const matchProjectReferences = Effect.fnUntraced(function* (
   available: readonly { readonly projectId: ProjectId; readonly slug: string }[],
@@ -57,7 +53,7 @@ export const matchProjectReferences = Effect.fnUntraced(function* (
     const found = available.find(
       (project) => project.projectId === reference || project.slug === reference,
     )
-    if (found === undefined) return yield* new InvalidError({ reason: onMissing(reference) })
+    if (found === undefined) return yield* invalid(onMissing(reference))
     if (dedupe === false || !resolved.includes(found.projectId)) resolved.push(found.projectId)
   }
   return resolved

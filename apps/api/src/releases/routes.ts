@@ -1,4 +1,4 @@
-import { InvalidError, NotFoundError } from "@watchpost/failure"
+import { NotFoundError } from "@watchpost/failure"
 import { Database, type Db } from "@watchpost/postgres"
 import {
   CommitFileChangeTypeSchema,
@@ -9,7 +9,7 @@ import {
   type ReleaseDeploy,
 } from "@watchpost/releases"
 import { ReleaseStore, type OrganizationRelease } from "@watchpost/releases/service"
-import { Clock, Effect, Layer, Option, Schema } from "effect"
+import { DateTime, Effect, Layer, Option, Schema } from "effect"
 import { HttpServerResponse } from "effect/http"
 
 import {
@@ -20,6 +20,7 @@ import {
 import { requireFound } from "../auth/scopes.ts"
 import {
   decodeJsonBody,
+  invalid,
   jsonResponse,
   matchProjectReferences,
   orgRoute,
@@ -27,17 +28,16 @@ import {
   resolveOrganizationProjects,
   routeParam,
 } from "../http/route.ts"
+import { RELEASE_NOT_FOUND } from "./handler.ts"
 
-const RELEASE_NOT_FOUND = "Release 不存在"
-const invalid = (reason: string) => new InvalidError({ reason })
 const nonEmpty = (value: string | null | undefined) =>
   Option.filter(Option.fromNullishOr(value), (text) => text !== "")
-const seconds = (value: Date) => value.getTime() / 1000
-const optSeconds = (value: Date | null | undefined) =>
+const seconds = (value: DateTime.DateTime) => DateTime.toEpochMillis(value) / 1000
+const optSeconds = (value: DateTime.DateTime | null | undefined) =>
   Option.map(Option.fromNullishOr(value), seconds)
-const iso = (value: number) => new Date(value * 1000).toISOString()
+const iso = (value: number) => DateTime.formatIso(DateTime.fromEpochSeconds(value))
 const isoOption = (value: Option.Option<number>) => Option.getOrNull(Option.map(value, iso))
-const nowSeconds = Effect.map(Clock.currentTimeMillis, (millis) => Math.floor(millis / 1000))
+const nowSeconds = Effect.map(DateTime.now, DateTime.toEpochSeconds)
 const versionParam = routeParam("version")
 
 const nullable = <S extends Schema.Top>(schema: S) => Schema.optionalKey(Schema.NullOr(schema))
@@ -51,7 +51,7 @@ const CommitPayloadSchema = Schema.Struct({
   message: nullable(Schema.String),
   author_name: nullable(maxText(128)),
   author_email: nullable(maxText(200)),
-  timestamp: nullable(Schema.DateFromString),
+  timestamp: nullable(Schema.DateTimeUtcFromString),
   patch_set: nullable(
     Schema.Array(Schema.Struct({ path: boundedText(510), type: CommitFileChangeTypeSchema })),
   ),
@@ -60,7 +60,7 @@ const CommitPayloadSchema = Schema.Struct({
 const ReleaseFields = {
   projects: nullable(Schema.Array(Schema.String)),
   url: nullable(maxText(200)),
-  dateReleased: nullable(Schema.DateFromString),
+  dateReleased: nullable(Schema.DateTimeUtcFromString),
   status: nullable(ReleaseStatusSchema),
   commits: nullable(Schema.Array(CommitPayloadSchema)),
   refs: nullable(
@@ -93,12 +93,13 @@ const DeployBodySchema = Schema.Struct({
   ),
   name: nullable(maxText(64)),
   url: nullable(maxText(200)),
-  dateStarted: nullable(Schema.DateFromString),
-  dateFinished: nullable(Schema.DateFromString),
+  dateStarted: nullable(Schema.DateTimeUtcFromString),
+  dateFinished: nullable(Schema.DateTimeUtcFromString),
   projects: nullable(Schema.Array(Schema.String)),
 })
 
-const decodeBody = <S extends Schema.Top>(schema: S) => decodeJsonBody(schema, "请求体格式不正确")
+const decodeBody = <A, RD>(schema: Schema.ConstraintDecoder<A, RD>) =>
+  decodeJsonBody(schema, "请求体格式不正确")
 const inTx = <A, E>(fn: (store: ReleaseStore["Service"]) => Effect.Effect<A, E, Db>) =>
   Database.use((db) => db.transaction(ReleaseStore.use(fn)))
 
@@ -248,7 +249,7 @@ const deleteRelease = Effect.fn("releases.cli.delete")(function* () {
   const result = yield* inTx((store) => store.delete(access.organizationId, version))
   if (result === "missing") return yield* new NotFoundError({ detail: RELEASE_NOT_FOUND })
   if (result === "unsafe") return yield* invalid("仍有未解决的 Issue 关联该 Release，不能删除")
-  return HttpServerResponse.setStatus(HttpServerResponse.empty(), 204)
+  return HttpServerResponse.empty()
 })
 
 const createDeploy = Effect.fn("releases.cli.createDeploy")(function* () {

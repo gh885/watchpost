@@ -5,7 +5,7 @@ import { IconIssues } from "@sentry/icons/issues"
 import { IconProject } from "@sentry/icons/project"
 import { IconSiren } from "@sentry/icons/siren"
 import { IconUser } from "@sentry/icons/user"
-import { linkOptions, useMatches } from "@tanstack/react-router"
+import { linkOptions, useMatches, type StaticDataRouteOption } from "@tanstack/react-router"
 import type { TFunction } from "i18next"
 
 import type { IssueFeedView } from "#/domains/issues/search/params.ts"
@@ -244,27 +244,29 @@ export const settingsScopeLabel = (t: TFunction<"nav">, scope: SettingsScope): s
     account: t("nav:settings.scopes.account"),
   })[scope]
 
+function findStaticData<T>(
+  matches: readonly { readonly staticData: StaticDataRouteOption }[],
+  pick: (staticData: StaticDataRouteOption) => T | undefined,
+  fallback: T,
+): T {
+  for (let i = matches.length - 1; i >= 0; i -= 1) {
+    const match = matches[i]
+    if (match === undefined) continue
+    const value = pick(match.staticData)
+    if (value !== undefined) return value
+  }
+  return fallback
+}
+
 export function useActiveSection(): SectionId {
   return useMatches({
-    select: (matches) => {
-      for (let i = matches.length - 1; i >= 0; i -= 1) {
-        const section = matches[i]?.staticData.section
-        if (section !== undefined) return section
-      }
-      return "issues"
-    },
+    select: (matches) => findStaticData(matches, (data) => data.section, "issues"),
   })
 }
 
 export function useActiveSettingsScope(): SettingsScope {
   return useMatches({
-    select: (matches) => {
-      for (let i = matches.length - 1; i >= 0; i -= 1) {
-        const scope = matches[i]?.staticData.settingsScope
-        if (scope !== undefined) return scope
-      }
-      return "organization"
-    },
+    select: (matches) => findStaticData(matches, (data) => data.settingsScope, "organization"),
   })
 }
 

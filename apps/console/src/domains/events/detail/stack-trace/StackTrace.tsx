@@ -6,7 +6,7 @@ import { Option } from "effect"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import { diagnosticsFrom } from "#/domains/events/detail/event-view.ts"
+import { diagnosticsFrom, formatUnknownValue } from "#/domains/events/detail/event-view.ts"
 import { EventCopyAsDropdown } from "#/domains/events/detail/EventCopyAsDropdown.tsx"
 import { EventSection } from "#/domains/events/detail/EventSection.tsx"
 import { EventMenuChoice } from "#/domains/events/detail/MenuChoice.tsx"
@@ -23,7 +23,6 @@ import { FramesPanel } from "./FrameRow.tsx"
 import {
   exceptionKey,
   exceptionType,
-  formatValue,
   stackFrames,
   stackTraceText,
   type ExceptionValue,
@@ -75,7 +74,7 @@ function Mechanism({ value }: { readonly value: ExceptionValue }) {
     ...data.map(([key, entry]) => ({
       id: `data-${key}`,
       name: key,
-      value: formatValue(entry),
+      value: formatUnknownValue(entry),
       tone: undefined,
     })),
   ]

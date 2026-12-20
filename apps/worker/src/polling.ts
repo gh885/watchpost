@@ -8,24 +8,36 @@ const ACTION_BATCH_SIZE = 100
 
 export type DeliveryItem = { readonly id: string; readonly attempts: number }
 
+export const periodicTask = <A, E, R>(
+  interval: Duration.Input,
+  errorMessage: string,
+  step: Effect.Effect<A, E, R>,
+) =>
+  step.pipe(
+    Effect.catchCauseIf(
+      (cause) => !Cause.hasInterrupts(cause),
+      (cause) => Effect.logWarning(errorMessage, cause),
+    ),
+    Effect.repeat(Schedule.spaced(interval)),
+    Effect.forkScoped,
+  )
+
 const runPollLoop = <E, R>(
   step: Effect.Effect<void, E, R>,
   errorMessage: string,
   concurrency?: number,
 ) => {
   const loop = step.pipe(
-    Effect.catchCause((cause) =>
-      Cause.hasInterrupts(cause)
-        ? Effect.interrupt
-        : Effect.logError(errorMessage, cause).pipe(Effect.andThen(Effect.sleep("1 second"))),
+    Effect.catchCauseIf(
+      (cause) => !Cause.hasInterrupts(cause),
+      (cause) =>
+        Effect.logError(errorMessage, cause).pipe(Effect.andThen(Effect.sleep("1 second"))),
     ),
     Effect.repeat(Schedule.forever),
   )
   return concurrency === undefined
     ? loop
-    : Effect.forEach(Array.from({ length: concurrency }), () => Effect.forkScoped(loop), {
-        concurrency: 1,
-      })
+    : Effect.replicateEffect(Effect.forkScoped(loop), concurrency, { discard: true })
 }
 
 export const actionLogConsumer = <E, R>(options: {
@@ -60,7 +72,7 @@ export const actionLogConsumer = <E, R>(options: {
     }),
   )
 
-export const queueConsumer = <D extends DeliveryItem, A, F, E, R>(config: {
+export const queueConsumer = <D extends DeliveryItem, A, F, E, R, EE = never, ER = never>(config: {
   readonly span: string
   readonly metric: string
   readonly errorMessage: string
@@ -71,7 +83,7 @@ export const queueConsumer = <D extends DeliveryItem, A, F, E, R>(config: {
   readonly backoffCapSeconds: number
   readonly concurrency?: number
   readonly claim: Effect.Effect<Option.Option<D>, E, R>
-  readonly execute: (delivery: D) => Effect.Effect<DeliveryExecution<A, F>, E, R>
+  readonly execute: (delivery: D) => Effect.Effect<DeliveryExecution<A, F>, EE, ER>
   readonly exhaust: (delivery: D) => Effect.Effect<boolean, E, R>
   readonly complete: (delivery: D, value: A) => Effect.Effect<boolean, E, R>
   readonly fail: (

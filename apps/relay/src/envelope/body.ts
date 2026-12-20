@@ -20,14 +20,17 @@ export const readEnvelopeBody = Effect.fn("relay.readEnvelopeBody")(function* (
   request: HttpServerRequest.HttpServerRequest,
 ): Effect.fn.Return<Envelope, InvalidEnvelope | InvalidError | TooLargeError> {
   const bytes = yield* request.arrayBuffer.pipe(
-    Effect.catchTag("HttpServerError", (error) => {
-      if (error.reason._tag !== "RequestParseError") return Effect.die(error)
-      return Effect.fail(
-        error.reason.reason === "BodyTooLarge"
-          ? new TooLargeError({ detail: "请求体超过上限" })
-          : new InvalidError({ detail: "请求体无法解析" }),
-      )
-    }),
+    Effect.catchReason(
+      "HttpServerError",
+      "RequestParseError",
+      (reason) =>
+        Effect.fail(
+          reason.reason === "BodyTooLarge"
+            ? new TooLargeError({ detail: "请求体超过上限" })
+            : new InvalidError({ detail: "请求体无法解析" }),
+        ),
+      (_reason, error) => Effect.die(error),
+    ),
   )
 
   const parsed = parseEnvelope(new Uint8Array(bytes))

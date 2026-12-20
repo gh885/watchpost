@@ -17,6 +17,7 @@ import {
 import { and, eq, sql } from "drizzle-orm"
 import { Effect, Layer, Option } from "effect"
 import { SecureRandom } from "effect/crypto"
+import { Hex } from "effect/encoding"
 
 import {
   ProjectConfigSchema,
@@ -106,7 +107,7 @@ export const projectStoreLayer = Layer.effect(
     const db = yield* Db
     const database = yield* Database
     const random = yield* SecureRandom.SecureRandom
-    const nextHex = () => Effect.map(random.uuidV4(), (id) => id.replaceAll("-", ""))
+    const nextHex = () => Effect.map(random.randomBytes(16), Hex.encode)
 
     const summaryOf = Effect.fn("ProjectStore.summaryOf")(function* (projectId: string) {
       const [row] = yield* projectSummaryQuery(db)
@@ -255,7 +256,7 @@ export const provisionProject = Effect.fn("projects.provision")(function* (
   }
   const database = yield* Database
   const random = yield* SecureRandom.SecureRandom
-  const publicKey = (yield* random.uuidV4()).replaceAll("-", "")
+  const publicKey = Hex.encode(yield* random.randomBytes(16))
   yield* database.transaction(
     Effect.flatMap(Db, (tx) =>
       insertProjectGraph(tx, {

@@ -1,26 +1,28 @@
 import type { Message } from "@watchpost/events/interfaces"
 import { Option } from "effect"
+import quickFormat from "quick-format-unescaped"
 
 import { cleanNonEmpty, present } from "./text.ts"
 
 const MAX_MESSAGE_LENGTH = 8192
 const PLACEHOLDER_PATTERN = /%([%sdifjoO])/gu
 
+const countPlaceholders = (template: string): number => {
+  let count = 0
+  for (const [, kind] of template.matchAll(PLACEHOLDER_PATTERN)) {
+    if (kind !== "%") count += 1
+  }
+  return count
+}
+
 const format = (template: string, params: readonly unknown[]): Option.Option<string> => {
-  let cursor = 0
-  const missing: boolean[] = []
-  const text = template.replaceAll(PLACEHOLDER_PATTERN, (match, kind: string) => {
-    if (kind === "%") return "%"
-    if (cursor >= params.length) {
-      missing.push(true)
-      return match
-    }
-    const value = params[cursor++]
-    return kind === "j"
-      ? Option.getOrElse(Option.fromUndefinedOr(JSON.stringify(value)), () => String(value))
-      : String(value)
-  })
-  return missing.length > 0 ? Option.none() : Option.some(text)
+  const placeholderCount = countPlaceholders(template)
+  if (params.length < placeholderCount) return Option.none()
+  return Option.some(
+    placeholderCount === 0
+      ? template.replaceAll("%%", "%")
+      : quickFormat(template, params.slice(0, placeholderCount)),
+  )
 }
 
 export const normalizeMessage = (message: Option.Option<Message>): Option.Option<Message> =>

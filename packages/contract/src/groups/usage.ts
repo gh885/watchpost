@@ -1,4 +1,4 @@
-import { OutcomeSchema } from "@watchpost/inbox"
+import { UsageSeriesSchema } from "@watchpost/inbox"
 import { OrganizationIdSchema, ProjectIdSchema } from "@watchpost/projects"
 import { UsageBucketSchema, UsageGroupBySchema } from "@watchpost/wire"
 import { Schema } from "effect"
@@ -8,26 +8,12 @@ import { Authorization, STANDARD_ERRORS } from "../authorization.ts"
 import { timeRangeFields } from "../schema/filters.ts"
 import { ProjectParamsSchema } from "../schema/params.ts"
 
-const UsageGroupSchema = Schema.Struct({
-  outcome: Schema.OptionFromNullOr(OutcomeSchema),
-  reason: Schema.OptionFromNullOr(Schema.String),
-  projectId: Schema.OptionFromNullOr(ProjectIdSchema),
-  series: Schema.Array(Schema.Int),
-  totals: Schema.Int,
-})
-
 export const ProjectUsageResponseSchema = Schema.Struct({
   buckets: Schema.Array(UsageBucketSchema),
   quota: Schema.OptionFromNullOr(Schema.Int),
 })
 
-export const OrganizationUsageResponseSchema = Schema.Struct({
-  start: Schema.Finite,
-  end: Schema.Finite,
-  intervalSeconds: Schema.Int,
-  intervals: Schema.Array(Schema.Finite),
-  groups: Schema.Array(UsageGroupSchema),
-})
+export const OrganizationUsageResponseSchema = UsageSeriesSchema
 
 export const usageGroup = HttpApiGroup.make("usage")
   .add(

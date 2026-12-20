@@ -1,10 +1,9 @@
-import { UnavailableError } from "@watchpost/failure"
 import {
   Database,
   Db,
   atDatabase,
   atDecode,
-  claimLeaseCandidate,
+  claimLease,
   completeLease,
   decodeFirst,
   decodeRow,
@@ -13,7 +12,6 @@ import {
   epochOfNullable,
   exhaustLease,
   failLease,
-  leaseClaimSet,
   whenSome,
   type Queryable,
 } from "@watchpost/postgres"
@@ -102,20 +100,18 @@ export const notificationOutboxLayer = Layer.effect(
         return yield* database.transaction(
           Effect.gen(function* () {
             const db = yield* Db
-            const candidate = yield* claimLeaseCandidate(db, notificationOutbox)
-            if (Option.isNone(candidate)) return Option.none()
-            const [claimed] = yield* db
-              .update(notificationOutbox)
-              .set(leaseClaimSet(notificationOutbox, leaseSeconds))
-              .where(eq(notificationOutbox.id, candidate.value))
-              .returning()
-              .pipe(atDatabase)
-            if (claimed === undefined) {
-              return yield* new UnavailableError({ reason: "领取没有返回租约" })
-            }
+            const claimed = yield* claimLease(db, notificationOutbox, leaseSeconds, (id, values) =>
+              db
+                .update(notificationOutbox)
+                .set(values)
+                .where(eq(notificationOutbox.id, id))
+                .returning()
+                .pipe(atDatabase),
+            )
+            if (Option.isNone(claimed)) return Option.none()
             return Option.some({
-              ...(yield* decodeClaimed(claimed)),
-              token: claimed.leaseToken ?? "",
+              ...(yield* decodeClaimed(claimed.value)),
+              token: claimed.value.leaseToken ?? "",
             })
           }),
         )

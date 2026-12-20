@@ -8,11 +8,16 @@ const MAX_FRAMES = 100
 const MAX_FIELD_LENGTH = 200
 const CONTEXT_LINE_LENGTH = 256
 const MAX_CONTEXT_LINES = 5
-const VENDOR_MARKERS = ["node_modules/", "node:", "<anonymous>"]
+export const VENDOR_MARKERS = [
+  "node_modules/",
+  "node:",
+  "webpack/bootstrap",
+  "<anonymous>",
+] as const
 
 const scrubVars = (vars: Readonly<Record<string, unknown>>): Record<string, unknown> => {
   const scrubbed = scrubEvent({ vars }).vars
-  return Predicate.isObject(scrubbed) && !Array.isArray(scrubbed) ? scrubbed : {}
+  return Predicate.isObject(scrubbed) ? scrubbed : {}
 }
 
 const trimRoot = (path: string, projectRoot: string): string => {

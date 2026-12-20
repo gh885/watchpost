@@ -222,6 +222,12 @@ catalogs:
     '@types/node':
       specifier: ^26.6.12
       version: 26.6.12
+    '@types/quick-format-unescaped':
+      specifier: ^4.0.3
+      version: 4.0.3
+    '@types/semver':
+      specifier: ^7.8.0
+      version: 7.8.0
     '@vitest/coverage-v8':
       specifier: 5.1.2
       version: 5.1.2
@@ -237,6 +243,12 @@ catalogs:
     better-auth-effect:
       specifier: ^1.0.2
       version: 1.0.2
+    card-validator:
+      specifier: ^10.0.4
+      version: 10.0.4
+    cookie:
+      specifier: ^2.0.2
+      version: 2.0.2
     date-fns:
       specifier: ^4.4.0
       version: 4.4.0
@@ -267,15 +279,30 @@ catalogs:
     i18next:
       specifier: ^27.2.12
       version: 27.2.12
+    ibantools:
+      specifier: ^4.5.4
+      version: 4.5.4
+    linkifyjs:
+      specifier: ^4.4.0
+      version: 4.4.0
     oxlint-plugin-react-doctor:
       specifier: ^0.9.23
       version: 0.9.23
+    quick-format-unescaped:
+      specifier: ^4.0.4
+      version: 4.0.4
     react-day-picker:
       specifier: ^10.0.2
       version: 10.0.2
+    react-error-boundary:
+      specifier: ^6.1.7
+      version: 6.1.7
     react-i18next:
       specifier: ^18.0.3
       version: 18.0.3
+    semver:
+      specifier: ^7.8.6
+      version: 7.8.6
     shiki:
       specifier: ^4.6.1
       version: 4.6.1
@@ -341,9 +368,6 @@ importers:
       '@watchpost/contract':
         specifier: workspace:*
         version: link:packages/contract
-      '@watchpost/envelope':
-        specifier: workspace:*
-        version: link:packages/envelope
       '@watchpost/events':
         specifier: workspace:*
         version: link:packages/events
@@ -365,9 +389,6 @@ importers:
       '@watchpost/releases':
         specifier: workspace:*
         version: link:packages/releases
-      '@watchpost/runtime':
-        specifier: workspace:*
-        version: link:packages/runtime
       '@watchpost/testing':
         specifier: workspace:*
         version: link:packages/testing
@@ -568,6 +589,9 @@ importers:
       cn:
         specifier: ^0.5.2
         version: 0.5.2
+      cookie:
+        specifier: 'catalog:'
+        version: 2.0.2
       date-fns:
         specifier: 'catalog:'
         version: 4.4.0
@@ -577,6 +601,9 @@ importers:
       i18next:
         specifier: 'catalog:'
         version: 27.2.12(typescript@7.0.2)
+      linkifyjs:
+        specifier: 'catalog:'
+        version: 4.4.0
       react:
         specifier: ^19.3.1
         version: 19.3.1
@@ -586,9 +613,15 @@ importers:
       react-dom:
         specifier: ^19.3.1
         version: 19.3.1(react@19.3.1)
+      react-error-boundary:
+        specifier: 'catalog:'
+        version: 6.1.7(@types/react@19.3.3)(react@19.3.1)
       react-i18next:
         specifier: 'catalog:'
         version: 18.0.3(@types/react@19.3.3)(i18next@27.2.12(typescript@7.0.2))(react@19.3.1)(typescript@7.0.2)
+      semver:
+        specifier: 'catalog:'
+        version: 7.8.6
       shadcn:
         specifier: ^4.24.1
         version: 4.24.1(babel-plugin-macros@3.1.0)
@@ -598,6 +631,9 @@ importers:
       tw-animate-css:
         specifier: ^1.4.0
         version: 1.4.0
+      xstate:
+        specifier: 'catalog:'
+        version: 5.33.5
     devDependencies:
       '@tailwindcss/vite':
         specifier: ^4
@@ -611,6 +647,9 @@ importers:
       '@types/react-dom':
         specifier: ^19
         version: 19.3.0(@types/react@19.3.3)
+      '@types/semver':
+        specifier: 'catalog:'
+        version: 7.8.0
       '@vitejs/plugin-react':
         specifier: ^6.3.1
         version: 6.3.1(@voidzero-dev/vite-plus-core@8.4.4001(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(typescript@7.0.2)(yaml@2.9.1))
@@ -635,18 +674,12 @@ importers:
       '@faker-js/faker':
         specifier: 'catalog:'
         version: 10.6.0
-      '@watchpost/artifacts':
-        specifier: workspace:*
-        version: link:../../packages/artifacts
       '@watchpost/contract':
         specifier: workspace:*
         version: link:../../packages/contract
       '@watchpost/events':
         specifier: workspace:*
         version: link:../../packages/events
-      '@watchpost/eventstore':
-        specifier: workspace:*
-        version: link:../../packages/eventstore
       '@watchpost/identity':
         specifier: workspace:*
         version: link:../../packages/identity
@@ -656,15 +689,9 @@ importers:
       '@watchpost/postgres':
         specifier: workspace:*
         version: link:../../packages/postgres
-      '@watchpost/releases':
-        specifier: workspace:*
-        version: link:../../packages/releases
       '@watchpost/runtime':
         specifier: workspace:*
         version: link:../../packages/runtime
-      '@watchpost/traces':
-        specifier: workspace:*
-        version: link:../../packages/traces
       better-auth-effect:
         specifier: 'catalog:'
         version: 1.0.2(better-auth@1.7.30(@opentelemetry/api@1.10.0)(drizzle-kit@1.0.0-rc.6(drizzle-orm@1.0.0-rc.6(@opentelemetry/api@1.10.0)(effect@4.2.1)(valibot@1.5.0(typescript@7.0.2))(zod@4.6.7)))(drizzle-orm@1.0.0-rc.6(@opentelemetry/api@1.10.0)(effect@4.2.1)(valibot@1.5.0(typescript@7.0.2))(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.59.2(@typescript-eslint/types@8.75.0))(vitest@5.1.2))(effect@4.2.1)
@@ -908,6 +935,9 @@ importers:
       '@watchpost/alerts':
         specifier: workspace:*
         version: link:../alerts
+      '@watchpost/artifacts':
+        specifier: workspace:*
+        version: link:../artifacts
       '@watchpost/events':
         specifier: workspace:*
         version: link:../events
@@ -976,9 +1006,18 @@ importers:
       '@watchpost/projects':
         specifier: workspace:*
         version: link:../projects
+      card-validator:
+        specifier: 'catalog:'
+        version: 10.0.4
       effect:
         specifier: 'catalog:'
         version: 4.2.1
+      ibantools:
+        specifier: 'catalog:'
+        version: 4.5.4
+      quick-format-unescaped:
+        specifier: 'catalog:'
+        version: 4.0.4
     devDependencies:
       '@effect/vitest':
         specifier: 'catalog:'
@@ -986,6 +1025,9 @@ importers:
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12
+      '@types/quick-format-unescaped':
+        specifier: 'catalog:'
+        version: 4.0.3
       typescript:
         specifier: 'catalog:'
         version: 7.0.2
@@ -1265,6 +1307,12 @@ importers:
       '@jridgewell/trace-mapping':
         specifier: 'catalog:'
         version: 0.3.31
+      '@watchpost/artifacts':
+        specifier: workspace:*
+        version: link:../artifacts
+      '@watchpost/events':
+        specifier: workspace:*
+        version: link:../events
       effect:
         specifier: 'catalog:'
         version: 4.2.1
@@ -3486,6 +3534,9 @@ packages:
   '@types/parse-json@4.0.2':
     resolution: {integrity: sha512-dISoDXWWQwUquiKsyZ4Ng+HX2KsPL7LyHKHQwgGFEA3IaKac4Obd+h2a/a6waisAoepJlBcx9paWqjA8/HVjCw==}
 
+  '@types/quick-format-unescaped@4.0.3':
+    resolution: {integrity: sha512-M8cXBLW1Qcnao7TBudomHyG+8DeVVg35cmvvVy0ZJ3EtnFbvig5mkNoM9J0INozt+KPNnbiF6rpteXsp6CEIxg==}
+
   '@types/react-dom@19.3.0':
     resolution: {integrity: sha512-ZI7bU42mZXXKHn/qNLEw2IrbiINU7X5+vfgdixBHkCNpYWXjKgfQ/P+uyGb5CjOLB9UcnTeg3rylQtV2hym44Q==}
     peerDependencies:
@@ -3496,6 +3547,9 @@ packages:
 
   '@types/react@19.3.3':
     resolution: {integrity: sha512-K8uWpJc4teiuOPdiP1umjeA9rGMgVPiXuoL66fcS1QlwBT1WMqY8PORmub9FadopIs+RCW6siYEs7Lpq+vDlog==}
+
+  '@types/semver@7.8.0':
+    resolution: {integrity: sha512-1mAINjtQCXXeLkJ9ehXkwOcBpqtLxiVtKhpUf83DdRNdQKV0iXZpaHYqRr7nj+wvxuJzoAmAwXI+sCNMv1CzLQ==}
 
   '@types/unist@3.0.3':
     resolution: {integrity: sha512-ko/gIFJRv177XgZsZcBwnqJN5x/Gien8qNOn0D5bQU/zAzVf9Zt3BlcUiLqhV9y4ARk0GbT3tnUiPNgnTXzc/Q==}
@@ -4069,6 +4123,9 @@ packages:
   caniuse-lite@1.0.30001829:
     resolution: {integrity: sha512-FeVvlaVr3r+cdHIYXyZhtVkqroSYjYaoNxItxQNjusurUE+IqODawDsbzk02HJgi2RdKiaGGFm+EKbXku+yITg==}
 
+  card-validator@10.0.4:
+    resolution: {integrity: sha512-1Q/tDCSvM5iL3psPo6j8KF/VoI63WA7Y4Zthy1E7l/H4Iul2e2X+1S0vp33n3OMRjLgGU2+gLaK2NsGtwArJkQ==}
+
   ccount@2.0.1:
     resolution: {integrity: sha512-eyrF0jiFpY+3drT6383f1qhkbGsLSifNAjA61IUjZjmLCWjItY6LB9ft9YhoDgwfmclB2zhu51Lc7+95b8NRAg==}
 
@@ -4157,6 +4214,10 @@ packages:
   cookie-es@3.1.1:
     resolution: {integrity: sha512-UaXxwISYJPTr9hwQxMFYZ7kNhSXboMXP+Z3TRX6f1/NyaGPfuNUZOWP1pUEb75B2HjfklIYLVRfWiFZJyC6Npg==}
 
+  cookie@2.0.2:
+    resolution: {integrity: sha512-SL0cVuEdETEp7pN0FuZb01toc3vnODEfVUCooxG1SJN0yIirh7JMb9X9bvfCFf0vzzbT68RdbKDHYTiWy7a7iw==}
+    engines: {node: '>=22'}
+
   cosmiconfig@10.0.1:
     resolution: {integrity: sha512-/zvGoYn0y27QTBmK+0B+oPdEPC4fKGUmJsMTQbDjqph00TrkqfVFW/M+C6ya54sYCgHC6QCwK/mI6djt8cEGHQ==}
     engines: {node: ^22.18 || >= 24}
@@ -4164,6 +4225,9 @@ packages:
   cosmiconfig@7.1.0:
     resolution: {integrity: sha512-AdmX6xUzdNASswsFtmwSt7Vj8po9IuqXm0UXz7QKPuEUmPB4XyjGfaAr2PSuELMwkRMVH1EpIkX5bTZGRB3eCA==}
     engines: {node: '>=10'}
+
+  credit-card-type@10.3.1:
+    resolution: {integrity: sha512-mmHHMrNofu9WF/U1qlZTuzoEixmT7robK7s26ut8HgrjxXVPRWGlVb1l6K+fDNLJdShc4zv4ml+ZE5KwKHpZMA==}
 
   cross-spawn@7.1.2:
     resolution: {integrity: sha512-8BPK2r+sKWC8sDinRwLwrFMq2lXTBBwzYYEB9LiCznfMurOi4FOvQflq3XOLGG+HPdMSVpe+k/s96+AtDEOgPg==}
@@ -4835,6 +4899,9 @@ packages:
       typescript:
         optional: true
 
+  ibantools@4.5.4:
+    resolution: {integrity: sha512-6jX1gh4aH6XH+o0ey+wtkMTzkcvsEta7DakIOZSng9voZYpMw3U+gK1+tZChk3aRcPcloEt0NOzksjaRZiqXbw==}
+
   ignore@5.3.2:
     resolution: {integrity: sha512-hsBTNUqQTDwkWtcdYI2i06Y/nUBEsNEDJKjWdigLvegy8kDuJAS8uRlpkkcQpyEXL0Z/pjDy5HBmMjRCJ2gq+g==}
     engines: {node: '>= 4'}
@@ -5099,6 +5166,9 @@ packages:
 
   lines-and-columns@1.2.4:
     resolution: {integrity: sha512-7ylylesZQ/PV29jhEDl3Ufjo6ZX7gCqJr5F7PKrqc93v7fzSymt1BpwEU8nAUXs8qzzvqhbjhK5QZg6Mt/HkBg==}
+
+  linkifyjs@4.4.0:
+    resolution: {integrity: sha512-InTexvtbai+2c+dEVGcc6O6P2DMVIiwD9a/i4zFroazOIYLOS6FSVmAJ7kFeumnCMx6/gQqNAkbUvgMubV4+MA==}
 
   locate-character@3.0.0:
     resolution: {integrity: sha512-SW13ws7BjaeJ6p7Q6CO2nchbYEc3X3J6WrmTTDto7yMPqVSZTUyY5Tjbid+Ab8gLnATtygYtiDIJGQRRn2ZOiA==}
@@ -5602,6 +5672,9 @@ packages:
   queue-microtask@1.2.3:
     resolution: {integrity: sha512-NuaNSa6flKT5JaSYQzJok04JzTL1CA6aGhv5rfLW3PgqA+M2ChpZQnAC8h8i4ZFkBS8X5RqkDBHA7r4hej3K9A==}
 
+  quick-format-unescaped@4.0.4:
+    resolution: {integrity: sha512-tYC1Q1hgyRuHgloV/YXs2w15unPVh8qfu/qCTfhTYamaw7fyhumKa2yGpdSo87vY32rIclj+4fWYQXUMs9EHvg==}
+
   react-aria@3.53.1:
     resolution: {integrity: sha512-dikisyOjJd3D2fFrIDWmVWzqiLz5B86GzZv1zxs7xI4dVc0JIz/1Wa52I20gYvVL2WXeFXlygYsle/QcOMhtcg==}
     peerDependencies:
@@ -5623,8 +5696,8 @@ packages:
     peerDependencies:
       react: ^19.3.1
 
-  react-error-boundary@6.1.6:
-    resolution: {integrity: sha512-CDXPnXDGyFIbkwaaJ6u+xgsRmJhSi6YdgUDW1vnyKHfXp1a9pfAlM+ZET2CDu80/A+8iRcmXN0NSY9BCCoWP5A==}
+  react-error-boundary@6.1.7:
+    resolution: {integrity: sha512-S/Z7kh0Sf728dN4+ZM7lUineLs8eaifIeYCqJBpRPqLfazWPLP97b+/Gi+hDiEuvvAiuxW9Blshh1BZQkLOKfA==}
     peerDependencies:
       '@types/react': ^18.0.0 || ^19.0.0
       react: ^18.0.0 || ^19.0.0
@@ -7647,7 +7720,7 @@ snapshots:
       prismjs: 1.30.0
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
-      react-error-boundary: 6.1.6(@types/react@19.3.0)(react@19.3.1)
+      react-error-boundary: 6.1.7(@types/react@19.3.0)(react@19.3.1)
       react-textarea-autosize: 8.5.7(@types/react@19.3.0)(react@19.3.1)
       sonner: 2.0.8(@types/react@19.3.0)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       type-fest: 5.10.0
@@ -8122,6 +8195,8 @@ snapshots:
 
   '@types/parse-json@4.0.2': {}
 
+  '@types/quick-format-unescaped@4.0.3': {}
+
   '@types/react-dom@19.3.0(@types/react@19.3.3)':
     dependencies:
       '@types/react': 19.3.3
@@ -8133,6 +8208,8 @@ snapshots:
   '@types/react@19.3.3':
     dependencies:
       csstype: 3.2.4
+
+  '@types/semver@7.8.0': {}
 
   '@types/unist@3.0.3': {}
 
@@ -8588,6 +8665,10 @@ snapshots:
 
   caniuse-lite@1.0.30001829: {}
 
+  card-validator@10.0.4:
+    dependencies:
+      credit-card-type: 10.3.1
+
   ccount@2.0.1: {}
 
   chai@6.3.0: {}
@@ -8655,6 +8736,8 @@ snapshots:
 
   cookie-es@3.1.1: {}
 
+  cookie@2.0.2: {}
+
   cosmiconfig@10.0.1:
     dependencies:
       env-paths: 2.2.1
@@ -8667,6 +8750,8 @@ snapshots:
       parse-json: 5.2.0
       path-type: 4.0.0
       yaml: 1.10.3
+
+  credit-card-type@10.3.1: {}
 
   cross-spawn@7.1.2:
     dependencies:
@@ -9160,6 +9245,8 @@ snapshots:
     optionalDependencies:
       typescript: 7.0.2
 
+  ibantools@4.5.4: {}
+
   ignore@5.3.2: {}
 
   ignore@7.0.17: {}
@@ -9337,6 +9424,8 @@ snapshots:
       lightningcss-win32-x64-msvc: 1.33.0
 
   lines-and-columns@1.2.4: {}
+
+  linkifyjs@4.4.0: {}
 
   locate-character@3.0.0: {}
 
@@ -9747,6 +9836,8 @@ snapshots:
 
   queue-microtask@1.2.3: {}
 
+  quick-format-unescaped@4.0.4: {}
+
   react-aria@3.53.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1):
     dependencies:
       '@internationalized/date': 3.12.4
@@ -9774,11 +9865,17 @@ snapshots:
       react: 19.3.1
       scheduler: 0.28.0
 
-  react-error-boundary@6.1.6(@types/react@19.3.0)(react@19.3.1):
+  react-error-boundary@6.1.7(@types/react@19.3.0)(react@19.3.1):
     dependencies:
       react: 19.3.1
     optionalDependencies:
       '@types/react': 19.3.0
+
+  react-error-boundary@6.1.7(@types/react@19.3.3)(react@19.3.1):
+    dependencies:
+      react: 19.3.1
+    optionalDependencies:
+      '@types/react': 19.3.3
 
   react-i18next@18.0.3(@types/react@19.3.3)(i18next@27.2.12(typescript@7.0.2))(react@19.3.1)(typescript@7.0.2):
     dependencies:

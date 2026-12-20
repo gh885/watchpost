@@ -10,6 +10,7 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from "@/components/ui/input-group.tsx"
+import { useCompositionGuard } from "@/hooks/use-composition-guard.ts"
 
 import { SearchBrowsePanel } from "./browse-panel.tsx"
 import {
@@ -24,12 +25,7 @@ import {
   type SearchSuggestion,
   type SearchToken,
 } from "./query.ts"
-import {
-  INITIAL_SEARCH_BAR_STATE,
-  isSearchBarFocused,
-  searchBarReducer,
-  type SearchBarAction,
-} from "./state.ts"
+import { initialSearchBarSnapshot, transitionSearchBar, type SearchBarEvent } from "./state.ts"
 import { SearchSuggestPanel } from "./suggest-panel.tsx"
 import { firstTokenErrorMessage, SearchTokenEditor, type SearchBarLabels } from "./token-chip.tsx"
 
@@ -39,15 +35,14 @@ const NO_FILTER_KEY_SECTIONS: readonly SearchFilterKeySection[] = []
 const ASYNC_DEBOUNCE_MS = 200
 const ASYNC_STALE_TIME_MS = 30_000
 
-function isRecentCompositionEnter(
-  event: React.KeyboardEvent<HTMLInputElement>,
-  lastCompositionEndAt: number | null,
-): boolean {
-  return (
-    event.key === "Enter" &&
-    lastCompositionEndAt !== null &&
-    Math.abs(event.timeStamp - lastCompositionEndAt) < 50
-  )
+function dedupeFilterKeys(sections: readonly SearchFilterKeySection[]) {
+  const seen = new Map<string, SearchFilterKeySection["keys"][number]>()
+  for (const section of sections) {
+    for (const filterKey of section.keys) {
+      if (!seen.has(filterKey.key)) seen.set(filterKey.key, filterKey)
+    }
+  }
+  return [...seen.values()].toSorted((first, second) => first.key.localeCompare(second.key))
 }
 
 function useDebouncedAsyncQuery(
@@ -77,7 +72,7 @@ function handleBrowsingKeyDown(
     readonly tabIds: readonly string[]
     readonly activeTab: string
     readonly browseActive: SearchSuggestion | undefined
-    readonly dispatch: React.Dispatch<SearchBarAction>
+    readonly dispatch: React.Dispatch<SearchBarEvent>
     readonly onSelectSuggestion: (suggestion: SearchSuggestion) => void
   },
 ): boolean {
@@ -150,8 +145,12 @@ export function SearchBar({
   const inputId = React.useId()
   const panelId = `${inputId}-panel`
   const inputRef = React.useRef<HTMLInputElement>(null)
-  const lastCompositionEndAt = React.useRef<number | null>(null)
-  const [state, dispatch] = React.useReducer(searchBarReducer, INITIAL_SEARCH_BAR_STATE)
+  const { onCompositionEnd, isComposingEvent } = useCompositionGuard()
+  const [snapshot, dispatch] = React.useReducer(
+    transitionSearchBar,
+    undefined,
+    initialSearchBarSnapshot,
+  )
 
   const tokens = React.useMemo(() => parseQuery(value), [parseQuery, value])
   const tokenKeys = React.useMemo(() => tokenKeysOf(tokens), [tokens])
@@ -162,15 +161,15 @@ export function SearchBar({
   )
   const hasRecents = usableRecents.length > 0
 
-  const { mode, draft, tab } = state
-  const focused = isSearchBarFocused(mode)
-  const browsing = mode.kind === "browsing"
-  const dismissed = mode.kind === "dismissed"
-  const editingIndex = mode.kind === "editingToken" ? mode.index : null
-  const operatorIndex = mode.kind === "operator" ? mode.index : null
+  const { draft, tab } = snapshot.context
+  const focused = snapshot.hasTag("focused")
+  const browsing = snapshot.matches("browsing")
+  const dismissed = snapshot.matches("dismissed")
+  const editingIndex = snapshot.matches("editingToken") ? snapshot.context.tokenIndex : null
+  const operatorIndex = snapshot.matches("operator") ? snapshot.context.tokenIndex : null
   const activeIndex =
-    mode.kind === "browsing" || mode.kind === "suggesting" || mode.kind === "editingToken"
-      ? mode.activeIndex
+    browsing || snapshot.matches("suggesting") || editingIndex !== null
+      ? snapshot.context.activeIndex
       : 0
 
   const editingToken = editingIndex === null ? undefined : tokens[editingIndex]
@@ -259,13 +258,7 @@ export function SearchBar({
     }
     const keys =
       activeTab === "all"
-        ? filterKeySections
-            .flatMap((section) => section.keys)
-            .filter(
-              (filterKey, index, list) =>
-                list.findIndex((entry) => entry.key === filterKey.key) === index,
-            )
-            .toSorted((first, second) => first.key.localeCompare(second.key))
+        ? dedupeFilterKeys(filterKeySections)
         : (filterKeySections[Number(activeTab.split("-")[1])]?.keys ?? [])
     return keys.map((filterKey) => ({ kind: "key", filterKey }))
   }, [activeTab, filterKeySections, usableRecents])
@@ -366,13 +359,8 @@ export function SearchBar({
     }
   }
 
-  function handleCompositionEnd(event: React.CompositionEvent<HTMLInputElement>) {
-    lastCompositionEndAt.current = event.timeStamp
-  }
-
   function handleKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
-    if (event.nativeEvent.isComposing) return
-    if (isRecentCompositionEnter(event, lastCompositionEndAt.current)) return
+    if (isComposingEvent(event)) return
     if (
       browsing &&
       handleBrowsingKeyDown(event, {
@@ -474,7 +462,7 @@ export function SearchBar({
                   dispatch({ type: "CHANGE_DRAFT", value: next })
                 }}
                 onEditKeyDown={handleKeyDown}
-                onEditCompositionEnd={handleCompositionEnd}
+                onEditCompositionEnd={onCompositionEnd}
                 onEditBlur={commitEditingToken}
                 onRemoveToken={handleRemoveToken}
               />
@@ -496,7 +484,7 @@ export function SearchBar({
           onChange={(event) => {
             dispatch({ type: "CHANGE_DRAFT", value: event.target.value })
           }}
-          onCompositionEnd={handleCompositionEnd}
+          onCompositionEnd={onCompositionEnd}
           onKeyDown={handleKeyDown}
           onClick={() => {
             dispatch({ type: "CLICK_INPUT" })

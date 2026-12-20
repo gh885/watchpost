@@ -8,4 +8,4 @@ export type {
   UsageSeriesQuery,
   UsageWindow,
 } from "./outcome/service.ts"
-export { OutcomeStore } from "./outcome/service.ts"
+export { OutcomeStore, singleOutcome } from "./outcome/service.ts"

@@ -1,6 +1,6 @@
 import { NotificationPayloadSchema } from "@watchpost/alerts"
 import { NotificationOutbox, type Delivery } from "@watchpost/alerts/service"
-import { Cause, Duration, Effect, Layer, Schema } from "effect"
+import { Cause, Duration, Effect, Layer } from "effect"
 import { HttpClient, HttpClientRequest } from "effect/http"
 
 import type { DeliveryExecution } from "./delivery_lifecycle.ts"
@@ -10,7 +10,7 @@ const LEASE_SECONDS = 60
 const TIMEOUT_SECONDS = 10
 const BACKOFF_CAP_SECONDS = 300
 
-const encodeBody = Schema.encodeEffect(Schema.fromJsonString(NotificationPayloadSchema))
+const setNotificationBody = HttpClientRequest.schemaBodyJson(NotificationPayloadSchema)
 
 export const deliveryConsumer = (options: {
   readonly pollMilliseconds: number
@@ -21,14 +21,11 @@ export const deliveryConsumer = (options: {
       const outbox = yield* NotificationOutbox
       const client = yield* HttpClient.HttpClient
 
-      const execute = Effect.fn("notification.deliver")(function* (
-        delivery: Delivery,
-      ): Effect.fn.Return<DeliveryExecution<void, string>> {
+      const execute = Effect.fn("notification.deliver")(function* (delivery: Delivery) {
         return yield* Effect.gen(function* () {
-          const request = HttpClientRequest.post(delivery.target.url).pipe(
-            HttpClientRequest.setHeader("content-type", "application/json"),
+          const request = yield* HttpClientRequest.post(delivery.target.url).pipe(
             HttpClientRequest.setHeader("x-watchpost-delivery", delivery.id),
-            HttpClientRequest.bodyText(yield* encodeBody(delivery.payload)),
+            setNotificationBody(delivery.payload),
           )
           const response = yield* client
             .execute(request)
@@ -43,16 +40,16 @@ export const deliveryConsumer = (options: {
             retryable: response.status === 429 || response.status >= 500,
           } as const
         }).pipe(
-          Effect.catchCause((cause) =>
-            Cause.hasInterrupts(cause)
-              ? Effect.interrupt
-              : Effect.logError("通知投递异常", cause).pipe(
-                  Effect.as<DeliveryExecution<void, string>>({
-                    kind: "failed",
-                    failure: "transport_failure",
-                    retryable: true,
-                  }),
-                ),
+          Effect.catchCauseIf(
+            (cause) => !Cause.hasInterrupts(cause),
+            (cause) =>
+              Effect.logError("通知投递异常", cause).pipe(
+                Effect.as<DeliveryExecution<void, string>>({
+                  kind: "failed",
+                  failure: "transport_failure",
+                  retryable: true,
+                }),
+              ),
           ),
         )
       })

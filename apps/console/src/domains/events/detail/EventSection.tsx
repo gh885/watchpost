@@ -1,18 +1,17 @@
 import { IconChevron } from "@sentry/icons/chevron"
 import { Option } from "effect"
-import { useEffect, useState, type ReactNode } from "react"
+import { useEffect, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
-import { readStored, writeStored } from "#/shared/lib/storage.ts"
+import { useStoredState } from "#/shared/lib/storage.ts"
 import { Separator } from "@/index.ts"
 
 const STORAGE_PREFIX = "issue-details-fold-section-collapse:"
 
-const initialCollapsedState = (storageKey: string, initialCollapse: boolean): boolean =>
-  Option.match(readStored(storageKey), {
-    onNone: () => initialCollapse,
-    onSome: (stored) => stored === "true",
-  })
+const parseCollapsed = (raw: Option.Option<string>): boolean =>
+  Option.exists(raw, (stored) => stored === "true")
+
+const serializeCollapsed = (value: boolean): string => (value ? "true" : "false")
 
 export function EventSection({
   id,
@@ -35,27 +34,24 @@ export function EventSection({
 }) {
   const { t } = useTranslation("issues")
   const storageKey = `${STORAGE_PREFIX}${persistKey ?? id}`
-  const [collapsed, setCollapsed] = useState(() =>
-    initialCollapsedState(storageKey, initialCollapse),
+  const [collapsed, setCollapsed] = useStoredState(
+    storageKey,
+    parseCollapsed,
+    serializeCollapsed,
+    initialCollapse,
   )
-
-  const updateCollapsed = (next: boolean) => {
-    setCollapsed(next)
-    writeStored(storageKey, next ? "true" : "false")
-  }
 
   useEffect(() => {
     const openForHash = () => {
       if (window.location.hash !== `#${id}`) return
       setCollapsed(false)
-      writeStored(storageKey, "false")
     }
     if (window.location.hash === `#${id}`) openForHash()
     window.addEventListener("hashchange", openForHash)
     return () => {
       window.removeEventListener("hashchange", openForHash)
     }
-  }, [id, storageKey])
+  }, [id, setCollapsed])
 
   useEffect(() => {
     if (collapsed || window.location.hash !== `#${id}`) return
@@ -86,7 +82,7 @@ export function EventSection({
             }
             data-slot="event-section-trigger"
             onClick={() => {
-              updateCollapsed(!collapsed)
+              setCollapsed(!collapsed)
             }}
           >
             <IconChevron

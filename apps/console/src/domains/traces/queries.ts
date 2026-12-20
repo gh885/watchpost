@@ -1,7 +1,6 @@
 import { queryOptions } from "@tanstack/react-query"
-import { Effect } from "effect"
 
-import { ApiClient, apiRuntime } from "#/shared/api/client.ts"
+import { runApi } from "#/shared/api/client.ts"
 import { decodeProjectId, decodeTraceId } from "#/shared/api/ids.ts"
 import { projectScope } from "#/shared/query/scopes.ts"
 
@@ -11,16 +10,15 @@ export const traceQueries = {
     queryOptions({
       queryKey: [...traceQueries.all(projectId), traceId] as const,
       queryFn: ({ signal }) =>
-        apiRuntime.runPromise(
-          Effect.flatMap(ApiClient, (api) =>
+        runApi(
+          (api) =>
             api.traces.getTrace({
               params: {
                 projectId: decodeProjectId(projectId),
                 traceId: decodeTraceId(traceId),
               },
             }),
-          ),
-          { signal },
+          signal,
         ),
     }),
 }

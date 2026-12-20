@@ -9,8 +9,9 @@ import { useTranslation } from "react-i18next"
 import { issueQueries, useUnmergeIssue } from "#/domains/issues/queries.ts"
 import type { OrganizationMember } from "#/domains/organizations/queries.ts"
 import { CommitHeading } from "#/domains/releases/CommitHeading.tsx"
-import { commitAuthor, relativeTime } from "#/domains/releases/format.ts"
+import { commitAuthor } from "#/domains/releases/format.ts"
 import { useIssueReleases, useReleaseCommits } from "#/domains/releases/queries.ts"
+import { formatRelativeTime } from "#/shared/lib/time.ts"
 import { LoadMoreButton, QueryError } from "#/shared/query/feedback.tsx"
 import { mutationToast } from "#/shared/query/mutations.ts"
 import {
@@ -161,7 +162,7 @@ function ActivitySection({
                     <div className="flex flex-col gap-0.5">
                       <p className="text-muted-foreground">{text}</p>
                       <p className="text-muted-foreground">
-                        {relativeTime(record.position.occurredAt, i18n.language)}
+                        {formatRelativeTime(record.position.occurredAt, i18n.language, "short")}
                       </p>
                     </div>
                   </li>
@@ -251,13 +252,13 @@ export function IssueDetailRail({
     [
       "lastSeen",
       t("detail.rail.lastSeen"),
-      relativeTime(issue.last_seen, i18n.language),
+      formatRelativeTime(issue.last_seen, i18n.language, "short"),
       releaseList[0]?.version,
     ],
     [
       "firstSeen",
       t("detail.rail.firstSeen"),
-      relativeTime(issue.first_seen, i18n.language),
+      formatRelativeTime(issue.first_seen, i18n.language, "short"),
       firstRelease?.version,
     ],
   ] as const

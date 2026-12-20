@@ -1,10 +1,5 @@
 import { faker } from "@faker-js/faker"
-import { artifactStoreLayer } from "@watchpost/artifacts/db"
-import { eventStoreLayer } from "@watchpost/eventstore/db"
-import { events as eventTable } from "@watchpost/eventstore/db/schema"
-import { issueStoreLayer } from "@watchpost/issues/db"
 import { live as postgres } from "@watchpost/postgres"
-import { releaseStoreLayer } from "@watchpost/releases/db"
 import {
   artifactsRetentionDays,
   authBaseUrl,
@@ -13,11 +8,10 @@ import {
   databaseUrl,
   logLevel,
 } from "@watchpost/runtime"
-import { launch } from "@watchpost/runtime/runtime"
-import { traceStoreLayer } from "@watchpost/traces/db"
+import { launch, webCryptoLayer } from "@watchpost/runtime/runtime"
 import { Config, Console, Effect, Exit, Layer, Redacted, Schema } from "effect"
-import { Digest, SecureRandom } from "effect/crypto"
 import { EventManager } from "worker/event-manager"
+import { eventManagerStoresLayer } from "worker/layer"
 
 import { seedProjectEvents } from "./factories/events.ts"
 import { cleanupDemoIdentity, seedDemoIdentity } from "./factories/identity.ts"
@@ -69,14 +63,14 @@ const postgresLayer = (url: Redacted.Redacted) =>
 
 const program = (config: Effect.Success<typeof demoConfig>) =>
   Effect.gen(function* () {
-    const trustedOrigins = config.authTrustedOrigins
-      .map((origin) => origin.trim())
-      .filter((origin) => origin !== "")
     yield* cleanupDemoIdentity()
     const identity = yield* seedDemoIdentity({
       secret: config.authSecret,
       baseUrl: config.authBaseUrl,
-      trustedOrigins: trustedOrigins.length > 0 ? trustedOrigins : ["http://localhost:4600"],
+      trustedOrigins:
+        config.authTrustedOrigins.length > 0
+          ? config.authTrustedOrigins
+          : ["http://localhost:4600"],
     })
     yield* seedDemoProjects(identity)
     let issues = 0
@@ -100,17 +94,9 @@ const program = (config: Effect.Success<typeof demoConfig>) =>
 launch(demoConfig, (config) =>
   Layer.effectDiscard(program(config)).pipe(
     Layer.provide(EventManager.layer),
-    Layer.provide([
-      artifactStoreLayer({ retentionDays: config.artifactsRetentionDays }),
-      eventStoreLayer,
-      issueStoreLayer(eventTable),
-      releaseStoreLayer,
-      traceStoreLayer,
-    ]),
-    Layer.provide([
-      Digest.layerWebCrypto,
-      SecureRandom.layerWebCrypto,
-      postgresLayer(config.databaseUrl),
-    ]),
+    Layer.provide(
+      eventManagerStoresLayer({ artifactsRetentionDays: config.artifactsRetentionDays }),
+    ),
+    Layer.provide([webCryptoLayer, postgresLayer(config.databaseUrl)]),
   ),
 )

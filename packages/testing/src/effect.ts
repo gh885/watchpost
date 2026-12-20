@@ -1,5 +1,5 @@
 import { assert } from "@effect/vitest"
-import { Clock, DateTime, Duration, Effect, Option, Record, Schema } from "effect"
+import { DateTime, Duration, Effect, Option, Record, Schedule, Schema } from "effect"
 
 export type SyncSchema = Schema.Top & { readonly DecodingServices: never }
 
@@ -9,18 +9,23 @@ export const waitUntil = <A, E = never, R = never>(
   label: string,
   probe: Effect.Effect<Option.Option<A>, E, R>,
   options?: { readonly timeoutMs?: number; readonly intervalMs?: number },
-): Effect.Effect<A, E, R> =>
-  Effect.gen(function* () {
-    const timeoutMs = options?.timeoutMs ?? 15_000
-    const intervalMs = options?.intervalMs ?? 50
-    const deadline = (yield* Clock.currentTimeMillis) + timeoutMs
-    while ((yield* Clock.currentTimeMillis) < deadline) {
-      const value = yield* probe
-      if (Option.isSome(value)) return value.value
-      yield* Effect.sleep(Duration.millis(intervalMs))
-    }
-    return yield* Effect.die(new Error(`等待 ${label} 超时`))
-  })
+): Effect.Effect<A, E, R> => {
+  const timeoutMs = options?.timeoutMs ?? 15_000
+  const intervalMs = options?.intervalMs ?? 50
+  return probe.pipe(
+    Effect.repeat({
+      schedule: Schedule.spaced(Duration.millis(intervalMs)),
+      until: Option.isSome,
+    }),
+    Effect.timeoutOption(Duration.millis(timeoutMs)),
+    Effect.flatMap((result) =>
+      Option.match(Option.flatten(result), {
+        onNone: () => Effect.die(new Error(`等待 ${label} 超时`)),
+        onSome: Effect.succeed,
+      }),
+    ),
+  )
+}
 
 export const expectSome = <A>(option: Option.Option<A> | undefined, message?: string): A => {
   assert.isDefined(option, message)

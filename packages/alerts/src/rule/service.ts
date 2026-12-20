@@ -1,17 +1,20 @@
-import { EventIdSchema } from "@watchpost/events/interfaces"
+import type { EventIdSchema } from "@watchpost/events/interfaces"
 import type { CorruptError, UnavailableError } from "@watchpost/failure"
-import { IssueIdSchema, type IssueId } from "@watchpost/issues"
+import type { IssueId } from "@watchpost/issues"
 import type { Db } from "@watchpost/postgres"
-import { ProjectIdSchema, type ProjectId } from "@watchpost/projects"
-import { Context, type Effect, type Option, Schema } from "effect"
+import type { ProjectId } from "@watchpost/projects"
+import { Context, type Effect, type Option } from "effect"
 
 import {
-  AlertRuleIdSchema,
+  AlertHitSchema,
   type AlertAction,
   type AlertCondition,
+  type AlertHit,
   type AlertRule,
   type AlertRuleId,
 } from "./model.ts"
+
+export { AlertHitSchema, type AlertHit }
 
 export type AlertError = CorruptError | UnavailableError
 export type AlertStoreError = AlertError
@@ -25,19 +28,6 @@ export type UpdateRuleInput = {
 }
 
 export type CreateRuleInput = UpdateRuleInput & { readonly projectId: ProjectId }
-
-export const AlertHitSchema = Schema.Struct({
-  id: Schema.String,
-  ruleId: AlertRuleIdSchema,
-  ruleName: Schema.String,
-  projectId: ProjectIdSchema,
-  issueId: IssueIdSchema,
-  eventId: EventIdSchema,
-  observed: Schema.Int,
-  firedAt: Schema.Finite,
-})
-
-export type AlertHit = typeof AlertHitSchema.Type
 
 export type RuleStats = {
   readonly hits: number

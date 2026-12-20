@@ -1,15 +1,20 @@
-import { combineSql, type Queryable, toDate, whenSome } from "@watchpost/postgres"
+import {
+  combineSql,
+  compileSearchExpression,
+  dateRangeSql,
+  relativeDateSql,
+  type Queryable,
+  toDate,
+  whenSome,
+} from "@watchpost/postgres"
 import {
   and,
   eq,
   exists,
-  gt,
-  gte,
   inArray,
   isNotNull,
   isNull,
   lt,
-  lte,
   max,
   notExists,
   notInArray,
@@ -22,10 +27,11 @@ import type { AnyPgColumn } from "drizzle-orm/pg-core"
 import { issueActionLog } from "../../../action-log/tables.ts"
 import {
   issueSearchEnvironments,
+  type IssueSearchComparisonOperator,
   type IssueSearchCondition,
   type IssueSearchNode,
 } from "../../../search/parse.ts"
-import type { EventTable } from "../../event-table.ts"
+import { eventTagColumn, type EventTable } from "../../event-table.ts"
 import type { ListOptions } from "../../service.ts"
 import { groupReleases, issues } from "../../tables.ts"
 import { eventMatch, type IssueMetrics } from "./metrics.ts"
@@ -52,39 +58,8 @@ const nullableNotIn = (column: SQLWrapper, values: readonly string[]): SQL =>
     values.map((value) => sql`${column} is distinct from ${value}`),
   )
 
-const eventColumnForTag = (events: EventTable, key: string): AnyPgColumn | undefined => {
-  switch (key) {
-    case "environment":
-      return events.environment
-    case "release":
-      return events.release
-    case "user":
-      return events.userKey
-    case "browser":
-      return events.browser
-    case "os":
-      return events.os
-    case "device":
-      return events.device
-    case "url":
-      return events.url
-    case "transaction":
-      return events.transaction
-    case "trace":
-      return events.traceId
-    case "platform":
-      return events.platform
-    case "level":
-      return events.level
-    case "interface_type":
-      return events.type
-    default:
-      return undefined
-  }
-}
-
 const tagMatch = (events: EventTable, key: string, values: readonly string[]): SQL => {
-  const column = eventColumnForTag(events, key)
+  const column = eventTagColumn(events, key)
   if (column !== undefined) {
     return combineSql(
       "or",
@@ -120,7 +95,7 @@ const hasCondition = (
   context: ConditionContext,
   condition: Extract<IssueSearchCondition, { kind: "has" }>,
 ): SQL => {
-  const column = eventColumnForTag(context.events, condition.key)
+  const column = eventTagColumn(context.events, condition.key)
   const matched =
     column === undefined
       ? sql`${context.events.tags} ? ${condition.key} and coalesce(${context.events.tags} ->> ${condition.key}, '') <> ''`
@@ -156,7 +131,7 @@ const numericField = (context: ConditionContext, field: "times_seen" | "user_cou
 
 const compare = (
   expression: SQLWrapper,
-  operator: "=" | "!=" | ">" | ">=" | "<" | "<=",
+  operator: IssueSearchComparisonOperator,
   value: number,
 ): SQL => {
   switch (operator) {
@@ -199,24 +174,9 @@ const dateCondition = (
 ): SQL => {
   const field = dateField(condition.field)
   if (condition.kind === "date-relative") {
-    const cutoff = (context.referenceDate.getTime() / 1000 - condition.seconds) * 1000
-    const at = new Date(cutoff)
-    return condition.sign === "-" ? gte(field, at) : lte(field, at)
+    return relativeDateSql(field, condition.sign, condition.seconds, context.referenceDate)
   }
-  const { range } = condition
-  return combineSql("and", [
-    range.from === undefined
-      ? undefined
-      : range.from.inclusive
-        ? gte(field, new Date(range.from.at))
-        : gt(field, new Date(range.from.at)),
-    range.to === undefined
-      ? undefined
-      : range.to.inclusive
-        ? lte(field, new Date(range.to.at))
-        : lt(field, new Date(range.to.at)),
-    range.notEqual === undefined ? undefined : sql`${field} <> ${new Date(range.notEqual)}`,
-  ])
+  return dateRangeSql(field, condition.range)
 }
 
 const buildFlags = ({
@@ -306,14 +266,6 @@ const buildCondition = (context: ConditionContext, condition: IssueSearchConditi
   return sql`true`
 }
 
-const buildNode = (context: ConditionContext, node: IssueSearchNode): SQL => {
-  if (node.kind === "condition") return buildCondition(context, node.condition)
-  return combineSql(
-    node.operator,
-    node.children.map((child) => buildNode(context, child)),
-  )
-}
-
 export const issueConditions = ({
   db,
   events,
@@ -365,7 +317,11 @@ export const issueConditions = ({
     ),
     whenSome(options.start, (start) => sql`${issues.lastSeen} >= ${toDate(start)}`),
     whenSome(options.end, () => metrics.inWindow),
-    parsed.expression === null ? undefined : buildNode(context, parsed.expression),
+    parsed.expression === null
+      ? undefined
+      : compileSearchExpression(parsed.expression, (condition) =>
+          buildCondition(context, condition),
+        ),
     whenSome(options.cursor, (cursor) =>
       sortMetric !== undefined
         ? sql`(${sortMetric}, ${issues.lastSeen}, ${issues.id}) < (${cursor.count ?? 0}, ${new Date(cursor.timestamp)}, ${cursor.id}::uuid)`

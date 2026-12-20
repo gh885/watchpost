@@ -42,7 +42,7 @@ import { useProjects } from "#/domains/projects/queries.ts"
 import { compact } from "#/shared/lib/object.ts"
 import { pageHead, queryOrNotFound } from "#/shared/lib/route.ts"
 import { resolveRangeWindow } from "#/shared/lib/time.ts"
-import { QueryError } from "#/shared/query/feedback.tsx"
+import { QueryError, QueryPendingSkeleton } from "#/shared/query/feedback.tsx"
 import { mutationToast } from "#/shared/query/mutations.ts"
 import { prefetch } from "#/shared/query/prefetch.ts"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle, Skeleton } from "@/index.ts"
@@ -326,10 +326,7 @@ function IssueDetailContent({
                   }}
                 />
               ) : eventQuery.isPending ? (
-                <div className="flex flex-col gap-3 p-8">
-                  <Skeleton className="h-4 w-1/3" />
-                  <Skeleton className="h-4 w-2/3" />
-                </div>
+                <QueryPendingSkeleton />
               ) : eventQuery.isLoadingError ? (
                 <QueryError
                   onRetry={() => {

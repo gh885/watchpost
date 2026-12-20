@@ -1,6 +1,6 @@
 import { Config, Option, Schema } from "effect"
 
-const positiveInt = (name: string, fallback: number) =>
+export const positiveInt = (name: string, fallback: number) =>
   Config.schema(Schema.Int.check(Schema.isGreaterThan(0)), name).pipe(Config.withDefault(fallback))
 
 export const databaseUrl = Config.Redacted("DATABASE_URL")
@@ -18,7 +18,12 @@ export const ingestUrl = Config.String("INGEST_URL").pipe(
 )
 export const authTrustedOrigins = Config.String("AUTH_TRUSTED_ORIGINS").pipe(
   Config.withDefault(""),
-  Config.map((origins) => origins.split(",").filter((origin) => origin !== "")),
+  Config.map((origins) =>
+    origins
+      .split(",")
+      .map((origin) => origin.trim())
+      .filter((origin) => origin !== ""),
+  ),
 )
 
 const socialProvider = (clientIdName: string, clientSecretName: string) =>

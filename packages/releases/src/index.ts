@@ -6,7 +6,7 @@ export const ReleaseIdSchema = Schema.String.check(Schema.isUUID()).pipe(Schema.
 export type ReleaseId = typeof ReleaseIdSchema.Type
 
 export const RELEASE_VERSION_MAX_LENGTH = 250
-export const RELEASE_VERSION_INVALID_CHARS = ["\r", "\n", "\f", "\x0c", "\t", "/", "\\"]
+export const RELEASE_VERSION_INVALID_CHARS = ["\r", "\n", "\f", "\t", "/", "\\"]
 export const RELEASE_VERSION_INVALID_NAMES = [".", "..", "latest"]
 export const RELEASE_PAGE_DEFAULT = 25
 

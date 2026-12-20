@@ -1,10 +1,16 @@
 import { RateLimited } from "@watchpost/contract"
 import { InvalidError } from "@watchpost/failure"
-import type { DataCategory } from "@watchpost/inbox"
-import { IngestQueue, OutcomeStore, type OutcomeRecord } from "@watchpost/inbox/service"
+import { categoryOfEventType, type DataCategory } from "@watchpost/inbox"
+import {
+  IngestQueue,
+  OutcomeStore,
+  singleOutcome,
+  type OutcomeRecord,
+} from "@watchpost/inbox/service"
 import type { ProjectId } from "@watchpost/projects"
 import { ProjectStore } from "@watchpost/projects/service"
-import { DateTime, Effect, Option } from "effect"
+import { nowEpochSeconds } from "@watchpost/runtime/runtime"
+import { Effect, Option } from "effect"
 import { HttpServerRespondable, HttpServerResponse, type HttpServerRequest } from "effect/http"
 
 import { readSentryAuth } from "./auth.ts"
@@ -23,7 +29,7 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
   readonly params: { readonly projectId: ProjectId }
   readonly request: HttpServerRequest.HttpServerRequest
 }) {
-  const receivedAt = DateTime.toEpochMillis(yield* DateTime.now) / 1000
+  const receivedAt = yield* nowEpochSeconds
   const auth = yield* readSentryAuth(request)
   const config = yield* (yield* ProjectStore).authorize(projectId, auth.sentry_key)
   const outcomes = yield* OutcomeStore
@@ -38,13 +44,12 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
     },
   ) => {
     const effect = outcomes.record(projectId, receivedAt, [
-      {
+      singleOutcome({
         eventId: Option.fromUndefinedOr(opts?.eventId),
         category: opts?.category ?? "error",
         outcome,
         reason: Option.fromUndefinedOr(opts?.reason),
-        quantity: 1,
-      },
+      }),
     ])
     return opts?.ignore === true ? Effect.ignore(effect) : effect
   }
@@ -61,8 +66,7 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
   const eventItem = envelope.items.find(
     (item) => item.header.type === "event" || item.header.type === "transaction",
   )
-  const itemCategory: DataCategory =
-    eventItem?.header.type === "transaction" ? "transaction" : "error"
+  const itemCategory = categoryOfEventType(eventItem?.header.type ?? "error")
   const quota = Option.getOrNull(config.eventQuotaPerHour)
   if (quota !== null && eventItem !== undefined) {
     const windowStart = Math.floor(receivedAt / QUOTA_WINDOW_SECONDS) * QUOTA_WINDOW_SECONDS
@@ -95,8 +99,7 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
     ),
   )
   if (Option.isSome(event)) {
-    const category: DataCategory =
-      event.value.event.type === "transaction" ? "transaction" : "error"
+    const category = categoryOfEventType(event.value.event.type)
     yield* (yield* IngestQueue).insert({
       version: 1,
       event: { project_id: projectId, event: event.value.event, raw: event.value.raw },

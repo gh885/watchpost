@@ -2,7 +2,9 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query"
 import type { Issue } from "@watchpost/contract"
 import { useTranslation } from "react-i18next"
 
+import { frameLocation } from "#/domains/events/detail/stack-trace/frames.ts"
 import { eventQueries } from "#/domains/events/queries.ts"
+import { occurrenceKeys } from "#/shared/lib/array.ts"
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/index.ts"
 
 function StackPreview({ issue, projectId }: { readonly issue: Issue; readonly projectId: string }) {
@@ -36,26 +38,24 @@ function StackPreview({ issue, projectId }: { readonly issue: Issue; readonly pr
         {t("feed.noStackTrace")}
       </div>
     )
-  const occurrences = new Map<string, number>()
+  const keys = occurrenceKeys(
+    frames,
+    (frame) =>
+      `${frame.filename ?? frame.abs_path ?? ""}:${frame.lineno ?? ""}:${frame.function ?? ""}`,
+  )
   return (
     <div data-slot="issue-stack-preview">
-      {frames.map((frame) => {
-        const identity = `${frame.filename ?? frame.abs_path ?? ""}:${frame.lineno ?? ""}:${frame.function ?? ""}`
-        const count = occurrences.get(identity) ?? 0
-        occurrences.set(identity, count + 1)
+      {frames.map((frame, index) => {
+        const location = frameLocation(frame)
         return (
           <div
-            key={`${identity}:${count}`}
+            key={keys[index]}
             data-slot="issue-stack-frame"
             data-in-app={frame.in_app ?? undefined}
             className="border-b border-border-secondary px-3 py-2 text-left text-xs wrap-anywhere last:border-b-0"
           >
             <div className="flex items-center gap-1 font-mono">
-              <span>
-                {frame.filename ?? frame.abs_path ?? "—"}
-                {frame.lineno === undefined ? "" : `:${frame.lineno}`}
-                {frame.colno === undefined ? "" : `:${frame.colno}`}
-              </span>
+              <span>{location === "" ? "—" : location}</span>
             </div>
             <div className="flex items-center gap-1 text-muted-foreground">
               {frame.function !== undefined && frame.function !== "" ? (

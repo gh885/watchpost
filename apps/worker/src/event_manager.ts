@@ -33,6 +33,7 @@ export type SaveResult =
 
 const decodeProjectEvent = Schema.decodeEffect(ProjectEventSchema)
 const encodeGrouping = Schema.encodeEffect(Schema.fromJsonString(GroupingResultSchema))
+const textEncoder = new TextEncoder()
 
 export class EventManager extends Context.Service<
   EventManager,
@@ -108,7 +109,7 @@ export class EventManager extends Context.Service<
         const { title, location } = describe(data)
         const grouping = getGrouping(data)
         const serialized = yield* encodeGrouping(grouping).pipe(atDecode)
-        const hash = yield* digest.digestHex(Digest.sha256, new TextEncoder().encode(serialized))
+        const hash = yield* digest.digestHex(Digest.sha256, textEncoder.encode(serialized))
         const environment = Option.fromUndefinedOr(data.environment)
 
         return yield* database

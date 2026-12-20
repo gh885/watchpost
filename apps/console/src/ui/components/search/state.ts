@@ -1,18 +1,6 @@
-export type SearchBarMode =
-  | { readonly kind: "idle" }
-  | { readonly kind: "browsing"; readonly activeIndex: number }
-  | { readonly kind: "suggesting"; readonly activeIndex: number }
-  | { readonly kind: "editingToken"; readonly index: number; readonly activeIndex: number }
-  | { readonly kind: "operator"; readonly index: number }
-  | { readonly kind: "dismissed" }
+import { assign, initialTransition, setup, transition } from "xstate"
 
-export type SearchBarState = {
-  readonly mode: SearchBarMode
-  readonly draft: string
-  readonly tab: string | null
-}
-
-export type SearchBarAction =
+export type SearchBarEvent =
   | { readonly type: "FOCUS_INPUT" }
   | { readonly type: "CLICK_INPUT" }
   | { readonly type: "BLUR"; readonly clearDraft?: boolean }
@@ -39,15 +27,6 @@ export type SearchBarAction =
     }
   | { readonly type: "CLEAR_ALL" }
 
-export const INITIAL_SEARCH_BAR_STATE: SearchBarState = {
-  mode: { kind: "idle" },
-  draft: "",
-  tab: null,
-}
-
-const openModeForDraft = (draft: string): SearchBarMode =>
-  draft === "" ? { kind: "browsing", activeIndex: -1 } : { kind: "suggesting", activeIndex: 0 }
-
 const moveIndexDown = (activeIndex: number, count: number): number =>
   count <= 0 ? activeIndex : (activeIndex + 1) % count
 
@@ -57,195 +36,205 @@ const moveBrowseUp = (activeIndex: number, count: number): number =>
 const moveListUp = (activeIndex: number, count: number): number =>
   count <= 0 ? activeIndex : (activeIndex - 1 + count) % count
 
-export function isSearchBarFocused(mode: SearchBarMode): boolean {
-  return (
-    mode.kind === "browsing" ||
-    mode.kind === "suggesting" ||
-    mode.kind === "editingToken" ||
-    mode.kind === "dismissed"
-  )
-}
-
-// fallow-ignore-next-line complexity -- 搜索栏全部交互状态迁移集中在一个 reducer
-export function searchBarReducer(state: SearchBarState, action: SearchBarAction): SearchBarState {
-  switch (action.type) {
-    case "FOCUS_INPUT": {
-      if (state.mode.kind === "editingToken") {
-        return { ...state, mode: { kind: "browsing", activeIndex: -1 }, draft: "" }
-      }
-      if (
-        state.mode.kind === "idle" ||
-        state.mode.kind === "operator" ||
-        state.mode.kind === "dismissed"
-      ) {
-        return { ...state, mode: openModeForDraft(state.draft) }
-      }
-      return state
-    }
-    case "CLICK_INPUT": {
-      if (state.mode.kind === "idle" || state.mode.kind === "dismissed") {
-        return { ...state, mode: openModeForDraft(state.draft) }
-      }
-      return state
-    }
-    case "BLUR": {
-      if (state.mode.kind === "editingToken") {
-        return { ...state, mode: { kind: "idle" }, draft: "" }
-      }
-      if (isSearchBarFocused(state.mode)) {
-        return {
-          ...state,
-          mode: { kind: "idle" },
-          draft: action.clearDraft === true ? "" : state.draft,
-        }
-      }
-      return state
-    }
-    case "CHANGE_DRAFT": {
-      if (state.mode.kind === "editingToken") {
-        return {
-          ...state,
-          mode: { ...state.mode, activeIndex: 0 },
-          draft: action.value,
-        }
-      }
-      return {
-        ...state,
-        mode: openModeForDraft(action.value),
-        draft: action.value,
-      }
-    }
-    case "ARROW_DOWN": {
-      if (
-        state.mode.kind === "browsing" ||
-        state.mode.kind === "suggesting" ||
-        state.mode.kind === "editingToken"
-      ) {
-        return {
-          ...state,
-          mode: { ...state.mode, activeIndex: moveIndexDown(state.mode.activeIndex, action.count) },
-        }
-      }
-      return state
-    }
-    case "ARROW_UP": {
-      if (state.mode.kind === "browsing") {
-        return {
-          ...state,
-          mode: { ...state.mode, activeIndex: moveBrowseUp(state.mode.activeIndex, action.count) },
-        }
-      }
-      if (state.mode.kind === "suggesting" || state.mode.kind === "editingToken") {
-        return {
-          ...state,
-          mode: { ...state.mode, activeIndex: moveListUp(state.mode.activeIndex, action.count) },
-        }
-      }
-      return state
-    }
-    case "HOVER_ITEM": {
-      if (
-        state.mode.kind === "browsing" ||
-        state.mode.kind === "suggesting" ||
-        state.mode.kind === "editingToken"
-      ) {
-        return { ...state, mode: { ...state.mode, activeIndex: action.index } }
-      }
-      return state
-    }
-    case "LEAVE_LIST": {
-      if (state.mode.kind === "browsing") {
-        return { ...state, mode: { kind: "browsing", activeIndex: -1 } }
-      }
-      return state
-    }
-    case "ESCAPE": {
-      if (state.mode.kind === "editingToken") {
-        return { ...state, mode: { kind: "idle" }, draft: "" }
-      }
-      if (state.mode.kind === "operator") {
-        return { ...state, mode: { kind: "idle" } }
-      }
-      if (state.mode.kind === "browsing" || state.mode.kind === "suggesting") {
-        return { ...state, mode: { kind: "dismissed" } }
-      }
-      return state
-    }
-    case "APPLY_KEY_SUGGESTION": {
-      const negated = state.draft.trim().startsWith("!")
-      return {
-        ...state,
-        mode: { kind: "suggesting", activeIndex: 0 },
-        draft: `${negated ? "!" : ""}${action.key}:`,
-      }
-    }
-    case "PICK_PREVIEW_TOKEN": {
-      return {
-        ...state,
-        mode: { kind: "suggesting", activeIndex: 0 },
-        draft: `${action.negated ? "!" : ""}${action.key}:`,
-      }
-    }
-    case "FINISH_DRAFT": {
-      return {
-        ...state,
-        mode:
-          state.mode.kind === "dismissed"
-            ? { kind: "dismissed" }
-            : { kind: "browsing", activeIndex: -1 },
-        draft: "",
-      }
-    }
-    case "BEGIN_EDIT_TOKEN": {
-      return {
-        ...state,
-        mode: { kind: "editingToken", index: action.index, activeIndex: 0 },
-        draft: action.value,
-      }
-    }
-    case "EDIT_TEXT_TOKEN": {
-      return {
-        ...state,
-        mode: openModeForDraft(action.value),
-        draft: action.value,
-      }
-    }
-    case "FINISH_EDIT_TOKEN": {
-      return { ...state, mode: { kind: "idle" }, draft: "" }
-    }
-    case "OPEN_OPERATOR": {
-      return { ...state, mode: { kind: "operator", index: action.index } }
-    }
-    case "CLOSE_OPERATOR": {
-      return state.mode.kind === "operator" ? { ...state, mode: { kind: "idle" } } : state
-    }
-    case "SELECT_TAB": {
-      return {
-        ...state,
-        tab: action.tab,
-        mode: state.mode.kind === "browsing" ? { kind: "browsing", activeIndex: -1 } : state.mode,
-      }
-    }
-    case "MOVE_TAB": {
-      if (action.tabIds.length === 0) return state
-      const current = action.tabIds.indexOf(action.activeTab)
-      const next =
-        action.tabIds[(current + action.direction + action.tabIds.length) % action.tabIds.length]
-      return {
-        ...state,
-        tab: next ?? state.tab,
-        mode: state.mode.kind === "browsing" ? { kind: "browsing", activeIndex: 0 } : state.mode,
-      }
-    }
-    case "CLEAR_ALL": {
-      return {
-        ...state,
-        mode: { kind: "browsing", activeIndex: -1 },
-        draft: "",
-      }
-    }
-    default: {
-      return state
-    }
+const searchBarTypes: {
+  context?: {
+    readonly draft: string
+    readonly tab: string | null
+    readonly activeIndex: number
+    readonly tokenIndex: number
   }
-}
+  events?: SearchBarEvent
+  tags?: "focused"
+} = {}
+
+const openForDraft = [
+  { guard: "isDraftEmpty", target: "browsing", actions: "resetBrowseIndex" },
+  { target: "suggesting", actions: "resetListIndex" },
+] as const
+
+const openForValue = [
+  {
+    guard: "isValueEmpty",
+    target: ".browsing",
+    actions: ["setDraftFromValue", "resetBrowseIndex"],
+  },
+  {
+    target: ".suggesting",
+    actions: ["setDraftFromValue", "resetListIndex"],
+  },
+] as const
+
+export const searchBarMachine = setup({
+  types: searchBarTypes,
+  guards: {
+    isDraftEmpty: ({ context }) => context.draft === "",
+    isValueEmpty: ({ event }) =>
+      (event.type === "CHANGE_DRAFT" || event.type === "EDIT_TEXT_TOKEN") && event.value === "",
+    hasTabs: ({ event }) => event.type === "MOVE_TAB" && event.tabIds.length > 0,
+  },
+  actions: {
+    resetBrowseIndex: assign({ activeIndex: -1 }),
+    resetListIndex: assign({ activeIndex: 0 }),
+    clearDraft: assign({ draft: "" }),
+    clearDraftOnBlur: assign({
+      draft: ({ context, event }) =>
+        event.type === "BLUR" && event.clearDraft === true ? "" : context.draft,
+    }),
+    setDraftFromValue: assign({
+      draft: ({ context, event }) =>
+        event.type === "CHANGE_DRAFT" || event.type === "EDIT_TEXT_TOKEN"
+          ? event.value
+          : context.draft,
+    }),
+    moveDown: assign({
+      activeIndex: ({ context, event }) =>
+        event.type === "ARROW_DOWN"
+          ? moveIndexDown(context.activeIndex, event.count)
+          : context.activeIndex,
+    }),
+    moveBrowseUp: assign({
+      activeIndex: ({ context, event }) =>
+        event.type === "ARROW_UP"
+          ? moveBrowseUp(context.activeIndex, event.count)
+          : context.activeIndex,
+    }),
+    moveListUp: assign({
+      activeIndex: ({ context, event }) =>
+        event.type === "ARROW_UP"
+          ? moveListUp(context.activeIndex, event.count)
+          : context.activeIndex,
+    }),
+    hoverItem: assign({
+      activeIndex: ({ context, event }) =>
+        event.type === "HOVER_ITEM" ? event.index : context.activeIndex,
+    }),
+    applyKeySuggestion: assign({
+      draft: ({ context, event }) =>
+        event.type === "APPLY_KEY_SUGGESTION"
+          ? `${context.draft.trim().startsWith("!") ? "!" : ""}${event.key}:`
+          : context.draft,
+      activeIndex: 0,
+    }),
+    pickPreviewToken: assign({
+      draft: ({ context, event }) =>
+        event.type === "PICK_PREVIEW_TOKEN"
+          ? `${event.negated ? "!" : ""}${event.key}:`
+          : context.draft,
+      activeIndex: 0,
+    }),
+    beginEditToken: assign({
+      tokenIndex: ({ context, event }) =>
+        event.type === "BEGIN_EDIT_TOKEN" ? event.index : context.tokenIndex,
+      draft: ({ context, event }) =>
+        event.type === "BEGIN_EDIT_TOKEN" ? event.value : context.draft,
+      activeIndex: 0,
+    }),
+    openOperator: assign({
+      tokenIndex: ({ context, event }) =>
+        event.type === "OPEN_OPERATOR" ? event.index : context.tokenIndex,
+    }),
+    selectTab: assign({
+      tab: ({ context, event }) => (event.type === "SELECT_TAB" ? event.tab : context.tab),
+    }),
+    moveTab: assign({
+      tab: ({ context, event }) => {
+        if (event.type !== "MOVE_TAB" || event.tabIds.length === 0) return context.tab
+        const current = event.tabIds.indexOf(event.activeTab)
+        const next =
+          event.tabIds[(current + event.direction + event.tabIds.length) % event.tabIds.length]
+        return next ?? context.tab
+      },
+    }),
+  },
+}).createMachine({
+  id: "searchBar",
+  initial: "idle",
+  context: {
+    draft: "",
+    tab: null,
+    activeIndex: -1,
+    tokenIndex: 0,
+  },
+  on: {
+    CHANGE_DRAFT: openForValue,
+    APPLY_KEY_SUGGESTION: { target: ".suggesting", actions: "applyKeySuggestion" },
+    PICK_PREVIEW_TOKEN: { target: ".suggesting", actions: "pickPreviewToken" },
+    FINISH_DRAFT: { target: ".browsing", actions: ["clearDraft", "resetBrowseIndex"] },
+    BEGIN_EDIT_TOKEN: { target: ".editingToken", actions: "beginEditToken" },
+    EDIT_TEXT_TOKEN: openForValue,
+    FINISH_EDIT_TOKEN: { target: ".idle", actions: "clearDraft" },
+    OPEN_OPERATOR: { target: ".operator", actions: "openOperator" },
+    SELECT_TAB: { actions: "selectTab" },
+    MOVE_TAB: { guard: "hasTabs", actions: "moveTab" },
+    CLEAR_ALL: { target: ".browsing", actions: ["clearDraft", "resetBrowseIndex"] },
+  },
+  states: {
+    idle: {
+      on: {
+        FOCUS_INPUT: openForDraft,
+        CLICK_INPUT: openForDraft,
+      },
+    },
+    browsing: {
+      tags: ["focused"],
+      on: {
+        BLUR: { target: "idle", actions: "clearDraftOnBlur" },
+        ARROW_DOWN: { actions: "moveDown" },
+        ARROW_UP: { actions: "moveBrowseUp" },
+        HOVER_ITEM: { actions: "hoverItem" },
+        LEAVE_LIST: { actions: "resetBrowseIndex" },
+        ESCAPE: { target: "dismissed" },
+        SELECT_TAB: { actions: ["selectTab", "resetBrowseIndex"] },
+        MOVE_TAB: { guard: "hasTabs", actions: ["moveTab", "resetListIndex"] },
+      },
+    },
+    suggesting: {
+      tags: ["focused"],
+      on: {
+        BLUR: { target: "idle", actions: "clearDraftOnBlur" },
+        ARROW_DOWN: { actions: "moveDown" },
+        ARROW_UP: { actions: "moveListUp" },
+        HOVER_ITEM: { actions: "hoverItem" },
+        ESCAPE: { target: "dismissed" },
+      },
+    },
+    editingToken: {
+      tags: ["focused"],
+      on: {
+        FOCUS_INPUT: { target: "browsing", actions: ["clearDraft", "resetBrowseIndex"] },
+        BLUR: { target: "idle", actions: "clearDraft" },
+        CHANGE_DRAFT: { actions: ["setDraftFromValue", "resetListIndex"] },
+        ARROW_DOWN: { actions: "moveDown" },
+        ARROW_UP: { actions: "moveListUp" },
+        HOVER_ITEM: { actions: "hoverItem" },
+        ESCAPE: { target: "idle", actions: "clearDraft" },
+      },
+    },
+    operator: {
+      on: {
+        FOCUS_INPUT: openForDraft,
+        ESCAPE: { target: "idle" },
+        CLOSE_OPERATOR: { target: "idle" },
+      },
+    },
+    dismissed: {
+      tags: ["focused"],
+      on: {
+        FOCUS_INPUT: openForDraft,
+        CLICK_INPUT: openForDraft,
+        BLUR: { target: "idle", actions: "clearDraftOnBlur" },
+        FINISH_DRAFT: { actions: "clearDraft" },
+      },
+    },
+  },
+})
+
+export type SearchBarSnapshot = ReturnType<typeof initialTransition<typeof searchBarMachine>>[0]
+
+export const initialSearchBarSnapshot = (): SearchBarSnapshot =>
+  initialTransition(searchBarMachine)[0]
+
+export const transitionSearchBar = (
+  snapshot: SearchBarSnapshot,
+  event: SearchBarEvent,
+): SearchBarSnapshot => transition(searchBarMachine, snapshot, event)[0]

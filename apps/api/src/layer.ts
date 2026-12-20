@@ -20,10 +20,11 @@ import { live as postgres } from "@watchpost/postgres"
 import { projectKeyStoreLayer, projectStoreLayer } from "@watchpost/projects/db"
 import { releaseStoreLayer } from "@watchpost/releases/db"
 import { problemErrorReporter as reporting } from "@watchpost/runtime/reporting"
+import { httpServeOptions, webCryptoLayer } from "@watchpost/runtime/runtime"
 import { traceStoreLayer } from "@watchpost/traces/db"
 import { Effect, Layer, Option, type Redacted } from "effect"
-import { Digest, SecureRandom } from "effect/crypto"
 import { FetchHttpClient, HttpMiddleware, HttpRouter } from "effect/http"
+import { NetAddress } from "effect/net"
 import { OtlpSerialization, OtlpTracer } from "effect/observability"
 
 import { apiRoutes } from "./api.ts"
@@ -54,6 +55,12 @@ export interface ApiServerOptions {
   readonly disableLogger?: boolean
 }
 
+const isTrustedProxy = (address: NetAddress.IpAddress) =>
+  NetAddress.isLoopback(address) ||
+  (NetAddress.isIpv4Address(address)
+    ? NetAddress.isPrivate(address)
+    : NetAddress.isUniqueLocal(address))
+
 const tracing = OtlpTracer.layerFromConfig({ resource: { serviceName: "watchpost-api" } }).pipe(
   Layer.provide(OtlpSerialization.layerJson),
   Layer.provide(FetchHttpClient.layer),
@@ -78,23 +85,24 @@ export const apiStoresLayer = (options: ApiStoresOptions) =>
       actionLogLayer,
       issueStoreLayer(events),
     ),
-    Layer.mergeAll(Digest.layerWebCrypto, SecureRandom.layerWebCrypto),
+    webCryptoLayer,
   )
 
 export const apiServerLayer = (options: ApiServerOptions) =>
-  HttpRouter.serve(Layer.mergeAll(apiRoutes, authRoutes, artifactRoutes, releaseCliRoutes), {
-    middleware: (app) =>
-      app.pipe(
-        HttpMiddleware.cors({
-          allowedOrigins: [...options.authTrustedOrigins],
-          credentials: true,
-        }),
-      ),
-    ...(options.disableListenLog !== undefined
-      ? { disableListenLog: options.disableListenLog }
-      : {}),
-    ...(options.disableLogger !== undefined ? { disableLogger: options.disableLogger } : {}),
-  }).pipe(
+  HttpRouter.serve(
+    Layer.mergeAll(apiRoutes, authRoutes, artifactRoutes, releaseCliRoutes),
+    httpServeOptions({
+      ...options,
+      middleware: (app) =>
+        app.pipe(
+          HttpMiddleware.xForwardedHeaders({ trustedProxies: isTrustedProxy }),
+          HttpMiddleware.cors({
+            allowedOrigins: [...options.authTrustedOrigins],
+            credentials: true,
+          }),
+        ),
+    }),
+  ).pipe(
     Layer.provide([
       reporting,
       pageSize(options.pageSize),

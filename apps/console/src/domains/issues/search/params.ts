@@ -68,19 +68,22 @@ export type IssueDetailSearchPatch = SearchPatch<IssueDetailSearch>
 const decodeIssuesSearch = createSearchParser(IssuesSearchSchema)
 const decodeIssueDetailSearch = createSearchParser(IssueDetailSearchSchema)
 
-export const parseIssuesSearch = (search: Record<string, unknown>): IssuesSearch => {
-  const { start, end, ...rest } = decodeIssuesSearch(search)
+const withValidCustomRange = <
+  T extends { readonly range?: string; readonly start?: number; readonly end?: number },
+>(
+  parsed: T,
+): Omit<T, "start" | "end"> & { readonly start?: number; readonly end?: number } => {
+  const { start, end, ...rest } = parsed
   return rest.range === "custom" && start !== undefined && end !== undefined && start < end
     ? { ...rest, start, end }
     : rest
 }
 
-export const parseIssueDetailSearch = (search: Record<string, unknown>): IssueDetailSearch => {
-  const { start, end, ...rest } = decodeIssueDetailSearch(search)
-  return rest.range === "custom" && start !== undefined && end !== undefined && start < end
-    ? { ...rest, start, end }
-    : rest
-}
+export const parseIssuesSearch = (search: Record<string, unknown>): IssuesSearch =>
+  withValidCustomRange(decodeIssuesSearch(search))
+
+export const parseIssueDetailSearch = (search: Record<string, unknown>): IssueDetailSearch =>
+  withValidCustomRange(decodeIssueDetailSearch(search))
 
 export const savedViewSearch = (view: SavedIssueView): IssuesSearch =>
   parseIssuesSearch({
