@@ -63,6 +63,8 @@ export const buildConsoleDist = async (): Promise<void> => {
     build: {
       outDir: E2E_CONSOLE_DIST,
       emptyOutDir: true,
+      minify: false,
+      reportCompressedSize: false,
     },
   })
 }
