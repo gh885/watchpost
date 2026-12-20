@@ -204,70 +204,79 @@ function IssuesRoute() {
               <IssuesTable
                 issues={issues}
                 resetKey={key}
-                hasNextPage={query.hasNextPage}
-                isFetchingNextPage={query.isFetchingNextPage}
-                onFetchNextPage={async () => (await query.fetchNextPage()).data?.length ?? 0}
                 onReset={() => void navigate({ search: { projectId: project.projectId } })}
                 selected={selected}
                 onSelectedChange={(ids) => {
                   setSelection({ key, ids })
                 }}
                 userId={userId}
-                period={period}
-                periodLabel={
-                  search.range === "custom"
-                    ? t("feed.selectedPeriod")
-                    : t("feed.lastPeriod", { period })
-                }
-                periodStart={windowStart}
                 trendRange={search.trend ?? "auto"}
                 onTrendRangeChange={(trend) => {
                   patchSearch({ trend })
                 }}
-                batchBusy={batch.isPending || merge.isPending}
-                onBatchMerge={() => {
-                  merge.mutate(
-                    selected,
-                    mutationToast({
-                      success: (result) => t("feed.merged", { count: result.children.length }),
-                      error: t("feed.mergeError"),
-                      onSuccess: clearSelection,
-                    }),
-                  )
+                project={{
+                  id: projects.project.projectId,
+                  slug: projects.project.slug,
+                  platform: Option.getOrUndefined(projects.project.platform),
                 }}
-                onBatchPriority={(priority) => {
-                  priorityMutation.mutate(
-                    { issueIds: selected, priority },
-                    { onSuccess: clearSelection },
-                  )
+                period={{
+                  short: period,
+                  start: windowStart,
+                  label:
+                    search.range === "custom"
+                      ? t("feed.selectedPeriod")
+                      : t("feed.lastPeriod", { period }),
                 }}
-                onBatchStatus={(nextStatus) => {
-                  batch.mutate(
-                    { ids: selected, status: nextStatus },
-                    mutationToast({
-                      error: t("detail.updateError"),
-                      onSuccess: clearSelection,
-                    }),
-                  )
+                paging={{
+                  hasNextPage: query.hasNextPage,
+                  isFetchingNextPage: query.isFetchingNextPage,
+                  onFetchNextPage: async () => (await query.fetchNextPage()).data?.length ?? 0,
                 }}
-                members={members.data ?? []}
-                currentUserId={userId}
-                fieldsBusy={priorityMutation.isPending || assigneeMutation.isPending}
-                onPriorityChange={(issueId, priority) => {
-                  priorityMutation.mutate(
-                    { issueIds: [issueId], priority },
-                    mutationToast({ error: t("feed.priorityError") }),
-                  )
+                batch={{
+                  busy: batch.isPending || merge.isPending,
+                  onMerge: () => {
+                    merge.mutate(
+                      selected,
+                      mutationToast({
+                        success: (result) => t("feed.merged", { count: result.children.length }),
+                        error: t("feed.mergeError"),
+                        onSuccess: clearSelection,
+                      }),
+                    )
+                  },
+                  onPriority: (priority) => {
+                    priorityMutation.mutate(
+                      { issueIds: selected, priority },
+                      { onSuccess: clearSelection },
+                    )
+                  },
+                  onStatus: (nextStatus) => {
+                    batch.mutate(
+                      { ids: selected, status: nextStatus },
+                      mutationToast({
+                        error: t("detail.updateError"),
+                        onSuccess: clearSelection,
+                      }),
+                    )
+                  },
                 }}
-                onAssigneeChange={(issueId, assigneeId) => {
-                  assigneeMutation.mutate(
-                    { issueId, assigneeId },
-                    mutationToast({ error: t("feed.assigneeError") }),
-                  )
+                fields={{
+                  members: members.data ?? [],
+                  currentUserId: userId,
+                  busy: priorityMutation.isPending || assigneeMutation.isPending,
+                  onPriorityChange: (issueId, priority) => {
+                    priorityMutation.mutate(
+                      { issueIds: [issueId], priority },
+                      mutationToast({ error: t("feed.priorityError") }),
+                    )
+                  },
+                  onAssigneeChange: (issueId, assigneeId) => {
+                    assigneeMutation.mutate(
+                      { issueId, assigneeId },
+                      mutationToast({ error: t("feed.assigneeError") }),
+                    )
+                  },
                 }}
-                platform={Option.getOrUndefined(projects.project.platform)}
-                projectId={projects.project.projectId}
-                projectSlug={projects.project.slug}
               />
             </>
           )}

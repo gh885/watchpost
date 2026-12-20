@@ -25,7 +25,12 @@ import {
   type SearchSuggestion,
   type SearchToken,
 } from "./query.ts"
-import { initialSearchBarSnapshot, transitionSearchBar, type SearchBarEvent } from "./state.ts"
+import {
+  initialSearchBarSnapshot,
+  transitionSearchBar,
+  type SearchBarEvent,
+  type SearchBarSnapshot,
+} from "./state.ts"
 import { SearchSuggestPanel } from "./suggest-panel.tsx"
 import { firstTokenErrorMessage, SearchTokenEditor, type SearchBarLabels } from "./token-chip.tsx"
 
@@ -111,6 +116,139 @@ function handleBrowsingKeyDown(
   return false
 }
 
+function activeIndexOf(snapshot: SearchBarSnapshot): number {
+  if (
+    snapshot.matches("browsing") ||
+    snapshot.matches("suggesting") ||
+    snapshot.matches("editingToken")
+  ) {
+    return snapshot.context.activeIndex
+  }
+  return 0
+}
+
+function useAsyncSearchValues(
+  draftContext: ReturnType<typeof getDraftContext>,
+  focused: boolean,
+  scope: string,
+) {
+  const asyncGetter = draftContext.kind === "values" ? draftContext.filterKey.getValues : undefined
+  const asyncKey =
+    draftContext.kind === "values" && asyncGetter !== undefined
+      ? draftContext.filterKey.key
+      : undefined
+  const asyncValuePart = draftContext.kind === "values" ? draftContext.valuePart : ""
+  const debouncedAsync = useDebouncedAsyncQuery(asyncKey, asyncValuePart)
+
+  const asyncQuery = useQuery({
+    queryKey: ["search-bar-values", scope, asyncKey ?? "", debouncedAsync.value] as const,
+    queryFn:
+      asyncGetter !== undefined
+        ? ({ signal }) => asyncGetter(debouncedAsync.value, signal)
+        : skipToken,
+    enabled: focused && asyncGetter !== undefined && debouncedAsync.key === asyncKey,
+    staleTime: ASYNC_STALE_TIME_MS,
+    placeholderData: (previousData, previousQuery) =>
+      previousQuery?.queryKey[1] === scope && previousQuery.queryKey[2] === (asyncKey ?? "")
+        ? previousData
+        : undefined,
+  })
+
+  const asyncValues = asyncKey === undefined ? undefined : asyncQuery.data
+  const asyncPending =
+    focused &&
+    asyncKey !== undefined &&
+    (debouncedAsync.value !== asyncValuePart || asyncQuery.isFetching || asyncQuery.isPending)
+  const asyncLoading = asyncPending && (asyncValues === undefined || asyncValues.length === 0)
+  return { asyncValues, asyncLoading }
+}
+
+function resolveBrowseItems(
+  activeTab: string,
+  filterKeySections: readonly SearchFilterKeySection[],
+  usableRecents: readonly string[],
+): readonly SearchSuggestion[] {
+  if (activeTab === "recent") {
+    return usableRecents.map((query) => ({ kind: "recent", query }))
+  }
+  const keys =
+    activeTab === "all"
+      ? dedupeFilterKeys(filterKeySections)
+      : (filterKeySections[Number(activeTab.split("-")[1])]?.keys ?? [])
+  return keys.map((filterKey) => ({ kind: "key", filterKey }))
+}
+
+function resolveActiveDescendantId(options: {
+  readonly panelId: string
+  readonly browsing: boolean
+  readonly open: boolean
+  readonly browseIndex: number
+  readonly browseActive: SearchSuggestion | undefined
+  readonly clampedIndex: number
+  readonly active: SearchSuggestion | undefined
+}): string | undefined {
+  if (options.browsing) {
+    return options.browseActive === undefined
+      ? undefined
+      : `${options.panelId}-option-browse-${options.browseIndex}`
+  }
+  if (!options.open || options.active === undefined) return undefined
+  return `${options.panelId}-option-${options.clampedIndex}`
+}
+
+function handleSuggestKeyDown(
+  event: React.KeyboardEvent<HTMLInputElement>,
+  context: {
+    readonly open: boolean
+    readonly flatLength: number
+    readonly active: SearchSuggestion | undefined
+    readonly editingIndex: number | null
+    readonly draft: string
+    readonly tokens: readonly SearchToken[]
+    readonly dispatch: React.Dispatch<SearchBarEvent>
+    readonly onSelectSuggestion: (suggestion: SearchSuggestion) => void
+    readonly onCommitEditingToken: () => void
+    readonly onCommitCurrentDraft: () => boolean
+    readonly onRemoveLastToken: () => void
+  },
+) {
+  if (event.key === "ArrowDown" && context.open && context.flatLength > 0) {
+    event.preventDefault()
+    context.dispatch({ type: "ARROW_DOWN", count: context.flatLength })
+    return
+  }
+  if (event.key === "ArrowUp" && context.open && context.flatLength > 0) {
+    event.preventDefault()
+    context.dispatch({ type: "ARROW_UP", count: context.flatLength })
+    return
+  }
+  if (event.key === "Escape" && (context.open || context.editingIndex !== null)) {
+    event.preventDefault()
+    context.dispatch({ type: "ESCAPE" })
+    return
+  }
+  if (event.key === "Enter") {
+    event.preventDefault()
+    if (context.open && context.active !== undefined) {
+      context.onSelectSuggestion(context.active)
+    } else if (context.editingIndex !== null) {
+      context.onCommitEditingToken()
+    } else if (context.onCommitCurrentDraft()) {
+      context.dispatch({ type: "FINISH_DRAFT" })
+    }
+    return
+  }
+  if (
+    event.key === "Backspace" &&
+    context.draft === "" &&
+    context.tokens.length > 0 &&
+    context.editingIndex === null
+  ) {
+    event.preventDefault()
+    context.onRemoveLastToken()
+  }
+}
+
 export function SearchBar({
   value,
   onChange,
@@ -167,10 +305,7 @@ export function SearchBar({
   const dismissed = snapshot.matches("dismissed")
   const editingIndex = snapshot.matches("editingToken") ? snapshot.context.tokenIndex : null
   const operatorIndex = snapshot.matches("operator") ? snapshot.context.tokenIndex : null
-  const activeIndex =
-    browsing || snapshot.matches("suggesting") || editingIndex !== null
-      ? snapshot.context.activeIndex
-      : 0
+  const activeIndex = activeIndexOf(snapshot)
 
   const editingToken = editingIndex === null ? undefined : tokens[editingIndex]
   const suggestionDraft =
@@ -181,36 +316,7 @@ export function SearchBar({
     () => getDraftContext(suggestionDraft, filterKeySections),
     [suggestionDraft, filterKeySections],
   )
-
-  const asyncGetter = draftContext.kind === "values" ? draftContext.filterKey.getValues : undefined
-  const asyncKey =
-    draftContext.kind === "values" && asyncGetter !== undefined
-      ? draftContext.filterKey.key
-      : undefined
-  const asyncValuePart = draftContext.kind === "values" ? draftContext.valuePart : ""
-  const debouncedAsync = useDebouncedAsyncQuery(asyncKey, asyncValuePart)
-  const scope = scopeKey ?? ""
-
-  const asyncQuery = useQuery({
-    queryKey: ["search-bar-values", scope, asyncKey ?? "", debouncedAsync.value] as const,
-    queryFn:
-      asyncGetter !== undefined
-        ? ({ signal }) => asyncGetter(debouncedAsync.value, signal)
-        : skipToken,
-    enabled: focused && asyncGetter !== undefined && debouncedAsync.key === asyncKey,
-    staleTime: ASYNC_STALE_TIME_MS,
-    placeholderData: (previousData, previousQuery) =>
-      previousQuery?.queryKey[1] === scope && previousQuery.queryKey[2] === (asyncKey ?? "")
-        ? previousData
-        : undefined,
-  })
-
-  const asyncValues = asyncKey === undefined ? undefined : asyncQuery.data
-  const asyncPending =
-    focused &&
-    asyncKey !== undefined &&
-    (debouncedAsync.value !== asyncValuePart || asyncQuery.isFetching || asyncQuery.isPending)
-  const asyncLoading = asyncPending && (asyncValues === undefined || asyncValues.length === 0)
+  const { asyncValues, asyncLoading } = useAsyncSearchValues(draftContext, focused, scopeKey ?? "")
 
   const groups = React.useMemo(
     () =>
@@ -252,16 +358,10 @@ export function SearchBar({
     [filterKeySections, hasRecents, labels.allTab, labels.recentTab, recentLabel, tab],
   )
 
-  const browseItems = React.useMemo<readonly SearchSuggestion[]>(() => {
-    if (activeTab === "recent") {
-      return usableRecents.map((query) => ({ kind: "recent", query }))
-    }
-    const keys =
-      activeTab === "all"
-        ? dedupeFilterKeys(filterKeySections)
-        : (filterKeySections[Number(activeTab.split("-")[1])]?.keys ?? [])
-    return keys.map((filterKey) => ({ kind: "key", filterKey }))
-  }, [activeTab, filterKeySections, usableRecents])
+  const browseItems = React.useMemo(
+    () => resolveBrowseItems(activeTab, filterKeySections, usableRecents),
+    [activeTab, filterKeySections, usableRecents],
+  )
 
   const browseIndex =
     activeIndex < 0 ? -1 : Math.min(activeIndex, Math.max(browseItems.length - 1, 0))
@@ -374,43 +474,33 @@ export function SearchBar({
     ) {
       return
     }
-    if (event.key === "ArrowDown" && open && flat.length > 0) {
-      event.preventDefault()
-      dispatch({ type: "ARROW_DOWN", count: flat.length })
-    } else if (event.key === "ArrowUp" && open && flat.length > 0) {
-      event.preventDefault()
-      dispatch({ type: "ARROW_UP", count: flat.length })
-    } else if (event.key === "Escape" && (open || editingIndex !== null)) {
-      event.preventDefault()
-      dispatch({ type: "ESCAPE" })
-    } else if (event.key === "Enter") {
-      event.preventDefault()
-      if (open && active !== undefined) {
-        handleSelectSuggestion(active)
-      } else if (editingIndex !== null) {
-        commitEditingToken()
-      } else if (commitCurrentDraft()) {
-        dispatch({ type: "FINISH_DRAFT" })
-      }
-    } else if (
-      event.key === "Backspace" &&
-      draft === "" &&
-      tokens.length > 0 &&
-      editingIndex === null
-    ) {
-      event.preventDefault()
-      commitTokens(tokens.slice(0, -1))
-    }
+    handleSuggestKeyDown(event, {
+      open,
+      flatLength: flat.length,
+      active,
+      editingIndex,
+      draft,
+      tokens,
+      dispatch,
+      onSelectSuggestion: handleSelectSuggestion,
+      onCommitEditingToken: commitEditingToken,
+      onCommitCurrentDraft: commitCurrentDraft,
+      onRemoveLastToken: () => {
+        commitTokens(tokens.slice(0, -1))
+      },
+    })
   }
 
   const panelOpen = browsing || open
-  const activeDescendantId = browsing
-    ? browseActive !== undefined
-      ? `${panelId}-option-browse-${browseIndex}`
-      : undefined
-    : open && active !== undefined
-      ? `${panelId}-option-${clampedIndex}`
-      : undefined
+  const activeDescendantId = resolveActiveDescendantId({
+    panelId,
+    browsing,
+    open,
+    browseIndex,
+    browseActive,
+    clampedIndex,
+    active,
+  })
   const firstInvalid = firstTokenErrorMessage(tokens, labels)
 
   return (
