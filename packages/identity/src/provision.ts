@@ -13,8 +13,8 @@ import { Effect, Option, type Redacted } from "effect"
 import { type Digest, SecureRandom } from "effect/crypto"
 import type { SqlClient } from "effect/sql"
 
-import { READ_SCOPE_VALUES, type AuthScope } from "./index.ts"
 import { organizations } from "./organization/tables.ts"
+import { isReadScope, type AuthScope } from "./permissions.ts"
 import type { IdentityError } from "./service.ts"
 import { authOptions } from "./session/auth.ts"
 import { users } from "./session/tables.ts"
@@ -138,9 +138,7 @@ const resolveSubject = Effect.fn("identity.resolveTokenSubject")(function* (
       .limit(1)
       .pipe(atDatabase)
     if (row === undefined) return yield* invalid(`组织不存在: ${slug}`)
-    const denied = input.scopes.filter(
-      (scope) => !(READ_SCOPE_VALUES as readonly AuthScope[]).includes(scope),
-    )
+    const denied = input.scopes.filter((scope) => !isReadScope(scope))
     if (denied.length > 0) {
       return yield* invalid(`组织 token 仅支持只读 scope: ${denied.join(", ")}`)
     }

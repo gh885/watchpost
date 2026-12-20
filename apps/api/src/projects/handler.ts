@@ -1,16 +1,13 @@
 import { CurrentScopes, api } from "@watchpost/contract"
 import { DeniedError, InvalidError } from "@watchpost/failure"
+import { roleHasScope } from "@watchpost/identity"
 import { requireOrganizationTeams } from "@watchpost/identity/service"
 import type { ProjectSummary } from "@watchpost/projects"
 import { ProjectKeyStore, ProjectStore } from "@watchpost/projects/service"
 import { Effect, Option } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 
-import {
-  issuePermissions,
-  projectPermissions,
-  readableOrganizationProjects,
-} from "../auth/access.ts"
+import { readableOrganizationProjects } from "../auth/access.ts"
 import { requireFound, requireProject } from "../auth/scopes.ts"
 import { requireRole, sessionOf } from "../auth/session.ts"
 
@@ -39,14 +36,14 @@ export const projectsHandlers = HttpApiBuilder.group(api, "projects", (handlers)
           session.userId,
         )
         const perms = {
-          canWrite: issuePermissions(role).write,
-          canAdmin: projectPermissions(role).update,
+          canWrite: roleHasScope(role, "event:write"),
+          canAdmin: roleHasScope(role, "project:write"),
         }
         return { projects: projects.map((project) => projectView(project, perms)) }
       }),
       createProject: Effect.fn("projects.create")(function* ({ payload }) {
         const { role } = yield* requireRole(payload.organizationId)
-        if (!projectPermissions(role).create) return yield* new DeniedError()
+        if (!roleHasScope(role, "project:write")) return yield* new DeniedError()
         yield* requireOrganizationTeams(payload.organizationId, payload.teamIds)
         const project = yield* store.create({
           organizationId: payload.organizationId,

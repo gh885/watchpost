@@ -1453,18 +1453,12 @@ sources:
     en-US: b699b048796c2
   settings:tokens.permissions.label:
     en-US: 99eb084a7c66e
-  settings:tokens.permissions.member:
-    en-US: 6f6e8907d30a5
   settings:tokens.permissions.none:
     en-US: f5836d7a539ba
-  settings:tokens.permissions.organization:
-    en-US: 13ecb6b9a5dce3
   settings:tokens.permissions.project:
     en-US: dae57a5308a20
   settings:tokens.permissions.read:
     en-US: ed08d57709016
-  settings:tokens.permissions.team:
-    en-US: 11967a5db0f5e
   settings:tokens.permissions.write:
     en-US: 5379b10f20979
   settings:tokens.previewEmpty:

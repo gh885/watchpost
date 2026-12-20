@@ -1,4 +1,9 @@
-import { AuthScopeSchema, IssuedUserTokenSchema, UserTokenSchema } from "@watchpost/identity"
+import {
+  AUTH_SCOPE_VALUES,
+  AuthScopeSchema,
+  IssuedUserTokenSchema,
+  UserTokenSchema,
+} from "@watchpost/identity"
 import { ProjectIdSchema } from "@watchpost/projects"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
@@ -16,7 +21,9 @@ export const tokensGroup = HttpApiGroup.make("tokens")
     HttpApiEndpoint.post("createToken", "/", {
       payload: Schema.Struct({
         name: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(100))),
-        scopes: Schema.Array(AuthScopeSchema).check(Schema.isBetweenLength(1, 8)),
+        scopes: Schema.Array(AuthScopeSchema).check(
+          Schema.isBetweenLength(1, AUTH_SCOPE_VALUES.length),
+        ),
         projectIds: Schema.optionalKey(
           Schema.Array(ProjectIdSchema).check(Schema.isBetweenLength(1, 50)),
         ),

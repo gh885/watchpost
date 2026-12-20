@@ -6,16 +6,12 @@ import {
   ownerAc,
 } from "better-auth/plugins/organization/access"
 
-const FULL_ACCESS = {
-  project: ["create", "read", "update", "delete"],
-  issue: ["read", "write"],
-  alert: ["read", "write"],
-} as const
+import { RESOURCE_STATEMENTS, roleResourceStatements } from "../permissions.ts"
 
 export const orgAccess = createAccessControl({
   ...defaultStatements,
   member: [...defaultStatements.member, "read"],
-  ...FULL_ACCESS,
+  ...RESOURCE_STATEMENTS,
 } as const)
 
 const FULL_MEMBERS = ["create", "read", "update", "delete"] as const
@@ -24,25 +20,23 @@ export const orgRoles = {
   owner: orgAccess.newRole({
     ...ownerAc.statements,
     member: [...FULL_MEMBERS],
-    ...FULL_ACCESS,
+    ...roleResourceStatements("owner"),
   }),
   manager: orgAccess.newRole({
     ...ownerAc.statements,
     member: [...FULL_MEMBERS],
     organization: ["update"],
-    ...FULL_ACCESS,
+    ...roleResourceStatements("manager"),
   }),
   admin: orgAccess.newRole({
     ...adminAc.statements,
     invitation: ["cancel"],
     member: ["read", "delete"],
-    ...FULL_ACCESS,
+    ...roleResourceStatements("admin"),
   }),
   member: orgAccess.newRole({
     ...memberAc.statements,
-    project: ["read"],
-    issue: ["read", "write"],
-    alert: ["read"],
+    ...roleResourceStatements("member"),
   }),
   billing: orgAccess.newRole({}),
 }
