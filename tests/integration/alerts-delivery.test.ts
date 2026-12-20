@@ -4,6 +4,7 @@ import { decodeJson, listSchema, nowSeconds, waitUntil } from "@watchpost/testin
 import { Effect, Option, Schema } from "effect"
 
 import { buildEventEnvelope } from "../shared/envelope.ts"
+import { flushActionLogCommitWindow } from "../shared/stack.ts"
 import { EndToEndEnv, type TenantClient, withEndToEnd } from "./harness.ts"
 
 const RuleViewSchema = Schema.Struct({
@@ -83,6 +84,8 @@ withEndToEnd("跨应用闭环：告警规则、事实流求值、Webhook 投递�
         const eventId = "40000000000040008000000000000001"
         const relay = yield* sendEvent(client, eventId, "payment gateway unreachable")
         assert.strictEqual(relay.status, 200, relay.text)
+        yield* client.waitForEvent(eventId)
+        yield* flushActionLogCommitWindow
 
         const delivered = yield* waitDelivery(
           client,
@@ -123,12 +126,11 @@ withEndToEnd("跨应用闭环：告警规则、事实流求值、Webhook 投递�
       env.webhook.enqueueStatuses([400, 200])
       yield* createRule(client, "终态与手动重试验证", env.webhook.url)
 
-      const relay = yield* sendEvent(
-        client,
-        "40000000000040008000000000000002",
-        "webhook terminal 400 check",
-      )
+      const eventId = "40000000000040008000000000000002"
+      const relay = yield* sendEvent(client, eventId, "webhook terminal 400 check")
       assert.strictEqual(relay.status, 200, relay.text)
+      yield* client.waitForEvent(eventId)
+      yield* flushActionLogCommitWindow
 
       const failed = yield* waitDelivery(client, "failed", "400 响应使投递直接进入终态 failed")
       assert.strictEqual(failed.attempts, 1, "非 429 的 4xx 为终态，不应触发退避重试")

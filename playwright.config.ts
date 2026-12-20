@@ -3,8 +3,9 @@ import { defineConfig } from "@playwright/test"
 export default defineConfig({
   testDir: "./tests/e2e",
   testMatch: "**/*.spec.ts",
-  fullyParallel: false,
-  workers: 1,
+  globalSetup: "./tests/e2e/global-setup.ts",
+  fullyParallel: true,
+  workers: 4,
   retries: 0,
   timeout: 60_000,
   expect: {

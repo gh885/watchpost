@@ -5,6 +5,7 @@ import { AUTH_SCOPE_VALUES } from "@watchpost/identity"
 import { provisionIdentity, provisionToken } from "@watchpost/identity/db"
 import { passwordResetNotifier } from "@watchpost/identity/service"
 import { ingestQueueLayer } from "@watchpost/inbox/db"
+import { COMMIT_WINDOW_SECONDS } from "@watchpost/issues"
 import { actionLogLayer } from "@watchpost/issues/db"
 import {
   dsnOf,
@@ -20,6 +21,7 @@ import type { TestPostgresServices } from "@watchpost/testing/postgres"
 import { apiServerLayer, apiStoresLayer } from "api/layer"
 import { type Context, Effect, Layer, Option, Redacted, type Scope } from "effect"
 import { HttpServer } from "effect/http"
+import { SqlClient } from "effect/sql"
 import { relayServerLayer } from "relay/layer"
 import { workerConsumersLayer } from "worker/layer"
 
@@ -233,3 +235,14 @@ export const provisionBaseTenant = (
   }).pipe(Effect.provideContext(stack.context), Effect.orDie)
 
 export type BaseTenant = Effect.Success<ReturnType<typeof provisionBaseTenant>>
+
+export const flushActionLogCommitWindow = Effect.gen(function* () {
+  const sql = yield* SqlClient.SqlClient
+  const shift = COMMIT_WINDOW_SECONDS + 1
+  yield* sql`UPDATE alert_rules SET created_at = created_at - make_interval(secs => ${shift})`.pipe(
+    Effect.orDie,
+  )
+  yield* sql`UPDATE issue_action_log SET occurred_at = occurred_at - make_interval(secs => ${shift})`.pipe(
+    Effect.orDie,
+  )
+})

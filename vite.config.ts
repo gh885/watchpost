@@ -327,6 +327,7 @@ export default defineConfig({
         test: {
           name: "unit",
           environment: "node",
+          isolate: false,
           include: ["packages/*/test/**/*.test.ts", "apps/*/test/**/*.test.ts"],
           exclude: ["**/*.integration.test.ts"],
         },
@@ -335,6 +336,7 @@ export default defineConfig({
         test: {
           name: "integration",
           environment: "node",
+          isolate: false,
           include: [
             "packages/*/test/**/*.integration.test.ts",
             "apps/*/test/**/*.integration.test.ts",
