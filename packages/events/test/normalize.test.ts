@@ -1,15 +1,17 @@
 import { assert, describe, it } from "@effect/vitest"
 import {
+  EVENT_TYPE_VALUES,
   EventIdSchema,
   RAW_EVENT_VERSION,
   type Event,
   type Frame,
   type ProjectEvent,
+  type RawEvent,
 } from "@watchpost/events/interfaces"
 import { ProjectIdSchema } from "@watchpost/projects"
 import { Option, Schema } from "effect"
 
-import { describe as describeEvent, eventColumns, normalize } from "../src/index.ts"
+import { VENDOR_MARKERS, describe as describeEvent, eventColumns, normalize } from "../src/index.ts"
 import { REDACTED_TEXT } from "../src/ingest/scrub/regexes.ts"
 
 const PROJECT_ID = Option.getOrThrow(
@@ -37,22 +39,135 @@ const makeProjectEvent = (
   }
 }
 
+const BaseNowSchema = Schema.Int.check(
+  Schema.isBetween({ minimum: 1_600_000_000, maximum: 1_900_000_000 }),
+)
+
+const TimestampDeltaSchema = Schema.Union([
+  Schema.Literals([-1, 0, 59, 60, 61]),
+  Schema.Int.check(Schema.isBetween({ minimum: -86_400, maximum: 86_400 })),
+])
+
+const RawFramePathSchema = Schema.Union([
+  Schema.Literals([
+    "",
+    "src/app.ts",
+    "file://C:\\repo\\app\\src\\checkout.ts",
+    "/srv/app/node_modules/pkg/index.js",
+    "node:internal/process",
+    "webpack/bootstrap/runtime.js",
+    "<anonymous>",
+  ]),
+  Schema.String.check(Schema.isMaxLength(40)),
+])
+
+const RawFrameInputSchema = Schema.Struct({
+  filename: Schema.optionalKey(RawFramePathSchema),
+  abs_path: Schema.optionalKey(RawFramePathSchema),
+  function: Schema.optionalKey(
+    Schema.Union([
+      Schema.Literals(["", "?", "   ", "submit"]),
+      Schema.String.check(Schema.isMaxLength(20)),
+    ]),
+  ),
+  lineno: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: -5, maximum: 500 }))),
+  colno: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: -5, maximum: 500 }))),
+  in_app: Schema.optionalKey(Schema.Boolean),
+  context_line: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(320))),
+  pre_context: Schema.optionalKey(
+    Schema.Array(Schema.String.check(Schema.isMaxLength(300))).check(Schema.isMaxLength(8)),
+  ),
+  post_context: Schema.optionalKey(
+    Schema.Array(Schema.String.check(Schema.isMaxLength(300))).check(Schema.isMaxLength(8)),
+  ),
+})
+
+const ProjectRootOptionSchema = Schema.Literals(["", "/srv/app", "C:\\repo\\app\\"])
+
+const TagValueInputSchema = Schema.Union([
+  Schema.String.check(Schema.isMaxLength(260)),
+  Schema.Int.check(Schema.isBetween({ minimum: -100, maximum: 100 })),
+  Schema.Boolean,
+  Schema.Null,
+])
+
 describe("normalize 归一化与 raw 合并/脱敏不变量", () => {
   it.prop(
-    "超过 now + 60 秒的未来时间戳一律夹至 now，60 秒内与历史时间保持原值",
-    [
-      Schema.Int.check(Schema.isBetween({ minimum: 1_600_000_000, maximum: 1_900_000_000 })),
-      Schema.Int.check(Schema.isBetween({ minimum: -86_400, maximum: 86_400 })),
-    ],
-    ([now, delta]) => {
-      const timestamp = now + delta
-      const result = normalize(makeProjectEvent({ timestamp }), {
+    "超过 now + 60 秒的未来时间戳一律夹至 now，60 秒内与历史时间保持原值，且事务结束不早于开始",
+    [BaseNowSchema, TimestampDeltaSchema, TimestampDeltaSchema],
+    ([now, startDelta, endDelta]) => {
+      const timestamp = now + endDelta
+      const errorResult = normalize(makeProjectEvent({ timestamp }), {
         now,
         projectRoot: Option.none(),
       })
-      const expected = delta > 60 ? now : timestamp
-      assert.strictEqual(result.event.timestamp, expected)
-      assert.strictEqual(result.raw.timestamp, expected)
+      const expectedEnd = endDelta > 60 ? now : timestamp
+      assert.strictEqual(errorResult.event.timestamp, expectedEnd)
+      assert.strictEqual(errorResult.raw.timestamp, expectedEnd)
+
+      const startTimestamp = now + startDelta
+      const txResult = normalize(
+        makeProjectEvent({
+          type: "transaction",
+          start_timestamp: startTimestamp,
+          timestamp,
+        }),
+        { now, projectRoot: Option.none() },
+      )
+      const expectedStart = startDelta > 60 ? now : startTimestamp
+      assert.strictEqual(txResult.event.start_timestamp, expectedStart)
+      assert.strictEqual(txResult.event.timestamp, Math.max(expectedStart, expectedEnd))
+      assert.isAtLeast(txResult.event.timestamp, txResult.event.start_timestamp ?? 0)
+      assert.isAtMost(txResult.event.timestamp, now + 60)
+      assert.isAtMost(txResult.event.start_timestamp ?? 0, now + 60)
+    },
+  )
+
+  it.prop(
+    "任意异常链与栈帧归一化恒满足数量上限、合法行列号、vendor 标记、上下文裁切与幂等性",
+    [
+      Schema.Array(RawFrameInputSchema).check(Schema.isMaxLength(110)),
+      ProjectRootOptionSchema,
+      BaseNowSchema,
+    ],
+    ([rawFrames, rootRaw, now]) => {
+      const projectRoot = rootRaw === "" ? Option.none() : Option.some(rootRaw)
+      const input = makeProjectEvent({
+        environment: "  prod\u0000  ",
+        platform: "  Node  ",
+        exception: {
+          values: [{ type: "RuntimeError", value: "boom", stacktrace: { frames: rawFrames } }],
+        },
+      })
+
+      const once = normalize(input, { now, projectRoot })
+      const frames = once.event.exception?.values[0]?.stacktrace?.frames ?? []
+      assert.isAtMost(frames.length, 100)
+      for (const frame of frames) {
+        assert.isTrue(frame.filename !== undefined || frame.abs_path !== undefined)
+        if (frame.lineno !== undefined) assert.isAbove(frame.lineno, 0)
+        if (frame.colno !== undefined) assert.isAtLeast(frame.colno, 0)
+        if (frame.function !== undefined) {
+          assert.notStrictEqual(frame.function, "")
+          assert.notStrictEqual(frame.function, "?")
+        }
+        if (frame.context_line !== undefined) assert.isAtMost(frame.context_line.length, 256)
+        if (frame.pre_context !== undefined) {
+          assert.isAtMost(frame.pre_context.length, 5)
+          for (const line of frame.pre_context) assert.isAtMost(line.length, 256)
+        }
+        if (frame.post_context !== undefined) {
+          assert.isAtMost(frame.post_context.length, 5)
+          for (const line of frame.post_context) assert.isAtMost(line.length, 256)
+        }
+        const location = frame.filename ?? frame.abs_path ?? ""
+        if (VENDOR_MARKERS.some((marker) => location.includes(marker))) {
+          assert.strictEqual(frame.in_app, false)
+        }
+      }
+
+      const twice = normalize(once, { now, projectRoot })
+      assert.deepStrictEqual(twice, once, "同选项二次 normalize 应保持幂等")
     },
   )
 
@@ -296,6 +411,67 @@ describe("normalize 归一化与 raw 合并/脱敏不变量", () => {
 })
 
 describe("describe 与 eventColumns 领域投影边界", () => {
+  it.prop(
+    "describe 对任意事件恒产出非空、无连续空白且长度不超过 201 的标题",
+    [
+      Schema.Literals(EVENT_TYPE_VALUES),
+      Schema.UndefinedOr(Schema.String.check(Schema.isMaxLength(260))),
+      Schema.UndefinedOr(Schema.String.check(Schema.isMaxLength(260))),
+      Schema.UndefinedOr(Schema.String.check(Schema.isMaxLength(260))),
+    ],
+    ([type, excType, excValue, transaction]) => {
+      const event: Event = {
+        type,
+        event_id: EVENT_ID,
+        timestamp: 1_700_000_000,
+        ...(transaction === undefined ? {} : { transaction }),
+        ...(excType === undefined && excValue === undefined
+          ? {}
+          : {
+              exception: {
+                values: [
+                  {
+                    ...(excType === undefined ? {} : { type: excType }),
+                    ...(excValue === undefined ? {} : { value: excValue }),
+                  },
+                ],
+              },
+            }),
+      }
+      const descriptor = describeEvent(event)
+      assert.isAbove(descriptor.title.length, 0)
+      assert.isAtMost(descriptor.title.length, 201)
+      assert.isFalse(/\s{2,}/u.test(descriptor.title))
+    },
+  )
+
+  it.prop(
+    "eventColumns 对多种 tags 形态恒输出非空小写键与有界长度值",
+    [
+      Schema.Literals(["object", "tuples", "records"]),
+      Schema.Array(
+        Schema.Tuple([Schema.String.check(Schema.isMaxLength(240)), TagValueInputSchema]),
+      ).check(Schema.isMaxLength(10)),
+    ],
+    ([shape, pairs]) => {
+      const tags =
+        shape === "object"
+          ? Object.fromEntries(pairs)
+          : shape === "tuples"
+            ? pairs
+            : pairs.map(([key, value]) => ({ key, value }))
+      const raw: RawEvent = { tags }
+      const columns = eventColumns(raw)
+      for (const [key, value] of Object.entries(columns.tags)) {
+        assert.isAbove(key.length, 0)
+        assert.isAtMost(key.length, 200)
+        assert.strictEqual(key, key.toLowerCase())
+        assert.isAbove(value.length, 0)
+        assert.isAtMost(value.length, 200)
+      }
+    },
+  )
+
   it("describe 优先末尾异常与末尾 in_app 帧位置、超 200 字截断加省略号、空事件兜底类型名", () => {
     const withException = describeEvent({
       type: "error",

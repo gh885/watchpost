@@ -11,6 +11,7 @@ export type SearchToken =
       readonly value: string
       readonly negated: boolean
       readonly operator?: string | undefined
+      readonly explicit?: boolean | undefined
       readonly invalid?: SearchTokenInvalid | undefined
     }
   | {
@@ -98,8 +99,9 @@ export function serializeSearchToken(token: SearchToken): string {
       ? quoteValue(token.value)
       : quoteIfNeeded(token.value)
   }
+  const key = token.explicit === true ? `tags[${quoteKey(token.key)}]` : quoteKey(token.key)
   const value = isListValue(token.value) ? token.value : quoteIfNeeded(token.value)
-  return `${token.negated ? "!" : ""}${quoteKey(token.key)}:${token.operator ?? ""}${value}`
+  return `${token.negated ? "!" : ""}${key}:${token.operator ?? ""}${value}`
 }
 
 export function serializeSearchQuery(tokens: readonly SearchToken[]): string {

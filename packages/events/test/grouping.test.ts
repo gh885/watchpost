@@ -3,7 +3,13 @@ import { resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
 import { assert, describe, it } from "@effect/vitest"
-import { EventIdSchema, EventSchema, type Event, type Frame } from "@watchpost/events/interfaces"
+import {
+  EVENT_TYPE_VALUES,
+  EventIdSchema,
+  EventSchema,
+  type Event,
+  type Frame,
+} from "@watchpost/events/interfaces"
 import { Option, Schema } from "effect"
 
 import { getGrouping, GroupingResultSchema } from "../src/index.ts"
@@ -29,6 +35,8 @@ const EVENT_ID = Option.getOrThrow(
   Schema.decodeOption(EventIdSchema)("22222222222222222222222222222222"),
 )
 
+const decodeGroupingResult = Schema.decodeUnknownOption(GroupingResultSchema)
+
 const Hex8Schema = Schema.String.check(Schema.isPattern(/^[0-9a-f]{8}$/u))
 const Hex4Schema = Schema.String.check(Schema.isPattern(/^[0-9a-f]{4}$/u))
 const Hex12Schema = Schema.String.check(Schema.isPattern(/^[0-9a-f]{12}$/u))
@@ -36,8 +44,13 @@ const UrlSlugSchema = Schema.String.check(Schema.isPattern(/^[a-z0-9-]{3,16}$/u)
 const QuotedPayloadSchema = Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9_-]{2,18}$/u))
 const PositiveIntSchema = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 999_999 }))
 const SpacesSchema = Schema.String.check(Schema.isPattern(/^[ \t\n]{1,4}$/u))
-const PathNameSchema = Schema.String.check(Schema.isPattern(/^src\/[a-z]{2,10}\.ts$/u))
+const PathNameSchema = Schema.Union([
+  Schema.String.check(Schema.isPattern(/^src\/[a-z]{2,10}\.ts$/u)),
+  Schema.String.check(Schema.isPattern(/^assets\/app\.[0-9a-f]{8}\.js$/u)),
+  Schema.String.check(Schema.isPattern(/^C:\\app\\[a-z]{2,8}\.ts$/u)),
+])
 const FuncNameSchema = Schema.String.check(Schema.isPattern(/^[a-zA-Z][a-zA-Z0-9]{1,12}$/u))
+const FingerprintLiteralSchema = Schema.String.check(Schema.isPattern(/^[a-z0-9_-]{1,16}$/u))
 
 const makeDynamicText = (
   uuid: string,
@@ -185,6 +198,77 @@ describe("getGrouping 稳定性与区分度 PBT", () => {
         }
         assert.notDeepEqual(getGrouping(differentEvent), getGrouping(baseEvent))
       }
+    },
+  )
+
+  it.prop(
+    "全系统帧回退末尾 3 帧、custom 指纹完全隔离正文、hybrid 长度与模板一致且输出恒满足 Schema",
+    [
+      Schema.Literals(EVENT_TYPE_VALUES),
+      Schema.Array(
+        Schema.Struct({
+          abs_path: PathNameSchema,
+          function: FuncNameSchema,
+        }),
+      ).check(Schema.isMinLength(1), Schema.isMaxLength(6)),
+      Schema.Array(FingerprintLiteralSchema).check(Schema.isMinLength(1), Schema.isMaxLength(4)),
+      Schema.String.check(Schema.isMaxLength(40)),
+      Schema.String.check(Schema.isMaxLength(40)),
+    ],
+    ([type, systemFrames, customFingerprint, msgA, msgB]) => {
+      const frames: readonly Frame[] = systemFrames.map((item) => ({ ...item, in_app: false }))
+      const base: Event = {
+        type,
+        event_id: EVENT_ID,
+        timestamp: 1_700_000_000,
+        exception: { values: [{ type: "SystemError", stacktrace: { frames } }] },
+      }
+      const padded: Event = {
+        ...base,
+        exception: {
+          values: [
+            {
+              type: "SystemError",
+              stacktrace: {
+                frames: [
+                  { abs_path: "src/early.ts", function: "early", in_app: false },
+                  ...frames.slice(-3),
+                ],
+              },
+            },
+          ],
+        },
+      }
+      const baseGrouping = getGrouping(base)
+      assert.isTrue(Option.isSome(decodeGroupingResult(baseGrouping)))
+      assert.isAbove(baseGrouping.components.length, 0)
+      assert.deepStrictEqual(baseGrouping, getGrouping(base))
+      if (frames.length >= 3) {
+        assert.deepStrictEqual(baseGrouping, getGrouping(padded))
+      }
+
+      const customA = getGrouping({
+        type,
+        event_id: EVENT_ID,
+        timestamp: 1_700_000_000,
+        message: { formatted: msgA },
+        fingerprint: customFingerprint,
+      })
+      const customB = getGrouping({
+        type,
+        event_id: EVENT_ID,
+        timestamp: 1_700_000_001,
+        exception: { values: [{ type: "OtherError", value: msgB }] },
+        fingerprint: customFingerprint,
+      })
+      assert.strictEqual(customA.source, "custom")
+      assert.deepStrictEqual(customA, customB)
+
+      const hybridTemplate = ["{{ default }}", ...customFingerprint]
+      const hybrid = getGrouping({ ...base, fingerprint: hybridTemplate })
+      assert.strictEqual(hybrid.source, "hybrid")
+      assert.strictEqual(hybrid.components.length, hybridTemplate.length)
+      assert.isTrue(Option.isSome(decodeGroupingResult(hybrid)))
     },
   )
 })

@@ -2,10 +2,23 @@ import { assert, describe, it } from "@effect/vitest"
 import { Effect, Option, Schema } from "effect"
 import { initialTransition, transition } from "xstate"
 
-import { deliveryLifecycleMachine, runDeliveryLifecycle } from "../src/delivery_lifecycle.ts"
+import {
+  deliveryLifecycleMachine,
+  runDeliveryLifecycle,
+  type DeliveryExecution,
+} from "../src/delivery_lifecycle.ts"
 
 const positiveInt = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 20 }))
 const capSeconds = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 3600 }))
+const attemptProbeSchema = Schema.Union([
+  Schema.Struct({ kind: Schema.Literal("relative"), offset: Schema.Literals([-1, 0, 1]) }),
+  Schema.Struct({
+    kind: Schema.Literal("huge"),
+    attempts: Schema.Int.check(Schema.isBetween({ minimum: 1024, maximum: 2048 })),
+  }),
+  Schema.Struct({ kind: Schema.Literal("wide"), attempts: positiveInt }),
+])
+const executionKindSchema = Schema.Literals(["succeeded", "failed_retryable", "failed_terminal"])
 
 describe("投递生命周期状态机不变量", () => {
   it.prop(
@@ -32,23 +45,39 @@ describe("投递生命周期状态机不变量", () => {
   )
 
   it.prop(
-    "预算内执行失败时，仅可重试且 attempts < maxAttempts 才退避重试，且退避不超过上限",
+    "预算边界与极大 attempts 下退避恒为有限整数、不超过上限且仅在 attempts < maxAttempts 且可重试时重试",
     {
-      attempts: positiveInt,
-      extraBudget: Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 10 })),
+      maxAttempts: Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 2050 })),
+      probe: attemptProbeSchema,
       backoffCapSeconds: capSeconds,
       retryable: Schema.Boolean,
       settled: Schema.Boolean,
     },
-    ({ attempts, extraBudget, backoffCapSeconds, retryable, settled }) => {
-      const maxAttempts = attempts + extraBudget
+    ({ maxAttempts, probe, backoffCapSeconds, retryable, settled }) => {
+      const attempts =
+        probe.kind === "relative"
+          ? Math.max(1, maxAttempts + probe.offset)
+          : probe.kind === "huge"
+            ? probe.attempts
+            : probe.attempts
+
       const [initial] = initialTransition(deliveryLifecycleMachine, {
         attempts,
         maxAttempts,
         backoffCapSeconds,
       })
-      assert.strictEqual(initial.value, "executing")
 
+      if (attempts > maxAttempts) {
+        assert.strictEqual(initial.value, "settlingExhausted")
+        const [done] = transition(deliveryLifecycleMachine, initial, {
+          type: settled ? "SETTLED" : "LEASE_LOST",
+        })
+        assert.strictEqual(done.value, settled ? "exhausted" : "leaseLost")
+        assert.strictEqual(done.status, "done")
+        return
+      }
+
+      assert.strictEqual(initial.value, "executing")
       const [settling] = transition(deliveryLifecycleMachine, initial, {
         type: "FAILED",
         retryable,
@@ -58,11 +87,11 @@ describe("投递生命周期状态机不变量", () => {
         assert.strictEqual(settling.value, "settlingRetry")
         assert.isTrue(Option.isSome(settling.context.retryAfterSeconds))
         if (Option.isSome(settling.context.retryAfterSeconds)) {
-          assert.strictEqual(
-            settling.context.retryAfterSeconds.value,
-            Math.min(backoffCapSeconds, 2 ** attempts),
-          )
-          assert.isAtMost(settling.context.retryAfterSeconds.value, backoffCapSeconds)
+          const delay = settling.context.retryAfterSeconds.value
+          assert.isTrue(Number.isFinite(delay), "即使 2**attempts 溢出也必须截断为有限退避秒数")
+          assert.strictEqual(delay, Math.min(backoffCapSeconds, 2 ** attempts))
+          assert.isAtLeast(delay, 1)
+          assert.isAtMost(delay, backoffCapSeconds)
         }
       } else {
         assert.strictEqual(settling.value, "settlingFailed")
@@ -77,57 +106,86 @@ describe("投递生命周期状态机不变量", () => {
     },
   )
 
-  it.effect("runDeliveryLifecycle 在超预算时不执行业务回调，直接调用 exhaust", () =>
-    Effect.gen(function* () {
-      let executed = 0
-      let exhausted = 0
-      const outcome = yield* runDeliveryLifecycle({
-        policy: { attempts: 4, maxAttempts: 3, backoffCapSeconds: 60 },
-        execute: Effect.sync(() => {
-          executed += 1
-          return { kind: "succeeded" as const, value: "ok" }
-        }),
-        exhaust: Effect.sync(() => {
-          exhausted += 1
-          return true
-        }),
-        complete: () => Effect.succeed(true),
-        fail: () => Effect.succeed(true),
-      })
-      assert.deepStrictEqual(outcome, { kind: "exhausted" })
-      assert.strictEqual(executed, 0)
-      assert.strictEqual(exhausted, 1)
-    }),
-  )
+  it.effect.prop(
+    "runDeliveryLifecycle 在任意预算与执行结果下严格守恒回调次数与终态语义",
+    {
+      maxAttempts: positiveInt,
+      offset: Schema.Literals([-1, 0, 1]),
+      backoffCapSeconds: capSeconds,
+      executionKind: executionKindSchema,
+      settled: Schema.Boolean,
+    },
+    ({ maxAttempts, offset, backoffCapSeconds, executionKind, settled }) =>
+      Effect.gen(function* () {
+        const attempts = Math.max(1, maxAttempts + offset)
+        let executeCount = 0
+        let exhaustCount = 0
+        let completeCount = 0
+        let failCount = 0
+        let observedRetryAfter: Option.Option<number> = Option.none()
 
-  it.effect("runDeliveryLifecycle 在租约失效时所有分支均折成 lease_lost", () =>
-    Effect.gen(function* () {
-      const lostComplete = yield* runDeliveryLifecycle({
-        policy: { attempts: 1, maxAttempts: 3, backoffCapSeconds: 60 },
-        execute: Effect.succeed({ kind: "succeeded" as const, value: "done" }),
-        exhaust: Effect.succeed(true),
-        complete: () => Effect.succeed(false),
-        fail: () => Effect.succeed(true),
-      })
-      assert.deepStrictEqual(lostComplete, { kind: "lease_lost" })
+        const execution: DeliveryExecution<string, string> =
+          executionKind === "succeeded"
+            ? { kind: "succeeded", value: "ok" }
+            : {
+                kind: "failed",
+                failure: "http_503",
+                retryable: executionKind === "failed_retryable",
+              }
 
-      const lostRetry = yield* runDeliveryLifecycle({
-        policy: { attempts: 1, maxAttempts: 3, backoffCapSeconds: 60 },
-        execute: Effect.succeed({ kind: "failed" as const, failure: "http_503", retryable: true }),
-        exhaust: Effect.succeed(true),
-        complete: () => Effect.succeed(true),
-        fail: () => Effect.succeed(false),
-      })
-      assert.deepStrictEqual(lostRetry, { kind: "lease_lost" })
+        const outcome = yield* runDeliveryLifecycle({
+          policy: { attempts, maxAttempts, backoffCapSeconds },
+          execute: Effect.sync(() => {
+            executeCount += 1
+            return execution
+          }),
+          exhaust: Effect.sync(() => {
+            exhaustCount += 1
+            return settled
+          }),
+          complete: () =>
+            Effect.sync(() => {
+              completeCount += 1
+              return settled
+            }),
+          fail: (_failure, retryAfter) =>
+            Effect.sync(() => {
+              failCount += 1
+              observedRetryAfter = retryAfter
+              return settled
+            }),
+        })
 
-      const lostExhaust = yield* runDeliveryLifecycle({
-        policy: { attempts: 4, maxAttempts: 3, backoffCapSeconds: 60 },
-        execute: Effect.succeed({ kind: "succeeded" as const, value: "done" }),
-        exhaust: Effect.succeed(false),
-        complete: () => Effect.succeed(true),
-        fail: () => Effect.succeed(true),
-      })
-      assert.deepStrictEqual(lostExhaust, { kind: "lease_lost" })
-    }),
+        if (attempts > maxAttempts) {
+          assert.strictEqual(executeCount, 0)
+          assert.strictEqual(exhaustCount, 1)
+          assert.strictEqual(completeCount, 0)
+          assert.strictEqual(failCount, 0)
+          assert.deepStrictEqual(outcome, settled ? { kind: "exhausted" } : { kind: "lease_lost" })
+          return
+        }
+
+        assert.strictEqual(executeCount, 1)
+        assert.strictEqual(exhaustCount, 0)
+        assert.strictEqual(completeCount + failCount, 1)
+
+        if (!settled) {
+          assert.deepStrictEqual(outcome, { kind: "lease_lost" })
+          return
+        }
+
+        if (executionKind === "succeeded") {
+          assert.strictEqual(completeCount, 1)
+          assert.deepStrictEqual(outcome, { kind: "completed", value: "ok" })
+        } else if (executionKind === "failed_retryable" && attempts < maxAttempts) {
+          assert.strictEqual(failCount, 1)
+          assert.isTrue(Option.isSome(observedRetryAfter))
+          assert.strictEqual(outcome.kind, "retried")
+        } else {
+          assert.strictEqual(failCount, 1)
+          assert.isTrue(Option.isNone(observedRetryAfter))
+          assert.deepStrictEqual(outcome, { kind: "failed", failure: "http_503" })
+        }
+      }),
   )
 })
