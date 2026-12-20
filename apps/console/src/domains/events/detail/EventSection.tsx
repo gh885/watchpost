@@ -1,6 +1,6 @@
 import { IconChevron } from "@sentry/icons/chevron"
 import { Option } from "effect"
-import { useEffect, type ReactNode } from "react"
+import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
 import { useStoredState } from "#/shared/lib/storage.ts"
@@ -41,31 +41,12 @@ export function EventSection({
     initialCollapse,
   )
 
-  useEffect(() => {
-    const openForHash = () => {
-      if (window.location.hash !== `#${id}`) return
-      setCollapsed(false)
-    }
-    if (window.location.hash === `#${id}`) openForHash()
-    window.addEventListener("hashchange", openForHash)
-    return () => {
-      window.removeEventListener("hashchange", openForHash)
-    }
-  }, [id, setCollapsed])
-
-  useEffect(() => {
-    if (collapsed || window.location.hash !== `#${id}`) return
-    document.getElementById(id)?.scrollIntoView()
-  }, [collapsed, id])
-
   return (
     <>
       <Separator className="console-issue-detail-event-rule" />
       <section
         id={id}
-
         aria-label={title}
-        className="scroll-mt-34"
         data-deferred={(deferred && !collapsed) || undefined}
         data-collapsed={collapsed || undefined}
       >

@@ -193,6 +193,8 @@ jobs:
           done
           docker logs watchpost-pg
           exit 1
+      - name: Run browser component tests
+        run: vp run test:browser
       - name: Run browser smoke tests
         run: vp run test:e2e
       - name: Save Vite Task cache

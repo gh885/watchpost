@@ -5,7 +5,7 @@ import { IconTerminal } from "@sentry/icons/terminal"
 import { IconWindow } from "@sentry/icons/window"
 import type { StoredEvent } from "@watchpost/contract"
 import { Option } from "effect"
-import { useMemo, useRef, type MouseEvent } from "react"
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } from "react"
 import { useTranslation } from "react-i18next"
 
 import { eventJsonUrl } from "#/domains/events/queries.ts"
@@ -30,16 +30,12 @@ import { EventTracePreview } from "./TracePreview.tsx"
 
 const STICKY_HEADER_TOP = 91
 
-const jumpTo = (id: string) => (event: MouseEvent<HTMLAnchorElement>) => {
-  event.preventDefault()
+const openSection = (id: string): HTMLElement | null => {
   const target = document.getElementById(id)
-  if (target === null) return
+  if (target === null) return null
   const trigger = target.querySelector<HTMLButtonElement>('[data-slot="event-section-trigger"]')
   if (trigger?.getAttribute("aria-expanded") === "false") trigger.click()
-  window.history.replaceState(null, "", `#${id}`)
-  window.requestAnimationFrame(() => {
-    scrollElementIntoView(target)
-  })
+  return target
 }
 
 export function EventBody({
@@ -54,6 +50,43 @@ export function EventBody({
   const { t, i18n } = useTranslation("issues")
   const headerRef = useRef<HTMLElement | null>(null)
   const stuck = useStuck(headerRef, STICKY_HEADER_TOP)
+  const [renderAllSections, setRenderAllSections] = useState(false)
+  const [jumpCount, setJumpCount] = useState(0)
+  const pendingJumpIdRef = useRef<string | null>(null)
+  const requestJump = useCallback((id: string, updateHash: boolean) => {
+    if (openSection(id) === null) return
+    if (updateHash) window.history.replaceState(null, "", `#${id}`)
+    pendingJumpIdRef.current = id
+    setRenderAllSections(true)
+    setJumpCount((count) => count + 1)
+  }, [])
+  const jumpTo = (id: string) => (clickEvent: MouseEvent<HTMLAnchorElement>) => {
+    clickEvent.preventDefault()
+    requestJump(id, true)
+  }
+  useEffect(() => {
+    const pendingJumpId = pendingJumpIdRef.current
+    if (pendingJumpId === null) return undefined
+    pendingJumpIdRef.current = null
+    const frame = window.requestAnimationFrame(() => {
+      const target = document.getElementById(pendingJumpId)
+      if (target !== null) scrollElementIntoView(target)
+    })
+    return () => {
+      window.cancelAnimationFrame(frame)
+    }
+  }, [jumpCount])
+  useEffect(() => {
+    const jumpFromHash = () => {
+      const id = window.location.hash.slice(1)
+      if (id !== "") requestJump(id, false)
+    }
+    if (window.location.hash !== "") jumpFromHash()
+    window.addEventListener("hashchange", jumpFromHash)
+    return () => {
+      window.removeEventListener("hashchange", jumpFromHash)
+    }
+  }, [requestJump])
   const data = event.event
   const unknown = t("detail.event.unknown")
   const { trace, handled: handledOpt } = useMemo(() => eventViewFrom(event.raw), [event.raw])
@@ -90,7 +123,10 @@ export function EventBody({
   ] as const
 
   return (
-    <article className="mt-0.5 rounded-md border bg-card">
+    <article
+      className="console-issue-detail-event mt-0.5 rounded-md border bg-card"
+      data-render-all-sections={renderAllSections || undefined}
+    >
       <header
         ref={headerRef}
         data-stuck={stuck}

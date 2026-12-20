@@ -372,6 +372,13 @@ export default defineConfig({
           output: [],
         },
       },
+      "test:browser": {
+        command: "vp test --project browser",
+        cache: {
+          input: [{ auto: true }, "!.fallow/**", "!test-results/**", "!coverage/**"],
+          output: [],
+        },
+      },
       "test:e2e": {
         command: "playwright test",
         cache: {
@@ -408,6 +415,7 @@ export default defineConfig({
   test: {
     passWithNoTests: true,
     projects: [
+      "./apps/console/vitest.config.ts",
       {
         resolve: {
           alias: {

@@ -7,6 +7,7 @@
 | 路径                                                                               | 职责                                                       | Vitest Project |
 | ---------------------------------------------------------------------------------- | ---------------------------------------------------------- | -------------- |
 | `packages/*/test/**/*.test.ts`、`apps/*/test/**/*.test.ts`                         | 纯逻辑性质测试（PBT）、语料回归、应用内无库逻辑            | `unit`         |
+| `apps/console/test/**/*.browser.test.tsx`                                          | 控制台组件级真实浏览器布局与交互测试                       | `browser`      |
 | `packages/*/test/**/*.integration.test.ts`、`apps/*/test/**/*.integration.test.ts` | 单包 / 单应用真实 PostgreSQL 与 `TestClock` 集成测试       | `integration`  |
 | `tests/integration/**/*.test.ts`                                                   | 跨应用（`relay` → `worker` → `api`）真实 PostgreSQL 闭环   | `integration`  |
 | `tests/shared/`                                                                    | 跨应用测试栈与协议辅助                                     | 共享源码       |
@@ -17,8 +18,9 @@
 ## 运行命令
 
 ```bash
-vp run test              # 全量 unit + integration（需 PostgreSQL）
+vp run test              # 全量 unit + browser + integration（需 PostgreSQL 与 Chromium）
 vp run test:unit         # 仅纯逻辑与 PBT
+vp run test:browser      # 仅控制台组件级 Vitest 浏览器测试（需 Chromium）
 vp run test:integration  # 仅真实 PostgreSQL 集成测试
 vp run test:e2e          # Playwright 冒烟（需 PostgreSQL 与 Chromium）
 vp run coverage          # 行覆盖报告，只作定点审计参考
@@ -26,7 +28,7 @@ vp run fallow:check      # dead-code、dupes、health、architecture、flags
 vp run fallow:audit      # 只检查相对基准分支的变更文件
 ```
 
-首次 E2E 前执行 `vpx playwright install chromium --only-shell`。本地数据库来自 `compose.yaml` 与 `.env`；CI 用 PostgreSQL 容器与 `TEST_DATABASE_URL`。`integration` 的 `globalSetup` 按 `drizzle/` 哈希维护 `watchpost_test_template`，每个套件通过 `withTestPostgres` 克隆 `watchpost_test_<hex>`，默认真实时钟，每用例前清空业务表，退出后删除临时库，绝不触碰开发库；需要虚拟时钟时传 `{ clock: "test" }`。
+首次运行 browser / E2E 前执行 `vpx playwright install chromium --only-shell`。本地数据库来自 `compose.yaml` 与 `.env`；CI 用 PostgreSQL 容器与 `TEST_DATABASE_URL`。`integration` 的 `globalSetup` 按 `drizzle/` 哈希维护 `watchpost_test_template`，每个套件通过 `withTestPostgres` 克隆 `watchpost_test_<hex>`，默认真实时钟，每用例前清空业务表，退出后删除临时库，绝不触碰开发库；需要虚拟时钟时传 `{ clock: "test" }`。
 
 ## 编写约定
 
