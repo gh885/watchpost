@@ -1,0 +1,20 @@
+{
+  "description": "用户反馈报告（user_report item，已废弃）：通过 event_id 关联事件，带 email/name/comments。",
+  "source": "https://develop.sentry.dev/sdk/telemetry/user-reports/",
+  "envelope_header": {
+    "event_id": "9ec79c33ec9942ab8353589fcb2e04dc"
+  },
+  "items": [
+    {
+      "header": {
+        "type": "user_report"
+      },
+      "payload": {
+        "event_id": "9ec79c33ec9942ab8353589fcb2e04dc",
+        "email": "john@example.com",
+        "name": "John Me",
+        "comments": "It broke."
+      }
+    }
+  ]
+}

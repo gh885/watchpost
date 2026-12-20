@@ -1,0 +1,25 @@
+{
+  "description": "Cron 监控心跳（check_in item）：含 check_in_id、monitor_slug、status，可选 duration/release/environment/contexts 与 monitor_config。",
+  "source": "https://develop.sentry.dev/sdk/telemetry/check-ins/",
+  "envelope_header": {},
+  "items": [
+    {
+      "header": {
+        "type": "check_in"
+      },
+      "payload": {
+        "check_in_id": "83a7c03ed0a04e1b97e2e3b18d38f244",
+        "monitor_slug": "my-monitor",
+        "status": "in_progress",
+        "duration": 10.0,
+        "release": "1.0.0",
+        "environment": "production",
+        "contexts": {
+          "trace": {
+            "trace_id": "8f431b7aa08441bbbd5a0100fd91f9fe"
+          }
+        }
+      }
+    }
+  ]
+}

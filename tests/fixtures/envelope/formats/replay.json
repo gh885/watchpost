@@ -1,0 +1,81 @@
+{
+  "description": "会话回放（replay_event + replay_recording 必须成对同信封）：replay_event 为元数据，replay_recording 载荷前一行是 {\"segment_id\":0} 元数据，后面是 gzip/录制指令数据。",
+  "source": "https://develop.sentry.dev/sdk/telemetry/replays/",
+  "note": "replay_recording 载荷以字符串保留文档占位形式；真实载荷是元数据行 + gzip 数据或录制指令。",
+  "envelope_header": {
+    "event_id": "36b75d9fa11f45459412a96c41bdf691",
+    "sent_at": "2024-03-19T15:18:27.581Z",
+    "sdk": {
+      "name": "sentry.javascript.react",
+      "version": "7.105.0"
+    }
+  },
+  "items": [
+    {
+      "header": {
+        "type": "replay_event"
+      },
+      "payload": {
+        "type": "replay_event",
+        "replay_id": "36b75d9fa11f45459412a96c41bdf691",
+        "replay_start_timestamp": 1710861499.287,
+        "replay_type": "session",
+        "segment_id": 0,
+        "trace_ids": [
+          "905aef2282af5fe2ab2c93aa7a340521"
+        ],
+        "urls": [
+          "https://sentry.io/issues/",
+          "https://sentry.io/issues/?project=0&statsPeriod=7d&utc=true"
+        ],
+        "segment_names": [
+          "/issues/",
+          "/issues/:id/"
+        ],
+        "request": {
+          "url": "https://sentry.io/issues/?project=0&statsPeriod=7d&utc=true",
+          "headers": {
+            "User-Agent": "Mozilla/5.0 (Macintosh; Intel Mac OS X 10_15_7) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/122.0.0.0 Safari/537.36"
+          }
+        },
+        "timestamp": 1710861507.579,
+        "event_id": "36b75d9fa11f45459412a96c41bdf691",
+        "environment": "prod",
+        "release": "frontend@f00",
+        "sdk": {
+          "integrations": [
+            "BrowserTracing",
+            "BrowserProfiling",
+            "Replay",
+            "ReplayCanvas"
+          ],
+          "name": "sentry.javascript.react",
+          "version": "7.105.0"
+        },
+        "tags": {
+          "sentry_version": "24.4.0.dev0"
+        },
+        "user": {
+          "ip_address": "127.0.0.1",
+          "email": "admin@sentry.io",
+          "id": 1,
+          "name": "Admin"
+        },
+        "contexts": {
+          "organization": {
+            "id": "0",
+            "slug": "sentry"
+          }
+        },
+        "platform": "javascript"
+      }
+    },
+    {
+      "header": {
+        "type": "replay_recording",
+        "length": 141666
+      },
+      "payload": "{\"segment_id\":0}\n/* gzipped JSON payload */"
+    }
+  ]
+}

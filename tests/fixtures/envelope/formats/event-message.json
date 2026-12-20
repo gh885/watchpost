@@ -1,0 +1,28 @@
+{
+  "description": "纯 message 事件（没有 exception）：message 接口含 formatted/message/params；旧 SDK 还可能使用 logentry 字段（见 event-csp.json）。",
+  "source": "https://develop.sentry.dev/sdk/foundations/envelopes/event-payloads/message/",
+  "envelope_header": {
+    "event_id": "fc6d8c0c43fc4630ad850ee518f1b9d0",
+    "sent_at": "2026-01-01T00:00:00.000Z"
+  },
+  "items": [
+    {
+      "header": {
+        "type": "event"
+      },
+      "payload": {
+        "event_id": "fc6d8c0c43fc4630ad850ee518f1b9d0",
+        "timestamp": 1700000000.0,
+        "platform": "javascript",
+        "level": "error",
+        "message": {
+          "formatted": "My raw message with interpreted strings like this",
+          "message": "My raw message with interpreted strings like %s",
+          "params": [
+            "this"
+          ]
+        }
+      }
+    }
+  ]
+}

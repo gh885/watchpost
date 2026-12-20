@@ -7,7 +7,6 @@
     "ready": "vp check --deny-warnings && vp run stylelint && vp run fallow:check && vp run i18n:check && vp run test && vp run -r build",
     "fallow:check": "fallow dead-code --type-aware && fallow dupes && fallow health --score --min-score 85 && fallow architecture && fallow flags",
     "fallow:audit": "fallow audit",
-    "capture-envelope": "vpx --env-file-if-exists=.env ./scripts/capture-envelope.ts",
     "coverage": "vp test run --coverage",
     "i18n:check": "x18n check --max-warnings 0",
     "i18n:ui": "x18n ui",

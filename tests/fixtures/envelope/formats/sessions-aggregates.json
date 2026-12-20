@@ -1,0 +1,30 @@
+{
+  "description": "会话聚合桶（sessions item）：按 started/did/exited/errored 聚合，用于 release health 批量上报。",
+  "source": "https://develop.sentry.dev/sdk/telemetry/sessions/",
+  "envelope_header": {},
+  "items": [
+    {
+      "header": {
+        "type": "sessions"
+      },
+      "payload": {
+        "aggregates": [
+          {
+            "started": "2020-02-07T14:16:00Z",
+            "exited": 123
+          },
+          {
+            "started": "2020-02-07T14:16:00Z",
+            "did": "optional distinct user id",
+            "exited": 12,
+            "errored": 3
+          }
+        ],
+        "attrs": {
+          "release": "my-project-name@1.0.0",
+          "environment": "development"
+        }
+      }
+    }
+  ]
+}

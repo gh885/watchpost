@@ -5,6 +5,7 @@ import {
   type BundleLookup,
   type BundleSource,
   type DebugImage,
+  isSymbolicated,
   type SymbolicationIssue,
   symbolicateStacktrace,
 } from "@watchpost/symbolication"
@@ -41,7 +42,10 @@ const symbolicateValues = (event: Event, images: readonly DebugImage[], lookup: 
     if (frames === undefined) return value
     const result = symbolicateStacktrace(frames, images, lookup)
     issues.push(...result.issues)
-    return { ...value, stacktrace: { frames: result.frames } }
+    const symbolicated = { ...value, stacktrace: { frames: result.frames } }
+    return result.frames.some(isSymbolicated)
+      ? { ...symbolicated, raw_stacktrace: value.raw_stacktrace ?? { frames } }
+      : symbolicated
   })
   return { event: { ...event, exception: { ...event.exception, values } }, issues }
 }

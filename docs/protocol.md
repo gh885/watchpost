@@ -36,4 +36,4 @@
 - Release：`GET /releases`、`GET|PATCH /releases/:version`、`GET .../commits|files|deploys`、`GET /issues/:issueId/releases`；`PATCH /issues/:issueId` 的 `resolvedInNextRelease` 写重开闸门，见 [Release](releases.md)。
 - `sentry-cli` 发布端点：`GET repos/` 返回空数组；`POST releases/` 幂等创建；`GET|PUT|DELETE releases/:version/` 更新并管理归档/提交（`refs` 仅接受空数组，删除有未解决 Issue 关联时 400）；`GET .../commits/`、`GET .../previous-with-commits/`、`GET|POST .../deploys/`。语义见 [Release](releases.md)。
 
-事件正文按 SDK 上报保留（脱敏后），落库前按[脱敏](scrubbing.md)处理并写入 `raw.version`。当前不支持单 item 体积上限、附件、独立 span envelope item 与采样，边界见[路线图](roadmap.md)。[请求样本](samples/envelope-raw.txt) 由 `vp run capture-envelope` 生成。
+事件正文按 SDK 上报保留（脱敏后），落库前按[脱敏](scrubbing.md)处理并写入 `raw.version`。当前不支持单 item 体积上限、附件、独立 span envelope item 与采样，边界见[路线图](roadmap.md)。上报格式样本见 `tests/fixtures/envelope/`。

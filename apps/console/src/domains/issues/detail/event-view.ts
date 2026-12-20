@@ -127,7 +127,7 @@ function extraFrom(raw: Raw): readonly EntryView[] {
 function handledFrom(raw: Raw): Option.Option<boolean> {
   return Option.gen(function* () {
     const exception = yield* asRecord(raw.exception)
-    const record = yield* asRecord(asArray(exception.values)[0])
+    const record = yield* asRecord(asArray(exception.values).at(-1))
     const mechanism = yield* asRecord(record.mechanism)
     if (typeof mechanism.handled !== "boolean") return yield* Option.none()
     return mechanism.handled
@@ -145,7 +145,7 @@ function traceFrom(raw: Raw): {
   }
 }
 
-function diagnosticsFrom(raw: Raw): readonly DiagnosticView[] {
+export function diagnosticsFrom(raw: Raw): readonly DiagnosticView[] {
   return asArray(raw.errors).flatMap((item) =>
     Option.match(
       Option.gen(function* () {

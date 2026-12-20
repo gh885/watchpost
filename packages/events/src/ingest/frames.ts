@@ -1,12 +1,19 @@
 import type { Frame } from "@watchpost/events/interfaces"
-import { Option } from "effect"
+import { Option, Predicate } from "effect"
 
-import { clip, present, sanitize } from "./text.ts"
+import { scrubEvent } from "./scrub/scrub.ts"
+import { cleanNonEmpty, clip, present, sanitize } from "./text.ts"
 
 const MAX_FRAMES = 100
+const MAX_FIELD_LENGTH = 200
 const CONTEXT_LINE_LENGTH = 256
 const MAX_CONTEXT_LINES = 5
 const VENDOR_MARKERS = ["node_modules/", "node:", "<anonymous>"]
+
+const scrubVars = (vars: Readonly<Record<string, unknown>>): Record<string, unknown> => {
+  const scrubbed = scrubEvent({ vars }).vars
+  return Predicate.isObject(scrubbed) && !Array.isArray(scrubbed) ? scrubbed : {}
+}
 
 const trimRoot = (path: string, projectRoot: string): string => {
   const root = projectRoot.replaceAll("\\", "/").replace(/\/+$/u, "")
@@ -36,6 +43,7 @@ const normalizeFrame = (frame: Frame, projectRoot: Option.Option<string>): Frame
     Option.isSome(location) && VENDOR_MARKERS.some((marker) => location.value.includes(marker))
       ? Option.some(false)
       : Option.fromUndefinedOr(frame.in_app)
+  const rawFunction = Option.map(Option.fromUndefinedOr(frame.raw_function), sanitize)
   return {
     ...present("filename", filename),
     ...present("abs_path", absPath),
@@ -47,6 +55,13 @@ const normalizeFrame = (frame: Frame, projectRoot: Option.Option<string>): Frame
       ),
     ),
     ...present(
+      "raw_function",
+      Option.filter(rawFunction, (value) => value !== "" && value !== "?"),
+    ),
+    ...present("module", cleanNonEmpty(Option.fromUndefinedOr(frame.module), MAX_FIELD_LENGTH)),
+    ...present("package", cleanNonEmpty(Option.fromUndefinedOr(frame.package), MAX_FIELD_LENGTH)),
+    ...present("platform", cleanNonEmpty(Option.fromUndefinedOr(frame.platform), MAX_FIELD_LENGTH)),
+    ...present(
       "lineno",
       Option.filter(Option.fromUndefinedOr(frame.lineno), (v) => v > 0),
     ),
@@ -55,6 +70,8 @@ const normalizeFrame = (frame: Frame, projectRoot: Option.Option<string>): Frame
       Option.filter(Option.fromUndefinedOr(frame.colno), (v) => v >= 0),
     ),
     ...present("in_app", inApp),
+    ...present("symbolicated", Option.fromUndefinedOr(frame.symbolicated)),
+    ...present("vars", Option.map(Option.fromUndefinedOr(frame.vars), scrubVars)),
     ...present(
       "context_line",
       Option.map(Option.fromUndefinedOr(frame.context_line), (v) => clip(v, CONTEXT_LINE_LENGTH)),

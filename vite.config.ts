@@ -297,13 +297,6 @@ export default defineConfig({
           "effecttsgo/strict-effect-provide": "off",
         },
       },
-      {
-        files: ["scripts/**"],
-        rules: {
-          "no-console": "off",
-          "effecttsgo/strict-effect-provide": "off",
-        },
-      },
     ],
     options: { typeAware: true, typeCheck: true },
   },

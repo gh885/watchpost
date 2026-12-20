@@ -32,9 +32,15 @@ export const FrameSchema = Schema.Struct({
   filename: Schema.optionalKey(Schema.String),
   abs_path: Schema.optionalKey(Schema.String),
   function: Schema.optionalKey(Schema.String),
+  raw_function: Schema.optionalKey(Schema.String),
+  module: Schema.optionalKey(Schema.String),
+  package: Schema.optionalKey(Schema.String),
+  platform: Schema.optionalKey(Schema.String),
   lineno: Schema.optionalKey(Schema.Int),
   colno: Schema.optionalKey(Schema.Int),
   in_app: Schema.optionalKey(Schema.Boolean),
+  symbolicated: Schema.optionalKey(Schema.Boolean),
+  vars: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)),
   context_line: Schema.optionalKey(Schema.String),
   pre_context: Schema.optionalKey(Schema.Array(Schema.String)),
   post_context: Schema.optionalKey(Schema.Array(Schema.String)),
@@ -47,6 +53,12 @@ export type Stacktrace = typeof StacktraceSchema.Type
 export const MechanismSchema = Schema.Struct({
   type: Schema.optionalKey(Schema.String),
   handled: Schema.optionalKey(Schema.Boolean),
+  source: Schema.optionalKey(Schema.String),
+  synthetic: Schema.optionalKey(Schema.Boolean),
+  description: Schema.optionalKey(Schema.String),
+  exception_id: Schema.optionalKey(Schema.Int),
+  parent_id: Schema.optionalKey(Schema.Int),
+  data: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)),
 })
 export type Mechanism = typeof MechanismSchema.Type
 
@@ -55,6 +67,7 @@ export const ExceptionValueSchema = Schema.Struct({
   value: Schema.optionalKey(Schema.String),
   mechanism: Schema.optionalKey(MechanismSchema),
   stacktrace: Schema.optionalKey(StacktraceSchema),
+  raw_stacktrace: Schema.optionalKey(StacktraceSchema),
 })
 export type ExceptionValue = typeof ExceptionValueSchema.Type
 

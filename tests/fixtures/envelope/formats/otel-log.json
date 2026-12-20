@@ -1,0 +1,35 @@
+{
+  "description": "OpenTelemetry 日志协议（otel_log item）：OpenTelemetry Log Data Model，字段与 Sentry log 项不同（time_unix_nano、body.string_value、attributes 数组）。",
+  "source": "https://develop.sentry.dev/sdk/telemetry/logs/",
+  "envelope_header": {},
+  "items": [
+    {
+      "header": {
+        "type": "otel_log"
+      },
+      "payload": {
+        "severity_text": "info",
+        "body": {
+          "string_value": "User John has logged in!"
+        },
+        "attributes": [
+          {
+            "key": "sentry.message.template",
+            "value": {
+              "string_value": "User %s has logged in!"
+            }
+          },
+          {
+            "key": "sentry.message.parameters.0",
+            "value": {
+              "string_value": "John"
+            }
+          }
+        ],
+        "time_unix_nano": "1741191250694000000",
+        "trace_id": "edec519707974fc8bfccb5a017e17394",
+        "severity_number": 9
+      }
+    }
+  ]
+}
