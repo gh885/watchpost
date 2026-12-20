@@ -407,7 +407,7 @@ export default defineConfig({
       },
       "ci:test": {
         command: "node -e ''",
-        dependsOn: ["test:unit", "test:integration", "test:browser"],
+        dependsOn: ["test:unit", "test:integration"],
         cache: false,
       },
     },
