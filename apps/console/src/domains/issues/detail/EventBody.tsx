@@ -11,19 +11,26 @@ import { useTranslation } from "react-i18next"
 
 import { eventJsonUrl } from "#/domains/events/queries.ts"
 import { IssueBreadcrumbs } from "#/domains/issues/detail/Breadcrumbs.tsx"
-import {
-  eventViewFrom,
-  isValidTraceId,
-  type EntryView,
-} from "#/domains/issues/detail/event-view.ts"
+import { eventViewFrom, isValidTraceId } from "#/domains/issues/detail/event-view.ts"
+import { EventContexts } from "#/domains/issues/detail/EventContexts.tsx"
+import { EventExtra } from "#/domains/issues/detail/EventExtra.tsx"
+import { EventGroupingInfo } from "#/domains/issues/detail/EventGroupingInfo.tsx"
+import { EventMessage } from "#/domains/issues/detail/EventMessage.tsx"
+import { EventRequest } from "#/domains/issues/detail/EventRequest.tsx"
+import { EventSdk } from "#/domains/issues/detail/EventSdk.tsx"
 import { EventSection } from "#/domains/issues/detail/EventSection.tsx"
+import { EventTags } from "#/domains/issues/detail/EventTags.tsx"
+import {
+  KeyValueColumns,
+  KeyValueRow,
+  KeyValueValue,
+  splitIntoColumns,
+} from "#/domains/issues/detail/KeyValue.tsx"
 import { scrollElementIntoView } from "#/domains/issues/detail/scroll.ts"
 import { IssueStackTrace } from "#/domains/issues/detail/StackTrace.tsx"
 import { useStuck } from "#/domains/issues/detail/stuck.ts"
 import { formatTime } from "#/shared/lib/time.ts"
 import { Button } from "@/index.ts"
-
-type HighlightItem = EntryView & { readonly label?: string; readonly tone?: "plain" }
 
 const STICKY_HEADER_TOP = 91
 
@@ -31,59 +38,12 @@ const jumpTo = (id: string) => (event: MouseEvent<HTMLAnchorElement>) => {
   event.preventDefault()
   const target = document.getElementById(id)
   if (target === null) return
-  scrollElementIntoView(target)
+  const trigger = target.querySelector<HTMLButtonElement>('[data-slot="event-section-trigger"]')
+  if (trigger?.getAttribute("aria-expanded") === "false") trigger.click()
   window.history.replaceState(null, "", `#${id}`)
-}
-
-function HighlightColumns({
-  items,
-  onSelect,
-}: {
-  readonly items: readonly HighlightItem[]
-  readonly onSelect?: (key: string) => void
-}) {
-  const middle = Math.ceil(items.length / 2)
-  return (
-    <div className="grid grid-cols-2 gap-3">
-      {[items.slice(0, middle), items.slice(middle)].map((group, col) => (
-        <div key={col} className="flex flex-col gap-0.5">
-          {group.map((item) => {
-            const inner = (
-              <>
-                <span className="w-24 shrink-0 truncate text-muted-foreground">
-                  {item.label ?? item.key}
-                </span>
-                <span className="min-w-0 truncate text-foreground group-hover:text-link">
-                  {item.value}
-                </span>
-              </>
-            )
-            return onSelect === undefined ? (
-              <div
-                key={item.key}
-                className="flex h-6 items-center gap-3 rounded-xs border-0 bg-card px-2 text-start text-xs leading-snug odd:bg-surface data-[tone=plain]:bg-transparent"
-                data-tone={item.tone}
-              >
-                {inner}
-              </div>
-            ) : (
-              <button
-                key={item.key}
-                type="button"
-                className="group flex h-6 cursor-pointer items-center gap-3 rounded-xs border-0 bg-card px-2 text-start text-xs leading-snug odd:bg-surface data-[tone=plain]:bg-transparent"
-                data-tone={item.tone}
-                onClick={() => {
-                  onSelect(item.key)
-                }}
-              >
-                {inner}
-              </button>
-            )
-          })}
-        </div>
-      ))}
-    </div>
-  )
+  window.requestAnimationFrame(() => {
+    scrollElementIntoView(target)
+  })
 }
 
 export function IssueEventBody({
@@ -100,13 +60,7 @@ export function IssueEventBody({
   const stuck = useStuck(headerRef, STICKY_HEADER_TOP)
   const data = event.event
   const unknown = t("detail.event.unknown")
-  const {
-    tags,
-    contexts,
-    extra,
-    trace,
-    handled: handledOpt,
-  } = useMemo(() => eventViewFrom(event.raw), [event.raw])
+  const { trace, handled: handledOpt } = useMemo(() => eventViewFrom(event.raw), [event.raw])
   const handled = Option.match(handledOpt, {
     onNone: () => "--",
     onSome: (v) => (v ? t("detail.event.handledYes") : t("detail.event.handledNo")),
@@ -124,6 +78,17 @@ export function IssueEventBody({
     ["release", data.release, IconTag],
     ["environment", data.environment, IconGlobe],
     ["level", data.level ?? unknown, IconWindow],
+  ] as const
+  const highlightItems = [
+    { key: "handled", label: t("detail.event.handled"), value: handled },
+    { key: "level", label: t("detail.event.level"), value: data.level ?? unknown },
+    { key: "platform", label: t("detail.event.platform"), value: data.platform ?? unknown },
+    { key: "release", label: t("detail.event.release"), value: data.release ?? unknown },
+    {
+      key: "environment",
+      label: t("detail.event.environment"),
+      value: data.environment ?? unknown,
+    },
   ] as const
 
   return (
@@ -201,6 +166,7 @@ export function IssueEventBody({
         <EventSection
           id="highlights"
           title={t("detail.event.highlights")}
+          persistKey="highlights"
           actions={
             <Button size="xs" variant="outline">
               <IconEdit size="xs" aria-hidden="true" />
@@ -208,33 +174,21 @@ export function IssueEventBody({
             </Button>
           }
         >
-          <HighlightColumns
-            items={[
-              { key: "handled", label: t("detail.event.handled"), value: handled },
-              { key: "level", label: t("detail.event.level"), value: data.level ?? unknown },
-              {
-                key: "platform",
-                label: t("detail.event.platform"),
-                value: data.platform ?? unknown,
-              },
-              {
-                key: "release",
-                label: t("detail.event.release"),
-                value: data.release ?? unknown,
-                tone: "plain",
-              },
-              {
-                key: "environment",
-                label: t("detail.event.environment"),
-                value: data.environment ?? unknown,
-                tone: "plain",
-              },
-            ]}
+          <KeyValueColumns
+            columns={splitIntoColumns(highlightItems, 2, (item) => item.key).map((column) => ({
+              id: column.id,
+              rows: column.items.map((item) => (
+                <KeyValueRow key={item.key} label={item.label}>
+                  <KeyValueValue value={item.value} />
+                </KeyValueRow>
+              )),
+            }))}
           />
         </EventSection>
+        <EventMessage event={event} />
         <IssueStackTrace event={event} projectId={projectId} />
         <IssueBreadcrumbs event={event} />
-        <EventSection id="trace" title={t("detail.event.trace")} deferred>
+        <EventSection id="trace" title={t("detail.event.trace")} persistKey="trace" deferred>
           <div className="flex flex-col gap-1 rounded-md border bg-surface p-3">
             <p className="flex h-5 items-center gap-1 leading-5 text-foreground">
               <span className="w-24 shrink-0 truncate text-muted-foreground">
@@ -269,31 +223,12 @@ export function IssueEventBody({
             </p>
           </div>
         </EventSection>
-        <EventSection id="tags" title={t("detail.event.tags")} deferred>
-          <HighlightColumns items={tags} onSelect={onShowTag} />
-        </EventSection>
-        <EventSection
-          id="context"
-          title={t("detail.event.context")}
-          deferred
-          empty={contexts.length === 0 ? t("detail.event.noContext") : undefined}
-        >
-          <div className="flex flex-col gap-3 rounded-md border bg-surface p-3">
-            {contexts.map((context) => (
-              <div key={context.name} className="flex flex-col gap-1.5">
-                <h4 className="text-caption leading-snug font-medium text-muted-foreground capitalize">
-                  {context.name}
-                </h4>
-                <HighlightColumns items={context.entries} />
-              </div>
-            ))}
-          </div>
-        </EventSection>
-        {extra.length > 0 && (
-          <EventSection id="additional-data" title={t("detail.event.additionalData")} deferred>
-            <HighlightColumns items={extra} />
-          </EventSection>
-        )}
+        <EventRequest event={event} />
+        <EventTags event={event} onShowTag={onShowTag} />
+        <EventContexts event={event} projectId={projectId} />
+        <EventExtra event={event} />
+        <EventSdk event={event} />
+        <EventGroupingInfo event={event} />
       </div>
     </article>
   )

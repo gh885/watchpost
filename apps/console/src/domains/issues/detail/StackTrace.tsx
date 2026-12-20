@@ -1,5 +1,4 @@
 import { IconChevron } from "@sentry/icons/chevron"
-import { IconCopy } from "@sentry/icons/copy"
 import { IconSettings } from "@sentry/icons/settings"
 import { Link } from "@tanstack/react-router"
 import type { StoredEvent } from "@watchpost/contract"
@@ -7,11 +6,12 @@ import { Option } from "effect"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
+import { EventCopyAsDropdown } from "#/domains/issues/detail/CopyAsMenu.tsx"
 import { diagnosticsFrom } from "#/domains/issues/detail/event-view.ts"
 import { EventSection } from "#/domains/issues/detail/EventSection.tsx"
+import { useHighlightedLines } from "#/domains/issues/detail/HighlightedCode.tsx"
 import { EventMenuChoice } from "#/domains/issues/detail/MenuChoice.tsx"
 import { copyWithToast } from "#/shared/lib/clipboard.ts"
-import { useHighlightedCode } from "@/hooks/use-highlighted-code.ts"
 import {
   Button,
   DropdownMenu,
@@ -73,15 +73,6 @@ const formatValue = (value: unknown): string => {
   } catch {
     return ""
   }
-}
-
-const lineKeys = (lines: readonly string[]): readonly string[] => {
-  const occurrences = new Map<string, number>()
-  return lines.map((line) => {
-    const count = occurrences.get(line) ?? 0
-    occurrences.set(line, count + 1)
-    return `${line}:${count}`
-  })
 }
 
 const exceptionType = (value: ExceptionValue, unknown: string): string => value.type ?? unknown
@@ -177,12 +168,10 @@ function FrameDetails({ frame }: { readonly frame: Frame }) {
       ? []
       : [...pre, frame.context_line, ...(frame.post_context ?? [])]
   const first = (frame.lineno ?? pre.length + 1) - pre.length
-  const highlighted = useHighlightedCode(
+  const { lines: highlighted, keys } = useHighlightedLines(
     lines.join("\n"),
     languageOf(frame.filename ?? frame.abs_path),
-    "sentry",
   )
-  const keys = lineKeys(lines)
   const vars = Object.entries(frame.vars ?? {})
   return (
     <div className="console-issue-detail-frame-content">
@@ -566,21 +555,10 @@ function StackTraceToolbar({
           </div>
         </DropdownMenuContent>
       </DropdownMenu>
-      <DropdownMenu>
-        <DropdownMenuTrigger
-          render={<Button size="sm" variant="outline" aria-label={t("detail.event.copyAs")} />}
-        >
-          <span className="flex items-center gap-1.5">
-            <IconCopy aria-hidden="true" className="size-3" />
-            {t("detail.event.copyAs")}
-            <IconChevron direction="down" aria-hidden="true" className="size-3" />
-          </span>
-        </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" sideOffset={6}>
-          <DropdownMenuItem onClick={onCopyText}>{t("detail.event.copyAsText")}</DropdownMenuItem>
-          <DropdownMenuItem onClick={onCopyJson}>{t("detail.event.json")}</DropdownMenuItem>
-        </DropdownMenuContent>
-      </DropdownMenu>
+      <EventCopyAsDropdown>
+        <DropdownMenuItem onClick={onCopyText}>{t("detail.event.copyAsText")}</DropdownMenuItem>
+        <DropdownMenuItem onClick={onCopyJson}>{t("detail.event.json")}</DropdownMenuItem>
+      </EventCopyAsDropdown>
     </>
   )
 }
@@ -610,6 +588,7 @@ export function IssueStackTrace({
     <EventSection
       id="stack-trace"
       title={t("detail.event.stackTrace")}
+      persistKey="stacktrace"
       actions={
         hasFrames ? (
           <StackTraceToolbar
