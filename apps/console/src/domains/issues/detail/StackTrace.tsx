@@ -234,6 +234,7 @@ function FrameRow({
       <button
         type="button"
         className="console-issue-detail-frame-header"
+        aria-expanded={hasDetails ? expanded : undefined}
         data-expandable={hasDetails || undefined}
         onClick={() => {
           if (hasDetails) setExpanded((open) => !open)
@@ -294,6 +295,7 @@ function FramesPanel({
             <button
               type="button"
               className="console-issue-detail-frame-header"
+              aria-expanded={expanded}
               data-expandable="true"
               aria-label={
                 expanded
