@@ -1,16 +1,15 @@
 import { createFileRoute } from "@tanstack/react-router"
-import type { ProjectListItem, UpdateProjectArgs } from "@watchpost/contract"
-import { Option } from "effect"
+import { SlugSchema, type ProjectListItem, type UpdateProjectArgs } from "@watchpost/contract"
+import { Option, Schema } from "effect"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { useDeleteProject, useProjects, useUpdateProject } from "#/domains/projects/queries.ts"
-import { decodeSlug } from "#/domains/projects/slug.ts"
 import { SettingsCard, SettingsPage, SettingsRow } from "#/domains/settings/SettingsCard.tsx"
 import { PageHeader } from "#/layout/PageHeader.tsx"
 import { UnsavedChangesBlocker } from "#/layout/RouteFeedback.tsx"
-import { pageHead } from "#/shared/lib/route.ts"
 import { mutationToast } from "#/shared/query/mutations.ts"
+import { pageHead } from "#/shared/router/route.ts"
 import { ConfirmDialog } from "#/shared/ui/ConfirmDialog.tsx"
 import { AppForm, Button, Input, useAppForm } from "@/index.ts"
 
@@ -132,7 +131,9 @@ function Settings({ project }: { readonly project: ProjectListItem }) {
           trim
           disabled={disabled}
           validate={(slug) =>
-            Option.isSome(decodeSlug(slug)) ? undefined : t("projects.new.slug.invalid")
+            Option.isSome(Schema.decodeOption(SlugSchema)(slug))
+              ? undefined
+              : t("projects.new.slug.invalid")
           }
           onDirtyChange={(dirty) => {
             setDirtyFields((prev) => (prev.slug === dirty ? prev : { ...prev, slug: dirty }))

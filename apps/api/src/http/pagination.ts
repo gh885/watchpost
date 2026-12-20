@@ -1,8 +1,6 @@
-import { Context, Layer, Option } from "effect"
+import { Context, Option } from "effect"
 
 export class PageSize extends Context.Service<PageSize, number>()("watchpost/api/PageSize") {}
-
-export const pageSize = (size: number): Layer.Layer<PageSize> => Layer.succeed(PageSize, size)
 
 export const eventFilters = (query: {
   readonly environment?: string

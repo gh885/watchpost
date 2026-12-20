@@ -9,7 +9,7 @@ import type { TFunction } from "i18next"
 import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
-import { formatBytes } from "#/shared/lib/intl.ts"
+import { formatBytes } from "#/shared/lib/format.ts"
 
 import {
   contextCardsFrom,

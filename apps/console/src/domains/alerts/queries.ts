@@ -1,11 +1,11 @@
-import { queryOptions, useSuspenseQuery } from "@tanstack/react-query"
+import { queryOptions } from "@tanstack/react-query"
 import type { AlertRuleView, CreateAlertRuleArgs } from "@watchpost/contract"
 
 import { runApi } from "#/shared/api/client.ts"
 import { decodeProjectId } from "#/shared/api/ids.ts"
 import { compact } from "#/shared/lib/object.ts"
 import { useInvalidatingMutation } from "#/shared/query/mutations.ts"
-import { projectScope } from "#/shared/query/scopes.ts"
+import { projectScope } from "#/shared/query/queries.ts"
 
 export type DeliveryState = "pending" | "processing" | "delivered" | "failed"
 
@@ -48,13 +48,6 @@ export const alertQueries = {
         ),
     }),
 }
-
-export const useAlertRules = (projectId: string) => useSuspenseQuery(alertQueries.rules(projectId))
-
-export const useAlertHits = (projectId: string) => useSuspenseQuery(alertQueries.hits(projectId))
-
-export const useAlertDeliveries = (projectId: string, state?: DeliveryState) =>
-  useSuspenseQuery(alertQueries.deliveries(projectId, state))
 
 export const useCreateAlertRule = (projectId: string) =>
   useInvalidatingMutation(

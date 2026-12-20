@@ -1,8 +1,8 @@
-import { queryOptions, useQuery } from "@tanstack/react-query"
+import { queryOptions } from "@tanstack/react-query"
 import { organizationClient } from "better-auth/client/plugins"
 import { createAuthClient } from "better-auth/react"
 
-import { API_BASE_URL } from "#/shared/lib/env.ts"
+import { API_BASE_URL } from "#/shared/api/client.ts"
 
 export const authClient = createAuthClient({
   baseURL: API_BASE_URL,
@@ -23,12 +23,4 @@ export const sessionQueries = {
         return result.data
       },
     }),
-}
-
-export function useSessionUserId(): string | undefined {
-  return useQuery(sessionQueries.current()).data?.user.id
-}
-
-export function useSessionEmail(): string | undefined {
-  return useQuery(sessionQueries.current()).data?.user.email
 }

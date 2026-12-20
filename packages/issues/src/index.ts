@@ -59,7 +59,6 @@ export {
   type RecordedAction,
 } from "./action-log/model.ts"
 export {
-  issueSearchEnvironments,
   parseIssueSearch,
   type DateRange,
   type IssueSearchComparisonOperator,

@@ -1,3 +1,4 @@
+import { useSuspenseQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 import type { AlertRuleView } from "@watchpost/contract"
 import { useState } from "react"
@@ -9,8 +10,6 @@ import { AlertRuleDialog } from "#/domains/alerts/AlertRuleDialog.tsx"
 import { AlertRulesCard } from "#/domains/alerts/AlertRulesCard.tsx"
 import {
   alertQueries,
-  useAlertHits,
-  useAlertRules,
   useCreateAlertRule,
   useDeleteAlertRule,
   useUpdateAlertRule,
@@ -18,8 +17,8 @@ import {
 import { useProjects } from "#/domains/projects/queries.ts"
 import { SettingsPage } from "#/domains/settings/SettingsCard.tsx"
 import { PageHeader } from "#/layout/PageHeader.tsx"
-import { pageHead } from "#/shared/lib/route.ts"
 import { mutationToast } from "#/shared/query/mutations.ts"
+import { pageHead } from "#/shared/router/route.ts"
 import { ConfirmDialog } from "#/shared/ui/ConfirmDialog.tsx"
 
 export const Route = createFileRoute("/_app/settings/projects/$projectId/alerts")({
@@ -43,8 +42,8 @@ function ProjectAlertsRoute() {
   const { projectId } = Route.useParams()
   const { t } = useTranslation("settings")
   const canAdmin = useProjects(projectId).project?.canAdmin ?? false
-  const rules = useAlertRules(projectId)
-  const hits = useAlertHits(projectId)
+  const rules = useSuspenseQuery(alertQueries.rules(projectId))
+  const hits = useSuspenseQuery(alertQueries.hits(projectId))
   const create = useCreateAlertRule(projectId)
   const update = useUpdateAlertRule(projectId)
   const remove = useDeleteAlertRule(projectId)

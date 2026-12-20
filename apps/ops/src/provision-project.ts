@@ -3,7 +3,7 @@ import { requireOrganizationTeams } from "@watchpost/identity/service"
 import {
   OrganizationIdSchema,
   ProjectIdSchema,
-  ProjectSlugSchema,
+  SlugSchema,
   TeamIdSchema,
 } from "@watchpost/projects"
 import { provisionProject } from "@watchpost/projects/db"
@@ -21,7 +21,7 @@ runCli(
     {
       projectId: Argument.String("project-id").pipe(Argument.withSchema(ProjectIdSchema)),
       organizationId: Flag.String("organization").pipe(Flag.withSchema(OrganizationIdSchema)),
-      slug: Flag.String("slug").pipe(Flag.withSchema(ProjectSlugSchema)),
+      slug: Flag.String("slug").pipe(Flag.withSchema(SlugSchema)),
       teams: Flag.String("teams").pipe(Flag.withSchema(Schema.String)),
       projectRoot: Flag.String("project-root").pipe(Flag.optional),
     },

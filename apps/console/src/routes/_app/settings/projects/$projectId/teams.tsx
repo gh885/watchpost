@@ -1,18 +1,15 @@
 import { IconChevron } from "@sentry/icons/chevron"
+import { useQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 
-import {
-  organizationQueries,
-  useActiveOrganization,
-  useOrganizationTeams,
-} from "#/domains/organizations/queries.ts"
+import { organizationQueries, useActiveOrganization } from "#/domains/organizations/queries.ts"
 import { useProjects, useUpdateProject } from "#/domains/projects/queries.ts"
 import { SettingsPage } from "#/domains/settings/SettingsCard.tsx"
 import { PageHeader } from "#/layout/PageHeader.tsx"
 import { decodeTeamId } from "#/shared/api/ids.ts"
-import { pageTitle } from "#/shared/lib/route.ts"
 import { mutationToast } from "#/shared/query/mutations.ts"
+import { pageHead } from "#/shared/router/route.ts"
 import {
   Button,
   DropdownMenu,
@@ -27,12 +24,7 @@ export const Route = createFileRoute("/_app/settings/projects/$projectId/teams")
       await context.queryClient.query(organizationQueries.teams(context.organizationId))
     }
   },
-  head: ({ match }) => {
-    const { i18n } = match.context
-    return {
-      meta: [{ title: pageTitle(i18n, i18n.t("settings:project.teams.title")) }],
-    }
-  },
+  head: pageHead("settings:project.teams.title"),
   component: ProjectTeamsRoute,
 })
 
@@ -41,7 +33,7 @@ function ProjectTeamsRoute() {
   const { t } = useTranslation("settings")
   const { project } = useProjects(projectId)
   const { organizationId } = useActiveOrganization()
-  const teams = useOrganizationTeams(organizationId)
+  const teams = useQuery(organizationQueries.teams(organizationId))
   const update = useUpdateProject(projectId)
   const teamNames = new Map((teams.data ?? []).map((team) => [team.id, team.name]))
   const nameOf = (id: string) => teamNames.get(id) ?? id

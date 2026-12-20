@@ -21,10 +21,17 @@ export type LeaseHandle = {
   readonly token: string
 }
 
+export type LeaseClaimValues = {
+  readonly state: "processing"
+  readonly attempts: SQL
+  readonly leaseToken: SQL
+  readonly leaseUntil: SQL
+}
+
 const leaseOwned = (table: LeaseTable, lease: LeaseHandle) =>
   sql`${table.id} = ${lease.id} and ${table.leaseToken} = ${lease.token} and ${table.state} = 'processing'`
 
-export const claimLeaseCandidate = (
+const claimLeaseCandidate = (
   db: Queryable,
   table: LeaseTable,
 ): Effect.Effect<Option.Option<string>, UnavailableError> =>
@@ -45,8 +52,8 @@ export const claimLeaseCandidate = (
       }),
     )
 
-export const leaseClaimSet = (table: LeaseTable, leaseSeconds: number) => ({
-  state: "processing" as const,
+const leaseClaimSet = (table: LeaseTable, leaseSeconds: number): LeaseClaimValues => ({
+  state: "processing",
   attempts: sql`${table.attempts} + 1`,
   leaseToken: sql`gen_random_uuid()`,
   leaseUntil: sql`now() + ${leaseSeconds} * interval '1 second'`,
@@ -58,7 +65,7 @@ export const claimLease = <Row>(
   leaseSeconds: number,
   claimRow: (
     id: string,
-    values: ReturnType<typeof leaseClaimSet>,
+    values: LeaseClaimValues,
   ) => Effect.Effect<readonly Row[], UnavailableError>,
 ): Effect.Effect<Option.Option<Row>, UnavailableError> =>
   Effect.gen(function* () {

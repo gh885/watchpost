@@ -1,15 +1,16 @@
 import { IconAdd } from "@sentry/icons/add"
+import { useQuery } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
 import { Option } from "effect"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import { useActiveOrganization, useOrganizationTeams } from "#/domains/organizations/queries.ts"
+import { organizationQueries, useActiveOrganization } from "#/domains/organizations/queries.ts"
 import { ProjectIcon } from "#/domains/projects/ProjectIcon.tsx"
 import { useProjects } from "#/domains/projects/queries.ts"
 import { SettingsPage } from "#/domains/settings/SettingsCard.tsx"
 import { PageHeader } from "#/layout/PageHeader.tsx"
-import { pageHead } from "#/shared/lib/route.ts"
+import { pageHead } from "#/shared/router/route.ts"
 import { SearchInput } from "#/shared/ui/SearchInput.tsx"
 import { Button, Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/index.ts"
 
@@ -22,7 +23,7 @@ function ProjectListRoute() {
   const { t } = useTranslation("settings")
   const projects = useProjects()
   const { organizationId } = useActiveOrganization()
-  const teams = useOrganizationTeams(organizationId)
+  const teams = useQuery(organizationQueries.teams(organizationId))
   const [search, setSearch] = useState("")
   const term = search.trim().toLowerCase()
   const visible = projects.projects.filter((p) => term === "" || p.slug.includes(term))

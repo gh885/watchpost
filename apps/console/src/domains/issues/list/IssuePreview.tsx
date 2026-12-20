@@ -2,9 +2,9 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query"
 import type { Issue } from "@watchpost/contract"
 import { useTranslation } from "react-i18next"
 
+import { occurrenceKeys } from "#/domains/events/detail/event-view.ts"
 import { frameLocation } from "#/domains/events/detail/stack-trace/frames.ts"
 import { eventQueries } from "#/domains/events/queries.ts"
-import { occurrenceKeys } from "#/shared/lib/array.ts"
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/index.ts"
 
 function StackPreview({ issue, projectId }: { readonly issue: Issue; readonly projectId: string }) {

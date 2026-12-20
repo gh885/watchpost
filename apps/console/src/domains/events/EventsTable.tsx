@@ -10,7 +10,7 @@ import { Option } from "effect"
 import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
-import { formatTime } from "#/shared/lib/time.ts"
+import { formatTime } from "#/shared/lib/format.ts"
 import { Badge, DataTable, dataTableColumnMeta } from "@/index.ts"
 
 const features = tableFeatures({

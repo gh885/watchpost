@@ -25,7 +25,7 @@ import {
   ProjectSummarySchema,
   type OrganizationId,
   type ProjectId,
-  type ProjectSlug,
+  type Slug,
   type TeamId,
 } from "../index.ts"
 import { projectKeys } from "../key/tables.ts"
@@ -70,7 +70,7 @@ const insertProjectGraph = (
   input: {
     readonly projectId: string
     readonly organizationId: OrganizationId
-    readonly slug: ProjectSlug
+    readonly slug: Slug
     readonly teamIds: readonly TeamId[]
     readonly publicKey: string
     readonly platform?: string | null
@@ -236,7 +236,7 @@ export const projectStoreLayer = Layer.effect(
 export type ProvisionProjectInput = {
   readonly projectId: ProjectId
   readonly organizationId: OrganizationId
-  readonly slug: ProjectSlug
+  readonly slug: Slug
   readonly teamIds: readonly TeamId[]
   readonly projectRoot: Option.Option<string>
 }

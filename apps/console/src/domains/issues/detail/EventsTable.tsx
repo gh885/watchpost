@@ -19,8 +19,23 @@ import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
 import { eventQueries, type EventFilters } from "#/domains/events/queries.ts"
-import { formatUtcTime } from "#/shared/lib/time.ts"
+import { dateFormat } from "#/shared/lib/format.ts"
 import { Button, DataTable, dataTableColumnMeta } from "@/index.ts"
+
+const UTC_FULL_DATE_TIME_OPTIONS: Intl.DateTimeFormatOptions = {
+  year: "numeric",
+  month: "short",
+  day: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  hour12: false,
+  timeZone: "UTC",
+  timeZoneName: "short",
+}
+
+const formatUtcTime = (seconds: number, locale: string) =>
+  dateFormat(locale, UTC_FULL_DATE_TIME_OPTIONS).format(new Date(seconds * 1000))
 
 const PAGE_SIZE = 50
 const EMPTY_EVENTS: readonly EventSummary[] = []

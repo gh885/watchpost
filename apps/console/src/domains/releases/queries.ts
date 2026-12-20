@@ -1,12 +1,4 @@
-import {
-  infiniteQueryOptions,
-  queryOptions,
-  skipToken,
-  useQuery,
-  useSuspenseInfiniteQuery,
-  useSuspenseQuery,
-  type QueryKey,
-} from "@tanstack/react-query"
+import { infiniteQueryOptions, queryOptions, skipToken, type QueryKey } from "@tanstack/react-query"
 import type { IssueStatus, ProjectId, ReleaseStatus } from "@watchpost/contract"
 import { Option, type Effect } from "effect"
 
@@ -14,9 +6,8 @@ import { issueQueries } from "#/domains/issues/queries.ts"
 import { runApi, type ApiClient } from "#/shared/api/client.ts"
 import { decodeIssueId, decodeProjectId } from "#/shared/api/ids.ts"
 import { compact } from "#/shared/lib/object.ts"
-import { initialCursor } from "#/shared/query/cursor.ts"
 import { useInvalidatingMutation } from "#/shared/query/mutations.ts"
-import { hasId, projectScope } from "#/shared/query/scopes.ts"
+import { hasId, initialCursor, projectScope } from "#/shared/query/queries.ts"
 
 const PAGE_SIZE = 25
 
@@ -128,27 +119,6 @@ export const releaseQueries = {
         }),
     ),
 }
-
-export const useReleases = (projectId: string, query?: string) =>
-  useSuspenseInfiniteQuery(releaseQueries.list(projectId, query))
-
-export const useRelease = (projectId: string, version: string) =>
-  useSuspenseQuery(releaseQueries.detail(projectId, version))
-
-export const useReleaseCommits = (projectId?: string, version?: string) =>
-  useQuery(releaseQueries.commits(projectId, version))
-
-export const useReleaseFiles = (projectId?: string, version?: string) =>
-  useQuery(releaseQueries.files(projectId, version))
-
-export const useReleaseDeploys = (projectId?: string, version?: string) =>
-  useQuery(releaseQueries.deploys(projectId, version))
-
-export const useReleaseIssues = (projectId?: string, version?: string, status?: IssueStatus) =>
-  useQuery(releaseQueries.issues(projectId, version, status))
-
-export const useIssueReleases = (projectId?: string, issueId?: string) =>
-  useQuery(releaseQueries.forIssue(projectId, issueId))
 
 export const useUpdateReleaseStatus = (version: string) =>
   useInvalidatingMutation(

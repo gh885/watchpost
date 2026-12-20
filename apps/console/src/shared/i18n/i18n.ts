@@ -9,7 +9,7 @@ import {
   SUPPORTED_LOCALES,
   type AppLocale,
 } from "./locale.ts"
-import { NAMESPACES, RESOURCES } from "./resources.ts"
+import { NAMESPACES, RESOURCES } from "./locales.ts"
 
 function createI18n(locale: AppLocale): I18nInstance {
   const instance = createInstance()

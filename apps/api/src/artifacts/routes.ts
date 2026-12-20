@@ -6,7 +6,7 @@ import {
   ChecksumSchema,
 } from "@watchpost/artifacts"
 import { ArtifactStore } from "@watchpost/artifacts/service"
-import { TooLargeError } from "@watchpost/failure"
+import { InvalidError, TooLargeError } from "@watchpost/failure"
 import { Effect, Layer, Option, Schema, Stream } from "effect"
 import { Digest } from "effect/crypto"
 import { HttpServerRequest, HttpServerResponse, Multipart } from "effect/http"
@@ -15,7 +15,6 @@ import { requireOrganizationAccess, requireProjectWrite } from "../auth/organiza
 import { assertScope } from "../auth/scopes.ts"
 import {
   decodeJsonBody,
-  invalid,
   jsonResponse,
   orgRoute,
   organizationReference,
@@ -40,7 +39,7 @@ const MULTIPART_LIMITS = Multipart.limitsServices({
 
 const multipartFailure = (error: Multipart.MultipartError) =>
   error.reason._tag === "Parse" || error.reason._tag === "InternalError"
-    ? invalid("multipart 解析失败")
+    ? new InvalidError({ reason: "multipart 解析失败" })
     : new TooLargeError({ reason: "chunk 请求体超过限制" })
 
 const chunkPart = (part: Multipart.Part) =>
@@ -81,14 +80,14 @@ const uploadChunks = Effect.fn("artifacts.uploadChunks")(function* () {
     Effect.mapError(multipartFailure),
     Effect.provide(MULTIPART_LIMITS),
   )
-  if (parts.length === 0) return yield* invalid("请求里没有 chunk")
+  if (parts.length === 0) return yield* new InvalidError({ reason: "请求里没有 chunk" })
   const chunks = []
   for (const part of parts) {
     const checksum = yield* Schema.decodeEffect(ChecksumSchema)(part.name.toLowerCase()).pipe(
-      Effect.mapError(() => invalid("chunk 名不是 sha1")),
+      Effect.mapError(() => new InvalidError({ reason: "chunk 名不是 sha1" })),
     )
     if ((yield* digest.digestHex(Digest.sha1, part.content)) !== checksum) {
-      return yield* invalid(`chunk 校验和不匹配: ${checksum}`)
+      return yield* new InvalidError({ reason: `chunk 校验和不匹配: ${checksum}` })
     }
     chunks.push({ checksum, content: part.content })
   }

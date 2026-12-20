@@ -1,13 +1,22 @@
+import { useQuery } from "@tanstack/react-query"
 import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
-import { formatRelativeTime, formatShortDate } from "#/shared/lib/time.ts"
+import { dateFormat, formatRelativeTime } from "#/shared/lib/format.ts"
 import { TableCell, TableRow } from "@/index.ts"
 
-import { CommitHeading } from "./CommitHeading.tsx"
-import { commitAuthor } from "./format.ts"
-import { useReleaseCommits } from "./queries.ts"
+import { commitAuthor, CommitHeading } from "./CommitHeading.tsx"
+import { releaseQueries } from "./queries.ts"
 import { ReleaseQueryTable } from "./ReleaseTableCard.tsx"
+
+const SHORT_DATE_OPTIONS: Intl.DateTimeFormatOptions = {
+  year: "numeric",
+  month: "short",
+  day: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+}
 
 export function ReleaseCommitsPanel({
   projectId,
@@ -20,7 +29,7 @@ export function ReleaseCommitsPanel({
   const na = t("metrics.notAvailable")
   return (
     <ReleaseQueryTable
-      query={useReleaseCommits(projectId, version)}
+      query={useQuery(releaseQueries.commits(projectId, version))}
       select={(data) => data.commits}
       emptyTitle={t("detail.commits.empty")}
       headers={[
@@ -44,7 +53,9 @@ export function ReleaseCommitsPanel({
             {Option.match(commit.committed_at, {
               onNone: () => na,
               onSome: (s) => (
-                <span title={formatShortDate(s, i18n.language)}>
+                <span
+                  title={dateFormat(i18n.language, SHORT_DATE_OPTIONS).format(new Date(s * 1000))}
+                >
                   {formatRelativeTime(s, i18n.language, "short")}
                 </span>
               ),

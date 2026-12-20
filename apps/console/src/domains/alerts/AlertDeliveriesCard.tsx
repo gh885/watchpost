@@ -1,3 +1,4 @@
+import { useSuspenseQuery } from "@tanstack/react-query"
 import type { DeliveryView } from "@watchpost/contract"
 import { Option } from "effect"
 import type { TFunction } from "i18next"
@@ -5,7 +6,7 @@ import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { SettingsCard } from "#/domains/settings/SettingsCard.tsx"
-import { formatTime } from "#/shared/lib/time.ts"
+import { formatTime } from "#/shared/lib/format.ts"
 import { AsyncBoundary } from "#/shared/query/feedback.tsx"
 import {
   Badge,
@@ -22,7 +23,7 @@ import {
   Skeleton,
 } from "@/index.ts"
 
-import { useAlertDeliveries, useRetryAlertDelivery, type DeliveryState } from "./queries.ts"
+import { alertQueries, useRetryAlertDelivery, type DeliveryState } from "./queries.ts"
 
 const STATE_VALUES = ["pending", "processing", "delivered", "failed"] as const
 const STATE_VARIANT: Record<DeliveryState, "default" | "destructive" | "outline"> = {
@@ -112,7 +113,7 @@ function AlertDeliveriesList({
   readonly state?: DeliveryState | undefined
 }) {
   const { t, i18n } = useTranslation("settings")
-  const deliveries = useAlertDeliveries(projectId, state)
+  const deliveries = useSuspenseQuery(alertQueries.deliveries(projectId, state))
   const retry = useRetryAlertDelivery(projectId)
 
   if (deliveries.data.deliveries.length === 0) {

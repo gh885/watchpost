@@ -2,11 +2,10 @@ import { ingestQueueLayer, outcomeStoreLayer } from "@watchpost/inbox/db"
 import { projectStoreLayer } from "@watchpost/projects/db"
 import { problemErrorReporter } from "@watchpost/runtime/reporting"
 import { httpServeOptions, webCryptoLayer } from "@watchpost/runtime/runtime"
-import { Layer } from "effect"
-import { HttpRouter } from "effect/http"
+import { Effect, Layer } from "effect"
+import { HttpMiddleware, HttpRouter, HttpServerRequest } from "effect/http"
 
 import { apiRoutes } from "./api.ts"
-import { buildMiddleware } from "./http/middleware.ts"
 
 export interface RelayServerOptions {
   readonly maxBodyBytes: bigint
@@ -24,6 +23,11 @@ export const relayServerLayer = (options: RelayServerOptions) =>
     apiRoutes,
     httpServeOptions({
       ...options,
-      middleware: buildMiddleware(options.maxBodyBytes),
+      middleware: (app) =>
+        app.pipe(
+          HttpMiddleware.decompression(),
+          HttpMiddleware.cors({ exposedHeaders: ["x-sentry-rate-limits", "retry-after"] }),
+          Effect.provideService(HttpServerRequest.MaxBodySize, options.maxBodyBytes),
+        ),
     }),
   ).pipe(Layer.provide(problemErrorReporter))

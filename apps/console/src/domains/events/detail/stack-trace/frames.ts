@@ -1,6 +1,6 @@
 import type { StoredEvent } from "@watchpost/contract"
 
-import { occurrenceKeys } from "#/shared/lib/array.ts"
+import { occurrenceKeys } from "#/domains/events/detail/event-view.ts"
 
 export type ExceptionValue = NonNullable<StoredEvent["event"]["exception"]>["values"][number]
 export type Frame = NonNullable<ExceptionValue["stacktrace"]>["frames"][number]

@@ -14,11 +14,4 @@ export {
   type SymbolicationIssueCode,
   type SymbolicationResult,
 } from "./model.ts"
-export {
-  contextOf,
-  originalPosition,
-  parseSourcemap,
-  sourceContent,
-  sourcemapEntryFor,
-} from "./sourcemap.ts"
 export { symbolicateStacktrace } from "./symbolicate.ts"

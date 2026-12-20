@@ -5,8 +5,6 @@ import {
   useMutation,
   useQuery,
   useQueryClient,
-  useSuspenseInfiniteQuery,
-  useSuspenseQuery,
 } from "@tanstack/react-query"
 import type { CreateProjectArgs, ProjectListItem, UpdateProjectArgs } from "@watchpost/contract"
 import { Option } from "effect"
@@ -15,9 +13,8 @@ import { useActiveOrganization } from "#/domains/organizations/queries.ts"
 import { runApi } from "#/shared/api/client.ts"
 import { decodeOrganizationId, decodeProjectId } from "#/shared/api/ids.ts"
 import { compact } from "#/shared/lib/object.ts"
-import { initialCursor } from "#/shared/query/cursor.ts"
 import { useInvalidatingMutation } from "#/shared/query/mutations.ts"
-import { hasId, organizationScope, projectScope } from "#/shared/query/scopes.ts"
+import { hasId, initialCursor, organizationScope, projectScope } from "#/shared/query/queries.ts"
 
 export const projectQueries = {
   byOrganization: (organizationId?: string) =>
@@ -121,9 +118,6 @@ export function useProjects(projectId?: string) {
   }
 }
 
-export const useProjectKeys = (projectId: string) =>
-  useSuspenseQuery(projectKeyQueries.list(projectId))
-
 export const useCreateProject = () => {
   const { organizationId } = useActiveOrganization()
   return useInvalidatingMutation(
@@ -206,12 +200,6 @@ export const useDeleteProjectKey = (projectId: string) =>
       ),
     () => [projectKeyQueries.list(projectId).queryKey],
   )
-
-export const useArtifactBundles = (projectId: string, query?: string) =>
-  useSuspenseInfiniteQuery(artifactQueries.list(projectId, query))
-
-export const useArtifactBundle = (projectId: string, bundleId: string) =>
-  useSuspenseQuery(artifactQueries.detail(projectId, bundleId))
 
 export const useDeleteArtifactBundle = (projectId: string) =>
   useInvalidatingMutation(

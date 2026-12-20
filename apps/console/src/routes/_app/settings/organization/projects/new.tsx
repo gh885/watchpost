@@ -1,19 +1,20 @@
+import { useQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
-import { Option } from "effect"
+import { SlugSchema } from "@watchpost/contract"
+import { Option, Schema } from "effect"
 import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
-import { useActiveOrganization, useOrganizationTeams } from "#/domains/organizations/queries.ts"
+import { organizationQueries, useActiveOrganization } from "#/domains/organizations/queries.ts"
 import { PLATFORMS } from "#/domains/projects/platforms.ts"
 import { ProjectIcon } from "#/domains/projects/ProjectIcon.tsx"
 import { useCreateProject } from "#/domains/projects/queries.ts"
-import { decodeSlug } from "#/domains/projects/slug.ts"
 import { SettingsPage } from "#/domains/settings/SettingsCard.tsx"
 import { PageHeader } from "#/layout/PageHeader.tsx"
 import { UnsavedChangesBlocker } from "#/layout/RouteFeedback.tsx"
 import { decodeOrganizationId, decodeTeamId } from "#/shared/api/ids.ts"
-import { pageHead } from "#/shared/lib/route.ts"
 import { mutationToast } from "#/shared/query/mutations.ts"
+import { pageHead } from "#/shared/router/route.ts"
 import {
   AppForm,
   Button,
@@ -30,13 +31,14 @@ export const Route = createFileRoute("/_app/settings/organization/projects/new")
 })
 
 const INITIAL_TEAMS: string[] = []
+const decodeSlug = Schema.decodeOption(SlugSchema)
 
 function NewProjectRoute() {
   const { t } = useTranslation("settings")
   const { t: tc } = useTranslation("common")
   const navigate = Route.useNavigate()
   const { organizationId } = useActiveOrganization()
-  const teams = useOrganizationTeams(organizationId)
+  const teams = useQuery(organizationQueries.teams(organizationId))
   const create = useCreateProject()
 
   const platformOptions = useMemo<readonly SelectFieldOption[]>(

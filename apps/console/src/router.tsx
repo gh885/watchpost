@@ -1,8 +1,7 @@
-import { QueryClientProvider } from "@tanstack/react-query"
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { createRouter } from "@tanstack/react-router"
 import { I18nextProvider } from "react-i18next"
 
-import { createQueryClient } from "#/app/query-client.ts"
 import type { SectionId, SettingsScope } from "#/layout/nav.ts"
 import { PagePending, RouteError } from "#/layout/RouteFeedback.tsx"
 import { getI18n } from "#/shared/i18n/i18n.ts"
@@ -11,7 +10,14 @@ import { ThemeProvider, Toaster, TooltipProvider } from "@/index.ts"
 import { routeTree } from "./routeTree.gen.ts"
 
 export function getRouter() {
-  const queryClient = createQueryClient()
+  const queryClient = new QueryClient({
+    defaultOptions: {
+      queries: {
+        staleTime: 15_000,
+        retry: false,
+      },
+    },
+  })
   const i18n = getI18n()
 
   return createRouter({

@@ -1,8 +1,9 @@
+import { InvalidError } from "@watchpost/failure"
 import { Identity } from "@watchpost/identity/service"
 import { Effect, Layer } from "effect"
 import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
 
-import { invalid, toResponse } from "../http/route.ts"
+import { toResponse } from "../http/route.ts"
 
 export const authRoutes = Layer.unwrap(
   Effect.gen(function* () {
@@ -14,7 +15,7 @@ export const authRoutes = Layer.unwrap(
         Effect.gen(function* () {
           const request = yield* HttpServerRequest.HttpServerRequest
           const web = yield* HttpServerRequest.toWeb(request).pipe(
-            Effect.mapError(() => invalid("UnreadableRequest")),
+            Effect.mapError(() => new InvalidError({ reason: "UnreadableRequest" })),
           )
           const response = yield* identity.handler(web)
           return HttpServerResponse.fromWeb(response)

@@ -1,7 +1,20 @@
 import { memo, useState, type PointerEvent } from "react"
 import { useTranslation } from "react-i18next"
 
-import { compactNumberFormat, utcTrendDateFormat } from "#/shared/lib/intl.ts"
+import { dateFormat, numberFormat } from "#/shared/lib/format.ts"
+
+const COMPACT_NUMBER_OPTIONS: Intl.NumberFormatOptions = { notation: "compact" }
+
+const UTC_TREND_DATE_OPTIONS: Intl.DateTimeFormatOptions = {
+  month: "short",
+  day: "numeric",
+  year: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+  timeZone: "UTC",
+  timeZoneName: "short",
+}
 
 const VIEW_WIDTH = 159
 const VIEW_HEIGHT = 36
@@ -68,7 +81,9 @@ export const IssueTrend = memo(function IssueTrend({
   const hoveredValue = hovered === null ? undefined : trend[hovered]
   const hoveredDate =
     hovered !== null && start !== undefined && interval !== undefined
-      ? utcTrendDateFormat(i18n.language).format(new Date((start + hovered * interval) * 1000))
+      ? dateFormat(i18n.language, UTC_TREND_DATE_OPTIONS).format(
+          new Date((start + hovered * interval) * 1000),
+        )
       : undefined
 
   return (
@@ -129,7 +144,7 @@ export const IssueTrend = memo(function IssueTrend({
             data-slot="issue-trend-peak"
             className="pointer-events-none absolute top-0 right-0 text-micro leading-none text-muted-foreground"
           >
-            {compactNumberFormat(i18n.language).format(peak)}
+            {numberFormat(i18n.language, COMPACT_NUMBER_OPTIONS).format(peak)}
           </span>
         )}
       </div>

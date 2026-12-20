@@ -42,7 +42,7 @@ export const originalPosition = (
       })
 }
 
-export const sourceContent = (
+const sourceContent = (
   trace: TraceMap,
   bundle: BundleSource,
   source: string,

@@ -11,9 +11,9 @@ import {
   type PaginationState,
 } from "@tanstack/react-table"
 import type { Issue, IssuePriority, IssueTrendRange } from "@watchpost/contract"
-import { Option } from "effect"
+import { Option, Schema } from "effect"
 import type { TFunction } from "i18next"
-import { useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react"
+import { useCallback, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
 import { AssigneeMenu } from "#/domains/issues/controls/AssigneeMenu.tsx"
@@ -22,6 +22,7 @@ import { formatIssueShortId, splitIssueTitle } from "#/domains/issues/format.ts"
 import type { IssueStatusUpdate } from "#/domains/issues/queries.ts"
 import type { OrganizationMember } from "#/domains/organizations/queries.ts"
 import { ProjectIcon } from "#/domains/projects/ProjectIcon.tsx"
+import { useStoredState } from "#/shared/lib/storage.ts"
 import {
   Button,
   Checkbox,
@@ -43,7 +44,28 @@ import { IssueCount } from "./IssueCount.tsx"
 import { IssuePreview } from "./IssuePreview.tsx"
 import { IssueTime } from "./IssueTime.tsx"
 import { IssueTrend } from "./IssueTrend.tsx"
-import { useIssueReadState } from "./read-state.ts"
+
+const READ_LIMIT = 1000
+const EMPTY_READ_IDS: readonly string[] = []
+const decodeReadIds = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Array(Schema.String)))
+const parseReadIds = (raw: Option.Option<string>): readonly string[] =>
+  Option.flatMap(raw, decodeReadIds).pipe(Option.getOrElse(() => EMPTY_READ_IDS))
+const serializeReadIds = (ids: readonly string[]): string =>
+  JSON.stringify(ids.slice(0, READ_LIMIT))
+
+function useIssueReadState(key: string) {
+  const [ids, , updateIds] = useStoredState(key, parseReadIds, serializeReadIds, EMPTY_READ_IDS)
+  const read = useMemo(() => new Set(ids), [ids])
+  const markRead = useCallback(
+    (nextIds: string | readonly string[]) => {
+      updateIds((previous) => [
+        ...new Set([...(typeof nextIds === "string" ? [nextIds] : nextIds), ...previous]),
+      ])
+    },
+    [updateIds],
+  )
+  return { read, markRead }
+}
 
 const PAGE_SIZE = 50
 const INITIAL_PAGINATION: PaginationState = { pageIndex: 0, pageSize: PAGE_SIZE }

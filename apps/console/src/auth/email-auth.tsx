@@ -8,7 +8,7 @@ import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { authClient, sessionQueries } from "#/auth/client.ts"
-import { useSocialProviders } from "#/shared/api/public-config.ts"
+import { usePublicConfig } from "#/shared/api/public-config.ts"
 import { Alert, AlertDescription, AppForm, Button, toast, useAppForm } from "@/index.ts"
 
 type EmailAuthView =
@@ -20,7 +20,7 @@ export function EmailAuth() {
   const { t } = useTranslation("app")
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const providers = useSocialProviders()
+  const providers = usePublicConfig().socialProviders
   const [view, setView] = useState<EmailAuthView>({ kind: "signIn" })
   const isRecovery = view.kind !== "signIn"
   const recoverySent = view.kind === "recoverySent"

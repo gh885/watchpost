@@ -1,23 +1,19 @@
 import { IconDelete } from "@sentry/icons/delete"
 import { IconUpload } from "@sentry/icons/upload"
+import { useSuspenseInfiniteQuery } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import {
-  artifactQueries,
-  useArtifactBundles,
-  useDeleteArtifactBundle,
-} from "#/domains/projects/queries.ts"
+import { artifactQueries, useDeleteArtifactBundle } from "#/domains/projects/queries.ts"
 import { parseSourceMapsSearch } from "#/domains/projects/search.ts"
 import { BundleMetaList, DebugIdList } from "#/domains/projects/SourceMapMeta.tsx"
 import { SettingsPage } from "#/domains/settings/SettingsCard.tsx"
 import { PageHeader } from "#/layout/PageHeader.tsx"
-import { formatBytes } from "#/shared/lib/intl.ts"
-import { pageHead } from "#/shared/lib/route.ts"
-import { formatTime } from "#/shared/lib/time.ts"
+import { formatBytes, formatTime } from "#/shared/lib/format.ts"
 import { LoadMoreButton } from "#/shared/query/feedback.tsx"
 import { mutationToast } from "#/shared/query/mutations.ts"
+import { pageHead } from "#/shared/router/route.ts"
 import { ConfirmDialog } from "#/shared/ui/ConfirmDialog.tsx"
 import { SearchInput } from "#/shared/ui/SearchInput.tsx"
 import { Badge, Button } from "@/index.ts"
@@ -37,7 +33,7 @@ function ProjectSourceMapsRoute() {
   const navigate = Route.useNavigate()
   const { t, i18n } = useTranslation("settings")
   const [draft, setDraft] = useState(search.query ?? "")
-  const bundles = useArtifactBundles(projectId, search.query)
+  const bundles = useSuspenseInfiniteQuery(artifactQueries.list(projectId, search.query))
   const remove = useDeleteArtifactBundle(projectId)
   const [deleting, setDeleting] = useState<string | undefined>(undefined)
 

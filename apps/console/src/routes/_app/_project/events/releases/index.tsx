@@ -1,20 +1,20 @@
 import { IconChevron } from "@sentry/icons/chevron"
 import { IconInfo } from "@sentry/icons/info"
 import { IconReleases } from "@sentry/icons/releases"
+import { useSuspenseInfiniteQuery } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
 import type { ProjectListItem } from "@watchpost/contract"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { useProjects } from "#/domains/projects/queries.ts"
-import { releaseQueries, useReleases } from "#/domains/releases/queries.ts"
+import { releaseQueries } from "#/domains/releases/queries.ts"
 import { DisabledFilter } from "#/domains/releases/ReleaseTableCard.tsx"
 import { parseReleasesSearch } from "#/domains/releases/search.ts"
 import { PageHeader } from "#/layout/PageHeader.tsx"
-import { numberFormat } from "#/shared/lib/intl.ts"
-import { pageHead } from "#/shared/lib/route.ts"
-import { formatRelativeTime } from "#/shared/lib/time.ts"
+import { formatRelativeTime, numberFormat } from "#/shared/lib/format.ts"
 import { LoadMoreButton } from "#/shared/query/feedback.tsx"
+import { pageHead } from "#/shared/router/route.ts"
 import { SearchInput } from "#/shared/ui/SearchInput.tsx"
 import {
   Button,
@@ -165,7 +165,7 @@ function ReleasesList({
   readonly onClear: () => void
 }) {
   const { t, i18n } = useTranslation("releases")
-  const releases = useReleases(project.projectId, query)
+  const releases = useSuspenseInfiniteQuery(releaseQueries.list(project.projectId, query))
   const columns = [
     [t("columns.release"), "flex-1"],
     [t("columns.project"), "w-40 shrink-0"],

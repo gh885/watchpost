@@ -248,14 +248,6 @@ export interface TestPostgresOptions {
   readonly truncateEach?: boolean
 }
 
-export const withTestPostgres = (
-  name: string,
-  body: (it: Vitest.MethodsNonLive<TestPostgresServices>) => void,
-  options?: TestPostgresOptions,
-): void => {
-  withTestPostgresLayer(name, Layer.empty, body, options)
-}
-
 export const withTestPostgresLayer = <R, E>(
   name: string,
   extend: Layer.Layer<R, E, TestPostgresServices>,

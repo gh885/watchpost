@@ -3,13 +3,13 @@ import {
   queryOptions,
   skipToken,
   useMutation,
-  useQuery,
   useQueryClient,
   type QueryKey,
 } from "@tanstack/react-query"
 import type {
   GetIssueArgs,
   Issue,
+  IssueActivityCursor,
   IssuePriority,
   IssueStatus,
   IssueTagSort,
@@ -21,12 +21,10 @@ import { Option, type Effect } from "effect"
 
 import { runApi, type ApiClient } from "#/shared/api/client.ts"
 import { decodeEventId, decodeIssueId, decodeProjectId } from "#/shared/api/ids.ts"
-import { uniqueBy } from "#/shared/lib/array.ts"
+import { resolveRangeWindow } from "#/shared/lib/format.ts"
 import { compact } from "#/shared/lib/object.ts"
-import { resolveRangeWindow } from "#/shared/lib/time.ts"
-import { initialCursor, initialActivityCursor } from "#/shared/query/cursor.ts"
 import { useInvalidatingMutation } from "#/shared/query/mutations.ts"
-import { hasId, projectScope } from "#/shared/query/scopes.ts"
+import { hasId, initialCursor, projectScope } from "#/shared/query/queries.ts"
 
 export type IssueArchiveOptions = {
   readonly ignoreDuration?: number
@@ -106,11 +104,11 @@ export const issueQueries = {
             }
           : skipToken,
       getNextPageParam: (page) => Option.getOrUndefined(page.nextCursor),
-      select: (data) =>
-        uniqueBy(
-          data.pages.flatMap((page) => page.issues),
-          (issue) => issue.id,
-        ),
+      select: (data) => [
+        ...new Map(
+          data.pages.flatMap((page) => page.issues).map((issue) => [issue.id, issue]),
+        ).values(),
+      ],
     }),
   details: (projectId?: string) => [...issueQueries.all(projectId), "detail"] as const,
   detailScope: (projectId?: string, issueId?: string) =>
@@ -187,7 +185,7 @@ export const issueQueries = {
   activities: (projectId?: string, issueId?: string) =>
     infiniteQueryOptions({
       queryKey: [...issueQueries.detailScope(projectId, issueId), "activities"] as const,
-      initialPageParam: initialActivityCursor,
+      initialPageParam: undefined as IssueActivityCursor | undefined,
       queryFn:
         hasId(projectId) && hasId(issueId)
           ? ({ pageParam, signal }) =>
@@ -262,13 +260,6 @@ export const issueQueries = {
         : skipToken,
     }),
 }
-
-export const useIssueTagValues = (projectId?: string, key?: string) =>
-  useQuery(issueQueries.tagValues(projectId, key))
-
-export const useIssueTagKeys = (projectId?: string) => useQuery(issueQueries.tagKeys(projectId))
-
-export const useSavedIssueViews = (projectId?: string) => useQuery(issueQueries.views(projectId))
 
 const useIssueMutation = <A, E, TVariables>(
   keys: readonly QueryKey[],

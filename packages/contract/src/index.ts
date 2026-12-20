@@ -16,7 +16,6 @@ export {
 } from "./problem.ts"
 
 export {
-  alertsGroup,
   type AlertHitView,
   type AlertRuleId,
   type AlertRuleView,
@@ -24,18 +23,13 @@ export {
 } from "./groups/alerts.ts"
 export {
   ArtifactBundleSchema,
-  artifactsGroup,
   type ArtifactBundle,
   type ArtifactBundleDetail,
   type ArtifactBundleFile,
 } from "./groups/artifacts.ts"
-export { configGroup } from "./groups/config.ts"
-export { eventsGroup } from "./groups/events.ts"
 export { healthGroup } from "./groups/health.ts"
-export { issuesGroup } from "./groups/issues.ts"
 export { type ProjectListItem } from "./groups/projects.ts"
 export {
-  releasesGroup,
   type IssueRelease,
   type ReleaseCommit,
   type ReleaseDeploy,
@@ -43,12 +37,7 @@ export {
   type ReleaseStatus,
   type ReleaseSummary,
 } from "./groups/releases.ts"
-export { tokensGroup } from "./groups/tokens.ts"
-export {
-  OrganizationUsageResponseSchema,
-  ProjectUsageResponseSchema,
-  usageGroup,
-} from "./groups/usage.ts"
+export { OrganizationUsageResponseSchema, ProjectUsageResponseSchema } from "./groups/usage.ts"
 
 export { PAGE_LIMIT_MAX } from "./schema/pagination.ts"
 
@@ -140,7 +129,7 @@ export {
   type TraceId,
   type TraceSpan,
 } from "@watchpost/traces"
-export { TraceResponseSchema, tracesGroup, type TraceResponse } from "./groups/traces.ts"
+export { TraceResponseSchema, type TraceResponse } from "./groups/traces.ts"
 export {
   CursorSchema,
   IssueActivityCursorSchema,

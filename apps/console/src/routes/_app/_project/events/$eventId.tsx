@@ -5,9 +5,16 @@ import { useTranslation } from "react-i18next"
 import { eventQueries } from "#/domains/events/queries.ts"
 import { useProjects } from "#/domains/projects/queries.ts"
 import { PageHeader } from "#/layout/PageHeader.tsx"
-import { pageHead, queryOrNotFound } from "#/shared/lib/route.ts"
-import { formatTime } from "#/shared/lib/time.ts"
-import { JsonCodeBlock } from "#/shared/ui/JsonCodeBlock.tsx"
+import { formatTime } from "#/shared/lib/format.ts"
+import { pageHead, queryOrNotFound } from "#/shared/router/route.ts"
+import {
+  CodeBlock,
+  CodeBlockActions,
+  CodeBlockContent,
+  CodeBlockCopyButton,
+  CodeBlockLine,
+} from "@/components/ui/code-block.tsx"
+import { useHighlightedCode } from "@/hooks/use-highlighted-code.ts"
 import { Badge, Card, CardContent, Tabs, TabsContent, TabsList, TabsTrigger } from "@/index.ts"
 
 export const Route = createFileRoute("/_app/_project/events/$eventId")({
@@ -39,6 +46,29 @@ function EventDetailRoute() {
         <EventDetailContent projectId={projects.project.projectId} eventId={eventId} />
       </div>
     </>
+  )
+}
+
+function JsonCodeBlock({ code }: { readonly code: string }) {
+  const { t } = useTranslation("common")
+  const lines = useHighlightedCode(code, "json")
+
+  return (
+    <CodeBlock>
+      <CodeBlockActions>
+        <CodeBlockCopyButton
+          value={code}
+          copyLabel={t("actions.copy")}
+          copiedLabel={t("actions.copied")}
+          failedLabel={t("actions.copyFailed")}
+        />
+      </CodeBlockActions>
+      <CodeBlockContent wrap>
+        {lines.map((line) => (
+          <CodeBlockLine key={line.key}>{line.content}</CodeBlockLine>
+        ))}
+      </CodeBlockContent>
+    </CodeBlock>
   )
 }
 

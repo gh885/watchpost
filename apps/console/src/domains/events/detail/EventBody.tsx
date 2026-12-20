@@ -9,9 +9,8 @@ import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent } fr
 import { useTranslation } from "react-i18next"
 
 import { eventJsonUrl } from "#/domains/events/queries.ts"
-import { scrollElementIntoView } from "#/shared/lib/scroll.ts"
+import { formatTime } from "#/shared/lib/format.ts"
 import { useStuck } from "#/shared/lib/stuck.ts"
-import { formatTime } from "#/shared/lib/time.ts"
 import { Button } from "@/index.ts"
 
 import { EventBreadcrumbs } from "./breadcrumbs/Breadcrumbs.tsx"
@@ -70,7 +69,10 @@ export function EventBody({
     pendingJumpIdRef.current = null
     const frame = window.requestAnimationFrame(() => {
       const target = document.getElementById(pendingJumpId)
-      if (target !== null) scrollElementIntoView(target)
+      if (target !== null) {
+        const reduced = window.matchMedia("(prefers-reduced-motion: reduce)").matches
+        target.scrollIntoView({ behavior: reduced ? "auto" : "smooth", block: "start" })
+      }
     })
     return () => {
       window.cancelAnimationFrame(frame)

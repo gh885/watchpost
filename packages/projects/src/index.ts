@@ -19,9 +19,6 @@ export const SlugSchema = Schema.String.check(
 )
 export type Slug = typeof SlugSchema.Type
 
-export const ProjectSlugSchema = SlugSchema
-export type ProjectSlug = Slug
-
 export const ProjectProfileSchema = Schema.Struct({
   projectId: ProjectIdSchema,
   organizationId: OrganizationIdSchema,
@@ -49,11 +46,6 @@ export const ProjectSummarySchema = Schema.Struct({
   teamIds: Schema.Array(TeamIdSchema),
 })
 export type ProjectSummary = typeof ProjectSummarySchema.Type
-
-export const profileOf = (summary: ProjectSummary): ProjectProfile => {
-  const { teamIds: _teamIds, ...profile } = summary
-  return profile
-}
 
 export const CreateProjectInputSchema = Schema.Struct({
   organizationId: OrganizationIdSchema,

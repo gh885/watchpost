@@ -1,4 +1,10 @@
-import { CorruptError, FailureSchema, UnavailableError } from "@watchpost/failure"
+import {
+  CorruptError,
+  type Failure,
+  FailureSchema,
+  toFailureRecord,
+  UnavailableError,
+} from "@watchpost/failure"
 import {
   Database,
   Db,
@@ -16,7 +22,8 @@ import { Effect, Layer, Option, Schema } from "effect"
 import { type Delivery, type IngestError, IngestQueue } from "./service.ts"
 import { encodeInboxInsert, inbox, inboxColumns } from "./tables.ts"
 
-const encodeFailure = Schema.encodeEffect(Schema.fromJsonString(FailureSchema))
+const encodeFailureRecord = Schema.encodeEffect(Schema.fromJsonString(FailureSchema))
+const encodeFailure = (failure: Failure) => encodeFailureRecord(toFailureRecord(failure))
 const decodeInbox = Schema.decodeUnknownEffect(inboxColumns)
 
 const claimNext = Effect.fn("IngestQueue.claimNext")(function* (

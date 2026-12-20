@@ -3,7 +3,7 @@ import { Option } from "effect"
 import type { TFunction } from "i18next"
 
 import { formatUnknownValue, type BreadcrumbView } from "#/domains/events/detail/event-view.ts"
-import { dateFormat } from "#/shared/lib/intl.ts"
+import { dateFormat } from "#/shared/lib/format.ts"
 
 export type BreadcrumbSort = "newest" | "oldest"
 export type BreadcrumbTimeDisplay = "absolute" | "relative"

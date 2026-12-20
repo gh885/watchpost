@@ -2,13 +2,10 @@ import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query"
 import type { ListEventsArgs } from "@watchpost/contract"
 import { Option } from "effect"
 
-import { runApi } from "#/shared/api/client.ts"
+import { API_BASE_URL, runApi } from "#/shared/api/client.ts"
 import { decodeEventId, decodeIssueId, decodeProjectId } from "#/shared/api/ids.ts"
-import { uniqueBy } from "#/shared/lib/array.ts"
-import { API_BASE_URL } from "#/shared/lib/env.ts"
 import { compact } from "#/shared/lib/object.ts"
-import { initialCursor } from "#/shared/query/cursor.ts"
-import { projectScope } from "#/shared/query/scopes.ts"
+import { initialCursor, projectScope } from "#/shared/query/queries.ts"
 
 export const eventJsonUrl = (projectId: string, eventId: string) =>
   `${API_BASE_URL}/api/${projectId}/events/${eventId}/json`
@@ -38,11 +35,11 @@ export const eventQueries = {
           signal,
         ),
       getNextPageParam: (page) => Option.getOrUndefined(page.nextCursor),
-      select: (data) =>
-        uniqueBy(
-          data.pages.flatMap((page) => page.events),
-          (event) => event.event_id,
-        ),
+      select: (data) => [
+        ...new Map(
+          data.pages.flatMap((page) => page.events).map((event) => [event.event_id, event]),
+        ).values(),
+      ],
     })
   },
   details: (projectId?: string) => [...eventQueries.all(projectId), "detail"] as const,

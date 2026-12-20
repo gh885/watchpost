@@ -1,14 +1,14 @@
+import { useSuspenseQuery } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
 import type { ArtifactBundleFile } from "@watchpost/contract"
 import { useTranslation } from "react-i18next"
 
-import { artifactQueries, useArtifactBundle } from "#/domains/projects/queries.ts"
+import { artifactQueries } from "#/domains/projects/queries.ts"
 import { BundleMetaList, DebugIdList } from "#/domains/projects/SourceMapMeta.tsx"
 import { SettingsPage } from "#/domains/settings/SettingsCard.tsx"
 import { PageHeader } from "#/layout/PageHeader.tsx"
-import { formatBytes } from "#/shared/lib/intl.ts"
-import { pageHead, queryOrNotFound } from "#/shared/lib/route.ts"
-import { formatTime } from "#/shared/lib/time.ts"
+import { formatBytes, formatTime } from "#/shared/lib/format.ts"
+import { pageHead, queryOrNotFound } from "#/shared/router/route.ts"
 import { buttonVariants } from "@/index.ts"
 
 export const Route = createFileRoute("/_app/settings/projects/$projectId/source-maps/$bundleId")({
@@ -48,7 +48,7 @@ function ProjectSourceMapBundleRoute() {
   const { t, i18n } = useTranslation("settings")
   const {
     data: { bundle, files },
-  } = useArtifactBundle(projectId, bundleId)
+  } = useSuspenseQuery(artifactQueries.detail(projectId, bundleId))
   const typeLabel = (type: ArtifactBundleFile["type"]) =>
     type === "source_map"
       ? t("sourceMaps.typeSourceMap")

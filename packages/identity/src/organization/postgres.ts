@@ -1,15 +1,10 @@
-import { Db, type Queryable, atDatabase, decodeFirst, decodeRows } from "@watchpost/postgres"
-import {
-  type OrganizationId,
-  OrganizationIdSchema,
-  type TeamId,
-  TeamIdSchema,
-} from "@watchpost/projects"
+import { Db, atDatabase, decodeFirst, decodeRows } from "@watchpost/postgres"
+import { OrganizationIdSchema, type TeamId, TeamIdSchema } from "@watchpost/projects"
 import { and, eq, inArray, or } from "drizzle-orm"
 import { Effect, Layer, Option, Schema } from "effect"
 
 import { OrgRoleSchema, OrganizationRefSchema } from "../index.ts"
-import { type MembershipError, MembershipStore, OrganizationStore } from "../service.ts"
+import { MembershipStore, OrganizationStore } from "../service.ts"
 import { organizationMembers, organizations, teamMembers, teams } from "./tables.ts"
 
 const decodeRefFirst = decodeFirst(OrganizationRefSchema)
@@ -20,19 +15,6 @@ const toTeamSet = (rows: readonly { readonly teamId: string }[]) =>
   decodeTeamIds(rows.map((row) => row.teamId)).pipe(
     Effect.map((ids): ReadonlySet<TeamId> => new Set(ids)),
   )
-
-const queryOrganizationTeams = (db: Queryable, organizationId: OrganizationId) =>
-  db
-    .select({ teamId: teams.id })
-    .from(teams)
-    .where(eq(teams.organizationId, organizationId))
-    .pipe(atDatabase, Effect.flatMap(toTeamSet))
-
-export const organizationTeamIds = Effect.fn("identity.organizationTeamIds")(function* (
-  organizationId: OrganizationId,
-): Effect.fn.Return<ReadonlySet<TeamId>, MembershipError, Db> {
-  return yield* queryOrganizationTeams(yield* Db, organizationId)
-})
 
 export const organizationStoreLayer = Layer.effect(
   OrganizationStore,
@@ -85,7 +67,11 @@ export const membershipStoreLayer = Layer.effect(
           .pipe(atDatabase, Effect.flatMap(toTeamSet))
       }),
       organizationTeams: Effect.fn("MembershipStore.organizationTeams")(function* (organizationId) {
-        return yield* queryOrganizationTeams(db, organizationId)
+        return yield* db
+          .select({ teamId: teams.id })
+          .from(teams)
+          .where(eq(teams.organizationId, organizationId))
+          .pipe(atDatabase, Effect.flatMap(toTeamSet))
       }),
     }),
   ),

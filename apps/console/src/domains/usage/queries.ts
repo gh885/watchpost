@@ -1,9 +1,8 @@
 import { queryOptions } from "@tanstack/react-query"
-import { Effect } from "effect"
 
-import { ApiClient, apiRuntime } from "#/shared/api/client.ts"
+import { runApi } from "#/shared/api/client.ts"
 import { decodeOrganizationId } from "#/shared/api/ids.ts"
-import { organizationScope } from "#/shared/query/scopes.ts"
+import { organizationScope } from "#/shared/query/queries.ts"
 
 export const USAGE_RANGES = ["24h", "7d", "30d"] as const
 export type UsageRange = (typeof USAGE_RANGES)[number]
@@ -25,14 +24,13 @@ export const usageQueries = {
       queryFn: ({ signal }) => {
         const end = Math.floor(Date.now() / 1000)
         const [seconds, intervalSeconds] = RANGE_SECONDS[range]
-        return apiRuntime.runPromise(
-          Effect.flatMap(ApiClient, (api) =>
+        return runApi(
+          (api) =>
             api.usage.getOrganizationUsage({
               params: { organizationId: decodeOrganizationId(organizationId) },
               query: { start: end - seconds, end, intervalSeconds, groupBy: [...groupBy] },
             }),
-          ),
-          { signal },
+          signal,
         )
       },
     }),
