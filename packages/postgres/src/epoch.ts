@@ -25,3 +25,9 @@ export const epochOfNullable = (column: AnyPgColumn) =>
   sql<number | null>`extract(epoch from ${column})::double precision`.mapWith((value: unknown) =>
     value === null ? null : Number(value),
   )
+
+export const epochIntervals = (start: number, end: number, step: number): number[] => {
+  const first = Math.floor(start / step) * step
+  const count = Math.max(0, Math.ceil((end - first) / step))
+  return Array.from({ length: count }, (_, index) => first + index * step)
+}

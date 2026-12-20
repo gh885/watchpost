@@ -1,4 +1,5 @@
 import { epochSeconds } from "@watchpost/postgres"
+import { sql } from "drizzle-orm"
 import { createInsertSchema } from "drizzle-orm/effect-schema"
 import { boolean, index, jsonb, primaryKey, snakeCase, text, timestamp } from "drizzle-orm/pg-core"
 import { Schema } from "effect"
@@ -23,6 +24,7 @@ export const spans = snakeCase.table(
     measurements: jsonb().$type<Readonly<Record<string, number>>>().notNull().default({}),
     release: text(),
     environment: text(),
+    userKey: text(),
     receivedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
@@ -33,6 +35,10 @@ export const spans = snakeCase.table(
       table.startTimestamp,
       table.spanId,
     ),
+    index("spans_transactions_start_idx")
+      .on(table.projectId, table.startTimestamp, table.spanId)
+      .where(sql`${table.isTransaction}`),
+    index("spans_project_start_idx").on(table.projectId, table.startTimestamp),
     index("spans_received_at_idx").on(table.receivedAt),
   ],
 )
@@ -50,5 +56,6 @@ export const encodeSpanInsert = Schema.encodeEffect(
     measurements: () => Schema.Record(Schema.String, Schema.Finite),
     release: () => optionalString,
     environment: () => optionalString,
+    userKey: () => optionalString,
   }),
 )

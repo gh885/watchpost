@@ -35,7 +35,7 @@ identity 只判会话与 token 有效性，资源可达性由 api 中间件判�
 
 ## Trace 与 Span
 
-transaction 是 trace 的根 span，不是 Issue：它描述一段操作，带 `start_timestamp`、`transaction` 名称、内嵌 `spans`、`status` 与 `op`；error 仍走 Issue 链路，通过 `trace_id` / `span_id` 关联 trace。两类分开存储与查询：transaction 只写 `spans` 投影与 `event_node` 正文，不创建 Issue；读取按 `project_id` + `trace_id` 聚合并带出关联错误。参考 Sentry `snuba/trace.py` 的 `SerializedSpan`/`SerializedIssue` 与 `interfaces/spans.py`，不引入 Snuba/EAP。`spans` 只存 trace 视图需要的投影（含根 transaction 的 `measurements`，供 Trace Preview 画 Web Vitals 标记），唯一键 `(project_id, trace_id, span_id)`，写入幂等；完整载荷留在事件正文，并与正文同保留期清理。错误到 span 的关联只接受合法 16 位十六进制 `span_id`。跨项目 trace、trace 列表/搜索、性能聚合与性能问题未实现，见[路线图](roadmap.md)。
+transaction 是 trace 的根 span，不是 Issue：它描述一段操作，带 `start_timestamp`、`transaction` 名称、内嵌 `spans`、`status` 与 `op`；error 仍走 Issue 链路，通过 `trace_id` / `span_id` 关联 trace。两类分开存储与查询：transaction 只写 `spans` 投影与 `event_node` 正文，不创建 Issue；读取按 `project_id` + `trace_id` 聚合并带出关联错误。参考 Sentry `snuba/trace.py`、`interfaces/spans.py`、`search/events/constants.py`、`eap/spans/formulas.py` 与 `api/endpoints/organization_traces.py`，不引入 Snuba/EAP 与动态采样。`spans` 只存 trace 视图与性能聚合需要的投影（含根 transaction 的 `measurements` 与 `user_key`），唯一键 `(project_id, trace_id, span_id)`，写入幂等；完整载荷留在事件正文，并与正文同保留期清理。错误到 span 的关联只接受合法 16 位十六进制 `span_id`。Transaction 聚合列表、性能汇总/Web Vitals/时序趋势、单条 Transaction 明细与 Trace 列表均基于 `spans` 与偏索引实时聚合；跨项目 trace、自定义 Apdex 阈值与性能问题检测未实现，见[路线图](roadmap.md)。
 
 ## Issue 活动与评论
 

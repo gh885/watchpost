@@ -1,4 +1,4 @@
-import { Db, atDatabase, toDate } from "@watchpost/postgres"
+import { Db, atDatabase, epochIntervals, toDate } from "@watchpost/postgres"
 import { ProjectIdSchema, type ProjectId } from "@watchpost/projects"
 import { USAGE_OUTCOME_VALUES, type UsageBucket } from "@watchpost/wire"
 import { and, asc, eq, gte, inArray, lt, sql } from "drizzle-orm"
@@ -10,12 +10,6 @@ import { ingestOutcomes } from "./tables.ts"
 
 const decodeProjectId = Schema.decodeUnknownOption(ProjectIdSchema)
 
-const intervalsOf = (start: number, end: number, step: number): number[] => {
-  const first = Math.floor(start / step) * step
-  const count = Math.max(0, Math.ceil((end - first) / step))
-  return Array.from({ length: count }, (_, index) => first + index * step)
-}
-
 type MutableGroup = {
   outcome: Option.Option<Outcome>
   reason: Option.Option<string>
@@ -25,7 +19,7 @@ type MutableGroup = {
 }
 
 const series = Effect.fn("OutcomeStore.series")(function* (query: UsageSeriesQuery) {
-  const intervals = intervalsOf(query.start, query.end, query.intervalSeconds)
+  const intervals = epochIntervals(query.start, query.end, query.intervalSeconds)
   const groups = new Map<string, MutableGroup>()
   if (query.projectIds.length > 0 && intervals.length > 0) {
     const bucket = sql`date_bin(make_interval(secs => ${query.intervalSeconds}), ${ingestOutcomes.receivedAt}, to_timestamp(0))`
