@@ -132,3 +132,31 @@ export type ListedBundles = {
   readonly bundles: readonly BundleSummary[]
   readonly nextCursor: Option.Option<BundleCursor>
 }
+
+export const ArtifactBundleSchema = Schema.Struct({
+  bundleId: Schema.String,
+  release: Schema.OptionFromNullOr(Schema.String),
+  dist: Schema.OptionFromNullOr(Schema.String),
+  fileCount: Schema.Int,
+  size: Schema.Int,
+  hasDebugIds: Schema.Boolean,
+  debugIds: Schema.Array(Schema.String),
+  dateUploaded: Schema.Int,
+  expiresAt: Schema.Int,
+})
+export type ArtifactBundle = typeof ArtifactBundleSchema.Type
+
+export const ArtifactBundleFileSchema = Schema.Struct({
+  path: Schema.String,
+  url: Schema.String,
+  type: SourceFileTypeSchema,
+  debugId: Schema.OptionFromNullOr(Schema.String),
+  size: Schema.Int,
+})
+export type ArtifactBundleFile = typeof ArtifactBundleFileSchema.Type
+
+export const ArtifactBundleDetailSchema = Schema.Struct({
+  bundle: ArtifactBundleSchema,
+  files: Schema.Array(ArtifactBundleFileSchema),
+})
+export type ArtifactBundleDetail = typeof ArtifactBundleDetailSchema.Type

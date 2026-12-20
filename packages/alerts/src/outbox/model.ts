@@ -1,8 +1,14 @@
-import { EventIdSchema } from "@watchpost/events/interfaces"
+import { EventIdSchema, TimestampSchema } from "@watchpost/events/interfaces"
+import { IssueIdSchema } from "@watchpost/issues"
 import { ProjectIdSchema } from "@watchpost/projects"
 import { Schema } from "effect"
 
-import { AlertConditionSchema, AlertRuleIdSchema } from "../rule/model.ts"
+import {
+  AlertActionSchema,
+  AlertConditionSchema,
+  AlertRuleIdSchema,
+  DeliveryStateSchema,
+} from "../rule/model.ts"
 
 export const NOTIFICATION_PAYLOAD_VERSION = 1
 
@@ -18,3 +24,20 @@ export const NotificationPayloadSchema = Schema.Struct({
 })
 
 export type NotificationPayload = typeof NotificationPayloadSchema.Type
+
+export const DeliveryRecordSchema = Schema.Struct({
+  id: Schema.String,
+  ruleId: AlertRuleIdSchema,
+  ruleName: Schema.String,
+  hitId: Schema.String,
+  projectId: ProjectIdSchema,
+  issueId: IssueIdSchema,
+  target: AlertActionSchema,
+  state: DeliveryStateSchema,
+  attempts: Schema.Int,
+  lastError: Schema.OptionFromNullOr(Schema.String),
+  availableAt: TimestampSchema,
+  createdAt: TimestampSchema,
+  deliveredAt: Schema.OptionFromNullOr(TimestampSchema),
+})
+export type DeliveryRecord = typeof DeliveryRecordSchema.Type

@@ -3,7 +3,7 @@ import { IssueIdSchema, ProjectIdSchema } from "@watchpost/contract"
 import { EventSchema, type Level, type RawEvent } from "@watchpost/events/interfaces"
 import { IssueStore } from "@watchpost/issues/service"
 import { Database } from "@watchpost/postgres"
-import { DateTime, Effect, Option, Predicate, Schema } from "effect"
+import { DateTime, Effect, Option, Predicate, Record as EffectRecord, Schema } from "effect"
 import { EventManager } from "worker/event-manager"
 
 import type { DemoProject } from "../scenario.ts"
@@ -195,8 +195,14 @@ const baseEvent = <T extends "error" | "transaction">(
   event_id: hex(32, ""),
   timestamp,
   platform: project.platform,
-  environment: faker.number.float() < 0.7 ? "production" : "staging",
-  release: faker.number.float() < 0.8 ? RELEASES[0] : RELEASES[1],
+  environment: faker.helpers.weightedArrayElement([
+    { weight: 7, value: "production" },
+    { weight: 3, value: "staging" },
+  ]),
+  release: faker.helpers.weightedArrayElement([
+    { weight: 8, value: RELEASES[0] },
+    { weight: 2, value: RELEASES[1] },
+  ]),
 })
 
 const traceContext = () => ({ trace: { trace_id: hex(32, ""), span_id: hex(16, "") } })
@@ -247,15 +253,16 @@ const makeErrorEvent = (
 const withPayloadExtras = (raw: RawEvent, kind: DemoProject["kind"]): RawEvent => {
   const timestamp = typeof raw.timestamp === "number" ? raw.timestamp : 0
   const crumbs = BREADCRUMBS[kind]
-  const tags = Object.fromEntries(
-    Object.entries({
+  const tags = EffectRecord.filter(
+    {
       environment: raw.environment,
       release: raw.release,
       platform: raw.platform,
       server_name: `worker-${faker.number.int({ min: 1, max: 9 })}`,
       runtime: "node v22.11.0",
       browser: "Chrome 141",
-    }).filter(([, value]) => value !== undefined),
+    },
+    Predicate.isNotUndefined,
   )
   return {
     ...raw,
@@ -297,7 +304,7 @@ export const seedProjectEvents = Effect.fn("demo.seedProjectEvents")(function* (
   const issues = yield* IssueStore
   const database = yield* Database
   const projectId = yield* decodeProjectId(project.id).pipe(Effect.orDie)
-  const now = Math.floor(DateTime.toEpochMillis(yield* DateTime.now) / 1000)
+  const now = DateTime.toEpochSeconds(yield* DateTime.now)
   const templates = faker.helpers.shuffle([...TEMPLATES[project.kind]])
 
   const saveEvent = Effect.fn("demo.projectEvent")(function* (
@@ -327,7 +334,7 @@ export const seedProjectEvents = Effect.fn("demo.seedProjectEvents")(function* (
       now - Math.floor((issueCount - index) * 12 * 3600 + faker.number.int({ min: 0, max: 3600 }))
     const count = faker.number.int({ min: 4, max: 11 })
     const timestamps = Array.from({ length: count }, () =>
-      Math.floor(firstSeen + faker.number.float() * (now - firstSeen)),
+      faker.number.int({ min: firstSeen, max: now }),
     ).toSorted((a, b) => a - b)
     let issueId: Option.Option<string> = Option.none()
     for (const timestamp of timestamps) {

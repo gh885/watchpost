@@ -79,13 +79,20 @@ type LifecycleSnapshot = ReturnType<typeof initialTransition<typeof deliveryLife
 const settleTransition = (current: LifecycleSnapshot, settled: boolean) =>
   transition(deliveryLifecycleMachine, current, { type: settled ? "SETTLED" : "LEASE_LOST" })[0]
 
-export const runDeliveryLifecycle = Effect.fnUntraced(function* <A, F, E, R>(input: {
+export const runDeliveryLifecycle = Effect.fnUntraced(function* <
+  A,
+  F,
+  E,
+  R,
+  EE = never,
+  ER = never,
+>(input: {
   readonly policy: DeliveryPolicy
-  readonly execute: Effect.Effect<DeliveryExecution<A, F>, E, R>
+  readonly execute: Effect.Effect<DeliveryExecution<A, F>, EE, ER>
   readonly exhaust: Effect.Effect<boolean, E, R>
   readonly complete: (value: A) => Effect.Effect<boolean, E, R>
   readonly fail: (failure: F, retryAfter: Option.Option<number>) => Effect.Effect<boolean, E, R>
-}): Effect.fn.Return<DeliveryOutcome<A, F>, E, R> {
+}): Effect.fn.Return<DeliveryOutcome<A, F>, E | EE, R | ER> {
   const [initial] = initialTransition(deliveryLifecycleMachine, input.policy)
   if (initial.value === "settlingExhausted") {
     const done = settleTransition(initial, yield* input.exhaust)

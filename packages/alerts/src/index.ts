@@ -2,6 +2,7 @@ export {
   ALERT_CONDITION_VALUES,
   AlertActionSchema,
   AlertConditionSchema,
+  AlertHitSchema,
   AlertRuleIdSchema,
   AlertRuleSchema,
   DELIVERY_STATE_VALUES,
@@ -10,6 +11,7 @@ export {
 export type {
   AlertAction,
   AlertCondition,
+  AlertHit,
   AlertRule,
   AlertRuleId,
   DeliveryState,
@@ -17,5 +19,9 @@ export type {
 } from "./rule/model.ts"
 export type { Evaluation } from "./rule/engine.ts"
 export { evaluate } from "./rule/engine.ts"
-export { NOTIFICATION_PAYLOAD_VERSION, NotificationPayloadSchema } from "./outbox/model.ts"
-export type { NotificationPayload } from "./outbox/model.ts"
+export {
+  DeliveryRecordSchema,
+  NOTIFICATION_PAYLOAD_VERSION,
+  NotificationPayloadSchema,
+} from "./outbox/model.ts"
+export type { DeliveryRecord, NotificationPayload } from "./outbox/model.ts"

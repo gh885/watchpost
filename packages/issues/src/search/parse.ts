@@ -1,6 +1,6 @@
 import { FilterType } from "@sentry/search-syntax/tokens"
 import { LEVEL_VALUES, type Level } from "@watchpost/events/interfaces"
-import { Option } from "effect"
+import { Array, Option } from "effect"
 
 import {
   ISSUE_PRIORITY_VALUES,
@@ -10,6 +10,7 @@ import {
 } from "../issue/model.ts"
 import {
   buildSearchExpression,
+  conditionNode,
   effectiveSearchOperator,
   groupNodeOf,
   parseIssueSearchSyntax,
@@ -18,21 +19,16 @@ import {
   type IssueSearchDiagnostic,
   type IssueSearchKeyKind,
   type IssueSearchSyntaxToken,
+  type SearchComparisonOperator,
   type SearchExpressionItem,
   type SearchExpressionNode,
 } from "./syntax.ts"
-import {
-  comparisonDateRange,
-  parseNumericValue,
-  parseRelativeDate,
-  specificDateRange,
-  type DateRange,
-} from "./value.ts"
+import { comparisonDateRange, specificDateRange, type DateRange } from "./value.ts"
 
 export type { IssueSearchDiagnostic } from "./syntax.ts"
 export type { DateRange } from "./value.ts"
 
-export type IssueSearchComparisonOperator = "=" | "!=" | ">" | ">=" | "<" | "<="
+export type IssueSearchComparisonOperator = SearchComparisonOperator
 
 export type IssueSearchCondition =
   | { readonly kind: "text"; readonly value: string }
@@ -102,16 +98,6 @@ export type IssueSearchResult = {
   readonly diagnostics: readonly IssueSearchDiagnostic[]
 }
 
-const unique = <T>(values: readonly T[]): readonly T[] => [...new Set(values)]
-
-const conditionNode = (condition: IssueSearchCondition): IssueSearchNode => ({
-  kind: "condition",
-  condition,
-})
-
-const groupNode = (operator: "and" | "or", children: readonly IssueSearchNode[]): IssueSearchNode =>
-  groupNodeOf(operator, children)
-
 const isOneOf = <T extends string>(values: readonly T[], value: string): value is T =>
   (values as readonly string[]).includes(value)
 
@@ -122,7 +108,7 @@ const statusOf = (value: string): IssueStatus | null => {
 }
 
 const statusesOf = (values: readonly string[]): readonly IssueStatus[] =>
-  unique(
+  Array.dedupe(
     values.flatMap((value) => {
       const status = statusOf(value)
       return status === null ? [] : [status]
@@ -154,7 +140,7 @@ const applyIs = (
 }
 
 const assigneeCondition = (values: readonly string[], negated: boolean): IssueSearchCondition => {
-  const normalized = unique(
+  const normalized = Array.dedupe(
     values.map((value) => (value.toLowerCase() === "none" ? "none" : value)),
   )
   if (normalized.length === 1 && normalized[0] === "none") {
@@ -172,8 +158,8 @@ const dateCondition = (
   if (token.keyKind !== "first_seen" && token.keyKind !== "last_seen") return null
   const field = dateFieldOf(token.keyKind)
   if (token.filterType === FilterType.RELATIVE_DATE) {
-    const relative = parseRelativeDate(token.value)
-    if (relative === null) return null
+    const relative = token.relativeDate
+    if (relative === undefined) return null
     return { kind: "date-relative", field, sign: relative.sign, seconds: relative.seconds }
   }
   if (token.filterType === FilterType.SPECIFIC_DATE) {
@@ -193,20 +179,15 @@ const numericCondition = (
   if (token.keyKind !== "times_seen" && token.keyKind !== "user_count") return null
   const field = token.keyKind
   if (token.filterType === FilterType.NUMERIC_IN) {
-    const values = token.values.flatMap((value) => {
-      const parsed = parseNumericValue(value)
-      return parsed === null ? [] : [parsed]
-    })
-    if (values.length === 0) return null
-    return { kind: "numeric-in", field, values, negated: token.negated }
+    if (token.numbers === undefined || token.numbers.length === 0) return null
+    return { kind: "numeric-in", field, values: token.numbers, negated: token.negated }
   }
-  const parsed = parseNumericValue(token.value)
-  if (parsed === null) return null
+  if (token.number === undefined) return null
   return {
     kind: "numeric",
     field,
     operator: effectiveSearchOperator(token.operator, token.negated),
-    value: parsed,
+    value: token.number,
   }
 }
 
@@ -222,21 +203,21 @@ const applyFilterCondition = (
     case "level":
       return {
         kind: "level",
-        values: unique(token.values.flatMap((value) => levelOf(value) ?? [])),
+        values: Array.dedupe(token.values.flatMap((value) => levelOf(value) ?? [])),
         negated,
       }
     case "priority":
       return {
         kind: "priority",
-        values: unique(token.values.flatMap((value) => priorityOf(value) ?? [])),
+        values: Array.dedupe(token.values.flatMap((value) => priorityOf(value) ?? [])),
         negated,
       }
     case "environment":
-      return { kind: "environment", values: unique(token.values), negated }
+      return { kind: "environment", values: Array.dedupe(token.values), negated }
     case "assigned":
       return assigneeCondition(token.values, negated)
     case "release":
-      return { kind: "release", values: unique(token.values), negated }
+      return { kind: "release", values: Array.dedupe(token.values), negated }
     case "has": {
       const key = (token.values[0] ?? token.value).toLowerCase()
       return key === "" ? null : { kind: "has", key, negated }
@@ -251,7 +232,7 @@ const applyFilterCondition = (
       return {
         kind: "tag",
         key: token.key.toLowerCase(),
-        values: unique(token.values),
+        values: Array.dedupe(token.values),
         negated,
       }
     case "timestamp":
@@ -276,8 +257,10 @@ const tokenItems = (
     }
     const words = splitIssueSearchFreeText(token.value)
     if (words.length === 0) return []
-    const nodes = words.map((word) => conditionNode({ kind: "text" as const, value: word }))
-    return [{ kind: "term", node: groupNode("and", nodes) }]
+    const nodes: readonly IssueSearchNode[] = words.map((word) =>
+      conditionNode<IssueSearchCondition>({ kind: "text", value: word }),
+    )
+    return [{ kind: "term", node: groupNodeOf("and", nodes) }]
   }
   const tag = rawExpressionTag(token)
   return tag === null ? [] : [{ kind: tag }]
@@ -286,7 +269,7 @@ const tokenItems = (
 export function parseIssueSearch(search: Option.Option<string>): IssueSearchResult {
   const query = Option.getOrElse(search, () => "")
   const syntax = parseIssueSearchSyntax(query)
-  const expression = buildSearchExpression(syntax.tokens.flatMap(tokenItems), groupNode)
+  const expression = buildSearchExpression(syntax.tokens.flatMap(tokenItems), groupNodeOf)
   return { parsed: { expression }, diagnostics: syntax.diagnostics }
 }
 

@@ -8,7 +8,7 @@ import { useTranslation } from "react-i18next"
 import { issueQueries } from "#/domains/issues/queries.ts"
 import { compact } from "#/shared/lib/object.ts"
 import { formatTime } from "#/shared/lib/time.ts"
-import { QueryError } from "#/shared/query/feedback.tsx"
+import { QueryError, QueryPendingSkeleton } from "#/shared/query/feedback.tsx"
 import { SearchInput } from "#/shared/ui/SearchInput.tsx"
 import {
   Button,
@@ -20,7 +20,6 @@ import {
   EmptyHeader,
   EmptyTitle,
   Progress,
-  Skeleton,
   Table,
   TableBody,
   TableCell,
@@ -160,10 +159,7 @@ export function IssueTagDrawer({
           </div>
           <div className="min-h-0 flex-1 overflow-auto px-4 pb-4">
             {query.isPending ? (
-              <div className="flex flex-col gap-3 p-8">
-                <Skeleton className="h-4 w-1/3" />
-                <Skeleton className="h-4 w-2/3" />
-              </div>
+              <QueryPendingSkeleton />
             ) : query.isLoadingError ? (
               <QueryError
                 onRetry={() => {

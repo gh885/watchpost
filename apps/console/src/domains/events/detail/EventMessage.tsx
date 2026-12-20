@@ -1,44 +1,57 @@
 import { IconOpen } from "@sentry/icons/open"
 import type { StoredEvent } from "@watchpost/contract"
 import { Option } from "effect"
+import { find } from "linkifyjs"
 import { useMemo, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
+
+import { occurrenceKeys } from "#/shared/lib/array.ts"
+import { isValidHttpUrl } from "#/shared/lib/url.ts"
 
 import { messageFrom } from "./event-view.ts"
 import { EventSection } from "./EventSection.tsx"
 import { KeyValueCard, KeyValueRow } from "./KeyValue.tsx"
 import { StructuredValue } from "./StructuredData.tsx"
 
-const URL_PATTERN = /(https?:\/\/[^\s]+)/giu
-
 type TextPart = {
   readonly id: string
   readonly text: string
-  readonly url: boolean
+  readonly href: string | undefined
 }
 
 function linkify(text: string): readonly TextPart[] {
-  const counts = new Map<string, number>()
-  return text
-    .split(URL_PATTERN)
-    .filter((part) => part !== "")
-    .map((part) => {
-      const base = part.slice(0, 24)
-      const count = counts.get(base) ?? 0
-      counts.set(base, count + 1)
-      return { id: `${base}-${count}`, text: part, url: /^https?:\/\//u.test(part) }
-    })
+  const matches = find(text, "url").filter(
+    (match) => isValidHttpUrl(match.value) && isValidHttpUrl(match.href),
+  )
+  const segments: { readonly text: string; readonly href: string | undefined }[] = []
+  let cursor = 0
+  for (const match of matches) {
+    if (match.start > cursor) {
+      segments.push({ text: text.slice(cursor, match.start), href: undefined })
+    }
+    segments.push({ text: match.value, href: match.href })
+    cursor = match.end
+  }
+  if (cursor < text.length) {
+    segments.push({ text: text.slice(cursor), href: undefined })
+  }
+  const keys = occurrenceKeys(segments, (segment) => segment.text.slice(0, 24))
+  return segments.map((segment, index) => ({
+    id: keys[index] ?? "",
+    text: segment.text,
+    href: segment.href,
+  }))
 }
 
 function MessageText({ text }: { readonly text: string }) {
   return (
     <>
       {linkify(text).map((part): ReactNode =>
-        part.url ? (
+        part.href !== undefined ? (
           <a
             key={part.id}
             className="console-issue-detail-message-link"
-            href={part.text}
+            href={part.href}
             target="_blank"
             rel="noreferrer"
           >

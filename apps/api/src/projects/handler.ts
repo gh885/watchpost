@@ -1,7 +1,7 @@
 import { CurrentScopes, api } from "@watchpost/contract"
 import { DeniedError, InvalidError } from "@watchpost/failure"
-import { MembershipStore } from "@watchpost/identity/service"
-import type { OrganizationId, ProjectSummary, TeamId } from "@watchpost/projects"
+import { requireOrganizationTeams } from "@watchpost/identity/service"
+import type { ProjectSummary } from "@watchpost/projects"
 import { ProjectKeyStore, ProjectStore } from "@watchpost/projects/service"
 import { Effect, Option } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
@@ -30,18 +30,6 @@ export const projectsHandlers = HttpApiBuilder.group(api, "projects", (handlers)
   Effect.gen(function* () {
     const store = yield* ProjectStore
     const keys = yield* ProjectKeyStore
-    const memberships = yield* MembershipStore
-
-    const requireKnownTeams = Effect.fn("projects.knownTeams")(function* (
-      organizationId: OrganizationId,
-      teamIds: readonly TeamId[],
-    ) {
-      const allowed = yield* memberships.organizationTeams(organizationId)
-      if (!teamIds.every((teamId) => allowed.has(teamId))) {
-        return yield* new DeniedError({ detail: "team 不属于该组织" })
-      }
-      return yield* Effect.void
-    })
 
     return handlers.handleAll({
       listProjects: Effect.fn("projects.list")(function* ({ query }) {
@@ -59,7 +47,7 @@ export const projectsHandlers = HttpApiBuilder.group(api, "projects", (handlers)
       createProject: Effect.fn("projects.create")(function* ({ payload }) {
         const { role } = yield* requireRole(payload.organizationId)
         if (!projectPermissions(role).create) return yield* new DeniedError()
-        yield* requireKnownTeams(payload.organizationId, payload.teamIds)
+        yield* requireOrganizationTeams(payload.organizationId, payload.teamIds)
         const project = yield* store.create({
           organizationId: payload.organizationId,
           slug: payload.slug,
@@ -73,7 +61,7 @@ export const projectsHandlers = HttpApiBuilder.group(api, "projects", (handlers)
         yield* requireAnyDefined(payload.slug, payload.platform, payload.teamIds)
         const project = yield* store.get(params.projectId)
         if (payload.teamIds !== undefined) {
-          yield* requireKnownTeams(project.organizationId, payload.teamIds)
+          yield* requireOrganizationTeams(project.organizationId, payload.teamIds)
         }
         const updated = yield* requireFound(
           store.update(params.projectId, {

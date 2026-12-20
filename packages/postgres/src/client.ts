@@ -1,7 +1,7 @@
 import type { UnavailableError } from "@watchpost/failure"
 import { DrizzlePostgresClient } from "drizzle-orm/postgres/client/effect/node"
 import * as PostgresDrizzle from "drizzle-orm/postgres/effect"
-import { Context, Effect, Layer, type Redacted } from "effect"
+import { Context, Effect, Layer, type Redacted, String as Str } from "effect"
 
 import { atDatabase, type DatabaseFault, isDatabaseFault } from "./failure.ts"
 
@@ -19,11 +19,6 @@ export class Database extends Context.Service<
     ) => Effect.Effect<A, Exclude<E, DatabaseFault> | UnavailableError, Exclude<R, Db>>
   }
 >()("watchpost/postgres/Database") {}
-
-const snakeCase = (name: string) => name.replace(/[A-Z]/gu, (char) => `_${char.toLowerCase()}`)
-
-const camelCase = (name: string) =>
-  name.replace(/_([a-z])/gu, (_, char: string) => char.toUpperCase())
 
 export const live = (options: {
   readonly url: Redacted.Redacted
@@ -52,8 +47,8 @@ export const live = (options: {
         DrizzlePostgresClient.layer({
           url: options.url,
           maxConnections: options.maxConnections,
-          transformQueryNames: snakeCase,
-          transformResultNames: camelCase,
+          transformQueryNames: Str.camelToSnake,
+          transformResultNames: Str.snakeToCamel,
         }),
       ),
     ),

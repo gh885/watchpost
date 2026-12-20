@@ -9,10 +9,10 @@ import {
   useSuspenseQuery,
 } from "@tanstack/react-query"
 import type { CreateProjectArgs, ProjectListItem, UpdateProjectArgs } from "@watchpost/contract"
-import { Effect, Option } from "effect"
+import { Option } from "effect"
 
 import { useActiveOrganization } from "#/domains/organizations/queries.ts"
-import { ApiClient, apiRuntime } from "#/shared/api/client.ts"
+import { runApi } from "#/shared/api/client.ts"
 import { decodeOrganizationId, decodeProjectId } from "#/shared/api/ids.ts"
 import { compact } from "#/shared/lib/object.ts"
 import { initialCursor } from "#/shared/query/cursor.ts"
@@ -28,14 +28,13 @@ export const projectQueries = {
       staleTime: 2 * 60_000,
       queryFn: hasId(organizationId)
         ? ({ signal }) =>
-            apiRuntime.runPromise(
-              Effect.flatMap(ApiClient, (api) =>
+            runApi(
+              (api) =>
                 api.projects.listProjects({
                   query: { organizationId: decodeOrganizationId(organizationId) },
                 }),
-              ).pipe(Effect.map((data) => data.projects)),
-              { signal },
-            )
+              signal,
+            ).then((data) => data.projects)
         : skipToken,
     }),
 }
@@ -45,11 +44,10 @@ export const projectKeyQueries = {
     queryOptions({
       queryKey: [...projectScope(projectId), "keys"] as const,
       queryFn: ({ signal }) =>
-        apiRuntime.runPromise(
-          Effect.flatMap(ApiClient, (api) =>
+        runApi(
+          (api) =>
             api.projects.listProjectKeys({ params: { projectId: decodeProjectId(projectId) } }),
-          ),
-          { signal },
+          signal,
         ),
     }),
 }
@@ -62,8 +60,8 @@ export const artifactQueries = {
       queryKey: [...artifactQueries.lists(projectId), { query }] as const,
       initialPageParam: initialCursor,
       queryFn: ({ pageParam, signal }) =>
-        apiRuntime.runPromise(
-          Effect.flatMap(ApiClient, (api) =>
+        runApi(
+          (api) =>
             api.artifacts.listArtifactBundles({
               params: { projectId: decodeProjectId(projectId) },
               query: compact({
@@ -72,8 +70,7 @@ export const artifactQueries = {
                 cursor: pageParam,
               }),
             }),
-          ),
-          { signal },
+          signal,
         ),
       getNextPageParam: (page) => Option.getOrUndefined(page.nextCursor),
     }),
@@ -82,13 +79,12 @@ export const artifactQueries = {
     queryOptions({
       queryKey: [...artifactQueries.details(projectId), bundleId] as const,
       queryFn: ({ signal }) =>
-        apiRuntime.runPromise(
-          Effect.flatMap(ApiClient, (api) =>
+        runApi(
+          (api) =>
             api.artifacts.getArtifactBundle({
               params: { projectId: decodeProjectId(projectId), bundleId },
             }),
-          ),
-          { signal },
+          signal,
         ),
     }),
 }
@@ -132,9 +128,7 @@ export const useCreateProject = () => {
   const { organizationId } = useActiveOrganization()
   return useInvalidatingMutation(
     (payload: CreateProjectArgs["payload"]) =>
-      apiRuntime.runPromise(
-        Effect.flatMap(ApiClient, (api) => api.projects.createProject({ payload })),
-      ),
+      runApi((api) => api.projects.createProject({ payload })),
     () => [projectQueries.byOrganization(organizationId)],
   )
 }
@@ -143,13 +137,11 @@ export const useUpdateProject = (projectId: string) => {
   const { organizationId } = useActiveOrganization()
   return useInvalidatingMutation(
     (payload: UpdateProjectArgs["payload"]) =>
-      apiRuntime.runPromise(
-        Effect.flatMap(ApiClient, (api) =>
-          api.projects.updateProject({
-            params: { projectId: decodeProjectId(projectId) },
-            payload,
-          }),
-        ),
+      runApi((api) =>
+        api.projects.updateProject({
+          params: { projectId: decodeProjectId(projectId) },
+          payload,
+        }),
       ),
     () => [projectQueries.byOrganization(organizationId)],
   )
@@ -160,10 +152,8 @@ export const useDeleteProject = (projectId: string) => {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: () =>
-      apiRuntime.runPromise(
-        Effect.flatMap(ApiClient, (api) =>
-          api.projects.deleteProject({ params: { projectId: decodeProjectId(projectId) } }),
-        ),
+      runApi((api) =>
+        api.projects.deleteProject({ params: { projectId: decodeProjectId(projectId) } }),
       ),
     onSuccess: async () => {
       queryClient.removeQueries({ queryKey: projectScope(projectId) })
@@ -177,13 +167,11 @@ export const useDeleteProject = (projectId: string) => {
 export const useCreateProjectKey = (projectId: string) =>
   useInvalidatingMutation(
     (input?: { readonly name?: string }) =>
-      apiRuntime.runPromise(
-        Effect.flatMap(ApiClient, (api) =>
-          api.projects.createProjectKey({
-            params: { projectId: decodeProjectId(projectId) },
-            payload: compact({ name: input?.name }),
-          }),
-        ),
+      runApi((api) =>
+        api.projects.createProjectKey({
+          params: { projectId: decodeProjectId(projectId) },
+          payload: compact({ name: input?.name }),
+        }),
       ),
     () => [projectKeyQueries.list(projectId).queryKey],
   )
@@ -199,13 +187,11 @@ export const useUpdateProjectKey = (projectId: string) =>
       readonly name?: string
       readonly enabled?: boolean
     }) =>
-      apiRuntime.runPromise(
-        Effect.flatMap(ApiClient, (api) =>
-          api.projects.updateProjectKey({
-            params: { projectId: decodeProjectId(projectId), publicKey },
-            payload: compact({ name, enabled }),
-          }),
-        ),
+      runApi((api) =>
+        api.projects.updateProjectKey({
+          params: { projectId: decodeProjectId(projectId), publicKey },
+          payload: compact({ name, enabled }),
+        }),
       ),
     () => [projectKeyQueries.list(projectId).queryKey],
   )
@@ -213,12 +199,10 @@ export const useUpdateProjectKey = (projectId: string) =>
 export const useDeleteProjectKey = (projectId: string) =>
   useInvalidatingMutation(
     (publicKey: string) =>
-      apiRuntime.runPromise(
-        Effect.flatMap(ApiClient, (api) =>
-          api.projects.deleteProjectKey({
-            params: { projectId: decodeProjectId(projectId), publicKey },
-          }),
-        ),
+      runApi((api) =>
+        api.projects.deleteProjectKey({
+          params: { projectId: decodeProjectId(projectId), publicKey },
+        }),
       ),
     () => [projectKeyQueries.list(projectId).queryKey],
   )
@@ -232,12 +216,10 @@ export const useArtifactBundle = (projectId: string, bundleId: string) =>
 export const useDeleteArtifactBundle = (projectId: string) =>
   useInvalidatingMutation(
     (bundleId: string) =>
-      apiRuntime.runPromise(
-        Effect.flatMap(ApiClient, (api) =>
-          api.artifacts.deleteArtifactBundle({
-            params: { projectId: decodeProjectId(projectId), bundleId },
-          }),
-        ),
+      runApi((api) =>
+        api.artifacts.deleteArtifactBundle({
+          params: { projectId: decodeProjectId(projectId), bundleId },
+        }),
       ),
     () => [artifactQueries.all(projectId)],
   )

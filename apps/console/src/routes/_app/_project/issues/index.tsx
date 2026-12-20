@@ -1,8 +1,8 @@
-import { IconChevron } from "@sentry/icons/chevron"
 import { IconPause } from "@sentry/icons/pause"
 import { IconPlay } from "@sentry/icons/play"
 import { useInfiniteQuery } from "@tanstack/react-query"
 import { createFileRoute, stripSearchParams, useRouterState } from "@tanstack/react-router"
+import type { Issue } from "@watchpost/contract"
 import { parseIssueSearch } from "@watchpost/issues"
 import { getUnixTime, subHours } from "date-fns"
 import { Option } from "effect"
@@ -34,23 +34,12 @@ import { issueViewLabels } from "#/layout/nav.ts"
 import { PageHeader } from "#/layout/PageHeader.tsx"
 import { pageHead } from "#/shared/lib/route.ts"
 import { resolveRangeWindow } from "#/shared/lib/time.ts"
-import { QueryError } from "#/shared/query/feedback.tsx"
+import { QueryError, QueryPendingSkeleton, RefetchErrorBanner } from "#/shared/query/feedback.tsx"
 import { mutationToast } from "#/shared/query/mutations.ts"
 import { prefetch } from "#/shared/query/prefetch.ts"
-import {
-  Badge,
-  Button,
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
-  Pagination,
-  PaginationContent,
-  PaginationItem,
-  Skeleton,
-} from "@/index.ts"
+import { Badge, Button, Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/index.ts"
 
-const PAGE_SIZE = 50
+const EMPTY_ISSUES: readonly Issue[] = []
 
 export const Route = createFileRoute("/_app/_project/issues/")({
   validateSearch: parseIssuesSearch,
@@ -81,7 +70,6 @@ function IssuesRoute() {
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
   const { t } = useTranslation("issues")
-  const { t: tc } = useTranslation("common")
   const { t: tn } = useTranslation("nav")
   const userId = useSessionUserId()
   const projects = useProjects(search.projectId)
@@ -102,7 +90,6 @@ function IssuesRoute() {
   const view = search.view ?? "feed"
   const searchStr = useRouterState({ select: (state) => state.location.searchStr })
   const key = `${userId ?? ""}:${projectId}:${searchStr}`
-  const [pagination, setPagination] = useState({ key, index: 0 })
   const [selection, setSelection] = useState<{ key: string; ids: readonly string[] }>({
     key,
     ids: [],
@@ -113,14 +100,8 @@ function IssuesRoute() {
   const priorityMutation = useIssuePriority(projectId)
   const assigneeMutation = useIssueAssignee(projectId)
   const members = useOrganizationMembers(projects.project?.organizationId)
-  const issues = query.data ?? []
-  const pageIndex = Math.min(
-    pagination.key === key ? pagination.index : 0,
-    Math.max(0, Math.ceil(issues.length / PAGE_SIZE) - 1),
-  )
-  const rows = issues.slice(pageIndex * PAGE_SIZE, (pageIndex + 1) * PAGE_SIZE)
+  const issues = query.data ?? EMPTY_ISSUES
   const period = search.range === "custom" ? t("range.custom") : (search.range ?? "7d")
-  const hasLoadedNextPage = (pageIndex + 1) * PAGE_SIZE < issues.length
   const retry = () => void query.refetch()
   const clearSelection = () => {
     setSelection({ key, ids: [] })
@@ -131,16 +112,6 @@ function IssuesRoute() {
       replace,
       resetScroll: false,
     })
-
-  async function nextPage() {
-    const index = pageIndex + 1
-    if (hasLoadedNextPage) {
-      setPagination({ key, index })
-      return
-    }
-    const result = await query.fetchNextPage()
-    if ((result.data?.length ?? 0) > index * PAGE_SIZE) setPagination({ key, index })
-  }
 
   if (projects.project === undefined) return null
   const { project } = projects
@@ -206,26 +177,12 @@ function IssuesRoute() {
               )}
             />
           ) : query.isPending ? (
-            <div className="flex flex-col gap-3 p-8">
-              <Skeleton className="h-4 w-1/3" />
-              <Skeleton className="h-4 w-2/3" />
-              <Skeleton className="h-4 w-1/2" />
-            </div>
+            <QueryPendingSkeleton />
           ) : query.isLoadingError ? (
             <QueryError onRetry={retry} />
           ) : (
             <>
-              {query.isRefetchError && (
-                <div
-                  role="alert"
-                  className="flex items-center justify-between gap-4 border-b bg-card px-4 py-2 text-sm text-destructive"
-                >
-                  <span>{tc("query.errorDescription")}</span>
-                  <Button variant="outline" size="sm" onClick={retry}>
-                    {tc("query.retry")}
-                  </Button>
-                </div>
-              )}
+              {query.isRefetchError && <RefetchErrorBanner onRetry={() => query.refetch()} />}
               {search.release !== undefined && (
                 <div className="mb-2 flex items-center gap-2">
                   <Badge variant="secondary">
@@ -244,27 +201,40 @@ function IssuesRoute() {
                 </div>
               )}
               <IssueRetentionNotice start={windowStart} />
-              <div data-slot="issue-table">
-                <IssuesTable
-                  rows={rows}
-                  selected={selected}
-                  onSelectedChange={(ids) => {
-                    setSelection({ key, ids })
-                  }}
-                  userId={userId}
-                  period={period}
-                  periodLabel={
+              <IssuesTable
+                issues={issues}
+                resetKey={key}
+                onReset={() => void navigate({ search: { projectId: project.projectId } })}
+                selected={selected}
+                onSelectedChange={(ids) => {
+                  setSelection({ key, ids })
+                }}
+                userId={userId}
+                trendRange={search.trend ?? "auto"}
+                onTrendRangeChange={(trend) => {
+                  patchSearch({ trend })
+                }}
+                project={{
+                  id: projects.project.projectId,
+                  slug: projects.project.slug,
+                  platform: Option.getOrUndefined(projects.project.platform),
+                }}
+                period={{
+                  short: period,
+                  start: windowStart,
+                  label:
                     search.range === "custom"
                       ? t("feed.selectedPeriod")
-                      : t("feed.lastPeriod", { period })
-                  }
-                  periodStart={windowStart}
-                  trendRange={search.trend ?? "auto"}
-                  onTrendRangeChange={(trend) => {
-                    patchSearch({ trend })
-                  }}
-                  batchBusy={batch.isPending || merge.isPending}
-                  onBatchMerge={() => {
+                      : t("feed.lastPeriod", { period }),
+                }}
+                paging={{
+                  hasNextPage: query.hasNextPage,
+                  isFetchingNextPage: query.isFetchingNextPage,
+                  onFetchNextPage: async () => (await query.fetchNextPage()).data?.length ?? 0,
+                }}
+                batch={{
+                  busy: batch.isPending || merge.isPending,
+                  onMerge: () => {
                     merge.mutate(
                       selected,
                       mutationToast({
@@ -273,14 +243,14 @@ function IssuesRoute() {
                         onSuccess: clearSelection,
                       }),
                     )
-                  }}
-                  onBatchPriority={(priority) => {
+                  },
+                  onPriority: (priority) => {
                     priorityMutation.mutate(
                       { issueIds: selected, priority },
                       { onSuccess: clearSelection },
                     )
-                  }}
-                  onBatchStatus={(nextStatus) => {
+                  },
+                  onStatus: (nextStatus) => {
                     batch.mutate(
                       { ids: selected, status: nextStatus },
                       mutationToast({
@@ -288,94 +258,26 @@ function IssuesRoute() {
                         onSuccess: clearSelection,
                       }),
                     )
-                  }}
-                  members={members.data ?? []}
-                  currentUserId={userId}
-                  fieldsBusy={priorityMutation.isPending || assigneeMutation.isPending}
-                  onPriorityChange={(issueId, priority) => {
+                  },
+                }}
+                fields={{
+                  members: members.data ?? [],
+                  currentUserId: userId,
+                  busy: priorityMutation.isPending || assigneeMutation.isPending,
+                  onPriorityChange: (issueId, priority) => {
                     priorityMutation.mutate(
                       { issueIds: [issueId], priority },
                       mutationToast({ error: t("feed.priorityError") }),
                     )
-                  }}
-                  onAssigneeChange={(issueId, assigneeId) => {
+                  },
+                  onAssigneeChange: (issueId, assigneeId) => {
                     assigneeMutation.mutate(
                       { issueId, assigneeId },
                       mutationToast({ error: t("feed.assigneeError") }),
                     )
-                  }}
-                  platform={Option.getOrUndefined(projects.project.platform)}
-                  projectId={projects.project.projectId}
-                  projectSlug={projects.project.slug}
-                />
-                {rows.length === 0 && (
-                  <Empty>
-                    <EmptyHeader>
-                      <EmptyTitle>{t("feed.noResults")}</EmptyTitle>
-                      <EmptyDescription>{t("feed.noResultsDescription")}</EmptyDescription>
-                    </EmptyHeader>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() =>
-                        void navigate({
-                          search: projects.project ? { projectId: projects.project.projectId } : {},
-                        })
-                      }
-                    >
-                      {t("feed.reset")}
-                    </Button>
-                  </Empty>
-                )}
-              </div>
-              <div className="mt-4 flex flex-wrap items-center justify-between gap-4 text-muted-foreground">
-                <span />
-                <div className="flex items-center gap-4">
-                  <span>
-                    {query.hasNextPage
-                      ? t("feed.paginationLoaded", {
-                          start: rows.length ? pageIndex * PAGE_SIZE + 1 : 0,
-                          end: pageIndex * PAGE_SIZE + rows.length,
-                          count: issues.length,
-                        })
-                      : t("feed.pagination", {
-                          start: rows.length ? pageIndex * PAGE_SIZE + 1 : 0,
-                          end: pageIndex * PAGE_SIZE + rows.length,
-                          total: issues.length,
-                        })}
-                  </span>
-                  <Pagination className="mx-0 w-auto justify-end">
-                    <PaginationContent>
-                      <PaginationItem>
-                        <Button
-                          variant="outline"
-                          size="icon"
-                          aria-label={t("feed.previous")}
-                          disabled={pageIndex === 0 || query.isFetchingNextPage}
-                          onClick={() => {
-                            setPagination({ key, index: pageIndex - 1 })
-                          }}
-                        >
-                          <IconChevron aria-hidden="true" direction="left" />
-                        </Button>
-                      </PaginationItem>
-                      <PaginationItem>
-                        <Button
-                          variant="outline"
-                          size="icon"
-                          aria-label={t("feed.next")}
-                          disabled={
-                            (!hasLoadedNextPage && !query.hasNextPage) || query.isFetchingNextPage
-                          }
-                          onClick={() => void nextPage()}
-                        >
-                          <IconChevron aria-hidden="true" direction="right" />
-                        </Button>
-                      </PaginationItem>
-                    </PaginationContent>
-                  </Pagination>
-                </div>
-              </div>
+                  },
+                }}
+              />
             </>
           )}
         </div>

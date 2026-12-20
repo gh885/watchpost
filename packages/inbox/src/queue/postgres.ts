@@ -4,11 +4,10 @@ import {
   Db,
   atDatabase,
   atDecode,
-  claimLeaseCandidate,
+  claimLease,
   completeLease,
   exhaustLease,
   failLease,
-  leaseClaimSet,
   type Queryable,
 } from "@watchpost/postgres"
 import { and, eq, inArray, lt } from "drizzle-orm"
@@ -24,16 +23,11 @@ const claimNext = Effect.fn("IngestQueue.claimNext")(function* (
   db: Queryable,
   leaseSeconds: number,
 ): Effect.fn.Return<Option.Option<Delivery>, IngestError> {
-  const candidate = yield* claimLeaseCandidate(db, inbox)
-  if (Option.isNone(candidate)) return Option.none()
-  const [claimed] = yield* db
-    .update(inbox)
-    .set(leaseClaimSet(inbox, leaseSeconds))
-    .where(eq(inbox.id, candidate.value))
-    .returning()
-    .pipe(atDatabase)
-  if (claimed === undefined) return yield* new UnavailableError({ reason: "领取没有返回租约" })
-  const decoded = yield* decodeInbox(claimed).pipe(Effect.option)
+  const claimed = yield* claimLease(db, inbox, leaseSeconds, (id, values) =>
+    db.update(inbox).set(values).where(eq(inbox.id, id)).returning().pipe(atDatabase),
+  )
+  if (Option.isNone(claimed)) return Option.none()
+  const decoded = yield* decodeInbox(claimed.value).pipe(Effect.option)
   if (Option.isNone(decoded)) {
     const lastError = yield* encodeFailure(
       new CorruptError({ reason: "PayloadDecodeFailed" }),
@@ -41,7 +35,7 @@ const claimNext = Effect.fn("IngestQueue.claimNext")(function* (
     yield* db
       .update(inbox)
       .set({ state: "failed", leaseToken: null, leaseUntil: null, lastError })
-      .where(eq(inbox.id, claimed.id))
+      .where(eq(inbox.id, claimed.value.id))
       .pipe(atDatabase)
     return yield* claimNext(db, leaseSeconds)
   }

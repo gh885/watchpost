@@ -37,14 +37,13 @@ export type ProvisionedIdentity = {
   readonly teamId: string
 }
 
-const cookieOf = (response: Response): Option.Option<string> =>
-  Option.map(Option.fromNullOr(response.headers.get("set-cookie")), (raw) =>
-    raw
-      .split(/,(?=[^;]+?=)/u)
-      .map((part) => part.split(";")[0] ?? "")
-      .filter((pair) => pair.includes("="))
-      .join("; "),
-  )
+const cookieOf = (response: Response): Option.Option<string> => {
+  const pairs = response.headers
+    .getSetCookie()
+    .map((header) => header.split(";")[0]?.trim() ?? "")
+    .filter((pair) => pair.includes("="))
+  return pairs.length === 0 ? Option.none() : Option.some(pairs.join("; "))
+}
 
 export const provisionIdentity = Effect.fn("identity.provision")(function* (
   input: ProvisionIdentityInput,

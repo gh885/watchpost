@@ -1,3 +1,4 @@
+import { ProjectIdSchema } from "@watchpost/projects"
 import { Schema } from "effect"
 
 export const OUTCOME_VALUES = [
@@ -18,3 +19,24 @@ export const DATA_CATEGORY_VALUES = ["error", "transaction", "attachment", "defa
 export const DataCategorySchema = Schema.Literals(DATA_CATEGORY_VALUES)
 
 export type DataCategory = typeof DataCategorySchema.Type
+
+export const categoryOfEventType = (type: string): DataCategory =>
+  type === "transaction" ? "transaction" : "error"
+
+export const UsageGroupSchema = Schema.Struct({
+  outcome: Schema.OptionFromNullOr(OutcomeSchema),
+  reason: Schema.OptionFromNullOr(Schema.String),
+  projectId: Schema.OptionFromNullOr(ProjectIdSchema),
+  series: Schema.Array(Schema.Int),
+  totals: Schema.Int,
+})
+export type UsageGroup = typeof UsageGroupSchema.Type
+
+export const UsageSeriesSchema = Schema.Struct({
+  start: Schema.Finite,
+  end: Schema.Finite,
+  intervalSeconds: Schema.Int,
+  intervals: Schema.Array(Schema.Finite),
+  groups: Schema.Array(UsageGroupSchema),
+})
+export type UsageSeries = typeof UsageSeriesSchema.Type

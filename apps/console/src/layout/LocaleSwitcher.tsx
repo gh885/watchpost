@@ -21,8 +21,10 @@ function localeLabel(t: TFunction<"nav">, locale: AppLocale): string {
   switch (locale) {
     case "en-US":
       return t("language.en-US")
-    default:
+    case "zh-Hans-CN":
       return t("language.zh-Hans-CN")
+    default:
+      return new Intl.DisplayNames([locale], { type: "language" }).of(locale) ?? locale
   }
 }
 

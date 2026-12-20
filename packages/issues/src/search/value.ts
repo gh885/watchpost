@@ -1,3 +1,6 @@
+import type { ValueNumberToken, ValueRelativeDateToken } from "@sentry/search-syntax/parser"
+import { Duration } from "effect"
+
 export type DateBound = {
   readonly at: number
   readonly inclusive: boolean
@@ -9,8 +12,6 @@ export type DateRange = {
   readonly notEqual?: number
 }
 
-const NUMERIC_VALUE_PATTERN = /^(-?\d+(?:\.\d+)?)([kmb])?$/i
-const RELATIVE_DATE_PATTERN = /^([+-])(\d+)([wdhm])$/
 const DATE_ONLY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/
 const DATE_TIME_PATTERN =
   /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})?$/
@@ -22,32 +23,39 @@ const NUMERIC_MULTIPLIERS: Readonly<Record<string, number>> = {
   b: 1_000_000_000,
 }
 
-const UNIT_SECONDS: Readonly<Record<string, number>> = {
-  m: 60,
-  h: 3600,
-  d: 86400,
-  w: 7 * 86400,
+const RELATIVE_DATE_UNIT_SECONDS: Readonly<Record<ValueRelativeDateToken["unit"], number>> = {
+  m: Duration.toSeconds(Duration.minutes(1)),
+  h: Duration.toSeconds(Duration.hours(1)),
+  d: Duration.toSeconds(Duration.days(1)),
+  w: Duration.toSeconds(Duration.weeks(1)),
 }
 
-export const parseNumericValue = (raw: string): number | null => {
-  const match = NUMERIC_VALUE_PATTERN.exec(raw)
-  if (match === null) return null
-  const base = Number(match[1])
-  const suffix = match[2]?.toLowerCase()
-  const value = base * (suffix === undefined ? 1 : (NUMERIC_MULTIPLIERS[suffix] ?? Number.NaN))
+const DAY_MILLIS = Duration.toMillis(Duration.days(1))
+const SPECIFIC_DATE_BEFORE_MILLIS = Duration.toMillis(Duration.minutes(5))
+const SPECIFIC_DATE_AFTER_MILLIS = Duration.toMillis(Duration.minutes(6))
+
+export const numericTokenValue = (
+  token: Pick<ValueNumberToken, "value" | "unit">,
+): number | null => {
+  if (token.value === "") return null
+  const base = Number(token.value)
+  if (!Number.isFinite(base)) return null
+  const unit = token.unit?.toLowerCase()
+  if (unit === undefined || unit === "") return base
+  const multiplier = NUMERIC_MULTIPLIERS[unit]
+  if (multiplier === undefined) return null
+  const value = base * multiplier
   return Number.isFinite(value) ? value : null
 }
 
-export const parseRelativeDate = (
-  raw: string,
+export const relativeDateTokenValue = (
+  token: Pick<ValueRelativeDateToken, "sign" | "unit" | "value">,
 ): { readonly sign: "+" | "-"; readonly seconds: number } | null => {
-  const match = RELATIVE_DATE_PATTERN.exec(raw)
-  if (match === null) return null
-  const count = Number(match[2])
-  const unit = match[3] ?? ""
-  const seconds = count * (UNIT_SECONDS[unit] ?? Number.NaN)
+  if (token.value === "") return null
+  const count = Number(token.value)
+  const seconds = count * RELATIVE_DATE_UNIT_SECONDS[token.unit]
   if (!Number.isFinite(seconds)) return null
-  return { sign: match[1] === "-" ? "-" : "+", seconds }
+  return { sign: token.sign, seconds }
 }
 
 const parseDateOnly = (value: string): number | null => {
@@ -77,7 +85,7 @@ const parseDateTimestamp = (raw: string): number | null => {
     return Number.isFinite(parsed) ? parsed : null
   }
   if (UNIX_SECONDS_PATTERN.test(raw)) {
-    const parsed = Number(raw) * 1000
+    const parsed = Duration.toMillis(Duration.seconds(Number(raw)))
     return Number.isFinite(parsed) ? parsed : null
   }
   return null
@@ -88,14 +96,14 @@ export const specificDateRange = (raw: string): DateRange | null => {
   if (dateOnly !== null) {
     return {
       from: { at: dateOnly, inclusive: true },
-      to: { at: dateOnly + 86400 * 1000, inclusive: false },
+      to: { at: dateOnly + DAY_MILLIS, inclusive: false },
     }
   }
   const at = parseDateTimestamp(raw)
   if (at === null) return null
   return {
-    from: { at: at - 5 * 60 * 1000, inclusive: true },
-    to: { at: at + 6 * 60 * 1000, inclusive: false },
+    from: { at: at - SPECIFIC_DATE_BEFORE_MILLIS, inclusive: true },
+    to: { at: at + SPECIFIC_DATE_AFTER_MILLIS, inclusive: false },
   }
 }
 

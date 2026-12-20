@@ -3,13 +3,9 @@ import {
   databaseUrl,
   eventRetentionDays,
   logLevel,
+  positiveInt,
 } from "@watchpost/runtime"
 import { Config, Effect, Schema, SchemaIssue } from "effect"
-
-const positive = Schema.Int.check(Schema.isGreaterThan(0))
-
-const positiveInt = (name: string, fallback: number) =>
-  Config.schema(positive, name).pipe(Config.withDefault(fallback))
 
 const inboxRetentionError = new Config.ConfigError(
   new Schema.SchemaError(

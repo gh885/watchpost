@@ -27,11 +27,8 @@ export const tcpUrlOf = (address: { readonly _tag: string; readonly port?: numbe
 }
 
 export const extractCookie = (headers: Headers): string => {
-  const cookies =
-    typeof headers.getSetCookie === "function"
-      ? headers.getSetCookie()
-      : (headers.get("set-cookie")?.split(",") ?? [])
-  const pairs = cookies
+  const pairs = headers
+    .getSetCookie()
     .map((header) => header.split(";")[0]?.trim())
     .filter((pair): pair is string => pair !== undefined && pair !== "")
   if (pairs.length === 0) throw new Error("响应中缺少 Set-Cookie")

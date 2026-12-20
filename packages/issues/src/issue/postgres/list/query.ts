@@ -1,10 +1,10 @@
-import { InvalidError } from "@watchpost/failure"
 import { Db, atDatabase, slicePage, toDate } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects"
 import { and, desc, eq, sql } from "drizzle-orm"
 import { Effect, Option } from "effect"
 
 import { issueSearchEnvironments, parseIssueSearch } from "../../../search/parse.ts"
+import { requireValidSearchDiagnostics } from "../../../search/syntax.ts"
 import type { EventTable } from "../../event-table.ts"
 import type { ListOptions } from "../../service.ts"
 import { issueProjection, issues } from "../../tables.ts"
@@ -19,10 +19,7 @@ export const listIssues = Effect.fn("IssueStore.list")(function* (
   const db = yield* Db
   const sort = Option.getOrUndefined(options.sort)
   const search = parseIssueSearch(options.search)
-  const [diagnostic] = search.diagnostics
-  if (diagnostic !== undefined) {
-    return yield* new InvalidError({ reason: diagnostic.reason, detail: diagnostic.type })
-  }
+  yield* requireValidSearchDiagnostics(search.diagnostics)
   const parsed = search.parsed
   const window = yield* resolveWindow(options, true)
   const startDate = toDate(window.start)

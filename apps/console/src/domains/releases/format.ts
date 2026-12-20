@@ -1,12 +1,8 @@
 import type { ReleaseCommit } from "@watchpost/contract"
 import { Option } from "effect"
+import validSemver from "semver/functions/valid"
 
-import { formatRelativeTime } from "#/shared/lib/time.ts"
-
-export const relativeTime = (seconds: number, locale: string) =>
-  formatRelativeTime(seconds, locale, "short")
-
-export const semver = (version: string) => /^\d+\.\d+\.\d+(?:[-+].*)?$/u.test(version)
+export const semver = (version: string) => validSemver(version.trim()) !== null
 
 export function firstLine(message: string | null, fallback: string): string {
   const title = message?.split("\n")[0]

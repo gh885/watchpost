@@ -3,7 +3,8 @@ import { AlertStore } from "@watchpost/alerts/service"
 import type { RecordedAction } from "@watchpost/issues"
 import { ActionLog } from "@watchpost/issues/service"
 import { Database } from "@watchpost/postgres"
-import { DateTime, Effect, Metric, Option } from "effect"
+import { nowEpochSeconds } from "@watchpost/runtime/runtime"
+import { Effect, Metric, Option } from "effect"
 
 import { actionLogConsumer } from "./polling.ts"
 
@@ -41,7 +42,7 @@ export const alertConsumer = (options: { readonly pollMilliseconds: number }) =>
     process: Effect.fnUntraced(function* (recorded) {
       const alerts = yield* AlertStore
       const database = yield* Database
-      const now = DateTime.toEpochMillis(yield* DateTime.now) / 1000
+      const now = yield* nowEpochSeconds
       for (const entry of recorded) {
         const occurrence = toOccurrence(entry)
         if (Option.isNone(occurrence)) continue

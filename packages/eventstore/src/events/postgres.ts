@@ -1,7 +1,7 @@
 import { eventColumns } from "@watchpost/events"
-import type { EventId } from "@watchpost/events/interfaces"
-import { InvalidError, NotFoundError } from "@watchpost/failure"
-import { parseEventSearch } from "@watchpost/issues"
+import { SPAN_ID_PATTERN, type EventId } from "@watchpost/events/interfaces"
+import { NotFoundError } from "@watchpost/failure"
+import { parseEventSearch, requireValidSearchDiagnostics } from "@watchpost/issues"
 import {
   Db,
   atDatabase,
@@ -36,7 +36,6 @@ const decodeEventEdgeFirst = decodeFirst(eventEdgeColumns)
 const decodeEventSummaries = decodeRows(EventSummarySchema)
 const decodeStoredEvent = decodeRow(StoredEventSchema)
 const decodeTraceErrors = decodeRows(TraceErrorSchema)
-const SPAN_ID_PATTERN = /^[0-9a-f]{16}$/u
 const TRACE_ERROR_LIMIT = 1000
 
 type EventConditionFilters = Pick<EventFilters, "environment" | "release" | "start" | "end">
@@ -51,10 +50,7 @@ const eventConditions = (filters: EventConditionFilters) => [
 const eventSearchFilter = Effect.fnUntraced(function* (options: EventFilters) {
   const referenceDate = toDate(Option.getOrElse(options.end, () => Math.floor(Date.now() / 1000)))
   const search = parseEventSearch(options.query)
-  const [diagnostic] = search.diagnostics
-  if (diagnostic !== undefined) {
-    return yield* new InvalidError({ reason: diagnostic.reason, detail: diagnostic.type })
-  }
+  yield* requireValidSearchDiagnostics(search.diagnostics)
   return eventSearchCondition(search.parsed.expression, referenceDate)
 })
 

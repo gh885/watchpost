@@ -1,4 +1,5 @@
 import type { StoredEvent } from "@watchpost/contract"
+import { EMAIL_PATTERN } from "@watchpost/identity"
 import { Option, Predicate } from "effect"
 
 export type Raw = StoredEvent["raw"]
@@ -71,7 +72,30 @@ export type DiagnosticView = {
 }
 
 const asRecord = (value: unknown): Option.Option<Record<string, unknown>> =>
-  Predicate.isObject(value) && !Array.isArray(value) ? Option.some(value) : Option.none()
+  Predicate.isObject(value) ? Option.some(value) : Option.none()
+
+export function formatUnknownValue(
+  value: unknown,
+  options: {
+    readonly nullText?: string
+    readonly undefinedText?: string
+    readonly stringifyObjects?: boolean
+  } = {},
+): string {
+  const { nullText = "null", undefinedText = "", stringifyObjects = true } = options
+  if (typeof value === "string") return value
+  if (value === null) return nullText
+  if (value === undefined) return undefinedText
+  if (typeof value === "number" || typeof value === "boolean" || typeof value === "bigint") {
+    return value.toString()
+  }
+  if (!stringifyObjects || !Predicate.isObjectOrArray(value)) return ""
+  try {
+    return JSON.stringify(value)
+  } catch {
+    return ""
+  }
+}
 
 const asArray = (value: unknown): readonly unknown[] => (Array.isArray(value) ? value : [])
 
@@ -318,7 +342,7 @@ const contextType = (alias: string, record: Readonly<Record<string, unknown>>): 
 
 const contextEntryKind = (type: string, key: string, value: unknown): ContextEntryView["kind"] => {
   if (type === "user" && key === "email" && typeof value === "string") {
-    return /\S+@\S+\.\S+/u.test(value) ? "email" : "plain"
+    return EMAIL_PATTERN.test(value) ? "email" : "plain"
   }
   if (type === "trace" && key === "trace_id" && typeof value === "string") return "trace"
   return "plain"

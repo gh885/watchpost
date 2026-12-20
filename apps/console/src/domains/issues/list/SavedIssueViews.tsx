@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next"
 
 import { useDeleteSavedView, useSavedIssueViews } from "#/domains/issues/queries.ts"
 import { savedViewSearch } from "#/domains/issues/search/params.ts"
-import { QueryError } from "#/shared/query/feedback.tsx"
+import { QueryError, QueryPendingSkeleton } from "#/shared/query/feedback.tsx"
 import { ConfirmDialog } from "#/shared/ui/ConfirmDialog.tsx"
 import {
   Button,
@@ -17,7 +17,6 @@ import {
   EmptyDescription,
   EmptyHeader,
   EmptyTitle,
-  Skeleton,
 } from "@/index.ts"
 
 import { SaveIssueViewDialog } from "./SaveIssueViewDialog.tsx"
@@ -36,12 +35,7 @@ export function SavedIssueViews({ projectId }: { readonly projectId: string }) {
   }
 
   if (query.isPending) {
-    return (
-      <div className="flex flex-col gap-3 p-8">
-        <Skeleton className="h-4 w-1/3" />
-        <Skeleton className="h-4 w-2/3" />
-      </div>
-    )
+    return <QueryPendingSkeleton />
   }
   if (query.isLoadingError) {
     return (

@@ -1,12 +1,15 @@
 import {
   AlertActionSchema,
   AlertConditionSchema,
+  AlertHitSchema,
   AlertRuleIdSchema,
+  DeliveryRecordSchema,
   DeliveryStateSchema,
+  type AlertHit,
   type AlertRuleId,
+  type DeliveryRecord,
 } from "@watchpost/alerts"
-import { EventIdSchema, TimestampSchema } from "@watchpost/events/interfaces"
-import { IssueIdSchema } from "@watchpost/issues"
+import { TimestampSchema } from "@watchpost/events/interfaces"
 import { ProjectIdSchema } from "@watchpost/projects"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
@@ -34,38 +37,8 @@ const AlertRuleViewSchema = Schema.Struct({
 })
 
 export type AlertRuleView = typeof AlertRuleViewSchema.Type
-
-const alertRefFields = {
-  ruleId: AlertRuleIdSchema,
-  ruleName: Schema.String,
-  projectId: ProjectIdSchema,
-  issueId: IssueIdSchema,
-}
-
-const AlertHitViewSchema = Schema.Struct({
-  id: Schema.String,
-  ...alertRefFields,
-  eventId: EventIdSchema,
-  observed: Schema.Int,
-  firedAt: TimestampSchema,
-})
-
-export type AlertHitView = typeof AlertHitViewSchema.Type
-
-const DeliveryViewSchema = Schema.Struct({
-  id: Schema.String,
-  ...alertRefFields,
-  hitId: Schema.String,
-  target: AlertActionSchema,
-  state: DeliveryStateSchema,
-  attempts: Schema.Int,
-  lastError: Schema.OptionFromNullOr(Schema.String),
-  availableAt: TimestampSchema,
-  createdAt: TimestampSchema,
-  deliveredAt: Schema.OptionFromNullOr(TimestampSchema),
-})
-
-export type DeliveryView = typeof DeliveryViewSchema.Type
+export type AlertHitView = AlertHit
+export type DeliveryView = DeliveryRecord
 
 const recentLimit = Schema.optionalKey(
   Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100 })),
@@ -105,16 +78,16 @@ export const alertsGroup = HttpApiGroup.make("alerts")
     HttpApiEndpoint.get("listAlertHits", "/alert-hits", {
       params: ProjectParamsSchema,
       query: Schema.Struct({ limit: recentLimit }),
-      success: Schema.Struct({ hits: Schema.Array(AlertHitViewSchema) }),
+      success: Schema.Struct({ hits: Schema.Array(AlertHitSchema) }),
     }),
     HttpApiEndpoint.get("listAlertDeliveries", "/alert-deliveries", {
       params: ProjectParamsSchema,
       query: Schema.Struct({ state: Schema.optionalKey(DeliveryStateSchema), limit: recentLimit }),
-      success: Schema.Struct({ deliveries: Schema.Array(DeliveryViewSchema) }),
+      success: Schema.Struct({ deliveries: Schema.Array(DeliveryRecordSchema) }),
     }),
     HttpApiEndpoint.post("retryAlertDelivery", "/alert-deliveries/:deliveryId/retry", {
       params: projectParams({ deliveryId: UuidSchema }),
-      success: DeliveryViewSchema,
+      success: DeliveryRecordSchema,
     }),
   )
   .prefix("/api/:projectId")

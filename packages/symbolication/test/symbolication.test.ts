@@ -3,7 +3,7 @@ import { resolve } from "node:path"
 import { fileURLToPath } from "node:url"
 
 import { assert, describe, it } from "@effect/vitest"
-import { Option, Schema } from "effect"
+import { Option } from "effect"
 
 import {
   isSymbolicated,
@@ -16,7 +16,6 @@ import {
   type Frame,
   type SymbolicationIssueCode,
 } from "../src/index.ts"
-import { resolveSource } from "../src/sourcemap.ts"
 
 const fixturesDir = resolve(
   fileURLToPath(new URL(".", import.meta.url)),
@@ -35,13 +34,6 @@ const makeBundle = (
   entries,
   read: (path) => Option.fromUndefinedOr(files[path]),
 })
-
-const PathPartSchema = Schema.Union([
-  Schema.String.check(Schema.isPattern(/^[a-z0-9_-]{1,10}$/u)),
-  Schema.Literal("."),
-  Schema.Literal(".."),
-  Schema.Literal(""),
-])
 
 describe("symbolicateStacktrace 冻结语料与列号约定回归", () => {
   it("标准 sourcemap 遵守 1-based ↔ 0-based 列号换算并从 bundle 读取外置源码上下文", () => {
@@ -242,9 +234,9 @@ describe("symbolicateStacktrace 冻结语料与列号约定回归", () => {
     assert.isTrue(isSymbolicated(s0))
     assert.isTrue(isSymbolicated(s1))
     if (isSymbolicated(s0) && isSymbolicated(s1)) {
-      assert.strictEqual(s0.filename, "the/root/one.js")
+      assert.strictEqual(s0.filename, "/the/root/one.js")
       assert.strictEqual(s0.context_line, " ONE.foo = function (bar) {")
-      assert.strictEqual(s1.filename, "the/root/two.js")
+      assert.strictEqual(s1.filename, "/the/root/two.js")
       assert.strictEqual(s1.context_line, " TWO.inc = function (n) {")
     }
   })
@@ -328,35 +320,5 @@ describe("symbolicateStacktrace 冻结语料与列号约定回归", () => {
       assert.strictEqual(sourceMissingFrame.colno, 1)
       assert.strictEqual(sourceMissingFrame.context_line, "")
     }
-  })
-})
-
-describe("resolveSource 路径归一化不变量 PBT", () => {
-  it.prop(
-    "相对路径归一化后不含 . 或 .. 片段或重复斜杠，绝对 URL 原样解析",
-    [
-      Schema.Array(PathPartSchema).check(Schema.isMinLength(1), Schema.isMaxLength(8)),
-      Schema.Boolean,
-    ],
-    ([parts, leadingSlash]) => {
-      const mapUrl = leadingSlash ? "/assets/sub/app.js.map" : "~/assets/sub/app.js.map"
-      const resolved = resolveSource(mapUrl, parts.join("/"))
-      const segments = new Set(resolved.split("/").filter((part) => part !== ""))
-      assert.isFalse(segments.has("."))
-      assert.isFalse(segments.has(".."))
-      assert.notInclude(resolved, "//")
-      if (leadingSlash) assert.isTrue(resolved.startsWith("/"))
-    },
-  )
-
-  it("带 URL scheme 的 source 与 mapUrl 按标准 URL 解析", () => {
-    assert.strictEqual(
-      resolveSource("~/assets/app.js.map", "webpack://app/src/index.ts"),
-      "webpack://app/src/index.ts",
-    )
-    assert.strictEqual(
-      resolveSource("https://cdn.example/assets/app.js.map", "../src/index.ts"),
-      "https://cdn.example/src/index.ts",
-    )
   })
 })

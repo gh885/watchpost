@@ -3,18 +3,13 @@ import type { TraceError, TraceResponse, TraceSpan } from "@watchpost/contract"
 import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
-import { numberFormat } from "#/shared/lib/intl.ts"
 import { formatTime } from "#/shared/lib/time.ts"
 import { Badge, Card, CardContent, CardHeader, CardTitle } from "@/index.ts"
 
-import { layoutTrace } from "./layout.ts"
+import { formatTraceDuration } from "./format.ts"
+import { layoutTrace, traceBoundsOf } from "./layout.ts"
 
 const durationMs = (start: number, end: number): number => Math.max(0, (end - start) * 1000)
-
-const formatDuration = (ms: number, locale: string): string =>
-  ms >= 1000
-    ? `${numberFormat(locale, { maximumFractionDigits: 2 }).format(ms / 1000)} s`
-    : `${numberFormat(locale, { maximumFractionDigits: 2 }).format(ms)} ms`
 
 const optText = (value: Option.Option<string>, fallback: string): string =>
   Option.getOrElse(value, () => fallback)
@@ -78,11 +73,8 @@ export function TraceView({
 }) {
   const { t, i18n } = useTranslation("traces")
   const nodes = layoutTrace(trace.spans, trace.errors)
-  const starts = trace.spans.map((span) => span.start_timestamp)
-  const ends = trace.spans.map((span) => span.end_timestamp)
-  const minStart = starts.length === 0 ? 0 : Math.min(...starts)
-  const maxEnd = ends.length === 0 ? minStart : Math.max(...ends)
-  const totalMs = durationMs(minStart, maxEnd)
+  const bounds = traceBoundsOf(trace)
+  const totalMs = bounds.duration * 1000
   const timelineMs = Math.max(totalMs, 1)
   const rootNames = [...new Set(trace.spans.filter((span) => span.is_transaction).map(spanLabel))]
 
@@ -96,7 +88,9 @@ export function TraceView({
             <span>{t("summary.spans", { count: trace.spans.length })}</span>
             <span>{t("summary.errors", { count: trace.errors.length })}</span>
             <span>
-              {t("summary.duration", { duration: formatDuration(totalMs, i18n.language) })}
+              {t("summary.duration", {
+                duration: formatTraceDuration(totalMs, { locale: i18n.language }),
+              })}
             </span>
           </div>
         </CardHeader>
@@ -106,7 +100,7 @@ export function TraceView({
           ) : (
             <div className="flex flex-col gap-1.5">
               {nodes.map(({ span, depth, errors }) => {
-                const start = durationMs(minStart, span.start_timestamp)
+                const start = durationMs(bounds.start, span.start_timestamp)
                 const duration = durationMs(span.start_timestamp, span.end_timestamp)
                 const left = (start / timelineMs) * 100
                 const width = Math.max((duration / timelineMs) * 100, 1)
@@ -141,7 +135,7 @@ export function TraceView({
                         )}
                       </span>
                       <span className="shrink-0 font-mono text-xs text-muted-foreground">
-                        {formatDuration(duration, i18n.language)}
+                        {formatTraceDuration(duration, { locale: i18n.language })}
                       </span>
                     </div>
                     <div className="relative mt-1.5 h-2 overflow-hidden rounded-sm bg-neutral-muted">

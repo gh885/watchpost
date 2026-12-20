@@ -9,6 +9,8 @@
   },
   "dependencies": {
     "@jridgewell/trace-mapping": "catalog:",
+    "@watchpost/artifacts": "workspace:*",
+    "@watchpost/events": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {

@@ -11,12 +11,14 @@ import {
 } from "@sentry/search-syntax/parser"
 import { FilterType, type TermOperator, Token } from "@sentry/search-syntax/tokens"
 import { LEVEL_VALUES } from "@watchpost/events/interfaces"
+import { InvalidError } from "@watchpost/failure"
+import { Effect } from "effect"
 
 import { ISSUE_PRIORITY_VALUES, ISSUE_STATUS_VALUES } from "../issue/model.ts"
 import {
   comparisonDateRange,
-  parseNumericValue,
-  parseRelativeDate,
+  numericTokenValue,
+  relativeDateTokenValue,
   specificDateRange,
 } from "./value.ts"
 
@@ -99,6 +101,9 @@ export type IssueSearchSyntaxToken =
       readonly keyKind: IssueSearchKeyKind
       readonly value: string
       readonly values: readonly string[]
+      readonly number?: number
+      readonly numbers?: readonly number[]
+      readonly relativeDate?: { readonly sign: "+" | "-"; readonly seconds: number }
       readonly negated: boolean
       readonly explicit?: boolean
       readonly raw: string
@@ -169,6 +174,8 @@ const KEY_KIND_BY_NAME: Readonly<Record<string, IssueSearchKeyKind>> = {
   has: "has",
 }
 
+export const ISSUE_SEARCH_KEYS: readonly string[] = Object.keys(KEY_KIND_BY_NAME)
+
 type IssueSearchConfig = SearchConfig & {
   readonly allowedKeys?: ReadonlySet<string>
 }
@@ -185,7 +192,7 @@ const ISSUE_SEARCH_CONFIG: IssueSearchConfig = {
   flattenParenGroups: true,
 }
 
-const invalid = (
+export const invalid = (
   type: IssueSearchInvalidType,
   reason: string,
   expected?: readonly string[],
@@ -216,11 +223,9 @@ export const filterValues = (value: FilterToken["value"]): readonly string[] => 
       item.value === null ? [] : [unescapeQuotes(item.value.value)],
     )
   }
-  if (value.type === Token.VALUE_NUMBER) return [`${value.value}${value.unit ?? ""}`]
+  if (value.type === Token.VALUE_NUMBER) return [value.text]
   if (value.type === Token.VALUE_NUMBER_LIST) {
-    return value.items.flatMap((item) =>
-      item.value === null ? [] : [`${item.value.value}${item.value.unit ?? ""}`],
-    )
+    return value.items.flatMap((item) => (item.value === null ? [] : [item.value.text]))
   }
   if (
     value.type === Token.VALUE_ISO_8601_DATE ||
@@ -290,25 +295,13 @@ export const resolveExplicitTagKey = (key: KeyToken): SearchSyntaxKeyResolution 
 }
 
 const resolveIssueKey = (key: KeyToken): SearchSyntaxKeyResolution => {
-  switch (key.type) {
-    case Token.KEY_SIMPLE: {
-      const kind = KEY_KIND_BY_NAME[key.value.toLowerCase()] ?? "tag"
-      return { display: key.value, kind }
-    }
-    case Token.KEY_EXPLICIT_TAG:
-    case Token.KEY_EXPLICIT_STRING_TAG:
-    case Token.KEY_EXPLICIT_NUMBER_TAG:
-    case Token.KEY_EXPLICIT_BOOLEAN_TAG:
-    case Token.KEY_EXPLICIT_ARRAY_TAG:
-      return { display: key.key.value, kind: "tag", explicit: true }
-    case Token.KEY_EXPLICIT_FLAG:
-    case Token.KEY_EXPLICIT_NUMBER_FLAG:
-    case Token.KEY_EXPLICIT_STRING_FLAG:
-    case Token.KEY_ARRAY_INCLUDES:
-    case Token.KEY_AGGREGATE:
-      return { display: key.text, kind: "invalid" }
+  const explicit = resolveExplicitTagKey(key)
+  if (explicit !== null) return explicit
+  if (key.type === Token.KEY_SIMPLE) {
+    const kind = KEY_KIND_BY_NAME[key.value.toLowerCase()] ?? "tag"
+    return { display: key.value, kind }
   }
-  return { display: "", kind: "invalid" }
+  return { display: key.text, kind: "invalid" }
 }
 
 const rawValueText = (value: FilterToken["value"]): string => {
@@ -358,7 +351,7 @@ const validateNumeric = (
     if (value.type !== Token.VALUE_NUMBER) {
       return invalidNumber(key.display, rawValueText(value))
     }
-    return parseNumericValue(`${value.value}${value.unit ?? ""}`) === null
+    return numericTokenValue(value) === null
       ? invalidNumber(key.display, rawValueText(value))
       : null
   }
@@ -373,9 +366,7 @@ const validateNumeric = (
       return invalidNumber(key.display, rawValueText(value))
     }
     const invalidItem = value.items.find(
-      (item) =>
-        item.value === null ||
-        parseNumericValue(`${item.value.value}${item.value.unit ?? ""}`) === null,
+      (item) => item.value === null || numericTokenValue(item.value) === null,
     )
     if (invalidItem !== undefined) {
       return invalidNumber(key.display, rawValueText(value))
@@ -430,8 +421,12 @@ export const validateDate = (
       : null
   }
   if (filter === FilterType.RELATIVE_DATE) {
-    const raw = filterDisplayValue(value)
-    return parseRelativeDate(raw) === null ? invalidDate(key.display, raw) : null
+    if (value.type !== Token.VALUE_RELATIVE_DATE) {
+      return invalidDate(key.display, rawValueText(value))
+    }
+    return relativeDateTokenValue(value) === null
+      ? invalidDate(key.display, rawValueText(value))
+      : null
   }
   return invalidDate(key.display, rawValueText(value))
 }
@@ -562,6 +557,26 @@ const filterValueForDisplay = (value: FilterToken["value"]): string => {
   return rawFilterValue(value)
 }
 
+const structuredFilterValue = (value: FilterToken["value"]) => {
+  if (value.type === Token.VALUE_NUMBER) {
+    const parsed = numericTokenValue(value)
+    return parsed === null ? {} : { number: parsed }
+  }
+  if (value.type === Token.VALUE_NUMBER_LIST) {
+    const numbers = value.items.flatMap((item) => {
+      if (item.value === null) return []
+      const parsed = numericTokenValue(item.value)
+      return parsed === null ? [] : [parsed]
+    })
+    return { numbers }
+  }
+  if (value.type === Token.VALUE_RELATIVE_DATE) {
+    const relativeDate = relativeDateTokenValue(value)
+    return relativeDate === null ? {} : { relativeDate }
+  }
+  return {}
+}
+
 const toSyntaxToken = (
   token: ParseResultToken,
   resolveKey: (key: KeyToken) => SearchSyntaxKeyResolution,
@@ -580,6 +595,7 @@ const toSyntaxToken = (
         keyKind: resolved.kind === "invalid" ? "tag" : resolved.kind,
         value: filterValueForDisplay(token.value),
         values: filterValues(token.value),
+        ...structuredFilterValue(token.value),
         negated: token.negated,
         ...(resolved.explicit === true ? { explicit: true } : {}),
         raw: token.text,
@@ -849,6 +865,11 @@ export type SearchExpressionNode<C> =
     }
   | { readonly kind: "condition"; readonly condition: C }
 
+export const conditionNode = <C>(condition: C): SearchExpressionNode<C> => ({
+  kind: "condition",
+  condition,
+})
+
 export const groupNodeOf = <C>(
   operator: "and" | "or",
   children: readonly SearchExpressionNode<C>[],
@@ -898,4 +919,13 @@ export function buildSearchExpression<N>(
   const [first, ...rest] = output
   if (first === undefined) return null
   return rest.length === 0 ? first : group("and", [first, ...rest])
+}
+
+export const requireValidSearchDiagnostics = (
+  diagnostics: readonly IssueSearchDiagnostic[],
+): Effect.Effect<void, InvalidError> => {
+  const [diagnostic] = diagnostics
+  return diagnostic === undefined
+    ? Effect.void
+    : Effect.fail(new InvalidError({ reason: diagnostic.reason, detail: diagnostic.type }))
 }

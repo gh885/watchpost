@@ -1,6 +1,24 @@
 import { ProjectIdSchema } from "@watchpost/projects"
 import { Schema } from "effect"
 
+export const TRACE_ID_PATTERN = /^[0-9a-f]{32}$/u
+export const SPAN_ID_PATTERN = /^[0-9a-f]{16}$/u
+
+export const TraceIdSchema = Schema.String.check(Schema.isPattern(TRACE_ID_PATTERN)).pipe(
+  Schema.brand("TraceId"),
+)
+export type TraceId = typeof TraceIdSchema.Type
+
+export const SpanIdSchema = Schema.String.check(Schema.isPattern(SPAN_ID_PATTERN)).pipe(
+  Schema.brand("SpanId"),
+)
+export type SpanId = typeof SpanIdSchema.Type
+
+export const TimestampSchema = Schema.Finite.check(
+  Schema.isBetween({ minimum: 0, maximum: 253402300799 }),
+)
+export type Timestamp = typeof TimestampSchema.Type
+
 export const TraceContextSchema = Schema.Struct({
   trace_id: Schema.optionalKey(Schema.String),
   span_id: Schema.optionalKey(Schema.String),
@@ -21,8 +39,8 @@ export const SpanSchema = Schema.Struct({
   parent_span_id: Schema.optionalKey(Schema.String),
   op: Schema.optionalKey(Schema.String),
   description: Schema.optionalKey(Schema.String),
-  start_timestamp: Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 253402300799 })),
-  timestamp: Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 253402300799 })),
+  start_timestamp: TimestampSchema,
+  timestamp: TimestampSchema,
   status: Schema.optionalKey(Schema.String),
   tags: Schema.optionalKey(Schema.Record(Schema.String, Schema.String)),
 })
@@ -97,15 +115,10 @@ export type Message = typeof MessageSchema.Type
 export const RawEventSchema = Schema.Record(Schema.String, Schema.Unknown)
 export type RawEvent = typeof RawEventSchema.Type
 
-export const EventIdSchema = Schema.String.check(Schema.isPattern(/^[0-9a-f]{32}$/u)).pipe(
+export const EventIdSchema = Schema.String.check(Schema.isPattern(TRACE_ID_PATTERN)).pipe(
   Schema.brand("EventId"),
 )
 export type EventId = typeof EventIdSchema.Type
-
-export const TimestampSchema = Schema.Finite.check(
-  Schema.isBetween({ minimum: 0, maximum: 253402300799 }),
-)
-export type Timestamp = typeof TimestampSchema.Type
 
 export const LEVEL_VALUES = ["fatal", "error", "warning", "info", "debug"] as const
 export const LevelSchema = Schema.Literals(LEVEL_VALUES)

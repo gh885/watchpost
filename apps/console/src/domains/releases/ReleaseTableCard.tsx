@@ -1,13 +1,12 @@
 import { IconChevron } from "@sentry/icons/chevron"
 import type { ReactNode } from "react"
 
-import { QueryError } from "#/shared/query/feedback.tsx"
+import { QueryError, QueryPendingSkeleton } from "#/shared/query/feedback.tsx"
 import {
   Button,
   Empty,
   EmptyHeader,
   EmptyTitle,
-  Skeleton,
   Table,
   TableBody,
   TableHead,
@@ -62,12 +61,7 @@ export const ReleaseQueryTable = <T, Item>({
   readonly renderRow: (item: Item) => ReactNode
 }) => {
   if (query.isPending) {
-    return (
-      <div className="flex flex-col gap-3 p-8">
-        <Skeleton className="h-4 w-1/3" />
-        <Skeleton className="h-4 w-2/3" />
-      </div>
-    )
+    return <QueryPendingSkeleton />
   }
   if (query.isError && query.data === undefined) {
     return (

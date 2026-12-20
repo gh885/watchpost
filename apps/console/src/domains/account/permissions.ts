@@ -1,5 +1,7 @@
 import type { AuthScope } from "@watchpost/identity"
 
+import { parseStrictInt } from "#/shared/lib/number.ts"
+
 export const PERMISSION_GROUPS = [
   ["organization", ["org:read"]],
   ["project", ["project:read", "project:write"]],
@@ -22,8 +24,6 @@ export const collectScopes = (levels: PermissionLevels): readonly AuthScope[] =>
   })
 
 export const parseExpiryDays = (raw: string): number | undefined => {
-  const trimmed = raw.trim()
-  if (trimmed === "") return undefined
-  if (!/^\d+$/.test(trimmed)) return Number.NaN
-  return Number.parseInt(trimmed, 10)
+  if (raw.trim() === "") return undefined
+  return parseStrictInt(raw) ?? Number.NaN
 }

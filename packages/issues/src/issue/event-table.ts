@@ -18,3 +18,26 @@ export type EventTable = PgTable & {
   readonly platform: AnyPgColumn<{ data: string }>
   readonly tags: AnyPgColumn<{ data: Readonly<Record<string, string>>; notNull: true }>
 }
+
+const eventTagColumns = (events: EventTable): Readonly<Record<string, AnyPgColumn>> => ({
+  environment: events.environment,
+  release: events.release,
+  user: events.userKey,
+  browser: events.browser,
+  os: events.os,
+  device: events.device,
+  url: events.url,
+  transaction: events.transaction,
+  trace: events.traceId,
+  platform: events.platform,
+  level: events.level,
+  interface_type: events.type,
+})
+
+export const eventTagColumn = (events: EventTable, key: string): AnyPgColumn | undefined => {
+  const columns = eventTagColumns(events)
+  return Object.hasOwn(columns, key) ? columns[key] : undefined
+}
+
+export const eventTagColumnNames = (events: EventTable): readonly (readonly [string, string])[] =>
+  Object.entries(eventTagColumns(events)).map(([key, column]) => [key, column.name] as const)

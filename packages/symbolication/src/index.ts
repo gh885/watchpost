@@ -18,7 +18,6 @@ export {
   contextOf,
   originalPosition,
   parseSourcemap,
-  resolveSource,
   sourceContent,
   sourcemapEntryFor,
 } from "./sourcemap.ts"

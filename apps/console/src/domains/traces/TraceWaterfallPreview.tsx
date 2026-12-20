@@ -3,11 +3,12 @@ import { IconSpan } from "@sentry/icons/span"
 import { IconWarning } from "@sentry/icons/warning"
 import { Link } from "@tanstack/react-router"
 import type { TraceError, TraceResponse, TraceSpan } from "@watchpost/contract"
-import { Option } from "effect"
+import { Number, Option } from "effect"
 import { useEffect, useMemo, useRef, type CSSProperties } from "react"
 import { useTranslation } from "react-i18next"
 
-import { layoutTrace } from "./layout.ts"
+import { formatTraceDuration } from "./format.ts"
+import { layoutTrace, traceBoundsOf, type TraceBounds } from "./layout.ts"
 import {
   TraceVitalLine,
   TraceVitalPill,
@@ -39,11 +40,6 @@ const BAR_PALETTE = [
 ] as const
 
 type Severity = "error" | "warning" | "info"
-
-type TraceBounds = {
-  readonly start: number
-  readonly duration: number
-}
 
 type TraceRootRow = {
   readonly kind: "trace"
@@ -114,20 +110,6 @@ const severityOfLevel = (level: Option.Option<string>): Severity => {
   return "info"
 }
 
-const clamp = (value: number, minimum: number, maximum: number): number =>
-  Math.min(maximum, Math.max(minimum, value))
-
-const formatTraceDuration = (durationMs: number, precision = 2): string => {
-  if (!Number.isFinite(durationMs) || durationMs <= 0) return "0ms"
-  const format = (value: number, unit: string) =>
-    value === 0 ? `0${unit}` : `${value.toFixed(precision)}${unit}`
-  if (durationMs < 1000) return format(durationMs, "ms")
-  if (durationMs < 60000) return format(durationMs / 1000, "s")
-  if (durationMs < 3600000) return format(durationMs / 60000, "m")
-  if (durationMs < 86400000) return format(durationMs / 3600000, "h")
-  return format(durationMs / 86400000, "d")
-}
-
 const letterIndex = (letter: string): number => {
   const index = "abcdefghijklmnopqrstuvwxyz".indexOf(letter)
   return index <= 0 ? 0 : index
@@ -149,29 +131,10 @@ const pickBarColor = (op: Option.Option<string>): string => {
   return BAR_PALETTE[index] ?? BAR_PALETTE[0]
 }
 
-const traceBoundsOf = (trace: TraceResponse): TraceBounds => {
-  if (trace.spans.length === 0) {
-    return { start: trace.errors[0]?.timestamp ?? 0, duration: 0 }
-  }
-  let start = Number.POSITIVE_INFINITY
-  let end = Number.NEGATIVE_INFINITY
-  for (const span of trace.spans) {
-    start = Math.min(start, span.start_timestamp)
-    end = Math.max(end, span.end_timestamp)
-  }
-  return { start, duration: Math.max(0, end - start) }
-}
-
 const ratioOf = (timestamp: number, bounds: TraceBounds): number =>
-  bounds.duration <= 0 ? 0.5 : clamp((timestamp - bounds.start) / bounds.duration, 0, 1)
-
-const formatTick = (durationMs: number): string => {
-  if (!Number.isFinite(durationMs) || durationMs <= 0) return "0.00ms"
-  if (durationMs < 1000) return `${durationMs.toFixed(2)}ms`
-  if (durationMs < 60000) return `${(durationMs / 1000).toFixed(2)}s`
-  if (durationMs < 3600000) return `${(durationMs / 60000).toFixed(2)}m`
-  return `${(durationMs / 3600000).toFixed(2)}h`
-}
+  bounds.duration <= 0
+    ? 0.5
+    : Number.clamp((timestamp - bounds.start) / bounds.duration, { minimum: 0, maximum: 1 })
 
 const niceTickStep = (durationMs: number, maxIntervals = 7): number => {
   const raw = Math.max(durationMs, 1) / maxIntervals
@@ -183,8 +146,8 @@ const niceTickStep = (durationMs: number, maxIntervals = 7): number => {
 const ticksOf = (bounds: TraceBounds): readonly Tick[] => {
   if (bounds.duration <= 0) {
     return [
-      { percent: 0, label: "0.00ms" },
-      { percent: 100, label: "0.00ms" },
+      { percent: 0, label: formatTraceDuration(0, { padZero: true }) },
+      { percent: 100, label: formatTraceDuration(0, { padZero: true }) },
     ]
   }
   const totalMs = bounds.duration * 1000
@@ -192,12 +155,15 @@ const ticksOf = (bounds: TraceBounds): readonly Tick[] => {
   const ticks: Tick[] = []
   for (let index = 0; index * step <= totalMs + 1e-9; index += 1) {
     const value = index * step
-    ticks.push({ percent: (value / totalMs) * 100, label: formatTick(value) })
+    ticks.push({
+      percent: (value / totalMs) * 100,
+      label: formatTraceDuration(value, { padZero: true }),
+    })
   }
   const last = ticks.at(-1)
   if (last === undefined || last.percent < 99.99) {
     if (last !== undefined && 100 - last.percent < 8) ticks.pop()
-    ticks.push({ percent: 100, label: formatTick(totalMs) })
+    ticks.push({ percent: 100, label: formatTraceDuration(totalMs, { padZero: true }) })
   }
   return ticks
 }
@@ -207,7 +173,10 @@ const collapseRows = (rows: readonly PreviewRow[]): readonly PreviewRow[] => {
   const currentIndex = rows.findIndex((row) => "current" in row && row.current)
   const focusIndex = currentIndex >= 0 ? currentIndex : 0
   const windowSize = MAX_ROWS - 2
-  const start = clamp(focusIndex - Math.floor(windowSize / 2), 0, rows.length - windowSize)
+  const start = Number.clamp(focusIndex - Math.floor(windowSize / 2), {
+    minimum: 0,
+    maximum: rows.length - windowSize,
+  })
   const end = start + windowSize
   const collapsed: PreviewRow[] = []
   if (start > 0) collapsed.push({ kind: "gap", key: "gap-start", count: start })
@@ -279,13 +248,18 @@ const missingRowOf = (
     current: false,
     severity: undefined,
     left: ratioOf(previous.end_timestamp, bounds) * 100,
-    width: bounds.duration <= 0 ? 100 : clamp((gap / bounds.duration) * 100, 0, 100),
+    width:
+      bounds.duration <= 0
+        ? 100
+        : Number.clamp((gap / bounds.duration) * 100, { minimum: 0, maximum: 100 }),
     durationMs: gap * 1000,
   }
 }
 
 const widthPercentOf = (start: number, end: number, bounds: TraceBounds): number =>
-  bounds.duration <= 0 ? 100 : clamp(((end - start) / bounds.duration) * 100, 0, 100)
+  bounds.duration <= 0
+    ? 100
+    : Number.clamp(((end - start) / bounds.duration) * 100, { minimum: 0, maximum: 100 })
 
 const spanRowOf = (
   span: TraceSpan,
@@ -309,7 +283,9 @@ const spanRowOf = (
   left: ratioOf(span.start_timestamp, bounds) * 100,
   width: widthPercentOf(span.start_timestamp, span.end_timestamp, bounds),
   barColor: pickBarColor(span.op),
-  markers: errors.map((error) => clamp(ratioOf(error.timestamp, bounds) * 100, 2, 98)),
+  markers: errors.map((error) =>
+    Number.clamp(ratioOf(error.timestamp, bounds) * 100, { minimum: 2, maximum: 98 }),
+  ),
 })
 
 const errorOnlyRows = (
@@ -577,7 +553,7 @@ function RowRight({ row, ticks, vitals }: RowRightProps) {
         <span
           className="console-issue-detail-trace-error-marker"
           data-severity={row.severity}
-          style={{ left: `${clamp(row.markerLeft * 100, 2, 98)}%` }}
+          style={{ left: `${Number.clamp(row.markerLeft * 100, { minimum: 2, maximum: 98 })}%` }}
         >
           <IconWarning size="xs" aria-hidden="true" />
         </span>

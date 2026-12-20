@@ -117,18 +117,6 @@
   background: var(--color-debossed-neutral);
 }
 
-.console-issue-detail-volume-grid {
-  > span {
-    width: 100%;
-    height: 1px;
-    background: color-mix(in srgb, var(--color-foreground) 8%, transparent);
-  }
-
-  > span[data-baseline="true"] {
-    background: color-mix(in srgb, var(--color-foreground) 45%, transparent);
-  }
-}
-
 .console-issue-detail-tag-row {
   display: grid;
   grid-column: 1 / -1;

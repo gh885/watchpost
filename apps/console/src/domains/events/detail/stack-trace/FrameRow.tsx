@@ -2,11 +2,11 @@ import { IconChevron } from "@sentry/icons/chevron"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
+import { formatUnknownValue } from "#/domains/events/detail/event-view.ts"
 import { useHighlightedLines } from "#/domains/events/detail/HighlightedCode.tsx"
 
 import {
   buildBlocks,
-  formatValue,
   frameLocation,
   languageOf,
   type Frame,
@@ -51,7 +51,7 @@ function FrameDetails({ frame }: { readonly frame: Frame }) {
               <div key={name} className="console-issue-detail-frame-locals-row">
                 <span className="console-issue-detail-frame-locals-name">{name}</span>
                 <span className="console-issue-detail-frame-locals-value">
-                  {formatValue(entry)}
+                  {formatUnknownValue(entry)}
                 </span>
               </div>
             ))}

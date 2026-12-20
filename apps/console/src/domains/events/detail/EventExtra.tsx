@@ -4,25 +4,12 @@ import { useTranslation } from "react-i18next"
 
 import { ToggleGroup, ToggleGroupItem } from "@/index.ts"
 
-import { extraEntriesFrom } from "./event-view.ts"
+import { extraEntriesFrom, formatUnknownValue } from "./event-view.ts"
 import { EventSection } from "./EventSection.tsx"
 import { KeyValueCard, KeyValueRow } from "./KeyValue.tsx"
 import { StructuredValue } from "./StructuredData.tsx"
 
 type ExtraView = "formatted" | "raw"
-
-const rawText = (value: unknown): string => {
-  if (typeof value === "string") return value
-  if (value === null || value === undefined) return String(value)
-  if (typeof value === "number" || typeof value === "boolean" || typeof value === "bigint") {
-    return value.toString()
-  }
-  try {
-    return JSON.stringify(value)
-  } catch {
-    return ""
-  }
-}
 
 export function EventExtra({ event }: { readonly event: StoredEvent }) {
   const { t } = useTranslation("issues")
@@ -57,7 +44,9 @@ export function EventExtra({ event }: { readonly event: StoredEvent }) {
         {entries.map((entry) => (
           <KeyValueRow key={entry.key} label={entry.key}>
             {view === "raw" ? (
-              <span className="console-issue-detail-kv-text">{rawText(entry.value)}</span>
+              <span className="console-issue-detail-kv-text">
+                {formatUnknownValue(entry.value, { undefinedText: "undefined" })}
+              </span>
             ) : (
               <StructuredValue
                 value={entry.value}

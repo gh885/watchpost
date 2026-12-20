@@ -1,4 +1,5 @@
-import { organizationTeamIds } from "@watchpost/identity/db"
+import { membershipStoreLayer } from "@watchpost/identity/db"
+import { requireOrganizationTeams } from "@watchpost/identity/service"
 import {
   OrganizationIdSchema,
   ProjectIdSchema,
@@ -6,7 +7,7 @@ import {
   TeamIdSchema,
 } from "@watchpost/projects"
 import { provisionProject } from "@watchpost/projects/db"
-import { Effect, Schema } from "effect"
+import { Effect, Layer, Schema } from "effect"
 import { Argument, Command, Flag } from "effect/cli"
 import { SecureRandom } from "effect/crypto"
 
@@ -26,12 +27,10 @@ runCli(
     },
     Effect.fn("ops.provisionProject")(function* ({ teams, ...rest }) {
       const teamIds = yield* decodeCsv(TeamIdSchema, teams)
-      const allowedTeams = yield* organizationTeamIds(rest.organizationId).pipe(Effect.orDie)
-      const missing = teamIds.filter((teamId) => !allowedTeams.has(teamId))
-      if (missing.length > 0) return yield* Effect.die(`team 不属于组织: ${missing.join(", ")}`)
+      yield* requireOrganizationTeams(rest.organizationId, teamIds).pipe(Effect.orDie)
       const provisioned = yield* provisionProject({ ...rest, teamIds }).pipe(Effect.orDie)
       return yield* print(provisioned)
     }),
   ),
-  SecureRandom.layerWebCrypto,
+  Layer.mergeAll(SecureRandom.layerWebCrypto, membershipStoreLayer),
 )

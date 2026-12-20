@@ -1,4 +1,5 @@
 import type { TraceMap } from "@jridgewell/trace-mapping"
+import { VENDOR_MARKERS } from "@watchpost/events"
 import { Option } from "effect"
 
 import type {
@@ -20,7 +21,6 @@ import {
   sourcemapEntryFor,
 } from "./sourcemap.ts"
 
-const VENDOR_MARKERS = ["node_modules/", "node:", "<anonymous>", "webpack/bootstrap"]
 const EMPTY_CONTEXT: SourceContext = { context_line: "", pre_context: [], post_context: [] }
 
 type Resolution =
@@ -28,7 +28,6 @@ type Resolution =
       readonly kind: "resolved"
       readonly bundle: BundleSource
       readonly trace: TraceMap
-      readonly mapUrl: string
     }
   | { readonly kind: "bundle_missing" | "sourcemap_missing" | "sourcemap_invalid" }
 
@@ -37,9 +36,11 @@ const resolveUncached = (debugId: string, lookup: BundleLookup): Resolution => {
   if (Option.isNone(bundle)) return { kind: "bundle_missing" }
   const entry = sourcemapEntryFor(bundle.value, debugId)
   if (Option.isNone(entry)) return { kind: "sourcemap_missing" }
-  const trace = Option.flatMap(bundle.value.read(entry.value.path), parseSourcemap)
+  const trace = Option.flatMap(bundle.value.read(entry.value.path), (content) =>
+    parseSourcemap(content, entry.value.url),
+  )
   if (Option.isNone(trace)) return { kind: "sourcemap_invalid" }
-  return { kind: "resolved", bundle: bundle.value, trace: trace.value, mapUrl: entry.value.url }
+  return { kind: "resolved", bundle: bundle.value, trace: trace.value }
 }
 
 const resolveBundle = (
@@ -98,19 +99,9 @@ export const symbolicateStacktrace = (
     }
     const resolution = resolveBundle(image.debugId, lookup, cache)
     if (resolution.kind !== "resolved") return fail(resolution.kind, image.debugId)
-    const position = originalPosition(
-      resolution.trace,
-      resolution.mapUrl,
-      frame.lineno,
-      frame.colno,
-    )
+    const position = originalPosition(resolution.trace, frame.lineno, frame.colno)
     if (Option.isNone(position)) return fail("position_not_found", image.debugId)
-    const context = contextOf(
-      resolution.trace,
-      resolution.bundle,
-      resolution.mapUrl,
-      position.value,
-    )
+    const context = contextOf(resolution.trace, resolution.bundle, position.value)
     if (Option.isNone(context)) fail("source_missing", image.debugId)
     return symbolicatedFrame(
       frame,

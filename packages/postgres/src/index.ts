@@ -12,6 +12,7 @@ export {
 export { deleteInBatches } from "./batch.ts"
 export { combineSql, whenSome } from "./conditions.ts"
 export {
+  claimLease,
   claimLeaseCandidate,
   completeLease,
   exhaustLease,
@@ -22,3 +23,11 @@ export {
 } from "./lease-queue.ts"
 export { migrate } from "./migrate.ts"
 export { slicePage } from "./pagination.ts"
+export {
+  compileSearchExpression,
+  dateRangeSql,
+  relativeDateSql,
+  type SearchExpressionTree,
+  type SqlDateBound,
+  type SqlDateRange,
+} from "./search-sql.ts"

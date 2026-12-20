@@ -1,5 +1,4 @@
-import { loadBundle } from "@watchpost/artifacts"
-import { ArtifactStore } from "@watchpost/artifacts/service"
+import { ArtifactStore, loadBundle } from "@watchpost/artifacts/service"
 import type { Event, ProjectEvent, RawEvent } from "@watchpost/events/interfaces"
 import {
   type BundleLookup,

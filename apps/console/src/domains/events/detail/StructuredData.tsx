@@ -1,26 +1,21 @@
 import { IconChevron } from "@sentry/icons/chevron"
+import { Predicate } from "effect"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
+
+import { formatUnknownValue } from "./event-view.ts"
 
 type StructuredEntry = {
   readonly key: string | null
   readonly value: unknown
 }
 
-const isPlainContainer = (
-  value: unknown,
-): value is Readonly<Record<string, unknown>> | readonly unknown[] =>
-  typeof value === "object" && value !== null
-
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  isPlainContainer(value) && !Array.isArray(value)
-
 const structuredEntries = (value: unknown): readonly StructuredEntry[] => {
   if (Array.isArray(value)) {
     const items: readonly unknown[] = value
     return items.map((entry) => ({ key: null, value: entry }))
   }
-  if (!isRecord(value)) return []
+  if (!Predicate.isObject(value)) return []
   return Object.keys(value)
     .toSorted((left, right) =>
       left.localeCompare(right, undefined, { sensitivity: "base", numeric: true }),
@@ -30,15 +25,6 @@ const structuredEntries = (value: unknown): readonly StructuredEntry[] => {
 
 const structuredEntryKey = (entry: StructuredEntry, index: number): string =>
   `${index}-${entry.key ?? ""}-${typeof entry.value === "string" ? entry.value : typeof entry.value}`
-
-const formatScalar = (value: unknown): string => {
-  if (value === null || value === undefined) return ""
-  if (typeof value === "string") return value
-  if (typeof value === "number" || typeof value === "boolean" || typeof value === "bigint") {
-    return value.toString()
-  }
-  return ""
-}
 
 export type StructuredProps = {
   readonly depth?: number
@@ -85,7 +71,9 @@ function ScalarValue({
     )
   }
   return (
-    <span className="console-issue-detail-breadcrumbs-json-property">{formatScalar(value)}</span>
+    <span className="console-issue-detail-breadcrumbs-json-property">
+      {formatUnknownValue(value, { nullText: "", stringifyObjects: false })}
+    </span>
   )
 }
 
@@ -178,7 +166,7 @@ export function StructuredValue({
   quotedStrings = true,
   autoCollapseLimit = Number.POSITIVE_INFINITY,
 }: StructuredProps & { readonly value: unknown }) {
-  if (!isPlainContainer(value)) {
+  if (!Predicate.isObjectOrArray(value)) {
     return <ScalarValue value={value} quotedStrings={quotedStrings} />
   }
   return (

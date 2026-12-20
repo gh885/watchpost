@@ -1,5 +1,7 @@
 import type { StoredEvent } from "@watchpost/contract"
 
+import { occurrenceKeys } from "#/shared/lib/array.ts"
+
 export type ExceptionValue = NonNullable<StoredEvent["event"]["exception"]>["values"][number]
 export type Frame = NonNullable<ExceptionValue["stacktrace"]>["frames"][number]
 export type FrameDisplay = "relevant" | "full"
@@ -41,20 +43,6 @@ export const languageOf = (path: string | undefined): string => {
   return match === null ? "text" : (LANGUAGE_BY_EXTENSION[match[1]?.toLowerCase() ?? ""] ?? "text")
 }
 
-export const formatValue = (value: unknown): string => {
-  if (typeof value === "string") return value
-  if (value === undefined) return ""
-  if (value === null) return "null"
-  if (typeof value === "number" || typeof value === "boolean" || typeof value === "bigint") {
-    return value.toString()
-  }
-  try {
-    return JSON.stringify(value)
-  } catch {
-    return ""
-  }
-}
-
 export const exceptionType = (value: ExceptionValue, unknown: string): string =>
   value.type ?? unknown
 
@@ -75,13 +63,12 @@ export const stackFrames = (value: ExceptionValue, source: FrameSource): readonl
     : (value.stacktrace?.frames ?? [])
 
 const frameRefs = (frames: readonly Frame[]): readonly FrameRef[] => {
-  const seen = new Map<string, number>()
-  return frames.map((frame) => {
-    const base = `${frame.filename ?? frame.abs_path ?? ""}:${frame.lineno ?? ""}:${frame.colno ?? ""}:${frame.function ?? ""}`
-    const count = seen.get(base) ?? 0
-    seen.set(base, count + 1)
-    return { frame, id: `${base}#${count}` }
-  })
+  const keys = occurrenceKeys(
+    frames,
+    (frame) =>
+      `${frame.filename ?? frame.abs_path ?? ""}:${frame.lineno ?? ""}:${frame.colno ?? ""}:${frame.function ?? ""}`,
+  )
+  return frames.map((frame, index) => ({ frame, id: keys[index] ?? "" }))
 }
 
 export const buildBlocks = (

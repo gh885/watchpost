@@ -1,3 +1,4 @@
+import { stringifySetCookie } from "cookie"
 import { createInstance, type i18n as I18nInstance } from "i18next"
 import { initReactI18next } from "react-i18next"
 
@@ -43,7 +44,13 @@ export function getI18n(): I18nInstance {
 }
 
 export function setLocale(instance: I18nInstance, locale: AppLocale): void {
-  document.cookie = `${LOCALE_COOKIE}=${locale}; path=/; max-age=31536000; samesite=lax`
+  document.cookie = stringifySetCookie({
+    name: LOCALE_COOKIE,
+    value: locale,
+    path: "/",
+    maxAge: 31536000,
+    sameSite: "lax",
+  })
   document.documentElement.lang = locale
   void instance.changeLanguage(locale)
 }

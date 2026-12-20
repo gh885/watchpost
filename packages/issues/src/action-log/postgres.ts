@@ -5,6 +5,7 @@ import {
   atDecode,
   decodeRows,
   epochOf,
+  slicePage,
   toDate,
   whenSome,
 } from "@watchpost/postgres"
@@ -25,6 +26,27 @@ import { actionLogCursors, issueActionLog } from "./tables.ts"
 
 const encodeAction = Schema.encodeEffect(IssueActionSchema)
 const decodeRecordedActions = decodeRows(RecordedActionSchema)
+
+type ActionRow = {
+  readonly id: number
+  readonly projectId: string
+  readonly type: string
+  readonly source: string
+  readonly actorId: string | null
+  readonly data: unknown
+  readonly occurredAt: number
+}
+
+const decodeActionRows = (rows: readonly ActionRow[]) =>
+  decodeRecordedActions(
+    rows.map((row) => ({
+      position: { occurredAt: row.occurredAt, id: row.id },
+      projectId: row.projectId,
+      actorId: row.actorId,
+      source: row.source,
+      action: Predicate.isObject(row.data) ? { ...row.data, type: row.type } : null,
+    })),
+  )
 
 export const recordAction = Effect.fn("issues.recordAction")(function* (
   db: Queryable,
@@ -67,15 +89,7 @@ const read = Effect.fn("ActionLog.read")(function* (options: ReadOptions) {
     .orderBy(asc(issueActionLog.id))
     .limit(options.limit)
     .pipe(atDatabase)
-  return yield* decodeRecordedActions(
-    rows.map((row) => ({
-      position: { occurredAt: row.occurredAt, id: row.id },
-      projectId: row.projectId,
-      actorId: row.actorId,
-      source: row.source,
-      action: Predicate.isObject(row.data) ? { ...row.data, type: row.type } : null,
-    })),
-  )
+  return yield* decodeActionRows(rows)
 })
 
 const listForIssue = Effect.fn("ActionLog.listForIssue")(function* (
@@ -117,22 +131,11 @@ const listForIssue = Effect.fn("ActionLog.listForIssue")(function* (
     )
     .limit(limit + 1)
     .pipe(atDatabase)
-  const pageRows = rows.slice(0, limit)
-  const last = pageRows.at(-1)
-  const items = yield* decodeRecordedActions(
-    pageRows.map((row) => ({
-      position: { occurredAt: row.occurredAt, id: row.id },
-      projectId: row.projectId,
-      actorId: row.actorId,
-      source: row.source,
-      action: Predicate.isObject(row.data) ? { ...row.data, type: row.type } : null,
-    })),
-  )
-  const nextCursor =
-    rows.length > limit && last !== undefined
-      ? Option.some({ timestamp: last.cursorAt, actionId: last.id })
-      : Option.none()
-  return { items, nextCursor }
+  const page = slicePage(rows, limit, (row) => ({ timestamp: row.cursorAt, actionId: row.id }))
+  return {
+    items: yield* decodeActionRows(page.items),
+    nextCursor: page.nextCursor,
+  }
 })
 
 const countOccurrences = Effect.fn("ActionLog.countOccurrences")(function* (

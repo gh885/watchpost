@@ -1,5 +1,5 @@
-import type { EventIdSchema } from "@watchpost/events/interfaces"
-import type { IssueId } from "@watchpost/issues"
+import { EventIdSchema, TimestampSchema } from "@watchpost/events/interfaces"
+import { IssueIdSchema, type IssueId } from "@watchpost/issues"
 import { ProjectIdSchema } from "@watchpost/projects"
 import { Schema } from "effect"
 
@@ -52,3 +52,15 @@ export type Occurrence = {
   readonly issueId: IssueId
   readonly eventId: typeof EventIdSchema.Type
 }
+
+export const AlertHitSchema = Schema.Struct({
+  id: Schema.String,
+  ruleId: AlertRuleIdSchema,
+  ruleName: Schema.String,
+  projectId: ProjectIdSchema,
+  issueId: IssueIdSchema,
+  eventId: EventIdSchema,
+  observed: Schema.Int,
+  firedAt: TimestampSchema,
+})
+export type AlertHit = typeof AlertHitSchema.Type

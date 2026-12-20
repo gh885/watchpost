@@ -13,5 +13,8 @@ export function splitIssueTitle(
 export const formatIssueShortId = (projectSlug: string, issueId: string) =>
   `${projectSlug.toUpperCase()}-${issueId.slice(0, 8)}`
 
-export const issueUrl = (origin: string, projectId: string, issueId: string) =>
-  new URL(`/issues/${issueId}?projectId=${encodeURIComponent(projectId)}`, origin).href
+export const issueUrl = (origin: string, projectId: string, issueId: string) => {
+  const url = new URL(`/issues/${issueId}`, origin)
+  url.searchParams.set("projectId", projectId)
+  return url.href
+}

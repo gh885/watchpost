@@ -1,8 +1,8 @@
 import { useSuspenseInfiniteQuery } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 
-import { LoadMoreButton } from "#/shared/query/feedback.tsx"
-import { Button, Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/index.ts"
+import { LoadMoreButton, RefetchErrorBanner } from "#/shared/query/feedback.tsx"
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/index.ts"
 
 import { EventsTable } from "./EventsTable.tsx"
 import { eventQueries, type EventFilters } from "./queries.ts"
@@ -15,28 +15,11 @@ export function EventsList({
   readonly filters: EventFilters
 }) {
   const { t } = useTranslation("events")
-  const { t: tc } = useTranslation("common")
   const query = useSuspenseInfiniteQuery(eventQueries.list(projectId, filters))
 
   return (
     <div className="flex flex-col gap-4">
-      {query.isRefetchError && (
-        <div
-          role="alert"
-          className="flex items-center justify-between gap-4 border-b bg-card px-4 py-2 text-sm text-destructive"
-        >
-          <span>{tc("query.errorDescription")}</span>
-          <Button
-            variant="outline"
-            size="sm"
-            onClick={() => {
-              void query.refetch()
-            }}
-          >
-            {tc("query.retry")}
-          </Button>
-        </div>
-      )}
+      {query.isRefetchError && <RefetchErrorBanner onRetry={() => query.refetch()} />}
       {query.data.length === 0 ? (
         <Empty>
           <EmptyHeader>

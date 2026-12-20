@@ -1,8 +1,8 @@
 import { ingestQueueLayer, outcomeStoreLayer } from "@watchpost/inbox/db"
 import { projectStoreLayer } from "@watchpost/projects/db"
 import { problemErrorReporter } from "@watchpost/runtime/reporting"
+import { httpServeOptions, webCryptoLayer } from "@watchpost/runtime/runtime"
 import { Layer } from "effect"
-import { Digest, SecureRandom } from "effect/crypto"
 import { HttpRouter } from "effect/http"
 
 import { apiRoutes } from "./api.ts"
@@ -16,14 +16,14 @@ export interface RelayServerOptions {
 
 export const relayStoresLayer = Layer.provideMerge(
   Layer.mergeAll(ingestQueueLayer, outcomeStoreLayer, projectStoreLayer),
-  Layer.mergeAll(Digest.layerWebCrypto, SecureRandom.layerWebCrypto),
+  webCryptoLayer,
 )
 
 export const relayServerLayer = (options: RelayServerOptions) =>
-  HttpRouter.serve(apiRoutes, {
-    middleware: buildMiddleware(options.maxBodyBytes),
-    ...(options.disableListenLog !== undefined
-      ? { disableListenLog: options.disableListenLog }
-      : {}),
-    ...(options.disableLogger !== undefined ? { disableLogger: options.disableLogger } : {}),
-  }).pipe(Layer.provide(problemErrorReporter))
+  HttpRouter.serve(
+    apiRoutes,
+    httpServeOptions({
+      ...options,
+      middleware: buildMiddleware(options.maxBodyBytes),
+    }),
+  ).pipe(Layer.provide(problemErrorReporter))

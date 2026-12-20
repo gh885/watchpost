@@ -4,7 +4,9 @@ import {
   Db,
   type Queryable,
   atDatabase,
-  atDecode,
+  decodeFirst,
+  decodeRow,
+  decodeRows,
   epochOf,
   epochOfNullable,
   slicePage,
@@ -39,25 +41,23 @@ import {
   releases,
 } from "./tables.ts"
 
-const decodeReleaseId = Schema.decodeEffect(ReleaseIdSchema)
+const decodeReleaseId = decodeRow(ReleaseIdSchema)
 const decodeReleaseIdResult = Schema.decodeUnknownResult(ReleaseIdSchema)
-const decodeSummary = Schema.decodeEffect(ReleaseSummarySchema)
-const decodeSummaries = Schema.decodeEffect(Schema.Array(ReleaseSummarySchema))
-const decodeIssueReleases = Schema.decodeEffect(Schema.Array(IssueReleaseSchema))
-const decodeCommits = Schema.decodeEffect(Schema.Array(ReleaseCommitSchema))
-const decodeFileChanges = Schema.decodeEffect(Schema.Array(ReleaseFileChangeSchema))
-const decodeDeploy = Schema.decodeEffect(ReleaseDeploySchema)
-const decodeDeploys = Schema.decodeEffect(Schema.Array(ReleaseDeploySchema))
-const decodeProjectSummaries = Schema.decodeEffect(
-  Schema.Array(
-    Schema.Struct({
-      projectId: ProjectIdSchema,
-      slug: Schema.String,
-      newGroups: Schema.Int,
-      firstSeen: Schema.Finite,
-      lastSeen: Schema.Finite,
-    }),
-  ),
+const decodeSummaryFirst = decodeFirst(ReleaseSummarySchema)
+const decodeSummaries = decodeRows(ReleaseSummarySchema)
+const decodeIssueReleases = decodeRows(IssueReleaseSchema)
+const decodeCommits = decodeRows(ReleaseCommitSchema)
+const decodeFileChanges = decodeRows(ReleaseFileChangeSchema)
+const decodeDeploy = decodeRow(ReleaseDeploySchema)
+const decodeDeploys = decodeRows(ReleaseDeploySchema)
+const decodeProjectSummaries = decodeRows(
+  Schema.Struct({
+    projectId: ProjectIdSchema,
+    slug: Schema.String,
+    newGroups: Schema.Int,
+    firstSeen: Schema.Finite,
+    lastSeen: Schema.Finite,
+  }),
 )
 
 const toNullableDate = (value: Option.Option<number>): Date | null =>
@@ -111,34 +111,30 @@ const findOrgReleaseId = (db: Queryable, organizationId: string, version: string
       .where(orgReleaseWhere(organizationId, version))
       .limit(1)
       .pipe(atDatabase)
-    return row === undefined
-      ? Option.none()
-      : Option.some(yield* decodeReleaseId(row.id).pipe(atDecode))
+    return row === undefined ? Option.none() : Option.some(yield* decodeReleaseId(row.id))
   })
 
 const projectReleaseSummary = (db: Queryable, projectId: string, version: string) =>
-  Effect.gen(function* () {
-    const [row] = yield* db
-      .select(summaryColumns)
-      .from(releaseProjects)
-      .innerJoin(releases, eq(releases.id, releaseProjects.releaseId))
-      .where(projectReleaseWhere(projectId, version))
-      .limit(1)
-      .pipe(atDatabase)
-    return row === undefined ? Option.none() : Option.some(yield* decodeSummary(row).pipe(atDecode))
-  })
+  db
+    .select(summaryColumns)
+    .from(releaseProjects)
+    .innerJoin(releases, eq(releases.id, releaseProjects.releaseId))
+    .where(projectReleaseWhere(projectId, version))
+    .limit(1)
+    .pipe(atDatabase, Effect.flatMap(decodeSummaryFirst))
 
-const queryReleaseCommits = (db: Queryable, releaseId: string, limit?: number) =>
-  Effect.gen(function* () {
-    const query = db
-      .select(commitColumns)
-      .from(releaseCommits)
-      .innerJoin(commits, eq(commits.id, releaseCommits.commitId))
-      .where(eq(releaseCommits.releaseId, releaseId))
-      .orderBy(asc(releaseCommits.order))
-    const rows = yield* (limit === undefined ? query : query.limit(limit)).pipe(atDatabase)
-    return yield* decodeCommits(rows).pipe(atDecode)
-  })
+const queryReleaseCommits = (db: Queryable, releaseId: string, limit?: number) => {
+  const query = db
+    .select(commitColumns)
+    .from(releaseCommits)
+    .innerJoin(commits, eq(commits.id, releaseCommits.commitId))
+    .where(eq(releaseCommits.releaseId, releaseId))
+    .orderBy(asc(releaseCommits.order))
+  return (limit === undefined ? query : query.limit(limit)).pipe(
+    atDatabase,
+    Effect.flatMap(decodeCommits),
+  )
+}
 
 const organizationReleaseOf = (db: Queryable, organizationId: string, version: string) =>
   Effect.gen(function* () {
@@ -158,8 +154,8 @@ const organizationReleaseOf = (db: Queryable, organizationId: string, version: s
       .limit(1)
       .pipe(atDatabase)
     if (row === undefined) return Option.none()
-    const id = yield* decodeReleaseId(row.id).pipe(atDecode)
-    const projectRows = yield* db
+    const id = yield* decodeReleaseId(row.id)
+    const projectSummaries = yield* db
       .select({
         projectId: releaseProjects.projectId,
         slug: projects.slug,
@@ -171,8 +167,7 @@ const organizationReleaseOf = (db: Queryable, organizationId: string, version: s
       .innerJoin(projects, eq(projects.id, releaseProjects.projectId))
       .where(eq(releaseProjects.releaseId, id))
       .orderBy(asc(projects.slug))
-      .pipe(atDatabase)
-    const projectSummaries = yield* decodeProjectSummaries(projectRows).pipe(atDecode)
+      .pipe(atDatabase, Effect.flatMap(decodeProjectSummaries))
     const [lastCommit] = yield* queryReleaseCommits(db, id, 1)
     return Option.some({
       id,
@@ -222,7 +217,7 @@ export const releaseStoreLayer = Layer.succeed(
       if (upserted === undefined) {
         return yield* new UnavailableError({ reason: "Release 写入没有找到行" })
       }
-      const id = yield* decodeReleaseId(upserted.id).pipe(atDecode)
+      const id = yield* decodeReleaseId(upserted.id)
       const environment = Option.getOrElse(input.environment, () => "")
 
       yield* db
@@ -320,7 +315,7 @@ export const releaseStoreLayer = Layer.succeed(
         id: row.id,
       }))
       return {
-        releases: yield* decodeSummaries(page.items).pipe(atDecode),
+        releases: yield* decodeSummaries(page.items),
         nextCursor: page.nextCursor,
       }
     }),
@@ -333,9 +328,7 @@ export const releaseStoreLayer = Layer.succeed(
         .where(projectReleaseWhere(projectId, version))
         .limit(1)
         .pipe(atDatabase)
-      return row === undefined
-        ? Option.none()
-        : Option.some(yield* decodeReleaseId(row.id).pipe(atDecode))
+      return row === undefined ? Option.none() : Option.some(yield* decodeReleaseId(row.id))
     }),
 
     detail: Effect.fn("ReleaseStore.detail")(function* (projectId, version) {
@@ -357,7 +350,7 @@ export const releaseStoreLayer = Layer.succeed(
     }),
 
     issueReleases: Effect.fn("ReleaseStore.issueReleases")(function* (projectId, issueId) {
-      const rows = yield* (yield* Db)
+      return yield* (yield* Db)
         .select({
           version: releases.version,
           environment: groupReleases.environment,
@@ -373,8 +366,7 @@ export const releaseStoreLayer = Layer.succeed(
         .where(eq(groupReleases.issueId, issueId))
         .orderBy(desc(groupReleases.lastSeen))
         .limit(50)
-        .pipe(atDatabase)
-      return yield* decodeIssueReleases(rows).pipe(atDecode)
+        .pipe(atDatabase, Effect.flatMap(decodeIssueReleases))
     }),
 
     prune: Effect.fn("ReleaseStore.prune")(function* (before, limit) {
@@ -425,7 +417,7 @@ export const releaseStoreLayer = Layer.succeed(
       }
       const releaseId =
         inserted !== undefined
-          ? yield* decodeReleaseId(inserted.id).pipe(atDecode)
+          ? yield* decodeReleaseId(inserted.id)
           : Option.getOrUndefined(yield* findOrgReleaseId(db, input.organizationId, input.version))
       if (releaseId === undefined)
         return yield* new CorruptError({ reason: "Release 创建后不存在" })
@@ -596,7 +588,7 @@ export const releaseStoreLayer = Layer.succeed(
     }),
 
     fileChangesForRelease: Effect.fn("ReleaseStore.fileChangesForRelease")(function* (releaseId) {
-      const rows = yield* (yield* Db)
+      return yield* (yield* Db)
         .select({
           filename: commitFileChanges.filename,
           type: commitFileChanges.type,
@@ -610,8 +602,7 @@ export const releaseStoreLayer = Layer.succeed(
         .innerJoin(commitFileChanges, eq(commitFileChanges.commitId, commits.id))
         .where(eq(releaseCommits.releaseId, releaseId))
         .orderBy(asc(commitFileChanges.filename), asc(releaseCommits.order))
-        .pipe(atDatabase)
-      return yield* decodeFileChanges(rows).pipe(atDecode)
+        .pipe(atDatabase, Effect.flatMap(decodeFileChanges))
     }),
 
     createDeploy: Effect.fn("ReleaseStore.createDeploy")(function* (input) {
@@ -654,12 +645,12 @@ export const releaseStoreLayer = Layer.succeed(
           })
           .pipe(atDatabase)
       }
-      return yield* decodeDeploy(row).pipe(atDecode)
+      return yield* decodeDeploy(row)
     }),
 
     deploysForRelease: Effect.fn("ReleaseStore.deploysForRelease")(
       function* (releaseId, projectId) {
-        const rows = yield* (yield* Db)
+        return yield* (yield* Db)
           .select(deployColumns)
           .from(deploys)
           .where(
@@ -673,8 +664,7 @@ export const releaseStoreLayer = Layer.succeed(
             ),
           )
           .orderBy(desc(deploys.dateFinished), desc(deploys.id))
-          .pipe(atDatabase)
-        return yield* decodeDeploys(rows).pipe(atDecode)
+          .pipe(atDatabase, Effect.flatMap(decodeDeploys))
       },
     ),
   }),

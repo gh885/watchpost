@@ -1,68 +1,79 @@
 import { describe, expect, it } from "vite-plus/test"
+import { initialTransition, transition } from "xstate"
 
 import { parseIssueSearchTokens } from "#/domains/issues/search/query.ts"
 import { committableDraftTokens } from "@/components/search/query.ts"
 import {
-  INITIAL_SEARCH_BAR_STATE,
-  searchBarReducer,
-  type SearchBarAction,
-  type SearchBarState,
+  initialSearchBarSnapshot,
+  searchBarMachine,
+  transitionSearchBar,
+  type SearchBarEvent,
+  type SearchBarSnapshot,
 } from "@/components/search/state.ts"
 
-const run = (actions: readonly SearchBarAction[], initial = INITIAL_SEARCH_BAR_STATE) =>
-  actions.reduce<SearchBarState>(searchBarReducer, initial)
+const run = (events: readonly SearchBarEvent[], initial = initialSearchBarSnapshot()) =>
+  events.reduce<SearchBarSnapshot>(transitionSearchBar, initial)
 
 describe("SearchBar 交互状态不变量", () => {
   it("空输入聚焦进入 browsing 且 activeIndex 为 -1，输入草稿进入 suggesting，Escape 折叠后点击重开", () => {
-    let state = INITIAL_SEARCH_BAR_STATE
-    expect(state.mode).toEqual({ kind: "idle" })
+    let snapshot = initialTransition(searchBarMachine)[0]
+    expect(snapshot.value).toBe("idle")
 
-    state = searchBarReducer(state, { type: "FOCUS_INPUT" })
-    expect(state.mode).toEqual({ kind: "browsing", activeIndex: -1 })
+    snapshot = transition(searchBarMachine, snapshot, { type: "FOCUS_INPUT" })[0]
+    expect(snapshot.value).toBe("browsing")
+    expect(snapshot.context.activeIndex).toBe(-1)
 
-    state = searchBarReducer(state, { type: "ARROW_DOWN", count: 3 })
-    expect(state.mode).toEqual({ kind: "browsing", activeIndex: 0 })
-    state = searchBarReducer(state, { type: "ARROW_UP", count: 3 })
-    expect(state.mode).toEqual({ kind: "browsing", activeIndex: 2 })
+    snapshot = transitionSearchBar(snapshot, { type: "ARROW_DOWN", count: 3 })
+    expect(snapshot.value).toBe("browsing")
+    expect(snapshot.context.activeIndex).toBe(0)
+    snapshot = transitionSearchBar(snapshot, { type: "ARROW_UP", count: 3 })
+    expect(snapshot.value).toBe("browsing")
+    expect(snapshot.context.activeIndex).toBe(2)
 
-    state = searchBarReducer(state, { type: "CHANGE_DRAFT", value: "is:" })
-    expect(state.mode).toEqual({ kind: "suggesting", activeIndex: 0 })
+    snapshot = transitionSearchBar(snapshot, { type: "CHANGE_DRAFT", value: "is:" })
+    expect(snapshot.value).toBe("suggesting")
+    expect(snapshot.context.activeIndex).toBe(0)
 
-    state = searchBarReducer(state, { type: "ESCAPE" })
-    expect(state.mode).toEqual({ kind: "dismissed" })
+    snapshot = transitionSearchBar(snapshot, { type: "ESCAPE" })
+    expect(snapshot.value).toBe("dismissed")
 
-    state = searchBarReducer(state, { type: "CLICK_INPUT" })
-    expect(state.mode).toEqual({ kind: "suggesting", activeIndex: 0 })
+    snapshot = transitionSearchBar(snapshot, { type: "CLICK_INPUT" })
+    expect(snapshot.value).toBe("suggesting")
+    expect(snapshot.context.activeIndex).toBe(0)
 
-    state = searchBarReducer(state, { type: "CHANGE_DRAFT", value: "" })
-    expect(state.mode).toEqual({ kind: "browsing", activeIndex: -1 })
+    snapshot = transitionSearchBar(snapshot, { type: "CHANGE_DRAFT", value: "" })
+    expect(snapshot.value).toBe("browsing")
+    expect(snapshot.context.activeIndex).toBe(-1)
   })
 
-  it("行内编辑 token 与操作符弹窗由判别联合严格互斥，退出编辑清空草稿", () => {
-    let state = run([{ type: "BEGIN_EDIT_TOKEN", index: 1, value: "prod" }])
-    expect(state.mode).toEqual({ kind: "editingToken", index: 1, activeIndex: 0 })
-    expect(state.draft).toBe("prod")
+  it("行内编辑 token 与操作符弹窗由状态机互斥，退出编辑清空草稿", () => {
+    let snapshot = run([{ type: "BEGIN_EDIT_TOKEN", index: 1, value: "prod" }])
+    expect(snapshot.value).toBe("editingToken")
+    expect(snapshot.context.tokenIndex).toBe(1)
+    expect(snapshot.context.activeIndex).toBe(0)
+    expect(snapshot.context.draft).toBe("prod")
 
-    state = searchBarReducer(state, { type: "OPEN_OPERATOR", index: 0 })
-    expect(state.mode).toEqual({ kind: "operator", index: 0 })
+    snapshot = transitionSearchBar(snapshot, { type: "OPEN_OPERATOR", index: 0 })
+    expect(snapshot.value).toBe("operator")
+    expect(snapshot.context.tokenIndex).toBe(0)
 
-    state = searchBarReducer(state, { type: "CLOSE_OPERATOR" })
-    expect(state.mode).toEqual({ kind: "idle" })
+    snapshot = transitionSearchBar(snapshot, { type: "CLOSE_OPERATOR" })
+    expect(snapshot.value).toBe("idle")
 
-    state = run(
+    snapshot = run(
       [
         { type: "BEGIN_EDIT_TOKEN", index: 1, value: "prod" },
         { type: "CHANGE_DRAFT", value: "staging" },
         { type: "FINISH_EDIT_TOKEN" },
       ],
-      state,
+      snapshot,
     )
-    expect(state.mode).toEqual({ kind: "idle" })
-    expect(state.draft).toBe("")
+    expect(snapshot.value).toBe("idle")
+    expect(snapshot.context.draft).toBe("")
   })
 
   it("选择 key 建议保留否定前缀，空白草稿不可提交且失焦保留，有效草稿提交后清空", () => {
-    let state = run([
+    let snapshot = run([
       { type: "FOCUS_INPUT" },
       { type: "CHANGE_DRAFT", value: "   " },
       {
@@ -70,21 +81,22 @@ describe("SearchBar 交互状态不变量", () => {
         clearDraft: committableDraftTokens("   ", parseIssueSearchTokens).length > 0,
       },
     ])
-    expect(state.mode).toEqual({ kind: "idle" })
-    expect(state.draft).toBe("   ")
+    expect(snapshot.value).toBe("idle")
+    expect(snapshot.context.draft).toBe("   ")
 
-    state = run(
+    snapshot = run(
       [
         { type: "FOCUS_INPUT" },
         { type: "CHANGE_DRAFT", value: "!env" },
         { type: "APPLY_KEY_SUGGESTION", key: "environment" },
       ],
-      state,
+      snapshot,
     )
-    expect(state.draft).toBe("!environment:")
-    expect(state.mode).toEqual({ kind: "suggesting", activeIndex: 0 })
+    expect(snapshot.context.draft).toBe("!environment:")
+    expect(snapshot.value).toBe("suggesting")
+    expect(snapshot.context.activeIndex).toBe(0)
 
-    state = run(
+    snapshot = run(
       [
         { type: "CHANGE_DRAFT", value: "!environment:prod" },
         {
@@ -93,9 +105,9 @@ describe("SearchBar 交互状态不变量", () => {
             committableDraftTokens("!environment:prod", parseIssueSearchTokens).length > 0,
         },
       ],
-      state,
+      snapshot,
     )
-    expect(state.mode).toEqual({ kind: "idle" })
-    expect(state.draft).toBe("")
+    expect(snapshot.value).toBe("idle")
+    expect(snapshot.context.draft).toBe("")
   })
 })

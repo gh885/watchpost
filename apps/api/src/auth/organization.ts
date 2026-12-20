@@ -1,18 +1,12 @@
-import { DeniedError, UnauthenticatedError } from "@watchpost/failure"
+import { DeniedError } from "@watchpost/failure"
 import type { AuthScope } from "@watchpost/identity"
-import {
-  Identity,
-  MembershipStore,
-  OrganizationStore,
-  TokenStore,
-} from "@watchpost/identity/service"
+import { MembershipStore, OrganizationStore } from "@watchpost/identity/service"
 import type { OrganizationId, ProjectId } from "@watchpost/projects"
 import { Effect, Option } from "effect"
-import { HttpServerRequest } from "effect/http"
 
 import { requireProjectsTeamAccess, scopesOf } from "./access.ts"
-import { requireFound } from "./scopes.ts"
-import { bearerToken } from "./session.ts"
+import { assertScope, requireFound } from "./scopes.ts"
+import { bearerToken, resolveCredential } from "./session.ts"
 
 export type OrganizationAccess = {
   readonly organizationId: OrganizationId
@@ -30,19 +24,6 @@ export const requireOrganizationAccess = Effect.fn("auth.organization")(function
     OrganizationStore.use((store) => store.resolve(reference)),
     "组织不存在",
   )
-  const makeAccess = (
-    actor: string,
-    scopes: readonly AuthScope[],
-    userId: Option.Option<string>,
-    projectIds: Option.Option<readonly ProjectId[]>,
-  ): OrganizationAccess => ({
-    organizationId: organization.organizationId,
-    slug: organization.slug,
-    actor,
-    scopes,
-    userId,
-    projectIds,
-  })
   const roleScopes = Effect.fnUntraced(function* (userId: string) {
     const role = yield* MembershipStore.use((store) =>
       store.role(organization.organizationId, userId),
@@ -50,43 +31,22 @@ export const requireOrganizationAccess = Effect.fn("auth.organization")(function
     if (Option.isNone(role)) return yield* new DeniedError({ detail: "不在该组织" })
     return scopesOf(role.value)
   })
-
-  const credential = yield* bearerToken
-  if (credential.length > 0) {
-    const access = yield* TokenStore.use((store) => store.authorize(credential))
-    const projectIds = Option.some(access.projectIds)
-    if (access.subject.kind === "organization") {
-      if (access.subject.organizationId !== organization.organizationId) {
-        return yield* new DeniedError({ detail: "token 不属于该组织" })
-      }
-      return makeAccess(`token:${access.tokenId}`, access.scopes, Option.none(), projectIds)
-    }
-    const allowed = yield* roleScopes(access.subject.userId)
-    return makeAccess(
-      `user:${access.subject.userId}`,
-      access.scopes.filter((scope) => allowed.includes(scope)),
-      Option.some(access.subject.userId),
-      projectIds,
-    )
-  }
-
-  const request = yield* HttpServerRequest.HttpServerRequest
-  const session = yield* Identity.use((identity) => identity.session(new Headers(request.headers)))
-  if (Option.isNone(session)) return yield* new UnauthenticatedError({ detail: "缺少访问凭据" })
-  const scopes = yield* roleScopes(session.value.userId)
-  return makeAccess(
-    `user:${session.value.userId}`,
-    scopes,
-    Option.some(session.value.userId),
-    Option.none(),
-  )
+  const resolved = yield* resolveCredential({
+    token: yield* bearerToken,
+    organizationId: organization.organizationId,
+    organizationMismatchDetail: "token 不属于该组织",
+    userScopes: roleScopes,
+  })
+  return {
+    organizationId: organization.organizationId,
+    slug: organization.slug,
+    ...resolved,
+  } satisfies OrganizationAccess
 })
 
 const projectScopeCheck = (span: string, scope: AuthScope) =>
   Effect.fn(span)(function* (access: OrganizationAccess, projectIds: readonly ProjectId[]) {
-    if (!access.scopes.includes(scope)) {
-      return yield* new DeniedError({ detail: `缺少 scope: ${scope}` })
-    }
+    yield* assertScope(access.scopes, scope)
     if (Option.isSome(access.projectIds)) {
       const limited = access.projectIds.value
       if (limited.length > 0 && !projectIds.every((projectId) => limited.includes(projectId))) {

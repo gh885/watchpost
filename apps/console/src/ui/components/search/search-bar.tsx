@@ -10,6 +10,7 @@ import {
   InputGroupButton,
   InputGroupInput,
 } from "@/components/ui/input-group.tsx"
+import { useCompositionGuard } from "@/hooks/use-composition-guard.ts"
 
 import { SearchBrowsePanel } from "./browse-panel.tsx"
 import {
@@ -25,10 +26,10 @@ import {
   type SearchToken,
 } from "./query.ts"
 import {
-  INITIAL_SEARCH_BAR_STATE,
-  isSearchBarFocused,
-  searchBarReducer,
-  type SearchBarAction,
+  initialSearchBarSnapshot,
+  transitionSearchBar,
+  type SearchBarEvent,
+  type SearchBarSnapshot,
 } from "./state.ts"
 import { SearchSuggestPanel } from "./suggest-panel.tsx"
 import { firstTokenErrorMessage, SearchTokenEditor, type SearchBarLabels } from "./token-chip.tsx"
@@ -39,15 +40,14 @@ const NO_FILTER_KEY_SECTIONS: readonly SearchFilterKeySection[] = []
 const ASYNC_DEBOUNCE_MS = 200
 const ASYNC_STALE_TIME_MS = 30_000
 
-function isRecentCompositionEnter(
-  event: React.KeyboardEvent<HTMLInputElement>,
-  lastCompositionEndAt: number | null,
-): boolean {
-  return (
-    event.key === "Enter" &&
-    lastCompositionEndAt !== null &&
-    Math.abs(event.timeStamp - lastCompositionEndAt) < 50
-  )
+function dedupeFilterKeys(sections: readonly SearchFilterKeySection[]) {
+  const seen = new Map<string, SearchFilterKeySection["keys"][number]>()
+  for (const section of sections) {
+    for (const filterKey of section.keys) {
+      if (!seen.has(filterKey.key)) seen.set(filterKey.key, filterKey)
+    }
+  }
+  return [...seen.values()].toSorted((first, second) => first.key.localeCompare(second.key))
 }
 
 function useDebouncedAsyncQuery(
@@ -77,7 +77,7 @@ function handleBrowsingKeyDown(
     readonly tabIds: readonly string[]
     readonly activeTab: string
     readonly browseActive: SearchSuggestion | undefined
-    readonly dispatch: React.Dispatch<SearchBarAction>
+    readonly dispatch: React.Dispatch<SearchBarEvent>
     readonly onSelectSuggestion: (suggestion: SearchSuggestion) => void
   },
 ): boolean {
@@ -116,6 +116,139 @@ function handleBrowsingKeyDown(
   return false
 }
 
+function activeIndexOf(snapshot: SearchBarSnapshot): number {
+  if (
+    snapshot.matches("browsing") ||
+    snapshot.matches("suggesting") ||
+    snapshot.matches("editingToken")
+  ) {
+    return snapshot.context.activeIndex
+  }
+  return 0
+}
+
+function useAsyncSearchValues(
+  draftContext: ReturnType<typeof getDraftContext>,
+  focused: boolean,
+  scope: string,
+) {
+  const asyncGetter = draftContext.kind === "values" ? draftContext.filterKey.getValues : undefined
+  const asyncKey =
+    draftContext.kind === "values" && asyncGetter !== undefined
+      ? draftContext.filterKey.key
+      : undefined
+  const asyncValuePart = draftContext.kind === "values" ? draftContext.valuePart : ""
+  const debouncedAsync = useDebouncedAsyncQuery(asyncKey, asyncValuePart)
+
+  const asyncQuery = useQuery({
+    queryKey: ["search-bar-values", scope, asyncKey ?? "", debouncedAsync.value] as const,
+    queryFn:
+      asyncGetter !== undefined
+        ? ({ signal }) => asyncGetter(debouncedAsync.value, signal)
+        : skipToken,
+    enabled: focused && asyncGetter !== undefined && debouncedAsync.key === asyncKey,
+    staleTime: ASYNC_STALE_TIME_MS,
+    placeholderData: (previousData, previousQuery) =>
+      previousQuery?.queryKey[1] === scope && previousQuery.queryKey[2] === (asyncKey ?? "")
+        ? previousData
+        : undefined,
+  })
+
+  const asyncValues = asyncKey === undefined ? undefined : asyncQuery.data
+  const asyncPending =
+    focused &&
+    asyncKey !== undefined &&
+    (debouncedAsync.value !== asyncValuePart || asyncQuery.isFetching || asyncQuery.isPending)
+  const asyncLoading = asyncPending && (asyncValues === undefined || asyncValues.length === 0)
+  return { asyncValues, asyncLoading }
+}
+
+function resolveBrowseItems(
+  activeTab: string,
+  filterKeySections: readonly SearchFilterKeySection[],
+  usableRecents: readonly string[],
+): readonly SearchSuggestion[] {
+  if (activeTab === "recent") {
+    return usableRecents.map((query) => ({ kind: "recent", query }))
+  }
+  const keys =
+    activeTab === "all"
+      ? dedupeFilterKeys(filterKeySections)
+      : (filterKeySections[Number(activeTab.split("-")[1])]?.keys ?? [])
+  return keys.map((filterKey) => ({ kind: "key", filterKey }))
+}
+
+function resolveActiveDescendantId(options: {
+  readonly panelId: string
+  readonly browsing: boolean
+  readonly open: boolean
+  readonly browseIndex: number
+  readonly browseActive: SearchSuggestion | undefined
+  readonly clampedIndex: number
+  readonly active: SearchSuggestion | undefined
+}): string | undefined {
+  if (options.browsing) {
+    return options.browseActive === undefined
+      ? undefined
+      : `${options.panelId}-option-browse-${options.browseIndex}`
+  }
+  if (!options.open || options.active === undefined) return undefined
+  return `${options.panelId}-option-${options.clampedIndex}`
+}
+
+function handleSuggestKeyDown(
+  event: React.KeyboardEvent<HTMLInputElement>,
+  context: {
+    readonly open: boolean
+    readonly flatLength: number
+    readonly active: SearchSuggestion | undefined
+    readonly editingIndex: number | null
+    readonly draft: string
+    readonly tokens: readonly SearchToken[]
+    readonly dispatch: React.Dispatch<SearchBarEvent>
+    readonly onSelectSuggestion: (suggestion: SearchSuggestion) => void
+    readonly onCommitEditingToken: () => void
+    readonly onCommitCurrentDraft: () => boolean
+    readonly onRemoveLastToken: () => void
+  },
+) {
+  if (event.key === "ArrowDown" && context.open && context.flatLength > 0) {
+    event.preventDefault()
+    context.dispatch({ type: "ARROW_DOWN", count: context.flatLength })
+    return
+  }
+  if (event.key === "ArrowUp" && context.open && context.flatLength > 0) {
+    event.preventDefault()
+    context.dispatch({ type: "ARROW_UP", count: context.flatLength })
+    return
+  }
+  if (event.key === "Escape" && (context.open || context.editingIndex !== null)) {
+    event.preventDefault()
+    context.dispatch({ type: "ESCAPE" })
+    return
+  }
+  if (event.key === "Enter") {
+    event.preventDefault()
+    if (context.open && context.active !== undefined) {
+      context.onSelectSuggestion(context.active)
+    } else if (context.editingIndex !== null) {
+      context.onCommitEditingToken()
+    } else if (context.onCommitCurrentDraft()) {
+      context.dispatch({ type: "FINISH_DRAFT" })
+    }
+    return
+  }
+  if (
+    event.key === "Backspace" &&
+    context.draft === "" &&
+    context.tokens.length > 0 &&
+    context.editingIndex === null
+  ) {
+    event.preventDefault()
+    context.onRemoveLastToken()
+  }
+}
+
 export function SearchBar({
   value,
   onChange,
@@ -150,8 +283,12 @@ export function SearchBar({
   const inputId = React.useId()
   const panelId = `${inputId}-panel`
   const inputRef = React.useRef<HTMLInputElement>(null)
-  const lastCompositionEndAt = React.useRef<number | null>(null)
-  const [state, dispatch] = React.useReducer(searchBarReducer, INITIAL_SEARCH_BAR_STATE)
+  const { onCompositionEnd, isComposingEvent } = useCompositionGuard()
+  const [snapshot, dispatch] = React.useReducer(
+    transitionSearchBar,
+    undefined,
+    initialSearchBarSnapshot,
+  )
 
   const tokens = React.useMemo(() => parseQuery(value), [parseQuery, value])
   const tokenKeys = React.useMemo(() => tokenKeysOf(tokens), [tokens])
@@ -162,16 +299,13 @@ export function SearchBar({
   )
   const hasRecents = usableRecents.length > 0
 
-  const { mode, draft, tab } = state
-  const focused = isSearchBarFocused(mode)
-  const browsing = mode.kind === "browsing"
-  const dismissed = mode.kind === "dismissed"
-  const editingIndex = mode.kind === "editingToken" ? mode.index : null
-  const operatorIndex = mode.kind === "operator" ? mode.index : null
-  const activeIndex =
-    mode.kind === "browsing" || mode.kind === "suggesting" || mode.kind === "editingToken"
-      ? mode.activeIndex
-      : 0
+  const { draft, tab } = snapshot.context
+  const focused = snapshot.hasTag("focused")
+  const browsing = snapshot.matches("browsing")
+  const dismissed = snapshot.matches("dismissed")
+  const editingIndex = snapshot.matches("editingToken") ? snapshot.context.tokenIndex : null
+  const operatorIndex = snapshot.matches("operator") ? snapshot.context.tokenIndex : null
+  const activeIndex = activeIndexOf(snapshot)
 
   const editingToken = editingIndex === null ? undefined : tokens[editingIndex]
   const suggestionDraft =
@@ -182,36 +316,7 @@ export function SearchBar({
     () => getDraftContext(suggestionDraft, filterKeySections),
     [suggestionDraft, filterKeySections],
   )
-
-  const asyncGetter = draftContext.kind === "values" ? draftContext.filterKey.getValues : undefined
-  const asyncKey =
-    draftContext.kind === "values" && asyncGetter !== undefined
-      ? draftContext.filterKey.key
-      : undefined
-  const asyncValuePart = draftContext.kind === "values" ? draftContext.valuePart : ""
-  const debouncedAsync = useDebouncedAsyncQuery(asyncKey, asyncValuePart)
-  const scope = scopeKey ?? ""
-
-  const asyncQuery = useQuery({
-    queryKey: ["search-bar-values", scope, asyncKey ?? "", debouncedAsync.value] as const,
-    queryFn:
-      asyncGetter !== undefined
-        ? ({ signal }) => asyncGetter(debouncedAsync.value, signal)
-        : skipToken,
-    enabled: focused && asyncGetter !== undefined && debouncedAsync.key === asyncKey,
-    staleTime: ASYNC_STALE_TIME_MS,
-    placeholderData: (previousData, previousQuery) =>
-      previousQuery?.queryKey[1] === scope && previousQuery.queryKey[2] === (asyncKey ?? "")
-        ? previousData
-        : undefined,
-  })
-
-  const asyncValues = asyncKey === undefined ? undefined : asyncQuery.data
-  const asyncPending =
-    focused &&
-    asyncKey !== undefined &&
-    (debouncedAsync.value !== asyncValuePart || asyncQuery.isFetching || asyncQuery.isPending)
-  const asyncLoading = asyncPending && (asyncValues === undefined || asyncValues.length === 0)
+  const { asyncValues, asyncLoading } = useAsyncSearchValues(draftContext, focused, scopeKey ?? "")
 
   const groups = React.useMemo(
     () =>
@@ -253,22 +358,10 @@ export function SearchBar({
     [filterKeySections, hasRecents, labels.allTab, labels.recentTab, recentLabel, tab],
   )
 
-  const browseItems = React.useMemo<readonly SearchSuggestion[]>(() => {
-    if (activeTab === "recent") {
-      return usableRecents.map((query) => ({ kind: "recent", query }))
-    }
-    const keys =
-      activeTab === "all"
-        ? filterKeySections
-            .flatMap((section) => section.keys)
-            .filter(
-              (filterKey, index, list) =>
-                list.findIndex((entry) => entry.key === filterKey.key) === index,
-            )
-            .toSorted((first, second) => first.key.localeCompare(second.key))
-        : (filterKeySections[Number(activeTab.split("-")[1])]?.keys ?? [])
-    return keys.map((filterKey) => ({ kind: "key", filterKey }))
-  }, [activeTab, filterKeySections, usableRecents])
+  const browseItems = React.useMemo(
+    () => resolveBrowseItems(activeTab, filterKeySections, usableRecents),
+    [activeTab, filterKeySections, usableRecents],
+  )
 
   const browseIndex =
     activeIndex < 0 ? -1 : Math.min(activeIndex, Math.max(browseItems.length - 1, 0))
@@ -366,13 +459,8 @@ export function SearchBar({
     }
   }
 
-  function handleCompositionEnd(event: React.CompositionEvent<HTMLInputElement>) {
-    lastCompositionEndAt.current = event.timeStamp
-  }
-
   function handleKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
-    if (event.nativeEvent.isComposing) return
-    if (isRecentCompositionEnter(event, lastCompositionEndAt.current)) return
+    if (isComposingEvent(event)) return
     if (
       browsing &&
       handleBrowsingKeyDown(event, {
@@ -386,43 +474,33 @@ export function SearchBar({
     ) {
       return
     }
-    if (event.key === "ArrowDown" && open && flat.length > 0) {
-      event.preventDefault()
-      dispatch({ type: "ARROW_DOWN", count: flat.length })
-    } else if (event.key === "ArrowUp" && open && flat.length > 0) {
-      event.preventDefault()
-      dispatch({ type: "ARROW_UP", count: flat.length })
-    } else if (event.key === "Escape" && (open || editingIndex !== null)) {
-      event.preventDefault()
-      dispatch({ type: "ESCAPE" })
-    } else if (event.key === "Enter") {
-      event.preventDefault()
-      if (open && active !== undefined) {
-        handleSelectSuggestion(active)
-      } else if (editingIndex !== null) {
-        commitEditingToken()
-      } else if (commitCurrentDraft()) {
-        dispatch({ type: "FINISH_DRAFT" })
-      }
-    } else if (
-      event.key === "Backspace" &&
-      draft === "" &&
-      tokens.length > 0 &&
-      editingIndex === null
-    ) {
-      event.preventDefault()
-      commitTokens(tokens.slice(0, -1))
-    }
+    handleSuggestKeyDown(event, {
+      open,
+      flatLength: flat.length,
+      active,
+      editingIndex,
+      draft,
+      tokens,
+      dispatch,
+      onSelectSuggestion: handleSelectSuggestion,
+      onCommitEditingToken: commitEditingToken,
+      onCommitCurrentDraft: commitCurrentDraft,
+      onRemoveLastToken: () => {
+        commitTokens(tokens.slice(0, -1))
+      },
+    })
   }
 
   const panelOpen = browsing || open
-  const activeDescendantId = browsing
-    ? browseActive !== undefined
-      ? `${panelId}-option-browse-${browseIndex}`
-      : undefined
-    : open && active !== undefined
-      ? `${panelId}-option-${clampedIndex}`
-      : undefined
+  const activeDescendantId = resolveActiveDescendantId({
+    panelId,
+    browsing,
+    open,
+    browseIndex,
+    browseActive,
+    clampedIndex,
+    active,
+  })
   const firstInvalid = firstTokenErrorMessage(tokens, labels)
 
   return (
@@ -474,7 +552,7 @@ export function SearchBar({
                   dispatch({ type: "CHANGE_DRAFT", value: next })
                 }}
                 onEditKeyDown={handleKeyDown}
-                onEditCompositionEnd={handleCompositionEnd}
+                onEditCompositionEnd={onCompositionEnd}
                 onEditBlur={commitEditingToken}
                 onRemoveToken={handleRemoveToken}
               />
@@ -496,7 +574,7 @@ export function SearchBar({
           onChange={(event) => {
             dispatch({ type: "CHANGE_DRAFT", value: event.target.value })
           }}
-          onCompositionEnd={handleCompositionEnd}
+          onCompositionEnd={onCompositionEnd}
           onKeyDown={handleKeyDown}
           onClick={() => {
             dispatch({ type: "CLICK_INPUT" })

@@ -4,7 +4,9 @@ import type { ProjectId } from "@watchpost/projects"
 import type { UsageBucket, UsageGroupBy } from "@watchpost/wire"
 import { Context, type Effect, type Option } from "effect"
 
-import type { DataCategory, Outcome } from "./model.ts"
+import type { DataCategory, Outcome, UsageGroup, UsageSeries } from "./model.ts"
+
+export type { UsageGroup, UsageSeries }
 
 export type OutcomeError = CorruptError | UnavailableError
 
@@ -15,6 +17,16 @@ export type OutcomeRecord = {
   readonly reason: Option.Option<string>
   readonly quantity: number
 }
+
+export const singleOutcome = (input: {
+  readonly eventId: Option.Option<string>
+  readonly category: DataCategory
+  readonly outcome: Outcome
+  readonly reason: Option.Option<string>
+}): OutcomeRecord => ({
+  ...input,
+  quantity: 1,
+})
 
 export type UsageWindow = {
   readonly start: number
@@ -28,22 +40,6 @@ export type UsageSeriesQuery = {
   readonly end: number
   readonly intervalSeconds: number
   readonly groupBy: readonly UsageGroupBy[]
-}
-
-export type UsageGroup = {
-  readonly outcome: Option.Option<Outcome>
-  readonly reason: Option.Option<string>
-  readonly projectId: Option.Option<ProjectId>
-  readonly series: readonly number[]
-  readonly totals: number
-}
-
-export type UsageSeries = {
-  readonly start: number
-  readonly end: number
-  readonly intervalSeconds: number
-  readonly intervals: readonly number[]
-  readonly groups: readonly UsageGroup[]
 }
 
 /** @effect-expect-leaking Db */

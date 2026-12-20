@@ -8,10 +8,10 @@ import {
   type QueryKey,
 } from "@tanstack/react-query"
 import type { IssueStatus, ProjectId, ReleaseStatus } from "@watchpost/contract"
-import { Effect, Option } from "effect"
+import { Option, type Effect } from "effect"
 
 import { issueQueries } from "#/domains/issues/queries.ts"
-import { ApiClient, apiRuntime } from "#/shared/api/client.ts"
+import { runApi, type ApiClient } from "#/shared/api/client.ts"
 import { decodeIssueId, decodeProjectId } from "#/shared/api/ids.ts"
 import { compact } from "#/shared/lib/object.ts"
 import { initialCursor } from "#/shared/query/cursor.ts"
@@ -35,12 +35,7 @@ const releaseTargetQuery = <A, E>(
     queryFn:
       hasId(projectId) && hasId(target)
         ? ({ signal }) =>
-            apiRuntime.runPromise(
-              Effect.flatMap(ApiClient, (api) =>
-                operation(api, decodeProjectId(projectId), target),
-              ),
-              { signal },
-            )
+            runApi((api) => operation(api, decodeProjectId(projectId), target), signal)
         : skipToken,
   })
 
@@ -52,8 +47,8 @@ export const releaseQueries = {
       queryKey: [...releaseQueries.lists(projectId), { query }] as const,
       initialPageParam: initialCursor,
       queryFn: ({ pageParam, signal }) =>
-        apiRuntime.runPromise(
-          Effect.flatMap(ApiClient, (api) =>
+        runApi(
+          (api) =>
             api.releases.listReleases({
               params: { projectId: decodeProjectId(projectId) },
               query: compact({
@@ -62,8 +57,7 @@ export const releaseQueries = {
                 limit: PAGE_SIZE,
               }),
             }),
-          ),
-          { signal },
+          signal,
         ),
       getNextPageParam: (page) => Option.getOrUndefined(page.nextCursor),
     }),
@@ -74,13 +68,12 @@ export const releaseQueries = {
     queryOptions({
       queryKey: [...releaseQueries.detailScope(projectId, version), "info"] as const,
       queryFn: ({ signal }) =>
-        apiRuntime.runPromise(
-          Effect.flatMap(ApiClient, (api) =>
+        runApi(
+          (api) =>
             api.releases.getRelease({
               params: { projectId: decodeProjectId(projectId), version },
             }),
-          ),
-          { signal },
+          signal,
         ),
     }),
   commits: (projectId?: string, version?: string) =>
@@ -160,13 +153,11 @@ export const useIssueReleases = (projectId?: string, issueId?: string) =>
 export const useUpdateReleaseStatus = (version: string) =>
   useInvalidatingMutation(
     ({ projectId, status }: { readonly projectId: string; readonly status: ReleaseStatus }) =>
-      apiRuntime.runPromise(
-        Effect.flatMap(ApiClient, (api) =>
-          api.releases.updateRelease({
-            params: { projectId: decodeProjectId(projectId), version },
-            payload: { status },
-          }),
-        ),
+      runApi((api) =>
+        api.releases.updateRelease({
+          params: { projectId: decodeProjectId(projectId), version },
+          payload: { status },
+        }),
       ),
     (_, { projectId }) => [
       releaseQueries.detailScope(projectId, version),

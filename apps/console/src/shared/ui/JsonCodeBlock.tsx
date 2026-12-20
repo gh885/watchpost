@@ -1,6 +1,7 @@
 import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
+import { occurrenceKeys } from "#/shared/lib/array.ts"
 import {
   CodeBlock,
   CodeBlockActions,
@@ -21,17 +22,10 @@ export function JsonCodeBlock({
 }) {
   const { t } = useTranslation("common")
   const lines = useHighlightedCode(code, "json")
-  const lineKeys = useMemo(() => {
-    const occurrences = new Map<string, number>()
-    return code
-      .replace(/\n$/u, "")
-      .split("\n")
-      .map((line) => {
-        const occurrence = occurrences.get(line) ?? 0
-        occurrences.set(line, occurrence + 1)
-        return `${line}:${occurrence}`
-      })
-  }, [code])
+  const lineKeys = useMemo(
+    () => occurrenceKeys(code.replace(/\n$/u, "").split("\n"), (line) => line),
+    [code],
+  )
 
   return (
     <CodeBlock size={size} className={className}>

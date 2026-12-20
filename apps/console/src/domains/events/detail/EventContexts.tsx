@@ -4,10 +4,12 @@ import { IconTerminal } from "@sentry/icons/terminal"
 import { IconWindow } from "@sentry/icons/window"
 import { Link } from "@tanstack/react-router"
 import type { StoredEvent } from "@watchpost/contract"
-import { Option } from "effect"
+import { Option, Predicate } from "effect"
 import type { TFunction } from "i18next"
 import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
+
+import { formatBytes } from "#/shared/lib/intl.ts"
 
 import {
   contextCardsFrom,
@@ -110,31 +112,14 @@ const CONTEXT_LABELS: Readonly<Record<string, Readonly<Record<string, string>>>>
   },
 }
 
-const BYTES_UNITS = ["B", "KiB", "MiB", "GiB", "TiB"] as const
-
-const formatBytes = (bytes: number): string => {
-  let value = bytes
-  let unitIndex = 0
-  while (value >= 1024 && unitIndex < BYTES_UNITS.length - 1) {
-    value /= 1024
-    unitIndex += 1
-  }
-  const digits = unitIndex === 0 ? 0 : 1
-  return `${value.toFixed(digits)} ${BYTES_UNITS[unitIndex]}`
-}
-
-const isRecord = (value: unknown): value is Readonly<Record<string, unknown>> =>
-  typeof value === "object" && value !== null && !Array.isArray(value)
-
 const formatGeo = (value: unknown): unknown => {
-  if (!isRecord(value)) return value
-  const record = value
-  const parts = [record.city, record.subdivision, record.region].filter(
+  if (!Predicate.isObject(value)) return value
+  const parts = [value.city, value.subdivision, value.region].filter(
     (part): part is string => typeof part === "string" && part !== "",
   )
   if (parts.length === 0) return value
   const region = parts.pop()
-  const country = typeof record.country_code === "string" ? ` (${record.country_code})` : ""
+  const country = typeof value.country_code === "string" ? ` (${value.country_code})` : ""
   return [...parts, region === undefined ? "" : `${region}${country}`].filter(Boolean).join(", ")
 }
 

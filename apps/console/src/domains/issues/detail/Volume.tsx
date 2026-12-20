@@ -1,9 +1,132 @@
+import { barY, defineChart, group } from "@tanstack/charts"
+import { scaleBand } from "@tanstack/charts/scales/band"
+import { scaleLinear } from "@tanstack/charts/scales/linear"
+import { scaleOrdinal } from "@tanstack/charts/scales/ordinal"
+import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
+
+import { CHART_THEME, Chart } from "@/components/chart/chart.tsx"
 
 import type { VolumeSnapshot } from "./demo.ts"
 
+type VolumeTone = "neutral" | "error"
+
+type VolumeDatum = {
+  readonly bucket: number
+  readonly slot: number
+  readonly value: number
+  readonly tone: VolumeTone
+}
+
+const TONE_DOMAIN: readonly VolumeTone[] = ["neutral", "error"]
+
+const TONE_COLOR: Record<VolumeTone, string> = {
+  neutral: "var(--color-border-muted)",
+  error: "var(--color-chart-3)",
+}
+
+function buildVolumeChart(volume: VolumeSnapshot) {
+  const sortedTicks = volume.ticks.toSorted((a, b) => a - b)
+  const minTick = sortedTicks[0] ?? 0
+  const maxTick = sortedTicks.at(-1) ?? 0
+  const yDomainTop = maxTick > minTick ? maxTick : minTick + 1
+  const buckets = Array.from({ length: volume.buckets }, (_, bucket) => bucket)
+  const rows: VolumeDatum[] = []
+  for (const entry of volume.bars) {
+    entry.bars.forEach((item, slot) => {
+      rows.push({
+        bucket: entry.bucket,
+        slot,
+        value: (item.percent / 100) * yDomainTop,
+        tone: item.tone,
+      })
+    })
+  }
+
+  const labelByBucket = new Map<number, string>()
+  const labelCount = volume.labels.length
+  if (volume.buckets > 0 && labelCount > 0) {
+    volume.labels.forEach((label, index) => {
+      const bucket =
+        labelCount === 1 ? 0 : Math.round((index * (volume.buckets - 1)) / (labelCount - 1))
+      labelByBucket.set(bucket, label)
+    })
+  }
+  const xTickValues = [...labelByBucket.keys()]
+
+  return defineChart({
+    marks: [
+      barY(rows, {
+        x: "bucket",
+        y: "value",
+        z: "slot",
+        color: "tone",
+        layout: group({ padding: 0.15 }),
+        radius: { end: 2 },
+        maxThickness: 5,
+      }),
+    ],
+    scales: {
+      x: {
+        scale: scaleBand<number>().domain(buckets).paddingInner(0.05).paddingOuter(0.02),
+        axis: {
+          line: {
+            stroke: "var(--color-border)",
+            strokeOpacity: 1,
+          },
+          ticks: {
+            size: 0,
+            padding: 6,
+            values: xTickValues,
+            format: (bucket: number) => labelByBucket.get(bucket) ?? "",
+          },
+          tickLabels: {
+            fontSize: 12,
+            opacity: 1,
+            anchor: ({ index }) =>
+              index === 0 ? "start" : index === xTickValues.length - 1 ? "end" : "middle",
+            thin: { minGap: 16, priority: "ends" },
+          },
+        },
+      },
+      y: {
+        scale: scaleLinear().domain([minTick, yDomainTop]),
+        grid: {
+          stroke: "var(--color-border)",
+          strokeOpacity: 0.5,
+        },
+        axis: {
+          line: false,
+          ticks: {
+            size: 0,
+            padding: 6,
+            values: sortedTicks,
+            format: (value: number) => String(value),
+          },
+          tickLabels: {
+            fontSize: 12,
+            opacity: 1,
+          },
+        },
+      },
+    },
+    color: {
+      scale: scaleOrdinal<VolumeTone, string>()
+        .domain(TONE_DOMAIN)
+        .range(TONE_DOMAIN.map((tone) => TONE_COLOR[tone])),
+    },
+    margin: { top: 8, right: 4 },
+    theme: CHART_THEME,
+    pointer: false,
+    keyboard: false,
+    tooltip: false,
+  })
+}
+
 export function IssueEventVolume({ volume }: { readonly volume: VolumeSnapshot }) {
   const { t } = useTranslation("issues")
+  const definition = useMemo(() => buildVolumeChart(volume), [volume])
+
   return (
     <section
       className="console-issue-detail-volume grid min-w-0 flex-1 rounded-md border bg-card"
@@ -28,52 +151,13 @@ export function IssueEventVolume({ volume }: { readonly volume: VolumeSnapshot }
           <span className="size-1.5 rounded-full bg-muted-foreground" aria-hidden="true" />
           {t("detail.volume.releases")}
         </p>
-        <div className="flex min-h-0 flex-1" aria-hidden="true">
-          <div className="flex w-6.25 shrink-0 flex-col items-end justify-between pr-1.5 text-xs leading-none text-muted-foreground">
-            {volume.ticks.map((tick) => (
-              <span key={tick}>{tick}</span>
-            ))}
-          </div>
-          <div className="relative min-w-0 flex-1">
-            <div className="console-issue-detail-volume-grid absolute inset-0 flex flex-col justify-between">
-              {volume.ticks.map((tick, index) => (
-                <span key={tick} data-baseline={index === volume.ticks.length - 1} />
-              ))}
-            </div>
-            <div className="absolute inset-0 flex items-end">
-              {Array.from({ length: volume.buckets }, (_, bucket) => {
-                const bar = volume.bars.find((item) => item.bucket === bucket)
-                return (
-                  <span
-                    key={bucket}
-                    className="flex h-full min-w-0 flex-1 items-end justify-center"
-                  >
-                    {bar !== undefined && (
-                      <span className="flex h-full items-end gap-0.5">
-                        {bar.bars.map((item, index) => (
-                          <span
-                            key={`${item.tone}-${index}`}
-                            className="w-1.25 rounded-t-2xs bg-border-muted data-[tone=error]:bg-chart-3"
-                            data-tone={item.tone}
-                            style={{ blockSize: `${item.percent}%` }}
-                          />
-                        ))}
-                      </span>
-                    )}
-                  </span>
-                )
-              })}
-            </div>
-          </div>
-        </div>
-        <div
-          className="mt-2 grid h-3.5 shrink-0 grid-cols-4 items-end pl-6.25 text-xs leading-3.5 text-foreground"
-          aria-hidden="true"
-        >
-          {volume.labels.map((label) => (
-            <span key={label}>{label}</span>
-          ))}
-        </div>
+        <Chart
+          definition={definition}
+          height={96}
+          initialWidth={480}
+          tabIndex={-1}
+          ariaLabel={t("detail.volume.label")}
+        />
       </div>
     </section>
   )

@@ -1,5 +1,6 @@
 import { QueryErrorResetBoundary } from "@tanstack/react-query"
-import { Component, Suspense, type ReactNode } from "react"
+import { Suspense, type ReactNode } from "react"
+import { ErrorBoundary } from "react-error-boundary"
 import { useTranslation } from "react-i18next"
 
 import {
@@ -12,13 +13,43 @@ import {
   Spinner,
 } from "@/index.ts"
 
-const DEFAULT_PENDING = (
-  <div className="flex flex-col gap-3 p-8">
-    <Skeleton className="h-4 w-1/3" />
-    <Skeleton className="h-4 w-2/3" />
-    <Skeleton className="h-4 w-1/2" />
-  </div>
-)
+export function QueryPendingSkeleton({
+  className = "flex flex-col gap-3 p-8",
+}: {
+  readonly className?: string
+}) {
+  return (
+    <div className={className}>
+      <Skeleton className="h-4 w-1/3" />
+      <Skeleton className="h-4 w-2/3" />
+      <Skeleton className="h-4 w-1/2" />
+    </div>
+  )
+}
+
+export function RefetchErrorBanner({
+  onRetry,
+  className = "flex items-center justify-between gap-4 border-b bg-card px-4 py-2 text-sm text-destructive",
+}: {
+  readonly onRetry: () => unknown
+  readonly className?: string
+}) {
+  const { t } = useTranslation("common")
+  return (
+    <div role="alert" className={className}>
+      <span>{t("query.errorDescription")}</span>
+      <Button
+        variant="outline"
+        size="sm"
+        onClick={() => {
+          void onRetry()
+        }}
+      >
+        {t("query.retry")}
+      </Button>
+    </div>
+  )
+}
 
 export function QueryError({
   title,
@@ -79,31 +110,6 @@ export function LoadMoreButton({
   )
 }
 
-class ResettableErrorBoundary extends Component<
-  {
-    readonly onReset: () => void
-    readonly fallback: (reset: () => void) => ReactNode
-    readonly children: ReactNode
-  },
-  { readonly hasError: boolean }
-> {
-  override state = { hasError: false }
-
-  static getDerivedStateFromError() {
-    return { hasError: true }
-  }
-
-  reset = () => {
-    this.props.onReset()
-    this.setState({ hasError: false })
-  }
-
-  override render() {
-    if (this.state.hasError) return this.props.fallback(this.reset)
-    return this.props.children
-  }
-}
-
 export function AsyncBoundary({
   resetKey,
   pendingFallback,
@@ -118,13 +124,19 @@ export function AsyncBoundary({
   return (
     <QueryErrorResetBoundary>
       {({ reset }) => (
-        <ResettableErrorBoundary
-          key={resetKey}
+        <ErrorBoundary
+          resetKeys={resetKey === undefined ? [] : [resetKey]}
           onReset={reset}
-          fallback={errorFallback ?? ((retry) => <QueryError onRetry={retry} />)}
+          fallbackRender={({ resetErrorBoundary }) =>
+            errorFallback !== undefined ? (
+              errorFallback(resetErrorBoundary)
+            ) : (
+              <QueryError onRetry={resetErrorBoundary} />
+            )
+          }
         >
-          <Suspense fallback={pendingFallback ?? DEFAULT_PENDING}>{children}</Suspense>
-        </ResettableErrorBoundary>
+          <Suspense fallback={pendingFallback ?? <QueryPendingSkeleton />}>{children}</Suspense>
+        </ErrorBoundary>
       )}
     </QueryErrorResetBoundary>
   )

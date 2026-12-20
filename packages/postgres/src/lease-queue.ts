@@ -1,4 +1,4 @@
-import type { UnavailableError } from "@watchpost/failure"
+import { UnavailableError } from "@watchpost/failure"
 import { type SQL, sql } from "drizzle-orm"
 import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core"
 import { Effect, Option } from "effect"
@@ -51,6 +51,25 @@ export const leaseClaimSet = (table: LeaseTable, leaseSeconds: number) => ({
   leaseToken: sql`gen_random_uuid()`,
   leaseUntil: sql`now() + ${leaseSeconds} * interval '1 second'`,
 })
+
+export const claimLease = <Row>(
+  db: Queryable,
+  table: LeaseTable,
+  leaseSeconds: number,
+  claimRow: (
+    id: string,
+    values: ReturnType<typeof leaseClaimSet>,
+  ) => Effect.Effect<readonly Row[], UnavailableError>,
+): Effect.Effect<Option.Option<Row>, UnavailableError> =>
+  Effect.gen(function* () {
+    const candidate = yield* claimLeaseCandidate(db, table)
+    if (Option.isNone(candidate)) return Option.none()
+    const [claimed] = yield* claimRow(candidate.value, leaseClaimSet(table, leaseSeconds))
+    if (claimed === undefined) {
+      return yield* new UnavailableError({ reason: "领取没有返回租约" })
+    }
+    return Option.some(claimed)
+  })
 
 export const completeLease = (
   db: Queryable,

@@ -1,8 +1,9 @@
 import { api } from "@watchpost/contract"
 import { OutcomeStore } from "@watchpost/inbox/service"
 import { ProjectStore } from "@watchpost/projects/service"
+import { nowEpochSeconds } from "@watchpost/runtime/runtime"
 import type { UsageGroupBy } from "@watchpost/wire"
-import { DateTime, Effect, Option } from "effect"
+import { Effect, Option } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 
 import { readableOrganizationProjects } from "../auth/access.ts"
@@ -17,7 +18,7 @@ const usageRange = Effect.fnUntraced(function* (query: {
   readonly start?: number
   readonly end?: number
 }) {
-  const now = DateTime.toEpochMillis(yield* DateTime.now) / 1000
+  const now = yield* nowEpochSeconds
   const end = query.end ?? now
   return { start: query.start ?? end - DEFAULT_RANGE_SECONDS, end }
 })

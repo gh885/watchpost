@@ -1,7 +1,9 @@
+import { intervalToDuration } from "date-fns"
 import { Option } from "effect"
 import type { TFunction } from "i18next"
 
-import type { BreadcrumbView } from "#/domains/events/detail/event-view.ts"
+import { formatUnknownValue, type BreadcrumbView } from "#/domains/events/detail/event-view.ts"
+import { dateFormat } from "#/shared/lib/intl.ts"
 
 export type BreadcrumbSort = "newest" | "oldest"
 export type BreadcrumbTimeDisplay = "absolute" | "relative"
@@ -93,36 +95,39 @@ export const crumbTitle = (crumb: BreadcrumbView, t: TFunction<"issues">): strin
   return titleCase(category.split(".").join(" "))
 }
 
+const ABSOLUTE_TIMESTAMP_OPTIONS: Intl.DateTimeFormatOptions = {
+  month: "short",
+  day: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  fractionalSecondDigits: 3,
+  hour12: false,
+  timeZone: "UTC",
+  timeZoneName: "short",
+}
+
 export const formatAbsoluteTimestamp = (timestamp: number, locale: string): string =>
-  new Intl.DateTimeFormat(locale, {
-    month: "short",
-    day: "numeric",
-    hour: "2-digit",
-    minute: "2-digit",
-    second: "2-digit",
-    fractionalSecondDigits: 3,
-    hour12: false,
-    timeZone: "UTC",
-    timeZoneName: "short",
-  }).format(new Date(timestamp * 1000))
+  dateFormat(locale, ABSOLUTE_TIMESTAMP_OPTIONS).format(new Date(timestamp * 1000))
 
 const formatDuration = (milliseconds: number): string => {
   const rounded = Math.round(milliseconds)
   if (rounded === 0) return "0ms"
   const sign = rounded < 0 ? "-" : ""
   const absolute = Math.abs(rounded)
-  const weeks = Math.floor(absolute / 604_800_000)
-  const days = Math.floor((absolute % 604_800_000) / 86_400_000)
-  const hours = Math.floor((absolute % 86_400_000) / 3_600_000)
-  const minutes = Math.floor((absolute % 3_600_000) / 60_000)
-  const seconds = Math.floor((absolute % 60_000) / 1000)
+  const duration = intervalToDuration({ start: 0, end: absolute })
   const millis = absolute % 1000
+  const days = duration.days ?? 0
+  const weeks = Math.floor(days / 7)
+  const remainingDays = days % 7
   const parts: string[] = []
+  if ((duration.years ?? 0) > 0) parts.push(`${duration.years}yr`)
+  if ((duration.months ?? 0) > 0) parts.push(`${duration.months}mo`)
   if (weeks > 0) parts.push(`${weeks}wk`)
-  if (days > 0) parts.push(`${days}d`)
-  if (hours > 0) parts.push(`${hours}hr`)
-  if (minutes > 0) parts.push(`${minutes}min`)
-  if (seconds > 0) parts.push(`${seconds}s`)
+  if (remainingDays > 0) parts.push(`${remainingDays}d`)
+  if ((duration.hours ?? 0) > 0) parts.push(`${duration.hours}hr`)
+  if ((duration.minutes ?? 0) > 0) parts.push(`${duration.minutes}min`)
+  if ((duration.seconds ?? 0) > 0) parts.push(`${duration.seconds}s`)
   if (millis > 0 || parts.length === 0) parts.push(`${millis}ms`)
   return `${sign}${parts.join(" ")}`
 }
@@ -136,15 +141,6 @@ export const formatCrumbTimestamp = (
   display === "relative"
     ? formatDuration((timestamp - (startTimestamp ?? timestamp)) * 1000)
     : formatAbsoluteTimestamp(timestamp, locale)
-
-export const isValidUrl = (value: string): boolean => {
-  try {
-    const parsed = new URL(value)
-    return parsed.protocol === "http:" || parsed.protocol === "https:"
-  } catch {
-    return false
-  }
-}
 
 export const cleanBreadcrumbData = (
   data: Readonly<Record<string, unknown>>,
@@ -178,14 +174,8 @@ export const shouldCollapseData = (
 }
 
 export const formatExceptionValue = (value: unknown): string => {
-  if (value === null || value === undefined) return ""
   if (Array.isArray(value)) return value.map(formatExceptionValue).join(", ")
-  if (typeof value === "object") return JSON.stringify(value)
-  if (typeof value === "string") return value
-  if (typeof value === "number" || typeof value === "boolean" || typeof value === "bigint") {
-    return value.toString()
-  }
-  return ""
+  return formatUnknownValue(value, { nullText: "" })
 }
 
 const escapeMarkdownCell = (value: string): string =>

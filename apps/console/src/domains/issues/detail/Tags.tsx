@@ -2,6 +2,7 @@ import { useQuery } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 
 import { issueQueries } from "#/domains/issues/queries.ts"
+import { percentFormat } from "#/shared/lib/intl.ts"
 import { compact } from "#/shared/lib/object.ts"
 import { Progress } from "@/index.ts"
 
@@ -20,7 +21,7 @@ export function IssueTagsPanel({
   readonly end: number | undefined
   readonly onShowAll: () => void
 }) {
-  const { t } = useTranslation("issues")
+  const { t, i18n } = useTranslation("issues")
   const query = useQuery(
     issueQueries.tags(
       projectId,
@@ -48,7 +49,9 @@ export function IssueTagsPanel({
               <span className="font-medium text-foreground">{tag.key}</span>
               <Progress value={percent} />
               <span className="flex min-w-0 gap-1 whitespace-nowrap">
-                <span className="text-foreground">{percent}%</span>
+                <span className="text-foreground">
+                  {percentFormat(i18n.language).format(percent / 100)}
+                </span>
                 <span className="truncate font-medium text-foreground">{top?.value ?? ""}</span>
               </span>
             </button>

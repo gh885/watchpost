@@ -1,22 +1,8 @@
+import { SOURCE_FILE_TYPE_VALUES, type SourceFileType } from "@watchpost/artifacts"
+import type { Frame } from "@watchpost/events/interfaces"
 import type { Option } from "effect"
 
-export type Frame = {
-  readonly filename?: string
-  readonly abs_path?: string
-  readonly function?: string
-  readonly raw_function?: string
-  readonly module?: string
-  readonly package?: string
-  readonly platform?: string
-  readonly lineno?: number
-  readonly colno?: number
-  readonly in_app?: boolean
-  readonly symbolicated?: boolean
-  readonly vars?: Readonly<Record<string, unknown>>
-  readonly context_line?: string
-  readonly pre_context?: readonly string[]
-  readonly post_context?: readonly string[]
-}
+export { SOURCE_FILE_TYPE_VALUES as SOURCE_FILE_TYPES, type Frame, type SourceFileType }
 
 export const SYMBOLICATION_ISSUE_VALUES = [
   "frame_without_debug_id",
@@ -39,16 +25,6 @@ export type DebugImage = {
   readonly codeFile: string
   readonly debugId: string
 }
-
-export const SOURCE_FILE_TYPES = [
-  "minified_source",
-  "minified_source_indexed",
-  "source_map",
-  "source",
-  "indexed_ram_bundle",
-] as const
-
-export type SourceFileType = (typeof SOURCE_FILE_TYPES)[number]
 
 export type BundleEntry = {
   readonly path: string

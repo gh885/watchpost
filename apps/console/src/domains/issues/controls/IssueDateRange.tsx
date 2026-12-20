@@ -1,8 +1,9 @@
 import { IconCheckmark } from "@sentry/icons/checkmark"
 import { IconChevron } from "@sentry/icons/chevron"
 import { IconSearch } from "@sentry/icons/search"
+import { format, fromUnixTime, getUnixTime, startOfDay, subDays } from "date-fns"
 import { enUS, zhCN } from "date-fns/locale"
-import { useRef, useState } from "react"
+import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import type { IssuesSearch, IssuesSearchPatch } from "#/domains/issues/search/params.ts"
@@ -17,20 +18,16 @@ import {
   Popover,
   PopoverContent,
   PopoverTrigger,
+  useCompositionGuard,
 } from "@/index.ts"
 
 import { IssueFilterHeading } from "./IssueFilterHeading.tsx"
 
-const pad = (value: number) => `${value}`.padStart(2, "0")
-const toDateParts = (seconds: number, utc: boolean) => {
-  const date = new Date(seconds * 1000)
-  return {
-    date: utc
-      ? new Date(date.getUTCFullYear(), date.getUTCMonth(), date.getUTCDate())
-      : new Date(date.getFullYear(), date.getMonth(), date.getDate()),
-    time: `${pad(utc ? date.getUTCHours() : date.getHours())}:${pad(utc ? date.getUTCMinutes() : date.getMinutes())}`,
-  }
-}
+const toDateParts = (date: Date) => ({
+  date: startOfDay(date),
+  time: format(date, "HH:mm"),
+})
+
 const toSeconds = (date: Date, time: string, utc: boolean) => {
   const [hours = 0, minutes = 0] = time
     .split(":")
@@ -38,10 +35,10 @@ const toSeconds = (date: Date, time: string, utc: boolean) => {
   const year = date.getFullYear()
   const month = date.getMonth()
   const day = date.getDate()
-  return (
-    (utc
-      ? Date.UTC(year, month, day, hours, minutes)
-      : new Date(year, month, day, hours, minutes).getTime()) / 1000
+  return getUnixTime(
+    utc
+      ? new Date(Date.UTC(year, month, day, hours, minutes))
+      : new Date(year, month, day, hours, minutes),
   )
 }
 
@@ -93,7 +90,7 @@ export function IssueDateRange({
         query === "" || text.toLowerCase().includes(relative) || value === relative,
     ),
   ]
-  const lastCompositionEndAt = useRef<number | null>(null)
+  const { onCompositionEnd, isComposingEvent } = useCompositionGuard()
   const apply = (range: string) => {
     onChange({ range, start: undefined, end: undefined })
     setPanel({ kind: "closed" })
@@ -168,18 +165,9 @@ export function IssueDateRange({
                   onChange={(e) => {
                     setPanel({ kind: "relative", query: e.target.value })
                   }}
-                  onCompositionEnd={(e) => {
-                    lastCompositionEndAt.current = e.timeStamp
-                  }}
+                  onCompositionEnd={onCompositionEnd}
                   onKeyDown={(e) => {
-                    if (e.nativeEvent.isComposing) return
-                    if (
-                      e.key === "Enter" &&
-                      lastCompositionEndAt.current !== null &&
-                      Math.abs(e.timeStamp - lastCompositionEndAt.current) < 50
-                    ) {
-                      return
-                    }
+                    if (isComposingEvent(e)) return
                     if (e.key === "Enter" && relativeOption) {
                       e.preventDefault()
                       apply(relativeOption[0])
@@ -257,9 +245,9 @@ function AbsoluteRange({
   const { t, i18n } = useTranslation("issues")
   const [utc, setUtc] = useState(false)
   const [range, setRange] = useState(() => {
-    const now = Math.floor(Date.now() / 1000)
-    const s = toDateParts(start ?? now - 7 * 86400, false)
-    const e = toDateParts(end ?? now, false)
+    const now = new Date()
+    const s = toDateParts(start === undefined ? subDays(now, 7) : fromUnixTime(start))
+    const e = toDateParts(end === undefined ? now : fromUnixTime(end))
     return { startDate: s.date, endDate: e.date, startTime: s.time, endTime: e.time }
   })
   const startEpoch = toSeconds(range.startDate, range.startTime, utc)
@@ -274,7 +262,7 @@ function AbsoluteRange({
         hideWeekdays
         locale={i18n.language.startsWith("zh") ? zhCN : enUS}
         formatters={{
-          formatMonthDropdown: (date) => date.toLocaleString(i18n.language, { month: "long" }),
+          formatMonthDropdown: (date) => dateFormat(i18n.language, { month: "long" }).format(date),
         }}
         defaultMonth={range.startDate}
         selected={{ from: range.startDate, to: range.endDate }}

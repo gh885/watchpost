@@ -4,6 +4,7 @@ import type { OutcomeRecord } from "@watchpost/inbox/service"
 import { Option, Schema } from "effect"
 
 const CLIENT_REPORT_ITEM_TYPE = "client_report"
+const utf8 = new TextDecoder("utf-8")
 
 const decodeReport = Schema.decodeUnknownOption(
   Schema.fromJsonString(
@@ -27,7 +28,7 @@ export const readClientReports = (envelope: Envelope): readonly OutcomeRecord[] 
   envelope.items
     .filter((item) => item.header.type === CLIENT_REPORT_ITEM_TYPE)
     .flatMap((item) =>
-      Option.match(decodeReport(Buffer.from(item.payload).toString("utf8")), {
+      Option.match(decodeReport(utf8.decode(item.payload)), {
         onNone: () => [],
         onSome: (report) =>
           (report.discarded_events ?? []).map((discarded) => ({

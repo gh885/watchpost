@@ -76,6 +76,7 @@ export {
   ISSUE_SEARCH_PRIORITY_VALUES,
   ISSUE_SEARCH_STATUS_VALUES,
   parseIssueSearchSyntax,
+  requireValidSearchDiagnostics,
   splitIssueSearchFreeText,
   type IssueSearchSyntaxResult,
   type IssueSearchKeyKind,

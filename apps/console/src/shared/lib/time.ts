@@ -12,7 +12,7 @@ export function formatTime(seconds: number, locale: string): string {
 }
 
 export function formatUtcTime(seconds: number, locale: string): string {
-  return `${utcFullDateTimeFormat(locale).format(new Date(seconds * 1000))} UTC`
+  return utcFullDateTimeFormat(locale).format(new Date(seconds * 1000))
 }
 
 export function formatRelativeTime(

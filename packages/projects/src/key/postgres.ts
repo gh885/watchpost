@@ -10,6 +10,7 @@ import {
 import { and, desc, eq } from "drizzle-orm"
 import { Effect, Layer, Option, Schema } from "effect"
 import { SecureRandom } from "effect/crypto"
+import { Hex } from "effect/encoding"
 
 import { ProjectKeySchema, dsnOf, type ProjectKey } from "../index.ts"
 import { ProjectKeyStore } from "../service.ts"
@@ -56,7 +57,7 @@ export const projectKeyStoreLayer = (options: { readonly ingestUrl: string }) =>
             )
         }),
         create: Effect.fn("ProjectKeyStore.create")(function* (input) {
-          const publicKey = (yield* random.uuidV4()).replaceAll("-", "")
+          const publicKey = Hex.encode(yield* random.randomBytes(16))
           const [row] = yield* db
             .insert(projectKeys)
             .values({ publicKey, projectId: input.projectId, name: Option.getOrNull(input.name) })

@@ -10,9 +10,10 @@ import {
   useDeleteArtifactBundle,
 } from "#/domains/projects/queries.ts"
 import { parseSourceMapsSearch } from "#/domains/projects/search.ts"
-import { BundleMetaList, DebugIdList, formatBytes } from "#/domains/projects/SourceMapMeta.tsx"
+import { BundleMetaList, DebugIdList } from "#/domains/projects/SourceMapMeta.tsx"
 import { SettingsPage } from "#/domains/settings/SettingsCard.tsx"
 import { PageHeader } from "#/layout/PageHeader.tsx"
+import { formatBytes } from "#/shared/lib/intl.ts"
 import { pageHead } from "#/shared/lib/route.ts"
 import { formatTime } from "#/shared/lib/time.ts"
 import { LoadMoreButton } from "#/shared/query/feedback.tsx"

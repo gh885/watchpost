@@ -1,37 +1,33 @@
-import { IconChevron } from "@sentry/icons/chevron"
 import type { Issue } from "@watchpost/contract"
+import { addDays, format } from "date-fns"
 import { Option } from "effect"
-import { useMemo, useState } from "react"
+import { useCallback, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import type { IssueArchiveOptions } from "#/domains/issues/queries.ts"
-import { dateFormat } from "#/shared/lib/intl.ts"
 import { compact } from "#/shared/lib/object.ts"
+import { formatTime } from "#/shared/lib/time.ts"
 import {
   Alert,
   AlertDescription,
   AppForm,
   Button,
-  ButtonGroup,
   Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuGroup,
   DropdownMenuItem,
-  DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
-  DropdownMenuTrigger,
   useAppForm,
   type SelectFieldOption,
 } from "@/index.ts"
+
+import { SplitActionButton } from "./SplitActionButton.tsx"
 
 const IGNORE_DURATIONS = [30, 120, 360, 1440, 10080] as const
 const IGNORE_COUNTS = [1, 10, 100, 1000, 10000, 100000] as const
@@ -46,6 +42,18 @@ function useDurationLabel() {
     if (minutes % 60 === 0) return t("feed.archive.hours", { count: minutes / 60 })
     return t("feed.archive.minutes", { count: minutes })
   }
+}
+
+function useWindowLabel() {
+  const { t } = useTranslation("issues")
+  return useCallback(
+    (minutes: number) => {
+      if (minutes === 60) return t("feed.archive.perHour")
+      if (minutes === 1440) return t("feed.archive.perDay")
+      return t("feed.archive.perWeek")
+    },
+    [t],
+  )
 }
 
 const parseFutureMinutes = (date: string, time: string) => {
@@ -63,10 +71,16 @@ function IgnoreDurationDialog({
 }) {
   const { t } = useTranslation("issues")
   const [defaults] = useState(() => {
-    const date = new Date(Date.now() + 14 * 86_400_000)
+    const target = addDays(new Date(), 14)
+    const utc = new Date(
+      target.getUTCFullYear(),
+      target.getUTCMonth(),
+      target.getUTCDate(),
+      target.getUTCHours(),
+    )
     return {
-      date: date.toISOString().slice(0, 10),
-      time: `${String(date.getUTCHours()).padStart(2, "0")}:00`,
+      date: format(utc, "yyyy-MM-dd"),
+      time: format(utc, "HH:00"),
     }
   })
 
@@ -137,20 +151,17 @@ function IgnoreCountDialog({
   readonly onSelected: (options: IssueArchiveOptions) => void
 }) {
   const { t } = useTranslation("issues")
-  const windowOptions = useMemo<readonly SelectFieldOption[]>(() => {
-    const windowOptionLabel = (minutes: number) => {
-      if (minutes === 60) return t("feed.archive.perHour")
-      if (minutes === 1440) return t("feed.archive.perDay")
-      return t("feed.archive.perWeek")
-    }
-    return [
+  const windowLabel = useWindowLabel()
+  const windowOptions = useMemo<readonly SelectFieldOption[]>(
+    () => [
       { value: "none", label: t("feed.archive.noWindow") },
       ...IGNORE_WINDOWS.map((minutes) => ({
         value: String(minutes),
-        label: windowOptionLabel(minutes),
+        label: windowLabel(minutes),
       })),
-    ]
-  }, [t])
+    ],
+    [t, windowLabel],
+  )
 
   const form = useAppForm({
     defaultValues: {
@@ -266,6 +277,7 @@ function CountSubmenu({
   readonly onCustom: () => void
 }) {
   const { t } = useTranslation("issues")
+  const windowLabel = useWindowLabel()
   const countLabel = (count: number) =>
     kind === "count"
       ? count === 1
@@ -274,11 +286,6 @@ function CountSubmenu({
       : count === 1
         ? t("feed.archive.oneUser")
         : t("feed.archive.users", { count })
-  const windowLabel = (minutes: number) => {
-    if (minutes === 60) return t("feed.archive.perHour")
-    if (minutes === 1440) return t("feed.archive.perDay")
-    return t("feed.archive.perWeek")
-  }
   const apply = (count: number, window?: number) => {
     onArchive(
       kind === "count"
@@ -344,35 +351,18 @@ export function IssueArchiveMenu({
   }
   return (
     <>
-      <ButtonGroup>
-        <Button
-          variant={variant}
-          size={size}
-          disabled={disabled}
-          onClick={() => {
-            select({})
-          }}
-        >
-          {t("detail.actions.archive")}
-        </Button>
-        <DropdownMenu>
-          <DropdownMenuTrigger
-            data-slot="button"
-            render={
-              <Button
-                variant={variant}
-                size={size === "xs" ? "icon-xs" : "icon"}
-                disabled={disabled}
-                aria-label={t("feed.archiveOptions")}
-              />
-            }
-          >
-            <IconChevron aria-hidden="true" direction="down" size="xs" />
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="min-w-56">
-            <DropdownMenuGroup>
-              <DropdownMenuLabel>{t("detail.actions.archive")}</DropdownMenuLabel>
-            </DropdownMenuGroup>
+      <SplitActionButton
+        variant={variant}
+        size={size}
+        disabled={disabled}
+        label={t("detail.actions.archive")}
+        onClick={() => {
+          select({})
+        }}
+        menuLabel={t("feed.archiveOptions")}
+        menuTitle={t("detail.actions.archive")}
+        menuContent={
+          <>
             <DropdownMenuItem
               onClick={() => {
                 select({})
@@ -400,9 +390,9 @@ export function IssueArchiveMenu({
                 setDialog("userCount")
               }}
             />
-          </DropdownMenuContent>
-        </DropdownMenu>
-      </ButtonGroup>
+          </>
+        }
+      />
       {dialog === "duration" && <IgnoreDurationDialog onClose={closeDialog} onSelected={select} />}
       {(dialog === "count" || dialog === "userCount") && (
         <IgnoreCountDialog kind={dialog} onClose={closeDialog} onSelected={select} />
@@ -420,10 +410,7 @@ export function IssueArchiveDetails({ issue }: { readonly issue: Issue }) {
   const userCount = Option.getOrUndefined(issue.ignore_user_count)
   const userWindow = Option.getOrUndefined(issue.ignore_user_window)
   if (until !== undefined) {
-    const date = dateFormat(i18n.language, {
-      dateStyle: "medium",
-      timeStyle: "short",
-    }).format(new Date(until * 1000))
+    const date = formatTime(until, i18n.language)
     return <span>{t("detail.archive.untilDate", { date })}</span>
   }
   if (count !== undefined) {

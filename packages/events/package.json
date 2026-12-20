@@ -9,11 +9,15 @@
   },
   "dependencies": {
     "@watchpost/projects": "workspace:*",
-    "effect": "catalog:"
+    "card-validator": "catalog:",
+    "effect": "catalog:",
+    "ibantools": "catalog:",
+    "quick-format-unescaped": "catalog:"
   },
   "devDependencies": {
     "@effect/vitest": "catalog:",
     "@types/node": "catalog:",
+    "@types/quick-format-unescaped": "catalog:",
     "typescript": "catalog:",
     "vite-plus": "catalog:"
   }

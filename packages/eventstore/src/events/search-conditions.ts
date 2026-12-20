@@ -4,8 +4,13 @@ import {
   type EventSearchField,
   type EventSearchNode,
 } from "@watchpost/issues"
-import { combineSql } from "@watchpost/postgres"
-import { and, gt, gte, isNotNull, isNull, lt, lte, or, sql, type SQL } from "drizzle-orm"
+import {
+  combineSql,
+  compileSearchExpression,
+  dateRangeSql,
+  relativeDateSql,
+} from "@watchpost/postgres"
+import { and, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm"
 import type { AnyPgColumn } from "drizzle-orm/pg-core"
 
 import { events } from "./tables.ts"
@@ -76,34 +81,14 @@ const hasCondition = (condition: Extract<EventSearchCondition, { kind: "has" }>)
   return condition.negated ? sql`not (${present})` : present
 }
 
-const dateRangeFilter = (
-  range: Extract<EventSearchCondition, { kind: "date-range" }>["range"],
-): SQL =>
-  combineSql("and", [
-    range.from === undefined
-      ? undefined
-      : range.from.inclusive
-        ? gte(events.timestamp, new Date(range.from.at))
-        : gt(events.timestamp, new Date(range.from.at)),
-    range.to === undefined
-      ? undefined
-      : range.to.inclusive
-        ? lte(events.timestamp, new Date(range.to.at))
-        : lt(events.timestamp, new Date(range.to.at)),
-    range.notEqual === undefined
-      ? undefined
-      : sql`${events.timestamp} <> ${new Date(range.notEqual)}`,
-  ])
-
 const dateCondition = (
   condition: Extract<EventSearchCondition, { kind: "date-range" | "date-relative" }>,
   referenceDate: Date,
 ): SQL => {
   if (condition.kind === "date-relative") {
-    const cutoff = new Date(referenceDate.getTime() - condition.seconds * 1000)
-    return condition.sign === "-" ? gte(events.timestamp, cutoff) : lte(events.timestamp, cutoff)
+    return relativeDateSql(events.timestamp, condition.sign, condition.seconds, referenceDate)
   }
-  const range = dateRangeFilter(condition.range)
+  const range = dateRangeSql(events.timestamp, condition.range)
   return condition.negated ? sql`not (${range})` : range
 }
 
@@ -125,15 +110,10 @@ const buildCondition = (condition: EventSearchCondition, referenceDate: Date): S
   }
 }
 
-const buildNode = (node: EventSearchNode, referenceDate: Date): SQL =>
-  node.kind === "condition"
-    ? buildCondition(node.condition, referenceDate)
-    : combineSql(
-        node.operator,
-        node.children.map((child) => buildNode(child, referenceDate)),
-      )
-
 export const eventSearchCondition = (
   expression: EventSearchNode | null,
   referenceDate: Date,
-): SQL | undefined => (expression === null ? undefined : buildNode(expression, referenceDate))
+): SQL | undefined =>
+  expression === null
+    ? undefined
+    : compileSearchExpression(expression, (condition) => buildCondition(condition, referenceDate))

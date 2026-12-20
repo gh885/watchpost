@@ -1,6 +1,7 @@
 import { type Event, EventIdSchema, type RawEvent } from "@watchpost/events/interfaces"
 import { DateTime, Effect, Option, Schema } from "effect"
 import { SecureRandom } from "effect/crypto"
+import { Hex } from "effect/encoding"
 
 import type { Envelope } from "./parse.ts"
 import { decodePayload, PayloadErrorSchema } from "./payload.ts"
@@ -28,7 +29,7 @@ export const decodeEvent = Effect.fn("envelope.decodeEvent")(function* (
   const fields = yield* Effect.fromResult(
     decodePayload(item.payload, item.header.type === "transaction" ? "transaction" : "error"),
   ).pipe(Effect.mapError((reason) => new UnreadableEvent({ reason })))
-  const generated = (yield* (yield* SecureRandom.SecureRandom).uuidV4()).replaceAll("-", "")
+  const generated = Hex.encode(yield* (yield* SecureRandom.SecureRandom).randomBytes(16))
   const eventId = yield* Schema.decodeEffect(EventIdSchema)(
     fields.event.event_id ?? envelope.header.event_id ?? generated,
   ).pipe(Effect.mapError(() => new UnreadableEvent({ reason: "InvalidEventId" })))
