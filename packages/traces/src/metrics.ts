@@ -8,7 +8,6 @@ export const MISERY_ALPHA = 5.8875
 export const MISERY_BETA = 111.8625
 const INGESTION_DELAY_SECONDS = 90
 export const DEFAULT_BREAKDOWN_SLICES = 40
-export const UNLABELED_TRANSACTION = "<unlabeled transaction>"
 
 const ROOT_CANDIDATE_OPS = new Set(["pageload", "navigation"])
 

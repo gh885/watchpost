@@ -3,11 +3,7 @@ import type { ProjectId } from "@watchpost/projects"
 import { and, eq, gte, isNotNull, lt, notInArray, sql, type SQL } from "drizzle-orm"
 import { Option } from "effect"
 
-import {
-  DEFAULT_APDEX_THRESHOLD_MS,
-  NON_FAILURE_STATUSES,
-  UNLABELED_TRANSACTION,
-} from "../metrics.ts"
+import { DEFAULT_APDEX_THRESHOLD_MS, NON_FAILURE_STATUSES } from "../metrics.ts"
 import type { TraceWindowFilters } from "../service.ts"
 import { spans } from "../tables.ts"
 
@@ -15,7 +11,7 @@ const TOLERATED_LIMIT_MS = DEFAULT_APDEX_THRESHOLD_MS * 4
 
 export const durationMsSql = sql<number>`extract(epoch from (${spans.endTimestamp} - ${spans.startTimestamp})) * 1000.0`
 
-export const transactionNameSql = sql<string>`coalesce(${spans.description}, ${sql.raw(`'${UNLABELED_TRANSACTION}'`)})`
+export const transactionNameSql = sql<string>`coalesce(${spans.description}, '<unlabeled transaction>')`
 
 export const failureConditionSql = and(
   isNotNull(spans.status),
