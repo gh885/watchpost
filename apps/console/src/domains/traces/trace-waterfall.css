@@ -25,6 +25,7 @@
 
 .console-issue-detail-trace-grid {
   position: relative;
+  isolation: isolate;
   max-height: 614px;
   overflow-y: auto;
   border: 0.6667px solid var(--color-border);
@@ -75,6 +76,8 @@
 }
 
 .console-issue-detail-trace-row {
+  position: relative;
+  isolation: isolate;
   display: grid;
   grid-template-columns: 50% 50%;
   height: 24px;

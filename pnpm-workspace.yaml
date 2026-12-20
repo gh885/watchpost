@@ -71,6 +71,7 @@ catalog:
   react-error-boundary: ^6.1.7
   semver: ^7.8.6
   "@types/semver": ^7.8.0
+  "@vitest/browser-playwright": 5.1.2
 overrides:
   vite@*: "catalog:"
 minimumReleaseAgeExclude:

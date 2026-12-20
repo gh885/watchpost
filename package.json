@@ -27,6 +27,7 @@
     "@sentry/node": "catalog:",
     "@shadcn/lint": "catalog:",
     "@types/node": "catalog:",
+    "@vitest/browser-playwright": "catalog:",
     "@vitest/coverage-v8": "catalog:",
     "@watchpost/alerts": "workspace:*",
     "@watchpost/artifacts": "workspace:*",

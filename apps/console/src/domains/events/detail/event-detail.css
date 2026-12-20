@@ -31,6 +31,12 @@
   contain-intrinsic-size: auto none auto 16rem;
 }
 
+.console-issue-detail
+  .console-issue-detail-event[data-render-all-sections="true"]
+  section[data-deferred="true"] {
+  content-visibility: visible;
+}
+
 .console-issue-detail-event-title-row {
   display: flex;
   gap: 8px;
