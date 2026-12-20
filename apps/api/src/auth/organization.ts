@@ -1,10 +1,10 @@
 import { DeniedError } from "@watchpost/failure"
-import type { AuthScope } from "@watchpost/identity"
+import { scopesOfRole, type AuthScope } from "@watchpost/identity"
 import { MembershipStore, OrganizationStore } from "@watchpost/identity/service"
 import type { OrganizationId, ProjectId } from "@watchpost/projects"
 import { Effect, Option } from "effect"
 
-import { requireProjectsTeamAccess, scopesOf } from "./access.ts"
+import { requireProjectsTeamAccess } from "./access.ts"
 import { assertScope, requireFound } from "./scopes.ts"
 import { bearerToken, resolveCredential } from "./session.ts"
 
@@ -29,7 +29,7 @@ export const requireOrganizationAccess = Effect.fn("auth.organization")(function
       store.role(organization.organizationId, userId),
     )
     if (Option.isNone(role)) return yield* new DeniedError({ detail: "不在该组织" })
-    return scopesOf(role.value)
+    return scopesOfRole(role.value)
   })
   const resolved = yield* resolveCredential({
     token: yield* bearerToken,

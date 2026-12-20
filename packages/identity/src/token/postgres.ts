@@ -26,6 +26,7 @@ import {
   UserTokenSchema,
 } from "../index.ts"
 import { organizationMembers } from "../organization/tables.ts"
+import { normalizeScopes } from "../permissions.ts"
 import {
   type CreateUserTokenInput,
   TokenStore,
@@ -72,7 +73,8 @@ const issueWith = Effect.fn("identity.issueAuthToken")(function* (
   random: SecureRandom.SecureRandom["Service"],
   input: IssueAuthTokenInput,
 ): Effect.fn.Return<IssuedUserToken, UserTokenError> {
-  if (input.scopes.length === 0) return yield* invalid("至少需要一个 scope")
+  const scopes = normalizeScopes(input.scopes)
+  if (scopes.length === 0) return yield* invalid("至少需要一个 scope")
   const projectIds = [...new Set(input.projectIds)].toSorted()
   const token = Hex.encode(yield* random.randomBytes(32))
   const tokenHash = yield* digest.digestHex(Digest.sha256, new TextEncoder().encode(token))
@@ -116,7 +118,7 @@ const issueWith = Effect.fn("identity.issueAuthToken")(function* (
         organizationId: input.organizationId,
         name: input.name,
         tokenHash,
-        scopes: [...input.scopes],
+        scopes: [...scopes],
         expiresAt,
       }).pipe(atDecode)
       const [created] = yield* tx

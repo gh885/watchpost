@@ -6,12 +6,13 @@ import {
   ProjectIdSchema,
 } from "@watchpost/contract"
 import { DeniedError } from "@watchpost/failure"
+import { scopesOfRole } from "@watchpost/identity"
 import type { Identity, MembershipStore, TokenStore } from "@watchpost/identity/service"
 import { ProjectStore } from "@watchpost/projects/service"
 import { Effect, Layer, Redacted, Schema } from "effect"
 import { HttpRouter } from "effect/http"
 
-import { scopesOf, teamAccess, type TeamAccess } from "./access.ts"
+import { teamAccess, type TeamAccess } from "./access.ts"
 import { resolveCredential } from "./session.ts"
 
 const DENIAL_DETAILS = {
@@ -35,7 +36,7 @@ export const authorization = Layer.effect(
       if ("denied" in access) {
         return yield* new DeniedError({ detail: DENIAL_DETAILS[access.denied] })
       }
-      return scopesOf(access.granted)
+      return scopesOfRole(access.granted)
     })
 
     return Authorization.of({

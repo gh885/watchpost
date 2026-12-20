@@ -1,4 +1,11 @@
-import type { AuthScope } from "@watchpost/identity"
+import {
+  PERMISSION_RESOURCES,
+  scopesFromSelection,
+  type AuthScope,
+  type PermissionLevelId,
+  type PermissionResourceId,
+  type PermissionSelection,
+} from "@watchpost/identity"
 import { useTranslation } from "react-i18next"
 
 import { copyWithToast } from "#/shared/lib/clipboard.ts"
@@ -25,27 +32,6 @@ import {
   useAppForm,
 } from "@/index.ts"
 
-const PERMISSION_GROUPS = [
-  ["organization", ["org:read"]],
-  ["project", ["project:read", "project:write"]],
-  ["team", ["team:read"]],
-  ["member", ["member:read"]],
-  ["event", ["event:read", "event:write"]],
-  ["alert", ["alert:read", "alert:write"]],
-] as const satisfies readonly (readonly [string, readonly AuthScope[]])[]
-
-type PermissionGroupId = (typeof PERMISSION_GROUPS)[number][0]
-type PermissionLevel = "none" | "read" | "write"
-type PermissionLevels = Readonly<Record<string, PermissionLevel>>
-
-const collectScopes = (levels: PermissionLevels): readonly AuthScope[] =>
-  PERMISSION_GROUPS.flatMap(([id, list]) => {
-    const level = levels[id] ?? "none"
-    return level === "none"
-      ? []
-      : list.filter((scope) => (level === "read" ? scope.endsWith(":read") : true))
-  })
-
 const parseExpiryDays = (raw: string): number | undefined => {
   const trimmed = raw.trim()
   if (trimmed === "") return undefined
@@ -54,7 +40,7 @@ const parseExpiryDays = (raw: string): number | undefined => {
   return Number.isSafeInteger(parsed) ? parsed : Number.NaN
 }
 
-const INITIAL_LEVELS: PermissionLevels = {}
+const INITIAL_LEVELS: PermissionSelection = {}
 const INITIAL_PROJECT_IDS: string[] = []
 
 export function CreateTokenDialog(p: {
@@ -70,15 +56,24 @@ export function CreateTokenDialog(p: {
   const { t } = useTranslation("settings")
   const { t: tc } = useTranslation("common")
 
-  const permissionLabels: Record<PermissionGroupId, string> = {
-    organization: t("tokens.permissions.organization"),
-    project: t("tokens.permissions.project"),
-    team: t("tokens.permissions.team"),
-    member: t("tokens.permissions.member"),
-    event: t("tokens.permissions.event"),
-    alert: t("tokens.permissions.alert"),
+  const resourceCopy: Record<
+    PermissionResourceId,
+    { readonly label: string; readonly description: string }
+  > = {
+    project: {
+      label: t("tokens.permissions.project"),
+      description: t("tokens.permissions.projectDescription"),
+    },
+    event: {
+      label: t("tokens.permissions.event"),
+      description: t("tokens.permissions.eventDescription"),
+    },
+    alert: {
+      label: t("tokens.permissions.alert"),
+      description: t("tokens.permissions.alertDescription"),
+    },
   }
-  const levelLabels: Record<PermissionLevel, string> = {
+  const levelLabels: Record<PermissionLevelId | "none", string> = {
     none: t("tokens.permissions.none"),
     read: t("tokens.permissions.read"),
     write: t("tokens.permissions.write"),
@@ -93,7 +88,7 @@ export function CreateTokenDialog(p: {
     },
     onSubmit: async ({ value }) => {
       const trimmedName = value.name.trim()
-      const scopes = collectScopes(value.levels)
+      const scopes = scopesFromSelection(value.levels)
       const days = parseExpiryDays(value.expiresInDays)
       await p.onSubmit(
         compact({
@@ -131,30 +126,37 @@ export function CreateTokenDialog(p: {
             name="levels"
             validators={{
               onDynamic: ({ value }) =>
-                collectScopes(value).length > 0 ? undefined : t("tokens.previewEmpty"),
+                scopesFromSelection(value).length > 0 ? undefined : t("tokens.previewEmpty"),
             }}
           >
             {(field) => {
-              const scopes = collectScopes(field.state.value)
+              const scopes = scopesFromSelection(field.state.value)
               return (
                 <field.FieldControl label={t("tokens.permissions.label")}>
                   {({ invalid, describedBy }) => (
                     <>
                       <div className="divide-y rounded-lg border">
-                        {PERMISSION_GROUPS.map(([id]) => {
-                          const currentLevel = field.state.value[id] ?? "none"
+                        {PERMISSION_RESOURCES.map((resource) => {
+                          const currentLevel = field.state.value[resource.id] ?? "none"
+                          const copy = resourceCopy[resource.id]
                           return (
                             <div
-                              key={id}
-                              className="flex items-center justify-between gap-4 px-3 py-2"
+                              key={resource.id}
+                              className="flex items-center justify-between gap-4 px-3 py-2.5"
                             >
-                              <span className="text-sm">{permissionLabels[id]}</span>
+                              <div className="flex flex-col">
+                                <span className="text-sm">{copy.label}</span>
+                                <span className="text-xs text-muted-foreground">
+                                  {copy.description}
+                                </span>
+                              </div>
                               <Select
                                 value={currentLevel}
                                 onValueChange={(next) => {
+                                  const matched = resource.levels.find((level) => level.id === next)
                                   field.handleChange({
                                     ...field.state.value,
-                                    [id]: next === "read" || next === "write" ? next : "none",
+                                    [resource.id]: matched?.id ?? "none",
                                   })
                                 }}
                                 onOpenChange={(open) => {
@@ -163,8 +165,8 @@ export function CreateTokenDialog(p: {
                               >
                                 <SelectTrigger
                                   size="sm"
-                                  className="w-40"
-                                  aria-label={permissionLabels[id]}
+                                  className="w-40 shrink-0"
+                                  aria-label={copy.label}
                                   aria-invalid={invalid}
                                   aria-describedby={describedBy}
                                 >
@@ -172,8 +174,11 @@ export function CreateTokenDialog(p: {
                                 </SelectTrigger>
                                 <SelectContent>
                                   <SelectItem value="none">{levelLabels.none}</SelectItem>
-                                  <SelectItem value="read">{levelLabels.read}</SelectItem>
-                                  <SelectItem value="write">{levelLabels.write}</SelectItem>
+                                  {resource.levels.map((level) => (
+                                    <SelectItem key={level.id} value={level.id}>
+                                      {levelLabels[level.id]}
+                                    </SelectItem>
+                                  ))}
                                 </SelectContent>
                               </Select>
                             </div>
