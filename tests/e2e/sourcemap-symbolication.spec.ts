@@ -43,7 +43,9 @@ test("压缩包浏览器报错通过 Debug ID 还原源码上下文并在控制�
   await expect(stackSection).toContainText("calculateCartTotal")
   await expect(stackSection).toContainText("submitOrderPayment")
   await expect(stackSection).toContainText("target-entry.ts")
-  const currentSourceLines = stackSection.locator('tr[data-current="true"]')
+  const currentSourceLines = stackSection.locator(
+    '.console-issue-detail-frame-source-row[data-current="true"]',
+  )
   await expect(currentSourceLines.filter({ hasText: "submitOrderPayment" })).toHaveCount(1)
   await expect(currentSourceLines.filter({ hasText: "calculateCartTotal" })).toHaveCount(1)
   await expect(currentSourceLines.filter({ hasText: "CheckoutPaymentRejected" })).toHaveCount(1)
