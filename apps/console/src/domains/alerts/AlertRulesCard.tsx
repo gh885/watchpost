@@ -5,7 +5,7 @@ import type { TFunction } from "i18next"
 import { useTranslation } from "react-i18next"
 
 import { SettingsCard } from "#/domains/settings/SettingsCard.tsx"
-import { formatTime } from "#/shared/lib/time.ts"
+import { formatTime } from "#/shared/lib/format.ts"
 import { Badge, Button, Empty, EmptyDescription, EmptyHeader, EmptyTitle, Switch } from "@/index.ts"
 
 type ConditionType = CreateAlertRuleArgs["payload"]["condition"]["type"]

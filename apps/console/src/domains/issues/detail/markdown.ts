@@ -3,7 +3,19 @@ import { Option, Predicate } from "effect"
 import type { TFunction } from "i18next"
 
 import { breadcrumbsFrom, contextsFrom, tagsFrom } from "#/domains/events/detail/event-view.ts"
-import { formatUtcTime } from "#/shared/lib/time.ts"
+import { dateFormat } from "#/shared/lib/format.ts"
+
+const UTC_DATE_TIME_OPTIONS: Intl.DateTimeFormatOptions = {
+  year: "numeric",
+  month: "short",
+  day: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  hour12: false,
+  timeZone: "UTC",
+  timeZoneName: "short",
+}
 
 export type MarkdownInput = {
   readonly issue: Issue
@@ -107,7 +119,10 @@ export function eventMarkdown({ issue, slug, event, locale, t }: MarkdownInput):
           [location.filename, location.lineno].filter((part) => part !== undefined).join(":"),
         ),
     }),
-    label(t("detail.copyAs.date"), formatUtcTime(event.event.timestamp, locale)),
+    label(
+      t("detail.copyAs.date"),
+      dateFormat(locale, UTC_DATE_TIME_OPTIONS).format(new Date(event.event.timestamp * 1000)),
+    ),
   ]
   const blocks = [
     [label(t("detail.copyAs.issueId"), issue.id), label(t("detail.copyAs.project"), slug)].join(

@@ -1,10 +1,10 @@
 import { IconChevron } from "@sentry/icons/chevron"
-import { useQueryClient } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 
 import { IssueDateRange } from "#/domains/issues/controls/IssueDateRange.tsx"
 import { IssueEnvironmentFilter } from "#/domains/issues/controls/SearchableFilterMenu.tsx"
-import { useIssueTagKeys, useIssueTagValues } from "#/domains/issues/queries.ts"
+import { issueQueries } from "#/domains/issues/queries.ts"
 import { eventSearchSections } from "#/domains/issues/search/filters.ts"
 import { issueSearchLabels } from "#/domains/issues/search/labels.ts"
 import type { IssueDetailSearch, IssueDetailSearchPatch } from "#/domains/issues/search/params.ts"
@@ -26,10 +26,10 @@ export function IssueDetailToolbar({
 }) {
   const { t } = useTranslation("issues")
   const queryClient = useQueryClient()
-  const values = (useIssueTagValues(projectId, "environment").data?.values ?? []).map(
-    (item) => item.value,
-  )
-  const tagKeys = useIssueTagKeys(projectId).data?.keys ?? []
+  const values = (
+    useQuery(issueQueries.tagValues(projectId, "environment")).data?.values ?? []
+  ).map((item) => item.value)
+  const tagKeys = useQuery(issueQueries.tagKeys(projectId)).data?.keys ?? []
   const sections = eventSearchSections({ queryClient, t, projectId, customKeys: tagKeys })
 
   return (

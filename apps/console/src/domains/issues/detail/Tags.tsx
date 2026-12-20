@@ -2,9 +2,14 @@ import { useQuery } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 
 import { issueQueries } from "#/domains/issues/queries.ts"
-import { percentFormat } from "#/shared/lib/intl.ts"
+import { numberFormat } from "#/shared/lib/format.ts"
 import { compact } from "#/shared/lib/object.ts"
 import { Progress } from "@/index.ts"
+
+const PERCENT_OPTIONS: Intl.NumberFormatOptions = {
+  style: "percent",
+  maximumFractionDigits: 0,
+}
 
 export function IssueTagsPanel({
   projectId,
@@ -50,7 +55,7 @@ export function IssueTagsPanel({
               <Progress value={percent} />
               <span className="flex min-w-0 gap-1 whitespace-nowrap">
                 <span className="text-foreground">
-                  {percentFormat(i18n.language).format(percent / 100)}
+                  {numberFormat(i18n.language, PERCENT_OPTIONS).format(percent / 100)}
                 </span>
                 <span className="truncate font-medium text-foreground">{top?.value ?? ""}</span>
               </span>

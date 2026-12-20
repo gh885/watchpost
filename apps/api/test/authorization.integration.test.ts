@@ -20,7 +20,7 @@ import { Database, Db } from "@watchpost/postgres"
 import {
   OrganizationIdSchema,
   ProjectIdSchema,
-  ProjectSlugSchema,
+  SlugSchema,
   TeamIdSchema,
   type OrganizationId,
   type ProjectId,
@@ -141,8 +141,7 @@ const decodeTeamId = (value: string): TeamId =>
 const decodeProjectId = (value: string): ProjectId =>
   Option.getOrThrow(Schema.decodeOption(ProjectIdSchema)(value))
 
-const decodeSlug = (value: string) =>
-  Option.getOrThrow(Schema.decodeOption(ProjectSlugSchema)(value))
+const decodeSlug = (value: string) => Option.getOrThrow(Schema.decodeOption(SlugSchema)(value))
 
 const eventId = (index: number): EventId =>
   Option.getOrThrow(Schema.decodeOption(EventIdSchema)(index.toString(16).padStart(32, "0")))
@@ -175,14 +174,14 @@ const encodeIssueStatusBody = encodeJson(
 const encodeProjectCreateBody = encodeJson(
   Schema.Struct({
     organizationId: OrganizationIdSchema,
-    slug: ProjectSlugSchema,
+    slug: SlugSchema,
     teamIds: Schema.Array(TeamIdSchema),
   }),
 )
 
 const encodeProjectUpdateBody = encodeJson(
   Schema.Struct({
-    slug: Schema.optionalKey(ProjectSlugSchema),
+    slug: Schema.optionalKey(SlugSchema),
     teamIds: Schema.optionalKey(Schema.Array(TeamIdSchema)),
   }),
 )
@@ -207,7 +206,7 @@ const ProjectsResponseSchema = Schema.Struct({
   projects: Schema.Array(
     Schema.Struct({
       projectId: ProjectIdSchema,
-      slug: ProjectSlugSchema,
+      slug: SlugSchema,
       canWrite: Schema.Boolean,
       canAdmin: Schema.Boolean,
     }),

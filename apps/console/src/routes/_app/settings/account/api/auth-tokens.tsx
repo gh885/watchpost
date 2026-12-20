@@ -1,21 +1,17 @@
+import { useSuspenseQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 import { Option } from "effect"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { CreateTokenDialog, IssuedTokenDialog } from "#/domains/account/CreateTokenDialog.tsx"
-import {
-  tokenQueries,
-  useCreateToken,
-  useRevokeToken,
-  useTokens,
-} from "#/domains/account/queries.ts"
+import { tokenQueries, useCreateToken, useRevokeToken } from "#/domains/account/queries.ts"
 import { useProjects } from "#/domains/projects/queries.ts"
 import { SettingsPage, SettingsToolbar } from "#/domains/settings/SettingsCard.tsx"
 import { PageHeader } from "#/layout/PageHeader.tsx"
-import { pageHead } from "#/shared/lib/route.ts"
-import { formatTime } from "#/shared/lib/time.ts"
+import { formatTime } from "#/shared/lib/format.ts"
 import { mutationToast } from "#/shared/query/mutations.ts"
+import { pageHead } from "#/shared/router/route.ts"
 import { ConfirmDialog } from "#/shared/ui/ConfirmDialog.tsx"
 import { Button, Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/index.ts"
 
@@ -33,7 +29,7 @@ type TokenDialog =
 function TokensRoute() {
   const { t, i18n } = useTranslation("settings")
   const { projects } = useProjects()
-  const tokens = useTokens()
+  const tokens = useSuspenseQuery(tokenQueries.list())
   const create = useCreateToken()
   const revoke = useRevokeToken()
   const [dialog, setDialog] = useState<TokenDialog>({ kind: "idle" })

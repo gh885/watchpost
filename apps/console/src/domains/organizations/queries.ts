@@ -1,7 +1,7 @@
 import { queryOptions, skipToken, useQuery } from "@tanstack/react-query"
 
-import { authClient, sessionQueries, useSessionUserId } from "#/auth/client.ts"
-import { hasId, organizationScope } from "#/shared/query/scopes.ts"
+import { authClient, sessionQueries } from "#/auth/client.ts"
+import { hasId, organizationScope } from "#/shared/query/queries.ts"
 
 export type OrganizationMember = {
   readonly id: string
@@ -70,14 +70,9 @@ export const organizationQueries = {
     }),
 }
 
-function useOrganizations() {
-  const userId = useSessionUserId()
-  return useQuery(organizationQueries.list(userId !== undefined))
-}
-
 export function useActiveOrganization() {
   const session = useQuery(sessionQueries.current()).data
-  const organizations = useOrganizations()
+  const organizations = useQuery(organizationQueries.list(session?.user.id !== undefined))
   const list = organizations.data ?? []
   const organizationId =
     list.find((organization) => organization.id === session?.session.activeOrganizationId)?.id ??
@@ -89,12 +84,4 @@ export function useActiveOrganization() {
     error: organizations.error ?? undefined,
     refetch: organizations.refetch,
   }
-}
-
-export function useOrganizationTeams(organizationId?: string) {
-  return useQuery(organizationQueries.teams(organizationId))
-}
-
-export function useOrganizationMembers(organizationId?: string) {
-  return useQuery(organizationQueries.members(organizationId))
 }

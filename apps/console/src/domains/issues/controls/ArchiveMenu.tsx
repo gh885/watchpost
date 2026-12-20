@@ -5,8 +5,8 @@ import { useCallback, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import type { IssueArchiveOptions } from "#/domains/issues/queries.ts"
+import { formatTime } from "#/shared/lib/format.ts"
 import { compact } from "#/shared/lib/object.ts"
-import { formatTime } from "#/shared/lib/time.ts"
 import {
   Alert,
   AlertDescription,

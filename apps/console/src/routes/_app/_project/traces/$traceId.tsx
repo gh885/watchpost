@@ -6,7 +6,7 @@ import { useProjects } from "#/domains/projects/queries.ts"
 import { traceQueries } from "#/domains/traces/queries.ts"
 import { TraceView } from "#/domains/traces/TraceView.tsx"
 import { PageHeader } from "#/layout/PageHeader.tsx"
-import { pageHead, queryOrNotFound } from "#/shared/lib/route.ts"
+import { pageHead, queryOrNotFound } from "#/shared/router/route.ts"
 
 export const Route = createFileRoute("/_app/_project/traces/$traceId")({
   staticData: { section: "issues" },

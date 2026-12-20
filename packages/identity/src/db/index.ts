@@ -1,9 +1,5 @@
-export { orgAccess, orgRoles } from "../access/roles.ts"
-export {
-  membershipStoreLayer,
-  organizationStoreLayer,
-  organizationTeamIds,
-} from "../organization/postgres.ts"
+export { orgRoles } from "../access/roles.ts"
+export { membershipStoreLayer, organizationStoreLayer } from "../organization/postgres.ts"
 export {
   provisionIdentity,
   provisionToken,
@@ -14,7 +10,6 @@ export {
   type ProvisionTokenInput,
 } from "../provision.ts"
 export {
-  authOptions,
   configuredProviders,
   createAuth,
   type AuthConfig,

@@ -1,9 +1,32 @@
 import { memo } from "react"
 import { useTranslation } from "react-i18next"
 
-import { utcDateFormat, utcHourMinuteFormat, utcTimeZoneLabel } from "#/shared/lib/intl.ts"
-import { formatRelativeTime } from "#/shared/lib/time.ts"
+import { dateFormat, formatRelativeTime } from "#/shared/lib/format.ts"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/index.ts"
+
+const UTC_DATE_OPTIONS: Intl.DateTimeFormatOptions = {
+  year: "numeric",
+  month: "short",
+  day: "numeric",
+  timeZone: "UTC",
+}
+
+const UTC_HOUR_MINUTE_OPTIONS: Intl.DateTimeFormatOptions = {
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+  timeZone: "UTC",
+}
+
+const UTC_TIME_ZONE_OPTIONS: Intl.DateTimeFormatOptions = {
+  timeZone: "UTC",
+  timeZoneName: "short",
+}
+
+const utcTimeZoneLabel = (locale: string): string | undefined =>
+  dateFormat(locale, UTC_TIME_ZONE_OPTIONS)
+    .formatToParts(new Date(0))
+    .find((part) => part.type === "timeZoneName")?.value
 
 export const IssueTime = memo(function IssueTime({
   seconds,
@@ -39,8 +62,8 @@ export const IssueTime = memo(function IssueTime({
           </div>
           <div className="flex justify-center gap-2">
             <span>{utcTimeZoneLabel(i18n.language)}</span>
-            <span>{utcDateFormat(i18n.language).format(date)}</span>
-            <span>{utcHourMinuteFormat(i18n.language).format(date)}</span>
+            <span>{dateFormat(i18n.language, UTC_DATE_OPTIONS).format(date)}</span>
+            <span>{dateFormat(i18n.language, UTC_HOUR_MINUTE_OPTIONS).format(date)}</span>
           </div>
         </div>
       </TooltipContent>

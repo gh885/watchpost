@@ -4,7 +4,12 @@ import { sql, type SQL } from "drizzle-orm"
 import { DateTime, Effect, Fiber, Layer, Schema } from "effect"
 import { TestClock } from "effect/testing"
 
-import { queryRows, TestDatabase, testPostgresLayer, withTestPostgres } from "../src/postgres.ts"
+import {
+  queryRows,
+  TestDatabase,
+  testPostgresLayer,
+  withTestPostgresLayer,
+} from "../src/postgres.ts"
 
 const CountRowSchema = Schema.Struct({ count: Schema.String })
 const DatabaseRowSchema = Schema.Struct({ name: Schema.String })
@@ -15,7 +20,7 @@ const countRows = (table: SQL) =>
     Effect.map(([row]) => row?.count),
   )
 
-withTestPostgres("withTestPostgres 默认真时钟与用例自动清表", (test) => {
+withTestPostgresLayer("withTestPostgresLayer 默认真时钟与用例自动清表", Layer.empty, (test) => {
   test.effect("克隆已迁移模板且 Effect 时钟与 PostgreSQL NOW() 对齐", () =>
     Effect.gen(function* () {
       const db = yield* Db
@@ -54,8 +59,9 @@ withTestPostgres("withTestPostgres 默认真时钟与用例自动清表", (test)
   )
 })
 
-withTestPostgres(
-  "withTestPostgres 虚拟时钟模式",
+withTestPostgresLayer(
+  "withTestPostgresLayer 虚拟时钟模式",
+  Layer.empty,
   (test) => {
     test.effect("TestClock 推进虚拟时间同时保留真实数据库访问", () =>
       Effect.gen(function* () {

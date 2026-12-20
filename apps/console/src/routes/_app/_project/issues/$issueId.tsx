@@ -2,12 +2,12 @@ import { useQuery, useSuspenseQuery } from "@tanstack/react-query"
 import { createFileRoute, stripSearchParams } from "@tanstack/react-router"
 import { parseEventSearch } from "@watchpost/issues"
 import { Option } from "effect"
+import { useCallback } from "react"
 import { useTranslation } from "react-i18next"
 
-import { useSessionUserId } from "#/auth/client.ts"
+import { sessionQueries } from "#/auth/client.ts"
 import { EventBody } from "#/domains/events/detail/EventBody.tsx"
 import { IssueRetentionNotice } from "#/domains/issues/controls/IssueRetentionNotice.tsx"
-import { useAsideOpen } from "#/domains/issues/detail/aside.ts"
 import { IssueCopyAsMenu } from "#/domains/issues/detail/CopyAsMenu.tsx"
 import { demoDetailSections } from "#/domains/issues/detail/demo.ts"
 import { IssueEventsTable } from "#/domains/issues/detail/EventsTable.tsx"
@@ -37,15 +37,21 @@ import {
   type IssueDetailSearch,
   type IssueDetailSearchPatch,
 } from "#/domains/issues/search/params.ts"
-import { organizationQueries, useOrganizationMembers } from "#/domains/organizations/queries.ts"
+import { organizationQueries } from "#/domains/organizations/queries.ts"
 import { useProjects } from "#/domains/projects/queries.ts"
+import { resolveRangeWindow } from "#/shared/lib/format.ts"
 import { compact } from "#/shared/lib/object.ts"
-import { pageHead, queryOrNotFound } from "#/shared/lib/route.ts"
-import { resolveRangeWindow } from "#/shared/lib/time.ts"
+import { useStoredState } from "#/shared/lib/storage.ts"
 import { QueryError, QueryPendingSkeleton } from "#/shared/query/feedback.tsx"
 import { mutationToast } from "#/shared/query/mutations.ts"
-import { prefetch } from "#/shared/query/prefetch.ts"
+import { prefetch } from "#/shared/query/queries.ts"
+import { pageHead, queryOrNotFound } from "#/shared/router/route.ts"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle, Skeleton } from "@/index.ts"
+
+const ASIDE_STORAGE_KEY = "watchpost.issue-detail.aside"
+const parseAsideOpen = (raw: Option.Option<string>): boolean =>
+  Option.getOrElse(raw, () => "open") !== "closed"
+const serializeAsideOpen = (open: boolean): string => (open ? "open" : "closed")
 
 export const Route = createFileRoute("/_app/_project/issues/$issueId")({
   validateSearch: parseIssueDetailSearch,
@@ -171,8 +177,16 @@ function IssueDetailContent({
 }) {
   const { t } = useTranslation("issues")
   const navigate = Route.useNavigate()
-  const currentUserId = useSessionUserId()
-  const [asideOpen, toggleAside] = useAsideOpen()
+  const currentUserId = useQuery(sessionQueries.current()).data?.user.id
+  const [asideOpen, , updateAsideOpen] = useStoredState(
+    ASIDE_STORAGE_KEY,
+    parseAsideOpen,
+    serializeAsideOpen,
+    true,
+  )
+  const toggleAside = useCallback(() => {
+    updateAsideOpen((current) => !current)
+  }, [updateAsideOpen])
   const { projectId } = project
   const filters: IssueDetailFilters = compact({
     environment: search.environment,
@@ -190,7 +204,7 @@ function IssueDetailContent({
       queryDiagnostic === undefined,
     ),
   )
-  const members = useOrganizationMembers(organizationId)
+  const members = useQuery(organizationQueries.members(organizationId))
   const statusMutation = useIssueStatus(projectId, issueId)
   const deleteMutation = useDeleteIssue(projectId, issueId)
   const priorityMutation = useIssuePriority(projectId)

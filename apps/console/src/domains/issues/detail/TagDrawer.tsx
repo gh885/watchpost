@@ -6,8 +6,8 @@ import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { issueQueries } from "#/domains/issues/queries.ts"
+import { formatTime } from "#/shared/lib/format.ts"
 import { compact } from "#/shared/lib/object.ts"
-import { formatTime } from "#/shared/lib/time.ts"
 import { QueryError, QueryPendingSkeleton } from "#/shared/query/feedback.tsx"
 import { SearchInput } from "#/shared/ui/SearchInput.tsx"
 import {

@@ -33,7 +33,7 @@ import { authorization } from "./auth/authorization.ts"
 import { authRoutes } from "./auth/routes.ts"
 import type { apiConfig } from "./config/env.ts"
 import { authProviders, eventRetention } from "./config/handler.ts"
-import { pageSize } from "./http/pagination.ts"
+import { PageSize } from "./http/pagination.ts"
 import { releaseCliRoutes } from "./releases/routes.ts"
 
 export type ApiConfig = Effect.Success<typeof apiConfig>
@@ -105,7 +105,7 @@ export const apiServerLayer = (options: ApiServerOptions) =>
   ).pipe(
     Layer.provide([
       reporting,
-      pageSize(options.pageSize),
+      Layer.succeed(PageSize, options.pageSize),
       authProviders(configuredProviders(Option.fromUndefinedOr(options.authSocialProviders))),
       eventRetention(options.eventRetentionDays),
       authorization,

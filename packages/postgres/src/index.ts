@@ -7,17 +7,15 @@ export {
   decodeFirst,
   decodeRow,
   decodeRows,
-  isDatabaseFault,
 } from "./failure.ts"
 export { deleteInBatches } from "./batch.ts"
 export { combineSql, whenSome } from "./conditions.ts"
 export {
   claimLease,
-  claimLeaseCandidate,
   completeLease,
   exhaustLease,
   failLease,
-  leaseClaimSet,
+  type LeaseClaimValues,
   type LeaseHandle,
   type LeaseTable,
 } from "./lease-queue.ts"

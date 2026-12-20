@@ -7,14 +7,14 @@ import { IconMenu } from "@sentry/icons/menu"
 import { IconQuestion } from "@sentry/icons/question"
 import { IconSearch } from "@sentry/icons/search"
 import { IconSettings } from "@sentry/icons/settings"
-import { useQueryClient } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link, linkOptions, useNavigate, useParams } from "@tanstack/react-router"
 import { cn } from "cn"
 import type { ComponentType } from "react"
 import { useTranslation } from "react-i18next"
 
 import { signOutConsole } from "#/app/context.ts"
-import { useSessionEmail } from "#/auth/client.ts"
+import { sessionQueries } from "#/auth/client.ts"
 import { useActiveOrganization } from "#/domains/organizations/queries.ts"
 import { useProjects } from "#/domains/projects/queries.ts"
 import {
@@ -299,7 +299,7 @@ function AccountMenu() {
   const { isMobile } = useSidebar()
   const navigate = useNavigate()
   const queryClient = useQueryClient()
-  const email = useSessionEmail()
+  const email = useQuery(sessionQueries.current()).data?.user.email
   const themeOptions: readonly { readonly value: ThemePreference; readonly label: string }[] = [
     { value: "system", label: t("theme.system") },
     { value: "light", label: t("theme.light") },

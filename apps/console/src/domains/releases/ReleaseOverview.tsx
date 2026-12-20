@@ -1,24 +1,33 @@
 import { IconInfo } from "@sentry/icons/info"
+import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import type { IssueStatus, ReleaseSummary } from "@watchpost/contract"
 import { Option } from "effect"
 import { type ReactNode, useState } from "react"
 import { useTranslation } from "react-i18next"
+import validSemver from "semver/functions/valid"
 
-import { numberFormat } from "#/shared/lib/intl.ts"
-import { formatRelativeTime, formatShortDate } from "#/shared/lib/time.ts"
+import { dateFormat, formatRelativeTime, numberFormat } from "#/shared/lib/format.ts"
 import { Button, buttonVariants, TableCell, TableRow } from "@/index.ts"
 
-import { semver } from "./format.ts"
-import { useReleaseDeploys, useReleaseIssues } from "./queries.ts"
+import { releaseQueries } from "./queries.ts"
 import { DisabledFilter, ReleaseQueryTable, ReleaseTableCard } from "./ReleaseTableCard.tsx"
+
+const SHORT_DATE_OPTIONS: Intl.DateTimeFormatOptions = {
+  year: "numeric",
+  month: "short",
+  day: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+}
 
 type ReleaseTarget = { readonly projectId: string | undefined; readonly version: string }
 
 function ReleaseIssuesSection({ projectId, version }: ReleaseTarget) {
   const { t, i18n } = useTranslation("releases")
   const [status, setStatus] = useState<IssueStatus | undefined>(undefined)
-  const issues = useReleaseIssues(projectId, version, status)
+  const issues = useQuery(releaseQueries.issues(projectId, version, status))
   const fmt = numberFormat(i18n.language)
   const filters: readonly (readonly [IssueStatus | undefined, string])[] = [
     [undefined, t("detail.issueFilters.all")],
@@ -95,16 +104,17 @@ function ReleaseSidebar({
   const { t, i18n } = useTranslation("releases")
   const na = t("metrics.notAvailable")
   const lang = i18n.language
-  const deploys = useReleaseDeploys(projectId, version).data?.deploys ?? []
+  const deploys = useQuery(releaseQueries.deploys(projectId, version)).data?.deploys ?? []
   const latest = deploys[0]
   const rel = (s: number | undefined) =>
     s === undefined ? na : formatRelativeTime(s, lang, "short")
-  const date = (s: number | undefined) => (s === undefined ? na : formatShortDate(s, lang))
+  const date = (s: number | undefined) =>
+    s === undefined ? na : dateFormat(lang, SHORT_DATE_OPTIONS).format(new Date(s * 1000))
   const details: readonly (readonly [string, ReactNode])[] = [
     [t("detail.created"), date(release?.created_at)],
     [t("detail.finalized"), date(release && Option.getOrUndefined(release.released_at))],
     [t("detail.version"), version],
-    [t("detail.semver"), semver(version) ? t("detail.yes") : t("detail.no")],
+    [t("detail.semver"), validSemver(version.trim()) !== null ? t("detail.yes") : t("detail.no")],
     [t("detail.package"), na],
     [t("detail.firstActivity"), rel(release?.first_seen)],
     [t("detail.lastActivity"), rel(release?.last_seen)],

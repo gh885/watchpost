@@ -1,9 +1,14 @@
 import { notFound } from "@tanstack/react-router"
+import { Predicate } from "effect"
 import type { i18n as I18nInstance } from "i18next"
 
-import { isNotFoundError } from "#/shared/api/client.ts"
+const hasNotFoundShape = (value: unknown): boolean =>
+  Predicate.isObject(value) && (value._tag === "NotFoundError" || value.status === 404)
 
-export function pageTitle(i18n: I18nInstance, page: string): string {
+const isNotFoundError = (error: unknown): boolean =>
+  hasNotFoundShape(error) || (Predicate.isObject(error) && hasNotFoundShape(error.cause))
+
+function pageTitle(i18n: I18nInstance, page: string): string {
   return i18n.t("app:pageTitle", { app: i18n.t("app:title"), page })
 }
 

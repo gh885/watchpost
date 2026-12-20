@@ -3,7 +3,7 @@ import type { TraceError, TraceResponse, TraceSpan } from "@watchpost/contract"
 import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
-import { formatTime } from "#/shared/lib/time.ts"
+import { formatTime } from "#/shared/lib/format.ts"
 import { Badge, Card, CardContent, CardHeader, CardTitle } from "@/index.ts"
 
 import { formatTraceDuration } from "./format.ts"

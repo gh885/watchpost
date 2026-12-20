@@ -1,4 +1,4 @@
-import { numberFormat } from "#/shared/lib/intl.ts"
+import { numberFormat } from "#/shared/lib/format.ts"
 
 const DURATION_UNITS = [
   { divisor: 86_400_000, unit: "d" },

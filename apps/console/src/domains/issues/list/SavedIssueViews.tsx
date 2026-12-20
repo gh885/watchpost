@@ -1,9 +1,10 @@
+import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
 import type { SavedIssueView } from "@watchpost/contract"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import { useDeleteSavedView, useSavedIssueViews } from "#/domains/issues/queries.ts"
+import { issueQueries, useDeleteSavedView } from "#/domains/issues/queries.ts"
 import { savedViewSearch } from "#/domains/issues/search/params.ts"
 import { QueryError, QueryPendingSkeleton } from "#/shared/query/feedback.tsx"
 import { ConfirmDialog } from "#/shared/ui/ConfirmDialog.tsx"
@@ -27,7 +28,7 @@ type SavedViewDialog =
 
 export function SavedIssueViews({ projectId }: { readonly projectId: string }) {
   const { t } = useTranslation("issues")
-  const query = useSavedIssueViews(projectId)
+  const query = useQuery(issueQueries.views(projectId))
   const remove = useDeleteSavedView(projectId)
   const [dialog, setDialog] = useState<SavedViewDialog>({ kind: "idle" })
   const close = () => {

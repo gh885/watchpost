@@ -1,13 +1,22 @@
 import { useTranslation } from "react-i18next"
 
-import { useEventRetentionStart } from "#/shared/api/public-config.ts"
-import { utcDateFormat } from "#/shared/lib/intl.ts"
+import { usePublicConfig } from "#/shared/api/public-config.ts"
+import { dateFormat } from "#/shared/lib/format.ts"
+
+const UTC_DATE_OPTIONS: Intl.DateTimeFormatOptions = {
+  year: "numeric",
+  month: "short",
+  day: "numeric",
+  timeZone: "UTC",
+}
 
 export function IssueRetentionNotice({ start }: { readonly start: number | undefined }) {
   const { t, i18n } = useTranslation("issues")
-  const retentionStart = useEventRetentionStart()
+  const retentionStart = usePublicConfig().eventRetentionStart
   if (start === undefined || retentionStart === undefined || start >= retentionStart) return null
-  const boundary = utcDateFormat(i18n.language).format(new Date(retentionStart * 1000))
+  const boundary = dateFormat(i18n.language, UTC_DATE_OPTIONS).format(
+    new Date(retentionStart * 1000),
+  )
   return (
     <div
       role="status"

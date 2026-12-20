@@ -4,8 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
-    ".": "./src/index.ts",
-    "./model": "./src/model.ts"
+    ".": "./src/index.ts"
   },
   "dependencies": {
     "@jridgewell/trace-mapping": "catalog:",

@@ -8,7 +8,7 @@ import { portal } from "@tanstack/charts/tooltip/portal"
 import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
-import { compactNumberFormat, dateFormat, numberFormat } from "#/shared/lib/intl.ts"
+import { dateFormat, numberFormat } from "#/shared/lib/format.ts"
 import { CHART_THEME, Chart } from "@/components/chart/chart.tsx"
 
 import type { UsageTransform } from "./search.ts"
@@ -70,7 +70,7 @@ export function UsageChart({
         : {}),
     })
     const labelOf = (interval: number) => labelFmt.format(new Date(interval * 1000))
-    const compactFmt = compactNumberFormat(i18n.language)
+    const compactFmt = numberFormat(i18n.language, { notation: "compact" })
     const countFmt = numberFormat(i18n.language)
     const labels = outcomeLabels(t)
 

@@ -11,7 +11,7 @@ import {
   dsnOf,
   OrganizationIdSchema,
   ProjectIdSchema,
-  ProjectSlugSchema,
+  SlugSchema,
   TeamIdSchema,
 } from "@watchpost/projects"
 import { configureProject, provisionProject } from "@watchpost/projects/db"
@@ -28,7 +28,7 @@ import { workerConsumersLayer } from "worker/layer"
 const AUTH_SECRET = Redacted.make("watchpost-cross-app-test-secret-0123456789abcdef")
 const TEST_PASSWORD = "WatchpostTestPassword!123"
 const SERVER_OPTIONS = { host: "127.0.0.1", port: 0, gracefulShutdownTimeout: "1 second" } as const
-const decodeSlug = makeDecoder(ProjectSlugSchema)
+const decodeSlug = makeDecoder(SlugSchema)
 const decodeProjectId = makeDecoder(ProjectIdSchema)
 const decodeOrgId = makeDecoder(OrganizationIdSchema)
 const decodeTeamId = makeDecoder(TeamIdSchema)

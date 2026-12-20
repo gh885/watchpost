@@ -25,14 +25,34 @@ import {
   useAppForm,
 } from "@/index.ts"
 
-import {
-  collectScopes,
-  parseExpiryDays,
-  PERMISSION_GROUPS,
-  type PermissionGroupId,
-  type PermissionLevel,
-  type PermissionLevels,
-} from "./permissions.ts"
+const PERMISSION_GROUPS = [
+  ["organization", ["org:read"]],
+  ["project", ["project:read", "project:write"]],
+  ["team", ["team:read"]],
+  ["member", ["member:read"]],
+  ["event", ["event:read", "event:write"]],
+  ["alert", ["alert:read", "alert:write"]],
+] as const satisfies readonly (readonly [string, readonly AuthScope[]])[]
+
+type PermissionGroupId = (typeof PERMISSION_GROUPS)[number][0]
+type PermissionLevel = "none" | "read" | "write"
+type PermissionLevels = Readonly<Record<string, PermissionLevel>>
+
+const collectScopes = (levels: PermissionLevels): readonly AuthScope[] =>
+  PERMISSION_GROUPS.flatMap(([id, list]) => {
+    const level = levels[id] ?? "none"
+    return level === "none"
+      ? []
+      : list.filter((scope) => (level === "read" ? scope.endsWith(":read") : true))
+  })
+
+const parseExpiryDays = (raw: string): number | undefined => {
+  const trimmed = raw.trim()
+  if (trimmed === "") return undefined
+  if (!/^\d+$/.test(trimmed)) return Number.NaN
+  const parsed = Number.parseInt(trimmed, 10)
+  return Number.isSafeInteger(parsed) ? parsed : Number.NaN
+}
 
 const INITIAL_LEVELS: PermissionLevels = {}
 const INITIAL_PROJECT_IDS: string[] = []

@@ -3,7 +3,7 @@ import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { formatUnknownValue } from "#/domains/events/detail/event-view.ts"
-import { useHighlightedLines } from "#/domains/events/detail/HighlightedCode.tsx"
+import { useHighlightedCode } from "@/hooks/use-highlighted-code.ts"
 
 import {
   buildBlocks,
@@ -22,9 +22,10 @@ function FrameDetails({ frame }: { readonly frame: Frame }) {
       ? []
       : [...pre, frame.context_line, ...(frame.post_context ?? [])]
   const first = (frame.lineno ?? pre.length + 1) - pre.length
-  const { lines: highlighted, keys } = useHighlightedLines(
+  const highlighted = useHighlightedCode(
     lines.join("\n"),
     languageOf(frame.filename ?? frame.abs_path),
+    "sentry",
   )
   const vars = Object.entries(frame.vars ?? {})
   return (
@@ -33,12 +34,12 @@ function FrameDetails({ frame }: { readonly frame: Frame }) {
         <div className="console-issue-detail-frame-source">
           {highlighted.map((line, index) => (
             <div
-              key={keys[index] ?? ""}
+              key={line.key}
               className="console-issue-detail-frame-source-row"
               data-current={index === pre.length || undefined}
             >
               <div className="console-issue-detail-frame-source-number">{first + index}</div>
-              <code className="console-issue-detail-frame-source-code">{line}</code>
+              <code className="console-issue-detail-frame-source-code">{line.content}</code>
             </div>
           ))}
         </div>

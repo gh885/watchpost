@@ -1,4 +1,5 @@
 import { IconDelete } from "@sentry/icons/delete"
+import { useSuspenseQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 import { Option } from "effect"
 import { useState } from "react"
@@ -9,16 +10,15 @@ import {
   projectKeyQueries,
   useCreateProjectKey,
   useDeleteProjectKey,
-  useProjectKeys,
   useProjects,
   useUpdateProjectKey,
 } from "#/domains/projects/queries.ts"
 import { SettingsPage, SettingsToolbar } from "#/domains/settings/SettingsCard.tsx"
 import { PageHeader } from "#/layout/PageHeader.tsx"
 import { copyWithToast } from "#/shared/lib/clipboard.ts"
-import { pageHead } from "#/shared/lib/route.ts"
-import { formatTime } from "#/shared/lib/time.ts"
+import { formatTime } from "#/shared/lib/format.ts"
 import { mutationToast } from "#/shared/query/mutations.ts"
+import { pageHead } from "#/shared/router/route.ts"
 import { ConfirmDialog } from "#/shared/ui/ConfirmDialog.tsx"
 import { CopyableInput } from "#/shared/ui/CopyableInput.tsx"
 import { Badge, Button, Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/index.ts"
@@ -38,7 +38,7 @@ function ProjectKeysRoute() {
   const { projectId } = Route.useParams()
   const { t, i18n } = useTranslation("settings")
   const canAdmin = useProjects(projectId).project?.canAdmin ?? false
-  const keys = useProjectKeys(projectId)
+  const keys = useSuspenseQuery(projectKeyQueries.list(projectId))
   const create = useCreateProjectKey(projectId)
   const remove = useDeleteProjectKey(projectId)
   const update = useUpdateProjectKey(projectId)

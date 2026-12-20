@@ -3,7 +3,7 @@ import { useTranslation } from "react-i18next"
 
 import { SettingsPlaceholder } from "#/domains/settings/SettingsPlaceholder.tsx"
 import { settingsSectionLabel } from "#/layout/nav.ts"
-import { pageHead } from "#/shared/lib/route.ts"
+import { pageHead } from "#/shared/router/route.ts"
 
 export const Route = createFileRoute("/_app/settings/account/$section")({
   head: pageHead("nav:settings.scopes.account"),

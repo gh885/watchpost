@@ -1,4 +1,4 @@
-import { NotFoundError } from "@watchpost/failure"
+import { InvalidError, NotFoundError } from "@watchpost/failure"
 import { Database, type Db } from "@watchpost/postgres"
 import {
   CommitFileChangeTypeSchema,
@@ -10,7 +10,7 @@ import {
 } from "@watchpost/releases"
 import { ReleaseStore, type OrganizationRelease } from "@watchpost/releases/service"
 import { DateTime, Effect, Layer, Option, Schema } from "effect"
-import { HttpServerResponse } from "effect/http"
+import { HttpRouter, HttpServerResponse } from "effect/http"
 
 import {
   requireOrganizationAccess,
@@ -20,13 +20,11 @@ import {
 import { requireFound } from "../auth/scopes.ts"
 import {
   decodeJsonBody,
-  invalid,
   jsonResponse,
   matchProjectReferences,
   orgRoute,
   organizationReference,
   resolveOrganizationProjects,
-  routeParam,
 } from "../http/route.ts"
 import { RELEASE_NOT_FOUND } from "./handler.ts"
 
@@ -38,7 +36,7 @@ const optSeconds = (value: DateTime.DateTime | null | undefined) =>
 const iso = (value: number) => DateTime.formatIso(DateTime.fromEpochSeconds(value))
 const isoOption = (value: Option.Option<number>) => Option.getOrNull(Option.map(value, iso))
 const nowSeconds = Effect.map(DateTime.now, DateTime.toEpochSeconds)
-const versionParam = routeParam("version")
+const versionParam = Effect.map(HttpRouter.RouteContext, (route) => route.params.version ?? "")
 
 const nullable = <S extends Schema.Top>(schema: S) => Schema.optionalKey(Schema.NullOr(schema))
 const maxText = (max: number) => Schema.String.check(Schema.isMaxLength(max))
@@ -184,7 +182,11 @@ const releaseContext = Effect.fnUntraced(function* (mode: "read" | "write") {
 
 const rejectRefs = (body: typeof UpdateReleaseBodySchema.Type) =>
   (body.refs?.length ?? 0) > 0 || (body.headCommits?.length ?? 0) > 0
-    ? Effect.fail(invalid("未接入代码仓库，无法按 ref 拉取提交；请使用 local 或 auto 在本地提交"))
+    ? Effect.fail(
+        new InvalidError({
+          reason: "未接入代码仓库，无法按 ref 拉取提交；请使用 local 或 auto 在本地提交",
+        }),
+      )
     : Effect.void
 
 const createRelease = Effect.fn("releases.cli.create")(function* () {
@@ -248,7 +250,8 @@ const deleteRelease = Effect.fn("releases.cli.delete")(function* () {
   const { access, version } = yield* releaseContext("write")
   const result = yield* inTx((store) => store.delete(access.organizationId, version))
   if (result === "missing") return yield* new NotFoundError({ detail: RELEASE_NOT_FOUND })
-  if (result === "unsafe") return yield* invalid("仍有未解决的 Issue 关联该 Release，不能删除")
+  if (result === "unsafe")
+    return yield* new InvalidError({ reason: "仍有未解决的 Issue 关联该 Release，不能删除" })
   return HttpServerResponse.empty()
 })
 

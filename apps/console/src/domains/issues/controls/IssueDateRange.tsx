@@ -7,7 +7,7 @@ import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import type { IssuesSearch, IssuesSearchPatch } from "#/domains/issues/search/params.ts"
-import { dateFormat } from "#/shared/lib/intl.ts"
+import { dateFormat } from "#/shared/lib/format.ts"
 import {
   Button,
   Calendar,

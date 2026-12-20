@@ -5,10 +5,7 @@ import { find } from "linkifyjs"
 import { useMemo, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
-import { occurrenceKeys } from "#/shared/lib/array.ts"
-import { isValidHttpUrl } from "#/shared/lib/url.ts"
-
-import { messageFrom } from "./event-view.ts"
+import { isValidHttpUrl, messageFrom, occurrenceKeys } from "./event-view.ts"
 import { EventSection } from "./EventSection.tsx"
 import { KeyValueCard, KeyValueRow } from "./KeyValue.tsx"
 import { StructuredValue } from "./StructuredData.tsx"

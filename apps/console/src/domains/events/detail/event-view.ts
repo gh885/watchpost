@@ -450,6 +450,24 @@ export function diagnosticsFrom(raw: Raw): readonly DiagnosticView[] {
 
 export const isValidTraceId = (traceId: string) => /^[0-9a-f]{32}$/u.test(traceId)
 
+export function isValidHttpUrl(value: string): boolean {
+  const parsed = URL.parse(value)
+  return parsed !== null && (parsed.protocol === "http:" || parsed.protocol === "https:")
+}
+
+export function occurrenceKeys<T>(
+  items: readonly T[],
+  key: (item: T) => string,
+): readonly string[] {
+  const seen = new Map<string, number>()
+  return items.map((item) => {
+    const base = key(item)
+    const count = seen.get(base) ?? 0
+    seen.set(base, count + 1)
+    return `${base}#${count}`
+  })
+}
+
 export function eventViewFrom(raw: Raw) {
   return {
     breadcrumbs: breadcrumbsFrom(raw),

@@ -16,9 +16,8 @@ import { Option } from "effect"
 import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
-import type { BreadcrumbView } from "#/domains/events/detail/event-view.ts"
+import { isValidHttpUrl, type BreadcrumbView } from "#/domains/events/detail/event-view.ts"
 import { StructuredValue } from "#/domains/events/detail/StructuredData.tsx"
-import { isValidHttpUrl } from "#/shared/lib/url.ts"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/index.ts"
 
 import {

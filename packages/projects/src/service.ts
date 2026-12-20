@@ -15,13 +15,13 @@ import type {
   ProjectDescriptor,
   ProjectId,
   ProjectKey,
-  ProjectSlug,
   ProjectSummary,
+  Slug,
   TeamId,
 } from "./index.ts"
 
 export type UpdateProjectInput = {
-  readonly slug: Option.Option<ProjectSlug>
+  readonly slug: Option.Option<Slug>
   readonly platform: Option.Option<string>
   readonly teamIds: Option.Option<readonly TeamId[]>
 }

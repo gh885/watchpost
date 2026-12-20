@@ -1,4 +1,4 @@
-import { Option, Schema } from "effect"
+import { Option } from "effect"
 import { useCallback, useMemo, useSyncExternalStore } from "react"
 
 const STORAGE_EVENT = "watchpost:storage"
@@ -18,22 +18,6 @@ const writeStored = (key: string, value: string): void => {
   if (typeof window === "undefined") return
   writeItem(key, value)
   window.dispatchEvent(new CustomEvent<string>(STORAGE_EVENT, { detail: key }))
-}
-
-export const readStoredJson = <S extends Schema.Top & { readonly DecodingServices: never }>(
-  key: string,
-  schema: S,
-): Option.Option<S["Type"]> => {
-  const decode = Schema.decodeUnknownOption(Schema.fromJsonString(schema))
-  return Option.flatMap(readStored(key), decode)
-}
-
-export const writeStoredJson = (key: string, value: unknown): void => {
-  try {
-    writeStored(key, JSON.stringify(value))
-  } catch {
-    return
-  }
 }
 
 function subscribeStorage(key: string, onChange: () => void): () => void {

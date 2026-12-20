@@ -2,11 +2,12 @@ import { IconBroadcast } from "@sentry/icons/broadcast"
 import { IconChevron } from "@sentry/icons/chevron"
 import { IconClose } from "@sentry/icons/close"
 import { IconProject } from "@sentry/icons/project"
+import { useQuery } from "@tanstack/react-query"
 import { Link, useParams, useRouterState } from "@tanstack/react-router"
 import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
-import { useSavedIssueViews } from "#/domains/issues/queries.ts"
+import { issueQueries } from "#/domains/issues/queries.ts"
 import {
   parseIssuesSearch,
   savedViewSearch,
@@ -244,7 +245,7 @@ function IssueNavigation() {
   const { t } = useTranslation("nav")
   const search = useRouterState({ select: (s) => parseIssuesSearch(s.location.search) })
   const activeView = search.view ?? "feed"
-  const saved = useSavedIssueViews(search.projectId)
+  const saved = useQuery(issueQueries.views(search.projectId))
   const labels = issueViewLabels(t)
   const menu = (views: readonly IssueFeedView[]) => (
     <SidebarMenu>

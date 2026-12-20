@@ -1,6 +1,6 @@
 import { IconPause } from "@sentry/icons/pause"
 import { IconPlay } from "@sentry/icons/play"
-import { useInfiniteQuery } from "@tanstack/react-query"
+import { useInfiniteQuery, useQuery } from "@tanstack/react-query"
 import { createFileRoute, stripSearchParams, useRouterState } from "@tanstack/react-router"
 import type { Issue } from "@watchpost/contract"
 import { parseIssueSearch } from "@watchpost/issues"
@@ -9,7 +9,7 @@ import { Option } from "effect"
 import { useDeferredValue, useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import { useSessionUserId } from "#/auth/client.ts"
+import { sessionQueries } from "#/auth/client.ts"
 import { IssueAssistantActions } from "#/domains/issues/controls/IssueAssistantActions.tsx"
 import { IssueRetentionNotice } from "#/domains/issues/controls/IssueRetentionNotice.tsx"
 import { IssuesTable } from "#/domains/issues/list/IssuesTable.tsx"
@@ -28,15 +28,15 @@ import {
   parseIssuesSearch,
   type IssuesSearchPatch,
 } from "#/domains/issues/search/params.ts"
-import { organizationQueries, useOrganizationMembers } from "#/domains/organizations/queries.ts"
+import { organizationQueries } from "#/domains/organizations/queries.ts"
 import { useProjects } from "#/domains/projects/queries.ts"
 import { issueViewLabels } from "#/layout/nav.ts"
 import { PageHeader } from "#/layout/PageHeader.tsx"
-import { pageHead } from "#/shared/lib/route.ts"
-import { resolveRangeWindow } from "#/shared/lib/time.ts"
+import { resolveRangeWindow } from "#/shared/lib/format.ts"
 import { QueryError, QueryPendingSkeleton, RefetchErrorBanner } from "#/shared/query/feedback.tsx"
 import { mutationToast } from "#/shared/query/mutations.ts"
-import { prefetch } from "#/shared/query/prefetch.ts"
+import { prefetch } from "#/shared/query/queries.ts"
+import { pageHead } from "#/shared/router/route.ts"
 import { Badge, Button, Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/index.ts"
 
 const EMPTY_ISSUES: readonly Issue[] = []
@@ -71,7 +71,7 @@ function IssuesRoute() {
   const navigate = Route.useNavigate()
   const { t } = useTranslation("issues")
   const { t: tn } = useTranslation("nav")
-  const userId = useSessionUserId()
+  const userId = useQuery(sessionQueries.current()).data?.user.id
   const projects = useProjects(search.projectId)
   const [realtime, setRealtime] = useState(false)
   const deferredQuery = useDeferredValue(search.query ?? "is:unresolved")
@@ -99,7 +99,7 @@ function IssuesRoute() {
   const merge = useMergeIssues(projectId)
   const priorityMutation = useIssuePriority(projectId)
   const assigneeMutation = useIssueAssignee(projectId)
-  const members = useOrganizationMembers(projects.project?.organizationId)
+  const members = useQuery(organizationQueries.members(projects.project?.organizationId))
   const issues = query.data ?? EMPTY_ISSUES
   const period = search.range === "custom" ? t("range.custom") : (search.range ?? "7d")
   const retry = () => void query.refetch()

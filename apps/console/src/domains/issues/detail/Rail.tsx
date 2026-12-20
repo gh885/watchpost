@@ -8,10 +8,9 @@ import { useTranslation } from "react-i18next"
 
 import { issueQueries, useUnmergeIssue } from "#/domains/issues/queries.ts"
 import type { OrganizationMember } from "#/domains/organizations/queries.ts"
-import { CommitHeading } from "#/domains/releases/CommitHeading.tsx"
-import { commitAuthor } from "#/domains/releases/format.ts"
-import { useIssueReleases, useReleaseCommits } from "#/domains/releases/queries.ts"
-import { formatRelativeTime } from "#/shared/lib/time.ts"
+import { commitAuthor, CommitHeading } from "#/domains/releases/CommitHeading.tsx"
+import { releaseQueries } from "#/domains/releases/queries.ts"
+import { formatRelativeTime } from "#/shared/lib/format.ts"
 import { LoadMoreButton, QueryError } from "#/shared/query/feedback.tsx"
 import { mutationToast } from "#/shared/query/mutations.ts"
 import {
@@ -73,7 +72,7 @@ function SuspectCommitsSection({
   readonly firstReleaseVersion: string | undefined
 }) {
   const { t } = useTranslation("issues")
-  const commits = useReleaseCommits(projectId, firstReleaseVersion)
+  const commits = useQuery(releaseQueries.commits(projectId, firstReleaseVersion))
 
   return (
     <Section id="commits" title={t("detail.rail.suspectCommits")}>
@@ -246,7 +245,7 @@ export function IssueDetailRail({
   readonly canWrite: boolean
 }) {
   const { t, i18n } = useTranslation("issues")
-  const releaseList = useIssueReleases(projectId, issue.id).data?.releases ?? []
+  const releaseList = useQuery(releaseQueries.forIssue(projectId, issue.id)).data?.releases ?? []
   const firstRelease = earliestRelease(releaseList)
   const seen = [
     [

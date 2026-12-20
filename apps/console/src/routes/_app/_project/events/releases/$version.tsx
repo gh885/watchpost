@@ -1,22 +1,18 @@
 import { IconCommit } from "@sentry/icons/commit"
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query"
 import { createFileRoute, stripSearchParams } from "@tanstack/react-router"
 import type { ProjectListItem } from "@watchpost/contract"
 import { useTranslation } from "react-i18next"
 
 import { useProjects } from "#/domains/projects/queries.ts"
-import {
-  releaseQueries,
-  useRelease,
-  useReleaseFiles,
-  useUpdateReleaseStatus,
-} from "#/domains/releases/queries.ts"
+import { releaseQueries, useUpdateReleaseStatus } from "#/domains/releases/queries.ts"
 import { ReleaseCommitsPanel } from "#/domains/releases/ReleaseCommits.tsx"
 import { ReleaseFilesPanel } from "#/domains/releases/ReleaseFiles.tsx"
 import { ReleaseOverview } from "#/domains/releases/ReleaseOverview.tsx"
 import { parseReleaseDetailSearch, type ReleaseDetailTab } from "#/domains/releases/search.ts"
 import { PageHeader } from "#/layout/PageHeader.tsx"
-import { pageHead, queryOrNotFound } from "#/shared/lib/route.ts"
-import { prefetch } from "#/shared/query/prefetch.ts"
+import { prefetch } from "#/shared/query/queries.ts"
+import { pageHead, queryOrNotFound } from "#/shared/router/route.ts"
 import { Badge, Button, Skeleton, Tabs, TabsList, TabsTrigger } from "@/index.ts"
 
 export const Route = createFileRoute("/_app/_project/events/releases/$version")({
@@ -95,8 +91,8 @@ function ReleaseDetailContent({
 }) {
   const { t } = useTranslation("releases")
   const { projectId } = project
-  const release = useRelease(projectId, version)
-  const files = useReleaseFiles(projectId, version)
+  const release = useSuspenseQuery(releaseQueries.detail(projectId, version))
+  const files = useQuery(releaseQueries.files(projectId, version))
   const updateStatus = useUpdateReleaseStatus(version)
   const archived = release.data.status === "archived"
   const commitCount = release.data.commit_count

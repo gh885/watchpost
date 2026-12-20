@@ -1,7 +1,8 @@
 import { IconMegaphone } from "@sentry/icons/megaphone"
 import { IconSeer } from "@sentry/icons/seer"
-import { useQueryClient } from "@tanstack/react-query"
+import { useQuery, useQueryClient } from "@tanstack/react-query"
 import type { ProjectListItem } from "@watchpost/contract"
+import { Option, Schema } from "effect"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -10,17 +11,27 @@ import {
   IssueEnvironmentFilter,
   IssueProjectFilter,
 } from "#/domains/issues/controls/SearchableFilterMenu.tsx"
-import { useIssueTagKeys, useIssueTagValues } from "#/domains/issues/queries.ts"
+import { issueQueries } from "#/domains/issues/queries.ts"
 import { issueSearchSections } from "#/domains/issues/search/filters.ts"
 import { issueSearchLabels } from "#/domains/issues/search/labels.ts"
 import type { IssuesSearch, IssuesSearchPatch } from "#/domains/issues/search/params.ts"
 import { parseIssueSearchTokens } from "#/domains/issues/search/query.ts"
-import { loadRecentSearches, recordRecentSearch } from "#/domains/issues/search/recent.ts"
 import type { OrganizationMember } from "#/domains/organizations/queries.ts"
+import { useStoredState } from "#/shared/lib/storage.ts"
 import { Button, ButtonGroup, SearchBar, toast } from "@/index.ts"
 
 import { IssueSort } from "./IssueSort.tsx"
 import { SaveIssueViewDialog } from "./SaveIssueViewDialog.tsx"
+
+const RECENT_SEARCH_LIMIT = 10
+const EMPTY_RECENT_SEARCHES: readonly string[] = []
+const decodeRecentSearches = Schema.decodeUnknownOption(
+  Schema.fromJsonString(Schema.Array(Schema.String)),
+)
+const parseRecentSearches = (raw: Option.Option<string>): readonly string[] =>
+  Option.flatMap(raw, decodeRecentSearches).pipe(Option.getOrElse(() => EMPTY_RECENT_SEARCHES))
+const serializeRecentSearches = (queries: readonly string[]): string =>
+  JSON.stringify(queries.slice(0, RECENT_SEARCH_LIMIT))
 
 export function IssuesToolbar({
   search,
@@ -39,18 +50,18 @@ export function IssuesToolbar({
 }) {
   const { t } = useTranslation("issues")
   const queryClient = useQueryClient()
-  const assignedFacets = useIssueTagValues(projectId, "assigned")
-  const envValues = (useIssueTagValues(projectId, "environment").data?.values ?? []).map(
-    (facet) => facet.value,
-  )
-  const tagKeys = useIssueTagKeys(projectId).data?.keys ?? []
+  const assignedFacets = useQuery(issueQueries.tagValues(projectId, "assigned"))
+  const envValues = (
+    useQuery(issueQueries.tagValues(projectId, "environment")).data?.values ?? []
+  ).map((facet) => facet.value)
+  const tagKeys = useQuery(issueQueries.tagKeys(projectId)).data?.keys ?? []
   const recentKey = `watchpost:recent-issue-searches:${userId ?? "anonymous"}:${projectId ?? "all"}`
-  const [recentState, setRecentState] = useState(() => ({
-    key: recentKey,
-    queries: loadRecentSearches(recentKey),
-  }))
-  const recentQueries =
-    recentState.key === recentKey ? recentState.queries : loadRecentSearches(recentKey)
+  const [recentQueries, , updateRecentQueries] = useStoredState(
+    recentKey,
+    parseRecentSearches,
+    serializeRecentSearches,
+    EMPTY_RECENT_SEARCHES,
+  )
   const [saveOpen, setSaveOpen] = useState(false)
   const filterKeySections = issueSearchSections({
     queryClient,
@@ -95,7 +106,9 @@ export function IssuesToolbar({
         recentQueries={recentQueries}
         recentLabel={t("search.recentLabel")}
         onSubmitQuery={(query) => {
-          setRecentState({ key: recentKey, queries: recordRecentSearch(recentKey, query) })
+          updateRecentQueries((previous) =>
+            [query, ...previous.filter((item) => item !== query)].slice(0, RECENT_SEARCH_LIMIT),
+          )
         }}
         footer={
           <>

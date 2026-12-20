@@ -1,8 +1,21 @@
 import { memo } from "react"
 import { useTranslation } from "react-i18next"
 
-import { formatCompactCount } from "#/shared/lib/intl.ts"
+import { numberFormat } from "#/shared/lib/format.ts"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/index.ts"
+
+const COMPACT_COUNT_OPTIONS: Intl.NumberFormatOptions = {
+  notation: "compact",
+  maximumFractionDigits: 1,
+}
+
+const STANDARD_COUNT_OPTIONS: Intl.NumberFormatOptions = {
+  notation: "standard",
+  maximumFractionDigits: 1,
+}
+
+const formatCompactCount = (locale: string, count: number): string =>
+  numberFormat(locale, count >= 1000 ? COMPACT_COUNT_OPTIONS : STANDARD_COUNT_OPTIONS).format(count)
 
 export const IssueCount = memo(function IssueCount({
   value,

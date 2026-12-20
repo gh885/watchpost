@@ -1,11 +1,11 @@
+import { useQuery } from "@tanstack/react-query"
 import type { ReleaseFileChange } from "@watchpost/contract"
 import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
 import { Badge, TableCell, TableRow } from "@/index.ts"
 
-import { firstLine } from "./format.ts"
-import { useReleaseFiles } from "./queries.ts"
+import { releaseQueries } from "./queries.ts"
 import { ReleaseQueryTable } from "./ReleaseTableCard.tsx"
 
 export function ReleaseFilesPanel({
@@ -23,7 +23,7 @@ export function ReleaseFilesPanel({
   }
   return (
     <ReleaseQueryTable
-      query={useReleaseFiles(projectId, version)}
+      query={useQuery(releaseQueries.files(projectId, version))}
       select={(data) => data.files}
       emptyTitle={t("detail.files.empty")}
       headers={[
@@ -34,6 +34,7 @@ export function ReleaseFilesPanel({
       ]}
       renderRow={(file) => {
         const message = Option.getOrNull(file.commit_message)
+        const title = message?.split("\n")[0]
         return (
           <TableRow key={`${file.commit_id}:${file.filename}:${file.type}`}>
             <TableCell className="align-top font-mono text-xs">{file.filename}</TableCell>
@@ -44,7 +45,7 @@ export function ReleaseFilesPanel({
               <code className="mr-2 text-xs text-muted-foreground">
                 {file.commit_id.slice(0, 7)}
               </code>
-              {firstLine(message, file.commit_id)}
+              {title === undefined || title === "" ? file.commit_id : title}
             </TableCell>
             <TableCell data-tone="muted" className="align-top">
               {file.repository}

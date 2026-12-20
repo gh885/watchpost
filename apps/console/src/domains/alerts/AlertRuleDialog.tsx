@@ -2,7 +2,6 @@ import type { AlertRuleView, CreateAlertRuleArgs } from "@watchpost/contract"
 import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
-import { parseStrictInt } from "#/shared/lib/number.ts"
 import {
   AppForm,
   Button,
@@ -15,6 +14,13 @@ import {
   useAppForm,
   type SelectFieldOption,
 } from "@/index.ts"
+
+function parseStrictInt(raw: string): number | undefined {
+  const trimmed = raw.trim()
+  if (!/^\d+$/.test(trimmed)) return undefined
+  const parsed = Number.parseInt(trimmed, 10)
+  return Number.isSafeInteger(parsed) ? parsed : undefined
+}
 
 export function AlertRuleDialog(p: {
   readonly existing?: AlertRuleView | undefined

@@ -6,15 +6,13 @@ import { Option, Predicate } from "effect"
 import { useMemo, useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
-import { occurrenceKeys } from "#/shared/lib/array.ts"
 import { copyWithToast } from "#/shared/lib/clipboard.ts"
-import { isValidHttpUrl } from "#/shared/lib/url.ts"
+import { useHighlightedCode } from "@/hooks/use-highlighted-code.ts"
 import { Button, DropdownMenuItem, ToggleGroup, ToggleGroupItem } from "@/index.ts"
 
-import { requestFrom, type RequestView } from "./event-view.ts"
+import { isValidHttpUrl, occurrenceKeys, requestFrom, type RequestView } from "./event-view.ts"
 import { EventCopyAsDropdown } from "./EventCopyAsDropdown.tsx"
 import { EventSection } from "./EventSection.tsx"
-import { useHighlightedLines } from "./HighlightedCode.tsx"
 import { KeyValueCard, KeyValueRow, KeyValueValue } from "./KeyValue.tsx"
 import { StructuredValue } from "./StructuredData.tsx"
 
@@ -231,12 +229,12 @@ const buildCurl = (view: RequestView, info: UrlInfo, contentType: string | undef
 const truncatePath = (path: string): string => (path.length > 36 ? `…${path.slice(-35)}` : path)
 
 function CurlCode({ code }: { readonly code: string }) {
-  const { lines: highlighted, keys } = useHighlightedLines(code, "bash")
+  const highlighted = useHighlightedCode(code, "bash", "sentry")
   return (
     <pre className="console-issue-detail-request-curl">
       {highlighted.map((line, index) => (
-        <span key={keys[index] ?? ""}>
-          {line}
+        <span key={line.key}>
+          {line.content}
           {index < highlighted.length - 1 ? "\n" : ""}
         </span>
       ))}

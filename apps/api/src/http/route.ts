@@ -11,8 +11,6 @@ import {
 
 const ORGANIZATION_REF = "organizationReference"
 
-export const invalid = (reason: string) => new InvalidError({ reason })
-
 export const toResponse = <E, R>(
   effect: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>,
 ) =>
@@ -24,10 +22,10 @@ export const toResponse = <E, R>(
     ),
   )
 
-export const routeParam = (name: string) =>
-  Effect.map(HttpRouter.RouteContext, (route) => route.params[name] ?? "")
-
-export const organizationReference = routeParam(ORGANIZATION_REF)
+export const organizationReference = Effect.map(
+  HttpRouter.RouteContext,
+  (route) => route.params[ORGANIZATION_REF] ?? "",
+)
 
 export const orgRoute = <E, R>(
   method: Parameters<typeof HttpRouter.add>[0],
@@ -37,7 +35,7 @@ export const orgRoute = <E, R>(
   HttpRouter.add(method, `/api/0/organizations/:${ORGANIZATION_REF}${suffix}`, toResponse(effect))
 
 export const decodeJsonBody = <A, RD>(schema: Schema.ConstraintDecoder<A, RD>, reason: string) =>
-  HttpServerRequest.schemaBodyJson(schema).pipe(Effect.mapError(() => invalid(reason)))
+  HttpServerRequest.schemaBodyJson(schema).pipe(Effect.mapError(() => new InvalidError({ reason })))
 
 export const jsonResponse = (body: unknown, status?: number) =>
   HttpServerResponse.jsonUnsafe(body, status === undefined ? undefined : { status })
@@ -53,7 +51,7 @@ export const matchProjectReferences = Effect.fnUntraced(function* (
     const found = available.find(
       (project) => project.projectId === reference || project.slug === reference,
     )
-    if (found === undefined) return yield* invalid(onMissing(reference))
+    if (found === undefined) return yield* new InvalidError({ reason: onMissing(reference) })
     if (dedupe === false || !resolved.includes(found.projectId)) resolved.push(found.projectId)
   }
   return resolved

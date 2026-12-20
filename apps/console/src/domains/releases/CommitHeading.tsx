@@ -1,6 +1,10 @@
 import type { ReleaseCommit } from "@watchpost/contract"
+import { Option } from "effect"
 
-import { commitBody, commitTitle } from "./format.ts"
+export const commitAuthor = (commit: ReleaseCommit) =>
+  [Option.getOrNull(commit.author_name), Option.getOrNull(commit.author_email)]
+    .filter((part): part is string => part !== null && part !== "")
+    .join(" ")
 
 export function CommitHeading({
   commit,
@@ -9,8 +13,10 @@ export function CommitHeading({
   readonly commit: ReleaseCommit
   readonly showBody?: boolean
 }) {
-  const title = commitTitle(commit)
-  const body = showBody ? commitBody(commit) : ""
+  const message = Option.getOrNull(commit.message)
+  const first = message?.split("\n")[0]
+  const title = first === undefined || first === "" ? commit.id : first
+  const body = showBody ? (message ?? "").split("\n").slice(1).join(" ").trim() : ""
   return (
     <>
       <span className="flex items-baseline gap-1.5">

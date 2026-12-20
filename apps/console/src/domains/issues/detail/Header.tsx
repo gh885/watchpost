@@ -17,7 +17,7 @@ import type { OrganizationMember } from "#/domains/organizations/queries.ts"
 import { ProjectIcon } from "#/domains/projects/ProjectIcon.tsx"
 import { PageHeader } from "#/layout/PageHeader.tsx"
 import { copyWithToast } from "#/shared/lib/clipboard.ts"
-import { numberFormat } from "#/shared/lib/intl.ts"
+import { numberFormat } from "#/shared/lib/format.ts"
 import { ConfirmDialog } from "#/shared/ui/ConfirmDialog.tsx"
 import {
   Breadcrumb,
