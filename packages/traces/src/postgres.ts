@@ -30,6 +30,7 @@ export const traceStoreLayer = Layer.succeed(
           endTimestamp: row.end_timestamp,
           status: row.status,
           tags: row.tags,
+          measurements: row.measurements,
           release: row.release,
           environment: row.environment,
           receivedAt: input.receivedAt,
@@ -56,6 +57,7 @@ export const traceStoreLayer = Layer.succeed(
           end_timestamp: epochOf(spans.endTimestamp),
           status: spans.status,
           tags: spans.tags,
+          measurements: spans.measurements,
           release: spans.release,
           environment: spans.environment,
         })

@@ -1,0 +1,37 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "669d5b47-1ebf-48f8-a704-cdb70111320e",
+  "prevIds": ["6dc665f7-011b-4335-94ad-6fc56e86a0a7"],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "spans", "measurements"],
+      "writes": [
+        "s|col|public.spans.measurements",
+        "n|col|public.spans.measurements",
+        "e|col|public.spans.measurements"
+      ],
+      "reads": ["n|tbl|public.spans", "n|sch|public"]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "spans",
+        "name": "measurements",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'{}'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

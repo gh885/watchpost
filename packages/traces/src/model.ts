@@ -24,6 +24,7 @@ export const TraceSpanSchema = Schema.Struct({
   end_timestamp: Schema.Finite,
   status: optionalString,
   tags: Schema.Record(Schema.String, Schema.String),
+  measurements: Schema.Record(Schema.String, Schema.Finite),
   release: optionalString,
   environment: optionalString,
 })
