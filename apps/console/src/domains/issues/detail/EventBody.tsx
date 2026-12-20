@@ -1,4 +1,3 @@
-import { IconChevron } from "@sentry/icons/chevron"
 import { IconEdit } from "@sentry/icons/edit"
 import { IconGlobe } from "@sentry/icons/globe"
 import { IconTag } from "@sentry/icons/tag"
@@ -7,7 +6,7 @@ import { IconWindow } from "@sentry/icons/window"
 import { Link } from "@tanstack/react-router"
 import type { StoredEvent } from "@watchpost/contract"
 import { Option } from "effect"
-import { useMemo, useRef, type MouseEvent, type ReactNode } from "react"
+import { useMemo, useRef, type MouseEvent } from "react"
 import { useTranslation } from "react-i18next"
 
 import { eventJsonUrl } from "#/domains/events/queries.ts"
@@ -16,11 +15,12 @@ import {
   isValidTraceId,
   type EntryView,
 } from "#/domains/issues/detail/event-view.ts"
+import { EventSection } from "#/domains/issues/detail/EventSection.tsx"
 import { scrollElementIntoView } from "#/domains/issues/detail/scroll.ts"
 import { IssueStackTrace } from "#/domains/issues/detail/StackTrace.tsx"
 import { useStuck } from "#/domains/issues/detail/stuck.ts"
 import { formatTime } from "#/shared/lib/time.ts"
-import { Button, Separator } from "@/index.ts"
+import { Button } from "@/index.ts"
 
 type HighlightItem = EntryView & { readonly label?: string; readonly tone?: "plain" }
 
@@ -32,44 +32,6 @@ const jumpTo = (id: string) => (event: MouseEvent<HTMLAnchorElement>) => {
   if (target === null) return
   scrollElementIntoView(target)
   window.history.replaceState(null, "", `#${id}`)
-}
-
-function EventSection({
-  id,
-  title,
-  actions,
-  empty,
-  deferred = false,
-  children,
-}: {
-  readonly id: string
-  readonly title: string
-  readonly actions?: ReactNode
-  readonly empty?: string | undefined
-  readonly deferred?: boolean
-  readonly children?: ReactNode
-}) {
-  return (
-    <>
-      <Separator className="console-issue-detail-event-rule" />
-      <section id={id} className="scroll-mt-34" data-deferred={deferred || undefined}>
-        <div className="flex items-center justify-between gap-2 pr-1">
-          <h3 className="flex items-center gap-2 py-2 pr-4 pl-1 text-base leading-snug font-medium text-foreground">
-            <IconChevron direction="down" size="xs" aria-hidden="true" />
-            {title}
-          </h3>
-          {actions !== undefined && <div className="flex items-center gap-1">{actions}</div>}
-        </div>
-        <div className="py-2 pr-2 pl-6.5">
-          {empty === undefined ? (
-            children
-          ) : (
-            <p className="text-xs text-muted-foreground">{empty}</p>
-          )}
-        </div>
-      </section>
-    </>
-  )
 }
 
 function HighlightColumns({
@@ -270,9 +232,7 @@ export function IssueEventBody({
             ]}
           />
         </EventSection>
-        <EventSection id="stack-trace" title={t("detail.event.stackTrace")}>
-          <IssueStackTrace event={event} projectId={projectId} />
-        </EventSection>
+        <IssueStackTrace event={event} projectId={projectId} />
         <EventSection
           id="breadcrumbs"
           title={t("detail.event.breadcrumbs")}

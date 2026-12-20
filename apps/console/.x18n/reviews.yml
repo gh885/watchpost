@@ -63,6 +63,8 @@ sources:
     en-US: c4d7cbda7a665
   issues:detail.event.breadcrumbs:
     en-US: 551bd7c25c84c
+  issues:detail.event.chainedExceptions:
+    en-US: 101bd6eeab830f
   issues:detail.event.context:
     en-US: c781b971bf02e
   issues:detail.event.copyAs:
@@ -91,11 +93,11 @@ sources:
     en-US: 16d59411550747
   issues:detail.event.environment:
     en-US: 4269e5ad60a77
+  issues:detail.event.frameIn:
+    en-US: b2bcca028f1e8
   issues:detail.event.fullStackTrace:
     en-US: 1bd9d921517b91
   issues:detail.event.handled:
-    en-US: a899421763386
-  issues:detail.event.handledTag:
     en-US: a899421763386
   issues:detail.event.hideHiddenFrames:
     en-US: 8f529a61d0996
@@ -103,6 +105,8 @@ sources:
     en-US: b35afe4907c60
   issues:detail.event.id:
     en-US: 35192c0ba5186
+  issues:detail.event.inApp:
+    en-US: bab2018ea3fce
   issues:detail.event.json:
     en-US: 6594527ab880b
   issues:detail.event.jumpTo:
@@ -113,24 +117,26 @@ sources:
     en-US: b6963853997b9
   issues:detail.event.mechanism:
     en-US: 14c707523ee86c
+  issues:detail.event.mechanismSource:
+    en-US: 4af8c42cb9e5e
   issues:detail.event.minified:
     en-US: 110b705a99f063
   issues:detail.event.mostRelevant:
     en-US: 67ffa30635273
   issues:detail.event.newestFirst:
-    en-US: 86c971b5bac05
+    en-US: 122f8e00cee10d
   issues:detail.event.noFrames:
     en-US: ea077b4020ad9
   issues:detail.event.oldestFirst:
-    en-US: 14b3059e6e2023
-  issues:detail.event.original:
-    en-US: eb839ffafb08a
+    en-US: 8d1106d94d112
   issues:detail.event.platform:
     en-US: 1633ab494aebd7
   issues:detail.event.release:
     en-US: 173f6ffcf6d30d
   issues:detail.event.showHiddenFrames:
     en-US: 1baa957bb00650
+  issues:detail.event.sort:
+    en-US: 1b3f1f63514b5d
   issues:detail.event.spanId:
     en-US: 10b79017f39b11
   issues:detail.event.stackTrace:
@@ -141,10 +147,10 @@ sources:
     en-US: 1e7b717bfaf3ae
   issues:detail.event.traceId:
     en-US: ff5995e7ac3d4
-  issues:detail.event.unhandledTag:
-    en-US: 4d1883d528656
   issues:detail.event.unknown:
     en-US: 19e7af4d60a6c2
+  issues:detail.event.view:
+    en-US: 19cc0df051dcd9
   issues:detail.eventSearch.keyBrowser:
     en-US: 1a6b4ab73d8b79
   issues:detail.eventSearch.keyDevice:

@@ -1,5 +1,5 @@
 import * as React from "react"
-import type { HighlighterCore, LanguageInput } from "shiki/core"
+import type { HighlighterCore, LanguageInput, ThemeRegistrationAny } from "shiki/core"
 
 const languages: Readonly<Record<string, LanguageInput>> = {
   bash: () => import("shiki/langs/shellscript.mjs"),
@@ -29,6 +29,67 @@ const aliases: Readonly<Record<string, string>> = {
   zsh: "bash",
 }
 
+const sentryDark: ThemeRegistrationAny = {
+  name: "sentry-dark",
+  type: "dark",
+  colors: { "editor.foreground": "#E6E5E7" },
+  tokenColors: [
+    { scope: ["comment", "punctuation.definition.comment"], settings: { foreground: "#B4B1B6" } },
+    { scope: ["keyword.operator", "operator"], settings: { foreground: "#ABA8F8" } },
+    { scope: ["keyword", "storage"], settings: { foreground: "#F6938C" } },
+    {
+      scope: ["entity.name.function", "support.function", "variable.function"],
+      settings: { foreground: "#ABA8F8" },
+    },
+    { scope: ["string"], settings: { foreground: "#5ECE73" } },
+    {
+      scope: [
+        "constant.numeric",
+        "constant.language",
+        "constant.character",
+        "support.constant",
+        "variable.other.property",
+        "entity.other.attribute-name",
+      ],
+      settings: { foreground: "#ABA8F8" },
+    },
+  ],
+}
+
+const sentryLight: ThemeRegistrationAny = {
+  name: "sentry-light",
+  type: "light",
+  colors: { "editor.foreground": "#24292F" },
+  tokenColors: [
+    { scope: ["comment", "punctuation.definition.comment"], settings: { foreground: "#6E7781" } },
+    { scope: ["keyword.operator", "operator"], settings: { foreground: "#8250DF" } },
+    { scope: ["keyword", "storage"], settings: { foreground: "#CF222E" } },
+    {
+      scope: ["entity.name.function", "support.function", "variable.function"],
+      settings: { foreground: "#8250DF" },
+    },
+    { scope: ["string"], settings: { foreground: "#116329" } },
+    {
+      scope: [
+        "constant.numeric",
+        "constant.language",
+        "constant.character",
+        "support.constant",
+        "variable.other.property",
+        "entity.other.attribute-name",
+      ],
+      settings: { foreground: "#8250DF" },
+    },
+  ],
+}
+
+const THEMES = {
+  default: { light: "github-light", dark: "github-dark" },
+  sentry: { light: "sentry-light", dark: "sentry-dark" },
+} as const
+
+export type HighlightTheme = keyof typeof THEMES
+
 const MAX_CACHE_ENTRIES = 64
 const highlightCache = new Map<string, readonly React.ReactNode[]>()
 
@@ -38,7 +99,12 @@ function getHighlighter() {
   highlighter ??= Promise.all([import("shiki/core"), import("shiki/engine/javascript")]).then(
     ([{ createHighlighterCore }, { createJavaScriptRegexEngine }]) =>
       createHighlighterCore({
-        themes: [import("shiki/themes/github-light.mjs"), import("shiki/themes/github-dark.mjs")],
+        themes: [
+          import("shiki/themes/github-light.mjs"),
+          import("shiki/themes/github-dark.mjs"),
+          sentryLight,
+          sentryDark,
+        ],
         langs: [],
         engine: createJavaScriptRegexEngine({ forgiving: true }),
       }),
@@ -68,7 +134,7 @@ function getLanguage(language: string): string | null {
   return alias !== undefined && Object.hasOwn(languages, alias) ? alias : null
 }
 
-export async function loadHighlighter(language: string) {
+export async function loadHighlighter(language: string, theme: HighlightTheme = "default") {
   const lang = getLanguage(language)
 
   if (lang === null) {
@@ -82,16 +148,18 @@ export async function loadHighlighter(language: string) {
     await shiki.loadLanguage(load)
   }
 
+  const themeNames = THEMES[theme]
+
   return {
     highlight(code: string): readonly React.ReactNode[] {
-      const cacheKey = `${lang}\0${code}`
+      const cacheKey = `${lang}\0${theme}\0${code}`
       const cached = highlightCache.get(cacheKey)
       if (cached !== undefined) return cached
 
       const tokenize = (text: string) =>
         shiki.codeToTokens(text, {
           lang,
-          themes: { light: "github-light", dark: "github-dark" },
+          themes: { light: themeNames.light, dark: themeNames.dark },
           defaultColor: false,
         }).tokens
 
