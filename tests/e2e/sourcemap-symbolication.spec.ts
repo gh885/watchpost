@@ -43,6 +43,14 @@ test("压缩包浏览器报错通过 Debug ID 还原源码上下文并在控制�
   await expect(stackSection).toContainText("calculateCartTotal")
   await expect(stackSection).toContainText("submitOrderPayment")
   await expect(stackSection).toContainText("target-entry.ts")
+  await stackSection
+    .locator(".console-issue-detail-frame-header")
+    .filter({ hasText: "handlePaymentSubmitClick" })
+    .click()
+  await stackSection
+    .locator(".console-issue-detail-frame-header")
+    .filter({ hasText: "submitOrderPayment" })
+    .click()
   const currentSourceLines = stackSection.locator(
     '.console-issue-detail-frame-source-row[data-current="true"]',
   )
