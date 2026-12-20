@@ -17,6 +17,7 @@ import {
   type EntryView,
 } from "#/domains/issues/detail/event-view.ts"
 import { scrollElementIntoView } from "#/domains/issues/detail/scroll.ts"
+import { IssueStackTrace } from "#/domains/issues/detail/StackTrace.tsx"
 import { useStuck } from "#/domains/issues/detail/stuck.ts"
 import { formatTime } from "#/shared/lib/time.ts"
 import { Button, Separator } from "@/index.ts"
@@ -142,14 +143,12 @@ export function IssueEventBody({
     contexts,
     extra,
     trace,
-    diagnostics,
     handled: handledOpt,
   } = useMemo(() => eventViewFrom(event.raw, i18n.language), [event.raw, i18n.language])
   const handled = Option.match(handledOpt, {
     onNone: () => "--",
     onSome: (v) => (v ? t("detail.event.handledYes") : t("detail.event.handledNo")),
   })
-  const frames = data.exception?.values[0]?.stacktrace?.frames ?? []
   const jumpLinks = [
     ["highlights", t("detail.event.highlights")],
     ["stack-trace", t("detail.event.stackTrace")],
@@ -271,96 +270,8 @@ export function IssueEventBody({
             ]}
           />
         </EventSection>
-        <EventSection
-          id="stack-trace"
-          title={t("detail.event.stackTrace")}
-          actions={
-            <>
-              <Button size="xs" variant="outline">
-                {t("detail.event.display")}
-              </Button>
-              <Button size="xs" variant="outline">
-                {t("detail.event.copyAs")}
-              </Button>
-            </>
-          }
-          empty={
-            diagnostics.length === 0 && frames.length === 0 ? t("detail.event.noFrames") : undefined
-          }
-        >
-          {diagnostics.length > 0 && (
-            <div className="mb-2 flex flex-wrap items-center justify-between gap-2 rounded-md border bg-surface px-3 py-2">
-              <ul className="flex flex-col gap-1 text-xs">
-                {diagnostics.map((d) => (
-                  <li
-                    key={`${d.code}-${Option.getOrElse(d.filename, () => "")}`}
-                    className="flex flex-wrap gap-1.5"
-                  >
-                    <span className="text-foreground">
-                      {t(`detail.event.diagnostics.${d.code}`, {
-                        defaultValue: t("detail.event.diagnostics.unknown", { code: d.code }),
-                      })}
-                    </span>
-                    <span className="font-mono text-muted-foreground">
-                      {Option.getOrElse(d.filename, () => "")}
-                    </span>
-                  </li>
-                ))}
-              </ul>
-              <Link
-                to="/settings/projects/$projectId/source-maps"
-                params={{ projectId }}
-                className="shrink-0 text-xs underline underline-offset-2"
-              >
-                {t("detail.event.diagnosticsAction")}
-              </Link>
-            </div>
-          )}
-          {frames.length === 0 ? (
-            diagnostics.length > 0 && (
-              <p className="text-xs text-muted-foreground">{t("detail.event.noFrames")}</p>
-            )
-          ) : (
-            <ol className="flex flex-col gap-0.5">
-              {frames.map((frame) => {
-                const pre = frame.pre_context ?? []
-                const first = (frame.lineno ?? pre.length + 1) - pre.length
-                return (
-                  <li
-                    key={`${frame.filename ?? frame.abs_path ?? ""}-${frame.lineno ?? ""}-${frame.function ?? ""}`}
-                    className="flex flex-col gap-1 rounded-xs px-2 py-1 font-mono text-xs data-[in-app=true]:bg-surface"
-                    data-in-app={frame.in_app === true}
-                  >
-                    <div className="flex items-baseline gap-2">
-                      <span className="font-medium text-foreground">
-                        {frame.function ?? "anonymous"}
-                      </span>
-                      <span className="text-muted-foreground">
-                        {frame.filename ?? ""}
-                        {frame.lineno === undefined ? "" : `:${frame.lineno}`}
-                      </span>
-                    </div>
-                    {frame.context_line !== undefined && (
-                      <table className="console-issue-detail-frame-source border-collapse overflow-x-auto text-xs whitespace-pre">
-                        <tbody>
-                          {[...pre, frame.context_line, ...(frame.post_context ?? [])].map(
-                            (line, index) => (
-                              <tr key={first + index} data-current={index === pre.length}>
-                                <td className="console-issue-detail-frame-source-number pr-2 pl-1.5 text-right text-muted-foreground select-none">
-                                  {first + index}
-                                </td>
-                                <td className="p-0">{line}</td>
-                              </tr>
-                            ),
-                          )}
-                        </tbody>
-                      </table>
-                    )}
-                  </li>
-                )
-              })}
-            </ol>
-          )}
+        <EventSection id="stack-trace" title={t("detail.event.stackTrace")}>
+          <IssueStackTrace event={event} projectId={projectId} />
         </EventSection>
         <EventSection
           id="breadcrumbs"
