@@ -377,8 +377,6 @@ sources:
     en-US: 49fbcc0c0ae77
   issues:detail.event.sort:
     en-US: 1b3f1f63514b5d
-  issues:detail.event.spanId:
-    en-US: 10b79017f39b11
   issues:detail.event.stackTrace:
     en-US: b2d216b84f008
   issues:detail.event.tagFilter.all:
@@ -395,8 +393,8 @@ sources:
     en-US: 45f3ae033999a
   issues:detail.event.trace:
     en-US: 1e7b717bfaf3ae
-  issues:detail.event.traceId:
-    en-US: ff5995e7ac3d4
+  issues:detail.event.tracePreview:
+    en-US: 1b4f910bfda458
   issues:detail.event.unknown:
     en-US: 19e7af4d60a6c2
   issues:detail.event.version:
@@ -523,6 +521,28 @@ sources:
     en-US: f9ff9e7cf7a68
   issues:detail.toolbar.showAside:
     en-US: 190e8a3d43f337
+  issues:detail.trace.collapsed:
+    en-US: 1550333091396e
+  issues:detail.trace.failed:
+    en-US: 39975a0a3516c
+  issues:detail.trace.level.debug:
+    en-US: 163797251cf289
+  issues:detail.trace.level.default:
+    en-US: ec88ae596a
+  issues:detail.trace.level.error:
+    en-US: b564da8895d78
+  issues:detail.trace.level.fatal:
+    en-US: 100f66453a50b4
+  issues:detail.trace.level.info:
+    en-US: 1fe6bc6c0bacf8
+  issues:detail.trace.level.warning:
+    en-US: aab4862a9329b
+  issues:detail.trace.loading:
+    en-US: 8718244f1ffee
+  issues:detail.trace.retry:
+    en-US: 6dfcea9b4c1ed
+  issues:detail.trace.viewFullTrace:
+    en-US: 3ae4f4ec68334
   issues:detail.volume.events:
     en-US: 10c74e56f8b22d
   issues:detail.volume.label:

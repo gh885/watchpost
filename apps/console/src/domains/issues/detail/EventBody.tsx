@@ -3,7 +3,6 @@ import { IconGlobe } from "@sentry/icons/globe"
 import { IconTag } from "@sentry/icons/tag"
 import { IconTerminal } from "@sentry/icons/terminal"
 import { IconWindow } from "@sentry/icons/window"
-import { Link } from "@tanstack/react-router"
 import type { StoredEvent } from "@watchpost/contract"
 import { Option } from "effect"
 import { useMemo, useRef, type MouseEvent } from "react"
@@ -29,6 +28,7 @@ import {
 import { scrollElementIntoView } from "#/domains/issues/detail/scroll.ts"
 import { IssueStackTrace } from "#/domains/issues/detail/StackTrace.tsx"
 import { useStuck } from "#/domains/issues/detail/stuck.ts"
+import { EventTracePreview } from "#/domains/issues/detail/TracePreview.tsx"
 import { formatTime } from "#/shared/lib/time.ts"
 import { Button } from "@/index.ts"
 
@@ -65,11 +65,13 @@ export function IssueEventBody({
     onNone: () => "--",
     onSome: (v) => (v ? t("detail.event.handledYes") : t("detail.event.handledNo")),
   })
+  const traceId = Option.getOrNull(trace.traceId)
+  const tracePreviewId = traceId !== null && isValidTraceId(traceId) ? traceId : null
   const jumpLinks = [
     ["highlights", t("detail.event.highlights")],
     ["stack-trace", t("detail.event.stackTrace")],
     ["breadcrumbs", t("detail.event.breadcrumbs")],
-    ["trace", t("detail.event.trace")],
+    ...(tracePreviewId === null ? [] : [["trace", t("detail.event.trace")] as const]),
     ["tags", t("detail.event.tags")],
     ["context", t("detail.event.context")],
   ] as const
@@ -188,41 +190,14 @@ export function IssueEventBody({
         <EventMessage event={event} />
         <IssueStackTrace event={event} projectId={projectId} />
         <IssueBreadcrumbs event={event} />
-        <EventSection id="trace" title={t("detail.event.trace")} persistKey="trace" deferred>
-          <div className="flex flex-col gap-1 rounded-md border bg-surface p-3">
-            <p className="flex h-5 items-center gap-1 leading-5 text-foreground">
-              <span className="w-24 shrink-0 truncate text-muted-foreground">
-                {t("detail.event.traceId")}
-              </span>
-              {Option.match(trace.traceId, {
-                onNone: () => <span className="font-mono text-accent-foreground">{unknown}</span>,
-                onSome: (traceId) =>
-                  isValidTraceId(traceId) ? (
-                    <Link
-                      to="/traces/$traceId"
-                      params={{ traceId }}
-                      search={{ projectId }}
-                      className="min-w-0 truncate font-mono text-link hover:underline"
-                    >
-                      {traceId}
-                    </Link>
-                  ) : (
-                    <span className="min-w-0 truncate font-mono text-accent-foreground">
-                      {traceId}
-                    </span>
-                  ),
-              })}
-            </p>
-            <p className="flex h-5 items-center gap-1 leading-5 text-foreground">
-              <span className="w-24 shrink-0 truncate text-muted-foreground">
-                {t("detail.event.spanId")}
-              </span>
-              <span className="min-w-0 truncate font-mono text-accent-foreground">
-                {Option.getOrElse(trace.spanId, () => unknown)}
-              </span>
-            </p>
-          </div>
-        </EventSection>
+        {tracePreviewId !== null && (
+          <EventTracePreview
+            traceId={tracePreviewId}
+            projectId={projectId}
+            eventId={data.event_id}
+            spanId={trace.spanId}
+          />
+        )}
         <EventRequest event={event} />
         <EventTags event={event} onShowTag={onShowTag} />
         <EventContexts event={event} projectId={projectId} />
