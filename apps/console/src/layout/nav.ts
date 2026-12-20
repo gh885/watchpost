@@ -8,7 +8,7 @@ import { IconUser } from "@sentry/icons/user"
 import { linkOptions, useMatches } from "@tanstack/react-router"
 import type { TFunction } from "i18next"
 
-import type { IssueFeedView } from "#/domains/issues/search.ts"
+import type { IssueFeedView } from "#/domains/issues/search/params.ts"
 
 export const SECTIONS = [
   { id: "issues", to: "/issues", icon: IconIssues },

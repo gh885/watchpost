@@ -3,10 +3,11 @@ import type { TraceError, TraceResponse, TraceSpan } from "@watchpost/contract"
 import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
-import { layoutTrace } from "#/domains/traces/layout.ts"
 import { numberFormat } from "#/shared/lib/intl.ts"
 import { formatTime } from "#/shared/lib/time.ts"
 import { Badge, Card, CardContent, CardHeader, CardTitle } from "@/index.ts"
+
+import { layoutTrace } from "./layout.ts"
 
 const durationMs = (start: number, end: number): number => Math.max(0, (end - start) * 1000)
 

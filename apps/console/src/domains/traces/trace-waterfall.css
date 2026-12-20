@@ -1,0 +1,371 @@
+.console-issue-detail-trace-preview {
+  min-height: 86px;
+}
+
+.console-issue-detail-trace-skeleton {
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  border: 0.6667px solid var(--color-border);
+  border-radius: 6px;
+}
+
+.console-issue-detail-trace-state {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  min-height: 86px;
+  padding: 12px 16px;
+  border: 0.6667px solid var(--color-border);
+  border-radius: 6px;
+  color: var(--color-muted-foreground);
+  font-size: 12px;
+}
+
+.console-issue-detail-trace-grid {
+  position: relative;
+  max-height: 614px;
+  overflow-y: auto;
+  border: 0.6667px solid var(--color-border);
+  border-radius: 6px;
+  background: var(--color-card);
+}
+
+.console-issue-detail-trace-header {
+  position: sticky;
+  top: 0;
+  z-index: 2;
+  display: grid;
+  grid-template-columns: 50% 50%;
+  height: 38px;
+  border-bottom: 1px solid var(--color-border);
+  background: var(--color-card);
+  color: var(--color-muted-foreground);
+  font-size: 10px;
+  line-height: 1;
+  font-variant-numeric: tabular-nums;
+}
+
+.console-issue-detail-trace-header-left {
+  border-right: 1px solid var(--color-border);
+}
+
+.console-issue-detail-trace-header-right {
+  position: relative;
+  min-width: 0;
+}
+
+.console-issue-detail-trace-tick {
+  position: absolute;
+  top: 22px;
+  white-space: nowrap;
+}
+
+.console-issue-detail-trace-tick[data-align="start"] {
+  transform: translateX(0);
+}
+
+.console-issue-detail-trace-tick[data-align="middle"] {
+  transform: translateX(-50%);
+}
+
+.console-issue-detail-trace-tick[data-align="end"] {
+  transform: translateX(-100%);
+}
+
+.console-issue-detail-trace-row {
+  display: grid;
+  grid-template-columns: 50% 50%;
+  height: 24px;
+  color: var(--color-foreground);
+  font-size: 12px;
+  line-height: 1;
+  text-decoration: none;
+}
+
+.console-issue-detail-trace-row:hover {
+  background: var(--color-hover);
+}
+
+.console-issue-detail-trace-row:focus-visible {
+  position: relative;
+  z-index: 1;
+  outline: 2px solid var(--color-ring);
+  outline-offset: -2px;
+}
+
+.console-issue-detail-trace-row[data-severity="error"] {
+  color: var(--color-destructive);
+}
+
+.console-issue-detail-trace-row[data-severity="warning"] {
+  color: var(--color-warning);
+}
+
+.console-issue-detail-trace-row[data-current="true"] {
+  box-shadow: inset 0 0 0 1px var(--color-destructive);
+  background: var(--color-surface-raised);
+}
+
+.console-issue-detail-trace-row[data-stripe="true"] .console-issue-detail-trace-right {
+  background-color: var(--color-surface);
+}
+
+.console-issue-detail-trace-left {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  min-width: 0;
+  padding-inline-end: 12px;
+  white-space: nowrap;
+  overflow: hidden;
+}
+
+.console-issue-detail-trace-right {
+  position: relative;
+  min-width: 0;
+  border-left: 1px solid var(--color-border);
+  overflow: hidden;
+}
+
+.console-issue-detail-trace-children {
+  display: inline-flex;
+  flex-shrink: 0;
+  align-items: center;
+  gap: 2px;
+  height: 16px;
+  min-width: 30px;
+  padding: 0 4px;
+  border: 1.3333px solid var(--color-border-muted);
+  border-radius: 999px;
+  background: var(--color-card);
+  box-shadow: var(--shadow-low);
+  color: inherit;
+  font-size: 10px;
+  line-height: 1;
+  justify-content: center;
+}
+
+.console-issue-detail-trace-row[data-severity="error"] .console-issue-detail-trace-children {
+  border-color: var(--color-destructive);
+}
+
+.console-issue-detail-trace-row[data-severity="warning"] .console-issue-detail-trace-children {
+  border-color: var(--color-warning);
+}
+
+.console-issue-detail-trace-children svg {
+  width: 8px;
+  height: 8px;
+}
+
+.console-issue-detail-trace-kind-icon {
+  flex-shrink: 0;
+  width: 12px;
+  height: 12px;
+  color: var(--color-muted-foreground);
+}
+
+.console-issue-detail-trace-row[data-severity="error"] .console-issue-detail-trace-kind-icon {
+  color: var(--color-destructive);
+}
+
+.console-issue-detail-trace-row[data-severity="warning"] .console-issue-detail-trace-kind-icon {
+  color: var(--color-warning);
+}
+
+.console-issue-detail-trace-op {
+  flex-shrink: 0;
+}
+
+.console-issue-detail-trace-dash {
+  flex-shrink: 0;
+  color: var(--color-muted-foreground);
+}
+
+.console-issue-detail-trace-desc {
+  min-width: 0;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.console-issue-detail-trace-gridline {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  width: 1px;
+  background: var(--color-border-secondary);
+  pointer-events: none;
+}
+
+.console-issue-detail-trace-bar {
+  position: absolute;
+  z-index: 1;
+  top: 50%;
+  height: 16px;
+  min-width: 2px;
+  transform: translateY(-50%);
+  border-radius: 2px;
+}
+
+.console-issue-detail-trace-bar[data-has-errors="true"] {
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent 0 3px,
+    var(--color-danger-vibrant) 3px 5px
+  );
+}
+
+.console-issue-detail-trace-duration {
+  position: absolute;
+  z-index: 2;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--color-muted-foreground);
+  font-size: 11px;
+  line-height: 1;
+  white-space: nowrap;
+  font-variant-numeric: tabular-nums;
+  pointer-events: none;
+}
+
+.console-issue-detail-trace-duration[data-side="right"] {
+  padding-left: 4px;
+}
+
+.console-issue-detail-trace-duration[data-side="left"] {
+  translate: -100% 0;
+  padding-right: 4px;
+}
+
+.console-issue-detail-trace-duration[data-side="inside"] {
+  translate: -100% 0;
+  padding-right: 4px;
+  color: var(--color-on-vibrant-light);
+}
+
+.console-issue-detail-trace-error-marker {
+  position: absolute;
+  z-index: 3;
+  top: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  width: 18px;
+  height: 18px;
+  transform: translate(-50%, -50%);
+  border-radius: 999px;
+  background: var(--color-danger-vibrant);
+  color: var(--color-on-vibrant-light);
+}
+
+.console-issue-detail-trace-error-marker[data-severity="warning"] {
+  background: var(--color-warning-vibrant);
+  color: var(--color-on-vibrant);
+}
+
+.console-issue-detail-trace-error-marker[data-severity="info"] {
+  background: var(--color-accent-foreground);
+  color: var(--color-on-vibrant);
+}
+
+.console-issue-detail-trace-error-marker svg {
+  width: 12px;
+  height: 12px;
+}
+
+.console-issue-detail-trace-gap {
+  display: flex;
+  align-items: center;
+  height: 24px;
+  padding: 0 14px;
+  border-block: 1px solid var(--color-border-secondary);
+  background: var(--color-surface);
+  color: var(--color-muted-foreground);
+  font-size: 11px;
+  line-height: 1;
+}
+
+.console-issue-detail-trace-vital-pill {
+  position: absolute;
+  top: 2px;
+  z-index: 5;
+  min-width: 34px;
+  padding: 2px;
+  transform: translateX(-50%);
+  border: 0.6667px solid var(--vital-color);
+  border-radius: 999px;
+  background: var(--color-card);
+  color: var(--vital-color);
+  font-size: 10px;
+  font-weight: 500;
+  line-height: 1;
+  text-align: center;
+  white-space: nowrap;
+  cursor: default;
+}
+
+.console-issue-detail-trace-vital-pill[data-status="good"] {
+  --vital-color: var(--color-success);
+  background: color-mix(in srgb, var(--color-success) 14%, var(--color-card));
+}
+
+.console-issue-detail-trace-vital-pill[data-status="meh"] {
+  --vital-color: var(--color-warning);
+  background: color-mix(in srgb, var(--color-warning) 14%, var(--color-card));
+}
+
+.console-issue-detail-trace-vital-pill[data-status="poor"] {
+  --vital-color: var(--color-danger-vibrant);
+  background: color-mix(in srgb, var(--color-danger-vibrant) 16%, var(--color-card));
+}
+
+.console-issue-detail-trace-vital-pill[data-status="none"] {
+  --vital-color: var(--color-muted-foreground);
+  background: var(--color-surface);
+}
+
+.console-issue-detail-trace-vital-line {
+  position: absolute;
+  top: 0;
+  bottom: 0;
+  z-index: 4;
+  width: 1px;
+  transform: translateX(-50%);
+  background-image: repeating-linear-gradient(
+    to bottom,
+    transparent 0 4px,
+    var(--vital-line-color) 4px 8px
+  );
+  pointer-events: none;
+}
+
+.console-issue-detail-trace-vital-line[data-header="true"] {
+  top: 20px;
+}
+
+.console-issue-detail-trace-vital-line[data-status="good"] {
+  --vital-line-color: var(--color-success);
+}
+
+.console-issue-detail-trace-vital-line[data-status="meh"] {
+  --vital-line-color: var(--color-warning);
+}
+
+.console-issue-detail-trace-vital-line[data-status="poor"] {
+  --vital-line-color: var(--color-danger-vibrant);
+}
+
+.console-issue-detail-trace-vital-line[data-status="none"] {
+  --vital-line-color: var(--color-muted-foreground);
+}
+
+.console-issue-detail-trace-bar[data-missing="true"] {
+  background-color: var(--color-border-strong);
+  background-image: repeating-linear-gradient(
+    135deg,
+    transparent 0 4px,
+    color-mix(in srgb, var(--color-surface-raised) 82%, transparent) 4px 8px
+  );
+}

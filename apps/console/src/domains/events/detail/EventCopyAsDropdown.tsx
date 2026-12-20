@@ -1,0 +1,32 @@
+import { IconChevron } from "@sentry/icons/chevron"
+import { IconCopy } from "@sentry/icons/copy"
+import type { ReactNode } from "react"
+import { useTranslation } from "react-i18next"
+
+import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/index.ts"
+
+export function EventCopyAsDropdown({
+  children,
+  menu = false,
+}: {
+  readonly children: ReactNode
+  readonly menu?: boolean
+}) {
+  const { t } = useTranslation("issues")
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger
+        render={<Button size="sm" variant="outline" aria-label={t("detail.event.copyAs")} />}
+      >
+        <span className="flex items-center gap-1.5">
+          <IconCopy aria-hidden="true" className="size-3" />
+          {t("detail.event.copyAs")}
+          <IconChevron direction="down" aria-hidden="true" className="size-3" />
+        </span>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" sideOffset={6}>
+        {menu ? <div className="console-issue-detail-stack-menu">{children}</div> : children}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  )
+}

@@ -1,6 +1,6 @@
 import { useTranslation } from "react-i18next"
 
-import type { VolumeSnapshot } from "#/domains/issues/detail/demo.ts"
+import type { VolumeSnapshot } from "./demo.ts"
 
 export function IssueEventVolume({ volume }: { readonly volume: VolumeSnapshot }) {
   const { t } = useTranslation("issues")

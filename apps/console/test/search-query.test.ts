@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vite-plus/test"
 
-import { parseIssueSearchTokens } from "#/domains/issues/search-query.ts"
+import { parseIssueSearchTokens } from "#/domains/issues/search/query.ts"
 import { serializeSearchQuery, serializeSearchToken } from "@/components/search/query.ts"
 
 describe("SearchBar 查询分词与序列化", () => {

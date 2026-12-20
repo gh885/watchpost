@@ -2,6 +2,7 @@
 
 - 不手改 `src/routeTree.gen.ts`，由 TanStack Router 生成。
 - 领域 `queries.ts` 管理 TanStack Query options 与 mutation，key 按组织与项目层级组合，登出与切账号在根部清空缓存；页面组合展示组件，不复制请求契约。
+- 领域边界由根 `.fallowrc.json` 强制：`domains/traces` 独立于事件与 Issue，`domains/events/detail` 承接事件本体渲染且不反向依赖 `domains/issues`，`domains/issues` 内 `list/` 与 `detail/` 互不交叉引用、共用逻辑沉到 `queries.ts`/`format.ts`/`search/`/`controls/`。
 - 翻译 key 用完整字面量与 lowerCamel 点号前缀（如 `actions.*`），禁止动态拼接；支持语言从词典目录推导，新增语言不改 `locale.ts`。
 - 登录插画保留 Sentry 分层几何与出血效果；动画只用 CSS，遵守 `prefers-reduced-motion`，插画栏保持 `overflow: visible`，裁剪由页面容器承担。
 - 用量页对齐 Sentry `organizationStats`：图表按 `outcome`+`reason`、项目表按 `project`+`outcome`，共用一个组织级接口；`abuse`/`cardinality_limited` 归入「限流」，`total` 不含「客户端丢弃」且后者默认不在图例里；区间、累计/分段与开关写进 URL。

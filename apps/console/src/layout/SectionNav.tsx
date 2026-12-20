@@ -12,7 +12,7 @@ import {
   savedViewSearch,
   type IssueFeedView,
   type IssuesSearch,
-} from "#/domains/issues/search.ts"
+} from "#/domains/issues/search/params.ts"
 import { useActiveOrganization } from "#/domains/organizations/queries.ts"
 import { useProjects } from "#/domains/projects/queries.ts"
 import {

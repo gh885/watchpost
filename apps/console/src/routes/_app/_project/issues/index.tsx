@@ -10,10 +10,11 @@ import { useDeferredValue, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { useSessionUserId } from "#/auth/client.ts"
-import { IssueAssistantActions } from "#/domains/issues/IssueAssistantActions.tsx"
-import { IssueRetentionNotice } from "#/domains/issues/IssueRetentionNotice.tsx"
-import { IssuesTable } from "#/domains/issues/IssuesTable.tsx"
-import { IssuesToolbar } from "#/domains/issues/IssuesToolbar.tsx"
+import { IssueAssistantActions } from "#/domains/issues/controls/IssueAssistantActions.tsx"
+import { IssueRetentionNotice } from "#/domains/issues/controls/IssueRetentionNotice.tsx"
+import { IssuesTable } from "#/domains/issues/list/IssuesTable.tsx"
+import { IssuesToolbar } from "#/domains/issues/list/IssuesToolbar.tsx"
+import { SavedIssueViews } from "#/domains/issues/list/SavedIssueViews.tsx"
 import {
   issueQueries,
   useBatchIssueStatus,
@@ -21,13 +22,12 @@ import {
   useIssuePriority,
   useMergeIssues,
 } from "#/domains/issues/queries.ts"
-import { SavedIssueViews } from "#/domains/issues/SavedIssueViews.tsx"
-import { issueSearchErrorMessage } from "#/domains/issues/search-errors.ts"
+import { issueSearchErrorMessage } from "#/domains/issues/search/errors.ts"
 import {
   issueListFilters,
   parseIssuesSearch,
   type IssuesSearchPatch,
-} from "#/domains/issues/search.ts"
+} from "#/domains/issues/search/params.ts"
 import { organizationQueries, useOrganizationMembers } from "#/domains/organizations/queries.ts"
 import { useProjects } from "#/domains/projects/queries.ts"
 import { issueViewLabels } from "#/layout/nav.ts"
