@@ -5,6 +5,7 @@
 ## 决策与边界
 
 - **时机**：worker 在归一化之后、归组与入库之前符号化，结果写进事件本身；解压在事务外。归组读还原后的位置，已存在的 Issue 不因改造重新分组。`raw` 保留原文，后传产物重放留到后续批量任务，不做读时懒算。
+- **原始帧**：符号化改写 `stacktrace` 时把符号化前的帧留在 `raw_stacktrace`，控制台据此切换「还原后 / 压缩后」。
 - **两包**：`packages/symbolication` 是无 IO 的纯函数（帧、`modules`、取 bundle 端口 → 还原帧与诊断码），用 `@jridgewell/trace-mapping`；`packages/artifacts` 负责 zip/manifest 解析、校验、索引、Postgres 适配、保留与续期、进程内 archive 缓存。
 - **只按 debug id**：用帧的 `debug_meta.images[].debug_id` 定位 bundle，bundle 内按 manifest 的 `headers.debug-id` 找 `minified_source`/`source_map`/`source`；`version`/`dist` 只记录不查找。
 - **列号**：SDK 的 `colno` 1 起，sourcemap 0 起，查询减 1、写回加 1。

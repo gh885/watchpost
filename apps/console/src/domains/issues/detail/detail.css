@@ -235,3 +235,21 @@
     color: var(--color-foreground);
   }
 }
+
+.console-issue-detail-stack-toolbar {
+  [data-slot="toggle-group"] {
+    height: 28px;
+    border: 0;
+    border-radius: var(--radius-md);
+    background: var(--color-embossed-neutral);
+    padding: 0;
+    box-shadow: var(--shadow-embossed);
+  }
+
+  [data-slot="toggle-group-item"] {
+    height: 28px;
+    border-radius: var(--radius-md);
+    font-size: var(--font-size-caption);
+    line-height: 16px;
+  }
+}

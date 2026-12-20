@@ -10,7 +10,7 @@
 - 按值局部替换：信用卡（过 Luhn）、IBAN、PEM 密钥、URL 密码、用户目录路径、Bearer 头、JWT、美国 SSN。
 - `Cookie` / `set-cookie` 只替换敏感 cookie 值，`theme=dark` 等保留。
 
-与 Sentry 一致不脱敏：`debug_meta`、`User-Agent`、事件 `message`、`exception.values[].value`。栈帧的 `abs_path` 会脱敏，`filename` 与归组用的 `function`/`lineno` 不变。
+与 Sentry 一致不脱敏：`debug_meta`、`User-Agent`、事件 `message`、`exception.values[].value`。栈帧的 `abs_path` 会脱敏，`filename` 与归组用的 `function`/`lineno` 不变；栈帧 `vars` 按键名与内容规则脱敏。
 
 ## 取舍
 

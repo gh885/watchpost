@@ -61,6 +61,7 @@ const symbolicatedFrame = (
 ): SymbolicatedFrame => {
   const fn = position.name === null || position.name === "" ? frame.function : position.name
   const resolved: SymbolicatedFrame = {
+    ...frame,
     filename: position.source,
     abs_path: position.source,
     lineno: position.line,

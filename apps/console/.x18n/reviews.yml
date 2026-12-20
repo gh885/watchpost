@@ -97,8 +97,8 @@ sources:
     en-US: a899421763386
   issues:detail.event.handledTag:
     en-US: a899421763386
-  issues:detail.event.hiddenFrames:
-    en-US: b2099d207f549
+  issues:detail.event.hideHiddenFrames:
+    en-US: 8f529a61d0996
   issues:detail.event.highlights:
     en-US: b35afe4907c60
   issues:detail.event.id:
@@ -109,6 +109,12 @@ sources:
     en-US: 1e2c64eccee115
   issues:detail.event.level:
     en-US: 2d27865c1b76a
+  issues:detail.event.locals:
+    en-US: b6963853997b9
+  issues:detail.event.mechanism:
+    en-US: 14c707523ee86c
+  issues:detail.event.minified:
+    en-US: 110b705a99f063
   issues:detail.event.mostRelevant:
     en-US: 67ffa30635273
   issues:detail.event.newestFirst:
@@ -117,10 +123,14 @@ sources:
     en-US: ea077b4020ad9
   issues:detail.event.oldestFirst:
     en-US: 14b3059e6e2023
+  issues:detail.event.original:
+    en-US: eb839ffafb08a
   issues:detail.event.platform:
     en-US: 1633ab494aebd7
   issues:detail.event.release:
     en-US: 173f6ffcf6d30d
+  issues:detail.event.showHiddenFrames:
+    en-US: 1baa957bb00650
   issues:detail.event.spanId:
     en-US: 10b79017f39b11
   issues:detail.event.stackTrace:

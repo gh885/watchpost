@@ -4,9 +4,15 @@ export type Frame = {
   readonly filename?: string
   readonly abs_path?: string
   readonly function?: string
+  readonly raw_function?: string
+  readonly module?: string
+  readonly package?: string
+  readonly platform?: string
   readonly lineno?: number
   readonly colno?: number
   readonly in_app?: boolean
+  readonly symbolicated?: boolean
+  readonly vars?: Readonly<Record<string, unknown>>
   readonly context_line?: string
   readonly pre_context?: readonly string[]
   readonly post_context?: readonly string[]
