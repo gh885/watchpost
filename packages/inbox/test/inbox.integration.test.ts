@@ -419,13 +419,14 @@ withTestPostgresLayer("OutcomeStore 用量口径与半开时间边界不变量",
         },
       ])
 
-      const countInHour = yield* outcomes.acceptedCount(p1, base, base + 3600)
+      const countInHour = yield* outcomes.acceptedCount(p1, base, base + 3600, Option.none())
       assert.strictEqual(countInHour, 2, "acceptedCount 应为半开区间 [start, end) 且只计当前项目")
 
       const buckets = yield* outcomes.usage(p1, {
         start: base,
         end: base + 3600,
         bucketSeconds: 3600,
+        category: Option.none(),
       })
       assert.strictEqual(buckets.length, 1)
       assert.strictEqual(buckets[0]?.accepted, 2)

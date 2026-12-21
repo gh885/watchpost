@@ -21,7 +21,7 @@ export const UsageBucketSchema = Schema.Struct({
 
 export type UsageBucket = typeof UsageBucketSchema.Type
 
-export const USAGE_GROUP_BY_VALUES = ["outcome", "reason", "project"] as const
+export const USAGE_GROUP_BY_VALUES = ["outcome", "reason", "project", "category"] as const
 
 export const UsageGroupBySchema = Schema.Literals(USAGE_GROUP_BY_VALUES)
 

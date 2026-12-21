@@ -22,12 +22,21 @@ export const projects = snakeCase.table(
     projectRoot: text(),
     platform: text(),
     eventQuotaPerHour: integer(),
+    transactionQuotaPerHour: integer(),
   },
   (table) => [
     uniqueIndex("projects_organization_slug_idx")
       .on(table.organizationId, table.slug)
       .where(sql`${table.enabled}`),
     check("projects_config_revision_check", sql`${table.configRevision} > 0`),
+    check(
+      "projects_event_quota_check",
+      sql`${table.eventQuotaPerHour} is null or ${table.eventQuotaPerHour} > 0`,
+    ),
+    check(
+      "projects_transaction_quota_check",
+      sql`${table.transactionQuotaPerHour} is null or ${table.transactionQuotaPerHour} > 0`,
+    ),
   ],
 )
 

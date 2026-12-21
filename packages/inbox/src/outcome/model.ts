@@ -23,7 +23,26 @@ export type DataCategory = typeof DataCategorySchema.Type
 export const categoryOfEventType = (type: string): DataCategory =>
   type === "transaction" ? "transaction" : "error"
 
+export const normalizeDataCategory = (category: DataCategory): DataCategory =>
+  category === "default" ? "error" : category
+
+export const expandDataCategories = (
+  categories: readonly DataCategory[],
+): readonly DataCategory[] => {
+  const resolved = new Set<DataCategory>()
+  for (const category of categories) {
+    if (category === "error") {
+      resolved.add("error")
+      resolved.add("default")
+    } else {
+      resolved.add(category)
+    }
+  }
+  return [...resolved]
+}
+
 export const UsageGroupSchema = Schema.Struct({
+  category: Schema.OptionFromNullOr(DataCategorySchema),
   outcome: Schema.OptionFromNullOr(OutcomeSchema),
   reason: Schema.OptionFromNullOr(Schema.String),
   projectId: Schema.OptionFromNullOr(ProjectIdSchema),

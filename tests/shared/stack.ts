@@ -208,6 +208,7 @@ export const provisionBaseTenant = (
         projectId,
         projectRoot,
         eventQuotaPerHour: Option.some(options.eventQuotaPerHour),
+        transactionQuotaPerHour: Option.none(),
       })
     }
 

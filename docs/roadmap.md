@@ -16,13 +16,13 @@
 
 ## 第 2 期：性能与发布诊断（进行中）
 
-已落地：commit/deploy 关联（发布管理、提交/改动文件/部署记录、归档与删除保护）、Issue 合并/取消合并、条件忽略、高级搜索、活动流收敛、transaction/span 落库、单条 trace 视图，以及 Transaction 列表/明细、Trace 列表与性能聚合 API（p50/p75/p95/p99、tpm、failure_rate、apdex、user_misery、Web Vitals 与时序趋势）。
+已落地：commit/deploy 关联（发布管理、提交/改动文件/部署记录、归档与删除保护）、Issue 合并/取消合并、条件忽略、高级搜索、活动流收敛、transaction/span 落库、单条 trace 视图、Transaction 列表/明细与 Trace 列表及性能聚合 API（p50/p75/p95/p99、tpm、failure_rate、apdex、user_misery、Web Vitals 与时序趋势），以及性能用量与独立配额 API（error 与 transaction 独立小时配额、按 category 过滤与分组的用量查询、项目配置读写接口）。
 
 剩余：性能页面（Transaction/Trace 列表与聚合视图）、性能用量与配额界面、性能问题检测。评论归入 Issue 活动/协作子系统，与订阅、通知、收件箱和外部同步一起设计（见[架构](architecture.md)）。索引、分区与查询方案按运行验收结果演进。
 
 ## 已知缺口
 
-- 接入：缺 `store`/`minidump`/`security` 端点、单 item 体积上限、附件、额外上下文字段、独立 span envelope item 与采样；error 与 transaction 共用小时配额；项目级 `sensitiveFields`/`safeFields`/IP 开关未做。
+- 接入：缺 `store`/`minidump`/`security` 端点、单 item 体积上限、附件、额外上下文字段、独立 span envelope item 与采样；项目级 `sensitiveFields`/`safeFields`/IP 开关未做。
 - Issue：缺通配符、聚合字段、`first_release`/`regressed_in_release`/`issue.type`/`category`、更多分诊筛选项（bookmarks/subscribed/linked 等）、批量删除、Until escalating 周预测；事件搜索只覆盖投影列与标签，不支持自由文本；存量事件未回填 `events.tags`，新列 `events.span_id` 只对上线后事件生效。
 - Trace：缺跨项目 trace、项目/单接口自定义 Apdex 阈值（当前固定 `300ms`）、性能问题检测与对应控制台页面；只接收 transaction 内嵌 `spans`；新列 `spans.user_key` 只对上线后事务生效。
 - 告警：缺邮件渠道、用户数阈值、environment 过滤、命中记录分页、投递批量重试与渠道侧脱敏边界。

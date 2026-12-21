@@ -31,6 +31,7 @@ export const ProjectConfigSchema = Schema.Struct({
   revision: Schema.Int.check(Schema.isGreaterThan(0)),
   projectRoot: optionalString,
   eventQuotaPerHour: Schema.OptionFromNullOr(Schema.Int.check(Schema.isGreaterThan(0))),
+  transactionQuotaPerHour: Schema.OptionFromNullOr(Schema.Int.check(Schema.isGreaterThan(0))),
 })
 export type ProjectConfig = typeof ProjectConfigSchema.Type
 

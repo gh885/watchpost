@@ -22,6 +22,12 @@ export const ingestOutcomes = snakeCase.table(
       table.outcome,
       table.receivedAt,
     ),
+    index("ingest_outcomes_project_category_outcome_received_at_idx").on(
+      table.projectId,
+      table.category,
+      table.outcome,
+      table.receivedAt,
+    ),
     check("ingest_outcomes_quantity_check", sql`${table.quantity} > 0`),
   ],
 )

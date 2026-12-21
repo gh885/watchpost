@@ -32,6 +32,7 @@ export type UsageWindow = {
   readonly start: number
   readonly end: number
   readonly bucketSeconds: number
+  readonly category: Option.Option<DataCategory>
 }
 
 export type UsageSeriesQuery = {
@@ -40,6 +41,7 @@ export type UsageSeriesQuery = {
   readonly end: number
   readonly intervalSeconds: number
   readonly groupBy: readonly UsageGroupBy[]
+  readonly categories: readonly DataCategory[]
 }
 
 /** @effect-expect-leaking Db */
@@ -55,6 +57,7 @@ export class OutcomeStore extends Context.Service<
       projectId: ProjectId,
       start: number,
       end: number,
+      category: Option.Option<DataCategory>,
     ) => Effect.Effect<number, OutcomeError, Db>
     readonly usage: (
       projectId: ProjectId,

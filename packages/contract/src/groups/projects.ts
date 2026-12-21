@@ -1,5 +1,6 @@
 import {
   OrganizationIdSchema,
+  ProjectConfigSchema,
   ProjectKeySchema,
   ProjectProfileSchema,
   SlugSchema,
@@ -22,6 +23,7 @@ const ProjectListItemSchema = Schema.Struct({
 export type ProjectListItem = typeof ProjectListItemSchema.Type
 
 const teamIds = Schema.Array(TeamIdSchema).check(Schema.isBetweenLength(1, 50))
+const positiveQuota = Schema.OptionFromNullOr(Schema.Int.check(Schema.isGreaterThan(0)))
 
 export const projectsGroup = HttpApiGroup.make("projects")
   .add(
@@ -37,6 +39,19 @@ export const projectsGroup = HttpApiGroup.make("projects")
     HttpApiEndpoint.delete("deleteProject", "/", {
       params: ProjectParamsSchema,
       success: DeletedSchema,
+    }),
+    HttpApiEndpoint.get("getProjectConfig", "/config", {
+      params: ProjectParamsSchema,
+      success: ProjectConfigSchema,
+    }),
+    HttpApiEndpoint.patch("updateProjectConfig", "/config", {
+      params: ProjectParamsSchema,
+      payload: Schema.Struct({
+        projectRoot: Schema.optionalKey(Schema.OptionFromNullOr(Schema.NonEmptyString)),
+        eventQuotaPerHour: Schema.optionalKey(positiveQuota),
+        transactionQuotaPerHour: Schema.optionalKey(positiveQuota),
+      }),
+      success: ProjectConfigSchema,
     }),
     HttpApiEndpoint.get("listProjectKeys", "/keys", {
       params: ProjectParamsSchema,

@@ -74,6 +74,25 @@ export const projectsHandlers = HttpApiBuilder.group(api, "projects", (handlers)
         yield* requireProject("project:write")
         return { deleted: yield* store.remove(params.projectId) }
       }),
+      getProjectConfig: Effect.fn("projects.getConfig")(function* () {
+        const projectId = yield* requireProject("project:read")
+        return yield* requireFound(store.config(projectId))
+      }),
+      updateProjectConfig: Effect.fn("projects.updateConfig")(function* ({ payload }) {
+        const projectId = yield* requireProject("project:write")
+        yield* requireAnyDefined(
+          payload.projectRoot,
+          payload.eventQuotaPerHour,
+          payload.transactionQuotaPerHour,
+        )
+        return yield* requireFound(
+          store.updateConfig(projectId, {
+            projectRoot: opt(payload.projectRoot),
+            eventQuotaPerHour: opt(payload.eventQuotaPerHour),
+            transactionQuotaPerHour: opt(payload.transactionQuotaPerHour),
+          }),
+        )
+      }),
       listProjectKeys: Effect.fn("projects.listKeys")(function* () {
         return { keys: yield* keys.list(yield* requireProject("project:read")) }
       }),

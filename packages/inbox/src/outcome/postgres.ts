@@ -4,13 +4,19 @@ import { USAGE_OUTCOME_VALUES, type UsageBucket } from "@watchpost/wire"
 import { and, asc, eq, gte, inArray, lt, sql } from "drizzle-orm"
 import { Effect, Layer, Option, Schema } from "effect"
 
-import type { Outcome } from "./model.ts"
+import {
+  expandDataCategories,
+  normalizeDataCategory,
+  type DataCategory,
+  type Outcome,
+} from "./model.ts"
 import { OutcomeStore, type UsageSeries, type UsageSeriesQuery } from "./service.ts"
 import { ingestOutcomes } from "./tables.ts"
 
 const decodeProjectId = Schema.decodeUnknownOption(ProjectIdSchema)
 
 type MutableGroup = {
+  category: Option.Option<DataCategory>
   outcome: Option.Option<Outcome>
   reason: Option.Option<string>
   projectId: Option.Option<ProjectId>
@@ -23,38 +29,57 @@ const series = Effect.fn("OutcomeStore.series")(function* (query: UsageSeriesQue
   const groups = new Map<string, MutableGroup>()
   if (query.projectIds.length > 0 && intervals.length > 0) {
     const bucket = sql`date_bin(make_interval(secs => ${query.intervalSeconds}), ${ingestOutcomes.receivedAt}, to_timestamp(0))`
+    const expandedCategories = expandDataCategories(query.categories)
+    const conditions = [
+      inArray(ingestOutcomes.projectId, [...query.projectIds]),
+      gte(ingestOutcomes.receivedAt, toDate(query.start)),
+      lt(ingestOutcomes.receivedAt, toDate(query.end)),
+    ]
+    if (expandedCategories.length > 0) {
+      conditions.push(inArray(ingestOutcomes.category, [...expandedCategories]))
+    }
     const rows = yield* (yield* Db)
       .select({
         start: sql<number>`extract(epoch from ${bucket})::double precision`.mapWith(Number),
         projectId: ingestOutcomes.projectId,
+        category: ingestOutcomes.category,
         outcome: ingestOutcomes.outcome,
         reason: ingestOutcomes.reason,
         value: sql<number>`coalesce(sum(${ingestOutcomes.quantity}), 0)::int`.mapWith(Number),
       })
       .from(ingestOutcomes)
-      .where(
-        and(
-          inArray(ingestOutcomes.projectId, [...query.projectIds]),
-          gte(ingestOutcomes.receivedAt, toDate(query.start)),
-          lt(ingestOutcomes.receivedAt, toDate(query.end)),
-        ),
+      .where(and(...conditions))
+      .groupBy(
+        sql`1`,
+        ingestOutcomes.projectId,
+        ingestOutcomes.category,
+        ingestOutcomes.outcome,
+        ingestOutcomes.reason,
       )
-      .groupBy(sql`1`, ingestOutcomes.projectId, ingestOutcomes.outcome, ingestOutcomes.reason)
       .orderBy(asc(sql`1`))
       .pipe(atDatabase)
 
+    const hasCategory = query.groupBy.includes("category")
     const hasOutcome = query.groupBy.includes("outcome")
     const hasReason = query.groupBy.includes("reason")
     const hasProject = query.groupBy.includes("project")
     for (const row of rows) {
+      const normalizedCategory = normalizeDataCategory(row.category)
       const key = query.groupBy
         .map((dim) =>
-          dim === "project" ? row.projectId : dim === "outcome" ? row.outcome : (row.reason ?? ""),
+          dim === "project"
+            ? row.projectId
+            : dim === "category"
+              ? normalizedCategory
+              : dim === "outcome"
+                ? row.outcome
+                : (row.reason ?? ""),
         )
         .join("\u0000")
       let group = groups.get(key)
       if (group === undefined) {
         group = {
+          category: hasCategory ? Option.some(normalizedCategory) : Option.none(),
           outcome: hasOutcome ? Option.some(row.outcome) : Option.none(),
           reason: hasReason ? Option.fromNullishOr(row.reason) : Option.none(),
           projectId: hasProject ? decodeProjectId(row.projectId) : Option.none(),
@@ -74,6 +99,7 @@ const series = Effect.fn("OutcomeStore.series")(function* (query: UsageSeriesQue
     intervalSeconds: query.intervalSeconds,
     intervals,
     groups: [...groups.values()].map((group) => ({
+      category: group.category,
       outcome: group.outcome,
       reason: group.reason,
       projectId: group.projectId,
@@ -103,21 +129,27 @@ export const outcomeStoreLayer = Layer.succeed(
         )
         .pipe(atDatabase)
     }),
-    acceptedCount: Effect.fn("OutcomeStore.acceptedCount")(function* (projectId, start, end) {
-      const [row] = yield* (yield* Db)
-        .select({ value: sql<number>`coalesce(sum(${ingestOutcomes.quantity}), 0)::int` })
-        .from(ingestOutcomes)
-        .where(
-          and(
-            eq(ingestOutcomes.projectId, projectId),
-            eq(ingestOutcomes.outcome, "accepted"),
-            gte(ingestOutcomes.receivedAt, toDate(start)),
-            lt(ingestOutcomes.receivedAt, toDate(end)),
-          ),
-        )
-        .pipe(atDatabase)
-      return row?.value ?? 0
-    }),
+    acceptedCount: Effect.fn("OutcomeStore.acceptedCount")(
+      function* (projectId, start, end, category) {
+        const conditions = [
+          eq(ingestOutcomes.projectId, projectId),
+          eq(ingestOutcomes.outcome, "accepted"),
+          gte(ingestOutcomes.receivedAt, toDate(start)),
+          lt(ingestOutcomes.receivedAt, toDate(end)),
+        ]
+        if (Option.isSome(category)) {
+          conditions.push(
+            inArray(ingestOutcomes.category, [...expandDataCategories([category.value])]),
+          )
+        }
+        const [row] = yield* (yield* Db)
+          .select({ value: sql<number>`coalesce(sum(${ingestOutcomes.quantity}), 0)::int` })
+          .from(ingestOutcomes)
+          .where(and(...conditions))
+          .pipe(atDatabase)
+        return row?.value ?? 0
+      },
+    ),
     usage: Effect.fn("OutcomeStore.usage")(function* (projectId, window) {
       const result = yield* series({
         projectIds: [projectId],
@@ -125,6 +157,7 @@ export const outcomeStoreLayer = Layer.succeed(
         end: window.end,
         intervalSeconds: window.bucketSeconds,
         groupBy: ["outcome"],
+        categories: Option.isSome(window.category) ? [window.category.value] : [],
       })
       const buckets = result.intervals.map((start) => ({
         start,

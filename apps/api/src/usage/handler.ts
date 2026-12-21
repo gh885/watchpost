@@ -32,12 +32,20 @@ export const usageHandlers = HttpApiBuilder.group(api, "usage", (handlers) =>
       getUsage: Effect.fn("usage.project")(function* ({ query }) {
         const projectId = yield* requireProject("event:read")
         const range = yield* usageRange(query)
+        const category = Option.fromUndefinedOr(query.category)
         const buckets = yield* outcomes.usage(projectId, {
           ...range,
           bucketSeconds: BUCKET_SECONDS,
+          category,
         })
         const config = yield* projects.config(projectId)
-        return { buckets, quota: Option.flatMap(config, (value) => value.eventQuotaPerHour) }
+        const eventQuota = Option.flatMap(config, (value) => value.eventQuotaPerHour)
+        const transactionQuota = Option.flatMap(config, (value) => value.transactionQuotaPerHour)
+        return {
+          buckets,
+          quota: Option.contains(category, "transaction") ? transactionQuota : eventQuota,
+          transactionQuota,
+        }
       }),
       getOrganizationUsage: Effect.fn("usage.organization")(function* ({ params, query }) {
         const session = yield* sessionOf()
@@ -55,6 +63,7 @@ export const usageHandlers = HttpApiBuilder.group(api, "usage", (handlers) =>
           ...range,
           intervalSeconds: query.intervalSeconds ?? BUCKET_SECONDS,
           groupBy: query.groupBy ?? GROUP_BY_DEFAULT,
+          categories: query.category ?? [],
         })
       }),
     })

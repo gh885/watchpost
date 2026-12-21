@@ -1,0 +1,154 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "50a4719f-2950-4e8e-bf75-d33fcb007e97",
+  "prevIds": ["402e71aa-4216-4e8f-92d4-f88a58068c0a"],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "projects", "transaction_quota_per_hour"],
+      "writes": [
+        "s|col|public.projects.transaction_quota_per_hour",
+        "n|col|public.projects.transaction_quota_per_hour",
+        "e|col|public.projects.transaction_quota_per_hour"
+      ],
+      "reads": ["n|tbl|public.projects", "n|sch|public"]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "ingest_outcomes",
+        "ingest_outcomes_project_category_outcome_received_at_idx"
+      ],
+      "writes": [
+        "s|idx|public.ingest_outcomes_project_category_outcome_received_at_idx",
+        "n|idx|public.ingest_outcomes_project_category_outcome_received_at_idx",
+        "e|idx|public.ingest_outcomes_project_category_outcome_received_at_idx",
+        "n|rel|public.ingest_outcomes_project_category_outcome_received_at_idx"
+      ],
+      "reads": [
+        "n|tbl|public.ingest_outcomes",
+        "n|sch|public",
+        "n|col|public.ingest_outcomes.project_id",
+        "n|col|public.ingest_outcomes.category",
+        "n|col|public.ingest_outcomes.outcome",
+        "n|col|public.ingest_outcomes.received_at"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": ["table", "public", "projects"],
+      "writes": [
+        "s|ck|public.projects.projects_event_quota_check",
+        "n|ck|public.projects.projects_event_quota_check",
+        "e|ck|public.projects.projects_event_quota_check",
+        "n|con|public.projects.projects_event_quota_check"
+      ],
+      "reads": [
+        "n|tbl|public.projects",
+        "n|sch|public",
+        "n|col|public.projects.event_quota_per_hour"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": ["table", "public", "projects"],
+      "writes": [
+        "s|ck|public.projects.projects_transaction_quota_check",
+        "n|ck|public.projects.projects_transaction_quota_check",
+        "e|ck|public.projects.projects_transaction_quota_check",
+        "n|con|public.projects.projects_transaction_quota_check"
+      ],
+      "reads": [
+        "n|tbl|public.projects",
+        "n|sch|public",
+        "n|col|public.projects.transaction_quota_per_hour"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "projects",
+        "name": "transaction_quota_per_hour",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ingest_outcomes",
+        "name": "ingest_outcomes_project_category_outcome_received_at_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "project_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "category",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "outcome",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "received_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "projects",
+        "name": "projects_event_quota_check",
+        "value": "\"event_quota_per_hour\" is null or \"event_quota_per_hour\" > 0",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "projects",
+        "name": "projects_transaction_quota_check",
+        "value": "\"transaction_quota_per_hour\" is null or \"transaction_quota_per_hour\" > 0",
+        "entityType": "checks"
+      }
+    }
+  ]
+}
