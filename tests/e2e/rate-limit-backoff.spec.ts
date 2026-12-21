@@ -64,5 +64,7 @@ test("浏览器跨源超额收到 429 与 X-Sentry-Rate-Limits 后 SDK 自动退
   const cells = projectRow.getByRole("cell")
   await expect(cells.nth(1)).toHaveText("2")
   await expect(cells.nth(2)).toHaveText("1")
-  await expect(cells.nth(3)).toHaveText("1")
+  await expect(cells.nth(3)).toHaveText("0")
+  await expect(cells.nth(4)).toHaveText("1")
+  await expect(cells.nth(5)).toHaveText("0")
 })
