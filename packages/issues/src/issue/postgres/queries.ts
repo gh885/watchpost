@@ -907,6 +907,7 @@ const ignorePatch = Effect.fnUntraced(function* (
   events: EventTable,
   projectId: ProjectId,
   issueId: string,
+  issueCategory: IssueCategory,
   previousCount: number,
   input: IssueIgnoreInput,
 ) {
@@ -940,10 +941,11 @@ const ignorePatch = Effect.fnUntraced(function* (
     state.timesSeen = previousCount
   }
   if (Option.isSome(input.userCount) && Option.isNone(input.userWindow)) {
+    const source = issueCategory === "performance" ? issueOccurrences : events
     const [row] = yield* db
-      .select({ value: countDistinct(events.userKey) })
-      .from(events)
-      .where(and(eq(events.projectId, projectId), eq(events.issueId, issueId)))
+      .select({ value: countDistinct(source.userKey) })
+      .from(source)
+      .where(and(eq(source.projectId, projectId), eq(source.issueId, issueId)))
       .pipe(atDatabase)
     state.usersSeen = row?.value ?? 0
   }
@@ -1000,6 +1002,7 @@ export const setIssueStatus = Effect.fn("IssueStore.setStatus")(function* (
           events,
           projectId,
           issueId,
+          previous.issue_category,
           previous.count,
           Option.getOrElse(ignore, () => emptyIgnoreInput),
         )

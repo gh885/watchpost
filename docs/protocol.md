@@ -10,7 +10,7 @@
 
 ## 解帧与映射
 
-按 `\n` 解帧，支持显式 length 与单行隐式载荷；JSON 接受末尾 `\r`，显式长度后须为 `\n` 或结束。未知 item 正常解帧后忽略，结构损坏则整包 400。只映射第一个 `event` 或 `transaction` item；`event_id` 载荷优先、其次头、缺失生成（非法 32 位十六进制返回 400）；`timestamp` 无效取当前时间并钳制未来时间；`type` 缺省或 `default` 映射为 `error`。正文脱敏见[脱敏](scrubbing.md)，样本见 `tests/fixtures/envelope/`。
+按 `\n` 解帧，支持显式 length 与单行隐式载荷；JSON 接受末尾 `\r`，显式长度后须为 `\n` 或结束。未知 item 正常解帧后忽略，结构损坏则整包 400。只映射第一个 `event` 或 `transaction` item；`event_id` 载荷优先、其次头、缺失生成（非法 32 位十六进制返回 400）；`timestamp` 无效取当前时间并钳制未来时间；`transaction` item 缺 `type` 映射为 `transaction`，其余缺省或 `default` 映射为 `error`。正文脱敏见[脱敏](scrubbing.md)，样本见 `tests/fixtures/envelope/`。
 
 ## 响应、用量与限流
 

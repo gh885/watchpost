@@ -10,6 +10,7 @@ import {
 } from "./model.ts"
 
 const MAX_EVIDENCE_LENGTH = 2000
+const MAX_DETECTION_SPANS = 1000
 const SPAN_ID_PATTERN = /^[0-9a-f]{16}$/iu
 const UUID_PATTERN = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/giu
 const HASH_SEGMENT_PATTERN = /\b[0-9a-f]{16,64}\b/giu
@@ -209,12 +210,16 @@ const fcpMsOf = (event: Event, raw: RawEvent): number | undefined => {
   return undefined
 }
 
-const decodeRawSpan = (item: unknown): RawSpan | undefined => {
+const decodeRawSpan = (
+  item: unknown,
+  normalizedTimes: ReadonlyMap<string, readonly [start: number, end: number]>,
+): RawSpan | undefined => {
   if (!isRecord(item)) return undefined
   const spanId = stringProp(item, "span_id")?.toLowerCase()
   if (spanId === undefined || !SPAN_ID_PATTERN.test(spanId)) return undefined
-  const start = numberProp(item, "start_timestamp")
-  const end = numberProp(item, "timestamp")
+  const normalized = normalizedTimes.get(spanId)
+  const start = normalized?.[0] ?? numberProp(item, "start_timestamp")
+  const end = normalized?.[1] ?? numberProp(item, "timestamp")
   if (start === undefined || end === undefined) return undefined
   const rawParent = stringProp(item, "parent_span_id")?.toLowerCase()
   const parentSpanId =
@@ -298,11 +303,16 @@ export const prepareTransaction = (event: Event, raw: RawEvent): PreparedTransac
           hash: stableHash(`${transactionOp ?? ""}:${transactionName}`),
         }
       : undefined
-  const rawSpans = Array.isArray(raw.spans) ? raw.spans : []
+  const normalizedTimes = new Map<string, readonly [number, number]>()
+  for (const span of event.spans ?? []) {
+    const id = span.span_id.toLowerCase()
+    if (!normalizedTimes.has(id)) normalizedTimes.set(id, [span.start_timestamp, span.timestamp])
+  }
+  const rawSpans = Array.isArray(raw.spans) ? raw.spans.slice(0, MAX_DETECTION_SPANS) : []
   const decoded: RawSpan[] = []
   const seen = new Set<string>(rootSpan !== undefined ? [rootSpan.spanId] : [])
   for (const item of rawSpans) {
-    const span = decodeRawSpan(item)
+    const span = decodeRawSpan(item, normalizedTimes)
     if (span === undefined || seen.has(span.spanId)) continue
     seen.add(span.spanId)
     decoded.push(span)

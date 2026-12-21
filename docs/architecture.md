@@ -32,7 +32,7 @@ transaction 落 `event_node` 正文与 `spans` 投影（唯一键 `(project_id, 
 
 ## 告警与评论
 
-告警求值在 worker 独立消费事实流，规则只对创建之后的事实生效；命中按 `(rule_id, event_id)` 唯一，与投递任务同事务写 `notification_outbox`，外部请求由投递消费者发出。
+告警求值在 worker 独立消费事实流，规则只对创建之后的事实生效；命中按 `(rule_id, issue_id, event_id)` 唯一，与投递任务同事务写 `notification_outbox`，外部请求由投递消费者发出。
 
 评论归入 Issue 活动/协作子系统，不建独立包或独立表；将来正文作可变 Note，事实流追加引用事件，通知与同步经 outbox 接入。
 

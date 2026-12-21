@@ -45,7 +45,9 @@ const series = Effect.fn("OutcomeStore.series")(function* (query: UsageSeriesQue
         category: ingestOutcomes.category,
         outcome: ingestOutcomes.outcome,
         reason: ingestOutcomes.reason,
-        value: sql<number>`coalesce(sum(${ingestOutcomes.quantity}), 0)::int`.mapWith(Number),
+        value: sql<number>`coalesce(sum(${ingestOutcomes.quantity}), 0)::double precision`.mapWith(
+          Number,
+        ),
       })
       .from(ingestOutcomes)
       .where(and(...conditions))
@@ -114,20 +116,25 @@ export const outcomeStoreLayer = Layer.succeed(
   OutcomeStore.of({
     record: Effect.fn("OutcomeStore.record")(function* (projectId, receivedAt, outcomes) {
       if (outcomes.length === 0) return
-      yield* (yield* Db)
-        .insert(ingestOutcomes)
-        .values(
-          outcomes.map((outcome) => ({
-            projectId,
-            eventId: Option.getOrNull(outcome.eventId),
-            category: outcome.category,
-            outcome: outcome.outcome,
-            reason: Option.getOrNull(outcome.reason),
-            quantity: outcome.quantity,
-            receivedAt: toDate(receivedAt),
-          })),
-        )
-        .pipe(atDatabase)
+      const db = yield* Db
+      const timestamp = toDate(receivedAt)
+      for (let offset = 0; offset < outcomes.length; offset += 500) {
+        const batch = outcomes.slice(offset, offset + 500)
+        yield* db
+          .insert(ingestOutcomes)
+          .values(
+            batch.map((outcome) => ({
+              projectId,
+              eventId: Option.getOrNull(outcome.eventId),
+              category: outcome.category,
+              outcome: outcome.outcome,
+              reason: Option.getOrNull(outcome.reason),
+              quantity: outcome.quantity,
+              receivedAt: timestamp,
+            })),
+          )
+          .pipe(atDatabase)
+      }
     }),
     acceptedCount: Effect.fn("OutcomeStore.acceptedCount")(
       function* (projectId, start, end, category) {
@@ -143,7 +150,12 @@ export const outcomeStoreLayer = Layer.succeed(
           )
         }
         const [row] = yield* (yield* Db)
-          .select({ value: sql<number>`coalesce(sum(${ingestOutcomes.quantity}), 0)::int` })
+          .select({
+            value:
+              sql<number>`coalesce(sum(${ingestOutcomes.quantity}), 0)::double precision`.mapWith(
+                Number,
+              ),
+          })
           .from(ingestOutcomes)
           .where(and(...conditions))
           .pipe(atDatabase)

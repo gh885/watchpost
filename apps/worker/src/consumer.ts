@@ -2,6 +2,7 @@ import {
   DefectError,
   failureFromRecord,
   FailureSchema,
+  TimeoutError,
   type Failure,
   type FailureCode,
 } from "@watchpost/failure"
@@ -73,7 +74,10 @@ export const consumer = (options: {
               kind: "succeeded",
               value,
             })),
-            Effect.timeout(Duration.seconds(options.leaseSeconds * LEASE_TIMEOUT_RATIO)),
+            Effect.timeoutOrElse({
+              duration: Duration.seconds(options.leaseSeconds * LEASE_TIMEOUT_RATIO),
+              orElse: () => Effect.fail(new TimeoutError({ reason: "事件处理超时" })),
+            }),
             Effect.catchCauseIf(
               (cause) => !Cause.hasInterrupts(cause),
               (cause) => {
