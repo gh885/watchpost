@@ -5,7 +5,7 @@ import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 
 import { Authorization, STANDARD_ERRORS } from "../authorization.ts"
-import { timeRangeFields } from "../schema/filters.ts"
+import { timeRangeFields, validEventRange } from "../schema/filters.ts"
 import { ProjectParamsSchema } from "../schema/params.ts"
 
 export const ProjectUsageResponseSchema = Schema.Struct({
@@ -23,7 +23,7 @@ export const usageGroup = HttpApiGroup.make("usage")
       query: Schema.Struct({
         ...timeRangeFields,
         category: Schema.optionalKey(DataCategorySchema),
-      }),
+      }).check(validEventRange),
       success: ProjectUsageResponseSchema,
     }),
   )
@@ -36,10 +36,14 @@ export const usageGroup = HttpApiGroup.make("usage")
         intervalSeconds: Schema.optionalKey(
           Schema.Int.check(Schema.isBetween({ minimum: 60, maximum: 86_400 })),
         ),
-        groupBy: Schema.optionalKey(Schema.Array(UsageGroupBySchema)),
-        projectIds: Schema.optionalKey(Schema.Array(ProjectIdSchema)),
-        category: Schema.optionalKey(Schema.Array(DataCategorySchema)),
-      }),
+        groupBy: Schema.optionalKey(Schema.Array(UsageGroupBySchema).check(Schema.isMaxLength(4))),
+        projectIds: Schema.optionalKey(
+          Schema.Array(ProjectIdSchema).check(Schema.isMaxLength(200)),
+        ),
+        category: Schema.optionalKey(
+          Schema.Array(DataCategorySchema).check(Schema.isMaxLength(10)),
+        ),
+      }).check(validEventRange),
       success: OrganizationUsageResponseSchema,
       error: STANDARD_ERRORS,
     }),

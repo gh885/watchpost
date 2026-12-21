@@ -20,7 +20,7 @@ import { ProjectParamsSchema, projectParams } from "../schema/params.ts"
 
 const TraceParamsSchema = projectParams({ traceId: TraceIdSchema })
 
-const OffsetSchema = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
+const OffsetSchema = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 10_000 }))
 const NextOffsetSchema = Schema.OptionFromNullOr(OffsetSchema)
 const IntervalSecondsSchema = Schema.Int.check(Schema.isBetween({ minimum: 60, maximum: 86_400 }))
 const BreakdownSlicesSchema = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100 }))

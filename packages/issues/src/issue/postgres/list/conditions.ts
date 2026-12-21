@@ -2,6 +2,8 @@ import {
   combineSql,
   compileSearchExpression,
   dateRangeSql,
+  msCursorBefore,
+  msTruncated,
   relativeDateSql,
   type Queryable,
   toDate,
@@ -177,10 +179,11 @@ const dateCondition = (
   condition: Extract<IssueSearchCondition, { kind: "date-range" | "date-relative" }>,
 ): SQL => {
   const field = dateField(condition.field)
-  if (condition.kind === "date-relative") {
-    return relativeDateSql(field, condition.sign, condition.seconds, context.referenceDate)
-  }
-  return dateRangeSql(field, condition.range)
+  const expression =
+    condition.kind === "date-relative"
+      ? relativeDateSql(field, condition.sign, condition.seconds, context.referenceDate)
+      : dateRangeSql(field, condition.range)
+  return condition.negated ? sql`not (${expression})` : expression
 }
 
 const buildFlags = ({
@@ -345,8 +348,8 @@ export const issueConditions = ({
         ),
     whenSome(options.cursor, (cursor) =>
       sortMetric !== undefined
-        ? sql`(${sortMetric}, ${issues.lastSeen}, ${issues.id}) < (${cursor.count ?? 0}, ${new Date(cursor.timestamp)}, ${cursor.id}::uuid)`
-        : sql`(${sortTimestamp}, ${issues.id}) < (${new Date(cursor.timestamp)}, ${cursor.id}::uuid)`,
+        ? sql`(${sortMetric}, ${msTruncated(issues.lastSeen)}, ${issues.id}) < (${cursor.count ?? 0}, ${new Date(cursor.timestamp)}, ${cursor.id}::uuid)`
+        : msCursorBefore(sortTimestamp, issues.id, cursor.timestamp, cursor.id),
     ),
   ]
 }

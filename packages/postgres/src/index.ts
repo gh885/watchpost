@@ -27,7 +27,7 @@ export {
   type LeaseTable,
 } from "./lease-queue.ts"
 export { migrate } from "./migrate.ts"
-export { slicePage } from "./pagination.ts"
+export { msCursorBefore, msCursorEpoch, msTruncated, slicePage } from "./pagination.ts"
 export {
   compileSearchExpression,
   dateRangeSql,

@@ -1,4 +1,5 @@
 import { api, type ProjectId } from "@watchpost/contract"
+import { IssueStore } from "@watchpost/issues/service"
 import type { ReleaseId } from "@watchpost/releases"
 import { ReleaseStore } from "@watchpost/releases/service"
 import { Effect, Option, Record } from "effect"
@@ -12,6 +13,7 @@ export const RELEASE_NOT_FOUND = "Release 不存在"
 export const releasesHandlers = HttpApiBuilder.group(api, "releases", (handlers) =>
   Effect.gen(function* () {
     const store = yield* ReleaseStore
+    const issues = yield* IssueStore
 
     const releaseSubResource = <const K extends string, A, E, R>(
       span: string,
@@ -55,7 +57,8 @@ export const releasesHandlers = HttpApiBuilder.group(api, "releases", (handlers)
       ),
       listIssueReleases: Effect.fn("releases.listForIssue")(function* ({ params }) {
         const projectId = yield* requireProject("event:read")
-        return { releases: [...(yield* store.issueReleases(projectId, params.issueId))] }
+        const issueId = yield* issues.resolveId(projectId, params.issueId)
+        return { releases: [...(yield* store.issueReleases(projectId, issueId))] }
       }),
     })
   }),

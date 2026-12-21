@@ -13,11 +13,12 @@ import { DateTime, Effect, Layer, Option, Schema } from "effect"
 import { HttpRouter, HttpServerResponse } from "effect/http"
 
 import {
+  filterReadableProjects,
   requireOrganizationAccess,
   requireProjectRead,
   requireProjectWrite,
 } from "../auth/organization.ts"
-import { requireFound } from "../auth/scopes.ts"
+import { assertScope, requireFound } from "../auth/scopes.ts"
 import {
   decodeJsonBody,
   jsonResponse,
@@ -265,7 +266,6 @@ const createDeploy = Effect.fn("releases.cli.createDeploy")(function* () {
           release.projects,
           body.projects,
           () => `部署项目不属于 Release ${version}`,
-          false,
         )
   const now = yield* nowSeconds
   const deploy = yield* inTx((store) =>
@@ -300,7 +300,8 @@ export const releaseCliRoutes = Layer.mergeAll(
     "GET",
     "/repos/",
     Effect.gen(function* () {
-      yield* requireOrganizationAccess(yield* organizationReference)
+      const access = yield* requireOrganizationAccess(yield* organizationReference)
+      yield* assertScope(access.scopes, "project:read")
       return jsonResponse([])
     }).pipe(Effect.withSpan("releases.cli.repositories")),
   ),
@@ -323,9 +324,13 @@ export const releaseCliRoutes = Layer.mergeAll(
     "GET",
     "/releases/:version/previous-with-commits/",
     readRelease("releases.cli.previous", ({ access, version }, store) =>
-      Effect.map(store.previousWithCommits(access.organizationId, version), (previous) =>
-        Option.isNone(previous) ? {} : releaseJson(previous.value),
-      ),
+      Effect.gen(function* () {
+        const previous = yield* store.previousWithCommits(access.organizationId, version)
+        if (Option.isNone(previous)) return {}
+        const readable = yield* filterReadableProjects(access, previous.value.projects)
+        if (readable.length === 0) return {}
+        return releaseJson({ ...previous.value, projects: readable })
+      }),
     ),
   ),
   orgRoute("POST", "/releases/:version/deploys/", createDeploy()),

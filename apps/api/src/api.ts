@@ -17,20 +17,23 @@ const healthHandlers = HttpApiBuilder.group(api, "health", (handlers) =>
   handlers.handle("health", () => Effect.succeed({ ok: true })),
 )
 
-export const apiRoutes = HttpApiBuilder.layer(api).pipe(
-  Layer.provide([
-    healthHandlers,
-    artifactsHandlers,
-    configHandlers,
-    eventsHandlers,
-    issuesHandlers,
-    projectsHandlers,
-    tokensHandlers,
-    usageHandlers,
-    alertsHandlers,
-    releasesHandlers,
-    tracesHandlers,
-  ]),
-  Layer.provide(HttpApiMiddleware.layerProblemDetails({ includeDetails: true })),
-  Layer.provide(HttpApiSwagger.layer(api)),
-)
+export const apiRoutes = (options?: { readonly exposeDocs?: boolean }) => {
+  const exposeDocs = options?.exposeDocs ?? true
+  const base = HttpApiBuilder.layer(api).pipe(
+    Layer.provide([
+      healthHandlers,
+      artifactsHandlers,
+      configHandlers,
+      eventsHandlers,
+      issuesHandlers,
+      projectsHandlers,
+      tokensHandlers,
+      usageHandlers,
+      alertsHandlers,
+      releasesHandlers,
+      tracesHandlers,
+    ]),
+    Layer.provide(HttpApiMiddleware.layerProblemDetails({ includeDetails: exposeDocs })),
+  )
+  return exposeDocs ? base.pipe(Layer.provide(HttpApiSwagger.layer(api))) : base
+}

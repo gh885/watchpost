@@ -9,6 +9,9 @@ import {
   decodeRows,
   deleteInBatches,
   epochOf,
+  msCursorBefore,
+  msCursorEpoch,
+  msTruncated,
   slicePage,
   toDate,
   whenSome,
@@ -502,7 +505,7 @@ export const listIssueOccurrences = Effect.fn("IssueStore.listOccurrences")(func
   const rows = yield* db
     .select({
       occurrence: issueOccurrenceProjection,
-      cursorAt: issueOccurrences.timestamp,
+      cursorAt: msCursorEpoch(issueOccurrences.timestamp),
     })
     .from(issueOccurrences)
     .where(
@@ -513,18 +516,21 @@ export const listIssueOccurrences = Effect.fn("IssueStore.listOccurrences")(func
         whenSome(options.release, (rel) => eq(issueOccurrences.release, rel)),
         whenSome(options.start, (start) => gte(issueOccurrences.timestamp, toDate(start))),
         whenSome(options.end, (end) => lt(issueOccurrences.timestamp, toDate(end))),
-        whenSome(
-          options.cursor,
-          (cursor) =>
-            sql`(${issueOccurrences.timestamp}, ${issueOccurrences.id}) < (${new Date(cursor.timestamp)}, ${cursor.id}::uuid)`,
+        whenSome(options.cursor, (cursor) =>
+          msCursorBefore(
+            issueOccurrences.timestamp,
+            issueOccurrences.id,
+            cursor.timestamp,
+            cursor.id,
+          ),
         ),
       ),
     )
-    .orderBy(desc(issueOccurrences.timestamp), desc(issueOccurrences.id))
+    .orderBy(desc(msTruncated(issueOccurrences.timestamp)), desc(issueOccurrences.id))
     .limit(options.limit + 1)
     .pipe(atDatabase)
   const page = slicePage(rows, options.limit, (row) => ({
-    timestamp: row.cursorAt.getTime(),
+    timestamp: row.cursorAt,
     id: row.occurrence.id,
   }))
   return {
@@ -695,11 +701,8 @@ export const listIssueTags = Effect.fn("IssueStore.tags")(function* (
   options: IssueTagsOptions,
 ) {
   const db = yield* Db
-  const values = sql.join(
-    eventTagColumnNames(events)
-      .filter(([key]) => Option.isNone(options.key) || options.key.value === key)
-      .map(([key, column]) => sql`(${key}, ${sql.identifier(column)})`),
-    sql`, `,
+  const matchedColumns = eventTagColumnNames(events).filter(
+    ([key]) => Option.isNone(options.key) || options.key.value === key,
   )
   const whereFilters = and(
     eq(events.projectId, projectId),
@@ -708,23 +711,45 @@ export const listIssueTags = Effect.fn("IssueStore.tags")(function* (
     whenSome(options.start, (start) => gte(events.timestamp, toDate(start))),
     whenSome(options.end, (end) => lt(events.timestamp, toDate(end))),
   )
+  const searchFilter = Option.match(options.search, {
+    onNone: () => sql`true`,
+    onSome: (term) => sql`strpos(lower(tag.value), lower(${term})) > 0`,
+  })
+  const query =
+    matchedColumns.length > 0
+      ? sql`
+          select tag.key as key,
+                 tag.value as value,
+                 count(*)::int as count,
+                 max(${events.timestamp}) as max_timestamp
+          from ${events}
+          cross join lateral (values ${sql.join(
+            matchedColumns.map(([key, column]) => sql`(${key}, ${sql.identifier(column)})`),
+            sql`, `,
+          )}) as tag(key, value)
+          where ${whereFilters}
+            and tag.value is not null
+            and ${searchFilter}
+          group by tag.key, tag.value
+          order by ${tagOrder(options.sort)}, tag.key, tag.value
+        `
+      : sql`
+          select ${Option.getOrElse(options.key, () => "")} as key,
+                 tag.value as value,
+                 count(*)::int as count,
+                 max(${events.timestamp}) as max_timestamp
+          from ${events}
+          cross join lateral (values (${events.tags} ->> ${Option.getOrElse(options.key, () => "")})) as tag(value)
+          where ${whereFilters}
+            and jsonb_exists(${events.tags}, ${Option.getOrElse(options.key, () => "")})
+            and tag.value is not null
+            and tag.value <> ''
+            and ${searchFilter}
+          group by tag.value
+          order by ${tagOrder(options.sort)}, tag.value
+        `
   const { rows } = yield* db
-    .execute<{ key: string; value: string; count: number; max_timestamp: Date }>(sql`
-      select tag.key as key,
-             tag.value as value,
-             count(*)::int as count,
-             max(${events.timestamp}) as max_timestamp
-      from ${events}
-      cross join lateral (values ${values}) as tag(key, value)
-      where ${whereFilters}
-        and tag.value is not null
-        and ${Option.match(options.search, {
-          onNone: () => sql`true`,
-          onSome: (term) => sql`strpos(lower(tag.value), lower(${term})) > 0`,
-        })}
-      group by tag.key, tag.value
-      order by ${tagOrder(options.sort)}, tag.key, tag.value
-    `)
+    .execute<{ key: string; value: string; count: number; max_timestamp: Date }>(query)
     .pipe(atDatabase)
   const [totalRow] = yield* db
     .select({ value: count() })

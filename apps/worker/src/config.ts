@@ -26,6 +26,9 @@ export const workerConfig = Config.all({
   eventRetentionDays,
   artifactsRetentionDays,
   inboxRetentionDays: positiveInt("WORKER_INBOX_RETENTION_DAYS", 30),
+  allowPrivateWebhookTargets: Config.Boolean("WORKER_ALLOW_PRIVATE_WEBHOOKS").pipe(
+    Config.withDefault(false),
+  ),
   logLevel,
   databaseUrl,
 }).pipe(

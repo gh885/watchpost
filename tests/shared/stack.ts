@@ -149,6 +149,7 @@ export const acquireAppStack = Effect.fnUntraced(function* (options?: {
       authTrustedOrigins: trustedOrigins,
       pageSize: 25,
       eventRetentionDays: 30,
+      allowPrivateWebhookTargets: true,
     }),
   )
 
@@ -168,6 +169,7 @@ export const startWorkersInScope = Effect.fnUntraced(function* (
     pollMilliseconds: 30,
     retryBackoffCapSeconds: 10,
     deliveryMaxAttempts: 3,
+    allowPrivateWebhookTargets: true,
   }).pipe(Layer.provide(Layer.succeedContext(context)))
   yield* Effect.forkIn(Layer.launch(consumers), scope)
 })

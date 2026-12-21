@@ -26,8 +26,11 @@ export const epochOfNullable = (column: AnyPgColumn) =>
     value === null ? null : Number(value),
   )
 
+const MAX_EPOCH_INTERVALS = 10_000
+
 export const epochIntervals = (start: number, end: number, step: number): number[] => {
+  if (end <= start || step <= 0) return []
   const first = Math.floor(start / step) * step
-  const count = Math.max(0, Math.ceil((end - first) / step))
+  const count = Math.min(MAX_EPOCH_INTERVALS, Math.max(0, Math.ceil((end - first) / step)))
   return Array.from({ length: count }, (_, index) => first + index * step)
 }

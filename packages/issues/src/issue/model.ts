@@ -7,7 +7,7 @@ import {
   type Location,
 } from "@watchpost/events/interfaces"
 import { ProjectIdSchema } from "@watchpost/projects"
-import { Schema } from "effect"
+import { Option, Schema } from "effect"
 
 const optString = Schema.OptionFromNullOr(Schema.String)
 const optInt = Schema.OptionFromNullOr(Schema.Int)
@@ -169,6 +169,10 @@ export const IssueTagsSchema = Schema.Struct({
 })
 export type IssueTags = typeof IssueTagsSchema.Type
 
+const optInt32 = Schema.OptionFromNullOr(
+  Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 2_147_483_647 })),
+)
+
 export const SavedIssueViewInputSchema = Schema.Struct({
   name: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(120), Schema.isTrimmed()),
   query: Schema.String,
@@ -178,9 +182,16 @@ export const SavedIssueViewInputSchema = Schema.Struct({
   status: Schema.OptionFromNullOr(IssueViewStatusSchema),
   view: Schema.OptionFromNullOr(IssueViewSchema),
   trend: Schema.OptionFromNullOr(IssueTrendRangeSchema),
-  start: optInt,
-  end: optInt,
-})
+  start: optInt32,
+  end: optInt32,
+}).check(
+  Schema.makeFilter(
+    (input) =>
+      Option.isNone(input.start) ||
+      Option.isNone(input.end) ||
+      input.start.value <= input.end.value,
+  ),
+)
 export type SavedIssueViewInput = typeof SavedIssueViewInputSchema.Type
 
 export const SavedIssueViewSchema = Schema.Struct({

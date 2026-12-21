@@ -5,7 +5,6 @@ import {
   type ArtifactBundleDetail,
   type ArtifactBundleFile,
 } from "@watchpost/artifacts"
-import { TooLargeError } from "@watchpost/failure"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 
 import { Authorization } from "../authorization.ts"
@@ -21,17 +20,14 @@ export const artifactsGroup = HttpApiGroup.make("artifacts")
       params: ProjectParamsSchema,
       query: SearchPageQuerySchema,
       success: paginated("bundles", ArtifactBundleSchema),
-      error: TooLargeError,
     }),
     HttpApiEndpoint.get("getArtifactBundle", "/:bundleId", {
       params: ArtifactBundleParamsSchema,
       success: ArtifactBundleDetailSchema,
-      error: TooLargeError,
     }),
     HttpApiEndpoint.delete("deleteArtifactBundle", "/:bundleId", {
       params: ArtifactBundleParamsSchema,
       success: DeletedSchema,
-      error: TooLargeError,
     }),
   )
   .prefix("/api/:projectId/artifact-bundles")

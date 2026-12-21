@@ -324,8 +324,8 @@ export const getTransactionStatsQuery = Effect.fn("TraceStore.getTransactionStat
   )
 
   return yield* decodeTransactionStats({
-    start: query.start,
-    end: query.end,
+    start: Math.floor(query.start),
+    end: Math.floor(query.end),
     interval_seconds: intervalSeconds,
     overview,
     vitals,

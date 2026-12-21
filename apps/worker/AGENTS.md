@@ -4,4 +4,4 @@
 
 `IngestQueue.complete`/`fail` 须在 `Database.transaction` 内调用以与业务写入同事务；`complete` 返回 `false`（租约失效）时回滚并返回 `lease_lost`。`event_manager.ts` 按 `event.type` 分流：`transaction` 同事务写 `spans`、正文、Release 并运行性能问题检测（命中写性能 Issue 与 `issue_occurrences`），重复返回 `duplicate`。`pruner.ts` 以同一 cutoff 清理事件、正文、span、`issue_occurrences`、`ingest_outcomes` 与 `event_counted`。
 
-`action_consumer.ts` 与 `alert_consumer.ts` 以独立游标消费 `issue_action_log`，按数据库时钟 `COMMIT_WINDOW_SECONDS` 窗口防漏读，消费必须幂等。`delivery_consumer.ts` 读 `notification_outbox` 投递，4xx（429 除外）终态，其余按 `2^attempts` 退避至 `WORKER_DELIVERY_MAX_ATTEMPTS`；通知体入队时已渲染，不重查库。
+`action_consumer.ts` 与 `alert_consumer.ts` 以独立游标消费 `issue_action_log`，按数据库时钟 `COMMIT_WINDOW_SECONDS` 窗口防漏读，消费必须幂等。`delivery_consumer.ts` 读 `notification_outbox` 投递，默认经 `webhook_http.ts` 校验公网 IP/DNS 并禁用重定向（防 SSRF，本地联调可设 `WORKER_ALLOW_PRIVATE_WEBHOOKS=true`）；4xx（429 除外）终态，其余按 `2^attempts` 退避至 `WORKER_DELIVERY_MAX_ATTEMPTS`；通知体入队时已渲染，不重查库。

@@ -24,6 +24,11 @@ export const apiConfig = Config.all({
   authBaseUrl,
   authConsoleUrl,
   authTrustedOrigins,
+  authAllowSignup: Config.Boolean("AUTH_ALLOW_SIGNUP").pipe(Config.withDefault(true)),
+  exposeDocs: Config.Boolean("API_EXPOSE_DOCS").pipe(Config.withDefault(true)),
+  allowPrivateWebhookTargets: Config.Boolean("API_ALLOW_PRIVATE_WEBHOOKS").pipe(
+    Config.withDefault(false),
+  ),
   eventRetentionDays,
   artifactsRetentionDays,
   ingestUrl,

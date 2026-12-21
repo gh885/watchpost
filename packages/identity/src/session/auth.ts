@@ -20,6 +20,7 @@ export type AuthConfig = {
   readonly baseUrl: string
   readonly trustedOrigins: readonly string[]
   readonly consoleUrl?: string
+  readonly allowSignup?: boolean
   readonly socialProviders?: SocialProviders
   readonly notifyPasswordReset?: (input: { readonly email: string; readonly url: string }) => void
 }
@@ -49,6 +50,7 @@ export const authOptions = (config: AuthConfig) =>
     trustedOrigins: [...config.trustedOrigins],
     emailAndPassword: {
       enabled: true,
+      disableSignUp: config.allowSignup === false,
       resetPasswordTokenExpiresIn: 60 * 60,
       sendResetPassword: ({ user, token }) =>
         Promise.resolve(

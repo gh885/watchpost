@@ -1,8 +1,8 @@
-import { CurrentScopes, api } from "@watchpost/contract"
+import { CurrentActor, CurrentScopes, api } from "@watchpost/contract"
 import { DeniedError, InvalidError } from "@watchpost/failure"
-import { roleHasScope } from "@watchpost/identity"
-import { requireOrganizationTeams } from "@watchpost/identity/service"
-import type { ProjectSummary } from "@watchpost/projects"
+import { isTeamWideRole, roleHasScope } from "@watchpost/identity"
+import { MembershipStore, requireOrganizationTeams } from "@watchpost/identity/service"
+import type { OrganizationId, ProjectSummary, TeamId } from "@watchpost/projects"
 import { ProjectKeyStore, ProjectStore } from "@watchpost/projects/service"
 import { Effect, Option } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
@@ -23,6 +23,23 @@ const requireAnyDefined = (...values: readonly unknown[]) =>
     ? Effect.fail(new InvalidError({ detail: "没有需要修改的字段" }))
     : Effect.void
 
+const requireTargetTeamMembership = Effect.fnUntraced(function* (
+  organizationId: OrganizationId,
+  userId: string,
+  teamIds: readonly TeamId[],
+) {
+  const memberships = yield* MembershipStore
+  const role = yield* memberships.role(organizationId, userId)
+  if (Option.isNone(role)) return yield* new DeniedError()
+  if (isTeamWideRole(role.value)) return yield* Effect.void
+  const unique = [...new Set(teamIds)]
+  const memberTeams = yield* memberships.teams(userId, unique)
+  if (memberTeams.size !== unique.length) {
+    return yield* new DeniedError({ detail: "只能关联所属 team" })
+  }
+  return yield* Effect.void
+})
+
 export const projectsHandlers = HttpApiBuilder.group(api, "projects", (handlers) =>
   Effect.gen(function* () {
     const store = yield* ProjectStore
@@ -42,9 +59,10 @@ export const projectsHandlers = HttpApiBuilder.group(api, "projects", (handlers)
         return { projects: projects.map((project) => projectView(project, perms)) }
       }),
       createProject: Effect.fn("projects.create")(function* ({ payload }) {
-        const { role } = yield* requireRole(payload.organizationId)
+        const { role, userId } = yield* requireRole(payload.organizationId)
         if (!roleHasScope(role, "project:write")) return yield* new DeniedError()
         yield* requireOrganizationTeams(payload.organizationId, payload.teamIds)
+        yield* requireTargetTeamMembership(payload.organizationId, userId, payload.teamIds)
         const project = yield* store.create({
           organizationId: payload.organizationId,
           slug: payload.slug,
@@ -59,6 +77,14 @@ export const projectsHandlers = HttpApiBuilder.group(api, "projects", (handlers)
         const project = yield* store.get(params.projectId)
         if (payload.teamIds !== undefined) {
           yield* requireOrganizationTeams(project.organizationId, payload.teamIds)
+          const actor = yield* CurrentActor
+          if (actor.startsWith("user:")) {
+            yield* requireTargetTeamMembership(
+              project.organizationId,
+              actor.slice(5),
+              payload.teamIds,
+            )
+          }
         }
         const updated = yield* requireFound(
           store.update(params.projectId, {

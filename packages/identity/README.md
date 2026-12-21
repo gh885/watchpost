@@ -6,4 +6,4 @@ better-auth 经 `better-auth-effect` 复用 postgres 连接，HTTP 入口挂在 
 - 用户 token 支持全部 scope，可用 `--projects` 限定项目；组织 token 只能只读。
 - OAuth 须同时配置 client ID 与 secret，secret 支持 `_FILE`。
 
-密码重置邮件未接入：api 把重置链接写进服务日志。
+密码重置邮件未接入：api 只记录脱敏后的请求日志（不输出明文 token）；生产环境可通过 `AUTH_ALLOW_SIGNUP=false` 关闭自助注册。
