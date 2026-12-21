@@ -1,24 +1,37 @@
 import { assert, describe } from "@effect/vitest"
+import { AlertStore } from "@watchpost/alerts/service"
 import { EventIdSchema, type EventId, type ProjectEvent } from "@watchpost/events/interfaces"
 import { eventNodes } from "@watchpost/eventstore/db/schema"
 import { EventStore } from "@watchpost/eventstore/service"
 import { CorruptError, FailureSchema, UnavailableError } from "@watchpost/failure"
 import type { EventPayload } from "@watchpost/inbox"
-import { IngestQueue, OutcomeStore } from "@watchpost/inbox/service"
+import { IngestQueue, OutcomeStore, singleOutcome } from "@watchpost/inbox/service"
 import { IssueIdSchema } from "@watchpost/issues"
 import { IssueStore, type IssueDetailOptions } from "@watchpost/issues/service"
-import { Db } from "@watchpost/postgres"
+import { Database, Db } from "@watchpost/postgres"
 import { ProjectIdSchema, type ProjectId } from "@watchpost/projects"
 import { projects } from "@watchpost/projects/db/schema"
 import { ReleaseStore } from "@watchpost/releases/service"
 import { decodeJson, expectSome, makeDecoder, waitUntil } from "@watchpost/testing/effect"
 import { queryRows, withTestPostgresLayer } from "@watchpost/testing/postgres"
 import { and, eq, sql } from "drizzle-orm"
-import { Deferred, Effect, Layer, Option, References, Schema } from "effect"
+import {
+  DateTime,
+  Deferred,
+  Effect,
+  Exit,
+  Fiber,
+  Layer,
+  Option,
+  References,
+  Schema,
+  Scope,
+} from "effect"
 
 import { consumer } from "../src/consumer.ts"
 import { EventManager } from "../src/event_manager.ts"
 import { workerStoresLayer } from "../src/layer.ts"
+import { pruneExpired } from "../src/pruner.ts"
 
 const storageLayer = Layer.merge(
   workerStoresLayer({ artifactsRetentionDays: 30 }),
@@ -500,6 +513,296 @@ withTestPostgresLayer("Worker EventManager 与 consumer 集成不变量", worker
             )
           }),
         )
+      }),
+    )
+  })
+
+  describe("Pruner 保留与清理闭环及消费者优雅停机", () => {
+    const CountRowSchema = Schema.Struct({ count: Schema.Finite })
+    const countQuery = (statement: ReturnType<typeof sql>) =>
+      queryRows(statement, CountRowSchema).pipe(Effect.map(([row]) => row?.count ?? 0))
+
+    test.effect("pruneExpired 完整清理各类过期记录与孤儿产物，同时保留期内与仍被引用的数据", () =>
+      Effect.gen(function* () {
+        const manager = yield* EventManager
+        const queue = yield* IngestQueue
+        const outcomes = yield* OutcomeStore
+        const alerts = yield* AlertStore
+        const db = yield* Db
+
+        const pid = projectId("701")
+        yield* seedProject(pid, "pruner-test")
+
+        const nowMs = DateTime.toEpochMillis(yield* DateTime.now)
+        const expiredSec = Math.floor(nowMs / 1000) - 45 * 86_400
+        const freshSec = Math.floor(nowMs / 1000) - 2 * 86_400
+
+        const expiredEid = eventId(701)
+        const freshEid = eventId(702)
+
+        const expiredSaved = yield* manager.save(
+          makeProjectEvent({
+            projectId: pid,
+            eventId: expiredEid,
+            timestamp: expiredSec,
+            release: "pruner@0.1.0",
+            message: "Expired pruner error",
+          }),
+          {
+            receivedAt: expiredSec,
+            configRevision: 1,
+            projectRoot: Option.none(),
+            complete: Option.none(),
+          },
+        )
+        const freshSaved = yield* manager.save(
+          makeProjectEvent({
+            projectId: pid,
+            eventId: freshEid,
+            timestamp: freshSec,
+            release: "pruner@0.2.0",
+            message: "Fresh pruner error",
+          }),
+          {
+            receivedAt: freshSec,
+            configRevision: 1,
+            projectRoot: Option.none(),
+            complete: Option.none(),
+          },
+        )
+        assert.strictEqual(expiredSaved.kind, "stored")
+        assert.strictEqual(freshSaved.kind, "stored")
+        if (expiredSaved.kind !== "stored" || freshSaved.kind !== "stored") return
+
+        yield* db
+          .execute(
+            sql`UPDATE issue_action_log SET occurred_at = ${new Date(expiredSec * 1000)} WHERE type = 'event_counted' AND data->>'eventId' = ${expiredEid}`,
+          )
+          .pipe(Effect.orDie)
+        yield* db
+          .execute(
+            sql`INSERT INTO releases (id, organization_id, version, created_at)
+                VALUES (gen_random_uuid(), ${ORG_ID}, 'orphan@0.0.1', ${new Date(expiredSec * 1000)})`,
+          )
+          .pipe(Effect.orDie)
+
+        yield* outcomes.record(pid, expiredSec, [
+          singleOutcome({
+            eventId: Option.some(expiredEid),
+            category: "error",
+            outcome: "accepted",
+            reason: Option.none(),
+          }),
+        ])
+        yield* outcomes.record(pid, freshSec, [
+          singleOutcome({
+            eventId: Option.some(freshEid),
+            category: "error",
+            outcome: "accepted",
+            reason: Option.none(),
+          }),
+        ])
+
+        const rule = yield* alerts.createRule({
+          projectId: pid,
+          name: "清理验证规则",
+          condition: { type: "new_issue" },
+          throttleSeconds: 0,
+          enabled: true,
+          actions: [{ type: "webhook", url: "https://hooks.example.com/pruner" }],
+        })
+        yield* alerts.record({
+          ruleId: rule.id,
+          ruleName: rule.name,
+          actions: rule.actions,
+          projectId: pid,
+          issueId: issueId(expiredSaved.issueId),
+          eventId: expiredEid,
+          condition: rule.condition,
+          observed: 1,
+          firedAt: expiredSec,
+        })
+        yield* alerts.record({
+          ruleId: rule.id,
+          ruleName: rule.name,
+          actions: rule.actions,
+          projectId: pid,
+          issueId: issueId(freshSaved.issueId),
+          eventId: freshEid,
+          condition: rule.condition,
+          observed: 1,
+          firedAt: freshSec,
+        })
+        yield* db
+          .execute(
+            sql`UPDATE notification_outbox
+                SET created_at = ${new Date(expiredSec * 1000)}, state = 'delivered'
+                WHERE hit_id IN (SELECT id FROM alert_hits WHERE event_id = ${expiredEid})`,
+          )
+          .pipe(Effect.orDie)
+
+        const orphanBlobSha = "1".repeat(40)
+        const referencedBlobSha = "2".repeat(40)
+        yield* db
+          .execute(
+            sql`INSERT INTO artifact_blobs (checksum, size, content, created_at)
+                VALUES (${orphanBlobSha}, 4, '\\x01020304'::bytea, ${new Date(expiredSec * 1000)}),
+                       (${referencedBlobSha}, 4, '\\x05060708'::bytea, ${new Date(expiredSec * 1000)})`,
+          )
+          .pipe(Effect.orDie)
+        yield* db
+          .execute(
+            sql`INSERT INTO artifact_bundles (id, organization_id, checksum, size, artifact_count, has_debug_ids, created_at, expires_at)
+                VALUES (gen_random_uuid(), ${ORG_ID}, ${referencedBlobSha}, 4, 1, false, now(), now() + interval '10 days')`,
+          )
+          .pipe(Effect.orDie)
+
+        yield* queue.insert(
+          makePayload(
+            makeProjectEvent({ projectId: pid, eventId: eventId(703), timestamp: expiredSec }),
+            expiredSec,
+          ),
+        )
+        yield* db
+          .execute(
+            sql`UPDATE ingest_inbox SET state = 'completed', available_at = ${new Date(expiredSec * 1000)} WHERE event_id = ${eventId(703)}`,
+          )
+          .pipe(Effect.orDie)
+
+        const summary = yield* pruneExpired(30, 30)
+        assert.isAtLeast(summary.events, 1)
+        assert.isAtLeast(summary.outcomes, 1)
+        assert.isAtLeast(summary.outbox, 1)
+        assert.isAtLeast(summary.alertHits, 1)
+        assert.isAtLeast(summary.releases, 2)
+        assert.isAtLeast(summary.inbox, 1)
+
+        assert.strictEqual(
+          yield* countQuery(
+            sql`SELECT count(*)::int AS count FROM events WHERE event_id = ${expiredEid}`,
+          ),
+          0,
+        )
+        assert.strictEqual(
+          yield* countQuery(
+            sql`SELECT count(*)::int AS count FROM events WHERE event_id = ${freshEid}`,
+          ),
+          1,
+        )
+        assert.strictEqual(
+          yield* countQuery(
+            sql`SELECT count(*)::int AS count FROM alert_hits WHERE event_id = ${expiredEid}`,
+          ),
+          0,
+        )
+        assert.strictEqual(
+          yield* countQuery(
+            sql`SELECT count(*)::int AS count FROM alert_hits WHERE event_id = ${freshEid}`,
+          ),
+          1,
+        )
+        assert.strictEqual(
+          yield* countQuery(
+            sql`SELECT count(*)::int AS count FROM releases WHERE version IN ('pruner@0.1.0', 'orphan@0.0.1')`,
+          ),
+          0,
+        )
+        assert.strictEqual(
+          yield* countQuery(
+            sql`SELECT count(*)::int AS count FROM releases WHERE version = 'pruner@0.2.0'`,
+          ),
+          1,
+        )
+        assert.strictEqual(
+          yield* countQuery(
+            sql`SELECT count(*)::int AS count FROM artifact_blobs WHERE checksum = ${orphanBlobSha}`,
+          ),
+          0,
+          "无引用 artifact_blobs 必须被清理",
+        )
+        assert.strictEqual(
+          yield* countQuery(
+            sql`SELECT count(*)::int AS count FROM artifact_blobs WHERE checksum = ${referencedBlobSha}`,
+          ),
+          1,
+          "仍被未过期 bundle 引用的 artifact_blobs 必须保留",
+        )
+      }),
+    )
+
+    test.effect("Scope 关闭触发优雅停机：等待当前在途任务结算，并不再领取下一条任务", () =>
+      Effect.gen(function* () {
+        const queue = yield* IngestQueue
+        const outcomes = yield* OutcomeStore
+        const database = yield* Database
+        const pid = projectId("702")
+        const firstEid = eventId(711)
+        const secondEid = eventId(712)
+
+        const firstStarted = yield* Deferred.make<void>()
+        const releaseFirst = yield* Deferred.make<void>()
+
+        yield* queue.insert(
+          makePayload(
+            makeProjectEvent({ projectId: pid, eventId: firstEid, timestamp: 1_700_500_001 }),
+            1_700_500_001,
+          ),
+        )
+        yield* queue.insert(
+          makePayload(
+            makeProjectEvent({ projectId: pid, eventId: secondEid, timestamp: 1_700_500_002 }),
+            1_700_500_002,
+          ),
+        )
+
+        const fakeManager = Layer.succeed(
+          EventManager,
+          EventManager.of({
+            save: (event, options) =>
+              Effect.gen(function* () {
+                if (event.event.event_id === firstEid) {
+                  yield* Deferred.succeed(firstStarted, undefined)
+                  yield* Deferred.await(releaseFirst)
+                }
+                if (Option.isSome(options.complete)) {
+                  yield* database.transaction(options.complete.value)
+                }
+                return {
+                  kind: "stored" as const,
+                  eventId: event.event.event_id,
+                  issueId: "019845e1-682f-4b02-a706-3b2422d13f09",
+                }
+              }),
+          }),
+        )
+
+        const runner = consumer({
+          concurrency: 1,
+          leaseSeconds: 30,
+          maxAttempts: 2,
+          pollMilliseconds: 20,
+          retryBackoffCapSeconds: 60,
+        }).pipe(
+          Layer.provide(fakeManager),
+          Layer.provide(Layer.succeed(IngestQueue, queue)),
+          Layer.provide(Layer.succeed(OutcomeStore, outcomes)),
+        )
+
+        const scope = yield* Scope.make()
+        yield* Layer.buildWithScope(runner, scope)
+        yield* Deferred.await(firstStarted)
+
+        const closing = yield* Effect.forkChild(Scope.close(scope, Exit.void))
+        yield* Effect.sleep("50 millis")
+        assert.isUndefined(closing.pollUnsafe(), "在途任务未完成前，Scope 不应提前结束")
+
+        yield* Deferred.succeed(releaseFirst, undefined)
+        yield* Fiber.await(closing)
+
+        const firstRow = expectSome(yield* readInboxRow(firstEid))
+        const secondRow = expectSome(yield* readInboxRow(secondEid))
+        assert.strictEqual(firstRow.state, "completed", "在途任务必须完成结算")
+        assert.strictEqual(secondRow.state, "pending", "停机信号发出后不得再领取新任务")
       }),
     )
   })

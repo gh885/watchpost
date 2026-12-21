@@ -1,8 +1,11 @@
 import {
   artifactsRetentionDays,
   databaseUrl,
+  dbMaxConnections,
   eventRetentionDays,
+  logFormat,
   logLevel,
+  port,
   positiveInt,
 } from "@watchpost/runtime"
 import { Config, Effect, Schema, SchemaIssue } from "effect"
@@ -17,6 +20,7 @@ const inboxRetentionError = new Config.ConfigError(
 )
 
 export const workerConfig = Config.all({
+  healthPort: port("WORKER_HEALTH_PORT", 4402),
   concurrency: positiveInt("WORKER_CONCURRENCY", 4),
   leaseSeconds: positiveInt("WORKER_LEASE_SECONDS", 60),
   maxAttempts: positiveInt("WORKER_MAX_ATTEMPTS", 8),
@@ -30,6 +34,8 @@ export const workerConfig = Config.all({
     Config.withDefault(false),
   ),
   logLevel,
+  logFormat,
+  dbMaxConnections: dbMaxConnections(10),
   databaseUrl,
 }).pipe(
   Config.mapEffect((config) =>

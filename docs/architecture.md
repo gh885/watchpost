@@ -10,7 +10,7 @@
 
 客户端可见失败类即 RFC 9457 problem 声明，端点 `error:` 直接列出，无映射表；中文文案写进 `detail`/`reason`。失败值不带 `cause`（`atDatabase`/`atDecode` 把原始 `Cause` 打进日志）。drizzle/`effect/sql` 异常折成 `UnavailableError`，解码故障折成 `CorruptError`，`Database.transaction` 保留调用方失败类型；租约丢失返回 `false`。协议专属错误归 relay，不进 `packages/failure`。
 
-span 名等于函数名（`<域>.<动作>`）；`projectId`/`actor`/`scopes` 由授权中间件一次附加，路径标识在 handler 用 `annotateCurrentSpan`。仅当 `OTEL_EXPORTER_OTLP_ENDPOINT` 与 `OTEL_TRACES_EXPORTER=otlp` 同时存在时经 `OtlpTracer.layerFromConfig` 导出。
+span 名等于函数名（`<域>.<动作>`）；`projectId`/`actor`/`scopes` 由授权中间件一次附加，路径标识在 handler 用 `annotateCurrentSpan`。api、relay 与 worker 统一经 `Otlp.layerFromConfig` 导出（按标准 `OTEL_EXPORTER_OTLP_ENDPOINT` 与 `OTEL_*_EXPORTER=otlp` 配置）；入口中间件校验或生成 `x-request-id` 并写入响应头、日志与 span；`LOG_FORMAT=json` 切换结构化日志，`/ready` 检查数据库连通性。
 
 ## 授权
 

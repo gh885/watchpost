@@ -821,6 +821,9 @@ importers:
       '@watchpost/artifacts':
         specifier: workspace:*
         version: link:../../packages/artifacts
+      '@watchpost/contract':
+        specifier: workspace:*
+        version: link:../../packages/contract
       '@watchpost/events':
         specifier: workspace:*
         version: link:../../packages/events
@@ -1312,6 +1315,9 @@ importers:
       '@effect/platform-node':
         specifier: 'catalog:'
         version: 4.2.1(effect@4.2.1)(redis@6.4.0(@opentelemetry/api@1.10.0))
+      '@watchpost/postgres':
+        specifier: workspace:*
+        version: link:../postgres
       effect:
         specifier: 'catalog:'
         version: 4.2.1

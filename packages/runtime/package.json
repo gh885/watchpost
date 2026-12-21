@@ -5,12 +5,14 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
+    "./health": "./src/health.ts",
     "./provider": "./src/provider.ts",
     "./reporting": "./src/reporting.ts",
     "./runtime": "./src/runtime.ts"
   },
   "dependencies": {
     "@effect/platform-node": "catalog:",
+    "@watchpost/postgres": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {

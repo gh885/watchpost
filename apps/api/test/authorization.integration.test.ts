@@ -4,6 +4,7 @@ import { NodeHttpServer } from "@effect/platform-node"
 import { assert } from "@effect/vitest"
 import { AlertStore } from "@watchpost/alerts/service"
 import { EventIdSchema, type EventId } from "@watchpost/events/interfaces"
+import { UnavailableError } from "@watchpost/failure"
 import { AUTH_SCOPE_VALUES, type AuthScope, type OrgRole } from "@watchpost/identity"
 import { provisionIdentity, provisionToken } from "@watchpost/identity/db"
 import {
@@ -16,7 +17,7 @@ import {
 import { passwordResetNotifier } from "@watchpost/identity/service"
 import { OutcomeStore } from "@watchpost/inbox/service"
 import { IssueStore } from "@watchpost/issues/service"
-import { Db } from "@watchpost/postgres"
+import { Database, Db } from "@watchpost/postgres"
 import {
   OrganizationIdSchema,
   ProjectIdSchema,
@@ -217,6 +218,10 @@ const AlertRuleResponseSchema = Schema.Struct({
 const AssembleResponseSchema = Schema.Struct({
   state: Schema.String,
   missingChunks: Schema.Array(Schema.String),
+})
+
+const IssueReleasesResponseSchema = Schema.Struct({
+  releases: Schema.Array(Schema.Struct({ version: Schema.String })),
 })
 
 const SAMPLE_RULE = {
@@ -1194,6 +1199,215 @@ withTestPostgresLayer("API 授权与多租户隔离矩阵", authzExtensionLayer,
         `/api/${projS1.projectId}/issues`,
         { bearer: issued.token },
         "他人尝试吊销后，原个人令牌必须仍然有效",
+      )
+    }),
+  )
+
+  test.effect(
+    "匿名防枚举、Cookie CSRF 拦截、admin 跨团队建改项目、跨组织指派与 issueReleases 跨项目 IDOR 均被拒绝",
+    () =>
+      Effect.gen(function* () {
+        const env = yield* AuthzTestEnv
+
+        const orgA = yield* provisionOrgOwner({
+          email: "hardening-owner-a@watchpost.test",
+          organizationSlug: "hardening-org-a",
+          teamSlug: "alpha",
+        })
+        const orgB = yield* provisionOrgOwner({
+          email: "hardening-owner-b@watchpost.test",
+          organizationSlug: "hardening-org-b",
+          teamSlug: "beta",
+        })
+        const teamOther = yield* createAdditionalTeam(orgA.organizationId, "gamma")
+        const projA1 = yield* createProject(orgA.organizationId, "hardening-a1", [orgA.teamId])
+        const projA2 = yield* createProject(orgA.organizationId, "hardening-a2", [teamOther])
+        const issueA1 = yield* seedIssue(projA1.projectId, 901)
+        const issueA2 = yield* seedIssue(projA2.projectId, 902)
+
+        const adminA1 = yield* registerMember({
+          email: "hardening-admin-a1@watchpost.test",
+          organizationId: orgA.organizationId,
+          role: "admin",
+          teamIds: [orgA.teamId],
+        })
+
+        yield* env.expectStatus(
+          401,
+          "GET",
+          "/api/999999999/issues",
+          undefined,
+          "匿名访问不存在项目必须返回 401 而非 404，防止项目枚举",
+        )
+        yield* env.expectStatus(
+          401,
+          "GET",
+          "/api/organizations/019845e1-682f-4b02-a706-3b2422d13e99/usage",
+          undefined,
+          "匿名访问不存在组织必须返回 401 而非 404，防止组织枚举",
+        )
+
+        yield* env.expectStatus(
+          403,
+          "PATCH",
+          `/api/${projA1.projectId}/issues/${issueA1}/assignee`,
+          {
+            cookie: orgA.cookie,
+            headers: { origin: "https://evil.example.com" },
+            body: { assigneeId: orgA.userId },
+          },
+          "Cookie 写请求携带未受信任 Origin 必须被 CSRF 防护拒绝",
+        )
+        yield* env.expectStatus(
+          403,
+          "PATCH",
+          `/api/${projA1.projectId}/issues/${issueA1}/assignee`,
+          {
+            cookie: orgA.cookie,
+            headers: { "sec-fetch-site": "cross-site" },
+            body: { assigneeId: orgA.userId },
+          },
+          "Cookie 写请求携带 cross-site Sec-Fetch-Site 必须被拒绝",
+        )
+        yield* env.expectStatus(
+          200,
+          "PATCH",
+          `/api/${projA1.projectId}/issues/${issueA1}/assignee`,
+          {
+            cookie: orgA.cookie,
+            headers: { origin: env.apiUrl, "sec-fetch-site": "same-origin" },
+            body: { assigneeId: orgA.userId },
+          },
+          "同源 Cookie 写请求应放行",
+        )
+
+        yield* env.expectStatus(
+          403,
+          "POST",
+          "/api/projects",
+          {
+            cookie: adminA1.cookie,
+            body: {
+              organizationId: orgA.organizationId,
+              slug: "cross-team-project",
+              teamIds: [teamOther],
+            },
+          },
+          "admin 不得为非所属团队创建项目",
+        )
+        yield* env.expectStatus(
+          403,
+          "PATCH",
+          `/api/${projA1.projectId}/`,
+          {
+            cookie: adminA1.cookie,
+            body: { teamIds: [orgA.teamId, teamOther] },
+          },
+          "admin 不得把项目改绑到非所属团队",
+        )
+
+        yield* env.expectStatus(
+          400,
+          "PATCH",
+          `/api/${projA1.projectId}/issues/${issueA1}/assignee`,
+          {
+            cookie: orgA.cookie,
+            body: { assigneeId: orgB.userId },
+          },
+          "不得把 Issue 指派给其他组织的成员",
+        )
+
+        const db = yield* Db
+        yield* db
+          .execute(
+            sql`WITH rel AS (
+                  INSERT INTO releases (organization_id, version, created_at)
+                  VALUES (${orgA.organizationId}::uuid, 'hardening-cross@0.1.0', now())
+                  RETURNING id
+                ), linked AS (
+                  INSERT INTO release_projects (release_id, project_id, first_seen, last_seen)
+                  SELECT id, ${projA2.projectId}, now(), now() FROM rel
+                )
+                INSERT INTO group_releases (issue_id, release_id, environment, first_seen, last_seen)
+                SELECT ${issueA2}::uuid, id, 'prod', now(), now() FROM rel`,
+          )
+          .pipe(Effect.orDie)
+
+        const crossProject = yield* env.json(
+          IssueReleasesResponseSchema,
+          "GET",
+          `/api/${projA1.projectId}/issues/${issueA2}/releases`,
+          { cookie: adminA1.cookie },
+        )
+        assert.strictEqual(crossProject.status, 200)
+        assert.deepStrictEqual(
+          crossProject.body.releases,
+          [],
+          "不得通过 project A1 的路径泄漏 project A2 的 issueReleases",
+        )
+      }),
+  )
+
+  test.effect("健康探活 /health 与 /ready 反映数据库连通性，并透传 x-request-id", () =>
+    Effect.gen(function* () {
+      const env = yield* AuthzTestEnv
+
+      const health = yield* env.expectStatus(200, "GET", "/health", {
+        headers: { "x-request-id": "req-probe-123" },
+      })
+      assert.strictEqual(health.headers.get("x-request-id"), "req-probe-123")
+
+      const ready = yield* env.expectStatus(200, "GET", "/ready", {
+        headers: { "x-request-id": "bad/header" },
+      })
+      const generatedId = ready.headers.get("x-request-id")
+      assert.isNotNull(generatedId)
+      assert.notStrictEqual(generatedId, "bad/header")
+      assert.match(generatedId, /^[A-Za-z0-9._-]{1,128}$/)
+
+      yield* Effect.scoped(
+        Effect.gen(function* () {
+          const baseContext = yield* Effect.context<
+            TestPostgresServices | Layer.Success<typeof sharedStoresLayer>
+          >()
+          const database = yield* Database
+          const brokenServer = yield* NodeHttpServer.make(() => createServer(), {
+            host: "127.0.0.1",
+            port: 0,
+            gracefulShutdownTimeout: "1 second",
+          })
+          const brokenUrl = tcpUrlOf(brokenServer.address)
+          const brokenContext = Context.add(
+            baseContext,
+            Database,
+            Database.of({
+              ...database,
+              ping: Effect.fail(new UnavailableError({ reason: "SqlError" })),
+            }),
+          )
+          yield* Layer.build(
+            apiServerLayer({
+              authSecret: AUTH_SECRET,
+              authBaseUrl: brokenUrl,
+              authConsoleUrl: brokenUrl,
+              authTrustedOrigins: [brokenUrl],
+              pageSize: 25,
+              eventRetentionDays: 30,
+              disableListenLog: true,
+              disableLogger: true,
+            }).pipe(
+              Layer.provide([
+                Layer.succeed(HttpServer.HttpServer, brokenServer),
+                NodeHttpServer.layerHttpServices,
+                Layer.succeedContext(brokenContext),
+              ]),
+            ),
+          )
+          const liveness = yield* Effect.promise(() => fetchHttp(`${brokenUrl}/health`))
+          assert.strictEqual(liveness.status, 200, "数据库不可用时 /health 仍应保持 200")
+          const readiness = yield* Effect.promise(() => fetchHttp(`${brokenUrl}/ready`))
+          assert.strictEqual(readiness.status, 503, "数据库不可用时 /ready 必须返回 503")
+        }),
       )
     }),
   )

@@ -6,9 +6,12 @@ export {
   authSocialProviders,
   authTrustedOrigins,
   databaseUrl,
+  dbMaxConnections,
   eventRetentionDays,
   ingestUrl,
+  logFormat,
   logLevel,
   port,
   positiveInt,
+  type LogFormat,
 } from "./deployment.ts"

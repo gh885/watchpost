@@ -1,7 +1,7 @@
 import { ingestQueueLayer, outcomeStoreLayer } from "@watchpost/inbox/db"
 import { projectStoreLayer } from "@watchpost/projects/db"
 import { problemErrorReporter } from "@watchpost/runtime/reporting"
-import { httpServeOptions, webCryptoLayer } from "@watchpost/runtime/runtime"
+import { httpServeOptions, requestIdMiddleware, webCryptoLayer } from "@watchpost/runtime/runtime"
 import { Effect, Layer } from "effect"
 import { HttpMiddleware, HttpRouter, HttpServerRequest } from "effect/http"
 
@@ -25,8 +25,11 @@ export const relayServerLayer = (options: RelayServerOptions) =>
       ...options,
       middleware: (app) =>
         app.pipe(
+          requestIdMiddleware,
           HttpMiddleware.decompression(),
-          HttpMiddleware.cors({ exposedHeaders: ["x-sentry-rate-limits", "retry-after"] }),
+          HttpMiddleware.cors({
+            exposedHeaders: ["x-sentry-rate-limits", "retry-after", "x-request-id"],
+          }),
           Effect.provideService(HttpServerRequest.MaxBodySize, options.maxBodyBytes),
         ),
     }),

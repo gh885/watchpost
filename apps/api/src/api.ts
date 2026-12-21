@@ -1,5 +1,6 @@
 import { api } from "@watchpost/contract"
-import { Effect, Layer } from "effect"
+import { databaseHealth } from "@watchpost/runtime/health"
+import { Layer } from "effect"
 import { HttpApiBuilder, HttpApiMiddleware, HttpApiSwagger } from "effect/http-api"
 
 import { alertsHandlers } from "./alerts/handler.ts"
@@ -14,7 +15,7 @@ import { tracesHandlers } from "./traces/handler.ts"
 import { usageHandlers } from "./usage/handler.ts"
 
 const healthHandlers = HttpApiBuilder.group(api, "health", (handlers) =>
-  handlers.handle("health", () => Effect.succeed({ ok: true })),
+  handlers.handleAll(databaseHealth),
 )
 
 export const apiRoutes = (options?: { readonly exposeDocs?: boolean }) => {

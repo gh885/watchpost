@@ -48,6 +48,12 @@ export const authSocialProviders = Config.all({
   })),
 )
 
+export type LogFormat = "pretty" | "json"
+
 export const logLevel = Config.LogLevel("LOG_LEVEL").pipe(Config.withDefault("Info"))
+export const logFormat = Config.Literals(["pretty", "json"], "LOG_FORMAT").pipe(
+  Config.withDefault<LogFormat>("pretty"),
+)
+export const dbMaxConnections = (fallback: number) => positiveInt("DB_MAX_CONNECTIONS", fallback)
 export const port = (name: string, fallback: number) =>
   Config.Port(name).pipe(Config.withDefault(fallback))

@@ -35,82 +35,89 @@ export const snoozeExpiry = Layer.effectDiscard(
   }),
 )
 
+export const pruneExpired = Effect.fn("pruner.sweep")(function* (
+  eventRetentionDays: number,
+  inboxRetentionDays: number,
+) {
+  const store = yield* EventStore
+  const inbox = yield* IngestQueue
+  const outcomes = yield* OutcomeStore
+  const artifacts = yield* ArtifactStore
+  const releaseStore = yield* ReleaseStore
+  const issueStore = yield* IssueStore
+  const actionLog = yield* ActionLog
+  const traces = yield* TraceStore
+  const alerts = yield* AlertStore
+  const outbox = yield* NotificationOutbox
+  const database = yield* Database
+  const now = yield* DateTime.now
+  const eventBefore = DateTime.toDate(DateTime.subtract(now, { days: eventRetentionDays }))
+  const removed = yield* store.prune(eventBefore, SWEEP_BATCH_SIZE)
+  yield* logIf(removed.events > 0 || removed.nodes > 0, "已清理过期事件", removed)
+  const removedSpans = yield* traces.prune(eventBefore, SWEEP_BATCH_SIZE)
+  yield* logIf(removedSpans > 0, "已清理过期 Span", { removed: removedSpans })
+  const removedIssueOccurrences = yield* issueStore.pruneOccurrences(eventBefore, SWEEP_BATCH_SIZE)
+  yield* logIf(removedIssueOccurrences > 0, "已清理过期性能问题记录", {
+    removed: removedIssueOccurrences,
+  })
+  const removedOutcomes = yield* outcomes.prune(eventBefore, SWEEP_BATCH_SIZE)
+  yield* logIf(removedOutcomes > 0, "已清理过期用量记录", { removed: removedOutcomes })
+  const removedOccurrences = yield* actionLog.pruneOccurrences(eventBefore, SWEEP_BATCH_SIZE)
+  yield* logIf(removedOccurrences > 0, "已清理过期事件事实", { removed: removedOccurrences })
+  const removedOutbox = yield* outbox.prune(eventBefore, SWEEP_BATCH_SIZE)
+  yield* logIf(removedOutbox > 0, "已清理过期通知投递记录", { removed: removedOutbox })
+  const removedAlertHits = yield* alerts.pruneHits(eventBefore, SWEEP_BATCH_SIZE)
+  yield* logIf(removedAlertHits > 0, "已清理过期告警命中记录", { removed: removedAlertHits })
+  const removedInbox = yield* inbox.prune(
+    DateTime.toDate(DateTime.subtract(now, { days: inboxRetentionDays })),
+    SWEEP_BATCH_SIZE,
+  )
+  yield* logIf(removedInbox > 0, "已清理过期 Inbox 记录", { removed: removedInbox })
+  let totalReleases = 0
+  let totalIssueLinks = 0
+  for (;;) {
+    const batch = yield* database.transaction(
+      Effect.gen(function* () {
+        const pruned = yield* releaseStore.prune(eventBefore, RELEASE_PRUNE_BATCH_SIZE)
+        const links = pruned.length > 0 ? yield* issueStore.forgetReleases(pruned) : 0
+        return { releases: pruned.length, issueLinks: links }
+      }),
+    )
+    totalReleases += batch.releases
+    totalIssueLinks += batch.issueLinks
+    if (batch.releases < RELEASE_PRUNE_BATCH_SIZE) break
+  }
+  yield* logIf(totalReleases > 0, "已清理过期 Release", {
+    releases: totalReleases,
+    issueLinks: totalIssueLinks,
+  })
+  const removedArtifacts = yield* artifacts.prune(DateTime.toDate(now))
+  yield* logIf(
+    removedArtifacts.bundles > 0 || removedArtifacts.chunks > 0,
+    "已清理过期产物",
+    removedArtifacts,
+  )
+  return {
+    events: removed.events,
+    nodes: removed.nodes,
+    spans: removedSpans,
+    issueOccurrences: removedIssueOccurrences,
+    outcomes: removedOutcomes,
+    actionOccurrences: removedOccurrences,
+    outbox: removedOutbox,
+    alertHits: removedAlertHits,
+    inbox: removedInbox,
+    releases: totalReleases,
+    issueLinks: totalIssueLinks,
+    artifacts: removedArtifacts,
+  }
+})
+
 export const pruner = (eventRetentionDays: number, inboxRetentionDays: number) =>
   Layer.effectDiscard(
-    Effect.gen(function* () {
-      const store = yield* EventStore
-      const inbox = yield* IngestQueue
-      const outcomes = yield* OutcomeStore
-      const artifacts = yield* ArtifactStore
-      const releaseStore = yield* ReleaseStore
-      const issueStore = yield* IssueStore
-      const actionLog = yield* ActionLog
-      const traces = yield* TraceStore
-      const alerts = yield* AlertStore
-      const outbox = yield* NotificationOutbox
-      const database = yield* Database
-      yield* periodicTask(
-        SWEEP_INTERVAL,
-        "清理过期数据失败",
-        Effect.gen(function* () {
-          const now = yield* DateTime.now
-          const eventBefore = DateTime.toDate(DateTime.subtract(now, { days: eventRetentionDays }))
-          const removed = yield* store.prune(eventBefore, SWEEP_BATCH_SIZE)
-          yield* logIf(removed.events > 0 || removed.nodes > 0, "已清理过期事件", removed)
-          const removedSpans = yield* traces.prune(eventBefore, SWEEP_BATCH_SIZE)
-          yield* logIf(removedSpans > 0, "已清理过期 Span", { removed: removedSpans })
-          const removedIssueOccurrences = yield* issueStore.pruneOccurrences(
-            eventBefore,
-            SWEEP_BATCH_SIZE,
-          )
-          yield* logIf(removedIssueOccurrences > 0, "已清理过期性能问题记录", {
-            removed: removedIssueOccurrences,
-          })
-          const removedOutcomes = yield* outcomes.prune(eventBefore, SWEEP_BATCH_SIZE)
-          yield* logIf(removedOutcomes > 0, "已清理过期用量记录", { removed: removedOutcomes })
-          const removedOccurrences = yield* actionLog.pruneOccurrences(
-            eventBefore,
-            SWEEP_BATCH_SIZE,
-          )
-          yield* logIf(removedOccurrences > 0, "已清理过期事件事实", {
-            removed: removedOccurrences,
-          })
-          const removedOutbox = yield* outbox.prune(eventBefore, SWEEP_BATCH_SIZE)
-          yield* logIf(removedOutbox > 0, "已清理过期通知投递记录", { removed: removedOutbox })
-          const removedAlertHits = yield* alerts.pruneHits(eventBefore, SWEEP_BATCH_SIZE)
-          yield* logIf(removedAlertHits > 0, "已清理过期告警命中记录", {
-            removed: removedAlertHits,
-          })
-          const removedInbox = yield* inbox.prune(
-            DateTime.toDate(DateTime.subtract(now, { days: inboxRetentionDays })),
-            SWEEP_BATCH_SIZE,
-          )
-          yield* logIf(removedInbox > 0, "已清理过期 Inbox 记录", { removed: removedInbox })
-          let totalReleases = 0
-          let totalIssueLinks = 0
-          for (;;) {
-            const batch = yield* database.transaction(
-              Effect.gen(function* () {
-                const pruned = yield* releaseStore.prune(eventBefore, RELEASE_PRUNE_BATCH_SIZE)
-                const links = pruned.length > 0 ? yield* issueStore.forgetReleases(pruned) : 0
-                return { releases: pruned.length, issueLinks: links }
-              }),
-            )
-            totalReleases += batch.releases
-            totalIssueLinks += batch.issueLinks
-            if (batch.releases < RELEASE_PRUNE_BATCH_SIZE) break
-          }
-          yield* logIf(totalReleases > 0, "已清理过期 Release", {
-            releases: totalReleases,
-            issueLinks: totalIssueLinks,
-          })
-          const removedArtifacts = yield* artifacts.prune(DateTime.toDate(now))
-          yield* logIf(
-            removedArtifacts.bundles > 0 || removedArtifacts.chunks > 0,
-            "已清理过期产物",
-            removedArtifacts,
-          )
-        }),
-      )
-    }),
+    periodicTask(
+      SWEEP_INTERVAL,
+      "清理过期数据失败",
+      pruneExpired(eventRetentionDays, inboxRetentionDays),
+    ),
   )

@@ -21,18 +21,17 @@ import { live as postgres } from "@watchpost/postgres"
 import { projectKeyStoreLayer, projectStoreLayer } from "@watchpost/projects/db"
 import { releaseStoreLayer } from "@watchpost/releases/db"
 import { problemErrorReporter as reporting } from "@watchpost/runtime/reporting"
-import { httpServeOptions, webCryptoLayer } from "@watchpost/runtime/runtime"
+import {
+  GRACEFUL_SHUTDOWN_TIMEOUT,
+  httpServeOptions,
+  observabilityLayer,
+  requestIdMiddleware,
+  webCryptoLayer,
+} from "@watchpost/runtime/runtime"
 import { traceStoreLayer } from "@watchpost/traces/db"
 import { Effect, Layer, Option, type Redacted } from "effect"
-import {
-  FetchHttpClient,
-  HttpMiddleware,
-  HttpRouter,
-  HttpServerRequest,
-  HttpServerRespondable,
-} from "effect/http"
+import { HttpMiddleware, HttpRouter, HttpServerRequest, HttpServerRespondable } from "effect/http"
 import { NetAddress } from "effect/net"
-import { OtlpSerialization, OtlpTracer } from "effect/observability"
 
 import { WebhookPolicy } from "./alerts/handler.ts"
 import { apiRoutes } from "./api.ts"
@@ -123,11 +122,6 @@ const csrfGuard = (allowedOrigins: ReadonlySet<string>) =>
     }),
   )
 
-const tracing = OtlpTracer.layerFromConfig({ resource: { serviceName: "watchpost-api" } }).pipe(
-  Layer.provide(OtlpSerialization.layerJson),
-  Layer.provide(FetchHttpClient.layer),
-)
-
 export const apiStoresLayer = (options: ApiStoresOptions) =>
   Layer.provideMerge(
     Layer.mergeAll(
@@ -167,10 +161,12 @@ export const apiServerLayer = (options: ApiServerOptions) => {
       ...options,
       middleware: (app) =>
         app.pipe(
+          requestIdMiddleware,
           csrfGuard(allowedOrigins),
           HttpMiddleware.xForwardedHeaders({ trustedProxies: isTrustedProxy }),
           HttpMiddleware.cors({
             allowedOrigins: [...options.authTrustedOrigins],
+            exposedHeaders: ["x-request-id"],
             credentials: true,
           }),
         ),
@@ -226,8 +222,11 @@ export const appLayer = (config: ApiConfig) =>
           yield* Effect.logInfo("password reset requested", { email })
         }),
       ),
-      postgres({ url: config.databaseUrl }),
-      NodeHttpServer.layer(() => createServer(), { port: config.port }),
-      tracing,
+      postgres({ url: config.databaseUrl, maxConnections: config.dbMaxConnections }),
+      NodeHttpServer.layer(() => createServer(), {
+        port: config.port,
+        gracefulShutdownTimeout: GRACEFUL_SHUTDOWN_TIMEOUT,
+      }),
+      observabilityLayer("watchpost-api"),
     ]),
   )
