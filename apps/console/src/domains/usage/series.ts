@@ -1,6 +1,8 @@
 import { Array, Option } from "effect"
 import type { TFunction } from "i18next"
 
+import type { UsageCategory } from "./queries.ts"
+
 export const OUTCOME_KEYS = [
   "accepted",
   "filtered",
@@ -8,13 +10,9 @@ export const OUTCOME_KEYS = [
   "invalid",
   "clientDiscard",
 ] as const
-export const SUMMARY_KEYS = [
-  "total",
-  "accepted",
-  "rateLimited",
-  "invalid",
-  "clientDiscard",
-] as const
+export const SUMMARY_KEYS = ["total", "accepted", "filtered", "rateLimited", "invalid"] as const
+
+export type UsageSummaryKey = (typeof SUMMARY_KEYS)[number]
 
 export type UsageOutcomeKey = (typeof OUTCOME_KEYS)[number]
 export type UsageGroup = {
@@ -45,6 +43,23 @@ export const outcomeLabels = (
   invalid: t("usage.outcome.invalid"),
   clientDiscard: t("usage.outcome.clientDiscard"),
 })
+
+export const categoryLabel = (t: TFunction<"settings">, category: UsageCategory): string =>
+  category === "transaction" ? t("usage.category.transaction") : t("usage.category.error")
+
+export const summaryLabels = (
+  t: TFunction<"settings">,
+  category: UsageCategory,
+): Record<UsageSummaryKey, string> => {
+  const name = categoryLabel(t, category)
+  return {
+    total: t("usage.cards.total", { category: name }),
+    accepted: t("usage.cards.accepted", { category: name }),
+    filtered: t("usage.cards.filtered", { category: name }),
+    rateLimited: t("usage.cards.rateLimited", { category: name }),
+    invalid: t("usage.cards.invalid", { category: name }),
+  }
+}
 
 export type ProjectUsageRow = {
   readonly projectId: string

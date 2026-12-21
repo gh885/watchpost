@@ -1,5 +1,6 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query"
 import type { Issue } from "@watchpost/contract"
+import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
 import { occurrenceKeys } from "#/domains/events/detail/event-view.ts"
@@ -74,6 +75,33 @@ function StackPreview({ issue, projectId }: { readonly issue: Issue; readonly pr
   )
 }
 
+function PerformancePreview({ issue }: { readonly issue: Issue }) {
+  const { t } = useTranslation("issues")
+  const evidence = Option.getOrElse(issue.evidence_display, () => [])
+  if (evidence.length === 0) {
+    return (
+      <div data-slot="issue-preview-message" className="p-4 text-xs text-muted-foreground">
+        {Option.getOrElse(issue.subtitle, () => t("feed.noStackTrace"))}
+      </div>
+    )
+  }
+  return (
+    <div data-slot="issue-performance-preview" className="flex flex-col text-left">
+      {evidence.map((item) => (
+        <div
+          key={`${item.name}:${item.value}`}
+          data-slot="issue-stack-frame"
+          data-in-app={item.important || undefined}
+          className="flex flex-col gap-1 border-b border-border-secondary px-3 py-2 text-xs last:border-b-0"
+        >
+          <span className="font-medium text-muted-foreground">{item.name}</span>
+          <span className="font-mono break-all text-foreground">{item.value}</span>
+        </div>
+      ))}
+    </div>
+  )
+}
+
 export function IssuePreview({
   issue,
   projectId,
@@ -92,7 +120,11 @@ export function IssuePreview({
         {title}
       </HoverCardTrigger>
       <HoverCardContent side="top" align="start" sideOffset={8}>
-        <StackPreview issue={issue} projectId={projectId} />
+        {issue.issue_category === "performance" ? (
+          <PerformancePreview issue={issue} />
+        ) : (
+          <StackPreview issue={issue} projectId={projectId} />
+        )}
       </HoverCardContent>
     </HoverCard>
   )

@@ -1,5 +1,10 @@
 import type { QueryClient } from "@tanstack/react-query"
-import { EVENT_TYPE_VALUES, LEVEL_VALUES } from "@watchpost/contract"
+import {
+  EVENT_TYPE_VALUES,
+  ISSUE_CATEGORY_VALUES,
+  ISSUE_TYPE_VALUES,
+  LEVEL_VALUES,
+} from "@watchpost/contract"
 import { EVENT_SEARCH_FIELD_KEYS, EVENT_SEARCH_KNOWN_KEYS } from "@watchpost/issues"
 import type { TFunction } from "i18next"
 
@@ -54,6 +59,12 @@ const KNOWN_ISSUE_SEARCH_KEYS = new Set([
   "last_seen",
   "lastseen",
   "date",
+  "issue.category",
+  "category",
+  "issue.type",
+  "type",
+  "issue_category",
+  "issue_type",
 ])
 
 const EVENT_FIELD_VALUE_KEYS = [
@@ -126,6 +137,20 @@ const issueKeyOptions = (
         { value: "medium", label: t("feed.medium") },
         { value: "low", label: t("feed.low") },
       ],
+    },
+    {
+      key: "issue.category",
+      description: t("search.keyIssueCategory"),
+      values: ISSUE_CATEGORY_VALUES.map((value) => ({
+        value,
+        description:
+          value === "performance" ? t("search.categoryPerformance") : t("search.categoryError"),
+      })),
+    },
+    {
+      key: "issue.type",
+      description: t("search.keyIssueType"),
+      values: ISSUE_TYPE_VALUES.map((value) => ({ value, description: value })),
     },
     {
       key: "times_seen",

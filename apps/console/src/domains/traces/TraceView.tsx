@@ -1,175 +1,88 @@
-import { Link } from "@tanstack/react-router"
-import type { TraceError, TraceResponse, TraceSpan } from "@watchpost/contract"
+import type { TraceResponse } from "@watchpost/contract"
 import { Option } from "effect"
+import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import { formatTime } from "#/shared/lib/format.ts"
-import { Badge, Card, CardContent, CardHeader, CardTitle } from "@/index.ts"
+import { SearchInput } from "#/shared/ui/SearchInput.tsx"
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/index.ts"
 
-import { formatTraceDuration } from "./format.ts"
-import { layoutTrace, traceBoundsOf } from "./layout.ts"
-
-const durationMs = (start: number, end: number): number => Math.max(0, (end - start) * 1000)
-
-const optText = (value: Option.Option<string>, fallback: string): string =>
-  Option.getOrElse(value, () => fallback)
-
-const spanLabel = (span: TraceSpan): string =>
-  Option.getOrElse(
-    Option.orElse(span.description, () => span.op),
-    () => span.span_id,
-  )
-
-const spanStatus = (span: TraceSpan): string | undefined => Option.getOrUndefined(span.status)
-
-function ErrorList({
-  errors,
-  projectId,
-}: {
-  readonly errors: readonly TraceError[]
-  readonly projectId: string
-}) {
-  const { t, i18n } = useTranslation("traces")
-  if (errors.length === 0) return null
-  return (
-    <section className="flex flex-col gap-2">
-      <h2 className="text-sm font-medium">{t("errors.title", { count: errors.length })}</h2>
-      <div className="overflow-hidden rounded-md border">
-        {errors.map((error) => (
-          <div
-            key={error.event_id}
-            className="flex items-center gap-3 border-b px-3 py-2 text-xs last:border-b-0"
-          >
-            <Badge variant="destructive">
-              {Option.getOrElse(error.level, () => t("errors.levelFallback"))}
-            </Badge>
-            <Link
-              to="/issues/$issueId"
-              params={{ issueId: error.issue_id }}
-              search={{ projectId, eventId: error.event_id }}
-              className="min-w-0 flex-1 truncate text-foreground hover:text-link"
-            >
-              {error.title}
-            </Link>
-            <span className="shrink-0 font-mono text-muted-foreground">
-              {formatTime(error.timestamp, i18n.language)}
-            </span>
-            <span className="w-24 shrink-0 truncate text-end font-mono text-muted-foreground">
-              {optText(error.transaction, t("errors.noTransaction"))}
-            </span>
-          </div>
-        ))}
-      </div>
-    </section>
-  )
-}
+import { SpanDetails } from "./SpanDetails.tsx"
+import { TraceDetailHeader } from "./TraceDetailHeader.tsx"
+import { TraceWaterfallPreview } from "./TraceWaterfallPreview.tsx"
 
 export function TraceView({
   trace,
+  traceId,
   projectId,
+  projectSlug,
+  selectedSpanId,
+  onSelectSpan,
 }: {
   readonly trace: TraceResponse
+  readonly traceId: string
   readonly projectId: string
+  readonly projectSlug: string | undefined
+  readonly selectedSpanId: string | undefined
+  readonly onSelectSpan: (spanId: string | undefined) => void
 }) {
-  const { t, i18n } = useTranslation("traces")
-  const nodes = layoutTrace(trace.spans, trace.errors)
-  const bounds = traceBoundsOf(trace)
-  const totalMs = bounds.duration * 1000
-  const timelineMs = Math.max(totalMs, 1)
-  const rootNames = [...new Set(trace.spans.filter((span) => span.is_transaction).map(spanLabel))]
-
+  const { t } = useTranslation("traces")
+  const [spanFilter, setSpanFilter] = useState("")
+  const selectedSpan =
+    selectedSpanId === undefined
+      ? undefined
+      : trace.spans.find((span) => span.span_id === selectedSpanId)
+  const selectedErrors =
+    selectedSpan === undefined
+      ? []
+      : trace.errors.filter((error) => Option.contains(error.span_id, selectedSpan.span_id))
   return (
     <div className="flex flex-col gap-4">
-      <Card>
-        <CardHeader>
-          <CardTitle>{rootNames[0] ?? trace.trace_id}</CardTitle>
-          <div className="flex flex-wrap items-center gap-3 text-xs text-muted-foreground">
-            <span className="font-mono">{trace.trace_id}</span>
-            <span>{t("summary.spans", { count: trace.spans.length })}</span>
-            <span>{t("summary.errors", { count: trace.errors.length })}</span>
-            <span>
-              {t("summary.duration", {
-                duration: formatTraceDuration(totalMs, { locale: i18n.language }),
-              })}
-            </span>
-          </div>
-        </CardHeader>
-        <CardContent className="flex flex-col gap-4">
-          {nodes.length === 0 ? (
-            <p className="text-xs text-muted-foreground">{t("empty.spans")}</p>
-          ) : (
-            <div className="flex flex-col gap-1.5">
-              {nodes.map(({ span, depth, errors }) => {
-                const start = durationMs(bounds.start, span.start_timestamp)
-                const duration = durationMs(span.start_timestamp, span.end_timestamp)
-                const left = (start / timelineMs) * 100
-                const width = Math.max((duration / timelineMs) * 100, 1)
-                const status = spanStatus(span)
-                const failed = status !== undefined && status !== "ok" && status !== "cancelled"
-                return (
-                  <div
-                    key={span.span_id}
-                    className="rounded-md border bg-surface px-3 py-2"
-                    data-transaction={span.is_transaction || undefined}
-                  >
-                    <div className="flex min-w-0 items-center gap-2">
-                      <span
-                        className="flex min-w-0 flex-1 items-center gap-2"
-                        style={{ paddingInlineStart: `${depth * 16}px` }}
-                      >
-                        <Badge variant={span.is_transaction ? "secondary" : "outline"}>
-                          {span.is_transaction
-                            ? t("span.transaction")
-                            : optText(span.op, t("span.defaultOp"))}
-                        </Badge>
-                        <span className="truncate text-xs text-foreground" title={spanLabel(span)}>
-                          {spanLabel(span)}
-                        </span>
-                        {status !== undefined && (
-                          <Badge variant={failed ? "destructive" : "default"}>{status}</Badge>
-                        )}
-                        {errors.length > 0 && (
-                          <Badge variant="destructive">
-                            {t("span.errors", { count: errors.length })}
-                          </Badge>
-                        )}
-                      </span>
-                      <span className="shrink-0 font-mono text-xs text-muted-foreground">
-                        {formatTraceDuration(duration, { locale: i18n.language })}
-                      </span>
-                    </div>
-                    <div className="relative mt-1.5 h-2 overflow-hidden rounded-sm bg-neutral-muted">
-                      <div
-                        className={
-                          failed
-                            ? "absolute h-full rounded-sm bg-destructive"
-                            : "absolute h-full rounded-sm bg-primary"
-                        }
-                        style={{ left: `${left}%`, width: `${Math.min(width, 100 - left)}%` }}
-                      />
-                    </div>
-                    <div className="mt-1 flex flex-wrap gap-3 font-mono text-micro text-muted-foreground">
-                      <span>{span.span_id}</span>
-                      {Option.isSome(span.parent_span_id) && (
-                        <span>{t("span.parent", { id: span.parent_span_id.value })}</span>
-                      )}
-                      {Option.isSome(span.release) && (
-                        <span>{t("span.release", { release: span.release.value })}</span>
-                      )}
-                      {Option.isSome(span.environment) && (
-                        <span>
-                          {t("span.environment", { environment: span.environment.value })}
-                        </span>
-                      )}
-                    </div>
-                  </div>
-                )
-              })}
+      <TraceDetailHeader trace={trace} traceId={traceId} projectSlug={projectSlug} />
+      {trace.spans.length === 0 && trace.errors.length === 0 ? (
+        <div className="rounded-md border bg-card">
+          <Empty>
+            <EmptyHeader>
+              <EmptyTitle>{t("empty.spans")}</EmptyTitle>
+              <EmptyDescription>{t("detail.emptyDescription")}</EmptyDescription>
+            </EmptyHeader>
+          </Empty>
+        </div>
+      ) : (
+        <div className="flex flex-col items-start gap-4 xl:flex-row">
+          <section className="flex w-full min-w-0 flex-col gap-3 xl:flex-1">
+            <div className="flex flex-wrap items-center justify-between gap-2">
+              <h2 className="text-sm font-medium text-foreground">{t("detail.waterfall")}</h2>
+              <SearchInput
+                className="h-8 w-56"
+                value={spanFilter}
+                onChange={setSpanFilter}
+                placeholder={t("detail.searchSpans")}
+              />
             </div>
+            <TraceWaterfallPreview
+              trace={trace}
+              traceId={traceId}
+              projectId={projectId}
+              mode="trace"
+              selectedSpanId={selectedSpanId ?? null}
+              spanFilter={spanFilter}
+              onSelectSpan={(span) => {
+                onSelectSpan(span?.span_id)
+              }}
+            />
+          </section>
+          {selectedSpan !== undefined && (
+            <SpanDetails
+              span={selectedSpan}
+              errors={selectedErrors}
+              projectId={projectId}
+              onClose={() => {
+                onSelectSpan(undefined)
+              }}
+            />
           )}
-          <ErrorList errors={trace.errors} projectId={projectId} />
-        </CardContent>
-      </Card>
+        </div>
+      )}
     </div>
   )
 }

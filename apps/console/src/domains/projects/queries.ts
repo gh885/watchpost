@@ -6,7 +6,12 @@ import {
   useQuery,
   useQueryClient,
 } from "@tanstack/react-query"
-import type { CreateProjectArgs, ProjectListItem, UpdateProjectArgs } from "@watchpost/contract"
+import type {
+  CreateProjectArgs,
+  ProjectListItem,
+  UpdateProjectArgs,
+  UpdateProjectConfigArgs,
+} from "@watchpost/contract"
 import { Option } from "effect"
 
 import { useActiveOrganization } from "#/domains/organizations/queries.ts"
@@ -35,6 +40,31 @@ export const projectQueries = {
         : skipToken,
     }),
 }
+
+export const projectConfigQueries = {
+  detail: (projectId: string) =>
+    queryOptions({
+      queryKey: [...projectScope(projectId), "config"] as const,
+      queryFn: ({ signal }) =>
+        runApi(
+          (api) =>
+            api.projects.getProjectConfig({ params: { projectId: decodeProjectId(projectId) } }),
+          signal,
+        ),
+    }),
+}
+
+export const useUpdateProjectConfig = (projectId: string) =>
+  useInvalidatingMutation(
+    (payload: UpdateProjectConfigArgs["payload"]) =>
+      runApi((api) =>
+        api.projects.updateProjectConfig({
+          params: { projectId: decodeProjectId(projectId) },
+          payload,
+        }),
+      ),
+    () => [[...projectScope(projectId), "config"]],
+  )
 
 export const projectKeyQueries = {
   list: (projectId: string) =>

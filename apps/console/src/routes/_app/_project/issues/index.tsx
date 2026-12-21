@@ -6,7 +6,7 @@ import type { Issue } from "@watchpost/contract"
 import { parseIssueSearch } from "@watchpost/issues"
 import { getUnixTime, subHours } from "date-fns"
 import { Option } from "effect"
-import { useDeferredValue, useState } from "react"
+import { useDeferredValue, useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { sessionQueries } from "#/auth/client.ts"
@@ -40,6 +40,7 @@ import { pageHead } from "#/shared/router/route.ts"
 import { Badge, Button, Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/index.ts"
 
 const EMPTY_ISSUES: readonly Issue[] = []
+const EMPTY_SELECTION: readonly string[] = []
 
 export const Route = createFileRoute("/_app/_project/issues/")({
   validateSearch: parseIssuesSearch,
@@ -94,7 +95,8 @@ function IssuesRoute() {
     key,
     ids: [],
   })
-  const selected = selection.key === key ? selection.ids : []
+  const selected = selection.key === key ? selection.ids : EMPTY_SELECTION
+  const selectedSet = useMemo(() => new Set(selected), [selected])
   const batch = useBatchIssueStatus(projectId)
   const merge = useMergeIssues(projectId)
   const priorityMutation = useIssuePriority(projectId)
@@ -234,6 +236,9 @@ function IssuesRoute() {
                 }}
                 batch={{
                   busy: batch.isPending || merge.isPending,
+                  canMerge: !issues.some(
+                    (issue) => selectedSet.has(issue.id) && issue.issue_category === "performance",
+                  ),
                   onMerge: () => {
                     merge.mutate(
                       selected,

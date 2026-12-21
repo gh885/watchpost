@@ -17,12 +17,14 @@ export function IssueDetailToolbar({
   onSearchChange,
   asideOpen,
   onToggleAside,
+  showSearch = true,
 }: {
   readonly projectId: string
   readonly search: IssueDetailSearch
   readonly onSearchChange: (patch: IssueDetailSearchPatch) => void
   readonly asideOpen: boolean
   readonly onToggleAside: () => void
+  readonly showSearch?: boolean
 }) {
   const { t } = useTranslation("issues")
   const queryClient = useQueryClient()
@@ -49,22 +51,25 @@ export function IssueDetailToolbar({
           }}
         />
       </ButtonGroup>
-      <div className="console-issue-detail-search flex min-w-0 flex-1">
-        <SearchBar
-          id="issue-event-search"
-          scopeKey={projectId}
-          className="min-w-0 flex-1"
-          ariaLabel={t("detail.toolbar.filterEvents")}
-          placeholder={t("detail.toolbar.filterEvents")}
-          value={search.query ?? ""}
-          parseQuery={parseEventSearchTokens}
-          filterKeySections={sections}
-          onChange={(query) => {
-            onSearchChange({ query: query === "" ? undefined : query, eventId: undefined })
-          }}
-          labels={issueSearchLabels(t)}
-        />
-      </div>
+      {showSearch && (
+        <div className="console-issue-detail-search flex min-w-0 flex-1">
+          <SearchBar
+            id="issue-event-search"
+            scopeKey={projectId}
+            className="min-w-0 flex-1"
+            ariaLabel={t("detail.toolbar.filterEvents")}
+            placeholder={t("detail.toolbar.filterEvents")}
+            value={search.query ?? ""}
+            parseQuery={parseEventSearchTokens}
+            filterKeySections={sections}
+            onChange={(query) => {
+              onSearchChange({ query: query === "" ? undefined : query, eventId: undefined })
+            }}
+            labels={issueSearchLabels(t)}
+          />
+        </div>
+      )}
+      {!showSearch && <div className="min-w-0 flex-1" />}
       <div
         className="console-issue-detail-aside relative z-1 ml-auto flex shrink-0 items-center"
         data-open={asideOpen}

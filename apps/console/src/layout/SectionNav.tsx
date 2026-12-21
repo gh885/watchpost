@@ -93,6 +93,21 @@ export function SectionNav({ section }: { readonly section: SectionId }) {
           </SidebarMenu>
         ) : section === "settings" ? (
           <SettingsNavigation />
+        ) : section === "performance" ? (
+          <SidebarMenu className="console-section-menu">
+            <NavMenuLink
+              to="/performance"
+              isActive={pathname === "/performance" || pathname.startsWith("/performance/")}
+            >
+              <span>{t("performance.overview")}</span>
+            </NavMenuLink>
+            <NavMenuLink
+              to="/traces"
+              isActive={pathname === "/traces" || pathname.startsWith("/traces/")}
+            >
+              <span>{t("performance.traces")}</span>
+            </NavMenuLink>
+          </SidebarMenu>
         ) : (
           <SidebarMenu className="console-section-menu">
             <NavMenuLink to={section === "dashboards" ? "/dashboards" : "/monitors"} isActive>
@@ -133,7 +148,14 @@ function NavMenuLink({
   isActive,
   children,
 }: {
-  readonly to: "/issues" | "/events" | "/events/releases" | "/dashboards" | "/monitors"
+  readonly to:
+    | "/issues"
+    | "/events"
+    | "/events/releases"
+    | "/performance"
+    | "/traces"
+    | "/dashboards"
+    | "/monitors"
   readonly search?: IssuesSearch
   readonly isActive?: boolean
   readonly children: ReactNode

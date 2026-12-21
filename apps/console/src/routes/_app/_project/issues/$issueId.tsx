@@ -12,6 +12,7 @@ import { IssueCopyAsMenu } from "#/domains/issues/detail/CopyAsMenu.tsx"
 import { demoDetailSections } from "#/domains/issues/detail/demo.ts"
 import { IssueEventsTable } from "#/domains/issues/detail/EventsTable.tsx"
 import { IssueDetailHeader, type IssueProject } from "#/domains/issues/detail/Header.tsx"
+import { PerformanceIssueBody } from "#/domains/issues/detail/PerformanceIssue.tsx"
 import { IssueDetailRail } from "#/domains/issues/detail/Rail.tsx"
 import {
   IssueEventTabs,
@@ -52,6 +53,10 @@ const ASIDE_STORAGE_KEY = "watchpost.issue-detail.aside"
 const parseAsideOpen = (raw: Option.Option<string>): boolean =>
   Option.getOrElse(raw, () => "open") !== "closed"
 const serializeAsideOpen = (open: boolean): string => (open ? "open" : "closed")
+
+function scrollToOccurrences() {
+  document.getElementById("performance-occurrences")?.scrollIntoView({ block: "start" })
+}
 
 export const Route = createFileRoute("/_app/_project/issues/$issueId")({
   validateSearch: parseIssueDetailSearch,
@@ -196,12 +201,13 @@ function IssueDetailContent({
   const queryDiagnostic = queryValidation.diagnostics[0]
   const eventFilters: IssueEventFilters = compact({ ...filters, query: search.query })
   const { data: issue } = useSuspenseQuery(issueQueries.detail(projectId, issueId, filters))
+  const isPerformance = issue.issue_category === "performance"
   const eventQuery = useQuery(
     issueQueries.event(
       projectId,
       issueId,
       compact({ ...eventFilters, eventId: search.eventId }),
-      queryDiagnostic === undefined,
+      !isPerformance && queryDiagnostic === undefined,
     ),
   )
   const members = useQuery(organizationQueries.members(organizationId))
@@ -258,10 +264,12 @@ function IssueDetailContent({
           )
         }}
         onShowEvents={() => {
-          onSearchChange({ panel: "events" })
+          if (isPerformance) scrollToOccurrences()
+          else onSearchChange({ panel: "events" })
         }}
         onShowUsers={() => {
-          openDrawer("user")
+          if (isPerformance) scrollToOccurrences()
+          else openDrawer("user")
         }}
       />
       <div className="console-issue-detail-body grid flex-1 items-stretch bg-card">
@@ -272,94 +280,105 @@ function IssueDetailContent({
             onSearchChange={onSearchChange}
             asideOpen={asideOpen}
             onToggleAside={toggleAside}
+            showSearch={!isPerformance}
           />
           <IssueRetentionNotice start={filters.start} />
-          <div className="mt-3 flex items-stretch gap-2">
-            <IssueEventVolume volume={demoDetailSections.volume} />
-            <IssueTagsPanel
-              projectId={projectId}
-              issueId={issue.id}
-              environment={search.environment}
-              start={filters.start}
-              end={filters.end}
-              onShowAll={() => {
-                openDrawer()
-              }}
-            />
-          </div>
-          {queryDiagnostic !== undefined ? (
-            <div className="mt-3">
-              <QueryError
-                title={t("search.errorTitle")}
-                description={issueSearchErrorMessage(
-                  queryDiagnostic,
-                  queryDiagnostic.key,
-                  queryDiagnostic.value,
-                  t,
-                )}
-              />
-            </div>
+          {isPerformance ? (
+            <PerformanceIssueBody projectId={projectId} issue={issue} filters={filters} />
           ) : (
             <>
-              <IssueEventTabs
-                view={view}
-                projectId={projectId}
-                copyAs={
-                  selectedEvent && (
-                    <IssueCopyAsMenu issue={issue} slug={project.slug} event={selectedEvent} />
-                  )
-                }
-                first={first}
-                latest={latest}
-                previous={previous}
-                next={next}
-                selected={selectedEvent?.event.event_id}
-                mode={mode}
-                onSelect={(eventId) => {
-                  onSearchChange({ eventId })
-                }}
-                onViewChange={(nextView) => {
-                  onSearchChange({ panel: nextView === "events" ? "events" : undefined })
-                }}
-                onModeChange={(nextMode) => {
-                  const target =
-                    nextMode === "recommended" ? undefined : nextMode === "first" ? first : latest
-                  if (nextMode === "recommended" || target !== undefined)
-                    onSearchChange({ eventId: target })
-                }}
-              />
-              {view === "events" ? (
-                <IssueEventsTable
-                  key={search.query ?? ""}
+              <div className="mt-3 flex items-stretch gap-2">
+                <IssueEventVolume volume={demoDetailSections.volume} />
+                <IssueTagsPanel
                   projectId={projectId}
                   issueId={issue.id}
-                  filters={eventFilters}
-                  selected={selectedEvent?.event.event_id}
-                  onSelect={(eventId) => {
-                    onSearchChange({ eventId, panel: undefined })
+                  environment={search.environment}
+                  start={filters.start}
+                  end={filters.end}
+                  onShowAll={() => {
+                    openDrawer()
                   }}
                 />
-              ) : eventQuery.isPending ? (
-                <QueryPendingSkeleton />
-              ) : eventQuery.isLoadingError ? (
-                <QueryError
-                  onRetry={() => {
-                    void eventQuery.refetch()
-                  }}
-                />
-              ) : Option.isNone(eventQuery.data.selected) ? (
-                <Empty>
-                  <EmptyHeader>
-                    <EmptyTitle>{t("detail.body.noEvent")}</EmptyTitle>
-                    <EmptyDescription>{t("detail.body.noEventDescription")}</EmptyDescription>
-                  </EmptyHeader>
-                </Empty>
+              </div>
+              {queryDiagnostic !== undefined ? (
+                <div className="mt-3">
+                  <QueryError
+                    title={t("search.errorTitle")}
+                    description={issueSearchErrorMessage(
+                      queryDiagnostic,
+                      queryDiagnostic.key,
+                      queryDiagnostic.value,
+                      t,
+                    )}
+                  />
+                </div>
               ) : (
-                <EventBody
-                  event={eventQuery.data.selected.value}
-                  projectId={projectId}
-                  onShowTag={openDrawer}
-                />
+                <>
+                  <IssueEventTabs
+                    view={view}
+                    projectId={projectId}
+                    copyAs={
+                      selectedEvent && (
+                        <IssueCopyAsMenu issue={issue} slug={project.slug} event={selectedEvent} />
+                      )
+                    }
+                    first={first}
+                    latest={latest}
+                    previous={previous}
+                    next={next}
+                    selected={selectedEvent?.event.event_id}
+                    mode={mode}
+                    onSelect={(eventId) => {
+                      onSearchChange({ eventId })
+                    }}
+                    onViewChange={(nextView) => {
+                      onSearchChange({ panel: nextView === "events" ? "events" : undefined })
+                    }}
+                    onModeChange={(nextMode) => {
+                      const target =
+                        nextMode === "recommended"
+                          ? undefined
+                          : nextMode === "first"
+                            ? first
+                            : latest
+                      if (nextMode === "recommended" || target !== undefined)
+                        onSearchChange({ eventId: target })
+                    }}
+                  />
+                  {view === "events" ? (
+                    <IssueEventsTable
+                      key={search.query ?? ""}
+                      projectId={projectId}
+                      issueId={issue.id}
+                      filters={eventFilters}
+                      selected={selectedEvent?.event.event_id}
+                      onSelect={(eventId) => {
+                        onSearchChange({ eventId, panel: undefined })
+                      }}
+                    />
+                  ) : eventQuery.isPending ? (
+                    <QueryPendingSkeleton />
+                  ) : eventQuery.isLoadingError ? (
+                    <QueryError
+                      onRetry={() => {
+                        void eventQuery.refetch()
+                      }}
+                    />
+                  ) : Option.isNone(eventQuery.data.selected) ? (
+                    <Empty>
+                      <EmptyHeader>
+                        <EmptyTitle>{t("detail.body.noEvent")}</EmptyTitle>
+                        <EmptyDescription>{t("detail.body.noEventDescription")}</EmptyDescription>
+                      </EmptyHeader>
+                    </Empty>
+                  ) : (
+                    <EventBody
+                      event={eventQuery.data.selected.value}
+                      projectId={projectId}
+                      onShowTag={openDrawer}
+                    />
+                  )}
+                </>
               )}
             </>
           )}

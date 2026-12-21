@@ -22,6 +22,7 @@ import {
 
 export function IssueBatchActions({
   busy,
+  canMerge,
   selected,
   projectId,
   projectSlug,
@@ -32,6 +33,7 @@ export function IssueBatchActions({
   onMarkRead,
 }: {
   readonly busy: boolean
+  readonly canMerge: boolean
   readonly selected: readonly string[]
   readonly projectId: string
   readonly projectSlug: string
@@ -90,7 +92,7 @@ export function IssueBatchActions({
             <Button
               variant="outline"
               size="xs"
-              disabled={busy || selected.length < 2}
+              disabled={busy || !canMerge || selected.length < 2}
               onClick={onMerge}
             />
           }

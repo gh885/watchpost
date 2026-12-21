@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next"
 
 import { formatTraceDuration } from "./format.ts"
 import { layoutTrace, traceBoundsOf, type TraceBounds } from "./layout.ts"
+import { spanBarColor } from "./palette.ts"
 import {
   TraceVitalLine,
   TraceVitalPill,
@@ -17,27 +18,6 @@ import {
 } from "./TraceVitals.tsx"
 
 const MAX_ROWS = 24
-
-const BAR_PALETTE = [
-  "#7553FF",
-  "#5D3EB2",
-  "#50219C",
-  "#7C2282",
-  "#B0009C",
-  "#F0369A",
-  "#FA6769",
-  "#FF9838",
-  "#FFD00E",
-  "#BACE05",
-  "#67C800",
-  "#7553FF",
-  "#5D3EB2",
-  "#50219C",
-  "#7C2282",
-  "#B0009C",
-  "#F0369A",
-  "#FA6769",
-] as const
 
 type Severity = "error" | "warning" | "info"
 
@@ -110,27 +90,6 @@ const severityOfLevel = (level: Option.Option<string>): Severity => {
   return "info"
 }
 
-const letterIndex = (letter: string): number => {
-  const index = "abcdefghijklmnopqrstuvwxyz".indexOf(letter)
-  return index <= 0 ? 0 : index
-}
-
-const pickBarColor = (op: Option.Option<string>): string => {
-  const input = Option.getOrNull(op)
-  if (input === null || input.length < 3) return BAR_PALETTE[4]
-  if (input === "default") return BAR_PALETTE[4]
-  if (input === "transaction") return BAR_PALETTE[8]
-  if (input === "http") return BAR_PALETTE[10]
-  if (input === "db") return BAR_PALETTE[17]
-  const index =
-    (letterIndex(input[0] ?? "") +
-      letterIndex(input[1] ?? "") +
-      letterIndex(input[2] ?? "") +
-      letterIndex(input[3] ?? "")) %
-    BAR_PALETTE.length
-  return BAR_PALETTE[index] ?? BAR_PALETTE[0]
-}
-
 const ratioOf = (timestamp: number, bounds: TraceBounds): number =>
   bounds.duration <= 0
     ? 0.5
@@ -168,11 +127,11 @@ const ticksOf = (bounds: TraceBounds): readonly Tick[] => {
   return ticks
 }
 
-const collapseRows = (rows: readonly PreviewRow[]): readonly PreviewRow[] => {
-  if (rows.length <= MAX_ROWS) return rows
+const collapseRows = (rows: readonly PreviewRow[], limit = MAX_ROWS): readonly PreviewRow[] => {
+  if (rows.length <= limit) return rows
   const currentIndex = rows.findIndex((row) => "current" in row && row.current)
   const focusIndex = currentIndex >= 0 ? currentIndex : 0
-  const windowSize = MAX_ROWS - 2
+  const windowSize = limit - 2
   const start = Number.clamp(focusIndex - Math.floor(windowSize / 2), {
     minimum: 0,
     maximum: rows.length - windowSize,
@@ -282,7 +241,7 @@ const spanRowOf = (
   severity: graph.spanSeverity.get(span.span_id),
   left: ratioOf(span.start_timestamp, bounds) * 100,
   width: widthPercentOf(span.start_timestamp, span.end_timestamp, bounds),
-  barColor: pickBarColor(span.op),
+  barColor: spanBarColor(span.op),
   markers: errors.map((error) =>
     Number.clamp(ratioOf(error.timestamp, bounds) * 100, { minimum: 2, maximum: 98 }),
   ),
@@ -310,14 +269,68 @@ const errorOnlyRows = (
   ]
 }
 
+const rowMatchesFilter = (row: SpanRow | ErrorRow, filter: string): boolean => {
+  if (row.kind === "error") {
+    return row.error.title.toLowerCase().includes(filter)
+  }
+  const op = Option.getOrElse(row.span.op, () => "")
+  const description = Option.getOrElse(row.span.description, () => "")
+  return (
+    op.toLowerCase().includes(filter) ||
+    description.toLowerCase().includes(filter) ||
+    row.span.span_id.toLowerCase().includes(filter)
+  )
+}
+
+const filterSpanRows = (
+  rows: readonly PreviewRow[],
+  graph: SpanGraph,
+  filter: string,
+): readonly PreviewRow[] => {
+  const query = filter.trim().toLowerCase()
+  if (query === "") return rows
+  const kept = new Set<string>()
+  for (const row of rows) {
+    if (row.kind !== "span" || !rowMatchesFilter(row, query)) continue
+    let cursor: string | undefined = row.span.span_id
+    while (cursor !== undefined && !kept.has(cursor)) {
+      kept.add(cursor)
+      cursor = graph.parentOf.get(cursor)
+    }
+  }
+  return rows.filter((row) => {
+    if (row.kind === "span") return kept.has(row.span.span_id)
+    if (row.kind === "error") return rowMatchesFilter(row, query)
+    return row.kind === "trace"
+  })
+}
+
+const collapseOrFilter = (
+  rows: readonly PreviewRow[],
+  options: { readonly collapse: boolean; readonly filter: string },
+): readonly PreviewRow[] => (options.collapse ? collapseRows(rows) : rows)
+
 const buildRows = (
   trace: TraceResponse,
   bounds: TraceBounds,
   currentEventId: string,
   currentSpanId: Option.Option<string>,
+  options: { readonly collapse: boolean; readonly filter: string },
 ): readonly PreviewRow[] => {
   const nodes = layoutTrace(trace.spans, trace.errors)
-  if (nodes.length === 0) return collapseRows(errorOnlyRows(trace, bounds, currentEventId))
+  if (nodes.length === 0) {
+    const errorRows = errorOnlyRows(trace, bounds, currentEventId)
+    const query = options.filter.trim().toLowerCase()
+    const filtered =
+      query === ""
+        ? errorRows
+        : errorRows.filter(
+            (row) =>
+              row.kind === "trace" ||
+              (row.kind === "error" && row.error.title.toLowerCase().includes(query)),
+          )
+    return collapseOrFilter(filtered, options)
+  }
   const graph = spanGraphOf(trace)
   const currentErrorExists = trace.errors.some((error) => error.event_id === currentEventId)
   const activeSpanId = Option.getOrNull(currentSpanId)
@@ -345,7 +358,7 @@ const buildRows = (
   for (const error of trace.errors) {
     if (!attached.has(error.event_id)) rows.push(errorRowOf(error, 1, currentEventId, bounds))
   }
-  return collapseRows(rows)
+  return collapseOrFilter(filterSpanRows(rows, graph, options.filter), options)
 }
 
 const rowStyle = (depth: number, extra = 0): CSSProperties => ({
@@ -599,16 +612,25 @@ export function TraceWaterfallPreview({
   trace,
   traceId,
   projectId,
-  eventId,
-  spanId,
+  eventId = "",
+  spanId = Option.none(),
+  mode = "preview",
+  selectedSpanId,
+  spanFilter = "",
+  onSelectSpan,
 }: {
   readonly trace: TraceResponse
   readonly traceId: string
   readonly projectId: string
-  readonly eventId: string
-  readonly spanId: Option.Option<string>
+  readonly eventId?: string
+  readonly spanId?: Option.Option<string>
+  readonly mode?: "preview" | "trace"
+  readonly selectedSpanId?: string | null
+  readonly spanFilter?: string
+  readonly onSelectSpan?: (span: TraceSpan | null) => void
 }) {
   const { t } = useTranslation("issues")
+  const traceMode = mode === "trace"
   const baseBounds = useMemo(() => traceBoundsOf(trace), [trace])
   const vitalIndicators = useMemo(() => vitalIndicatorsOf(trace.spans), [trace.spans])
   const bounds = useMemo(() => {
@@ -630,14 +652,19 @@ export function TraceWaterfallPreview({
     [bounds, vitalIndicators],
   )
   const rows = useMemo(
-    () => buildRows(trace, bounds, eventId, spanId),
-    [trace, bounds, eventId, spanId],
+    () =>
+      buildRows(trace, bounds, eventId, spanId, {
+        collapse: !traceMode,
+        filter: traceMode ? spanFilter : "",
+      }),
+    [bounds, eventId, spanFilter, spanId, trace, traceMode],
   )
   const gridRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {
     const grid = gridRef.current
-    const current = grid?.querySelector<HTMLElement>('[data-current="true"]')
+    const selector = traceMode ? '[data-selected="true"]' : '[data-current="true"]'
+    const current = grid?.querySelector<HTMLElement>(selector)
     if (!grid || !current) return () => undefined
     const frame = window.requestAnimationFrame(() => {
       const target = current.offsetTop - (grid.clientHeight - current.offsetHeight) / 2
@@ -646,33 +673,72 @@ export function TraceWaterfallPreview({
     return () => {
       window.cancelAnimationFrame(frame)
     }
-  }, [rows, eventId])
+  }, [rows, eventId, selectedSpanId, traceMode])
+
+  const renderRowContent = (
+    row: TraceRootRow | SpanRow | ErrorRow | MissingRow,
+    index: number,
+  ) => ({
+    className: "console-issue-detail-trace-row",
+    "data-severity": row.severity,
+    "data-kind": row.kind,
+    "data-stripe": index % 2 === 1 || undefined,
+    children: (
+      <>
+        <RowLeft row={row} traceId={traceId} />
+        <RowRight row={row} ticks={ticks} vitals={vitals} />
+      </>
+    ),
+  })
 
   return (
     <div ref={gridRef} className="console-issue-detail-trace-grid">
       <TickLabels ticks={ticks} vitals={vitals} />
-      {rows.map((row, index) =>
-        row.kind === "gap" ? (
-          <div key={row.key} className="console-issue-detail-trace-gap">
-            {t("detail.trace.collapsed", { count: row.count })}
-          </div>
-        ) : (
-          <Link
+      {rows.map((row, index) => {
+        if (row.kind === "gap") {
+          return (
+            <div key={row.key} className="console-issue-detail-trace-gap">
+              {t("detail.trace.collapsed", { count: row.count })}
+            </div>
+          )
+        }
+        const content = renderRowContent(row, index)
+        if (!traceMode) {
+          return (
+            <Link
+              key={row.key}
+              {...content}
+              to="/traces/$traceId"
+              params={{ traceId }}
+              search={{ projectId }}
+              data-current={row.current || undefined}
+            />
+          )
+        }
+        if (row.kind === "error") {
+          return (
+            <Link
+              key={row.key}
+              {...content}
+              to="/issues/$issueId"
+              params={{ issueId: row.error.issue_id }}
+              search={{ projectId, eventId: row.error.event_id }}
+            />
+          )
+        }
+        const selected = row.kind === "span" && row.span.span_id === selectedSpanId
+        return (
+          <button
             key={row.key}
-            to="/traces/$traceId"
-            params={{ traceId }}
-            search={{ projectId }}
-            className="console-issue-detail-trace-row"
-            data-current={row.current || undefined}
-            data-severity={row.severity}
-            data-kind={row.kind}
-            data-stripe={index % 2 === 1 || undefined}
-          >
-            <RowLeft row={row} traceId={traceId} />
-            <RowRight row={row} ticks={ticks} vitals={vitals} />
-          </Link>
-        ),
-      )}
+            {...content}
+            type="button"
+            data-selected={selected || undefined}
+            onClick={() => {
+              onSelectSpan?.(row.kind === "span" ? row.span : null)
+            }}
+          />
+        )
+      })}
     </div>
   )
 }

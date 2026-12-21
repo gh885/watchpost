@@ -2,15 +2,13 @@ import { barY, defineChart, stack } from "@tanstack/charts"
 import { crosshair } from "@tanstack/charts/crosshair"
 import { scaleBand } from "@tanstack/charts/scales/band"
 import { scaleLinear } from "@tanstack/charts/scales/linear"
-import { scaleOrdinal } from "@tanstack/charts/scales/ordinal"
-import { tooltip } from "@tanstack/charts/tooltip"
-import { portal } from "@tanstack/charts/tooltip/portal"
 import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
 import { dateFormat, numberFormat } from "#/shared/lib/format.ts"
-import { CHART_THEME, Chart } from "@/components/chart/chart.tsx"
+import { Chart } from "@/components/chart/chart.tsx"
 
+import { USAGE_CHART_BASE, USAGE_TOOLTIP_BASE, usageColorScale } from "./chartOptions.ts"
 import type { UsageTransform } from "./search.ts"
 import {
   accumulateAll,
@@ -148,22 +146,10 @@ export function UsageChart({
           },
         },
       },
-      color: {
-        scale: () =>
-          scaleOrdinal<UsageOutcomeKey, string>()
-            .domain(visible)
-            .range(visible.map((key) => SERIES_COLOR[key])),
-      },
-      margin: { top: 8, right: 8 },
-      theme: CHART_THEME,
-      focus: "group-x",
-      maxFocusDistance: Number.POSITIVE_INFINITY,
+      color: usageColorScale(visible, SERIES_COLOR),
+      ...USAGE_CHART_BASE,
       tooltip: {
-        use: tooltip,
-        portal,
-        anchor: "group-center",
-        placement: ["top", "right", "left", "bottom"],
-        sort: "color-domain",
+        ...USAGE_TOOLTIP_BASE,
         content: (points) => {
           const interval = points[0]?.xValue
           const nonZero = points.filter((point) => point.datum.value > 0)
@@ -193,11 +179,6 @@ export function UsageChart({
   }
 
   return (
-    <Chart
-      definition={definition}
-      height={256}
-      initialWidth={720}
-      ariaLabel={t("usage.chart.title")}
-    />
+    <Chart definition={definition} height={256} initialWidth={720} ariaLabel={t("usage.title")} />
   )
 }

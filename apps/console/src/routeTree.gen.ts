@@ -20,6 +20,7 @@ import { Route as AuthLoginRouteImport } from './routes/_auth/login'
 import { Route as AuthResetPasswordRouteImport } from './routes/_auth/reset-password'
 import { Route as AppProjectEventsRouteImport } from './routes/_app/_project/events'
 import { Route as AppProjectIssuesRouteImport } from './routes/_app/_project/issues'
+import { Route as AppProjectPerformanceRouteImport } from './routes/_app/_project/performance'
 import { Route as AppSettingsIndexRouteImport } from './routes/_app/settings/index'
 import { Route as AppSettingsAccountRouteImport } from './routes/_app/settings/account'
 import { Route as AppSettingsOrganizationRouteImport } from './routes/_app/settings/organization'
@@ -27,6 +28,9 @@ import { Route as AppProjectEventsIndexRouteImport } from './routes/_app/_projec
 import { Route as AppProjectEventsEventIdRouteImport } from './routes/_app/_project/events/$eventId'
 import { Route as AppProjectIssuesIndexRouteImport } from './routes/_app/_project/issues/index'
 import { Route as AppProjectIssuesIssueIdRouteImport } from './routes/_app/_project/issues/$issueId'
+import { Route as AppProjectPerformanceIndexRouteImport } from './routes/_app/_project/performance/index'
+import { Route as AppProjectPerformanceSummaryRouteImport } from './routes/_app/_project/performance/summary'
+import { Route as AppProjectTracesIndexRouteImport } from './routes/_app/_project/traces/index'
 import { Route as AppProjectTracesTraceIdRouteImport } from './routes/_app/_project/traces/$traceId'
 import { Route as AppSettingsAccountSectionRouteImport } from './routes/_app/settings/account/$section'
 import { Route as AppSettingsOrganizationSectionRouteImport } from './routes/_app/settings/organization/$section'
@@ -42,6 +46,7 @@ import { Route as AppSettingsProjectsProjectIdIndexRouteImport } from './routes/
 import { Route as AppSettingsProjectsProjectIdSectionRouteImport } from './routes/_app/settings/projects/$projectId/$section'
 import { Route as AppSettingsProjectsProjectIdAlertsRouteImport } from './routes/_app/settings/projects/$projectId/alerts'
 import { Route as AppSettingsProjectsProjectIdKeysRouteImport } from './routes/_app/settings/projects/$projectId/keys'
+import { Route as AppSettingsProjectsProjectIdQuotasRouteImport } from './routes/_app/settings/projects/$projectId/quotas'
 import { Route as AppSettingsProjectsProjectIdTeamsRouteImport } from './routes/_app/settings/projects/$projectId/teams'
 import { Route as AppSettingsProjectsProjectIdSourceMapsIndexRouteImport } from './routes/_app/settings/projects/$projectId/source-maps.index'
 import { Route as AppSettingsProjectsProjectIdSourceMapsBundleIdRouteImport } from './routes/_app/settings/projects/$projectId/source-maps.$bundleId'
@@ -98,6 +103,11 @@ const AppProjectIssuesRoute = AppProjectIssuesRouteImport.update({
   path: '/issues',
   getParentRoute: () => AppProjectRoute,
 } as any)
+const AppProjectPerformanceRoute = AppProjectPerformanceRouteImport.update({
+  id: '/performance',
+  path: '/performance',
+  getParentRoute: () => AppProjectRoute,
+} as any)
 const AppSettingsIndexRoute = AppSettingsIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -132,6 +142,23 @@ const AppProjectIssuesIssueIdRoute = AppProjectIssuesIssueIdRouteImport.update({
   id: '/$issueId',
   path: '/$issueId',
   getParentRoute: () => AppProjectIssuesRoute,
+} as any)
+const AppProjectPerformanceIndexRoute =
+  AppProjectPerformanceIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => AppProjectPerformanceRoute,
+  } as any)
+const AppProjectPerformanceSummaryRoute =
+  AppProjectPerformanceSummaryRouteImport.update({
+    id: '/summary',
+    path: '/summary',
+    getParentRoute: () => AppProjectPerformanceRoute,
+  } as any)
+const AppProjectTracesIndexRoute = AppProjectTracesIndexRouteImport.update({
+  id: '/traces/',
+  path: '/traces/',
+  getParentRoute: () => AppProjectRoute,
 } as any)
 const AppProjectTracesTraceIdRoute = AppProjectTracesTraceIdRouteImport.update({
   id: '/traces/$traceId',
@@ -222,6 +249,12 @@ const AppSettingsProjectsProjectIdKeysRoute =
     path: '/keys',
     getParentRoute: () => AppSettingsProjectsProjectIdRoute,
   } as any)
+const AppSettingsProjectsProjectIdQuotasRoute =
+  AppSettingsProjectsProjectIdQuotasRouteImport.update({
+    id: '/quotas',
+    path: '/quotas',
+    getParentRoute: () => AppSettingsProjectsProjectIdRoute,
+  } as any)
 const AppSettingsProjectsProjectIdTeamsRoute =
   AppSettingsProjectsProjectIdTeamsRouteImport.update({
     id: '/teams',
@@ -250,11 +283,13 @@ export interface FileRoutesByFullPath {
   '/reset-password': typeof AuthResetPasswordRoute
   '/events': typeof AppProjectEventsRouteWithChildren
   '/issues': typeof AppProjectIssuesRouteWithChildren
+  '/performance': typeof AppProjectPerformanceRouteWithChildren
   '/settings/account': typeof AppSettingsAccountRouteWithChildren
   '/settings/organization': typeof AppSettingsOrganizationRouteWithChildren
   '/settings/': typeof AppSettingsIndexRoute
   '/events/$eventId': typeof AppProjectEventsEventIdRoute
   '/issues/$issueId': typeof AppProjectIssuesIssueIdRoute
+  '/performance/summary': typeof AppProjectPerformanceSummaryRoute
   '/traces/$traceId': typeof AppProjectTracesTraceIdRoute
   '/settings/account/$section': typeof AppSettingsAccountSectionRoute
   '/settings/organization/$section': typeof AppSettingsOrganizationSectionRoute
@@ -263,12 +298,15 @@ export interface FileRoutesByFullPath {
   '/settings/projects/$projectId': typeof AppSettingsProjectsProjectIdRouteWithChildren
   '/events/': typeof AppProjectEventsIndexRoute
   '/issues/': typeof AppProjectIssuesIndexRoute
+  '/performance/': typeof AppProjectPerformanceIndexRoute
+  '/traces/': typeof AppProjectTracesIndexRoute
   '/events/releases/$version': typeof AppProjectEventsReleasesVersionRoute
   '/settings/account/api/auth-tokens': typeof AppSettingsAccountApiAuthTokensRoute
   '/settings/organization/projects/new': typeof AppSettingsOrganizationProjectsNewRoute
   '/settings/projects/$projectId/$section': typeof AppSettingsProjectsProjectIdSectionRoute
   '/settings/projects/$projectId/alerts': typeof AppSettingsProjectsProjectIdAlertsRoute
   '/settings/projects/$projectId/keys': typeof AppSettingsProjectsProjectIdKeysRoute
+  '/settings/projects/$projectId/quotas': typeof AppSettingsProjectsProjectIdQuotasRoute
   '/settings/projects/$projectId/teams': typeof AppSettingsProjectsProjectIdTeamsRoute
   '/events/releases/': typeof AppProjectEventsReleasesIndexRoute
   '/settings/organization/projects/': typeof AppSettingsOrganizationProjectsIndexRoute
@@ -287,18 +325,22 @@ export interface FileRoutesByTo {
   '/settings': typeof AppSettingsIndexRoute
   '/events/$eventId': typeof AppProjectEventsEventIdRoute
   '/issues/$issueId': typeof AppProjectIssuesIssueIdRoute
+  '/performance/summary': typeof AppProjectPerformanceSummaryRoute
   '/traces/$traceId': typeof AppProjectTracesTraceIdRoute
   '/settings/account/$section': typeof AppSettingsAccountSectionRoute
   '/settings/organization/$section': typeof AppSettingsOrganizationSectionRoute
   '/settings/organization/stats': typeof AppSettingsOrganizationStatsRoute
   '/events': typeof AppProjectEventsIndexRoute
   '/issues': typeof AppProjectIssuesIndexRoute
+  '/performance': typeof AppProjectPerformanceIndexRoute
+  '/traces': typeof AppProjectTracesIndexRoute
   '/events/releases/$version': typeof AppProjectEventsReleasesVersionRoute
   '/settings/account/api/auth-tokens': typeof AppSettingsAccountApiAuthTokensRoute
   '/settings/organization/projects/new': typeof AppSettingsOrganizationProjectsNewRoute
   '/settings/projects/$projectId/$section': typeof AppSettingsProjectsProjectIdSectionRoute
   '/settings/projects/$projectId/alerts': typeof AppSettingsProjectsProjectIdAlertsRoute
   '/settings/projects/$projectId/keys': typeof AppSettingsProjectsProjectIdKeysRoute
+  '/settings/projects/$projectId/quotas': typeof AppSettingsProjectsProjectIdQuotasRoute
   '/settings/projects/$projectId/teams': typeof AppSettingsProjectsProjectIdTeamsRoute
   '/events/releases': typeof AppProjectEventsReleasesIndexRoute
   '/settings/organization/projects': typeof AppSettingsOrganizationProjectsIndexRoute
@@ -319,11 +361,13 @@ export interface FileRoutesById {
   '/_app/': typeof AppIndexRoute
   '/_app/_project/events': typeof AppProjectEventsRouteWithChildren
   '/_app/_project/issues': typeof AppProjectIssuesRouteWithChildren
+  '/_app/_project/performance': typeof AppProjectPerformanceRouteWithChildren
   '/_app/settings/account': typeof AppSettingsAccountRouteWithChildren
   '/_app/settings/organization': typeof AppSettingsOrganizationRouteWithChildren
   '/_app/settings/': typeof AppSettingsIndexRoute
   '/_app/_project/events/$eventId': typeof AppProjectEventsEventIdRoute
   '/_app/_project/issues/$issueId': typeof AppProjectIssuesIssueIdRoute
+  '/_app/_project/performance/summary': typeof AppProjectPerformanceSummaryRoute
   '/_app/_project/traces/$traceId': typeof AppProjectTracesTraceIdRoute
   '/_app/settings/account/$section': typeof AppSettingsAccountSectionRoute
   '/_app/settings/organization/$section': typeof AppSettingsOrganizationSectionRoute
@@ -332,12 +376,15 @@ export interface FileRoutesById {
   '/_app/settings/projects/$projectId': typeof AppSettingsProjectsProjectIdRouteWithChildren
   '/_app/_project/events/': typeof AppProjectEventsIndexRoute
   '/_app/_project/issues/': typeof AppProjectIssuesIndexRoute
+  '/_app/_project/performance/': typeof AppProjectPerformanceIndexRoute
+  '/_app/_project/traces/': typeof AppProjectTracesIndexRoute
   '/_app/_project/events/releases/$version': typeof AppProjectEventsReleasesVersionRoute
   '/_app/settings/account/api/auth-tokens': typeof AppSettingsAccountApiAuthTokensRoute
   '/_app/settings/organization/projects/new': typeof AppSettingsOrganizationProjectsNewRoute
   '/_app/settings/projects/$projectId/$section': typeof AppSettingsProjectsProjectIdSectionRoute
   '/_app/settings/projects/$projectId/alerts': typeof AppSettingsProjectsProjectIdAlertsRoute
   '/_app/settings/projects/$projectId/keys': typeof AppSettingsProjectsProjectIdKeysRoute
+  '/_app/settings/projects/$projectId/quotas': typeof AppSettingsProjectsProjectIdQuotasRoute
   '/_app/settings/projects/$projectId/teams': typeof AppSettingsProjectsProjectIdTeamsRoute
   '/_app/_project/events/releases/': typeof AppProjectEventsReleasesIndexRoute
   '/_app/settings/organization/projects/': typeof AppSettingsOrganizationProjectsIndexRoute
@@ -356,11 +403,13 @@ export interface FileRouteTypes {
     | '/reset-password'
     | '/events'
     | '/issues'
+    | '/performance'
     | '/settings/account'
     | '/settings/organization'
     | '/settings/'
     | '/events/$eventId'
     | '/issues/$issueId'
+    | '/performance/summary'
     | '/traces/$traceId'
     | '/settings/account/$section'
     | '/settings/organization/$section'
@@ -369,12 +418,15 @@ export interface FileRouteTypes {
     | '/settings/projects/$projectId'
     | '/events/'
     | '/issues/'
+    | '/performance/'
+    | '/traces/'
     | '/events/releases/$version'
     | '/settings/account/api/auth-tokens'
     | '/settings/organization/projects/new'
     | '/settings/projects/$projectId/$section'
     | '/settings/projects/$projectId/alerts'
     | '/settings/projects/$projectId/keys'
+    | '/settings/projects/$projectId/quotas'
     | '/settings/projects/$projectId/teams'
     | '/events/releases/'
     | '/settings/organization/projects/'
@@ -393,18 +445,22 @@ export interface FileRouteTypes {
     | '/settings'
     | '/events/$eventId'
     | '/issues/$issueId'
+    | '/performance/summary'
     | '/traces/$traceId'
     | '/settings/account/$section'
     | '/settings/organization/$section'
     | '/settings/organization/stats'
     | '/events'
     | '/issues'
+    | '/performance'
+    | '/traces'
     | '/events/releases/$version'
     | '/settings/account/api/auth-tokens'
     | '/settings/organization/projects/new'
     | '/settings/projects/$projectId/$section'
     | '/settings/projects/$projectId/alerts'
     | '/settings/projects/$projectId/keys'
+    | '/settings/projects/$projectId/quotas'
     | '/settings/projects/$projectId/teams'
     | '/events/releases'
     | '/settings/organization/projects'
@@ -424,11 +480,13 @@ export interface FileRouteTypes {
     | '/_app/'
     | '/_app/_project/events'
     | '/_app/_project/issues'
+    | '/_app/_project/performance'
     | '/_app/settings/account'
     | '/_app/settings/organization'
     | '/_app/settings/'
     | '/_app/_project/events/$eventId'
     | '/_app/_project/issues/$issueId'
+    | '/_app/_project/performance/summary'
     | '/_app/_project/traces/$traceId'
     | '/_app/settings/account/$section'
     | '/_app/settings/organization/$section'
@@ -437,12 +495,15 @@ export interface FileRouteTypes {
     | '/_app/settings/projects/$projectId'
     | '/_app/_project/events/'
     | '/_app/_project/issues/'
+    | '/_app/_project/performance/'
+    | '/_app/_project/traces/'
     | '/_app/_project/events/releases/$version'
     | '/_app/settings/account/api/auth-tokens'
     | '/_app/settings/organization/projects/new'
     | '/_app/settings/projects/$projectId/$section'
     | '/_app/settings/projects/$projectId/alerts'
     | '/_app/settings/projects/$projectId/keys'
+    | '/_app/settings/projects/$projectId/quotas'
     | '/_app/settings/projects/$projectId/teams'
     | '/_app/_project/events/releases/'
     | '/_app/settings/organization/projects/'
@@ -535,6 +596,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppProjectIssuesRouteImport
       parentRoute: typeof AppProjectRoute
     }
+    '/_app/_project/performance': {
+      id: '/_app/_project/performance'
+      path: '/performance'
+      fullPath: '/performance'
+      preLoaderRoute: typeof AppProjectPerformanceRouteImport
+      parentRoute: typeof AppProjectRoute
+    }
     '/_app/settings/': {
       id: '/_app/settings/'
       path: '/'
@@ -583,6 +651,27 @@ declare module '@tanstack/react-router' {
       fullPath: '/issues/$issueId'
       preLoaderRoute: typeof AppProjectIssuesIssueIdRouteImport
       parentRoute: typeof AppProjectIssuesRoute
+    }
+    '/_app/_project/performance/': {
+      id: '/_app/_project/performance/'
+      path: '/'
+      fullPath: '/performance/'
+      preLoaderRoute: typeof AppProjectPerformanceIndexRouteImport
+      parentRoute: typeof AppProjectPerformanceRoute
+    }
+    '/_app/_project/performance/summary': {
+      id: '/_app/_project/performance/summary'
+      path: '/summary'
+      fullPath: '/performance/summary'
+      preLoaderRoute: typeof AppProjectPerformanceSummaryRouteImport
+      parentRoute: typeof AppProjectPerformanceRoute
+    }
+    '/_app/_project/traces/': {
+      id: '/_app/_project/traces/'
+      path: '/traces'
+      fullPath: '/traces/'
+      preLoaderRoute: typeof AppProjectTracesIndexRouteImport
+      parentRoute: typeof AppProjectRoute
     }
     '/_app/_project/traces/$traceId': {
       id: '/_app/_project/traces/$traceId'
@@ -689,6 +778,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsProjectsProjectIdKeysRouteImport
       parentRoute: typeof AppSettingsProjectsProjectIdRoute
     }
+    '/_app/settings/projects/$projectId/quotas': {
+      id: '/_app/settings/projects/$projectId/quotas'
+      path: '/quotas'
+      fullPath: '/settings/projects/$projectId/quotas'
+      preLoaderRoute: typeof AppSettingsProjectsProjectIdQuotasRouteImport
+      parentRoute: typeof AppSettingsProjectsProjectIdRoute
+    }
     '/_app/settings/projects/$projectId/teams': {
       id: '/_app/settings/projects/$projectId/teams'
       path: '/teams'
@@ -743,16 +839,35 @@ const AppProjectIssuesRouteChildren: AppProjectIssuesRouteChildren = {
 const AppProjectIssuesRouteWithChildren =
   AppProjectIssuesRoute._addFileChildren(AppProjectIssuesRouteChildren)
 
+interface AppProjectPerformanceRouteChildren {
+  AppProjectPerformanceSummaryRoute: typeof AppProjectPerformanceSummaryRoute
+  AppProjectPerformanceIndexRoute: typeof AppProjectPerformanceIndexRoute
+}
+
+const AppProjectPerformanceRouteChildren: AppProjectPerformanceRouteChildren = {
+  AppProjectPerformanceSummaryRoute: AppProjectPerformanceSummaryRoute,
+  AppProjectPerformanceIndexRoute: AppProjectPerformanceIndexRoute,
+}
+
+const AppProjectPerformanceRouteWithChildren =
+  AppProjectPerformanceRoute._addFileChildren(
+    AppProjectPerformanceRouteChildren,
+  )
+
 interface AppProjectRouteChildren {
   AppProjectEventsRoute: typeof AppProjectEventsRouteWithChildren
   AppProjectIssuesRoute: typeof AppProjectIssuesRouteWithChildren
+  AppProjectPerformanceRoute: typeof AppProjectPerformanceRouteWithChildren
   AppProjectTracesTraceIdRoute: typeof AppProjectTracesTraceIdRoute
+  AppProjectTracesIndexRoute: typeof AppProjectTracesIndexRoute
 }
 
 const AppProjectRouteChildren: AppProjectRouteChildren = {
   AppProjectEventsRoute: AppProjectEventsRouteWithChildren,
   AppProjectIssuesRoute: AppProjectIssuesRouteWithChildren,
+  AppProjectPerformanceRoute: AppProjectPerformanceRouteWithChildren,
   AppProjectTracesTraceIdRoute: AppProjectTracesTraceIdRoute,
+  AppProjectTracesIndexRoute: AppProjectTracesIndexRoute,
 }
 
 const AppProjectRouteWithChildren = AppProjectRoute._addFileChildren(
@@ -813,6 +928,7 @@ interface AppSettingsProjectsProjectIdRouteChildren {
   AppSettingsProjectsProjectIdSectionRoute: typeof AppSettingsProjectsProjectIdSectionRoute
   AppSettingsProjectsProjectIdAlertsRoute: typeof AppSettingsProjectsProjectIdAlertsRoute
   AppSettingsProjectsProjectIdKeysRoute: typeof AppSettingsProjectsProjectIdKeysRoute
+  AppSettingsProjectsProjectIdQuotasRoute: typeof AppSettingsProjectsProjectIdQuotasRoute
   AppSettingsProjectsProjectIdTeamsRoute: typeof AppSettingsProjectsProjectIdTeamsRoute
   AppSettingsProjectsProjectIdIndexRoute: typeof AppSettingsProjectsProjectIdIndexRoute
   AppSettingsProjectsProjectIdSourceMapsBundleIdRoute: typeof AppSettingsProjectsProjectIdSourceMapsBundleIdRoute
@@ -827,6 +943,8 @@ const AppSettingsProjectsProjectIdRouteChildren: AppSettingsProjectsProjectIdRou
       AppSettingsProjectsProjectIdAlertsRoute,
     AppSettingsProjectsProjectIdKeysRoute:
       AppSettingsProjectsProjectIdKeysRoute,
+    AppSettingsProjectsProjectIdQuotasRoute:
+      AppSettingsProjectsProjectIdQuotasRoute,
     AppSettingsProjectsProjectIdTeamsRoute:
       AppSettingsProjectsProjectIdTeamsRoute,
     AppSettingsProjectsProjectIdIndexRoute:

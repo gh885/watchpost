@@ -7,6 +7,7 @@ import {
   type QueryKey,
 } from "@tanstack/react-query"
 import type {
+  Cursor,
   GetIssueArgs,
   Issue,
   IssueActivityCursor,
@@ -50,6 +51,8 @@ export type IssueListFilters = Omit<IssueFilters, "start" | "end"> & {
 export type IssueDetailFilters = Pick<GetIssueArgs["query"], "environment" | "start" | "end">
 
 export type IssueEventFilters = IssueDetailFilters & { readonly query?: string }
+
+export type IssueOccurrenceFilters = IssueDetailFilters & { readonly release?: string }
 
 export type IssueTagsFilters = {
   readonly environment?: string
@@ -194,6 +197,24 @@ export const issueQueries = {
                   api.issues.listIssueActivity({
                     params: issueParams(projectId, issueId),
                     query: compact({ limit: 20, cursor: pageParam }),
+                  }),
+                signal,
+              )
+          : skipToken,
+      getNextPageParam: (page) => Option.getOrUndefined(page.nextCursor),
+    }),
+  occurrences: (projectId?: string, issueId?: string, filters: IssueOccurrenceFilters = {}) =>
+    infiniteQueryOptions({
+      queryKey: [...issueQueries.detailScope(projectId, issueId), "occurrences", filters] as const,
+      initialPageParam: undefined as Cursor | undefined,
+      queryFn:
+        hasId(projectId) && hasId(issueId)
+          ? ({ pageParam, signal }) =>
+              runApi(
+                (api) =>
+                  api.issues.listIssueOccurrences({
+                    params: issueParams(projectId, issueId),
+                    query: compact({ ...filters, cursor: pageParam, limit: 25 }),
                   }),
                 signal,
               )

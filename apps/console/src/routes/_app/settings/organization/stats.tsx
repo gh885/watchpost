@@ -1,6 +1,6 @@
 import { IconChevron } from "@sentry/icons/chevron"
 import { useSuspenseQuery } from "@tanstack/react-query"
-import { createFileRoute, stripSearchParams } from "@tanstack/react-router"
+import { createFileRoute, Link, stripSearchParams } from "@tanstack/react-router"
 import { Option } from "effect"
 import { lazy, Suspense } from "react"
 import { useTranslation } from "react-i18next"
@@ -9,19 +9,21 @@ import { useActiveOrganization } from "#/domains/organizations/queries.ts"
 import { ProjectIcon } from "#/domains/projects/ProjectIcon.tsx"
 import { useProjects } from "#/domains/projects/queries.ts"
 import { SettingsCard, SettingsPage } from "#/domains/settings/SettingsCard.tsx"
-import { usageQueries, type UsageRange } from "#/domains/usage/queries.ts"
+import { usageQueries, type UsageCategory, type UsageRange } from "#/domains/usage/queries.ts"
 import { parseStatsSearch, type StatsSearch } from "#/domains/usage/search.ts"
 import {
+  categoryLabel,
   collectProjectRows,
   collectTotals,
-  outcomeLabels,
   SUMMARY_KEYS,
+  summaryLabels,
 } from "#/domains/usage/series.ts"
 import { PageHeader } from "#/layout/PageHeader.tsx"
 import { numberFormat } from "#/shared/lib/format.ts"
 import { pageHead } from "#/shared/router/route.ts"
 import {
   Button,
+  buttonVariants,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuRadioGroup,
@@ -44,17 +46,37 @@ const UsageChart = lazy(() =>
 export const Route = createFileRoute("/_app/settings/organization/stats")({
   validateSearch: parseStatsSearch,
   search: {
-    middlewares: [stripSearchParams({ range: "24h", transform: "periodic", clientDiscard: false })],
+    middlewares: [
+      stripSearchParams({
+        range: "24h",
+        transform: "periodic",
+        clientDiscard: false,
+        category: "error",
+      }),
+    ],
   },
-  loaderDeps: ({ search }) => ({ range: search.range ?? "24h" }),
+  loaderDeps: ({ search }) => ({
+    range: search.range ?? "24h",
+    category: search.category ?? "error",
+  }),
   loader: async ({ context, deps }) => {
     if (context.organizationId === undefined) return
     await Promise.all([
       context.queryClient.query(
-        usageQueries.organization(deps.range, ["outcome", "reason"], context.organizationId),
+        usageQueries.organization(
+          deps.range,
+          ["outcome", "reason"],
+          context.organizationId,
+          deps.category,
+        ),
       ),
       context.queryClient.query(
-        usageQueries.organization(deps.range, ["project", "outcome"], context.organizationId),
+        usageQueries.organization(
+          deps.range,
+          ["project", "outcome"],
+          context.organizationId,
+          deps.category,
+        ),
       ),
     ])
   },
@@ -69,6 +91,7 @@ function OrganizationStatsPending() {
       <div className="flex h-header flex-none items-center justify-between border-b bg-surface px-4">
         <Skeleton className="h-5 w-36" />
         <div className="flex gap-2">
+          <Skeleton className="h-9 w-32" />
           <Skeleton className="h-9 w-24" />
           <Skeleton className="h-9 w-24" />
         </div>
@@ -93,12 +116,16 @@ function RadioDropdown<T extends string>(p: {
   readonly value: T
   readonly options: readonly { readonly value: T; readonly label: string }[]
   readonly align: "start" | "end"
+  readonly prefix?: string
   readonly onChange: (value: T) => void
 }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger data-slot="button" render={<Button variant="outline" size="lg" />}>
-        <span>{p.options.find((o) => o.value === p.value)?.label}</span>
+        <span className="flex items-center gap-1.5">
+          {p.prefix !== undefined && <span className="text-muted-foreground">{p.prefix}:</span>}
+          <span>{p.options.find((o) => o.value === p.value)?.label}</span>
+        </span>
         <IconChevron aria-hidden="true" direction="down" className="size-2.5" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align={p.align} sideOffset={6}>
@@ -128,6 +155,7 @@ function OrganizationStatsRoute() {
   const range = search.range ?? "24h"
   const transform = search.transform ?? "periodic"
   const clientDiscard = search.clientDiscard ?? false
+  const category = search.category ?? "error"
   const update = (patch: StatsSearch) =>
     void navigate({ search: (prev) => parseStatsSearch({ ...prev, ...patch }), resetScroll: false })
 
@@ -137,6 +165,18 @@ function OrganizationStatsRoute() {
         title={t("usage.title")}
         actions={
           <>
+            <RadioDropdown
+              value={category}
+              align="start"
+              prefix={t("usage.category.label")}
+              options={[
+                { value: "error", label: categoryLabel(t, "error") },
+                { value: "transaction", label: categoryLabel(t, "transaction") },
+              ]}
+              onChange={(next) => {
+                update({ category: next })
+              }}
+            />
             <RadioDropdown
               value={range}
               align="start"
@@ -169,6 +209,7 @@ function OrganizationStatsRoute() {
           range={range}
           transform={transform}
           clientDiscard={clientDiscard}
+          category={category}
           onClientDiscardChange={(checked) => {
             update({ clientDiscard: checked })
           }}
@@ -183,33 +224,35 @@ function OrganizationStatsContent({
   range,
   transform,
   clientDiscard,
+  category,
   onClientDiscardChange,
 }: {
   readonly organizationId: string
   readonly range: UsageRange
   readonly transform: "cumulative" | "periodic"
   readonly clientDiscard: boolean
+  readonly category: UsageCategory
   readonly onClientDiscardChange: (checked: boolean) => void
 }) {
   const { t, i18n } = useTranslation("settings")
   const { projects } = useProjects()
   const chart = useSuspenseQuery(
-    usageQueries.organization(range, ["outcome", "reason"], organizationId),
+    usageQueries.organization(range, ["outcome", "reason"], organizationId, category),
   )
   const table = useSuspenseQuery(
-    usageQueries.organization(range, ["project", "outcome"], organizationId),
+    usageQueries.organization(range, ["project", "outcome"], organizationId, category),
   )
   const totals = collectTotals(chart.data.groups)
   const rows = collectProjectRows(table.data.groups)
   const format = numberFormat(i18n.language)
-  const labels = outcomeLabels(t)
+  const cards = summaryLabels(t, category)
 
   return (
     <SettingsPage>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
         {SUMMARY_KEYS.map((key) => (
           <div key={key} className="rounded-md border bg-card px-3 py-2.5">
-            <div className="text-xs text-muted-foreground">{labels[key]}</div>
+            <div className="text-xs text-muted-foreground">{cards[key]}</div>
             <div className="mt-1 text-xl font-medium tabular-nums">
               {format.format(totals[key])}
             </div>
@@ -217,7 +260,7 @@ function OrganizationStatsContent({
         ))}
       </div>
       <SettingsCard
-        title={t("usage.chart.title")}
+        title={t("usage.chart.heading")}
         description={t("usage.chart.description")}
         action={
           <label className="flex items-center gap-2 text-xs text-muted-foreground">
@@ -245,9 +288,10 @@ function OrganizationStatsContent({
           <ProjectsUsageTable
             rows={rows}
             projects={projects}
-            labels={labels}
+            labels={cards}
             format={format}
             projectHeader={t("usage.table.project")}
+            actionsHeader={t("usage.table.actions")}
           />
         )}
       </SettingsCard>
@@ -261,13 +305,16 @@ function ProjectsUsageTable({
   labels,
   format,
   projectHeader,
+  actionsHeader,
 }: {
   readonly rows: ReturnType<typeof collectProjectRows>
   readonly projects: ReturnType<typeof useProjects>["projects"]
-  readonly labels: ReturnType<typeof outcomeLabels>
+  readonly labels: ReturnType<typeof summaryLabels>
   readonly format: Intl.NumberFormat
   readonly projectHeader: string
+  readonly actionsHeader: string
 }) {
+  const { t } = useTranslation("settings")
   const projectById = new Map<string, (typeof projects)[number]>(
     projects.map((item) => [item.projectId, item] as const),
   )
@@ -281,6 +328,7 @@ function ProjectsUsageTable({
               {labels[key]}
             </TableHead>
           ))}
+          <TableHead className="text-right">{actionsHeader}</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>
@@ -301,6 +349,28 @@ function ProjectsUsageTable({
                   {format.format(row.totals[key])}
                 </TableCell>
               ))}
+              <TableCell className="text-right">
+                <span className="inline-flex items-center justify-end gap-1.5">
+                  <Link
+                    to="/performance"
+                    search={{ projectId: row.projectId }}
+                    data-slot="button"
+                    data-variant="outline"
+                    className={buttonVariants({ variant: "outline", size: "xs" })}
+                  >
+                    {t("usage.table.viewPerformance")}
+                  </Link>
+                  <Link
+                    to="/settings/projects/$projectId/quotas"
+                    params={{ projectId: row.projectId }}
+                    data-slot="button"
+                    data-variant="outline"
+                    className={buttonVariants({ variant: "outline", size: "xs" })}
+                  >
+                    {t("usage.table.quotas")}
+                  </Link>
+                </span>
+              </TableCell>
             </TableRow>
           )
         })}
