@@ -86,17 +86,29 @@ export function TransactionsTable({
 }) {
   const { t, i18n } = useTranslation("traces")
   const columns = useMemo(() => {
-    const labels: Readonly<Record<NumericSortKey | "count", string>> = {
-      count: t("columns.transaction"),
-      tpm: t("columns.tpm"),
-      p50: t("columns.p50"),
-      p75: t("columns.p75"),
-      p95: t("columns.p95"),
-      p99: t("columns.p99"),
-      failure_rate: t("columns.failureRate"),
-      apdex: t("columns.apdex"),
-      users: t("columns.users"),
-      user_misery: t("columns.userMisery"),
+    const columnLabel = (key: NumericSortKey): string => {
+      switch (key) {
+        case "tpm":
+          return t("columns.tpm")
+        case "p50":
+          return t("columns.p50")
+        case "p75":
+          return t("columns.p75")
+        case "p95":
+          return t("columns.p95")
+        case "p99":
+          return t("columns.p99")
+        case "failure_rate":
+          return t("columns.failureRate")
+        case "apdex":
+          return t("columns.apdex")
+        case "users":
+          return t("columns.users")
+        case "user_misery":
+          return t("columns.userMisery")
+        default:
+          return key satisfies never
+      }
     }
     const toggle = (next: TransactionSort) => {
       onSort(next, sort === next && direction === "desc" ? "asc" : "desc")
@@ -107,7 +119,7 @@ export function TransactionsTable({
         meta: { align: "right" as const },
         header: () => (
           <TraceSortHeader
-            label={labels[column.key]}
+            label={columnLabel(column.key)}
             active={sort === column.key}
             direction={direction}
             onClick={() => {
@@ -131,7 +143,7 @@ export function TransactionsTable({
         meta: { flexible: true },
         header: () => (
           <TraceSortHeader
-            label={labels.count}
+            label={t("columns.transaction")}
             active={sort === "count"}
             direction={direction}
             onClick={() => {

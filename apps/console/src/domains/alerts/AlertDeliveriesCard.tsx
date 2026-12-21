@@ -45,14 +45,19 @@ const parseFilter = (value: string | null): StateFilter => {
   return STATE_VALUES.find((candidate) => candidate === value) ?? "all"
 }
 
-const stateLabel = (t: TFunction<"settings">, state: DeliveryState) => {
-  const labels = {
-    pending: t("alerts.delivery.state.pending"),
-    processing: t("alerts.delivery.state.processing"),
-    delivered: t("alerts.delivery.state.delivered"),
-    failed: t("alerts.delivery.state.failed"),
-  } satisfies Record<DeliveryState, string>
-  return labels[state]
+const stateLabel = (t: TFunction<"settings">, state: DeliveryState): string => {
+  switch (state) {
+    case "pending":
+      return t("alerts.delivery.state.pending")
+    case "processing":
+      return t("alerts.delivery.state.processing")
+    case "delivered":
+      return t("alerts.delivery.state.delivered")
+    case "failed":
+      return t("alerts.delivery.state.failed")
+    default:
+      return state satisfies never
+  }
 }
 
 export function AlertDeliveriesCard({

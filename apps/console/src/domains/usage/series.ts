@@ -33,31 +33,47 @@ const fromOutcomeKeys = <T>(build: (key: UsageOutcomeKey) => T): Record<UsageOut
   clientDiscard: build("clientDiscard"),
 })
 
-export const outcomeLabels = (
-  t: TFunction<"settings">,
-): Record<UsageOutcomeKey | "total", string> => ({
-  total: t("usage.outcome.total"),
-  accepted: t("usage.outcome.accepted"),
-  filtered: t("usage.outcome.filtered"),
-  rateLimited: t("usage.outcome.rateLimited"),
-  invalid: t("usage.outcome.invalid"),
-  clientDiscard: t("usage.outcome.clientDiscard"),
-})
+export const outcomeLabel = (t: TFunction<"settings">, key: UsageOutcomeKey | "total"): string => {
+  switch (key) {
+    case "total":
+      return t("usage.outcome.total")
+    case "accepted":
+      return t("usage.outcome.accepted")
+    case "filtered":
+      return t("usage.outcome.filtered")
+    case "rateLimited":
+      return t("usage.outcome.rateLimited")
+    case "invalid":
+      return t("usage.outcome.invalid")
+    case "clientDiscard":
+      return t("usage.outcome.clientDiscard")
+    default:
+      return key satisfies never
+  }
+}
 
 export const categoryLabel = (t: TFunction<"settings">, category: UsageCategory): string =>
   category === "transaction" ? t("usage.category.transaction") : t("usage.category.error")
 
-export const summaryLabels = (
+export const summaryLabel = (
   t: TFunction<"settings">,
   category: UsageCategory,
-): Record<UsageSummaryKey, string> => {
+  key: UsageSummaryKey,
+): string => {
   const name = categoryLabel(t, category)
-  return {
-    total: t("usage.cards.total", { category: name }),
-    accepted: t("usage.cards.accepted", { category: name }),
-    filtered: t("usage.cards.filtered", { category: name }),
-    rateLimited: t("usage.cards.rateLimited", { category: name }),
-    invalid: t("usage.cards.invalid", { category: name }),
+  switch (key) {
+    case "total":
+      return t("usage.cards.total", { category: name })
+    case "accepted":
+      return t("usage.cards.accepted", { category: name })
+    case "filtered":
+      return t("usage.cards.filtered", { category: name })
+    case "rateLimited":
+      return t("usage.cards.rateLimited", { category: name })
+    case "invalid":
+      return t("usage.cards.invalid", { category: name })
+    default:
+      return key satisfies never
   }
 }
 

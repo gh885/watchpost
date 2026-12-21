@@ -1,6 +1,7 @@
 import { IconClock } from "@sentry/icons/clock"
 import { cn } from "cn"
 import type * as React from "react"
+import { useTranslation } from "react-i18next"
 
 import { Spinner } from "@/components/ui/spinner.tsx"
 
@@ -13,7 +14,6 @@ export function SearchSuggestPanel({
   draft,
   clampedIndex,
   asyncLoading,
-  loadingLabel,
   footer,
   onHoverItem,
   onSelectSuggestion,
@@ -24,11 +24,11 @@ export function SearchSuggestPanel({
   readonly draft: string
   readonly clampedIndex: number
   readonly asyncLoading: boolean
-  readonly loadingLabel?: string | undefined
   readonly footer?: React.ReactNode | undefined
   readonly onHoverItem: (index: number) => void
   readonly onSelectSuggestion: (suggestion: SearchSuggestion) => void
 }) {
+  const { t } = useTranslation("common")
   const groupOffsets = groups.map((_, groupIndex) =>
     groups.slice(0, groupIndex).reduce((offset, entry) => offset + entry.items.length, 0),
   )
@@ -142,7 +142,7 @@ export function SearchSuggestPanel({
           className="flex items-center gap-1.5 p-1.5 text-caption text-muted-foreground"
         >
           <Spinner />
-          {loadingLabel}
+          {t("search.loading")}
         </div>
       ) : null}
       {footer === undefined || footer === null ? null : (

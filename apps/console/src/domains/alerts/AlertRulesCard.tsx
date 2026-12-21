@@ -10,12 +10,18 @@ import { Badge, Button, Empty, EmptyDescription, EmptyHeader, EmptyTitle, Switch
 
 type ConditionType = CreateAlertRuleArgs["payload"]["condition"]["type"]
 
-const conditionLabel = (t: TFunction<"settings">, type: ConditionType) =>
-  ({
-    new_issue: t("alerts.condition.newIssue"),
-    regression: t("alerts.condition.regression"),
-    event_frequency: t("alerts.condition.frequency"),
-  })[type]
+const conditionLabel = (t: TFunction<"settings">, type: ConditionType): string => {
+  switch (type) {
+    case "new_issue":
+      return t("alerts.condition.newIssue")
+    case "regression":
+      return t("alerts.condition.regression")
+    case "event_frequency":
+      return t("alerts.condition.frequency")
+    default:
+      return type satisfies never
+  }
+}
 
 const durationLabel = (t: TFunction<"settings">, kind: "throttle" | "window", seconds: number) => {
   if (kind === "throttle") {

@@ -1,5 +1,6 @@
 import { cn } from "cn"
 import * as React from "react"
+import { useTranslation } from "react-i18next"
 
 import {
   tokenKeysOf,
@@ -8,7 +9,6 @@ import {
   type SearchTabEntry,
   type SearchToken,
 } from "./query.ts"
-import type { SearchBarLabels } from "./token-chip.tsx"
 
 function RecentQueryTokens({
   query,
@@ -65,7 +65,6 @@ export function SearchBrowsePanel({
   browseIndex,
   detailKey,
   parseQuery,
-  labels,
   footer,
   onPickPreviewToken,
   onSelectTab,
@@ -84,7 +83,6 @@ export function SearchBrowsePanel({
   readonly browseIndex: number
   readonly detailKey?: SearchFilterKeyOption | undefined
   readonly parseQuery: (query: string) => SearchToken[]
-  readonly labels: SearchBarLabels
   readonly footer?: React.ReactNode | undefined
   readonly onPickPreviewToken: (key: string, negated: boolean) => void
   readonly onSelectTab: (tab: string) => void
@@ -93,6 +91,7 @@ export function SearchBrowsePanel({
   readonly onLeaveList: () => void
   readonly onSelectSuggestion: (suggestion: SearchSuggestion) => void
 }) {
+  const { t } = useTranslation("common")
   return (
     <div
       id={panelId}
@@ -241,8 +240,8 @@ export function SearchBrowsePanel({
                 data-slot="search-bar-details-empty"
                 className="flex h-full flex-col items-center justify-center gap-1.5 p-4 text-center text-body leading-normal text-muted-foreground"
               >
-                <p className="max-w-58">{labels.noFilterSelected}</p>
-                <p className="max-w-58">{labels.filterDetailsHint}</p>
+                <p className="max-w-58">{t("search.noFilterSelected")}</p>
+                <p className="max-w-58">{t("search.filterDetailsHint")}</p>
               </div>
             ) : (
               <div data-slot="search-bar-detail" className="flex flex-col gap-0.5">
@@ -268,7 +267,7 @@ export function SearchBrowsePanel({
                       data-slot="search-bar-detail-label"
                       className="mt-2 leading-4 text-muted-foreground"
                     >
-                      {labels.description}
+                      {t("search.detailsDescription")}
                     </span>
                     <p
                       data-slot="search-bar-detail-text"

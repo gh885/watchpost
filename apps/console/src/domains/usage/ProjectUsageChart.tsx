@@ -10,6 +10,7 @@ import { dateFormat, numberFormat } from "#/shared/lib/format.ts"
 import { Chart } from "@/components/chart/chart.tsx"
 
 import { USAGE_CHART_BASE, USAGE_TOOLTIP_BASE, usageColorScale } from "./chartOptions.ts"
+import { outcomeLabel } from "./series.ts"
 
 const SERIES = [
   { key: "accepted", field: "accepted", color: "var(--color-chart-1)" },
@@ -42,12 +43,6 @@ export function ProjectUsageChart({
 }) {
   const { t, i18n } = useTranslation("settings")
   const definition = useMemo(() => {
-    const labels: Record<SeriesKey, string> = {
-      accepted: t("usage.outcome.accepted"),
-      rateLimited: t("usage.outcome.rateLimited"),
-      invalid: t("usage.outcome.invalid"),
-      clientDiscard: t("usage.outcome.clientDiscard"),
-    }
     const starts = buckets.map((bucket) => bucket.start)
     const rows: Datum[] = buckets.flatMap((bucket) =>
       SERIES.map((series) => ({
@@ -135,9 +130,9 @@ export function ProjectUsageChart({
           const nonZero = points.filter((point) => point.datum.value > 0)
           const tooltipRows =
             nonZero.length === 0
-              ? [{ label: t("usage.outcome.total"), value: countFmt.format(0) }]
+              ? [{ label: outcomeLabel(t, "total"), value: countFmt.format(0) }]
               : nonZero.map((point) => ({
-                  label: labels[point.datum.key],
+                  label: outcomeLabel(t, point.datum.key),
                   value: countFmt.format(point.datum.value),
                   color: SERIES_COLOR[point.datum.key],
                   active: false,

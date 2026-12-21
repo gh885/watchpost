@@ -1,38 +1,28 @@
 import { IconClose } from "@sentry/icons/close"
 import type * as React from "react"
+import { useTranslation } from "react-i18next"
 
 import { Button } from "@/components/ui/button.tsx"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover.tsx"
 
 import type { SearchSuggestion, SearchToken } from "./query.ts"
 
-export interface SearchBarLabels {
-  clearAll: string
-  loading?: string
-  editKey?: (token: SearchToken) => string
-  editValue?: (token: SearchToken) => string
-  equals?: string
-  doesNotEqual?: string
-  removeToken: (token: SearchToken) => string
-  recentTab?: string
-  allTab?: string
-  noFilterSelected?: string
-  filterDetailsHint?: string
-  description?: string
-  tokenError?: (token: SearchToken) => string
-}
+export type TokenErrorFormatter = (token: SearchToken) => string | undefined
 
-function tokenErrorMessage(token: SearchToken, labels: SearchBarLabels): string | undefined {
+function tokenErrorMessage(
+  token: SearchToken,
+  formatTokenError?: TokenErrorFormatter,
+): string | undefined {
   if (token.invalid === undefined) return undefined
-  return labels.tokenError?.(token) ?? token.invalid.reason
+  return formatTokenError?.(token) ?? token.invalid.reason
 }
 
 export function firstTokenErrorMessage(
   tokens: readonly SearchToken[],
-  labels: SearchBarLabels,
+  formatTokenError?: TokenErrorFormatter,
 ): string | undefined {
   for (const token of tokens) {
-    const message = tokenErrorMessage(token, labels)
+    const message = tokenErrorMessage(token, formatTokenError)
     if (message !== undefined) return message
   }
   return undefined
@@ -89,16 +79,15 @@ function TokenChip({
 function FilterTokenKey({
   token,
   operatorOpen,
-  labels,
   onOperatorOpenChange,
   onSetOperator,
 }: {
   readonly token: Extract<SearchToken, { readonly type: "filter" }>
   readonly operatorOpen: boolean
-  readonly labels: SearchBarLabels
   readonly onOperatorOpenChange: (open: boolean) => void
   readonly onSetOperator: (negated: boolean) => void
 }) {
+  const { t } = useTranslation("common")
   return (
     <Popover open={operatorOpen} onOpenChange={onOperatorOpenChange}>
       <PopoverTrigger
@@ -106,7 +95,7 @@ function FilterTokenKey({
         render={
           <button
             type="button"
-            aria-label={labels.editKey?.(token) ?? token.key}
+            aria-label={t("search.editKey", { key: token.key })}
             className="h-5.5 cursor-pointer overflow-hidden rounded-l-2xs border-0 bg-transparent pr-0.5 pl-1 text-body leading-4 text-ellipsis text-foreground hover:bg-hover"
           />
         }
@@ -122,7 +111,7 @@ function FilterTokenKey({
             onSetOperator(false)
           }}
         >
-          {labels.equals ?? "="}
+          {t("search.equals")}
         </Button>
         <Button
           variant="ghost"
@@ -131,7 +120,7 @@ function FilterTokenKey({
             onSetOperator(true)
           }}
         >
-          {labels.doesNotEqual ?? "≠"}
+          {t("search.doesNotEqual")}
         </Button>
       </PopoverContent>
     </Popover>
@@ -146,7 +135,6 @@ function FilterTokenValue({
   panelId,
   clampedIndex,
   active,
-  labels,
   onBeginEditValue,
   onDraftChange,
   onEditKeyDown,
@@ -160,19 +148,20 @@ function FilterTokenValue({
   readonly panelId: string
   readonly clampedIndex: number
   readonly active?: SearchSuggestion | undefined
-  readonly labels: SearchBarLabels
   readonly onBeginEditValue: (value: string) => void
   readonly onDraftChange: (value: string) => void
   readonly onEditKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => void
   readonly onEditCompositionEnd: (event: React.CompositionEvent<HTMLInputElement>) => void
   readonly onEditBlur: () => void
 }) {
+  const { t } = useTranslation("common")
+  const editValueLabel = t("search.editValue", { key: token.key })
   if (editing) {
     return (
       <input
         data-slot="search-bar-token-input"
         role="combobox"
-        aria-label={labels.editValue?.(token)}
+        aria-label={editValueLabel}
         aria-expanded={open}
         aria-controls={open ? panelId : undefined}
         aria-autocomplete="list"
@@ -196,7 +185,7 @@ function FilterTokenValue({
     <button
       type="button"
       data-slot="search-bar-token-value"
-      aria-label={labels.editValue?.(token)}
+      aria-label={editValueLabel}
       className="h-5.5 cursor-pointer overflow-hidden border-0 bg-transparent px-0.5 text-body leading-4 text-ellipsis text-accent-foreground hover:bg-hover"
       onClick={() => {
         onBeginEditValue(token.value)
@@ -217,7 +206,7 @@ export function SearchTokenEditor({
   panelId,
   clampedIndex,
   active,
-  labels,
+  formatTokenError,
   onOperatorOpenChange,
   onSetOperator,
   onBeginEditValue,
@@ -236,7 +225,7 @@ export function SearchTokenEditor({
   readonly panelId: string
   readonly clampedIndex: number
   readonly active?: SearchSuggestion | undefined
-  readonly labels: SearchBarLabels
+  readonly formatTokenError?: TokenErrorFormatter | undefined
   readonly onOperatorOpenChange: (index: number, open: boolean) => void
   readonly onSetOperator: (index: number, negated: boolean) => void
   readonly onBeginEditValue: (index: number, value: string) => void
@@ -246,8 +235,13 @@ export function SearchTokenEditor({
   readonly onEditBlur: () => void
   readonly onRemoveToken: (index: number) => void
 }) {
-  const errorMessage = tokenErrorMessage(token, labels)
+  const { t } = useTranslation("common")
+  const errorMessage = tokenErrorMessage(token, formatTokenError)
   const invalid = errorMessage !== undefined
+  const removeLabel =
+    token.type === "filter"
+      ? t("search.removeFilter", { key: token.key, value: token.value })
+      : t("search.removeText", { value: token.value })
   if (token.type === "raw") {
     return (
       <TokenChip tokenType="raw" invalid={invalid} errorMessage={errorMessage}>
@@ -258,7 +252,7 @@ export function SearchTokenEditor({
           {token.value}
         </span>
         <TokenRemoveButton
-          label={labels.removeToken(token)}
+          label={removeLabel}
           onRemove={() => {
             onRemoveToken(index)
           }}
@@ -273,7 +267,6 @@ export function SearchTokenEditor({
         <FilterTokenKey
           token={token}
           operatorOpen={operatorOpen}
-          labels={labels}
           onOperatorOpenChange={(next) => {
             onOperatorOpenChange(index, next)
           }}
@@ -289,7 +282,6 @@ export function SearchTokenEditor({
           panelId={panelId}
           clampedIndex={clampedIndex}
           active={active}
-          labels={labels}
           onBeginEditValue={(next) => {
             onBeginEditValue(index, next)
           }}
@@ -299,7 +291,7 @@ export function SearchTokenEditor({
           onEditBlur={onEditBlur}
         />
         <TokenRemoveButton
-          label={labels.removeToken(token)}
+          label={removeLabel}
           onRemove={() => {
             onRemoveToken(index)
           }}
@@ -321,7 +313,7 @@ export function SearchTokenEditor({
         {token.value}
       </button>
       <TokenRemoveButton
-        label={labels.removeToken(token)}
+        label={removeLabel}
         onRemove={() => {
           onRemoveToken(index)
         }}

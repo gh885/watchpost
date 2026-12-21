@@ -4,13 +4,13 @@ import { IconTerminal } from "@sentry/icons/terminal"
 import { IconWindow } from "@sentry/icons/window"
 import { Link } from "@tanstack/react-router"
 import type { StoredEvent } from "@watchpost/contract"
-import { Option, Predicate } from "effect"
-import type { TFunction } from "i18next"
+import { Predicate } from "effect"
 import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
 import { formatBytes } from "#/shared/lib/format.ts"
 
+import { contextFieldLabel, contextTitle } from "./context-labels.ts"
 import {
   contextCardsFrom,
   isValidTraceId,
@@ -19,98 +19,6 @@ import {
 } from "./event-view.ts"
 import { EventSection } from "./EventSection.tsx"
 import { KeyValueCard, KeyValueRow, KeyValueValue, splitIntoColumns } from "./KeyValue.tsx"
-
-const CONTEXT_TITLES: Readonly<Record<string, string>> = {
-  response: "titleResponse",
-  feedback: "titleFeedback",
-  user: "titleUser",
-  browser: "titleBrowser",
-  runtime: "titleRuntime",
-  os: "titleOs",
-  app: "titleApp",
-  device: "titleDevice",
-  culture: "titleCulture",
-  trace: "titleTrace",
-  client_os: "titleClientOs",
-  replay: "titleReplay",
-  profile: "titleProfile",
-  "Current Culture": "titleCulture",
-}
-
-const CONTEXT_LABELS: Readonly<Record<string, Readonly<Record<string, string>>>> = {
-  user: {
-    id: "labelId",
-    username: "labelUsername",
-    email: "labelEmail",
-    ip_address: "labelIpAddress",
-    name: "labelName",
-    geo: "labelGeography",
-  },
-  browser: {
-    name: "labelName",
-    version: "labelVersion",
-  },
-  runtime: {
-    name: "labelName",
-    version: "labelVersion",
-    build: "labelBuild",
-    raw_description: "labelRawDescription",
-  },
-  os: {
-    name: "labelName",
-    version: "labelVersion",
-    build: "labelBuild",
-    kernel_version: "labelKernelVersion",
-    rooted: "labelRooted",
-    raw_description: "labelRawDescription",
-  },
-  app: {
-    app_id: "labelId",
-    start_time: "labelStartTime",
-    device_app_hash: "labelDevice",
-    build_type: "labelBuildType",
-    app_identifier: "labelBuildId",
-    app_name: "labelBuildName",
-    app_version: "labelVersion",
-    app_build: "labelAppBuild",
-    in_foreground: "labelInForeground",
-    app_memory: "labelMemoryUsage",
-    free_memory: "labelFreeMemory",
-  },
-  device: {
-    name: "labelName",
-    family: "labelFamily",
-    model: "labelModel",
-    model_id: "labelModelId",
-    cpu_description: "labelCpuDescription",
-    arch: "labelArchitecture",
-    battery_level: "labelBatteryLevel",
-    battery_status: "labelBatteryStatus",
-    orientation: "labelOrientation",
-    memory_size: "labelMemorySize",
-    free_memory: "labelFreeMemory",
-    usable_memory: "labelUsableMemory",
-    boot_time: "labelBootTime",
-  },
-  culture: {
-    calendar: "labelCalendar",
-    display_name: "labelDisplayName",
-    locale: "labelLocale",
-    is_24_hour_format: "labelUses24hFormat",
-    timezone: "labelTimezone",
-  },
-  trace: {
-    trace_id: "labelTraceId",
-    span_id: "labelSpanId",
-    parent_span_id: "labelParentSpanId",
-    op: "labelOperationName",
-    status: "labelStatus",
-    exclusive_time: "labelExclusiveTime",
-    client_sample_rate: "labelClientSampleRate",
-    origin: "labelOrigin",
-    data: "labelData",
-  },
-}
 
 const formatGeo = (value: unknown): unknown => {
   if (!Predicate.isObject(value)) return value
@@ -133,27 +41,6 @@ const formatContextValue = (type: string, key: string, value: unknown): unknown 
     return formatBytes(value)
   }
   return value
-}
-
-const contextTitle = (card: ContextCardData, t: TFunction<"issues">): string =>
-  Option.match(card.titleOverride, {
-    onNone: () => {
-      const translationKey =
-        card.alias === "client_os"
-          ? CONTEXT_TITLES.client_os
-          : (CONTEXT_TITLES[card.type] ?? CONTEXT_TITLES[card.alias])
-      return translationKey === undefined
-        ? card.type === "default"
-          ? card.alias
-          : card.type
-        : t(`detail.contexts.${translationKey}`)
-    },
-    onSome: (title) => title,
-  })
-
-const labelFor = (type: string, key: string, t: TFunction<"issues">): string => {
-  const labelKey = CONTEXT_LABELS[type]?.[key]
-  return labelKey === undefined ? key : t(`detail.contexts.${labelKey}`)
 }
 
 const contextTypeFor = (card: ContextCardData): string => {
@@ -236,7 +123,7 @@ function ContextCardView({
   const { t } = useTranslation("issues")
   const type = contextTypeFor(card)
   const entries = card.entries
-    .map((entry) => ({ entry, label: labelFor(type, entry.key, t) }))
+    .map((entry) => ({ entry, label: contextFieldLabel(type, entry.key, t) }))
     .toSorted((left, right) => left.label.localeCompare(right.label))
   const title = (
     <div className="console-issue-detail-context-title">

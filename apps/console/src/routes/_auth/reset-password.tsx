@@ -119,8 +119,6 @@ function ResetPasswordContent({ token }: { readonly token: string }) {
                 autoComplete="new-password"
                 enterKeyHint="done"
                 minLength={MIN_PASSWORD_LENGTH}
-                showLabel={t("auth.showPassword")}
-                hideLabel={t("auth.hidePassword")}
                 required
               />
             )}

@@ -56,27 +56,41 @@ export function CreateTokenDialog(p: {
   const { t } = useTranslation("settings")
   const { t: tc } = useTranslation("common")
 
-  const resourceCopy: Record<
-    PermissionResourceId,
-    { readonly label: string; readonly description: string }
-  > = {
-    project: {
-      label: t("tokens.permissions.project"),
-      description: t("tokens.permissions.projectDescription"),
-    },
-    event: {
-      label: t("tokens.permissions.event"),
-      description: t("tokens.permissions.eventDescription"),
-    },
-    alert: {
-      label: t("tokens.permissions.alert"),
-      description: t("tokens.permissions.alertDescription"),
-    },
+  const resourceLabel = (id: PermissionResourceId): string => {
+    switch (id) {
+      case "project":
+        return t("tokens.permissions.project")
+      case "event":
+        return t("tokens.permissions.event")
+      case "alert":
+        return t("tokens.permissions.alert")
+      default:
+        return id satisfies never
+    }
   }
-  const levelLabels: Record<PermissionLevelId | "none", string> = {
-    none: t("tokens.permissions.none"),
-    read: t("tokens.permissions.read"),
-    write: t("tokens.permissions.write"),
+  const resourceDescription = (id: PermissionResourceId): string => {
+    switch (id) {
+      case "project":
+        return t("tokens.permissions.projectDescription")
+      case "event":
+        return t("tokens.permissions.eventDescription")
+      case "alert":
+        return t("tokens.permissions.alertDescription")
+      default:
+        return id satisfies never
+    }
+  }
+  const levelLabel = (level: PermissionLevelId | "none"): string => {
+    switch (level) {
+      case "none":
+        return t("tokens.permissions.none")
+      case "read":
+        return t("tokens.permissions.read")
+      case "write":
+        return t("tokens.permissions.write")
+      default:
+        return level satisfies never
+    }
   }
 
   const form = useAppForm({
@@ -138,16 +152,16 @@ export function CreateTokenDialog(p: {
                       <div className="divide-y rounded-lg border">
                         {PERMISSION_RESOURCES.map((resource) => {
                           const currentLevel = field.state.value[resource.id] ?? "none"
-                          const copy = resourceCopy[resource.id]
+                          const label = resourceLabel(resource.id)
                           return (
                             <div
                               key={resource.id}
                               className="flex items-center justify-between gap-4 px-3 py-2.5"
                             >
                               <div className="flex flex-col">
-                                <span className="text-sm">{copy.label}</span>
+                                <span className="text-sm">{label}</span>
                                 <span className="text-xs text-muted-foreground">
-                                  {copy.description}
+                                  {resourceDescription(resource.id)}
                                 </span>
                               </div>
                               <Select
@@ -166,17 +180,17 @@ export function CreateTokenDialog(p: {
                                 <SelectTrigger
                                   size="sm"
                                   className="w-40 shrink-0"
-                                  aria-label={copy.label}
+                                  aria-label={label}
                                   aria-invalid={invalid}
                                   aria-describedby={describedBy}
                                 >
-                                  <SelectValue>{levelLabels[currentLevel]}</SelectValue>
+                                  <SelectValue>{levelLabel(currentLevel)}</SelectValue>
                                 </SelectTrigger>
                                 <SelectContent>
-                                  <SelectItem value="none">{levelLabels.none}</SelectItem>
+                                  <SelectItem value="none">{levelLabel("none")}</SelectItem>
                                   {resource.levels.map((level) => (
                                     <SelectItem key={level.id} value={level.id}>
-                                      {levelLabels[level.id]}
+                                      {levelLabel(level.id)}
                                     </SelectItem>
                                   ))}
                                 </SelectContent>

@@ -12,8 +12,8 @@ import {
   IssueProjectFilter,
 } from "#/domains/issues/controls/SearchableFilterMenu.tsx"
 import { issueQueries } from "#/domains/issues/queries.ts"
+import { formatIssueSearchTokenError } from "#/domains/issues/search/errors.ts"
 import { issueSearchSections } from "#/domains/issues/search/filters.ts"
-import { issueSearchLabels } from "#/domains/issues/search/labels.ts"
 import type { IssuesSearch, IssuesSearchPatch } from "#/domains/issues/search/params.ts"
 import { parseIssueSearchTokens } from "#/domains/issues/search/query.ts"
 import type { OrganizationMember } from "#/domains/organizations/queries.ts"
@@ -104,12 +104,12 @@ export function IssuesToolbar({
         }}
         filterKeySections={filterKeySections}
         recentQueries={recentQueries}
-        recentLabel={t("search.recentLabel")}
         onSubmitQuery={(query) => {
           updateRecentQueries((previous) =>
             [query, ...previous.filter((item) => item !== query)].slice(0, RECENT_SEARCH_LIMIT),
           )
         }}
+        formatTokenError={(token) => formatIssueSearchTokenError(token, t)}
         footer={
           <>
             <Button
@@ -141,7 +141,6 @@ export function IssuesToolbar({
             </Button>
           </>
         }
-        labels={issueSearchLabels(t)}
       />
       <div className="console-feed-sort-save flex items-start gap-2 justify-self-end">
         <IssueSort

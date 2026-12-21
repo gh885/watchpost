@@ -16,10 +16,17 @@ export function ReleaseFilesPanel({
   readonly version: string
 }) {
   const { t } = useTranslation("releases")
-  const fileTypes: Record<ReleaseFileChange["type"], string> = {
-    A: t("detail.fileTypes.added"),
-    D: t("detail.fileTypes.deleted"),
-    M: t("detail.fileTypes.modified"),
+  const fileTypeLabel = (type: ReleaseFileChange["type"]): string => {
+    switch (type) {
+      case "A":
+        return t("detail.fileTypes.added")
+      case "D":
+        return t("detail.fileTypes.deleted")
+      case "M":
+        return t("detail.fileTypes.modified")
+      default:
+        return type satisfies never
+    }
   }
   return (
     <ReleaseQueryTable
@@ -39,7 +46,7 @@ export function ReleaseFilesPanel({
           <TableRow key={`${file.commit_id}:${file.filename}:${file.type}`}>
             <TableCell className="align-top font-mono text-xs">{file.filename}</TableCell>
             <TableCell className="align-top">
-              <Badge variant="outline">{fileTypes[file.type]}</Badge>
+              <Badge variant="outline">{fileTypeLabel(file.type)}</Badge>
             </TableCell>
             <TableCell className="max-w-md truncate align-top" title={message ?? file.commit_id}>
               <code className="mr-2 text-xs text-muted-foreground">

@@ -5,8 +5,8 @@ import { useTranslation } from "react-i18next"
 import { IssueDateRange } from "#/domains/issues/controls/IssueDateRange.tsx"
 import { IssueEnvironmentFilter } from "#/domains/issues/controls/SearchableFilterMenu.tsx"
 import { issueQueries } from "#/domains/issues/queries.ts"
+import { formatIssueSearchTokenError } from "#/domains/issues/search/errors.ts"
 import { eventSearchSections } from "#/domains/issues/search/filters.ts"
-import { issueSearchLabels } from "#/domains/issues/search/labels.ts"
 import type { IssueDetailSearch, IssueDetailSearchPatch } from "#/domains/issues/search/params.ts"
 import { parseEventSearchTokens } from "#/domains/issues/search/query.ts"
 import { Button, ButtonGroup, SearchBar } from "@/index.ts"
@@ -65,7 +65,7 @@ export function IssueDetailToolbar({
             onChange={(query) => {
               onSearchChange({ query: query === "" ? undefined : query, eventId: undefined })
             }}
-            labels={issueSearchLabels(t)}
+            formatTokenError={(token) => formatIssueSearchTokenError(token, t)}
           />
         </div>
       )}

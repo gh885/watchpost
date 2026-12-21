@@ -16,7 +16,7 @@ import {
   collectProjectRows,
   collectTotals,
   SUMMARY_KEYS,
-  summaryLabels,
+  summaryLabel,
 } from "#/domains/usage/series.ts"
 import { PageHeader } from "#/layout/PageHeader.tsx"
 import { numberFormat } from "#/shared/lib/format.ts"
@@ -245,14 +245,13 @@ function OrganizationStatsContent({
   const totals = collectTotals(chart.data.groups)
   const rows = collectProjectRows(table.data.groups)
   const format = numberFormat(i18n.language)
-  const cards = summaryLabels(t, category)
 
   return (
     <SettingsPage>
       <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
         {SUMMARY_KEYS.map((key) => (
           <div key={key} className="rounded-md border bg-card px-3 py-2.5">
-            <div className="text-xs text-muted-foreground">{cards[key]}</div>
+            <div className="text-xs text-muted-foreground">{summaryLabel(t, category, key)}</div>
             <div className="mt-1 text-xl font-medium tabular-nums">
               {format.format(totals[key])}
             </div>
@@ -285,14 +284,7 @@ function OrganizationStatsContent({
         {rows.length === 0 ? (
           <p className="p-4 text-sm text-muted-foreground">{t("usage.table.empty")}</p>
         ) : (
-          <ProjectsUsageTable
-            rows={rows}
-            projects={projects}
-            labels={cards}
-            format={format}
-            projectHeader={t("usage.table.project")}
-            actionsHeader={t("usage.table.actions")}
-          />
+          <ProjectsUsageTable rows={rows} projects={projects} category={category} format={format} />
         )}
       </SettingsCard>
     </SettingsPage>
@@ -302,17 +294,13 @@ function OrganizationStatsContent({
 function ProjectsUsageTable({
   rows,
   projects,
-  labels,
+  category,
   format,
-  projectHeader,
-  actionsHeader,
 }: {
   readonly rows: ReturnType<typeof collectProjectRows>
   readonly projects: ReturnType<typeof useProjects>["projects"]
-  readonly labels: ReturnType<typeof summaryLabels>
+  readonly category: UsageCategory
   readonly format: Intl.NumberFormat
-  readonly projectHeader: string
-  readonly actionsHeader: string
 }) {
   const { t } = useTranslation("settings")
   const projectById = new Map<string, (typeof projects)[number]>(
@@ -322,13 +310,13 @@ function ProjectsUsageTable({
     <Table>
       <TableHeader>
         <TableRow>
-          <TableHead>{projectHeader}</TableHead>
+          <TableHead>{t("usage.table.project")}</TableHead>
           {SUMMARY_KEYS.map((key) => (
             <TableHead key={key} className="text-right">
-              {labels[key]}
+              {summaryLabel(t, category, key)}
             </TableHead>
           ))}
-          <TableHead className="text-right">{actionsHeader}</TableHead>
+          <TableHead className="text-right">{t("usage.table.actions")}</TableHead>
         </TableRow>
       </TableHeader>
       <TableBody>

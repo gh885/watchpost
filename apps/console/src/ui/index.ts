@@ -13,7 +13,7 @@ export {
   type SearchToken,
   type SearchTokenInvalid,
 } from "./components/search/query.ts"
-export { SearchBar, type SearchBarLabels } from "./components/search/search-bar.tsx"
+export { SearchBar } from "./components/search/search-bar.tsx"
 export { useCompositionGuard } from "./hooks/use-composition-guard.ts"
 export * from "./components/theme-provider.tsx"
 export * from "./components/ui/accordion.tsx"

@@ -41,6 +41,7 @@ const applyThemeToDom = (preference: ThemePreference): ResolvedTheme => {
   document.documentElement.dataset.colorScheme = resolved
   const meta = document.querySelector('meta[name="color-scheme"]')
   if (meta !== null) {
+    // x18n-ignore
     meta.setAttribute("content", preference === "system" ? "dark light" : preference)
   }
   return resolved
@@ -108,6 +109,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
 
 export function useTheme() {
   const value = useContext(ThemeContext)
+  // x18n-ignore
   if (!value) throw new Error("useTheme 必须在 ThemeProvider 内使用")
   return value
 }

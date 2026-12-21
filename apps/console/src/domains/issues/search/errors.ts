@@ -1,6 +1,8 @@
 import { ISSUE_SEARCH_INVALID_TYPES, type IssueSearchTokenInvalid } from "@watchpost/issues"
 import type { TFunction } from "i18next"
 
+import type { SearchToken } from "@/index.ts"
+
 function invalidValueMessage(
   error: IssueSearchTokenInvalid,
   value: string,
@@ -60,4 +62,17 @@ export function issueSearchErrorMessage(
     default:
       return error.reason
   }
+}
+
+export function formatIssueSearchTokenError(
+  token: SearchToken,
+  t: TFunction<"issues">,
+): string | undefined {
+  if (token.invalid === undefined) return undefined
+  return issueSearchErrorMessage(
+    token.invalid,
+    token.type === "filter" ? token.key : undefined,
+    token.type === "filter" ? token.value : undefined,
+    t,
+  )
 }

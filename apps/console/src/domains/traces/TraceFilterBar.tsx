@@ -28,14 +28,22 @@ export type TraceFilterPatch = {
   readonly end?: number | undefined
 }
 
-const rangeLabelOf = (t: TFunction<"traces">, range: Exclude<TraceRange, "custom">): string =>
-  ({
-    "1h": t("filters.range1h"),
-    "24h": t("filters.range24h"),
-    "7d": t("filters.range7d"),
-    "14d": t("filters.range14d"),
-    "30d": t("filters.range30d"),
-  })[range]
+const rangeLabelOf = (t: TFunction<"traces">, range: Exclude<TraceRange, "custom">): string => {
+  switch (range) {
+    case "1h":
+      return t("filters.range1h")
+    case "24h":
+      return t("filters.range24h")
+    case "7d":
+      return t("filters.range7d")
+    case "14d":
+      return t("filters.range14d")
+    case "30d":
+      return t("filters.range30d")
+    default:
+      return range satisfies never
+  }
+}
 
 function TraceProjectMenu({
   projects,

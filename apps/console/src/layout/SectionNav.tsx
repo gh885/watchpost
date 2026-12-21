@@ -35,7 +35,7 @@ import {
 } from "@/index.ts"
 
 import {
-  issueViewLabels,
+  issueViewLabel,
   sectionLabel,
   settingsGroups,
   settingsScopeLabel,
@@ -268,7 +268,6 @@ function IssueNavigation() {
   const search = useRouterState({ select: (s) => parseIssuesSearch(s.location.search) })
   const activeView = search.view ?? "feed"
   const saved = useQuery(issueQueries.views(search.projectId))
-  const labels = issueViewLabels(t)
   const menu = (views: readonly IssueFeedView[]) => (
     <SidebarMenu>
       {views.map((view) => (
@@ -286,7 +285,7 @@ function IssueNavigation() {
               />
             )}
           </span>
-          <span>{labels[view]}</span>
+          <span>{issueViewLabel(t, view)}</span>
         </NavMenuLink>
       ))}
     </SidebarMenu>

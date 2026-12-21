@@ -50,18 +50,12 @@ function EventDetailRoute() {
 }
 
 function JsonCodeBlock({ code }: { readonly code: string }) {
-  const { t } = useTranslation("common")
   const lines = useHighlightedCode(code, "json")
 
   return (
     <CodeBlock>
       <CodeBlockActions>
-        <CodeBlockCopyButton
-          value={code}
-          copyLabel={t("actions.copy")}
-          copiedLabel={t("actions.copied")}
-          failedLabel={t("actions.copyFailed")}
-        />
+        <CodeBlockCopyButton value={code} />
       </CodeBlockActions>
       <CodeBlockContent wrap>
         {lines.map((line) => (

@@ -60,42 +60,43 @@ export function EmailAuth() {
     },
   })
 
-  const providerLabels: Record<SocialProvider, string> = {
-    google: t("auth.provider.google"),
-    github: t("auth.provider.github"),
-  }
+  const providerLabel = (provider: SocialProvider): string =>
+    provider === "google" ? t("auth.provider.google") : t("auth.provider.github")
 
   return (
     <>
       <div className="flex flex-col gap-4">
         <div className="grid auto-cols-fr grid-flow-col gap-1.5">
-          {SOCIAL_PROVIDER_VALUES.map((provider) => (
-            <Button
-              key={provider}
-              type="button"
-              variant="outline"
-              onClick={() => {
-                if (!providers.includes(provider)) {
-                  toast.add({
-                    title: t("auth.providerUnavailable", { provider: providerLabels[provider] }),
-                    type: "error",
+          {SOCIAL_PROVIDER_VALUES.map((provider) => {
+            const label = providerLabel(provider)
+            return (
+              <Button
+                key={provider}
+                type="button"
+                variant="outline"
+                onClick={() => {
+                  if (!providers.includes(provider)) {
+                    toast.add({
+                      title: t("auth.providerUnavailable", { provider: label }),
+                      type: "error",
+                    })
+                    return
+                  }
+                  void authClient.signIn.social({
+                    provider,
+                    callbackURL: `${globalThis.location.origin}/issues`,
                   })
-                  return
-                }
-                void authClient.signIn.social({
-                  provider,
-                  callbackURL: `${globalThis.location.origin}/issues`,
-                })
-              }}
-            >
-              {provider === "google" ? (
-                <IconGoogle aria-hidden="true" />
-              ) : (
-                <IconGithub aria-hidden="true" />
-              )}
-              {providerLabels[provider]}
-            </Button>
-          ))}
+                }}
+              >
+                {provider === "google" ? (
+                  <IconGoogle aria-hidden="true" />
+                ) : (
+                  <IconGithub aria-hidden="true" />
+                )}
+                {label}
+              </Button>
+            )
+          })}
         </div>
         <div className="auth-divider text-center text-micro tracking-widest uppercase">
           {t("auth.or")}
@@ -146,8 +147,6 @@ export function EmailAuth() {
                 enterKeyHint="done"
                 placeholder={t("auth.password")}
                 aria-label={t("auth.password")}
-                showLabel={t("auth.showPassword")}
-                hideLabel={t("auth.hidePassword")}
                 required
                 onChange={clearFailure}
               />

@@ -14,7 +14,7 @@ import {
   accumulateAll,
   collectSeries,
   OUTCOME_KEYS,
-  outcomeLabels,
+  outcomeLabel,
   type UsageGroup,
   type UsageOutcomeKey,
 } from "./series.ts"
@@ -70,7 +70,6 @@ export function UsageChart({
     const labelOf = (interval: number) => labelFmt.format(new Date(interval * 1000))
     const compactFmt = numberFormat(i18n.language, { notation: "compact" })
     const countFmt = numberFormat(i18n.language)
-    const labels = outcomeLabels(t)
 
     const rows: UsageDatum[] = []
     let maxTotal = 0
@@ -155,9 +154,9 @@ export function UsageChart({
           const nonZero = points.filter((point) => point.datum.value > 0)
           const tooltipRows =
             nonZero.length === 0
-              ? [{ label: labels.total, value: countFmt.format(0) }]
+              ? [{ label: outcomeLabel(t, "total"), value: countFmt.format(0) }]
               : nonZero.map((point) => ({
-                  label: labels[point.datum.outcome],
+                  label: outcomeLabel(t, point.datum.outcome),
                   value: countFmt.format(point.datum.value),
                   color: SERIES_COLOR[point.datum.outcome],
                   active: false,

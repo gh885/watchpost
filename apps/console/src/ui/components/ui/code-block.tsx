@@ -1,6 +1,7 @@
 import { IconCheckmark } from "@sentry/icons/checkmark"
 import { IconCopy } from "@sentry/icons/copy"
 import * as React from "react"
+import { useTranslation } from "react-i18next"
 import { cva, type VariantProps } from "class-variance-authority"
 import { cn } from "cn"
 
@@ -85,9 +86,6 @@ function CodeBlockActions({
 
 function CodeBlockCopyButton({
   value,
-  copyLabel = "Copy",
-  copiedLabel = "Copied",
-  failedLabel = "Copy failed",
   variant = "ghost",
   size = "icon-xs",
   className,
@@ -95,10 +93,8 @@ function CodeBlockCopyButton({
   ...props
 }: React.ComponentProps<typeof Button> & {
   value: string
-  copyLabel?: string
-  copiedLabel?: string
-  failedLabel?: string
 }) {
+  const { t } = useTranslation("common")
   const [status, setStatus] = React.useState<"idle" | "copied" | "failed">("idle")
 
   React.useEffect(() => {
@@ -112,6 +108,9 @@ function CodeBlockCopyButton({
 
   const copied = status === "copied"
   const failed = status === "failed"
+  const copyLabel = t("actions.copy")
+  const copiedLabel = t("actions.copied")
+  const failedLabel = t("actions.copyFailed")
   const announcement = copied ? copiedLabel : failed ? failedLabel : ""
 
   return (
