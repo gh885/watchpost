@@ -1,4 +1,10 @@
-import type { EventId, EventTypeSchema, LevelSchema, Location } from "@watchpost/events/interfaces"
+import type {
+  EventId,
+  EventTypeSchema,
+  LevelSchema,
+  Location,
+  TraceId,
+} from "@watchpost/events/interfaces"
 import type {
   CorruptError,
   InvalidError,
@@ -12,15 +18,21 @@ import { Context, type Effect, type Option } from "effect"
 
 import type {
   Issue,
+  IssueCategory,
+  IssueEvidenceData,
+  IssueEvidenceDisplay,
   IssueId,
   IssueMergeResult,
+  IssueOccurrence,
   IssuePriority,
   IssueSort,
   IssueStatus,
   IssueTagSort,
   IssueTags,
   IssueTrendRange,
+  IssueType,
   MergedIssue,
+  PerformanceIssueType,
   SavedIssueView,
   SavedIssueViewInput,
 } from "./model.ts"
@@ -35,6 +47,8 @@ export type TimeWindowOptions = {
 export type RecordInput = {
   readonly projectId: ProjectId
   readonly type: typeof EventTypeSchema.Type
+  readonly issueCategory?: IssueCategory
+  readonly issueType?: IssueType
   readonly hash: string
   readonly strategy: string
   readonly eventId: EventId
@@ -44,6 +58,29 @@ export type RecordInput = {
   readonly timestamp: number
   readonly release: Option.Option<{ readonly createdAt: number }>
   readonly userKey: Option.Option<string>
+}
+
+export type RecordOccurrenceInput = {
+  readonly projectId: ProjectId
+  readonly issueId: IssueId
+  readonly eventId: EventId
+  readonly traceId: TraceId
+  readonly issueType: PerformanceIssueType
+  readonly subtitle: string
+  readonly evidenceData: IssueEvidenceData
+  readonly evidenceDisplay: readonly IssueEvidenceDisplay[]
+  readonly environment: Option.Option<string>
+  readonly release: Option.Option<string>
+  readonly userKey: Option.Option<string>
+  readonly timestamp: number
+  readonly receivedAt: number
+}
+
+export type ListOccurrencesOptions = TimeWindowOptions & {
+  readonly environment: Option.Option<string>
+  readonly release: Option.Option<string>
+  readonly limit: number
+  readonly cursor: Option.Option<Cursor>
 }
 
 type IssueResolution = {
@@ -100,6 +137,18 @@ export class IssueStore extends Context.Service<
     readonly record: (
       input: RecordInput,
     ) => Effect.Effect<{ readonly issueId: IssueId; readonly isNew: boolean }, IssueError, Db>
+    readonly recordOccurrence: (
+      input: RecordOccurrenceInput,
+    ) => Effect.Effect<boolean, IssueError, Db>
+    readonly listOccurrences: (
+      projectId: ProjectId,
+      issueId: IssueId,
+      options: ListOccurrencesOptions,
+    ) => Effect.Effect<Page<IssueOccurrence>, IssueError, Db>
+    readonly pruneOccurrences: (
+      before: Date,
+      batchSize: number,
+    ) => Effect.Effect<number, IssueError, Db>
     readonly recordRelease: (input: IssueReleaseInput) => Effect.Effect<void, IssueError, Db>
     readonly forgetReleases: (
       releaseIds: readonly string[],

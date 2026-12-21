@@ -71,7 +71,11 @@ export class TraceStore extends Context.Service<
       readonly event: Event
       readonly raw: RawEvent
       readonly receivedAt: number
-    }) => Effect.Effect<{ readonly created: boolean }, TraceStoreError, Db>
+    }) => Effect.Effect<
+      { readonly created: boolean; readonly traceId: TraceId },
+      TraceStoreError,
+      Db
+    >
     readonly getTrace: (
       projectId: ProjectId,
       traceId: TraceId,

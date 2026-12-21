@@ -1,7 +1,9 @@
 import {
+  EventIdSchema,
   EventTypeSchema,
   LevelSchema,
   LocationSchema,
+  TraceIdSchema,
   type Location,
 } from "@watchpost/events/interfaces"
 import { ProjectIdSchema } from "@watchpost/projects"
@@ -13,6 +15,66 @@ const optFinite = Schema.OptionFromNullOr(Schema.Finite)
 
 export const IssueIdSchema = Schema.String.check(Schema.isUUID()).pipe(Schema.brand("IssueId"))
 export type IssueId = typeof IssueIdSchema.Type
+
+export const ISSUE_CATEGORY_VALUES = ["error", "performance"] as const
+export const IssueCategorySchema = Schema.Literals(ISSUE_CATEGORY_VALUES)
+export type IssueCategory = typeof IssueCategorySchema.Type
+
+export const PERFORMANCE_ISSUE_TYPE_VALUES = [
+  "performance_slow_db_query",
+  "performance_n_plus_one_db_queries",
+  "performance_consecutive_db_queries",
+  "performance_n_plus_one_api_calls",
+  "performance_consecutive_http",
+  "performance_large_http_payload",
+  "performance_render_blocking_asset_span",
+  "performance_uncompressed_assets",
+] as const
+export const PerformanceIssueTypeSchema = Schema.Literals(PERFORMANCE_ISSUE_TYPE_VALUES)
+export type PerformanceIssueType = typeof PerformanceIssueTypeSchema.Type
+
+export const ISSUE_TYPE_VALUES = ["error", ...PERFORMANCE_ISSUE_TYPE_VALUES] as const
+export const IssueTypeSchema = Schema.Literals(ISSUE_TYPE_VALUES)
+export type IssueType = typeof IssueTypeSchema.Type
+
+export const IssueEvidenceDisplaySchema = Schema.Struct({
+  name: Schema.String,
+  value: Schema.String,
+  important: Schema.Boolean,
+})
+export type IssueEvidenceDisplay = typeof IssueEvidenceDisplaySchema.Type
+
+export const IssueEvidenceDataSchema = Schema.Struct({
+  op: Schema.String,
+  transaction_name: Schema.String,
+  parent_span_ids: Schema.Array(Schema.String),
+  cause_span_ids: Schema.Array(Schema.String),
+  offender_span_ids: Schema.Array(Schema.String),
+  repeating_spans: Schema.optionalKey(Schema.String),
+  repeating_spans_compact: Schema.optionalKey(Schema.String),
+  num_repeating_spans: Schema.optionalKey(Schema.Int),
+  slow_span_duration: Schema.optionalKey(Schema.Finite),
+  transaction_duration: Schema.optionalKey(Schema.Finite),
+  fcp: Schema.optionalKey(Schema.Finite),
+})
+export type IssueEvidenceData = typeof IssueEvidenceDataSchema.Type
+
+export const IssueOccurrenceSchema = Schema.Struct({
+  id: Schema.String.check(Schema.isUUID()),
+  project_id: ProjectIdSchema,
+  issue_id: IssueIdSchema,
+  event_id: EventIdSchema,
+  trace_id: TraceIdSchema,
+  issue_type: PerformanceIssueTypeSchema,
+  subtitle: Schema.String,
+  evidence_data: IssueEvidenceDataSchema,
+  evidence_display: Schema.Array(IssueEvidenceDisplaySchema),
+  environment: optString,
+  release: optString,
+  timestamp: Schema.Finite,
+  received_at: Schema.Finite,
+})
+export type IssueOccurrence = typeof IssueOccurrenceSchema.Type
 
 export const ISSUE_STATUS_VALUES = ["unresolved", "resolved", "ignored"] as const
 export const IssueStatusSchema = Schema.Literals(ISSUE_STATUS_VALUES)
@@ -59,7 +121,12 @@ export const IssueSchema = Schema.Struct({
   id: IssueIdSchema,
   project_id: ProjectIdSchema,
   type: EventTypeSchema,
+  issue_category: IssueCategorySchema,
+  issue_type: IssueTypeSchema,
   title: Schema.String,
+  subtitle: optString,
+  evidence_display: Schema.OptionFromNullOr(Schema.Array(IssueEvidenceDisplaySchema)),
+  evidence_data: Schema.OptionFromNullOr(IssueEvidenceDataSchema),
   location: Schema.OptionFromNullOr(LocationSchema),
   level: Schema.OptionFromNullOr(LevelSchema),
   status: IssueStatusSchema,

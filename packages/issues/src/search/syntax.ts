@@ -14,7 +14,12 @@ import { LEVEL_VALUES } from "@watchpost/events/interfaces"
 import { InvalidError } from "@watchpost/failure"
 import { Effect } from "effect"
 
-import { ISSUE_PRIORITY_VALUES, ISSUE_STATUS_VALUES } from "../issue/model.ts"
+import {
+  ISSUE_CATEGORY_VALUES,
+  ISSUE_PRIORITY_VALUES,
+  ISSUE_STATUS_VALUES,
+  ISSUE_TYPE_VALUES,
+} from "../issue/model.ts"
 import {
   comparisonDateRange,
   numericTokenValue,
@@ -27,10 +32,14 @@ const IS_VALUES = [...new Set([...ISSUE_STATUS_VALUES, "archived", ...IS_FLAG_VA
 const STATUS_VALUES = [...new Set([...ISSUE_STATUS_VALUES, "archived"])].toSorted()
 const PRIORITY_VALUES = [...ISSUE_PRIORITY_VALUES].toSorted()
 const LEVEL_VALUES_LIST = [...LEVEL_VALUES].toSorted()
+const ISSUE_CATEGORY_LIST = [...ISSUE_CATEGORY_VALUES].toSorted()
+const ISSUE_TYPE_LIST = [...ISSUE_TYPE_VALUES].toSorted()
 const IS_VALUE_SET = new Set(IS_VALUES)
 const STATUS_VALUE_SET = new Set(STATUS_VALUES)
 const PRIORITY_VALUE_SET = new Set<string>(PRIORITY_VALUES)
 const LEVEL_VALUE_SET = new Set<string>(LEVEL_VALUES)
+const ISSUE_CATEGORY_SET = new Set<string>(ISSUE_CATEGORY_VALUES)
+const ISSUE_TYPE_SET = new Set<string>(ISSUE_TYPE_VALUES)
 
 export const ISSUE_SEARCH_IS_VALUES: readonly string[] = IS_VALUES
 export const ISSUE_SEARCH_LEVEL_VALUES: readonly string[] = LEVEL_VALUES_LIST
@@ -48,6 +57,8 @@ export const ISSUE_SEARCH_INVALID_TYPES = {
   invalidHasValue: "invalid-has-value",
   invalidPriorityValue: "invalid-priority-value",
   invalidLevelValue: "invalid-level-value",
+  invalidIssueCategory: "invalid-issue-category",
+  invalidIssueType: "invalid-issue-type",
   invalidNumber: "invalid-number",
   invalidDate: "invalid-date",
   invalidEventType: "invalid-event-type",
@@ -79,6 +90,8 @@ export type IssueSearchKeyKind =
   | "status"
   | "level"
   | "priority"
+  | "issue_category"
+  | "issue_type"
   | "environment"
   | "assigned"
   | "release"
@@ -154,6 +167,9 @@ const KEY_KIND_BY_NAME: Readonly<Record<string, IssueSearchKeyKind>> = {
   level: "level",
   priority: "priority",
   "issue.priority": "priority",
+  category: "issue_category",
+  "issue.category": "issue_category",
+  "issue.type": "issue_type",
   environment: "environment",
   assigned: "assigned",
   release: "release",
@@ -255,6 +271,8 @@ const expectedValuesFor = (type: string): readonly string[] | undefined => {
   if (type === ISSUE_SEARCH_INVALID_TYPES.invalidStatusValue) return STATUS_VALUES
   if (type === ISSUE_SEARCH_INVALID_TYPES.invalidPriorityValue) return PRIORITY_VALUES
   if (type === ISSUE_SEARCH_INVALID_TYPES.invalidLevelValue) return LEVEL_VALUES_LIST
+  if (type === ISSUE_SEARCH_INVALID_TYPES.invalidIssueCategory) return ISSUE_CATEGORY_LIST
+  if (type === ISSUE_SEARCH_INVALID_TYPES.invalidIssueType) return ISSUE_TYPE_LIST
   return undefined
 }
 
@@ -507,6 +525,26 @@ const validateIssueFilter = ({
       ISSUE_SEARCH_INVALID_TYPES.invalidPriorityValue,
       "priority",
       PRIORITY_VALUES,
+    )
+  }
+  if (resolved.kind === "issue_category") {
+    return validateEnumValues(
+      value,
+      filterValues(value),
+      ISSUE_CATEGORY_SET,
+      ISSUE_SEARCH_INVALID_TYPES.invalidIssueCategory,
+      "issue.category",
+      ISSUE_CATEGORY_LIST,
+    )
+  }
+  if (resolved.kind === "issue_type") {
+    return validateEnumValues(
+      value,
+      filterValues(value),
+      ISSUE_TYPE_SET,
+      ISSUE_SEARCH_INVALID_TYPES.invalidIssueType,
+      "issue.type",
+      ISSUE_TYPE_LIST,
     )
   }
   if (resolved.kind === "times_seen" || resolved.kind === "user_count") {

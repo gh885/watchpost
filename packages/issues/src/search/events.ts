@@ -280,6 +280,8 @@ const filterCondition = (
     case "is":
     case "status":
     case "priority":
+    case "issue_category":
+    case "issue_type":
     case "environment":
     case "assigned":
     case "release":

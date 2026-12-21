@@ -1,3 +1,4 @@
+export { PERFORMANCE_GROUPING_STRATEGY, detectPerformanceProblems } from "./detection/index.ts"
 export { DEFAULT_BREAKDOWN_SLICES } from "./metrics.ts"
 export {
   PerformanceBucketSchema,

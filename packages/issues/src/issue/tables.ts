@@ -27,17 +27,24 @@ import {
 import { Schema } from "effect"
 
 import {
+  type IssueEvidenceData,
+  type IssueEvidenceDisplay,
   type IssueIgnoreState,
   type MergeHash,
   type MergeRelease,
   type MergeSnapshot,
+  ISSUE_CATEGORY_VALUES,
   ISSUE_PRIORITY_VALUES,
   ISSUE_SORT_VALUES,
   ISSUE_STATUS_VALUES,
   ISSUE_TREND_VALUES,
+  ISSUE_TYPE_VALUES,
   ISSUE_VIEW_STATUS_VALUES,
   ISSUE_VIEW_VALUES,
+  IssueEvidenceDataSchema,
+  IssueEvidenceDisplaySchema,
   IssueIgnoreStateSchema,
+  IssueOccurrenceSchema,
   IssuePrioritySchema,
   IssueRangeSchema,
   IssueSchema,
@@ -45,6 +52,7 @@ import {
   IssueTrendRangeSchema,
   IssueViewSchema,
   IssueViewStatusSchema,
+  PERFORMANCE_ISSUE_TYPE_VALUES,
   SavedIssueViewSchema,
 } from "./model.ts"
 
@@ -54,6 +62,8 @@ export const issues = snakeCase.table(
     id: uuid().primaryKey().defaultRandom(),
     projectId: text().notNull(),
     type: text({ enum: EVENT_TYPE_VALUES }).notNull(),
+    issueCategory: text({ enum: ISSUE_CATEGORY_VALUES }).notNull().default("error"),
+    issueType: text({ enum: ISSUE_TYPE_VALUES }).notNull().default("error"),
     title: text().notNull(),
     location: jsonb().$type<Location>(),
     level: text({ enum: LEVEL_VALUES }),
@@ -118,7 +128,62 @@ export const issues = snakeCase.table(
         and (${table.ignoreUserCount} is null or ${table.ignoreUserCount} > 0)
         and (${table.ignoreUserWindow} is null or ${table.ignoreUserWindow} > 0)`,
     ),
+    check(
+      "issues_category_check",
+      sql`${table.issueCategory} in (${sql
+        .join(
+          ISSUE_CATEGORY_VALUES.map((value) => sql`${value}`),
+          sql`, `,
+        )
+        .inlineParams()})`,
+    ),
+    check(
+      "issues_type_check",
+      sql`${table.issueType} in (${sql
+        .join(
+          ISSUE_TYPE_VALUES.map((value) => sql`${value}`),
+          sql`, `,
+        )
+        .inlineParams()})`,
+    ),
     check("issues_seen_order_check", sql`${table.firstSeen} <= ${table.lastSeen}`),
+  ],
+)
+
+export const issueOccurrences = snakeCase.table(
+  "issue_occurrences",
+  {
+    id: uuid().primaryKey().defaultRandom(),
+    projectId: text().notNull(),
+    issueId: uuid()
+      .notNull()
+      .references(() => issues.id, { onDelete: "cascade" }),
+    eventId: text().notNull(),
+    traceId: text().notNull(),
+    issueType: text({ enum: PERFORMANCE_ISSUE_TYPE_VALUES }).notNull(),
+    subtitle: text().notNull(),
+    evidenceData: jsonb().$type<IssueEvidenceData>().notNull(),
+    evidenceDisplay: jsonb().$type<readonly IssueEvidenceDisplay[]>().notNull(),
+    environment: text(),
+    release: text(),
+    userKey: text(),
+    timestamp: timestamp({ withTimezone: true }).notNull(),
+    receivedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  },
+  (table) => [
+    uniqueIndex("issue_occurrences_project_issue_event_idx").on(
+      table.projectId,
+      table.issueId,
+      table.eventId,
+    ),
+    index("issue_occurrences_project_issue_timestamp_idx").on(
+      table.projectId,
+      table.issueId,
+      table.timestamp.desc(),
+      table.id.desc(),
+    ),
+    index("issue_occurrences_received_at_idx").on(table.receivedAt),
+    index("issue_occurrences_project_trace_id_idx").on(table.projectId, table.traceId),
   ],
 )
 
@@ -227,6 +292,8 @@ export const issueProjection = {
   id: issues.id,
   project_id: issues.projectId,
   type: issues.type,
+  issue_category: issues.issueCategory,
+  issue_type: issues.issueType,
   title: issues.title,
   location: issues.location,
   level: issues.level,
@@ -241,6 +308,22 @@ export const issueProjection = {
   count: issues.count,
   first_seen: epochOf(issues.firstSeen),
   last_seen: epochOf(issues.lastSeen),
+}
+
+export const issueOccurrenceProjection = {
+  id: issueOccurrences.id,
+  project_id: issueOccurrences.projectId,
+  issue_id: issueOccurrences.issueId,
+  event_id: issueOccurrences.eventId,
+  trace_id: issueOccurrences.traceId,
+  issue_type: issueOccurrences.issueType,
+  subtitle: issueOccurrences.subtitle,
+  evidence_data: issueOccurrences.evidenceData,
+  evidence_display: issueOccurrences.evidenceDisplay,
+  environment: issueOccurrences.environment,
+  release: issueOccurrences.release,
+  timestamp: epochOf(issueOccurrences.timestamp),
+  received_at: epochOf(issueOccurrences.receivedAt),
 }
 
 export const savedIssueViewProjection = {
@@ -297,7 +380,20 @@ export const encodeSavedIssueViewUpdate = Schema.encodeEffect(
   createUpdateSchema(savedIssueViews, viewRefinements),
 )
 
+export const encodeIssueOccurrenceInsert = Schema.encodeEffect(
+  createInsertSchema(issueOccurrences, {
+    evidenceData: () => IssueEvidenceDataSchema,
+    evidenceDisplay: () => Schema.Array(IssueEvidenceDisplaySchema),
+    environment: () => Schema.OptionFromNullOr(Schema.String),
+    release: () => Schema.OptionFromNullOr(Schema.String),
+    userKey: () => Schema.OptionFromNullOr(Schema.String),
+    timestamp: () => epochSeconds,
+    receivedAt: () => epochSeconds,
+  }),
+)
+
 export const decodeIssue = decodeRow(IssueSchema)
+export const decodeIssueOccurrences = decodeRows(IssueOccurrenceSchema)
 export const decodeSavedIssueView = decodeRow(SavedIssueViewSchema)
 export const decodeSavedIssueViews = decodeRows(SavedIssueViewSchema)
 export const decodeGroupHash = decodeRow(createSelectSchema(groupHashes))

@@ -3,6 +3,7 @@ export {
   groupHashes,
   groupReleases,
   issueMerges,
+  issueOccurrences,
   issueRedirects,
   groupResolutions,
   issues,

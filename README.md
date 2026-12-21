@@ -1,6 +1,6 @@
 # Watchpost
 
-基于 TypeScript 与 Effect 的轻量级错误监控服务，接入 Sentry SDK 的 error 与 transaction，提供归组、Issue、告警、Release 与单条 trace 查看。
+基于 TypeScript 与 Effect 的轻量级错误与性能监控服务，接入 Sentry SDK 的 error 与 transaction，提供归组、Issue、告警、Release、Tracing 与性能问题检测。
 
 ## 本地运行
 
@@ -23,4 +23,4 @@ vp run ops#token ci --email dev@example.com --scopes event:read,event:write --pr
 
 `vp run dev` 并行启动控制台、API、relay 与 worker；控制台地址 `http://localhost:4600`，可用 `vp run dev:<service>` 单独启动。`docker compose down -v` 删除数据。演示数据用 `vp run demo#demo`（只允许本地库或库名含 `demo`）。迁移用 `vp run db:generate` / `vp run db:migrate`。
 
-测试见[测试策略](docs/testing.md)，协议见[接入协议](docs/protocol.md)，包边界见[架构](docs/architecture.md)，查询见[查询性能](docs/sql-performance.md)，阶段目标与缺口见[路线图](docs/roadmap.md)，开发约定见[AGENTS.md](AGENTS.md)。
+文档：[架构](docs/architecture.md) · [接入协议](docs/protocol.md) · [路线图](docs/roadmap.md) · [测试策略](docs/testing.md) · [查询性能](docs/sql-performance.md) · [开发指南](AGENTS.md)

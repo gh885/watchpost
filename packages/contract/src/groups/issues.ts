@@ -3,6 +3,7 @@ import { StoredEventSchema } from "@watchpost/eventstore"
 import {
   IssueIdSchema,
   IssueMergeResultSchema,
+  IssueOccurrenceSchema,
   IssuePrioritySchema,
   IssueSchema,
   IssueSortSchema,
@@ -158,6 +159,14 @@ export const issuesGroup = HttpApiGroup.make("issues")
         activities: Schema.Array(RecordedActionSchema),
         nextCursor: Schema.OptionFromNullOr(IssueActivityCursorSchema),
       }),
+    }),
+    HttpApiEndpoint.get("listIssueOccurrences", "/issues/:issueId/occurrences", {
+      params: IssueParamsSchema,
+      query: Schema.Struct({
+        ...eventFilterFields,
+        ...pageQueryFields,
+      }).check(validEventRange),
+      success: paginated("occurrences", IssueOccurrenceSchema),
     }),
     HttpApiEndpoint.get("listSavedViews", "/issue-views", {
       params: ProjectParamsSchema,

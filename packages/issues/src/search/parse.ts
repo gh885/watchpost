@@ -3,10 +3,14 @@ import { LEVEL_VALUES, type Level } from "@watchpost/events/interfaces"
 import { Array, Option } from "effect"
 
 import {
+  ISSUE_CATEGORY_VALUES,
   ISSUE_PRIORITY_VALUES,
   ISSUE_STATUS_VALUES,
+  ISSUE_TYPE_VALUES,
+  type IssueCategory,
   type IssuePriority,
   type IssueStatus,
+  type IssueType,
 } from "../issue/model.ts"
 import {
   buildSearchExpression,
@@ -37,6 +41,16 @@ export type IssueSearchCondition =
   | {
       readonly kind: "priority"
       readonly values: readonly IssuePriority[]
+      readonly negated: boolean
+    }
+  | {
+      readonly kind: "issue_category"
+      readonly values: readonly IssueCategory[]
+      readonly negated: boolean
+    }
+  | {
+      readonly kind: "issue_type"
+      readonly values: readonly IssueType[]
       readonly negated: boolean
     }
   | {
@@ -125,6 +139,16 @@ const priorityOf = (value: string): IssuePriority | null => {
   return isOneOf(ISSUE_PRIORITY_VALUES, lowered) ? lowered : null
 }
 
+const issueCategoryOf = (value: string): IssueCategory | null => {
+  const lowered = value.toLowerCase()
+  return isOneOf(ISSUE_CATEGORY_VALUES, lowered) ? lowered : null
+}
+
+const issueTypeOf = (value: string): IssueType | null => {
+  const lowered = value.toLowerCase()
+  return isOneOf(ISSUE_TYPE_VALUES, lowered) ? lowered : null
+}
+
 const applyIs = (
   token: Extract<IssueSearchSyntaxToken, { kind: "filter" }>,
 ): IssueSearchCondition | null => {
@@ -210,6 +234,18 @@ const applyFilterCondition = (
       return {
         kind: "priority",
         values: Array.dedupe(token.values.flatMap((value) => priorityOf(value) ?? [])),
+        negated,
+      }
+    case "issue_category":
+      return {
+        kind: "issue_category",
+        values: Array.dedupe(token.values.flatMap((value) => issueCategoryOf(value) ?? [])),
+        negated,
+      }
+    case "issue_type":
+      return {
+        kind: "issue_type",
+        values: Array.dedupe(token.values.flatMap((value) => issueTypeOf(value) ?? [])),
         negated,
       }
     case "environment":
