@@ -11,9 +11,9 @@
 
 - 跨目录用 `#/`，UI 用 `@/`，同目录相对路径。应用层用 `@/index.ts`，图表与高亮按子路径加载；UI 内部子路径互引，不反向依赖总入口。
 - shadcn 生成组件不手改 DOM、ARIA 与 props（可改视觉类与变体）。例外皮肤（button、input、menu、calendar、accordion、pagination、toast 及共置 SearchBar）保持未分层、优先于工具类，经 `src/ui/index.css` 按序引入，勿改由组件引入。TSX 与应用层禁止直引 `--scraps-*`，原始色值只在 `tokens.css`，`!important` 仅限 `base.css` 的 reduced-motion 例外；尺寸与形状用 size/variant，调用方 className 只安排布局与排版，颜色归组件皮肤。改原规则，不叠加覆盖补丁。
-- SearchBar 不做业务校验，filterKeys 与文案由调用方给；静态 `values` 与异步 `getValues` 二选一。
+- SearchBar 不做业务校验，filterKeys 与错误格式化由调用方给；静态 `values` 与异步 `getValues` 二选一。
 - 深色中性色以 sentry.io 实际主题为准；只引入上游字体与 reset，不导入其 theme/variables 或局部覆盖。不重复执行 `add @sentry/scraps`。
 - 图标从 `@sentry/icons` 显式子路径导入，不复制 SVG；生成组件后替换图标并移除附带依赖。装饰图标设 `aria-hidden`，状态图标保留可访问名称。
 - ButtonGroup 按按钮 slot 拼接，不用 first-child/last-child；菜单会插入焦点元素。
 - 表单字段与提交按钮订阅各自状态；错误统一交给 FieldError，文案由调用方传入，表单加 `noValidate`。
-- x18n 用法扫描排除 `src/ui/**`：UI kit 文案由调用方传入。
+- 通用 UI 组件直接使用 `common` namespace 的 `useTranslation`；x18n 仅对 shadcn 生成目录 `src/ui/components/ui/**` 跳过 `hard-string` 检测。

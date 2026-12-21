@@ -30,7 +30,7 @@ import {
 } from "#/domains/issues/search/params.ts"
 import { organizationQueries } from "#/domains/organizations/queries.ts"
 import { useProjects } from "#/domains/projects/queries.ts"
-import { issueViewLabels } from "#/layout/nav.ts"
+import { issueViewLabel } from "#/layout/nav.ts"
 import { PageHeader } from "#/layout/PageHeader.tsx"
 import { resolveRangeWindow } from "#/shared/lib/format.ts"
 import { QueryError, QueryPendingSkeleton, RefetchErrorBanner } from "#/shared/query/feedback.tsx"
@@ -121,7 +121,7 @@ function IssuesRoute() {
   return (
     <>
       <PageHeader
-        title={issueViewLabels(tn)[view]}
+        title={issueViewLabel(tn, view)}
         actions={
           <>
             <Button

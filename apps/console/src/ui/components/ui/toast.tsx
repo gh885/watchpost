@@ -5,6 +5,7 @@ import { IconFatal } from "@sentry/icons/fatal"
 import { IconInfo } from "@sentry/icons/info"
 import { IconWarning } from "@sentry/icons/warning"
 import * as React from "react"
+import { useTranslation } from "react-i18next"
 import { Toast as ToastPrimitive } from "@base-ui/react/toast"
 import { cn } from "cn"
 
@@ -182,7 +183,8 @@ function ToastIcon({ type }: { type: string | undefined }) {
   )
 }
 
-function ToastList({ closeLabel }: { closeLabel?: string }) {
+function ToastList() {
+  const { t } = useTranslation("common")
   const { toasts } = ToastPrimitive.useToastManager()
 
   return toasts.map((toastItem) => (
@@ -194,7 +196,7 @@ function ToastList({ closeLabel }: { closeLabel?: string }) {
           <ToastDescription />
         </div>
         <ToastAction />
-        <ToastClose aria-label={closeLabel ?? "Close toast"} />
+        <ToastClose aria-label={t("actions.closeNotification")} />
       </ToastContent>
     </Toast>
   ))
@@ -203,15 +205,14 @@ function ToastList({ closeLabel }: { closeLabel?: string }) {
 function Toaster({
   children,
   toastManager = toast,
-  closeLabel,
   ...props
-}: ToastPrimitive.Provider.Props & { closeLabel?: string }) {
+}: ToastPrimitive.Provider.Props) {
   return (
     <ToastProvider toastManager={toastManager} {...props}>
       {children}
       <ToastPortal>
         <ToastViewport>
-          <ToastList closeLabel={closeLabel} />
+          <ToastList />
         </ToastViewport>
       </ToastPortal>
     </ToastProvider>

@@ -12,7 +12,7 @@ import {
 import { SettingsCard, SettingsPage, SettingsRow } from "#/domains/settings/SettingsCard.tsx"
 import { ProjectUsageChart } from "#/domains/usage/ProjectUsageChart.tsx"
 import { usageQueries, type UsageCategory } from "#/domains/usage/queries.ts"
-import { categoryLabel, outcomeLabels } from "#/domains/usage/series.ts"
+import { categoryLabel, outcomeLabel } from "#/domains/usage/series.ts"
 import { PageHeader } from "#/layout/PageHeader.tsx"
 import { numberFormat } from "#/shared/lib/format.ts"
 import { QueryError } from "#/shared/query/feedback.tsx"
@@ -167,7 +167,6 @@ function ProjectUsageCard({ projectId }: { readonly projectId: string }) {
   const { t, i18n } = useTranslation("settings")
   const [category, setCategory] = useState<UsageCategory>("error")
   const query = useQuery(usageQueries.project(projectId, category))
-  const labels = outcomeLabels(t)
   const format = numberFormat(i18n.language)
   const totals = (query.data?.buckets ?? []).reduce(
     (sum, bucket) => ({
@@ -225,7 +224,7 @@ function ProjectUsageCard({ projectId }: { readonly projectId: string }) {
               </span>
               {(["accepted", "rateLimited", "invalid", "clientDiscard"] as const).map((key) => (
                 <span key={key} className="flex items-baseline gap-1.5">
-                  <span className="text-muted-foreground">{labels[key]}</span>
+                  <span className="text-muted-foreground">{outcomeLabel(t, key)}</span>
                   <span className="font-medium text-foreground tabular-nums">
                     {format.format(totals[key])}
                   </span>

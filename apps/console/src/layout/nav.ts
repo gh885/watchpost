@@ -248,12 +248,18 @@ export function settingsGroups(t: TFunction<"nav">, scope: SettingsScope, projec
   ]
 }
 
-export const settingsScopeLabel = (t: TFunction<"nav">, scope: SettingsScope): string =>
-  ({
-    organization: t("nav:settings.scopes.organization"),
-    project: t("nav:settings.scopes.project"),
-    account: t("nav:settings.scopes.account"),
-  })[scope]
+export const settingsScopeLabel = (t: TFunction<"nav">, scope: SettingsScope): string => {
+  switch (scope) {
+    case "organization":
+      return t("nav:settings.scopes.organization")
+    case "project":
+      return t("nav:settings.scopes.project")
+    case "account":
+      return t("nav:settings.scopes.account")
+    default:
+      return scope satisfies never
+  }
+}
 
 function findStaticData<T>(
   matches: readonly { readonly staticData: StaticDataRouteOption }[],
@@ -295,23 +301,44 @@ export const settingsSectionLabel = (
   return section
 }
 
-export const sectionLabel = (t: TFunction<"nav">, section: SectionId): string =>
-  ({
-    issues: t("sections.issues"),
-    events: t("sections.explore"),
-    performance: t("sections.performance"),
-    dashboards: t("sections.dashboards"),
-    monitors: t("sections.monitors"),
-    settings: t("sections.settings"),
-  })[section]
+export const sectionLabel = (t: TFunction<"nav">, section: SectionId): string => {
+  switch (section) {
+    case "issues":
+      return t("sections.issues")
+    case "events":
+      return t("sections.explore")
+    case "performance":
+      return t("sections.performance")
+    case "dashboards":
+      return t("sections.dashboards")
+    case "monitors":
+      return t("sections.monitors")
+    case "settings":
+      return t("sections.settings")
+    default:
+      return section satisfies never
+  }
+}
 
-export const issueViewLabels = (t: TFunction<"nav">): Record<IssueFeedView, string> => ({
-  feed: t("issues.feed"),
-  errors: t("issues.errors"),
-  metrics: t("issues.metrics"),
-  warnings: t("issues.warnings"),
-  feedback: t("issues.feedback"),
-  autofix: t("issues.overview"),
-  recent: t("issues.recent"),
-  views: t("issues.views"),
-})
+export const issueViewLabel = (t: TFunction<"nav">, view: IssueFeedView): string => {
+  switch (view) {
+    case "feed":
+      return t("issues.feed")
+    case "errors":
+      return t("issues.errors")
+    case "metrics":
+      return t("issues.metrics")
+    case "warnings":
+      return t("issues.warnings")
+    case "feedback":
+      return t("issues.feedback")
+    case "autofix":
+      return t("issues.overview")
+    case "recent":
+      return t("issues.recent")
+    case "views":
+      return t("issues.views")
+    default:
+      return view satisfies never
+  }
+}

@@ -4,7 +4,11 @@ export default defineConfig({
   keySeparator: false,
   resources: [{ pattern: "src/locales/{locale}/{namespace}.json" }],
   namespace: { default: "app" },
-  usage: { exclude: ["src/ui/**"], calls: [{ callee: "pageHead", key: 0 }] },
+  usage: { calls: [{ callee: "pageHead", key: 0 }] },
+  extract: {
+    ignoreCallees: ["cn", "cva"],
+    ignoreByFile: { "src/ui/components/ui/**": ["/.*/"] },
+  },
   write: { sort: "binary" },
   checks: { "hard-string": "warning", glossary: "warning" },
   glossary: [

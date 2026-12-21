@@ -25,7 +25,7 @@ function StackPreview({ issue, projectId }: { readonly issue: Issue; readonly pr
   if (events.isPending || (latest !== undefined && event.isPending))
     return (
       <output data-slot="issue-preview-message" className="block p-4 text-muted-foreground">
-        {t("search.loading")}
+        {t("common:search.loading")}
       </output>
     )
   const frames = (

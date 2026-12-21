@@ -192,7 +192,8 @@ export function DataTable<TFeatures extends TableFeatures, TData extends RowData
                       data-column={column.id}
                       aria-sort={getAriaSort(sorted)}
                       className={cn(
-                        canResize && "relative select-none",
+                        canResize && "relative",
+                        canResize && "select-none",
                         alignClass(meta?.align),
                         meta?.headerClassName,
                       )}

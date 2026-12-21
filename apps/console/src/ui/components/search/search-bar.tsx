@@ -3,6 +3,7 @@ import { IconSearch } from "@sentry/icons/search"
 import { skipToken, useQuery } from "@tanstack/react-query"
 import { cn } from "cn"
 import * as React from "react"
+import { useTranslation } from "react-i18next"
 
 import {
   InputGroup,
@@ -32,9 +33,11 @@ import {
   type SearchBarSnapshot,
 } from "./state.ts"
 import { SearchSuggestPanel } from "./suggest-panel.tsx"
-import { firstTokenErrorMessage, SearchTokenEditor, type SearchBarLabels } from "./token-chip.tsx"
-
-export type { SearchBarLabels } from "./token-chip.tsx"
+import {
+  firstTokenErrorMessage,
+  SearchTokenEditor,
+  type TokenErrorFormatter,
+} from "./token-chip.tsx"
 
 const NO_FILTER_KEY_SECTIONS: readonly SearchFilterKeySection[] = []
 const ASYNC_DEBOUNCE_MS = 200
@@ -256,10 +259,9 @@ export function SearchBar({
   scopeKey,
   filterKeySections = NO_FILTER_KEY_SECTIONS,
   recentQueries,
-  recentLabel,
   onSubmitQuery,
+  formatTokenError,
   footer,
-  labels,
   placeholder,
   ariaLabel,
   id,
@@ -271,15 +273,15 @@ export function SearchBar({
   readonly scopeKey?: string
   readonly filterKeySections?: readonly SearchFilterKeySection[]
   readonly recentQueries?: readonly string[] | undefined
-  readonly recentLabel?: string | undefined
   readonly onSubmitQuery?: ((query: string) => void) | undefined
+  readonly formatTokenError?: TokenErrorFormatter | undefined
   readonly footer?: React.ReactNode | undefined
-  readonly labels: SearchBarLabels
   readonly placeholder?: string | undefined
   readonly ariaLabel: string
   readonly id?: string
   readonly className?: string
 }) {
+  const { t } = useTranslation("common")
   const inputId = React.useId()
   const panelId = `${inputId}-panel`
   const inputRef = React.useRef<HTMLInputElement>(null)
@@ -318,6 +320,10 @@ export function SearchBar({
   )
   const { asyncValues, asyncLoading } = useAsyncSearchValues(draftContext, focused, scopeKey ?? "")
 
+  const recentLabel = t("search.recentLabel")
+  const recentTabLabel = t("search.recentTab")
+  const allTabLabel = t("search.allTab")
+
   const groups = React.useMemo(
     () =>
       buildSuggestionGroups({
@@ -351,11 +357,11 @@ export function SearchBar({
       resolveTabs({
         filterKeySections,
         hasRecents,
-        recentTabLabel: labels.recentTab ?? recentLabel ?? "",
-        allTabLabel: labels.allTab ?? "",
+        recentTabLabel,
+        allTabLabel,
         selectedTab: tab,
       }),
-    [filterKeySections, hasRecents, labels.allTab, labels.recentTab, recentLabel, tab],
+    [allTabLabel, filterKeySections, hasRecents, recentTabLabel, tab],
   )
 
   const browseItems = React.useMemo(
@@ -501,7 +507,7 @@ export function SearchBar({
     clampedIndex,
     active,
   })
-  const firstInvalid = firstTokenErrorMessage(tokens, labels)
+  const firstInvalid = firstTokenErrorMessage(tokens, formatTokenError)
 
   return (
     <div
@@ -531,7 +537,7 @@ export function SearchBar({
                 panelId={panelId}
                 clampedIndex={clampedIndex}
                 active={active}
-                labels={labels}
+                formatTokenError={formatTokenError}
                 onOperatorOpenChange={(target, next) => {
                   dispatch(
                     next ? { type: "OPEN_OPERATOR", index: target } : { type: "CLOSE_OPERATOR" },
@@ -590,7 +596,7 @@ export function SearchBar({
         {tokens.length > 0 || draft !== "" ? (
           <InputGroupButton
             size="icon-xs"
-            aria-label={labels.clearAll}
+            aria-label={t("search.clearAll")}
             onMouseDown={(event) => {
               event.preventDefault()
             }}
@@ -625,7 +631,6 @@ export function SearchBar({
           browseIndex={browseIndex}
           detailKey={detailKey}
           parseQuery={parseQuery}
-          labels={labels}
           footer={footer}
           onPickPreviewToken={(key, negated) => {
             dispatch({ type: "PICK_PREVIEW_TOKEN", key, negated })
@@ -652,7 +657,6 @@ export function SearchBar({
           draft={draft}
           clampedIndex={clampedIndex}
           asyncLoading={asyncLoading}
-          loadingLabel={labels.loading}
           footer={footer}
           onHoverItem={(index) => {
             dispatch({ type: "HOVER_ITEM", index })

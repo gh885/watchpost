@@ -1,6 +1,7 @@
 import { IconHide } from "@sentry/icons/hide"
 import { IconShow } from "@sentry/icons/show"
 import { useState } from "react"
+import { useTranslation } from "react-i18next"
 
 import {
   InputGroup,
@@ -14,18 +15,15 @@ import { FieldShell, useTextFieldBinding } from "./field-parts.tsx"
 export function PasswordField({
   label,
   description,
-  showLabel,
-  hideLabel,
   fieldClassName,
   onChange,
   ...props
 }: Omit<React.ComponentProps<typeof InputGroupInput>, "id" | "value" | "onBlur" | "type"> & {
   readonly label?: string | undefined
   readonly description?: string | undefined
-  readonly showLabel: string
-  readonly hideLabel: string
   readonly fieldClassName?: string | undefined
 }) {
+  const { t } = useTranslation("common")
   const { field, meta, inputProps } = useTextFieldBinding(onChange, description !== undefined)
   const [visible, setVisible] = useState(false)
 
@@ -38,7 +36,7 @@ export function PasswordField({
             <InputGroupButton
               type="button"
               aria-pressed={visible}
-              aria-label={visible ? hideLabel : showLabel}
+              aria-label={visible ? t("actions.hidePassword") : t("actions.showPassword")}
               onClick={() => {
                 setVisible((current) => !current)
               }}

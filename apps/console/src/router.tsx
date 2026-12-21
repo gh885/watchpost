@@ -35,7 +35,7 @@ export function getRouter() {
       <QueryClientProvider client={queryClient}>
         <I18nextProvider i18n={i18n}>
           <ThemeProvider>
-            <Toaster closeLabel={i18n.t("common:actions.closeNotification")}>
+            <Toaster>
               <TooltipProvider delay={200}>{children}</TooltipProvider>
             </Toaster>
           </ThemeProvider>
