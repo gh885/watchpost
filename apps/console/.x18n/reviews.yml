@@ -1483,8 +1483,6 @@ sources:
     en-US: b21866c101887
   settings:usage.chart.description:
     zh-Hans-CN: 73c2afd2bf599
-  settings:usage.chart.title:
-    zh-Hans-CN: b8c3d9e779e9a
   settings:usage.chartEmpty:
     zh-Hans-CN: 30b2012ea6471
   settings:usage.outcome.accepted:
@@ -1521,29 +1519,7 @@ sources:
     zh-Hans-CN: 1507ea13e3f164
   traces:empty.spans:
     en-US: 11727f7f381af0
-  traces:errors.levelFallback:
-    en-US: b564da8895d78
-  traces:errors.noTransaction:
-    en-US: 591005809abba
   traces:errors.title:
     en-US: 1e1cbf592a7e36
-  traces:span.defaultOp:
-    en-US: 10b64ce0b1db72
-  traces:span.environment:
-    en-US: eb168455c50f
-  traces:span.errors:
-    en-US: 3659dedc75f64
-  traces:span.parent:
-    en-US: 1a189d2419bbef
-  traces:span.release:
-    en-US: 3b661c8dd3191
-  traces:span.transaction:
-    en-US: 13997da9573e9f
-  traces:summary.duration:
-    en-US: 1224faf0ee41de
-  traces:summary.errors:
-    en-US: 3659dedc75f64
-  traces:summary.spans:
-    en-US: 9aeba821dd5f4
   traces:title:
     en-US: 1378c93cb6393f

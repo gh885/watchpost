@@ -4,6 +4,8 @@ import type { eventsGroup } from "./groups/events.ts"
 import type { issuesGroup } from "./groups/issues.ts"
 import type { projectsGroup } from "./groups/projects.ts"
 import type { tokensGroup } from "./groups/tokens.ts"
+import type { tracesGroup } from "./groups/traces.ts"
+import type { usageGroup } from "./groups/usage.ts"
 
 export { api } from "./api.ts"
 export { Authorization, CurrentActor, CurrentProject, CurrentScopes } from "./authorization.ts"
@@ -47,8 +49,17 @@ export type CreateAlertRuleArgs = EndpointArgs<typeof alertsGroup, "createAlertR
 export type ListEventsArgs = EndpointArgs<typeof eventsGroup, "listEvents">
 export type GetIssueArgs = EndpointArgs<typeof issuesGroup, "getIssue">
 export type ListIssuesArgs = EndpointArgs<typeof issuesGroup, "listIssues">
+export type ListIssueOccurrencesArgs = EndpointArgs<typeof issuesGroup, "listIssueOccurrences">
 export type CreateProjectArgs = EndpointArgs<typeof projectsGroup, "createProject">
 export type UpdateProjectArgs = EndpointArgs<typeof projectsGroup, "updateProject">
+export type GetProjectConfigArgs = EndpointArgs<typeof projectsGroup, "getProjectConfig">
+export type UpdateProjectConfigArgs = EndpointArgs<typeof projectsGroup, "updateProjectConfig">
+export type ListTransactionsArgs = EndpointArgs<typeof tracesGroup, "listTransactions">
+export type ListTracesArgs = EndpointArgs<typeof tracesGroup, "listTraces">
+export type GetTransactionStatsArgs = EndpointArgs<typeof tracesGroup, "getTransactionStats">
+export type ListTransactionEventsArgs = EndpointArgs<typeof tracesGroup, "listTransactionEvents">
+export type GetUsageArgs = EndpointArgs<typeof usageGroup, "getUsage">
+export type GetOrganizationUsageArgs = EndpointArgs<typeof usageGroup, "getOrganizationUsage">
 
 export {
   EVENT_TYPE_VALUES,
@@ -68,15 +79,31 @@ export {
   type TraceError,
 } from "@watchpost/eventstore"
 export {
+  DATA_CATEGORY_VALUES,
+  DataCategorySchema,
+  UsageGroupSchema,
+  UsageSeriesSchema,
+  type DataCategory,
+  type Outcome,
+  type UsageGroup,
+  type UsageSeries,
+} from "@watchpost/inbox"
+export {
+  ISSUE_CATEGORY_VALUES,
   ISSUE_PRIORITY_VALUES,
   ISSUE_RANGE_VALUES,
   ISSUE_SORT_VALUES,
   ISSUE_STATUS_VALUES,
   ISSUE_TAG_SORT_VALUES,
   ISSUE_TREND_VALUES,
+  ISSUE_TYPE_VALUES,
   ISSUE_VIEW_STATUS_VALUES,
   ISSUE_VIEW_VALUES,
+  IssueCategorySchema,
+  IssueEvidenceDataSchema,
+  IssueEvidenceDisplaySchema,
   IssueIdSchema,
+  IssueOccurrenceSchema,
   IssuePrioritySchema,
   IssueRangeSchema,
   IssueSchema,
@@ -87,14 +114,21 @@ export {
   IssueTagValueSchema,
   IssueTagsSchema,
   IssueTrendRangeSchema,
+  IssueTypeSchema,
   IssueViewSchema,
   IssueViewStatusSchema,
   MergedIssueSchema,
+  PERFORMANCE_ISSUE_TYPE_VALUES,
+  PerformanceIssueTypeSchema,
   RecordedActionSchema,
   SavedIssueViewInputSchema,
   SavedIssueViewSchema,
   type Issue,
+  type IssueCategory,
+  type IssueEvidenceData,
+  type IssueEvidenceDisplay,
   type IssueId,
+  type IssueOccurrence,
   type IssuePriority,
   type IssueRange,
   type IssueSort,
@@ -104,36 +138,70 @@ export {
   type IssueTagValue,
   type IssueTags,
   type IssueTrendRange,
+  type IssueType,
   type IssueView,
   type IssueViewStatus,
   type IssueAction,
   type MergedIssue,
+  type PerformanceIssueType,
   type RecordedAction,
   type SavedIssueView,
   type SavedIssueViewInput,
 } from "@watchpost/issues"
 export {
   OrganizationIdSchema,
+  ProjectConfigSchema,
   ProjectIdSchema,
   SlugSchema,
   TeamIdSchema,
   type OrganizationId,
+  type ProjectConfig,
   type ProjectId,
   type Slug,
   type TeamId,
 } from "@watchpost/projects"
 export {
+  PerformanceBucketSchema,
+  SORT_DIRECTION_VALUES,
+  SortDirectionSchema,
   SpanIdSchema,
+  TRANSACTION_EVENT_SORT_VALUES,
+  TRANSACTION_SORT_VALUES,
+  TraceBreakdownSchema,
   TraceIdSchema,
   TraceSpanSchema,
+  TraceSummaryItemSchema,
+  TransactionEventItemSchema,
+  TransactionEventSortSchema,
+  TransactionOverviewSchema,
+  TransactionSortSchema,
+  TransactionStatsSchema,
+  TransactionSummaryItemSchema,
+  WEB_VITAL_KEY_VALUES,
+  WebVitalKeySchema,
+  WebVitalSummarySchema,
+  type PerformanceBucket,
+  type SortDirection,
   type SpanId,
+  type TraceBreakdown,
   type TraceId,
   type TraceSpan,
+  type TraceSummaryItem,
+  type TransactionEventItem,
+  type TransactionEventSort,
+  type TransactionOverview,
+  type TransactionSort,
+  type TransactionStats,
+  type TransactionSummaryItem,
+  type WebVitalKey,
+  type WebVitalSummary,
 } from "@watchpost/traces"
 export { TraceResponseSchema, type TraceResponse } from "./groups/traces.ts"
 export {
   CursorSchema,
   IssueActivityCursorSchema,
+  UsageBucketSchema,
   type Cursor,
   type IssueActivityCursor,
+  type UsageBucket,
 } from "@watchpost/wire"

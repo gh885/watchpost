@@ -1,6 +1,32 @@
 import { ISSUE_SEARCH_INVALID_TYPES, type IssueSearchTokenInvalid } from "@watchpost/issues"
 import type { TFunction } from "i18next"
 
+function invalidValueMessage(
+  error: IssueSearchTokenInvalid,
+  value: string,
+  values: string,
+  t: TFunction<"issues">,
+): string | undefined {
+  switch (error.type) {
+    case ISSUE_SEARCH_INVALID_TYPES.invalidIsValue:
+      return t("search.errors.invalidIs", { value, values })
+    case ISSUE_SEARCH_INVALID_TYPES.invalidStatusValue:
+      return t("search.errors.invalidStatus", { value, values })
+    case ISSUE_SEARCH_INVALID_TYPES.invalidEventType:
+      return t("search.errors.invalidEventType", { value, values })
+    case ISSUE_SEARCH_INVALID_TYPES.invalidPriorityValue:
+      return t("search.errors.invalidPriority", { value, values })
+    case ISSUE_SEARCH_INVALID_TYPES.invalidLevelValue:
+      return t("search.errors.invalidLevel", { value, values })
+    case ISSUE_SEARCH_INVALID_TYPES.invalidIssueCategory:
+      return t("search.errors.invalidIssueCategory", { value, values })
+    case ISSUE_SEARCH_INVALID_TYPES.invalidIssueType:
+      return t("search.errors.invalidIssueType", { value, values })
+    default:
+      return undefined
+  }
+}
+
 export function issueSearchErrorMessage(
   error: IssueSearchTokenInvalid,
   key: string | undefined,
@@ -8,6 +34,8 @@ export function issueSearchErrorMessage(
   t: TFunction<"issues">,
 ): string {
   const values = (error.expected ?? []).join(", ")
+  const invalidValue = invalidValueMessage(error, value ?? "", values, t)
+  if (invalidValue !== undefined) return invalidValue
   switch (error.type) {
     case ISSUE_SEARCH_INVALID_TYPES.invalidKey:
       return t("search.errors.invalidKey", { key: key ?? "" })
@@ -17,26 +45,16 @@ export function issueSearchErrorMessage(
       return t("search.errors.mustBeQuoted")
     case ISSUE_SEARCH_INVALID_TYPES.emptyListValue:
       return t("search.errors.emptyListValue")
-    case ISSUE_SEARCH_INVALID_TYPES.invalidIsValue:
-      return t("search.errors.invalidIs", { value: value ?? "", values })
     case ISSUE_SEARCH_INVALID_TYPES.inListForIs:
       return t("search.errors.inListForIs")
-    case ISSUE_SEARCH_INVALID_TYPES.invalidStatusValue:
-      return t("search.errors.invalidStatus", { value: value ?? "", values })
     case ISSUE_SEARCH_INVALID_TYPES.invalidHasValue:
       return t("search.errors.invalidHas")
     case ISSUE_SEARCH_INVALID_TYPES.invalidNumber:
       return t("search.errors.invalidNumber", { key: key ?? "", value: value ?? "" })
     case ISSUE_SEARCH_INVALID_TYPES.invalidDate:
       return t("search.errors.invalidDate", { key: key ?? "", value: value ?? "" })
-    case ISSUE_SEARCH_INVALID_TYPES.invalidEventType:
-      return t("search.errors.invalidEventType", { value: value ?? "", values })
     case ISSUE_SEARCH_INVALID_TYPES.freeText:
       return t("search.errors.freeText")
-    case ISSUE_SEARCH_INVALID_TYPES.invalidPriorityValue:
-      return t("search.errors.invalidPriority", { value: value ?? "", values })
-    case ISSUE_SEARCH_INVALID_TYPES.invalidLevelValue:
-      return t("search.errors.invalidLevel", { value: value ?? "", values })
     case ISSUE_SEARCH_INVALID_TYPES.parseError:
       return t("search.errors.parse")
     default:

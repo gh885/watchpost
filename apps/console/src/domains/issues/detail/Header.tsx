@@ -11,7 +11,7 @@ import { AssigneeMenu } from "#/domains/issues/controls/AssigneeMenu.tsx"
 import { IssueAssistantActions } from "#/domains/issues/controls/IssueAssistantActions.tsx"
 import { PriorityMenu } from "#/domains/issues/controls/PriorityMenu.tsx"
 import { SplitActionButton } from "#/domains/issues/controls/SplitActionButton.tsx"
-import { formatIssueShortId, issueUrl, splitIssueTitle } from "#/domains/issues/format.ts"
+import { formatIssueShortId, issueUrl, splitIssueHeading } from "#/domains/issues/format.ts"
 import type { IssueStatusUpdate } from "#/domains/issues/queries.ts"
 import type { OrganizationMember } from "#/domains/organizations/queries.ts"
 import { ProjectIcon } from "#/domains/projects/ProjectIcon.tsx"
@@ -75,7 +75,7 @@ export function IssueDetailHeader({
   const { t: tc } = useTranslation("common")
   const [deleteOpen, setDeleteOpen] = useState(false)
   const disabled = !canWrite || busy || deletePending
-  const { heading, message } = splitIssueTitle(issue.title)
+  const { heading, message } = splitIssueHeading(issue)
   const location = Option.getOrUndefined(issue.location)?.filename
   const statusLabel =
     issue.status === "unresolved"

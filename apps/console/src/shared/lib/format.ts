@@ -34,8 +34,24 @@ const MEDIUM_DATE_TIME_OPTIONS: Intl.DateTimeFormatOptions = {
   timeStyle: "short",
 }
 
+const UTC_DATE_TIME_OPTIONS: Intl.DateTimeFormatOptions = {
+  year: "numeric",
+  month: "short",
+  day: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  second: "2-digit",
+  hour12: false,
+  timeZone: "UTC",
+  timeZoneName: "short",
+}
+
 export function formatTime(seconds: number, locale: string): string {
   return dateFormat(locale, MEDIUM_DATE_TIME_OPTIONS).format(new Date(seconds * 1000))
+}
+
+export function formatUtcDateTime(seconds: number, locale: string): string {
+  return dateFormat(locale, UTC_DATE_TIME_OPTIONS).format(new Date(seconds * 1000))
 }
 
 export function formatRelativeTime(

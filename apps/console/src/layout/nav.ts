@@ -1,6 +1,7 @@
 import { IconBuilding } from "@sentry/icons/building"
 import { IconCompass } from "@sentry/icons/compass"
 import { IconDashboard } from "@sentry/icons/dashboard"
+import { IconGraph } from "@sentry/icons/graph"
 import { IconIssues } from "@sentry/icons/issues"
 import { IconProject } from "@sentry/icons/project"
 import { IconSiren } from "@sentry/icons/siren"
@@ -13,6 +14,7 @@ import type { IssueFeedView } from "#/domains/issues/search/params.ts"
 export const SECTIONS = [
   { id: "issues", to: "/issues", icon: IconIssues },
   { id: "events", to: "/events", icon: IconCompass },
+  { id: "performance", to: "/performance", icon: IconGraph },
   { id: "dashboards", to: "/dashboards", icon: IconDashboard },
   { id: "monitors", to: "/monitors", icon: IconSiren },
 ] as const
@@ -169,6 +171,15 @@ export function settingsGroups(t: TFunction<"nav">, scope: SettingsScope, projec
           }),
         },
         {
+          id: "quotas",
+          label: t("nav:settings.project.quotas"),
+          link: linkOptions({
+            to: "/settings/projects/$projectId/quotas",
+            params: { projectId },
+            activeOptions: { exact: true },
+          }),
+        },
+        {
           id: "teams",
           label: t("nav:settings.project.teams"),
           link: linkOptions({
@@ -288,6 +299,7 @@ export const sectionLabel = (t: TFunction<"nav">, section: SectionId): string =>
   ({
     issues: t("sections.issues"),
     events: t("sections.explore"),
+    performance: t("sections.performance"),
     dashboards: t("sections.dashboards"),
     monitors: t("sections.monitors"),
     settings: t("sections.settings"),

@@ -1,11 +1,14 @@
 import { queryOptions } from "@tanstack/react-query"
 
 import { runApi } from "#/shared/api/client.ts"
-import { decodeOrganizationId } from "#/shared/api/ids.ts"
-import { organizationScope } from "#/shared/query/queries.ts"
+import { decodeOrganizationId, decodeProjectId } from "#/shared/api/ids.ts"
+import { organizationScope, projectScope } from "#/shared/query/queries.ts"
 
 export const USAGE_RANGES = ["24h", "7d", "30d"] as const
 export type UsageRange = (typeof USAGE_RANGES)[number]
+
+export const USAGE_CATEGORIES = ["error", "transaction"] as const
+export type UsageCategory = (typeof USAGE_CATEGORIES)[number]
 
 const RANGE_SECONDS: Record<UsageRange, readonly [seconds: number, interval: number]> = {
   "24h": [86_400, 3600],
@@ -13,14 +16,21 @@ const RANGE_SECONDS: Record<UsageRange, readonly [seconds: number, interval: num
   "30d": [30 * 86_400, 4 * 3600],
 }
 
+const DAY_SECONDS = 86_400
+
 export const usageQueries = {
   organization: (
     range: UsageRange,
-    groupBy: readonly ("outcome" | "reason" | "project")[],
+    groupBy: readonly ("outcome" | "reason" | "project" | "category")[],
     organizationId: string,
+    category: UsageCategory,
   ) =>
     queryOptions({
-      queryKey: [...organizationScope(organizationId), "usage", { range, groupBy }] as const,
+      queryKey: [
+        ...organizationScope(organizationId),
+        "usage",
+        { range, groupBy, category },
+      ] as const,
       queryFn: ({ signal }) => {
         const end = Math.floor(Date.now() / 1000)
         const [seconds, intervalSeconds] = RANGE_SECONDS[range]
@@ -28,7 +38,28 @@ export const usageQueries = {
           (api) =>
             api.usage.getOrganizationUsage({
               params: { organizationId: decodeOrganizationId(organizationId) },
-              query: { start: end - seconds, end, intervalSeconds, groupBy: [...groupBy] },
+              query: {
+                start: end - seconds,
+                end,
+                intervalSeconds,
+                groupBy: [...groupBy],
+                category: [category],
+              },
+            }),
+          signal,
+        )
+      },
+    }),
+  project: (projectId: string, category: UsageCategory) =>
+    queryOptions({
+      queryKey: [...projectScope(projectId), "usage", category] as const,
+      queryFn: ({ signal }) => {
+        const end = Math.floor(Date.now() / 1000)
+        return runApi(
+          (api) =>
+            api.usage.getUsage({
+              params: { projectId: decodeProjectId(projectId) },
+              query: { start: end - DAY_SECONDS, end, category },
             }),
           signal,
         )

@@ -18,7 +18,7 @@ import { useTranslation } from "react-i18next"
 
 import { AssigneeMenu } from "#/domains/issues/controls/AssigneeMenu.tsx"
 import { PriorityMenu } from "#/domains/issues/controls/PriorityMenu.tsx"
-import { formatIssueShortId, splitIssueTitle } from "#/domains/issues/format.ts"
+import { formatIssueShortId, splitIssueHeading } from "#/domains/issues/format.ts"
 import type { IssueStatusUpdate } from "#/domains/issues/queries.ts"
 import type { OrganizationMember } from "#/domains/organizations/queries.ts"
 import { ProjectIcon } from "#/domains/projects/ProjectIcon.tsx"
@@ -203,7 +203,7 @@ function createIssueColumns(t: TFunction<"issues">) {
         const meta = table.options.meta
         if (meta === undefined) return null
         const issue = row.original
-        const { heading, message } = splitIssueTitle(issue.title, issue.type)
+        const { heading, message } = splitIssueHeading(issue)
         return (
           <div data-slot="issue-summary" className="flex min-w-0 flex-col">
             <Link
@@ -481,6 +481,7 @@ function IssueBatchHeader({
   selected,
   selectedSet,
   busy,
+  canMerge,
   projectId,
   projectSlug,
   onSelectedChange,
@@ -494,6 +495,7 @@ function IssueBatchHeader({
   readonly selected: readonly string[]
   readonly selectedSet: ReadonlySet<string>
   readonly busy: boolean
+  readonly canMerge: boolean
   readonly projectId: string
   readonly projectSlug: string
   readonly onSelectedChange: (value: readonly string[]) => void
@@ -511,6 +513,7 @@ function IssueBatchHeader({
       <TableHead colSpan={colSpan}>
         <IssueBatchActions
           busy={busy}
+          canMerge={canMerge}
           selected={selected}
           projectId={projectId}
           projectSlug={projectSlug}
@@ -581,6 +584,7 @@ export type IssuesTableProps = {
   }
   readonly batch: {
     readonly busy: boolean
+    readonly canMerge: boolean
     readonly onStatus: (value: IssueStatusUpdate) => void
     readonly onPriority: (value: IssuePriority) => void
     readonly onMerge: () => void
@@ -704,6 +708,7 @@ export function IssuesTable({
                 selected={selected}
                 selectedSet={selectedSet}
                 busy={isBusy}
+                canMerge={batch.canMerge}
                 projectId={project.id}
                 projectSlug={project.slug}
                 onSelectedChange={onSelectedChange}
