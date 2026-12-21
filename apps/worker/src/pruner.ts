@@ -55,6 +55,13 @@ export const pruner = (eventRetentionDays: number, inboxRetentionDays: number) =
           yield* logIf(removed.events > 0 || removed.nodes > 0, "已清理过期事件", removed)
           const removedSpans = yield* traces.prune(eventBefore, SWEEP_BATCH_SIZE)
           yield* logIf(removedSpans > 0, "已清理过期 Span", { removed: removedSpans })
+          const removedIssueOccurrences = yield* issueStore.pruneOccurrences(
+            eventBefore,
+            SWEEP_BATCH_SIZE,
+          )
+          yield* logIf(removedIssueOccurrences > 0, "已清理过期性能问题记录", {
+            removed: removedIssueOccurrences,
+          })
           const removedOutcomes = yield* outcomes.prune(eventBefore)
           yield* logIf(removedOutcomes > 0, "已清理过期用量记录", { removed: removedOutcomes })
           const removedOccurrences = yield* actionLog.pruneOccurrences(eventBefore)

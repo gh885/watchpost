@@ -49,6 +49,18 @@ export const issuesHandlers = HttpApiBuilder.group(api, "issues", (handlers) =>
 
     const tx = <A>(effect: Effect.Effect<A, IssueError, Db>) => database.transaction(effect)
 
+    const resolveReadableIssue = Effect.fnUntraced(function* (
+      rawIssueId: IssueId,
+      extraSpan?: Record<string, unknown>,
+    ) {
+      const projectId = yield* requireProject("event:read")
+      const issueId = yield* store.resolveId(projectId, rawIssueId)
+      yield* Effect.annotateCurrentSpan(
+        extraSpan === undefined ? { issueId } : { issueId, ...extraSpan },
+      )
+      return { projectId, issueId }
+    })
+
     const mutateIssue = Effect.fnUntraced(function* <A>(
       issueId: IssueId,
       extraSpan: Record<string, unknown>,
@@ -239,9 +251,7 @@ export const issuesHandlers = HttpApiBuilder.group(api, "issues", (handlers) =>
         })
       }),
       listIssueActivity: Effect.fn("issues.activity")(function* ({ params, query }) {
-        const projectId = yield* requireProject("event:read")
-        const issueId = yield* store.resolveId(projectId, params.issueId)
-        yield* Effect.annotateCurrentSpan({ issueId })
+        const { projectId, issueId } = yield* resolveReadableIssue(params.issueId)
         const page = yield* actionLog.listForIssue(
           projectId,
           issueId,
@@ -250,10 +260,17 @@ export const issuesHandlers = HttpApiBuilder.group(api, "issues", (handlers) =>
         )
         return { activities: page.items, nextCursor: page.nextCursor }
       }),
+      listIssueOccurrences: Effect.fn("issues.occurrences")(function* ({ params, query }) {
+        const { projectId, issueId } = yield* resolveReadableIssue(params.issueId)
+        const page = yield* store.listOccurrences(projectId, issueId, {
+          ...eventFilters(query),
+          cursor: opt(query.cursor),
+          limit: query.limit ?? pageSize,
+        })
+        return { occurrences: page.items, nextCursor: page.nextCursor }
+      }),
       getIssue: Effect.fn("issues.get")(function* ({ params, query }) {
-        const projectId = yield* requireProject("event:read")
-        const issueId = yield* store.resolveId(projectId, params.issueId)
-        yield* Effect.annotateCurrentSpan({ issueId })
+        const { projectId, issueId } = yield* resolveReadableIssue(params.issueId)
         return yield* store.get(projectId, issueId, {
           ...eventFilters(query),
           trend: opt(query.trend),

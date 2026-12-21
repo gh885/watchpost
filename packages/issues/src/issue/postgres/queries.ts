@@ -9,6 +9,7 @@ import {
   decodeRows,
   deleteInBatches,
   epochOf,
+  slicePage,
   toDate,
   whenSome,
 } from "@watchpost/postgres"
@@ -35,6 +36,7 @@ import { recordAction } from "../../action-log/postgres.ts"
 import { issueActionLog } from "../../action-log/tables.ts"
 import { eventTagColumn, eventTagColumnNames, type EventTable } from "../event-table.ts"
 import {
+  type IssueCategory,
   type IssueId,
   IssueIdSchema,
   type IssueIgnoreState,
@@ -49,13 +51,17 @@ import type {
   IssueIgnoreInput,
   IssueReleaseInput,
   IssueTagsOptions,
+  ListOccurrencesOptions,
   RecordInput,
+  RecordOccurrenceInput,
 } from "../service.ts"
 import {
   decodeGroupHash,
+  decodeIssueOccurrences,
   decodeSavedIssueView,
   decodeSavedIssueViews,
   encodeIssueInsert,
+  encodeIssueOccurrenceInsert,
   encodeIssueUpdate,
   encodeSavedIssueViewInsert,
   encodeSavedIssueViewUpdate,
@@ -63,13 +69,15 @@ import {
   groupReleases,
   groupResolutions,
   issueMerges,
+  issueOccurrenceProjection,
+  issueOccurrences,
   issueProjection,
   issueRedirects,
   issues,
   savedIssueViewProjection,
   savedIssueViews,
 } from "../tables.ts"
-import { issueStats, resolveWindow, withIssueStats } from "./list/metrics.ts"
+import { issueStats, latestOccurrences, resolveWindow, withIssueStats } from "./list/metrics.ts"
 
 const REGRESSION_GRACE_SECONDS = 5
 const DELETE_BATCH_SIZE = 1000
@@ -186,6 +194,7 @@ const emptyIgnoreInput: IssueIgnoreInput = {
 }
 
 type ExistingIgnore = {
+  readonly issueCategory: IssueCategory
   readonly status: IssueStatus
   readonly lastSeen: Date
   readonly count: number
@@ -207,22 +216,26 @@ type IgnoreEventContext = {
   readonly nowSeconds: number
 }
 
+const ignoreSourceOf = (context: IgnoreEventContext) =>
+  context.existing.issueCategory === "performance" ? issueOccurrences : context.events
+
 const countConditionExpiredOnEvent = Effect.fnUntraced(function* (
   context: IgnoreEventContext,
   nextCount: number,
 ) {
-  const { db, events, projectId, issueId, existing, input, nowSeconds } = context
+  const { db, projectId, issueId, existing, input, nowSeconds } = context
   if (existing.ignoreCount === null) return false
   if (existing.ignoreWindow !== null) {
+    const source = ignoreSourceOf(context)
     const start = nowSeconds - existing.ignoreWindow * 60
     const [row] = yield* db
       .select({ value: count() })
-      .from(events)
+      .from(source)
       .where(
         and(
-          eq(events.projectId, projectId),
-          eq(events.issueId, issueId),
-          gte(events.timestamp, toDate(start)),
+          eq(source.projectId, projectId),
+          eq(source.issueId, issueId),
+          gte(source.timestamp, toDate(start)),
         ),
       )
       .pipe(atDatabase)
@@ -234,24 +247,25 @@ const countConditionExpiredOnEvent = Effect.fnUntraced(function* (
 })
 
 const userConditionExpiredOnEvent = Effect.fnUntraced(function* (context: IgnoreEventContext) {
-  const { db, events, projectId, issueId, existing, input, nowSeconds } = context
+  const { db, projectId, issueId, existing, input, nowSeconds } = context
   if (existing.ignoreUserCount === null) return false
+  const source = ignoreSourceOf(context)
   const window = existing.ignoreUserWindow
   const start = window === null ? undefined : nowSeconds - window * 60
   const currentUser = Option.getOrNull(input.userKey)
   const includeCurrent = currentUser !== null && (start === undefined || input.timestamp >= start)
   const condition = and(
-    eq(events.projectId, projectId),
-    eq(events.issueId, issueId),
-    start === undefined ? undefined : gte(events.timestamp, toDate(start)),
+    eq(source.projectId, projectId),
+    eq(source.issueId, issueId),
+    start === undefined ? undefined : gte(source.timestamp, toDate(start)),
   )
   const currentSeen =
     currentUser === null
       ? sql<boolean>`false`
-      : sql<boolean>`coalesce(bool_or(${events.userKey} = ${currentUser}), false)`
+      : sql<boolean>`coalesce(bool_or(${source.userKey} = ${currentUser}), false)`
   const [row] = yield* db
-    .select({ value: countDistinct(events.userKey), hasCurrent: currentSeen })
-    .from(events)
+    .select({ value: countDistinct(source.userKey), hasCurrent: currentSeen })
+    .from(source)
     .where(condition)
     .pipe(atDatabase)
   const total = (row?.value ?? 0) + (includeCurrent && row?.hasCurrent !== true ? 1 : 0)
@@ -291,6 +305,7 @@ const recordExistingIssue = Effect.fn("issues.recordExisting")(function* (
   const target = and(eq(issues.id, rawIssueId), eq(issues.projectId, input.projectId))
   const [existing] = yield* db
     .select({
+      issueCategory: issues.issueCategory,
       status: issues.status,
       lastSeen: issues.lastSeen,
       count: issues.count,
@@ -400,6 +415,8 @@ export const recordIssue = Effect.fn("IssueStore.record")(function* (
     const values = yield* encodeIssueInsert({
       projectId: input.projectId,
       type: input.type,
+      issueCategory: input.issueCategory ?? "error",
+      issueType: input.issueType ?? "error",
       title: input.title,
       location: input.location,
       level: input.level,
@@ -446,6 +463,86 @@ export const recordIssue = Effect.fn("IssueStore.record")(function* (
   })
   if (followUp !== undefined) yield* ingest(followUp)
   return { issueId, isNew }
+})
+
+export const recordIssueOccurrence = Effect.fn("IssueStore.recordOccurrence")(function* (
+  input: RecordOccurrenceInput,
+) {
+  const db = yield* Db
+  const values = yield* encodeIssueOccurrenceInsert({
+    projectId: input.projectId,
+    issueId: input.issueId,
+    eventId: input.eventId,
+    traceId: input.traceId,
+    issueType: input.issueType,
+    subtitle: input.subtitle,
+    evidenceData: input.evidenceData,
+    evidenceDisplay: [...input.evidenceDisplay],
+    environment: input.environment,
+    release: input.release,
+    userKey: input.userKey,
+    timestamp: input.timestamp,
+    receivedAt: input.receivedAt,
+  }).pipe(atDecode)
+  const inserted = yield* db
+    .insert(issueOccurrences)
+    .values(values)
+    .onConflictDoNothing()
+    .returning({ id: issueOccurrences.id })
+    .pipe(atDatabase)
+  return inserted.length > 0
+})
+
+export const listIssueOccurrences = Effect.fn("IssueStore.listOccurrences")(function* (
+  projectId: ProjectId,
+  issueId: IssueId,
+  options: ListOccurrencesOptions,
+) {
+  const db = yield* Db
+  const rows = yield* db
+    .select({
+      occurrence: issueOccurrenceProjection,
+      cursorAt: issueOccurrences.timestamp,
+    })
+    .from(issueOccurrences)
+    .where(
+      and(
+        eq(issueOccurrences.projectId, projectId),
+        eq(issueOccurrences.issueId, issueId),
+        whenSome(options.environment, (env) => eq(issueOccurrences.environment, env)),
+        whenSome(options.release, (rel) => eq(issueOccurrences.release, rel)),
+        whenSome(options.start, (start) => gte(issueOccurrences.timestamp, toDate(start))),
+        whenSome(options.end, (end) => lt(issueOccurrences.timestamp, toDate(end))),
+        whenSome(
+          options.cursor,
+          (cursor) =>
+            sql`(${issueOccurrences.timestamp}, ${issueOccurrences.id}) < (${new Date(cursor.timestamp)}, ${cursor.id}::uuid)`,
+        ),
+      ),
+    )
+    .orderBy(desc(issueOccurrences.timestamp), desc(issueOccurrences.id))
+    .limit(options.limit + 1)
+    .pipe(atDatabase)
+  const page = slicePage(rows, options.limit, (row) => ({
+    timestamp: row.cursorAt.getTime(),
+    id: row.occurrence.id,
+  }))
+  return {
+    items: yield* decodeIssueOccurrences(page.items.map((row) => row.occurrence)),
+    nextCursor: page.nextCursor,
+  }
+})
+
+export const pruneIssueOccurrences = Effect.fn("IssueStore.pruneOccurrences")(function* (
+  before: Date,
+  batchSize: number,
+) {
+  return yield* deleteInBatches(
+    yield* Db,
+    issueOccurrences,
+    lt(issueOccurrences.receivedAt, before),
+    batchSize,
+  )
 })
 
 export const recordIssueRelease = Effect.fn("IssueStore.recordRelease")(function* (
@@ -759,7 +856,11 @@ export const getIssue = Effect.fn("IssueStore.get")(function* (
     Option.toArray(options.environment),
     options.release,
   )
-  return yield* withIssueStats(row, stats.get(issueId))
+  const evidence =
+    row.issue_category === "performance"
+      ? (yield* latestOccurrences(db, projectId, [issueId])).get(issueId)
+      : undefined
+  return yield* withIssueStats(row, stats.get(issueId), evidence)
 })
 
 export const setIssuePriority = Effect.fn("IssueStore.setPriority")(function* (
@@ -1004,6 +1105,12 @@ export const deleteIssue = Effect.fn("IssueStore.delete")(function* (
     sql`${events.projectId} = ${projectId} and ${events.issueId} = ${issueId}`,
     DELETE_BATCH_SIZE,
   )
+  yield* deleteInBatches(
+    db,
+    issueOccurrences,
+    sql`${issueOccurrences.projectId} = ${projectId} and ${issueOccurrences.issueId} = ${issueId}`,
+    DELETE_BATCH_SIZE,
+  )
   yield* db.delete(issues).where(target).pipe(atDatabase)
   yield* recordApiAction(db, projectId, actorId, { type: "issue_deleted", issueId })
   return true
@@ -1017,6 +1124,7 @@ const decodeLocation = (value: unknown) =>
 const rawIssueColumns = {
   id: issues.id,
   type: issues.type,
+  issueCategory: issues.issueCategory,
   title: issues.title,
   location: issues.location,
   level: issues.level,
@@ -1103,7 +1211,7 @@ export const mergeIssues = Effect.fn("IssueStore.merge")(function* (
     .for("update")
     .pipe(atDatabase)
   if (rows.length !== ids.length) return yield* new NotFoundError()
-  if (rows.some((row) => row.type !== "error")) {
+  if (rows.some((row) => row.type !== "error" || row.issueCategory !== "error")) {
     return yield* new InvalidError({ reason: "只能合并错误类型的问题" })
   }
   const ordered = rows.toSorted(

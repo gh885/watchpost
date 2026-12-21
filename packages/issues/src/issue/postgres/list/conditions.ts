@@ -33,8 +33,8 @@ import {
 } from "../../../search/parse.ts"
 import { eventTagColumn, type EventTable } from "../../event-table.ts"
 import type { ListOptions } from "../../service.ts"
-import { groupReleases, issues } from "../../tables.ts"
-import { eventMatch, type IssueMetrics } from "./metrics.ts"
+import { groupReleases, issueOccurrences, issues } from "../../tables.ts"
+import { eventMatch, occurrenceMatch, type IssueMetrics } from "./metrics.ts"
 
 const ESCALATION_MIN_EVENTS = 5
 const ESCALATION_GROWTH_FACTOR = 2
@@ -81,14 +81,18 @@ const tagCondition = (
   return condition.negated ? notExists(query) : exists(query)
 }
 
-const eventValueCondition = (
+const eventOrOccurrenceCondition = (
   context: ConditionContext,
-  column: AnyPgColumn,
+  eventColumn: AnyPgColumn,
+  occurrenceColumn: AnyPgColumn,
   values: readonly string[],
   negated: boolean,
 ): SQL => {
-  const query = eventMatch(context.db, context.events, inArray(column, [...values]))
-  return negated ? notExists(query) : exists(query)
+  const eventQuery = eventMatch(context.db, context.events, inArray(eventColumn, [...values]))
+  const occurrenceQuery = occurrenceMatch(context.db, inArray(occurrenceColumn, [...values]))
+  return negated
+    ? sql`(${notExists(eventQuery)} and ${notExists(occurrenceQuery)})`
+    : sql`(${exists(eventQuery)} or ${exists(occurrenceQuery)})`
 }
 
 const hasCondition = (
@@ -126,7 +130,7 @@ const assigneeCondition = (condition: Extract<IssueSearchCondition, { kind: "ass
 
 const numericField = (context: ConditionContext, field: "times_seen" | "user_count"): SQL => {
   if (field === "times_seen") return sql`${issues.count}`
-  return sql`(select count(distinct ${context.events.userKey})::int from ${context.events} where ${context.events.projectId} = ${issues.projectId} and ${context.events.issueId} = ${issues.id})`
+  return sql`case when ${issues.issueCategory} = 'performance' then (select count(distinct ${issueOccurrences.userKey})::int from ${issueOccurrences} where ${issueOccurrences.projectId} = ${issues.projectId} and ${issueOccurrences.issueId} = ${issues.id}) else (select count(distinct ${context.events.userKey})::int from ${context.events} where ${context.events.projectId} = ${issues.projectId} and ${context.events.issueId} = ${issues.id}) end`
 }
 
 const compare = (
@@ -205,9 +209,14 @@ const buildFlags = ({
         lt(issueActionLog.occurredAt, referenceDate),
       ),
     )
-  const regressed = exists(
+  const regressed = sql`(${exists(
     eventMatch(db, events, and(metrics.currentWindow, sql`${events.timestamp} > (${resolvedAt})`)),
-  )
+  )} or ${exists(
+    occurrenceMatch(
+      db,
+      and(metrics.currentOccurrenceWindow, sql`${issueOccurrences.timestamp} > (${resolvedAt})`),
+    ),
+  )})`
   const ongoing = sql`${issues.status} = 'unresolved' and ${issues.firstSeen} < ${startDate} and not (${escalating}) and not (${regressed})`
   const fresh = sql`${issues.firstSeen} >= ${startDate} and ${issues.firstSeen} < ${referenceDate}`
   return { fresh, escalating, regressed, ongoing }
@@ -229,10 +238,19 @@ const buildCondition = (context: ConditionContext, condition: IssueSearchConditi
       return condition.negated
         ? notInArray(issues.priority, [...condition.values])
         : inArray(issues.priority, [...condition.values])
+    case "issue_category":
+      return condition.negated
+        ? notInArray(issues.issueCategory, [...condition.values])
+        : inArray(issues.issueCategory, [...condition.values])
+    case "issue_type":
+      return condition.negated
+        ? notInArray(issues.issueType, [...condition.values])
+        : inArray(issues.issueType, [...condition.values])
     case "environment":
-      return eventValueCondition(
+      return eventOrOccurrenceCondition(
         context,
         context.events.environment,
+        issueOccurrences.environment,
         condition.values,
         condition.negated,
       )
@@ -246,9 +264,10 @@ const buildCondition = (context: ConditionContext, condition: IssueSearchConditi
       return condition.negated ? sql`not (${expression})` : expression
     }
     case "release":
-      return eventValueCondition(
+      return eventOrOccurrenceCondition(
         context,
         context.events.release,
+        issueOccurrences.release,
         condition.values,
         condition.negated,
       )
@@ -291,7 +310,9 @@ export const issueConditions = ({
 }): readonly (SQL | undefined)[] => {
   const haystack = sql`lower(${issues.title} || ' ' || ${issues.id}::text || ' ' || coalesce(${issues.location}::text, ''))`
   const envExists = (values: readonly string[]) =>
-    exists(eventMatch(db, events, inArray(events.environment, [...values])))
+    sql`(${exists(eventMatch(db, events, inArray(events.environment, [...values])))} or ${exists(
+      occurrenceMatch(db, inArray(issueOccurrences.environment, [...values])),
+    )})`
   const flags = buildFlags({ db, events, metrics, startDate, referenceDate })
   const context: ConditionContext = {
     db,

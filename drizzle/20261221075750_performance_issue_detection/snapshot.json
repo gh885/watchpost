@@ -1,0 +1,617 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "19d8e2dd-5f59-40a4-a94b-bb442526211c",
+  "prevIds": ["50a4719f-2950-4e8e-bf75-d33fcb007e97"],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "issue_occurrences"],
+      "writes": [
+        "s|tbl|public.issue_occurrences",
+        "n|tbl|public.issue_occurrences",
+        "e|tbl|public.issue_occurrences",
+        "n|rel|public.issue_occurrences",
+        "n|type|public.issue_occurrences",
+        "n|rel|public.issue_occurrences_pkey"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "issues", "issue_category"],
+      "writes": [
+        "s|col|public.issues.issue_category",
+        "n|col|public.issues.issue_category",
+        "e|col|public.issues.issue_category"
+      ],
+      "reads": ["n|tbl|public.issues", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "issues", "issue_type"],
+      "writes": [
+        "s|col|public.issues.issue_type",
+        "n|col|public.issues.issue_type",
+        "e|col|public.issues.issue_type"
+      ],
+      "reads": ["n|tbl|public.issues", "n|sch|public"]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "issue_occurrences",
+        "issue_occurrences_project_issue_event_idx"
+      ],
+      "writes": [
+        "s|idx|public.issue_occurrences_project_issue_event_idx",
+        "n|idx|public.issue_occurrences_project_issue_event_idx",
+        "e|idx|public.issue_occurrences_project_issue_event_idx",
+        "n|rel|public.issue_occurrences_project_issue_event_idx"
+      ],
+      "reads": [
+        "n|tbl|public.issue_occurrences",
+        "n|sch|public",
+        "n|col|public.issue_occurrences.project_id",
+        "n|col|public.issue_occurrences.issue_id",
+        "n|col|public.issue_occurrences.event_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "issue_occurrences",
+        "issue_occurrences_project_issue_timestamp_idx"
+      ],
+      "writes": [
+        "s|idx|public.issue_occurrences_project_issue_timestamp_idx",
+        "n|idx|public.issue_occurrences_project_issue_timestamp_idx",
+        "e|idx|public.issue_occurrences_project_issue_timestamp_idx",
+        "n|rel|public.issue_occurrences_project_issue_timestamp_idx"
+      ],
+      "reads": [
+        "n|tbl|public.issue_occurrences",
+        "n|sch|public",
+        "n|col|public.issue_occurrences.project_id",
+        "n|col|public.issue_occurrences.issue_id",
+        "n|col|public.issue_occurrences.timestamp",
+        "n|col|public.issue_occurrences.id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "issue_occurrences",
+        "issue_occurrences_received_at_idx"
+      ],
+      "writes": [
+        "s|idx|public.issue_occurrences_received_at_idx",
+        "n|idx|public.issue_occurrences_received_at_idx",
+        "e|idx|public.issue_occurrences_received_at_idx",
+        "n|rel|public.issue_occurrences_received_at_idx"
+      ],
+      "reads": [
+        "n|tbl|public.issue_occurrences",
+        "n|sch|public",
+        "n|col|public.issue_occurrences.received_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "issue_occurrences",
+        "issue_occurrences_project_trace_id_idx"
+      ],
+      "writes": [
+        "s|idx|public.issue_occurrences_project_trace_id_idx",
+        "n|idx|public.issue_occurrences_project_trace_id_idx",
+        "e|idx|public.issue_occurrences_project_trace_id_idx",
+        "n|rel|public.issue_occurrences_project_trace_id_idx"
+      ],
+      "reads": [
+        "n|tbl|public.issue_occurrences",
+        "n|sch|public",
+        "n|col|public.issue_occurrences.project_id",
+        "n|col|public.issue_occurrences.trace_id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "issue_occurrences"],
+      "writes": [
+        "s|fk|public.issue_occurrences.issue_occurrences_issue_id_issues_id_fkey",
+        "n|fk|public.issue_occurrences.issue_occurrences_issue_id_issues_id_fkey",
+        "e|fk|public.issue_occurrences.issue_occurrences_issue_id_issues_id_fkey",
+        "n|con|public.issue_occurrences.issue_occurrences_issue_id_issues_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.issue_occurrences",
+        "n|sch|public",
+        "n|tbl|public.issues",
+        "n|sch|public",
+        "n|col|public.issue_occurrences.issue_id",
+        "n|col|public.issues.id",
+        "e|uniqueness|public.issues.id"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": ["table", "public", "issues"],
+      "writes": [
+        "s|ck|public.issues.issues_category_check",
+        "n|ck|public.issues.issues_category_check",
+        "e|ck|public.issues.issues_category_check",
+        "n|con|public.issues.issues_category_check"
+      ],
+      "reads": ["n|tbl|public.issues", "n|sch|public", "n|col|public.issues.issue_category"]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": ["table", "public", "issues"],
+      "writes": [
+        "s|ck|public.issues.issues_type_check",
+        "n|ck|public.issues.issues_type_check",
+        "e|ck|public.issues.issues_type_check",
+        "n|con|public.issues.issues_type_check"
+      ],
+      "reads": ["n|tbl|public.issues", "n|sch|public", "n|col|public.issues.issue_type"]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "issue_occurrences",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue_occurrences",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue_occurrences",
+        "name": "project_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue_occurrences",
+        "name": "issue_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue_occurrences",
+        "name": "event_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue_occurrences",
+        "name": "trace_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue_occurrences",
+        "name": "issue_type",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue_occurrences",
+        "name": "subtitle",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue_occurrences",
+        "name": "evidence_data",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue_occurrences",
+        "name": "evidence_display",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue_occurrences",
+        "name": "environment",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue_occurrences",
+        "name": "release",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue_occurrences",
+        "name": "user_key",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue_occurrences",
+        "name": "timestamp",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue_occurrences",
+        "name": "received_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issues",
+        "name": "issue_category",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'error'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issues",
+        "name": "issue_type",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'error'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue_occurrences",
+        "name": "issue_occurrences_project_issue_event_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "project_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "issue_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "event_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue_occurrences",
+        "name": "issue_occurrences_project_issue_timestamp_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "project_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "issue_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "timestamp",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue_occurrences",
+        "name": "issue_occurrences_received_at_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "received_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue_occurrences",
+        "name": "issue_occurrences_project_trace_id_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "project_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "trace_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue_occurrences",
+        "name": "issue_occurrences_issue_id_issues_id_fkey",
+        "nameExplicit": false,
+        "columns": ["issue_id"],
+        "schemaTo": "public",
+        "tableTo": "issues",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issue_occurrences",
+        "name": "issue_occurrences_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issues",
+        "name": "issues_category_check",
+        "value": "\"issue_category\" in ('error', 'performance')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issues",
+        "name": "issues_type_check",
+        "value": "\"issue_type\" in ('error', 'performance_slow_db_query', 'performance_n_plus_one_db_queries', 'performance_consecutive_db_queries', 'performance_n_plus_one_api_calls', 'performance_consecutive_http', 'performance_large_http_payload', 'performance_render_blocking_asset_span', 'performance_uncompressed_assets')",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

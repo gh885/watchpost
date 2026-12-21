@@ -4,9 +4,9 @@ import { and, count, countDistinct, eq, exists, gte, inArray, lt, sql, type SQL 
 import { DateTime, Duration, Effect, Option } from "effect"
 
 import type { EventTable } from "../../event-table.ts"
-import type { IssueTrendRange } from "../../model.ts"
+import type { IssueEvidenceData, IssueEvidenceDisplay, IssueTrendRange } from "../../model.ts"
 import type { TimeWindowOptions } from "../../service.ts"
-import { decodeIssue, issues } from "../../tables.ts"
+import { decodeIssue, issueOccurrences, issues } from "../../tables.ts"
 
 const DEFAULT_WINDOW_SECONDS = Duration.toSeconds(Duration.days(14))
 const TREND_BUCKETS = {
@@ -32,6 +32,18 @@ export const eventMatch = (db: Queryable, events: EventTable, condition: SQL | u
     .from(events)
     .where(and(eq(events.issueId, issues.id), eq(events.projectId, issues.projectId), condition))
 
+export const occurrenceMatch = (db: Queryable, condition: SQL | undefined) =>
+  db
+    .select({ one: sql`1` })
+    .from(issueOccurrences)
+    .where(
+      and(
+        eq(issueOccurrences.issueId, issues.id),
+        eq(issueOccurrences.projectId, issues.projectId),
+        condition,
+      ),
+    )
+
 export type IssueStatEntry = {
   users: number
   periodEvents: number
@@ -41,9 +53,57 @@ export type IssueStatEntry = {
   trendInterval: number
 }
 
-export const withIssueStats = (row: Record<string, unknown>, entry?: IssueStatEntry) =>
+export type IssueEvidenceEntry = {
+  readonly subtitle: string
+  readonly evidenceData: IssueEvidenceData
+  readonly evidenceDisplay: readonly IssueEvidenceDisplay[]
+}
+
+export const latestOccurrences = Effect.fn("issues.latestOccurrences")(function* (
+  db: Queryable,
+  projectId: ProjectId,
+  ids: readonly string[],
+) {
+  if (ids.length === 0) return new Map<string, IssueEvidenceEntry>()
+  const rows = yield* db
+    .select({
+      issueId: issueOccurrences.issueId,
+      subtitle: issueOccurrences.subtitle,
+      evidenceData: issueOccurrences.evidenceData,
+      evidenceDisplay: issueOccurrences.evidenceDisplay,
+    })
+    .from(issueOccurrences)
+    .innerJoin(
+      issues,
+      and(
+        eq(issues.id, issueOccurrences.issueId),
+        eq(issues.projectId, issueOccurrences.projectId),
+        eq(issues.representativeEventId, issueOccurrences.eventId),
+      ),
+    )
+    .where(and(eq(issueOccurrences.projectId, projectId), inArray(issueOccurrences.issueId, ids)))
+  return new Map<string, IssueEvidenceEntry>(
+    rows.map((row) => [
+      row.issueId,
+      {
+        subtitle: row.subtitle,
+        evidenceData: row.evidenceData,
+        evidenceDisplay: row.evidenceDisplay,
+      },
+    ]),
+  )
+}, atDatabase)
+
+export const withIssueStats = (
+  row: Record<string, unknown>,
+  entry?: IssueStatEntry,
+  evidence?: IssueEvidenceEntry,
+) =>
   decodeIssue({
     ...row,
+    subtitle: evidence?.subtitle ?? null,
+    evidence_display: evidence?.evidenceDisplay ?? null,
+    evidence_data: evidence?.evidenceData ?? null,
     user_count: entry?.users ?? null,
     period_count: entry?.periodEvents ?? null,
     period_user_count: entry?.periodUsers ?? null,
@@ -67,29 +127,123 @@ export const listMetrics = ({
   readonly referenceDate: Date
   readonly previousStart: Date
 }) => {
-  const scope = and(eq(events.issueId, issues.id), eq(events.projectId, issues.projectId))
-  const window = (from: Date, to: Date) =>
+  const eventScope = and(eq(events.issueId, issues.id), eq(events.projectId, issues.projectId))
+  const occurrenceScope = and(
+    eq(issueOccurrences.issueId, issues.id),
+    eq(issueOccurrences.projectId, issues.projectId),
+  )
+  const eventWindow = (from: Date, to: Date) =>
     and(
       gte(events.timestamp, from),
       lt(events.timestamp, to),
       environmentScope.length > 0 ? inArray(events.environment, environmentScope) : undefined,
     )
-  const currentWindow = window(startDate, referenceDate)
-  const metric = (value: SQL<number>, condition: SQL | undefined) =>
-    sql<number>`(${db.select({ value }).from(events).where(and(scope, condition))})`.mapWith(Number)
-  const currentEvents = metric(count(), currentWindow)
-  const previousEvents = metric(count(), window(previousStart, startDate))
+  const occurrenceWindow = (from: Date, to: Date) =>
+    and(
+      gte(issueOccurrences.timestamp, from),
+      lt(issueOccurrences.timestamp, to),
+      environmentScope.length > 0
+        ? inArray(issueOccurrences.environment, environmentScope)
+        : undefined,
+    )
+  const currentWindow = eventWindow(startDate, referenceDate)
+  const currentOccurrenceWindow = occurrenceWindow(startDate, referenceDate)
+  const metric = (
+    eventValue: SQL<number>,
+    eventCondition: SQL | undefined,
+    occurrenceValue: SQL<number>,
+    occurrenceCondition: SQL | undefined,
+  ) =>
+    sql<number>`case when ${issues.issueCategory} = 'performance' then (${db
+      .select({ value: occurrenceValue })
+      .from(issueOccurrences)
+      .where(and(occurrenceScope, occurrenceCondition))}) else (${db
+      .select({ value: eventValue })
+      .from(events)
+      .where(and(eventScope, eventCondition))}) end`.mapWith(Number)
+  const currentEvents = metric(count(), currentWindow, count(), currentOccurrenceWindow)
+  const previousEvents = metric(
+    count(),
+    eventWindow(previousStart, startDate),
+    count(),
+    occurrenceWindow(previousStart, startDate),
+  )
   return {
     currentWindow,
-    inWindow: exists(eventMatch(db, events, currentWindow)),
+    currentOccurrenceWindow,
+    inWindow: sql`(${exists(eventMatch(db, events, currentWindow))} or ${exists(occurrenceMatch(db, currentOccurrenceWindow))})`,
     currentEvents,
     previousEvents,
-    usersInPeriod: metric(countDistinct(events.userKey), currentWindow),
+    usersInPeriod: metric(
+      countDistinct(events.userKey),
+      currentWindow,
+      countDistinct(issueOccurrences.userKey),
+      currentOccurrenceWindow,
+    ),
     trendGrowth: sql<number>`greatest(0, ${currentEvents} - ${previousEvents})`.mapWith(Number),
   }
 }
 
 export type IssueMetrics = ReturnType<typeof listMetrics>
+
+type StatsSource = EventTable | typeof issueOccurrences
+
+const collectSourceStats = Effect.fnUntraced(function* (
+  db: Queryable,
+  source: StatsSource,
+  projectId: ProjectId,
+  ids: readonly string[],
+  bucket: { readonly seconds: number; readonly count: number },
+  startSeconds: number,
+  window: { readonly start: number; readonly end: number },
+  environments: readonly string[],
+  release: Option.Option<string>,
+  stats: Map<string, IssueStatEntry>,
+) {
+  const end = toDate(window.end)
+  const scope = and(
+    eq(source.projectId, projectId),
+    inArray(source.issueId, ids),
+    environments.length > 0 ? inArray(source.environment, environments) : undefined,
+    whenSome(release, (value) => eq(source.release, value)),
+  )
+  const period = and(gte(source.timestamp, toDate(window.start)), lt(source.timestamp, end))
+  const bucketExpr =
+    sql<number>`floor((extract(epoch from ${source.timestamp}) - ${startSeconds}) / ${bucket.seconds})::int`.as(
+      "trend_bucket",
+    )
+  const trendRows = yield* db
+    .select({ issueId: source.issueId, bucket: bucketExpr, events: count() })
+    .from(source)
+    .where(and(scope, gte(source.timestamp, toDate(startSeconds)), lt(source.timestamp, end)))
+    .groupBy(source.issueId, bucketExpr)
+  const userRows = yield* db
+    .select({
+      issueId: source.issueId,
+      users: countDistinct(source.userKey),
+      periodEvents: sql<number>`count(*) filter (where ${period})`.mapWith(Number),
+      periodUsers: sql<number>`count(distinct ${source.userKey}) filter (where ${period})`.mapWith(
+        Number,
+      ),
+    })
+    .from(source)
+    .where(scope)
+    .groupBy(source.issueId)
+  for (const row of trendRows) {
+    const entry = stats.get(row.issueId)
+    if (entry !== undefined && row.bucket >= 0 && row.bucket < bucket.count) {
+      entry.trend[row.bucket] = (entry.trend[row.bucket] ?? 0) + row.events
+    }
+  }
+  for (const row of userRows) {
+    const entry = stats.get(row.issueId)
+    if (entry !== undefined) {
+      entry.users += row.users
+      entry.periodEvents += row.periodEvents
+      entry.periodUsers += row.periodUsers
+    }
+  }
+})
 
 export const issueStats = Effect.fn("issues.stats")(function* (
   db: Queryable,
@@ -105,36 +259,7 @@ export const issueStats = Effect.fn("issues.stats")(function* (
     trend === "auto"
       ? { seconds: Math.max(1, Math.ceil((window.end - window.start) / 28)), count: 28 }
       : TREND_BUCKETS[trend]
-  const end = toDate(window.end)
   const startSeconds = trend === "auto" ? window.start : window.end - bucket.seconds * bucket.count
-  const scope = and(
-    eq(events.projectId, projectId),
-    inArray(events.issueId, ids),
-    environments.length > 0 ? inArray(events.environment, environments) : undefined,
-    whenSome(release, (value) => eq(events.release, value)),
-  )
-  const period = and(gte(events.timestamp, toDate(window.start)), lt(events.timestamp, end))
-  const bucketExpr =
-    sql<number>`floor((extract(epoch from ${events.timestamp}) - ${startSeconds}) / ${bucket.seconds})::int`.as(
-      "trend_bucket",
-    )
-  const trendRows = yield* db
-    .select({ issueId: events.issueId, bucket: bucketExpr, events: count() })
-    .from(events)
-    .where(and(scope, gte(events.timestamp, toDate(startSeconds)), lt(events.timestamp, end)))
-    .groupBy(events.issueId, bucketExpr)
-  const userRows = yield* db
-    .select({
-      issueId: events.issueId,
-      users: countDistinct(events.userKey),
-      periodEvents: sql<number>`count(*) filter (where ${period})`.mapWith(Number),
-      periodUsers: sql<number>`count(distinct ${events.userKey}) filter (where ${period})`.mapWith(
-        Number,
-      ),
-    })
-    .from(events)
-    .where(scope)
-    .groupBy(events.issueId)
   const stats = new Map<string, IssueStatEntry>(
     ids.map((id) => [
       id,
@@ -148,21 +273,29 @@ export const issueStats = Effect.fn("issues.stats")(function* (
       },
     ]),
   )
-  for (const row of trendRows) {
-    const entry = stats.get(row.issueId)
-    if (entry !== undefined && row.bucket >= 0 && row.bucket < bucket.count) {
-      entry.trend[row.bucket] = row.events
-    }
-  }
-  for (const row of userRows) {
-    const entry = stats.get(row.issueId)
-    if (entry !== undefined) {
-      Object.assign(entry, {
-        users: row.users,
-        periodEvents: row.periodEvents,
-        periodUsers: row.periodUsers,
-      })
-    }
-  }
+  yield* collectSourceStats(
+    db,
+    events,
+    projectId,
+    ids,
+    bucket,
+    startSeconds,
+    window,
+    environments,
+    release,
+    stats,
+  )
+  yield* collectSourceStats(
+    db,
+    issueOccurrences,
+    projectId,
+    ids,
+    bucket,
+    startSeconds,
+    window,
+    environments,
+    release,
+    stats,
+  )
   return stats
 }, atDatabase)

@@ -49,7 +49,10 @@ export const traceStoreLayer = Layer.succeed(
         .onConflictDoNothing()
         .returning({ spanId: spans.spanId, isTransaction: spans.isTransaction })
         .pipe(atDatabase)
-      return { created: inserted.some((row) => row.isTransaction) }
+      return {
+        created: inserted.some((row) => row.isTransaction),
+        traceId: transaction.traceId,
+      }
     }),
     getTrace: Effect.fn("TraceStore.getTrace")(function* (projectId: ProjectId, traceId: TraceId) {
       const rows = yield* (yield* Db)

@@ -9,7 +9,13 @@ import type { EventTable } from "../../event-table.ts"
 import type { ListOptions } from "../../service.ts"
 import { issueProjection, issues } from "../../tables.ts"
 import { issueConditions } from "./conditions.ts"
-import { issueStats, listMetrics, resolveWindow, withIssueStats } from "./metrics.ts"
+import {
+  issueStats,
+  latestOccurrences,
+  listMetrics,
+  resolveWindow,
+  withIssueStats,
+} from "./metrics.ts"
 
 export const listIssues = Effect.fn("IssueStore.list")(function* (
   events: EventTable,
@@ -91,10 +97,15 @@ export const listIssues = Effect.fn("IssueStore.list")(function* (
           window,
           envScope,
         )
+  const perfIds = page.items
+    .filter((r) => r.issue.issue_category === "performance")
+    .map((r) => r.issue.id)
+  const evidence =
+    perfIds.length === 0 ? undefined : yield* latestOccurrences(db, projectId, perfIds)
   return {
     items: yield* Effect.forEach(
       page.items,
-      (r) => withIssueStats(r.issue, stats?.get(r.issue.id)),
+      (r) => withIssueStats(r.issue, stats?.get(r.issue.id), evidence?.get(r.issue.id)),
       { concurrency: 1 },
     ),
     nextCursor: page.nextCursor,

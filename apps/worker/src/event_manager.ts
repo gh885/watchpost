@@ -13,6 +13,7 @@ import type { IngestError } from "@watchpost/inbox/service"
 import { IssueStore, type IssueError } from "@watchpost/issues/service"
 import { Database, type Db, atDecode } from "@watchpost/postgres"
 import { ReleaseStore, type ReleaseError } from "@watchpost/releases/service"
+import { PERFORMANCE_GROUPING_STRATEGY, detectPerformanceProblems } from "@watchpost/traces"
 import { TraceStore, type TraceStoreError } from "@watchpost/traces/service"
 import { Context, Effect, Layer, Option, Schema } from "effect"
 import { Digest } from "effect/crypto"
@@ -77,6 +78,38 @@ export class EventManager extends Context.Service<
       const database = yield* Database
       const digest = yield* Digest.Digest
 
+      const linkIssueRelease = (
+        projectId: ProjectEvent["project_id"],
+        issueId: Parameters<typeof issues.recordRelease>[0]["issueId"],
+        isNew: boolean,
+        release: Option.Option<{
+          readonly id: Parameters<typeof releases.markNewIssue>[0]["releaseId"]
+          readonly createdAt: number
+        }>,
+        environment: Option.Option<string>,
+        timestamp: number,
+      ) =>
+        Option.match(release, {
+          onNone: () => Effect.void,
+          onSome: ({ id }) =>
+            Effect.gen(function* () {
+              yield* issues.recordRelease({
+                issueId,
+                releaseId: id,
+                environment: Option.getOrElse(environment, () => ""),
+                timestamp,
+              })
+              if (isNew) {
+                yield* releases.markNewIssue({
+                  projectId,
+                  releaseId: id,
+                  environment,
+                  timestamp,
+                })
+              }
+            }),
+        })
+
       const save = Effect.fn("EventManager.save")(function* (
         input: ProjectEvent,
         options: SaveOptions,
@@ -90,6 +123,17 @@ export class EventManager extends Context.Service<
         const { event: data, project_id: projectId } = event
         const complete = confirmLease(options.complete)
         if (data.type === "transaction") {
+          const problems = detectPerformanceProblems(data, event.raw)
+          const problemHashes = yield* Effect.forEach(
+            problems,
+            (problem) =>
+              digest.digestHex(
+                Digest.sha256,
+                textEncoder.encode(`${problem.type}:${problem.fingerprint}`),
+              ),
+            { concurrency: 1 },
+          )
+          const userKey = eventColumns(event.raw).user
           return yield* database
             .transaction(
               Effect.gen(function* () {
@@ -102,8 +146,9 @@ export class EventManager extends Context.Service<
                 yield* events.writeBody(event, options.receivedAt)
                 if (result.created) {
                   const environment = Option.fromUndefinedOr(data.environment)
-                  yield* Option.match(Option.fromUndefinedOr(data.release), {
-                    onNone: () => Effect.void,
+                  const releaseVersion = Option.fromUndefinedOr(data.release)
+                  const release = yield* Option.match(releaseVersion, {
+                    onNone: () => Effect.succeedNone,
                     onSome: (version) =>
                       releases.ensure({
                         projectId,
@@ -112,6 +157,48 @@ export class EventManager extends Context.Service<
                         timestamp: data.timestamp,
                       }),
                   })
+                  for (const [index, problem] of problems.entries()) {
+                    const hash = problemHashes[index]
+                    if (hash === undefined) continue
+                    const { issueId, isNew } = yield* issues.record({
+                      projectId,
+                      release: Option.map(release, ({ createdAt }) => ({ createdAt })),
+                      type: "transaction",
+                      issueCategory: "performance",
+                      issueType: problem.type,
+                      hash,
+                      strategy: PERFORMANCE_GROUPING_STRATEGY,
+                      eventId: data.event_id,
+                      title: problem.title,
+                      location: Option.none(),
+                      level: Option.some("info"),
+                      timestamp: data.timestamp,
+                      userKey,
+                    })
+                    yield* issues.recordOccurrence({
+                      projectId,
+                      issueId,
+                      eventId: data.event_id,
+                      traceId: result.traceId,
+                      issueType: problem.type,
+                      subtitle: problem.subtitle,
+                      evidenceData: problem.evidenceData,
+                      evidenceDisplay: problem.evidenceDisplay,
+                      environment,
+                      release: releaseVersion,
+                      userKey,
+                      timestamp: data.timestamp,
+                      receivedAt: options.receivedAt,
+                    })
+                    yield* linkIssueRelease(
+                      projectId,
+                      issueId,
+                      isNew,
+                      release,
+                      environment,
+                      data.timestamp,
+                    )
+                  }
                 }
                 yield* complete
                 return result.created
@@ -152,22 +239,14 @@ export class EventManager extends Context.Service<
                 timestamp: data.timestamp,
                 userKey: eventColumns(event.raw).user,
               })
-              if (Option.isSome(release)) {
-                yield* issues.recordRelease({
-                  issueId,
-                  releaseId: release.value.id,
-                  environment: Option.getOrElse(environment, () => ""),
-                  timestamp: data.timestamp,
-                })
-                if (isNew) {
-                  yield* releases.markNewIssue({
-                    projectId,
-                    releaseId: release.value.id,
-                    environment,
-                    timestamp: data.timestamp,
-                  })
-                }
-              }
+              yield* linkIssueRelease(
+                projectId,
+                issueId,
+                isNew,
+                release,
+                environment,
+                data.timestamp,
+              )
               yield* events.insert(event, {
                 issueId,
                 receivedAt: options.receivedAt,
