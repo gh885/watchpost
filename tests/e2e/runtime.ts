@@ -65,23 +65,26 @@ const suiteLayer = Layer.provideMerge(buildRuntimeLayer, testPostgresLayer).pipe
 
 export const createE2ERuntime = async () => {
   const runtime = ManagedRuntime.make(suiteLayer)
-  const { startTestWorkers, provisionTenant, flushActionLogWindow, ...endpoints } =
-    await runtime.runPromise(
-      Effect.map(Effect.context<BrowserRuntime>(), (ctx) => Context.get(ctx, BrowserRuntime)),
-    )
+  try {
+    const { startTestWorkers, provisionTenant, flushActionLogWindow, ...endpoints } =
+      await runtime.runPromise(BrowserRuntime.use(Effect.succeed))
 
-  return {
-    ...endpoints,
-    startTestWorkers: async () => {
-      const testScope = await runtime.runPromise(startTestWorkers)
-      return () => runtime.runPromise(Scope.close(testScope, Exit.void))
-    },
-    provisionTenant: (options?: ProvisionTenantOptions) =>
-      runtime.runPromise(provisionTenant(options)),
-    flushActionLogWindow: () => runtime.runPromise(flushActionLogWindow),
-    sendEnvelope: (projectId: string, publicKey: string, body: string) =>
-      sendEnvelope(endpoints.relayUrl, projectId, publicKey, body),
-    dispose: () => runtime.dispose(),
+    return {
+      ...endpoints,
+      startTestWorkers: async () => {
+        const testScope = await runtime.runPromise(startTestWorkers)
+        return () => runtime.runPromise(Scope.close(testScope, Exit.void))
+      },
+      provisionTenant: (options?: ProvisionTenantOptions) =>
+        runtime.runPromise(provisionTenant(options)),
+      flushActionLogWindow: () => runtime.runPromise(flushActionLogWindow),
+      sendEnvelope: (projectId: string, publicKey: string, body: string) =>
+        sendEnvelope(endpoints.relayUrl, projectId, publicKey, body),
+      dispose: () => runtime.dispose(),
+    }
+  } catch (error) {
+    await runtime.dispose()
+    throw error
   }
 }
 

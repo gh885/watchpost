@@ -1,6 +1,6 @@
 import "#/styles.css"
 import { StoredEventSchema, type StoredEvent } from "@watchpost/contract"
-import { Effect, Schema } from "effect"
+import { Option, Schema } from "effect"
 import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test"
@@ -18,8 +18,8 @@ const eventId = "a1000000000040008000000000000001"
 const issueId = "b1000000-0000-4000-8000-000000000001"
 
 const storedEvent = (): StoredEvent =>
-  Effect.runSync(
-    Schema.decodeEffect(StoredEventSchema)({
+  Option.getOrThrow(
+    Schema.decodeOption(StoredEventSchema)({
       event: {
         type: "error",
         event_id: eventId,
@@ -81,21 +81,13 @@ afterEach(() => {
   host.remove()
 })
 
-const requiredHtml = (parent: ParentNode, selector: string): HTMLElement => {
-  const element = parent.querySelector<HTMLElement>(selector)
-  if (element === null) throw new Error(`找不到元素：${selector}`)
-  return element
-}
-
-const requiredAnchor = (parent: ParentNode, selector: string): HTMLAnchorElement => {
-  const element = parent.querySelector<HTMLAnchorElement>(selector)
-  if (element === null) throw new Error(`找不到链接：${selector}`)
-  return element
-}
-
-const requiredButton = (parent: ParentNode, selector: string): HTMLButtonElement => {
-  const element = parent.querySelector<HTMLButtonElement>(selector)
-  if (element === null) throw new Error(`找不到按钮：${selector}`)
+const requiredElement = <T extends HTMLElement>(
+  parent: ParentNode,
+  selector: string,
+  ctor: abstract new (...args: never[]) => T,
+): T => {
+  const element = parent.querySelector(selector)
+  if (!(element instanceof ctor)) throw new Error(`找不到元素：${selector}`)
   return element
 }
 
@@ -115,11 +107,11 @@ const renderBody = (): HTMLElement => {
       </div>,
     )
   })
-  return requiredHtml(host, '[data-testid="scroll-container"]')
+  return requiredElement(host, '[data-testid="scroll-container"]', HTMLElement)
 }
 
 const clickJump = (id: string): void => {
-  const link = requiredAnchor(host, `a[href="#${id}"]`)
+  const link = requiredElement(host, `a[href="#${id}"]`, HTMLAnchorElement)
   act(() => {
     link.click()
   })
@@ -138,21 +130,25 @@ describe("Issue 详情页 jump to 定位", () => {
   it("点击跳转后目标区块对齐 sticky 头部下方，不被 scroll-padding 重复偏移", async () => {
     const container = renderBody()
     clickJump("highlights")
-    const target = requiredHtml(container, "#highlights")
+    const target = requiredElement(container, "#highlights", HTMLElement)
     await expectAligned(container, target)
   })
 
   it("跳过后面的 deferred 区块时也落在准确位置", async () => {
     const container = renderBody()
     clickJump("context")
-    const target = requiredHtml(container, "#context")
+    const target = requiredElement(container, "#context", HTMLElement)
     await expectAligned(container, target)
   })
 
   it("目标区块折叠时点击跳转会展开并正确定位", async () => {
     const container = renderBody()
-    const target = requiredHtml(container, "#context")
-    const trigger = requiredButton(target, '[data-slot="event-section-trigger"]')
+    const target = requiredElement(container, "#context", HTMLElement)
+    const trigger = requiredElement(
+      target,
+      '[data-slot="event-section-trigger"]',
+      HTMLButtonElement,
+    )
     act(() => {
       trigger.click()
     })

@@ -125,18 +125,23 @@ export const acquireAppStack = Effect.fnUntraced(function* (options?: {
     stackStoresLayer(relayUrl).pipe(Layer.provideMerge(Layer.succeedContext(postgresContext))),
   )
   const sharedLayer = Layer.succeedContext(storesContext)
+  const mountServer = <R, E>(
+    server: HttpServer.HttpServer["Service"],
+    serverLayer: Layer.Layer<never, E, R>,
+  ) =>
+    Layer.build(
+      serverLayer.pipe(
+        Layer.provide([
+          Layer.succeed(HttpServer.HttpServer, server),
+          NodeHttpServer.layerHttpServices,
+          sharedLayer,
+        ]),
+      ),
+    )
 
-  yield* Layer.build(
-    relayServerLayer({ maxBodyBytes: BigInt(1024 * 1024) }).pipe(
-      Layer.provide([
-        Layer.succeed(HttpServer.HttpServer, relayServer),
-        NodeHttpServer.layerHttpServices,
-        sharedLayer,
-      ]),
-    ),
-  )
-
-  yield* Layer.build(
+  yield* mountServer(relayServer, relayServerLayer({ maxBodyBytes: BigInt(1024 * 1024) }))
+  yield* mountServer(
+    apiServer,
     apiServerLayer({
       authSecret: AUTH_SECRET,
       authBaseUrl: apiUrl,
@@ -144,13 +149,7 @@ export const acquireAppStack = Effect.fnUntraced(function* (options?: {
       authTrustedOrigins: trustedOrigins,
       pageSize: 25,
       eventRetentionDays: 30,
-    }).pipe(
-      Layer.provide([
-        Layer.succeed(HttpServer.HttpServer, apiServer),
-        NodeHttpServer.layerHttpServices,
-        sharedLayer,
-      ]),
-    ),
+    }),
   )
 
   return { relayUrl, apiUrl, webhook, trustedOrigins, context: storesContext }
@@ -213,7 +212,7 @@ export const provisionBaseTenant = (
     }
 
     const token = yield* provisionToken({
-      name: "e2e-owner-token",
+      name: "test-owner-token",
       email: Option.some(email),
       organization: Option.none(),
       scopes: [...AUTH_SCOPE_VALUES],

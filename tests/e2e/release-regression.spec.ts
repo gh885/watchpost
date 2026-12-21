@@ -1,4 +1,4 @@
-import { errorPayload } from "../shared/envelope.ts"
+import { errorPayload, makeEventId } from "../shared/envelope.ts"
 import { expect, reloadUntil, sendAndWaitEvent, signInConsole, test } from "./fixtures.ts"
 
 const releasePayload = (release: string, timestamp: number) =>
@@ -28,8 +28,8 @@ test("在下一个 Release 中解决后旧版本不回归、新版本自动重�
   await sendAndWaitEvent(
     env,
     tenant,
-    "b1000000000040008000000000000001",
-    releasePayload("web@1.0.0", baseTime),
+    makeEventId(0xb101),
+    releasePayload("web@1.0.0", baseTime - 60),
   )
 
   await signInConsole(page, env.consoleUrl, tenant)
@@ -49,7 +49,7 @@ test("在下一个 Release 中解决后旧版本不回归、新版本自动重�
   await sendAndWaitEvent(
     env,
     tenant,
-    "b1000000000040008000000000000002",
+    makeEventId(0xb102),
     releasePayload("web@1.0.0", baseTime + 10),
   )
 
@@ -59,12 +59,12 @@ test("在下一个 Release 中解决后旧版本不回归、新版本自动重�
   await sendAndWaitEvent(
     env,
     tenant,
-    "b1000000000040008000000000000003",
+    makeEventId(0xb103),
     releasePayload("web@1.1.0", baseTime + 20),
   )
 
-  await reloadUntil(page, async () => {
-    await expect(page.getByRole("button", { name: "解决", exact: true })).toBeVisible()
+  await reloadUntil(page, async (timeout) => {
+    await expect(page.getByRole("button", { name: "解决", exact: true })).toBeVisible({ timeout })
   })
 
   await page.goto(`${env.consoleUrl}/events/releases?projectId=${tenant.projectId}`)

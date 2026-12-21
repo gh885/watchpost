@@ -23,7 +23,7 @@ import {
   projectParams,
 } from "../schema/params.ts"
 
-const AlertRuleViewSchema = Schema.Struct({
+export const AlertRuleViewSchema = Schema.Struct({
   id: AlertRuleIdSchema,
   projectId: ProjectIdSchema,
   name: Schema.String,

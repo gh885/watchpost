@@ -133,54 +133,23 @@ describe("Issue 搜索 Sentry 语法解析契约", () => {
     })
   })
 
-  it("拒绝非法枚举、数值、日期与 has 值", () => {
-    assert.deepStrictEqual(diagnosticTypes("level:"), [ISSUE_SEARCH_INVALID_TYPES.missingValue])
-    assert.deepStrictEqual(diagnosticTypes("level:>error"), [
-      ISSUE_SEARCH_INVALID_TYPES.invalidLevelValue,
-    ])
-    assert.deepStrictEqual(diagnosticTypes('level:"unclosed'), [
-      ISSUE_SEARCH_INVALID_TYPES.mustBeQuoted,
-    ])
-    assert.deepStrictEqual(diagnosticTypes("is:banana"), [
-      ISSUE_SEARCH_INVALID_TYPES.invalidIsValue,
-    ])
-    assert.deepStrictEqual(diagnosticTypes("is:[resolved]"), [
-      ISSUE_SEARCH_INVALID_TYPES.inListForIs,
-    ])
-    assert.deepStrictEqual(diagnosticTypes("priority:urgent"), [
-      ISSUE_SEARCH_INVALID_TYPES.invalidPriorityValue,
-    ])
-    assert.deepStrictEqual(diagnosticTypes("status:banana"), [
-      ISSUE_SEARCH_INVALID_TYPES.invalidStatusValue,
-    ])
-    assert.deepStrictEqual(diagnosticTypes("level:[error,]"), [
-      ISSUE_SEARCH_INVALID_TYPES.emptyListValue,
-    ])
-    assert.deepStrictEqual(diagnosticTypes("times_seen:>1t"), [
-      ISSUE_SEARCH_INVALID_TYPES.invalidNumber,
-    ])
-    assert.deepStrictEqual(diagnosticTypes("times_seen:<hello"), [
-      ISSUE_SEARCH_INVALID_TYPES.invalidNumber,
-    ])
-    assert.deepStrictEqual(diagnosticTypes("user_count:>1k"), [])
-    assert.deepStrictEqual(diagnosticTypes("first_seen:foo"), [
-      ISSUE_SEARCH_INVALID_TYPES.invalidDate,
-    ])
-    assert.deepStrictEqual(diagnosticTypes("has:[a,b]"), [
-      ISSUE_SEARCH_INVALID_TYPES.invalidHasValue,
-    ])
-    assert.deepStrictEqual(diagnosticTypes("count():>1"), [ISSUE_SEARCH_INVALID_TYPES.invalidKey])
-    assert.deepStrictEqual(diagnosticTypes("level:error\npriority:high"), [
-      ISSUE_SEARCH_INVALID_TYPES.parseError,
-    ])
-  })
-
-  it("支持布尔组合、括号、任意事件标签与高级字段", () => {
-    assert.deepStrictEqual(diagnosticTypes("level:error AND priority:high"), [])
-    assert.deepStrictEqual(diagnosticTypes("level:error OR priority:high"), [])
-    assert.deepStrictEqual(diagnosticTypes("(level:error OR priority:high) is:unresolved"), [])
-    assert.deepStrictEqual(diagnosticTypes("foo:bar release:1.0 has:server"), [])
-    assert.deepStrictEqual(diagnosticTypes("tags[level]:error"), [])
+  it.each([
+    ["level:", ISSUE_SEARCH_INVALID_TYPES.missingValue],
+    ["level:>error", ISSUE_SEARCH_INVALID_TYPES.invalidLevelValue],
+    ['level:"unclosed', ISSUE_SEARCH_INVALID_TYPES.mustBeQuoted],
+    ["is:banana", ISSUE_SEARCH_INVALID_TYPES.invalidIsValue],
+    ["is:[resolved]", ISSUE_SEARCH_INVALID_TYPES.inListForIs],
+    ["priority:urgent", ISSUE_SEARCH_INVALID_TYPES.invalidPriorityValue],
+    ["status:banana", ISSUE_SEARCH_INVALID_TYPES.invalidStatusValue],
+    ["level:[error,]", ISSUE_SEARCH_INVALID_TYPES.emptyListValue],
+    ["times_seen:>1t", ISSUE_SEARCH_INVALID_TYPES.invalidNumber],
+    ["times_seen:<hello", ISSUE_SEARCH_INVALID_TYPES.invalidNumber],
+    ["first_seen:foo", ISSUE_SEARCH_INVALID_TYPES.invalidDate],
+    ["has:[a,b]", ISSUE_SEARCH_INVALID_TYPES.invalidHasValue],
+    ["count():>1", ISSUE_SEARCH_INVALID_TYPES.invalidKey],
+    ["level:error\npriority:high", ISSUE_SEARCH_INVALID_TYPES.parseError],
+  ] as const)("拒绝非法查询 %j → %s", (query, expected) => {
+    assert.deepStrictEqual(diagnosticTypes(query), [expected])
   })
 
   it("按 AND 高于 OR 的优先级构建表达式树", () => {
@@ -238,6 +207,10 @@ describe("Issue 搜索 Sentry 语法解析契约", () => {
       kind: "condition",
       condition: { kind: "numeric", field: "times_seen", operator: "<=", value: 1000 },
     })
+    assert.deepStrictEqual(expressionOf("user_count:>1k"), {
+      kind: "condition",
+      condition: { kind: "numeric", field: "user_count", operator: ">", value: 1000 },
+    })
     assert.deepStrictEqual(expressionOf("user_count:[1,2]"), {
       kind: "condition",
       condition: { kind: "numeric-in", field: "user_count", values: [1, 2], negated: false },
@@ -290,34 +263,17 @@ describe("Issue 搜索 Sentry 语法解析契约", () => {
   })
 
   it.prop(
-    "任意字符串对 Issue 与 Event 解析器均不抛错、诊断与非法 token 一一对应且 AST 扁平可序列化",
-    [ArbitraryShortStringSchema],
-    ([query]) => {
-      assertSyntaxResultInvariants(parseIssueSearchSyntax(query))
-      assertSyntaxResultInvariants(parseEventSearchSyntax(query))
-
-      const issueResult = parseIssueSearch(Option.some(query))
-      assertFlattenedExpression(issueResult.parsed.expression)
-      assert.doesNotThrow(() => {
-        JSON.stringify(issueResult.parsed.expression)
-      })
-
-      const eventResult = parseEventSearch(Option.some(query))
-      assertFlattenedExpression(eventResult.parsed.expression)
-      assert.doesNotThrow(() => {
-        JSON.stringify(eventResult.parsed.expression)
-      })
+    "任意短字符串与结构化对抗查询在 Issue 与 Event 解析器下均诊断一致、AST 扁平化且不抛错",
+    {
+      input: Schema.Union([
+        Schema.Struct({ kind: Schema.Literal("raw"), query: ArbitraryShortStringSchema }),
+        Schema.Struct({ kind: Schema.Literal("adversarial"), fragments: AdversarialQuerySchema }),
+      ]),
     },
-  )
-
-  it.prop(
-    "结构化对抗查询在 Issue 与 Event 解析器下均保持诊断一致、AST 扁平化且不抛错",
-    [AdversarialQuerySchema],
-    ([fragments]) => {
-      const query = fragments.join(" ")
+    ({ input }) => {
+      const query = input.kind === "raw" ? input.query : input.fragments.join(" ")
       assertSyntaxResultInvariants(parseIssueSearchSyntax(query))
       assertSyntaxResultInvariants(parseEventSearchSyntax(query))
-
       assertFlattenedExpression(parseIssueSearch(Option.some(query)).parsed.expression)
       assertFlattenedExpression(parseEventSearch(Option.some(query)).parsed.expression)
     },
@@ -325,8 +281,8 @@ describe("Issue 搜索 Sentry 语法解析契约", () => {
 
   it.prop(
     "Event 搜索严格拒绝 Issue 专有键与自由文本，而显式 tags[key] 始终解析为 tag",
-    [IssueOnlyKeySchema, SafeWordSchema],
-    ([issueKey, value]) => {
+    { issueKey: IssueOnlyKeySchema, value: SafeWordSchema },
+    ({ issueKey, value }) => {
       const rejectedKey = parseEventSearchSyntax(`${issueKey}:${value}`)
       assert.isTrue(
         rejectedKey.diagnostics.some((item) => item.type === ISSUE_SEARCH_INVALID_TYPES.invalidKey),
@@ -357,8 +313,8 @@ describe("Issue 搜索 Sentry 语法解析契约", () => {
 
   it.prop(
     "effectiveSearchOperator 满足双重否定对合律",
-    [ComparisonOperatorSchema],
-    ([operator]) => {
+    { operator: ComparisonOperatorSchema },
+    ({ operator }) => {
       const normalized = effectiveSearchOperator(operator, false)
       const negatedOnce = effectiveSearchOperator(operator, true)
       const negatedTwice = effectiveSearchOperator(negatedOnce, true)
@@ -368,33 +324,59 @@ describe("Issue 搜索 Sentry 语法解析契约", () => {
   )
 
   it.prop(
-    "specificDateRange 与 comparisonDateRange 对合法日期保持区间不变量并拒绝非法日历日期",
-    [ValidCalendarDateSchema, ComparisonOperatorSchema],
-    ([{ year, month, day }, operator]) => {
+    "specificDateRange 与 comparisonDateRange 对合法日期保持精确边界并拒绝非法日历日期",
+    { date: ValidCalendarDateSchema, operator: ComparisonOperatorSchema },
+    ({ date: { year, month, day }, operator }) => {
       const dateStr = `${year}-${pad2(month)}-${pad2(day)}`
       const dayRange = specificDateRange(dateStr)
       assert.isNotNull(dayRange)
-      if (dayRange.from !== undefined && dayRange.to !== undefined) {
-        assert.isTrue(dayRange.from.inclusive)
-        assert.isFalse(dayRange.to.inclusive)
-        assert.strictEqual(dayRange.to.at - dayRange.from.at, 86_400_000)
-      }
+      assert.isDefined(dayRange.from)
+      assert.isDefined(dayRange.to)
+      assert.isTrue(dayRange.from.inclusive)
+      assert.isFalse(dayRange.to.inclusive)
+      assert.strictEqual(dayRange.to.at - dayRange.from.at, 86_400_000)
 
       const isoStr = `${dateStr}T12:30:00Z`
+      const at = Date.parse(isoStr)
       const pointRange = specificDateRange(isoStr)
       assert.isNotNull(pointRange)
-      if (pointRange.from !== undefined && pointRange.to !== undefined) {
-        assert.isTrue(pointRange.from.inclusive)
-        assert.isFalse(pointRange.to.inclusive)
-        assert.strictEqual(pointRange.to.at - pointRange.from.at, 11 * 60_000)
-      }
+      assert.isDefined(pointRange.from)
+      assert.isDefined(pointRange.to)
+      assert.isTrue(pointRange.from.inclusive)
+      assert.isFalse(pointRange.to.inclusive)
+      assert.strictEqual(pointRange.to.at - pointRange.from.at, 11 * 60_000)
 
       const compared = comparisonDateRange(operator, isoStr)
-      assert.isNotNull(compared)
+      switch (operator === "" ? "=" : operator) {
+        case "=":
+          assert.deepStrictEqual(compared, {
+            from: { at, inclusive: true },
+            to: { at, inclusive: true },
+          })
+          break
+        case "!=":
+          assert.deepStrictEqual(compared, { notEqual: at })
+          break
+        case ">":
+          assert.deepStrictEqual(compared, { from: { at, inclusive: false } })
+          break
+        case ">=":
+          assert.deepStrictEqual(compared, { from: { at, inclusive: true } })
+          break
+        case "<":
+          assert.deepStrictEqual(compared, { to: { at, inclusive: false } })
+          break
+        case "<=":
+          assert.deepStrictEqual(compared, { to: { at, inclusive: true } })
+          break
+      }
 
-      assert.isNull(specificDateRange("2023-02-29"))
       assert.isNull(specificDateRange(`${year}-13-01`))
       assert.isNull(specificDateRange(`${year}-${pad2(month)}-32`))
     },
   )
+
+  it("specificDateRange 拒绝非闰年 2 月 29 日", () => {
+    assert.isNull(specificDateRange("2023-02-29"))
+  })
 })

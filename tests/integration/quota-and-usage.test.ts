@@ -1,31 +1,19 @@
 import { assert } from "@effect/vitest"
-import { OrganizationUsageResponseSchema, ProjectUsageResponseSchema } from "@watchpost/contract"
-import { configureProject } from "@watchpost/projects/db"
+import {
+  OrganizationUsageResponseSchema,
+  ProjectUsageResponseSchema,
+  RateLimited,
+} from "@watchpost/contract"
 import { decodeJson, nowSeconds } from "@watchpost/testing/effect"
-import { Effect, Option, Schema } from "effect"
+import { Effect, Option } from "effect"
 
-import { buildEventEnvelope } from "../shared/envelope.ts"
+import {
+  buildClientReportEnvelope,
+  buildEventEnvelope,
+  makeEventId,
+  messagePayload,
+} from "../shared/envelope.ts"
 import { EndToEndEnv, withEndToEnd } from "./harness.ts"
-
-const RateLimitedProblemSchema = Schema.Struct({
-  type: Schema.String,
-  title: Schema.String,
-  status: Schema.Literal(429),
-  detail: Schema.String,
-  limit: Schema.Int,
-  retry_after: Schema.Int,
-})
-
-const quotaEnvelope = (eventId: string, timestamp: number): string =>
-  buildEventEnvelope(eventId, {
-    timestamp,
-    level: "error",
-    environment: "prod",
-    message: { formatted: `quota probe ${eventId}` },
-  })
-
-const clientReportEnvelope = (quantity: number, reason: string): string =>
-  `${JSON.stringify({})}\n${JSON.stringify({ type: "client_report" })}\n${JSON.stringify({ discarded_events: [{ reason, category: "error", quantity }] })}\n`
 
 withEndToEnd(
   "跨应用闭环：小时配额 429、X-Sentry-Rate-Limits、client_report 与用量同源统计",
@@ -33,31 +21,31 @@ withEndToEnd(
     test.effect("超额返回 429 与限流头、不吞 client_report，项目级与组织级用量完全一致", () =>
       Effect.gen(function* () {
         const env = yield* EndToEndEnv
-        const tenant = yield* env.provisionTenant()
+        const tenant = yield* env.provisionTenant({ eventQuotaPerHour: 1 })
         const client = env.forTenant(tenant)
 
-        const configured = yield* configureProject({
-          projectId: tenant.projectId,
-          projectRoot: Option.none(),
-          eventQuotaPerHour: Option.some(1),
-          transactionQuotaPerHour: Option.none(),
-        }).pipe(Effect.orDie)
-        assert.isTrue(Option.isSome(configured))
-
         const now = yield* nowSeconds
-        const acceptedId = "50000000000040008000000000000001"
-        const limitedId = "50000000000040008000000000000002"
+        const acceptedId = makeEventId(0x501)
+        const limitedId = makeEventId(0x502)
 
-        const first = yield* client.sendEnvelope(quotaEnvelope(acceptedId, now))
-        assert.strictEqual(first.status, 200, first.text)
+        yield* client.sendEventOk(
+          buildEventEnvelope(
+            acceptedId,
+            messagePayload({ timestamp: now, formatted: `quota probe ${acceptedId}` }),
+          ),
+        )
         yield* client.waitForEvent(acceptedId, "配额内首条事件落库可读")
 
-        const second = yield* client.sendEnvelope(quotaEnvelope(limitedId, now), {
-          origin: "https://browser.example",
-        })
+        const second = yield* client.sendEnvelope(
+          buildEventEnvelope(
+            limitedId,
+            messagePayload({ timestamp: now, formatted: `quota probe ${limitedId}` }),
+          ),
+          { origin: "https://browser.example" },
+        )
         assert.strictEqual(second.status, 429, `超额请求应返回 429：${second.text}`)
 
-        const problem = yield* decodeJson(RateLimitedProblemSchema, second.text)
+        const problem = yield* decodeJson(RateLimited, second.text)
         assert.strictEqual(problem.limit, 1)
         assert.isAbove(problem.retry_after, 0)
 
@@ -76,11 +64,8 @@ withEndToEnd(
           "被限流的事件不应入库",
         )
 
-        const report = yield* client.sendEnvelope(clientReportEnvelope(3, "queue_overflow"))
-        assert.strictEqual(
-          report.status,
-          200,
-          `限流状态下 client_report 不应被吞掉：${report.text}`,
+        yield* client.sendEventOk(
+          buildClientReportEnvelope([{ reason: "queue_overflow", category: "error", quantity: 3 }]),
         )
 
         const projectUsage = yield* client.getJson(ProjectUsageResponseSchema, "/usage")
@@ -101,10 +86,11 @@ withEndToEnd(
           clientDiscard: 3,
         })
 
-        const organizationUsage = yield* client.getJson(
+        const cookie = yield* env.signIn(tenant)
+        const organizationUsage = yield* client.getJsonWithCookie(
           OrganizationUsageResponseSchema,
           `/api/organizations/${tenant.organizationId}/usage?groupBy=outcome`,
-          { cookie: tenant.cookie },
+          cookie,
         )
         const byOutcome = new Map(
           organizationUsage.groups.flatMap((group) =>

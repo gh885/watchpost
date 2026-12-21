@@ -1,15 +1,14 @@
 import { assert, describe, it } from "@effect/vitest"
 import { EventIdSchema, type Event, type RawEvent, type Span } from "@watchpost/events/interfaces"
-import { Effect, Exit, Option, Schema } from "effect"
+import { Effect, Option, Schema } from "effect"
 
-import { SpanIdSchema, TraceIdSchema } from "../src/model.ts"
+import { SpanIdSchema } from "../src/model.ts"
 import { spansFromTransaction } from "../src/transaction.ts"
 
 const EVENT_ID = Option.getOrThrow(
   Schema.decodeOption(EventIdSchema)("aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa"),
 )
 
-const decodeTraceId = Schema.decodeUnknownOption(TraceIdSchema)
 const decodeSpanId = Schema.decodeUnknownOption(SpanIdSchema)
 
 const MixedCaseHex32Schema = Schema.String.check(Schema.isPattern(/^[0-9a-fA-F]{32}$/u))
@@ -24,6 +23,20 @@ const RawSpanInputSchema = Schema.Struct({
   endDelta: Schema.Int.check(Schema.isBetween({ minimum: -200, maximum: 500 })),
   op: Schema.optionalKey(Schema.Literals(["db.sql", "http.client"])),
 })
+
+const resolveParentSpanId = (
+  spec: typeof RawSpanInputSchema.Type,
+  rootSpanIdRaw: string,
+): string | undefined => {
+  const candidates: Record<(typeof RawSpanInputSchema.Type)["parentMode"], string | undefined> = {
+    none: undefined,
+    root: rootSpanIdRaw,
+    self: spec.spanId,
+    custom: spec.customParentId,
+    invalid: "not-a-span-id",
+  }
+  return candidates[spec.parentMode]
+}
 
 describe("spansFromTransaction 事务 Span 提取不变量", () => {
   it.effect.prop(
@@ -51,16 +64,7 @@ describe("spansFromTransaction 事务 Span 提取不变量", () => {
       Effect.gen(function* () {
         const base = 1_700_000_000
         const spans: Span[] = childSpecs.map((spec) => {
-          const parentSpanId =
-            spec.parentMode === "none"
-              ? undefined
-              : spec.parentMode === "root"
-                ? rootSpanIdRaw
-                : spec.parentMode === "self"
-                  ? spec.spanId
-                  : spec.parentMode === "custom"
-                    ? spec.customParentId
-                    : "not-a-span-id"
+          const parentSpanId = resolveParentSpanId(spec, rootSpanIdRaw)
           const start = base + spec.startOffset
           return {
             span_id: spec.spanId,
@@ -101,7 +105,6 @@ describe("spansFromTransaction 事务 Span 提取不变量", () => {
 
         const result = yield* spansFromTransaction(event, raw)
         assert.strictEqual(result.traceId, traceIdRaw.toLowerCase())
-        assert.isTrue(Option.isSome(decodeTraceId(result.traceId)))
         assert.isAtLeast(result.spans.length, 1)
 
         const root = result.spans[0]
@@ -136,26 +139,38 @@ describe("spansFromTransaction 事务 Span 提取不变量", () => {
   it.effect.prop(
     "缺少或非法 trace_id 或根 span_id 时必失败返回 InvalidError",
     {
-      badTrace: Schema.Boolean,
-      badId: InvalidIdSchema,
+      mode: Schema.Literals(["missing_context", "bad_trace", "bad_span"]),
+      badId: Schema.UndefinedOr(InvalidIdSchema),
       validTrace: MixedCaseHex32Schema,
       validSpan: MixedCaseHex16Schema,
     },
-    ({ badTrace, badId, validTrace, validSpan }) =>
+    ({ mode, badId, validTrace, validSpan }) =>
       Effect.gen(function* () {
         const event: Event = {
           type: "transaction",
           event_id: EVENT_ID,
           timestamp: 1_700_000_000,
-          contexts: {
-            trace: {
-              trace_id: badTrace ? badId : validTrace,
-              span_id: badTrace ? validSpan : badId,
-            },
-          },
+          ...(mode === "missing_context"
+            ? {}
+            : {
+                contexts: {
+                  trace: {
+                    ...(mode === "bad_trace"
+                      ? badId === undefined
+                        ? {}
+                        : { trace_id: badId }
+                      : { trace_id: validTrace }),
+                    ...(mode === "bad_span"
+                      ? badId === undefined
+                        ? {}
+                        : { span_id: badId }
+                      : { span_id: validSpan }),
+                  },
+                },
+              }),
         }
-        const exit = yield* Effect.exit(spansFromTransaction(event, {}))
-        assert.isTrue(Exit.isFailure(exit))
+        const failure = yield* Effect.flip(spansFromTransaction(event, {}))
+        assert.strictEqual(failure._tag, "InvalidError")
       }),
   )
 })

@@ -1,14 +1,16 @@
-import { layer as vitestLayer, type Vitest } from "@effect/vitest"
+import { assert, layer as vitestLayer, type Vitest } from "@effect/vitest"
 import { StoredEventSchema } from "@watchpost/eventstore"
 import { IssueSchema, type Issue } from "@watchpost/issues"
 import { decodeJson, listSchema, waitUntil, type SyncSchema } from "@watchpost/testing/effect"
 import { extractCookie, fetchHttp, type HttpResult } from "@watchpost/testing/http"
 import {
   cleanDatabaseLayer,
+  queryRows,
   testPostgresLayer,
   type TestPostgresServices,
 } from "@watchpost/testing/postgres"
-import { Context, Effect, Layer, Option, References, type Scope } from "effect"
+import { sql } from "drizzle-orm"
+import { Context, Effect, Layer, Option, References, Schema, type Scope } from "effect"
 
 import { sendEnvelope } from "../shared/envelope.ts"
 import {
@@ -21,8 +23,9 @@ import {
 } from "../shared/stack.ts"
 
 const IssueListSchema = listSchema("issues", IssueSchema)
+const ActiveCountSchema = Schema.Struct({ count: Schema.Int })
 
-export type Tenant = BaseTenant & { readonly cookie: string }
+export type Tenant = BaseTenant
 
 const makeTenantClient = (
   relayUrl: string,
@@ -49,11 +52,19 @@ const makeTenantClient = (
     return apiFetch(resolve(path), { ...init, headers })
   }
 
-  const getJson = <S extends SyncSchema>(
-    schema: S,
-    path: string,
-    headers?: Readonly<Record<string, string>>,
-  ) => apiJson(schema, path, { headers: headers ?? auth })
+  const sendJson = (method: "POST" | "PATCH" | "PUT" | "DELETE", path: string, body?: unknown) =>
+    tenantFetch(
+      path,
+      body === undefined
+        ? { method }
+        : { method, headers: { "content-type": "application/json" }, body: JSON.stringify(body) },
+    )
+
+  const getJson = <S extends SyncSchema>(schema: S, path: string) =>
+    apiJson(schema, path, { headers: auth })
+
+  const getJsonWithCookie = <S extends SyncSchema>(schema: S, path: string, cookie: string) =>
+    apiJson(schema, path, { headers: { cookie } })
 
   const jsonMethod =
     (method: "POST" | "PATCH" | "PUT") =>
@@ -80,15 +91,25 @@ const makeTenantClient = (
       }),
     )
 
+  const postEnvelope = (body: BodyInit, extraHeaders?: Readonly<Record<string, string>>) =>
+    Effect.promise(() =>
+      sendEnvelope(relayUrl, tenant.projectId, tenant.publicKey, body, extraHeaders),
+    )
+
   return {
     fetch: tenantFetch,
+    sendJson,
     getJson,
+    getJsonWithCookie,
     postJson: jsonMethod("POST"),
     patchJson: jsonMethod("PATCH"),
     putJson: jsonMethod("PUT"),
-    sendEnvelope: (body: BodyInit, extraHeaders?: Readonly<Record<string, string>>) =>
-      Effect.promise(() =>
-        sendEnvelope(relayUrl, tenant.projectId, tenant.publicKey, body, extraHeaders),
+    sendEnvelope: postEnvelope,
+    sendEventOk: (body: BodyInit, extraHeaders?: Readonly<Record<string, string>>) =>
+      Effect.tap(postEnvelope(body, extraHeaders), (response) =>
+        Effect.sync(() => {
+          assert.strictEqual(response.status, 200, response.text)
+        }),
       ),
     waitForEvent: (eventId: string, label = `事件 ${eventId} 落库可读`) =>
       poll(StoredEventSchema, `/events/${eventId}`, label),
@@ -107,16 +128,36 @@ const makeTenantClient = (
           Option.fromUndefinedOr(match(listed.issues)),
         ),
       ),
+    waitForIssueCount: (issueId: string, count: number, label: string) =>
+      waitUntil(
+        label,
+        Effect.map(getJson(IssueSchema, `/issues/${issueId}`), (issue) =>
+          issue.count === count ? Option.some(issue) : Option.none(),
+        ),
+      ),
   }
 }
 
 export type TenantClient = ReturnType<typeof makeTenantClient>
+
+export const waitForInboxDrained = (label = "ingest_inbox 消费完成") =>
+  waitUntil(
+    label,
+    Effect.map(
+      queryRows(
+        sql`SELECT count(*)::int AS count FROM ingest_inbox WHERE state IN ('pending', 'processing')`,
+        ActiveCountSchema,
+      ),
+      ([row]) => (row?.count === 0 ? Option.some(undefined) : Option.none()),
+    ),
+  )
 
 export class EndToEndEnv extends Context.Service<
   EndToEndEnv,
   {
     readonly webhook: WebhookController
     readonly provisionTenant: (options?: ProvisionTenantOptions) => Effect.Effect<Tenant>
+    readonly signIn: (tenant: Pick<Tenant, "email" | "password">) => Effect.Effect<string>
     readonly apiFetch: (path: string, init?: RequestInit) => Effect.Effect<HttpResult>
     readonly forTenant: (tenant: Tenant) => TenantClient
     readonly startWorkers: Effect.Effect<void, never, Scope.Scope>
@@ -130,24 +171,27 @@ const buildServersLayer = Layer.effect(
     const apiFetch = (path: string, init?: RequestInit) =>
       Effect.promise(() => fetchHttp(`${stack.apiUrl}${path}`, init))
 
-    const provisionTenant = Effect.fnUntraced(function* (options?: ProvisionTenantOptions) {
-      const base = yield* provisionBaseTenant(stack, options)
-      const signIn = yield* apiFetch("/api/auth/sign-in/email", {
+    const provisionTenant = (options?: ProvisionTenantOptions) =>
+      provisionBaseTenant(stack, options)
+
+    const signIn = Effect.fnUntraced(function* (tenant: Pick<Tenant, "email" | "password">) {
+      const response = yield* apiFetch("/api/auth/sign-in/email", {
         method: "POST",
         headers: { "content-type": "application/json", origin: stack.apiUrl },
-        body: JSON.stringify({ email: base.email, password: base.password }),
+        body: JSON.stringify({ email: tenant.email, password: tenant.password }),
       })
-      if (signIn.status < 200 || signIn.status >= 300) {
+      if (response.status < 200 || response.status >= 300) {
         return yield* Effect.die(
-          new Error(`测试账号登录失败：HTTP ${signIn.status} ${signIn.text}`),
+          new Error(`测试账号登录失败：HTTP ${response.status} ${response.text}`),
         )
       }
-      return { ...base, cookie: extractCookie(signIn.headers) }
+      return extractCookie(response.headers)
     })
 
     return EndToEndEnv.of({
       webhook: stack.webhook,
       provisionTenant,
+      signIn,
       apiFetch,
       forTenant: (tenant) => makeTenantClient(stack.relayUrl, apiFetch, tenant),
       startWorkers: Effect.flatMap(Effect.scope, (scope) =>

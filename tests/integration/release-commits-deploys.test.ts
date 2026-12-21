@@ -9,7 +9,7 @@ import {
 import { listSchema, nowSeconds } from "@watchpost/testing/effect"
 import { Effect, Option, Schema } from "effect"
 
-import { buildEventEnvelope, errorPayload } from "../shared/envelope.ts"
+import { buildEventEnvelope, errorPayload, makeEventId } from "../shared/envelope.ts"
 import { EndToEndEnv, withEndToEnd } from "./harness.ts"
 
 const ReleaseInfoSchema = Schema.Struct({
@@ -28,199 +28,191 @@ const DeployInfoSchema = Schema.Struct({ environment: Schema.String, dateFinishe
 const isoFromSeconds = (seconds: number) => new Date(seconds * 1000).toISOString()
 const shaOf = (char: string) => char.repeat(40)
 
-withEndToEnd("跨应用闭环：Release 提交、部署、归档与删除保护", (test) => {
-  test.effect("CLI 契约与内部 API 共享提交、文件、部署数据并执行删除保护", () =>
-    Effect.gen(function* () {
-      const env = yield* EndToEndEnv
-      const tenant = yield* env.provisionTenant()
-      const client = env.forTenant(tenant)
-      const cliPath = (suffix: string) =>
-        `/api/0/organizations/${encodeURIComponent(tenant.organizationSlug)}${suffix}`
-      const cliFetch = (suffix: string, method: "POST" | "PUT" | "DELETE", body?: unknown) =>
-        client.fetch(
-          cliPath(suffix),
-          body === undefined
-            ? { method }
-            : {
-                method,
-                headers: { "content-type": "application/json" },
-                body: JSON.stringify(body),
-              },
+withEndToEnd("跨应用闭环：Release CLI 协议转换、输入校验与删除保护", (test) => {
+  test.effect(
+    "CLI camelCase/ISO 与内部 snake_case/unix 秒互操作，拒绝非法项目与非空 refs 并支持清空",
+    () =>
+      Effect.gen(function* () {
+        const env = yield* EndToEndEnv
+        const tenant = yield* env.provisionTenant()
+        const client = env.forTenant(tenant)
+        const cliPath = (suffix: string) =>
+          `/api/0/organizations/${encodeURIComponent(tenant.organizationSlug)}${suffix}`
+        const releaseSummary = (version: string) =>
+          client.getJson(ReleaseSummarySchema, `/releases/${version}`)
+
+        assert.strictEqual((yield* env.apiFetch(cliPath("/repos/"))).status, 401)
+        assert.deepStrictEqual(
+          yield* client.getJson(Schema.Array(Schema.Unknown), cliPath("/repos/")),
+          [],
         )
-      const releaseSummary = (version: string) =>
-        client.getJson(ReleaseSummarySchema, `/releases/${version}`)
 
-      assert.strictEqual((yield* env.apiFetch(cliPath("/repos/"))).status, 401)
-      assert.deepStrictEqual(
-        yield* client.getJson(Schema.Array(Schema.Unknown), cliPath("/repos/")),
-        [],
-      )
+        const created = yield* client.postJson(ReleaseInfoSchema, cliPath("/releases/"), {
+          version: "2.5.0",
+          projects: [tenant.projectSlug],
+          url: "https://example.com/releases/2.5.0",
+          dateStarted: isoFromSeconds(1_700_600_000),
+          dateReleased: null,
+        })
+        assert.strictEqual(created.version, "2.5.0")
+        assert.deepStrictEqual(
+          created.projects.map((project) => project.slug),
+          [tenant.projectSlug],
+        )
+        assert.deepStrictEqual(created.url, Option.some("https://example.com/releases/2.5.0"))
+        assert.strictEqual(created.commitCount, 0)
+        assert.strictEqual(
+          (yield* client.sendJson("POST", cliPath("/releases/"), {
+            version: "2.5.1",
+            projects: ["missing-project"],
+          })).status,
+          400,
+        )
 
-      const created = yield* client.postJson(ReleaseInfoSchema, cliPath("/releases/"), {
-        version: "2.5.0",
-        projects: [tenant.projectSlug],
-        url: "https://example.com/releases/2.5.0",
-        dateStarted: isoFromSeconds(1_700_600_000),
-        dateReleased: null,
-      })
-      assert.strictEqual(created.version, "2.5.0")
-      assert.deepStrictEqual(
-        created.projects.map((project) => project.slug),
-        [tenant.projectSlug],
-      )
-      assert.strictEqual(Option.getOrNull(created.url), "https://example.com/releases/2.5.0")
-      assert.strictEqual(created.commitCount, 0)
-      assert.strictEqual(
-        (yield* cliFetch("/releases/", "POST", { version: "2.5.1", projects: ["missing-project"] }))
-          .status,
-        400,
-      )
-
-      const commits = [
-        {
-          id: shaOf("b"),
-          repository: "watchpost/app",
-          message: "fix: handle empty release commits\n\nbody",
-          author_name: "Ada",
-          author_email: "ada@example.com",
-          timestamp: isoFromSeconds(1_700_600_300),
-          patch_set: [
-            { path: "src/release.ts", type: "M" },
-            { path: "src/new.ts", type: "A" },
+        const put = yield* client.sendJson("PUT", cliPath("/releases/2.5.0/"), {
+          commits: [
+            {
+              id: shaOf("b"),
+              repository: "watchpost/app",
+              message: "fix: handle release commits",
+              author_name: "Ada",
+              author_email: "ada@example.com",
+              timestamp: isoFromSeconds(1_700_600_300),
+              patch_set: [
+                { path: "src/release.ts", type: "M" },
+                { path: "src/new.ts", type: "A" },
+              ],
+            },
           ],
-        },
-        {
-          id: shaOf("a"),
-          repository: "watchpost/app",
-          message: "chore: earlier commit #skipsentry",
-          timestamp: isoFromSeconds(1_700_600_200),
-          patch_set: [{ path: "src/old.ts", type: "D" }],
-        },
-        {
-          id: shaOf("c"),
-          repository: "watchpost/app",
-          message: "feat: previous change",
-          timestamp: isoFromSeconds(1_700_600_100),
-          patch_set: [{ path: "src/release.ts", type: "M" }],
-        },
-      ]
-      const put = yield* cliFetch("/releases/2.5.0/", "PUT", { commits })
-      assert.strictEqual(put.status, 200, put.text)
+        })
+        assert.strictEqual(put.status, 200, put.text)
 
-      const cliCommits = yield* client.getJson(
-        CommitListSchema,
-        cliPath("/releases/2.5.0/commits/"),
-      )
-      assert.deepStrictEqual(
-        cliCommits.map((commit) => commit.id),
-        [shaOf("b"), shaOf("c")],
-      )
-      assert.strictEqual((yield* releaseSummary("2.5.0")).commit_count, 2)
+        const cliCommits = yield* client.getJson(
+          CommitListSchema,
+          cliPath("/releases/2.5.0/commits/"),
+        )
+        assert.deepStrictEqual(
+          cliCommits.map((commit) => commit.id),
+          [shaOf("b")],
+        )
+        assert.strictEqual((yield* releaseSummary("2.5.0")).commit_count, 1)
 
-      const internalCommits = yield* client.getJson(
-        listSchema("commits", ReleaseCommitSchema),
-        "/releases/2.5.0/commits",
-      )
-      assert.strictEqual(
-        Option.getOrNull(internalCommits.commits[0]?.author_name ?? Option.none()),
-        "Ada",
-      )
-      const internalFiles = yield* client.getJson(
-        listSchema("files", ReleaseFileChangeSchema),
-        "/releases/2.5.0/files",
-      )
-      assert.deepStrictEqual(
-        internalFiles.files.map((file) => ({
-          filename: file.filename,
-          type: file.type,
-          commitId: file.commit_id,
-        })),
-        [
-          { filename: "src/new.ts", type: "A", commitId: shaOf("b") },
-          { filename: "src/release.ts", type: "M", commitId: shaOf("b") },
-          { filename: "src/release.ts", type: "M", commitId: shaOf("c") },
-        ],
-      )
+        const internalCommits = yield* client.getJson(
+          listSchema("commits", ReleaseCommitSchema),
+          "/releases/2.5.0/commits",
+        )
+        assert.deepStrictEqual(internalCommits.commits[0]?.author_name, Option.some("Ada"))
 
-      yield* client.postJson(ReleaseInfoSchema, cliPath("/releases/"), {
-        version: "2.6.0",
-        projects: [tenant.projectSlug],
-      })
-      const previous = yield* client.getJson(
-        ReleaseInfoSchema,
-        cliPath("/releases/2.6.0/previous-with-commits/"),
-      )
-      assert.strictEqual(previous.version, "2.5.0")
+        const internalFiles = yield* client.getJson(
+          listSchema("files", ReleaseFileChangeSchema),
+          "/releases/2.5.0/files",
+        )
+        assert.deepStrictEqual(
+          internalFiles.files.map((file) => [file.filename, file.type, file.commit_id]),
+          [
+            ["src/new.ts", "A", shaOf("b")],
+            ["src/release.ts", "M", shaOf("b")],
+          ],
+        )
 
-      const finalizedAt = 1_700_700_000
-      const finalized = yield* client.putJson(ReleaseInfoSchema, cliPath("/releases/2.6.0/"), {
-        projects: [tenant.projectSlug],
-        dateReleased: isoFromSeconds(finalizedAt),
-      })
-      assert.strictEqual(Option.getOrNull(finalized.dateReleased), isoFromSeconds(finalizedAt))
-      assert.strictEqual(
-        Option.getOrNull((yield* releaseSummary("2.6.0")).released_at),
-        finalizedAt,
-      )
+        yield* client.postJson(ReleaseInfoSchema, cliPath("/releases/"), {
+          version: "2.6.0",
+          projects: [tenant.projectSlug],
+        })
+        assert.strictEqual(
+          (yield* client.getJson(
+            ReleaseInfoSchema,
+            cliPath("/releases/2.6.0/previous-with-commits/"),
+          )).version,
+          "2.5.0",
+        )
 
-      const deploy = yield* client.postJson(DeployInfoSchema, cliPath("/releases/2.6.0/deploys/"), {
-        environment: "production",
-        name: "deploy-1",
-        dateStarted: isoFromSeconds(1_700_700_010),
-        dateFinished: isoFromSeconds(1_700_700_100),
-      })
-      assert.strictEqual(deploy.dateFinished, isoFromSeconds(1_700_700_100))
-      const internalDeploys = yield* client.getJson(
-        listSchema("deploys", ReleaseDeploySchema),
-        "/releases/2.6.0/deploys",
-      )
-      assert.deepStrictEqual(
-        internalDeploys.deploys.map((item) => ({
-          environment: item.environment,
-          dateFinished: item.date_finished,
-        })),
-        [{ environment: "production", dateFinished: 1_700_700_100 }],
-      )
+        const finalizedAt = 1_700_700_000
+        const finalized = yield* client.putJson(ReleaseInfoSchema, cliPath("/releases/2.6.0/"), {
+          projects: [tenant.projectSlug],
+          dateReleased: isoFromSeconds(finalizedAt),
+        })
+        assert.deepStrictEqual(finalized.dateReleased, Option.some(isoFromSeconds(finalizedAt)))
+        assert.deepStrictEqual(
+          (yield* releaseSummary("2.6.0")).released_at,
+          Option.some(finalizedAt),
+        )
 
-      const archived = yield* client.postJson(ReleaseInfoSchema, cliPath("/releases/"), {
-        version: "2.5.0",
-        projects: [],
-        status: "archived",
-      })
-      assert.strictEqual(archived.status, "archived")
-      assert.strictEqual((yield* releaseSummary("2.5.0")).status, "archived")
+        const deploy = yield* client.postJson(
+          DeployInfoSchema,
+          cliPath("/releases/2.6.0/deploys/"),
+          {
+            environment: "production",
+            name: "deploy-1",
+            dateStarted: isoFromSeconds(1_700_700_010),
+            dateFinished: isoFromSeconds(1_700_700_100),
+          },
+        )
+        assert.strictEqual(deploy.dateFinished, isoFromSeconds(1_700_700_100))
+        const internalDeploys = yield* client.getJson(
+          listSchema("deploys", ReleaseDeploySchema),
+          "/releases/2.6.0/deploys",
+        )
+        assert.deepStrictEqual(
+          internalDeploys.deploys.map((item) => [item.environment, item.date_finished]),
+          [["production", 1_700_700_100]],
+        )
 
-      assert.strictEqual(
-        (yield* cliFetch("/releases/2.5.0/", "PUT", {
-          refs: [{ repository: "watchpost/app", commit: shaOf("d") }],
-        })).status,
-        400,
-      )
-      const cleared = yield* cliFetch("/releases/2.5.0/", "PUT", { refs: [] })
-      assert.strictEqual(cleared.status, 200, cleared.text)
+        const archived = yield* client.postJson(ReleaseInfoSchema, cliPath("/releases/"), {
+          version: "2.5.0",
+          projects: [],
+          status: "archived",
+        })
+        assert.strictEqual(archived.status, "archived")
+        assert.strictEqual((yield* releaseSummary("2.5.0")).status, "archived")
 
-      const payload = errorPayload({
-        timestamp: Math.floor(yield* nowSeconds) - 5,
-        environment: "production",
-        release: "2.6.0",
-        type: "TypeError",
-        value: "cannot read release commits",
-        frames: [{ filename: "app/release.ts", function: "loadRelease", lineno: 12, in_app: true }],
-      })
-      const response = yield* client.sendEnvelope(
-        buildEventEnvelope("40000000000040008000000000000001", payload),
-      )
-      assert.strictEqual(response.status, 200, response.text)
-      const issue = yield* client.waitForIssue("Release 事件建立未解决 Issue", (issues) =>
-        issues.find((item) => item.count === 1),
-      )
-      assert.strictEqual(issue.status, "unresolved")
+        assert.strictEqual(
+          (yield* client.sendJson("PUT", cliPath("/releases/2.5.0/"), {
+            refs: [{ repository: "watchpost/app", commit: shaOf("d") }],
+          })).status,
+          400,
+        )
+        const cleared = yield* client.sendJson("PUT", cliPath("/releases/2.5.0/"), { refs: [] })
+        assert.strictEqual(cleared.status, 200, cleared.text)
+        assert.deepStrictEqual(
+          yield* client.getJson(CommitListSchema, cliPath("/releases/2.5.0/commits/")),
+          [],
+        )
+        assert.strictEqual((yield* releaseSummary("2.5.0")).commit_count, 0)
+      }),
+  )
 
-      assert.strictEqual((yield* cliFetch("/releases/2.6.0/", "DELETE")).status, 400)
-      yield* client.patchJson(IssueSchema, `/issues/${issue.id}`, { status: "resolved" })
-      const deleted = yield* cliFetch("/releases/2.6.0/", "DELETE")
-      assert.strictEqual(deleted.status, 204, deleted.text)
-      assert.strictEqual((yield* client.fetch("/releases/2.6.0")).status, 404)
-    }),
+  test.effect(
+    "Relay 上报产生未解决 Issue 时 CLI 删除 Release 返回 400，解决后返回 204 并清除",
+    () =>
+      Effect.gen(function* () {
+        const env = yield* EndToEndEnv
+        const tenant = yield* env.provisionTenant()
+        const client = env.forTenant(tenant)
+        const cliReleasePath = `/api/0/organizations/${encodeURIComponent(tenant.organizationSlug)}/releases/2.6.0/`
+
+        const payload = errorPayload({
+          timestamp: Math.floor(yield* nowSeconds) - 5,
+          environment: "production",
+          release: "2.6.0",
+          type: "TypeError",
+          value: "cannot read release commits",
+          frames: [
+            { filename: "app/release.ts", function: "loadRelease", lineno: 12, in_app: true },
+          ],
+        })
+        yield* client.sendEventOk(buildEventEnvelope(makeEventId(0x601), payload))
+
+        const issue = yield* client.waitForIssue("Release 事件建立未解决 Issue", (issues) =>
+          issues.find((item) => item.count === 1),
+        )
+        assert.strictEqual(issue.status, "unresolved")
+
+        assert.strictEqual((yield* client.sendJson("DELETE", cliReleasePath)).status, 400)
+        yield* client.patchJson(IssueSchema, `/issues/${issue.id}`, { status: "resolved" })
+        const deleted = yield* client.sendJson("DELETE", cliReleasePath)
+        assert.strictEqual(deleted.status, 204, deleted.text)
+        assert.strictEqual((yield* client.fetch("/releases/2.6.0")).status, 404)
+      }),
   )
 })

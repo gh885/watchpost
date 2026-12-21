@@ -1,4 +1,4 @@
-import { assert } from "@effect/vitest"
+import { assert, describe } from "@effect/vitest"
 import {
   EventIdSchema,
   GROUPING_STRATEGY,
@@ -10,14 +10,19 @@ import {
 import { IssueIdSchema, type IssueId } from "@watchpost/issues"
 import { Db, toDate } from "@watchpost/postgres"
 import { ProjectIdSchema, type ProjectId } from "@watchpost/projects"
+import {
+  collectCursorPages,
+  expectFailure,
+  expectSome,
+  makeDecoder,
+} from "@watchpost/testing/effect"
 import { withTestPostgresLayer } from "@watchpost/testing/postgres"
 import type { Cursor } from "@watchpost/wire"
 import { and, eq } from "drizzle-orm"
-import { Effect, Exit, Option, Schema } from "effect"
+import { Effect, Option } from "effect"
 
 import { eventStoreLayer } from "../src/db/index.ts"
 import { eventNodes, events } from "../src/db/schema.ts"
-import type { EventSummary } from "../src/index.ts"
 import {
   EventStore,
   type EventMetadata,
@@ -25,16 +30,13 @@ import {
   type ListOptions,
 } from "../src/service.ts"
 
-const projectId = (value: string): ProjectId =>
-  Option.getOrThrow(Schema.decodeOption(ProjectIdSchema)(value))
+const projectId = makeDecoder(ProjectIdSchema)
+const decodeEventId = makeDecoder(EventIdSchema)
+const decodeIssueId = makeDecoder(IssueIdSchema)
 
-const eventId = (index: number): EventId =>
-  Option.getOrThrow(Schema.decodeOption(EventIdSchema)(index.toString(16).padStart(32, "0")))
-
+const eventId = (index: number): EventId => decodeEventId(index.toString(16).padStart(32, "0"))
 const issueId = (suffix: string): IssueId =>
-  Option.getOrThrow(
-    Schema.decodeOption(IssueIdSchema)(`019845e1-682f-4b02-a706-3b2422d13${suffix}`),
-  )
+  decodeIssueId(`019845e1-682f-4b02-a706-3b2422d13${suffix}`)
 
 const makeProjectEvent = (options: {
   readonly projectId?: ProjectId
@@ -104,10 +106,8 @@ const makeSelectOptions = (overrides: Partial<IssueEventOptions> = {}): IssueEve
   query: overrides.query ?? Option.none(),
 })
 
-withTestPostgresLayer(
-  "EventStore 正文与索引分离、重复拦截及缺失语义不变量",
-  eventStoreLayer,
-  (test) => {
+withTestPostgresLayer("EventStore 存储不变量", eventStoreLayer, (test) => {
+  describe("正文与索引分离、重复拦截及缺失语义", () => {
     test.effect(
       "写入同时落索引与压缩正文，保留 raw 扩展字段，重复写入报错，跨项目独立且 user_key 按优先级投影",
       () =>
@@ -128,17 +128,10 @@ withTestPostgresLayer(
           })
           yield* store.insert(primary, makeMetadata({ issueId: gid, receivedAt: 1_700_000_110 }))
 
-          const dupExit = yield* Effect.exit(
+          const dupFailure = yield* expectFailure(
             store.insert(primary, makeMetadata({ issueId: gid, receivedAt: 1_700_000_120 })),
           )
-          assert.isTrue(Exit.isFailure(dupExit))
-          if (Exit.isFailure(dupExit)) {
-            const failure = dupExit.cause.reasons.find((reason) => reason._tag === "Fail")
-            assert.strictEqual(
-              failure !== undefined && "_tag" in failure.error ? failure.error._tag : undefined,
-              "DuplicateEvent",
-            )
-          }
+          assert.strictEqual(dupFailure._tag, "DuplicateEvent")
 
           const otherProject = makeProjectEvent({
             projectId: p2,
@@ -172,12 +165,10 @@ withTestPostgresLayer(
           assert.strictEqual(stored.raw.version, RAW_EVENT_VERSION)
 
           const p1Page = yield* store.list(p1, makeListOptions({ limit: 10 }))
-          const userKeys = new Map(
-            p1Page.items.map((item) => [item.event_id, Option.getOrUndefined(item.user_key)]),
-          )
-          assert.strictEqual(userKeys.get(eventId(1)), "alice")
-          assert.strictEqual(userKeys.get(eventId(2)), "u-2")
-          assert.strictEqual(userKeys.get(eventId(3)), "9.9.9.9")
+          const userKeys = new Map(p1Page.items.map((item) => [item.event_id, item.user_key]))
+          assert.deepStrictEqual(userKeys.get(eventId(1)), Option.some("alice"))
+          assert.deepStrictEqual(userKeys.get(eventId(2)), Option.some("u-2"))
+          assert.deepStrictEqual(userKeys.get(eventId(3)), Option.some("9.9.9.9"))
 
           const p2Page = yield* store.list(p2, makeListOptions({ limit: 10 }))
           assert.deepStrictEqual(p2Page.items[0]?.user_key, Option.some("bob@example.com"))
@@ -207,20 +198,13 @@ withTestPostgresLayer(
             .where(and(eq(eventNodes.projectId, p1), eq(eventNodes.eventId, eid)))
             .pipe(Effect.orDie)
 
-          const getExit = yield* Effect.exit(store.get(p1, eid))
-          assert.isTrue(Exit.isFailure(getExit))
-          if (Exit.isFailure(getExit)) {
-            const failure = getExit.cause.reasons.find((reason) => reason._tag === "Fail")
-            assert.strictEqual(
-              failure !== undefined && "code" in failure.error ? failure.error.code : undefined,
-              "NotFound",
-            )
-          }
+          const getFailure = yield* expectFailure(store.get(p1, eid))
+          assert.strictEqual(getFailure.code, "NotFound")
 
-          const selectExit = yield* Effect.exit(
+          const selectFailure = yield* expectFailure(
             store.selectIssueEvent(p1, gid, makeSelectOptions({ eventId: Option.some(eid) })),
           )
-          assert.isTrue(Exit.isFailure(selectExit))
+          assert.strictEqual(selectFailure.code, "NotFound")
 
           const listed = yield* store.list(p1, makeListOptions({ issueId: Option.some(gid) }))
           assert.strictEqual(listed.items.length, 1)
@@ -238,13 +222,9 @@ withTestPostgresLayer(
           assert.deepStrictEqual(recovered.raw.revision, "v2-restored")
         }),
     )
-  },
-)
+  })
 
-withTestPostgresLayer(
-  "EventStore 游标分页、事件前后导航与接收时间保留清理不变量",
-  eventStoreLayer,
-  (test) => {
+  describe("游标分页、事件前后导航与接收时间保留清理", () => {
     test.effect(
       "list 按 received_at 游标分页不重不漏，selectIssueEvent 按 (timestamp, event_id) 稳定导航",
       () =>
@@ -270,14 +250,9 @@ withTestPostgresLayer(
           const full = yield* store.list(p1, makeListOptions({ limit: 50 }))
           assert.strictEqual(full.items.length, 5)
 
-          const paged: EventSummary[] = []
-          let cursor: Option.Option<Cursor> = Option.none()
-          for (let guard = 0; guard < 10; guard += 1) {
-            const page = yield* store.list(p1, makeListOptions({ limit: 2, cursor }))
-            paged.push(...page.items)
-            if (Option.isNone(page.nextCursor)) break
-            cursor = page.nextCursor
-          }
+          const paged = yield* collectCursorPages((cursor: Option.Option<Cursor>) =>
+            store.list(p1, makeListOptions({ limit: 2, cursor })),
+          )
           assert.deepStrictEqual(
             paged.map((item) => item.event_id),
             full.items.map((item) => item.event_id),
@@ -300,9 +275,9 @@ withTestPostgresLayer(
             gid,
             makeSelectOptions({ eventId: Option.some(eventId(22)) }),
           )
-          assert.strictEqual(Option.getOrUndefined(middle.first)?.eventId, eventId(21))
-          assert.strictEqual(Option.getOrUndefined(middle.latest)?.eventId, eventId(25))
-          assert.strictEqual(Option.getOrUndefined(middle.selected)?.event.event_id, eventId(22))
+          assert.strictEqual(expectSome(middle.first).eventId, eventId(21))
+          assert.strictEqual(expectSome(middle.latest).eventId, eventId(25))
+          assert.strictEqual(expectSome(middle.selected).event.event_id, eventId(22))
           assert.deepStrictEqual(middle.previous, Option.some(eventId(21)))
           assert.deepStrictEqual(middle.next, Option.some(eventId(23)))
         }),
@@ -357,5 +332,5 @@ withTestPostgresLayer(
         )
       }),
     )
-  },
-)
+  })
+})

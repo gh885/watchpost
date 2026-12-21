@@ -1,4 +1,4 @@
-import { errorPayload } from "../shared/envelope.ts"
+import { errorPayload, makeEventId } from "../shared/envelope.ts"
 import { expect, reloadUntil, sendAndWaitEvent, signInConsole, test } from "./fixtures.ts"
 
 test("控制台创建告警规则后触发命中、投递失败并可通过手动重试成功送达", async ({ page, env }) => {
@@ -19,7 +19,7 @@ test("控制台创建告警规则后触发命中、投递失败并可通过手�
   await sendAndWaitEvent(
     env,
     tenant,
-    "a1000000000040008000000000000001",
+    makeEventId(0xa101),
     errorPayload({
       timestamp: Math.floor(Date.now() / 1000),
       environment: "production",
@@ -36,12 +36,13 @@ test("控制台创建告警规则后触发命中、投递失败并可通过手�
     .poll(() => env.webhook.received().length, { message: "等待首次失败投递到达本地 webhook" })
     .toBe(1)
 
-  await reloadUntil(page, async () => {
-    await expect(page.getByRole("button", { name: "重试" })).toBeVisible()
+  await reloadUntil(page, async (timeout) => {
+    await expect(page.getByRole("button", { name: "重试" })).toBeVisible({ timeout })
   })
 
   await expect(page.getByText("失败", { exact: true })).toBeVisible()
   await expect(page.getByText("最后错误：")).toBeVisible()
+  await expect(page.getByText("http_404")).toBeVisible()
 
   await page.getByRole("button", { name: "重试" }).click()
 
@@ -49,8 +50,8 @@ test("控制台创建告警规则后触发命中、投递失败并可通过手�
     .poll(() => env.webhook.received().length, { message: "等待手动重试再次投递到 webhook" })
     .toBe(2)
 
-  await reloadUntil(page, async () => {
-    await expect(page.getByText("已投递", { exact: true })).toBeVisible()
+  await reloadUntil(page, async (timeout) => {
+    await expect(page.getByText("已投递", { exact: true })).toBeVisible({ timeout })
   })
 
   await expect(page.getByRole("button", { name: "重试" })).toHaveCount(0)

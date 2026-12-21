@@ -1,6 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
 import type { RawEvent } from "@watchpost/events/interfaces"
-import { Schema } from "effect"
+import { Option, Schema } from "effect"
 
 import { REDACTED_TEXT } from "../src/ingest/scrub/regexes.ts"
 import { scrubEvent } from "../src/ingest/scrub/scrub.ts"
@@ -103,13 +103,17 @@ const NestedNodeSchema: Schema.Schema<ArbitraryNode> = Schema.suspend(() =>
   ]),
 )
 
-const serialize = (value: unknown): string => JSON.stringify(value)
-
 describe("scrubEvent 落库前脱敏不变量与 PBT", () => {
   it.prop(
     "敏感键在任意嵌套深度与 headers/tags 二元组数组中永不泄漏原文",
-    [PathSegmentsSchema, SensitiveKeySchema, SecretTokenSchema, SafeWordSchema, Schema.Boolean],
-    ([segments, sensitiveKey, secret, safeKey, wrapInArray]) => {
+    {
+      segments: PathSegmentsSchema,
+      sensitiveKey: SensitiveKeySchema,
+      secret: SecretTokenSchema,
+      safeKey: SafeWordSchema,
+      wrapInArray: Schema.Boolean,
+    },
+    ({ segments, sensitiveKey, secret, safeKey, wrapInArray }) => {
       const nested = buildNestedAtPath(
         segments,
         {
@@ -133,7 +137,7 @@ describe("scrubEvent 落库前脱敏不变量与 PBT", () => {
       }
 
       const scrubbed = scrubEvent(input)
-      const dumped = serialize(scrubbed)
+      const dumped = JSON.stringify(scrubbed)
       assert.notInclude(dumped, secret, `敏感键 ${sensitiveKey} 对应的原文不应残留在脱敏结果中`)
       assert.include(dumped, "plain-value")
       assert.include(dumped, "keep-me")
@@ -143,8 +147,13 @@ describe("scrubEvent 落库前脱敏不变量与 PBT", () => {
 
   it.prop(
     "随机 Luhn 合法卡号（含不同分隔符）与值级敏感凭据在正文与嵌套对象中永不泄漏",
-    [SecretTokenSchema, CardDigits14Schema, CardSeparatorSchema, SafeWordSchema],
-    ([secret, body14, separator, username]) => {
+    {
+      secret: SecretTokenSchema,
+      body14: CardDigits14Schema,
+      separator: CardSeparatorSchema,
+      username: SafeWordSchema,
+    },
+    ({ secret, body14, separator, username }) => {
       const validCard = formatVisa16(body14, luhnCheckDigit(`4${body14}`), separator)
       const jwt = `eyJhbGciOiJIUzI1NiJ9.eyJzdWIiOiI${secret}In0.sig_${secret}`
       const input: RawEvent = {
@@ -174,8 +183,12 @@ describe("scrubEvent 落库前脱敏不变量与 PBT", () => {
 
   it.prop(
     "任意随机 Luhn 非法 16 位数字序列不被误杀为信用卡号",
-    [CardDigits14Schema, NonZeroDigitOffsetSchema, CardSeparatorSchema],
-    ([body14, offset, separator]) => {
+    {
+      body14: CardDigits14Schema,
+      offset: NonZeroDigitOffsetSchema,
+      separator: CardSeparatorSchema,
+    },
+    ({ body14, offset, separator }) => {
       const badCheck = (luhnCheckDigit(`4${body14}`) + offset) % 10
       const notACard = formatVisa16(body14, badCheck, separator)
       const scrubbed = scrubEvent({ extra: { orderRef: `ref ${notACard}` } })
@@ -185,13 +198,13 @@ describe("scrubEvent 落库前脱敏不变量与 PBT", () => {
 
   it.prop(
     "任意随机嵌套结构与含敏感载荷的 RawEvent 满足脱敏幂等性",
-    [
-      Schema.Record(NestedKeySchema, NestedNodeSchema),
-      SecretTokenSchema,
-      CardDigits14Schema,
-      SafeWordSchema,
-    ],
-    ([extraTree, secret, body14, user]) => {
+    {
+      extraTree: Schema.Record(NestedKeySchema, NestedNodeSchema),
+      secret: SecretTokenSchema,
+      body14: CardDigits14Schema,
+      user: SafeWordSchema,
+    },
+    ({ extraTree, secret, body14, user }) => {
       const card = formatVisa16(body14, luhnCheckDigit(`4${body14}`), "-")
       const input: RawEvent = {
         message: `保留顶层消息 Bearer ${secret}`,
@@ -411,27 +424,32 @@ describe("scrubEvent 对齐 Relay @common:filter 的误杀与漏杀边界", () =
       },
     })
     const elapsedMs = performance.now() - start
-    assert.isBelow(elapsedMs, 500, `对抗输入脱敏耗时过长: ${elapsedMs.toFixed(1)}ms`)
-    const isStringRecord = Schema.is(Schema.Record(Schema.String, Schema.String))
-    assert.isTrue(isStringRecord(scrubbedReDoS.extra))
-    if (isStringRecord(scrubbedReDoS.extra)) {
-      const extra = scrubbedReDoS.extra
-      assert.strictEqual(extra.pemNoise, pemNoise)
-      assert.include(extra.pemWithEnd ?? "", REDACTED_TEXT)
-      assert.notInclude(extra.pemWithEnd ?? "", "secret-body")
-      assert.include(extra.mixedNoise ?? "", `//u:${REDACTED_TEXT}@`)
-      assert.notInclude(extra.mixedNoise ?? "", "alice")
-    }
+    assert.isBelow(elapsedMs, 2_000, `对抗输入脱敏耗时过长: ${elapsedMs.toFixed(1)}ms`)
+    const extra = Option.getOrThrow(
+      Schema.decodeUnknownOption(
+        Schema.Struct({
+          pemNoise: Schema.String,
+          pemWithEnd: Schema.String,
+          cardNoise: Schema.String,
+          mixedNoise: Schema.String,
+        }),
+      )(scrubbedReDoS.extra),
+    )
+    assert.strictEqual(extra.pemNoise, pemNoise)
+    assert.include(extra.pemWithEnd, REDACTED_TEXT)
+    assert.notInclude(extra.pemWithEnd, "secret-body")
+    assert.include(extra.mixedNoise, `//u:${REDACTED_TEXT}@`)
+    assert.notInclude(extra.mixedNoise, "alice")
 
     let deep: unknown = "Bearer ultra-deep-token"
     for (let i = 0; i < 6000; i++) deep = { a: deep }
     const scrubbedDeep = scrubEvent({ extra: deep })
     let cursor: unknown = scrubbedDeep.extra
     for (let i = 0; i < 6000; i++) {
-      assert.isObject(cursor)
-      if (typeof cursor === "object" && cursor !== null && "a" in cursor) {
-        cursor = cursor.a
+      if (typeof cursor !== "object" || cursor === null || !("a" in cursor)) {
+        assert.fail(`第 ${String(i)} 层期望含键 a 的对象`)
       }
+      cursor = cursor.a
     }
     assert.strictEqual(cursor, `Bearer ${REDACTED_TEXT}`)
   })

@@ -7,15 +7,16 @@ import { Option } from "effect"
 
 import {
   isSymbolicated,
-  SYMBOLICATION_ISSUE_VALUES,
   symbolicateStacktrace,
   type BundleEntry,
   type BundleLookup,
   type BundleSource,
   type DebugImage,
   type Frame,
-  type SymbolicationIssueCode,
+  type SymbolicatedFrame,
 } from "../src/index.ts"
+
+const encoder = new TextEncoder()
 
 const fixturesDir = resolve(
   fileURLToPath(new URL(".", import.meta.url)),
@@ -25,8 +26,6 @@ const fixturesDir = resolve(
 const readFixture = (name: string): Uint8Array =>
   new Uint8Array(readFileSync(resolve(fixturesDir, name)))
 
-const VALID_ISSUE_CODES: ReadonlySet<SymbolicationIssueCode> = new Set(SYMBOLICATION_ISSUE_VALUES)
-
 const makeBundle = (
   entries: readonly BundleEntry[],
   files: Readonly<Record<string, Uint8Array>>,
@@ -34,6 +33,32 @@ const makeBundle = (
   entries,
   read: (path) => Option.fromUndefinedOr(files[path]),
 })
+
+const makeMapBundle = (
+  path: string,
+  debugId: string,
+  content: Uint8Array,
+  extraEntries: readonly BundleEntry[] = [],
+  extraFiles: Readonly<Record<string, Uint8Array>> = {},
+): BundleSource =>
+  makeBundle(
+    [
+      { path, url: `~/${path}`, type: "source_map", debugId: Option.some(debugId) },
+      ...extraEntries,
+    ],
+    { [path]: content, ...extraFiles },
+  )
+
+const expectSymbolicated = (
+  frames: readonly Frame[],
+  index: number,
+  message?: string,
+): SymbolicatedFrame => {
+  const frame = frames[index]
+  assert.isDefined(frame, message)
+  if (!isSymbolicated(frame)) assert.fail(message ?? `第 ${String(index)} 帧预期已符号化`)
+  return frame
+}
 
 describe("symbolicateStacktrace 冻结语料与列号约定回归", () => {
   it("标准 sourcemap 遵守 1-based ↔ 0-based 列号换算并从 bundle 读取外置源码上下文", () => {
@@ -85,63 +110,44 @@ describe("symbolicateStacktrace 冻结语料与列号约定回归", () => {
     assert.deepStrictEqual(result.issues, [])
     assert.strictEqual(result.frames.length, 4)
 
-    const first = result.frames[0]
-    assert.isDefined(first)
-    assert.isTrue(isSymbolicated(first))
-    if (isSymbolicated(first)) {
-      assert.strictEqual(first.filename, "~/assets/foo/file1.js")
-      assert.strictEqual(first.lineno, 1)
-      assert.strictEqual(first.colno, 1)
-      assert.strictEqual(first.context_line, "function add(a, b) {")
-      assert.deepStrictEqual(first.pre_context, [])
-      assert.deepStrictEqual(first.post_context, ['  "use strict";', "  return a + b;", "}", ""])
-    }
+    const first = expectSymbolicated(result.frames, 0)
+    assert.strictEqual(first.filename, "~/assets/foo/file1.js")
+    assert.strictEqual(first.lineno, 1)
+    assert.strictEqual(first.colno, 1)
+    assert.strictEqual(first.context_line, "function add(a, b) {")
+    assert.deepStrictEqual(first.pre_context, [])
+    assert.deepStrictEqual(first.post_context, ['  "use strict";', "  return a + b;", "}", ""])
 
-    const middle = result.frames[1]
-    assert.isDefined(middle)
-    assert.isTrue(isSymbolicated(middle))
-    if (isSymbolicated(middle)) {
-      assert.strictEqual(middle.filename, "~/assets/foo/file2.js")
-      assert.strictEqual(middle.function, "multiply")
-      assert.strictEqual(middle.lineno, 1)
-      assert.strictEqual(middle.colno, 10)
-      assert.strictEqual(middle.context_line, "function multiply(a, b) {")
-    }
+    const middle = expectSymbolicated(result.frames, 1)
+    assert.strictEqual(middle.filename, "~/assets/foo/file2.js")
+    assert.strictEqual(middle.function, "multiply")
+    assert.strictEqual(middle.lineno, 1)
+    assert.strictEqual(middle.colno, 10)
+    assert.strictEqual(middle.context_line, "function multiply(a, b) {")
 
-    const exact = result.frames[2]
-    assert.isDefined(exact)
-    assert.isTrue(isSymbolicated(exact))
-    if (isSymbolicated(exact)) {
-      assert.strictEqual(exact.filename, "~/assets/foo/file1.js")
-      assert.strictEqual(exact.function, "a")
-      assert.strictEqual(exact.lineno, 3)
-      assert.strictEqual(exact.colno, 9)
-      assert.strictEqual(exact.context_line, "  return a + b;")
-    }
+    const exact = expectSymbolicated(result.frames, 2)
+    assert.strictEqual(exact.filename, "~/assets/foo/file1.js")
+    assert.strictEqual(exact.function, "a")
+    assert.strictEqual(exact.lineno, 3)
+    assert.strictEqual(exact.colno, 9)
+    assert.strictEqual(exact.context_line, "  return a + b;")
 
-    const beyondLast = result.frames[3]
-    assert.isDefined(beyondLast)
-    assert.isTrue(isSymbolicated(beyondLast))
-    if (isSymbolicated(beyondLast)) {
-      assert.strictEqual(beyondLast.filename, "~/assets/foo/file2.js")
-      assert.strictEqual(beyondLast.function, "e")
-      assert.strictEqual(beyondLast.lineno, 10)
-      assert.strictEqual(beyondLast.colno, 26)
-      assert.strictEqual(beyondLast.context_line, "    Raven.captureException(e);")
-    }
+    const beyondLast = expectSymbolicated(result.frames, 3)
+    assert.strictEqual(beyondLast.filename, "~/assets/foo/file2.js")
+    assert.strictEqual(beyondLast.function, "e")
+    assert.strictEqual(beyondLast.lineno, 10)
+    assert.strictEqual(beyondLast.colno, 26)
+    assert.strictEqual(beyondLast.context_line, "    Raven.captureException(e);")
   })
 
   it("内联 sourcesContent 优先于外置源码，正确截 5 行上下文并区分业务帧与 vendor 帧的 in_app", () => {
     const debugId = "22222222-2222-4222-8222-222222222222"
     const codeFile = "https://cdn.example/dist/bundle.min.js"
-    const bundle = makeBundle(
+    const bundle = makeMapBundle(
+      "dist/bundle.min.js.map",
+      debugId,
+      readFixture("embedded.js.map"),
       [
-        {
-          path: "dist/bundle.min.js.map",
-          url: "~/dist/bundle.min.js.map",
-          type: "source_map",
-          debugId: Option.some(debugId),
-        },
         {
           path: "src/checkout.ts",
           url: "~/src/checkout.ts",
@@ -149,10 +155,7 @@ describe("symbolicateStacktrace 冻结语料与列号约定回归", () => {
           debugId: Option.none(),
         },
       ],
-      {
-        "dist/bundle.min.js.map": readFixture("embedded.js.map"),
-        "src/checkout.ts": new TextEncoder().encode("外置源码不应覆盖内联 sourcesContent"),
-      },
+      { "src/checkout.ts": encoder.encode("外置源码不应覆盖内联 sourcesContent") },
     )
 
     const result = symbolicateStacktrace(
@@ -166,56 +169,38 @@ describe("symbolicateStacktrace 冻结语料与列号约定回归", () => {
 
     assert.deepStrictEqual(result.issues, [])
 
-    const appFrame = result.frames[0]
-    assert.isDefined(appFrame)
-    assert.isTrue(isSymbolicated(appFrame))
-    if (isSymbolicated(appFrame)) {
-      assert.strictEqual(appFrame.filename, "~/src/checkout.ts")
-      assert.strictEqual(appFrame.function, "submitOrder")
-      assert.strictEqual(appFrame.lineno, 8)
-      assert.strictEqual(appFrame.colno, 7)
-      assert.strictEqual(appFrame.in_app, true)
-      assert.strictEqual(appFrame.context_line, '  if (!id) throw new Error("empty id")')
-      assert.deepStrictEqual(appFrame.pre_context, [
-        "line 3",
-        "line 4",
-        "line 5",
-        "line 6",
-        "export function submitOrder(id: string) {",
-      ])
-      assert.deepStrictEqual(appFrame.post_context, [
-        "  return id",
-        "}",
-        "line 11",
-        "line 12",
-        "line 13",
-      ])
-    }
+    const appFrame = expectSymbolicated(result.frames, 0)
+    assert.strictEqual(appFrame.filename, "~/src/checkout.ts")
+    assert.strictEqual(appFrame.function, "submitOrder")
+    assert.strictEqual(appFrame.lineno, 8)
+    assert.strictEqual(appFrame.colno, 7)
+    assert.strictEqual(appFrame.in_app, true)
+    assert.strictEqual(appFrame.context_line, '  if (!id) throw new Error("empty id")')
+    assert.deepStrictEqual(appFrame.pre_context, [
+      "line 3",
+      "line 4",
+      "line 5",
+      "line 6",
+      "export function submitOrder(id: string) {",
+    ])
+    assert.deepStrictEqual(appFrame.post_context, [
+      "  return id",
+      "}",
+      "line 11",
+      "line 12",
+      "line 13",
+    ])
 
-    const vendorFrame = result.frames[1]
-    assert.isDefined(vendorFrame)
-    assert.isTrue(isSymbolicated(vendorFrame))
-    if (isSymbolicated(vendorFrame)) {
-      assert.strictEqual(vendorFrame.filename, "~/node_modules/helper/index.js")
-      assert.strictEqual(vendorFrame.function, "wrap")
-      assert.strictEqual(vendorFrame.in_app, false)
-    }
+    const vendorFrame = expectSymbolicated(result.frames, 1)
+    assert.strictEqual(vendorFrame.filename, "~/node_modules/helper/index.js")
+    assert.strictEqual(vendorFrame.function, "wrap")
+    assert.strictEqual(vendorFrame.in_app, false)
   })
 
   it("支持分段索引 sourcemap（sections）并在不同 section 还原各自源码上下文", () => {
     const debugId = "33333333-3333-4333-8333-333333333333"
     const codeFile = "https://cdn.example/min.js"
-    const bundle = makeBundle(
-      [
-        {
-          path: "min.js.map",
-          url: "~/min.js.map",
-          type: "source_map",
-          debugId: Option.some(debugId),
-        },
-      ],
-      { "min.js.map": readFixture("indexed.js.map") },
-    )
+    const bundle = makeMapBundle("min.js.map", debugId, readFixture("indexed.js.map"))
 
     const result = symbolicateStacktrace(
       [
@@ -227,18 +212,12 @@ describe("symbolicateStacktrace 冻结语料与列号约定回归", () => {
     )
 
     assert.deepStrictEqual(result.issues, [])
-    const s0 = result.frames[0]
-    const s1 = result.frames[1]
-    assert.isDefined(s0)
-    assert.isDefined(s1)
-    assert.isTrue(isSymbolicated(s0))
-    assert.isTrue(isSymbolicated(s1))
-    if (isSymbolicated(s0) && isSymbolicated(s1)) {
-      assert.strictEqual(s0.filename, "/the/root/one.js")
-      assert.strictEqual(s0.context_line, " ONE.foo = function (bar) {")
-      assert.strictEqual(s1.filename, "/the/root/two.js")
-      assert.strictEqual(s1.context_line, " TWO.inc = function (n) {")
-    }
+    const s0 = expectSymbolicated(result.frames, 0)
+    const s1 = expectSymbolicated(result.frames, 1)
+    assert.strictEqual(s0.filename, "/the/root/one.js")
+    assert.strictEqual(s0.context_line, " ONE.foo = function (bar) {")
+    assert.strictEqual(s1.filename, "/the/root/two.js")
+    assert.strictEqual(s1.context_line, " TWO.inc = function (n) {")
   })
 
   it("完整覆盖全部 6 种诊断码闭集与 abs_path 优先匹配语义", () => {
@@ -249,28 +228,8 @@ describe("symbolicateStacktrace 冻结语料与列号约定回归", () => {
 
     const bundles: Readonly<Record<string, BundleSource>> = {
       [idMissingMap]: makeBundle([], {}),
-      [idInvalidMap]: makeBundle(
-        [
-          {
-            path: "bad.map",
-            url: "~/bad.map",
-            type: "source_map",
-            debugId: Option.some(idInvalidMap),
-          },
-        ],
-        { "bad.map": readFixture("malformed.js.map") },
-      ),
-      [idNoSource]: makeBundle(
-        [
-          {
-            path: "std.map",
-            url: "~/std.map",
-            type: "source_map",
-            debugId: Option.some(idNoSource),
-          },
-        ],
-        { "std.map": readFixture("standard.js.map") },
-      ),
+      [idInvalidMap]: makeMapBundle("bad.map", idInvalidMap, readFixture("malformed.js.map")),
+      [idNoSource]: makeMapBundle("std.map", idNoSource, readFixture("standard.js.map")),
     }
 
     const frames: readonly Frame[] = [
@@ -307,25 +266,17 @@ describe("symbolicateStacktrace 冻结语料与列号约定回归", () => {
         "source_missing",
       ],
     )
-    for (const item of result.issues) {
-      assert.isTrue(VALID_ISSUE_CODES.has(item.code))
-    }
 
-    const sourceMissingFrame = result.frames[6]
-    assert.isDefined(sourceMissingFrame)
-    assert.isTrue(isSymbolicated(sourceMissingFrame), "缺源码时帧位置仍应成功还原")
-    if (isSymbolicated(sourceMissingFrame)) {
-      assert.strictEqual(sourceMissingFrame.filename, "~/foo/file1.js")
-      assert.strictEqual(sourceMissingFrame.lineno, 1)
-      assert.strictEqual(sourceMissingFrame.colno, 1)
-      assert.strictEqual(sourceMissingFrame.context_line, "")
-    }
+    const sourceMissingFrame = expectSymbolicated(result.frames, 6, "缺源码时帧位置仍应成功还原")
+    assert.strictEqual(sourceMissingFrame.filename, "~/foo/file1.js")
+    assert.strictEqual(sourceMissingFrame.lineno, 1)
+    assert.strictEqual(sourceMissingFrame.colno, 1)
+    assert.strictEqual(sourceMissingFrame.context_line, "")
   })
 
   it("模糊测试回归：非正行号与 VLQ sourceIndex 越界不会抛出未捕获异常", () => {
     const debugId = "88888888-8888-4888-8888-888888888888"
     const codeFile = "https://cdn.example/fuzz.min.js"
-    const encoder = new TextEncoder()
     const outOfBoundsMap = encoder.encode(
       JSON.stringify({
         version: 3,
@@ -334,17 +285,7 @@ describe("symbolicateStacktrace 冻结语料与列号约定回归", () => {
         mappings: "AC,IAAI",
       }),
     )
-    const bundle = makeBundle(
-      [
-        {
-          path: "fuzz.map",
-          url: "~/fuzz.map",
-          type: "source_map",
-          debugId: Option.some(debugId),
-        },
-      ],
-      { "fuzz.map": outOfBoundsMap },
-    )
+    const bundle = makeMapBundle("fuzz.map", debugId, outOfBoundsMap)
     const frames: readonly Frame[] = [
       { abs_path: codeFile, lineno: 0, colno: 0 },
       { abs_path: codeFile, lineno: -3, colno: -1 },

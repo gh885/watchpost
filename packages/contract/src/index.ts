@@ -16,6 +16,7 @@ export {
 } from "./problem.ts"
 
 export {
+  AlertRuleViewSchema,
   type AlertHitView,
   type AlertRuleId,
   type AlertRuleView,

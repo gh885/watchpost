@@ -1,5 +1,5 @@
 import { assert } from "@effect/vitest"
-import { DateTime, Duration, Effect, Option, Record, Schedule, Schema } from "effect"
+import { DateTime, Duration, Effect, Option, Record, Result, Schedule, Schema } from "effect"
 
 export type SyncSchema = Schema.Top & { readonly DecodingServices: never }
 
@@ -33,6 +33,39 @@ export const expectSome = <A>(option: Option.Option<A> | undefined, message?: st
   if (Option.isNone(option)) assert.fail(message ?? "期望 Option.Some")
   return option.value
 }
+
+export const expectFailure = <A, E, R>(
+  effect: Effect.Effect<A, E, R>,
+  message?: string,
+): Effect.Effect<E, never, R> =>
+  Effect.flatMap(Effect.result(effect), (result) =>
+    Result.match(result, {
+      onFailure: Effect.succeed,
+      onSuccess: () => Effect.sync(() => assert.fail(message ?? "期望 Effect 返回业务失败")),
+    }),
+  )
+
+export const collectCursorPages = <Item, Cursor, E = never, R = never>(
+  fetchPage: (
+    cursor: Option.Option<Cursor>,
+  ) => Effect.Effect<
+    { readonly items: readonly Item[]; readonly nextCursor: Option.Option<Cursor> },
+    E,
+    R
+  >,
+  maxPages = 20,
+): Effect.Effect<Item[], E, R> =>
+  Effect.gen(function* () {
+    const collected: Item[] = []
+    let cursor: Option.Option<Cursor> = Option.none()
+    for (let page = 0; page < maxPages; page += 1) {
+      const current = yield* fetchPage(cursor)
+      collected.push(...current.items)
+      if (Option.isNone(current.nextCursor)) return collected
+      cursor = current.nextCursor
+    }
+    return assert.fail(`游标分页超过最大页数 ${String(maxPages)}`)
+  })
 
 export const makeDecoder =
   <A, I>(schema: Schema.Codec<A, I>) =>

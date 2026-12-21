@@ -1,10 +1,10 @@
 import { assert } from "@effect/vitest"
 import { IssueSchema, RecordedActionSchema } from "@watchpost/issues"
 import { IssueReleaseSchema, ReleaseSummarySchema } from "@watchpost/releases"
-import { listSchema, nowSeconds, waitUntil } from "@watchpost/testing/effect"
+import { listSchema, nowSeconds } from "@watchpost/testing/effect"
 import { Effect, Option } from "effect"
 
-import { buildEventEnvelope, errorPayload } from "../shared/envelope.ts"
+import { buildEventEnvelope, errorPayload, makeEventId } from "../shared/envelope.ts"
 import { EndToEndEnv, withEndToEnd } from "./harness.ts"
 
 const ActivityListSchema = listSchema("activities", RecordedActionSchema)
@@ -33,25 +33,16 @@ withEndToEnd("跨应用闭环：Issue 处置与「在下一个 Release 中解决
         const env = yield* EndToEndEnv
         const client = env.forTenant(yield* env.provisionTenant())
 
-        const send = (eventId: string, release: string, offset = 0) =>
-          Effect.flatMap(nowSeconds, (now) =>
-            Effect.map(
-              client.sendEnvelope(releaseEnvelope(eventId, release, now + offset)),
-              (response) => {
-                assert.strictEqual(response.status, 200, response.text)
-              },
-            ),
-          )
+        const send = Effect.fnUntraced(function* (
+          eventId: string,
+          release: string,
+          offsetSeconds: number,
+        ) {
+          const now = yield* nowSeconds
+          yield* client.sendEventOk(releaseEnvelope(eventId, release, now + offsetSeconds))
+        })
 
-        const waitCount = (issueId: string, count: number, label: string) =>
-          waitUntil(
-            label,
-            Effect.map(client.getJson(IssueSchema, `/issues/${issueId}`), (issue) =>
-              issue.count === count ? Option.some(issue) : Option.none(),
-            ),
-          )
-
-        yield* send("30000000000040008000000000000001", "1.0.0")
+        yield* send(makeEventId(0x301), "1.0.0", -60)
         const initial = yield* client.waitForIssue("首条 1.0.0 事件建立 Issue")
         assert.strictEqual(initial.count, 1)
         assert.strictEqual(initial.status, "unresolved")
@@ -67,16 +58,24 @@ withEndToEnd("跨应用闭环：Issue 处置与「在下一个 Release 中解决
         })
         assert.strictEqual(resolved.status, "resolved")
 
-        yield* send("30000000000040008000000000000002", "1.0.0", 10)
-        const afterOld = yield* waitCount(initial.id, 2, "旧 Release 1.0.0 第二条事件被计数")
+        yield* send(makeEventId(0x302), "1.0.0", 10)
+        const afterOld = yield* client.waitForIssueCount(
+          initial.id,
+          2,
+          "旧 Release 1.0.0 第二条事件被计数",
+        )
         assert.strictEqual(
           afterOld.status,
           "resolved",
           "处于「在下一个 Release 中解决」时，旧 Release 事件不应触发回归",
         )
 
-        yield* send("30000000000040008000000000000003", "1.1.0", 12)
-        const regressed = yield* waitCount(initial.id, 3, "新 Release 1.1.0 事件触发自动回归")
+        yield* send(makeEventId(0x303), "1.1.0", 12)
+        const regressed = yield* client.waitForIssueCount(
+          initial.id,
+          3,
+          "新 Release 1.1.0 事件触发自动回归",
+        )
         assert.strictEqual(
           regressed.status,
           "unresolved",
