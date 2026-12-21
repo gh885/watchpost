@@ -67,13 +67,16 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
     (item) => item.header.type === "event" || item.header.type === "transaction",
   )
   const itemCategory = categoryOfEventType(eventItem?.header.type ?? "error")
-  const quota = Option.getOrNull(config.eventQuotaPerHour)
+  const quota = Option.getOrNull(
+    itemCategory === "transaction" ? config.transactionQuotaPerHour : config.eventQuotaPerHour,
+  )
   if (quota !== null && eventItem !== undefined) {
     const windowStart = Math.floor(receivedAt / QUOTA_WINDOW_SECONDS) * QUOTA_WINDOW_SECONDS
     const accepted = yield* outcomes.acceptedCount(
       projectId,
       windowStart,
       windowStart + QUOTA_WINDOW_SECONDS,
+      Option.some(itemCategory),
     )
     if (accepted >= quota) {
       const retryAfter = Math.ceil(windowStart + QUOTA_WINDOW_SECONDS - receivedAt)

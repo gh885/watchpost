@@ -48,6 +48,7 @@ const configSelection = {
   revision: projects.configRevision,
   projectRoot: projects.projectRoot,
   eventQuotaPerHour: projects.eventQuotaPerHour,
+  transactionQuotaPerHour: projects.transactionQuotaPerHour,
 }
 
 const decodeSummary = decodeRow(ProjectSummarySchema)
@@ -213,6 +214,27 @@ export const projectStoreLayer = Layer.effect(
           .limit(1)
           .pipe(atDatabase, Effect.flatMap(decodeConfigFirst))
       }),
+      updateConfig: Effect.fn("ProjectStore.updateConfig")(function* (projectId, input) {
+        const patch = {
+          ...(Option.isSome(input.projectRoot)
+            ? { projectRoot: Option.getOrNull(input.projectRoot.value) }
+            : {}),
+          ...(Option.isSome(input.eventQuotaPerHour)
+            ? { eventQuotaPerHour: Option.getOrNull(input.eventQuotaPerHour.value) }
+            : {}),
+          ...(Option.isSome(input.transactionQuotaPerHour)
+            ? { transactionQuotaPerHour: Option.getOrNull(input.transactionQuotaPerHour.value) }
+            : {}),
+          configRevision: sql`${projects.configRevision} + 1`,
+        }
+        const [row] = yield* db
+          .update(projects)
+          .set(patch)
+          .where(enabledProject(projectId))
+          .returning(configSelection)
+          .pipe(atDatabase)
+        return row === undefined ? Option.none() : Option.some(yield* decodeConfig(row))
+      }),
       get: Effect.fn("ProjectStore.get")(function* (projectId) {
         const [row] = yield* db
           .select({
@@ -276,6 +298,7 @@ export type ConfigureProjectInput = {
   readonly projectId: ProjectId
   readonly projectRoot: Option.Option<string>
   readonly eventQuotaPerHour: Option.Option<number>
+  readonly transactionQuotaPerHour: Option.Option<number>
 }
 
 export type ConfiguredProject = {
@@ -291,6 +314,7 @@ export const configureProject = Effect.fn("projects.configure")(function* (
     .set({
       projectRoot: Option.getOrNull(input.projectRoot),
       eventQuotaPerHour: Option.getOrNull(input.eventQuotaPerHour),
+      transactionQuotaPerHour: Option.getOrNull(input.transactionQuotaPerHour),
       configRevision: sql`${projects.configRevision} + 1`,
     })
     .where(eq(projects.id, input.projectId))

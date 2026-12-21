@@ -26,6 +26,12 @@ export type UpdateProjectInput = {
   readonly teamIds: Option.Option<readonly TeamId[]>
 }
 
+export type UpdateProjectConfigInput = {
+  readonly projectRoot: Option.Option<Option.Option<string>>
+  readonly eventQuotaPerHour: Option.Option<Option.Option<number>>
+  readonly transactionQuotaPerHour: Option.Option<Option.Option<number>>
+}
+
 export type ProjectKeyError = CorruptError | InvalidError | NotFoundError | UnavailableError
 
 export type ProjectError = ProjectKeyError | DeniedError
@@ -40,6 +46,10 @@ export class ProjectStore extends Context.Service<
     readonly config: (
       projectId: ProjectId,
     ) => Effect.Effect<Option.Option<ProjectConfig>, ProjectError, Db>
+    readonly updateConfig: (
+      projectId: ProjectId,
+      input: UpdateProjectConfigInput,
+    ) => Effect.Effect<Option.Option<ProjectConfig>, ProjectError>
     readonly get: (projectId: ProjectId) => Effect.Effect<ProjectDescriptor, ProjectError>
     readonly list: (
       organizationId: OrganizationId,

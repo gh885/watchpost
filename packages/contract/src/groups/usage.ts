@@ -1,4 +1,4 @@
-import { UsageSeriesSchema } from "@watchpost/inbox"
+import { DataCategorySchema, UsageSeriesSchema } from "@watchpost/inbox"
 import { OrganizationIdSchema, ProjectIdSchema } from "@watchpost/projects"
 import { UsageBucketSchema, UsageGroupBySchema } from "@watchpost/wire"
 import { Schema } from "effect"
@@ -11,6 +11,7 @@ import { ProjectParamsSchema } from "../schema/params.ts"
 export const ProjectUsageResponseSchema = Schema.Struct({
   buckets: Schema.Array(UsageBucketSchema),
   quota: Schema.OptionFromNullOr(Schema.Int),
+  transactionQuota: Schema.OptionFromNullOr(Schema.Int),
 })
 
 export const OrganizationUsageResponseSchema = UsageSeriesSchema
@@ -19,7 +20,10 @@ export const usageGroup = HttpApiGroup.make("usage")
   .add(
     HttpApiEndpoint.get("getUsage", "/api/:projectId/usage", {
       params: ProjectParamsSchema,
-      query: Schema.Struct(timeRangeFields),
+      query: Schema.Struct({
+        ...timeRangeFields,
+        category: Schema.optionalKey(DataCategorySchema),
+      }),
       success: ProjectUsageResponseSchema,
     }),
   )
@@ -34,6 +38,7 @@ export const usageGroup = HttpApiGroup.make("usage")
         ),
         groupBy: Schema.optionalKey(Schema.Array(UsageGroupBySchema)),
         projectIds: Schema.optionalKey(Schema.Array(ProjectIdSchema)),
+        category: Schema.optionalKey(Schema.Array(DataCategorySchema)),
       }),
       success: OrganizationUsageResponseSchema,
       error: STANDARD_ERRORS,

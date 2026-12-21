@@ -40,6 +40,7 @@ withEndToEnd(
           projectId: tenant.projectId,
           projectRoot: Option.none(),
           eventQuotaPerHour: Option.some(1),
+          transactionQuotaPerHour: Option.none(),
         }).pipe(Effect.orDie)
         assert.isTrue(Option.isSome(configured))
 

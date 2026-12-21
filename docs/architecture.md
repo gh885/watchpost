@@ -47,6 +47,6 @@ transaction 是 trace 的根 span，不是 Issue：它描述一段操作，带 `
 
 ## 用量与查询
 
-每次接入判定落一条 `ingest_outcomes`（接收、限流、非法、SDK 自报丢弃），不预聚合，用量页与限流同源。配额是项目数据 `projects.event_quota_per_hour`，按自然小时统计已接收数量，超限返回 429 与 `X-Sentry-Rate-Limits`；error 与 transaction 共用小时配额；无独立计数器。item 数量与体积上限超限整包 400。用量保留期沿用事件保留期。`GET /api/organizations/:organizationId/usage` 照 Sentry `stats_v2` 形状，时间桶在查询时用 `date_bin` 开，下限 1h。
+每次接入判定落一条 `ingest_outcomes`（接收、限流、非法、SDK 自报丢弃），不预聚合，用量页与限流同源。配额是项目数据 `projects.event_quota_per_hour`（`error`/`default`）与 `projects.transaction_quota_per_hour`（`transaction`），经 `GET/PATCH /api/:projectId/config` 或 `ops` 读写（修改递增 `config_revision`）；按类别在自然小时内各自统计已接收数量，超限返回 429 与对应类别的 `X-Sentry-Rate-Limits`，互不阻塞，无独立计数器。item 数量与体积上限超限整包 400。用量保留期沿用事件保留期。`GET /api/organizations/:organizationId/usage` 与 `GET /api/:projectId/usage` 照 Sentry `stats_v2` 形状支持 `category` 过滤与 `groupBy=category`（`default` 归入 `error`），时间桶在查询时用 `date_bin` 开，下限 1h。
 
 时间过滤统一半开区间 `[start, end)`；事件列表、Issue 统计与趋势使用同一约定，改任一处同步游标与次级排序。迁移统一在根 `drizzle/`，单一日志与账本；数据库约束承载并发下的不变量，Schema 只做边界解码。通知与外部集成一律经事务 Outbox 发布。
