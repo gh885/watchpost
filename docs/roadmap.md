@@ -30,7 +30,7 @@
 - 清理与保留：Issue 行与动作事实永久增长；缺已删 Issue 正文即时回收、过期直链文案与项目级保留期。
 - 控制台与管理：部分设置仍是占位页，缺 key 详情、令牌编辑、配额界面与 CSV 用量导出；缺实时推送（SSE/WebSocket）、worker 指标导出与按 key 限流。
 - 产物：缺原生/metro 调试符号与分片压缩验证。
-- 测试：缺变异测试常规基线与 Quint 规约（事实流提交窗口、inbox 租约与清理）；变异工具切到 `fallow mutation`，见[测试策略](testing.md)。
+- 测试：缺变异测试常规基线；变异工具切到 `fallow mutation`，见[测试策略](testing.md)。
 
 ## 运行验收
 
