@@ -46,9 +46,9 @@ export const BEARER_TOKEN_REGEX = /\b(Bearer\s+)[^\s]+/gi
 export const JWT_REGEX = /\beyJ[\w-]+\.(?:eyJ[\w-]*|e30)\.[\w-]*/g
 export const CREDITCARD_REGEX = /\b\d(?:[-\s]?\d){12,18}\b/g
 export const IBAN_REGEX = /\b[A-Za-z]{2}\d{2}[A-Za-z0-9]{11,30}\b/g
-export const PEM_KEY_REGEX =
-  /-----BEGIN[A-Z ]+(?:PRIVATE|PUBLIC) KEY-----[\t ]*\r?\n?(.+?)\r?\n?-----END[A-Z ]+(?:PRIVATE|PUBLIC) KEY-----/gs
-export const URL_AUTH_REGEX = /\b((?:[a-z0-9+-]+:)?\/\/[a-zA-Z0-9%_.-]+:)[a-zA-Z0-9%_.-]+@/gi
+export const PEM_BEGIN_REGEX = /-----BEGIN[A-Z ]+(?:PRIVATE|PUBLIC) KEY-----[\t ]*\r?\n?/g
+export const PEM_END_REGEX = /\r?\n?-----END[A-Z ]+(?:PRIVATE|PUBLIC) KEY-----/g
+export const URL_AUTH_REGEX = /\b((?:[a-z0-9+-]{1,32}:)?\/\/[a-zA-Z0-9%_.-]+:)[a-zA-Z0-9%_.-]+@/gi
 export const USERPATH_REGEX =
-  /(?:(?:\b(?:[a-zA-Z]:[\\/])?(?:users|home|documents and settings|[^/\\]+[/\\]profiles)[\\/])|(?:\/home\/|\/users\/))[^/\\\r\n]+/gi
+  /(?:(?:\b(?:[a-zA-Z]:[\\/])?(?:users|home|documents and settings|(?<![^/\\\s])[^/\\\s]+[/\\]profiles)[\\/])|(?:\/home\/|\/users\/))[^/\\\r\n]+/gi
 export const US_SSN_REGEX = /\b[0-9]{3}-[0-9]{2}-[0-9]{4}\b/g

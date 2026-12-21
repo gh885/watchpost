@@ -12,6 +12,7 @@
 | `tests/integration/**/*.test.ts`                                                   | 跨应用（`relay` → `worker` → `api`）真实 PostgreSQL 闭环   | `integration`  |
 | `tests/shared/`                                                                    | 跨应用测试栈与协议辅助                                     | 共享源码       |
 | `tests/e2e/**/*.spec.ts`                                                           | Playwright 浏览器关键路径冒烟（真实 Chromium + `console`） | Playwright     |
+| `tests/fuzz/`                                                                      | V8 覆盖率引导模糊测试引擎与不可信输入靶点                  | 独立 CLI       |
 | `tests/fixtures/`                                                                  | 冻结语料（SDK envelope、sourcemap zip、脱敏样本）          | 数据文件       |
 | `packages/testing/`                                                                | 无应用依赖的测试基础设施（仅 devDependencies）             | 基础设施       |
 
@@ -27,6 +28,8 @@ vp run coverage          # 行覆盖报告，只作定点审计参考
 vp run fallow:check      # dead-code、dupes、health、architecture、flags
 vp run fallow:audit      # 只检查相对基准分支的变更文件
 vp run spec:check        # TLA+ 并发协议模型检验（specs/，由 tla-ts 执行）
+vp run fuzz:smoke        # 快速模糊测试（全靶点种子回放 + 2 秒覆盖率变异）
+vp run fuzz              # 全量覆盖率引导模糊测试（每靶点 15 秒，另支持 fuzz:artifacts / fuzz:symbolication / fuzz:scrub / fuzz:relay）
 ```
 
 首次运行 browser / E2E 前执行 `vpx playwright install chromium --only-shell`。本地数据库来自 `compose.yaml` 与 `.env`；CI 用 PostgreSQL 容器与 `TEST_DATABASE_URL`。`integration` 的 `globalSetup` 按 `drizzle/` 哈希维护 `watchpost_test_template`，每个套件通过 `withTestPostgresLayer` 克隆 `watchpost_test_<hex>`，默认真实时钟，每用例前清空业务表，退出后删除临时库，绝不触碰开发库；需要虚拟时钟时传 `{ clock: "test" }`。
@@ -49,3 +52,4 @@ vp run spec:check        # TLA+ 并发协议模型检验（specs/，由 tla-ts �
 - 变异测试：每期收尾或大重构前用 `vpx fallow mutation --plan` 看计划，再跑 `vpx fallow mutation`（执行测试，需本地 PostgreSQL，不进 `ready`）。
 - 安全候选：`vpx fallow security` 人工核实；CI 的 PR job 用 `--gate new --changed-since <base>` 只拦新增。
 - 形式化（TLA+ / `tla-ts`）：规约位于 `specs/`，只建模租约队列（`ingest_inbox` / `notification_outbox`）生命周期与清理、事实流写入与 `COMMIT_WINDOW_SECONDS` 游标两个并发协议，经 `vp run spec:check` 进 `ci:lint`，不进常规 CRUD。
+- 模糊测试（`tests/fuzz/`）：基于 Node 22 原生 V8 `Profiler.takePreciseCoverage` 与 `worker_threads` 硬超时看门狗，面向 `artifacts-zip`、`symbolication`、`scrub`、`relay-envelope` 四个不可信输入边界，自动最小化崩溃/ReDoS 样本落盘至 `test-results/fuzz/` 并提供 `--repro` 回放；不进 `ready`，由手动命令与 `.github/workflows/fuzz.yml` 定时驱动，抓到的真实缺陷固化回对应包单测。

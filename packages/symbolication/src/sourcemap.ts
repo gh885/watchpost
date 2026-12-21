@@ -31,15 +31,31 @@ export const originalPosition = (
   lineno: number,
   colno: number,
 ): Option.Option<OriginalPosition> => {
-  const position = originalPositionFor(trace, { line: lineno, column: Math.max(colno - 1, 0) })
-  return position.source === null
-    ? Option.none()
-    : Option.some({
-        source: position.source,
-        line: position.line,
-        column: position.column,
-        name: position.name,
-      })
+  if (!Number.isInteger(lineno) || lineno < 1 || !Number.isFinite(colno)) return Option.none()
+  try {
+    const position = originalPositionFor(trace, {
+      line: lineno,
+      column: Math.max(Math.trunc(colno) - 1, 0),
+    })
+    if (
+      typeof position.source !== "string" ||
+      position.source === "" ||
+      typeof position.line !== "number" ||
+      !Number.isFinite(position.line) ||
+      typeof position.column !== "number" ||
+      !Number.isFinite(position.column)
+    ) {
+      return Option.none()
+    }
+    return Option.some({
+      source: position.source,
+      line: position.line,
+      column: position.column,
+      name: typeof position.name === "string" ? position.name : null,
+    })
+  } catch {
+    return Option.none()
+  }
 }
 
 const sourceContent = (
@@ -47,7 +63,12 @@ const sourceContent = (
   bundle: BundleSource,
   source: string,
 ): Option.Option<string> => {
-  const original = sourceContentFor(trace, source)
+  let original: string | null
+  try {
+    original = sourceContentFor(trace, source)
+  } catch {
+    original = null
+  }
   if (typeof original === "string" && original !== "") return Option.some(original)
   const entry = bundle.entries.find((item) => item.type === "source" && item.url === source)
   return entry === undefined
