@@ -22,9 +22,13 @@ test("压缩包浏览器报错通过 Debug ID 还原源码上下文并在控制�
     environment: "production",
     failureDetail: "card-declined-smoke",
   })
-  await target.page.locator("#crash-btn").click()
-  const eventId = await target.waitLastCrashEventId()
-  await target.page.close()
+  let eventId: string
+  try {
+    await target.page.locator("#crash-btn").click()
+    eventId = await target.waitLastCrashEventId()
+  } finally {
+    await target.page.close()
+  }
 
   expect(eventId).toMatch(/^[0-9a-f]{32}$/u)
   await waitForEventStored(env.apiUrl, tenant, eventId)
@@ -48,7 +52,9 @@ test("压缩包浏览器报错通过 Debug ID 还原源码上下文并在控制�
   )
   await expect(collapsedHeaders).toHaveCount(2)
   await collapsedHeaders.first().click()
+  await expect(collapsedHeaders).toHaveCount(1)
   await collapsedHeaders.first().click()
+  await expect(collapsedHeaders).toHaveCount(0)
   const currentSourceLines = stackSection.locator(
     '.console-issue-detail-frame-source-row[data-current="true"]',
   )

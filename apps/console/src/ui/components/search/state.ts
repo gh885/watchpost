@@ -64,7 +64,7 @@ const openForValue = [
   },
 ] as const
 
-export const searchBarMachine = setup({
+const searchBarMachine = setup({
   types: searchBarTypes,
   guards: {
     isDraftEmpty: ({ context }) => context.draft === "",

@@ -8,8 +8,8 @@ import { IssueSchema } from "@watchpost/issues"
 import { decodeJson, listSchema, nowSeconds } from "@watchpost/testing/effect"
 import { Effect, Schema } from "effect"
 
-import { buildEventEnvelope, errorPayload } from "../shared/envelope.ts"
-import { EndToEndEnv, withEndToEnd } from "./harness.ts"
+import { buildEventEnvelope, errorPayload, makeEventId } from "../shared/envelope.ts"
+import { EndToEndEnv, waitForInboxDrained, withEndToEnd } from "./harness.ts"
 
 const IssueListSchema = listSchema("issues", IssueSchema)
 const EventListSchema = listSchema("events", EventSummarySchema)
@@ -26,20 +26,23 @@ const sendWithNodeSdk = (dsn: string) =>
       environment: "prod",
       release: "sdk-e2e@1.0.0",
     })
-    const scope = new Sentry.Scope()
-    scope.setClient(client)
-    client.init()
-    scope.setUser({ id: "u-42", email: "alice@example.com", ip_address: "203.0.113.10" })
-    scope.setTag("service", "checkout")
-    scope.setExtras({
-      password: "super-secret-password",
-      api_key: "sk_live_0123456789abcdef",
-      custom_order_id: "ord-999",
-    })
-    const eventId = scope.captureException(new TypeError("checkout total is undefined"))
-    const flushed = await client.flush(5_000)
-    await client.close(2_000)
-    return { eventId, flushed }
+    try {
+      const scope = new Sentry.Scope()
+      scope.setClient(client)
+      client.init()
+      scope.setUser({ id: "u-42", email: "alice@example.com", ip_address: "203.0.113.10" })
+      scope.setTag("service", "checkout")
+      scope.setExtras({
+        password: "super-secret-password",
+        api_key: "sk_live_0123456789abcdef",
+        custom_order_id: "ord-999",
+      })
+      const eventId = scope.captureException(new TypeError("checkout total is undefined"))
+      const flushed = await client.flush(5_000)
+      return { eventId, flushed }
+    } finally {
+      await client.close(2_000)
+    }
   })
 
 withEndToEnd("跨应用闭环：SDK 与 Gzip Envelope 接入、脱敏、归组与 API 查询", (test) => {
@@ -58,6 +61,8 @@ withEndToEnd("跨应用闭环：SDK 与 Gzip Envelope 接入、脱敏、归组�
       assert.strictEqual(stored.event.event_id, eventId)
       assert.strictEqual(stored.event.environment, "prod")
       assert.strictEqual(stored.event.release, "sdk-e2e@1.0.0")
+      assert.strictEqual(stored.event.user?.email, "alice@example.com")
+      assert.deepStrictEqual(stored.raw.tags, { service: "checkout" })
 
       const expectedExtra = {
         password: "[Filtered]",
@@ -80,10 +85,7 @@ withEndToEnd("跨应用闭环：SDK 与 Gzip Envelope 接入、脱敏、归组�
       assert.isDefined(issue)
       assert.strictEqual(issue.id, stored.issue_id)
       assert.strictEqual(issue.count, 1)
-
-      const detail = yield* client.getJson(IssueSchema, `/issues/${stored.issue_id}`)
-      assert.strictEqual(detail.count, 1)
-      assert.strictEqual(detail.status, "unresolved")
+      assert.strictEqual(issue.status, "unresolved")
 
       const usage = yield* client.getJson(ProjectUsageResponseSchema, "/usage")
       assert.strictEqual(
@@ -115,24 +117,25 @@ withEndToEnd("跨应用闭环：SDK 与 Gzip Envelope 接入、脱敏、归组�
             },
           ],
         })
-        const response = yield* client.sendEnvelope(
+        const response = yield* client.sendEventOk(
           gzipSync(Buffer.from(buildEventEnvelope(eventId, payload), "utf8")),
           { "content-encoding": "gzip" },
         )
-        assert.strictEqual(response.status, 200, `Relay 应接收 gzip envelope：${response.text}`)
         assert.strictEqual((yield* decodeJson(RelayAckSchema, response.text)).id, eventId)
       })
 
-      const firstId = "10000000000040008000000000000001"
-      const secondId = "10000000000040008000000000000002"
+      const firstId = makeEventId(0x101)
+      const secondId = makeEventId(0x102)
       yield* postGzip(firstId, now - 2)
-      yield* postGzip(secondId, now - 1)
       yield* postGzip(secondId, now - 1)
 
       const issue = yield* client.waitForIssue(
         "两条不同 event_id 归组到同一 Issue 且 count=2",
         (issues) => (issues.length === 1 && issues[0]?.count === 2 ? issues[0] : undefined),
       )
+
+      yield* postGzip(secondId, now - 1)
+      yield* waitForInboxDrained("重复 event_id 经 worker 消费完毕")
 
       const events = yield* client.getJson(EventListSchema, `/events?issueId=${issue.id}`)
       assert.strictEqual(events.events.length, 2, "重复 event_id 不应新增事件行")

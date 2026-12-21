@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
-import { Effect, Option } from "effect"
+import { Option } from "effect"
 
 import {
   prepareReleaseCommits,
@@ -9,7 +9,7 @@ import {
 
 const commit = (
   id: string,
-  timestamp: number | undefined,
+  timestamp?: number,
   overrides: Partial<ReleaseCommitInput> = {},
 ): ReleaseCommitInput => ({
   id,
@@ -23,42 +23,38 @@ const commit = (
 })
 
 describe("prepareReleaseCommits 提交整理不变量", () => {
-  it.effect("按时间倒序排列、缺失时间排最后，过滤忽略标记并按仓库与 SHA 去重", () =>
-    Effect.sync(() => {
-      const prepared = prepareReleaseCommits([
-        commit("old", 100),
-        commit("new", 300),
-        commit("ignored", 400, { message: Option.some("chore: bump #skipsentry") }),
-        commit("same", 200),
-        commit("no-time", undefined),
-        commit("same", 350),
-        commit("other-repo", 250, { repository: "watchpost/other" }),
-        commit("same", 240, { repository: "watchpost/other" }),
-      ])
-      assert.deepStrictEqual(
-        prepared.map((item) => [item.id, item.repository]),
-        [
-          ["same", "watchpost/app"],
-          ["new", "watchpost/app"],
-          ["other-repo", "watchpost/other"],
-          ["same", "watchpost/other"],
-          ["old", "watchpost/app"],
-          ["no-time", "watchpost/app"],
-        ],
-      )
-    }),
-  )
+  it("按时间倒序排列、缺失时间排最后，过滤忽略标记并按仓库与 SHA 去重", () => {
+    const prepared = prepareReleaseCommits([
+      commit("old", 100),
+      commit("new", 300),
+      commit("ignored", 400, { message: Option.some("chore: bump #skipsentry") }),
+      commit("same", 200),
+      commit("no-time"),
+      commit("same", 350),
+      commit("other-repo", 250, { repository: "watchpost/other" }),
+      commit("same", 240, { repository: "watchpost/other" }),
+    ])
+    assert.deepStrictEqual(
+      prepared.map((item) => [item.id, item.repository]),
+      [
+        ["same", "watchpost/app"],
+        ["new", "watchpost/app"],
+        ["other-repo", "watchpost/other"],
+        ["same", "watchpost/other"],
+        ["old", "watchpost/app"],
+        ["no-time", "watchpost/app"],
+      ],
+    )
+  })
 
-  it.effect("最多保留最新的 1000 条", () =>
-    Effect.sync(() => {
-      const prepared = prepareReleaseCommits(
-        Array.from({ length: RELEASE_COMMIT_LIMIT + 5 }, (_, index) =>
-          commit(`c${index}`, index + 1),
-        ),
-      )
-      assert.strictEqual(prepared.length, RELEASE_COMMIT_LIMIT)
-      assert.strictEqual(prepared[0]?.id, `c${RELEASE_COMMIT_LIMIT + 4}`)
-      assert.strictEqual(prepared.at(-1)?.id, "c5")
-    }),
-  )
+  it("最多保留最新的 1000 条", () => {
+    const prepared = prepareReleaseCommits(
+      Array.from({ length: RELEASE_COMMIT_LIMIT + 5 }, (_, index) =>
+        commit(`c${index}`, index + 1),
+      ),
+    )
+    assert.strictEqual(prepared.length, RELEASE_COMMIT_LIMIT)
+    assert.strictEqual(prepared[0]?.id, `c${RELEASE_COMMIT_LIMIT + 4}`)
+    assert.strictEqual(prepared.at(-1)?.id, "c5")
+  })
 })

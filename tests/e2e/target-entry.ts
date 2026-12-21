@@ -1,16 +1,6 @@
 import * as Sentry from "@sentry/browser"
 
-type ProbeRequest = {
-  readonly url: string
-  readonly status: number
-  readonly rateLimits: string | null
-  readonly retryAfter: string | null
-}
-
-type ProbeResult = {
-  readonly eventId: string
-  readonly requests: readonly ProbeRequest[]
-}
+import type { ProbeRequest, ProbeResult, TargetApi, TargetConfig } from "./target-protocol.ts"
 
 let activeProbeRequests: ProbeRequest[] | undefined
 let lastCapturedEventId = ""
@@ -71,13 +61,8 @@ if (crashButton !== null) {
   crashButton.addEventListener("click", handlePaymentSubmitClick)
 }
 
-const targetApi = {
-  init(config: {
-    readonly dsn: string
-    readonly release: string
-    readonly environment: string
-    readonly failureDetail?: string
-  }): void {
+const targetApi: TargetApi = {
+  init(config: TargetConfig): void {
     configuredFailureDetail = config.failureDetail ?? "card-declined-smoke"
     Sentry.init({
       dsn: config.dsn,

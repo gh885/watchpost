@@ -10,7 +10,7 @@ import {
   buildArtifactArchive,
   buildChunkUploadForm,
 } from "../shared/artifacts.ts"
-import { buildEventEnvelope, errorPayload } from "../shared/envelope.ts"
+import { buildEventEnvelope, errorPayload, makeEventId } from "../shared/envelope.ts"
 import { EndToEndEnv, withEndToEnd } from "./harness.ts"
 
 const BundleListSchema = listSchema("bundles", ArtifactBundleSchema)
@@ -30,7 +30,7 @@ withEndToEnd("跨应用闭环：Source Map 分片上传、Debug ID 还原与缺�
       const client = env.forTenant(tenant)
       const debugId = "11111111-1111-4111-8111-111111111111"
       const codeFile = "https://cdn.example/assets/file.min.js"
-      const orgPrefix = `/api/0/organizations/${tenant.organizationSlug}`
+      const orgPrefix = `/api/0/organizations/${encodeURIComponent(tenant.organizationSlug)}`
 
       const chunkOptions = yield* client.getJson(ChunkOptionsSchema, `${orgPrefix}/chunk-upload/`)
       assert.strictEqual(chunkOptions.hashAlgorithm, "sha1")
@@ -95,10 +95,12 @@ withEndToEnd("跨应用闭环：Source Map 分片上传、Debug ID 还原与缺�
 
       const bundles = yield* client.getJson(BundleListSchema, "/artifact-bundles")
       assert.strictEqual(bundles.bundles.length, 1)
-      assert.isTrue(bundles.bundles[0]?.hasDebugIds ?? false)
-      assert.deepStrictEqual(bundles.bundles[0]?.debugIds, [debugId])
+      const savedBundle = bundles.bundles[0]
+      assert.isDefined(savedBundle)
+      assert.isTrue(savedBundle.hasDebugIds)
+      assert.deepStrictEqual(savedBundle.debugIds, [debugId])
 
-      const eventId = "20000000000040008000000000000001"
+      const eventId = makeEventId(0x201)
       const payload = errorPayload({
         timestamp: yield* nowSeconds,
         release: "web@2.0.0",
@@ -112,29 +114,26 @@ withEndToEnd("跨应用闭环：Source Map 分片上传、Debug ID 还原与缺�
           { abs_path: codeFile, filename: "file.min.js", lineno: 1, colno: 57, function: "t" },
         ],
       })
-      const relay = yield* client.sendEnvelope(buildEventEnvelope(eventId, payload))
-      assert.strictEqual(relay.status, 200, relay.text)
+      yield* client.sendEventOk(buildEventEnvelope(eventId, payload))
 
       const stored = yield* client.waitForEvent(eventId, "已符号化事件落库并可通过 API 读取")
       const frames = stored.event.exception?.values[0]?.stacktrace?.frames ?? []
       assert.strictEqual(frames.length, 2)
+      const [first, second] = frames
+      assert.isDefined(first)
+      assert.isDefined(second)
 
-      assert.strictEqual(frames[0]?.filename, "~/assets/foo/file1.js")
-      assert.strictEqual(frames[0]?.lineno, 1)
-      assert.strictEqual(frames[0]?.colno, 1)
-      assert.strictEqual(frames[0]?.context_line, "function add(a, b) {")
-      assert.deepStrictEqual(frames[0]?.post_context, [
-        '  "use strict";',
-        "  return a + b;",
-        "}",
-        "",
-      ])
+      assert.strictEqual(first.filename, "~/assets/foo/file1.js")
+      assert.strictEqual(first.lineno, 1)
+      assert.strictEqual(first.colno, 1)
+      assert.strictEqual(first.context_line, "function add(a, b) {")
+      assert.deepStrictEqual(first.post_context, ['  "use strict";', "  return a + b;", "}", ""])
 
-      assert.strictEqual(frames[1]?.filename, "~/assets/foo/file2.js")
-      assert.strictEqual(frames[1]?.function, "multiply")
-      assert.strictEqual(frames[1]?.lineno, 1)
-      assert.strictEqual(frames[1]?.colno, 10)
-      assert.strictEqual(frames[1]?.context_line, "function multiply(a, b) {")
+      assert.strictEqual(second.filename, "~/assets/foo/file2.js")
+      assert.strictEqual(second.function, "multiply")
+      assert.strictEqual(second.lineno, 1)
+      assert.strictEqual(second.colno, 10)
+      assert.strictEqual(second.context_line, "function multiply(a, b) {")
 
       const raw = yield* client.getJson(DiagnosticsSchema, `/events/${eventId}/json`)
       assert.isUndefined(raw.errors, "符号化成功时 raw.errors 不应出现诊断错误")
@@ -149,7 +148,7 @@ withEndToEnd("跨应用闭环：Source Map 分片上传、Debug ID 还原与缺�
         const client = env.forTenant(yield* env.provisionTenant())
         const debugId = "22222222-2222-4222-8222-222222222222"
         const codeFile = "https://cdn.example/assets/missing.min.js"
-        const eventId = "20000000000040008000000000000002"
+        const eventId = makeEventId(0x202)
 
         const payload = errorPayload({
           timestamp: yield* nowSeconds,
@@ -160,13 +159,19 @@ withEndToEnd("跨应用闭环：Source Map 分片上传、Debug ID 还原与缺�
           },
           frames: [{ abs_path: codeFile, filename: "missing.min.js", lineno: 1, colno: 5 }],
         })
-        const relay = yield* client.sendEnvelope(buildEventEnvelope(eventId, payload))
-        assert.strictEqual(relay.status, 200, relay.text)
+        yield* client.sendEventOk(buildEventEnvelope(eventId, payload))
+
+        const stored = yield* client.waitForEvent(eventId, "缺产物事件落库可读")
+        const frame = stored.event.exception?.values[0]?.stacktrace?.frames[0]
+        assert.isDefined(frame)
+        assert.strictEqual(frame.filename, "missing.min.js")
+        assert.strictEqual(frame.lineno, 1)
+        assert.strictEqual(frame.colno, 5)
 
         const diagnostics = yield* client.waitForRawEvent(
           DiagnosticsSchema,
           eventId,
-          "缺产物事件落库并携带 bundle_missing 诊断",
+          "缺产物事件携带 bundle_missing 诊断",
         )
         assert.deepStrictEqual(diagnostics.errors, [
           { type: "bundle_missing", data: { filename: codeFile, debug_id: debugId } },

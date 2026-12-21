@@ -114,16 +114,26 @@ const terminateConnections = (name: string) =>
 export const inTx = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   Effect.flatMap(Database, (database) => database.transaction(effect))
 
-export const queryRows = <S extends Schema.Top>(
+export function queryRows<S extends Schema.Top>(
+  query: SQL,
+  schema: S,
+  db: Queryable,
+): Effect.Effect<readonly S["Type"][], never, S["DecodingServices"]>
+export function queryRows<S extends Schema.Top>(
+  query: SQL,
+  schema: S,
+): Effect.Effect<readonly S["Type"][], never, Db | S["DecodingServices"]>
+export function queryRows<S extends Schema.Top>(
   query: SQL,
   schema: S,
   db?: Queryable,
-): Effect.Effect<readonly S["Type"][], never, Db | S["DecodingServices"]> =>
-  Effect.gen(function* () {
+): Effect.Effect<readonly S["Type"][], never, Db | S["DecodingServices"]> {
+  return Effect.gen(function* () {
     const client = db ?? (yield* Db)
     const rows: unknown = (yield* client.execute(query).pipe(Effect.orDie)).rows
     return yield* Schema.decodeUnknownEffect(Schema.Array(schema))(rows).pipe(Effect.orDie)
   })
+}
 
 const cleanupLingeringOnAdmin = Effect.fnUntraced(function* () {
   const rows = yield* queryRows(

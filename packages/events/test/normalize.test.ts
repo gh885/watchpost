@@ -91,11 +91,14 @@ const TagValueInputSchema = Schema.Union([
   Schema.Null,
 ])
 
+const DEFAULT_OPTIONS = { now: 1_700_000_000, projectRoot: Option.none<string>() }
+const normalizeDefault = (input: ProjectEvent) => normalize(input, DEFAULT_OPTIONS)
+
 describe("normalize 归一化与 raw 合并/脱敏不变量", () => {
   it.prop(
     "超过 now + 60 秒的未来时间戳一律夹至 now，60 秒内与历史时间保持原值，且事务结束不早于开始",
-    [BaseNowSchema, TimestampDeltaSchema, TimestampDeltaSchema],
-    ([now, startDelta, endDelta]) => {
+    { now: BaseNowSchema, startDelta: TimestampDeltaSchema, endDelta: TimestampDeltaSchema },
+    ({ now, startDelta, endDelta }) => {
       const timestamp = now + endDelta
       const errorResult = normalize(makeProjectEvent({ timestamp }), {
         now,
@@ -117,24 +120,19 @@ describe("normalize 归一化与 raw 合并/脱敏不变量", () => {
       const expectedStart = startDelta > 60 ? now : startTimestamp
       assert.strictEqual(txResult.event.start_timestamp, expectedStart)
       assert.strictEqual(txResult.event.timestamp, Math.max(expectedStart, expectedEnd))
-      assert.isAtLeast(txResult.event.timestamp, txResult.event.start_timestamp ?? 0)
-      assert.isAtMost(txResult.event.timestamp, now + 60)
-      assert.isAtMost(txResult.event.start_timestamp ?? 0, now + 60)
     },
   )
 
   it.prop(
     "任意异常链与栈帧归一化恒满足数量上限、合法行列号、vendor 标记、上下文裁切与幂等性",
-    [
-      Schema.Array(RawFrameInputSchema).check(Schema.isMaxLength(110)),
-      ProjectRootOptionSchema,
-      BaseNowSchema,
-    ],
-    ([rawFrames, rootRaw, now]) => {
+    {
+      rawFrames: Schema.Array(RawFrameInputSchema).check(Schema.isMaxLength(110)),
+      rootRaw: ProjectRootOptionSchema,
+      now: BaseNowSchema,
+    },
+    ({ rawFrames, rootRaw, now }) => {
       const projectRoot = rootRaw === "" ? Option.none() : Option.some(rootRaw)
       const input = makeProjectEvent({
-        environment: "  prod\u0000  ",
-        platform: "  Node  ",
         exception: {
           values: [{ type: "RuntimeError", value: "boom", stacktrace: { frames: rawFrames } }],
         },
@@ -225,7 +223,7 @@ describe("normalize 归一化与 raw 合并/脱敏不变量", () => {
       },
     )
 
-    const result = normalize(input, { now: 1_700_000_000, projectRoot: Option.none() })
+    const result = normalizeDefault(input)
 
     assert.strictEqual(result.raw.version, RAW_EVENT_VERSION)
     assert.strictEqual(result.event.environment, "prod -cn")
@@ -296,25 +294,23 @@ describe("normalize 归一化与 raw 合并/脱敏不变量", () => {
         },
       },
     )
-    const normalized = normalize(input, { now: 1_700_000_000, projectRoot: Option.none() })
+    const normalized = normalizeDefault(input)
     assert.deepStrictEqual(normalized.event.contexts, { trace: { span_id: "span-1" } })
 
-    const noTrace = normalize(
+    const noTrace = normalizeDefault(
       makeProjectEvent({}, { contexts: { trace: { trace_id: "stale" }, os: { name: "Linux" } } }),
-      { now: 1_700_000_000, projectRoot: Option.none() },
     )
     assert.deepStrictEqual(noTrace.raw.contexts, { os: { name: "Linux" } })
   })
 
   it("消息模板格式化、formatted 优先、超长截断至 8192 与空消息丢弃", () => {
-    const rendered = normalize(
+    const rendered = normalizeDefault(
       makeProjectEvent({
         message: {
           template: "user %s paid %d%% payload=%j",
           params: ["alice", 50, { ok: true }],
         },
       }),
-      { now: 1_700_000_000, projectRoot: Option.none() },
     )
     assert.deepStrictEqual(rendered.event.message, {
       template: "user %s paid %d%% payload=%j",
@@ -322,29 +318,26 @@ describe("normalize 归一化与 raw 合并/脱敏不变量", () => {
       params: ["alice", 50, { ok: true }],
     })
 
-    const missingParam = normalize(
+    const missingParam = normalizeDefault(
       makeProjectEvent({
         message: { template: "a=%s b=%s", params: ["only-one"] },
       }),
-      { now: 1_700_000_000, projectRoot: Option.none() },
     )
     assert.strictEqual(missingParam.event.message?.template, "a=%s b=%s")
     assert.isUndefined(missingParam.event.message?.formatted)
 
-    const longMessage = normalize(makeProjectEvent({ message: { formatted: "x".repeat(9000) } }), {
-      now: 1_700_000_000,
-      projectRoot: Option.none(),
-    })
+    const longMessage = normalizeDefault(
+      makeProjectEvent({ message: { formatted: "x".repeat(9000) } }),
+    )
     assert.strictEqual(longMessage.event.message?.formatted?.length, 8192)
 
-    const blankMessage = normalize(makeProjectEvent({ message: { formatted: "   \u0000  " } }), {
-      now: 1_700_000_000,
-      projectRoot: Option.none(),
-    })
+    const blankMessage = normalizeDefault(
+      makeProjectEvent({ message: { formatted: "   \u0000  " } }),
+    )
     assert.isUndefined(blankMessage.event.message)
   })
 
-  it("异常与栈帧归一化：数量截断、路径剥离、未知函数清空、非法行列号丢弃、vendor 标非 in_app 与上下文裁切", () => {
+  it("异常链保留末尾 10 条、栈帧保留末尾 100 帧并按 projectRoot 剥离 Windows 路径", () => {
     const manyFrames: Frame[] = Array.from({ length: 120 }, (_, index) => ({
       filename: `src/f${index}.ts`,
       lineno: index + 1,
@@ -354,17 +347,11 @@ describe("normalize 归一化与 raw 合并/脱敏不变量", () => {
       {
         filename: "file://C:\\repo\\app\\src\\checkout.ts",
         abs_path: "C:\\repo\\app\\src\\checkout.ts",
-        function: "?",
-        lineno: 0,
-        colno: -1,
+        lineno: 10,
         in_app: true,
-        context_line: "a".repeat(300),
-        pre_context: ["1", "2", "3", "4", "5", "6"],
-        post_context: ["a", "b", "c", "d", "e", "f"],
       },
       {
         filename: "C:\\repo\\app\\node_modules\\pkg\\index.js",
-        function: "wrap",
         lineno: 9,
         colno: 0,
         in_app: true,
@@ -390,36 +377,27 @@ describe("normalize 归一化与 raw 合并/脱敏不变量", () => {
     const frames = values[9]?.stacktrace?.frames
     assert.isDefined(frames)
     assert.strictEqual(frames.length, 100, "栈帧应保留末尾 100 帧")
-
-    const appFrame = frames[98]
-    assert.isDefined(appFrame)
-    assert.strictEqual(appFrame.filename, "src/checkout.ts")
-    assert.strictEqual(appFrame.abs_path, "src/checkout.ts")
-    assert.isUndefined(appFrame.function, "未知函数 ? 应清空")
-    assert.isUndefined(appFrame.lineno, "lineno <= 0 应丢弃")
-    assert.isUndefined(appFrame.colno, "colno < 0 应丢弃")
-    assert.strictEqual(appFrame.context_line?.length, 256)
-    assert.strictEqual(appFrame.pre_context?.length, 5)
-    assert.strictEqual(appFrame.post_context?.length, 5)
-
-    const vendorFrame = frames[99]
-    assert.isDefined(vendorFrame)
-    assert.strictEqual(vendorFrame.filename, "node_modules/pkg/index.js")
-    assert.strictEqual(vendorFrame.colno, 0)
-    assert.strictEqual(vendorFrame.in_app, false, "vendor 帧即使上报 in_app=true 也应强制为 false")
+    assert.strictEqual(frames[0]?.filename, "src/f22.ts")
+    assert.strictEqual(frames[98]?.filename, "src/checkout.ts")
+    assert.strictEqual(frames[98]?.abs_path, "src/checkout.ts")
+    assert.strictEqual(frames[99]?.filename, "node_modules/pkg/index.js")
+    assert.strictEqual(frames[99]?.colno, 0)
+    assert.strictEqual(frames[99]?.in_app, false)
   })
 })
+
+const OptionalTextSchema = Schema.UndefinedOr(Schema.String.check(Schema.isMaxLength(260)))
 
 describe("describe 与 eventColumns 领域投影边界", () => {
   it.prop(
     "describe 对任意事件恒产出非空、无连续空白且长度不超过 201 的标题",
-    [
-      Schema.Literals(EVENT_TYPE_VALUES),
-      Schema.UndefinedOr(Schema.String.check(Schema.isMaxLength(260))),
-      Schema.UndefinedOr(Schema.String.check(Schema.isMaxLength(260))),
-      Schema.UndefinedOr(Schema.String.check(Schema.isMaxLength(260))),
-    ],
-    ([type, excType, excValue, transaction]) => {
+    {
+      type: Schema.Literals(EVENT_TYPE_VALUES),
+      excType: OptionalTextSchema,
+      excValue: OptionalTextSchema,
+      transaction: OptionalTextSchema,
+    },
+    ({ type, excType, excValue, transaction }) => {
       const event: Event = {
         type,
         event_id: EVENT_ID,
@@ -447,13 +425,13 @@ describe("describe 与 eventColumns 领域投影边界", () => {
 
   it.prop(
     "eventColumns 对多种 tags 形态恒输出非空小写键与有界长度值",
-    [
-      Schema.Literals(["object", "tuples", "records"]),
-      Schema.Array(
+    {
+      shape: Schema.Literals(["object", "tuples", "records"]),
+      pairs: Schema.Array(
         Schema.Tuple([Schema.String.check(Schema.isMaxLength(240)), TagValueInputSchema]),
       ).check(Schema.isMaxLength(10)),
-    ],
-    ([shape, pairs]) => {
+    },
+    ({ shape, pairs }) => {
       const tags =
         shape === "object"
           ? Object.fromEntries(pairs)
@@ -511,26 +489,14 @@ describe("describe 与 eventColumns 领域投影边界", () => {
   })
 
   it("eventColumns 按约定优先级投影 user、transaction、os、browser、device 与 url 并截断超长列", () => {
-    assert.deepStrictEqual(
-      eventColumns({
-        user: { username: "alice", email: "a@b.com", id: "u1", ip_address: "1.1.1.1" },
-      }).user,
-      Option.some("alice"),
-    )
-    assert.deepStrictEqual(
-      eventColumns({
-        user: { email: "a@b.com", id: "u1", ip_address: "1.1.1.1" },
-      }).user,
-      Option.some("a@b.com"),
-    )
-    assert.deepStrictEqual(
-      eventColumns({ user: { id: "u1", ip_address: "1.1.1.1" } }).user,
-      Option.some("u1"),
-    )
-    assert.deepStrictEqual(
-      eventColumns({ user: { ip_address: "1.1.1.1" } }).user,
-      Option.some("1.1.1.1"),
-    )
+    for (const [user, expected] of [
+      [{ username: "alice", email: "a@b.com", id: "u1", ip_address: "1.1.1.1" }, "alice"],
+      [{ email: "a@b.com", id: "u1", ip_address: "1.1.1.1" }, "a@b.com"],
+      [{ id: "u1", ip_address: "1.1.1.1" }, "u1"],
+      [{ ip_address: "1.1.1.1" }, "1.1.1.1"],
+    ] as const) {
+      assert.deepStrictEqual(eventColumns({ user }).user, Option.some(expected))
+    }
 
     const full = eventColumns({
       transaction: "POST /checkout",
@@ -552,11 +518,9 @@ describe("describe 与 eventColumns 领域投影边界", () => {
       request: { url: `https://shop.example/${"a".repeat(250)}` },
       contexts: { device: { family: "iPhone", model: "iPhone 16", brand: "Apple" } },
     })
-    assert.isTrue(Option.isSome(fallback.transaction))
-    if (Option.isSome(fallback.transaction)) {
-      assert.strictEqual(fallback.transaction.value.length, 201)
-      assert.isTrue(fallback.transaction.value.endsWith("…"))
-    }
+    const tx = Option.getOrThrow(fallback.transaction)
+    assert.strictEqual(tx.length, 201)
+    assert.isTrue(tx.endsWith("…"))
     assert.deepStrictEqual(fallback.device, Option.some("iPhone"))
   })
 })

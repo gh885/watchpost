@@ -1,42 +1,29 @@
 import { assert } from "@effect/vitest"
-import { DeliveryStateSchema, NotificationPayloadSchema } from "@watchpost/alerts"
-import { decodeJson, listSchema, nowSeconds, waitUntil } from "@watchpost/testing/effect"
-import { Effect, Option, Schema } from "effect"
+import {
+  AlertHitSchema,
+  DeliveryRecordSchema,
+  NotificationPayloadSchema,
+  type DeliveryRecord,
+} from "@watchpost/alerts"
+import { AlertRuleViewSchema } from "@watchpost/contract"
+import {
+  decodeJson,
+  expectSome,
+  listSchema,
+  nowSeconds,
+  waitUntil,
+} from "@watchpost/testing/effect"
+import { Effect, Option } from "effect"
 
-import { buildEventEnvelope } from "../shared/envelope.ts"
+import { buildEventEnvelope, makeEventId, messagePayload } from "../shared/envelope.ts"
 import { flushActionLogCommitWindow } from "../shared/stack.ts"
 import { EndToEndEnv, type TenantClient, withEndToEnd } from "./harness.ts"
 
-const RuleViewSchema = Schema.Struct({
-  id: Schema.String,
-  name: Schema.String,
-  enabled: Schema.Boolean,
-  hits: Schema.Int,
-})
-const HitListSchema = listSchema(
-  "hits",
-  Schema.Struct({
-    id: Schema.String,
-    ruleId: Schema.String,
-    issueId: Schema.String,
-    eventId: Schema.String,
-    observed: Schema.Int,
-  }),
-)
-const DeliveryViewSchema = Schema.Struct({
-  id: Schema.String,
-  ruleId: Schema.String,
-  hitId: Schema.String,
-  issueId: Schema.String,
-  state: DeliveryStateSchema,
-  attempts: Schema.Int,
-  lastError: Schema.OptionFromNullOr(Schema.String),
-  deliveredAt: Schema.OptionFromNullOr(Schema.Finite),
-})
-const DeliveryListSchema = listSchema("deliveries", DeliveryViewSchema)
+const HitListSchema = listSchema("hits", AlertHitSchema)
+const DeliveryListSchema = listSchema("deliveries", DeliveryRecordSchema)
 
 const createRule = (client: TenantClient, name: string, url: string) =>
-  client.postJson(RuleViewSchema, "/alert-rules", {
+  client.postJson(AlertRuleViewSchema, "/alert-rules", {
     name,
     condition: { type: "new_issue" },
     throttleSeconds: 0,
@@ -46,21 +33,14 @@ const createRule = (client: TenantClient, name: string, url: string) =>
 
 const sendEvent = (client: TenantClient, eventId: string, formatted: string) =>
   Effect.flatMap(nowSeconds, (timestamp) =>
-    client.sendEnvelope(
-      buildEventEnvelope(eventId, {
-        timestamp,
-        level: "error",
-        environment: "prod",
-        message: { formatted },
-      }),
-    ),
+    client.sendEventOk(buildEventEnvelope(eventId, messagePayload({ timestamp, formatted }))),
   )
 
 const waitDelivery = (
   client: TenantClient,
   state: "delivered" | "failed",
   label: string,
-  match: (item: typeof DeliveryViewSchema.Type) => boolean = () => true,
+  match: (item: DeliveryRecord) => boolean = () => true,
   timeoutMs = 15_000,
 ) =>
   waitUntil(
@@ -81,9 +61,8 @@ withEndToEnd("跨应用闭环：告警规则、事实流求值、Webhook 投递�
         const client = env.forTenant(tenant)
 
         const rule = yield* createRule(client, "新问题即时告警", env.webhook.url)
-        const eventId = "40000000000040008000000000000001"
-        const relay = yield* sendEvent(client, eventId, "payment gateway unreachable")
-        assert.strictEqual(relay.status, 200, relay.text)
+        const eventId = makeEventId(0x401)
+        yield* sendEvent(client, eventId, "payment gateway unreachable")
         yield* client.waitForEvent(eventId)
         yield* flushActionLogCommitWindow
 
@@ -95,7 +74,7 @@ withEndToEnd("跨应用闭环：告警规则、事实流求值、Webhook 投递�
         assert.strictEqual(delivered.ruleId, rule.id)
         assert.strictEqual(delivered.state, "delivered")
         assert.strictEqual(delivered.attempts, 1)
-        assert.isTrue(Option.isSome(delivered.deliveredAt))
+        expectSome(delivered.deliveredAt)
 
         const requests = env.webhook.received()
         assert.strictEqual(requests.length, 1, "Webhook 应准确收到 1 次 POST 请求")
@@ -126,9 +105,8 @@ withEndToEnd("跨应用闭环：告警规则、事实流求值、Webhook 投递�
       env.webhook.enqueueStatuses([400, 200])
       yield* createRule(client, "终态与手动重试验证", env.webhook.url)
 
-      const eventId = "40000000000040008000000000000002"
-      const relay = yield* sendEvent(client, eventId, "webhook terminal 400 check")
-      assert.strictEqual(relay.status, 200, relay.text)
+      const eventId = makeEventId(0x402)
+      yield* sendEvent(client, eventId, "webhook terminal 400 check")
       yield* client.waitForEvent(eventId)
       yield* flushActionLogCommitWindow
 
@@ -138,7 +116,7 @@ withEndToEnd("跨应用闭环：告警规则、事实流求值、Webhook 投递�
       assert.strictEqual(env.webhook.received().length, 1, "终态 400 后 Webhook 只能被请求 1 次")
 
       const retried = yield* client.postJson(
-        DeliveryViewSchema,
+        DeliveryRecordSchema,
         `/alert-deliveries/${failed.id}/retry`,
       )
       assert.strictEqual(retried.state, "pending", "手动重试应将状态复位为 pending")
@@ -153,7 +131,7 @@ withEndToEnd("跨应用闭环：告警规则、事实流求值、Webhook 投递�
       )
       assert.strictEqual(recovered.state, "delivered")
       assert.strictEqual(recovered.attempts, 1)
-      assert.isTrue(Option.isSome(recovered.deliveredAt))
+      expectSome(recovered.deliveredAt)
       assert.strictEqual(env.webhook.received().length, 2)
       assert.strictEqual(env.webhook.received()[1]?.headers["x-watchpost-delivery"], failed.id)
     }),

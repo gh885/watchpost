@@ -32,22 +32,28 @@ test("浏览器跨源超额收到 429 与 X-Sentry-Rate-Limits 后 SDK 自动退
     },
   )
 
-  const first = await target.captureWithFetchProbe("quota-event-accepted")
-  expect(first.requests).toHaveLength(1)
-  expect(first.requests[0]?.status).toBe(200)
-  await waitForEventStored(env.apiUrl, tenant, first.eventId)
+  let thirdRequests = 0
+  let requestsBeforeThird = 0
+  try {
+    const first = await target.captureWithFetchProbe("quota-event-accepted")
+    expect(first.requests).toHaveLength(1)
+    expect(first.requests[0]?.status).toBe(200)
+    await waitForEventStored(env.apiUrl, tenant, first.eventId)
 
-  const second = await target.captureWithFetchProbe("quota-event-rate-limited")
-  expect(second.requests).toHaveLength(1)
-  expect(second.requests[0]?.status).toBe(429)
-  expect(second.requests[0]?.rateLimits).toMatch(/^\d+:error:project:quota_exceeded$/u)
-  expect(exposedHeadersSeen.some((header) => header.includes("x-sentry-rate-limits"))).toBe(true)
+    const second = await target.captureWithFetchProbe("quota-event-rate-limited")
+    expect(second.requests).toHaveLength(1)
+    expect(second.requests[0]?.status).toBe(429)
+    expect(second.requests[0]?.rateLimits).toMatch(/^\d+:error:project:quota_exceeded$/u)
+    expect(exposedHeadersSeen.some((header) => header.includes("x-sentry-rate-limits"))).toBe(true)
 
-  const requestsBeforeThird = networkEventEnvelopeRequests
-  const third = await target.captureWithFetchProbe("quota-event-backed-off-by-sdk")
-  await target.page.close()
+    requestsBeforeThird = networkEventEnvelopeRequests
+    const third = await target.captureWithFetchProbe("quota-event-backed-off-by-sdk")
+    thirdRequests = third.requests.length
+  } finally {
+    await target.page.close()
+  }
 
-  expect(third.requests).toHaveLength(0)
+  expect(thirdRequests).toBe(0)
   expect(networkEventEnvelopeRequests).toBe(requestsBeforeThird)
 
   await signInConsole(page, env.consoleUrl, tenant)

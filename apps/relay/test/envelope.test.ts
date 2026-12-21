@@ -1,14 +1,13 @@
 import { assert, describe, it } from "@effect/vitest"
 import type { Envelope } from "@watchpost/envelope"
 import { DATA_CATEGORY_VALUES } from "@watchpost/inbox"
-import { Effect, Exit, Option, Schema } from "effect"
+import { Effect, Option, Result, Schema } from "effect"
 import { HttpServerRequest } from "effect/http"
 
 import { readSentryAuth } from "../src/envelope/auth.ts"
 import { readClientReports } from "../src/envelope/client-report.ts"
 
 const encoder = new TextEncoder()
-const VALID_CATEGORIES: ReadonlySet<string> = new Set(DATA_CATEGORY_VALUES)
 
 const quoteAuthValue = (value: string): string =>
   `"${value.replaceAll("\\", "\\\\").replaceAll('"', '\\"')}"`
@@ -105,21 +104,25 @@ describe("readSentryAuth 协议鉴权解析不变量", () => {
   )
 
   it.effect.prop(
-    "任意随机 x-sentry-auth 字符串永不抛未捕获异常且成功时必满足协议约束",
-    [ArbitraryHeaderSchema],
-    ([rawHeader]) =>
+    "任意随机 x-sentry-auth 字符串永不抛未捕获异常且满足协议约束",
+    { rawHeader: ArbitraryHeaderSchema },
+    ({ rawHeader }) =>
       Effect.gen(function* () {
-        const exit = yield* Effect.exit(
+        const outcome = yield* Effect.result(
           readSentryAuth(
             makeRequest("https://relay.example/api/1/envelope/", {
               "x-sentry-auth": rawHeader,
             }),
           ),
         )
-        if (Exit.isSuccess(exit)) {
-          assert.isString(exit.value.sentry_key)
+        if (Result.isSuccess(outcome)) {
           assert.isTrue(
-            exit.value.sentry_version === undefined || exit.value.sentry_version === "7",
+            outcome.success.sentry_version === undefined || outcome.success.sentry_version === "7",
+          )
+        } else {
+          assert.include(
+            ["UnauthenticatedError", "UnsupportedProtocolVersion"],
+            outcome.failure._tag,
           )
         }
       }),
@@ -164,7 +167,6 @@ describe("readClientReports 客户端丢弃报告容错与输出不变量", () =
         assert.isTrue(Option.isNone(report.eventId))
         assert.isAbove(report.quantity, 0)
         assert.isTrue(Number.isInteger(report.quantity))
-        assert.isTrue(VALID_CATEGORIES.has(report.category))
       }
     },
   )

@@ -1,7 +1,7 @@
 import { resolve } from "node:path"
 
 import { acquireLoopbackServer } from "@watchpost/testing/http"
-import { Effect } from "effect"
+import { Effect, Option, Schema } from "effect"
 import { build } from "esbuild"
 
 import { uploadAndAssembleBundle } from "../shared/artifacts.ts"
@@ -9,13 +9,10 @@ import { uploadAndAssembleBundle } from "../shared/artifacts.ts"
 const TARGET_ENTRY_PATH = resolve(import.meta.dirname, "target-entry.ts")
 const DEBUG_ID = "a1b2c3d4-e5f6-4a7b-8c9d-0e1f2a3b4c5d"
 
-const parseJsonObject = (text: string): Record<string, unknown> => {
-  const parsed: unknown = JSON.parse(text)
-  if (typeof parsed !== "object" || parsed === null || Array.isArray(parsed)) {
-    throw new Error("Source Map JSON 必须是对象")
-  }
-  return Object.fromEntries(Object.entries(parsed))
-}
+const decodeJsonObject = (text: string) =>
+  Option.getOrThrow(
+    Schema.decodeOption(Schema.fromJsonString(Schema.Record(Schema.String, Schema.Unknown)))(text),
+  )
 
 const debugIdBanner = (debugId: string): string =>
   `!function(){try{var e="undefined"!=typeof window?window:"undefined"!=typeof global?global:"undefined"!=typeof globalThis?globalThis:"undefined"!=typeof self?self:{},n=(new e.Error).stack;n&&(e._sentryDebugIds=e._sentryDebugIds||{},e._sentryDebugIds[n]=${JSON.stringify(debugId)},e._sentryDebugIdIdentifier=${JSON.stringify(`sentry-dbid-${debugId}`)})}catch(e){}}();`
@@ -48,8 +45,7 @@ const buildTargetBundle = async () => {
   const mapFile = result.outputFiles.find((f) => f.path.endsWith("app.min.js.map"))
   if (jsFile === undefined || mapFile === undefined)
     throw new Error("esbuild 未产出 app.min.js 或 app.min.js.map")
-  const parsedMap = parseJsonObject(mapFile.text)
-  parsedMap.debugId = DEBUG_ID
+  const parsedMap = { ...decodeJsonObject(mapFile.text), debugId: DEBUG_ID }
   return {
     code: jsFile.contents,
     sourcemap: new TextEncoder().encode(JSON.stringify(parsedMap)),
@@ -60,7 +56,7 @@ const buildTargetBundle = async () => {
 export const acquireTargetApp = Effect.gen(function* () {
   const bundle = yield* Effect.promise(() => buildTargetBundle())
   const url = yield* acquireLoopbackServer((req, res) => {
-    const path = req.url ?? "/"
+    const path = new URL(req.url ?? "/", "http://127.0.0.1").pathname
     if (path === "/" || path === "/index.html") {
       res.writeHead(200, { "content-type": "text/html; charset=utf-8" }).end(TARGET_HTML)
     } else if (path === "/assets/app.min.js") {

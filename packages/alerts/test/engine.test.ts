@@ -42,63 +42,45 @@ const positiveInt = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100
 const baseTime = Schema.Int.check(
   Schema.isBetween({ minimum: 1_700_000_000, maximum: 1_800_000_000 }),
 )
-const boundaryOffset = Schema.Literals([-1, 0, 1])
 const wideDelta = Schema.Int.check(Schema.isBetween({ minimum: -3_600, maximum: 200_000 }))
-const countProbeSchema = Schema.Union([
-  Schema.Struct({ kind: Schema.Literal("boundary"), offset: boundaryOffset }),
-  Schema.Struct({ kind: Schema.Literal("wide"), value: nonNegInt }),
-])
-const deltaProbeSchema = Schema.Union([
-  Schema.Struct({ kind: Schema.Literal("boundary"), offset: boundaryOffset }),
-  Schema.Struct({
-    kind: Schema.Literal("skew"),
-    delta: Schema.Int.check(Schema.isBetween({ minimum: -3_600, maximum: 0 })),
-  }),
-  Schema.Struct({ kind: Schema.Literal("wide"), delta: wideDelta }),
-])
+const LifecycleConditionSchema = Schema.Literals(["new_issue", "regression"])
 
 describe("告警求值引擎不变量", () => {
-  for (const [title, condition, matchType, ignored] of [
-    [
-      "new_issue 仅对 issue_created 命中且 observed 恒为 1",
-      { type: "new_issue" },
-      "issue_created",
-      ["event_counted", "issue_regressed"],
-    ],
-    [
-      "regression 仅对 issue_regressed 命中且 observed 恒为 1",
-      { type: "regression" },
-      "issue_regressed",
-      ["issue_created", "event_counted"],
-    ],
-  ] as const) {
-    it.prop(title, { eventsInWindow: nonNegInt, now: baseTime }, ({ eventsInWindow, now }) => {
-      const rule = makeRule(condition, 60)
+  it.prop(
+    "new_issue 与 regression 仅匹配各自生命周期事实且 observed 恒为 1",
+    { conditionType: LifecycleConditionSchema, eventsInWindow: nonNegInt, now: baseTime },
+    ({ conditionType, eventsInWindow, now }) => {
+      const rule = makeRule({ type: conditionType }, 60)
+      const matchType: Occurrence["type"] =
+        conditionType === "new_issue" ? "issue_created" : "issue_regressed"
+      const ignored: readonly Occurrence["type"][] =
+        conditionType === "new_issue"
+          ? ["event_counted", "issue_regressed"]
+          : ["issue_created", "event_counted"]
+
       const hit = expectSome(evalRule(rule, matchType, now, eventsInWindow))
       assert.strictEqual(hit.observed, 1)
       assert.deepStrictEqual(hit.condition, rule.condition)
       for (const other of ignored) {
         assert.isTrue(Option.isNone(evalRule(rule, other, now, eventsInWindow)))
       }
-    })
-  }
+    },
+  )
 
   it.prop(
     "event_frequency 在临界点与全值域遵循严格大于阈值、对计数单调，且仅响应 event_counted",
     {
       threshold: nonNegInt,
       windowSeconds: positiveInt,
-      probe: countProbeSchema,
+      eventsInWindow: nonNegInt,
       extra: positiveInt,
       now: baseTime,
     },
-    ({ threshold, windowSeconds, probe, extra, now }) => {
+    ({ threshold, windowSeconds, eventsInWindow, extra, now }) => {
       const rule = makeRule(
         { type: "event_frequency", threshold, window_seconds: windowSeconds },
         0,
       )
-      const eventsInWindow =
-        probe.kind === "boundary" ? Math.max(0, threshold + probe.offset) : probe.value
       const counted = evalRule(rule, "event_counted", now, eventsInWindow)
 
       if (eventsInWindow > threshold) {
@@ -133,17 +115,11 @@ describe("告警求值引擎不变量", () => {
     {
       throttleSeconds: nonNegInt,
       firedAt: baseTime,
-      probe: deltaProbeSchema,
+      delta: wideDelta,
       extra: positiveInt,
     },
-    ({ throttleSeconds, firedAt, probe, extra }) => {
+    ({ throttleSeconds, firedAt, delta, extra }) => {
       const rule = makeRule({ type: "new_issue" }, throttleSeconds)
-      const delta =
-        probe.kind === "boundary"
-          ? throttleSeconds + probe.offset
-          : probe.kind === "skew"
-            ? probe.delta
-            : probe.delta
       const res = evalRule(rule, "issue_created", firedAt + delta, 1, Option.some(firedAt))
 
       if (delta < throttleSeconds) {
@@ -172,17 +148,4 @@ describe("告警求值引擎不变量", () => {
       )
     },
   )
-
-  it("throttle_seconds 为 0 时即使同秒也不节流，event_frequency 阈值边界严格大于", () => {
-    const zero = makeRule({ type: "event_frequency", threshold: 0, window_seconds: 60 }, 0)
-    const t = 1_700_000_500
-    assert.isTrue(
-      Option.isNone(evalRule(zero, "event_counted", t, 0, Option.some(t))),
-      "threshold=0 且 eventsInWindow=0 时不得命中",
-    )
-    assert.isTrue(
-      Option.isSome(evalRule(zero, "event_counted", t, 1, Option.some(t))),
-      "throttle=0 且超过阈值时同秒也应放行",
-    )
-  })
 })

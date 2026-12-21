@@ -10,16 +10,26 @@ import { Option, Schema } from "effect"
 
 import { layoutTrace, traceBoundsOf } from "#/domains/traces/layout.ts"
 
-const decodeTraceId = Schema.decodeUnknownOption(TraceIdSchema)
-const decodeSpan = Schema.decodeUnknownOption(TraceSpanSchema)
-const decodeError = Schema.decodeUnknownOption(TraceErrorSchema)
+const decode =
+  <A, I>(schema: Schema.Codec<A, I>) =>
+  (input: I): A =>
+    Option.getOrThrow(Schema.decodeOption(schema)(input))
 
-const TRACE_ID = Option.getOrThrow(decodeTraceId("1391e2e599eb4dc79d7a13112db3be2a"))
+const decodeTraceId = decode(TraceIdSchema)
+const decodeSpan = decode(TraceSpanSchema)
+const decodeError = decode(TraceErrorSchema)
+
+const TRACE_ID = decodeTraceId("1391e2e599eb4dc79d7a13112db3be2a")
 const TX_EVENT_ID = "11111111111111111111111111111111"
 const ISSUE_ID = "00000000-0000-4000-8000-000000000001"
 
 const spanIdOf = (index: number): string => index.toString(16).padStart(16, "0")
 const eventIdOf = (index: number): string => index.toString(16).padStart(32, "0")
+
+const resolveSpanRef = (ref: number, count: number, danglingBase: number): string | null => {
+  if (ref < 0) return null
+  return ref < count ? spanIdOf(ref) : spanIdOf(danglingBase + ref)
+}
 
 const RawGraphSpanSchema = Schema.Struct({
   parentRef: Schema.Int.check(Schema.isBetween({ minimum: -2, maximum: 15 })),
@@ -35,54 +45,38 @@ const RawGraphErrorSchema = Schema.Struct({
 const buildSpans = (specs: readonly (typeof RawGraphSpanSchema.Type)[]): readonly TraceSpan[] =>
   specs.map((spec, index) => {
     const start = 1_700_000_000 + spec.startOffset
-    const parentId =
-      spec.parentRef < 0
-        ? null
-        : spec.parentRef < specs.length
-          ? spanIdOf(spec.parentRef)
-          : spanIdOf(1000 + spec.parentRef)
-    return Option.getOrThrow(
-      decodeSpan({
-        span_id: spanIdOf(index),
-        parent_span_id: parentId,
-        transaction_event_id: TX_EVENT_ID,
-        is_transaction: index === 0,
-        op: "http.server",
-        description: `span-${index}`,
-        start_timestamp: start,
-        end_timestamp: start + spec.duration,
-        status: "ok",
-        tags: {},
-        measurements: {},
-        release: null,
-        environment: null,
-      }),
-    )
+    return decodeSpan({
+      span_id: spanIdOf(index),
+      parent_span_id: resolveSpanRef(spec.parentRef, specs.length, 1000),
+      transaction_event_id: TX_EVENT_ID,
+      is_transaction: index === 0,
+      op: "http.server",
+      description: `span-${index}`,
+      start_timestamp: start,
+      end_timestamp: start + spec.duration,
+      status: "ok",
+      tags: {},
+      measurements: {},
+      release: null,
+      environment: null,
+    })
   })
 
 const buildErrors = (
   specs: readonly (typeof RawGraphErrorSchema.Type)[],
   spanCount: number,
 ): readonly TraceError[] =>
-  specs.map((spec, index) => {
-    const spanId =
-      spec.spanRef < 0
-        ? null
-        : spec.spanRef < spanCount
-          ? spanIdOf(spec.spanRef)
-          : spanIdOf(2000 + spec.spanRef)
-    return Option.getOrThrow(
-      decodeError({
-        event_id: eventIdOf(index + 1),
-        issue_id: ISSUE_ID,
-        title: `err-${index}`,
-        level: "error",
-        timestamp: 1_700_000_000 + spec.timestampOffset,
-        transaction: null,
-        span_id: spanId,
-      }),
-    )
-  })
+  specs.map((spec, index) =>
+    decodeError({
+      event_id: eventIdOf(index + 1),
+      issue_id: ISSUE_ID,
+      title: `err-${index}`,
+      level: "error",
+      timestamp: 1_700_000_000 + spec.timestampOffset,
+      transaction: null,
+      span_id: resolveSpanRef(spec.spanRef, spanCount, 2000),
+    }),
+  )
 
 const rotate = <T>(items: readonly T[], shift: number): readonly T[] => {
   if (items.length <= 1) return items
@@ -90,10 +84,7 @@ const rotate = <T>(items: readonly T[], shift: number): readonly T[] => {
   return [...items.slice(offset), ...items.slice(0, offset)]
 }
 
-const isReachableFromRoot = (
-  spanId: string,
-  parentById: ReadonlyMap<string, string | undefined>,
-): boolean => {
+const isReachableFromRoot = (spanId: string, parentById: ReadonlyMap<string, string>): boolean => {
   const seen = new Set<string>()
   let current: string | undefined = spanId
   while (current !== undefined) {
@@ -131,13 +122,15 @@ describe("layoutTrace 与 traceBoundsOf 图与区间不变量", () => {
       assert.deepStrictEqual(reversed, nodes, "输入逆序不得改变布局结果")
       assert.deepStrictEqual(rotated, nodes, "输入循环置换不得改变布局结果")
 
-      const parentById = new Map<string, string | undefined>()
+      const parentById = new Map<string, string>()
       for (const span of spans) {
-        const parent = Option.getOrNull(span.parent_span_id)
-        parentById.set(
-          span.span_id,
-          parent !== null && parent !== span.span_id && spanIds.has(parent) ? parent : undefined,
-        )
+        if (
+          Option.isSome(span.parent_span_id) &&
+          span.parent_span_id.value !== span.span_id &&
+          spanIds.has(span.parent_span_id.value)
+        ) {
+          parentById.set(span.span_id, span.parent_span_id.value)
+        }
       }
 
       const indexById = new Map<string, number>()

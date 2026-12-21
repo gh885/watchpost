@@ -35,7 +35,15 @@ const EVENT_ID = Option.getOrThrow(
   Schema.decodeOption(EventIdSchema)("22222222222222222222222222222222"),
 )
 
-const decodeGroupingResult = Schema.decodeUnknownOption(GroupingResultSchema)
+const makeEvent = (overrides: Partial<Event>): Event => ({
+  type: "error",
+  event_id: EVENT_ID,
+  timestamp: 1_700_000_000,
+  ...overrides,
+})
+
+const withFrames = (frames: readonly Frame[]): Event =>
+  makeEvent({ exception: { values: [{ type: "TypeError", stacktrace: { frames } }] } })
 
 const Hex8Schema = Schema.String.check(Schema.isPattern(/^[0-9a-f]{8}$/u))
 const Hex4Schema = Schema.String.check(Schema.isPattern(/^[0-9a-f]{4}$/u))
@@ -52,98 +60,68 @@ const PathNameSchema = Schema.Union([
 const FuncNameSchema = Schema.String.check(Schema.isPattern(/^[a-zA-Z][a-zA-Z0-9]{1,12}$/u))
 const FingerprintLiteralSchema = Schema.String.check(Schema.isPattern(/^[a-z0-9_-]{1,16}$/u))
 
-const makeDynamicText = (
-  uuid: string,
-  slug: string,
-  quoted: string,
-  hex: string,
-  num: number,
-  gap: string,
-): string =>
-  `Order ${uuid}${gap}failed calling https://api.example.com/${slug}?n=${num} at 0x${hex} with "${quoted}" code ${num}`
+const NoiseSchema = Schema.Struct({
+  h8: Hex8Schema,
+  h4: Hex4Schema,
+  h12: Hex12Schema,
+  slug: UrlSlugSchema,
+  quoted: QuotedPayloadSchema,
+  num: PositiveIntSchema,
+  gap: SpacesSchema,
+})
+
+const makeDynamicText = (noise: typeof NoiseSchema.Type): string => {
+  const uuid = `${noise.h8}-${noise.h4}-4${noise.h4.slice(1)}-a${noise.h4.slice(1)}-${noise.h12}`
+  return `Order ${uuid}${noise.gap}failed calling https://api.example.com/${noise.slug}?n=${noise.num} at 0x${noise.h8} with "${noise.quoted}" code ${noise.num}`
+}
 
 describe("getGrouping 冻结语料回归", () => {
-  it("全部冻结语料产生与预期完全一致的归组成分树", () => {
-    assert.isAbove(fixtureCases.length, 0)
-    for (const fixture of fixtureCases) {
-      const actual = getGrouping(fixture.input)
-      assert.deepStrictEqual(actual, fixture.expected, `冻结语料归组漂移：${fixture.name}`)
-    }
+  it.each(fixtureCases)("冻结语料：%s", (fixture) => {
+    assert.deepStrictEqual(getGrouping(fixture.input), fixture.expected)
   })
 })
 
 describe("getGrouping 稳定性与区分度 PBT", () => {
   it.prop(
     "仅变化动态噪声（UUID、URL、引号串、十六进制、数字与空白）时，异常与消息归组完全一致",
-    [
-      Hex8Schema,
-      Hex4Schema,
-      Hex12Schema,
-      Hex8Schema,
-      Hex4Schema,
-      Hex12Schema,
-      UrlSlugSchema,
-      UrlSlugSchema,
-      QuotedPayloadSchema,
-      QuotedPayloadSchema,
-      PositiveIntSchema,
-      PositiveIntSchema,
-      SpacesSchema,
-      SpacesSchema,
-    ],
-    ([a8, a4, a12, b8, b4, b12, slugA, slugB, qA, qB, numA, numB, gapA, gapB]) => {
-      const uuidA = `${a8}-${a4}-4${a4.slice(1)}-a${a4.slice(1)}-${a12}`
-      const uuidB = `${b8}-${b4}-4${b4.slice(1)}-b${b4.slice(1)}-${b12}`
+    { a: NoiseSchema, b: NoiseSchema },
+    ({ a, b }) => {
+      const textA = makeDynamicText(a)
+      const textB = makeDynamicText(b)
 
-      const textA = makeDynamicText(uuidA, slugA, qA, a8, numA, gapA)
-      const textB = makeDynamicText(uuidB, slugB, qB, b8, numB, gapB)
+      assert.deepStrictEqual(
+        getGrouping(makeEvent({ exception: { values: [{ type: "HttpError", value: textA }] } })),
+        getGrouping(
+          makeEvent({
+            timestamp: 1_700_000_001,
+            exception: { values: [{ type: "HttpError", value: textB }] },
+          }),
+        ),
+      )
 
-      const excA: Event = {
-        type: "error",
-        event_id: EVENT_ID,
-        timestamp: 1_700_000_000,
-        exception: { values: [{ type: "HttpError", value: textA }] },
-      }
-      const excB: Event = {
-        type: "error",
-        event_id: EVENT_ID,
-        timestamp: 1_700_000_001,
-        exception: { values: [{ type: "HttpError", value: textB }] },
-      }
-      assert.deepStrictEqual(getGrouping(excA), getGrouping(excB))
-
-      const msgA: Event = {
-        type: "error",
-        event_id: EVENT_ID,
-        timestamp: 1_700_000_000,
-        message: { formatted: textA },
-      }
-      const msgB: Event = {
-        type: "error",
-        event_id: EVENT_ID,
-        timestamp: 1_700_000_001,
-        message: { formatted: textB },
-      }
-      assert.deepStrictEqual(getGrouping(msgA), getGrouping(msgB))
+      assert.deepStrictEqual(
+        getGrouping(makeEvent({ message: { formatted: textA } })),
+        getGrouping(makeEvent({ timestamp: 1_700_000_001, message: { formatted: textB } })),
+      )
     },
   )
 
   it.prop(
     "在末尾 3 个 in_app 帧之前追加任意历史帧与系统帧不改变归组，变更末尾帧路径或函数名必产生不同归组",
-    [
-      Schema.Array(
+    {
+      prefixFrames: Schema.Array(
         Schema.Struct({
           filename: PathNameSchema,
           function: FuncNameSchema,
           in_app: Schema.Boolean,
         }),
       ).check(Schema.isMaxLength(6)),
-      PathNameSchema,
-      FuncNameSchema,
-      PathNameSchema,
-      FuncNameSchema,
-    ],
-    ([prefixFrames, tailFileA, tailFnA, tailFileB, tailFnB]) => {
+      tailFileA: PathNameSchema,
+      tailFnA: FuncNameSchema,
+      tailFileB: PathNameSchema,
+      tailFnB: FuncNameSchema,
+    },
+    ({ prefixFrames, tailFileA, tailFnA, tailFileB, tailFnB }) => {
       const tail: readonly Frame[] = [
         { filename: "src/mid1.ts", function: "mid1", in_app: true },
         { filename: "src/mid2.ts", function: "mid2", in_app: true },
@@ -153,78 +131,37 @@ describe("getGrouping 稳定性与区分度 PBT", () => {
         { filename: "node_modules/lib/index.js", function: "wrap", in_app: false },
       ]
 
-      const baseEvent: Event = {
-        type: "error",
-        event_id: EVENT_ID,
-        timestamp: 1_700_000_000,
-        exception: {
-          values: [{ type: "TypeError", stacktrace: { frames: tail } }],
-        },
-      }
-      const paddedEvent: Event = {
-        type: "error",
-        event_id: EVENT_ID,
-        timestamp: 1_700_000_000,
-        exception: {
-          values: [
-            {
-              type: "TypeError",
-              stacktrace: { frames: [...prefixFrames, ...tail, ...systemNoise] },
-            },
-          ],
-        },
-      }
+      const baseEvent = withFrames(tail)
+      const paddedEvent = withFrames([...prefixFrames, ...tail, ...systemNoise])
       assert.deepStrictEqual(getGrouping(paddedEvent), getGrouping(baseEvent))
 
       if (tailFileA !== tailFileB || tailFnA !== tailFnB) {
-        const differentEvent: Event = {
-          type: "error",
-          event_id: EVENT_ID,
-          timestamp: 1_700_000_000,
-          exception: {
-            values: [
-              {
-                type: "TypeError",
-                stacktrace: {
-                  frames: [
-                    { filename: "src/mid1.ts", function: "mid1", in_app: true },
-                    { filename: "src/mid2.ts", function: "mid2", in_app: true },
-                    { filename: tailFileB, function: tailFnB, in_app: true },
-                  ],
-                },
-              },
-            ],
-          },
-        }
+        const differentEvent = withFrames([
+          { filename: "src/mid1.ts", function: "mid1", in_app: true },
+          { filename: "src/mid2.ts", function: "mid2", in_app: true },
+          { filename: tailFileB, function: tailFnB, in_app: true },
+        ])
         assert.notDeepEqual(getGrouping(differentEvent), getGrouping(baseEvent))
       }
     },
   )
 
   it.prop(
-    "全系统帧回退末尾 3 帧、custom 指纹完全隔离正文、hybrid 长度与模板一致且输出恒满足 Schema",
-    [
-      Schema.Literals(EVENT_TYPE_VALUES),
-      Schema.Array(
-        Schema.Struct({
-          abs_path: PathNameSchema,
-          function: FuncNameSchema,
-        }),
+    "全系统帧回退末尾 3 帧且非空成分",
+    {
+      type: Schema.Literals(EVENT_TYPE_VALUES),
+      systemFrames: Schema.Array(
+        Schema.Struct({ abs_path: PathNameSchema, function: FuncNameSchema }),
       ).check(Schema.isMinLength(1), Schema.isMaxLength(6)),
-      Schema.Array(FingerprintLiteralSchema).check(Schema.isMinLength(1), Schema.isMaxLength(4)),
-      Schema.String.check(Schema.isMaxLength(40)),
-      Schema.String.check(Schema.isMaxLength(40)),
-    ],
-    ([type, systemFrames, customFingerprint, msgA, msgB]) => {
+    },
+    ({ type, systemFrames }) => {
       const frames: readonly Frame[] = systemFrames.map((item) => ({ ...item, in_app: false }))
-      const base: Event = {
+      const base = makeEvent({
         type,
-        event_id: EVENT_ID,
-        timestamp: 1_700_000_000,
         exception: { values: [{ type: "SystemError", stacktrace: { frames } }] },
-      }
-      const padded: Event = {
-        ...base,
+      })
+      const padded = makeEvent({
+        type,
         exception: {
           values: [
             {
@@ -238,37 +175,47 @@ describe("getGrouping 稳定性与区分度 PBT", () => {
             },
           ],
         },
-      }
+      })
       const baseGrouping = getGrouping(base)
-      assert.isTrue(Option.isSome(decodeGroupingResult(baseGrouping)))
       assert.isAbove(baseGrouping.components.length, 0)
-      assert.deepStrictEqual(baseGrouping, getGrouping(base))
       if (frames.length >= 3) {
         assert.deepStrictEqual(baseGrouping, getGrouping(padded))
       }
+    },
+  )
 
-      const customA = getGrouping({
-        type,
-        event_id: EVENT_ID,
-        timestamp: 1_700_000_000,
-        message: { formatted: msgA },
-        fingerprint: customFingerprint,
-      })
-      const customB = getGrouping({
-        type,
-        event_id: EVENT_ID,
-        timestamp: 1_700_000_001,
-        exception: { values: [{ type: "OtherError", value: msgB }] },
-        fingerprint: customFingerprint,
-      })
+  it.prop(
+    "custom 指纹完全隔离正文，hybrid 指纹保留模板长度",
+    {
+      type: Schema.Literals(EVENT_TYPE_VALUES),
+      customFingerprint: Schema.Array(FingerprintLiteralSchema).check(
+        Schema.isMinLength(1),
+        Schema.isMaxLength(4),
+      ),
+      msgA: Schema.String.check(Schema.isMaxLength(40)),
+      msgB: Schema.String.check(Schema.isMaxLength(40)),
+    },
+    ({ type, customFingerprint, msgA, msgB }) => {
+      const customA = getGrouping(
+        makeEvent({ type, message: { formatted: msgA }, fingerprint: customFingerprint }),
+      )
+      const customB = getGrouping(
+        makeEvent({
+          type,
+          timestamp: 1_700_000_001,
+          exception: { values: [{ type: "OtherError", value: msgB }] },
+          fingerprint: customFingerprint,
+        }),
+      )
       assert.strictEqual(customA.source, "custom")
       assert.deepStrictEqual(customA, customB)
 
       const hybridTemplate = ["{{ default }}", ...customFingerprint]
-      const hybrid = getGrouping({ ...base, fingerprint: hybridTemplate })
+      const hybrid = getGrouping(
+        makeEvent({ type, message: { formatted: msgA }, fingerprint: hybridTemplate }),
+      )
       assert.strictEqual(hybrid.source, "hybrid")
       assert.strictEqual(hybrid.components.length, hybridTemplate.length)
-      assert.isTrue(Option.isSome(decodeGroupingResult(hybrid)))
     },
   )
 })

@@ -1,9 +1,8 @@
 import { createHash } from "node:crypto"
 
 import { AssembleStateSchema, ChecksumSchema, type SourceFileType } from "@watchpost/artifacts"
-import { decodeJson } from "@watchpost/testing/effect"
 import { fetchHttp } from "@watchpost/testing/http"
-import { Effect, Schema } from "effect"
+import { Option, Schema } from "effect"
 import { zipSync } from "fflate"
 
 export const AssembleResponseSchema = Schema.Struct({
@@ -11,6 +10,9 @@ export const AssembleResponseSchema = Schema.Struct({
   missingChunks: Schema.Array(ChecksumSchema),
   detail: Schema.NullOr(Schema.String),
 })
+
+const decodeAssembleResponse = (text: string) =>
+  Option.getOrThrow(Schema.decodeOption(Schema.fromJsonString(AssembleResponseSchema))(text))
 
 export type ArtifactFileSpec = {
   readonly archivePath: string
@@ -75,7 +77,7 @@ export const uploadAndAssembleBundle = async (options: {
   const { apiUrl, token, organizationSlug: org, projectSlug: project, release, files } = options
   const bundle = buildArtifactArchive({ org, project, release, files })
   const auth = { authorization: `Bearer ${token}` }
-  const prefix = `${apiUrl}/api/0/organizations/${org}`
+  const prefix = `${apiUrl}/api/0/organizations/${encodeURIComponent(org)}`
 
   const upload = await fetchHttp(`${prefix}/chunk-upload/`, {
     method: "POST",
@@ -97,7 +99,7 @@ export const uploadAndAssembleBundle = async (options: {
   if (assemble.status < 200 || assemble.status >= 300) {
     throw new Error(`产物组装失败：HTTP ${assemble.status} ${assemble.text}`)
   }
-  const assembled = await Effect.runPromise(decodeJson(AssembleResponseSchema, assemble.text))
+  const assembled = decodeAssembleResponse(assemble.text)
   if (assembled.state !== "created" && assembled.state !== "ok") {
     throw new Error(`产物组装状态异常：${assembled.state} (${assembled.detail ?? ""})`)
   }
