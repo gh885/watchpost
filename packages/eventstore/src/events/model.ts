@@ -1,6 +1,5 @@
 import {
   EventSchema,
-  GROUPING_STRATEGY,
   GroupingSourceSchema,
   LevelSchema,
   LocationSchema,
@@ -12,7 +11,7 @@ import { Schema } from "effect"
 export const optionalString = Schema.OptionFromNullOr(Schema.String)
 
 export const GroupingSchema = Schema.Struct({
-  strategy: Schema.Literal(GROUPING_STRATEGY),
+  strategy: Schema.String,
   source: GroupingSourceSchema,
   components: Schema.Array(Schema.String),
   hash: Schema.String,

@@ -16,4 +16,9 @@ export {
   type SocialProviders,
 } from "../session/auth.ts"
 export { identityLayer } from "../session/layer.ts"
-export { tokenStoreLayer, userTokenStoreLayer } from "../token/postgres.ts"
+export {
+  listOrganizationTokens,
+  revokeAuthToken,
+  tokenStoreLayer,
+  userTokenStoreLayer,
+} from "../token/postgres.ts"

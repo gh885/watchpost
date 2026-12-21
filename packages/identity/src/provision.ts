@@ -166,6 +166,9 @@ export const provisionToken = Effect.fn("identity.provisionToken")(function* (
   Database | Db | Digest.Digest | SecureRandom.SecureRandom
 > {
   if (input.scopes.length === 0) return yield* invalid("至少需要一个 scope")
+  if (Option.isSome(input.expiresInDays) && input.expiresInDays.value <= 0) {
+    return yield* invalid("--expires-in-days 必须大于 0")
+  }
   const subject = yield* resolveSubject(input)
   const issued = yield* issueAuthToken({
     ...subject,
@@ -173,7 +176,7 @@ export const provisionToken = Effect.fn("identity.provisionToken")(function* (
     scopes: input.scopes,
     projectIds: input.projectIds,
     expiresInDays: input.expiresInDays,
-    requireEnabledProjects: false,
+    requireEnabledProjects: true,
   })
   return { tokenId: issued.tokenId, scopes: issued.scopes, token: issued.token }
 })

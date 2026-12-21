@@ -93,7 +93,7 @@ export const listIssues = Effect.fn("IssueStore.list")(function* (
           db,
           events,
           projectId,
-          page.items.map((r) => r.issue.id),
+          page.items.map((r) => ({ id: r.issue.id, category: r.issue.issue_category })),
           Option.getOrElse(options.trend, () => "auto" as const),
           window,
           envScope,

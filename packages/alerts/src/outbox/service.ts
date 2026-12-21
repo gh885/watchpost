@@ -42,7 +42,11 @@ export class NotificationOutbox extends Context.Service<
       deliveryId: string,
     ) => Effect.Effect<Option.Option<DeliveryRecord>, AlertStoreError, Db>
     readonly complete: (delivery: Delivery) => Effect.Effect<boolean, AlertError, Db>
-    readonly fail: (delivery: Delivery, options: FailOptions) => Effect.Effect<boolean, AlertError>
-    readonly exhaust: (delivery: Delivery) => Effect.Effect<boolean, AlertError>
+    readonly fail: (
+      delivery: Delivery,
+      options: FailOptions,
+    ) => Effect.Effect<boolean, AlertError, Db>
+    readonly exhaust: (delivery: Delivery) => Effect.Effect<boolean, AlertError, Db>
+    readonly prune: (before: Date, batchSize: number) => Effect.Effect<number, AlertError, Db>
   }
 >()("watchpost/alerts/NotificationOutbox") {}

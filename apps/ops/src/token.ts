@@ -15,6 +15,8 @@ const print = logJson(
   }),
 )
 
+const positiveInt = Schema.Int.check(Schema.isGreaterThan(0))
+
 runCli(
   Command.make(
     "issue-token",
@@ -24,7 +26,7 @@ runCli(
       organization: Flag.String("organization").pipe(Flag.withSchema(SlugSchema), Flag.optional),
       scopes: Flag.String("scopes").pipe(Flag.withSchema(Schema.String)),
       projects: Flag.String("projects").pipe(Flag.optional),
-      expiresInDays: Flag.Int("expires-in-days").pipe(Flag.optional),
+      expiresInDays: Flag.Int("expires-in-days").pipe(Flag.withSchema(positiveInt), Flag.optional),
     },
     Effect.fn("ops.issueToken")(function* ({ scopes, projects, ...rest }) {
       const provisioned = yield* provisionToken({

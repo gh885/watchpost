@@ -1,4 +1,4 @@
-import { Db, atDatabase, epochIntervals, toDate } from "@watchpost/postgres"
+import { Db, atDatabase, deleteInBatches, epochIntervals, toDate } from "@watchpost/postgres"
 import { ProjectIdSchema, type ProjectId } from "@watchpost/projects"
 import { USAGE_OUTCOME_VALUES, type UsageBucket } from "@watchpost/wire"
 import { and, asc, eq, gte, inArray, lt, sql } from "drizzle-orm"
@@ -186,12 +186,13 @@ export const outcomeStoreLayer = Layer.succeed(
       return buckets satisfies UsageBucket[]
     }),
     series,
-    prune: Effect.fn("OutcomeStore.prune")(function* (before) {
-      const result = yield* (yield* Db)
-        .delete(ingestOutcomes)
-        .where(lt(ingestOutcomes.receivedAt, before))
-        .pipe(atDatabase)
-      return result.rowCount ?? 0
+    prune: Effect.fn("OutcomeStore.prune")(function* (before, batchSize = 1000) {
+      return yield* deleteInBatches(
+        yield* Db,
+        ingestOutcomes,
+        lt(ingestOutcomes.receivedAt, before),
+        batchSize,
+      )
     }),
   }),
 )

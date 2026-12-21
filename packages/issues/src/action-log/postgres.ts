@@ -4,6 +4,7 @@ import {
   atDatabase,
   atDecode,
   decodeRows,
+  deleteInBatches,
   epochOf,
   slicePage,
   toDate,
@@ -181,12 +182,16 @@ const advance = Effect.fn("ActionLog.advance")(function* (name: string, position
     .pipe(atDatabase)
 })
 
-const pruneOccurrences = Effect.fn("ActionLog.pruneOccurrences")(function* (before: Date) {
-  const result = yield* (yield* Db)
-    .delete(issueActionLog)
-    .where(and(eq(issueActionLog.type, "event_counted"), lt(issueActionLog.occurredAt, before)))
-    .pipe(atDatabase)
-  return result.rowCount ?? 0
+const pruneOccurrences = Effect.fn("ActionLog.pruneOccurrences")(function* (
+  before: Date,
+  batchSize?: number,
+) {
+  return yield* deleteInBatches(
+    yield* Db,
+    issueActionLog,
+    sql`${eq(issueActionLog.type, "event_counted")} and ${lt(issueActionLog.occurredAt, before)}`,
+    batchSize ?? 1000,
+  )
 })
 
 export const actionLogLayer = Layer.succeed(

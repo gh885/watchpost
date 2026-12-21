@@ -78,5 +78,9 @@ export class AlertStore extends Context.Service<
       issueId: IssueId,
     ) => Effect.Effect<Option.Option<number>, AlertStoreError, Db>
     readonly record: (input: HitInput) => Effect.Effect<void, AlertStoreError, Db>
+    readonly pruneHits: (
+      before: Date,
+      batchSize: number,
+    ) => Effect.Effect<number, AlertStoreError, Db>
   }
 >()("watchpost/alerts/AlertStore") {}

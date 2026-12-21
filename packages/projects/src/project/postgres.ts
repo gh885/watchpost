@@ -102,6 +102,23 @@ const insertProjectGraph = (
     return undefined
   })
 
+const projectConfigPatch = (input: {
+  readonly projectRoot: Option.Option<Option.Option<string>>
+  readonly eventQuotaPerHour: Option.Option<Option.Option<number>>
+  readonly transactionQuotaPerHour: Option.Option<Option.Option<number>>
+}) => ({
+  ...(Option.isSome(input.projectRoot)
+    ? { projectRoot: Option.getOrNull(input.projectRoot.value) }
+    : {}),
+  ...(Option.isSome(input.eventQuotaPerHour)
+    ? { eventQuotaPerHour: Option.getOrNull(input.eventQuotaPerHour.value) }
+    : {}),
+  ...(Option.isSome(input.transactionQuotaPerHour)
+    ? { transactionQuotaPerHour: Option.getOrNull(input.transactionQuotaPerHour.value) }
+    : {}),
+  configRevision: sql`${projects.configRevision} + 1`,
+})
+
 export const projectStoreLayer = Layer.effect(
   ProjectStore,
   Effect.gen(function* () {
@@ -230,21 +247,9 @@ export const projectStoreLayer = Layer.effect(
           .pipe(atDatabase, Effect.flatMap(decodeConfigFirst))
       }),
       updateConfig: Effect.fn("ProjectStore.updateConfig")(function* (projectId, input) {
-        const patch = {
-          ...(Option.isSome(input.projectRoot)
-            ? { projectRoot: Option.getOrNull(input.projectRoot.value) }
-            : {}),
-          ...(Option.isSome(input.eventQuotaPerHour)
-            ? { eventQuotaPerHour: Option.getOrNull(input.eventQuotaPerHour.value) }
-            : {}),
-          ...(Option.isSome(input.transactionQuotaPerHour)
-            ? { transactionQuotaPerHour: Option.getOrNull(input.transactionQuotaPerHour.value) }
-            : {}),
-          configRevision: sql`${projects.configRevision} + 1`,
-        }
         const [row] = yield* db
           .update(projects)
-          .set(patch)
+          .set(projectConfigPatch(input))
           .where(enabledProject(projectId))
           .returning(configSelection)
           .pipe(atDatabase)
@@ -311,9 +316,9 @@ export const provisionProject = Effect.fn("projects.provision")(function* (
 
 export type ConfigureProjectInput = {
   readonly projectId: ProjectId
-  readonly projectRoot: Option.Option<string>
-  readonly eventQuotaPerHour: Option.Option<number>
-  readonly transactionQuotaPerHour: Option.Option<number>
+  readonly projectRoot: Option.Option<Option.Option<string>>
+  readonly eventQuotaPerHour: Option.Option<Option.Option<number>>
+  readonly transactionQuotaPerHour: Option.Option<Option.Option<number>>
 }
 
 export type ConfiguredProject = {
@@ -321,18 +326,27 @@ export type ConfiguredProject = {
   readonly configRevision: number
 }
 
+const requirePositiveQuota = (value: Option.Option<Option.Option<number>>, label: string) =>
+  Option.isSome(value) && Option.isSome(value.value) && value.value.value <= 0
+    ? Effect.fail(new InvalidError({ reason: `${label} 必须为正整数` }))
+    : Effect.void
+
 export const configureProject = Effect.fn("projects.configure")(function* (
   input: ConfigureProjectInput,
 ): Effect.fn.Return<Option.Option<ConfiguredProject>, ProjectError, Db> {
+  if (
+    Option.isNone(input.projectRoot) &&
+    Option.isNone(input.eventQuotaPerHour) &&
+    Option.isNone(input.transactionQuotaPerHour)
+  ) {
+    return yield* new InvalidError({ reason: "至少需要修改一项配置" })
+  }
+  yield* requirePositiveQuota(input.eventQuotaPerHour, "eventQuotaPerHour")
+  yield* requirePositiveQuota(input.transactionQuotaPerHour, "transactionQuotaPerHour")
   const [row] = yield* (yield* Db)
     .update(projects)
-    .set({
-      projectRoot: Option.getOrNull(input.projectRoot),
-      eventQuotaPerHour: Option.getOrNull(input.eventQuotaPerHour),
-      transactionQuotaPerHour: Option.getOrNull(input.transactionQuotaPerHour),
-      configRevision: sql`${projects.configRevision} + 1`,
-    })
-    .where(eq(projects.id, input.projectId))
+    .set(projectConfigPatch(input))
+    .where(enabledProject(input.projectId))
     .returning({ configRevision: projects.configRevision })
     .pipe(atDatabase)
   return row === undefined

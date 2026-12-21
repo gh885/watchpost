@@ -6,6 +6,7 @@ import {
   atDecode,
   decodeRow,
   decodeRows,
+  deleteInBatches,
   epochMillis,
   msCursorBefore,
   msCursorEpoch,
@@ -383,33 +384,30 @@ export const artifactStoreLayer = (options: { readonly retentionDays: number }) 
               hours: ARTIFACTS_CHUNK_RETENTION_HOURS,
             }),
           )
-          const removedChunks = yield* db
-            .delete(artifactChunks)
-            .where(lt(artifactChunks.createdAt, chunkCutoff))
-            .pipe(atDatabase)
-          const removedBundles = yield* db
-            .delete(artifactBundles)
-            .where(lt(artifactBundles.expiresAt, now))
-            .returning({ checksum: artifactBundles.checksum })
-            .pipe(atDatabase)
-          const checksums = removedBundles.map((bundle) => bundle.checksum)
-          if (checksums.length > 0) {
-            yield* db
-              .delete(artifactBlobs)
-              .where(
-                and(
-                  inArray(artifactBlobs.checksum, checksums),
-                  notExists(
-                    db
-                      .select({ one: sql`1` })
-                      .from(artifactBundles)
-                      .where(eq(artifactBundles.checksum, artifactBlobs.checksum)),
-                  ),
-                ),
-              )
-              .pipe(atDatabase)
-          }
-          return { chunks: removedChunks.rowCount ?? 0, bundles: removedBundles.length }
+          const chunks = yield* deleteInBatches(
+            db,
+            artifactChunks,
+            lt(artifactChunks.createdAt, chunkCutoff),
+            1000,
+          )
+          const bundles = yield* deleteInBatches(
+            db,
+            artifactBundles,
+            lt(artifactBundles.expiresAt, now),
+            1000,
+          )
+          yield* deleteInBatches(
+            db,
+            artifactBlobs,
+            notExists(
+              db
+                .select({ one: sql`1` })
+                .from(artifactBundles)
+                .where(eq(artifactBundles.checksum, artifactBlobs.checksum)),
+            ),
+            1000,
+          )
+          return { chunks, bundles }
         }),
       })
     }),

@@ -8,6 +8,7 @@ import {
   decodeFirst,
   decodeRow,
   decodeRows,
+  deleteInBatches,
   epochOf,
   epochOfNullable,
   exhaustLease,
@@ -15,7 +16,7 @@ import {
   whenSome,
   type Queryable,
 } from "@watchpost/postgres"
-import { and, desc, eq, sql } from "drizzle-orm"
+import { and, desc, eq, inArray, lt, sql } from "drizzle-orm"
 import { Effect, Layer, Option, Schema } from "effect"
 
 import { AlertActionSchema } from "../rule/model.ts"
@@ -93,7 +94,6 @@ export const enqueue = Effect.fn("alerts.enqueue")(function* (
 export const notificationOutboxLayer = Layer.effect(
   NotificationOutbox,
   Effect.gen(function* () {
-    const connection = yield* Db
     const database = yield* Database
     return NotificationOutbox.of({
       claim: Effect.fn("NotificationOutbox.claim")(function* (leaseSeconds) {
@@ -145,6 +145,7 @@ export const notificationOutboxLayer = Layer.effect(
               eq(notificationOutbox.id, deliveryId),
               eq(notificationOutbox.state, "failed"),
               sql`exists (select 1 from ${alertHits} where ${alertHits.id} = ${notificationOutbox.hitId} and ${alertHits.projectId} = ${projectId})`,
+              sql`exists (select 1 from ${alertRules} where ${alertRules.id} = ${notificationOutbox.ruleId})`,
             ),
           )
           .pipe(atDatabase)
@@ -164,13 +165,21 @@ export const notificationOutboxLayer = Layer.effect(
         )
       }),
       fail: Effect.fn("NotificationOutbox.fail")(function* (delivery, options) {
-        return yield* failLease(connection, notificationOutbox, delivery, {
+        return yield* failLease(yield* Db, notificationOutbox, delivery, {
           retryAfter: options.retryAfter,
           lastError: options.reason,
         })
       }),
       exhaust: Effect.fn("NotificationOutbox.exhaust")(function* (delivery) {
-        return yield* exhaustLease(connection, notificationOutbox, delivery)
+        return yield* exhaustLease(yield* Db, notificationOutbox, delivery)
+      }),
+      prune: Effect.fn("NotificationOutbox.prune")(function* (before, batchSize) {
+        return yield* deleteInBatches(
+          yield* Db,
+          notificationOutbox,
+          sql`${inArray(notificationOutbox.state, ["delivered", "failed"])} and ${lt(notificationOutbox.createdAt, before)}`,
+          batchSize,
+        )
       }),
     })
   }),

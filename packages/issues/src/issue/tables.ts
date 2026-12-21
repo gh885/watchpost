@@ -184,6 +184,16 @@ export const issueOccurrences = snakeCase.table(
     ),
     index("issue_occurrences_received_at_idx").on(table.receivedAt),
     index("issue_occurrences_project_trace_id_idx").on(table.projectId, table.traceId),
+    index("issue_occurrences_project_issue_user_key_idx").on(
+      table.projectId,
+      table.issueId,
+      table.userKey,
+    ),
+    index("issue_occurrences_project_env_timestamp_idx").on(
+      table.projectId,
+      table.environment,
+      table.timestamp,
+    ),
   ],
 )
 

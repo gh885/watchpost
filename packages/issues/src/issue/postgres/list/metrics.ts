@@ -4,7 +4,12 @@ import { and, count, countDistinct, eq, exists, gte, inArray, lt, sql, type SQL 
 import { DateTime, Duration, Effect, Option } from "effect"
 
 import type { EventTable } from "../../event-table.ts"
-import type { IssueEvidenceData, IssueEvidenceDisplay, IssueTrendRange } from "../../model.ts"
+import type {
+  IssueCategory,
+  IssueEvidenceData,
+  IssueEvidenceDisplay,
+  IssueTrendRange,
+} from "../../model.ts"
 import type { TimeWindowOptions } from "../../service.ts"
 import { decodeIssue, issueOccurrences, issues } from "../../tables.ts"
 
@@ -249,7 +254,7 @@ export const issueStats = Effect.fn("issues.stats")(function* (
   db: Queryable,
   events: EventTable,
   projectId: ProjectId,
-  ids: readonly string[],
+  targets: readonly { readonly id: string; readonly category: IssueCategory }[],
   trend: IssueTrendRange,
   window: { readonly start: number; readonly end: number },
   environments: readonly string[],
@@ -261,7 +266,7 @@ export const issueStats = Effect.fn("issues.stats")(function* (
       : TREND_BUCKETS[trend]
   const startSeconds = trend === "auto" ? window.start : window.end - bucket.seconds * bucket.count
   const stats = new Map<string, IssueStatEntry>(
-    ids.map((id) => [
+    targets.map(({ id }) => [
       id,
       {
         users: 0,
@@ -273,29 +278,39 @@ export const issueStats = Effect.fn("issues.stats")(function* (
       },
     ]),
   )
-  yield* collectSourceStats(
-    db,
-    events,
-    projectId,
-    ids,
-    bucket,
-    startSeconds,
-    window,
-    environments,
-    release,
-    stats,
-  )
-  yield* collectSourceStats(
-    db,
-    issueOccurrences,
-    projectId,
-    ids,
-    bucket,
-    startSeconds,
-    window,
-    environments,
-    release,
-    stats,
-  )
+  const errorIds = targets
+    .filter((target) => target.category !== "performance")
+    .map((target) => target.id)
+  const performanceIds = targets
+    .filter((target) => target.category === "performance")
+    .map((target) => target.id)
+  if (errorIds.length > 0) {
+    yield* collectSourceStats(
+      db,
+      events,
+      projectId,
+      errorIds,
+      bucket,
+      startSeconds,
+      window,
+      environments,
+      release,
+      stats,
+    )
+  }
+  if (performanceIds.length > 0) {
+    yield* collectSourceStats(
+      db,
+      issueOccurrences,
+      projectId,
+      performanceIds,
+      bucket,
+      startSeconds,
+      window,
+      environments,
+      release,
+      stats,
+    )
+  }
   return stats
 }, atDatabase)

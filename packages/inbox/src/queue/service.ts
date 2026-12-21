@@ -22,8 +22,8 @@ export class IngestQueue extends Context.Service<
     readonly fail: (
       delivery: Delivery,
       options: { readonly retryAfter: Option.Option<number>; readonly failure: Failure },
-    ) => Effect.Effect<boolean, IngestError>
-    readonly exhaust: (delivery: Delivery) => Effect.Effect<boolean, IngestError>
-    readonly prune: (before: Date) => Effect.Effect<number, IngestError, Db>
+    ) => Effect.Effect<boolean, IngestError, Db>
+    readonly exhaust: (delivery: Delivery) => Effect.Effect<boolean, IngestError, Db>
+    readonly prune: (before: Date, batchSize?: number) => Effect.Effect<number, IngestError, Db>
   }
 >()("watchpost/ingest/IngestQueue") {}

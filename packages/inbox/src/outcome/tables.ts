@@ -16,6 +16,7 @@ export const ingestOutcomes = snakeCase.table(
     receivedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
   },
   (table) => [
+    index("ingest_outcomes_received_at_idx").on(table.receivedAt),
     index("ingest_outcomes_project_received_at_idx").on(table.projectId, table.receivedAt),
     index("ingest_outcomes_project_outcome_received_at_idx").on(
       table.projectId,

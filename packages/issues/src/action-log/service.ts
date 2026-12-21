@@ -44,6 +44,9 @@ export class ActionLog extends Context.Service<
       name: string,
       position: ActionPosition,
     ) => Effect.Effect<void, ActionError, Db>
-    readonly pruneOccurrences: (before: Date) => Effect.Effect<number, ActionError, Db>
+    readonly pruneOccurrences: (
+      before: Date,
+      batchSize?: number,
+    ) => Effect.Effect<number, ActionError, Db>
   }
 >()("watchpost/issues/ActionLog") {}
