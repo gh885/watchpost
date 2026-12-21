@@ -13,7 +13,7 @@ import { Effect, Layer, Redacted, Schema } from "effect"
 import { HttpRouter } from "effect/http"
 
 import { teamAccess, type TeamAccess } from "./access.ts"
-import { resolveCredential } from "./session.ts"
+import { authenticateCaller, authorizeCaller } from "./session.ts"
 
 const DENIAL_DETAILS = {
   OutsideOrganization: "不在该组织",
@@ -42,12 +42,15 @@ export const authorization = Layer.effect(
     return Authorization.of({
       bearer: Effect.fn("auth.authorize")(function* (httpEffect, { credential }) {
         const route = yield* HttpRouter.RouteContext
+        const caller = yield* authenticateCaller(Redacted.value(credential)).pipe(
+          Effect.provide(services),
+        )
         const projectId = yield* decodeProjectId(route.params.projectId ?? "").pipe(
           Effect.mapError(() => new DeniedError({ detail: "项目访问被拒绝" })),
         )
         const project = yield* projects.get(projectId)
-        const { actor, scopes } = yield* resolveCredential({
-          token: Redacted.value(credential),
+        const { actor, scopes } = yield* authorizeCaller({
+          caller,
           organizationId: project.organizationId,
           projectId,
           organizationMismatchDetail: "项目不属于该组织",

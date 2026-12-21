@@ -11,6 +11,9 @@ import {
   decodeRows,
   deleteInBatches,
   epochOf,
+  msCursorBefore,
+  msCursorEpoch,
+  msTruncated,
   slicePage,
   toDate,
   whenSome,
@@ -149,6 +152,7 @@ export const eventStoreLayer = Layer.succeed(
           device: events.device,
           url: events.url,
           trace_id: events.traceId,
+          cursorAt: msCursorEpoch(events.receivedAt),
         })
         .from(events)
         .where(
@@ -157,18 +161,16 @@ export const eventStoreLayer = Layer.succeed(
             whenSome(options.issueId, (issueId) => eq(events.issueId, issueId)),
             ...eventConditions(options),
             searchFilter,
-            whenSome(
-              options.cursor,
-              (cursor) =>
-                sql`(${events.receivedAt}, ${events.id}) < (${new Date(cursor.timestamp)}, ${cursor.id}::uuid)`,
+            whenSome(options.cursor, (cursor) =>
+              msCursorBefore(events.receivedAt, events.id, cursor.timestamp, cursor.id),
             ),
           ),
         )
-        .orderBy(desc(events.receivedAt), desc(events.id))
+        .orderBy(desc(msTruncated(events.receivedAt)), desc(events.id))
         .limit(options.limit + 1)
         .pipe(atDatabase)
       const page = slicePage(rows, options.limit, (last) => ({
-        timestamp: last.received_at * 1000,
+        timestamp: last.cursorAt,
         id: last.id,
       }))
       return { items: yield* decodeEventSummaries(page.items), nextCursor: page.nextCursor }

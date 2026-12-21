@@ -150,33 +150,48 @@ export const projectStoreLayer = Layer.effect(
         return yield* summaryOf(projectId)
       }),
       update: Effect.fn("ProjectStore.update")(function* (projectId, input) {
-        const found = yield* database
-          .transaction(
-            Effect.gen(function* () {
-              const tx = yield* Db
-              const existing = yield* tx
+        const found = yield* database.transaction(
+          Effect.gen(function* () {
+            const tx = yield* Db
+            const [existing] = yield* tx
+              .select({ id: projects.id, organizationId: projects.organizationId })
+              .from(projects)
+              .where(enabledProject(projectId))
+              .limit(1)
+            if (existing === undefined) return false
+            if (Option.isSome(input.slug)) {
+              const conflict = yield* tx
                 .select({ id: projects.id })
                 .from(projects)
-                .where(enabledProject(projectId))
+                .where(
+                  and(
+                    eq(projects.organizationId, existing.organizationId),
+                    eq(projects.slug, input.slug.value),
+                    eq(projects.enabled, true),
+                    sql`${projects.id} <> ${projectId}`,
+                  ),
+                )
                 .limit(1)
-              if (existing.length === 0) return false
-              const patch = {
-                ...(Option.isSome(input.slug) ? { slug: input.slug.value } : {}),
-                ...(Option.isSome(input.platform) ? { platform: input.platform.value } : {}),
+              if (conflict.length > 0) {
+                return yield* new InvalidError({ reason: `项目 slug 已存在: ${input.slug.value}` })
               }
-              if (Object.keys(patch).length > 0) {
-                yield* tx.update(projects).set(patch).where(eq(projects.id, projectId))
-              }
-              if (Option.isSome(input.teamIds)) {
-                yield* tx.delete(projectTeams).where(eq(projectTeams.projectId, projectId))
-                yield* tx
-                  .insert(projectTeams)
-                  .values(input.teamIds.value.map((teamId) => ({ projectId, teamId })))
-              }
-              return true
-            }),
-          )
-          .pipe(atDatabase)
+            }
+            const patch = {
+              ...(Option.isSome(input.slug) ? { slug: input.slug.value } : {}),
+              ...(Option.isSome(input.platform) ? { platform: input.platform.value } : {}),
+            }
+            if (Object.keys(patch).length > 0) {
+              yield* tx.update(projects).set(patch).where(eq(projects.id, projectId))
+            }
+            if (Option.isSome(input.teamIds)) {
+              yield* tx.delete(projectTeams).where(eq(projectTeams.projectId, projectId))
+              yield* tx
+                .insert(projectTeams)
+                .values(input.teamIds.value.map((teamId) => ({ projectId, teamId })))
+            }
+            return true
+          }),
+        )
         return found ? Option.some(yield* summaryOf(projectId)) : Option.none()
       }),
       remove: Effect.fn("ProjectStore.remove")(function* (projectId) {

@@ -93,12 +93,14 @@ export type IssueSearchCondition =
       readonly kind: "date-range"
       readonly field: "first_seen" | "last_seen"
       readonly range: DateRange
+      readonly negated: boolean
     }
   | {
       readonly kind: "date-relative"
       readonly field: "first_seen" | "last_seen"
       readonly sign: "+" | "-"
       readonly seconds: number
+      readonly negated: boolean
     }
 
 export type IssueSearchNode = SearchExpressionNode<IssueSearchCondition>
@@ -184,15 +186,21 @@ const dateCondition = (
   if (token.filterType === FilterType.RELATIVE_DATE) {
     const relative = token.relativeDate
     if (relative === undefined) return null
-    return { kind: "date-relative", field, sign: relative.sign, seconds: relative.seconds }
+    return {
+      kind: "date-relative",
+      field,
+      sign: relative.sign,
+      seconds: relative.seconds,
+      negated: token.negated,
+    }
   }
   if (token.filterType === FilterType.SPECIFIC_DATE) {
     const range = specificDateRange(token.value)
-    return range === null ? null : { kind: "date-range", field, range }
+    return range === null ? null : { kind: "date-range", field, range, negated: token.negated }
   }
   if (token.filterType === FilterType.DATE) {
     const range = comparisonDateRange(token.operator, token.value)
-    return range === null ? null : { kind: "date-range", field, range }
+    return range === null ? null : { kind: "date-range", field, range, negated: token.negated }
   }
   return null
 }

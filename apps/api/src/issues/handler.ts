@@ -1,5 +1,7 @@
 import { CurrentActor, api, type IssueId, type ProjectId } from "@watchpost/contract"
 import { EventStore } from "@watchpost/eventstore/service"
+import { InvalidError } from "@watchpost/failure"
+import { MembershipStore } from "@watchpost/identity/service"
 import {
   ActionLog,
   IssueStore,
@@ -7,6 +9,7 @@ import {
   type IssueIgnoreInput,
 } from "@watchpost/issues/service"
 import { Database, type Db } from "@watchpost/postgres"
+import { ProjectStore } from "@watchpost/projects/service"
 import { ReleaseStore } from "@watchpost/releases/service"
 import { nowEpochSeconds } from "@watchpost/runtime/runtime"
 import { Effect, Option } from "effect"
@@ -44,6 +47,8 @@ export const issuesHandlers = HttpApiBuilder.group(api, "issues", (handlers) =>
     const actionLog = yield* ActionLog
     const events = yield* EventStore
     const releases = yield* ReleaseStore
+    const projects = yield* ProjectStore
+    const memberships = yield* MembershipStore
     const database = yield* Database
     const pageSize = yield* PageSize
 
@@ -62,14 +67,23 @@ export const issuesHandlers = HttpApiBuilder.group(api, "issues", (handlers) =>
     })
 
     const mutateIssue = Effect.fnUntraced(function* <A>(
-      issueId: IssueId,
+      rawIssueId: IssueId,
       extraSpan: Record<string, unknown>,
-      action: (projectId: ProjectId, actorId: string) => Effect.Effect<A, IssueError, Db>,
+      action: (
+        projectId: ProjectId,
+        issueId: IssueId,
+        actorId: string,
+      ) => Effect.Effect<A, IssueError, Db>,
     ) {
       const projectId = yield* requireProject("event:write")
       const actorId = yield* CurrentActor
-      yield* Effect.annotateCurrentSpan({ issueId, ...extraSpan })
-      return yield* tx(action(projectId, actorId))
+      return yield* tx(
+        Effect.gen(function* () {
+          const issueId = yield* store.resolveId(projectId, rawIssueId)
+          yield* Effect.annotateCurrentSpan({ issueId, ...extraSpan })
+          return yield* action(projectId, issueId, actorId)
+        }),
+      )
     })
 
     const batchIssues = Effect.fnUntraced(function* (
@@ -209,15 +223,23 @@ export const issuesHandlers = HttpApiBuilder.group(api, "issues", (handlers) =>
         return yield* mutateIssue(
           params.issueId,
           { priority: payload.priority },
-          (projectId, actorId) =>
-            store.setPriority(projectId, params.issueId, payload.priority, actorId),
+          (projectId, issueId, actorId) =>
+            store.setPriority(projectId, issueId, payload.priority, actorId),
         )
       }),
       setIssueAssignee: Effect.fn("issues.setAssignee")(function* ({ params, payload }) {
-        return yield* mutateIssue(params.issueId, {}, (projectId, actorId) =>
+        const projectId = yield* requireProject("event:write")
+        if (payload.assigneeId !== null) {
+          const project = yield* projects.get(projectId)
+          const role = yield* memberships.role(project.organizationId, payload.assigneeId)
+          if (Option.isNone(role)) {
+            return yield* new InvalidError({ detail: "指派用户不属于该项目所属组织" })
+          }
+        }
+        return yield* mutateIssue(params.issueId, {}, (resolvedProjectId, issueId, actorId) =>
           store.setAssignee(
-            projectId,
-            params.issueId,
+            resolvedProjectId,
+            issueId,
             Option.fromNullOr(payload.assigneeId),
             actorId,
           ),
@@ -288,14 +310,14 @@ export const issuesHandlers = HttpApiBuilder.group(api, "issues", (handlers) =>
         return yield* mutateIssue(
           params.issueId,
           { status: payload.status },
-          (projectId, actorId) =>
-            store.setStatus(projectId, params.issueId, payload.status, actorId, resolution, ignore),
+          (projectId, issueId, actorId) =>
+            store.setStatus(projectId, issueId, payload.status, actorId, resolution, ignore),
         )
       }),
       deleteIssue: Effect.fn("issues.delete")(function* ({ params }) {
         return {
-          deleted: yield* mutateIssue(params.issueId, {}, (projectId, actorId) =>
-            store.delete(projectId, params.issueId, actorId),
+          deleted: yield* mutateIssue(params.issueId, {}, (projectId, issueId, actorId) =>
+            store.delete(projectId, issueId, actorId),
           ),
         }
       }),

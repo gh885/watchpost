@@ -217,7 +217,13 @@ describe("Issue 搜索 Sentry 语法解析契约", () => {
     })
     assert.deepStrictEqual(expressionOf("first_seen:-24h"), {
       kind: "condition",
-      condition: { kind: "date-relative", field: "first_seen", sign: "-", seconds: 86400 },
+      condition: {
+        kind: "date-relative",
+        field: "first_seen",
+        sign: "-",
+        seconds: 86400,
+        negated: false,
+      },
     })
     assert.deepStrictEqual(expressionOf("last_seen:>2024-01-01T00:00:00Z"), {
       kind: "condition",
@@ -225,6 +231,7 @@ describe("Issue 搜索 Sentry 语法解析契约", () => {
         kind: "date-range",
         field: "last_seen",
         range: { from: { at: 1704067200000, inclusive: false } },
+        negated: false,
       },
     })
     assert.deepStrictEqual(expressionOf("server:example.com !has:release"), {

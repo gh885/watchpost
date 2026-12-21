@@ -25,7 +25,6 @@ export type ArtifactError =
   | DeniedError
   | InvalidError
   | NotFoundError
-  | TooLargeError
   | UnavailableError
 
 export type StoredChunk = {
@@ -63,7 +62,9 @@ export class ArtifactStore extends Context.Service<
       organizationId: OrganizationId,
       chunks: readonly StoredChunk[],
     ) => Effect.Effect<number, ArtifactError>
-    readonly assemble: (request: AssembleRequest) => Effect.Effect<AssembleResult, ArtifactError>
+    readonly assemble: (
+      request: AssembleRequest,
+    ) => Effect.Effect<AssembleResult, ArtifactError | TooLargeError>
     readonly bundlesForDebugIds: (
       projectId: ProjectId,
       debugIds: readonly string[],

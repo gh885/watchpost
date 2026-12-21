@@ -1,4 +1,3 @@
-import { NodeHttpClient } from "@effect/platform-node"
 import { alertStoreLayer, notificationOutboxLayer } from "@watchpost/alerts/db"
 import { artifactStoreLayer } from "@watchpost/artifacts/db"
 import { eventStoreLayer } from "@watchpost/eventstore/db"
@@ -14,6 +13,7 @@ import { alertConsumer } from "./alert_consumer.ts"
 import { consumer } from "./consumer.ts"
 import { deliveryConsumer } from "./delivery_consumer.ts"
 import { EventManager } from "./event_manager.ts"
+import { webhookHttpClientLayer } from "./webhook_http.ts"
 
 export interface WorkerConsumersOptions {
   readonly concurrency: number
@@ -22,6 +22,7 @@ export interface WorkerConsumersOptions {
   readonly pollMilliseconds: number
   readonly retryBackoffCapSeconds: number
   readonly deliveryMaxAttempts: number
+  readonly allowPrivateWebhookTargets?: boolean
 }
 
 export const eventManagerStoresLayer = (options: { readonly artifactsRetentionDays: number }) =>
@@ -57,4 +58,9 @@ export const workerConsumersLayer = (options: WorkerConsumersOptions) =>
       pollMilliseconds: options.pollMilliseconds,
       maxAttempts: options.deliveryMaxAttempts,
     }),
-  ).pipe(Layer.provide([EventManager.layer, NodeHttpClient.layerFetch]))
+  ).pipe(
+    Layer.provide([
+      EventManager.layer,
+      webhookHttpClientLayer({ allowPrivateTargets: options.allowPrivateWebhookTargets ?? false }),
+    ]),
+  )

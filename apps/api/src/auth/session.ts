@@ -1,5 +1,5 @@
 import { DeniedError, UnauthenticatedError } from "@watchpost/failure"
-import type { AuthScope } from "@watchpost/identity"
+import type { AuthScope, Session, TokenAccess } from "@watchpost/identity"
 import {
   Identity,
   MembershipStore,
@@ -11,6 +11,10 @@ import type { OrganizationId, ProjectId } from "@watchpost/projects"
 import { Effect, Option, Redacted } from "effect"
 import { HttpServerRequest } from "effect/http"
 import { HttpApiBuilder, HttpApiSecurity } from "effect/http-api"
+
+export type AuthenticatedCaller =
+  | { readonly kind: "token"; readonly access: TokenAccess }
+  | { readonly kind: "session"; readonly session: Session }
 
 export type ResolvedCredential = {
   readonly actor: string
@@ -36,19 +40,34 @@ export const sessionOf = Effect.fn("auth.session")(function* (detail?: string) {
   return session.value
 })
 
-export const resolveCredential = Effect.fnUntraced(function* <E, R>(options: {
-  readonly token: string
+export const authenticateCaller = Effect.fnUntraced(function* (
+  token: string,
+): Effect.fn.Return<
+  AuthenticatedCaller,
+  UnauthenticatedError | IdentityError | TokenError,
+  HttpServerRequest.HttpServerRequest | Identity | TokenStore
+> {
+  if (token.length > 0) {
+    return {
+      kind: "token" as const,
+      access: yield* TokenStore.use((store) => store.authorize(token)),
+    }
+  }
+  return {
+    kind: "session" as const,
+    session: yield* sessionOf("缺少访问凭据"),
+  }
+})
+
+export const authorizeCaller = Effect.fnUntraced(function* <E, R>(options: {
+  readonly caller: AuthenticatedCaller
   readonly organizationId: OrganizationId
   readonly organizationMismatchDetail: string
   readonly userScopes: (userId: string) => Effect.Effect<readonly AuthScope[], E, R>
   readonly projectId?: ProjectId
-}): Effect.fn.Return<
-  ResolvedCredential,
-  E | DeniedError | IdentityError | TokenError,
-  R | HttpServerRequest.HttpServerRequest | Identity | TokenStore
-> {
-  if (options.token.length > 0) {
-    const access = yield* TokenStore.use((store) => store.authorize(options.token))
+}): Effect.fn.Return<ResolvedCredential, E | DeniedError, R> {
+  if (options.caller.kind === "token") {
+    const { access } = options.caller
     if (
       options.projectId !== undefined &&
       access.projectIds.length > 0 &&
@@ -77,11 +96,10 @@ export const resolveCredential = Effect.fnUntraced(function* <E, R>(options: {
     }
   }
 
-  const session = yield* sessionOf("缺少访问凭据")
   return {
-    actor: `user:${session.userId}`,
-    scopes: yield* options.userScopes(session.userId),
-    userId: Option.some(session.userId),
+    actor: `user:${options.caller.session.userId}`,
+    scopes: yield* options.userScopes(options.caller.session.userId),
+    userId: Option.some(options.caller.session.userId),
     projectIds: Option.none(),
   }
 })

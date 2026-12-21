@@ -1,4 +1,4 @@
-import { Db, atDatabase, slicePage, toDate } from "@watchpost/postgres"
+import { Db, atDatabase, msCursorEpoch, msTruncated, slicePage, toDate } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects"
 import { and, desc, eq, sql } from "drizzle-orm"
 import { Effect, Option } from "effect"
@@ -52,6 +52,7 @@ export const listIssues = Effect.fn("IssueStore.list")(function* (
           ? metrics.trendGrowth
           : undefined
   const sortTimestamp = sort === "age" ? issues.firstSeen : issues.lastSeen
+  const cursorTimestamp = sortMetric !== undefined ? issues.lastSeen : sortTimestamp
   const conditions = issueConditions({
     db,
     events,
@@ -69,21 +70,21 @@ export const listIssues = Effect.fn("IssueStore.list")(function* (
       issue: issueProjection,
       sortCount:
         sortMetric !== undefined ? sql<number>`${sortMetric}`.mapWith(Number) : sql<number>`0`,
-      cursorAt: sortTimestamp,
+      cursorAt: msCursorEpoch(cursorTimestamp),
     })
     .from(issues)
     .where(and(eq(issues.projectId, projectId), ...conditions))
     .orderBy(
       ...(sortMetric !== undefined
-        ? [desc(sortMetric), desc(issues.lastSeen), desc(issues.id)]
-        : [desc(sortTimestamp), desc(issues.id)]),
+        ? [desc(sortMetric), desc(msTruncated(issues.lastSeen)), desc(issues.id)]
+        : [desc(msTruncated(sortTimestamp)), desc(issues.id)]),
     )
     .limit(options.limit + 1)
     .pipe(atDatabase)
   const page = slicePage(rows, options.limit, (r) =>
     sortMetric !== undefined
-      ? { timestamp: r.cursorAt.getTime(), id: r.issue.id, count: r.sortCount }
-      : { timestamp: r.cursorAt.getTime(), id: r.issue.id },
+      ? { timestamp: r.cursorAt, id: r.issue.id, count: r.sortCount }
+      : { timestamp: r.cursorAt, id: r.issue.id },
   )
   const stats =
     page.items.length === 0

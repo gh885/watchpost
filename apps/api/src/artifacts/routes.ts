@@ -23,7 +23,7 @@ import {
 
 const AssembleBodySchema = Schema.Struct({
   checksum: ChecksumSchema,
-  chunks: Schema.Array(ChecksumSchema),
+  chunks: Schema.Array(ChecksumSchema).check(Schema.isMaxLength(200)),
   projects: Schema.Array(Schema.String).check(Schema.isBetweenLength(1, 50)),
   version: Schema.optionalKey(Schema.String),
   dist: Schema.optionalKey(Schema.String),
@@ -50,7 +50,8 @@ const chunkPart = (part: Multipart.Part) =>
 const chunkOptions = Effect.fn("artifacts.chunkOptions")(function* () {
   const request = yield* HttpServerRequest.HttpServerRequest
   const reference = yield* organizationReference
-  yield* requireOrganizationAccess(reference)
+  const access = yield* requireOrganizationAccess(reference)
+  yield* assertScope(access.scopes, "project:read")
   const origin = Option.match(HttpServerRequest.toURL(request), {
     onNone: () => `http://${request.headers.host ?? "localhost"}`,
     onSome: (url) => url.origin,
@@ -118,6 +119,7 @@ const assembleBundle = Effect.fn("artifacts.assembleBundle")(function* () {
 
 const organizationInfo = Effect.fn("artifacts.organizationInfo")(function* () {
   const access = yield* requireOrganizationAccess(yield* organizationReference)
+  yield* assertScope(access.scopes, "project:read")
   return jsonResponse({ id: access.organizationId, slug: access.slug, status: { id: "active" } })
 })
 

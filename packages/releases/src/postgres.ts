@@ -9,13 +9,16 @@ import {
   decodeRows,
   epochOf,
   epochOfNullable,
+  msCursorBefore,
+  msCursorEpoch,
+  msTruncated,
   slicePage,
   toDate,
   whenSome,
 } from "@watchpost/postgres"
 import { ProjectIdSchema } from "@watchpost/projects"
 import { projects } from "@watchpost/projects/db/schema"
-import { and, asc, desc, eq, inArray, lt, max, sql } from "drizzle-orm"
+import { and, asc, desc, eq, inArray, lt, max, ne, sql } from "drizzle-orm"
 import { Array, Effect, Layer, Option, Schema } from "effect"
 
 import {
@@ -165,7 +168,7 @@ const organizationReleaseOf = (db: Queryable, organizationId: string, version: s
       })
       .from(releaseProjects)
       .innerJoin(projects, eq(projects.id, releaseProjects.projectId))
-      .where(eq(releaseProjects.releaseId, id))
+      .where(and(eq(releaseProjects.releaseId, id), eq(projects.enabled, true)))
       .orderBy(asc(projects.slug))
       .pipe(atDatabase, Effect.flatMap(decodeProjectSummaries))
     const [lastCommit] = yield* queryReleaseCommits(db, id, 1)
@@ -284,12 +287,12 @@ export const releaseStoreLayer = Layer.succeed(
     }),
 
     list: Effect.fn("ReleaseStore.list")(function* (request) {
+      const sortExpr = sql`coalesce(${releases.releasedAt}, ${releases.createdAt})`
       const rows = yield* (yield* Db)
         .select({
           ...summaryColumns,
           id: releases.id,
-          rawReleasedAt: releases.releasedAt,
-          rawCreatedAt: releases.createdAt,
+          cursorAt: msCursorEpoch(sortExpr),
         })
         .from(releaseProjects)
         .innerJoin(releases, eq(releases.id, releaseProjects.releaseId))
@@ -297,21 +300,16 @@ export const releaseStoreLayer = Layer.succeed(
           and(
             eq(releaseProjects.projectId, request.projectId),
             whenSome(request.query, (query) => sql`${releases.version} ilike ${`%${query}%`}`),
-            whenSome(
-              request.cursor,
-              (value) =>
-                sql`(coalesce(${releases.releasedAt}, ${releases.createdAt}), ${releases.id}) < (${new Date(value.timestamp)}, ${value.id}::uuid)`,
+            whenSome(request.cursor, (value) =>
+              msCursorBefore(sortExpr, releases.id, value.timestamp, value.id),
             ),
           ),
         )
-        .orderBy(
-          sql`coalesce(${releases.releasedAt}, ${releases.createdAt}) desc`,
-          desc(releases.id),
-        )
+        .orderBy(desc(msTruncated(sortExpr)), desc(releases.id))
         .limit(request.limit + 1)
         .pipe(atDatabase)
       const page = slicePage(rows, request.limit, (row) => ({
-        timestamp: (row.rawReleasedAt ?? row.rawCreatedAt).getTime(),
+        timestamp: row.cursorAt,
         id: row.id,
       }))
       return {
@@ -358,6 +356,10 @@ export const releaseStoreLayer = Layer.succeed(
           last_seen: epochOf(groupReleases.lastSeen),
         })
         .from(groupReleases)
+        .innerJoin(
+          issues,
+          and(eq(issues.id, groupReleases.issueId), eq(issues.projectId, projectId)),
+        )
         .innerJoin(releases, eq(releases.id, groupReleases.releaseId))
         .innerJoin(
           releaseProjects,
@@ -495,6 +497,7 @@ export const releaseStoreLayer = Layer.succeed(
           .where(
             and(
               eq(releases.organizationId, organizationId),
+              ne(releases.id, target.value.id),
               sql`coalesce(${releases.releasedAt}, ${releases.createdAt}) <= ${startDate}`,
               sql`exists (select 1 from release_commits where release_commits.release_id = ${releases.id})`,
               sql`exists (select 1 from release_projects where release_projects.release_id = ${releases.id} and release_projects.project_id in (${sql.join(

@@ -44,7 +44,6 @@ export const matchProjectReferences = Effect.fnUntraced(function* (
   available: readonly { readonly projectId: ProjectId; readonly slug: string }[],
   requested: readonly string[],
   onMissing: (reference: string) => string,
-  dedupe?: boolean,
 ) {
   const resolved: ProjectId[] = []
   for (const reference of requested) {
@@ -52,7 +51,7 @@ export const matchProjectReferences = Effect.fnUntraced(function* (
       (project) => project.projectId === reference || project.slug === reference,
     )
     if (found === undefined) return yield* new InvalidError({ reason: onMissing(reference) })
-    if (dedupe === false || !resolved.includes(found.projectId)) resolved.push(found.projectId)
+    if (!resolved.includes(found.projectId)) resolved.push(found.projectId)
   }
   return resolved
 })

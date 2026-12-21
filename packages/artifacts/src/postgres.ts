@@ -1,4 +1,4 @@
-import { InvalidError } from "@watchpost/failure"
+import { InvalidError, TooLargeError } from "@watchpost/failure"
 import {
   Database,
   Db,
@@ -7,6 +7,9 @@ import {
   decodeRow,
   decodeRows,
   epochMillis,
+  msCursorBefore,
+  msCursorEpoch,
+  msTruncated,
   slicePage,
   whenSome,
 } from "@watchpost/postgres"
@@ -17,6 +20,7 @@ import { Digest, SecureRandom } from "effect/crypto"
 import { loadBundle, prepareBundle } from "./bundle.ts"
 import {
   ARTIFACTS_CHUNK_RETENTION_HOURS,
+  ARTIFACTS_MAX_BUNDLE_BYTES,
   checksumList,
   type AssembleResult,
   type BundleDetail,
@@ -118,7 +122,7 @@ export const artifactStoreLayer = (options: { readonly retentionDays: number }) 
         assemble: Effect.fn("ArtifactStore.assemble")(function* (request) {
           const missing = yield* missingChunks(request.organizationId, request.chunks)
           if (missing.length > 0) return pending(missing)
-          const existing = yield* db
+          const [existing] = yield* db
             .select({ id: artifactBundles.id })
             .from(artifactBundles)
             .where(
@@ -129,7 +133,18 @@ export const artifactStoreLayer = (options: { readonly retentionDays: number }) 
             )
             .limit(1)
             .pipe(atDatabase)
-          if (existing.length > 0) return { state: "ok", missingChunks: [] }
+          if (existing !== undefined) {
+            if (request.projectIds.length > 0) {
+              yield* db
+                .insert(artifactBundleProjects)
+                .values(
+                  request.projectIds.map((projectId) => ({ bundleId: existing.id, projectId })),
+                )
+                .onConflictDoNothing()
+                .pipe(atDatabase)
+            }
+            return { state: "ok", missingChunks: [] }
+          }
           if (request.chunks.length === 0) return pending([])
 
           const rows = yield* db
@@ -138,10 +153,19 @@ export const artifactStoreLayer = (options: { readonly retentionDays: number }) 
             .where(chunkScope(request.organizationId, request.chunks))
             .pipe(atDatabase)
           const contents = new Map(rows.map((row) => [row.checksum, row.content]))
-          const ordered = request.chunks.flatMap((checksum) => {
+          const ordered: Buffer[] = []
+          let totalBytes = 0
+          for (const checksum of request.chunks) {
             const part = contents.get(checksum)
-            return part === undefined ? [] : [part]
-          })
+            if (part === undefined) continue
+            totalBytes += part.length
+            if (totalBytes > ARTIFACTS_MAX_BUNDLE_BYTES) {
+              return yield* new TooLargeError({
+                reason: `产物压缩包超过 ${ARTIFACTS_MAX_BUNDLE_BYTES} 字节上限`,
+              })
+            }
+            ordered.push(part)
+          }
           if (ordered.length !== request.chunks.length) return pending([])
 
           const zip = Buffer.concat(ordered)
@@ -232,7 +256,11 @@ export const artifactStoreLayer = (options: { readonly retentionDays: number }) 
         ),
         listBundles: Effect.fn("ArtifactStore.listBundles")(function* (request) {
           const rows = yield* db
-            .select({ ...summaryColumns, debugIds: bundleDebugIdsSql })
+            .select({
+              ...summaryColumns,
+              debugIds: bundleDebugIdsSql,
+              cursorAt: msCursorEpoch(artifactBundles.createdAt),
+            })
             .from(artifactBundles)
             .innerJoin(
               artifactBundleProjects,
@@ -250,18 +278,21 @@ export const artifactStoreLayer = (options: { readonly retentionDays: number }) 
                     sql`exists (select 1 from ${artifactBundleFiles} where ${artifactBundleFiles.bundleId} = ${artifactBundles.id} and ${artifactBundleFiles.debugId} ilike ${pattern})`,
                   )
                 }),
-                whenSome(
-                  request.cursor,
-                  (cursor) =>
-                    sql`(${artifactBundles.createdAt}, ${artifactBundles.id}) < (${new Date(cursor.timestamp)}, ${cursor.id}::uuid)`,
+                whenSome(request.cursor, (cursor) =>
+                  msCursorBefore(
+                    artifactBundles.createdAt,
+                    artifactBundles.id,
+                    cursor.timestamp,
+                    cursor.id,
+                  ),
                 ),
               ),
             )
-            .orderBy(desc(artifactBundles.createdAt), desc(artifactBundles.id))
+            .orderBy(desc(msTruncated(artifactBundles.createdAt)), desc(artifactBundles.id))
             .limit(request.limit + 1)
             .pipe(atDatabase)
           const page = slicePage(rows, request.limit, (last) => ({
-            timestamp: last.dateUploaded.getTime(),
+            timestamp: last.cursorAt,
             id: last.bundleId,
           }))
           return { bundles: yield* decodeBundleSummaries(page.items), nextCursor: page.nextCursor }
@@ -304,25 +335,47 @@ export const artifactStoreLayer = (options: { readonly retentionDays: number }) 
         }),
         deleteBundle: Effect.fn("ArtifactStore.deleteBundle")(function* (projectId, bundleId) {
           if (!isUuid(bundleId)) return false
-          const links = yield* db
-            .select({ projectId: artifactBundleProjects.projectId })
-            .from(artifactBundleProjects)
-            .where(eq(artifactBundleProjects.bundleId, bundleId))
-            .pipe(atDatabase)
-          if (!links.some((link) => link.projectId === projectId)) return false
-          yield* (
-            links.length > 1
-              ? db
-                  .delete(artifactBundleProjects)
-                  .where(
+          return yield* database
+            .transaction(
+              Effect.gen(function* () {
+                const tx = yield* Db
+                const links = yield* tx
+                  .select({ projectId: artifactBundleProjects.projectId })
+                  .from(artifactBundleProjects)
+                  .where(eq(artifactBundleProjects.bundleId, bundleId))
+                if (!links.some((link) => link.projectId === projectId)) return false
+                if (links.length > 1) {
+                  yield* tx
+                    .delete(artifactBundleProjects)
+                    .where(
+                      and(
+                        eq(artifactBundleProjects.bundleId, bundleId),
+                        eq(artifactBundleProjects.projectId, projectId),
+                      ),
+                    )
+                  return true
+                }
+                const [removed] = yield* tx
+                  .delete(artifactBundles)
+                  .where(eq(artifactBundles.id, bundleId))
+                  .returning({ checksum: artifactBundles.checksum })
+                if (removed !== undefined) {
+                  yield* tx.delete(artifactBlobs).where(
                     and(
-                      eq(artifactBundleProjects.bundleId, bundleId),
-                      eq(artifactBundleProjects.projectId, projectId),
+                      eq(artifactBlobs.checksum, removed.checksum),
+                      notExists(
+                        tx
+                          .select({ one: sql`1` })
+                          .from(artifactBundles)
+                          .where(eq(artifactBundles.checksum, removed.checksum)),
+                      ),
                     ),
                   )
-              : db.delete(artifactBundles).where(eq(artifactBundles.id, bundleId))
-          ).pipe(atDatabase)
-          return true
+                }
+                return true
+              }),
+            )
+            .pipe(atDatabase)
         }),
         prune: Effect.fn("ArtifactStore.prune")(function* (now) {
           const chunkCutoff = DateTime.toDate(
