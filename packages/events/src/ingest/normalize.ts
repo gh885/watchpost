@@ -40,7 +40,6 @@ const CANONICAL_KEYS = [
   "exception",
   "transaction",
   "start_timestamp",
-  "measurements",
 ] as const
 
 const clampTimestamp = (value: number, now: number): number =>

@@ -149,7 +149,10 @@ export const detectConsecutiveHttp = (
     if (span.op !== "http.client") continue
     if (spanDurationMs(span) < CONSECUTIVE_HTTP_SPAN_DURATION_MS) continue
     const prev = consecutive.at(-1)
-    if (prev !== undefined && spansOverlap(prev, span)) {
+    if (
+      prev !== undefined &&
+      (spansOverlap(prev, span) || durationBetweenMs(prev, span) >= CONSECUTIVE_HTTP_MAX_GAP_MS)
+    ) {
       flush()
       consecutive = []
     }
@@ -167,7 +170,8 @@ export const detectLargeHttpPayloads = (
     if (!span.op.startsWith("http") || span.description === "") continue
     const duration = spanDurationMs(span)
     if (duration < LARGE_HTTP_PAYLOAD_MIN_DURATION_MS) continue
-    const ext = EXTENSION_REGEX.exec(span.description)?.[1]?.toUpperCase()
+    const pathname = extractPathname(extractUrlFromSpan(span))
+    const ext = EXTENSION_REGEX.exec(pathname)?.[1]?.toUpperCase()
     if (ext !== undefined && ext !== "JSON") continue
     const contentLength = spanNumericData(span, ["http.response_content_length"])
     if (contentLength === undefined || contentLength <= LARGE_HTTP_PAYLOAD_SIZE_BYTES) continue

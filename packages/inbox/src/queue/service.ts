@@ -16,7 +16,7 @@ export type Delivery = {
 export class IngestQueue extends Context.Service<
   IngestQueue,
   {
-    readonly insert: (payload: EventPayload) => Effect.Effect<void, IngestError>
+    readonly insert: (payload: EventPayload) => Effect.Effect<boolean, IngestError>
     readonly claim: (leaseSeconds: number) => Effect.Effect<Option.Option<Delivery>, IngestError>
     readonly complete: (delivery: Delivery) => Effect.Effect<boolean, IngestError, Db>
     readonly fail: (

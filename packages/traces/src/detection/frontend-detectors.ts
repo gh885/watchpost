@@ -1,5 +1,11 @@
 import type { DetectedPerformanceProblem, PreparedTransaction, RawSpan } from "./model.ts"
-import { buildProblem, spanDurationMs, spanNumericData } from "./span-utils.ts"
+import {
+  buildProblem,
+  extractPathname,
+  extractUrlFromSpan,
+  spanDurationMs,
+  spanNumericData,
+} from "./span-utils.ts"
 
 const RENDER_BLOCKING_OPS = new Set(["resource.link", "resource.script"])
 const RENDER_BLOCKING_FCP_MIN_MS = 2000
@@ -47,7 +53,7 @@ export const detectRenderBlockingAssets = (
   const fcpTimestamp = tx.transactionStart + fcpMs / 1000
   const found = new Map<string, DetectedPerformanceProblem>()
   for (const span of tx.spans) {
-    if (span.startTimestamp >= fcpTimestamp) break
+    if (span.startTimestamp >= fcpTimestamp) continue
     if (!RENDER_BLOCKING_OPS.has(span.op) || span.description === "") continue
     if (!isRenderBlockingSpan(span, tx, fcpMs, fcpTimestamp)) continue
     const fingerprint = `render_blocking_asset:${span.hash}`
@@ -90,7 +96,8 @@ export const detectUncompressedAssets = (
     if (transferSize <= 0 || transferSize < encodedSize) continue
     if (encodedSize !== decodedSize) continue
     if (encodedSize < UNCOMPRESSED_MIN_SIZE_BYTES) continue
-    const ext = EXTENSION_REGEX.exec(span.description)?.[1]?.toUpperCase()
+    const pathname = extractPathname(extractUrlFromSpan(span))
+    const ext = EXTENSION_REGEX.exec(pathname)?.[1]?.toUpperCase()
     if (ext !== undefined && !UNCOMPRESSED_ALLOWED_EXTENSIONS.has(ext)) continue
     const duration = spanDurationMs(span)
     if (duration <= UNCOMPRESSED_MIN_DURATION_MS) continue

@@ -166,7 +166,7 @@ export const alertStoreLayer = Layer.succeed(
           observed: input.observed,
           firedAt,
         })
-        .onConflictDoNothing({ target: [alertHits.ruleId, alertHits.eventId] })
+        .onConflictDoNothing({ target: [alertHits.ruleId, alertHits.issueId, alertHits.eventId] })
         .returning({ id: alertHits.id })
         .pipe(atDatabase)
       if (hit === undefined) return

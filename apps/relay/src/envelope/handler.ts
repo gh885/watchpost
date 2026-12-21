@@ -10,8 +10,8 @@ import {
 import type { ProjectId } from "@watchpost/projects"
 import { ProjectStore } from "@watchpost/projects/service"
 import { nowEpochSeconds } from "@watchpost/runtime/runtime"
-import { Effect, Option } from "effect"
-import { HttpServerRespondable, HttpServerResponse, type HttpServerRequest } from "effect/http"
+import { ByteSize, Effect, Option } from "effect"
+import { HttpServerRequest, HttpServerRespondable, HttpServerResponse } from "effect/http"
 
 import { readSentryAuth } from "./auth.ts"
 import { readEnvelopeBody } from "./body.ts"
@@ -21,6 +21,7 @@ import { readEvent } from "./payload.ts"
 const QUOTA_WINDOW_SECONDS = 3600
 const MAX_ITEMS = 100
 const RATE_LIMIT_REASON = "quota_exceeded"
+const DEFAULT_MAX_EVENT_BYTES = Number(ByteSize.mebibytes(1))
 
 export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
   params: { projectId },
@@ -33,6 +34,9 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
   const auth = yield* readSentryAuth(request)
   const config = yield* (yield* ProjectStore).authorize(projectId, auth.sentry_key)
   const outcomes = yield* OutcomeStore
+  const configuredLimit = yield* HttpServerRequest.MaxBodySize
+  const maxEventBytes =
+    configuredLimit === undefined ? DEFAULT_MAX_EVENT_BYTES : Number(configuredLimit)
 
   const recordOutcome = (
     outcome: OutcomeRecord["outcome"],
@@ -54,7 +58,14 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
     return opts?.ignore === true ? Effect.ignore(effect) : effect
   }
 
-  const envelope = yield* readEnvelopeBody(request)
+  const envelope = yield* readEnvelopeBody(request).pipe(
+    Effect.tapError((error) =>
+      recordOutcome("invalid", {
+        reason: error._tag === "TooLargeError" ? "too_large" : "invalid_envelope",
+        ignore: true,
+      }),
+    ),
+  )
   if (envelope.items.length > MAX_ITEMS) {
     yield* recordOutcome("invalid", { reason: "too_many_items", ignore: true })
     return yield* new InvalidError({ detail: `item 数量超过 ${MAX_ITEMS} 上限` })
@@ -67,35 +78,11 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
     (item) => item.header.type === "event" || item.header.type === "transaction",
   )
   const itemCategory = categoryOfEventType(eventItem?.header.type ?? "error")
-  const quota = Option.getOrNull(
-    itemCategory === "transaction" ? config.transactionQuotaPerHour : config.eventQuotaPerHour,
-  )
-  if (quota !== null && eventItem !== undefined) {
-    const windowStart = Math.floor(receivedAt / QUOTA_WINDOW_SECONDS) * QUOTA_WINDOW_SECONDS
-    const accepted = yield* outcomes.acceptedCount(
-      projectId,
-      windowStart,
-      windowStart + QUOTA_WINDOW_SECONDS,
-      Option.some(itemCategory),
-    )
-    if (accepted >= quota) {
-      const retryAfter = Math.ceil(windowStart + QUOTA_WINDOW_SECONDS - receivedAt)
-      yield* recordOutcome("rate_limited", { reason: RATE_LIMIT_REASON, category: itemCategory })
-      const response = yield* HttpServerRespondable.toResponse(
-        new RateLimited({ detail: "项目用量超出配额", limit: quota, retry_after: retryAfter }),
-      )
-      return HttpServerResponse.setHeader(
-        response,
-        "x-sentry-rate-limits",
-        `${retryAfter}:${itemCategory}:project:${RATE_LIMIT_REASON}`,
-      )
-    }
-  }
 
-  const event = yield* readEvent(envelope).pipe(
-    Effect.tapError(() =>
+  const event = yield* readEvent(envelope, maxEventBytes).pipe(
+    Effect.tapError((error) =>
       recordOutcome("invalid", {
-        reason: "invalid_event",
+        reason: error._tag === "PayloadTooLarge" ? "payload_too_large" : "invalid_event",
         ignore: true,
         category: itemCategory,
       }),
@@ -103,14 +90,40 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
   )
   if (Option.isSome(event)) {
     const category = categoryOfEventType(event.value.event.type)
-    yield* (yield* IngestQueue).insert({
+    const quota = Option.getOrNull(
+      category === "transaction" ? config.transactionQuotaPerHour : config.eventQuotaPerHour,
+    )
+    if (quota !== null) {
+      const windowStart = Math.floor(receivedAt / QUOTA_WINDOW_SECONDS) * QUOTA_WINDOW_SECONDS
+      const accepted = yield* outcomes.acceptedCount(
+        projectId,
+        windowStart,
+        windowStart + QUOTA_WINDOW_SECONDS,
+        Option.some(category),
+      )
+      if (accepted >= quota) {
+        const retryAfter = Math.ceil(windowStart + QUOTA_WINDOW_SECONDS - receivedAt)
+        yield* recordOutcome("rate_limited", { reason: RATE_LIMIT_REASON, category })
+        const response = yield* HttpServerRespondable.toResponse(
+          new RateLimited({ detail: "项目用量超出配额", limit: quota, retry_after: retryAfter }),
+        )
+        return HttpServerResponse.setHeader(
+          response,
+          "x-sentry-rate-limits",
+          `${retryAfter}:${category}:project:${RATE_LIMIT_REASON}`,
+        )
+      }
+    }
+    const inserted = yield* (yield* IngestQueue).insert({
       version: 1,
       event: { project_id: projectId, event: event.value.event, raw: event.value.raw },
       receivedAt,
       ...(Option.isSome(config.projectRoot) ? { projectRoot: config.projectRoot.value } : {}),
       configRevision: config.revision,
     })
-    yield* recordOutcome("accepted", { eventId: event.value.event.event_id, category })
+    if (inserted) {
+      yield* recordOutcome("accepted", { eventId: event.value.event.event_id, category })
+    }
   }
 
   return { id: Option.getOrNull(Option.map(event, (value) => value.event.event_id)) }

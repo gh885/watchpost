@@ -105,6 +105,32 @@ const messageSchema = Schema.Struct(
   }),
 )
 
+const measurementValueSchema = Schema.Union([
+  Schema.Finite,
+  Schema.Struct({ value: Schema.Finite }).pipe(
+    Schema.decodeTo(Schema.Finite, {
+      decode: SchemaGetter.transform(({ value }) => value),
+      encode: SchemaGetter.transform((value) => ({ value })),
+    }),
+  ),
+])
+const decodeMeasurementValue = Schema.decodeUnknownOption(measurementValueSchema)
+
+const measurementsSchema = Schema.Record(Schema.String, Schema.Unknown).pipe(
+  Schema.decodeTo(Schema.Record(Schema.String, Schema.Finite), {
+    decode: SchemaGetter.transform((record) => {
+      const result: Record<string, number> = {}
+      for (const [key, entry] of Object.entries(record)) {
+        const value = decodeMeasurementValue(entry)
+        if (Option.isSome(value)) result[key] = value.value
+      }
+      return result
+    }),
+    encode: SchemaGetter.transform((record) => ({ ...record })),
+  }),
+  Schema.check(Schema.makeFilter((record) => Object.keys(record).length > 0)),
+)
+
 type MessageFields = typeof messageSchema.Type
 
 const payloadType = Schema.Union([EventTypeSchema, Schema.Literal("default")]).pipe(
@@ -123,6 +149,7 @@ const payloadSchema = Schema.Struct({
   exception: discardInvalid(exceptionSchema),
   contexts: discardInvalid(contextsSchema),
   spans: discardInvalid(discardInvalidItems(spanPayloadSchema)),
+  measurements: discardInvalid(measurementsSchema),
 })
 
 const decodeFields = Schema.decodeUnknownResult(payloadSchema)

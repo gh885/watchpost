@@ -20,13 +20,14 @@ const toOccurrence = ({ action }: RecordedAction): Option.Option<Occurrence> =>
 const decide = Effect.fn("alerts.decide")(function* (
   rule: AlertRule,
   occurrence: Occurrence,
+  occurredAt: number,
   now: number,
 ) {
   const log = yield* ActionLog
   const alerts = yield* AlertStore
   const eventsInWindow =
     rule.condition.type === "event_frequency"
-      ? yield* log.countOccurrences(occurrence.issueId, now - rule.condition.window_seconds)
+      ? yield* log.countOccurrences(occurrence.issueId, occurredAt - rule.condition.window_seconds)
       : 0
   const lastFiredAt = yield* alerts.lastFiredAt(rule.id, occurrence.issueId)
   return evaluate({ rule, occurrence, eventsInWindow, lastFiredAt, now })
@@ -43,13 +44,18 @@ export const alertConsumer = (options: { readonly pollMilliseconds: number }) =>
       const alerts = yield* AlertStore
       const database = yield* Database
       const now = yield* nowEpochSeconds
+      const rulesByProject = new Map<string, readonly AlertRule[]>()
       for (const entry of recorded) {
         const occurrence = toOccurrence(entry)
         if (Option.isNone(occurrence)) continue
-        const rules = yield* alerts.rules(entry.projectId)
+        let rules = rulesByProject.get(entry.projectId)
+        if (rules === undefined) {
+          rules = yield* alerts.rules(entry.projectId)
+          rulesByProject.set(entry.projectId, rules)
+        }
         for (const rule of rules) {
           if (entry.position.occurredAt < rule.created_at) continue
-          const decision = yield* decide(rule, occurrence.value, now)
+          const decision = yield* decide(rule, occurrence.value, entry.position.occurredAt, now)
           if (Option.isNone(decision)) continue
           yield* database.transaction(
             alerts.record({

@@ -65,7 +65,7 @@ export const alertHits = snakeCase.table(
   },
   (table) => [
     index("alert_hits_rule_fired_at_idx").on(table.ruleId, table.firedAt),
-    uniqueIndex("alert_hits_rule_event_idx").on(table.ruleId, table.eventId),
+    uniqueIndex("alert_hits_rule_issue_event_idx").on(table.ruleId, table.issueId, table.eventId),
     index("alert_hits_issue_fired_at_idx").on(table.projectId, table.issueId, table.firedAt),
     check("alert_hits_observed_check", sql`${table.observed} >= 0`),
   ],

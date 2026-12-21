@@ -67,11 +67,12 @@ export const ingestQueueLayer = Layer.effect(
           payload,
           receivedAt: payload.receivedAt,
         }).pipe(atDecode)
-        yield* connection
+        const result = yield* connection
           .insert(inbox)
           .values(values)
           .onConflictDoNothing({ target: [inbox.projectId, inbox.eventId] })
           .pipe(atDatabase)
+        return (result.rowCount ?? 0) > 0
       }),
       claim: Effect.fn("IngestQueue.claim")(function* (leaseSeconds) {
         return yield* database.transaction(Effect.flatMap(Db, (db) => claimNext(db, leaseSeconds)))

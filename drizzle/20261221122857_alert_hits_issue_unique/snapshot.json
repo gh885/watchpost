@@ -1,0 +1,86 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "b7e4528b-c9cb-4b29-95c1-8f7da66c43a9",
+  "prevIds": ["19d8e2dd-5f59-40a4-a94b-bb442526211c"],
+  "footprints": [
+    {
+      "statementType": "drop_index",
+      "statementTarget": ["index", "public", "alert_hits", "alert_hits_rule_event_idx"],
+      "writes": [
+        "s|idx|public.alert_hits_rule_event_idx",
+        "n|idx|public.alert_hits_rule_event_idx",
+        "e|idx|public.alert_hits_rule_event_idx",
+        "n|rel|public.alert_hits_rule_event_idx"
+      ],
+      "reads": [
+        "n|tbl|public.alert_hits",
+        "n|sch|public",
+        "e|col|public.alert_hits.rule_id",
+        "e|col|public.alert_hits.event_id"
+      ],
+      "sharedWrites": ["e|uniqueness|public.alert_hits.event_id.rule_id"]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "alert_hits", "alert_hits_rule_issue_event_idx"],
+      "writes": [
+        "s|idx|public.alert_hits_rule_issue_event_idx",
+        "n|idx|public.alert_hits_rule_issue_event_idx",
+        "e|idx|public.alert_hits_rule_issue_event_idx",
+        "n|rel|public.alert_hits_rule_issue_event_idx"
+      ],
+      "reads": [
+        "n|tbl|public.alert_hits",
+        "n|sch|public",
+        "n|col|public.alert_hits.rule_id",
+        "n|col|public.alert_hits.issue_id",
+        "n|col|public.alert_hits.event_id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "alert_hits",
+        "name": "alert_hits_rule_issue_event_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "rule_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "issue_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "event_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"alert_hits_rule_event_idx\"]"
+    }
+  ]
+}
