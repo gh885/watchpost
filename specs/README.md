@@ -17,5 +17,5 @@ vp run spec:check
 
 ## 已知建模边界
 
-- `LeaseQueue.tla` 忠实建模了 `EventManager.save` 中 `completeLease` 返回 `false` 后仍提交业务事务的现状；因此「事件已落库」并不蕴含 `ingest_inbox` 最终必为 `completed`（租约过期后业务提交、随后重领失败或超预算可使队列行停在 `failed`，但保留期内事件计数仍满足至多一次）。
+- `LeaseQueue.tla` 要求 `EventManager.save` 在同事务 `completeLease` 返回 `false` 时回滚业务写入，保证单次上报已落库事件不会使 `ingest_inbox` 停在 `failed`，且业务计数不超过成功完成的租约确认次数。
 - `ActionLogCursor.tla` 依赖协议前置假设 `MaxTxDuration < CommitWindow`；单次写入事务耗时超过 `COMMIT_WINDOW_SECONDS` 时，游标推进会跳过后提交的小 `id` 事实。

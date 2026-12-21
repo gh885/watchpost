@@ -16,7 +16,7 @@ import { and, eq, sql } from "drizzle-orm"
 import { Duration, Effect, Layer, Option, Schema } from "effect"
 
 import { consumer } from "../src/consumer.ts"
-import { EventManager, type SaveResult } from "../src/event_manager.ts"
+import { EventManager } from "../src/event_manager.ts"
 import { workerStoresLayer } from "../src/layer.ts"
 
 const storageLayer = workerStoresLayer({ artifactsRetentionDays: 30 })
@@ -290,19 +290,13 @@ withTestPostgresLayer(
           { concurrency: 2 },
         )
 
-        const storedResults = results.filter(
-          (item): item is Extract<SaveResult, { readonly kind: "stored" }> =>
-            item.kind === "stored",
-        )
-        const duplicateResults = results.filter((item) => item.kind === "duplicate")
-        assert.strictEqual(storedResults.length, 1)
-        assert.strictEqual(duplicateResults.length, 1)
-
-        const targetIssueId = storedResults[0]?.issueId
-        if (targetIssueId === undefined) {
-          assert.fail("并发提交未产生 stored 结果")
+        const [firstResult, secondResult] = results
+        assert.strictEqual(firstResult?.kind, "lease_lost")
+        assert.strictEqual(secondResult?.kind, "stored")
+        if (secondResult?.kind !== "stored") {
+          assert.fail("有效租约提交未产生 stored 结果")
         }
-        const savedIssueId = yield* Schema.decodeEffect(IssueIdSchema)(targetIssueId).pipe(
+        const savedIssueId = yield* Schema.decodeEffect(IssueIdSchema)(secondResult.issueId).pipe(
           Effect.orDie,
         )
         const issue = yield* issues.get(pid, savedIssueId, {
@@ -353,7 +347,7 @@ withTestPostgresLayer(
                 if (eid === transientEid && attempt === 1) {
                   return yield* new UnavailableError({ reason: "临时数据库抖动" })
                 }
-                yield* Option.getOrElse(options.complete, () => Effect.void).pipe(
+                yield* Option.getOrElse(options.complete, () => Effect.succeed(true)).pipe(
                   Effect.provideService(Db, db),
                 )
                 return {
