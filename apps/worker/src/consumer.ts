@@ -110,7 +110,7 @@ export const consumer = (options: {
         claim: queue.claim(options.leaseSeconds),
         execute,
         exhaust: queue.exhaust,
-        complete: () => Effect.succeed(true),
+        complete: (_, value) => Effect.succeed(value.kind !== "lease_lost"),
         fail: (delivery, failure, retryAfter) => queue.fail(delivery, { failure, retryAfter }),
         completedMetric: (value) => value.kind,
         onCompleted: (_, value) => Effect.logDebug("事件处理完成", value),

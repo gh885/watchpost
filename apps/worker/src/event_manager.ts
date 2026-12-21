@@ -22,7 +22,7 @@ import { symbolicateEvent } from "./symbolication.ts"
 export type SaveOptions = {
   readonly receivedAt: number
   readonly configRevision: number
-  readonly complete: Option.Option<Effect.Effect<void, IngestError, Db>>
+  readonly complete: Option.Option<Effect.Effect<boolean, IngestError, Db>>
   readonly projectRoot: Option.Option<string>
 }
 
@@ -30,6 +30,19 @@ export type SaveResult =
   | { readonly kind: "stored"; readonly eventId: string; readonly issueId: string }
   | { readonly kind: "transaction"; readonly eventId: string }
   | { readonly kind: "duplicate"; readonly eventId: string }
+  | { readonly kind: "lease_lost"; readonly eventId: string }
+
+class LeaseLost extends Schema.TaggedError<LeaseLost, { readonly brand: unique symbol }>()(
+  "LeaseLost",
+  {},
+) {}
+
+const confirmLease = (complete: Option.Option<Effect.Effect<boolean, IngestError, Db>>) =>
+  Option.match(complete, {
+    onNone: () => Effect.void,
+    onSome: (effect) =>
+      Effect.flatMap(effect, (settled) => (settled ? Effect.void : Effect.fail(new LeaseLost()))),
+  })
 
 const decodeProjectEvent = Schema.decodeEffect(ProjectEventSchema)
 const encodeGrouping = Schema.encodeEffect(Schema.fromJsonString(GroupingResultSchema))
@@ -75,36 +88,42 @@ export class EventManager extends Context.Service<
           normalize(symbolicated, { now: options.receivedAt, projectRoot: options.projectRoot }),
         ).pipe(atDecode)
         const { event: data, project_id: projectId } = event
-        const complete = Option.getOrElse(options.complete, () => Effect.void)
+        const complete = confirmLease(options.complete)
         if (data.type === "transaction") {
-          return yield* database.transaction(
-            Effect.gen(function* () {
-              const result = yield* traces.recordTransaction({
-                projectId,
-                event: data,
-                raw: event.raw,
-                receivedAt: options.receivedAt,
-              })
-              yield* events.writeBody(event, options.receivedAt)
-              if (result.created) {
-                const environment = Option.fromUndefinedOr(data.environment)
-                yield* Option.match(Option.fromUndefinedOr(data.release), {
-                  onNone: () => Effect.void,
-                  onSome: (version) =>
-                    releases.ensure({
-                      projectId,
-                      version,
-                      environment,
-                      timestamp: data.timestamp,
-                    }),
+          return yield* database
+            .transaction(
+              Effect.gen(function* () {
+                const result = yield* traces.recordTransaction({
+                  projectId,
+                  event: data,
+                  raw: event.raw,
+                  receivedAt: options.receivedAt,
                 })
-              }
-              yield* complete
-              return result.created
-                ? ({ kind: "transaction", eventId: data.event_id } as const)
-                : ({ kind: "duplicate", eventId: data.event_id } as const)
-            }),
-          )
+                yield* events.writeBody(event, options.receivedAt)
+                if (result.created) {
+                  const environment = Option.fromUndefinedOr(data.environment)
+                  yield* Option.match(Option.fromUndefinedOr(data.release), {
+                    onNone: () => Effect.void,
+                    onSome: (version) =>
+                      releases.ensure({
+                        projectId,
+                        version,
+                        environment,
+                        timestamp: data.timestamp,
+                      }),
+                  })
+                }
+                yield* complete
+                return result.created
+                  ? ({ kind: "transaction", eventId: data.event_id } as const)
+                  : ({ kind: "duplicate", eventId: data.event_id } as const)
+              }),
+            )
+            .pipe(
+              Effect.catchTag("LeaseLost", () =>
+                Effect.succeed<SaveResult>({ kind: "lease_lost", eventId: data.event_id }),
+              ),
+            )
         }
         const { title, location } = describe(data)
         const grouping = getGrouping(data)
@@ -168,7 +187,7 @@ export class EventManager extends Context.Service<
                 error,
               ): Effect.Effect<
                 SaveResult,
-                StoreError | TraceStoreError | IngestError | UnavailableError
+                StoreError | TraceStoreError | IngestError | UnavailableError | LeaseLost
               > =>
                 database.transaction(
                   Effect.gen(function* () {
@@ -177,6 +196,9 @@ export class EventManager extends Context.Service<
                     return { kind: "duplicate", eventId: error.eventId } as const
                   }),
                 ),
+            ),
+            Effect.catchTag("LeaseLost", () =>
+              Effect.succeed<SaveResult>({ kind: "lease_lost", eventId: data.event_id }),
             ),
           )
       })
