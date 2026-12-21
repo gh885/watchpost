@@ -9,7 +9,8 @@ import {
   CREDITCARD_REGEX,
   IBAN_REGEX,
   JWT_REGEX,
-  PEM_KEY_REGEX,
+  PEM_BEGIN_REGEX,
+  PEM_END_REGEX,
   REDACTED_TEXT,
   SENSITIVE_COOKIE_KEY_REGEX,
   SENSITIVE_COOKIE_PAIR_REGEX,
@@ -36,8 +37,31 @@ const isIbanMatch = (match: string): boolean => isValidIBAN(electronicFormatIBAN
 const maskTrailing = (match: string, captured: string): string =>
   `${match.slice(0, match.length - captured.length)}${REDACTED_TEXT}`
 
+const redactPemKeys = (value: string): string => {
+  if (!value.includes("-----BEGIN") || !value.includes("-----END")) return value
+  const beginRe = new RegExp(PEM_BEGIN_REGEX.source, PEM_BEGIN_REGEX.flags)
+  const endRe = new RegExp(PEM_END_REGEX.source, PEM_END_REGEX.flags)
+  const parts: string[] = []
+  let cursor = 0
+  while (cursor < value.length) {
+    beginRe.lastIndex = cursor
+    const begin = beginRe.exec(value)
+    if (begin === null) break
+    const bodyStart = begin.index + begin[0].length
+    if (bodyStart + 1 >= value.length) break
+    endRe.lastIndex = bodyStart + 1
+    const end = endRe.exec(value)
+    if (end === null) break
+    parts.push(value.slice(cursor, bodyStart), REDACTED_TEXT, end[0])
+    cursor = end.index + end[0].length
+  }
+  if (cursor === 0) return value
+  parts.push(value.slice(cursor))
+  return parts.join("")
+}
+
 const redactString = (value: string, key: string | undefined): string => {
-  const redacted = value
+  let redacted = value
     .replace(BEARER_TOKEN_REGEX, (_match: string, prefix: string) => `${prefix}${REDACTED_TEXT}`)
     .replace(JWT_REGEX, REDACTED_TEXT)
     .replace(CREDITCARD_REGEX, (match: string, offset: number, full: string) =>
@@ -45,11 +69,18 @@ const redactString = (value: string, key: string | undefined): string => {
     )
     .replace(IBAN_REGEX, (match: string) => (isIbanMatch(match) ? REDACTED_TEXT : match))
     .replace(US_SSN_REGEX, REDACTED_TEXT)
-    .replace(URL_AUTH_REGEX, (_match: string, prefix: string) => `${prefix}${REDACTED_TEXT}@`)
-    .replace(USERPATH_REGEX, (match: string) =>
+  if (redacted.includes("//") && redacted.includes("@")) {
+    redacted = redacted.replace(
+      URL_AUTH_REGEX,
+      (_match: string, prefix: string) => `${prefix}${REDACTED_TEXT}@`,
+    )
+  }
+  if (redacted.includes("/") || redacted.includes("\\")) {
+    redacted = redacted.replace(USERPATH_REGEX, (match: string) =>
       maskTrailing(match, match.split(/[\\/]/).at(-1) ?? ""),
     )
-    .replace(PEM_KEY_REGEX, (match: string, body: string) => match.replace(body, REDACTED_TEXT))
+  }
+  redacted = redactPemKeys(redacted)
   return key !== undefined && COOKIE_KEY_REGEX.test(key)
     ? redacted.replace(SENSITIVE_COOKIE_PAIR_REGEX, (match: string, secret: string) =>
         maskTrailing(match, secret),
@@ -57,41 +88,156 @@ const redactString = (value: string, key: string | undefined): string => {
     : redacted
 }
 
-const isProtectedPath = (path: readonly string[]): boolean => {
-  const key = path.at(-1)?.toLowerCase()
-  if (key === "debug_meta" || path.includes("debug_meta") || key === "user-agent") return true
-  if (path.length === 1 && (path[0] === "message" || path[0] === "logentry")) return true
-  return path[0] === "exception" && key === "value"
+type PathContext = {
+  readonly depth: number
+  readonly rootKey: string | undefined
+  readonly key: string | undefined
 }
 
-const scrubEntry = (key: string, entry: unknown, entryPath: readonly string[]): unknown => {
-  if (isProtectedPath(entryPath)) return entry
-  if (SENSITIVE_KEY_REGEX.test(key) || SENSITIVE_COOKIE_KEY_REGEX.test(key)) return REDACTED_TEXT
-  return scrubValue(entry, entryPath)
-}
+const childContext = (parent: PathContext, key: string): PathContext => ({
+  depth: parent.depth + 1,
+  rootKey: parent.depth === 0 ? key : parent.rootKey,
+  key,
+})
 
-const scrubValue = (value: unknown, path: readonly string[]): unknown => {
-  if (typeof value === "string") {
-    return isProtectedPath(path) ? value : redactString(value, path.at(-1))
+const isProtectedContext = (context: PathContext): boolean => {
+  const key = context.key?.toLowerCase()
+  if (key === "debug_meta" || key === "user-agent") return true
+  if (context.depth === 1 && (context.rootKey === "message" || context.rootKey === "logentry")) {
+    return true
   }
-  if (Array.isArray(value)) {
-    const parentKey = path.at(-1)?.toLowerCase()
-    const treatAsPairs = parentKey !== undefined && PAIR_LIST_KEYS.has(parentKey)
-    return value.map((item, index) =>
-      treatAsPairs && Array.isArray(item) && item.length === 2 && typeof item[0] === "string"
-        ? [item[0], scrubEntry(item[0], item[1], [...path, item[0]])]
-        : scrubValue(item, [...path, String(index)]),
+  return context.rootKey === "exception" && key === "value"
+}
+
+type ScrubTask = {
+  readonly value: unknown
+  readonly context: PathContext
+  readonly assign: (resolved: unknown) => void
+}
+
+const scheduleValue = (
+  value: unknown,
+  context: PathContext,
+  assign: (resolved: unknown) => void,
+  stack: ScrubTask[],
+): void => {
+  if (typeof value === "string") {
+    assign(isProtectedContext(context) ? value : redactString(value, context.key))
+    return
+  }
+  if (Array.isArray(value) || Predicate.isObject(value)) {
+    stack.push({ value, context, assign })
+    return
+  }
+  assign(value)
+}
+
+const scheduleEntry = (
+  key: string,
+  entry: unknown,
+  parent: PathContext,
+  assign: (resolved: unknown) => void,
+  stack: ScrubTask[],
+): void => {
+  const context = childContext(parent, key)
+  if (isProtectedContext(context)) {
+    assign(entry)
+    return
+  }
+  if (SENSITIVE_KEY_REGEX.test(key) || SENSITIVE_COOKIE_KEY_REGEX.test(key)) {
+    assign(REDACTED_TEXT)
+    return
+  }
+  scheduleValue(entry, context, assign, stack)
+}
+
+const expandArray = (
+  source: readonly unknown[],
+  context: PathContext,
+  assign: (resolved: unknown) => void,
+  stack: ScrubTask[],
+): void => {
+  const target: unknown[] = Array.from({ length: source.length })
+  assign(target)
+  const parentKey = context.key?.toLowerCase()
+  const treatAsPairs = parentKey !== undefined && PAIR_LIST_KEYS.has(parentKey)
+  for (let index = source.length - 1; index >= 0; index--) {
+    const item = source[index]
+    if (treatAsPairs && Array.isArray(item) && item.length === 2 && typeof item[0] === "string") {
+      const pairKey = item[0]
+      const pair: [string, unknown] = [pairKey, undefined]
+      target[index] = pair
+      scheduleEntry(
+        pairKey,
+        item[1],
+        context,
+        (resolved) => {
+          pair[1] = resolved
+        },
+        stack,
+      )
+    } else {
+      scheduleValue(
+        item,
+        childContext(context, String(index)),
+        (resolved) => {
+          target[index] = resolved
+        },
+        stack,
+      )
+    }
+  }
+}
+
+const expandObject = (
+  source: RawEvent,
+  context: PathContext,
+  assign: (resolved: unknown) => void,
+  stack: ScrubTask[],
+): void => {
+  const target: Record<string, unknown> = {}
+  assign(target)
+  const entries = Object.entries(source)
+  for (const [key] of entries) {
+    target[key] = undefined
+  }
+  for (let index = entries.length - 1; index >= 0; index--) {
+    const entry = entries[index]
+    if (entry === undefined) continue
+    const [key, value] = entry
+    scheduleEntry(
+      key,
+      value,
+      context,
+      (resolved) => {
+        target[key] = resolved
+      },
+      stack,
     )
   }
-  return Predicate.isObject(value) ? scrubRecord(value, path) : value
 }
 
-const scrubRecord = (record: RawEvent, path: readonly string[]): Record<string, unknown> => {
-  const result: Record<string, unknown> = {}
-  for (const [key, entry] of Object.entries(record)) {
-    result[key] = scrubEntry(key, entry, [...path, key])
+export const scrubEvent = (raw: RawEvent): RawEvent => {
+  let root: Record<string, unknown> = {}
+  const stack: ScrubTask[] = []
+  expandObject(
+    raw,
+    { depth: 0, rootKey: undefined, key: undefined },
+    (resolved) => {
+      if (Predicate.isObject(resolved) && !Array.isArray(resolved)) {
+        root = resolved
+      }
+    },
+    stack,
+  )
+  while (stack.length > 0) {
+    const task = stack.pop()
+    if (task === undefined) continue
+    if (Array.isArray(task.value)) {
+      expandArray(task.value, task.context, task.assign, stack)
+    } else if (Predicate.isObject(task.value)) {
+      expandObject(task.value, task.context, task.assign, stack)
+    }
   }
-  return result
+  return root
 }
-
-export const scrubEvent = (raw: RawEvent): RawEvent => scrubRecord(raw, [])

@@ -395,4 +395,44 @@ describe("scrubEvent 对齐 Relay @common:filter 的误杀与漏杀边界", () =
       pem: `-----BEGIN PRIVATE KEY-----\n${REDACTED_TEXT}\n-----END PRIVATE KEY-----`,
     })
   })
+
+  it("模糊测试回归：超长对抗输入不触发 ReDoS，6000 层嵌套对象不栈溢出且完整脱敏叶子值", () => {
+    const pemNoise = "-----BEGIN PRIVATE KEY-----\n".repeat(1800)
+    const cardNoise = "4111-".repeat(4000)
+    const mixedNoise = `${"4111-".repeat(800)} https://u:p@h/profiles/alice`
+
+    const start = performance.now()
+    const scrubbedReDoS = scrubEvent({
+      extra: {
+        pemNoise,
+        pemWithEnd: `${pemNoise}secret-body\n-----END PRIVATE KEY-----`,
+        cardNoise,
+        mixedNoise,
+      },
+    })
+    const elapsedMs = performance.now() - start
+    assert.isBelow(elapsedMs, 500, `对抗输入脱敏耗时过长: ${elapsedMs.toFixed(1)}ms`)
+    const isStringRecord = Schema.is(Schema.Record(Schema.String, Schema.String))
+    assert.isTrue(isStringRecord(scrubbedReDoS.extra))
+    if (isStringRecord(scrubbedReDoS.extra)) {
+      const extra = scrubbedReDoS.extra
+      assert.strictEqual(extra.pemNoise, pemNoise)
+      assert.include(extra.pemWithEnd ?? "", REDACTED_TEXT)
+      assert.notInclude(extra.pemWithEnd ?? "", "secret-body")
+      assert.include(extra.mixedNoise ?? "", `//u:${REDACTED_TEXT}@`)
+      assert.notInclude(extra.mixedNoise ?? "", "alice")
+    }
+
+    let deep: unknown = "Bearer ultra-deep-token"
+    for (let i = 0; i < 6000; i++) deep = { a: deep }
+    const scrubbedDeep = scrubEvent({ extra: deep })
+    let cursor: unknown = scrubbedDeep.extra
+    for (let i = 0; i < 6000; i++) {
+      assert.isObject(cursor)
+      if (typeof cursor === "object" && cursor !== null && "a" in cursor) {
+        cursor = cursor.a
+      }
+    }
+    assert.strictEqual(cursor, `Bearer ${REDACTED_TEXT}`)
+  })
 })

@@ -374,6 +374,9 @@ importers:
       '@watchpost/contract':
         specifier: workspace:*
         version: link:packages/contract
+      '@watchpost/envelope':
+        specifier: workspace:*
+        version: link:packages/envelope
       '@watchpost/events':
         specifier: workspace:*
         version: link:packages/events
@@ -395,6 +398,9 @@ importers:
       '@watchpost/releases':
         specifier: workspace:*
         version: link:packages/releases
+      '@watchpost/symbolication':
+        specifier: workspace:*
+        version: link:packages/symbolication
       '@watchpost/testing':
         specifier: workspace:*
         version: link:packages/testing

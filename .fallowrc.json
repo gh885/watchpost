@@ -8,7 +8,9 @@
     "packages/testing/src/global-setup.ts",
     "playwright.config.ts",
     "tests/e2e/**/*.spec.ts",
-    "tests/e2e/target-entry.ts"
+    "tests/e2e/target-entry.ts",
+    "tests/fuzz/cli.ts",
+    "tests/fuzz/engine/worker.ts"
   ],
   "ignoreFindings": ["apps/console/src/ui/components/ui/**"],
   "ignoreExportsUsedInFile": { "type": true },

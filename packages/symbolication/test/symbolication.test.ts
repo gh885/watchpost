@@ -321,4 +321,43 @@ describe("symbolicateStacktrace 冻结语料与列号约定回归", () => {
       assert.strictEqual(sourceMissingFrame.context_line, "")
     }
   })
+
+  it("模糊测试回归：非正行号与 VLQ sourceIndex 越界不会抛出未捕获异常", () => {
+    const debugId = "88888888-8888-4888-8888-888888888888"
+    const codeFile = "https://cdn.example/fuzz.min.js"
+    const encoder = new TextEncoder()
+    const outOfBoundsMap = encoder.encode(
+      JSON.stringify({
+        version: 3,
+        file: "bundls",
+        sources: ["..p"],
+        mappings: "AC,IAAI",
+      }),
+    )
+    const bundle = makeBundle(
+      [
+        {
+          path: "fuzz.map",
+          url: "~/fuzz.map",
+          type: "source_map",
+          debugId: Option.some(debugId),
+        },
+      ],
+      { "fuzz.map": outOfBoundsMap },
+    )
+    const frames: readonly Frame[] = [
+      { abs_path: codeFile, lineno: 0, colno: 0 },
+      { abs_path: codeFile, lineno: -3, colno: -1 },
+      { abs_path: codeFile, lineno: Number.NaN, colno: 1 },
+      { abs_path: codeFile, lineno: 1, colno: 1 },
+    ]
+    const result = symbolicateStacktrace(frames, [{ codeFile, debugId }], (id) =>
+      id === debugId ? Option.some(bundle) : Option.none(),
+    )
+    assert.strictEqual(result.frames.length, 4)
+    assert.deepStrictEqual(
+      result.issues.map((item) => item.code),
+      ["position_not_found", "position_not_found", "position_not_found", "position_not_found"],
+    )
+  })
 })

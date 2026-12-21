@@ -268,6 +268,13 @@ export default defineConfig({
         },
       },
       {
+        files: ["tests/fuzz/**"],
+        rules: {
+          "no-await-in-loop": "off",
+          "unicorn/require-post-message-target-origin": "off",
+        },
+      },
+      {
         files: ["packages/contract/src/**"],
         rules: {
           "no-restricted-imports": ["error", browserImportRestrictions],
@@ -358,6 +365,30 @@ export default defineConfig({
           input: ["specs/*.tla", "specs/*.cfg"],
           output: [],
         },
+      },
+      fuzz: {
+        command: "node tests/fuzz/cli.ts --duration 15",
+        cache: false,
+      },
+      "fuzz:smoke": {
+        command: "node tests/fuzz/cli.ts --smoke",
+        cache: false,
+      },
+      "fuzz:artifacts": {
+        command: "node tests/fuzz/cli.ts --target artifacts-zip --duration 15",
+        cache: false,
+      },
+      "fuzz:symbolication": {
+        command: "node tests/fuzz/cli.ts --target symbolication --duration 15",
+        cache: false,
+      },
+      "fuzz:scrub": {
+        command: "node tests/fuzz/cli.ts --target scrub --duration 15",
+        cache: false,
+      },
+      "fuzz:relay": {
+        command: "node tests/fuzz/cli.ts --target relay-envelope --duration 15",
+        cache: false,
       },
       test: {
         command: "vp test",
