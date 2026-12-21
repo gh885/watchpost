@@ -349,6 +349,16 @@ export default defineConfig({
           output: [],
         },
       },
+      "spec:check": {
+        command: [
+          "tla -cleanup -noGenerateSpecTE specs/LeaseQueue.tla",
+          "tla -cleanup -noGenerateSpecTE specs/ActionLogCursor.tla",
+        ],
+        cache: {
+          input: ["specs/*.tla", "specs/*.cfg"],
+          output: [],
+        },
+      },
       test: {
         command: "vp test",
         cache: {
@@ -401,6 +411,7 @@ export default defineConfig({
           "fallow:check",
           "i18n:check",
           "db:check",
+          "spec:check",
           "console#build",
         ],
         cache: false,

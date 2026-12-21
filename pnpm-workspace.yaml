@@ -71,6 +71,7 @@ catalog:
   semver: ^7.8.6
   "@types/semver": ^7.8.0
   "@vitest/browser-playwright": 5.1.2
+  tla-ts: ^0.0.22
 overrides:
   vite@*: "catalog:"
 minimumReleaseAgeExclude:

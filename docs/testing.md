@@ -26,6 +26,7 @@ vp run test:e2e          # Playwright 冒烟（需 PostgreSQL 与 Chromium）
 vp run coverage          # 行覆盖报告，只作定点审计参考
 vp run fallow:check      # dead-code、dupes、health、architecture、flags
 vp run fallow:audit      # 只检查相对基准分支的变更文件
+vp run spec:check        # TLA+ 并发协议模型检验（specs/，由 tla-ts 执行）
 ```
 
 首次运行 browser / E2E 前执行 `vpx playwright install chromium --only-shell`。本地数据库来自 `compose.yaml` 与 `.env`；CI 用 PostgreSQL 容器与 `TEST_DATABASE_URL`。`integration` 的 `globalSetup` 按 `drizzle/` 哈希维护 `watchpost_test_template`，每个套件通过 `withTestPostgresLayer` 克隆 `watchpost_test_<hex>`，默认真实时钟，每用例前清空业务表，退出后删除临时库，绝不触碰开发库；需要虚拟时钟时传 `{ clock: "test" }`。
@@ -47,4 +48,4 @@ vp run fallow:audit      # 只检查相对基准分支的变更文件
 - 常驻门禁 `vp run fallow:check` 覆盖未使用代码/依赖/私有类型泄漏、重复代码（基线 `fallow-baselines/dupes.json`，清理后用 `vpx fallow baselines prune` 收紧）、健康分 ≥ 85、循环与跨区边界、特性开关扫描；PR CI 另跑 `fallow audit` 与 `fallow security --gate new`。
 - 变异测试：每期收尾或大重构前用 `vpx fallow mutation --plan` 看计划，再跑 `vpx fallow mutation`（执行测试，需本地 PostgreSQL，不进 `ready`）。
 - 安全候选：`vpx fallow security` 人工核实；CI 的 PR job 用 `--gate new --changed-since <base>` 只拦新增。
-- 形式化（Quint）：只建模事实流写入与 `COMMIT_WINDOW_SECONDS` 游标、inbox 租约与清理两个并发协议，不进常规 CRUD。
+- 形式化（TLA+ / `tla-ts`）：规约位于 `specs/`，只建模租约队列（`ingest_inbox` / `notification_outbox`）生命周期与清理、事实流写入与 `COMMIT_WINDOW_SECONDS` 游标两个并发协议，经 `vp run spec:check` 进 `ci:lint`，不进常规 CRUD。

@@ -53,6 +53,7 @@
     "oxlint-plugin-react-doctor": "catalog:",
     "relay": "workspace:*",
     "stylelint": "catalog:",
+    "tla-ts": "catalog:",
     "typescript": "catalog:",
     "vite-plus": "catalog:",
     "vitest": "catalog:",
