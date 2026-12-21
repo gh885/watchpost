@@ -6,15 +6,19 @@
   "scripts": {
     "provision-identity": "node src/provision-identity.ts",
     "token": "node src/token.ts",
+    "org-tokens": "node src/org-tokens.ts",
     "provision-project": "node src/provision-project.ts",
     "configure-project": "node src/configure-project.ts",
     "action-log": "node src/action-log.ts",
-    "alert-rule": "node src/alert-rule.ts"
+    "alert-rule": "node src/alert-rule.ts",
+    "queue": "node src/queue.ts",
+    "migrate": "node src/migrate.ts"
   },
   "dependencies": {
     "@effect/platform-node": "catalog:",
     "@watchpost/alerts": "workspace:*",
     "@watchpost/identity": "workspace:*",
+    "@watchpost/inbox": "workspace:*",
     "@watchpost/issues": "workspace:*",
     "@watchpost/postgres": "workspace:*",
     "@watchpost/projects": "workspace:*",

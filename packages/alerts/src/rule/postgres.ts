@@ -6,14 +6,16 @@ import {
   decodeFirst,
   decodeRow,
   decodeRows,
+  deleteInBatches,
   epochOf,
   toDate,
 } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects"
-import { and, count, desc, eq, sql } from "drizzle-orm"
+import { and, count, desc, eq, inArray, lt, notExists, sql } from "drizzle-orm"
 import { Effect, Layer, Option, Schema } from "effect"
 
 import { enqueue } from "../outbox/postgres.ts"
+import { notificationOutbox } from "../outbox/tables.ts"
 import {
   AlertActionSchema,
   AlertConditionSchema,
@@ -94,11 +96,22 @@ export const alertStoreLayer = Layer.succeed(
         .pipe(atDatabase, Effect.flatMap(decodeRuleFirst))
     }),
     deleteRule: Effect.fn("AlertStore.deleteRule")(function* (projectId, ruleId) {
-      const result = yield* (yield* Db)
+      const db = yield* Db
+      const result = yield* db
         .delete(alertRules)
         .where(ruleTarget(projectId, ruleId))
         .pipe(atDatabase)
-      return (result.rowCount ?? 0) > 0
+      if ((result.rowCount ?? 0) === 0) return false
+      yield* db
+        .delete(notificationOutbox)
+        .where(
+          and(
+            eq(notificationOutbox.ruleId, ruleId),
+            inArray(notificationOutbox.state, ["pending", "failed"]),
+          ),
+        )
+        .pipe(atDatabase)
+      return true
     }),
     stats: Effect.fn("AlertStore.stats")(function* (projectId) {
       const rows = yield* (yield* Db)
@@ -179,6 +192,20 @@ export const alertStoreLayer = Layer.succeed(
           set: { lastFiredAt: firedAt, updatedAt: firedAt },
         })
         .pipe(atDatabase)
+    }),
+    pruneHits: Effect.fn("AlertStore.pruneHits")(function* (before, batchSize) {
+      const db = yield* Db
+      return yield* deleteInBatches(
+        db,
+        alertHits,
+        sql`${lt(alertHits.firedAt, before)} and ${notExists(
+          db
+            .select({ one: sql`1` })
+            .from(notificationOutbox)
+            .where(eq(notificationOutbox.hitId, alertHits.id)),
+        )}`,
+        batchSize,
+      )
     }),
   }),
 )

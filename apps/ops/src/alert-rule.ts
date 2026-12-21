@@ -1,29 +1,48 @@
-import { ALERT_CONDITION_VALUES, AlertConditionSchema, AlertRuleSchema } from "@watchpost/alerts"
+import {
+  ALERT_CONDITION_VALUES,
+  AlertConditionSchema,
+  AlertRuleSchema,
+  validateWebhookUrl,
+} from "@watchpost/alerts"
 import { alertStoreLayer } from "@watchpost/alerts/db"
 import { AlertStore } from "@watchpost/alerts/service"
 import { ProjectIdSchema } from "@watchpost/projects"
-import { Console, Effect, Option, Schema } from "effect"
+import { projectStoreLayer } from "@watchpost/projects/db"
+import { ProjectStore } from "@watchpost/projects/service"
+import { Console, Effect, Layer, Option, Schema } from "effect"
 import { Command, Flag } from "effect/cli"
+import { SecureRandom } from "effect/crypto"
 
 import { logJson, runCli } from "./cli.ts"
 
 const project = Flag.String("project").pipe(Flag.withSchema(ProjectIdSchema))
+const nonNegativeInt = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
 const printRule = logJson(AlertRuleSchema)
 
 const create = Command.make(
   "create",
   {
     project,
-    name: Flag.String("name"),
+    name: Flag.String("name").pipe(Flag.withSchema(Schema.NonEmptyString)),
     condition: Flag.Literals("condition", ALERT_CONDITION_VALUES).pipe(
       Flag.withDefault("new_issue" as const),
     ),
     threshold: Flag.Int("threshold").pipe(Flag.optional),
     windowSeconds: Flag.Int("window-seconds").pipe(Flag.optional),
-    throttleSeconds: Flag.Int("throttle-seconds").pipe(Flag.withDefault(300)),
+    throttleSeconds: Flag.Int("throttle-seconds").pipe(
+      Flag.withSchema(nonNegativeInt),
+      Flag.withDefault(300),
+    ),
     webhook: Flag.String("webhook").pipe(Flag.optional),
+    allowPrivateWebhook: Flag.Boolean("allow-private-webhook"),
   },
   Effect.fn("ops.createAlertRule")(function* (input) {
+    yield* (yield* ProjectStore).get(input.project).pipe(Effect.orDie)
+    if (Option.isSome(input.webhook)) {
+      yield* validateWebhookUrl(input.webhook.value, {
+        allowPrivateTargets: input.allowPrivateWebhook,
+      }).pipe(Effect.orDie)
+    }
     const rawCondition =
       input.condition === "event_frequency"
         ? {
@@ -62,4 +81,10 @@ const list = Command.make(
   }),
 )
 
-runCli(Command.make("alert-rule").pipe(Command.withSubcommands([create, list])), alertStoreLayer)
+runCli(
+  Command.make("alert-rule").pipe(Command.withSubcommands([create, list])),
+  Layer.mergeAll(
+    alertStoreLayer,
+    projectStoreLayer.pipe(Layer.provide(SecureRandom.layerWebCrypto)),
+  ),
+)

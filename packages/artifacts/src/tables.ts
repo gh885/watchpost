@@ -52,6 +52,7 @@ export const artifactBundles = snakeCase.table(
       table.organizationId,
       table.checksum,
     ),
+    index("artifact_bundles_checksum_idx").on(table.checksum),
     index("artifact_bundles_expires_idx").on(table.expiresAt),
   ],
 )

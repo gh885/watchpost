@@ -1,4 +1,9 @@
-import { CorruptError, InvalidError, UnauthenticatedError } from "@watchpost/failure"
+import {
+  CorruptError,
+  InvalidError,
+  UnauthenticatedError,
+  type UnavailableError,
+} from "@watchpost/failure"
 import {
   Database,
   Db,
@@ -10,7 +15,7 @@ import {
   epochOf,
   epochOfNullable,
 } from "@watchpost/postgres"
-import type { ProjectId } from "@watchpost/projects"
+import type { ProjectId, Slug } from "@watchpost/projects"
 import { projects } from "@watchpost/projects/db/schema"
 import { and, desc, eq, inArray, isNull, sql } from "drizzle-orm"
 import { Clock, DateTime, Effect, Layer, Option, Schema } from "effect"
@@ -23,9 +28,10 @@ import {
   type IssuedUserToken,
   IssuedUserTokenSchema,
   TokenAccessSchema,
+  type UserToken,
   UserTokenSchema,
 } from "../index.ts"
-import { organizationMembers } from "../organization/tables.ts"
+import { organizationMembers, organizations } from "../organization/tables.ts"
 import { normalizeScopes } from "../permissions.ts"
 import {
   type CreateUserTokenInput,
@@ -56,6 +62,15 @@ const decodeIssuedToken = decodeRow(IssuedUserTokenSchema)
 const projectIdsSql = sql<
   string[]
 >`coalesce(array_agg(${authTokenProjects.projectId} order by ${authTokenProjects.projectId}) filter (where ${authTokenProjects.projectId} is not null), '{}')`
+
+const tokenSummarySelection = {
+  tokenId: authTokens.id,
+  name: authTokens.name,
+  scopes: authTokens.scopes,
+  projectIds: projectIdsSql,
+  expiresAt: epochOfNullable(authTokens.expiresAt),
+  createdAt: epochOf(authTokens.createdAt),
+}
 
 export type IssueAuthTokenInput = {
   readonly userId: string | null
@@ -218,14 +233,7 @@ export const userTokenStoreLayer = Layer.effect(
     return UserTokenStore.of({
       list: Effect.fn("UserTokenStore.list")(function* (userId) {
         return yield* db
-          .select({
-            tokenId: authTokens.id,
-            name: authTokens.name,
-            scopes: authTokens.scopes,
-            projectIds: projectIdsSql,
-            expiresAt: epochOfNullable(authTokens.expiresAt),
-            createdAt: epochOf(authTokens.createdAt),
-          })
+          .select(tokenSummarySelection)
           .from(authTokens)
           .leftJoin(authTokenProjects, eq(authTokenProjects.tokenId, authTokens.id))
           .where(and(eq(authTokens.userId, userId), isNull(authTokens.organizationId)))
@@ -255,3 +263,35 @@ export const userTokenStoreLayer = Layer.effect(
     })
   }),
 )
+
+export const listOrganizationTokens = Effect.fn("identity.listOrganizationTokens")(function* (
+  organization: Slug,
+): Effect.fn.Return<readonly UserToken[], UserTokenError, Db> {
+  const db = yield* Db
+  const [org] = yield* db
+    .select({ id: organizations.id })
+    .from(organizations)
+    .where(eq(organizations.slug, organization))
+    .limit(1)
+    .pipe(atDatabase)
+  if (org === undefined) return yield* invalid(`组织不存在: ${organization}`)
+  return yield* db
+    .select(tokenSummarySelection)
+    .from(authTokens)
+    .leftJoin(authTokenProjects, eq(authTokenProjects.tokenId, authTokens.id))
+    .where(and(eq(authTokens.organizationId, org.id), isNull(authTokens.userId)))
+    .groupBy(authTokens.id)
+    .orderBy(desc(authTokens.createdAt))
+    .pipe(atDatabase, Effect.flatMap(decodeUserTokens))
+})
+
+export const revokeAuthToken = Effect.fn("identity.revokeAuthToken")(function* (
+  tokenId: string,
+): Effect.fn.Return<boolean, UnavailableError, Db> {
+  const rows = yield* (yield* Db)
+    .delete(authTokens)
+    .where(eq(authTokens.id, tokenId))
+    .returning({ id: authTokens.id })
+    .pipe(atDatabase)
+  return rows.length > 0
+})

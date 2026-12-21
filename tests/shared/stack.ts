@@ -207,8 +207,8 @@ export const provisionBaseTenant = (
     if (options?.eventQuotaPerHour !== undefined) {
       yield* configureProject({
         projectId,
-        projectRoot,
-        eventQuotaPerHour: Option.some(options.eventQuotaPerHour),
+        projectRoot: Option.none(),
+        eventQuotaPerHour: Option.some(Option.some(options.eventQuotaPerHour)),
         transactionQuotaPerHour: Option.none(),
       })
     }

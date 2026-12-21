@@ -5,7 +5,9 @@
 ## 索引取舍
 
 - `events_project_issue_timestamp_idx (project_id, issue_id, timestamp)`：Issue 列表当前窗口事件数走 Bitmap Index Scan，按 `received_at` 的索引对 `timestamp` 过滤无效。
-- `events_project_environment_timestamp_idx (project_id, environment, timestamp)`：趋势查询按环境 + 时间过滤。
+- `events_project_environment_timestamp_idx (project_id, environment, timestamp)` 与 `issue_occurrences_project_env_timestamp_idx`：趋势查询按环境 + 时间过滤；`issueStats` 按 `issue_category` 拆分查询，避免错误 Issue 扫 `issue_occurrences` 或性能 Issue 扫 `events`。
+- `issue_action_log_issue_activity_idx`（`WHERE type <> 'event_counted'`）与 `issue_action_log_occurrence_occurred_at_idx`（`WHERE type = 'event_counted'`）：将时间线/回归状态查询与高频 `event_counted` 清理路径隔离。
+- `spans_transactions_desc_start_idx`（`WHERE is_transaction`）与 `spans_project_start_trace_idx`：覆盖 `/transactions/summary` 按事务名筛选及 Trace 列表第一阶段 `trace_id` 聚合。
 - 默认 `last_seen desc` 在单项目占比高时走顺序扫描合理；项目或状态过滤选择度高时用 `issues_project_status_last_seen_idx`。
 
 ## 已知成本

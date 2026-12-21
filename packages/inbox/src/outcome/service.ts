@@ -64,6 +64,6 @@ export class OutcomeStore extends Context.Service<
       window: UsageWindow,
     ) => Effect.Effect<readonly UsageBucket[], OutcomeError, Db>
     readonly series: (query: UsageSeriesQuery) => Effect.Effect<UsageSeries, OutcomeError, Db>
-    readonly prune: (before: Date) => Effect.Effect<number, OutcomeError, Db>
+    readonly prune: (before: Date, batchSize?: number) => Effect.Effect<number, OutcomeError, Db>
   }
 >()("watchpost/inbox/OutcomeStore") {}

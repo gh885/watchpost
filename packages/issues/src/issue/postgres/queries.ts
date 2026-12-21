@@ -875,7 +875,7 @@ export const getIssue = Effect.fn("IssueStore.get")(function* (
     db,
     events,
     projectId,
-    [issueId],
+    [{ id: issueId, category: row.issue_category }],
     Option.getOrElse(options.trend, () => "auto" as const),
     window,
     Option.toArray(options.environment),

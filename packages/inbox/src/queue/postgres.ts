@@ -12,11 +12,12 @@ import {
   atDecode,
   claimLease,
   completeLease,
+  deleteInBatches,
   exhaustLease,
   failLease,
   type Queryable,
 } from "@watchpost/postgres"
-import { and, eq, inArray, lt } from "drizzle-orm"
+import { eq, inArray, lt, sql } from "drizzle-orm"
 import { Effect, Layer, Option, Schema } from "effect"
 
 import { type Delivery, type IngestError, IngestQueue } from "./service.ts"
@@ -82,20 +83,21 @@ export const ingestQueueLayer = Layer.effect(
       }),
       fail: Effect.fn("IngestQueue.fail")(function* (delivery, options) {
         const lastError = yield* encodeFailure(options.failure).pipe(atDatabase)
-        return yield* failLease(connection, inbox, delivery, {
+        return yield* failLease(yield* Db, inbox, delivery, {
           retryAfter: options.retryAfter,
           lastError,
         })
       }),
       exhaust: Effect.fn("IngestQueue.exhaust")(function* (delivery) {
-        return yield* exhaustLease(connection, inbox, delivery)
+        return yield* exhaustLease(yield* Db, inbox, delivery)
       }),
-      prune: Effect.fn("IngestQueue.prune")(function* (before) {
-        const result = yield* (yield* Db)
-          .delete(inbox)
-          .where(and(inArray(inbox.state, ["completed", "failed"]), lt(inbox.availableAt, before)))
-          .pipe(atDatabase)
-        return result.rowCount ?? 0
+      prune: Effect.fn("IngestQueue.prune")(function* (before, batchSize = 1000) {
+        return yield* deleteInBatches(
+          yield* Db,
+          inbox,
+          sql`${inArray(inbox.state, ["completed", "failed"])} and ${lt(inbox.availableAt, before)}`,
+          batchSize,
+        )
       }),
     })
   }),

@@ -376,9 +376,9 @@ export const releaseStoreLayer = Layer.succeed(
       const rows = yield* db
         .select({ id: releases.id })
         .from(releases)
-        .innerJoin(releaseProjects, eq(releaseProjects.releaseId, releases.id))
+        .leftJoin(releaseProjects, eq(releaseProjects.releaseId, releases.id))
         .groupBy(releases.id)
-        .having(lt(max(releaseProjects.lastSeen), before))
+        .having(lt(sql`coalesce(${max(releaseProjects.lastSeen)}, ${releases.createdAt})`, before))
         .limit(limit)
         .pipe(atDatabase)
       if (rows.length === 0) return []
