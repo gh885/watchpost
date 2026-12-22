@@ -124,6 +124,9 @@ export const resolveProject = (
     ? projects[0]
     : projects.find((project) => project.projectId === projectId)
 
+export const projectSlugMap = (projects: readonly ProjectListItem[]): ReadonlyMap<string, string> =>
+  new Map(projects.map((project) => [project.projectId, project.slug]))
+
 export function useProjects(projectId?: string) {
   const organizations = useActiveOrganization()
   const orgId = organizations.organizationId

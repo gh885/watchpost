@@ -57,6 +57,7 @@ export type PerformanceSearchPatch = SearchPatch<PerformanceSearch>
 
 const TracesSearchSchema = Schema.Struct({
   ...TraceBaseFields,
+  scope: Schema.optionalKey(Schema.Literals(["all"])),
   query: Schema.optionalKey(Schema.String),
   op: Schema.optionalKey(NonEmptyStringSchema),
   direction: Schema.optionalKey(SortDirectionSchema),

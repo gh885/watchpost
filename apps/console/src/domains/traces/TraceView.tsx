@@ -15,6 +15,7 @@ export function TraceView({
   traceId,
   projectId,
   projectSlug,
+  projectSlugs,
   selectedSpanId,
   onSelectSpan,
 }: {
@@ -22,6 +23,7 @@ export function TraceView({
   readonly traceId: string
   readonly projectId: string
   readonly projectSlug: string | undefined
+  readonly projectSlugs?: ReadonlyMap<string, string> | undefined
   readonly selectedSpanId: string | undefined
   readonly onSelectSpan: (spanId: string | undefined) => void
 }) {
@@ -37,7 +39,12 @@ export function TraceView({
       : trace.errors.filter((error) => Option.contains(error.span_id, selectedSpan.span_id))
   return (
     <div className="flex flex-col gap-4">
-      <TraceDetailHeader trace={trace} traceId={traceId} projectSlug={projectSlug} />
+      <TraceDetailHeader
+        trace={trace}
+        traceId={traceId}
+        projectSlug={projectSlug}
+        projectSlugs={projectSlugs}
+      />
       {trace.spans.length === 0 && trace.errors.length === 0 ? (
         <div className="rounded-md border bg-card">
           <Empty>
@@ -63,6 +70,7 @@ export function TraceView({
               trace={trace}
               traceId={traceId}
               projectId={projectId}
+              projectSlugs={projectSlugs}
               mode="trace"
               selectedSpanId={selectedSpanId ?? null}
               spanFilter={spanFilter}
@@ -75,7 +83,7 @@ export function TraceView({
             <SpanDetails
               span={selectedSpan}
               errors={selectedErrors}
-              projectId={projectId}
+              projectSlugs={projectSlugs}
               onClose={() => {
                 onSelectSpan(undefined)
               }}

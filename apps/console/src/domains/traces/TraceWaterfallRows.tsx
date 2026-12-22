@@ -21,7 +21,22 @@ const rowStyle = (depth: number, extra = 0): CSSProperties => ({
   paddingInlineStart: `${8 + depth * 22 + extra}px`,
 })
 
-function SpanLabel({ row }: { readonly row: SpanRow }) {
+function ProjectChip({ label }: { readonly label: string | undefined }) {
+  if (label === undefined) return null
+  return (
+    <span className="console-issue-detail-trace-project" title={label}>
+      {label}
+    </span>
+  )
+}
+
+function SpanLabel({
+  row,
+  projectLabel,
+}: {
+  readonly row: SpanRow
+  readonly projectLabel: string | undefined
+}) {
   const op = Option.getOrNull(row.span.op)
   const description = Option.getOrElse(row.span.description, () => row.span.span_id)
   return (
@@ -33,6 +48,7 @@ function SpanLabel({ row }: { readonly row: SpanRow }) {
         </span>
       )}
       <IconSpan size="xs" aria-hidden="true" className="console-issue-detail-trace-kind-icon" />
+      <ProjectChip label={projectLabel} />
       {op !== null && op !== "default" && (
         <>
           <span className="console-issue-detail-trace-op">{op}</span>
@@ -46,7 +62,13 @@ function SpanLabel({ row }: { readonly row: SpanRow }) {
   )
 }
 
-function ErrorLabel({ row }: { readonly row: ErrorRow }) {
+function ErrorLabel({
+  row,
+  projectLabel,
+}: {
+  readonly row: ErrorRow
+  readonly projectLabel: string | undefined
+}) {
   const { t } = useTranslation("issues")
   const level = Option.getOrElse(row.error.level, () => "default")
   const label =
@@ -64,6 +86,7 @@ function ErrorLabel({ row }: { readonly row: ErrorRow }) {
   return (
     <>
       <IconWarning size="xs" aria-hidden="true" className="console-issue-detail-trace-kind-icon" />
+      <ProjectChip label={projectLabel} />
       <span className="console-issue-detail-trace-op">{label}</span>
       <span className="console-issue-detail-trace-dash"> — </span>
       <span className="console-issue-detail-trace-desc" title={row.error.title}>
@@ -104,17 +127,27 @@ function MissingLabel() {
 export function RowLeft({
   row,
   traceId,
+  projectSlugs,
+  showProject = false,
 }: {
   readonly row: ContentPreviewRow
   readonly traceId: string
+  readonly projectSlugs?: ReadonlyMap<string, string> | undefined
+  readonly showProject?: boolean | undefined
 }) {
+  const projectLabel = (projectId: string): string | undefined =>
+    showProject ? (projectSlugs?.get(projectId) ?? projectId) : undefined
   return (
     <div
       className="console-issue-detail-trace-left"
       style={rowStyle(row.depth, row.kind === "missing" ? 36 : 0)}
     >
-      {row.kind === "span" && <SpanLabel row={row} />}
-      {row.kind === "error" && <ErrorLabel row={row} />}
+      {row.kind === "span" && (
+        <SpanLabel row={row} projectLabel={projectLabel(row.span.project_id)} />
+      )}
+      {row.kind === "error" && (
+        <ErrorLabel row={row} projectLabel={projectLabel(row.error.project_id)} />
+      )}
       {row.kind === "trace" && <TraceLabel row={row} traceId={traceId} />}
       {row.kind === "missing" && <MissingLabel />}
     </div>

@@ -1,0 +1,119 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "2b477cad-4cc2-40ba-a2d1-549e21ebb33e",
+  "prevIds": ["858131ec-83f1-4f33-ab5b-fadc45595c2d"],
+  "footprints": [
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "events", "events_trace_id_idx"],
+      "writes": [
+        "s|idx|public.events_trace_id_idx",
+        "n|idx|public.events_trace_id_idx",
+        "e|idx|public.events_trace_id_idx",
+        "n|rel|public.events_trace_id_idx"
+      ],
+      "reads": [
+        "n|tbl|public.events",
+        "n|sch|public",
+        "n|col|public.events.trace_id",
+        "n|col|public.events.timestamp",
+        "n|col|public.events.event_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "spans", "spans_trace_id_start_idx"],
+      "writes": [
+        "s|idx|public.spans_trace_id_start_idx",
+        "n|idx|public.spans_trace_id_start_idx",
+        "e|idx|public.spans_trace_id_start_idx",
+        "n|rel|public.spans_trace_id_start_idx"
+      ],
+      "reads": [
+        "n|tbl|public.spans",
+        "n|sch|public",
+        "n|col|public.spans.trace_id",
+        "n|col|public.spans.start_timestamp",
+        "n|col|public.spans.span_id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "events",
+        "name": "events_trace_id_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "trace_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "timestamp",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "event_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"trace_id\" is not null",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "spans",
+        "name": "spans_trace_id_start_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "trace_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "start_timestamp",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "span_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

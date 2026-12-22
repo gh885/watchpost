@@ -55,21 +55,27 @@ function TracePreviewError({ onRetry }: { readonly onRetry: () => void }) {
   )
 }
 
-function TracePreviewContent({
-  traceId,
-  projectId,
-  eventId,
-  spanId,
-}: {
+export type TracePreviewProps = {
+  readonly organizationId: string
   readonly traceId: string
   readonly projectId: string
+  readonly projectSlugs?: ReadonlyMap<string, string> | undefined
   readonly eventId: string
   readonly spanId: Option.Option<string>
-}) {
+}
+
+function TracePreviewContent({
+  organizationId,
+  traceId,
+  projectId,
+  projectSlugs,
+  eventId,
+  spanId,
+}: TracePreviewProps) {
   const { t } = useTranslation("issues")
   const { ref, inView } = useInViewOnce()
   const query = useQuery({
-    ...traceQueries.detail(projectId, traceId),
+    ...traceQueries.organizationDetail(organizationId, traceId),
     enabled: inView,
   })
   return (
@@ -79,6 +85,7 @@ function TracePreviewContent({
           trace={query.data}
           traceId={traceId}
           projectId={projectId}
+          projectSlugs={projectSlugs}
           eventId={eventId}
           spanId={spanId}
         />
@@ -95,17 +102,7 @@ function TracePreviewContent({
   )
 }
 
-export function EventTracePreview({
-  traceId,
-  projectId,
-  eventId,
-  spanId,
-}: {
-  readonly traceId: string
-  readonly projectId: string
-  readonly eventId: string
-  readonly spanId: Option.Option<string>
-}) {
+export function EventTracePreview(props: TracePreviewProps) {
   const { t } = useTranslation("issues")
   return (
     <EventSection
@@ -116,20 +113,15 @@ export function EventTracePreview({
       actions={
         <Link
           to="/traces/$traceId"
-          params={{ traceId }}
-          search={{ projectId }}
+          params={{ traceId: props.traceId }}
+          search={{ projectId: props.projectId }}
           className={buttonVariants({ variant: "outline", size: "xs" })}
         >
           {t("detail.trace.viewFullTrace")}
         </Link>
       }
     >
-      <TracePreviewContent
-        traceId={traceId}
-        projectId={projectId}
-        eventId={eventId}
-        spanId={spanId}
-      />
+      <TracePreviewContent {...props} />
     </EventSection>
   )
 }

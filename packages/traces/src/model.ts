@@ -5,6 +5,7 @@ import {
   type SpanId,
   type TraceId,
 } from "@watchpost/events/interfaces"
+import { ProjectIdSchema } from "@watchpost/projects"
 import { Schema } from "effect"
 
 export { SpanIdSchema, TraceIdSchema, type SpanId, type TraceId }
@@ -41,6 +42,7 @@ export const WebVitalKeySchema = Schema.Literals(WEB_VITAL_KEY_VALUES)
 export type WebVitalKey = typeof WebVitalKeySchema.Type
 
 export const TraceSpanSchema = Schema.Struct({
+  project_id: ProjectIdSchema,
   span_id: SpanIdSchema,
   parent_span_id: Schema.OptionFromNullOr(SpanIdSchema),
   transaction_event_id: EventIdSchema,
@@ -144,6 +146,7 @@ export type TraceBreakdown = typeof TraceBreakdownSchema.Type
 
 export const TraceSummaryItemSchema = Schema.Struct({
   trace_id: TraceIdSchema,
+  projects: Schema.Array(ProjectIdSchema),
   name: optionalString,
   op: optionalString,
   status: optionalString,

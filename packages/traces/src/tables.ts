@@ -42,6 +42,7 @@ export const spans = snakeCase.table(
       .on(table.projectId, table.description, table.startTimestamp)
       .where(sql`${table.isTransaction}`),
     index("spans_project_start_trace_idx").on(table.projectId, table.startTimestamp, table.traceId),
+    index("spans_trace_id_start_idx").on(table.traceId, table.startTimestamp, table.spanId),
     index("spans_received_at_idx").on(table.receivedAt),
   ],
 )

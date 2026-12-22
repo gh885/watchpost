@@ -104,6 +104,7 @@ export function TracesTable({
   items,
   slices,
   projectId,
+  projectSlugs,
   isLoading,
   isError,
   onRetry,
@@ -111,6 +112,7 @@ export function TracesTable({
   readonly items: readonly TraceSummaryItem[]
   readonly slices: number
   readonly projectId: string
+  readonly projectSlugs?: ReadonlyMap<string, string> | undefined
   readonly isLoading: boolean
   readonly isError: boolean
   readonly onRetry?: () => void
@@ -137,6 +139,19 @@ export function TracesTable({
               </Link>
             )
           },
+        }),
+        columnHelper.display({
+          id: "projects",
+          header: t("columns.projects"),
+          cell: ({ row }) => (
+            <div className="flex flex-wrap items-center gap-1">
+              {row.original.projects.map((id) => (
+                <Badge key={id} variant="outline">
+                  {projectSlugs?.get(id) ?? id}
+                </Badge>
+              ))}
+            </div>
+          ),
         }),
         columnHelper.display({
           id: "duration",
@@ -184,7 +199,7 @@ export function TracesTable({
           ),
         }),
       ]),
-    [i18n.language, projectId, slices, t],
+    [i18n.language, projectId, projectSlugs, slices, t],
   )
 
   const table = useTable({

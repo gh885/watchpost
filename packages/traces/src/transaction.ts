@@ -8,6 +8,8 @@ import { SpanIdSchema, TraceIdSchema, type TraceId, type TraceSpan } from "./mod
 const decodeTraceId = Schema.decodeUnknownOption(TraceIdSchema)
 const decodeSpanId = Schema.decodeUnknownOption(SpanIdSchema)
 
+type ExtractedSpan = Omit<TraceSpan, "project_id">
+
 const spanIdOf = (value: string | undefined): Option.Option<TraceSpan["span_id"]> =>
   Option.flatMap(
     Option.map(Option.fromUndefinedOr(value), (id) => id.toLowerCase()),
@@ -30,15 +32,19 @@ export const spansFromTransaction = Effect.fnUntraced(function* (event: Event, r
   if (Option.isNone(rootSpanId)) {
     return yield* new InvalidError({ detail: "事务缺少有效的根 span_id" })
   }
+  const rootParentSpanId = Option.filter(
+    spanIdOf(trace?.parent_span_id),
+    (parentId) => parentId !== rootSpanId.value,
+  )
   const rootStart = event.start_timestamp ?? event.timestamp
   const rootEnd = Math.max(rootStart, event.timestamp)
   const release = Option.fromUndefinedOr(event.release)
   const environment = Option.fromUndefinedOr(event.environment)
   const measurements = Option.getOrElse(Option.fromUndefinedOr(event.measurements), () => ({}))
   const columns = eventColumns(raw)
-  const root: TraceSpan = {
+  const root: ExtractedSpan = {
     span_id: rootSpanId.value,
-    parent_span_id: Option.none(),
+    parent_span_id: rootParentSpanId,
     transaction_event_id: event.event_id,
     is_transaction: true,
     op: Option.fromUndefinedOr(trace?.op),
@@ -52,7 +58,7 @@ export const spansFromTransaction = Effect.fnUntraced(function* (event: Event, r
     environment,
   }
   const seen = new Set<string>([root.span_id])
-  const children: TraceSpan[] = []
+  const children: ExtractedSpan[] = []
   for (const span of event.spans ?? []) {
     const spanId = spanIdOf(span.span_id)
     if (Option.isNone(spanId) || seen.has(spanId.value)) continue

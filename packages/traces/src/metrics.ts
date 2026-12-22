@@ -55,6 +55,7 @@ export const isBucketIncomplete = (
 }
 
 export type TraceSpanLite = {
+  readonly projectId: string
   readonly spanId: string
   readonly parentSpanId: Option.Option<string>
   readonly isTransaction: boolean
@@ -72,6 +73,12 @@ export const selectRootSpan = (spans: readonly TraceSpanLite[]): Option.Option<T
     (span) => span.isTransaction && Option.isNone(span.parentSpanId),
   )
   if (topTransaction !== undefined) return Option.some(topTransaction)
+  const spanIds = new Set(spans.map((span) => span.spanId))
+  const orphanTransaction = spans.find(
+    (span) =>
+      span.isTransaction && Option.exists(span.parentSpanId, (parentId) => !spanIds.has(parentId)),
+  )
+  if (orphanTransaction !== undefined) return Option.some(orphanTransaction)
   const candidate = spans.find((span) =>
     Option.exists(span.op, (value) => ROOT_CANDIDATE_OPS.has(value)),
   )

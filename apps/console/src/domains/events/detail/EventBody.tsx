@@ -33,11 +33,15 @@ const STICKY_HEADER_TOP = 91
 
 export function EventBody({
   event,
+  organizationId,
   projectId,
+  projectSlugs,
   onShowTag,
 }: {
   readonly event: StoredEvent
+  readonly organizationId?: string | undefined
   readonly projectId: string
+  readonly projectSlugs?: ReadonlyMap<string, string> | undefined
   readonly onShowTag: (key: string) => void
 }) {
   const { t, i18n } = useTranslation("issues")
@@ -179,10 +183,12 @@ export function EventBody({
         <EventMessage event={event} />
         <EventStackTrace event={event} projectId={projectId} />
         <EventBreadcrumbs event={event} />
-        {tracePreviewId !== null && (
+        {tracePreviewId !== null && organizationId !== undefined && (
           <EventTracePreview
+            organizationId={organizationId}
             traceId={tracePreviewId}
             projectId={projectId}
+            projectSlugs={projectSlugs}
             eventId={data.event_id}
             spanId={trace.spanId}
           />

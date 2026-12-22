@@ -23,12 +23,12 @@ const valueOrDash = (value: Option.Option<string>): string => Option.getOrElse(v
 export function SpanDetails({
   span,
   errors,
-  projectId,
+  projectSlugs,
   onClose,
 }: {
   readonly span: TraceSpan
   readonly errors: readonly TraceError[]
-  readonly projectId: string
+  readonly projectSlugs?: ReadonlyMap<string, string> | undefined
   readonly onClose: () => void
 }) {
   const { t, i18n } = useTranslation("traces")
@@ -36,6 +36,7 @@ export function SpanDetails({
   const measurements = Object.entries(span.measurements)
   const status = Option.getOrUndefined(span.status)
   const failed = status !== undefined && status !== "ok" && status !== "cancelled"
+  const spanProject = projectSlugs?.get(span.project_id) ?? span.project_id
   return (
     <aside className="flex w-full shrink-0 flex-col gap-3 rounded-md border bg-card p-4 xl:w-96">
       <header className="flex items-start justify-between gap-2">
@@ -62,6 +63,9 @@ export function SpanDetails({
         </Button>
       </header>
       <dl className="console-span-details-grid">
+        <Field label={t("detail.metadata.project")}>
+          <span className="font-mono">{spanProject}</span>
+        </Field>
         <Field label={t("detail.spanId")}>
           <span className="font-mono">{span.span_id}</span>
         </Field>
@@ -124,7 +128,7 @@ export function SpanDetails({
                 <Link
                   to="/issues/$issueId"
                   params={{ issueId: error.issue_id }}
-                  search={{ projectId, eventId: error.event_id }}
+                  search={{ projectId: error.project_id, eventId: error.event_id }}
                   className="line-clamp-2 text-xs text-link hover:underline"
                 >
                   {error.title}

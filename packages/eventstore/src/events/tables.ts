@@ -73,6 +73,9 @@ export const events = snakeCase.table(
       table.id.desc(),
     ),
     index("events_project_trace_id_idx").on(table.projectId, table.traceId),
+    index("events_trace_id_idx")
+      .on(table.traceId, table.timestamp, table.eventId)
+      .where(sql`${table.traceId} is not null`),
     index("events_project_issue_user_key_idx").on(table.projectId, table.issueId, table.userKey),
     index("events_project_issue_received_at_idx").on(
       table.projectId,

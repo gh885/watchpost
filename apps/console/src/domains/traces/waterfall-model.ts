@@ -253,7 +253,7 @@ const spanRowOf = (
   activeSpanId: string | null,
 ): SpanRow => ({
   kind: "span",
-  key: `span:${span.span_id}`,
+  key: `span:${span.project_id}:${span.span_id}`,
   depth,
   current:
     errors.some((error) => error.event_id === currentEventId) ||

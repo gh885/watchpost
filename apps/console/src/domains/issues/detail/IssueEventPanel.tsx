@@ -22,16 +22,20 @@ import { IssueEventTabs, type IssueEventMode, type IssueEventView } from "./Tabs
 
 export function IssueEventPanel({
   issue,
+  organizationId,
   projectId,
   projectSlug,
+  projectSlugs,
   filters,
   search,
   onSearchChange,
   onShowTag,
 }: {
   readonly issue: Issue
+  readonly organizationId: string | undefined
   readonly projectId: string
   readonly projectSlug: string
+  readonly projectSlugs?: ReadonlyMap<string, string> | undefined
   readonly filters: IssueDetailFilters
   readonly search: IssueDetailSearch
   readonly onSearchChange: (patch: IssueDetailSearchPatch) => void
@@ -134,7 +138,9 @@ export function IssueEventPanel({
       ) : (
         <EventBody
           event={eventQuery.data.selected.value}
+          organizationId={organizationId}
           projectId={projectId}
+          projectSlugs={projectSlugs}
           onShowTag={onShowTag}
         />
       )}

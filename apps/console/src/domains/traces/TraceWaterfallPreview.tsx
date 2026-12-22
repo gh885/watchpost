@@ -19,6 +19,7 @@ export function TraceWaterfallPreview({
   trace,
   traceId,
   projectId,
+  projectSlugs,
   eventId = "",
   spanId = Option.none(),
   mode = "preview",
@@ -29,6 +30,7 @@ export function TraceWaterfallPreview({
   readonly trace: TraceResponse
   readonly traceId: string
   readonly projectId: string
+  readonly projectSlugs?: ReadonlyMap<string, string> | undefined
   readonly eventId?: string
   readonly spanId?: Option.Option<string>
   readonly mode?: "preview" | "trace"
@@ -38,6 +40,12 @@ export function TraceWaterfallPreview({
 }) {
   const { t } = useTranslation("issues")
   const traceMode = mode === "trace"
+  const showProject = useMemo(() => {
+    const projectIds = new Set<string>()
+    for (const span of trace.spans) projectIds.add(span.project_id)
+    for (const error of trace.errors) projectIds.add(error.project_id)
+    return projectIds.size > 1
+  }, [trace.errors, trace.spans])
   const baseBounds = useMemo(() => traceBoundsOf(trace), [trace])
   const vitalIndicators = useMemo(() => vitalIndicatorsOf(trace.spans), [trace.spans])
   const bounds = useMemo(
@@ -77,7 +85,12 @@ export function TraceWaterfallPreview({
     "data-stripe": index % 2 === 1 || undefined,
     children: (
       <>
-        <RowLeft row={row} traceId={traceId} />
+        <RowLeft
+          row={row}
+          traceId={traceId}
+          projectSlugs={projectSlugs}
+          showProject={showProject}
+        />
         <RowRight row={row} ticks={ticks} vitals={vitals} />
       </>
     ),
@@ -114,7 +127,7 @@ export function TraceWaterfallPreview({
               {...content}
               to="/issues/$issueId"
               params={{ issueId: row.error.issue_id }}
-              search={{ projectId, eventId: row.error.event_id }}
+              search={{ projectId: row.error.project_id, eventId: row.error.event_id }}
             />
           )
         }

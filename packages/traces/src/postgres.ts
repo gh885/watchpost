@@ -4,6 +4,7 @@ import { and, asc, eq, lt } from "drizzle-orm"
 import { Effect, Layer, Option } from "effect"
 
 import { TraceSpanSchema, type TraceId } from "./model.ts"
+import { projectIdsCondition } from "./queries/shared.ts"
 import { listTracesQuery } from "./queries/traces.ts"
 import { getTransactionStatsQuery } from "./queries/transaction-stats.ts"
 import { listTransactionEventsQuery, listTransactionsQuery } from "./queries/transactions.ts"
@@ -54,9 +55,14 @@ export const traceStoreLayer = Layer.succeed(
         traceId: transaction.traceId,
       }
     }),
-    getTrace: Effect.fn("TraceStore.getTrace")(function* (projectId: ProjectId, traceId: TraceId) {
+    getTrace: Effect.fn("TraceStore.getTrace")(function* (
+      projectIds: readonly ProjectId[],
+      traceId: TraceId,
+    ) {
+      if (projectIds.length === 0) return Option.none()
       const rows = yield* (yield* Db)
         .select({
+          project_id: spans.projectId,
           span_id: spans.spanId,
           parent_span_id: spans.parentSpanId,
           transaction_event_id: spans.transactionEventId,
@@ -72,8 +78,8 @@ export const traceStoreLayer = Layer.succeed(
           environment: spans.environment,
         })
         .from(spans)
-        .where(and(eq(spans.projectId, projectId), eq(spans.traceId, traceId)))
-        .orderBy(asc(spans.startTimestamp), asc(spans.spanId))
+        .where(and(projectIdsCondition(projectIds), eq(spans.traceId, traceId)))
+        .orderBy(asc(spans.startTimestamp), asc(spans.spanId), asc(spans.projectId))
         .pipe(atDatabase)
       if (rows.length === 0) return Option.none()
       return Option.some(yield* decodeTraceSpans(rows))

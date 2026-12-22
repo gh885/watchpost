@@ -1,6 +1,6 @@
 import { toDate, whenSome } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects"
-import { and, eq, gte, isNotNull, lt, notInArray, sql, type SQL } from "drizzle-orm"
+import { and, eq, gte, inArray, isNotNull, lt, notInArray, sql, type SQL } from "drizzle-orm"
 import { Option } from "effect"
 
 import { DEFAULT_APDEX_THRESHOLD_MS, NON_FAILURE_STATUSES } from "../metrics.ts"
@@ -35,12 +35,19 @@ export const textSearchSql = (query: Option.Option<string>): SQL | undefined =>
     return sql`(${spans.description} ilike ${pattern} escape '\\' or ${spans.op} ilike ${pattern} escape '\\')`
   })
 
+export const projectIdsCondition = (projectIds: readonly ProjectId[]): SQL => {
+  const [first, ...rest] = projectIds
+  return first !== undefined && rest.length === 0
+    ? eq(spans.projectId, first)
+    : inArray(spans.projectId, [...projectIds])
+}
+
 export const windowConditions = (
-  projectId: ProjectId,
+  projectId: ProjectId | readonly ProjectId[],
   filters: TraceWindowFilters,
   onlyTransactions: boolean,
 ) => [
-  eq(spans.projectId, projectId),
+  typeof projectId === "string" ? eq(spans.projectId, projectId) : projectIdsCondition(projectId),
   onlyTransactions ? eq(spans.isTransaction, true) : undefined,
   gte(spans.startTimestamp, toDate(filters.start)),
   lt(spans.startTimestamp, toDate(filters.end)),
