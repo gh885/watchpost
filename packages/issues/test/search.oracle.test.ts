@@ -88,7 +88,12 @@ const IssueOnlyKeySchema = Schema.Literals([
   "age",
 ])
 
-const SafeWordSchema = Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9_-]{0,12}$/u))
+const RESERVED_BOOLEAN_KEYWORDS = new Set(["and", "or"])
+
+const SafeWordSchema = Schema.String.check(
+  Schema.isPattern(/^[a-z][a-z0-9_-]{0,12}$/u),
+  Schema.makeFilter((value) => !RESERVED_BOOLEAN_KEYWORDS.has(value)),
+)
 
 const ComparisonOperatorSchema = Schema.Literals(["", "=", "!=", ">", ">=", "<", "<="])
 
