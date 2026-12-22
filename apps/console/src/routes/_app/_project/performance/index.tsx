@@ -26,6 +26,7 @@ import {
   withTraceLoader,
 } from "#/routes/_app/_project/-trace-shared.tsx"
 import { compact } from "#/shared/lib/object.ts"
+import { QueryError } from "#/shared/query/feedback.tsx"
 import { prefetch } from "#/shared/query/queries.ts"
 import { pageHead } from "#/shared/router/route.ts"
 import { Skeleton } from "@/index.ts"
@@ -178,11 +179,19 @@ function OverviewContent({
   return (
     <>
       {stats.data === undefined ? (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-          {[0, 1, 2].map((key) => (
-            <Skeleton key={key} className="h-44 w-full" />
-          ))}
-        </div>
+        stats.isError ? (
+          <QueryError
+            onRetry={() => {
+              void stats.refetch()
+            }}
+          />
+        ) : (
+          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+            {[0, 1, 2].map((key) => (
+              <Skeleton key={key} className="h-44 w-full" />
+            ))}
+          </div>
+        )
       ) : (
         <PerformanceWidgets stats={stats.data} />
       )}

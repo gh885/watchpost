@@ -11,6 +11,7 @@ import { ReleaseFilesPanel } from "#/domains/releases/ReleaseFiles.tsx"
 import { ReleaseOverview } from "#/domains/releases/ReleaseOverview.tsx"
 import { parseReleaseDetailSearch, type ReleaseDetailTab } from "#/domains/releases/search.ts"
 import { PageHeader } from "#/layout/PageHeader.tsx"
+import { mutationToast } from "#/shared/query/mutations.ts"
 import { prefetch } from "#/shared/query/queries.ts"
 import { pageHead, queryOrNotFound } from "#/shared/router/route.ts"
 import { Badge, Button, Skeleton, Tabs, TabsList, TabsTrigger } from "@/index.ts"
@@ -115,7 +116,13 @@ function ReleaseDetailContent({
               size="sm"
               disabled={updateStatus.isPending}
               onClick={() => {
-                updateStatus.mutate({ projectId, status: archived ? "open" : "archived" })
+                updateStatus.mutate(
+                  { projectId, status: archived ? "open" : "archived" },
+                  mutationToast({
+                    success: archived ? t("detail.actions.restored") : t("detail.actions.archived"),
+                    error: t("detail.actions.updateFailed"),
+                  }),
+                )
               }}
             >
               {archived ? t("detail.actions.restore") : t("detail.actions.archive")}

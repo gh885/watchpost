@@ -70,7 +70,10 @@ function ReleasesRoute() {
   const projects = useProjects(search.projectId)
   const [draft, setDraft] = useState(search.query ?? "")
   const applyQuery = (next: string) =>
-    void navigate({ search: () => (next ? { query: next } : {}), resetScroll: false })
+    void navigate({
+      search: (prev) => parseReleasesSearch({ ...prev, query: next || undefined }),
+      resetScroll: false,
+    })
 
   if (projects.project === undefined) return null
 
@@ -216,6 +219,7 @@ function ReleasesList({
             <Link
               to="/events/releases/$version"
               params={{ version: release.version }}
+              search={{ projectId: project.projectId }}
               className="truncate text-base font-medium hover:underline"
             >
               {release.version}
@@ -240,6 +244,7 @@ function ReleasesList({
           <Link
             to="/events/releases/$version"
             params={{ version: release.version }}
+            search={{ projectId: project.projectId }}
             className={buttonVariants({ variant: "outline", size: "sm" })}
           >
             {t("actions.view")}

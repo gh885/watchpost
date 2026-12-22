@@ -8,13 +8,17 @@ import { useTranslation } from "react-i18next"
 import { dateFormat, numberFormat } from "#/shared/lib/format.ts"
 import { Chart } from "@/components/chart/chart.tsx"
 
-import { USAGE_CHART_BASE, USAGE_TOOLTIP_BASE, usageColorScale } from "./chartOptions.ts"
+import {
+  buildUsageTooltipContent,
+  USAGE_CHART_BASE,
+  USAGE_TOOLTIP_BASE,
+  usageColorScale,
+} from "./chartOptions.ts"
 import type { UsageTransform } from "./search.ts"
 import {
   accumulateAll,
   collectSeries,
   OUTCOME_KEYS,
-  outcomeLabel,
   type UsageGroup,
   type UsageOutcomeKey,
 } from "./series.ts"
@@ -149,22 +153,15 @@ export function UsageChart({
       ...USAGE_CHART_BASE,
       tooltip: {
         ...USAGE_TOOLTIP_BASE,
-        content: (points) => {
-          const interval = points[0]?.xValue
-          const nonZero = points.filter((point) => point.datum.value > 0)
-          const tooltipRows =
-            nonZero.length === 0
-              ? [{ label: outcomeLabel(t, "total"), value: countFmt.format(0) }]
-              : nonZero.map((point) => ({
-                  label: outcomeLabel(t, point.datum.outcome),
-                  value: countFmt.format(point.datum.value),
-                  color: SERIES_COLOR[point.datum.outcome],
-                  active: false,
-                }))
-          return interval === undefined
-            ? { rows: tooltipRows }
-            : { title: labelOf(interval), rows: tooltipRows }
-        },
+        content: (points) =>
+          buildUsageTooltipContent({
+            points,
+            keyOf: (datum) => datum.outcome,
+            colors: SERIES_COLOR,
+            formatX: labelOf,
+            countFmt,
+            t,
+          }),
       },
     })
   }, [collected, intervals, intervalSeconds, transform, showClientDiscard, i18n.language, t])

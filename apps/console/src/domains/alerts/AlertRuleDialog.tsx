@@ -15,12 +15,16 @@ import {
   type SelectFieldOption,
 } from "@/index.ts"
 
-function parseStrictInt(raw: string): number | undefined {
-  const trimmed = raw.trim()
-  if (!/^\d+$/.test(trimmed)) return undefined
-  const parsed = Number.parseInt(trimmed, 10)
-  return Number.isSafeInteger(parsed) ? parsed : undefined
-}
+import {
+  buildAlertRulePayload,
+  MAX_ALERT_RULE_NAME_LENGTH,
+  validateAlertRuleName,
+  validateAlertThreshold,
+  validateAlertThrottle,
+  validateAlertWebhook,
+  validateAlertWindow,
+  type AlertRuleFieldErrorKey,
+} from "./validation.ts"
 
 export function AlertRuleDialog(p: {
   readonly existing?: AlertRuleView | undefined
@@ -40,6 +44,27 @@ export function AlertRuleDialog(p: {
     [t],
   )
 
+  const formatError = (key: AlertRuleFieldErrorKey | undefined): string | undefined => {
+    switch (key) {
+      case undefined:
+        return undefined
+      case "nameRequired":
+        return t("alerts.dialog.nameRequired")
+      case "nameTooLong":
+        return t("alerts.dialog.nameTooLong")
+      case "nonNegativeInteger":
+        return t("alerts.dialog.nonNegativeInteger")
+      case "positiveInteger":
+        return t("alerts.dialog.positiveInteger")
+      case "throttleRange":
+        return t("alerts.dialog.throttleRange")
+      case "webhookInvalid":
+        return t("alerts.dialog.webhookInvalid")
+      default:
+        return key satisfies never
+    }
+  }
+
   const form = useAppForm({
     defaultValues: {
       name: existing?.name ?? "",
@@ -51,36 +76,11 @@ export function AlertRuleDialog(p: {
       enabled: existing?.enabled ?? true,
     },
     onSubmit: async ({ value }) => {
-      const url = value.webhook.trim()
-      const throttleSeconds = parseStrictInt(value.throttleSeconds)
-      if (throttleSeconds === undefined) return
-      let condition: CreateAlertRuleArgs["payload"]["condition"]
-      if (value.type === "event_frequency") {
-        const threshold = parseStrictInt(value.threshold)
-        const windowSeconds = parseStrictInt(value.windowSeconds)
-        if (threshold === undefined || windowSeconds === undefined) return
-        condition = {
-          type: "event_frequency",
-          threshold,
-          window_seconds: windowSeconds,
-        }
-      } else {
-        condition = { type: value.type }
-      }
-      await p.onSubmit({
-        name: value.name.trim(),
-        condition,
-        throttleSeconds,
-        enabled: value.enabled,
-        actions: url === "" ? [] : [{ type: "webhook", url }],
-      })
+      const payload = buildAlertRulePayload(value)
+      if (payload === undefined) return
+      await p.onSubmit(payload)
     },
   })
-
-  const validateNonNegativeInt = ({ value }: { readonly value: string }) => {
-    const parsed = parseStrictInt(value)
-    return parsed !== undefined && parsed >= 0 ? undefined : t("alerts.dialog.nonNegativeInteger")
-  }
 
   return (
     <Dialog
@@ -100,11 +100,16 @@ export function AlertRuleDialog(p: {
           <form.AppField
             name="name"
             validators={{
-              onDynamic: ({ value }) =>
-                value.trim().length > 0 ? undefined : t("alerts.dialog.nameRequired"),
+              onDynamic: ({ value }) => formatError(validateAlertRuleName(value)),
             }}
           >
-            {(field) => <field.TextField label={t("alerts.dialog.name")} required />}
+            {(field) => (
+              <field.TextField
+                label={t("alerts.dialog.name")}
+                maxLength={MAX_ALERT_RULE_NAME_LENGTH}
+                required
+              />
+            )}
           </form.AppField>
           <form.AppField name="type">
             {(field) => (
@@ -117,7 +122,9 @@ export function AlertRuleDialog(p: {
                 <div className="flex gap-3">
                   <form.AppField
                     name="threshold"
-                    validators={{ onDynamic: validateNonNegativeInt }}
+                    validators={{
+                      onDynamic: ({ value }) => formatError(validateAlertThreshold(value)),
+                    }}
                   >
                     {(field) => (
                       <field.TextField
@@ -130,12 +137,7 @@ export function AlertRuleDialog(p: {
                   <form.AppField
                     name="windowSeconds"
                     validators={{
-                      onDynamic: ({ value }) => {
-                        const parsed = parseStrictInt(value)
-                        return parsed !== undefined && parsed > 0
-                          ? undefined
-                          : t("alerts.dialog.positiveInteger")
-                      },
+                      onDynamic: ({ value }) => formatError(validateAlertWindow(value)),
                     }}
                   >
                     {(field) => (
@@ -151,7 +153,12 @@ export function AlertRuleDialog(p: {
               ) : null
             }
           </form.Subscribe>
-          <form.AppField name="throttleSeconds" validators={{ onDynamic: validateNonNegativeInt }}>
+          <form.AppField
+            name="throttleSeconds"
+            validators={{
+              onDynamic: ({ value }) => formatError(validateAlertThrottle(value)),
+            }}
+          >
             {(field) => (
               <field.TextField
                 label={t("alerts.dialog.throttle")}
@@ -160,7 +167,12 @@ export function AlertRuleDialog(p: {
               />
             )}
           </form.AppField>
-          <form.AppField name="webhook">
+          <form.AppField
+            name="webhook"
+            validators={{
+              onDynamic: ({ value }) => formatError(validateAlertWebhook(value)),
+            }}
+          >
             {(field) => (
               <field.TextField
                 label={t("alerts.dialog.webhook")}
