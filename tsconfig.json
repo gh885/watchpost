@@ -3,6 +3,6 @@
   "compilerOptions": {
     "types": ["node"]
   },
-  "include": ["*.config.ts", "scripts", "tests"],
+  "include": ["*.config.ts", "lint", "scripts", "tests"],
   "exclude": ["apps", "packages", "node_modules", "coverage", "test-results", "playwright-report"]
 }

@@ -1,13 +1,13 @@
 import { CurrentActor, CurrentScopes, api } from "@watchpost/contract"
 import { DeniedError, InvalidError } from "@watchpost/failure"
-import { isTeamWideRole, roleHasScope } from "@watchpost/identity"
-import { MembershipStore, requireOrganizationTeams } from "@watchpost/identity/service"
-import type { OrganizationId, ProjectSummary, TeamId } from "@watchpost/projects"
+import { roleHasScope } from "@watchpost/identity"
+import { requireOrganizationTeams } from "@watchpost/identity/service"
+import type { ProjectSummary } from "@watchpost/projects"
 import { ProjectKeyStore, ProjectStore } from "@watchpost/projects/service"
 import { Effect, Option } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 
-import { readableOrganizationProjects } from "../auth/access.ts"
+import { readableOrganizationProjects, requireTargetTeamMembership } from "../auth/access.ts"
 import { requireFound, requireProject } from "../auth/scopes.ts"
 import { requireRole, sessionOf } from "../auth/session.ts"
 
@@ -22,23 +22,6 @@ const requireAnyDefined = (...values: readonly unknown[]) =>
   values.every((value) => value === undefined)
     ? Effect.fail(new InvalidError({ detail: "没有需要修改的字段" }))
     : Effect.void
-
-const requireTargetTeamMembership = Effect.fnUntraced(function* (
-  organizationId: OrganizationId,
-  userId: string,
-  teamIds: readonly TeamId[],
-) {
-  const memberships = yield* MembershipStore
-  const role = yield* memberships.role(organizationId, userId)
-  if (Option.isNone(role)) return yield* new DeniedError()
-  if (isTeamWideRole(role.value)) return yield* Effect.void
-  const unique = [...new Set(teamIds)]
-  const memberTeams = yield* memberships.teams(userId, unique)
-  if (memberTeams.size !== unique.length) {
-    return yield* new DeniedError({ detail: "只能关联所属 team" })
-  }
-  return yield* Effect.void
-})
 
 export const projectsHandlers = HttpApiBuilder.group(api, "projects", (handlers) =>
   Effect.gen(function* () {

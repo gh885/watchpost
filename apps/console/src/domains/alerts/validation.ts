@@ -1,7 +1,11 @@
-import type { CreateAlertRuleArgs } from "@watchpost/contract"
+import {
+  MAX_ALERT_RULE_NAME_LENGTH,
+  MAX_ALERT_THROTTLE_SECONDS,
+  isAlertWebhookUrl,
+  type CreateAlertRuleArgs,
+} from "@watchpost/contract"
 
-export const MAX_ALERT_RULE_NAME_LENGTH = 64
-export const MAX_ALERT_THROTTLE_SECONDS = 604_800
+export { MAX_ALERT_RULE_NAME_LENGTH, MAX_ALERT_THROTTLE_SECONDS }
 
 function parseStrictInt(raw: string): number | undefined {
   const trimmed = raw.trim()
@@ -12,14 +16,7 @@ function parseStrictInt(raw: string): number | undefined {
 
 export function isValidWebhookUrl(raw: string): boolean {
   const trimmed = raw.trim()
-  if (trimmed === "") return true
-  if (/\s/u.test(trimmed)) return false
-  try {
-    const parsed = new URL(trimmed)
-    return (parsed.protocol === "http:" || parsed.protocol === "https:") && parsed.hostname !== ""
-  } catch {
-    return false
-  }
+  return trimmed === "" || isAlertWebhookUrl(trimmed)
 }
 
 export type AlertRuleFormValues = {

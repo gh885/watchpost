@@ -29,58 +29,49 @@ const aliases: Readonly<Record<string, string>> = {
   zsh: "bash",
 }
 
+const sentryTokenColors = [
+  {
+    scope: ["comment", "punctuation.definition.comment"],
+    settings: { foreground: "var(--watchpost-syntax-comment)" },
+  },
+  {
+    scope: ["keyword.operator", "operator"],
+    settings: { foreground: "var(--watchpost-syntax-accent)" },
+  },
+  {
+    scope: ["keyword", "storage"],
+    settings: { foreground: "var(--watchpost-syntax-keyword)" },
+  },
+  {
+    scope: ["entity.name.function", "support.function", "variable.function"],
+    settings: { foreground: "var(--watchpost-syntax-accent)" },
+  },
+  { scope: ["string"], settings: { foreground: "var(--watchpost-syntax-string)" } },
+  {
+    scope: [
+      "constant.numeric",
+      "constant.language",
+      "constant.character",
+      "support.constant",
+      "variable.other.property",
+      "entity.other.attribute-name",
+    ],
+    settings: { foreground: "var(--watchpost-syntax-accent)" },
+  },
+]
+
 const sentryDark: ThemeRegistrationAny = {
   name: "sentry-dark",
   type: "dark",
-  colors: { "editor.foreground": "#E6E5E7" },
-  tokenColors: [
-    { scope: ["comment", "punctuation.definition.comment"], settings: { foreground: "#B4B1B6" } },
-    { scope: ["keyword.operator", "operator"], settings: { foreground: "#ABA8F8" } },
-    { scope: ["keyword", "storage"], settings: { foreground: "#F6938C" } },
-    {
-      scope: ["entity.name.function", "support.function", "variable.function"],
-      settings: { foreground: "#ABA8F8" },
-    },
-    { scope: ["string"], settings: { foreground: "#5ECE73" } },
-    {
-      scope: [
-        "constant.numeric",
-        "constant.language",
-        "constant.character",
-        "support.constant",
-        "variable.other.property",
-        "entity.other.attribute-name",
-      ],
-      settings: { foreground: "#ABA8F8" },
-    },
-  ],
+  colors: { "editor.foreground": "var(--watchpost-syntax-foreground)" },
+  tokenColors: sentryTokenColors,
 }
 
 const sentryLight: ThemeRegistrationAny = {
   name: "sentry-light",
   type: "light",
-  colors: { "editor.foreground": "#24292F" },
-  tokenColors: [
-    { scope: ["comment", "punctuation.definition.comment"], settings: { foreground: "#6E7781" } },
-    { scope: ["keyword.operator", "operator"], settings: { foreground: "#8250DF" } },
-    { scope: ["keyword", "storage"], settings: { foreground: "#CF222E" } },
-    {
-      scope: ["entity.name.function", "support.function", "variable.function"],
-      settings: { foreground: "#8250DF" },
-    },
-    { scope: ["string"], settings: { foreground: "#116329" } },
-    {
-      scope: [
-        "constant.numeric",
-        "constant.language",
-        "constant.character",
-        "support.constant",
-        "variable.other.property",
-        "entity.other.attribute-name",
-      ],
-      settings: { foreground: "#8250DF" },
-    },
-  ],
+  colors: { "editor.foreground": "var(--watchpost-syntax-foreground)" },
+  tokenColors: sentryTokenColors,
 }
 
 const THEMES = {

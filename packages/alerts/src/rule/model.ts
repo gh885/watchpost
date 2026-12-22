@@ -8,11 +8,25 @@ export const AlertRuleIdSchema = Schema.String.check(Schema.isUUID()).pipe(
 )
 export type AlertRuleId = typeof AlertRuleIdSchema.Type
 
-const positive = Schema.Int.check(Schema.isGreaterThan(0))
-
 export const DELIVERY_STATE_VALUES = ["pending", "processing", "delivered", "failed"] as const
 export const DeliveryStateSchema = Schema.Literals(DELIVERY_STATE_VALUES)
 export type DeliveryState = typeof DeliveryStateSchema.Type
+
+export const MAX_ALERT_RULE_NAME_LENGTH = 64
+export const MAX_ALERT_THROTTLE_SECONDS = 604_800
+
+export const AlertRuleNameSchema = Schema.String.check(
+  Schema.isMinLength(1),
+  Schema.isMaxLength(MAX_ALERT_RULE_NAME_LENGTH),
+)
+export const AlertThresholdSchema = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
+export const AlertWindowSecondsSchema = Schema.Int.check(Schema.isGreaterThan(0))
+export const AlertThrottleSecondsSchema = Schema.Int.check(
+  Schema.isGreaterThanOrEqualTo(0),
+  Schema.isLessThanOrEqualTo(MAX_ALERT_THROTTLE_SECONDS),
+)
+export const AlertWebhookUrlSchema = Schema.String.check(Schema.isPattern(/^https?:\/\/\S+$/u))
+export const isAlertWebhookUrl = Schema.is(AlertWebhookUrlSchema)
 
 export const ALERT_CONDITION_VALUES = ["new_issue", "regression", "event_frequency"] as const
 
@@ -21,8 +35,8 @@ export const AlertConditionSchema = Schema.Union([
   Schema.Struct({ type: Schema.Literal("regression") }),
   Schema.Struct({
     type: Schema.Literal("event_frequency"),
-    threshold: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
-    window_seconds: positive,
+    threshold: AlertThresholdSchema,
+    window_seconds: AlertWindowSecondsSchema,
   }),
 ])
 export type AlertCondition = typeof AlertConditionSchema.Type
@@ -30,7 +44,7 @@ export type AlertCondition = typeof AlertConditionSchema.Type
 export const AlertActionSchema = Schema.Union([
   Schema.Struct({
     type: Schema.Literal("webhook"),
-    url: Schema.String.check(Schema.isPattern(/^https?:\/\/\S+$/u)),
+    url: AlertWebhookUrlSchema,
   }),
 ])
 export type AlertAction = typeof AlertActionSchema.Type
@@ -38,9 +52,9 @@ export type AlertAction = typeof AlertActionSchema.Type
 export const AlertRuleSchema = Schema.Struct({
   id: AlertRuleIdSchema,
   project_id: ProjectIdSchema,
-  name: Schema.String,
+  name: AlertRuleNameSchema,
   condition: AlertConditionSchema,
-  throttle_seconds: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+  throttle_seconds: AlertThrottleSecondsSchema,
   enabled: Schema.Boolean,
   actions: Schema.Array(AlertActionSchema),
   created_at: Schema.Finite,

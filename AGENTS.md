@@ -17,6 +17,7 @@
 
 - 源码不写注释，用命名、类型和文档表达意图。
 - 关注点分离：入口与编排层（路由、handler、Worker 入口、`layer.ts`）保持薄；核心逻辑（状态机、校验、解析、策略）与大段静态映射/序列化各自拆成按职责命名的模块，不建只为缩短导入的集合 barrel。
+- 重构优先 Shift left：核心逻辑与约束尽量左移到所属领域模块和更早阶段（源头、编译期、静态检查），不在入口或下游调用点重复防御或打补丁，不靠文档与评审兜底。
 - 写 Effect 代码前先读 `node_modules/effect/AGENTS.md`；测试约定见 `docs/testing.md`，不主动新增测试，只在重构破坏既有测试时修复。
 - 缺失表达：领域与服务用 `Option`，`null`/`undefined` 只在边界转换——query/表单用 `Schema.optionalKey` + `Option.fromUndefinedOr`；JSON 区分缺键与 `null` 用 `NullOr`/`OptionFromNullOr`（仅第三方同义时用 `Option.fromNullishOr`）；存储行用 `OptionFromNullOr`/`Option.getOrNull`；框架 props 与 CLI flag 沿用宿主形态（`OptionFromOptionalKey` 仅在键缺失有语义时用）。
 - 业务配置与运行时开关进项目配置行及 `configRevision`，改变数据语义的阈值留模块常量不配置化。

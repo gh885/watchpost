@@ -29,6 +29,7 @@ import { resolveRangeWindow } from "#/shared/lib/format.ts"
 import { compact } from "#/shared/lib/object.ts"
 import { useStoredState } from "#/shared/lib/storage.ts"
 import { prefetch } from "#/shared/query/queries.ts"
+import { isIssueId } from "#/shared/router/params.ts"
 import { pageHead, queryOrNotFound } from "#/shared/router/route.ts"
 import { Skeleton } from "@/index.ts"
 
@@ -42,6 +43,9 @@ function scrollToOccurrences() {
 }
 
 export const Route = createFileRoute("/_app/_project/issues/$issueId")({
+  params: {
+    parse: ({ issueId }) => (isIssueId(issueId) ? { issueId } : false),
+  },
   validateSearch: parseIssueDetailSearch,
   search: { middlewares: [stripSearchParams({ panel: "event", tagSort: "-count" })] },
   loaderDeps: ({ search }) => ({

@@ -6,6 +6,7 @@ import { eventQueries } from "#/domains/events/queries.ts"
 import { useProjects } from "#/domains/projects/queries.ts"
 import { PageHeader } from "#/layout/PageHeader.tsx"
 import { formatTime } from "#/shared/lib/format.ts"
+import { isEventId } from "#/shared/router/params.ts"
 import { pageHead, queryOrNotFound } from "#/shared/router/route.ts"
 import {
   CodeBlock,
@@ -18,6 +19,9 @@ import { useHighlightedCode } from "@/hooks/use-highlighted-code.ts"
 import { Badge, Card, CardContent, Tabs, TabsContent, TabsList, TabsTrigger } from "@/index.ts"
 
 export const Route = createFileRoute("/_app/_project/events/$eventId")({
+  params: {
+    parse: ({ eventId }) => (isEventId(eventId) ? { eventId } : false),
+  },
   loader: async ({ context, params }) => {
     const { project } = context
     if (project === undefined) return

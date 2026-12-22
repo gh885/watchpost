@@ -3,6 +3,8 @@ import {
   AlertConditionSchema,
   AlertHitSchema,
   AlertRuleIdSchema,
+  AlertRuleNameSchema,
+  AlertThrottleSecondsSchema,
   DeliveryRecordSchema,
   DeliveryStateSchema,
   type AlertHit,
@@ -45,12 +47,9 @@ const recentLimit = Schema.optionalKey(
 )
 
 const rulePayload = Schema.Struct({
-  name: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(64)),
+  name: AlertRuleNameSchema,
   condition: AlertConditionSchema,
-  throttleSeconds: Schema.Int.check(
-    Schema.isGreaterThanOrEqualTo(0),
-    Schema.isLessThanOrEqualTo(604_800),
-  ),
+  throttleSeconds: AlertThrottleSecondsSchema,
   enabled: Schema.Boolean,
   actions: Schema.Array(AlertActionSchema).check(Schema.isMaxLength(10)),
 })

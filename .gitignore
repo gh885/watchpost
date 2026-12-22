@@ -29,8 +29,9 @@ dist-ssr
 *.sln
 *.sw?
 
-# AI agent worktrees
-.claude/worktrees/
+# Agent 本地技能与配置，由 pnpm 与 skills CLI 生成
+.agents/skills/
+.claude/
 
 # 本地镜像配置，不提交
 .npmrc

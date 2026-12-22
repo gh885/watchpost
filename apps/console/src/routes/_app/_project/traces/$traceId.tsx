@@ -7,9 +7,13 @@ import { traceQueries } from "#/domains/traces/queries.ts"
 import { parseTraceDetailSearch } from "#/domains/traces/search.ts"
 import { TraceView } from "#/domains/traces/TraceView.tsx"
 import { PageHeader } from "#/layout/PageHeader.tsx"
+import { isTraceId } from "#/shared/router/params.ts"
 import { pageHead, queryOrNotFound } from "#/shared/router/route.ts"
 
 export const Route = createFileRoute("/_app/_project/traces/$traceId")({
+  params: {
+    parse: ({ traceId }) => (isTraceId(traceId) ? { traceId } : false),
+  },
   staticData: { section: "performance" },
   validateSearch: parseTraceDetailSearch,
   loader: async ({ context, params }) => {

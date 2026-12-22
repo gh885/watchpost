@@ -47,6 +47,23 @@ export const readableOrganizationProjects = Effect.fn("auth.readableProjects")(f
   }
 })
 
+export const requireTargetTeamMembership = Effect.fnUntraced(function* (
+  organizationId: OrganizationId,
+  userId: string,
+  teamIds: readonly TeamId[],
+) {
+  const memberships = yield* MembershipStore
+  const role = yield* memberships.role(organizationId, userId)
+  if (Option.isNone(role)) return yield* new DeniedError()
+  if (isTeamWideRole(role.value)) return yield* Effect.void
+  const unique = [...new Set(teamIds)]
+  const memberTeams = yield* memberships.teams(userId, unique)
+  if (memberTeams.size !== unique.length) {
+    return yield* new DeniedError({ detail: "只能关联所属 team" })
+  }
+  return yield* Effect.void
+})
+
 export const requireProjectsTeamAccess = Effect.fnUntraced(function* (
   userId: string,
   projectIds: readonly ProjectId[],

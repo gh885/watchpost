@@ -17,10 +17,10 @@
 
 ## 编写约定
 
-- 不 Mock 数据库；从规格与不变量断言，中文描述。
+- 从规格与不变量断言，中文描述。
 - 纯逻辑优先 PBT（`it.effect.prop`）；时序用 `TestClock`，数据库提交窗口通过 SQL 移出 `occurred_at`。
 - 冻结语料（`tests/fixtures/`）独立评审；协议 Schema 直接复用 `@watchpost/contract` 或领域包。
-- `issues` 测试不反向依赖 `eventstore`；可复用测试基础设施归 `@watchpost/testing`，跨应用栈归 `tests/shared/`。
+- 可复用测试基础设施归 `@watchpost/testing`，跨应用栈归 `tests/shared/`。
 
 ## 门禁分工
 
