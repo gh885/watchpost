@@ -1,8 +1,9 @@
-import { useSuspenseQuery } from "@tanstack/react-query"
+import { useQuery, useSuspenseQuery } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
 import type { EventId, ProjectId } from "@watchpost/contract"
 import { useTranslation } from "react-i18next"
 
+import { AttachmentList } from "#/domains/events/detail/AttachmentList.tsx"
 import { eventQueries } from "#/domains/events/queries.ts"
 import { useProjects } from "#/domains/projects/queries.ts"
 import { PageHeader } from "#/layout/PageHeader.tsx"
@@ -51,7 +52,11 @@ function EventDetailRoute() {
         data-scroll-restoration-id="console-scroll"
         className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto overscroll-contain p-4"
       >
-        <EventDetailContent projectId={projects.project.projectId} eventId={eventId} />
+        <EventDetailContent
+          projectId={projects.project.projectId}
+          eventId={eventId}
+          canWrite={projects.project.canWrite}
+        />
       </div>
     </>
   )
@@ -77,12 +82,16 @@ function JsonCodeBlock({ code }: { readonly code: string }) {
 function EventDetailContent({
   projectId,
   eventId,
+  canWrite,
 }: {
   readonly projectId: ProjectId
   readonly eventId: EventId
+  readonly canWrite: boolean
 }) {
   const { t, i18n } = useTranslation("events")
   const { data } = useSuspenseQuery(eventQueries.detail(projectId, eventId))
+  const attachmentsQuery = useQuery(eventQueries.attachments(projectId, eventId))
+  const attachments = attachmentsQuery.data?.attachments ?? []
   const tabs = [
     ["event", t("detail.payload"), data.raw],
     [
@@ -112,12 +121,18 @@ function EventDetailContent({
               {label}
             </TabsTrigger>
           ))}
+          <TabsTrigger value="attachments">
+            {t("attachments.title")} ({attachments.length})
+          </TabsTrigger>
         </TabsList>
         {tabs.map(([value, , content]) => (
           <TabsContent key={value} value={value}>
             <JsonCodeBlock code={JSON.stringify(content, null, 2)} />
           </TabsContent>
         ))}
+        <TabsContent value="attachments">
+          <AttachmentList projectId={projectId} attachments={attachments} canWrite={canWrite} />
+        </TabsContent>
       </Tabs>
     </>
   )

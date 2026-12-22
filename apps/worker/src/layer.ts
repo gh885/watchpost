@@ -1,6 +1,10 @@
 import { alertStoreLayer, notificationOutboxLayer } from "@watchpost/alerts/db"
 import { artifactStoreLayer } from "@watchpost/artifacts/db"
-import { eventStoreLayer } from "@watchpost/eventstore/db"
+import {
+  attachmentStoreLayer,
+  eventStoreLayer,
+  userFeedbackStoreLayer,
+} from "@watchpost/eventstore/db"
 import { events } from "@watchpost/eventstore/db/schema"
 import { ingestQueueLayer, outcomeStoreLayer } from "@watchpost/inbox/db"
 import { actionLogLayer, issueStoreLayer } from "@watchpost/issues/db"
@@ -33,6 +37,8 @@ export const eventManagerStoresLayer = (options: { readonly artifactsRetentionDa
   Layer.provideMerge(
     Layer.mergeAll(
       eventStoreLayer,
+      attachmentStoreLayer,
+      userFeedbackStoreLayer,
       issueStoreLayer(events),
       releaseStoreLayer,
       artifactStoreLayer({ retentionDays: options.artifactsRetentionDays }),

@@ -1,6 +1,6 @@
 import { AlertStore, NotificationOutbox } from "@watchpost/alerts/service"
 import { ArtifactStore } from "@watchpost/artifacts/service"
-import { EventStore } from "@watchpost/eventstore/service"
+import { AttachmentStore, EventStore, UserFeedbackStore } from "@watchpost/eventstore/service"
 import { IngestQueue, OutcomeStore } from "@watchpost/inbox/service"
 import { ActionLog, IssueStore } from "@watchpost/issues/service"
 import { Database } from "@watchpost/postgres"
@@ -40,6 +40,8 @@ export const pruneExpired = Effect.fn("pruner.sweep")(function* (
   inboxRetentionDays: number,
 ) {
   const store = yield* EventStore
+  const attachmentStore = yield* AttachmentStore
+  const feedbackStore = yield* UserFeedbackStore
   const inbox = yield* IngestQueue
   const outcomes = yield* OutcomeStore
   const artifacts = yield* ArtifactStore
@@ -54,6 +56,10 @@ export const pruneExpired = Effect.fn("pruner.sweep")(function* (
   const eventBefore = DateTime.toDate(DateTime.subtract(now, { days: eventRetentionDays }))
   const removed = yield* store.prune(eventBefore, SWEEP_BATCH_SIZE)
   yield* logIf(removed.events > 0 || removed.nodes > 0, "已清理过期事件", removed)
+  const removedAttachments = yield* attachmentStore.prune(eventBefore, SWEEP_BATCH_SIZE)
+  yield* logIf(removedAttachments > 0, "已清理过期附件", { removed: removedAttachments })
+  const removedFeedback = yield* feedbackStore.prune(eventBefore, SWEEP_BATCH_SIZE)
+  yield* logIf(removedFeedback > 0, "已清理过期用户反馈", { removed: removedFeedback })
   const removedSpans = yield* traces.prune(eventBefore, SWEEP_BATCH_SIZE)
   yield* logIf(removedSpans > 0, "已清理过期 Span", { removed: removedSpans })
   const removedIssueOccurrences = yield* issueStore.pruneOccurrences(eventBefore, SWEEP_BATCH_SIZE)
@@ -100,6 +106,8 @@ export const pruneExpired = Effect.fn("pruner.sweep")(function* (
   return {
     events: removed.events,
     nodes: removed.nodes,
+    attachments: removedAttachments,
+    feedback: removedFeedback,
     spans: removedSpans,
     issueOccurrences: removedIssueOccurrences,
     outcomes: removedOutcomes,

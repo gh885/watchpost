@@ -76,6 +76,27 @@ const issueParams = (projectId: ProjectId, issueId: IssueId) => ({
   issueId,
 })
 
+const issuePagedQuery = <TPage extends { readonly nextCursor: Option.Option<Cursor> }, TError>(
+  key: string,
+  projectId: ProjectId | undefined,
+  issueId: IssueId | undefined,
+  fetchPage: (
+    api: ApiClient["Service"],
+    params: { readonly projectId: ProjectId; readonly issueId: IssueId },
+    cursor: Cursor | undefined,
+  ) => Effect.Effect<TPage, TError>,
+) =>
+  infiniteQueryOptions({
+    queryKey: [...issueQueries.detailScope(projectId, issueId), key] as const,
+    initialPageParam: undefined as Cursor | undefined,
+    queryFn:
+      hasId(projectId) && hasId(issueId)
+        ? ({ pageParam, signal }) =>
+            runApi((api) => fetchPage(api, issueParams(projectId, issueId), pageParam), signal)
+        : skipToken,
+    getNextPageParam: (page) => Option.getOrUndefined(page.nextCursor),
+  })
+
 export const issueQueries = {
   all: (projectId?: ProjectId) => [...projectScope(projectId), "issues"] as const,
   lists: (projectId?: ProjectId) => [...issueQueries.all(projectId), "list"] as const,
@@ -221,6 +242,14 @@ export const issueQueries = {
           : skipToken,
       getNextPageParam: (page) => Option.getOrUndefined(page.nextCursor),
     }),
+  attachments: (projectId?: ProjectId, issueId?: IssueId) =>
+    issuePagedQuery("attachments", projectId, issueId, (api, params, cursor) =>
+      api.issues.listIssueAttachments({ params, query: compact({ cursor, limit: 25 }) }),
+    ),
+  feedback: (projectId?: ProjectId, issueId?: IssueId) =>
+    issuePagedQuery("feedback", projectId, issueId, (api, params, cursor) =>
+      api.issues.listIssueFeedback({ params, query: compact({ cursor, limit: 25 }) }),
+    ),
   merges: (projectId?: ProjectId, issueId?: IssueId) =>
     queryOptions({
       queryKey: [...issueQueries.detailScope(projectId, issueId), "merges"] as const,

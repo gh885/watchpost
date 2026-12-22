@@ -11,7 +11,7 @@ import { Button, ToggleGroup, ToggleGroupItem } from "@/index.ts"
 const STICKY_TOP = 49
 
 export type IssueEventMode = "first" | "latest" | "recommended"
-export type IssueEventView = "event" | "events"
+export type IssueEventView = "event" | "events" | "attachments" | "feedback"
 
 export function IssueEventTabs({
   first,
@@ -22,6 +22,9 @@ export function IssueEventTabs({
   mode,
   view,
   projectId,
+  eventCount,
+  attachmentCount,
+  feedbackCount,
   copyAs,
   onSelect,
   onModeChange,
@@ -35,6 +38,9 @@ export function IssueEventTabs({
   readonly mode: IssueEventMode
   readonly view: IssueEventView
   readonly projectId: ProjectId
+  readonly eventCount: number
+  readonly attachmentCount: number
+  readonly feedbackCount: number
   readonly copyAs: ReactNode
   readonly onSelect: (eventId: EventId) => void
   readonly onModeChange: (mode: IssueEventMode) => void
@@ -42,13 +48,35 @@ export function IssueEventTabs({
 }) {
   const { t } = useTranslation("issues")
   const { ref: tabsRef, stuck } = useStuck(STICKY_TOP)
-  const demoTabs = [
-    { id: "events", label: t("detail.tabs.events"), count: 6, active: true },
-    { id: "autofix", label: t("detail.tabs.autofix"), count: undefined, active: false },
-    { id: "replays", label: t("detail.tabs.replays"), count: 0, active: false },
-    { id: "attachments", label: t("detail.tabs.attachments"), count: 0, active: false },
-    { id: "feedback", label: t("detail.tabs.feedback"), count: 0, active: false },
-  ] as const
+  const tabs: readonly {
+    readonly id: "events" | "attachments" | "feedback"
+    readonly label: string
+    readonly count: number
+    readonly active: boolean
+    readonly target: IssueEventView
+  }[] = [
+    {
+      id: "events",
+      label: t("detail.tabs.events"),
+      count: eventCount,
+      active: view === "event" || view === "events",
+      target: "event",
+    },
+    {
+      id: "attachments",
+      label: t("detail.tabs.attachments"),
+      count: attachmentCount,
+      active: view === "attachments",
+      target: "attachments",
+    },
+    {
+      id: "feedback",
+      label: t("detail.tabs.feedback"),
+      count: feedbackCount,
+      active: view === "feedback",
+      target: "feedback",
+    },
+  ]
 
   return (
     <div
@@ -57,20 +85,24 @@ export function IssueEventTabs({
       className="console-issue-detail-tabs sticky top-header z-2 -mx-4 flex min-h-10.5 min-w-0 items-center justify-between gap-2 bg-surface px-4 pt-1.5 pb-1"
     >
       <span data-slot="sticky-backdrop" aria-hidden="true" />
-      <div className="flex items-center gap-1">
-        {demoTabs.map(({ id, label, count, active }) => (
-          <span
+      <div className="flex items-center gap-1" role="tablist">
+        {tabs.map(({ id, label, count, active, target }) => (
+          <button
             key={id}
-            className="flex h-8 items-center gap-1.5 rounded-md px-3 py-2 leading-4 whitespace-nowrap text-muted-foreground data-[active=true]:bg-selected data-[active=true]:text-accent-foreground"
+            type="button"
+            role="tab"
+            aria-selected={active}
+            onClick={() => {
+              onViewChange(target)
+            }}
+            className="flex h-8 cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent px-3 py-2 leading-4 whitespace-nowrap text-muted-foreground transition-colors hover:bg-hover hover:text-foreground data-[active=true]:bg-selected data-[active=true]:text-accent-foreground"
             data-active={active}
           >
             {label}
-            {count !== undefined && (
-              <span className="rounded-sm bg-neutral-muted px-1 py-px text-xs leading-4">
-                {count}
-              </span>
-            )}
-          </span>
+            <span className="rounded-sm bg-neutral-muted px-1 py-px text-xs leading-4">
+              {count}
+            </span>
+          </button>
         ))}
       </div>
       <div className="flex shrink-0 items-center gap-1">
@@ -90,7 +122,7 @@ export function IssueEventTabs({
               {t("detail.tabs.close")}
             </Button>
           </>
-        ) : (
+        ) : view === "event" ? (
           <>
             <div className="flex items-center">
               {(
@@ -143,7 +175,7 @@ export function IssueEventTabs({
             </button>
             {copyAs}
           </>
-        )}
+        ) : null}
       </div>
     </div>
   )

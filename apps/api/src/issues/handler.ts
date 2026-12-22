@@ -1,5 +1,5 @@
 import { CurrentActor, api } from "@watchpost/contract"
-import { EventStore } from "@watchpost/eventstore/service"
+import { AttachmentStore, EventStore, UserFeedbackStore } from "@watchpost/eventstore/service"
 import { MembershipStore } from "@watchpost/identity/service"
 import { ActionLog, IssueStore } from "@watchpost/issues/service"
 import { Database } from "@watchpost/postgres"
@@ -22,6 +22,8 @@ export const issuesHandlers = HttpApiBuilder.group(api, "issues", (handlers) =>
     const store = yield* IssueStore
     const actionLog = yield* ActionLog
     const events = yield* EventStore
+    const attachments = yield* AttachmentStore
+    const feedback = yield* UserFeedbackStore
     const releases = yield* ReleaseStore
     const projects = yield* ProjectStore
     const memberships = yield* MembershipStore
@@ -119,6 +121,41 @@ export const issuesHandlers = HttpApiBuilder.group(api, "issues", (handlers) =>
           limit: query.limit ?? pageSize,
         })
         return { occurrences: page.items, nextCursor: page.nextCursor }
+      }),
+      listIssueAttachments: Effect.fn("issues.attachments")(function* ({ params, query }) {
+        const { projectId, issueId } = yield* resolveReadableIssue(params.issueId)
+        const [page, total] = yield* Effect.all(
+          [
+            attachments.listByIssue(projectId, issueId, {
+              cursor: opt(query.cursor),
+              limit: query.limit ?? pageSize,
+            }),
+            attachments.countByIssue(projectId, issueId),
+          ],
+          { concurrency: 2 },
+        )
+        return { attachments: page.items, total, nextCursor: page.nextCursor }
+      }),
+      listIssueFeedback: Effect.fn("issues.feedback")(function* ({ params, query }) {
+        const { projectId, issueId } = yield* resolveReadableIssue(params.issueId)
+        const [page, total] = yield* Effect.all(
+          [
+            feedback.list(projectId, {
+              status: Option.none(),
+              environment: Option.none(),
+              issueId: Option.some(issueId),
+              eventId: Option.none(),
+              query: Option.none(),
+              start: Option.none(),
+              end: Option.none(),
+              cursor: opt(query.cursor),
+              limit: query.limit ?? pageSize,
+            }),
+            feedback.countByIssue(projectId, issueId),
+          ],
+          { concurrency: 2 },
+        )
+        return { feedback: page.items, total, nextCursor: page.nextCursor }
       }),
       getIssue: Effect.fn("issues.get")(function* ({ params, query }) {
         const { projectId, issueId } = yield* resolveReadableIssue(params.issueId)

@@ -1,5 +1,5 @@
 import { EventIdSchema, LevelSchema, TimestampSchema } from "@watchpost/events/interfaces"
-import { StoredEventSchema } from "@watchpost/eventstore"
+import { EventAttachmentSchema, StoredEventSchema, UserFeedbackSchema } from "@watchpost/eventstore"
 import {
   IssueIdSchema,
   IssueMergeResultSchema,
@@ -169,6 +169,22 @@ export const issuesGroup = HttpApiGroup.make("issues")
         ...pageQueryFields,
       }).check(validEventRange),
       success: paginated("occurrences", IssueOccurrenceSchema),
+    }),
+    HttpApiEndpoint.get("listIssueAttachments", "/issues/:issueId/attachments", {
+      params: IssueParamsSchema,
+      query: Schema.Struct({ ...pageQueryFields }),
+      success: Schema.Struct({
+        ...paginated("attachments", EventAttachmentSchema).fields,
+        total: Schema.Int,
+      }),
+    }),
+    HttpApiEndpoint.get("listIssueFeedback", "/issues/:issueId/feedback", {
+      params: IssueParamsSchema,
+      query: Schema.Struct({ ...pageQueryFields }),
+      success: Schema.Struct({
+        ...paginated("feedback", UserFeedbackSchema).fields,
+        total: Schema.Int,
+      }),
     }),
     HttpApiEndpoint.get("listSavedViews", "/issue-views", {
       params: ProjectParamsSchema,

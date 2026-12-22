@@ -57,7 +57,7 @@ const IssueDetailSearchSchema = Schema.Struct({
   ...issueBaseFields,
   query: Schema.optionalKey(NonEmptyStringSchema),
   eventId: Schema.optionalKey(EventIdSchema),
-  panel: Schema.optionalKey(Schema.Literals(["event", "events"])),
+  panel: Schema.optionalKey(Schema.Literals(["event", "events", "attachments", "feedback"])),
   drawer: Schema.optionalKey(Schema.Literal("distributions")),
   tagKey: Schema.optionalKey(NonEmptyStringSchema),
   tagSort: Schema.optionalKey(IssueTagSortSchema),

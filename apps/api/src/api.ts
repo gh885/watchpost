@@ -7,6 +7,7 @@ import { alertsHandlers } from "./alerts/handler.ts"
 import { artifactsHandlers } from "./artifacts/handler.ts"
 import { configHandlers } from "./config/handler.ts"
 import { eventsHandlers } from "./events/handler.ts"
+import { feedbackHandlers } from "./feedback/handler.ts"
 import { issuesHandlers } from "./issues/handler.ts"
 import { projectsHandlers } from "./projects/handler.ts"
 import { releasesHandlers } from "./releases/handler.ts"
@@ -26,6 +27,7 @@ export const apiRoutes = (options?: { readonly exposeDocs?: boolean }) => {
       artifactsHandlers,
       configHandlers,
       eventsHandlers,
+      feedbackHandlers,
       issuesHandlers,
       projectsHandlers,
       tokensHandlers,

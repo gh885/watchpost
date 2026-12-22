@@ -38,6 +38,7 @@ const itemHeaderSchema = Schema.Struct({
   length: Schema.optionalKey(Schema.Natural),
   content_type: discardInvalid(Schema.String),
   filename: discardInvalid(Schema.String),
+  attachment_type: discardInvalid(Schema.String),
 })
 
 export type ItemHeader = typeof itemHeaderSchema.Type

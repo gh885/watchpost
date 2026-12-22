@@ -31,6 +31,82 @@ sources:
     en-US: 5580ded1aa00f
   common:search.removeText:
     en-US: ab863912c16ce
+  events:attachments.delete:
+    en-US: f3e8d32cae6d9
+  events:attachments.deleteCancel:
+    en-US: ac7950f3a317e
+  events:attachments.deleteConfirm:
+    en-US: f3e8d32cae6d9
+  events:attachments.deleteDescription:
+    en-US: 93b5b1917b6c8
+  events:attachments.deleteError:
+    en-US: 104e80eebd484f
+  events:attachments.deleteTitle:
+    en-US: 121bdc806518d9
+  events:attachments.download:
+    en-US: c62b296c21632
+  events:attachments.empty:
+    en-US: b0db2e2cf51f6
+  events:attachments.emptyDescription:
+    en-US: 11183edde008d9
+  events:attachments.event:
+    en-US: 10c74e56f8b22d
+  events:attachments.loadMore:
+    en-US: 19c32481d37812
+  events:attachments.name:
+    en-US: 1f4d6248d29f40
+  events:attachments.preview:
+    en-US: f00ab9281574d
+  events:attachments.receivedAt:
+    en-US: d1b6d7c064252
+  events:attachments.size:
+    en-US: 170c93f8777d2
+  events:attachments.title:
+    en-US: 58f7223b1212f
+  events:attachments.type:
+    en-US: 12180ad6a7bb92
+  events:feedback.anonymous:
+    en-US: e388dd7ec1a82
+  events:feedback.delete:
+    en-US: f3e8d32cae6d9
+  events:feedback.deleteCancel:
+    en-US: ac7950f3a317e
+  events:feedback.deleteConfirm:
+    en-US: f3e8d32cae6d9
+  events:feedback.deleteDescription:
+    en-US: b7af6262581ed
+  events:feedback.deleteTitle:
+    en-US: 1cde7994610c6f
+  events:feedback.empty:
+    en-US: b14a459a6b03c
+  events:feedback.emptyDescription:
+    en-US: 15b68d217d436b
+  events:feedback.loadMore:
+    en-US: 19c32481d37812
+  events:feedback.reopen:
+    en-US: 103dbfc4406d3c
+  events:feedback.resolve:
+    en-US: 7a8f5a162b539
+  events:feedback.searchPlaceholder:
+    en-US: f45cdb1a3f7e8
+  events:feedback.sourceApi:
+    en-US: 11bc0d233c2ae
+  events:feedback.sourceFeedback:
+    en-US: 12cd329ec5399d
+  events:feedback.sourceUserReport:
+    en-US: 191773beaa09fb
+  events:feedback.statusAll:
+    en-US: 15ac3bbf255910
+  events:feedback.statusResolved:
+    en-US: a899421763386
+  events:feedback.statusUnresolved:
+    en-US: 147385b01b4a12
+  events:feedback.updateError:
+    en-US: f3b8e59e0c372
+  events:feedback.viewEvent:
+    en-US: c1df20087cec6
+  events:feedback.viewIssue:
+    en-US: 1e294ea95f1ae7
   issues:detail.actions.resolve:
     en-US: 184d38c7a79594
   issues:detail.actions.unarchive:
@@ -295,6 +371,8 @@ sources:
     en-US: 6a4fd8ccd807d
   issues:detail.event.anonymous:
     en-US: c4d7cbda7a665
+  issues:detail.event.attachments:
+    en-US: 58f7223b1212f
   issues:detail.event.breadcrumbs:
     en-US: 551bd7c25c84c
   issues:detail.event.chainedExceptions:
@@ -519,8 +597,6 @@ sources:
     en-US: b12473edb05c0
   issues:detail.tabs.attachments:
     en-US: 58f7223b1212f
-  issues:detail.tabs.autofix:
-    en-US: "97976159e7098"
   issues:detail.tabs.copyAs:
     en-US: 156d70304c7507
   issues:detail.tabs.events:
@@ -533,8 +609,6 @@ sources:
     en-US: 122f8e00cee10d
   issues:detail.tabs.recommended:
     en-US: eb1493f007e4f
-  issues:detail.tabs.replays:
-    en-US: 1140d6ae710d4f
   issues:detail.tabs.viewMore:
     en-US: 15121d15a8e752
   issues:detail.tags.label:

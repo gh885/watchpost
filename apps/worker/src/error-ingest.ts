@@ -72,6 +72,8 @@ export const saveErrorEvent = Effect.fnUntraced(function* (
           location,
           grouping: { ...grouping, hash },
         })
+        yield* deps.attachments.attachIssue(projectId, data.event_id, issueId)
+        yield* deps.feedback.attachIssue(projectId, data.event_id, issueId, environment)
         yield* complete
         return { kind: "stored", eventId: data.event_id, issueId } as const
       }),

@@ -3,7 +3,11 @@ import { createServer } from "node:http"
 import { NodeHttpServer } from "@effect/platform-node"
 import { alertStoreLayer, notificationOutboxLayer } from "@watchpost/alerts/db"
 import { artifactStoreLayer } from "@watchpost/artifacts/db"
-import { eventStoreLayer } from "@watchpost/eventstore/db"
+import {
+  attachmentStoreLayer,
+  eventStoreLayer,
+  userFeedbackStoreLayer,
+} from "@watchpost/eventstore/db"
 import { events } from "@watchpost/eventstore/db/schema"
 import {
   configuredProviders,
@@ -79,6 +83,8 @@ export const apiStoresLayer = (options: ApiStoresOptions) =>
       releaseStoreLayer,
       notificationOutboxLayer,
       eventStoreLayer,
+      attachmentStoreLayer,
+      userFeedbackStoreLayer,
       traceStoreLayer,
       actionLogLayer,
       issueStoreLayer(events),

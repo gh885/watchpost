@@ -1,5 +1,5 @@
-import { useQuery } from "@tanstack/react-query"
-import type { Issue, OrganizationId, ProjectId } from "@watchpost/contract"
+import { useInfiniteQuery, useQuery, type UseQueryResult } from "@tanstack/react-query"
+import type { EventId, Issue, OrganizationId, ProjectId, StoredEvent } from "@watchpost/contract"
 import { parseEventSearch } from "@watchpost/issues"
 import { Option } from "effect"
 import { useTranslation } from "react-i18next"
@@ -18,7 +18,70 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/index.ts"
 
 import { IssueCopyAsMenu } from "./CopyAsMenu.tsx"
 import { IssueEventsTable } from "./EventsTable.tsx"
+import { IssueAttachmentsPanel, IssueFeedbackPanel } from "./IssueContextPanels.tsx"
 import { IssueEventTabs, type IssueEventMode, type IssueEventView } from "./Tabs.tsx"
+
+type SelectedEventState = {
+  readonly selected: Option.Option<StoredEvent>
+}
+
+function SelectedEventView({
+  eventQuery,
+  organizationId,
+  projectId,
+  projectSlugs,
+  canWrite,
+  onShowTag,
+}: {
+  readonly eventQuery: UseQueryResult<SelectedEventState>
+  readonly organizationId: OrganizationId | undefined
+  readonly projectId: ProjectId
+  readonly projectSlugs: ReadonlyMap<ProjectId, string> | undefined
+  readonly canWrite: boolean
+  readonly onShowTag: (tagKey?: string) => void
+}) {
+  const { t } = useTranslation("issues")
+  if (eventQuery.isPending) return <QueryPendingSkeleton />
+  if (eventQuery.isLoadingError) {
+    return (
+      <QueryError
+        onRetry={() => {
+          void eventQuery.refetch()
+        }}
+      />
+    )
+  }
+  if (Option.isNone(eventQuery.data.selected)) {
+    return (
+      <Empty>
+        <EmptyHeader>
+          <EmptyTitle>{t("detail.body.noEvent")}</EmptyTitle>
+          <EmptyDescription>{t("detail.body.noEventDescription")}</EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    )
+  }
+  return (
+    <EventBody
+      event={eventQuery.data.selected.value}
+      organizationId={organizationId}
+      projectId={projectId}
+      projectSlugs={projectSlugs}
+      canWrite={canWrite}
+      onShowTag={onShowTag}
+    />
+  )
+}
+
+function resolveView(panel: IssueDetailSearch["panel"]): IssueEventView {
+  if (panel === "events" || panel === "attachments" || panel === "feedback") return panel
+  return "event"
+}
+
+function resolveMode(eventId: EventId | undefined, first: EventId | undefined): IssueEventMode {
+  if (eventId === undefined) return "recommended"
+  return eventId === first ? "first" : "latest"
+}
 
 export function IssueEventPanel({
   issue,
@@ -26,6 +89,7 @@ export function IssueEventPanel({
   projectId,
   projectSlug,
   projectSlugs,
+  canWrite,
   filters,
   search,
   onSearchChange,
@@ -36,6 +100,7 @@ export function IssueEventPanel({
   readonly projectId: ProjectId
   readonly projectSlug: string
   readonly projectSlugs?: ReadonlyMap<ProjectId, string> | undefined
+  readonly canWrite: boolean
   readonly filters: IssueDetailFilters
   readonly search: IssueDetailSearch
   readonly onSearchChange: (patch: IssueDetailSearchPatch) => void
@@ -52,6 +117,8 @@ export function IssueEventPanel({
       queryDiagnostic === undefined,
     ),
   )
+  const attachmentsQuery = useInfiniteQuery(issueQueries.attachments(projectId, issue.id))
+  const feedbackQuery = useInfiniteQuery(issueQueries.feedback(projectId, issue.id))
 
   if (queryDiagnostic !== undefined) {
     return (
@@ -73,17 +140,19 @@ export function IssueEventPanel({
   const selectedEvent = data && Option.getOrUndefined(data.selected)
   const first = data && Option.getOrUndefined(data.first)?.eventId
   const latest = data && Option.getOrUndefined(data.latest)?.eventId
-  const previous = data && Option.getOrUndefined(data.previous)
-  const next = data && Option.getOrUndefined(data.next)
-  const view: IssueEventView = search.panel === "events" ? "events" : "event"
-  const mode: IssueEventMode =
-    search.eventId === undefined ? "recommended" : search.eventId === first ? "first" : "latest"
+  const view = resolveView(search.panel)
+  const selectEvent = (eventId: EventId) => {
+    onSearchChange({ eventId, panel: undefined })
+  }
 
   return (
     <>
       <IssueEventTabs
         view={view}
         projectId={projectId}
+        eventCount={issue.count}
+        attachmentCount={attachmentsQuery.data?.pages[0]?.total ?? 0}
+        feedbackCount={feedbackQuery.data?.pages[0]?.total ?? 0}
         copyAs={
           selectedEvent && (
             <IssueCopyAsMenu issue={issue} slug={projectSlug} event={selectedEvent} />
@@ -91,15 +160,15 @@ export function IssueEventPanel({
         }
         first={first}
         latest={latest}
-        previous={previous}
-        next={next}
+        previous={data && Option.getOrUndefined(data.previous)}
+        next={data && Option.getOrUndefined(data.next)}
         selected={selectedEvent?.event.event_id}
-        mode={mode}
+        mode={resolveMode(search.eventId, first)}
         onSelect={(eventId) => {
           onSearchChange({ eventId })
         }}
         onViewChange={(nextView) => {
-          onSearchChange({ panel: nextView === "events" ? "events" : undefined })
+          onSearchChange({ panel: nextView === "event" ? undefined : nextView })
         }}
         onModeChange={(nextMode) => {
           const target =
@@ -109,38 +178,39 @@ export function IssueEventPanel({
           }
         }}
       />
-      {view === "events" ? (
+      {view === "events" && (
         <IssueEventsTable
           key={search.query ?? ""}
           projectId={projectId}
           issueId={issue.id}
           filters={eventFilters}
           selected={selectedEvent?.event.event_id}
-          onSelect={(eventId) => {
-            onSearchChange({ eventId, panel: undefined })
-          }}
+          onSelect={selectEvent}
         />
-      ) : eventQuery.isPending ? (
-        <QueryPendingSkeleton />
-      ) : eventQuery.isLoadingError ? (
-        <QueryError
-          onRetry={() => {
-            void eventQuery.refetch()
-          }}
+      )}
+      {view === "attachments" && (
+        <IssueAttachmentsPanel
+          projectId={projectId}
+          issueId={issue.id}
+          canWrite={canWrite}
+          onSelectEvent={selectEvent}
         />
-      ) : Option.isNone(eventQuery.data.selected) ? (
-        <Empty>
-          <EmptyHeader>
-            <EmptyTitle>{t("detail.body.noEvent")}</EmptyTitle>
-            <EmptyDescription>{t("detail.body.noEventDescription")}</EmptyDescription>
-          </EmptyHeader>
-        </Empty>
-      ) : (
-        <EventBody
-          event={eventQuery.data.selected.value}
+      )}
+      {view === "feedback" && (
+        <IssueFeedbackPanel
+          projectId={projectId}
+          issueId={issue.id}
+          canWrite={canWrite}
+          onSelectEvent={selectEvent}
+        />
+      )}
+      {view === "event" && (
+        <SelectedEventView
+          eventQuery={eventQuery}
           organizationId={organizationId}
           projectId={projectId}
           projectSlugs={projectSlugs}
+          canWrite={canWrite}
           onShowTag={onShowTag}
         />
       )}

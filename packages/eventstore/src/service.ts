@@ -64,6 +64,19 @@ export type ListOptions = EventFilters & {
 
 export type IssueEventOptions = EventFilters & { readonly eventId: Option.Option<EventId> }
 
+export {
+  AttachmentStore,
+  type DownloadedAttachment,
+  type ListIssueAttachmentsOptions,
+  type SaveAttachmentInput,
+} from "./attachments/service.ts"
+export {
+  UserFeedbackStore,
+  type ListFeedbackOptions,
+  type SaveFeedbackInput,
+  type SaveFeedbackResult,
+} from "./feedback/service.ts"
+
 /** @effect-expect-leaking Db */
 export class EventStore extends Context.Service<
   EventStore,

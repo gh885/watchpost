@@ -14,7 +14,13 @@ export const OutcomeSchema = Schema.Literals(OUTCOME_VALUES)
 
 export type Outcome = typeof OutcomeSchema.Type
 
-export const DATA_CATEGORY_VALUES = ["error", "transaction", "attachment", "default"] as const
+export const DATA_CATEGORY_VALUES = [
+  "error",
+  "transaction",
+  "attachment",
+  "feedback",
+  "default",
+] as const
 
 export const DataCategorySchema = Schema.Literals(DATA_CATEGORY_VALUES)
 
