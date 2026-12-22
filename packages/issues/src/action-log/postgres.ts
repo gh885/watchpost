@@ -38,6 +38,16 @@ type ActionRow = {
   readonly occurredAt: number
 }
 
+const OCCURRENCE_TYPES = new Set(["event_counted", "issue_created", "issue_regressed"])
+
+const decodeActionData = (type: string, data: unknown) => {
+  if (!Predicate.isObject(data)) return null
+  if (OCCURRENCE_TYPES.has(type) && !("environment" in data)) {
+    return { ...data, environment: null, type }
+  }
+  return { ...data, type }
+}
+
 const decodeActionRows = (rows: readonly ActionRow[]) =>
   decodeRecordedActions(
     rows.map((row) => ({
@@ -45,7 +55,7 @@ const decodeActionRows = (rows: readonly ActionRow[]) =>
       projectId: row.projectId,
       actorId: row.actorId,
       source: row.source,
-      action: Predicate.isObject(row.data) ? { ...row.data, type: row.type } : null,
+      action: decodeActionData(row.type, row.data),
     })),
   )
 
@@ -142,6 +152,7 @@ const listForIssue = Effect.fn("ActionLog.listForIssue")(function* (
 const countOccurrences = Effect.fn("ActionLog.countOccurrences")(function* (
   issueId: string,
   since: number,
+  environment: Option.Option<string> = Option.none(),
 ) {
   const [row] = yield* (yield* Db)
     .select({ value: count() })
@@ -151,6 +162,7 @@ const countOccurrences = Effect.fn("ActionLog.countOccurrences")(function* (
         eq(issueActionLog.issueId, issueId),
         eq(issueActionLog.type, "event_counted"),
         gte(issueActionLog.occurredAt, toDate(since)),
+        whenSome(environment, (env) => sql`${issueActionLog.data} ->> 'environment' = ${env}`),
       ),
     )
     .pipe(atDatabase)

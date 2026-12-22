@@ -7,6 +7,13 @@ export type Evaluation = {
   readonly observed: number
 }
 
+export const matchesEnvironment = (
+  ruleEnvironment: Option.Option<string>,
+  occurrenceEnvironment: Option.Option<string>,
+): boolean =>
+  Option.isNone(ruleEnvironment) ||
+  Option.exists(occurrenceEnvironment, (env) => env === ruleEnvironment.value)
+
 export const evaluate = (input: {
   readonly rule: AlertRule
   readonly occurrence: Occurrence
@@ -14,6 +21,9 @@ export const evaluate = (input: {
   readonly lastFiredAt: Option.Option<number>
   readonly now: number
 }): Option.Option<Evaluation> => {
+  if (!matchesEnvironment(input.rule.environment, input.occurrence.environment)) {
+    return Option.none()
+  }
   if (Option.exists(input.lastFiredAt, (t) => input.now - t < input.rule.throttle_seconds)) {
     return Option.none()
   }

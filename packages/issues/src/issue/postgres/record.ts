@@ -138,6 +138,7 @@ const recordExistingIssue = Effect.fn("issues.recordExisting")(function* (
         issueId,
         eventId: input.eventId,
         timestamp: input.timestamp,
+        environment: input.environment,
         resolvedAt: regression.value,
       }
     : ignoredExpired
@@ -207,6 +208,7 @@ export const recordIssue = Effect.fn("IssueStore.record")(function* (
       issueId,
       eventId: input.eventId,
       timestamp: input.timestamp,
+      environment: input.environment,
     }
   } else {
     const result = yield* recordExistingIssue(db, events, hash.issueId, input)
@@ -228,6 +230,7 @@ export const recordIssue = Effect.fn("IssueStore.record")(function* (
     issueId,
     eventId: input.eventId,
     timestamp: input.timestamp,
+    environment: input.environment,
   })
   if (followUp !== undefined) yield* ingest(followUp)
   return { issueId, isNew }

@@ -1,5 +1,6 @@
 import {
   artifactsRetentionDays,
+  authConsoleUrl,
   databaseUrl,
   dbMaxConnections,
   eventRetentionDays,
@@ -7,6 +8,7 @@ import {
   logLevel,
   port,
   positiveInt,
+  smtpConfig,
 } from "@watchpost/runtime"
 import { Config, Effect, Schema, SchemaIssue } from "effect"
 
@@ -33,6 +35,8 @@ export const workerConfig = Config.all({
   allowPrivateWebhookTargets: Config.Boolean("WORKER_ALLOW_PRIVATE_WEBHOOKS").pipe(
     Config.withDefault(false),
   ),
+  consoleUrl: authConsoleUrl,
+  smtp: smtpConfig,
   logLevel,
   logFormat,
   dbMaxConnections: dbMaxConnections(10),

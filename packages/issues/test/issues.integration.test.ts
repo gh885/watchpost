@@ -70,6 +70,7 @@ const makeRecord = (
   location: overrides.location ?? Option.none(),
   level: overrides.level ?? Option.some("error"),
   timestamp: overrides.timestamp,
+  environment: overrides.environment ?? Option.none(),
   release: overrides.release ?? Option.none(),
   userKey: overrides.userKey ?? Option.none(),
 })

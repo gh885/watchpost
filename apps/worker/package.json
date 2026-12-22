@@ -27,6 +27,7 @@
     "@watchpost/symbolication": "workspace:*",
     "@watchpost/traces": "workspace:*",
     "effect": "catalog:",
+    "nodemailer": "catalog:",
     "xstate": "catalog:"
   },
   "devDependencies": {

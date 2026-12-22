@@ -1,0 +1,37 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "858131ec-83f1-4f33-ab5b-fadc45595c2d",
+  "prevIds": ["0d3580b6-3dbc-4a64-9f61-528f8e2ab1c6"],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "alert_rules", "environment"],
+      "writes": [
+        "s|col|public.alert_rules.environment",
+        "n|col|public.alert_rules.environment",
+        "e|col|public.alert_rules.environment"
+      ],
+      "reads": ["n|tbl|public.alert_rules", "n|sch|public"]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "alert_rules",
+        "name": "environment",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

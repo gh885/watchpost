@@ -23,7 +23,12 @@ import {
   Skeleton,
 } from "@/index.ts"
 
-import { ALERT_DELIVERY_STATE_VARIANT, alertDeliveryStateLabel } from "./alert-labels.ts"
+import {
+  ALERT_DELIVERY_STATE_VARIANT,
+  alertActionChannelLabel,
+  alertActionTargetText,
+  alertDeliveryStateLabel,
+} from "./alert-labels.ts"
 import { alertQueries, useRetryAlertDelivery, type DeliveryState } from "./queries.ts"
 
 const STATE_VALUES = ["pending", "processing", "delivered", "failed"] as const
@@ -157,9 +162,10 @@ function DeliveryRow({
           <Badge variant={ALERT_DELIVERY_STATE_VARIANT[delivery.state]}>
             {alertDeliveryStateLabel(t, delivery.state)}
           </Badge>
+          <Badge variant="outline">{alertActionChannelLabel(t, delivery.target.type)}</Badge>
           <span className="truncate text-sm font-medium">{delivery.ruleName}</span>
           <span className="truncate font-mono text-xs text-muted-foreground">
-            {delivery.target.url}
+            {alertActionTargetText(delivery.target)}
           </span>
         </div>
         <span className="text-xs text-muted-foreground">

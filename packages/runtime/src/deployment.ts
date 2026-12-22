@@ -1,4 +1,4 @@
-import { Config, Option, Schema } from "effect"
+import { Config, Option, Redacted, Schema } from "effect"
 
 export const positiveInt = (name: string, fallback: number) =>
   Config.schema(Schema.Int.check(Schema.isGreaterThan(0)), name).pipe(Config.withDefault(fallback))
@@ -46,6 +46,50 @@ export const authSocialProviders = Config.all({
     ...(Option.isSome(google) ? { google: google.value } : {}),
     ...(Option.isSome(github) ? { github: github.value } : {}),
   })),
+)
+
+export type SmtpConfig = {
+  readonly host: string
+  readonly port: number
+  readonly secure: boolean
+  readonly user: Option.Option<string>
+  readonly password: Option.Option<Redacted.Redacted>
+  readonly from: string
+}
+
+const optionalNonEmpty = (name: string) =>
+  Config.option(Config.String(name)).pipe(
+    Config.map((value) =>
+      Option.filter(
+        Option.map(value, (text) => text.trim()),
+        (text) => text !== "",
+      ),
+    ),
+  )
+
+const optionalRedacted = (name: string) =>
+  Config.option(Config.Redacted(name)).pipe(
+    Config.map((value) => Option.filter(value, (secret) => Redacted.value(secret).trim() !== "")),
+  )
+
+export const smtpConfig = Config.all({
+  host: optionalNonEmpty("SMTP_HOST"),
+  port: Config.option(Config.Port("SMTP_PORT")),
+  secure: Config.Boolean("SMTP_SECURE").pipe(Config.withDefault(false)),
+  user: optionalNonEmpty("SMTP_USER"),
+  password: optionalRedacted("SMTP_PASSWORD"),
+  from: Config.String("SMTP_FROM").pipe(Config.withDefault("watchpost@localhost")),
+}).pipe(
+  Config.map(({ host, port, secure, user, password, from }): Option.Option<SmtpConfig> =>
+    Option.map(host, (resolvedHost) => ({
+      host: resolvedHost,
+      port: Option.getOrElse(port, () => (secure ? 465 : 587)),
+      secure,
+      user,
+      password,
+      from: from.trim() === "" ? "watchpost@localhost" : from.trim(),
+    })),
+  ),
 )
 
 export type LogFormat = "pretty" | "json"

@@ -1,4 +1,4 @@
-import type { CreateAlertRuleArgs } from "@watchpost/contract"
+import type { AlertAction, CreateAlertRuleArgs } from "@watchpost/contract"
 import type { TFunction } from "i18next"
 
 import type { DeliveryState } from "./queries.ts"
@@ -24,6 +24,10 @@ export function alertRuleErrorLabel(
       return t("alerts.dialog.nameRequired")
     case "nameTooLong":
       return t("alerts.dialog.nameTooLong")
+    case "environmentTooLong":
+      return t("alerts.dialog.environmentTooLong")
+    case "environmentInvalid":
+      return t("alerts.dialog.environmentInvalid")
     case "nonNegativeInteger":
       return t("alerts.dialog.nonNegativeInteger")
     case "positiveInteger":
@@ -32,9 +36,48 @@ export function alertRuleErrorLabel(
       return t("alerts.dialog.throttleRange")
     case "webhookInvalid":
       return t("alerts.dialog.webhookInvalid")
+    case "emailInvalid":
+      return t("alerts.dialog.emailInvalid")
+    case "tooManyActions":
+      return t("alerts.dialog.tooManyActions")
     default:
       return key satisfies never
   }
+}
+
+export function alertActionChannelLabel(
+  t: TFunction<"settings">,
+  type: AlertAction["type"],
+): string {
+  switch (type) {
+    case "webhook":
+      return t("alerts.delivery.channelWebhook")
+    case "email":
+      return t("alerts.delivery.channelEmail")
+    default:
+      return type satisfies never
+  }
+}
+
+export function alertActionTargetText(target: AlertAction): string {
+  return target.type === "webhook" ? target.url : target.to
+}
+
+export function alertActionsSummary(
+  t: TFunction<"settings">,
+  actions: readonly AlertAction[],
+): string {
+  if (actions.length === 0) return t("alerts.rules.actionsNone")
+  let webhooks = 0
+  let emails = 0
+  for (const action of actions) {
+    if (action.type === "webhook") webhooks += 1
+    else emails += 1
+  }
+  const parts: string[] = []
+  if (webhooks > 0) parts.push(t("alerts.rules.actionsWebhook", { count: webhooks }))
+  if (emails > 0) parts.push(t("alerts.rules.actionsEmail", { count: emails }))
+  return parts.join(" · ")
 }
 
 export function alertConditionLabel(

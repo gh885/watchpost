@@ -13,5 +13,7 @@ export {
   logLevel,
   port,
   positiveInt,
+  smtpConfig,
   type LogFormat,
+  type SmtpConfig,
 } from "./deployment.ts"

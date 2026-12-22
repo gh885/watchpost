@@ -13,6 +13,7 @@ import { HttpClient, HttpClientError, HttpClientResponse } from "effect/http"
 
 import { alertConsumer } from "../src/alert-consumer.ts"
 import { deliveryConsumer } from "../src/delivery-consumer.ts"
+import { smtpEmailSenderLayer } from "../src/email-sender.ts"
 import { workerStoresLayer } from "../src/layer.ts"
 
 const storageLayer = Layer.merge(
@@ -118,6 +119,7 @@ const seedDeliveryRuleAndHit = Effect.fnUntraced(function* (options: {
   const rule = yield* store.createRule({
     projectId: options.projectId,
     name: options.name,
+    environment: Option.none(),
     condition: { type: "new_issue" },
     throttleSeconds: 0,
     enabled: true,
@@ -131,6 +133,7 @@ const seedDeliveryRuleAndHit = Effect.fnUntraced(function* (options: {
       projectId: options.projectId,
       issueId: options.issueId,
       eventId: options.eventId,
+      environment: Option.none(),
       condition: rule.condition,
       observed: 1,
       firedAt: options.firedAt,
@@ -175,6 +178,7 @@ withTestPostgresLayer(
             const freqRule = yield* store.createRule({
               projectId: p1,
               name: "频次阈值规则",
+              environment: Option.none(),
               condition: { type: "event_frequency", threshold: 2, window_seconds: 60 },
               throttleSeconds: 300,
               enabled: true,
@@ -183,6 +187,7 @@ withTestPostgresLayer(
             const disabledRule = yield* store.createRule({
               projectId: p1,
               name: "停用的新问题规则",
+              environment: Option.none(),
               condition: { type: "new_issue" },
               throttleSeconds: 0,
               enabled: false,
@@ -191,6 +196,7 @@ withTestPostgresLayer(
             const regressionRule = yield* store.createRule({
               projectId: p1,
               name: "回归规则",
+              environment: Option.none(),
               condition: { type: "regression" },
               throttleSeconds: 0,
               enabled: true,
@@ -322,7 +328,10 @@ withTestPostgresLayer(
 
             const mock = makeMockHttpClient(["transport_error", 429, 503])
             const runner = deliveryConsumer({ pollMilliseconds: 20, maxAttempts: 3 }).pipe(
-              Layer.provide(Layer.succeed(HttpClient.HttpClient, mock.client)),
+              Layer.provide([
+                Layer.succeed(HttpClient.HttpClient, mock.client),
+                smtpEmailSenderLayer({ smtp: Option.none(), consoleUrl: "" }),
+              ]),
             )
 
             yield* Effect.scoped(
@@ -389,7 +398,10 @@ withTestPostgresLayer(
 
             const mock = makeMockHttpClient([200])
             const runner = deliveryConsumer({ pollMilliseconds: 20, maxAttempts: 2 }).pipe(
-              Layer.provide(Layer.succeed(HttpClient.HttpClient, mock.client)),
+              Layer.provide([
+                Layer.succeed(HttpClient.HttpClient, mock.client),
+                smtpEmailSenderLayer({ smtp: Option.none(), consoleUrl: "" }),
+              ]),
             )
 
             yield* Effect.scoped(

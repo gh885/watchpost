@@ -18,10 +18,15 @@ const projectId = makeDecoder(ProjectIdSchema)("101")
 const issueId = makeDecoder(IssueIdSchema)("00000000-0000-4000-8000-00000000000b")
 const eventId = makeDecoder(EventIdSchema)("00000000000000000000000000000001")
 
-const makeRule = (condition: AlertCondition, throttleSeconds = 300): AlertRule => ({
+const makeRule = (
+  condition: AlertCondition,
+  throttleSeconds = 300,
+  environment: Option.Option<string> = Option.none(),
+): AlertRule => ({
   id: ruleId,
   project_id: projectId,
   name: "测试告警规则",
+  environment,
   condition,
   throttle_seconds: throttleSeconds,
   enabled: true,
@@ -35,7 +40,15 @@ const evalRule = (
   now: number,
   eventsInWindow = 1,
   lastFiredAt: Option.Option<number> = Option.none(),
-) => evaluate({ rule, occurrence: { type, issueId, eventId }, eventsInWindow, lastFiredAt, now })
+  environment: Option.Option<string> = Option.none(),
+) =>
+  evaluate({
+    rule,
+    occurrence: { type, issueId, eventId, environment },
+    eventsInWindow,
+    lastFiredAt,
+    now,
+  })
 
 const nonNegInt = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 100_000 }))
 const positiveInt = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100_000 }))

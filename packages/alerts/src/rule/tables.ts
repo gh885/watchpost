@@ -21,6 +21,7 @@ export const alertRules = snakeCase.table(
     id: uuid().primaryKey().defaultRandom(),
     projectId: text().notNull(),
     name: text().notNull(),
+    environment: text(),
     condition: jsonb().$type<typeof AlertConditionSchema.Encoded>().notNull(),
     throttleSeconds: integer().notNull().default(300),
     enabled: boolean().notNull().default(true),

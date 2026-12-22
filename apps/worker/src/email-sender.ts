@@ -1,0 +1,134 @@
+import { formatAlertEmail, type NotificationPayload } from "@watchpost/alerts"
+import type { SmtpConfig } from "@watchpost/runtime"
+import { Context, Data, Effect, Layer, Option, Predicate, Redacted } from "effect"
+import { createTransport } from "nodemailer"
+
+import type { DeliveryExecution } from "./delivery-lifecycle.ts"
+
+const SMTP_TIMEOUT_MS = 10_000
+
+class SmtpDeliveryError extends Data.TaggedError("SmtpDeliveryError")<{
+  readonly code: Option.Option<number>
+  readonly cause: unknown
+}> {}
+
+const smtpResponseCode = (cause: unknown): Option.Option<number> => {
+  if (!Predicate.isObject(cause) || !("responseCode" in cause)) return Option.none()
+  const value = cause.responseCode
+  return Predicate.isNumber(value) && Number.isInteger(value) ? Option.some(value) : Option.none()
+}
+
+export type EmailMessage = {
+  readonly deliveryId: string
+  readonly to: string
+  readonly payload: NotificationPayload
+}
+
+export class EmailSender extends Context.Service<
+  EmailSender,
+  {
+    readonly send: (message: EmailMessage) => Effect.Effect<DeliveryExecution<void, string>>
+  }
+>()("watchpost/worker/EmailSender") {}
+
+const makeTransporter = (config: SmtpConfig) =>
+  createTransport({
+    pool: true,
+    host: config.host,
+    port: config.port,
+    secure: config.secure,
+    connectionTimeout: SMTP_TIMEOUT_MS,
+    greetingTimeout: SMTP_TIMEOUT_MS,
+    socketTimeout: SMTP_TIMEOUT_MS,
+    ...(Option.isSome(config.user) && Option.isSome(config.password)
+      ? {
+          auth: {
+            user: config.user.value,
+            pass: Redacted.value(config.password.value),
+          },
+        }
+      : {}),
+  })
+
+export const smtpEmailSenderLayer = (options: {
+  readonly smtp: Option.Option<SmtpConfig>
+  readonly consoleUrl: string
+}) =>
+  Layer.effect(
+    EmailSender,
+    Effect.gen(function* () {
+      const configured = yield* Option.match(options.smtp, {
+        onNone: () => Effect.succeedNone,
+        onSome: (config) =>
+          Effect.acquireRelease(
+            Effect.sync(() => ({ config, transporter: makeTransporter(config) })),
+            ({ transporter }) =>
+              Effect.sync(() => {
+                transporter.close()
+              }),
+          ).pipe(Effect.asSome),
+      })
+
+      return EmailSender.of({
+        send: Effect.fn("notification.email")(function* (message) {
+          if (Option.isNone(configured)) {
+            yield* Effect.logWarning("SMTP 未配置，跳过邮件投递", {
+              delivery: message.deliveryId,
+              to: message.to,
+            })
+            return {
+              kind: "failed",
+              failure: "smtp_unconfigured",
+              retryable: false,
+            } as const
+          }
+          const { config, transporter } = configured.value
+          const formatted = formatAlertEmail(message.payload, {
+            consoleUrl: options.consoleUrl,
+          })
+          return yield* Effect.tryPromise({
+            try: () =>
+              transporter.sendMail({
+                from: config.from,
+                to: message.to,
+                subject: formatted.subject,
+                text: formatted.text,
+                headers: { "X-Watchpost-Delivery": message.deliveryId },
+              }),
+            catch: (cause) =>
+              new SmtpDeliveryError({
+                code: smtpResponseCode(cause),
+                cause,
+              }),
+          }).pipe(
+            Effect.as<DeliveryExecution<void, string>>({ kind: "succeeded", value: undefined }),
+            Effect.catchTag("SmtpDeliveryError", (error) => {
+              if (Option.isSome(error.code)) {
+                const code = error.code.value
+                const failure = `smtp_${code}`
+                const retryable = code >= 400 && code < 500
+                return Effect.logWarning("邮件投递被 SMTP 拒绝", {
+                  delivery: message.deliveryId,
+                  to: message.to,
+                  reason: failure,
+                }).pipe(
+                  Effect.as<DeliveryExecution<void, string>>({
+                    kind: "failed",
+                    failure,
+                    retryable,
+                  }),
+                )
+              }
+              return Effect.logError("邮件投递异常", error.cause).pipe(
+                Effect.as<DeliveryExecution<void, string>>({
+                  kind: "failed",
+                  failure: "transport_failure",
+                  retryable: true,
+                }),
+              )
+            }),
+          )
+        }),
+      })
+    }),
+  )

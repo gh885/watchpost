@@ -21,13 +21,14 @@ export const ISSUE_ACTION_TYPE_VALUES = [
 ] as const
 export const IssueActionTypeSchema = Schema.Literals(ISSUE_ACTION_TYPE_VALUES)
 
+const optString = Schema.OptionFromNullOr(Schema.String)
+
 const occurrence = {
   issueId: IssueIdSchema,
   eventId: EventIdSchema,
   timestamp: TimestampSchema,
+  environment: optString,
 }
-
-const optString = Schema.OptionFromNullOr(Schema.String)
 
 export const IssueActionSchema = Schema.Union([
   Schema.Struct({ type: Schema.Literal("event_counted"), ...occurrence }),

@@ -1,7 +1,7 @@
 import { EventIdSchema, TimestampSchema } from "@watchpost/events/interfaces"
 import { IssueIdSchema, type IssueId } from "@watchpost/issues"
 import { ProjectIdSchema } from "@watchpost/projects"
-import { Schema } from "effect"
+import { type Option, Schema } from "effect"
 
 export const AlertRuleIdSchema = Schema.String.check(Schema.isUUID()).pipe(
   Schema.brand("AlertRuleId"),
@@ -13,12 +13,26 @@ export const DeliveryStateSchema = Schema.Literals(DELIVERY_STATE_VALUES)
 export type DeliveryState = typeof DeliveryStateSchema.Type
 
 export const MAX_ALERT_RULE_NAME_LENGTH = 64
+export const MAX_ALERT_ENVIRONMENT_LENGTH = 64
+export const MAX_ALERT_EMAIL_LENGTH = 254
 export const MAX_ALERT_THROTTLE_SECONDS = 604_800
 
 export const AlertRuleNameSchema = Schema.String.check(
   Schema.isMinLength(1),
   Schema.isMaxLength(MAX_ALERT_RULE_NAME_LENGTH),
 )
+export const AlertEnvironmentSchema = Schema.String.check(
+  Schema.isMinLength(1),
+  Schema.isMaxLength(MAX_ALERT_ENVIRONMENT_LENGTH),
+  Schema.isPattern(/^\S(?:[^\r\n]*\S)?$/u),
+)
+export const isAlertEnvironment = Schema.is(AlertEnvironmentSchema)
+export const AlertEmailSchema = Schema.String.check(
+  Schema.isMinLength(3),
+  Schema.isMaxLength(MAX_ALERT_EMAIL_LENGTH),
+  Schema.isPattern(/^[^\s@<>(),;:\\"[\]]+@[^\s@<>(),;:\\"[\]]+\.[^\s@<>(),;:\\"[\]]+$/u),
+)
+export const isAlertEmail = Schema.is(AlertEmailSchema)
 export const AlertThresholdSchema = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
 export const AlertWindowSecondsSchema = Schema.Int.check(Schema.isGreaterThan(0))
 export const AlertThrottleSecondsSchema = Schema.Int.check(
@@ -46,6 +60,10 @@ export const AlertActionSchema = Schema.Union([
     type: Schema.Literal("webhook"),
     url: AlertWebhookUrlSchema,
   }),
+  Schema.Struct({
+    type: Schema.Literal("email"),
+    to: AlertEmailSchema,
+  }),
 ])
 export type AlertAction = typeof AlertActionSchema.Type
 
@@ -53,6 +71,7 @@ export const AlertRuleSchema = Schema.Struct({
   id: AlertRuleIdSchema,
   project_id: ProjectIdSchema,
   name: AlertRuleNameSchema,
+  environment: Schema.OptionFromNullOr(AlertEnvironmentSchema),
   condition: AlertConditionSchema,
   throttle_seconds: AlertThrottleSecondsSchema,
   enabled: Schema.Boolean,
@@ -65,6 +84,7 @@ export type Occurrence = {
   readonly type: "issue_created" | "event_counted" | "issue_regressed"
   readonly issueId: IssueId
   readonly eventId: typeof EventIdSchema.Type
+  readonly environment: Option.Option<string>
 }
 
 export const AlertHitSchema = Schema.Struct({

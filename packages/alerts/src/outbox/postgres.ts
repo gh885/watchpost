@@ -71,6 +71,7 @@ export const enqueue = Effect.fn("alerts.enqueue")(function* (
     project_id: input.projectId,
     issue_id: input.issueId,
     event_id: input.eventId,
+    ...(Option.isSome(input.environment) ? { environment: input.environment.value } : {}),
     condition: input.condition,
     observed: input.observed,
     fired_at: input.firedAt,

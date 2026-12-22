@@ -38,6 +38,7 @@ const recordHit = (
     readonly firedAt: number
     readonly observed?: number
     readonly ruleName?: string
+    readonly environment?: Option.Option<string>
   },
 ) =>
   Effect.flatMap(AlertStore, (store) =>
@@ -49,6 +50,7 @@ const recordHit = (
         projectId: rule.project_id,
         issueId: options.issueId,
         eventId: options.eventId,
+        environment: options.environment ?? Option.none(),
         condition: rule.condition,
         observed: options.observed ?? 1,
         firedAt: options.firedAt,
@@ -70,6 +72,7 @@ withTestPostgresLayer("AlertStore 与 NotificationOutbox 存储不变量", alert
           const active = yield* store.createRule({
             projectId: p1,
             name: "初始新问题规则",
+            environment: Option.none(),
             condition: { type: "new_issue" },
             throttleSeconds: 300,
             enabled: true,
@@ -78,6 +81,7 @@ withTestPostgresLayer("AlertStore 与 NotificationOutbox 存储不变量", alert
           const disabled = yield* store.createRule({
             projectId: p1,
             name: "停用规则",
+            environment: Option.none(),
             condition: { type: "regression" },
             throttleSeconds: 60,
             enabled: false,
@@ -86,6 +90,7 @@ withTestPostgresLayer("AlertStore 与 NotificationOutbox 存储不变量", alert
           const otherProjectRule = yield* store.createRule({
             projectId: p2,
             name: "他项目规则",
+            environment: Option.none(),
             condition: { type: "new_issue" },
             throttleSeconds: 120,
             enabled: true,
@@ -103,6 +108,7 @@ withTestPostgresLayer("AlertStore 与 NotificationOutbox 存储不变量", alert
 
           const crossUpdate = yield* store.updateRule(p2, active.id, {
             name: "越权改名",
+            environment: Option.none(),
             condition: { type: "regression" },
             throttleSeconds: 0,
             enabled: false,
@@ -114,6 +120,7 @@ withTestPostgresLayer("AlertStore 与 NotificationOutbox 存储不变量", alert
           const replaced = expectSome(
             yield* store.updateRule(p1, active.id, {
               name: "替换后的频次规则",
+              environment: Option.some("production"),
               condition: { type: "event_frequency", threshold: 5, window_seconds: 120 },
               throttleSeconds: 90,
               enabled: false,
@@ -124,6 +131,7 @@ withTestPostgresLayer("AlertStore 与 NotificationOutbox 存储不变量", alert
             }),
           )
           assert.strictEqual(replaced.name, "替换后的频次规则")
+          assert.deepStrictEqual(replaced.environment, Option.some("production"))
           assert.deepStrictEqual(replaced.condition, {
             type: "event_frequency",
             threshold: 5,
@@ -167,6 +175,7 @@ withTestPostgresLayer("AlertStore 与 NotificationOutbox 存储不变量", alert
           const multiActionRule = yield* store.createRule({
             projectId: p1,
             name: "双目标告警",
+            environment: Option.none(),
             condition: { type: "event_frequency", threshold: 2, window_seconds: 60 },
             throttleSeconds: 300,
             enabled: true,
@@ -178,6 +187,7 @@ withTestPostgresLayer("AlertStore 与 NotificationOutbox 存储不变量", alert
           const noActionRule = yield* store.createRule({
             projectId: p1,
             name: "无动作规则",
+            environment: Option.none(),
             condition: { type: "new_issue" },
             throttleSeconds: 0,
             enabled: true,
@@ -186,6 +196,7 @@ withTestPostgresLayer("AlertStore 与 NotificationOutbox 存储不变量", alert
           const otherRule = yield* store.createRule({
             projectId: p2,
             name: "另一项目规则",
+            environment: Option.none(),
             condition: { type: "new_issue" },
             throttleSeconds: 0,
             enabled: true,
@@ -260,6 +271,7 @@ withTestPostgresLayer("AlertStore 与 NotificationOutbox 存储不变量", alert
         const rule = yield* store.createRule({
           projectId: p1,
           name: "双目标告警",
+          environment: Option.none(),
           condition: { type: "event_frequency", threshold: 2, window_seconds: 60 },
           throttleSeconds: 300,
           enabled: true,
@@ -278,6 +290,7 @@ withTestPostgresLayer("AlertStore 与 NotificationOutbox 存储不变量", alert
 
         yield* store.updateRule(p1, rule.id, {
           name: "已改名的新规则",
+          environment: Option.none(),
           condition: rule.condition,
           throttleSeconds: 600,
           enabled: true,
@@ -292,11 +305,14 @@ withTestPostgresLayer("AlertStore 与 NotificationOutbox 存储不变量", alert
             "双目标告警",
             "修改规则后已入队通知体不得重新渲染",
           )
-          assert.notStrictEqual(
-            delivery.target.url,
-            "https://hook.example.invalid/changed",
-            "修改规则后已入队目标地址保持快照不变",
-          )
+          assert.strictEqual(delivery.target.type, "webhook")
+          if (delivery.target.type === "webhook") {
+            assert.notStrictEqual(
+              delivery.target.url,
+              "https://hook.example.invalid/changed",
+              "修改规则后已入队目标地址保持快照不变",
+            )
+          }
         }
       }),
     )
@@ -310,6 +326,7 @@ withTestPostgresLayer("AlertStore 与 NotificationOutbox 存储不变量", alert
         const rule = yield* store.createRule({
           projectId: p1,
           name: "并发抢占规则",
+          environment: Option.none(),
           condition: { type: "new_issue" },
           throttleSeconds: 0,
           enabled: true,
@@ -347,6 +364,7 @@ withTestPostgresLayer("AlertStore 与 NotificationOutbox 存储不变量", alert
           const rule = yield* store.createRule({
             projectId: p1,
             name: "租约接管规则",
+            environment: Option.none(),
             condition: { type: "new_issue" },
             throttleSeconds: 0,
             enabled: true,
@@ -422,6 +440,7 @@ withTestPostgresLayer("AlertStore 与 NotificationOutbox 存储不变量", alert
           const rule = yield* store.createRule({
             projectId: p1,
             name: "重试规则",
+            environment: Option.none(),
             condition: { type: "new_issue" },
             throttleSeconds: 0,
             enabled: true,

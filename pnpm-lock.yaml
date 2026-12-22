@@ -324,6 +324,9 @@ catalogs:
     linkifyjs:
       specifier: ^4.4.0
       version: 4.4.0
+    nodemailer:
+      specifier: ^10.6.7
+      version: 10.6.9
     oxlint-plugin-react-doctor:
       specifier: ^0.9.23
       version: 0.9.23
@@ -892,6 +895,9 @@ importers:
       effect:
         specifier: 'catalog:'
         version: 4.2.1
+      nodemailer:
+        specifier: 'catalog:'
+        version: 10.6.9
       xstate:
         specifier: 'catalog:'
         version: 5.33.5
@@ -5624,6 +5630,10 @@ packages:
     version: 22.24.0
     hasBin: true
 
+  nodemailer@10.6.9:
+    resolution: {integrity: sha512-EtKPeK2V22g11Uq7WjjBNB1QRPvtBTTC7/2YWvBO/yWEzqU+Ra6cHImMceP80a01tNWnTXFF8PJ8LAvUq2joLg==}
+    engines: {node: '>=20.0.0'}
+
   nostics@1.4.0:
     resolution: {integrity: sha512-WjXHOuNuzY3MPKOoCT2zL1Sa3cS2mOUe4o8F94JvBOH2cGfyNItbQmCb2pNHIxoodd5O+vtmmHq7PoSZVGgCHA==}
 
@@ -9796,6 +9806,8 @@ snapshots:
   node-releases@2.0.67: {}
 
   node@runtime:22.24.0: {}
+
+  nodemailer@10.6.9: {}
 
   nostics@1.4.0: {}
 
