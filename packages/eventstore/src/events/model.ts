@@ -6,6 +6,7 @@ import {
   RawEventSchema,
 } from "@watchpost/events/interfaces"
 import { IssueIdSchema } from "@watchpost/issues"
+import { ProjectIdSchema } from "@watchpost/projects"
 import { Schema } from "effect"
 
 export const optionalString = Schema.OptionFromNullOr(Schema.String)
@@ -53,6 +54,7 @@ export const StoredEventSchema = Schema.Struct({
 export type StoredEvent = typeof StoredEventSchema.Type
 
 export const TraceErrorSchema = Schema.Struct({
+  project_id: ProjectIdSchema,
   event_id: EventSchema.fields.event_id,
   issue_id: IssueIdSchema,
   title: Schema.String,

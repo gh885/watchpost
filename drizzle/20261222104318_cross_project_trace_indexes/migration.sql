@@ -1,0 +1,2 @@
+CREATE INDEX "events_trace_id_idx" ON "events" ("trace_id","timestamp","event_id") WHERE "trace_id" is not null;--> statement-breakpoint
+CREATE INDEX "spans_trace_id_start_idx" ON "spans" ("trace_id","start_timestamp","span_id");

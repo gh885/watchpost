@@ -9,7 +9,13 @@ import { traceWindowFilters, type TraceWindowFiltersInput } from "#/domains/trac
 import { PageHeader } from "#/layout/PageHeader.tsx"
 import { Button } from "@/index.ts"
 
-function TraceRefreshButton({ projectId }: { readonly projectId: string }) {
+function TraceRefreshButton({
+  projectId,
+  organizationId,
+}: {
+  readonly projectId: string
+  readonly organizationId?: string | undefined
+}) {
   const { t } = useTranslation("traces")
   const queryClient = useQueryClient()
   return (
@@ -17,7 +23,12 @@ function TraceRefreshButton({ projectId }: { readonly projectId: string }) {
       variant="outline"
       size="sm"
       onClick={() => {
-        void queryClient.invalidateQueries({ queryKey: traceQueries.all(projectId) })
+        void queryClient.invalidateQueries({
+          queryKey:
+            organizationId === undefined
+              ? traceQueries.all(projectId)
+              : traceQueries.organizationAll(organizationId),
+        })
       }}
     >
       {t("actions.refresh")}
@@ -27,6 +38,7 @@ function TraceRefreshButton({ projectId }: { readonly projectId: string }) {
 
 export function TracePage({
   projectId,
+  organizationId,
   title,
   crumbs,
   toolbar,
@@ -34,13 +46,14 @@ export function TracePage({
   children,
 }: {
   readonly projectId: string
+  readonly organizationId?: string | undefined
   readonly title: ReactNode
   readonly crumbs?: readonly string[] | undefined
   readonly toolbar?: ReactNode
   readonly filters: ReactNode
   readonly children: ReactNode
 }) {
-  const refresh = <TraceRefreshButton projectId={projectId} />
+  const refresh = <TraceRefreshButton projectId={projectId} organizationId={organizationId} />
   return (
     <>
       {crumbs === undefined ? (

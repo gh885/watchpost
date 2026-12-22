@@ -5,7 +5,7 @@ import type { OrganizationId, ProjectId } from "@watchpost/projects"
 import { ProjectStore } from "@watchpost/projects/service"
 import { Effect, Option } from "effect"
 
-import { requireProjectsTeamAccess, teamAccess } from "./access.ts"
+import { readableOrganizationProjects, requireProjectsTeamAccess, teamAccess } from "./access.ts"
 import { assertScope, requireFound } from "./scopes.ts"
 import { authenticateCaller, authorizeCaller, bearerToken } from "./session.ts"
 
@@ -97,6 +97,25 @@ export const filterReadableProjects = Effect.fn("auth.filterReadableProjects")(f
   }
   return readable
 })
+
+export const readableOrganizationEventProjectIds = Effect.fn("auth.readableEventProjects")(
+  function* (organizationId: OrganizationId) {
+    const access = yield* requireOrganizationAccess(organizationId)
+    yield* assertScope(access.scopes, "event:read")
+    const projects = Option.isSome(access.userId)
+      ? (yield* readableOrganizationProjects(access.organizationId, access.userId.value)).projects
+      : yield* ProjectStore.use((store) => store.list(access.organizationId))
+    const limited =
+      Option.isSome(access.projectIds) && access.projectIds.value.length > 0
+        ? new Set(access.projectIds.value)
+        : undefined
+    return (
+      limited === undefined
+        ? projects
+        : projects.filter((project) => limited.has(project.projectId))
+    ).map((project) => project.projectId)
+  },
+)
 
 export const requireProjectWrite = projectScopeCheck("auth.projectWrite", "project:write")
 export const requireProjectRead = projectScopeCheck("auth.projectRead", "project:read")

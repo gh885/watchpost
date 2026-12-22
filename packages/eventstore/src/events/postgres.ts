@@ -57,6 +57,13 @@ const eventSearchFilter = Effect.fnUntraced(function* (options: EventFilters) {
   return eventSearchCondition(search.parsed.expression, referenceDate)
 })
 
+const projectIdsCondition = (projectIds: readonly string[]) => {
+  const [first, ...rest] = projectIds
+  return first !== undefined && rest.length === 0
+    ? eq(events.projectId, first)
+    : inArray(events.projectId, [...projectIds])
+}
+
 const storedEventHeader = {
   issue_id: events.issueId,
   received_at: epochOf(events.receivedAt),
@@ -248,9 +255,11 @@ export const eventStoreLayer = Layer.succeed(
       return yield* loadStoredEvent(db, projectId, row, eventId)
     }),
     listByTrace: Effect.fn("EventStore.listByTrace")(
-      function* (projectId, traceId): Effect.fn.Return<readonly TraceError[], StoreError, Db> {
+      function* (projectIds, traceId): Effect.fn.Return<readonly TraceError[], StoreError, Db> {
+        if (projectIds.length === 0) return []
         const rows = yield* (yield* Db)
           .select({
+            project_id: events.projectId,
             event_id: events.eventId,
             issue_id: events.issueId,
             title: events.title,
@@ -260,22 +269,22 @@ export const eventStoreLayer = Layer.succeed(
             span_id: events.spanId,
           })
           .from(events)
-          .where(and(eq(events.projectId, projectId), eq(events.traceId, traceId)))
-          .orderBy(asc(events.timestamp), asc(events.eventId))
+          .where(and(projectIdsCondition(projectIds), eq(events.traceId, traceId)))
+          .orderBy(asc(events.timestamp), asc(events.eventId), asc(events.projectId))
           .limit(TRACE_ERROR_LIMIT)
           .pipe(atDatabase)
         return yield* decodeTraceErrors(rows)
       },
     ),
-    countByTraces: Effect.fn("EventStore.countByTraces")(function* (projectId, traceIds) {
-      if (traceIds.length === 0) return {}
+    countByTraces: Effect.fn("EventStore.countByTraces")(function* (projectIds, traceIds) {
+      if (projectIds.length === 0 || traceIds.length === 0) return {}
       const rows = yield* (yield* Db)
         .select({
           traceId: events.traceId,
           count: sql<number>`count(*)::int`.mapWith(Number),
         })
         .from(events)
-        .where(and(eq(events.projectId, projectId), inArray(events.traceId, [...traceIds])))
+        .where(and(projectIdsCondition(projectIds), inArray(events.traceId, [...traceIds])))
         .groupBy(events.traceId)
         .pipe(atDatabase)
       const counts: Record<string, number> = {}

@@ -21,7 +21,7 @@ Release、Issue 合并/条件忽略/高级搜索、Transaction/Trace 性能页�
 ## 第 3 期：核心闭环补齐（进行中）
 
 1. ~~**告警补全**~~（已完成）：规则按 `environment` 过滤（含 `event_frequency` 环境窗口隔离）+ 邮件（SMTP）投递渠道。
-2. **跨项目 Trace**：同组织多项目共享 `trace_id` 的联合查询与链路视图。
+2. ~~**跨项目 Trace**~~（已完成）：同组织多项目共享 `trace_id` 的联合查询与链路视图（保留根 transaction `parent_span_id` 串起分布式调用链）。
 3. **上下文补齐**：事件附件（Attachments）与用户反馈（User Feedback）。
 
 ## 第 4 期：发现面与团队落地
@@ -40,7 +40,7 @@ Release、Issue 合并/条件忽略/高级搜索、Transaction/Trace 性能页�
 
 - 接入：缺 `store`/`security` 端点、单 item 体积上限、附件、独立 span envelope item、采样与项目级脱敏开关。
 - Issue：缺通配符、聚合字段、`first_release`/`regressed_in_release`、批量删除、Until escalating；事件搜索不支持自由文本；存量未回填 `events.tags`/`events.span_id`。
-- Trace：缺跨项目 trace、自定义 Apdex 阈值（当前固定 `300ms`）、项目级性能检测阈值覆盖与对应控制台页面；只接收 transaction 内嵌 `spans`；存量未回填 `spans.user_key`。
+- Trace：缺自定义 Apdex 阈值（当前固定 `300ms`）、项目级性能检测阈值覆盖与对应控制台页面；只接收 transaction 内嵌 `spans`；存量未回填 `spans.user_key`。
 - 告警：缺用户数阈值、命中分页、批量重试与渠道侧脱敏。
 - Release：缺 SCM 集成、按 release 的 Issue 统计与孤儿提交清理。
 - 保留与管理：Issue 行与动作事实永久增长；缺已删 Issue 正文即时回收、项目级保留期、部分设置页、key 详情、令牌编辑、CSV 导出、实时推送与按 key 限流。

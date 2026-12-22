@@ -20,6 +20,7 @@ import { TRACE_RANGE_VALUES, type TraceRange } from "./search.ts"
 
 export type TraceFilterPatch = {
   readonly projectId?: string | undefined
+  readonly scope?: "all" | undefined
   readonly environment?: string | undefined
   readonly release?: string | undefined
   readonly op?: string | undefined
@@ -48,14 +49,21 @@ const rangeLabelOf = (t: TFunction<"traces">, range: Exclude<TraceRange, "custom
 function TraceProjectMenu({
   projects,
   projectId,
+  allowAll = false,
+  allSelected = false,
   onChange,
+  onSelectAll,
 }: {
   readonly projects: readonly ProjectListItem[]
   readonly projectId: string | undefined
+  readonly allowAll?: boolean
+  readonly allSelected?: boolean
   readonly onChange: (projectId: string) => void
+  readonly onSelectAll?: () => void
 }) {
   const { t } = useTranslation("traces")
   const current = projects.find((project) => project.projectId === projectId)
+  const label = allSelected ? t("filters.allProjects") : (current?.slug ?? t("filters.project"))
   return (
     <DropdownMenu>
       <DropdownMenuTrigger
@@ -63,10 +71,15 @@ function TraceProjectMenu({
         className="min-w-36 max-w-52"
         render={<Button variant="outline" size="lg" />}
       >
-        <span className="truncate">{current?.slug ?? t("filters.project")}</span>
+        <span className="truncate">{label}</span>
         <IconChevron aria-hidden="true" direction="down" className="size-2.5" />
       </DropdownMenuTrigger>
       <DropdownMenuContent align="start" sideOffset={6}>
+        {allowAll && onSelectAll !== undefined && (
+          <DropdownMenuItem onClick={onSelectAll}>
+            <span className="truncate">{t("filters.allProjects")}</span>
+          </DropdownMenuItem>
+        )}
         {projects.map((project) => (
           <DropdownMenuItem
             key={project.projectId}
@@ -215,6 +228,8 @@ export function TraceSearchField({
 export function TraceFilterBar({
   projects,
   projectId,
+  allowAllProjects = false,
+  allProjectsSelected = false,
   search,
   showOp = false,
   onChange,
@@ -222,6 +237,8 @@ export function TraceFilterBar({
 }: {
   readonly projects: readonly ProjectListItem[]
   readonly projectId: string
+  readonly allowAllProjects?: boolean
+  readonly allProjectsSelected?: boolean
   readonly search: {
     readonly environment?: string
     readonly release?: string
@@ -238,8 +255,13 @@ export function TraceFilterBar({
       <TraceProjectMenu
         projects={projects}
         projectId={projectId}
+        allowAll={allowAllProjects}
+        allSelected={allProjectsSelected}
+        onSelectAll={() => {
+          onChange({ scope: "all" })
+        }}
         onChange={(next) => {
-          onChange({ projectId: next })
+          onChange({ projectId: next, scope: undefined })
         }}
       />
       <TraceTextFilter

@@ -1,4 +1,4 @@
-import { api } from "@watchpost/contract"
+import { api, type ProjectId } from "@watchpost/contract"
 import { EventStore } from "@watchpost/eventstore/service"
 import { NotFoundError } from "@watchpost/failure"
 import { nowEpochSeconds } from "@watchpost/runtime/runtime"
@@ -7,6 +7,7 @@ import { TraceStore } from "@watchpost/traces/service"
 import { Effect, Option } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 
+import { readableOrganizationEventProjectIds } from "../auth/organization.ts"
 import { requireProject } from "../auth/scopes.ts"
 import { PageSize } from "../http/pagination.ts"
 
@@ -40,43 +41,87 @@ export const tracesHandlers = HttpApiBuilder.group(api, "traces", (handlers) =>
     const events = yield* EventStore
     const pageSize = yield* PageSize
 
+    const loadTracePage = Effect.fnUntraced(function* (
+      filterProjectIds: readonly ProjectId[],
+      scopeProjectIds: readonly ProjectId[],
+      query: {
+        readonly start?: number
+        readonly end?: number
+        readonly environment?: string
+        readonly release?: string
+        readonly op?: string
+        readonly query?: string
+        readonly direction?: "asc" | "desc"
+        readonly breakdownSlices?: number
+        readonly limit?: number
+        readonly offset?: number
+      },
+    ) {
+      const { filters } = yield* traceWindow(query)
+      const page = yield* traces.listTraces({
+        ...filters,
+        filterProjectIds,
+        scopeProjectIds,
+        query: Option.fromUndefinedOr(query.query),
+        direction: query.direction ?? "desc",
+        breakdownSlices: query.breakdownSlices ?? DEFAULT_BREAKDOWN_SLICES,
+        limit: query.limit ?? pageSize,
+        offset: query.offset ?? 0,
+      })
+      const errorCounts = yield* events.countByTraces(
+        scopeProjectIds,
+        page.items.map((item) => item.trace_id),
+      )
+      return {
+        traces: page.items.map((item) => ({
+          ...item,
+          error_count: errorCounts[item.trace_id] ?? 0,
+        })),
+        nextOffset: page.nextOffset,
+      }
+    })
+
+    const loadTraceDetail = Effect.fnUntraced(function* (
+      projectIds: readonly ProjectId[],
+      traceId: Parameters<typeof traces.getTrace>[1],
+    ) {
+      const spans = yield* traces.getTrace(projectIds, traceId)
+      const errors = yield* events.listByTrace(projectIds, traceId)
+      if (Option.isNone(spans) && errors.length === 0) {
+        return yield* new NotFoundError({ detail: "Trace 不存在" })
+      }
+      return {
+        trace_id: traceId,
+        spans: Option.getOrElse(spans, () => []),
+        errors,
+      }
+    })
+
     return handlers.handleAll({
       listTraces: Effect.fn("traces.list")(function* ({ query }) {
         const projectId = yield* requireProject("event:read")
-        const { filters } = yield* traceWindow(query)
-        const page = yield* traces.listTraces(projectId, {
-          ...filters,
-          query: Option.fromUndefinedOr(query.query),
-          direction: query.direction ?? "desc",
-          breakdownSlices: query.breakdownSlices ?? DEFAULT_BREAKDOWN_SLICES,
-          limit: query.limit ?? pageSize,
-          offset: query.offset ?? 0,
-        })
-        const errorCounts = yield* events.countByTraces(
-          projectId,
-          page.items.map((item) => item.trace_id),
-        )
-        return {
-          traces: page.items.map((item) => ({
-            ...item,
-            error_count: errorCounts[item.trace_id] ?? 0,
-          })),
-          nextOffset: page.nextOffset,
-        }
+        return yield* loadTracePage([projectId], [projectId], query)
       }),
       getTrace: Effect.fn("traces.get")(function* ({ params }) {
         const projectId = yield* requireProject("event:read")
         yield* Effect.annotateCurrentSpan({ traceId: params.traceId })
-        const spans = yield* traces.getTrace(projectId, params.traceId)
-        const errors = yield* events.listByTrace(projectId, params.traceId)
-        if (Option.isNone(spans) && errors.length === 0) {
-          return yield* new NotFoundError({ detail: "Trace 不存在" })
-        }
-        return {
-          trace_id: params.traceId,
-          spans: Option.getOrElse(spans, () => []),
-          errors,
-        }
+        return yield* loadTraceDetail([projectId], params.traceId)
+      }),
+      listOrganizationTraces: Effect.fn("traces.listOrganization")(function* ({ params, query }) {
+        yield* Effect.annotateCurrentSpan({ organizationId: params.organizationId })
+        const readable = yield* readableOrganizationEventProjectIds(params.organizationId)
+        const wanted = query.projectIds
+        const filterProjectIds =
+          wanted === undefined ? readable : readable.filter((id) => wanted.includes(id))
+        return yield* loadTracePage(filterProjectIds, readable, query)
+      }),
+      getOrganizationTrace: Effect.fn("traces.getOrganization")(function* ({ params }) {
+        yield* Effect.annotateCurrentSpan({
+          organizationId: params.organizationId,
+          traceId: params.traceId,
+        })
+        const readable = yield* readableOrganizationEventProjectIds(params.organizationId)
+        return yield* loadTraceDetail(readable, params.traceId)
       }),
       listTransactions: Effect.fn("traces.listTransactions")(function* ({ query }) {
         const projectId = yield* requireProject("event:read")

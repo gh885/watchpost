@@ -2,8 +2,10 @@ import { IconArrow } from "@sentry/icons/arrow"
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { createFileRoute, stripSearchParams } from "@tanstack/react-router"
 import { Option } from "effect"
+import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
+import { projectSlugMap } from "#/domains/projects/queries.ts"
 import { traceQueries, TRACE_BREAKDOWN_SLICES } from "#/domains/traces/queries.ts"
 import {
   parseTracesSearch,
@@ -16,7 +18,7 @@ import {
 import { TraceFilterBar, TraceSearchField } from "#/domains/traces/TraceFilterBar.tsx"
 import { TracePagination } from "#/domains/traces/TracePagination.tsx"
 import { TracesTable } from "#/domains/traces/TracesTable.tsx"
-import { TracePage, useTraceRoute, withTraceLoader } from "#/routes/_app/_project/-trace-shared.tsx"
+import { TracePage, useTraceRoute } from "#/routes/_app/_project/-trace-shared.tsx"
 import { prefetch } from "#/shared/query/queries.ts"
 import { pageHead } from "#/shared/router/route.ts"
 import { Button } from "@/index.ts"
@@ -29,24 +31,30 @@ export const Route = createFileRoute("/_app/_project/traces/")({
   },
   loaderDeps: ({ search }) => ({
     projectId: search.projectId,
+    scope: search.scope,
     ...traceWindowDeps(search),
     query: search.query,
     op: search.op,
     ...tracePagingDeps(search),
   }),
-  loader: ({ context, deps }) =>
-    withTraceLoader(context, deps, (projectId, filters) => {
+  loader: ({ context, deps }) => {
+    const now = Math.floor(Date.now() / 1000)
+    const organizationId = context.project?.organizationId ?? context.organizationId
+    if (organizationId !== undefined) {
       prefetch(
         context.queryClient.query(
-          traceQueries.list(projectId, {
-            ...filters,
+          traceQueries.organizationList(organizationId, {
+            ...traceWindowFilters(deps, now),
+            projectId: deps.scope === "all" ? undefined : context.project?.projectId,
             query: deps.query,
             direction: deps.direction ?? "desc",
             offset: deps.offset ?? 0,
           }),
         ),
       )
-    }),
+    }
+    return { now }
+  },
   head: pageHead("traces:list.title"),
   component: TracesRoute,
 })
@@ -58,8 +66,10 @@ function TracesRoute() {
     Route.useLoaderData().now,
   )
   const { t } = useTranslation("traces")
+  const projectSlugs = useMemo(() => projectSlugMap(projects), [projects])
   if (project === undefined) return null
   const direction = search.direction ?? "desc"
+  const allProjectsSelected = search.scope === "all"
   const patch = (next: TracesSearchPatch, keepOffset = false) => {
     void navigate({
       search: (prev) =>
@@ -76,11 +86,14 @@ function TracesRoute() {
   return (
     <TracePage
       projectId={project.projectId}
+      organizationId={project.organizationId}
       title={t("list.title")}
       filters={
         <TraceFilterBar
           projects={projects}
           projectId={project.projectId}
+          allowAllProjects
+          allProjectsSelected={allProjectsSelected}
           search={search}
           showOp
           onChange={(next) => {
@@ -111,18 +124,32 @@ function TracesRoute() {
         </TraceFilterBar>
       }
     >
-      <TracesContent projectId={project.projectId} search={search} now={now} patch={patch} />
+      <TracesContent
+        organizationId={project.organizationId}
+        projectId={project.projectId}
+        filterProjectId={allProjectsSelected ? undefined : project.projectId}
+        projectSlugs={projectSlugs}
+        search={search}
+        now={now}
+        patch={patch}
+      />
     </TracePage>
   )
 }
 
 function TracesContent({
+  organizationId,
   projectId,
+  filterProjectId,
+  projectSlugs,
   search,
   now,
   patch,
 }: {
+  readonly organizationId: string
   readonly projectId: string
+  readonly filterProjectId: string | undefined
+  readonly projectSlugs: ReadonlyMap<string, string>
   readonly search: TracesSearch
   readonly now: number
   readonly patch: (next: TracesSearchPatch, keepOffset?: boolean) => void
@@ -130,8 +157,9 @@ function TracesContent({
   const filters = traceWindowFilters(search, now)
   const offset = search.offset ?? 0
   const query = useQuery({
-    ...traceQueries.list(projectId, {
+    ...traceQueries.organizationList(organizationId, {
       ...filters,
+      projectId: filterProjectId,
       query: search.query,
       direction: search.direction ?? "desc",
       offset,
@@ -145,6 +173,7 @@ function TracesContent({
         items={items}
         slices={TRACE_BREAKDOWN_SLICES}
         projectId={projectId}
+        projectSlugs={projectSlugs}
         isLoading={query.isPending}
         isError={query.isError}
         onRetry={() => {

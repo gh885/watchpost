@@ -1,15 +1,33 @@
 import { Db, atDatabase, decodeRows, epochOf } from "@watchpost/postgres"
-import type { ProjectId } from "@watchpost/projects"
-import { and, asc, desc, eq, inArray, sql } from "drizzle-orm"
+import { and, asc, desc, inArray, sql } from "drizzle-orm"
 import { Effect, Option } from "effect"
 
 import { buildTraceBreakdowns, selectRootSpan, type TraceSpanLite } from "../metrics.ts"
 import { TraceSummaryItemSchema } from "../model.ts"
 import type { ListTracesQuery } from "../service.ts"
 import { spans } from "../tables.ts"
-import { sliceOffsetPage, textSearchSql, windowConditions } from "./shared.ts"
+import { projectIdsCondition, sliceOffsetPage, textSearchSql, windowConditions } from "./shared.ts"
 
 const decodeTraceSummaries = decodeRows(TraceSummaryItemSchema)
+
+const collectProjects = (
+  root: Option.Option<TraceSpanLite>,
+  traceSpans: readonly TraceSpanLite[],
+): readonly string[] => {
+  const projects: string[] = []
+  const seen = new Set<string>()
+  if (Option.isSome(root)) {
+    projects.push(root.value.projectId)
+    seen.add(root.value.projectId)
+  }
+  for (const span of traceSpans) {
+    if (!seen.has(span.projectId)) {
+      seen.add(span.projectId)
+      projects.push(span.projectId)
+    }
+  }
+  return projects
+}
 
 const buildTraceEntry = (
   traceId: string,
@@ -42,6 +60,7 @@ const buildTraceEntry = (
 
   return {
     trace_id: traceId,
+    projects: collectProjects(root, traceSpans),
     name: Option.getOrNull(name),
     op: Option.getOrNull(op),
     status: Option.getOrNull(status),
@@ -65,9 +84,11 @@ const buildTraceEntry = (
 }
 
 export const listTracesQuery = Effect.fn("TraceStore.listTraces")(function* (
-  projectId: ProjectId,
   query: ListTracesQuery,
 ) {
+  if (query.filterProjectIds.length === 0 || query.scopeProjectIds.length === 0) {
+    return { items: [], nextOffset: Option.none() }
+  }
   const db = yield* Db
   const orderFn = query.direction === "asc" ? asc : desc
   const candidateRows = yield* db
@@ -75,7 +96,9 @@ export const listTracesQuery = Effect.fn("TraceStore.listTraces")(function* (
       traceId: spans.traceId,
     })
     .from(spans)
-    .where(and(...windowConditions(projectId, query, false), textSearchSql(query.query)))
+    .where(
+      and(...windowConditions(query.filterProjectIds, query, false), textSearchSql(query.query)),
+    )
     .groupBy(spans.traceId)
     .orderBy(orderFn(sql`min(${spans.startTimestamp})`), orderFn(spans.traceId))
     .limit(query.limit + 1)
@@ -90,6 +113,7 @@ export const listTracesQuery = Effect.fn("TraceStore.listTraces")(function* (
   const traceIds = page.items.map((row) => row.traceId)
   const detailRows = yield* db
     .select({
+      projectId: spans.projectId,
       traceId: spans.traceId,
       spanId: spans.spanId,
       parentSpanId: spans.parentSpanId,
@@ -103,13 +127,14 @@ export const listTracesQuery = Effect.fn("TraceStore.listTraces")(function* (
       environment: spans.environment,
     })
     .from(spans)
-    .where(and(eq(spans.projectId, projectId), inArray(spans.traceId, traceIds)))
-    .orderBy(asc(spans.startTimestamp), asc(spans.spanId))
+    .where(and(projectIdsCondition(query.scopeProjectIds), inArray(spans.traceId, traceIds)))
+    .orderBy(asc(spans.startTimestamp), asc(spans.spanId), asc(spans.projectId))
     .pipe(atDatabase)
 
   const spansByTrace = new Map<string, TraceSpanLite[]>()
   for (const row of detailRows) {
     const lite: TraceSpanLite = {
+      projectId: row.projectId,
       spanId: row.spanId,
       parentSpanId: Option.fromNullishOr(row.parentSpanId),
       isTransaction: row.isTransaction,

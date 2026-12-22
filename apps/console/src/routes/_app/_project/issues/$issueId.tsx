@@ -2,7 +2,7 @@ import { useQuery, useSuspenseQuery } from "@tanstack/react-query"
 import { createFileRoute, stripSearchParams } from "@tanstack/react-router"
 import { parseEventSearch } from "@watchpost/issues"
 import { Option } from "effect"
-import { useCallback } from "react"
+import { useCallback, useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
 import { sessionQueries } from "#/auth/client.ts"
@@ -24,7 +24,7 @@ import {
   type IssueDetailSearchPatch,
 } from "#/domains/issues/search/params.ts"
 import { organizationQueries } from "#/domains/organizations/queries.ts"
-import { useProjects } from "#/domains/projects/queries.ts"
+import { projectSlugMap, useProjects } from "#/domains/projects/queries.ts"
 import { resolveRangeWindow } from "#/shared/lib/format.ts"
 import { compact } from "#/shared/lib/object.ts"
 import { useStoredState } from "#/shared/lib/storage.ts"
@@ -122,6 +122,7 @@ function IssueDetailRoute() {
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
   const projects = useProjects(search.projectId)
+  const projectSlugs = useMemo(() => projectSlugMap(projects.projects), [projects.projects])
   if (projects.project === undefined) return null
 
   return (
@@ -137,6 +138,7 @@ function IssueDetailRoute() {
           platform: Option.getOrUndefined(projects.project.platform),
         }}
         organizationId={projects.project.organizationId}
+        projectSlugs={projectSlugs}
         canWrite={projects.project.canWrite}
         search={search}
         onSearchChange={(patch) =>
@@ -155,6 +157,7 @@ function IssueDetailContent({
   issueId,
   project,
   organizationId,
+  projectSlugs,
   canWrite,
   search,
   onSearchChange,
@@ -162,6 +165,7 @@ function IssueDetailContent({
   readonly issueId: string
   readonly project: IssueProject
   readonly organizationId: string | undefined
+  readonly projectSlugs: ReadonlyMap<string, string>
   readonly canWrite: boolean
   readonly search: IssueDetailSearch
   readonly onSearchChange: (patch: IssueDetailSearchPatch) => void
@@ -234,7 +238,13 @@ function IssueDetailContent({
           />
           <IssueRetentionNotice start={filters.start} />
           {isPerformance ? (
-            <PerformanceIssueBody projectId={projectId} issue={issue} filters={filters} />
+            <PerformanceIssueBody
+              organizationId={organizationId}
+              projectId={projectId}
+              projectSlugs={projectSlugs}
+              issue={issue}
+              filters={filters}
+            />
           ) : (
             <>
               <div className="mt-3 flex items-stretch gap-2">
@@ -252,8 +262,10 @@ function IssueDetailContent({
               </div>
               <IssueEventPanel
                 issue={issue}
+                organizationId={organizationId}
                 projectId={projectId}
                 projectSlug={project.slug}
+                projectSlugs={projectSlugs}
                 filters={filters}
                 search={search}
                 onSearchChange={onSearchChange}

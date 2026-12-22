@@ -20,6 +20,7 @@ const decodeSpan = decode(TraceSpanSchema)
 const decodeError = decode(TraceErrorSchema)
 
 const TRACE_ID = decodeTraceId("1391e2e599eb4dc79d7a13112db3be2a")
+const PROJECT_ID = "1"
 const TX_EVENT_ID = "11111111111111111111111111111111"
 const ISSUE_ID = "00000000-0000-4000-8000-000000000001"
 
@@ -46,6 +47,7 @@ const buildSpans = (specs: readonly (typeof RawGraphSpanSchema.Type)[]): readonl
   specs.map((spec, index) => {
     const start = 1_700_000_000 + spec.startOffset
     return decodeSpan({
+      project_id: PROJECT_ID,
       span_id: spanIdOf(index),
       parent_span_id: resolveSpanRef(spec.parentRef, specs.length, 1000),
       transaction_event_id: TX_EVENT_ID,
@@ -68,6 +70,7 @@ const buildErrors = (
 ): readonly TraceError[] =>
   specs.map((spec, index) =>
     decodeError({
+      project_id: PROJECT_ID,
       event_id: eventIdOf(index + 1),
       issue_id: ISSUE_ID,
       title: `err-${index}`,

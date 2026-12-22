@@ -1,4 +1,5 @@
 import { TraceErrorSchema } from "@watchpost/eventstore"
+import { OrganizationIdSchema, ProjectIdSchema } from "@watchpost/projects"
 import {
   SortDirectionSchema,
   TraceIdSchema,
@@ -13,12 +14,17 @@ import {
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 
-import { Authorization } from "../authorization.ts"
+import { Authorization, STANDARD_ERRORS } from "../authorization.ts"
 import { eventFilterFields, validEventRange } from "../schema/filters.ts"
 import { PageLimitSchema } from "../schema/pagination.ts"
 import { ProjectParamsSchema, projectParams } from "../schema/params.ts"
 
 const TraceParamsSchema = projectParams({ traceId: TraceIdSchema })
+const OrganizationParamsSchema = Schema.Struct({ organizationId: OrganizationIdSchema })
+const OrganizationTraceParamsSchema = Schema.Struct({
+  organizationId: OrganizationIdSchema,
+  traceId: TraceIdSchema,
+})
 
 const OffsetSchema = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 10_000 }))
 const NextOffsetSchema = Schema.OptionFromNullOr(OffsetSchema)
@@ -29,6 +35,20 @@ const offsetPageFields = {
   limit: Schema.optionalKey(PageLimitSchema),
   offset: Schema.optionalKey(OffsetSchema),
 }
+
+const listTracesQueryFields = {
+  ...eventFilterFields,
+  op: Schema.optionalKey(Schema.String),
+  query: Schema.optionalKey(Schema.String),
+  direction: Schema.optionalKey(SortDirectionSchema),
+  breakdownSlices: Schema.optionalKey(BreakdownSlicesSchema),
+  ...offsetPageFields,
+}
+
+const TracesPageResponseSchema = Schema.Struct({
+  traces: Schema.Array(TraceSummaryItemSchema),
+  nextOffset: NextOffsetSchema,
+})
 
 export const TraceResponseSchema = Schema.Struct({
   trace_id: TraceIdSchema,
@@ -41,18 +61,8 @@ export const tracesGroup = HttpApiGroup.make("traces")
   .add(
     HttpApiEndpoint.get("listTraces", "/traces", {
       params: ProjectParamsSchema,
-      query: Schema.Struct({
-        ...eventFilterFields,
-        op: Schema.optionalKey(Schema.String),
-        query: Schema.optionalKey(Schema.String),
-        direction: Schema.optionalKey(SortDirectionSchema),
-        breakdownSlices: Schema.optionalKey(BreakdownSlicesSchema),
-        ...offsetPageFields,
-      }).check(validEventRange),
-      success: Schema.Struct({
-        traces: Schema.Array(TraceSummaryItemSchema),
-        nextOffset: NextOffsetSchema,
-      }),
+      query: Schema.Struct(listTracesQueryFields).check(validEventRange),
+      success: TracesPageResponseSchema,
     }),
     HttpApiEndpoint.get("getTrace", "/traces/:traceId", {
       params: TraceParamsSchema,
@@ -102,3 +112,25 @@ export const tracesGroup = HttpApiGroup.make("traces")
   )
   .prefix("/api/:projectId")
   .middleware(Authorization)
+  .add(
+    HttpApiEndpoint.get("listOrganizationTraces", "/api/organizations/:organizationId/traces", {
+      params: OrganizationParamsSchema,
+      query: Schema.Struct({
+        ...listTracesQueryFields,
+        projectIds: Schema.optionalKey(
+          Schema.Array(ProjectIdSchema).check(Schema.isMaxLength(200)),
+        ),
+      }).check(validEventRange),
+      success: TracesPageResponseSchema,
+      error: STANDARD_ERRORS,
+    }),
+    HttpApiEndpoint.get(
+      "getOrganizationTrace",
+      "/api/organizations/:organizationId/traces/:traceId",
+      {
+        params: OrganizationTraceParamsSchema,
+        success: TraceResponseSchema,
+        error: STANDARD_ERRORS,
+      },
+    ),
+  )

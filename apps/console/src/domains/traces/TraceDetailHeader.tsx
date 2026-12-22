@@ -16,10 +16,37 @@ import { traceBoundsOf } from "./layout.ts"
 
 const NON_FAILURE_STATUSES = new Set(["ok", "cancelled", "unknown"])
 
-const rootSpanOf = (spans: readonly TraceSpan[]): TraceSpan | undefined =>
-  spans.find((span) => span.is_transaction && Option.isNone(span.parent_span_id)) ??
-  spans.find((span) => span.is_transaction) ??
-  spans[0]
+const rootSpanOf = (spans: readonly TraceSpan[]): TraceSpan | undefined => {
+  const top = spans.find((span) => span.is_transaction && Option.isNone(span.parent_span_id))
+  if (top !== undefined) return top
+  const spanIds = new Set(spans.map((span) => span.span_id))
+  const orphan = spans.find(
+    (span) =>
+      span.is_transaction &&
+      Option.exists(span.parent_span_id, (parentId) => !spanIds.has(parentId)),
+  )
+  return orphan ?? spans.find((span) => span.is_transaction) ?? spans[0]
+}
+
+const traceProjectLabels = (
+  trace: TraceResponse,
+  projectSlugs: ReadonlyMap<string, string> | undefined,
+  fallbackSlug: string | undefined,
+): readonly string[] => {
+  const seen = new Set<string>()
+  const labels: string[] = []
+  const add = (id: string) => {
+    if (seen.has(id)) return
+    seen.add(id)
+    labels.push(projectSlugs?.get(id) ?? id)
+  }
+  const root = rootSpanOf(trace.spans)
+  if (root !== undefined) add(root.project_id)
+  for (const span of trace.spans) add(span.project_id)
+  for (const error of trace.errors) add(error.project_id)
+  if (labels.length === 0 && fallbackSlug !== undefined) return [fallbackSlug]
+  return labels
+}
 
 type MetadataItem = {
   readonly key: string
@@ -32,15 +59,17 @@ export type TraceHeaderProps = {
   readonly trace: TraceResponse
   readonly traceId: string
   readonly projectSlug: string | undefined
+  readonly projectSlugs?: ReadonlyMap<string, string> | undefined
 }
 
 function traceHeaderData(trace: TraceResponse) {
   return { root: rootSpanOf(trace.spans), bounds: traceBoundsOf(trace) }
 }
 
-function TraceMetadata({ trace, traceId, projectSlug }: TraceHeaderProps) {
+function TraceMetadata({ trace, traceId, projectSlug, projectSlugs }: TraceHeaderProps) {
   const { t, i18n } = useTranslation("traces")
   const { root, bounds } = traceHeaderData(trace)
+  const projects = traceProjectLabels(trace, projectSlugs, projectSlug)
   const items: MetadataItem[] = [
     {
       key: "traceId",
@@ -55,12 +84,12 @@ function TraceMetadata({ trace, traceId, projectSlug }: TraceHeaderProps) {
       value: formatUtcDateTime(bounds.start, i18n.language),
     },
   ]
-  if (projectSlug !== undefined) {
+  if (projects.length > 0) {
     items.push({
       key: "project",
       icon: <IconProject aria-hidden="true" size="xs" />,
-      label: t("detail.metadata.project"),
-      value: projectSlug,
+      label: projects.length > 1 ? t("detail.metadata.projects") : t("detail.metadata.project"),
+      value: projects.join(", "),
     })
   }
   if (root !== undefined && Option.isSome(root.release)) {
@@ -117,7 +146,7 @@ function TraceMetadata({ trace, traceId, projectSlug }: TraceHeaderProps) {
   )
 }
 
-export function TraceDetailHeader({ trace, traceId, projectSlug }: TraceHeaderProps) {
+export function TraceDetailHeader({ trace, traceId, projectSlug, projectSlugs }: TraceHeaderProps) {
   const { t, i18n } = useTranslation("traces")
   const { root, bounds } = traceHeaderData(trace)
   const title = Option.getOrElse(
@@ -157,7 +186,12 @@ export function TraceDetailHeader({ trace, traceId, projectSlug }: TraceHeaderPr
               </span>
             )}
           </div>
-          <TraceMetadata trace={trace} traceId={traceId} projectSlug={projectSlug} />
+          <TraceMetadata
+            trace={trace}
+            traceId={traceId}
+            projectSlug={projectSlug}
+            projectSlugs={projectSlugs}
+          />
         </div>
         <ul className="flex flex-wrap items-center gap-x-5 gap-y-1">
           {stats.map(([label, value]) => (

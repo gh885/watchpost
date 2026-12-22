@@ -200,11 +200,15 @@ function OccurrencesTable({
 }
 
 export function PerformanceIssueBody({
+  organizationId,
   projectId,
+  projectSlugs,
   issue,
   filters,
 }: {
+  readonly organizationId: string | undefined
   readonly projectId: string
+  readonly projectSlugs?: ReadonlyMap<string, string> | undefined
   readonly issue: Issue
   readonly filters: IssueDetailFilters
 }) {
@@ -215,10 +219,12 @@ export function PerformanceIssueBody({
   return (
     <div className="mt-3 flex flex-col gap-3">
       <EvidenceSection issue={issue} projectId={projectId} filters={filters} />
-      {latest !== undefined && (
+      {latest !== undefined && organizationId !== undefined && (
         <EventTracePreview
+          organizationId={organizationId}
           traceId={latest.trace_id}
           projectId={projectId}
+          projectSlugs={projectSlugs}
           eventId={latest.event_id}
           spanId={Option.fromUndefinedOr(latest.evidence_data.offender_span_ids[0])}
         />

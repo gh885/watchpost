@@ -55,6 +55,8 @@ export type ListTransactionEventsQuery = TraceWindowFilters & {
 }
 
 export type ListTracesQuery = TraceWindowFilters & {
+  readonly filterProjectIds: readonly ProjectId[]
+  readonly scopeProjectIds: readonly ProjectId[]
   readonly query: Option.Option<string>
   readonly direction: SortDirection
   readonly breakdownSlices: number
@@ -77,7 +79,7 @@ export class TraceStore extends Context.Service<
       Db
     >
     readonly getTrace: (
-      projectId: ProjectId,
+      projectIds: readonly ProjectId[],
       traceId: TraceId,
     ) => Effect.Effect<Option.Option<readonly TraceSpan[]>, TraceStoreError, Db>
     readonly listTransactions: (
@@ -93,7 +95,6 @@ export class TraceStore extends Context.Service<
       query: ListTransactionEventsQuery,
     ) => Effect.Effect<OffsetPage<TransactionEventItem>, TraceStoreError, Db>
     readonly listTraces: (
-      projectId: ProjectId,
       query: ListTracesQuery,
     ) => Effect.Effect<OffsetPage<TraceSummaryItem>, TraceStoreError, Db>
     readonly prune: (before: Date, batchSize: number) => Effect.Effect<number, TraceStoreError, Db>

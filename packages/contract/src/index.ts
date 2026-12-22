@@ -78,6 +78,7 @@ export type GetProjectConfigArgs = EndpointArgs<typeof projectsGroup, "getProjec
 export type UpdateProjectConfigArgs = EndpointArgs<typeof projectsGroup, "updateProjectConfig">
 export type ListTransactionsArgs = EndpointArgs<typeof tracesGroup, "listTransactions">
 export type ListTracesArgs = EndpointArgs<typeof tracesGroup, "listTraces">
+export type ListOrganizationTracesArgs = EndpointArgs<typeof tracesGroup, "listOrganizationTraces">
 export type GetTransactionStatsArgs = EndpointArgs<typeof tracesGroup, "getTransactionStats">
 export type ListTransactionEventsArgs = EndpointArgs<typeof tracesGroup, "listTransactionEvents">
 export type GetUsageArgs = EndpointArgs<typeof usageGroup, "getUsage">

@@ -1548,9 +1548,15 @@ sources:
     zh-Hans-CN: 1ea12ed4707e0d
   settings:usage.transform.periodic:
     zh-Hans-CN: 1507ea13e3f164
+  traces:columns.projects:
+    en-US: dae57a5308a20
+  traces:detail.metadata.projects:
+    en-US: 1e99e07cd46013
   traces:empty.spans:
     en-US: 11727f7f381af0
   traces:errors.title:
     en-US: 1e1cbf592a7e36
+  traces:filters.allProjects:
+    en-US: 177afe473a47c0
   traces:title:
     en-US: 1378c93cb6393f
