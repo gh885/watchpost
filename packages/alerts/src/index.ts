@@ -19,7 +19,8 @@ export type {
 } from "./rule/model.ts"
 export type { Evaluation } from "./rule/engine.ts"
 export { evaluate } from "./rule/engine.ts"
-export { isPrivateIpAddress, validateWebhookUrl } from "./rule/webhook.ts"
+export { isPrivateIpAddress } from "./rule/ip-address.ts"
+export { validateWebhookUrl } from "./rule/webhook.ts"
 export {
   DeliveryRecordSchema,
   NOTIFICATION_PAYLOAD_VERSION,

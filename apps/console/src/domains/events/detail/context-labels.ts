@@ -1,7 +1,7 @@
 import { Option } from "effect"
 import type { TFunction } from "i18next"
 
-import type { ContextCardView } from "./event-view.ts"
+import type { ContextCardView } from "./context-cards.ts"
 
 const titleForKey = (key: string, t: TFunction<"issues">): string | undefined => {
   switch (key) {

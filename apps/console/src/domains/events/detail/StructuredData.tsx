@@ -3,7 +3,7 @@ import { Predicate } from "effect"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import { formatUnknownValue } from "./event-view.ts"
+import { formatUnknownValue } from "./raw-fields.ts"
 
 type StructuredEntry = {
   readonly key: string | null

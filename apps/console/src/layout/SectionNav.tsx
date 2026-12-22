@@ -34,15 +34,9 @@ import {
   useSidebar,
 } from "@/index.ts"
 
-import {
-  issueViewLabel,
-  sectionLabel,
-  settingsGroups,
-  settingsScopeLabel,
-  useActiveSettingsScope,
-  type SectionId,
-} from "./nav.ts"
+import { issueViewLabel, sectionLabel, useActiveSettingsScope, type SectionId } from "./nav.ts"
 import { NavRail } from "./NavRail.tsx"
+import { settingsGroups, settingsScopeLabel } from "./settings-nav.ts"
 
 const DIVIDER = "h-px box-content border-b border-border-secondary"
 

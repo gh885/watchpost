@@ -238,3 +238,14 @@ export const transitionSearchBar = (
   snapshot: SearchBarSnapshot,
   event: SearchBarEvent,
 ): SearchBarSnapshot => transition(searchBarMachine, snapshot, event)[0]
+
+export function activeIndexOf(snapshot: SearchBarSnapshot): number {
+  if (
+    snapshot.matches("browsing") ||
+    snapshot.matches("suggesting") ||
+    snapshot.matches("editingToken")
+  ) {
+    return snapshot.context.activeIndex
+  }
+  return 0
+}

@@ -2,18 +2,12 @@ import {
   PERMISSION_RESOURCES,
   scopesFromSelection,
   type AuthScope,
-  type PermissionLevelId,
-  type PermissionResourceId,
   type PermissionSelection,
 } from "@watchpost/identity"
 import { useTranslation } from "react-i18next"
 
-import { copyWithToast } from "#/shared/lib/clipboard.ts"
 import { compact } from "#/shared/lib/object.ts"
-import { CopyableInput } from "#/shared/ui/CopyableInput.tsx"
 import {
-  Alert,
-  AlertDescription,
   AppForm,
   Button,
   Checkbox,
@@ -32,13 +26,12 @@ import {
   useAppForm,
 } from "@/index.ts"
 
-const parseExpiryDays = (raw: string): number | undefined => {
-  const trimmed = raw.trim()
-  if (trimmed === "") return undefined
-  if (!/^\d+$/.test(trimmed)) return Number.NaN
-  const parsed = Number.parseInt(trimmed, 10)
-  return Number.isSafeInteger(parsed) ? parsed : Number.NaN
-}
+import {
+  parseExpiryDays,
+  permissionLevelLabel,
+  permissionResourceDescription,
+  permissionResourceLabel,
+} from "./token-permissions.ts"
 
 const INITIAL_LEVELS: PermissionSelection = {}
 const INITIAL_PROJECT_IDS: string[] = []
@@ -55,43 +48,6 @@ export function CreateTokenDialog(p: {
 }) {
   const { t } = useTranslation("settings")
   const { t: tc } = useTranslation("common")
-
-  const resourceLabel = (id: PermissionResourceId): string => {
-    switch (id) {
-      case "project":
-        return t("tokens.permissions.project")
-      case "event":
-        return t("tokens.permissions.event")
-      case "alert":
-        return t("tokens.permissions.alert")
-      default:
-        return id satisfies never
-    }
-  }
-  const resourceDescription = (id: PermissionResourceId): string => {
-    switch (id) {
-      case "project":
-        return t("tokens.permissions.projectDescription")
-      case "event":
-        return t("tokens.permissions.eventDescription")
-      case "alert":
-        return t("tokens.permissions.alertDescription")
-      default:
-        return id satisfies never
-    }
-  }
-  const levelLabel = (level: PermissionLevelId | "none"): string => {
-    switch (level) {
-      case "none":
-        return t("tokens.permissions.none")
-      case "read":
-        return t("tokens.permissions.read")
-      case "write":
-        return t("tokens.permissions.write")
-      default:
-        return level satisfies never
-    }
-  }
 
   const form = useAppForm({
     defaultValues: {
@@ -152,7 +108,7 @@ export function CreateTokenDialog(p: {
                       <div className="divide-y rounded-lg border">
                         {PERMISSION_RESOURCES.map((resource) => {
                           const currentLevel = field.state.value[resource.id] ?? "none"
-                          const label = resourceLabel(resource.id)
+                          const label = permissionResourceLabel(t, resource.id)
                           return (
                             <div
                               key={resource.id}
@@ -161,7 +117,7 @@ export function CreateTokenDialog(p: {
                               <div className="flex flex-col">
                                 <span className="text-sm">{label}</span>
                                 <span className="text-xs text-muted-foreground">
-                                  {resourceDescription(resource.id)}
+                                  {permissionResourceDescription(t, resource.id)}
                                 </span>
                               </div>
                               <Select
@@ -184,13 +140,15 @@ export function CreateTokenDialog(p: {
                                   aria-invalid={invalid}
                                   aria-describedby={describedBy}
                                 >
-                                  <SelectValue>{levelLabel(currentLevel)}</SelectValue>
+                                  <SelectValue>{permissionLevelLabel(t, currentLevel)}</SelectValue>
                                 </SelectTrigger>
                                 <SelectContent>
-                                  <SelectItem value="none">{levelLabel("none")}</SelectItem>
+                                  <SelectItem value="none">
+                                    {permissionLevelLabel(t, "none")}
+                                  </SelectItem>
                                   {resource.levels.map((level) => (
                                     <SelectItem key={level.id} value={level.id}>
-                                      {levelLabel(level.id)}
+                                      {permissionLevelLabel(t, level.id)}
                                     </SelectItem>
                                   ))}
                                 </SelectContent>
@@ -272,45 +230,6 @@ export function CreateTokenDialog(p: {
             <form.SubmitButton>{t("tokens.create")}</form.SubmitButton>
           </DialogFooter>
         </AppForm>
-      </DialogContent>
-    </Dialog>
-  )
-}
-
-export function IssuedTokenDialog({
-  token,
-  onClose,
-}: {
-  readonly token: string | undefined
-  readonly onClose: () => void
-}) {
-  const { t } = useTranslation("settings")
-  return (
-    <Dialog
-      open={token !== undefined}
-      onOpenChange={(open) => {
-        if (!open) onClose()
-      }}
-    >
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{t("tokens.issued.title")}</DialogTitle>
-        </DialogHeader>
-        <Alert>
-          <AlertDescription>{t("tokens.issued.warning")}</AlertDescription>
-        </Alert>
-        <CopyableInput
-          value={token ?? ""}
-          copyLabel={t("tokens.issued.copy")}
-          onCopy={() => {
-            if (token !== undefined) {
-              void copyWithToast(token, t("tokens.copied"), t("tokens.copyFailed"))
-            }
-          }}
-        />
-        <DialogFooter>
-          <Button onClick={onClose}>{t("tokens.issued.confirm")}</Button>
-        </DialogFooter>
       </DialogContent>
     </Dialog>
   )

@@ -3,19 +3,15 @@ import type { ProjectId } from "@watchpost/projects"
 import { and, desc, eq, sql } from "drizzle-orm"
 import { Effect, Option } from "effect"
 
+import { requireValidSearchDiagnostics } from "../../../search/expression.ts"
 import { issueSearchEnvironments, parseIssueSearch } from "../../../search/parse.ts"
-import { requireValidSearchDiagnostics } from "../../../search/syntax.ts"
+import { issueProjection } from "../../codecs.ts"
 import type { EventTable } from "../../event-table.ts"
 import type { ListOptions } from "../../service.ts"
-import { issueProjection, issues } from "../../tables.ts"
+import { issues } from "../../tables.ts"
+import { issueStats, latestOccurrences, resolveWindow, withIssueStats } from "../stats.ts"
 import { issueConditions } from "./conditions.ts"
-import {
-  issueStats,
-  latestOccurrences,
-  listMetrics,
-  resolveWindow,
-  withIssueStats,
-} from "./metrics.ts"
+import { listMetrics } from "./metrics.ts"
 
 export const listIssues = Effect.fn("IssueStore.list")(function* (
   events: EventTable,

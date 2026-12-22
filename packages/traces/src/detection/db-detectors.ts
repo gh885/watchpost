@@ -1,13 +1,13 @@
+import { buildProblem } from "./evidence.ts"
 import type { DetectedPerformanceProblem, PreparedTransaction, RawSpan } from "./model.ts"
 import {
-  buildProblem,
   isCachedSpan,
   isDbSpan,
   maxDurationMs,
   spanDurationMs,
   spansOverlap,
   totalDurationMs,
-} from "./span-utils.ts"
+} from "./span.ts"
 
 const SLOW_DB_DURATION_MS = 1000
 const N_PLUS_ONE_DB_COUNT = 5

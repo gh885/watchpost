@@ -15,6 +15,7 @@ import {
   type SelectFieldOption,
 } from "@/index.ts"
 
+import { alertRuleErrorLabel } from "./alert-labels.ts"
 import {
   buildAlertRulePayload,
   MAX_ALERT_RULE_NAME_LENGTH,
@@ -23,7 +24,6 @@ import {
   validateAlertThrottle,
   validateAlertWebhook,
   validateAlertWindow,
-  type AlertRuleFieldErrorKey,
 } from "./validation.ts"
 
 export function AlertRuleDialog(p: {
@@ -43,27 +43,6 @@ export function AlertRuleDialog(p: {
     ],
     [t],
   )
-
-  const formatError = (key: AlertRuleFieldErrorKey | undefined): string | undefined => {
-    switch (key) {
-      case undefined:
-        return undefined
-      case "nameRequired":
-        return t("alerts.dialog.nameRequired")
-      case "nameTooLong":
-        return t("alerts.dialog.nameTooLong")
-      case "nonNegativeInteger":
-        return t("alerts.dialog.nonNegativeInteger")
-      case "positiveInteger":
-        return t("alerts.dialog.positiveInteger")
-      case "throttleRange":
-        return t("alerts.dialog.throttleRange")
-      case "webhookInvalid":
-        return t("alerts.dialog.webhookInvalid")
-      default:
-        return key satisfies never
-    }
-  }
 
   const form = useAppForm({
     defaultValues: {
@@ -100,7 +79,7 @@ export function AlertRuleDialog(p: {
           <form.AppField
             name="name"
             validators={{
-              onDynamic: ({ value }) => formatError(validateAlertRuleName(value)),
+              onDynamic: ({ value }) => alertRuleErrorLabel(t, validateAlertRuleName(value)),
             }}
           >
             {(field) => (
@@ -123,7 +102,8 @@ export function AlertRuleDialog(p: {
                   <form.AppField
                     name="threshold"
                     validators={{
-                      onDynamic: ({ value }) => formatError(validateAlertThreshold(value)),
+                      onDynamic: ({ value }) =>
+                        alertRuleErrorLabel(t, validateAlertThreshold(value)),
                     }}
                   >
                     {(field) => (
@@ -137,7 +117,7 @@ export function AlertRuleDialog(p: {
                   <form.AppField
                     name="windowSeconds"
                     validators={{
-                      onDynamic: ({ value }) => formatError(validateAlertWindow(value)),
+                      onDynamic: ({ value }) => alertRuleErrorLabel(t, validateAlertWindow(value)),
                     }}
                   >
                     {(field) => (
@@ -156,7 +136,7 @@ export function AlertRuleDialog(p: {
           <form.AppField
             name="throttleSeconds"
             validators={{
-              onDynamic: ({ value }) => formatError(validateAlertThrottle(value)),
+              onDynamic: ({ value }) => alertRuleErrorLabel(t, validateAlertThrottle(value)),
             }}
           >
             {(field) => (
@@ -170,7 +150,7 @@ export function AlertRuleDialog(p: {
           <form.AppField
             name="webhook"
             validators={{
-              onDynamic: ({ value }) => formatError(validateAlertWebhook(value)),
+              onDynamic: ({ value }) => alertRuleErrorLabel(t, validateAlertWebhook(value)),
             }}
           >
             {(field) => (

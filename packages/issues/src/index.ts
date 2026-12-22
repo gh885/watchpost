@@ -75,28 +75,30 @@ export {
 } from "./action-log/model.ts"
 export {
   parseIssueSearch,
-  type DateRange,
   type IssueSearchComparisonOperator,
   type IssueSearchCondition,
-  type IssueSearchDiagnostic,
   type IssueSearchNode,
   type IssueSearchResult,
   type ParsedIssueSearch,
 } from "./search/parse.ts"
 export {
   ISSUE_SEARCH_INVALID_TYPES,
-  ISSUE_SEARCH_IS_VALUES,
   ISSUE_SEARCH_LEVEL_VALUES,
+  splitIssueSearchFreeText,
+  type IssueSearchDiagnostic,
+  type IssueSearchKeyKind,
+  type IssueSearchSyntaxResult,
+  type IssueSearchSyntaxToken,
+  type IssueSearchTokenInvalid,
+} from "./search/engine.ts"
+export { requireValidSearchDiagnostics } from "./search/expression.ts"
+export {
+  ISSUE_SEARCH_IS_VALUES,
   ISSUE_SEARCH_PRIORITY_VALUES,
   ISSUE_SEARCH_STATUS_VALUES,
   parseIssueSearchSyntax,
-  requireValidSearchDiagnostics,
-  splitIssueSearchFreeText,
-  type IssueSearchSyntaxResult,
-  type IssueSearchKeyKind,
-  type IssueSearchSyntaxToken,
-  type IssueSearchTokenInvalid,
 } from "./search/syntax.ts"
+export type { DateRange } from "./search/value.ts"
 export {
   EVENT_SEARCH_FIELD_KEYS,
   EVENT_SEARCH_KNOWN_KEYS,

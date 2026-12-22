@@ -1,17 +1,14 @@
 import { IconCheckmark } from "@sentry/icons/checkmark"
 import { useTranslation } from "react-i18next"
 
-import type { BreadcrumbView } from "#/domains/events/detail/event-view.ts"
 import { EventCopyAsDropdown } from "#/domains/events/detail/EventCopyAsDropdown.tsx"
 import { copyWithToast } from "#/shared/lib/clipboard.ts"
 import { DropdownMenuCheckboxItem, DropdownMenuContent, DropdownMenuItem } from "@/index.ts"
 
-import { TypeIcon } from "./BreadcrumbTimeline.tsx"
-import {
-  formatBreadcrumbsAsMarkdown,
-  formatBreadcrumbsAsText,
-  type FilterOption,
-} from "./format.ts"
+import { TypeIcon } from "./BreadcrumbTypeIcon.tsx"
+import { formatBreadcrumbsAsMarkdown, formatBreadcrumbsAsText } from "./export.ts"
+import type { FilterOption } from "./format.ts"
+import type { BreadcrumbView } from "./parse.ts"
 
 export function CopyDropdown({
   crumbs,

@@ -7,7 +7,6 @@ import { Option } from "effect"
 import { useMemo, useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import { breadcrumbsFrom, virtualBreadcrumbFrom } from "#/domains/events/detail/event-view.ts"
 import { EventSection } from "#/domains/events/detail/EventSection.tsx"
 import { Button } from "@/index.ts"
 
@@ -15,6 +14,7 @@ import { CopyDropdown } from "./BreadcrumbControls.tsx"
 import { BreadcrumbsDrawer } from "./BreadcrumbsDrawer.tsx"
 import { BreadcrumbTimeline } from "./BreadcrumbTimeline.tsx"
 import type { BreadcrumbSort, BreadcrumbTimeDisplay } from "./format.ts"
+import { breadcrumbsFrom, virtualBreadcrumbFrom } from "./parse.ts"
 
 export function EventBreadcrumbs({ event }: { readonly event: StoredEvent }) {
   const { t, i18n } = useTranslation("issues")

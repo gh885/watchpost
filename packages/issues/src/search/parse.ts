@@ -13,24 +13,23 @@ import {
   type IssueType,
 } from "../issue/model.ts"
 import {
-  buildSearchExpression,
-  conditionNode,
-  effectiveSearchOperator,
-  groupNodeOf,
-  parseIssueSearchSyntax,
-  rawExpressionTag,
   splitIssueSearchFreeText,
   type IssueSearchDiagnostic,
   type IssueSearchKeyKind,
   type IssueSearchSyntaxToken,
+} from "./engine.ts"
+import {
+  buildSearchExpression,
+  conditionNode,
+  effectiveSearchOperator,
+  groupNodeOf,
+  rawExpressionTag,
   type SearchComparisonOperator,
   type SearchExpressionItem,
   type SearchExpressionNode,
-} from "./syntax.ts"
+} from "./expression.ts"
+import { parseIssueSearchSyntax } from "./syntax.ts"
 import { comparisonDateRange, specificDateRange, type DateRange } from "./value.ts"
-
-export type { IssueSearchDiagnostic } from "./syntax.ts"
-export type { DateRange } from "./value.ts"
 
 export type IssueSearchComparisonOperator = SearchComparisonOperator
 

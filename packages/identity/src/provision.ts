@@ -18,7 +18,7 @@ import { isReadScope, type AuthScope } from "./permissions.ts"
 import type { IdentityError } from "./service.ts"
 import { authOptions } from "./session/auth.ts"
 import { users } from "./session/tables.ts"
-import { issueAuthToken } from "./token/postgres.ts"
+import { issueAuthToken } from "./token/issue.ts"
 
 export type ProvisionIdentityInput = {
   readonly email: string

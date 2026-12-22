@@ -5,9 +5,10 @@ import { find } from "linkifyjs"
 import { useMemo, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
-import { isValidHttpUrl, messageFrom, occurrenceKeys } from "./event-view.ts"
+import { messageFrom } from "./event-view.ts"
 import { EventSection } from "./EventSection.tsx"
 import { KeyValueCard, KeyValueRow } from "./KeyValue.tsx"
+import { isValidHttpUrl, occurrenceKeys } from "./raw-fields.ts"
 import { StructuredValue } from "./StructuredData.tsx"
 
 type TextPart = {

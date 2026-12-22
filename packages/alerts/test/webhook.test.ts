@@ -1,7 +1,8 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Effect, Exit } from "effect"
 
-import { isPrivateIpAddress, validateWebhookUrl } from "../src/rule/webhook.ts"
+import { isPrivateIpAddress } from "../src/rule/ip-address.ts"
+import { validateWebhookUrl } from "../src/rule/webhook.ts"
 
 describe("Webhook SSRF 校验", () => {
   it("准确识别私网、回环、链路本地、元数据、IPv4-mapped IPv6 与 NAT64 内网地址", () => {

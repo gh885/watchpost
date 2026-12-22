@@ -5,11 +5,8 @@ import { Effect, Layer, Option } from "effect"
 
 import { TraceSpanSchema, type TraceId } from "./model.ts"
 import { listTracesQuery } from "./queries/traces.ts"
-import {
-  getTransactionStatsQuery,
-  listTransactionEventsQuery,
-  listTransactionsQuery,
-} from "./queries/transactions.ts"
+import { getTransactionStatsQuery } from "./queries/transaction-stats.ts"
+import { listTransactionEventsQuery, listTransactionsQuery } from "./queries/transactions.ts"
 import { TraceStore } from "./service.ts"
 import { encodeSpanInsert, spans } from "./tables.ts"
 import { spansFromTransaction } from "./transaction.ts"

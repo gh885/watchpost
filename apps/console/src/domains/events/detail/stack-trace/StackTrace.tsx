@@ -3,13 +3,15 @@ import { IconSettings } from "@sentry/icons/settings"
 import { Link } from "@tanstack/react-router"
 import type { StoredEvent } from "@watchpost/contract"
 import { Option } from "effect"
+import type { TFunction } from "i18next"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import { diagnosticsFrom, formatUnknownValue } from "#/domains/events/detail/event-view.ts"
+import { diagnosticsFrom } from "#/domains/events/detail/event-view.ts"
 import { EventCopyAsDropdown } from "#/domains/events/detail/EventCopyAsDropdown.tsx"
 import { EventSection } from "#/domains/events/detail/EventSection.tsx"
 import { EventMenuChoice } from "#/domains/events/detail/MenuChoice.tsx"
+import { formatUnknownValue } from "#/domains/events/detail/raw-fields.ts"
 import { copyWithToast } from "#/shared/lib/clipboard.ts"
 import {
   Button,
@@ -31,6 +33,25 @@ import {
   type FrameOrder,
   type FrameSource,
 } from "./frames.ts"
+
+function diagnosticMessage(t: TFunction<"issues">, code: string): string {
+  switch (code) {
+    case "bundle_missing":
+      return t("detail.event.diagnostics.bundle_missing")
+    case "frame_without_debug_id":
+      return t("detail.event.diagnostics.frame_without_debug_id")
+    case "position_not_found":
+      return t("detail.event.diagnostics.position_not_found")
+    case "source_missing":
+      return t("detail.event.diagnostics.source_missing")
+    case "sourcemap_invalid":
+      return t("detail.event.diagnostics.sourcemap_invalid")
+    case "sourcemap_missing":
+      return t("detail.event.diagnostics.sourcemap_missing")
+    default:
+      return t("detail.event.diagnostics.unknown", { code })
+  }
+}
 
 function Mechanism({ value }: { readonly value: ExceptionValue }) {
   const { t } = useTranslation("issues")
@@ -326,11 +347,7 @@ export function EventStackTrace({
                   key={`${d.code}-${Option.getOrElse(d.filename, () => "")}`}
                   className="flex flex-wrap gap-1.5"
                 >
-                  <span className="text-foreground">
-                    {t(`detail.event.diagnostics.${d.code}`, {
-                      defaultValue: t("detail.event.diagnostics.unknown", { code: d.code }),
-                    })}
-                  </span>
+                  <span className="text-foreground">{diagnosticMessage(t, d.code)}</span>
                   <span className="font-mono text-muted-foreground">
                     {Option.getOrElse(d.filename, () => "")}
                   </span>

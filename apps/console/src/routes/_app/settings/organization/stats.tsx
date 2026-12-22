@@ -1,14 +1,12 @@
-import { IconChevron } from "@sentry/icons/chevron"
 import { useSuspenseQuery } from "@tanstack/react-query"
-import { createFileRoute, Link, stripSearchParams } from "@tanstack/react-router"
-import { Option } from "effect"
+import { createFileRoute, stripSearchParams } from "@tanstack/react-router"
 import { lazy, Suspense } from "react"
 import { useTranslation } from "react-i18next"
 
 import { useActiveOrganization } from "#/domains/organizations/queries.ts"
-import { ProjectIcon } from "#/domains/projects/ProjectIcon.tsx"
 import { useProjects } from "#/domains/projects/queries.ts"
 import { SettingsCard, SettingsPage } from "#/domains/settings/SettingsCard.tsx"
+import { ProjectsUsageTable, UsageSummaryCards } from "#/domains/usage/ProjectsUsageTable.tsx"
 import { usageQueries, type UsageCategory, type UsageRange } from "#/domains/usage/queries.ts"
 import { parseStatsSearch, type StatsSearch } from "#/domains/usage/search.ts"
 import {
@@ -16,28 +14,12 @@ import {
   collectProjectRows,
   collectTotals,
   SUMMARY_KEYS,
-  summaryLabel,
 } from "#/domains/usage/series.ts"
 import { PageHeader } from "#/layout/PageHeader.tsx"
 import { numberFormat } from "#/shared/lib/format.ts"
 import { pageHead } from "#/shared/router/route.ts"
-import {
-  Button,
-  buttonVariants,
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuTrigger,
-  Skeleton,
-  Switch,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/index.ts"
+import { RadioDropdown } from "#/shared/ui/RadioDropdown.tsx"
+import { Skeleton, Switch } from "@/index.ts"
 
 const UsageChart = lazy(() =>
   import("#/domains/usage/UsageChart.tsx").then((m) => ({ default: m.UsageChart })),
@@ -109,41 +91,6 @@ function OrganizationStatsPending() {
         <Skeleton className="h-40 w-full" />
       </SettingsPage>
     </>
-  )
-}
-
-function RadioDropdown<T extends string>(p: {
-  readonly value: T
-  readonly options: readonly { readonly value: T; readonly label: string }[]
-  readonly align: "start" | "end"
-  readonly prefix?: string
-  readonly onChange: (value: T) => void
-}) {
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger data-slot="button" render={<Button variant="outline" size="lg" />}>
-        <span className="flex items-center gap-1.5">
-          {p.prefix !== undefined && <span className="text-muted-foreground">{p.prefix}:</span>}
-          <span>{p.options.find((o) => o.value === p.value)?.label}</span>
-        </span>
-        <IconChevron aria-hidden="true" direction="down" className="size-2.5" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align={p.align} sideOffset={6}>
-        <DropdownMenuRadioGroup
-          value={p.value}
-          onValueChange={(next: string) => {
-            const matched = p.options.find((o) => o.value === next)
-            if (matched !== undefined) p.onChange(matched.value)
-          }}
-        >
-          {p.options.map((o) => (
-            <DropdownMenuRadioItem key={o.value} value={o.value} closeOnClick>
-              {o.label}
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
   )
 }
 
@@ -248,16 +195,7 @@ function OrganizationStatsContent({
 
   return (
     <SettingsPage>
-      <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
-        {SUMMARY_KEYS.map((key) => (
-          <div key={key} className="rounded-md border bg-card px-3 py-2.5">
-            <div className="text-xs text-muted-foreground">{summaryLabel(t, category, key)}</div>
-            <div className="mt-1 text-xl font-medium tabular-nums">
-              {format.format(totals[key])}
-            </div>
-          </div>
-        ))}
-      </div>
+      <UsageSummaryCards totals={totals} category={category} format={format} />
       <SettingsCard
         title={t("usage.chart.heading")}
         description={t("usage.chart.description")}
@@ -288,81 +226,5 @@ function OrganizationStatsContent({
         )}
       </SettingsCard>
     </SettingsPage>
-  )
-}
-
-function ProjectsUsageTable({
-  rows,
-  projects,
-  category,
-  format,
-}: {
-  readonly rows: ReturnType<typeof collectProjectRows>
-  readonly projects: ReturnType<typeof useProjects>["projects"]
-  readonly category: UsageCategory
-  readonly format: Intl.NumberFormat
-}) {
-  const { t } = useTranslation("settings")
-  const projectById = new Map<string, (typeof projects)[number]>(
-    projects.map((item) => [item.projectId, item] as const),
-  )
-  return (
-    <Table>
-      <TableHeader>
-        <TableRow>
-          <TableHead>{t("usage.table.project")}</TableHead>
-          {SUMMARY_KEYS.map((key) => (
-            <TableHead key={key} className="text-right">
-              {summaryLabel(t, category, key)}
-            </TableHead>
-          ))}
-          <TableHead className="text-right">{t("usage.table.actions")}</TableHead>
-        </TableRow>
-      </TableHeader>
-      <TableBody>
-        {rows.map((row) => {
-          const project = projectById.get(row.projectId)
-          return (
-            <TableRow key={row.projectId}>
-              <TableCell>
-                <span className="flex min-w-0 items-center gap-2">
-                  <ProjectIcon
-                    platform={project ? Option.getOrUndefined(project.platform) : undefined}
-                  />
-                  <span className="truncate">{project?.slug ?? row.projectId}</span>
-                </span>
-              </TableCell>
-              {SUMMARY_KEYS.map((key) => (
-                <TableCell key={key} className="text-right tabular-nums">
-                  {format.format(row.totals[key])}
-                </TableCell>
-              ))}
-              <TableCell className="text-right">
-                <span className="inline-flex items-center justify-end gap-1.5">
-                  <Link
-                    to="/performance"
-                    search={{ projectId: row.projectId }}
-                    data-slot="button"
-                    data-variant="outline"
-                    className={buttonVariants({ variant: "outline", size: "xs" })}
-                  >
-                    {t("usage.table.viewPerformance")}
-                  </Link>
-                  <Link
-                    to="/settings/projects/$projectId/quotas"
-                    params={{ projectId: row.projectId }}
-                    data-slot="button"
-                    data-variant="outline"
-                    className={buttonVariants({ variant: "outline", size: "xs" })}
-                  >
-                    {t("usage.table.quotas")}
-                  </Link>
-                </span>
-              </TableCell>
-            </TableRow>
-          )
-        })}
-      </TableBody>
-    </Table>
   )
 }
