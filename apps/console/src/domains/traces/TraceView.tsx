@@ -1,6 +1,6 @@
-import type { TraceResponse } from "@watchpost/contract"
+import type { ProjectId, SpanId, TraceId, TraceResponse } from "@watchpost/contract"
 import { Option } from "effect"
-import { useState } from "react"
+import { useDeferredValue, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { SearchInput } from "#/shared/ui/SearchInput.tsx"
@@ -20,15 +20,16 @@ export function TraceView({
   onSelectSpan,
 }: {
   readonly trace: TraceResponse
-  readonly traceId: string
-  readonly projectId: string
+  readonly traceId: TraceId
+  readonly projectId: ProjectId
   readonly projectSlug: string | undefined
-  readonly projectSlugs?: ReadonlyMap<string, string> | undefined
-  readonly selectedSpanId: string | undefined
-  readonly onSelectSpan: (spanId: string | undefined) => void
+  readonly projectSlugs?: ReadonlyMap<ProjectId, string> | undefined
+  readonly selectedSpanId: SpanId | undefined
+  readonly onSelectSpan: (spanId: SpanId | undefined) => void
 }) {
   const { t } = useTranslation("traces")
   const [spanFilter, setSpanFilter] = useState("")
+  const deferredSpanFilter = useDeferredValue(spanFilter)
   const selectedSpan =
     selectedSpanId === undefined
       ? undefined
@@ -73,7 +74,7 @@ export function TraceView({
               projectSlugs={projectSlugs}
               mode="trace"
               selectedSpanId={selectedSpanId ?? null}
-              spanFilter={spanFilter}
+              spanFilter={deferredSpanFilter}
               onSelectSpan={(span) => {
                 onSelectSpan(span?.span_id)
               }}

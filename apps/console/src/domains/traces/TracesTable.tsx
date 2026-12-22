@@ -6,9 +6,8 @@ import {
   tableFeatures,
   useTable,
 } from "@tanstack/react-table"
-import type { TraceBreakdown, TraceSummaryItem } from "@watchpost/contract"
+import type { ProjectId, TraceBreakdown, TraceSummaryItem } from "@watchpost/contract"
 import { Option } from "effect"
-import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
 import {
@@ -111,96 +110,92 @@ export function TracesTable({
 }: {
   readonly items: readonly TraceSummaryItem[]
   readonly slices: number
-  readonly projectId: string
-  readonly projectSlugs?: ReadonlyMap<string, string> | undefined
+  readonly projectId: ProjectId
+  readonly projectSlugs?: ReadonlyMap<ProjectId, string> | undefined
   readonly isLoading: boolean
   readonly isError: boolean
   readonly onRetry?: () => void
 }) {
   const { t, i18n } = useTranslation("traces")
-  const columns = useMemo(
-    () =>
-      columnHelper.columns([
-        columnHelper.display({
-          id: "trace",
-          meta: { flexible: true },
-          header: t("columns.trace"),
-          cell: ({ row }) => {
-            const trace = row.original
-            return (
-              <Link
-                to="/traces/$traceId"
-                params={{ traceId: trace.trace_id }}
-                search={{ projectId }}
-                className="flex min-w-0 items-center"
-              >
-                <TraceName trace={trace} />
-                <TraceStatus trace={trace} />
-              </Link>
-            )
-          },
-        }),
-        columnHelper.display({
-          id: "projects",
-          header: t("columns.projects"),
-          cell: ({ row }) => (
-            <div className="flex flex-wrap items-center gap-1">
-              {row.original.projects.map((id) => (
-                <Badge key={id} variant="outline">
-                  {projectSlugs?.get(id) ?? id}
-                </Badge>
-              ))}
-            </div>
-          ),
-        }),
-        columnHelper.display({
-          id: "duration",
-          header: t("columns.duration"),
-          cell: ({ row }) => (
-            <div className="flex w-40 flex-col gap-1.5">
-              <span className="text-xs tabular-nums text-foreground">
-                {formatDurationColumn(row.original.duration_ms, i18n.language)}
-              </span>
-              <TraceBreakdownBar breakdowns={row.original.breakdowns} slices={slices} />
-            </div>
-          ),
-        }),
-        columnHelper.display({
-          id: "spans",
-          meta: { align: "right" },
-          header: t("columns.spans"),
-          cell: ({ row }) => (
-            <span className="text-sm tabular-nums">
-              {formatTraceCount(row.original.span_count, i18n.language)}
-            </span>
-          ),
-        }),
-        columnHelper.display({
-          id: "errors",
-          meta: { align: "right" },
-          header: t("columns.errors"),
-          cell: ({ row }) =>
-            row.original.error_count > 0 ? (
-              <span className="inline-flex items-center gap-1 text-sm text-destructive tabular-nums">
-                <IconWarning aria-hidden="true" size="xs" />
-                {formatTraceCount(row.original.error_count, i18n.language)}
-              </span>
-            ) : (
-              <span className="text-sm text-muted-foreground tabular-nums">0</span>
-            ),
-        }),
-        columnHelper.display({
-          id: "timestamp",
-          header: t("columns.timestamp"),
-          cell: ({ row }) => (
-            <span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">
-              {formatUtcDateTime(row.original.start_timestamp, i18n.language)}
-            </span>
-          ),
-        }),
-      ]),
-    [i18n.language, projectId, projectSlugs, slices, t],
-  )
+  const columns = columnHelper.columns([
+    columnHelper.display({
+      id: "trace",
+      meta: { flexible: true },
+      header: t("columns.trace"),
+      cell: ({ row }) => {
+        const trace = row.original
+        return (
+          <Link
+            to="/traces/$traceId"
+            params={{ traceId: trace.trace_id }}
+            search={{ projectId }}
+            className="flex min-w-0 items-center"
+          >
+            <TraceName trace={trace} />
+            <TraceStatus trace={trace} />
+          </Link>
+        )
+      },
+    }),
+    columnHelper.display({
+      id: "projects",
+      header: t("columns.projects"),
+      cell: ({ row }) => (
+        <div className="flex flex-wrap items-center gap-1">
+          {row.original.projects.map((id) => (
+            <Badge key={id} variant="outline">
+              {projectSlugs?.get(id) ?? id}
+            </Badge>
+          ))}
+        </div>
+      ),
+    }),
+    columnHelper.display({
+      id: "duration",
+      header: t("columns.duration"),
+      cell: ({ row }) => (
+        <div className="flex w-40 flex-col gap-1.5">
+          <span className="text-xs tabular-nums text-foreground">
+            {formatDurationColumn(row.original.duration_ms, i18n.language)}
+          </span>
+          <TraceBreakdownBar breakdowns={row.original.breakdowns} slices={slices} />
+        </div>
+      ),
+    }),
+    columnHelper.display({
+      id: "spans",
+      meta: { align: "right" },
+      header: t("columns.spans"),
+      cell: ({ row }) => (
+        <span className="text-sm tabular-nums">
+          {formatTraceCount(row.original.span_count, i18n.language)}
+        </span>
+      ),
+    }),
+    columnHelper.display({
+      id: "errors",
+      meta: { align: "right" },
+      header: t("columns.errors"),
+      cell: ({ row }) =>
+        row.original.error_count > 0 ? (
+          <span className="inline-flex items-center gap-1 text-sm text-destructive tabular-nums">
+            <IconWarning aria-hidden="true" size="xs" />
+            {formatTraceCount(row.original.error_count, i18n.language)}
+          </span>
+        ) : (
+          <span className="text-sm text-muted-foreground tabular-nums">0</span>
+        ),
+    }),
+    columnHelper.display({
+      id: "timestamp",
+      header: t("columns.timestamp"),
+      cell: ({ row }) => (
+        <span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+          {formatUtcDateTime(row.original.start_timestamp, i18n.language)}
+        </span>
+      ),
+    }),
+  ])
 
   const table = useTable({
     features,

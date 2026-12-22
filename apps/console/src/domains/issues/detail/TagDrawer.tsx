@@ -1,7 +1,7 @@
 import { IconChevron } from "@sentry/icons/chevron"
 import { IconClose } from "@sentry/icons/close"
 import { useQuery } from "@tanstack/react-query"
-import type { IssueTagSort } from "@watchpost/contract"
+import type { IssueId, IssueTagSort, ProjectId } from "@watchpost/contract"
 import type { TFunction } from "i18next"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
@@ -60,8 +60,8 @@ export function IssueTagDrawer({
   onTagKeyChange,
   onSortChange,
 }: {
-  readonly projectId: string
-  readonly issueId: string
+  readonly projectId: ProjectId
+  readonly issueId: IssueId
   readonly environment: string | undefined
   readonly start: number | undefined
   readonly end: number | undefined

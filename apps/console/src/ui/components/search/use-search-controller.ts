@@ -100,13 +100,10 @@ export function useSearchController({
     initialSearchBarSnapshot,
   )
 
-  const tokens = React.useMemo(() => parseQuery(value), [parseQuery, value])
-  const tokenKeys = React.useMemo(() => tokenKeysOf(tokens), [tokens])
-  const currentQuery = React.useMemo(() => serializeSearchQuery(tokens), [tokens])
-  const usableRecents = React.useMemo(
-    () => (recentQueries ?? []).filter((query) => query !== currentQuery),
-    [currentQuery, recentQueries],
-  )
+  const tokens = parseQuery(value)
+  const tokenKeys = tokenKeysOf(tokens)
+  const currentQuery = serializeSearchQuery(tokens)
+  const usableRecents = (recentQueries ?? []).filter((query) => query !== currentQuery)
   const hasRecents = usableRecents.length > 0
 
   const { draft, tab } = snapshot.context
@@ -122,56 +119,33 @@ export function useSearchController({
     editingToken?.type === "filter"
       ? `${editingToken.negated ? "!" : ""}${editingToken.key}:${draft}`
       : draft
-  const draftContext = React.useMemo(
-    () => getDraftContext(suggestionDraft, filterKeySections),
-    [suggestionDraft, filterKeySections],
-  )
+  const draftContext = getDraftContext(suggestionDraft, filterKeySections)
   const { asyncValues, asyncLoading } = useAsyncSearchValues(draftContext, focused, scopeKey ?? "")
 
-  const groups = React.useMemo(
-    () =>
-      buildSuggestionGroups({
-        focused,
-        suggestionDraft,
-        filterKeySections,
-        asyncValues,
-        draft,
-        tokens,
-        recentQueries,
-        recentLabel,
-      }),
-    [
-      asyncValues,
-      draft,
-      filterKeySections,
-      focused,
-      recentLabel,
-      recentQueries,
-      suggestionDraft,
-      tokens,
-    ],
-  )
-  const flat = React.useMemo(() => groups.flatMap((group) => group.items), [groups])
+  const groups = buildSuggestionGroups({
+    focused,
+    suggestionDraft,
+    filterKeySections,
+    asyncValues,
+    draft,
+    tokens,
+    recentQueries,
+    recentLabel,
+  })
+  const flat = groups.flatMap((group) => group.items)
   const open = focused && !dismissed && (flat.length > 0 || asyncLoading)
   const clampedIndex = Math.min(activeIndex, Math.max(flat.length - 1, 0))
   const active = flat[clampedIndex]
 
-  const { tabs, activeTab } = React.useMemo(
-    () =>
-      resolveTabs({
-        filterKeySections,
-        hasRecents,
-        recentTabLabel,
-        allTabLabel,
-        selectedTab: tab,
-      }),
-    [allTabLabel, filterKeySections, hasRecents, recentTabLabel, tab],
-  )
+  const { tabs, activeTab } = resolveTabs({
+    filterKeySections,
+    hasRecents,
+    recentTabLabel,
+    allTabLabel,
+    selectedTab: tab,
+  })
 
-  const browseItems = React.useMemo(
-    () => resolveBrowseItems(activeTab, filterKeySections, usableRecents),
-    [activeTab, filterKeySections, usableRecents],
-  )
+  const browseItems = resolveBrowseItems(activeTab, filterKeySections, usableRecents)
 
   const browseIndex =
     activeIndex < 0 ? -1 : Math.min(activeIndex, Math.max(browseItems.length - 1, 0))

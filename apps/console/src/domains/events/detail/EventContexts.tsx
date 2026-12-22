@@ -3,11 +3,11 @@ import { IconMobile } from "@sentry/icons/mobile"
 import { IconTerminal } from "@sentry/icons/terminal"
 import { IconWindow } from "@sentry/icons/window"
 import { Link } from "@tanstack/react-router"
-import type { StoredEvent } from "@watchpost/contract"
+import type { ProjectId, StoredEvent } from "@watchpost/contract"
 import { Predicate } from "effect"
-import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
+import { parseTraceId } from "#/shared/api/ids.ts"
 import { formatBytes } from "#/shared/lib/format.ts"
 
 import {
@@ -18,7 +18,6 @@ import {
 import { contextFieldLabel, contextTitle } from "./context-labels.ts"
 import { EventSection } from "./EventSection.tsx"
 import { KeyValueCard, KeyValueRow, KeyValueValue, splitIntoColumns } from "./KeyValue.tsx"
-import { isValidTraceId } from "./raw-fields.ts"
 
 const formatGeo = (value: unknown): unknown => {
   if (!Predicate.isObject(value)) return value
@@ -86,7 +85,7 @@ function ContextValue({
 }: {
   readonly entry: ContextEntryView
   readonly type: string
-  readonly projectId: string
+  readonly projectId: ProjectId
 }) {
   if (entry.kind === "email" && typeof entry.value === "string") {
     return (
@@ -96,11 +95,12 @@ function ContextValue({
     )
   }
   if (entry.kind === "trace" && typeof entry.value === "string") {
-    if (isValidTraceId(entry.value)) {
+    const traceId = parseTraceId(entry.value)
+    if (traceId !== false) {
       return (
         <Link
           to="/traces/$traceId"
-          params={{ traceId: entry.value }}
+          params={{ traceId }}
           search={{ projectId }}
           className="console-issue-detail-kv-link"
         >
@@ -118,7 +118,7 @@ function ContextCardView({
   projectId,
 }: {
   readonly card: ContextCardData
-  readonly projectId: string
+  readonly projectId: ProjectId
 }) {
   const { t } = useTranslation("issues")
   const type = contextTypeFor(card)
@@ -147,10 +147,10 @@ export function EventContexts({
   projectId,
 }: {
   readonly event: StoredEvent
-  readonly projectId: string
+  readonly projectId: ProjectId
 }) {
   const { t } = useTranslation("issues")
-  const cards = useMemo(() => contextCardsFrom(event), [event])
+  const cards = contextCardsFrom(event)
   const columns = splitIntoColumns(cards, 2, (card) => card.alias)
   if (cards.length === 0) return null
   return (

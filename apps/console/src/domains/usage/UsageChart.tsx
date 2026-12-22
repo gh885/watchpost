@@ -2,7 +2,6 @@ import { barY, defineChart, stack } from "@tanstack/charts"
 import { crosshair } from "@tanstack/charts/crosshair"
 import { scaleBand } from "@tanstack/charts/scales/band"
 import { scaleLinear } from "@tanstack/charts/scales/linear"
-import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
 import { dateFormat, numberFormat } from "#/shared/lib/format.ts"
@@ -51,121 +50,111 @@ export function UsageChart({
   readonly showClientDiscard: boolean
 }) {
   const { t, i18n } = useTranslation("settings")
-  const collected = useMemo(
-    () => collectSeries(groups, intervals.length),
-    [groups, intervals.length],
-  )
-  const hasData = useMemo(
-    () => OUTCOME_KEYS.some((key) => collected[key].some((value) => value > 0)),
-    [collected],
-  )
+  const collected = collectSeries(groups, intervals.length)
+  const hasData = OUTCOME_KEYS.some((key) => collected[key].some((value) => value > 0))
+  const series = transform === "cumulative" ? accumulateAll(collected) : collected
+  const visible = OUTCOME_KEYS.filter((key) => key !== "clientDiscard" || showClientDiscard)
+  const labelFmt = dateFormat(i18n.language, {
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+    ...(intervalSeconds < 86_400
+      ? { hour: "2-digit", minute: "2-digit", hourCycle: "h23" as const }
+      : {}),
+  })
+  const labelOf = (interval: number) => labelFmt.format(new Date(interval * 1000))
+  const compactFmt = numberFormat(i18n.language, { notation: "compact" })
+  const countFmt = numberFormat(i18n.language)
 
-  const definition = useMemo(() => {
-    const series = transform === "cumulative" ? accumulateAll(collected) : collected
-    const visible = OUTCOME_KEYS.filter((key) => key !== "clientDiscard" || showClientDiscard)
-    const labelFmt = dateFormat(i18n.language, {
-      month: "short",
-      day: "numeric",
-      timeZone: "UTC",
-      ...(intervalSeconds < 86_400
-        ? { hour: "2-digit", minute: "2-digit", hourCycle: "h23" as const }
-        : {}),
-    })
-    const labelOf = (interval: number) => labelFmt.format(new Date(interval * 1000))
-    const compactFmt = numberFormat(i18n.language, { notation: "compact" })
-    const countFmt = numberFormat(i18n.language)
-
-    const rows: UsageDatum[] = []
-    let maxTotal = 0
-    for (let index = 0; index < intervals.length; index += 1) {
-      const interval = intervals[index]
-      if (interval === undefined) continue
-      let total = 0
-      for (const outcome of visible) {
-        const value = series[outcome][index] ?? 0
-        total += value
-        rows.push({ interval, outcome, value })
-      }
-      if (total > maxTotal) maxTotal = total
+  const rows: UsageDatum[] = []
+  let maxTotal = 0
+  for (let index = 0; index < intervals.length; index += 1) {
+    const interval = intervals[index]
+    if (interval === undefined) continue
+    let total = 0
+    for (const outcome of visible) {
+      const value = series[outcome][index] ?? 0
+      total += value
+      rows.push({ interval, outcome, value })
     }
+    if (total > maxTotal) maxTotal = total
+  }
 
-    return defineChart({
-      marks: [
-        crosshair({
-          x: {
-            band: {
-              fill: "var(--color-neutral-muted)",
-              fillOpacity: 1,
-            },
-          },
-          y: false,
-        }),
-        barY(rows, {
-          x: "interval",
-          y: "value",
-          z: "outcome",
-          color: "outcome",
-          layout: stack({ order: visible }),
-        }),
-      ],
-      scales: {
+  const definition = defineChart({
+    marks: [
+      crosshair({
         x: {
-          scale: () => scaleBand<number>().domain(intervals).paddingInner(0.2).paddingOuter(0.05),
-          axis: {
-            line: false,
-            ticks: {
-              size: 0,
-              padding: 8,
-              format: labelOf,
-            },
-            tickLabels: {
-              fontSize: 12,
-              opacity: 1,
-              thin: { minGap: 24 },
-            },
+          band: {
+            fill: "var(--color-neutral-muted)",
+            fillOpacity: 1,
           },
         },
-        y: {
-          scale: scaleLinear,
-          nice: true,
-          grid: {
-            stroke: "var(--color-border)",
-            strokeOpacity: 0.5,
+        y: false,
+      }),
+      barY(rows, {
+        x: "interval",
+        y: "value",
+        z: "outcome",
+        color: "outcome",
+        layout: stack({ order: visible }),
+      }),
+    ],
+    scales: {
+      x: {
+        scale: () => scaleBand<number>().domain(intervals).paddingInner(0.2).paddingOuter(0.05),
+        axis: {
+          line: false,
+          ticks: {
+            size: 0,
+            padding: 8,
+            format: labelOf,
           },
-          axis: {
-            line: false,
-            ticks: {
-              size: 0,
-              padding: 8,
-              ...(maxTotal > 0 && maxTotal < 5
-                ? { values: Array.from({ length: maxTotal + 1 }, (_, value) => value) }
-                : { count: 5 }),
-              format: (value: number) => compactFmt.format(value),
-            },
-            tickLabels: {
-              fontSize: 12,
-              opacity: 1,
-            },
+          tickLabels: {
+            fontSize: 12,
+            opacity: 1,
+            thin: { minGap: 24 },
           },
         },
       },
-      color: usageColorScale(visible, SERIES_COLOR),
-      ...USAGE_CHART_BASE,
-      tooltip: {
-        ...USAGE_TOOLTIP_BASE,
-        content: (points) =>
-          buildUsageTooltipContent({
-            points,
-            keyOf: (datum) => datum.outcome,
-            colors: SERIES_COLOR,
-            formatX: labelOf,
-            countFmt,
-            t,
-          }),
+      y: {
+        scale: scaleLinear,
+        nice: true,
+        grid: {
+          stroke: "var(--color-border)",
+          strokeOpacity: 0.5,
+        },
+        axis: {
+          line: false,
+          ticks: {
+            size: 0,
+            padding: 8,
+            ...(maxTotal > 0 && maxTotal < 5
+              ? { values: Array.from({ length: maxTotal + 1 }, (_, value) => value) }
+              : { count: 5 }),
+            format: (value: number) => compactFmt.format(value),
+          },
+          tickLabels: {
+            fontSize: 12,
+            opacity: 1,
+          },
+        },
       },
-    })
-  }, [collected, intervals, intervalSeconds, transform, showClientDiscard, i18n.language, t])
-
+    },
+    color: usageColorScale(visible, SERIES_COLOR),
+    ...USAGE_CHART_BASE,
+    tooltip: {
+      ...USAGE_TOOLTIP_BASE,
+      content: (points) =>
+        buildUsageTooltipContent({
+          points,
+          keyOf: (datum) => datum.outcome,
+          colors: SERIES_COLOR,
+          formatX: labelOf,
+          countFmt,
+          t,
+        }),
+    },
+  })
   if (!hasData) {
     return (
       <div className="flex h-64 items-center justify-center text-sm text-muted-foreground">

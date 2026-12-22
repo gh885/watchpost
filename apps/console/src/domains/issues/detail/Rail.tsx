@@ -2,8 +2,8 @@ import { IconExpand } from "@sentry/icons/expand"
 import { IconInfo } from "@sentry/icons/info"
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
-import type { Issue } from "@watchpost/contract"
-import { Fragment, useMemo, type ReactNode } from "react"
+import type { Issue, IssueId, ProjectId } from "@watchpost/contract"
+import { Fragment, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
 import { issueQueries, useUnmergeIssue } from "#/domains/issues/queries.ts"
@@ -68,7 +68,7 @@ function SuspectCommitsSection({
   projectId,
   firstReleaseVersion,
 }: {
-  readonly projectId: string
+  readonly projectId: ProjectId
   readonly firstReleaseVersion: string | undefined
 }) {
   const { t } = useTranslation("issues")
@@ -112,17 +112,14 @@ function ActivitySection({
   issueId,
   members,
 }: {
-  readonly projectId: string
-  readonly issueId: string
+  readonly projectId: ProjectId
+  readonly issueId: IssueId
   readonly members: readonly OrganizationMember[]
 }) {
   const { t, i18n } = useTranslation("issues")
   const { t: tc } = useTranslation("common")
   const activities = useInfiniteQuery(issueQueries.activities(projectId, issueId))
-  const memberById = useMemo(
-    () => new Map(members.map((member) => [member.id, member.name] as const)),
-    [members],
-  )
+  const memberById = new Map(members.map((member) => [member.id, member.name] as const))
   const memberName = (id: string) => memberById.get(id) ?? id
 
   return (
@@ -180,8 +177,8 @@ function MergedIssuesSection({
   issueId,
   canWrite,
 }: {
-  readonly projectId: string
-  readonly issueId: string
+  readonly projectId: ProjectId
+  readonly issueId: IssueId
   readonly canWrite: boolean
 }) {
   const { t } = useTranslation("issues")
@@ -240,7 +237,7 @@ export function IssueDetailRail({
   canWrite,
 }: {
   readonly issue: Issue
-  readonly projectId: string
+  readonly projectId: ProjectId
   readonly members: readonly OrganizationMember[]
   readonly canWrite: boolean
 }) {

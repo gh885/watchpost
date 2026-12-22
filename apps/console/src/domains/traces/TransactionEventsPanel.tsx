@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
-import type { SortDirection, TransactionEventSort } from "@watchpost/contract"
+import type { ProjectId, SortDirection, TransactionEventSort } from "@watchpost/contract"
 import { Option } from "effect"
 
 import { traceQueries, type TraceWindowQuery } from "./queries.ts"
@@ -17,7 +17,7 @@ export function TransactionEventsPanel({
   onSort,
   onOffsetChange,
 }: {
-  readonly projectId: string
+  readonly projectId: ProjectId
   readonly transaction: string
   readonly filters: TraceWindowQuery
   readonly status: string | undefined

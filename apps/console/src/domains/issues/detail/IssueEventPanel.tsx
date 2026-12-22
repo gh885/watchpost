@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query"
-import type { Issue } from "@watchpost/contract"
+import type { Issue, OrganizationId, ProjectId } from "@watchpost/contract"
 import { parseEventSearch } from "@watchpost/issues"
 import { Option } from "effect"
 import { useTranslation } from "react-i18next"
@@ -32,10 +32,10 @@ export function IssueEventPanel({
   onShowTag,
 }: {
   readonly issue: Issue
-  readonly organizationId: string | undefined
-  readonly projectId: string
+  readonly organizationId: OrganizationId | undefined
+  readonly projectId: ProjectId
   readonly projectSlug: string
-  readonly projectSlugs?: ReadonlyMap<string, string> | undefined
+  readonly projectSlugs?: ReadonlyMap<ProjectId, string> | undefined
   readonly filters: IssueDetailFilters
   readonly search: IssueDetailSearch
   readonly onSearchChange: (patch: IssueDetailSearchPatch) => void

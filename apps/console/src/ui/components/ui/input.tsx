@@ -18,15 +18,21 @@ const inputVariants = cva(
   },
 )
 
+type InputVariantSize = VariantProps<typeof inputVariants>["size"]
+
 type InputProps = Omit<React.ComponentProps<"input">, "size"> &
-  VariantProps<typeof inputVariants>
+  Omit<VariantProps<typeof inputVariants>, "size"> & {
+    readonly size?: InputVariantSize | number | undefined
+  }
 
 function Input({ className, type, size, ...props }: InputProps) {
+  const variantSize = typeof size === "string" ? size : undefined
   return (
     <InputPrimitive
       type={type}
       data-slot="input"
-      className={cn(inputVariants({ size }), className)}
+      size={typeof size === "number" ? size : undefined}
+      className={cn(inputVariants({ size: variantSize }), className)}
       {...props}
     />
   )

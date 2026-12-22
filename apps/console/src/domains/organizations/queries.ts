@@ -1,6 +1,8 @@
 import { queryOptions, skipToken, useQuery } from "@tanstack/react-query"
+import type { OrganizationId } from "@watchpost/contract"
 
 import { authClient, sessionQueries } from "#/auth/client.ts"
+import { decodeOrganizationId } from "#/shared/api/ids.ts"
 import { hasId, organizationScope } from "#/shared/query/queries.ts"
 
 export type OrganizationMember = {
@@ -36,7 +38,7 @@ export const organizationQueries = {
         ? ({ signal }) => runAuthOrg(authClient.organization.list({ fetchOptions: { signal } }))
         : skipToken,
     }),
-  teams: (organizationId?: string) =>
+  teams: (organizationId?: OrganizationId) =>
     queryOptions({
       queryKey: [...organizationScope(organizationId), "teams"] as const,
       staleTime: 5 * 60_000,
@@ -52,7 +54,7 @@ export const organizationQueries = {
           }
         : skipToken,
     }),
-  members: (organizationId?: string) =>
+  members: (organizationId?: OrganizationId) =>
     queryOptions({
       queryKey: [...organizationScope(organizationId), "members"] as const,
       staleTime: 5 * 60_000,
@@ -74,9 +76,11 @@ export function useActiveOrganization() {
   const session = useQuery(sessionQueries.current()).data
   const organizations = useQuery(organizationQueries.list(session?.user.id !== undefined))
   const list = organizations.data ?? []
-  const organizationId =
+  const activeOrganizationId =
     list.find((organization) => organization.id === session?.session.activeOrganizationId)?.id ??
     list[0]?.id
+  const organizationId =
+    activeOrganizationId === undefined ? undefined : decodeOrganizationId(activeOrganizationId)
   return {
     organizationId,
     organizations: list,

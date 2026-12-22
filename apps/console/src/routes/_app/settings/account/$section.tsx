@@ -13,5 +13,5 @@ export const Route = createFileRoute("/_app/settings/account/$section")({
 function AccountSectionRoute() {
   const { section } = Route.useParams()
   const { t } = useTranslation("nav")
-  return <SettingsPlaceholder title={settingsSectionLabel(t, "account", section, "")} />
+  return <SettingsPlaceholder title={settingsSectionLabel(t, "account", section)} />
 }

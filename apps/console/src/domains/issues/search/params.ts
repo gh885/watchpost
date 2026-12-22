@@ -1,4 +1,5 @@
 import {
+  EventIdSchema,
   IssueRangeSchema,
   IssueSortSchema,
   IssueTagSortSchema,
@@ -10,7 +11,6 @@ import { Option, Schema } from "effect"
 
 import type { IssueListFilters } from "#/domains/issues/queries.ts"
 import { compact } from "#/shared/lib/object.ts"
-import { isEventId } from "#/shared/router/params.ts"
 import {
   NonEmptyStringSchema,
   ProjectIdParamSchema,
@@ -53,12 +53,10 @@ const IssuesSearchSchema = Schema.Struct({
 export type IssuesSearch = typeof IssuesSearchSchema.Type
 export type IssuesSearchPatch = SearchPatch<IssuesSearch>
 
-const EventIdParamSchema = Schema.String.check(Schema.makeFilter(isEventId))
-
 const IssueDetailSearchSchema = Schema.Struct({
   ...issueBaseFields,
   query: Schema.optionalKey(NonEmptyStringSchema),
-  eventId: Schema.optionalKey(EventIdParamSchema),
+  eventId: Schema.optionalKey(EventIdSchema),
   panel: Schema.optionalKey(Schema.Literals(["event", "events"])),
   drawer: Schema.optionalKey(Schema.Literal("distributions")),
   tagKey: Schema.optionalKey(NonEmptyStringSchema),

@@ -157,25 +157,20 @@ export const buildTraceBreakdowns = (
   if (spans.length === 0) return []
   const totalDuration = Math.max(0, traceEnd - traceStart)
   const roots: SliceInterval[] = []
-  const grouped = new Map<string, SliceInterval[]>()
+  const others: SliceInterval[] = []
 
   for (const span of spans) {
     const isRoot = Option.exists(rootSpanId, (id) => id === span.spanId)
     const interval = quantizeSpan(span, traceStart, totalDuration, slices, isRoot)
     if (isRoot) {
       roots.push(interval)
-      continue
-    }
-    const key = Option.getOrElse(span.op, () => "")
-    const list = grouped.get(key)
-    if (list === undefined) {
-      grouped.set(key, [interval])
     } else {
-      list.push(interval)
+      others.push(interval)
     }
   }
 
   const combined: SliceInterval[] = [...roots]
+  const grouped = Map.groupBy(others, (interval) => Option.getOrElse(interval.op, () => ""))
   for (const list of grouped.values()) {
     combined.push(...mergeIntervals(list))
   }

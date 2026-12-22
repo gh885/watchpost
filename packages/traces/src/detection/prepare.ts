@@ -87,24 +87,16 @@ const flattenSpanTree = (
   rootSpanId: string | undefined,
   spans: readonly RawSpan[],
 ): readonly RawSpan[] => {
-  const byParent = new Map<string, RawSpan[]>()
   const knownIds = new Set<string>(spans.map((span) => span.spanId))
   if (rootSpanId !== undefined) knownIds.add(rootSpanId)
-  const roots: RawSpan[] = []
-  for (const span of spans) {
-    if (span.parentSpanId === undefined || !knownIds.has(span.parentSpanId)) {
-      roots.push(span)
-    } else {
-      const bucket = byParent.get(span.parentSpanId)
-      if (bucket === undefined) byParent.set(span.parentSpanId, [span])
-      else bucket.push(span)
-    }
-  }
-  const sortedRoots = roots.toSorted(compareSpanStart)
-  const sortedByParent = new Map<string, readonly RawSpan[]>()
-  for (const [parentId, children] of byParent.entries()) {
-    sortedByParent.set(parentId, children.toSorted(compareSpanStart))
-  }
+  const hasKnownParent = (span: RawSpan): span is RawSpan & { readonly parentSpanId: string } =>
+    span.parentSpanId !== undefined && knownIds.has(span.parentSpanId)
+  const sortedRoots = spans.filter((span) => !hasKnownParent(span)).toSorted(compareSpanStart)
+  const sortedByParent = new Map(
+    [...Map.groupBy(spans.filter(hasKnownParent), (span) => span.parentSpanId)].map(
+      ([parentId, children]) => [parentId, children.toSorted(compareSpanStart)],
+    ),
+  )
 
   const ordered: RawSpan[] = []
   const visited = new Set<string>()

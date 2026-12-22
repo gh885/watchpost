@@ -3,13 +3,15 @@ import type {
   ListOrganizationTracesArgs,
   ListTransactionEventsArgs,
   ListTransactionsArgs,
+  OrganizationId,
+  ProjectId,
   SortDirection,
+  TraceId,
   TransactionEventSort,
   TransactionSort,
 } from "@watchpost/contract"
 
 import { runApi } from "#/shared/api/client.ts"
-import { decodeOrganizationId, decodeProjectId, decodeTraceId } from "#/shared/api/ids.ts"
 import { compact } from "#/shared/lib/object.ts"
 import { organizationScope, projectScope } from "#/shared/query/queries.ts"
 
@@ -42,7 +44,7 @@ export type TransactionEventFilters = TraceWindowQuery & {
 }
 
 export type TraceListFilters = TraceWindowQuery & {
-  readonly projectId?: string | undefined
+  readonly projectId?: ProjectId | undefined
   readonly query?: string | undefined
   readonly op?: string | undefined
   readonly direction: SortDirection
@@ -71,7 +73,7 @@ const listOrganizationTracesQuery = (
   const { projectId, direction, offset, query, op, ...window } = filters
   return compact({
     ...window,
-    projectIds: projectId === undefined ? undefined : [decodeProjectId(projectId)],
+    projectIds: projectId === undefined ? undefined : [projectId],
     query,
     op,
     direction,
@@ -99,10 +101,10 @@ const listTransactionEventsQuery = (
 export const TRACE_BREAKDOWN_SLICES = DEFAULT_BREAKDOWN_SLICES
 
 export const traceQueries = {
-  all: (projectId?: string) => [...projectScope(projectId), "traces"] as const,
-  organizationAll: (organizationId?: string) =>
+  all: (projectId?: ProjectId) => [...projectScope(projectId), "traces"] as const,
+  organizationAll: (organizationId?: OrganizationId) =>
     [...organizationScope(organizationId), "traces"] as const,
-  organizationDetail: (organizationId: string, traceId: string) =>
+  organizationDetail: (organizationId: OrganizationId, traceId: TraceId) =>
     queryOptions({
       queryKey: [...traceQueries.organizationAll(organizationId), "detail", traceId] as const,
       queryFn: ({ signal }) =>
@@ -110,40 +112,40 @@ export const traceQueries = {
           (api) =>
             api.traces.getOrganizationTrace({
               params: {
-                organizationId: decodeOrganizationId(organizationId),
-                traceId: decodeTraceId(traceId),
+                organizationId,
+                traceId,
               },
             }),
           signal,
         ),
     }),
-  organizationList: (organizationId: string, filters: TraceListFilters) =>
+  organizationList: (organizationId: OrganizationId, filters: TraceListFilters) =>
     queryOptions({
       queryKey: [...traceQueries.organizationAll(organizationId), "list", filters] as const,
       queryFn: ({ signal }) =>
         runApi(
           (api) =>
             api.traces.listOrganizationTraces({
-              params: { organizationId: decodeOrganizationId(organizationId) },
+              params: { organizationId },
               query: listOrganizationTracesQuery(filters),
             }),
           signal,
         ),
     }),
-  transactions: (projectId: string, filters: TransactionListFilters) =>
+  transactions: (projectId: ProjectId, filters: TransactionListFilters) =>
     queryOptions({
       queryKey: [...traceQueries.all(projectId), "transactions", filters] as const,
       queryFn: ({ signal }) =>
         runApi(
           (api) =>
             api.traces.listTransactions({
-              params: { projectId: decodeProjectId(projectId) },
+              params: { projectId },
               query: listTransactionsQuery(filters),
             }),
           signal,
         ),
     }),
-  transactionStats: (projectId: string, filters: TransactionStatsFilters) =>
+  transactionStats: (projectId: ProjectId, filters: TransactionStatsFilters) =>
     queryOptions({
       queryKey: [...traceQueries.all(projectId), "transaction-stats", filters] as const,
       queryFn: ({ signal }) => {
@@ -151,21 +153,21 @@ export const traceQueries = {
         return runApi(
           (api) =>
             api.traces.getTransactionStats({
-              params: { projectId: decodeProjectId(projectId) },
+              params: { projectId },
               query: compact({ ...window, transaction, op }),
             }),
           signal,
         )
       },
     }),
-  transactionEvents: (projectId: string, filters: TransactionEventFilters) =>
+  transactionEvents: (projectId: ProjectId, filters: TransactionEventFilters) =>
     queryOptions({
       queryKey: [...traceQueries.all(projectId), "transaction-events", filters] as const,
       queryFn: ({ signal }) =>
         runApi(
           (api) =>
             api.traces.listTransactionEvents({
-              params: { projectId: decodeProjectId(projectId) },
+              params: { projectId },
               query: listTransactionEventsQuery(filters),
             }),
           signal,

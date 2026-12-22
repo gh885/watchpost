@@ -1,7 +1,14 @@
 import { Link } from "@tanstack/react-router"
-import type { TraceResponse, TraceSpan } from "@watchpost/contract"
+import type {
+  EventId,
+  ProjectId,
+  SpanId,
+  TraceId,
+  TraceResponse,
+  TraceSpan,
+} from "@watchpost/contract"
 import { Option } from "effect"
-import { useEffect, useMemo, useRef } from "react"
+import { useEffect, useRef } from "react"
 import { useTranslation } from "react-i18next"
 
 import { traceBoundsOf } from "./layout.ts"
@@ -20,7 +27,7 @@ export function TraceWaterfallPreview({
   traceId,
   projectId,
   projectSlugs,
-  eventId = "",
+  eventId,
   spanId = Option.none(),
   mode = "preview",
   selectedSpanId,
@@ -28,40 +35,31 @@ export function TraceWaterfallPreview({
   onSelectSpan,
 }: {
   readonly trace: TraceResponse
-  readonly traceId: string
-  readonly projectId: string
-  readonly projectSlugs?: ReadonlyMap<string, string> | undefined
-  readonly eventId?: string
-  readonly spanId?: Option.Option<string>
+  readonly traceId: TraceId
+  readonly projectId: ProjectId
+  readonly projectSlugs?: ReadonlyMap<ProjectId, string> | undefined
+  readonly eventId?: EventId | undefined
+  readonly spanId?: Option.Option<SpanId>
   readonly mode?: "preview" | "trace"
-  readonly selectedSpanId?: string | null
+  readonly selectedSpanId?: SpanId | null
   readonly spanFilter?: string
   readonly onSelectSpan?: (span: TraceSpan | null) => void
 }) {
   const { t } = useTranslation("issues")
   const traceMode = mode === "trace"
-  const showProject = useMemo(() => {
-    const projectIds = new Set<string>()
-    for (const span of trace.spans) projectIds.add(span.project_id)
-    for (const error of trace.errors) projectIds.add(error.project_id)
-    return projectIds.size > 1
-  }, [trace.errors, trace.spans])
-  const baseBounds = useMemo(() => traceBoundsOf(trace), [trace])
-  const vitalIndicators = useMemo(() => vitalIndicatorsOf(trace.spans), [trace.spans])
-  const bounds = useMemo(
-    () => boundsWithVitals(baseBounds, vitalIndicators),
-    [baseBounds, vitalIndicators],
-  )
-  const ticks = useMemo(() => ticksOf(bounds), [bounds])
-  const vitals = useMemo(() => placeVitals(vitalIndicators, bounds), [bounds, vitalIndicators])
-  const rows = useMemo(
-    () =>
-      buildRows(trace, bounds, eventId, spanId, {
-        collapse: !traceMode,
-        filter: traceMode ? spanFilter : "",
-      }),
-    [bounds, eventId, spanFilter, spanId, trace, traceMode],
-  )
+  const projectIds = new Set<ProjectId>()
+  for (const span of trace.spans) projectIds.add(span.project_id)
+  for (const error of trace.errors) projectIds.add(error.project_id)
+  const showProject = projectIds.size > 1
+  const baseBounds = traceBoundsOf(trace)
+  const vitalIndicators = vitalIndicatorsOf(trace.spans)
+  const bounds = boundsWithVitals(baseBounds, vitalIndicators)
+  const ticks = ticksOf(bounds)
+  const vitals = placeVitals(vitalIndicators, bounds)
+  const rows = buildRows(trace, bounds, eventId, spanId, {
+    collapse: !traceMode,
+    filter: traceMode ? spanFilter : "",
+  })
   const gridRef = useRef<HTMLDivElement>(null)
 
   useEffect(() => {

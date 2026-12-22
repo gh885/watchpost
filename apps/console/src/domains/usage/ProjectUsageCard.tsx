@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query"
+import type { ProjectId } from "@watchpost/contract"
 import { Option } from "effect"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
@@ -12,7 +13,7 @@ import { ProjectUsageChart } from "./ProjectUsageChart.tsx"
 import { usageQueries, type UsageCategory } from "./queries.ts"
 import { categoryLabel, collectBucketTotals, outcomeLabel } from "./series.ts"
 
-export function ProjectUsageCard({ projectId }: { readonly projectId: string }) {
+export function ProjectUsageCard({ projectId }: { readonly projectId: ProjectId }) {
   const { t, i18n } = useTranslation("settings")
   const [category, setCategory] = useState<UsageCategory>("error")
   const query = useQuery(usageQueries.project(projectId, category))

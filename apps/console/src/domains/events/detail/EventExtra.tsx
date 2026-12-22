@@ -1,5 +1,5 @@
 import type { StoredEvent } from "@watchpost/contract"
-import { useMemo, useState } from "react"
+import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { ToggleGroup, ToggleGroupItem } from "@/index.ts"
@@ -15,9 +15,8 @@ type ExtraView = "formatted" | "raw"
 export function EventExtra({ event }: { readonly event: StoredEvent }) {
   const { t } = useTranslation("issues")
   const [view, setView] = useState<ExtraView>("formatted")
-  const entries = useMemo(
-    () => extraEntriesFrom(event.raw).toSorted((left, right) => left.key.localeCompare(right.key)),
-    [event.raw],
+  const entries = extraEntriesFrom(event.raw).toSorted((left, right) =>
+    left.key.localeCompare(right.key),
   )
   if (entries.length === 0) return null
   return (

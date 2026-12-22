@@ -1,4 +1,4 @@
-import type { Cursor } from "@watchpost/contract"
+import type { Cursor, OrganizationId, ProjectId } from "@watchpost/contract"
 
 export const initialCursor: Cursor | undefined = undefined
 
@@ -6,9 +6,10 @@ export function prefetch(promise: Promise<unknown>): void {
   void promise.catch(() => undefined)
 }
 
-export const hasId = (value?: string): value is string => value !== undefined && value !== ""
+export const hasId = <T extends string>(value?: T): value is T =>
+  value !== undefined && value !== ""
 
-export const organizationScope = (organizationId?: string) =>
+export const organizationScope = (organizationId?: OrganizationId) =>
   ["organizations", organizationId] as const
 
-export const projectScope = (projectId?: string) => ["projects", projectId] as const
+export const projectScope = (projectId?: ProjectId) => ["projects", projectId] as const

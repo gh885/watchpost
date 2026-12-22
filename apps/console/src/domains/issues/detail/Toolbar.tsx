@@ -1,5 +1,6 @@
 import { IconChevron } from "@sentry/icons/chevron"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
+import type { ProjectId } from "@watchpost/contract"
 import { useTranslation } from "react-i18next"
 
 import { IssueDateRange } from "#/domains/issues/controls/IssueDateRange.tsx"
@@ -19,7 +20,7 @@ export function IssueDetailToolbar({
   onToggleAside,
   showSearch = true,
 }: {
-  readonly projectId: string
+  readonly projectId: ProjectId
   readonly search: IssueDetailSearch
   readonly onSearchChange: (patch: IssueDetailSearchPatch) => void
   readonly asideOpen: boolean

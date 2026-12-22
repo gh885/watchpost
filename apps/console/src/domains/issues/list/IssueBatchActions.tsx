@@ -1,6 +1,6 @@
 import { IconCopy } from "@sentry/icons/copy"
 import { IconEllipsis } from "@sentry/icons/ellipsis"
-import type { IssuePriority } from "@watchpost/contract"
+import type { IssueId, IssuePriority, ProjectId } from "@watchpost/contract"
 import { useTranslation } from "react-i18next"
 
 import { IssueArchiveMenu } from "#/domains/issues/controls/ArchiveMenu.tsx"
@@ -34,8 +34,8 @@ export function IssueBatchActions({
 }: {
   readonly busy: boolean
   readonly canMerge: boolean
-  readonly selected: readonly string[]
-  readonly projectId: string
+  readonly selected: readonly IssueId[]
+  readonly projectId: ProjectId
   readonly projectSlug: string
   readonly onStatus: (status: IssueStatusUpdate) => void
   readonly onPriority: (priority: IssuePriority) => void

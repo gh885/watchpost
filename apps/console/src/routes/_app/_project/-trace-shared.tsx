@@ -1,5 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query"
-import type { SortDirection } from "@watchpost/contract"
+import type { OrganizationId, ProjectId, SortDirection } from "@watchpost/contract"
 import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -13,8 +13,8 @@ function TraceRefreshButton({
   projectId,
   organizationId,
 }: {
-  readonly projectId: string
-  readonly organizationId?: string | undefined
+  readonly projectId: ProjectId
+  readonly organizationId?: OrganizationId | undefined
 }) {
   const { t } = useTranslation("traces")
   const queryClient = useQueryClient()
@@ -45,8 +45,8 @@ export function TracePage({
   filters,
   children,
 }: {
-  readonly projectId: string
-  readonly organizationId?: string | undefined
+  readonly projectId: ProjectId
+  readonly organizationId?: OrganizationId | undefined
   readonly title: ReactNode
   readonly crumbs?: readonly string[] | undefined
   readonly toolbar?: ReactNode
@@ -75,25 +75,24 @@ export function TracePage({
   )
 }
 
-function useTracePage(search: { readonly projectId?: string | undefined }) {
+function useTracePage(search: { readonly projectId?: ProjectId | undefined }) {
   const { t } = useTranslation("traces")
   const projects = useProjects(search.projectId)
   return { t, projects: projects.projects, project: projects.project }
 }
 
-export function useTraceRoute<Search extends { readonly projectId?: string | undefined }, Navigate>(
-  search: Search,
-  navigate: Navigate,
-  now: number,
-) {
+export function useTraceRoute<
+  Search extends { readonly projectId?: ProjectId | undefined },
+  Navigate,
+>(search: Search, navigate: Navigate, now: number) {
   const { t, projects, project } = useTracePage(search)
   return { search, navigate, now, t, projects, project }
 }
 
 export function withTraceLoader(
-  context: { readonly project?: { readonly projectId: string } | undefined },
+  context: { readonly project?: { readonly projectId: ProjectId } | undefined },
   deps: TraceWindowFiltersInput,
-  load: (projectId: string, filters: ReturnType<typeof traceWindowFilters>) => void,
+  load: (projectId: ProjectId, filters: ReturnType<typeof traceWindowFilters>) => void,
 ): { readonly now: number } {
   const now = Math.floor(Date.now() / 1000)
   const projectId = context.project?.projectId

@@ -2,7 +2,7 @@ import { IconCopy } from "@sentry/icons/copy"
 import { IconOpen } from "@sentry/icons/open"
 import type { StoredEvent } from "@watchpost/contract"
 import { Option, Predicate } from "effect"
-import { useMemo, useState, type ReactNode } from "react"
+import { useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
 import { copyWithToast } from "#/shared/lib/clipboard.ts"
@@ -228,7 +228,7 @@ function RequestSection({ view }: { readonly view: RequestView }) {
     )
   }
   if (canCopy) actions.push(<RequestCopyMenu key="copy" info={info} />)
-  const parsedUrl = info.parsed ? new URL(info.fullUrl) : null
+  const parsedUrl = info.parsed ? URL.parse(info.fullUrl) : null
   return (
     <EventSection
       id="request"
@@ -264,7 +264,7 @@ function RequestSection({ view }: { readonly view: RequestView }) {
 }
 
 export function EventRequest({ event }: { readonly event: StoredEvent }) {
-  const request = useMemo(() => requestFrom(event.raw), [event.raw])
+  const request = requestFrom(event.raw)
   return Option.match(request, {
     onNone: () => null,
     onSome: (view) => <RequestSection view={view} />,

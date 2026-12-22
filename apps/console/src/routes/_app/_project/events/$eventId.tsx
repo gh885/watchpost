@@ -1,12 +1,13 @@
 import { useSuspenseQuery } from "@tanstack/react-query"
 import { createFileRoute, Link } from "@tanstack/react-router"
+import type { EventId, ProjectId } from "@watchpost/contract"
 import { useTranslation } from "react-i18next"
 
 import { eventQueries } from "#/domains/events/queries.ts"
 import { useProjects } from "#/domains/projects/queries.ts"
 import { PageHeader } from "#/layout/PageHeader.tsx"
+import { parseEventId } from "#/shared/api/ids.ts"
 import { formatTime } from "#/shared/lib/format.ts"
-import { isEventId } from "#/shared/router/params.ts"
 import { pageHead, queryOrNotFound } from "#/shared/router/route.ts"
 import {
   CodeBlock,
@@ -20,7 +21,10 @@ import { Badge, Card, CardContent, Tabs, TabsContent, TabsList, TabsTrigger } fr
 
 export const Route = createFileRoute("/_app/_project/events/$eventId")({
   params: {
-    parse: ({ eventId }) => (isEventId(eventId) ? { eventId } : false),
+    parse: ({ eventId }) => {
+      const parsed = parseEventId(eventId)
+      return parsed === false ? false : { eventId: parsed }
+    },
   },
   loader: async ({ context, params }) => {
     const { project } = context
@@ -74,8 +78,8 @@ function EventDetailContent({
   projectId,
   eventId,
 }: {
-  readonly projectId: string
-  readonly eventId: string
+  readonly projectId: ProjectId
+  readonly eventId: EventId
 }) {
   const { t, i18n } = useTranslation("events")
   const { data } = useSuspenseQuery(eventQueries.detail(projectId, eventId))

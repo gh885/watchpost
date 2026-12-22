@@ -1,5 +1,5 @@
 import { IconChevron } from "@sentry/icons/chevron"
-import type { ProjectListItem } from "@watchpost/contract"
+import type { ProjectId, ProjectListItem } from "@watchpost/contract"
 import type { TFunction } from "i18next"
 import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
@@ -19,7 +19,7 @@ import {
 import { TRACE_RANGE_VALUES, type TraceRange } from "./search.ts"
 
 export type TraceFilterPatch = {
-  readonly projectId?: string | undefined
+  readonly projectId?: ProjectId | undefined
   readonly scope?: "all" | undefined
   readonly environment?: string | undefined
   readonly release?: string | undefined
@@ -55,10 +55,10 @@ function TraceProjectMenu({
   onSelectAll,
 }: {
   readonly projects: readonly ProjectListItem[]
-  readonly projectId: string | undefined
+  readonly projectId: ProjectId | undefined
   readonly allowAll?: boolean
   readonly allSelected?: boolean
-  readonly onChange: (projectId: string) => void
+  readonly onChange: (projectId: ProjectId) => void
   readonly onSelectAll?: () => void
 }) {
   const { t } = useTranslation("traces")
@@ -236,7 +236,7 @@ export function TraceFilterBar({
   children,
 }: {
   readonly projects: readonly ProjectListItem[]
-  readonly projectId: string
+  readonly projectId: ProjectId
   readonly allowAllProjects?: boolean
   readonly allProjectsSelected?: boolean
   readonly search: {

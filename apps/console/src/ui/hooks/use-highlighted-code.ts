@@ -30,14 +30,12 @@ export function useHighlightedCode(
     gcTime: Number.POSITIVE_INFINITY,
   })
 
-  return React.useMemo(() => {
-    const rawLines = code.split("\n")
-    const keys = lineKeys(rawLines)
-    const nodes =
-      highlighter === undefined || highlighter === null ? rawLines : highlighter.highlight(code)
-    return nodes.map((content, index) => ({
-      key: keys[index] ?? `#${index}`,
-      content,
-    }))
-  }, [code, highlighter])
+  const rawLines = code.split("\n")
+  const keys = lineKeys(rawLines)
+  const nodes =
+    highlighter === undefined || highlighter === null ? rawLines : highlighter.highlight(code)
+  return nodes.map((content, index) => ({
+    key: keys[index] ?? `#${index}`,
+    content,
+  }))
 }

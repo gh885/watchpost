@@ -2,11 +2,14 @@ import { createFileRoute, notFound, Outlet } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 
 import { RouteNotFound } from "#/layout/RouteFeedback.tsx"
-import { isProjectId } from "#/shared/router/params.ts"
+import { parseProjectId } from "#/shared/api/ids.ts"
 
 export const Route = createFileRoute("/_app/settings/projects/$projectId")({
   params: {
-    parse: ({ projectId }) => (isProjectId(projectId) ? { projectId } : false),
+    parse: ({ projectId }) => {
+      const parsed = parseProjectId(projectId)
+      return parsed === false ? false : { projectId: parsed }
+    },
   },
   staticData: { settingsScope: "project" },
   beforeLoad: ({ context, params }) => {

@@ -1,6 +1,6 @@
 import { IconArrow } from "@sentry/icons/arrow"
 import { createFileRoute, Link } from "@tanstack/react-router"
-import { useEffect, useState } from "react"
+import { useEffect, useEffectEvent, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { authClient } from "#/auth/client.ts"
@@ -34,12 +34,16 @@ function ResetPasswordContent({ token }: { readonly token: string }) {
     token === "" ? { kind: "invalidToken" } : { kind: "editing", failed: false },
   )
 
+  const redirectToLogin = useEffectEvent(() => {
+    void navigate({ to: "/login" })
+  })
+
   useEffect(() => {
     if (view.kind !== "countdown") return undefined
     const timer = window.setTimeout(() => {
       if (view.remaining <= 1) {
         setView({ kind: "redirecting" })
-        void navigate({ to: "/login" })
+        redirectToLogin()
         return
       }
       setView({ kind: "countdown", remaining: view.remaining - 1 })
@@ -47,7 +51,7 @@ function ResetPasswordContent({ token }: { readonly token: string }) {
     return () => {
       window.clearTimeout(timer)
     }
-  }, [navigate, view])
+  }, [view])
 
   const form = useAppForm({
     defaultValues: { password: "" },

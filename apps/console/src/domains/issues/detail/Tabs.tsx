@@ -1,7 +1,8 @@
 import { IconChevron } from "@sentry/icons/chevron"
 import { IconExpand } from "@sentry/icons/expand"
 import { Link } from "@tanstack/react-router"
-import { useRef, type ReactNode } from "react"
+import type { EventId, ProjectId } from "@watchpost/contract"
+import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
 import { useStuck } from "#/shared/lib/stuck.ts"
@@ -26,22 +27,21 @@ export function IssueEventTabs({
   onModeChange,
   onViewChange,
 }: {
-  readonly first: string | undefined
-  readonly latest: string | undefined
-  readonly previous: string | undefined
-  readonly next: string | undefined
-  readonly selected: string | undefined
+  readonly first: EventId | undefined
+  readonly latest: EventId | undefined
+  readonly previous: EventId | undefined
+  readonly next: EventId | undefined
+  readonly selected: EventId | undefined
   readonly mode: IssueEventMode
   readonly view: IssueEventView
-  readonly projectId: string
+  readonly projectId: ProjectId
   readonly copyAs: ReactNode
-  readonly onSelect: (eventId: string) => void
+  readonly onSelect: (eventId: EventId) => void
   readonly onModeChange: (mode: IssueEventMode) => void
   readonly onViewChange: (view: IssueEventView) => void
 }) {
   const { t } = useTranslation("issues")
-  const tabsRef = useRef<HTMLDivElement | null>(null)
-  const stuck = useStuck(tabsRef, STICKY_TOP)
+  const { ref: tabsRef, stuck } = useStuck(STICKY_TOP)
   const demoTabs = [
     { id: "events", label: t("detail.tabs.events"), count: 6, active: true },
     { id: "autofix", label: t("detail.tabs.autofix"), count: undefined, active: false },

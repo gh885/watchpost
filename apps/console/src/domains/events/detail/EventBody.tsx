@@ -3,12 +3,12 @@ import { IconGlobe } from "@sentry/icons/globe"
 import { IconTag } from "@sentry/icons/tag"
 import { IconTerminal } from "@sentry/icons/terminal"
 import { IconWindow } from "@sentry/icons/window"
-import type { StoredEvent } from "@watchpost/contract"
+import type { OrganizationId, ProjectId, StoredEvent } from "@watchpost/contract"
 import { Option } from "effect"
-import { useMemo, useRef } from "react"
 import { useTranslation } from "react-i18next"
 
 import { eventJsonUrl } from "#/domains/events/queries.ts"
+import { parseSpanId, parseTraceId } from "#/shared/api/ids.ts"
 import { formatTime } from "#/shared/lib/format.ts"
 import { useStuck } from "#/shared/lib/stuck.ts"
 import { Button } from "@/index.ts"
@@ -24,7 +24,6 @@ import { EventSdk } from "./EventSdk.tsx"
 import { EventSection } from "./EventSection.tsx"
 import { EventTags } from "./EventTags.tsx"
 import { KeyValueColumns, KeyValueRow, KeyValueValue, splitIntoColumns } from "./KeyValue.tsx"
-import { isValidTraceId } from "./raw-fields.ts"
 import { EventStackTrace } from "./stack-trace/StackTrace.tsx"
 import { EventTracePreview } from "./TracePreview.tsx"
 import { useSectionJump } from "./use-section-jump.ts"
@@ -39,24 +38,28 @@ export function EventBody({
   onShowTag,
 }: {
   readonly event: StoredEvent
-  readonly organizationId?: string | undefined
-  readonly projectId: string
-  readonly projectSlugs?: ReadonlyMap<string, string> | undefined
+  readonly organizationId?: OrganizationId | undefined
+  readonly projectId: ProjectId
+  readonly projectSlugs?: ReadonlyMap<ProjectId, string> | undefined
   readonly onShowTag: (key: string) => void
 }) {
   const { t, i18n } = useTranslation("issues")
-  const headerRef = useRef<HTMLElement | null>(null)
-  const stuck = useStuck(headerRef, STICKY_HEADER_TOP)
+  const { ref: headerRef, stuck } = useStuck(STICKY_HEADER_TOP)
   const { renderAllSections, jumpTo } = useSectionJump()
   const data = event.event
   const unknown = t("detail.event.unknown")
-  const { trace, handled: handledOpt } = useMemo(() => eventViewFrom(event.raw), [event.raw])
+  const { trace, handled: handledOpt } = eventViewFrom(event.raw)
   const handled = Option.match(handledOpt, {
     onNone: () => "--",
     onSome: (v) => (v ? t("detail.event.handledYes") : t("detail.event.handledNo")),
   })
   const traceId = Option.getOrNull(trace.traceId)
-  const tracePreviewId = traceId !== null && isValidTraceId(traceId) ? traceId : null
+  const parsedTraceId = traceId === null ? false : parseTraceId(traceId)
+  const tracePreviewId = parsedTraceId === false ? null : parsedTraceId
+  const spanId = Option.flatMap(trace.spanId, (value) => {
+    const parsed = parseSpanId(value)
+    return parsed === false ? Option.none() : Option.some(parsed)
+  })
   const jumpLinks = [
     ["highlights", t("detail.event.highlights")],
     ["stack-trace", t("detail.event.stackTrace")],
@@ -190,7 +193,7 @@ export function EventBody({
             projectId={projectId}
             projectSlugs={projectSlugs}
             eventId={data.event_id}
-            spanId={trace.spanId}
+            spanId={spanId}
           />
         )}
         <EventRequest event={event} />

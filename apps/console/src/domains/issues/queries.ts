@@ -8,20 +8,22 @@ import {
 } from "@tanstack/react-query"
 import type {
   Cursor,
+  EventId,
   GetIssueArgs,
   Issue,
   IssueActivityCursor,
+  IssueId,
   IssuePriority,
   IssueStatus,
   IssueTagSort,
   ListIssuesArgs,
+  ProjectId,
   SavedIssueViewInput,
 } from "@watchpost/contract"
 import { getUnixTime, subDays } from "date-fns"
 import { Option, type Effect } from "effect"
 
 import { runApi, type ApiClient } from "#/shared/api/client.ts"
-import { decodeEventId, decodeIssueId, decodeProjectId } from "#/shared/api/ids.ts"
 import { resolveRangeWindow } from "#/shared/lib/format.ts"
 import { compact } from "#/shared/lib/object.ts"
 import { useInvalidatingMutation } from "#/shared/query/mutations.ts"
@@ -69,17 +71,15 @@ const DEFAULT_ISSUES_RANGE_DAYS = 7
 const statusPayload = (input: IssueStatus | IssueStatusUpdate) =>
   typeof input === "string" ? { status: input } : compact(input)
 
-const issueParams = (projectId: string, issueId: string) => ({
-  projectId: decodeProjectId(projectId),
-  issueId: decodeIssueId(issueId),
+const issueParams = (projectId: ProjectId, issueId: IssueId) => ({
+  projectId,
+  issueId,
 })
 
-const decodeIssueIds = (ids: readonly string[]) => ids.map((id) => decodeIssueId(id))
-
 export const issueQueries = {
-  all: (projectId?: string) => [...projectScope(projectId), "issues"] as const,
-  lists: (projectId?: string) => [...issueQueries.all(projectId), "list"] as const,
-  list: (projectId?: string, filters: IssueListFilters = {}, enabled = true) =>
+  all: (projectId?: ProjectId) => [...projectScope(projectId), "issues"] as const,
+  lists: (projectId?: ProjectId) => [...issueQueries.all(projectId), "list"] as const,
+  list: (projectId?: ProjectId, filters: IssueListFilters = {}, enabled = true) =>
     infiniteQueryOptions({
       queryKey: [...issueQueries.lists(projectId), filters] as const,
       initialPageParam: initialCursor,
@@ -92,7 +92,7 @@ export const issueQueries = {
               return runApi(
                 (api) =>
                   api.issues.listIssues({
-                    params: { projectId: decodeProjectId(projectId) },
+                    params: { projectId },
                     query: compact({
                       ...rest,
                       start:
@@ -113,12 +113,12 @@ export const issueQueries = {
         ).values(),
       ],
     }),
-  details: (projectId?: string) => [...issueQueries.all(projectId), "detail"] as const,
-  detailScope: (projectId?: string, issueId?: string) =>
+  details: (projectId?: ProjectId) => [...issueQueries.all(projectId), "detail"] as const,
+  detailScope: (projectId?: ProjectId, issueId?: IssueId) =>
     [...issueQueries.details(projectId), issueId] as const,
-  overviewPrefix: (projectId?: string, issueId?: string) =>
+  overviewPrefix: (projectId?: ProjectId, issueId?: IssueId) =>
     [...issueQueries.detailScope(projectId, issueId), "overview"] as const,
-  detail: (projectId: string, issueId: string, filters: IssueDetailFilters = {}) =>
+  detail: (projectId: ProjectId, issueId: IssueId, filters: IssueDetailFilters = {}) =>
     queryOptions({
       queryKey: [...issueQueries.overviewPrefix(projectId, issueId), filters] as const,
       queryFn: ({ signal }) =>
@@ -128,9 +128,9 @@ export const issueQueries = {
         ),
     }),
   event: (
-    projectId?: string,
-    issueId?: string,
-    { eventId, query, ...filters }: IssueEventFilters & { readonly eventId?: string } = {},
+    projectId?: ProjectId,
+    issueId?: IssueId,
+    { eventId, query, ...filters }: IssueEventFilters & { readonly eventId?: EventId } = {},
     enabled = true,
   ) => {
     const search = compact({ ...filters, query, eventId })
@@ -146,7 +146,7 @@ export const issueQueries = {
                     query: compact({
                       ...filters,
                       query,
-                      eventId: eventId === undefined ? undefined : decodeEventId(eventId),
+                      eventId,
                     }),
                   }),
                 signal,
@@ -155,8 +155,8 @@ export const issueQueries = {
     })
   },
   tags: (
-    projectId?: string,
-    issueId?: string,
+    projectId?: ProjectId,
+    issueId?: IssueId,
     filters: IssueTagsFilters = { sort: "-count", offset: 0 },
   ) => {
     const { environment, start, end, key, search, sort, offset } = filters
@@ -185,7 +185,7 @@ export const issueQueries = {
           : skipToken,
     })
   },
-  activities: (projectId?: string, issueId?: string) =>
+  activities: (projectId?: ProjectId, issueId?: IssueId) =>
     infiniteQueryOptions({
       queryKey: [...issueQueries.detailScope(projectId, issueId), "activities"] as const,
       initialPageParam: undefined as IssueActivityCursor | undefined,
@@ -203,7 +203,7 @@ export const issueQueries = {
           : skipToken,
       getNextPageParam: (page) => Option.getOrUndefined(page.nextCursor),
     }),
-  occurrences: (projectId?: string, issueId?: string, filters: IssueOccurrenceFilters = {}) =>
+  occurrences: (projectId?: ProjectId, issueId?: IssueId, filters: IssueOccurrenceFilters = {}) =>
     infiniteQueryOptions({
       queryKey: [...issueQueries.detailScope(projectId, issueId), "occurrences", filters] as const,
       initialPageParam: undefined as Cursor | undefined,
@@ -221,7 +221,7 @@ export const issueQueries = {
           : skipToken,
       getNextPageParam: (page) => Option.getOrUndefined(page.nextCursor),
     }),
-  merges: (projectId?: string, issueId?: string) =>
+  merges: (projectId?: ProjectId, issueId?: IssueId) =>
     queryOptions({
       queryKey: [...issueQueries.detailScope(projectId, issueId), "merges"] as const,
       queryFn:
@@ -233,7 +233,7 @@ export const issueQueries = {
               )
           : skipToken,
     }),
-  tagValues: (projectId?: string, key?: string, search?: string) => {
+  tagValues: (projectId?: ProjectId, key?: string, search?: string) => {
     const normalizedSearch = search === "" ? undefined : search
     return queryOptions({
       queryKey: [...issueQueries.all(projectId), "tag-values", key, normalizedSearch] as const,
@@ -243,7 +243,7 @@ export const issueQueries = {
               runApi(
                 (api) =>
                   api.issues.getIssueTagValues({
-                    params: { projectId: decodeProjectId(projectId) },
+                    params: { projectId },
                     query: compact({ key, search: normalizedSearch, limit: 20 }),
                   }),
                 signal,
@@ -251,7 +251,7 @@ export const issueQueries = {
           : skipToken,
     })
   },
-  tagKeys: (projectId?: string, search?: string, limit = 50) => {
+  tagKeys: (projectId?: ProjectId, search?: string, limit = 50) => {
     const normalizedSearch = search === "" ? undefined : search
     return queryOptions({
       queryKey: [...issueQueries.all(projectId), "tag-keys", normalizedSearch, limit] as const,
@@ -260,7 +260,7 @@ export const issueQueries = {
             runApi(
               (api) =>
                 api.issues.getIssueTagKeys({
-                  params: { projectId: decodeProjectId(projectId) },
+                  params: { projectId },
                   query: compact({ search: normalizedSearch, limit }),
                 }),
               signal,
@@ -268,16 +268,12 @@ export const issueQueries = {
         : skipToken,
     })
   },
-  views: (projectId?: string) =>
+  views: (projectId?: ProjectId) =>
     queryOptions({
       queryKey: [...issueQueries.all(projectId), "views"] as const,
       queryFn: hasId(projectId)
         ? ({ signal }) =>
-            runApi(
-              (api) =>
-                api.issues.listSavedViews({ params: { projectId: decodeProjectId(projectId) } }),
-              signal,
-            )
+            runApi((api) => api.issues.listSavedViews({ params: { projectId } }), signal)
         : skipToken,
     }),
 }
@@ -291,43 +287,43 @@ const useIssueMutation = <A, E, TVariables>(
     () => keys,
   )
 
-const issueListAndDetails = (projectId: string): readonly QueryKey[] => [
+const issueListAndDetails = (projectId: ProjectId): readonly QueryKey[] => [
   issueQueries.lists(projectId),
   issueQueries.details(projectId),
 ]
 
-export const useBatchIssueStatus = (projectId: string) =>
+export const useBatchIssueStatus = (projectId: ProjectId) =>
   useIssueMutation(
     issueListAndDetails(projectId),
     (
       api,
-      { ids, status }: { readonly ids: readonly string[]; readonly status: IssueStatusUpdate },
+      { ids, status }: { readonly ids: readonly IssueId[]; readonly status: IssueStatusUpdate },
     ) =>
       api.issues.setIssuesStatus({
-        params: { projectId: decodeProjectId(projectId) },
-        payload: compact({ issueIds: decodeIssueIds(ids), ...status }),
+        params: { projectId },
+        payload: compact({ issueIds: [...ids], ...status }),
       }),
   )
 
-export const useMergeIssues = (projectId: string) =>
-  useIssueMutation(issueListAndDetails(projectId), (api, issueIds: readonly string[]) =>
+export const useMergeIssues = (projectId: ProjectId) =>
+  useIssueMutation(issueListAndDetails(projectId), (api, issueIds: readonly IssueId[]) =>
     api.issues.mergeIssues({
-      params: { projectId: decodeProjectId(projectId) },
-      payload: { issueIds: decodeIssueIds(issueIds) },
+      params: { projectId },
+      payload: { issueIds: [...issueIds] },
     }),
   )
 
-export const useUnmergeIssue = (projectId: string, issueId: string) =>
+export const useUnmergeIssue = (projectId: ProjectId, issueId: IssueId) =>
   useIssueMutation(
     [issueQueries.lists(projectId), issueQueries.detailScope(projectId, issueId)],
-    (api, mergedIssueId: string) =>
+    (api, mergedIssueId: IssueId) =>
       api.issues.unmergeIssue({
         params: issueParams(projectId, issueId),
-        payload: { mergedIssueId: decodeIssueId(mergedIssueId) },
+        payload: { mergedIssueId },
       }),
   )
 
-export const useIssuePriority = (projectId: string) =>
+export const useIssuePriority = (projectId: ProjectId) =>
   useIssueMutation(
     issueListAndDetails(projectId),
     (
@@ -335,20 +331,20 @@ export const useIssuePriority = (projectId: string) =>
       {
         issueIds,
         priority,
-      }: { readonly issueIds: readonly string[]; readonly priority: IssuePriority },
+      }: { readonly issueIds: readonly IssueId[]; readonly priority: IssuePriority },
     ) =>
       api.issues.setIssuesPriority({
-        params: { projectId: decodeProjectId(projectId) },
-        payload: { issueIds: decodeIssueIds(issueIds), priority },
+        params: { projectId },
+        payload: { issueIds: [...issueIds], priority },
       }),
   )
 
-export const useIssueAssignee = (projectId: string) =>
+export const useIssueAssignee = (projectId: ProjectId) =>
   useIssueMutation(
     issueListAndDetails(projectId),
     (
       api,
-      { issueId, assigneeId }: { readonly issueId: string; readonly assigneeId: string | null },
+      { issueId, assigneeId }: { readonly issueId: IssueId; readonly assigneeId: string | null },
     ) =>
       api.issues.setIssueAssignee({
         params: issueParams(projectId, issueId),
@@ -356,27 +352,27 @@ export const useIssueAssignee = (projectId: string) =>
       }),
   )
 
-export const useCreateSavedView = (projectId: string) =>
+export const useCreateSavedView = (projectId: ProjectId) =>
   useIssueMutation([issueQueries.views(projectId).queryKey], (api, payload: SavedIssueViewInput) =>
-    api.issues.createSavedView({ params: { projectId: decodeProjectId(projectId) }, payload }),
+    api.issues.createSavedView({ params: { projectId }, payload }),
   )
 
-export const useUpdateSavedView = (projectId: string) =>
+export const useUpdateSavedView = (projectId: ProjectId) =>
   useIssueMutation(
     [issueQueries.views(projectId).queryKey],
     (api, { viewId, input }: { viewId: string; input: SavedIssueViewInput }) =>
       api.issues.updateSavedView({
-        params: { projectId: decodeProjectId(projectId), viewId },
+        params: { projectId, viewId },
         payload: input,
       }),
   )
 
-export const useDeleteSavedView = (projectId: string) =>
+export const useDeleteSavedView = (projectId: ProjectId) =>
   useIssueMutation([issueQueries.views(projectId).queryKey], (api, viewId: string) =>
-    api.issues.deleteSavedView({ params: { projectId: decodeProjectId(projectId), viewId } }),
+    api.issues.deleteSavedView({ params: { projectId, viewId } }),
   )
 
-export const useIssueStatus = (projectId: string, issueId: string) => {
+export const useIssueStatus = (projectId: ProjectId, issueId: IssueId) => {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: (input: IssueStatus | IssueStatusUpdate) =>
@@ -413,7 +409,7 @@ export const useIssueStatus = (projectId: string, issueId: string) => {
   })
 }
 
-export const useDeleteIssue = (projectId: string, issueId: string) => {
+export const useDeleteIssue = (projectId: ProjectId, issueId: IssueId) => {
   const queryClient = useQueryClient()
   return useMutation({
     mutationFn: () =>

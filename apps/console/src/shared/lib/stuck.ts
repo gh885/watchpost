@@ -1,4 +1,4 @@
-import { useEffect, useState, type RefObject } from "react"
+import { useState, type RefCallback } from "react"
 
 function findScrollRoot(element: HTMLElement): HTMLElement | null {
   let current = element.parentElement
@@ -10,10 +10,12 @@ function findScrollRoot(element: HTMLElement): HTMLElement | null {
   return null
 }
 
-export function useStuck(ref: RefObject<HTMLElement | null>, top: number): boolean {
+export function useStuck(top: number): {
+  readonly ref: RefCallback<HTMLElement>
+  readonly stuck: boolean
+} {
   const [stuck, setStuck] = useState(false)
-  useEffect(() => {
-    const element = ref.current
+  const ref: RefCallback<HTMLElement> = (element) => {
     if (element === null) return undefined
     if (typeof CSS !== "undefined" && CSS.supports("container-type: scroll-state")) return undefined
     const root = findScrollRoot(element)
@@ -33,6 +35,6 @@ export function useStuck(ref: RefObject<HTMLElement | null>, top: number): boole
     return () => {
       observer.disconnect()
     }
-  }, [ref, top])
-  return stuck
+  }
+  return { ref, stuck }
 }

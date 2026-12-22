@@ -1,6 +1,8 @@
-import type { UsageBucket } from "@watchpost/contract"
+import type { ProjectId, UsageBucket } from "@watchpost/contract"
 import { Array, Option } from "effect"
 import type { TFunction } from "i18next"
+
+import { parseProjectId } from "#/shared/api/ids.ts"
 
 import type { UsageCategory } from "./queries.ts"
 
@@ -79,7 +81,7 @@ export const summaryLabel = (
 }
 
 export type ProjectUsageRow = {
-  readonly projectId: string
+  readonly projectId: ProjectId
   readonly totals: UsageTotals
 }
 
@@ -131,12 +133,21 @@ export const accumulateAll = (series: UsageOutcomeSeries): UsageOutcomeSeries =>
   })
 
 export function collectProjectRows(groups: readonly UsageGroup[]): readonly ProjectUsageRow[] {
-  const grouped = Array.groupBy(
-    groups.filter((group) => Option.isSome(group.projectId)),
-    (group) => Option.getOrElse(group.projectId, () => ""),
+  const parsed = groups.flatMap((group) =>
+    Option.match(group.projectId, {
+      onNone: () => [],
+      onSome: (raw) => {
+        const projectId = parseProjectId(raw)
+        return projectId === false ? [] : [{ projectId, group }]
+      },
+    }),
   )
-  return Object.entries(grouped)
-    .map(([projectId, list]) => ({ projectId, totals: collectTotals(list) }))
+  const grouped = Map.groupBy(parsed, (entry) => entry.projectId)
+  return [...grouped]
+    .map(([projectId, entries]) => ({
+      projectId,
+      totals: collectTotals(entries.map((entry) => entry.group)),
+    }))
     .toSorted((left, right) => right.totals.total - left.totals.total)
 }
 

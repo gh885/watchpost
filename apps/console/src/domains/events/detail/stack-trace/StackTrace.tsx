@@ -1,7 +1,7 @@
 import { IconChevron } from "@sentry/icons/chevron"
 import { IconSettings } from "@sentry/icons/settings"
 import { Link } from "@tanstack/react-router"
-import type { StoredEvent } from "@watchpost/contract"
+import type { ProjectId, StoredEvent } from "@watchpost/contract"
 import { Option } from "effect"
 import type { TFunction } from "i18next"
 import { useState } from "react"
@@ -297,7 +297,7 @@ export function EventStackTrace({
   projectId,
 }: {
   readonly event: StoredEvent
-  readonly projectId: string
+  readonly projectId: ProjectId
 }) {
   const { t } = useTranslation("issues")
   const [display, setDisplay] = useState<FrameDisplay>("relevant")

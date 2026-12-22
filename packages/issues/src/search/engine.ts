@@ -245,7 +245,6 @@ export const validateTextValue = (value: FilterToken["value"]): IssueSearchToken
 }
 
 export const validateEnumValues = (
-  value: FilterToken["value"],
   values: readonly string[],
   allowed: ReadonlySet<string>,
   type: IssueSearchInvalidType,
@@ -267,7 +266,6 @@ const invalidDate = (key: string, raw: string): IssueSearchTokenInvalid =>
 
 export const validateLevelValue = (value: FilterToken["value"]): IssueSearchTokenInvalid | null =>
   validateEnumValues(
-    value,
     filterValues(value),
     LEVEL_VALUE_SET,
     ISSUE_SEARCH_INVALID_TYPES.invalidLevelValue,

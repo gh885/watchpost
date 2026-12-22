@@ -1,7 +1,7 @@
 import { useNavigate } from "@tanstack/react-router"
 import { useTable } from "@tanstack/react-table"
-import type { Issue, IssuePriority, IssueTrendRange } from "@watchpost/contract"
-import { useMemo, type MouseEvent } from "react"
+import type { Issue, IssueId, IssuePriority, IssueTrendRange, ProjectId } from "@watchpost/contract"
+import type { MouseEvent } from "react"
 import { useTranslation } from "react-i18next"
 
 import type { IssueStatusUpdate } from "#/domains/issues/queries.ts"
@@ -21,14 +21,14 @@ import { advancePage, IssueBatchHeader, IssuesPagination } from "./IssuesPaginat
 export type IssuesTableProps = {
   readonly issues: readonly Issue[]
   readonly resetKey: string
-  readonly selected: readonly string[]
-  readonly onSelectedChange: (value: readonly string[]) => void
+  readonly selected: readonly IssueId[]
+  readonly onSelectedChange: (value: readonly IssueId[]) => void
   readonly trendRange: IssueTrendRange
   readonly onTrendRangeChange: (value: IssueTrendRange) => void
   readonly userId: string | undefined
   readonly onReset: () => void
   readonly project: {
-    readonly id: string
+    readonly id: ProjectId
     readonly slug: string
     readonly platform: string | undefined
   }
@@ -48,8 +48,8 @@ export type IssuesTableProps = {
     readonly busy: boolean
     readonly members: readonly OrganizationMember[]
     readonly currentUserId: string | undefined
-    readonly onPriorityChange: (issueId: string, priority: IssuePriority) => void
-    readonly onAssigneeChange: (issueId: string, assigneeId: string | null) => void
+    readonly onPriorityChange: (issueId: IssueId, priority: IssuePriority) => void
+    readonly onAssigneeChange: (issueId: IssueId, assigneeId: string | null) => void
   }
   readonly paging: {
     readonly hasNextPage: boolean
@@ -77,13 +77,10 @@ export function IssuesTable({
   const navigate = useNavigate()
   const { pagination, onPaginationChange } = useKeyedPagination(resetKey, issues.length)
   const { read, markRead } = useIssueReadState(`watchpost.issues.read:${userId}:${project.id}`)
-  const selectedSet = useMemo(() => new Set(selected), [selected])
-  const memberById = useMemo(
-    () => new Map(fields.members.map((member) => [member.id, member] as const)),
-    [fields.members],
-  )
+  const selectedSet = new Set(selected)
+  const memberById = new Map(fields.members.map((member) => [member.id, member] as const))
   const toggle = useIssueToggle(resetKey, selected, onSelectedChange)
-  const columns = useMemo(() => createIssueColumns(t), [t])
+  const columns = createIssueColumns(t)
 
   const table = useTable({
     features: issueTableFeatures,

@@ -1,3 +1,4 @@
+import type { ProjectId } from "@watchpost/contract"
 import {
   PERMISSION_RESOURCES,
   scopesFromSelection,
@@ -34,15 +35,15 @@ import {
 } from "./token-permissions.ts"
 
 const INITIAL_LEVELS: PermissionSelection = {}
-const INITIAL_PROJECT_IDS: string[] = []
+const INITIAL_PROJECT_IDS: ProjectId[] = []
 
 export function CreateTokenDialog(p: {
-  readonly projects: readonly { readonly projectId: string; readonly slug: string }[]
+  readonly projects: readonly { readonly projectId: ProjectId; readonly slug: string }[]
   readonly onClose: () => void
   readonly onSubmit: (payload: {
     readonly name?: string | undefined
     readonly scopes: readonly AuthScope[]
-    readonly projectIds: readonly string[]
+    readonly projectIds: readonly ProjectId[]
     readonly expiresInDays?: number | undefined
   }) => Promise<void>
 }) {

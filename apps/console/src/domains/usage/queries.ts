@@ -1,7 +1,7 @@
 import { queryOptions } from "@tanstack/react-query"
+import type { OrganizationId, ProjectId } from "@watchpost/contract"
 
 import { runApi } from "#/shared/api/client.ts"
-import { decodeOrganizationId, decodeProjectId } from "#/shared/api/ids.ts"
 import { organizationScope, projectScope } from "#/shared/query/queries.ts"
 
 export const USAGE_RANGES = ["24h", "7d", "30d"] as const
@@ -22,7 +22,7 @@ export const usageQueries = {
   organization: (
     range: UsageRange,
     groupBy: readonly ("outcome" | "reason" | "project" | "category")[],
-    organizationId: string,
+    organizationId: OrganizationId,
     category: UsageCategory,
   ) =>
     queryOptions({
@@ -37,7 +37,7 @@ export const usageQueries = {
         return runApi(
           (api) =>
             api.usage.getOrganizationUsage({
-              params: { organizationId: decodeOrganizationId(organizationId) },
+              params: { organizationId },
               query: {
                 start: end - seconds,
                 end,
@@ -50,7 +50,7 @@ export const usageQueries = {
         )
       },
     }),
-  project: (projectId: string, category: UsageCategory) =>
+  project: (projectId: ProjectId, category: UsageCategory) =>
     queryOptions({
       queryKey: [...projectScope(projectId), "usage", category] as const,
       queryFn: ({ signal }) => {
@@ -58,7 +58,7 @@ export const usageQueries = {
         return runApi(
           (api) =>
             api.usage.getUsage({
-              params: { projectId: decodeProjectId(projectId) },
+              params: { projectId },
               query: { start: end - DAY_SECONDS, end, category },
             }),
           signal,

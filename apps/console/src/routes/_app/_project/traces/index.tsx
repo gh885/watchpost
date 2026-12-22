@@ -1,8 +1,8 @@
 import { IconArrow } from "@sentry/icons/arrow"
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { createFileRoute, stripSearchParams } from "@tanstack/react-router"
+import type { OrganizationId, ProjectId } from "@watchpost/contract"
 import { Option } from "effect"
-import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
 import { projectSlugMap } from "#/domains/projects/queries.ts"
@@ -66,7 +66,7 @@ function TracesRoute() {
     Route.useLoaderData().now,
   )
   const { t } = useTranslation("traces")
-  const projectSlugs = useMemo(() => projectSlugMap(projects), [projects])
+  const projectSlugs = projectSlugMap(projects)
   if (project === undefined) return null
   const direction = search.direction ?? "desc"
   const allProjectsSelected = search.scope === "all"
@@ -146,10 +146,10 @@ function TracesContent({
   now,
   patch,
 }: {
-  readonly organizationId: string
-  readonly projectId: string
-  readonly filterProjectId: string | undefined
-  readonly projectSlugs: ReadonlyMap<string, string>
+  readonly organizationId: OrganizationId
+  readonly projectId: ProjectId
+  readonly filterProjectId: ProjectId | undefined
+  readonly projectSlugs: ReadonlyMap<ProjectId, string>
   readonly search: TracesSearch
   readonly now: number
   readonly patch: (next: TracesSearchPatch, keepOffset?: boolean) => void

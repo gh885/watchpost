@@ -2,7 +2,6 @@ import { useQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 import { SlugSchema } from "@watchpost/contract"
 import { Option, Schema } from "effect"
-import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
 import { organizationQueries, useActiveOrganization } from "#/domains/organizations/queries.ts"
@@ -41,19 +40,15 @@ function NewProjectRoute() {
   const teams = useQuery(organizationQueries.teams(organizationId))
   const create = useCreateProject()
 
-  const platformOptions = useMemo<readonly SelectFieldOption[]>(
-    () =>
-      PLATFORMS.map((item) => ({
-        value: item.id,
-        label: (
-          <span className="flex items-center gap-2">
-            <ProjectIcon platform={item.id} />
-            {item.label}
-          </span>
-        ),
-      })),
-    [],
-  )
+  const platformOptions: readonly SelectFieldOption[] = PLATFORMS.map((item) => ({
+    value: item.id,
+    label: (
+      <span className="flex items-center gap-2">
+        <ProjectIcon platform={item.id} />
+        {item.label}
+      </span>
+    ),
+  }))
 
   const form = useAppForm({
     defaultValues: {

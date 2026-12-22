@@ -1,4 +1,4 @@
-import { memo, useState } from "react"
+import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import type { OrganizationMember } from "#/domains/organizations/queries.ts"
@@ -20,7 +20,7 @@ import {
   TooltipTrigger,
 } from "@/index.ts"
 
-export const AssigneeMenu = memo(function AssigneeMenu({
+export function AssigneeMenu({
   assigneeId,
   assignee: resolvedAssignee,
   members,
@@ -131,4 +131,4 @@ export const AssigneeMenu = memo(function AssigneeMenu({
       </ComboboxContent>
     </Combobox>
   )
-})
+}

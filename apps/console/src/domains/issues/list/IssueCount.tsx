@@ -1,4 +1,3 @@
-import { memo } from "react"
 import { useTranslation } from "react-i18next"
 
 import { numberFormat } from "#/shared/lib/format.ts"
@@ -17,7 +16,7 @@ const STANDARD_COUNT_OPTIONS: Intl.NumberFormatOptions = {
 const formatCompactCount = (locale: string, count: number): string =>
   numberFormat(locale, count >= 1000 ? COMPACT_COUNT_OPTIONS : STANDARD_COUNT_OPTIONS).format(count)
 
-export const IssueCount = memo(function IssueCount({
+export function IssueCount({
   value,
   lifetime,
   users = false,
@@ -61,4 +60,4 @@ export const IssueCount = memo(function IssueCount({
       </TooltipContent>
     </Tooltip>
   )
-})
+}

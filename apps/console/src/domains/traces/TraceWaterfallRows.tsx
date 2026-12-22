@@ -1,6 +1,7 @@
 import { IconChevron } from "@sentry/icons/chevron"
 import { IconSpan } from "@sentry/icons/span"
 import { IconWarning } from "@sentry/icons/warning"
+import type { ProjectId, TraceId } from "@watchpost/contract"
 import { Number, Option } from "effect"
 import type { CSSProperties } from "react"
 import { useTranslation } from "react-i18next"
@@ -96,7 +97,7 @@ function ErrorLabel({
   )
 }
 
-function TraceLabel({ row, traceId }: { readonly row: TraceRootRow; readonly traceId: string }) {
+function TraceLabel({ row, traceId }: { readonly row: TraceRootRow; readonly traceId: TraceId }) {
   const { t } = useTranslation("issues")
   return (
     <>
@@ -131,11 +132,11 @@ export function RowLeft({
   showProject = false,
 }: {
   readonly row: ContentPreviewRow
-  readonly traceId: string
-  readonly projectSlugs?: ReadonlyMap<string, string> | undefined
+  readonly traceId: TraceId
+  readonly projectSlugs?: ReadonlyMap<ProjectId, string> | undefined
   readonly showProject?: boolean | undefined
 }) {
-  const projectLabel = (projectId: string): string | undefined =>
+  const projectLabel = (projectId: ProjectId): string | undefined =>
     showProject ? (projectSlugs?.get(projectId) ?? projectId) : undefined
   return (
     <div

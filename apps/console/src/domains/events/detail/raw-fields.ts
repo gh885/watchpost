@@ -1,5 +1,5 @@
-import { TraceIdSchema, type StoredEvent } from "@watchpost/contract"
-import { Option, Predicate, Schema } from "effect"
+import type { StoredEvent } from "@watchpost/contract"
+import { Option, Predicate } from "effect"
 
 export type Raw = StoredEvent["raw"]
 
@@ -40,8 +40,6 @@ export function formatUnknownValue(
     return ""
   }
 }
-
-export const isValidTraceId = (traceId: string): boolean => Schema.is(TraceIdSchema)(traceId)
 
 export function isValidHttpUrl(value: string): boolean {
   const parsed = URL.parse(value)

@@ -1,4 +1,4 @@
-import type { IssuePriority } from "@watchpost/contract"
+import type { IssueId, IssuePriority, ProjectId } from "@watchpost/contract"
 import type { TFunction } from "i18next"
 
 import {
@@ -16,8 +16,8 @@ export function useIssueActions({
   t,
   onDeleted,
 }: {
-  readonly projectId: string
-  readonly issueId: string
+  readonly projectId: ProjectId
+  readonly issueId: IssueId
   readonly t: TFunction<"issues">
   readonly onDeleted: () => void
 }) {

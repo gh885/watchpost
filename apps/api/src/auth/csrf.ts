@@ -6,13 +6,7 @@ import { NetAddress } from "effect/net"
 const SAFE_METHODS = new Set(["GET", "HEAD", "OPTIONS"])
 const ALLOWED_FETCH_SITES = new Set(["same-origin", "same-site", "none"])
 
-const originOf = (value: string): string | null => {
-  try {
-    return new URL(value).origin
-  } catch {
-    return null
-  }
-}
+const originOf = (value: string): string | null => URL.parse(value)?.origin ?? null
 
 export const isTrustedProxy = (address: NetAddress.IpAddress) =>
   NetAddress.isLoopback(address) ||

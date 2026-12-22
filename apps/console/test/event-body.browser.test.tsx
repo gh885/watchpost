@@ -1,5 +1,5 @@
 import "#/styles.css"
-import { StoredEventSchema, type StoredEvent } from "@watchpost/contract"
+import { ProjectIdSchema, StoredEventSchema, type StoredEvent } from "@watchpost/contract"
 import { Option, Schema } from "effect"
 import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
@@ -16,6 +16,7 @@ const STICKY_OFFSET = 136
 
 const eventId = "a1000000000040008000000000000001"
 const issueId = "b1000000-0000-4000-8000-000000000001"
+const projectId = Option.getOrThrow(Schema.decodeOption(ProjectIdSchema)("project-1"))
 
 const storedEvent = (): StoredEvent =>
   Option.getOrThrow(
@@ -101,7 +102,7 @@ const renderBody = (): HTMLElement => {
       >
         <div style={{ height: "320px" }} />
         <div className="console-issue-detail flex min-h-full flex-col bg-card">
-          <EventBody event={storedEvent()} projectId="project-1" onShowTag={() => undefined} />
+          <EventBody event={storedEvent()} projectId={projectId} onShowTag={() => undefined} />
         </div>
         <div style={{ height: "600px" }} />
       </div>,

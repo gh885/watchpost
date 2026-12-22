@@ -15,7 +15,10 @@ const NumericProjectIdSchema = Schema.Number.check(
   }),
 )
 
-export const ProjectIdParamSchema = Schema.Union([NonEmptyStringSchema, NumericProjectIdSchema])
+export const ProjectIdParamSchema = Schema.Union([
+  NonEmptyStringSchema,
+  NumericProjectIdSchema,
+]).pipe(Schema.brand("ProjectId"))
 
 export const TimestampParamSchema = Schema.Union([Schema.Finite, Schema.FiniteFromString])
   .check(Schema.isGreaterThan(0))

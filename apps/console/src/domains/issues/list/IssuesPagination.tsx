@@ -1,5 +1,5 @@
 import { IconChevron } from "@sentry/icons/chevron"
-import type { Issue, IssuePriority } from "@watchpost/contract"
+import type { Issue, IssueId, IssuePriority, ProjectId } from "@watchpost/contract"
 import { useTranslation } from "react-i18next"
 
 import type { IssueStatusUpdate } from "#/domains/issues/queries.ts"
@@ -98,13 +98,13 @@ export function IssueBatchHeader({
 }: {
   readonly colSpan: number
   readonly visibleIssues: readonly Issue[]
-  readonly selected: readonly string[]
-  readonly selectedSet: ReadonlySet<string>
+  readonly selected: readonly IssueId[]
+  readonly selectedSet: ReadonlySet<IssueId>
   readonly busy: boolean
   readonly canMerge: boolean
-  readonly projectId: string
+  readonly projectId: ProjectId
   readonly projectSlug: string
-  readonly onSelectedChange: (value: readonly string[]) => void
+  readonly onSelectedChange: (value: readonly IssueId[]) => void
   readonly onStatus: (value: IssueStatusUpdate) => void
   readonly onPriority: (value: IssuePriority) => void
   readonly onMerge: () => void

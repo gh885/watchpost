@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router"
-import type { AlertHitView } from "@watchpost/contract"
+import type { AlertHitView, ProjectId } from "@watchpost/contract"
 import { useTranslation } from "react-i18next"
 
 import { SettingsCard } from "#/domains/settings/SettingsCard.tsx"
@@ -21,7 +21,7 @@ export function AlertHitsCard({
   projectId,
   hits,
 }: {
-  readonly projectId: string
+  readonly projectId: ProjectId
   readonly hits: readonly AlertHitView[]
 }) {
   const { t, i18n } = useTranslation("settings")

@@ -4,7 +4,7 @@ import { IconCopyId } from "@sentry/icons/copyId"
 import { IconGlobe } from "@sentry/icons/globe"
 import { IconProject } from "@sentry/icons/project"
 import { IconReleases } from "@sentry/icons/releases"
-import type { TraceResponse, TraceSpan } from "@watchpost/contract"
+import type { ProjectId, TraceId, TraceResponse, TraceSpan } from "@watchpost/contract"
 import { Option } from "effect"
 import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
@@ -30,12 +30,12 @@ const rootSpanOf = (spans: readonly TraceSpan[]): TraceSpan | undefined => {
 
 const traceProjectLabels = (
   trace: TraceResponse,
-  projectSlugs: ReadonlyMap<string, string> | undefined,
+  projectSlugs: ReadonlyMap<ProjectId, string> | undefined,
   fallbackSlug: string | undefined,
 ): readonly string[] => {
-  const seen = new Set<string>()
+  const seen = new Set<ProjectId>()
   const labels: string[] = []
-  const add = (id: string) => {
+  const add = (id: ProjectId) => {
     if (seen.has(id)) return
     seen.add(id)
     labels.push(projectSlugs?.get(id) ?? id)
@@ -57,9 +57,9 @@ type MetadataItem = {
 
 export type TraceHeaderProps = {
   readonly trace: TraceResponse
-  readonly traceId: string
+  readonly traceId: TraceId
   readonly projectSlug: string | undefined
-  readonly projectSlugs?: ReadonlyMap<string, string> | undefined
+  readonly projectSlugs?: ReadonlyMap<ProjectId, string> | undefined
 }
 
 function traceHeaderData(trace: TraceResponse) {

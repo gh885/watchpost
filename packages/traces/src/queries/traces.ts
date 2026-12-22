@@ -131,31 +131,28 @@ export const listTracesQuery = Effect.fn("TraceStore.listTraces")(function* (
     .orderBy(asc(spans.startTimestamp), asc(spans.spanId), asc(spans.projectId))
     .pipe(atDatabase)
 
-  const spansByTrace = new Map<string, TraceSpanLite[]>()
-  for (const row of detailRows) {
-    const lite: TraceSpanLite = {
-      projectId: row.projectId,
-      spanId: row.spanId,
-      parentSpanId: Option.fromNullishOr(row.parentSpanId),
-      isTransaction: row.isTransaction,
-      op: Option.fromNullishOr(row.op),
-      description: Option.fromNullishOr(row.description),
-      status: Option.fromNullishOr(row.status),
-      startTimestamp: row.startTimestamp,
-      endTimestamp: row.endTimestamp,
-      release: Option.fromNullishOr(row.release),
-      environment: Option.fromNullishOr(row.environment),
-    }
-    const list = spansByTrace.get(row.traceId)
-    if (list === undefined) {
-      spansByTrace.set(row.traceId, [lite])
-    } else {
-      list.push(lite)
-    }
-  }
+  const spansByTrace = Map.groupBy(
+    detailRows.map((row) => {
+      const span: TraceSpanLite = {
+        projectId: row.projectId,
+        spanId: row.spanId,
+        parentSpanId: Option.fromNullishOr(row.parentSpanId),
+        isTransaction: row.isTransaction,
+        op: Option.fromNullishOr(row.op),
+        description: Option.fromNullishOr(row.description),
+        status: Option.fromNullishOr(row.status),
+        startTimestamp: row.startTimestamp,
+        endTimestamp: row.endTimestamp,
+        release: Option.fromNullishOr(row.release),
+        environment: Option.fromNullishOr(row.environment),
+      }
+      return { traceId: row.traceId, span }
+    }),
+    (entry) => entry.traceId,
+  )
 
   const encoded = traceIds.flatMap((traceId) => {
-    const traceSpans = spansByTrace.get(traceId)
+    const traceSpans = spansByTrace.get(traceId)?.map((entry) => entry.span)
     if (traceSpans === undefined || traceSpans.length === 0) return []
     return [buildTraceEntry(traceId, traceSpans, query.breakdownSlices)]
   })

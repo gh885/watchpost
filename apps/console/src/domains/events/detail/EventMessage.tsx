@@ -2,7 +2,7 @@ import { IconOpen } from "@sentry/icons/open"
 import type { StoredEvent } from "@watchpost/contract"
 import { Option } from "effect"
 import { find } from "linkifyjs"
-import { useMemo, type ReactNode } from "react"
+import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
 import { messageFrom } from "./event-view.ts"
@@ -76,7 +76,7 @@ function paramEntries(
 
 export function EventMessage({ event }: { readonly event: StoredEvent }) {
   const { t } = useTranslation("issues")
-  const message = useMemo(() => messageFrom(event), [event])
+  const message = messageFrom(event)
   return Option.match(message, {
     onNone: () => null,
     onSome: (view) => (

@@ -1,6 +1,6 @@
 import { IconCopy } from "@sentry/icons/copy"
 import { Link } from "@tanstack/react-router"
-import type { Issue, IssuePriority } from "@watchpost/contract"
+import type { Issue, IssuePriority, ProjectId } from "@watchpost/contract"
 import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
@@ -26,7 +26,7 @@ import {
 import { IssueDetailActions } from "./HeaderActions.tsx"
 
 export type IssueProject = {
-  readonly projectId: string
+  readonly projectId: ProjectId
   readonly slug: string
   readonly platform: string | undefined
 }

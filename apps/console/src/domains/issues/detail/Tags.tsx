@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query"
+import type { IssueId, ProjectId } from "@watchpost/contract"
 import { useTranslation } from "react-i18next"
 
 import { issueQueries } from "#/domains/issues/queries.ts"
@@ -19,8 +20,8 @@ export function IssueTagsPanel({
   end,
   onShowAll,
 }: {
-  readonly projectId: string
-  readonly issueId: string
+  readonly projectId: ProjectId
+  readonly issueId: IssueId
   readonly environment: string | undefined
   readonly start: number | undefined
   readonly end: number | undefined

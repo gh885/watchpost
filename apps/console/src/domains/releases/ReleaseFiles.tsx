@@ -1,5 +1,5 @@
 import { useQuery } from "@tanstack/react-query"
-import type { ReleaseFileChange } from "@watchpost/contract"
+import type { ProjectId, ReleaseFileChange } from "@watchpost/contract"
 import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
@@ -12,7 +12,7 @@ export function ReleaseFilesPanel({
   projectId,
   version,
 }: {
-  readonly projectId: string | undefined
+  readonly projectId: ProjectId | undefined
   readonly version: string
 }) {
   const { t } = useTranslation("releases")

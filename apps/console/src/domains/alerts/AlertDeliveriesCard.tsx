@@ -1,5 +1,5 @@
 import { useSuspenseQuery } from "@tanstack/react-query"
-import type { DeliveryView } from "@watchpost/contract"
+import type { DeliveryView, ProjectId } from "@watchpost/contract"
 import { Option } from "effect"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
@@ -49,7 +49,7 @@ export function AlertDeliveriesCard({
   projectId,
   canAdmin,
 }: {
-  readonly projectId: string
+  readonly projectId: ProjectId
   readonly canAdmin: boolean
 }) {
   const { t } = useTranslation("settings")
@@ -98,7 +98,7 @@ function AlertDeliveriesList({
   canAdmin,
   state,
 }: {
-  readonly projectId: string
+  readonly projectId: ProjectId
   readonly canAdmin: boolean
   readonly state?: DeliveryState | undefined
 }) {

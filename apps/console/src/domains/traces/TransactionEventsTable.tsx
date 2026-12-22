@@ -5,9 +5,13 @@ import {
   tableFeatures,
   useTable,
 } from "@tanstack/react-table"
-import type { SortDirection, TransactionEventItem, TransactionEventSort } from "@watchpost/contract"
+import type {
+  ProjectId,
+  SortDirection,
+  TransactionEventItem,
+  TransactionEventSort,
+} from "@watchpost/contract"
 import { Option } from "effect"
-import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
 import {
@@ -43,7 +47,7 @@ export function TransactionEventsTable({
   onRetry,
 }: {
   readonly items: readonly TransactionEventItem[]
-  readonly projectId: string
+  readonly projectId: ProjectId
   readonly sort: TransactionEventSort
   readonly direction: SortDirection
   readonly isLoading: boolean
@@ -52,122 +56,120 @@ export function TransactionEventsTable({
   readonly onRetry?: () => void
 }) {
   const { t, i18n } = useTranslation("traces")
-  const columns = useMemo(() => {
-    const statusLabel = t("columns.status")
-    const toggle = (next: TransactionEventSort) => {
-      onSort(next, sort === next && direction === "desc" ? "asc" : "desc")
-    }
-    return columnHelper.columns([
-      columnHelper.display({
-        id: "eventId",
-        header: t("columns.event"),
-        cell: ({ row }) => (
-          <Link
-            to="/traces/$traceId"
-            params={{ traceId: row.original.trace_id }}
-            search={{ projectId, spanId: row.original.span_id }}
-            className="font-mono text-xs text-link hover:underline"
-            title={row.original.event_id}
-          >
-            {row.original.event_id.slice(0, 8)}
-          </Link>
-        ),
-      }),
-      columnHelper.display({
-        id: "trace",
-        header: t("columns.trace"),
-        cell: ({ row }) => (
-          <Link
-            to="/traces/$traceId"
-            params={{ traceId: row.original.trace_id }}
-            search={{ projectId, spanId: row.original.span_id }}
-            className="font-mono text-xs text-link hover:underline"
-            title={row.original.trace_id}
-          >
-            {row.original.trace_id.slice(0, 8)}
-          </Link>
-        ),
-      }),
-      columnHelper.display({
-        id: "user",
-        header: t("columns.user"),
-        cell: ({ row }) => (
-          <span className="text-xs text-muted-foreground">
-            {Option.getOrElse(row.original.user_key, () => "—")}
-          </span>
-        ),
-      }),
-      columnHelper.display({
-        id: "duration",
-        meta: { align: "right" },
-        header: () => (
-          <TraceSortHeader
-            label={t("columns.duration")}
-            active={sort === "duration"}
-            direction={direction}
-            onClick={() => {
-              toggle("duration")
-            }}
-          />
-        ),
-        cell: ({ row }) => (
-          <span className="text-sm tabular-nums">
-            {formatDurationColumn(row.original.duration_ms, i18n.language)}
-          </span>
-        ),
-      }),
-      columnHelper.display({
-        id: "status",
-        header: statusLabel,
-        cell: ({ row }) => {
-          const status = Option.getOrUndefined(row.original.status)
-          if (status === undefined) return <span className="text-xs text-muted-foreground">—</span>
-          return (
-            <Badge variant={NON_FAILURE_STATUSES.has(status) ? "outline" : "destructive"}>
-              {status}
-            </Badge>
-          )
-        },
-      }),
-      columnHelper.display({
-        id: "timestamp",
-        meta: { align: "right" },
-        header: () => (
-          <TraceSortHeader
-            label={t("columns.timestamp")}
-            active={sort === "timestamp"}
-            direction={direction}
-            onClick={() => {
-              toggle("timestamp")
-            }}
-          />
-        ),
-        cell: ({ row }) => (
-          <span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">
-            {formatUtcDateTime(row.original.start_timestamp, i18n.language)}
-          </span>
-        ),
-      }),
-      columnHelper.display({
-        id: "release",
-        header: t("columns.release"),
-        cell: ({ row }) => (
-          <span className="text-xs text-muted-foreground">
-            {Option.getOrElse(row.original.release, () => "—")}
-          </span>
-        ),
-      }),
-      columnHelper.display({
-        id: "environment",
-        header: t("columns.environment"),
-        cell: ({ row }) => (
-          <span className="text-xs text-muted-foreground">
-            {Option.getOrElse(row.original.environment, () => "—")}
-          </span>
-        ),
-      }),
-    ])
-  }, [direction, i18n.language, onSort, projectId, sort, t])
+  const statusLabel = t("columns.status")
+  const toggle = (next: TransactionEventSort) => {
+    onSort(next, sort === next && direction === "desc" ? "asc" : "desc")
+  }
+  const columns = columnHelper.columns([
+    columnHelper.display({
+      id: "eventId",
+      header: t("columns.event"),
+      cell: ({ row }) => (
+        <Link
+          to="/traces/$traceId"
+          params={{ traceId: row.original.trace_id }}
+          search={{ projectId, spanId: row.original.span_id }}
+          className="font-mono text-xs text-link hover:underline"
+          title={row.original.event_id}
+        >
+          {row.original.event_id.slice(0, 8)}
+        </Link>
+      ),
+    }),
+    columnHelper.display({
+      id: "trace",
+      header: t("columns.trace"),
+      cell: ({ row }) => (
+        <Link
+          to="/traces/$traceId"
+          params={{ traceId: row.original.trace_id }}
+          search={{ projectId, spanId: row.original.span_id }}
+          className="font-mono text-xs text-link hover:underline"
+          title={row.original.trace_id}
+        >
+          {row.original.trace_id.slice(0, 8)}
+        </Link>
+      ),
+    }),
+    columnHelper.display({
+      id: "user",
+      header: t("columns.user"),
+      cell: ({ row }) => (
+        <span className="text-xs text-muted-foreground">
+          {Option.getOrElse(row.original.user_key, () => "—")}
+        </span>
+      ),
+    }),
+    columnHelper.display({
+      id: "duration",
+      meta: { align: "right" },
+      header: () => (
+        <TraceSortHeader
+          label={t("columns.duration")}
+          active={sort === "duration"}
+          direction={direction}
+          onClick={() => {
+            toggle("duration")
+          }}
+        />
+      ),
+      cell: ({ row }) => (
+        <span className="text-sm tabular-nums">
+          {formatDurationColumn(row.original.duration_ms, i18n.language)}
+        </span>
+      ),
+    }),
+    columnHelper.display({
+      id: "status",
+      header: statusLabel,
+      cell: ({ row }) => {
+        const status = Option.getOrUndefined(row.original.status)
+        if (status === undefined) return <span className="text-xs text-muted-foreground">—</span>
+        return (
+          <Badge variant={NON_FAILURE_STATUSES.has(status) ? "outline" : "destructive"}>
+            {status}
+          </Badge>
+        )
+      },
+    }),
+    columnHelper.display({
+      id: "timestamp",
+      meta: { align: "right" },
+      header: () => (
+        <TraceSortHeader
+          label={t("columns.timestamp")}
+          active={sort === "timestamp"}
+          direction={direction}
+          onClick={() => {
+            toggle("timestamp")
+          }}
+        />
+      ),
+      cell: ({ row }) => (
+        <span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">
+          {formatUtcDateTime(row.original.start_timestamp, i18n.language)}
+        </span>
+      ),
+    }),
+    columnHelper.display({
+      id: "release",
+      header: t("columns.release"),
+      cell: ({ row }) => (
+        <span className="text-xs text-muted-foreground">
+          {Option.getOrElse(row.original.release, () => "—")}
+        </span>
+      ),
+    }),
+    columnHelper.display({
+      id: "environment",
+      header: t("columns.environment"),
+      cell: ({ row }) => (
+        <span className="text-xs text-muted-foreground">
+          {Option.getOrElse(row.original.environment, () => "—")}
+        </span>
+      ),
+    }),
+  ])
 
   const table = useTable({
     features,
