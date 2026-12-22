@@ -1,10 +1,14 @@
 import { assert, describe, it } from "@effect/vitest"
+import { Option } from "effect"
 
 import {
   buildAlertRulePayload,
   isValidWebhookUrl,
+  MAX_ALERT_ENVIRONMENT_LENGTH,
   MAX_ALERT_RULE_NAME_LENGTH,
   MAX_ALERT_THROTTLE_SECONDS,
+  validateAlertEmails,
+  validateAlertEnvironment,
   validateAlertRuleName,
   validateAlertThreshold,
   validateAlertThrottle,
@@ -53,37 +57,57 @@ describe("报警规则表单校验与载荷构造", () => {
   })
 
   it("buildAlertRulePayload 正确裁剪并拒绝非法输入", () => {
+    assert.strictEqual(validateAlertEnvironment(""), undefined)
+    assert.strictEqual(validateAlertEnvironment("  production  "), undefined)
+    assert.strictEqual(
+      validateAlertEnvironment("e".repeat(MAX_ALERT_ENVIRONMENT_LENGTH + 1)),
+      "environmentTooLong",
+    )
+    assert.strictEqual(validateAlertEnvironment("prod\nstaging"), "environmentInvalid")
+    assert.strictEqual(validateAlertEmails("ops@example.com, oncall@example.com"), undefined)
+    assert.strictEqual(validateAlertEmails("bad-email"), "emailInvalid")
+
     assert.deepStrictEqual(
       buildAlertRulePayload({
         name: "  Spike  ",
+        environment: "  production  ",
         type: "event_frequency",
         threshold: "10",
         windowSeconds: "300",
         throttleSeconds: "60",
         webhook: "  https://hooks.example.com/notify  ",
+        emails: "oncall@example.com, ops@example.com, ONCALL@example.com",
         enabled: true,
       }),
       {
         name: "Spike",
+        environment: Option.some("production"),
         condition: { type: "event_frequency", threshold: 10, window_seconds: 300 },
         throttleSeconds: 60,
         enabled: true,
-        actions: [{ type: "webhook", url: "https://hooks.example.com/notify" }],
+        actions: [
+          { type: "webhook", url: "https://hooks.example.com/notify" },
+          { type: "email", to: "oncall@example.com" },
+          { type: "email", to: "ops@example.com" },
+        ],
       },
     )
 
     assert.deepStrictEqual(
       buildAlertRulePayload({
         name: "New issue",
+        environment: "   ",
         type: "new_issue",
         threshold: "invalid",
         windowSeconds: "0",
         throttleSeconds: "0",
         webhook: "   ",
+        emails: "   ",
         enabled: false,
       }),
       {
         name: "New issue",
+        environment: Option.none(),
         condition: { type: "new_issue" },
         throttleSeconds: 0,
         enabled: false,
@@ -94,11 +118,13 @@ describe("报警规则表单校验与载荷构造", () => {
     assert.isUndefined(
       buildAlertRulePayload({
         name: "Bad hook",
+        environment: "",
         type: "regression",
         threshold: "1",
         windowSeconds: "60",
         throttleSeconds: "60",
         webhook: "ftp://hooks.example.com",
+        emails: "",
         enabled: true,
       }),
     )
@@ -106,11 +132,13 @@ describe("报警规则表单校验与载荷构造", () => {
     assert.isUndefined(
       buildAlertRulePayload({
         name: "Bad throttle",
+        environment: "",
         type: "new_issue",
         threshold: "1",
         windowSeconds: "60",
         throttleSeconds: String(MAX_ALERT_THROTTLE_SECONDS + 1),
         webhook: "",
+        emails: "",
         enabled: true,
       }),
     )

@@ -21,6 +21,7 @@ export type AlertStoreError = AlertError
 
 export type UpdateRuleInput = {
   readonly name: string
+  readonly environment: Option.Option<string>
   readonly condition: AlertCondition
   readonly throttleSeconds: number
   readonly enabled: boolean
@@ -41,6 +42,7 @@ export type HitInput = {
   readonly projectId: ProjectId
   readonly issueId: IssueId
   readonly eventId: typeof EventIdSchema.Type
+  readonly environment: Option.Option<string>
   readonly condition: AlertCondition
   readonly observed: number
   readonly firedAt: number

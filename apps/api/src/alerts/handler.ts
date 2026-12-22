@@ -18,15 +18,20 @@ const validateActions = (
   actions: readonly AlertAction[],
   policy: { readonly allowPrivateTargets: boolean },
 ) =>
-  Effect.forEach(actions, (action) => validateWebhookUrl(action.url, policy), {
-    concurrency: 1,
-    discard: true,
-  })
+  Effect.forEach(
+    actions,
+    (action) => (action.type === "webhook" ? validateWebhookUrl(action.url, policy) : Effect.void),
+    {
+      concurrency: 1,
+      discard: true,
+    },
+  )
 
 const toAlertRuleView = (rule: AlertRule, stats: RuleStats | undefined): AlertRuleView => ({
   id: rule.id,
   projectId: rule.project_id,
   name: rule.name,
+  environment: rule.environment,
   condition: rule.condition,
   throttleSeconds: rule.throttle_seconds,
   enabled: rule.enabled,
@@ -52,14 +57,23 @@ export const alertsHandlers = HttpApiBuilder.group(api, "alerts", (handlers) =>
       createAlertRule: Effect.fn("alerts.createRule")(function* ({ payload }) {
         const projectId = yield* requireProject("alert:write")
         yield* validateActions(payload.actions, webhookPolicy)
-        const rule = yield* store.createRule({ projectId, ...payload })
+        const rule = yield* store.createRule({
+          projectId,
+          ...payload,
+          environment: payload.environment ?? Option.none(),
+        })
         return toAlertRuleView(rule, undefined)
       }),
       updateAlertRule: Effect.fn("alerts.updateRule")(function* ({ params, payload }) {
         const projectId = yield* requireProject("alert:write")
         yield* Effect.annotateCurrentSpan({ ruleId: params.ruleId })
         yield* validateActions(payload.actions, webhookPolicy)
-        const updated = yield* requireFound(store.updateRule(projectId, params.ruleId, payload))
+        const updated = yield* requireFound(
+          store.updateRule(projectId, params.ruleId, {
+            ...payload,
+            environment: payload.environment ?? Option.none(),
+          }),
+        )
         const stats = yield* store.stats(projectId)
         return toAlertRuleView(updated, stats.get(updated.id))
       }),

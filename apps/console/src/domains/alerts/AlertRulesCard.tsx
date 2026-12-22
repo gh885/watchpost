@@ -7,7 +7,7 @@ import { SettingsCard } from "#/domains/settings/SettingsCard.tsx"
 import { formatTime } from "#/shared/lib/format.ts"
 import { Badge, Button, Empty, EmptyDescription, EmptyHeader, EmptyTitle, Switch } from "@/index.ts"
 
-import { alertConditionLabel, alertDurationLabel } from "./alert-labels.ts"
+import { alertActionsSummary, alertConditionLabel, alertDurationLabel } from "./alert-labels.ts"
 
 export function AlertRulesCard({
   rules,
@@ -53,6 +53,9 @@ export function AlertRulesCard({
               <div className="flex min-w-0 flex-1 flex-col gap-1">
                 <div className="flex flex-wrap items-center gap-2">
                   <span className="truncate text-sm font-medium">{rule.name}</span>
+                  <Badge variant="outline">
+                    {Option.getOrElse(rule.environment, () => t("alerts.rules.allEnvironments"))}
+                  </Badge>
                   {!rule.enabled && <Badge variant="outline">{t("alerts.rules.disabled")}</Badge>}
                   {rule.actions.length === 0 && (
                     <Badge variant="outline">{t("alerts.rules.noAction")}</Badge>
@@ -72,9 +75,7 @@ export function AlertRulesCard({
                         value: alertDurationLabel(t, "throttle", rule.throttleSeconds),
                       })}
                   {" · "}
-                  {rule.actions.length === 0
-                    ? t("alerts.rules.actionsNone")
-                    : t("alerts.rules.actionsWebhook", { count: rule.actions.length })}
+                  {alertActionsSummary(t, rule.actions)}
                 </span>
                 <span className="text-xs text-muted-foreground">
                   {Option.match(rule.lastFiredAt, {

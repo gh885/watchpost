@@ -1075,13 +1075,44 @@ sources:
     en-US: 7ec0bed77db34
   settings:alerts.deleteDescription:
     zh-Hans-CN: "7570154493059"
+  settings:alerts.delivery.channelEmail:
+    en-US: 19c08a276fae99
+  settings:alerts.delivery.channelWebhook:
+    en-US: 1e6f9381e745bc
+  settings:alerts.delivery.emptyDescription:
+    en-US: 1a163fb969ba86
+  settings:alerts.dialog.emailInvalid:
+    en-US: a60b0036cbf3b
+  settings:alerts.dialog.emails:
+    en-US: 1434e88c557815
+  settings:alerts.dialog.emailsHint:
+    en-US: 75e2d0258a0c1
+  settings:alerts.dialog.emailsPlaceholder:
+    en-US: dccf734ae6cb0
+  settings:alerts.dialog.environment:
+    en-US: 4269e5ad60a77
+  settings:alerts.dialog.environmentHint:
+    en-US: 1d3508faeecf15
+  settings:alerts.dialog.environmentInvalid:
+    en-US: 181141d5a0adb0
+  settings:alerts.dialog.environmentTooLong:
+    en-US: 5b75c2d4a0d35
   settings:alerts.dialog.throttle:
     zh-Hans-CN: 1c355536fbdeb4
   settings:alerts.dialog.throttleHint:
     zh-Hans-CN: 17c3712e50d918
+  settings:alerts.dialog.tooManyActions:
+    en-US: 1e393fd21d8537
+  settings:alerts.rules.actionsEmail:
+    en-US: 1e65546d27ee9c
   settings:alerts.rules.actionsWebhook:
     zh-Hans-CN: 3f7c15a238b2
+  settings:alerts.rules.allEnvironments:
+    en-US: de915985dd97b
+  settings:alerts.rules.description:
+    en-US: 1738e41a51a037
   settings:alerts.rules.emptyDescription:
+    en-US: 1d5d92b5cb4153
     zh-Hans-CN: 1d5759cf7781f2
   settings:alerts.rules.hitsLabel:
     zh-Hans-CN: 1e5ce2794cf47a

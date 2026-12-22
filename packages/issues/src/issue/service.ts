@@ -56,6 +56,7 @@ export type RecordInput = {
   readonly location: Option.Option<Location>
   readonly level: Option.Option<typeof LevelSchema.Type>
   readonly timestamp: number
+  readonly environment: Option.Option<string>
   readonly release: Option.Option<{ readonly createdAt: number }>
   readonly userKey: Option.Option<string>
 }

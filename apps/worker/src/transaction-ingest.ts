@@ -75,6 +75,7 @@ export const saveTransaction = Effect.fnUntraced(function* (
               location: Option.none(),
               level: Option.some("info"),
               timestamp: data.timestamp,
+              environment,
               userKey,
             })
             yield* deps.issues.recordOccurrence({

@@ -18,6 +18,7 @@ export const NotificationPayloadSchema = Schema.Struct({
   project_id: ProjectIdSchema,
   issue_id: Schema.String.check(Schema.isUUID()),
   event_id: EventIdSchema,
+  environment: Schema.optionalKey(Schema.String),
   condition: AlertConditionSchema,
   observed: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
   fired_at: Schema.Finite,

@@ -606,6 +606,7 @@ withTestPostgresLayer("Worker EventManager 与 consumer 集成不变量", worker
         const rule = yield* alerts.createRule({
           projectId: pid,
           name: "清理验证规则",
+          environment: Option.none(),
           condition: { type: "new_issue" },
           throttleSeconds: 0,
           enabled: true,
@@ -618,6 +619,7 @@ withTestPostgresLayer("Worker EventManager 与 consumer 集成不变量", worker
           projectId: pid,
           issueId: issueId(expiredSaved.issueId),
           eventId: expiredEid,
+          environment: Option.none(),
           condition: rule.condition,
           observed: 1,
           firedAt: expiredSec,
@@ -629,6 +631,7 @@ withTestPostgresLayer("Worker EventManager 与 consumer 集成不变量", worker
           projectId: pid,
           issueId: issueId(freshSaved.issueId),
           eventId: freshEid,
+          environment: Option.none(),
           condition: rule.condition,
           observed: 1,
           firedAt: freshSec,

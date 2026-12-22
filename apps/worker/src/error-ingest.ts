@@ -52,6 +52,7 @@ export const saveErrorEvent = Effect.fnUntraced(function* (
           location,
           level: Option.fromUndefinedOr(data.level),
           timestamp: data.timestamp,
+          environment,
           userKey: eventColumns(event.raw).user,
         })
         yield* linkIssueRelease(

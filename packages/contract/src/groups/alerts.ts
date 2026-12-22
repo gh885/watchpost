@@ -1,6 +1,7 @@
 import {
   AlertActionSchema,
   AlertConditionSchema,
+  AlertEnvironmentSchema,
   AlertHitSchema,
   AlertRuleIdSchema,
   AlertRuleNameSchema,
@@ -29,6 +30,7 @@ export const AlertRuleViewSchema = Schema.Struct({
   id: AlertRuleIdSchema,
   projectId: ProjectIdSchema,
   name: Schema.String,
+  environment: Schema.OptionFromNullOr(AlertEnvironmentSchema),
   condition: AlertConditionSchema,
   throttleSeconds: Schema.Int,
   enabled: Schema.Boolean,
@@ -48,6 +50,7 @@ const recentLimit = Schema.optionalKey(
 
 const rulePayload = Schema.Struct({
   name: AlertRuleNameSchema,
+  environment: Schema.optionalKey(Schema.OptionFromNullOr(AlertEnvironmentSchema)),
   condition: AlertConditionSchema,
   throttleSeconds: AlertThrottleSecondsSchema,
   enabled: Schema.Boolean,

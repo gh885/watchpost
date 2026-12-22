@@ -1,4 +1,5 @@
 import type { AlertRuleView, CreateAlertRuleArgs } from "@watchpost/contract"
+import { Option } from "effect"
 import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -18,7 +19,10 @@ import {
 import { alertRuleErrorLabel } from "./alert-labels.ts"
 import {
   buildAlertRulePayload,
+  MAX_ALERT_ENVIRONMENT_LENGTH,
   MAX_ALERT_RULE_NAME_LENGTH,
+  validateAlertEmails,
+  validateAlertEnvironment,
   validateAlertRuleName,
   validateAlertThreshold,
   validateAlertThrottle,
@@ -35,6 +39,12 @@ export function AlertRuleDialog(p: {
   const { t: tc } = useTranslation("common")
   const { existing } = p
   const freq = existing?.condition.type === "event_frequency" ? existing.condition : undefined
+  const existingWebhook = existing?.actions.find((action) => action.type === "webhook")?.url ?? ""
+  const existingEmails =
+    existing?.actions
+      .filter((action) => action.type === "email")
+      .map((action) => action.to)
+      .join(", ") ?? ""
   const conditionOptions = useMemo<readonly SelectFieldOption[]>(
     () => [
       { value: "new_issue", label: t("alerts.condition.newIssue") },
@@ -47,11 +57,13 @@ export function AlertRuleDialog(p: {
   const form = useAppForm({
     defaultValues: {
       name: existing?.name ?? "",
+      environment: existing === undefined ? "" : Option.getOrElse(existing.environment, () => ""),
       type: existing?.condition.type ?? "new_issue",
       threshold: String(freq?.threshold ?? 10),
       windowSeconds: String(freq?.window_seconds ?? 3600),
       throttleSeconds: String(existing?.throttleSeconds ?? 300),
-      webhook: existing?.actions[0]?.url ?? "",
+      webhook: existingWebhook,
+      emails: existingEmails,
       enabled: existing?.enabled ?? true,
     },
     onSubmit: async ({ value }) => {
@@ -87,6 +99,22 @@ export function AlertRuleDialog(p: {
                 label={t("alerts.dialog.name")}
                 maxLength={MAX_ALERT_RULE_NAME_LENGTH}
                 required
+              />
+            )}
+          </form.AppField>
+          <form.AppField
+            name="environment"
+            validators={{
+              onDynamic: ({ value }) => alertRuleErrorLabel(t, validateAlertEnvironment(value)),
+            }}
+          >
+            {(field) => (
+              <field.TextField
+                label={t("alerts.dialog.environment")}
+                description={t("alerts.dialog.environmentHint")}
+                placeholder="production"
+                maxLength={MAX_ALERT_ENVIRONMENT_LENGTH}
+                spellCheck={false}
               />
             )}
           </form.AppField>
@@ -158,6 +186,25 @@ export function AlertRuleDialog(p: {
                 label={t("alerts.dialog.webhook")}
                 description={t("alerts.dialog.webhookHint")}
                 placeholder="https://example.com/hook"
+                spellCheck={false}
+              />
+            )}
+          </form.AppField>
+          <form.AppField
+            name="emails"
+            validators={{
+              onDynamic: ({ value, fieldApi }) =>
+                alertRuleErrorLabel(
+                  t,
+                  validateAlertEmails(value, fieldApi.form.getFieldValue("webhook").trim() !== ""),
+                ),
+            }}
+          >
+            {(field) => (
+              <field.TextField
+                label={t("alerts.dialog.emails")}
+                description={t("alerts.dialog.emailsHint")}
+                placeholder={t("alerts.dialog.emailsPlaceholder")}
                 spellCheck={false}
               />
             )}

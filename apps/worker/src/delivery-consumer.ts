@@ -4,6 +4,7 @@ import { Cause, Duration, Effect, Layer } from "effect"
 import { HttpClient, HttpClientRequest } from "effect/http"
 
 import type { DeliveryExecution } from "./delivery-lifecycle.ts"
+import { EmailSender } from "./email-sender.ts"
 import { queueConsumer } from "./polling.ts"
 
 const LEASE_SECONDS = 60
@@ -11,6 +12,9 @@ const TIMEOUT_SECONDS = 10
 const BACKOFF_CAP_SECONDS = 300
 
 const setNotificationBody = HttpClientRequest.schemaBodyJson(NotificationPayloadSchema)
+
+const targetLabel = (target: Delivery["target"]): string =>
+  target.type === "webhook" ? target.url : target.to
 
 export const deliveryConsumer = (options: {
   readonly pollMilliseconds: number
@@ -20,10 +24,14 @@ export const deliveryConsumer = (options: {
     Effect.gen(function* () {
       const outbox = yield* NotificationOutbox
       const client = yield* HttpClient.HttpClient
+      const emailSender = yield* EmailSender
 
-      const execute = Effect.fn("notification.deliver")(function* (delivery: Delivery) {
+      const executeWebhook = Effect.fn("notification.webhook")(function* (
+        delivery: Delivery,
+        url: string,
+      ) {
         return yield* Effect.gen(function* () {
-          const request = yield* HttpClientRequest.post(delivery.target.url).pipe(
+          const request = yield* HttpClientRequest.post(url).pipe(
             HttpClientRequest.setHeader("x-watchpost-delivery", delivery.id),
             setNotificationBody(delivery.payload),
           )
@@ -54,6 +62,17 @@ export const deliveryConsumer = (options: {
         )
       })
 
+      const execute = Effect.fn("notification.deliver")(function* (delivery: Delivery) {
+        if (delivery.target.type === "email") {
+          return yield* emailSender.send({
+            deliveryId: delivery.id,
+            to: delivery.target.to,
+            payload: delivery.payload,
+          })
+        }
+        return yield* executeWebhook(delivery, delivery.target.url)
+      })
+
       yield* queueConsumer({
         span: "notification.drain",
         metric: "notification.delivery.outcomes",
@@ -70,7 +89,10 @@ export const deliveryConsumer = (options: {
         fail: (delivery, reason, retryAfter) => outbox.fail(delivery, { reason, retryAfter }),
         completedMetric: () => "delivered",
         onCompleted: (delivery) =>
-          Effect.logDebug("通知已投递", { delivery: delivery.id, rule: delivery.target.url }),
+          Effect.logDebug("通知已投递", {
+            delivery: delivery.id,
+            target: targetLabel(delivery.target),
+          }),
       })
     }),
   )

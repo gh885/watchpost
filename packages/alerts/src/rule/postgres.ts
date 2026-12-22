@@ -30,6 +30,7 @@ const ruleSelection = {
   id: alertRules.id,
   project_id: alertRules.projectId,
   name: alertRules.name,
+  environment: alertRules.environment,
   condition: alertRules.condition,
   throttle_seconds: alertRules.throttleSeconds,
   enabled: alertRules.enabled,
@@ -51,6 +52,7 @@ const ruleTarget = (projectId: ProjectId, ruleId: AlertRuleId) =>
 const encodeRuleFields = Effect.fnUntraced(function* (input: UpdateRuleInput) {
   return {
     name: input.name,
+    environment: Option.getOrNull(input.environment),
     condition: yield* encodeCondition(input.condition).pipe(atDecode),
     throttleSeconds: input.throttleSeconds,
     enabled: input.enabled,

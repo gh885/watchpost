@@ -1,8 +1,11 @@
 import {
   ALERT_CONDITION_VALUES,
   AlertConditionSchema,
+  AlertEmailSchema,
+  AlertEnvironmentSchema,
   AlertRuleSchema,
   validateWebhookUrl,
+  type AlertAction,
 } from "@watchpost/alerts"
 import { alertStoreLayer } from "@watchpost/alerts/db"
 import { AlertStore } from "@watchpost/alerts/service"
@@ -24,6 +27,10 @@ const create = Command.make(
   {
     project,
     name: Flag.String("name").pipe(Flag.withSchema(Schema.NonEmptyString)),
+    environment: Flag.String("environment").pipe(
+      Flag.withSchema(AlertEnvironmentSchema),
+      Flag.optional,
+    ),
     condition: Flag.Literals("condition", ALERT_CONDITION_VALUES).pipe(
       Flag.withDefault("new_issue" as const),
     ),
@@ -34,6 +41,7 @@ const create = Command.make(
       Flag.withDefault(300),
     ),
     webhook: Flag.String("webhook").pipe(Flag.optional),
+    email: Flag.String("email").pipe(Flag.withSchema(AlertEmailSchema), Flag.optional),
     allowPrivateWebhook: Flag.Boolean("allow-private-webhook"),
   },
   Effect.fn("ops.createAlertRule")(function* (input) {
@@ -54,17 +62,22 @@ const create = Command.make(
     const condition = yield* Schema.decodeEffect(AlertConditionSchema)(rawCondition).pipe(
       Effect.orDie,
     )
+    const actions: AlertAction[] = []
+    if (Option.isSome(input.webhook)) {
+      actions.push({ type: "webhook", url: input.webhook.value })
+    }
+    if (Option.isSome(input.email)) {
+      actions.push({ type: "email", to: input.email.value })
+    }
     const rule = yield* (yield* AlertStore)
       .createRule({
         projectId: input.project,
         name: input.name,
+        environment: input.environment,
         condition,
         throttleSeconds: input.throttleSeconds,
         enabled: true,
-        actions: Option.match(input.webhook, {
-          onNone: () => [],
-          onSome: (url) => [{ type: "webhook" as const, url }],
-        }),
+        actions,
       })
       .pipe(Effect.orDie)
     yield* printRule(rule)

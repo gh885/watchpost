@@ -69,6 +69,7 @@ function ProjectAlertsRoute() {
                 ruleId: rule.id,
                 payload: {
                   name: rule.name,
+                  environment: rule.environment,
                   condition: rule.condition,
                   throttleSeconds: rule.throttleSeconds,
                   enabled,

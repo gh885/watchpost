@@ -5,13 +5,15 @@ import { events } from "@watchpost/eventstore/db/schema"
 import { ingestQueueLayer, outcomeStoreLayer } from "@watchpost/inbox/db"
 import { actionLogLayer, issueStoreLayer } from "@watchpost/issues/db"
 import { releaseStoreLayer } from "@watchpost/releases/db"
+import type { SmtpConfig } from "@watchpost/runtime"
 import { webCryptoLayer } from "@watchpost/runtime/runtime"
 import { traceStoreLayer } from "@watchpost/traces/db"
-import { Layer } from "effect"
+import { Layer, Option } from "effect"
 
 import { alertConsumer } from "./alert-consumer.ts"
 import { consumer } from "./consumer.ts"
 import { deliveryConsumer } from "./delivery-consumer.ts"
+import { smtpEmailSenderLayer } from "./email-sender.ts"
 import { EventManager } from "./event-manager.ts"
 import { webhookHttpClientLayer } from "./webhook-http.ts"
 
@@ -23,6 +25,8 @@ export interface WorkerConsumersOptions {
   readonly retryBackoffCapSeconds: number
   readonly deliveryMaxAttempts: number
   readonly allowPrivateWebhookTargets?: boolean
+  readonly smtp?: Option.Option<SmtpConfig>
+  readonly consoleUrl?: string
 }
 
 export const eventManagerStoresLayer = (options: { readonly artifactsRetentionDays: number }) =>
@@ -62,5 +66,9 @@ export const workerConsumersLayer = (options: WorkerConsumersOptions) =>
     Layer.provide([
       EventManager.layer,
       webhookHttpClientLayer({ allowPrivateTargets: options.allowPrivateWebhookTargets ?? false }),
+      smtpEmailSenderLayer({
+        smtp: options.smtp ?? Option.none(),
+        consoleUrl: options.consoleUrl ?? "",
+      }),
     ]),
   )
