@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next"
 import { SettingsCard } from "#/domains/settings/SettingsCard.tsx"
 import { formatTime } from "#/shared/lib/format.ts"
 import { AsyncBoundary } from "#/shared/query/feedback.tsx"
+import { mutationToast } from "#/shared/query/mutations.ts"
 import {
   Badge,
   Button,
@@ -142,7 +143,13 @@ function AlertDeliveriesList({
           busy={retry.isPending}
           language={i18n.language}
           onRetry={() => {
-            retry.mutate(delivery.id)
+            retry.mutate(
+              delivery.id,
+              mutationToast({
+                success: t("alerts.delivery.retried"),
+                error: t("alerts.delivery.retryFailed"),
+              }),
+            )
           }}
         />
       ))}

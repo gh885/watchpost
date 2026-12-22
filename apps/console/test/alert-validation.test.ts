@@ -1,0 +1,118 @@
+import { assert, describe, it } from "@effect/vitest"
+
+import {
+  buildAlertRulePayload,
+  isValidWebhookUrl,
+  MAX_ALERT_RULE_NAME_LENGTH,
+  MAX_ALERT_THROTTLE_SECONDS,
+  validateAlertRuleName,
+  validateAlertThreshold,
+  validateAlertThrottle,
+  validateAlertWebhook,
+  validateAlertWindow,
+} from "#/domains/alerts/validation.ts"
+
+describe("报警规则表单校验与载荷构造", () => {
+  it("规则名校验覆盖空白、合法与超长边界", () => {
+    assert.strictEqual(validateAlertRuleName("   "), "nameRequired")
+    assert.strictEqual(validateAlertRuleName("  high error rate  "), undefined)
+    assert.strictEqual(validateAlertRuleName("a".repeat(MAX_ALERT_RULE_NAME_LENGTH)), undefined)
+    assert.strictEqual(
+      validateAlertRuleName("a".repeat(MAX_ALERT_RULE_NAME_LENGTH + 1)),
+      "nameTooLong",
+    )
+  })
+
+  it("阈值、窗口与静默时间校验符合契约边界", () => {
+    assert.strictEqual(validateAlertThreshold("0"), undefined)
+    assert.strictEqual(validateAlertThreshold("-1"), "nonNegativeInteger")
+    assert.strictEqual(validateAlertThreshold("1.5"), "nonNegativeInteger")
+
+    assert.strictEqual(validateAlertWindow("0"), "positiveInteger")
+    assert.strictEqual(validateAlertWindow("60"), undefined)
+
+    assert.strictEqual(validateAlertThrottle("0"), undefined)
+    assert.strictEqual(validateAlertThrottle(String(MAX_ALERT_THROTTLE_SECONDS)), undefined)
+    assert.strictEqual(
+      validateAlertThrottle(String(MAX_ALERT_THROTTLE_SECONDS + 1)),
+      "throttleRange",
+    )
+    assert.strictEqual(validateAlertThrottle("-5"), "throttleRange")
+  })
+
+  it("Webhook URL 允许留空，非空时只接受合法 http/https 地址", () => {
+    assert.isTrue(isValidWebhookUrl(""))
+    assert.isTrue(isValidWebhookUrl("   "))
+    assert.isTrue(isValidWebhookUrl("https://hooks.example.com/alerts"))
+    assert.isTrue(isValidWebhookUrl("http://alerts.example.com:8080/hook"))
+
+    assert.strictEqual(validateAlertWebhook("ftp://example.com/hook"), "webhookInvalid")
+    assert.strictEqual(validateAlertWebhook("javascript:alert(1)"), "webhookInvalid")
+    assert.strictEqual(validateAlertWebhook("https://example.com/a b"), "webhookInvalid")
+    assert.strictEqual(validateAlertWebhook("not-a-url"), "webhookInvalid")
+  })
+
+  it("buildAlertRulePayload 正确裁剪并拒绝非法输入", () => {
+    assert.deepStrictEqual(
+      buildAlertRulePayload({
+        name: "  Spike  ",
+        type: "event_frequency",
+        threshold: "10",
+        windowSeconds: "300",
+        throttleSeconds: "60",
+        webhook: "  https://hooks.example.com/notify  ",
+        enabled: true,
+      }),
+      {
+        name: "Spike",
+        condition: { type: "event_frequency", threshold: 10, window_seconds: 300 },
+        throttleSeconds: 60,
+        enabled: true,
+        actions: [{ type: "webhook", url: "https://hooks.example.com/notify" }],
+      },
+    )
+
+    assert.deepStrictEqual(
+      buildAlertRulePayload({
+        name: "New issue",
+        type: "new_issue",
+        threshold: "invalid",
+        windowSeconds: "0",
+        throttleSeconds: "0",
+        webhook: "   ",
+        enabled: false,
+      }),
+      {
+        name: "New issue",
+        condition: { type: "new_issue" },
+        throttleSeconds: 0,
+        enabled: false,
+        actions: [],
+      },
+    )
+
+    assert.isUndefined(
+      buildAlertRulePayload({
+        name: "Bad hook",
+        type: "regression",
+        threshold: "1",
+        windowSeconds: "60",
+        throttleSeconds: "60",
+        webhook: "ftp://hooks.example.com",
+        enabled: true,
+      }),
+    )
+
+    assert.isUndefined(
+      buildAlertRulePayload({
+        name: "Bad throttle",
+        type: "new_issue",
+        threshold: "1",
+        windowSeconds: "60",
+        throttleSeconds: String(MAX_ALERT_THROTTLE_SECONDS + 1),
+        webhook: "",
+        enabled: true,
+      }),
+    )
+  })
+})

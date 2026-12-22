@@ -9,8 +9,12 @@ import { useTranslation } from "react-i18next"
 import { dateFormat, numberFormat } from "#/shared/lib/format.ts"
 import { Chart } from "@/components/chart/chart.tsx"
 
-import { USAGE_CHART_BASE, USAGE_TOOLTIP_BASE, usageColorScale } from "./chartOptions.ts"
-import { outcomeLabel } from "./series.ts"
+import {
+  buildUsageTooltipContent,
+  USAGE_CHART_BASE,
+  USAGE_TOOLTIP_BASE,
+  usageColorScale,
+} from "./chartOptions.ts"
 
 const SERIES = [
   { key: "accepted", field: "accepted", color: "var(--color-chart-1)" },
@@ -125,22 +129,15 @@ export function ProjectUsageChart({
       ...USAGE_CHART_BASE,
       tooltip: {
         ...USAGE_TOOLTIP_BASE,
-        content: (points) => {
-          const start = points[0]?.xValue
-          const nonZero = points.filter((point) => point.datum.value > 0)
-          const tooltipRows =
-            nonZero.length === 0
-              ? [{ label: outcomeLabel(t, "total"), value: countFmt.format(0) }]
-              : nonZero.map((point) => ({
-                  label: outcomeLabel(t, point.datum.key),
-                  value: countFmt.format(point.datum.value),
-                  color: SERIES_COLOR[point.datum.key],
-                  active: false,
-                }))
-          return typeof start === "number"
-            ? { title: labelOf(start), rows: tooltipRows }
-            : { rows: tooltipRows }
-        },
+        content: (points) =>
+          buildUsageTooltipContent({
+            points,
+            keyOf: (datum) => datum.key,
+            colors: SERIES_COLOR,
+            formatX: labelOf,
+            countFmt,
+            t,
+          }),
       },
     })
   }, [buckets, i18n.language, t])

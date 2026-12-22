@@ -1,6 +1,6 @@
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
-import { Option } from "effect"
+import { Equal, Option } from "effect"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -14,6 +14,7 @@ import { ProjectUsageChart } from "#/domains/usage/ProjectUsageChart.tsx"
 import { usageQueries, type UsageCategory } from "#/domains/usage/queries.ts"
 import { categoryLabel, outcomeLabel } from "#/domains/usage/series.ts"
 import { PageHeader } from "#/layout/PageHeader.tsx"
+import { UnsavedChangesBlocker } from "#/layout/RouteFeedback.tsx"
 import { numberFormat } from "#/shared/lib/format.ts"
 import { QueryError } from "#/shared/query/feedback.tsx"
 import { mutationToast } from "#/shared/query/mutations.ts"
@@ -78,8 +79,10 @@ function QuotaConfigCard({
         eventQuotaPerHour?: Option.Option<number>
         transactionQuotaPerHour?: Option.Option<number>
       } = {}
-      if (errorQuota !== config.data.eventQuotaPerHour) payload.eventQuotaPerHour = errorQuota
-      if (transactionQuota !== config.data.transactionQuotaPerHour) {
+      if (!Equal.equals(errorQuota, config.data.eventQuotaPerHour)) {
+        payload.eventQuotaPerHour = errorQuota
+      }
+      if (!Equal.equals(transactionQuota, config.data.transactionQuotaPerHour)) {
         payload.transactionQuotaPerHour = transactionQuota
       }
       try {
@@ -149,12 +152,16 @@ function QuotaConfigCard({
               unchanged:
                 state.values.errorQuota.trim() === initialError &&
                 state.values.transactionQuota.trim() === initialTransaction,
+              submitting: state.isSubmitting,
             })}
           >
-            {({ unchanged }) => (
-              <form.SubmitButton disabled={!canAdmin || unchanged || update.isPending}>
-                {t("quotas.save")}
-              </form.SubmitButton>
+            {({ unchanged, submitting }) => (
+              <>
+                <UnsavedChangesBlocker when={canAdmin && !unchanged && !submitting} />
+                <form.SubmitButton disabled={!canAdmin || unchanged || update.isPending}>
+                  {t("quotas.save")}
+                </form.SubmitButton>
+              </>
             )}
           </form.Subscribe>
         </div>

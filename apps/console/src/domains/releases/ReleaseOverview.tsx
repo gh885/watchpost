@@ -8,6 +8,7 @@ import { useTranslation } from "react-i18next"
 import validSemver from "semver/functions/valid"
 
 import { dateFormat, formatRelativeTime, numberFormat } from "#/shared/lib/format.ts"
+import { compact } from "#/shared/lib/object.ts"
 import { Button, buttonVariants, TableCell, TableRow } from "@/index.ts"
 
 import { releaseQueries } from "./queries.ts"
@@ -53,7 +54,7 @@ function ReleaseIssuesSection({ projectId, version }: ReleaseTarget) {
         ))}
         <Link
           to="/issues"
-          search={{ release: version }}
+          search={compact({ projectId, release: version })}
           className={buttonVariants({ variant: "outline", size: "sm", className: "ml-auto" })}
         >
           {t("detail.openInIssues")}
@@ -76,6 +77,7 @@ function ReleaseIssuesSection({ projectId, version }: ReleaseTarget) {
               <Link
                 to="/issues/$issueId"
                 params={{ issueId: issue.id }}
+                search={compact({ projectId })}
                 className="block max-w-96 truncate hover:underline"
               >
                 {issue.title}

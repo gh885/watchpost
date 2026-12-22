@@ -190,7 +190,11 @@ function ProjectKeysRoute() {
           if (dialog.kind === "delete") {
             remove.mutate(
               dialog.publicKey,
-              mutationToast({ success: t("keys.deleted"), onSuccess: close }),
+              mutationToast({
+                success: t("keys.deleted"),
+                error: t("keys.deleteFailed"),
+                onSuccess: close,
+              }),
             )
           }
         }}
