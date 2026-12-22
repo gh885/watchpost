@@ -15,6 +15,7 @@
     "@effect/platform-node": "catalog:",
     "@watchpost/alerts": "workspace:*",
     "@watchpost/artifacts": "workspace:*",
+    "@watchpost/contract": "workspace:*",
     "@watchpost/events": "workspace:*",
     "@watchpost/eventstore": "workspace:*",
     "@watchpost/failure": "workspace:*",

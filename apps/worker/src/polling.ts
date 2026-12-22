@@ -1,10 +1,22 @@
 import type { RecordedAction } from "@watchpost/issues"
 import { ActionLog } from "@watchpost/issues/service"
-import { Cause, Duration, Effect, Layer, Metric, Option, Schedule } from "effect"
+import {
+  Cause,
+  Deferred,
+  Duration,
+  Effect,
+  Fiber,
+  Layer,
+  Metric,
+  Option,
+  Ref,
+  Schedule,
+} from "effect"
 
 import { runDeliveryLifecycle, type DeliveryExecution } from "./delivery_lifecycle.ts"
 
 const ACTION_BATCH_SIZE = 100
+const DRAIN_TIMEOUT = Duration.seconds(10)
 
 export type DeliveryItem = { readonly id: string; readonly attempts: number }
 
@@ -23,22 +35,34 @@ export const periodicTask = <A, E, R>(
   )
 
 const runPollLoop = <E, R>(
-  step: Effect.Effect<void, E, R>,
+  step: (waitIdle: (duration: Duration.Input) => Effect.Effect<void>) => Effect.Effect<void, E, R>,
   errorMessage: string,
-  concurrency?: number,
-) => {
-  const loop = step.pipe(
-    Effect.catchCauseIf(
-      (cause) => !Cause.hasInterrupts(cause),
-      (cause) =>
-        Effect.logError(errorMessage, cause).pipe(Effect.andThen(Effect.sleep("1 second"))),
-    ),
-    Effect.repeat(Schedule.forever),
-  )
-  return concurrency === undefined
-    ? loop
-    : Effect.replicateEffect(Effect.forkScoped(loop), concurrency, { discard: true })
-}
+  concurrency = 1,
+) =>
+  Effect.gen(function* () {
+    const stopping = yield* Ref.make(false)
+    const stopSignal = yield* Deferred.make<void>()
+    const waitIdle = (duration: Duration.Input) =>
+      Deferred.await(stopSignal).pipe(Effect.timeoutOrElse({ duration, orElse: () => Effect.void }))
+    const iteration = step(waitIdle).pipe(
+      Effect.catchCauseIf(
+        (cause) => !Cause.hasInterrupts(cause),
+        (cause) => Effect.logError(errorMessage, cause).pipe(Effect.andThen(waitIdle("1 second"))),
+      ),
+    )
+    const loop: Effect.Effect<void, E, R> = Effect.flatMap(Ref.get(stopping), (stopped) =>
+      stopped ? Effect.void : Effect.flatMap(iteration, () => loop),
+    )
+    const fibers = yield* Effect.replicateEffect(Effect.forkDetach(loop), concurrency)
+    yield* Effect.addFinalizer(() =>
+      Effect.gen(function* () {
+        yield* Ref.set(stopping, true)
+        yield* Deferred.succeed(stopSignal, undefined)
+        const completed = yield* Fiber.awaitAll(fibers).pipe(Effect.timeoutOption(DRAIN_TIMEOUT))
+        if (Option.isNone(completed)) yield* Fiber.interruptAll(fibers)
+      }),
+    )
+  })
 
 export const actionLogConsumer = <E, R>(options: {
   readonly consumerName: string
@@ -52,12 +76,14 @@ export const actionLogConsumer = <E, R>(options: {
   Layer.effectDiscard(
     Effect.gen(function* () {
       const log = yield* ActionLog
-      const drain = Effect.fn(options.span)(function* () {
+      const drain = Effect.fn(options.span)(function* (
+        waitIdle: (duration: Duration.Input) => Effect.Effect<void>,
+      ) {
         const cursor = yield* log.cursor(options.consumerName)
         const entries = yield* log.read({ cursor, limit: ACTION_BATCH_SIZE })
         const last = entries.at(-1)
         if (last === undefined) {
-          yield* Effect.sleep(Duration.millis(options.pollMilliseconds))
+          yield* waitIdle(Duration.millis(options.pollMilliseconds))
           return
         }
         yield* options.process(entries)
@@ -68,7 +94,7 @@ export const actionLogConsumer = <E, R>(options: {
           position: last.position,
         })
       })
-      yield* runPollLoop(drain(), options.errorMessage)
+      yield* runPollLoop(drain, options.errorMessage)
     }),
   )
 
@@ -97,10 +123,12 @@ export const queueConsumer = <D extends DeliveryItem, A, F, E, R, EE = never, ER
   readonly onFailed?: (delivery: D, failure: F) => Effect.Effect<void, E, R>
 }) => {
   const outcomes = Metric.frequency(config.metric)
-  const poll = Effect.fn(config.span)(function* () {
+  const poll = Effect.fn(config.span)(function* (
+    waitIdle: (duration: Duration.Input) => Effect.Effect<void>,
+  ) {
     const claimed = yield* config.claim
     if (Option.isNone(claimed)) {
-      yield* Effect.sleep(Duration.millis(config.pollMilliseconds))
+      yield* waitIdle(Duration.millis(config.pollMilliseconds))
       return
     }
     const delivery = claimed.value
@@ -134,5 +162,5 @@ export const queueConsumer = <D extends DeliveryItem, A, F, E, R, EE = never, ER
       yield* Effect.logDebug("租约已失效", { [config.deliveryLogKey]: delivery.id })
     }
   })
-  return runPollLoop(poll(), config.errorMessage, config.concurrency)
+  return runPollLoop(poll, config.errorMessage, config.concurrency)
 }

@@ -18,7 +18,8 @@ import {
   UnavailableError,
 } from "@watchpost/failure"
 import { ProjectIdSchema } from "@watchpost/projects"
-import { Effect, Layer, Schema } from "effect"
+import { databaseHealth } from "@watchpost/runtime/health"
+import { Layer, Schema } from "effect"
 import {
   HttpApi,
   HttpApiBuilder,
@@ -59,9 +60,7 @@ const api = HttpApi.make("relay")
 
 export const apiRoutes = HttpApiBuilder.layer(api).pipe(
   Layer.provide([
-    HttpApiBuilder.group(api, "health", (handlers) =>
-      handlers.handle("health", () => Effect.succeed({ ok: true })),
-    ),
+    HttpApiBuilder.group(api, "health", (handlers) => handlers.handleAll(databaseHealth)),
     HttpApiBuilder.group(api, "envelope", (handlers) =>
       handlers.handleRaw("envelope", handleEnvelope),
     ),

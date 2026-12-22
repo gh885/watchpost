@@ -1,9 +1,12 @@
-import type { UnavailableError } from "@watchpost/failure"
+import { UnavailableError } from "@watchpost/failure"
+import { sql } from "drizzle-orm"
 import { DrizzlePostgresClient } from "drizzle-orm/postgres/client/effect/node"
 import * as PostgresDrizzle from "drizzle-orm/postgres/effect"
-import { Context, Effect, Layer, type Redacted, String as Str } from "effect"
+import { Context, Duration, Effect, Layer, type Redacted, String as Str } from "effect"
 
 import { atDatabase, type DatabaseFault, isDatabaseFault } from "./failure.ts"
+
+const PING_TIMEOUT = Duration.seconds(2)
 
 export type Connection = Effect.Success<ReturnType<typeof PostgresDrizzle.makeWithDefaults>>
 
@@ -14,6 +17,7 @@ export class Db extends Context.Service<Db, Queryable>()("watchpost/postgres/Db"
 export class Database extends Context.Service<
   Database,
   {
+    readonly ping: Effect.Effect<void, UnavailableError>
     readonly transaction: <A, E, R>(
       body: Effect.Effect<A, E | DatabaseFault, Db | R>,
     ) => Effect.Effect<A, Exclude<E, DatabaseFault> | UnavailableError, Exclude<R, Db>>
@@ -28,6 +32,15 @@ export const live = (options: {
     Effect.gen(function* () {
       const connection = yield* PostgresDrizzle.makeWithDefaults().pipe(Effect.orDie)
       const database = Database.of({
+        ping: connection.execute(sql`select 1`).pipe(
+          atDatabase,
+          Effect.timeoutOrElse({
+            duration: PING_TIMEOUT,
+            orElse: () =>
+              Effect.fail(new UnavailableError({ detail: "数据库连接超时", reason: "Timeout" })),
+          }),
+          Effect.asVoid,
+        ),
         transaction: (body) =>
           connection
             .transaction((tx) => Effect.provideService(body, Db, tx))

@@ -1,0 +1,15 @@
+.git
+.github
+.claude
+.tanstack
+node_modules
+**/node_modules
+**/dist
+coverage
+test-results
+playwright-report
+.env
+.env.*
+!.env.example
+.npmrc
+*.log
