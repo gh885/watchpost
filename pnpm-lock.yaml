@@ -822,6 +822,9 @@ importers:
       '@watchpost/events':
         specifier: workspace:*
         version: link:../../packages/events
+      '@watchpost/eventstore':
+        specifier: workspace:*
+        version: link:../../packages/eventstore
       '@watchpost/failure':
         specifier: workspace:*
         version: link:../../packages/failure

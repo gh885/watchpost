@@ -1,5 +1,6 @@
 import { AlertRuleIdSchema } from "@watchpost/alerts"
 import { EventIdSchema } from "@watchpost/events/interfaces"
+import { AttachmentIdSchema, FeedbackIdSchema } from "@watchpost/eventstore"
 import { IssueIdSchema } from "@watchpost/issues"
 import { ProjectIdSchema, PublicKeySchema } from "@watchpost/projects"
 import { Schema } from "effect"
@@ -11,6 +12,11 @@ export const projectParams = <const Fields extends Schema.Struct.Fields>(extra: 
 
 export const ProjectParamsSchema = Schema.Struct({ projectId: ProjectIdSchema })
 export const EventParamsSchema = projectParams({ eventId: EventIdSchema })
+export const EventAttachmentParamsSchema = projectParams({
+  eventId: EventIdSchema,
+  attachmentId: AttachmentIdSchema,
+})
+export const FeedbackParamsSchema = projectParams({ feedbackId: FeedbackIdSchema })
 export const IssueParamsSchema = projectParams({ issueId: IssueIdSchema })
 export const SavedViewParamsSchema = projectParams({ viewId: UuidSchema })
 export const AlertRuleParamsSchema = projectParams({ ruleId: AlertRuleIdSchema })

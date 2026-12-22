@@ -1,5 +1,5 @@
 import type { ProjectEvent } from "@watchpost/events/interfaces"
-import type { EventStore } from "@watchpost/eventstore/service"
+import type { AttachmentStore, EventStore, UserFeedbackStore } from "@watchpost/eventstore/service"
 import type { IngestError } from "@watchpost/inbox/service"
 import type { IssueStore } from "@watchpost/issues/service"
 import type { Database, Db } from "@watchpost/postgres"
@@ -36,6 +36,8 @@ export const textEncoder = new TextEncoder()
 
 export interface IngestDeps {
   readonly events: EventStore["Service"]
+  readonly attachments: AttachmentStore["Service"]
+  readonly feedback: UserFeedbackStore["Service"]
   readonly issues: IssueStore["Service"]
   readonly releases: ReleaseStore["Service"]
   readonly database: Database["Service"]

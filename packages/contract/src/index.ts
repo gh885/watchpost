@@ -1,6 +1,7 @@
 import type { alertsGroup } from "./groups/alerts.ts"
 import type { EndpointArgs } from "./groups/endpoint.ts"
 import type { eventsGroup } from "./groups/events.ts"
+import type { feedbackGroup } from "./groups/feedback.ts"
 import type { issuesGroup } from "./groups/issues.ts"
 import type { projectsGroup } from "./groups/projects.ts"
 import type { tokensGroup } from "./groups/tokens.ts"
@@ -69,6 +70,7 @@ export { PAGE_LIMIT_MAX } from "./schema/pagination.ts"
 export type CreateTokenArgs = EndpointArgs<typeof tokensGroup, "createToken">
 export type CreateAlertRuleArgs = EndpointArgs<typeof alertsGroup, "createAlertRule">
 export type ListEventsArgs = EndpointArgs<typeof eventsGroup, "listEvents">
+export type ListFeedbackArgs = EndpointArgs<typeof feedbackGroup, "listFeedback">
 export type GetIssueArgs = EndpointArgs<typeof issuesGroup, "getIssue">
 export type ListIssuesArgs = EndpointArgs<typeof issuesGroup, "listIssues">
 export type ListIssueOccurrencesArgs = EndpointArgs<typeof issuesGroup, "listIssueOccurrences">
@@ -94,12 +96,34 @@ export {
   type Level,
 } from "@watchpost/events/interfaces"
 export {
+  AttachmentIdSchema,
+  CreateUserFeedbackInputSchema,
+  EventAttachmentSchema,
   EventSummarySchema,
+  FEEDBACK_EMAIL_MAX_LENGTH,
+  FEEDBACK_MESSAGE_MAX_LENGTH,
+  FEEDBACK_NAME_MAX_LENGTH,
+  FEEDBACK_SOURCE_VALUES,
+  FEEDBACK_STATUS_VALUES,
+  FEEDBACK_URL_MAX_LENGTH,
+  FeedbackIdSchema,
+  FeedbackSourceSchema,
+  FeedbackStatusSchema,
+  MAX_ATTACHMENT_BYTES,
   StoredEventSchema,
   TraceErrorSchema,
+  UserFeedbackSchema,
+  isPreviewableImageContentType,
+  type AttachmentId,
+  type CreateUserFeedbackInput,
+  type EventAttachment,
   type EventSummary,
+  type FeedbackId,
+  type FeedbackSource,
+  type FeedbackStatus,
   type StoredEvent,
   type TraceError,
+  type UserFeedback,
 } from "@watchpost/eventstore"
 export {
   DATA_CATEGORY_VALUES,

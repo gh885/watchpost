@@ -1,4 +1,12 @@
+export { decodeAttachments, type DecodedAttachment } from "./attachment.ts"
 export { decodeEvent, UnreadableEvent, type DecodedEvent } from "./event.ts"
+export {
+  decodeFeedback,
+  FeedbackErrorSchema,
+  UnreadableFeedback,
+  type DecodedFeedback,
+  type FeedbackErrorCode,
+} from "./feedback.ts"
 export {
   parseEnvelope,
   type Envelope,

@@ -269,6 +269,7 @@ function IssueDetailContent({
                 projectId={projectId}
                 projectSlug={project.slug}
                 projectSlugs={projectSlugs}
+                canWrite={canWrite}
                 filters={filters}
                 search={search}
                 onSearchChange={onSearchChange}

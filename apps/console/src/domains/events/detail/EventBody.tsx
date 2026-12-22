@@ -15,6 +15,7 @@ import { Button } from "@/index.ts"
 
 import { EventBreadcrumbs } from "./breadcrumbs/Breadcrumbs.tsx"
 import { eventViewFrom } from "./event-view.ts"
+import { EventAttachmentsSection } from "./EventAttachmentsSection.tsx"
 import { EventContexts } from "./EventContexts.tsx"
 import { EventExtra } from "./EventExtra.tsx"
 import { EventGroupingInfo } from "./EventGroupingInfo.tsx"
@@ -35,12 +36,14 @@ export function EventBody({
   organizationId,
   projectId,
   projectSlugs,
+  canWrite = false,
   onShowTag,
 }: {
   readonly event: StoredEvent
   readonly organizationId?: OrganizationId | undefined
   readonly projectId: ProjectId
   readonly projectSlugs?: ReadonlyMap<ProjectId, string> | undefined
+  readonly canWrite?: boolean
   readonly onShowTag: (key: string) => void
 }) {
   const { t, i18n } = useTranslation("issues")
@@ -202,6 +205,13 @@ export function EventBody({
         <EventExtra event={event} />
         <EventSdk event={event} />
         <EventGroupingInfo event={event} />
+        {organizationId !== undefined && (
+          <EventAttachmentsSection
+            projectId={projectId}
+            eventId={data.event_id}
+            canWrite={canWrite}
+          />
+        )}
       </div>
     </article>
   )

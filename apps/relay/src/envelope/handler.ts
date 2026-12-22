@@ -16,6 +16,13 @@ import { HttpServerRequest, HttpServerRespondable, HttpServerResponse } from "ef
 import { readSentryAuth } from "./auth.ts"
 import { readEnvelopeBody } from "./body.ts"
 import { readClientReports } from "./client-report.ts"
+import {
+  persistAttachments,
+  persistFeedback,
+  readAttachments,
+  readFeedback,
+  resolveHeaderEventId,
+} from "./items.ts"
 import { readEvent } from "./payload.ts"
 
 const QUOTA_WINDOW_SECONDS = 3600
@@ -36,7 +43,9 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
   const outcomes = yield* OutcomeStore
   const configuredLimit = yield* HttpServerRequest.MaxBodySize
   const maxEventBytes =
-    configuredLimit === undefined ? DEFAULT_MAX_EVENT_BYTES : Number(configuredLimit)
+    configuredLimit === undefined
+      ? DEFAULT_MAX_EVENT_BYTES
+      : Math.min(Number(configuredLimit), DEFAULT_MAX_EVENT_BYTES)
 
   const recordOutcome = (
     outcome: OutcomeRecord["outcome"],
@@ -88,6 +97,19 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
       }),
     ),
   )
+
+  const feedback = yield* readFeedback(envelope).pipe(
+    Effect.tapError(() =>
+      recordOutcome("invalid", {
+        reason: "invalid_feedback",
+        ignore: true,
+        category: "feedback",
+      }),
+    ),
+  )
+
+  const attachments = readAttachments(envelope)
+
   if (Option.isSome(event)) {
     const category = categoryOfEventType(event.value.event.type)
     const quota = Option.getOrNull(
@@ -114,6 +136,33 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
         )
       }
     }
+  }
+
+  const primaryEventId = Option.orElse(
+    Option.map(event, (value) => value.event.event_id),
+    () => Option.map(feedback, (value) => value.event_id),
+  )
+  const envelopeEventId = Option.orElse(primaryEventId, () => resolveHeaderEventId(envelope))
+
+  yield* persistAttachments({
+    projectId,
+    eventId: envelopeEventId,
+    attachments,
+    receivedAt,
+    recordOutcome,
+  })
+
+  if (Option.isSome(feedback)) {
+    yield* persistFeedback({
+      projectId,
+      feedback: feedback.value,
+      receivedAt,
+      recordOutcome,
+    })
+  }
+
+  if (Option.isSome(event)) {
+    const category = categoryOfEventType(event.value.event.type)
     const inserted = yield* (yield* IngestQueue).insert({
       version: 1,
       event: { project_id: projectId, event: event.value.event, raw: event.value.raw },
@@ -126,5 +175,9 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
     }
   }
 
-  return { id: Option.getOrNull(Option.map(event, (value) => value.event.event_id)) }
+  const responseId = Option.orElse(primaryEventId, () =>
+    attachments.length > 0 ? envelopeEventId : Option.none(),
+  )
+
+  return { id: Option.getOrNull(responseId) }
 })

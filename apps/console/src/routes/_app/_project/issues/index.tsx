@@ -12,6 +12,7 @@ import { sessionQueries } from "#/auth/client.ts"
 import { IssueAssistantActions } from "#/domains/issues/controls/IssueAssistantActions.tsx"
 import { IssuesFeedBody } from "#/domains/issues/list/IssuesFeedBody.tsx"
 import { IssuesToolbar } from "#/domains/issues/list/IssuesToolbar.tsx"
+import { ProjectFeedbackView } from "#/domains/issues/list/ProjectFeedbackView.tsx"
 import { SavedIssueViews } from "#/domains/issues/list/SavedIssueViews.tsx"
 import { issueQueries } from "#/domains/issues/queries.ts"
 import {
@@ -135,6 +136,14 @@ function IssuesRoute() {
         <div className="console-issues-content">
           {view === "views" ? (
             <SavedIssueViews projectId={project.projectId} />
+          ) : view === "feedback" ? (
+            <ProjectFeedbackView
+              projectId={project.projectId}
+              environment={filters.environments?.[0]}
+              start={filters.start}
+              end={filters.end}
+              canWrite={project.canWrite}
+            />
           ) : !LIVE_VIEWS.has(view) ? (
             <Empty>
               <EmptyHeader>
