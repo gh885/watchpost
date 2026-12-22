@@ -3,7 +3,7 @@ import type { Issue } from "@watchpost/contract"
 import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
-import { occurrenceKeys } from "#/domains/events/detail/event-view.ts"
+import { occurrenceKeys } from "#/domains/events/detail/raw-fields.ts"
 import { frameLocation } from "#/domains/events/detail/stack-trace/frames.ts"
 import { eventQueries } from "#/domains/events/queries.ts"
 import { HoverCard, HoverCardContent, HoverCardTrigger } from "@/index.ts"

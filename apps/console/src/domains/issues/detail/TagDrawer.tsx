@@ -2,13 +2,13 @@ import { IconChevron } from "@sentry/icons/chevron"
 import { IconClose } from "@sentry/icons/close"
 import { useQuery } from "@tanstack/react-query"
 import type { IssueTagSort } from "@watchpost/contract"
+import type { TFunction } from "i18next"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { issueQueries } from "#/domains/issues/queries.ts"
-import { formatTime } from "#/shared/lib/format.ts"
 import { compact } from "#/shared/lib/object.ts"
-import { QueryError, QueryPendingSkeleton } from "#/shared/query/feedback.tsx"
+import { QueryError, QueryPendingSkeleton } from "#/shared/query/QueryFeedback.tsx"
 import { SearchInput } from "#/shared/ui/SearchInput.tsx"
 import {
   Button,
@@ -19,14 +19,9 @@ import {
   EmptyDescription,
   EmptyHeader,
   EmptyTitle,
-  Progress,
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
 } from "@/index.ts"
+
+import { TagOverviewGrid, TagValuesTable } from "./TagDrawerViews.tsx"
 
 const SORT_OPTIONS = [
   { field: "count", asc: "count", desc: "-count" },
@@ -37,7 +32,21 @@ const SORT_OPTIONS = [
   readonly asc: IssueTagSort
   readonly desc: IssueTagSort
 }[]
-const shareOf = (count: number, total: number) => (total === 0 ? 0 : (count / total) * 100)
+
+type TagSortField = (typeof SORT_OPTIONS)[number]["field"]
+
+function tagSortLabel(t: TFunction<"issues">, field: TagSortField): string {
+  switch (field) {
+    case "count":
+      return t("detail.tags.sort.count")
+    case "value":
+      return t("detail.tags.sort.value")
+    case "last_seen":
+      return t("detail.tags.sort.last_seen")
+    default:
+      return field satisfies never
+  }
+}
 
 export function IssueTagDrawer({
   projectId,
@@ -62,7 +71,7 @@ export function IssueTagDrawer({
   readonly onTagKeyChange: (tagKey: string | undefined) => void
   readonly onSortChange: (sort: IssueTagSort) => void
 }) {
-  const { t, i18n } = useTranslation("issues")
+  const { t } = useTranslation("issues")
   const [search, setSearch] = useState("")
   const query = useQuery(
     issueQueries.tags(
@@ -144,7 +153,7 @@ export function IssueTagDrawer({
                       onSortChange(active && sortDescending ? option.asc : option.desc)
                     }}
                   >
-                    {t(`detail.tags.sort.${option.field}`)}
+                    {tagSortLabel(t, option.field)}
                     {active && (
                       <IconChevron
                         aria-hidden="true"
@@ -174,76 +183,9 @@ export function IssueTagDrawer({
                 </EmptyHeader>
               </Empty>
             ) : tagKey === undefined ? (
-              <div className="grid grid-cols-2 gap-2">
-                {query.data.tags.map((tag) => (
-                  <button
-                    key={tag.key}
-                    type="button"
-                    className="flex cursor-pointer flex-col gap-1 rounded-md border bg-background px-3 py-2 text-start hover:border-border-strong"
-                    onClick={() => {
-                      onTagKeyChange(tag.key)
-                    }}
-                  >
-                    <span className="font-medium text-foreground">{tag.key}</span>
-                    <span className="flex flex-col gap-1">
-                      {tag.values.slice(0, 3).map((value) => {
-                        const share = shareOf(value.count, tag.total)
-                        return (
-                          <span
-                            key={value.value}
-                            className="console-issue-detail-tag-card-row grid items-center gap-x-1.5 gap-y-1"
-                          >
-                            <span className="truncate text-foreground">{value.value}</span>
-                            <span className="text-xs text-muted-foreground">
-                              {t("detail.tags.percent", { value: Math.round(share) })}
-                            </span>
-                            <span className="console-issue-detail-tags-progress col-span-full block">
-                              <Progress value={share} />
-                            </span>
-                          </span>
-                        )
-                      })}
-                    </span>
-                  </button>
-                ))}
-              </div>
+              <TagOverviewGrid tags={query.data.tags} onSelectTag={onTagKeyChange} />
             ) : (
-              <Table data-density="compact">
-                <TableHeader>
-                  <TableRow>
-                    <TableHead scope="col">{t("detail.tags.value")}</TableHead>
-                    <TableHead scope="col">{t("detail.tags.lastSeen")}</TableHead>
-                    <TableHead scope="col" className="text-right">
-                      {t("detail.tags.count")}
-                    </TableHead>
-                    <TableHead scope="col">{t("detail.tags.share")}</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {(query.data.tags[0]?.values ?? []).map((value) => {
-                    const share = shareOf(value.count, query.data.tags[0]?.total ?? 0)
-                    return (
-                      <TableRow key={value.value}>
-                        <TableCell className="max-w-xs truncate" title={value.value}>
-                          {value.value}
-                        </TableCell>
-                        <TableCell>{formatTime(value.last_seen, i18n.language)}</TableCell>
-                        <TableCell className="text-right tabular-nums">{value.count}</TableCell>
-                        <TableCell>
-                          <div className="flex items-center gap-1.5">
-                            <span className="tabular-nums">
-                              {t("detail.tags.percent", { value: Math.round(share) })}
-                            </span>
-                            <span className="console-issue-detail-tags-progress block w-15 shrink-0">
-                              <Progress value={share} />
-                            </span>
-                          </div>
-                        </TableCell>
-                      </TableRow>
-                    )
-                  })}
-                </TableBody>
-              </Table>
+              <TagValuesTable tag={query.data.tags[0]} />
             )}
           </div>
           <p className="m-0 shrink-0 border-t px-4 py-2 text-xs text-muted-foreground">

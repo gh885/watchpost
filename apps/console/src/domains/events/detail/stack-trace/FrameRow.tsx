@@ -2,7 +2,7 @@ import { IconChevron } from "@sentry/icons/chevron"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import { formatUnknownValue } from "#/domains/events/detail/event-view.ts"
+import { formatUnknownValue } from "#/domains/events/detail/raw-fields.ts"
 import { useHighlightedCode } from "@/hooks/use-highlighted-code.ts"
 
 import {

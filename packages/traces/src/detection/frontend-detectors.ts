@@ -1,11 +1,7 @@
+import { buildProblem } from "./evidence.ts"
+import { extractPathname, extractUrlFromSpan } from "./fingerprint.ts"
 import type { DetectedPerformanceProblem, PreparedTransaction, RawSpan } from "./model.ts"
-import {
-  buildProblem,
-  extractPathname,
-  extractUrlFromSpan,
-  spanDurationMs,
-  spanNumericData,
-} from "./span-utils.ts"
+import { spanDurationMs, spanNumericData } from "./span.ts"
 
 const RENDER_BLOCKING_OPS = new Set(["resource.link", "resource.script"])
 const RENDER_BLOCKING_FCP_MIN_MS = 2000

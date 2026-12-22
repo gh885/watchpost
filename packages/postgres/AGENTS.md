@@ -1,6 +1,6 @@
 # postgres
 
-仅此包创建数据库连接。需要加入调用方事务的 store 方法在调用时解析 `Db`，不能在 Layer 装配时捕获连接（允许 Db 依赖泄漏诊断）；启动连接失败视为缺陷。连接层查询标识符转 snake_case、结果转 camelCase，better-auth 裸查询依赖双向转换。DDL 与迁移归持表包。
+需要加入调用方事务的 store 方法在调用时解析 `Db`，不能在 Layer 装配时捕获连接（允许 Db 依赖泄漏诊断）；启动连接失败视为缺陷。连接层查询标识符转 snake_case、结果转 camelCase，better-auth 裸查询依赖双向转换。DDL 与迁移归持表包。
 
 驱动与解码异常经本包折口收口：`atDatabase` 把 drizzle / `effect/sql` 故障折成 `UnavailableError`，`atDecode` 把编解码故障折成 `CorruptError`，两者把原始 `Cause` 打进日志，失败值不带 `cause`。`Database.transaction` 折体内查询故障并保留调用方失败类型。租约类方法返回布尔（`false` = 行已不属于本次领取），不把租约丢失做成错误类型。
 

@@ -5,7 +5,7 @@ import { live as postgres } from "@watchpost/postgres"
 import { GRACEFUL_SHUTDOWN_TIMEOUT, launch, observabilityLayer } from "@watchpost/runtime/runtime"
 import { Layer } from "effect"
 
-import { actionConsumer } from "./action_consumer.ts"
+import { actionConsumer } from "./action-consumer.ts"
 import { workerConfig } from "./config.ts"
 import { workerHealthLayer } from "./health.ts"
 import { workerConsumersLayer, workerStoresLayer } from "./layer.ts"

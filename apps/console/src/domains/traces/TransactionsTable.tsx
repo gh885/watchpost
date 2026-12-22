@@ -19,18 +19,9 @@ import {
   EmptyTitle,
 } from "@/index.ts"
 
-import {
-  formatApdex,
-  formatDurationColumn,
-  formatMisery,
-  formatRate,
-  formatTpm,
-  formatTraceCount,
-} from "./format.ts"
 import type { TraceRange } from "./search.ts"
 import { TraceSortHeader } from "./SortHeader.tsx"
-
-type NumericSortKey = Exclude<TransactionSort, "count" | "avg">
+import { NUMERIC_COLUMNS, transactionColumnLabel } from "./transaction-columns.ts"
 
 const features = tableFeatures({
   columnSizingFeature,
@@ -48,22 +39,6 @@ export type TransactionSummaryLink = (transaction: string) => {
   readonly start?: number
   readonly end?: number
 }
-
-const NUMERIC_COLUMNS: readonly {
-  readonly key: NumericSortKey
-  readonly field: keyof TransactionSummaryItem
-  readonly format: (value: number, locale: string) => string
-}[] = [
-  { key: "tpm", field: "tpm", format: formatTpm },
-  { key: "p50", field: "p50", format: formatDurationColumn },
-  { key: "p75", field: "p75", format: formatDurationColumn },
-  { key: "p95", field: "p95", format: formatDurationColumn },
-  { key: "p99", field: "p99", format: formatDurationColumn },
-  { key: "failure_rate", field: "failure_rate", format: formatRate },
-  { key: "apdex", field: "apdex", format: formatApdex },
-  { key: "users", field: "user_count", format: formatTraceCount },
-  { key: "user_misery", field: "user_misery", format: formatMisery },
-]
 
 export function TransactionsTable({
   items,
@@ -86,30 +61,6 @@ export function TransactionsTable({
 }) {
   const { t, i18n } = useTranslation("traces")
   const columns = useMemo(() => {
-    const columnLabel = (key: NumericSortKey): string => {
-      switch (key) {
-        case "tpm":
-          return t("columns.tpm")
-        case "p50":
-          return t("columns.p50")
-        case "p75":
-          return t("columns.p75")
-        case "p95":
-          return t("columns.p95")
-        case "p99":
-          return t("columns.p99")
-        case "failure_rate":
-          return t("columns.failureRate")
-        case "apdex":
-          return t("columns.apdex")
-        case "users":
-          return t("columns.users")
-        case "user_misery":
-          return t("columns.userMisery")
-        default:
-          return key satisfies never
-      }
-    }
     const toggle = (next: TransactionSort) => {
       onSort(next, sort === next && direction === "desc" ? "asc" : "desc")
     }
@@ -119,7 +70,7 @@ export function TransactionsTable({
         meta: { align: "right" as const },
         header: () => (
           <TraceSortHeader
-            label={columnLabel(column.key)}
+            label={transactionColumnLabel(t, column.key)}
             active={sort === column.key}
             direction={direction}
             onClick={() => {

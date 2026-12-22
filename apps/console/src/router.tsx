@@ -2,8 +2,9 @@ import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { createRouter } from "@tanstack/react-router"
 import { I18nextProvider } from "react-i18next"
 
-import type { SectionId, SettingsScope } from "#/layout/nav.ts"
+import type { SectionId } from "#/layout/nav.ts"
 import { PagePending, RouteError } from "#/layout/RouteFeedback.tsx"
+import type { SettingsScope } from "#/layout/settings-nav.ts"
 import { getI18n } from "#/shared/i18n/i18n.ts"
 import { ThemeProvider, Toaster, TooltipProvider } from "@/index.ts"
 

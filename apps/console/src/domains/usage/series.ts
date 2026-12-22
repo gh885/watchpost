@@ -1,3 +1,4 @@
+import type { UsageBucket } from "@watchpost/contract"
 import { Array, Option } from "effect"
 import type { TFunction } from "i18next"
 
@@ -137,4 +138,23 @@ export function collectProjectRows(groups: readonly UsageGroup[]): readonly Proj
   return Object.entries(grouped)
     .map(([projectId, list]) => ({ projectId, totals: collectTotals(list) }))
     .toSorted((left, right) => right.totals.total - left.totals.total)
+}
+
+export type ProjectBucketTotals = {
+  readonly accepted: number
+  readonly rateLimited: number
+  readonly invalid: number
+  readonly clientDiscard: number
+}
+
+export function collectBucketTotals(buckets: readonly UsageBucket[]): ProjectBucketTotals {
+  return buckets.reduce<ProjectBucketTotals>(
+    (sum, bucket) => ({
+      accepted: sum.accepted + bucket.accepted,
+      rateLimited: sum.rateLimited + bucket.rate_limited,
+      invalid: sum.invalid + bucket.invalid,
+      clientDiscard: sum.clientDiscard + bucket.client_discard,
+    }),
+    { accepted: 0, rateLimited: 0, invalid: 0, clientDiscard: 0 },
+  )
 }

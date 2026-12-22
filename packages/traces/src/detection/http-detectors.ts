@@ -1,18 +1,15 @@
+import { buildProblem } from "./evidence.ts"
+import { extractHost, extractPathname, extractUrlFromSpan, parameterizeUrl } from "./fingerprint.ts"
 import type { DetectedPerformanceProblem, PreparedTransaction, RawSpan } from "./model.ts"
 import {
-  buildProblem,
   durationBetweenMs,
-  extractHost,
-  extractPathname,
-  extractUrlFromSpan,
   maxDurationMs,
-  parameterizeUrl,
   spanBooleanData,
   spanDurationMs,
   spanNumericData,
   spansOverlap,
   totalDurationMs,
-} from "./span-utils.ts"
+} from "./span.ts"
 
 const N_PLUS_ONE_API_OPS = new Set(["navigation", "pageload", "ui.load", "ui.action"])
 const N_PLUS_ONE_API_COUNT = 5

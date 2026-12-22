@@ -4,11 +4,9 @@ import { IconFilter } from "@sentry/icons/filter"
 import { IconSearch } from "@sentry/icons/search"
 import { IconSort } from "@sentry/icons/sort"
 import { IconTimer } from "@sentry/icons/timer"
-import { Option } from "effect"
 import { useMemo, useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import type { BreadcrumbView } from "#/domains/events/detail/event-view.ts"
 import { EventMenuChoice } from "#/domains/events/detail/MenuChoice.tsx"
 import {
   Button,
@@ -22,13 +20,9 @@ import {
 
 import { CopyDropdown, FilterMenu } from "./BreadcrumbControls.tsx"
 import { BreadcrumbTimeline } from "./BreadcrumbTimeline.tsx"
-import {
-  filterTypeKey,
-  typeFilterLabel,
-  type BreadcrumbSort,
-  type BreadcrumbTimeDisplay,
-  type FilterOption,
-} from "./format.ts"
+import { breadcrumbFilterOptions, filterAndSortBreadcrumbs } from "./filter.ts"
+import type { BreadcrumbSort, BreadcrumbTimeDisplay } from "./format.ts"
+import type { BreadcrumbView } from "./parse.ts"
 
 export function BreadcrumbsDrawer({
   open,
@@ -56,66 +50,12 @@ export function BreadcrumbsDrawer({
   const [filters, setFilters] = useState<readonly string[]>([])
   const searchRef = useRef<HTMLInputElement>(null)
 
-  const filterOptions = useMemo<readonly FilterOption[]>(() => {
-    const types = [...new Set(crumbs.map((crumb) => filterTypeKey(crumb.type)))].toSorted(
-      (left, right) => typeFilterLabel(left, t).localeCompare(typeFilterLabel(right, t)),
-    )
-    const levels = [
-      ...new Set(
-        crumbs.flatMap((crumb) => (Option.isSome(crumb.level) ? [crumb.level.value] : [])),
-      ),
-    ].toSorted((left, right) => left.localeCompare(right))
-    return [
-      ...types.map((type): FilterOption => ({
-        kind: "type",
-        value: `type-${type}`,
-        type,
-        label: typeFilterLabel(type, t),
-      })),
-      ...levels.map((level): FilterOption => ({
-        kind: "level",
-        value: `level-${level}`,
-        level,
-        label: level,
-      })),
-    ]
-  }, [crumbs, t])
+  const filterOptions = useMemo(() => breadcrumbFilterOptions(crumbs, t), [crumbs, t])
 
-  const displayCrumbs = useMemo(() => {
-    const ordered = sort === "oldest" ? crumbs : crumbs.toReversed()
-    const typeFilters = new Set(
-      filters.filter((filter) => filter.startsWith("type-")).map((filter) => filter.slice(5)),
-    )
-    const levelFilters = new Set(
-      filters.filter((filter) => filter.startsWith("level-")).map((filter) => filter.slice(6)),
-    )
-    const filtered = ordered.filter((crumb) => {
-      if (typeFilters.size > 0 && !typeFilters.has(filterTypeKey(crumb.type))) return false
-      if (levelFilters.size > 0) {
-        if (Option.isNone(crumb.level) || !levelFilters.has(crumb.level.value)) return false
-      }
-      return true
-    })
-    const term = search.trim().toLowerCase()
-    if (term === "") return filtered
-    return filtered.filter((crumb) => {
-      const parts = [
-        crumb.type,
-        Option.getOrElse(crumb.category, () => ""),
-        Option.getOrElse(crumb.message, () => ""),
-        Option.getOrElse(crumb.level, () => ""),
-        Option.match(crumb.data, {
-          onNone: () => "",
-          onSome: (data) => JSON.stringify(data),
-        }),
-        Option.match(crumb.timestamp, {
-          onNone: () => "",
-          onSome: (value) => new Date(value * 1000).toISOString(),
-        }),
-      ]
-      return parts.join(" ").toLowerCase().includes(term)
-    })
-  }, [crumbs, sort, filters, search])
+  const displayCrumbs = useMemo(
+    () => filterAndSortBreadcrumbs(crumbs, { sort, filters, search }),
+    [crumbs, sort, filters, search],
+  )
 
   const toggleFilter = (value: string, checked: boolean) => {
     setFilters((current) =>

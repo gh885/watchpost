@@ -305,3 +305,48 @@ export function resolveTabs({
     : (tabs[0]?.id ?? "all")
   return { tabs, activeTab }
 }
+
+function dedupeFilterKeys(
+  sections: readonly SearchFilterKeySection[],
+): readonly SearchFilterKeyOption[] {
+  const seen = new Map<string, SearchFilterKeyOption>()
+  for (const section of sections) {
+    for (const filterKey of section.keys) {
+      if (!seen.has(filterKey.key)) seen.set(filterKey.key, filterKey)
+    }
+  }
+  return [...seen.values()].toSorted((first, second) => first.key.localeCompare(second.key))
+}
+
+export function resolveBrowseItems(
+  activeTab: string,
+  filterKeySections: readonly SearchFilterKeySection[],
+  usableRecents: readonly string[],
+): readonly SearchSuggestion[] {
+  if (activeTab === "recent") {
+    return usableRecents.map((query) => ({ kind: "recent", query }))
+  }
+  const keys =
+    activeTab === "all"
+      ? dedupeFilterKeys(filterKeySections)
+      : (filterKeySections[Number(activeTab.split("-")[1])]?.keys ?? [])
+  return keys.map((filterKey) => ({ kind: "key", filterKey }))
+}
+
+export function resolveActiveDescendantId(options: {
+  readonly panelId: string
+  readonly browsing: boolean
+  readonly open: boolean
+  readonly browseIndex: number
+  readonly browseActive: SearchSuggestion | undefined
+  readonly clampedIndex: number
+  readonly active: SearchSuggestion | undefined
+}): string | undefined {
+  if (options.browsing) {
+    return options.browseActive === undefined
+      ? undefined
+      : `${options.panelId}-option-browse-${options.browseIndex}`
+  }
+  if (!options.open || options.active === undefined) return undefined
+  return `${options.panelId}-option-${options.clampedIndex}`
+}

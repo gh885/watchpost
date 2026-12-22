@@ -1,15 +1,7 @@
 import { InvalidError, NotFoundError } from "@watchpost/failure"
 import { Database, type Db } from "@watchpost/postgres"
-import {
-  CommitFileChangeTypeSchema,
-  ReleaseStatusSchema,
-  ReleaseVersionSchema,
-  type ReleaseCommit,
-  type ReleaseCommitInput,
-  type ReleaseDeploy,
-} from "@watchpost/releases"
-import { ReleaseStore, type OrganizationRelease } from "@watchpost/releases/service"
-import { DateTime, Effect, Layer, Option, Schema } from "effect"
+import { ReleaseStore } from "@watchpost/releases/service"
+import { DateTime, Effect, Layer, Option, type Schema } from "effect"
 import { HttpRouter, HttpServerResponse } from "effect/http"
 
 import {
@@ -28,146 +20,27 @@ import {
   resolveOrganizationProjects,
 } from "../http/route.ts"
 import { RELEASE_NOT_FOUND } from "./handler.ts"
+import {
+  CreateReleaseBodySchema,
+  DeployBodySchema,
+  UpdateReleaseBodySchema,
+  commitInputOf,
+  commitJson,
+  deployJson,
+  nonEmpty,
+  optSeconds,
+  rejectRefs,
+  releaseChanges,
+  releaseJson,
+} from "./wire.ts"
 
-const nonEmpty = (value: string | null | undefined) =>
-  Option.filter(Option.fromNullishOr(value), (text) => text !== "")
-const seconds = (value: DateTime.DateTime) => DateTime.toEpochMillis(value) / 1000
-const optSeconds = (value: DateTime.DateTime | null | undefined) =>
-  Option.map(Option.fromNullishOr(value), seconds)
-const iso = (value: number) => DateTime.formatIso(DateTime.fromEpochSeconds(value))
-const isoOption = (value: Option.Option<number>) => Option.getOrNull(Option.map(value, iso))
 const nowSeconds = Effect.map(DateTime.now, DateTime.toEpochSeconds)
 const versionParam = Effect.map(HttpRouter.RouteContext, (route) => route.params.version ?? "")
-
-const nullable = <S extends Schema.Top>(schema: S) => Schema.optionalKey(Schema.NullOr(schema))
-const maxText = (max: number) => Schema.String.check(Schema.isMaxLength(max))
-const boundedText = (max: number) =>
-  Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(max))
-
-const CommitPayloadSchema = Schema.Struct({
-  id: boundedText(64),
-  repository: nullable(maxText(200)),
-  message: nullable(Schema.String),
-  author_name: nullable(maxText(128)),
-  author_email: nullable(maxText(200)),
-  timestamp: nullable(Schema.DateTimeUtcFromString),
-  patch_set: nullable(
-    Schema.Array(Schema.Struct({ path: boundedText(510), type: CommitFileChangeTypeSchema })),
-  ),
-})
-
-const ReleaseFields = {
-  projects: nullable(Schema.Array(Schema.String)),
-  url: nullable(maxText(200)),
-  dateReleased: nullable(Schema.DateTimeUtcFromString),
-  status: nullable(ReleaseStatusSchema),
-  commits: nullable(Schema.Array(CommitPayloadSchema)),
-  refs: nullable(
-    Schema.Array(
-      Schema.Struct({
-        repository: boundedText(200),
-        commit: boundedText(64),
-        previousCommit: nullable(Schema.String),
-      }),
-    ),
-  ),
-  headCommits: nullable(
-    Schema.Array(
-      Schema.Struct({
-        currentId: boundedText(64),
-        repository: boundedText(200),
-        previousId: nullable(Schema.String),
-      }),
-    ),
-  ),
-}
-
-const CreateReleaseBodySchema = Schema.Struct({ version: ReleaseVersionSchema, ...ReleaseFields })
-const UpdateReleaseBodySchema = Schema.Struct(ReleaseFields)
-const DeployBodySchema = Schema.Struct({
-  environment: Schema.String.check(
-    Schema.isMinLength(1),
-    Schema.isMaxLength(64),
-    Schema.isPattern(/^[^\n\r\f/]*$/u),
-  ),
-  name: nullable(maxText(64)),
-  url: nullable(maxText(200)),
-  dateStarted: nullable(Schema.DateTimeUtcFromString),
-  dateFinished: nullable(Schema.DateTimeUtcFromString),
-  projects: nullable(Schema.Array(Schema.String)),
-})
 
 const decodeBody = <A, RD>(schema: Schema.ConstraintDecoder<A, RD>) =>
   decodeJsonBody(schema, "请求体格式不正确")
 const inTx = <A, E>(fn: (store: ReleaseStore["Service"]) => Effect.Effect<A, E, Db>) =>
   Database.use((db) => db.transaction(ReleaseStore.use(fn)))
-
-const releaseChanges = (body: typeof UpdateReleaseBodySchema.Type) => ({
-  url: nonEmpty(body.url),
-  releasedAt: optSeconds(body.dateReleased),
-  status: Option.fromNullishOr(body.status),
-})
-
-const commitInputOf = (commit: typeof CommitPayloadSchema.Type): ReleaseCommitInput => ({
-  id: commit.id,
-  repository: commit.repository ?? "",
-  message: Option.fromNullishOr(commit.message),
-  authorName: Option.fromNullishOr(commit.author_name),
-  authorEmail: Option.fromNullishOr(commit.author_email),
-  committedAt: optSeconds(commit.timestamp),
-  patchSet: (commit.patch_set ?? []).map((file) => ({ path: file.path, type: file.type })),
-})
-
-const commitJson = (commit: Omit<ReleaseCommit, "order" | "files">) => ({
-  id: commit.id,
-  message: Option.getOrNull(commit.message),
-  dateCreated: isoOption(commit.committed_at),
-  pullRequest: null,
-  suspectCommitType: "",
-  repository: {
-    id: commit.repository,
-    name: commit.repository,
-    url: null,
-    provider: { id: "git", name: "git" },
-  },
-  author: {
-    name: Option.getOrNull(commit.author_name),
-    email: Option.getOrNull(commit.author_email),
-  },
-})
-
-const releaseJson = (release: OrganizationRelease) => ({
-  id: release.id,
-  version: release.version,
-  shortVersion: release.version,
-  dateCreated: iso(release.createdAt),
-  dateReleased: isoOption(release.releasedAt),
-  firstEvent: null,
-  lastEvent: isoOption(release.lastEvent),
-  lastCommit: Option.getOrNull(Option.map(release.lastCommit, commitJson)),
-  newGroups: release.projects.reduce((total, project) => total + project.newGroups, 0),
-  projects: release.projects.map(({ projectId, slug }) => ({
-    id: projectId,
-    slug,
-    name: slug,
-    platform: null,
-  })),
-  commitCount: release.commitCount,
-  deployCount: release.deployCount,
-  status: release.status,
-  url: Option.getOrNull(release.url),
-  ref: null,
-  versionInfo: {},
-})
-
-const deployJson = (deploy: ReleaseDeploy) => ({
-  id: deploy.id,
-  environment: deploy.environment,
-  name: Option.getOrNull(deploy.name),
-  url: Option.getOrNull(deploy.url),
-  dateStarted: isoOption(deploy.date_started),
-  dateFinished: iso(deploy.date_finished),
-})
 
 const releaseContext = Effect.fnUntraced(function* (mode: "read" | "write") {
   const version = yield* versionParam
@@ -180,15 +53,6 @@ const releaseContext = Effect.fnUntraced(function* (mode: "read" | "write") {
   yield* (mode === "read" ? requireProjectRead : requireProjectWrite)(access, projectIds)
   return { access, version, release }
 })
-
-const rejectRefs = (body: typeof UpdateReleaseBodySchema.Type) =>
-  (body.refs?.length ?? 0) > 0 || (body.headCommits?.length ?? 0) > 0
-    ? Effect.fail(
-        new InvalidError({
-          reason: "未接入代码仓库，无法按 ref 拉取提交；请使用 local 或 auto 在本地提交",
-        }),
-      )
-    : Effect.void
 
 const createRelease = Effect.fn("releases.cli.create")(function* () {
   const access = yield* requireOrganizationAccess(yield* organizationReference)

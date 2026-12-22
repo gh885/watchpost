@@ -2,8 +2,9 @@ import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query"
 import type { ListEventsArgs } from "@watchpost/contract"
 import { Option } from "effect"
 
-import { API_BASE_URL, runApi } from "#/shared/api/client.ts"
+import { runApi } from "#/shared/api/client.ts"
 import { decodeEventId, decodeIssueId, decodeProjectId } from "#/shared/api/ids.ts"
+import { API_BASE_URL } from "#/shared/config.ts"
 import { compact } from "#/shared/lib/object.ts"
 import { initialCursor, projectScope } from "#/shared/query/queries.ts"
 

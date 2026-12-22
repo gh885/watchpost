@@ -8,7 +8,7 @@ import { EventTracePreview } from "#/domains/events/detail/TracePreview.tsx"
 import { issueQueries, type IssueDetailFilters } from "#/domains/issues/queries.ts"
 import { formatUtcDateTime, numberFormat } from "#/shared/lib/format.ts"
 import { compact } from "#/shared/lib/object.ts"
-import { LoadMoreButton, QueryError, QueryPendingSkeleton } from "#/shared/query/feedback.tsx"
+import { LoadMoreButton, QueryError, QueryPendingSkeleton } from "#/shared/query/QueryFeedback.tsx"
 import {
   buttonVariants,
   Empty,

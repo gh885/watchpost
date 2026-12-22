@@ -1,7 +1,7 @@
 import { IconChevron } from "@sentry/icons/chevron"
 import type { ReactNode } from "react"
 
-import { QueryError, QueryPendingSkeleton } from "#/shared/query/feedback.tsx"
+import { QueryError, QueryPendingSkeleton } from "#/shared/query/QueryFeedback.tsx"
 import {
   Button,
   Empty,

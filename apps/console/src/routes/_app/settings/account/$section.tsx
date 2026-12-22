@@ -2,7 +2,7 @@ import { createFileRoute } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 
 import { SettingsPlaceholder } from "#/domains/settings/SettingsPlaceholder.tsx"
-import { settingsSectionLabel } from "#/layout/nav.ts"
+import { settingsSectionLabel } from "#/layout/settings-nav.ts"
 import { pageHead } from "#/shared/router/route.ts"
 
 export const Route = createFileRoute("/_app/settings/account/$section")({

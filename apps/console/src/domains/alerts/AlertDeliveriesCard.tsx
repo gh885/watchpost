@@ -1,14 +1,13 @@
 import { useSuspenseQuery } from "@tanstack/react-query"
 import type { DeliveryView } from "@watchpost/contract"
 import { Option } from "effect"
-import type { TFunction } from "i18next"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { SettingsCard } from "#/domains/settings/SettingsCard.tsx"
 import { formatTime } from "#/shared/lib/format.ts"
-import { AsyncBoundary } from "#/shared/query/feedback.tsx"
 import { mutationToast } from "#/shared/query/mutations.ts"
+import { AsyncBoundary } from "#/shared/query/QueryFeedback.tsx"
 import {
   Badge,
   Button,
@@ -24,15 +23,10 @@ import {
   Skeleton,
 } from "@/index.ts"
 
+import { ALERT_DELIVERY_STATE_VARIANT, alertDeliveryStateLabel } from "./alert-labels.ts"
 import { alertQueries, useRetryAlertDelivery, type DeliveryState } from "./queries.ts"
 
 const STATE_VALUES = ["pending", "processing", "delivered", "failed"] as const
-const STATE_VARIANT: Record<DeliveryState, "default" | "destructive" | "outline"> = {
-  pending: "outline",
-  processing: "outline",
-  delivered: "default",
-  failed: "destructive",
-}
 const CARD_SKELETON = (
   <div className="p-4">
     <Skeleton className="h-16 w-full" />
@@ -44,21 +38,6 @@ type StateFilter = DeliveryState | "all"
 const parseFilter = (value: string | null): StateFilter => {
   if (value === "all" || value === null) return "all"
   return STATE_VALUES.find((candidate) => candidate === value) ?? "all"
-}
-
-const stateLabel = (t: TFunction<"settings">, state: DeliveryState): string => {
-  switch (state) {
-    case "pending":
-      return t("alerts.delivery.state.pending")
-    case "processing":
-      return t("alerts.delivery.state.processing")
-    case "delivered":
-      return t("alerts.delivery.state.delivered")
-    case "failed":
-      return t("alerts.delivery.state.failed")
-    default:
-      return state satisfies never
-  }
 }
 
 export function AlertDeliveriesCard({
@@ -84,14 +63,14 @@ export function AlertDeliveriesCard({
         >
           <SelectTrigger aria-label={t("alerts.delivery.filter")} size="sm" className="w-36">
             <SelectValue>
-              {state === "all" ? t("alerts.delivery.state.all") : stateLabel(t, state)}
+              {state === "all" ? t("alerts.delivery.state.all") : alertDeliveryStateLabel(t, state)}
             </SelectValue>
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">{t("alerts.delivery.state.all")}</SelectItem>
             {STATE_VALUES.map((value) => (
               <SelectItem key={value} value={value}>
-                {stateLabel(t, value)}
+                {alertDeliveryStateLabel(t, value)}
               </SelectItem>
             ))}
           </SelectContent>
@@ -175,7 +154,9 @@ function DeliveryRow({
     <li className="flex flex-wrap items-start gap-3 px-4 py-3">
       <div className="flex min-w-0 flex-1 flex-col gap-1">
         <div className="flex flex-wrap items-center gap-2">
-          <Badge variant={STATE_VARIANT[delivery.state]}>{stateLabel(t, delivery.state)}</Badge>
+          <Badge variant={ALERT_DELIVERY_STATE_VARIANT[delivery.state]}>
+            {alertDeliveryStateLabel(t, delivery.state)}
+          </Badge>
           <span className="truncate text-sm font-medium">{delivery.ruleName}</span>
           <span className="truncate font-mono text-xs text-muted-foreground">
             {delivery.target.url}

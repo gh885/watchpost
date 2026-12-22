@@ -1,60 +1,13 @@
 import { IconDelete } from "@sentry/icons/delete"
-import type { AlertRuleView, CreateAlertRuleArgs } from "@watchpost/contract"
+import type { AlertRuleView } from "@watchpost/contract"
 import { Option } from "effect"
-import type { TFunction } from "i18next"
 import { useTranslation } from "react-i18next"
 
 import { SettingsCard } from "#/domains/settings/SettingsCard.tsx"
 import { formatTime } from "#/shared/lib/format.ts"
 import { Badge, Button, Empty, EmptyDescription, EmptyHeader, EmptyTitle, Switch } from "@/index.ts"
 
-type ConditionType = CreateAlertRuleArgs["payload"]["condition"]["type"]
-
-const conditionLabel = (t: TFunction<"settings">, type: ConditionType): string => {
-  switch (type) {
-    case "new_issue":
-      return t("alerts.condition.newIssue")
-    case "regression":
-      return t("alerts.condition.regression")
-    case "event_frequency":
-      return t("alerts.condition.frequency")
-    default:
-      return type satisfies never
-  }
-}
-
-const durationLabel = (t: TFunction<"settings">, kind: "throttle" | "window", seconds: number) => {
-  if (kind === "throttle") {
-    switch (seconds) {
-      case 0:
-        return t("alerts.throttle.none")
-      case 300:
-        return t("alerts.throttle.5m")
-      case 1800:
-        return t("alerts.throttle.30m")
-      case 3600:
-        return t("alerts.throttle.1h")
-      case 86400:
-        return t("alerts.throttle.1d")
-      default:
-        return t("alerts.throttle.seconds", { count: seconds })
-    }
-  }
-  switch (seconds) {
-    case 300:
-      return t("alerts.window.5m")
-    case 900:
-      return t("alerts.window.15m")
-    case 3600:
-      return t("alerts.window.1h")
-    case 21600:
-      return t("alerts.window.6h")
-    case 86400:
-      return t("alerts.window.1d")
-    default:
-      return t("alerts.window.seconds", { count: seconds })
-  }
-}
+import { alertConditionLabel, alertDurationLabel } from "./alert-labels.ts"
 
 export function AlertRulesCard({
   rules,
@@ -109,14 +62,14 @@ export function AlertRulesCard({
                   {rule.condition.type === "event_frequency"
                     ? t("alerts.condition.frequencySummary", {
                         count: rule.condition.threshold,
-                        window: durationLabel(t, "window", rule.condition.window_seconds),
+                        window: alertDurationLabel(t, "window", rule.condition.window_seconds),
                       })
-                    : conditionLabel(t, rule.condition.type)}
+                    : alertConditionLabel(t, rule.condition.type)}
                   {" · "}
                   {rule.throttleSeconds === 0
                     ? t("alerts.throttle.none")
                     : t("alerts.rules.throttleSummary", {
-                        value: durationLabel(t, "throttle", rule.throttleSeconds),
+                        value: alertDurationLabel(t, "throttle", rule.throttleSeconds),
                       })}
                   {" · "}
                   {rule.actions.length === 0

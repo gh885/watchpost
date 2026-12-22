@@ -1,39 +1,23 @@
 # 开发指南
 
-## 交流与协作
+## 协作与流程
 
-- 与用户交流、项目文档和提交信息统一使用中文；提交信息用 Conventional Commits 前缀，摘要用中文。
-- 文档与提交信息说清即可，简短，不铺垫、不重复。包内 `AGENTS.md` 只写代码表达不了的规范（边界、取舍、被否决的做法）；`README.md` 只写跑起来需要的事实；`docs/` 写协议现状、不变量、取舍与阶段目标，不写实现清单。字段、端点、默认值交给 Schema、Swagger 与 `--help`。
-- 提交前检查涉及的文档，过时内容直接删除或改写，不叠加。阶段目标与已知缺口只记在 `docs/roadmap.md`。
-- GitHub Flow：从 `main` 开短期分支，检查通过后提 PR，评审后合并。提交与推送可以做，开 PR 前先征得用户同意。
-- 拉取远程改动后用 `vp install`，开 PR 前跑 `vp run ready`，本地开发用 `vp run dev`。`vp run` 不透传环境变量，入口自己读 `.env`。
-- 本地库用仓库的 `compose.yaml` 与 `.env`，不连共享实例。Docker 在 WSL 中运行，从 Windows 终端用 `wsl.exe -- docker compose ps` 查看。
+- 交流、文档与提交信息用中文（Conventional Commits 前缀），简短直白；提交前删改过时文档，不叠加。
+- 文档分工：包内 `AGENTS.md` 只写代码表达不了的约束；`README.md` 写运行事实；`docs/` 写协议、不变量与取舍，阶段目标与缺口只记 `docs/roadmap.md`。
+- GitHub Flow：从 `main` 开短期分支，提交与推送可直接做，开 PR 前先征得用户同意；开 PR 前跑 `vp run ready`，并确认 `fallow audit` 与 `fallow security --gate new` 通过。
+- 本地环境：`vp run` 不透传环境变量，入口自读 `.env`；本地库只用仓库 `compose.yaml` 与 `.env`（WSL Docker 用 `wsl.exe -- docker compose ps` 查看），不连共享实例。
+- skill 优先由 pnpm 从依赖包装入 `.agents/skills`，未内置的用 `skills` CLI 装入并锁在 `skills-lock.json`。
 
 ## 参考实现
 
-- 框架性决策优先抄答案：数据模型、保留与清理、状态机、协议与查询边界这类结构问题，先对照 Sentry 源码（`D:\Code\source\sentry\src\sentry`），能抄结构就抄；落到本仓库词汇与分层上，引用原路径，并在 PR 描述里写明抄了什么、什么不适用。
-- 只抄结构与语义，不抄技术栈：ClickHouse TTL、Bigtable GC、taskbroker、配额服务在单库 Postgres 里没有对应物，替换方案写进 `docs/`。
-- 抄不动时说明理由与替代方案，不静默自创；抄来的行为与本仓库结构冲突时改自己对齐，不保留两边差异。
+- 数据模型、清理、状态机、协议与查询等结构问题，先对照 Sentry 源码（`D:\Code\source\sentry\src\sentry`），只抄结构与语义、不抄技术栈；落到本仓库词汇后注明原路径与不适用部分，Postgres 替代方案记 `docs/`。
+- 抄不动时说明理由与替代方案，不静默自创；与本仓库冲突时改自己对齐。
 
 ## 代码规范
 
 - 源码不写注释，用命名、类型和文档表达意图。
-- Effect 核心从 `effect` 命名导入，子系统沿用官方子路径；纯类型用 `import type`，同来源混合导入用 `type` 修饰符。写 Effect 代码前先读完 `node_modules/effect/AGENTS.md`。
-- 跨包只使用公开 `exports`；不新增只为缩短导入的集合 barrel，浏览器与契约只从领域包根入口取词汇。目录按职责组织，不建 `utils`、`errors`、`constants` 这类集合文件。
-- 测试分层与编写约定见 `docs/testing.md`；不主动新增测试，只在重构时修改失败的测试。
-- 面向用户的文案进 x18n 词条，用 `x18n` 命令改，不手改 JSON。
-- 缺失表达：领域与服务签名用 `Option`；`null`/`undefined` 只在边界就地转换，不进入纯函数与领域逻辑。各边界 sentinel 固定：
-  - URL query 与表单只有缺失：契约用 `Schema.optionalKey`，handler 入口 `Option.fromUndefinedOr`。
-  - JSON body 与响应区分缺键与显式 null：用 `NullOr`，需要 Option 时用 `OptionFromNullOr`；仅第三方响应两者都代表缺失时用 `Option.fromNullishOr`。
-  - 存储行是 `null`：适配层用 `OptionFromNullOr` 与 `Option.getOrNull` 双向转换；可能读到 `undefined` 的行保留 `Schema.optional`。
-  - 框架 props 与 CLI flag 沿用宿主形态。`Schema.OptionFromOptionalKey` 会把「键必填、值为 Option」推到浏览器调用侧，只在键缺失本身有语义时用。
-- skill 优先由 pnpm 从依赖包装到 `.agents/skills`；上游包未内置 skill 的依赖用 `skills` CLI 装进 `.agents/skills` 并锁定在 `skills-lock.json`。
-- Fallow：`vp run fallow:check` 进 `ready` 与 CI（`dead-code --type-aware` + `private-type-leaks`、`dupes`、`health`、`architecture`、`flags`；重复基线在 `fallow-baselines/dupes.json`，只拦新增）；PR 的 `fallow audit` 与 `fallow security --gate new` 只拦本次变更引入的问题；`fallow mutation` 与全量 `fallow security` 按需通过 `vpx fallow` 手动跑。
-
-## 配置分层
-
-- 永不变、跨环境一致 → 模块内常量；改变数据语义的阈值（归一化上限、协议版本）不降级为配置。
-- 随部署变化 → `@watchpost/runtime` 与各应用 `config.ts`。
-- 随业务变化 → 项目数据与 `configRevision` 快照，不进环境变量。
-- 敏感信息 → `Redacted`；secret 优先 `*_FILE` 或外部提供者，只在使用处取值。
-- 运行时开关 → 项目配置行，不用全局环境变量当开关。
+- 关注点分离：入口与编排层（路由、handler、Worker 入口、`layer.ts`）保持薄；核心逻辑（状态机、校验、解析、策略）与大段静态映射/序列化各自拆成按职责命名的模块，不建只为缩短导入的集合 barrel。
+- 重构优先 Shift left：核心逻辑与约束尽量左移到所属领域模块和更早阶段（源头、编译期、静态检查），不在入口或下游调用点重复防御或打补丁，不靠文档与评审兜底。
+- 写 Effect 代码前先读 `node_modules/effect/AGENTS.md`；测试约定见 `docs/testing.md`，不主动新增测试，只在重构破坏既有测试时修复。
+- 缺失表达：领域与服务用 `Option`，`null`/`undefined` 只在边界转换——query/表单用 `Schema.optionalKey` + `Option.fromUndefinedOr`；JSON 区分缺键与 `null` 用 `NullOr`/`OptionFromNullOr`（仅第三方同义时用 `Option.fromNullishOr`）；存储行用 `OptionFromNullOr`/`Option.getOrNull`；框架 props 与 CLI flag 沿用宿主形态（`OptionFromOptionalKey` 仅在键缺失有语义时用）。
+- 业务配置与运行时开关进项目配置行及 `configRevision`，改变数据语义的阈值留模块常量不配置化。

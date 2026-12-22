@@ -2,7 +2,8 @@ import type { Issue, StoredEvent } from "@watchpost/contract"
 import { Option, Predicate } from "effect"
 import type { TFunction } from "i18next"
 
-import { breadcrumbsFrom, contextsFrom, tagsFrom } from "#/domains/events/detail/event-view.ts"
+import { breadcrumbsFrom } from "#/domains/events/detail/breadcrumbs/parse.ts"
+import { contextsFrom, tagsFrom } from "#/domains/events/detail/event-view.ts"
 import { dateFormat } from "#/shared/lib/format.ts"
 
 const UTC_DATE_TIME_OPTIONS: Intl.DateTimeFormatOptions = {

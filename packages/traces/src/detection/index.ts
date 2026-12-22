@@ -12,7 +12,7 @@ import {
   detectNPlusOneApiCalls,
 } from "./http-detectors.ts"
 import type { DetectedPerformanceProblem } from "./model.ts"
-import { prepareTransaction } from "./span-utils.ts"
+import { prepareTransaction } from "./prepare.ts"
 
 export { PERFORMANCE_GROUPING_STRATEGY } from "./model.ts"
 

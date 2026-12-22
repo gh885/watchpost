@@ -2,32 +2,25 @@ import { Layer } from "effect"
 
 import type { EventTable } from "../event-table.ts"
 import { IssueStore } from "../service.ts"
+import { expireSnoozes } from "./ignore.ts"
 import { listIssues } from "./list/query.ts"
+import { listMergedIssues, mergeIssues, resolveIssueId, unmergeIssue } from "./merge.ts"
 import {
-  createSavedView,
-  deleteIssue,
-  deleteSavedView,
-  expireSnoozes,
-  forgetIssueReleases,
-  getIssue,
   listIssueOccurrences,
-  listIssueTags,
-  listMergedIssues,
-  listSavedViews,
-  listTagKeys,
-  listTagValues,
-  mergeIssues,
   pruneIssueOccurrences,
-  recordIssue,
   recordIssueOccurrence,
-  recordIssueRelease,
-  resolveIssueId,
+} from "./occurrences.ts"
+import { recordIssue } from "./record.ts"
+import { forgetIssueReleases, recordIssueRelease } from "./releases.ts"
+import { listIssueTags, listTagKeys, listTagValues } from "./tags.ts"
+import {
+  deleteIssue,
+  getIssue,
   setIssueAssignee,
   setIssuePriority,
   setIssueStatus,
-  unmergeIssue,
-  updateSavedView,
-} from "./queries.ts"
+} from "./triage.ts"
+import { createSavedView, deleteSavedView, listSavedViews, updateSavedView } from "./views.ts"
 
 export const issueStoreLayer = (events: EventTable) =>
   Layer.succeed(

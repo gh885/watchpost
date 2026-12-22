@@ -2,7 +2,7 @@ import { useQueryErrorResetBoundary } from "@tanstack/react-query"
 import { Link, useBlocker, useRouter, type ErrorComponentProps } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 
-import { QueryError } from "#/shared/query/feedback.tsx"
+import { QueryError } from "#/shared/query/QueryFeedback.tsx"
 import { ConfirmDialog } from "#/shared/ui/ConfirmDialog.tsx"
 import { buttonVariants, Skeleton } from "@/index.ts"
 

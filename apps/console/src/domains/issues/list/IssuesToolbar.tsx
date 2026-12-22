@@ -13,7 +13,7 @@ import {
 } from "#/domains/issues/controls/SearchableFilterMenu.tsx"
 import { issueQueries } from "#/domains/issues/queries.ts"
 import { formatIssueSearchTokenError } from "#/domains/issues/search/errors.ts"
-import { issueSearchSections } from "#/domains/issues/search/filters.ts"
+import { issueSearchSections } from "#/domains/issues/search/issue-filters.ts"
 import type { IssuesSearch, IssuesSearchPatch } from "#/domains/issues/search/params.ts"
 import { parseIssueSearchTokens } from "#/domains/issues/search/query.ts"
 import type { OrganizationMember } from "#/domains/organizations/queries.ts"

@@ -1,5 +1,6 @@
 .git
 .github
+.agents
 .claude
 .tanstack
 node_modules

@@ -1,45 +1,21 @@
-import { CurrentActor, api, type IssueId, type ProjectId } from "@watchpost/contract"
+import { CurrentActor, api } from "@watchpost/contract"
 import { EventStore } from "@watchpost/eventstore/service"
-import { InvalidError } from "@watchpost/failure"
 import { MembershipStore } from "@watchpost/identity/service"
-import {
-  ActionLog,
-  IssueStore,
-  type IssueError,
-  type IssueIgnoreInput,
-} from "@watchpost/issues/service"
-import { Database, type Db } from "@watchpost/postgres"
+import { ActionLog, IssueStore } from "@watchpost/issues/service"
+import { Database } from "@watchpost/postgres"
 import { ProjectStore } from "@watchpost/projects/service"
 import { ReleaseStore } from "@watchpost/releases/service"
-import { nowEpochSeconds } from "@watchpost/runtime/runtime"
 import { Effect, Option } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 
 import { requireProject } from "../auth/scopes.ts"
 import { PageSize, eventFilters } from "../http/pagination.ts"
+import { makeIssueAccess } from "./access.ts"
+import { makeIssueTagHandlers } from "./tags.ts"
+import { makeIssueTriageHandlers } from "./triage.ts"
+import { makeSavedViewHandlers } from "./views.ts"
 
 const opt = Option.fromUndefinedOr
-
-const ignoreInput = (payload: {
-  readonly ignoreDuration?: number
-  readonly ignoreCount?: number
-  readonly ignoreWindow?: number
-  readonly ignoreUserCount?: number
-  readonly ignoreUserWindow?: number
-}): Option.Option<IssueIgnoreInput> =>
-  payload.ignoreDuration === undefined &&
-  payload.ignoreCount === undefined &&
-  payload.ignoreWindow === undefined &&
-  payload.ignoreUserCount === undefined &&
-  payload.ignoreUserWindow === undefined
-    ? Option.none()
-    : Option.some({
-        duration: opt(payload.ignoreDuration),
-        count: opt(payload.ignoreCount),
-        window: opt(payload.ignoreWindow),
-        userCount: opt(payload.ignoreUserCount),
-        userWindow: opt(payload.ignoreUserWindow),
-      })
 
 export const issuesHandlers = HttpApiBuilder.group(api, "issues", (handlers) =>
   Effect.gen(function* () {
@@ -52,63 +28,13 @@ export const issuesHandlers = HttpApiBuilder.group(api, "issues", (handlers) =>
     const database = yield* Database
     const pageSize = yield* PageSize
 
-    const tx = <A>(effect: Effect.Effect<A, IssueError, Db>) => database.transaction(effect)
-
-    const resolveReadableIssue = Effect.fnUntraced(function* (
-      rawIssueId: IssueId,
-      extraSpan?: Record<string, unknown>,
-    ) {
-      const projectId = yield* requireProject("event:read")
-      const issueId = yield* store.resolveId(projectId, rawIssueId)
-      yield* Effect.annotateCurrentSpan(
-        extraSpan === undefined ? { issueId } : { issueId, ...extraSpan },
-      )
-      return { projectId, issueId }
-    })
-
-    const mutateIssue = Effect.fnUntraced(function* <A>(
-      rawIssueId: IssueId,
-      extraSpan: Record<string, unknown>,
-      action: (
-        projectId: ProjectId,
-        issueId: IssueId,
-        actorId: string,
-      ) => Effect.Effect<A, IssueError, Db>,
-    ) {
-      const projectId = yield* requireProject("event:write")
-      const actorId = yield* CurrentActor
-      return yield* tx(
-        Effect.gen(function* () {
-          const issueId = yield* store.resolveId(projectId, rawIssueId)
-          yield* Effect.annotateCurrentSpan({ issueId, ...extraSpan })
-          return yield* action(projectId, issueId, actorId)
-        }),
-      )
-    })
-
-    const batchIssues = Effect.fnUntraced(function* (
-      issueIds: readonly IssueId[],
-      spanAttrs: Record<string, unknown>,
-      action: (
-        projectId: ProjectId,
-        issueId: IssueId,
-        actorId: string,
-      ) => Effect.Effect<unknown, IssueError, Db>,
-    ) {
-      const projectId = yield* requireProject("event:write")
-      const actorId = yield* CurrentActor
-      const ids = [...new Set(issueIds)]
-      yield* Effect.annotateCurrentSpan({ issueIds: ids.length, ...spanAttrs })
-      yield* tx(
-        Effect.forEach(ids, (issueId) => action(projectId, issueId, actorId), {
-          concurrency: 1,
-          discard: true,
-        }),
-      )
-      return { updated: ids.length }
-    })
+    const access = makeIssueAccess({ store, database })
+    const { tx, resolveReadableIssue } = access
 
     return handlers.handleAll({
+      ...makeIssueTagHandlers(store),
+      ...makeSavedViewHandlers(store),
+      ...makeIssueTriageHandlers({ store, projects, memberships, access }),
       listIssues: Effect.fn("issues.list")(function* ({ query }) {
         const projectId = yield* requireProject("event:read")
         const environment = Option.filter(opt(query.environment), (value) => value !== "")
@@ -165,103 +91,6 @@ export const issuesHandlers = HttpApiBuilder.group(api, "issues", (handlers) =>
           }),
         )
       }),
-      getIssueTagValues: Effect.fn("issues.tagValues")(function* ({ query }) {
-        const projectId = yield* requireProject("event:read")
-        const result = yield* store.tagValues(
-          projectId,
-          query.key,
-          opt(query.search),
-          query.limit ?? 20,
-        )
-        return { values: result.values }
-      }),
-      getIssueTagKeys: Effect.fn("issues.tagKeys")(function* ({ query }) {
-        const projectId = yield* requireProject("event:read")
-        const result = yield* store.tagKeys(projectId, opt(query.search), query.limit ?? 20)
-        return { keys: result.keys }
-      }),
-      listIssueTags: Effect.fn("issues.tags")(function* ({ params, query }) {
-        const projectId = yield* requireProject("event:read")
-        const issueId = yield* store.resolveId(projectId, params.issueId)
-        yield* Effect.annotateCurrentSpan({
-          issueId,
-          key: query.key,
-          sort: query.sort,
-        })
-        return yield* store.tags(projectId, issueId, {
-          environment: opt(query.environment),
-          start: opt(query.start),
-          end: opt(query.end),
-          key: opt(query.key),
-          search: opt(query.search),
-          sort: query.sort ?? "-count",
-          limit: query.limit ?? 50,
-          offset: query.offset ?? 0,
-        })
-      }),
-      listSavedViews: Effect.fn("issues.listViews")(function* () {
-        const projectId = yield* requireProject("event:read")
-        return { views: yield* store.listViews(projectId, yield* CurrentActor) }
-      }),
-      createSavedView: Effect.fn("issues.createView")(function* ({ payload }) {
-        const projectId = yield* requireProject("event:write")
-        return yield* store.createView(projectId, yield* CurrentActor, payload)
-      }),
-      updateSavedView: Effect.fn("issues.updateView")(function* ({ params, payload }) {
-        const projectId = yield* requireProject("event:write")
-        yield* Effect.annotateCurrentSpan({ viewId: params.viewId })
-        return yield* store.updateView(projectId, yield* CurrentActor, params.viewId, payload)
-      }),
-      deleteSavedView: Effect.fn("issues.deleteView")(function* ({ params }) {
-        const projectId = yield* requireProject("event:write")
-        yield* Effect.annotateCurrentSpan({ viewId: params.viewId })
-        return {
-          deleted: (yield* store.deleteView(projectId, yield* CurrentActor, params.viewId)).deleted,
-        }
-      }),
-      setIssuePriority: Effect.fn("issues.setPriority")(function* ({ params, payload }) {
-        return yield* mutateIssue(
-          params.issueId,
-          { priority: payload.priority },
-          (projectId, issueId, actorId) =>
-            store.setPriority(projectId, issueId, payload.priority, actorId),
-        )
-      }),
-      setIssueAssignee: Effect.fn("issues.setAssignee")(function* ({ params, payload }) {
-        const projectId = yield* requireProject("event:write")
-        if (payload.assigneeId !== null) {
-          const project = yield* projects.get(projectId)
-          const role = yield* memberships.role(project.organizationId, payload.assigneeId)
-          if (Option.isNone(role)) {
-            return yield* new InvalidError({ detail: "指派用户不属于该项目所属组织" })
-          }
-        }
-        return yield* mutateIssue(params.issueId, {}, (resolvedProjectId, issueId, actorId) =>
-          store.setAssignee(
-            resolvedProjectId,
-            issueId,
-            Option.fromNullOr(payload.assigneeId),
-            actorId,
-          ),
-        )
-      }),
-      setIssuesStatus: Effect.fn("issues.setStatuses")(function* ({ payload }) {
-        const ignore = ignoreInput(payload)
-        return yield* batchIssues(
-          payload.issueIds,
-          { status: payload.status },
-          (projectId, issueId, actorId) =>
-            store.setStatus(projectId, issueId, payload.status, actorId, Option.none(), ignore),
-        )
-      }),
-      setIssuesPriority: Effect.fn("issues.setPriorities")(function* ({ payload }) {
-        return yield* batchIssues(
-          payload.issueIds,
-          { priority: payload.priority },
-          (projectId, issueId, actorId) =>
-            store.setPriority(projectId, issueId, payload.priority, actorId),
-        )
-      }),
       selectIssueEvent: Effect.fn("issues.selectEvent")(function* ({ params, query }) {
         const projectId = yield* requireProject("event:read")
         const issueId = yield* store.resolveId(projectId, params.issueId)
@@ -297,29 +126,6 @@ export const issuesHandlers = HttpApiBuilder.group(api, "issues", (handlers) =>
           ...eventFilters(query),
           trend: opt(query.trend),
         })
-      }),
-      setIssueStatus: Effect.fn("issues.setStatus")(function* ({ params, payload }) {
-        const resolution =
-          payload.resolvedInNextRelease === true
-            ? Option.some({
-                type: "in_next_release" as const,
-                anchorAt: yield* nowEpochSeconds,
-              })
-            : Option.none()
-        const ignore = ignoreInput(payload)
-        return yield* mutateIssue(
-          params.issueId,
-          { status: payload.status },
-          (projectId, issueId, actorId) =>
-            store.setStatus(projectId, issueId, payload.status, actorId, resolution, ignore),
-        )
-      }),
-      deleteIssue: Effect.fn("issues.delete")(function* ({ params }) {
-        return {
-          deleted: yield* mutateIssue(params.issueId, {}, (projectId, issueId, actorId) =>
-            store.delete(projectId, issueId, actorId),
-          ),
-        }
       }),
     })
   }),

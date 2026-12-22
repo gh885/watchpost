@@ -10,15 +10,15 @@ import { useTranslation } from "react-i18next"
 
 import { formatBytes } from "#/shared/lib/format.ts"
 
-import { contextFieldLabel, contextTitle } from "./context-labels.ts"
 import {
   contextCardsFrom,
-  isValidTraceId,
   type ContextCardView as ContextCardData,
   type ContextEntryView,
-} from "./event-view.ts"
+} from "./context-cards.ts"
+import { contextFieldLabel, contextTitle } from "./context-labels.ts"
 import { EventSection } from "./EventSection.tsx"
 import { KeyValueCard, KeyValueRow, KeyValueValue, splitIntoColumns } from "./KeyValue.tsx"
+import { isValidTraceId } from "./raw-fields.ts"
 
 const formatGeo = (value: unknown): unknown => {
   if (!Predicate.isObject(value)) return value

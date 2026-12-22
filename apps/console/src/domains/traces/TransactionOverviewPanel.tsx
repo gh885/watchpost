@@ -2,7 +2,7 @@ import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import type { TransactionStats } from "@watchpost/contract"
 import { useTranslation } from "react-i18next"
 
-import { QueryError } from "#/shared/query/feedback.tsx"
+import { QueryError } from "#/shared/query/QueryFeedback.tsx"
 import { Skeleton } from "@/index.ts"
 
 import { formatApdex, formatMisery, formatRate, formatTpm, formatTraceCount } from "./format.ts"

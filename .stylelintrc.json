@@ -3,8 +3,10 @@
     "color-no-hex": true,
     "color-no-invalid-hex": true,
     "declaration-no-important": true,
-    "selector-max-id": 0,
-    "function-disallowed-list": ["/(--scraps-.*)/"]
+    "declaration-property-value-disallowed-list": {
+      "/.*/": ["/--scraps-/"]
+    },
+    "selector-max-id": 0
   },
   "overrides": [
     {
@@ -16,7 +18,7 @@
     {
       "files": ["apps/console/src/ui/styles/theme.css"],
       "rules": {
-        "function-disallowed-list": null
+        "declaration-property-value-disallowed-list": null
       }
     },
     {

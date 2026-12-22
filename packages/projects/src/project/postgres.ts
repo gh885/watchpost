@@ -1,10 +1,4 @@
-import {
-  CorruptError,
-  DeniedError,
-  InvalidError,
-  NotFoundError,
-  type UnavailableError,
-} from "@watchpost/failure"
+import { CorruptError, DeniedError, InvalidError, NotFoundError } from "@watchpost/failure"
 import {
   Database,
   Db,
@@ -19,17 +13,10 @@ import { Effect, Layer, Option } from "effect"
 import { SecureRandom } from "effect/crypto"
 import { Hex } from "effect/encoding"
 
-import {
-  ProjectConfigSchema,
-  ProjectDescriptorSchema,
-  ProjectSummarySchema,
-  type OrganizationId,
-  type ProjectId,
-  type Slug,
-  type TeamId,
-} from "../index.ts"
+import { ProjectConfigSchema, ProjectDescriptorSchema, ProjectSummarySchema } from "../index.ts"
 import { projectKeys } from "../key/tables.ts"
-import { ProjectStore, type ProjectError } from "../service.ts"
+import { ProjectStore } from "../service.ts"
+import { enabledProject, insertProjectGraph, projectConfigPatch } from "./mutations.ts"
 import { projectTeams, projects } from "./tables.ts"
 
 const teamIdsSelection = sql<
@@ -57,67 +44,11 @@ const decodeConfig = decodeRow(ProjectConfigSchema)
 const decodeConfigFirst = decodeFirst(ProjectConfigSchema)
 const decodeDescriptor = decodeRow(ProjectDescriptorSchema)
 
-const enabledProject = (projectId: string) =>
-  and(eq(projects.id, projectId), eq(projects.enabled, true))
-
 const projectSummaryQuery = (db: Queryable) =>
   db
     .select(summarySelection)
     .from(projects)
     .leftJoin(projectTeams, eq(projectTeams.projectId, projects.id))
-
-const insertProjectGraph = (
-  tx: Queryable,
-  input: {
-    readonly projectId: string
-    readonly organizationId: OrganizationId
-    readonly slug: Slug
-    readonly teamIds: readonly TeamId[]
-    readonly publicKey: string
-    readonly platform?: string | null
-    readonly projectRoot?: string | null
-    readonly rejectDuplicateSlug?: boolean
-  },
-) =>
-  Effect.gen(function* () {
-    const insert = tx.insert(projects).values({
-      id: input.projectId,
-      organizationId: input.organizationId,
-      slug: input.slug,
-      platform: input.platform ?? null,
-      projectRoot: input.projectRoot ?? null,
-    })
-    if (input.rejectDuplicateSlug === true) {
-      const inserted = yield* insert.onConflictDoNothing().returning({ id: projects.id })
-      if (inserted.length === 0) {
-        return yield* new InvalidError({ reason: `项目 slug 已存在: ${input.slug}` })
-      }
-    } else {
-      yield* insert
-    }
-    yield* tx
-      .insert(projectTeams)
-      .values(input.teamIds.map((teamId) => ({ projectId: input.projectId, teamId })))
-    yield* tx.insert(projectKeys).values({ projectId: input.projectId, publicKey: input.publicKey })
-    return undefined
-  })
-
-const projectConfigPatch = (input: {
-  readonly projectRoot: Option.Option<Option.Option<string>>
-  readonly eventQuotaPerHour: Option.Option<Option.Option<number>>
-  readonly transactionQuotaPerHour: Option.Option<Option.Option<number>>
-}) => ({
-  ...(Option.isSome(input.projectRoot)
-    ? { projectRoot: Option.getOrNull(input.projectRoot.value) }
-    : {}),
-  ...(Option.isSome(input.eventQuotaPerHour)
-    ? { eventQuotaPerHour: Option.getOrNull(input.eventQuotaPerHour.value) }
-    : {}),
-  ...(Option.isSome(input.transactionQuotaPerHour)
-    ? { transactionQuotaPerHour: Option.getOrNull(input.transactionQuotaPerHour.value) }
-    : {}),
-  configRevision: sql`${projects.configRevision} + 1`,
-})
 
 export const projectStoreLayer = Layer.effect(
   ProjectStore,
@@ -274,82 +205,3 @@ export const projectStoreLayer = Layer.effect(
     })
   }),
 )
-
-export type ProvisionProjectInput = {
-  readonly projectId: ProjectId
-  readonly organizationId: OrganizationId
-  readonly slug: Slug
-  readonly teamIds: readonly TeamId[]
-  readonly projectRoot: Option.Option<string>
-}
-
-export type ProvisionError = InvalidError | UnavailableError
-
-export type ProvisionedProject = {
-  readonly projectId: ProjectId
-  readonly publicKey: string
-}
-
-export const provisionProject = Effect.fn("projects.provision")(function* (
-  input: ProvisionProjectInput,
-): Effect.fn.Return<ProvisionedProject, ProvisionError, Database | Db | SecureRandom.SecureRandom> {
-  if (input.teamIds.length === 0) {
-    return yield* new InvalidError({ reason: "项目必须至少属于一个 team" })
-  }
-  const database = yield* Database
-  const random = yield* SecureRandom.SecureRandom
-  const publicKey = Hex.encode(yield* random.randomBytes(16))
-  yield* database.transaction(
-    Effect.flatMap(Db, (tx) =>
-      insertProjectGraph(tx, {
-        projectId: input.projectId,
-        organizationId: input.organizationId,
-        slug: input.slug,
-        teamIds: input.teamIds,
-        publicKey,
-        projectRoot: Option.getOrNull(input.projectRoot),
-      }),
-    ),
-  )
-  return { projectId: input.projectId, publicKey }
-})
-
-export type ConfigureProjectInput = {
-  readonly projectId: ProjectId
-  readonly projectRoot: Option.Option<Option.Option<string>>
-  readonly eventQuotaPerHour: Option.Option<Option.Option<number>>
-  readonly transactionQuotaPerHour: Option.Option<Option.Option<number>>
-}
-
-export type ConfiguredProject = {
-  readonly projectId: ProjectId
-  readonly configRevision: number
-}
-
-const requirePositiveQuota = (value: Option.Option<Option.Option<number>>, label: string) =>
-  Option.isSome(value) && Option.isSome(value.value) && value.value.value <= 0
-    ? Effect.fail(new InvalidError({ reason: `${label} 必须为正整数` }))
-    : Effect.void
-
-export const configureProject = Effect.fn("projects.configure")(function* (
-  input: ConfigureProjectInput,
-): Effect.fn.Return<Option.Option<ConfiguredProject>, ProjectError, Db> {
-  if (
-    Option.isNone(input.projectRoot) &&
-    Option.isNone(input.eventQuotaPerHour) &&
-    Option.isNone(input.transactionQuotaPerHour)
-  ) {
-    return yield* new InvalidError({ reason: "至少需要修改一项配置" })
-  }
-  yield* requirePositiveQuota(input.eventQuotaPerHour, "eventQuotaPerHour")
-  yield* requirePositiveQuota(input.transactionQuotaPerHour, "transactionQuotaPerHour")
-  const [row] = yield* (yield* Db)
-    .update(projects)
-    .set(projectConfigPatch(input))
-    .where(enabledProject(input.projectId))
-    .returning({ configRevision: projects.configRevision })
-    .pipe(atDatabase)
-  return row === undefined
-    ? Option.none()
-    : Option.some({ projectId: input.projectId, configRevision: row.configRevision })
-})

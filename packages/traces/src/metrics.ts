@@ -1,6 +1,6 @@
 import { Option } from "effect"
 
-import type { TraceBreakdown } from "./model.ts"
+import type { TraceBreakdown, WebVitalKey } from "./model.ts"
 
 export const NON_FAILURE_STATUSES = ["ok", "cancelled", "unknown"] as const
 export const DEFAULT_APDEX_THRESHOLD_MS = 300
@@ -8,6 +8,18 @@ export const MISERY_ALPHA = 5.8875
 export const MISERY_BETA = 111.8625
 const INGESTION_DELAY_SECONDS = 90
 export const DEFAULT_BREAKDOWN_SLICES = 40
+
+export const VITAL_SPECS: readonly {
+  readonly key: WebVitalKey
+  readonly meh: number
+  readonly poor: number
+}[] = [
+  { key: "lcp", meh: 2500, poor: 4000 },
+  { key: "fcp", meh: 1000, poor: 3000 },
+  { key: "cls", meh: 0.1, poor: 0.25 },
+  { key: "inp", meh: 200, poor: 500 },
+  { key: "ttfb", meh: 800, poor: 1800 },
+]
 
 const ROOT_CANDIDATE_OPS = new Set(["pageload", "navigation"])
 

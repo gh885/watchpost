@@ -9,11 +9,11 @@ import { webCryptoLayer } from "@watchpost/runtime/runtime"
 import { traceStoreLayer } from "@watchpost/traces/db"
 import { Layer } from "effect"
 
-import { alertConsumer } from "./alert_consumer.ts"
+import { alertConsumer } from "./alert-consumer.ts"
 import { consumer } from "./consumer.ts"
-import { deliveryConsumer } from "./delivery_consumer.ts"
-import { EventManager } from "./event_manager.ts"
-import { webhookHttpClientLayer } from "./webhook_http.ts"
+import { deliveryConsumer } from "./delivery-consumer.ts"
+import { EventManager } from "./event-manager.ts"
+import { webhookHttpClientLayer } from "./webhook-http.ts"
 
 export interface WorkerConsumersOptions {
   readonly concurrency: number

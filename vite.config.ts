@@ -10,30 +10,122 @@ const effectImportRestriction = {
   message: "Effect 核心从 effect 命名导入，子系统保留官方子路径。",
 }
 
+const grabBagImportRestriction = {
+  group: [
+    "**/utils",
+    "**/utils.*",
+    "./utils",
+    "./utils.*",
+    "**/helpers",
+    "**/helpers.*",
+    "./helpers",
+    "./helpers.*",
+    "**/constants",
+    "**/constants.*",
+    "./constants",
+    "./constants.*",
+  ],
+  message: "按职责命名模块，不建 utils、helpers、constants 集合文件。",
+}
+
+const configImportRestriction = {
+  name: "effect",
+  importNames: ["Config"],
+  message: "部署配置只能集中在 @watchpost/runtime 与各应用 config 模块中读取。",
+}
+
+const storageImportRestriction = {
+  group: [
+    "drizzle-orm",
+    "drizzle-orm/*",
+    "effect/sql",
+    "effect/sql/*",
+    "@watchpost/postgres",
+    "@watchpost/postgres/*",
+    "@watchpost/*/postgres",
+    "@watchpost/*/postgres/**",
+    "@watchpost/runtime",
+    "@watchpost/runtime/*",
+    "@watchpost/*/service",
+    "@watchpost/*/db",
+    "@watchpost/*/db/**",
+  ],
+  message: "浏览器、契约与纯逻辑包不依赖存储、服务与运行时实现。",
+}
+
+const purePackageImportRestriction = {
+  group: [
+    ...storageImportRestriction.group,
+    "better-auth",
+    "better-auth/*",
+    "@watchpost/eventstore",
+    "@watchpost/eventstore/*",
+    "@watchpost/issues",
+    "@watchpost/issues/*",
+    "@watchpost/identity",
+    "@watchpost/identity/*",
+    "@watchpost/inbox",
+    "@watchpost/inbox/*",
+    "@watchpost/alerts",
+    "@watchpost/alerts/*",
+    "@watchpost/releases",
+    "@watchpost/releases/*",
+    "@watchpost/traces",
+    "@watchpost/traces/*",
+  ],
+  message: "纯逻辑包不依赖存储、服务、运行时与其他领域实现。",
+}
+
+const postgresConnectionImportRestriction = {
+  group: [
+    "drizzle-orm/postgres",
+    "drizzle-orm/postgres/*",
+    "drizzle-orm/node-postgres",
+    "drizzle-orm/node-postgres/*",
+    "pg",
+    "pg/*",
+  ],
+  message: "仅 @watchpost/postgres 创建数据库连接。",
+}
+
+const iconImportRestriction = {
+  name: "@sentry/icons",
+  message: "图标从 @sentry/icons 显式子路径导入。",
+}
+
 const browserImportRestrictions = {
   paths: [
+    configImportRestriction,
     { name: "drizzle-orm", message: "浏览器与契约不能依赖存储实现。" },
     { name: "better-auth", message: "浏览器与契约不能依赖服务端认证实现。" },
   ],
   patterns: [
     effectImportRestriction,
+    grabBagImportRestriction,
+    postgresConnectionImportRestriction,
+    storageImportRestriction,
     {
-      group: [
-        "@watchpost/*/service",
-        "@watchpost/*/db",
-        "@watchpost/*/db/**",
-        "@watchpost/runtime",
-        "@watchpost/runtime/*",
-        "@watchpost/events",
-        "@watchpost/postgres",
-        "@watchpost/*/postgres",
-        "@watchpost/*/postgres/**",
-      ],
+      group: ["@watchpost/events"],
       message: "浏览器与契约只从领域包根入口导入词汇。",
     },
     {
       group: ["@watchpost/failure/*"],
       message: "failure 包没有浏览器安全的子路径。",
+    },
+  ],
+}
+
+const consoleImportRestrictions = {
+  paths: [...browserImportRestrictions.paths, iconImportRestriction],
+  patterns: [
+    ...browserImportRestrictions.patterns,
+    {
+      group: ["../**"],
+      message: "跨目录导入使用 #/，UI 内部使用 @/；同目录保留相对路径。",
+    },
+    {
+      group: ["#/ui/**"],
+      message: "UI 导入使用 @/，不从 #/ui/ 导入。",
     },
   ],
 }
@@ -73,12 +165,14 @@ export default defineConfig({
       { name: "vite-plus", specifier: "vite-plus/oxlint-plugin" },
       { name: "shadcn", specifier: "@shadcn/lint" },
       { name: "react-doctor", specifier: "oxlint-plugin-react-doctor" },
+      { name: "watchpost", specifier: "./lint/watchpost.ts" },
     ],
     categories: {
       suspicious: "error",
       perf: "error",
     },
     rules: {
+      "watchpost/no-comments": "error",
       "react/react-in-jsx-scope": "off",
       "react/hooks": "off",
       "react/exhaustive-effect-dependencies": "off",
@@ -125,7 +219,17 @@ export default defineConfig({
         "error",
         { prefer: "type-imports", fixStyle: "inline-type-imports" },
       ],
-      "no-restricted-imports": ["error", { patterns: [effectImportRestriction] }],
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [configImportRestriction],
+          patterns: [
+            effectImportRestriction,
+            grabBagImportRestriction,
+            postgresConnectionImportRestriction,
+          ],
+        },
+      ],
       "typescript/consistent-type-exports": "error",
       "typescript/array-type": "error",
       "typescript/prefer-readonly": "error",
@@ -135,6 +239,7 @@ export default defineConfig({
       "no-duplicate-imports": "error",
       "prefer-object-has-own": "error",
       "unicorn/prefer-optional-catch-binding": "error",
+      "unicorn/filename-case": ["error", { case: "kebabCase" }],
       "no-var": "error",
       "no-eq-null": "error",
       "no-console": "error",
@@ -187,6 +292,7 @@ export default defineConfig({
         files: ["apps/console/**", "apps/console/src/ui/**"],
         rules: {
           ...RECOMMENDED_RULES,
+          "watchpost/no-scraps-css-vars": "error",
           "react-doctor/jsx-no-new-function-as-prop": "off",
           "react-doctor/jsx-no-new-object-as-prop": "off",
           "react-doctor/jsx-no-new-array-as-prop": "off",
@@ -204,19 +310,21 @@ export default defineConfig({
           "react/button-has-type": "error",
           "react/require-render-return": "error",
           "jsx-a11y/anchor-ambiguous-text": "error",
+          "no-restricted-imports": ["error", consoleImportRestrictions],
+        },
+      },
+      {
+        files: ["apps/console/src/ui/**"],
+        rules: {
           "no-restricted-imports": [
             "error",
             {
-              ...browserImportRestrictions,
+              ...consoleImportRestrictions,
               patterns: [
-                ...browserImportRestrictions.patterns,
+                ...consoleImportRestrictions.patterns,
                 {
-                  group: ["../**"],
-                  message: "跨目录导入使用 #/，UI 内部使用 @/；同目录保留相对路径。",
-                },
-                {
-                  group: ["#/ui/**"],
-                  message: "UI 导入使用 @/，不从 #/ui/ 导入。",
+                  group: ["@/index", "@/index.*"],
+                  message: "UI 内部子路径互引，不反向依赖总入口。",
                 },
               ],
             },
@@ -230,20 +338,7 @@ export default defineConfig({
           "apps/ops/**",
           "apps/relay/**",
           "apps/worker/**",
-          "packages/contract/**",
-          "packages/runtime/**",
-          "packages/envelope/**",
-          "packages/eventstore/**",
-          "packages/events/**",
-          "packages/identity/**",
-          "packages/inbox/**",
-          "packages/failure/**",
-          "packages/wire/**",
-          "packages/issues/**",
-          "packages/postgres/**",
-          "packages/projects/**",
-          "packages/testing/**",
-          "packages/*/test/**",
+          "packages/**",
           "apps/*/test/**",
           "tests/**",
         ],
@@ -260,11 +355,52 @@ export default defineConfig({
         },
       },
       {
+        files: [
+          "apps/*/src/config.ts",
+          "apps/*/src/config/**",
+          "apps/demo/src/main.ts",
+          "packages/testing/**",
+          "packages/*/test/**",
+          "apps/*/test/**",
+          "tests/**",
+        ],
+        rules: {
+          "no-restricted-imports": [
+            "error",
+            {
+              patterns: [
+                effectImportRestriction,
+                grabBagImportRestriction,
+                postgresConnectionImportRestriction,
+              ],
+            },
+          ],
+        },
+      },
+      {
         files: ["packages/*/test/**", "apps/*/test/**", "tests/**"],
         rules: {
           "effecttsgo/global-date-in-effect": "off",
           "effecttsgo/global-json-in-effect": "off",
           "effecttsgo/nested-effect-gen-yield": "off",
+        },
+      },
+      {
+        files: ["packages/*/test/**", "apps/*/test/**", "tests/**"],
+        rules: {
+          "no-restricted-properties": [
+            "error",
+            {
+              object: "vi",
+              property: "mock",
+              message: "测试直连真实依赖，不 Mock 数据库与 Drizzle。",
+            },
+            {
+              object: "vi",
+              property: "doMock",
+              message: "测试直连真实依赖，不 Mock 数据库与 Drizzle。",
+            },
+          ],
         },
       },
       {
@@ -287,7 +423,65 @@ export default defineConfig({
             "error",
             {
               paths: [{ name: "node:fs", message: "运行时代码使用 FileSystem 服务。" }, "fs"],
-              patterns: [effectImportRestriction],
+              patterns: [
+                effectImportRestriction,
+                grabBagImportRestriction,
+                postgresConnectionImportRestriction,
+              ],
+            },
+          ],
+        },
+      },
+      {
+        files: [
+          "packages/events/src/**",
+          "packages/symbolication/src/**",
+          "packages/wire/src/**",
+          "packages/failure/src/**",
+          "packages/envelope/src/**",
+        ],
+        rules: {
+          "no-restricted-imports": [
+            "error",
+            {
+              paths: [configImportRestriction],
+              patterns: [
+                effectImportRestriction,
+                grabBagImportRestriction,
+                purePackageImportRestriction,
+              ],
+            },
+          ],
+        },
+      },
+      {
+        files: ["packages/postgres/src/**"],
+        rules: {
+          "no-restricted-imports": [
+            "error",
+            {
+              paths: [configImportRestriction],
+              patterns: [effectImportRestriction, grabBagImportRestriction],
+            },
+          ],
+        },
+      },
+      {
+        files: ["apps/ops/src/**"],
+        rules: {
+          "no-restricted-imports": [
+            "error",
+            {
+              paths: [configImportRestriction],
+              patterns: [
+                effectImportRestriction,
+                grabBagImportRestriction,
+                postgresConnectionImportRestriction,
+                {
+                  group: ["drizzle-orm", "drizzle-orm/*", "effect/sql", "effect/sql/*"],
+                  message: "ops 入口不写 SQL，领域操作归领域包。",
+                },
+              ],
             },
           ],
         },
@@ -302,6 +496,23 @@ export default defineConfig({
         files: ["apps/ops/**"],
         rules: {
           "effecttsgo/strict-effect-provide": "off",
+        },
+      },
+      {
+        files: [
+          "apps/console/src/auth/**/*.tsx",
+          "apps/console/src/domains/**/*.tsx",
+          "apps/console/src/layout/**/*.tsx",
+          "apps/console/src/shared/**/*.tsx",
+        ],
+        rules: {
+          "unicorn/filename-case": ["error", { case: "pascalCase" }],
+        },
+      },
+      {
+        files: ["apps/console/src/routes/**"],
+        rules: {
+          "unicorn/filename-case": "off",
         },
       },
     ],

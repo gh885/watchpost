@@ -14,7 +14,7 @@ import {
   USAGE_CHART_BASE,
   USAGE_TOOLTIP_BASE,
   usageColorScale,
-} from "./chartOptions.ts"
+} from "./chart-options.ts"
 
 const SERIES = [
   { key: "accepted", field: "accepted", color: "var(--color-chart-1)" },

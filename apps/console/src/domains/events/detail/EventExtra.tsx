@@ -4,9 +4,10 @@ import { useTranslation } from "react-i18next"
 
 import { ToggleGroup, ToggleGroupItem } from "@/index.ts"
 
-import { extraEntriesFrom, formatUnknownValue } from "./event-view.ts"
+import { extraEntriesFrom } from "./event-view.ts"
 import { EventSection } from "./EventSection.tsx"
 import { KeyValueCard, KeyValueRow } from "./KeyValue.tsx"
+import { formatUnknownValue } from "./raw-fields.ts"
 import { StructuredValue } from "./StructuredData.tsx"
 
 type ExtraView = "formatted" | "raw"

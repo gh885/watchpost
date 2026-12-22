@@ -1,11 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query"
-import {
-  EVENT_TYPE_VALUES,
-  ISSUE_CATEGORY_VALUES,
-  ISSUE_TYPE_VALUES,
-  LEVEL_VALUES,
-} from "@watchpost/contract"
-import { EVENT_SEARCH_FIELD_KEYS, EVENT_SEARCH_KNOWN_KEYS } from "@watchpost/issues"
+import { ISSUE_CATEGORY_VALUES, ISSUE_TYPE_VALUES, LEVEL_VALUES } from "@watchpost/contract"
 import type { TFunction } from "i18next"
 
 import type { OrganizationMember } from "#/domains/organizations/queries.ts"
@@ -18,7 +12,7 @@ import {
   type TagCount,
 } from "./suggestions.ts"
 
-const QUICK_DATE_VALUES = ["-1h", "-24h", "-7d", "-30d"] as const
+export const QUICK_DATE_VALUES = ["-1h", "-24h", "-7d", "-30d"] as const
 
 const BUILTIN_EVENT_TAG_KEYS = [
   "environment",
@@ -66,18 +60,6 @@ const KNOWN_ISSUE_SEARCH_KEYS = new Set([
   "issue_category",
   "issue_type",
 ])
-
-const EVENT_FIELD_VALUE_KEYS = [
-  "release",
-  "transaction",
-  "trace",
-  "user",
-  "browser",
-  "os",
-  "device",
-  "url",
-  "platform",
-] as const
 
 const issueKeyOptions = (
   t: TFunction<"issues">,
@@ -247,95 +229,3 @@ export const issueSearchSections = ({
     keys: eventTagKeyOptions({ queryClient, t, projectId, customKeys }),
   },
 ]
-
-const eventFieldDescription = (
-  key: (typeof EVENT_SEARCH_FIELD_KEYS)[number],
-  t: TFunction<"issues">,
-) => {
-  const descriptions: Readonly<Record<(typeof EVENT_SEARCH_FIELD_KEYS)[number], () => string>> = {
-    id: () => t("detail.eventSearch.keyId"),
-    title: () => t("detail.eventSearch.keyTitle"),
-    "event.type": () => t("detail.eventSearch.keyType"),
-    level: () => t("search.keyLevel"),
-    release: () => t("search.keyRelease"),
-    transaction: () => t("detail.eventSearch.keyTransaction"),
-    trace: () => t("detail.eventSearch.keyTrace"),
-    user: () => t("detail.eventSearch.keyUser"),
-    browser: () => t("detail.eventSearch.keyBrowser"),
-    os: () => t("detail.eventSearch.keyOs"),
-    device: () => t("detail.eventSearch.keyDevice"),
-    url: () => t("detail.eventSearch.keyUrl"),
-    platform: () => t("detail.eventSearch.keyPlatform"),
-    timestamp: () => t("detail.eventSearch.keyTimestamp"),
-  }
-  return descriptions[key]()
-}
-
-const eventFieldKeyOptions = (
-  queryClient: QueryClient,
-  t: TFunction<"issues">,
-  projectId: string,
-): readonly SearchFilterKeyOption[] =>
-  EVENT_SEARCH_FIELD_KEYS.map((key) => {
-    const description = eventFieldDescription(key, t)
-    if (key === "event.type") {
-      return { key, description, values: EVENT_TYPE_VALUES.map((value) => ({ value })) }
-    }
-    if (key === "level") {
-      return { key, description, values: LEVEL_VALUES.map((value) => ({ value })) }
-    }
-    if (key === "timestamp") {
-      return {
-        key,
-        type: "date" as const,
-        description,
-        values: QUICK_DATE_VALUES.map((value) => ({ value })),
-      }
-    }
-    if (EVENT_FIELD_VALUE_KEYS.some((value) => value === key)) {
-      return { key, description, getValues: tagValuesLoader(queryClient, projectId, key) }
-    }
-    return { key, type: "string" as const, description }
-  })
-
-export const eventSearchSections = ({
-  queryClient,
-  t,
-  projectId,
-  customKeys,
-}: {
-  readonly queryClient: QueryClient
-  readonly t: TFunction<"issues">
-  readonly projectId: string
-  readonly customKeys: readonly TagCount[]
-}): readonly SearchFilterKeySection[] => {
-  const known = new Set(EVENT_SEARCH_KNOWN_KEYS)
-  return [
-    {
-      label: t("detail.eventSearch.sectionFields"),
-      keys: [
-        ...eventFieldKeyOptions(queryClient, t, projectId),
-        {
-          key: "has",
-          description: t("detail.eventSearch.keyHas"),
-          getValues: hasFilterValuesLoader({
-            queryClient,
-            projectId,
-            builtinKeys: EVENT_SEARCH_FIELD_KEYS,
-            isKnownKey: (key) => known.has(key),
-          }),
-        },
-      ],
-    },
-    {
-      label: t("detail.eventSearch.sectionTags"),
-      keys: customTagKeyOptions({
-        queryClient,
-        t,
-        projectId,
-        customKeys,
-        isKnownKey: (key) => known.has(key),
-      }),
-    },
-  ]
-}

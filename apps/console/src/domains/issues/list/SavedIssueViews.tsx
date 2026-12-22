@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next"
 
 import { issueQueries, useDeleteSavedView } from "#/domains/issues/queries.ts"
 import { savedViewSearch } from "#/domains/issues/search/params.ts"
-import { QueryError, QueryPendingSkeleton } from "#/shared/query/feedback.tsx"
+import { QueryError, QueryPendingSkeleton } from "#/shared/query/QueryFeedback.tsx"
 import { ConfirmDialog } from "#/shared/ui/ConfirmDialog.tsx"
 import {
   Button,

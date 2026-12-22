@@ -7,7 +7,7 @@ import {
   deliveryLifecycleMachine,
   runDeliveryLifecycle,
   type DeliveryExecution,
-} from "../src/delivery_lifecycle.ts"
+} from "../src/delivery-lifecycle.ts"
 
 const positiveInt = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 20 }))
 const capSeconds = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 3600 }))

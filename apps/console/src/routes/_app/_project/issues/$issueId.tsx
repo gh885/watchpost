@@ -6,33 +6,18 @@ import { useCallback } from "react"
 import { useTranslation } from "react-i18next"
 
 import { sessionQueries } from "#/auth/client.ts"
-import { EventBody } from "#/domains/events/detail/EventBody.tsx"
 import { IssueRetentionNotice } from "#/domains/issues/controls/IssueRetentionNotice.tsx"
-import { IssueCopyAsMenu } from "#/domains/issues/detail/CopyAsMenu.tsx"
 import { demoDetailSections } from "#/domains/issues/detail/demo.ts"
-import { IssueEventsTable } from "#/domains/issues/detail/EventsTable.tsx"
 import { IssueDetailHeader, type IssueProject } from "#/domains/issues/detail/Header.tsx"
+import { IssueEventPanel } from "#/domains/issues/detail/IssueEventPanel.tsx"
 import { PerformanceIssueBody } from "#/domains/issues/detail/PerformanceIssue.tsx"
 import { IssueDetailRail } from "#/domains/issues/detail/Rail.tsx"
-import {
-  IssueEventTabs,
-  type IssueEventMode,
-  type IssueEventView,
-} from "#/domains/issues/detail/Tabs.tsx"
 import { IssueTagDrawer } from "#/domains/issues/detail/TagDrawer.tsx"
 import { IssueTagsPanel } from "#/domains/issues/detail/Tags.tsx"
 import { IssueDetailToolbar } from "#/domains/issues/detail/Toolbar.tsx"
+import { useIssueActions } from "#/domains/issues/detail/use-issue-actions.ts"
 import { IssueEventVolume } from "#/domains/issues/detail/Volume.tsx"
-import {
-  issueQueries,
-  useDeleteIssue,
-  useIssueAssignee,
-  useIssuePriority,
-  useIssueStatus,
-  type IssueDetailFilters,
-  type IssueEventFilters,
-} from "#/domains/issues/queries.ts"
-import { issueSearchErrorMessage } from "#/domains/issues/search/errors.ts"
+import { issueQueries, type IssueDetailFilters } from "#/domains/issues/queries.ts"
 import {
   parseIssueDetailSearch,
   type IssueDetailSearch,
@@ -43,11 +28,10 @@ import { useProjects } from "#/domains/projects/queries.ts"
 import { resolveRangeWindow } from "#/shared/lib/format.ts"
 import { compact } from "#/shared/lib/object.ts"
 import { useStoredState } from "#/shared/lib/storage.ts"
-import { QueryError, QueryPendingSkeleton } from "#/shared/query/feedback.tsx"
-import { mutationToast } from "#/shared/query/mutations.ts"
 import { prefetch } from "#/shared/query/queries.ts"
+import { isIssueId } from "#/shared/router/params.ts"
 import { pageHead, queryOrNotFound } from "#/shared/router/route.ts"
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle, Skeleton } from "@/index.ts"
+import { Skeleton } from "@/index.ts"
 
 const ASIDE_STORAGE_KEY = "watchpost.issue-detail.aside"
 const parseAsideOpen = (raw: Option.Option<string>): boolean =>
@@ -59,6 +43,9 @@ function scrollToOccurrences() {
 }
 
 export const Route = createFileRoute("/_app/_project/issues/$issueId")({
+  params: {
+    parse: ({ issueId }) => (isIssueId(issueId) ? { issueId } : false),
+  },
   validateSearch: parseIssueDetailSearch,
   search: { middlewares: [stripSearchParams({ panel: "event", tagSort: "-count" })] },
   loaderDeps: ({ search }) => ({
@@ -164,7 +151,6 @@ function IssueDetailRoute() {
   )
 }
 
-// fallow-ignore-next-line complexity -- 详情页组合事件、标签、工具栏等多个数据面板
 function IssueDetailContent({
   issueId,
   project,
@@ -197,33 +183,17 @@ function IssueDetailContent({
     environment: search.environment,
     ...resolveRangeWindow(search.range, search.start, search.end),
   })
-  const queryValidation = parseEventSearch(Option.fromUndefinedOr(search.query))
-  const queryDiagnostic = queryValidation.diagnostics[0]
-  const eventFilters: IssueEventFilters = compact({ ...filters, query: search.query })
   const { data: issue } = useSuspenseQuery(issueQueries.detail(projectId, issueId, filters))
   const isPerformance = issue.issue_category === "performance"
-  const eventQuery = useQuery(
-    issueQueries.event(
-      projectId,
-      issueId,
-      compact({ ...eventFilters, eventId: search.eventId }),
-      !isPerformance && queryDiagnostic === undefined,
-    ),
-  )
   const members = useQuery(organizationQueries.members(organizationId))
-  const statusMutation = useIssueStatus(projectId, issueId)
-  const deleteMutation = useDeleteIssue(projectId, issueId)
-  const priorityMutation = useIssuePriority(projectId)
-  const assigneeMutation = useIssueAssignee(projectId)
-  const data = eventQuery.data
-  const selectedEvent = data && Option.getOrUndefined(data.selected)
-  const first = data && Option.getOrUndefined(data.first)?.eventId
-  const latest = data && Option.getOrUndefined(data.latest)?.eventId
-  const previous = data && Option.getOrUndefined(data.previous)
-  const next = data && Option.getOrUndefined(data.next)
-  const view: IssueEventView = search.panel === "events" ? "events" : "event"
-  const mode: IssueEventMode =
-    search.eventId === undefined ? "recommended" : search.eventId === first ? "first" : "latest"
+  const actions = useIssueActions({
+    projectId,
+    issueId,
+    t,
+    onDeleted: () => {
+      void navigate({ to: "/issues", search: { projectId } })
+    },
+  })
   const openDrawer = (tagKey?: string) => {
     onSearchChange({ drawer: "distributions", tagKey, tagSort: "-count" })
   }
@@ -237,32 +207,12 @@ function IssueDetailContent({
         members={members.data ?? []}
         currentUserId={currentUserId}
         canWrite={canWrite}
-        busy={statusMutation.isPending || priorityMutation.isPending || assigneeMutation.isPending}
-        deletePending={deleteMutation.isPending}
-        onStatusChange={(input) => {
-          statusMutation.mutate(input, mutationToast({ error: t("detail.updateError") }))
-        }}
-        onPriorityChange={(priority) => {
-          priorityMutation.mutate(
-            { issueIds: [issue.id], priority },
-            mutationToast({ error: t("feed.priorityError") }),
-          )
-        }}
-        onAssigneeChange={(assigneeId) => {
-          assigneeMutation.mutate(
-            { issueId: issue.id, assigneeId },
-            mutationToast({ error: t("feed.assigneeError") }),
-          )
-        }}
-        onDelete={() => {
-          deleteMutation.mutate(
-            undefined,
-            mutationToast({
-              error: t("detail.updateError"),
-              onSuccess: () => void navigate({ to: "/issues", search: { projectId } }),
-            }),
-          )
-        }}
+        busy={actions.busy}
+        deletePending={actions.deletePending}
+        onStatusChange={actions.onStatusChange}
+        onPriorityChange={actions.onPriorityChange}
+        onAssigneeChange={actions.onAssigneeChange}
+        onDelete={actions.onDelete}
         onShowEvents={() => {
           if (isPerformance) scrollToOccurrences()
           else onSearchChange({ panel: "events" })
@@ -300,86 +250,15 @@ function IssueDetailContent({
                   }}
                 />
               </div>
-              {queryDiagnostic !== undefined ? (
-                <div className="mt-3">
-                  <QueryError
-                    title={t("search.errorTitle")}
-                    description={issueSearchErrorMessage(
-                      queryDiagnostic,
-                      queryDiagnostic.key,
-                      queryDiagnostic.value,
-                      t,
-                    )}
-                  />
-                </div>
-              ) : (
-                <>
-                  <IssueEventTabs
-                    view={view}
-                    projectId={projectId}
-                    copyAs={
-                      selectedEvent && (
-                        <IssueCopyAsMenu issue={issue} slug={project.slug} event={selectedEvent} />
-                      )
-                    }
-                    first={first}
-                    latest={latest}
-                    previous={previous}
-                    next={next}
-                    selected={selectedEvent?.event.event_id}
-                    mode={mode}
-                    onSelect={(eventId) => {
-                      onSearchChange({ eventId })
-                    }}
-                    onViewChange={(nextView) => {
-                      onSearchChange({ panel: nextView === "events" ? "events" : undefined })
-                    }}
-                    onModeChange={(nextMode) => {
-                      const target =
-                        nextMode === "recommended"
-                          ? undefined
-                          : nextMode === "first"
-                            ? first
-                            : latest
-                      if (nextMode === "recommended" || target !== undefined)
-                        onSearchChange({ eventId: target })
-                    }}
-                  />
-                  {view === "events" ? (
-                    <IssueEventsTable
-                      key={search.query ?? ""}
-                      projectId={projectId}
-                      issueId={issue.id}
-                      filters={eventFilters}
-                      selected={selectedEvent?.event.event_id}
-                      onSelect={(eventId) => {
-                        onSearchChange({ eventId, panel: undefined })
-                      }}
-                    />
-                  ) : eventQuery.isPending ? (
-                    <QueryPendingSkeleton />
-                  ) : eventQuery.isLoadingError ? (
-                    <QueryError
-                      onRetry={() => {
-                        void eventQuery.refetch()
-                      }}
-                    />
-                  ) : Option.isNone(eventQuery.data.selected) ? (
-                    <Empty>
-                      <EmptyHeader>
-                        <EmptyTitle>{t("detail.body.noEvent")}</EmptyTitle>
-                        <EmptyDescription>{t("detail.body.noEventDescription")}</EmptyDescription>
-                      </EmptyHeader>
-                    </Empty>
-                  ) : (
-                    <EventBody
-                      event={eventQuery.data.selected.value}
-                      projectId={projectId}
-                      onShowTag={openDrawer}
-                    />
-                  )}
-                </>
-              )}
+              <IssueEventPanel
+                issue={issue}
+                projectId={projectId}
+                projectSlug={project.slug}
+                filters={filters}
+                search={search}
+                onSearchChange={onSearchChange}
+                onShowTag={openDrawer}
+              />
             </>
           )}
         </div>

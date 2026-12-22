@@ -1,7 +1,7 @@
 import { useSuspenseInfiniteQuery } from "@tanstack/react-query"
 import { useTranslation } from "react-i18next"
 
-import { LoadMoreButton, RefetchErrorBanner } from "#/shared/query/feedback.tsx"
+import { LoadMoreButton, RefetchErrorBanner } from "#/shared/query/QueryFeedback.tsx"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/index.ts"
 
 import { EventsTable } from "./EventsTable.tsx"

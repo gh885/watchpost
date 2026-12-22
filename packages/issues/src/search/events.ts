@@ -4,17 +4,11 @@ import { EVENT_TYPE_VALUES } from "@watchpost/events/interfaces"
 import { Array, Option } from "effect"
 
 import {
-  buildSearchExpression,
-  conditionNode,
   createSearchSyntaxParser,
-  effectiveSearchOperator,
   filterValues,
-  groupNodeOf,
   hasValueKey,
   invalid,
   ISSUE_SEARCH_INVALID_TYPES,
-  ISSUE_SEARCH_KEYS,
-  rawExpressionTag,
   resolveExplicitTagKey,
   validateDate,
   validateEnumValues,
@@ -25,12 +19,20 @@ import {
   type IssueSearchSyntaxResult,
   type IssueSearchSyntaxToken,
   type IssueSearchTokenInvalid,
-  type SearchExpressionItem,
-  type SearchExpressionNode,
   type SearchSyntaxDefinition,
   type SearchSyntaxFilterValidation,
   type SearchSyntaxKeyResolution,
-} from "./syntax.ts"
+} from "./engine.ts"
+import {
+  buildSearchExpression,
+  conditionNode,
+  effectiveSearchOperator,
+  groupNodeOf,
+  rawExpressionTag,
+  type SearchExpressionItem,
+  type SearchExpressionNode,
+} from "./expression.ts"
+import { ISSUE_SEARCH_KEYS } from "./syntax.ts"
 import { comparisonDateRange, specificDateRange, type DateRange } from "./value.ts"
 
 export type EventSearchField =

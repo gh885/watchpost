@@ -20,7 +20,7 @@ import { useTranslation } from "react-i18next"
 
 import { eventQueries, type EventFilters } from "#/domains/events/queries.ts"
 import { dateFormat } from "#/shared/lib/format.ts"
-import { QueryError, RefetchErrorBanner } from "#/shared/query/feedback.tsx"
+import { QueryError, RefetchErrorBanner } from "#/shared/query/QueryFeedback.tsx"
 import { Button, DataTable, dataTableColumnMeta } from "@/index.ts"
 
 const UTC_FULL_DATE_TIME_OPTIONS: Intl.DateTimeFormatOptions = {

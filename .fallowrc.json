@@ -180,9 +180,27 @@
     ]
   },
   "rules": {
-    "policy-violation": "off",
+    "policy-violation": "error",
     "feature-flags": "warn",
     "private-type-leaks": "error"
+  },
+  "bannedDependencies": {
+    "@watchpost/testing": {
+      "reason": "仅供测试导入，生产源码与运行时依赖不得使用。",
+      "files": [
+        "apps/*/src/**",
+        "packages/*/src/**",
+        "apps/*/package.json",
+        "packages/*/package.json",
+        "package.json"
+      ],
+      "exclude": ["packages/testing/**"],
+      "sections": ["dependencies", "peerDependencies", "optionalDependencies"]
+    },
+    "@watchpost/eventstore": {
+      "reason": "issues 测试不反向依赖 eventstore。",
+      "files": ["packages/issues/test/**"]
+    }
   },
   "overrides": [
     {

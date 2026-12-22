@@ -13,7 +13,7 @@ import {
   Schedule,
 } from "effect"
 
-import { runDeliveryLifecycle, type DeliveryExecution } from "./delivery_lifecycle.ts"
+import { runDeliveryLifecycle, type DeliveryExecution } from "./delivery-lifecycle.ts"
 
 const ACTION_BATCH_SIZE = 100
 const DRAIN_TIMEOUT = Duration.seconds(10)
