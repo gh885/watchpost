@@ -4,7 +4,7 @@ import { IconPlay } from "@sentry/icons/play"
 import { useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
-import { BrandArtwork, BrandBackground, BrandCritter } from "#/auth/artwork.tsx"
+import { BrandArtwork, BrandBackground, BrandCritter } from "#/auth/BrandArtwork.tsx"
 import { API_BASE_URL } from "#/shared/api/client.ts"
 
 export function AuthLayout({ children }: { readonly children: ReactNode }) {

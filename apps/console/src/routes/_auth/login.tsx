@@ -2,7 +2,7 @@ import { createFileRoute, redirect } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 
 import { sessionQueries } from "#/auth/client.ts"
-import { EmailAuth } from "#/auth/email-auth.tsx"
+import { EmailAuth } from "#/auth/EmailAuth.tsx"
 
 export const Route = createFileRoute("/_auth/login")({
   beforeLoad: async ({ context }) => {

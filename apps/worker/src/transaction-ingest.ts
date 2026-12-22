@@ -12,7 +12,7 @@ import {
   type IngestDeps,
   type SaveOptions,
   type SaveResult,
-} from "./ingest_shared.ts"
+} from "./ingest-context.ts"
 
 export interface TransactionIngestDeps extends IngestDeps {
   readonly traces: TraceStore["Service"]

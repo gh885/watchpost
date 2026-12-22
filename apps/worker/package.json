@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./event-manager": "./src/event_manager.ts",
+    "./event-manager": "./src/event-manager.ts",
     "./layer": "./src/layer.ts"
   },
   "scripts": {

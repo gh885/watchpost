@@ -15,8 +15,12 @@ import {
 import { issueSearchErrorMessage } from "#/domains/issues/search/errors.ts"
 import type { IssuesSearch, IssuesSearchPatch } from "#/domains/issues/search/params.ts"
 import type { OrganizationMember } from "#/domains/organizations/queries.ts"
-import { QueryError, QueryPendingSkeleton, RefetchErrorBanner } from "#/shared/query/feedback.tsx"
 import { mutationToast } from "#/shared/query/mutations.ts"
+import {
+  QueryError,
+  QueryPendingSkeleton,
+  RefetchErrorBanner,
+} from "#/shared/query/QueryFeedback.tsx"
 import { Badge } from "@/index.ts"
 
 import { IssuesTable } from "./IssuesTable.tsx"

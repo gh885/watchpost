@@ -3,7 +3,7 @@ import { NotificationOutbox, type Delivery } from "@watchpost/alerts/service"
 import { Cause, Duration, Effect, Layer } from "effect"
 import { HttpClient, HttpClientRequest } from "effect/http"
 
-import type { DeliveryExecution } from "./delivery_lifecycle.ts"
+import type { DeliveryExecution } from "./delivery-lifecycle.ts"
 import { queueConsumer } from "./polling.ts"
 
 const LEASE_SECONDS = 60

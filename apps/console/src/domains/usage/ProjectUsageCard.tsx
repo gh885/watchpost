@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next"
 
 import { SettingsCard } from "#/domains/settings/SettingsCard.tsx"
 import { numberFormat } from "#/shared/lib/format.ts"
-import { QueryError } from "#/shared/query/feedback.tsx"
+import { QueryError } from "#/shared/query/QueryFeedback.tsx"
 import { Skeleton, Tabs, TabsList, TabsTrigger } from "@/index.ts"
 
 import { ProjectUsageChart } from "./ProjectUsageChart.tsx"

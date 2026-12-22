@@ -135,6 +135,7 @@ export default defineConfig({
       "no-duplicate-imports": "error",
       "prefer-object-has-own": "error",
       "unicorn/prefer-optional-catch-binding": "error",
+      "unicorn/filename-case": ["error", { case: "kebabCase" }],
       "no-var": "error",
       "no-eq-null": "error",
       "no-console": "error",
@@ -302,6 +303,23 @@ export default defineConfig({
         files: ["apps/ops/**"],
         rules: {
           "effecttsgo/strict-effect-provide": "off",
+        },
+      },
+      {
+        files: [
+          "apps/console/src/auth/**/*.tsx",
+          "apps/console/src/domains/**/*.tsx",
+          "apps/console/src/layout/**/*.tsx",
+          "apps/console/src/shared/**/*.tsx",
+        ],
+        rules: {
+          "unicorn/filename-case": ["error", { case: "pascalCase" }],
+        },
+      },
+      {
+        files: ["apps/console/src/routes/**"],
+        rules: {
+          "unicorn/filename-case": "off",
         },
       },
     ],

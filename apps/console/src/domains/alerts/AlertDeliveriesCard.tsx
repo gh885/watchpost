@@ -6,8 +6,8 @@ import { useTranslation } from "react-i18next"
 
 import { SettingsCard } from "#/domains/settings/SettingsCard.tsx"
 import { formatTime } from "#/shared/lib/format.ts"
-import { AsyncBoundary } from "#/shared/query/feedback.tsx"
 import { mutationToast } from "#/shared/query/mutations.ts"
+import { AsyncBoundary } from "#/shared/query/QueryFeedback.tsx"
 import {
   Badge,
   Button,

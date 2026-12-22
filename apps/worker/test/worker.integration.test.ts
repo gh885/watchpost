@@ -29,7 +29,7 @@ import {
 } from "effect"
 
 import { consumer } from "../src/consumer.ts"
-import { EventManager } from "../src/event_manager.ts"
+import { EventManager } from "../src/event-manager.ts"
 import { workerStoresLayer } from "../src/layer.ts"
 import { pruneExpired } from "../src/pruner.ts"
 

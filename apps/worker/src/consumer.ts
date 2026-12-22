@@ -11,8 +11,8 @@ import { IngestQueue, OutcomeStore, singleOutcome, type Delivery } from "@watchp
 import { nowEpochSeconds } from "@watchpost/runtime/runtime"
 import { Cause, Duration, Effect, Layer, Option, Schema } from "effect"
 
-import type { DeliveryExecution } from "./delivery_lifecycle.ts"
-import { EventManager, type SaveResult } from "./event_manager.ts"
+import type { DeliveryExecution } from "./delivery-lifecycle.ts"
+import { EventManager, type SaveResult } from "./event-manager.ts"
 import { queueConsumer } from "./polling.ts"
 
 const DEFECT_FAILURE: Failure = new DefectError()

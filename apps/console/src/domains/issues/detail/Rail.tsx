@@ -11,8 +11,8 @@ import type { OrganizationMember } from "#/domains/organizations/queries.ts"
 import { commitAuthor, CommitHeading } from "#/domains/releases/CommitHeading.tsx"
 import { releaseQueries } from "#/domains/releases/queries.ts"
 import { formatRelativeTime } from "#/shared/lib/format.ts"
-import { LoadMoreButton, QueryError } from "#/shared/query/feedback.tsx"
 import { mutationToast } from "#/shared/query/mutations.ts"
+import { LoadMoreButton, QueryError } from "#/shared/query/QueryFeedback.tsx"
 import {
   Accordion,
   AccordionContent,

@@ -8,7 +8,6 @@ import type { IssueStatusUpdate } from "#/domains/issues/queries.ts"
 import type { OrganizationMember } from "#/domains/organizations/queries.ts"
 import { Button, DataTable, Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/index.ts"
 
-import { createIssueColumns, issueTableFeatures } from "./issue-columns.tsx"
 import {
   isSelectionModifierClick,
   shouldIgnoreRowClick,
@@ -16,6 +15,7 @@ import {
   useIssueToggle,
   useKeyedPagination,
 } from "./issue-selection.ts"
+import { createIssueColumns, issueTableFeatures } from "./IssueColumns.tsx"
 import { advancePage, IssueBatchHeader, IssuesPagination } from "./IssuesPagination.tsx"
 
 export type IssuesTableProps = {

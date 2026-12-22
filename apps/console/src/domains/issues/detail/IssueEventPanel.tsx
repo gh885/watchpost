@@ -13,7 +13,7 @@ import {
 import { issueSearchErrorMessage } from "#/domains/issues/search/errors.ts"
 import type { IssueDetailSearch, IssueDetailSearchPatch } from "#/domains/issues/search/params.ts"
 import { compact } from "#/shared/lib/object.ts"
-import { QueryError, QueryPendingSkeleton } from "#/shared/query/feedback.tsx"
+import { QueryError, QueryPendingSkeleton } from "#/shared/query/QueryFeedback.tsx"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/index.ts"
 
 import { IssueCopyAsMenu } from "./CopyAsMenu.tsx"

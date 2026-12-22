@@ -13,7 +13,7 @@ import { DisabledFilter } from "#/domains/releases/ReleaseTableCard.tsx"
 import { parseReleasesSearch } from "#/domains/releases/search.ts"
 import { PageHeader } from "#/layout/PageHeader.tsx"
 import { formatRelativeTime, numberFormat } from "#/shared/lib/format.ts"
-import { LoadMoreButton } from "#/shared/query/feedback.tsx"
+import { LoadMoreButton } from "#/shared/query/QueryFeedback.tsx"
 import { pageHead } from "#/shared/router/route.ts"
 import { SearchInput } from "#/shared/ui/SearchInput.tsx"
 import {

@@ -12,8 +12,8 @@ import {
   TableRow,
 } from "@/index.ts"
 
-import { renderSelectAll } from "./issue-columns.tsx"
 import { IssueBatchActions } from "./IssueBatchActions.tsx"
+import { renderSelectAll } from "./IssueColumns.tsx"
 
 export function IssuesPagination({
   pageIndex,
