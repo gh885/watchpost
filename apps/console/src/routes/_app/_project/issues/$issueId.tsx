@@ -1,8 +1,8 @@
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query"
 import { createFileRoute, stripSearchParams } from "@tanstack/react-router"
+import type { IssueId, OrganizationId, ProjectId } from "@watchpost/contract"
 import { parseEventSearch } from "@watchpost/issues"
 import { Option } from "effect"
-import { useCallback, useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
 import { sessionQueries } from "#/auth/client.ts"
@@ -25,11 +25,11 @@ import {
 } from "#/domains/issues/search/params.ts"
 import { organizationQueries } from "#/domains/organizations/queries.ts"
 import { projectSlugMap, useProjects } from "#/domains/projects/queries.ts"
+import { parseIssueId } from "#/shared/api/ids.ts"
 import { resolveRangeWindow } from "#/shared/lib/format.ts"
 import { compact } from "#/shared/lib/object.ts"
 import { useStoredState } from "#/shared/lib/storage.ts"
 import { prefetch } from "#/shared/query/queries.ts"
-import { isIssueId } from "#/shared/router/params.ts"
 import { pageHead, queryOrNotFound } from "#/shared/router/route.ts"
 import { Skeleton } from "@/index.ts"
 
@@ -44,7 +44,10 @@ function scrollToOccurrences() {
 
 export const Route = createFileRoute("/_app/_project/issues/$issueId")({
   params: {
-    parse: ({ issueId }) => (isIssueId(issueId) ? { issueId } : false),
+    parse: ({ issueId }) => {
+      const parsed = parseIssueId(issueId)
+      return parsed === false ? false : { issueId: parsed }
+    },
   },
   validateSearch: parseIssueDetailSearch,
   search: { middlewares: [stripSearchParams({ panel: "event", tagSort: "-count" })] },
@@ -122,7 +125,7 @@ function IssueDetailRoute() {
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
   const projects = useProjects(search.projectId)
-  const projectSlugs = useMemo(() => projectSlugMap(projects.projects), [projects.projects])
+  const projectSlugs = projectSlugMap(projects.projects)
   if (projects.project === undefined) return null
 
   return (
@@ -162,10 +165,10 @@ function IssueDetailContent({
   search,
   onSearchChange,
 }: {
-  readonly issueId: string
+  readonly issueId: IssueId
   readonly project: IssueProject
-  readonly organizationId: string | undefined
-  readonly projectSlugs: ReadonlyMap<string, string>
+  readonly organizationId: OrganizationId | undefined
+  readonly projectSlugs: ReadonlyMap<ProjectId, string>
   readonly canWrite: boolean
   readonly search: IssueDetailSearch
   readonly onSearchChange: (patch: IssueDetailSearchPatch) => void
@@ -179,9 +182,9 @@ function IssueDetailContent({
     serializeAsideOpen,
     true,
   )
-  const toggleAside = useCallback(() => {
+  const toggleAside = () => {
     updateAsideOpen((current) => !current)
-  }, [updateAsideOpen])
+  }
   const { projectId } = project
   const filters: IssueDetailFilters = compact({
     environment: search.environment,

@@ -1,39 +1,33 @@
 import { infiniteQueryOptions, queryOptions, skipToken, type QueryKey } from "@tanstack/react-query"
-import type { IssueStatus, ProjectId, ReleaseStatus } from "@watchpost/contract"
+import type { IssueId, IssueStatus, ProjectId, ReleaseStatus } from "@watchpost/contract"
 import { Option, type Effect } from "effect"
 
 import { issueQueries } from "#/domains/issues/queries.ts"
 import { runApi, type ApiClient } from "#/shared/api/client.ts"
-import { decodeIssueId, decodeProjectId } from "#/shared/api/ids.ts"
 import { compact } from "#/shared/lib/object.ts"
 import { useInvalidatingMutation } from "#/shared/query/mutations.ts"
 import { hasId, initialCursor, projectScope } from "#/shared/query/queries.ts"
 
 const PAGE_SIZE = 25
 
-const releaseTargetQuery = <A, E>(
+const releaseTargetQuery = <A, E, T extends string = string>(
   queryKey: QueryKey,
-  projectId: string | undefined,
-  target: string | undefined,
-  operation: (
-    api: ApiClient["Service"],
-    projectId: ProjectId,
-    target: string,
-  ) => Effect.Effect<A, E>,
+  projectId: ProjectId | undefined,
+  target: T | undefined,
+  operation: (api: ApiClient["Service"], projectId: ProjectId, target: T) => Effect.Effect<A, E>,
 ) =>
   queryOptions({
     queryKey,
     queryFn:
       hasId(projectId) && hasId(target)
-        ? ({ signal }) =>
-            runApi((api) => operation(api, decodeProjectId(projectId), target), signal)
+        ? ({ signal }) => runApi((api) => operation(api, projectId, target), signal)
         : skipToken,
   })
 
 export const releaseQueries = {
-  all: (projectId?: string) => [...projectScope(projectId), "releases"] as const,
-  lists: (projectId?: string) => [...releaseQueries.all(projectId), "list"] as const,
-  list: (projectId: string, query?: string) =>
+  all: (projectId?: ProjectId) => [...projectScope(projectId), "releases"] as const,
+  lists: (projectId?: ProjectId) => [...releaseQueries.all(projectId), "list"] as const,
+  list: (projectId: ProjectId, query?: string) =>
     infiniteQueryOptions({
       queryKey: [...releaseQueries.lists(projectId), { query }] as const,
       initialPageParam: initialCursor,
@@ -41,7 +35,7 @@ export const releaseQueries = {
         runApi(
           (api) =>
             api.releases.listReleases({
-              params: { projectId: decodeProjectId(projectId) },
+              params: { projectId },
               query: compact({
                 query: query === undefined || query === "" ? undefined : query,
                 cursor: pageParam,
@@ -52,22 +46,22 @@ export const releaseQueries = {
         ),
       getNextPageParam: (page) => Option.getOrUndefined(page.nextCursor),
     }),
-  details: (projectId?: string) => [...releaseQueries.all(projectId), "detail"] as const,
-  detailScope: (projectId?: string, version?: string) =>
+  details: (projectId?: ProjectId) => [...releaseQueries.all(projectId), "detail"] as const,
+  detailScope: (projectId?: ProjectId, version?: string) =>
     [...releaseQueries.details(projectId), version] as const,
-  detail: (projectId: string, version: string) =>
+  detail: (projectId: ProjectId, version: string) =>
     queryOptions({
       queryKey: [...releaseQueries.detailScope(projectId, version), "info"] as const,
       queryFn: ({ signal }) =>
         runApi(
           (api) =>
             api.releases.getRelease({
-              params: { projectId: decodeProjectId(projectId), version },
+              params: { projectId, version },
             }),
           signal,
         ),
     }),
-  commits: (projectId?: string, version?: string) =>
+  commits: (projectId?: ProjectId, version?: string) =>
     releaseTargetQuery(
       [...releaseQueries.detailScope(projectId, version), "commits"] as const,
       projectId,
@@ -77,7 +71,7 @@ export const releaseQueries = {
           params: { projectId: resolvedProjectId, version: resolvedVersion },
         }),
     ),
-  files: (projectId?: string, version?: string) =>
+  files: (projectId?: ProjectId, version?: string) =>
     releaseTargetQuery(
       [...releaseQueries.detailScope(projectId, version), "files"] as const,
       projectId,
@@ -87,7 +81,7 @@ export const releaseQueries = {
           params: { projectId: resolvedProjectId, version: resolvedVersion },
         }),
     ),
-  deploys: (projectId?: string, version?: string) =>
+  deploys: (projectId?: ProjectId, version?: string) =>
     releaseTargetQuery(
       [...releaseQueries.detailScope(projectId, version), "deploys"] as const,
       projectId,
@@ -97,7 +91,7 @@ export const releaseQueries = {
           params: { projectId: resolvedProjectId, version: resolvedVersion },
         }),
     ),
-  issues: (projectId?: string, version?: string, status?: IssueStatus) =>
+  issues: (projectId?: ProjectId, version?: string, status?: IssueStatus) =>
     releaseTargetQuery(
       [...releaseQueries.detailScope(projectId, version), "issues", { status }] as const,
       projectId,
@@ -108,24 +102,24 @@ export const releaseQueries = {
           query: compact({ release: resolvedVersion, status, limit: PAGE_SIZE }),
         }),
     ),
-  forIssue: (projectId?: string, issueId?: string) =>
+  forIssue: (projectId?: ProjectId, issueId?: IssueId) =>
     releaseTargetQuery(
       [...issueQueries.detailScope(projectId, issueId), "releases"] as const,
       projectId,
       issueId,
       (api, resolvedProjectId, resolvedIssueId) =>
         api.releases.listIssueReleases({
-          params: { projectId: resolvedProjectId, issueId: decodeIssueId(resolvedIssueId) },
+          params: { projectId: resolvedProjectId, issueId: resolvedIssueId },
         }),
     ),
 }
 
 export const useUpdateReleaseStatus = (version: string) =>
   useInvalidatingMutation(
-    ({ projectId, status }: { readonly projectId: string; readonly status: ReleaseStatus }) =>
+    ({ projectId, status }: { readonly projectId: ProjectId; readonly status: ReleaseStatus }) =>
       runApi((api) =>
         api.releases.updateRelease({
-          params: { projectId: decodeProjectId(projectId), version },
+          params: { projectId, version },
           payload: { status },
         }),
       ),

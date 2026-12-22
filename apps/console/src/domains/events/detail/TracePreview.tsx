@@ -1,7 +1,8 @@
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
+import type { EventId, OrganizationId, ProjectId, SpanId, TraceId } from "@watchpost/contract"
 import { type Option } from "effect"
-import { useEffect, useRef, useState } from "react"
+import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { traceQueries } from "#/domains/traces/queries.ts"
@@ -11,11 +12,9 @@ import { Button, buttonVariants, Skeleton } from "@/index.ts"
 import { EventSection } from "./EventSection.tsx"
 
 function useInViewOnce() {
-  const ref = useRef<HTMLDivElement>(null)
   const [inView, setInView] = useState(() => typeof IntersectionObserver === "undefined")
-  useEffect(() => {
-    const element = ref.current
-    if (inView || element === null) return () => undefined
+  const ref = (element: HTMLDivElement | null) => {
+    if (inView || element === null) return undefined
     const observer = new IntersectionObserver(
       (entries) => {
         if (entries.some((entry) => entry.isIntersecting)) {
@@ -29,7 +28,7 @@ function useInViewOnce() {
     return () => {
       observer.disconnect()
     }
-  }, [inView])
+  }
   return { ref, inView }
 }
 
@@ -56,12 +55,12 @@ function TracePreviewError({ onRetry }: { readonly onRetry: () => void }) {
 }
 
 export type TracePreviewProps = {
-  readonly organizationId: string
-  readonly traceId: string
-  readonly projectId: string
-  readonly projectSlugs?: ReadonlyMap<string, string> | undefined
-  readonly eventId: string
-  readonly spanId: Option.Option<string>
+  readonly organizationId: OrganizationId
+  readonly traceId: TraceId
+  readonly projectId: ProjectId
+  readonly projectSlugs?: ReadonlyMap<ProjectId, string> | undefined
+  readonly eventId: EventId
+  readonly spanId: Option.Option<SpanId>
 }
 
 function TracePreviewContent({

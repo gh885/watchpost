@@ -16,12 +16,7 @@ const UNCOMPRESSED_MIN_DURATION_MS = 300
 const UNCOMPRESSED_ALLOWED_EXTENSIONS = new Set(["CSS", "JSON", "JS"])
 const EXTENSION_REGEX = /\.([a-zA-Z0-9]+)\/?(?:\?.*)?$/u
 
-const isRenderBlockingSpan = (
-  span: RawSpan,
-  tx: PreparedTransaction,
-  fcpMs: number,
-  fcpTimestamp: number,
-): boolean => {
+const isRenderBlockingSpan = (span: RawSpan, fcpMs: number, fcpTimestamp: number): boolean => {
   if (span.startTimestamp >= fcpTimestamp) return false
   if (span.timestamp > fcpTimestamp + 0.05) return false
   const transferSize = spanNumericData(span, ["http.response_transfer_size", "Transfer Size"])
@@ -51,7 +46,7 @@ export const detectRenderBlockingAssets = (
   for (const span of tx.spans) {
     if (span.startTimestamp >= fcpTimestamp) continue
     if (!RENDER_BLOCKING_OPS.has(span.op) || span.description === "") continue
-    if (!isRenderBlockingSpan(span, tx, fcpMs, fcpTimestamp)) continue
+    if (!isRenderBlockingSpan(span, fcpMs, fcpTimestamp)) continue
     const fingerprint = `render_blocking_asset:${span.hash}`
     if (found.has(fingerprint)) continue
     found.set(

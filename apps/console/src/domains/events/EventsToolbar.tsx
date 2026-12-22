@@ -1,6 +1,7 @@
-import type { ProjectListItem } from "@watchpost/contract"
+import type { ProjectId, ProjectListItem } from "@watchpost/contract"
 import { useTranslation } from "react-i18next"
 
+import { parseProjectId } from "#/shared/api/ids.ts"
 import { Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/index.ts"
 
 import type { EventsSearch, EventsSearchPatch } from "./search.ts"
@@ -13,7 +14,7 @@ export function EventsToolbar({
 }: {
   readonly search: EventsSearch
   readonly projects: readonly ProjectListItem[]
-  readonly projectId: string | undefined
+  readonly projectId: ProjectId | undefined
   readonly onChange: (value: EventsSearchPatch) => void
 }) {
   const { t } = useTranslation("common")
@@ -33,7 +34,9 @@ export function EventsToolbar({
         items={projectsById}
         value={projectId !== undefined && projectId in projectsById ? projectId : null}
         onValueChange={(next) => {
-          if (typeof next === "string") onChange({ projectId: next })
+          if (typeof next !== "string") return
+          const parsed = parseProjectId(next)
+          if (parsed !== false) onChange({ projectId: parsed })
         }}
         disabled={projects.length === 0}
       >

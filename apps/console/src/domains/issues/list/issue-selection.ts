@@ -1,16 +1,16 @@
 import type { PaginationState } from "@tanstack/react-table"
-import type { Issue } from "@watchpost/contract"
+import { IssueIdSchema, type Issue, type IssueId } from "@watchpost/contract"
 import { Option, Schema } from "effect"
-import { useCallback, useMemo, useRef, useState, type MouseEvent } from "react"
+import { useRef, useState, type MouseEvent } from "react"
 
 import { useStoredState } from "#/shared/lib/storage.ts"
 
 const READ_LIMIT = 1000
-const EMPTY_READ_IDS: readonly string[] = []
-const decodeReadIds = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Array(Schema.String)))
-const parseReadIds = (raw: Option.Option<string>): readonly string[] =>
+const EMPTY_READ_IDS: readonly IssueId[] = []
+const decodeReadIds = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Array(IssueIdSchema)))
+const parseReadIds = (raw: Option.Option<string>): readonly IssueId[] =>
   Option.flatMap(raw, decodeReadIds).pipe(Option.getOrElse(() => EMPTY_READ_IDS))
-const serializeReadIds = (ids: readonly string[]): string =>
+const serializeReadIds = (ids: readonly IssueId[]): string =>
   JSON.stringify(ids.slice(0, READ_LIMIT))
 
 const PAGE_SIZE = 50
@@ -26,13 +26,13 @@ function clampPagination(value: PaginationState, maxPageIndex: number): Paginati
 }
 
 function toggleIssueSelection(options: {
-  readonly selected: readonly string[]
+  readonly selected: readonly IssueId[]
   readonly pageIssues: readonly Issue[]
-  readonly id: string
-  readonly prevId: string | undefined
+  readonly id: IssueId
+  readonly prevId: IssueId | undefined
   readonly checked: boolean
   readonly shift: boolean
-}): readonly string[] {
+}): readonly IssueId[] {
   const index = options.pageIssues.findIndex((row) => row.id === options.id)
   const prev =
     options.prevId === undefined
@@ -59,15 +59,12 @@ export function isSelectionModifierClick(event: MouseEvent<HTMLTableRowElement>)
 
 export function useIssueReadState(key: string) {
   const [ids, , updateIds] = useStoredState(key, parseReadIds, serializeReadIds, EMPTY_READ_IDS)
-  const read = useMemo(() => new Set(ids), [ids])
-  const markRead = useCallback(
-    (nextIds: string | readonly string[]) => {
-      updateIds((previous) => [
-        ...new Set([...(typeof nextIds === "string" ? [nextIds] : nextIds), ...previous]),
-      ])
-    },
-    [updateIds],
-  )
+  const read = new Set(ids)
+  const markRead = (nextIds: IssueId | readonly IssueId[]) => {
+    updateIds((previous) => [
+      ...new Set([...(typeof nextIds === "string" ? [nextIds] : nextIds), ...previous]),
+    ])
+  }
   return { read, markRead }
 }
 
@@ -81,10 +78,7 @@ export function useKeyedPagination(resetKey: string, itemCount: number) {
   })
   const raw = state.key === resetKey ? state.value : INITIAL_PAGINATION
   const maxPageIndex = Math.max(0, Math.ceil(itemCount / raw.pageSize) - 1)
-  const pagination = useMemo<PaginationState>(
-    () => clampPagination(raw, maxPageIndex),
-    [raw, maxPageIndex],
-  )
+  const pagination = clampPagination(raw, maxPageIndex)
   const onPaginationChange = (
     updater: PaginationState | ((prev: PaginationState) => PaginationState),
   ) => {
@@ -100,14 +94,14 @@ export function useKeyedPagination(resetKey: string, itemCount: number) {
 
 export function useIssueToggle(
   resetKey: string,
-  selected: readonly string[],
-  onSelectedChange: (value: readonly string[]) => void,
+  selected: readonly IssueId[],
+  onSelectedChange: (value: readonly IssueId[]) => void,
 ) {
-  const anchor = useRef<{ key: string; id: string | undefined }>({
+  const anchor = useRef<{ key: string; id: IssueId | undefined }>({
     key: resetKey,
     id: undefined,
   })
-  return (id: string, checked: boolean, shift: boolean, pageIssues: readonly Issue[]) => {
+  return (id: IssueId, checked: boolean, shift: boolean, pageIssues: readonly Issue[]) => {
     const prevId = anchor.current.key === resetKey ? anchor.current.id : undefined
     onSelectedChange(toggleIssueSelection({ selected, pageIssues, id, prevId, checked, shift }))
     anchor.current = { key: resetKey, id }

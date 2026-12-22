@@ -1,4 +1,5 @@
 import { useSuspenseQuery } from "@tanstack/react-query"
+import type { ProjectId } from "@watchpost/contract"
 import { Equal, Option } from "effect"
 import { useTranslation } from "react-i18next"
 
@@ -26,7 +27,7 @@ export function QuotaConfigCard({
   projectId,
   canAdmin,
 }: {
-  readonly projectId: string
+  readonly projectId: ProjectId
   readonly canAdmin: boolean
 }) {
   const { t } = useTranslation("settings")

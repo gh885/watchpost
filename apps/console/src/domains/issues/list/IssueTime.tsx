@@ -1,4 +1,3 @@
-import { memo } from "react"
 import { useTranslation } from "react-i18next"
 
 import { dateFormat, formatRelativeTime } from "#/shared/lib/format.ts"
@@ -28,7 +27,7 @@ const utcTimeZoneLabel = (locale: string): string | undefined =>
     .formatToParts(new Date(0))
     .find((part) => part.type === "timeZoneName")?.value
 
-export const IssueTime = memo(function IssueTime({
+export function IssueTime({
   seconds,
   first = false,
 }: {
@@ -69,4 +68,4 @@ export const IssueTime = memo(function IssueTime({
       </TooltipContent>
     </Tooltip>
   )
-})
+}

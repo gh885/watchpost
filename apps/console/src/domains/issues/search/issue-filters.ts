@@ -1,5 +1,10 @@
 import type { QueryClient } from "@tanstack/react-query"
-import { ISSUE_CATEGORY_VALUES, ISSUE_TYPE_VALUES, LEVEL_VALUES } from "@watchpost/contract"
+import {
+  ISSUE_CATEGORY_VALUES,
+  ISSUE_TYPE_VALUES,
+  LEVEL_VALUES,
+  type ProjectId,
+} from "@watchpost/contract"
 import type { TFunction } from "i18next"
 
 import type { OrganizationMember } from "#/domains/organizations/queries.ts"
@@ -175,7 +180,7 @@ const eventTagKeyOptions = ({
 }: {
   readonly queryClient: QueryClient
   readonly t: TFunction<"issues">
-  readonly projectId: string | undefined
+  readonly projectId: ProjectId | undefined
   readonly customKeys: readonly TagCount[]
 }): readonly SearchFilterKeyOption[] => [
   {
@@ -217,7 +222,7 @@ export const issueSearchSections = ({
 }: {
   readonly queryClient: QueryClient
   readonly t: TFunction<"issues">
-  readonly projectId: string | undefined
+  readonly projectId: ProjectId | undefined
   readonly assignedFacets: readonly TagCount[]
   readonly members: readonly OrganizationMember[]
   readonly customKeys: readonly TagCount[]

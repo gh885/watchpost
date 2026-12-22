@@ -2,6 +2,7 @@ import { IconBuilding } from "@sentry/icons/building"
 import { IconProject } from "@sentry/icons/project"
 import { IconUser } from "@sentry/icons/user"
 import { linkOptions } from "@tanstack/react-router"
+import type { ProjectId } from "@watchpost/contract"
 import type { TFunction } from "i18next"
 
 export const SETTINGS_SCOPES = [
@@ -32,7 +33,7 @@ const accountSection = (id: string, label: string) => ({
   }),
 })
 
-const projectSection = (projectId: string, id: string, label: string) => ({
+const projectSection = (projectId: ProjectId, id: string, label: string) => ({
   id,
   label,
   link: linkOptions({
@@ -42,7 +43,11 @@ const projectSection = (projectId: string, id: string, label: string) => ({
   }),
 })
 
-export function settingsGroups(t: TFunction<"nav">, scope: SettingsScope, projectId: string) {
+export function settingsGroups(
+  t: TFunction<"nav">,
+  scope: SettingsScope,
+  projectId: ProjectId | undefined,
+) {
   if (scope === "organization") {
     return [
       {
@@ -139,6 +144,7 @@ export function settingsGroups(t: TFunction<"nav">, scope: SettingsScope, projec
       },
     ]
   }
+  if (projectId === undefined) return []
   return [
     {
       id: "project",
@@ -248,7 +254,7 @@ export const settingsSectionLabel = (
   t: TFunction<"nav">,
   scope: SettingsScope,
   section: string,
-  projectId: string,
+  projectId?: ProjectId,
 ): string => {
   for (const group of settingsGroups(t, scope, projectId)) {
     for (const item of group.items) {

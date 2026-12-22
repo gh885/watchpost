@@ -1,5 +1,5 @@
 import { Option } from "effect"
-import { useCallback, useMemo, useSyncExternalStore } from "react"
+import { useSyncExternalStore } from "react"
 
 const STORAGE_EVENT = "watchpost:storage"
 
@@ -42,27 +42,18 @@ export function useStoredState<T>(
   serialize: (value: T) => string,
   fallback: T,
 ): readonly [T, (next: T) => void, (updater: (previous: T) => T) => void] {
-  const subscribe = useCallback((onChange: () => void) => subscribeStorage(key, onChange), [key])
+  const subscribe = (onChange: () => void) => subscribeStorage(key, onChange)
   const raw = useSyncExternalStore(
     subscribe,
     () => Option.getOrUndefined(readStored(key)),
     () => undefined,
   )
-  const value = useMemo(
-    () => (raw === undefined ? fallback : parse(Option.some(raw))),
-    [fallback, parse, raw],
-  )
-  const setValue = useCallback(
-    (next: T) => {
-      writeStored(key, serialize(next))
-    },
-    [key, serialize],
-  )
-  const updateValue = useCallback(
-    (updater: (previous: T) => T) => {
-      writeStored(key, serialize(updater(parse(readStored(key)))))
-    },
-    [key, parse, serialize],
-  )
+  const value = raw === undefined ? fallback : parse(Option.some(raw))
+  const setValue = (next: T) => {
+    writeStored(key, serialize(next))
+  }
+  const updateValue = (updater: (previous: T) => T) => {
+    writeStored(key, serialize(updater(parse(readStored(key)))))
+  }
   return [value, setValue, updateValue] as const
 }

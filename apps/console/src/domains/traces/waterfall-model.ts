@@ -1,4 +1,4 @@
-import type { TraceError, TraceResponse, TraceSpan } from "@watchpost/contract"
+import type { EventId, SpanId, TraceError, TraceResponse, TraceSpan } from "@watchpost/contract"
 import { Number, Option } from "effect"
 
 import { formatTraceDuration } from "./format.ts"
@@ -178,7 +178,7 @@ const collapseRows = (rows: readonly PreviewRow[], limit = MAX_ROWS): readonly P
 const errorRowOf = (
   error: TraceError,
   depth: number,
-  currentEventId: string,
+  currentEventId: EventId | undefined,
   bounds: TraceBounds,
 ): ErrorRow => ({
   kind: "error",
@@ -248,9 +248,9 @@ const spanRowOf = (
   errors: readonly TraceError[],
   graph: SpanGraph,
   bounds: TraceBounds,
-  currentEventId: string,
+  currentEventId: EventId | undefined,
   currentErrorExists: boolean,
-  activeSpanId: string | null,
+  activeSpanId: SpanId | null,
 ): SpanRow => ({
   kind: "span",
   key: `span:${span.project_id}:${span.span_id}`,
@@ -272,7 +272,7 @@ const spanRowOf = (
 const errorOnlyRows = (
   trace: TraceResponse,
   bounds: TraceBounds,
-  currentEventId: string,
+  currentEventId: EventId | undefined,
 ): readonly PreviewRow[] => {
   const rootSeverity = trace.errors.reduce<Severity | undefined>(
     (current, error) => severityOf(current, severityOfLevel(error.level)),
@@ -335,8 +335,8 @@ const collapseOrFilter = (
 export const buildRows = (
   trace: TraceResponse,
   bounds: TraceBounds,
-  currentEventId: string,
-  currentSpanId: Option.Option<string>,
+  currentEventId: EventId | undefined,
+  currentSpanId: Option.Option<SpanId>,
   options: { readonly collapse: boolean; readonly filter: string },
 ): readonly PreviewRow[] => {
   const nodes = layoutTrace(trace.spans, trace.errors)

@@ -1,4 +1,5 @@
 import { useSuspenseInfiniteQuery } from "@tanstack/react-query"
+import type { ProjectId } from "@watchpost/contract"
 import { useTranslation } from "react-i18next"
 
 import { LoadMoreButton, RefetchErrorBanner } from "#/shared/query/QueryFeedback.tsx"
@@ -11,7 +12,7 @@ export function EventsList({
   projectId,
   filters,
 }: {
-  readonly projectId: string
+  readonly projectId: ProjectId
   readonly filters: EventFilters
 }) {
   const { t } = useTranslation("events")

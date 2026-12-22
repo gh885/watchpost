@@ -1,6 +1,6 @@
 import { IconChevron } from "@sentry/icons/chevron"
 import { Option } from "effect"
-import type { ReactNode } from "react"
+import { Activity, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
 import { useStoredState } from "#/shared/lib/storage.ts"
@@ -77,7 +77,7 @@ export function EventSection({
             <div className="console-issue-detail-event-actions">{actions}</div>
           )}
         </div>
-        {!collapsed && (
+        <Activity mode={collapsed ? "hidden" : "visible"}>
           <div id={`${id}-panel`} className="console-issue-detail-event-content">
             {empty === undefined ? (
               children
@@ -85,7 +85,7 @@ export function EventSection({
               <p className="m-0 text-xs text-muted-foreground">{empty}</p>
             )}
           </div>
-        )}
+        </Activity>
       </section>
     </>
   )

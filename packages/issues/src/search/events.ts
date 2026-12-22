@@ -198,7 +198,6 @@ const validateEventFilter = ({
   if (resolved.kind === "level") return validateLevelValue(value)
   if (resolved.field === "type") {
     return validateEnumValues(
-      value,
       filterValues(value),
       EVENT_TYPE_VALUE_SET,
       ISSUE_SEARCH_INVALID_TYPES.invalidEventType,

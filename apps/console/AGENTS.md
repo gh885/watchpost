@@ -1,6 +1,7 @@
 # Console
 
 - 不手改 `src/routeTree.gen.ts`，由 TanStack Router 生成。
+- React Compiler 已开启；组件与 Hook 不写手工 `memo`/`useMemo`/`useCallback`，由 `vite.config.ts` 的 `react/*` 编译器规则与 `react-doctor` 的 `react-compiler` capability 保障可编译性；生成组件 `src/ui/components/ui/**` 保持原样。
 - 领域 `queries.ts` 管理 TanStack Query options 与 mutation，key 按组织与项目层级组合，登出与切账号在根部清空缓存；页面组合展示组件，不复制请求契约。
 - 领域边界由根 `.fallowrc.json` 强制；共用逻辑沉到 `queries.ts`/`format.ts`/`search/`/`controls/`。
 - 面向用户的文案进 x18n 词条，用 `x18n` 命令改，不手改 JSON；翻译 key 用完整字面量与 lowerCamel 点号前缀（如 `actions.*`），禁止动态拼接；组件内直接调 `useTranslation`，抽到 `.ts` 的文案映射接收 `TFunction` 并用穷举 `switch` 返回字面量 `t("...")`。

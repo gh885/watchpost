@@ -4,7 +4,7 @@ import { IconSearch } from "@sentry/icons/search"
 import { IconTimer } from "@sentry/icons/timer"
 import type { StoredEvent } from "@watchpost/contract"
 import { Option } from "effect"
-import { useMemo, useState } from "react"
+import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { EventSection } from "#/domains/events/detail/EventSection.tsx"
@@ -22,11 +22,9 @@ export function EventBreadcrumbs({ event }: { readonly event: StoredEvent }) {
   const [timeDisplay, setTimeDisplay] = useState<BreadcrumbTimeDisplay>("absolute")
   const [drawerOpen, setDrawerOpen] = useState(false)
   const [focusSearch, setFocusSearch] = useState(false)
-  const crumbs = useMemo(() => {
-    const raw = breadcrumbsFrom(event.raw)
-    const virtual = virtualBreadcrumbFrom(event)
-    return Option.isSome(virtual) ? [...raw, virtual.value] : raw
-  }, [event])
+  const rawCrumbs = breadcrumbsFrom(event.raw)
+  const virtual = virtualBreadcrumbFrom(event)
+  const crumbs = Option.isSome(virtual) ? [...rawCrumbs, virtual.value] : rawCrumbs
 
   if (crumbs.length === 0) return null
 

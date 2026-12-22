@@ -1,8 +1,7 @@
 import { queryOptions } from "@tanstack/react-query"
-import type { CreateTokenArgs } from "@watchpost/contract"
+import type { CreateTokenArgs, ProjectId } from "@watchpost/contract"
 
 import { runApi } from "#/shared/api/client.ts"
-import { decodeProjectId } from "#/shared/api/ids.ts"
 import { compact } from "#/shared/lib/object.ts"
 import { useInvalidatingMutation } from "#/shared/query/mutations.ts"
 
@@ -20,7 +19,7 @@ export const useCreateToken = () =>
     (payload: {
       readonly name?: string | undefined
       readonly scopes: CreateTokenArgs["payload"]["scopes"]
-      readonly projectIds: readonly string[]
+      readonly projectIds: readonly ProjectId[]
       readonly expiresInDays?: number | undefined
     }) =>
       runApi((api) =>
@@ -28,10 +27,7 @@ export const useCreateToken = () =>
           payload: compact({
             name: payload.name,
             scopes: payload.scopes,
-            projectIds:
-              payload.projectIds.length === 0
-                ? undefined
-                : payload.projectIds.map((id) => decodeProjectId(id)),
+            projectIds: payload.projectIds.length === 0 ? undefined : [...payload.projectIds],
             expiresInDays: payload.expiresInDays,
           }),
         }),

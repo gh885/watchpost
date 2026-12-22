@@ -16,6 +16,7 @@ import {
 } from "#/domains/issues/search/params.ts"
 import { useActiveOrganization } from "#/domains/organizations/queries.ts"
 import { useProjects } from "#/domains/projects/queries.ts"
+import { parseProjectId } from "#/shared/api/ids.ts"
 import {
   Button,
   Collapsible,
@@ -211,7 +212,9 @@ function SettingsNavigation() {
   const { t } = useTranslation("nav")
   const { setOpenMobile } = useSidebar()
   const scope = useActiveSettingsScope()
-  const projectId = useParams({ strict: false, select: (params) => params.projectId }) ?? ""
+  const rawProjectId = useParams({ strict: false, select: (params) => params.projectId })
+  const parsedProjectId = rawProjectId === undefined ? undefined : parseProjectId(rawProjectId)
+  const projectId = parsedProjectId === false ? undefined : parsedProjectId
   const groups = settingsGroups(t, scope, projectId)
   const close = () => {
     setOpenMobile(false)

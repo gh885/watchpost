@@ -1,7 +1,7 @@
 import { IconMegaphone } from "@sentry/icons/megaphone"
 import { IconSeer } from "@sentry/icons/seer"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
-import type { ProjectListItem } from "@watchpost/contract"
+import type { ProjectId, ProjectListItem } from "@watchpost/contract"
 import { Option, Schema } from "effect"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
@@ -43,7 +43,7 @@ export function IssuesToolbar({
 }: {
   readonly search: IssuesSearch
   readonly projects: readonly ProjectListItem[]
-  readonly projectId: string | undefined
+  readonly projectId: ProjectId | undefined
   readonly userId: string | undefined
   readonly members: readonly OrganizationMember[]
   readonly onChange: (value: IssuesSearchPatch, replace?: boolean) => void
@@ -152,9 +152,7 @@ export function IssuesToolbar({
         <Button
           className="min-w-20"
           size="lg"
-          disabled={
-            projectId === undefined || projectId === "" || userId === undefined || userId === ""
-          }
+          disabled={projectId === undefined || userId === undefined || userId === ""}
           onClick={() => {
             setSaveOpen(true)
           }}
@@ -162,7 +160,7 @@ export function IssuesToolbar({
           {t("feed.saveAs")}
         </Button>
       </div>
-      {saveOpen && projectId !== undefined && projectId !== "" && (
+      {saveOpen && projectId !== undefined && (
         <SaveIssueViewDialog
           search={search}
           projectId={projectId}

@@ -1,5 +1,5 @@
 import type { QueryClient } from "@tanstack/react-query"
-import { EVENT_TYPE_VALUES, LEVEL_VALUES } from "@watchpost/contract"
+import { EVENT_TYPE_VALUES, LEVEL_VALUES, type ProjectId } from "@watchpost/contract"
 import { EVENT_SEARCH_FIELD_KEYS, EVENT_SEARCH_KNOWN_KEYS } from "@watchpost/issues"
 import type { TFunction } from "i18next"
 
@@ -66,7 +66,7 @@ const eventFieldDescription = (
 const eventFieldKeyOptions = (
   queryClient: QueryClient,
   t: TFunction<"issues">,
-  projectId: string,
+  projectId: ProjectId,
 ): readonly SearchFilterKeyOption[] =>
   EVENT_SEARCH_FIELD_KEYS.map((key) => {
     const description = eventFieldDescription(key, t)
@@ -98,7 +98,7 @@ export const eventSearchSections = ({
 }: {
   readonly queryClient: QueryClient
   readonly t: TFunction<"issues">
-  readonly projectId: string
+  readonly projectId: ProjectId
   readonly customKeys: readonly TagCount[]
 }): readonly SearchFilterKeySection[] => {
   const known = new Set(EVENT_SEARCH_KNOWN_KEYS)

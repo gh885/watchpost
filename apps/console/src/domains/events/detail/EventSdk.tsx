@@ -1,6 +1,5 @@
 import type { StoredEvent } from "@watchpost/contract"
 import { Option } from "effect"
-import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
 import { sdkFrom } from "./event-view.ts"
@@ -9,7 +8,7 @@ import { KeyValueCard, KeyValueRow, KeyValueValue } from "./KeyValue.tsx"
 
 export function EventSdk({ event }: { readonly event: StoredEvent }) {
   const { t } = useTranslation("issues")
-  const sdk = useMemo(() => sdkFrom(event.raw), [event.raw])
+  const sdk = sdkFrom(event.raw)
   return Option.match(sdk, {
     onNone: () => null,
     onSome: (view) => (

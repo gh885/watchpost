@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router"
-import type { ProjectListItem } from "@watchpost/contract"
+import type { ProjectId, ProjectListItem } from "@watchpost/contract"
 import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
@@ -51,7 +51,7 @@ export function ProjectsUsageTable({
   readonly format: Intl.NumberFormat
 }) {
   const { t } = useTranslation("settings")
-  const projectById = new Map<string, ProjectListItem>(
+  const projectById = new Map<ProjectId, ProjectListItem>(
     projects.map((item) => [item.projectId, item] as const),
   )
   return (

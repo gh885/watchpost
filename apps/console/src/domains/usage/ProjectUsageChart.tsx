@@ -3,7 +3,6 @@ import { crosshair } from "@tanstack/charts/crosshair"
 import { scaleBand } from "@tanstack/charts/scales/band"
 import { scaleLinear } from "@tanstack/charts/scales/linear"
 import type { UsageBucket } from "@watchpost/contract"
-import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
 import { dateFormat, numberFormat } from "#/shared/lib/format.ts"
@@ -46,100 +45,98 @@ export function ProjectUsageChart({
   readonly ariaLabel: string
 }) {
   const { t, i18n } = useTranslation("settings")
-  const definition = useMemo(() => {
-    const starts = buckets.map((bucket) => bucket.start)
-    const rows: Datum[] = buckets.flatMap((bucket) =>
-      SERIES.map((series) => ({
-        start: bucket.start,
-        key: series.key,
-        value: bucket[series.field],
-      })),
-    )
-    const labelFmt = dateFormat(i18n.language, {
-      month: "short",
-      day: "numeric",
-      hour: "2-digit",
-      minute: "2-digit",
-      hourCycle: "h23",
-      timeZone: "UTC",
-    })
-    const labelOf = (start: number) => labelFmt.format(new Date(start * 1000))
-    const compactFmt = numberFormat(i18n.language, { notation: "compact" })
-    const countFmt = numberFormat(i18n.language)
-    const order = SERIES.map((series) => series.key)
-    return defineChart({
-      marks: [
-        crosshair({
-          x: {
-            band: {
-              fill: "var(--color-neutral-muted)",
-              fillOpacity: 1,
-            },
-          },
-          y: false,
-        }),
-        barY(rows, {
-          x: "start",
-          y: "value",
-          z: "key",
-          color: "key",
-          layout: stack({ order }),
-        }),
-      ],
-      scales: {
+  const starts = buckets.map((bucket) => bucket.start)
+  const rows: Datum[] = buckets.flatMap((bucket) =>
+    SERIES.map((series) => ({
+      start: bucket.start,
+      key: series.key,
+      value: bucket[series.field],
+    })),
+  )
+  const labelFmt = dateFormat(i18n.language, {
+    month: "short",
+    day: "numeric",
+    hour: "2-digit",
+    minute: "2-digit",
+    hourCycle: "h23",
+    timeZone: "UTC",
+  })
+  const labelOf = (start: number) => labelFmt.format(new Date(start * 1000))
+  const compactFmt = numberFormat(i18n.language, { notation: "compact" })
+  const countFmt = numberFormat(i18n.language)
+  const order = SERIES.map((series) => series.key)
+  const definition = defineChart({
+    marks: [
+      crosshair({
         x: {
-          scale: () => scaleBand<number>().domain(starts).paddingInner(0.15).paddingOuter(0.05),
-          axis: {
-            line: false,
-            ticks: {
-              size: 0,
-              padding: 8,
-              format: labelOf,
-            },
-            tickLabels: {
-              fontSize: 11,
-              opacity: 1,
-              thin: { minGap: 24 },
-            },
+          band: {
+            fill: "var(--color-neutral-muted)",
+            fillOpacity: 1,
           },
         },
-        y: {
-          scale: scaleLinear,
-          nice: true,
-          grid: {
-            stroke: "var(--color-border)",
-            strokeOpacity: 0.5,
+        y: false,
+      }),
+      barY(rows, {
+        x: "start",
+        y: "value",
+        z: "key",
+        color: "key",
+        layout: stack({ order }),
+      }),
+    ],
+    scales: {
+      x: {
+        scale: () => scaleBand<number>().domain(starts).paddingInner(0.15).paddingOuter(0.05),
+        axis: {
+          line: false,
+          ticks: {
+            size: 0,
+            padding: 8,
+            format: labelOf,
           },
-          axis: {
-            line: false,
-            ticks: {
-              size: 0,
-              padding: 8,
-              count: 4,
-              format: (value: number) => compactFmt.format(value),
-            },
-            tickLabels: {
-              fontSize: 11,
-              opacity: 1,
-            },
+          tickLabels: {
+            fontSize: 11,
+            opacity: 1,
+            thin: { minGap: 24 },
           },
         },
       },
-      color: usageColorScale(order, SERIES_COLOR),
-      ...USAGE_CHART_BASE,
-      tooltip: {
-        ...USAGE_TOOLTIP_BASE,
-        content: (points) =>
-          buildUsageTooltipContent({
-            points,
-            keyOf: (datum) => datum.key,
-            colors: SERIES_COLOR,
-            formatX: labelOf,
-            countFmt,
-            t,
-          }),
+      y: {
+        scale: scaleLinear,
+        nice: true,
+        grid: {
+          stroke: "var(--color-border)",
+          strokeOpacity: 0.5,
+        },
+        axis: {
+          line: false,
+          ticks: {
+            size: 0,
+            padding: 8,
+            count: 4,
+            format: (value: number) => compactFmt.format(value),
+          },
+          tickLabels: {
+            fontSize: 11,
+            opacity: 1,
+          },
+        },
       },
-    })
-  }, [buckets, i18n.language, t])
+    },
+    color: usageColorScale(order, SERIES_COLOR),
+    ...USAGE_CHART_BASE,
+    tooltip: {
+      ...USAGE_TOOLTIP_BASE,
+      content: (points) =>
+        buildUsageTooltipContent({
+          points,
+          keyOf: (datum) => datum.key,
+          colors: SERIES_COLOR,
+          formatX: labelOf,
+          countFmt,
+          t,
+        }),
+    },
+  })
   return <Chart definition={definition} height={224} initialWidth={640} ariaLabel={ariaLabel} />
 }

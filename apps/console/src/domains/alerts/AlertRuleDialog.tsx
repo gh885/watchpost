@@ -1,6 +1,5 @@
 import type { AlertRuleView, CreateAlertRuleArgs } from "@watchpost/contract"
 import { Option } from "effect"
-import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
 import {
@@ -45,14 +44,11 @@ export function AlertRuleDialog(p: {
       .filter((action) => action.type === "email")
       .map((action) => action.to)
       .join(", ") ?? ""
-  const conditionOptions = useMemo<readonly SelectFieldOption[]>(
-    () => [
-      { value: "new_issue", label: t("alerts.condition.newIssue") },
-      { value: "regression", label: t("alerts.condition.regression") },
-      { value: "event_frequency", label: t("alerts.condition.frequency") },
-    ],
-    [t],
-  )
+  const conditionOptions: readonly SelectFieldOption[] = [
+    { value: "new_issue", label: t("alerts.condition.newIssue") },
+    { value: "regression", label: t("alerts.condition.regression") },
+    { value: "event_frequency", label: t("alerts.condition.frequency") },
+  ]
 
   const form = useAppForm({
     defaultValues: {

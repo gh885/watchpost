@@ -207,12 +207,11 @@ export const urlInfo = (view: RequestView): UrlInfo => {
   if (fullUrl === "" || !isValidHttpUrl(fullUrl)) {
     return { fullUrl, path: "", hostname: "", parsed: false }
   }
-  try {
-    const parsed = new URL(fullUrl)
-    return { fullUrl: parsed.href, path: parsed.pathname, hostname: parsed.hostname, parsed: true }
-  } catch {
+  const parsed = URL.parse(fullUrl)
+  if (parsed === null) {
     return { fullUrl, path: "", hostname: "", parsed: false }
   }
+  return { fullUrl: parsed.href, path: parsed.pathname, hostname: parsed.hostname, parsed: true }
 }
 
 export const contentTypeOf = (view: RequestView): string | undefined => {

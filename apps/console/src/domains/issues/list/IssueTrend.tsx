@@ -1,4 +1,4 @@
-import { memo, useState, type PointerEvent } from "react"
+import { useState, type PointerEvent } from "react"
 import { useTranslation } from "react-i18next"
 
 import { dateFormat, numberFormat } from "#/shared/lib/format.ts"
@@ -40,7 +40,7 @@ function buildBarsPath(
   return segments.join("")
 }
 
-export const IssueTrend = memo(function IssueTrend({
+export function IssueTrend({
   trend,
   events,
   start,
@@ -151,4 +151,4 @@ export const IssueTrend = memo(function IssueTrend({
       <span>{status}</span>
     </div>
   )
-})
+}

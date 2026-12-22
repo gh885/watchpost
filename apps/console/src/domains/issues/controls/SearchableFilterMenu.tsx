@@ -1,7 +1,7 @@
 import { IconCheckmark } from "@sentry/icons/checkmark"
 import { IconChevron } from "@sentry/icons/chevron"
 import { IconSearch } from "@sentry/icons/search"
-import type { ProjectListItem } from "@watchpost/contract"
+import type { ProjectId, ProjectListItem } from "@watchpost/contract"
 import { Option } from "effect"
 import { useState, type ReactElement, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
@@ -196,8 +196,8 @@ export function IssueProjectFilter({
   onChange,
 }: {
   readonly projects: readonly ProjectListItem[]
-  readonly projectId: string | undefined
-  readonly onChange: (projectId: string) => void
+  readonly projectId: ProjectId | undefined
+  readonly onChange: (projectId: ProjectId) => void
 }) {
   const { t } = useTranslation("issues")
   const project = projects.find((item) => item.projectId === projectId)

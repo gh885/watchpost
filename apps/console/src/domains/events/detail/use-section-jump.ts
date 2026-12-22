@@ -1,4 +1,4 @@
-import { useCallback, useEffect, useRef, useState, type MouseEvent } from "react"
+import { useEffect, useEffectEvent, useRef, useState, type MouseEvent } from "react"
 
 const openSection = (id: string): HTMLElement | null => {
   const target = document.getElementById(id)
@@ -16,13 +16,16 @@ export function useSectionJump(): {
   const [jumpCount, setJumpCount] = useState(0)
   const pendingJumpIdRef = useRef<string | null>(null)
 
-  const requestJump = useCallback((id: string, updateHash: boolean) => {
+  const requestJump = (id: string, updateHash: boolean) => {
     if (openSection(id) === null) return
     if (updateHash) window.history.replaceState(null, "", `#${id}`)
     pendingJumpIdRef.current = id
     setRenderAllSections(true)
     setJumpCount((count) => count + 1)
-  }, [])
+  }
+  const jumpFromHash = useEffectEvent((id: string) => {
+    requestJump(id, false)
+  })
 
   const jumpTo = (id: string) => (clickEvent: MouseEvent<HTMLAnchorElement>) => {
     clickEvent.preventDefault()
@@ -46,16 +49,16 @@ export function useSectionJump(): {
   }, [jumpCount])
 
   useEffect(() => {
-    const jumpFromHash = () => {
+    const onHashChange = () => {
       const id = window.location.hash.slice(1)
-      if (id !== "") requestJump(id, false)
+      if (id !== "") jumpFromHash(id)
     }
-    if (window.location.hash !== "") jumpFromHash()
-    window.addEventListener("hashchange", jumpFromHash)
+    if (window.location.hash !== "") onHashChange()
+    window.addEventListener("hashchange", onHashChange)
     return () => {
-      window.removeEventListener("hashchange", jumpFromHash)
+      window.removeEventListener("hashchange", onHashChange)
     }
-  }, [requestJump])
+  }, [])
 
   return { renderAllSections, jumpTo }
 }

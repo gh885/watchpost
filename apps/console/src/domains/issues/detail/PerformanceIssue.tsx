@@ -1,11 +1,12 @@
 import { useInfiniteQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
-import type { Issue, IssueOccurrence } from "@watchpost/contract"
+import type { Issue, IssueOccurrence, OrganizationId, ProjectId } from "@watchpost/contract"
 import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
 import { EventTracePreview } from "#/domains/events/detail/TracePreview.tsx"
 import { issueQueries, type IssueDetailFilters } from "#/domains/issues/queries.ts"
+import { parseSpanId } from "#/shared/api/ids.ts"
 import { formatUtcDateTime, numberFormat } from "#/shared/lib/format.ts"
 import { compact } from "#/shared/lib/object.ts"
 import { LoadMoreButton, QueryError, QueryPendingSkeleton } from "#/shared/query/QueryFeedback.tsx"
@@ -29,7 +30,7 @@ function EvidenceSection({
   filters,
 }: {
   readonly issue: Issue
-  readonly projectId: string
+  readonly projectId: ProjectId
   readonly filters: IssueDetailFilters
 }) {
   const { t, i18n } = useTranslation("issues")
@@ -145,7 +146,7 @@ function OccurrencesTable({
   projectId,
   occurrences,
 }: {
-  readonly projectId: string
+  readonly projectId: ProjectId
   readonly occurrences: readonly IssueOccurrence[]
 }) {
   const { t, i18n } = useTranslation("issues")
@@ -206,9 +207,9 @@ export function PerformanceIssueBody({
   issue,
   filters,
 }: {
-  readonly organizationId: string | undefined
-  readonly projectId: string
-  readonly projectSlugs?: ReadonlyMap<string, string> | undefined
+  readonly organizationId: OrganizationId | undefined
+  readonly projectId: ProjectId
+  readonly projectSlugs?: ReadonlyMap<ProjectId, string> | undefined
   readonly issue: Issue
   readonly filters: IssueDetailFilters
 }) {
@@ -216,6 +217,13 @@ export function PerformanceIssueBody({
   const occurrences = useInfiniteQuery(issueQueries.occurrences(projectId, issue.id, filters))
   const items = occurrences.data?.pages.flatMap((page) => page.occurrences) ?? []
   const latest = items[0]
+  const latestSpanId = Option.flatMap(
+    Option.fromUndefinedOr(latest?.evidence_data.offender_span_ids[0]),
+    (value) => {
+      const parsed = parseSpanId(value)
+      return parsed === false ? Option.none() : Option.some(parsed)
+    },
+  )
   return (
     <div className="mt-3 flex flex-col gap-3">
       <EvidenceSection issue={issue} projectId={projectId} filters={filters} />
@@ -226,7 +234,7 @@ export function PerformanceIssueBody({
           projectId={projectId}
           projectSlugs={projectSlugs}
           eventId={latest.event_id}
-          spanId={Option.fromUndefinedOr(latest.evidence_data.offender_span_ids[0])}
+          spanId={latestSpanId}
         />
       )}
       <section id="performance-occurrences" className="overflow-hidden rounded-md border bg-card">

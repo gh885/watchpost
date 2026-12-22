@@ -1,5 +1,5 @@
 import { addDays, format } from "date-fns"
-import { useMemo, useState } from "react"
+import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import type { IssueArchiveOptions } from "#/domains/issues/queries.ts"
@@ -116,16 +116,13 @@ export function IgnoreCountDialog({
   readonly onSelected: (options: IssueArchiveOptions) => void
 }) {
   const { t } = useTranslation("issues")
-  const windowOptions = useMemo<readonly SelectFieldOption[]>(
-    () => [
-      { value: "none", label: t("feed.archive.noWindow") },
-      ...IGNORE_WINDOWS.map((minutes) => ({
-        value: String(minutes),
-        label: archiveWindowLabel(t, minutes),
-      })),
-    ],
-    [t],
-  )
+  const windowOptions: readonly SelectFieldOption[] = [
+    { value: "none", label: t("feed.archive.noWindow") },
+    ...IGNORE_WINDOWS.map((minutes) => ({
+      value: String(minutes),
+      label: archiveWindowLabel(t, minutes),
+    })),
+  ]
 
   const form = useAppForm({
     defaultValues: {

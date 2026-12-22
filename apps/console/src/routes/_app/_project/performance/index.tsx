@@ -1,6 +1,6 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { createFileRoute, stripSearchParams } from "@tanstack/react-router"
-import type { SortDirection, TransactionSort } from "@watchpost/contract"
+import type { ProjectId, SortDirection, TransactionSort } from "@watchpost/contract"
 import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
@@ -148,7 +148,7 @@ function OverviewContent({
   onSort,
   onOffsetChange,
 }: {
-  readonly projectId: string
+  readonly projectId: ProjectId
   readonly filters: {
     readonly environment?: string | undefined
     readonly release?: string | undefined

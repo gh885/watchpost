@@ -13,9 +13,8 @@ import {
   tableFeatures,
   useTable,
 } from "@tanstack/react-table"
-import type { EventSummary, IssueId } from "@watchpost/contract"
+import type { EventId, EventSummary, IssueId, ProjectId } from "@watchpost/contract"
 import { Option } from "effect"
-import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
 import { eventQueries, type EventFilters } from "#/domains/events/queries.ts"
@@ -43,7 +42,7 @@ const EMPTY_EVENTS: readonly EventSummary[] = []
 const opt = (value: Option.Option<string>) => Option.getOrElse(value, () => "")
 
 type IssueEventsTableMeta = {
-  readonly onSelect: (eventId: string) => void
+  readonly onSelect: (eventId: EventId) => void
 }
 
 const features = tableFeatures({
@@ -80,59 +79,51 @@ export function IssueEventsTable({
   selected,
   onSelect,
 }: {
-  readonly projectId: string
+  readonly projectId: ProjectId
   readonly issueId: IssueId
   readonly filters: EventFilters
-  readonly selected: string | undefined
-  readonly onSelect: (eventId: string) => void
+  readonly selected: EventId | undefined
+  readonly onSelect: (eventId: EventId) => void
 }) {
   const { t, i18n } = useTranslation("issues")
   const query = useInfiniteQuery(eventQueries.list(projectId, { ...filters, issueId }))
-  const columns = useMemo(
-    () =>
-      columnHelper.columns([
-        columnHelper.accessor((event) => event.event_id.slice(0, 8), {
-          id: "eventId",
-          header: t("detail.events.eventId"),
-          size: 100,
-          enableSorting: false,
-          cell: ({ getValue, row, table }) => (
-            <button
-              type="button"
-              className="cursor-pointer border-0 bg-transparent p-0 text-link"
-              onClick={() => {
-                table.options.meta?.onSelect(row.original.event_id)
-              }}
-            >
-              {getValue()}
-            </button>
-          ),
-        }),
-        columnHelper.accessor("timestamp", {
-          id: "timestamp",
-          header: t("detail.events.timestamp"),
-          size: 220,
-          enableSorting: true,
-          sortFn: "basic",
-          cell: ({ getValue }) => formatUtcTime(getValue(), i18n.language),
-        }),
-        textCol("title", t("detail.events.title"), 200, (event) => event.title),
-        textCol("transaction", t("detail.events.transaction"), 200, (event) =>
-          opt(event.transaction),
-        ),
-        textCol("release", t("detail.events.release"), 150, (event) => opt(event.release)),
-        textCol("environment", t("detail.events.environment"), 115, (event) =>
-          opt(event.environment),
-        ),
-        textCol("user", t("detail.events.user"), 150, (event) => opt(event.user_key)),
-        textCol("device", t("detail.events.device"), 150, (event) => opt(event.device)),
-        textCol("os", t("detail.events.os"), 150, (event) => opt(event.os)),
-        textCol("url", t("detail.events.url"), 300, (event) => opt(event.url)),
-        textCol("browser", t("detail.events.browser"), 150, (event) => opt(event.browser)),
-        textCol("trace", t("detail.events.trace"), 100, (event) => opt(event.trace_id).slice(0, 8)),
-      ]),
-    [t, i18n.language],
-  )
+  const columns = columnHelper.columns([
+    columnHelper.accessor((event) => event.event_id.slice(0, 8), {
+      id: "eventId",
+      header: t("detail.events.eventId"),
+      size: 100,
+      enableSorting: false,
+      cell: ({ getValue, row, table }) => (
+        <button
+          type="button"
+          className="cursor-pointer border-0 bg-transparent p-0 text-link"
+          onClick={() => {
+            table.options.meta?.onSelect(row.original.event_id)
+          }}
+        >
+          {getValue()}
+        </button>
+      ),
+    }),
+    columnHelper.accessor("timestamp", {
+      id: "timestamp",
+      header: t("detail.events.timestamp"),
+      size: 220,
+      enableSorting: true,
+      sortFn: "basic",
+      cell: ({ getValue }) => formatUtcTime(getValue(), i18n.language),
+    }),
+    textCol("title", t("detail.events.title"), 200, (event) => event.title),
+    textCol("transaction", t("detail.events.transaction"), 200, (event) => opt(event.transaction)),
+    textCol("release", t("detail.events.release"), 150, (event) => opt(event.release)),
+    textCol("environment", t("detail.events.environment"), 115, (event) => opt(event.environment)),
+    textCol("user", t("detail.events.user"), 150, (event) => opt(event.user_key)),
+    textCol("device", t("detail.events.device"), 150, (event) => opt(event.device)),
+    textCol("os", t("detail.events.os"), 150, (event) => opt(event.os)),
+    textCol("url", t("detail.events.url"), 300, (event) => opt(event.url)),
+    textCol("browser", t("detail.events.browser"), 150, (event) => opt(event.browser)),
+    textCol("trace", t("detail.events.trace"), 100, (event) => opt(event.trace_id).slice(0, 8)),
+  ])
 
   const table = useTable({
     features,

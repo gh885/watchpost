@@ -1,11 +1,4 @@
-import {
-  createContext,
-  useContext,
-  useEffect,
-  useMemo,
-  useSyncExternalStore,
-  type ReactNode,
-} from "react"
+import { createContext, useContext, useEffect, useSyncExternalStore, type ReactNode } from "react"
 
 export type ThemePreference = "system" | "light" | "dark"
 export type ResolvedTheme = "light" | "dark"
@@ -100,10 +93,7 @@ export function ThemeProvider({ children }: { children: ReactNode }) {
   useEffect(() => {
     applyThemeToDom(preference)
   }, [preference, theme])
-  const value = useMemo<ThemeState>(
-    () => ({ preference, theme, setTheme: commitTheme }),
-    [preference, theme],
-  )
+  const value: ThemeState = { preference, theme, setTheme: commitTheme }
   return <ThemeContext value={value}>{children}</ThemeContext>
 }
 

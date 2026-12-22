@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
-import type { SavedIssueView } from "@watchpost/contract"
+import type { ProjectId, SavedIssueView } from "@watchpost/contract"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -26,7 +26,7 @@ type SavedViewDialog =
   | { readonly kind: "idle" }
   | { readonly kind: "edit" | "delete"; readonly view: SavedIssueView }
 
-export function SavedIssueViews({ projectId }: { readonly projectId: string }) {
+export function SavedIssueViews({ projectId }: { readonly projectId: ProjectId }) {
   const { t } = useTranslation("issues")
   const query = useQuery(issueQueries.views(projectId))
   const remove = useDeleteSavedView(projectId)

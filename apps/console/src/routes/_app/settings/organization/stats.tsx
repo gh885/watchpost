@@ -1,5 +1,6 @@
 import { useSuspenseQuery } from "@tanstack/react-query"
 import { createFileRoute, stripSearchParams } from "@tanstack/react-router"
+import type { OrganizationId } from "@watchpost/contract"
 import { lazy, Suspense } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -174,7 +175,7 @@ function OrganizationStatsContent({
   category,
   onClientDiscardChange,
 }: {
-  readonly organizationId: string
+  readonly organizationId: OrganizationId
   readonly range: UsageRange
   readonly transform: "cumulative" | "periodic"
   readonly clientDiscard: boolean

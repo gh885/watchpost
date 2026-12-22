@@ -17,8 +17,8 @@ function RecentQueryTokens({
   readonly query: string
   readonly parseQuery: (query: string) => SearchToken[]
 }) {
-  const tokens = React.useMemo(() => parseQuery(query), [parseQuery, query])
-  const keys = React.useMemo(() => tokenKeysOf(tokens), [tokens])
+  const tokens = parseQuery(query)
+  const keys = tokenKeysOf(tokens)
   return (
     <span data-slot="search-bar-recent-query" className="flex items-center gap-0.5 overflow-hidden">
       {tokens.map((token, index) =>

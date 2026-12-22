@@ -23,10 +23,8 @@ export const validateWebhookUrl = (
   options?: { readonly allowPrivateTargets?: boolean },
 ): Effect.Effect<URL, InvalidError> =>
   Effect.suspend(() => {
-    let parsed: URL
-    try {
-      parsed = new URL(rawUrl)
-    } catch {
+    const parsed = URL.parse(rawUrl)
+    if (parsed === null) {
       return Effect.fail(new InvalidError({ reason: "Webhook URL 格式无效" }))
     }
     if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {

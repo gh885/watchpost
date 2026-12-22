@@ -2,7 +2,6 @@ import { barY, defineChart, group } from "@tanstack/charts"
 import { scaleBand } from "@tanstack/charts/scales/band"
 import { scaleLinear } from "@tanstack/charts/scales/linear"
 import { scaleOrdinal } from "@tanstack/charts/scales/ordinal"
-import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
 import { CHART_THEME, Chart } from "@/components/chart/chart.tsx"
@@ -125,7 +124,7 @@ function buildVolumeChart(volume: VolumeSnapshot) {
 
 export function IssueEventVolume({ volume }: { readonly volume: VolumeSnapshot }) {
   const { t } = useTranslation("issues")
-  const definition = useMemo(() => buildVolumeChart(volume), [volume])
+  const definition = buildVolumeChart(volume)
 
   return (
     <section

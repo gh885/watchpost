@@ -1,6 +1,6 @@
 import { IconEllipsis } from "@sentry/icons/ellipsis"
 import type { StoredEvent } from "@watchpost/contract"
-import { useMemo, useState } from "react"
+import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { ToggleGroup, ToggleGroupItem } from "@/index.ts"
@@ -79,14 +79,14 @@ export function EventTags({
   readonly onShowTag: (key: string) => void
 }) {
   const { t } = useTranslation("issues")
-  const tags = useMemo(() => tagsFrom(event.raw), [event.raw])
+  const tags = tagsFrom(event.raw)
   const [filter, setFilter] = useState<TagFilter>("all")
   const available = (["application", "client", "other"] as const).filter((candidate) =>
     tags.some((tag) => FILTER_KEYS[candidate].has(tag.key)),
   )
   const filters: readonly TagFilter[] = ["all", "custom", ...available]
   const filtered = filterTags(tags, filter)
-  const groups = useMemo(() => tagGroupsFrom(filtered), [filtered])
+  const groups = tagGroupsFrom(filtered)
   const columns = splitIntoColumns(
     groups,
     2,

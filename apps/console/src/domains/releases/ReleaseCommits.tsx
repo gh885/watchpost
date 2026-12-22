@@ -1,4 +1,5 @@
 import { useQuery } from "@tanstack/react-query"
+import type { ProjectId } from "@watchpost/contract"
 import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
@@ -22,7 +23,7 @@ export function ReleaseCommitsPanel({
   projectId,
   version,
 }: {
-  readonly projectId: string | undefined
+  readonly projectId: ProjectId | undefined
   readonly version: string
 }) {
   const { t, i18n } = useTranslation("releases")

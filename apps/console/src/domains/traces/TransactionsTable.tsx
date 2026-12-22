@@ -5,9 +5,13 @@ import {
   tableFeatures,
   useTable,
 } from "@tanstack/react-table"
-import type { SortDirection, TransactionSort, TransactionSummaryItem } from "@watchpost/contract"
+import type {
+  ProjectId,
+  SortDirection,
+  TransactionSort,
+  TransactionSummaryItem,
+} from "@watchpost/contract"
 import { Option } from "effect"
-import { useMemo } from "react"
 import { useTranslation } from "react-i18next"
 
 import {
@@ -31,7 +35,7 @@ const features = tableFeatures({
 const columnHelper = createColumnHelper<typeof features, TransactionSummaryItem>()
 
 export type TransactionSummaryLink = (transaction: string) => {
-  readonly projectId: string
+  readonly projectId: ProjectId
   readonly transaction: string
   readonly environment?: string
   readonly release?: string
@@ -60,74 +64,72 @@ export function TransactionsTable({
   readonly onRetry?: () => void
 }) {
   const { t, i18n } = useTranslation("traces")
-  const columns = useMemo(() => {
-    const toggle = (next: TransactionSort) => {
-      onSort(next, sort === next && direction === "desc" ? "asc" : "desc")
-    }
-    const numericColumns = NUMERIC_COLUMNS.map((column) =>
-      columnHelper.display({
-        id: column.key,
-        meta: { align: "right" as const },
-        header: () => (
-          <TraceSortHeader
-            label={transactionColumnLabel(t, column.key)}
-            active={sort === column.key}
-            direction={direction}
-            onClick={() => {
-              toggle(column.key)
-            }}
-          />
-        ),
-        cell: ({ row }) => {
-          const value = row.original[column.field]
-          return (
-            <span className="text-sm tabular-nums">
-              {typeof value === "number" ? column.format(value, i18n.language) : "—"}
-            </span>
-          )
-        },
-      }),
-    )
-    return columnHelper.columns([
-      columnHelper.display({
-        id: "transaction",
-        meta: { flexible: true },
-        header: () => (
-          <TraceSortHeader
-            label={t("columns.transaction")}
-            active={sort === "count"}
-            direction={direction}
-            onClick={() => {
-              toggle("count")
-            }}
-          />
-        ),
-        cell: ({ row }) => {
-          const transaction = row.original
-          return (
-            <Link
-              to="/performance/summary"
-              search={summaryLink(transaction.transaction)}
-              className="block w-fit max-w-full truncate text-sm font-medium text-foreground hover:underline"
-              title={transaction.transaction}
-            >
-              {transaction.transaction}
-            </Link>
-          )
-        },
-      }),
-      columnHelper.display({
-        id: "op",
-        header: t("columns.operation"),
-        cell: ({ row }) => (
-          <span className="text-xs text-muted-foreground">
-            {Option.getOrElse(row.original.op, () => "—")}
+  const toggle = (next: TransactionSort) => {
+    onSort(next, sort === next && direction === "desc" ? "asc" : "desc")
+  }
+  const numericColumns = NUMERIC_COLUMNS.map((column) =>
+    columnHelper.display({
+      id: column.key,
+      meta: { align: "right" as const },
+      header: () => (
+        <TraceSortHeader
+          label={transactionColumnLabel(t, column.key)}
+          active={sort === column.key}
+          direction={direction}
+          onClick={() => {
+            toggle(column.key)
+          }}
+        />
+      ),
+      cell: ({ row }) => {
+        const value = row.original[column.field]
+        return (
+          <span className="text-sm tabular-nums">
+            {typeof value === "number" ? column.format(value, i18n.language) : "—"}
           </span>
-        ),
-      }),
-      ...numericColumns,
-    ])
-  }, [direction, i18n.language, onSort, sort, summaryLink, t])
+        )
+      },
+    }),
+  )
+  const columns = columnHelper.columns([
+    columnHelper.display({
+      id: "transaction",
+      meta: { flexible: true },
+      header: () => (
+        <TraceSortHeader
+          label={t("columns.transaction")}
+          active={sort === "count"}
+          direction={direction}
+          onClick={() => {
+            toggle("count")
+          }}
+        />
+      ),
+      cell: ({ row }) => {
+        const transaction = row.original
+        return (
+          <Link
+            to="/performance/summary"
+            search={summaryLink(transaction.transaction)}
+            className="block w-fit max-w-full truncate text-sm font-medium text-foreground hover:underline"
+            title={transaction.transaction}
+          >
+            {transaction.transaction}
+          </Link>
+        )
+      },
+    }),
+    columnHelper.display({
+      id: "op",
+      header: t("columns.operation"),
+      cell: ({ row }) => (
+        <span className="text-xs text-muted-foreground">
+          {Option.getOrElse(row.original.op, () => "—")}
+        </span>
+      ),
+    }),
+    ...numericColumns,
+  ])
 
   const table = useTable({
     features,

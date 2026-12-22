@@ -1,6 +1,6 @@
 import { IconClose } from "@sentry/icons/close"
 import { Link } from "@tanstack/react-router"
-import type { TraceError, TraceSpan } from "@watchpost/contract"
+import type { ProjectId, TraceError, TraceSpan } from "@watchpost/contract"
 import { Option } from "effect"
 import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
@@ -28,7 +28,7 @@ export function SpanDetails({
 }: {
   readonly span: TraceSpan
   readonly errors: readonly TraceError[]
-  readonly projectSlugs?: ReadonlyMap<string, string> | undefined
+  readonly projectSlugs?: ReadonlyMap<ProjectId, string> | undefined
   readonly onClose: () => void
 }) {
   const { t, i18n } = useTranslation("traces")

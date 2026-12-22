@@ -38,18 +38,17 @@ const normalizeSql = (description: string): string =>
     .trim()
 
 export const parameterizeUrl = (rawUrl: string): string => {
-  try {
-    const parsed = new URL(rawUrl, "http://placeholder.local")
-    const path = parsed.pathname
-      .replace(UUID_PATTERN, "*")
-      .replace(HASH_SEGMENT_PATTERN, "*")
-      .replace(INT_PATTERN, "*")
-    return parsed.hostname === "placeholder.local"
-      ? path
-      : `${parsed.protocol}//${parsed.host}${path}`
-  } catch {
+  const parsed = URL.parse(rawUrl, "http://placeholder.local")
+  if (parsed === null) {
     return rawUrl.split("?")[0]?.replace(UUID_PATTERN, "*").replace(INT_PATTERN, "*") ?? rawUrl
   }
+  const path = parsed.pathname
+    .replace(UUID_PATTERN, "*")
+    .replace(HASH_SEGMENT_PATTERN, "*")
+    .replace(INT_PATTERN, "*")
+  return parsed.hostname === "placeholder.local"
+    ? path
+    : `${parsed.protocol}//${parsed.host}${path}`
 }
 
 export const extractUrlFromSpan = (span: RawSpan): string => {
@@ -64,21 +63,12 @@ export const extractUrlFromSpan = (span: RawSpan): string => {
 }
 
 export const extractHost = (rawUrl: string): string => {
-  try {
-    const parsed = new URL(rawUrl, "http://placeholder.local")
-    return parsed.hostname === "placeholder.local" ? "" : parsed.host.toLowerCase()
-  } catch {
-    return ""
-  }
+  const parsed = URL.parse(rawUrl, "http://placeholder.local")
+  return parsed === null || parsed.hostname === "placeholder.local" ? "" : parsed.host.toLowerCase()
 }
 
-export const extractPathname = (rawUrl: string): string => {
-  try {
-    return new URL(rawUrl, "http://placeholder.local").pathname
-  } catch {
-    return rawUrl.split("?")[0] ?? rawUrl
-  }
-}
+export const extractPathname = (rawUrl: string): string =>
+  URL.parse(rawUrl, "http://placeholder.local")?.pathname ?? rawUrl.split("?")[0] ?? rawUrl
 
 export const computeSpanHash = (
   op: string,

@@ -4,6 +4,7 @@ import { redirect } from "@tanstack/react-router"
 import { authClient, sessionQueries } from "#/auth/client.ts"
 import { organizationQueries } from "#/domains/organizations/queries.ts"
 import { projectQueries } from "#/domains/projects/queries.ts"
+import { decodeOrganizationId } from "#/shared/api/ids.ts"
 
 let activeUserId: string | undefined
 
@@ -38,7 +39,8 @@ export async function ensureConsoleContext(queryClient: QueryClient) {
     })
   }
 
-  const organizationId = activeOrganization?.id
+  const organizationId =
+    activeOrganization === undefined ? undefined : decodeOrganizationId(activeOrganization.id)
   const projects =
     organizationId === undefined ? [] : await queryClient.query(projectQueries.list(organizationId))
 

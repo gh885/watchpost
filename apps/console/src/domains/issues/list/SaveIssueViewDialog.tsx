@@ -1,4 +1,4 @@
-import type { SavedIssueView } from "@watchpost/contract"
+import type { ProjectId, SavedIssueView } from "@watchpost/contract"
 import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
@@ -25,7 +25,7 @@ export function SaveIssueViewDialog({
   onClose,
 }: {
   readonly search: IssuesSearch
-  readonly projectId: string
+  readonly projectId: ProjectId
   readonly existing?: SavedIssueView
   readonly onClose: () => void
 }) {

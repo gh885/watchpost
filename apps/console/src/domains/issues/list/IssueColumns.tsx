@@ -7,7 +7,7 @@ import {
   rowPaginationFeature,
   tableFeatures,
 } from "@tanstack/react-table"
-import type { Issue, IssuePriority, IssueTrendRange } from "@watchpost/contract"
+import type { Issue, IssueId, IssuePriority, IssueTrendRange, ProjectId } from "@watchpost/contract"
 import { Option } from "effect"
 import type { TFunction } from "i18next"
 import type { ReactNode } from "react"
@@ -25,15 +25,15 @@ import { IssueTime } from "./IssueTime.tsx"
 import { IssueTrend } from "./IssueTrend.tsx"
 
 export type IssuesTableMeta = {
-  readonly projectId: string
+  readonly projectId: ProjectId
   readonly projectSlug: string
   readonly platform: string | undefined
-  readonly selectedSet: ReadonlySet<string>
-  readonly read: ReadonlySet<string>
-  readonly markRead: (ids: string | readonly string[]) => void
-  readonly onSelectedChange: (value: readonly string[]) => void
+  readonly selectedSet: ReadonlySet<IssueId>
+  readonly read: ReadonlySet<IssueId>
+  readonly markRead: (ids: IssueId | readonly IssueId[]) => void
+  readonly onSelectedChange: (value: readonly IssueId[]) => void
   readonly onToggle: (
-    id: string,
+    id: IssueId,
     checked: boolean,
     shift: boolean,
     pageIssues: readonly Issue[],
@@ -47,8 +47,8 @@ export type IssuesTableMeta = {
   readonly memberById: ReadonlyMap<string, OrganizationMember>
   readonly currentUserId: string | undefined
   readonly fieldsBusy: boolean
-  readonly onPriorityChange: (issueId: string, priority: IssuePriority) => void
-  readonly onAssigneeChange: (issueId: string, assigneeId: string | null) => void
+  readonly onPriorityChange: (issueId: IssueId, priority: IssuePriority) => void
+  readonly onAssigneeChange: (issueId: IssueId, assigneeId: string | null) => void
 }
 
 export const issueTableFeatures = tableFeatures({
@@ -81,8 +81,8 @@ function issueCol(
 
 export function renderSelectAll(
   pageIssues: readonly Issue[],
-  selectedSet: ReadonlySet<string>,
-  onSelectedChange: (value: readonly string[]) => void,
+  selectedSet: ReadonlySet<IssueId>,
+  onSelectedChange: (value: readonly IssueId[]) => void,
   label: string,
 ) {
   const allSelected =

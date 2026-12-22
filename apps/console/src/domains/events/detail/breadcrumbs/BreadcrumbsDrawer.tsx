@@ -4,7 +4,7 @@ import { IconFilter } from "@sentry/icons/filter"
 import { IconSearch } from "@sentry/icons/search"
 import { IconSort } from "@sentry/icons/sort"
 import { IconTimer } from "@sentry/icons/timer"
-import { useMemo, useRef, useState } from "react"
+import { useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { EventMenuChoice } from "#/domains/events/detail/MenuChoice.tsx"
@@ -50,12 +50,9 @@ export function BreadcrumbsDrawer({
   const [filters, setFilters] = useState<readonly string[]>([])
   const searchRef = useRef<HTMLInputElement>(null)
 
-  const filterOptions = useMemo(() => breadcrumbFilterOptions(crumbs, t), [crumbs, t])
+  const filterOptions = breadcrumbFilterOptions(crumbs, t)
 
-  const displayCrumbs = useMemo(
-    () => filterAndSortBreadcrumbs(crumbs, { sort, filters, search }),
-    [crumbs, sort, filters, search],
-  )
+  const displayCrumbs = filterAndSortBreadcrumbs(crumbs, { sort, filters, search })
 
   const toggleFilter = (value: string, checked: boolean) => {
     setFilters((current) =>

@@ -1,7 +1,7 @@
 import { IconInfo } from "@sentry/icons/info"
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
-import type { IssueStatus, ReleaseSummary } from "@watchpost/contract"
+import type { IssueStatus, ProjectId, ReleaseSummary } from "@watchpost/contract"
 import { Option } from "effect"
 import { type ReactNode, useState } from "react"
 import { useTranslation } from "react-i18next"
@@ -23,7 +23,7 @@ const SHORT_DATE_OPTIONS: Intl.DateTimeFormatOptions = {
   hour12: false,
 }
 
-type ReleaseTarget = { readonly projectId: string | undefined; readonly version: string }
+type ReleaseTarget = { readonly projectId: ProjectId | undefined; readonly version: string }
 
 function ReleaseIssuesSection({ projectId, version }: ReleaseTarget) {
   const { t, i18n } = useTranslation("releases")
@@ -122,15 +122,19 @@ function ReleaseSidebar({
     [t("detail.lastActivity"), rel(release?.last_seen)],
     [
       t("detail.sourceMaps"),
-      <Link
-        key="source-maps"
-        to="/settings/projects/$projectId/source-maps"
-        params={{ projectId: projectId ?? "" }}
-        search={{ query: version }}
-        className="hover:underline"
-      >
-        {t("detail.sourceMapsLink")}
-      </Link>,
+      projectId === undefined ? (
+        na
+      ) : (
+        <Link
+          key="source-maps"
+          to="/settings/projects/$projectId/source-maps"
+          params={{ projectId }}
+          search={{ query: version }}
+          className="hover:underline"
+        >
+          {t("detail.sourceMapsLink")}
+        </Link>
+      ),
     ],
   ]
 
@@ -201,7 +205,7 @@ export function ReleaseOverview({
   version,
   release,
 }: {
-  readonly projectId: string | undefined
+  readonly projectId: ProjectId | undefined
   readonly version: string
   readonly release: ReleaseSummary | undefined
 }) {

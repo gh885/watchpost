@@ -1,5 +1,5 @@
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
-import type { TransactionStats } from "@watchpost/contract"
+import type { ProjectId, TransactionStats } from "@watchpost/contract"
 import { useTranslation } from "react-i18next"
 
 import { QueryError } from "#/shared/query/QueryFeedback.tsx"
@@ -89,7 +89,7 @@ export function TransactionOverviewPanel({
   transaction,
   filters,
 }: {
-  readonly projectId: string
+  readonly projectId: ProjectId
   readonly transaction: string
   readonly filters: TraceWindowQuery
 }) {

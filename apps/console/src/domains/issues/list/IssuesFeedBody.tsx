@@ -1,8 +1,8 @@
 import type { UseInfiniteQueryResult } from "@tanstack/react-query"
-import type { Issue, ProjectListItem } from "@watchpost/contract"
+import type { Issue, IssueId, ProjectListItem } from "@watchpost/contract"
 import type { IssueSearchDiagnostic } from "@watchpost/issues"
 import { Option } from "effect"
-import { useMemo, useState } from "react"
+import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { IssueRetentionNotice } from "#/domains/issues/controls/IssueRetentionNotice.tsx"
@@ -26,7 +26,7 @@ import { Badge } from "@/index.ts"
 import { IssuesTable } from "./IssuesTable.tsx"
 
 const EMPTY_ISSUES: readonly Issue[] = []
-const EMPTY_SELECTION: readonly string[] = []
+const EMPTY_SELECTION: readonly IssueId[] = []
 
 export function IssuesFeedBody({
   project,
@@ -54,12 +54,12 @@ export function IssuesFeedBody({
   readonly onReset: () => void
 }) {
   const { t } = useTranslation("issues")
-  const [selection, setSelection] = useState<{ key: string; ids: readonly string[] }>({
+  const [selection, setSelection] = useState<{ key: string; ids: readonly IssueId[] }>({
     key: selectionKey,
     ids: [],
   })
   const selected = selection.key === selectionKey ? selection.ids : EMPTY_SELECTION
-  const selectedSet = useMemo(() => new Set(selected), [selected])
+  const selectedSet = new Set(selected)
   const batch = useBatchIssueStatus(project.projectId)
   const merge = useMergeIssues(project.projectId)
   const priorityMutation = useIssuePriority(project.projectId)

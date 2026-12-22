@@ -170,7 +170,6 @@ const validateStatus = (value: FilterToken["value"]): IssueSearchTokenInvalid | 
   const base = validateTextValue(value)
   if (base !== null) return base
   return validateEnumValues(
-    value,
     filterValues(value),
     STATUS_VALUE_SET,
     ISSUE_SEARCH_INVALID_TYPES.invalidStatusValue,
@@ -219,7 +218,6 @@ const validateIssueFilter = ({
   if (resolved.kind === "level") return validateLevelValue(value)
   if (resolved.kind === "priority") {
     return validateEnumValues(
-      value,
       filterValues(value),
       PRIORITY_VALUE_SET,
       ISSUE_SEARCH_INVALID_TYPES.invalidPriorityValue,
@@ -229,7 +227,6 @@ const validateIssueFilter = ({
   }
   if (resolved.kind === "issue_category") {
     return validateEnumValues(
-      value,
       filterValues(value),
       ISSUE_CATEGORY_SET,
       ISSUE_SEARCH_INVALID_TYPES.invalidIssueCategory,
@@ -239,7 +236,6 @@ const validateIssueFilter = ({
   }
   if (resolved.kind === "issue_type") {
     return validateEnumValues(
-      value,
       filterValues(value),
       ISSUE_TYPE_SET,
       ISSUE_SEARCH_INVALID_TYPES.invalidIssueType,
