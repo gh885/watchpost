@@ -10,13 +10,39 @@ const effectImportRestriction = {
   message: "Effect 核心从 effect 命名导入，子系统保留官方子路径。",
 }
 
+const grabBagImportRestriction = {
+  group: [
+    "**/utils",
+    "**/utils.*",
+    "./utils",
+    "./utils.*",
+    "**/helpers",
+    "**/helpers.*",
+    "./helpers",
+    "./helpers.*",
+    "**/constants",
+    "**/constants.*",
+    "./constants",
+    "./constants.*",
+  ],
+  message: "按职责命名模块，不建 utils、helpers、constants 集合文件。",
+}
+
+const configImportRestriction = {
+  name: "effect",
+  importNames: ["Config"],
+  message: "部署配置只能集中在 @watchpost/runtime 与各应用 config 模块中读取。",
+}
+
 const browserImportRestrictions = {
   paths: [
+    configImportRestriction,
     { name: "drizzle-orm", message: "浏览器与契约不能依赖存储实现。" },
     { name: "better-auth", message: "浏览器与契约不能依赖服务端认证实现。" },
   ],
   patterns: [
     effectImportRestriction,
+    grabBagImportRestriction,
     {
       group: [
         "@watchpost/*/service",
@@ -125,7 +151,13 @@ export default defineConfig({
         "error",
         { prefer: "type-imports", fixStyle: "inline-type-imports" },
       ],
-      "no-restricted-imports": ["error", { patterns: [effectImportRestriction] }],
+      "no-restricted-imports": [
+        "error",
+        {
+          paths: [configImportRestriction],
+          patterns: [effectImportRestriction, grabBagImportRestriction],
+        },
+      ],
       "typescript/consistent-type-exports": "error",
       "typescript/array-type": "error",
       "typescript/prefer-readonly": "error",
@@ -231,20 +263,7 @@ export default defineConfig({
           "apps/ops/**",
           "apps/relay/**",
           "apps/worker/**",
-          "packages/contract/**",
-          "packages/runtime/**",
-          "packages/envelope/**",
-          "packages/eventstore/**",
-          "packages/events/**",
-          "packages/identity/**",
-          "packages/inbox/**",
-          "packages/failure/**",
-          "packages/wire/**",
-          "packages/issues/**",
-          "packages/postgres/**",
-          "packages/projects/**",
-          "packages/testing/**",
-          "packages/*/test/**",
+          "packages/**",
           "apps/*/test/**",
           "tests/**",
         ],
@@ -258,6 +277,23 @@ export default defineConfig({
           "effecttsgo/missing-concurrency-option": "error",
           "effecttsgo/nested-effect-gen-yield": "warn",
           "effecttsgo/process-env": "error",
+        },
+      },
+      {
+        files: [
+          "apps/*/src/config.ts",
+          "apps/*/src/config/**",
+          "apps/demo/src/main.ts",
+          "packages/testing/**",
+          "packages/*/test/**",
+          "apps/*/test/**",
+          "tests/**",
+        ],
+        rules: {
+          "no-restricted-imports": [
+            "error",
+            { patterns: [effectImportRestriction, grabBagImportRestriction] },
+          ],
         },
       },
       {
@@ -288,7 +324,7 @@ export default defineConfig({
             "error",
             {
               paths: [{ name: "node:fs", message: "运行时代码使用 FileSystem 服务。" }, "fs"],
-              patterns: [effectImportRestriction],
+              patterns: [effectImportRestriction, grabBagImportRestriction],
             },
           ],
         },

@@ -61,15 +61,6 @@
     "vitest": "catalog:",
     "worker": "workspace:*"
   },
-  "optionalDependencies": {
-    "@effect/tsgo-darwin-arm64": "catalog:",
-    "@effect/tsgo-darwin-x64": "catalog:",
-    "@effect/tsgo-linux-arm": "catalog:",
-    "@effect/tsgo-linux-arm64": "catalog:",
-    "@effect/tsgo-linux-x64": "catalog:",
-    "@effect/tsgo-win32-arm64": "catalog:",
-    "@effect/tsgo-win32-x64": "catalog:"
-  },
   "devEngines": {
     "packageManager": {
       "name": "pnpm",
