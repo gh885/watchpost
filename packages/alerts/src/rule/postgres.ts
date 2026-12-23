@@ -1,6 +1,7 @@
 import { UnavailableError } from "@watchpost/failure"
 import {
   Db,
+  TxDb,
   atDatabase,
   atDecode,
   decodeFirst,
@@ -167,7 +168,7 @@ export const alertStoreLayer = Layer.succeed(
       return Option.map(Option.fromUndefinedOr(row), (r) => r.lastFiredAt)
     }),
     record: Effect.fn("AlertStore.record")(function* (input) {
-      const db = yield* Db
+      const db = yield* TxDb
       const condition = yield* encodeCondition(input.condition).pipe(atDecode)
       const firedAt = toDate(input.firedAt)
       const [hit] = yield* db

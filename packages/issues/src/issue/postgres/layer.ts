@@ -11,7 +11,7 @@ import {
   recordIssueOccurrence,
 } from "./occurrences.ts"
 import { recordIssue } from "./record.ts"
-import { forgetIssueReleases, recordIssueRelease } from "./releases.ts"
+import { recordIssueRelease } from "./releases.ts"
 import { listIssueTags, listTagKeys, listTagValues } from "./tags.ts"
 import {
   deleteIssue,
@@ -31,7 +31,6 @@ export const issueStoreLayer = (events: EventTable) =>
       listOccurrences: listIssueOccurrences,
       pruneOccurrences: pruneIssueOccurrences,
       recordRelease: recordIssueRelease,
-      forgetReleases: forgetIssueReleases,
       list: (projectId, options) => listIssues(events, projectId, options),
       tags: (projectId, issueId, options) => listIssueTags(events, projectId, issueId, options),
       tagValues: (projectId, key, search, limit) =>

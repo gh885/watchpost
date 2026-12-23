@@ -3,6 +3,7 @@ import type { IssueId } from "@watchpost/issues"
 import { groupReleases, issues } from "@watchpost/issues/db/schema"
 import {
   Db,
+  TxDb,
   atDatabase,
   epochOf,
   msCursorBefore,
@@ -15,7 +16,7 @@ import {
 import type { ProjectId } from "@watchpost/projects"
 import { projects } from "@watchpost/projects/db/schema"
 import { and, desc, eq, inArray, lt, max, sql } from "drizzle-orm"
-import { Array, Effect, Option, Schema } from "effect"
+import { Effect, Option, Schema } from "effect"
 
 import { ReleaseVersionSchema, type ListReleasesRequest, type ReleaseStatus } from "../index.ts"
 import type { EnsureReleaseInput, NewIssueInput } from "../service.ts"
@@ -23,7 +24,6 @@ import { releaseProjectEnvironments, releaseProjects, releases } from "../tables
 import {
   decodeIssueReleases,
   decodeReleaseId,
-  decodeReleaseIdResult,
   decodeSummaries,
   projectReleaseSummary,
   projectReleaseWhere,
@@ -37,7 +37,7 @@ export const projectReleaseOps = {
       yield* Effect.logWarning("跳过非法 release 版本", { version: input.version })
       return Option.none()
     }
-    const db = yield* Db
+    const db = yield* TxDb
     const [project] = yield* db
       .select({ organizationId: projects.organizationId })
       .from(projects)
@@ -99,7 +99,7 @@ export const projectReleaseOps = {
   }),
 
   markNewIssue: Effect.fn("ReleaseStore.markNewIssue")(function* (input: NewIssueInput) {
-    const db = yield* Db
+    const db = yield* TxDb
     const environment = Option.getOrElse(input.environment, () => "")
     yield* db
       .update(releaseProjects)
@@ -214,7 +214,7 @@ export const projectReleaseOps = {
   }),
 
   prune: Effect.fn("ReleaseStore.prune")(function* (before: Date, limit: number) {
-    const db = yield* Db
+    const db = yield* TxDb
     const rows = yield* db
       .select({ id: releases.id })
       .from(releases)
@@ -223,9 +223,14 @@ export const projectReleaseOps = {
       .having(lt(sql`coalesce(${max(releaseProjects.lastSeen)}, ${releases.createdAt})`, before))
       .limit(limit)
       .pipe(atDatabase)
-    if (rows.length === 0) return []
+    if (rows.length === 0) return { releases: 0, issueLinks: 0 }
     const ids = rows.map((row) => row.id)
+    const removedLinks = yield* db
+      .delete(groupReleases)
+      .where(inArray(groupReleases.releaseId, ids))
+      .returning({ issueId: groupReleases.issueId })
+      .pipe(atDatabase)
     yield* db.delete(releases).where(inArray(releases.id, ids)).pipe(atDatabase)
-    return Array.filterMap(ids, (id) => decodeReleaseIdResult(id))
+    return { releases: ids.length, issueLinks: removedLinks.length }
   }),
 }

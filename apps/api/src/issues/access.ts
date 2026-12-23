@@ -1,6 +1,6 @@
 import { CurrentActor, type IssueId, type ProjectId } from "@watchpost/contract"
 import type { IssueError, IssueStore } from "@watchpost/issues/service"
-import type { Database, Db } from "@watchpost/postgres"
+import type { Database, Db, TxDb } from "@watchpost/postgres"
 import { Effect } from "effect"
 
 import { requireProject } from "../auth/scopes.ts"
@@ -11,7 +11,7 @@ export interface IssueAccessDeps {
 }
 
 export const makeIssueAccess = ({ store, database }: IssueAccessDeps) => {
-  const tx = <A>(effect: Effect.Effect<A, IssueError, Db>) => database.transaction(effect)
+  const tx = <A>(effect: Effect.Effect<A, IssueError, TxDb | Db>) => database.transaction(effect)
 
   const resolveReadableIssue = Effect.fnUntraced(function* (
     rawIssueId: IssueId,
@@ -32,7 +32,7 @@ export const makeIssueAccess = ({ store, database }: IssueAccessDeps) => {
       projectId: ProjectId,
       issueId: IssueId,
       actorId: string,
-    ) => Effect.Effect<A, IssueError, Db>,
+    ) => Effect.Effect<A, IssueError, TxDb | Db>,
   ) {
     const projectId = yield* requireProject("event:write")
     const actorId = yield* CurrentActor
@@ -52,7 +52,7 @@ export const makeIssueAccess = ({ store, database }: IssueAccessDeps) => {
       projectId: ProjectId,
       issueId: IssueId,
       actorId: string,
-    ) => Effect.Effect<unknown, IssueError, Db>,
+    ) => Effect.Effect<unknown, IssueError, TxDb | Db>,
   ) {
     const projectId = yield* requireProject("event:write")
     const actorId = yield* CurrentActor

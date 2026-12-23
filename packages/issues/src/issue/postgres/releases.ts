@@ -1,5 +1,5 @@
-import { Db, atDatabase, toDate } from "@watchpost/postgres"
-import { inArray, sql } from "drizzle-orm"
+import { TxDb, atDatabase, toDate } from "@watchpost/postgres"
+import { sql } from "drizzle-orm"
 import { Effect } from "effect"
 
 import type { IssueReleaseInput } from "../service.ts"
@@ -9,7 +9,7 @@ export const recordIssueRelease = Effect.fn("IssueStore.recordRelease")(function
   input: IssueReleaseInput,
 ) {
   const at = toDate(input.timestamp)
-  yield* (yield* Db)
+  yield* (yield* TxDb)
     .insert(groupReleases)
     .values({
       issueId: input.issueId,
@@ -26,16 +26,4 @@ export const recordIssueRelease = Effect.fn("IssueStore.recordRelease")(function
       },
     })
     .pipe(atDatabase)
-})
-
-export const forgetIssueReleases = Effect.fn("IssueStore.forgetReleases")(function* (
-  releaseIds: readonly string[],
-) {
-  if (releaseIds.length === 0) return 0
-  const removed = yield* (yield* Db)
-    .delete(groupReleases)
-    .where(inArray(groupReleases.releaseId, [...releaseIds]))
-    .returning({ issueId: groupReleases.issueId })
-    .pipe(atDatabase)
-  return removed.length
 })

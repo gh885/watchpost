@@ -48,6 +48,7 @@ function ProjectSourceMapsRoute() {
       <SettingsPage>
         <p className="text-sm text-muted-foreground">{t("sourceMaps.description")}</p>
         <form
+          noValidate
           onSubmit={(e) => {
             e.preventDefault()
             applyQuery(draft)

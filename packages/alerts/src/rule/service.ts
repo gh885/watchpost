@@ -1,7 +1,7 @@
 import type { EventIdSchema } from "@watchpost/events/interfaces"
 import type { CorruptError, UnavailableError } from "@watchpost/failure"
 import type { IssueId } from "@watchpost/issues"
-import type { Db } from "@watchpost/postgres"
+import type { Db, TxDb } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects"
 import { Context, type Effect, type Option } from "effect"
 
@@ -79,7 +79,7 @@ export class AlertStore extends Context.Service<
       ruleId: AlertRuleId,
       issueId: IssueId,
     ) => Effect.Effect<Option.Option<number>, AlertStoreError, Db>
-    readonly record: (input: HitInput) => Effect.Effect<void, AlertStoreError, Db>
+    readonly record: (input: HitInput) => Effect.Effect<void, AlertStoreError, TxDb>
     readonly pruneHits: (
       before: Date,
       batchSize: number,

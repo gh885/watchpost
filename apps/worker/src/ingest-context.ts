@@ -2,7 +2,7 @@ import type { ProjectEvent } from "@watchpost/events/interfaces"
 import type { AttachmentStore, EventStore, UserFeedbackStore } from "@watchpost/eventstore/service"
 import type { IngestError } from "@watchpost/inbox/service"
 import type { IssueStore } from "@watchpost/issues/service"
-import type { Database, Db } from "@watchpost/postgres"
+import type { Database, TxDb } from "@watchpost/postgres"
 import type { ReleaseStore } from "@watchpost/releases/service"
 import { Effect, Option, Schema } from "effect"
 import type { Digest } from "effect/crypto"
@@ -10,7 +10,7 @@ import type { Digest } from "effect/crypto"
 export type SaveOptions = {
   readonly receivedAt: number
   readonly configRevision: number
-  readonly complete: Option.Option<Effect.Effect<boolean, IngestError, Db>>
+  readonly complete: Option.Option<Effect.Effect<boolean, IngestError, TxDb>>
   readonly projectRoot: Option.Option<string>
 }
 
@@ -25,7 +25,7 @@ export class LeaseLost extends Schema.TaggedError<LeaseLost, { readonly brand: u
   {},
 ) {}
 
-export const confirmLease = (complete: Option.Option<Effect.Effect<boolean, IngestError, Db>>) =>
+export const confirmLease = (complete: Option.Option<Effect.Effect<boolean, IngestError, TxDb>>) =>
   Option.match(complete, {
     onNone: () => Effect.void,
     onSome: (effect) =>

@@ -1,6 +1,6 @@
 import { InvalidError } from "@watchpost/failure"
 import {
-  Db,
+  TxDb,
   type Queryable,
   atDatabase,
   decodeRow,
@@ -196,7 +196,7 @@ export const ignorePatch = Effect.fnUntraced(function* (
 })
 
 export const expireSnoozes = Effect.fn("IssueStore.expireSnoozes")(function* (now: number) {
-  const db = yield* Db
+  const db = yield* TxDb
   const due = yield* db
     .select({ id: issues.id, projectId: issues.projectId })
     .from(issues)

@@ -1,5 +1,5 @@
 import type { CorruptError, Failure, UnavailableError } from "@watchpost/failure"
-import type { Db } from "@watchpost/postgres"
+import type { Db, TxDb } from "@watchpost/postgres"
 import { Context, type Effect, type Option } from "effect"
 
 import type { EventPayload } from "./model.ts"
@@ -18,7 +18,7 @@ export class IngestQueue extends Context.Service<
   {
     readonly insert: (payload: EventPayload) => Effect.Effect<boolean, IngestError>
     readonly claim: (leaseSeconds: number) => Effect.Effect<Option.Option<Delivery>, IngestError>
-    readonly complete: (delivery: Delivery) => Effect.Effect<boolean, IngestError, Db>
+    readonly complete: (delivery: Delivery) => Effect.Effect<boolean, IngestError, TxDb>
     readonly fail: (
       delivery: Delivery,
       options: { readonly retryAfter: Option.Option<number>; readonly failure: Failure },

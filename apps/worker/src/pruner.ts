@@ -107,11 +107,7 @@ export const pruneExpired = Effect.fn("pruner.sweep")(function* (
   let totalIssueLinks = 0
   for (;;) {
     const batch = yield* database.transaction(
-      Effect.gen(function* () {
-        const pruned = yield* releaseStore.prune(eventBefore, RELEASE_PRUNE_BATCH_SIZE)
-        const links = pruned.length > 0 ? yield* issueStore.forgetReleases(pruned) : 0
-        return { releases: pruned.length, issueLinks: links }
-      }),
+      releaseStore.prune(eventBefore, RELEASE_PRUNE_BATCH_SIZE),
     )
     totalReleases += batch.releases
     totalIssueLinks += batch.issueLinks

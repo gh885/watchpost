@@ -11,7 +11,7 @@ import type {
   NotFoundError,
   UnavailableError,
 } from "@watchpost/failure"
-import type { Db } from "@watchpost/postgres"
+import type { Db, TxDb } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects"
 import type { Cursor, Page } from "@watchpost/wire"
 import { Context, type Effect, type Option } from "effect"
@@ -137,10 +137,10 @@ export class IssueStore extends Context.Service<
   {
     readonly record: (
       input: RecordInput,
-    ) => Effect.Effect<{ readonly issueId: IssueId; readonly isNew: boolean }, IssueError, Db>
+    ) => Effect.Effect<{ readonly issueId: IssueId; readonly isNew: boolean }, IssueError, TxDb>
     readonly recordOccurrence: (
       input: RecordOccurrenceInput,
-    ) => Effect.Effect<boolean, IssueError, Db>
+    ) => Effect.Effect<boolean, IssueError, TxDb>
     readonly listOccurrences: (
       projectId: ProjectId,
       issueId: IssueId,
@@ -150,10 +150,7 @@ export class IssueStore extends Context.Service<
       before: Date,
       batchSize: number,
     ) => Effect.Effect<number, IssueError, Db>
-    readonly recordRelease: (input: IssueReleaseInput) => Effect.Effect<void, IssueError, Db>
-    readonly forgetReleases: (
-      releaseIds: readonly string[],
-    ) => Effect.Effect<number, IssueError, Db>
+    readonly recordRelease: (input: IssueReleaseInput) => Effect.Effect<void, IssueError, TxDb>
     readonly list: (
       projectId: ProjectId,
       options: ListOptions,
@@ -214,25 +211,25 @@ export class IssueStore extends Context.Service<
       actorId: string,
       resolution: Option.Option<IssueResolution>,
       ignore?: Option.Option<IssueIgnoreInput>,
-    ) => Effect.Effect<Issue, IssueError, Db>
-    readonly expireSnoozes: (now: number) => Effect.Effect<number, IssueError, Db>
+    ) => Effect.Effect<Issue, IssueError, TxDb>
+    readonly expireSnoozes: (now: number) => Effect.Effect<number, IssueError, TxDb>
     readonly delete: (
       projectId: ProjectId,
       issueId: IssueId,
       actorId: string,
-    ) => Effect.Effect<boolean, IssueError, Db>
+    ) => Effect.Effect<boolean, IssueError, TxDb>
     readonly setPriority: (
       projectId: ProjectId,
       issueId: IssueId,
       priority: IssuePriority,
       actorId: string,
-    ) => Effect.Effect<Issue, IssueError, Db>
+    ) => Effect.Effect<Issue, IssueError, TxDb>
     readonly setAssignee: (
       projectId: ProjectId,
       issueId: IssueId,
       assigneeId: Option.Option<string>,
       actorId: string,
-    ) => Effect.Effect<Issue, IssueError, Db>
+    ) => Effect.Effect<Issue, IssueError, TxDb>
     readonly resolveId: (
       projectId: ProjectId,
       issueId: IssueId,
@@ -241,7 +238,7 @@ export class IssueStore extends Context.Service<
       projectId: ProjectId,
       issueIds: readonly IssueId[],
       actorId: string,
-    ) => Effect.Effect<IssueMergeResult, IssueError, Db>
+    ) => Effect.Effect<IssueMergeResult, IssueError, TxDb>
     readonly listMerged: (
       projectId: ProjectId,
       issueId: IssueId,
@@ -251,6 +248,6 @@ export class IssueStore extends Context.Service<
       issueId: IssueId,
       mergedIssueId: IssueId,
       actorId: string,
-    ) => Effect.Effect<Issue, IssueError, Db>
+    ) => Effect.Effect<Issue, IssueError, TxDb>
   }
 >()("watchpost/issues/IssueStore") {}

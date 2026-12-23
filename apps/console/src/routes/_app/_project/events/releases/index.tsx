@@ -126,6 +126,7 @@ function ReleasesRoute() {
 
           <div className="flex flex-wrap items-center gap-2">
             <form
+              noValidate
               className="flex-1"
               onSubmit={(e) => {
                 e.preventDefault()

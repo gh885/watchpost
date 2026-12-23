@@ -1,5 +1,5 @@
 import { InvalidError, NotFoundError } from "@watchpost/failure"
-import { Database, type Db } from "@watchpost/postgres"
+import { Database, type Db, type TxDb } from "@watchpost/postgres"
 import { ReleaseStore } from "@watchpost/releases/service"
 import { DateTime, Effect, Layer, Option, type Schema } from "effect"
 import { HttpRouter, HttpServerResponse } from "effect/http"
@@ -39,7 +39,7 @@ const versionParam = Effect.map(HttpRouter.RouteContext, (route) => route.params
 
 const decodeBody = <A, RD>(schema: Schema.ConstraintDecoder<A, RD>) =>
   decodeJsonBody(schema, "请求体格式不正确")
-const inTx = <A, E>(fn: (store: ReleaseStore["Service"]) => Effect.Effect<A, E, Db>) =>
+const inTx = <A, E>(fn: (store: ReleaseStore["Service"]) => Effect.Effect<A, E, TxDb | Db>) =>
   Database.use((db) => db.transaction(ReleaseStore.use(fn)))
 
 const releaseContext = Effect.fnUntraced(function* (mode: "read" | "write") {

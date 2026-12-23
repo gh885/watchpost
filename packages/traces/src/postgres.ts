@@ -1,4 +1,12 @@
-import { Db, atDatabase, atDecode, decodeRows, deleteInBatches, epochOf } from "@watchpost/postgres"
+import {
+  Db,
+  TxDb,
+  atDatabase,
+  atDecode,
+  decodeRows,
+  deleteInBatches,
+  epochOf,
+} from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects"
 import { and, asc, eq, lt } from "drizzle-orm"
 import { Effect, Layer, Option } from "effect"
@@ -18,7 +26,7 @@ export const traceStoreLayer = Layer.succeed(
   TraceStore,
   TraceStore.of({
     recordTransaction: Effect.fn("TraceStore.recordTransaction")(function* (input) {
-      const db = yield* Db
+      const db = yield* TxDb
       const transaction = yield* spansFromTransaction(input.event, input.raw)
       const values = yield* Effect.forEach(
         transaction.spans,

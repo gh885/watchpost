@@ -11,7 +11,7 @@ import type {
   UnavailableError,
 } from "@watchpost/failure"
 import type { IssueId } from "@watchpost/issues"
-import type { Db } from "@watchpost/postgres"
+import type { Db, TxDb } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects"
 import type { Cursor, Page } from "@watchpost/wire"
 import { Context, type Effect, type Option, Schema } from "effect"
@@ -84,7 +84,7 @@ export class EventStore extends Context.Service<
     readonly insert: (
       event: ProjectEvent,
       metadata: EventMetadata,
-    ) => Effect.Effect<void, StoreError | DuplicateEvent, Db>
+    ) => Effect.Effect<void, StoreError | DuplicateEvent, TxDb>
     readonly list: (
       projectId: ProjectId,
       options: ListOptions,

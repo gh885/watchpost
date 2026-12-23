@@ -57,10 +57,116 @@ const noScrapsCssVars = defineRule({
   },
 })
 
+const formNoValidate = defineRule({
+  meta: {
+    type: "problem",
+    messages: {
+      missingNoValidate: "表单必须声明 noValidate，校验错误统一交 FieldError 渲染。",
+    },
+  },
+  create(context) {
+    return {
+      JSXOpeningElement(node) {
+        if (node.name.type !== "JSXIdentifier" || node.name.name !== "form") return
+        const hasNoValidate = node.attributes.some(
+          (attr) =>
+            attr.type === "JSXAttribute" &&
+            attr.name.type === "JSXIdentifier" &&
+            attr.name.name === "noValidate",
+        )
+        if (!hasNoValidate) context.report({ node, messageId: "missingNoValidate" })
+      },
+    }
+  },
+})
+
+const i18nLiteralKey = defineRule({
+  meta: {
+    type: "problem",
+    messages: {
+      nonLiteralKey: "翻译 key 必须为完整字符串字面量，禁止动态拼接或传变量。",
+    },
+  },
+  create(context) {
+    return {
+      CallExpression(node) {
+        if (node.callee.type !== "Identifier") return
+        if (node.callee.name !== "t" && node.callee.name !== "tc") return
+        const first = node.arguments[0]
+        const isStaticString =
+          first !== undefined &&
+          ((first.type === "Literal" && typeof first.value === "string") ||
+            (first.type === "TemplateLiteral" && first.expressions.length === 0))
+        if (!isStaticString) context.report({ node: first ?? node, messageId: "nonLiteralKey" })
+      },
+    }
+  },
+})
+
+const singleHttpSecurity = defineRule({
+  meta: {
+    type: "problem",
+    messages: {
+      multipleSecurity: "禁止声明多套 HttpApiSecurity，避免 fallback 把已认证的 403 覆盖为 401。",
+    },
+  },
+  create(context) {
+    return {
+      Property(node) {
+        if (node.key.type !== "Identifier" || node.key.name !== "security") return
+        if (node.value.type !== "ObjectExpression") return
+        if (node.value.properties.length > 1) {
+          context.report({ node: node.value, messageId: "multipleSecurity" })
+        }
+      },
+    }
+  },
+})
+
+const MANUAL_MEMO_APIS = new Set(["memo", "useMemo", "useCallback"])
+
+const noManualMemo = defineRule({
+  meta: {
+    type: "problem",
+    messages: {
+      noManualMemo: "React Compiler 已开启，不手写 memo/useMemo/useCallback。",
+    },
+  },
+  create(context) {
+    return {
+      ImportDeclaration(node) {
+        if (node.source.value !== "react") return
+        for (const specifier of node.specifiers) {
+          if (specifier.type !== "ImportSpecifier") continue
+          const importedName =
+            specifier.imported.type === "Identifier"
+              ? specifier.imported.name
+              : specifier.imported.value
+          if (MANUAL_MEMO_APIS.has(importedName)) {
+            context.report({ node: specifier, messageId: "noManualMemo" })
+          }
+        }
+      },
+      MemberExpression(node) {
+        if (node.computed || node.object.type !== "Identifier" || node.object.name !== "React") {
+          return
+        }
+        if (node.property.type === "Identifier" && MANUAL_MEMO_APIS.has(node.property.name)) {
+          context.report({ node, messageId: "noManualMemo" })
+        }
+      },
+    }
+  },
+})
+
 export default definePlugin({
   meta: { name: "watchpost" },
   rules: {
     "no-comments": noComments,
     "no-scraps-css-vars": noScrapsCssVars,
+    "no-manual-memo": noManualMemo,
+    "form-no-validate": formNoValidate,
+    "i18n-literal-key": i18nLiteralKey,
+    "single-http-security": singleHttpSecurity,
   },
 })

@@ -13,7 +13,7 @@ import { ProjectIdSchema, type ProjectId } from "@watchpost/projects"
 import { projects } from "@watchpost/projects/db/schema"
 import { ReleaseStore } from "@watchpost/releases/service"
 import { decodeJson, expectSome, makeDecoder, waitUntil } from "@watchpost/testing/effect"
-import { queryRows, withTestPostgresLayer } from "@watchpost/testing/postgres"
+import { inTx, queryRows, withTestPostgresLayer } from "@watchpost/testing/postgres"
 import { and, eq, sql } from "drizzle-orm"
 import {
   DateTime,
@@ -273,6 +273,7 @@ withTestPostgresLayer("Worker EventManager 与 consumer 集成不变量", worker
         const queue = yield* IngestQueue
         const outcomes = yield* OutcomeStore
         const db = yield* Db
+        const database = yield* Database
         const pid = projectId("601")
 
         const transientEid = eventId(101)
@@ -293,8 +294,8 @@ withTestPostgresLayer("Worker EventManager 与 consumer 集成不变量", worker
                 if (eid === transientEid && attempt === 1) {
                   return yield* new UnavailableError({ reason: "临时数据库抖动" })
                 }
-                yield* Option.getOrElse(options.complete, () => Effect.succeed(true)).pipe(
-                  Effect.provideService(Db, db),
+                yield* database.transaction(
+                  Option.getOrElse(options.complete, () => Effect.succeed(true)),
                 )
                 return {
                   kind: "stored",
@@ -612,30 +613,34 @@ withTestPostgresLayer("Worker EventManager 与 consumer 集成不变量", worker
           enabled: true,
           actions: [{ type: "webhook", url: "https://hooks.example.com/pruner" }],
         })
-        yield* alerts.record({
-          ruleId: rule.id,
-          ruleName: rule.name,
-          actions: rule.actions,
-          projectId: pid,
-          issueId: issueId(expiredSaved.issueId),
-          eventId: expiredEid,
-          environment: Option.none(),
-          condition: rule.condition,
-          observed: 1,
-          firedAt: expiredSec,
-        })
-        yield* alerts.record({
-          ruleId: rule.id,
-          ruleName: rule.name,
-          actions: rule.actions,
-          projectId: pid,
-          issueId: issueId(freshSaved.issueId),
-          eventId: freshEid,
-          environment: Option.none(),
-          condition: rule.condition,
-          observed: 1,
-          firedAt: freshSec,
-        })
+        yield* inTx(
+          alerts.record({
+            ruleId: rule.id,
+            ruleName: rule.name,
+            actions: rule.actions,
+            projectId: pid,
+            issueId: issueId(expiredSaved.issueId),
+            eventId: expiredEid,
+            environment: Option.none(),
+            condition: rule.condition,
+            observed: 1,
+            firedAt: expiredSec,
+          }),
+        )
+        yield* inTx(
+          alerts.record({
+            ruleId: rule.id,
+            ruleName: rule.name,
+            actions: rule.actions,
+            projectId: pid,
+            issueId: issueId(freshSaved.issueId),
+            eventId: freshEid,
+            environment: Option.none(),
+            condition: rule.condition,
+            observed: 1,
+            firedAt: freshSec,
+          }),
+        )
         yield* db
           .execute(
             sql`UPDATE notification_outbox
