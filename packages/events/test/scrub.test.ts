@@ -2,12 +2,21 @@ import { assert, describe, it } from "@effect/vitest"
 import type { RawEvent } from "@watchpost/events/interfaces"
 import { Option, Schema } from "effect"
 
-import { REDACTED_TEXT } from "../src/ingest/scrub/regexes.ts"
+import {
+  REDACTED_TEXT,
+  SENSITIVE_COOKIE_KEY_PATTERN,
+  SENSITIVE_KEY_PATTERN,
+} from "../src/ingest/scrub/regexes.ts"
 import { scrubEvent } from "../src/ingest/scrub/scrub.ts"
 
 const SecretTokenSchema = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]{12,24}$/u))
 
-const SafeWordSchema = Schema.String.check(Schema.isPattern(/^[a-z]{3,10}$/u))
+const SafeWordSchema = Schema.String.check(
+  Schema.isPattern(/^[a-z]{3,10}$/u),
+  Schema.makeFilter(
+    (word) => !SENSITIVE_KEY_PATTERN.test(word) && !SENSITIVE_COOKIE_KEY_PATTERN.test(word),
+  ),
+)
 
 const SensitiveKeySchema = Schema.Literals([
   "password",
