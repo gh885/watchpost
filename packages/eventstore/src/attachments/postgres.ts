@@ -5,14 +5,14 @@ import {
   Db,
   atDatabase,
   attemptDecode,
+  decodeMsCursorPage,
   decodeRow,
   decodeRows,
   deleteInBatches,
   epochOf,
   msCursorBefore,
   msCursorEpoch,
-  msTruncated,
-  slicePage,
+  msOrderDesc,
   toDate,
   whenSome,
   type Queryable,
@@ -52,11 +52,6 @@ const attachmentTarget = (projectId: string, eventId: string, attachmentId: stri
     eq(eventAttachments.eventId, eventId),
     eq(eventAttachments.id, attachmentId),
   )
-
-export const msRowCursor = (row: { readonly cursorAt: number; readonly id: string }) => ({
-  timestamp: row.cursorAt,
-  id: row.id,
-})
 
 export const listAttachmentsByEvents = Effect.fnUntraced(function* (
   db: Queryable,
@@ -182,14 +177,10 @@ export const attachmentStoreLayer = Layer.effect(
                 ),
               ),
             )
-            .orderBy(desc(msTruncated(eventAttachments.receivedAt)), desc(eventAttachments.id))
+            .orderBy(...msOrderDesc(eventAttachments.receivedAt, eventAttachments.id))
             .limit(options.limit + 1)
             .pipe(atDatabase)
-          const page = slicePage(rows, options.limit, msRowCursor)
-          return {
-            items: yield* decodeAttachments(page.items),
-            nextCursor: page.nextCursor,
-          }
+          return yield* decodeMsCursorPage(rows, options.limit, decodeAttachments)
         },
       ),
 

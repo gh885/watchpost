@@ -1,14 +1,18 @@
 import type { UnavailableError } from "@watchpost/failure"
-import { Db, atDatabase, epochOf, whenSome } from "@watchpost/postgres"
-import { and, count, desc, eq, sql } from "drizzle-orm"
+import {
+  Db,
+  atDatabase,
+  epochOf,
+  leaseQueueStateCounts,
+  replayFailedLease,
+  type LeaseStateCount,
+} from "@watchpost/postgres"
+import { desc, eq } from "drizzle-orm"
 import { Effect, type Option } from "effect"
 
 import { inbox } from "./tables.ts"
 
-export type QueueStateCount = {
-  readonly state: string
-  readonly count: number
-}
+export type QueueStateCount = LeaseStateCount
 
 export type FailedIngestRow = {
   readonly id: string
@@ -24,11 +28,7 @@ export const ingestQueueStats = Effect.fn("IngestQueue.stats")(function* (): Eff
   UnavailableError,
   Db
 > {
-  return yield* (yield* Db)
-    .select({ state: inbox.state, count: count() })
-    .from(inbox)
-    .groupBy(inbox.state)
-    .pipe(atDatabase)
+  return yield* leaseQueueStateCounts(yield* Db, inbox)
 })
 
 export const listFailedIngest = Effect.fn("IngestQueue.listFailed")(function* (
@@ -53,22 +53,5 @@ export const listFailedIngest = Effect.fn("IngestQueue.listFailed")(function* (
 export const replayFailedIngest = Effect.fn("IngestQueue.replayFailed")(function* (
   id: Option.Option<string>,
 ): Effect.fn.Return<number, UnavailableError, Db> {
-  const result = yield* (yield* Db)
-    .update(inbox)
-    .set({
-      state: "pending",
-      attempts: 0,
-      availableAt: sql`now()`,
-      lastError: null,
-      leaseToken: null,
-      leaseUntil: null,
-    })
-    .where(
-      and(
-        eq(inbox.state, "failed"),
-        whenSome(id, (target) => eq(inbox.id, target)),
-      ),
-    )
-    .pipe(atDatabase)
-  return result.rowCount ?? 0
+  return yield* replayFailedLease(yield* Db, inbox, id)
 })

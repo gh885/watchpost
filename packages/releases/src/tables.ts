@@ -1,3 +1,4 @@
+import { enumCheck } from "@watchpost/postgres"
 import { projects } from "@watchpost/projects/db/schema"
 import { sql } from "drizzle-orm"
 import {
@@ -14,16 +15,6 @@ import {
 
 import { COMMIT_FILE_CHANGE_TYPES, RELEASE_STATUS_VALUES } from "./model.ts"
 
-const statusValues = sql.join(
-  RELEASE_STATUS_VALUES.map((value) => sql`${value}`),
-  sql`, `,
-)
-
-const fileChangeTypeValues = sql.join(
-  COMMIT_FILE_CHANGE_TYPES.map((value) => sql`${value}`),
-  sql`, `,
-)
-
 export const releases = snakeCase.table(
   "releases",
   {
@@ -38,7 +29,7 @@ export const releases = snakeCase.table(
   (table) => [
     uniqueIndex("releases_organization_version_idx").on(table.organizationId, table.version),
     index("releases_organization_created_idx").on(table.organizationId, table.createdAt.desc()),
-    check("releases_status_check", sql`${table.status} in (${statusValues.inlineParams()})`),
+    enumCheck("releases_status_check", table.status, RELEASE_STATUS_VALUES),
   ],
 )
 
@@ -142,10 +133,7 @@ export const commitFileChanges = snakeCase.table(
   },
   (table) => [
     primaryKey({ columns: [table.commitId, table.filename] }),
-    check(
-      "commit_file_changes_type_check",
-      sql`${table.type} in (${fileChangeTypeValues.inlineParams()})`,
-    ),
+    enumCheck("commit_file_changes_type_check", table.type, COMMIT_FILE_CHANGE_TYPES),
   ],
 )
 

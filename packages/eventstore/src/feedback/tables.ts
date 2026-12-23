@@ -1,5 +1,6 @@
+import { enumCheck } from "@watchpost/postgres"
 import { sql } from "drizzle-orm"
-import { check, index, snakeCase, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core"
+import { index, snakeCase, text, timestamp, uniqueIndex, uuid } from "drizzle-orm/pg-core"
 
 import { FEEDBACK_SOURCE_VALUES, FEEDBACK_STATUS_VALUES } from "./model.ts"
 
@@ -46,23 +47,7 @@ export const userFeedback = snakeCase.table(
       .on(table.projectId, table.associatedEventId)
       .where(sql`${table.associatedEventId} is not null`),
     index("user_feedback_received_at_idx").on(table.receivedAt),
-    check(
-      "user_feedback_source_check",
-      sql`${table.source} in (${sql
-        .join(
-          FEEDBACK_SOURCE_VALUES.map((value) => sql`${value}`),
-          sql`, `,
-        )
-        .inlineParams()})`,
-    ),
-    check(
-      "user_feedback_status_check",
-      sql`${table.status} in (${sql
-        .join(
-          FEEDBACK_STATUS_VALUES.map((value) => sql`${value}`),
-          sql`, `,
-        )
-        .inlineParams()})`,
-    ),
+    enumCheck("user_feedback_source_check", table.source, FEEDBACK_SOURCE_VALUES),
+    enumCheck("user_feedback_status_check", table.status, FEEDBACK_STATUS_VALUES),
   ],
 )

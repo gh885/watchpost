@@ -130,25 +130,16 @@ const statusesOf = (values: readonly string[]): readonly IssueStatus[] =>
     }),
   )
 
-const levelOf = (value: string): Level | null => {
+const enumOf = <T extends string>(values: readonly T[], value: string): T | null => {
   const lowered = value.toLowerCase()
-  return isOneOf(LEVEL_VALUES, lowered) ? lowered : null
+  return isOneOf(values, lowered) ? lowered : null
 }
 
-const priorityOf = (value: string): IssuePriority | null => {
-  const lowered = value.toLowerCase()
-  return isOneOf(ISSUE_PRIORITY_VALUES, lowered) ? lowered : null
-}
-
-const issueCategoryOf = (value: string): IssueCategory | null => {
-  const lowered = value.toLowerCase()
-  return isOneOf(ISSUE_CATEGORY_VALUES, lowered) ? lowered : null
-}
-
-const issueTypeOf = (value: string): IssueType | null => {
-  const lowered = value.toLowerCase()
-  return isOneOf(ISSUE_TYPE_VALUES, lowered) ? lowered : null
-}
+const levelOf = (value: string): Level | null => enumOf(LEVEL_VALUES, value)
+const priorityOf = (value: string): IssuePriority | null => enumOf(ISSUE_PRIORITY_VALUES, value)
+const issueCategoryOf = (value: string): IssueCategory | null =>
+  enumOf(ISSUE_CATEGORY_VALUES, value)
+const issueTypeOf = (value: string): IssueType | null => enumOf(ISSUE_TYPE_VALUES, value)
 
 const applyIs = (
   token: Extract<IssueSearchSyntaxToken, { kind: "filter" }>,

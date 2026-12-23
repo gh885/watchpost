@@ -20,6 +20,8 @@ import { groupHashes, groupReleases, issueMerges, issueRedirects, issues } from 
 import { decodeIssueId, issueTarget, recordApiAction } from "./audit.ts"
 import { getIssue } from "./triage.ts"
 
+const decodeMergedIssues = decodeRows(MergedIssueSchema)
+
 const decodeLevel = (value: string | null) =>
   value === null ? null : Option.getOrNull(Schema.decodeUnknownOption(LevelSchema)(value))
 const decodeLocation = (value: unknown) =>
@@ -47,22 +49,21 @@ const rawIssueColumns = {
   representativeEventId: issues.representativeEventId,
 }
 
-const hashPairCondition = (
-  hashes: readonly { readonly strategy: string; readonly hash: string }[],
-) =>
-  sql`(${groupHashes.strategy}, ${groupHashes.hash}) in (${sql.join(
+const hashTupleValues = (hashes: readonly { readonly strategy: string; readonly hash: string }[]) =>
+  sql.join(
     hashes.map((item) => sql`(${item.strategy}, ${item.hash})`),
     sql`, `,
-  )})`
+  )
+
+const hashPairCondition = (
+  hashes: readonly { readonly strategy: string; readonly hash: string }[],
+) => sql`(${groupHashes.strategy}, ${groupHashes.hash}) in (${hashTupleValues(hashes)})`
 
 const eventHashCondition = (
   events: EventTable,
   hashes: readonly { readonly strategy: string; readonly hash: string }[],
 ) =>
-  sql`(${events}."grouping"->>'strategy', ${events}."grouping"->>'hash') in (${sql.join(
-    hashes.map((item) => sql`(${item.strategy}, ${item.hash})`),
-    sql`, `,
-  )})`
+  sql`(${events}."grouping"->>'strategy', ${events}."grouping"->>'hash') in (${hashTupleValues(hashes)})`
 
 const eventWindow = (
   events: EventTable,
@@ -228,6 +229,14 @@ export const mergeIssues = Effect.fn("IssueStore.merge")(function* (
   }
   let totalCount = primary.count
   let firstSeen = primary.firstSeen
+  const parentReleases = yield* db
+    .select({ releaseId: groupReleases.releaseId, environment: groupReleases.environment })
+    .from(groupReleases)
+    .where(eq(groupReleases.issueId, primary.id))
+    .pipe(atDatabase)
+  const parentReleaseKeys = new Set(
+    parentReleases.map((row) => `${row.releaseId}\0${row.environment}`),
+  )
 
   for (const child of children) {
     const childHashes = yield* db
@@ -260,60 +269,38 @@ export const mergeIssues = Effect.fn("IssueStore.merge")(function* (
       firstSeen: child.firstSeen.getTime() / 1000,
       lastSeen: child.lastSeen.getTime() / 1000,
     }
-    const releaseSnapshots: {
-      readonly releaseId: string
-      readonly environment: string
-      readonly firstSeen: number
-      readonly lastSeen: number
-      readonly newToParent: boolean
-    }[] = []
-    for (const release of childReleases) {
-      const [existing] = yield* db
-        .select({ issueId: groupReleases.issueId })
-        .from(groupReleases)
-        .where(
-          and(
-            eq(groupReleases.issueId, primary.id),
-            eq(groupReleases.releaseId, release.releaseId),
-            eq(groupReleases.environment, release.environment),
-          ),
-        )
-        .limit(1)
-        .pipe(atDatabase)
-      if (existing === undefined) {
-        yield* db
-          .insert(groupReleases)
-          .values({
+    const releaseSnapshots = childReleases.map((release) => {
+      const key = `${release.releaseId}\0${release.environment}`
+      const newToParent = !parentReleaseKeys.has(key)
+      parentReleaseKeys.add(key)
+      return {
+        releaseId: release.releaseId,
+        environment: release.environment,
+        firstSeen: release.firstSeen.getTime() / 1000,
+        lastSeen: release.lastSeen.getTime() / 1000,
+        newToParent,
+      }
+    })
+    if (childReleases.length > 0) {
+      yield* db
+        .insert(groupReleases)
+        .values(
+          childReleases.map((release) => ({
             issueId: primary.id,
             releaseId: release.releaseId,
             environment: release.environment,
             firstSeen: release.firstSeen,
             lastSeen: release.lastSeen,
-          })
-          .pipe(atDatabase)
-      } else {
-        yield* db
-          .update(groupReleases)
-          .set({
-            firstSeen: sql`least(${groupReleases.firstSeen}, ${release.firstSeen})`,
-            lastSeen: sql`greatest(${groupReleases.lastSeen}, ${release.lastSeen})`,
-          })
-          .where(
-            and(
-              eq(groupReleases.issueId, primary.id),
-              eq(groupReleases.releaseId, release.releaseId),
-              eq(groupReleases.environment, release.environment),
-            ),
-          )
-          .pipe(atDatabase)
-      }
-      releaseSnapshots.push({
-        releaseId: release.releaseId,
-        environment: release.environment,
-        firstSeen: release.firstSeen.getTime() / 1000,
-        lastSeen: release.lastSeen.getTime() / 1000,
-        newToParent: existing === undefined,
-      })
+          })),
+        )
+        .onConflictDoUpdate({
+          target: [groupReleases.issueId, groupReleases.releaseId, groupReleases.environment],
+          set: {
+            firstSeen: sql`least(${groupReleases.firstSeen}, excluded.first_seen)`,
+            lastSeen: sql`greatest(${groupReleases.lastSeen}, excluded.last_seen)`,
+          },
+        })
+        .pipe(atDatabase)
     }
     yield* db
       .update(events)
@@ -412,21 +399,14 @@ export const listMergedIssues = Effect.fn("IssueStore.listMerged")(function* (
     .select({
       id: issueMerges.childIssueId,
       title: sql<string>`${issueMerges.snapshot}->>'title'`,
-      mergedAt: epochOf(issueMerges.mergedAt),
-      actorId: issueMerges.actorId,
+      merged_at: epochOf(issueMerges.mergedAt),
+      actor_id: issueMerges.actorId,
     })
     .from(issueMerges)
     .where(and(eq(issueMerges.projectId, projectId), eq(issueMerges.parentIssueId, issueId)))
     .orderBy(desc(issueMerges.mergedAt), desc(issueMerges.childIssueId))
     .pipe(atDatabase)
-  return yield* decodeRows(MergedIssueSchema)(
-    rows.map((row) => ({
-      id: row.id,
-      title: row.title,
-      merged_at: row.mergedAt,
-      actor_id: row.actorId,
-    })),
-  )
+  return yield* decodeMergedIssues(rows)
 })
 
 export const unmergeIssue = Effect.fn("IssueStore.unmerge")(function* (
@@ -538,8 +518,8 @@ export const unmergeIssue = Effect.fn("IssueStore.unmerge")(function* (
           issueId: created.id,
           releaseId: release.releaseId,
           environment: release.environment,
-          firstSeen: new Date(release.firstSeen * 1000),
-          lastSeen: new Date(release.lastSeen * 1000),
+          firstSeen: toDate(release.firstSeen),
+          lastSeen: toDate(release.lastSeen),
         })),
       )
       .onConflictDoNothing()

@@ -1,22 +1,19 @@
 import {
   Database,
   Db,
+  LEASE_RESET_VALUES,
   atDatabase,
   atDecode,
-  claimLease,
-  completeLease,
   decodeFirst,
   decodeRow,
   decodeRows,
-  deleteInBatches,
+  deliveryLeaseOps,
   epochOf,
   epochOfNullable,
-  exhaustLease,
-  failLease,
   whenSome,
   type Queryable,
 } from "@watchpost/postgres"
-import { and, desc, eq, inArray, lt, sql } from "drizzle-orm"
+import { and, desc, eq, sql } from "drizzle-orm"
 import { Effect, Layer, Option, Schema } from "effect"
 
 import { AlertActionSchema } from "../channel/model.ts"
@@ -97,25 +94,16 @@ export const notificationOutboxLayer = Layer.effect(
   Effect.gen(function* () {
     const database = yield* Database
     return NotificationOutbox.of({
-      claim: Effect.fn("NotificationOutbox.claim")(function* (leaseSeconds) {
-        return yield* database.transaction(
-          Effect.gen(function* () {
-            const db = yield* Db
-            const claimed = yield* claimLease(db, notificationOutbox, leaseSeconds, (id, values) =>
-              db
-                .update(notificationOutbox)
-                .set(values)
-                .where(eq(notificationOutbox.id, id))
-                .returning()
-                .pipe(atDatabase),
-            )
-            if (Option.isNone(claimed)) return Option.none()
-            return Option.some({
-              ...(yield* decodeClaimed(claimed.value)),
-              token: claimed.value.leaseToken ?? "",
-            })
-          }),
-        )
+      ...deliveryLeaseOps(database, notificationOutbox, {
+        spanPrefix: "NotificationOutbox",
+        claimRow: (db, id, values) =>
+          db
+            .update(notificationOutbox)
+            .set(values)
+            .where(eq(notificationOutbox.id, id))
+            .returning()
+            .pipe(atDatabase),
+        decode: decodeClaimed,
       }),
       deliveries: Effect.fn("NotificationOutbox.deliveries")(function* (projectId, query) {
         return yield* deliveryBaseQuery(yield* Db)
@@ -133,14 +121,7 @@ export const notificationOutboxLayer = Layer.effect(
         const db = yield* Db
         const updated = yield* db
           .update(notificationOutbox)
-          .set({
-            state: "pending",
-            attempts: 0,
-            availableAt: sql`now()`,
-            lastError: null,
-            leaseToken: null,
-            leaseUntil: null,
-          })
+          .set(LEASE_RESET_VALUES)
           .where(
             and(
               eq(notificationOutbox.id, deliveryId),
@@ -155,32 +136,6 @@ export const notificationOutboxLayer = Layer.effect(
           .where(eq(notificationOutbox.id, deliveryId))
           .limit(1)
           .pipe(atDatabase, Effect.flatMap(decodeDeliveryFirst))
-      }),
-      complete: Effect.fn("NotificationOutbox.complete")(function* (delivery) {
-        return yield* completeLease(
-          yield* Db,
-          notificationOutbox,
-          delivery,
-          "delivered",
-          sql`delivered_at = now()`,
-        )
-      }),
-      fail: Effect.fn("NotificationOutbox.fail")(function* (delivery, options) {
-        return yield* failLease(yield* Db, notificationOutbox, delivery, {
-          retryAfter: options.retryAfter,
-          lastError: options.reason,
-        })
-      }),
-      exhaust: Effect.fn("NotificationOutbox.exhaust")(function* (delivery) {
-        return yield* exhaustLease(yield* Db, notificationOutbox, delivery)
-      }),
-      prune: Effect.fn("NotificationOutbox.prune")(function* (before, batchSize) {
-        return yield* deleteInBatches(
-          yield* Db,
-          notificationOutbox,
-          sql`${inArray(notificationOutbox.state, ["delivered", "failed"])} and ${lt(notificationOutbox.createdAt, before)}`,
-          batchSize,
-        )
       }),
     })
   }),

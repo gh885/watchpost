@@ -4,7 +4,13 @@ import { InvalidError } from "@watchpost/failure"
 import { ProjectIdSchema } from "@watchpost/projects"
 import { Effect, Option, Schema } from "effect"
 
-import { MAX_MONITOR_ACTIONS, MonitorNameSchema } from "../crons/model.ts"
+import {
+  MAX_MONITOR_ACTIONS,
+  MONITOR_STATUS_VALUES,
+  MonitorNameSchema,
+  MonitorStatusSchema,
+  type MonitorStatus,
+} from "../shared.ts"
 
 export const UptimeMonitorIdSchema = Schema.String.check(Schema.isUUID()).pipe(
   Schema.brand("UptimeMonitorId"),
@@ -37,9 +43,9 @@ export const UPTIME_INTERVAL_SECONDS_VALUES = [60, 300, 600, 1200, 1800, 3600] a
 export const UptimeIntervalSecondsSchema = Schema.Literals(UPTIME_INTERVAL_SECONDS_VALUES)
 export type UptimeIntervalSeconds = typeof UptimeIntervalSecondsSchema.Type
 
-export const UPTIME_MONITOR_STATUS_VALUES = ["active", "disabled"] as const
-export const UptimeMonitorStatusSchema = Schema.Literals(UPTIME_MONITOR_STATUS_VALUES)
-export type UptimeMonitorStatus = typeof UptimeMonitorStatusSchema.Type
+export const UPTIME_MONITOR_STATUS_VALUES = MONITOR_STATUS_VALUES
+export const UptimeMonitorStatusSchema = MonitorStatusSchema
+export type UptimeMonitorStatus = MonitorStatus
 
 export const UPTIME_HEALTH_STATUS_VALUES = ["active", "ok", "failed"] as const
 export const UptimeHealthStatusSchema = Schema.Literals(UPTIME_HEALTH_STATUS_VALUES)

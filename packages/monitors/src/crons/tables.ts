@@ -1,4 +1,5 @@
 import type { AlertActionSchema } from "@watchpost/alerts"
+import { enumCheck } from "@watchpost/postgres"
 import { sql } from "drizzle-orm"
 import {
   boolean,
@@ -45,15 +46,7 @@ export const cronMonitors = snakeCase.table(
       table.createdAt.desc(),
       table.id.desc(),
     ),
-    check(
-      "cron_monitors_status_check",
-      sql`${table.status} in (${sql
-        .join(
-          CRON_MONITOR_STATUS_VALUES.map((value) => sql`${value}`),
-          sql`, `,
-        )
-        .inlineParams()})`,
-    ),
+    enumCheck("cron_monitors_status_check", table.status, CRON_MONITOR_STATUS_VALUES),
   ],
 )
 
@@ -79,15 +72,7 @@ export const cronMonitorEnvironments = snakeCase.table(
     index("cron_monitor_environments_next_latest_idx")
       .on(table.nextCheckinLatest)
       .where(sql`${table.nextCheckinLatest} is not null`),
-    check(
-      "cron_monitor_environments_status_check",
-      sql`${table.status} in (${sql
-        .join(
-          CRON_ENV_STATUS_VALUES.map((value) => sql`${value}`),
-          sql`, `,
-        )
-        .inlineParams()})`,
-    ),
+    enumCheck("cron_monitor_environments_status_check", table.status, CRON_ENV_STATUS_VALUES),
   ],
 )
 
@@ -137,15 +122,7 @@ export const cronCheckIns = snakeCase.table(
       .on(table.monitorEnvironmentId, table.dateAdded.desc())
       .where(sql`${table.status} = 'in_progress'`),
     index("cron_check_ins_date_added_idx").on(table.dateAdded),
-    check(
-      "cron_check_ins_status_check",
-      sql`${table.status} in (${sql
-        .join(
-          CHECKIN_STATUS_VALUES.map((value) => sql`${value}`),
-          sql`, `,
-        )
-        .inlineParams()})`,
-    ),
+    enumCheck("cron_check_ins_status_check", table.status, CHECKIN_STATUS_VALUES),
     check(
       "cron_check_ins_duration_check",
       sql`${table.durationMs} is null or ${table.durationMs} >= 0`,

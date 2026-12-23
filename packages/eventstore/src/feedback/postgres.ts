@@ -2,22 +2,23 @@ import { NotFoundError } from "@watchpost/failure"
 import {
   Db,
   atDatabase,
+  containsPattern,
+  decodeMsCursorPage,
   decodeRow,
   decodeRows,
   deleteInBatches,
   epochOf,
   msCursorBefore,
   msCursorEpoch,
-  msTruncated,
-  slicePage,
+  msOrderDesc,
   toDate,
   whenSome,
   type Queryable,
 } from "@watchpost/postgres"
-import { and, desc, eq, gte, ilike, isNull, lt, or, sql } from "drizzle-orm"
+import { and, eq, gte, ilike, isNull, lt, or, sql } from "drizzle-orm"
 import { Effect, Layer, Option } from "effect"
 
-import { listAttachmentsByEvents, msRowCursor } from "../attachments/postgres.ts"
+import { listAttachmentsByEvents } from "../attachments/postgres.ts"
 import { events } from "../events/tables.ts"
 import { UserFeedbackSchema } from "./model.ts"
 import { UserFeedbackStore, type SaveFeedbackResult } from "./service.ts"
@@ -63,9 +64,6 @@ type RawFeedbackRow = {
   readonly timestamp: number
   readonly received_at: number
 }
-
-const escapeLike = (input: string) =>
-  input.replaceAll("\\", "\\\\").replaceAll("%", "\\%").replaceAll("_", "\\_")
 
 const hydrateFeedback = Effect.fnUntraced(function* (
   db: Queryable,
@@ -234,7 +232,7 @@ export const userFeedbackStoreLayer = Layer.succeed(
           Option.map(options.query, (value) => value.trim()),
           (value) => value.length > 0,
         ),
-        (value) => `%${escapeLike(value)}%`,
+        containsPattern,
       )
       const rows = yield* db
         .select({
@@ -268,15 +266,13 @@ export const userFeedbackStoreLayer = Layer.succeed(
             ),
           ),
         )
-        .orderBy(desc(msTruncated(userFeedback.receivedAt)), desc(userFeedback.id))
+        .orderBy(...msOrderDesc(userFeedback.receivedAt, userFeedback.id))
         .limit(options.limit + 1)
         .pipe(atDatabase)
 
-      const page = slicePage(rows, options.limit, msRowCursor)
-      return {
-        items: yield* hydrateFeedbackList(db, projectId, page.items),
-        nextCursor: page.nextCursor,
-      }
+      return yield* decodeMsCursorPage(rows, options.limit, (items) =>
+        hydrateFeedbackList(db, projectId, items),
+      )
     }),
 
     countByIssue: Effect.fn("UserFeedbackStore.countByIssue")(function* (projectId, issueId) {

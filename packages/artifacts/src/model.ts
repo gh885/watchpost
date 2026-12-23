@@ -1,4 +1,5 @@
 import type { OrganizationId, ProjectId } from "@watchpost/projects"
+import type { Cursor } from "@watchpost/wire"
 import { type Option, Schema } from "effect"
 
 const optionalString = Schema.optionalKey(Schema.String)
@@ -97,40 +98,11 @@ export type BundleProject = {
   readonly projectIds: readonly ProjectId[]
 }
 
-export type BundleCursor = {
-  readonly timestamp: number
-  readonly id: string
-}
-
-export type BundleSummary = {
-  readonly bundleId: string
-  readonly release: string | null
-  readonly dist: string | null
-  readonly fileCount: number
-  readonly size: number
-  readonly hasDebugIds: boolean
-  readonly debugIds: readonly string[]
-  readonly dateUploaded: number
-  readonly expiresAt: number
-}
-
-export type BundleEntry = BundleFile & { readonly size: number }
-
-export type BundleDetail = {
-  readonly summary: BundleSummary
-  readonly entries: readonly BundleEntry[]
-}
-
 export type ListBundlesRequest = {
   readonly projectId: ProjectId
   readonly query: Option.Option<string>
-  readonly cursor: Option.Option<BundleCursor>
+  readonly cursor: Option.Option<Cursor>
   readonly limit: number
-}
-
-export type ListedBundles = {
-  readonly bundles: readonly BundleSummary[]
-  readonly nextCursor: Option.Option<BundleCursor>
 }
 
 export const ArtifactBundleSchema = Schema.Struct({

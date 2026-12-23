@@ -1,8 +1,11 @@
 import { sql } from "drizzle-orm"
 import type { AnyPgColumn } from "drizzle-orm/pg-core"
-import { DateTime, Effect, Schema, SchemaGetter } from "effect"
+import { DateTime, Effect, Option, Schema, SchemaGetter } from "effect"
 
 export const toDate = (seconds: number): Date => new Date(seconds * 1000)
+
+export const toNullableDate = (value: Option.Option<number>): Date | null =>
+  Option.getOrNull(Option.map(value, toDate))
 
 export const nowEpochSeconds: Effect.Effect<number> = Effect.map(
   DateTime.now,

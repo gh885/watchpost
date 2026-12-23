@@ -1,4 +1,5 @@
 import type { AlertActionSchema } from "@watchpost/alerts"
+import { enumCheck } from "@watchpost/postgres"
 import { sql } from "drizzle-orm"
 import {
   boolean,
@@ -13,7 +14,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core"
 
-import { DEFAULT_MONITOR_ENVIRONMENT } from "../crons/model.ts"
+import { DEFAULT_MONITOR_ENVIRONMENT } from "../shared.ts"
 import {
   DEFAULT_UPTIME_DOWNTIME_THRESHOLD,
   DEFAULT_UPTIME_INTERVAL_SECONDS,
@@ -30,18 +31,6 @@ import {
   UPTIME_MONITOR_STATUS_VALUES,
   type UptimeHeader,
 } from "./model.ts"
-
-const sqlTextEnum = (values: readonly string[]) =>
-  sql.join(
-    values.map((value) => sql`${value}`),
-    sql`, `,
-  )
-
-const sqlIntEnum = (values: readonly number[]) =>
-  sql.join(
-    values.map((value) => sql`${value}`),
-    sql`, `,
-  )
 
 export const uptimeMonitors = snakeCase.table(
   "uptime_monitors",
@@ -87,21 +76,17 @@ export const uptimeMonitors = snakeCase.table(
     index("uptime_monitors_due_idx")
       .on(table.nextCheckAt)
       .where(sql`${table.status} = 'active' and ${table.nextCheckAt} is not null`),
-    check(
-      "uptime_monitors_status_check",
-      sql`${table.status} in (${sqlTextEnum(UPTIME_MONITOR_STATUS_VALUES).inlineParams()})`,
-    ),
-    check(
+    enumCheck("uptime_monitors_status_check", table.status, UPTIME_MONITOR_STATUS_VALUES),
+    enumCheck(
       "uptime_monitors_uptime_status_check",
-      sql`${table.uptimeStatus} in (${sqlTextEnum(UPTIME_HEALTH_STATUS_VALUES).inlineParams()})`,
+      table.uptimeStatus,
+      UPTIME_HEALTH_STATUS_VALUES,
     ),
-    check(
-      "uptime_monitors_method_check",
-      sql`${table.method} in (${sqlTextEnum(UPTIME_HTTP_METHOD_VALUES).inlineParams()})`,
-    ),
-    check(
+    enumCheck("uptime_monitors_method_check", table.method, UPTIME_HTTP_METHOD_VALUES),
+    enumCheck(
       "uptime_monitors_interval_check",
-      sql`${table.intervalSeconds} in (${sqlIntEnum(UPTIME_INTERVAL_SECONDS_VALUES).inlineParams()})`,
+      table.intervalSeconds,
+      UPTIME_INTERVAL_SECONDS_VALUES,
     ),
     check(
       "uptime_monitors_timeout_check",
@@ -145,10 +130,7 @@ export const uptimeChecks = snakeCase.table(
       table.id.desc(),
     ),
     index("uptime_checks_checked_at_idx").on(table.checkedAt),
-    check(
-      "uptime_checks_status_check",
-      sql`${table.status} in (${sqlTextEnum(UPTIME_CHECK_STATUS_VALUES).inlineParams()})`,
-    ),
+    enumCheck("uptime_checks_status_check", table.status, UPTIME_CHECK_STATUS_VALUES),
     check("uptime_checks_duration_check", sql`${table.durationMs} >= 0`),
   ],
 )

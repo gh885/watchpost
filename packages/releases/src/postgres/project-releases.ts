@@ -5,11 +5,12 @@ import {
   Db,
   TxDb,
   atDatabase,
+  containsPattern,
+  decodeMsCursorPage,
   epochOf,
   msCursorBefore,
   msCursorEpoch,
-  msTruncated,
-  slicePage,
+  msOrderDesc,
   toDate,
   whenSome,
 } from "@watchpost/postgres"
@@ -137,21 +138,21 @@ export const projectReleaseOps = {
       .where(
         and(
           eq(releaseProjects.projectId, request.projectId),
-          whenSome(request.query, (query) => sql`${releases.version} ilike ${`%${query}%`}`),
+          whenSome(
+            request.query,
+            (query) => sql`${releases.version} ilike ${containsPattern(query)} escape '\\'`,
+          ),
           whenSome(request.cursor, (value) =>
             msCursorBefore(sortExpr, releases.id, value.timestamp, value.id),
           ),
         ),
       )
-      .orderBy(desc(msTruncated(sortExpr)), desc(releases.id))
+      .orderBy(...msOrderDesc(sortExpr, releases.id))
       .limit(request.limit + 1)
       .pipe(atDatabase)
-    const page = slicePage(rows, request.limit, (row) => ({
-      timestamp: row.cursorAt,
-      id: row.id,
-    }))
+    const page = yield* decodeMsCursorPage(rows, request.limit, decodeSummaries)
     return {
-      releases: yield* decodeSummaries(page.items),
+      releases: page.items,
       nextCursor: page.nextCursor,
     }
   }),

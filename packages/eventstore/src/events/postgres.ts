@@ -7,15 +7,16 @@ import {
   atDatabase,
   atDecode,
   decodeFirst,
+  decodeMsCursorPage,
   decodeRow,
   decodeRows,
   deleteInBatches,
   epochOf,
+  inOrEq,
   msCursorBefore,
   msCursorEpoch,
-  msTruncated,
+  msOrderDesc,
   nowEpochSeconds,
-  slicePage,
   toDate,
   whenSome,
   type Queryable,
@@ -61,12 +62,7 @@ const eventSearchFilter = Effect.fnUntraced(function* (options: EventFilters) {
   return eventSearchCondition(search.parsed.expression, referenceDate)
 })
 
-const projectIdsCondition = (projectIds: readonly string[]) => {
-  const [first, ...rest] = projectIds
-  return first !== undefined && rest.length === 0
-    ? eq(events.projectId, first)
-    : inArray(events.projectId, [...projectIds])
-}
+const projectIdsCondition = (projectIds: readonly string[]) => inOrEq(events.projectId, projectIds)
 
 const storedEventHeader = {
   issue_id: events.issueId,
@@ -177,14 +173,10 @@ export const eventStoreLayer = Layer.succeed(
             ),
           ),
         )
-        .orderBy(desc(msTruncated(events.receivedAt)), desc(events.id))
+        .orderBy(...msOrderDesc(events.receivedAt, events.id))
         .limit(options.limit + 1)
         .pipe(atDatabase)
-      const page = slicePage(rows, options.limit, (last) => ({
-        timestamp: last.cursorAt,
-        id: last.id,
-      }))
-      return { items: yield* decodeEventSummaries(page.items), nextCursor: page.nextCursor }
+      return yield* decodeMsCursorPage(rows, options.limit, decodeEventSummaries)
     }),
     selectIssueEvent: Effect.fn("EventStore.selectIssueEvent")(
       function* (projectId, issueId, options) {

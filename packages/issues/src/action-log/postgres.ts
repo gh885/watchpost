@@ -3,16 +3,19 @@ import {
   type Queryable,
   atDatabase,
   atDecode,
+  decodeCursorPage,
   decodeRows,
   deleteInBatches,
   epochOf,
-  slicePage,
+  msCursorBeforeInt,
+  msCursorEpoch,
+  msOrderDesc,
   toDate,
   whenSome,
 } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects"
 import type { IssueActivityCursor, Page } from "@watchpost/wire"
-import { and, asc, count, desc, eq, gte, lt, ne, sql } from "drizzle-orm"
+import { and, asc, count, eq, gte, lt, ne, sql } from "drizzle-orm"
 import { Effect, Layer, Option, Predicate, Schema } from "effect"
 
 import {
@@ -118,10 +121,7 @@ const listForIssue = Effect.fn("ActionLog.listForIssue")(function* (
       actorId: issueActionLog.actorId,
       data: issueActionLog.data,
       occurredAt: epochOf(issueActionLog.occurredAt),
-      cursorAt:
-        sql<number>`(extract(epoch from date_trunc('milliseconds', ${issueActionLog.occurredAt})) * 1000)::bigint`.mapWith(
-          Number,
-        ),
+      cursorAt: msCursorEpoch(issueActionLog.occurredAt),
     })
     .from(issueActionLog)
     .where(
@@ -129,24 +129,23 @@ const listForIssue = Effect.fn("ActionLog.listForIssue")(function* (
         eq(issueActionLog.projectId, projectId),
         eq(issueActionLog.issueId, issueId),
         ne(issueActionLog.type, "event_counted"),
-        whenSome(cursor, (position) => {
-          const boundary = toDate(position.timestamp / 1000)
-          const sameMillisecondEnd = new Date(position.timestamp + 1)
-          return sql`(${issueActionLog.occurredAt} < ${boundary} or (${issueActionLog.occurredAt} < ${sameMillisecondEnd} and ${issueActionLog.id} < ${position.actionId}))`
-        }),
+        whenSome(cursor, (position) =>
+          msCursorBeforeInt(
+            issueActionLog.occurredAt,
+            issueActionLog.id,
+            position.timestamp,
+            position.actionId,
+          ),
+        ),
       ),
     )
-    .orderBy(
-      desc(sql`date_trunc('milliseconds', ${issueActionLog.occurredAt})`),
-      desc(issueActionLog.id),
-    )
+    .orderBy(...msOrderDesc(issueActionLog.occurredAt, issueActionLog.id))
     .limit(limit + 1)
     .pipe(atDatabase)
-  const page = slicePage(rows, limit, (row) => ({ timestamp: row.cursorAt, actionId: row.id }))
-  return {
-    items: yield* decodeActionRows(page.items),
-    nextCursor: page.nextCursor,
-  }
+  return yield* decodeCursorPage(rows, limit, decodeActionRows, (row) => ({
+    timestamp: row.cursorAt,
+    actionId: row.id,
+  }))
 })
 
 const countOccurrences = Effect.fn("ActionLog.countOccurrences")(function* (

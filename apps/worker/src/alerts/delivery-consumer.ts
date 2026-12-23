@@ -1,9 +1,12 @@
 import { formatAlertEmail, NotificationPayloadSchema, type AlertAction } from "@watchpost/alerts"
-import { NotificationOutbox } from "@watchpost/alerts/service"
+import {
+  NotificationOutbox,
+  type OutboxConsumerService,
+  type OutboxDelivery,
+} from "@watchpost/alerts/service"
 import { formatMonitorEmail, MonitorNotificationPayloadSchema } from "@watchpost/monitors"
 import { MonitorNotificationOutbox } from "@watchpost/monitors/service"
-import type { Db } from "@watchpost/postgres"
-import { Cause, Duration, Effect, Layer, type Option, type Schema } from "effect"
+import { Cause, Duration, Effect, Layer, type Schema } from "effect"
 import { HttpClient, HttpClientRequest } from "effect/http"
 
 import type { DeliveryExecution } from "../delivery-lifecycle.ts"
@@ -13,24 +16,6 @@ import { EmailSender } from "./email-sender.ts"
 const DEFAULT_LEASE_SECONDS = 60
 const TIMEOUT_SECONDS = 10
 const DEFAULT_BACKOFF_CAP_SECONDS = 300
-
-type DeliveryItem<P> = {
-  readonly id: string
-  readonly token: string
-  readonly attempts: number
-  readonly target: AlertAction
-  readonly payload: P
-}
-
-type OutboxLike<D, E> = {
-  readonly claim: (leaseSeconds: number) => Effect.Effect<Option.Option<D>, E>
-  readonly complete: (delivery: D) => Effect.Effect<boolean, E, Db>
-  readonly fail: (
-    delivery: D,
-    options: { readonly reason: string; readonly retryAfter: Option.Option<number> },
-  ) => Effect.Effect<boolean, E, Db>
-  readonly exhaust: (delivery: D) => Effect.Effect<boolean, E, Db>
-}
 
 const targetLabel = (target: AlertAction): string =>
   target.type === "webhook" ? target.url : target.to
@@ -47,7 +32,7 @@ const runOutboxConsumer = <P, E>(config: {
     payload: P,
     options: { readonly consoleUrl: string },
   ) => { readonly subject: string; readonly text: string }
-  readonly outbox: OutboxLike<DeliveryItem<P>, E>
+  readonly outbox: OutboxConsumerService<P, E>
   readonly pollMilliseconds: number
   readonly maxAttempts: number
   readonly leaseSeconds: number
@@ -59,7 +44,7 @@ const runOutboxConsumer = <P, E>(config: {
     const setBody = HttpClientRequest.schemaBodyJson(config.payloadSchema)
 
     const executeWebhook = Effect.fn("notification.webhook")(function* (
-      delivery: DeliveryItem<P>,
+      delivery: OutboxDelivery<P>,
       url: string,
     ) {
       return yield* Effect.gen(function* () {
@@ -94,7 +79,7 @@ const runOutboxConsumer = <P, E>(config: {
       )
     })
 
-    const execute = Effect.fn("notification.deliver")(function* (delivery: DeliveryItem<P>) {
+    const execute = Effect.fn("notification.deliver")(function* (delivery: OutboxDelivery<P>) {
       if (delivery.target.type === "email") {
         const formatted = config.formatEmail(delivery.payload, {
           consoleUrl: emailSender.consoleUrl,

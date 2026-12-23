@@ -1,7 +1,7 @@
 import { InvalidError, NotFoundError } from "@watchpost/failure"
-import { Database, type Db, type TxDb } from "@watchpost/postgres"
+import { Database, nowEpochSeconds, type Db, type TxDb } from "@watchpost/postgres"
 import { ReleaseStore } from "@watchpost/releases/service"
-import { DateTime, Effect, Layer, Option, type Schema } from "effect"
+import { Effect, Layer, Option, type Schema } from "effect"
 import { HttpRouter, HttpServerResponse } from "effect/http"
 
 import {
@@ -34,7 +34,7 @@ import {
 } from "./cli-wire.ts"
 import { RELEASE_NOT_FOUND } from "./handler.ts"
 
-const nowSeconds = Effect.map(DateTime.now, DateTime.toEpochSeconds)
+const nowSeconds = nowEpochSeconds
 const versionParam = Effect.map(HttpRouter.RouteContext, (route) => route.params.version ?? "")
 
 const decodeBody = <A, RD>(schema: Schema.ConstraintDecoder<A, RD>) =>

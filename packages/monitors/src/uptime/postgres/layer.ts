@@ -5,6 +5,7 @@ import {
   Db,
   atDatabase,
   atDecode,
+  decodeMsCursorPage,
   decodeRow,
   decodeRows,
   deleteInBatches,
@@ -12,7 +13,7 @@ import {
   epochOfNullable,
   msCursorBefore,
   msCursorEpoch,
-  msTruncated,
+  msOrderDesc,
   whenSome,
   type Queryable,
 } from "@watchpost/postgres"
@@ -20,8 +21,7 @@ import type { ProjectId } from "@watchpost/projects"
 import { and, desc, eq, isNotNull, lt, sql } from "drizzle-orm"
 import { DateTime, Effect, Layer, Option, Schema } from "effect"
 
-import { DEFAULT_MONITOR_ENVIRONMENT } from "../../crons/model.ts"
-import { decodeCursorPage } from "../../crons/postgres/queries.ts"
+import { DEFAULT_MONITOR_ENVIRONMENT } from "../../shared.ts"
 import {
   DEFAULT_UPTIME_DOWNTIME_THRESHOLD,
   DEFAULT_UPTIME_INTERVAL_SECONDS,
@@ -261,10 +261,10 @@ export const uptimeMonitorStoreLayer = Layer.effect(
                 ),
               ),
             )
-            .orderBy(desc(msTruncated(uptimeChecks.checkedAt)), desc(uptimeChecks.id))
+            .orderBy(...msOrderDesc(uptimeChecks.checkedAt, uptimeChecks.id))
             .limit(options.limit + 1)
             .pipe(atDatabase)
-          return yield* decodeCursorPage(rows, options.limit, decodeChecks)
+          return yield* decodeMsCursorPage(rows, options.limit, decodeChecks)
         },
       ),
 
@@ -292,10 +292,10 @@ export const uptimeMonitorStoreLayer = Layer.effect(
                 ),
               ),
             )
-            .orderBy(desc(msTruncated(uptimeIncidents.startingTimestamp)), desc(uptimeIncidents.id))
+            .orderBy(...msOrderDesc(uptimeIncidents.startingTimestamp, uptimeIncidents.id))
             .limit(options.limit + 1)
             .pipe(atDatabase)
-          return yield* decodeCursorPage(rows, options.limit, decodeIncidents)
+          return yield* decodeMsCursorPage(rows, options.limit, decodeIncidents)
         },
       ),
 
