@@ -11,6 +11,7 @@ import { cronClockSweep } from "./cron-clock.ts"
 import { workerHealthLayer } from "./health.ts"
 import { workerConsumersLayer, workerStoresLayer } from "./layer.ts"
 import { pruner, snoozeExpiry } from "./pruner.ts"
+import { uptimeChecker } from "./uptime-checker.ts"
 
 launch(workerConfig, (config) =>
   Layer.mergeAll(
@@ -18,6 +19,7 @@ launch(workerConfig, (config) =>
     workerConsumersLayer(config),
     actionConsumer(config),
     cronClockSweep,
+    uptimeChecker({ allowPrivateTargets: config.allowPrivateWebhookTargets }),
     pruner(config.eventRetentionDays, config.inboxRetentionDays),
     snoozeExpiry,
   ).pipe(

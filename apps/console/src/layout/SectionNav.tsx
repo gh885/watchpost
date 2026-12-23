@@ -107,9 +107,18 @@ export function SectionNav({ section }: { readonly section: SectionId }) {
           <SidebarMenu className="console-section-menu">
             <NavMenuLink
               to="/monitors"
-              isActive={pathname === "/monitors" || pathname.startsWith("/monitors/")}
+              isActive={
+                pathname === "/monitors" ||
+                (pathname.startsWith("/monitors/") && !pathname.startsWith("/monitors/uptime"))
+              }
             >
               <span>{t("monitors.crons")}</span>
+            </NavMenuLink>
+            <NavMenuLink
+              to="/monitors/uptime"
+              isActive={pathname === "/monitors/uptime" || pathname.startsWith("/monitors/uptime/")}
+            >
+              <span>{t("monitors.uptime")}</span>
             </NavMenuLink>
           </SidebarMenu>
         ) : (
@@ -160,6 +169,7 @@ function NavMenuLink({
     | "/traces"
     | "/dashboards"
     | "/monitors"
+    | "/monitors/uptime"
   readonly search?: IssuesSearch
   readonly isActive?: boolean
   readonly children: ReactNode

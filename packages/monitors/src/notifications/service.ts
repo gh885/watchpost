@@ -5,6 +5,7 @@ import type { ProjectId } from "@watchpost/projects"
 import { Context, type Effect, type Option } from "effect"
 
 import type { CronMonitorId } from "../crons/model.ts"
+import type { UptimeMonitorId } from "../uptime/model.ts"
 import type { MonitorDeliveryRecord, MonitorNotificationPayload } from "./model.ts"
 
 export type MonitorOutboxError = UnavailableError | CorruptError
@@ -31,7 +32,7 @@ export class MonitorNotificationOutbox extends Context.Service<
     ) => Effect.Effect<Option.Option<MonitorDelivery>, MonitorOutboxError>
     readonly listByMonitor: (
       projectId: ProjectId,
-      monitorId: CronMonitorId,
+      monitorId: CronMonitorId | UptimeMonitorId,
       limit: number,
     ) => Effect.Effect<readonly MonitorDeliveryRecord[], MonitorOutboxError, Db>
     readonly complete: (delivery: MonitorDelivery) => Effect.Effect<boolean, MonitorOutboxError, Db>

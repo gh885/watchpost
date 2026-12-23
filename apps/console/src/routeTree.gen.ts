@@ -40,6 +40,8 @@ import { Route as AppSettingsOrganizationStatsRouteImport } from './routes/_app/
 import { Route as AppSettingsProjectsProjectIdRouteImport } from './routes/_app/settings/projects/$projectId'
 import { Route as AppProjectEventsReleasesIndexRouteImport } from './routes/_app/_project/events/releases/index'
 import { Route as AppProjectEventsReleasesVersionRouteImport } from './routes/_app/_project/events/releases/$version'
+import { Route as AppProjectMonitorsUptimeIndexRouteImport } from './routes/_app/_project/monitors/uptime/index'
+import { Route as AppProjectMonitorsUptimeMonitorIdRouteImport } from './routes/_app/_project/monitors/uptime/$monitorId'
 import { Route as AppSettingsAccountApiAuthTokensRouteImport } from './routes/_app/settings/account/api/auth-tokens'
 import { Route as AppSettingsOrganizationProjectsIndexRouteImport } from './routes/_app/settings/organization/projects/index'
 import { Route as AppSettingsOrganizationProjectsNewRouteImport } from './routes/_app/settings/organization/projects/new'
@@ -214,6 +216,18 @@ const AppProjectEventsReleasesVersionRoute =
     path: '/releases/$version',
     getParentRoute: () => AppProjectEventsRoute,
   } as any)
+const AppProjectMonitorsUptimeIndexRoute =
+  AppProjectMonitorsUptimeIndexRouteImport.update({
+    id: '/monitors/uptime/',
+    path: '/monitors/uptime/',
+    getParentRoute: () => AppProjectRoute,
+  } as any)
+const AppProjectMonitorsUptimeMonitorIdRoute =
+  AppProjectMonitorsUptimeMonitorIdRouteImport.update({
+    id: '/monitors/uptime/$monitorId',
+    path: '/monitors/uptime/$monitorId',
+    getParentRoute: () => AppProjectRoute,
+  } as any)
 const AppSettingsAccountApiAuthTokensRoute =
   AppSettingsAccountApiAuthTokensRouteImport.update({
     id: '/api/auth-tokens',
@@ -309,6 +323,7 @@ export interface FileRoutesByFullPath {
   '/performance/': typeof AppProjectPerformanceIndexRoute
   '/traces/': typeof AppProjectTracesIndexRoute
   '/events/releases/$version': typeof AppProjectEventsReleasesVersionRoute
+  '/monitors/uptime/$monitorId': typeof AppProjectMonitorsUptimeMonitorIdRoute
   '/settings/account/api/auth-tokens': typeof AppSettingsAccountApiAuthTokensRoute
   '/settings/organization/projects/new': typeof AppSettingsOrganizationProjectsNewRoute
   '/settings/projects/$projectId/$section': typeof AppSettingsProjectsProjectIdSectionRoute
@@ -317,6 +332,7 @@ export interface FileRoutesByFullPath {
   '/settings/projects/$projectId/quotas': typeof AppSettingsProjectsProjectIdQuotasRoute
   '/settings/projects/$projectId/teams': typeof AppSettingsProjectsProjectIdTeamsRoute
   '/events/releases/': typeof AppProjectEventsReleasesIndexRoute
+  '/monitors/uptime/': typeof AppProjectMonitorsUptimeIndexRoute
   '/settings/organization/projects/': typeof AppSettingsOrganizationProjectsIndexRoute
   '/settings/projects/$projectId/': typeof AppSettingsProjectsProjectIdIndexRoute
   '/settings/projects/$projectId/source-maps/$bundleId': typeof AppSettingsProjectsProjectIdSourceMapsBundleIdRoute
@@ -344,6 +360,7 @@ export interface FileRoutesByTo {
   '/performance': typeof AppProjectPerformanceIndexRoute
   '/traces': typeof AppProjectTracesIndexRoute
   '/events/releases/$version': typeof AppProjectEventsReleasesVersionRoute
+  '/monitors/uptime/$monitorId': typeof AppProjectMonitorsUptimeMonitorIdRoute
   '/settings/account/api/auth-tokens': typeof AppSettingsAccountApiAuthTokensRoute
   '/settings/organization/projects/new': typeof AppSettingsOrganizationProjectsNewRoute
   '/settings/projects/$projectId/$section': typeof AppSettingsProjectsProjectIdSectionRoute
@@ -352,6 +369,7 @@ export interface FileRoutesByTo {
   '/settings/projects/$projectId/quotas': typeof AppSettingsProjectsProjectIdQuotasRoute
   '/settings/projects/$projectId/teams': typeof AppSettingsProjectsProjectIdTeamsRoute
   '/events/releases': typeof AppProjectEventsReleasesIndexRoute
+  '/monitors/uptime': typeof AppProjectMonitorsUptimeIndexRoute
   '/settings/organization/projects': typeof AppSettingsOrganizationProjectsIndexRoute
   '/settings/projects/$projectId': typeof AppSettingsProjectsProjectIdIndexRoute
   '/settings/projects/$projectId/source-maps/$bundleId': typeof AppSettingsProjectsProjectIdSourceMapsBundleIdRoute
@@ -389,6 +407,7 @@ export interface FileRoutesById {
   '/_app/_project/performance/': typeof AppProjectPerformanceIndexRoute
   '/_app/_project/traces/': typeof AppProjectTracesIndexRoute
   '/_app/_project/events/releases/$version': typeof AppProjectEventsReleasesVersionRoute
+  '/_app/_project/monitors/uptime/$monitorId': typeof AppProjectMonitorsUptimeMonitorIdRoute
   '/_app/settings/account/api/auth-tokens': typeof AppSettingsAccountApiAuthTokensRoute
   '/_app/settings/organization/projects/new': typeof AppSettingsOrganizationProjectsNewRoute
   '/_app/settings/projects/$projectId/$section': typeof AppSettingsProjectsProjectIdSectionRoute
@@ -397,6 +416,7 @@ export interface FileRoutesById {
   '/_app/settings/projects/$projectId/quotas': typeof AppSettingsProjectsProjectIdQuotasRoute
   '/_app/settings/projects/$projectId/teams': typeof AppSettingsProjectsProjectIdTeamsRoute
   '/_app/_project/events/releases/': typeof AppProjectEventsReleasesIndexRoute
+  '/_app/_project/monitors/uptime/': typeof AppProjectMonitorsUptimeIndexRoute
   '/_app/settings/organization/projects/': typeof AppSettingsOrganizationProjectsIndexRoute
   '/_app/settings/projects/$projectId/': typeof AppSettingsProjectsProjectIdIndexRoute
   '/_app/settings/projects/$projectId/source-maps/$bundleId': typeof AppSettingsProjectsProjectIdSourceMapsBundleIdRoute
@@ -432,6 +452,7 @@ export interface FileRouteTypes {
     | '/performance/'
     | '/traces/'
     | '/events/releases/$version'
+    | '/monitors/uptime/$monitorId'
     | '/settings/account/api/auth-tokens'
     | '/settings/organization/projects/new'
     | '/settings/projects/$projectId/$section'
@@ -440,6 +461,7 @@ export interface FileRouteTypes {
     | '/settings/projects/$projectId/quotas'
     | '/settings/projects/$projectId/teams'
     | '/events/releases/'
+    | '/monitors/uptime/'
     | '/settings/organization/projects/'
     | '/settings/projects/$projectId/'
     | '/settings/projects/$projectId/source-maps/$bundleId'
@@ -467,6 +489,7 @@ export interface FileRouteTypes {
     | '/performance'
     | '/traces'
     | '/events/releases/$version'
+    | '/monitors/uptime/$monitorId'
     | '/settings/account/api/auth-tokens'
     | '/settings/organization/projects/new'
     | '/settings/projects/$projectId/$section'
@@ -475,6 +498,7 @@ export interface FileRouteTypes {
     | '/settings/projects/$projectId/quotas'
     | '/settings/projects/$projectId/teams'
     | '/events/releases'
+    | '/monitors/uptime'
     | '/settings/organization/projects'
     | '/settings/projects/$projectId'
     | '/settings/projects/$projectId/source-maps/$bundleId'
@@ -511,6 +535,7 @@ export interface FileRouteTypes {
     | '/_app/_project/performance/'
     | '/_app/_project/traces/'
     | '/_app/_project/events/releases/$version'
+    | '/_app/_project/monitors/uptime/$monitorId'
     | '/_app/settings/account/api/auth-tokens'
     | '/_app/settings/organization/projects/new'
     | '/_app/settings/projects/$projectId/$section'
@@ -519,6 +544,7 @@ export interface FileRouteTypes {
     | '/_app/settings/projects/$projectId/quotas'
     | '/_app/settings/projects/$projectId/teams'
     | '/_app/_project/events/releases/'
+    | '/_app/_project/monitors/uptime/'
     | '/_app/settings/organization/projects/'
     | '/_app/settings/projects/$projectId/'
     | '/_app/settings/projects/$projectId/source-maps/$bundleId'
@@ -749,6 +775,20 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppProjectEventsReleasesVersionRouteImport
       parentRoute: typeof AppProjectEventsRoute
     }
+    '/_app/_project/monitors/uptime/': {
+      id: '/_app/_project/monitors/uptime/'
+      path: '/monitors/uptime'
+      fullPath: '/monitors/uptime/'
+      preLoaderRoute: typeof AppProjectMonitorsUptimeIndexRouteImport
+      parentRoute: typeof AppProjectRoute
+    }
+    '/_app/_project/monitors/uptime/$monitorId': {
+      id: '/_app/_project/monitors/uptime/$monitorId'
+      path: '/monitors/uptime/$monitorId'
+      fullPath: '/monitors/uptime/$monitorId'
+      preLoaderRoute: typeof AppProjectMonitorsUptimeMonitorIdRouteImport
+      parentRoute: typeof AppProjectRoute
+    }
     '/_app/settings/account/api/auth-tokens': {
       id: '/_app/settings/account/api/auth-tokens'
       path: '/api/auth-tokens'
@@ -882,6 +922,8 @@ interface AppProjectRouteChildren {
   AppProjectTracesTraceIdRoute: typeof AppProjectTracesTraceIdRoute
   AppProjectMonitorsIndexRoute: typeof AppProjectMonitorsIndexRoute
   AppProjectTracesIndexRoute: typeof AppProjectTracesIndexRoute
+  AppProjectMonitorsUptimeMonitorIdRoute: typeof AppProjectMonitorsUptimeMonitorIdRoute
+  AppProjectMonitorsUptimeIndexRoute: typeof AppProjectMonitorsUptimeIndexRoute
 }
 
 const AppProjectRouteChildren: AppProjectRouteChildren = {
@@ -892,6 +934,9 @@ const AppProjectRouteChildren: AppProjectRouteChildren = {
   AppProjectTracesTraceIdRoute: AppProjectTracesTraceIdRoute,
   AppProjectMonitorsIndexRoute: AppProjectMonitorsIndexRoute,
   AppProjectTracesIndexRoute: AppProjectTracesIndexRoute,
+  AppProjectMonitorsUptimeMonitorIdRoute:
+    AppProjectMonitorsUptimeMonitorIdRoute,
+  AppProjectMonitorsUptimeIndexRoute: AppProjectMonitorsUptimeIndexRoute,
 }
 
 const AppProjectRouteWithChildren = AppProjectRoute._addFileChildren(

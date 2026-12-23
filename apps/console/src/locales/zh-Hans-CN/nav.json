@@ -28,6 +28,7 @@
   "language.label": "语言",
   "language.zh-Hans-CN": "简体中文",
   "monitors.crons": "Crons",
+  "monitors.uptime": "Uptime",
   "organization": "Watchpost",
   "performance.overview": "概览",
   "performance.traces": "Trace",

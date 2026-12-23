@@ -24,7 +24,7 @@ Release、Issue 合并/条件忽略/高级搜索、Transaction/Trace 性能页�
 
 ## 第 4 期：发现面与团队落地（进行中）
 
-1. **轻量发现面**：~~**Crons**~~（已完成：定时任务心跳 `check_in` Envelope 与轻量 `curl` 签到、漏签/超时周期检测、故障与恢复 Outbox 通知及 `/monitors` 控制台页面）+ Uptime（HTTP 周期拨测与告警）。
+1. **轻量发现面**：~~**Crons**~~（已完成：定时任务心跳 `check_in` Envelope 与轻量 `curl` 签到、漏签/超时周期检测、故障与恢复 Outbox 通知及 `/monitors` 控制台页面）+ ~~**Uptime**~~（已完成：HTTP/HTTPS 周期拨测、SSRF 防护与安全重定向、状态码/正文断言、故障与恢复 Outbox 通知及 `/monitors/uptime` 控制台页面）。
 2. **团队落地**：通用 OIDC SSO、基础 SCM 集成（GitHub / GitLab commit 关联与 Suspect Commits）、基础审计日志。
 
 ## 范围边界（不纳入当前全 Postgres 广度线）
