@@ -10,8 +10,7 @@
 
 ## 参考实现
 
-- 数据模型、清理、状态机、协议与查询等结构问题，先对照 Sentry 源码（`D:\Code\source\sentry\src\sentry`），只抄结构与语义、不抄技术栈；落到本仓库词汇后注明原路径与不适用部分，Postgres 替代方案记 `docs/`。
-- 抄不动时说明理由与替代方案，不静默自创；与本仓库冲突时改自己对齐。
+- Sentry 相关源码都在 `D:\Code\source\`（`sentry`、`relay`、`symbolicator`、`symbolic`、`sentry-cli`、`sentry-javascript`、`sentry-rust`），结构问题先对照对应源码，只抄结构与语义、不抄技术栈，落地后注明原路径与不适用部分（Postgres 替代方案记 `docs/`），抄不动时说明理由与替代方案。
 
 ## 代码规范
 

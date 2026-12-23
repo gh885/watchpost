@@ -6,8 +6,8 @@ import {
   REDACTED_TEXT,
   SENSITIVE_COOKIE_KEY_PATTERN,
   SENSITIVE_KEY_PATTERN,
-} from "../src/ingest/scrub/regexes.ts"
-import { scrubEvent } from "../src/ingest/scrub/scrub.ts"
+} from "../src/normalize/scrub/regexes.ts"
+import { scrubEvent } from "../src/normalize/scrub/scrub.ts"
 
 const SecretTokenSchema = Schema.String.check(Schema.isPattern(/^[A-Za-z0-9_-]{12,24}$/u))
 
