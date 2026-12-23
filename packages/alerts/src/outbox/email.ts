@@ -1,7 +1,14 @@
 import type { AlertCondition } from "../rule/model.ts"
 import type { NotificationPayload } from "./model.ts"
 
-const sanitizeSubject = (value: string): string => value.replace(/[\r\n]+/gu, " ").trim()
+export const sanitizeEmailSubject = (value: string): string =>
+  value.replace(/[\r\n]+/gu, " ").trim()
+
+export const stripTrailingSlashes = (value: string): string => {
+  let end = value.length
+  while (end > 0 && value.charCodeAt(end - 1) === 47) end -= 1
+  return end === value.length ? value : value.slice(0, end)
+}
 
 const describeCondition = (condition: AlertCondition): string => {
   switch (condition.type) {
@@ -27,9 +34,11 @@ export const formatAlertEmail = (
 ): FormattedAlertEmail => {
   const envTag = payload.environment === undefined ? "" : ` [${payload.environment}]`
   const conditionText = describeCondition(payload.condition)
-  const subject = sanitizeSubject(`[Watchpost]${envTag} ${payload.rule.name} - ${conditionText}`)
+  const subject = sanitizeEmailSubject(
+    `[Watchpost]${envTag} ${payload.rule.name} - ${conditionText}`,
+  )
   const firedAtIso = new Date(payload.fired_at * 1000).toISOString()
-  const baseUrl = options?.consoleUrl?.replace(/\/+$/u, "") ?? ""
+  const baseUrl = options?.consoleUrl === undefined ? "" : stripTrailingSlashes(options.consoleUrl)
   const issueLink =
     baseUrl === ""
       ? undefined

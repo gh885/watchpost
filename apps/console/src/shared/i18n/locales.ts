@@ -3,7 +3,7 @@ const modules = import.meta.glob<Record<string, string>>("../../locales/*/*.json
   import: "default",
 })
 
-const LOCALE_FILE_PATTERN = /\/locales\/(?<locale>[^/]+)\/(?<namespace>[^/]+)\.json$/
+const LOCALE_FILE_PATTERN = /\/locales\/(?<locale>[^/]+)\/(?<namespace>[^/]+)\.json$/u
 
 export const DEFAULT_LOCALE = "zh-Hans-CN"
 

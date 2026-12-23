@@ -112,3 +112,14 @@ export function resolveRangeWindow(
   if (unit === undefined || !Number.isFinite(amount)) return {}
   return { start: Math.floor(now.getTime() / 1000) - amount * unit * 3600 }
 }
+
+export function parseStrictInt(raw: string): number | undefined {
+  const trimmed = raw.trim()
+  if (trimmed.length === 0) return undefined
+  for (let i = 0; i < trimmed.length; i += 1) {
+    const code = trimmed.charCodeAt(i)
+    if (code < 48 || code > 57) return undefined
+  }
+  const parsed = Number.parseInt(trimmed, 10)
+  return Number.isSafeInteger(parsed) ? parsed : undefined
+}

@@ -4,8 +4,8 @@ import {
   MAX_RUNTIME_MINUTES,
   MAX_THRESHOLD,
   MonitorSlugSchema,
-  isAlertEmail,
   isAlertWebhookUrl,
+  isEmail,
   normalizeCrontabExpression,
   slugifyMonitorSlug,
   type AlertAction,
@@ -13,6 +13,8 @@ import {
   type UpdateCronMonitorInput,
 } from "@watchpost/contract"
 import { Option, Schema } from "effect"
+
+import { parseStrictInt } from "#/shared/lib/format.ts"
 
 export type MonitorFieldError =
   | "nameRequired"
@@ -47,10 +49,8 @@ export type CronMonitorFormValues = {
 const isMonitorSlug = Schema.is(MonitorSlugSchema)
 
 const parsePositiveInt = (raw: string): number | undefined => {
-  const trimmed = raw.trim()
-  if (!/^\d+$/u.test(trimmed)) return undefined
-  const parsed = Number.parseInt(trimmed, 10)
-  return Number.isSafeInteger(parsed) && parsed >= 1 ? parsed : undefined
+  const parsed = parseStrictInt(raw)
+  return parsed !== undefined && parsed >= 1 ? parsed : undefined
 }
 
 export const validateMonitorName = (value: string): MonitorFieldError | undefined =>
@@ -102,7 +102,7 @@ const parseEmails = (value: string): readonly string[] =>
 
 export const validateMonitorEmails = (value: string): MonitorFieldError | undefined => {
   const list = parseEmails(value)
-  return list.every(isAlertEmail) ? undefined : "emailInvalid"
+  return list.every(isEmail) ? undefined : "emailInvalid"
 }
 
 export const buildCronMonitorPayload = (
@@ -127,7 +127,7 @@ export const buildCronMonitorPayload = (
   let schedule: UpdateCronMonitorInput["config"]["schedule"]
   if (values.scheduleType === "crontab") {
     if (validateCrontab(values.crontab) !== undefined) return undefined
-    schedule = { type: "crontab", value: values.crontab.trim().replaceAll(/\s+/g, " ") }
+    schedule = { type: "crontab", value: values.crontab.trim().replaceAll(/\s+/gu, " ") }
   } else {
     const interval = parsePositiveInt(values.intervalValue)
     if (interval === undefined) return undefined
@@ -141,7 +141,7 @@ export const buildCronMonitorPayload = (
     actions.push({ type: "webhook", url: webhook })
   }
   for (const email of parseEmails(values.emails)) {
-    if (!isAlertEmail(email)) return undefined
+    if (!isEmail(email)) return undefined
     actions.push({ type: "email", to: email })
   }
 

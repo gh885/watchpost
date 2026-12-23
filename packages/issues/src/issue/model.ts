@@ -110,10 +110,24 @@ export type IssueView = typeof IssueViewSchema.Type
 export const IssueViewStatusSchema = Schema.Literals(ISSUE_VIEW_STATUS_VALUES)
 export type IssueViewStatus = typeof IssueViewStatusSchema.Type
 
+const RELATIVE_RANGE_PATTERN = /^([1-9]\d{0,2})([hdw])$/u
+
+export type RelativeRangeUnit = "h" | "d" | "w"
+
+export const parseRelativeRange = (
+  raw: string,
+): { readonly count: number; readonly unit: RelativeRangeUnit } | undefined => {
+  const match = RELATIVE_RANGE_PATTERN.exec(raw.trim().toLowerCase())
+  if (match === null) return undefined
+  const unit = match[2]
+  if (unit !== "h" && unit !== "d" && unit !== "w") return undefined
+  return { count: Number(match[1]), unit }
+}
+
 export const ISSUE_RANGE_VALUES = ["1h", "24h", "7d", "14d", "30d", "custom"] as const
 export const IssueRangeSchema = Schema.Union([
   Schema.Literals(ISSUE_RANGE_VALUES),
-  Schema.String.check(Schema.isPattern(/^[1-9]\d{0,2}[hdw]$/)),
+  Schema.String.check(Schema.isPattern(RELATIVE_RANGE_PATTERN)),
 ])
 export type IssueRange = typeof IssueRangeSchema.Type
 

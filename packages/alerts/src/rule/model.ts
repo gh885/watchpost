@@ -1,7 +1,7 @@
 import {
+  EmailSchema,
+  EnvironmentNameSchema,
   EventIdSchema,
-  MAX_EMAIL_LENGTH,
-  MAX_ENVIRONMENT_LENGTH,
   TimestampSchema,
 } from "@watchpost/events/interfaces"
 import { IssueIdSchema, type IssueId } from "@watchpost/issues"
@@ -25,26 +25,24 @@ export const AlertRuleNameSchema = Schema.String.check(
   Schema.isMinLength(1),
   Schema.isMaxLength(MAX_ALERT_RULE_NAME_LENGTH),
 )
-export const AlertEnvironmentSchema = Schema.String.check(
-  Schema.isMinLength(1),
-  Schema.isMaxLength(MAX_ENVIRONMENT_LENGTH),
-  Schema.isPattern(/^\S(?:[^\r\n]*\S)?$/u),
-)
-export const isAlertEnvironment = Schema.is(AlertEnvironmentSchema)
-export const AlertEmailSchema = Schema.String.check(
-  Schema.isMinLength(3),
-  Schema.isMaxLength(MAX_EMAIL_LENGTH),
-  Schema.isPattern(/^[^\s@<>(),;:\\"[\]]+@[^\s@<>(),;:\\"[\]]+\.[^\s@<>(),;:\\"[\]]+$/u),
-)
-export const isAlertEmail = Schema.is(AlertEmailSchema)
 export const AlertThresholdSchema = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
 export const AlertWindowSecondsSchema = Schema.Int.check(Schema.isGreaterThan(0))
 export const AlertThrottleSecondsSchema = Schema.Int.check(
   Schema.isGreaterThanOrEqualTo(0),
   Schema.isLessThanOrEqualTo(MAX_ALERT_THROTTLE_SECONDS),
 )
-export const AlertWebhookUrlSchema = Schema.String.check(Schema.isPattern(/^https?:\/\/\S+$/u))
-export const isAlertWebhookUrl = Schema.is(AlertWebhookUrlSchema)
+export const isAlertWebhookUrl = (value: string): boolean => {
+  if (/\s/u.test(value)) return false
+  const parsed = URL.parse(value)
+  return (
+    parsed !== null &&
+    (parsed.protocol === "http:" || parsed.protocol === "https:") &&
+    parsed.hostname !== "" &&
+    parsed.username === "" &&
+    parsed.password === ""
+  )
+}
+export const AlertWebhookUrlSchema = Schema.String.check(Schema.makeFilter(isAlertWebhookUrl))
 
 export const ALERT_CONDITION_VALUES = ["new_issue", "regression", "event_frequency"] as const
 
@@ -66,7 +64,7 @@ export const AlertActionSchema = Schema.Union([
   }),
   Schema.Struct({
     type: Schema.Literal("email"),
-    to: AlertEmailSchema,
+    to: EmailSchema,
   }),
 ])
 export type AlertAction = typeof AlertActionSchema.Type
@@ -75,7 +73,7 @@ export const AlertRuleSchema = Schema.Struct({
   id: AlertRuleIdSchema,
   project_id: ProjectIdSchema,
   name: AlertRuleNameSchema,
-  environment: Schema.OptionFromNullOr(AlertEnvironmentSchema),
+  environment: Schema.OptionFromNullOr(EnvironmentNameSchema),
   condition: AlertConditionSchema,
   throttle_seconds: AlertThrottleSecondsSchema,
   enabled: Schema.Boolean,

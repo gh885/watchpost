@@ -1,7 +1,7 @@
 import {
+  EnvironmentNameSchema,
   EventIdSchema,
   MAX_EMAIL_LENGTH,
-  MAX_ENVIRONMENT_LENGTH,
   MAX_FEEDBACK_MESSAGE_LENGTH,
   MAX_FEEDBACK_NAME_LENGTH,
   MAX_FEEDBACK_URL_LENGTH,
@@ -57,6 +57,6 @@ export const CreateUserFeedbackInputSchema = Schema.Struct({
     Schema.isMaxLength(MAX_FEEDBACK_MESSAGE_LENGTH),
   ),
   url: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(MAX_FEEDBACK_URL_LENGTH))),
-  environment: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(MAX_ENVIRONMENT_LENGTH))),
+  environment: Schema.optionalKey(EnvironmentNameSchema),
 })
 export type CreateUserFeedbackInput = typeof CreateUserFeedbackInputSchema.Type

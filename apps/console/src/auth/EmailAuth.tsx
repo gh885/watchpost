@@ -3,7 +3,8 @@ import { IconGithub } from "@sentry/icons/github"
 import { IconGoogle } from "@sentry/icons/google"
 import { useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
-import { EMAIL_PATTERN, SOCIAL_PROVIDER_VALUES, type SocialProvider } from "@watchpost/identity"
+import { isEmail } from "@watchpost/contract"
+import { SOCIAL_PROVIDER_VALUES, type SocialProvider } from "@watchpost/identity"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -117,7 +118,7 @@ export function EmailAuth() {
             name="email"
             validators={{
               onDynamic: ({ value }) =>
-                EMAIL_PATTERN.test(value.trim()) ? undefined : t("auth.emailInvalid"),
+                isEmail(value.trim()) ? undefined : t("auth.emailInvalid"),
             }}
           >
             {(field) => (

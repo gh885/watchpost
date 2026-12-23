@@ -16,3 +16,5 @@ export type {
   UpdateRuleInput,
 } from "./rule/service.ts"
 export { AlertStore } from "./rule/service.ts"
+export { isPrivateIpAddress, stripIpv6Brackets } from "./rule/ip-address.ts"
+export { validateWebhookUrl } from "./rule/webhook.ts"

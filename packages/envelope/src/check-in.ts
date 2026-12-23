@@ -118,7 +118,7 @@ const parseMonitorConfig = (raw: unknown): Option.Option<DecodedMonitorConfig> =
   })
 }
 
-const parseCheckInId = (
+export const parseCheckInId = (
   raw: unknown,
 ): Effect.Effect<
   { readonly id: Option.Option<string>; readonly useLatest: boolean },
@@ -140,7 +140,9 @@ const parseCheckInId = (
   return Effect.succeed({ id: Option.some(compact), useLatest: false })
 }
 
-const parseDurationMs = (raw: unknown): Effect.Effect<Option.Option<number>, UnreadableCheckIn> => {
+export const parseCheckInDurationMs = (
+  raw: unknown,
+): Effect.Effect<Option.Option<number>, UnreadableCheckIn> => {
   if (raw === undefined || raw === null) return Effect.succeedNone
   if (typeof raw !== "number" || !Number.isFinite(raw) || raw < 0) {
     return Effect.fail(new UnreadableCheckIn({ reason: "InvalidDuration" }))
@@ -179,7 +181,7 @@ const decodeSingleCheckIn = Effect.fnUntraced(function* (payload: Uint8Array) {
   }
 
   const checkInId = yield* parseCheckInId(body.value.check_in_id)
-  const durationMs = yield* parseDurationMs(body.value.duration)
+  const durationMs = yield* parseCheckInDurationMs(body.value.duration)
 
   return {
     check_in_id: checkInId.id,

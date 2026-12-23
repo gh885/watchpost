@@ -5,22 +5,19 @@ import { useTranslation } from "react-i18next"
 
 import { SettingsCard, SettingsRow } from "#/domains/settings/SettingsCard.tsx"
 import { UnsavedChangesBlocker } from "#/layout/RouteFeedback.tsx"
+import { parseStrictInt } from "#/shared/lib/format.ts"
 import { mutationToast } from "#/shared/query/mutations.ts"
 import { AppForm, useAppForm } from "@/index.ts"
 
 import { projectConfigQueries, useUpdateProjectConfig } from "./queries.ts"
 
-const POSITIVE_INTEGER = /^[1-9]\d*$/u
-
 const quotaText = (value: Option.Option<number>): string =>
   Option.match(value, { onNone: () => "", onSome: (quota) => String(quota) })
 
 const parseQuota = (raw: string): Option.Option<number> | undefined => {
-  const trimmed = raw.trim()
-  if (trimmed === "") return Option.none()
-  if (!POSITIVE_INTEGER.test(trimmed)) return undefined
-  const value = Number(trimmed)
-  return Number.isSafeInteger(value) ? Option.some(value) : undefined
+  if (raw.trim() === "") return Option.none()
+  const value = parseStrictInt(raw)
+  return value !== undefined && value >= 1 ? Option.some(value) : undefined
 }
 
 export function QuotaConfigCard({

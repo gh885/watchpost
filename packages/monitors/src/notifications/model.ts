@@ -1,4 +1,9 @@
-import { AlertActionSchema, DeliveryStateSchema } from "@watchpost/alerts"
+import {
+  AlertActionSchema,
+  DeliveryStateSchema,
+  sanitizeEmailSubject,
+  stripTrailingSlashes,
+} from "@watchpost/alerts"
 import { TimestampSchema } from "@watchpost/events/interfaces"
 import { ProjectIdSchema } from "@watchpost/projects"
 import { Schema } from "effect"
@@ -55,8 +60,6 @@ export const MonitorDeliveryRecordSchema = Schema.Struct({
 })
 export type MonitorDeliveryRecord = typeof MonitorDeliveryRecordSchema.Type
 
-const sanitizeSubject = (value: string): string => value.replace(/[\r\n]+/gu, " ").trim()
-
 const describeCheckInStatus = (status: CheckInStatus): string => {
   switch (status) {
     case "ok":
@@ -86,11 +89,11 @@ export const formatMonitorEmail = (
   const isRecovery = payload.event === "incident_resolved"
   const eventLabel = isRecovery ? "已恢复" : "触发故障"
   const statusText = describeCheckInStatus(payload.checkin_status)
-  const subject = sanitizeSubject(
+  const subject = sanitizeEmailSubject(
     `[Watchpost Cron][${payload.environment}] ${payload.monitor.name} ${eventLabel}`,
   )
   const firedAtIso = new Date(payload.fired_at * 1000).toISOString()
-  const baseUrl = options?.consoleUrl?.replace(/\/+$/u, "") ?? ""
+  const baseUrl = options?.consoleUrl === undefined ? "" : stripTrailingSlashes(options.consoleUrl)
   const monitorLink =
     baseUrl === ""
       ? undefined

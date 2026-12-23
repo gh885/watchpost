@@ -38,7 +38,7 @@ const floorToMinute = (epochSeconds: number): number =>
   Math.floor(epochSeconds / MINUTE_SECONDS) * MINUTE_SECONDS
 
 export const normalizeCrontabExpression = (raw: string): Option.Option<string> => {
-  const collapsed = raw.trim().replaceAll(/\s+/g, " ")
+  const collapsed = raw.trim().replaceAll(/\s+/gu, " ")
   if (collapsed.length === 0) return Option.none()
   const expanded = collapsed.startsWith("@")
     ? NONSTANDARD_CRONTAB_SCHEDULES[collapsed.toLowerCase()]

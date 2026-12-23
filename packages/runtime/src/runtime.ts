@@ -15,7 +15,7 @@ import { Otlp, OtlpSerialization } from "effect/observability"
 import type { LogFormat } from "./deployment.ts"
 import { configProviderLayer } from "./provider.ts"
 
-const REQUEST_ID_PATTERN = /^[A-Za-z0-9._-]{1,128}$/
+const REQUEST_ID_PATTERN = /^[A-Za-z0-9._-]{1,128}$/u
 
 export const GRACEFUL_SHUTDOWN_TIMEOUT = Duration.seconds(15)
 

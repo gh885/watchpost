@@ -34,6 +34,7 @@ export {
   PerformanceIssueTypeSchema,
   SavedIssueViewInputSchema,
   SavedIssueViewSchema,
+  parseRelativeRange,
   type Issue,
   type IssueCategory,
   type IssueEvidenceData,

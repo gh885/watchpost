@@ -1,14 +1,12 @@
 import {
   ALERT_CONDITION_VALUES,
   AlertConditionSchema,
-  AlertEmailSchema,
-  AlertEnvironmentSchema,
   AlertRuleSchema,
-  validateWebhookUrl,
+  EnvironmentNameSchema,
   type AlertAction,
 } from "@watchpost/alerts"
 import { alertStoreLayer } from "@watchpost/alerts/db"
-import { AlertStore } from "@watchpost/alerts/service"
+import { AlertStore, validateWebhookUrl } from "@watchpost/alerts/service"
 import { ProjectIdSchema } from "@watchpost/projects"
 import { projectStoreLayer } from "@watchpost/projects/db"
 import { ProjectStore } from "@watchpost/projects/service"
@@ -16,7 +14,7 @@ import { Console, Effect, Layer, Option, Schema } from "effect"
 import { Command, Flag } from "effect/cli"
 import { SecureRandom } from "effect/crypto"
 
-import { logJson, runCli } from "./cli.ts"
+import { EmailSchema, logJson, runCli } from "./cli.ts"
 
 const project = Flag.String("project").pipe(Flag.withSchema(ProjectIdSchema))
 const nonNegativeInt = Schema.Int.check(Schema.isGreaterThanOrEqualTo(0))
@@ -28,7 +26,7 @@ const create = Command.make(
     project,
     name: Flag.String("name").pipe(Flag.withSchema(Schema.NonEmptyString)),
     environment: Flag.String("environment").pipe(
-      Flag.withSchema(AlertEnvironmentSchema),
+      Flag.withSchema(EnvironmentNameSchema),
       Flag.optional,
     ),
     condition: Flag.Literals("condition", ALERT_CONDITION_VALUES).pipe(
@@ -41,7 +39,7 @@ const create = Command.make(
       Flag.withDefault(300),
     ),
     webhook: Flag.String("webhook").pipe(Flag.optional),
-    email: Flag.String("email").pipe(Flag.withSchema(AlertEmailSchema), Flag.optional),
+    email: Flag.String("email").pipe(Flag.withSchema(EmailSchema), Flag.optional),
     allowPrivateWebhook: Flag.Boolean("allow-private-webhook"),
   },
   Effect.fn("ops.createAlertRule")(function* (input) {

@@ -1,6 +1,15 @@
+import {
+  CHECKIN_ENVELOPE_STATUS_VALUES,
+  parseCheckInDurationMs,
+  parseCheckInId,
+} from "@watchpost/envelope"
+import {
+  EnvironmentNameSchema,
+  MAX_RELEASE_VERSION_LENGTH,
+  slugifyMonitorSlug,
+} from "@watchpost/events/interfaces"
 import { InvalidError, NotFoundError } from "@watchpost/failure"
 import { OutcomeStore, singleOutcome } from "@watchpost/inbox/service"
-import { slugifyMonitorSlug } from "@watchpost/monitors"
 import { CronMonitorStore } from "@watchpost/monitors/service"
 import type { ProjectId } from "@watchpost/projects"
 import { ProjectStore } from "@watchpost/projects/service"
@@ -10,10 +19,6 @@ import type { HttpServerRequest } from "effect/http"
 
 import { readSentryAuth } from "../envelope/auth.ts"
 
-const MAX_DURATION_MS = 7 * 24 * 60 * 60 * 1000
-const HEX_32 = /^[0-9a-f]{32}$/
-const ZERO_ID = "00000000000000000000000000000000"
-
 const trimNonEmpty = (value: string | undefined): Option.Option<string> => {
   if (value === undefined) return Option.none()
   const trimmed = value.trim()
@@ -21,13 +26,13 @@ const trimNonEmpty = (value: string | undefined): Option.Option<string> => {
 }
 
 export const CronPingPayloadSchema = Schema.Struct({
-  status: Schema.Literals(["ok", "error", "in_progress"]),
+  status: Schema.Literals(CHECKIN_ENVELOPE_STATUS_VALUES),
   check_in_id: Schema.optionalKey(Schema.String),
-  environment: Schema.optionalKey(
-    Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(64)),
-  ),
+  environment: Schema.optionalKey(EnvironmentNameSchema),
   duration: Schema.optionalKey(Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0))),
-  release: Schema.optionalKey(Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(200))),
+  release: Schema.optionalKey(
+    Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(MAX_RELEASE_VERSION_LENGTH)),
+  ),
 })
 
 export const handleCronPing = Effect.fn("relay.handleCronPing")(function* ({
@@ -48,27 +53,12 @@ export const handleCronPing = Effect.fn("relay.handleCronPing")(function* ({
     return yield* new InvalidError({ detail: "无效的 monitor slug" })
   }
 
-  let checkInId: Option.Option<string> = Option.none()
-  let useLatest = true
-  if (payload.check_in_id !== undefined && payload.check_in_id.trim() !== "") {
-    const compact = payload.check_in_id.trim().replaceAll("-", "").toLowerCase()
-    if (compact !== ZERO_ID) {
-      if (!HEX_32.test(compact)) {
-        return yield* new InvalidError({ detail: "check_in_id 必须为 32 位十六进制 UUID" })
-      }
-      checkInId = Option.some(compact)
-      useLatest = false
-    }
-  }
-
-  let durationMs: Option.Option<number> = Option.none()
-  if (payload.duration !== undefined) {
-    const ms = Math.round(payload.duration * 1000)
-    if (ms > MAX_DURATION_MS) {
-      return yield* new InvalidError({ detail: "签到耗时不能超过 7 天" })
-    }
-    durationMs = Option.some(ms)
-  }
+  const { id: checkInId, useLatest } = yield* parseCheckInId(payload.check_in_id).pipe(
+    Effect.mapError(() => new InvalidError({ detail: "check_in_id 必须为 32 位十六进制 UUID" })),
+  )
+  const durationMs = yield* parseCheckInDurationMs(payload.duration).pipe(
+    Effect.mapError(() => new InvalidError({ detail: "签到耗时不能超过 7 天" })),
+  )
 
   const outcomes = yield* OutcomeStore
   const result = yield* (yield* CronMonitorStore).recordCheckIn({

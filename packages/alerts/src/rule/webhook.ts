@@ -1,7 +1,7 @@
 import { InvalidError } from "@watchpost/failure"
 import { Effect } from "effect"
 
-import { isPrivateIpAddress } from "./ip-address.ts"
+import { isPrivateIpAddress, stripIpv6Brackets } from "./ip-address.ts"
 
 const BLOCKED_HOSTNAMES = new Set([
   "localhost",
@@ -13,7 +13,8 @@ const BLOCKED_HOSTNAMES = new Set([
 const BLOCKED_SUFFIXES = [".localhost", ".local", ".internal", ".arpa"]
 
 const isBlockedHostname = (hostname: string): boolean => {
-  const lower = hostname.toLowerCase().replace(/\.$/u, "")
+  const lowered = hostname.toLowerCase()
+  const lower = lowered.endsWith(".") ? lowered.slice(0, -1) : lowered
   if (lower === "" || BLOCKED_HOSTNAMES.has(lower)) return true
   return BLOCKED_SUFFIXES.some((suffix) => lower.endsWith(suffix))
 }
@@ -33,7 +34,7 @@ export const validateWebhookUrl = (
     if (parsed.username !== "" || parsed.password !== "") {
       return Effect.fail(new InvalidError({ reason: "Webhook URL 不能包含认证凭据" }))
     }
-    const hostname = parsed.hostname.replace(/^\[|\]$/gu, "")
+    const hostname = stripIpv6Brackets(parsed.hostname)
     if (hostname === "") {
       return Effect.fail(new InvalidError({ reason: "Webhook URL 缺少主机名" }))
     }

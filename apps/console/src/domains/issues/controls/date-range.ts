@@ -1,3 +1,4 @@
+import { parseRelativeRange } from "@watchpost/contract"
 import { format, getUnixTime, startOfDay } from "date-fns"
 import type { TFunction } from "i18next"
 
@@ -31,17 +32,16 @@ export function parseRelativeRangeInput(
   query: string,
   t: TFunction<"issues">,
 ): RelativeRangeOption | undefined {
-  const relative = query.trim().toLowerCase()
-  const match = /^([1-9]\d{0,2})([hdw])$/.exec(relative)
-  if (!match) return undefined
-  const count = Number(match[1])
+  const parsed = parseRelativeRange(query)
+  if (parsed === undefined) return undefined
+  const { count, unit } = parsed
   const label =
-    match[2] === "h"
+    unit === "h"
       ? t("range.lastHours", { count })
-      : match[2] === "d"
+      : unit === "d"
         ? t("range.lastDays", { count })
         : t("range.lastWeeks", { count })
-  return [relative, label]
+  return [`${count}${unit}`, label]
 }
 
 export function filterRelativeRangeOptions(

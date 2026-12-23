@@ -1,7 +1,6 @@
 import {
   AlertActionSchema,
   AlertConditionSchema,
-  AlertEnvironmentSchema,
   AlertHitSchema,
   AlertRuleIdSchema,
   AlertRuleNameSchema,
@@ -13,7 +12,7 @@ import {
   type AlertRuleId,
   type DeliveryRecord,
 } from "@watchpost/alerts"
-import { TimestampSchema } from "@watchpost/events/interfaces"
+import { EnvironmentNameSchema, TimestampSchema } from "@watchpost/events/interfaces"
 import { ProjectIdSchema } from "@watchpost/projects"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
@@ -31,7 +30,7 @@ export const AlertRuleViewSchema = Schema.Struct({
   id: AlertRuleIdSchema,
   projectId: ProjectIdSchema,
   name: Schema.String,
-  environment: Schema.OptionFromNullOr(AlertEnvironmentSchema),
+  environment: Schema.OptionFromNullOr(EnvironmentNameSchema),
   condition: AlertConditionSchema,
   throttleSeconds: Schema.Int,
   enabled: Schema.Boolean,
@@ -49,7 +48,7 @@ const recentLimit = Schema.optionalKey(RecentLimitSchema)
 
 const rulePayload = Schema.Struct({
   name: AlertRuleNameSchema,
-  environment: Schema.optionalKey(Schema.OptionFromNullOr(AlertEnvironmentSchema)),
+  environment: Schema.optionalKey(Schema.OptionFromNullOr(EnvironmentNameSchema)),
   condition: AlertConditionSchema,
   throttleSeconds: AlertThrottleSecondsSchema,
   enabled: Schema.Boolean,

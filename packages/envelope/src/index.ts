@@ -3,6 +3,8 @@ export {
   CHECKIN_ENVELOPE_STATUS_VALUES,
   CheckInErrorSchema,
   decodeCheckIns,
+  parseCheckInDurationMs,
+  parseCheckInId,
   UnreadableCheckIn,
   type CheckInEnvelopeStatus,
   type CheckInErrorCode,

@@ -34,7 +34,6 @@ export {
   MAX_THRESHOLD,
   MONITOR_KIND_VALUES,
   MaxRuntimeSchema,
-  MonitorEnvironmentNameSchema,
   MonitorKindSchema,
   MonitorNameSchema,
   MonitorSlugSchema,
