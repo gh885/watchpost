@@ -26,6 +26,12 @@
       "rules": {
         "declaration-no-important": null
       }
+    },
+    {
+      "files": ["apps/console/src/ui/styles/button.css"],
+      "rules": {
+        "selector-pseudo-class-disallowed-list": ["first-child", "last-child"]
+      }
     }
   ]
 }

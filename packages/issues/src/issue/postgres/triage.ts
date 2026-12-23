@@ -1,6 +1,7 @@
 import { NotFoundError } from "@watchpost/failure"
 import {
   Db,
+  TxDb,
   type Queryable,
   atDatabase,
   atDecode,
@@ -88,7 +89,7 @@ export const setIssuePriority = Effect.fn("IssueStore.setPriority")(function* (
   priority: IssuePriority,
   actorId: string,
 ) {
-  const db = yield* Db
+  const db = yield* TxDb
   const { previous, issue } = yield* updateIssue(db, projectId, issueId, { priority })
   if (previous.priority !== priority) {
     yield* recordApiAction(db, projectId, actorId, {
@@ -107,7 +108,7 @@ export const setIssueAssignee = Effect.fn("IssueStore.setAssignee")(function* (
   assigneeId: Option.Option<string>,
   actorId: string,
 ) {
-  const db = yield* Db
+  const db = yield* TxDb
   const { previous, issue } = yield* updateIssue(db, projectId, issueId, { assigneeId })
   const previousAssigneeId = Option.fromNullOr(previous.assigneeId)
   if (Option.getOrNull(previousAssigneeId) !== Option.getOrNull(assigneeId)) {
@@ -133,7 +134,7 @@ export const setIssueStatus = Effect.fn("IssueStore.setStatus")(function* (
   }>,
   ignore: Option.Option<IssueIgnoreInput> = Option.none(),
 ) {
-  const db = yield* Db
+  const db = yield* TxDb
   const target = issueTarget(projectId, issueId)
   const [previous] = yield* db
     .select(issueProjection)
@@ -202,7 +203,7 @@ export const deleteIssue = Effect.fn("IssueStore.delete")(function* (
   issueId: IssueId,
   actorId: string,
 ) {
-  const db = yield* Db
+  const db = yield* TxDb
   yield* db
     .select({ hash: groupHashes.hash })
     .from(groupHashes)

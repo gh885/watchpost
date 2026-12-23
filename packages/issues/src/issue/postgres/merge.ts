@@ -1,6 +1,14 @@
 import { LevelSchema, LocationSchema } from "@watchpost/events/interfaces"
 import { CorruptError, InvalidError, NotFoundError, UnavailableError } from "@watchpost/failure"
-import { Db, type Queryable, atDatabase, decodeRows, epochOf, toDate } from "@watchpost/postgres"
+import {
+  Db,
+  TxDb,
+  type Queryable,
+  atDatabase,
+  decodeRows,
+  epochOf,
+  toDate,
+} from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects"
 import { and, asc, desc, eq, inArray, sql, type SQLWrapper } from "drizzle-orm"
 import { Effect, Option, Schema } from "effect"
@@ -178,7 +186,7 @@ export const mergeIssues = Effect.fn("IssueStore.merge")(function* (
   issueIds: readonly IssueId[],
   actorId: string,
 ) {
-  const db = yield* Db
+  const db = yield* TxDb
   const ids = [...new Set(issueIds)]
   if (ids.length < 2) return yield* new InvalidError({ reason: "至少需要合并两个 Issue" })
   yield* db
@@ -428,7 +436,7 @@ export const unmergeIssue = Effect.fn("IssueStore.unmerge")(function* (
   mergedIssueId: IssueId,
   actorId: string,
 ) {
-  const db = yield* Db
+  const db = yield* TxDb
   const [merge] = yield* db
     .select()
     .from(issueMerges)
@@ -572,5 +580,5 @@ export const unmergeIssue = Effect.fn("IssueStore.unmerge")(function* (
     trend: Option.none(),
     start: Option.none(),
     end: Option.none(),
-  })
+  }).pipe(Effect.provideService(Db, db))
 })

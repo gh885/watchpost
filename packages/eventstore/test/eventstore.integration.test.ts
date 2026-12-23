@@ -16,7 +16,7 @@ import {
   expectSome,
   makeDecoder,
 } from "@watchpost/testing/effect"
-import { withTestPostgresLayer } from "@watchpost/testing/postgres"
+import { inTx, withTestPostgresLayer } from "@watchpost/testing/postgres"
 import type { Cursor } from "@watchpost/wire"
 import { and, eq } from "drizzle-orm"
 import { Effect, Option } from "effect"
@@ -126,10 +126,12 @@ withTestPostgresLayer("EventStore 存储不变量", eventStoreLayer, (test) => {
             user: { id: "u-1", username: "alice", email: "a@example.com", ip_address: "1.2.3.4" },
             extraRaw: { custom_sdk_field: { kept: true }, version: RAW_EVENT_VERSION },
           })
-          yield* store.insert(primary, makeMetadata({ issueId: gid, receivedAt: 1_700_000_110 }))
+          yield* inTx(
+            store.insert(primary, makeMetadata({ issueId: gid, receivedAt: 1_700_000_110 })),
+          )
 
           const dupFailure = yield* expectFailure(
-            store.insert(primary, makeMetadata({ issueId: gid, receivedAt: 1_700_000_120 })),
+            inTx(store.insert(primary, makeMetadata({ issueId: gid, receivedAt: 1_700_000_120 }))),
           )
           assert.strictEqual(dupFailure._tag, "DuplicateEvent")
 
@@ -139,9 +141,8 @@ withTestPostgresLayer("EventStore 存储不变量", eventStoreLayer, (test) => {
             timestamp: 1_700_000_100,
             user: { email: "bob@example.com", ip_address: "5.6.7.8" },
           })
-          yield* store.insert(
-            otherProject,
-            makeMetadata({ issueId: gid, receivedAt: 1_700_000_115 }),
+          yield* inTx(
+            store.insert(otherProject, makeMetadata({ issueId: gid, receivedAt: 1_700_000_115 })),
           )
 
           const idOnly = makeProjectEvent({
@@ -156,8 +157,12 @@ withTestPostgresLayer("EventStore 存储不变量", eventStoreLayer, (test) => {
             timestamp: 1_700_000_102,
             user: { ip_address: "9.9.9.9" },
           })
-          yield* store.insert(idOnly, makeMetadata({ issueId: gid, receivedAt: 1_700_000_116 }))
-          yield* store.insert(ipOnly, makeMetadata({ issueId: gid, receivedAt: 1_700_000_117 }))
+          yield* inTx(
+            store.insert(idOnly, makeMetadata({ issueId: gid, receivedAt: 1_700_000_116 })),
+          )
+          yield* inTx(
+            store.insert(ipOnly, makeMetadata({ issueId: gid, receivedAt: 1_700_000_117 })),
+          )
 
           const stored = yield* store.get(p1, eventId(1))
           assert.strictEqual(stored.issue_id, gid)
@@ -191,7 +196,9 @@ withTestPostgresLayer("EventStore 存储不变量", eventStoreLayer, (test) => {
             timestamp: 1_700_001_000,
             extraRaw: { revision: "v1" },
           })
-          yield* store.insert(original, makeMetadata({ issueId: gid, receivedAt: 1_700_001_010 }))
+          yield* inTx(
+            store.insert(original, makeMetadata({ issueId: gid, receivedAt: 1_700_001_010 })),
+          )
 
           yield* db
             .delete(eventNodes)
@@ -241,9 +248,11 @@ withTestPostgresLayer("EventStore 存储不变量", eventStoreLayer, (test) => {
             { eid: eventId(25), ts: 1_700_002_400, receivedAt: 1_700_002_410 },
           ]
           for (const item of entries) {
-            yield* store.insert(
-              makeProjectEvent({ projectId: p1, eventId: item.eid, timestamp: item.ts }),
-              makeMetadata({ issueId: gid, receivedAt: item.receivedAt }),
+            yield* inTx(
+              store.insert(
+                makeProjectEvent({ projectId: p1, eventId: item.eid, timestamp: item.ts }),
+                makeMetadata({ issueId: gid, receivedAt: item.receivedAt }),
+              ),
             )
           }
 
@@ -304,9 +313,11 @@ withTestPostgresLayer("EventStore 存储不变量", eventStoreLayer, (test) => {
         }
 
         for (const item of [...expired, atBoundary, freshWithOldClientClock]) {
-          yield* store.insert(
-            makeProjectEvent({ projectId: p1, eventId: item.eid, timestamp: item.ts }),
-            makeMetadata({ issueId: gid, receivedAt: item.receivedAt }),
+          yield* inTx(
+            store.insert(
+              makeProjectEvent({ projectId: p1, eventId: item.eid, timestamp: item.ts }),
+              makeMetadata({ issueId: gid, receivedAt: item.receivedAt }),
+            ),
           )
         }
 

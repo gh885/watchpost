@@ -1,6 +1,6 @@
 import { UnavailableError } from "@watchpost/failure"
 import {
-  Db,
+  TxDb,
   type Queryable,
   atDatabase,
   atDecode,
@@ -163,7 +163,7 @@ export const recordIssue = Effect.fn("IssueStore.record")(function* (
   events: EventTable,
   input: RecordInput,
 ) {
-  const db = yield* Db
+  const db = yield* TxDb
   const identity = and(
     eq(groupHashes.projectId, input.projectId),
     eq(groupHashes.strategy, input.strategy),

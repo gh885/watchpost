@@ -1,5 +1,6 @@
 import {
   Db,
+  TxDb,
   atDatabase,
   atDecode,
   deleteInBatches,
@@ -26,7 +27,7 @@ import { issueOccurrences } from "../tables.ts"
 export const recordIssueOccurrence = Effect.fn("IssueStore.recordOccurrence")(function* (
   input: RecordOccurrenceInput,
 ) {
-  const db = yield* Db
+  const db = yield* TxDb
   const values = yield* encodeIssueOccurrenceInsert({
     projectId: input.projectId,
     issueId: input.issueId,

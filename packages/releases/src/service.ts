@@ -1,6 +1,6 @@
 import type { CorruptError, UnavailableError } from "@watchpost/failure"
 import type { IssueId } from "@watchpost/issues"
-import type { Db } from "@watchpost/postgres"
+import type { Db, TxDb } from "@watchpost/postgres"
 import type { OrganizationId, ProjectId } from "@watchpost/projects"
 import { Context, type Effect, type Option } from "effect"
 
@@ -95,8 +95,8 @@ export class ReleaseStore extends Context.Service<
   {
     readonly ensure: (
       input: EnsureReleaseInput,
-    ) => Effect.Effect<Option.Option<EnsuredRelease>, ReleaseError, Db>
-    readonly markNewIssue: (input: NewIssueInput) => Effect.Effect<void, ReleaseError, Db>
+    ) => Effect.Effect<Option.Option<EnsuredRelease>, ReleaseError, TxDb>
+    readonly markNewIssue: (input: NewIssueInput) => Effect.Effect<void, ReleaseError, TxDb>
     readonly list: (request: ListReleasesRequest) => Effect.Effect<ListedReleases, ReleaseError, Db>
     readonly find: (
       projectId: ProjectId,
@@ -118,7 +118,11 @@ export class ReleaseStore extends Context.Service<
     readonly prune: (
       before: Date,
       limit: number,
-    ) => Effect.Effect<readonly ReleaseId[], ReleaseError, Db>
+    ) => Effect.Effect<
+      { readonly releases: number; readonly issueLinks: number },
+      ReleaseError,
+      TxDb
+    >
     readonly organizationRelease: (
       organizationId: OrganizationId,
       version: string,
@@ -138,7 +142,7 @@ export class ReleaseStore extends Context.Service<
     readonly delete: (
       organizationId: OrganizationId,
       version: string,
-    ) => Effect.Effect<DeleteReleaseResult, ReleaseError, Db>
+    ) => Effect.Effect<DeleteReleaseResult, ReleaseError, TxDb>
     readonly previousWithCommits: (
       organizationId: OrganizationId,
       version: string,

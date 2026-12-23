@@ -8,6 +8,7 @@ import {
 import {
   Database,
   Db,
+  TxDb,
   atDatabase,
   atDecode,
   claimLease,
@@ -79,7 +80,7 @@ export const ingestQueueLayer = Layer.effect(
         return yield* database.transaction(Effect.flatMap(Db, (db) => claimNext(db, leaseSeconds)))
       }),
       complete: Effect.fn("IngestQueue.complete")(function* (delivery) {
-        return yield* completeLease(yield* Db, inbox, delivery, "completed")
+        return yield* completeLease(yield* TxDb, inbox, delivery, "completed")
       }),
       fail: Effect.fn("IngestQueue.fail")(function* (delivery, options) {
         const lastError = yield* encodeFailure(options.failure).pipe(atDatabase)

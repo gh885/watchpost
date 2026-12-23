@@ -25,7 +25,6 @@ import type { OrganizationRelease } from "../service.ts"
 import { commits, deploys, releaseCommits, releaseProjects, releases } from "../tables.ts"
 
 export const decodeReleaseId = decodeRow(ReleaseIdSchema)
-export const decodeReleaseIdResult = Schema.decodeUnknownResult(ReleaseIdSchema)
 const decodeSummaryFirst = decodeFirst(ReleaseSummarySchema)
 export const decodeSummaries = decodeRows(ReleaseSummarySchema)
 export const decodeIssueReleases = decodeRows(IssueReleaseSchema)

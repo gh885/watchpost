@@ -481,9 +481,8 @@ withTestPostgresLayer("ReleaseStore 存储不变量", combinedLayer, (test) => {
             }),
           )
 
-          const removed = yield* releaseStore.prune(toDate(cutoff), 50)
-          assert.deepStrictEqual(removed, [expiredBoth.id])
-          assert.strictEqual(yield* issueStore.forgetReleases(removed), 1)
+          const removed = yield* inTx(releaseStore.prune(toDate(cutoff), 50))
+          assert.deepStrictEqual(removed, { releases: 1, issueLinks: 1 })
 
           assert.isTrue(Option.isNone(yield* releaseStore.detail(p1, "expired-shared")))
           assert.isTrue(Option.isSome(yield* releaseStore.detail(p1, "at-boundary")))

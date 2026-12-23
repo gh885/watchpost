@@ -1,6 +1,6 @@
 import { CorruptError, type UnavailableError } from "@watchpost/failure"
 import { groupReleases, issues } from "@watchpost/issues/db/schema"
-import { Db, atDatabase, toDate } from "@watchpost/postgres"
+import { Db, TxDb, atDatabase, toDate } from "@watchpost/postgres"
 import type { OrganizationId } from "@watchpost/projects"
 import { and, desc, eq, ne, sql } from "drizzle-orm"
 import { Effect, Option } from "effect"
@@ -101,8 +101,8 @@ export const orgReleaseOps = {
   delete: Effect.fn("ReleaseStore.delete")(function* (
     organizationId: OrganizationId,
     version: string,
-  ): Effect.fn.Return<DeleteReleaseResult, CorruptError | UnavailableError, Db> {
-    const db = yield* Db
+  ): Effect.fn.Return<DeleteReleaseResult, CorruptError | UnavailableError, TxDb> {
+    const db = yield* TxDb
     const id = yield* findOrgReleaseId(db, organizationId, version)
     if (Option.isNone(id)) return "missing"
     const active = yield* db

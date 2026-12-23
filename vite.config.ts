@@ -299,6 +299,9 @@ export default defineConfig({
         rules: {
           ...RECOMMENDED_RULES,
           "watchpost/no-scraps-css-vars": "error",
+          "watchpost/no-manual-memo": "error",
+          "watchpost/form-no-validate": "error",
+          "watchpost/i18n-literal-key": "error",
           "react-doctor/only-export-components": "off",
           "react-doctor/no-prevent-default": "off",
           "react-doctor/no-unstable-nested-components": "off",
@@ -428,6 +431,45 @@ export default defineConfig({
         files: ["packages/contract/src/**"],
         rules: {
           "no-restricted-imports": ["error", browserImportRestrictions],
+          "watchpost/single-http-security": "error",
+        },
+      },
+      {
+        files: ["packages/*/src/**"],
+        rules: {
+          "no-restricted-properties": [
+            "error",
+            {
+              object: "Effect",
+              property: "orDie",
+              message: "领域包保持 typed error，禁止把启动/CLI 的 orDie 惯例外溢到包内。",
+            },
+            {
+              object: "Layer",
+              property: "orDie",
+              message: "领域包保持 typed error，禁止把启动/CLI 的 orDie 惯例外溢到包内。",
+            },
+          ],
+        },
+      },
+      {
+        files: ["packages/postgres/src/**"],
+        rules: {
+          "no-restricted-properties": "off",
+        },
+      },
+      {
+        files: ["packages/testing/src/**"],
+        rules: {
+          "no-restricted-properties": [
+            "error",
+            {
+              object: "Effect",
+              property: "sleep",
+              message:
+                "测试基础设施等待用真实计时，禁止 Effect.sleep（clock: test 下会挂虚拟时间）。",
+            },
+          ],
         },
       },
       {

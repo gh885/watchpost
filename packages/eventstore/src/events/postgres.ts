@@ -4,6 +4,7 @@ import { NotFoundError } from "@watchpost/failure"
 import { parseEventSearch, requireValidSearchDiagnostics } from "@watchpost/issues"
 import {
   Db,
+  TxDb,
   atDatabase,
   atDecode,
   decodeFirst,
@@ -94,7 +95,7 @@ export const eventStoreLayer = Layer.succeed(
   EventStore,
   EventStore.of({
     insert: Effect.fn("EventStore.insert")(function* (event, metadata) {
-      const db = yield* Db
+      const db = yield* TxDb
       const columns = eventColumns(event.raw)
       const spanId = Option.fromUndefinedOr(event.event.contexts?.trace?.span_id).pipe(
         Option.map((value) => value.toLowerCase()),

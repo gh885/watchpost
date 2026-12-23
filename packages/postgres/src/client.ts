@@ -14,13 +14,15 @@ export type Queryable = Pick<Connection, "insert" | "select" | "update" | "delet
 
 export class Db extends Context.Service<Db, Queryable>()("watchpost/postgres/Db") {}
 
+export class TxDb extends Context.Service<TxDb, Queryable>()("watchpost/postgres/TxDb") {}
+
 export class Database extends Context.Service<
   Database,
   {
     readonly ping: Effect.Effect<void, UnavailableError>
     readonly transaction: <A, E, R>(
-      body: Effect.Effect<A, E | DatabaseFault, Db | R>,
-    ) => Effect.Effect<A, Exclude<E, DatabaseFault> | UnavailableError, Exclude<R, Db>>
+      body: Effect.Effect<A, E | DatabaseFault, TxDb | Db | R>,
+    ) => Effect.Effect<A, Exclude<E, DatabaseFault> | UnavailableError, Exclude<R, TxDb | Db>>
   }
 >()("watchpost/postgres/Database") {}
 
@@ -43,7 +45,7 @@ export const live = (options: {
         ),
         transaction: (body) =>
           connection
-            .transaction((tx) => Effect.provideService(body, Db, tx))
+            .transaction((tx) => Effect.provide(body, Context.add(Context.make(Db, tx), TxDb, tx)))
             .pipe(
               Effect.catchIf(
                 isDatabaseFault,

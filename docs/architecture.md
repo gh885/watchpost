@@ -2,7 +2,7 @@
 
 ## 跨包不变量
 
-- 领域包统一四个出口：根入口（纯 Schema / Brand ID / 纯函数）、`./service`（`Context.Service`）、`./db`（Layer 与运维操作）、`./db/schema`（Drizzle 表）；跨包不建数据库外键，归属校验与跨包清理（如删 Release 清 `group_releases`）由调用方显式保证。
+- 领域包统一四个出口：根入口（纯 Schema / Brand ID / 纯函数）、`./service`（`Context.Service`）、`./db`（Layer 与运维操作）、`./db/schema`（Drizzle 表）；跨包不建数据库外键，跨包归属校验由调用方显式保证。
 - 时间范围过滤统一半开区间 `[start, end)`；并发不变量由数据库约束与行锁承载；Schema 只做边界解码；迁移统一收在根 `drizzle/`。
 - 接收时间与项目配置快照在入口固化，重试不得以当前项目配置替换任务。
 - 外部通知一律经同事务 Outbox 发布，禁止在业务事务内发起外部 HTTP/SMTP。
