@@ -1,12 +1,7 @@
 import { RateLimited } from "@watchpost/contract"
 import { InvalidError } from "@watchpost/failure"
 import { categoryOfEventType, type DataCategory } from "@watchpost/inbox"
-import {
-  IngestQueue,
-  OutcomeStore,
-  singleOutcome,
-  type OutcomeRecord,
-} from "@watchpost/inbox/service"
+import { OutcomeStore, singleOutcome, type OutcomeRecord } from "@watchpost/inbox/service"
 import type { ProjectId } from "@watchpost/projects"
 import { ProjectStore } from "@watchpost/projects/service"
 import { nowEpochSeconds } from "@watchpost/runtime/runtime"
@@ -19,6 +14,7 @@ import { readClientReports } from "./client-report.ts"
 import {
   persistAttachments,
   persistCheckIns,
+  persistEvent,
   persistFeedback,
   readAttachments,
   readCheckIns,
@@ -180,17 +176,14 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
   })
 
   if (Option.isSome(event)) {
-    const category = categoryOfEventType(event.value.event.type)
-    const inserted = yield* (yield* IngestQueue).insert({
-      version: 1,
-      event: { project_id: projectId, event: event.value.event, raw: event.value.raw },
+    yield* persistEvent({
+      projectId,
+      event: event.value,
       receivedAt,
-      ...(Option.isSome(config.projectRoot) ? { projectRoot: config.projectRoot.value } : {}),
+      projectRoot: config.projectRoot,
       configRevision: config.revision,
+      recordOutcome,
     })
-    if (inserted) {
-      yield* recordOutcome("accepted", { eventId: event.value.event.event_id, category })
-    }
   }
 
   const responseId = Option.orElse(primaryEventId, () =>

@@ -24,7 +24,7 @@ const trimRoot = (path: string, projectRoot: string): string => {
   return root !== "" && path.startsWith(`${root}/`) ? path.slice(root.length + 1) : path
 }
 
-const normalizePath = (
+export const normalizeFramePath = (
   path: Option.Option<string>,
   projectRoot: Option.Option<string>,
 ): Option.Option<string> =>
@@ -40,8 +40,8 @@ const cleanLines = (lines: readonly string[]): readonly string[] =>
   lines.slice(0, MAX_CONTEXT_LINES).map((line) => clip(line, CONTEXT_LINE_LENGTH))
 
 const normalizeFrame = (frame: Frame, projectRoot: Option.Option<string>): Frame => {
-  const filename = normalizePath(Option.fromUndefinedOr(frame.filename), projectRoot)
-  const absPath = normalizePath(Option.fromUndefinedOr(frame.abs_path), projectRoot)
+  const filename = normalizeFramePath(Option.fromUndefinedOr(frame.filename), projectRoot)
+  const absPath = normalizeFramePath(Option.fromUndefinedOr(frame.abs_path), projectRoot)
   const location = Option.orElse(filename, () => absPath)
   const inApp =
     Option.isSome(location) && VENDOR_MARKERS.some((marker) => location.value.includes(marker))

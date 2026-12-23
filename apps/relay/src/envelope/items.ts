@@ -6,17 +6,19 @@ import {
   type CheckInErrorCode,
   type DecodedAttachment,
   type DecodedCheckIn,
+  type DecodedEvent,
   type DecodedFeedback,
   type Envelope,
   type FeedbackErrorCode,
 } from "@watchpost/envelope"
-import { EventIdSchema, type EventId } from "@watchpost/events/interfaces"
+import { normalize } from "@watchpost/events"
+import { EventIdSchema, ProjectEventSchema, type EventId } from "@watchpost/events/interfaces"
 import { MAX_ATTACHMENT_BYTES } from "@watchpost/eventstore"
 import { AttachmentStore, UserFeedbackStore } from "@watchpost/eventstore/service"
-import type { DataCategory } from "@watchpost/inbox"
-import type { IngestError, OutcomeRecord } from "@watchpost/inbox/service"
+import { categoryOfEventType, type DataCategory } from "@watchpost/inbox"
+import { IngestQueue, type IngestError, type OutcomeRecord } from "@watchpost/inbox/service"
 import { CronMonitorStore } from "@watchpost/monitors/service"
-import type { Db } from "@watchpost/postgres"
+import { atDecode, type Db } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects"
 import { Effect, Option, Schema } from "effect"
 
@@ -36,6 +38,7 @@ const CHECKIN_ERROR_DETAIL = {
 } satisfies Record<CheckInErrorCode, string>
 
 const decodeEventId = Schema.decodeUnknownOption(EventIdSchema)
+const decodeProjectEvent = Schema.decodeEffect(ProjectEventSchema)
 
 export type OutcomeRecorder = (
   outcome: OutcomeRecord["outcome"],
@@ -71,6 +74,40 @@ export const resolveHeaderEventId = (envelope: Envelope): Option.Option<EventId>
   if (raw === undefined) return Option.none()
   return decodeEventId(raw.trim().replaceAll("-", "").toLowerCase())
 }
+
+export const persistEvent = Effect.fnUntraced(function* ({
+  projectId,
+  event,
+  receivedAt,
+  projectRoot,
+  configRevision,
+  recordOutcome,
+}: {
+  readonly projectId: ProjectId
+  readonly event: DecodedEvent
+  readonly receivedAt: number
+  readonly projectRoot: Option.Option<string>
+  readonly configRevision: number
+  readonly recordOutcome: OutcomeRecorder
+}) {
+  const normalized = yield* decodeProjectEvent(
+    normalize(
+      { project_id: projectId, event: event.event, raw: event.raw },
+      { now: receivedAt, projectRoot },
+    ),
+  ).pipe(atDecode)
+  const category = categoryOfEventType(normalized.event.type)
+  const inserted = yield* (yield* IngestQueue).insert({
+    version: 1,
+    event: normalized,
+    receivedAt,
+    ...(Option.isSome(projectRoot) ? { projectRoot: projectRoot.value } : {}),
+    configRevision,
+  })
+  if (inserted) {
+    yield* recordOutcome("accepted", { eventId: normalized.event.event_id, category })
+  }
+})
 
 export const persistAttachments = Effect.fnUntraced(function* ({
   projectId,

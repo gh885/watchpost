@@ -1,5 +1,5 @@
 export { eventColumns, type EventColumns } from "./eventtypes/columns.ts"
 export { describe, type Descriptor, type EventTypeHandler } from "./eventtypes/describe.ts"
 export { getGrouping, GroupingResultSchema, type GroupingResult } from "./grouping.ts"
-export { VENDOR_MARKERS } from "./ingest/frames.ts"
-export { normalize, type NormalizeOptions } from "./ingest/normalize.ts"
+export { normalizeFramePath, VENDOR_MARKERS } from "./normalize/frames.ts"
+export { normalize, type NormalizeOptions } from "./normalize/event.ts"

@@ -12,7 +12,7 @@ import { ProjectIdSchema } from "@watchpost/projects"
 import { Option, Schema } from "effect"
 
 import { VENDOR_MARKERS, describe as describeEvent, eventColumns, normalize } from "../src/index.ts"
-import { REDACTED_TEXT } from "../src/ingest/scrub/regexes.ts"
+import { REDACTED_TEXT } from "../src/normalize/scrub/regexes.ts"
 
 const PROJECT_ID = Option.getOrThrow(
   Schema.decodeOption(ProjectIdSchema)("00000000-0000-4000-8000-000000000001"),

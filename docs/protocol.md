@@ -6,7 +6,7 @@
 
 - **鉴权**：仅认启用项目的启用 `sentry_key`（请求头优先于查询参数），Envelope 头 `dsn` 不参与鉴权；不实现 `secret_key` 与私有 DSN。
 - **解帧与容错**：未知 item 正常解帧后忽略，结构损坏或超限整包显式 400/429，不静默丢弃；每个 envelope 只映射第一个 `event` 或 `transaction` item；忽略 `content-type`，解压后按实际字节限流，不信任 `content-length`。
-- **提交与去重**：上报成功仅表示 `ingest_inbox` 已持久提交，同 `(project_id, event_id)` 重复上报不覆盖首次任务。
+- **提交与去重**：上报成功仅表示 `ingest_inbox` 已持久提交，同 `(project_id, event_id)` 重复上报不覆盖首次任务；事件在入队前完成归一化与脱敏，队列不承载原始敏感载荷，worker 符号化后再归一化同步符号化帧与 `raw`。
 - **用量与限流**：每次判定必须记 `ingest_outcomes`（按 item/payload 区分 `error` 与 `transaction`），计数与记录同源；`client_report` 须在配额判定前记账，限流不得吞掉 SDK 自报丢弃；仅含 `event` 或 `transaction` item 的 envelope 参与按项目自然小时独立配额。
 - **`sentry-cli` `/api/0/` 偏差**：
   - 端点沿用 Sentry camelCase 与 ISO 时间（内部 API 用 snake_case 与 unix 秒）。

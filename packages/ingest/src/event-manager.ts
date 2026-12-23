@@ -61,7 +61,7 @@ export class EventManager extends Context.Service<
         input: ProjectEvent,
         options: SaveOptions,
       ) {
-        const symbolicated = yield* symbolicateEvent(input).pipe(
+        const symbolicated = yield* symbolicateEvent(input, options.projectRoot).pipe(
           Effect.provideService(ArtifactStore, artifacts),
         )
         const event = yield* decodeProjectEvent(

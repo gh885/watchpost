@@ -1,4 +1,5 @@
 import { ArtifactStore, loadBundle } from "@watchpost/artifacts/service"
+import { normalizeFramePath } from "@watchpost/events"
 import type { Event, ProjectEvent, RawEvent } from "@watchpost/events/interfaces"
 import { Effect, Option, Schema } from "effect"
 
@@ -23,15 +24,24 @@ const decodeDebugMeta = Schema.decodeUnknownOption(
   }),
 )
 
-const debugImages = (raw: RawEvent): readonly DebugImage[] =>
+const debugImages = (raw: RawEvent, projectRoot: Option.Option<string>): readonly DebugImage[] =>
   Option.match(decodeDebugMeta(raw.debug_meta), {
     onNone: () => [],
     onSome: ({ images }) =>
-      images.flatMap((image) =>
-        image.type === "sourcemap" && image.code_file !== undefined && image.debug_id !== undefined
-          ? [{ codeFile: image.code_file, debugId: image.debug_id.toLowerCase() }]
-          : [],
-      ),
+      images.flatMap((image) => {
+        const codeFile = image.code_file
+        const debugId = image.debug_id
+        if (image.type !== "sourcemap" || codeFile === undefined || debugId === undefined) return []
+        return [
+          {
+            codeFile: Option.getOrElse(
+              normalizeFramePath(Option.some(codeFile), projectRoot),
+              () => codeFile,
+            ),
+            debugId: debugId.toLowerCase(),
+          },
+        ]
+      }),
   })
 
 const symbolicateValues = (event: Event, images: readonly DebugImage[], lookup: BundleLookup) => {
@@ -52,8 +62,9 @@ const symbolicateValues = (event: Event, images: readonly DebugImage[], lookup: 
 
 export const symbolicateEvent = Effect.fn("worker.symbolicateEvent")(function* (
   input: ProjectEvent,
+  projectRoot: Option.Option<string>,
 ) {
-  const images = debugImages(input.raw)
+  const images = debugImages(input.raw, projectRoot)
   const artifacts = yield* ArtifactStore
   const bundles = yield* artifacts.bundlesForDebugIds(input.project_id, [
     ...new Set(images.map((image) => image.debugId)),
