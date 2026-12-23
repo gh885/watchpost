@@ -6,8 +6,8 @@
 | --- | ---------------------- | ------ | ------------------------------------------------------------- |
 | 1   | 生产可用的错误监控闭环 | 已完成 | 浏览器与 Node 项目的日常 error 值班（Issues + Webhook 告警）  |
 | 2   | 性能与发布诊断         | 已完成 | APM 基础（Tracing / Performance）与进阶错误分诊               |
-| 3   | 核心闭环补齐           | 进行中 | 生产可用值班告警、跨项目分布式 Trace、附件与用户反馈          |
-| 4   | 发现面与团队落地       | 未开始 | Crons / Uptime 监控（替代独立拨测）、OIDC SSO、SCM 集成与审计 |
+| 3   | 核心闭环补齐           | 已完成 | 生产可用值班告警、跨项目分布式 Trace、附件与用户反馈          |
+| 4   | 发现面与团队落地       | 进行中 | Crons / Uptime 监控（替代独立拨测）、OIDC SSO、SCM 集成与审计 |
 | 5   | 深度与规模             | 未开始 | 分区/清理、写入锁争用、聚合查询性能、压测与水平扩展           |
 
 ## 第 1 期（已完成，2026-12-13）
@@ -18,15 +18,13 @@
 
 Release、Issue 合并/条件忽略/高级搜索、Transaction/Trace 性能页面与聚合、按类别独立配额与用量界面、8 类性能问题检测及对应 Issue 视图。评论归入 Issue 活动/协作子系统（见[架构](architecture.md)）。
 
-## 第 3 期：核心闭环补齐（进行中）
+## 第 3 期（已完成，2026-12-22）
 
-1. ~~**告警补全**~~（已完成）：规则按 `environment` 过滤（含 `event_frequency` 环境窗口隔离）+ 邮件（SMTP）投递渠道。
-2. ~~**跨项目 Trace**~~（已完成）：同组织多项目共享 `trace_id` 的联合查询与链路视图（保留根 transaction `parent_span_id` 串起分布式调用链）。
-3. **上下文补齐**：事件附件（Attachments）与用户反馈（User Feedback）。
+告警规则按 `environment` 过滤（含 `event_frequency` 环境窗口隔离）+ SMTP 邮件投递、同组织跨项目分布式 Trace 联合查询与链路视图、事件附件（Attachments）与用户反馈（User Feedback）。
 
-## 第 4 期：发现面与团队落地
+## 第 4 期：发现面与团队落地（进行中）
 
-1. **轻量发现面**：Crons（定时任务心跳与超时告警）+ Uptime（HTTP 周期拨测与告警）。
+1. **轻量发现面**：~~**Crons**~~（已完成：定时任务心跳 `check_in` Envelope 与轻量 `curl` 签到、漏签/超时周期检测、故障与恢复 Outbox 通知及 `/monitors` 控制台页面）+ Uptime（HTTP 周期拨测与告警）。
 2. **团队落地**：通用 OIDC SSO、基础 SCM 集成（GitHub / GitLab commit 关联与 Suspect Commits）、基础审计日志。
 
 ## 范围边界（不纳入当前全 Postgres 广度线）
@@ -38,7 +36,7 @@ Release、Issue 合并/条件忽略/高级搜索、Transaction/Trace 性能页�
 
 ## 已知缺口
 
-- 接入：缺 `store`/`security` 端点、单 item 体积上限、附件、独立 span envelope item、采样与项目级脱敏开关。
+- 接入：缺 `store`/`security` 端点、独立 span envelope item、采样与项目级脱敏开关。
 - Issue：缺通配符、聚合字段、`first_release`/`regressed_in_release`、批量删除、Until escalating；事件搜索不支持自由文本；存量未回填 `events.tags`/`events.span_id`。
 - Trace：缺自定义 Apdex 阈值（当前固定 `300ms`）、项目级性能检测阈值覆盖与对应控制台页面；只接收 transaction 内嵌 `spans`；存量未回填 `spans.user_key`。
 - 告警：缺用户数阈值、命中分页、批量重试与渠道侧脱敏。

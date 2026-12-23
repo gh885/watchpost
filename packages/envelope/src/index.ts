@@ -1,4 +1,15 @@
 export { decodeAttachments, type DecodedAttachment } from "./attachment.ts"
+export {
+  CHECKIN_ENVELOPE_STATUS_VALUES,
+  CheckInErrorSchema,
+  decodeCheckIns,
+  UnreadableCheckIn,
+  type CheckInEnvelopeStatus,
+  type CheckInErrorCode,
+  type DecodedCheckIn,
+  type DecodedMonitorConfig,
+  type DecodedMonitorSchedule,
+} from "./check-in.ts"
 export { decodeEvent, UnreadableEvent, type DecodedEvent } from "./event.ts"
 export {
   decodeFeedback,

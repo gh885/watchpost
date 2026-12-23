@@ -14,7 +14,6 @@ import { Route as AuthRouteImport } from './routes/_auth'
 import { Route as AppIndexRouteImport } from './routes/_app/index'
 import { Route as AppProjectRouteImport } from './routes/_app/_project'
 import { Route as AppDashboardsRouteImport } from './routes/_app/dashboards'
-import { Route as AppMonitorsRouteImport } from './routes/_app/monitors'
 import { Route as AppSettingsRouteImport } from './routes/_app/settings'
 import { Route as AuthLoginRouteImport } from './routes/_auth/login'
 import { Route as AuthResetPasswordRouteImport } from './routes/_auth/reset-password'
@@ -28,6 +27,8 @@ import { Route as AppProjectEventsIndexRouteImport } from './routes/_app/_projec
 import { Route as AppProjectEventsEventIdRouteImport } from './routes/_app/_project/events/$eventId'
 import { Route as AppProjectIssuesIndexRouteImport } from './routes/_app/_project/issues/index'
 import { Route as AppProjectIssuesIssueIdRouteImport } from './routes/_app/_project/issues/$issueId'
+import { Route as AppProjectMonitorsIndexRouteImport } from './routes/_app/_project/monitors/index'
+import { Route as AppProjectMonitorsMonitorIdRouteImport } from './routes/_app/_project/monitors/$monitorId'
 import { Route as AppProjectPerformanceIndexRouteImport } from './routes/_app/_project/performance/index'
 import { Route as AppProjectPerformanceSummaryRouteImport } from './routes/_app/_project/performance/summary'
 import { Route as AppProjectTracesIndexRouteImport } from './routes/_app/_project/traces/index'
@@ -71,11 +72,6 @@ const AppProjectRoute = AppProjectRouteImport.update({
 const AppDashboardsRoute = AppDashboardsRouteImport.update({
   id: '/dashboards',
   path: '/dashboards',
-  getParentRoute: () => AppRoute,
-} as any)
-const AppMonitorsRoute = AppMonitorsRouteImport.update({
-  id: '/monitors',
-  path: '/monitors',
   getParentRoute: () => AppRoute,
 } as any)
 const AppSettingsRoute = AppSettingsRouteImport.update({
@@ -143,6 +139,17 @@ const AppProjectIssuesIssueIdRoute = AppProjectIssuesIssueIdRouteImport.update({
   path: '/$issueId',
   getParentRoute: () => AppProjectIssuesRoute,
 } as any)
+const AppProjectMonitorsIndexRoute = AppProjectMonitorsIndexRouteImport.update({
+  id: '/monitors/',
+  path: '/monitors/',
+  getParentRoute: () => AppProjectRoute,
+} as any)
+const AppProjectMonitorsMonitorIdRoute =
+  AppProjectMonitorsMonitorIdRouteImport.update({
+    id: '/monitors/$monitorId',
+    path: '/monitors/$monitorId',
+    getParentRoute: () => AppProjectRoute,
+  } as any)
 const AppProjectPerformanceIndexRoute =
   AppProjectPerformanceIndexRouteImport.update({
     id: '/',
@@ -277,7 +284,6 @@ const AppSettingsProjectsProjectIdSourceMapsBundleIdRoute =
 export interface FileRoutesByFullPath {
   '/': typeof AppIndexRoute
   '/dashboards': typeof AppDashboardsRoute
-  '/monitors': typeof AppMonitorsRoute
   '/settings': typeof AppSettingsRouteWithChildren
   '/login': typeof AuthLoginRoute
   '/reset-password': typeof AuthResetPasswordRoute
@@ -289,6 +295,7 @@ export interface FileRoutesByFullPath {
   '/settings/': typeof AppSettingsIndexRoute
   '/events/$eventId': typeof AppProjectEventsEventIdRoute
   '/issues/$issueId': typeof AppProjectIssuesIssueIdRoute
+  '/monitors/$monitorId': typeof AppProjectMonitorsMonitorIdRoute
   '/performance/summary': typeof AppProjectPerformanceSummaryRoute
   '/traces/$traceId': typeof AppProjectTracesTraceIdRoute
   '/settings/account/$section': typeof AppSettingsAccountSectionRoute
@@ -298,6 +305,7 @@ export interface FileRoutesByFullPath {
   '/settings/projects/$projectId': typeof AppSettingsProjectsProjectIdRouteWithChildren
   '/events/': typeof AppProjectEventsIndexRoute
   '/issues/': typeof AppProjectIssuesIndexRoute
+  '/monitors/': typeof AppProjectMonitorsIndexRoute
   '/performance/': typeof AppProjectPerformanceIndexRoute
   '/traces/': typeof AppProjectTracesIndexRoute
   '/events/releases/$version': typeof AppProjectEventsReleasesVersionRoute
@@ -317,7 +325,6 @@ export interface FileRoutesByFullPath {
 export interface FileRoutesByTo {
   '/': typeof AppIndexRoute
   '/dashboards': typeof AppDashboardsRoute
-  '/monitors': typeof AppMonitorsRoute
   '/login': typeof AuthLoginRoute
   '/reset-password': typeof AuthResetPasswordRoute
   '/settings/account': typeof AppSettingsAccountRouteWithChildren
@@ -325,6 +332,7 @@ export interface FileRoutesByTo {
   '/settings': typeof AppSettingsIndexRoute
   '/events/$eventId': typeof AppProjectEventsEventIdRoute
   '/issues/$issueId': typeof AppProjectIssuesIssueIdRoute
+  '/monitors/$monitorId': typeof AppProjectMonitorsMonitorIdRoute
   '/performance/summary': typeof AppProjectPerformanceSummaryRoute
   '/traces/$traceId': typeof AppProjectTracesTraceIdRoute
   '/settings/account/$section': typeof AppSettingsAccountSectionRoute
@@ -332,6 +340,7 @@ export interface FileRoutesByTo {
   '/settings/organization/stats': typeof AppSettingsOrganizationStatsRoute
   '/events': typeof AppProjectEventsIndexRoute
   '/issues': typeof AppProjectIssuesIndexRoute
+  '/monitors': typeof AppProjectMonitorsIndexRoute
   '/performance': typeof AppProjectPerformanceIndexRoute
   '/traces': typeof AppProjectTracesIndexRoute
   '/events/releases/$version': typeof AppProjectEventsReleasesVersionRoute
@@ -354,7 +363,6 @@ export interface FileRoutesById {
   '/_auth': typeof AuthRouteWithChildren
   '/_app/_project': typeof AppProjectRouteWithChildren
   '/_app/dashboards': typeof AppDashboardsRoute
-  '/_app/monitors': typeof AppMonitorsRoute
   '/_app/settings': typeof AppSettingsRouteWithChildren
   '/_auth/login': typeof AuthLoginRoute
   '/_auth/reset-password': typeof AuthResetPasswordRoute
@@ -367,6 +375,7 @@ export interface FileRoutesById {
   '/_app/settings/': typeof AppSettingsIndexRoute
   '/_app/_project/events/$eventId': typeof AppProjectEventsEventIdRoute
   '/_app/_project/issues/$issueId': typeof AppProjectIssuesIssueIdRoute
+  '/_app/_project/monitors/$monitorId': typeof AppProjectMonitorsMonitorIdRoute
   '/_app/_project/performance/summary': typeof AppProjectPerformanceSummaryRoute
   '/_app/_project/traces/$traceId': typeof AppProjectTracesTraceIdRoute
   '/_app/settings/account/$section': typeof AppSettingsAccountSectionRoute
@@ -376,6 +385,7 @@ export interface FileRoutesById {
   '/_app/settings/projects/$projectId': typeof AppSettingsProjectsProjectIdRouteWithChildren
   '/_app/_project/events/': typeof AppProjectEventsIndexRoute
   '/_app/_project/issues/': typeof AppProjectIssuesIndexRoute
+  '/_app/_project/monitors/': typeof AppProjectMonitorsIndexRoute
   '/_app/_project/performance/': typeof AppProjectPerformanceIndexRoute
   '/_app/_project/traces/': typeof AppProjectTracesIndexRoute
   '/_app/_project/events/releases/$version': typeof AppProjectEventsReleasesVersionRoute
@@ -397,7 +407,6 @@ export interface FileRouteTypes {
   fullPaths:
     | '/'
     | '/dashboards'
-    | '/monitors'
     | '/settings'
     | '/login'
     | '/reset-password'
@@ -409,6 +418,7 @@ export interface FileRouteTypes {
     | '/settings/'
     | '/events/$eventId'
     | '/issues/$issueId'
+    | '/monitors/$monitorId'
     | '/performance/summary'
     | '/traces/$traceId'
     | '/settings/account/$section'
@@ -418,6 +428,7 @@ export interface FileRouteTypes {
     | '/settings/projects/$projectId'
     | '/events/'
     | '/issues/'
+    | '/monitors/'
     | '/performance/'
     | '/traces/'
     | '/events/releases/$version'
@@ -437,7 +448,6 @@ export interface FileRouteTypes {
   to:
     | '/'
     | '/dashboards'
-    | '/monitors'
     | '/login'
     | '/reset-password'
     | '/settings/account'
@@ -445,6 +455,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/events/$eventId'
     | '/issues/$issueId'
+    | '/monitors/$monitorId'
     | '/performance/summary'
     | '/traces/$traceId'
     | '/settings/account/$section'
@@ -452,6 +463,7 @@ export interface FileRouteTypes {
     | '/settings/organization/stats'
     | '/events'
     | '/issues'
+    | '/monitors'
     | '/performance'
     | '/traces'
     | '/events/releases/$version'
@@ -473,7 +485,6 @@ export interface FileRouteTypes {
     | '/_auth'
     | '/_app/_project'
     | '/_app/dashboards'
-    | '/_app/monitors'
     | '/_app/settings'
     | '/_auth/login'
     | '/_auth/reset-password'
@@ -486,6 +497,7 @@ export interface FileRouteTypes {
     | '/_app/settings/'
     | '/_app/_project/events/$eventId'
     | '/_app/_project/issues/$issueId'
+    | '/_app/_project/monitors/$monitorId'
     | '/_app/_project/performance/summary'
     | '/_app/_project/traces/$traceId'
     | '/_app/settings/account/$section'
@@ -495,6 +507,7 @@ export interface FileRouteTypes {
     | '/_app/settings/projects/$projectId'
     | '/_app/_project/events/'
     | '/_app/_project/issues/'
+    | '/_app/_project/monitors/'
     | '/_app/_project/performance/'
     | '/_app/_project/traces/'
     | '/_app/_project/events/releases/$version'
@@ -552,13 +565,6 @@ declare module '@tanstack/react-router' {
       path: '/dashboards'
       fullPath: '/dashboards'
       preLoaderRoute: typeof AppDashboardsRouteImport
-      parentRoute: typeof AppRoute
-    }
-    '/_app/monitors': {
-      id: '/_app/monitors'
-      path: '/monitors'
-      fullPath: '/monitors'
-      preLoaderRoute: typeof AppMonitorsRouteImport
       parentRoute: typeof AppRoute
     }
     '/_app/settings': {
@@ -651,6 +657,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/issues/$issueId'
       preLoaderRoute: typeof AppProjectIssuesIssueIdRouteImport
       parentRoute: typeof AppProjectIssuesRoute
+    }
+    '/_app/_project/monitors/': {
+      id: '/_app/_project/monitors/'
+      path: '/monitors'
+      fullPath: '/monitors/'
+      preLoaderRoute: typeof AppProjectMonitorsIndexRouteImport
+      parentRoute: typeof AppProjectRoute
+    }
+    '/_app/_project/monitors/$monitorId': {
+      id: '/_app/_project/monitors/$monitorId'
+      path: '/monitors/$monitorId'
+      fullPath: '/monitors/$monitorId'
+      preLoaderRoute: typeof AppProjectMonitorsMonitorIdRouteImport
+      parentRoute: typeof AppProjectRoute
     }
     '/_app/_project/performance/': {
       id: '/_app/_project/performance/'
@@ -858,7 +878,9 @@ interface AppProjectRouteChildren {
   AppProjectEventsRoute: typeof AppProjectEventsRouteWithChildren
   AppProjectIssuesRoute: typeof AppProjectIssuesRouteWithChildren
   AppProjectPerformanceRoute: typeof AppProjectPerformanceRouteWithChildren
+  AppProjectMonitorsMonitorIdRoute: typeof AppProjectMonitorsMonitorIdRoute
   AppProjectTracesTraceIdRoute: typeof AppProjectTracesTraceIdRoute
+  AppProjectMonitorsIndexRoute: typeof AppProjectMonitorsIndexRoute
   AppProjectTracesIndexRoute: typeof AppProjectTracesIndexRoute
 }
 
@@ -866,7 +888,9 @@ const AppProjectRouteChildren: AppProjectRouteChildren = {
   AppProjectEventsRoute: AppProjectEventsRouteWithChildren,
   AppProjectIssuesRoute: AppProjectIssuesRouteWithChildren,
   AppProjectPerformanceRoute: AppProjectPerformanceRouteWithChildren,
+  AppProjectMonitorsMonitorIdRoute: AppProjectMonitorsMonitorIdRoute,
   AppProjectTracesTraceIdRoute: AppProjectTracesTraceIdRoute,
+  AppProjectMonitorsIndexRoute: AppProjectMonitorsIndexRoute,
   AppProjectTracesIndexRoute: AppProjectTracesIndexRoute,
 }
 
@@ -982,7 +1006,6 @@ const AppSettingsRouteWithChildren = AppSettingsRoute._addFileChildren(
 interface AppRouteChildren {
   AppProjectRoute: typeof AppProjectRouteWithChildren
   AppDashboardsRoute: typeof AppDashboardsRoute
-  AppMonitorsRoute: typeof AppMonitorsRoute
   AppSettingsRoute: typeof AppSettingsRouteWithChildren
   AppIndexRoute: typeof AppIndexRoute
 }
@@ -990,7 +1013,6 @@ interface AppRouteChildren {
 const AppRouteChildren: AppRouteChildren = {
   AppProjectRoute: AppProjectRouteWithChildren,
   AppDashboardsRoute: AppDashboardsRoute,
-  AppMonitorsRoute: AppMonitorsRoute,
   AppSettingsRoute: AppSettingsRouteWithChildren,
   AppIndexRoute: AppIndexRoute,
 }

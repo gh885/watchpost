@@ -18,6 +18,7 @@
     "@watchpost/eventstore": "workspace:*",
     "@watchpost/failure": "workspace:*",
     "@watchpost/inbox": "workspace:*",
+    "@watchpost/monitors": "workspace:*",
     "@watchpost/postgres": "workspace:*",
     "@watchpost/projects": "workspace:*",
     "@watchpost/runtime": "workspace:*",

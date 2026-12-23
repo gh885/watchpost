@@ -14,7 +14,7 @@ export class WebhookPolicy extends Context.Service<
   { readonly allowPrivateTargets: boolean }
 >()("watchpost/api/WebhookPolicy") {}
 
-const validateActions = (
+export const validateAlertActions = (
   actions: readonly AlertAction[],
   policy: { readonly allowPrivateTargets: boolean },
 ) =>
@@ -56,7 +56,7 @@ export const alertsHandlers = HttpApiBuilder.group(api, "alerts", (handlers) =>
       }),
       createAlertRule: Effect.fn("alerts.createRule")(function* ({ payload }) {
         const projectId = yield* requireProject("alert:write")
-        yield* validateActions(payload.actions, webhookPolicy)
+        yield* validateAlertActions(payload.actions, webhookPolicy)
         const rule = yield* store.createRule({
           projectId,
           ...payload,
@@ -67,7 +67,7 @@ export const alertsHandlers = HttpApiBuilder.group(api, "alerts", (handlers) =>
       updateAlertRule: Effect.fn("alerts.updateRule")(function* ({ params, payload }) {
         const projectId = yield* requireProject("alert:write")
         yield* Effect.annotateCurrentSpan({ ruleId: params.ruleId })
-        yield* validateActions(payload.actions, webhookPolicy)
+        yield* validateAlertActions(payload.actions, webhookPolicy)
         const updated = yield* requireFound(
           store.updateRule(projectId, params.ruleId, {
             ...payload,

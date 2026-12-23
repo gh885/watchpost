@@ -8,6 +8,7 @@ import {
 import { events } from "@watchpost/eventstore/db/schema"
 import { ingestQueueLayer, outcomeStoreLayer } from "@watchpost/inbox/db"
 import { actionLogLayer, issueStoreLayer } from "@watchpost/issues/db"
+import { cronMonitorStoreLayer, monitorNotificationOutboxLayer } from "@watchpost/monitors/db"
 import { releaseStoreLayer } from "@watchpost/releases/db"
 import type { SmtpConfig } from "@watchpost/runtime"
 import { webCryptoLayer } from "@watchpost/runtime/runtime"
@@ -16,7 +17,7 @@ import { Layer, Option } from "effect"
 
 import { alertConsumer } from "./alert-consumer.ts"
 import { consumer } from "./consumer.ts"
-import { deliveryConsumer } from "./delivery-consumer.ts"
+import { deliveryConsumer, monitorDeliveryConsumer } from "./delivery-consumer.ts"
 import { smtpEmailSenderLayer } from "./email-sender.ts"
 import { EventManager } from "./event-manager.ts"
 import { webhookHttpClientLayer } from "./webhook-http.ts"
@@ -54,6 +55,8 @@ export const workerStoresLayer = (options: { readonly artifactsRetentionDays: nu
       actionLogLayer,
       alertStoreLayer,
       notificationOutboxLayer,
+      cronMonitorStoreLayer,
+      monitorNotificationOutboxLayer,
       ingestQueueLayer,
       outcomeStoreLayer,
     ),
@@ -65,6 +68,10 @@ export const workerConsumersLayer = (options: WorkerConsumersOptions) =>
     consumer(options),
     alertConsumer(options),
     deliveryConsumer({
+      pollMilliseconds: options.pollMilliseconds,
+      maxAttempts: options.deliveryMaxAttempts,
+    }),
+    monitorDeliveryConsumer({
       pollMilliseconds: options.pollMilliseconds,
       maxAttempts: options.deliveryMaxAttempts,
     }),

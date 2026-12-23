@@ -1,4 +1,3 @@
-import { formatAlertEmail, type NotificationPayload } from "@watchpost/alerts"
 import type { SmtpConfig } from "@watchpost/runtime"
 import { Context, Data, Effect, Layer, Option, Predicate, Redacted } from "effect"
 import { createTransport } from "nodemailer"
@@ -21,12 +20,14 @@ const smtpResponseCode = (cause: unknown): Option.Option<number> => {
 export type EmailMessage = {
   readonly deliveryId: string
   readonly to: string
-  readonly payload: NotificationPayload
+  readonly subject: string
+  readonly text: string
 }
 
 export class EmailSender extends Context.Service<
   EmailSender,
   {
+    readonly consoleUrl: string
     readonly send: (message: EmailMessage) => Effect.Effect<DeliveryExecution<void, string>>
   }
 >()("watchpost/worker/EmailSender") {}
@@ -70,6 +71,7 @@ export const smtpEmailSenderLayer = (options: {
       })
 
       return EmailSender.of({
+        consoleUrl: options.consoleUrl,
         send: Effect.fn("notification.email")(function* (message) {
           if (Option.isNone(configured)) {
             yield* Effect.logWarning("SMTP 未配置，跳过邮件投递", {
@@ -83,16 +85,13 @@ export const smtpEmailSenderLayer = (options: {
             } as const
           }
           const { config, transporter } = configured.value
-          const formatted = formatAlertEmail(message.payload, {
-            consoleUrl: options.consoleUrl,
-          })
           return yield* Effect.tryPromise({
             try: () =>
               transporter.sendMail({
                 from: config.from,
                 to: message.to,
-                subject: formatted.subject,
-                text: formatted.text,
+                subject: message.subject,
+                text: message.text,
                 headers: { "X-Watchpost-Delivery": message.deliveryId },
               }),
             catch: (cause) =>

@@ -28,33 +28,51 @@ import {
   HttpApiMiddleware,
 } from "effect/http-api"
 
+import { CronPingPayloadSchema, handleCronPing } from "./crons/handler.ts"
 import { handleEnvelope } from "./envelope/handler.ts"
 
 const api = HttpApi.make("relay")
   .add(healthGroup)
   .add(
-    HttpApiGroup.make("envelope").add(
-      HttpApiEndpoint.post("envelope", "/api/:projectId/envelope/", {
-        params: Schema.Struct({ projectId: ProjectIdSchema }),
-        success: Schema.Struct({ id: Schema.NullOr(Schema.String) }),
-        error: [
-          UnauthenticatedError,
-          DeniedError,
-          TimeoutError,
-          DefectError,
-          InvalidError,
-          UnsupportedProtocolVersion,
-          InvalidEnvelope,
-          InvalidPayload,
-          TooLargeError,
-          RateLimited,
-          CorruptError,
-          NotFoundError,
-          PayloadTooLarge,
-          UnavailableError,
-        ],
-      }),
-    ),
+    HttpApiGroup.make("envelope")
+      .add(
+        HttpApiEndpoint.post("envelope", "/api/:projectId/envelope/", {
+          params: Schema.Struct({ projectId: ProjectIdSchema }),
+          success: Schema.Struct({ id: Schema.NullOr(Schema.String) }),
+          error: [
+            UnauthenticatedError,
+            DeniedError,
+            TimeoutError,
+            DefectError,
+            InvalidError,
+            UnsupportedProtocolVersion,
+            InvalidEnvelope,
+            InvalidPayload,
+            TooLargeError,
+            RateLimited,
+            CorruptError,
+            NotFoundError,
+            PayloadTooLarge,
+            UnavailableError,
+          ],
+        }),
+      )
+      .add(
+        HttpApiEndpoint.post("cronPing", "/api/:projectId/crons/:slug/checkin", {
+          params: Schema.Struct({ projectId: ProjectIdSchema, slug: Schema.String }),
+          payload: CronPingPayloadSchema,
+          success: Schema.Struct({ id: Schema.String, status: Schema.String }),
+          error: [
+            UnauthenticatedError,
+            DeniedError,
+            InvalidError,
+            UnsupportedProtocolVersion,
+            NotFoundError,
+            CorruptError,
+            UnavailableError,
+          ],
+        }),
+      ),
   )
   .middleware(HttpApiMiddleware.ProblemDetails)
 
@@ -62,7 +80,7 @@ export const apiRoutes = HttpApiBuilder.layer(api).pipe(
   Layer.provide([
     HttpApiBuilder.group(api, "health", (handlers) => handlers.handleAll(databaseHealth)),
     HttpApiBuilder.group(api, "envelope", (handlers) =>
-      handlers.handleRaw("envelope", handleEnvelope),
+      handlers.handleRaw("envelope", handleEnvelope).handle("cronPing", handleCronPing),
     ),
   ]),
   Layer.provide(HttpApiMiddleware.layerProblemDetails()),

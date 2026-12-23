@@ -1,8 +1,11 @@
 import { InvalidPayload, PayloadTooLarge } from "@watchpost/contract"
 import {
   decodeAttachments,
+  decodeCheckIns,
   decodeFeedback,
+  type CheckInErrorCode,
   type DecodedAttachment,
+  type DecodedCheckIn,
   type DecodedFeedback,
   type Envelope,
   type FeedbackErrorCode,
@@ -12,6 +15,7 @@ import { MAX_ATTACHMENT_BYTES } from "@watchpost/eventstore"
 import { AttachmentStore, UserFeedbackStore } from "@watchpost/eventstore/service"
 import type { DataCategory } from "@watchpost/inbox"
 import type { IngestError, OutcomeRecord } from "@watchpost/inbox/service"
+import { CronMonitorStore } from "@watchpost/monitors/service"
 import type { Db } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects"
 import { Effect, Option, Schema } from "effect"
@@ -22,6 +26,14 @@ const FEEDBACK_ERROR_DETAIL = {
   EmptyMessage: "用户反馈内容不能为空",
   MessageTooLarge: "用户反馈内容超出 4096 字符上限",
 } satisfies Record<FeedbackErrorCode, string>
+
+const CHECKIN_ERROR_DETAIL = {
+  MalformedPayload: "Cron 签到载荷无法解析",
+  InvalidCheckInId: "check_in_id 必须为 32 位十六进制 UUID",
+  InvalidMonitorSlug: "monitor_slug 不能为空且只能包含字母、数字、下划线或连字符",
+  InvalidStatus: "签到状态仅支持 ok、error 或 in_progress",
+  InvalidDuration: "签到耗时必须为合法的非负秒数且不超过 7 天",
+} satisfies Record<CheckInErrorCode, string>
 
 const decodeEventId = Schema.decodeUnknownOption(EventIdSchema)
 
@@ -39,6 +51,14 @@ export const readFeedback = Effect.fnUntraced(function* (envelope: Envelope) {
   return yield* decodeFeedback(envelope).pipe(
     Effect.mapError(
       ({ reason }) => new InvalidPayload({ detail: FEEDBACK_ERROR_DETAIL[reason], reason }),
+    ),
+  )
+})
+
+export const readCheckIns = Effect.fnUntraced(function* (envelope: Envelope) {
+  return yield* decodeCheckIns(envelope).pipe(
+    Effect.mapError(
+      ({ reason }) => new InvalidPayload({ detail: CHECKIN_ERROR_DETAIL[reason], reason }),
     ),
   )
 })
@@ -148,4 +168,50 @@ export const persistFeedback = Effect.fnUntraced(function* ({
       ignore: true,
     })
   }
+})
+
+export const persistCheckIns = Effect.fnUntraced(function* ({
+  projectId,
+  checkIns,
+  receivedAt,
+  recordOutcome,
+}: {
+  readonly projectId: ProjectId
+  readonly checkIns: readonly DecodedCheckIn[]
+  readonly receivedAt: number
+  readonly recordOutcome: OutcomeRecorder
+}) {
+  if (checkIns.length === 0) return Option.none<string>()
+  const store = yield* CronMonitorStore
+  let lastGuid: Option.Option<string> = Option.none()
+  for (const checkIn of checkIns) {
+    const result = yield* store.recordCheckIn({
+      projectId,
+      monitorSlug: checkIn.monitor_slug,
+      checkInId: checkIn.check_in_id,
+      useLatest: checkIn.use_latest,
+      status: checkIn.status,
+      environment: checkIn.environment,
+      durationMs: checkIn.duration_ms,
+      release: checkIn.release,
+      traceId: checkIn.trace_id,
+      monitorConfig: checkIn.monitor_config,
+      receivedAt,
+    })
+    if (result.outcome === "accepted") {
+      lastGuid = Option.some(result.checkIn.guid)
+      yield* recordOutcome("accepted", {
+        eventId: result.checkIn.guid,
+        category: "monitor",
+      })
+    } else {
+      yield* recordOutcome("filtered", {
+        ...(Option.isSome(checkIn.check_in_id) ? { eventId: checkIn.check_in_id.value } : {}),
+        reason: result.reason,
+        category: "monitor",
+        ignore: true,
+      })
+    }
+  }
+  return lastGuid
 })

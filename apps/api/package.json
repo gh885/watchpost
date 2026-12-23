@@ -20,6 +20,7 @@
     "@watchpost/identity": "workspace:*",
     "@watchpost/inbox": "workspace:*",
     "@watchpost/issues": "workspace:*",
+    "@watchpost/monitors": "workspace:*",
     "@watchpost/postgres": "workspace:*",
     "@watchpost/projects": "workspace:*",
     "@watchpost/releases": "workspace:*",

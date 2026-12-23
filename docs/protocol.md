@@ -4,13 +4,13 @@
 
 ## 上报与鉴权
 
-- `POST /api/:projectId/envelope/` 接收上报，`GET /health` 探活。
+- `POST /api/:projectId/envelope/` 接收上报，`POST /api/:projectId/crons/:slug/checkin` 接收轻量 HTTP Cron 签到（同 DSN `sentry_key` 鉴权），`GET /health` 探活。
 - `sentry_key` 从查询参数与 `X-Sentry-Auth` 合并读取（请求头优先），须属启用项目的启用 key；`sentry_version` 提供时须为 `7`；Envelope 头 `dsn` 不参与鉴权。
-- 忽略 `content-type`，支持 gzip；解压后体积上限默认 `1 MiB`，不依赖 `content-length`。
+- 忽略 `content-type`，支持 gzip；解压后整包体积上限默认 `10 MiB`（单 event/transaction item 上限 `1 MiB`，单 attachment 上限 `10 MiB`），不依赖 `content-length`。
 
 ## 解帧与映射
 
-按 `\n` 解帧，支持显式 length 与单行隐式载荷；JSON 接受末尾 `\r`，显式长度后须为 `\n` 或结束。未知 item 正常解帧后忽略，结构损坏则整包 400。只映射第一个 `event` 或 `transaction` item；`event_id` 载荷优先、其次头、缺失生成（非法 32 位十六进制返回 400）；`timestamp` 无效取当前时间并钳制未来时间；`transaction` item 缺 `type` 映射为 `transaction`，其余缺省或 `default` 映射为 `error`。正文脱敏见[脱敏](scrubbing.md)，样本见 `tests/fixtures/envelope/`。
+按 `\n` 解帧，支持显式 length 与单行隐式载荷；JSON 接受末尾 `\r`，显式长度后须为 `\n` 或结束。未知 item 正常解帧后忽略，结构损坏则整包 400。只映射第一个 `event` 或 `transaction` item；`event_id` 载荷优先、其次头、缺失生成（非法 32 位十六进制返回 400）；`timestamp` 无效取当前时间并钳制未来时间；`transaction` item 缺 `type` 映射为 `transaction`，其余缺省或 `default` 映射为 `error`。同时解析 `attachment`、`feedback` / `user_report` 与 `check_in`（Cron 签到，支持 `monitor_config` 自动创建/更新与全零 `check_in_id` 匹配最新 `in_progress`）item。正文脱敏见[脱敏](scrubbing.md)，样本见 `tests/fixtures/envelope/`。
 
 ## 响应、用量与限流
 

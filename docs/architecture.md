@@ -4,7 +4,7 @@
 
 - `apps/worker` 持有事件编排（领取、退避、并发与跨领域事务 `event-manager.ts`）；`apps/ops` 只做 CLI 装配；`packages/testing` 仅限 `devDependencies`。
 - `packages/events` 与 `packages/symbolication` 只放纯逻辑；`packages/failure` 持有 9 个客户端可见失败类；`packages/wire` 只共享双端线格式；`packages/contract` 只描述 HTTP 契约。
-- 领域包（`eventstore`、`issues`、`identity`、`projects`、`inbox`、`alerts`、`artifacts`、`releases`、`traces`）各自持有模型与存储，统一四个出口：根入口（Schema/Brand ID/纯函数）、`./service`（`Context.Service`）、`./db`（Layer 与运维操作）、`./db/schema`（Drizzle 表）。依赖单向：模型 ← 服务 ← 表 ← 存储实现；浏览器与契约只引根入口。
+- 领域包（`eventstore`、`issues`、`identity`、`projects`、`inbox`、`alerts`、`artifacts`、`releases`、`traces`、`monitors`）各自持有模型与存储，统一四个出口：根入口（Schema/Brand ID/纯函数）、`./service`（`Context.Service`）、`./db`（Layer 与运维操作）、`./db/schema`（Drizzle 表）。依赖单向：模型 ← 服务 ← 表 ← 存储实现；浏览器与契约只引根入口。
 
 ## 错误与可观测性
 

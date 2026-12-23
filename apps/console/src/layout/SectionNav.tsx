@@ -103,9 +103,18 @@ export function SectionNav({ section }: { readonly section: SectionId }) {
               <span>{t("performance.traces")}</span>
             </NavMenuLink>
           </SidebarMenu>
+        ) : section === "monitors" ? (
+          <SidebarMenu className="console-section-menu">
+            <NavMenuLink
+              to="/monitors"
+              isActive={pathname === "/monitors" || pathname.startsWith("/monitors/")}
+            >
+              <span>{t("monitors.crons")}</span>
+            </NavMenuLink>
+          </SidebarMenu>
         ) : (
           <SidebarMenu className="console-section-menu">
-            <NavMenuLink to={section === "dashboards" ? "/dashboards" : "/monitors"} isActive>
+            <NavMenuLink to="/dashboards" isActive>
               <span>{sectionLabel(t, section)}</span>
             </NavMenuLink>
           </SidebarMenu>

@@ -7,7 +7,10 @@ export default defineConfig({
   usage: { calls: [{ callee: "pageHead", key: 0 }] },
   extract: {
     ignoreCallees: ["cn", "cva"],
-    ignoreByFile: { "src/ui/components/ui/**": ["/.*/"] },
+    ignoreByFile: {
+      "src/ui/components/ui/**": ["/.*/"],
+      "src/domains/monitors/snippets.ts": ["/.*/"],
+    },
   },
   write: { sort: "binary" },
   checks: { "hard-string": "warning", glossary: "warning" },

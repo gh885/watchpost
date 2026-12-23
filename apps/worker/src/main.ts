@@ -7,6 +7,7 @@ import { Layer } from "effect"
 
 import { actionConsumer } from "./action-consumer.ts"
 import { workerConfig } from "./config.ts"
+import { cronClockSweep } from "./cron-clock.ts"
 import { workerHealthLayer } from "./health.ts"
 import { workerConsumersLayer, workerStoresLayer } from "./layer.ts"
 import { pruner, snoozeExpiry } from "./pruner.ts"
@@ -16,6 +17,7 @@ launch(workerConfig, (config) =>
     workerHealthLayer,
     workerConsumersLayer(config),
     actionConsumer(config),
+    cronClockSweep,
     pruner(config.eventRetentionDays, config.inboxRetentionDays),
     snoozeExpiry,
   ).pipe(

@@ -19,6 +19,7 @@ export const DATA_CATEGORY_VALUES = [
   "transaction",
   "attachment",
   "feedback",
+  "monitor",
   "default",
 ] as const
 

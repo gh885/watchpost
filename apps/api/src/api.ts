@@ -9,6 +9,7 @@ import { configHandlers } from "./config/handler.ts"
 import { eventsHandlers } from "./events/handler.ts"
 import { feedbackHandlers } from "./feedback/handler.ts"
 import { issuesHandlers } from "./issues/handler.ts"
+import { monitorsHandlers } from "./monitors/handler.ts"
 import { projectsHandlers } from "./projects/handler.ts"
 import { releasesHandlers } from "./releases/handler.ts"
 import { tokensHandlers } from "./tokens/handler.ts"
@@ -33,6 +34,7 @@ export const apiRoutes = (options?: { readonly exposeDocs?: boolean }) => {
       tokensHandlers,
       usageHandlers,
       alertsHandlers,
+      monitorsHandlers,
       releasesHandlers,
       tracesHandlers,
     ]),
