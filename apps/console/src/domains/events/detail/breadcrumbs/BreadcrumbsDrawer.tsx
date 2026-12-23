@@ -74,8 +74,8 @@ export function BreadcrumbsDrawer({
       }}
     >
       <DrawerContent initialFocus={focusSearch ? () => searchRef.current : undefined}>
-        <div className="console-issue-detail-breadcrumbs-drawer flex min-h-0 flex-1 flex-col">
-          <header className="console-issue-detail-breadcrumbs-drawer-header">
+        <div className="console-issue-detail-breadcrumbs-drawer flex min-h-0 flex-1 flex-col bg-overlay text-foreground">
+          <header className="console-issue-detail-breadcrumbs-drawer-header sticky top-0 z-10 flex h-header shrink-0 items-center border-b border-border bg-card px-3 py-1.5">
             <DrawerClose
               render={
                 <Button variant="ghost" size="sm" aria-label={t("detail.breadcrumbs.close")} />
@@ -89,7 +89,7 @@ export function BreadcrumbsDrawer({
             </div>
             <DrawerTitle>{t("detail.event.breadcrumbs")}</DrawerTitle>
           </header>
-          <div className="console-issue-detail-breadcrumbs-drawer-toolbar">
+          <div className="flex h-header shrink-0 items-center gap-2 border-b border-border bg-card px-6">
             <InputGroup className="min-w-0 flex-1">
               <InputGroupInput
                 ref={searchRef}
@@ -104,7 +104,7 @@ export function BreadcrumbsDrawer({
                 <IconSearch aria-hidden="true" size="xs" />
               </InputGroupAddon>
             </InputGroup>
-            <div className="console-issue-detail-breadcrumbs-drawer-actions">
+            <div className="console-issue-detail-breadcrumbs-drawer-actions flex shrink-0 items-center gap-2">
               <DropdownMenu>
                 <Tooltip>
                   <TooltipTrigger
@@ -120,7 +120,7 @@ export function BreadcrumbsDrawer({
                       />
                     }
                   >
-                    <span className="console-issue-detail-breadcrumbs-tool-icon">
+                    <span className="flex items-center gap-0.5 text-xs leading-4 font-medium">
                       <IconFilter aria-hidden="true" size="sm" />
                       {filters.length > 0 && <span>{filters.length}</span>}
                     </span>

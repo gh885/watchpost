@@ -139,7 +139,7 @@ export function EventBody({
               >
                 {(data.user.username ?? "?").slice(0, 1)}
               </span>
-              <span className="console-issue-detail-event-user-name font-medium">
+              <span className="font-medium">
                 {data.user.username ?? t("detail.event.anonymous")}
               </span>
             </span>

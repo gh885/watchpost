@@ -2,6 +2,7 @@ import { IconChevron } from "@sentry/icons/chevron"
 import { IconSettings } from "@sentry/icons/settings"
 import { Link } from "@tanstack/react-router"
 import type { ProjectId, StoredEvent } from "@watchpost/contract"
+import { cn } from "cn"
 import { Option } from "effect"
 import type { TFunction } from "i18next"
 import { useState } from "react"
@@ -111,10 +112,10 @@ function Mechanism({ value }: { readonly value: ExceptionValue }) {
     })),
   ]
   return (
-    <ul className="console-issue-detail-mechanism">
+    <ul className="m-0 flex list-none flex-wrap p-0">
       {pills.map((pill) => (
         <li key={pill.id} className="console-issue-detail-pill">
-          <span className="console-issue-detail-pill-name">{pill.name}</span>
+          <span className="px-2 py-1">{pill.name}</span>
           <span className="console-issue-detail-pill-value" data-tone={pill.tone}>
             {pill.value}
           </span>
@@ -141,16 +142,19 @@ function ExceptionBody({
 }) {
   const hasValue = value.value !== undefined && value.value !== ""
   return (
-    <div className="console-issue-detail-exception-stack">
+    <div className="flex flex-col gap-1.5">
       {showType && (
-        <h5 className="console-issue-detail-exception-type">{exceptionType(value, unknown)}</h5>
+        <h5 className="m-0 font-sans text-sm leading-snug font-medium text-foreground">
+          {exceptionType(value, unknown)}
+        </h5>
       )}
       {(hasValue || value.mechanism !== undefined) && (
-        <div
-          className="console-issue-detail-exception-description"
-          data-chained={!showType || undefined}
-        >
-          {hasValue && <pre className="console-issue-detail-exception-value">{value.value}</pre>}
+        <div className={cn("flex flex-col", showType ? "gap-1.5" : "gap-3")}>
+          {hasValue && (
+            <pre className="m-0 overflow-auto font-mono text-xs leading-relaxed font-normal break-words whitespace-pre-wrap text-foreground">
+              {value.value}
+            </pre>
+          )}
           <Mechanism value={value} />
         </div>
       )}
@@ -176,22 +180,26 @@ function ChainedException({
 }) {
   const [expanded, setExpanded] = useState(defaultExpanded)
   return (
-    <div className="console-issue-detail-chained-exception">
+    <div className="flex flex-col">
       <Collapsible open={expanded} onOpenChange={setExpanded}>
         <CollapsibleTrigger
           render={
             <button
               type="button"
-              className="console-issue-detail-fold-heading"
+              className="flex w-full cursor-pointer items-center gap-2 rounded-lg border-0 bg-transparent py-2 pr-4 pl-1 text-left font-sans text-base leading-5 font-medium text-foreground"
               aria-label={exceptionType(value, unknown)}
             />
           }
         >
-          <IconChevron direction={expanded ? "down" : "right"} aria-hidden="true" />
+          <IconChevron
+            direction={expanded ? "down" : "right"}
+            aria-hidden="true"
+            className="size-3.5 shrink-0"
+          />
           <span>{exceptionType(value, unknown)}</span>
         </CollapsibleTrigger>
         <CollapsibleContent>
-          <div className="console-issue-detail-fold-content">
+          <div className="py-2 pr-2 pl-6.5">
             <ExceptionBody
               value={value}
               frames={frames}
@@ -344,7 +352,7 @@ export function EventStackTrace({
         ) : undefined
       }
     >
-      <div className="console-issue-detail-stack">
+      <div className="flex flex-col gap-3">
         {diagnostics.length > 0 && (
           <Alert variant="warning">
             <AlertDescription>
@@ -374,7 +382,7 @@ export function EventStackTrace({
           </Alert>
         )}
         {values.length > 1 && (
-          <p className="console-issue-detail-stack-chain-note">
+          <p className="m-0 text-sm leading-snug text-muted-foreground">
             {t("detail.event.chainedExceptions", { count: values.length })}
           </p>
         )}
@@ -389,7 +397,7 @@ export function EventStackTrace({
           />
         )}
         {values.length > 1 && (
-          <div className="console-issue-detail-chained-exceptions">
+          <div className="flex flex-col gap-3">
             {orderedValues.map((value, index) => (
               <ChainedException
                 key={exceptionKey(value)}
@@ -404,7 +412,9 @@ export function EventStackTrace({
           </div>
         )}
         {(!hasFrames || values.length === 0) && (
-          <p className="console-issue-detail-stack-empty">{t("detail.event.noFrames")}</p>
+          <p className="m-0 px-2 text-xs leading-4 text-muted-foreground">
+            {t("detail.event.noFrames")}
+          </p>
         )}
       </div>
     </EventSection>

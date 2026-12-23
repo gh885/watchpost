@@ -35,7 +35,7 @@ function FrameDetails({ frame }: { readonly frame: Frame }) {
   )
   const vars = Object.entries(frame.vars ?? {})
   return (
-    <div className="console-issue-detail-frame-content">
+    <div className="overflow-x-hidden overflow-y-auto bg-card">
       {frame.context_line !== undefined && (
         <div className="console-issue-detail-frame-source">
           {highlighted.map((line, index) => (
@@ -45,19 +45,23 @@ function FrameDetails({ frame }: { readonly frame: Frame }) {
               data-current={index === pre.length || undefined}
             >
               <div className="console-issue-detail-frame-source-number">{first + index}</div>
-              <code className="console-issue-detail-frame-source-code">{line.content}</code>
+              <code className="block px-2 font-mono whitespace-pre text-foreground">
+                {line.content}
+              </code>
             </div>
           ))}
         </div>
       )}
       {vars.length > 0 && (
-        <div className="console-issue-detail-frame-locals">
-          <div className="console-issue-detail-frame-locals-title">{t("detail.event.locals")}</div>
-          <div className="console-issue-detail-frame-locals-list">
+        <div className="flex flex-col gap-1 border-t border-border p-2 font-mono text-xs leading-4.5">
+          <div className="font-sans text-xs leading-4 font-medium text-muted-foreground">
+            {t("detail.event.locals")}
+          </div>
+          <div className="flex flex-col gap-0.5">
             {vars.map(([name, entry]) => (
-              <div key={name} className="console-issue-detail-frame-locals-row">
-                <span className="console-issue-detail-frame-locals-name">{name}</span>
-                <span className="console-issue-detail-frame-locals-value">
+              <div key={name} className="flex gap-3">
+                <span className="shrink-0 text-muted-foreground">{name}</span>
+                <span className="min-w-0 break-all text-foreground">
                   {formatUnknownValue(entry)}
                 </span>
               </div>
@@ -81,19 +85,25 @@ function FrameRow({
   const hasDetails = frame.context_line !== undefined || Object.keys(frame.vars ?? {}).length > 0
   const headerBody = (
     <>
-      <span className="console-issue-detail-frame-main">
-        <span className="console-issue-detail-frame-path">{frameLocation(frame)}</span>
+      <span className="flex min-w-0 items-baseline gap-x-1.5 gap-y-0.5 overflow-hidden">
+        <span className="truncate text-xs leading-4.5 text-foreground">{frameLocation(frame)}</span>
         {frame.function !== undefined && (
-          <span className="console-issue-detail-frame-context">
-            <span className="console-issue-detail-frame-in">{t("detail.event.frameIn")}</span>
-            <span className="console-issue-detail-frame-function">{frame.function}</span>
+          <span className="flex min-w-0 items-baseline gap-1.5 overflow-hidden">
+            <span className="shrink-0 font-mono text-micro leading-4 text-muted-foreground">
+              {t("detail.event.frameIn")}
+            </span>
+            <span className="truncate text-xs leading-4.5 text-foreground">{frame.function}</span>
           </span>
         )}
       </span>
-      <span className="console-issue-detail-frame-trailing">
+      <span className="flex h-7 items-center gap-0.5">
         {frame.in_app === true && <Badge variant="secondary">{t("detail.event.inApp")}</Badge>}
-        <span className="console-issue-detail-frame-chevron">
-          <IconChevron direction={expanded ? "down" : "right"} aria-hidden="true" />
+        <span className="flex size-6 items-center justify-center rounded-sm text-foreground">
+          <IconChevron
+            direction={expanded ? "down" : "right"}
+            aria-hidden="true"
+            className="size-3"
+          />
         </span>
       </span>
     </>
@@ -157,7 +167,7 @@ export function FramesPanel({
           ? t("detail.event.hideHiddenFrames", { count: block.frames.length })
           : t("detail.event.showHiddenFrames", { count: block.frames.length })
         return (
-          <div key={block.id} className="console-issue-detail-frame-group">
+          <div key={block.id} className="flex flex-col">
             <Collapsible
               open={expanded}
               onOpenChange={(nextOpen) => {
@@ -179,12 +189,16 @@ export function FramesPanel({
                   />
                 }
               >
-                <span className="console-issue-detail-frame-main">
-                  <span className="console-issue-detail-frame-path">{label}</span>
+                <span className="flex min-w-0 items-baseline gap-x-1.5 gap-y-0.5 overflow-hidden">
+                  <span className="truncate text-xs leading-4.5 text-foreground">{label}</span>
                 </span>
-                <span className="console-issue-detail-frame-trailing">
-                  <span className="console-issue-detail-frame-chevron">
-                    <IconChevron direction={expanded ? "down" : "right"} aria-hidden="true" />
+                <span className="flex h-7 items-center gap-0.5">
+                  <span className="flex size-6 items-center justify-center rounded-sm text-foreground">
+                    <IconChevron
+                      direction={expanded ? "down" : "right"}
+                      aria-hidden="true"
+                      className="size-3"
+                    />
                   </span>
                 </span>
               </CollapsibleTrigger>

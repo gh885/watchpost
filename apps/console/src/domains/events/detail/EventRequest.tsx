@@ -137,7 +137,7 @@ function BodyCard({
   if (isJson) {
     return (
       <KeyValueCard title={t("detail.request.body")}>
-        <div className="console-issue-detail-request-body">
+        <div className="relative col-span-full min-w-0">
           <StructuredValue
             value={data}
             maxDepth={2}
@@ -146,7 +146,7 @@ function BodyCard({
             quotedStrings
             base
           />
-          <span className="console-issue-detail-request-body-copy">
+          <span className="absolute top-0 right-0 flex">
             <Button
               variant="ghost"
               size="icon-xs"
@@ -183,23 +183,23 @@ function BodyCard({
 
 function RequestHeader({ method, info }: { readonly method: string; readonly info: UrlInfo }) {
   return (
-    <div className="console-issue-detail-request-title">
-      <span className="console-issue-detail-request-method">{method}</span>
+    <div className="flex items-baseline gap-1.5 pb-2 text-sm leading-snug text-foreground">
+      <span className="font-medium">{method}</span>
       {info.parsed ? (
         <a
-          className="console-issue-detail-request-url"
+          className="inline-flex items-baseline gap-1 text-link no-underline"
           href={info.fullUrl}
           target="_blank"
           rel="noreferrer"
           title={info.fullUrl}
         >
           <span>{truncatePath(info.path)}</span>
-          <IconOpen aria-hidden="true" size="xs" className="console-issue-detail-request-open" />
+          <IconOpen aria-hidden="true" size="xs" className="size-3 translate-y-px" />
         </a>
       ) : info.fullUrl !== "" ? (
-        <span className="console-issue-detail-request-url">{info.fullUrl}</span>
+        <span className="inline-flex items-baseline gap-1 text-link">{info.fullUrl}</span>
       ) : null}
-      {info.parsed && <span className="console-issue-detail-request-host">{info.hostname}</span>}
+      {info.parsed && <span className="text-muted-foreground">{info.hostname}</span>}
     </div>
   )
 }

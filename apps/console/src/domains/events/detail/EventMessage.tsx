@@ -48,17 +48,13 @@ function MessageText({ text }: { readonly text: string }) {
         part.href !== undefined ? (
           <a
             key={part.id}
-            className="console-issue-detail-message-link"
+            className="text-link underline decoration-dotted"
             href={part.href}
             target="_blank"
             rel="noreferrer"
           >
             {part.text}
-            <IconOpen
-              aria-hidden="true"
-              size="xs"
-              className="console-issue-detail-message-link-icon"
-            />
+            <IconOpen aria-hidden="true" size="xs" className="ml-1 inline size-3 align-text-top" />
           </a>
         ) : (
           <span key={part.id}>{part.text}</span>
@@ -84,7 +80,7 @@ export function EventMessage({ event }: { readonly event: StoredEvent }) {
         {Option.match(view.formatted, {
           onNone: () => null,
           onSome: (formatted) => (
-            <pre className="console-issue-detail-message-text">
+            <pre className="m-0 border-0 bg-transparent p-0 font-mono text-xs leading-relaxed font-normal break-all whitespace-pre-wrap text-foreground">
               <MessageText text={formatted} />
             </pre>
           ),

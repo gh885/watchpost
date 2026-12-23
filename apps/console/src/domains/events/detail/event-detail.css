@@ -37,65 +37,6 @@
   content-visibility: visible;
 }
 
-.console-issue-detail-event-title-row {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  padding-right: 4px;
-  border-radius: var(--radius-lg);
-}
-
-.console-issue-detail-event-title-row:hover {
-  background-color: var(--color-hover);
-}
-
-.console-issue-detail-event-title-row:active {
-  background-color: var(--color-active);
-}
-
-.console-issue-detail-event-trigger {
-  display: flex;
-  flex: 1 1 auto;
-  gap: 8px;
-  align-items: center;
-  min-width: 0;
-  min-height: 36px;
-  padding: 8px 16px 8px 4px;
-  border: 0;
-  border-radius: var(--radius-lg);
-  background-color: transparent;
-  color: var(--color-foreground);
-  font-family: var(--font-sans);
-  font-size: 14px;
-  font-weight: 500;
-  line-height: 16px;
-  text-align: start;
-  cursor: pointer;
-}
-
-.console-issue-detail-event-chevron {
-  flex-shrink: 0;
-  width: 14px;
-  height: 14px;
-}
-
-.console-issue-detail-event-actions {
-  display: flex;
-  flex-shrink: 0;
-  gap: 8px;
-  align-items: center;
-  min-width: 0;
-}
-
-.console-issue-detail-event-content {
-  padding: 8px 8px 8px 26px;
-}
-.console-issue-detail-key-value-columns {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  align-items: start;
-}
-
 .console-issue-detail-key-value-column {
   display: grid;
   grid-template-columns: fit-content(50%) minmax(0, 1fr);
@@ -129,13 +70,6 @@
   background-color: var(--color-card);
   font-size: 12px;
   line-height: 16.8px;
-}
-
-.console-issue-detail-kv-card-title {
-  grid-column: 1 / -1;
-  padding: 2px 6px;
-  color: var(--color-foreground);
-  font-weight: 500;
 }
 
 .console-issue-detail-kv-row {
@@ -176,73 +110,6 @@
   word-break: break-word;
 }
 
-.console-issue-detail-kv-text {
-  color: var(--color-foreground);
-}
-
-.console-issue-detail-kv-link {
-  color: var(--color-link);
-  text-decoration: underline dotted;
-  cursor: pointer;
-}
-.console-issue-detail-message-text {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background-color: transparent;
-  color: var(--color-foreground);
-  font-family: var(--font-mono);
-  font-size: 13px;
-  font-weight: 400;
-  line-height: 18.5714px;
-  white-space: pre-wrap;
-  word-break: break-all;
-}
-
-.console-issue-detail-message-link {
-  color: var(--color-link);
-  text-decoration: underline dotted;
-}
-
-.console-issue-detail-message-link-icon {
-  display: inline;
-  width: 12px;
-  height: 12px;
-  margin-left: 4px;
-  vertical-align: -1px;
-}
-.console-issue-detail-grouping {
-  display: flex;
-  flex-direction: column;
-  gap: 12px;
-}
-
-.console-issue-detail-grouping-summary {
-  margin: 0;
-  color: var(--color-foreground);
-  font-size: 14px;
-  line-height: 19.6px;
-}
-
-.console-issue-detail-grouping-variant-title {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  color: var(--color-foreground);
-  font-size: 14px;
-  font-weight: 500;
-  line-height: 19.6px;
-}
-
-.console-issue-detail-grouping-check {
-  display: flex;
-  color: var(--color-success);
-}
-
-.console-issue-detail-grouping-check svg {
-  width: 14px;
-  height: 14px;
-}
 .console-issue-detail-segmented [data-slot="toggle-group"] {
   height: 28px;
   padding: 0;
@@ -278,111 +145,6 @@
   color: var(--color-foreground);
 }
 
-.console-issue-detail-contexts {
-  display: grid;
-  grid-template-columns: repeat(2, minmax(0, 1fr));
-  column-gap: 12px;
-  align-items: start;
-}
-
-.console-issue-detail-contexts-column {
-  display: flex;
-  min-width: 0;
-  flex-direction: column;
-}
-
-.console-issue-detail-context-title {
-  display: flex;
-  gap: 8px;
-  align-items: center;
-  justify-content: space-between;
-  width: 100%;
-  min-width: 0;
-}
-
-.console-issue-detail-context-title-icon {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  min-width: 14px;
-  height: 14px;
-  color: var(--color-foreground);
-}
-
-.console-issue-detail-context-title-icon svg {
-  width: 14px;
-  height: 14px;
-}
-
-.console-issue-detail-context-avatar {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 14px;
-  height: 14px;
-  border-radius: 50%;
-  background-color: var(--color-warning-vibrant);
-  color: var(--color-on-vibrant);
-  font-family: var(--font-sans);
-  font-size: 9px;
-  font-weight: 700;
-  line-height: 1;
-  text-transform: uppercase;
-}
-.console-issue-detail-request-title {
-  display: flex;
-  gap: 6px;
-  align-items: baseline;
-  padding: 0 0 8px;
-  color: var(--color-foreground);
-  font-size: 14px;
-  line-height: 19.6px;
-}
-
-.console-issue-detail-request-method {
-  font-weight: 500;
-}
-
-.console-issue-detail-request-url {
-  display: inline-flex;
-  gap: 4px;
-  align-items: baseline;
-  color: var(--color-link);
-  text-decoration: none;
-}
-
-.console-issue-detail-request-open {
-  width: 12px;
-  height: 12px;
-  transform: translateY(1px);
-}
-
-.console-issue-detail-request-host {
-  color: var(--color-muted-foreground);
-}
-
-.console-issue-detail-request-body {
-  position: relative;
-  grid-column: 1 / -1;
-  min-width: 0;
-}
-
-.console-issue-detail-request-body-copy {
-  position: absolute;
-  top: 0;
-  right: 0;
-  display: flex;
-}
-.console-issue-detail-tag-row {
-  border: 0;
-  font-family: var(--font-sans);
-  font-size: 12px;
-  line-height: 16.8px;
-  text-align: start;
-  cursor: pointer;
-}
-
 .console-issue-detail-tag-key {
   display: grid;
   align-items: center;
@@ -392,14 +154,8 @@
   margin-block: -2px;
 }
 
-.console-issue-detail-tag-key[data-depth="1"] {
-  grid-template-columns: auto 16px minmax(0, 1fr);
-}
-
-.console-issue-detail-tag-key[data-depth="2"] {
-  grid-template-columns: auto 16px minmax(0, 1fr);
-}
-
+.console-issue-detail-tag-key[data-depth="1"],
+.console-issue-detail-tag-key[data-depth="2"],
 .console-issue-detail-tag-key[data-depth="3"] {
   grid-template-columns: auto 16px minmax(0, 1fr);
 }
@@ -471,7 +227,7 @@
   height: 12px;
 }
 
-.console-issue-detail-tag-row:hover .console-issue-detail-tag-action,
-.console-issue-detail-tag-row:focus-visible .console-issue-detail-tag-action {
+.console-issue-detail-event-tag-row:hover .console-issue-detail-tag-action,
+.console-issue-detail-event-tag-row:focus-visible .console-issue-detail-tag-action {
   opacity: 1;
 }

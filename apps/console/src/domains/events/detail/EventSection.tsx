@@ -50,10 +50,10 @@ export function EventSection({
         data-deferred={(deferred && !collapsed) || undefined}
         data-collapsed={collapsed || undefined}
       >
-        <div className="console-issue-detail-event-title-row">
+        <div className="flex items-center gap-2 rounded-lg pr-1 hover:bg-hover active:bg-active">
           <button
             type="button"
-            className="console-issue-detail-event-trigger"
+            className="flex min-h-9 min-w-0 flex-1 cursor-pointer items-center gap-2 rounded-lg border-0 bg-transparent py-2 pr-4 pl-1 text-start font-sans text-sm leading-4 font-medium text-foreground"
             aria-expanded={!collapsed}
             aria-controls={collapsed ? undefined : `${id}-panel`}
             aria-label={
@@ -69,16 +69,16 @@ export function EventSection({
             <IconChevron
               direction={collapsed ? "right" : "down"}
               aria-hidden="true"
-              className="console-issue-detail-event-chevron"
+              className="size-3.5 shrink-0"
             />
             <span>{title}</span>
           </button>
           {!collapsed && actions !== undefined && (
-            <div className="console-issue-detail-event-actions">{actions}</div>
+            <div className="flex min-w-0 shrink-0 items-center gap-2">{actions}</div>
           )}
         </div>
         <Activity mode={collapsed ? "hidden" : "visible"}>
-          <div id={`${id}-panel`} className="console-issue-detail-event-content">
+          <div id={`${id}-panel`} className="py-2 pr-2 pl-6.5">
             {empty === undefined ? (
               children
             ) : (

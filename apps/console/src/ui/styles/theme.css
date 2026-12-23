@@ -171,7 +171,6 @@
   --font-size-micro: var(--scraps-font-size-xs);
   --font-size-caption: var(--scraps-font-size-sm);
   --font-size-body: var(--scraps-font-size-md);
-  --font-size-title: var(--scraps-font-size-lg);
   --font-weight-regular: var(--scraps-font-weight-sans-regular);
   --font-weight-medium: var(--scraps-font-weight-sans-medium);
   --font-weight-bold: var(--scraps-font-weight-sans-bold);
@@ -184,7 +183,6 @@
   --space-md: var(--scraps-space-md);
   --space-lg: var(--scraps-space-lg);
   --space-xl: var(--scraps-space-xl);
-  --space-2xl: var(--scraps-space-2xl);
   --space-3xl: var(--scraps-space-3xl);
   --opacity-disabled: var(--scraps-interactive-disabled);
 }
