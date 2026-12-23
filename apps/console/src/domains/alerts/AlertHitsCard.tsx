@@ -17,6 +17,8 @@ import {
   TableRow,
 } from "@/index.ts"
 
+import { RECENT_ALERT_LIMIT } from "./queries.ts"
+
 export function AlertHitsCard({
   projectId,
   hits,
@@ -27,7 +29,10 @@ export function AlertHitsCard({
   const { t, i18n } = useTranslation("settings")
 
   return (
-    <SettingsCard title={t("alerts.hits.title")} description={t("alerts.hits.description")}>
+    <SettingsCard
+      title={t("alerts.hits.title")}
+      description={t("alerts.hits.description", { limit: RECENT_ALERT_LIMIT })}
+    >
       {hits.length === 0 ? (
         <Empty>
           <EmptyHeader>

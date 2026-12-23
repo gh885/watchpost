@@ -15,6 +15,7 @@ import { authTokenProjects, authTokens, encodeAuthTokenInsert } from "./tables.t
 
 const invalid = (reason: string) => new InvalidError({ reason })
 const decodeIssuedToken = decodeRow(IssuedUserTokenSchema)
+const textEncoder = new TextEncoder()
 
 export type IssueAuthTokenInput = {
   readonly userId: string | null
@@ -36,7 +37,7 @@ export const issueWith = Effect.fn("identity.issueAuthToken")(function* (
   if (scopes.length === 0) return yield* invalid("至少需要一个 scope")
   const projectIds = [...new Set(input.projectIds)].toSorted()
   const token = Hex.encode(yield* random.randomBytes(32))
-  const tokenHash = yield* digest.digestHex(Digest.sha256, new TextEncoder().encode(token))
+  const tokenHash = yield* digest.digestHex(Digest.sha256, textEncoder.encode(token))
   const now = yield* DateTime.now
   const expiresAt = Option.map(input.expiresInDays, (days) =>
     DateTime.toDate(DateTime.add(now, { days })),

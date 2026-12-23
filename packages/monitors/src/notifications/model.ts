@@ -1,8 +1,8 @@
 import {
   AlertActionSchema,
   DeliveryStateSchema,
+  buildConsoleUrl,
   sanitizeEmailSubject,
-  stripTrailingSlashes,
 } from "@watchpost/alerts"
 import { TimestampSchema } from "@watchpost/events/interfaces"
 import { ProjectIdSchema } from "@watchpost/projects"
@@ -93,11 +93,11 @@ export const formatMonitorEmail = (
     `[Watchpost Cron][${payload.environment}] ${payload.monitor.name} ${eventLabel}`,
   )
   const firedAtIso = new Date(payload.fired_at * 1000).toISOString()
-  const baseUrl = options?.consoleUrl === undefined ? "" : stripTrailingSlashes(options.consoleUrl)
-  const monitorLink =
-    baseUrl === ""
-      ? undefined
-      : `${baseUrl}/monitors/${payload.monitor.id}?projectId=${encodeURIComponent(payload.project_id)}`
+  const monitorLink = buildConsoleUrl(
+    options?.consoleUrl,
+    `monitors/${encodeURIComponent(payload.monitor.id)}`,
+    { projectId: payload.project_id },
+  )
 
   const lines = [
     isRecovery ? "Watchpost 定时任务监控已恢复" : "Watchpost 定时任务监控告警",

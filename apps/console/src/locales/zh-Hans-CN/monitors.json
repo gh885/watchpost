@@ -105,12 +105,12 @@
   "table.trace": "Trace",
   "validation.crontabRequired": "请填写 5 段 Crontab 表达式或 @hourly/@daily 等别名",
   "validation.emailInvalid": "存在格式不正确的邮箱地址",
-  "validation.marginRange": "漏签容差须在 1 到 40320 分钟之间",
+  "validation.marginRange": "漏签容差须在 1 到 {{max}} 分钟之间",
   "validation.nameRequired": "请填写监控名称",
   "validation.positiveInt": "请输入不小于 1 的整数",
-  "validation.runtimeRange": "最大运行时间须在 1 到 10080 分钟之间",
+  "validation.runtimeRange": "最大运行时间须在 1 到 {{max}} 分钟之间",
   "validation.slugInvalid": "Slug 仅支持小写字母、数字、连字符与下划线，且以字母或数字开头",
-  "validation.thresholdRange": "阈值须在 1 到 720 之间",
+  "validation.thresholdRange": "阈值须在 1 到 {{max}} 之间",
   "validation.timezoneRequired": "请填写有效 IANA 时区（如 UTC、Asia/Shanghai）",
   "validation.webhookInvalid": "Webhook URL 须以 http:// 或 https:// 开头"
 }

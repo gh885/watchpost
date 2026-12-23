@@ -1,7 +1,7 @@
-import { type Queryable, atDatabase, toDate, whenSome } from "@watchpost/postgres"
+import { type Queryable, atDatabase, nowEpochSeconds, toDate, whenSome } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects"
 import { and, count, countDistinct, eq, gte, inArray, lt, sql } from "drizzle-orm"
-import { DateTime, Duration, Effect, Option } from "effect"
+import { Duration, Effect, Option } from "effect"
 
 import { decodeIssue } from "../codecs.ts"
 import type { EventTable } from "../event-table.ts"
@@ -24,7 +24,7 @@ export const resolveWindow = Effect.fnUntraced(function* (
   options: TimeWindowOptions,
   floorNow: boolean,
 ) {
-  const rawNow = DateTime.toEpochMillis(yield* DateTime.now) / 1000
+  const rawNow = yield* nowEpochSeconds
   const end = Option.getOrElse(options.end, () => (floorNow ? Math.floor(rawNow) : rawNow))
   const start = Option.getOrElse(options.start, () =>
     floorNow ? end - DEFAULT_WINDOW_SECONDS : Math.max(0, end - DEFAULT_WINDOW_SECONDS),

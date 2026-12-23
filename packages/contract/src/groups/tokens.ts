@@ -13,7 +13,7 @@ import { DeletedSchema, MAX_FILTER_LIST } from "../schema/pagination.ts"
 import { UuidSchema } from "../schema/params.ts"
 
 const MAX_TOKEN_NAME_LENGTH = 100
-const MAX_TOKEN_EXPIRES_DAYS = 365
+export const MAX_TOKEN_EXPIRES_DAYS = 365
 
 export const tokensGroup = HttpApiGroup.make("tokens")
   .add(

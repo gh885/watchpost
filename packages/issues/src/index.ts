@@ -29,6 +29,7 @@ export {
   IssueTypeSchema,
   IssueViewSchema,
   IssueViewStatusSchema,
+  MAX_SAVED_VIEW_NAME_LENGTH,
   MergedIssueSchema,
   PERFORMANCE_ISSUE_TYPE_VALUES,
   PerformanceIssueTypeSchema,

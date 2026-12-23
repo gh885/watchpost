@@ -1,5 +1,10 @@
 import { useSuspenseQuery } from "@tanstack/react-query"
-import { DELIVERY_STATE_VALUES, type DeliveryView, type ProjectId } from "@watchpost/contract"
+import {
+  DELIVERY_STATE_VALUES,
+  type DeliveryState,
+  type DeliveryView,
+  type ProjectId,
+} from "@watchpost/contract"
 import { Option } from "effect"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
@@ -29,7 +34,7 @@ import {
   alertActionTargetText,
   alertDeliveryStateLabel,
 } from "./alert-labels.ts"
-import { alertQueries, useRetryAlertDelivery, type DeliveryState } from "./queries.ts"
+import { alertQueries, useRetryAlertDelivery } from "./queries.ts"
 
 const CARD_SKELETON = (
   <div className="p-4">

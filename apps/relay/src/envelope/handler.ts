@@ -10,7 +10,7 @@ import {
 import type { ProjectId } from "@watchpost/projects"
 import { ProjectStore } from "@watchpost/projects/service"
 import { nowEpochSeconds } from "@watchpost/runtime/runtime"
-import { Effect, Option } from "effect"
+import { Duration, Effect, Option } from "effect"
 import { HttpServerRequest, HttpServerRespondable, HttpServerResponse } from "effect/http"
 
 import { readSentryAuth } from "./auth.ts"
@@ -27,7 +27,7 @@ import {
 } from "./items.ts"
 import { DEFAULT_MAX_EVENT_BYTES, readEvent } from "./payload.ts"
 
-const QUOTA_WINDOW_SECONDS = 3600
+const QUOTA_WINDOW_SECONDS = Duration.toSeconds(Duration.hours(1))
 const MAX_ITEMS = 100
 const RATE_LIMIT_REASON = "quota_exceeded"
 

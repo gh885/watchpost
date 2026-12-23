@@ -1,7 +1,14 @@
-import type { AlertAction, CreateAlertRuleArgs } from "@watchpost/contract"
+import {
+  MAX_ALERT_ACTIONS,
+  MAX_ALERT_RULE_NAME_LENGTH,
+  MAX_ALERT_THROTTLE_SECONDS,
+  MAX_ENVIRONMENT_LENGTH,
+  type AlertAction,
+  type CreateAlertRuleArgs,
+  type DeliveryState,
+} from "@watchpost/contract"
 import type { TFunction } from "i18next"
 
-import type { DeliveryState } from "./queries.ts"
 import type { AlertRuleFieldErrorKey } from "./validation.ts"
 
 export const ALERT_DELIVERY_STATE_VARIANT: Readonly<
@@ -23,9 +30,9 @@ export function alertRuleErrorLabel(
     case "nameRequired":
       return t("alerts.dialog.nameRequired")
     case "nameTooLong":
-      return t("alerts.dialog.nameTooLong")
+      return t("alerts.dialog.nameTooLong", { max: MAX_ALERT_RULE_NAME_LENGTH })
     case "environmentTooLong":
-      return t("alerts.dialog.environmentTooLong")
+      return t("alerts.dialog.environmentTooLong", { max: MAX_ENVIRONMENT_LENGTH })
     case "environmentInvalid":
       return t("alerts.dialog.environmentInvalid")
     case "nonNegativeInteger":
@@ -33,13 +40,13 @@ export function alertRuleErrorLabel(
     case "positiveInteger":
       return t("alerts.dialog.positiveInteger")
     case "throttleRange":
-      return t("alerts.dialog.throttleRange")
+      return t("alerts.dialog.throttleRange", { max: MAX_ALERT_THROTTLE_SECONDS })
     case "webhookInvalid":
       return t("alerts.dialog.webhookInvalid")
     case "emailInvalid":
       return t("alerts.dialog.emailInvalid")
     case "tooManyActions":
-      return t("alerts.dialog.tooManyActions")
+      return t("alerts.dialog.tooManyActions", { max: MAX_ALERT_ACTIONS })
     default:
       return key satisfies never
   }

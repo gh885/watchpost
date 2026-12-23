@@ -32,6 +32,7 @@ import { authTokenProjects, authTokens } from "./tables.ts"
 
 const unauthorized = () => new UnauthenticatedError()
 const invalid = (reason: string) => new InvalidError({ reason })
+const textEncoder = new TextEncoder()
 
 const decodeTokenRow = decodeRow(
   Schema.Struct({
@@ -69,7 +70,7 @@ export const tokenStoreLayer = Layer.effect(
     return TokenStore.of({
       authorize: Effect.fn("TokenStore.authorize")(function* (token) {
         if (token === "") return yield* unauthorized()
-        const hash = yield* digest.digestHex(Digest.sha256, new TextEncoder().encode(token))
+        const hash = yield* digest.digestHex(Digest.sha256, textEncoder.encode(token))
         const [candidate] = yield* db
           .select({
             id: authTokens.id,

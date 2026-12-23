@@ -60,11 +60,7 @@ export const Route = createFileRoute("/_app/_project/traces/")({
 })
 
 function TracesRoute() {
-  const { search, navigate, now, projects, project } = useTraceRoute(
-    Route.useSearch(),
-    Route.useNavigate(),
-    Route.useLoaderData().now,
-  )
+  const { search, navigate, now, projects, project } = useTraceRoute(Route.id)
   const { t } = useTranslation("traces")
   const projectSlugs = projectSlugMap(projects)
   if (project === undefined) return null

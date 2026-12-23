@@ -1,5 +1,5 @@
 import { InvalidError } from "@watchpost/failure"
-import { Cron, DateTime, Effect, Option, Result } from "effect"
+import { Cron, DateTime, Duration, Effect, Option, Result } from "effect"
 
 import {
   DEFAULT_CHECKIN_MARGIN_MINUTES,
@@ -25,14 +25,14 @@ const NONSTANDARD_CRONTAB_SCHEDULES: Readonly<Record<string, string>> = {
   "@hourly": "0 * * * *",
 }
 
-const FIXED_INTERVAL_SECONDS: Readonly<Partial<Record<IntervalUnit, number>>> = {
-  minute: 60,
-  hour: 3600,
-  day: 86_400,
-  week: 604_800,
-}
+const MINUTE_SECONDS = Duration.toSeconds(Duration.minutes(1))
 
-const MINUTE_SECONDS = 60
+const FIXED_INTERVAL_SECONDS: Readonly<Partial<Record<IntervalUnit, number>>> = {
+  minute: MINUTE_SECONDS,
+  hour: Duration.toSeconds(Duration.hours(1)),
+  day: Duration.toSeconds(Duration.days(1)),
+  week: Duration.toSeconds(Duration.weeks(1)),
+}
 
 const floorToMinute = (epochSeconds: number): number =>
   Math.floor(epochSeconds / MINUTE_SECONDS) * MINUTE_SECONDS

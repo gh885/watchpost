@@ -11,6 +11,7 @@ export {
   AlertThresholdSchema,
   AlertWebhookUrlSchema,
   AlertWindowSecondsSchema,
+  DEFAULT_ALERT_WINDOW_SECONDS,
   DELIVERY_STATE_VALUES,
   DeliveryStateSchema,
   MAX_ALERT_ACTIONS,
@@ -36,8 +37,8 @@ export {
 } from "./outbox/model.ts"
 export type { DeliveryRecord, NotificationPayload } from "./outbox/model.ts"
 export {
+  buildConsoleUrl,
   formatAlertEmail,
   sanitizeEmailSubject,
-  stripTrailingSlashes,
   type FormattedAlertEmail,
 } from "./outbox/email.ts"

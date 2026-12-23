@@ -12,7 +12,7 @@
   "auth.or": "或",
   "auth.password": "密码",
   "auth.passwordRequired": "请输入密码。",
-  "auth.passwordTooShort": "密码至少 8 位。",
+  "auth.passwordTooShort": "密码至少 {{min}} 位。",
   "auth.provider.github": "GitHub",
   "auth.provider.google": "Google",
   "auth.providerUnavailable": "{{provider}} 登录未配置：需要设置对应的 client id 与 secret。",

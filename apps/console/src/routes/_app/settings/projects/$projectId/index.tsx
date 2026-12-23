@@ -1,5 +1,10 @@
 import { createFileRoute } from "@tanstack/react-router"
-import { SlugSchema, type ProjectListItem, type UpdateProjectArgs } from "@watchpost/contract"
+import {
+  MAX_SLUG_LENGTH,
+  SlugSchema,
+  type ProjectListItem,
+  type UpdateProjectArgs,
+} from "@watchpost/contract"
 import { Option, Schema } from "effect"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
@@ -135,7 +140,7 @@ function Settings({ project }: { readonly project: ProjectListItem }) {
           validate={(slug) =>
             Option.isSome(Schema.decodeOption(SlugSchema)(slug))
               ? undefined
-              : t("projects.new.slug.invalid")
+              : t("projects.new.slug.invalid", { max: MAX_SLUG_LENGTH })
           }
           onDirtyChange={(dirty) => {
             setDirtyFields((prev) => (prev.slug === dirty ? prev : { ...prev, slug: dirty }))

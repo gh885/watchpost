@@ -1,6 +1,10 @@
-import { Option } from "effect"
+import { Duration, Option } from "effect"
 
 import type { TraceBreakdown, WebVitalKey } from "./model.ts"
+
+const MINUTE_SECONDS = Duration.toSeconds(Duration.minutes(1))
+const HOUR_SECONDS = Duration.toSeconds(Duration.hours(1))
+const DAY_SECONDS = Duration.toSeconds(Duration.days(1))
 
 export const NON_FAILURE_STATUSES = ["ok", "cancelled", "unknown"] as const
 export const DEFAULT_APDEX_THRESHOLD_MS = 300
@@ -36,11 +40,11 @@ export const computeFailureRate = (failureCount: number, total: number): number 
   total <= 0 ? 0 : failureCount / total
 
 export const defaultIntervalSeconds = (windowSeconds: number): number => {
-  if (windowSeconds >= 60 * 86_400) return 86_400
-  if (windowSeconds >= 30 * 86_400) return 14_400
-  if (windowSeconds > 86_400) return 3_600
-  if (windowSeconds > 3_600) return 300
-  return 60
+  if (windowSeconds >= 60 * DAY_SECONDS) return DAY_SECONDS
+  if (windowSeconds >= 30 * DAY_SECONDS) return 4 * HOUR_SECONDS
+  if (windowSeconds > DAY_SECONDS) return HOUR_SECONDS
+  if (windowSeconds > HOUR_SECONDS) return 5 * MINUTE_SECONDS
+  return MINUTE_SECONDS
 }
 
 export const isBucketIncomplete = (

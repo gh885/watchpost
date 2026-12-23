@@ -1,8 +1,15 @@
 import { InvalidError } from "@watchpost/failure"
-import { Db, type Queryable, atDatabase, decodeRow, toDate } from "@watchpost/postgres"
+import {
+  Db,
+  type Queryable,
+  atDatabase,
+  decodeRow,
+  nowEpochSeconds,
+  toDate,
+} from "@watchpost/postgres"
 import { ProjectIdSchema, type ProjectId } from "@watchpost/projects"
 import { and, asc, count, countDistinct, eq, gte, isNotNull, lte, sql } from "drizzle-orm"
-import { DateTime, Effect, Option } from "effect"
+import { Effect, Option } from "effect"
 
 import { recordAction } from "../../action-log/postgres.ts"
 import type { EventTable } from "../event-table.ts"
@@ -163,7 +170,7 @@ export const ignorePatch = Effect.fnUntraced(function* (
   const hasCondition =
     Option.isSome(input.duration) || Option.isSome(input.count) || Option.isSome(input.userCount)
   if (!hasCondition) return clearedIgnore
-  const nowSeconds = DateTime.toEpochMillis(yield* DateTime.now) / 1000
+  const nowSeconds = yield* nowEpochSeconds
   const until = duration === null ? null : toDate(nowSeconds + duration * 60)
   const state: { timesSeen?: number; usersSeen?: number } = {}
   if (Option.isSome(input.count) && Option.isNone(input.window)) {

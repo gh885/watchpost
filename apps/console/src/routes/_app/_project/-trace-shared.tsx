@@ -1,4 +1,5 @@
 import { useQueryClient } from "@tanstack/react-query"
+import { getRouteApi } from "@tanstack/react-router"
 import type { OrganizationId, ProjectId, SortDirection } from "@watchpost/contract"
 import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
@@ -75,18 +76,18 @@ export function TracePage({
   )
 }
 
-function useTracePage(search: { readonly projectId?: ProjectId | undefined }) {
-  const { t } = useTranslation("traces")
-  const projects = useProjects(search.projectId)
-  return { t, projects: projects.projects, project: projects.project }
-}
-
 export function useTraceRoute<
-  Search extends { readonly projectId?: ProjectId | undefined },
-  Navigate,
->(search: Search, navigate: Navigate, now: number) {
-  const { t, projects, project } = useTracePage(search)
-  return { search, navigate, now, t, projects, project }
+  const TId extends
+    | "/_app/_project/performance/"
+    | "/_app/_project/performance/summary"
+    | "/_app/_project/traces/",
+>(from: TId) {
+  const api = getRouteApi(from)
+  const search = api.useSearch()
+  const navigate = api.useNavigate()
+  const { now } = api.useLoaderData()
+  const { projects, project } = useProjects(search.projectId)
+  return { search, navigate, now, projects, project }
 }
 
 export function withTraceLoader(

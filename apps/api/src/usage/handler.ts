@@ -3,15 +3,15 @@ import { OutcomeStore } from "@watchpost/inbox/service"
 import { ProjectStore } from "@watchpost/projects/service"
 import { nowEpochSeconds } from "@watchpost/runtime/runtime"
 import type { UsageGroupBy } from "@watchpost/wire"
-import { Effect, Option } from "effect"
+import { Duration, Effect, Option } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 
 import { readableOrganizationProjects } from "../auth/access.ts"
 import { requireProject } from "../auth/scopes.ts"
 import { sessionOf } from "../auth/session.ts"
 
-const DEFAULT_RANGE_SECONDS = 86_400
-const BUCKET_SECONDS = 3600
+const DEFAULT_RANGE_SECONDS = Duration.toSeconds(Duration.days(1))
+const BUCKET_SECONDS = Duration.toSeconds(Duration.hours(1))
 const GROUP_BY_DEFAULT: readonly UsageGroupBy[] = ["outcome"]
 
 const usageRange = Effect.fnUntraced(function* (query: {

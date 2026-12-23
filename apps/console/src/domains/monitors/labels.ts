@@ -1,10 +1,13 @@
-import type {
-  CheckInStatus,
-  CronEnvStatus,
-  CronMonitorStatus,
-  CronSchedule,
-  IntervalUnit,
-  MonitorNotificationEvent,
+import {
+  MAX_CHECKIN_MARGIN_MINUTES,
+  MAX_RUNTIME_MINUTES,
+  MAX_THRESHOLD,
+  type CheckInStatus,
+  type CronEnvStatus,
+  type CronMonitorStatus,
+  type CronSchedule,
+  type IntervalUnit,
+  type MonitorNotificationEvent,
 } from "@watchpost/contract"
 import type { TFunction } from "i18next"
 
@@ -125,11 +128,11 @@ export const monitorErrorLabel = (
     case "positiveInt":
       return t("validation.positiveInt")
     case "marginRange":
-      return t("validation.marginRange")
+      return t("validation.marginRange", { max: MAX_CHECKIN_MARGIN_MINUTES })
     case "runtimeRange":
-      return t("validation.runtimeRange")
+      return t("validation.runtimeRange", { max: MAX_RUNTIME_MINUTES })
     case "thresholdRange":
-      return t("validation.thresholdRange")
+      return t("validation.thresholdRange", { max: MAX_THRESHOLD })
     case "timezoneRequired":
       return t("validation.timezoneRequired")
     case "webhookInvalid":

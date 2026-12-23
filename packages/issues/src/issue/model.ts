@@ -187,8 +187,14 @@ const optInt32 = Schema.OptionFromNullOr(
   Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 2_147_483_647 })),
 )
 
+export const MAX_SAVED_VIEW_NAME_LENGTH = 120
+
 export const SavedIssueViewInputSchema = Schema.Struct({
-  name: Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(120), Schema.isTrimmed()),
+  name: Schema.String.check(
+    Schema.isMinLength(1),
+    Schema.isMaxLength(MAX_SAVED_VIEW_NAME_LENGTH),
+    Schema.isTrimmed(),
+  ),
   query: Schema.String,
   sort: Schema.OptionFromNullOr(IssueSortSchema),
   range: Schema.OptionFromNullOr(IssueRangeSchema),

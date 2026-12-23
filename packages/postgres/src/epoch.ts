@@ -1,8 +1,13 @@
 import { sql } from "drizzle-orm"
 import type { AnyPgColumn } from "drizzle-orm/pg-core"
-import { Schema, SchemaGetter } from "effect"
+import { DateTime, Effect, Schema, SchemaGetter } from "effect"
 
 export const toDate = (seconds: number): Date => new Date(seconds * 1000)
+
+export const nowEpochSeconds: Effect.Effect<number> = Effect.map(
+  DateTime.now,
+  (now) => DateTime.toEpochMillis(now) / 1000,
+)
 
 export const epochSeconds = Schema.Date.pipe(
   Schema.decodeTo(Schema.Finite, {

@@ -64,11 +64,7 @@ export const Route = createFileRoute("/_app/_project/performance/")({
 })
 
 function PerformanceOverviewRoute() {
-  const { search, navigate, now, projects, project } = useTraceRoute(
-    Route.useSearch(),
-    Route.useNavigate(),
-    Route.useLoaderData().now,
-  )
+  const { search, navigate, now, projects, project } = useTraceRoute(Route.id)
   const { t } = useTranslation("traces")
   if (project === undefined) return null
   const filters = traceWindowFilters(search, now)

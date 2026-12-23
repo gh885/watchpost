@@ -18,6 +18,7 @@ export const DeliveryStateSchema = Schema.Literals(DELIVERY_STATE_VALUES)
 export type DeliveryState = typeof DeliveryStateSchema.Type
 
 export const MAX_ALERT_RULE_NAME_LENGTH = 64
+export const DEFAULT_ALERT_WINDOW_SECONDS = Duration.toSeconds(Duration.hours(1))
 export const MAX_ALERT_THROTTLE_SECONDS = Duration.toSeconds(Duration.days(7))
 export const MAX_ALERT_ACTIONS = 10
 

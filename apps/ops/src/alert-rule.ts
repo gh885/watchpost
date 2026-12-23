@@ -2,6 +2,7 @@ import {
   ALERT_CONDITION_VALUES,
   AlertConditionSchema,
   AlertRuleSchema,
+  DEFAULT_ALERT_WINDOW_SECONDS,
   EnvironmentNameSchema,
   type AlertAction,
 } from "@watchpost/alerts"
@@ -54,7 +55,10 @@ const create = Command.make(
         ? {
             type: "event_frequency" as const,
             threshold: Option.getOrElse(input.threshold, () => 0),
-            window_seconds: Option.getOrElse(input.windowSeconds, () => 3600),
+            window_seconds: Option.getOrElse(
+              input.windowSeconds,
+              () => DEFAULT_ALERT_WINDOW_SECONDS,
+            ),
           }
         : { type: input.condition }
     const condition = yield* Schema.decodeEffect(AlertConditionSchema)(rawCondition).pipe(

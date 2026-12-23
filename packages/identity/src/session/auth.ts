@@ -1,6 +1,6 @@
 import { betterAuth, type BetterAuthOptions, type DBAdapter } from "better-auth"
 import { organization } from "better-auth/plugins"
-import { Option, Redacted } from "effect"
+import { Duration, Option, Redacted } from "effect"
 
 import { orgAccess, orgRoles } from "../access/roles.ts"
 import { SOCIAL_PROVIDER_VALUES, type SocialProvider } from "../index.ts"
@@ -43,6 +43,16 @@ export const configuredProviders = (
 ): readonly SocialProvider[] =>
   SOCIAL_PROVIDER_VALUES.filter((name) => Option.getOrUndefined(providers)?.[name] !== undefined)
 
+const RESET_PASSWORD_TOKEN_EXPIRES_SECONDS = Duration.toSeconds(Duration.hours(1))
+
+const buildPasswordResetUrl = (baseUrl: string, token: string): string => {
+  const base = new URL(baseUrl)
+  base.pathname = `${base.pathname.replace(/\/+$/u, "")}/`
+  const target = new URL("reset-password", base)
+  target.searchParams.set("token", token)
+  return target.href
+}
+
 export const authOptions = (config: AuthConfig) =>
   ({
     secret: Redacted.value(config.secret),
@@ -51,12 +61,12 @@ export const authOptions = (config: AuthConfig) =>
     emailAndPassword: {
       enabled: true,
       disableSignUp: config.allowSignup === false,
-      resetPasswordTokenExpiresIn: 60 * 60,
+      resetPasswordTokenExpiresIn: RESET_PASSWORD_TOKEN_EXPIRES_SECONDS,
       sendResetPassword: ({ user, token }) =>
         Promise.resolve(
           config.notifyPasswordReset?.({
             email: user.email,
-            url: `${config.consoleUrl ?? config.baseUrl}/reset-password?token=${encodeURIComponent(token)}`,
+            url: buildPasswordResetUrl(config.consoleUrl ?? config.baseUrl, token),
           }),
         ),
     },

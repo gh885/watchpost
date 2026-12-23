@@ -1,3 +1,5 @@
+import { parseRelativeRange } from "@watchpost/contract"
+
 const dateFormats = new Map<string, Intl.DateTimeFormat>()
 const numberFormats = new Map<string, Intl.NumberFormat>()
 
@@ -94,7 +96,7 @@ export function formatBytes(bytes: number): string {
   return index === 0 ? `${Math.round(value)} ${unit}` : `${value.toFixed(1)} ${unit}`
 }
 
-const RANGE_UNIT_HOURS: Record<string, number> = { h: 1, d: 24, w: 168 }
+const RANGE_UNIT_SECONDS = { h: 3600, d: 86_400, w: 604_800 } as const
 
 export function resolveRangeWindow(
   range: string | undefined,
@@ -107,10 +109,11 @@ export function resolveRangeWindow(
     if (start === undefined || end === undefined) return {}
     return { start, end }
   }
-  const unit = RANGE_UNIT_HOURS[range.slice(-1)]
-  const amount = Number.parseInt(range, 10)
-  if (unit === undefined || !Number.isFinite(amount)) return {}
-  return { start: Math.floor(now.getTime() / 1000) - amount * unit * 3600 }
+  const parsed = parseRelativeRange(range)
+  if (parsed === undefined) return {}
+  return {
+    start: Math.floor(now.getTime() / 1000) - parsed.count * RANGE_UNIT_SECONDS[parsed.unit],
+  }
 }
 
 export function parseStrictInt(raw: string): number | undefined {

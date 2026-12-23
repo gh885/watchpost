@@ -87,11 +87,7 @@ export const Route = createFileRoute("/_app/_project/performance/summary")({
 })
 
 function TransactionSummaryRoute() {
-  const { search, navigate, now, projects, project } = useTraceRoute(
-    Route.useSearch(),
-    Route.useNavigate(),
-    Route.useLoaderData().now,
-  )
+  const { search, navigate, now, projects, project } = useTraceRoute(Route.id)
   const { t } = useTranslation("traces")
   if (project === undefined) return null
   if (search.transaction === undefined) {

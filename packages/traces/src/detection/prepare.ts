@@ -1,4 +1,5 @@
 import { SPAN_ID_PATTERN, type Event, type RawEvent } from "@watchpost/events/interfaces"
+import { Predicate } from "effect"
 
 import { computeSpanHash, stableHash } from "./fingerprint.ts"
 import type { PreparedTransaction, RawSpan } from "./model.ts"
@@ -13,9 +14,6 @@ const BROWSER_SDK_PREFIXES = [
   "sentry.javascript.svelte",
   "sentry.javascript.nextjs",
 ]
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value)
 
 const stringProp = (record: Record<string, unknown>, key: string): string | undefined => {
   const value = record[key]
@@ -33,7 +31,7 @@ const isBrowserTransaction = (
   traceOp: string | undefined,
 ): boolean => {
   if (traceOp !== undefined && BROWSER_TRACE_OPS.has(traceOp)) return true
-  const sdk = isRecord(raw.sdk) ? stringProp(raw.sdk, "name") : undefined
+  const sdk = Predicate.isObject(raw.sdk) ? stringProp(raw.sdk, "name") : undefined
   if (sdk !== undefined && BROWSER_SDK_PREFIXES.some((prefix) => sdk.startsWith(prefix))) {
     return true
   }
@@ -42,7 +40,7 @@ const isBrowserTransaction = (
 
 const fcpMsOf = (event: Event, raw: RawEvent): number | undefined => {
   if (event.measurements?.fcp !== undefined) return event.measurements.fcp
-  if (isRecord(raw.measurements) && isRecord(raw.measurements.fcp)) {
+  if (Predicate.isObject(raw.measurements) && Predicate.isObject(raw.measurements.fcp)) {
     return numberProp(raw.measurements.fcp, "value")
   }
   return undefined
@@ -52,7 +50,7 @@ const decodeRawSpan = (
   item: unknown,
   normalizedTimes: ReadonlyMap<string, readonly [start: number, end: number]>,
 ): RawSpan | undefined => {
-  if (!isRecord(item)) return undefined
+  if (!Predicate.isObject(item)) return undefined
   const spanId = stringProp(item, "span_id")?.toLowerCase()
   if (spanId === undefined || !SPAN_ID_PATTERN.test(spanId)) return undefined
   const normalized = normalizedTimes.get(spanId)
@@ -66,7 +64,7 @@ const decodeRawSpan = (
       : undefined
   const op = stringProp(item, "op") ?? ""
   const description = stringProp(item, "description") ?? ""
-  const data = isRecord(item.data) ? item.data : {}
+  const data = Predicate.isObject(item.data) ? item.data : {}
   const hash = stringProp(item, "hash") ?? computeSpanHash(op, description, data)
   return {
     spanId,

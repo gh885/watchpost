@@ -14,6 +14,7 @@ import {
   msCursorBefore,
   msCursorEpoch,
   msTruncated,
+  nowEpochSeconds,
   slicePage,
   toDate,
   whenSome,
@@ -51,7 +52,9 @@ const eventConditions = (filters: EventConditionFilters) => [
 ]
 
 const eventSearchFilter = Effect.fnUntraced(function* (options: EventFilters) {
-  const referenceDate = toDate(Option.getOrElse(options.end, () => Math.floor(Date.now() / 1000)))
+  const referenceDate = toDate(
+    Option.isSome(options.end) ? options.end.value : yield* nowEpochSeconds,
+  )
   const search = parseEventSearch(options.query)
   yield* requireValidSearchDiagnostics(search.diagnostics)
   return eventSearchCondition(search.parsed.expression, referenceDate)
