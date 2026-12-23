@@ -3,14 +3,9 @@ import type { Issue, IssueId, IssuePriority, ProjectId } from "@watchpost/contra
 import { useTranslation } from "react-i18next"
 
 import type { IssueStatusUpdate } from "#/domains/issues/queries.ts"
-import {
-  Button,
-  Pagination,
-  PaginationContent,
-  PaginationItem,
-  TableHead,
-  TableRow,
-} from "@/index.ts"
+import { Button } from "@/components/ui/button.tsx"
+import { Pagination, PaginationContent, PaginationItem } from "@/components/ui/pagination.tsx"
+import { TableHead, TableRow } from "@/components/ui/table.tsx"
 
 import { IssueBatchActions } from "./IssueBatchActions.tsx"
 import { renderSelectAll } from "./IssueColumns.tsx"

@@ -15,19 +15,12 @@ import {
   useDeleteFeedback,
   useUpdateFeedbackStatus,
 } from "#/domains/events/queries.ts"
-import { formatBytes, formatTime } from "#/shared/lib/format.ts"
+import { formatBytes, formatTime } from "#/shared/format.ts"
 import { ConfirmDialog } from "#/shared/ui/ConfirmDialog.tsx"
-import {
-  Badge,
-  Button,
-  Card,
-  CardContent,
-  CardHeader,
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
-} from "@/index.ts"
+import { Badge } from "@/components/ui/badge.tsx"
+import { Button } from "@/components/ui/button.tsx"
+import { Card, CardContent, CardHeader } from "@/components/ui/card.tsx"
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
 
 const sourceLabel = (t: TFunction<"events">, source: FeedbackSource): string => {
   switch (source) {

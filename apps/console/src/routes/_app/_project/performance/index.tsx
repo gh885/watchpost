@@ -4,7 +4,13 @@ import type { ProjectId, SortDirection, TransactionSort } from "@watchpost/contr
 import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
-import { PerformanceWidgets } from "#/domains/traces/PerformanceWidgets.tsx"
+import { TraceFilterBar, TraceSearchField } from "#/domains/traces/list/TraceFilterBar.tsx"
+import { TracePagination } from "#/domains/traces/list/TracePagination.tsx"
+import {
+  TransactionsTable,
+  type TransactionSummaryLink,
+} from "#/domains/traces/list/TransactionsTable.tsx"
+import { PerformanceWidgets } from "#/domains/traces/performance/PerformanceWidgets.tsx"
 import { traceQueries } from "#/domains/traces/queries.ts"
 import {
   parsePerformanceSearch,
@@ -13,23 +19,17 @@ import {
   traceWindowFilters,
   type PerformanceSearchPatch,
 } from "#/domains/traces/search.ts"
-import { TraceFilterBar, TraceSearchField } from "#/domains/traces/TraceFilterBar.tsx"
-import { TracePagination } from "#/domains/traces/TracePagination.tsx"
-import {
-  TransactionsTable,
-  type TransactionSummaryLink,
-} from "#/domains/traces/TransactionsTable.tsx"
 import {
   TracePage,
   traceTableHandlers,
   useTraceRoute,
   withTraceLoader,
 } from "#/routes/_app/_project/-trace-shared.tsx"
-import { compact } from "#/shared/lib/object.ts"
+import { compact } from "#/shared/object.ts"
 import { prefetch } from "#/shared/query/queries.ts"
 import { QueryError } from "#/shared/query/QueryFeedback.tsx"
 import { pageHead } from "#/shared/router/route.ts"
-import { Skeleton } from "@/index.ts"
+import { Skeleton } from "@/components/ui/skeleton.tsx"
 
 export const Route = createFileRoute("/_app/_project/performance/")({
   validateSearch: parsePerformanceSearch,

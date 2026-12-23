@@ -3,9 +3,12 @@ import type { AlertRuleView } from "@watchpost/contract"
 import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
-import { SettingsCard } from "#/domains/settings/SettingsCard.tsx"
-import { formatTime } from "#/shared/lib/format.ts"
-import { Badge, Button, Empty, EmptyDescription, EmptyHeader, EmptyTitle, Switch } from "@/index.ts"
+import { formatTime } from "#/shared/format.ts"
+import { SettingsCard } from "#/shared/ui/SettingsCard.tsx"
+import { Badge } from "@/components/ui/badge.tsx"
+import { Button } from "@/components/ui/button.tsx"
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
+import { Switch } from "@/components/ui/switch.tsx"
 
 import { alertActionsSummary, alertConditionLabel, alertDurationLabel } from "./alert-labels.ts"
 

@@ -15,7 +15,7 @@ import type {
   ReleaseId,
   ReleaseStatus,
   ReleaseSummary,
-} from "./index.ts"
+} from "./model.ts"
 
 export type ReleaseError = CorruptError | UnavailableError
 

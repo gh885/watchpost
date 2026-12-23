@@ -10,7 +10,9 @@ import { formatIssueSearchTokenError } from "#/domains/issues/search/errors.ts"
 import { eventSearchSections } from "#/domains/issues/search/event-filters.ts"
 import type { IssueDetailSearch, IssueDetailSearchPatch } from "#/domains/issues/search/params.ts"
 import { parseEventSearchTokens } from "#/domains/issues/search/query.ts"
-import { Button, ButtonGroup, SearchBar } from "@/index.ts"
+import { SearchBar } from "@/components/search/search-bar.tsx"
+import { ButtonGroup } from "@/components/ui/button-group.tsx"
+import { Button } from "@/components/ui/button.tsx"
 
 export function IssueDetailToolbar({
   projectId,

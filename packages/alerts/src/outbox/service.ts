@@ -2,7 +2,7 @@ import type { Db } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects"
 import { Context, type Effect, type Option } from "effect"
 
-import type { AlertAction, DeliveryState } from "../rule/model.ts"
+import type { AlertAction, DeliveryState } from "../channel/model.ts"
 import type { AlertError, AlertStoreError, HitInput } from "../rule/service.ts"
 import { DeliveryRecordSchema, type DeliveryRecord, type NotificationPayload } from "./model.ts"
 

@@ -5,8 +5,9 @@ import type { EventId, ProjectId } from "@watchpost/contract"
 import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
-import { useStuck } from "#/shared/lib/stuck.ts"
-import { Button, ToggleGroup, ToggleGroupItem } from "@/index.ts"
+import { useStuck } from "#/shared/stuck.ts"
+import { Button } from "@/components/ui/button.tsx"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group.tsx"
 
 const STICKY_TOP = 49
 

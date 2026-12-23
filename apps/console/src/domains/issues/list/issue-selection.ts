@@ -3,7 +3,7 @@ import { IssueIdSchema, type Issue, type IssueId } from "@watchpost/contract"
 import { Option, Schema } from "effect"
 import { useRef, useState, type MouseEvent } from "react"
 
-import { useStoredState } from "#/shared/lib/storage.ts"
+import { useStoredState } from "#/shared/storage.ts"
 
 const READ_LIMIT = 1000
 const EMPTY_READ_IDS: readonly IssueId[] = []

@@ -7,17 +7,15 @@ import { useState, type ReactElement, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
 import { ProjectIcon } from "#/domains/projects/ProjectIcon.tsx"
+import { Button } from "@/components/ui/button.tsx"
 import {
-  Button,
   DropdownMenu,
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuTrigger,
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-} from "@/index.ts"
+} from "@/components/ui/dropdown-menu.tsx"
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group.tsx"
 
 import { IssueFilterHeading } from "./IssueFilterHeading.tsx"
 

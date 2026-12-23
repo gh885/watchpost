@@ -8,7 +8,7 @@ import {
 } from "@watchpost/contract"
 import { Option, Schema } from "effect"
 
-import { layoutTrace, traceBoundsOf } from "#/domains/traces/layout.ts"
+import { layoutTrace, traceBoundsOf } from "#/domains/traces/waterfall/layout.ts"
 
 const decode =
   <A, I>(schema: Schema.Codec<A, I>) =>

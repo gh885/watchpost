@@ -1,12 +1,18 @@
 import { assert, describe, it } from "@effect/vitest"
+import {
+  ISSUE_SEARCH_INVALID_TYPES,
+  comparisonDateRange,
+  effectiveSearchOperator,
+  parseEventSearch,
+  parseEventSearchSyntax,
+  specificDateRange,
+  type IssueSearchSyntaxResult,
+  type SearchExpressionNode,
+} from "@watchpost/search"
 import { Option, Schema } from "effect"
 
-import { ISSUE_SEARCH_INVALID_TYPES, type IssueSearchSyntaxResult } from "../src/search/engine.ts"
-import { parseEventSearch, parseEventSearchSyntax } from "../src/search/events.ts"
-import { effectiveSearchOperator, type SearchExpressionNode } from "../src/search/expression.ts"
 import { parseIssueSearch } from "../src/search/parse.ts"
 import { parseIssueSearchSyntax } from "../src/search/syntax.ts"
-import { comparisonDateRange, specificDateRange } from "../src/search/value.ts"
 
 const diagnosticTypes = (query: string) =>
   parseIssueSearchSyntax(query).diagnostics.map((item) => item.type)

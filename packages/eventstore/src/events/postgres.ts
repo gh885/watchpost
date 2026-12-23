@@ -1,7 +1,6 @@
 import { eventColumns } from "@watchpost/events"
 import { SPAN_ID_PATTERN, type EventId } from "@watchpost/events/interfaces"
 import { NotFoundError } from "@watchpost/failure"
-import { parseEventSearch, requireValidSearchDiagnostics } from "@watchpost/issues"
 import {
   Db,
   TxDb,
@@ -21,12 +20,12 @@ import {
   whenSome,
   type Queryable,
 } from "@watchpost/postgres"
+import { parseEventSearch, requireValidSearchDiagnostics } from "@watchpost/search"
 import { and, asc, desc, eq, gte, inArray, lt, sql } from "drizzle-orm"
 import { Effect, Layer, Option } from "effect"
 
 import { getNode, putNode } from "../nodes/postgres.ts"
 import { eventNodes } from "../nodes/tables.ts"
-import { DuplicateEvent, EventStore, type EventFilters, type StoreError } from "../service.ts"
 import {
   EventSummarySchema,
   StoredEventSchema,
@@ -35,6 +34,7 @@ import {
   type TraceError,
 } from "./model.ts"
 import { eventSearchCondition } from "./search-conditions.ts"
+import { DuplicateEvent, EventStore, type EventFilters, type StoreError } from "./service.ts"
 import { encodeEventInsert, eventEdgeColumns, events } from "./tables.ts"
 
 const decodeEventEdgeFirst = decodeFirst(eventEdgeColumns)

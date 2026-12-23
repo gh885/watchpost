@@ -3,14 +3,14 @@ import { IconSort } from "@sentry/icons/sort"
 import { useTranslation } from "react-i18next"
 
 import type { IssuesSearch } from "#/domains/issues/search/params.ts"
+import { Button } from "@/components/ui/button.tsx"
 import {
-  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
-} from "@/index.ts"
+} from "@/components/ui/dropdown-menu.tsx"
 
 export function IssueSort({
   value,

@@ -6,10 +6,12 @@ import { useTranslation } from "react-i18next"
 import { AttachmentList } from "#/domains/events/detail/AttachmentList.tsx"
 import { eventQueries } from "#/domains/events/queries.ts"
 import { useProjects } from "#/domains/projects/queries.ts"
-import { PageHeader } from "#/layout/PageHeader.tsx"
 import { parseEventId } from "#/shared/api/ids.ts"
-import { formatTime } from "#/shared/lib/format.ts"
+import { formatTime } from "#/shared/format.ts"
 import { pageHead, queryOrNotFound } from "#/shared/router/route.ts"
+import { PageHeader } from "#/shared/ui/PageHeader.tsx"
+import { Badge } from "@/components/ui/badge.tsx"
+import { Card, CardContent } from "@/components/ui/card.tsx"
 import {
   CodeBlock,
   CodeBlockActions,
@@ -17,8 +19,8 @@ import {
   CodeBlockCopyButton,
   CodeBlockLine,
 } from "@/components/ui/code-block.tsx"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs.tsx"
 import { useHighlightedCode } from "@/hooks/use-highlighted-code.ts"
-import { Badge, Card, CardContent, Tabs, TabsContent, TabsList, TabsTrigger } from "@/index.ts"
 
 export const Route = createFileRoute("/_app/_project/events/$eventId")({
   params: {

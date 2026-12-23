@@ -1,6 +1,6 @@
 import { IconSearch } from "@sentry/icons/search"
 
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/index.ts"
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group.tsx"
 
 export function SearchInput({
   value,

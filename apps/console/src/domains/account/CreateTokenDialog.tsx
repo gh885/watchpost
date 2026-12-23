@@ -1,31 +1,33 @@
-import { MAX_TOKEN_EXPIRES_DAYS, type ProjectId } from "@watchpost/contract"
 import {
+  MAX_TOKEN_EXPIRES_DAYS,
   PERMISSION_RESOURCES,
   scopesFromSelection,
   type AuthScope,
   type PermissionSelection,
-} from "@watchpost/identity"
+  type ProjectId,
+} from "@watchpost/contract"
 import { useTranslation } from "react-i18next"
 
-import { compact } from "#/shared/lib/object.ts"
+import { compact } from "#/shared/object.ts"
+import { AppForm, useAppForm } from "@/components/form/form.tsx"
+import { Button } from "@/components/ui/button.tsx"
+import { Checkbox } from "@/components/ui/checkbox.tsx"
 import {
-  AppForm,
-  Button,
-  Checkbox,
   Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Label,
+} from "@/components/ui/dialog.tsx"
+import { Label } from "@/components/ui/label.tsx"
+import {
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-  useAppForm,
-} from "@/index.ts"
+} from "@/components/ui/select.tsx"
 
 import {
   parseExpiryDays,

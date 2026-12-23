@@ -1,11 +1,16 @@
 import { useQuery, useSuspenseQuery } from "@tanstack/react-query"
 import { createFileRoute, stripSearchParams } from "@tanstack/react-router"
-import type { IssueId, OrganizationId, ProjectId } from "@watchpost/contract"
-import { parseEventSearch } from "@watchpost/issues"
+import {
+  parseEventSearch,
+  type IssueId,
+  type OrganizationId,
+  type ProjectId,
+} from "@watchpost/contract"
 import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
 import { sessionQueries } from "#/auth/client.ts"
+import { organizationQueries } from "#/auth/organization.ts"
 import { IssueRetentionNotice } from "#/domains/issues/controls/IssueRetentionNotice.tsx"
 import { demoDetailSections } from "#/domains/issues/detail/demo.ts"
 import { IssueDetailHeader, type IssueProject } from "#/domains/issues/detail/Header.tsx"
@@ -23,15 +28,14 @@ import {
   type IssueDetailSearch,
   type IssueDetailSearchPatch,
 } from "#/domains/issues/search/params.ts"
-import { organizationQueries } from "#/domains/organizations/queries.ts"
 import { projectSlugMap, useProjects } from "#/domains/projects/queries.ts"
 import { parseIssueId } from "#/shared/api/ids.ts"
-import { resolveRangeWindow } from "#/shared/lib/format.ts"
-import { compact } from "#/shared/lib/object.ts"
-import { useStoredState } from "#/shared/lib/storage.ts"
+import { resolveRangeWindow } from "#/shared/format.ts"
+import { compact } from "#/shared/object.ts"
 import { prefetch } from "#/shared/query/queries.ts"
 import { pageHead, queryOrNotFound } from "#/shared/router/route.ts"
-import { Skeleton } from "@/index.ts"
+import { useStoredState } from "#/shared/storage.ts"
+import { Skeleton } from "@/components/ui/skeleton.tsx"
 
 const ASIDE_STORAGE_KEY = "watchpost.issue-detail.aside"
 const parseAsideOpen = (raw: Option.Option<string>): boolean =>

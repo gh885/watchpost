@@ -6,7 +6,9 @@ import type { SectionId } from "#/layout/nav.ts"
 import { PagePending, RouteError } from "#/layout/RouteFeedback.tsx"
 import type { SettingsScope } from "#/layout/settings-nav.ts"
 import { getI18n } from "#/shared/i18n/i18n.ts"
-import { ThemeProvider, Toaster, TooltipProvider } from "@/index.ts"
+import { ThemeProvider } from "@/components/theme-provider.tsx"
+import { Toaster } from "@/components/ui/toast.tsx"
+import { TooltipProvider } from "@/components/ui/tooltip.tsx"
 
 import { routeTree } from "./routeTree.gen.ts"
 

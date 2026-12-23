@@ -2,7 +2,7 @@ import { createFileRoute, Outlet, redirect } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 
 import { resolveProject, useProjects } from "#/domains/projects/queries.ts"
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/index.ts"
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
 
 export const Route = createFileRoute("/_app/_project")({
   beforeLoad: ({ context, search, location }) => {

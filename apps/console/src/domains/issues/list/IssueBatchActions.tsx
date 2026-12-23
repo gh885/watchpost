@@ -8,17 +8,15 @@ import { PriorityMenu } from "#/domains/issues/controls/PriorityMenu.tsx"
 import { SplitActionButton } from "#/domains/issues/controls/SplitActionButton.tsx"
 import { formatIssueShortId, issueUrl } from "#/domains/issues/format.ts"
 import type { IssueStatusUpdate } from "#/domains/issues/queries.ts"
-import { copyWithToast } from "#/shared/lib/clipboard.ts"
+import { copyWithToast } from "#/shared/clipboard.ts"
+import { Button } from "@/components/ui/button.tsx"
 import {
-  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/index.ts"
+} from "@/components/ui/dropdown-menu.tsx"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip.tsx"
 
 export function IssueBatchActions({
   busy,

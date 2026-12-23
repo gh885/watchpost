@@ -1,6 +1,6 @@
 import { IconCopy } from "@sentry/icons/copy"
 
-import { InputGroup, InputGroupButton, InputGroupInput } from "@/index.ts"
+import { InputGroup, InputGroupButton, InputGroupInput } from "@/components/ui/input-group.tsx"
 
 export function CopyableInput({
   id,

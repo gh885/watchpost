@@ -9,9 +9,9 @@ import { useTranslation } from "react-i18next"
 
 import { eventJsonUrl } from "#/domains/events/queries.ts"
 import { parseSpanId, parseTraceId } from "#/shared/api/ids.ts"
-import { formatTime } from "#/shared/lib/format.ts"
-import { useStuck } from "#/shared/lib/stuck.ts"
-import { Button } from "@/index.ts"
+import { formatTime } from "#/shared/format.ts"
+import { useStuck } from "#/shared/stuck.ts"
+import { Button } from "@/components/ui/button.tsx"
 
 import { EventBreadcrumbs } from "./breadcrumbs/Breadcrumbs.tsx"
 import { eventViewFrom } from "./event-view.ts"

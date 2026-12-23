@@ -1,7 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import { Option, Schema } from "effect"
 
-import { CursorSchema, IssueActivityCursorSchema } from "../src/pagination.ts"
+import { CursorSchema, IssueActivityCursorSchema } from "../src/index.ts"
 
 const MAX_TIMESTAMP_MILLIS = 253402300799000
 const VALID_ID = "019845e1-682f-4b02-a706-3b2422d13aec"

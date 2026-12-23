@@ -7,22 +7,19 @@ import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { eventAttachmentDownloadUrl, useDeleteEventAttachment } from "#/domains/events/queries.ts"
-import { formatBytes, formatTime } from "#/shared/lib/format.ts"
+import { formatBytes, formatTime } from "#/shared/format.ts"
 import { ConfirmDialog } from "#/shared/ui/ConfirmDialog.tsx"
+import { Badge } from "@/components/ui/badge.tsx"
+import { Button } from "@/components/ui/button.tsx"
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
 import {
-  Badge,
-  Button,
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
   Table,
   TableBody,
   TableCell,
   TableHead,
   TableHeader,
   TableRow,
-} from "@/index.ts"
+} from "@/components/ui/table.tsx"
 
 export function AttachmentList({
   projectId,

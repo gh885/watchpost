@@ -7,7 +7,7 @@ export {
   type ProvisionIdentityInput,
   type ProvisionTokenError,
   type ProvisionTokenInput,
-} from "../provision.ts"
+} from "../organization/provision.ts"
 export {
   configuredProviders,
   createAuth,
@@ -15,7 +15,7 @@ export {
   type SocialProviderConfig,
   type SocialProviders,
 } from "../session/auth.ts"
-export { identityLayer } from "../session/layer.ts"
+export { identityLayer } from "../session/postgres.ts"
 export {
   listOrganizationTokens,
   revokeAuthToken,

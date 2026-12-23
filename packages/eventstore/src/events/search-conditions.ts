@@ -1,15 +1,15 @@
 import {
-  eventSearchFieldForKey,
-  type EventSearchCondition,
-  type EventSearchField,
-  type EventSearchNode,
-} from "@watchpost/issues"
-import {
   combineSql,
   compileSearchExpression,
   dateRangeSql,
   relativeDateSql,
 } from "@watchpost/postgres"
+import {
+  eventSearchFieldForKey,
+  type EventSearchCondition,
+  type EventSearchField,
+  type EventSearchNode,
+} from "@watchpost/search"
 import { and, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm"
 import type { AnyPgColumn } from "drizzle-orm/pg-core"
 

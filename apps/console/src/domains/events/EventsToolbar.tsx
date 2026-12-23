@@ -2,7 +2,14 @@ import type { ProjectId, ProjectListItem } from "@watchpost/contract"
 import { useTranslation } from "react-i18next"
 
 import { parseProjectId } from "#/shared/api/ids.ts"
-import { Input, Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from "@/index.ts"
+import { Input } from "@/components/ui/input.tsx"
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select.tsx"
 
 import type { EventsSearch, EventsSearchPatch } from "./search.ts"
 

@@ -1,18 +1,17 @@
 import { useTranslation } from "react-i18next"
 
-import { compact } from "#/shared/lib/object.ts"
+import { compact } from "#/shared/object.ts"
+import { AppForm, useAppForm } from "@/components/form/form.tsx"
+import { Button } from "@/components/ui/button.tsx"
 import {
-  AppForm,
-  Button,
   Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Label,
-  useAppForm,
-} from "@/index.ts"
+} from "@/components/ui/dialog.tsx"
+import { Label } from "@/components/ui/label.tsx"
 
 export type ProjectKeyConfigPatch = {
   readonly publicKey: string

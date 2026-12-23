@@ -2,6 +2,9 @@ import { createFileRoute, Link, stripSearchParams } from "@tanstack/react-router
 import type { TransactionEventSort } from "@watchpost/contract"
 import { useTranslation } from "react-i18next"
 
+import { TransactionEventsPanel } from "#/domains/traces/detail/TransactionEventsPanel.tsx"
+import { TransactionOverviewPanel } from "#/domains/traces/detail/TransactionOverviewPanel.tsx"
+import { TraceFilterBar, TraceStatusMenu } from "#/domains/traces/list/TraceFilterBar.tsx"
 import { traceQueries } from "#/domains/traces/queries.ts"
 import {
   parseTransactionSummarySearch,
@@ -11,10 +14,6 @@ import {
   type TransactionSummarySearchPatch,
   type TransactionSummaryTab,
 } from "#/domains/traces/search.ts"
-import { TraceFilterBar, TraceStatusMenu } from "#/domains/traces/TraceFilterBar.tsx"
-import { TransactionEventsPanel } from "#/domains/traces/TransactionEventsPanel.tsx"
-import { TransactionOverviewPanel } from "#/domains/traces/TransactionOverviewPanel.tsx"
-import { PageHeader } from "#/layout/PageHeader.tsx"
 import {
   TracePage,
   traceTableHandlers,
@@ -23,16 +22,10 @@ import {
 } from "#/routes/_app/_project/-trace-shared.tsx"
 import { prefetch } from "#/shared/query/queries.ts"
 import { pageHead } from "#/shared/router/route.ts"
-import {
-  buttonVariants,
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
-  Tabs,
-  TabsList,
-  TabsTrigger,
-} from "@/index.ts"
+import { PageHeader } from "#/shared/ui/PageHeader.tsx"
+import { buttonVariants } from "@/components/ui/button.tsx"
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs.tsx"
 
 export const Route = createFileRoute("/_app/_project/performance/summary")({
   validateSearch: parseTransactionSummarySearch,

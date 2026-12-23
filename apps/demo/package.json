@@ -12,12 +12,12 @@
     "@watchpost/contract": "workspace:*",
     "@watchpost/events": "workspace:*",
     "@watchpost/identity": "workspace:*",
+    "@watchpost/ingest": "workspace:*",
     "@watchpost/issues": "workspace:*",
     "@watchpost/postgres": "workspace:*",
     "@watchpost/runtime": "workspace:*",
     "better-auth-effect": "catalog:",
-    "effect": "catalog:",
-    "worker": "workspace:*"
+    "effect": "catalog:"
   },
   "devDependencies": {
     "typescript": "catalog:",

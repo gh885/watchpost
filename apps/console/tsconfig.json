@@ -11,8 +11,7 @@
     "noUnusedParameters": true,
     "paths": {
       "#/*": ["./src/*"],
-      "@/*": ["./src/ui/*"],
-      "@/index.ts": ["./src/ui/index.ts"]
+      "@/*": ["./src/ui/*"]
     }
   },
   "include": ["src", "test", "vite.config.ts", "x18n.config.ts"]

@@ -4,15 +4,15 @@ import type { Issue, IssuePriority, ProjectId } from "@watchpost/contract"
 import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
+import type { OrganizationMember } from "#/auth/organization.ts"
 import { IssueArchiveDetails } from "#/domains/issues/controls/ArchiveMenu.tsx"
 import { IssueAssistantActions } from "#/domains/issues/controls/IssueAssistantActions.tsx"
 import { issueUrl, splitIssueHeading } from "#/domains/issues/format.ts"
 import type { IssueStatusUpdate } from "#/domains/issues/queries.ts"
-import type { OrganizationMember } from "#/domains/organizations/queries.ts"
 import { ProjectIcon } from "#/domains/projects/ProjectIcon.tsx"
-import { PageHeader } from "#/layout/PageHeader.tsx"
-import { copyWithToast } from "#/shared/lib/clipboard.ts"
-import { numberFormat } from "#/shared/lib/format.ts"
+import { copyWithToast } from "#/shared/clipboard.ts"
+import { numberFormat } from "#/shared/format.ts"
+import { PageHeader } from "#/shared/ui/PageHeader.tsx"
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -20,8 +20,8 @@ import {
   BreadcrumbList,
   BreadcrumbPage,
   BreadcrumbSeparator,
-  Button,
-} from "@/index.ts"
+} from "@/components/ui/breadcrumb.tsx"
+import { Button } from "@/components/ui/button.tsx"
 
 import { IssueDetailActions } from "./HeaderActions.tsx"
 

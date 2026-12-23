@@ -4,7 +4,8 @@ import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { projectKeyQueries } from "#/domains/projects/queries.ts"
-import { Button, Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/index.ts"
+import { Button } from "@/components/ui/button.tsx"
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card.tsx"
 
 import { buildCurlSnippet, buildSdkSnippet } from "./snippets.ts"
 

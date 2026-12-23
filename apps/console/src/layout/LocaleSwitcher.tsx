@@ -15,7 +15,7 @@ import {
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
-} from "@/index.ts"
+} from "@/components/ui/dropdown-menu.tsx"
 
 function localeLabel(t: TFunction<"nav">, locale: AppLocale): string {
   switch (locale) {

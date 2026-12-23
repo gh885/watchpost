@@ -10,11 +10,14 @@ import { ReleaseCommitsPanel } from "#/domains/releases/ReleaseCommits.tsx"
 import { ReleaseFilesPanel } from "#/domains/releases/ReleaseFiles.tsx"
 import { ReleaseOverview } from "#/domains/releases/ReleaseOverview.tsx"
 import { parseReleaseDetailSearch, type ReleaseDetailTab } from "#/domains/releases/search.ts"
-import { PageHeader } from "#/layout/PageHeader.tsx"
 import { mutationToast } from "#/shared/query/mutations.ts"
 import { prefetch } from "#/shared/query/queries.ts"
 import { pageHead, queryOrNotFound } from "#/shared/router/route.ts"
-import { Badge, Button, Skeleton, Tabs, TabsList, TabsTrigger } from "@/index.ts"
+import { PageHeader } from "#/shared/ui/PageHeader.tsx"
+import { Badge } from "@/components/ui/badge.tsx"
+import { Button } from "@/components/ui/button.tsx"
+import { Skeleton } from "@/components/ui/skeleton.tsx"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs.tsx"
 
 export const Route = createFileRoute("/_app/_project/events/releases/$version")({
   validateSearch: parseReleaseDetailSearch,

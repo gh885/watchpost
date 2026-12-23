@@ -3,7 +3,7 @@ import { Option } from "effect"
 import type { TFunction } from "i18next"
 
 import { formatUnknownValue } from "#/domains/events/detail/raw-fields.ts"
-import { dateFormat } from "#/shared/lib/format.ts"
+import { dateFormat } from "#/shared/format.ts"
 
 import type { BreadcrumbView } from "./parse.ts"
 

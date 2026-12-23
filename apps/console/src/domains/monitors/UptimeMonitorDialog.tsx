@@ -17,7 +17,9 @@ import {
 import { Option, Schema } from "effect"
 import { useTranslation } from "react-i18next"
 
-import { Textarea, useAppForm, type SelectFieldOption } from "@/index.ts"
+import { useAppForm } from "@/components/form/form.tsx"
+import type { SelectFieldOption } from "@/components/form/select-field.tsx"
+import { Textarea } from "@/components/ui/textarea.tsx"
 
 import { monitorErrorLabel, uptimeIntervalLabel } from "./labels.ts"
 import {

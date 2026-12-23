@@ -4,7 +4,7 @@ import type { TFunction } from "i18next"
 
 import { issueQueries } from "#/domains/issues/queries.ts"
 import { hasId } from "#/shared/query/queries.ts"
-import type { SearchFilterKeyOption, SearchFilterValueOption } from "@/index.ts"
+import type { SearchFilterKeyOption, SearchFilterValueOption } from "@/components/search/query.ts"
 
 export type TagCount = {
   readonly value: string

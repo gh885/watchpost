@@ -1,8 +1,16 @@
 import type { IssueTag } from "@watchpost/contract"
 import { useTranslation } from "react-i18next"
 
-import { formatTime } from "#/shared/lib/format.ts"
-import { Progress, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/index.ts"
+import { formatTime } from "#/shared/format.ts"
+import { Progress } from "@/components/ui/progress.tsx"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table.tsx"
 
 const shareOf = (count: number, total: number) => (total === 0 ? 0 : (count / total) * 100)
 

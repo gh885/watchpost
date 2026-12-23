@@ -452,6 +452,9 @@ importers:
       '@watchpost/inbox':
         specifier: workspace:*
         version: link:packages/inbox
+      '@watchpost/ingest':
+        specifier: workspace:*
+        version: link:packages/ingest
       '@watchpost/issues':
         specifier: workspace:*
         version: link:packages/issues
@@ -461,9 +464,6 @@ importers:
       '@watchpost/releases':
         specifier: workspace:*
         version: link:packages/releases
-      '@watchpost/symbolication':
-        specifier: workspace:*
-        version: link:packages/symbolication
       '@watchpost/testing':
         specifier: workspace:*
         version: link:packages/testing
@@ -630,12 +630,6 @@ importers:
       '@watchpost/contract':
         specifier: workspace:*
         version: link:../../packages/contract
-      '@watchpost/identity':
-        specifier: workspace:*
-        version: link:../../packages/identity
-      '@watchpost/issues':
-        specifier: workspace:*
-        version: link:../../packages/issues
       better-auth:
         specifier: 'catalog:'
         version: 1.7.31(@opentelemetry/api@1.10.0)(drizzle-kit@1.0.0-rc.6(drizzle-orm@1.0.0-rc.6(@opentelemetry/api@1.10.0)(effect@4.2.1)(valibot@1.5.0(typescript@7.1.2))(zod@4.6.7)))(drizzle-orm@1.0.0-rc.6(@opentelemetry/api@1.10.0)(effect@4.2.1)(valibot@1.5.0(typescript@7.1.2))(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(svelte@5.59.2(@typescript-eslint/types@8.75.0))(vitest@5.1.2)
@@ -745,6 +739,9 @@ importers:
       '@watchpost/identity':
         specifier: workspace:*
         version: link:../../packages/identity
+      '@watchpost/ingest':
+        specifier: workspace:*
+        version: link:../../packages/ingest
       '@watchpost/issues':
         specifier: workspace:*
         version: link:../../packages/issues
@@ -760,9 +757,6 @@ importers:
       effect:
         specifier: 'catalog:'
         version: 4.2.1
-      worker:
-        specifier: workspace:*
-        version: link:../worker
     devDependencies:
       typescript:
         specifier: 'catalog:'
@@ -871,9 +865,6 @@ importers:
       '@watchpost/alerts':
         specifier: workspace:*
         version: link:../../packages/alerts
-      '@watchpost/artifacts':
-        specifier: workspace:*
-        version: link:../../packages/artifacts
       '@watchpost/contract':
         specifier: workspace:*
         version: link:../../packages/contract
@@ -889,6 +880,9 @@ importers:
       '@watchpost/inbox':
         specifier: workspace:*
         version: link:../../packages/inbox
+      '@watchpost/ingest':
+        specifier: workspace:*
+        version: link:../../packages/ingest
       '@watchpost/issues':
         specifier: workspace:*
         version: link:../../packages/issues
@@ -898,15 +892,9 @@ importers:
       '@watchpost/postgres':
         specifier: workspace:*
         version: link:../../packages/postgres
-      '@watchpost/releases':
-        specifier: workspace:*
-        version: link:../../packages/releases
       '@watchpost/runtime':
         specifier: workspace:*
         version: link:../../packages/runtime
-      '@watchpost/symbolication':
-        specifier: workspace:*
-        version: link:../../packages/symbolication
       '@watchpost/traces':
         specifier: workspace:*
         version: link:../../packages/traces
@@ -1048,6 +1036,9 @@ importers:
       '@watchpost/releases':
         specifier: workspace:*
         version: link:../releases
+      '@watchpost/search':
+        specifier: workspace:*
+        version: link:../search
       '@watchpost/traces':
         specifier: workspace:*
         version: link:../traces
@@ -1138,6 +1129,9 @@ importers:
       '@watchpost/projects':
         specifier: workspace:*
         version: link:../projects
+      '@watchpost/search':
+        specifier: workspace:*
+        version: link:../search
       '@watchpost/wire':
         specifier: workspace:*
         version: link:../wire
@@ -1219,9 +1213,6 @@ importers:
       '@watchpost/projects':
         specifier: workspace:*
         version: link:../projects
-      '@watchpost/wire':
-        specifier: workspace:*
-        version: link:../wire
       drizzle-orm:
         specifier: 'catalog:'
         version: 1.0.0-rc.6(@opentelemetry/api@1.10.0)(effect@4.2.1)(valibot@1.5.0(typescript@7.1.2))(zod@4.6.7)
@@ -1235,6 +1226,58 @@ importers:
       '@watchpost/testing':
         specifier: workspace:*
         version: link:../testing
+      typescript:
+        specifier: 'catalog:'
+        version: 7.1.2
+      vite-plus:
+        specifier: 'catalog:'
+        version: 1.11.1(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.66.1)(svelte@5.59.2(@typescript-eslint/types@8.75.0))(typescript@7.1.2)(yaml@2.9.1)
+
+  packages/ingest:
+    dependencies:
+      '@jridgewell/trace-mapping':
+        specifier: 'catalog:'
+        version: 0.3.31
+      '@watchpost/artifacts':
+        specifier: workspace:*
+        version: link:../artifacts
+      '@watchpost/events':
+        specifier: workspace:*
+        version: link:../events
+      '@watchpost/eventstore':
+        specifier: workspace:*
+        version: link:../eventstore
+      '@watchpost/failure':
+        specifier: workspace:*
+        version: link:../failure
+      '@watchpost/inbox':
+        specifier: workspace:*
+        version: link:../inbox
+      '@watchpost/issues':
+        specifier: workspace:*
+        version: link:../issues
+      '@watchpost/postgres':
+        specifier: workspace:*
+        version: link:../postgres
+      '@watchpost/releases':
+        specifier: workspace:*
+        version: link:../releases
+      '@watchpost/runtime':
+        specifier: workspace:*
+        version: link:../runtime
+      '@watchpost/traces':
+        specifier: workspace:*
+        version: link:../traces
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.1
+    devDependencies:
+      '@effect/vitest':
+        specifier: 'catalog:'
+        version: 4.2.1(effect@4.2.1)(vitest@5.1.2)
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -1259,6 +1302,9 @@ importers:
       '@watchpost/projects':
         specifier: workspace:*
         version: link:../projects
+      '@watchpost/search':
+        specifier: workspace:*
+        version: link:../search
       '@watchpost/wire':
         specifier: workspace:*
         version: link:../wire
@@ -1428,24 +1474,21 @@ importers:
         specifier: 'catalog:'
         version: 1.11.1(@opentelemetry/api@1.10.0)(@types/node@26.6.12)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.66.1)(svelte@5.59.2(@typescript-eslint/types@8.75.0))(typescript@7.1.2)(yaml@2.9.1)
 
-  packages/symbolication:
+  packages/search:
     dependencies:
-      '@jridgewell/trace-mapping':
+      '@sentry/search-syntax':
         specifier: 'catalog:'
-        version: 0.3.31
-      '@watchpost/artifacts':
-        specifier: workspace:*
-        version: link:../artifacts
+        version: 1.0.0
       '@watchpost/events':
         specifier: workspace:*
         version: link:../events
+      '@watchpost/failure':
+        specifier: workspace:*
+        version: link:../failure
       effect:
         specifier: 'catalog:'
         version: 4.2.1
     devDependencies:
-      '@effect/vitest':
-        specifier: 'catalog:'
-        version: 4.2.1(effect@4.2.1)(vitest@5.1.2)
       '@types/node':
         specifier: 'catalog:'
         version: 26.6.12

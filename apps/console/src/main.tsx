@@ -3,6 +3,7 @@ import { StrictMode } from "react"
 import { createRoot } from "react-dom/client"
 
 import { getRouter } from "#/router.tsx"
+import "@/lib/css-properties.ts"
 
 import "#/styles.css"
 

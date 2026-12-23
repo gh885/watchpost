@@ -24,8 +24,8 @@ import { getUnixTime, subDays } from "date-fns"
 import { Option, type Effect } from "effect"
 
 import { runApi, type ApiClient } from "#/shared/api/client.ts"
-import { resolveRangeWindow } from "#/shared/lib/format.ts"
-import { compact } from "#/shared/lib/object.ts"
+import { resolveRangeWindow } from "#/shared/format.ts"
+import { compact } from "#/shared/object.ts"
 import { useInvalidatingMutation } from "#/shared/query/mutations.ts"
 import { hasId, initialCursor, projectScope } from "#/shared/query/queries.ts"
 

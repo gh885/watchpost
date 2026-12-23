@@ -4,7 +4,7 @@ import { useTranslation } from "react-i18next"
 
 import { isValidHttpUrl } from "#/domains/events/detail/raw-fields.ts"
 import { StructuredValue } from "#/domains/events/detail/StructuredData.tsx"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/index.ts"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip.tsx"
 
 import { TypeIcon } from "./BreadcrumbTypeIcon.tsx"
 import {

@@ -1,20 +1,20 @@
-export type {
-  EnqueueInput,
-  DeliveryRecord,
-  DeliveryQuery,
-  Delivery,
-  FailOptions,
+export { isPrivateIpAddress, stripIpv6Brackets } from "./channel/ip-address.ts"
+export { validateWebhookUrl } from "./channel/webhook.ts"
+export {
+  NotificationOutbox,
+  type Delivery,
+  type DeliveryQuery,
+  type DeliveryRecord,
+  type EnqueueInput,
+  type FailOptions,
 } from "./outbox/service.ts"
-export { NotificationOutbox } from "./outbox/service.ts"
-export type {
-  AlertError,
-  AlertHit,
-  AlertStoreError,
-  CreateRuleInput,
-  HitInput,
-  RuleStats,
-  UpdateRuleInput,
+export {
+  AlertStore,
+  type AlertError,
+  type AlertHit,
+  type AlertStoreError,
+  type CreateRuleInput,
+  type HitInput,
+  type RuleStats,
+  type UpdateRuleInput,
 } from "./rule/service.ts"
-export { AlertStore } from "./rule/service.ts"
-export { isPrivateIpAddress, stripIpv6Brackets } from "./rule/ip-address.ts"
-export { validateWebhookUrl } from "./rule/webhook.ts"

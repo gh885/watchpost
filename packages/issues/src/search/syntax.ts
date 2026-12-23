@@ -1,20 +1,15 @@
 import type { FilterToken, KeyToken, SearchConfig } from "@sentry/search-syntax/parser"
 import { FilterType, Token } from "@sentry/search-syntax/tokens"
-
 import {
-  ISSUE_CATEGORY_VALUES,
-  ISSUE_PRIORITY_VALUES,
-  ISSUE_STATUS_VALUES,
-  ISSUE_TYPE_VALUES,
-} from "../issue/model.ts"
-import {
+  ISSUE_SEARCH_INVALID_TYPES,
+  ISSUE_SEARCH_KEY_KIND_BY_NAME,
+  ISSUE_SEARCH_LEVEL_VALUES,
   createSearchSyntaxParser,
   filterValues,
   hasEmptyListItem,
   invalid,
-  ISSUE_SEARCH_INVALID_TYPES,
-  ISSUE_SEARCH_LEVEL_VALUES,
   isValueText,
+  numericTokenValue,
   rawValueText,
   resolveExplicitTagKey,
   unescapeQuotes,
@@ -23,13 +18,18 @@ import {
   validateHas,
   validateLevelValue,
   validateTextValue,
-  type IssueSearchKeyKind,
   type IssueSearchTokenInvalid,
   type SearchSyntaxDefinition,
   type SearchSyntaxFilterValidation,
   type SearchSyntaxKeyResolution,
-} from "./engine.ts"
-import { numericTokenValue } from "./value.ts"
+} from "@watchpost/search"
+
+import {
+  ISSUE_CATEGORY_VALUES,
+  ISSUE_PRIORITY_VALUES,
+  ISSUE_STATUS_VALUES,
+  ISSUE_TYPE_VALUES,
+} from "../issue/model.ts"
 
 const IS_FLAG_VALUES = ["assigned", "unassigned", "new", "ongoing", "escalating", "regressed"]
 const IS_VALUES = [...new Set([...ISSUE_STATUS_VALUES, "archived", ...IS_FLAG_VALUES])].toSorted()
@@ -60,37 +60,6 @@ const NUMERIC_KEYS = new Set([
 
 const DATE_KEYS = new Set(["first_seen", "firstSeen", "age", "last_seen", "lastSeen", "date"])
 
-const KEY_KIND_BY_NAME: Readonly<Record<string, IssueSearchKeyKind>> = {
-  is: "is",
-  status: "status",
-  level: "level",
-  priority: "priority",
-  "issue.priority": "priority",
-  category: "issue_category",
-  "issue.category": "issue_category",
-  "issue.type": "issue_type",
-  environment: "environment",
-  assigned: "assigned",
-  release: "release",
-  times_seen: "times_seen",
-  timesseen: "times_seen",
-  user_count: "user_count",
-  usercount: "user_count",
-  affectedusers: "user_count",
-  affected_users: "user_count",
-  users_seen: "user_count",
-  usersseen: "user_count",
-  first_seen: "first_seen",
-  firstseen: "first_seen",
-  age: "first_seen",
-  last_seen: "last_seen",
-  lastseen: "last_seen",
-  date: "last_seen",
-  has: "has",
-}
-
-export const ISSUE_SEARCH_KEYS: readonly string[] = Object.keys(KEY_KIND_BY_NAME)
-
 type IssueSearchConfig = SearchConfig & {
   readonly allowedKeys?: ReadonlySet<string>
 }
@@ -120,7 +89,7 @@ const resolveIssueKey = (key: KeyToken): SearchSyntaxKeyResolution => {
   const explicit = resolveExplicitTagKey(key)
   if (explicit !== null) return explicit
   if (key.type === Token.KEY_SIMPLE) {
-    const kind = KEY_KIND_BY_NAME[key.value.toLowerCase()] ?? "tag"
+    const kind = ISSUE_SEARCH_KEY_KIND_BY_NAME[key.value.toLowerCase()] ?? "tag"
     return { display: key.value, kind }
   }
   return { display: key.text, kind: "invalid" }

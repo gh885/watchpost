@@ -2,7 +2,7 @@ import { queryOptions } from "@tanstack/react-query"
 import type { CreateTokenArgs, ProjectId } from "@watchpost/contract"
 
 import { runApi } from "#/shared/api/client.ts"
-import { compact } from "#/shared/lib/object.ts"
+import { compact } from "#/shared/object.ts"
 import { useInvalidatingMutation } from "#/shared/query/mutations.ts"
 
 export const tokenQueries = {

@@ -11,7 +11,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core"
 
-import { DELIVERY_STATE_VALUES, type AlertActionSchema } from "../rule/model.ts"
+import { DELIVERY_STATE_VALUES, type AlertActionSchema } from "../channel/model.ts"
 import type { NotificationPayloadSchema } from "./model.ts"
 
 export const notificationOutbox = snakeCase.table(

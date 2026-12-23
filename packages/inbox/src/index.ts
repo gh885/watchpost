@@ -6,7 +6,20 @@ export {
   DataCategorySchema,
   OUTCOME_VALUES,
   OutcomeSchema,
+  USAGE_GROUP_BY_VALUES,
+  USAGE_OUTCOME_VALUES,
+  UsageBucketSchema,
+  UsageGroupBySchema,
   UsageGroupSchema,
+  UsageOutcomeSchema,
   UsageSeriesSchema,
 } from "./outcome/model.ts"
-export type { DataCategory, Outcome, UsageGroup, UsageSeries } from "./outcome/model.ts"
+export type {
+  DataCategory,
+  Outcome,
+  UsageBucket,
+  UsageGroup,
+  UsageGroupBy,
+  UsageOutcome,
+  UsageSeries,
+} from "./outcome/model.ts"

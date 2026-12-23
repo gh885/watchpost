@@ -10,7 +10,7 @@ import { Option, type Effect } from "effect"
 
 import { issueQueries } from "#/domains/issues/queries.ts"
 import { runApi, type ApiClient } from "#/shared/api/client.ts"
-import { compact } from "#/shared/lib/object.ts"
+import { compact } from "#/shared/object.ts"
 import { useInvalidatingMutation } from "#/shared/query/mutations.ts"
 import { hasId, initialCursor, projectScope } from "#/shared/query/queries.ts"
 

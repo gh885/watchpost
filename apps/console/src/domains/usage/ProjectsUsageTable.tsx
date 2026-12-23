@@ -4,15 +4,15 @@ import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
 import { ProjectIcon } from "#/domains/projects/ProjectIcon.tsx"
+import { buttonVariants } from "@/components/ui/button.tsx"
 import {
-  buttonVariants,
   Table,
   TableBody,
   TableCell,
   TableHead,
   TableHeader,
   TableRow,
-} from "@/index.ts"
+} from "@/components/ui/table.tsx"
 
 import type { UsageCategory } from "./queries.ts"
 import { SUMMARY_KEYS, summaryLabel, type ProjectUsageRow, type UsageTotals } from "./series.ts"

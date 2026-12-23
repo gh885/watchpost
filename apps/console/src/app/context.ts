@@ -2,7 +2,7 @@ import type { QueryClient } from "@tanstack/react-query"
 import { redirect } from "@tanstack/react-router"
 
 import { authClient, sessionQueries } from "#/auth/client.ts"
-import { organizationQueries } from "#/domains/organizations/queries.ts"
+import { organizationQueries } from "#/auth/organization.ts"
 import { projectQueries } from "#/domains/projects/queries.ts"
 import { decodeOrganizationId } from "#/shared/api/ids.ts"
 

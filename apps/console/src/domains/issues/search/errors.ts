@@ -1,7 +1,7 @@
-import { ISSUE_SEARCH_INVALID_TYPES, type IssueSearchTokenInvalid } from "@watchpost/issues"
+import { ISSUE_SEARCH_INVALID_TYPES, type IssueSearchTokenInvalid } from "@watchpost/contract"
 import type { TFunction } from "i18next"
 
-import type { SearchToken } from "@/index.ts"
+import type { SearchToken } from "@/components/search/query.ts"
 
 function invalidValueMessage(
   error: IssueSearchTokenInvalid,

@@ -13,10 +13,10 @@ import { Effect, Layer, Option } from "effect"
 import { SecureRandom } from "effect/crypto"
 import { Hex } from "effect/encoding"
 
-import { ProjectConfigSchema, ProjectDescriptorSchema, ProjectSummarySchema } from "../index.ts"
 import { projectKeys } from "../key/tables.ts"
-import { ProjectStore } from "../service.ts"
+import { ProjectConfigSchema, ProjectDescriptorSchema, ProjectSummarySchema } from "./model.ts"
 import { enabledProject, insertProjectGraph, projectConfigPatch } from "./mutations.ts"
+import { ProjectStore } from "./service.ts"
 import { projectTeams, projects } from "./tables.ts"
 
 const teamIdsSelection = sql<

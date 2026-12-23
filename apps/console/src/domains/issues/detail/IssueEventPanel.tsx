@@ -1,6 +1,12 @@
 import { useInfiniteQuery, useQuery, type UseQueryResult } from "@tanstack/react-query"
-import type { EventId, Issue, OrganizationId, ProjectId, StoredEvent } from "@watchpost/contract"
-import { parseEventSearch } from "@watchpost/issues"
+import {
+  parseEventSearch,
+  type EventId,
+  type Issue,
+  type OrganizationId,
+  type ProjectId,
+  type StoredEvent,
+} from "@watchpost/contract"
 import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
@@ -12,9 +18,9 @@ import {
 } from "#/domains/issues/queries.ts"
 import { issueSearchErrorMessage } from "#/domains/issues/search/errors.ts"
 import type { IssueDetailSearch, IssueDetailSearchPatch } from "#/domains/issues/search/params.ts"
-import { compact } from "#/shared/lib/object.ts"
+import { compact } from "#/shared/object.ts"
 import { QueryError, QueryPendingSkeleton } from "#/shared/query/QueryFeedback.tsx"
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/index.ts"
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
 
 import { IssueCopyAsMenu } from "./CopyAsMenu.tsx"
 import { IssueEventsTable } from "./EventsTable.tsx"

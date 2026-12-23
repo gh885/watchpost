@@ -13,7 +13,7 @@ import {
 } from "@watchpost/contract"
 
 import { runApi } from "#/shared/api/client.ts"
-import { compact } from "#/shared/lib/object.ts"
+import { compact } from "#/shared/object.ts"
 import { organizationScope, projectScope } from "#/shared/query/queries.ts"
 
 export type TraceWindowQuery = {

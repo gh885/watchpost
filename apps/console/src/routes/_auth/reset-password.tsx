@@ -4,7 +4,9 @@ import { useEffect, useEffectEvent, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { authClient } from "#/auth/client.ts"
-import { Alert, AlertDescription, AppForm, Button, useAppForm } from "@/index.ts"
+import { AppForm, useAppForm } from "@/components/form/form.tsx"
+import { Alert, AlertDescription } from "@/components/ui/alert.tsx"
+import { Button } from "@/components/ui/button.tsx"
 
 const MIN_PASSWORD_LENGTH = 8
 const REDIRECT_SECONDS = 3

@@ -5,9 +5,11 @@ import { Option, Predicate } from "effect"
 import { useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
-import { copyWithToast } from "#/shared/lib/clipboard.ts"
+import { copyWithToast } from "#/shared/clipboard.ts"
+import { Button } from "@/components/ui/button.tsx"
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu.tsx"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group.tsx"
 import { useHighlightedCode } from "@/hooks/use-highlighted-code.ts"
-import { Button, DropdownMenuItem, ToggleGroup, ToggleGroupItem } from "@/index.ts"
 
 import { EventCopyAsDropdown } from "./EventCopyAsDropdown.tsx"
 import { EventSection } from "./EventSection.tsx"

@@ -3,7 +3,15 @@ import type { CronEnvStatus, CronMonitor, ProjectId } from "@watchpost/contract"
 import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
-import { Badge, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/index.ts"
+import { Badge } from "@/components/ui/badge.tsx"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table.tsx"
 
 import { cronEnvStatusLabel, scheduleSummary } from "./labels.ts"
 import { MonitorListShell, MonitorRowActionsCell, MonitorTimeCell } from "./MonitorShared.tsx"

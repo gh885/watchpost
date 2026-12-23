@@ -5,16 +5,10 @@ import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import type { IssuesSearch, IssuesSearchPatch } from "#/domains/issues/search/params.ts"
-import {
-  Button,
-  InputGroup,
-  InputGroupAddon,
-  InputGroupInput,
-  Popover,
-  PopoverContent,
-  PopoverTrigger,
-  useCompositionGuard,
-} from "@/index.ts"
+import { Button } from "@/components/ui/button.tsx"
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group.tsx"
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover.tsx"
+import { useCompositionGuard } from "@/hooks/use-composition-guard.ts"
 
 import { AbsoluteRange } from "./AbsoluteDateRange.tsx"
 import {

@@ -6,6 +6,7 @@ import { EventStore } from "@watchpost/eventstore/service"
 import { CorruptError, FailureSchema, UnavailableError } from "@watchpost/failure"
 import type { EventPayload } from "@watchpost/inbox"
 import { IngestQueue, OutcomeStore, singleOutcome } from "@watchpost/inbox/service"
+import { EventManager } from "@watchpost/ingest"
 import { IssueIdSchema } from "@watchpost/issues"
 import { IssueStore, type IssueDetailOptions } from "@watchpost/issues/service"
 import { Database, Db } from "@watchpost/postgres"
@@ -28,8 +29,7 @@ import {
   Scope,
 } from "effect"
 
-import { consumer } from "../src/consumer.ts"
-import { EventManager } from "../src/event-manager.ts"
+import { consumer } from "../src/ingest/consumer.ts"
 import { workerStoresLayer } from "../src/layer.ts"
 import { pruneExpired } from "../src/pruner.ts"
 

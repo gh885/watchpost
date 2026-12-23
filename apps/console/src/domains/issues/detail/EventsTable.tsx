@@ -18,9 +18,10 @@ import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
 import { eventQueries, type EventFilters } from "#/domains/events/queries.ts"
-import { dateFormat } from "#/shared/lib/format.ts"
+import { dateFormat } from "#/shared/format.ts"
 import { QueryError, RefetchErrorBanner } from "#/shared/query/QueryFeedback.tsx"
-import { Button, DataTable, dataTableColumnMeta } from "@/index.ts"
+import { DataTable, dataTableColumnMeta } from "@/components/data-table/data-table.tsx"
+import { Button } from "@/components/ui/button.tsx"
 
 const UTC_FULL_DATE_TIME_OPTIONS: Intl.DateTimeFormatOptions = {
   year: "numeric",

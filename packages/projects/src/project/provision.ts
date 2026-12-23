@@ -4,9 +4,9 @@ import { Effect, Option } from "effect"
 import { SecureRandom } from "effect/crypto"
 import { Hex } from "effect/encoding"
 
-import type { OrganizationId, ProjectId, Slug, TeamId } from "../index.ts"
-import type { ProjectError } from "../service.ts"
+import type { OrganizationId, ProjectId, Slug, TeamId } from "./model.ts"
 import { enabledProject, insertProjectGraph, projectConfigPatch } from "./mutations.ts"
+import type { ProjectError } from "./service.ts"
 import { projects } from "./tables.ts"
 
 export type ProvisionProjectInput = {

@@ -6,7 +6,7 @@ import { AttachmentList } from "#/domains/events/detail/AttachmentList.tsx"
 import { FeedbackList } from "#/domains/events/detail/FeedbackList.tsx"
 import { issueQueries } from "#/domains/issues/queries.ts"
 import { QueryError, QueryPendingSkeleton } from "#/shared/query/QueryFeedback.tsx"
-import { Button } from "@/index.ts"
+import { Button } from "@/components/ui/button.tsx"
 
 type PagedTabQuery = {
   readonly isPending: boolean

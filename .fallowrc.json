@@ -2,7 +2,6 @@
   "$schema": "./node_modules/fallow/schema.json",
   "minimumVersion": "3.57.0",
   "entry": [
-    "apps/console/src/ui/index.ts",
     "x18n.config.ts",
     "apps/*/x18n.config.ts",
     "packages/testing/src/global-setup.ts",
@@ -13,7 +12,9 @@
     "tests/fuzz/engine/worker.ts"
   ],
   "ignoreFindings": ["apps/console/src/ui/components/ui/**"],
-  "ignoreExportsUsedInFile": { "type": true },
+  "ignoreExportsUsedInFile": {
+    "type": true
+  },
   "duplicates": {
     "ignore": ["apps/console/src/ui/components/ui/**", "apps/console/src/routeTree.gen.ts"]
   },
@@ -26,14 +27,29 @@
   },
   "boundaries": {
     "zones": [
-      { "name": "console-ui", "patterns": ["apps/console/src/ui/**"] },
-      { "name": "console-shared", "patterns": ["apps/console/src/shared/**"] },
-      { "name": "console-traces", "patterns": ["apps/console/src/domains/traces/**"] },
-      { "name": "console-events", "patterns": ["apps/console/src/domains/events/**"] },
-      { "name": "console-issues-list", "patterns": ["apps/console/src/domains/issues/list/**"] },
       {
-        "name": "console-issues-detail",
-        "patterns": ["apps/console/src/domains/issues/detail/**"]
+        "name": "console-ui",
+        "patterns": ["apps/console/src/ui/**"]
+      },
+      {
+        "name": "console-shared",
+        "patterns": ["apps/console/src/shared/**"]
+      },
+      {
+        "name": "console-auth",
+        "patterns": ["apps/console/src/auth/**"]
+      },
+      {
+        "name": "console-projects",
+        "patterns": ["apps/console/src/domains/projects/**"]
+      },
+      {
+        "name": "console-traces",
+        "patterns": ["apps/console/src/domains/traces/**"]
+      },
+      {
+        "name": "console-events",
+        "patterns": ["apps/console/src/domains/events/**"]
       },
       {
         "name": "console-issues-core",
@@ -45,21 +61,32 @@
         ]
       },
       {
-        "name": "console-domains",
-        "patterns": [
-          "apps/console/src/domains/account/**",
-          "apps/console/src/domains/alerts/**",
-          "apps/console/src/domains/monitors/**",
-          "apps/console/src/domains/organizations/**",
-          "apps/console/src/domains/projects/**",
-          "apps/console/src/domains/releases/**",
-          "apps/console/src/domains/settings/**",
-          "apps/console/src/domains/usage/**"
-        ]
+        "name": "console-releases",
+        "patterns": ["apps/console/src/domains/releases/**"]
       },
       {
-        "name": "console-auth",
-        "patterns": ["apps/console/src/auth/**"]
+        "name": "console-issues-list",
+        "patterns": ["apps/console/src/domains/issues/list/**"]
+      },
+      {
+        "name": "console-issues-detail",
+        "patterns": ["apps/console/src/domains/issues/detail/**"]
+      },
+      {
+        "name": "console-account",
+        "patterns": ["apps/console/src/domains/account/**"]
+      },
+      {
+        "name": "console-alerts",
+        "patterns": ["apps/console/src/domains/alerts/**"]
+      },
+      {
+        "name": "console-monitors",
+        "patterns": ["apps/console/src/domains/monitors/**"]
+      },
+      {
+        "name": "console-usage",
+        "patterns": ["apps/console/src/domains/usage/**"]
       },
       {
         "name": "console-layout",
@@ -70,42 +97,171 @@
         "patterns": ["apps/console/src/routes/**", "apps/console/src/*", "apps/console/test/**"]
       },
       {
-        "name": "apps",
+        "name": "app-api",
+        "patterns": ["apps/api/**"]
+      },
+      {
+        "name": "app-relay",
+        "patterns": ["apps/relay/**"]
+      },
+      {
+        "name": "app-worker",
+        "patterns": ["apps/worker/**"]
+      },
+      {
+        "name": "app-ops",
+        "patterns": ["apps/ops/**"]
+      },
+      {
+        "name": "app-demo",
+        "patterns": ["apps/demo/**"]
+      },
+      {
+        "name": "pkg-primitives",
         "patterns": [
-          "apps/api/**",
-          "apps/demo/**",
-          "apps/ops/**",
-          "apps/relay/**",
-          "apps/worker/**"
+          "packages/failure/**",
+          "packages/wire/**",
+          "packages/postgres/**",
+          "packages/runtime/**"
         ]
       },
-      { "name": "packages", "patterns": ["packages/**"] },
-      { "name": "tests", "patterns": ["tests/**"] },
-      { "name": "scripts", "patterns": ["scripts/**"] }
+      {
+        "name": "pkg-projects",
+        "patterns": ["packages/projects/**"]
+      },
+      {
+        "name": "pkg-pure",
+        "patterns": ["packages/events/**", "packages/search/**", "packages/envelope/**"]
+      },
+      {
+        "name": "pkg-domains",
+        "patterns": [
+          "packages/identity/**",
+          "packages/eventstore/**",
+          "packages/issues/**",
+          "packages/inbox/**",
+          "packages/alerts/**",
+          "packages/releases/**",
+          "packages/artifacts/**",
+          "packages/traces/**",
+          "packages/monitors/**"
+        ]
+      },
+      {
+        "name": "pkg-ingest",
+        "patterns": ["packages/ingest/**"]
+      },
+      {
+        "name": "pkg-contract",
+        "patterns": ["packages/contract/**"]
+      },
+      {
+        "name": "pkg-testing",
+        "patterns": ["packages/testing/**"]
+      },
+      {
+        "name": "tests",
+        "patterns": ["tests/**"]
+      }
     ],
     "rules": [
-      { "from": "console-ui", "allow": ["console-ui"] },
-      { "from": "console-shared", "allow": ["console-shared", "console-ui", "packages"] },
+      {
+        "from": "console-ui",
+        "allow": ["console-ui"]
+      },
+      {
+        "from": "console-shared",
+        "allow": [
+          "console-shared",
+          "console-ui",
+          "pkg-contract",
+          "pkg-domains",
+          "pkg-pure",
+          "pkg-projects",
+          "pkg-primitives"
+        ]
+      },
       {
         "from": "console-auth",
-        "allow": ["console-auth", "console-shared", "console-ui", "packages"]
+        "allow": [
+          "console-auth",
+          "console-shared",
+          "console-ui",
+          "pkg-contract",
+          "pkg-domains",
+          "pkg-pure",
+          "pkg-projects",
+          "pkg-primitives"
+        ]
+      },
+      {
+        "from": "console-projects",
+        "allow": [
+          "console-projects",
+          "console-auth",
+          "console-shared",
+          "console-ui",
+          "pkg-contract",
+          "pkg-domains",
+          "pkg-pure",
+          "pkg-projects",
+          "pkg-primitives"
+        ]
       },
       {
         "from": "console-traces",
-        "allow": ["console-traces", "console-shared", "console-ui", "packages"]
+        "allow": [
+          "console-traces",
+          "console-shared",
+          "console-ui",
+          "pkg-contract",
+          "pkg-domains",
+          "pkg-pure",
+          "pkg-projects",
+          "pkg-primitives"
+        ]
       },
       {
         "from": "console-events",
-        "allow": ["console-events", "console-traces", "console-shared", "console-ui", "packages"]
+        "allow": [
+          "console-events",
+          "console-traces",
+          "console-shared",
+          "console-ui",
+          "pkg-contract",
+          "pkg-domains",
+          "pkg-pure",
+          "pkg-projects",
+          "pkg-primitives"
+        ]
       },
       {
         "from": "console-issues-core",
         "allow": [
           "console-issues-core",
-          "console-domains",
+          "console-projects",
+          "console-auth",
           "console-shared",
           "console-ui",
-          "packages"
+          "pkg-contract",
+          "pkg-domains",
+          "pkg-pure",
+          "pkg-projects",
+          "pkg-primitives"
+        ]
+      },
+      {
+        "from": "console-releases",
+        "allow": [
+          "console-releases",
+          "console-issues-core",
+          "console-shared",
+          "console-ui",
+          "pkg-contract",
+          "pkg-domains",
+          "pkg-pure",
+          "pkg-projects",
+          "pkg-primitives"
         ]
       },
       {
@@ -114,10 +270,15 @@
           "console-issues-list",
           "console-issues-core",
           "console-events",
-          "console-domains",
+          "console-projects",
+          "console-auth",
           "console-shared",
           "console-ui",
-          "packages"
+          "pkg-contract",
+          "pkg-domains",
+          "pkg-pure",
+          "pkg-projects",
+          "pkg-primitives"
         ]
       },
       {
@@ -126,23 +287,70 @@
           "console-issues-detail",
           "console-issues-core",
           "console-events",
-          "console-domains",
-          "console-layout",
+          "console-releases",
+          "console-projects",
+          "console-auth",
           "console-shared",
           "console-ui",
-          "packages"
+          "pkg-contract",
+          "pkg-domains",
+          "pkg-pure",
+          "pkg-projects",
+          "pkg-primitives"
         ]
       },
       {
-        "from": "console-domains",
+        "from": "console-account",
         "allow": [
-          "console-domains",
-          "console-issues-core",
-          "console-auth",
-          "console-layout",
+          "console-account",
           "console-shared",
           "console-ui",
-          "packages"
+          "pkg-contract",
+          "pkg-domains",
+          "pkg-pure",
+          "pkg-projects",
+          "pkg-primitives"
+        ]
+      },
+      {
+        "from": "console-alerts",
+        "allow": [
+          "console-alerts",
+          "console-shared",
+          "console-ui",
+          "pkg-contract",
+          "pkg-domains",
+          "pkg-pure",
+          "pkg-projects",
+          "pkg-primitives"
+        ]
+      },
+      {
+        "from": "console-monitors",
+        "allow": [
+          "console-monitors",
+          "console-projects",
+          "console-shared",
+          "console-ui",
+          "pkg-contract",
+          "pkg-domains",
+          "pkg-pure",
+          "pkg-projects",
+          "pkg-primitives"
+        ]
+      },
+      {
+        "from": "console-usage",
+        "allow": [
+          "console-usage",
+          "console-projects",
+          "console-shared",
+          "console-ui",
+          "pkg-contract",
+          "pkg-domains",
+          "pkg-pure",
+          "pkg-projects",
+          "pkg-primitives"
         ]
       },
       {
@@ -150,11 +358,15 @@
         "allow": [
           "console-layout",
           "console-auth",
-          "console-domains",
+          "console-projects",
           "console-issues-core",
           "console-shared",
           "console-ui",
-          "packages"
+          "pkg-contract",
+          "pkg-domains",
+          "pkg-pure",
+          "pkg-projects",
+          "pkg-primitives"
         ]
       },
       {
@@ -163,21 +375,131 @@
           "console-routes",
           "console-layout",
           "console-auth",
-          "console-domains",
+          "console-projects",
+          "console-traces",
+          "console-events",
           "console-issues-core",
+          "console-releases",
           "console-issues-list",
           "console-issues-detail",
-          "console-events",
-          "console-traces",
+          "console-account",
+          "console-alerts",
+          "console-monitors",
+          "console-usage",
           "console-shared",
           "console-ui",
-          "packages"
+          "pkg-contract",
+          "pkg-domains",
+          "pkg-pure",
+          "pkg-projects",
+          "pkg-primitives"
         ]
       },
-      { "from": "apps", "allow": ["apps", "packages"] },
-      { "from": "packages", "allow": ["packages"] },
-      { "from": "tests", "allow": ["apps", "console-routes", "packages", "tests"] },
-      { "from": "scripts", "allow": ["apps", "packages", "scripts"] }
+      {
+        "from": "app-api",
+        "allow": [
+          "app-api",
+          "pkg-contract",
+          "pkg-domains",
+          "pkg-pure",
+          "pkg-projects",
+          "pkg-primitives",
+          "pkg-testing"
+        ]
+      },
+      {
+        "from": "app-relay",
+        "allow": [
+          "app-relay",
+          "pkg-contract",
+          "pkg-domains",
+          "pkg-pure",
+          "pkg-projects",
+          "pkg-primitives",
+          "pkg-testing"
+        ]
+      },
+      {
+        "from": "app-worker",
+        "allow": [
+          "app-worker",
+          "pkg-ingest",
+          "pkg-contract",
+          "pkg-domains",
+          "pkg-pure",
+          "pkg-projects",
+          "pkg-primitives",
+          "pkg-testing"
+        ]
+      },
+      {
+        "from": "app-ops",
+        "allow": ["app-ops", "pkg-domains", "pkg-pure", "pkg-projects", "pkg-primitives"]
+      },
+      {
+        "from": "app-demo",
+        "allow": [
+          "app-demo",
+          "pkg-ingest",
+          "pkg-contract",
+          "pkg-domains",
+          "pkg-pure",
+          "pkg-projects",
+          "pkg-primitives"
+        ]
+      },
+      {
+        "from": "pkg-primitives",
+        "allow": ["pkg-primitives", "pkg-testing"]
+      },
+      {
+        "from": "pkg-projects",
+        "allow": ["pkg-projects", "pkg-primitives", "pkg-testing"]
+      },
+      {
+        "from": "pkg-pure",
+        "allow": ["pkg-pure", "pkg-projects", "pkg-primitives", "pkg-testing"]
+      },
+      {
+        "from": "pkg-domains",
+        "allow": ["pkg-domains", "pkg-pure", "pkg-projects", "pkg-primitives", "pkg-testing"]
+      },
+      {
+        "from": "pkg-ingest",
+        "allow": [
+          "pkg-ingest",
+          "pkg-domains",
+          "pkg-pure",
+          "pkg-projects",
+          "pkg-primitives",
+          "pkg-testing"
+        ]
+      },
+      {
+        "from": "pkg-contract",
+        "allow": ["pkg-contract", "pkg-domains", "pkg-pure", "pkg-projects", "pkg-primitives"]
+      },
+      {
+        "from": "pkg-testing",
+        "allow": ["pkg-testing", "pkg-primitives"]
+      },
+      {
+        "from": "tests",
+        "allow": [
+          "tests",
+          "app-api",
+          "app-relay",
+          "app-worker",
+          "console-routes",
+          "pkg-ingest",
+          "pkg-contract",
+          "pkg-domains",
+          "pkg-pure",
+          "pkg-projects",
+          "pkg-primitives",
+          "pkg-testing"
+        ]
+      }
     ]
   },
   "rules": {

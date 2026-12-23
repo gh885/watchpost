@@ -3,9 +3,11 @@ import type { IssueId, ProjectId } from "@watchpost/contract"
 import { useTranslation } from "react-i18next"
 
 import { issueQueries } from "#/domains/issues/queries.ts"
-import { numberFormat } from "#/shared/lib/format.ts"
-import { compact } from "#/shared/lib/object.ts"
-import { Button, Progress, Skeleton } from "@/index.ts"
+import { numberFormat } from "#/shared/format.ts"
+import { compact } from "#/shared/object.ts"
+import { Button } from "@/components/ui/button.tsx"
+import { Progress } from "@/components/ui/progress.tsx"
+import { Skeleton } from "@/components/ui/skeleton.tsx"
 
 const PERCENT_OPTIONS: Intl.NumberFormatOptions = {
   style: "percent",

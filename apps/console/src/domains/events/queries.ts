@@ -12,7 +12,7 @@ import { Option } from "effect"
 
 import { runApi } from "#/shared/api/client.ts"
 import { API_BASE_URL } from "#/shared/config.ts"
-import { compact } from "#/shared/lib/object.ts"
+import { compact } from "#/shared/object.ts"
 import { useInvalidatingMutation } from "#/shared/query/mutations.ts"
 import { hasId, initialCursor, projectScope } from "#/shared/query/queries.ts"
 

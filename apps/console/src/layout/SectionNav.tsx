@@ -7,6 +7,7 @@ import { Link, useParams, useRouterState } from "@tanstack/react-router"
 import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
+import { useActiveOrganization } from "#/auth/organization.ts"
 import { issueQueries } from "#/domains/issues/queries.ts"
 import {
   parseIssuesSearch,
@@ -14,18 +15,16 @@ import {
   type IssueFeedView,
   type IssuesSearch,
 } from "#/domains/issues/search/params.ts"
-import { useActiveOrganization } from "#/domains/organizations/queries.ts"
 import { useProjects } from "#/domains/projects/queries.ts"
 import { parseProjectId } from "#/shared/api/ids.ts"
+import { Button } from "@/components/ui/button.tsx"
 import {
-  Button,
   Collapsible,
   CollapsibleContent,
   CollapsibleTrigger,
-  Sheet,
-  SheetContent,
-  SheetDescription,
-  SheetTitle,
+} from "@/components/ui/collapsible.tsx"
+import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet.tsx"
+import {
   Sidebar,
   SidebarContent,
   SidebarHeader,
@@ -33,7 +32,7 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
   useSidebar,
-} from "@/index.ts"
+} from "@/components/ui/sidebar.tsx"
 
 import { issueViewLabel, sectionLabel, useActiveSettingsScope, type SectionId } from "./nav.ts"
 import { NavRail } from "./NavRail.tsx"

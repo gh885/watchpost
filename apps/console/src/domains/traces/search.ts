@@ -9,8 +9,8 @@ import {
 } from "@watchpost/contract"
 import { Schema, SchemaGetter } from "effect"
 
-import { resolveRangeWindow } from "#/shared/lib/format.ts"
-import { compact } from "#/shared/lib/object.ts"
+import { resolveRangeWindow } from "#/shared/format.ts"
+import { compact } from "#/shared/object.ts"
 import {
   NonEmptyStringSchema,
   ProjectIdParamSchema,

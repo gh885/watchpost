@@ -2,17 +2,18 @@ import { IconPause } from "@sentry/icons/pause"
 import { IconPlay } from "@sentry/icons/play"
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query"
 import { createFileRoute, stripSearchParams, useRouterState } from "@tanstack/react-router"
-import { parseIssueSearch } from "@watchpost/issues"
+import { parseIssueSearch } from "@watchpost/contract"
 import { getUnixTime, subHours } from "date-fns"
 import { Option } from "effect"
 import { useDeferredValue, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { sessionQueries } from "#/auth/client.ts"
+import { organizationQueries } from "#/auth/organization.ts"
+import { ProjectFeedbackView } from "#/domains/events/ProjectFeedbackView.tsx"
 import { IssueAssistantActions } from "#/domains/issues/controls/IssueAssistantActions.tsx"
 import { IssuesFeedBody } from "#/domains/issues/list/IssuesFeedBody.tsx"
 import { IssuesToolbar } from "#/domains/issues/list/IssuesToolbar.tsx"
-import { ProjectFeedbackView } from "#/domains/issues/list/ProjectFeedbackView.tsx"
 import { SavedIssueViews } from "#/domains/issues/list/SavedIssueViews.tsx"
 import { issueQueries } from "#/domains/issues/queries.ts"
 import {
@@ -20,14 +21,14 @@ import {
   parseIssuesSearch,
   type IssuesSearchPatch,
 } from "#/domains/issues/search/params.ts"
-import { organizationQueries } from "#/domains/organizations/queries.ts"
 import { useProjects } from "#/domains/projects/queries.ts"
 import { issueViewLabel } from "#/layout/nav.ts"
-import { PageHeader } from "#/layout/PageHeader.tsx"
-import { resolveRangeWindow } from "#/shared/lib/format.ts"
+import { resolveRangeWindow } from "#/shared/format.ts"
 import { prefetch } from "#/shared/query/queries.ts"
 import { pageHead } from "#/shared/router/route.ts"
-import { Button, Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/index.ts"
+import { PageHeader } from "#/shared/ui/PageHeader.tsx"
+import { Button } from "@/components/ui/button.tsx"
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
 
 const LIVE_VIEWS = new Set(["feed", "errors", "warnings"])
 

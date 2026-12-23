@@ -4,7 +4,7 @@ import type { ProjectId } from "@watchpost/projects"
 import { and, desc, eq, sql } from "drizzle-orm"
 import { Effect, Option } from "effect"
 
-import type { ReleaseId } from "../index.ts"
+import type { ReleaseId } from "../model.ts"
 import type { DeployInput } from "../service.ts"
 import { deploys, releaseProjectEnvironments } from "../tables.ts"
 import { decodeDeploy, decodeDeploys, deployColumns, toNullableDate } from "./projections.ts"

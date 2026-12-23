@@ -6,18 +6,17 @@ import {
 import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
+import { AppForm, useAppForm } from "@/components/form/form.tsx"
+import type { SelectFieldOption } from "@/components/form/select-field.tsx"
+import { Button } from "@/components/ui/button.tsx"
 import {
-  AppForm,
-  Button,
   Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  useAppForm,
-  type SelectFieldOption,
-} from "@/index.ts"
+} from "@/components/ui/dialog.tsx"
 
 import { alertRuleErrorLabel } from "./alert-labels.ts"
 import {

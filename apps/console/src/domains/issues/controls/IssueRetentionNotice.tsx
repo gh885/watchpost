@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next"
 
 import { usePublicConfig } from "#/shared/api/public-config.ts"
-import { dateFormat } from "#/shared/lib/format.ts"
+import { dateFormat } from "#/shared/format.ts"
 
 const UTC_DATE_OPTIONS: Intl.DateTimeFormatOptions = {
   year: "numeric",

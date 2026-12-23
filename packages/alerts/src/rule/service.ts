@@ -5,9 +5,9 @@ import type { Db, TxDb } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects"
 import { Context, type Effect, type Option } from "effect"
 
+import type { AlertAction } from "../channel/model.ts"
 import {
   AlertHitSchema,
-  type AlertAction,
   type AlertCondition,
   type AlertHit,
   type AlertRule,

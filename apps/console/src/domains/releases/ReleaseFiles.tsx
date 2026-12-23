@@ -3,7 +3,8 @@ import type { ProjectId, ReleaseFileChange } from "@watchpost/contract"
 import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
-import { Badge, TableCell, TableRow } from "@/index.ts"
+import { Badge } from "@/components/ui/badge.tsx"
+import { TableCell, TableRow } from "@/components/ui/table.tsx"
 
 import { releaseQueries } from "./queries.ts"
 import { ReleaseQueryTable } from "./ReleaseTableCard.tsx"

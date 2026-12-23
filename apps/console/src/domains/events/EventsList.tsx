@@ -3,7 +3,7 @@ import type { ProjectId } from "@watchpost/contract"
 import { useTranslation } from "react-i18next"
 
 import { LoadMoreButton, RefetchErrorBanner } from "#/shared/query/QueryFeedback.tsx"
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/index.ts"
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
 
 import { EventsTable } from "./EventsTable.tsx"
 import { eventQueries, type EventFilters } from "./queries.ts"

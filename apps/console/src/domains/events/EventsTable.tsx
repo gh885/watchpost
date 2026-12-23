@@ -9,8 +9,9 @@ import type { EventSummary, ProjectId } from "@watchpost/contract"
 import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
-import { formatTime } from "#/shared/lib/format.ts"
-import { Badge, DataTable, dataTableColumnMeta } from "@/index.ts"
+import { formatTime } from "#/shared/format.ts"
+import { DataTable, dataTableColumnMeta } from "@/components/data-table/data-table.tsx"
+import { Badge } from "@/components/ui/badge.tsx"
 
 const features = tableFeatures({
   columnSizingFeature,

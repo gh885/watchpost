@@ -2,7 +2,8 @@ import { IconMegaphone } from "@sentry/icons/megaphone"
 import { IconSeer } from "@sentry/icons/seer"
 import { useTranslation } from "react-i18next"
 
-import { Button, toast } from "@/index.ts"
+import { Button } from "@/components/ui/button.tsx"
+import { toast } from "@/components/ui/toast.tsx"
 
 export function IssueAssistantActions() {
   const { t } = useTranslation("issues")

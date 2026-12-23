@@ -18,7 +18,7 @@ import { mutationToast } from "#/shared/query/mutations.ts"
 import { prefetch } from "#/shared/query/queries.ts"
 import { AsyncBoundary } from "#/shared/query/QueryFeedback.tsx"
 import { pageHead } from "#/shared/router/route.ts"
-import { Badge } from "@/index.ts"
+import { Badge } from "@/components/ui/badge.tsx"
 
 export const Route = createFileRoute("/_app/_project/monitors/$monitorId")({
   staticData: { section: "monitors" },

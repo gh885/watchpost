@@ -15,11 +15,11 @@ import {
   useUpdateAlertRule,
 } from "#/domains/alerts/queries.ts"
 import { useProjects } from "#/domains/projects/queries.ts"
-import { SettingsPage } from "#/domains/settings/SettingsCard.tsx"
-import { PageHeader } from "#/layout/PageHeader.tsx"
 import { mutationToast } from "#/shared/query/mutations.ts"
 import { pageHead } from "#/shared/router/route.ts"
 import { ConfirmDialog } from "#/shared/ui/ConfirmDialog.tsx"
+import { PageHeader } from "#/shared/ui/PageHeader.tsx"
+import { SettingsPage } from "#/shared/ui/SettingsCard.tsx"
 
 export const Route = createFileRoute("/_app/settings/projects/$projectId/alerts")({
   loader: async ({ context, params }) => {

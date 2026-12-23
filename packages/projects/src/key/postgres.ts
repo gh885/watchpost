@@ -12,8 +12,8 @@ import { Effect, Layer, Option, Schema } from "effect"
 import { SecureRandom } from "effect/crypto"
 import { Hex } from "effect/encoding"
 
-import { ProjectKeySchema, dsnOf, type ProjectKey } from "../index.ts"
-import { ProjectKeyStore } from "../service.ts"
+import { ProjectKeySchema, dsnOf, type ProjectKey } from "./model.ts"
+import { ProjectKeyStore } from "./service.ts"
 import { projectKeys } from "./tables.ts"
 
 const { dsn: _dsn, ...keyFields } = ProjectKeySchema.fields

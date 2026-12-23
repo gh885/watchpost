@@ -12,7 +12,7 @@ import {
 } from "drizzle-orm/pg-core"
 import { Schema } from "effect"
 
-import { AuthScopeSchema, type AuthScope } from "../index.ts"
+import { AuthScopeSchema, type AuthScope } from "../access/permissions.ts"
 import { organizations } from "../organization/tables.ts"
 import { users } from "../session/tables.ts"
 

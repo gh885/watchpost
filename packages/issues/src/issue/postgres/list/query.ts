@@ -1,9 +1,9 @@
 import { Db, atDatabase, msCursorEpoch, msTruncated, slicePage, toDate } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects"
+import { requireValidSearchDiagnostics } from "@watchpost/search"
 import { and, desc, eq, sql } from "drizzle-orm"
 import { Effect, Option } from "effect"
 
-import { requireValidSearchDiagnostics } from "../../../search/expression.ts"
 import { issueSearchEnvironments, parseIssueSearch } from "../../../search/parse.ts"
 import { issueProjection } from "../../codecs.ts"
 import type { EventTable } from "../../event-table.ts"

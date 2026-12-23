@@ -7,9 +7,10 @@ import { type ReactNode, useState } from "react"
 import { useTranslation } from "react-i18next"
 import validSemver from "semver/functions/valid"
 
-import { dateFormat, formatRelativeTime, numberFormat } from "#/shared/lib/format.ts"
-import { compact } from "#/shared/lib/object.ts"
-import { Button, buttonVariants, TableCell, TableRow } from "@/index.ts"
+import { dateFormat, formatRelativeTime, numberFormat } from "#/shared/format.ts"
+import { compact } from "#/shared/object.ts"
+import { Button, buttonVariants } from "@/components/ui/button.tsx"
+import { TableCell, TableRow } from "@/components/ui/table.tsx"
 
 import { releaseQueries } from "./queries.ts"
 import { DisabledFilter, ReleaseQueryTable, ReleaseTableCard } from "./ReleaseTableCard.tsx"

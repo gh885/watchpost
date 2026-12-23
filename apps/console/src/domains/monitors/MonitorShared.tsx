@@ -9,34 +9,32 @@ import { Option } from "effect"
 import { useState, type ComponentProps, type ComponentType, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
-import { PageHeader } from "#/layout/PageHeader.tsx"
-import { formatRelativeTime, formatTime } from "#/shared/lib/format.ts"
+import { formatRelativeTime, formatTime } from "#/shared/format.ts"
 import { mutationToast } from "#/shared/query/mutations.ts"
 import { AsyncBoundary, LoadMoreButton } from "#/shared/query/QueryFeedback.tsx"
 import { ConfirmDialog } from "#/shared/ui/ConfirmDialog.tsx"
+import { PageHeader } from "#/shared/ui/PageHeader.tsx"
+import { AppForm, withFieldGroup } from "@/components/form/form.tsx"
+import { Badge } from "@/components/ui/badge.tsx"
+import { Button } from "@/components/ui/button.tsx"
 import {
-  AppForm,
-  Badge,
-  Button,
   Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
-  Input,
+} from "@/components/ui/dialog.tsx"
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
+import { Input } from "@/components/ui/input.tsx"
+import {
   Table,
   TableBody,
   TableCell,
   TableHead,
   TableHeader,
   TableRow,
-  withFieldGroup,
-} from "@/index.ts"
+} from "@/components/ui/table.tsx"
 
 import { deliveryEventLabel, deliveryStateLabel, monitorErrorLabel } from "./labels.ts"
 import {

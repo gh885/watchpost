@@ -3,20 +3,20 @@ import { useQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 
-import { organizationQueries, useActiveOrganization } from "#/domains/organizations/queries.ts"
+import { organizationQueries, useActiveOrganization } from "#/auth/organization.ts"
 import { useProjects, useUpdateProject } from "#/domains/projects/queries.ts"
-import { SettingsPage } from "#/domains/settings/SettingsCard.tsx"
-import { PageHeader } from "#/layout/PageHeader.tsx"
 import { decodeTeamId } from "#/shared/api/ids.ts"
 import { mutationToast } from "#/shared/query/mutations.ts"
 import { pageHead } from "#/shared/router/route.ts"
+import { PageHeader } from "#/shared/ui/PageHeader.tsx"
+import { SettingsPage } from "#/shared/ui/SettingsCard.tsx"
+import { Button } from "@/components/ui/button.tsx"
 import {
-  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@/index.ts"
+} from "@/components/ui/dropdown-menu.tsx"
 
 export const Route = createFileRoute("/_app/settings/projects/$projectId/teams")({
   loader: async ({ context }) => {

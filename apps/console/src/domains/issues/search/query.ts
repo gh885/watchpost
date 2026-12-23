@@ -5,9 +5,9 @@ import {
   type IssueSearchSyntaxResult,
   type IssueSearchSyntaxToken,
   type IssueSearchTokenInvalid,
-} from "@watchpost/issues"
+} from "@watchpost/contract"
 
-import type { SearchToken } from "@/index.ts"
+import type { SearchToken } from "@/components/search/query.ts"
 
 type SearchSyntaxParser = (query: string) => IssueSearchSyntaxResult
 

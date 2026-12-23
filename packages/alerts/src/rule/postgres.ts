@@ -15,10 +15,10 @@ import type { ProjectId } from "@watchpost/projects"
 import { and, count, desc, eq, inArray, lt, notExists, sql } from "drizzle-orm"
 import { Effect, Layer, Option, Schema } from "effect"
 
+import { AlertActionSchema } from "../channel/model.ts"
 import { enqueue } from "../outbox/postgres.ts"
 import { notificationOutbox } from "../outbox/tables.ts"
 import {
-  AlertActionSchema,
   AlertConditionSchema,
   AlertRuleIdSchema,
   AlertRuleSchema,

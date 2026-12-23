@@ -21,8 +21,6 @@
     "@tanstack/react-router": "catalog:",
     "@tanstack/react-table": "catalog:",
     "@watchpost/contract": "workspace:*",
-    "@watchpost/identity": "workspace:*",
-    "@watchpost/issues": "workspace:*",
     "better-auth": "catalog:",
     "class-variance-authority": "catalog:",
     "cn": "catalog:",

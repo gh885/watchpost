@@ -3,12 +3,8 @@ import { Db, atDatabase } from "@watchpost/postgres"
 import { asc, eq, sql } from "drizzle-orm"
 import { Effect, Option } from "effect"
 
-import {
-  prepareReleaseCommits,
-  type CommitFileChangeType,
-  type ReleaseCommitInput,
-  type ReleaseId,
-} from "../index.ts"
+import { prepareReleaseCommits } from "../commits.ts"
+import type { CommitFileChangeType, ReleaseCommitInput, ReleaseId } from "../model.ts"
 import { commitFileChanges, commits, releaseCommits, releases } from "../tables.ts"
 import { decodeFileChanges, queryReleaseCommits, toNullableDate } from "./projections.ts"
 

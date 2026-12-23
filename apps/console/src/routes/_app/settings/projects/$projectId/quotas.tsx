@@ -3,10 +3,10 @@ import { useTranslation } from "react-i18next"
 
 import { projectConfigQueries, useProjects } from "#/domains/projects/queries.ts"
 import { QuotaConfigCard } from "#/domains/projects/QuotaConfigCard.tsx"
-import { SettingsPage } from "#/domains/settings/SettingsCard.tsx"
 import { ProjectUsageCard } from "#/domains/usage/ProjectUsageCard.tsx"
-import { PageHeader } from "#/layout/PageHeader.tsx"
 import { pageHead } from "#/shared/router/route.ts"
+import { PageHeader } from "#/shared/ui/PageHeader.tsx"
+import { SettingsPage } from "#/shared/ui/SettingsCard.tsx"
 
 export const Route = createFileRoute("/_app/settings/projects/$projectId/quotas")({
   loader: ({ context, params }) =>

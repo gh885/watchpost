@@ -3,8 +3,9 @@ import { OrganizationIdSchema, type TeamId, TeamIdSchema } from "@watchpost/proj
 import { and, eq, inArray, or } from "drizzle-orm"
 import { Effect, Layer, Option, Schema } from "effect"
 
-import { OrgRoleSchema, OrganizationRefSchema } from "../index.ts"
-import { MembershipStore, OrganizationStore } from "../service.ts"
+import { OrgRoleSchema } from "../access/permissions.ts"
+import { OrganizationRefSchema } from "./model.ts"
+import { MembershipStore, OrganizationStore } from "./service.ts"
 import { organizationMembers, organizations, teamMembers, teams } from "./tables.ts"
 
 const decodeRefFirst = decodeFirst(OrganizationRefSchema)
