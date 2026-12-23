@@ -18,8 +18,10 @@ import { readEnvelopeBody } from "./body.ts"
 import { readClientReports } from "./client-report.ts"
 import {
   persistAttachments,
+  persistCheckIns,
   persistFeedback,
   readAttachments,
+  readCheckIns,
   readFeedback,
   resolveHeaderEventId,
 } from "./items.ts"
@@ -108,6 +110,16 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
     ),
   )
 
+  const checkIns = yield* readCheckIns(envelope).pipe(
+    Effect.tapError(() =>
+      recordOutcome("invalid", {
+        reason: "invalid_check_in",
+        ignore: true,
+        category: "monitor",
+      }),
+    ),
+  )
+
   const attachments = readAttachments(envelope)
 
   if (Option.isSome(event)) {
@@ -161,6 +173,13 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
     })
   }
 
+  const checkInGuid = yield* persistCheckIns({
+    projectId,
+    checkIns,
+    receivedAt,
+    recordOutcome,
+  })
+
   if (Option.isSome(event)) {
     const category = categoryOfEventType(event.value.event.type)
     const inserted = yield* (yield* IngestQueue).insert({
@@ -176,7 +195,7 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
   }
 
   const responseId = Option.orElse(primaryEventId, () =>
-    attachments.length > 0 ? envelopeEventId : Option.none(),
+    Option.orElse(checkInGuid, () => (attachments.length > 0 ? envelopeEventId : Option.none())),
   )
 
   return { id: Option.getOrNull(responseId) }

@@ -1,0 +1,2295 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "1f957a45-2d99-4ceb-a94e-c0959a142e5e",
+  "prevIds": ["47a34213-c87b-48e2-9374-8522413f0b95"],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "cron_check_ins"],
+      "writes": [
+        "s|tbl|public.cron_check_ins",
+        "n|tbl|public.cron_check_ins",
+        "e|tbl|public.cron_check_ins",
+        "n|rel|public.cron_check_ins",
+        "n|type|public.cron_check_ins",
+        "n|rel|public.cron_check_ins_pkey"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "cron_incidents"],
+      "writes": [
+        "s|tbl|public.cron_incidents",
+        "n|tbl|public.cron_incidents",
+        "e|tbl|public.cron_incidents",
+        "n|rel|public.cron_incidents",
+        "n|type|public.cron_incidents",
+        "n|rel|public.cron_incidents_pkey"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "cron_monitor_environments"],
+      "writes": [
+        "s|tbl|public.cron_monitor_environments",
+        "n|tbl|public.cron_monitor_environments",
+        "e|tbl|public.cron_monitor_environments",
+        "n|rel|public.cron_monitor_environments",
+        "n|type|public.cron_monitor_environments",
+        "n|rel|public.cron_monitor_environments_pkey"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "cron_monitors"],
+      "writes": [
+        "s|tbl|public.cron_monitors",
+        "n|tbl|public.cron_monitors",
+        "e|tbl|public.cron_monitors",
+        "n|rel|public.cron_monitors",
+        "n|type|public.cron_monitors",
+        "n|rel|public.cron_monitors_pkey"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "monitor_notifications"],
+      "writes": [
+        "s|tbl|public.monitor_notifications",
+        "n|tbl|public.monitor_notifications",
+        "e|tbl|public.monitor_notifications",
+        "n|rel|public.monitor_notifications",
+        "n|type|public.monitor_notifications",
+        "n|rel|public.monitor_notifications_pkey"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "cron_check_ins", "cron_check_ins_project_guid_idx"],
+      "writes": [
+        "s|idx|public.cron_check_ins_project_guid_idx",
+        "n|idx|public.cron_check_ins_project_guid_idx",
+        "e|idx|public.cron_check_ins_project_guid_idx",
+        "n|rel|public.cron_check_ins_project_guid_idx"
+      ],
+      "reads": [
+        "n|tbl|public.cron_check_ins",
+        "n|sch|public",
+        "n|col|public.cron_check_ins.project_id",
+        "n|col|public.cron_check_ins.guid"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "cron_check_ins", "cron_check_ins_env_date_added_idx"],
+      "writes": [
+        "s|idx|public.cron_check_ins_env_date_added_idx",
+        "n|idx|public.cron_check_ins_env_date_added_idx",
+        "e|idx|public.cron_check_ins_env_date_added_idx",
+        "n|rel|public.cron_check_ins_env_date_added_idx"
+      ],
+      "reads": [
+        "n|tbl|public.cron_check_ins",
+        "n|sch|public",
+        "n|col|public.cron_check_ins.monitor_environment_id",
+        "n|col|public.cron_check_ins.date_added",
+        "n|col|public.cron_check_ins.id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "cron_check_ins",
+        "cron_check_ins_monitor_date_added_idx"
+      ],
+      "writes": [
+        "s|idx|public.cron_check_ins_monitor_date_added_idx",
+        "n|idx|public.cron_check_ins_monitor_date_added_idx",
+        "e|idx|public.cron_check_ins_monitor_date_added_idx",
+        "n|rel|public.cron_check_ins_monitor_date_added_idx"
+      ],
+      "reads": [
+        "n|tbl|public.cron_check_ins",
+        "n|sch|public",
+        "n|col|public.cron_check_ins.project_id",
+        "n|col|public.cron_check_ins.monitor_id",
+        "n|col|public.cron_check_ins.date_added",
+        "n|col|public.cron_check_ins.id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "cron_check_ins", "cron_check_ins_timeout_idx"],
+      "writes": [
+        "s|idx|public.cron_check_ins_timeout_idx",
+        "n|idx|public.cron_check_ins_timeout_idx",
+        "e|idx|public.cron_check_ins_timeout_idx",
+        "n|rel|public.cron_check_ins_timeout_idx"
+      ],
+      "reads": [
+        "n|tbl|public.cron_check_ins",
+        "n|sch|public",
+        "n|col|public.cron_check_ins.timeout_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "cron_check_ins",
+        "cron_check_ins_in_progress_latest_idx"
+      ],
+      "writes": [
+        "s|idx|public.cron_check_ins_in_progress_latest_idx",
+        "n|idx|public.cron_check_ins_in_progress_latest_idx",
+        "e|idx|public.cron_check_ins_in_progress_latest_idx",
+        "n|rel|public.cron_check_ins_in_progress_latest_idx"
+      ],
+      "reads": [
+        "n|tbl|public.cron_check_ins",
+        "n|sch|public",
+        "n|col|public.cron_check_ins.monitor_environment_id",
+        "n|col|public.cron_check_ins.date_added"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "cron_check_ins", "cron_check_ins_date_added_idx"],
+      "writes": [
+        "s|idx|public.cron_check_ins_date_added_idx",
+        "n|idx|public.cron_check_ins_date_added_idx",
+        "e|idx|public.cron_check_ins_date_added_idx",
+        "n|rel|public.cron_check_ins_date_added_idx"
+      ],
+      "reads": [
+        "n|tbl|public.cron_check_ins",
+        "n|sch|public",
+        "n|col|public.cron_check_ins.date_added"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "cron_incidents", "cron_incidents_open_env_idx"],
+      "writes": [
+        "s|idx|public.cron_incidents_open_env_idx",
+        "n|idx|public.cron_incidents_open_env_idx",
+        "e|idx|public.cron_incidents_open_env_idx",
+        "n|rel|public.cron_incidents_open_env_idx"
+      ],
+      "reads": [
+        "n|tbl|public.cron_incidents",
+        "n|sch|public",
+        "n|col|public.cron_incidents.monitor_environment_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "cron_incidents",
+        "cron_incidents_monitor_started_idx"
+      ],
+      "writes": [
+        "s|idx|public.cron_incidents_monitor_started_idx",
+        "n|idx|public.cron_incidents_monitor_started_idx",
+        "e|idx|public.cron_incidents_monitor_started_idx",
+        "n|rel|public.cron_incidents_monitor_started_idx"
+      ],
+      "reads": [
+        "n|tbl|public.cron_incidents",
+        "n|sch|public",
+        "n|col|public.cron_incidents.project_id",
+        "n|col|public.cron_incidents.monitor_id",
+        "n|col|public.cron_incidents.starting_timestamp",
+        "n|col|public.cron_incidents.id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "cron_incidents", "cron_incidents_resolved_at_idx"],
+      "writes": [
+        "s|idx|public.cron_incidents_resolved_at_idx",
+        "n|idx|public.cron_incidents_resolved_at_idx",
+        "e|idx|public.cron_incidents_resolved_at_idx",
+        "n|rel|public.cron_incidents_resolved_at_idx"
+      ],
+      "reads": [
+        "n|tbl|public.cron_incidents",
+        "n|sch|public",
+        "n|col|public.cron_incidents.resolved_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "cron_monitor_environments",
+        "cron_monitor_environments_monitor_env_idx"
+      ],
+      "writes": [
+        "s|idx|public.cron_monitor_environments_monitor_env_idx",
+        "n|idx|public.cron_monitor_environments_monitor_env_idx",
+        "e|idx|public.cron_monitor_environments_monitor_env_idx",
+        "n|rel|public.cron_monitor_environments_monitor_env_idx"
+      ],
+      "reads": [
+        "n|tbl|public.cron_monitor_environments",
+        "n|sch|public",
+        "n|col|public.cron_monitor_environments.monitor_id",
+        "n|col|public.cron_monitor_environments.environment"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "cron_monitor_environments",
+        "cron_monitor_environments_project_idx"
+      ],
+      "writes": [
+        "s|idx|public.cron_monitor_environments_project_idx",
+        "n|idx|public.cron_monitor_environments_project_idx",
+        "e|idx|public.cron_monitor_environments_project_idx",
+        "n|rel|public.cron_monitor_environments_project_idx"
+      ],
+      "reads": [
+        "n|tbl|public.cron_monitor_environments",
+        "n|sch|public",
+        "n|col|public.cron_monitor_environments.project_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "cron_monitor_environments",
+        "cron_monitor_environments_next_latest_idx"
+      ],
+      "writes": [
+        "s|idx|public.cron_monitor_environments_next_latest_idx",
+        "n|idx|public.cron_monitor_environments_next_latest_idx",
+        "e|idx|public.cron_monitor_environments_next_latest_idx",
+        "n|rel|public.cron_monitor_environments_next_latest_idx"
+      ],
+      "reads": [
+        "n|tbl|public.cron_monitor_environments",
+        "n|sch|public",
+        "n|col|public.cron_monitor_environments.next_checkin_latest"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "cron_monitors", "cron_monitors_project_slug_idx"],
+      "writes": [
+        "s|idx|public.cron_monitors_project_slug_idx",
+        "n|idx|public.cron_monitors_project_slug_idx",
+        "e|idx|public.cron_monitors_project_slug_idx",
+        "n|rel|public.cron_monitors_project_slug_idx"
+      ],
+      "reads": [
+        "n|tbl|public.cron_monitors",
+        "n|sch|public",
+        "n|col|public.cron_monitors.project_id",
+        "n|col|public.cron_monitors.slug"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "cron_monitors", "cron_monitors_project_created_idx"],
+      "writes": [
+        "s|idx|public.cron_monitors_project_created_idx",
+        "n|idx|public.cron_monitors_project_created_idx",
+        "e|idx|public.cron_monitors_project_created_idx",
+        "n|rel|public.cron_monitors_project_created_idx"
+      ],
+      "reads": [
+        "n|tbl|public.cron_monitors",
+        "n|sch|public",
+        "n|col|public.cron_monitors.project_id",
+        "n|col|public.cron_monitors.created_at",
+        "n|col|public.cron_monitors.id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "monitor_notifications",
+        "monitor_notifications_incident_event_action_idx"
+      ],
+      "writes": [
+        "s|idx|public.monitor_notifications_incident_event_action_idx",
+        "n|idx|public.monitor_notifications_incident_event_action_idx",
+        "e|idx|public.monitor_notifications_incident_event_action_idx",
+        "n|rel|public.monitor_notifications_incident_event_action_idx"
+      ],
+      "reads": [
+        "n|tbl|public.monitor_notifications",
+        "n|sch|public",
+        "n|col|public.monitor_notifications.incident_id",
+        "n|col|public.monitor_notifications.event",
+        "n|col|public.monitor_notifications.action_index"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "monitor_notifications",
+        "monitor_notifications_pending_idx"
+      ],
+      "writes": [
+        "s|idx|public.monitor_notifications_pending_idx",
+        "n|idx|public.monitor_notifications_pending_idx",
+        "e|idx|public.monitor_notifications_pending_idx",
+        "n|rel|public.monitor_notifications_pending_idx"
+      ],
+      "reads": [
+        "n|tbl|public.monitor_notifications",
+        "n|sch|public",
+        "n|col|public.monitor_notifications.state",
+        "n|col|public.monitor_notifications.available_at"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "monitor_notifications",
+        "monitor_notifications_lease_idx"
+      ],
+      "writes": [
+        "s|idx|public.monitor_notifications_lease_idx",
+        "n|idx|public.monitor_notifications_lease_idx",
+        "e|idx|public.monitor_notifications_lease_idx",
+        "n|rel|public.monitor_notifications_lease_idx"
+      ],
+      "reads": [
+        "n|tbl|public.monitor_notifications",
+        "n|sch|public",
+        "n|col|public.monitor_notifications.state",
+        "n|col|public.monitor_notifications.lease_until"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "monitor_notifications",
+        "monitor_notifications_monitor_created_idx"
+      ],
+      "writes": [
+        "s|idx|public.monitor_notifications_monitor_created_idx",
+        "n|idx|public.monitor_notifications_monitor_created_idx",
+        "e|idx|public.monitor_notifications_monitor_created_idx",
+        "n|rel|public.monitor_notifications_monitor_created_idx"
+      ],
+      "reads": [
+        "n|tbl|public.monitor_notifications",
+        "n|sch|public",
+        "n|col|public.monitor_notifications.project_id",
+        "n|col|public.monitor_notifications.monitor_id",
+        "n|col|public.monitor_notifications.created_at",
+        "n|col|public.monitor_notifications.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "cron_check_ins"],
+      "writes": [
+        "s|fk|public.cron_check_ins.cron_check_ins_monitor_id_cron_monitors_id_fkey",
+        "n|fk|public.cron_check_ins.cron_check_ins_monitor_id_cron_monitors_id_fkey",
+        "e|fk|public.cron_check_ins.cron_check_ins_monitor_id_cron_monitors_id_fkey",
+        "n|con|public.cron_check_ins.cron_check_ins_monitor_id_cron_monitors_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.cron_check_ins",
+        "n|sch|public",
+        "n|tbl|public.cron_monitors",
+        "n|sch|public",
+        "n|col|public.cron_check_ins.monitor_id",
+        "n|col|public.cron_monitors.id",
+        "e|uniqueness|public.cron_monitors.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "cron_check_ins"],
+      "writes": [
+        "s|fk|public.cron_check_ins.cron_check_ins_TPKEQfHI3Jxi_fkey",
+        "n|fk|public.cron_check_ins.cron_check_ins_TPKEQfHI3Jxi_fkey",
+        "e|fk|public.cron_check_ins.cron_check_ins_TPKEQfHI3Jxi_fkey",
+        "n|con|public.cron_check_ins.cron_check_ins_TPKEQfHI3Jxi_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.cron_check_ins",
+        "n|sch|public",
+        "n|tbl|public.cron_monitor_environments",
+        "n|sch|public",
+        "n|col|public.cron_check_ins.monitor_environment_id",
+        "n|col|public.cron_monitor_environments.id",
+        "e|uniqueness|public.cron_monitor_environments.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "cron_incidents"],
+      "writes": [
+        "s|fk|public.cron_incidents.cron_incidents_monitor_id_cron_monitors_id_fkey",
+        "n|fk|public.cron_incidents.cron_incidents_monitor_id_cron_monitors_id_fkey",
+        "e|fk|public.cron_incidents.cron_incidents_monitor_id_cron_monitors_id_fkey",
+        "n|con|public.cron_incidents.cron_incidents_monitor_id_cron_monitors_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.cron_incidents",
+        "n|sch|public",
+        "n|tbl|public.cron_monitors",
+        "n|sch|public",
+        "n|col|public.cron_incidents.monitor_id",
+        "n|col|public.cron_monitors.id",
+        "e|uniqueness|public.cron_monitors.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "cron_incidents"],
+      "writes": [
+        "s|fk|public.cron_incidents.cron_incidents_Po7c2SuMJLAG_fkey",
+        "n|fk|public.cron_incidents.cron_incidents_Po7c2SuMJLAG_fkey",
+        "e|fk|public.cron_incidents.cron_incidents_Po7c2SuMJLAG_fkey",
+        "n|con|public.cron_incidents.cron_incidents_Po7c2SuMJLAG_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.cron_incidents",
+        "n|sch|public",
+        "n|tbl|public.cron_monitor_environments",
+        "n|sch|public",
+        "n|col|public.cron_incidents.monitor_environment_id",
+        "n|col|public.cron_monitor_environments.id",
+        "e|uniqueness|public.cron_monitor_environments.id"
+      ]
+    },
+    {
+      "statementType": "create_fk",
+      "statementTarget": ["table", "public", "cron_monitor_environments"],
+      "writes": [
+        "s|fk|public.cron_monitor_environments.cron_monitor_environments_monitor_id_cron_monitors_id_fkey",
+        "n|fk|public.cron_monitor_environments.cron_monitor_environments_monitor_id_cron_monitors_id_fkey",
+        "e|fk|public.cron_monitor_environments.cron_monitor_environments_monitor_id_cron_monitors_id_fkey",
+        "n|con|public.cron_monitor_environments.cron_monitor_environments_monitor_id_cron_monitors_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.cron_monitor_environments",
+        "n|sch|public",
+        "n|tbl|public.cron_monitors",
+        "n|sch|public",
+        "n|col|public.cron_monitor_environments.monitor_id",
+        "n|col|public.cron_monitors.id",
+        "e|uniqueness|public.cron_monitors.id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "cron_check_ins",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "cron_incidents",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "cron_monitor_environments",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "cron_monitors",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "monitor_notifications",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_check_ins",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_check_ins",
+        "name": "guid",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_check_ins",
+        "name": "project_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_check_ins",
+        "name": "monitor_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_check_ins",
+        "name": "monitor_environment_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_check_ins",
+        "name": "environment",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_check_ins",
+        "name": "status",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_check_ins",
+        "name": "duration_ms",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_check_ins",
+        "name": "expected_time",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_check_ins",
+        "name": "timeout_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_check_ins",
+        "name": "trace_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_check_ins",
+        "name": "release",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_check_ins",
+        "name": "date_added",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_check_ins",
+        "name": "date_updated",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_incidents",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_incidents",
+        "name": "project_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_incidents",
+        "name": "monitor_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_incidents",
+        "name": "monitor_environment_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_incidents",
+        "name": "environment",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_incidents",
+        "name": "starting_checkin_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_incidents",
+        "name": "resolving_checkin_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_incidents",
+        "name": "starting_timestamp",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_incidents",
+        "name": "last_successful_timestamp",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_incidents",
+        "name": "resolved_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_monitor_environments",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_monitor_environments",
+        "name": "monitor_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_monitor_environments",
+        "name": "project_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_monitor_environments",
+        "name": "environment",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_monitor_environments",
+        "name": "status",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'active'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_monitor_environments",
+        "name": "is_muted",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_monitor_environments",
+        "name": "last_checkin",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_monitor_environments",
+        "name": "next_checkin",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_monitor_environments",
+        "name": "next_checkin_latest",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_monitor_environments",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_monitors",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_monitors",
+        "name": "project_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_monitors",
+        "name": "slug",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_monitors",
+        "name": "name",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_monitors",
+        "name": "status",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'active'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_monitors",
+        "name": "is_upserting",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_monitors",
+        "name": "is_muted",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_monitors",
+        "name": "config",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_monitors",
+        "name": "alert_actions",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'[]'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_monitors",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_monitors",
+        "name": "updated_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "monitor_notifications",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "monitor_notifications",
+        "name": "project_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "monitor_notifications",
+        "name": "monitor_kind",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'cron'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "monitor_notifications",
+        "name": "monitor_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "monitor_notifications",
+        "name": "incident_id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "monitor_notifications",
+        "name": "event",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "monitor_notifications",
+        "name": "action_index",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "monitor_notifications",
+        "name": "target",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "monitor_notifications",
+        "name": "payload",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "monitor_notifications",
+        "name": "state",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'pending'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "monitor_notifications",
+        "name": "attempts",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "monitor_notifications",
+        "name": "available_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "monitor_notifications",
+        "name": "lease_token",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "monitor_notifications",
+        "name": "lease_until",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "monitor_notifications",
+        "name": "last_error",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "monitor_notifications",
+        "name": "created_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "monitor_notifications",
+        "name": "delivered_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_check_ins",
+        "name": "cron_check_ins_project_guid_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "project_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "guid",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_check_ins",
+        "name": "cron_check_ins_env_date_added_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "monitor_environment_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "date_added",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_check_ins",
+        "name": "cron_check_ins_monitor_date_added_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "project_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "monitor_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "date_added",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_check_ins",
+        "name": "cron_check_ins_timeout_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "timeout_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"status\" = 'in_progress' and \"timeout_at\" is not null",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_check_ins",
+        "name": "cron_check_ins_in_progress_latest_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "monitor_environment_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "date_added",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"status\" = 'in_progress'",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_check_ins",
+        "name": "cron_check_ins_date_added_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "date_added",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_incidents",
+        "name": "cron_incidents_open_env_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "monitor_environment_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": "\"resolving_checkin_id\" is null",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_incidents",
+        "name": "cron_incidents_monitor_started_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "project_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "monitor_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "starting_timestamp",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_incidents",
+        "name": "cron_incidents_resolved_at_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "resolved_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"resolved_at\" is not null",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_monitor_environments",
+        "name": "cron_monitor_environments_monitor_env_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "monitor_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "environment",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_monitor_environments",
+        "name": "cron_monitor_environments_project_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "project_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_monitor_environments",
+        "name": "cron_monitor_environments_next_latest_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "next_checkin_latest",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"next_checkin_latest\" is not null",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_monitors",
+        "name": "cron_monitors_project_slug_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "project_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "slug",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_monitors",
+        "name": "cron_monitors_project_created_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "project_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "created_at",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "monitor_notifications",
+        "name": "monitor_notifications_incident_event_action_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "incident_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "event",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "action_index",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "monitor_notifications",
+        "name": "monitor_notifications_pending_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "state",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "available_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "monitor_notifications",
+        "name": "monitor_notifications_lease_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "state",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "lease_until",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "monitor_notifications",
+        "name": "monitor_notifications_monitor_created_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "project_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "monitor_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "created_at",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_check_ins",
+        "name": "cron_check_ins_monitor_id_cron_monitors_id_fkey",
+        "nameExplicit": false,
+        "columns": ["monitor_id"],
+        "schemaTo": "public",
+        "tableTo": "cron_monitors",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_check_ins",
+        "name": "cron_check_ins_TPKEQfHI3Jxi_fkey",
+        "nameExplicit": false,
+        "columns": ["monitor_environment_id"],
+        "schemaTo": "public",
+        "tableTo": "cron_monitor_environments",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_incidents",
+        "name": "cron_incidents_monitor_id_cron_monitors_id_fkey",
+        "nameExplicit": false,
+        "columns": ["monitor_id"],
+        "schemaTo": "public",
+        "tableTo": "cron_monitors",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_incidents",
+        "name": "cron_incidents_Po7c2SuMJLAG_fkey",
+        "nameExplicit": false,
+        "columns": ["monitor_environment_id"],
+        "schemaTo": "public",
+        "tableTo": "cron_monitor_environments",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_monitor_environments",
+        "name": "cron_monitor_environments_monitor_id_cron_monitors_id_fkey",
+        "nameExplicit": false,
+        "columns": ["monitor_id"],
+        "schemaTo": "public",
+        "tableTo": "cron_monitors",
+        "columnsTo": ["id"],
+        "onUpdate": "NO ACTION",
+        "onDelete": "CASCADE",
+        "entityType": "fks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_check_ins",
+        "name": "cron_check_ins_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_incidents",
+        "name": "cron_incidents_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_monitor_environments",
+        "name": "cron_monitor_environments_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_monitors",
+        "name": "cron_monitors_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "monitor_notifications",
+        "name": "monitor_notifications_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_check_ins",
+        "name": "cron_check_ins_status_check",
+        "value": "\"status\" in ('ok', 'error', 'in_progress', 'missed', 'timeout')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_check_ins",
+        "name": "cron_check_ins_duration_check",
+        "value": "\"duration_ms\" is null or \"duration_ms\" >= 0",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_monitor_environments",
+        "name": "cron_monitor_environments_status_check",
+        "value": "\"status\" in ('active', 'ok', 'error')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "cron_monitors",
+        "name": "cron_monitors_status_check",
+        "value": "\"status\" in ('active', 'disabled')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "monitor_notifications",
+        "name": "monitor_notifications_attempts_check",
+        "value": "\"attempts\" >= 0",
+        "entityType": "checks"
+      }
+    }
+  ]
+}

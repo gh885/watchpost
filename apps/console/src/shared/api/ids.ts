@@ -1,4 +1,5 @@
 import {
+  CronMonitorIdSchema,
   EventIdSchema,
   IssueIdSchema,
   OrganizationIdSchema,
@@ -25,3 +26,5 @@ export const parseSpanId = (value: string) =>
   parseId(Schema.decodeUnknownOption(SpanIdSchema), value)
 export const parseTraceId = (value: string) =>
   parseId(Schema.decodeUnknownOption(TraceIdSchema), value)
+export const parseCronMonitorId = (value: string) =>
+  parseId(Schema.decodeUnknownOption(CronMonitorIdSchema), value)

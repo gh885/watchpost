@@ -21,6 +21,7 @@
     "@watchpost/failure": "workspace:*",
     "@watchpost/inbox": "workspace:*",
     "@watchpost/issues": "workspace:*",
+    "@watchpost/monitors": "workspace:*",
     "@watchpost/postgres": "workspace:*",
     "@watchpost/releases": "workspace:*",
     "@watchpost/runtime": "workspace:*",

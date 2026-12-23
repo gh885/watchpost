@@ -3,7 +3,7 @@ import { DateTime, Effect, Option, Predicate, Schema } from "effect"
 import { SecureRandom } from "effect/crypto"
 import { Hex } from "effect/encoding"
 
-import { decodeUtf8, parseJsonObject } from "./field.ts"
+import { decodeUtf8, optionalTrimmed, parseJsonObject } from "./field.ts"
 import type { Envelope } from "./parse.ts"
 
 const FEEDBACK_MESSAGE_MAX_LENGTH = 4096
@@ -49,13 +49,6 @@ const normalizeEventId = (value: unknown): Option.Option<EventId> => {
   if (typeof value !== "string") return Option.none()
   const compact = value.trim().replaceAll("-", "").toLowerCase()
   return decodeEventIdOption(compact)
-}
-
-const optionalTrimmed = (value: unknown, maxLength: number): Option.Option<string> => {
-  if (typeof value !== "string") return Option.none()
-  const trimmed = value.trim()
-  if (trimmed.length === 0) return Option.none()
-  return Option.some(trimmed.slice(0, maxLength))
 }
 
 const parseTimestamp = (value: unknown, nowSeconds: number): number => {

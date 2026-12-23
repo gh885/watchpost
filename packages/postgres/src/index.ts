@@ -19,9 +19,11 @@ export { deleteInBatches } from "./batch.ts"
 export { combineSql, whenSome } from "./conditions.ts"
 export {
   claimLease,
+  claimLeaseDecoded,
   completeLease,
   exhaustLease,
   failLease,
+  leaseQueueColumns,
   type LeaseClaimValues,
   type LeaseHandle,
   type LeaseTable,

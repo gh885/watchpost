@@ -49,6 +49,7 @@
         "patterns": [
           "apps/console/src/domains/account/**",
           "apps/console/src/domains/alerts/**",
+          "apps/console/src/domains/monitors/**",
           "apps/console/src/domains/organizations/**",
           "apps/console/src/domains/projects/**",
           "apps/console/src/domains/releases/**",

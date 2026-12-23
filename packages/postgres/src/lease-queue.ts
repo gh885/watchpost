@@ -1,10 +1,18 @@
 import { UnavailableError } from "@watchpost/failure"
 import { type SQL, sql } from "drizzle-orm"
-import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core"
+import { integer, text, timestamp, uuid, type AnyPgColumn, type PgTable } from "drizzle-orm/pg-core"
 import { Effect, Option } from "effect"
 
-import type { Queryable } from "./client.ts"
+import { type Database, Db, type Queryable } from "./client.ts"
 import { atDatabase } from "./failure.ts"
+
+export const leaseQueueColumns = () => ({
+  attempts: integer().notNull().default(0),
+  availableAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  leaseToken: uuid(),
+  leaseUntil: timestamp({ withTimezone: true }),
+  lastError: text(),
+})
 
 export type LeaseTable = PgTable & {
   readonly id: AnyPgColumn
@@ -77,6 +85,31 @@ export const claimLease = <Row>(
     }
     return Option.some(claimed)
   })
+
+export const claimLeaseDecoded = <Row extends { readonly leaseToken: string | null }, Decoded, E>(
+  database: Database["Service"],
+  table: LeaseTable,
+  leaseSeconds: number,
+  claimRow: (
+    db: Queryable,
+    id: string,
+    values: LeaseClaimValues,
+  ) => Effect.Effect<readonly Row[], UnavailableError>,
+  decode: (row: Row) => Effect.Effect<Decoded, E>,
+): Effect.Effect<Option.Option<Decoded & { readonly token: string }>, UnavailableError | E> =>
+  database.transaction(
+    Effect.gen(function* () {
+      const db = yield* Db
+      const claimed = yield* claimLease(db, table, leaseSeconds, (id, values) =>
+        claimRow(db, id, values),
+      )
+      if (Option.isNone(claimed)) return Option.none()
+      return Option.some({
+        ...(yield* decode(claimed.value)),
+        token: claimed.value.leaseToken ?? "",
+      })
+    }),
+  )
 
 export const completeLease = (
   db: Queryable,

@@ -3,6 +3,7 @@ import { ArtifactStore } from "@watchpost/artifacts/service"
 import { AttachmentStore, EventStore, UserFeedbackStore } from "@watchpost/eventstore/service"
 import { IngestQueue, OutcomeStore } from "@watchpost/inbox/service"
 import { ActionLog, IssueStore } from "@watchpost/issues/service"
+import { CronMonitorStore, MonitorNotificationOutbox } from "@watchpost/monitors/service"
 import { Database } from "@watchpost/postgres"
 import { ReleaseStore } from "@watchpost/releases/service"
 import { nowEpochSeconds } from "@watchpost/runtime/runtime"
@@ -51,6 +52,8 @@ export const pruneExpired = Effect.fn("pruner.sweep")(function* (
   const traces = yield* TraceStore
   const alerts = yield* AlertStore
   const outbox = yield* NotificationOutbox
+  const cronMonitors = yield* CronMonitorStore
+  const monitorOutbox = yield* MonitorNotificationOutbox
   const database = yield* Database
   const now = yield* DateTime.now
   const eventBefore = DateTime.toDate(DateTime.subtract(now, { days: eventRetentionDays }))
@@ -74,6 +77,16 @@ export const pruneExpired = Effect.fn("pruner.sweep")(function* (
   yield* logIf(removedOutbox > 0, "已清理过期通知投递记录", { removed: removedOutbox })
   const removedAlertHits = yield* alerts.pruneHits(eventBefore, SWEEP_BATCH_SIZE)
   yield* logIf(removedAlertHits > 0, "已清理过期告警命中记录", { removed: removedAlertHits })
+  const removedCron = yield* cronMonitors.prune(eventBefore, SWEEP_BATCH_SIZE)
+  yield* logIf(
+    removedCron.checkIns > 0 || removedCron.incidents > 0,
+    "已清理过期 Cron 记录",
+    removedCron,
+  )
+  const removedMonitorOutbox = yield* monitorOutbox.prune(eventBefore, SWEEP_BATCH_SIZE)
+  yield* logIf(removedMonitorOutbox > 0, "已清理过期监控通知投递记录", {
+    removed: removedMonitorOutbox,
+  })
   const removedInbox = yield* inbox.prune(
     DateTime.toDate(DateTime.subtract(now, { days: inboxRetentionDays })),
     SWEEP_BATCH_SIZE,
@@ -114,6 +127,9 @@ export const pruneExpired = Effect.fn("pruner.sweep")(function* (
     actionOccurrences: removedOccurrences,
     outbox: removedOutbox,
     alertHits: removedAlertHits,
+    cronCheckIns: removedCron.checkIns,
+    cronIncidents: removedCron.incidents,
+    monitorOutbox: removedMonitorOutbox,
     inbox: removedInbox,
     releases: totalReleases,
     issueLinks: totalIssueLinks,

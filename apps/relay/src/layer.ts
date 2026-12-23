@@ -1,5 +1,6 @@
 import { attachmentStoreLayer, userFeedbackStoreLayer } from "@watchpost/eventstore/db"
 import { ingestQueueLayer, outcomeStoreLayer } from "@watchpost/inbox/db"
+import { cronMonitorStoreLayer } from "@watchpost/monitors/db"
 import { projectStoreLayer } from "@watchpost/projects/db"
 import { problemErrorReporter } from "@watchpost/runtime/reporting"
 import { httpServeOptions, requestIdMiddleware, webCryptoLayer } from "@watchpost/runtime/runtime"
@@ -21,6 +22,7 @@ export const relayStoresLayer = Layer.provideMerge(
     projectStoreLayer,
     attachmentStoreLayer,
     userFeedbackStoreLayer,
+    cronMonitorStoreLayer,
   ),
   webCryptoLayer,
 )
