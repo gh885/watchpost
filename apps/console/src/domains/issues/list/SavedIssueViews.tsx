@@ -8,6 +8,7 @@ import { issueQueries, useDeleteSavedView } from "#/domains/issues/queries.ts"
 import { savedViewSearch } from "#/domains/issues/search/params.ts"
 import { QueryError, QueryPendingSkeleton } from "#/shared/query/QueryFeedback.tsx"
 import { ConfirmDialog } from "#/shared/ui/ConfirmDialog.tsx"
+import { Alert, AlertDescription } from "@/components/ui/alert.tsx"
 import { Button } from "@/components/ui/button.tsx"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card.tsx"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
@@ -53,9 +54,9 @@ export function SavedIssueViews({ projectId }: { readonly projectId: ProjectId }
   return (
     <div className="flex flex-col gap-3">
       {remove.isError && (
-        <div role="alert" className="text-sm text-destructive">
-          {t("views.deleteError")}
-        </div>
+        <Alert variant="destructive">
+          <AlertDescription>{t("views.deleteError")}</AlertDescription>
+        </Alert>
       )}
       {query.data.views.map((view) => (
         <Card key={view.id}>

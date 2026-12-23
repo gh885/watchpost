@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next"
 
 import type { OrganizationMember } from "#/auth/organization.ts"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar.tsx"
+import { Button } from "@/components/ui/button.tsx"
 import {
   Combobox,
   ComboboxCollection,
@@ -89,9 +90,10 @@ export function AssigneeMenu({
           className="flex items-center justify-between px-3 py-2"
         >
           <strong className="font-medium">{t("feed.assignee")}</strong>
-          <button
-            type="button"
-            className="cursor-pointer border-0 bg-transparent p-0 text-accent-foreground disabled:cursor-default disabled:text-disabled"
+          <Button
+            variant="link"
+            size="xs"
+            className="h-auto"
             disabled={assigneeId === undefined || disabled}
             onClick={() => {
               onAssign(null)
@@ -99,7 +101,7 @@ export function AssigneeMenu({
             }}
           >
             {t("feed.clearAssignee")}
-          </button>
+          </Button>
         </div>
         <ComboboxInput
           placeholder={t("feed.searchMembers")}

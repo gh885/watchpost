@@ -33,6 +33,7 @@ import {
   TableRow,
 } from "@/components/ui/table.tsx"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs.tsx"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip.tsx"
 
 import {
   formatDurationMs,
@@ -128,15 +129,23 @@ function RecentChecksTimeline({ checks }: { readonly checks: readonly UptimeChec
               onNone: () => "",
               onSome: (code) => ` · ${code}`,
             })
+            const summary = `${uptimeCheckStatusLabel(t, item.status)}${codeText} · ${formatDurationMs(item.duration_ms)} · ${formatTime(item.checked_at, i18n.language)}`
             return (
-              <div
-                key={item.id}
-                title={`${uptimeCheckStatusLabel(t, item.status)}${codeText} · ${formatDurationMs(item.duration_ms)} · ${formatTime(item.checked_at, i18n.language)}`}
-                className={cn(
-                  "h-full min-w-2 flex-1 rounded-xs",
-                  item.status === "success" ? "bg-success" : "bg-destructive",
-                )}
-              />
+              <Tooltip key={item.id}>
+                <TooltipTrigger
+                  render={
+                    <button
+                      type="button"
+                      aria-label={summary}
+                      className={cn(
+                        "h-full min-w-2 flex-1 rounded-xs border-0 p-0 focus-visible:outline-2 focus-visible:outline-ring",
+                        item.status === "success" ? "bg-success" : "bg-destructive",
+                      )}
+                    />
+                  }
+                />
+                <TooltipContent>{summary}</TooltipContent>
+              </Tooltip>
             )
           })}
         </div>

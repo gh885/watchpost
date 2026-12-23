@@ -2,6 +2,7 @@ import { useTranslation } from "react-i18next"
 
 import { usePublicConfig } from "#/shared/api/public-config.ts"
 import { dateFormat } from "#/shared/format.ts"
+import { Alert, AlertDescription } from "@/components/ui/alert.tsx"
 
 const UTC_DATE_OPTIONS: Intl.DateTimeFormatOptions = {
   year: "numeric",
@@ -18,12 +19,8 @@ export function IssueRetentionNotice({ start }: { readonly start: number | undef
     new Date(retentionStart * 1000),
   )
   return (
-    <div
-      role="status"
-      data-slot="issue-retention-notice"
-      className="mb-2 rounded-md border border-dashed p-2 text-xs text-muted-foreground"
-    >
-      {t("range.retention", { date: boundary })}
-    </div>
+    <Alert role="status" data-slot="issue-retention-notice" className="mb-2">
+      <AlertDescription>{t("range.retention", { date: boundary })}</AlertDescription>
+    </Alert>
   )
 }

@@ -19,7 +19,6 @@ import { useTranslation } from "react-i18next"
 
 import { useAppForm } from "@/components/form/form.tsx"
 import type { SelectFieldOption } from "@/components/form/select-field.tsx"
-import { Textarea } from "@/components/ui/textarea.tsx"
 
 import { monitorErrorLabel, uptimeIntervalLabel } from "./labels.ts"
 import {
@@ -220,24 +219,12 @@ export function UptimeMonitorDialog({
         }}
       >
         {(field) => (
-          <field.FieldControl
+          <field.TextareaField
             label={t("uptime.dialog.headers")}
             description={t("uptime.dialog.headersHint")}
-          >
-            {({ invalid, describedBy }) => (
-              <Textarea
-                rows={2}
-                value={field.state.value}
-                aria-invalid={invalid}
-                aria-describedby={describedBy}
-                spellCheck={false}
-                onBlur={field.handleBlur}
-                onChange={(event) => {
-                  field.handleChange(event.target.value)
-                }}
-              />
-            )}
-          </field.FieldControl>
+            rows={2}
+            spellCheck={false}
+          />
         )}
       </form.AppField>
 
@@ -251,24 +238,12 @@ export function UptimeMonitorDialog({
               }}
             >
               {(field) => (
-                <field.FieldControl
+                <field.TextareaField
                   label={t("uptime.dialog.body")}
                   description={t("uptime.dialog.bodyHint", { max: MAX_UPTIME_BODY_BYTES })}
-                >
-                  {({ invalid, describedBy }) => (
-                    <Textarea
-                      rows={3}
-                      value={field.state.value}
-                      aria-invalid={invalid}
-                      aria-describedby={describedBy}
-                      spellCheck={false}
-                      onBlur={field.handleBlur}
-                      onChange={(event) => {
-                        field.handleChange(event.target.value)
-                      }}
-                    />
-                  )}
-                </field.FieldControl>
+                  rows={3}
+                  spellCheck={false}
+                />
               )}
             </form.AppField>
           )

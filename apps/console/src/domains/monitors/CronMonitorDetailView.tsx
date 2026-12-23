@@ -37,6 +37,7 @@ import {
   TableRow,
 } from "@/components/ui/table.tsx"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs.tsx"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip.tsx"
 
 import { CronMonitorSetupCard } from "./CronMonitorSetupCard.tsx"
 import { checkInStatusLabel, cronEnvStatusLabel, formatDurationMs } from "./labels.ts"
@@ -148,13 +149,26 @@ function RecentTimeline({ checkIns }: { readonly checkIns: readonly CronCheckIn[
       </CardHeader>
       <CardContent>
         <div className="flex h-8 items-end gap-1">
-          {ordered.map((item) => (
-            <div
-              key={item.id}
-              title={`${item.environment} · ${checkInStatusLabel(t, item.status)} · ${formatTime(item.date_added, i18n.language)}`}
-              className={cn("h-full min-w-2 flex-1 rounded-xs", timelineBarClass(item.status))}
-            />
-          ))}
+          {ordered.map((item) => {
+            const summary = `${item.environment} · ${checkInStatusLabel(t, item.status)} · ${formatTime(item.date_added, i18n.language)}`
+            return (
+              <Tooltip key={item.id}>
+                <TooltipTrigger
+                  render={
+                    <button
+                      type="button"
+                      aria-label={summary}
+                      className={cn(
+                        "h-full min-w-2 flex-1 rounded-xs border-0 p-0 focus-visible:outline-2 focus-visible:outline-ring",
+                        timelineBarClass(item.status),
+                      )}
+                    />
+                  }
+                />
+                <TooltipContent>{summary}</TooltipContent>
+              </Tooltip>
+            )
+          })}
         </div>
       </CardContent>
     </Card>

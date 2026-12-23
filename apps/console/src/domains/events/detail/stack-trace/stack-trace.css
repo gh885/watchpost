@@ -19,85 +19,6 @@
   line-height: 16px;
 }
 
-[data-slot="dropdown-menu-content"]:has(.console-issue-detail-stack-menu) {
-  width: 152px;
-  min-width: 152px;
-  padding: 0;
-  border: 1px solid var(--color-border);
-  border-radius: 8px;
-  background-color: var(--color-card);
-}
-
-.console-issue-detail-stack-menu {
-  padding: 4px;
-}
-
-.console-issue-detail-stack-menu [data-slot="dropdown-menu-item"] {
-  height: 32px;
-  padding: 4px 6px 4px 4px;
-  gap: 4px;
-  border-radius: 6px;
-  color: var(--color-foreground);
-  font-family: var(--font-sans);
-  font-size: 14px;
-  font-weight: 400;
-  line-height: 19.6px;
-}
-
-.console-issue-detail-stack-menu [data-slot="dropdown-menu-item"][data-active="true"] {
-  background-color: rgb(56 54 59);
-}
-
-.console-issue-detail-stack-menu [data-slot="dropdown-menu-item"][data-disabled] {
-  opacity: 0.5;
-}
-
-.console-issue-detail-stack-menu-label {
-  padding: 4px 4px 2px;
-  color: var(--color-muted-foreground);
-  font-family: var(--font-sans);
-  font-size: 10px;
-  font-weight: 600;
-  letter-spacing: 0.5px;
-  line-height: 16px;
-  text-transform: uppercase;
-}
-
-.console-issue-detail-stack-menu-check {
-  display: flex;
-  flex-shrink: 0;
-  align-items: center;
-  justify-content: center;
-  width: 24px;
-  height: 24px;
-}
-
-.console-issue-detail-stack-menu-check svg {
-  width: 14px;
-  height: 14px;
-}
-
-.console-issue-detail-stack-menu-separator {
-  height: 1px;
-  margin: 4px 0;
-  border: 0;
-  background-color: var(--color-border);
-}
-
-.console-issue-detail-stack-menu-box {
-  display: block;
-  width: 16px;
-  height: 16px;
-  border: 1px solid var(--color-border-strong);
-  border-radius: 2px;
-  background-color: var(--color-surface);
-}
-
-.console-issue-detail-stack-menu-box[data-checked="true"] {
-  border-color: var(--color-accent-foreground);
-  background-color: var(--color-accent-muted);
-}
-
 .console-issue-detail-chained-exceptions {
   display: flex;
   flex-direction: column;
@@ -299,22 +220,6 @@
   gap: 2px;
   align-items: center;
   height: 28px;
-}
-
-.console-issue-detail-in-app {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  height: 20px;
-  padding: 0 4px;
-  border-radius: 4px;
-  background-color: var(--color-accent-muted);
-  color: var(--color-accent-foreground);
-  font-family: var(--font-sans);
-  font-size: 12px;
-  font-weight: 400;
-  line-height: 16.8px;
-  white-space: nowrap;
 }
 
 .console-issue-detail-frame-chevron {

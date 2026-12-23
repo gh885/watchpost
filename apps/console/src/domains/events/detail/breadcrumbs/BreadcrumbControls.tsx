@@ -1,12 +1,15 @@
-import { IconCheckmark } from "@sentry/icons/checkmark"
 import { useTranslation } from "react-i18next"
 
 import { EventCopyAsDropdown } from "#/domains/events/detail/EventCopyAsDropdown.tsx"
 import { copyWithToast } from "#/shared/clipboard.ts"
+import { Button } from "@/components/ui/button.tsx"
 import {
   DropdownMenuCheckboxItem,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu.tsx"
 
 import { TypeIcon } from "./BreadcrumbTypeIcon.tsx"
@@ -26,7 +29,7 @@ export function CopyDropdown({
     void copyWithToast(text, t("feed.copied"), t("feed.copyError"))
   }
   return (
-    <EventCopyAsDropdown menu size={size}>
+    <EventCopyAsDropdown size={size}>
       <DropdownMenuItem
         onClick={() => {
           copy(formatBreadcrumbsAsMarkdown(crumbs))
@@ -55,33 +58,25 @@ function FilterOptionRow({
   readonly onToggle: (value: string, checked: boolean) => void
 }) {
   return (
-    <li>
-      <DropdownMenuCheckboxItem
-        checked={selected}
-        onCheckedChange={(checked) => {
-          onToggle(option.value, checked)
-        }}
-      >
-        <span
-          className="console-issue-detail-breadcrumbs-filter-check"
-          data-checked={selected || undefined}
-        >
-          {selected && <IconCheckmark aria-hidden="true" />}
-        </span>
-        {option.kind === "type" ? (
-          <>
-            <span className="console-issue-detail-breadcrumbs-type-icon" data-type={option.type}>
-              <TypeIcon type={option.type} />
-            </span>
-            <span>{option.label}</span>
-          </>
-        ) : (
-          <span className="console-issue-detail-breadcrumbs-filter-level" data-level={option.level}>
-            {option.label}
+    <DropdownMenuCheckboxItem
+      checked={selected}
+      onCheckedChange={(checked) => {
+        onToggle(option.value, checked)
+      }}
+    >
+      {option.kind === "type" ? (
+        <>
+          <span className="console-issue-detail-breadcrumbs-type-icon" data-type={option.type}>
+            <TypeIcon type={option.type} />
           </span>
-        )}
-      </DropdownMenuCheckboxItem>
-    </li>
+          <span>{option.label}</span>
+        </>
+      ) : (
+        <span className="console-issue-detail-breadcrumbs-filter-level" data-level={option.level}>
+          {option.label}
+        </span>
+      )}
+    </DropdownMenuCheckboxItem>
   )
 }
 
@@ -101,57 +96,45 @@ export function FilterMenu({
   const levelOptions = options.filter((option) => option.kind === "level")
   const selectedFilters = new Set(filters)
   return (
-    <DropdownMenuContent align="end" sideOffset={6}>
-      <div className="console-issue-detail-breadcrumbs-filter-menu">
-        <div className="console-issue-detail-breadcrumbs-filter-header">
-          <span>{t("detail.breadcrumbs.filterBy")}</span>
-          <button
-            type="button"
-            className="console-issue-detail-breadcrumbs-filter-clear"
-            disabled={filters.length === 0}
-            onClick={onClear}
-          >
+    <DropdownMenuContent align="end" sideOffset={6} className="min-w-44">
+      <div className="flex items-center justify-between gap-2 px-2 py-1">
+        <span className="text-xs font-medium text-foreground">
+          {t("detail.breadcrumbs.filterBy")}
+        </span>
+        {filters.length > 0 && (
+          <Button variant="link" size="xs" className="h-auto text-xs" onClick={onClear}>
             {t("detail.breadcrumbs.clear")}
-          </button>
-        </div>
-        <hr className="console-issue-detail-breadcrumbs-filter-separator" />
-        <ul className="console-issue-detail-breadcrumbs-filter-list">
-          {typeOptions.length > 0 && (
-            <li>
-              <div className="console-issue-detail-breadcrumbs-filter-section">
-                {t("detail.breadcrumbs.types")}
-              </div>
-              <ul className="console-issue-detail-breadcrumbs-filter-options">
-                {typeOptions.map((option) => (
-                  <FilterOptionRow
-                    key={option.value}
-                    option={option}
-                    selected={selectedFilters.has(option.value)}
-                    onToggle={onToggle}
-                  />
-                ))}
-              </ul>
-            </li>
-          )}
-          {levelOptions.length > 0 && (
-            <li>
-              <div className="console-issue-detail-breadcrumbs-filter-section">
-                {t("detail.breadcrumbs.levels")}
-              </div>
-              <ul className="console-issue-detail-breadcrumbs-filter-options">
-                {levelOptions.map((option) => (
-                  <FilterOptionRow
-                    key={option.value}
-                    option={option}
-                    selected={selectedFilters.has(option.value)}
-                    onToggle={onToggle}
-                  />
-                ))}
-              </ul>
-            </li>
-          )}
-        </ul>
+          </Button>
+        )}
       </div>
+      <DropdownMenuSeparator />
+      {typeOptions.length > 0 && (
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>{t("detail.breadcrumbs.types")}</DropdownMenuLabel>
+          {typeOptions.map((option) => (
+            <FilterOptionRow
+              key={option.value}
+              option={option}
+              selected={selectedFilters.has(option.value)}
+              onToggle={onToggle}
+            />
+          ))}
+        </DropdownMenuGroup>
+      )}
+      {typeOptions.length > 0 && levelOptions.length > 0 && <DropdownMenuSeparator />}
+      {levelOptions.length > 0 && (
+        <DropdownMenuGroup>
+          <DropdownMenuLabel>{t("detail.breadcrumbs.levels")}</DropdownMenuLabel>
+          {levelOptions.map((option) => (
+            <FilterOptionRow
+              key={option.value}
+              option={option}
+              selected={selectedFilters.has(option.value)}
+              onToggle={onToggle}
+            />
+          ))}
+        </DropdownMenuGroup>
+      )}
     </DropdownMenuContent>
   )
 }

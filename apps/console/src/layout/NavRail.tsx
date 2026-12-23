@@ -8,12 +8,12 @@ import { IconQuestion } from "@sentry/icons/question"
 import { IconSearch } from "@sentry/icons/search"
 import { IconSettings } from "@sentry/icons/settings"
 import { Link, linkOptions, useParams } from "@tanstack/react-router"
-import { cn } from "cn"
 import type { ComponentType } from "react"
 import { useTranslation } from "react-i18next"
 
 import { useActiveOrganization } from "#/auth/organization.ts"
 import { useProjects } from "#/domains/projects/queries.ts"
+import { Avatar, AvatarFallback } from "@/components/ui/avatar.tsx"
 import { Button } from "@/components/ui/button.tsx"
 import {
   DropdownMenu,
@@ -23,6 +23,7 @@ import {
   DropdownMenuLabel,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu.tsx"
+import { ScrollArea } from "@/components/ui/scroll-area.tsx"
 import { useSidebar } from "@/components/ui/sidebar.tsx"
 import { toast } from "@/components/ui/toast.tsx"
 
@@ -32,8 +33,6 @@ import { SETTINGS_SCOPES, settingsScopeLabel } from "./settings-nav.ts"
 
 const RAIL_LINK =
   "console-rail-link flex h-15 min-w-0 flex-none flex-col items-center gap-1 rounded-2xs px-1 pt-1 pb-2 text-muted-foreground no-underline"
-const AVATAR_BTN =
-  "flex size-8 cursor-pointer items-center justify-center overflow-hidden rounded-md border text-base font-medium shadow-popup"
 
 const railBody = (
   Icon: ComponentType<{ readonly "aria-hidden"?: "true"; readonly className?: string }>,
@@ -120,12 +119,16 @@ export function NavRail({ inDrawer = false }: { readonly inDrawer?: boolean }) {
               render={
                 <button
                   type="button"
-                  className={cn(AVATAR_BTN, "bg-brand-accent text-on-vibrant")}
+                  className="cursor-pointer rounded-md shadow-popup focus-visible:outline-2 focus-visible:outline-ring"
                   aria-label={t("actions.organization")}
                 />
               }
             >
-              {orgName.slice(0, 1).toUpperCase()}
+              <Avatar shape="square">
+                <AvatarFallback variant="accent" className="text-base font-medium">
+                  {orgName.slice(0, 1).toUpperCase()}
+                </AvatarFallback>
+              </Avatar>
             </DropdownMenuTrigger>
             <DropdownMenuContent
               side={isMobile ? "bottom" : "right"}
@@ -143,37 +146,39 @@ export function NavRail({ inDrawer = false }: { readonly inDrawer?: boolean }) {
           </DropdownMenu>
         )}
       </div>
-      <div className="flex min-h-0 w-full flex-1 flex-col overflow-y-auto overscroll-contain p-1">
-        {section === "settings"
-          ? SETTINGS_SCOPES.map(({ id, icon }) => {
-              const label = settingsScopeLabel(t, id)
-              const active = id === activeScope
-              return (
+      <ScrollArea className="min-h-0 w-full flex-1">
+        <div className="flex flex-col p-1">
+          {section === "settings"
+            ? SETTINGS_SCOPES.map(({ id, icon }) => {
+                const label = settingsScopeLabel(t, id)
+                const active = id === activeScope
+                return (
+                  <Link
+                    key={id}
+                    {...scopeLinks[id]}
+                    aria-current={active ? "page" : undefined}
+                    data-active={active}
+                    className={RAIL_LINK}
+                    onClick={closeDrawer}
+                  >
+                    {railBody(icon, label)}
+                  </Link>
+                )
+              })
+            : SECTIONS.map(({ id, to, icon }) => (
                 <Link
                   key={id}
-                  {...scopeLinks[id]}
-                  aria-current={active ? "page" : undefined}
-                  data-active={active}
+                  to={to}
+                  aria-current={id === section ? "page" : undefined}
+                  data-active={id === section}
                   className={RAIL_LINK}
                   onClick={closeDrawer}
                 >
-                  {railBody(icon, label)}
+                  {railBody(icon, sectionLabel(t, id))}
                 </Link>
-              )
-            })
-          : SECTIONS.map(({ id, to, icon }) => (
-              <Link
-                key={id}
-                to={to}
-                aria-current={id === section ? "page" : undefined}
-                data-active={id === section}
-                className={RAIL_LINK}
-                onClick={closeDrawer}
-              >
-                {railBody(icon, sectionLabel(t, id))}
-              </Link>
-            ))}
-      </div>
+              ))}
+        </div>
+      </ScrollArea>
       {!inDrawer && (
         <div className="flex flex-none flex-col items-center gap-2 py-2">
           <div className="console-rail-tools flex w-8 flex-col rounded-md border bg-card shadow-popup">

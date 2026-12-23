@@ -10,14 +10,25 @@ import { useTranslation } from "react-i18next"
 import { diagnosticsFrom } from "#/domains/events/detail/event-view.ts"
 import { EventCopyAsDropdown } from "#/domains/events/detail/EventCopyAsDropdown.tsx"
 import { EventSection } from "#/domains/events/detail/EventSection.tsx"
-import { EventMenuChoice } from "#/domains/events/detail/MenuChoice.tsx"
 import { formatUnknownValue } from "#/domains/events/detail/raw-fields.ts"
 import { copyWithToast } from "#/shared/clipboard.ts"
+import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert.tsx"
 import { Button } from "@/components/ui/button.tsx"
 import {
+  Collapsible,
+  CollapsibleContent,
+  CollapsibleTrigger,
+} from "@/components/ui/collapsible.tsx"
+import {
   DropdownMenu,
+  DropdownMenuCheckboxItem,
   DropdownMenuContent,
+  DropdownMenuGroup,
   DropdownMenuItem,
+  DropdownMenuLabel,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu.tsx"
 
@@ -165,31 +176,34 @@ function ChainedException({
 }) {
   const [expanded, setExpanded] = useState(defaultExpanded)
   return (
-    <section className="console-issue-detail-chained-exception">
-      <button
-        type="button"
-        className="console-issue-detail-fold-heading"
-        aria-expanded={expanded}
-        onClick={() => {
-          setExpanded((open) => !open)
-        }}
-      >
-        <IconChevron direction={expanded ? "down" : "right"} aria-hidden="true" />
-        <span>{exceptionType(value, unknown)}</span>
-      </button>
-      {expanded && (
-        <div className="console-issue-detail-fold-content">
-          <ExceptionBody
-            value={value}
-            frames={frames}
-            display={display}
-            order={order}
-            unknown={unknown}
-            showType={false}
-          />
-        </div>
-      )}
-    </section>
+    <div className="console-issue-detail-chained-exception">
+      <Collapsible open={expanded} onOpenChange={setExpanded}>
+        <CollapsibleTrigger
+          render={
+            <button
+              type="button"
+              className="console-issue-detail-fold-heading"
+              aria-label={exceptionType(value, unknown)}
+            />
+          }
+        >
+          <IconChevron direction={expanded ? "down" : "right"} aria-hidden="true" />
+          <span>{exceptionType(value, unknown)}</span>
+        </CollapsibleTrigger>
+        <CollapsibleContent>
+          <div className="console-issue-detail-fold-content">
+            <ExceptionBody
+              value={value}
+              frames={frames}
+              display={display}
+              order={order}
+              unknown={unknown}
+              showType={false}
+            />
+          </div>
+        </CollapsibleContent>
+      </Collapsible>
+    </div>
   )
 }
 
@@ -227,61 +241,53 @@ function StackTraceToolbar({
             <IconChevron direction="down" aria-hidden="true" className="size-3" />
           </span>
         </DropdownMenuTrigger>
-        <DropdownMenuContent align="end" sideOffset={6}>
-          <div className="console-issue-detail-stack-menu">
-            <div className="console-issue-detail-stack-menu-label">{t("detail.event.view")}</div>
-            <EventMenuChoice
-              selected={display === "relevant"}
-              onClick={() => {
-                onDisplayChange("relevant")
+        <DropdownMenuContent align="end" sideOffset={6} className="min-w-44">
+          <DropdownMenuGroup>
+            <DropdownMenuLabel>{t("detail.event.view")}</DropdownMenuLabel>
+            <DropdownMenuRadioGroup
+              value={display}
+              onValueChange={(next: string) => {
+                if (next === "relevant" || next === "full") onDisplayChange(next)
               }}
             >
-              {t("detail.event.mostRelevant")}
-            </EventMenuChoice>
-            <EventMenuChoice
-              selected={display === "full"}
-              onClick={() => {
-                onDisplayChange("full")
+              <DropdownMenuRadioItem value="relevant" closeOnClick>
+                {t("detail.event.mostRelevant")}
+              </DropdownMenuRadioItem>
+              <DropdownMenuRadioItem value="full" closeOnClick>
+                {t("detail.event.fullStackTrace")}
+              </DropdownMenuRadioItem>
+            </DropdownMenuRadioGroup>
+          </DropdownMenuGroup>
+          <DropdownMenuSeparator />
+          <DropdownMenuGroup>
+            <DropdownMenuLabel>{t("detail.event.sort")}</DropdownMenuLabel>
+            <DropdownMenuRadioGroup
+              value={order}
+              onValueChange={(next: string) => {
+                if (next === "newest" || next === "oldest") onOrderChange(next)
               }}
             >
-              {t("detail.event.fullStackTrace")}
-            </EventMenuChoice>
-            <hr className="console-issue-detail-stack-menu-separator" />
-            <div className="console-issue-detail-stack-menu-label">{t("detail.event.sort")}</div>
-            <EventMenuChoice
-              selected={order === "newest"}
-              onClick={() => {
-                onOrderChange("newest")
-              }}
-            >
-              {t("detail.event.newestFirst")}
-            </EventMenuChoice>
-            <EventMenuChoice
-              selected={order === "oldest"}
-              onClick={() => {
-                onOrderChange("oldest")
-              }}
-            >
-              {t("detail.event.oldestFirst")}
-            </EventMenuChoice>
-            <hr className="console-issue-detail-stack-menu-separator" />
-            <div className="console-issue-detail-stack-menu-label">{t("detail.event.display")}</div>
-            <DropdownMenuItem
-              data-active={source === "minified" || undefined}
+              <DropdownMenuRadioItem value="newest" closeOnClick>
+                {t("detail.event.newestFirst")}
+              </DropdownMenuRadioItem>
+              <DropdownMenuRadioItem value="oldest" closeOnClick>
+                {t("detail.event.oldestFirst")}
+              </DropdownMenuRadioItem>
+            </DropdownMenuRadioGroup>
+          </DropdownMenuGroup>
+          <DropdownMenuSeparator />
+          <DropdownMenuGroup>
+            <DropdownMenuLabel>{t("detail.event.display")}</DropdownMenuLabel>
+            <DropdownMenuCheckboxItem
+              checked={source === "minified"}
               disabled={!hasMinified}
-              onClick={() => {
-                onSourceChange(source === "minified" ? "original" : "minified")
+              onCheckedChange={(checked) => {
+                onSourceChange(checked ? "minified" : "original")
               }}
             >
-              <span className="console-issue-detail-stack-menu-check">
-                <span
-                  className="console-issue-detail-stack-menu-box"
-                  data-checked={source === "minified" || undefined}
-                />
-              </span>
-              <span>{t("detail.event.minified")}</span>
-            </DropdownMenuItem>
-          </div>
+              {t("detail.event.minified")}
+            </DropdownMenuCheckboxItem>
+          </DropdownMenuGroup>
         </DropdownMenuContent>
       </DropdownMenu>
       <EventCopyAsDropdown>
@@ -340,28 +346,32 @@ export function EventStackTrace({
     >
       <div className="console-issue-detail-stack">
         {diagnostics.length > 0 && (
-          <div className="flex flex-wrap items-center justify-between gap-2 rounded-md border bg-surface px-3 py-2">
-            <ul className="flex flex-col gap-1 text-xs">
-              {diagnostics.map((d) => (
-                <li
-                  key={`${d.code}-${Option.getOrElse(d.filename, () => "")}`}
-                  className="flex flex-wrap gap-1.5"
-                >
-                  <span className="text-foreground">{diagnosticMessage(t, d.code)}</span>
-                  <span className="font-mono text-muted-foreground">
-                    {Option.getOrElse(d.filename, () => "")}
-                  </span>
-                </li>
-              ))}
-            </ul>
-            <Link
-              to="/settings/projects/$projectId/source-maps"
-              params={{ projectId }}
-              className="shrink-0 text-xs underline underline-offset-2"
-            >
-              {t("detail.event.diagnosticsAction")}
-            </Link>
-          </div>
+          <Alert variant="warning">
+            <AlertDescription>
+              <ul className="flex flex-col gap-1 text-xs">
+                {diagnostics.map((d) => (
+                  <li
+                    key={`${d.code}-${Option.getOrElse(d.filename, () => "")}`}
+                    className="flex flex-wrap gap-1.5"
+                  >
+                    <span className="text-foreground">{diagnosticMessage(t, d.code)}</span>
+                    <span className="font-mono text-muted-foreground">
+                      {Option.getOrElse(d.filename, () => "")}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+            </AlertDescription>
+            <AlertAction>
+              <Link
+                to="/settings/projects/$projectId/source-maps"
+                params={{ projectId }}
+                className="shrink-0 text-xs underline underline-offset-2"
+              >
+                {t("detail.event.diagnosticsAction")}
+              </Link>
+            </AlertAction>
+          </Alert>
         )}
         {values.length > 1 && (
           <p className="console-issue-detail-stack-chain-note">

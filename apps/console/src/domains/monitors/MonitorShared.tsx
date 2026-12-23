@@ -14,6 +14,7 @@ import { mutationToast } from "#/shared/query/mutations.ts"
 import { AsyncBoundary, LoadMoreButton } from "#/shared/query/QueryFeedback.tsx"
 import { ConfirmDialog } from "#/shared/ui/ConfirmDialog.tsx"
 import { PageHeader } from "#/shared/ui/PageHeader.tsx"
+import { SearchInput } from "#/shared/ui/SearchInput.tsx"
 import { AppForm, withFieldGroup } from "@/components/form/form.tsx"
 import { Badge } from "@/components/ui/badge.tsx"
 import { Button } from "@/components/ui/button.tsx"
@@ -26,7 +27,6 @@ import {
   DialogTitle,
 } from "@/components/ui/dialog.tsx"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
-import { Input } from "@/components/ui/input.tsx"
 import {
   Table,
   TableBody,
@@ -309,11 +309,9 @@ export function MonitorListShell<T extends { readonly id: string; readonly name:
   return (
     <div className="flex flex-col gap-3">
       <div className="flex items-center gap-2">
-        <Input
+        <SearchInput
           value={search}
-          onChange={(event) => {
-            setSearch(event.target.value)
-          }}
+          onChange={setSearch}
           placeholder={searchPlaceholder}
           className="max-w-xs"
         />

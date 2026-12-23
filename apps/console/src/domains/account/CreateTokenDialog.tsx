@@ -20,7 +20,16 @@ import {
   DialogHeader,
   DialogTitle,
 } from "@/components/ui/dialog.tsx"
+import {
+  Item,
+  ItemActions,
+  ItemContent,
+  ItemDescription,
+  ItemGroup,
+  ItemTitle,
+} from "@/components/ui/item.tsx"
 import { Label } from "@/components/ui/label.tsx"
+import { ScrollArea } from "@/components/ui/scroll-area.tsx"
 import {
   Select,
   SelectContent,
@@ -108,57 +117,67 @@ export function CreateTokenDialog(p: {
                 <field.FieldControl label={t("tokens.permissions.label")}>
                   {({ invalid, describedBy }) => (
                     <>
-                      <div className="divide-y rounded-lg border">
-                        {PERMISSION_RESOURCES.map((resource) => {
-                          const currentLevel = field.state.value[resource.id] ?? "none"
-                          const label = permissionResourceLabel(t, resource.id)
-                          return (
-                            <div
-                              key={resource.id}
-                              className="flex items-center justify-between gap-4 px-3 py-2.5"
-                            >
-                              <div className="flex flex-col">
-                                <span className="text-sm">{label}</span>
-                                <span className="text-xs text-muted-foreground">
-                                  {permissionResourceDescription(t, resource.id)}
-                                </span>
-                              </div>
-                              <Select
-                                value={currentLevel}
-                                onValueChange={(next) => {
-                                  const matched = resource.levels.find((level) => level.id === next)
-                                  field.handleChange({
-                                    ...field.state.value,
-                                    [resource.id]: matched?.id ?? "none",
-                                  })
-                                }}
-                                onOpenChange={(open) => {
-                                  if (!open) field.handleBlur()
-                                }}
+                      <div className="overflow-hidden rounded-lg border">
+                        <ItemGroup>
+                          {PERMISSION_RESOURCES.map((resource, index) => {
+                            const currentLevel = field.state.value[resource.id] ?? "none"
+                            const label = permissionResourceLabel(t, resource.id)
+                            return (
+                              <div
+                                key={resource.id}
+                                className={index > 0 ? "border-t border-border" : undefined}
                               >
-                                <SelectTrigger
-                                  size="sm"
-                                  className="w-40 shrink-0"
-                                  aria-label={label}
-                                  aria-invalid={invalid}
-                                  aria-describedby={describedBy}
-                                >
-                                  <SelectValue>{permissionLevelLabel(t, currentLevel)}</SelectValue>
-                                </SelectTrigger>
-                                <SelectContent>
-                                  <SelectItem value="none">
-                                    {permissionLevelLabel(t, "none")}
-                                  </SelectItem>
-                                  {resource.levels.map((level) => (
-                                    <SelectItem key={level.id} value={level.id}>
-                                      {permissionLevelLabel(t, level.id)}
-                                    </SelectItem>
-                                  ))}
-                                </SelectContent>
-                              </Select>
-                            </div>
-                          )
-                        })}
+                                <Item size="xs">
+                                  <ItemContent>
+                                    <ItemTitle className="font-normal">{label}</ItemTitle>
+                                    <ItemDescription className="text-xs">
+                                      {permissionResourceDescription(t, resource.id)}
+                                    </ItemDescription>
+                                  </ItemContent>
+                                  <ItemActions>
+                                    <Select
+                                      value={currentLevel}
+                                      onValueChange={(next) => {
+                                        const matched = resource.levels.find(
+                                          (level) => level.id === next,
+                                        )
+                                        field.handleChange({
+                                          ...field.state.value,
+                                          [resource.id]: matched?.id ?? "none",
+                                        })
+                                      }}
+                                      onOpenChange={(open) => {
+                                        if (!open) field.handleBlur()
+                                      }}
+                                    >
+                                      <SelectTrigger
+                                        size="sm"
+                                        className="w-40 shrink-0"
+                                        aria-label={label}
+                                        aria-invalid={invalid}
+                                        aria-describedby={describedBy}
+                                      >
+                                        <SelectValue>
+                                          {permissionLevelLabel(t, currentLevel)}
+                                        </SelectValue>
+                                      </SelectTrigger>
+                                      <SelectContent>
+                                        <SelectItem value="none">
+                                          {permissionLevelLabel(t, "none")}
+                                        </SelectItem>
+                                        {resource.levels.map((level) => (
+                                          <SelectItem key={level.id} value={level.id}>
+                                            {permissionLevelLabel(t, level.id)}
+                                          </SelectItem>
+                                        ))}
+                                      </SelectContent>
+                                    </Select>
+                                  </ItemActions>
+                                </Item>
+                              </div>
+                            )
+                          })}
+                        </ItemGroup>
                       </div>
                       {scopes.length > 0 ? (
                         <p className="font-mono text-xs text-muted-foreground">
@@ -183,23 +202,27 @@ export function CreateTokenDialog(p: {
                   label={t("tokens.projects.label")}
                   description={t("tokens.projects.description")}
                 >
-                  <div className="flex max-h-40 flex-col gap-2 overflow-y-auto">
-                    {p.projects.map((project) => (
-                      <div key={project.projectId} className="flex items-center gap-2">
-                        <Checkbox
-                          id={`token-project-${project.projectId}`}
-                          checked={selectedProjects.has(project.projectId)}
-                          onCheckedChange={(checked) => {
-                            const next = checked
-                              ? [...field.state.value, project.projectId]
-                              : field.state.value.filter((id) => id !== project.projectId)
-                            field.handleChange(next)
-                          }}
-                        />
-                        <Label htmlFor={`token-project-${project.projectId}`}>{project.slug}</Label>
-                      </div>
-                    ))}
-                  </div>
+                  <ScrollArea className="max-h-40">
+                    <div className="flex flex-col gap-2 pr-3">
+                      {p.projects.map((project) => (
+                        <div key={project.projectId} className="flex items-center gap-2">
+                          <Checkbox
+                            id={`token-project-${project.projectId}`}
+                            checked={selectedProjects.has(project.projectId)}
+                            onCheckedChange={(checked) => {
+                              const next = checked
+                                ? [...field.state.value, project.projectId]
+                                : field.state.value.filter((id) => id !== project.projectId)
+                              field.handleChange(next)
+                            }}
+                          />
+                          <Label htmlFor={`token-project-${project.projectId}`}>
+                            {project.slug}
+                          </Label>
+                        </div>
+                      ))}
+                    </div>
+                  </ScrollArea>
                 </field.FieldControl>
               )
             }}

@@ -16,6 +16,7 @@ import { LoadMoreButton } from "#/shared/query/QueryFeedback.tsx"
 import { pageHead } from "#/shared/router/route.ts"
 import { PageHeader } from "#/shared/ui/PageHeader.tsx"
 import { SearchInput } from "#/shared/ui/SearchInput.tsx"
+import { Alert, AlertDescription } from "@/components/ui/alert.tsx"
 import { Button, buttonVariants } from "@/components/ui/button.tsx"
 import {
   DropdownMenu,
@@ -23,6 +24,15 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu.tsx"
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from "@/components/ui/empty.tsx"
+import { Item, ItemGroup } from "@/components/ui/item.tsx"
 import { Skeleton } from "@/components/ui/skeleton.tsx"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs.tsx"
 
@@ -116,10 +126,10 @@ function ReleasesRoute() {
             </TabsList>
           </Tabs>
 
-          <div className="flex items-start gap-3 rounded-md border border-chart-5 bg-accent px-4 py-3 text-sm">
-            <IconInfo aria-hidden="true" className="mt-0.5 size-4 shrink-0" />
-            <span>{t("health.banner")}</span>
-          </div>
+          <Alert variant="info">
+            <IconInfo aria-hidden="true" />
+            <AlertDescription>{t("health.banner")}</AlertDescription>
+          </Alert>
 
           <div className="flex flex-wrap items-center gap-2">
             <form
@@ -180,17 +190,25 @@ function ReleasesList({
   if (rows.length === 0) {
     const filtered = query !== undefined
     return (
-      <div className="flex flex-col items-center gap-2 rounded-md border border-dashed px-6 py-12 text-center">
-        <IconReleases aria-hidden="true" className="size-6 text-muted-foreground" />
-        <p className="text-sm font-medium">{filtered ? t("empty.noMatch") : t("empty.title")}</p>
-        <p className="max-w-md text-sm text-muted-foreground">
-          {filtered ? t("empty.clear") : t("empty.description")}
-        </p>
-        {filtered && (
-          <Button variant="outline" size="sm" onClick={onClear}>
-            {t("empty.clearAction")}
-          </Button>
-        )}
+      <div className="rounded-lg border border-dashed">
+        <Empty>
+          <EmptyHeader>
+            <EmptyMedia variant="icon">
+              <IconReleases aria-hidden="true" />
+            </EmptyMedia>
+            <EmptyTitle>{filtered ? t("empty.noMatch") : t("empty.title")}</EmptyTitle>
+            <EmptyDescription>
+              {filtered ? t("empty.clear") : t("empty.description")}
+            </EmptyDescription>
+          </EmptyHeader>
+          {filtered && (
+            <EmptyContent>
+              <Button variant="outline" size="sm" onClick={onClear}>
+                {t("empty.clearAction")}
+              </Button>
+            </EmptyContent>
+          )}
+        </Empty>
       </div>
     )
   }
@@ -199,7 +217,7 @@ function ReleasesList({
   const na = t("metrics.notAvailable")
 
   return (
-    <div className="flex flex-col gap-2">
+    <ItemGroup>
       <div className="hidden items-center gap-3 px-4 text-xs font-medium text-muted-foreground lg:flex">
         {columns.map(([label, className]) => (
           <span key={label} className={className}>
@@ -209,10 +227,7 @@ function ReleasesList({
         <span className="w-16 shrink-0" />
       </div>
       {rows.map((release) => (
-        <div
-          key={release.version}
-          className="flex flex-wrap items-center gap-3 rounded-md border px-4 py-3"
-        >
+        <Item key={release.version} variant="outline" size="sm">
           <div className="flex min-w-0 flex-1 flex-col gap-1">
             <Link
               to="/events/releases/$version"
@@ -247,9 +262,9 @@ function ReleasesList({
           >
             {t("actions.view")}
           </Link>
-        </div>
+        </Item>
       ))}
       <LoadMoreButton query={releases} label={t("actions.loadMore")} />
-    </div>
+    </ItemGroup>
   )
 }

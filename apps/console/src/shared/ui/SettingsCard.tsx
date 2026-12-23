@@ -1,6 +1,16 @@
 import { cn } from "cn"
 import type { ReactNode } from "react"
 
+import {
+  Card,
+  CardAction,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from "@/components/ui/card.tsx"
+import { Separator } from "@/components/ui/separator.tsx"
+
 export function SettingsCard({
   title,
   description,
@@ -13,20 +23,21 @@ export function SettingsCard({
   readonly children: ReactNode
 }) {
   return (
-    <section className="overflow-hidden rounded-md border bg-card">
-      <header className="flex items-start justify-between gap-4 border-b px-4 py-4">
-        <div className="flex min-w-0 flex-col gap-1">
-          <h2 className="text-xs leading-none font-medium text-foreground uppercase">{title}</h2>
-          {description === undefined ? null : (
-            <p className="text-xs text-muted-foreground">{description}</p>
-          )}
-        </div>
+    <Card>
+      <CardHeader>
+        <CardTitle className="font-sans text-xs leading-none font-medium uppercase">
+          {title}
+        </CardTitle>
+        {description === undefined ? null : <CardDescription>{description}</CardDescription>}
         {action === undefined ? null : (
-          <div className="flex flex-none items-center gap-2">{action}</div>
+          <CardAction>
+            <div className="flex items-center gap-2">{action}</div>
+          </CardAction>
         )}
-      </header>
-      <div>{children}</div>
-    </section>
+      </CardHeader>
+      <Separator />
+      <CardContent className="px-0">{children}</CardContent>
+    </Card>
   )
 }
 
@@ -44,9 +55,9 @@ export function SettingsRow({
   return (
     <div className={cn("console-settings-row", className)}>
       <div className="flex min-w-0 flex-col gap-1">
-        <span className="text-sm leading-tight">{label}</span>
+        <div className="text-sm leading-tight text-foreground">{label}</div>
         {description === undefined ? null : (
-          <span className="text-xs leading-tight text-muted-foreground">{description}</span>
+          <div className="text-xs leading-tight text-muted-foreground">{description}</div>
         )}
       </div>
       {children === undefined ? null : (

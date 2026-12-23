@@ -1,12 +1,12 @@
 import { IconSettings } from "@sentry/icons/settings"
 import { useQuery, useQueryClient } from "@tanstack/react-query"
 import { Link, useNavigate } from "@tanstack/react-router"
-import { cn } from "cn"
 import { useTranslation } from "react-i18next"
 
 import { signOutConsole } from "#/app/context.ts"
 import { sessionQueries } from "#/auth/client.ts"
 import { useTheme, type ThemePreference } from "@/components/theme-provider.tsx"
+import { Avatar, AvatarFallback } from "@/components/ui/avatar.tsx"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -24,9 +24,6 @@ import {
 import { useSidebar } from "@/components/ui/sidebar.tsx"
 
 import { LocaleSwitcher } from "./LocaleSwitcher.tsx"
-
-const AVATAR_BTN =
-  "flex size-8 cursor-pointer items-center justify-center overflow-hidden rounded-md border text-base font-medium shadow-popup"
 
 export function AccountMenu() {
   const { t } = useTranslation("nav")
@@ -47,12 +44,16 @@ export function AccountMenu() {
         render={
           <button
             type="button"
-            className={cn(AVATAR_BTN, "bg-brand-user text-on-vibrant-light")}
+            className="cursor-pointer rounded-md shadow-popup focus-visible:outline-2 focus-visible:outline-ring"
             aria-label={t("actions.account")}
           />
         }
       >
-        {(email ?? "W").slice(0, 1).toUpperCase()}
+        <Avatar shape="square">
+          <AvatarFallback variant="user" className="text-base font-medium">
+            {(email ?? "W").slice(0, 1).toUpperCase()}
+          </AvatarFallback>
+        </Avatar>
       </DropdownMenuTrigger>
       <DropdownMenuContent
         side={isMobile ? "bottom" : "right"}

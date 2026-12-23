@@ -6,7 +6,9 @@ import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
 import { useStuck } from "#/shared/stuck.ts"
+import { Badge } from "@/components/ui/badge.tsx"
 import { Button } from "@/components/ui/button.tsx"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs.tsx"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group.tsx"
 
 const STICKY_TOP = 49
@@ -49,32 +51,29 @@ export function IssueEventTabs({
 }) {
   const { t } = useTranslation("issues")
   const { ref: tabsRef, stuck } = useStuck(STICKY_TOP)
+  const activeTab = view === "attachments" || view === "feedback" ? view : "events"
   const tabs: readonly {
     readonly id: "events" | "attachments" | "feedback"
     readonly label: string
     readonly count: number
-    readonly active: boolean
     readonly target: IssueEventView
   }[] = [
     {
       id: "events",
       label: t("detail.tabs.events"),
       count: eventCount,
-      active: view === "event" || view === "events",
       target: "event",
     },
     {
       id: "attachments",
       label: t("detail.tabs.attachments"),
       count: attachmentCount,
-      active: view === "attachments",
       target: "attachments",
     },
     {
       id: "feedback",
       label: t("detail.tabs.feedback"),
       count: feedbackCount,
-      active: view === "feedback",
       target: "feedback",
     },
   ]
@@ -86,26 +85,24 @@ export function IssueEventTabs({
       className="console-issue-detail-tabs sticky top-header z-2 -mx-4 flex min-h-10.5 min-w-0 items-center justify-between gap-2 bg-surface px-4 pt-1.5 pb-1"
     >
       <span data-slot="sticky-backdrop" aria-hidden="true" />
-      <div className="flex items-center gap-1" role="tablist">
-        {tabs.map(({ id, label, count, active, target }) => (
-          <button
-            key={id}
-            type="button"
-            role="tab"
-            aria-selected={active}
-            onClick={() => {
-              onViewChange(target)
-            }}
-            className="flex h-8 cursor-pointer items-center gap-1.5 rounded-md border-0 bg-transparent px-3 py-2 leading-4 whitespace-nowrap text-muted-foreground transition-colors hover:bg-hover hover:text-foreground data-[active=true]:bg-selected data-[active=true]:text-accent-foreground"
-            data-active={active}
-          >
-            {label}
-            <span className="rounded-sm bg-neutral-muted px-1 py-px text-xs leading-4">
-              {count}
-            </span>
-          </button>
-        ))}
-      </div>
+      <Tabs
+        value={activeTab}
+        onValueChange={(value: string) => {
+          const matched = tabs.find((item) => item.id === value)
+          if (matched !== undefined) onViewChange(matched.target)
+        }}
+      >
+        <TabsList variant="line">
+          {tabs.map(({ id, label, count }) => (
+            <TabsTrigger key={id} value={id}>
+              {label}
+              <Badge variant="secondary" className="text-xs">
+                {count}
+              </Badge>
+            </TabsTrigger>
+          ))}
+        </TabsList>
+      </Tabs>
       <div className="flex shrink-0 items-center gap-1">
         {view === "events" ? (
           <>
@@ -165,15 +162,16 @@ export function IssueEventTabs({
               </ToggleGroupItem>
               <ToggleGroupItem value="recommended">{t("detail.tabs.recommended")}</ToggleGroupItem>
             </ToggleGroup>
-            <button
-              type="button"
-              className="flex h-7 cursor-pointer items-center gap-1 rounded-sm border-0 bg-embossed-neutral px-2 py-1.5 text-caption leading-4 font-medium whitespace-nowrap text-embossed-neutral-content shadow-embossed"
+            <Button
+              variant="outline"
+              size="sm"
+              className="h-7 text-caption"
               onClick={() => {
                 onViewChange("events")
               }}
             >
               {t("detail.tabs.viewMore")}
-            </button>
+            </Button>
             {copyAs}
           </>
         ) : null}

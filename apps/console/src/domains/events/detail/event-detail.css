@@ -362,19 +362,6 @@
   color: var(--color-muted-foreground);
 }
 
-.console-issue-detail-request-curl {
-  margin: 0;
-  padding: 8px 16px;
-  overflow-x: auto;
-  border-radius: 6px;
-  background-color: var(--color-surface);
-  color: var(--color-foreground);
-  font-family: var(--font-mono);
-  font-size: 12px;
-  line-height: 17.1428px;
-  white-space: pre;
-}
-
 .console-issue-detail-request-body {
   position: relative;
   grid-column: 1 / -1;
@@ -386,33 +373,6 @@
   top: 0;
   right: 0;
   display: flex;
-}
-
-.console-issue-detail-request-body-text {
-  margin: 0;
-  padding: 0;
-  border: 0;
-  background-color: transparent;
-  color: var(--color-foreground);
-  font-family: var(--font-mono);
-  font-size: 12px;
-  line-height: 16.8px;
-  white-space: pre-wrap;
-  word-break: break-word;
-}
-
-.console-issue-detail-request-more {
-  grid-column: 1 / -1;
-  margin: 4px 0;
-  padding: 0;
-  border: 0;
-  background: transparent;
-  color: var(--color-accent-foreground);
-  font-family: var(--font-sans);
-  font-size: 12px;
-  line-height: 16.8px;
-  text-align: center;
-  cursor: pointer;
 }
 .console-issue-detail-tag-row {
   border: 0;

@@ -5,6 +5,7 @@ import { useTranslation } from "react-i18next"
 
 import { ProjectIcon } from "#/domains/projects/ProjectIcon.tsx"
 import { buttonVariants } from "@/components/ui/button.tsx"
+import { Card, CardContent, CardDescription, CardHeader } from "@/components/ui/card.tsx"
 import {
   Table,
   TableBody,
@@ -30,10 +31,14 @@ export function UsageSummaryCards({
   return (
     <div className="grid grid-cols-2 gap-3 md:grid-cols-3 xl:grid-cols-5">
       {SUMMARY_KEYS.map((key) => (
-        <div key={key} className="rounded-md border bg-card px-3 py-2.5">
-          <div className="text-xs text-muted-foreground">{summaryLabel(t, category, key)}</div>
-          <div className="mt-1 text-xl font-medium tabular-nums">{format.format(totals[key])}</div>
-        </div>
+        <Card key={key} size="sm">
+          <CardHeader>
+            <CardDescription>{summaryLabel(t, category, key)}</CardDescription>
+          </CardHeader>
+          <CardContent>
+            <div className="text-xl font-medium tabular-nums">{format.format(totals[key])}</div>
+          </CardContent>
+        </Card>
       ))}
     </div>
   )

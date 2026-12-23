@@ -1,7 +1,5 @@
 {
   "actions.backToList": "返回 Cron 监控",
-  "actions.copied": "已复制",
-  "actions.copy": "复制",
   "actions.create": "新建 Cron 监控",
   "actions.delete": "删除",
   "actions.deleteConfirmDescription": "删除「{{name}}」将同时清除该监控下的全部环境、签到与故障历史，且无法恢复。",
