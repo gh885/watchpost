@@ -8,7 +8,7 @@ const PAYLOAD_ERROR_DETAIL = {
   InvalidEventId: "事件 ID 必须为 32 位小写十六进制字符串",
 } satisfies Record<PayloadErrorCode, string>
 
-const DEFAULT_MAX_EVENT_BYTES = Number(ByteSize.mebibytes(1))
+export const DEFAULT_MAX_EVENT_BYTES = Number(ByteSize.mebibytes(1))
 
 const withinLimit = (raw: unknown, limit: number) =>
   Buffer.byteLength(JSON.stringify(raw), "utf8") <= limit

@@ -1,5 +1,11 @@
 import { infiniteQueryOptions, queryOptions, skipToken, type QueryKey } from "@tanstack/react-query"
-import type { IssueId, IssueStatus, ProjectId, ReleaseStatus } from "@watchpost/contract"
+import {
+  RELEASE_PAGE_DEFAULT,
+  type IssueId,
+  type IssueStatus,
+  type ProjectId,
+  type ReleaseStatus,
+} from "@watchpost/contract"
 import { Option, type Effect } from "effect"
 
 import { issueQueries } from "#/domains/issues/queries.ts"
@@ -7,8 +13,6 @@ import { runApi, type ApiClient } from "#/shared/api/client.ts"
 import { compact } from "#/shared/lib/object.ts"
 import { useInvalidatingMutation } from "#/shared/query/mutations.ts"
 import { hasId, initialCursor, projectScope } from "#/shared/query/queries.ts"
-
-const PAGE_SIZE = 25
 
 const releaseTargetQuery = <A, E, T extends string = string>(
   queryKey: QueryKey,
@@ -39,7 +43,7 @@ export const releaseQueries = {
               query: compact({
                 query: query === undefined || query === "" ? undefined : query,
                 cursor: pageParam,
-                limit: PAGE_SIZE,
+                limit: RELEASE_PAGE_DEFAULT,
               }),
             }),
           signal,
@@ -99,7 +103,7 @@ export const releaseQueries = {
       (api, resolvedProjectId, resolvedVersion) =>
         api.issues.listIssues({
           params: { projectId: resolvedProjectId },
-          query: compact({ release: resolvedVersion, status, limit: PAGE_SIZE }),
+          query: compact({ release: resolvedVersion, status, limit: RELEASE_PAGE_DEFAULT }),
         }),
     ),
   forIssue: (projectId?: ProjectId, issueId?: IssueId) =>

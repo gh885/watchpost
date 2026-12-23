@@ -29,14 +29,11 @@ export {
   IntervalUnitSchema,
   MAX_CHECKIN_MARGIN_MINUTES,
   MAX_MONITOR_ACTIONS,
-  MAX_MONITOR_ENV_LENGTH,
   MAX_MONITOR_NAME_LENGTH,
-  MAX_MONITOR_SLUG_LENGTH,
   MAX_RUNTIME_MINUTES,
   MAX_THRESHOLD,
   MONITOR_KIND_VALUES,
   MaxRuntimeSchema,
-  MonitorEnvironmentNameSchema,
   MonitorKindSchema,
   MonitorNameSchema,
   MonitorSlugSchema,
@@ -60,6 +57,7 @@ export {
   type MonitorKind,
   type UpdateCronMonitorInput,
 } from "./crons/model.ts"
+export { slugifyMonitorSlug } from "@watchpost/events/interfaces"
 export {
   computeNextCheckin,
   getNextSchedule,
@@ -67,7 +65,6 @@ export {
   isValidTimezone,
   normalizeCrontabExpression,
   normalizeUpsertConfig,
-  slugifyMonitorSlug,
   validateCronMonitorConfig,
   type UpsertConfigPayload,
 } from "./crons/schedule.ts"

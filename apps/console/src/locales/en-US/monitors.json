@@ -105,12 +105,12 @@
   "table.trace": "Trace",
   "validation.crontabRequired": "Enter a 5-field crontab expression or alias like @hourly / @daily",
   "validation.emailInvalid": "One or more email addresses are invalid",
-  "validation.marginRange": "Check-in margin must be between 1 and 40320 minutes",
+  "validation.marginRange": "Check-in margin must be between 1 and {{max}} minutes",
   "validation.nameRequired": "Monitor name is required",
   "validation.positiveInt": "Enter an integer of at least 1",
-  "validation.runtimeRange": "Max runtime must be between 1 and 10080 minutes",
+  "validation.runtimeRange": "Max runtime must be between 1 and {{max}} minutes",
   "validation.slugInvalid": "Slug must start with a letter or digit and use only lowercase letters, digits, hyphens, or underscores",
-  "validation.thresholdRange": "Threshold must be between 1 and 720",
+  "validation.thresholdRange": "Threshold must be between 1 and {{max}}",
   "validation.timezoneRequired": "Enter a valid IANA timezone (e.g. UTC, Asia/Shanghai)",
   "validation.webhookInvalid": "Webhook URL must start with http:// or https://"
 }

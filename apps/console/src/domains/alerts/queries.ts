@@ -1,12 +1,17 @@
 import { queryOptions } from "@tanstack/react-query"
-import type { AlertRuleView, CreateAlertRuleArgs, ProjectId } from "@watchpost/contract"
+import type {
+  AlertRuleView,
+  CreateAlertRuleArgs,
+  DeliveryState,
+  ProjectId,
+} from "@watchpost/contract"
 
 import { runApi } from "#/shared/api/client.ts"
 import { compact } from "#/shared/lib/object.ts"
 import { useInvalidatingMutation } from "#/shared/query/mutations.ts"
 import { projectScope } from "#/shared/query/queries.ts"
 
-export type DeliveryState = "pending" | "processing" | "delivered" | "failed"
+export const RECENT_ALERT_LIMIT = 20
 
 export const alertQueries = {
   all: (projectId: ProjectId) => [...projectScope(projectId), "alerts"] as const,
@@ -24,7 +29,7 @@ export const alertQueries = {
           (api) =>
             api.alerts.listAlertHits({
               params: { projectId },
-              query: { limit: 20 },
+              query: { limit: RECENT_ALERT_LIMIT },
             }),
           signal,
         ),
@@ -39,7 +44,7 @@ export const alertQueries = {
           (api) =>
             api.alerts.listAlertDeliveries({
               params: { projectId },
-              query: compact({ limit: 20, state }),
+              query: compact({ limit: RECENT_ALERT_LIMIT, state }),
             }),
           signal,
         ),

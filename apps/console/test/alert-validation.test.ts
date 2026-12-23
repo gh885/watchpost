@@ -4,9 +4,9 @@ import { Option } from "effect"
 import {
   buildAlertRulePayload,
   isValidWebhookUrl,
-  MAX_ALERT_ENVIRONMENT_LENGTH,
   MAX_ALERT_RULE_NAME_LENGTH,
   MAX_ALERT_THROTTLE_SECONDS,
+  MAX_ENVIRONMENT_LENGTH,
   validateAlertEmails,
   validateAlertEnvironment,
   validateAlertRuleName,
@@ -60,7 +60,7 @@ describe("报警规则表单校验与载荷构造", () => {
     assert.strictEqual(validateAlertEnvironment(""), undefined)
     assert.strictEqual(validateAlertEnvironment("  production  "), undefined)
     assert.strictEqual(
-      validateAlertEnvironment("e".repeat(MAX_ALERT_ENVIRONMENT_LENGTH + 1)),
+      validateAlertEnvironment("e".repeat(MAX_ENVIRONMENT_LENGTH + 1)),
       "environmentTooLong",
     )
     assert.strictEqual(validateAlertEnvironment("prod\nstaging"), "environmentInvalid")

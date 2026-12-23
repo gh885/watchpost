@@ -1,8 +1,15 @@
 import { UnavailableError } from "@watchpost/failure"
-import { Db, type Queryable, atDatabase, atDecode, toDate } from "@watchpost/postgres"
+import {
+  Db,
+  type Queryable,
+  atDatabase,
+  atDecode,
+  nowEpochSeconds,
+  toDate,
+} from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects"
 import { and, eq, sql } from "drizzle-orm"
-import { DateTime, Effect, Option } from "effect"
+import { Effect, Option } from "effect"
 
 import type { IssueAction } from "../../action-log/model.ts"
 import { recordAction } from "../../action-log/postgres.ts"
@@ -90,7 +97,7 @@ const recordExistingIssue = Effect.fn("issues.recordExisting")(function* (
     .pipe(atDatabase)
   if (existing === undefined) return yield* new UnavailableError({ reason: "Issue 已被删除" })
   const issueId = yield* decodeIssueId(rawIssueId)
-  const nowSeconds = DateTime.toEpochMillis(yield* DateTime.now) / 1000
+  const nowSeconds = yield* nowEpochSeconds
   const regression = yield* isRegression(
     db,
     input.projectId,

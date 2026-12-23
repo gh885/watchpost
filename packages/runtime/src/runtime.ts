@@ -1,7 +1,8 @@
 import { randomUUID } from "node:crypto"
 
 import { NodeRuntime } from "@effect/platform-node"
-import { DateTime, Duration, Effect, Layer, Logger, type LogLevel, References } from "effect"
+import { nowEpochSeconds } from "@watchpost/postgres"
+import { Duration, Effect, Layer, Logger, type LogLevel, References } from "effect"
 import { Digest, SecureRandom } from "effect/crypto"
 import {
   FetchHttpClient,
@@ -15,16 +16,13 @@ import { Otlp, OtlpSerialization } from "effect/observability"
 import type { LogFormat } from "./deployment.ts"
 import { configProviderLayer } from "./provider.ts"
 
-const REQUEST_ID_PATTERN = /^[A-Za-z0-9._-]{1,128}$/
+const REQUEST_ID_PATTERN = /^[A-Za-z0-9._-]{1,128}$/u
 
 export const GRACEFUL_SHUTDOWN_TIMEOUT = Duration.seconds(15)
 
 export const webCryptoLayer = Layer.mergeAll(Digest.layerWebCrypto, SecureRandom.layerWebCrypto)
 
-export const nowEpochSeconds: Effect.Effect<number> = Effect.map(
-  DateTime.now,
-  (now) => DateTime.toEpochMillis(now) / 1000,
-)
+export { nowEpochSeconds }
 
 export const observabilityLayer = (serviceName: string) =>
   Otlp.layerFromConfig({ resource: { serviceName } }).pipe(

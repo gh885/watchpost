@@ -1,5 +1,4 @@
-import type { StoredEvent } from "@watchpost/contract"
-import { EMAIL_PATTERN } from "@watchpost/identity"
+import { isEmail, type StoredEvent } from "@watchpost/contract"
 import { Option } from "effect"
 
 import { asRecord, asText, definedValue } from "./raw-fields.ts"
@@ -25,7 +24,7 @@ const contextType = (alias: string, record: Readonly<Record<string, unknown>>): 
 
 const contextEntryKind = (type: string, key: string, value: unknown): ContextEntryView["kind"] => {
   if (type === "user" && key === "email" && typeof value === "string") {
-    return EMAIL_PATTERN.test(value) ? "email" : "plain"
+    return isEmail(value) ? "email" : "plain"
   }
   if (type === "trace" && key === "trace_id" && typeof value === "string") return "trace"
   return "plain"

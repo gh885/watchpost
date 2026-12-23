@@ -1,6 +1,12 @@
+import { NON_FAILURE_STATUSES } from "@watchpost/contract"
+
 import { dateFormat, formatUtcDateTime, numberFormat } from "#/shared/lib/format.ts"
 
 export { formatUtcDateTime }
+
+const NON_FAILURE_STATUS_SET = new Set<string>(NON_FAILURE_STATUSES)
+
+export const isNonFailureStatus = (status: string): boolean => NON_FAILURE_STATUS_SET.has(status)
 
 const DURATION_UNITS = [
   { divisor: 86_400_000, unit: "d" },

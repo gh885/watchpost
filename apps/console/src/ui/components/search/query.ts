@@ -78,17 +78,17 @@ export type DraftContext =
     }
   | { readonly kind: "none" }
 
-const FILTER_TOKEN_PATTERN = /^!?[A-Za-z][A-Za-z0-9_.-]*:/
-const RESERVED_TEXT_PATTERN = /^(AND|OR)$/i
+const FILTER_TOKEN_PATTERN = /^!?[A-Za-z][A-Za-z0-9_.-]*:/u
+const RESERVED_TEXT_PATTERN = /^(AND|OR)$/iu
 
-const quoteValue = (value: string): string => `"${value.replace(/"/g, '\\"')}"`
+const quoteValue = (value: string): string => `"${value.replaceAll('"', '\\"')}"`
 
 const quoteIfNeeded = (value: string): string =>
-  value === "" || /[()\s"]/.test(value) || RESERVED_TEXT_PATTERN.test(value)
+  value === "" || /[()\s"]/u.test(value) || RESERVED_TEXT_PATTERN.test(value)
     ? quoteValue(value)
     : value
 
-const quoteKey = (key: string): string => (/^[A-Za-z0-9_.-]+$/.test(key) ? key : quoteValue(key))
+const quoteKey = (key: string): string => (/^[A-Za-z0-9_.-]+$/u.test(key) ? key : quoteValue(key))
 
 const isListValue = (value: string): boolean => value.startsWith("[") && value.endsWith("]")
 
@@ -179,15 +179,16 @@ export function getDraftContext(
   const trimmed = draft.trim()
   const negated = trimmed.startsWith("!")
   const body = negated ? trimmed.slice(1) : trimmed
-  if (/\s/.test(body)) return { kind: "none" }
+  if (/\s/u.test(body)) return { kind: "none" }
   const colonIndex = body.indexOf(":")
   if (colonIndex >= 0) {
     const filterKey = findSearchFilterKey(sections, body.slice(0, colonIndex))
     if (filterKey) {
+      const rawValue = body.slice(colonIndex + 1)
       return {
         kind: "values",
         filterKey,
-        valuePart: body.slice(colonIndex + 1).replace(/^"/, ""),
+        valuePart: rawValue.startsWith('"') ? rawValue.slice(1) : rawValue,
         negated,
       }
     }

@@ -2,10 +2,9 @@ import type { Frame } from "@watchpost/events/interfaces"
 import { Option, Predicate } from "effect"
 
 import { scrubEvent } from "./scrub/scrub.ts"
-import { cleanNonEmpty, clip, present, sanitize } from "./text.ts"
+import { MAX_FIELD_LENGTH, cleanNonEmpty, clip, present, sanitize } from "./text.ts"
 
 const MAX_FRAMES = 100
-const MAX_FIELD_LENGTH = 200
 const CONTEXT_LINE_LENGTH = 256
 const MAX_CONTEXT_LINES = 5
 export const VENDOR_MARKERS = [

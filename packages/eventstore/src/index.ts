@@ -17,12 +17,8 @@ export {
 export type { EventSummary, Grouping, StoredEvent, TraceError } from "./events/model.ts"
 export {
   CreateUserFeedbackInputSchema,
-  FEEDBACK_EMAIL_MAX_LENGTH,
-  FEEDBACK_MESSAGE_MAX_LENGTH,
-  FEEDBACK_NAME_MAX_LENGTH,
   FEEDBACK_SOURCE_VALUES,
   FEEDBACK_STATUS_VALUES,
-  FEEDBACK_URL_MAX_LENGTH,
   FeedbackIdSchema,
   FeedbackSourceSchema,
   FeedbackStatusSchema,

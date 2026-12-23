@@ -1,4 +1,8 @@
-import type { ProjectId, SavedIssueView } from "@watchpost/contract"
+import {
+  MAX_SAVED_VIEW_NAME_LENGTH,
+  type ProjectId,
+  type SavedIssueView,
+} from "@watchpost/contract"
 import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
@@ -77,12 +81,14 @@ export function SaveIssueViewDialog({
             name="name"
             validators={{
               onDynamic: ({ value }) =>
-                value.trim().length > 0 && value.trim().length <= 120
+                value.trim().length > 0 && value.trim().length <= MAX_SAVED_VIEW_NAME_LENGTH
                   ? undefined
-                  : t("views.nameInvalid"),
+                  : t("views.nameInvalid", { max: MAX_SAVED_VIEW_NAME_LENGTH }),
             }}
           >
-            {(field) => <field.TextField label={t("views.name")} maxLength={120} />}
+            {(field) => (
+              <field.TextField label={t("views.name")} maxLength={MAX_SAVED_VIEW_NAME_LENGTH} />
+            )}
           </form.AppField>
           {(create.isError || update.isError) && (
             <Alert variant="destructive">

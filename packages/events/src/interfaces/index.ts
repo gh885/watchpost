@@ -1,8 +1,48 @@
-import { ProjectIdSchema } from "@watchpost/projects"
+import { MAX_SLUG_LENGTH, ProjectIdSchema } from "@watchpost/projects"
 import { Schema } from "effect"
+
+export { MAX_SLUG_LENGTH }
+
+export const slugifyMonitorSlug = (raw: string): string =>
+  raw
+    .trim()
+    .toLowerCase()
+    .replaceAll(/[^a-z0-9_-]+/gu, "-")
+    .replaceAll(/-+/gu, "-")
+    .slice(0, MAX_SLUG_LENGTH)
+    .replace(/^-+|-+$/gu, "")
 
 export const TRACE_ID_PATTERN = /^[0-9a-f]{32}$/u
 export const SPAN_ID_PATTERN = /^[0-9a-f]{16}$/u
+
+export const MAX_FUTURE_SECONDS = 60
+export const MAX_ENVIRONMENT_LENGTH = 64
+export const MAX_EMAIL_LENGTH = 254
+export const MAX_RELEASE_VERSION_LENGTH = 250
+
+const EMAIL_PATTERN = /^[^\s@<>(),;:\\"[\]]+@[^\s@<>(),;:\\"[\]]+\.[^\s@<>(),;:\\"[\]]+$/u
+const ENVIRONMENT_NAME_PATTERN = /^\S(?:[^\r\n]*\S)?$/u
+
+export const EmailSchema = Schema.String.check(
+  Schema.isMinLength(3),
+  Schema.isMaxLength(MAX_EMAIL_LENGTH),
+  Schema.isPattern(EMAIL_PATTERN),
+)
+export const isEmail = Schema.is(EmailSchema)
+
+export const EnvironmentNameSchema = Schema.String.check(
+  Schema.isMinLength(1),
+  Schema.isMaxLength(MAX_ENVIRONMENT_LENGTH),
+  Schema.isPattern(ENVIRONMENT_NAME_PATTERN),
+)
+export const isEnvironmentName = Schema.is(EnvironmentNameSchema)
+
+export const DEFAULT_ATTACHMENT_TYPE = "event.attachment"
+export const DEFAULT_ATTACHMENT_NAME = "attachment"
+
+export const MAX_FEEDBACK_MESSAGE_LENGTH = 4096
+export const MAX_FEEDBACK_NAME_LENGTH = 128
+export const MAX_FEEDBACK_URL_LENGTH = 2048
 
 export const TraceIdSchema = Schema.String.check(Schema.isPattern(TRACE_ID_PATTERN)).pipe(
   Schema.brand("TraceId"),

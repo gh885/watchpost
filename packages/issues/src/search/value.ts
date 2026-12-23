@@ -12,10 +12,10 @@ export type DateRange = {
   readonly notEqual?: number
 }
 
-const DATE_ONLY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/
+const DATE_ONLY_PATTERN = /^(\d{4})-(\d{2})-(\d{2})$/u
 const DATE_TIME_PATTERN =
-  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})?$/
-const UNIX_SECONDS_PATTERN = /^\d+(?:\.\d+)?$/
+  /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d{1,6})?(?:Z|[+-]\d{2}:\d{2})?$/u
+const UNIX_SECONDS_PATTERN = /^\d+(?:\.\d+)?$/u
 
 const NUMERIC_MULTIPLIERS: Readonly<Record<string, number>> = {
   k: 1_000,
@@ -80,7 +80,7 @@ const parseDateTimestamp = (raw: string): number | null => {
   const dateOnly = parseDateOnly(raw)
   if (dateOnly !== null) return dateOnly
   if (DATE_TIME_PATTERN.test(raw)) {
-    const normalized = /(?:Z|[+-]\d{2}:\d{2})$/.test(raw) ? raw : `${raw}Z`
+    const normalized = /(?:Z|[+-]\d{2}:\d{2})$/u.test(raw) ? raw : `${raw}Z`
     const parsed = Date.parse(normalized)
     return Number.isFinite(parsed) ? parsed : null
   }

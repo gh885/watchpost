@@ -1,4 +1,5 @@
 import { buildProblem } from "./evidence.ts"
+import { containsSqlParameter } from "./fingerprint.ts"
 import type { DetectedPerformanceProblem, PreparedTransaction, RawSpan } from "./model.ts"
 import {
   isCachedSpan,
@@ -16,8 +17,6 @@ const CONSECUTIVE_DB_COUNT = 2
 const CONSECUTIVE_DB_SPAN_DURATION_MS = 30
 const CONSECUTIVE_DB_MIN_TIME_SAVED_MS = 100
 const CONSECUTIVE_DB_MIN_TIME_SAVED_RATIO = 0.1
-const CONTAINS_PARAMETER_REGEX =
-  /'(?:[^']|'')*?'|\b(?:true|false)\b|-?\b(?:[0-9]+\.)?[0-9]+(?:[eE][+-]?[0-9]+)?\b|\?|\$\d+|%s/iu
 
 export const detectSlowDbQueries = (
   tx: PreparedTransaction,
@@ -149,7 +148,7 @@ export const detectNPlusOneDbQueries = (
 const pickIndependentDbSpans = (spans: readonly RawSpan[]): readonly RawSpan[] => {
   const independent: RawSpan[] = []
   for (const [index, span] of spans.entries()) {
-    if (index === 0 || !CONTAINS_PARAMETER_REGEX.test(span.description)) {
+    if (index === 0 || !containsSqlParameter(span.description)) {
       independent.push(span)
     }
   }

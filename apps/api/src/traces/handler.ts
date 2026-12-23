@@ -4,14 +4,14 @@ import { NotFoundError } from "@watchpost/failure"
 import { nowEpochSeconds } from "@watchpost/runtime/runtime"
 import { DEFAULT_BREAKDOWN_SLICES } from "@watchpost/traces"
 import { TraceStore } from "@watchpost/traces/service"
-import { Effect, Option } from "effect"
+import { Duration, Effect, Option } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 
 import { readableOrganizationEventProjectIds } from "../auth/organization.ts"
 import { requireProject } from "../auth/scopes.ts"
 import { PageSize } from "../http/pagination.ts"
 
-const DEFAULT_RANGE_SECONDS = 86_400
+const DEFAULT_RANGE_SECONDS = Duration.toSeconds(Duration.days(1))
 
 const traceWindow = Effect.fnUntraced(function* (query: {
   readonly start?: number

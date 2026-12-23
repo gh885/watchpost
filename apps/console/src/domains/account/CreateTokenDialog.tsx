@@ -1,4 +1,4 @@
-import type { ProjectId } from "@watchpost/contract"
+import { MAX_TOKEN_EXPIRES_DAYS, type ProjectId } from "@watchpost/contract"
 import {
   PERMISSION_RESOURCES,
   scopesFromSelection,
@@ -208,9 +208,9 @@ export function CreateTokenDialog(p: {
               onDynamic: ({ value }) => {
                 const days = parseExpiryDays(value)
                 if (days === undefined) return undefined
-                return Number.isFinite(days) && days >= 1 && days <= 365
+                return Number.isFinite(days) && days >= 1 && days <= MAX_TOKEN_EXPIRES_DAYS
                   ? undefined
-                  : t("tokens.expiry.invalid")
+                  : t("tokens.expiry.invalid", { max: MAX_TOKEN_EXPIRES_DAYS })
               },
             }}
           >
@@ -220,7 +220,7 @@ export function CreateTokenDialog(p: {
                 placeholder={t("tokens.expiry.placeholder")}
                 type="number"
                 min={1}
-                max={365}
+                max={MAX_TOKEN_EXPIRES_DAYS}
               />
             )}
           </form.AppField>

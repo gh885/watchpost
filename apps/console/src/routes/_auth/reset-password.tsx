@@ -114,7 +114,9 @@ function ResetPasswordContent({ token }: { readonly token: string }) {
             name="password"
             validators={{
               onDynamic: ({ value }) =>
-                value.length < MIN_PASSWORD_LENGTH ? t("auth.passwordTooShort") : undefined,
+                value.length < MIN_PASSWORD_LENGTH
+                  ? t("auth.passwordTooShort", { min: MIN_PASSWORD_LENGTH })
+                  : undefined,
             }}
           >
             {(field) => (

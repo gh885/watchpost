@@ -4,20 +4,19 @@ import { Predicate } from "effect"
 import { electronicFormatIBAN, isValidIBAN } from "ibantools"
 
 import {
-  BEARER_TOKEN_REGEX,
-  COOKIE_KEY_REGEX,
-  CREDITCARD_REGEX,
-  IBAN_REGEX,
-  JWT_REGEX,
-  PEM_BEGIN_REGEX,
-  PEM_END_REGEX,
+  BEARER_TOKEN_PATTERN,
+  COOKIE_KEY_PATTERN,
+  CREDITCARD_PATTERN,
+  IBAN_PATTERN,
+  JWT_PATTERN,
   REDACTED_TEXT,
-  SENSITIVE_COOKIE_KEY_REGEX,
-  SENSITIVE_COOKIE_PAIR_REGEX,
-  SENSITIVE_KEY_REGEX,
-  URL_AUTH_REGEX,
-  USERPATH_REGEX,
-  US_SSN_REGEX,
+  SENSITIVE_COOKIE_KEY_PATTERN,
+  SENSITIVE_COOKIE_PAIR_PATTERN,
+  SENSITIVE_KEY_PATTERN,
+  URL_AUTH_PATTERN,
+  USERPATH_PATTERN,
+  US_SSN_PATTERN,
+  createPemPatterns,
 } from "./regexes.ts"
 
 const PAIR_LIST_KEYS = new Set(["headers", "tags"])
@@ -39,8 +38,7 @@ const maskTrailing = (match: string, captured: string): string =>
 
 const redactPemKeys = (value: string): string => {
   if (!value.includes("-----BEGIN") || !value.includes("-----END")) return value
-  const beginRe = new RegExp(PEM_BEGIN_REGEX.source, PEM_BEGIN_REGEX.flags)
-  const endRe = new RegExp(PEM_END_REGEX.source, PEM_END_REGEX.flags)
+  const { begin: beginRe, end: endRe } = createPemPatterns()
   const parts: string[] = []
   let cursor = 0
   while (cursor < value.length) {
@@ -62,27 +60,27 @@ const redactPemKeys = (value: string): string => {
 
 const redactString = (value: string, key: string | undefined): string => {
   let redacted = value
-    .replace(BEARER_TOKEN_REGEX, (_match: string, prefix: string) => `${prefix}${REDACTED_TEXT}`)
-    .replace(JWT_REGEX, REDACTED_TEXT)
-    .replace(CREDITCARD_REGEX, (match: string, offset: number, full: string) =>
+    .replace(BEARER_TOKEN_PATTERN, (_match: string, prefix: string) => `${prefix}${REDACTED_TEXT}`)
+    .replace(JWT_PATTERN, REDACTED_TEXT)
+    .replace(CREDITCARD_PATTERN, (match: string, offset: number, full: string) =>
       isCreditCardMatch(match, offset, full) ? REDACTED_TEXT : match,
     )
-    .replace(IBAN_REGEX, (match: string) => (isIbanMatch(match) ? REDACTED_TEXT : match))
-    .replace(US_SSN_REGEX, REDACTED_TEXT)
+    .replace(IBAN_PATTERN, (match: string) => (isIbanMatch(match) ? REDACTED_TEXT : match))
+    .replace(US_SSN_PATTERN, REDACTED_TEXT)
   if (redacted.includes("//") && redacted.includes("@")) {
     redacted = redacted.replace(
-      URL_AUTH_REGEX,
+      URL_AUTH_PATTERN,
       (_match: string, prefix: string) => `${prefix}${REDACTED_TEXT}@`,
     )
   }
   if (redacted.includes("/") || redacted.includes("\\")) {
-    redacted = redacted.replace(USERPATH_REGEX, (match: string) =>
-      maskTrailing(match, match.split(/[\\/]/).at(-1) ?? ""),
+    redacted = redacted.replace(USERPATH_PATTERN, (match: string) =>
+      maskTrailing(match, match.split(/[\\/]/u).at(-1) ?? ""),
     )
   }
   redacted = redactPemKeys(redacted)
-  return key !== undefined && COOKIE_KEY_REGEX.test(key)
-    ? redacted.replace(SENSITIVE_COOKIE_PAIR_REGEX, (match: string, secret: string) =>
+  return key !== undefined && COOKIE_KEY_PATTERN.test(key)
+    ? redacted.replace(SENSITIVE_COOKIE_PAIR_PATTERN, (match: string, secret: string) =>
         maskTrailing(match, secret),
       )
     : redacted
@@ -144,7 +142,7 @@ const scheduleEntry = (
     assign(entry)
     return
   }
-  if (SENSITIVE_KEY_REGEX.test(key) || SENSITIVE_COOKIE_KEY_REGEX.test(key)) {
+  if (SENSITIVE_KEY_PATTERN.test(key) || SENSITIVE_COOKIE_KEY_PATTERN.test(key)) {
     assign(REDACTED_TEXT)
     return
   }

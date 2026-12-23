@@ -1,4 +1,5 @@
 import { AlertActionSchema } from "@watchpost/alerts"
+import { slugifyMonitorSlug } from "@watchpost/events/interfaces"
 import { InvalidError, NotFoundError } from "@watchpost/failure"
 import {
   Database,
@@ -31,7 +32,7 @@ import {
   monitorProjection,
   msRowCursor,
 } from "./postgres-shared.ts"
-import { slugifyMonitorSlug, validateCronMonitorConfig } from "./schedule.ts"
+import { validateCronMonitorConfig } from "./schedule.ts"
 import { CronMonitorStore } from "./service.ts"
 import { cronCheckIns, cronIncidents, cronMonitorEnvironments, cronMonitors } from "./tables.ts"
 

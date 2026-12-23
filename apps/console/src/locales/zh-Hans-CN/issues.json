@@ -563,7 +563,7 @@
   "views.edit": "修改视图名称",
   "views.empty": "还没有保存的视图",
   "views.name": "视图名称",
-  "views.nameInvalid": "请输入 1–120 个字符的视图名称。",
+  "views.nameInvalid": "请输入 1–{{max}} 个字符的视图名称。",
   "views.privateDescription": "视图按项目保存，仅当前用户可见。",
   "views.save": "保存",
   "views.saveError": "视图保存失败，请重试。"

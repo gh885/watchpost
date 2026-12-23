@@ -1,7 +1,7 @@
 import { buildProblem } from "./evidence.ts"
 import { extractPathname, extractUrlFromSpan } from "./fingerprint.ts"
 import type { DetectedPerformanceProblem, PreparedTransaction, RawSpan } from "./model.ts"
-import { spanDurationMs, spanNumericData } from "./span.ts"
+import { EXTENSION_REGEX, spanDurationMs, spanNumericData } from "./span.ts"
 
 const RENDER_BLOCKING_OPS = new Set(["resource.link", "resource.script"])
 const RENDER_BLOCKING_FCP_MIN_MS = 2000
@@ -14,7 +14,6 @@ const UNCOMPRESSED_OPS = new Set(["resource.css", "resource.script"])
 const UNCOMPRESSED_MIN_SIZE_BYTES = 512 * 1024
 const UNCOMPRESSED_MIN_DURATION_MS = 300
 const UNCOMPRESSED_ALLOWED_EXTENSIONS = new Set(["CSS", "JSON", "JS"])
-const EXTENSION_REGEX = /\.([a-zA-Z0-9]+)\/?(?:\?.*)?$/u
 
 const isRenderBlockingSpan = (span: RawSpan, fcpMs: number, fcpTimestamp: number): boolean => {
   if (span.startTimestamp >= fcpTimestamp) return false

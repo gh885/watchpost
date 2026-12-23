@@ -1,10 +1,29 @@
 import { CursorSchema } from "@watchpost/wire"
-import { Record, Schema } from "effect"
+import { Duration, Record, Schema } from "effect"
 
-export const PAGE_LIMIT_MAX = 200
+export const MAX_PAGE_LIMIT = 200
+export const MAX_PAGE_OFFSET = 10_000
+export const MAX_FILTER_LIST = 50
+export const MAX_PROJECT_FILTER = 200
+
+const MAX_RECENT_LIMIT = 100
+const MIN_INTERVAL_SECONDS = Duration.toSeconds(Duration.minutes(1))
+const MAX_INTERVAL_SECONDS = Duration.toSeconds(Duration.days(1))
 
 export const PageLimitSchema = Schema.Int.check(
-  Schema.isBetween({ minimum: 1, maximum: PAGE_LIMIT_MAX }),
+  Schema.isBetween({ minimum: 1, maximum: MAX_PAGE_LIMIT }),
+)
+
+export const PageOffsetSchema = Schema.Int.check(
+  Schema.isBetween({ minimum: 0, maximum: MAX_PAGE_OFFSET }),
+)
+
+export const RecentLimitSchema = Schema.Int.check(
+  Schema.isBetween({ minimum: 1, maximum: MAX_RECENT_LIMIT }),
+)
+
+export const IntervalSecondsSchema = Schema.Int.check(
+  Schema.isBetween({ minimum: MIN_INTERVAL_SECONDS, maximum: MAX_INTERVAL_SECONDS }),
 )
 
 const NextCursorSchema = Schema.OptionFromNullOr(CursorSchema)

@@ -34,21 +34,24 @@ const cookieAlternatives = SENSITIVE_COOKIE_NAMES.map((name) => name.replaceAll(
   "|",
 )
 
-export const SENSITIVE_COOKIE_PAIR_REGEX = new RegExp(
+export const SENSITIVE_COOKIE_PAIR_PATTERN = new RegExp(
   String.raw`\b(?:${cookieAlternatives})(?:__\d+)?=([^;]+)`,
-  "gi",
+  "giu",
 )
-export const SENSITIVE_COOKIE_KEY_REGEX = new RegExp(`^(?:${cookieAlternatives})$`, "i")
-export const SENSITIVE_KEY_REGEX =
-  /password|secret|passwd|api[-_]?key|apikey|auth|credentials|mysql_pwd|private[-_]?key|token|^otp$|^two[-_]?factor$/i
-export const COOKIE_KEY_REGEX = /cookie/i
-export const BEARER_TOKEN_REGEX = /\b(Bearer\s+)[^\s]+/gi
-export const JWT_REGEX = /\beyJ[\w-]+\.(?:eyJ[\w-]*|e30)\.[\w-]*/g
-export const CREDITCARD_REGEX = /\b\d(?:[-\s]?\d){12,18}\b/g
-export const IBAN_REGEX = /\b[A-Za-z]{2}\d{2}[A-Za-z0-9]{11,30}\b/g
-export const PEM_BEGIN_REGEX = /-----BEGIN[A-Z ]+(?:PRIVATE|PUBLIC) KEY-----[\t ]*\r?\n?/g
-export const PEM_END_REGEX = /\r?\n?-----END[A-Z ]+(?:PRIVATE|PUBLIC) KEY-----/g
-export const URL_AUTH_REGEX = /\b((?:[a-z0-9+-]{1,32}:)?\/\/[a-zA-Z0-9%_.-]+:)[a-zA-Z0-9%_.-]+@/gi
-export const USERPATH_REGEX =
-  /(?:(?:\b(?:[a-zA-Z]:[\\/])?(?:users|home|documents and settings|(?<![^/\\\s])[^/\\\s]+[/\\]profiles)[\\/])|(?:\/home\/|\/users\/))[^/\\\r\n]+/gi
-export const US_SSN_REGEX = /\b[0-9]{3}-[0-9]{2}-[0-9]{4}\b/g
+export const SENSITIVE_COOKIE_KEY_PATTERN = new RegExp(`^(?:${cookieAlternatives})$`, "iu")
+export const SENSITIVE_KEY_PATTERN =
+  /password|secret|passwd|api[-_]?key|apikey|auth|credentials|mysql_pwd|private[-_]?key|token|^otp$|^two[-_]?factor$/iu
+export const COOKIE_KEY_PATTERN = /cookie/iu
+export const BEARER_TOKEN_PATTERN = /\b(Bearer\s+)[^\s]+/giu
+export const JWT_PATTERN = /\beyJ[\w-]+\.(?:eyJ[\w-]*|e30)\.[\w-]*/gu
+export const CREDITCARD_PATTERN = /\b\d(?:[-\s]?\d){12,18}\b/gu
+export const IBAN_PATTERN = /\b[A-Za-z]{2}\d{2}[A-Za-z0-9]{11,30}\b/gu
+export const createPemPatterns = () => ({
+  begin: /-----BEGIN[A-Z ]+(?:PRIVATE|PUBLIC) KEY-----[\t ]*\r?\n?/gu,
+  end: /\r?\n?-----END[A-Z ]+(?:PRIVATE|PUBLIC) KEY-----/gu,
+})
+export const URL_AUTH_PATTERN =
+  /\b((?:[a-z0-9+-]{1,32}:)?\/\/[a-zA-Z0-9%_.-]+:)[a-zA-Z0-9%_.-]+@/giu
+export const USERPATH_PATTERN =
+  /(?:(?:\b(?:[a-zA-Z]:[\\/])?(?:users|home|documents and settings|(?<![^/\\\s])[^/\\\s]+[/\\]profiles)[\\/])|(?:\/home\/|\/users\/))[^/\\\r\n]+/giu
+export const US_SSN_PATTERN = /\b[0-9]{3}-[0-9]{2}-[0-9]{4}\b/gu

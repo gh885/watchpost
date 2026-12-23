@@ -5,6 +5,7 @@ export {
   epochOf,
   epochOfNullable,
   epochSeconds,
+  nowEpochSeconds,
   toDate,
 } from "./epoch.ts"
 export {

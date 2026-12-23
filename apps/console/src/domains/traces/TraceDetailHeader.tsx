@@ -11,10 +11,13 @@ import { useTranslation } from "react-i18next"
 
 import { copyWithToast } from "#/shared/lib/clipboard.ts"
 
-import { formatDurationColumn, formatTraceCount, formatUtcDateTime } from "./format.ts"
+import {
+  formatDurationColumn,
+  formatTraceCount,
+  formatUtcDateTime,
+  isNonFailureStatus,
+} from "./format.ts"
 import { traceBoundsOf } from "./layout.ts"
-
-const NON_FAILURE_STATUSES = new Set(["ok", "cancelled", "unknown"])
 
 const rootSpanOf = (spans: readonly TraceSpan[]): TraceSpan | undefined => {
   const top = spans.find((span) => span.is_transaction && Option.isNone(span.parent_span_id))
@@ -177,7 +180,7 @@ export function TraceDetailHeader({ trace, traceId, projectSlug, projectSlugs }:
             {status !== undefined && (
               <span
                 className={
-                  NON_FAILURE_STATUSES.has(status)
+                  isNonFailureStatus(status)
                     ? "rounded-sm bg-neutral-muted px-1.5 py-0.5 text-xs text-muted-foreground"
                     : "rounded-sm bg-danger-muted px-1.5 py-0.5 text-xs text-destructive"
                 }

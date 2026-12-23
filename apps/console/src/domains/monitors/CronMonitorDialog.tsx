@@ -7,7 +7,7 @@ import {
   INTERVAL_UNIT_VALUES,
   IntervalUnitSchema,
   MAX_MONITOR_NAME_LENGTH,
-  MAX_MONITOR_SLUG_LENGTH,
+  MAX_SLUG_LENGTH,
   type CronMonitor,
   type UpdateCronMonitorInput,
 } from "@watchpost/contract"
@@ -145,7 +145,7 @@ export function CronMonitorDialog({
                   label={t("dialog.slug")}
                   description={t("dialog.slugHint")}
                   placeholder="nightly-billing-sync"
-                  maxLength={MAX_MONITOR_SLUG_LENGTH}
+                  maxLength={MAX_SLUG_LENGTH}
                   spellCheck={false}
                 />
               )}

@@ -8,33 +8,47 @@ import { issueQueries } from "#/domains/issues/queries.ts"
 import { QueryError, QueryPendingSkeleton } from "#/shared/query/QueryFeedback.tsx"
 import { Button } from "@/index.ts"
 
+type PagedTabQuery = {
+  readonly isPending: boolean
+  readonly isLoadingError: boolean
+  readonly hasNextPage: boolean
+  readonly isFetchingNextPage: boolean
+  readonly refetch: () => unknown
+  readonly fetchNextPage: () => unknown
+}
+
 function PagedTabShell({
-  isPending,
-  isLoadingError,
-  onRetry,
-  hasNextPage,
-  isFetchingNextPage,
-  onLoadMore,
+  query,
   loadMoreLabel,
   children,
 }: {
-  readonly isPending: boolean
-  readonly isLoadingError: boolean
-  readonly onRetry: () => void
-  readonly hasNextPage: boolean
-  readonly isFetchingNextPage: boolean
-  readonly onLoadMore: () => void
+  readonly query: PagedTabQuery
   readonly loadMoreLabel: string
   readonly children: React.ReactNode
 }) {
-  if (isPending) return <QueryPendingSkeleton />
-  if (isLoadingError) return <QueryError onRetry={onRetry} />
+  if (query.isPending) return <QueryPendingSkeleton />
+  if (query.isLoadingError) {
+    return (
+      <QueryError
+        onRetry={() => {
+          void query.refetch()
+        }}
+      />
+    )
+  }
   return (
     <div className="mt-2 flex flex-col gap-3">
       {children}
-      {hasNextPage && (
+      {query.hasNextPage && (
         <div className="flex justify-center pt-1">
-          <Button variant="outline" size="sm" disabled={isFetchingNextPage} onClick={onLoadMore}>
+          <Button
+            variant="outline"
+            size="sm"
+            disabled={query.isFetchingNextPage}
+            onClick={() => {
+              void query.fetchNextPage()
+            }}
+          >
             {loadMoreLabel}
           </Button>
         </div>
@@ -59,19 +73,7 @@ export function IssueAttachmentsPanel({
   const items = query.data?.pages.flatMap((page) => page.attachments) ?? []
 
   return (
-    <PagedTabShell
-      isPending={query.isPending}
-      isLoadingError={query.isLoadingError}
-      onRetry={() => {
-        void query.refetch()
-      }}
-      hasNextPage={query.hasNextPage}
-      isFetchingNextPage={query.isFetchingNextPage}
-      onLoadMore={() => {
-        void query.fetchNextPage()
-      }}
-      loadMoreLabel={t("attachments.loadMore")}
-    >
+    <PagedTabShell query={query} loadMoreLabel={t("attachments.loadMore")}>
       <AttachmentList
         projectId={projectId}
         attachments={items}
@@ -99,19 +101,7 @@ export function IssueFeedbackPanel({
   const items = query.data?.pages.flatMap((page) => page.feedback) ?? []
 
   return (
-    <PagedTabShell
-      isPending={query.isPending}
-      isLoadingError={query.isLoadingError}
-      onRetry={() => {
-        void query.refetch()
-      }}
-      hasNextPage={query.hasNextPage}
-      isFetchingNextPage={query.isFetchingNextPage}
-      onLoadMore={() => {
-        void query.fetchNextPage()
-      }}
-      loadMoreLabel={t("feedback.loadMore")}
-    >
+    <PagedTabShell query={query} loadMoreLabel={t("feedback.loadMore")}>
       <FeedbackList
         projectId={projectId}
         items={items}

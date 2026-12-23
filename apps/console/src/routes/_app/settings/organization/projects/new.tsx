@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
-import { SlugSchema } from "@watchpost/contract"
+import { MAX_SLUG_LENGTH, SlugSchema } from "@watchpost/contract"
 import { Option, Schema } from "effect"
 import { useTranslation } from "react-i18next"
 
@@ -109,7 +109,7 @@ function NewProjectRoute() {
                   onDynamic: ({ value }) =>
                     Option.isSome(decodeSlug(value.trim()))
                       ? undefined
-                      : t("projects.new.slug.invalid"),
+                      : t("projects.new.slug.invalid", { max: MAX_SLUG_LENGTH }),
                 }}
               >
                 {(field) => (

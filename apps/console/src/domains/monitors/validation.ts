@@ -4,14 +4,17 @@ import {
   MAX_RUNTIME_MINUTES,
   MAX_THRESHOLD,
   MonitorSlugSchema,
-  isAlertEmail,
   isAlertWebhookUrl,
+  isEmail,
+  normalizeCrontabExpression,
   slugifyMonitorSlug,
   type AlertAction,
   type IntervalUnit,
   type UpdateCronMonitorInput,
 } from "@watchpost/contract"
-import { Schema } from "effect"
+import { Option, Schema } from "effect"
+
+import { parseStrictInt } from "#/shared/lib/format.ts"
 
 export type MonitorFieldError =
   | "nameRequired"
@@ -44,20 +47,10 @@ export type CronMonitorFormValues = {
 }
 
 const isMonitorSlug = Schema.is(MonitorSlugSchema)
-const NONSTANDARD_ALIASES = new Set([
-  "@yearly",
-  "@annually",
-  "@monthly",
-  "@weekly",
-  "@daily",
-  "@hourly",
-])
 
 const parsePositiveInt = (raw: string): number | undefined => {
-  const trimmed = raw.trim()
-  if (!/^\d+$/u.test(trimmed)) return undefined
-  const parsed = Number.parseInt(trimmed, 10)
-  return Number.isSafeInteger(parsed) && parsed >= 1 ? parsed : undefined
+  const parsed = parseStrictInt(raw)
+  return parsed !== undefined && parsed >= 1 ? parsed : undefined
 }
 
 export const validateMonitorName = (value: string): MonitorFieldError | undefined =>
@@ -69,14 +62,8 @@ export const validateMonitorSlug = (value: string): MonitorFieldError | undefine
   return isMonitorSlug(trimmed) ? undefined : "slugInvalid"
 }
 
-export const validateCrontab = (value: string): MonitorFieldError | undefined => {
-  const normalized = value.trim().replaceAll(/\s+/g, " ")
-  if (normalized.length === 0) return "crontabRequired"
-  if (normalized.startsWith("@")) {
-    return NONSTANDARD_ALIASES.has(normalized.toLowerCase()) ? undefined : "crontabRequired"
-  }
-  return normalized.split(" ").length === 5 ? undefined : "crontabRequired"
-}
+export const validateCrontab = (value: string): MonitorFieldError | undefined =>
+  Option.isSome(normalizeCrontabExpression(value)) ? undefined : "crontabRequired"
 
 export const validateIntervalValue = (value: string): MonitorFieldError | undefined => {
   const parsed = parsePositiveInt(value)
@@ -115,7 +102,7 @@ const parseEmails = (value: string): readonly string[] =>
 
 export const validateMonitorEmails = (value: string): MonitorFieldError | undefined => {
   const list = parseEmails(value)
-  return list.every(isAlertEmail) ? undefined : "emailInvalid"
+  return list.every(isEmail) ? undefined : "emailInvalid"
 }
 
 export const buildCronMonitorPayload = (
@@ -140,7 +127,7 @@ export const buildCronMonitorPayload = (
   let schedule: UpdateCronMonitorInput["config"]["schedule"]
   if (values.scheduleType === "crontab") {
     if (validateCrontab(values.crontab) !== undefined) return undefined
-    schedule = { type: "crontab", value: values.crontab.trim().replaceAll(/\s+/g, " ") }
+    schedule = { type: "crontab", value: values.crontab.trim().replaceAll(/\s+/gu, " ") }
   } else {
     const interval = parsePositiveInt(values.intervalValue)
     if (interval === undefined) return undefined
@@ -154,7 +141,7 @@ export const buildCronMonitorPayload = (
     actions.push({ type: "webhook", url: webhook })
   }
   for (const email of parseEmails(values.emails)) {
-    if (!isAlertEmail(email)) return undefined
+    if (!isEmail(email)) return undefined
     actions.push({ type: "email", to: email })
   }
 

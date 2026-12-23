@@ -12,7 +12,12 @@ import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 
 import { Authorization } from "../authorization.ts"
-import { DeletedSchema, pageQueryFields, paginated } from "../schema/pagination.ts"
+import {
+  DeletedSchema,
+  RecentLimitSchema,
+  pageQueryFields,
+  paginated,
+} from "../schema/pagination.ts"
 import {
   CronMonitorEnvParamsSchema,
   CronMonitorParamsSchema,
@@ -31,7 +36,7 @@ const listIncidentsQuery = Schema.Struct({
 })
 
 const deliveriesQuery = Schema.Struct({
-  limit: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100 }))),
+  limit: Schema.optionalKey(RecentLimitSchema),
 })
 
 export const monitorsGroup = HttpApiGroup.make("monitors")

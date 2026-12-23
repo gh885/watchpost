@@ -1,7 +1,11 @@
 import { lookup } from "node:dns/promises"
 
 import { NodeHttpClient } from "@effect/platform-node"
-import { isPrivateIpAddress, validateWebhookUrl } from "@watchpost/alerts"
+import {
+  isPrivateIpAddress,
+  stripIpv6Brackets,
+  validateWebhookUrl,
+} from "@watchpost/alerts/service"
 import { Effect, Layer } from "effect"
 import { FetchHttpClient } from "effect/http"
 
@@ -12,7 +16,7 @@ const urlOfInput = (input: RequestInfo | URL): string => {
 }
 
 const assertResolvedHostPublic = async (hostname: string): Promise<void> => {
-  const clean = hostname.replace(/^\[|\]$/gu, "")
+  const clean = stripIpv6Brackets(hostname)
   if (isPrivateIpAddress(clean)) {
     throw new Error(`blocked private webhook address: ${clean}`)
   }

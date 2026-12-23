@@ -1,12 +1,11 @@
 import type { PermissionLevelId, PermissionResourceId } from "@watchpost/identity"
 import type { TFunction } from "i18next"
 
+import { parseStrictInt } from "#/shared/lib/format.ts"
+
 export function parseExpiryDays(raw: string): number | undefined {
-  const trimmed = raw.trim()
-  if (trimmed === "") return undefined
-  if (!/^\d+$/.test(trimmed)) return Number.NaN
-  const parsed = Number.parseInt(trimmed, 10)
-  return Number.isSafeInteger(parsed) ? parsed : Number.NaN
+  if (raw.trim() === "") return undefined
+  return parseStrictInt(raw) ?? Number.NaN
 }
 
 export function permissionResourceLabel(

@@ -5,10 +5,17 @@ const UUID_PATTERN = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]
 const HASH_SEGMENT_PATTERN = /\b[0-9a-f]{16,64}\b/giu
 const INT_PATTERN = /-?\b\d+\b/gu
 const SQL_SINGLE_QUOTED = /'(?:''|[^'])*'/gu
-const SQL_NUMBER = /\b\d+(?:\.\d+)?\b/gu
+const SQL_NUMBER = /-?\b(?:\d+\.)?\d+(?:[eE][+-]?\d+)?\b/gu
 const SQL_BOOL = /\b(?:true|false)\b/giu
 const SQL_IN_LIST = /\bIN\s*\(\s*\?(?:\s*,\s*\?)*\s*\)/giu
 const SQL_WHITESPACE = /\s+/gu
+const SQL_PARAMETER_PATTERN = new RegExp(
+  `${SQL_SINGLE_QUOTED.source}|${SQL_BOOL.source}|${SQL_NUMBER.source}|\\?|\\$\\d+|%s`,
+  "iu",
+)
+
+export const containsSqlParameter = (description: string): boolean =>
+  SQL_PARAMETER_PATTERN.test(description)
 
 const nonEmptyString = (record: Record<string, unknown>, key: string): string | undefined => {
   const value = record[key]

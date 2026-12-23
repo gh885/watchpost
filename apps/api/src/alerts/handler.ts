@@ -1,5 +1,10 @@
-import { validateWebhookUrl, type AlertAction, type AlertRule } from "@watchpost/alerts"
-import { AlertStore, NotificationOutbox, type RuleStats } from "@watchpost/alerts/service"
+import type { AlertAction, AlertRule } from "@watchpost/alerts"
+import {
+  AlertStore,
+  NotificationOutbox,
+  validateWebhookUrl,
+  type RuleStats,
+} from "@watchpost/alerts/service"
 import { api, type AlertRuleView } from "@watchpost/contract"
 import { NotFoundError } from "@watchpost/failure"
 import { Context, Effect, Option } from "effect"

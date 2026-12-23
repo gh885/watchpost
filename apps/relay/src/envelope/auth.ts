@@ -4,7 +4,7 @@ import { Effect, Option, Schema } from "effect"
 import { HttpServerRequest } from "effect/http"
 
 const SUPPORTED_PROTOCOL_VERSION = "7"
-const AUTH_HEADER_PREFIX = /^Sentry\s+/i
+const AUTH_HEADER_PREFIX = /^Sentry\s+/iu
 
 const decodeSentryAuth = Schema.decodeUnknownOption(
   Schema.Struct({
@@ -17,7 +17,7 @@ const decodeSentryAuth = Schema.decodeUnknownOption(
 
 const unquote = (value: string) =>
   value.length >= 2 && value.startsWith('"') && value.endsWith('"')
-    ? value.slice(1, -1).replace(/\\(.)/g, "$1")
+    ? value.slice(1, -1).replace(/\\(.)/gu, "$1")
     : value
 
 const parseAuthParams = (header: string): readonly (readonly [string, string])[] => {

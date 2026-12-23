@@ -13,8 +13,11 @@ export type OrganizationId = typeof OrganizationIdSchema.Type
 export const TeamIdSchema = Schema.String.check(Schema.isUUID()).pipe(Schema.brand("TeamId"))
 export type TeamId = typeof TeamIdSchema.Type
 
+export const MAX_SLUG_LENGTH = 50
+export const MAX_PROJECT_TEAMS = 50
+
 export const SlugSchema = Schema.String.check(
-  Schema.isMaxLength(50),
+  Schema.isMaxLength(MAX_SLUG_LENGTH),
   Schema.isPattern(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u),
 )
 export type Slug = typeof SlugSchema.Type
@@ -52,7 +55,7 @@ export const CreateProjectInputSchema = Schema.Struct({
   organizationId: OrganizationIdSchema,
   slug: SlugSchema,
   platform: optionalString,
-  teamIds: Schema.Array(TeamIdSchema).check(Schema.isBetweenLength(1, 50)),
+  teamIds: Schema.Array(TeamIdSchema).check(Schema.isBetweenLength(1, MAX_PROJECT_TEAMS)),
 })
 export type CreateProjectInput = typeof CreateProjectInputSchema.Type
 

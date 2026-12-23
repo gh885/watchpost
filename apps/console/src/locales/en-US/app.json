@@ -12,7 +12,7 @@
   "auth.or": "or",
   "auth.password": "Password",
   "auth.passwordRequired": "Enter your password.",
-  "auth.passwordTooShort": "Use at least 8 characters.",
+  "auth.passwordTooShort": "Use at least {{min}} characters.",
   "auth.provider.github": "GitHub",
   "auth.provider.google": "Google",
   "auth.providerUnavailable": "{{provider}} sign-in is not configured: set the client id and secret first.",

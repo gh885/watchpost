@@ -563,7 +563,7 @@
   "views.edit": "Rename view",
   "views.empty": "No saved views yet",
   "views.name": "View name",
-  "views.nameInvalid": "Enter a view name between 1 and 120 characters.",
+  "views.nameInvalid": "Enter a view name between 1 and {{max}} characters.",
   "views.privateDescription": "Views are saved per project and visible only to you.",
   "views.save": "Save",
   "views.saveError": "Could not save the view. Please try again."

@@ -1,5 +1,5 @@
 export { PERFORMANCE_GROUPING_STRATEGY, detectPerformanceProblems } from "./detection/index.ts"
-export { DEFAULT_BREAKDOWN_SLICES } from "./metrics.ts"
+export { DEFAULT_BREAKDOWN_SLICES, NON_FAILURE_STATUSES, VITAL_SPECS } from "./metrics.ts"
 export {
   PerformanceBucketSchema,
   SORT_DIRECTION_VALUES,

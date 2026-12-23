@@ -1,7 +1,27 @@
 import type { AlertCondition } from "../rule/model.ts"
 import type { NotificationPayload } from "./model.ts"
 
-const sanitizeSubject = (value: string): string => value.replace(/[\r\n]+/gu, " ").trim()
+export const sanitizeEmailSubject = (value: string): string =>
+  value.replace(/[\r\n]+/gu, " ").trim()
+
+export const buildConsoleUrl = (
+  baseUrl: string | undefined,
+  path: string,
+  params?: Readonly<Record<string, string>>,
+): string | undefined => {
+  const normalized = baseUrl?.trim() ?? ""
+  if (normalized === "") return undefined
+  const base = URL.parse(normalized)
+  if (base === null) return undefined
+  base.pathname = `${base.pathname.replace(/\/+$/u, "")}/`
+  const target = new URL(path.replace(/^\/+/u, ""), base)
+  if (params !== undefined) {
+    for (const [key, value] of Object.entries(params)) {
+      target.searchParams.set(key, value)
+    }
+  }
+  return target.href
+}
 
 const describeCondition = (condition: AlertCondition): string => {
   switch (condition.type) {
@@ -27,13 +47,15 @@ export const formatAlertEmail = (
 ): FormattedAlertEmail => {
   const envTag = payload.environment === undefined ? "" : ` [${payload.environment}]`
   const conditionText = describeCondition(payload.condition)
-  const subject = sanitizeSubject(`[Watchpost]${envTag} ${payload.rule.name} - ${conditionText}`)
+  const subject = sanitizeEmailSubject(
+    `[Watchpost]${envTag} ${payload.rule.name} - ${conditionText}`,
+  )
   const firedAtIso = new Date(payload.fired_at * 1000).toISOString()
-  const baseUrl = options?.consoleUrl?.replace(/\/+$/u, "") ?? ""
-  const issueLink =
-    baseUrl === ""
-      ? undefined
-      : `${baseUrl}/issues/${payload.issue_id}?projectId=${encodeURIComponent(payload.project_id)}`
+  const issueLink = buildConsoleUrl(
+    options?.consoleUrl,
+    `issues/${encodeURIComponent(payload.issue_id)}`,
+    { projectId: payload.project_id },
+  )
 
   const bodyLines = [
     "Watchpost 告警通知",

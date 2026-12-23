@@ -1,4 +1,8 @@
-import type { AlertRuleView, CreateAlertRuleArgs } from "@watchpost/contract"
+import {
+  DEFAULT_ALERT_WINDOW_SECONDS,
+  type AlertRuleView,
+  type CreateAlertRuleArgs,
+} from "@watchpost/contract"
 import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
@@ -18,8 +22,8 @@ import {
 import { alertRuleErrorLabel } from "./alert-labels.ts"
 import {
   buildAlertRulePayload,
-  MAX_ALERT_ENVIRONMENT_LENGTH,
   MAX_ALERT_RULE_NAME_LENGTH,
+  MAX_ENVIRONMENT_LENGTH,
   validateAlertEmails,
   validateAlertEnvironment,
   validateAlertRuleName,
@@ -56,7 +60,7 @@ export function AlertRuleDialog(p: {
       environment: existing === undefined ? "" : Option.getOrElse(existing.environment, () => ""),
       type: existing?.condition.type ?? "new_issue",
       threshold: String(freq?.threshold ?? 10),
-      windowSeconds: String(freq?.window_seconds ?? 3600),
+      windowSeconds: String(freq?.window_seconds ?? DEFAULT_ALERT_WINDOW_SECONDS),
       throttleSeconds: String(existing?.throttleSeconds ?? 300),
       webhook: existingWebhook,
       emails: existingEmails,
@@ -109,7 +113,7 @@ export function AlertRuleDialog(p: {
                 label={t("alerts.dialog.environment")}
                 description={t("alerts.dialog.environmentHint")}
                 placeholder="production"
-                maxLength={MAX_ALERT_ENVIRONMENT_LENGTH}
+                maxLength={MAX_ENVIRONMENT_LENGTH}
                 spellCheck={false}
               />
             )}

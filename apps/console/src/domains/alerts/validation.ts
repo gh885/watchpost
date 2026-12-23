@@ -1,25 +1,19 @@
 import {
-  MAX_ALERT_ENVIRONMENT_LENGTH,
+  MAX_ALERT_ACTIONS,
   MAX_ALERT_RULE_NAME_LENGTH,
   MAX_ALERT_THROTTLE_SECONDS,
-  isAlertEmail,
-  isAlertEnvironment,
+  MAX_ENVIRONMENT_LENGTH,
   isAlertWebhookUrl,
+  isEmail,
+  isEnvironmentName,
   type AlertAction,
   type CreateAlertRuleArgs,
 } from "@watchpost/contract"
 import { Option } from "effect"
 
-export { MAX_ALERT_ENVIRONMENT_LENGTH, MAX_ALERT_RULE_NAME_LENGTH, MAX_ALERT_THROTTLE_SECONDS }
+import { parseStrictInt } from "#/shared/lib/format.ts"
 
-const MAX_ALERT_ACTIONS = 10
-
-function parseStrictInt(raw: string): number | undefined {
-  const trimmed = raw.trim()
-  if (!/^\d+$/.test(trimmed)) return undefined
-  const parsed = Number.parseInt(trimmed, 10)
-  return Number.isSafeInteger(parsed) ? parsed : undefined
-}
+export { MAX_ALERT_RULE_NAME_LENGTH, MAX_ALERT_THROTTLE_SECONDS, MAX_ENVIRONMENT_LENGTH }
 
 function parseAlertEmails(raw: string): readonly string[] {
   const seen = new Set<string>()
@@ -74,8 +68,8 @@ export function validateAlertRuleName(raw: string): AlertRuleFieldErrorKey | und
 export function validateAlertEnvironment(raw: string): AlertRuleFieldErrorKey | undefined {
   const trimmed = raw.trim()
   if (trimmed.length === 0) return undefined
-  if (trimmed.length > MAX_ALERT_ENVIRONMENT_LENGTH) return "environmentTooLong"
-  return isAlertEnvironment(trimmed) ? undefined : "environmentInvalid"
+  if (trimmed.length > MAX_ENVIRONMENT_LENGTH) return "environmentTooLong"
+  return isEnvironmentName(trimmed) ? undefined : "environmentInvalid"
 }
 
 export function validateAlertThreshold(raw: string): AlertRuleFieldErrorKey | undefined {
@@ -105,7 +99,7 @@ export function validateAlertEmails(
 ): AlertRuleFieldErrorKey | undefined {
   const emails = parseAlertEmails(raw)
   for (const email of emails) {
-    if (!isAlertEmail(email)) return "emailInvalid"
+    if (!isEmail(email)) return "emailInvalid"
   }
   const totalActions = emails.length + (hasWebhook ? 1 : 0)
   return totalActions > MAX_ALERT_ACTIONS ? "tooManyActions" : undefined

@@ -1,15 +1,18 @@
-import { TraceIdSchema, type TraceId } from "@watchpost/events/interfaces"
-import { Effect, Option, Predicate, Schema } from "effect"
+import {
+  MAX_ENVIRONMENT_LENGTH,
+  MAX_RELEASE_VERSION_LENGTH,
+  TRACE_ID_PATTERN,
+  TraceIdSchema,
+  slugifyMonitorSlug,
+  type TraceId,
+} from "@watchpost/events/interfaces"
+import { Duration, Effect, Option, Predicate, Schema } from "effect"
 
 import { decodeUtf8, optionalTrimmed, parseJsonObject } from "./field.ts"
 import type { Envelope } from "./parse.ts"
 
-const SLUG_MAX_LENGTH = 50
-const ENV_MAX_LENGTH = 64
-const RELEASE_MAX_LENGTH = 200
-const MAX_DURATION_MS = 7 * 24 * 60 * 60 * 1000
+const MAX_DURATION_MS = Duration.toMillis(Duration.days(7))
 const ZERO_CHECKIN_ID = "00000000000000000000000000000000"
-const HEX_32 = /^[0-9a-f]{32}$/
 
 export const CHECKIN_ENVELOPE_STATUS_VALUES = ["ok", "error", "in_progress"] as const
 export type CheckInEnvelopeStatus = (typeof CHECKIN_ENVELOPE_STATUS_VALUES)[number]
@@ -59,15 +62,6 @@ const decodeStatusOption = Schema.decodeUnknownOption(
   Schema.Literals(CHECKIN_ENVELOPE_STATUS_VALUES),
 )
 const decodeTraceIdOption = Schema.decodeUnknownOption(TraceIdSchema)
-
-const slugifySlug = (raw: string): string =>
-  raw
-    .trim()
-    .toLowerCase()
-    .replaceAll(/[^a-z0-9_-]+/g, "-")
-    .replaceAll(/-+/g, "-")
-    .slice(0, SLUG_MAX_LENGTH)
-    .replace(/^-+|-+$/g, "")
 
 const optionalPositiveInt = (value: unknown): Option.Option<number> => {
   if (typeof value !== "number" || !Number.isFinite(value)) return Option.none()
@@ -124,7 +118,7 @@ const parseMonitorConfig = (raw: unknown): Option.Option<DecodedMonitorConfig> =
   })
 }
 
-const parseCheckInId = (
+export const parseCheckInId = (
   raw: unknown,
 ): Effect.Effect<
   { readonly id: Option.Option<string>; readonly useLatest: boolean },
@@ -140,13 +134,15 @@ const parseCheckInId = (
   if (compact === ZERO_CHECKIN_ID) {
     return Effect.succeed({ id: Option.none(), useLatest: true })
   }
-  if (!HEX_32.test(compact)) {
+  if (!TRACE_ID_PATTERN.test(compact)) {
     return Effect.fail(new UnreadableCheckIn({ reason: "InvalidCheckInId" }))
   }
   return Effect.succeed({ id: Option.some(compact), useLatest: false })
 }
 
-const parseDurationMs = (raw: unknown): Effect.Effect<Option.Option<number>, UnreadableCheckIn> => {
+export const parseCheckInDurationMs = (
+  raw: unknown,
+): Effect.Effect<Option.Option<number>, UnreadableCheckIn> => {
   if (raw === undefined || raw === null) return Effect.succeedNone
   if (typeof raw !== "number" || !Number.isFinite(raw) || raw < 0) {
     return Effect.fail(new UnreadableCheckIn({ reason: "InvalidDuration" }))
@@ -174,7 +170,7 @@ const decodeSingleCheckIn = Effect.fnUntraced(function* (payload: Uint8Array) {
   if (Option.isNone(body)) return yield* new UnreadableCheckIn({ reason: "MalformedPayload" })
 
   const slug =
-    typeof body.value.monitor_slug === "string" ? slugifySlug(body.value.monitor_slug) : ""
+    typeof body.value.monitor_slug === "string" ? slugifyMonitorSlug(body.value.monitor_slug) : ""
   if (slug.length === 0) {
     return yield* new UnreadableCheckIn({ reason: "InvalidMonitorSlug" })
   }
@@ -185,16 +181,16 @@ const decodeSingleCheckIn = Effect.fnUntraced(function* (payload: Uint8Array) {
   }
 
   const checkInId = yield* parseCheckInId(body.value.check_in_id)
-  const durationMs = yield* parseDurationMs(body.value.duration)
+  const durationMs = yield* parseCheckInDurationMs(body.value.duration)
 
   return {
     check_in_id: checkInId.id,
     use_latest: checkInId.useLatest,
     monitor_slug: slug,
     status: status.value,
-    environment: optionalTrimmed(body.value.environment, ENV_MAX_LENGTH),
+    environment: optionalTrimmed(body.value.environment, MAX_ENVIRONMENT_LENGTH),
     duration_ms: durationMs,
-    release: optionalTrimmed(body.value.release, RELEASE_MAX_LENGTH),
+    release: optionalTrimmed(body.value.release, MAX_RELEASE_VERSION_LENGTH),
     trace_id: parseTraceId(body.value),
     monitor_config: parseMonitorConfig(body.value.monitor_config),
   } satisfies DecodedCheckIn

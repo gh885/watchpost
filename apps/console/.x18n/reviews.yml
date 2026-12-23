@@ -1,6 +1,8 @@
 # yaml-language-server: $schema=https://x18n.dev/schema/reviews.json
 x18n: 1
 sources:
+  app:auth.passwordTooShort:
+    en-US: 8cc6174b37ff7
   common:actions.cancel:
     en-US: ac7950f3a317e
   common:actions.edit:
@@ -986,13 +988,19 @@ sources:
   issues:views.name:
     en-US: 76ee6065691d9
   issues:views.nameInvalid:
-    en-US: f5a12117dfcc9
+    en-US: 15735b8dfdb1c8
   issues:views.privateDescription:
     en-US: 17f25cc729162b
   issues:views.save:
     en-US: 578805382d6b9
   issues:views.saveError:
     en-US: 588dc80b9bb07
+  monitors:validation.marginRange:
+    en-US: ff5d15713f0b8
+  monitors:validation.runtimeRange:
+    en-US: d2a7ab447347b
+  monitors:validation.thresholdRange:
+    en-US: f8c33f823da39
   nav:actions.backToApp:
     en-US: 4ab4ac6caa835
   nav:explore.errors:
@@ -1170,13 +1178,19 @@ sources:
   settings:alerts.dialog.environmentInvalid:
     en-US: 181141d5a0adb0
   settings:alerts.dialog.environmentTooLong:
-    en-US: 5b75c2d4a0d35
+    en-US: 119a74bdc3ff6d
+  settings:alerts.dialog.nameTooLong:
+    en-US: 119a74bdc3ff6d
   settings:alerts.dialog.throttle:
     zh-Hans-CN: 1c355536fbdeb4
   settings:alerts.dialog.throttleHint:
     zh-Hans-CN: 17c3712e50d918
+  settings:alerts.dialog.throttleRange:
+    en-US: 6cc4053c01536
   settings:alerts.dialog.tooManyActions:
-    en-US: 1e393fd21d8537
+    en-US: 30f53b26a8ac9
+  settings:alerts.hits.description:
+    en-US: e0dae222917f5
   settings:alerts.rules.actionsEmail:
     en-US: 1e65546d27ee9c
   settings:alerts.rules.actionsWebhook:
@@ -1419,7 +1433,7 @@ sources:
   settings:projects.new.slug.description:
     en-US: f2f96e3458f22
   settings:projects.new.slug.invalid:
-    en-US: eddde09ecda92
+    en-US: 8f67585209663
   settings:projects.new.slug.label:
     en-US: a5c74a9f25e99
   settings:projects.new.slug.placeholder:
@@ -1534,6 +1548,8 @@ sources:
     en-US: e98e408cc7c98
   settings:tokens.emptyDescription:
     en-US: 6cac09f66fa92
+  settings:tokens.expiry.invalid:
+    en-US: b4bc4b8cf446d
   settings:tokens.expiry.label:
     en-US: 1b6dddc49eee2f
   settings:tokens.expiry.placeholder:

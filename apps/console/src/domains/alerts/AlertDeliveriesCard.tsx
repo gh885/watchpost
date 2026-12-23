@@ -1,5 +1,10 @@
 import { useSuspenseQuery } from "@tanstack/react-query"
-import type { DeliveryView, ProjectId } from "@watchpost/contract"
+import {
+  DELIVERY_STATE_VALUES,
+  type DeliveryState,
+  type DeliveryView,
+  type ProjectId,
+} from "@watchpost/contract"
 import { Option } from "effect"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
@@ -29,9 +34,8 @@ import {
   alertActionTargetText,
   alertDeliveryStateLabel,
 } from "./alert-labels.ts"
-import { alertQueries, useRetryAlertDelivery, type DeliveryState } from "./queries.ts"
+import { alertQueries, useRetryAlertDelivery } from "./queries.ts"
 
-const STATE_VALUES = ["pending", "processing", "delivered", "failed"] as const
 const CARD_SKELETON = (
   <div className="p-4">
     <Skeleton className="h-16 w-full" />
@@ -42,7 +46,7 @@ type StateFilter = DeliveryState | "all"
 
 const parseFilter = (value: string | null): StateFilter => {
   if (value === "all" || value === null) return "all"
-  return STATE_VALUES.find((candidate) => candidate === value) ?? "all"
+  return DELIVERY_STATE_VALUES.find((candidate) => candidate === value) ?? "all"
 }
 
 export function AlertDeliveriesCard({
@@ -73,7 +77,7 @@ export function AlertDeliveriesCard({
           </SelectTrigger>
           <SelectContent>
             <SelectItem value="all">{t("alerts.delivery.state.all")}</SelectItem>
-            {STATE_VALUES.map((value) => (
+            {DELIVERY_STATE_VALUES.map((value) => (
               <SelectItem key={value} value={value}>
                 {alertDeliveryStateLabel(t, value)}
               </SelectItem>

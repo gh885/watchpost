@@ -1,24 +1,24 @@
 import {
   AlertActionSchema,
   AlertConditionSchema,
-  AlertEnvironmentSchema,
   AlertHitSchema,
   AlertRuleIdSchema,
   AlertRuleNameSchema,
   AlertThrottleSecondsSchema,
   DeliveryRecordSchema,
   DeliveryStateSchema,
+  MAX_ALERT_ACTIONS,
   type AlertHit,
   type AlertRuleId,
   type DeliveryRecord,
 } from "@watchpost/alerts"
-import { TimestampSchema } from "@watchpost/events/interfaces"
+import { EnvironmentNameSchema, TimestampSchema } from "@watchpost/events/interfaces"
 import { ProjectIdSchema } from "@watchpost/projects"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 
 import { Authorization } from "../authorization.ts"
-import { DeletedSchema } from "../schema/pagination.ts"
+import { DeletedSchema, RecentLimitSchema } from "../schema/pagination.ts"
 import {
   AlertRuleParamsSchema,
   ProjectParamsSchema,
@@ -30,7 +30,7 @@ export const AlertRuleViewSchema = Schema.Struct({
   id: AlertRuleIdSchema,
   projectId: ProjectIdSchema,
   name: Schema.String,
-  environment: Schema.OptionFromNullOr(AlertEnvironmentSchema),
+  environment: Schema.OptionFromNullOr(EnvironmentNameSchema),
   condition: AlertConditionSchema,
   throttleSeconds: Schema.Int,
   enabled: Schema.Boolean,
@@ -44,17 +44,15 @@ export type AlertRuleView = typeof AlertRuleViewSchema.Type
 export type AlertHitView = AlertHit
 export type DeliveryView = DeliveryRecord
 
-const recentLimit = Schema.optionalKey(
-  Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100 })),
-)
+const recentLimit = Schema.optionalKey(RecentLimitSchema)
 
 const rulePayload = Schema.Struct({
   name: AlertRuleNameSchema,
-  environment: Schema.optionalKey(Schema.OptionFromNullOr(AlertEnvironmentSchema)),
+  environment: Schema.optionalKey(Schema.OptionFromNullOr(EnvironmentNameSchema)),
   condition: AlertConditionSchema,
   throttleSeconds: AlertThrottleSecondsSchema,
   enabled: Schema.Boolean,
-  actions: Schema.Array(AlertActionSchema).check(Schema.isMaxLength(10)),
+  actions: Schema.Array(AlertActionSchema).check(Schema.isMaxLength(MAX_ALERT_ACTIONS)),
 })
 
 export const alertsGroup = HttpApiGroup.make("alerts")
