@@ -44,7 +44,7 @@ export function EventExtra({ event }: { readonly event: StoredEvent }) {
         {entries.map((entry) => (
           <KeyValueRow key={entry.key} label={entry.key}>
             {view === "raw" ? (
-              <span className="console-issue-detail-kv-text">
+              <span className="text-foreground">
                 {formatUnknownValue(entry.value, { undefinedText: "undefined" })}
               </span>
             ) : (

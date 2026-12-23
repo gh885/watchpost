@@ -9,6 +9,7 @@ import { useTranslation } from "react-i18next"
 
 import { EventSection } from "#/domains/events/detail/EventSection.tsx"
 import { Button } from "@/components/ui/button.tsx"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip.tsx"
 
 import { CopyDropdown } from "./BreadcrumbControls.tsx"
 import { BreadcrumbsDrawer } from "./BreadcrumbsDrawer.tsx"
@@ -47,32 +48,45 @@ export function EventBreadcrumbs({ event }: { readonly event: StoredEvent }) {
         persistKey="breadcrumbs"
         actions={
           <>
-            <Button
-              variant="outline"
-              size="icon-sm"
-              aria-label={t("detail.breadcrumbs.openSearch")}
-              onClick={() => {
-                setFocusSearch(true)
-                setDrawerOpen(true)
-              }}
-            >
-              <IconSearch aria-hidden="true" size="xs" />
-            </Button>
-            <Button
-              variant="outline"
-              size="icon-sm"
-              aria-label={timeToggleLabel}
-              title={timeToggleLabel}
-              onClick={() => {
-                setTimeDisplay(nextTimeDisplay)
-              }}
-            >
-              {timeDisplay === "absolute" ? (
-                <IconClock aria-hidden="true" size="xs" />
-              ) : (
-                <IconTimer aria-hidden="true" size="xs" />
-              )}
-            </Button>
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    variant="outline"
+                    size="icon-sm"
+                    aria-label={t("detail.breadcrumbs.openSearch")}
+                    onClick={() => {
+                      setFocusSearch(true)
+                      setDrawerOpen(true)
+                    }}
+                  />
+                }
+              >
+                <IconSearch aria-hidden="true" size="xs" />
+              </TooltipTrigger>
+              <TooltipContent>{t("detail.breadcrumbs.openSearch")}</TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger
+                render={
+                  <Button
+                    variant="outline"
+                    size="icon-sm"
+                    aria-label={timeToggleLabel}
+                    onClick={() => {
+                      setTimeDisplay(nextTimeDisplay)
+                    }}
+                  />
+                }
+              >
+                {timeDisplay === "absolute" ? (
+                  <IconClock aria-hidden="true" size="xs" />
+                ) : (
+                  <IconTimer aria-hidden="true" size="xs" />
+                )}
+              </TooltipTrigger>
+              <TooltipContent>{timeToggleLabel}</TooltipContent>
+            </Tooltip>
             <CopyDropdown crumbs={crumbs} size="sm" />
           </>
         }

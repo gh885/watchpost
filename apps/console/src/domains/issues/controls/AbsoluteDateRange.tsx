@@ -1,13 +1,15 @@
 import { IconChevron } from "@sentry/icons/chevron"
 import { fromUnixTime, subDays } from "date-fns"
 import { enUS, zhCN } from "date-fns/locale"
-import { useState } from "react"
+import { useId, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { dateFormat } from "#/shared/format.ts"
 import { Button } from "@/components/ui/button.tsx"
 import { Calendar } from "@/components/ui/calendar.tsx"
 import { Checkbox } from "@/components/ui/checkbox.tsx"
+import { Input } from "@/components/ui/input.tsx"
+import { Label } from "@/components/ui/label.tsx"
 
 import { toDateParts, toSeconds } from "./date-range.ts"
 
@@ -23,6 +25,7 @@ export function AbsoluteRange({
   readonly onApply: (start: number, end: number) => void
 }) {
   const { t, i18n } = useTranslation("issues")
+  const utcId = useId()
   const [utc, setUtc] = useState(false)
   const [range, setRange] = useState(() => {
     const now = new Date()
@@ -61,26 +64,29 @@ export function AbsoluteRange({
             { label: t("range.end"), field: "endTime", value: range.endTime },
           ] as const
         ).map(({ label: fieldLabel, field, value }) => (
-          <label key={field} data-slot="issue-time-field">
-            <span className="sr-only">{fieldLabel}</span>
-            <input
+          <div key={field} data-slot="issue-time-field">
+            <Label htmlFor={`${utcId}-${field}`} className="sr-only">
+              {fieldLabel}
+            </Label>
+            <Input
+              id={`${utcId}-${field}`}
               type="time"
               data-slot="issue-time-input"
-              className="h-7 w-full rounded-sm border bg-debossed-neutral px-2 text-center text-sm text-foreground shadow-debossed focus-visible:border-ring focus-visible:outline-none"
+              className="text-center"
               value={value}
               onChange={(event) => {
                 setRange((prev) => ({ ...prev, [field]: event.target.value }))
               }}
             />
-          </label>
+          </div>
         ))}
-        <label
+        <div
           data-slot="issue-date-utc"
           className="inline-flex items-center gap-1.5 leading-4 whitespace-nowrap text-foreground max-sm:col-span-2"
         >
-          <Checkbox checked={utc} onCheckedChange={setUtc} />
-          <span>{t("range.utc")}</span>
-        </label>
+          <Checkbox id={utcId} checked={utc} onCheckedChange={setUtc} />
+          <Label htmlFor={utcId}>{t("range.utc")}</Label>
+        </div>
       </div>
       <div data-slot="issue-date-footer" className="flex items-center justify-end gap-2">
         <Button variant="ghost" size="sm" onClick={onBack}>

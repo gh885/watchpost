@@ -7,14 +7,15 @@ import type {
   UnavailableError,
 } from "@watchpost/failure"
 import type { OrganizationId, ProjectId } from "@watchpost/projects"
+import type { Page } from "@watchpost/wire"
 import { Context, type Effect, type Option } from "effect"
 
 import type {
+  ArtifactBundle,
+  ArtifactBundleDetail,
   AssembleResult,
-  BundleDetail,
   Checksum,
   ListBundlesRequest,
-  ListedBundles,
 } from "./model.ts"
 
 export type { LoadedBundle } from "./bundle.ts"
@@ -71,11 +72,11 @@ export class ArtifactStore extends Context.Service<
     ) => Effect.Effect<readonly ResolvedBundle[], ArtifactError>
     readonly listBundles: (
       request: ListBundlesRequest,
-    ) => Effect.Effect<ListedBundles, ArtifactError>
+    ) => Effect.Effect<Page<ArtifactBundle>, ArtifactError>
     readonly bundleDetail: (
       projectId: ProjectId,
       bundleId: string,
-    ) => Effect.Effect<Option.Option<BundleDetail>, ArtifactError>
+    ) => Effect.Effect<Option.Option<ArtifactBundleDetail>, ArtifactError>
     readonly deleteBundle: (
       projectId: ProjectId,
       bundleId: string,

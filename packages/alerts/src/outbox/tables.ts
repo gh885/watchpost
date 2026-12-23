@@ -1,3 +1,4 @@
+import { deliveryLeaseColumns } from "@watchpost/postgres"
 import { sql } from "drizzle-orm"
 import {
   check,
@@ -6,7 +7,6 @@ import {
   jsonb,
   snakeCase,
   text,
-  timestamp,
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core"
@@ -24,13 +24,7 @@ export const notificationOutbox = snakeCase.table(
     target: jsonb().$type<typeof AlertActionSchema.Encoded>().notNull(),
     payload: jsonb().$type<typeof NotificationPayloadSchema.Encoded>().notNull(),
     state: text({ enum: DELIVERY_STATE_VALUES }).notNull().default("pending"),
-    attempts: integer().notNull().default(0),
-    availableAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
-    leaseToken: uuid(),
-    leaseUntil: timestamp({ withTimezone: true }),
-    lastError: text(),
-    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
-    deliveredAt: timestamp({ withTimezone: true }),
+    ...deliveryLeaseColumns(),
   },
   (table) => [
     uniqueIndex("notification_outbox_hit_action_idx").on(table.hitId, table.actionIndex),

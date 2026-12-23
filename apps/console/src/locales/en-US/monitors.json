@@ -1,7 +1,5 @@
 {
   "actions.backToList": "Back to Cron Monitors",
-  "actions.copied": "Copied",
-  "actions.copy": "Copy",
   "actions.create": "New Cron Monitor",
   "actions.delete": "Delete",
   "actions.deleteConfirmDescription": "Deleting \"{{name}}\" permanently removes all environments, check-ins, and incidents for this monitor.",

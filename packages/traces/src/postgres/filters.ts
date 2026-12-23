@@ -1,6 +1,6 @@
-import { toDate, whenSome } from "@watchpost/postgres"
+import { containsPattern, inOrEq, toDate, whenSome } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects"
-import { and, eq, gte, inArray, isNotNull, lt, notInArray, sql, type SQL } from "drizzle-orm"
+import { and, eq, gte, isNotNull, lt, notInArray, sql, type SQL } from "drizzle-orm"
 import { Option } from "effect"
 
 import { DEFAULT_APDEX_THRESHOLD_MS, NON_FAILURE_STATUSES } from "../metrics.ts"
@@ -24,23 +24,16 @@ export const apdexToleratedSql = sql`${durationMsSql} > ${DEFAULT_APDEX_THRESHOL
 
 export const miserableUserSql = sql`${spans.userKey} is not null and ${durationMsSql} > ${TOLERATED_LIMIT_MS}`
 
-const escapeLike = (value: string): string =>
-  value.replaceAll("\\", "\\\\").replaceAll("%", "\\%").replaceAll("_", "\\_")
-
 export const textSearchSql = (query: Option.Option<string>): SQL | undefined =>
   whenSome(query, (value) => {
     const trimmed = value.trim()
     if (trimmed === "") return undefined
-    const pattern = `%${escapeLike(trimmed)}%`
+    const pattern = containsPattern(trimmed)
     return sql`(${spans.description} ilike ${pattern} escape '\\' or ${spans.op} ilike ${pattern} escape '\\')`
   })
 
-export const projectIdsCondition = (projectIds: readonly ProjectId[]): SQL => {
-  const [first, ...rest] = projectIds
-  return first !== undefined && rest.length === 0
-    ? eq(spans.projectId, first)
-    : inArray(spans.projectId, [...projectIds])
-}
+export const projectIdsCondition = (projectIds: readonly ProjectId[]): SQL =>
+  inOrEq(spans.projectId, projectIds)
 
 export const windowConditions = (
   projectId: ProjectId | readonly ProjectId[],

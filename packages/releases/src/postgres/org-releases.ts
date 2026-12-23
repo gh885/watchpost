@@ -1,6 +1,6 @@
 import { CorruptError, type UnavailableError } from "@watchpost/failure"
 import { groupReleases, issues } from "@watchpost/issues/db/schema"
-import { Db, TxDb, atDatabase, toDate } from "@watchpost/postgres"
+import { Db, TxDb, atDatabase, toDate, toNullableDate } from "@watchpost/postgres"
 import type { OrganizationId } from "@watchpost/projects"
 import { and, desc, eq, ne, sql } from "drizzle-orm"
 import { Effect, Option } from "effect"
@@ -17,7 +17,6 @@ import {
   findOrgReleaseId,
   orgReleaseWhere,
   organizationReleaseOf,
-  toNullableDate,
 } from "./projections.ts"
 
 export const orgReleaseOps = {

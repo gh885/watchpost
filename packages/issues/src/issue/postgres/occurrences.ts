@@ -3,16 +3,16 @@ import {
   TxDb,
   atDatabase,
   atDecode,
+  decodeCursorPage,
   deleteInBatches,
   msCursorBefore,
   msCursorEpoch,
-  msTruncated,
-  slicePage,
+  msOrderDesc,
   toDate,
   whenSome,
 } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects"
-import { and, desc, eq, gte, lt } from "drizzle-orm"
+import { and, eq, gte, lt } from "drizzle-orm"
 import { Effect } from "effect"
 
 import {
@@ -82,17 +82,15 @@ export const listIssueOccurrences = Effect.fn("IssueStore.listOccurrences")(func
         ),
       ),
     )
-    .orderBy(desc(msTruncated(issueOccurrences.timestamp)), desc(issueOccurrences.id))
+    .orderBy(...msOrderDesc(issueOccurrences.timestamp, issueOccurrences.id))
     .limit(options.limit + 1)
     .pipe(atDatabase)
-  const page = slicePage(rows, options.limit, (row) => ({
-    timestamp: row.cursorAt,
-    id: row.occurrence.id,
-  }))
-  return {
-    items: yield* decodeIssueOccurrences(page.items.map((row) => row.occurrence)),
-    nextCursor: page.nextCursor,
-  }
+  return yield* decodeCursorPage(
+    rows,
+    options.limit,
+    (items) => decodeIssueOccurrences(items.map((row) => row.occurrence)),
+    (row) => ({ timestamp: row.cursorAt, id: row.occurrence.id }),
+  )
 })
 
 export const pruneIssueOccurrences = Effect.fn("IssueStore.pruneOccurrences")(function* (

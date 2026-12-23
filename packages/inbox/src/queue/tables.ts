@@ -1,10 +1,9 @@
-import { epochSeconds } from "@watchpost/postgres"
+import { epochSeconds, leaseQueueColumns } from "@watchpost/postgres"
 import { sql } from "drizzle-orm"
 import { createInsertSchema, createSelectSchema } from "drizzle-orm/effect-schema"
 import {
   check,
   index,
-  integer,
   jsonb,
   snakeCase,
   text,
@@ -27,11 +26,7 @@ export const inbox = snakeCase.table(
     payload: jsonb().$type<typeof EventPayloadSchema.Encoded>().notNull(),
     receivedAt: timestamp({ withTimezone: true }).notNull(),
     state: text().notNull().default("pending"),
-    attempts: integer().notNull().default(0),
-    availableAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
-    leaseToken: uuid(),
-    leaseUntil: timestamp({ withTimezone: true }),
-    lastError: text(),
+    ...leaseQueueColumns(),
   },
   (table) => [
     uniqueIndex("ingest_project_event_idx").on(table.projectId, table.eventId),

@@ -1,7 +1,7 @@
 import { useSuspenseQuery } from "@tanstack/react-query"
 import { createFileRoute, stripSearchParams } from "@tanstack/react-router"
 import type { OrganizationId } from "@watchpost/contract"
-import { lazy, Suspense } from "react"
+import { lazy, Suspense, useId } from "react"
 import { useTranslation } from "react-i18next"
 
 import { useActiveOrganization } from "#/auth/organization.ts"
@@ -20,6 +20,7 @@ import { pageHead } from "#/shared/router/route.ts"
 import { PageHeader } from "#/shared/ui/PageHeader.tsx"
 import { RadioDropdown } from "#/shared/ui/RadioDropdown.tsx"
 import { SettingsCard, SettingsPage } from "#/shared/ui/SettingsCard.tsx"
+import { Label } from "@/components/ui/label.tsx"
 import { Skeleton } from "@/components/ui/skeleton.tsx"
 import { Switch } from "@/components/ui/switch.tsx"
 
@@ -184,6 +185,7 @@ function OrganizationStatsContent({
   readonly onClientDiscardChange: (checked: boolean) => void
 }) {
   const { t, i18n } = useTranslation("settings")
+  const clientDiscardId = useId()
   const { projects } = useProjects()
   const chart = useSuspenseQuery(
     usageQueries.organization(range, ["outcome", "reason"], organizationId, category),
@@ -202,10 +204,16 @@ function OrganizationStatsContent({
         title={t("usage.chart.heading")}
         description={t("usage.chart.description")}
         action={
-          <label className="flex items-center gap-2 text-xs text-muted-foreground">
-            <span>{t("usage.outcome.clientDiscard")}</span>
-            <Switch checked={clientDiscard} onCheckedChange={onClientDiscardChange} />
-          </label>
+          <div className="flex items-center gap-2 text-xs text-muted-foreground">
+            <Label htmlFor={clientDiscardId} className="text-xs font-normal">
+              {t("usage.outcome.clientDiscard")}
+            </Label>
+            <Switch
+              id={clientDiscardId}
+              checked={clientDiscard}
+              onCheckedChange={onClientDiscardChange}
+            />
+          </div>
         }
       >
         <div className="p-4">

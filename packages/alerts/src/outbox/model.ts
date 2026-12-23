@@ -22,13 +22,7 @@ export const NotificationPayloadSchema = Schema.Struct({
 
 export type NotificationPayload = typeof NotificationPayloadSchema.Type
 
-export const DeliveryRecordSchema = Schema.Struct({
-  id: Schema.String,
-  ruleId: AlertRuleIdSchema,
-  ruleName: Schema.String,
-  hitId: Schema.String,
-  projectId: ProjectIdSchema,
-  issueId: IssueIdSchema,
+export const deliveryRecordBaseFields = {
   target: AlertActionSchema,
   state: DeliveryStateSchema,
   attempts: Schema.Int,
@@ -36,5 +30,15 @@ export const DeliveryRecordSchema = Schema.Struct({
   availableAt: TimestampSchema,
   createdAt: TimestampSchema,
   deliveredAt: Schema.OptionFromNullOr(TimestampSchema),
+}
+
+export const DeliveryRecordSchema = Schema.Struct({
+  id: Schema.String,
+  ruleId: AlertRuleIdSchema,
+  ruleName: Schema.String,
+  hitId: Schema.String,
+  projectId: ProjectIdSchema,
+  issueId: IssueIdSchema,
+  ...deliveryRecordBaseFields,
 })
 export type DeliveryRecord = typeof DeliveryRecordSchema.Type

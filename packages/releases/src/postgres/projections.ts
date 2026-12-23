@@ -6,7 +6,6 @@ import {
   decodeRows,
   epochOf,
   epochOfNullable,
-  toDate,
 } from "@watchpost/postgres"
 import { ProjectIdSchema } from "@watchpost/projects"
 import { projects } from "@watchpost/projects/db/schema"
@@ -41,9 +40,6 @@ const decodeProjectSummaries = decodeRows(
     lastSeen: Schema.Finite,
   }),
 )
-
-export const toNullableDate = (value: Option.Option<number>): Date | null =>
-  Option.getOrNull(Option.map(value, toDate))
 
 const commitCountOf = sql<number>`(select count(*)::int from release_commits where release_commits.release_id = ${releases.id})`
 const deployCountOf = sql<number>`(select count(*)::int from deploys where deploys.release_id = ${releases.id})`

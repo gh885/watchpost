@@ -17,6 +17,7 @@ import {
 } from "#/domains/events/queries.ts"
 import { formatBytes, formatTime } from "#/shared/format.ts"
 import { ConfirmDialog } from "#/shared/ui/ConfirmDialog.tsx"
+import { Alert, AlertDescription } from "@/components/ui/alert.tsx"
 import { Badge } from "@/components/ui/badge.tsx"
 import { Button } from "@/components/ui/button.tsx"
 import { Card, CardContent, CardHeader } from "@/components/ui/card.tsx"
@@ -67,9 +68,9 @@ export function FeedbackList({
   return (
     <div className="flex flex-col gap-3">
       {updateStatus.isError && (
-        <div role="alert" className="text-sm text-destructive">
-          {t("feedback.updateError")}
-        </div>
+        <Alert variant="destructive">
+          <AlertDescription>{t("feedback.updateError")}</AlertDescription>
+        </Alert>
       )}
       {items.map((item) => {
         const displayName = Option.getOrElse(item.name, () =>

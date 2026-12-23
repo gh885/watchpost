@@ -7,7 +7,7 @@ import {
   TransactionSortSchema,
   type SortDirection,
 } from "@watchpost/contract"
-import { Schema, SchemaGetter } from "effect"
+import { Schema } from "effect"
 
 import { resolveRangeWindow } from "#/shared/format.ts"
 import { compact } from "#/shared/object.ts"
@@ -24,18 +24,11 @@ export type TraceRange = typeof TraceRangeSchema.Type
 
 const DEFAULT_TRACE_RANGE: TraceRange = "14d"
 
-const OffsetParamSchema = Schema.Union([Schema.Finite, Schema.FiniteFromString])
-  .check(
-    Schema.isInt(),
-    Schema.isGreaterThanOrEqualTo(0),
-    Schema.isLessThanOrEqualTo(MAX_PAGE_OFFSET),
-  )
-  .pipe(
-    Schema.decode({
-      decode: SchemaGetter.transform(Math.floor),
-      encode: SchemaGetter.transform((value: number) => value),
-    }),
-  )
+const OffsetParamSchema = Schema.Union([Schema.Finite, Schema.FiniteFromString]).check(
+  Schema.isInt(),
+  Schema.isGreaterThanOrEqualTo(0),
+  Schema.isLessThanOrEqualTo(MAX_PAGE_OFFSET),
+)
 
 const TraceBaseFields = {
   projectId: Schema.optionalKey(ProjectIdParamSchema),
@@ -54,9 +47,6 @@ const PerformanceSearchSchema = Schema.Struct({
   direction: Schema.optionalKey(SortDirectionSchema),
   offset: Schema.optionalKey(OffsetParamSchema),
 })
-
-export type PerformanceSearch = typeof PerformanceSearchSchema.Type
-export type PerformanceSearchPatch = SearchPatch<PerformanceSearch>
 
 const TracesSearchSchema = Schema.Struct({
   ...TraceBaseFields,
@@ -80,8 +70,6 @@ const TransactionSummarySearchSchema = Schema.Struct({
   offset: Schema.optionalKey(OffsetParamSchema),
 })
 
-export type TransactionSummarySearch = typeof TransactionSummarySearchSchema.Type
-export type TransactionSummarySearchPatch = SearchPatch<TransactionSummarySearch>
 export type TransactionSummaryTab = "overview" | "events"
 
 const TraceDetailSearchSchema = Schema.Struct({

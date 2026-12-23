@@ -1,13 +1,18 @@
-import { IconCheckmark } from "@sentry/icons/checkmark"
 import { IconChevron } from "@sentry/icons/chevron"
-import { IconSearch } from "@sentry/icons/search"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import type { IssuesSearch, IssuesSearchPatch } from "#/domains/issues/search/params.ts"
 import { Button } from "@/components/ui/button.tsx"
-import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group.tsx"
-import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover.tsx"
+import {
+  Combobox,
+  ComboboxCollection,
+  ComboboxContent,
+  ComboboxInput,
+  ComboboxItem,
+  ComboboxList,
+  ComboboxTrigger,
+} from "@/components/ui/combobox.tsx"
 import { useCompositionGuard } from "@/hooks/use-composition-guard.ts"
 
 import { AbsoluteRange } from "./AbsoluteDateRange.tsx"
@@ -23,6 +28,11 @@ type DateRangePanel =
   | { readonly kind: "relative"; readonly query: string }
   | { readonly kind: "absolute" }
 
+type RangeChoice = {
+  readonly value: string
+  readonly label: string
+}
+
 export function IssueDateRange({
   search,
   onChange,
@@ -37,7 +47,10 @@ export function IssueDateRange({
   const relativeOption = parseRelativeRangeInput(query, t)
   const selectedRange = search.range ?? "7d"
   const label = formatRangeTriggerLabel(search, i18n.language)
-  const visible = filterRelativeRangeOptions(query, relativeOption, t)
+  const items: readonly RangeChoice[] = filterRelativeRangeOptions(query, relativeOption, t).map(
+    ([value, text]) => ({ value, label: text }),
+  )
+  const selectedItem = items.find((item) => item.value === selectedRange) ?? null
   const { onCompositionEnd, isComposingEvent } = useCompositionGuard()
   const apply = (range: string) => {
     onChange({ range, start: undefined, end: undefined })
@@ -45,46 +58,38 @@ export function IssueDateRange({
   }
 
   return (
-    <Popover
+    <Combobox
       open={panel.kind !== "closed"}
       onOpenChange={(next) => {
         setPanel(next ? { kind: "relative", query: "" } : { kind: "closed" })
       }}
+      items={items}
+      value={selectedItem}
+      inputValue={query}
+      onInputValueChange={(nextQuery) => {
+        if (panel.kind === "relative") setPanel({ kind: "relative", query: nextQuery })
+      }}
+      onValueChange={(choice) => {
+        if (choice !== null) apply(choice.value)
+      }}
+      itemToStringLabel={(item) => item.label}
+      itemToStringValue={(item) => item.value}
+      isItemEqualToValue={(item, current) => item.value === current.value}
+      filter={null}
+      autoHighlight={query !== ""}
     >
-      <PopoverTrigger
+      <ComboboxTrigger
         data-slot="button"
         className="min-w-16 max-w-60"
         render={<Button variant="outline" size="lg" />}
       >
         <span className="truncate">{label}</span>
-        <IconChevron aria-hidden="true" direction="down" className="size-2.5" />
-      </PopoverTrigger>
-      <PopoverContent
+      </ComboboxTrigger>
+      <ComboboxContent
         data-issue-filter="date"
         data-absolute={absolute || undefined}
         align="start"
         sideOffset={6}
-        initialFocus={false}
-        onKeyDown={(event) => {
-          if (absolute || !["ArrowDown", "ArrowUp", "Home", "End"].includes(event.key)) return
-          const choices = [
-            ...event.currentTarget.querySelectorAll<HTMLButtonElement>(
-              "[data-slot='issue-range-option']",
-            ),
-          ]
-          const cur =
-            document.activeElement instanceof HTMLButtonElement
-              ? choices.indexOf(document.activeElement)
-              : -1
-          const next =
-            event.key === "Home"
-              ? 0
-              : event.key === "End"
-                ? choices.length - 1
-                : (cur + (event.key === "ArrowDown" ? 1 : -1) + choices.length) % choices.length
-          event.preventDefault()
-          choices[next]?.focus()
-        }}
       >
         <IssueFilterHeading title={t("filters.timeRange")} />
         {absolute ? (
@@ -101,80 +106,44 @@ export function IssueDateRange({
           />
         ) : (
           <>
-            <div data-slot="issue-filter-search">
-              <InputGroup>
-                <InputGroupAddon>
-                  <IconSearch aria-hidden="true" size="xs" />
-                </InputGroupAddon>
-                <InputGroupInput
-                  aria-label={t("range.relative")}
-                  placeholder={t("range.relativePlaceholder")}
-                  value={query}
-                  onChange={(e) => {
-                    setPanel({ kind: "relative", query: e.target.value })
-                  }}
-                  onCompositionEnd={onCompositionEnd}
-                  onKeyDown={(e) => {
-                    if (isComposingEvent(e)) return
-                    if (e.key === "Enter" && relativeOption) {
-                      e.preventDefault()
-                      apply(relativeOption[0])
-                    }
-                  }}
-                />
-              </InputGroup>
-            </div>
-            <div
-              role="listbox"
-              aria-label={t("filters.timeRange")}
-              data-slot="issue-range-options"
-              className="flex flex-col"
-            >
-              {visible.map(([value, text]) => {
-                const checked = selectedRange === value
-                return (
-                  <Button
-                    data-slot="issue-range-option"
-                    variant="ghost"
-                    key={value}
-                    role="option"
-                    aria-selected={checked}
-                    onClick={() => {
-                      apply(value)
-                    }}
-                  >
-                    <span
-                      data-slot="issue-filter-check"
-                      data-checked={checked}
-                      aria-hidden="true"
-                      className="inline-flex size-4 flex-none items-center justify-center rounded-xs text-on-vibrant-light"
-                    >
-                      {checked && <IconCheckmark size="xs" />}
-                    </span>
-                    {text}
-                  </Button>
-                )
-              })}
-            </div>
-            <Button
-              data-slot="issue-range-option"
-              data-absolute-row="true"
-              variant="ghost"
-              onClick={() => {
-                setPanel({ kind: "absolute" })
+            <ComboboxInput
+              aria-label={t("range.relative")}
+              placeholder={t("range.relativePlaceholder")}
+              showTrigger={false}
+              onCompositionEnd={onCompositionEnd}
+              onKeyDown={(e) => {
+                if (isComposingEvent(e)) return
+                if (e.key === "Enter" && relativeOption) {
+                  e.preventDefault()
+                  apply(relativeOption[0])
+                }
               }}
-            >
-              <span
-                data-slot="issue-filter-check"
-                aria-hidden="true"
-                className="inline-flex size-4 flex-none items-center justify-center"
-              />
-              {t("range.absolute")}
-              <IconChevron aria-hidden="true" direction="right" size="xs" />
-            </Button>
+            />
+            <ComboboxList aria-label={t("filters.timeRange")}>
+              <ComboboxCollection>
+                {(item: RangeChoice) => (
+                  <ComboboxItem key={item.value} value={item}>
+                    {item.label}
+                  </ComboboxItem>
+                )}
+              </ComboboxCollection>
+            </ComboboxList>
+            <div className="p-1 pt-0">
+              <Button
+                data-slot="issue-range-option"
+                data-absolute-row="true"
+                variant="ghost"
+                onClick={() => {
+                  setPanel({ kind: "absolute" })
+                }}
+              >
+                {t("range.absolute")}
+                <IconChevron aria-hidden="true" direction="right" size="xs" />
+              </Button>
+            </div>
           </>
         )}
-      </PopoverContent>
-    </Popover>
+      </ComboboxContent>
+    </Combobox>
   )
 }

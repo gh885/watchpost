@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router"
-import type { ProjectId, UptimeHealthStatus, UptimeMonitor } from "@watchpost/contract"
+import type { ProjectId, UptimeMonitor } from "@watchpost/contract"
 import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
@@ -14,15 +14,12 @@ import {
 } from "@/components/ui/table.tsx"
 
 import { formatDurationMs, uptimeHealthStatusLabel, uptimeIntervalLabel } from "./labels.ts"
-import { MonitorListShell, MonitorRowActionsCell, MonitorTimeCell } from "./MonitorShared.tsx"
-
-const healthBadgeVariant = (
-  status: UptimeHealthStatus,
-): "destructive" | "secondary" | "outline" => {
-  if (status === "failed") return "destructive"
-  if (status === "ok") return "secondary"
-  return "outline"
-}
+import {
+  monitorHealthVariant,
+  MonitorListShell,
+  MonitorRowActionsCell,
+  MonitorTimeCell,
+} from "./MonitorTables.tsx"
 
 export function UptimeMonitorList({
   projectId,
@@ -93,7 +90,7 @@ export function UptimeMonitorList({
                   </div>
                 </TableCell>
                 <TableCell>
-                  <Badge variant={healthBadgeVariant(monitor.uptime_status)}>
+                  <Badge variant={monitorHealthVariant(monitor.uptime_status)}>
                     {uptimeHealthStatusLabel(t, monitor.uptime_status)}
                   </Badge>
                 </TableCell>

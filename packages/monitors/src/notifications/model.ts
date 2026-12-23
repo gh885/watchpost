@@ -1,9 +1,4 @@
-import {
-  AlertActionSchema,
-  DeliveryStateSchema,
-  buildConsoleUrl,
-  sanitizeEmailSubject,
-} from "@watchpost/alerts"
+import { buildConsoleUrl, deliveryRecordBaseFields, sanitizeEmailSubject } from "@watchpost/alerts"
 import { TimestampSchema } from "@watchpost/events/interfaces"
 import { ProjectIdSchema } from "@watchpost/projects"
 import { Schema } from "effect"
@@ -13,9 +8,9 @@ import {
   CronCheckInIdSchema,
   CronIncidentIdSchema,
   CronMonitorIdSchema,
-  MonitorKindSchema,
   type CheckInStatus,
 } from "../crons/model.ts"
+import { MonitorKindSchema } from "../shared.ts"
 import {
   UptimeCheckIdSchema,
   UptimeCheckStatusSchema,
@@ -88,13 +83,7 @@ export const MonitorDeliveryRecordSchema = Schema.Struct({
   monitorId: MonitorUuidSchema,
   incidentId: MonitorUuidSchema,
   event: MonitorNotificationEventSchema,
-  target: AlertActionSchema,
-  state: DeliveryStateSchema,
-  attempts: Schema.Int,
-  lastError: Schema.OptionFromNullOr(Schema.String),
-  availableAt: TimestampSchema,
-  createdAt: TimestampSchema,
-  deliveredAt: Schema.OptionFromNullOr(TimestampSchema),
+  ...deliveryRecordBaseFields,
 })
 export type MonitorDeliveryRecord = typeof MonitorDeliveryRecordSchema.Type
 

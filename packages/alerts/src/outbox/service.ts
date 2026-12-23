@@ -15,24 +15,37 @@ export type DeliveryQuery = {
   readonly limit: number
 }
 
-export type Delivery = {
+export type OutboxDelivery<Payload> = {
   readonly id: string
   readonly token: string
   readonly attempts: number
   readonly target: AlertAction
-  readonly payload: NotificationPayload
+  readonly payload: Payload
 }
 
-export type FailOptions = {
+export type OutboxFailOptions = {
   readonly reason: string
   readonly retryAfter: Option.Option<number>
 }
 
+export type OutboxConsumerService<Payload, E> = {
+  readonly claim: (leaseSeconds: number) => Effect.Effect<Option.Option<OutboxDelivery<Payload>>, E>
+  readonly complete: (delivery: OutboxDelivery<Payload>) => Effect.Effect<boolean, E, Db>
+  readonly fail: (
+    delivery: OutboxDelivery<Payload>,
+    options: OutboxFailOptions,
+  ) => Effect.Effect<boolean, E, Db>
+  readonly exhaust: (delivery: OutboxDelivery<Payload>) => Effect.Effect<boolean, E, Db>
+  readonly prune: (before: Date, batchSize: number) => Effect.Effect<number, E, Db>
+}
+
+export type Delivery = OutboxDelivery<NotificationPayload>
+export type FailOptions = OutboxFailOptions
+
 /** @effect-expect-leaking Db */
 export class NotificationOutbox extends Context.Service<
   NotificationOutbox,
-  {
-    readonly claim: (leaseSeconds: number) => Effect.Effect<Option.Option<Delivery>, AlertError>
+  OutboxConsumerService<NotificationPayload, AlertError> & {
     readonly deliveries: (
       projectId: ProjectId,
       query: DeliveryQuery,
@@ -41,12 +54,5 @@ export class NotificationOutbox extends Context.Service<
       projectId: ProjectId,
       deliveryId: string,
     ) => Effect.Effect<Option.Option<DeliveryRecord>, AlertStoreError, Db>
-    readonly complete: (delivery: Delivery) => Effect.Effect<boolean, AlertError, Db>
-    readonly fail: (
-      delivery: Delivery,
-      options: FailOptions,
-    ) => Effect.Effect<boolean, AlertError, Db>
-    readonly exhaust: (delivery: Delivery) => Effect.Effect<boolean, AlertError, Db>
-    readonly prune: (before: Date, batchSize: number) => Effect.Effect<number, AlertError, Db>
   }
 >()("watchpost/alerts/NotificationOutbox") {}

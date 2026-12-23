@@ -12,7 +12,7 @@ import { nowEpochSeconds } from "@watchpost/runtime/runtime"
 import { Duration, Effect, Layer, Option, Predicate } from "effect"
 
 import { periodicTask } from "../polling.ts"
-import { assertResolvedHostPublic } from "../webhook-http.ts"
+import { TargetHostError, assertResolvedHostPublic } from "../webhook-http.ts"
 
 const POLL_INTERVAL = Duration.seconds(5)
 const CLAIM_BATCH_SIZE = 20
@@ -85,13 +85,9 @@ const classifyProbeError = (
     }
     if (CONNECTION_ERROR_CODES.has(code)) return { reason: "connection_error", message }
   }
-  if (
-    message.includes("blocked private webhook address") ||
-    message.includes("resolved to private address")
-  ) {
-    return { reason: "ssrf_blocked", message }
+  if (error instanceof TargetHostError) {
+    return { reason: error.reason, message }
   }
-  if (message.includes("did not resolve")) return { reason: "dns_error", message }
   return { reason: "unknown", message }
 }
 

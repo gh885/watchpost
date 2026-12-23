@@ -11,10 +11,10 @@ import {
   tracePagingDeps,
   traceWindowDeps,
   traceWindowFilters,
-  type TransactionSummarySearchPatch,
   type TransactionSummaryTab,
 } from "#/domains/traces/search.ts"
 import {
+  createTracePatch,
   TracePage,
   traceTableHandlers,
   useTraceRoute,
@@ -113,18 +113,7 @@ function TransactionSummaryRoute() {
   const direction = search.direction ?? "desc"
   const offset = search.offset ?? 0
   const filters = traceWindowFilters(search, now)
-  const patch = (next: TransactionSummarySearchPatch, keepOffset = false) => {
-    void navigate({
-      search: (prev) =>
-        parseTransactionSummarySearch({
-          ...prev,
-          ...next,
-          ...(keepOffset ? {} : { offset: undefined }),
-        }),
-      replace: true,
-      resetScroll: false,
-    })
-  }
+  const patch = createTracePatch(navigate, parseTransactionSummarySearch)
   const tableHandlers = traceTableHandlers<TransactionEventSort>(patch)
   return (
     <TracePage

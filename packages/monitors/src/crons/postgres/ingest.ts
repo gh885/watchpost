@@ -2,9 +2,10 @@ import { atDatabase, epochOf, epochOfNullable, toDate, type Queryable } from "@w
 import { and, desc, eq } from "drizzle-orm"
 import { Effect, Option } from "effect"
 
-import { DEFAULT_MONITOR_ENVIRONMENT, type CronMonitorConfig } from "../model.ts"
+import { DEFAULT_MONITOR_ENVIRONMENT, type MonitorStoreError } from "../../shared.ts"
+import type { CronMonitorConfig } from "../model.ts"
 import { normalizeUpsertConfig } from "../schedule.ts"
-import type { CronStoreError, RecordCheckInInput, RecordCheckInResult } from "../service.ts"
+import type { RecordCheckInInput, RecordCheckInResult } from "../service.ts"
 import { cronCheckIns, cronMonitorEnvironments, cronMonitors } from "../tables.ts"
 import {
   advanceEnvironmentSchedule,
@@ -169,7 +170,7 @@ const findExistingCheckIn = Effect.fnUntraced(function* (
 export const executeRecordCheckIn = Effect.fnUntraced(function* (
   db: Queryable,
   input: RecordCheckInInput,
-): Effect.fn.Return<RecordCheckInResult, CronStoreError> {
+): Effect.fn.Return<RecordCheckInResult, MonitorStoreError> {
   const monitor = yield* ensureMonitorForCheckIn(db, input)
   if (monitor === undefined) {
     return { outcome: "ignored", reason: "monitor_not_found" } as const

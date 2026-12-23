@@ -1,4 +1,5 @@
 import { IconChevron } from "@sentry/icons/chevron"
+import { cn } from "cn"
 import { Predicate } from "effect"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
@@ -43,35 +44,27 @@ function ScalarValue({
   readonly quotedStrings: boolean
 }) {
   if (value === null) {
-    return (
-      <span className="console-issue-detail-breadcrumbs-json-property">
-        {JSON.stringify(value)}
-      </span>
-    )
+    return <span className="text-accent-foreground">{JSON.stringify(value)}</span>
   }
   if (typeof value === "boolean") {
-    return (
-      <span className="console-issue-detail-breadcrumbs-json-property">
-        {value ? "true" : "false"}
-      </span>
-    )
+    return <span className="text-accent-foreground">{value ? "true" : "false"}</span>
   }
   if (typeof value === "number") {
     return (
-      <span className="console-issue-detail-breadcrumbs-json-property">
+      <span className="text-accent-foreground">
         {Number.isFinite(value) ? String(value) : "null"}
       </span>
     )
   }
   if (typeof value === "string") {
     return quotedStrings ? (
-      <span className="console-issue-detail-breadcrumbs-json-string">{`"${value}"`}</span>
+      <span className="text-success">{`"${value}"`}</span>
     ) : (
-      <span className="console-issue-detail-breadcrumbs-json-plain">{value}</span>
+      <span className="text-foreground">{value}</span>
     )
   }
   return (
-    <span className="console-issue-detail-breadcrumbs-json-property">
+    <span className="text-accent-foreground">
       {formatUnknownValue(value, { nullText: "", stringifyObjects: false })}
     </span>
   )
@@ -96,35 +89,42 @@ function ContainerValue({
   const close = isArray ? "]" : "}"
   if (entries.length === 0) {
     return (
-      <span className="console-issue-detail-breadcrumbs-json-punct">
+      <span className="text-muted-foreground">
         {open}
         {close}
       </span>
     )
   }
   return (
-    <span className="console-issue-detail-breadcrumbs-json-container" data-base={base || undefined}>
+    <span className={cn("relative", base && "block", base && "pl-6")}>
       <button
         type="button"
-        className="console-issue-detail-breadcrumbs-json-toggle"
+        className={cn(
+          "absolute top-0 flex h-4.5 w-6 cursor-pointer items-center justify-center rounded-xs border-0 bg-transparent p-0 text-foreground",
+          base ? "left-0" : "-left-6",
+        )}
         aria-label={expanded ? t("detail.breadcrumbs.collapse") : t("detail.breadcrumbs.expand")}
         onClick={() => {
           setExpanded((openState) => !openState)
         }}
       >
-        <IconChevron direction={expanded ? "down" : "right"} aria-hidden="true" />
+        <IconChevron
+          direction={expanded ? "down" : "right"}
+          aria-hidden="true"
+          className="size-2.5"
+        />
       </button>
-      <span className="console-issue-detail-breadcrumbs-json-punct">{open}</span>
+      <span className="text-muted-foreground">{open}</span>
       {expanded ? (
-        <div className="console-issue-detail-breadcrumbs-json-children">
+        <div className="pl-3">
           {entries.map((entry, index) => (
             <div key={structuredEntryKey(entry, index)}>
               {entry.key !== null && (
                 <>
-                  <span className="console-issue-detail-breadcrumbs-json-key">
+                  <span className="text-destructive">
                     {quotedKeys ? `"${entry.key}"` : entry.key}
                   </span>
-                  <span className="console-issue-detail-breadcrumbs-json-punct">: </span>
+                  <span className="text-muted-foreground">: </span>
                 </>
               )}
               <StructuredValue
@@ -135,16 +135,14 @@ function ContainerValue({
                 quotedStrings={quotedStrings}
                 autoCollapseLimit={autoCollapseLimit}
               />
-              {index < entries.length - 1 && (
-                <span className="console-issue-detail-breadcrumbs-json-punct">,</span>
-              )}
+              {index < entries.length - 1 && <span className="text-muted-foreground">,</span>}
             </div>
           ))}
         </div>
       ) : (
         <button
           type="button"
-          className="console-issue-detail-breadcrumbs-json-count"
+          className="mx-1 h-4.5 min-h-4.5 cursor-pointer rounded-xs border-0 bg-transparent px-0.5 font-mono text-xs leading-4.5 font-normal text-muted-foreground"
           onClick={() => {
             setExpanded(true)
           }}
@@ -152,7 +150,7 @@ function ContainerValue({
           {t("detail.breadcrumbs.itemsCount", { count: entries.length })}
         </button>
       )}
-      <span className="console-issue-detail-breadcrumbs-json-punct">{close}</span>
+      <span className="text-muted-foreground">{close}</span>
     </span>
   )
 }

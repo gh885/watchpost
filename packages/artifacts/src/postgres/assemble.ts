@@ -158,51 +158,49 @@ export const makeAssembleOps = ({ db, database, digest, random, retentionDays }:
     yield* verifyZipChecksum(digest, zip, request.checksum)
 
     const prepared = yield* prepareBundle(zip, request.checksum)
-    const created = yield* database
-      .transaction(
-        Effect.gen(function* () {
-          const tx = yield* Db
-          const id = yield* random.uuidV4()
-          const now = yield* DateTime.now
-          yield* tx
-            .insert(artifactBlobs)
-            .values({ checksum: prepared.checksum, size: zip.length, content: zip })
-            .onConflictDoNothing()
-          const inserted = yield* tx
-            .insert(artifactBundles)
-            .values({
-              id,
-              organizationId: request.organizationId,
-              checksum: prepared.checksum,
-              release: Option.getOrNull(request.release),
-              dist: Option.getOrNull(request.dist),
-              size: prepared.size,
-              artifactCount: prepared.artifactCount,
-              hasDebugIds: prepared.hasDebugIds,
-              expiresAt: DateTime.toDate(DateTime.add(now, { days: retentionDays })),
-            })
-            .onConflictDoNothing()
-            .returning({ id: artifactBundles.id })
-          if (inserted.length === 0) return false
-          yield* tx.insert(artifactBundleFiles).values(
-            prepared.files.map((file) => ({
-              bundleId: id,
-              organizationId: request.organizationId,
-              path: file.path,
-              url: file.url,
-              type: file.type,
-              debugId: file.debugId,
-            })),
-          )
-          yield* tx
-            .insert(artifactBundleProjects)
-            .values(request.projectIds.map((projectId) => ({ bundleId: id, projectId })))
-            .onConflictDoNothing()
-          yield* tx.delete(artifactChunks).where(chunkScope(request.organizationId, request.chunks))
-          return true
-        }),
-      )
-      .pipe(atDatabase)
+    const created = yield* database.transaction(
+      Effect.gen(function* () {
+        const tx = yield* Db
+        const id = yield* random.uuidV4()
+        const now = yield* DateTime.now
+        yield* tx
+          .insert(artifactBlobs)
+          .values({ checksum: prepared.checksum, size: zip.length, content: zip })
+          .onConflictDoNothing()
+        const inserted = yield* tx
+          .insert(artifactBundles)
+          .values({
+            id,
+            organizationId: request.organizationId,
+            checksum: prepared.checksum,
+            release: Option.getOrNull(request.release),
+            dist: Option.getOrNull(request.dist),
+            size: prepared.size,
+            artifactCount: prepared.artifactCount,
+            hasDebugIds: prepared.hasDebugIds,
+            expiresAt: DateTime.toDate(DateTime.add(now, { days: retentionDays })),
+          })
+          .onConflictDoNothing()
+          .returning({ id: artifactBundles.id })
+        if (inserted.length === 0) return false
+        yield* tx.insert(artifactBundleFiles).values(
+          prepared.files.map((file) => ({
+            bundleId: id,
+            organizationId: request.organizationId,
+            path: file.path,
+            url: file.url,
+            type: file.type,
+            debugId: file.debugId,
+          })),
+        )
+        yield* tx
+          .insert(artifactBundleProjects)
+          .values(request.projectIds.map((projectId) => ({ bundleId: id, projectId })))
+          .onConflictDoNothing()
+        yield* tx.delete(artifactChunks).where(chunkScope(request.organizationId, request.chunks))
+        return true
+      }),
+    )
     return {
       state: created ? ("created" as const) : ("ok" as const),
       missingChunks: [] as readonly Checksum[],

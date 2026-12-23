@@ -7,6 +7,13 @@ import { useTranslation } from "react-i18next"
 
 import { copyWithToast } from "#/shared/clipboard.ts"
 import { Button } from "@/components/ui/button.tsx"
+import {
+  CodeBlock,
+  CodeBlockActions,
+  CodeBlockContent,
+  CodeBlockCopyButton,
+  CodeBlockLine,
+} from "@/components/ui/code-block.tsx"
 import { DropdownMenuItem } from "@/components/ui/dropdown-menu.tsx"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group.tsx"
 import { useHighlightedCode } from "@/hooks/use-highlighted-code.ts"
@@ -37,14 +44,16 @@ type RequestMode = "formatted" | "curl"
 function CurlCode({ code }: { readonly code: string }) {
   const highlighted = useHighlightedCode(code, "bash", "sentry")
   return (
-    <pre className="console-issue-detail-request-curl">
-      {highlighted.map((line, index) => (
-        <span key={line.key}>
-          {line.content}
-          {index < highlighted.length - 1 ? "\n" : ""}
-        </span>
-      ))}
-    </pre>
+    <CodeBlock size="sm">
+      <CodeBlockActions>
+        <CodeBlockCopyButton value={code} />
+      </CodeBlockActions>
+      <CodeBlockContent>
+        {highlighted.map((line) => (
+          <CodeBlockLine key={line.key}>{line.content}</CodeBlockLine>
+        ))}
+      </CodeBlockContent>
+    </CodeBlock>
   )
 }
 
@@ -67,15 +76,16 @@ function RequestDataCard({
         </KeyValueRow>
       ))}
       {rows.length > 5 && (
-        <button
-          type="button"
-          className="console-issue-detail-request-more"
+        <Button
+          variant="link"
+          size="xs"
+          className="col-span-full my-1 justify-self-center"
           onClick={() => {
             setExpanded((current) => !current)
           }}
         >
           {expanded ? t("detail.event.showLess") : t("detail.event.showMore")}
-        </button>
+        </Button>
       )}
     </KeyValueCard>
   )
@@ -87,7 +97,7 @@ function RequestCopyMenu({ info }: { readonly info: UrlInfo }) {
     void copyWithToast(text, t("feed.copied"), t("feed.copyError"))
   }
   return (
-    <EventCopyAsDropdown menu>
+    <EventCopyAsDropdown>
       <DropdownMenuItem
         disabled={info.fullUrl === ""}
         onClick={() => {
@@ -127,7 +137,7 @@ function BodyCard({
   if (isJson) {
     return (
       <KeyValueCard title={t("detail.request.body")}>
-        <div className="console-issue-detail-request-body">
+        <div className="relative col-span-full min-w-0">
           <StructuredValue
             value={data}
             maxDepth={2}
@@ -136,7 +146,7 @@ function BodyCard({
             quotedStrings
             base
           />
-          <span className="console-issue-detail-request-body-copy">
+          <span className="absolute top-0 right-0 flex">
             <Button
               variant="ghost"
               size="icon-xs"
@@ -159,20 +169,13 @@ function BodyCard({
   const text = typeof data === "string" ? data : JSON.stringify(data, null, 2)
   return (
     <KeyValueCard title={t("detail.request.body")}>
-      <div className="console-issue-detail-request-body">
-        <pre className="console-issue-detail-request-body-text">{text}</pre>
-        <span className="console-issue-detail-request-body-copy">
-          <Button
-            variant="ghost"
-            size="icon-xs"
-            aria-label={t("detail.event.copyToClipboard")}
-            onClick={() => {
-              void copyWithToast(text, t("feed.copied"), t("feed.copyError"))
-            }}
-          >
-            <IconCopy aria-hidden="true" size="xs" />
-          </Button>
-        </span>
+      <div className="col-span-full min-w-0 p-2">
+        <CodeBlock size="sm">
+          <CodeBlockActions>
+            <CodeBlockCopyButton value={text} />
+          </CodeBlockActions>
+          <CodeBlockContent wrap>{text}</CodeBlockContent>
+        </CodeBlock>
       </div>
     </KeyValueCard>
   )
@@ -180,23 +183,23 @@ function BodyCard({
 
 function RequestHeader({ method, info }: { readonly method: string; readonly info: UrlInfo }) {
   return (
-    <div className="console-issue-detail-request-title">
-      <span className="console-issue-detail-request-method">{method}</span>
+    <div className="flex items-baseline gap-1.5 pb-2 text-sm leading-snug text-foreground">
+      <span className="font-medium">{method}</span>
       {info.parsed ? (
         <a
-          className="console-issue-detail-request-url"
+          className="inline-flex items-baseline gap-1 text-link no-underline"
           href={info.fullUrl}
           target="_blank"
           rel="noreferrer"
           title={info.fullUrl}
         >
           <span>{truncatePath(info.path)}</span>
-          <IconOpen aria-hidden="true" size="xs" className="console-issue-detail-request-open" />
+          <IconOpen aria-hidden="true" size="xs" className="size-3 translate-y-px" />
         </a>
       ) : info.fullUrl !== "" ? (
-        <span className="console-issue-detail-request-url">{info.fullUrl}</span>
+        <span className="inline-flex items-baseline gap-1 text-link">{info.fullUrl}</span>
       ) : null}
-      {info.parsed && <span className="console-issue-detail-request-host">{info.hostname}</span>}
+      {info.parsed && <span className="text-muted-foreground">{info.hostname}</span>}
     </div>
   )
 }

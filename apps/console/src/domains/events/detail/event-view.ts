@@ -1,7 +1,6 @@
 import type { StoredEvent } from "@watchpost/contract"
 import { Option } from "effect"
 
-import { breadcrumbsFrom } from "./breadcrumbs/parse.ts"
 import { asArray, asRecord, asText, definedValue, type Raw } from "./raw-fields.ts"
 
 export type EntryView = {
@@ -110,7 +109,7 @@ export function sdkFrom(raw: Raw): Option.Option<SdkView> {
   })
 }
 
-function handledFrom(raw: Raw): Option.Option<boolean> {
+export function handledFrom(raw: Raw): Option.Option<boolean> {
   return Option.gen(function* () {
     const exception = yield* asRecord(raw.exception)
     const record = yield* asRecord(asArray(exception.values).at(-1))
@@ -120,7 +119,7 @@ function handledFrom(raw: Raw): Option.Option<boolean> {
   })
 }
 
-function traceFrom(raw: Raw): {
+export function traceFrom(raw: Raw): {
   readonly traceId: Option.Option<string>
   readonly spanId: Option.Option<string>
 } {
@@ -154,15 +153,4 @@ export function diagnosticsFrom(raw: Raw): readonly DiagnosticView[] {
       },
     ),
   )
-}
-
-export function eventViewFrom(raw: Raw) {
-  return {
-    breadcrumbs: breadcrumbsFrom(raw),
-    tags: tagsFrom(raw),
-    contexts: contextsFrom(raw),
-    trace: traceFrom(raw),
-    diagnostics: diagnosticsFrom(raw),
-    handled: handledFrom(raw),
-  }
 }

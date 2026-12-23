@@ -103,7 +103,6 @@ export const rowsFromUnknown = (value: unknown): readonly RequestRow[] => {
   if (value === undefined || value === null) return []
   const pairs = pairsFromUnknown(value)
   if (pairs.length > 0) return rowsFromEntries(pairs)
-  if (typeof value === "string") return [{ id: "data", label: "data", value }]
   return [{ id: "data", label: "data", value }]
 }
 

@@ -13,16 +13,16 @@ import {
 import { Schema } from "effect"
 import { useTranslation } from "react-i18next"
 
+import { FormDialog } from "#/shared/ui/FormDialog.tsx"
 import { useAppForm } from "@/components/form/form.tsx"
 import type { SelectFieldOption } from "@/components/form/select-field.tsx"
 
 import { intervalUnitLabel, monitorErrorLabel } from "./labels.ts"
 import {
-  MonitorDialogShell,
   MonitorNameField,
   MonitorNotificationFields,
   MonitorThresholdFields,
-} from "./MonitorShared.tsx"
+} from "./MonitorFormFields.tsx"
 import {
   buildCronMonitorPayload,
   extractAlertActionFields,
@@ -91,11 +91,12 @@ export function CronMonitorDialog({
   })
 
   return (
-    <MonitorDialogShell
+    <FormDialog
       title={existing === undefined ? t("dialog.createTitle") : t("dialog.editTitle")}
       description={t("dialog.description")}
       form={form}
       onClose={onClose}
+      contentClassName="max-h-screen overflow-y-auto sm:max-w-xl"
     >
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <MonitorNameField form={form} fields={{ name: "name" }} />
@@ -220,6 +221,6 @@ export function CronMonitorDialog({
         fields={{ webhook: "webhook", emails: "emails", enabled: "enabled", muted: "muted" }}
         webhookPlaceholder="https://example.com/hooks/cron"
       />
-    </MonitorDialogShell>
+    </FormDialog>
   )
 }

@@ -14,6 +14,7 @@ import { SelectField } from "./select-field.tsx"
 import { SubmitButton } from "./submit-button.tsx"
 import { SwitchField } from "./switch-field.tsx"
 import { TextField } from "./text-field.tsx"
+import { TextareaField } from "./textarea-field.tsx"
 
 const defaultValidationLogic = revalidateLogic({
   mode: "submit",
@@ -23,7 +24,14 @@ const defaultValidationLogic = revalidateLogic({
 const { useAppForm: useBaseAppForm, withFieldGroup } = createFormHook({
   fieldContext,
   formContext,
-  fieldComponents: { TextField, PasswordField, SelectField, SwitchField, FieldControl },
+  fieldComponents: {
+    TextField,
+    TextareaField,
+    PasswordField,
+    SelectField,
+    SwitchField,
+    FieldControl,
+  },
   formComponents: { SubmitButton },
 })
 

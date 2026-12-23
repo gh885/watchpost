@@ -23,7 +23,9 @@ import { PageHeader } from "#/shared/ui/PageHeader.tsx"
 import { SettingsPage, SettingsToolbar } from "#/shared/ui/SettingsCard.tsx"
 import { Badge } from "@/components/ui/badge.tsx"
 import { Button } from "@/components/ui/button.tsx"
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card.tsx"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
+import { Separator } from "@/components/ui/separator.tsx"
 
 export const Route = createFileRoute("/_app/settings/projects/$projectId/keys")({
   loader: ({ context, params }) =>
@@ -84,58 +86,61 @@ function ProjectKeysRoute() {
           </Empty>
         ) : (
           keys.data.keys.map((key) => (
-            <section key={key.publicKey} className="overflow-hidden rounded-md border bg-card">
-              <header className="flex flex-wrap items-center justify-between gap-2 border-b px-4 py-2">
-                <div className="flex min-w-0 items-center gap-2">
-                  <h2 className="truncate text-xs font-medium text-foreground uppercase">
+            <Card key={key.publicKey} size="sm">
+              <CardHeader className="items-center">
+                <CardTitle className="flex min-w-0 items-center gap-2 font-sans text-xs font-medium uppercase">
+                  <span className="truncate">
                     {Option.getOrElse(key.name, () => t("keys.unnamed"))}
-                  </h2>
+                  </span>
                   {!key.enabled && <Badge variant="outline">{t("keys.disabled")}</Badge>}
-                  <span className="text-xs text-muted-foreground">
+                  <span className="font-normal text-muted-foreground normal-case">
                     {formatTime(key.createdAt, i18n.language)}
                   </span>
-                </div>
-                <div className="flex flex-none items-center gap-2">
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={!canAdmin}
-                    onClick={() => {
-                      setDialog({ kind: "configure", publicKey: key.publicKey })
-                    }}
-                  >
-                    {t("keys.configure")}
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    disabled={!canAdmin || update.isPending}
-                    onClick={() => {
-                      update.mutate(
-                        { publicKey: key.publicKey, enabled: !key.enabled },
-                        mutationToast({
-                          success: t("keys.updated"),
-                          error: t("keys.updateFailed"),
-                        }),
-                      )
-                    }}
-                  >
-                    {key.enabled ? t("keys.disable") : t("keys.enable")}
-                  </Button>
-                  <Button
-                    variant="outline"
-                    size="sm"
-                    aria-label={t("keys.delete")}
-                    disabled={!canAdmin || remove.isPending}
-                    onClick={() => {
-                      setDialog({ kind: "delete", publicKey: key.publicKey })
-                    }}
-                  >
-                    <IconDelete aria-hidden="true" />
-                  </Button>
-                </div>
-              </header>
-              <div className="flex flex-col gap-2 px-4 py-4">
+                </CardTitle>
+                <CardAction>
+                  <div className="flex items-center gap-2">
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={!canAdmin}
+                      onClick={() => {
+                        setDialog({ kind: "configure", publicKey: key.publicKey })
+                      }}
+                    >
+                      {t("keys.configure")}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      disabled={!canAdmin || update.isPending}
+                      onClick={() => {
+                        update.mutate(
+                          { publicKey: key.publicKey, enabled: !key.enabled },
+                          mutationToast({
+                            success: t("keys.updated"),
+                            error: t("keys.updateFailed"),
+                          }),
+                        )
+                      }}
+                    >
+                      {key.enabled ? t("keys.disable") : t("keys.enable")}
+                    </Button>
+                    <Button
+                      variant="outline"
+                      size="sm"
+                      aria-label={t("keys.delete")}
+                      disabled={!canAdmin || remove.isPending}
+                      onClick={() => {
+                        setDialog({ kind: "delete", publicKey: key.publicKey })
+                      }}
+                    >
+                      <IconDelete aria-hidden="true" />
+                    </Button>
+                  </div>
+                </CardAction>
+              </CardHeader>
+              <Separator />
+              <CardContent className="flex flex-col gap-2">
                 <span className="text-xs font-medium text-muted-foreground uppercase">
                   {t("keys.dsn.label")}
                 </span>
@@ -146,8 +151,8 @@ function ProjectKeysRoute() {
                   onCopy={() => void copyWithToast(key.dsn, t("keys.copied"), t("keys.copyFailed"))}
                 />
                 <p className="text-xs text-muted-foreground">{t("keys.dsn.description")}</p>
-              </div>
-            </section>
+              </CardContent>
+            </Card>
           ))
         )}
       </SettingsPage>

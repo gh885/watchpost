@@ -3,6 +3,7 @@ import { useTranslation } from "react-i18next"
 
 import { formatDurationColumn, formatRate } from "#/domains/traces/format.ts"
 import { numberFormat } from "#/shared/format.ts"
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card.tsx"
 
 const VITAL_LABELS: Readonly<Record<WebVitalKey, string>> = {
   lcp: "LCP",
@@ -28,38 +29,40 @@ function VitalCard({ vital }: { readonly vital: WebVitalSummary }) {
     { key: "poor", count: vital.poor, className: "bg-destructive" },
   ] as const
   return (
-    <section className="flex min-w-0 flex-col gap-2 rounded-md border bg-card px-4 pt-4 pb-3">
-      <header className="flex items-baseline justify-between gap-2">
-        <h3 className="text-sm leading-none font-medium text-foreground">
-          {VITAL_LABELS[vital.key]}
-        </h3>
-        <span className="text-xs text-muted-foreground">
-          {t("vitals.p75", { value: formatVitalValue(vital.key, vital.p75, locale) })}
-        </span>
-      </header>
-      <div
-        className="flex h-1.5 w-full overflow-hidden rounded-full bg-neutral-muted"
-        aria-hidden="true"
-      >
-        {segments.map((segment) =>
-          segment.count === 0 ? null : (
-            <span
-              key={segment.key}
-              className={segment.className}
-              style={{ width: `${ratio(segment.count) * 100}%` }}
-            />
-          ),
-        )}
-      </div>
-      <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
-        {segments.map((segment) => (
-          <span key={segment.key} className="inline-flex items-center gap-1">
-            <span className={`size-2 rounded-full ${segment.className}`} aria-hidden="true" />
-            {formatRate(ratio(segment.count), locale)}
+    <Card size="sm" className="min-w-0">
+      <CardHeader className="items-baseline">
+        <CardTitle className="font-sans text-sm leading-none">{VITAL_LABELS[vital.key]}</CardTitle>
+        <CardAction>
+          <span className="text-xs text-muted-foreground">
+            {t("vitals.p75", { value: formatVitalValue(vital.key, vital.p75, locale) })}
           </span>
-        ))}
-      </div>
-    </section>
+        </CardAction>
+      </CardHeader>
+      <CardContent className="flex flex-col gap-2">
+        <div
+          className="flex h-1.5 w-full overflow-hidden rounded-full bg-neutral-muted"
+          aria-hidden="true"
+        >
+          {segments.map((segment) =>
+            segment.count === 0 ? null : (
+              <span
+                key={segment.key}
+                className={segment.className}
+                style={{ width: `${ratio(segment.count) * 100}%` }}
+              />
+            ),
+          )}
+        </div>
+        <div className="flex flex-wrap gap-x-3 gap-y-1 text-xs text-muted-foreground">
+          {segments.map((segment) => (
+            <span key={segment.key} className="inline-flex items-center gap-1">
+              <span className={`size-2 rounded-full ${segment.className}`} aria-hidden="true" />
+              {formatRate(ratio(segment.count), locale)}
+            </span>
+          ))}
+        </div>
+      </CardContent>
+    </Card>
   )
 }
 

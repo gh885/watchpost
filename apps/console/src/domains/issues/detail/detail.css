@@ -50,10 +50,6 @@
   grid-template-columns: minmax(0, 1fr) auto;
 }
 
-.console-issue-detail-event-user-name {
-  font-weight: var(--font-weight-medium);
-}
-
 .console-issue-detail-meta > :not(:first-child)::before {
   content: "";
   display: inline-block;

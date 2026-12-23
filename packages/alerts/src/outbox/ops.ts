@@ -1,15 +1,19 @@
 import type { UnavailableError } from "@watchpost/failure"
-import { Db, atDatabase, epochOf, whenSome } from "@watchpost/postgres"
-import { and, count, desc, eq, sql } from "drizzle-orm"
+import {
+  Db,
+  atDatabase,
+  epochOf,
+  leaseQueueStateCounts,
+  replayFailedLease,
+  type LeaseStateCount,
+} from "@watchpost/postgres"
+import { desc, eq, sql } from "drizzle-orm"
 import { Effect, type Option } from "effect"
 
 import { alertRules } from "../rule/tables.ts"
 import { notificationOutbox } from "./tables.ts"
 
-export type OutboxStateCount = {
-  readonly state: string
-  readonly count: number
-}
+export type OutboxStateCount = LeaseStateCount
 
 export type FailedNotificationRow = {
   readonly id: string
@@ -22,11 +26,7 @@ export type FailedNotificationRow = {
 
 export const notificationQueueStats = Effect.fn("NotificationOutbox.stats")(
   function* (): Effect.fn.Return<readonly OutboxStateCount[], UnavailableError, Db> {
-    return yield* (yield* Db)
-      .select({ state: notificationOutbox.state, count: count() })
-      .from(notificationOutbox)
-      .groupBy(notificationOutbox.state)
-      .pipe(atDatabase)
+    return yield* leaseQueueStateCounts(yield* Db, notificationOutbox)
   },
 )
 
@@ -52,23 +52,10 @@ export const listFailedNotifications = Effect.fn("NotificationOutbox.listFailed"
 export const replayFailedNotifications = Effect.fn("NotificationOutbox.replayFailed")(function* (
   id: Option.Option<string>,
 ): Effect.fn.Return<number, UnavailableError, Db> {
-  const result = yield* (yield* Db)
-    .update(notificationOutbox)
-    .set({
-      state: "pending",
-      attempts: 0,
-      availableAt: sql`now()`,
-      lastError: null,
-      leaseToken: null,
-      leaseUntil: null,
-    })
-    .where(
-      and(
-        eq(notificationOutbox.state, "failed"),
-        whenSome(id, (target) => eq(notificationOutbox.id, target)),
-        sql`exists (select 1 from ${alertRules} where ${alertRules.id} = ${notificationOutbox.ruleId})`,
-      ),
-    )
-    .pipe(atDatabase)
-  return result.rowCount ?? 0
+  return yield* replayFailedLease(
+    yield* Db,
+    notificationOutbox,
+    id,
+    sql`exists (select 1 from ${alertRules} where ${alertRules.id} = ${notificationOutbox.ruleId})`,
+  )
 })

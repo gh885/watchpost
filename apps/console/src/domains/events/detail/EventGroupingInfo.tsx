@@ -20,22 +20,22 @@ export function EventGroupingInfo({ event }: { readonly event: StoredEvent }) {
       initialCollapse
       deferred
     >
-      <div className="console-issue-detail-grouping">
-        <p className="console-issue-detail-grouping-summary">
+      <div className="flex flex-col gap-3">
+        <p className="m-0 text-sm leading-snug text-foreground">
           <strong>{t("detail.event.groupedBy")}</strong> {grouping.source}
         </p>
-        <div className="console-issue-detail-grouping-variant-title">
-          <span className="console-issue-detail-grouping-check">
-            <IconCheckmark aria-hidden="true" size="sm" />
+        <div className="flex items-center gap-2 text-sm leading-snug font-medium text-foreground">
+          <span className="flex text-success">
+            <IconCheckmark aria-hidden="true" className="size-3.5" />
           </span>
           <span>{capitalize(grouping.source)}</span>
         </div>
         <KeyValueCard variant="label">
           <KeyValueRow label={t("detail.event.groupingHash")} variant="label">
-            <span className="console-issue-detail-kv-text">{grouping.hash}</span>
+            <span className="text-foreground">{grouping.hash}</span>
           </KeyValueRow>
           <KeyValueRow label={t("detail.event.groupingConfig")} variant="label">
-            <span className="console-issue-detail-kv-text">{grouping.strategy}</span>
+            <span className="text-foreground">{grouping.strategy}</span>
           </KeyValueRow>
           <KeyValueRow label={t("detail.event.grouping")} variant="label">
             <StructuredValue

@@ -15,18 +15,31 @@ const urlOfInput = (input: RequestInfo | URL): string => {
   return input.url
 }
 
+export class TargetHostError extends Error {
+  readonly reason: "ssrf_blocked" | "dns_error"
+
+  constructor(reason: "ssrf_blocked" | "dns_error", message: string) {
+    super(message)
+    this.name = "TargetHostError"
+    this.reason = reason
+  }
+}
+
 export const assertResolvedHostPublic = async (hostname: string): Promise<void> => {
   const clean = stripIpv6Brackets(hostname)
   if (isPrivateIpAddress(clean)) {
-    throw new Error(`blocked private webhook address: ${clean}`)
+    throw new TargetHostError("ssrf_blocked", `blocked private target address: ${clean}`)
   }
   const records = await lookup(clean, { all: true })
   if (records.length === 0) {
-    throw new Error(`webhook host did not resolve: ${clean}`)
+    throw new TargetHostError("dns_error", `target host did not resolve: ${clean}`)
   }
   for (const record of records) {
     if (isPrivateIpAddress(record.address)) {
-      throw new Error(`webhook host resolved to private address: ${record.address}`)
+      throw new TargetHostError(
+        "ssrf_blocked",
+        `target host resolved to private address: ${record.address}`,
+      )
     }
   }
 }

@@ -1,5 +1,5 @@
 import { CorruptError } from "@watchpost/failure"
-import { Db, atDatabase, toDate, whenSome } from "@watchpost/postgres"
+import { Db, atDatabase, toDate, toNullableDate, whenSome } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects"
 import { and, desc, eq, sql } from "drizzle-orm"
 import { Effect, Option } from "effect"
@@ -7,7 +7,7 @@ import { Effect, Option } from "effect"
 import type { ReleaseId } from "../model.ts"
 import type { DeployInput } from "../service.ts"
 import { deploys, releaseProjectEnvironments } from "../tables.ts"
-import { decodeDeploy, decodeDeploys, deployColumns, toNullableDate } from "./projections.ts"
+import { decodeDeploy, decodeDeploys, deployColumns } from "./projections.ts"
 
 export const deployOps = {
   createDeploy: Effect.fn("ReleaseStore.createDeploy")(function* (input: DeployInput) {

@@ -237,6 +237,33 @@ const runFuzzLoop = async (target: FuzzTarget, config: WorkerInput): Promise<Fuz
     if (persist) saveCorpusEntry(config.corpusDir, hash, bytes)
   }
 
+  const buildResult = (failure?: FuzzSummary["failure"]): FuzzSummary => ({
+    target: target.name,
+    seed: config.seed,
+    executions,
+    corpusSize: corpus.length,
+    edgesCovered: tracker.totalEdges(),
+    elapsedMs: performance.now() - started,
+    maxInputElapsedMs,
+    ...(failure === undefined ? {} : { failure }),
+  })
+
+  const runCandidate = async (input: Uint8Array): Promise<FuzzSummary | null> => {
+    executions += 1
+    slot.begin(executions, input, Date.now())
+    const attempt = await executeOnce(target, input, config.timeoutMs)
+    slot.end()
+    maxInputElapsedMs = Math.max(maxInputElapsedMs, attempt.elapsedMs)
+    if (!attempt.ok) {
+      const confirmed = await verifyFailure(target, input, config.timeoutMs, attempt)
+      if (confirmed !== null) {
+        const failure = await buildFailure(target, input, config.timeoutMs, executions, confirmed)
+        return buildResult(failure)
+      }
+    }
+    return null
+  }
+
   try {
     const initialSeeds = [
       ...target.seeds(),
@@ -248,33 +275,8 @@ const runFuzzLoop = async (target: FuzzTarget, config: WorkerInput): Promise<Fuz
         seedInput.byteLength <= config.maxInputBytes
           ? seedInput
           : seedInput.subarray(0, config.maxInputBytes)
-      executions += 1
-      slot.begin(executions, clamped, Date.now())
-      const attempt = await executeOnce(target, clamped, config.timeoutMs)
-      slot.end()
-      maxInputElapsedMs = Math.max(maxInputElapsedMs, attempt.elapsedMs)
-      if (!attempt.ok) {
-        const confirmed = await verifyFailure(target, clamped, config.timeoutMs, attempt)
-        if (confirmed !== null) {
-          const failure = await buildFailure(
-            target,
-            clamped,
-            config.timeoutMs,
-            executions,
-            confirmed,
-          )
-          return {
-            target: target.name,
-            seed: config.seed,
-            executions,
-            corpusSize: corpus.length,
-            edgesCovered: tracker.totalEdges(),
-            elapsedMs: performance.now() - started,
-            maxInputElapsedMs,
-            failure,
-          }
-        }
-      }
+      const failed = await runCandidate(clamped)
+      if (failed !== null) return failed
       await tracker.sample()
       addToCorpus(clamped, false)
     }
@@ -284,48 +286,15 @@ const runFuzzLoop = async (target: FuzzTarget, config: WorkerInput): Promise<Fuz
     while (performance.now() < deadline && (config.maxRuns <= 0 || executions < config.maxRuns)) {
       const base = selectBase(corpus, prng)
       const candidate = mutateInput(base, corpus, target.dictionary, config.maxInputBytes, prng)
-      executions += 1
-      slot.begin(executions, candidate, Date.now())
-      const attempt = await executeOnce(target, candidate, config.timeoutMs)
-      slot.end()
-      maxInputElapsedMs = Math.max(maxInputElapsedMs, attempt.elapsedMs)
-      if (!attempt.ok) {
-        const confirmed = await verifyFailure(target, candidate, config.timeoutMs, attempt)
-        if (confirmed !== null) {
-          const failure = await buildFailure(
-            target,
-            candidate,
-            config.timeoutMs,
-            executions,
-            confirmed,
-          )
-          return {
-            target: target.name,
-            seed: config.seed,
-            executions,
-            corpusSize: corpus.length,
-            edgesCovered: tracker.totalEdges(),
-            elapsedMs: performance.now() - started,
-            maxInputElapsedMs,
-            failure,
-          }
-        }
-      }
+      const failed = await runCandidate(candidate)
+      if (failed !== null) return failed
       const coverage = await tracker.sample()
       if (coverage.newEdges > 0) {
         addToCorpus(candidate, true)
       }
     }
 
-    return {
-      target: target.name,
-      seed: config.seed,
-      executions,
-      corpusSize: corpus.length,
-      edgesCovered: tracker.totalEdges(),
-      elapsedMs: performance.now() - started,
-      maxInputElapsedMs,
-    }
+    return buildResult()
   } finally {
     slot.end()
     await tracker.close()

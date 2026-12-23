@@ -7,6 +7,9 @@ export {
   type DeliveryRecord,
   type EnqueueInput,
   type FailOptions,
+  type OutboxConsumerService,
+  type OutboxDelivery,
+  type OutboxFailOptions,
 } from "./outbox/service.ts"
 export {
   AlertStore,

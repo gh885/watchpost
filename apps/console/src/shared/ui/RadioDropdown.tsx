@@ -10,10 +10,11 @@ import {
 } from "@/components/ui/dropdown-menu.tsx"
 
 export function RadioDropdown<T extends string>(p: {
-  readonly value: T
+  readonly value: string
   readonly options: readonly { readonly value: T; readonly label: string }[]
   readonly align: "start" | "end"
   readonly prefix?: string
+  readonly triggerLabel?: string
   readonly onChange: (value: T) => void
 }) {
   return (
@@ -21,7 +22,7 @@ export function RadioDropdown<T extends string>(p: {
       <DropdownMenuTrigger data-slot="button" render={<Button variant="outline" size="lg" />}>
         <span className="flex items-center gap-1.5">
           {p.prefix !== undefined && <span className="text-muted-foreground">{p.prefix}:</span>}
-          <span>{p.options.find((o) => o.value === p.value)?.label}</span>
+          <span>{p.triggerLabel ?? p.options.find((o) => o.value === p.value)?.label}</span>
         </span>
         <IconChevron aria-hidden="true" direction="down" className="size-2.5" />
       </DropdownMenuTrigger>

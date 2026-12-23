@@ -1,43 +1,40 @@
 import { useQuery } from "@tanstack/react-query"
 import type { CronMonitor, ProjectId } from "@watchpost/contract"
-import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { projectKeyQueries } from "#/domains/projects/queries.ts"
-import { Button } from "@/components/ui/button.tsx"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card.tsx"
+import {
+  CodeBlock,
+  CodeBlockActions,
+  CodeBlockContent,
+  CodeBlockCopyButton,
+  CodeBlockLine,
+} from "@/components/ui/code-block.tsx"
+import { useHighlightedCode } from "@/hooks/use-highlighted-code.ts"
 
 import { buildCurlSnippet, buildSdkSnippet } from "./snippets.ts"
 
-function CopyableCode({ code }: { readonly code: string }) {
-  const { t } = useTranslation("monitors")
-  const [copied, setCopied] = useState(false)
-
-  const handleCopy = async () => {
-    await navigator.clipboard.writeText(code)
-    setCopied(true)
-    window.setTimeout(() => {
-      setCopied(false)
-    }, 1500)
-  }
+function CopyableCode({
+  code,
+  language,
+}: {
+  readonly code: string
+  readonly language: "typescript" | "bash"
+}) {
+  const lines = useHighlightedCode(code, language)
 
   return (
-    <div className="relative">
-      <pre className="overflow-x-auto rounded-md border bg-muted p-3 font-mono text-xs leading-relaxed">
-        <code>{code}</code>
-      </pre>
-      <div className="absolute top-2 right-2">
-        <Button
-          size="sm"
-          variant="outline"
-          onClick={() => {
-            void handleCopy()
-          }}
-        >
-          {copied ? t("actions.copied") : t("actions.copy")}
-        </Button>
-      </div>
-    </div>
+    <CodeBlock>
+      <CodeBlockActions>
+        <CodeBlockCopyButton value={code} />
+      </CodeBlockActions>
+      <CodeBlockContent>
+        {lines.map((line) => (
+          <CodeBlockLine key={line.key}>{line.content}</CodeBlockLine>
+        ))}
+      </CodeBlockContent>
+    </CodeBlock>
   )
 }
 
@@ -71,7 +68,7 @@ export function CronMonitorSetupCard({
           <CardDescription>{t("setup.sdkDescription")}</CardDescription>
         </CardHeader>
         <CardContent>
-          <CopyableCode code={buildSdkSnippet(monitor, activeKey.dsn)} />
+          <CopyableCode code={buildSdkSnippet(monitor, activeKey.dsn)} language="typescript" />
         </CardContent>
       </Card>
       <Card>
@@ -80,7 +77,10 @@ export function CronMonitorSetupCard({
           <CardDescription>{t("setup.curlDescription")}</CardDescription>
         </CardHeader>
         <CardContent>
-          <CopyableCode code={buildCurlSnippet(monitor, projectId, activeKey.dsn)} />
+          <CopyableCode
+            code={buildCurlSnippet(monitor, projectId, activeKey.dsn)}
+            language="bash"
+          />
         </CardContent>
       </Card>
     </div>

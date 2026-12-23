@@ -5,7 +5,7 @@ import type { OrganizationId, ProjectId } from "@watchpost/projects"
 import { ProjectStore } from "@watchpost/projects/service"
 import { Effect, Option } from "effect"
 
-import { readableOrganizationProjects, requireProjectsTeamAccess, teamAccess } from "./access.ts"
+import { readableOrganizationProjects, requireProjectsTeamAccess } from "./access.ts"
 import { assertScope, requireFound } from "./scopes.ts"
 import { authenticateCaller, authorizeCaller, bearerToken } from "./session.ts"
 
@@ -76,44 +76,32 @@ const projectScopeCheck = (span: string, scope: AuthScope) =>
     return yield* Effect.void
   })
 
-export const filterReadableProjects = Effect.fn("auth.filterReadableProjects")(function* <
-  T extends { readonly projectId: ProjectId },
->(access: OrganizationAccess, items: readonly T[]) {
+const allowedOrganizationProjectIds = Effect.fnUntraced(function* (access: OrganizationAccess) {
+  const projects = Option.isSome(access.userId)
+    ? (yield* readableOrganizationProjects(access.organizationId, access.userId.value)).projects
+    : yield* ProjectStore.use((store) => store.list(access.organizationId))
   const limited =
     Option.isSome(access.projectIds) && access.projectIds.value.length > 0
       ? new Set(access.projectIds.value)
       : undefined
-  const afterToken =
-    limited === undefined ? items : items.filter((item) => limited.has(item.projectId))
-  if (Option.isNone(access.userId) || afterToken.length === 0) return afterToken
-  const projects = yield* ProjectStore
-  const userId = access.userId.value
-  const readable: T[] = []
-  for (const item of afterToken) {
-    const descriptor = yield* projects.get(item.projectId).pipe(Effect.option)
-    if (Option.isNone(descriptor)) continue
-    const granted = yield* teamAccess(userId, descriptor.value)
-    if (!("denied" in granted)) readable.push(item)
-  }
-  return readable
+  return (
+    limited === undefined ? projects : projects.filter((project) => limited.has(project.projectId))
+  ).map((project) => project.projectId)
+})
+
+export const filterReadableProjects = Effect.fn("auth.filterReadableProjects")(function* <
+  T extends { readonly projectId: ProjectId },
+>(access: OrganizationAccess, items: readonly T[]) {
+  if (items.length === 0) return items
+  const allowed = new Set(yield* allowedOrganizationProjectIds(access))
+  return items.filter((item) => allowed.has(item.projectId))
 })
 
 export const readableOrganizationEventProjectIds = Effect.fn("auth.readableEventProjects")(
   function* (organizationId: OrganizationId) {
     const access = yield* requireOrganizationAccess(organizationId)
     yield* assertScope(access.scopes, "event:read")
-    const projects = Option.isSome(access.userId)
-      ? (yield* readableOrganizationProjects(access.organizationId, access.userId.value)).projects
-      : yield* ProjectStore.use((store) => store.list(access.organizationId))
-    const limited =
-      Option.isSome(access.projectIds) && access.projectIds.value.length > 0
-        ? new Set(access.projectIds.value)
-        : undefined
-    return (
-      limited === undefined
-        ? projects
-        : projects.filter((project) => limited.has(project.projectId))
-    ).map((project) => project.projectId)
+    return yield* allowedOrganizationProjectIds(access)
   },
 )
 

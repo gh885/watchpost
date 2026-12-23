@@ -13,7 +13,9 @@ export function KeyValueCard({
 }) {
   return (
     <div className="console-issue-detail-kv-card" data-variant={variant}>
-      {title !== undefined && <div className="console-issue-detail-kv-card-title">{title}</div>}
+      {title !== undefined && (
+        <div className="col-span-full px-1.5 py-0.5 font-medium text-foreground">{title}</div>
+      )}
       {children}
     </div>
   )
@@ -38,7 +40,7 @@ export function KeyValueRow({
 
 export function KeyValueValue({ value }: { readonly value: unknown }) {
   if (typeof value === "string") {
-    return <span className="console-issue-detail-kv-text">{value}</span>
+    return <span className="text-foreground">{value}</span>
   }
   return <StructuredValue value={value} maxDepth={0} quotedStrings={false} base />
 }
@@ -49,7 +51,7 @@ export function KeyValueColumns({
   readonly columns: readonly { readonly id: string; readonly rows: readonly ReactNode[] }[]
 }) {
   return (
-    <div className="console-issue-detail-key-value-columns">
+    <div className="grid grid-cols-2 items-start">
       {columns.map((column) => (
         <div key={column.id} className="console-issue-detail-key-value-column">
           {column.rows}

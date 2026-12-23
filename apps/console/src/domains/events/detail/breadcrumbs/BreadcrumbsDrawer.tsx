@@ -7,14 +7,20 @@ import { IconTimer } from "@sentry/icons/timer"
 import { useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import { EventMenuChoice } from "#/domains/events/detail/MenuChoice.tsx"
 import { Button } from "@/components/ui/button.tsx"
-import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer.tsx"
+import { Drawer, DrawerClose, DrawerContent, DrawerTitle } from "@/components/ui/drawer.tsx"
 import {
   DropdownMenu,
   DropdownMenuContent,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu.tsx"
+import { Empty, EmptyContent, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
+import { InputGroup, InputGroupAddon, InputGroupInput } from "@/components/ui/input-group.tsx"
+import { ScrollArea } from "@/components/ui/scroll-area.tsx"
+import { Separator } from "@/components/ui/separator.tsx"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip.tsx"
 
 import { CopyDropdown, FilterMenu } from "./BreadcrumbControls.tsx"
 import { BreadcrumbTimeline } from "./BreadcrumbTimeline.tsx"
@@ -68,30 +74,25 @@ export function BreadcrumbsDrawer({
       }}
     >
       <DrawerContent initialFocus={focusSearch ? () => searchRef.current : undefined}>
-        <div className="console-issue-detail-breadcrumbs-drawer flex min-h-0 flex-1 flex-col">
-          <header className="console-issue-detail-breadcrumbs-drawer-header">
-            <button
-              type="button"
-              className="console-issue-detail-breadcrumbs-drawer-close"
-              aria-label={t("detail.breadcrumbs.close")}
-              onClick={() => {
-                onOpenChange(false)
-              }}
+        <div className="console-issue-detail-breadcrumbs-drawer flex min-h-0 flex-1 flex-col bg-overlay text-foreground">
+          <header className="console-issue-detail-breadcrumbs-drawer-header sticky top-0 z-10 flex h-header shrink-0 items-center border-b border-border bg-card px-3 py-1.5">
+            <DrawerClose
+              render={
+                <Button variant="ghost" size="sm" aria-label={t("detail.breadcrumbs.close")} />
+              }
             >
               <IconClose aria-hidden="true" size="xs" />
               <span>{t("detail.breadcrumbs.close")}</span>
-            </button>
-            <div
-              className="console-issue-detail-breadcrumbs-drawer-header-bar"
-              aria-hidden="true"
-            />
+            </DrawerClose>
+            <div className="mr-4 ml-2 flex h-8 items-center">
+              <Separator orientation="vertical" />
+            </div>
             <DrawerTitle>{t("detail.event.breadcrumbs")}</DrawerTitle>
           </header>
-          <div className="console-issue-detail-breadcrumbs-drawer-toolbar">
-            <div className="console-issue-detail-breadcrumbs-search">
-              <input
+          <div className="flex h-header shrink-0 items-center gap-2 border-b border-border bg-card px-6">
+            <InputGroup className="min-w-0 flex-1">
+              <InputGroupInput
                 ref={searchRef}
-                className="console-issue-detail-breadcrumbs-search-input"
                 aria-label={t("detail.breadcrumbs.searchAll")}
                 placeholder={t("detail.breadcrumbs.filterPlaceholder")}
                 value={search}
@@ -99,27 +100,33 @@ export function BreadcrumbsDrawer({
                   setSearch(event.target.value)
                 }}
               />
-              <span className="console-issue-detail-breadcrumbs-search-trailing" aria-hidden="true">
-                <IconSearch size="xs" />
-              </span>
-            </div>
-            <div className="console-issue-detail-breadcrumbs-drawer-actions">
+              <InputGroupAddon align="inline-end">
+                <IconSearch aria-hidden="true" size="xs" />
+              </InputGroupAddon>
+            </InputGroup>
+            <div className="console-issue-detail-breadcrumbs-drawer-actions flex shrink-0 items-center gap-2">
               <DropdownMenu>
-                <DropdownMenuTrigger
-                  render={
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label={t("detail.breadcrumbs.filterAll")}
-                      title={t("detail.breadcrumbs.filter")}
-                    />
-                  }
-                >
-                  <span className="console-issue-detail-breadcrumbs-tool-icon">
-                    <IconFilter aria-hidden="true" size="sm" />
-                    {filters.length > 0 && <span>{filters.length}</span>}
-                  </span>
-                </DropdownMenuTrigger>
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <DropdownMenuTrigger
+                        render={
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            aria-label={t("detail.breadcrumbs.filterAll")}
+                          />
+                        }
+                      />
+                    }
+                  >
+                    <span className="flex items-center gap-0.5 text-xs leading-4 font-medium">
+                      <IconFilter aria-hidden="true" size="sm" />
+                      {filters.length > 0 && <span>{filters.length}</span>}
+                    </span>
+                  </TooltipTrigger>
+                  <TooltipContent>{t("detail.breadcrumbs.filter")}</TooltipContent>
+                </Tooltip>
                 <FilterMenu
                   options={filterOptions}
                   filters={filters}
@@ -130,105 +137,115 @@ export function BreadcrumbsDrawer({
                 />
               </DropdownMenu>
               <DropdownMenu>
-                <DropdownMenuTrigger
-                  render={
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label={t("detail.breadcrumbs.sortAll")}
-                      title={t("detail.breadcrumbs.sort")}
-                    />
-                  }
-                >
-                  <IconSort aria-hidden="true" size="sm" />
-                </DropdownMenuTrigger>
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <DropdownMenuTrigger
+                        render={
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            aria-label={t("detail.breadcrumbs.sortAll")}
+                          />
+                        }
+                      />
+                    }
+                  >
+                    <IconSort aria-hidden="true" size="sm" />
+                  </TooltipTrigger>
+                  <TooltipContent>{t("detail.breadcrumbs.sort")}</TooltipContent>
+                </Tooltip>
                 <DropdownMenuContent align="end" sideOffset={6}>
-                  <div className="console-issue-detail-stack-menu">
-                    <EventMenuChoice
-                      selected={sort === "newest"}
-                      onClick={() => {
-                        onSortChange("newest")
-                      }}
-                    >
+                  <DropdownMenuRadioGroup
+                    value={sort}
+                    onValueChange={(next: string) => {
+                      if (next === "newest" || next === "oldest") onSortChange(next)
+                    }}
+                  >
+                    <DropdownMenuRadioItem value="newest" closeOnClick>
                       {t("detail.breadcrumbs.newest")}
-                    </EventMenuChoice>
-                    <EventMenuChoice
-                      selected={sort === "oldest"}
-                      onClick={() => {
-                        onSortChange("oldest")
-                      }}
-                    >
+                    </DropdownMenuRadioItem>
+                    <DropdownMenuRadioItem value="oldest" closeOnClick>
                       {t("detail.breadcrumbs.oldest")}
-                    </EventMenuChoice>
-                  </div>
+                    </DropdownMenuRadioItem>
+                  </DropdownMenuRadioGroup>
                 </DropdownMenuContent>
               </DropdownMenu>
               <DropdownMenu>
-                <DropdownMenuTrigger
-                  render={
-                    <Button
-                      variant="ghost"
-                      size="icon"
-                      aria-label={t("detail.breadcrumbs.timeAll")}
-                      title={t("detail.breadcrumbs.timeFormat")}
-                    />
-                  }
-                >
-                  {timeDisplay === "absolute" ? (
-                    <IconClock aria-hidden="true" size="sm" />
-                  ) : (
-                    <IconTimer aria-hidden="true" size="sm" />
-                  )}
-                </DropdownMenuTrigger>
+                <Tooltip>
+                  <TooltipTrigger
+                    render={
+                      <DropdownMenuTrigger
+                        render={
+                          <Button
+                            variant="ghost"
+                            size="icon"
+                            aria-label={t("detail.breadcrumbs.timeAll")}
+                          />
+                        }
+                      />
+                    }
+                  >
+                    {timeDisplay === "absolute" ? (
+                      <IconClock aria-hidden="true" size="sm" />
+                    ) : (
+                      <IconTimer aria-hidden="true" size="sm" />
+                    )}
+                  </TooltipTrigger>
+                  <TooltipContent>{t("detail.breadcrumbs.timeFormat")}</TooltipContent>
+                </Tooltip>
                 <DropdownMenuContent align="end" sideOffset={6}>
-                  <div className="console-issue-detail-stack-menu">
-                    <EventMenuChoice
-                      selected={timeDisplay === "relative"}
-                      onClick={() => {
-                        onTimeDisplayChange("relative")
-                      }}
-                    >
+                  <DropdownMenuRadioGroup
+                    value={timeDisplay}
+                    onValueChange={(next: string) => {
+                      if (next === "relative" || next === "absolute") onTimeDisplayChange(next)
+                    }}
+                  >
+                    <DropdownMenuRadioItem value="relative" closeOnClick>
                       {t("detail.breadcrumbs.relative")}
-                    </EventMenuChoice>
-                    <EventMenuChoice
-                      selected={timeDisplay === "absolute"}
-                      onClick={() => {
-                        onTimeDisplayChange("absolute")
-                      }}
-                    >
+                    </DropdownMenuRadioItem>
+                    <DropdownMenuRadioItem value="absolute" closeOnClick>
                       {t("detail.breadcrumbs.absolute")}
-                    </EventMenuChoice>
-                  </div>
+                    </DropdownMenuRadioItem>
+                  </DropdownMenuRadioGroup>
                 </DropdownMenuContent>
               </DropdownMenu>
               <CopyDropdown crumbs={displayCrumbs} size="default" />
             </div>
           </div>
-          <aside className="console-issue-detail-breadcrumbs-drawer-body">
-            {displayCrumbs.length === 0 ? (
-              <div className="console-issue-detail-breadcrumbs-empty">
-                <span>{t("detail.breadcrumbs.empty")}</span>
-                <button
-                  type="button"
-                  className="console-issue-detail-breadcrumbs-empty-action"
-                  onClick={() => {
-                    setFilters([])
-                    setSearch("")
-                  }}
-                >
-                  {t("detail.breadcrumbs.clearFilters")}
-                </button>
-              </div>
-            ) : (
-              <BreadcrumbTimeline
-                crumbs={displayCrumbs}
-                locale={locale}
-                timeDisplay={timeDisplay}
-                fullyExpanded
-                continueLine={false}
-              />
-            )}
-          </aside>
+          <div className="flex min-h-0 flex-1 flex-col bg-overlay">
+            <ScrollArea className="min-h-0 flex-1">
+              <aside className="px-6 py-4">
+                {displayCrumbs.length === 0 ? (
+                  <Empty>
+                    <EmptyHeader>
+                      <EmptyTitle>{t("detail.breadcrumbs.empty")}</EmptyTitle>
+                    </EmptyHeader>
+                    <EmptyContent>
+                      <Button
+                        variant="link"
+                        size="sm"
+                        onClick={() => {
+                          setFilters([])
+                          setSearch("")
+                        }}
+                      >
+                        {t("detail.breadcrumbs.clearFilters")}
+                      </Button>
+                    </EmptyContent>
+                  </Empty>
+                ) : (
+                  <BreadcrumbTimeline
+                    crumbs={displayCrumbs}
+                    locale={locale}
+                    timeDisplay={timeDisplay}
+                    fullyExpanded
+                    continueLine={false}
+                  />
+                )}
+              </aside>
+            </ScrollArea>
+          </div>
         </div>
       </DrawerContent>
     </Drawer>

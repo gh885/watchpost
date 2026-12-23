@@ -36,6 +36,9 @@ import { IssueParamsSchema, ProjectParamsSchema, SavedViewParamsSchema } from ".
 
 const MAX_IGNORE_LIMIT = 5_256_000
 const MAX_ISSUE_TAG_SUGGESTION_LIMIT = 50
+const TagSuggestionLimitSchema = Schema.optionalKey(
+  Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: MAX_ISSUE_TAG_SUGGESTION_LIMIT })),
+)
 
 const issueIds = Schema.Array(IssueIdSchema).check(Schema.isBetweenLength(1, MAX_PAGE_LIMIT))
 
@@ -217,11 +220,7 @@ export const issuesGroup = HttpApiGroup.make("issues")
       query: Schema.Struct({
         key: Schema.String,
         search: Schema.optionalKey(Schema.String),
-        limit: Schema.optionalKey(
-          Schema.Int.check(
-            Schema.isBetween({ minimum: 1, maximum: MAX_ISSUE_TAG_SUGGESTION_LIMIT }),
-          ),
-        ),
+        limit: TagSuggestionLimitSchema,
       }),
       success: Schema.Struct({
         values: Schema.Array(Schema.Struct({ value: Schema.String, count: Schema.Int })),
@@ -231,11 +230,7 @@ export const issuesGroup = HttpApiGroup.make("issues")
       params: ProjectParamsSchema,
       query: Schema.Struct({
         search: Schema.optionalKey(Schema.String),
-        limit: Schema.optionalKey(
-          Schema.Int.check(
-            Schema.isBetween({ minimum: 1, maximum: MAX_ISSUE_TAG_SUGGESTION_LIMIT }),
-          ),
-        ),
+        limit: TagSuggestionLimitSchema,
       }),
       success: Schema.Struct({
         keys: Schema.Array(Schema.Struct({ value: Schema.String, count: Schema.Int })),

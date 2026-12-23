@@ -10,6 +10,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog.tsx"
+import { Alert, AlertDescription } from "@/components/ui/alert.tsx"
 
 export function ConfirmDialog({
   open,
@@ -45,9 +46,9 @@ export function ConfirmDialog({
           <AlertDialogDescription>{description}</AlertDialogDescription>
         </AlertDialogHeader>
         {error === undefined ? null : (
-          <p role="alert" className="text-sm text-destructive">
-            {error}
-          </p>
+          <Alert variant="destructive">
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
         )}
         <AlertDialogFooter>
           <AlertDialogCancel disabled={pending}>

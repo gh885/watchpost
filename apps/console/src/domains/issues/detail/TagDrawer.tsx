@@ -10,9 +10,17 @@ import { issueQueries } from "#/domains/issues/queries.ts"
 import { compact } from "#/shared/object.ts"
 import { QueryError, QueryPendingSkeleton } from "#/shared/query/QueryFeedback.tsx"
 import { SearchInput } from "#/shared/ui/SearchInput.tsx"
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from "@/components/ui/breadcrumb.tsx"
 import { Button } from "@/components/ui/button.tsx"
-import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer.tsx"
+import { Drawer, DrawerClose, DrawerContent, DrawerTitle } from "@/components/ui/drawer.tsx"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
+import { ScrollArea } from "@/components/ui/scroll-area.tsx"
 
 import { TagOverviewGrid, TagValuesTable } from "./TagDrawerViews.tsx"
 
@@ -97,33 +105,39 @@ export function IssueTagDrawer({
       <DrawerContent>
         <div className="console-issue-detail-tag-drawer flex min-h-0 flex-1 flex-col border-l bg-card">
           <div className="flex h-header shrink-0 items-center gap-2 border-b px-2">
-            <Button
-              variant="ghost"
-              size="sm"
-              onClick={() => {
-                onOpenChange(false)
-              }}
-            >
+            <DrawerClose render={<Button variant="ghost" size="sm" />}>
               <IconClose aria-hidden="true" className="size-3.5" />
               <span>{t("detail.tags.close")}</span>
-            </Button>
+            </DrawerClose>
             <DrawerTitle className="text-sm font-medium">
-              <button
-                type="button"
-                className="cursor-pointer border-0 bg-transparent text-foreground data-[active=false]:text-link"
-                onClick={() => {
-                  onTagKeyChange(undefined)
-                }}
-                data-active={tagKey === undefined}
-              >
-                {t("detail.tags.allTags")}
-              </button>
-              {tagKey !== undefined && (
-                <>
-                  <span aria-hidden="true">/</span>
-                  <span className="text-muted-foreground">{tagKey}</span>
-                </>
-              )}
+              <Breadcrumb>
+                <BreadcrumbList>
+                  <BreadcrumbItem>
+                    {tagKey === undefined ? (
+                      <BreadcrumbPage>{t("detail.tags.allTags")}</BreadcrumbPage>
+                    ) : (
+                      <Button
+                        variant="link"
+                        size="xs"
+                        className="h-auto text-sm font-medium"
+                        onClick={() => {
+                          onTagKeyChange(undefined)
+                        }}
+                      >
+                        {t("detail.tags.allTags")}
+                      </Button>
+                    )}
+                  </BreadcrumbItem>
+                  {tagKey !== undefined && (
+                    <>
+                      <BreadcrumbSeparator>/</BreadcrumbSeparator>
+                      <BreadcrumbItem>
+                        <BreadcrumbPage>{tagKey}</BreadcrumbPage>
+                      </BreadcrumbItem>
+                    </>
+                  )}
+                </BreadcrumbList>
+              </Breadcrumb>
             </DrawerTitle>
           </div>
           <div className="console-issue-detail-tag-drawer-toolbar flex shrink-0 items-center gap-2 px-4 py-2">
@@ -159,28 +173,30 @@ export function IssueTagDrawer({
               })}
             </div>
           </div>
-          <div className="min-h-0 flex-1 overflow-auto px-4 pb-4">
-            {query.isPending ? (
-              <QueryPendingSkeleton />
-            ) : query.isLoadingError ? (
-              <QueryError
-                onRetry={() => {
-                  void query.refetch()
-                }}
-              />
-            ) : query.data.tags.length === 0 ? (
-              <Empty>
-                <EmptyHeader>
-                  <EmptyTitle>{t("detail.tags.empty")}</EmptyTitle>
-                  <EmptyDescription>{t("detail.tags.emptyDescription")}</EmptyDescription>
-                </EmptyHeader>
-              </Empty>
-            ) : tagKey === undefined ? (
-              <TagOverviewGrid tags={query.data.tags} onSelectTag={onTagKeyChange} />
-            ) : (
-              <TagValuesTable tag={query.data.tags[0]} />
-            )}
-          </div>
+          <ScrollArea className="min-h-0 flex-1">
+            <div className="px-4 pb-4">
+              {query.isPending ? (
+                <QueryPendingSkeleton />
+              ) : query.isLoadingError ? (
+                <QueryError
+                  onRetry={() => {
+                    void query.refetch()
+                  }}
+                />
+              ) : query.data.tags.length === 0 ? (
+                <Empty>
+                  <EmptyHeader>
+                    <EmptyTitle>{t("detail.tags.empty")}</EmptyTitle>
+                    <EmptyDescription>{t("detail.tags.emptyDescription")}</EmptyDescription>
+                  </EmptyHeader>
+                </Empty>
+              ) : tagKey === undefined ? (
+                <TagOverviewGrid tags={query.data.tags} onSelectTag={onTagKeyChange} />
+              ) : (
+                <TagValuesTable tag={query.data.tags[0]} />
+              )}
+            </div>
+          </ScrollArea>
           <p className="m-0 shrink-0 border-t px-4 py-2 text-xs text-muted-foreground">
             {t("detail.tags.results", {
               count: tagKey === undefined ? tags.length : (tags[0]?.values.length ?? 0),

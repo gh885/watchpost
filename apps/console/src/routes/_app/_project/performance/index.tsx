@@ -17,9 +17,9 @@ import {
   tracePagingDeps,
   traceWindowDeps,
   traceWindowFilters,
-  type PerformanceSearchPatch,
 } from "#/domains/traces/search.ts"
 import {
+  createTracePatch,
   TracePage,
   traceTableHandlers,
   useTraceRoute,
@@ -71,18 +71,7 @@ function PerformanceOverviewRoute() {
   const sort = search.sort ?? "count"
   const direction = search.direction ?? "desc"
   const offset = search.offset ?? 0
-  const patch = (next: PerformanceSearchPatch, keepOffset = false) => {
-    void navigate({
-      search: (prev) =>
-        parsePerformanceSearch({
-          ...prev,
-          ...next,
-          ...(keepOffset ? {} : { offset: undefined }),
-        }),
-      replace: true,
-      resetScroll: false,
-    })
-  }
+  const patch = createTracePatch(navigate, parsePerformanceSearch)
   const tableHandlers = traceTableHandlers<TransactionSort>(patch)
   const summaryLink: TransactionSummaryLink = (transaction) =>
     compact({

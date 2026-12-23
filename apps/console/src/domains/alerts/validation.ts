@@ -3,36 +3,20 @@ import {
   MAX_ALERT_RULE_NAME_LENGTH,
   MAX_ALERT_THROTTLE_SECONDS,
   MAX_ENVIRONMENT_LENGTH,
-  isAlertWebhookUrl,
   isEmail,
   isEnvironmentName,
-  type AlertAction,
   type CreateAlertRuleArgs,
 } from "@watchpost/contract"
 import { Option } from "effect"
 
+import {
+  buildAlertActions,
+  isValidOptionalWebhookUrl,
+  parseAlertEmails,
+} from "#/shared/alert-actions.ts"
 import { parseStrictInt } from "#/shared/format.ts"
 
 export { MAX_ALERT_RULE_NAME_LENGTH, MAX_ALERT_THROTTLE_SECONDS, MAX_ENVIRONMENT_LENGTH }
-
-function parseAlertEmails(raw: string): readonly string[] {
-  const seen = new Set<string>()
-  const result: string[] = []
-  for (const part of raw.split(",")) {
-    const email = part.trim()
-    if (email === "") continue
-    const key = email.toLowerCase()
-    if (seen.has(key)) continue
-    seen.add(key)
-    result.push(email)
-  }
-  return result
-}
-
-export function isValidWebhookUrl(raw: string): boolean {
-  const trimmed = raw.trim()
-  return trimmed === "" || isAlertWebhookUrl(trimmed)
-}
 
 export type AlertRuleFormValues = {
   readonly name: string
@@ -90,7 +74,7 @@ export function validateAlertThrottle(raw: string): AlertRuleFieldErrorKey | und
 }
 
 export function validateAlertWebhook(raw: string): AlertRuleFieldErrorKey | undefined {
-  return isValidWebhookUrl(raw) ? undefined : "webhookInvalid"
+  return isValidOptionalWebhookUrl(raw) ? undefined : "webhookInvalid"
 }
 
 export function validateAlertEmails(
@@ -98,23 +82,17 @@ export function validateAlertEmails(
   hasWebhook = false,
 ): AlertRuleFieldErrorKey | undefined {
   const emails = parseAlertEmails(raw)
-  for (const email of emails) {
-    if (!isEmail(email)) return "emailInvalid"
-  }
-  const totalActions = emails.length + (hasWebhook ? 1 : 0)
-  return totalActions > MAX_ALERT_ACTIONS ? "tooManyActions" : undefined
+  if (!emails.every(isEmail)) return "emailInvalid"
+  return emails.length + (hasWebhook ? 1 : 0) > MAX_ALERT_ACTIONS ? "tooManyActions" : undefined
 }
 
 export function buildAlertRulePayload(
   values: AlertRuleFormValues,
 ): CreateAlertRuleArgs["payload"] | undefined {
-  const url = values.webhook.trim()
   if (
     validateAlertRuleName(values.name) !== undefined ||
     validateAlertEnvironment(values.environment) !== undefined ||
-    validateAlertThrottle(values.throttleSeconds) !== undefined ||
-    validateAlertWebhook(values.webhook) !== undefined ||
-    validateAlertEmails(values.emails, url !== "") !== undefined
+    validateAlertThrottle(values.throttleSeconds) !== undefined
   ) {
     return undefined
   }
@@ -135,12 +113,9 @@ export function buildAlertRulePayload(
   } else {
     condition = { type: values.type }
   }
+  const actions = buildAlertActions(values.webhook, values.emails, MAX_ALERT_ACTIONS)
+  if (actions === undefined) return undefined
   const environment = values.environment.trim()
-  const actions: AlertAction[] = []
-  if (url !== "") actions.push({ type: "webhook", url })
-  for (const email of parseAlertEmails(values.emails)) {
-    actions.push({ type: "email", to: email })
-  }
   return {
     name: values.name.trim(),
     environment: environment === "" ? Option.none() : Option.some(environment),

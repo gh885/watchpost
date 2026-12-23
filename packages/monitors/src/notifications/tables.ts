@@ -1,5 +1,5 @@
 import { DELIVERY_STATE_VALUES, type AlertActionSchema } from "@watchpost/alerts"
-import { leaseQueueColumns } from "@watchpost/postgres"
+import { deliveryLeaseColumns } from "@watchpost/postgres"
 import { sql } from "drizzle-orm"
 import {
   check,
@@ -8,12 +8,11 @@ import {
   jsonb,
   snakeCase,
   text,
-  timestamp,
   uniqueIndex,
   uuid,
 } from "drizzle-orm/pg-core"
 
-import { MONITOR_KIND_VALUES } from "../crons/model.ts"
+import { MONITOR_KIND_VALUES } from "../shared.ts"
 import {
   MONITOR_NOTIFICATION_EVENT_VALUES,
   type MonitorNotificationPayloadSchema,
@@ -32,9 +31,7 @@ export const monitorNotifications = snakeCase.table(
     target: jsonb().$type<typeof AlertActionSchema.Encoded>().notNull(),
     payload: jsonb().$type<typeof MonitorNotificationPayloadSchema.Encoded>().notNull(),
     state: text({ enum: DELIVERY_STATE_VALUES }).notNull().default("pending"),
-    ...leaseQueueColumns(),
-    createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
-    deliveredAt: timestamp({ withTimezone: true }),
+    ...deliveryLeaseColumns(),
   },
   (table) => [
     uniqueIndex("monitor_notifications_incident_event_action_idx").on(

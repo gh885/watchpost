@@ -1,14 +1,10 @@
-import type {
-  CorruptError,
-  InvalidError,
-  NotFoundError,
-  UnavailableError,
-} from "@watchpost/failure"
+import type { NotFoundError } from "@watchpost/failure"
 import type { Db } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects"
+import type { Cursor, Page } from "@watchpost/wire"
 import { Context, type Effect, type Option } from "effect"
 
-import type { CronCursor, CronPage } from "../crons/service.ts"
+import type { MonitorMutationError, MonitorStoreError, MonitorWriteError } from "../shared.ts"
 import type {
   CreateUptimeMonitorInput,
   UpdateUptimeMonitorInput,
@@ -22,19 +18,15 @@ import type {
   UptimeMonitorId,
 } from "./model.ts"
 
-export type UptimeStoreError = UnavailableError | CorruptError
-export type UptimeWriteError = UptimeStoreError | InvalidError
-export type UptimeMutationError = UptimeWriteError | NotFoundError
-
 export type ListUptimeChecksOptions = {
   readonly status: Option.Option<UptimeCheckStatus>
   readonly limit: number
-  readonly cursor: Option.Option<CronCursor>
+  readonly cursor: Option.Option<Cursor>
 }
 
 export type ListUptimeIncidentsOptions = {
   readonly limit: number
-  readonly cursor: Option.Option<CronCursor>
+  readonly cursor: Option.Option<Cursor>
 }
 
 export type DueUptimeMonitor = {
@@ -66,47 +58,47 @@ export class UptimeMonitorStore extends Context.Service<
   {
     readonly list: (
       projectId: ProjectId,
-    ) => Effect.Effect<readonly UptimeMonitor[], UptimeStoreError, Db>
+    ) => Effect.Effect<readonly UptimeMonitor[], MonitorStoreError, Db>
     readonly get: (
       projectId: ProjectId,
       monitorId: UptimeMonitorId,
-    ) => Effect.Effect<UptimeMonitor, UptimeStoreError | NotFoundError, Db>
+    ) => Effect.Effect<UptimeMonitor, MonitorStoreError | NotFoundError, Db>
     readonly create: (
       projectId: ProjectId,
       input: CreateUptimeMonitorInput,
-    ) => Effect.Effect<UptimeMonitor, UptimeWriteError, Db>
+    ) => Effect.Effect<UptimeMonitor, MonitorWriteError, Db>
     readonly update: (
       projectId: ProjectId,
       monitorId: UptimeMonitorId,
       input: UpdateUptimeMonitorInput,
-    ) => Effect.Effect<UptimeMonitor, UptimeMutationError, Db>
+    ) => Effect.Effect<UptimeMonitor, MonitorMutationError, Db>
     readonly remove: (
       projectId: ProjectId,
       monitorId: UptimeMonitorId,
-    ) => Effect.Effect<void, UptimeStoreError | NotFoundError, Db>
+    ) => Effect.Effect<void, MonitorStoreError | NotFoundError, Db>
     readonly listChecks: (
       projectId: ProjectId,
       monitorId: UptimeMonitorId,
       options: ListUptimeChecksOptions,
-    ) => Effect.Effect<CronPage<UptimeCheck>, UptimeStoreError | NotFoundError, Db>
+    ) => Effect.Effect<Page<UptimeCheck>, MonitorStoreError | NotFoundError, Db>
     readonly listIncidents: (
       projectId: ProjectId,
       monitorId: UptimeMonitorId,
       options: ListUptimeIncidentsOptions,
-    ) => Effect.Effect<CronPage<UptimeIncident>, UptimeStoreError | NotFoundError, Db>
+    ) => Effect.Effect<Page<UptimeIncident>, MonitorStoreError | NotFoundError, Db>
     readonly claimDue: (
       nowSeconds: number,
       limit: number,
-    ) => Effect.Effect<readonly DueUptimeMonitor[], UptimeStoreError>
+    ) => Effect.Effect<readonly DueUptimeMonitor[], MonitorStoreError>
     readonly recordCheckResult: (
       input: RecordUptimeCheckInput,
-    ) => Effect.Effect<boolean, UptimeStoreError>
+    ) => Effect.Effect<boolean, MonitorStoreError>
     readonly prune: (
       before: Date,
       batchSize: number,
     ) => Effect.Effect<
       { readonly checks: number; readonly incidents: number },
-      UptimeStoreError,
+      MonitorStoreError,
       Db
     >
   }

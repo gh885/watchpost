@@ -43,12 +43,12 @@ test("压缩包浏览器报错通过 Debug ID 还原源码上下文并在控制�
 
   const stackSection = page.locator("#stack-trace")
   await expect(stackSection).toBeVisible()
-  await expect(stackSection.locator(".console-issue-detail-diagnostics")).toHaveCount(0)
+  await expect(stackSection.locator('[data-slot="alert"]')).toHaveCount(0)
   await expect(stackSection).toContainText("calculateCartTotal")
   await expect(stackSection).toContainText("submitOrderPayment")
   await expect(stackSection).toContainText("target-entry.ts")
   const collapsedHeaders = stackSection.locator(
-    'button.console-issue-detail-frame-header[aria-expanded="false"]:not([aria-label])',
+    'button.console-issue-detail-frame-header[data-frame-header="true"][aria-expanded="false"]',
   )
   await expect(collapsedHeaders).toHaveCount(2)
   await collapsedHeaders.first().click()
@@ -62,9 +62,7 @@ test("压缩包浏览器报错通过 Debug ID 还原源码上下文并在控制�
   await expect(currentSourceLines.filter({ hasText: "calculateCartTotal" })).toHaveCount(1)
   await expect(currentSourceLines.filter({ hasText: "CheckoutPaymentRejected" })).toHaveCount(1)
 
-  await expect(page.locator(".console-issue-detail-event-user-name")).toHaveText(
-    "checkout-operator",
-  )
+  await expect(page.locator(".console-issue-detail-event")).toContainText("checkout-operator")
   await expect(page.locator("#breadcrumbs")).toContainText("clicked submit payment button")
   await expect(page.locator("#tags")).toContainText("checkout")
   await expect(page.locator("#highlights")).toContainText(release)

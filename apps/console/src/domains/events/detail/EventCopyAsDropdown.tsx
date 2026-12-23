@@ -12,11 +12,9 @@ import {
 
 export function EventCopyAsDropdown({
   children,
-  menu = false,
   size = "sm",
 }: {
   readonly children: ReactNode
-  readonly menu?: boolean
   readonly size?: "sm" | "default"
 }) {
   const { t } = useTranslation("issues")
@@ -33,7 +31,7 @@ export function EventCopyAsDropdown({
         </span>
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" sideOffset={6}>
-        {menu ? <div className="console-issue-detail-stack-menu">{children}</div> : children}
+        {children}
       </DropdownMenuContent>
     </DropdownMenu>
   )

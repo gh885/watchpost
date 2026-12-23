@@ -1,16 +1,16 @@
 import { useSuspenseQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
-import type { CronMonitor, ProjectId } from "@watchpost/contract"
-import { useState } from "react"
+import type {
+  CronMonitor,
+  CronMonitorId,
+  ProjectId,
+  UpdateCronMonitorInput,
+} from "@watchpost/contract"
 import { useTranslation } from "react-i18next"
 
 import { CronMonitorDialog } from "#/domains/monitors/CronMonitorDialog.tsx"
 import { CronMonitorList } from "#/domains/monitors/CronMonitorList.tsx"
-import {
-  MonitorListScreen,
-  submitMonitorDialog,
-  type MonitorDialogState,
-} from "#/domains/monitors/MonitorShared.tsx"
+import { MonitorListScreen } from "#/domains/monitors/MonitorScreens.tsx"
 import {
   monitorQueries,
   useCreateCronMonitor,
@@ -67,51 +67,26 @@ function CronMonitorsScreen({
   readonly canWrite: boolean
 }) {
   const { t } = useTranslation("monitors")
-  const [dialog, setDialog] = useState<MonitorDialogState<CronMonitor>>({ kind: "idle" })
   const create = useCreateCronMonitor(projectId)
   const update = useUpdateCronMonitor(projectId)
 
   return (
-    <MonitorListScreen
+    <MonitorListScreen<CronMonitor, CronMonitorId, UpdateCronMonitorInput>
       title={t("page.title")}
       description={t("page.description")}
       createLabel={t("actions.create")}
+      editError={t("dialog.editTitle")}
+      createError={t("dialog.createTitle")}
       canWrite={canWrite}
-      onCreate={() => {
-        setDialog({ kind: "create" })
-      }}
-      dialog={
-        dialog.kind !== "idle" && (
-          <CronMonitorDialog
-            existing={dialog.kind === "edit" ? dialog.monitor : undefined}
-            onClose={() => {
-              setDialog({ kind: "idle" })
-            }}
-            onSubmit={(payload) =>
-              submitMonitorDialog({
-                dialog,
-                payload,
-                editError: t("dialog.editTitle"),
-                createError: t("dialog.createTitle"),
-                onUpdate: update.mutateAsync,
-                onCreate: create.mutateAsync,
-                onDone: () => {
-                  setDialog({ kind: "idle" })
-                },
-              })
-            }
-          />
-        )
-      }
-    >
-      <CronMonitorsContent
-        projectId={projectId}
-        canWrite={canWrite}
-        onEdit={(monitor) => {
-          setDialog({ kind: "edit", monitor })
-        }}
-      />
-    </MonitorListScreen>
+      onCreate={create.mutateAsync}
+      onUpdate={update.mutateAsync}
+      renderList={(onEdit) => (
+        <CronMonitorsContent projectId={projectId} canWrite={canWrite} onEdit={onEdit} />
+      )}
+      renderDialog={({ existing, onClose, onSubmit }) => (
+        <CronMonitorDialog existing={existing} onClose={onClose} onSubmit={onSubmit} />
+      )}
+    />
   )
 }
 

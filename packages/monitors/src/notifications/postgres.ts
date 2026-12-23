@@ -4,18 +4,14 @@ import {
   Db,
   atDatabase,
   atDecode,
-  claimLeaseDecoded,
-  completeLease,
   decodeRow,
   decodeRows,
-  deleteInBatches,
+  deliveryLeaseOps,
   epochOf,
   epochOfNullable,
-  exhaustLease,
-  failLease,
   type Queryable,
 } from "@watchpost/postgres"
-import { and, desc, eq, inArray, lt, sql } from "drizzle-orm"
+import { and, desc, eq } from "drizzle-orm"
 import { Effect, Layer, Schema } from "effect"
 
 import {
@@ -75,20 +71,16 @@ export const monitorNotificationOutboxLayer = Layer.effect(
   Effect.gen(function* () {
     const database = yield* Database
     return MonitorNotificationOutbox.of({
-      claim: Effect.fn("MonitorNotificationOutbox.claim")(function* (leaseSeconds) {
-        return yield* claimLeaseDecoded(
-          database,
-          monitorNotifications,
-          leaseSeconds,
-          (db, id, values) =>
-            db
-              .update(monitorNotifications)
-              .set(values)
-              .where(eq(monitorNotifications.id, id))
-              .returning()
-              .pipe(atDatabase),
-          decodeClaimed,
-        )
+      ...deliveryLeaseOps(database, monitorNotifications, {
+        spanPrefix: "MonitorNotificationOutbox",
+        claimRow: (db, id, values) =>
+          db
+            .update(monitorNotifications)
+            .set(values)
+            .where(eq(monitorNotifications.id, id))
+            .returning()
+            .pipe(atDatabase),
+        decode: decodeClaimed,
       }),
 
       listByMonitor: Effect.fn("MonitorNotificationOutbox.listByMonitor")(
@@ -122,36 +114,6 @@ export const monitorNotificationOutboxLayer = Layer.effect(
           return yield* decodeDeliveries(rows)
         },
       ),
-
-      complete: Effect.fn("MonitorNotificationOutbox.complete")(function* (delivery) {
-        return yield* completeLease(
-          yield* Db,
-          monitorNotifications,
-          delivery,
-          "delivered",
-          sql`delivered_at = now()`,
-        )
-      }),
-
-      fail: Effect.fn("MonitorNotificationOutbox.fail")(function* (delivery, options) {
-        return yield* failLease(yield* Db, monitorNotifications, delivery, {
-          retryAfter: options.retryAfter,
-          lastError: options.reason,
-        })
-      }),
-
-      exhaust: Effect.fn("MonitorNotificationOutbox.exhaust")(function* (delivery) {
-        return yield* exhaustLease(yield* Db, monitorNotifications, delivery)
-      }),
-
-      prune: Effect.fn("MonitorNotificationOutbox.prune")(function* (before, batchSize) {
-        return yield* deleteInBatches(
-          yield* Db,
-          monitorNotifications,
-          sql`${inArray(monitorNotifications.state, ["delivered", "failed"])} and ${lt(monitorNotifications.createdAt, before)}`,
-          batchSize,
-        )
-      }),
     })
   }),
 )

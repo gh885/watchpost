@@ -4,18 +4,10 @@ import { useTranslation } from "react-i18next"
 
 import type { IssueArchiveOptions } from "#/domains/issues/queries.ts"
 import { compact } from "#/shared/object.ts"
-import { AppForm, useAppForm } from "@/components/form/form.tsx"
+import { FormDialog } from "#/shared/ui/FormDialog.tsx"
+import { useAppForm } from "@/components/form/form.tsx"
 import type { SelectFieldOption } from "@/components/form/select-field.tsx"
 import { Alert, AlertDescription } from "@/components/ui/alert.tsx"
-import { Button } from "@/components/ui/button.tsx"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog.tsx"
 
 import { archiveWindowLabel, IGNORE_WINDOWS } from "./archive-labels.ts"
 
@@ -64,43 +56,31 @@ export function IgnoreDurationDialog({
   })
 
   return (
-    <Dialog
-      open
-      onOpenChange={(next) => {
-        if (!next) onClose()
-      }}
+    <FormDialog
+      title={t("feed.archive.durationTitle")}
+      description={t("feed.archive.durationDescription")}
+      form={form}
+      onClose={onClose}
+      cancelLabel={t("feed.archive.cancel")}
+      submitLabel={t("feed.archive.submit")}
     >
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{t("feed.archive.durationTitle")}</DialogTitle>
-          <DialogDescription>{t("feed.archive.durationDescription")}</DialogDescription>
-        </DialogHeader>
-        <AppForm form={form} className="flex flex-col gap-4">
-          <form.AppField name="date">
-            {(field) => <field.TextField label={t("feed.archive.date")} type="date" />}
-          </form.AppField>
-          <form.AppField name="time">
-            {(field) => <field.TextField label={t("feed.archive.timeUtc")} type="time" />}
-          </form.AppField>
-          <form.Subscribe selector={(state) => state.errors}>
-            {(errors) => {
-              const message = errors.find((error): error is string => typeof error === "string")
-              return message === undefined ? null : (
-                <Alert variant="destructive">
-                  <AlertDescription>{message}</AlertDescription>
-                </Alert>
-              )
-            }}
-          </form.Subscribe>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose}>
-              {t("feed.archive.cancel")}
-            </Button>
-            <form.SubmitButton>{t("feed.archive.submit")}</form.SubmitButton>
-          </DialogFooter>
-        </AppForm>
-      </DialogContent>
-    </Dialog>
+      <form.AppField name="date">
+        {(field) => <field.TextField label={t("feed.archive.date")} type="date" />}
+      </form.AppField>
+      <form.AppField name="time">
+        {(field) => <field.TextField label={t("feed.archive.timeUtc")} type="time" />}
+      </form.AppField>
+      <form.Subscribe selector={(state) => state.errors}>
+        {(errors) => {
+          const message = errors.find((error): error is string => typeof error === "string")
+          return message === undefined ? null : (
+            <Alert variant="destructive">
+              <AlertDescription>{message}</AlertDescription>
+            </Alert>
+          )
+        }}
+      </form.Subscribe>
+    </FormDialog>
   )
 }
 
@@ -141,57 +121,43 @@ export function IgnoreCountDialog({
   })
 
   return (
-    <Dialog
-      open
-      onOpenChange={(next) => {
-        if (!next) onClose()
-      }}
+    <FormDialog
+      title={kind === "count" ? t("feed.archive.countTitle") : t("feed.archive.userCountTitle")}
+      form={form}
+      onClose={onClose}
+      cancelLabel={t("feed.archive.cancel")}
+      submitLabel={t("feed.archive.submit")}
     >
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>
-            {kind === "count" ? t("feed.archive.countTitle") : t("feed.archive.userCountTitle")}
-          </DialogTitle>
-        </DialogHeader>
-        <AppForm form={form} className="flex flex-col gap-4">
-          <form.AppField
-            name="count"
-            validators={{
-              onDynamic: ({ value }) => {
-                const parsed = Number(value)
-                return Number.isInteger(parsed) && parsed > 0
-                  ? undefined
-                  : t("feed.archive.invalidCount")
-              },
-            }}
-          >
-            {(field) => (
-              <field.TextField
-                label={
-                  kind === "count" ? t("feed.archive.countLabel") : t("feed.archive.userCountLabel")
-                }
-                type="number"
-                min={1}
-              />
-            )}
-          </form.AppField>
-          <form.AppField name="windowValue">
-            {(field) => (
-              <field.SelectField
-                label={t("feed.archive.windowLabel")}
-                description={t("feed.archive.windowHelp")}
-                options={windowOptions}
-              />
-            )}
-          </form.AppField>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose}>
-              {t("feed.archive.cancel")}
-            </Button>
-            <form.SubmitButton>{t("feed.archive.submit")}</form.SubmitButton>
-          </DialogFooter>
-        </AppForm>
-      </DialogContent>
-    </Dialog>
+      <form.AppField
+        name="count"
+        validators={{
+          onDynamic: ({ value }) => {
+            const parsed = Number(value)
+            return Number.isInteger(parsed) && parsed > 0
+              ? undefined
+              : t("feed.archive.invalidCount")
+          },
+        }}
+      >
+        {(field) => (
+          <field.TextField
+            label={
+              kind === "count" ? t("feed.archive.countLabel") : t("feed.archive.userCountLabel")
+            }
+            type="number"
+            min={1}
+          />
+        )}
+      </form.AppField>
+      <form.AppField name="windowValue">
+        {(field) => (
+          <field.SelectField
+            label={t("feed.archive.windowLabel")}
+            description={t("feed.archive.windowHelp")}
+            options={windowOptions}
+          />
+        )}
+      </form.AppField>
+    </FormDialog>
   )
 }

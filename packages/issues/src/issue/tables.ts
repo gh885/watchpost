@@ -1,4 +1,5 @@
 import { EVENT_TYPE_VALUES, LEVEL_VALUES, type Location } from "@watchpost/events/interfaces"
+import { enumCheck } from "@watchpost/postgres"
 import { sql } from "drizzle-orm"
 import {
   check,
@@ -77,24 +78,8 @@ export const issues = snakeCase.table(
       table.lastSeen.desc(),
       table.id.desc(),
     ),
-    check(
-      "issues_status_check",
-      sql`${table.status} in (${sql
-        .join(
-          ISSUE_STATUS_VALUES.map((value) => sql`${value}`),
-          sql`, `,
-        )
-        .inlineParams()})`,
-    ),
-    check(
-      "issues_priority_check",
-      sql`${table.priority} in (${sql
-        .join(
-          ISSUE_PRIORITY_VALUES.map((value) => sql`${value}`),
-          sql`, `,
-        )
-        .inlineParams()})`,
-    ),
+    enumCheck("issues_status_check", table.status, ISSUE_STATUS_VALUES),
+    enumCheck("issues_priority_check", table.priority, ISSUE_PRIORITY_VALUES),
     check("issues_count_check", sql`${table.count} >= 0`),
     check(
       "issues_ignore_check",
@@ -103,24 +88,8 @@ export const issues = snakeCase.table(
         and (${table.ignoreUserCount} is null or ${table.ignoreUserCount} > 0)
         and (${table.ignoreUserWindow} is null or ${table.ignoreUserWindow} > 0)`,
     ),
-    check(
-      "issues_category_check",
-      sql`${table.issueCategory} in (${sql
-        .join(
-          ISSUE_CATEGORY_VALUES.map((value) => sql`${value}`),
-          sql`, `,
-        )
-        .inlineParams()})`,
-    ),
-    check(
-      "issues_type_check",
-      sql`${table.issueType} in (${sql
-        .join(
-          ISSUE_TYPE_VALUES.map((value) => sql`${value}`),
-          sql`, `,
-        )
-        .inlineParams()})`,
-    ),
+    enumCheck("issues_category_check", table.issueCategory, ISSUE_CATEGORY_VALUES),
+    enumCheck("issues_type_check", table.issueType, ISSUE_TYPE_VALUES),
     check("issues_seen_order_check", sql`${table.firstSeen} <= ${table.lastSeen}`),
   ],
 )

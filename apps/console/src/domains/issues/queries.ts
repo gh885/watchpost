@@ -27,7 +27,7 @@ import { runApi, type ApiClient } from "#/shared/api/client.ts"
 import { resolveRangeWindow } from "#/shared/format.ts"
 import { compact } from "#/shared/object.ts"
 import { useInvalidatingMutation } from "#/shared/query/mutations.ts"
-import { hasId, initialCursor, projectScope } from "#/shared/query/queries.ts"
+import { dedupePages, hasId, initialCursor, projectScope } from "#/shared/query/queries.ts"
 
 export type IssueArchiveOptions = {
   readonly ignoreDuration?: number
@@ -77,7 +77,7 @@ const issueParams = (projectId: ProjectId, issueId: IssueId) => ({
 })
 
 const issuePagedQuery = <TPage extends { readonly nextCursor: Option.Option<Cursor> }, TError>(
-  key: string,
+  key: readonly unknown[],
   projectId: ProjectId | undefined,
   issueId: IssueId | undefined,
   fetchPage: (
@@ -87,8 +87,8 @@ const issuePagedQuery = <TPage extends { readonly nextCursor: Option.Option<Curs
   ) => Effect.Effect<TPage, TError>,
 ) =>
   infiniteQueryOptions({
-    queryKey: [...issueQueries.detailScope(projectId, issueId), key] as const,
-    initialPageParam: undefined as Cursor | undefined,
+    queryKey: [...issueQueries.detailScope(projectId, issueId), ...key] as const,
+    initialPageParam: initialCursor,
     queryFn:
       hasId(projectId) && hasId(issueId)
         ? ({ pageParam, signal }) =>
@@ -128,11 +128,12 @@ export const issueQueries = {
             }
           : skipToken,
       getNextPageParam: (page) => Option.getOrUndefined(page.nextCursor),
-      select: (data) => [
-        ...new Map(
-          data.pages.flatMap((page) => page.issues).map((issue) => [issue.id, issue]),
-        ).values(),
-      ],
+      select: (data) =>
+        dedupePages(
+          data.pages,
+          (page) => page.issues,
+          (issue) => issue.id,
+        ),
     }),
   details: (projectId?: ProjectId) => [...issueQueries.all(projectId), "detail"] as const,
   detailScope: (projectId?: ProjectId, issueId?: IssueId) =>
@@ -225,29 +226,18 @@ export const issueQueries = {
       getNextPageParam: (page) => Option.getOrUndefined(page.nextCursor),
     }),
   occurrences: (projectId?: ProjectId, issueId?: IssueId, filters: IssueOccurrenceFilters = {}) =>
-    infiniteQueryOptions({
-      queryKey: [...issueQueries.detailScope(projectId, issueId), "occurrences", filters] as const,
-      initialPageParam: undefined as Cursor | undefined,
-      queryFn:
-        hasId(projectId) && hasId(issueId)
-          ? ({ pageParam, signal }) =>
-              runApi(
-                (api) =>
-                  api.issues.listIssueOccurrences({
-                    params: issueParams(projectId, issueId),
-                    query: compact({ ...filters, cursor: pageParam, limit: 25 }),
-                  }),
-                signal,
-              )
-          : skipToken,
-      getNextPageParam: (page) => Option.getOrUndefined(page.nextCursor),
-    }),
+    issuePagedQuery(["occurrences", filters], projectId, issueId, (api, params, cursor) =>
+      api.issues.listIssueOccurrences({
+        params,
+        query: compact({ ...filters, cursor, limit: 25 }),
+      }),
+    ),
   attachments: (projectId?: ProjectId, issueId?: IssueId) =>
-    issuePagedQuery("attachments", projectId, issueId, (api, params, cursor) =>
+    issuePagedQuery(["attachments"], projectId, issueId, (api, params, cursor) =>
       api.issues.listIssueAttachments({ params, query: compact({ cursor, limit: 25 }) }),
     ),
   feedback: (projectId?: ProjectId, issueId?: IssueId) =>
-    issuePagedQuery("feedback", projectId, issueId, (api, params, cursor) =>
+    issuePagedQuery(["feedback"], projectId, issueId, (api, params, cursor) =>
       api.issues.listIssueFeedback({ params, query: compact({ cursor, limit: 25 }) }),
     ),
   merges: (projectId?: ProjectId, issueId?: IssueId) =>

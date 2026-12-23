@@ -2,6 +2,7 @@ import { VITAL_SPECS, type TraceSpan } from "@watchpost/contract"
 import { useTranslation } from "react-i18next"
 
 import { formatTraceDuration } from "#/domains/traces/format.ts"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip.tsx"
 
 export type VitalStatus = "good" | "meh" | "poor" | "none"
 
@@ -124,17 +125,24 @@ export function TraceVitalPill({ vital }: { readonly vital: PlacedVital }) {
       : vital.key === "fcp"
         ? t("detail.trace.vital.fcp")
         : t("detail.trace.vital.ttfb")
+  const label = t("detail.trace.vital.tooltip", {
+    name,
+    value: formatTraceDuration(vital.valueMs),
+  })
   return (
-    <span
-      className="console-issue-detail-trace-vital-pill"
-      data-status={vital.status}
-      style={{ left: `${Math.min(96, Math.max(4, vital.percent))}%` }}
-      title={t("detail.trace.vital.tooltip", {
-        name,
-        value: formatTraceDuration(vital.valueMs),
-      })}
-    >
-      {vital.label}
-    </span>
+    <Tooltip>
+      <TooltipTrigger
+        render={
+          <span
+            className="console-issue-detail-trace-vital-pill"
+            data-status={vital.status}
+            style={{ left: `${Math.min(96, Math.max(4, vital.percent))}%` }}
+          />
+        }
+      >
+        {vital.label}
+      </TooltipTrigger>
+      <TooltipContent>{label}</TooltipContent>
+    </Tooltip>
   )
 }

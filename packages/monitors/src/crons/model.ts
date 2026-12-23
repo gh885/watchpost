@@ -3,6 +3,14 @@ import { EnvironmentNameSchema, TimestampSchema, TraceIdSchema } from "@watchpos
 import { MAX_SLUG_LENGTH, ProjectIdSchema } from "@watchpost/projects"
 import { Schema } from "effect"
 
+import {
+  MAX_MONITOR_ACTIONS,
+  MONITOR_STATUS_VALUES,
+  MonitorNameSchema,
+  MonitorStatusSchema,
+  type MonitorStatus,
+} from "../shared.ts"
+
 export const CronMonitorIdSchema = Schema.String.check(Schema.isUUID()).pipe(
   Schema.brand("CronMonitorId"),
 )
@@ -30,18 +38,15 @@ export const MAX_RUNTIME_MINUTES = 10_080
 export const DEFAULT_FAILURE_THRESHOLD = 1
 export const DEFAULT_RECOVERY_THRESHOLD = 1
 export const MAX_THRESHOLD = 720
-export const DEFAULT_MONITOR_ENVIRONMENT = "production"
 export const DEFAULT_TIMEZONE = "UTC"
-export const MAX_MONITOR_NAME_LENGTH = 128
-export const MAX_MONITOR_ACTIONS = 20
 
 export const INTERVAL_UNIT_VALUES = ["minute", "hour", "day", "week", "month", "year"] as const
 export const IntervalUnitSchema = Schema.Literals(INTERVAL_UNIT_VALUES)
 export type IntervalUnit = typeof IntervalUnitSchema.Type
 
-export const CRON_MONITOR_STATUS_VALUES = ["active", "disabled"] as const
-export const CronMonitorStatusSchema = Schema.Literals(CRON_MONITOR_STATUS_VALUES)
-export type CronMonitorStatus = typeof CronMonitorStatusSchema.Type
+export const CRON_MONITOR_STATUS_VALUES = MONITOR_STATUS_VALUES
+export const CronMonitorStatusSchema = MonitorStatusSchema
+export type CronMonitorStatus = MonitorStatus
 
 export const CRON_ENV_STATUS_VALUES = ["active", "ok", "error"] as const
 export const CronEnvStatusSchema = Schema.Literals(CRON_ENV_STATUS_VALUES)
@@ -50,11 +55,6 @@ export type CronEnvStatus = typeof CronEnvStatusSchema.Type
 export const CHECKIN_STATUS_VALUES = ["ok", "error", "in_progress", "missed", "timeout"] as const
 export const CheckInStatusSchema = Schema.Literals(CHECKIN_STATUS_VALUES)
 export type CheckInStatus = typeof CheckInStatusSchema.Type
-
-export const MonitorNameSchema = Schema.String.check(
-  Schema.isMinLength(1),
-  Schema.isMaxLength(MAX_MONITOR_NAME_LENGTH),
-)
 
 export const MonitorSlugSchema = Schema.String.check(
   Schema.isMinLength(1),
@@ -185,9 +185,5 @@ export const UpdateCronMonitorInputSchema = Schema.Struct({
   alert_actions: Schema.Array(AlertActionSchema).check(Schema.isMaxLength(MAX_MONITOR_ACTIONS)),
 })
 export type UpdateCronMonitorInput = typeof UpdateCronMonitorInputSchema.Type
-
-export const MONITOR_KIND_VALUES = ["cron", "uptime"] as const
-export const MonitorKindSchema = Schema.Literals(MONITOR_KIND_VALUES)
-export type MonitorKind = typeof MonitorKindSchema.Type
 
 export { AlertActionSchema, DeliveryStateSchema }

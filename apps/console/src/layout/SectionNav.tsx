@@ -23,6 +23,8 @@ import {
   CollapsibleContent,
   CollapsibleTrigger,
 } from "@/components/ui/collapsible.tsx"
+import { ScrollArea } from "@/components/ui/scroll-area.tsx"
+import { Separator } from "@/components/ui/separator.tsx"
 import { Sheet, SheetContent, SheetDescription, SheetTitle } from "@/components/ui/sheet.tsx"
 import {
   Sidebar,
@@ -37,8 +39,6 @@ import {
 import { issueViewLabel, sectionLabel, useActiveSettingsScope, type SectionId } from "./nav.ts"
 import { NavRail } from "./NavRail.tsx"
 import { settingsGroups, settingsScopeLabel } from "./settings-nav.ts"
-
-const DIVIDER = "h-px box-content border-b border-border-secondary"
 
 export function SectionNav({ section }: { readonly section: SectionId }) {
   const { t } = useTranslation("nav")
@@ -255,26 +255,30 @@ function SettingsNavigation() {
   )
 
   return (
-    <div className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-1 py-2">
-      {groups.map((group, index) => (
-        <div key={group.id} className="console-settings-group">
-          {index === 0 ? (
-            renderItems(group.items)
-          ) : (
-            <>
-              <div className={`${DIVIDER} my-2 mr-2 ml-9`} />
-              <Collapsible defaultOpen>
-                <CollapsibleTrigger className="console-navigation-group">
-                  <IconChevron aria-hidden="true" direction="down" />
-                  <span>{group.title}</span>
-                </CollapsibleTrigger>
-                <CollapsibleContent>{renderItems(group.items)}</CollapsibleContent>
-              </Collapsible>
-            </>
-          )}
-        </div>
-      ))}
-    </div>
+    <ScrollArea className="min-h-0 flex-1">
+      <div className="px-1 py-2">
+        {groups.map((group, index) => (
+          <div key={group.id} className="console-settings-group">
+            {index === 0 ? (
+              renderItems(group.items)
+            ) : (
+              <>
+                <div className="my-2 mr-2 ml-9">
+                  <Separator />
+                </div>
+                <Collapsible defaultOpen>
+                  <CollapsibleTrigger className="console-navigation-group">
+                    <IconChevron aria-hidden="true" direction="down" />
+                    <span>{group.title}</span>
+                  </CollapsibleTrigger>
+                  <CollapsibleContent>{renderItems(group.items)}</CollapsibleContent>
+                </Collapsible>
+              </>
+            )}
+          </div>
+        ))}
+      </div>
+    </ScrollArea>
   )
 }
 
@@ -309,9 +313,13 @@ function IssueNavigation() {
   return (
     <div className="px-1 py-2">
       {menu(["feed"])}
-      <div className={`${DIVIDER} m-2`} />
+      <div className="m-2">
+        <Separator />
+      </div>
       {menu(["errors", "metrics", "warnings", "feedback"])}
-      <div className={`${DIVIDER} m-2`} />
+      <div className="m-2">
+        <Separator />
+      </div>
       <Collapsible defaultOpen>
         <CollapsibleTrigger className="console-navigation-group">
           <IconChevron aria-hidden="true" direction="down" />
@@ -319,7 +327,9 @@ function IssueNavigation() {
         </CollapsibleTrigger>
         <CollapsibleContent>{menu(["autofix", "recent"])}</CollapsibleContent>
       </Collapsible>
-      <div className={`${DIVIDER} m-2`} />
+      <div className="m-2">
+        <Separator />
+      </div>
       {menu(["views"])}
       <SidebarMenu>
         {saved.data?.views.map((view) => (

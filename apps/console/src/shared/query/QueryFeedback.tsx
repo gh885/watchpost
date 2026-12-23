@@ -3,6 +3,7 @@ import { Suspense, type ReactNode } from "react"
 import { ErrorBoundary } from "react-error-boundary"
 import { useTranslation } from "react-i18next"
 
+import { Alert, AlertAction, AlertDescription } from "@/components/ui/alert.tsx"
 import { Button } from "@/components/ui/button.tsx"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
 import { Skeleton } from "@/components/ui/skeleton.tsx"
@@ -24,25 +25,27 @@ export function QueryPendingSkeleton({
 
 export function RefetchErrorBanner({
   onRetry,
-  className = "flex items-center justify-between gap-4 border-b bg-card px-4 py-2 text-sm text-destructive",
+  className,
 }: {
   readonly onRetry: () => unknown
   readonly className?: string
 }) {
   const { t } = useTranslation("common")
   return (
-    <div role="alert" className={className}>
-      <span>{t("query.errorDescription")}</span>
-      <Button
-        variant="outline"
-        size="sm"
-        onClick={() => {
-          void onRetry()
-        }}
-      >
-        {t("query.retry")}
-      </Button>
-    </div>
+    <Alert variant="destructive" className={className}>
+      <AlertDescription className="text-sm">{t("query.errorDescription")}</AlertDescription>
+      <AlertAction>
+        <Button
+          variant="outline"
+          size="sm"
+          onClick={() => {
+            void onRetry()
+          }}
+        >
+          {t("query.retry")}
+        </Button>
+      </AlertAction>
+    </Alert>
   )
 }
 

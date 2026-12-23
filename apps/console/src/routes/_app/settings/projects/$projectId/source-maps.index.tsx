@@ -18,6 +18,14 @@ import { SearchInput } from "#/shared/ui/SearchInput.tsx"
 import { SettingsPage } from "#/shared/ui/SettingsCard.tsx"
 import { Badge } from "@/components/ui/badge.tsx"
 import { Button } from "@/components/ui/button.tsx"
+import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card.tsx"
+import {
+  Empty,
+  EmptyContent,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from "@/components/ui/empty.tsx"
 
 export const Route = createFileRoute("/_app/settings/projects/$projectId/source-maps/")({
   validateSearch: parseSourceMapsSearch,
@@ -66,90 +74,101 @@ function ProjectSourceMapsRoute() {
           const uploaded = bundles.data.pages.flatMap((page) => page.bundles)
           if (uploaded.length === 0) {
             return (
-              <section className="rounded-md border border-dashed p-8 text-center">
-                <h2 className="text-base font-semibold">
-                  {search.query === undefined
-                    ? t("sourceMaps.emptyTitle")
-                    : t("sourceMaps.emptySearchTitle")}
-                </h2>
-                <p className="mt-2 text-sm text-muted-foreground">
-                  {search.query === undefined ? (
-                    t("sourceMaps.emptyDescription")
-                  ) : (
-                    <button
-                      type="button"
-                      className="underline underline-offset-2"
-                      onClick={() => {
-                        applyQuery("")
-                        setDraft("")
-                      }}
-                    >
-                      {t("sourceMaps.clearSearch")}
-                    </button>
+              <div className="rounded-lg border border-dashed">
+                <Empty>
+                  <EmptyHeader>
+                    <EmptyTitle>
+                      {search.query === undefined
+                        ? t("sourceMaps.emptyTitle")
+                        : t("sourceMaps.emptySearchTitle")}
+                    </EmptyTitle>
+                    {search.query === undefined && (
+                      <EmptyDescription>{t("sourceMaps.emptyDescription")}</EmptyDescription>
+                    )}
+                  </EmptyHeader>
+                  {search.query !== undefined && (
+                    <EmptyContent>
+                      <Button
+                        variant="outline"
+                        size="sm"
+                        onClick={() => {
+                          applyQuery("")
+                          setDraft("")
+                        }}
+                      >
+                        {t("sourceMaps.clearSearch")}
+                      </Button>
+                    </EmptyContent>
                   )}
-                </p>
-              </section>
+                </Empty>
+              </div>
             )
           }
           return (
             <ul className="flex flex-col gap-4">
               {uploaded.map((bundle) => (
-                <li
-                  key={bundle.bundleId}
-                  className="flex flex-col overflow-hidden rounded-md border bg-card"
-                >
-                  <header className="flex items-center justify-between gap-4 border-b px-4 py-2">
-                    <Link
-                      to="/settings/projects/$projectId/source-maps/$bundleId"
-                      params={{ projectId, bundleId: bundle.bundleId }}
-                      className="flex min-w-0 items-center gap-2 text-sm font-medium hover:underline"
-                    >
-                      <IconUpload aria-hidden="true" />
-                      <span className="truncate">
-                        {t("sourceMaps.uploadTitle", {
-                          date: formatTime(bundle.dateUploaded / 1000, i18n.language),
-                          count: bundle.fileCount,
-                        })}
-                      </span>
-                    </Link>
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      disabled={remove.isPending}
-                      onClick={() => {
-                        setDeleting(bundle.bundleId)
-                      }}
-                    >
-                      <IconDelete aria-hidden="true" />
-                      {t("sourceMaps.delete")}
-                    </Button>
-                  </header>
-                  <BundleMetaList
-                    className="px-4 py-3"
-                    rows={[
-                      {
-                        label: t("sourceMaps.uploadId"),
-                        value: bundle.bundleId,
-                        className: "min-w-0 font-mono text-xs break-all",
-                      },
-                      {
-                        label: t("sourceMaps.debugIds"),
-                        value: <DebugIdList debugIds={bundle.debugIds} />,
-                        className: "flex min-w-0 flex-wrap gap-1",
-                      },
-                      { label: t("sourceMaps.size"), value: formatBytes(bundle.size) },
-                      ...(bundle.hasDebugIds
-                        ? []
-                        : [
-                            {
-                              label: t("sourceMaps.status"),
-                              value: (
-                                <Badge variant="outline">{t("sourceMaps.withoutDebugIds")}</Badge>
-                              ),
-                            },
-                          ]),
-                    ]}
-                  />
+                <li key={bundle.bundleId}>
+                  <Card size="sm">
+                    <CardHeader className="items-center">
+                      <CardTitle className="min-w-0 text-sm">
+                        <Link
+                          to="/settings/projects/$projectId/source-maps/$bundleId"
+                          params={{ projectId, bundleId: bundle.bundleId }}
+                          className="flex min-w-0 items-center gap-2 hover:underline"
+                        >
+                          <IconUpload aria-hidden="true" />
+                          <span className="truncate">
+                            {t("sourceMaps.uploadTitle", {
+                              date: formatTime(bundle.dateUploaded / 1000, i18n.language),
+                              count: bundle.fileCount,
+                            })}
+                          </span>
+                        </Link>
+                      </CardTitle>
+                      <CardAction>
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          disabled={remove.isPending}
+                          onClick={() => {
+                            setDeleting(bundle.bundleId)
+                          }}
+                        >
+                          <IconDelete aria-hidden="true" />
+                          {t("sourceMaps.delete")}
+                        </Button>
+                      </CardAction>
+                    </CardHeader>
+                    <CardContent className="py-3">
+                      <BundleMetaList
+                        rows={[
+                          {
+                            label: t("sourceMaps.uploadId"),
+                            value: bundle.bundleId,
+                            className: "min-w-0 font-mono text-xs break-all",
+                          },
+                          {
+                            label: t("sourceMaps.debugIds"),
+                            value: <DebugIdList debugIds={bundle.debugIds} />,
+                            className: "flex min-w-0 flex-wrap gap-1",
+                          },
+                          { label: t("sourceMaps.size"), value: formatBytes(bundle.size) },
+                          ...(bundle.hasDebugIds
+                            ? []
+                            : [
+                                {
+                                  label: t("sourceMaps.status"),
+                                  value: (
+                                    <Badge variant="outline">
+                                      {t("sourceMaps.withoutDebugIds")}
+                                    </Badge>
+                                  ),
+                                },
+                              ]),
+                        ]}
+                      />
+                    </CardContent>
+                  </Card>
                 </li>
               ))}
             </ul>

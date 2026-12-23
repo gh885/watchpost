@@ -61,9 +61,6 @@ const normalizeBreadcrumbType = (rawType: string, category: Option.Option<string
   })
 }
 
-const breadcrumbData = (value: unknown): Option.Option<Readonly<Record<string, unknown>>> =>
-  Option.map(asRecord(value), (record) => record)
-
 const breadcrumbTimestamp = (value: unknown): Option.Option<number> =>
   typeof value === "number" && Number.isFinite(value) ? Option.some(value) : Option.none()
 
@@ -82,7 +79,7 @@ export function breadcrumbsFrom(raw: Raw): readonly BreadcrumbView[] {
         timestamp: breadcrumbTimestamp(record.value.timestamp),
         message: asText(record.value.message),
         level: asText(record.value.level),
-        data: breadcrumbData(record.value.data),
+        data: asRecord(record.value.data),
         virtual: false,
       },
     ]

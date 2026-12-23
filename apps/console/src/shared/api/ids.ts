@@ -13,6 +13,8 @@ import { Option, Schema } from "effect"
 
 export const decodeOrganizationId = Schema.decodeSync(OrganizationIdSchema)
 export const decodeTeamId = Schema.decodeSync(TeamIdSchema)
+export const decodeSpanIdOption = Schema.decodeUnknownOption(SpanIdSchema)
+export const decodeTraceIdOption = Schema.decodeUnknownOption(TraceIdSchema)
 
 const parseId = <A>(decode: (value: string) => Option.Option<A>, value: string): A | false =>
   Option.getOrElse(decode(value), () => false)
@@ -23,10 +25,7 @@ export const parseIssueId = (value: string) =>
   parseId(Schema.decodeUnknownOption(IssueIdSchema), value)
 export const parseEventId = (value: string) =>
   parseId(Schema.decodeUnknownOption(EventIdSchema), value)
-export const parseSpanId = (value: string) =>
-  parseId(Schema.decodeUnknownOption(SpanIdSchema), value)
-export const parseTraceId = (value: string) =>
-  parseId(Schema.decodeUnknownOption(TraceIdSchema), value)
+export const parseTraceId = (value: string) => parseId(decodeTraceIdOption, value)
 export const parseCronMonitorId = (value: string) =>
   parseId(Schema.decodeUnknownOption(CronMonitorIdSchema), value)
 export const parseUptimeMonitorId = (value: string) =>

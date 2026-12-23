@@ -34,6 +34,7 @@ export {
   DeliveryRecordSchema,
   NOTIFICATION_PAYLOAD_VERSION,
   NotificationPayloadSchema,
+  deliveryRecordBaseFields,
   type DeliveryRecord,
   type NotificationPayload,
 } from "./outbox/model.ts"

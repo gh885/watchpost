@@ -1,12 +1,12 @@
 import { CorruptError } from "@watchpost/failure"
-import { Db, atDatabase } from "@watchpost/postgres"
+import { Db, atDatabase, toNullableDate } from "@watchpost/postgres"
 import { asc, eq, sql } from "drizzle-orm"
 import { Effect, Option } from "effect"
 
 import { prepareReleaseCommits } from "../commits.ts"
 import type { CommitFileChangeType, ReleaseCommitInput, ReleaseId } from "../model.ts"
 import { commitFileChanges, commits, releaseCommits, releases } from "../tables.ts"
-import { decodeFileChanges, queryReleaseCommits, toNullableDate } from "./projections.ts"
+import { decodeFileChanges, queryReleaseCommits } from "./projections.ts"
 
 export const commitOps = {
   setCommits: Effect.fn("ReleaseStore.setCommits")(function* (

@@ -1,9 +1,11 @@
 import { UnavailableError } from "@watchpost/failure"
-import { type SQL, sql } from "drizzle-orm"
+import { and, count, eq, inArray, lt, type SQL, sql } from "drizzle-orm"
 import { integer, text, timestamp, uuid, type AnyPgColumn, type PgTable } from "drizzle-orm/pg-core"
 import { Effect, Option } from "effect"
 
+import { deleteInBatches } from "./batch.ts"
 import { type Database, Db, type Queryable } from "./client.ts"
+import { whenSome } from "./conditions.ts"
 import { atDatabase } from "./failure.ts"
 
 export const leaseQueueColumns = () => ({
@@ -12,6 +14,12 @@ export const leaseQueueColumns = () => ({
   leaseToken: uuid(),
   leaseUntil: timestamp({ withTimezone: true }),
   lastError: text(),
+})
+
+export const deliveryLeaseColumns = () => ({
+  ...leaseQueueColumns(),
+  createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
+  deliveredAt: timestamp({ withTimezone: true }),
 })
 
 export type LeaseTable = PgTable & {
@@ -86,6 +94,24 @@ export const claimLease = <Row>(
     return Option.some(claimed)
   })
 
+export const LEASE_RESET_VALUES = {
+  state: "pending" as const,
+  attempts: 0,
+  availableAt: sql`now()`,
+  lastError: null,
+  leaseToken: null,
+  leaseUntil: null,
+}
+
+export type LeaseStateCount = {
+  readonly state: string
+  readonly count: number
+}
+
+export type DeliveryLeaseTable = LeaseTable & {
+  readonly createdAt: AnyPgColumn
+}
+
 export const claimLeaseDecoded = <Row extends { readonly leaseToken: string | null }, Decoded, E>(
   database: Database["Service"],
   table: LeaseTable,
@@ -104,9 +130,11 @@ export const claimLeaseDecoded = <Row extends { readonly leaseToken: string | nu
         claimRow(db, id, values),
       )
       if (Option.isNone(claimed)) return Option.none()
+      const token = claimed.value.leaseToken
+      if (token === null) return yield* new UnavailableError({ reason: "领取没有返回租约令牌" })
       return Option.some({
         ...(yield* decode(claimed.value)),
-        token: claimed.value.leaseToken ?? "",
+        token,
       })
     }),
   )
@@ -161,3 +189,75 @@ export const exhaustLease = (
       atDatabase,
       Effect.map((result) => (result.rowCount ?? 0) > 0),
     )
+
+export const leaseQueueStateCounts = (
+  db: Queryable,
+  table: LeaseTable,
+): Effect.Effect<readonly LeaseStateCount[], UnavailableError> =>
+  db
+    .select({ state: sql<string>`${table.state}`, count: count() })
+    .from(table)
+    .groupBy(table.state)
+    .pipe(atDatabase)
+
+export const replayFailedLease = (
+  db: Queryable,
+  table: LeaseTable,
+  id: Option.Option<string>,
+  extraWhere?: SQL,
+): Effect.Effect<number, UnavailableError> =>
+  db
+    .update(table)
+    .set(LEASE_RESET_VALUES)
+    .where(
+      and(
+        eq(table.state, "failed"),
+        whenSome(id, (target) => eq(table.id, target)),
+        extraWhere,
+      ),
+    )
+    .pipe(
+      atDatabase,
+      Effect.map((result) => result.rowCount ?? 0),
+    )
+
+export const deliveryLeaseOps = <Row extends { readonly leaseToken: string | null }, Decoded, E>(
+  database: Database["Service"],
+  table: DeliveryLeaseTable,
+  options: {
+    readonly spanPrefix: string
+    readonly claimRow: (
+      db: Queryable,
+      id: string,
+      values: LeaseClaimValues,
+    ) => Effect.Effect<readonly Row[], UnavailableError>
+    readonly decode: (row: Row) => Effect.Effect<Decoded, E>
+  },
+) => ({
+  claim: Effect.fn(`${options.spanPrefix}.claim`)(function* (leaseSeconds: number) {
+    return yield* claimLeaseDecoded(database, table, leaseSeconds, options.claimRow, options.decode)
+  }),
+  complete: Effect.fn(`${options.spanPrefix}.complete`)(function* (delivery: LeaseHandle) {
+    return yield* completeLease(yield* Db, table, delivery, "delivered", sql`delivered_at = now()`)
+  }),
+  fail: Effect.fn(`${options.spanPrefix}.fail`)(function* (
+    delivery: LeaseHandle,
+    failOptions: { readonly reason: string; readonly retryAfter: Option.Option<number> },
+  ) {
+    return yield* failLease(yield* Db, table, delivery, {
+      retryAfter: failOptions.retryAfter,
+      lastError: failOptions.reason,
+    })
+  }),
+  exhaust: Effect.fn(`${options.spanPrefix}.exhaust`)(function* (delivery: LeaseHandle) {
+    return yield* exhaustLease(yield* Db, table, delivery)
+  }),
+  prune: Effect.fn(`${options.spanPrefix}.prune`)(function* (before: Date, batchSize: number) {
+    return yield* deleteInBatches(
+      yield* Db,
+      table,
+      sql`${inArray(table.state, ["delivered", "failed"])} and ${lt(table.createdAt, before)}`,
+      batchSize,
+    )
+  }),
+})

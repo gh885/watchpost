@@ -5,14 +5,13 @@ import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
 import type { TraceRange } from "#/domains/traces/search.ts"
+import { RadioDropdown } from "#/shared/ui/RadioDropdown.tsx"
 import { SearchInput } from "#/shared/ui/SearchInput.tsx"
 import { Button } from "@/components/ui/button.tsx"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu.tsx"
 import { Input } from "@/components/ui/input.tsx"
@@ -105,29 +104,15 @@ function TraceRangeMenu({
   const current = value ?? "14d"
   const options = ISSUE_RANGE_VALUES.filter(
     (range): range is Exclude<TraceRange, "custom"> => range !== "custom",
-  )
+  ).map((range) => ({ value: range, label: rangeLabelOf(t, range) }))
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger data-slot="button" render={<Button variant="outline" size="lg" />}>
-        <span>{current === "custom" ? t("filters.rangeCustom") : rangeLabelOf(t, current)}</span>
-        <IconChevron aria-hidden="true" direction="down" className="size-2.5" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" sideOffset={6}>
-        <DropdownMenuRadioGroup
-          value={current}
-          onValueChange={(next: string) => {
-            const matched = options.find((range) => range === next)
-            if (matched !== undefined) onChange(matched)
-          }}
-        >
-          {options.map((range) => (
-            <DropdownMenuRadioItem key={range} value={range} closeOnClick>
-              {rangeLabelOf(t, range)}
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <RadioDropdown
+      value={current}
+      options={options}
+      align="start"
+      {...(current === "custom" ? { triggerLabel: t("filters.rangeCustom") } : {})}
+      onChange={onChange}
+    />
   )
 }
 
@@ -148,32 +133,19 @@ export function TraceStatusMenu({
   readonly onChange: (value: string | undefined) => void
 }) {
   const { t } = useTranslation("traces")
-  const current = value ?? "all"
-  const values = [...TRANSACTION_STATUS_VALUES]
+  const options = [
+    { value: "all", label: t("filters.allStatuses") },
+    ...TRANSACTION_STATUS_VALUES.map((status) => ({ value: status, label: status })),
+  ]
   return (
-    <DropdownMenu>
-      <DropdownMenuTrigger data-slot="button" render={<Button variant="outline" size="lg" />}>
-        <span>{value ?? t("filters.allStatuses")}</span>
-        <IconChevron aria-hidden="true" direction="down" className="size-2.5" />
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align="start" sideOffset={6}>
-        <DropdownMenuRadioGroup
-          value={current}
-          onValueChange={(next: string) => {
-            onChange(next === "all" ? undefined : next)
-          }}
-        >
-          <DropdownMenuRadioItem value="all" closeOnClick>
-            {t("filters.allStatuses")}
-          </DropdownMenuRadioItem>
-          {values.map((status) => (
-            <DropdownMenuRadioItem key={status} value={status} closeOnClick>
-              {status}
-            </DropdownMenuRadioItem>
-          ))}
-        </DropdownMenuRadioGroup>
-      </DropdownMenuContent>
-    </DropdownMenu>
+    <RadioDropdown
+      value={value ?? "all"}
+      options={options}
+      align="start"
+      onChange={(next) => {
+        onChange(next === "all" ? undefined : next)
+      }}
+    />
   )
 }
 

@@ -8,17 +8,9 @@ import { useTranslation } from "react-i18next"
 
 import { useCreateSavedView, useUpdateSavedView } from "#/domains/issues/queries.ts"
 import type { IssuesSearch } from "#/domains/issues/search/params.ts"
-import { AppForm, useAppForm } from "@/components/form/form.tsx"
+import { FormDialog } from "#/shared/ui/FormDialog.tsx"
+import { useAppForm } from "@/components/form/form.tsx"
 import { Alert, AlertDescription } from "@/components/ui/alert.tsx"
-import { Button } from "@/components/ui/button.tsx"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog.tsx"
 
 export function SaveIssueViewDialog({
   search,
@@ -63,44 +55,32 @@ export function SaveIssueViewDialog({
     },
   })
   return (
-    <Dialog
-      open
-      onOpenChange={(next) => {
-        if (!next) onClose()
-      }}
+    <FormDialog
+      title={existing ? t("views.edit") : t("feed.saveAs")}
+      description={t("views.privateDescription")}
+      form={form}
+      onClose={onClose}
+      cancelLabel={t("views.cancel")}
+      submitLabel={t("views.save")}
     >
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{existing ? t("views.edit") : t("feed.saveAs")}</DialogTitle>
-          <DialogDescription>{t("views.privateDescription")}</DialogDescription>
-        </DialogHeader>
-        <AppForm form={form} className="flex flex-col gap-4">
-          <form.AppField
-            name="name"
-            validators={{
-              onDynamic: ({ value }) =>
-                value.trim().length > 0 && value.trim().length <= MAX_SAVED_VIEW_NAME_LENGTH
-                  ? undefined
-                  : t("views.nameInvalid", { max: MAX_SAVED_VIEW_NAME_LENGTH }),
-            }}
-          >
-            {(field) => (
-              <field.TextField label={t("views.name")} maxLength={MAX_SAVED_VIEW_NAME_LENGTH} />
-            )}
-          </form.AppField>
-          {(create.isError || update.isError) && (
-            <Alert variant="destructive">
-              <AlertDescription>{t("views.saveError")}</AlertDescription>
-            </Alert>
-          )}
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={onClose}>
-              {t("views.cancel")}
-            </Button>
-            <form.SubmitButton>{t("views.save")}</form.SubmitButton>
-          </DialogFooter>
-        </AppForm>
-      </DialogContent>
-    </Dialog>
+      <form.AppField
+        name="name"
+        validators={{
+          onDynamic: ({ value }) =>
+            value.trim().length > 0 && value.trim().length <= MAX_SAVED_VIEW_NAME_LENGTH
+              ? undefined
+              : t("views.nameInvalid", { max: MAX_SAVED_VIEW_NAME_LENGTH }),
+        }}
+      >
+        {(field) => (
+          <field.TextField label={t("views.name")} maxLength={MAX_SAVED_VIEW_NAME_LENGTH} />
+        )}
+      </form.AppField>
+      {(create.isError || update.isError) && (
+        <Alert variant="destructive">
+          <AlertDescription>{t("views.saveError")}</AlertDescription>
+        </Alert>
+      )}
+    </FormDialog>
   )
 }

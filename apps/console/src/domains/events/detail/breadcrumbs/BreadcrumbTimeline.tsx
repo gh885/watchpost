@@ -37,7 +37,11 @@ function DataBlock({
 }
 
 function MessageText({ children }: { readonly children: ReactNode }) {
-  return <div className="console-issue-detail-breadcrumbs-message">{children}</div>
+  return (
+    <div className="font-mono text-xs leading-snug font-normal break-all whitespace-pre-wrap text-foreground">
+      {children}
+    </div>
+  )
 }
 
 function nonEmptyRecord(
@@ -71,7 +75,7 @@ function HttpCrumbContent({
           {typeof url === "string" ? (
             showUrlLink ? (
               <a
-                className="console-issue-detail-breadcrumbs-url"
+                className="break-all text-foreground underline decoration-dotted"
                 href={url}
                 target="_blank"
                 rel="noreferrer"
@@ -188,16 +192,14 @@ function CrumbTimestamp({
     onSome: (timestamp) => (
       <Tooltip>
         <TooltipTrigger
-          render={<span className="console-issue-detail-breadcrumbs-timestamp-text" />}
+          render={<span className="inline-block underline decoration-border decoration-dashed" />}
         >
           {formatCrumbTimestamp(timestamp, locale, timeDisplay, startTimestamp)}
         </TooltipTrigger>
         <TooltipContent>
-          <div className="console-issue-detail-breadcrumbs-timestamp-tooltip">
+          <div className="flex flex-col gap-0.5 text-left text-xs leading-snug">
             <span>{label}</span>
-            <span className="console-issue-detail-breadcrumbs-timestamp-tooltip-value">
-              {formatAbsoluteTimestamp(timestamp, locale)}
-            </span>
+            <span className="font-mono">{formatAbsoluteTimestamp(timestamp, locale)}</span>
           </div>
         </TooltipContent>
       </Tooltip>
@@ -235,12 +237,12 @@ function BreadcrumbRow({
       <div className="console-issue-detail-breadcrumbs-icon">
         <TypeIcon type={crumb.type} />
       </div>
-      <div className="console-issue-detail-breadcrumbs-title-row">
+      <div className="col-start-2 row-start-1 flex min-w-0 items-center gap-1">
         <div className="console-issue-detail-breadcrumbs-title">
           <div>
-            <span className="console-issue-detail-breadcrumbs-text">{crumbTitle(crumb, t)}</span>
+            <span className="break-all wrap-break-word">{crumbTitle(crumb, t)}</span>
             {crumb.virtual && (
-              <p className="console-issue-detail-breadcrumbs-subtitle">
+              <p className="m-0 inline text-xs leading-snug font-normal">
                 {` - ${t("detail.breadcrumbs.thisEvent")}`}
               </p>
             )}
@@ -252,7 +254,7 @@ function BreadcrumbRow({
           )}
         </div>
       </div>
-      <div className="console-issue-detail-breadcrumbs-timestamp">
+      <div className="col-start-3 row-start-1 mr-2 min-w-12.5 text-right text-xs leading-snug font-normal text-muted-foreground">
         <CrumbTimestamp
           crumb={crumb}
           locale={locale}
@@ -261,7 +263,7 @@ function BreadcrumbRow({
           label={occurredLabel}
         />
       </div>
-      <div className="console-issue-detail-breadcrumbs-content">
+      <div className="col-span-2 col-start-2 row-start-2 mt-0.5 pb-2 text-xs leading-snug font-normal text-muted-foreground">
         <CrumbContent crumb={crumb} fullyExpanded={fullyExpanded} />
       </div>
     </div>

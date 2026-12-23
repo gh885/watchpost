@@ -5,7 +5,12 @@ import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
 import { cronStatusLabel, uptimeHealthStatusLabel } from "#/domains/monitors/labels.ts"
-import { MonitorDetailScreen, MonitorNotFound } from "#/domains/monitors/MonitorShared.tsx"
+import {
+  MonitorDetailScreen,
+  MonitorNotFound,
+  parseMonitorId,
+} from "#/domains/monitors/MonitorScreens.tsx"
+import { monitorHealthVariant } from "#/domains/monitors/MonitorTables.tsx"
 import {
   monitorQueries,
   useDeleteUptimeMonitor,
@@ -16,21 +21,33 @@ import { UptimeMonitorDialog } from "#/domains/monitors/UptimeMonitorDialog.tsx"
 import { useProjects } from "#/domains/projects/queries.ts"
 import { parseUptimeMonitorId } from "#/shared/api/ids.ts"
 import { mutationToast } from "#/shared/query/mutations.ts"
-import { prefetch } from "#/shared/query/queries.ts"
 import { AsyncBoundary } from "#/shared/query/QueryFeedback.tsx"
-import { pageHead } from "#/shared/router/route.ts"
+import { pageHead, queryOrNotFound } from "#/shared/router/route.ts"
 import { Badge } from "@/components/ui/badge.tsx"
 
 export const Route = createFileRoute("/_app/_project/monitors/uptime/$monitorId")({
+  params: { parse: ({ monitorId }) => parseMonitorId(parseUptimeMonitorId, monitorId) },
   staticData: { section: "monitors" },
-  loader: ({ context, params }) => {
-    const parsedId = parseUptimeMonitorId(params.monitorId)
-    if (context.project === undefined || parsedId === false) return
-    prefetch(context.queryClient.query(monitorQueries.uptime(context.project.projectId, parsedId)))
+  loader: async ({ context, params }) => {
+    if (context.project === undefined) return
+    await queryOrNotFound(
+      context.queryClient.query(monitorQueries.uptime(context.project.projectId, params.monitorId)),
+    )
   },
   head: pageHead("monitors:uptime.page.title"),
+  notFoundComponent: UptimeMonitorNotFound,
   component: UptimeMonitorDetailRoute,
 })
+
+function UptimeMonitorNotFound() {
+  const { t } = useTranslation("monitors")
+  return (
+    <MonitorNotFound
+      pageTitle={t("uptime.page.title")}
+      notFoundTitle={t("uptime.detail.notFound")}
+    />
+  )
+}
 
 function UptimeMonitorDetailContent({
   projectId,
@@ -53,15 +70,7 @@ function UptimeMonitorDetailContent({
       title={
         <span className="flex items-center gap-2">
           <span>{monitor.name}</span>
-          <Badge
-            variant={
-              monitor.uptime_status === "failed"
-                ? "destructive"
-                : monitor.uptime_status === "ok"
-                  ? "secondary"
-                  : "outline"
-            }
-          >
+          <Badge variant={monitorHealthVariant(monitor.uptime_status)}>
             {uptimeHealthStatusLabel(t, monitor.uptime_status)}
           </Badge>
           {monitor.status === "disabled" && (
@@ -141,25 +150,14 @@ function UptimeMonitorDetailContent({
 function UptimeMonitorDetailRoute() {
   const { monitorId } = Route.useParams()
   const { projectId } = Route.useSearch()
-  const { t } = useTranslation("monitors")
   const project = useProjects(projectId).project
-  const parsedId = parseUptimeMonitorId(monitorId)
-
   if (project === undefined) return null
-  if (parsedId === false) {
-    return (
-      <MonitorNotFound
-        pageTitle={t("uptime.page.title")}
-        notFoundTitle={t("uptime.detail.notFound")}
-      />
-    )
-  }
 
   return (
     <AsyncBoundary>
       <UptimeMonitorDetailContent
         projectId={project.projectId}
-        monitorId={parsedId}
+        monitorId={monitorId}
         canWrite={project.canAdmin}
       />
     </AsyncBoundary>

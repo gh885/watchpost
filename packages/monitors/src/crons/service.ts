@@ -1,14 +1,11 @@
 import type { TraceId } from "@watchpost/events/interfaces"
-import type {
-  CorruptError,
-  InvalidError,
-  NotFoundError,
-  UnavailableError,
-} from "@watchpost/failure"
+import type { NotFoundError } from "@watchpost/failure"
 import type { Db } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects"
+import type { Cursor, Page } from "@watchpost/wire"
 import { Context, type Effect, type Option } from "effect"
 
+import type { MonitorMutationError, MonitorStoreError, MonitorWriteError } from "../shared.ts"
 import type {
   CheckInStatus,
   CreateCronMonitorInput,
@@ -21,31 +18,17 @@ import type {
 } from "./model.ts"
 import type { UpsertConfigPayload } from "./schedule.ts"
 
-export type CronStoreError = UnavailableError | CorruptError
-export type CronWriteError = CronStoreError | InvalidError
-export type CronMutationError = CronWriteError | NotFoundError
-
-export type CronCursor = {
-  readonly timestamp: number
-  readonly id: string
-}
-
-export type CronPage<T> = {
-  readonly items: readonly T[]
-  readonly nextCursor: Option.Option<CronCursor>
-}
-
 export type ListCheckInsOptions = {
   readonly environment: Option.Option<string>
   readonly status: Option.Option<CheckInStatus>
   readonly limit: number
-  readonly cursor: Option.Option<CronCursor>
+  readonly cursor: Option.Option<Cursor>
 }
 
 export type ListIncidentsOptions = {
   readonly environment: Option.Option<string>
   readonly limit: number
-  readonly cursor: Option.Option<CronCursor>
+  readonly cursor: Option.Option<Cursor>
 }
 
 export type RecordCheckInInput = {
@@ -72,57 +55,57 @@ export class CronMonitorStore extends Context.Service<
   {
     readonly list: (
       projectId: ProjectId,
-    ) => Effect.Effect<readonly CronMonitor[], CronStoreError, Db>
+    ) => Effect.Effect<readonly CronMonitor[], MonitorStoreError, Db>
     readonly get: (
       projectId: ProjectId,
       monitorId: CronMonitorId,
-    ) => Effect.Effect<CronMonitor, CronStoreError | NotFoundError, Db>
+    ) => Effect.Effect<CronMonitor, MonitorStoreError | NotFoundError, Db>
     readonly create: (
       projectId: ProjectId,
       input: CreateCronMonitorInput,
-    ) => Effect.Effect<CronMonitor, CronWriteError, Db>
+    ) => Effect.Effect<CronMonitor, MonitorWriteError, Db>
     readonly update: (
       projectId: ProjectId,
       monitorId: CronMonitorId,
       input: UpdateCronMonitorInput,
-    ) => Effect.Effect<CronMonitor, CronMutationError, Db>
+    ) => Effect.Effect<CronMonitor, MonitorMutationError, Db>
     readonly remove: (
       projectId: ProjectId,
       monitorId: CronMonitorId,
-    ) => Effect.Effect<void, CronStoreError | NotFoundError, Db>
+    ) => Effect.Effect<void, MonitorStoreError | NotFoundError, Db>
     readonly setEnvironmentMuted: (
       projectId: ProjectId,
       monitorId: CronMonitorId,
       environment: string,
       isMuted: boolean,
-    ) => Effect.Effect<CronMonitorEnv, CronStoreError | NotFoundError, Db>
+    ) => Effect.Effect<CronMonitorEnv, MonitorStoreError | NotFoundError, Db>
     readonly listCheckIns: (
       projectId: ProjectId,
       monitorId: CronMonitorId,
       options: ListCheckInsOptions,
-    ) => Effect.Effect<CronPage<CronCheckIn>, CronStoreError | NotFoundError, Db>
+    ) => Effect.Effect<Page<CronCheckIn>, MonitorStoreError | NotFoundError, Db>
     readonly listIncidents: (
       projectId: ProjectId,
       monitorId: CronMonitorId,
       options: ListIncidentsOptions,
-    ) => Effect.Effect<CronPage<CronIncident>, CronStoreError | NotFoundError, Db>
+    ) => Effect.Effect<Page<CronIncident>, MonitorStoreError | NotFoundError, Db>
     readonly recordCheckIn: (
       input: RecordCheckInInput,
-    ) => Effect.Effect<RecordCheckInResult, CronStoreError>
+    ) => Effect.Effect<RecordCheckInResult, MonitorStoreError>
     readonly sweepMissed: (
       nowSeconds: number,
       limit: number,
-    ) => Effect.Effect<number, CronStoreError>
+    ) => Effect.Effect<number, MonitorStoreError>
     readonly sweepTimeouts: (
       nowSeconds: number,
       limit: number,
-    ) => Effect.Effect<number, CronStoreError>
+    ) => Effect.Effect<number, MonitorStoreError>
     readonly prune: (
       before: Date,
       batchSize: number,
     ) => Effect.Effect<
       { readonly checkIns: number; readonly incidents: number },
-      CronStoreError,
+      MonitorStoreError,
       Db
     >
   }

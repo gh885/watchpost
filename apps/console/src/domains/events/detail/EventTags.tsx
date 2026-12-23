@@ -60,7 +60,7 @@ function TagRowView({
   return (
     <button
       type="button"
-      className="console-issue-detail-kv-row console-issue-detail-tag-row"
+      className="console-issue-detail-kv-row console-issue-detail-event-tag-row cursor-pointer border-0 text-start font-sans text-xs leading-snug"
       onClick={() => {
         onSelect(row.fullKey ?? "")
       }}

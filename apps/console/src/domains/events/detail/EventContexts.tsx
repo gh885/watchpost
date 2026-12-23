@@ -55,8 +55,11 @@ function ContextIcon({ card }: { readonly card: ContextCardData }) {
     const rawName = nameEntry?.value ?? emailEntry?.value
     const initial = typeof rawName === "string" && rawName !== "" ? rawName.slice(0, 1) : "?"
     return (
-      <span className="console-issue-detail-context-title-icon">
-        <span className="console-issue-detail-context-avatar" aria-hidden="true">
+      <span className="flex h-3.5 min-w-3.5 shrink-0 items-center justify-center text-foreground">
+        <span
+          className="flex size-3.5 items-center justify-center rounded-full bg-warning-vibrant font-sans text-micro leading-none font-bold text-on-vibrant uppercase"
+          aria-hidden="true"
+        >
           {initial}
         </span>
       </span>
@@ -72,8 +75,8 @@ function ContextIcon({ card }: { readonly card: ContextCardData }) {
 
 function ContextSvg({ Icon }: { readonly Icon: typeof IconGlobe }) {
   return (
-    <span className="console-issue-detail-context-title-icon">
-      <Icon aria-hidden="true" size="xs" />
+    <span className="flex h-3.5 min-w-3.5 shrink-0 items-center justify-center text-foreground">
+      <Icon aria-hidden="true" className="size-3.5" />
     </span>
   )
 }
@@ -89,7 +92,10 @@ function ContextValue({
 }) {
   if (entry.kind === "email" && typeof entry.value === "string") {
     return (
-      <a className="console-issue-detail-kv-link" href={`mailto:${entry.value}`}>
+      <a
+        className="cursor-pointer text-link underline decoration-dotted"
+        href={`mailto:${entry.value}`}
+      >
         {entry.value}
       </a>
     )
@@ -102,7 +108,7 @@ function ContextValue({
           to="/traces/$traceId"
           params={{ traceId }}
           search={{ projectId }}
-          className="console-issue-detail-kv-link"
+          className="cursor-pointer text-link underline decoration-dotted"
         >
           {entry.value}
         </Link>
@@ -126,7 +132,7 @@ function ContextCardView({
     .map((entry) => ({ entry, label: contextFieldLabel(type, entry.key, t) }))
     .toSorted((left, right) => left.label.localeCompare(right.label))
   const title = (
-    <div className="console-issue-detail-context-title">
+    <div className="flex w-full min-w-0 items-center justify-between gap-2">
       <span>{contextTitle(card, t)}</span>
       <ContextIcon card={card} />
     </div>
@@ -155,9 +161,9 @@ export function EventContexts({
   if (cards.length === 0) return null
   return (
     <EventSection id="context" title={t("detail.event.context")} persistKey="contexts" deferred>
-      <div className="console-issue-detail-contexts">
+      <div className="grid grid-cols-2 items-start gap-x-3">
         {columns.map((column) => (
-          <div key={column.id} className="console-issue-detail-contexts-column">
+          <div key={column.id} className="flex min-w-0 flex-col">
             {column.items.map((card) => (
               <ContextCardView key={card.alias} card={card} projectId={projectId} />
             ))}
