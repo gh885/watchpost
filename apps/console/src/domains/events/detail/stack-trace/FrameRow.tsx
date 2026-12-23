@@ -123,6 +123,7 @@ function FrameRow({
             type="button"
             className="console-issue-detail-frame-header"
             data-expandable="true"
+            data-frame-header="true"
             aria-label={frameLocation(frame)}
           />
         }
