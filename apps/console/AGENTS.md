@@ -1,20 +1,12 @@
-# Console
+# console
 
-- 不手改 `src/routeTree.gen.ts`，由 TanStack Router 生成。
-- React Compiler 已开启；组件与 Hook 不写手工 `memo`/`useMemo`/`useCallback`，由 `vite.config.ts` 的 `react/*` 编译器规则与 `react-doctor` 的 `react-compiler` capability 保障可编译性；生成组件 `src/ui/components/ui/**` 保持原样。
-- 领域 `queries.ts` 管理 TanStack Query options 与 mutation，key 按组织与项目层级组合，登出与切账号在根部清空缓存；页面组合展示组件，不复制请求契约。
-- 领域边界由根 `.fallowrc.json` 强制；共用逻辑沉到 `queries.ts`/`format.ts`/`search/`/`controls/`。
-- 面向用户的文案进 x18n 词条，用 `x18n` 命令改，不手改 JSON；翻译 key 用完整字面量与 lowerCamel 点号前缀（如 `actions.*`），禁止动态拼接；组件内直接调 `useTranslation`，抽到 `.ts` 的文案映射接收 `TFunction` 并用穷举 `switch` 返回字面量 `t("...")`。
-- 登录插画保留 Sentry 分层几何与出血效果；动画只用 CSS，遵守 `prefers-reduced-motion`，插画栏保持 `overflow: visible`，裁剪由页面容器承担。
-- 用量页对齐 Sentry `organizationStats`：图表按 `outcome`+`reason`、项目表按 `project`+`outcome`，共用一个组织级接口；`abuse`/`cardinality_limited` 归入「限流」，`total` 不含「客户端丢弃」且后者默认不在图例里；区间、累计/分段与开关写进 URL。
-
-## UI 与样式
-
-- 应用层用 `@/index.ts`，图表与高亮按子路径加载；UI 内部子路径互引，不反向依赖总入口。
-- shadcn 生成组件不手改 DOM、ARIA 与 props（可改视觉类与变体）。例外皮肤（button、input、menu、calendar、accordion、pagination、toast 及共置 SearchBar）保持未分层、优先于工具类，经 `src/ui/index.css` 按序引入，勿改由组件引入。TSX 与应用层禁止直引 `--scraps-*`；尺寸与形状用 size/variant，调用方 className 只安排布局与排版，颜色归组件皮肤。改原规则，不叠加覆盖补丁。
-- SearchBar 不做业务校验，filterKeys 与错误格式化由调用方给；静态 `values` 与异步 `getValues` 二选一。
-- 深色中性色以 sentry.io 实际主题为准；只引入上游字体与 reset，不导入其 theme/variables 或局部覆盖。不重复执行 `add @sentry/scraps`。
-- 不复制 SVG 图标；生成组件后替换图标并移除附带依赖。装饰图标设 `aria-hidden`，状态图标保留可访问名称。
-- ButtonGroup 按按钮 slot 拼接，不用 first-child/last-child；菜单会插入焦点元素。
-- 表单字段与提交按钮订阅各自状态；错误统一交给 FieldError，文案由调用方传入，表单加 `noValidate`。
-- 通用 UI 组件直接使用 `common` namespace 的 `useTranslation`。
+- React Compiler 已开启，组件与 Hook 不手写 `memo`/`useMemo`/`useCallback`。
+- 生成组件 `src/ui/components/ui/**` 不手改 DOM、ARIA 与 props（可改视觉类与变体），不重复执行 `add @sentry/scraps`。
+- 登出与切账号必须在根部清空 TanStack Query 缓存。
+- 面向用户的文案走 `x18n` 命令维护，不手改 locale JSON；key 用完整字面量与 lowerCamel 点号前缀，禁止动态拼接；抽到 `.ts` 的文案映射接收 `TFunction` 并用穷举 `switch` 返回字面量 `t("...")`。
+- 登录插画素材来自 Sentry `static/images/brandPageLayout`（`public/brand/`），插画栏保持 `overflow: visible`（裁剪由页面容器承担），动画仅用 CSS 且遵守 `prefers-reduced-motion`。
+- 例外皮肤（button、input、menu、calendar、accordion、pagination、toast 及 SearchBar）保持未分层经 `src/ui/index.css` 按序引入，勿改由组件引入；改原规则，不叠加覆盖补丁。
+- 深色中性色以 sentry.io 实际主题为准；只引入上游字体与 reset，不导入其 theme/variables。
+- 不复制 SVG 图标；生成组件后替换图标并移除附带依赖。
+- ButtonGroup 按按钮 slot 拼接，禁止用 `first-child`/`last-child`（菜单会插入焦点元素）。
+- 表单加 `noValidate`，校验错误统一交 `FieldError` 渲染。
