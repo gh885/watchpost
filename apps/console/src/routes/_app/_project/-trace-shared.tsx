@@ -7,6 +7,7 @@ import { useTranslation } from "react-i18next"
 import { useProjects } from "#/domains/projects/queries.ts"
 import { traceQueries } from "#/domains/traces/queries.ts"
 import { traceWindowFilters, type TraceWindowFiltersInput } from "#/domains/traces/search.ts"
+import type { SearchPatch } from "#/shared/router/search.ts"
 import { PageHeader } from "#/shared/ui/PageHeader.tsx"
 import { Button } from "@/components/ui/button.tsx"
 
@@ -99,6 +100,28 @@ export function withTraceLoader(
   const projectId = context.project?.projectId
   if (projectId !== undefined) load(projectId, traceWindowFilters(deps, now))
   return { now }
+}
+
+export function createTracePatch<TSearch extends Record<string, unknown>>(
+  navigate: (options: {
+    readonly search: (prev: TSearch) => TSearch
+    readonly replace: true
+    readonly resetScroll: false
+  }) => Promise<void>,
+  parse: (input: Record<string, unknown>) => TSearch,
+) {
+  return (next: SearchPatch<TSearch>, keepOffset = false) => {
+    void navigate({
+      search: (prev) =>
+        parse({
+          ...prev,
+          ...next,
+          ...(keepOffset ? {} : { offset: undefined }),
+        }),
+      replace: true,
+      resetScroll: false,
+    })
+  }
 }
 
 export function traceTableHandlers<Sort extends string>(

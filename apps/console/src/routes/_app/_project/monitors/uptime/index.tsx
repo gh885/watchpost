@@ -1,14 +1,14 @@
 import { useSuspenseQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
-import type { ProjectId, UptimeMonitor } from "@watchpost/contract"
-import { useState } from "react"
+import type {
+  ProjectId,
+  UpdateUptimeMonitorInput,
+  UptimeMonitor,
+  UptimeMonitorId,
+} from "@watchpost/contract"
 import { useTranslation } from "react-i18next"
 
-import {
-  MonitorListScreen,
-  submitMonitorDialog,
-  type MonitorDialogState,
-} from "#/domains/monitors/MonitorShared.tsx"
+import { MonitorListScreen } from "#/domains/monitors/MonitorScreens.tsx"
 import {
   monitorQueries,
   useCreateUptimeMonitor,
@@ -67,51 +67,26 @@ function UptimeMonitorsScreen({
   readonly canWrite: boolean
 }) {
   const { t } = useTranslation("monitors")
-  const [dialog, setDialog] = useState<MonitorDialogState<UptimeMonitor>>({ kind: "idle" })
   const create = useCreateUptimeMonitor(projectId)
   const update = useUpdateUptimeMonitor(projectId)
 
   return (
-    <MonitorListScreen
+    <MonitorListScreen<UptimeMonitor, UptimeMonitorId, UpdateUptimeMonitorInput>
       title={t("uptime.page.title")}
       description={t("uptime.page.description")}
       createLabel={t("uptime.actions.create")}
+      editError={t("uptime.dialog.editTitle")}
+      createError={t("uptime.dialog.createTitle")}
       canWrite={canWrite}
-      onCreate={() => {
-        setDialog({ kind: "create" })
-      }}
-      dialog={
-        dialog.kind !== "idle" && (
-          <UptimeMonitorDialog
-            existing={dialog.kind === "edit" ? dialog.monitor : undefined}
-            onClose={() => {
-              setDialog({ kind: "idle" })
-            }}
-            onSubmit={(payload) =>
-              submitMonitorDialog({
-                dialog,
-                payload,
-                editError: t("uptime.dialog.editTitle"),
-                createError: t("uptime.dialog.createTitle"),
-                onUpdate: update.mutateAsync,
-                onCreate: create.mutateAsync,
-                onDone: () => {
-                  setDialog({ kind: "idle" })
-                },
-              })
-            }
-          />
-        )
-      }
-    >
-      <UptimeMonitorsContent
-        projectId={projectId}
-        canWrite={canWrite}
-        onEdit={(monitor) => {
-          setDialog({ kind: "edit", monitor })
-        }}
-      />
-    </MonitorListScreen>
+      onCreate={create.mutateAsync}
+      onUpdate={update.mutateAsync}
+      renderList={(onEdit) => (
+        <UptimeMonitorsContent projectId={projectId} canWrite={canWrite} onEdit={onEdit} />
+      )}
+      renderDialog={({ existing, onClose, onSubmit }) => (
+        <UptimeMonitorDialog existing={existing} onClose={onClose} onSubmit={onSubmit} />
+      )}
+    />
   )
 }
 

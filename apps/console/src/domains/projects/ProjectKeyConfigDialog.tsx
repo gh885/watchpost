@@ -1,16 +1,8 @@
 import { useTranslation } from "react-i18next"
 
 import { compact } from "#/shared/object.ts"
-import { AppForm, useAppForm } from "@/components/form/form.tsx"
-import { Button } from "@/components/ui/button.tsx"
-import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog.tsx"
+import { FormDialog } from "#/shared/ui/FormDialog.tsx"
+import { useAppForm } from "@/components/form/form.tsx"
 import { Label } from "@/components/ui/label.tsx"
 
 export type ProjectKeyConfigPatch = {
@@ -30,7 +22,6 @@ export function ProjectKeyConfigDialog(p: {
   readonly onSubmit: (patch: ProjectKeyConfigPatch) => Promise<void>
 }) {
   const { t } = useTranslation("settings")
-  const { t: tc } = useTranslation("common")
   const form = useAppForm({
     defaultValues: {
       name: p.projectKey.name,
@@ -48,44 +39,31 @@ export function ProjectKeyConfigDialog(p: {
   })
 
   return (
-    <Dialog
-      open
-      onOpenChange={(open) => {
-        if (!open) p.onClose()
-      }}
+    <FormDialog
+      title={t("keys.configure")}
+      description={t("keys.configureDescription")}
+      form={form}
+      onClose={p.onClose}
+      submitDisabled={!p.canAdmin}
     >
-      <DialogContent>
-        <DialogHeader>
-          <DialogTitle>{t("keys.configure")}</DialogTitle>
-          <DialogDescription>{t("keys.configureDescription")}</DialogDescription>
-        </DialogHeader>
-        <AppForm form={form} className="flex flex-col gap-4">
-          <form.AppField name="name">
-            {(field) => <field.TextField label={t("keys.name.label")} disabled={!p.canAdmin} />}
-          </form.AppField>
-          <form.AppField name="enabled">
-            {(field) => (
-              <field.SwitchField
-                label={t("keys.enabledLabel")}
-                description={t("keys.enabledDescription")}
-                disabled={!p.canAdmin}
-              />
-            )}
-          </form.AppField>
-          <div className="flex flex-col gap-1">
-            <Label>{t("keys.publicKey")}</Label>
-            <span className="font-mono text-xs break-all text-muted-foreground">
-              {p.projectKey.publicKey}
-            </span>
-          </div>
-          <DialogFooter>
-            <Button type="button" variant="outline" onClick={p.onClose}>
-              {tc("actions.cancel")}
-            </Button>
-            <form.SubmitButton disabled={!p.canAdmin}>{tc("actions.save")}</form.SubmitButton>
-          </DialogFooter>
-        </AppForm>
-      </DialogContent>
-    </Dialog>
+      <form.AppField name="name">
+        {(field) => <field.TextField label={t("keys.name.label")} disabled={!p.canAdmin} />}
+      </form.AppField>
+      <form.AppField name="enabled">
+        {(field) => (
+          <field.SwitchField
+            label={t("keys.enabledLabel")}
+            description={t("keys.enabledDescription")}
+            disabled={!p.canAdmin}
+          />
+        )}
+      </form.AppField>
+      <div className="flex flex-col gap-1">
+        <Label>{t("keys.publicKey")}</Label>
+        <span className="font-mono text-xs break-all text-muted-foreground">
+          {p.projectKey.publicKey}
+        </span>
+      </div>
+    </FormDialog>
   )
 }

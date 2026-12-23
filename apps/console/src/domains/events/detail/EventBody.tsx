@@ -8,13 +8,13 @@ import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
 import { eventJsonUrl } from "#/domains/events/queries.ts"
-import { parseSpanId, parseTraceId } from "#/shared/api/ids.ts"
+import { decodeSpanIdOption, decodeTraceIdOption } from "#/shared/api/ids.ts"
 import { formatTime } from "#/shared/format.ts"
 import { useStuck } from "#/shared/stuck.ts"
 import { Button } from "@/components/ui/button.tsx"
 
 import { EventBreadcrumbs } from "./breadcrumbs/Breadcrumbs.tsx"
-import { eventViewFrom } from "./event-view.ts"
+import { handledFrom, traceFrom } from "./event-view.ts"
 import { EventAttachmentsSection } from "./EventAttachmentsSection.tsx"
 import { EventContexts } from "./EventContexts.tsx"
 import { EventExtra } from "./EventExtra.tsx"
@@ -51,18 +51,13 @@ export function EventBody({
   const { renderAllSections, jumpTo } = useSectionJump()
   const data = event.event
   const unknown = t("detail.event.unknown")
-  const { trace, handled: handledOpt } = eventViewFrom(event.raw)
-  const handled = Option.match(handledOpt, {
+  const trace = traceFrom(event.raw)
+  const handled = Option.match(handledFrom(event.raw), {
     onNone: () => "--",
     onSome: (v) => (v ? t("detail.event.handledYes") : t("detail.event.handledNo")),
   })
-  const traceId = Option.getOrNull(trace.traceId)
-  const parsedTraceId = traceId === null ? false : parseTraceId(traceId)
-  const tracePreviewId = parsedTraceId === false ? null : parsedTraceId
-  const spanId = Option.flatMap(trace.spanId, (value) => {
-    const parsed = parseSpanId(value)
-    return parsed === false ? Option.none() : Option.some(parsed)
-  })
+  const tracePreviewId = Option.getOrNull(Option.flatMap(trace.traceId, decodeTraceIdOption))
+  const spanId = Option.flatMap(trace.spanId, decodeSpanIdOption)
   const jumpLinks = [
     ["highlights", t("detail.event.highlights")],
     ["stack-trace", t("detail.event.stackTrace")],

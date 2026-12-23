@@ -5,11 +5,9 @@ import {
   CheckInStatusSchema,
   type CheckInStatus,
   type CronCheckIn,
-  type CronEnvStatus,
   type CronMonitor,
   type ProjectId,
 } from "@watchpost/contract"
-import { cn } from "cn"
 import { Option, Schema } from "effect"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
@@ -37,21 +35,19 @@ import {
   TableRow,
 } from "@/components/ui/table.tsx"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs.tsx"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip.tsx"
 
 import { CronMonitorSetupCard } from "./CronMonitorSetupCard.tsx"
 import { checkInStatusLabel, cronEnvStatusLabel, formatDurationMs } from "./labels.ts"
-import { MonitorDeliveriesTable, MonitorIncidentsTable } from "./MonitorShared.tsx"
+import {
+  MonitorDeliveriesTable,
+  monitorHealthVariant,
+  MonitorIncidentsTable,
+  RecentMonitorTimeline,
+} from "./MonitorTables.tsx"
 import { monitorQueries, useSetCronMonitorEnvMuted } from "./queries.ts"
 
 const ALL_VALUE = "__all__"
 const isCheckInStatus = Schema.is(CheckInStatusSchema)
-
-const envVariant = (status: CronEnvStatus): "destructive" | "secondary" | "outline" => {
-  if (status === "error") return "destructive"
-  if (status === "ok") return "secondary"
-  return "outline"
-}
 
 const checkInVariant = (
   status: CheckInStatus,
@@ -96,7 +92,9 @@ function EnvironmentCards({
           <CardHeader>
             <div className="flex items-center justify-between gap-2">
               <CardTitle>{env.environment}</CardTitle>
-              <Badge variant={envVariant(env.status)}>{cronEnvStatusLabel(t, env.status)}</Badge>
+              <Badge variant={monitorHealthVariant(env.status)}>
+                {cronEnvStatusLabel(t, env.status)}
+              </Badge>
             </div>
           </CardHeader>
           <CardContent>
@@ -140,38 +138,18 @@ function EnvironmentCards({
 
 function RecentTimeline({ checkIns }: { readonly checkIns: readonly CronCheckIn[] }) {
   const { t, i18n } = useTranslation("monitors")
-  if (checkIns.length === 0) return null
-  const ordered = checkIns.slice(0, 30).toReversed()
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t("detail.recentTimeline")}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <div className="flex h-8 items-end gap-1">
-          {ordered.map((item) => {
-            const summary = `${item.environment} · ${checkInStatusLabel(t, item.status)} · ${formatTime(item.date_added, i18n.language)}`
-            return (
-              <Tooltip key={item.id}>
-                <TooltipTrigger
-                  render={
-                    <button
-                      type="button"
-                      aria-label={summary}
-                      className={cn(
-                        "h-full min-w-2 flex-1 rounded-xs border-0 p-0 focus-visible:outline-2 focus-visible:outline-ring",
-                        timelineBarClass(item.status),
-                      )}
-                    />
-                  }
-                />
-                <TooltipContent>{summary}</TooltipContent>
-              </Tooltip>
-            )
-          })}
-        </div>
-      </CardContent>
-    </Card>
+    <RecentMonitorTimeline
+      title={t("detail.recentTimeline")}
+      bars={checkIns
+        .slice(0, 30)
+        .toReversed()
+        .map((item) => ({
+          id: item.id,
+          summary: `${item.environment} · ${checkInStatusLabel(t, item.status)} · ${formatTime(item.date_added, i18n.language)}`,
+          toneClass: timelineBarClass(item.status),
+        }))}
+    />
   )
 }
 
@@ -328,17 +306,7 @@ function IncidentsTab({
 }) {
   const query = useInfiniteQuery(monitorQueries.incidents(projectId, monitor.id, environment))
   const items = query.data?.pages.flatMap((page) => page.incidents) ?? []
-  return (
-    <MonitorIncidentsTable
-      items={items}
-      showEnvironment
-      hasNextPage={query.hasNextPage}
-      isFetchingNextPage={query.isFetchingNextPage}
-      onLoadMore={() => {
-        void query.fetchNextPage()
-      }}
-    />
-  )
+  return <MonitorIncidentsTable items={items} showEnvironment query={query} />
 }
 
 function DeliveriesTab({

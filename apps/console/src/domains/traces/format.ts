@@ -15,8 +15,6 @@ const DURATION_UNITS = [
   { divisor: 1000, unit: "s" },
 ] as const
 
-const chartTimeFormats = new Map<string, Intl.DateTimeFormat>()
-
 const scaleDuration = (durationMs: number): { readonly value: number; readonly unit: string } => {
   for (const entry of DURATION_UNITS) {
     if (durationMs >= entry.divisor) {
@@ -68,19 +66,12 @@ export const formatMisery = (value: number, locale: string): string =>
 export const formatTraceCount = (value: number, locale: string): string =>
   numberFormat(locale).format(Number.isFinite(value) ? value : 0)
 
-export const formatChartTime = (date: Date, locale: string, intervalSeconds: number): string => {
-  const key = `${locale}:${intervalSeconds >= 86_400 ? "day" : "hour"}`
-  let formatter = chartTimeFormats.get(key)
-  if (formatter === undefined) {
-    formatter = dateFormat(locale, {
-      month: "short",
-      day: "numeric",
-      timeZone: "UTC",
-      ...(intervalSeconds < 86_400
-        ? { hour: "2-digit", minute: "2-digit", hourCycle: "h23" as const }
-        : {}),
-    })
-    chartTimeFormats.set(key, formatter)
-  }
-  return formatter.format(date)
-}
+export const formatChartTime = (date: Date, locale: string, intervalSeconds: number): string =>
+  dateFormat(locale, {
+    month: "short",
+    day: "numeric",
+    timeZone: "UTC",
+    ...(intervalSeconds < 86_400
+      ? { hour: "2-digit", minute: "2-digit", hourCycle: "h23" as const }
+      : {}),
+  }).format(date)

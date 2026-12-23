@@ -18,25 +18,10 @@ import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
 import { eventQueries, type EventFilters } from "#/domains/events/queries.ts"
-import { dateFormat } from "#/shared/format.ts"
+import { formatUtcDateTime } from "#/shared/format.ts"
 import { QueryError, RefetchErrorBanner } from "#/shared/query/QueryFeedback.tsx"
 import { DataTable, dataTableColumnMeta } from "@/components/data-table/data-table.tsx"
 import { Button } from "@/components/ui/button.tsx"
-
-const UTC_FULL_DATE_TIME_OPTIONS: Intl.DateTimeFormatOptions = {
-  year: "numeric",
-  month: "short",
-  day: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-  second: "2-digit",
-  hour12: false,
-  timeZone: "UTC",
-  timeZoneName: "short",
-}
-
-const formatUtcTime = (seconds: number, locale: string) =>
-  dateFormat(locale, UTC_FULL_DATE_TIME_OPTIONS).format(new Date(seconds * 1000))
 
 const PAGE_SIZE = 50
 const EMPTY_EVENTS: readonly EventSummary[] = []
@@ -112,7 +97,7 @@ export function IssueEventsTable({
       size: 220,
       enableSorting: true,
       sortFn: "basic",
-      cell: ({ getValue }) => formatUtcTime(getValue(), i18n.language),
+      cell: ({ getValue }) => formatUtcDateTime(getValue(), i18n.language),
     }),
     textCol("title", t("detail.events.title"), 200, (event) => event.title),
     textCol("transaction", t("detail.events.transaction"), 200, (event) => opt(event.transaction)),
@@ -203,7 +188,7 @@ export function IssueEventsTable({
         isRowSelected={(row) => row.original.event_id === selected}
         getCellTitle={(cell) => {
           if (cell.column.id === "timestamp") {
-            return formatUtcTime(cell.row.original.timestamp, i18n.language)
+            return formatUtcDateTime(cell.row.original.timestamp, i18n.language)
           }
           const raw = cell.getValue()
           return typeof raw === "string" ? raw : undefined

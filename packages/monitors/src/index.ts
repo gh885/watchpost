@@ -126,6 +126,7 @@ export {
   UptimeTimeoutMsSchema,
   UptimeUrlSchema,
   isExpectedUptimeStatus,
+  isValidUptimeHeaderName,
   validateUptimeRequest,
   type CreateUptimeMonitorInput,
   type UpdateUptimeMonitorInput,

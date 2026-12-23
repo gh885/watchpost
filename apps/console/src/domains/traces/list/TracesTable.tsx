@@ -1,11 +1,6 @@
 import { IconWarning } from "@sentry/icons/warning"
 import { Link } from "@tanstack/react-router"
-import {
-  columnSizingFeature,
-  createColumnHelper,
-  tableFeatures,
-  useTable,
-} from "@tanstack/react-table"
+import { createColumnHelper, useTable } from "@tanstack/react-table"
 import type { ProjectId, TraceBreakdown, TraceSummaryItem } from "@watchpost/contract"
 import { Option } from "effect"
 import { useTranslation } from "react-i18next"
@@ -17,16 +12,11 @@ import {
   isNonFailureStatus,
 } from "#/domains/traces/format.ts"
 import { spanBarColor } from "#/domains/traces/palette.ts"
-import { DataTable, dataTableColumnMeta } from "@/components/data-table/data-table.tsx"
 import { Badge } from "@/components/ui/badge.tsx"
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
 
-const features = tableFeatures({
-  columnSizingFeature,
-  columnMeta: dataTableColumnMeta,
-})
+import { TraceDataTable, traceTableFeatures } from "./TraceDataTable.tsx"
 
-const columnHelper = createColumnHelper<typeof features, TraceSummaryItem>()
+const columnHelper = createColumnHelper<typeof traceTableFeatures, TraceSummaryItem>()
 
 function TraceBreakdownBar({
   breakdowns,
@@ -194,42 +184,22 @@ export function TracesTable({
   ])
 
   const table = useTable({
-    features,
+    features: traceTableFeatures,
     columns,
     data: items,
     getRowId: (item) => item.trace_id,
   })
 
   return (
-    <DataTable
+    <TraceDataTable
       table={table}
-      className="overflow-hidden rounded-md border bg-card"
-      density="compact"
       isLoading={isLoading}
-      error={
-        isError ? (
-          <div className="flex items-center gap-2">
-            <span>{t("list.failed")}</span>
-            {onRetry !== undefined && (
-              <button
-                type="button"
-                className="cursor-pointer border-0 bg-transparent p-0 text-link hover:underline"
-                onClick={onRetry}
-              >
-                {t("list.retry")}
-              </button>
-            )}
-          </div>
-        ) : undefined
-      }
-      empty={
-        <Empty>
-          <EmptyHeader>
-            <EmptyTitle>{t("list.empty")}</EmptyTitle>
-            <EmptyDescription>{t("list.emptyDescription")}</EmptyDescription>
-          </EmptyHeader>
-        </Empty>
-      }
+      isError={isError}
+      failedLabel={t("list.failed")}
+      retryLabel={t("list.retry")}
+      emptyTitle={t("list.empty")}
+      emptyDescription={t("list.emptyDescription")}
+      {...(onRetry !== undefined ? { onRetry } : {})}
     />
   )
 }

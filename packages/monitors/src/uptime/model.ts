@@ -226,6 +226,13 @@ const FORBIDDEN_HEADER_NAMES = new Set([
   "upgrade",
 ])
 
+export const isValidUptimeHeaderName = (rawName: string): boolean => {
+  const name = rawName.trim()
+  if (name.length === 0 || !HEADER_NAME_RE.test(name)) return false
+  const lowered = name.toLowerCase()
+  return !FORBIDDEN_HEADER_NAMES.has(lowered) && !lowered.startsWith("proxy-")
+}
+
 export const validateUptimeRequest = (input: {
   readonly method: UptimeHttpMethod
   readonly headers: readonly UptimeHeader[]
@@ -244,8 +251,7 @@ export const validateUptimeRequest = (input: {
       if (name.length === 0 || !HEADER_NAME_RE.test(name)) {
         return Effect.fail(new InvalidError({ detail: `请求头名称无效: ${rawName}` }))
       }
-      const lowered = name.toLowerCase()
-      if (FORBIDDEN_HEADER_NAMES.has(lowered) || lowered.startsWith("proxy-")) {
+      if (!isValidUptimeHeaderName(name)) {
         return Effect.fail(new InvalidError({ detail: `不允许设置受限请求头: ${name}` }))
       }
       if (HEADER_VALUE_INVALID_RE.test(rawValue)) {

@@ -61,7 +61,6 @@ export function MetricChart({
   )
   const formatValue = yFormat ?? ((value: number, _lang: string) => String(value))
   const hasValues = rows.some((row) => row.value !== 0)
-  const specByKey = new Map(series.map((spec) => [spec.key, spec] as const))
   const colorScale = () =>
     scaleOrdinal<string, string>()
       .domain(series.map((spec) => spec.key))
@@ -151,12 +150,11 @@ export function MetricChart({
         const tooltipRows = series.flatMap((spec) => {
           const point = items.find((item) => item.datum.series === spec.key)
           if (point === undefined) return []
-          const matched = specByKey.get(spec.key) ?? spec
           return [
             {
-              label: matched.label,
-              value: matched.format(point.datum.value, locale),
-              color: matched.color,
+              label: spec.label,
+              value: spec.format(point.datum.value, locale),
+              color: spec.color,
               active: false,
             },
           ]

@@ -1,10 +1,5 @@
 import { Link } from "@tanstack/react-router"
-import {
-  columnSizingFeature,
-  createColumnHelper,
-  tableFeatures,
-  useTable,
-} from "@tanstack/react-table"
+import { createColumnHelper, useTable } from "@tanstack/react-table"
 import type {
   ProjectId,
   SortDirection,
@@ -16,17 +11,11 @@ import { useTranslation } from "react-i18next"
 
 import type { TraceRange } from "#/domains/traces/search.ts"
 import { NUMERIC_COLUMNS, transactionColumnLabel } from "#/domains/traces/transaction-columns.ts"
-import { DataTable, dataTableColumnMeta } from "@/components/data-table/data-table.tsx"
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
 
 import { TraceSortHeader } from "./SortHeader.tsx"
+import { toggleSortDirection, TraceDataTable, traceTableFeatures } from "./TraceDataTable.tsx"
 
-const features = tableFeatures({
-  columnSizingFeature,
-  columnMeta: dataTableColumnMeta,
-})
-
-const columnHelper = createColumnHelper<typeof features, TransactionSummaryItem>()
+const columnHelper = createColumnHelper<typeof traceTableFeatures, TransactionSummaryItem>()
 
 export type TransactionSummaryLink = (transaction: string) => {
   readonly projectId: ProjectId
@@ -59,7 +48,7 @@ export function TransactionsTable({
 }) {
   const { t, i18n } = useTranslation("traces")
   const toggle = (next: TransactionSort) => {
-    onSort(next, sort === next && direction === "desc" ? "asc" : "desc")
+    onSort(next, toggleSortDirection(sort, direction, next))
   }
   const numericColumns = NUMERIC_COLUMNS.map((column) =>
     columnHelper.display({
@@ -126,42 +115,22 @@ export function TransactionsTable({
   ])
 
   const table = useTable({
-    features,
+    features: traceTableFeatures,
     columns,
     data: items,
     getRowId: (item) => `${item.transaction}\u0000${Option.getOrElse(item.op, () => "")}`,
   })
 
   return (
-    <DataTable
+    <TraceDataTable
       table={table}
-      className="overflow-hidden rounded-md border bg-card"
-      density="compact"
       isLoading={isLoading}
-      error={
-        isError ? (
-          <div className="flex items-center gap-2">
-            <span>{t("overview.failed")}</span>
-            {onRetry !== undefined && (
-              <button
-                type="button"
-                className="cursor-pointer border-0 bg-transparent p-0 text-link hover:underline"
-                onClick={onRetry}
-              >
-                {t("overview.retry")}
-              </button>
-            )}
-          </div>
-        ) : undefined
-      }
-      empty={
-        <Empty>
-          <EmptyHeader>
-            <EmptyTitle>{t("overview.empty")}</EmptyTitle>
-            <EmptyDescription>{t("overview.emptyDescription")}</EmptyDescription>
-          </EmptyHeader>
-        </Empty>
-      }
+      isError={isError}
+      failedLabel={t("overview.failed")}
+      retryLabel={t("overview.retry")}
+      emptyTitle={t("overview.empty")}
+      emptyDescription={t("overview.emptyDescription")}
+      {...(onRetry !== undefined ? { onRetry } : {})}
     />
   )
 }

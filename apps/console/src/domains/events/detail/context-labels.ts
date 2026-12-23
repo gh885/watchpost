@@ -37,174 +37,6 @@ const titleForKey = (key: string, t: TFunction<"issues">): string | undefined =>
   }
 }
 
-const userFieldLabel = (key: string, t: TFunction<"issues">): string => {
-  switch (key) {
-    case "id":
-      return t("detail.contexts.labelId")
-    case "username":
-      return t("detail.contexts.labelUsername")
-    case "email":
-      return t("detail.contexts.labelEmail")
-    case "ip_address":
-      return t("detail.contexts.labelIpAddress")
-    case "name":
-      return t("detail.contexts.labelName")
-    case "geo":
-      return t("detail.contexts.labelGeography")
-    default:
-      return key
-  }
-}
-
-const browserFieldLabel = (key: string, t: TFunction<"issues">): string => {
-  switch (key) {
-    case "name":
-      return t("detail.contexts.labelName")
-    case "version":
-      return t("detail.contexts.labelVersion")
-    default:
-      return key
-  }
-}
-
-const runtimeFieldLabel = (key: string, t: TFunction<"issues">): string => {
-  switch (key) {
-    case "name":
-      return t("detail.contexts.labelName")
-    case "version":
-      return t("detail.contexts.labelVersion")
-    case "build":
-      return t("detail.contexts.labelBuild")
-    case "raw_description":
-      return t("detail.contexts.labelRawDescription")
-    default:
-      return key
-  }
-}
-
-const osFieldLabel = (key: string, t: TFunction<"issues">): string => {
-  switch (key) {
-    case "name":
-      return t("detail.contexts.labelName")
-    case "version":
-      return t("detail.contexts.labelVersion")
-    case "build":
-      return t("detail.contexts.labelBuild")
-    case "kernel_version":
-      return t("detail.contexts.labelKernelVersion")
-    case "rooted":
-      return t("detail.contexts.labelRooted")
-    case "raw_description":
-      return t("detail.contexts.labelRawDescription")
-    default:
-      return key
-  }
-}
-
-const appFieldLabel = (key: string, t: TFunction<"issues">): string => {
-  switch (key) {
-    case "app_id":
-      return t("detail.contexts.labelId")
-    case "start_time":
-      return t("detail.contexts.labelStartTime")
-    case "device_app_hash":
-      return t("detail.contexts.labelDevice")
-    case "build_type":
-      return t("detail.contexts.labelBuildType")
-    case "app_identifier":
-      return t("detail.contexts.labelBuildId")
-    case "app_name":
-      return t("detail.contexts.labelBuildName")
-    case "app_version":
-      return t("detail.contexts.labelVersion")
-    case "app_build":
-      return t("detail.contexts.labelAppBuild")
-    case "in_foreground":
-      return t("detail.contexts.labelInForeground")
-    case "app_memory":
-      return t("detail.contexts.labelMemoryUsage")
-    case "free_memory":
-      return t("detail.contexts.labelFreeMemory")
-    default:
-      return key
-  }
-}
-
-const deviceFieldLabel = (key: string, t: TFunction<"issues">): string => {
-  switch (key) {
-    case "name":
-      return t("detail.contexts.labelName")
-    case "family":
-      return t("detail.contexts.labelFamily")
-    case "model":
-      return t("detail.contexts.labelModel")
-    case "model_id":
-      return t("detail.contexts.labelModelId")
-    case "cpu_description":
-      return t("detail.contexts.labelCpuDescription")
-    case "arch":
-      return t("detail.contexts.labelArchitecture")
-    case "battery_level":
-      return t("detail.contexts.labelBatteryLevel")
-    case "battery_status":
-      return t("detail.contexts.labelBatteryStatus")
-    case "orientation":
-      return t("detail.contexts.labelOrientation")
-    case "memory_size":
-      return t("detail.contexts.labelMemorySize")
-    case "free_memory":
-      return t("detail.contexts.labelFreeMemory")
-    case "usable_memory":
-      return t("detail.contexts.labelUsableMemory")
-    case "boot_time":
-      return t("detail.contexts.labelBootTime")
-    default:
-      return key
-  }
-}
-
-const cultureFieldLabel = (key: string, t: TFunction<"issues">): string => {
-  switch (key) {
-    case "calendar":
-      return t("detail.contexts.labelCalendar")
-    case "display_name":
-      return t("detail.contexts.labelDisplayName")
-    case "locale":
-      return t("detail.contexts.labelLocale")
-    case "is_24_hour_format":
-      return t("detail.contexts.labelUses24hFormat")
-    case "timezone":
-      return t("detail.contexts.labelTimezone")
-    default:
-      return key
-  }
-}
-
-const traceFieldLabel = (key: string, t: TFunction<"issues">): string => {
-  switch (key) {
-    case "trace_id":
-      return t("detail.contexts.labelTraceId")
-    case "span_id":
-      return t("detail.contexts.labelSpanId")
-    case "parent_span_id":
-      return t("detail.contexts.labelParentSpanId")
-    case "op":
-      return t("detail.contexts.labelOperationName")
-    case "status":
-      return t("detail.contexts.labelStatus")
-    case "exclusive_time":
-      return t("detail.contexts.labelExclusiveTime")
-    case "client_sample_rate":
-      return t("detail.contexts.labelClientSampleRate")
-    case "origin":
-      return t("detail.contexts.labelOrigin")
-    case "data":
-      return t("detail.contexts.labelData")
-    default:
-      return key
-  }
-}
-
 export const contextTitle = (card: ContextCardView, t: TFunction<"issues">): string =>
   Option.match(card.titleOverride, {
     onNone: () => {
@@ -217,24 +49,125 @@ export const contextTitle = (card: ContextCardView, t: TFunction<"issues">): str
     onSome: (title) => title,
   })
 
+const CONTEXT_FIELD_TYPES = new Set([
+  "user",
+  "browser",
+  "runtime",
+  "os",
+  "app",
+  "device",
+  "culture",
+  "trace",
+])
+
 export const contextFieldLabel = (type: string, key: string, t: TFunction<"issues">): string => {
-  switch (type) {
-    case "user":
-      return userFieldLabel(key, t)
-    case "browser":
-      return browserFieldLabel(key, t)
-    case "runtime":
-      return runtimeFieldLabel(key, t)
-    case "os":
-      return osFieldLabel(key, t)
-    case "app":
-      return appFieldLabel(key, t)
-    case "device":
-      return deviceFieldLabel(key, t)
-    case "culture":
-      return cultureFieldLabel(key, t)
-    case "trace":
-      return traceFieldLabel(key, t)
+  if (!CONTEXT_FIELD_TYPES.has(type)) return key
+  switch (key) {
+    case "name":
+      return type === "user" ||
+        type === "browser" ||
+        type === "runtime" ||
+        type === "os" ||
+        type === "device"
+        ? t("detail.contexts.labelName")
+        : key
+    case "version":
+      return type === "browser" || type === "runtime" || type === "os"
+        ? t("detail.contexts.labelVersion")
+        : key
+    case "build":
+      return type === "runtime" || type === "os" ? t("detail.contexts.labelBuild") : key
+    case "raw_description":
+      return type === "runtime" || type === "os" ? t("detail.contexts.labelRawDescription") : key
+    case "free_memory":
+      return type === "app" || type === "device" ? t("detail.contexts.labelFreeMemory") : key
+    default:
+      break
+  }
+  switch (`${type}:${key}`) {
+    case "user:id":
+    case "app:app_id":
+      return t("detail.contexts.labelId")
+    case "user:username":
+      return t("detail.contexts.labelUsername")
+    case "user:email":
+      return t("detail.contexts.labelEmail")
+    case "user:ip_address":
+      return t("detail.contexts.labelIpAddress")
+    case "user:geo":
+      return t("detail.contexts.labelGeography")
+    case "os:kernel_version":
+      return t("detail.contexts.labelKernelVersion")
+    case "os:rooted":
+      return t("detail.contexts.labelRooted")
+    case "app:start_time":
+      return t("detail.contexts.labelStartTime")
+    case "app:device_app_hash":
+      return t("detail.contexts.labelDevice")
+    case "app:build_type":
+      return t("detail.contexts.labelBuildType")
+    case "app:app_identifier":
+      return t("detail.contexts.labelBuildId")
+    case "app:app_name":
+      return t("detail.contexts.labelBuildName")
+    case "app:app_version":
+      return t("detail.contexts.labelVersion")
+    case "app:app_build":
+      return t("detail.contexts.labelAppBuild")
+    case "app:in_foreground":
+      return t("detail.contexts.labelInForeground")
+    case "app:app_memory":
+      return t("detail.contexts.labelMemoryUsage")
+    case "device:family":
+      return t("detail.contexts.labelFamily")
+    case "device:model":
+      return t("detail.contexts.labelModel")
+    case "device:model_id":
+      return t("detail.contexts.labelModelId")
+    case "device:cpu_description":
+      return t("detail.contexts.labelCpuDescription")
+    case "device:arch":
+      return t("detail.contexts.labelArchitecture")
+    case "device:battery_level":
+      return t("detail.contexts.labelBatteryLevel")
+    case "device:battery_status":
+      return t("detail.contexts.labelBatteryStatus")
+    case "device:orientation":
+      return t("detail.contexts.labelOrientation")
+    case "device:memory_size":
+      return t("detail.contexts.labelMemorySize")
+    case "device:usable_memory":
+      return t("detail.contexts.labelUsableMemory")
+    case "device:boot_time":
+      return t("detail.contexts.labelBootTime")
+    case "culture:calendar":
+      return t("detail.contexts.labelCalendar")
+    case "culture:display_name":
+      return t("detail.contexts.labelDisplayName")
+    case "culture:locale":
+      return t("detail.contexts.labelLocale")
+    case "culture:is_24_hour_format":
+      return t("detail.contexts.labelUses24hFormat")
+    case "culture:timezone":
+      return t("detail.contexts.labelTimezone")
+    case "trace:trace_id":
+      return t("detail.contexts.labelTraceId")
+    case "trace:span_id":
+      return t("detail.contexts.labelSpanId")
+    case "trace:parent_span_id":
+      return t("detail.contexts.labelParentSpanId")
+    case "trace:op":
+      return t("detail.contexts.labelOperationName")
+    case "trace:status":
+      return t("detail.contexts.labelStatus")
+    case "trace:exclusive_time":
+      return t("detail.contexts.labelExclusiveTime")
+    case "trace:client_sample_rate":
+      return t("detail.contexts.labelClientSampleRate")
+    case "trace:origin":
+      return t("detail.contexts.labelOrigin")
+    case "trace:data":
+      return t("detail.contexts.labelData")
     default:
       return key
   }

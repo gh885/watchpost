@@ -11,7 +11,7 @@ import { useProjects } from "#/domains/projects/queries.ts"
 import { pageHead } from "#/shared/router/route.ts"
 import { PageHeader } from "#/shared/ui/PageHeader.tsx"
 import { SearchInput } from "#/shared/ui/SearchInput.tsx"
-import { SettingsPage } from "#/shared/ui/SettingsCard.tsx"
+import { SettingsCard, SettingsPage } from "#/shared/ui/SettingsCard.tsx"
 import { Button } from "@/components/ui/button.tsx"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
 
@@ -50,10 +50,7 @@ function ProjectListRoute() {
             </Button>
           )}
         </div>
-        <section className="overflow-hidden rounded-md border bg-card">
-          <header className="border-b px-4 py-4 text-xs leading-none font-medium text-muted-foreground uppercase">
-            {t("projects.title")}
-          </header>
+        <SettingsCard title={t("projects.title")}>
           {visible.length === 0 ? (
             <Empty>
               <EmptyHeader>
@@ -102,7 +99,7 @@ function ProjectListRoute() {
               })}
             </ul>
           )}
-        </section>
+        </SettingsCard>
       </SettingsPage>
     </>
   )

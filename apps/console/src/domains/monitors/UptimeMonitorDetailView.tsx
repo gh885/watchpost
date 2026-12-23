@@ -7,7 +7,6 @@ import {
   type UptimeCheckStatus,
   type UptimeMonitor,
 } from "@watchpost/contract"
-import { cn } from "cn"
 import { Option, Schema } from "effect"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
@@ -33,7 +32,6 @@ import {
   TableRow,
 } from "@/components/ui/table.tsx"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs.tsx"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip.tsx"
 
 import {
   formatDurationMs,
@@ -41,7 +39,11 @@ import {
   uptimeFailureReasonLabel,
   uptimeIntervalLabel,
 } from "./labels.ts"
-import { MonitorDeliveriesTable, MonitorIncidentsTable } from "./MonitorShared.tsx"
+import {
+  MonitorDeliveriesTable,
+  MonitorIncidentsTable,
+  RecentMonitorTimeline,
+} from "./MonitorTables.tsx"
 import { monitorQueries } from "./queries.ts"
 
 const ALL_VALUE = "__all__"
@@ -115,42 +117,24 @@ function SummaryCards({
 
 function RecentChecksTimeline({ checks }: { readonly checks: readonly UptimeCheck[] }) {
   const { t, i18n } = useTranslation("monitors")
-  if (checks.length === 0) return null
-  const ordered = checks.slice(0, 30).toReversed()
   return (
-    <Card>
-      <CardHeader>
-        <CardTitle>{t("uptime.detail.recentTimeline")}</CardTitle>
-      </CardHeader>
-      <CardContent>
-        <div className="flex h-8 items-end gap-1">
-          {ordered.map((item) => {
-            const codeText = Option.match(item.http_status_code, {
-              onNone: () => "",
-              onSome: (code) => ` · ${code}`,
-            })
-            const summary = `${uptimeCheckStatusLabel(t, item.status)}${codeText} · ${formatDurationMs(item.duration_ms)} · ${formatTime(item.checked_at, i18n.language)}`
-            return (
-              <Tooltip key={item.id}>
-                <TooltipTrigger
-                  render={
-                    <button
-                      type="button"
-                      aria-label={summary}
-                      className={cn(
-                        "h-full min-w-2 flex-1 rounded-xs border-0 p-0 focus-visible:outline-2 focus-visible:outline-ring",
-                        item.status === "success" ? "bg-success" : "bg-destructive",
-                      )}
-                    />
-                  }
-                />
-                <TooltipContent>{summary}</TooltipContent>
-              </Tooltip>
-            )
-          })}
-        </div>
-      </CardContent>
-    </Card>
+    <RecentMonitorTimeline
+      title={t("uptime.detail.recentTimeline")}
+      bars={checks
+        .slice(0, 30)
+        .toReversed()
+        .map((item) => {
+          const codeText = Option.match(item.http_status_code, {
+            onNone: () => "",
+            onSome: (code) => ` · ${code}`,
+          })
+          return {
+            id: item.id,
+            summary: `${uptimeCheckStatusLabel(t, item.status)}${codeText} · ${formatDurationMs(item.duration_ms)} · ${formatTime(item.checked_at, i18n.language)}`,
+            toneClass: item.status === "success" ? "bg-success" : "bg-destructive",
+          }
+        })}
+    />
   )
 }
 
@@ -276,16 +260,7 @@ function UptimeIncidentsTab({
 }) {
   const query = useInfiniteQuery(monitorQueries.uptimeIncidents(projectId, monitor.id))
   const items = query.data?.pages.flatMap((page) => page.incidents) ?? []
-  return (
-    <MonitorIncidentsTable
-      items={items}
-      hasNextPage={query.hasNextPage}
-      isFetchingNextPage={query.isFetchingNextPage}
-      onLoadMore={() => {
-        void query.fetchNextPage()
-      }}
-    />
-  )
+  return <MonitorIncidentsTable items={items} query={query} />
 }
 
 function UptimeDeliveriesTab({

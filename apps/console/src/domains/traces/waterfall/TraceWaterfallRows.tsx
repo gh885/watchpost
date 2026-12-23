@@ -13,7 +13,6 @@ import {
   durationPlacement,
   type ContentPreviewRow,
   type ErrorRow,
-  type MissingRow,
   type SpanRow,
   type Tick,
   type TraceRootRow,
@@ -73,18 +72,22 @@ function ErrorLabel({
 }) {
   const { t } = useTranslation("issues")
   const level = Option.getOrElse(row.error.level, () => "default")
-  const label =
-    level === "error"
-      ? t("detail.trace.level.error")
-      : level === "fatal"
-        ? t("detail.trace.level.fatal")
-        : level === "warning"
-          ? t("detail.trace.level.warning")
-          : level === "info"
-            ? t("detail.trace.level.info")
-            : level === "debug"
-              ? t("detail.trace.level.debug")
-              : t("detail.trace.level.default")
+  const label = (() => {
+    switch (level) {
+      case "error":
+        return t("detail.trace.level.error")
+      case "fatal":
+        return t("detail.trace.level.fatal")
+      case "warning":
+        return t("detail.trace.level.warning")
+      case "info":
+        return t("detail.trace.level.info")
+      case "debug":
+        return t("detail.trace.level.debug")
+      default:
+        return t("detail.trace.level.default")
+    }
+  })()
   return (
     <>
       <IconWarning size="xs" aria-hidden="true" className="console-issue-detail-trace-kind-icon" />
@@ -178,72 +181,59 @@ export type RowRightProps = {
   readonly vitals: readonly PlacedVital[]
 }
 
-function SpanRight({ row, ticks, vitals }: RowRightProps & { readonly row: SpanRow }) {
-  const placement = durationPlacement(row.left, row.width)
-  return (
-    <div className="console-issue-detail-trace-right">
-      <GridLines ticks={ticks} />
-      <VitalLines vitals={vitals} />
-      <span
-        className="console-issue-detail-trace-bar"
-        data-has-errors={row.markers.length > 0 || undefined}
-        style={{
-          left: `${row.left}%`,
-          width: `${row.width}%`,
-          backgroundColor: row.barColor,
-        }}
-      />
-      {row.markers.map((marker, index) => (
-        <span
-          key={`${row.span.span_id}-${marker}-${index}`}
-          className="console-issue-detail-trace-error-marker"
-          style={{ left: `${marker}%` }}
-        >
-          <IconWarning size="xs" aria-hidden="true" />
-        </span>
-      ))}
-      <span
-        className="console-issue-detail-trace-duration"
-        data-side={placement.side}
-        style={{ left: `${placement.leftPercent}%` }}
-      >
-        {formatTraceDuration((row.span.end_timestamp - row.span.start_timestamp) * 1000)}
-      </span>
-    </div>
-  )
-}
-
-function MissingRight({ row, ticks, vitals }: RowRightProps & { readonly row: MissingRow }) {
-  const placement = durationPlacement(row.left, row.width)
-  return (
-    <div className="console-issue-detail-trace-right">
-      <GridLines ticks={ticks} />
-      <VitalLines vitals={vitals} />
-      <span
-        className="console-issue-detail-trace-bar"
-        data-missing="true"
-        style={{ left: `${row.left}%`, width: `${row.width}%` }}
-      />
-      <span
-        className="console-issue-detail-trace-duration"
-        data-side={placement.side}
-        style={{ left: `${placement.leftPercent}%` }}
-      >
-        {formatTraceDuration(row.durationMs)}
-      </span>
-    </div>
-  )
-}
-
 export function RowRight({ row, ticks, vitals }: RowRightProps) {
-  if (row.kind === "span") return <SpanRight row={row} ticks={ticks} vitals={vitals} />
-  if (row.kind === "missing") {
-    return <MissingRight row={row} ticks={ticks} vitals={vitals} />
-  }
+  const placement =
+    row.kind === "span" || row.kind === "missing"
+      ? durationPlacement(row.left, row.width)
+      : undefined
   return (
     <div className="console-issue-detail-trace-right">
       <GridLines ticks={ticks} />
       <VitalLines vitals={vitals} />
+      {row.kind === "span" && (
+        <>
+          <span
+            className="console-issue-detail-trace-bar"
+            data-has-errors={row.markers.length > 0 || undefined}
+            style={{
+              left: `${row.left}%`,
+              width: `${row.width}%`,
+              backgroundColor: row.barColor,
+            }}
+          />
+          {row.markers.map((marker, index) => (
+            <span
+              key={`${row.span.span_id}-${marker}-${index}`}
+              className="console-issue-detail-trace-error-marker"
+              style={{ left: `${marker}%` }}
+            >
+              <IconWarning size="xs" aria-hidden="true" />
+            </span>
+          ))}
+        </>
+      )}
+      {row.kind === "missing" && (
+        <span
+          className="console-issue-detail-trace-bar"
+          data-missing="true"
+          style={{ left: `${row.left}%`, width: `${row.width}%` }}
+        />
+      )}
+      {placement !== undefined && (
+        <span
+          className="console-issue-detail-trace-duration"
+          data-side={placement.side}
+          style={{ left: `${placement.leftPercent}%` }}
+        >
+          {formatTraceDuration(
+            row.kind === "span"
+              ? (row.span.end_timestamp - row.span.start_timestamp) * 1000
+              : row.kind === "missing"
+                ? row.durationMs
+                : 0,
+          )}
+        </span>
+      )}
       {row.kind === "error" && (
         <span
           className="console-issue-detail-trace-error-marker"

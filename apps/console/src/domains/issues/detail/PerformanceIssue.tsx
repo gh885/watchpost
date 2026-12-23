@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next"
 
 import { EventTracePreview } from "#/domains/events/detail/TracePreview.tsx"
 import { issueQueries, type IssueDetailFilters } from "#/domains/issues/queries.ts"
-import { parseSpanId } from "#/shared/api/ids.ts"
+import { decodeSpanIdOption } from "#/shared/api/ids.ts"
 import { formatUtcDateTime, numberFormat } from "#/shared/format.ts"
 import { compact } from "#/shared/object.ts"
 import { LoadMoreButton, QueryError, QueryPendingSkeleton } from "#/shared/query/QueryFeedback.tsx"
@@ -34,46 +34,42 @@ function EvidenceSection({
   const subtitle = Option.getOrUndefined(issue.subtitle)
   const evidence = Option.getOrElse(issue.evidence_display, () => [])
   const data = Option.getOrUndefined(issue.evidence_data)
-  const extras =
-    data === undefined
-      ? []
-      : [
-          data.repeating_spans === undefined
-            ? undefined
-            : {
-                key: "repeatingSpans",
-                label: t("detail.performance.repeatingSpans"),
-                value: data.repeating_spans,
-              },
-          data.num_repeating_spans === undefined
-            ? undefined
-            : {
-                key: "numRepeatingSpans",
-                label: t("detail.performance.numRepeatingSpans"),
-                value: String(data.num_repeating_spans),
-              },
-          data.slow_span_duration === undefined
-            ? undefined
-            : {
-                key: "slowSpanDuration",
-                label: t("detail.performance.slowSpanDuration"),
-                value: `${numberFormat(i18n.language, { maximumFractionDigits: 2 }).format(data.slow_span_duration)} ms`,
-              },
-          data.transaction_duration === undefined
-            ? undefined
-            : {
-                key: "transactionDuration",
-                label: t("detail.performance.transactionDuration"),
-                value: `${numberFormat(i18n.language, { maximumFractionDigits: 2 }).format(data.transaction_duration)} ms`,
-              },
-          data.fcp === undefined
-            ? undefined
-            : {
-                key: "fcp",
-                label: t("detail.performance.fcp"),
-                value: `${numberFormat(i18n.language, { maximumFractionDigits: 2 }).format(data.fcp)} ms`,
-              },
-        ].filter((item): item is NonNullable<typeof item> => item !== undefined)
+  const ms = (value: number) =>
+    `${numberFormat(i18n.language, { maximumFractionDigits: 2 }).format(value)} ms`
+  const extras: { readonly key: string; readonly label: string; readonly value: string }[] = []
+  if (data !== undefined) {
+    if (data.repeating_spans !== undefined) {
+      extras.push({
+        key: "repeatingSpans",
+        label: t("detail.performance.repeatingSpans"),
+        value: data.repeating_spans,
+      })
+    }
+    if (data.num_repeating_spans !== undefined) {
+      extras.push({
+        key: "numRepeatingSpans",
+        label: t("detail.performance.numRepeatingSpans"),
+        value: String(data.num_repeating_spans),
+      })
+    }
+    if (data.slow_span_duration !== undefined) {
+      extras.push({
+        key: "slowSpanDuration",
+        label: t("detail.performance.slowSpanDuration"),
+        value: ms(data.slow_span_duration),
+      })
+    }
+    if (data.transaction_duration !== undefined) {
+      extras.push({
+        key: "transactionDuration",
+        label: t("detail.performance.transactionDuration"),
+        value: ms(data.transaction_duration),
+      })
+    }
+    if (data.fcp !== undefined) {
+      extras.push({ key: "fcp", label: t("detail.performance.fcp"), value: ms(data.fcp) })
+    }
+  }
   const evidenceLabel = (name: string): string =>
     name === "Offending Spans" ? t("detail.performance.offendingSpans") : name
   const rows = [
@@ -216,10 +212,7 @@ export function PerformanceIssueBody({
   const latest = items[0]
   const latestSpanId = Option.flatMap(
     Option.fromUndefinedOr(latest?.evidence_data.offender_span_ids[0]),
-    (value) => {
-      const parsed = parseSpanId(value)
-      return parsed === false ? Option.none() : Option.some(parsed)
-    },
+    decodeSpanIdOption,
   )
   return (
     <div className="mt-3 flex flex-col gap-3">

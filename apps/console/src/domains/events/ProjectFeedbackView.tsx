@@ -6,8 +6,7 @@ import { useTranslation } from "react-i18next"
 import { FeedbackList } from "#/domains/events/detail/FeedbackList.tsx"
 import { feedbackQueries } from "#/domains/events/queries.ts"
 import { compact } from "#/shared/object.ts"
-import { QueryError, QueryPendingSkeleton } from "#/shared/query/QueryFeedback.tsx"
-import { Button } from "@/components/ui/button.tsx"
+import { LoadMoreButton, QueryError, QueryPendingSkeleton } from "#/shared/query/QueryFeedback.tsx"
 import { Input } from "@/components/ui/input.tsx"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group.tsx"
 
@@ -79,20 +78,7 @@ export function ProjectFeedbackView({
       ) : (
         <>
           <FeedbackList projectId={projectId} items={query.data} canWrite={canWrite} />
-          {query.hasNextPage && (
-            <div className="flex justify-center pt-1">
-              <Button
-                variant="outline"
-                size="sm"
-                disabled={query.isFetchingNextPage}
-                onClick={() => {
-                  void query.fetchNextPage()
-                }}
-              >
-                {t("feedback.loadMore")}
-              </Button>
-            </div>
-          )}
+          <LoadMoreButton query={query} label={t("feedback.loadMore")} />
         </>
       )}
     </div>

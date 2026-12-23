@@ -2,6 +2,7 @@ import {
   DEFAULT_MONITOR_ENVIRONMENT,
   DEFAULT_TIMEZONE,
   MAX_CHECKIN_MARGIN_MINUTES,
+  MAX_MONITOR_ACTIONS,
   MAX_RUNTIME_MINUTES,
   MAX_THRESHOLD,
   MAX_UPTIME_BODY_BYTES,
@@ -14,9 +15,9 @@ import {
   isAlertWebhookUrl,
   isEmail,
   isEnvironmentName,
+  isValidUptimeHeaderName,
   normalizeCrontabExpression,
   slugifyMonitorSlug,
-  type AlertAction,
   type IntervalUnit,
   type UpdateCronMonitorInput,
   type UpdateUptimeMonitorInput,
@@ -25,7 +26,15 @@ import {
 } from "@watchpost/contract"
 import { Option, Schema } from "effect"
 
+import {
+  buildAlertActions,
+  extractAlertActionFields,
+  isValidOptionalWebhookUrl,
+  parseAlertEmails,
+} from "#/shared/alert-actions.ts"
 import { parseStrictInt } from "#/shared/format.ts"
+
+export { extractAlertActionFields }
 
 export type MonitorFieldError =
   | "nameRequired"
@@ -87,117 +96,67 @@ export type UptimeMonitorFormValues = {
 
 const isMonitorSlug = Schema.is(MonitorSlugSchema)
 const isIntervalSeconds = Schema.is(UptimeIntervalSecondsSchema)
-const HEADER_NAME_RE = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/u
-const FORBIDDEN_HEADER_NAMES = new Set([
-  "host",
-  "content-length",
-  "connection",
-  "transfer-encoding",
-  "keep-alive",
-  "upgrade",
-])
 
-const parsePositiveInt = (raw: string): number | undefined => {
+const parseIntInRange = (raw: string, min: number, max: number): number | undefined => {
   const parsed = parseStrictInt(raw)
-  return parsed !== undefined && parsed >= 1 ? parsed : undefined
+  return parsed !== undefined && parsed >= min && parsed <= max ? parsed : undefined
 }
 
-const parseEmails = (value: string): readonly string[] =>
-  value
-    .split(/[\s,;]+/u)
-    .map((item) => item.trim())
-    .filter((item) => item.length > 0)
-
-const buildAlertActions = (webhookRaw: string, emailsRaw: string): AlertAction[] | undefined => {
-  const actions: AlertAction[] = []
-  const webhook = webhookRaw.trim()
-  if (webhook.length > 0) {
-    if (!isAlertWebhookUrl(webhook)) return undefined
-    actions.push({ type: "webhook", url: webhook })
-  }
-  for (const email of parseEmails(emailsRaw)) {
-    if (!isEmail(email)) return undefined
-    actions.push({ type: "email", to: email })
-  }
-  return actions
-}
-
-export const extractAlertActionFields = (
-  actions: readonly AlertAction[] | undefined,
-): { readonly webhook: string; readonly emails: string } => ({
-  webhook: actions?.find((action) => action.type === "webhook")?.url ?? "",
-  emails:
-    actions
-      ?.filter((action) => action.type === "email")
-      .map((action) => action.to)
-      .join(", ") ?? "",
-})
+const validateIntRange = (
+  value: string,
+  min: number,
+  max: number,
+  error: MonitorFieldError,
+): MonitorFieldError | undefined =>
+  parseIntInRange(value, min, max) !== undefined ? undefined : error
 
 export const validateMonitorName = (value: string): MonitorFieldError | undefined =>
   value.trim().length === 0 ? "nameRequired" : undefined
 
 export const validateMonitorSlug = (value: string): MonitorFieldError | undefined => {
   const trimmed = value.trim()
-  if (trimmed.length === 0) return undefined
-  return isMonitorSlug(trimmed) ? undefined : "slugInvalid"
+  return trimmed.length === 0 || isMonitorSlug(trimmed) ? undefined : "slugInvalid"
 }
 
 export const validateCrontab = (value: string): MonitorFieldError | undefined =>
   Option.isSome(normalizeCrontabExpression(value)) ? undefined : "crontabRequired"
 
-export const validateIntervalValue = (value: string): MonitorFieldError | undefined => {
-  const parsed = parsePositiveInt(value)
-  return parsed !== undefined && parsed <= MAX_CHECKIN_MARGIN_MINUTES ? undefined : "positiveInt"
-}
+export const validateIntervalValue = (value: string): MonitorFieldError | undefined =>
+  validateIntRange(value, 1, MAX_CHECKIN_MARGIN_MINUTES, "positiveInt")
 
-export const validateMargin = (value: string): MonitorFieldError | undefined => {
-  const parsed = parsePositiveInt(value)
-  return parsed !== undefined && parsed <= MAX_CHECKIN_MARGIN_MINUTES ? undefined : "marginRange"
-}
+export const validateMargin = (value: string): MonitorFieldError | undefined =>
+  validateIntRange(value, 1, MAX_CHECKIN_MARGIN_MINUTES, "marginRange")
 
-export const validateRuntime = (value: string): MonitorFieldError | undefined => {
-  const parsed = parsePositiveInt(value)
-  return parsed !== undefined && parsed <= MAX_RUNTIME_MINUTES ? undefined : "runtimeRange"
-}
+export const validateRuntime = (value: string): MonitorFieldError | undefined =>
+  validateIntRange(value, 1, MAX_RUNTIME_MINUTES, "runtimeRange")
 
-export const validateThreshold = (value: string): MonitorFieldError | undefined => {
-  const parsed = parsePositiveInt(value)
-  return parsed !== undefined && parsed <= MAX_THRESHOLD ? undefined : "thresholdRange"
-}
+export const validateThreshold = (value: string): MonitorFieldError | undefined =>
+  validateIntRange(value, 1, MAX_THRESHOLD, "thresholdRange")
 
 export const validateTimezone = (value: string): MonitorFieldError | undefined =>
   value.trim().length === 0 ? "timezoneRequired" : undefined
 
-export const validateMonitorWebhook = (value: string): MonitorFieldError | undefined => {
-  const trimmed = value.trim()
-  if (trimmed.length === 0) return undefined
-  return isAlertWebhookUrl(trimmed) ? undefined : "webhookInvalid"
-}
+export const validateMonitorWebhook = (value: string): MonitorFieldError | undefined =>
+  isValidOptionalWebhookUrl(value) ? undefined : "webhookInvalid"
 
 export const validateMonitorEmails = (value: string): MonitorFieldError | undefined =>
-  parseEmails(value).every(isEmail) ? undefined : "emailInvalid"
+  parseAlertEmails(value).every(isEmail) ? undefined : "emailInvalid"
 
 export const validateUptimeUrl = (value: string): MonitorFieldError | undefined =>
   isAlertWebhookUrl(value.trim()) ? undefined : "urlInvalid"
 
-export const validateUptimeTimeout = (value: string): MonitorFieldError | undefined => {
-  const parsed = parseStrictInt(value)
-  return parsed !== undefined && parsed >= MIN_UPTIME_TIMEOUT_MS && parsed <= MAX_UPTIME_TIMEOUT_MS
-    ? undefined
-    : "timeoutRange"
-}
+export const validateUptimeTimeout = (value: string): MonitorFieldError | undefined =>
+  validateIntRange(value, MIN_UPTIME_TIMEOUT_MS, MAX_UPTIME_TIMEOUT_MS, "timeoutRange")
 
 export const validateExpectedStatus = (value: string): MonitorFieldError | undefined => {
   const trimmed = value.trim()
-  if (trimmed.length === 0) return undefined
-  const parsed = parseStrictInt(trimmed)
-  return parsed !== undefined && parsed >= 100 && parsed <= 599 ? undefined : "expectedStatusRange"
+  return trimmed.length === 0
+    ? undefined
+    : validateIntRange(trimmed, 100, 599, "expectedStatusRange")
 }
 
-export const validateUptimeThreshold = (value: string): MonitorFieldError | undefined => {
-  const parsed = parsePositiveInt(value)
-  return parsed !== undefined && parsed <= MAX_UPTIME_THRESHOLD ? undefined : "uptimeThresholdRange"
-}
+export const validateUptimeThreshold = (value: string): MonitorFieldError | undefined =>
+  validateIntRange(value, 1, MAX_UPTIME_THRESHOLD, "uptimeThresholdRange")
 
 export const validateUptimeEnvironment = (value: string): MonitorFieldError | undefined =>
   isEnvironmentName(value.trim()) ? undefined : "environmentInvalid"
@@ -214,14 +173,7 @@ const parseHeadersText = (raw: string): UptimeHeader[] | undefined => {
     if (colon <= 0) return undefined
     const name = line.slice(0, colon).trim()
     const value = line.slice(colon + 1).trim()
-    const lowered = name.toLowerCase()
-    if (
-      !HEADER_NAME_RE.test(name) ||
-      FORBIDDEN_HEADER_NAMES.has(lowered) ||
-      lowered.startsWith("proxy-")
-    ) {
-      return undefined
-    }
+    if (!isValidUptimeHeaderName(name)) return undefined
     result.push([name, value])
   }
   return result
@@ -248,10 +200,10 @@ export const buildCronMonitorPayload = (
   if (name.length === 0) return undefined
   const slug = values.slug.trim() || slugifyMonitorSlug(name)
   if (!isMonitorSlug(slug)) return undefined
-  const margin = parsePositiveInt(values.checkinMargin)
-  const runtime = parsePositiveInt(values.maxRuntime)
-  const failThreshold = parsePositiveInt(values.failureThreshold)
-  const recoverThreshold = parsePositiveInt(values.recoveryThreshold)
+  const margin = parseIntInRange(values.checkinMargin, 1, MAX_CHECKIN_MARGIN_MINUTES)
+  const runtime = parseIntInRange(values.maxRuntime, 1, MAX_RUNTIME_MINUTES)
+  const failThreshold = parseIntInRange(values.failureThreshold, 1, MAX_THRESHOLD)
+  const recoverThreshold = parseIntInRange(values.recoveryThreshold, 1, MAX_THRESHOLD)
   if (
     margin === undefined ||
     runtime === undefined ||
@@ -262,15 +214,16 @@ export const buildCronMonitorPayload = (
   }
   let schedule: UpdateCronMonitorInput["config"]["schedule"]
   if (values.scheduleType === "crontab") {
-    if (validateCrontab(values.crontab) !== undefined) return undefined
-    schedule = { type: "crontab", value: values.crontab.trim().replaceAll(/\s+/gu, " ") }
+    const normalized = normalizeCrontabExpression(values.crontab)
+    if (Option.isNone(normalized)) return undefined
+    schedule = { type: "crontab", value: normalized.value }
   } else {
-    const interval = parsePositiveInt(values.intervalValue)
+    const interval = parseIntInRange(values.intervalValue, 1, MAX_CHECKIN_MARGIN_MINUTES)
     if (interval === undefined) return undefined
     schedule = { type: "interval", value: interval, unit: values.intervalUnit }
   }
 
-  const actions = buildAlertActions(values.webhook, values.emails)
+  const actions = buildAlertActions(values.webhook, values.emails, MAX_MONITOR_ACTIONS)
   if (actions === undefined) return undefined
 
   return {
@@ -296,35 +249,27 @@ export const buildUptimeMonitorPayload = (
   const name = values.name.trim()
   const url = values.url.trim()
   if (name.length === 0 || !isAlertWebhookUrl(url)) return undefined
-  const timeoutMs = parseStrictInt(values.timeoutMs)
+  const timeoutMs = parseIntInRange(values.timeoutMs, MIN_UPTIME_TIMEOUT_MS, MAX_UPTIME_TIMEOUT_MS)
+  const downtimeThreshold = parseIntInRange(values.downtimeThreshold, 1, MAX_UPTIME_THRESHOLD)
+  const recoveryThreshold = parseIntInRange(values.recoveryThreshold, 1, MAX_UPTIME_THRESHOLD)
   if (
     timeoutMs === undefined ||
-    timeoutMs < MIN_UPTIME_TIMEOUT_MS ||
-    timeoutMs > MAX_UPTIME_TIMEOUT_MS
-  ) {
-    return undefined
-  }
-  const downtimeThreshold = parsePositiveInt(values.downtimeThreshold)
-  const recoveryThreshold = parsePositiveInt(values.recoveryThreshold)
-  if (
     downtimeThreshold === undefined ||
-    downtimeThreshold > MAX_UPTIME_THRESHOLD ||
-    recoveryThreshold === undefined ||
-    recoveryThreshold > MAX_UPTIME_THRESHOLD
+    recoveryThreshold === undefined
   ) {
     return undefined
   }
   const expectedStatusRaw = values.expectedStatus.trim()
   const expectedStatus =
-    expectedStatusRaw.length === 0 ? null : (parseStrictInt(expectedStatusRaw) ?? -1)
-  if (expectedStatus !== null && (expectedStatus < 100 || expectedStatus > 599)) return undefined
+    expectedStatusRaw.length === 0 ? null : parseIntInRange(expectedStatusRaw, 100, 599)
+  if (expectedStatus === undefined) return undefined
   const headers = parseHeadersText(values.headersText)
   if (headers === undefined) return undefined
   const rawBody = values.method === "GET" || values.method === "HEAD" ? "" : values.body
   if (validateUptimeBody(rawBody, values.method) !== undefined) return undefined
   const environment = values.environment.trim() || DEFAULT_MONITOR_ENVIRONMENT
   if (!isEnvironmentName(environment)) return undefined
-  const actions = buildAlertActions(values.webhook, values.emails)
+  const actions = buildAlertActions(values.webhook, values.emails, MAX_MONITOR_ACTIONS)
   if (actions === undefined) return undefined
   const intervalSeconds = parseStrictInt(values.intervalSeconds)
   if (intervalSeconds === undefined || !isIntervalSeconds(intervalSeconds)) return undefined

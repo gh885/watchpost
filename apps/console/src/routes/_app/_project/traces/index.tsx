@@ -18,7 +18,11 @@ import {
   type TracesSearch,
   type TracesSearchPatch,
 } from "#/domains/traces/search.ts"
-import { TracePage, useTraceRoute } from "#/routes/_app/_project/-trace-shared.tsx"
+import {
+  createTracePatch,
+  TracePage,
+  useTraceRoute,
+} from "#/routes/_app/_project/-trace-shared.tsx"
 import { prefetch } from "#/shared/query/queries.ts"
 import { pageHead } from "#/shared/router/route.ts"
 import { Button } from "@/components/ui/button.tsx"
@@ -66,18 +70,7 @@ function TracesRoute() {
   if (project === undefined) return null
   const direction = search.direction ?? "desc"
   const allProjectsSelected = search.scope === "all"
-  const patch = (next: TracesSearchPatch, keepOffset = false) => {
-    void navigate({
-      search: (prev) =>
-        parseTracesSearch({
-          ...prev,
-          ...next,
-          ...(keepOffset ? {} : { offset: undefined }),
-        }),
-      replace: true,
-      resetScroll: false,
-    })
-  }
+  const patch = createTracePatch(navigate, parseTracesSearch)
 
   return (
     <TracePage

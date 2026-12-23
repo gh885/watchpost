@@ -10,9 +10,9 @@ import { SettingsCard } from "#/shared/ui/SettingsCard.tsx"
 import { Skeleton } from "@/components/ui/skeleton.tsx"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs.tsx"
 
-import { ProjectUsageChart } from "./ProjectUsageChart.tsx"
 import { usageQueries, type UsageCategory } from "./queries.ts"
 import { categoryLabel, collectBucketTotals, outcomeLabel } from "./series.ts"
+import { ProjectUsageChart } from "./UsageChart.tsx"
 
 export function ProjectUsageCard({ projectId }: { readonly projectId: ProjectId }) {
   const { t, i18n } = useTranslation("settings")

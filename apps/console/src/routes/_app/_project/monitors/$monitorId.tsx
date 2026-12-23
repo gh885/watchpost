@@ -6,7 +6,11 @@ import { useTranslation } from "react-i18next"
 import { CronMonitorDetailView } from "#/domains/monitors/CronMonitorDetailView.tsx"
 import { CronMonitorDialog } from "#/domains/monitors/CronMonitorDialog.tsx"
 import { cronStatusLabel } from "#/domains/monitors/labels.ts"
-import { MonitorDetailScreen, MonitorNotFound } from "#/domains/monitors/MonitorShared.tsx"
+import {
+  MonitorDetailScreen,
+  MonitorNotFound,
+  parseMonitorId,
+} from "#/domains/monitors/MonitorScreens.tsx"
 import {
   monitorQueries,
   useDeleteCronMonitor,
@@ -15,21 +19,28 @@ import {
 import { useProjects } from "#/domains/projects/queries.ts"
 import { parseCronMonitorId } from "#/shared/api/ids.ts"
 import { mutationToast } from "#/shared/query/mutations.ts"
-import { prefetch } from "#/shared/query/queries.ts"
 import { AsyncBoundary } from "#/shared/query/QueryFeedback.tsx"
-import { pageHead } from "#/shared/router/route.ts"
+import { pageHead, queryOrNotFound } from "#/shared/router/route.ts"
 import { Badge } from "@/components/ui/badge.tsx"
 
 export const Route = createFileRoute("/_app/_project/monitors/$monitorId")({
+  params: { parse: ({ monitorId }) => parseMonitorId(parseCronMonitorId, monitorId) },
   staticData: { section: "monitors" },
-  loader: ({ context, params }) => {
-    const parsedId = parseCronMonitorId(params.monitorId)
-    if (context.project === undefined || parsedId === false) return
-    prefetch(context.queryClient.query(monitorQueries.cron(context.project.projectId, parsedId)))
+  loader: async ({ context, params }) => {
+    if (context.project === undefined) return
+    await queryOrNotFound(
+      context.queryClient.query(monitorQueries.cron(context.project.projectId, params.monitorId)),
+    )
   },
   head: pageHead("monitors:page.title"),
+  notFoundComponent: CronMonitorNotFound,
   component: CronMonitorDetailRoute,
 })
+
+function CronMonitorNotFound() {
+  const { t } = useTranslation("monitors")
+  return <MonitorNotFound pageTitle={t("page.title")} notFoundTitle={t("detail.notFound")} />
+}
 
 function CronMonitorDetailContent({
   projectId,
@@ -117,20 +128,14 @@ function CronMonitorDetailContent({
 function CronMonitorDetailRoute() {
   const { monitorId } = Route.useParams()
   const { projectId } = Route.useSearch()
-  const { t } = useTranslation("monitors")
   const project = useProjects(projectId).project
-  const parsedId = parseCronMonitorId(monitorId)
-
   if (project === undefined) return null
-  if (parsedId === false) {
-    return <MonitorNotFound pageTitle={t("page.title")} notFoundTitle={t("detail.notFound")} />
-  }
 
   return (
     <AsyncBoundary>
       <CronMonitorDetailContent
         projectId={project.projectId}
-        monitorId={parsedId}
+        monitorId={monitorId}
         canWrite={project.canAdmin}
       />
     </AsyncBoundary>

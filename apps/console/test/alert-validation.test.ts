@@ -3,7 +3,6 @@ import { Option } from "effect"
 
 import {
   buildAlertRulePayload,
-  isValidWebhookUrl,
   MAX_ALERT_RULE_NAME_LENGTH,
   MAX_ALERT_THROTTLE_SECONDS,
   MAX_ENVIRONMENT_LENGTH,
@@ -15,6 +14,7 @@ import {
   validateAlertWebhook,
   validateAlertWindow,
 } from "#/domains/alerts/validation.ts"
+import { isValidOptionalWebhookUrl } from "#/shared/alert-actions.ts"
 
 describe("报警规则表单校验与载荷构造", () => {
   it("规则名校验覆盖空白、合法与超长边界", () => {
@@ -45,10 +45,10 @@ describe("报警规则表单校验与载荷构造", () => {
   })
 
   it("Webhook URL 允许留空，非空时只接受合法 http/https 地址", () => {
-    assert.isTrue(isValidWebhookUrl(""))
-    assert.isTrue(isValidWebhookUrl("   "))
-    assert.isTrue(isValidWebhookUrl("https://hooks.example.com/alerts"))
-    assert.isTrue(isValidWebhookUrl("http://alerts.example.com:8080/hook"))
+    assert.isTrue(isValidOptionalWebhookUrl(""))
+    assert.isTrue(isValidOptionalWebhookUrl("   "))
+    assert.isTrue(isValidOptionalWebhookUrl("https://hooks.example.com/alerts"))
+    assert.isTrue(isValidOptionalWebhookUrl("http://alerts.example.com:8080/hook"))
 
     assert.strictEqual(validateAlertWebhook("ftp://example.com/hook"), "webhookInvalid")
     assert.strictEqual(validateAlertWebhook("javascript:alert(1)"), "webhookInvalid")

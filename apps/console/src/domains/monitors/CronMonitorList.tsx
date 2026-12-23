@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router"
-import type { CronEnvStatus, CronMonitor, ProjectId } from "@watchpost/contract"
+import type { CronMonitor, ProjectId } from "@watchpost/contract"
 import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
@@ -14,28 +14,20 @@ import {
 } from "@/components/ui/table.tsx"
 
 import { cronEnvStatusLabel, scheduleSummary } from "./labels.ts"
-import { MonitorListShell, MonitorRowActionsCell, MonitorTimeCell } from "./MonitorShared.tsx"
+import {
+  monitorHealthVariant,
+  MonitorListShell,
+  MonitorRowActionsCell,
+  MonitorTimeCell,
+} from "./MonitorTables.tsx"
 
-const envBadgeVariant = (status: CronEnvStatus): "destructive" | "secondary" | "outline" => {
-  if (status === "error") return "destructive"
-  if (status === "ok") return "secondary"
-  return "outline"
-}
-
-const latestTimestamp = (values: readonly Option.Option<number>[]): Option.Option<number> => {
+const extremeTimestamp = (
+  values: readonly Option.Option<number>[],
+  pick: (candidate: number, current: number) => boolean,
+): Option.Option<number> => {
   let best: number | undefined
   for (const item of values) {
-    if (Option.isSome(item) && (best === undefined || item.value > best)) {
-      best = item.value
-    }
-  }
-  return Option.fromUndefinedOr(best)
-}
-
-const earliestTimestamp = (values: readonly Option.Option<number>[]): Option.Option<number> => {
-  let best: number | undefined
-  for (const item of values) {
-    if (Option.isSome(item) && (best === undefined || item.value < best)) {
+    if (Option.isSome(item) && (best === undefined || pick(item.value, best))) {
       best = item.value
     }
   }
@@ -87,8 +79,14 @@ export function CronMonitorList({
           </TableHeader>
           <TableBody>
             {filtered.map((monitor) => {
-              const lastCheckin = latestTimestamp(monitor.environments.map((e) => e.last_checkin))
-              const nextCheckin = earliestTimestamp(monitor.environments.map((e) => e.next_checkin))
+              const lastCheckin = extremeTimestamp(
+                monitor.environments.map((e) => e.last_checkin),
+                (a, b) => a > b,
+              )
+              const nextCheckin = extremeTimestamp(
+                monitor.environments.map((e) => e.next_checkin),
+                (a, b) => a < b,
+              )
               return (
                 <TableRow key={monitor.id}>
                   <TableCell>
@@ -131,7 +129,7 @@ export function CronMonitorList({
                     ) : (
                       <div className="flex flex-wrap gap-1">
                         {monitor.environments.map((env) => (
-                          <Badge key={env.id} variant={envBadgeVariant(env.status)}>
+                          <Badge key={env.id} variant={monitorHealthVariant(env.status)}>
                             {env.environment}: {cronEnvStatusLabel(t, env.status)}
                           </Badge>
                         ))}

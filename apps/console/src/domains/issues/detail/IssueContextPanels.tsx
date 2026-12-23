@@ -5,8 +5,7 @@ import { useTranslation } from "react-i18next"
 import { AttachmentList } from "#/domains/events/detail/AttachmentList.tsx"
 import { FeedbackList } from "#/domains/events/detail/FeedbackList.tsx"
 import { issueQueries } from "#/domains/issues/queries.ts"
-import { QueryError, QueryPendingSkeleton } from "#/shared/query/QueryFeedback.tsx"
-import { Button } from "@/components/ui/button.tsx"
+import { LoadMoreButton, QueryError, QueryPendingSkeleton } from "#/shared/query/QueryFeedback.tsx"
 
 type PagedTabQuery = {
   readonly isPending: boolean
@@ -39,20 +38,7 @@ function PagedTabShell({
   return (
     <div className="mt-2 flex flex-col gap-3">
       {children}
-      {query.hasNextPage && (
-        <div className="flex justify-center pt-1">
-          <Button
-            variant="outline"
-            size="sm"
-            disabled={query.isFetchingNextPage}
-            onClick={() => {
-              void query.fetchNextPage()
-            }}
-          >
-            {loadMoreLabel}
-          </Button>
-        </div>
-      )}
+      <LoadMoreButton query={query} label={loadMoreLabel} />
     </div>
   )
 }

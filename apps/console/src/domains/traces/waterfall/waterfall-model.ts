@@ -214,6 +214,11 @@ const spanGraphOf = (trace: TraceResponse): SpanGraph => {
   return { spansById, parentOf, childCounts, spanSeverity }
 }
 
+const widthPercentOf = (start: number, end: number, bounds: TraceBounds): number =>
+  bounds.duration <= 0
+    ? 100
+    : Number.clamp(((end - start) / bounds.duration) * 100, { minimum: 0, maximum: 100 })
+
 const missingRowOf = (
   previous: TraceSpan | null,
   span: TraceSpan,
@@ -230,18 +235,10 @@ const missingRowOf = (
     current: false,
     severity: undefined,
     left: ratioOf(previous.end_timestamp, bounds) * 100,
-    width:
-      bounds.duration <= 0
-        ? 100
-        : Number.clamp((gap / bounds.duration) * 100, { minimum: 0, maximum: 100 }),
+    width: widthPercentOf(previous.end_timestamp, span.start_timestamp, bounds),
     durationMs: gap * 1000,
   }
 }
-
-const widthPercentOf = (start: number, end: number, bounds: TraceBounds): number =>
-  bounds.duration <= 0
-    ? 100
-    : Number.clamp(((end - start) / bounds.duration) * 100, { minimum: 0, maximum: 100 })
 
 const spanRowOf = (
   span: TraceSpan,
@@ -328,11 +325,6 @@ const filterSpanRows = (
   })
 }
 
-const collapseOrFilter = (
-  rows: readonly PreviewRow[],
-  options: { readonly collapse: boolean; readonly filter: string },
-): readonly PreviewRow[] => (options.collapse ? collapseRows(rows) : rows)
-
 export const buildRows = (
   trace: TraceResponse,
   bounds: TraceBounds,
@@ -352,7 +344,7 @@ export const buildRows = (
               row.kind === "trace" ||
               (row.kind === "error" && row.error.title.toLowerCase().includes(query)),
           )
-    return collapseOrFilter(filtered, options)
+    return options.collapse ? collapseRows(filtered) : filtered
   }
   const graph = spanGraphOf(trace)
   const currentErrorExists = trace.errors.some((error) => error.event_id === currentEventId)
@@ -381,5 +373,6 @@ export const buildRows = (
   for (const error of trace.errors) {
     if (!attached.has(error.event_id)) rows.push(errorRowOf(error, 1, currentEventId, bounds))
   }
-  return collapseOrFilter(filterSpanRows(rows, graph, options.filter), options)
+  const filtered = filterSpanRows(rows, graph, options.filter)
+  return options.collapse ? collapseRows(filtered) : filtered
 }

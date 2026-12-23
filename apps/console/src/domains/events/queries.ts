@@ -14,7 +14,7 @@ import { runApi } from "#/shared/api/client.ts"
 import { API_BASE_URL } from "#/shared/config.ts"
 import { compact } from "#/shared/object.ts"
 import { useInvalidatingMutation } from "#/shared/query/mutations.ts"
-import { hasId, initialCursor, projectScope } from "#/shared/query/queries.ts"
+import { dedupePages, hasId, initialCursor, projectScope } from "#/shared/query/queries.ts"
 
 export const eventJsonUrl = (projectId: ProjectId, eventId: EventId) =>
   `${API_BASE_URL}/api/${projectId}/events/${eventId}/json`
@@ -64,11 +64,12 @@ export const eventQueries = {
           signal,
         ),
       getNextPageParam: (page) => Option.getOrUndefined(page.nextCursor),
-      select: (data) => [
-        ...new Map(
-          data.pages.flatMap((page) => page.events).map((event) => [event.event_id, event]),
-        ).values(),
-      ],
+      select: (data) =>
+        dedupePages(
+          data.pages,
+          (page) => page.events,
+          (event) => event.event_id,
+        ),
     })
   },
   details: (projectId?: ProjectId) => [...eventQueries.all(projectId), "detail"] as const,
@@ -116,11 +117,12 @@ export const feedbackQueries = {
               )
           : skipToken,
       getNextPageParam: (page) => Option.getOrUndefined(page.nextCursor),
-      select: (data) => [
-        ...new Map(
-          data.pages.flatMap((page) => page.feedback).map((item) => [item.id, item]),
-        ).values(),
-      ],
+      select: (data) =>
+        dedupePages(
+          data.pages,
+          (page) => page.feedback,
+          (item) => item.id,
+        ),
     }),
 }
 

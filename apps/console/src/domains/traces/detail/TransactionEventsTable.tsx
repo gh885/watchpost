@@ -1,10 +1,5 @@
 import { Link } from "@tanstack/react-router"
-import {
-  columnSizingFeature,
-  createColumnHelper,
-  tableFeatures,
-  useTable,
-} from "@tanstack/react-table"
+import { createColumnHelper, useTable } from "@tanstack/react-table"
 import type {
   ProjectId,
   SortDirection,
@@ -20,16 +15,14 @@ import {
   isNonFailureStatus,
 } from "#/domains/traces/format.ts"
 import { TraceSortHeader } from "#/domains/traces/list/SortHeader.tsx"
-import { DataTable, dataTableColumnMeta } from "@/components/data-table/data-table.tsx"
+import {
+  toggleSortDirection,
+  TraceDataTable,
+  traceTableFeatures,
+} from "#/domains/traces/list/TraceDataTable.tsx"
 import { Badge } from "@/components/ui/badge.tsx"
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
 
-const features = tableFeatures({
-  columnSizingFeature,
-  columnMeta: dataTableColumnMeta,
-})
-
-const columnHelper = createColumnHelper<typeof features, TransactionEventItem>()
+const columnHelper = createColumnHelper<typeof traceTableFeatures, TransactionEventItem>()
 
 export function TransactionEventsTable({
   items,
@@ -53,7 +46,7 @@ export function TransactionEventsTable({
   const { t, i18n } = useTranslation("traces")
   const statusLabel = t("columns.status")
   const toggle = (next: TransactionEventSort) => {
-    onSort(next, sort === next && direction === "desc" ? "asc" : "desc")
+    onSort(next, toggleSortDirection(sort, direction, next))
   }
   const columns = columnHelper.columns([
     columnHelper.display({
@@ -165,42 +158,22 @@ export function TransactionEventsTable({
   ])
 
   const table = useTable({
-    features,
+    features: traceTableFeatures,
     columns,
     data: items,
     getRowId: (item) => `${item.event_id}\u0000${item.span_id}`,
   })
 
   return (
-    <DataTable
+    <TraceDataTable
       table={table}
-      className="overflow-hidden rounded-md border bg-card"
-      density="compact"
       isLoading={isLoading}
-      error={
-        isError ? (
-          <div className="flex items-center gap-2">
-            <span>{t("summary.events.failed")}</span>
-            {onRetry !== undefined && (
-              <button
-                type="button"
-                className="cursor-pointer border-0 bg-transparent p-0 text-link hover:underline"
-                onClick={onRetry}
-              >
-                {t("summary.events.retry")}
-              </button>
-            )}
-          </div>
-        ) : undefined
-      }
-      empty={
-        <Empty>
-          <EmptyHeader>
-            <EmptyTitle>{t("summary.events.empty")}</EmptyTitle>
-            <EmptyDescription>{t("summary.events.emptyDescription")}</EmptyDescription>
-          </EmptyHeader>
-        </Empty>
-      }
+      isError={isError}
+      failedLabel={t("summary.events.failed")}
+      retryLabel={t("summary.events.retry")}
+      emptyTitle={t("summary.events.empty")}
+      emptyDescription={t("summary.events.emptyDescription")}
+      {...(onRetry !== undefined ? { onRetry } : {})}
     />
   )
 }

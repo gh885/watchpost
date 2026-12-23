@@ -7,6 +7,14 @@ import { CHART_THEME } from "@/components/chart/chart.tsx"
 
 import { outcomeLabel, type UsageOutcomeKey } from "./series.ts"
 
+export const USAGE_SERIES_COLOR: Readonly<Record<UsageOutcomeKey, string>> = {
+  accepted: "var(--color-chart-1)",
+  filtered: "var(--color-chart-2)",
+  rateLimited: "var(--color-chart-3)",
+  invalid: "var(--color-chart-4)",
+  clientDiscard: "var(--color-chart-5)",
+}
+
 export const USAGE_CHART_BASE = {
   margin: { top: 8, right: 8 },
   theme: CHART_THEME,

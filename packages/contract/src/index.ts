@@ -107,6 +107,7 @@ export {
   UptimeMonitorIdSchema,
   UptimeMonitorSchema,
   UptimeMonitorStatusSchema,
+  isValidUptimeHeaderName,
   normalizeCrontabExpression,
   slugifyMonitorSlug,
   type CheckInStatus,
