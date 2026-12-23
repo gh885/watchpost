@@ -1,14 +1,15 @@
 import { queryOptions } from "@tanstack/react-query"
-import type {
-  ListOrganizationTracesArgs,
-  ListTransactionEventsArgs,
-  ListTransactionsArgs,
-  OrganizationId,
-  ProjectId,
-  SortDirection,
-  TraceId,
-  TransactionEventSort,
-  TransactionSort,
+import {
+  DEFAULT_BREAKDOWN_SLICES,
+  type ListOrganizationTracesArgs,
+  type ListTransactionEventsArgs,
+  type ListTransactionsArgs,
+  type OrganizationId,
+  type ProjectId,
+  type SortDirection,
+  type TraceId,
+  type TransactionEventSort,
+  type TransactionSort,
 } from "@watchpost/contract"
 
 import { runApi } from "#/shared/api/client.ts"
@@ -51,7 +52,6 @@ export type TraceListFilters = TraceWindowQuery & {
   readonly offset: number
 }
 
-const DEFAULT_BREAKDOWN_SLICES = 40
 const PAGE_LIMIT = 50
 
 const listTransactionsQuery = (filters: TransactionListFilters): ListTransactionsArgs["query"] => {
@@ -97,8 +97,6 @@ const listTransactionEventsQuery = (
     offset,
   })
 }
-
-export const TRACE_BREAKDOWN_SLICES = DEFAULT_BREAKDOWN_SLICES
 
 export const traceQueries = {
   all: (projectId?: ProjectId) => [...projectScope(projectId), "traces"] as const,

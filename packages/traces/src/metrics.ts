@@ -15,7 +15,7 @@ export const VITAL_SPECS: readonly {
   readonly poor: number
 }[] = [
   { key: "lcp", meh: 2500, poor: 4000 },
-  { key: "fcp", meh: 1000, poor: 3000 },
+  { key: "fcp", meh: 1800, poor: 3000 },
   { key: "cls", meh: 0.1, poor: 0.25 },
   { key: "inp", meh: 200, poor: 500 },
   { key: "ttfb", meh: 800, poor: 1800 },

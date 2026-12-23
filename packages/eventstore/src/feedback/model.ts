@@ -1,4 +1,11 @@
-import { EventIdSchema } from "@watchpost/events/interfaces"
+import {
+  EventIdSchema,
+  MAX_EMAIL_LENGTH,
+  MAX_ENVIRONMENT_LENGTH,
+  MAX_FEEDBACK_MESSAGE_LENGTH,
+  MAX_FEEDBACK_NAME_LENGTH,
+  MAX_FEEDBACK_URL_LENGTH,
+} from "@watchpost/events/interfaces"
 import { IssueIdSchema } from "@watchpost/issues"
 import { ProjectIdSchema } from "@watchpost/projects"
 import { Schema } from "effect"
@@ -6,11 +13,6 @@ import { Schema } from "effect"
 import { EventAttachmentSchema } from "../attachments/model.ts"
 
 const optString = Schema.OptionFromNullOr(Schema.String)
-
-export const FEEDBACK_MESSAGE_MAX_LENGTH = 4096
-export const FEEDBACK_NAME_MAX_LENGTH = 128
-export const FEEDBACK_EMAIL_MAX_LENGTH = 254
-export const FEEDBACK_URL_MAX_LENGTH = 2048
 
 export const FeedbackIdSchema = Schema.String.check(Schema.isUUID()).pipe(
   Schema.brand("FeedbackId"),
@@ -47,14 +49,14 @@ export type UserFeedback = typeof UserFeedbackSchema.Type
 
 export const CreateUserFeedbackInputSchema = Schema.Struct({
   event_id: Schema.optionalKey(EventIdSchema),
-  name: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(FEEDBACK_NAME_MAX_LENGTH))),
-  email: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(FEEDBACK_EMAIL_MAX_LENGTH))),
+  name: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(MAX_FEEDBACK_NAME_LENGTH))),
+  email: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(MAX_EMAIL_LENGTH))),
   message: Schema.String.check(
     Schema.isTrimmed(),
     Schema.isMinLength(1),
-    Schema.isMaxLength(FEEDBACK_MESSAGE_MAX_LENGTH),
+    Schema.isMaxLength(MAX_FEEDBACK_MESSAGE_LENGTH),
   ),
-  url: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(FEEDBACK_URL_MAX_LENGTH))),
-  environment: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(64))),
+  url: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(MAX_FEEDBACK_URL_LENGTH))),
+  environment: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(MAX_ENVIRONMENT_LENGTH))),
 })
 export type CreateUserFeedbackInput = typeof CreateUserFeedbackInputSchema.Type

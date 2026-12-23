@@ -1,4 +1,4 @@
-import { PAGE_LIMIT_MAX } from "@watchpost/contract"
+import { MAX_PAGE_LIMIT } from "@watchpost/contract"
 import {
   artifactsRetentionDays,
   authBaseUrl,
@@ -19,7 +19,7 @@ import { Config, Schema } from "effect"
 export const apiConfig = Config.all({
   port: port("API_PORT", 4401),
   pageSize: Config.schema(
-    Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: PAGE_LIMIT_MAX })),
+    Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: MAX_PAGE_LIMIT })),
     "PAGE_SIZE",
   ).pipe(Config.withDefault(50)),
   logLevel,

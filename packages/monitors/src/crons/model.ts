@@ -1,6 +1,10 @@
 import { AlertActionSchema, DeliveryStateSchema } from "@watchpost/alerts"
-import { TimestampSchema, TraceIdSchema } from "@watchpost/events/interfaces"
-import { ProjectIdSchema } from "@watchpost/projects"
+import {
+  MAX_ENVIRONMENT_LENGTH,
+  TimestampSchema,
+  TraceIdSchema,
+} from "@watchpost/events/interfaces"
+import { MAX_SLUG_LENGTH, ProjectIdSchema } from "@watchpost/projects"
 import { Schema } from "effect"
 
 export const CronMonitorIdSchema = Schema.String.check(Schema.isUUID()).pipe(
@@ -33,8 +37,6 @@ export const MAX_THRESHOLD = 720
 export const DEFAULT_MONITOR_ENVIRONMENT = "production"
 export const DEFAULT_TIMEZONE = "UTC"
 export const MAX_MONITOR_NAME_LENGTH = 128
-export const MAX_MONITOR_SLUG_LENGTH = 50
-export const MAX_MONITOR_ENV_LENGTH = 64
 export const MAX_MONITOR_ACTIONS = 20
 
 export const INTERVAL_UNIT_VALUES = ["minute", "hour", "day", "week", "month", "year"] as const
@@ -60,13 +62,13 @@ export const MonitorNameSchema = Schema.String.check(
 
 export const MonitorSlugSchema = Schema.String.check(
   Schema.isMinLength(1),
-  Schema.isMaxLength(MAX_MONITOR_SLUG_LENGTH),
+  Schema.isMaxLength(MAX_SLUG_LENGTH),
   Schema.isPattern(/^[a-z0-9][a-z0-9_-]*$/u),
 )
 
 export const MonitorEnvironmentNameSchema = Schema.String.check(
   Schema.isMinLength(1),
-  Schema.isMaxLength(MAX_MONITOR_ENV_LENGTH),
+  Schema.isMaxLength(MAX_ENVIRONMENT_LENGTH),
   Schema.isPattern(/^\S(?:[^\r\n]*\S)?$/u),
 )
 

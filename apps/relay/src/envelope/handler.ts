@@ -10,7 +10,7 @@ import {
 import type { ProjectId } from "@watchpost/projects"
 import { ProjectStore } from "@watchpost/projects/service"
 import { nowEpochSeconds } from "@watchpost/runtime/runtime"
-import { ByteSize, Effect, Option } from "effect"
+import { Effect, Option } from "effect"
 import { HttpServerRequest, HttpServerRespondable, HttpServerResponse } from "effect/http"
 
 import { readSentryAuth } from "./auth.ts"
@@ -25,12 +25,11 @@ import {
   readFeedback,
   resolveHeaderEventId,
 } from "./items.ts"
-import { readEvent } from "./payload.ts"
+import { DEFAULT_MAX_EVENT_BYTES, readEvent } from "./payload.ts"
 
 const QUOTA_WINDOW_SECONDS = 3600
 const MAX_ITEMS = 100
 const RATE_LIMIT_REASON = "quota_exceeded"
-const DEFAULT_MAX_EVENT_BYTES = Number(ByteSize.mebibytes(1))
 
 export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
   params: { projectId },

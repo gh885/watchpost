@@ -1,12 +1,15 @@
 import { DataCategorySchema, UsageSeriesSchema } from "@watchpost/inbox"
 import { OrganizationIdSchema, ProjectIdSchema } from "@watchpost/projects"
-import { UsageBucketSchema, UsageGroupBySchema } from "@watchpost/wire"
+import { USAGE_GROUP_BY_VALUES, UsageBucketSchema, UsageGroupBySchema } from "@watchpost/wire"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 
 import { Authorization, STANDARD_ERRORS } from "../authorization.ts"
 import { timeRangeFields, validEventRange } from "../schema/filters.ts"
+import { IntervalSecondsSchema, MAX_PROJECT_FILTER } from "../schema/pagination.ts"
 import { ProjectParamsSchema } from "../schema/params.ts"
+
+const MAX_USAGE_CATEGORY_FILTER = 10
 
 export const ProjectUsageResponseSchema = Schema.Struct({
   buckets: Schema.Array(UsageBucketSchema),
@@ -33,15 +36,15 @@ export const usageGroup = HttpApiGroup.make("usage")
       params: Schema.Struct({ organizationId: OrganizationIdSchema }),
       query: Schema.Struct({
         ...timeRangeFields,
-        intervalSeconds: Schema.optionalKey(
-          Schema.Int.check(Schema.isBetween({ minimum: 60, maximum: 86_400 })),
+        intervalSeconds: Schema.optionalKey(IntervalSecondsSchema),
+        groupBy: Schema.optionalKey(
+          Schema.Array(UsageGroupBySchema).check(Schema.isMaxLength(USAGE_GROUP_BY_VALUES.length)),
         ),
-        groupBy: Schema.optionalKey(Schema.Array(UsageGroupBySchema).check(Schema.isMaxLength(4))),
         projectIds: Schema.optionalKey(
-          Schema.Array(ProjectIdSchema).check(Schema.isMaxLength(200)),
+          Schema.Array(ProjectIdSchema).check(Schema.isMaxLength(MAX_PROJECT_FILTER)),
         ),
         category: Schema.optionalKey(
-          Schema.Array(DataCategorySchema).check(Schema.isMaxLength(10)),
+          Schema.Array(DataCategorySchema).check(Schema.isMaxLength(MAX_USAGE_CATEGORY_FILTER)),
         ),
       }).check(validEventRange),
       success: OrganizationUsageResponseSchema,

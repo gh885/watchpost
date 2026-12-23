@@ -2,6 +2,8 @@ import { buildProblem } from "./evidence.ts"
 import { extractHost, extractPathname, extractUrlFromSpan, parameterizeUrl } from "./fingerprint.ts"
 import type { DetectedPerformanceProblem, PreparedTransaction, RawSpan } from "./model.ts"
 import {
+  BROWSER_TRACE_OPS,
+  EXTENSION_REGEX,
   durationBetweenMs,
   maxDurationMs,
   spanBooleanData,
@@ -11,7 +13,6 @@ import {
   totalDurationMs,
 } from "./span.ts"
 
-const N_PLUS_ONE_API_OPS = new Set(["navigation", "pageload", "ui.load", "ui.action"])
 const N_PLUS_ONE_API_COUNT = 5
 const N_PLUS_ONE_API_CONCURRENCY_MS = 15
 const N_PLUS_ONE_API_TOTAL_DURATION_MS = 300
@@ -22,7 +23,6 @@ const CONSECUTIVE_HTTP_MAX_GAP_MS = 500
 const CONSECUTIVE_HTTP_MIN_TIME_SAVED_MS = 2000
 const LARGE_HTTP_PAYLOAD_MIN_DURATION_MS = 100
 const LARGE_HTTP_PAYLOAD_SIZE_BYTES = 300_000
-const EXTENSION_REGEX = /\.([a-zA-Z0-9]+)\/?(?:\?.*)?$/u
 
 const isEligibleApiCallSpan = (span: RawSpan): boolean => {
   if (span.op !== "http.client" || span.parentSpanId === undefined) return false
@@ -55,7 +55,7 @@ const areApiCallsConcurrent = (prev: RawSpan, next: RawSpan): boolean =>
 export const detectNPlusOneApiCalls = (
   tx: PreparedTransaction,
 ): readonly DetectedPerformanceProblem[] => {
-  if (tx.transactionOp !== undefined && !N_PLUS_ONE_API_OPS.has(tx.transactionOp)) return []
+  if (tx.transactionOp !== undefined && !BROWSER_TRACE_OPS.has(tx.transactionOp)) return []
   const found = new Map<string, DetectedPerformanceProblem>()
   let batch: RawSpan[] = []
 

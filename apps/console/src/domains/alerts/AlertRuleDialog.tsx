@@ -18,8 +18,8 @@ import {
 import { alertRuleErrorLabel } from "./alert-labels.ts"
 import {
   buildAlertRulePayload,
-  MAX_ALERT_ENVIRONMENT_LENGTH,
   MAX_ALERT_RULE_NAME_LENGTH,
+  MAX_ENVIRONMENT_LENGTH,
   validateAlertEmails,
   validateAlertEnvironment,
   validateAlertRuleName,
@@ -109,7 +109,7 @@ export function AlertRuleDialog(p: {
                 label={t("alerts.dialog.environment")}
                 description={t("alerts.dialog.environmentHint")}
                 placeholder="production"
-                maxLength={MAX_ALERT_ENVIRONMENT_LENGTH}
+                maxLength={MAX_ENVIRONMENT_LENGTH}
                 spellCheck={false}
               />
             )}

@@ -9,7 +9,6 @@ import {
   DEFAULT_TIMEZONE,
   INTERVAL_UNIT_VALUES,
   MAX_CHECKIN_MARGIN_MINUTES,
-  MAX_MONITOR_SLUG_LENGTH,
   MAX_RUNTIME_MINUTES,
   MAX_THRESHOLD,
   type CronMonitorConfig,
@@ -37,15 +36,6 @@ const MINUTE_SECONDS = 60
 
 const floorToMinute = (epochSeconds: number): number =>
   Math.floor(epochSeconds / MINUTE_SECONDS) * MINUTE_SECONDS
-
-export const slugifyMonitorSlug = (raw: string): string =>
-  raw
-    .trim()
-    .toLowerCase()
-    .replaceAll(/[^a-z0-9_-]+/g, "-")
-    .replaceAll(/-+/g, "-")
-    .slice(0, MAX_MONITOR_SLUG_LENGTH)
-    .replace(/^-+|-+$/g, "")
 
 export const normalizeCrontabExpression = (raw: string): Option.Option<string> => {
   const collapsed = raw.trim().replaceAll(/\s+/g, " ")

@@ -2,6 +2,9 @@ import type { RawSpan } from "./model.ts"
 
 const REDIS_OPS = new Set(["db.redis", "db.cache", "cache.get", "cache.put"])
 
+export const BROWSER_TRACE_OPS = new Set(["pageload", "navigation", "ui.load", "ui.action"])
+export const EXTENSION_REGEX = /\.([a-zA-Z0-9]+)\/?(?:\?.*)?$/u
+
 export const spanNumericData = (span: RawSpan, keys: readonly string[]): number | undefined => {
   for (const key of keys) {
     const value = span.data[key]

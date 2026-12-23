@@ -9,8 +9,11 @@ import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 
 import { STANDARD_ERRORS } from "../authorization.ts"
-import { DeletedSchema } from "../schema/pagination.ts"
+import { DeletedSchema, MAX_FILTER_LIST } from "../schema/pagination.ts"
 import { UuidSchema } from "../schema/params.ts"
+
+const MAX_TOKEN_NAME_LENGTH = 100
+const MAX_TOKEN_EXPIRES_DAYS = 365
 
 export const tokensGroup = HttpApiGroup.make("tokens")
   .add(
@@ -20,15 +23,15 @@ export const tokensGroup = HttpApiGroup.make("tokens")
     }),
     HttpApiEndpoint.post("createToken", "/", {
       payload: Schema.Struct({
-        name: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(100))),
+        name: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(MAX_TOKEN_NAME_LENGTH))),
         scopes: Schema.Array(AuthScopeSchema).check(
           Schema.isBetweenLength(1, AUTH_SCOPE_VALUES.length),
         ),
         projectIds: Schema.optionalKey(
-          Schema.Array(ProjectIdSchema).check(Schema.isBetweenLength(1, 50)),
+          Schema.Array(ProjectIdSchema).check(Schema.isBetweenLength(1, MAX_FILTER_LIST)),
         ),
         expiresInDays: Schema.optionalKey(
-          Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 365 })),
+          Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: MAX_TOKEN_EXPIRES_DAYS })),
         ),
       }),
       success: IssuedUserTokenSchema,

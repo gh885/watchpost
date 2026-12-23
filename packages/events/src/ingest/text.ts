@@ -1,5 +1,7 @@
 import { Option } from "effect"
 
+export const MAX_FIELD_LENGTH = 200
+
 const isControl = (code: number): boolean =>
   code !== 0x0a && code !== 0x09 && (code < 0x20 || code === 0x7f)
 

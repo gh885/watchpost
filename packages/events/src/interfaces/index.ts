@@ -1,8 +1,31 @@
-import { ProjectIdSchema } from "@watchpost/projects"
+import { MAX_SLUG_LENGTH, ProjectIdSchema } from "@watchpost/projects"
 import { Schema } from "effect"
+
+export { MAX_SLUG_LENGTH }
+
+export const slugifyMonitorSlug = (raw: string): string =>
+  raw
+    .trim()
+    .toLowerCase()
+    .replaceAll(/[^a-z0-9_-]+/g, "-")
+    .replaceAll(/-+/g, "-")
+    .slice(0, MAX_SLUG_LENGTH)
+    .replace(/^-+|-+$/g, "")
 
 export const TRACE_ID_PATTERN = /^[0-9a-f]{32}$/u
 export const SPAN_ID_PATTERN = /^[0-9a-f]{16}$/u
+
+export const MAX_FUTURE_SECONDS = 60
+export const MAX_ENVIRONMENT_LENGTH = 64
+export const MAX_EMAIL_LENGTH = 254
+export const MAX_RELEASE_VERSION_LENGTH = 250
+
+export const DEFAULT_ATTACHMENT_TYPE = "event.attachment"
+export const DEFAULT_ATTACHMENT_NAME = "attachment"
+
+export const MAX_FEEDBACK_MESSAGE_LENGTH = 4096
+export const MAX_FEEDBACK_NAME_LENGTH = 128
+export const MAX_FEEDBACK_URL_LENGTH = 2048
 
 export const TraceIdSchema = Schema.String.check(Schema.isPattern(TRACE_ID_PATTERN)).pipe(
   Schema.brand("TraceId"),

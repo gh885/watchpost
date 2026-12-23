@@ -1,4 +1,6 @@
 import {
+  ISSUE_RANGE_VALUES,
+  MAX_PAGE_OFFSET,
   SortDirectionSchema,
   SpanIdSchema,
   TransactionEventSortSchema,
@@ -17,16 +19,17 @@ import {
   type SearchPatch,
 } from "#/shared/router/search.ts"
 
-export const TRACE_RANGE_VALUES = ["1h", "24h", "7d", "14d", "30d", "custom"] as const
-const TraceRangeSchema = Schema.Literals(TRACE_RANGE_VALUES)
+const TraceRangeSchema = Schema.Literals(ISSUE_RANGE_VALUES)
 export type TraceRange = typeof TraceRangeSchema.Type
 
 const DEFAULT_TRACE_RANGE: TraceRange = "14d"
 
-const MAX_OFFSET = 1_000_000
-
 const OffsetParamSchema = Schema.Union([Schema.Finite, Schema.FiniteFromString])
-  .check(Schema.isInt(), Schema.isGreaterThanOrEqualTo(0), Schema.isLessThanOrEqualTo(MAX_OFFSET))
+  .check(
+    Schema.isInt(),
+    Schema.isGreaterThanOrEqualTo(0),
+    Schema.isLessThanOrEqualTo(MAX_PAGE_OFFSET),
+  )
   .pipe(
     Schema.decode({
       decode: SchemaGetter.transform(Math.floor),

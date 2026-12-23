@@ -1,12 +1,12 @@
 import { IconArrow } from "@sentry/icons/arrow"
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { createFileRoute, stripSearchParams } from "@tanstack/react-router"
-import type { OrganizationId, ProjectId } from "@watchpost/contract"
+import { DEFAULT_BREAKDOWN_SLICES, type OrganizationId, type ProjectId } from "@watchpost/contract"
 import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
 import { projectSlugMap } from "#/domains/projects/queries.ts"
-import { traceQueries, TRACE_BREAKDOWN_SLICES } from "#/domains/traces/queries.ts"
+import { traceQueries } from "#/domains/traces/queries.ts"
 import {
   parseTracesSearch,
   tracePagingDeps,
@@ -171,7 +171,7 @@ function TracesContent({
     <>
       <TracesTable
         items={items}
-        slices={TRACE_BREAKDOWN_SLICES}
+        slices={DEFAULT_BREAKDOWN_SLICES}
         projectId={projectId}
         projectSlugs={projectSlugs}
         isLoading={query.isPending}

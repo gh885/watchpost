@@ -6,12 +6,13 @@ import {
   MonitorSlugSchema,
   isAlertEmail,
   isAlertWebhookUrl,
+  normalizeCrontabExpression,
   slugifyMonitorSlug,
   type AlertAction,
   type IntervalUnit,
   type UpdateCronMonitorInput,
 } from "@watchpost/contract"
-import { Schema } from "effect"
+import { Option, Schema } from "effect"
 
 export type MonitorFieldError =
   | "nameRequired"
@@ -44,14 +45,6 @@ export type CronMonitorFormValues = {
 }
 
 const isMonitorSlug = Schema.is(MonitorSlugSchema)
-const NONSTANDARD_ALIASES = new Set([
-  "@yearly",
-  "@annually",
-  "@monthly",
-  "@weekly",
-  "@daily",
-  "@hourly",
-])
 
 const parsePositiveInt = (raw: string): number | undefined => {
   const trimmed = raw.trim()
@@ -69,14 +62,8 @@ export const validateMonitorSlug = (value: string): MonitorFieldError | undefine
   return isMonitorSlug(trimmed) ? undefined : "slugInvalid"
 }
 
-export const validateCrontab = (value: string): MonitorFieldError | undefined => {
-  const normalized = value.trim().replaceAll(/\s+/g, " ")
-  if (normalized.length === 0) return "crontabRequired"
-  if (normalized.startsWith("@")) {
-    return NONSTANDARD_ALIASES.has(normalized.toLowerCase()) ? undefined : "crontabRequired"
-  }
-  return normalized.split(" ").length === 5 ? undefined : "crontabRequired"
-}
+export const validateCrontab = (value: string): MonitorFieldError | undefined =>
+  Option.isSome(normalizeCrontabExpression(value)) ? undefined : "crontabRequired"
 
 export const validateIntervalValue = (value: string): MonitorFieldError | undefined => {
   const parsed = parsePositiveInt(value)

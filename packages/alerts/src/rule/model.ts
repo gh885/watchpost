@@ -1,7 +1,12 @@
-import { EventIdSchema, TimestampSchema } from "@watchpost/events/interfaces"
+import {
+  EventIdSchema,
+  MAX_EMAIL_LENGTH,
+  MAX_ENVIRONMENT_LENGTH,
+  TimestampSchema,
+} from "@watchpost/events/interfaces"
 import { IssueIdSchema, type IssueId } from "@watchpost/issues"
 import { ProjectIdSchema } from "@watchpost/projects"
-import { type Option, Schema } from "effect"
+import { Duration, type Option, Schema } from "effect"
 
 export const AlertRuleIdSchema = Schema.String.check(Schema.isUUID()).pipe(
   Schema.brand("AlertRuleId"),
@@ -13,9 +18,8 @@ export const DeliveryStateSchema = Schema.Literals(DELIVERY_STATE_VALUES)
 export type DeliveryState = typeof DeliveryStateSchema.Type
 
 export const MAX_ALERT_RULE_NAME_LENGTH = 64
-export const MAX_ALERT_ENVIRONMENT_LENGTH = 64
-export const MAX_ALERT_EMAIL_LENGTH = 254
-export const MAX_ALERT_THROTTLE_SECONDS = 604_800
+export const MAX_ALERT_THROTTLE_SECONDS = Duration.toSeconds(Duration.days(7))
+export const MAX_ALERT_ACTIONS = 10
 
 export const AlertRuleNameSchema = Schema.String.check(
   Schema.isMinLength(1),
@@ -23,13 +27,13 @@ export const AlertRuleNameSchema = Schema.String.check(
 )
 export const AlertEnvironmentSchema = Schema.String.check(
   Schema.isMinLength(1),
-  Schema.isMaxLength(MAX_ALERT_ENVIRONMENT_LENGTH),
+  Schema.isMaxLength(MAX_ENVIRONMENT_LENGTH),
   Schema.isPattern(/^\S(?:[^\r\n]*\S)?$/u),
 )
 export const isAlertEnvironment = Schema.is(AlertEnvironmentSchema)
 export const AlertEmailSchema = Schema.String.check(
   Schema.isMinLength(3),
-  Schema.isMaxLength(MAX_ALERT_EMAIL_LENGTH),
+  Schema.isMaxLength(MAX_EMAIL_LENGTH),
   Schema.isPattern(/^[^\s@<>(),;:\\"[\]]+@[^\s@<>(),;:\\"[\]]+\.[^\s@<>(),;:\\"[\]]+$/u),
 )
 export const isAlertEmail = Schema.is(AlertEmailSchema)

@@ -16,8 +16,15 @@ import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 
 import { Authorization, STANDARD_ERRORS } from "../authorization.ts"
 import { eventFilterFields, validEventRange } from "../schema/filters.ts"
-import { PageLimitSchema } from "../schema/pagination.ts"
+import {
+  IntervalSecondsSchema,
+  MAX_PROJECT_FILTER,
+  PageLimitSchema,
+  PageOffsetSchema,
+} from "../schema/pagination.ts"
 import { ProjectParamsSchema, projectParams } from "../schema/params.ts"
+
+const MAX_TRACE_BREAKDOWN_SLICES = 100
 
 const TraceParamsSchema = projectParams({ traceId: TraceIdSchema })
 const OrganizationParamsSchema = Schema.Struct({ organizationId: OrganizationIdSchema })
@@ -26,14 +33,14 @@ const OrganizationTraceParamsSchema = Schema.Struct({
   traceId: TraceIdSchema,
 })
 
-const OffsetSchema = Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 10_000 }))
-const NextOffsetSchema = Schema.OptionFromNullOr(OffsetSchema)
-const IntervalSecondsSchema = Schema.Int.check(Schema.isBetween({ minimum: 60, maximum: 86_400 }))
-const BreakdownSlicesSchema = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 100 }))
+const NextOffsetSchema = Schema.OptionFromNullOr(PageOffsetSchema)
+const BreakdownSlicesSchema = Schema.Int.check(
+  Schema.isBetween({ minimum: 1, maximum: MAX_TRACE_BREAKDOWN_SLICES }),
+)
 
 const offsetPageFields = {
   limit: Schema.optionalKey(PageLimitSchema),
-  offset: Schema.optionalKey(OffsetSchema),
+  offset: Schema.optionalKey(PageOffsetSchema),
 }
 
 const listTracesQueryFields = {
@@ -118,7 +125,7 @@ export const tracesGroup = HttpApiGroup.make("traces")
       query: Schema.Struct({
         ...listTracesQueryFields,
         projectIds: Schema.optionalKey(
-          Schema.Array(ProjectIdSchema).check(Schema.isMaxLength(200)),
+          Schema.Array(ProjectIdSchema).check(Schema.isMaxLength(MAX_PROJECT_FILTER)),
         ),
       }).check(validEventRange),
       success: TracesPageResponseSchema,

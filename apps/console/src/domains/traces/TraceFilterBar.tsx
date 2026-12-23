@@ -1,5 +1,5 @@
 import { IconChevron } from "@sentry/icons/chevron"
-import type { ProjectId, ProjectListItem } from "@watchpost/contract"
+import { ISSUE_RANGE_VALUES, type ProjectId, type ProjectListItem } from "@watchpost/contract"
 import type { TFunction } from "i18next"
 import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
@@ -16,7 +16,7 @@ import {
   Input,
 } from "@/index.ts"
 
-import { TRACE_RANGE_VALUES, type TraceRange } from "./search.ts"
+import type { TraceRange } from "./search.ts"
 
 export type TraceFilterPatch = {
   readonly projectId?: ProjectId | undefined
@@ -104,7 +104,7 @@ function TraceRangeMenu({
 }) {
   const { t } = useTranslation("traces")
   const current = value ?? "14d"
-  const options = TRACE_RANGE_VALUES.filter(
+  const options = ISSUE_RANGE_VALUES.filter(
     (range): range is Exclude<TraceRange, "custom"> => range !== "custom",
   )
   return (

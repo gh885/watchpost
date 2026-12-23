@@ -20,7 +20,12 @@ import {
   EmptyTitle,
 } from "@/index.ts"
 
-import { formatDurationColumn, formatTraceCount, formatUtcDateTime } from "./format.ts"
+import {
+  formatDurationColumn,
+  formatTraceCount,
+  formatUtcDateTime,
+  isNonFailureStatus,
+} from "./format.ts"
 import { spanBarColor } from "./palette.ts"
 
 const features = tableFeatures({
@@ -29,8 +34,6 @@ const features = tableFeatures({
 })
 
 const columnHelper = createColumnHelper<typeof features, TraceSummaryItem>()
-
-const NON_FAILURE_STATUSES = new Set(["ok", "cancelled", "unknown"])
 
 function TraceBreakdownBar({
   breakdowns,
@@ -91,7 +94,7 @@ function TraceName({ trace }: { readonly trace: TraceSummaryItem }) {
 function TraceStatus({ trace }: { readonly trace: TraceSummaryItem }) {
   const status = Option.getOrUndefined(trace.status)
   if (status === undefined) return null
-  const failed = !NON_FAILURE_STATUSES.has(status)
+  const failed = !isNonFailureStatus(status)
   return (
     <Badge variant={failed ? "destructive" : "outline"} className="ml-1.5">
       {status}

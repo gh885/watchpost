@@ -24,17 +24,25 @@ import { Authorization } from "../authorization.ts"
 import { eventFilterFields, eventSearchFields, validEventRange } from "../schema/filters.ts"
 import {
   DeletedSchema,
-  PAGE_LIMIT_MAX,
+  MAX_FILTER_LIST,
+  MAX_PAGE_LIMIT,
   PageLimitSchema,
+  PageOffsetSchema,
   UpdatedSchema,
   pageQueryFields,
   paginated,
 } from "../schema/pagination.ts"
 import { IssueParamsSchema, ProjectParamsSchema, SavedViewParamsSchema } from "../schema/params.ts"
 
-const issueIds = Schema.Array(IssueIdSchema).check(Schema.isBetweenLength(1, PAGE_LIMIT_MAX))
+const MAX_IGNORE_LIMIT = 5_256_000
+const MAX_ISSUE_TAG_SUGGESTION_LIMIT = 50
 
-const ignoreLimit = Schema.Int.check(Schema.isGreaterThan(0), Schema.isLessThanOrEqualTo(5_256_000))
+const issueIds = Schema.Array(IssueIdSchema).check(Schema.isBetweenLength(1, MAX_PAGE_LIMIT))
+
+const ignoreLimit = Schema.Int.check(
+  Schema.isGreaterThan(0),
+  Schema.isLessThanOrEqualTo(MAX_IGNORE_LIMIT),
+)
 const issueIgnoreFields = {
   ignoreDuration: Schema.optionalKey(ignoreLimit),
   ignoreCount: Schema.optionalKey(ignoreLimit),
@@ -58,7 +66,9 @@ export const issuesGroup = HttpApiGroup.make("issues")
         ...eventFilterFields,
         search: Schema.optionalKey(Schema.String),
         level: Schema.optionalKey(LevelSchema),
-        environments: Schema.optionalKey(Schema.Array(Schema.String).check(Schema.isMaxLength(50))),
+        environments: Schema.optionalKey(
+          Schema.Array(Schema.String).check(Schema.isMaxLength(MAX_FILTER_LIST)),
+        ),
         sort: Schema.optionalKey(IssueSortSchema),
         trend: Schema.optionalKey(IssueTrendRangeSchema),
         ...pageQueryFields,
@@ -81,9 +91,7 @@ export const issuesGroup = HttpApiGroup.make("issues")
         search: Schema.optionalKey(Schema.String),
         sort: Schema.optionalKey(IssueTagSortSchema),
         limit: Schema.optionalKey(PageLimitSchema),
-        offset: Schema.optionalKey(
-          Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 10_000 })),
-        ),
+        offset: Schema.optionalKey(PageOffsetSchema),
       }).check(validEventRange),
       success: IssueTagsSchema,
     }),
@@ -138,7 +146,7 @@ export const issuesGroup = HttpApiGroup.make("issues")
     HttpApiEndpoint.post("mergeIssues", "/issue-batch/merge", {
       params: ProjectParamsSchema,
       payload: Schema.Struct({
-        issueIds: Schema.Array(IssueIdSchema).check(Schema.isBetweenLength(2, PAGE_LIMIT_MAX)),
+        issueIds: Schema.Array(IssueIdSchema).check(Schema.isBetweenLength(2, MAX_PAGE_LIMIT)),
       }),
       success: IssueMergeResultSchema,
     }),
@@ -209,7 +217,11 @@ export const issuesGroup = HttpApiGroup.make("issues")
       query: Schema.Struct({
         key: Schema.String,
         search: Schema.optionalKey(Schema.String),
-        limit: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 50 }))),
+        limit: Schema.optionalKey(
+          Schema.Int.check(
+            Schema.isBetween({ minimum: 1, maximum: MAX_ISSUE_TAG_SUGGESTION_LIMIT }),
+          ),
+        ),
       }),
       success: Schema.Struct({
         values: Schema.Array(Schema.Struct({ value: Schema.String, count: Schema.Int })),
@@ -219,7 +231,11 @@ export const issuesGroup = HttpApiGroup.make("issues")
       params: ProjectParamsSchema,
       query: Schema.Struct({
         search: Schema.optionalKey(Schema.String),
-        limit: Schema.optionalKey(Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 50 }))),
+        limit: Schema.optionalKey(
+          Schema.Int.check(
+            Schema.isBetween({ minimum: 1, maximum: MAX_ISSUE_TAG_SUGGESTION_LIMIT }),
+          ),
+        ),
       }),
       success: Schema.Struct({
         keys: Schema.Array(Schema.Struct({ value: Schema.String, count: Schema.Int })),

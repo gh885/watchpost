@@ -1,4 +1,4 @@
-import type { TraceSpan } from "@watchpost/contract"
+import { VITAL_SPECS, type TraceSpan } from "@watchpost/contract"
 import { useTranslation } from "react-i18next"
 
 import { formatTraceDuration } from "./format.ts"
@@ -17,29 +17,23 @@ export type PlacedVital = VitalIndicator & {
   readonly percent: number
 }
 
-const VITALS = [
-  {
-    key: "lcp",
-    label: "LCP",
-    goodMs: 2500,
-    mehMs: 4000,
-    thresholdMs: 4000,
-  },
-  {
-    key: "fcp",
-    label: "FCP",
-    goodMs: 1800,
-    mehMs: 3000,
-    thresholdMs: 3000,
-  },
-  {
-    key: "ttfb",
-    label: "TTFB",
-    goodMs: 600,
-    mehMs: 1800,
-    thresholdMs: 600,
-  },
-] as const
+const VITAL_LABELS = {
+  lcp: "LCP",
+  fcp: "FCP",
+  ttfb: "TTFB",
+} as const
+
+type TrackedVitalKey = keyof typeof VITAL_LABELS
+
+const VITALS = VITAL_SPECS.filter(
+  (spec): spec is (typeof VITAL_SPECS)[number] & { readonly key: TrackedVitalKey } =>
+    spec.key in VITAL_LABELS,
+).map((spec) => ({
+  key: spec.key,
+  meh: spec.meh,
+  poor: spec.poor,
+  label: VITAL_LABELS[spec.key],
+}))
 
 const normalizeMeasurements = (
   measurements: Readonly<Record<string, number>>,
@@ -73,15 +67,14 @@ const statusOf = (
   valueMs: number,
   score: number | undefined,
 ): VitalStatus => {
-  if (valueMs > config.thresholdMs) return "poor"
+  if (valueMs >= config.poor) return "poor"
   if (score !== undefined) {
     if (score >= 90) return "good"
     if (score >= 50) return "meh"
     return "poor"
   }
-  if (valueMs <= config.goodMs) return "good"
-  if (valueMs <= config.mehMs) return "meh"
-  return "poor"
+  if (valueMs < config.meh) return "good"
+  return "meh"
 }
 
 export function vitalIndicatorsOf(spans: readonly TraceSpan[]): readonly VitalIndicator[] {

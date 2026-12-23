@@ -70,10 +70,14 @@ export const workerConsumersLayer = (options: WorkerConsumersOptions) =>
     deliveryConsumer({
       pollMilliseconds: options.pollMilliseconds,
       maxAttempts: options.deliveryMaxAttempts,
+      leaseSeconds: options.leaseSeconds,
+      retryBackoffCapSeconds: options.retryBackoffCapSeconds,
     }),
     monitorDeliveryConsumer({
       pollMilliseconds: options.pollMilliseconds,
       maxAttempts: options.deliveryMaxAttempts,
+      leaseSeconds: options.leaseSeconds,
+      retryBackoffCapSeconds: options.retryBackoffCapSeconds,
     }),
   ).pipe(
     Layer.provide([

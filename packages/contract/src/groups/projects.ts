@@ -1,4 +1,5 @@
 import {
+  MAX_PROJECT_TEAMS,
   OrganizationIdSchema,
   ProjectConfigSchema,
   ProjectKeySchema,
@@ -22,7 +23,7 @@ const ProjectListItemSchema = Schema.Struct({
 
 export type ProjectListItem = typeof ProjectListItemSchema.Type
 
-const teamIds = Schema.Array(TeamIdSchema).check(Schema.isBetweenLength(1, 50))
+const teamIds = Schema.Array(TeamIdSchema).check(Schema.isBetweenLength(1, MAX_PROJECT_TEAMS))
 const positiveQuota = Schema.OptionFromNullOr(Schema.Int.check(Schema.isGreaterThan(0)))
 
 export const projectsGroup = HttpApiGroup.make("projects")

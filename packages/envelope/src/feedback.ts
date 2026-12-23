@@ -1,18 +1,21 @@
-import { EventIdSchema, TimestampSchema, type EventId } from "@watchpost/events/interfaces"
+import {
+  EventIdSchema,
+  MAX_EMAIL_LENGTH,
+  MAX_ENVIRONMENT_LENGTH,
+  MAX_FEEDBACK_MESSAGE_LENGTH,
+  MAX_FEEDBACK_NAME_LENGTH,
+  MAX_FEEDBACK_URL_LENGTH,
+  MAX_FUTURE_SECONDS,
+  MAX_RELEASE_VERSION_LENGTH,
+  TimestampSchema,
+  type EventId,
+} from "@watchpost/events/interfaces"
 import { DateTime, Effect, Option, Predicate, Schema } from "effect"
 import { SecureRandom } from "effect/crypto"
 import { Hex } from "effect/encoding"
 
 import { decodeUtf8, optionalTrimmed, parseJsonObject } from "./field.ts"
 import type { Envelope } from "./parse.ts"
-
-const FEEDBACK_MESSAGE_MAX_LENGTH = 4096
-const FEEDBACK_NAME_MAX_LENGTH = 128
-const FEEDBACK_EMAIL_MAX_LENGTH = 254
-const FEEDBACK_URL_MAX_LENGTH = 2048
-const FEEDBACK_ENV_MAX_LENGTH = 64
-const FEEDBACK_RELEASE_MAX_LENGTH = 250
-const FUTURE_CLAMP_SECONDS = 60
 
 export const FeedbackErrorSchema = Schema.Literals([
   "MalformedPayload",
@@ -61,7 +64,7 @@ const parseTimestamp = (value: unknown, nowSeconds: number): number => {
   }
   const decoded = candidate === undefined ? Option.none() : decodeTimestampOption(candidate)
   if (Option.isNone(decoded)) return nowSeconds
-  return Math.min(decoded.value, nowSeconds + FUTURE_CLAMP_SECONDS)
+  return Math.min(decoded.value, nowSeconds + MAX_FUTURE_SECONDS)
 }
 
 const validateMessage = (raw: unknown): Effect.Effect<string, UnreadableFeedback> => {
@@ -69,7 +72,7 @@ const validateMessage = (raw: unknown): Effect.Effect<string, UnreadableFeedback
     return Effect.fail(new UnreadableFeedback({ reason: "EmptyMessage" }))
   const trimmed = raw.trim()
   if (trimmed.length === 0) return Effect.fail(new UnreadableFeedback({ reason: "EmptyMessage" }))
-  if (trimmed.length > FEEDBACK_MESSAGE_MAX_LENGTH) {
+  if (trimmed.length > MAX_FEEDBACK_MESSAGE_LENGTH) {
     return Effect.fail(new UnreadableFeedback({ reason: "MessageTooLarge" }))
   }
   return Effect.succeed(trimmed)
@@ -90,8 +93,8 @@ const decodeUserReportPayload = Effect.fnUntraced(function* (
     source: "user_report" as const,
     event_id: eventId.value,
     associated_event_id: Option.some(eventId.value),
-    name: optionalTrimmed(body.name, FEEDBACK_NAME_MAX_LENGTH),
-    email: optionalTrimmed(body.email, FEEDBACK_EMAIL_MAX_LENGTH),
+    name: optionalTrimmed(body.name, MAX_FEEDBACK_NAME_LENGTH),
+    email: optionalTrimmed(body.email, MAX_EMAIL_LENGTH),
     message,
     url: Option.none<string>(),
     environment: Option.none<string>(),
@@ -143,17 +146,16 @@ const decodeFeedbackPayload = Effect.fnUntraced(function* (
   const user = Predicate.isObject(body.user) ? body.user : undefined
   const request = Predicate.isObject(body.request) ? body.request : undefined
 
-  const name = Option.orElse(optionalTrimmed(feedback.name, FEEDBACK_NAME_MAX_LENGTH), () =>
-    Option.orElse(optionalTrimmed(user?.name, FEEDBACK_NAME_MAX_LENGTH), () =>
-      optionalTrimmed(user?.username, FEEDBACK_NAME_MAX_LENGTH),
+  const name = Option.orElse(optionalTrimmed(feedback.name, MAX_FEEDBACK_NAME_LENGTH), () =>
+    Option.orElse(optionalTrimmed(user?.name, MAX_FEEDBACK_NAME_LENGTH), () =>
+      optionalTrimmed(user?.username, MAX_FEEDBACK_NAME_LENGTH),
     ),
   )
-  const email = Option.orElse(
-    optionalTrimmed(feedback.contact_email, FEEDBACK_EMAIL_MAX_LENGTH),
-    () => optionalTrimmed(user?.email, FEEDBACK_EMAIL_MAX_LENGTH),
+  const email = Option.orElse(optionalTrimmed(feedback.contact_email, MAX_EMAIL_LENGTH), () =>
+    optionalTrimmed(user?.email, MAX_EMAIL_LENGTH),
   )
-  const url = Option.orElse(optionalTrimmed(feedback.url, FEEDBACK_URL_MAX_LENGTH), () =>
-    optionalTrimmed(request?.url, FEEDBACK_URL_MAX_LENGTH),
+  const url = Option.orElse(optionalTrimmed(feedback.url, MAX_FEEDBACK_URL_LENGTH), () =>
+    optionalTrimmed(request?.url, MAX_FEEDBACK_URL_LENGTH),
   )
 
   return {
@@ -164,8 +166,8 @@ const decodeFeedbackPayload = Effect.fnUntraced(function* (
     email,
     message,
     url,
-    environment: optionalTrimmed(body.environment, FEEDBACK_ENV_MAX_LENGTH),
-    release: optionalTrimmed(body.release, FEEDBACK_RELEASE_MAX_LENGTH),
+    environment: optionalTrimmed(body.environment, MAX_ENVIRONMENT_LENGTH),
+    release: optionalTrimmed(body.release, MAX_RELEASE_VERSION_LENGTH),
     timestamp: parseTimestamp(body.timestamp, nowSeconds),
   } satisfies DecodedFeedback
 })

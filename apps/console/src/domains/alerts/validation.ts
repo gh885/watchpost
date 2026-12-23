@@ -1,7 +1,8 @@
 import {
-  MAX_ALERT_ENVIRONMENT_LENGTH,
+  MAX_ALERT_ACTIONS,
   MAX_ALERT_RULE_NAME_LENGTH,
   MAX_ALERT_THROTTLE_SECONDS,
+  MAX_ENVIRONMENT_LENGTH,
   isAlertEmail,
   isAlertEnvironment,
   isAlertWebhookUrl,
@@ -10,9 +11,7 @@ import {
 } from "@watchpost/contract"
 import { Option } from "effect"
 
-export { MAX_ALERT_ENVIRONMENT_LENGTH, MAX_ALERT_RULE_NAME_LENGTH, MAX_ALERT_THROTTLE_SECONDS }
-
-const MAX_ALERT_ACTIONS = 10
+export { MAX_ALERT_RULE_NAME_LENGTH, MAX_ALERT_THROTTLE_SECONDS, MAX_ENVIRONMENT_LENGTH }
 
 function parseStrictInt(raw: string): number | undefined {
   const trimmed = raw.trim()
@@ -74,7 +73,7 @@ export function validateAlertRuleName(raw: string): AlertRuleFieldErrorKey | und
 export function validateAlertEnvironment(raw: string): AlertRuleFieldErrorKey | undefined {
   const trimmed = raw.trim()
   if (trimmed.length === 0) return undefined
-  if (trimmed.length > MAX_ALERT_ENVIRONMENT_LENGTH) return "environmentTooLong"
+  if (trimmed.length > MAX_ENVIRONMENT_LENGTH) return "environmentTooLong"
   return isAlertEnvironment(trimmed) ? undefined : "environmentInvalid"
 }
 

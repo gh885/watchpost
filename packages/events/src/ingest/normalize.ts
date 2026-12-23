@@ -1,4 +1,5 @@
 import {
+  MAX_FUTURE_SECONDS,
   RAW_EVENT_VERSION,
   SPAN_ID_PATTERN,
   TRACE_ID_PATTERN,
@@ -15,15 +16,13 @@ import { Option, Predicate } from "effect"
 import { normalizeFrames } from "./frames.ts"
 import { normalizeMessage } from "./message.ts"
 import { scrubEvent } from "./scrub/scrub.ts"
-import { cleanNonEmpty, present } from "./text.ts"
+import { MAX_FIELD_LENGTH, cleanNonEmpty, present } from "./text.ts"
 
 export type NormalizeOptions = {
   readonly now: number
   readonly projectRoot: Option.Option<string>
 }
 
-const MAX_FIELD_LENGTH = 200
-const MAX_FUTURE_SECONDS = 60
 const MAX_EXCEPTION_VALUES = 10
 const MAX_EXCEPTION_VALUE_LENGTH = 8192
 const MAX_SPANS = 1000

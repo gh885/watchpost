@@ -1,10 +1,10 @@
-import type { Event, RawEvent } from "@watchpost/events/interfaces"
+import { SPAN_ID_PATTERN, type Event, type RawEvent } from "@watchpost/events/interfaces"
 
 import { computeSpanHash, stableHash } from "./fingerprint.ts"
 import type { PreparedTransaction, RawSpan } from "./model.ts"
+import { BROWSER_TRACE_OPS } from "./span.ts"
 
 const MAX_DETECTION_SPANS = 1000
-const SPAN_ID_PATTERN = /^[0-9a-f]{16}$/iu
 const BROWSER_SDK_PREFIXES = [
   "sentry.javascript.browser",
   "sentry.javascript.react",
@@ -13,7 +13,6 @@ const BROWSER_SDK_PREFIXES = [
   "sentry.javascript.svelte",
   "sentry.javascript.nextjs",
 ]
-const BROWSER_TRACE_OPS = new Set(["pageload", "navigation", "ui.load", "ui.action"])
 
 const isRecord = (value: unknown): value is Record<string, unknown> =>
   typeof value === "object" && value !== null && !Array.isArray(value)

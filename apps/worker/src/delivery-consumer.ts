@@ -10,9 +10,9 @@ import type { DeliveryExecution } from "./delivery-lifecycle.ts"
 import { EmailSender } from "./email-sender.ts"
 import { queueConsumer } from "./polling.ts"
 
-const LEASE_SECONDS = 60
+const DEFAULT_LEASE_SECONDS = 60
 const TIMEOUT_SECONDS = 10
-const BACKOFF_CAP_SECONDS = 300
+const DEFAULT_BACKOFF_CAP_SECONDS = 300
 
 type DeliveryItem<P> = {
   readonly id: string
@@ -50,6 +50,8 @@ const runOutboxConsumer = <P, E>(config: {
   readonly outbox: OutboxLike<DeliveryItem<P>, E>
   readonly pollMilliseconds: number
   readonly maxAttempts: number
+  readonly leaseSeconds: number
+  readonly retryBackoffCapSeconds: number
 }) =>
   Effect.gen(function* () {
     const client = yield* HttpClient.HttpClient
@@ -115,8 +117,8 @@ const runOutboxConsumer = <P, E>(config: {
       deliveryLogKey: "delivery",
       pollMilliseconds: config.pollMilliseconds,
       maxAttempts: config.maxAttempts,
-      backoffCapSeconds: BACKOFF_CAP_SECONDS,
-      claim: config.outbox.claim(LEASE_SECONDS),
+      backoffCapSeconds: config.retryBackoffCapSeconds,
+      claim: config.outbox.claim(config.leaseSeconds),
       execute,
       exhaust: config.outbox.exhaust,
       complete: config.outbox.complete,
@@ -133,6 +135,8 @@ const runOutboxConsumer = <P, E>(config: {
 export const deliveryConsumer = (options: {
   readonly pollMilliseconds: number
   readonly maxAttempts: number
+  readonly leaseSeconds?: number
+  readonly retryBackoffCapSeconds?: number
 }) =>
   Layer.effectDiscard(
     Effect.gen(function* () {
@@ -145,6 +149,8 @@ export const deliveryConsumer = (options: {
         outbox,
         pollMilliseconds: options.pollMilliseconds,
         maxAttempts: options.maxAttempts,
+        leaseSeconds: options.leaseSeconds ?? DEFAULT_LEASE_SECONDS,
+        retryBackoffCapSeconds: options.retryBackoffCapSeconds ?? DEFAULT_BACKOFF_CAP_SECONDS,
       })
     }),
   )
@@ -152,6 +158,8 @@ export const deliveryConsumer = (options: {
 export const monitorDeliveryConsumer = (options: {
   readonly pollMilliseconds: number
   readonly maxAttempts: number
+  readonly leaseSeconds?: number
+  readonly retryBackoffCapSeconds?: number
 }) =>
   Layer.effectDiscard(
     Effect.gen(function* () {
@@ -164,6 +172,8 @@ export const monitorDeliveryConsumer = (options: {
         outbox,
         pollMilliseconds: options.pollMilliseconds,
         maxAttempts: options.maxAttempts,
+        leaseSeconds: options.leaseSeconds ?? DEFAULT_LEASE_SECONDS,
+        retryBackoffCapSeconds: options.retryBackoffCapSeconds ?? DEFAULT_BACKOFF_CAP_SECONDS,
       })
     }),
   )

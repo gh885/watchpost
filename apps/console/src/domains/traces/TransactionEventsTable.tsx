@@ -24,7 +24,7 @@ import {
   EmptyTitle,
 } from "@/index.ts"
 
-import { formatDurationColumn, formatUtcDateTime } from "./format.ts"
+import { formatDurationColumn, formatUtcDateTime, isNonFailureStatus } from "./format.ts"
 import { TraceSortHeader } from "./SortHeader.tsx"
 
 const features = tableFeatures({
@@ -33,8 +33,6 @@ const features = tableFeatures({
 })
 
 const columnHelper = createColumnHelper<typeof features, TransactionEventItem>()
-
-const NON_FAILURE_STATUSES = new Set(["ok", "cancelled", "unknown"])
 
 export function TransactionEventsTable({
   items,
@@ -126,9 +124,7 @@ export function TransactionEventsTable({
         const status = Option.getOrUndefined(row.original.status)
         if (status === undefined) return <span className="text-xs text-muted-foreground">—</span>
         return (
-          <Badge variant={NON_FAILURE_STATUSES.has(status) ? "outline" : "destructive"}>
-            {status}
-          </Badge>
+          <Badge variant={isNonFailureStatus(status) ? "outline" : "destructive"}>{status}</Badge>
         )
       },
     }),
