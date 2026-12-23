@@ -4,9 +4,8 @@ import type { OrganizationId } from "@watchpost/contract"
 import { lazy, Suspense } from "react"
 import { useTranslation } from "react-i18next"
 
-import { useActiveOrganization } from "#/domains/organizations/queries.ts"
+import { useActiveOrganization } from "#/auth/organization.ts"
 import { useProjects } from "#/domains/projects/queries.ts"
-import { SettingsCard, SettingsPage } from "#/domains/settings/SettingsCard.tsx"
 import { ProjectsUsageTable, UsageSummaryCards } from "#/domains/usage/ProjectsUsageTable.tsx"
 import { usageQueries, type UsageCategory, type UsageRange } from "#/domains/usage/queries.ts"
 import { parseStatsSearch, type StatsSearch } from "#/domains/usage/search.ts"
@@ -16,11 +15,13 @@ import {
   collectTotals,
   SUMMARY_KEYS,
 } from "#/domains/usage/series.ts"
-import { PageHeader } from "#/layout/PageHeader.tsx"
-import { numberFormat } from "#/shared/lib/format.ts"
+import { numberFormat } from "#/shared/format.ts"
 import { pageHead } from "#/shared/router/route.ts"
+import { PageHeader } from "#/shared/ui/PageHeader.tsx"
 import { RadioDropdown } from "#/shared/ui/RadioDropdown.tsx"
-import { Skeleton, Switch } from "@/index.ts"
+import { SettingsCard, SettingsPage } from "#/shared/ui/SettingsCard.tsx"
+import { Skeleton } from "@/components/ui/skeleton.tsx"
+import { Switch } from "@/components/ui/switch.tsx"
 
 const UsageChart = lazy(() =>
   import("#/domains/usage/UsageChart.tsx").then((m) => ({ default: m.UsageChart })),

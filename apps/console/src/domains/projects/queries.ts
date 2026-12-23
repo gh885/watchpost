@@ -16,9 +16,9 @@ import type {
 } from "@watchpost/contract"
 import { Option } from "effect"
 
-import { useActiveOrganization } from "#/domains/organizations/queries.ts"
+import { useActiveOrganization } from "#/auth/organization.ts"
 import { runApi } from "#/shared/api/client.ts"
-import { compact } from "#/shared/lib/object.ts"
+import { compact } from "#/shared/object.ts"
 import { useInvalidatingMutation } from "#/shared/query/mutations.ts"
 import { hasId, initialCursor, organizationScope, projectScope } from "#/shared/query/queries.ts"
 

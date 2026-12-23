@@ -7,10 +7,10 @@ import { DateTime, Effect, Option } from "effect"
 import { Digest, SecureRandom } from "effect/crypto"
 import { Hex } from "effect/encoding"
 
-import { type AuthScope, type IssuedUserToken, IssuedUserTokenSchema } from "../index.ts"
+import { normalizeScopes, type AuthScope } from "../access/permissions.ts"
 import { organizationMembers } from "../organization/tables.ts"
-import { normalizeScopes } from "../permissions.ts"
-import type { UserTokenError } from "../service.ts"
+import { IssuedUserTokenSchema, type IssuedUserToken } from "./model.ts"
+import type { UserTokenError } from "./service.ts"
 import { authTokenProjects, authTokens, encodeAuthTokenInsert } from "./tables.ts"
 
 const invalid = (reason: string) => new InvalidError({ reason })

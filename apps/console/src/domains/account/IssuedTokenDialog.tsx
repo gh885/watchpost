@@ -1,17 +1,16 @@
 import { useTranslation } from "react-i18next"
 
-import { copyWithToast } from "#/shared/lib/clipboard.ts"
+import { copyWithToast } from "#/shared/clipboard.ts"
 import { CopyableInput } from "#/shared/ui/CopyableInput.tsx"
+import { Alert, AlertDescription } from "@/components/ui/alert.tsx"
+import { Button } from "@/components/ui/button.tsx"
 import {
-  Alert,
-  AlertDescription,
-  Button,
   Dialog,
   DialogContent,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-} from "@/index.ts"
+} from "@/components/ui/dialog.tsx"
 
 export function IssuedTokenDialog({
   token,

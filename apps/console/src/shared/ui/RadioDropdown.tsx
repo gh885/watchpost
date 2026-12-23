@@ -1,13 +1,13 @@
 import { IconChevron } from "@sentry/icons/chevron"
 
+import { Button } from "@/components/ui/button.tsx"
 import {
-  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuRadioGroup,
   DropdownMenuRadioItem,
   DropdownMenuTrigger,
-} from "@/index.ts"
+} from "@/components/ui/dropdown-menu.tsx"
 
 export function RadioDropdown<T extends string>(p: {
   readonly value: T

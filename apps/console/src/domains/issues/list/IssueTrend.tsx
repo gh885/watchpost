@@ -1,7 +1,7 @@
 import { useState, type PointerEvent } from "react"
 import { useTranslation } from "react-i18next"
 
-import { dateFormat, numberFormat } from "#/shared/lib/format.ts"
+import { dateFormat, numberFormat } from "#/shared/format.ts"
 
 const COMPACT_NUMBER_OPTIONS: Intl.NumberFormatOptions = { notation: "compact" }
 

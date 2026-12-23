@@ -8,19 +8,17 @@ import { useTranslation } from "react-i18next"
 
 import { useCreateSavedView, useUpdateSavedView } from "#/domains/issues/queries.ts"
 import type { IssuesSearch } from "#/domains/issues/search/params.ts"
+import { AppForm, useAppForm } from "@/components/form/form.tsx"
+import { Alert, AlertDescription } from "@/components/ui/alert.tsx"
+import { Button } from "@/components/ui/button.tsx"
 import {
-  Alert,
-  AlertDescription,
-  AppForm,
-  Button,
   Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  useAppForm,
-} from "@/index.ts"
+} from "@/components/ui/dialog.tsx"
 
 export function SaveIssueViewDialog({
   search,

@@ -8,7 +8,7 @@ import {
   type BundleSource,
   type DebugImage,
   type Frame,
-} from "@watchpost/symbolication"
+} from "@watchpost/ingest/symbolication"
 import { Option } from "effect"
 
 import type { FuzzTarget } from "../engine/target.ts"
@@ -159,7 +159,7 @@ const runSymbolication = (input: Uint8Array): void => {
 export const symbolicationTarget: FuzzTarget = {
   name: "symbolication",
   description: "SourceMap 解析、VLQ/索引段查询与上下文切片（symbolicateStacktrace）",
-  scopePrefixes: ["packages/symbolication/src/"],
+  scopePrefixes: ["packages/ingest/src/symbolication/"],
   seeds: makeSeeds,
   dictionary: DICTIONARY,
   timeoutMs: 150,

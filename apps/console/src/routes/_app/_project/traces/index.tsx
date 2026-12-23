@@ -6,6 +6,9 @@ import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
 import { projectSlugMap } from "#/domains/projects/queries.ts"
+import { TraceFilterBar, TraceSearchField } from "#/domains/traces/list/TraceFilterBar.tsx"
+import { TracePagination } from "#/domains/traces/list/TracePagination.tsx"
+import { TracesTable } from "#/domains/traces/list/TracesTable.tsx"
 import { traceQueries } from "#/domains/traces/queries.ts"
 import {
   parseTracesSearch,
@@ -15,13 +18,10 @@ import {
   type TracesSearch,
   type TracesSearchPatch,
 } from "#/domains/traces/search.ts"
-import { TraceFilterBar, TraceSearchField } from "#/domains/traces/TraceFilterBar.tsx"
-import { TracePagination } from "#/domains/traces/TracePagination.tsx"
-import { TracesTable } from "#/domains/traces/TracesTable.tsx"
 import { TracePage, useTraceRoute } from "#/routes/_app/_project/-trace-shared.tsx"
 import { prefetch } from "#/shared/query/queries.ts"
 import { pageHead } from "#/shared/router/route.ts"
-import { Button } from "@/index.ts"
+import { Button } from "@/components/ui/button.tsx"
 
 export const Route = createFileRoute("/_app/_project/traces/")({
   staticData: { section: "performance" },

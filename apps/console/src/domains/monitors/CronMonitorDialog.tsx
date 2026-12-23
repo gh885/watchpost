@@ -13,7 +13,8 @@ import {
 import { Schema } from "effect"
 import { useTranslation } from "react-i18next"
 
-import { useAppForm, type SelectFieldOption } from "@/index.ts"
+import { useAppForm } from "@/components/form/form.tsx"
+import type { SelectFieldOption } from "@/components/form/select-field.tsx"
 
 import { intervalUnitLabel, monitorErrorLabel } from "./labels.ts"
 import {

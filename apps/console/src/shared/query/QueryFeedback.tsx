@@ -3,15 +3,10 @@ import { Suspense, type ReactNode } from "react"
 import { ErrorBoundary } from "react-error-boundary"
 import { useTranslation } from "react-i18next"
 
-import {
-  Button,
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
-  Skeleton,
-  Spinner,
-} from "@/index.ts"
+import { Button } from "@/components/ui/button.tsx"
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
+import { Skeleton } from "@/components/ui/skeleton.tsx"
+import { Spinner } from "@/components/ui/spinner.tsx"
 
 export function QueryPendingSkeleton({
   className = "flex flex-col gap-3 p-8",

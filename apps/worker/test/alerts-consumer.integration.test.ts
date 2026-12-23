@@ -11,9 +11,9 @@ import { sql } from "drizzle-orm"
 import { Effect, Layer, Option, References, Schema } from "effect"
 import { HttpClient, HttpClientError, HttpClientResponse } from "effect/http"
 
-import { alertConsumer } from "../src/alert-consumer.ts"
-import { deliveryConsumer } from "../src/delivery-consumer.ts"
-import { smtpEmailSenderLayer } from "../src/email-sender.ts"
+import { alertConsumer } from "../src/alerts/alert-consumer.ts"
+import { deliveryConsumer } from "../src/alerts/delivery-consumer.ts"
+import { smtpEmailSenderLayer } from "../src/alerts/email-sender.ts"
 import { workerStoresLayer } from "../src/layer.ts"
 
 const storageLayer = Layer.merge(

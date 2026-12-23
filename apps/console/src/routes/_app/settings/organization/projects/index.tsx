@@ -5,14 +5,15 @@ import { Option } from "effect"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import { organizationQueries, useActiveOrganization } from "#/domains/organizations/queries.ts"
+import { organizationQueries, useActiveOrganization } from "#/auth/organization.ts"
 import { ProjectIcon } from "#/domains/projects/ProjectIcon.tsx"
 import { useProjects } from "#/domains/projects/queries.ts"
-import { SettingsPage } from "#/domains/settings/SettingsCard.tsx"
-import { PageHeader } from "#/layout/PageHeader.tsx"
 import { pageHead } from "#/shared/router/route.ts"
+import { PageHeader } from "#/shared/ui/PageHeader.tsx"
 import { SearchInput } from "#/shared/ui/SearchInput.tsx"
-import { Button, Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/index.ts"
+import { SettingsPage } from "#/shared/ui/SettingsCard.tsx"
+import { Button } from "@/components/ui/button.tsx"
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
 
 export const Route = createFileRoute("/_app/settings/organization/projects/")({
   head: pageHead("settings:projects.title"),

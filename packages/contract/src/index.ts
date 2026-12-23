@@ -242,13 +242,37 @@ export {
 export {
   DATA_CATEGORY_VALUES,
   DataCategorySchema,
+  UsageBucketSchema,
   UsageGroupSchema,
   UsageSeriesSchema,
   type DataCategory,
   type Outcome,
+  type UsageBucket,
   type UsageGroup,
   type UsageSeries,
 } from "@watchpost/inbox"
+export {
+  PERMISSION_RESOURCES,
+  SOCIAL_PROVIDER_VALUES,
+  scopesFromSelection,
+  type AuthScope,
+  type PermissionLevelId,
+  type PermissionResourceId,
+  type PermissionSelection,
+  type SocialProvider,
+} from "@watchpost/identity"
+export {
+  EVENT_SEARCH_FIELD_KEYS,
+  EVENT_SEARCH_KNOWN_KEYS,
+  ISSUE_SEARCH_INVALID_TYPES,
+  parseEventSearch,
+  parseEventSearchSyntax,
+  splitIssueSearchFreeText,
+  type IssueSearchDiagnostic,
+  type IssueSearchSyntaxResult,
+  type IssueSearchSyntaxToken,
+  type IssueSearchTokenInvalid,
+} from "@watchpost/search"
 export {
   ISSUE_CATEGORY_VALUES,
   ISSUE_PRIORITY_VALUES,
@@ -285,6 +309,8 @@ export {
   RecordedActionSchema,
   SavedIssueViewInputSchema,
   SavedIssueViewSchema,
+  parseIssueSearch,
+  parseIssueSearchSyntax,
   parseRelativeRange,
   type Issue,
   type IssueCategory,
@@ -367,8 +393,6 @@ export { TraceResponseSchema, type TraceResponse } from "./groups/traces.ts"
 export {
   CursorSchema,
   IssueActivityCursorSchema,
-  UsageBucketSchema,
   type Cursor,
   type IssueActivityCursor,
-  type UsageBucket,
 } from "@watchpost/wire"

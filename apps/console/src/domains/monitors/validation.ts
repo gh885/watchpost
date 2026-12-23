@@ -25,7 +25,7 @@ import {
 } from "@watchpost/contract"
 import { Option, Schema } from "effect"
 
-import { parseStrictInt } from "#/shared/lib/format.ts"
+import { parseStrictInt } from "#/shared/format.ts"
 
 export type MonitorFieldError =
   | "nameRequired"

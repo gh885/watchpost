@@ -1,10 +1,10 @@
 import type { UseInfiniteQueryResult } from "@tanstack/react-query"
-import type { Issue, IssueId, ProjectListItem } from "@watchpost/contract"
-import type { IssueSearchDiagnostic } from "@watchpost/issues"
+import type { Issue, IssueId, IssueSearchDiagnostic, ProjectListItem } from "@watchpost/contract"
 import { Option } from "effect"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
+import type { OrganizationMember } from "#/auth/organization.ts"
 import { IssueRetentionNotice } from "#/domains/issues/controls/IssueRetentionNotice.tsx"
 import {
   useBatchIssueStatus,
@@ -14,14 +14,13 @@ import {
 } from "#/domains/issues/queries.ts"
 import { issueSearchErrorMessage } from "#/domains/issues/search/errors.ts"
 import type { IssuesSearch, IssuesSearchPatch } from "#/domains/issues/search/params.ts"
-import type { OrganizationMember } from "#/domains/organizations/queries.ts"
 import { mutationToast } from "#/shared/query/mutations.ts"
 import {
   QueryError,
   QueryPendingSkeleton,
   RefetchErrorBanner,
 } from "#/shared/query/QueryFeedback.tsx"
-import { Badge } from "@/index.ts"
+import { Badge } from "@/components/ui/badge.tsx"
 
 import { IssuesTable } from "./IssuesTable.tsx"
 

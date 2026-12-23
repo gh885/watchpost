@@ -2,13 +2,13 @@ import { IconChevron } from "@sentry/icons/chevron"
 import type { Issue, StoredEvent } from "@watchpost/contract"
 import { useTranslation } from "react-i18next"
 
-import { copyWithToast } from "#/shared/lib/clipboard.ts"
+import { copyWithToast } from "#/shared/clipboard.ts"
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@/index.ts"
+} from "@/components/ui/dropdown-menu.tsx"
 
 import { eventMarkdown } from "./markdown.ts"
 

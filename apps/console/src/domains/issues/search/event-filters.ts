@@ -1,9 +1,14 @@
 import type { QueryClient } from "@tanstack/react-query"
-import { EVENT_TYPE_VALUES, LEVEL_VALUES, type ProjectId } from "@watchpost/contract"
-import { EVENT_SEARCH_FIELD_KEYS, EVENT_SEARCH_KNOWN_KEYS } from "@watchpost/issues"
+import {
+  EVENT_SEARCH_FIELD_KEYS,
+  EVENT_SEARCH_KNOWN_KEYS,
+  EVENT_TYPE_VALUES,
+  LEVEL_VALUES,
+  type ProjectId,
+} from "@watchpost/contract"
 import type { TFunction } from "i18next"
 
-import type { SearchFilterKeyOption, SearchFilterKeySection } from "@/index.ts"
+import type { SearchFilterKeyOption, SearchFilterKeySection } from "@/components/search/query.ts"
 
 import { QUICK_DATE_VALUES } from "./issue-filters.ts"
 import {

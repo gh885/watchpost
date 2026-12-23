@@ -1,10 +1,9 @@
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import type { OrganizationMember } from "#/domains/organizations/queries.ts"
+import type { OrganizationMember } from "#/auth/organization.ts"
+import { Avatar, AvatarFallback } from "@/components/ui/avatar.tsx"
 import {
-  Avatar,
-  AvatarFallback,
   Combobox,
   ComboboxCollection,
   ComboboxContent,
@@ -15,10 +14,8 @@ import {
   ComboboxLabel,
   ComboboxList,
   ComboboxTrigger,
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from "@/index.ts"
+} from "@/components/ui/combobox.tsx"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip.tsx"
 
 export function AssigneeMenu({
   assigneeId,

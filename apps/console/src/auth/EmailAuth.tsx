@@ -3,14 +3,16 @@ import { IconGithub } from "@sentry/icons/github"
 import { IconGoogle } from "@sentry/icons/google"
 import { useQueryClient } from "@tanstack/react-query"
 import { useNavigate } from "@tanstack/react-router"
-import { isEmail } from "@watchpost/contract"
-import { SOCIAL_PROVIDER_VALUES, type SocialProvider } from "@watchpost/identity"
+import { SOCIAL_PROVIDER_VALUES, isEmail, type SocialProvider } from "@watchpost/contract"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { authClient, sessionQueries } from "#/auth/client.ts"
 import { usePublicConfig } from "#/shared/api/public-config.ts"
-import { Alert, AlertDescription, AppForm, Button, toast, useAppForm } from "@/index.ts"
+import { AppForm, useAppForm } from "@/components/form/form.tsx"
+import { Alert, AlertDescription } from "@/components/ui/alert.tsx"
+import { Button } from "@/components/ui/button.tsx"
+import { toast } from "@/components/ui/toast.tsx"
 
 type EmailAuthView =
   | { readonly kind: "signIn"; readonly failure?: string }

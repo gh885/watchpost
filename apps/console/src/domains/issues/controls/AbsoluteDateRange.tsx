@@ -4,8 +4,10 @@ import { enUS, zhCN } from "date-fns/locale"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import { dateFormat } from "#/shared/lib/format.ts"
-import { Button, Calendar, Checkbox } from "@/index.ts"
+import { dateFormat } from "#/shared/format.ts"
+import { Button } from "@/components/ui/button.tsx"
+import { Calendar } from "@/components/ui/calendar.tsx"
+import { Checkbox } from "@/components/ui/checkbox.tsx"
 
 import { toDateParts, toSeconds } from "./date-range.ts"
 

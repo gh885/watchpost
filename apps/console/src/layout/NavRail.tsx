@@ -12,19 +12,19 @@ import { cn } from "cn"
 import type { ComponentType } from "react"
 import { useTranslation } from "react-i18next"
 
-import { useActiveOrganization } from "#/domains/organizations/queries.ts"
+import { useActiveOrganization } from "#/auth/organization.ts"
 import { useProjects } from "#/domains/projects/queries.ts"
+import { Button } from "@/components/ui/button.tsx"
 import {
-  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuTrigger,
-  toast,
-  useSidebar,
-} from "@/index.ts"
+} from "@/components/ui/dropdown-menu.tsx"
+import { useSidebar } from "@/components/ui/sidebar.tsx"
+import { toast } from "@/components/ui/toast.tsx"
 
 import { AccountMenu } from "./AccountMenu.tsx"
 import { sectionLabel, SECTIONS, useActiveSection, useActiveSettingsScope } from "./nav.ts"

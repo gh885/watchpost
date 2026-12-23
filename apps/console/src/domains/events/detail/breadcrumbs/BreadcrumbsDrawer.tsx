@@ -8,15 +8,13 @@ import { useRef, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { EventMenuChoice } from "#/domains/events/detail/MenuChoice.tsx"
+import { Button } from "@/components/ui/button.tsx"
+import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer.tsx"
 import {
-  Button,
-  Drawer,
-  DrawerContent,
-  DrawerTitle,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuTrigger,
-} from "@/index.ts"
+} from "@/components/ui/dropdown-menu.tsx"
 
 import { CopyDropdown, FilterMenu } from "./BreadcrumbControls.tsx"
 import { BreadcrumbTimeline } from "./BreadcrumbTimeline.tsx"

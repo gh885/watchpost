@@ -4,12 +4,12 @@ import type { OrganizationId, ProjectId, SpanId, TraceId } from "@watchpost/cont
 import { useTranslation } from "react-i18next"
 
 import { projectSlugMap, useProjects } from "#/domains/projects/queries.ts"
+import { TraceView } from "#/domains/traces/detail/TraceView.tsx"
 import { traceQueries } from "#/domains/traces/queries.ts"
 import { parseTraceDetailSearch } from "#/domains/traces/search.ts"
-import { TraceView } from "#/domains/traces/TraceView.tsx"
-import { PageHeader } from "#/layout/PageHeader.tsx"
 import { parseTraceId } from "#/shared/api/ids.ts"
 import { pageHead, queryOrNotFound } from "#/shared/router/route.ts"
+import { PageHeader } from "#/shared/ui/PageHeader.tsx"
 
 export const Route = createFileRoute("/_app/_project/traces/$traceId")({
   params: {

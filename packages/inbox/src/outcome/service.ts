@@ -1,10 +1,16 @@
 import type { CorruptError, UnavailableError } from "@watchpost/failure"
 import type { Db } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects"
-import type { UsageBucket, UsageGroupBy } from "@watchpost/wire"
 import { Context, type Effect, type Option } from "effect"
 
-import type { DataCategory, Outcome, UsageGroup, UsageSeries } from "./model.ts"
+import type {
+  DataCategory,
+  Outcome,
+  UsageBucket,
+  UsageGroup,
+  UsageGroupBy,
+  UsageSeries,
+} from "./model.ts"
 
 export type { UsageGroup, UsageSeries }
 

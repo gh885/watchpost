@@ -18,6 +18,7 @@
     "@watchpost/monitors": "workspace:*",
     "@watchpost/projects": "workspace:*",
     "@watchpost/releases": "workspace:*",
+    "@watchpost/search": "workspace:*",
     "@watchpost/traces": "workspace:*",
     "@watchpost/wire": "workspace:*",
     "effect": "catalog:"

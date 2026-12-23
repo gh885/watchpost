@@ -3,7 +3,7 @@ import { organization } from "better-auth/plugins"
 import { Duration, Option, Redacted } from "effect"
 
 import { orgAccess, orgRoles } from "../access/roles.ts"
-import { SOCIAL_PROVIDER_VALUES, type SocialProvider } from "../index.ts"
+import { SOCIAL_PROVIDER_VALUES, type SocialProvider } from "./model.ts"
 
 export type SocialProviderConfig = {
   readonly clientId: string

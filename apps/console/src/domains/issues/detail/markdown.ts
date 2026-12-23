@@ -4,7 +4,7 @@ import type { TFunction } from "i18next"
 
 import { breadcrumbsFrom } from "#/domains/events/detail/breadcrumbs/parse.ts"
 import { contextsFrom, tagsFrom } from "#/domains/events/detail/event-view.ts"
-import { dateFormat } from "#/shared/lib/format.ts"
+import { dateFormat } from "#/shared/format.ts"
 
 const UTC_DATE_TIME_OPTIONS: Intl.DateTimeFormatOptions = {
   year: "numeric",

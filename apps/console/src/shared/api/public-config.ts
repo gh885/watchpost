@@ -1,5 +1,5 @@
 import { queryOptions, useQuery } from "@tanstack/react-query"
-import { SOCIAL_PROVIDER_VALUES, type SocialProvider } from "@watchpost/identity"
+import { SOCIAL_PROVIDER_VALUES, type SocialProvider } from "@watchpost/contract"
 
 import { runApi } from "#/shared/api/client.ts"
 

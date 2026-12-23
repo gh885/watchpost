@@ -6,6 +6,7 @@ import { useTranslation } from "react-i18next"
 
 import { signOutConsole } from "#/app/context.ts"
 import { sessionQueries } from "#/auth/client.ts"
+import { useTheme, type ThemePreference } from "@/components/theme-provider.tsx"
 import {
   DropdownMenu,
   DropdownMenuContent,
@@ -19,10 +20,8 @@ import {
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
-  useSidebar,
-  useTheme,
-  type ThemePreference,
-} from "@/index.ts"
+} from "@/components/ui/dropdown-menu.tsx"
+import { useSidebar } from "@/components/ui/sidebar.tsx"
 
 import { LocaleSwitcher } from "./LocaleSwitcher.tsx"
 

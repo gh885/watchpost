@@ -42,14 +42,14 @@ import { HttpMiddleware, HttpRouter } from "effect/http"
 
 import { WebhookPolicy } from "./alerts/handler.ts"
 import { apiRoutes } from "./api.ts"
-import { artifactRoutes } from "./artifacts/routes.ts"
+import { artifactRoutes } from "./artifacts/cli-routes.ts"
 import { authorization } from "./auth/authorization.ts"
 import { allowedOriginsOf, csrfGuard, isTrustedProxy } from "./auth/csrf.ts"
 import { authRoutes } from "./auth/routes.ts"
 import type { apiConfig } from "./config/env.ts"
 import { authProviders, eventRetention } from "./config/handler.ts"
 import { PageSize } from "./http/pagination.ts"
-import { releaseCliRoutes } from "./releases/routes.ts"
+import { releaseCliRoutes } from "./releases/cli-routes.ts"
 
 export type ApiConfig = Effect.Success<typeof apiConfig>
 

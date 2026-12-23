@@ -13,7 +13,8 @@ import {
   uuid,
 } from "drizzle-orm/pg-core"
 
-import type { AlertActionSchema, AlertConditionSchema } from "./model.ts"
+import type { AlertActionSchema } from "../channel/model.ts"
+import type { AlertConditionSchema } from "./model.ts"
 
 export const alertRules = snakeCase.table(
   "alert_rules",

@@ -1,6 +1,6 @@
 import { NON_FAILURE_STATUSES } from "@watchpost/contract"
 
-import { dateFormat, formatUtcDateTime, numberFormat } from "#/shared/lib/format.ts"
+import { dateFormat, formatUtcDateTime, numberFormat } from "#/shared/format.ts"
 
 export { formatUtcDateTime }
 

@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 
-import { PlaceholderPage } from "#/layout/PageHeader.tsx"
+import { PlaceholderPage } from "#/shared/ui/PageHeader.tsx"
 
 export const Route = createFileRoute("/_app/dashboards")({
   staticData: { section: "dashboards" },

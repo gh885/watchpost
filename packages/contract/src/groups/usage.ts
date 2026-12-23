@@ -1,6 +1,11 @@
-import { DataCategorySchema, UsageSeriesSchema } from "@watchpost/inbox"
+import {
+  DataCategorySchema,
+  USAGE_GROUP_BY_VALUES,
+  UsageBucketSchema,
+  UsageGroupBySchema,
+  UsageSeriesSchema,
+} from "@watchpost/inbox"
 import { OrganizationIdSchema, ProjectIdSchema } from "@watchpost/projects"
-import { USAGE_GROUP_BY_VALUES, UsageBucketSchema, UsageGroupBySchema } from "@watchpost/wire"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
 

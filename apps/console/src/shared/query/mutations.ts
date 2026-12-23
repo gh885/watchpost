@@ -1,7 +1,7 @@
 import { type QueryKey, useMutation, useQueryClient } from "@tanstack/react-query"
 import { Option, Schema } from "effect"
 
-import { toast } from "@/index.ts"
+import { toast } from "@/components/ui/toast.tsx"
 
 const decodeProblemDetail = Schema.decodeUnknownOption(Schema.Struct({ detail: Schema.String }))
 

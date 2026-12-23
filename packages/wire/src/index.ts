@@ -1,10 +1,38 @@
-export { CursorSchema, IssueActivityCursorSchema } from "./pagination.ts"
-export type { Cursor, IssueActivityCursor, Page } from "./pagination.ts"
-export {
-  USAGE_GROUP_BY_VALUES,
-  USAGE_OUTCOME_VALUES,
-  UsageBucketSchema,
-  UsageGroupBySchema,
-  UsageOutcomeSchema,
-} from "./usage.ts"
-export type { UsageBucket, UsageGroupBy, UsageOutcome } from "./usage.ts"
+import { type Option, Schema } from "effect"
+
+const RowIdSchema = Schema.String.check(Schema.isUUID())
+
+const TimestampMillisSchema = Schema.Int.check(
+  Schema.isBetween({ minimum: 0, maximum: 253402300799000 }),
+)
+
+export const CursorSchema = Schema.StringFromBase64Url.pipe(
+  Schema.decodeTo(
+    Schema.fromJsonString(
+      Schema.Struct({
+        timestamp: TimestampMillisSchema,
+        id: RowIdSchema,
+        count: Schema.optionalKey(Schema.Int),
+      }),
+    ),
+  ),
+)
+
+export type Cursor = typeof CursorSchema.Type
+
+export const IssueActivityCursorSchema = Schema.StringFromBase64Url.pipe(
+  Schema.decodeTo(
+    Schema.fromJsonString(
+      Schema.Struct({
+        timestamp: TimestampMillisSchema,
+        actionId: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
+      }),
+    ),
+  ),
+)
+
+export type IssueActivityCursor = typeof IssueActivityCursorSchema.Type
+export type Page<A, C = Cursor> = {
+  readonly items: readonly A[]
+  readonly nextCursor: Option.Option<C>
+}

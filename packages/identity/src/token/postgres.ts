@@ -19,15 +19,16 @@ import { and, desc, eq, isNull, sql } from "drizzle-orm"
 import { Clock, Effect, Layer, Option, Schema } from "effect"
 import { Digest, SecureRandom } from "effect/crypto"
 
-import { AuthScopeSchema, TokenAccessSchema, type UserToken, UserTokenSchema } from "../index.ts"
+import { AuthScopeSchema } from "../access/permissions.ts"
 import { organizations } from "../organization/tables.ts"
+import { issueWith } from "./issue.ts"
+import { TokenAccessSchema, UserTokenSchema, type UserToken } from "./model.ts"
 import {
   type CreateUserTokenInput,
   TokenStore,
   type UserTokenError,
   UserTokenStore,
-} from "../service.ts"
-import { issueWith } from "./issue.ts"
+} from "./service.ts"
 import { authTokenProjects, authTokens } from "./tables.ts"
 
 const unauthorized = () => new UnauthenticatedError()

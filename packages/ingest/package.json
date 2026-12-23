@@ -1,0 +1,30 @@
+{
+  "name": "@watchpost/ingest",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./symbolication": "./src/symbolication/index.ts"
+  },
+  "dependencies": {
+    "@jridgewell/trace-mapping": "catalog:",
+    "@watchpost/artifacts": "workspace:*",
+    "@watchpost/events": "workspace:*",
+    "@watchpost/eventstore": "workspace:*",
+    "@watchpost/failure": "workspace:*",
+    "@watchpost/inbox": "workspace:*",
+    "@watchpost/issues": "workspace:*",
+    "@watchpost/postgres": "workspace:*",
+    "@watchpost/releases": "workspace:*",
+    "@watchpost/runtime": "workspace:*",
+    "@watchpost/traces": "workspace:*",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "@effect/vitest": "catalog:",
+    "@types/node": "catalog:",
+    "typescript": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}

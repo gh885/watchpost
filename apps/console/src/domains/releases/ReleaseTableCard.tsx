@@ -2,17 +2,9 @@ import { IconChevron } from "@sentry/icons/chevron"
 import type { ReactNode } from "react"
 
 import { QueryError, QueryPendingSkeleton } from "#/shared/query/QueryFeedback.tsx"
-import {
-  Button,
-  Empty,
-  EmptyHeader,
-  EmptyTitle,
-  Table,
-  TableBody,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/index.ts"
+import { Button } from "@/components/ui/button.tsx"
+import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
+import { Table, TableBody, TableHead, TableHeader, TableRow } from "@/components/ui/table.tsx"
 
 export const DisabledFilter = ({ label }: { readonly label: string }) => (
   <Button variant="outline" size="lg" disabled>

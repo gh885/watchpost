@@ -4,9 +4,11 @@ import type { Issue, IssueId, IssuePriority, IssueTrendRange, ProjectId } from "
 import type { MouseEvent } from "react"
 import { useTranslation } from "react-i18next"
 
+import type { OrganizationMember } from "#/auth/organization.ts"
 import type { IssueStatusUpdate } from "#/domains/issues/queries.ts"
-import type { OrganizationMember } from "#/domains/organizations/queries.ts"
-import { Button, DataTable, Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/index.ts"
+import { DataTable } from "@/components/data-table/data-table.tsx"
+import { Button } from "@/components/ui/button.tsx"
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
 
 import {
   isSelectionModifierClick,

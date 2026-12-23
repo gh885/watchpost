@@ -6,8 +6,9 @@ import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { traceQueries } from "#/domains/traces/queries.ts"
-import { TraceWaterfallPreview } from "#/domains/traces/TraceWaterfallPreview.tsx"
-import { Button, buttonVariants, Skeleton } from "@/index.ts"
+import { TraceWaterfallPreview } from "#/domains/traces/waterfall/TraceWaterfallPreview.tsx"
+import { Button, buttonVariants } from "@/components/ui/button.tsx"
+import { Skeleton } from "@/components/ui/skeleton.tsx"
 
 import { EventSection } from "./EventSection.tsx"
 

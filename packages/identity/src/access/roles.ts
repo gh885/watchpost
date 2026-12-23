@@ -6,7 +6,7 @@ import {
   ownerAc,
 } from "better-auth/plugins/organization/access"
 
-import { RESOURCE_STATEMENTS, roleResourceStatements } from "../permissions.ts"
+import { RESOURCE_STATEMENTS, roleResourceStatements } from "./permissions.ts"
 
 export const orgAccess = createAccessControl({
   ...defaultStatements,

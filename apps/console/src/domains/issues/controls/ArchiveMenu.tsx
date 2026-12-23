@@ -4,15 +4,15 @@ import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import type { IssueArchiveOptions } from "#/domains/issues/queries.ts"
-import { formatTime } from "#/shared/lib/format.ts"
-import { compact } from "#/shared/lib/object.ts"
+import { formatTime } from "#/shared/format.ts"
+import { compact } from "#/shared/object.ts"
 import {
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuSub,
   DropdownMenuSubContent,
   DropdownMenuSubTrigger,
-} from "@/index.ts"
+} from "@/components/ui/dropdown-menu.tsx"
 
 import {
   archiveDurationLabel,

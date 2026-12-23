@@ -6,11 +6,11 @@ import type { Issue, IssueId, ProjectId } from "@watchpost/contract"
 import { Fragment, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
+import type { OrganizationMember } from "#/auth/organization.ts"
 import { issueQueries, useUnmergeIssue } from "#/domains/issues/queries.ts"
-import type { OrganizationMember } from "#/domains/organizations/queries.ts"
 import { commitAuthor, CommitHeading } from "#/domains/releases/CommitHeading.tsx"
 import { releaseQueries } from "#/domains/releases/queries.ts"
-import { formatRelativeTime } from "#/shared/lib/format.ts"
+import { formatRelativeTime } from "#/shared/format.ts"
 import { mutationToast } from "#/shared/query/mutations.ts"
 import { LoadMoreButton, QueryError } from "#/shared/query/QueryFeedback.tsx"
 import {
@@ -18,16 +18,12 @@ import {
   AccordionContent,
   AccordionItem,
   AccordionTrigger,
-  Button,
-  Empty,
-  EmptyHeader,
-  EmptyTitle,
-  Item,
-  ItemActions,
-  ItemTitle,
-  Separator,
-  Skeleton,
-} from "@/index.ts"
+} from "@/components/ui/accordion.tsx"
+import { Button } from "@/components/ui/button.tsx"
+import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
+import { Item, ItemActions, ItemTitle } from "@/components/ui/item.tsx"
+import { Separator } from "@/components/ui/separator.tsx"
+import { Skeleton } from "@/components/ui/skeleton.tsx"
 
 import { describeIssueActivity, earliestRelease } from "./activity.ts"
 

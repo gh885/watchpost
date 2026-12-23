@@ -3,8 +3,8 @@ import { Option } from "effect"
 import { Activity, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
-import { useStoredState } from "#/shared/lib/storage.ts"
-import { Separator } from "@/index.ts"
+import { useStoredState } from "#/shared/storage.ts"
+import { Separator } from "@/components/ui/separator.tsx"
 
 const STORAGE_PREFIX = "issue-details-fold-section-collapse:"
 

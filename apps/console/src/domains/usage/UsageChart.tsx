@@ -4,7 +4,7 @@ import { scaleBand } from "@tanstack/charts/scales/band"
 import { scaleLinear } from "@tanstack/charts/scales/linear"
 import { useTranslation } from "react-i18next"
 
-import { dateFormat, numberFormat } from "#/shared/lib/format.ts"
+import { dateFormat, numberFormat } from "#/shared/format.ts"
 import { Chart } from "@/components/chart/chart.tsx"
 
 import {

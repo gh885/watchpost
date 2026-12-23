@@ -7,8 +7,8 @@ import { useTranslation } from "react-i18next"
 import { useProjects } from "#/domains/projects/queries.ts"
 import { traceQueries } from "#/domains/traces/queries.ts"
 import { traceWindowFilters, type TraceWindowFiltersInput } from "#/domains/traces/search.ts"
-import { PageHeader } from "#/layout/PageHeader.tsx"
-import { Button } from "@/index.ts"
+import { PageHeader } from "#/shared/ui/PageHeader.tsx"
+import { Button } from "@/components/ui/button.tsx"
 
 function TraceRefreshButton({
   projectId,

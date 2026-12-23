@@ -1,4 +1,5 @@
 import { faker } from "@faker-js/faker"
+import { EventManager, eventManagerStoresLayer } from "@watchpost/ingest"
 import { live as postgres } from "@watchpost/postgres"
 import {
   artifactsRetentionDays,
@@ -10,8 +11,6 @@ import {
 } from "@watchpost/runtime"
 import { launch, webCryptoLayer } from "@watchpost/runtime/runtime"
 import { Config, Console, Effect, Exit, Layer, Redacted, Schema } from "effect"
-import { EventManager } from "worker/event-manager"
-import { eventManagerStoresLayer } from "worker/layer"
 
 import { seedProjectEvents } from "./factories/events.ts"
 import { cleanupDemoIdentity, seedDemoIdentity } from "./factories/identity.ts"

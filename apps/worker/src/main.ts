@@ -5,13 +5,13 @@ import { live as postgres } from "@watchpost/postgres"
 import { GRACEFUL_SHUTDOWN_TIMEOUT, launch, observabilityLayer } from "@watchpost/runtime/runtime"
 import { Layer } from "effect"
 
-import { actionConsumer } from "./action-consumer.ts"
+import { actionConsumer } from "./alerts/action-consumer.ts"
 import { workerConfig } from "./config.ts"
-import { cronClockSweep } from "./cron-clock.ts"
 import { workerHealthLayer } from "./health.ts"
 import { workerConsumersLayer, workerStoresLayer } from "./layer.ts"
+import { cronClockSweep } from "./monitors/cron-clock.ts"
+import { uptimeChecker } from "./monitors/uptime-checker.ts"
 import { pruner, snoozeExpiry } from "./pruner.ts"
-import { uptimeChecker } from "./uptime-checker.ts"
 
 launch(workerConfig, (config) =>
   Layer.mergeAll(

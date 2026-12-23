@@ -8,17 +8,9 @@ import { issueQueries, useDeleteSavedView } from "#/domains/issues/queries.ts"
 import { savedViewSearch } from "#/domains/issues/search/params.ts"
 import { QueryError, QueryPendingSkeleton } from "#/shared/query/QueryFeedback.tsx"
 import { ConfirmDialog } from "#/shared/ui/ConfirmDialog.tsx"
-import {
-  Button,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
-} from "@/index.ts"
+import { Button } from "@/components/ui/button.tsx"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card.tsx"
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
 
 import { SaveIssueViewDialog } from "./SaveIssueViewDialog.tsx"
 

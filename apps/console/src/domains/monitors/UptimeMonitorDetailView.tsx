@@ -12,33 +12,27 @@ import { Option, Schema } from "effect"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import { formatTime } from "#/shared/lib/format.ts"
+import { formatTime } from "#/shared/format.ts"
 import { LoadMoreButton } from "#/shared/query/QueryFeedback.tsx"
+import { Badge } from "@/components/ui/badge.tsx"
+import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card.tsx"
+import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
 import {
-  Badge,
-  Card,
-  CardContent,
-  CardHeader,
-  CardTitle,
-  Empty,
-  EmptyHeader,
-  EmptyTitle,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
+} from "@/components/ui/select.tsx"
+import {
   Table,
   TableBody,
   TableCell,
   TableHead,
   TableHeader,
   TableRow,
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from "@/index.ts"
+} from "@/components/ui/table.tsx"
+import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs.tsx"
 
 import {
   formatDurationMs,

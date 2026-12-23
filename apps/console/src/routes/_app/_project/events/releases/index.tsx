@@ -11,23 +11,20 @@ import { useProjects } from "#/domains/projects/queries.ts"
 import { releaseQueries } from "#/domains/releases/queries.ts"
 import { DisabledFilter } from "#/domains/releases/ReleaseTableCard.tsx"
 import { parseReleasesSearch } from "#/domains/releases/search.ts"
-import { PageHeader } from "#/layout/PageHeader.tsx"
-import { formatRelativeTime, numberFormat } from "#/shared/lib/format.ts"
+import { formatRelativeTime, numberFormat } from "#/shared/format.ts"
 import { LoadMoreButton } from "#/shared/query/QueryFeedback.tsx"
 import { pageHead } from "#/shared/router/route.ts"
+import { PageHeader } from "#/shared/ui/PageHeader.tsx"
 import { SearchInput } from "#/shared/ui/SearchInput.tsx"
+import { Button, buttonVariants } from "@/components/ui/button.tsx"
 import {
-  Button,
-  buttonVariants,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-  Skeleton,
-  Tabs,
-  TabsList,
-  TabsTrigger,
-} from "@/index.ts"
+} from "@/components/ui/dropdown-menu.tsx"
+import { Skeleton } from "@/components/ui/skeleton.tsx"
+import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs.tsx"
 
 export const Route = createFileRoute("/_app/_project/events/releases/")({
   validateSearch: parseReleasesSearch,

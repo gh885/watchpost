@@ -1,16 +1,16 @@
 import { IconChevron } from "@sentry/icons/chevron"
 import type { ReactNode } from "react"
 
+import { ButtonGroup } from "@/components/ui/button-group.tsx"
+import { Button } from "@/components/ui/button.tsx"
 import {
-  Button,
-  ButtonGroup,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuGroup,
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuTrigger,
-} from "@/index.ts"
+} from "@/components/ui/dropdown-menu.tsx"
 
 export type SplitActionItem = {
   readonly label: string

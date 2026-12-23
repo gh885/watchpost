@@ -1,14 +1,15 @@
 import { Db, atDatabase, deleteInBatches, epochIntervals, toDate } from "@watchpost/postgres"
 import { ProjectIdSchema, type ProjectId } from "@watchpost/projects"
-import { USAGE_OUTCOME_VALUES, type UsageBucket } from "@watchpost/wire"
 import { and, asc, eq, gte, inArray, lt, sql } from "drizzle-orm"
 import { Effect, Layer, Option, Schema } from "effect"
 
 import {
+  USAGE_OUTCOME_VALUES,
   expandDataCategories,
   normalizeDataCategory,
   type DataCategory,
   type Outcome,
+  type UsageBucket,
 } from "./model.ts"
 import { OutcomeStore, type UsageSeries, type UsageSeriesQuery } from "./service.ts"
 import { ingestOutcomes } from "./tables.ts"

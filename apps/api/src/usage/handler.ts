@@ -1,8 +1,8 @@
 import { api } from "@watchpost/contract"
+import type { UsageGroupBy } from "@watchpost/inbox"
 import { OutcomeStore } from "@watchpost/inbox/service"
 import { ProjectStore } from "@watchpost/projects/service"
 import { nowEpochSeconds } from "@watchpost/runtime/runtime"
-import type { UsageGroupBy } from "@watchpost/wire"
 import { Duration, Effect, Option } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 

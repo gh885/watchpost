@@ -3,21 +3,19 @@ import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import type { IssueArchiveOptions } from "#/domains/issues/queries.ts"
-import { compact } from "#/shared/lib/object.ts"
+import { compact } from "#/shared/object.ts"
+import { AppForm, useAppForm } from "@/components/form/form.tsx"
+import type { SelectFieldOption } from "@/components/form/select-field.tsx"
+import { Alert, AlertDescription } from "@/components/ui/alert.tsx"
+import { Button } from "@/components/ui/button.tsx"
 import {
-  Alert,
-  AlertDescription,
-  AppForm,
-  Button,
   Dialog,
   DialogContent,
   DialogDescription,
   DialogFooter,
   DialogHeader,
   DialogTitle,
-  useAppForm,
-  type SelectFieldOption,
-} from "@/index.ts"
+} from "@/components/ui/dialog.tsx"
 
 import { archiveWindowLabel, IGNORE_WINDOWS } from "./archive-labels.ts"
 

@@ -9,24 +9,21 @@ import { Option } from "effect"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import { SettingsCard } from "#/domains/settings/SettingsCard.tsx"
-import { formatTime } from "#/shared/lib/format.ts"
+import { formatTime } from "#/shared/format.ts"
 import { mutationToast } from "#/shared/query/mutations.ts"
 import { AsyncBoundary } from "#/shared/query/QueryFeedback.tsx"
+import { SettingsCard } from "#/shared/ui/SettingsCard.tsx"
+import { Badge } from "@/components/ui/badge.tsx"
+import { Button } from "@/components/ui/button.tsx"
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
 import {
-  Badge,
-  Button,
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
   Select,
   SelectContent,
   SelectItem,
   SelectTrigger,
   SelectValue,
-  Skeleton,
-} from "@/index.ts"
+} from "@/components/ui/select.tsx"
+import { Skeleton } from "@/components/ui/skeleton.tsx"
 
 import {
   ALERT_DELIVERY_STATE_VARIANT,

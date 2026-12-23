@@ -2,20 +2,17 @@ import { Link } from "@tanstack/react-router"
 import type { AlertHitView, ProjectId } from "@watchpost/contract"
 import { useTranslation } from "react-i18next"
 
-import { SettingsCard } from "#/domains/settings/SettingsCard.tsx"
-import { formatTime } from "#/shared/lib/format.ts"
+import { formatTime } from "#/shared/format.ts"
+import { SettingsCard } from "#/shared/ui/SettingsCard.tsx"
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
 import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
   Table,
   TableBody,
   TableCell,
   TableHead,
   TableHeader,
   TableRow,
-} from "@/index.ts"
+} from "@/components/ui/table.tsx"
 
 import { RECENT_ALERT_LIMIT } from "./queries.ts"
 

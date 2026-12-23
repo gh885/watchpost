@@ -10,7 +10,7 @@ import {
 import { Option, Schema } from "effect"
 
 import type { IssueListFilters } from "#/domains/issues/queries.ts"
-import { compact } from "#/shared/lib/object.ts"
+import { compact } from "#/shared/object.ts"
 import {
   NonEmptyStringSchema,
   ProjectIdParamSchema,

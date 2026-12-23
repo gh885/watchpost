@@ -5,7 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./interfaces": "./src/interfaces/index.ts"
+    "./interfaces": "./src/interfaces.ts"
   },
   "dependencies": {
     "@watchpost/projects": "workspace:*",

@@ -4,7 +4,6 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./event-manager": "./src/event-manager.ts",
     "./layer": "./src/layer.ts"
   },
   "scripts": {
@@ -14,18 +13,16 @@
   "dependencies": {
     "@effect/platform-node": "catalog:",
     "@watchpost/alerts": "workspace:*",
-    "@watchpost/artifacts": "workspace:*",
     "@watchpost/contract": "workspace:*",
     "@watchpost/events": "workspace:*",
     "@watchpost/eventstore": "workspace:*",
     "@watchpost/failure": "workspace:*",
     "@watchpost/inbox": "workspace:*",
+    "@watchpost/ingest": "workspace:*",
     "@watchpost/issues": "workspace:*",
     "@watchpost/monitors": "workspace:*",
     "@watchpost/postgres": "workspace:*",
-    "@watchpost/releases": "workspace:*",
     "@watchpost/runtime": "workspace:*",
-    "@watchpost/symbolication": "workspace:*",
     "@watchpost/traces": "workspace:*",
     "effect": "catalog:",
     "nodemailer": "catalog:",

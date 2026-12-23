@@ -7,8 +7,8 @@ import {
 } from "@watchpost/contract"
 import type { TFunction } from "i18next"
 
-import type { OrganizationMember } from "#/domains/organizations/queries.ts"
-import type { SearchFilterKeyOption, SearchFilterKeySection } from "@/index.ts"
+import type { OrganizationMember } from "#/auth/organization.ts"
+import type { SearchFilterKeyOption, SearchFilterKeySection } from "@/components/search/query.ts"
 
 import {
   customTagKeyOptions,

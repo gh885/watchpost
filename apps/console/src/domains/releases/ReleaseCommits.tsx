@@ -3,8 +3,8 @@ import type { ProjectId } from "@watchpost/contract"
 import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
-import { dateFormat, formatRelativeTime } from "#/shared/lib/format.ts"
-import { TableCell, TableRow } from "@/index.ts"
+import { dateFormat, formatRelativeTime } from "#/shared/format.ts"
+import { TableCell, TableRow } from "@/components/ui/table.tsx"
 
 import { commitAuthor, CommitHeading } from "./CommitHeading.tsx"
 import { releaseQueries } from "./queries.ts"

@@ -3,7 +3,7 @@ import type { StoredEvent } from "@watchpost/contract"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import { ToggleGroup, ToggleGroupItem } from "@/index.ts"
+import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group.tsx"
 
 import { tagsFrom } from "./event-view.ts"
 import { EventSection } from "./EventSection.tsx"

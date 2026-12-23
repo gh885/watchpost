@@ -1,1 +1,1 @@
-export { releaseStoreLayer } from "../postgres.ts"
+export { releaseStoreLayer } from "../postgres/layer.ts"

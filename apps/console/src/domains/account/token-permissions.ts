@@ -1,7 +1,7 @@
-import type { PermissionLevelId, PermissionResourceId } from "@watchpost/identity"
+import type { PermissionLevelId, PermissionResourceId } from "@watchpost/contract"
 import type { TFunction } from "i18next"
 
-import { parseStrictInt } from "#/shared/lib/format.ts"
+import { parseStrictInt } from "#/shared/format.ts"
 
 export function parseExpiryDays(raw: string): number | undefined {
   if (raw.trim() === "") return undefined

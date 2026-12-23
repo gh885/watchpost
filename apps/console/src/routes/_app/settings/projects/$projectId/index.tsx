@@ -10,13 +10,15 @@ import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { useDeleteProject, useProjects, useUpdateProject } from "#/domains/projects/queries.ts"
-import { SettingsCard, SettingsPage, SettingsRow } from "#/domains/settings/SettingsCard.tsx"
-import { PageHeader } from "#/layout/PageHeader.tsx"
-import { UnsavedChangesBlocker } from "#/layout/RouteFeedback.tsx"
 import { mutationToast } from "#/shared/query/mutations.ts"
 import { pageHead } from "#/shared/router/route.ts"
 import { ConfirmDialog } from "#/shared/ui/ConfirmDialog.tsx"
-import { AppForm, Button, Input, useAppForm } from "@/index.ts"
+import { PageHeader } from "#/shared/ui/PageHeader.tsx"
+import { SettingsCard, SettingsPage, SettingsRow } from "#/shared/ui/SettingsCard.tsx"
+import { UnsavedChangesBlocker } from "#/shared/ui/UnsavedChangesBlocker.tsx"
+import { AppForm, useAppForm } from "@/components/form/form.tsx"
+import { Button } from "@/components/ui/button.tsx"
+import { Input } from "@/components/ui/input.tsx"
 
 export const Route = createFileRoute("/_app/settings/projects/$projectId/")({
   head: pageHead("settings:project.general.title"),

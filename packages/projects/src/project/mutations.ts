@@ -3,8 +3,8 @@ import type { Queryable } from "@watchpost/postgres"
 import { and, eq, sql } from "drizzle-orm"
 import { Effect, Option } from "effect"
 
-import type { OrganizationId, Slug, TeamId } from "../index.ts"
 import { projectKeys } from "../key/tables.ts"
+import type { OrganizationId, Slug, TeamId } from "./model.ts"
 import { projectTeams, projects } from "./tables.ts"
 
 export const enabledProject = (projectId: string) =>

@@ -8,7 +8,7 @@ import { Predicate } from "effect"
 import { useTranslation } from "react-i18next"
 
 import { parseTraceId } from "#/shared/api/ids.ts"
-import { formatBytes } from "#/shared/lib/format.ts"
+import { formatBytes } from "#/shared/format.ts"
 
 import {
   contextCardsFrom,

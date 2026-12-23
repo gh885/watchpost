@@ -3,7 +3,7 @@ import { format, getUnixTime, startOfDay } from "date-fns"
 import type { TFunction } from "i18next"
 
 import type { IssuesSearch } from "#/domains/issues/search/params.ts"
-import { dateFormat } from "#/shared/lib/format.ts"
+import { dateFormat } from "#/shared/format.ts"
 
 export type RelativeRangeOption = readonly [value: string, label: string]
 

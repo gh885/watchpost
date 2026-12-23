@@ -8,13 +8,13 @@ import { EventsToolbar } from "#/domains/events/EventsToolbar.tsx"
 import { eventQueries } from "#/domains/events/queries.ts"
 import { parseEventsSearch } from "#/domains/events/search.ts"
 import { useProjects } from "#/domains/projects/queries.ts"
-import { PageHeader } from "#/layout/PageHeader.tsx"
-import { resolveRangeWindow } from "#/shared/lib/format.ts"
-import { compact } from "#/shared/lib/object.ts"
+import { resolveRangeWindow } from "#/shared/format.ts"
+import { compact } from "#/shared/object.ts"
 import { prefetch } from "#/shared/query/queries.ts"
 import { AsyncBoundary } from "#/shared/query/QueryFeedback.tsx"
 import { pageHead } from "#/shared/router/route.ts"
-import { Button } from "@/index.ts"
+import { PageHeader } from "#/shared/ui/PageHeader.tsx"
+import { Button } from "@/components/ui/button.tsx"
 
 export const Route = createFileRoute("/_app/_project/events/")({
   validateSearch: parseEventsSearch,

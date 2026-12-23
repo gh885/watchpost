@@ -7,19 +7,12 @@ import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { issueQueries } from "#/domains/issues/queries.ts"
-import { compact } from "#/shared/lib/object.ts"
+import { compact } from "#/shared/object.ts"
 import { QueryError, QueryPendingSkeleton } from "#/shared/query/QueryFeedback.tsx"
 import { SearchInput } from "#/shared/ui/SearchInput.tsx"
-import {
-  Button,
-  Drawer,
-  DrawerContent,
-  DrawerTitle,
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
-} from "@/index.ts"
+import { Button } from "@/components/ui/button.tsx"
+import { Drawer, DrawerContent, DrawerTitle } from "@/components/ui/drawer.tsx"
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
 
 import { TagOverviewGrid, TagValuesTable } from "./TagDrawerViews.tsx"
 

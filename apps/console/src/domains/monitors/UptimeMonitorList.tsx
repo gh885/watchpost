@@ -3,7 +3,15 @@ import type { ProjectId, UptimeHealthStatus, UptimeMonitor } from "@watchpost/co
 import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
-import { Badge, Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/index.ts"
+import { Badge } from "@/components/ui/badge.tsx"
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table.tsx"
 
 import { formatDurationMs, uptimeHealthStatusLabel, uptimeIntervalLabel } from "./labels.ts"
 import { MonitorListShell, MonitorRowActionsCell, MonitorTimeCell } from "./MonitorShared.tsx"

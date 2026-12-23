@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next"
 
-import { numberFormat } from "#/shared/lib/format.ts"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/index.ts"
+import { numberFormat } from "#/shared/format.ts"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip.tsx"
 
 const COMPACT_COUNT_OPTIONS: Intl.NumberFormatOptions = {
   notation: "compact",

@@ -13,15 +13,17 @@ import {
   useProjects,
   useUpdateProjectKey,
 } from "#/domains/projects/queries.ts"
-import { SettingsPage, SettingsToolbar } from "#/domains/settings/SettingsCard.tsx"
-import { PageHeader } from "#/layout/PageHeader.tsx"
-import { copyWithToast } from "#/shared/lib/clipboard.ts"
-import { formatTime } from "#/shared/lib/format.ts"
+import { copyWithToast } from "#/shared/clipboard.ts"
+import { formatTime } from "#/shared/format.ts"
 import { mutationToast } from "#/shared/query/mutations.ts"
 import { pageHead } from "#/shared/router/route.ts"
 import { ConfirmDialog } from "#/shared/ui/ConfirmDialog.tsx"
 import { CopyableInput } from "#/shared/ui/CopyableInput.tsx"
-import { Badge, Button, Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/index.ts"
+import { PageHeader } from "#/shared/ui/PageHeader.tsx"
+import { SettingsPage, SettingsToolbar } from "#/shared/ui/SettingsCard.tsx"
+import { Badge } from "@/components/ui/badge.tsx"
+import { Button } from "@/components/ui/button.tsx"
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
 
 export const Route = createFileRoute("/_app/settings/projects/$projectId/keys")({
   loader: ({ context, params }) =>

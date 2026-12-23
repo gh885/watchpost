@@ -12,7 +12,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core"
 
-import { COMMIT_FILE_CHANGE_TYPES, RELEASE_STATUS_VALUES } from "./index.ts"
+import { COMMIT_FILE_CHANGE_TYPES, RELEASE_STATUS_VALUES } from "./model.ts"
 
 const statusValues = sql.join(
   RELEASE_STATUS_VALUES.map((value) => sql`${value}`),

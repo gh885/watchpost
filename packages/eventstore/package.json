@@ -18,6 +18,7 @@
     "@watchpost/issues": "workspace:*",
     "@watchpost/postgres": "workspace:*",
     "@watchpost/projects": "workspace:*",
+    "@watchpost/search": "workspace:*",
     "@watchpost/wire": "workspace:*",
     "drizzle-orm": "catalog:",
     "effect": "catalog:"

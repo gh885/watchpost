@@ -3,7 +3,12 @@ import { IconCopy } from "@sentry/icons/copy"
 import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
-import { Button, DropdownMenu, DropdownMenuContent, DropdownMenuTrigger } from "@/index.ts"
+import { Button } from "@/components/ui/button.tsx"
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu.tsx"
 
 export function EventCopyAsDropdown({
   children,

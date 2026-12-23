@@ -8,13 +8,14 @@ import { CreateTokenDialog } from "#/domains/account/CreateTokenDialog.tsx"
 import { IssuedTokenDialog } from "#/domains/account/IssuedTokenDialog.tsx"
 import { tokenQueries, useCreateToken, useRevokeToken } from "#/domains/account/queries.ts"
 import { useProjects } from "#/domains/projects/queries.ts"
-import { SettingsPage, SettingsToolbar } from "#/domains/settings/SettingsCard.tsx"
-import { PageHeader } from "#/layout/PageHeader.tsx"
-import { formatTime } from "#/shared/lib/format.ts"
+import { formatTime } from "#/shared/format.ts"
 import { mutationToast } from "#/shared/query/mutations.ts"
 import { pageHead } from "#/shared/router/route.ts"
 import { ConfirmDialog } from "#/shared/ui/ConfirmDialog.tsx"
-import { Button, Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/index.ts"
+import { PageHeader } from "#/shared/ui/PageHeader.tsx"
+import { SettingsPage, SettingsToolbar } from "#/shared/ui/SettingsCard.tsx"
+import { Button } from "@/components/ui/button.tsx"
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
 
 export const Route = createFileRoute("/_app/settings/account/api/auth-tokens")({
   loader: ({ context }) => context.queryClient.query(tokenQueries.list()),

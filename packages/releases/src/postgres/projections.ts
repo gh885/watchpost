@@ -20,7 +20,7 @@ import {
   ReleaseFileChangeSchema,
   ReleaseIdSchema,
   ReleaseSummarySchema,
-} from "../index.ts"
+} from "../model.ts"
 import type { OrganizationRelease } from "../service.ts"
 import { commits, deploys, releaseCommits, releaseProjects, releases } from "../tables.ts"
 

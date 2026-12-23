@@ -4,22 +4,22 @@ import { Option } from "effect"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
+import type { OrganizationMember } from "#/auth/organization.ts"
 import { IssueArchiveMenu } from "#/domains/issues/controls/ArchiveMenu.tsx"
 import { AssigneeMenu } from "#/domains/issues/controls/AssigneeMenu.tsx"
 import { PriorityMenu } from "#/domains/issues/controls/PriorityMenu.tsx"
 import { SplitActionButton } from "#/domains/issues/controls/SplitActionButton.tsx"
 import { formatIssueShortId } from "#/domains/issues/format.ts"
 import type { IssueStatusUpdate } from "#/domains/issues/queries.ts"
-import type { OrganizationMember } from "#/domains/organizations/queries.ts"
 import { ConfirmDialog } from "#/shared/ui/ConfirmDialog.tsx"
+import { Button } from "@/components/ui/button.tsx"
 import {
-  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuSeparator,
   DropdownMenuTrigger,
-} from "@/index.ts"
+} from "@/components/ui/dropdown-menu.tsx"
 
 export function IssueDetailActions({
   issue,

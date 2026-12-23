@@ -3,7 +3,8 @@ import { useRouterState } from "@tanstack/react-router"
 import type { CSSProperties, ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
-import { Button, SidebarProvider, useSidebar } from "@/index.ts"
+import { Button } from "@/components/ui/button.tsx"
+import { SidebarProvider, useSidebar } from "@/components/ui/sidebar.tsx"
 
 import { useActiveSection } from "./nav.ts"
 import { NavRail } from "./NavRail.tsx"

@@ -9,7 +9,7 @@ import {
   AlertDialogFooter,
   AlertDialogHeader,
   AlertDialogTitle,
-} from "@/index.ts"
+} from "@/components/ui/alert-dialog.tsx"
 
 export function ConfirmDialog({
   open,

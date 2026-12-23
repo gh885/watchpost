@@ -7,7 +7,7 @@ import type {
 } from "@watchpost/contract"
 
 import { runApi } from "#/shared/api/client.ts"
-import { compact } from "#/shared/lib/object.ts"
+import { compact } from "#/shared/object.ts"
 import { useInvalidatingMutation } from "#/shared/query/mutations.ts"
 import { projectScope } from "#/shared/query/queries.ts"
 

@@ -7,22 +7,19 @@ import { useTranslation } from "react-i18next"
 import { EventTracePreview } from "#/domains/events/detail/TracePreview.tsx"
 import { issueQueries, type IssueDetailFilters } from "#/domains/issues/queries.ts"
 import { parseSpanId } from "#/shared/api/ids.ts"
-import { formatUtcDateTime, numberFormat } from "#/shared/lib/format.ts"
-import { compact } from "#/shared/lib/object.ts"
+import { formatUtcDateTime, numberFormat } from "#/shared/format.ts"
+import { compact } from "#/shared/object.ts"
 import { LoadMoreButton, QueryError, QueryPendingSkeleton } from "#/shared/query/QueryFeedback.tsx"
+import { buttonVariants } from "@/components/ui/button.tsx"
+import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
 import {
-  buttonVariants,
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyTitle,
   Table,
   TableBody,
   TableCell,
   TableHead,
   TableHeader,
   TableRow,
-} from "@/index.ts"
+} from "@/components/ui/table.tsx"
 
 function EvidenceSection({
   issue,

@@ -19,7 +19,7 @@ import {
 import { and, desc, eq, inArray, lt, sql } from "drizzle-orm"
 import { Effect, Layer, Option, Schema } from "effect"
 
-import { AlertActionSchema } from "../rule/model.ts"
+import { AlertActionSchema } from "../channel/model.ts"
 import { alertHits, alertRules } from "../rule/tables.ts"
 import { NOTIFICATION_PAYLOAD_VERSION, NotificationPayloadSchema } from "./model.ts"
 import { DeliveryRecordSchema, NotificationOutbox, type EnqueueInput } from "./service.ts"

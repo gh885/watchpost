@@ -1,7 +1,7 @@
 import { useTranslation } from "react-i18next"
 
-import { dateFormat, formatRelativeTime } from "#/shared/lib/format.ts"
-import { Tooltip, TooltipContent, TooltipTrigger } from "@/index.ts"
+import { dateFormat, formatRelativeTime } from "#/shared/format.ts"
+import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip.tsx"
 
 const UTC_DATE_OPTIONS: Intl.DateTimeFormatOptions = {
   year: "numeric",

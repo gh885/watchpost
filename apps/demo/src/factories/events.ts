@@ -1,10 +1,10 @@
 import { faker } from "@faker-js/faker"
 import { IssueIdSchema, ProjectIdSchema } from "@watchpost/contract"
 import { EventSchema, type Level, type RawEvent } from "@watchpost/events/interfaces"
+import { EventManager } from "@watchpost/ingest"
 import { IssueStore } from "@watchpost/issues/service"
 import { Database } from "@watchpost/postgres"
 import { DateTime, Effect, Option, Predicate, Record as EffectRecord, Schema } from "effect"
-import { EventManager } from "worker/event-manager"
 
 import type { DemoProject } from "../scenario.ts"
 import type { DemoIdentity } from "./identity.ts"

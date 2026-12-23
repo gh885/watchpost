@@ -1,6 +1,6 @@
 import { IconCheckmark } from "@sentry/icons/checkmark"
 
-import { DropdownMenuItem } from "@/index.ts"
+import { DropdownMenuItem } from "@/components/ui/dropdown-menu.tsx"
 
 export function EventMenuChoice({
   selected,

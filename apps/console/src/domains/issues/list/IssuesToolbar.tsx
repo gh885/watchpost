@@ -6,6 +6,7 @@ import { Option, Schema } from "effect"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
+import type { OrganizationMember } from "#/auth/organization.ts"
 import { IssueDateRange } from "#/domains/issues/controls/IssueDateRange.tsx"
 import {
   IssueEnvironmentFilter,
@@ -16,9 +17,11 @@ import { formatIssueSearchTokenError } from "#/domains/issues/search/errors.ts"
 import { issueSearchSections } from "#/domains/issues/search/issue-filters.ts"
 import type { IssuesSearch, IssuesSearchPatch } from "#/domains/issues/search/params.ts"
 import { parseIssueSearchTokens } from "#/domains/issues/search/query.ts"
-import type { OrganizationMember } from "#/domains/organizations/queries.ts"
-import { useStoredState } from "#/shared/lib/storage.ts"
-import { Button, ButtonGroup, SearchBar, toast } from "@/index.ts"
+import { useStoredState } from "#/shared/storage.ts"
+import { SearchBar } from "@/components/search/search-bar.tsx"
+import { ButtonGroup } from "@/components/ui/button-group.tsx"
+import { Button } from "@/components/ui/button.tsx"
+import { toast } from "@/components/ui/toast.tsx"
 
 import { IssueSort } from "./IssueSort.tsx"
 import { SaveIssueViewDialog } from "./SaveIssueViewDialog.tsx"

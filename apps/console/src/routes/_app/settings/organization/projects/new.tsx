@@ -4,25 +4,22 @@ import { MAX_SLUG_LENGTH, SlugSchema } from "@watchpost/contract"
 import { Option, Schema } from "effect"
 import { useTranslation } from "react-i18next"
 
-import { organizationQueries, useActiveOrganization } from "#/domains/organizations/queries.ts"
+import { organizationQueries, useActiveOrganization } from "#/auth/organization.ts"
 import { PLATFORMS } from "#/domains/projects/platforms.ts"
 import { ProjectIcon } from "#/domains/projects/ProjectIcon.tsx"
 import { useCreateProject } from "#/domains/projects/queries.ts"
-import { SettingsPage } from "#/domains/settings/SettingsCard.tsx"
-import { PageHeader } from "#/layout/PageHeader.tsx"
-import { UnsavedChangesBlocker } from "#/layout/RouteFeedback.tsx"
 import { decodeOrganizationId, decodeTeamId } from "#/shared/api/ids.ts"
 import { mutationToast } from "#/shared/query/mutations.ts"
 import { pageHead } from "#/shared/router/route.ts"
-import {
-  AppForm,
-  Button,
-  Checkbox,
-  Label,
-  Skeleton,
-  useAppForm,
-  type SelectFieldOption,
-} from "@/index.ts"
+import { PageHeader } from "#/shared/ui/PageHeader.tsx"
+import { SettingsPage } from "#/shared/ui/SettingsCard.tsx"
+import { UnsavedChangesBlocker } from "#/shared/ui/UnsavedChangesBlocker.tsx"
+import { AppForm, useAppForm } from "@/components/form/form.tsx"
+import type { SelectFieldOption } from "@/components/form/select-field.tsx"
+import { Button } from "@/components/ui/button.tsx"
+import { Checkbox } from "@/components/ui/checkbox.tsx"
+import { Label } from "@/components/ui/label.tsx"
+import { Skeleton } from "@/components/ui/skeleton.tsx"
 
 export const Route = createFileRoute("/_app/settings/organization/projects/new")({
   head: pageHead("settings:projects.new.title"),

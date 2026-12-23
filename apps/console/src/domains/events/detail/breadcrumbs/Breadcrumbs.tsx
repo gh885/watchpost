@@ -8,7 +8,7 @@ import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { EventSection } from "#/domains/events/detail/EventSection.tsx"
-import { Button } from "@/index.ts"
+import { Button } from "@/components/ui/button.tsx"
 
 import { CopyDropdown } from "./BreadcrumbControls.tsx"
 import { BreadcrumbsDrawer } from "./BreadcrumbsDrawer.tsx"

@@ -12,14 +12,14 @@ import { EventCopyAsDropdown } from "#/domains/events/detail/EventCopyAsDropdown
 import { EventSection } from "#/domains/events/detail/EventSection.tsx"
 import { EventMenuChoice } from "#/domains/events/detail/MenuChoice.tsx"
 import { formatUnknownValue } from "#/domains/events/detail/raw-fields.ts"
-import { copyWithToast } from "#/shared/lib/clipboard.ts"
+import { copyWithToast } from "#/shared/clipboard.ts"
+import { Button } from "@/components/ui/button.tsx"
 import {
-  Button,
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
   DropdownMenuTrigger,
-} from "@/index.ts"
+} from "@/components/ui/dropdown-menu.tsx"
 
 import { FramesPanel } from "./FrameRow.tsx"
 import {

@@ -1,6 +1,6 @@
 import { createFileRoute, Outlet } from "@tanstack/react-router"
 
-import { organizationQueries } from "#/domains/organizations/queries.ts"
+import { organizationQueries } from "#/auth/organization.ts"
 
 export const Route = createFileRoute("/_app/settings/organization/projects")({
   loader: async ({ context }) => {

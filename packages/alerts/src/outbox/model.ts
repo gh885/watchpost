@@ -3,12 +3,8 @@ import { IssueIdSchema } from "@watchpost/issues"
 import { ProjectIdSchema } from "@watchpost/projects"
 import { Schema } from "effect"
 
-import {
-  AlertActionSchema,
-  AlertConditionSchema,
-  AlertRuleIdSchema,
-  DeliveryStateSchema,
-} from "../rule/model.ts"
+import { AlertActionSchema, DeliveryStateSchema } from "../channel/model.ts"
+import { AlertConditionSchema, AlertRuleIdSchema } from "../rule/model.ts"
 
 export const NOTIFICATION_PAYLOAD_VERSION = 1
 

@@ -3,11 +3,11 @@ import type { ProjectId } from "@watchpost/contract"
 import { Equal, Option } from "effect"
 import { useTranslation } from "react-i18next"
 
-import { SettingsCard, SettingsRow } from "#/domains/settings/SettingsCard.tsx"
-import { UnsavedChangesBlocker } from "#/layout/RouteFeedback.tsx"
-import { parseStrictInt } from "#/shared/lib/format.ts"
+import { parseStrictInt } from "#/shared/format.ts"
 import { mutationToast } from "#/shared/query/mutations.ts"
-import { AppForm, useAppForm } from "@/index.ts"
+import { SettingsCard, SettingsRow } from "#/shared/ui/SettingsCard.tsx"
+import { UnsavedChangesBlocker } from "#/shared/ui/UnsavedChangesBlocker.tsx"
+import { AppForm, useAppForm } from "@/components/form/form.tsx"
 
 import { projectConfigQueries, useUpdateProjectConfig } from "./queries.ts"
 
