@@ -2,9 +2,13 @@ import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query"
 import type {
   CheckInStatus,
   CreateCronMonitorArgs,
+  CreateUptimeMonitorArgs,
   CronMonitorId,
   ProjectId,
   UpdateCronMonitorArgs,
+  UpdateUptimeMonitorArgs,
+  UptimeCheckStatus,
+  UptimeMonitorId,
 } from "@watchpost/contract"
 import { Option } from "effect"
 
@@ -93,6 +97,79 @@ export const monitorQueries = {
           signal,
         ).then((res) => res.deliveries),
     }),
+  uptimes: (projectId: ProjectId) =>
+    queryOptions({
+      queryKey: [...monitorQueries.all(projectId), "uptimes"] as const,
+      queryFn: ({ signal }) =>
+        runApi((api) => api.monitors.listUptimeMonitors({ params: { projectId } }), signal).then(
+          (res) => res.monitors,
+        ),
+    }),
+  uptime: (projectId: ProjectId, monitorId: UptimeMonitorId) =>
+    queryOptions({
+      queryKey: [...monitorQueries.all(projectId), "uptime", monitorId] as const,
+      queryFn: ({ signal }) =>
+        runApi(
+          (api) => api.monitors.getUptimeMonitor({ params: { projectId, monitorId } }),
+          signal,
+        ),
+    }),
+  uptimeChecks: (projectId: ProjectId, monitorId: UptimeMonitorId, status?: UptimeCheckStatus) =>
+    infiniteQueryOptions({
+      queryKey: [
+        ...monitorQueries.all(projectId),
+        "uptime",
+        monitorId,
+        "checks",
+        { status },
+      ] as const,
+      initialPageParam: initialCursor,
+      queryFn: ({ pageParam, signal }) =>
+        runApi(
+          (api) =>
+            api.monitors.listUptimeChecks({
+              params: { projectId, monitorId },
+              query: compact({
+                status,
+                limit: 30,
+                cursor: pageParam,
+              }),
+            }),
+          signal,
+        ),
+      getNextPageParam: (page) => Option.getOrUndefined(page.nextCursor),
+    }),
+  uptimeIncidents: (projectId: ProjectId, monitorId: UptimeMonitorId) =>
+    infiniteQueryOptions({
+      queryKey: [...monitorQueries.all(projectId), "uptime", monitorId, "incidents"] as const,
+      initialPageParam: initialCursor,
+      queryFn: ({ pageParam, signal }) =>
+        runApi(
+          (api) =>
+            api.monitors.listUptimeIncidents({
+              params: { projectId, monitorId },
+              query: compact({
+                limit: 25,
+                cursor: pageParam,
+              }),
+            }),
+          signal,
+        ),
+      getNextPageParam: (page) => Option.getOrUndefined(page.nextCursor),
+    }),
+  uptimeDeliveries: (projectId: ProjectId, monitorId: UptimeMonitorId) =>
+    queryOptions({
+      queryKey: [...monitorQueries.all(projectId), "uptime", monitorId, "deliveries"] as const,
+      queryFn: ({ signal }) =>
+        runApi(
+          (api) =>
+            api.monitors.listUptimeDeliveries({
+              params: { projectId, monitorId },
+              query: { limit: 30 },
+            }),
+          signal,
+        ).then((res) => res.deliveries),
+    }),
 }
 
 export const useCreateCronMonitor = (projectId: ProjectId) =>
@@ -140,4 +217,36 @@ export const useSetCronMonitorEnvMuted = (projectId: ProjectId, monitorId: CronM
       monitorQueries.crons(projectId).queryKey,
       monitorQueries.cron(projectId, monitorId).queryKey,
     ],
+  )
+
+export const useCreateUptimeMonitor = (projectId: ProjectId) =>
+  useInvalidatingMutation(
+    (payload: CreateUptimeMonitorArgs["payload"]) =>
+      runApi((api) => api.monitors.createUptimeMonitor({ params: { projectId }, payload })),
+    () => [monitorQueries.uptimes(projectId).queryKey],
+  )
+
+export const useUpdateUptimeMonitor = (projectId: ProjectId) =>
+  useInvalidatingMutation(
+    (input: {
+      readonly monitorId: UptimeMonitorId
+      readonly payload: UpdateUptimeMonitorArgs["payload"]
+    }) =>
+      runApi((api) =>
+        api.monitors.updateUptimeMonitor({
+          params: { projectId, monitorId: input.monitorId },
+          payload: input.payload,
+        }),
+      ),
+    (_, input) => [
+      monitorQueries.uptimes(projectId).queryKey,
+      monitorQueries.uptime(projectId, input.monitorId).queryKey,
+    ],
+  )
+
+export const useDeleteUptimeMonitor = (projectId: ProjectId) =>
+  useInvalidatingMutation(
+    (monitorId: UptimeMonitorId) =>
+      runApi((api) => api.monitors.deleteUptimeMonitor({ params: { projectId, monitorId } })),
+    () => [monitorQueries.uptimes(projectId).queryKey],
   )

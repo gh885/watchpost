@@ -7,18 +7,20 @@ import { useTranslation } from "react-i18next"
 import { CronMonitorDialog } from "#/domains/monitors/CronMonitorDialog.tsx"
 import { CronMonitorList } from "#/domains/monitors/CronMonitorList.tsx"
 import {
+  MonitorListScreen,
+  submitMonitorDialog,
+  type MonitorDialogState,
+} from "#/domains/monitors/MonitorShared.tsx"
+import {
   monitorQueries,
   useCreateCronMonitor,
   useDeleteCronMonitor,
   useUpdateCronMonitor,
 } from "#/domains/monitors/queries.ts"
 import { useProjects } from "#/domains/projects/queries.ts"
-import { PageHeader } from "#/layout/PageHeader.tsx"
 import { mutationToast } from "#/shared/query/mutations.ts"
 import { prefetch } from "#/shared/query/queries.ts"
-import { AsyncBoundary } from "#/shared/query/QueryFeedback.tsx"
 import { pageHead } from "#/shared/router/route.ts"
-import { Button } from "@/index.ts"
 
 export const Route = createFileRoute("/_app/_project/monitors/")({
   staticData: { section: "monitors" },
@@ -29,11 +31,6 @@ export const Route = createFileRoute("/_app/_project/monitors/")({
   head: pageHead("monitors:page.title"),
   component: CronMonitorsRoute,
 })
-
-type DialogState =
-  | { readonly kind: "idle" }
-  | { readonly kind: "create" }
-  | { readonly kind: "edit"; readonly monitor: CronMonitor }
 
 function CronMonitorsContent({
   projectId,
@@ -70,58 +67,51 @@ function CronMonitorsScreen({
   readonly canWrite: boolean
 }) {
   const { t } = useTranslation("monitors")
-  const [dialog, setDialog] = useState<DialogState>({ kind: "idle" })
+  const [dialog, setDialog] = useState<MonitorDialogState<CronMonitor>>({ kind: "idle" })
   const create = useCreateCronMonitor(projectId)
   const update = useUpdateCronMonitor(projectId)
 
   return (
-    <>
-      <PageHeader
-        title={t("page.title")}
-        actions={
-          <Button
-            size="sm"
-            disabled={!canWrite}
-            onClick={() => {
-              setDialog({ kind: "create" })
+    <MonitorListScreen
+      title={t("page.title")}
+      description={t("page.description")}
+      createLabel={t("actions.create")}
+      canWrite={canWrite}
+      onCreate={() => {
+        setDialog({ kind: "create" })
+      }}
+      dialog={
+        dialog.kind !== "idle" && (
+          <CronMonitorDialog
+            existing={dialog.kind === "edit" ? dialog.monitor : undefined}
+            onClose={() => {
+              setDialog({ kind: "idle" })
             }}
-          >
-            {t("actions.create")}
-          </Button>
-        }
-      />
-      <div className="flex min-h-0 flex-1 flex-col gap-4 overflow-y-auto p-4">
-        <p className="text-sm text-muted-foreground">{t("page.description")}</p>
-        <AsyncBoundary>
-          <CronMonitorsContent
-            projectId={projectId}
-            canWrite={canWrite}
-            onEdit={(monitor) => {
-              setDialog({ kind: "edit", monitor })
-            }}
-          />
-        </AsyncBoundary>
-      </div>
-      {dialog.kind !== "idle" && (
-        <CronMonitorDialog
-          existing={dialog.kind === "edit" ? dialog.monitor : undefined}
-          onClose={() => {
-            setDialog({ kind: "idle" })
-          }}
-          onSubmit={async (payload) => {
-            if (dialog.kind === "edit") {
-              await update.mutateAsync(
-                { monitorId: dialog.monitor.id, payload },
-                mutationToast({ error: t("dialog.editTitle") }),
-              )
-            } else {
-              await create.mutateAsync(payload, mutationToast({ error: t("dialog.createTitle") }))
+            onSubmit={(payload) =>
+              submitMonitorDialog({
+                dialog,
+                payload,
+                editError: t("dialog.editTitle"),
+                createError: t("dialog.createTitle"),
+                onUpdate: update.mutateAsync,
+                onCreate: create.mutateAsync,
+                onDone: () => {
+                  setDialog({ kind: "idle" })
+                },
+              })
             }
-            setDialog({ kind: "idle" })
-          }}
-        />
-      )}
-    </>
+          />
+        )
+      }
+    >
+      <CronMonitorsContent
+        projectId={projectId}
+        canWrite={canWrite}
+        onEdit={(monitor) => {
+          setDialog({ kind: "edit", monitor })
+        }}
+      />
+    </MonitorListScreen>
   )
 }
 

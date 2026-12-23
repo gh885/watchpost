@@ -6,6 +6,7 @@ import {
   decodeRows,
   epochOf,
   epochOfNullable,
+  slicePage,
   toDate,
   type Queryable,
 } from "@watchpost/postgres"
@@ -104,10 +105,27 @@ export const incidentProjection = {
   resolved_at: epochOfNullable(cronIncidents.resolvedAt),
 }
 
-export const msRowCursor = (row: { readonly cursorAt: number; readonly id: string }) => ({
+const msRowCursor = (row: { readonly cursorAt: number; readonly id: string }) => ({
   timestamp: row.cursorAt,
   id: row.id,
 })
+
+export const decodeCursorPage = <
+  R extends { readonly cursorAt: number; readonly id: string },
+  T,
+  E,
+>(
+  rows: readonly R[],
+  limit: number,
+  decode: (items: readonly R[]) => Effect.Effect<readonly T[], E>,
+) =>
+  Effect.gen(function* () {
+    const page = slicePage(rows, limit, msRowCursor)
+    return {
+      items: yield* decode(page.items),
+      nextCursor: page.nextCursor,
+    }
+  })
 
 export const hydrateMonitors = Effect.fnUntraced(function* (
   db: Queryable,

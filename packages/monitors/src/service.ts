@@ -16,3 +16,13 @@ export {
   type MonitorFailOptions,
   type MonitorOutboxError,
 } from "./notifications/service.ts"
+export {
+  UptimeMonitorStore,
+  type DueUptimeMonitor,
+  type ListUptimeChecksOptions,
+  type ListUptimeIncidentsOptions,
+  type RecordUptimeCheckInput,
+  type UptimeMutationError,
+  type UptimeStoreError,
+  type UptimeWriteError,
+} from "./uptime/service.ts"

@@ -7,6 +7,7 @@ import {
   SpanIdSchema,
   TeamIdSchema,
   TraceIdSchema,
+  UptimeMonitorIdSchema,
 } from "@watchpost/contract"
 import { Option, Schema } from "effect"
 
@@ -28,3 +29,5 @@ export const parseTraceId = (value: string) =>
   parseId(Schema.decodeUnknownOption(TraceIdSchema), value)
 export const parseCronMonitorId = (value: string) =>
   parseId(Schema.decodeUnknownOption(CronMonitorIdSchema), value)
+export const parseUptimeMonitorId = (value: string) =>
+  parseId(Schema.decodeUnknownOption(UptimeMonitorIdSchema), value)

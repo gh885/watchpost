@@ -20,7 +20,11 @@ import {
 import { passwordResetNotifier } from "@watchpost/identity/service"
 import { outcomeStoreLayer } from "@watchpost/inbox/db"
 import { actionLogLayer, issueStoreLayer } from "@watchpost/issues/db"
-import { cronMonitorStoreLayer, monitorNotificationOutboxLayer } from "@watchpost/monitors/db"
+import {
+  cronMonitorStoreLayer,
+  monitorNotificationOutboxLayer,
+  uptimeMonitorStoreLayer,
+} from "@watchpost/monitors/db"
 import { live as postgres } from "@watchpost/postgres"
 import { projectKeyStoreLayer, projectStoreLayer } from "@watchpost/projects/db"
 import { releaseStoreLayer } from "@watchpost/releases/db"
@@ -84,6 +88,7 @@ export const apiStoresLayer = (options: ApiStoresOptions) =>
       releaseStoreLayer,
       notificationOutboxLayer,
       cronMonitorStoreLayer,
+      uptimeMonitorStoreLayer,
       monitorNotificationOutboxLayer,
       eventStoreLayer,
       attachmentStoreLayer,

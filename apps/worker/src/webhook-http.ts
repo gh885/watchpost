@@ -15,7 +15,7 @@ const urlOfInput = (input: RequestInfo | URL): string => {
   return input.url
 }
 
-const assertResolvedHostPublic = async (hostname: string): Promise<void> => {
+export const assertResolvedHostPublic = async (hostname: string): Promise<void> => {
   const clean = stripIpv6Brackets(hostname)
   if (isPrivateIpAddress(clean)) {
     throw new Error(`blocked private webhook address: ${clean}`)

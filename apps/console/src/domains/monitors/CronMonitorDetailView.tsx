@@ -16,9 +16,9 @@ import { useTranslation } from "react-i18next"
 
 import { formatRelativeTime, formatTime } from "#/shared/lib/format.ts"
 import { compact } from "#/shared/lib/object.ts"
+import { LoadMoreButton } from "#/shared/query/QueryFeedback.tsx"
 import {
   Badge,
-  Button,
   Card,
   CardContent,
   CardHeader,
@@ -45,13 +45,8 @@ import {
 } from "@/index.ts"
 
 import { CronMonitorSetupCard } from "./CronMonitorSetupCard.tsx"
-import {
-  checkInStatusLabel,
-  cronEnvStatusLabel,
-  deliveryEventLabel,
-  deliveryStateLabel,
-  formatDurationMs,
-} from "./labels.ts"
+import { checkInStatusLabel, cronEnvStatusLabel, formatDurationMs } from "./labels.ts"
+import { MonitorDeliveriesTable, MonitorIncidentsTable } from "./MonitorShared.tsx"
 import { monitorQueries, useSetCronMonitorEnvMuted } from "./queries.ts"
 
 const ALL_VALUE = "__all__"
@@ -75,26 +70,6 @@ const timelineBarClass = (status: CheckInStatus): string => {
   if (status === "ok") return "bg-emerald-500"
   if (status === "in_progress") return "bg-sky-500"
   return "bg-destructive"
-}
-
-function LoadMoreButton({
-  hasNextPage,
-  isFetchingNextPage,
-  onLoadMore,
-}: {
-  readonly hasNextPage: boolean
-  readonly isFetchingNextPage: boolean
-  readonly onLoadMore: () => void
-}) {
-  const { t } = useTranslation("monitors")
-  if (!hasNextPage) return null
-  return (
-    <div className="flex justify-center">
-      <Button variant="outline" size="sm" disabled={isFetchingNextPage} onClick={onLoadMore}>
-        {t("actions.loadMore")}
-      </Button>
-    </div>
-  )
 }
 
 function EnvironmentCards({
@@ -329,13 +304,7 @@ function CheckInsTab({
         </div>
       )}
 
-      <LoadMoreButton
-        hasNextPage={query.hasNextPage}
-        isFetchingNextPage={query.isFetchingNextPage}
-        onLoadMore={() => {
-          void query.fetchNextPage()
-        }}
-      />
+      <LoadMoreButton query={query} label={t("actions.loadMore")} />
     </div>
   )
 }
@@ -349,81 +318,18 @@ function IncidentsTab({
   readonly monitor: CronMonitor
   readonly environment?: string
 }) {
-  const { t, i18n } = useTranslation("monitors")
   const query = useInfiniteQuery(monitorQueries.incidents(projectId, monitor.id, environment))
   const items = query.data?.pages.flatMap((page) => page.incidents) ?? []
-
-  if (items.length === 0) {
-    return (
-      <Empty>
-        <EmptyHeader>
-          <EmptyTitle>{t("empty.incidents")}</EmptyTitle>
-        </EmptyHeader>
-      </Empty>
-    )
-  }
-
   return (
-    <div className="flex flex-col gap-3">
-      <div className="overflow-x-auto rounded-md border bg-card">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead>{t("table.status")}</TableHead>
-              <TableHead>{t("table.environment")}</TableHead>
-              <TableHead>{t("table.startedAt")}</TableHead>
-              <TableHead>{t("table.resolvedAt")}</TableHead>
-              <TableHead>{t("table.lastOk")}</TableHead>
-            </TableRow>
-          </TableHeader>
-          <TableBody>
-            {items.map((item) => {
-              const isResolved = Option.isSome(item.resolved_at)
-              return (
-                <TableRow key={item.id}>
-                  <TableCell>
-                    <Badge variant={isResolved ? "secondary" : "destructive"}>
-                      {isResolved ? t("status.resolved") : t("status.open")}
-                    </Badge>
-                  </TableCell>
-                  <TableCell>
-                    <span className="text-xs">{item.environment}</span>
-                  </TableCell>
-                  <TableCell>
-                    <span className="text-xs text-muted-foreground">
-                      {formatTime(item.starting_timestamp, i18n.language)}
-                    </span>
-                  </TableCell>
-                  <TableCell>
-                    <span className="text-xs text-muted-foreground">
-                      {Option.match(item.resolved_at, {
-                        onNone: () => "—",
-                        onSome: (ts) => formatTime(ts, i18n.language),
-                      })}
-                    </span>
-                  </TableCell>
-                  <TableCell>
-                    <span className="text-xs text-muted-foreground">
-                      {Option.match(item.last_successful_timestamp, {
-                        onNone: () => "—",
-                        onSome: (ts) => formatTime(ts, i18n.language),
-                      })}
-                    </span>
-                  </TableCell>
-                </TableRow>
-              )
-            })}
-          </TableBody>
-        </Table>
-      </div>
-      <LoadMoreButton
-        hasNextPage={query.hasNextPage}
-        isFetchingNextPage={query.isFetchingNextPage}
-        onLoadMore={() => {
-          void query.fetchNextPage()
-        }}
-      />
-    </div>
+    <MonitorIncidentsTable
+      items={items}
+      showEnvironment
+      hasNextPage={query.hasNextPage}
+      isFetchingNextPage={query.isFetchingNextPage}
+      onLoadMore={() => {
+        void query.fetchNextPage()
+      }}
+    />
   )
 }
 
@@ -434,69 +340,8 @@ function DeliveriesTab({
   readonly projectId: ProjectId
   readonly monitor: CronMonitor
 }) {
-  const { t, i18n } = useTranslation("monitors")
   const query = useQuery(monitorQueries.deliveries(projectId, monitor.id))
-  const items = query.data ?? []
-
-  if (items.length === 0) {
-    return (
-      <Empty>
-        <EmptyHeader>
-          <EmptyTitle>{t("empty.deliveries")}</EmptyTitle>
-        </EmptyHeader>
-      </Empty>
-    )
-  }
-
-  return (
-    <div className="overflow-x-auto rounded-md border bg-card">
-      <Table>
-        <TableHeader>
-          <TableRow>
-            <TableHead>{t("table.event")}</TableHead>
-            <TableHead>{t("table.status")}</TableHead>
-            <TableHead>{t("table.target")}</TableHead>
-            <TableHead>{t("table.attempts")}</TableHead>
-            <TableHead>{t("table.time")}</TableHead>
-          </TableRow>
-        </TableHeader>
-        <TableBody>
-          {items.map((item) => (
-            <TableRow key={item.id}>
-              <TableCell>
-                <Badge variant={item.event === "incident_resolved" ? "secondary" : "destructive"}>
-                  {deliveryEventLabel(t, item.event)}
-                </Badge>
-              </TableCell>
-              <TableCell>
-                <Badge variant={item.state === "failed" ? "destructive" : "outline"}>
-                  {deliveryStateLabel(t, item.state)}
-                </Badge>
-              </TableCell>
-              <TableCell>
-                <div className="flex flex-col gap-0.5">
-                  <span className="font-mono text-xs">
-                    {item.target.type === "webhook" ? item.target.url : item.target.to}
-                  </span>
-                  {Option.isSome(item.lastError) && (
-                    <span className="text-xs text-destructive">{item.lastError.value}</span>
-                  )}
-                </div>
-              </TableCell>
-              <TableCell>
-                <span className="text-xs text-muted-foreground">{item.attempts}</span>
-              </TableCell>
-              <TableCell>
-                <span className="text-xs text-muted-foreground">
-                  {formatTime(item.createdAt, i18n.language)}
-                </span>
-              </TableCell>
-            </TableRow>
-          ))}
-        </TableBody>
-      </Table>
-    </div>
-  )
+  return <MonitorDeliveriesTable items={query.data ?? []} />
 }
 
 export function CronMonitorDetailView({

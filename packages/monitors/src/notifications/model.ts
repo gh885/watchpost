@@ -16,6 +16,15 @@ import {
   MonitorKindSchema,
   type CheckInStatus,
 } from "../crons/model.ts"
+import {
+  UptimeCheckIdSchema,
+  UptimeCheckStatusSchema,
+  UptimeFailureReasonSchema,
+  UptimeHttpMethodSchema,
+  UptimeIncidentIdSchema,
+  UptimeMonitorIdSchema,
+  type UptimeFailureReason,
+} from "../uptime/model.ts"
 
 export const MONITOR_NOTIFICATION_PAYLOAD_VERSION = 1
 
@@ -23,9 +32,9 @@ export const MONITOR_NOTIFICATION_EVENT_VALUES = ["incident_opened", "incident_r
 export const MonitorNotificationEventSchema = Schema.Literals(MONITOR_NOTIFICATION_EVENT_VALUES)
 export type MonitorNotificationEvent = typeof MonitorNotificationEventSchema.Type
 
-export const MonitorNotificationPayloadSchema = Schema.Struct({
+const CronMonitorNotificationPayloadSchema = Schema.Struct({
   version: Schema.Literal(MONITOR_NOTIFICATION_PAYLOAD_VERSION),
-  kind: MonitorKindSchema,
+  kind: Schema.Literal("cron"),
   event: MonitorNotificationEventSchema,
   monitor: Schema.Struct({
     id: CronMonitorIdSchema,
@@ -41,14 +50,43 @@ export const MonitorNotificationPayloadSchema = Schema.Struct({
   duration_ms: Schema.optionalKey(Schema.Int),
   fired_at: TimestampSchema,
 })
+
+const UptimeMonitorNotificationPayloadSchema = Schema.Struct({
+  version: Schema.Literal(MONITOR_NOTIFICATION_PAYLOAD_VERSION),
+  kind: Schema.Literal("uptime"),
+  event: MonitorNotificationEventSchema,
+  monitor: Schema.Struct({
+    id: UptimeMonitorIdSchema,
+    name: Schema.String,
+    url: Schema.String,
+    method: UptimeHttpMethodSchema,
+  }),
+  project_id: ProjectIdSchema,
+  environment: Schema.String,
+  incident_id: UptimeIncidentIdSchema,
+  check_id: UptimeCheckIdSchema,
+  check_status: UptimeCheckStatusSchema,
+  reason: Schema.optionalKey(UptimeFailureReasonSchema),
+  http_status_code: Schema.optionalKey(Schema.Int),
+  duration_ms: Schema.Int,
+  error_message: Schema.optionalKey(Schema.String),
+  fired_at: TimestampSchema,
+})
+
+export const MonitorNotificationPayloadSchema = Schema.Union([
+  CronMonitorNotificationPayloadSchema,
+  UptimeMonitorNotificationPayloadSchema,
+])
 export type MonitorNotificationPayload = typeof MonitorNotificationPayloadSchema.Type
+
+const MonitorUuidSchema = Schema.String.check(Schema.isUUID())
 
 export const MonitorDeliveryRecordSchema = Schema.Struct({
   id: Schema.String,
   projectId: ProjectIdSchema,
   monitorKind: MonitorKindSchema,
-  monitorId: CronMonitorIdSchema,
-  incidentId: CronIncidentIdSchema,
+  monitorId: MonitorUuidSchema,
+  incidentId: MonitorUuidSchema,
   event: MonitorNotificationEventSchema,
   target: AlertActionSchema,
   state: DeliveryStateSchema,
@@ -77,18 +115,42 @@ const describeCheckInStatus = (status: CheckInStatus): string => {
   }
 }
 
+const describeUptimeFailureReason = (reason: UptimeFailureReason): string => {
+  switch (reason) {
+    case "timeout":
+      return "请求超时"
+    case "dns_error":
+      return "DNS 解析失败"
+    case "connection_error":
+      return "网络连接失败"
+    case "tls_error":
+      return "TLS/证书校验失败"
+    case "ssrf_blocked":
+      return "目标地址被安全策略拦截"
+    case "redirect_limit":
+      return "重定向次数超限"
+    case "status_mismatch":
+      return "HTTP 状态码不符合预期"
+    case "body_mismatch":
+      return "响应正文未包含预期文本"
+    case "unknown":
+      return "未知异常"
+    default:
+      return reason satisfies never
+  }
+}
+
 export type FormattedMonitorEmail = {
   readonly subject: string
   readonly text: string
 }
 
-export const formatMonitorEmail = (
-  payload: MonitorNotificationPayload,
+const formatCronEmail = (
+  payload: typeof CronMonitorNotificationPayloadSchema.Type,
   options?: { readonly consoleUrl?: string },
 ): FormattedMonitorEmail => {
   const isRecovery = payload.event === "incident_resolved"
   const eventLabel = isRecovery ? "已恢复" : "触发故障"
-  const statusText = describeCheckInStatus(payload.checkin_status)
   const subject = sanitizeEmailSubject(
     `[Watchpost Cron][${payload.environment}] ${payload.monitor.name} ${eventLabel}`,
   )
@@ -105,7 +167,7 @@ export const formatMonitorEmail = (
     `监控名称: ${payload.monitor.name} (${payload.monitor.slug})`,
     `项目: ${payload.project_id}`,
     `环境: ${payload.environment}`,
-    `状态: ${statusText}`,
+    `状态: ${describeCheckInStatus(payload.checkin_status)}`,
     ...(payload.duration_ms === undefined ? [] : [`耗时: ${payload.duration_ms} ms`]),
     ...(payload.expected_time === undefined
       ? []
@@ -116,3 +178,46 @@ export const formatMonitorEmail = (
 
   return { subject, text: lines.join("\n") }
 }
+
+const formatUptimeEmail = (
+  payload: typeof UptimeMonitorNotificationPayloadSchema.Type,
+  options?: { readonly consoleUrl?: string },
+): FormattedMonitorEmail => {
+  const isRecovery = payload.event === "incident_resolved"
+  const eventLabel = isRecovery ? "已恢复" : "触发故障"
+  const subject = sanitizeEmailSubject(
+    `[Watchpost Uptime][${payload.environment}] ${payload.monitor.name} ${eventLabel}`,
+  )
+  const firedAtIso = new Date(payload.fired_at * 1000).toISOString()
+  const monitorLink = buildConsoleUrl(
+    options?.consoleUrl,
+    `monitors/uptime/${encodeURIComponent(payload.monitor.id)}`,
+    { projectId: payload.project_id },
+  )
+
+  const lines = [
+    isRecovery ? "Watchpost HTTP 拨测监控已恢复" : "Watchpost HTTP 拨测监控告警",
+    "",
+    `监控名称: ${payload.monitor.name}`,
+    `目标地址: ${payload.monitor.method} ${payload.monitor.url}`,
+    `项目: ${payload.project_id}`,
+    `环境: ${payload.environment}`,
+    `结果: ${payload.check_status === "success" ? "正常" : "异常"}`,
+    ...(payload.reason === undefined
+      ? []
+      : [`原因: ${describeUptimeFailureReason(payload.reason)}`]),
+    ...(payload.http_status_code === undefined ? [] : [`状态码: HTTP ${payload.http_status_code}`]),
+    `耗时: ${payload.duration_ms} ms`,
+    ...(payload.error_message === undefined ? [] : [`详情: ${payload.error_message}`]),
+    `时间: ${firedAtIso}`,
+    ...(monitorLink === undefined ? [] : ["", `查看详情: ${monitorLink}`]),
+  ]
+
+  return { subject, text: lines.join("\n") }
+}
+
+export const formatMonitorEmail = (
+  payload: MonitorNotificationPayload,
+  options?: { readonly consoleUrl?: string },
+): FormattedMonitorEmail =>
+  payload.kind === "cron" ? formatCronEmail(payload, options) : formatUptimeEmail(payload, options)

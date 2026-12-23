@@ -2,12 +2,20 @@ import {
   MAX_CHECKIN_MARGIN_MINUTES,
   MAX_RUNTIME_MINUTES,
   MAX_THRESHOLD,
+  MAX_UPTIME_BODY_BYTES,
+  MAX_UPTIME_THRESHOLD,
+  MAX_UPTIME_TIMEOUT_MS,
+  MIN_UPTIME_TIMEOUT_MS,
   type CheckInStatus,
   type CronEnvStatus,
   type CronMonitorStatus,
   type CronSchedule,
   type IntervalUnit,
   type MonitorNotificationEvent,
+  type UptimeCheckStatus,
+  type UptimeFailureReason,
+  type UptimeHealthStatus,
+  type UptimeIntervalSeconds,
 } from "@watchpost/contract"
 import type { TFunction } from "i18next"
 
@@ -34,6 +42,86 @@ export const cronEnvStatusLabel = (t: TFunction<"monitors">, status: CronEnvStat
       return t("status.error")
     default:
       return status satisfies never
+  }
+}
+
+export const uptimeHealthStatusLabel = (
+  t: TFunction<"monitors">,
+  status: UptimeHealthStatus,
+): string => {
+  switch (status) {
+    case "active":
+      return t("uptime.status.active")
+    case "ok":
+      return t("uptime.status.ok")
+    case "failed":
+      return t("uptime.status.failed")
+    default:
+      return status satisfies never
+  }
+}
+
+export const uptimeCheckStatusLabel = (
+  t: TFunction<"monitors">,
+  status: UptimeCheckStatus,
+): string => {
+  switch (status) {
+    case "success":
+      return t("uptime.check.success")
+    case "failure":
+      return t("uptime.check.failure")
+    default:
+      return status satisfies never
+  }
+}
+
+export const uptimeFailureReasonLabel = (
+  t: TFunction<"monitors">,
+  reason: UptimeFailureReason,
+): string => {
+  switch (reason) {
+    case "timeout":
+      return t("uptime.reason.timeout")
+    case "dns_error":
+      return t("uptime.reason.dnsError")
+    case "connection_error":
+      return t("uptime.reason.connectionError")
+    case "tls_error":
+      return t("uptime.reason.tlsError")
+    case "ssrf_blocked":
+      return t("uptime.reason.ssrfBlocked")
+    case "redirect_limit":
+      return t("uptime.reason.redirectLimit")
+    case "status_mismatch":
+      return t("uptime.reason.statusMismatch")
+    case "body_mismatch":
+      return t("uptime.reason.bodyMismatch")
+    case "unknown":
+      return t("uptime.reason.unknown")
+    default:
+      return reason satisfies never
+  }
+}
+
+export const uptimeIntervalLabel = (
+  t: TFunction<"monitors">,
+  seconds: UptimeIntervalSeconds,
+): string => {
+  switch (seconds) {
+    case 60:
+      return t("uptime.interval.60")
+    case 300:
+      return t("uptime.interval.300")
+    case 600:
+      return t("uptime.interval.600")
+    case 1200:
+      return t("uptime.interval.1200")
+    case 1800:
+      return t("uptime.interval.1800")
+    case 3600:
+      return t("uptime.interval.3600")
+    default:
+      return seconds satisfies never
   }
 }
 
@@ -139,6 +227,25 @@ export const monitorErrorLabel = (
       return t("validation.webhookInvalid")
     case "emailInvalid":
       return t("validation.emailInvalid")
+    case "urlInvalid":
+      return t("uptime.validation.urlInvalid")
+    case "timeoutRange":
+      return t("uptime.validation.timeoutRange", {
+        min: MIN_UPTIME_TIMEOUT_MS,
+        max: MAX_UPTIME_TIMEOUT_MS,
+      })
+    case "expectedStatusRange":
+      return t("uptime.validation.expectedStatusRange")
+    case "uptimeThresholdRange":
+      return t("uptime.validation.uptimeThresholdRange", { max: MAX_UPTIME_THRESHOLD })
+    case "environmentInvalid":
+      return t("uptime.validation.environmentInvalid")
+    case "headersInvalid":
+      return t("uptime.validation.headersInvalid")
+    case "bodyNotAllowed":
+      return t("uptime.validation.bodyNotAllowed")
+    case "bodyTooLarge":
+      return t("uptime.validation.bodyTooLarge", { max: MAX_UPTIME_BODY_BYTES })
     default:
       return error satisfies never
   }

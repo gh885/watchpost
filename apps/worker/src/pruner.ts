@@ -3,7 +3,11 @@ import { ArtifactStore } from "@watchpost/artifacts/service"
 import { AttachmentStore, EventStore, UserFeedbackStore } from "@watchpost/eventstore/service"
 import { IngestQueue, OutcomeStore } from "@watchpost/inbox/service"
 import { ActionLog, IssueStore } from "@watchpost/issues/service"
-import { CronMonitorStore, MonitorNotificationOutbox } from "@watchpost/monitors/service"
+import {
+  CronMonitorStore,
+  MonitorNotificationOutbox,
+  UptimeMonitorStore,
+} from "@watchpost/monitors/service"
 import { Database } from "@watchpost/postgres"
 import { ReleaseStore } from "@watchpost/releases/service"
 import { nowEpochSeconds } from "@watchpost/runtime/runtime"
@@ -53,6 +57,7 @@ export const pruneExpired = Effect.fn("pruner.sweep")(function* (
   const alerts = yield* AlertStore
   const outbox = yield* NotificationOutbox
   const cronMonitors = yield* CronMonitorStore
+  const uptimeMonitors = yield* UptimeMonitorStore
   const monitorOutbox = yield* MonitorNotificationOutbox
   const database = yield* Database
   const now = yield* DateTime.now
@@ -82,6 +87,12 @@ export const pruneExpired = Effect.fn("pruner.sweep")(function* (
     removedCron.checkIns > 0 || removedCron.incidents > 0,
     "已清理过期 Cron 记录",
     removedCron,
+  )
+  const removedUptime = yield* uptimeMonitors.prune(eventBefore, SWEEP_BATCH_SIZE)
+  yield* logIf(
+    removedUptime.checks > 0 || removedUptime.incidents > 0,
+    "已清理过期 Uptime 记录",
+    removedUptime,
   )
   const removedMonitorOutbox = yield* monitorOutbox.prune(eventBefore, SWEEP_BATCH_SIZE)
   yield* logIf(removedMonitorOutbox > 0, "已清理过期监控通知投递记录", {
@@ -129,6 +140,8 @@ export const pruneExpired = Effect.fn("pruner.sweep")(function* (
     alertHits: removedAlertHits,
     cronCheckIns: removedCron.checkIns,
     cronIncidents: removedCron.incidents,
+    uptimeChecks: removedUptime.checks,
+    uptimeIncidents: removedUptime.incidents,
     monitorOutbox: removedMonitorOutbox,
     inbox: removedInbox,
     releases: totalReleases,

@@ -10,7 +10,6 @@ import {
   msCursorBefore,
   msCursorEpoch,
   msTruncated,
-  slicePage,
   whenSome,
   type Queryable,
 } from "@watchpost/postgres"
@@ -24,13 +23,13 @@ import { executeRecordCheckIn } from "./postgres-ingest.ts"
 import {
   checkInProjection,
   decodeCheckIns,
+  decodeCursorPage,
   decodeEnv,
   decodeIncidents,
   envProjection,
   hydrateMonitors,
   incidentProjection,
   monitorProjection,
-  msRowCursor,
 } from "./postgres-shared.ts"
 import { validateCronMonitorConfig } from "./schedule.ts"
 import { CronMonitorStore } from "./service.ts"
@@ -230,11 +229,7 @@ export const cronMonitorStoreLayer = Layer.effect(
             .orderBy(desc(msTruncated(cronCheckIns.dateAdded)), desc(cronCheckIns.id))
             .limit(options.limit + 1)
             .pipe(atDatabase)
-          const page = slicePage(rows, options.limit, msRowCursor)
-          return {
-            items: yield* decodeCheckIns(page.items),
-            nextCursor: page.nextCursor,
-          }
+          return yield* decodeCursorPage(rows, options.limit, decodeCheckIns)
         },
       ),
 
@@ -266,11 +261,7 @@ export const cronMonitorStoreLayer = Layer.effect(
             .orderBy(desc(msTruncated(cronIncidents.startingTimestamp)), desc(cronIncidents.id))
             .limit(options.limit + 1)
             .pipe(atDatabase)
-          const page = slicePage(rows, options.limit, msRowCursor)
-          return {
-            items: yield* decodeIncidents(page.items),
-            nextCursor: page.nextCursor,
-          }
+          return yield* decodeCursorPage(rows, options.limit, decodeIncidents)
         },
       ),
 

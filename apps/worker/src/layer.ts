@@ -8,7 +8,11 @@ import {
 import { events } from "@watchpost/eventstore/db/schema"
 import { ingestQueueLayer, outcomeStoreLayer } from "@watchpost/inbox/db"
 import { actionLogLayer, issueStoreLayer } from "@watchpost/issues/db"
-import { cronMonitorStoreLayer, monitorNotificationOutboxLayer } from "@watchpost/monitors/db"
+import {
+  cronMonitorStoreLayer,
+  monitorNotificationOutboxLayer,
+  uptimeMonitorStoreLayer,
+} from "@watchpost/monitors/db"
 import { releaseStoreLayer } from "@watchpost/releases/db"
 import type { SmtpConfig } from "@watchpost/runtime"
 import { webCryptoLayer } from "@watchpost/runtime/runtime"
@@ -56,6 +60,7 @@ export const workerStoresLayer = (options: { readonly artifactsRetentionDays: nu
       alertStoreLayer,
       notificationOutboxLayer,
       cronMonitorStoreLayer,
+      uptimeMonitorStoreLayer,
       monitorNotificationOutboxLayer,
       ingestQueueLayer,
       outcomeStoreLayer,

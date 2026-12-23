@@ -1,0 +1,274 @@
+import { AlertActionSchema } from "@watchpost/alerts"
+import { EnvironmentNameSchema, TimestampSchema } from "@watchpost/events/interfaces"
+import { InvalidError } from "@watchpost/failure"
+import { ProjectIdSchema } from "@watchpost/projects"
+import { Effect, Option, Schema } from "effect"
+
+import { MAX_MONITOR_ACTIONS, MonitorNameSchema } from "../crons/model.ts"
+
+export const UptimeMonitorIdSchema = Schema.String.check(Schema.isUUID()).pipe(
+  Schema.brand("UptimeMonitorId"),
+)
+export type UptimeMonitorId = typeof UptimeMonitorIdSchema.Type
+
+export const UptimeCheckIdSchema = Schema.String.check(Schema.isUUID()).pipe(
+  Schema.brand("UptimeCheckId"),
+)
+export type UptimeCheckId = typeof UptimeCheckIdSchema.Type
+
+export const UptimeIncidentIdSchema = Schema.String.check(Schema.isUUID()).pipe(
+  Schema.brand("UptimeIncidentId"),
+)
+export type UptimeIncidentId = typeof UptimeIncidentIdSchema.Type
+
+export const UPTIME_HTTP_METHOD_VALUES = [
+  "GET",
+  "POST",
+  "HEAD",
+  "PUT",
+  "DELETE",
+  "PATCH",
+  "OPTIONS",
+] as const
+export const UptimeHttpMethodSchema = Schema.Literals(UPTIME_HTTP_METHOD_VALUES)
+export type UptimeHttpMethod = typeof UptimeHttpMethodSchema.Type
+
+export const UPTIME_INTERVAL_SECONDS_VALUES = [60, 300, 600, 1200, 1800, 3600] as const
+export const UptimeIntervalSecondsSchema = Schema.Literals(UPTIME_INTERVAL_SECONDS_VALUES)
+export type UptimeIntervalSeconds = typeof UptimeIntervalSecondsSchema.Type
+
+export const UPTIME_MONITOR_STATUS_VALUES = ["active", "disabled"] as const
+export const UptimeMonitorStatusSchema = Schema.Literals(UPTIME_MONITOR_STATUS_VALUES)
+export type UptimeMonitorStatus = typeof UptimeMonitorStatusSchema.Type
+
+export const UPTIME_HEALTH_STATUS_VALUES = ["active", "ok", "failed"] as const
+export const UptimeHealthStatusSchema = Schema.Literals(UPTIME_HEALTH_STATUS_VALUES)
+export type UptimeHealthStatus = typeof UptimeHealthStatusSchema.Type
+
+export const UPTIME_CHECK_STATUS_VALUES = ["success", "failure"] as const
+export const UptimeCheckStatusSchema = Schema.Literals(UPTIME_CHECK_STATUS_VALUES)
+export type UptimeCheckStatus = typeof UptimeCheckStatusSchema.Type
+
+export const UPTIME_FAILURE_REASON_VALUES = [
+  "timeout",
+  "dns_error",
+  "connection_error",
+  "tls_error",
+  "ssrf_blocked",
+  "redirect_limit",
+  "status_mismatch",
+  "body_mismatch",
+  "unknown",
+] as const
+export const UptimeFailureReasonSchema = Schema.Literals(UPTIME_FAILURE_REASON_VALUES)
+export type UptimeFailureReason = typeof UptimeFailureReasonSchema.Type
+
+export const MIN_UPTIME_TIMEOUT_MS = 1_000
+export const MAX_UPTIME_TIMEOUT_MS = 60_000
+export const DEFAULT_UPTIME_TIMEOUT_MS = 10_000
+export const DEFAULT_UPTIME_INTERVAL_SECONDS: UptimeIntervalSeconds = 60
+export const DEFAULT_UPTIME_DOWNTIME_THRESHOLD = 3
+export const DEFAULT_UPTIME_RECOVERY_THRESHOLD = 1
+export const MAX_UPTIME_THRESHOLD = 20
+export const MAX_UPTIME_URL_LENGTH = 2048
+export const MAX_UPTIME_HEADERS = 20
+export const MAX_UPTIME_HEADER_NAME_LENGTH = 128
+export const MAX_UPTIME_HEADER_VALUE_LENGTH = 1024
+export const MAX_UPTIME_BODY_BYTES = 4096
+export const MAX_UPTIME_BODY_CONTAINS_LENGTH = 256
+export const MAX_UPTIME_RESPONSE_CAPTURE_BYTES = 65_536
+export const MAX_UPTIME_ERROR_MESSAGE_LENGTH = 512
+export const MAX_UPTIME_REDIRECTS = 5
+
+export const UptimeUrlSchema = Schema.String.check(
+  Schema.isMinLength(1),
+  Schema.isMaxLength(MAX_UPTIME_URL_LENGTH),
+)
+
+export const UptimeHeaderSchema = Schema.Tuple([
+  Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(MAX_UPTIME_HEADER_NAME_LENGTH)),
+  Schema.String.check(Schema.isMaxLength(MAX_UPTIME_HEADER_VALUE_LENGTH)),
+])
+export type UptimeHeader = typeof UptimeHeaderSchema.Type
+
+export const UptimeTimeoutMsSchema = Schema.Int.check(
+  Schema.isGreaterThanOrEqualTo(MIN_UPTIME_TIMEOUT_MS),
+  Schema.isLessThanOrEqualTo(MAX_UPTIME_TIMEOUT_MS),
+)
+
+export const UptimeExpectedStatusSchema = Schema.Int.check(
+  Schema.isGreaterThanOrEqualTo(100),
+  Schema.isLessThanOrEqualTo(599),
+)
+
+export const UptimeBodyContainsSchema = Schema.String.check(
+  Schema.isMinLength(1),
+  Schema.isMaxLength(MAX_UPTIME_BODY_CONTAINS_LENGTH),
+)
+
+export const UptimeThresholdSchema = Schema.Int.check(
+  Schema.isGreaterThanOrEqualTo(1),
+  Schema.isLessThanOrEqualTo(MAX_UPTIME_THRESHOLD),
+)
+
+export const UptimeMonitorSchema = Schema.Struct({
+  id: UptimeMonitorIdSchema,
+  project_id: ProjectIdSchema,
+  name: MonitorNameSchema,
+  url: UptimeUrlSchema,
+  method: UptimeHttpMethodSchema,
+  headers: Schema.Array(UptimeHeaderSchema),
+  body: Schema.OptionFromNullOr(Schema.String),
+  interval_seconds: UptimeIntervalSecondsSchema,
+  timeout_ms: UptimeTimeoutMsSchema,
+  expected_status: Schema.OptionFromNullOr(UptimeExpectedStatusSchema),
+  body_contains: Schema.OptionFromNullOr(UptimeBodyContainsSchema),
+  follow_redirects: Schema.Boolean,
+  environment: EnvironmentNameSchema,
+  status: UptimeMonitorStatusSchema,
+  uptime_status: UptimeHealthStatusSchema,
+  is_muted: Schema.Boolean,
+  downtime_threshold: UptimeThresholdSchema,
+  recovery_threshold: UptimeThresholdSchema,
+  alert_actions: Schema.Array(AlertActionSchema),
+  last_check_at: Schema.OptionFromNullOr(TimestampSchema),
+  next_check_at: Schema.OptionFromNullOr(TimestampSchema),
+  last_status_code: Schema.OptionFromNullOr(Schema.Int),
+  last_duration_ms: Schema.OptionFromNullOr(Schema.Int),
+  created_at: TimestampSchema,
+  updated_at: TimestampSchema,
+})
+export type UptimeMonitor = typeof UptimeMonitorSchema.Type
+
+export const UptimeCheckSchema = Schema.Struct({
+  id: UptimeCheckIdSchema,
+  project_id: ProjectIdSchema,
+  monitor_id: UptimeMonitorIdSchema,
+  status: UptimeCheckStatusSchema,
+  reason: Schema.OptionFromNullOr(UptimeFailureReasonSchema),
+  http_status_code: Schema.OptionFromNullOr(Schema.Int),
+  duration_ms: Schema.Int,
+  error_message: Schema.OptionFromNullOr(Schema.String),
+  checked_at: TimestampSchema,
+})
+export type UptimeCheck = typeof UptimeCheckSchema.Type
+
+export const UptimeIncidentSchema = Schema.Struct({
+  id: UptimeIncidentIdSchema,
+  project_id: ProjectIdSchema,
+  monitor_id: UptimeMonitorIdSchema,
+  starting_check_id: UptimeCheckIdSchema,
+  resolving_check_id: Schema.OptionFromNullOr(UptimeCheckIdSchema),
+  starting_timestamp: TimestampSchema,
+  last_successful_timestamp: Schema.OptionFromNullOr(TimestampSchema),
+  resolved_at: Schema.OptionFromNullOr(TimestampSchema),
+})
+export type UptimeIncident = typeof UptimeIncidentSchema.Type
+
+export const CreateUptimeMonitorInputSchema = Schema.Struct({
+  name: MonitorNameSchema,
+  url: UptimeUrlSchema,
+  method: Schema.optionalKey(UptimeHttpMethodSchema),
+  headers: Schema.optionalKey(
+    Schema.Array(UptimeHeaderSchema).check(Schema.isMaxLength(MAX_UPTIME_HEADERS)),
+  ),
+  body: Schema.optionalKey(Schema.NullOr(Schema.String)),
+  interval_seconds: Schema.optionalKey(UptimeIntervalSecondsSchema),
+  timeout_ms: Schema.optionalKey(UptimeTimeoutMsSchema),
+  expected_status: Schema.optionalKey(Schema.NullOr(UptimeExpectedStatusSchema)),
+  body_contains: Schema.optionalKey(Schema.NullOr(UptimeBodyContainsSchema)),
+  follow_redirects: Schema.optionalKey(Schema.Boolean),
+  environment: Schema.optionalKey(EnvironmentNameSchema),
+  status: Schema.optionalKey(UptimeMonitorStatusSchema),
+  is_muted: Schema.optionalKey(Schema.Boolean),
+  downtime_threshold: Schema.optionalKey(UptimeThresholdSchema),
+  recovery_threshold: Schema.optionalKey(UptimeThresholdSchema),
+  alert_actions: Schema.optionalKey(
+    Schema.Array(AlertActionSchema).check(Schema.isMaxLength(MAX_MONITOR_ACTIONS)),
+  ),
+})
+export type CreateUptimeMonitorInput = typeof CreateUptimeMonitorInputSchema.Type
+
+export const UpdateUptimeMonitorInputSchema = Schema.Struct({
+  name: MonitorNameSchema,
+  url: UptimeUrlSchema,
+  method: UptimeHttpMethodSchema,
+  headers: Schema.Array(UptimeHeaderSchema).check(Schema.isMaxLength(MAX_UPTIME_HEADERS)),
+  body: Schema.NullOr(Schema.String),
+  interval_seconds: UptimeIntervalSecondsSchema,
+  timeout_ms: UptimeTimeoutMsSchema,
+  expected_status: Schema.NullOr(UptimeExpectedStatusSchema),
+  body_contains: Schema.NullOr(UptimeBodyContainsSchema),
+  follow_redirects: Schema.Boolean,
+  environment: EnvironmentNameSchema,
+  status: UptimeMonitorStatusSchema,
+  is_muted: Schema.Boolean,
+  downtime_threshold: UptimeThresholdSchema,
+  recovery_threshold: UptimeThresholdSchema,
+  alert_actions: Schema.Array(AlertActionSchema).check(Schema.isMaxLength(MAX_MONITOR_ACTIONS)),
+})
+export type UpdateUptimeMonitorInput = typeof UpdateUptimeMonitorInputSchema.Type
+
+const HEADER_NAME_RE = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/u
+const HEADER_VALUE_INVALID_RE = /[\r\n]/u
+const FORBIDDEN_HEADER_NAMES = new Set([
+  "host",
+  "content-length",
+  "connection",
+  "transfer-encoding",
+  "keep-alive",
+  "upgrade",
+])
+
+export const validateUptimeRequest = (input: {
+  readonly method: UptimeHttpMethod
+  readonly headers: readonly UptimeHeader[]
+  readonly body: Option.Option<string>
+}): Effect.Effect<
+  {
+    readonly headers: readonly UptimeHeader[]
+    readonly body: Option.Option<string>
+  },
+  InvalidError
+> =>
+  Effect.suspend(() => {
+    const normalizedHeaders: UptimeHeader[] = []
+    for (const [rawName, rawValue] of input.headers) {
+      const name = rawName.trim()
+      if (name.length === 0 || !HEADER_NAME_RE.test(name)) {
+        return Effect.fail(new InvalidError({ detail: `请求头名称无效: ${rawName}` }))
+      }
+      const lowered = name.toLowerCase()
+      if (FORBIDDEN_HEADER_NAMES.has(lowered) || lowered.startsWith("proxy-")) {
+        return Effect.fail(new InvalidError({ detail: `不允许设置受限请求头: ${name}` }))
+      }
+      if (HEADER_VALUE_INVALID_RE.test(rawValue)) {
+        return Effect.fail(new InvalidError({ detail: `请求头 ${name} 的值不能包含换行符` }))
+      }
+      normalizedHeaders.push([name, rawValue])
+    }
+
+    const body = Option.filter(input.body, (value) => value.length > 0)
+    if (Option.isSome(body)) {
+      if (input.method === "GET" || input.method === "HEAD") {
+        return Effect.fail(new InvalidError({ detail: `${input.method} 请求不能携带请求体` }))
+      }
+      const bytes = new TextEncoder().encode(body.value).byteLength
+      if (bytes > MAX_UPTIME_BODY_BYTES) {
+        return Effect.fail(
+          new InvalidError({ detail: `请求体不能超过 ${MAX_UPTIME_BODY_BYTES} 字节` }),
+        )
+      }
+    }
+
+    return Effect.succeed({ headers: normalizedHeaders, body })
+  })
+
+export const isExpectedUptimeStatus = (
+  actualStatus: number,
+  expectedStatus: Option.Option<number>,
+): boolean =>
+  Option.match(expectedStatus, {
+    onNone: () => actualStatus >= 200 && actualStatus < 300,
+    onSome: (expected) => actualStatus === expected,
+  })

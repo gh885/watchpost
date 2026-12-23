@@ -20,12 +20,14 @@ const defaultValidationLogic = revalidateLogic({
   modeAfterSubmission: "change",
 })
 
-const { useAppForm: useBaseAppForm } = createFormHook({
+const { useAppForm: useBaseAppForm, withFieldGroup } = createFormHook({
   fieldContext,
   formContext,
   fieldComponents: { TextField, PasswordField, SelectField, SwitchField, FieldControl },
   formComponents: { SubmitButton },
 })
+
+export { withFieldGroup }
 
 export function useAppForm<
   TFormData,
