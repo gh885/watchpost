@@ -1,7 +1,6 @@
 import { useSuspenseQuery } from "@tanstack/react-query"
 import { createFileRoute, useNavigate } from "@tanstack/react-router"
 import type { ProjectId, UptimeMonitorId } from "@watchpost/contract"
-import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
 import { cronStatusLabel, uptimeHealthStatusLabel } from "#/domains/monitors/labels.ts"
@@ -99,11 +98,11 @@ function UptimeMonitorDetailContent({
               url: monitor.url,
               method: monitor.method,
               headers: monitor.headers,
-              body: Option.getOrNull(monitor.body),
+              body: monitor.body,
               interval_seconds: monitor.interval_seconds,
               timeout_ms: monitor.timeout_ms,
-              expected_status: Option.getOrNull(monitor.expected_status),
-              body_contains: Option.getOrNull(monitor.body_contains),
+              expected_status: monitor.expected_status,
+              body_contains: monitor.body_contains,
               follow_redirects: monitor.follow_redirects,
               environment: monitor.environment,
               status: monitor.status === "active" ? "disabled" : "active",

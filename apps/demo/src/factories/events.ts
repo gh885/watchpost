@@ -402,6 +402,7 @@ export const seedProjectEvents = Effect.fn("demo.seedProjectEvents")(function* (
           statusForIndex(plan.index),
           identity.ownerId,
           Option.none(),
+          Option.none(),
         )
       }),
     )

@@ -52,10 +52,7 @@ export const issuesHandlers = HttpApiBuilder.group(api, "issues", (handlers) =>
           releaseId: release,
           search: opt(query.search),
           level: opt(query.level),
-          environments: Option.some([
-            ...(query.environments ?? []),
-            ...Option.toArray(environment),
-          ]),
+          environments: [...(query.environments ?? []), ...Option.toArray(environment)],
           sort: opt(query.sort),
           trend: opt(query.trend),
           start: opt(query.start),

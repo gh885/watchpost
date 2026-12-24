@@ -170,6 +170,7 @@ export const startWorkersInScope = Effect.fnUntraced(function* (
     retryBackoffCapSeconds: 10,
     deliveryMaxAttempts: 3,
     allowPrivateWebhookTargets: true,
+    smtp: Option.none(),
   }).pipe(Layer.provide(Layer.succeedContext(context)))
   yield* Effect.forkIn(Layer.launch(consumers), scope)
 })

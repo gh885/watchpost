@@ -118,7 +118,7 @@ export const issuesGroup = HttpApiGroup.make("issues")
     }),
     HttpApiEndpoint.patch("setIssueAssignee", "/issues/:issueId/assignee", {
       params: IssueParamsSchema,
-      payload: Schema.Struct({ assigneeId: Schema.NullOr(Schema.String) }),
+      payload: Schema.Struct({ assigneeId: Schema.OptionFromNullOr(Schema.String) }),
       success: IssueSchema,
     }),
     HttpApiEndpoint.patch("setIssuesStatus", "/issue-batch/status", {

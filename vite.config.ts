@@ -34,6 +34,13 @@ const configImportRestriction = {
   message: "部署配置只能集中在 @watchpost/runtime 与各应用 config 模块中读取。",
 }
 
+const nullishOrRestriction = {
+  object: "Option",
+  property: "fromNullishOr",
+  message:
+    "fromNullishOr 仅限第三方 null/undefined 同义的协议边界；内部存储行与输入用 fromNullOr / fromUndefinedOr。",
+}
+
 const storageImportRestriction = {
   group: [
     "drizzle-orm",
@@ -221,6 +228,8 @@ export default defineConfig({
     },
     rules: {
       "watchpost/no-comments": "error",
+      "watchpost/no-double-absence": "error",
+      "no-restricted-properties": ["error", nullishOrRestriction],
       "react/react-in-jsx-scope": "off",
       "react/hooks": "off",
       "react/exhaustive-effect-dependencies": "off",
@@ -450,6 +459,7 @@ export default defineConfig({
         rules: {
           "no-restricted-properties": [
             "error",
+            nullishOrRestriction,
             {
               object: "vi",
               property: "mock",
@@ -482,6 +492,7 @@ export default defineConfig({
         rules: {
           "no-restricted-properties": [
             "error",
+            nullishOrRestriction,
             {
               object: "Effect",
               property: "orDie",
@@ -498,7 +509,7 @@ export default defineConfig({
       {
         files: ["packages/postgres/src/**"],
         rules: {
-          "no-restricted-properties": "off",
+          "no-restricted-properties": ["error", nullishOrRestriction],
         },
       },
       {
@@ -506,6 +517,7 @@ export default defineConfig({
         rules: {
           "no-restricted-properties": [
             "error",
+            nullishOrRestriction,
             {
               object: "Effect",
               property: "sleep",
@@ -513,6 +525,12 @@ export default defineConfig({
                 "测试基础设施等待用真实计时，禁止 Effect.sleep（clock: test 下会挂虚拟时间）。",
             },
           ],
+        },
+      },
+      {
+        files: ["apps/api/src/releases/cli-wire.ts", "packages/identity/src/session/postgres.ts"],
+        rules: {
+          "no-restricted-properties": "off",
         },
       },
       {

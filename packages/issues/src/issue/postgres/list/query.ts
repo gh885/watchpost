@@ -27,10 +27,7 @@ export const listIssues = Effect.fn("IssueStore.list")(function* (
   const startDate = toDate(window.start)
   const referenceDate = toDate(window.end)
   const searchEnvironments = issueSearchEnvironments(parsed.expression)
-  const envScope =
-    searchEnvironments.length > 0
-      ? searchEnvironments
-      : Option.getOrElse(options.environments, () => [])
+  const envScope = searchEnvironments.length > 0 ? searchEnvironments : [...options.environments]
   const metrics = listMetrics({
     db,
     events,

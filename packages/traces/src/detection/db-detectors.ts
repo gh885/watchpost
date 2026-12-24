@@ -1,3 +1,5 @@
+import { Option } from "effect"
+
 import { buildProblem } from "./evidence.ts"
 import { containsSqlParameter } from "./fingerprint.ts"
 import type { DetectedPerformanceProblem, PreparedTransaction, RawSpan } from "./model.ts"
@@ -54,7 +56,7 @@ export const detectNPlusOneDbQueries = (
 ): readonly DetectedPerformanceProblem[] => {
   const found = new Map<string, DetectedPerformanceProblem>()
   const potentialParents = new Map<string, RawSpan>()
-  if (tx.rootSpan !== undefined) potentialParents.set(tx.rootSpan.spanId, tx.rootSpan)
+  if (Option.isSome(tx.rootSpan)) potentialParents.set(tx.rootSpan.value.spanId, tx.rootSpan.value)
 
   let sourceSpan: RawSpan | undefined
   let previousSpan: RawSpan | undefined
@@ -64,8 +66,8 @@ export const detectNPlusOneDbQueries = (
     if (sourceSpan === undefined || nSpans.length < N_PLUS_ONE_DB_COUNT) return
     const total = totalDurationMs(nSpans)
     if (total < N_PLUS_ONE_DB_DURATION_MS) return
-    const parentId = sourceSpan.parentSpanId
-    const parentSpan = parentId === undefined ? undefined : potentialParents.get(parentId)
+    const parentId = Option.getOrNull(sourceSpan.parentSpanId)
+    const parentSpan = parentId === null ? undefined : potentialParents.get(parentId)
     const sample = nSpans[0]
     if (parentSpan === undefined || sample === undefined) return
     const fingerprint = `n_plus_one_db:${parentSpan.hash}:${sourceSpan.hash}:${sample.hash}`
@@ -96,14 +98,17 @@ export const detectNPlusOneDbQueries = (
   }
 
   const tryStartSource = (span: RawSpan) => {
-    if (span.parentSpanId !== undefined && potentialParents.has(span.parentSpanId)) {
+    if (Option.isSome(span.parentSpanId) && potentialParents.has(span.parentSpanId.value)) {
       sourceSpan = span
     }
   }
 
   const continues = (span: RawSpan): boolean => {
     if (sourceSpan === undefined) return false
-    if (span.parentSpanId === undefined || span.parentSpanId !== sourceSpan.parentSpanId) {
+    if (
+      Option.isNone(span.parentSpanId) ||
+      Option.getOrNull(span.parentSpanId) !== Option.getOrNull(sourceSpan.parentSpanId)
+    ) {
       return false
     }
     if (span.hash === sourceSpan.hash) return false
@@ -118,7 +123,7 @@ export const detectNPlusOneDbQueries = (
     if (!isDbSpan(span)) {
       flush()
       reset()
-      if (span.parentSpanId !== undefined) potentialParents.set(span.spanId, span)
+      if (Option.isSome(span.parentSpanId)) potentialParents.set(span.spanId, span)
       continue
     }
     if (isCachedSpan(span)) continue

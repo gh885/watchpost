@@ -136,15 +136,15 @@ export const listTracesQuery = Effect.fn("TraceStore.listTraces")(function* (
       const span: TraceSpanLite = {
         projectId: row.projectId,
         spanId: row.spanId,
-        parentSpanId: Option.fromNullishOr(row.parentSpanId),
+        parentSpanId: Option.fromNullOr(row.parentSpanId),
         isTransaction: row.isTransaction,
-        op: Option.fromNullishOr(row.op),
-        description: Option.fromNullishOr(row.description),
-        status: Option.fromNullishOr(row.status),
+        op: Option.fromNullOr(row.op),
+        description: Option.fromNullOr(row.description),
+        status: Option.fromNullOr(row.status),
         startTimestamp: row.startTimestamp,
         endTimestamp: row.endTimestamp,
-        release: Option.fromNullishOr(row.release),
-        environment: Option.fromNullishOr(row.environment),
+        release: Option.fromNullOr(row.release),
+        environment: Option.fromNullOr(row.environment),
       }
       return { traceId: row.traceId, span }
     }),

@@ -1,5 +1,5 @@
 import { SPAN_ID_PATTERN, type Event, type RawEvent } from "@watchpost/events/interfaces"
-import { Predicate } from "effect"
+import { Option, Predicate } from "effect"
 
 import { computeSpanHash, stableHash } from "./fingerprint.ts"
 import type { PreparedTransaction, RawSpan } from "./model.ts"
@@ -28,9 +28,9 @@ const numberProp = (record: Record<string, unknown>, key: string): number | unde
 const isBrowserTransaction = (
   event: Event,
   raw: RawEvent,
-  traceOp: string | undefined,
+  traceOp: Option.Option<string>,
 ): boolean => {
-  if (traceOp !== undefined && BROWSER_TRACE_OPS.has(traceOp)) return true
+  if (Option.exists(traceOp, (op) => BROWSER_TRACE_OPS.has(op))) return true
   const sdk = Predicate.isObject(raw.sdk) ? stringProp(raw.sdk, "name") : undefined
   if (sdk !== undefined && BROWSER_SDK_PREFIXES.some((prefix) => sdk.startsWith(prefix))) {
     return true
@@ -38,12 +38,12 @@ const isBrowserTransaction = (
   return event.platform === "javascript"
 }
 
-const fcpMsOf = (event: Event, raw: RawEvent): number | undefined => {
-  if (event.measurements?.fcp !== undefined) return event.measurements.fcp
+const fcpMsOf = (event: Event, raw: RawEvent): Option.Option<number> => {
+  if (event.measurements?.fcp !== undefined) return Option.some(event.measurements.fcp)
   if (Predicate.isObject(raw.measurements) && Predicate.isObject(raw.measurements.fcp)) {
-    return numberProp(raw.measurements.fcp, "value")
+    return Option.fromUndefinedOr(numberProp(raw.measurements.fcp, "value"))
   }
-  return undefined
+  return Option.none()
 }
 
 const decodeRawSpan = (
@@ -60,8 +60,8 @@ const decodeRawSpan = (
   const rawParent = stringProp(item, "parent_span_id")?.toLowerCase()
   const parentSpanId =
     rawParent !== undefined && SPAN_ID_PATTERN.test(rawParent) && rawParent !== spanId
-      ? rawParent
-      : undefined
+      ? Option.some(rawParent)
+      : Option.none()
   const op = stringProp(item, "op") ?? ""
   const description = stringProp(item, "description") ?? ""
   const data = Predicate.isObject(item.data) ? item.data : {}
@@ -81,18 +81,18 @@ const decodeRawSpan = (
 const compareSpanStart = (a: RawSpan, b: RawSpan) => a.startTimestamp - b.startTimestamp
 
 const flattenSpanTree = (
-  rootSpanId: string | undefined,
+  rootSpanId: Option.Option<string>,
   spans: readonly RawSpan[],
 ): readonly RawSpan[] => {
   const knownIds = new Set<string>(spans.map((span) => span.spanId))
-  if (rootSpanId !== undefined) knownIds.add(rootSpanId)
-  const hasKnownParent = (span: RawSpan): span is RawSpan & { readonly parentSpanId: string } =>
-    span.parentSpanId !== undefined && knownIds.has(span.parentSpanId)
+  if (Option.isSome(rootSpanId)) knownIds.add(rootSpanId.value)
+  const hasKnownParent = (span: RawSpan): boolean =>
+    Option.isSome(span.parentSpanId) && knownIds.has(span.parentSpanId.value)
   const sortedRoots = spans.filter((span) => !hasKnownParent(span)).toSorted(compareSpanStart)
   const sortedByParent = new Map(
-    [...Map.groupBy(spans.filter(hasKnownParent), (span) => span.parentSpanId)].map(
-      ([parentId, children]) => [parentId, children.toSorted(compareSpanStart)],
-    ),
+    [
+      ...Map.groupBy(spans.filter(hasKnownParent), (span) => Option.getOrNull(span.parentSpanId)),
+    ].map(([parentId, children]) => [parentId, children.toSorted(compareSpanStart)]),
   )
 
   const ordered: RawSpan[] = []
@@ -103,8 +103,8 @@ const flattenSpanTree = (
     ordered.push(span)
     for (const child of sortedByParent.get(span.spanId) ?? []) walk(child)
   }
-  if (rootSpanId !== undefined) {
-    for (const child of sortedByParent.get(rootSpanId) ?? []) walk(child)
+  if (Option.isSome(rootSpanId)) {
+    for (const child of sortedByParent.get(rootSpanId.value) ?? []) walk(child)
   }
   for (const root of sortedRoots) walk(root)
   for (const span of spans) walk(span)
@@ -117,20 +117,20 @@ export const prepareTransaction = (event: Event, raw: RawEvent): PreparedTransac
   const transactionStart = event.start_timestamp ?? event.timestamp
   const transactionEnd = Math.max(transactionStart, event.timestamp)
   const transactionName = event.transaction ?? ""
-  const transactionOp = trace?.op
-  const rootSpan: RawSpan | undefined =
+  const transactionOp = Option.fromUndefinedOr(trace?.op)
+  const rootSpan: Option.Option<RawSpan> =
     rootSpanId !== undefined && SPAN_ID_PATTERN.test(rootSpanId)
-      ? {
+      ? Option.some({
           spanId: rootSpanId,
-          parentSpanId: undefined,
-          op: transactionOp ?? "",
+          parentSpanId: Option.none(),
+          op: Option.getOrElse(transactionOp, () => ""),
           description: transactionName,
           startTimestamp: transactionStart,
           timestamp: transactionEnd,
           data: {},
-          hash: stableHash(`${transactionOp ?? ""}:${transactionName}`),
-        }
-      : undefined
+          hash: stableHash(`${Option.getOrElse(transactionOp, () => "")}:${transactionName}`),
+        })
+      : Option.none()
   const normalizedTimes = new Map<string, readonly [number, number]>()
   for (const span of event.spans ?? []) {
     const id = span.span_id.toLowerCase()
@@ -138,7 +138,9 @@ export const prepareTransaction = (event: Event, raw: RawEvent): PreparedTransac
   }
   const rawSpans = Array.isArray(raw.spans) ? raw.spans.slice(0, MAX_DETECTION_SPANS) : []
   const decoded: RawSpan[] = []
-  const seen = new Set<string>(rootSpan !== undefined ? [rootSpan.spanId] : [])
+  const seen = new Set<string>(
+    Option.match(rootSpan, { onNone: () => [], onSome: (span) => [span.spanId] }),
+  )
   for (const item of rawSpans) {
     const span = decodeRawSpan(item, normalizedTimes)
     if (span === undefined || seen.has(span.spanId)) continue
@@ -147,7 +149,10 @@ export const prepareTransaction = (event: Event, raw: RawEvent): PreparedTransac
   }
   return {
     rootSpan,
-    spans: flattenSpanTree(rootSpan?.spanId, decoded),
+    spans: flattenSpanTree(
+      Option.map(rootSpan, (span) => span.spanId),
+      decoded,
+    ),
     transactionName,
     transactionOp,
     transactionStart,

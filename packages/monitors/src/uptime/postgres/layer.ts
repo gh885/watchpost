@@ -147,7 +147,7 @@ export const uptimeMonitorStoreLayer = Layer.effect(
         const validated = yield* validateUptimeRequest({
           method,
           headers: input.headers ?? [],
-          body: Option.fromNullishOr(input.body),
+          body: input.body,
         })
         const actions = yield* encodeActions(input.alert_actions ?? []).pipe(atDecode)
         const status = input.status ?? "active"
@@ -163,8 +163,8 @@ export const uptimeMonitorStoreLayer = Layer.effect(
             body: Option.getOrNull(validated.body),
             intervalSeconds: input.interval_seconds ?? DEFAULT_UPTIME_INTERVAL_SECONDS,
             timeoutMs: input.timeout_ms ?? DEFAULT_UPTIME_TIMEOUT_MS,
-            expectedStatus: input.expected_status ?? null,
-            bodyContains: input.body_contains ?? null,
+            expectedStatus: Option.getOrNull(input.expected_status),
+            bodyContains: Option.getOrNull(input.body_contains),
             followRedirects: input.follow_redirects ?? true,
             environment: input.environment ?? DEFAULT_MONITOR_ENVIRONMENT,
             status,
@@ -186,7 +186,7 @@ export const uptimeMonitorStoreLayer = Layer.effect(
         const validated = yield* validateUptimeRequest({
           method: input.method,
           headers: input.headers,
-          body: Option.fromNullishOr(input.body),
+          body: input.body,
         })
         const actions = yield* encodeActions(input.alert_actions).pipe(atDecode)
         const now = DateTime.toDate(yield* DateTime.now)
@@ -206,8 +206,8 @@ export const uptimeMonitorStoreLayer = Layer.effect(
             body: Option.getOrNull(validated.body),
             intervalSeconds: input.interval_seconds,
             timeoutMs: input.timeout_ms,
-            expectedStatus: input.expected_status,
-            bodyContains: input.body_contains,
+            expectedStatus: Option.getOrNull(input.expected_status),
+            bodyContains: Option.getOrNull(input.body_contains),
             followRedirects: input.follow_redirects,
             environment: input.environment,
             status: input.status,

@@ -66,18 +66,18 @@ export const makeIssueTriageHandlers = ({
     payload,
   }: {
     readonly params: { readonly issueId: IssueId }
-    readonly payload: { readonly assigneeId: string | null }
+    readonly payload: { readonly assigneeId: Option.Option<string> }
   }) {
     const projectId = yield* requireProject("event:write")
-    if (payload.assigneeId !== null) {
+    if (Option.isSome(payload.assigneeId)) {
       const project = yield* projects.get(projectId)
-      const role = yield* memberships.role(project.organizationId, payload.assigneeId)
+      const role = yield* memberships.role(project.organizationId, payload.assigneeId.value)
       if (Option.isNone(role)) {
         return yield* new InvalidError({ detail: "指派用户不属于该项目所属组织" })
       }
     }
     return yield* mutateIssue(params.issueId, {}, (resolvedProjectId, issueId, actorId) =>
-      store.setAssignee(resolvedProjectId, issueId, Option.fromNullOr(payload.assigneeId), actorId),
+      store.setAssignee(resolvedProjectId, issueId, payload.assigneeId, actorId),
     )
   }),
   setIssuesStatus: Effect.fn("issues.setStatuses")(function* ({

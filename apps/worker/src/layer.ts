@@ -9,7 +9,7 @@ import {
 } from "@watchpost/monitors/db"
 import type { SmtpConfig } from "@watchpost/runtime"
 import { webCryptoLayer } from "@watchpost/runtime/runtime"
-import { Layer, Option } from "effect"
+import { Layer, type Option } from "effect"
 
 import { alertConsumer } from "./alerts/alert-consumer.ts"
 import { deliveryConsumer, monitorDeliveryConsumer } from "./alerts/delivery-consumer.ts"
@@ -25,7 +25,7 @@ export interface WorkerConsumersOptions {
   readonly retryBackoffCapSeconds: number
   readonly deliveryMaxAttempts: number
   readonly allowPrivateWebhookTargets?: boolean
-  readonly smtp?: Option.Option<SmtpConfig>
+  readonly smtp: Option.Option<SmtpConfig>
   readonly consoleUrl?: string
 }
 
@@ -66,7 +66,7 @@ export const workerConsumersLayer = (options: WorkerConsumersOptions) =>
       EventManager.layer,
       webhookHttpClientLayer({ allowPrivateTargets: options.allowPrivateWebhookTargets ?? false }),
       smtpEmailSenderLayer({
-        smtp: options.smtp ?? Option.none(),
+        smtp: options.smtp,
         consoleUrl: options.consoleUrl ?? "",
       }),
     ]),

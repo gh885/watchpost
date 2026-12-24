@@ -1,3 +1,5 @@
+import { Option } from "effect"
+
 import { buildProblem } from "./evidence.ts"
 import { extractPathname, extractUrlFromSpan } from "./fingerprint.ts"
 import type { DetectedPerformanceProblem, PreparedTransaction, RawSpan } from "./model.ts"
@@ -32,12 +34,10 @@ const isRenderBlockingSpan = (span: RawSpan, fcpMs: number, fcpTimestamp: number
 export const detectRenderBlockingAssets = (
   tx: PreparedTransaction,
 ): readonly DetectedPerformanceProblem[] => {
-  const fcpMs = tx.fcpMs
-  if (
-    fcpMs === undefined ||
-    fcpMs < RENDER_BLOCKING_FCP_MIN_MS ||
-    fcpMs >= RENDER_BLOCKING_FCP_MAX_MS
-  ) {
+  const fcpMsOption = tx.fcpMs
+  if (Option.isNone(fcpMsOption)) return []
+  const fcpMs = fcpMsOption.value
+  if (fcpMs < RENDER_BLOCKING_FCP_MIN_MS || fcpMs >= RENDER_BLOCKING_FCP_MAX_MS) {
     return []
   }
   const fcpTimestamp = tx.transactionStart + fcpMs / 1000

@@ -1,3 +1,5 @@
+import { Option } from "effect"
+
 import { buildProblem } from "./evidence.ts"
 import { extractHost, extractPathname, extractUrlFromSpan, parameterizeUrl } from "./fingerprint.ts"
 import type { DetectedPerformanceProblem, PreparedTransaction, RawSpan } from "./model.ts"
@@ -25,7 +27,7 @@ const LARGE_HTTP_PAYLOAD_MIN_DURATION_MS = 100
 const LARGE_HTTP_PAYLOAD_SIZE_BYTES = 300_000
 
 const isEligibleApiCallSpan = (span: RawSpan): boolean => {
-  if (span.op !== "http.client" || span.parentSpanId === undefined) return false
+  if (span.op !== "http.client" || Option.isNone(span.parentSpanId)) return false
   if (!span.description.slice(0, 3).toUpperCase().startsWith("GET")) return false
   if (spanBooleanData(span, ["http.request.prefetch"])) return false
   const url = extractUrlFromSpan(span)
@@ -45,7 +47,7 @@ const isEligibleApiCallSpan = (span: RawSpan): boolean => {
 }
 
 const areApiCallsSimilar = (a: RawSpan, b: RawSpan): boolean => {
-  if (a.parentSpanId !== b.parentSpanId) return false
+  if (Option.getOrNull(a.parentSpanId) !== Option.getOrNull(b.parentSpanId)) return false
   return parameterizeUrl(extractUrlFromSpan(a)) === parameterizeUrl(extractUrlFromSpan(b))
 }
 
@@ -55,7 +57,7 @@ const areApiCallsConcurrent = (prev: RawSpan, next: RawSpan): boolean =>
 export const detectNPlusOneApiCalls = (
   tx: PreparedTransaction,
 ): readonly DetectedPerformanceProblem[] => {
-  if (tx.transactionOp !== undefined && !BROWSER_TRACE_OPS.has(tx.transactionOp)) return []
+  if (Option.exists(tx.transactionOp, (op) => !BROWSER_TRACE_OPS.has(op))) return []
   const found = new Map<string, DetectedPerformanceProblem>()
   let batch: RawSpan[] = []
 
@@ -76,7 +78,7 @@ export const detectNPlusOneApiCalls = (
         op: "http.client",
         subtitle: normalizedPath,
         transactionName: tx.transactionName,
-        parentSpanIds: first.parentSpanId === undefined ? [] : [first.parentSpanId],
+        parentSpanIds: Option.toArray(first.parentSpanId),
         offenderSpanIds: batch.map((span) => span.spanId),
         repeatingSpan: first,
         numRepeatingSpans: batch.length,

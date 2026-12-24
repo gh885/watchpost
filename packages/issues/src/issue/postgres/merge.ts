@@ -473,15 +473,12 @@ export const unmergeIssue = Effect.fn("IssueStore.unmerge")(function* (
         status: snapshot.status,
         priority: snapshot.priority,
         assigneeId: snapshot.assigneeId,
-        ignoreUntil:
-          snapshot.ignoreUntil === null || snapshot.ignoreUntil === undefined
-            ? null
-            : toDate(snapshot.ignoreUntil),
-        ignoreCount: snapshot.ignoreCount ?? null,
-        ignoreWindow: snapshot.ignoreWindow ?? null,
-        ignoreUserCount: snapshot.ignoreUserCount ?? null,
-        ignoreUserWindow: snapshot.ignoreUserWindow ?? null,
-        ignoreState: snapshot.ignoreState ?? null,
+        ignoreUntil: snapshot.ignoreUntil === null ? null : toDate(snapshot.ignoreUntil),
+        ignoreCount: snapshot.ignoreCount,
+        ignoreWindow: snapshot.ignoreWindow,
+        ignoreUserCount: snapshot.ignoreUserCount,
+        ignoreUserWindow: snapshot.ignoreUserWindow,
+        ignoreState: snapshot.ignoreState,
         count: summary.count > 0 ? summary.count : snapshot.count,
         firstSeen: summary.firstSeen ?? toDate(snapshot.firstSeen),
         lastSeen: summary.lastSeen ?? toDate(snapshot.lastSeen),

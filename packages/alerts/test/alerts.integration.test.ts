@@ -38,7 +38,7 @@ const recordHit = (
     readonly firedAt: number
     readonly observed?: number
     readonly ruleName?: string
-    readonly environment?: Option.Option<string>
+    readonly environment?: string
   },
 ) =>
   Effect.flatMap(AlertStore, (store) =>
@@ -50,7 +50,7 @@ const recordHit = (
         projectId: rule.project_id,
         issueId: options.issueId,
         eventId: options.eventId,
-        environment: options.environment ?? Option.none(),
+        environment: Option.fromUndefinedOr(options.environment),
         condition: rule.condition,
         observed: options.observed ?? 1,
         firedAt: options.firedAt,

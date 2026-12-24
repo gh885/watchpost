@@ -87,12 +87,12 @@ export const tracesHandlers = HttpApiBuilder.group(api, "traces", (handlers) =>
     ) {
       const spans = yield* traces.getTrace(projectIds, traceId)
       const errors = yield* events.listByTrace(projectIds, traceId)
-      if (Option.isNone(spans) && errors.length === 0) {
+      if (spans.length === 0 && errors.length === 0) {
         return yield* new NotFoundError({ detail: "Trace 不存在" })
       }
       return {
         trace_id: traceId,
-        spans: Option.getOrElse(spans, () => []),
+        spans,
         errors,
       }
     })

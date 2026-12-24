@@ -27,9 +27,7 @@ export const waitUntil = <A, E = never, R = never>(
   )
 }
 
-export const expectSome = <A>(option: Option.Option<A> | undefined, message?: string): A => {
-  assert.isDefined(option, message)
-  assert.isTrue(Option.isSome(option), message)
+export const expectSome = <A>(option: Option.Option<A>, message?: string): A => {
   if (Option.isNone(option)) assert.fail(message ?? "期望 Option.Some")
   return option.value
 }

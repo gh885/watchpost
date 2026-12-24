@@ -23,14 +23,15 @@ import { issueStats, latestOccurrences, resolveWindow, withIssueStats } from "./
 
 const DELETE_BATCH_SIZE = 1000
 
+type IssueUpdatePatch =
+  | { readonly priority: IssuePriority }
+  | { readonly assigneeId: Option.Option<string> }
+
 const updateIssue = Effect.fn("issues.update")(function* (
   db: Queryable,
   projectId: ProjectId,
   issueId: IssueId,
-  patch: {
-    readonly priority?: IssuePriority
-    readonly assigneeId?: Option.Option<string>
-  },
+  patch: IssueUpdatePatch,
 ) {
   const target = issueTarget(projectId, issueId)
   const [previous] = yield* db
@@ -132,7 +133,7 @@ export const setIssueStatus = Effect.fn("IssueStore.setStatus")(function* (
     readonly type: "in_next_release" | "in_release"
     readonly anchorAt: number
   }>,
-  ignore: Option.Option<IssueIgnoreInput> = Option.none(),
+  ignore: Option.Option<IssueIgnoreInput>,
 ) {
   const db = yield* TxDb
   const target = issueTarget(projectId, issueId)
