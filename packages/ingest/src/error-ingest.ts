@@ -30,7 +30,13 @@ export const saveErrorEvent = Effect.fnUntraced(function* (
   const { title, location } = describe(data)
   const grouping = getGrouping(data)
   const serialized = yield* encodeGrouping(grouping).pipe(atDecode)
-  const hash = yield* deps.digest.digestHex(Digest.sha256, textEncoder.encode(serialized))
+  const [hash, compressedRaw] = yield* Effect.all(
+    [
+      deps.digest.digestHex(Digest.sha256, textEncoder.encode(serialized)),
+      deps.events.compressBody(event.raw),
+    ],
+    { concurrency: 2 },
+  )
   const environment = Option.fromUndefinedOr(data.environment)
 
   return yield* deps.database
@@ -72,6 +78,7 @@ export const saveErrorEvent = Effect.fnUntraced(function* (
           title,
           location,
           grouping: { ...grouping, hash },
+          compressedRaw,
         })
         yield* deps.attachments.attachIssue(projectId, data.event_id, issueId)
         yield* deps.feedback.attachIssue(projectId, data.event_id, issueId, environment)
@@ -90,7 +97,7 @@ export const saveErrorEvent = Effect.fnUntraced(function* (
         > =>
           deps.database.transaction(
             Effect.gen(function* () {
-              yield* deps.events.writeBody(event, options.receivedAt)
+              yield* deps.events.writeBody(event, options.receivedAt, compressedRaw)
               yield* complete
               return { kind: "duplicate", eventId: error.eventId } as const
             }),

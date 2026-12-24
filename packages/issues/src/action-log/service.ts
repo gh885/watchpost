@@ -20,6 +20,12 @@ export type ReadOptions = {
   readonly limit: number
 }
 
+export type OccurrenceCountQuery = {
+  readonly issueId: IssueId
+  readonly since: number
+  readonly environment: Option.Option<string>
+}
+
 export type ActionError = CorruptError | UnavailableError
 
 /** @effect-expect-leaking Db */
@@ -41,6 +47,9 @@ export class ActionLog extends Context.Service<
       since: number,
       environment: Option.Option<string>,
     ) => Effect.Effect<number, ActionError, Db>
+    readonly countOccurrencesBatch: (
+      queries: readonly OccurrenceCountQuery[],
+    ) => Effect.Effect<readonly number[], ActionError, Db>
     readonly advance: (
       name: string,
       position: ActionPosition,

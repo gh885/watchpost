@@ -1,0 +1,76 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "86aeaf79-7ca3-4d54-a25b-eaf63c665dd2",
+  "prevIds": ["db00f07c-c4f4-4941-b479-c0ef45dd8905"],
+  "footprints": [
+    {
+      "statementType": "drop_index",
+      "statementTarget": ["index", "public", "events", "events_project_environment_timestamp_idx"],
+      "writes": [
+        "s|idx|public.events_project_environment_timestamp_idx",
+        "n|idx|public.events_project_environment_timestamp_idx",
+        "e|idx|public.events_project_environment_timestamp_idx",
+        "n|rel|public.events_project_environment_timestamp_idx"
+      ],
+      "reads": [
+        "e|tbl|public.events",
+        "n|sch|public",
+        "e|col|public.events.project_id",
+        "e|col|public.events.environment",
+        "e|col|public.events.timestamp"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": ["index", "public", "events", "events_project_issue_user_key_idx"],
+      "writes": [
+        "s|idx|public.events_project_issue_user_key_idx",
+        "n|idx|public.events_project_issue_user_key_idx",
+        "e|idx|public.events_project_issue_user_key_idx",
+        "n|rel|public.events_project_issue_user_key_idx"
+      ],
+      "reads": [
+        "e|tbl|public.events",
+        "n|sch|public",
+        "e|col|public.events.project_id",
+        "e|col|public.events.issue_id",
+        "e|col|public.events.user_key"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": ["index", "public", "events", "events_project_trace_id_idx"],
+      "writes": [
+        "s|idx|public.events_project_trace_id_idx",
+        "n|idx|public.events_project_trace_id_idx",
+        "e|idx|public.events_project_trace_id_idx",
+        "n|rel|public.events_project_trace_id_idx"
+      ],
+      "reads": [
+        "e|tbl|public.events",
+        "n|sch|public",
+        "e|col|public.events.project_id",
+        "e|col|public.events.trace_id"
+      ],
+      "sharedWrites": []
+    }
+  ],
+  "deltas": [
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"events_project_environment_timestamp_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"events_project_issue_user_key_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"events_project_trace_id_idx\"]"
+    }
+  ]
+}

@@ -3,6 +3,7 @@ import {
   type EventId,
   type Location,
   type ProjectEvent,
+  type RawEvent,
 } from "@watchpost/events/interfaces"
 import type {
   CorruptError,
@@ -32,6 +33,7 @@ export type EventMetadata = {
   readonly title: string
   readonly location: Option.Option<Location>
   readonly grouping: Grouping
+  readonly compressedRaw?: Uint8Array
 }
 
 export type IssueEventEdge = {
@@ -93,9 +95,11 @@ export class EventStore extends Context.Service<
       projectIds: readonly ProjectId[],
       traceIds: readonly string[],
     ) => Effect.Effect<Readonly<Record<string, number>>, StoreError, Db>
+    readonly compressBody: (raw: RawEvent) => Effect.Effect<Uint8Array, CorruptError>
     readonly writeBody: (
       event: ProjectEvent,
       receivedAt: number,
+      compressedRaw?: Uint8Array,
     ) => Effect.Effect<void, StoreError, Db>
     readonly prune: (
       before: Date,

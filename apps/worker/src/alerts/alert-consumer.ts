@@ -1,7 +1,7 @@
 import { evaluate, matchesEnvironment, type AlertRule, type Occurrence } from "@watchpost/alerts"
-import { AlertStore } from "@watchpost/alerts/service"
+import { AlertStore, ruleIssueKey, type HitInput } from "@watchpost/alerts/service"
 import type { RecordedAction } from "@watchpost/issues"
-import { ActionLog } from "@watchpost/issues/service"
+import { ActionLog, type OccurrenceCountQuery } from "@watchpost/issues/service"
 import { Database } from "@watchpost/postgres"
 import { nowEpochSeconds } from "@watchpost/runtime/runtime"
 import { Effect, Metric, Option } from "effect"
@@ -9,6 +9,13 @@ import { Effect, Metric, Option } from "effect"
 import { actionLogConsumer } from "../polling.ts"
 
 const fired = Metric.frequency("alert.fired")
+
+type Candidate = {
+  readonly entry: RecordedAction
+  readonly occurrence: Occurrence
+  readonly rule: AlertRule
+  readonly stateKey: string
+}
 
 const toOccurrence = ({ action }: RecordedAction): Option.Option<Occurrence> =>
   action.type === "event_counted" ||
@@ -22,27 +29,67 @@ const toOccurrence = ({ action }: RecordedAction): Option.Option<Occurrence> =>
       })
     : Option.none()
 
-const decide = Effect.fn("alerts.decide")(function* (
-  rule: AlertRule,
-  occurrence: Occurrence,
-  occurredAt: number,
+const frequencyKeyOf = (query: OccurrenceCountQuery): string =>
+  `${query.issueId}\u0000${String(query.since)}\u0000${Option.getOrElse(query.environment, () => "")}`
+
+const isThrottled = (
+  lastFired: ReadonlyMap<string, number>,
+  stateKey: string,
+  throttleSeconds: number,
+  now: number,
+): boolean => {
+  const previous = lastFired.get(stateKey)
+  return previous !== undefined && now - previous < throttleSeconds
+}
+
+const buildCandidates = (
+  recorded: readonly RecordedAction[],
+  rulesByProject: ReadonlyMap<string, readonly AlertRule[]>,
+): readonly Candidate[] => {
+  const candidates: Candidate[] = []
+  for (const entry of recorded) {
+    const occurrence = toOccurrence(entry)
+    if (Option.isNone(occurrence)) continue
+    const rules = rulesByProject.get(entry.projectId) ?? []
+    for (const rule of rules) {
+      if (entry.position.occurredAt < rule.created_at) continue
+      if (!matchesEnvironment(rule.environment, occurrence.value.environment)) continue
+      candidates.push({
+        entry,
+        occurrence: occurrence.value,
+        rule,
+        stateKey: ruleIssueKey(rule.id, occurrence.value.issueId),
+      })
+    }
+  }
+  return candidates
+}
+
+const prefetchFrequencyCounts = Effect.fnUntraced(function* (
+  candidates: readonly Candidate[],
+  lastFired: ReadonlyMap<string, number>,
   now: number,
 ) {
-  if (!matchesEnvironment(rule.environment, occurrence.environment)) {
-    return Option.none()
+  const uniqueQueries = new Map<string, OccurrenceCountQuery>()
+  for (const candidate of candidates) {
+    if (candidate.rule.condition.type !== "event_frequency") continue
+    if (isThrottled(lastFired, candidate.stateKey, candidate.rule.throttle_seconds, now)) continue
+    const query: OccurrenceCountQuery = {
+      issueId: candidate.occurrence.issueId,
+      since: candidate.entry.position.occurredAt - candidate.rule.condition.window_seconds,
+      environment: candidate.rule.environment,
+    }
+    const key = frequencyKeyOf(query)
+    if (!uniqueQueries.has(key)) uniqueQueries.set(key, query)
   }
-  const log = yield* ActionLog
-  const alerts = yield* AlertStore
-  const eventsInWindow =
-    rule.condition.type === "event_frequency"
-      ? yield* log.countOccurrences(
-          occurrence.issueId,
-          occurredAt - rule.condition.window_seconds,
-          rule.environment,
-        )
-      : 0
-  const lastFiredAt = yield* alerts.lastFiredAt(rule.id, occurrence.issueId)
-  return evaluate({ rule, occurrence, eventsInWindow, lastFiredAt, now })
+  const counts = new Map<string, number>()
+  if (uniqueQueries.size === 0) return counts
+  const keys = [...uniqueQueries.keys()]
+  const values = yield* (yield* ActionLog).countOccurrencesBatch([...uniqueQueries.values()])
+  for (const [index, key] of keys.entries()) {
+    counts.set(key, values[index] ?? 0)
+  }
+  return counts
 })
 
 export const alertConsumer = (options: { readonly pollMilliseconds: number }) =>
@@ -56,40 +103,76 @@ export const alertConsumer = (options: { readonly pollMilliseconds: number }) =>
       const alerts = yield* AlertStore
       const database = yield* Database
       const now = yield* nowEpochSeconds
-      const rulesByProject = new Map<string, readonly AlertRule[]>()
-      for (const entry of recorded) {
-        const occurrence = toOccurrence(entry)
-        if (Option.isNone(occurrence)) continue
-        let rules = rulesByProject.get(entry.projectId)
-        if (rules === undefined) {
-          rules = yield* alerts.rules(entry.projectId)
-          rulesByProject.set(entry.projectId, rules)
-        }
-        for (const rule of rules) {
-          if (entry.position.occurredAt < rule.created_at) continue
-          const decision = yield* decide(rule, occurrence.value, entry.position.occurredAt, now)
-          if (Option.isNone(decision)) continue
-          yield* database.transaction(
-            alerts.record({
-              ruleId: rule.id,
-              ruleName: rule.name,
-              actions: rule.actions,
-              projectId: entry.projectId,
-              issueId: occurrence.value.issueId,
-              eventId: occurrence.value.eventId,
-              environment: occurrence.value.environment,
-              condition: decision.value.condition,
-              observed: decision.value.observed,
-              firedAt: now,
-            }),
-          )
-          yield* Metric.update(fired, rule.condition.type)
-          yield* Effect.logInfo("告警命中", {
-            rule: rule.name,
-            issueId: occurrence.value.issueId,
-            condition: rule.condition.type,
-          })
-        }
+      const projectIds = [
+        ...new Set(
+          recorded.flatMap((entry) =>
+            Option.isSome(toOccurrence(entry)) ? [entry.projectId] : [],
+          ),
+        ),
+      ]
+      if (projectIds.length === 0) return
+
+      const rulesByProject = yield* alerts.rulesForProjects(projectIds)
+      const candidates = buildCandidates(recorded, rulesByProject)
+      if (candidates.length === 0) return
+
+      const lastFired = new Map<string, number>(
+        yield* alerts.lastFiredAtBatch(
+          candidates.map((candidate) => ({
+            ruleId: candidate.rule.id,
+            issueId: candidate.occurrence.issueId,
+          })),
+        ),
+      )
+      const frequencyCounts = yield* prefetchFrequencyCounts(candidates, lastFired, now)
+
+      const hits: HitInput[] = []
+      for (const candidate of candidates) {
+        const eventsInWindow =
+          candidate.rule.condition.type === "event_frequency"
+            ? (frequencyCounts.get(
+                frequencyKeyOf({
+                  issueId: candidate.occurrence.issueId,
+                  since:
+                    candidate.entry.position.occurredAt - candidate.rule.condition.window_seconds,
+                  environment: candidate.rule.environment,
+                }),
+              ) ?? 0)
+            : 0
+        const decision = evaluate({
+          rule: candidate.rule,
+          occurrence: candidate.occurrence,
+          eventsInWindow,
+          lastFiredAt: Option.fromUndefinedOr(lastFired.get(candidate.stateKey)),
+          now,
+        })
+        if (Option.isNone(decision)) continue
+        lastFired.set(candidate.stateKey, now)
+        hits.push({
+          ruleId: candidate.rule.id,
+          ruleName: candidate.rule.name,
+          actions: candidate.rule.actions,
+          projectId: candidate.entry.projectId,
+          issueId: candidate.occurrence.issueId,
+          eventId: candidate.occurrence.eventId,
+          environment: candidate.occurrence.environment,
+          condition: decision.value.condition,
+          observed: decision.value.observed,
+          firedAt: now,
+        })
+      }
+
+      if (hits.length === 0) return
+      yield* database.transaction(
+        Effect.forEach(hits, (hit) => alerts.record(hit), { concurrency: 1 }),
+      )
+      for (const hit of hits) {
+        yield* Metric.update(fired, hit.condition.type)
+        yield* Effect.logInfo("告警命中", {
+          rule: hit.ruleName,
+          issueId: hit.issueId,
+          condition: hit.condition.type,
+        })
       }
     }),
   })

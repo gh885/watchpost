@@ -22,9 +22,17 @@ import {
   AlertConditionSchema,
   AlertRuleIdSchema,
   AlertRuleSchema,
+  type AlertRule,
   type AlertRuleId,
 } from "./model.ts"
-import { AlertHitSchema, AlertStore, type RuleStats, type UpdateRuleInput } from "./service.ts"
+import {
+  AlertHitSchema,
+  AlertStore,
+  ruleIssueKey,
+  type RuleIssuePair,
+  type RuleStats,
+  type UpdateRuleInput,
+} from "./service.ts"
 import { alertHits, alertRuleStates, alertRules } from "./tables.ts"
 
 const ruleSelection = {
@@ -80,6 +88,23 @@ export const alertStoreLayer = Layer.succeed(
   AlertStore,
   AlertStore.of({
     rules: listRules("AlertStore.rules", true),
+    rulesForProjects: Effect.fn("AlertStore.rulesForProjects")(function* (projectIds) {
+      const unique = [...new Set(projectIds)]
+      const grouped = new Map<ProjectId, AlertRule[]>()
+      if (unique.length === 0) return grouped
+      const rows = yield* (yield* Db)
+        .select(ruleSelection)
+        .from(alertRules)
+        .where(and(inArray(alertRules.projectId, unique), eq(alertRules.enabled, true)))
+        .orderBy(desc(alertRules.createdAt), desc(alertRules.id))
+        .pipe(atDatabase, Effect.flatMap(decodeRules))
+      for (const rule of rows) {
+        const list = grouped.get(rule.project_id)
+        if (list !== undefined) list.push(rule)
+        else grouped.set(rule.project_id, [rule])
+      }
+      return grouped
+    }),
     allRules: listRules("AlertStore.allRules", false),
     createRule: Effect.fn("AlertStore.createRule")(function* (input) {
       const [row] = yield* (yield* Db)
@@ -166,6 +191,29 @@ export const alertStoreLayer = Layer.succeed(
         .limit(1)
         .pipe(atDatabase)
       return Option.map(Option.fromUndefinedOr(row), (r) => r.lastFiredAt)
+    }),
+    lastFiredAtBatch: Effect.fn("AlertStore.lastFiredAtBatch")(function* (pairs) {
+      const unique = new Map<string, RuleIssuePair>()
+      for (const pair of pairs) unique.set(ruleIssueKey(pair.ruleId, pair.issueId), pair)
+      const result = new Map<string, number>()
+      if (unique.size === 0) return result
+      const tuples = sql.join(
+        [...unique.values()].map((pair) => sql`(${pair.ruleId}::uuid, ${pair.issueId}::uuid)`),
+        sql`, `,
+      )
+      const rows = yield* (yield* Db)
+        .select({
+          ruleId: alertRuleStates.ruleId,
+          issueId: alertRuleStates.issueId,
+          lastFiredAt: epochOf(alertRuleStates.lastFiredAt),
+        })
+        .from(alertRuleStates)
+        .where(sql`(${alertRuleStates.ruleId}, ${alertRuleStates.issueId}) in (${tuples})`)
+        .pipe(atDatabase)
+      for (const row of rows) {
+        result.set(ruleIssueKey(row.ruleId, row.issueId), row.lastFiredAt)
+      }
+      return result
     }),
     record: Effect.fn("AlertStore.record")(function* (input) {
       const db = yield* TxDb

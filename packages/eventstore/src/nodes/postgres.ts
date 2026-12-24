@@ -1,15 +1,27 @@
-import { deflateSync, inflateSync } from "node:zlib"
+import { promisify } from "node:util"
+import { deflate, inflate } from "node:zlib"
 
 import { type EventId, type RawEvent, RawEventSchema } from "@watchpost/events/interfaces"
-import { type Queryable, atDatabase, atDecode, attemptDecode, decodeRow } from "@watchpost/postgres"
+import { CorruptError } from "@watchpost/failure"
+import { type Queryable, atDatabase, atDecode, decodeRow } from "@watchpost/postgres"
 import { and, eq } from "drizzle-orm"
 import { Effect, Option, Schema } from "effect"
 
 import { eventNodes } from "./tables.ts"
 
+const deflateAsync = promisify(deflate)
+const inflateAsync = promisify(inflate)
 const jsonCodec = Schema.fromJsonString(RawEventSchema)
 const encodeNode = Schema.encodeEffect(jsonCodec)
 const decodeNode = decodeRow(jsonCodec)
+
+export const compressNode = Effect.fn("eventstore.compressNode")(function* (raw: RawEvent) {
+  const text = yield* encodeNode(raw).pipe(atDecode)
+  return yield* Effect.tryPromise({
+    try: () => deflateAsync(Buffer.from(text, "utf8")),
+    catch: () => new CorruptError({ reason: "事件正文压缩失败" }),
+  })
+})
 
 export const putNode = Effect.fn("eventstore.putNode")(function* (
   db: Queryable,
@@ -18,11 +30,11 @@ export const putNode = Effect.fn("eventstore.putNode")(function* (
     readonly eventId: EventId
     readonly raw: RawEvent
     readonly receivedAt: Date
+    readonly compressed?: Uint8Array
   },
 ) {
-  const data = yield* Effect.map(encodeNode(entry.raw), (text) =>
-    deflateSync(Buffer.from(text, "utf8")),
-  ).pipe(atDecode)
+  const data =
+    entry.compressed !== undefined ? Buffer.from(entry.compressed) : yield* compressNode(entry.raw)
   yield* db
     .insert(eventNodes)
     .values({
@@ -50,6 +62,9 @@ export const getNode = Effect.fn("eventstore.getNode")(function* (
     .limit(1)
     .pipe(atDatabase)
   if (row === undefined) return Option.none<RawEvent>()
-  const text = yield* attemptDecode(() => inflateSync(row.data).toString("utf8"))
-  return Option.some(yield* decodeNode(text))
+  const inflated = yield* Effect.tryPromise({
+    try: () => inflateAsync(row.data),
+    catch: () => new CorruptError({ reason: "事件正文解压失败" }),
+  })
+  return Option.some(yield* decodeNode(inflated.toString("utf8")))
 })

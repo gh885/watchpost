@@ -35,6 +35,13 @@ export type RuleStats = {
   readonly lastFiredAt: Option.Option<number>
 }
 
+export type RuleIssuePair = {
+  readonly ruleId: AlertRuleId
+  readonly issueId: IssueId
+}
+
+export const ruleIssueKey = (ruleId: string, issueId: string): string => `${ruleId}\u0000${issueId}`
+
 export type HitInput = {
   readonly ruleId: AlertRuleId
   readonly ruleName: string
@@ -55,6 +62,9 @@ export class AlertStore extends Context.Service<
     readonly rules: (
       projectId: ProjectId,
     ) => Effect.Effect<readonly AlertRule[], AlertStoreError, Db>
+    readonly rulesForProjects: (
+      projectIds: readonly ProjectId[],
+    ) => Effect.Effect<ReadonlyMap<ProjectId, readonly AlertRule[]>, AlertStoreError, Db>
     readonly allRules: (
       projectId: ProjectId,
     ) => Effect.Effect<readonly AlertRule[], AlertStoreError, Db>
@@ -79,6 +89,9 @@ export class AlertStore extends Context.Service<
       ruleId: AlertRuleId,
       issueId: IssueId,
     ) => Effect.Effect<Option.Option<number>, AlertStoreError, Db>
+    readonly lastFiredAtBatch: (
+      pairs: readonly RuleIssuePair[],
+    ) => Effect.Effect<ReadonlyMap<string, number>, AlertStoreError, Db>
     readonly record: (input: HitInput) => Effect.Effect<void, AlertStoreError, TxDb>
     readonly pruneHits: (
       before: Date,

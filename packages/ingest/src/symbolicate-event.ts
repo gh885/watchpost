@@ -1,16 +1,12 @@
-import { ArtifactStore, loadBundle } from "@watchpost/artifacts/service"
 import { normalizeFramePath } from "@watchpost/events"
 import type { Event, ProjectEvent, RawEvent } from "@watchpost/events/interfaces"
 import { Effect, Option, Schema } from "effect"
 
-import {
-  type BundleLookup,
-  type BundleSource,
-  type DebugImage,
-  isSymbolicated,
-  type SymbolicationIssue,
-  symbolicateStacktrace,
-} from "./symbolication/index.ts"
+import type { SymbolicationCache } from "./symbolication/cache.ts"
+import { type DebugImage, isSymbolicated, type SymbolicationIssue } from "./symbolication/model.ts"
+import { type BundleResolution, symbolicateStacktraceWith } from "./symbolication/symbolicate.ts"
+
+const BUNDLE_LOAD_CONCURRENCY = 4
 
 const decodeDebugMeta = Schema.decodeUnknownOption(
   Schema.Struct({
@@ -44,13 +40,17 @@ const debugImages = (raw: RawEvent, projectRoot: Option.Option<string>): readonl
       }),
   })
 
-const symbolicateValues = (event: Event, images: readonly DebugImage[], lookup: BundleLookup) => {
+const symbolicateValues = (
+  event: Event,
+  images: readonly DebugImage[],
+  resolve: (debugId: string) => BundleResolution,
+) => {
   if (event.exception === undefined) return { event, issues: [] as readonly SymbolicationIssue[] }
   const issues: SymbolicationIssue[] = []
   const values = event.exception.values.map((value) => {
     const frames = value.stacktrace?.frames
     if (frames === undefined) return value
-    const result = symbolicateStacktrace(frames, images, lookup)
+    const result = symbolicateStacktraceWith(frames, images, resolve)
     issues.push(...result.issues)
     const symbolicated = { ...value, stacktrace: { frames: result.frames } }
     return result.frames.some(isSymbolicated)
@@ -63,20 +63,25 @@ const symbolicateValues = (event: Event, images: readonly DebugImage[], lookup: 
 export const symbolicateEvent = Effect.fn("worker.symbolicateEvent")(function* (
   input: ProjectEvent,
   projectRoot: Option.Option<string>,
+  cache: SymbolicationCache,
 ) {
+  if (input.event.exception === undefined) return input
   const images = debugImages(input.raw, projectRoot)
-  const artifacts = yield* ArtifactStore
-  const bundles = yield* artifacts.bundlesForDebugIds(input.project_id, [
-    ...new Set(images.map((image) => image.debugId)),
-  ])
-  const sources = new Map<string, BundleSource>()
-  for (const { debugId, content } of bundles) {
-    if (sources.has(debugId)) continue
-    const loaded = loadBundle(content)
-    if (Option.isSome(loaded)) sources.set(debugId, loaded.value)
-  }
-  const result = symbolicateValues(input.event, images, (id) =>
-    Option.fromUndefinedOr(sources.get(id)),
+  const uniqueDebugIds = [...new Set(images.map((image) => image.debugId))]
+  const resolvedEntries = yield* Effect.forEach(
+    uniqueDebugIds,
+    (debugId) =>
+      Effect.map(
+        cache.get(input.project_id, debugId),
+        (resolution) => [debugId, resolution] as const,
+      ),
+    { concurrency: BUNDLE_LOAD_CONCURRENCY },
+  )
+  const resolutions = new Map<string, BundleResolution>(resolvedEntries)
+  const result = symbolicateValues(
+    input.event,
+    images,
+    (id) => resolutions.get(id) ?? { kind: "bundle_missing" },
   )
   if (result.issues.length === 0) return { ...input, event: result.event }
   const existing = Schema.is(Schema.Array(Schema.Unknown))(input.raw.errors) ? input.raw.errors : []
