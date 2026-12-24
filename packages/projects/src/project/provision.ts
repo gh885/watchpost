@@ -41,7 +41,8 @@ export const provisionProject = Effect.fn("projects.provision")(function* (
         slug: input.slug,
         teamIds: input.teamIds,
         publicKey,
-        projectRoot: Option.getOrNull(input.projectRoot),
+        platform: Option.none(),
+        projectRoot: input.projectRoot,
       }),
     ),
   )

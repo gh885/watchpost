@@ -240,10 +240,10 @@ export const executeClaimDueUptime = Effect.fnUntraced(function* (
       url: row.url,
       method: yield* decodeMethod(row.method).pipe(atDecode),
       headers: yield* decodeHeaders(row.headers).pipe(atDecode),
-      body: Option.fromNullishOr(row.body),
+      body: Option.fromNullOr(row.body),
       timeoutMs: row.timeoutMs,
-      expectedStatus: Option.fromNullishOr(row.expectedStatus),
-      bodyContains: Option.fromNullishOr(row.bodyContains),
+      expectedStatus: Option.fromNullOr(row.expectedStatus),
+      bodyContains: Option.fromNullOr(row.bodyContains),
       followRedirects: row.followRedirects,
     })
   }

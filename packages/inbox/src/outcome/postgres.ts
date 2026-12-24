@@ -84,7 +84,7 @@ const series = Effect.fn("OutcomeStore.series")(function* (query: UsageSeriesQue
         group = {
           category: hasCategory ? Option.some(normalizedCategory) : Option.none(),
           outcome: hasOutcome ? Option.some(row.outcome) : Option.none(),
-          reason: hasReason ? Option.fromNullishOr(row.reason) : Option.none(),
+          reason: hasReason ? Option.fromNullOr(row.reason) : Option.none(),
           projectId: hasProject ? decodeProjectId(row.projectId) : Option.none(),
           counts: new Map<number, number>(),
           totals: 0,

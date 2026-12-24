@@ -1,3 +1,5 @@
+import { type Option } from "effect"
+
 export const PERFORMANCE_GROUPING_STRATEGY = "performance:2026-12-21"
 
 export type PerformanceProblemType =
@@ -53,7 +55,7 @@ export type DetectedPerformanceProblem = {
 
 export type RawSpan = {
   readonly spanId: string
-  readonly parentSpanId: string | undefined
+  readonly parentSpanId: Option.Option<string>
   readonly op: string
   readonly description: string
   readonly startTimestamp: number
@@ -63,12 +65,12 @@ export type RawSpan = {
 }
 
 export type PreparedTransaction = {
-  readonly rootSpan: RawSpan | undefined
+  readonly rootSpan: Option.Option<RawSpan>
   readonly spans: readonly RawSpan[]
   readonly transactionName: string
-  readonly transactionOp: string | undefined
+  readonly transactionOp: Option.Option<string>
   readonly transactionStart: number
   readonly transactionDurationMs: number
-  readonly fcpMs: number | undefined
+  readonly fcpMs: Option.Option<number>
   readonly isBrowser: boolean
 }

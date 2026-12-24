@@ -88,7 +88,7 @@ const makeListOptions = (overrides: Partial<ListOptions> = {}): ListOptions => (
   releaseId: overrides.releaseId ?? Option.none(),
   search: overrides.search ?? Option.none(),
   level: overrides.level ?? Option.none(),
-  environments: overrides.environments ?? Option.none(),
+  environments: overrides.environments ?? [],
   sort: overrides.sort ?? Option.none(),
   trend: overrides.trend ?? Option.none(),
   start: overrides.start ?? Option.none(),
@@ -355,7 +355,9 @@ withTestPostgresLayer("IssueStore 与 ActionLog 存储不变量", issuesLayer, (
           ),
         )
 
-        yield* inTx(store.setStatus(pid, issueId, "unresolved", "user-1", Option.none()))
+        yield* inTx(
+          store.setStatus(pid, issueId, "unresolved", "user-1", Option.none(), Option.none()),
+        )
         yield* inTx(store.setPriority(pid, issueId, "medium", "user-1"))
         yield* inTx(store.setAssignee(pid, issueId, Option.none(), "user-1"))
 
@@ -365,9 +367,15 @@ withTestPostgresLayer("IssueStore 与 ActionLog 存储不变量", issuesLayer, (
           ["issue_created"],
         )
 
-        yield* inTx(store.setStatus(pid, issueId, "resolved", "user-1", Option.none()))
-        yield* inTx(store.setStatus(pid, issueId, "resolved", "user-2", Option.none()))
-        yield* inTx(store.setStatus(pid, issueId, "ignored", "user-2", Option.none()))
+        yield* inTx(
+          store.setStatus(pid, issueId, "resolved", "user-1", Option.none(), Option.none()),
+        )
+        yield* inTx(
+          store.setStatus(pid, issueId, "resolved", "user-2", Option.none(), Option.none()),
+        )
+        yield* inTx(
+          store.setStatus(pid, issueId, "ignored", "user-2", Option.none(), Option.none()),
+        )
         yield* inTx(store.setPriority(pid, issueId, "high", "user-2"))
         yield* inTx(store.setAssignee(pid, issueId, Option.some("owner-1"), "user-2"))
         yield* inTx(store.setAssignee(pid, issueId, Option.some("owner-1"), "user-3"))
@@ -454,6 +462,7 @@ withTestPostgresLayer("IssueStore 与 ActionLog 存储不变量", issuesLayer, (
               "resolved",
               "user-1",
               Option.some({ type: "in_next_release", anchorAt: 1_700_002_100 }),
+              Option.none(),
             ),
           )
 
@@ -521,7 +530,9 @@ withTestPostgresLayer("IssueStore 与 ActionLog 存储不变量", issuesLayer, (
           ),
         )
 
-        yield* inTx(store.setStatus(pid, issueId, "resolved", "user-1", Option.none()))
+        yield* inTx(
+          store.setStatus(pid, issueId, "resolved", "user-1", Option.none(), Option.none()),
+        )
         const resolvedAt = yield* readResolvedAt(pid, issueId)
 
         for (const [eid, delta] of [
@@ -588,7 +599,9 @@ withTestPostgresLayer("IssueStore 与 ActionLog 存储不变量", issuesLayer, (
             }),
           ),
         )
-        yield* inTx(store.setStatus(pid, issueId, "ignored", "user-1", Option.none()))
+        yield* inTx(
+          store.setStatus(pid, issueId, "ignored", "user-1", Option.none(), Option.none()),
+        )
 
         yield* inTx(
           store.record(
@@ -635,6 +648,7 @@ withTestPostgresLayer("IssueStore 与 ActionLog 存储不变量", issuesLayer, (
             "resolved",
             "user-1",
             Option.some({ type: "in_next_release", anchorAt }),
+            Option.none(),
           ),
         )
         const resolvedAt = yield* readResolvedAt(pid, issueId)
@@ -698,6 +712,7 @@ withTestPostgresLayer("IssueStore 与 ActionLog 存储不变量", issuesLayer, (
             "resolved",
             "user-1",
             Option.some({ type: "in_next_release", anchorAt }),
+            Option.none(),
           ),
         )
         const resolvedAt = yield* readResolvedAt(pid, issueId)
@@ -765,11 +780,14 @@ withTestPostgresLayer("IssueStore 与 ActionLog 存储不变量", issuesLayer, (
             "resolved",
             "user-1",
             Option.some({ type: "in_next_release", anchorAt: 1_700_004_100 }),
+            Option.none(),
           ),
         )
         assert.strictEqual((yield* readResolutionRows(issueId)).length, 1)
 
-        yield* inTx(store.setStatus(pid, issueId, "resolved", "user-1", Option.none()))
+        yield* inTx(
+          store.setStatus(pid, issueId, "resolved", "user-1", Option.none(), Option.none()),
+        )
         assert.strictEqual((yield* readResolutionRows(issueId)).length, 0)
 
         yield* inTx(
@@ -779,6 +797,7 @@ withTestPostgresLayer("IssueStore 与 ActionLog 存储不变量", issuesLayer, (
             "resolved",
             "user-1",
             Option.some({ type: "in_next_release", anchorAt: 1_700_004_200 }),
+            Option.none(),
           ),
         )
         assert.strictEqual((yield* readResolutionRows(issueId)).length, 1)
@@ -790,6 +809,7 @@ withTestPostgresLayer("IssueStore 与 ActionLog 存储不变量", issuesLayer, (
             "resolved",
             "user-2",
             Option.some({ type: "in_next_release", anchorAt: 1_700_004_300 }),
+            Option.none(),
           ),
         )
         const updatedRows = yield* readResolutionRows(issueId)
@@ -802,7 +822,9 @@ withTestPostgresLayer("IssueStore 与 ActionLog 存储不变量", issuesLayer, (
           1,
         )
 
-        yield* inTx(store.setStatus(pid, issueId, "ignored", "user-1", Option.none()))
+        yield* inTx(
+          store.setStatus(pid, issueId, "ignored", "user-1", Option.none(), Option.none()),
+        )
         assert.strictEqual((yield* readResolutionRows(issueId)).length, 0)
       }),
     )
@@ -857,11 +879,17 @@ withTestPostgresLayer("IssueStore 与 ActionLog 存储不变量", issuesLayer, (
           assert.strictEqual((yield* log.read({ cursor: savedCursor, limit: 50 })).length, 0)
 
           const baseSeconds = yield* readPgEpochSeconds()
-          assert.strictEqual(yield* log.countOccurrences(issueId, baseSeconds - 10), 1)
-          assert.strictEqual(yield* log.countOccurrences(issueId, baseSeconds), 0)
+          assert.strictEqual(
+            yield* log.countOccurrences(issueId, baseSeconds - 10, Option.none()),
+            1,
+          )
+          assert.strictEqual(yield* log.countOccurrences(issueId, baseSeconds, Option.none()), 0)
 
           assert.strictEqual(yield* log.pruneOccurrences(toDate(baseSeconds)), 1)
-          assert.strictEqual(yield* log.countOccurrences(issueId, baseSeconds - 10), 0)
+          assert.strictEqual(
+            yield* log.countOccurrences(issueId, baseSeconds - 10, Option.none()),
+            0,
+          )
           const keptActions = yield* readAllActionsForIssue(issueId)
           assert.deepStrictEqual(
             keptActions.map((item) => item.type),

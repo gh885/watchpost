@@ -123,6 +123,54 @@ const singleHttpSecurity = defineRule({
   },
 })
 
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null
+
+const isOptionReference = (node: unknown): boolean => {
+  if (!isRecord(node) || node.type !== "TSTypeReference") return false
+  const typeName = node.typeName
+  if (!isRecord(typeName)) return false
+  if (typeName.type === "Identifier") return typeName.name === "Option"
+  if (typeName.type === "TSQualifiedName") {
+    return (
+      isRecord(typeName.left) &&
+      isRecord(typeName.right) &&
+      typeName.left.name === "Option" &&
+      typeName.right.name === "Option"
+    )
+  }
+  return false
+}
+
+const isAbsenceKeyword = (node: unknown): boolean =>
+  isRecord(node) && (node.type === "TSUndefinedKeyword" || node.type === "TSNullKeyword")
+
+const noDoubleAbsence = defineRule({
+  meta: {
+    type: "problem",
+    messages: {
+      union:
+        "Option 不得与 undefined/null 并存；在边界用 Option.fromUndefinedOr / Option.fromNullOr 一次转换。",
+      optionalOption:
+        "可选属性不直接携带 Option；改用必填 Option.Option 或显式三态 Option.Option<Option.Option<T>>。",
+    },
+  },
+  create(context) {
+    return {
+      TSUnionType(node) {
+        const hasOption = node.types.some(isOptionReference)
+        const hasAbsence = node.types.some(isAbsenceKeyword)
+        if (hasOption && hasAbsence) context.report({ node, messageId: "union" })
+      },
+      TSPropertySignature(node) {
+        if (node.optional && isOptionReference(node.typeAnnotation?.typeAnnotation)) {
+          context.report({ node, messageId: "optionalOption" })
+        }
+      },
+    }
+  },
+})
+
 const MANUAL_MEMO_APIS = new Set(["memo", "useMemo", "useCallback"])
 
 const noManualMemo = defineRule({
@@ -163,6 +211,7 @@ export default definePlugin({
   meta: { name: "watchpost" },
   rules: {
     "no-comments": noComments,
+    "no-double-absence": noDoubleAbsence,
     "no-scraps-css-vars": noScrapsCssVars,
     "no-manual-memo": noManualMemo,
     "form-no-validate": formNoValidate,

@@ -56,9 +56,9 @@ const createdRelease = Effect.fnUntraced(function* (options: {
   readonly version: string
   readonly projectIds: readonly ProjectId[]
   readonly createdAt: number
-  readonly url?: Option.Option<string>
-  readonly releasedAt?: Option.Option<number>
-  readonly status?: Option.Option<"open" | "archived">
+  readonly url?: string
+  readonly releasedAt?: number
+  readonly status?: "open" | "archived"
 }) {
   const store = yield* ReleaseStore
   return yield* inTx(
@@ -66,9 +66,9 @@ const createdRelease = Effect.fnUntraced(function* (options: {
       organizationId: options.organization ?? ORG_A,
       version: options.version,
       projectIds: options.projectIds,
-      url: options.url ?? Option.none(),
-      releasedAt: options.releasedAt ?? Option.none(),
-      status: options.status ?? Option.none(),
+      url: Option.fromUndefinedOr(options.url),
+      releasedAt: Option.fromUndefinedOr(options.releasedAt),
+      status: Option.fromUndefinedOr(options.status),
       createdAt: options.createdAt,
     }),
   )
@@ -87,7 +87,7 @@ withTestPostgresLayer("ReleaseStore 组织级管理、提交与部署不变量",
           version: "1.0.0",
           projectIds: [p1],
           createdAt: 1_700_100_000,
-          url: Option.some("https://example.com/releases/1.0.0"),
+          url: "https://example.com/releases/1.0.0",
         })
         assert.isTrue(created.created)
         assert.deepStrictEqual(
@@ -99,8 +99,8 @@ withTestPostgresLayer("ReleaseStore 组织级管理、提交与部署不变量",
           version: "1.0.0",
           projectIds: [p2],
           createdAt: 1_700_100_100,
-          url: Option.some("https://example.com/other"),
-          status: Option.some("archived"),
+          url: "https://example.com/other",
+          status: "archived",
         })
         assert.isFalse(repeated.created)
         assert.strictEqual(repeated.release.status, "archived")
@@ -156,7 +156,7 @@ withTestPostgresLayer("ReleaseStore 组织级管理、提交与部署不变量",
           version: "v2",
           projectIds: [p1],
           createdAt: 1_700_000_200,
-          releasedAt: Option.some(1_700_000_900),
+          releasedAt: 1_700_000_900,
         })
         yield* createdRelease({ version: "v3", projectIds: [p1], createdAt: 1_700_000_300 })
         yield* createdRelease({
@@ -164,7 +164,7 @@ withTestPostgresLayer("ReleaseStore 组织级管理、提交与部署不变量",
           version: "v1",
           projectIds: [pOther],
           createdAt: 1_700_000_100,
-          releasedAt: Option.some(1_700_000_950),
+          releasedAt: 1_700_000_950,
         })
 
         const paged = yield* collectCursorPages((cursor: Option.Option<Cursor>) =>

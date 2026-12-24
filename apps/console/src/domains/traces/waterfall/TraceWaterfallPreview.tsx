@@ -7,7 +7,7 @@ import type {
   TraceResponse,
   TraceSpan,
 } from "@watchpost/contract"
-import { Option } from "effect"
+import { type Option } from "effect"
 import { useEffect, useRef } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -28,7 +28,7 @@ export function TraceWaterfallPreview({
   projectId,
   projectSlugs,
   eventId,
-  spanId = Option.none(),
+  spanId,
   mode = "preview",
   selectedSpanId,
   spanFilter = "",
@@ -39,11 +39,11 @@ export function TraceWaterfallPreview({
   readonly projectId: ProjectId
   readonly projectSlugs?: ReadonlyMap<ProjectId, string> | undefined
   readonly eventId?: EventId | undefined
-  readonly spanId?: Option.Option<SpanId>
+  readonly spanId: Option.Option<SpanId>
   readonly mode?: "preview" | "trace"
-  readonly selectedSpanId?: SpanId | null
+  readonly selectedSpanId?: SpanId | undefined
   readonly spanFilter?: string
-  readonly onSelectSpan?: (span: TraceSpan | null) => void
+  readonly onSelectSpan?: (span: TraceSpan | undefined) => void
 }) {
   const { t } = useTranslation("issues")
   const traceMode = mode === "trace"
@@ -137,7 +137,7 @@ export function TraceWaterfallPreview({
             type="button"
             data-selected={selected || undefined}
             onClick={() => {
-              onSelectSpan?.(row.kind === "span" ? row.span : null)
+              onSelectSpan?.(row.kind === "span" ? row.span : undefined)
             }}
           />
         )

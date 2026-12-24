@@ -367,7 +367,7 @@ export const useIssueAssignee = (projectId: ProjectId) =>
     ) =>
       api.issues.setIssueAssignee({
         params: issueParams(projectId, issueId),
-        payload: { assigneeId },
+        payload: { assigneeId: Option.fromNullOr(assigneeId) },
       }),
   )
 

@@ -124,7 +124,7 @@ export type ListOptions = TimeWindowOptions & {
   readonly releaseId: Option.Option<string>
   readonly search: Option.Option<string>
   readonly level: Option.Option<typeof LevelSchema.Type>
-  readonly environments: Option.Option<readonly string[]>
+  readonly environments: readonly string[]
   readonly sort: Option.Option<IssueSort>
   readonly trend: Option.Option<IssueTrendRange>
   readonly limit: number
@@ -210,7 +210,7 @@ export class IssueStore extends Context.Service<
       status: IssueStatus,
       actorId: string,
       resolution: Option.Option<IssueResolution>,
-      ignore?: Option.Option<IssueIgnoreInput>,
+      ignore: Option.Option<IssueIgnoreInput>,
     ) => Effect.Effect<Issue, IssueError, TxDb>
     readonly expireSnoozes: (now: number) => Effect.Effect<number, IssueError, TxDb>
     readonly delete: (

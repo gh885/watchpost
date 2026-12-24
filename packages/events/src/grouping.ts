@@ -46,34 +46,37 @@ const frameComponents = (frames: readonly Frame[]): readonly string[] => {
 }
 
 const exceptionComponents = (
-  exception: Exception | undefined,
-): Option.Option<readonly string[]> => {
-  if (exception === undefined || exception.values.length === 0) return Option.none()
-  return Option.some(
-    exception.values.map((entry) => {
-      const frames = entry.stacktrace ? frameComponents(entry.stacktrace.frames) : []
-      return JSON.stringify([
-        entry.type ?? null,
-        frames.length > 0
-          ? ["stacktrace", ...frames]
-          : ["value", normalizeValue(entry.value ?? "<unlabeled>")],
-      ])
-    }),
+  exception: Option.Option<Exception>,
+): Option.Option<readonly string[]> =>
+  Option.flatMap(exception, (value) =>
+    value.values.length === 0
+      ? Option.none()
+      : Option.some(
+          value.values.map((entry) => {
+            const frames = entry.stacktrace ? frameComponents(entry.stacktrace.frames) : []
+            return JSON.stringify([
+              entry.type ?? null,
+              frames.length > 0
+                ? ["stacktrace", ...frames]
+                : ["value", normalizeValue(entry.value ?? "<unlabeled>")],
+            ])
+          }),
+        ),
   )
-}
 
-const messageComponents = (message: Message | undefined): Option.Option<readonly string[]> => {
-  const text = message?.template ?? message?.formatted
-  if (text === undefined) return Option.none()
-  const normalized = normalizeValue(text)
-  return normalized === "" ? Option.none() : Option.some([normalized])
-}
+const messageComponents = (message: Option.Option<Message>): Option.Option<readonly string[]> =>
+  Option.flatMap(message, (value) => {
+    const text = value.template ?? value.formatted
+    if (text === undefined) return Option.none()
+    const normalized = normalizeValue(text)
+    return normalized === "" ? Option.none() : Option.some([normalized])
+  })
 
 const isDefault = (value: string): boolean => /^\{\{\s*default\s*\}\}$/u.test(value)
 
 export const getGrouping = (event: Event): GroupingResult => {
-  const exception = exceptionComponents(event.exception)
-  const message = messageComponents(event.message)
+  const exception = exceptionComponents(Option.fromUndefinedOr(event.exception))
+  const message = messageComponents(Option.fromUndefinedOr(event.message))
   const defaults = [
     event.type,
     Option.isSome(exception) ? "exception" : "message",
@@ -82,9 +85,9 @@ export const getGrouping = (event: Event): GroupingResult => {
       () => ["<unlabeled>"] as const,
     ),
   ]
-  const custom = event.fingerprint
+  const custom = Option.getOrElse(Option.fromUndefinedOr(event.fingerprint), () => [])
   const strategy = GROUPING_STRATEGY
-  if (custom === undefined || custom.length === 0) {
+  if (custom.length === 0) {
     return { strategy, source: "default", components: defaults }
   }
   if (!custom.some(isDefault)) return { strategy, source: "custom", components: [...custom] }

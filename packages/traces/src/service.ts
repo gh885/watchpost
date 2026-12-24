@@ -81,7 +81,7 @@ export class TraceStore extends Context.Service<
     readonly getTrace: (
       projectIds: readonly ProjectId[],
       traceId: TraceId,
-    ) => Effect.Effect<Option.Option<readonly TraceSpan[]>, TraceStoreError, Db>
+    ) => Effect.Effect<readonly TraceSpan[], TraceStoreError, Db>
     readonly listTransactions: (
       projectId: ProjectId,
       query: ListTransactionsQuery,

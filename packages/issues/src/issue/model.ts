@@ -255,12 +255,12 @@ export type MergeSnapshot = {
   readonly status: IssueStatus
   readonly priority: IssuePriority
   readonly assigneeId: string | null
-  readonly ignoreUntil?: number | null
-  readonly ignoreCount?: number | null
-  readonly ignoreWindow?: number | null
-  readonly ignoreUserCount?: number | null
-  readonly ignoreUserWindow?: number | null
-  readonly ignoreState?: IssueIgnoreState | null
+  readonly ignoreUntil: number | null
+  readonly ignoreCount: number | null
+  readonly ignoreWindow: number | null
+  readonly ignoreUserCount: number | null
+  readonly ignoreUserWindow: number | null
+  readonly ignoreState: IssueIgnoreState | null
   readonly representativeEventId: string
   readonly count: number
   readonly firstSeen: number

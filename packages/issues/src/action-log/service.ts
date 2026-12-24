@@ -39,7 +39,7 @@ export class ActionLog extends Context.Service<
     readonly countOccurrences: (
       issueId: IssueId,
       since: number,
-      environment?: Option.Option<string>,
+      environment: Option.Option<string>,
     ) => Effect.Effect<number, ActionError, Db>
     readonly advance: (
       name: string,

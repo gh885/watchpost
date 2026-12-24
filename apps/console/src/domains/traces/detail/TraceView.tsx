@@ -72,8 +72,9 @@ export function TraceView({
               traceId={traceId}
               projectId={projectId}
               projectSlugs={projectSlugs}
+              spanId={Option.none()}
               mode="trace"
-              selectedSpanId={selectedSpanId ?? null}
+              selectedSpanId={selectedSpanId}
               spanFilter={deferredSpanFilter}
               onSelectSpan={(span) => {
                 onSelectSpan(span?.span_id)

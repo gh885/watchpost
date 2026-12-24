@@ -151,7 +151,7 @@ const listForIssue = Effect.fn("ActionLog.listForIssue")(function* (
 const countOccurrences = Effect.fn("ActionLog.countOccurrences")(function* (
   issueId: string,
   since: number,
-  environment: Option.Option<string> = Option.none(),
+  environment: Option.Option<string>,
 ) {
   const [row] = yield* (yield* Db)
     .select({ value: count() })

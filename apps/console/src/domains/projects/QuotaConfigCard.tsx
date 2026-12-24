@@ -14,10 +14,10 @@ import { projectConfigQueries, useUpdateProjectConfig } from "./queries.ts"
 const quotaText = (value: Option.Option<number>): string =>
   Option.match(value, { onNone: () => "", onSome: (quota) => String(quota) })
 
-const parseQuota = (raw: string): Option.Option<number> | undefined => {
-  if (raw.trim() === "") return Option.none()
+const parseQuota = (raw: string): Option.Option<Option.Option<number>> => {
+  if (raw.trim() === "") return Option.some(Option.none())
   const value = parseStrictInt(raw)
-  return value !== undefined && value >= 1 ? Option.some(value) : undefined
+  return value !== undefined && value >= 1 ? Option.some(Option.some(value)) : Option.none()
 }
 
 export function QuotaConfigCard({
@@ -37,16 +37,16 @@ export function QuotaConfigCard({
     onSubmit: async ({ value }) => {
       const errorQuota = parseQuota(value.errorQuota)
       const transactionQuota = parseQuota(value.transactionQuota)
-      if (errorQuota === undefined || transactionQuota === undefined) return
-      const payload: {
-        eventQuotaPerHour?: Option.Option<number>
-        transactionQuotaPerHour?: Option.Option<number>
-      } = {}
-      if (!Equal.equals(errorQuota, config.data.eventQuotaPerHour)) {
-        payload.eventQuotaPerHour = errorQuota
-      }
-      if (!Equal.equals(transactionQuota, config.data.transactionQuotaPerHour)) {
-        payload.transactionQuotaPerHour = transactionQuota
+      if (Option.isNone(errorQuota) || Option.isNone(transactionQuota)) return
+      const nextError = errorQuota.value
+      const nextTransaction = transactionQuota.value
+      const payload = {
+        ...(Equal.equals(nextError, config.data.eventQuotaPerHour)
+          ? {}
+          : { eventQuotaPerHour: nextError }),
+        ...(Equal.equals(nextTransaction, config.data.transactionQuotaPerHour)
+          ? {}
+          : { transactionQuotaPerHour: nextTransaction }),
       }
       try {
         await update.mutateAsync(
@@ -57,14 +57,14 @@ export function QuotaConfigCard({
         return
       }
       form.reset({
-        errorQuota: quotaText(errorQuota),
-        transactionQuota: quotaText(transactionQuota),
+        errorQuota: quotaText(nextError),
+        transactionQuota: quotaText(nextTransaction),
       })
     },
   })
   const invalidMessage = t("quotas.config.invalid")
   const validate = (raw: string): string | undefined =>
-    parseQuota(raw) === undefined ? invalidMessage : undefined
+    Option.isNone(parseQuota(raw)) ? invalidMessage : undefined
 
   return (
     <SettingsCard title={t("quotas.config.title")} description={t("quotas.config.description")}>

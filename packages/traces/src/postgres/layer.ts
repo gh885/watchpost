@@ -67,7 +67,7 @@ export const traceStoreLayer = Layer.succeed(
       projectIds: readonly ProjectId[],
       traceId: TraceId,
     ) {
-      if (projectIds.length === 0) return Option.none()
+      if (projectIds.length === 0) return []
       const rows = yield* (yield* Db)
         .select({
           project_id: spans.projectId,
@@ -89,8 +89,8 @@ export const traceStoreLayer = Layer.succeed(
         .where(and(projectIdsCondition(projectIds), eq(spans.traceId, traceId)))
         .orderBy(asc(spans.startTimestamp), asc(spans.spanId), asc(spans.projectId))
         .pipe(atDatabase)
-      if (rows.length === 0) return Option.none()
-      return Option.some(yield* decodeTraceSpans(rows))
+      if (rows.length === 0) return []
+      return yield* decodeTraceSpans(rows)
     }),
     listTransactions: listTransactionsQuery,
     getTransactionStats: getTransactionStatsQuery,

@@ -18,8 +18,8 @@ export const insertProjectGraph = (
     readonly slug: Slug
     readonly teamIds: readonly TeamId[]
     readonly publicKey: string
-    readonly platform?: string | null
-    readonly projectRoot?: string | null
+    readonly platform: Option.Option<string>
+    readonly projectRoot: Option.Option<string>
     readonly rejectDuplicateSlug?: boolean
   },
 ) =>
@@ -28,8 +28,8 @@ export const insertProjectGraph = (
       id: input.projectId,
       organizationId: input.organizationId,
       slug: input.slug,
-      platform: input.platform ?? null,
-      projectRoot: input.projectRoot ?? null,
+      platform: Option.getOrNull(input.platform),
+      projectRoot: Option.getOrNull(input.projectRoot),
     })
     if (input.rejectDuplicateSlug === true) {
       const inserted = yield* insert.onConflictDoNothing().returning({ id: projects.id })
