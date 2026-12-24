@@ -48,6 +48,7 @@ import { Route as AppSettingsOrganizationProjectsNewRouteImport } from './routes
 import { Route as AppSettingsProjectsProjectIdIndexRouteImport } from './routes/_app/settings/projects/$projectId/index'
 import { Route as AppSettingsProjectsProjectIdSectionRouteImport } from './routes/_app/settings/projects/$projectId/$section'
 import { Route as AppSettingsProjectsProjectIdAlertsRouteImport } from './routes/_app/settings/projects/$projectId/alerts'
+import { Route as AppSettingsProjectsProjectIdFiltersRouteImport } from './routes/_app/settings/projects/$projectId/filters'
 import { Route as AppSettingsProjectsProjectIdKeysRouteImport } from './routes/_app/settings/projects/$projectId/keys'
 import { Route as AppSettingsProjectsProjectIdQuotasRouteImport } from './routes/_app/settings/projects/$projectId/quotas'
 import { Route as AppSettingsProjectsProjectIdTeamsRouteImport } from './routes/_app/settings/projects/$projectId/teams'
@@ -264,6 +265,12 @@ const AppSettingsProjectsProjectIdAlertsRoute =
     path: '/alerts',
     getParentRoute: () => AppSettingsProjectsProjectIdRoute,
   } as any)
+const AppSettingsProjectsProjectIdFiltersRoute =
+  AppSettingsProjectsProjectIdFiltersRouteImport.update({
+    id: '/filters',
+    path: '/filters',
+    getParentRoute: () => AppSettingsProjectsProjectIdRoute,
+  } as any)
 const AppSettingsProjectsProjectIdKeysRoute =
   AppSettingsProjectsProjectIdKeysRouteImport.update({
     id: '/keys',
@@ -328,6 +335,7 @@ export interface FileRoutesByFullPath {
   '/settings/organization/projects/new': typeof AppSettingsOrganizationProjectsNewRoute
   '/settings/projects/$projectId/$section': typeof AppSettingsProjectsProjectIdSectionRoute
   '/settings/projects/$projectId/alerts': typeof AppSettingsProjectsProjectIdAlertsRoute
+  '/settings/projects/$projectId/filters': typeof AppSettingsProjectsProjectIdFiltersRoute
   '/settings/projects/$projectId/keys': typeof AppSettingsProjectsProjectIdKeysRoute
   '/settings/projects/$projectId/quotas': typeof AppSettingsProjectsProjectIdQuotasRoute
   '/settings/projects/$projectId/teams': typeof AppSettingsProjectsProjectIdTeamsRoute
@@ -365,6 +373,7 @@ export interface FileRoutesByTo {
   '/settings/organization/projects/new': typeof AppSettingsOrganizationProjectsNewRoute
   '/settings/projects/$projectId/$section': typeof AppSettingsProjectsProjectIdSectionRoute
   '/settings/projects/$projectId/alerts': typeof AppSettingsProjectsProjectIdAlertsRoute
+  '/settings/projects/$projectId/filters': typeof AppSettingsProjectsProjectIdFiltersRoute
   '/settings/projects/$projectId/keys': typeof AppSettingsProjectsProjectIdKeysRoute
   '/settings/projects/$projectId/quotas': typeof AppSettingsProjectsProjectIdQuotasRoute
   '/settings/projects/$projectId/teams': typeof AppSettingsProjectsProjectIdTeamsRoute
@@ -412,6 +421,7 @@ export interface FileRoutesById {
   '/_app/settings/organization/projects/new': typeof AppSettingsOrganizationProjectsNewRoute
   '/_app/settings/projects/$projectId/$section': typeof AppSettingsProjectsProjectIdSectionRoute
   '/_app/settings/projects/$projectId/alerts': typeof AppSettingsProjectsProjectIdAlertsRoute
+  '/_app/settings/projects/$projectId/filters': typeof AppSettingsProjectsProjectIdFiltersRoute
   '/_app/settings/projects/$projectId/keys': typeof AppSettingsProjectsProjectIdKeysRoute
   '/_app/settings/projects/$projectId/quotas': typeof AppSettingsProjectsProjectIdQuotasRoute
   '/_app/settings/projects/$projectId/teams': typeof AppSettingsProjectsProjectIdTeamsRoute
@@ -457,6 +467,7 @@ export interface FileRouteTypes {
     | '/settings/organization/projects/new'
     | '/settings/projects/$projectId/$section'
     | '/settings/projects/$projectId/alerts'
+    | '/settings/projects/$projectId/filters'
     | '/settings/projects/$projectId/keys'
     | '/settings/projects/$projectId/quotas'
     | '/settings/projects/$projectId/teams'
@@ -494,6 +505,7 @@ export interface FileRouteTypes {
     | '/settings/organization/projects/new'
     | '/settings/projects/$projectId/$section'
     | '/settings/projects/$projectId/alerts'
+    | '/settings/projects/$projectId/filters'
     | '/settings/projects/$projectId/keys'
     | '/settings/projects/$projectId/quotas'
     | '/settings/projects/$projectId/teams'
@@ -540,6 +552,7 @@ export interface FileRouteTypes {
     | '/_app/settings/organization/projects/new'
     | '/_app/settings/projects/$projectId/$section'
     | '/_app/settings/projects/$projectId/alerts'
+    | '/_app/settings/projects/$projectId/filters'
     | '/_app/settings/projects/$projectId/keys'
     | '/_app/settings/projects/$projectId/quotas'
     | '/_app/settings/projects/$projectId/teams'
@@ -831,6 +844,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof AppSettingsProjectsProjectIdAlertsRouteImport
       parentRoute: typeof AppSettingsProjectsProjectIdRoute
     }
+    '/_app/settings/projects/$projectId/filters': {
+      id: '/_app/settings/projects/$projectId/filters'
+      path: '/filters'
+      fullPath: '/settings/projects/$projectId/filters'
+      preLoaderRoute: typeof AppSettingsProjectsProjectIdFiltersRouteImport
+      parentRoute: typeof AppSettingsProjectsProjectIdRoute
+    }
     '/_app/settings/projects/$projectId/keys': {
       id: '/_app/settings/projects/$projectId/keys'
       path: '/keys'
@@ -996,6 +1016,7 @@ const AppSettingsOrganizationRouteWithChildren =
 interface AppSettingsProjectsProjectIdRouteChildren {
   AppSettingsProjectsProjectIdSectionRoute: typeof AppSettingsProjectsProjectIdSectionRoute
   AppSettingsProjectsProjectIdAlertsRoute: typeof AppSettingsProjectsProjectIdAlertsRoute
+  AppSettingsProjectsProjectIdFiltersRoute: typeof AppSettingsProjectsProjectIdFiltersRoute
   AppSettingsProjectsProjectIdKeysRoute: typeof AppSettingsProjectsProjectIdKeysRoute
   AppSettingsProjectsProjectIdQuotasRoute: typeof AppSettingsProjectsProjectIdQuotasRoute
   AppSettingsProjectsProjectIdTeamsRoute: typeof AppSettingsProjectsProjectIdTeamsRoute
@@ -1010,6 +1031,8 @@ const AppSettingsProjectsProjectIdRouteChildren: AppSettingsProjectsProjectIdRou
       AppSettingsProjectsProjectIdSectionRoute,
     AppSettingsProjectsProjectIdAlertsRoute:
       AppSettingsProjectsProjectIdAlertsRoute,
+    AppSettingsProjectsProjectIdFiltersRoute:
+      AppSettingsProjectsProjectIdFiltersRoute,
     AppSettingsProjectsProjectIdKeysRoute:
       AppSettingsProjectsProjectIdKeysRoute,
     AppSettingsProjectsProjectIdQuotasRoute:

@@ -1,6 +1,6 @@
 import { RateLimited } from "@watchpost/contract"
-import { parseSentAt } from "@watchpost/events"
-import { InvalidError } from "@watchpost/failure"
+import { filterEvent, matchesAnyOrigin, parseSentAt } from "@watchpost/events"
+import { DeniedError, InvalidError } from "@watchpost/failure"
 import { categoryOfEventType, type DataCategory } from "@watchpost/inbox"
 import { OutcomeStore, singleOutcome, type OutcomeRecord } from "@watchpost/inbox/service"
 import type { ProjectId } from "@watchpost/projects"
@@ -23,7 +23,7 @@ import {
   resolveHeaderEventId,
 } from "./items.ts"
 import { DEFAULT_MAX_EVENT_BYTES, readEvent } from "./payload.ts"
-import { readRequestMetadata } from "./request-meta.ts"
+import { readRequestMetadata, readRequestOrigin } from "./request-meta.ts"
 
 const QUOTA_WINDOW_SECONDS = Duration.toSeconds(Duration.hours(1))
 const MAX_ITEMS = 100
@@ -71,6 +71,12 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
       }),
     ])
     return opts?.ignore === true ? Effect.ignore(effect) : effect
+  }
+
+  const origin = readRequestOrigin(request)
+  if (!matchesAnyOrigin(origin, config.allowedDomains)) {
+    yield* recordOutcome("invalid", { reason: "cors", ignore: true })
+    return yield* new DeniedError({ detail: "请求来源域名不在项目允许列表中" })
   }
 
   const envelope = yield* readEnvelopeBody(request).pipe(
@@ -128,8 +134,29 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
 
   const attachments = readAttachments(envelope)
 
-  if (Option.isSome(event)) {
-    const category = categoryOfEventType(event.value.event.type)
+  const filteredReason = Option.flatMap(event, (decoded) =>
+    filterEvent(
+      {
+        event: decoded.event,
+        raw: decoded.raw,
+        clientIp: requestMeta.clientIp,
+        userAgent: requestMeta.userAgent,
+      },
+      config.filters,
+    ),
+  )
+
+  const activeEvent = Option.isSome(filteredReason) ? Option.none() : event
+  if (Option.isSome(event) && Option.isSome(filteredReason)) {
+    yield* recordOutcome("filtered", {
+      eventId: event.value.event.event_id,
+      reason: filteredReason.value,
+      category: categoryOfEventType(event.value.event.type),
+    })
+  }
+
+  if (Option.isSome(activeEvent)) {
+    const category = categoryOfEventType(activeEvent.value.event.type)
     const quota = Option.getOrNull(
       category === "transaction" ? config.transactionQuotaPerHour : config.eventQuotaPerHour,
     )
@@ -162,13 +189,15 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
   )
   const envelopeEventId = Option.orElse(primaryEventId, () => resolveHeaderEventId(envelope))
 
-  yield* persistAttachments({
-    projectId,
-    eventId: envelopeEventId,
-    attachments,
-    receivedAt,
-    recordOutcome,
-  })
+  if (Option.isNone(filteredReason)) {
+    yield* persistAttachments({
+      projectId,
+      eventId: envelopeEventId,
+      attachments,
+      receivedAt,
+      recordOutcome,
+    })
+  }
 
   if (Option.isSome(feedback)) {
     yield* persistFeedback({
@@ -186,10 +215,10 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
     recordOutcome,
   })
 
-  if (Option.isSome(event)) {
+  if (Option.isSome(activeEvent)) {
     yield* persistEvent({
       projectId,
-      event: event.value,
+      event: activeEvent.value,
       receivedAt,
       projectRoot: config.projectRoot,
       configRevision: config.revision,

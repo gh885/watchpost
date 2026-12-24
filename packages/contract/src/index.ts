@@ -339,12 +339,16 @@ export {
   type SavedIssueViewInput,
 } from "@watchpost/issues"
 export {
+  MAX_FILTER_PATTERN_LENGTH,
+  MAX_FILTER_PATTERNS,
   MAX_SLUG_LENGTH,
   OrganizationIdSchema,
   ProjectConfigSchema,
   ProjectIdSchema,
   SlugSchema,
   TeamIdSchema,
+  type InboundFilters,
+  type InboundFiltersPatch,
   type OrganizationId,
   type ProjectConfig,
   type ProjectId,

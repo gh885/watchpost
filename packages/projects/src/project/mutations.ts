@@ -4,7 +4,7 @@ import { and, eq, sql } from "drizzle-orm"
 import { Effect, Option } from "effect"
 
 import { projectKeys } from "../key/tables.ts"
-import type { OrganizationId, Slug, TeamId } from "./model.ts"
+import type { InboundFiltersPatch, OrganizationId, Slug, TeamId } from "./model.ts"
 import { projectTeams, projects } from "./tables.ts"
 
 export const enabledProject = (projectId: string) =>
@@ -46,10 +46,31 @@ export const insertProjectGraph = (
     return undefined
   })
 
+const cleanPatterns = (patterns: readonly string[]): string[] =>
+  patterns.map((pattern) => pattern.trim()).filter((pattern) => pattern !== "")
+
+const filtersPatch = (filters: InboundFiltersPatch) => ({
+  ...(filters.localhost !== undefined ? { filterLocalhost: filters.localhost } : {}),
+  ...(filters.browserExtensions !== undefined
+    ? { filterBrowserExtensions: filters.browserExtensions }
+    : {}),
+  ...(filters.webCrawlers !== undefined ? { filterWebCrawlers: filters.webCrawlers } : {}),
+  ...(filters.errorMessages !== undefined
+    ? { filteredErrorMessages: cleanPatterns(filters.errorMessages) }
+    : {}),
+  ...(filters.releases !== undefined ? { filteredReleases: cleanPatterns(filters.releases) } : {}),
+  ...(filters.clientIps !== undefined ? { filteredIps: cleanPatterns(filters.clientIps) } : {}),
+  ...(filters.ignoreTransactions !== undefined
+    ? { filteredTransactions: cleanPatterns(filters.ignoreTransactions) }
+    : {}),
+})
+
 export const projectConfigPatch = (input: {
   readonly projectRoot: Option.Option<Option.Option<string>>
   readonly eventQuotaPerHour: Option.Option<Option.Option<number>>
   readonly transactionQuotaPerHour: Option.Option<Option.Option<number>>
+  readonly allowedDomains: Option.Option<readonly string[]>
+  readonly filters: Option.Option<InboundFiltersPatch>
 }) => ({
   ...(Option.isSome(input.projectRoot)
     ? { projectRoot: Option.getOrNull(input.projectRoot.value) }
@@ -60,5 +81,9 @@ export const projectConfigPatch = (input: {
   ...(Option.isSome(input.transactionQuotaPerHour)
     ? { transactionQuotaPerHour: Option.getOrNull(input.transactionQuotaPerHour.value) }
     : {}),
+  ...(Option.isSome(input.allowedDomains)
+    ? { allowedDomains: cleanPatterns(input.allowedDomains.value) }
+    : {}),
+  ...(Option.isSome(input.filters) ? filtersPatch(input.filters.value) : {}),
   configRevision: sql`${projects.configRevision} + 1`,
 })

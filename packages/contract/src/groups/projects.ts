@@ -1,4 +1,6 @@
 import {
+  FilterPatternListSchema,
+  InboundFiltersPatchSchema,
   MAX_PROJECT_TEAMS,
   OrganizationIdSchema,
   ProjectConfigSchema,
@@ -51,6 +53,8 @@ export const projectsGroup = HttpApiGroup.make("projects")
         projectRoot: Schema.optionalKey(Schema.OptionFromNullOr(Schema.NonEmptyString)),
         eventQuotaPerHour: Schema.optionalKey(positiveQuota),
         transactionQuotaPerHour: Schema.optionalKey(positiveQuota),
+        allowedDomains: Schema.optionalKey(FilterPatternListSchema),
+        filters: Schema.optionalKey(InboundFiltersPatchSchema),
       }),
       success: ProjectConfigSchema,
     }),

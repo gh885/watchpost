@@ -1210,6 +1210,68 @@ sources:
     zh-Hans-CN: 41c5f38f5d68b
   settings:alerts.throttle.none:
     zh-Hans-CN: 1ba701293e5dda
+  settings:filters.builtin.browserExtensions:
+    en-US: 3a2cf54277a65
+  settings:filters.builtin.browserExtensionsDescription:
+    en-US: 16a52fe976ac89
+  settings:filters.builtin.description:
+    en-US: 1785f2d804a7a3
+  settings:filters.builtin.localhost:
+    en-US: f6eeed8469df7
+  settings:filters.builtin.localhostDescription:
+    en-US: 1f55bac6fdb53d
+  settings:filters.builtin.title:
+    en-US: 18648db7654dd3
+  settings:filters.builtin.webCrawlers:
+    en-US: a4093cd4ecbe6
+  settings:filters.builtin.webCrawlersDescription:
+    en-US: 16552b779d116e
+  settings:filters.custom.allowedDomains:
+    en-US: 1ffcef6dd86c1
+  settings:filters.custom.allowedDomainsDescription:
+    en-US: 6d7bb32af089b
+  settings:filters.custom.allowedDomainsPlaceholder:
+    en-US: 1dee793e84c65a
+  settings:filters.custom.clientIps:
+    en-US: 17ef94eb107192
+  settings:filters.custom.clientIpsDescription:
+    en-US: 99de477eb6e9a
+  settings:filters.custom.clientIpsPlaceholder:
+    en-US: 14d78238e6aef8
+  settings:filters.custom.description:
+    en-US: 11cd7b8ba880f5
+  settings:filters.custom.errorMessages:
+    en-US: 195cbc43e7cf1d
+  settings:filters.custom.errorMessagesDescription:
+    en-US: 188279b08265f6
+  settings:filters.custom.errorMessagesPlaceholder:
+    en-US: 1bb125295e18ef
+  settings:filters.custom.ignoreTransactions:
+    en-US: 4b915d2613df5
+  settings:filters.custom.ignoreTransactionsDescription:
+    en-US: 9676f56a1855f
+  settings:filters.custom.ignoreTransactionsPlaceholder:
+    en-US: 131f04d155e0c
+  settings:filters.custom.lineTooLong:
+    en-US: 12802785247a62
+  settings:filters.custom.releases:
+    en-US: 1012468baff84b
+  settings:filters.custom.releasesDescription:
+    en-US: 6ed995372de14
+  settings:filters.custom.releasesPlaceholder:
+    en-US: b8ae913305181
+  settings:filters.custom.title:
+    en-US: 4c55346954066
+  settings:filters.custom.tooManyLines:
+    en-US: e6d22f73017e6
+  settings:filters.save:
+    en-US: 1625f17dd0185c
+  settings:filters.saveFailed:
+    en-US: 3ac9bb9ad5829
+  settings:filters.saved:
+    en-US: 2006a92b31dd7
+  settings:filters.title:
+    en-US: 9f490b66edaf9
   settings:groups.billing:
     en-US: 4b9beb4f2c72f
   settings:groups.developer:

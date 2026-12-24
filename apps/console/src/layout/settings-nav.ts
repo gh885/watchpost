@@ -197,7 +197,15 @@ export function settingsGroups(
       id: "processing",
       title: t("nav:settings.groups.processing"),
       items: [
-        projectSection(projectId, "filters", t("nav:settings.project.filters")),
+        {
+          id: "filters",
+          label: t("nav:settings.project.filters"),
+          link: linkOptions({
+            to: "/settings/projects/$projectId/filters",
+            params: { projectId },
+            activeOptions: { exact: true },
+          }),
+        },
         projectSection(
           projectId,
           "security-and-privacy",
