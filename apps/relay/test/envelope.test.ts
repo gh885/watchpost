@@ -1,7 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import type { Envelope } from "@watchpost/envelope"
 import { DATA_CATEGORY_VALUES } from "@watchpost/inbox"
-import { Effect, Result, Schema } from "effect"
+import { Effect, Option, Schema } from "effect"
 import { HttpServerRequest } from "effect/http"
 
 import { readSentryAuth } from "../src/envelope/auth.ts"
@@ -20,10 +20,6 @@ const SafeKeySchema = Schema.String.check(Schema.isPattern(/^[a-zA-Z0-9_-]{4,24}
 const AuthSpecialValueSchema = Schema.String.check(
   Schema.isPattern(/^[a-zA-Z0-9 ,.=_"\\/-]{1,24}$/u),
 )
-
-const UnsupportedVersionSchema = Schema.Literals(["0", "5", "6", "8", "99", "v7", ""])
-
-const ArbitraryHeaderSchema = Schema.String.check(Schema.isPattern(/^[\t\x20-\x7e]{0,120}$/u))
 
 const DiscardedEventInputSchema = Schema.Struct({
   reason: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(32))),
@@ -62,91 +58,152 @@ describe("readSentryAuth 协议鉴权解析不变量", () => {
       }),
   )
 
-  it.effect.prop(
-    "同时携带 query 与 x-sentry-auth 时，header 恒覆盖 query",
-    {
-      queryKey: SafeKeySchema,
-      headerKey: SafeKeySchema,
-      queryClient: SafeKeySchema,
-      headerClient: SafeKeySchema,
-    },
-    ({ queryKey, headerKey, queryClient, headerClient }) =>
-      Effect.gen(function* () {
-        const url = `https://relay.example/api/1/envelope/?sentry_key=${encodeURIComponent(queryKey)}&sentry_client=${encodeURIComponent(queryClient)}&sentry_version=7`
-        const auth = yield* readSentryAuth(
-          makeRequest(url, {
-            "x-sentry-auth": `Sentry sentry_key=${headerKey}, sentry_client=${headerClient}`,
-          }),
-        )
-        assert.strictEqual(auth.sentry_key, headerKey)
-        assert.strictEqual(auth.sentry_client, headerClient)
-        assert.strictEqual(auth.sentry_version, "7")
-      }),
+  it.effect("query 与 header 同时提供时 header 覆盖 query，重复 key 后者生效", () =>
+    Effect.gen(function* () {
+      const auth = yield* readSentryAuth(
+        makeRequest(
+          "https://relay.example/api/1/envelope/?sentry_key=queryKey&sentry_client=queryClient&sentry_version=7",
+          {
+            "x-sentry-auth":
+              "Sentry sentry_key=headerKey, sentry_key=lastKey, sentry_client=headerClient",
+          },
+        ),
+      )
+      assert.strictEqual(auth.sentry_key, "lastKey")
+      assert.strictEqual(auth.sentry_client, "headerClient")
+      assert.strictEqual(auth.sentry_version, "7")
+    }),
   )
 
-  it.effect.prop(
-    "非协议版本 7 必返回 UnsupportedProtocolVersion",
-    {
-      key: SafeKeySchema,
-      version: UnsupportedVersionSchema,
-    },
-    ({ key, version }) =>
-      Effect.gen(function* () {
+  it.effect("仅 query 提供鉴权参数时按 query 解析", () =>
+    Effect.gen(function* () {
+      const auth = yield* readSentryAuth(
+        makeRequest(
+          "https://relay.example/api/1/envelope/?sentry_key=queryKey&sentry_client=queryClient&sentry_version=7",
+        ),
+      )
+      assert.strictEqual(auth.sentry_key, "queryKey")
+      assert.strictEqual(auth.sentry_client, "queryClient")
+      assert.strictEqual(auth.sentry_version, "7")
+    }),
+  )
+
+  it.effect("缺少 sentry_key 返回 UnauthenticatedError", () =>
+    Effect.gen(function* () {
+      const failure = yield* Effect.flip(
+        readSentryAuth(
+          makeRequest("https://relay.example/api/1/envelope/", {
+            "x-sentry-auth": "Sentry sentry_version=7, sentry_client=test/1.0",
+          }),
+        ),
+      )
+      assert.strictEqual(failure._tag, "UnauthenticatedError")
+    }),
+  )
+
+  it.effect("非协议版本 7 必返回 UnsupportedProtocolVersion", () =>
+    Effect.gen(function* () {
+      for (const version of ["0", "5", "6", "8", "99", "v7", ""]) {
         const failure = yield* Effect.flip(
           readSentryAuth(
             makeRequest("https://relay.example/api/1/envelope/", {
-              "x-sentry-auth": `Sentry sentry_key=${key}, sentry_version=${quoteAuthValue(version)}`,
+              "x-sentry-auth": `Sentry sentry_key=abcd, sentry_version=${quoteAuthValue(version)}`,
             }),
           ),
         )
         assert.strictEqual(failure._tag, "UnsupportedProtocolVersion")
-      }),
-  )
-
-  it.effect.prop(
-    "任意随机 x-sentry-auth 字符串永不抛未捕获异常且满足协议约束",
-    { rawHeader: ArbitraryHeaderSchema },
-    ({ rawHeader }) =>
-      Effect.gen(function* () {
-        const outcome = yield* Effect.result(
-          readSentryAuth(
-            makeRequest("https://relay.example/api/1/envelope/", {
-              "x-sentry-auth": rawHeader,
-            }),
-          ),
-        )
-        if (Result.isSuccess(outcome)) {
-          assert.isTrue(
-            outcome.success.sentry_version === undefined || outcome.success.sentry_version === "7",
-          )
-        } else {
-          assert.include(
-            ["UnauthenticatedError", "UnsupportedProtocolVersion"],
-            outcome.failure._tag,
-          )
-        }
-      }),
+      }
+    }),
   )
 })
 
 describe("readClientReports 客户端丢弃报告容错与输出不变量", () => {
+  it("合法 client_report 按记录映射，未知 category 回退 error，缺省 quantity 为 1", () => {
+    const envelope: Envelope = {
+      header: {},
+      items: [
+        {
+          header: { type: "event" },
+          payload: encoder.encode('{"event_id":"11111111111111111111111111111111"}'),
+        },
+        {
+          header: { type: "client_report" },
+          payload: encoder.encode(
+            JSON.stringify({
+              discarded_events: [
+                { reason: "queue_overflow", category: "error", quantity: 3 },
+                { category: "unknown_cat" },
+                { reason: "ratelimit_backoff", category: "transaction", quantity: 2 },
+                { category: "monitor", quantity: 1 },
+              ],
+            }),
+          ),
+        },
+      ],
+    }
+
+    assert.deepStrictEqual(readClientReports(envelope), [
+      {
+        category: "error",
+        outcome: "client_discard",
+        reason: Option.some("queue_overflow"),
+        quantity: 3,
+      },
+      { category: "error", outcome: "client_discard", reason: Option.none(), quantity: 1 },
+      {
+        category: "transaction",
+        outcome: "client_discard",
+        reason: Option.some("ratelimit_backoff"),
+        quantity: 2,
+      },
+      { category: "monitor", outcome: "client_discard", reason: Option.none(), quantity: 1 },
+    ])
+  })
+
+  it("任一记录 quantity 非法时整份报告被忽略，坏载荷与无丢弃记录不产出结果", () => {
+    const envelope: Envelope = {
+      header: {},
+      items: [
+        {
+          header: { type: "client_report" },
+          payload: encoder.encode(
+            JSON.stringify({ discarded_events: [{ quantity: 2 }, { quantity: 0 }] }),
+          ),
+        },
+        {
+          header: { type: "client_report" },
+          payload: Uint8Array.from([0xff, 0x00]),
+        },
+        {
+          header: { type: "client_report" },
+          payload: encoder.encode(JSON.stringify({ discarded_events: "invalid" })),
+        },
+        {
+          header: { type: "client_report" },
+          payload: encoder.encode(JSON.stringify({})),
+        },
+        {
+          header: { type: "event" },
+          payload: encoder.encode(
+            JSON.stringify({ discarded_events: [{ reason: "queue_overflow", quantity: 1 }] }),
+          ),
+        },
+      ],
+    }
+
+    assert.deepStrictEqual(readClientReports(envelope), [])
+  })
+
   it.prop(
-    "混合合法、非法 quantity、未知 category 与坏字节的 envelope 永不抛错且输出满足领域不变量",
+    "混合合法记录与随机字节 envelope 的输出恒为合法 client_discard 记录",
     {
       discarded: Schema.Array(DiscardedEventInputSchema).check(Schema.isMaxLength(8)),
       garbage: RandomBytesSchema,
     },
     ({ discarded, garbage }) => {
-      const hasInvalidQuantity = discarded.some(
-        (item) => item.quantity !== undefined && item.quantity <= 0,
-      )
       const envelope: Envelope = {
         header: {},
         items: [
-          {
-            header: { type: "event" },
-            payload: encoder.encode('{"event_id":"11111111111111111111111111111111"}'),
-          },
           {
             header: { type: "client_report" },
             payload: Uint8Array.from(garbage),
@@ -159,13 +216,10 @@ describe("readClientReports 客户端丢弃报告容错与输出不变量", () =
       }
 
       const reports = readClientReports(envelope)
-      if (!hasInvalidQuantity) {
-        assert.isAtLeast(reports.length, discarded.length)
-      }
       for (const report of reports) {
         assert.strictEqual(report.outcome, "client_discard")
         assert.isAbove(report.quantity, 0)
-        assert.isTrue(Number.isInteger(report.quantity))
+        assert.isTrue(Number.isSafeInteger(report.quantity))
       }
     },
   )

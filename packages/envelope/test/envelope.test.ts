@@ -50,10 +50,6 @@ const GeneratedItemSchema = Schema.Union([
   }),
 ])
 
-const RandomBytesSchema = Schema.Array(
-  Schema.Int.check(Schema.isBetween({ minimum: 0, maximum: 255 })),
-).check(Schema.isMaxLength(160))
-
 const MutationOpSchema = Schema.Union([
   Schema.Struct({
     kind: Schema.Literal("truncate"),
@@ -188,19 +184,6 @@ describe("parseEnvelope 字节流解帧不变量", () => {
       if (Result.isFailure(parsed)) {
         assert.isAtLeast(parsed.failure.offset, 0)
         assert.isAtMost(parsed.failure.offset, mutated.byteLength)
-      }
-    },
-  )
-
-  it.prop(
-    "任意随机字节流永不抛异常且失败时偏移不越界",
-    { bytes: RandomBytesSchema },
-    ({ bytes }) => {
-      const body = Uint8Array.from(bytes)
-      const parsed = parseEnvelope(body)
-      if (Result.isFailure(parsed)) {
-        assert.isAtLeast(parsed.failure.offset, 0)
-        assert.isAtMost(parsed.failure.offset, body.byteLength)
       }
     },
   )

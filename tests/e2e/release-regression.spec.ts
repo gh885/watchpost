@@ -1,5 +1,6 @@
 import { errorPayload, makeEventId } from "../shared/envelope.ts"
-import { expect, reloadUntil, sendAndWaitEvent, signInConsole, test } from "./fixtures.ts"
+import { reloadUntil, sendAndWaitEvent, signInConsole } from "./actions.ts"
+import { expect, test } from "./fixtures.ts"
 
 const releasePayload = (release: string, timestamp: number) =>
   errorPayload({

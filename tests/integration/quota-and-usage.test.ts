@@ -13,6 +13,7 @@ import {
   makeEventId,
   messagePayload,
 } from "../shared/envelope.ts"
+import { sumUsageBuckets } from "../shared/usage.ts"
 import { EndToEndEnv, withEndToEnd } from "./harness.ts"
 
 withEndToEnd(
@@ -70,16 +71,7 @@ withEndToEnd(
 
         const projectUsage = yield* client.getJson(ProjectUsageResponseSchema, "/usage")
         assert.deepStrictEqual(projectUsage.quota, Option.some(1))
-        const totals = projectUsage.buckets.reduce(
-          (acc, bucket) => ({
-            accepted: acc.accepted + bucket.accepted,
-            rateLimited: acc.rateLimited + bucket.rate_limited,
-            invalid: acc.invalid + bucket.invalid,
-            clientDiscard: acc.clientDiscard + bucket.client_discard,
-          }),
-          { accepted: 0, rateLimited: 0, invalid: 0, clientDiscard: 0 },
-        )
-        assert.deepStrictEqual(totals, {
+        assert.deepStrictEqual(sumUsageBuckets(projectUsage.buckets), {
           accepted: 1,
           rateLimited: 1,
           invalid: 0,

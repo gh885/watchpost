@@ -2,7 +2,7 @@ import { fetchHttp, type HttpResult } from "@watchpost/testing/http"
 
 export const makeEventId = (seed: number): string => seed.toString(16).padStart(32, "0")
 
-const buildEnvelope = (
+export const buildEnvelope = (
   header: Readonly<Record<string, unknown>>,
   items: readonly {
     readonly header: Readonly<Record<string, unknown>>

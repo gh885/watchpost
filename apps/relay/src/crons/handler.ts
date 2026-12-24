@@ -36,6 +36,11 @@ export const CronPingPayloadSchema = Schema.Struct({
   ),
 })
 
+export const CronPingResponseSchema = Schema.Struct({
+  id: Schema.String,
+  status: Schema.String,
+})
+
 export const handleCronPing = Effect.fn("relay.handleCronPing")(function* ({
   params: { projectId, slug },
   payload,
