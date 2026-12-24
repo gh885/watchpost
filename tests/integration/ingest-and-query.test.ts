@@ -9,6 +9,7 @@ import { decodeJson, listSchema, nowSeconds } from "@watchpost/testing/effect"
 import { Effect, Schema } from "effect"
 
 import { buildEventEnvelope, errorPayload, makeEventId } from "../shared/envelope.ts"
+import { sumUsageBuckets } from "../shared/usage.ts"
 import { EndToEndEnv, waitForInboxDrained, withEndToEnd } from "./harness.ts"
 
 const IssueListSchema = listSchema("issues", IssueSchema)
@@ -88,11 +89,7 @@ withEndToEnd("跨应用闭环：SDK 与 Gzip Envelope 接入、脱敏、归组�
       assert.strictEqual(issue.status, "unresolved")
 
       const usage = yield* client.getJson(ProjectUsageResponseSchema, "/usage")
-      assert.strictEqual(
-        usage.buckets.reduce((sum, bucket) => sum + bucket.accepted, 0),
-        1,
-        "项目用量应记录 1 条 accepted",
-      )
+      assert.strictEqual(sumUsageBuckets(usage.buckets).accepted, 1, "项目用量应记录 1 条 accepted")
     }),
   )
 

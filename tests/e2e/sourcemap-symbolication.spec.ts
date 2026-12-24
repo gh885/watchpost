@@ -1,4 +1,5 @@
-import { expect, openTargetPage, signInConsole, test, waitForEventStored } from "./fixtures.ts"
+import { openTargetPage, signInConsole, waitForEventStored } from "./actions.ts"
+import { expect, test } from "./fixtures.ts"
 
 test("压缩包浏览器报错通过 Debug ID 还原源码上下文并在控制台 Issue 详情可见", async ({
   page,

@@ -1,5 +1,6 @@
 import { errorPayload, makeEventId } from "../shared/envelope.ts"
-import { expect, reloadUntil, sendAndWaitEvent, signInConsole, test } from "./fixtures.ts"
+import { reloadUntil, sendAndWaitEvent, signInConsole } from "./actions.ts"
+import { expect, test } from "./fixtures.ts"
 
 test("控制台创建告警规则后触发命中、投递失败并可通过手动重试成功送达", async ({ page, env }) => {
   const tenant = await env.provisionTenant({ projectSlug: "alerts-web" })

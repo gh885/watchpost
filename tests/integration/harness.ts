@@ -96,6 +96,18 @@ const makeTenantClient = (
       sendEnvelope(relayUrl, tenant.projectId, tenant.publicKey, body, extraHeaders),
     )
 
+  const sendCronPing = (slug: string, payload: unknown) =>
+    Effect.promise(() =>
+      fetchHttp(`${relayUrl}/api/${tenant.projectId}/crons/${encodeURIComponent(slug)}/checkin`, {
+        method: "POST",
+        headers: {
+          "content-type": "application/json",
+          "x-sentry-auth": `Sentry sentry_version=7, sentry_key=${tenant.publicKey}`,
+        },
+        body: JSON.stringify(payload),
+      }),
+    )
+
   return {
     fetch: tenantFetch,
     sendJson,
@@ -105,6 +117,7 @@ const makeTenantClient = (
     patchJson: jsonMethod("PATCH"),
     putJson: jsonMethod("PUT"),
     sendEnvelope: postEnvelope,
+    sendCronPing,
     sendEventOk: (body: BodyInit, extraHeaders?: Readonly<Record<string, string>>) =>
       Effect.tap(postEnvelope(body, extraHeaders), (response) =>
         Effect.sync(() => {

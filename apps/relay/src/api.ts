@@ -28,7 +28,7 @@ import {
   HttpApiMiddleware,
 } from "effect/http-api"
 
-import { CronPingPayloadSchema, handleCronPing } from "./crons/handler.ts"
+import { CronPingPayloadSchema, CronPingResponseSchema, handleCronPing } from "./crons/handler.ts"
 import { handleEnvelope } from "./envelope/handler.ts"
 
 const api = HttpApi.make("relay")
@@ -61,7 +61,7 @@ const api = HttpApi.make("relay")
         HttpApiEndpoint.post("cronPing", "/api/:projectId/crons/:slug/checkin", {
           params: Schema.Struct({ projectId: ProjectIdSchema, slug: Schema.String }),
           payload: CronPingPayloadSchema,
-          success: Schema.Struct({ id: Schema.String, status: Schema.String }),
+          success: CronPingResponseSchema,
           error: [
             UnauthenticatedError,
             DeniedError,
