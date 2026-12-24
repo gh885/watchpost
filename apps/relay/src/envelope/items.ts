@@ -52,7 +52,6 @@ const decodeProjectEvent = Schema.decodeEffect(ProjectEventSchema)
 export type OutcomeRecorder = (
   outcome: OutcomeRecord["outcome"],
   opts?: {
-    readonly eventId?: string
     readonly reason?: string
     readonly ignore?: boolean
     readonly category?: DataCategory
@@ -116,7 +115,7 @@ export const persistEvent = Effect.fnUntraced(function* ({
     configRevision,
   })
   if (inserted) {
-    yield* recordOutcome("accepted", { eventId: normalized.event.event_id, category })
+    yield* recordOutcome("accepted", { category })
   }
 })
 
@@ -149,7 +148,6 @@ export const persistAttachments = Effect.fnUntraced(function* ({
   for (const attachment of attachments) {
     if (attachment.data.byteLength > MAX_ATTACHMENT_BYTES) {
       yield* recordOutcome("invalid", {
-        eventId: eventId.value,
         reason: "payload_too_large",
         category: "attachment",
         ignore: true,
@@ -173,7 +171,6 @@ export const persistAttachments = Effect.fnUntraced(function* ({
       blob: attachment.data,
     })
     yield* recordOutcome("accepted", {
-      eventId: eventId.value,
       category: "attachment",
     })
   }

@@ -1,0 +1,281 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "db00f07c-c4f4-4941-b479-c0ef45dd8905",
+  "prevIds": ["64c3fc61-88bd-43fb-a63f-0b46f37cfada"],
+  "footprints": [
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "ingest_outcomes",
+        "ingest_outcomes_project_received_at_idx"
+      ],
+      "writes": [
+        "s|idx|public.ingest_outcomes_project_received_at_idx",
+        "n|idx|public.ingest_outcomes_project_received_at_idx",
+        "e|idx|public.ingest_outcomes_project_received_at_idx",
+        "n|rel|public.ingest_outcomes_project_received_at_idx"
+      ],
+      "reads": [
+        "e|tbl|public.ingest_outcomes",
+        "n|sch|public",
+        "e|col|public.ingest_outcomes.project_id",
+        "e|col|public.ingest_outcomes.received_at"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "ingest_outcomes",
+        "ingest_outcomes_project_outcome_received_at_idx"
+      ],
+      "writes": [
+        "s|idx|public.ingest_outcomes_project_outcome_received_at_idx",
+        "n|idx|public.ingest_outcomes_project_outcome_received_at_idx",
+        "e|idx|public.ingest_outcomes_project_outcome_received_at_idx",
+        "n|rel|public.ingest_outcomes_project_outcome_received_at_idx"
+      ],
+      "reads": [
+        "e|tbl|public.ingest_outcomes",
+        "n|sch|public",
+        "e|col|public.ingest_outcomes.project_id",
+        "e|col|public.ingest_outcomes.outcome",
+        "e|col|public.ingest_outcomes.received_at"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "ingest_outcomes",
+        "ingest_outcomes_project_category_outcome_received_at_idx"
+      ],
+      "writes": [
+        "s|idx|public.ingest_outcomes_project_category_outcome_received_at_idx",
+        "n|idx|public.ingest_outcomes_project_category_outcome_received_at_idx",
+        "e|idx|public.ingest_outcomes_project_category_outcome_received_at_idx",
+        "n|rel|public.ingest_outcomes_project_category_outcome_received_at_idx"
+      ],
+      "reads": [
+        "e|tbl|public.ingest_outcomes",
+        "n|sch|public",
+        "e|col|public.ingest_outcomes.project_id",
+        "e|col|public.ingest_outcomes.category",
+        "e|col|public.ingest_outcomes.outcome",
+        "e|col|public.ingest_outcomes.received_at"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": ["index", "public", "ingest_outcomes", "ingest_outcomes_received_at_idx"],
+      "writes": [
+        "s|idx|public.ingest_outcomes_received_at_idx",
+        "n|idx|public.ingest_outcomes_received_at_idx",
+        "e|idx|public.ingest_outcomes_received_at_idx",
+        "n|rel|public.ingest_outcomes_received_at_idx"
+      ],
+      "reads": [
+        "e|tbl|public.ingest_outcomes",
+        "n|sch|public",
+        "e|col|public.ingest_outcomes.received_at"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "ingest_outcomes", "bucket"],
+      "writes": [
+        "s|col|public.ingest_outcomes.bucket",
+        "n|col|public.ingest_outcomes.bucket",
+        "e|col|public.ingest_outcomes.bucket"
+      ],
+      "reads": ["n|tbl|public.ingest_outcomes", "n|sch|public"]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": ["column", "public", "ingest_outcomes", "id"],
+      "writes": [
+        "s|col|public.ingest_outcomes.id",
+        "n|col|public.ingest_outcomes.id",
+        "e|col|public.ingest_outcomes.id"
+      ],
+      "reads": ["n|tbl|public.ingest_outcomes", "n|sch|public"]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": ["column", "public", "ingest_outcomes", "event_id"],
+      "writes": [
+        "s|col|public.ingest_outcomes.event_id",
+        "n|col|public.ingest_outcomes.event_id",
+        "e|col|public.ingest_outcomes.event_id"
+      ],
+      "reads": ["n|tbl|public.ingest_outcomes", "n|sch|public"]
+    },
+    {
+      "statementType": "drop_column",
+      "statementTarget": ["column", "public", "ingest_outcomes", "received_at"],
+      "writes": [
+        "s|col|public.ingest_outcomes.received_at",
+        "n|col|public.ingest_outcomes.received_at",
+        "e|col|public.ingest_outcomes.received_at"
+      ],
+      "reads": ["n|tbl|public.ingest_outcomes", "n|sch|public"]
+    },
+    {
+      "statementType": "alter_pk",
+      "statementTarget": ["table", "public", "ingest_outcomes"],
+      "writes": ["s|pk|public.ingest_outcomes"],
+      "reads": [
+        "n|tbl|public.ingest_outcomes",
+        "n|sch|public",
+        "n|col|public.ingest_outcomes.project_id",
+        "n|col|public.ingest_outcomes.bucket",
+        "n|col|public.ingest_outcomes.category",
+        "n|col|public.ingest_outcomes.outcome",
+        "n|col|public.ingest_outcomes.reason"
+      ],
+      "sharedWrites": ["e|uniqueness|public.ingest_outcomes.id"]
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": ["column", "public", "ingest_outcomes", "reason"],
+      "writes": ["s|colprop|public.ingest_outcomes.reason.default"],
+      "reads": [
+        "n|tbl|public.ingest_outcomes",
+        "n|sch|public",
+        "n|col|public.ingest_outcomes.reason"
+      ],
+      "sqlHash": "5f927d749e26a8f3"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": ["column", "public", "ingest_outcomes", "quantity"],
+      "writes": [
+        "s|colprop|public.ingest_outcomes.quantity.default",
+        "s|colprop|public.ingest_outcomes.quantity.type"
+      ],
+      "reads": [
+        "n|tbl|public.ingest_outcomes",
+        "n|sch|public",
+        "n|col|public.ingest_outcomes.quantity"
+      ],
+      "sqlHash": "a2946f3448425694"
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "ingest_outcomes", "ingest_outcomes_bucket_idx"],
+      "writes": [
+        "s|idx|public.ingest_outcomes_bucket_idx",
+        "n|idx|public.ingest_outcomes_bucket_idx",
+        "e|idx|public.ingest_outcomes_bucket_idx",
+        "n|rel|public.ingest_outcomes_bucket_idx"
+      ],
+      "reads": [
+        "n|tbl|public.ingest_outcomes",
+        "n|sch|public",
+        "n|col|public.ingest_outcomes.bucket"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ingest_outcomes",
+        "name": "bucket",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ingest_outcomes",
+        "name": "ingest_outcomes_bucket_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "bucket",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ingest_outcomes\",\"id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ingest_outcomes\",\"event_id\"]"
+    },
+    {
+      "op": "drop",
+      "key": "columns\u0000[\"public\",\"ingest_outcomes\",\"received_at\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"ingest_outcomes_project_received_at_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"ingest_outcomes_project_outcome_received_at_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"ingest_outcomes_project_category_outcome_received_at_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"ingest_outcomes_received_at_idx\"]"
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"ingest_outcomes\",\"reason\"]",
+      "set": {
+        "notNull": true,
+        "default": "''"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"ingest_outcomes\",\"quantity\"]",
+      "set": {
+        "type": "bigint",
+        "default": null
+      }
+    },
+    {
+      "op": "alter",
+      "key": "pks\u0000[\"public\",\"ingest_outcomes\",\"ingest_outcomes_pkey\"]",
+      "set": {
+        "columns": ["project_id", "bucket", "category", "outcome", "reason"]
+      }
+    }
+  ]
+}

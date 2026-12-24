@@ -84,7 +84,6 @@ export const handleCronPing = Effect.fn("relay.handleCronPing")(function* ({
     yield* Effect.ignore(
       outcomes.record(projectId, receivedAt, [
         singleOutcome({
-          eventId: checkInId,
           category: "monitor",
           outcome: "filtered",
           reason: Option.some(result.reason),
@@ -99,7 +98,6 @@ export const handleCronPing = Effect.fn("relay.handleCronPing")(function* ({
 
   yield* outcomes.record(projectId, receivedAt, [
     singleOutcome({
-      eventId: Option.some(result.checkIn.guid),
       category: "monitor",
       outcome: "accepted",
       reason: Option.none(),

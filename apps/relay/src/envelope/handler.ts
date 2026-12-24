@@ -56,7 +56,6 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
   const recordOutcome = (
     outcome: OutcomeRecord["outcome"],
     opts?: {
-      readonly eventId?: string
       readonly reason?: string
       readonly ignore?: boolean
       readonly category?: DataCategory
@@ -64,7 +63,6 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
   ) => {
     const effect = outcomes.record(projectId, receivedAt, [
       singleOutcome({
-        eventId: Option.fromUndefinedOr(opts?.eventId),
         category: opts?.category ?? "error",
         outcome,
         reason: Option.fromUndefinedOr(opts?.reason),
@@ -149,7 +147,6 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
   const activeEvent = Option.isSome(filteredReason) ? Option.none() : event
   if (Option.isSome(event) && Option.isSome(filteredReason)) {
     yield* recordOutcome("filtered", {
-      eventId: event.value.event.event_id,
       reason: filteredReason.value,
       category: categoryOfEventType(event.value.event.type),
     })

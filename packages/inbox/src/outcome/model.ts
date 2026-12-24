@@ -1,6 +1,11 @@
 import { ProjectIdSchema } from "@watchpost/projects"
 import { Schema } from "effect"
 
+export const OUTCOME_BUCKET_SECONDS = 60
+
+export const outcomeBucketOf = (epochSeconds: number): number =>
+  Math.floor(epochSeconds / OUTCOME_BUCKET_SECONDS) * OUTCOME_BUCKET_SECONDS
+
 export const OUTCOME_VALUES = [
   "accepted",
   "filtered",

@@ -530,7 +530,6 @@ withTestPostgresLayer("API 授权与多租户隔离矩阵", authzExtensionLayer,
       yield* outcomes
         .record(projA.projectId, nowSec - 60, [
           {
-            eventId: Option.some(eventId(101)),
             category: "error",
             outcome: "accepted",
             reason: Option.none(),
@@ -541,7 +540,6 @@ withTestPostgresLayer("API 授权与多租户隔离矩阵", authzExtensionLayer,
       yield* outcomes
         .record(projB.projectId, nowSec - 60, [
           {
-            eventId: Option.some(eventId(102)),
             category: "error",
             outcome: "accepted",
             reason: Option.none(),
