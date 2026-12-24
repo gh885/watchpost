@@ -46,7 +46,6 @@ const feedbackRecordFields = {
 }
 
 export const UserFeedbackRecordSchema = Schema.Struct(feedbackRecordFields)
-export type UserFeedbackRecord = typeof UserFeedbackRecordSchema.Type
 
 export const UserFeedbackSchema = Schema.Struct({
   ...feedbackRecordFields,
