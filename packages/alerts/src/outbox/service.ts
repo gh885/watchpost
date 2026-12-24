@@ -29,7 +29,10 @@ export type OutboxFailOptions = {
 }
 
 export type OutboxConsumerService<Payload, E> = {
-  readonly claim: (leaseSeconds: number) => Effect.Effect<Option.Option<OutboxDelivery<Payload>>, E>
+  readonly claim: (
+    leaseSeconds: number,
+    limit?: number,
+  ) => Effect.Effect<readonly OutboxDelivery<Payload>[], E>
   readonly complete: (delivery: OutboxDelivery<Payload>) => Effect.Effect<boolean, E, Db>
   readonly fail: (
     delivery: OutboxDelivery<Payload>,

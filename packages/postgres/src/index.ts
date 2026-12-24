@@ -28,9 +28,10 @@ export {
 } from "./conditions.ts"
 export {
   LEASE_RESET_VALUES,
-  claimLease,
-  claimLeaseDecoded,
+  claimLeaseBatch,
+  claimLeaseBatchDecoded,
   completeLease,
+  deleteLease,
   deliveryLeaseColumns,
   deliveryLeaseOps,
   exhaustLease,
@@ -39,7 +40,6 @@ export {
   leaseQueueStateCounts,
   replayFailedLease,
   type DeliveryLeaseTable,
-  type LeaseClaimValues,
   type LeaseHandle,
   type LeaseStateCount,
   type LeaseTable,

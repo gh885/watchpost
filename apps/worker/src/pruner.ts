@@ -102,7 +102,11 @@ export const pruneExpired = Effect.fn("pruner.sweep")(function* (
     DateTime.toDate(DateTime.subtract(now, { days: inboxRetentionDays })),
     SWEEP_BATCH_SIZE,
   )
-  yield* logIf(removedInbox > 0, "已清理过期 Inbox 记录", { removed: removedInbox })
+  yield* logIf(
+    removedInbox.inbox > 0 || removedInbox.dedup > 0,
+    "已清理过期 Inbox 与去重记录",
+    removedInbox,
+  )
   let totalReleases = 0
   let totalIssueLinks = 0
   for (;;) {
@@ -139,7 +143,8 @@ export const pruneExpired = Effect.fn("pruner.sweep")(function* (
     uptimeChecks: removedUptime.checks,
     uptimeIncidents: removedUptime.incidents,
     monitorOutbox: removedMonitorOutbox,
-    inbox: removedInbox,
+    inbox: removedInbox.inbox,
+    inboxDedup: removedInbox.dedup,
     releases: totalReleases,
     issueLinks: totalIssueLinks,
     artifacts: removedArtifacts,

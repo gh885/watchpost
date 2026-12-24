@@ -103,7 +103,7 @@ const runOutboxConsumer = <P, E>(config: {
       pollMilliseconds: config.pollMilliseconds,
       maxAttempts: config.maxAttempts,
       backoffCapSeconds: config.retryBackoffCapSeconds,
-      claim: config.outbox.claim(config.leaseSeconds),
+      claim: (limit) => config.outbox.claim(config.leaseSeconds, limit),
       execute,
       exhaust: config.outbox.exhaust,
       complete: config.outbox.complete,

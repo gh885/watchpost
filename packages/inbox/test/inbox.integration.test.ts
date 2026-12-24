@@ -9,7 +9,7 @@ import { eq, sql } from "drizzle-orm"
 import { Array as Arr, Effect, Layer, Option } from "effect"
 
 import { ingestQueueLayer, outcomeStoreLayer } from "../src/db/index.ts"
-import { inbox, ingestOutcomes } from "../src/db/schema.ts"
+import { inbox, ingestDedup, ingestOutcomes } from "../src/db/schema.ts"
 import { OutcomeStore } from "../src/outcome/service.ts"
 import type { EventPayload } from "../src/queue/model.ts"
 import { IngestQueue } from "../src/queue/service.ts"
@@ -49,9 +49,10 @@ const makePayload = (options: {
   }
 }
 
-const claimOnce = Effect.fnUntraced(function* () {
+const claimOnce = Effect.fnUntraced(function* (leaseSeconds?: number) {
   const queue = yield* IngestQueue
-  return yield* queue.claim(60)
+  const [first] = yield* queue.claim(leaseSeconds ?? 60, 1)
+  return Option.fromUndefinedOr(first)
 })
 
 withTestPostgresLayer("IngestQueue 与 OutcomeStore 存储不变量", combinedLayer, (test) => {
@@ -91,9 +92,9 @@ withTestPostgresLayer("IngestQueue 与 OutcomeStore 存储不变量", combinedLa
           }),
         )
 
-        const first = expectSome(yield* queue.claim(60))
-        const second = expectSome(yield* queue.claim(60))
-        assert.isTrue(Option.isNone(yield* queue.claim(60)))
+        const first = expectSome(yield* claimOnce(60))
+        const second = expectSome(yield* claimOnce(60))
+        assert.isTrue(Option.isNone(yield* claimOnce(60)))
 
         const claimed = [first, second]
         const p1Delivery = claimed.find((item) => item.payload.event.project_id === p1)
@@ -132,7 +133,7 @@ withTestPostgresLayer("IngestQueue 与 OutcomeStore 存储不变量", combinedLa
         const db = yield* Db
 
         yield* queue.insert(makePayload({ eventId: eventId(20) }))
-        const stale = expectSome(yield* queue.claim(30))
+        const stale = expectSome(yield* claimOnce(30))
         assert.strictEqual(stale.attempts, 1)
 
         yield* db
@@ -143,7 +144,7 @@ withTestPostgresLayer("IngestQueue 与 OutcomeStore 存储不变量", combinedLa
 
         assert.isFalse(yield* inTx(queue.complete(stale)), "租约已过期时 complete 必须返回 false")
 
-        const fresh = expectSome(yield* queue.claim(30))
+        const fresh = expectSome(yield* claimOnce(30))
         assert.strictEqual(fresh.id, stale.id)
         assert.strictEqual(fresh.attempts, 2)
         assert.notStrictEqual(fresh.token, stale.token)
@@ -173,11 +174,11 @@ withTestPostgresLayer("IngestQueue 与 OutcomeStore 存储不变量", combinedLa
           .from(inbox)
           .where(eq(inbox.id, fresh.id))
           .pipe(Effect.orDie)
-        assert.isDefined(completedRow)
-        assert.strictEqual(completedRow.state, "completed")
-        assert.isNull(completedRow.leaseToken)
-        assert.isNull(completedRow.leaseUntil)
-        assert.isNull(completedRow.lastError)
+        assert.isUndefined(completedRow, "complete 成功后应从队列表删除任务行")
+        assert.isFalse(
+          yield* queue.insert(makePayload({ eventId: eventId(20) })),
+          "队列表行删除后，去重表仍须拦住重复上报",
+        )
       }),
     )
 
@@ -187,7 +188,7 @@ withTestPostgresLayer("IngestQueue 与 OutcomeStore 存储不变量", combinedLa
         const db = yield* Db
 
         yield* queue.insert(makePayload({ eventId: eventId(30) }))
-        const first = expectSome(yield* queue.claim(30), "首次领取任务失败")
+        const first = expectSome(yield* claimOnce(30), "首次领取任务失败")
 
         const failed = yield* queue.fail(first, {
           retryAfter: Option.some(120),
@@ -195,7 +196,7 @@ withTestPostgresLayer("IngestQueue 与 OutcomeStore 存储不变量", combinedLa
         })
         assert.isTrue(failed)
 
-        assert.isTrue(Option.isNone(yield* queue.claim(30)), "退避窗口未到前不应被再次领取")
+        assert.isTrue(Option.isNone(yield* claimOnce(30)), "退避窗口未到前不应被再次领取")
 
         yield* db
           .update(inbox)
@@ -203,7 +204,7 @@ withTestPostgresLayer("IngestQueue 与 OutcomeStore 存储不变量", combinedLa
           .where(eq(inbox.id, first.id))
           .pipe(Effect.orDie)
 
-        const second = expectSome(yield* queue.claim(30), "退避到期后应可重新领取")
+        const second = expectSome(yield* claimOnce(30), "退避到期后应可重新领取")
         assert.strictEqual(second.attempts, 2)
 
         assert.isTrue(yield* queue.exhaust(second))
@@ -240,7 +241,7 @@ withTestPostgresLayer("IngestQueue 与 OutcomeStore 存储不变量", combinedLa
 
         yield* queue.insert(makePayload({ eventId: validEventId, message: "后续合法任务" }))
 
-        const claimed = expectSome(yield* queue.claim(60))
+        const claimed = expectSome(yield* claimOnce(60))
         assert.strictEqual(claimed.payload.event.event.event_id, validEventId)
 
         const [corruptRow] = yield* db
@@ -258,7 +259,7 @@ withTestPostgresLayer("IngestQueue 与 OutcomeStore 存储不变量", combinedLa
     )
 
     test.effect(
-      "prune 按半开区间只清理过期的 completed 与 failed 行，保留边界行及 pending/processing 行",
+      "prune 按半开区间清理过期 failed 队列行与 dedup 行，保留边界行及 pending/processing 行",
       () =>
         Effect.gen(function* () {
           const queue = yield* IngestQueue
@@ -266,15 +267,42 @@ withTestPostgresLayer("IngestQueue 与 OutcomeStore 存储不变量", combinedLa
           const cutoff = 1_700_100_000
 
           const fixtures = [
-            { eid: eventId(50), state: "completed", availableAt: cutoff - 10, keep: false },
-            { eid: eventId(51), state: "failed", availableAt: cutoff - 5, keep: false },
-            { eid: eventId(52), state: "completed", availableAt: cutoff, keep: true },
-            { eid: eventId(53), state: "pending", availableAt: cutoff - 100, keep: true },
-            { eid: eventId(54), state: "processing", availableAt: cutoff - 100, keep: true },
+            {
+              eid: eventId(50),
+              state: "failed",
+              availableAt: cutoff - 10,
+              receivedAt: cutoff - 10,
+              keepInbox: false,
+              keepDedup: false,
+            },
+            {
+              eid: eventId(51),
+              state: "failed",
+              availableAt: cutoff,
+              receivedAt: cutoff,
+              keepInbox: true,
+              keepDedup: true,
+            },
+            {
+              eid: eventId(52),
+              state: "pending",
+              availableAt: cutoff - 100,
+              receivedAt: cutoff + 10,
+              keepInbox: true,
+              keepDedup: true,
+            },
+            {
+              eid: eventId(53),
+              state: "processing",
+              availableAt: cutoff - 100,
+              receivedAt: cutoff + 10,
+              keepInbox: true,
+              keepDedup: true,
+            },
           ] as const
 
           for (const item of fixtures) {
-            yield* queue.insert(makePayload({ eventId: item.eid }))
+            yield* queue.insert(makePayload({ eventId: item.eid, receivedAt: item.receivedAt }))
             yield* db
               .update(inbox)
               .set({ state: item.state, availableAt: toDate(item.availableAt) })
@@ -282,15 +310,24 @@ withTestPostgresLayer("IngestQueue 与 OutcomeStore 存储不变量", combinedLa
               .pipe(Effect.orDie)
           }
 
-          assert.strictEqual(yield* queue.prune(toDate(cutoff)), 2)
+          assert.deepStrictEqual(yield* queue.prune(toDate(cutoff)), { inbox: 1, dedup: 1 })
 
-          const remaining = yield* db
+          const remainingInbox = yield* db
             .select({ eventId: inbox.eventId })
             .from(inbox)
             .pipe(Effect.orDie)
           assert.deepStrictEqual(
-            new Set(remaining.map((row) => row.eventId)),
-            new Set(fixtures.filter((item) => item.keep).map((item) => item.eid)),
+            new Set(remainingInbox.map((row) => row.eventId)),
+            new Set(fixtures.filter((item) => item.keepInbox).map((item) => item.eid)),
+          )
+
+          const remainingDedup = yield* db
+            .select({ eventId: ingestDedup.eventId })
+            .from(ingestDedup)
+            .pipe(Effect.orDie)
+          assert.deepStrictEqual(
+            new Set(remainingDedup.map((row) => row.eventId)),
+            new Set(fixtures.filter((item) => item.keepDedup).map((item) => item.eid)),
           )
         }),
     )

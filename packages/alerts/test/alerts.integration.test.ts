@@ -25,9 +25,10 @@ const issueId = (index: number): IssueId =>
 
 const eventId = (index: number): EventId => decodeEventId(index.toString(16).padStart(32, "0"))
 
-const claimOnce = Effect.fnUntraced(function* () {
+const claimOnce = Effect.fnUntraced(function* (leaseSeconds?: number) {
   const outbox = yield* NotificationOutbox
-  return yield* outbox.claim(60)
+  const [first] = yield* outbox.claim(leaseSeconds ?? 60, 1)
+  return Option.fromUndefinedOr(first)
 })
 
 const recordHit = (
@@ -265,7 +266,6 @@ withTestPostgresLayer("AlertStore 与 NotificationOutbox 存储不变量", alert
     test.effect("通知载荷与目标地址在入队时定型，修改规则不影响已入队记录", () =>
       Effect.gen(function* () {
         const store = yield* AlertStore
-        const outbox = yield* NotificationOutbox
         const p1 = projectId("101")
 
         const rule = yield* store.createRule({
@@ -297,8 +297,8 @@ withTestPostgresLayer("AlertStore 与 NotificationOutbox 存储不变量", alert
           actions: [{ type: "webhook", url: "https://hook.example.invalid/changed" }],
         })
 
-        const claimed = [expectSome(yield* outbox.claim(60)), expectSome(yield* outbox.claim(60))]
-        assert.isTrue(Option.isNone(yield* outbox.claim(60)))
+        const claimed = [expectSome(yield* claimOnce(60)), expectSome(yield* claimOnce(60))]
+        assert.isTrue(Option.isNone(yield* claimOnce(60)))
         for (const delivery of claimed) {
           assert.strictEqual(
             delivery.payload.rule.name,
@@ -377,7 +377,7 @@ withTestPostgresLayer("AlertStore 与 NotificationOutbox 存储不变量", alert
             firedAt: 1_700_020_000,
           })
 
-          const stale = expectSome(yield* outbox.claim(30), "首次领取投递失败")
+          const stale = expectSome(yield* claimOnce(30), "首次领取投递失败")
           assert.strictEqual(stale.attempts, 1)
 
           yield* db
@@ -391,7 +391,7 @@ withTestPostgresLayer("AlertStore 与 NotificationOutbox 存储不变量", alert
             "租约已过期时旧令牌 complete 必须返回 false",
           )
 
-          const fresh = expectSome(yield* outbox.claim(30), "租约过期后新消费者应能接管")
+          const fresh = expectSome(yield* claimOnce(30), "租约过期后新消费者应能接管")
           assert.strictEqual(fresh.id, stale.id)
           assert.strictEqual(fresh.attempts, 2)
           assert.notStrictEqual(fresh.token, stale.token)
@@ -467,7 +467,7 @@ withTestPostgresLayer("AlertStore 与 NotificationOutbox 存储不变量", alert
             "pending 状态不允许手动 retry",
           )
 
-          const first = expectSome(yield* outbox.claim(30), "领取失败")
+          const first = expectSome(yield* claimOnce(30), "领取失败")
           assert.isTrue(
             Option.isNone(yield* outbox.retry(p1, deliveryId)),
             "processing 状态不允许手动 retry",
@@ -479,7 +479,7 @@ withTestPostgresLayer("AlertStore 与 NotificationOutbox 存储不变量", alert
               retryAfter: Option.some(120),
             }),
           )
-          assert.isTrue(Option.isNone(yield* outbox.claim(30)), "退避期未到前不得被再次领取")
+          assert.isTrue(Option.isNone(yield* claimOnce(30)), "退避期未到前不得被再次领取")
 
           yield* db
             .update(notificationOutbox)
@@ -487,7 +487,7 @@ withTestPostgresLayer("AlertStore 与 NotificationOutbox 存储不变量", alert
             .where(eq(notificationOutbox.id, deliveryId))
             .pipe(Effect.orDie)
 
-          const second = expectSome(yield* outbox.claim(30), "退避到期后应能再次领取")
+          const second = expectSome(yield* claimOnce(30), "退避到期后应能再次领取")
           assert.strictEqual(second.attempts, 2)
 
           assert.isTrue(
@@ -496,7 +496,7 @@ withTestPostgresLayer("AlertStore 与 NotificationOutbox 存储不变量", alert
               retryAfter: Option.none(),
             }),
           )
-          assert.isTrue(Option.isNone(yield* outbox.claim(30)), "failed 终态不得被自动领取")
+          assert.isTrue(Option.isNone(yield* claimOnce(30)), "failed 终态不得被自动领取")
           assert.isTrue(
             Option.isNone(yield* outbox.retry(p2, deliveryId)),
             "跨项目手动 retry 必须返回 None",
@@ -510,7 +510,7 @@ withTestPostgresLayer("AlertStore 与 NotificationOutbox 存储不变量", alert
           assert.strictEqual(retried.attempts, 0, "手动 retry 必须把 attempts 归零")
           assert.isTrue(Option.isNone(retried.lastError))
 
-          const third = expectSome(yield* outbox.claim(30), "手动 retry 后应立即可被领取")
+          const third = expectSome(yield* claimOnce(30), "手动 retry 后应立即可被领取")
           assert.strictEqual(third.attempts, 1, "归零后重新领取 attempts 应从 1 起算")
 
           assert.isTrue(yield* inTx(outbox.complete(third)))

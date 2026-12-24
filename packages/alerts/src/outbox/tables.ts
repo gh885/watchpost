@@ -28,8 +28,12 @@ export const notificationOutbox = snakeCase.table(
   },
   (table) => [
     uniqueIndex("notification_outbox_hit_action_idx").on(table.hitId, table.actionIndex),
-    index("notification_outbox_pending_idx").on(table.state, table.availableAt),
-    index("notification_outbox_lease_idx").on(table.state, table.leaseUntil),
+    index("notification_outbox_pending_idx")
+      .on(table.availableAt, table.id)
+      .where(sql`${table.state} = 'pending'`),
+    index("notification_outbox_lease_idx")
+      .on(table.leaseUntil, table.id)
+      .where(sql`${table.state} = 'processing'`),
     index("notification_outbox_created_at_idx").on(table.createdAt.desc(), table.id.desc()),
     check("notification_outbox_attempts_check", sql`${table.attempts} >= 0`),
   ],

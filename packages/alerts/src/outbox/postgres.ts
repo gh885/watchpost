@@ -1,5 +1,4 @@
 import {
-  Database,
   Db,
   LEASE_RESET_VALUES,
   atDatabase,
@@ -92,17 +91,10 @@ export const enqueue = Effect.fn("alerts.enqueue")(function* (
 export const notificationOutboxLayer = Layer.effect(
   NotificationOutbox,
   Effect.gen(function* () {
-    const database = yield* Database
+    const connection = yield* Db
     return NotificationOutbox.of({
-      ...deliveryLeaseOps(database, notificationOutbox, {
+      ...deliveryLeaseOps(connection, notificationOutbox, {
         spanPrefix: "NotificationOutbox",
-        claimRow: (db, id, values) =>
-          db
-            .update(notificationOutbox)
-            .set(values)
-            .where(eq(notificationOutbox.id, id))
-            .returning()
-            .pipe(atDatabase),
         decode: decodeClaimed,
       }),
       deliveries: Effect.fn("NotificationOutbox.deliveries")(function* (projectId, query) {
