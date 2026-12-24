@@ -21,14 +21,14 @@ import { Effect, Layer, Option } from "effect"
 
 import { listAttachmentsByEvents } from "../attachments/postgres.ts"
 import { events } from "../events/tables.ts"
-import { UserFeedbackSchema } from "./model.ts"
+import { UserFeedbackRecordSchema, type UserFeedback } from "./model.ts"
 import { UserFeedbackStore, type SaveFeedbackResult } from "./service.ts"
 import { userFeedback } from "./tables.ts"
 
 const USER_REPORT_OVERWRITE_WINDOW_SECONDS = 300
 
-const decodeFeedback = decodeRow(UserFeedbackSchema)
-const decodeFeedbackRows = decodeRows(UserFeedbackSchema)
+const decodeFeedbackRecord = decodeRow(UserFeedbackRecordSchema)
+const decodeFeedbackRecords = decodeRows(UserFeedbackRecordSchema)
 
 const feedbackProjection = {
   id: userFeedback.id,
@@ -72,10 +72,8 @@ const hydrateFeedback = Effect.fnUntraced(function* (
   row: RawFeedbackRow,
 ) {
   const attachmentsMap = yield* listAttachmentsByEvents(db, projectId, [row.event_id])
-  return yield* decodeFeedback({
-    ...row,
-    attachments: attachmentsMap.get(row.event_id) ?? [],
-  })
+  const record = yield* decodeFeedbackRecord(row)
+  return { ...record, attachments: attachmentsMap.get(row.event_id) ?? [] }
 })
 
 const hydrateFeedbackList = Effect.fnUntraced(function* (
@@ -86,12 +84,12 @@ const hydrateFeedbackList = Effect.fnUntraced(function* (
   if (rows.length === 0) return []
   const eventIds = [...new Set(rows.map((row) => row.event_id))]
   const attachmentsMap = yield* listAttachmentsByEvents(db, projectId, eventIds)
-  return yield* decodeFeedbackRows(
-    rows.map((row) => ({
-      ...row,
-      attachments: attachmentsMap.get(row.event_id) ?? [],
-    })),
-  )
+  const records = yield* decodeFeedbackRecords(rows)
+  const hydrated: UserFeedback[] = []
+  for (const record of records) {
+    hydrated.push({ ...record, attachments: attachmentsMap.get(record.event_id) ?? [] })
+  }
+  return hydrated
 })
 
 export const userFeedbackStoreLayer = Layer.succeed(

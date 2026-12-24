@@ -27,7 +27,7 @@ export const FEEDBACK_STATUS_VALUES = ["unresolved", "resolved"] as const
 export const FeedbackStatusSchema = Schema.Literals(FEEDBACK_STATUS_VALUES)
 export type FeedbackStatus = typeof FeedbackStatusSchema.Type
 
-export const UserFeedbackSchema = Schema.Struct({
+const feedbackRecordFields = {
   id: FeedbackIdSchema,
   project_id: ProjectIdSchema,
   event_id: EventIdSchema,
@@ -43,6 +43,13 @@ export const UserFeedbackSchema = Schema.Struct({
   status: FeedbackStatusSchema,
   timestamp: Schema.Finite,
   received_at: Schema.Finite,
+}
+
+export const UserFeedbackRecordSchema = Schema.Struct(feedbackRecordFields)
+export type UserFeedbackRecord = typeof UserFeedbackRecordSchema.Type
+
+export const UserFeedbackSchema = Schema.Struct({
+  ...feedbackRecordFields,
   attachments: Schema.Array(EventAttachmentSchema),
 })
 export type UserFeedback = typeof UserFeedbackSchema.Type
