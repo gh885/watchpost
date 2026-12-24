@@ -9,6 +9,7 @@
   },
   "dependencies": {
     "@watchpost/projects": "workspace:*",
+    "bowser": "catalog:",
     "card-validator": "catalog:",
     "effect": "catalog:",
     "ibantools": "catalog:",

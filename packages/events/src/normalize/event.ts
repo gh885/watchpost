@@ -13,14 +13,23 @@ import {
 } from "@watchpost/events/interfaces"
 import { Option, Predicate } from "effect"
 
+import { inferClientContext, type RequestMetadata } from "./client-context.ts"
+import { applyClockDrift, computeClockDrift } from "./clock-drift.ts"
 import { normalizeFrames } from "./frames.ts"
 import { normalizeMessage } from "./message.ts"
 import { scrubEvent } from "./scrub/scrub.ts"
 import { MAX_FIELD_LENGTH, cleanNonEmpty, present } from "./text.ts"
+import { trimRaw } from "./trim.ts"
+
+export type IngressContext = {
+  readonly sentAt: Option.Option<number>
+  readonly request: RequestMetadata
+}
 
 export type NormalizeOptions = {
   readonly now: number
   readonly projectRoot: Option.Option<string>
+  readonly ingress: Option.Option<IngressContext>
 }
 
 const MAX_EXCEPTION_VALUES = 10
@@ -148,7 +157,15 @@ const patchRaw = (raw: RawEvent, event: Event, contexts: Option.Option<Contexts>
 }
 
 export const normalize = (input: ProjectEvent, options: NormalizeOptions): ProjectEvent => {
-  const source = input.event
+  const preprocessed = Option.match(options.ingress, {
+    onNone: () => ({ event: input.event, raw: input.raw }),
+    onSome: ({ sentAt, request }) => {
+      const drift = computeClockDrift(sentAt, options.now)
+      const drifted = applyClockDrift(input.event, input.raw, drift)
+      return inferClientContext(drifted.event, drifted.raw, request)
+    },
+  })
+  const source = preprocessed.event
   const contexts = normalizeContexts(Option.fromUndefinedOr(source.contexts))
   const startTimestamp = Option.map(Option.fromUndefinedOr(source.start_timestamp), (value) =>
     clampTimestamp(value, options.now),
@@ -196,6 +213,6 @@ export const normalize = (input: ProjectEvent, options: NormalizeOptions): Proje
   return {
     project_id: input.project_id,
     event,
-    raw: scrubEvent(patchRaw(input.raw, event, contexts)),
+    raw: scrubEvent(trimRaw(patchRaw(preprocessed.raw, event, contexts))),
   }
 }

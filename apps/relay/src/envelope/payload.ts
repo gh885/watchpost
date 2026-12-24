@@ -1,12 +1,15 @@
 import { InvalidPayload, PayloadTooLarge } from "@watchpost/contract"
 import { decodeEvent, type Envelope, type PayloadErrorCode } from "@watchpost/envelope"
-import { ByteSize, Effect, Option } from "effect"
+import { computeClockDrift, validateEvent, type EventValidationErrorCode } from "@watchpost/events"
+import { ByteSize, Effect, Option, Result } from "effect"
 
 const PAYLOAD_ERROR_DETAIL = {
   MalformedPayload: "事件载荷无法解析",
   UnsupportedType: "不支持的事件类型",
   InvalidEventId: "事件 ID 必须为 32 位小写十六进制字符串",
-} satisfies Record<PayloadErrorCode, string>
+  EventTooOld: "事件时间戳过早，超出允许接收范围",
+  InvalidTransactionTraceContext: "事务事件缺少合法的 trace_id 或 span_id",
+} satisfies Record<PayloadErrorCode | EventValidationErrorCode, string>
 
 export const DEFAULT_MAX_EVENT_BYTES = Number(ByteSize.mebibytes(1))
 
@@ -15,15 +18,28 @@ const withinLimit = (raw: unknown, limit: number) =>
 
 export const readEvent = Effect.fnUntraced(function* (
   envelope: Envelope,
-  maxEventBytes: number = DEFAULT_MAX_EVENT_BYTES,
+  options: {
+    readonly maxEventBytes: number
+    readonly receivedAt: number
+    readonly sentAt: Option.Option<number>
+  },
 ) {
   const decoded = yield* decodeEvent(envelope).pipe(
     Effect.mapError(
       ({ reason }) => new InvalidPayload({ detail: PAYLOAD_ERROR_DETAIL[reason], reason }),
     ),
   )
-  if (Option.isSome(decoded) && !withinLimit(decoded.value.raw, maxEventBytes)) {
-    return yield* new PayloadTooLarge({ detail: "事件体积超出上限", limit: maxEventBytes })
+  if (Option.isNone(decoded)) return decoded
+  if (!withinLimit(decoded.value.raw, options.maxEventBytes)) {
+    return yield* new PayloadTooLarge({ detail: "事件体积超出上限", limit: options.maxEventBytes })
+  }
+  const drift = computeClockDrift(options.sentAt, options.receivedAt)
+  const validation = validateEvent(decoded.value.event, options.receivedAt, drift)
+  if (Result.isFailure(validation)) {
+    return yield* new InvalidPayload({
+      detail: PAYLOAD_ERROR_DETAIL[validation.failure],
+      reason: validation.failure,
+    })
   }
   return decoded
 })

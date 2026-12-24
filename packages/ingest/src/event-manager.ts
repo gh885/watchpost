@@ -13,7 +13,7 @@ import { IssueStore, type IssueError } from "@watchpost/issues/service"
 import { Database, atDecode } from "@watchpost/postgres"
 import { ReleaseStore, type ReleaseError } from "@watchpost/releases/service"
 import { TraceStore, type TraceStoreError } from "@watchpost/traces/service"
-import { Context, Effect, Layer, Schema } from "effect"
+import { Context, Effect, Layer, Option, Schema } from "effect"
 import { Digest } from "effect/crypto"
 
 import { saveErrorEvent } from "./error-ingest.ts"
@@ -65,7 +65,11 @@ export class EventManager extends Context.Service<
           Effect.provideService(ArtifactStore, artifacts),
         )
         const event = yield* decodeProjectEvent(
-          normalize(symbolicated, { now: options.receivedAt, projectRoot: options.projectRoot }),
+          normalize(symbolicated, {
+            now: options.receivedAt,
+            projectRoot: options.projectRoot,
+            ingress: Option.none(),
+          }),
         ).pipe(atDecode)
         if (event.event.type === "transaction") {
           return yield* saveTransaction(deps, event, options)

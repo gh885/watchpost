@@ -279,6 +279,9 @@ catalogs:
     better-auth-effect:
       specifier: ^1.0.3
       version: 1.0.3
+    bowser:
+      specifier: ^2.15.1
+      version: 2.15.1
     card-validator:
       specifier: ^10.0.4
       version: 10.0.4
@@ -1086,6 +1089,9 @@ importers:
       '@watchpost/projects':
         specifier: workspace:*
         version: link:../projects
+      bowser:
+        specifier: 'catalog:'
+        version: 2.15.1
       card-validator:
         specifier: 'catalog:'
         version: 10.0.4
@@ -4516,6 +4522,9 @@ packages:
     peerDependenciesMeta:
       zod:
         optional: true
+
+  bowser@2.15.1:
+    resolution: {integrity: sha512-ma47ABeUiTsmG4McKDtGCgQSiTCatM97Mlbn13K42N1kPSFE14oN3WFMjtyL4KubhGvQTqYheKl4Qx2bJtMXLQ==}
 
   brace-expansion@5.1.2:
     resolution: {integrity: sha512-ELhY3JEerIBbhgW+rh0/8glkZAaMqn1x3BAvp3yTULSEGozMK/5PT6WTdBgsdvJqwwmv7MAQNOydfYbvK1Vgfw==}
@@ -9205,6 +9214,8 @@ snapshots:
       set-cookie-parser: 3.2.3
     optionalDependencies:
       zod: 4.6.7
+
+  bowser@2.15.1: {}
 
   brace-expansion@5.1.2:
     dependencies:

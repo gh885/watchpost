@@ -11,7 +11,7 @@ import {
   type Envelope,
   type FeedbackErrorCode,
 } from "@watchpost/envelope"
-import { normalize } from "@watchpost/events"
+import { normalize, type IngressContext } from "@watchpost/events"
 import { EventIdSchema, ProjectEventSchema, type EventId } from "@watchpost/events/interfaces"
 import { MAX_ATTACHMENT_BYTES } from "@watchpost/eventstore"
 import { AttachmentStore, UserFeedbackStore } from "@watchpost/eventstore/service"
@@ -81,6 +81,7 @@ export const persistEvent = Effect.fnUntraced(function* ({
   receivedAt,
   projectRoot,
   configRevision,
+  ingress,
   recordOutcome,
 }: {
   readonly projectId: ProjectId
@@ -88,12 +89,13 @@ export const persistEvent = Effect.fnUntraced(function* ({
   readonly receivedAt: number
   readonly projectRoot: Option.Option<string>
   readonly configRevision: number
+  readonly ingress: IngressContext
   readonly recordOutcome: OutcomeRecorder
 }) {
   const normalized = yield* decodeProjectEvent(
     normalize(
       { project_id: projectId, event: event.event, raw: event.raw },
-      { now: receivedAt, projectRoot },
+      { now: receivedAt, projectRoot, ingress: Option.some(ingress) },
     ),
   ).pipe(atDecode)
   const category = categoryOfEventType(normalized.event.type)

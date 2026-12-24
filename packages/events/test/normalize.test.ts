@@ -91,7 +91,11 @@ const TagValueInputSchema = Schema.Union([
   Schema.Null,
 ])
 
-const DEFAULT_OPTIONS = { now: 1_700_000_000, projectRoot: Option.none<string>() }
+const DEFAULT_OPTIONS = {
+  now: 1_700_000_000,
+  projectRoot: Option.none<string>(),
+  ingress: Option.none(),
+}
 const normalizeDefault = (input: ProjectEvent) => normalize(input, DEFAULT_OPTIONS)
 
 describe("normalize 归一化与 raw 合并/脱敏不变量", () => {
@@ -103,6 +107,7 @@ describe("normalize 归一化与 raw 合并/脱敏不变量", () => {
       const errorResult = normalize(makeProjectEvent({ timestamp }), {
         now,
         projectRoot: Option.none(),
+        ingress: Option.none(),
       })
       const expectedEnd = endDelta > 60 ? now : timestamp
       assert.strictEqual(errorResult.event.timestamp, expectedEnd)
@@ -115,7 +120,7 @@ describe("normalize 归一化与 raw 合并/脱敏不变量", () => {
           start_timestamp: startTimestamp,
           timestamp,
         }),
-        { now, projectRoot: Option.none() },
+        { now, projectRoot: Option.none(), ingress: Option.none() },
       )
       const expectedStart = startDelta > 60 ? now : startTimestamp
       assert.strictEqual(txResult.event.start_timestamp, expectedStart)
@@ -138,7 +143,7 @@ describe("normalize 归一化与 raw 合并/脱敏不变量", () => {
         },
       })
 
-      const once = normalize(input, { now, projectRoot })
+      const once = normalize(input, { now, projectRoot, ingress: Option.none() })
       const frames = once.event.exception?.values[0]?.stacktrace?.frames ?? []
       assert.isAtMost(frames.length, 100)
       for (const frame of frames) {
@@ -164,7 +169,7 @@ describe("normalize 归一化与 raw 合并/脱敏不变量", () => {
         }
       }
 
-      const twice = normalize(once, { now, projectRoot })
+      const twice = normalize(once, { now, projectRoot, ingress: Option.none() })
       assert.deepStrictEqual(twice, once, "同选项二次 normalize 应保持幂等")
     },
   )
@@ -367,6 +372,7 @@ describe("normalize 归一化与 raw 合并/脱敏不变量", () => {
     const normalized = normalize(makeProjectEvent({ exception: { values: manyValues } }), {
       now: 1_700_000_000,
       projectRoot: Option.some("C:\\repo\\app\\"),
+      ingress: Option.none(),
     })
 
     const values = normalized.event.exception?.values
