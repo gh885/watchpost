@@ -27,7 +27,6 @@ export const eventConsumer = (topic: EventTopic, options: EventConsumerOptions) 
         yield* recorded
           .record(delivery.payload.event.project_id, receivedAt, [
             singleOutcome({
-              eventId: Option.some(delivery.payload.event.event.event_id),
               category: categoryOfEventType(delivery.payload.event.event.type),
               outcome: "invalid",
               reason: Option.some(code),

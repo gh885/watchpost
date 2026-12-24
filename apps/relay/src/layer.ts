@@ -7,6 +7,8 @@ import { Effect, Layer } from "effect"
 import { HttpMiddleware, HttpRouter, HttpServerRequest } from "effect/http"
 
 import { apiRoutes } from "./api.ts"
+import { cachedProjectAuthLayer } from "./auth-cache.ts"
+import { bufferedOutcomeStoreLayer } from "./outcome-buffer.ts"
 
 export interface RelayServerOptions {
   readonly maxBodyBytes: bigint
@@ -14,16 +16,24 @@ export interface RelayServerOptions {
   readonly disableLogger?: boolean
 }
 
-export const relayStoresLayer = Layer.provideMerge(
-  Layer.mergeAll(
-    ingestQueueLayer,
-    ingestItemQueueLayer,
-    outcomeStoreLayer,
-    projectStoreLayer,
-    cronMonitorStoreLayer,
-  ),
-  webCryptoLayer,
-)
+export interface RelayStoresOptions {
+  readonly outcomeFlushMilliseconds: number
+  readonly authCacheTtlSeconds: number
+}
+
+export const relayStoresLayer = (options: RelayStoresOptions) =>
+  Layer.provideMerge(
+    Layer.mergeAll(
+      ingestQueueLayer,
+      ingestItemQueueLayer,
+      bufferedOutcomeStoreLayer(options.outcomeFlushMilliseconds).pipe(
+        Layer.provide(outcomeStoreLayer),
+      ),
+      cachedProjectAuthLayer(options.authCacheTtlSeconds).pipe(Layer.provide(projectStoreLayer)),
+      cronMonitorStoreLayer,
+    ),
+    webCryptoLayer,
+  )
 
 export const relayServerLayer = (options: RelayServerOptions) =>
   HttpRouter.serve(

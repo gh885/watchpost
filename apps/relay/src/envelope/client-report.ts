@@ -36,7 +36,6 @@ export const readClientReports = (envelope: Envelope): readonly OutcomeRecord[] 
         onNone: () => [],
         onSome: (report) =>
           (report.discarded_events ?? []).map((discarded) => ({
-            eventId: Option.none(),
             category: Option.getOrElse(decodeCategory(discarded.category), () => "error" as const),
             outcome: "client_discard" as const,
             reason: Option.fromUndefinedOr(discarded.reason),

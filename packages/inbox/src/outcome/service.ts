@@ -17,7 +17,15 @@ export type { UsageGroup, UsageSeries }
 export type OutcomeError = CorruptError | UnavailableError
 
 export type OutcomeRecord = {
-  readonly eventId: Option.Option<string>
+  readonly category: DataCategory
+  readonly outcome: Outcome
+  readonly reason: Option.Option<string>
+  readonly quantity: number
+}
+
+export type OutcomeBucketDelta = {
+  readonly projectId: ProjectId
+  readonly bucket: number
   readonly category: DataCategory
   readonly outcome: Outcome
   readonly reason: Option.Option<string>
@@ -25,7 +33,6 @@ export type OutcomeRecord = {
 }
 
 export const singleOutcome = (input: {
-  readonly eventId: Option.Option<string>
   readonly category: DataCategory
   readonly outcome: Outcome
   readonly reason: Option.Option<string>
@@ -58,6 +65,9 @@ export class OutcomeStore extends Context.Service<
       projectId: ProjectId,
       receivedAt: number,
       outcomes: readonly OutcomeRecord[],
+    ) => Effect.Effect<void, OutcomeError, Db>
+    readonly recordDeltas: (
+      deltas: readonly OutcomeBucketDelta[],
     ) => Effect.Effect<void, OutcomeError, Db>
     readonly acceptedCount: (
       projectId: ProjectId,

@@ -99,7 +99,7 @@ const InboxRowSchema = Schema.Struct({
 
 const OutcomeRowSchema = Schema.Struct({
   outcome: Schema.String,
-  reason: Schema.NullOr(Schema.String),
+  reason: Schema.String,
 })
 
 const ActionTypeSchema = Schema.Struct({ type: Schema.String })
@@ -112,9 +112,9 @@ const readInboxRow = (eid: EventId) =>
     InboxRowSchema,
   ).pipe(Effect.map(([row]) => Option.fromUndefinedOr(row)))
 
-const readOutcomesForEvent = (eid: EventId) =>
+const readOutcomesForProject = (pid: ProjectId) =>
   queryRows(
-    sql`SELECT outcome, reason FROM ingest_outcomes WHERE event_id = ${eid}`,
+    sql`SELECT outcome, reason FROM ingest_outcomes WHERE project_id = ${pid}`,
     OutcomeRowSchema,
   )
 
@@ -134,10 +134,10 @@ const waitForInboxDeleted = (eid: EventId) =>
     { intervalMs: 25 },
   )
 
-const waitForOutcomes = (eid: EventId, expectedLength: number) =>
+const waitForOutcomes = (pid: ProjectId, expectedLength: number) =>
   waitUntil(
-    `outcome(${eid}) 达到 ${String(expectedLength)} 条`,
-    Effect.map(readOutcomesForEvent(eid), (rows) =>
+    `outcome(${pid}) 达到 ${String(expectedLength)} 条`,
+    Effect.map(readOutcomesForProject(pid), (rows) =>
       rows.length >= expectedLength ? Option.some(rows) : Option.none(),
     ),
     { intervalMs: 25 },
@@ -353,7 +353,7 @@ withTestPostgresLayer("Worker EventManager 与 consumer 集成不变量", worker
               (row) => row.state === "failed",
             )
             assert.strictEqual(failedCorrupt.attempts, 1)
-            const corruptOutcomes = yield* waitForOutcomes(corruptEid, 1)
+            const corruptOutcomes = yield* waitForOutcomes(pid, 1)
             assert.deepStrictEqual(corruptOutcomes, [{ outcome: "invalid", reason: "Corrupt" }])
 
             const pendingRetry = yield* waitForInboxState(
@@ -436,7 +436,7 @@ withTestPostgresLayer("Worker EventManager 与 consumer 集成不变量", worker
             assert.isNotNull(exhaustedRow.lastError)
             const parsed = yield* decodeJson(FailureSchema, exhaustedRow.lastError)
             assert.strictEqual(parsed.code, "Unavailable")
-            const exhaustedOutcomes = yield* waitForOutcomes(exhaustedEid, 1)
+            const exhaustedOutcomes = yield* waitForOutcomes(pid, 1)
             assert.deepStrictEqual(exhaustedOutcomes, [
               { outcome: "invalid", reason: "attempts_exhausted" },
             ])
@@ -515,7 +515,7 @@ withTestPostgresLayer("Worker EventManager 与 consumer 集成不变量", worker
             assert.strictEqual(afterStolen.leaseToken, stolenToken)
             assert.isNull(afterStolen.lastError, "租约失效后旧消费者绝不能写入 last_error")
 
-            const stolenOutcomes = yield* readOutcomesForEvent(stolenEid)
+            const stolenOutcomes = yield* readOutcomesForProject(pid)
             assert.strictEqual(
               stolenOutcomes.length,
               0,
@@ -598,7 +598,6 @@ withTestPostgresLayer("Worker EventManager 与 consumer 集成不变量", worker
 
         yield* outcomes.record(pid, expiredSec, [
           singleOutcome({
-            eventId: Option.some(expiredEid),
             category: "error",
             outcome: "accepted",
             reason: Option.none(),
@@ -606,7 +605,6 @@ withTestPostgresLayer("Worker EventManager 与 consumer 集成不变量", worker
         ])
         yield* outcomes.record(pid, freshSec, [
           singleOutcome({
-            eventId: Option.some(freshEid),
             category: "error",
             outcome: "accepted",
             reason: Option.none(),

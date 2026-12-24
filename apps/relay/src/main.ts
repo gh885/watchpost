@@ -10,7 +10,12 @@ import { relayServerLayer, relayStoresLayer } from "./layer.ts"
 
 launch(relayConfig, (config) =>
   relayServerLayer({ maxBodyBytes: config.maxBodyBytes }).pipe(
-    Layer.provide(relayStoresLayer),
+    Layer.provide(
+      relayStoresLayer({
+        outcomeFlushMilliseconds: config.outcomeFlushMilliseconds,
+        authCacheTtlSeconds: config.authCacheTtlSeconds,
+      }),
+    ),
     Layer.provide([
       postgres({ url: config.databaseUrl, maxConnections: config.dbMaxConnections }),
       NodeHttpServer.layer(() => createServer(), {

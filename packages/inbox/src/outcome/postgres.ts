@@ -7,13 +7,20 @@ import {
   USAGE_OUTCOME_VALUES,
   expandDataCategories,
   normalizeDataCategory,
+  outcomeBucketOf,
   type DataCategory,
   type Outcome,
   type UsageBucket,
 } from "./model.ts"
-import { OutcomeStore, type UsageSeries, type UsageSeriesQuery } from "./service.ts"
+import {
+  OutcomeStore,
+  type OutcomeBucketDelta,
+  type UsageSeries,
+  type UsageSeriesQuery,
+} from "./service.ts"
 import { ingestOutcomes } from "./tables.ts"
 
+const UPSERT_BATCH_SIZE = 500
 const decodeProjectId = Schema.decodeUnknownOption(ProjectIdSchema)
 
 type MutableGroup = {
@@ -25,16 +32,89 @@ type MutableGroup = {
   totals: number
 }
 
+type AggregatedRow = {
+  readonly key: string
+  readonly projectId: ProjectId
+  readonly bucket: number
+  readonly category: DataCategory
+  readonly outcome: Outcome
+  readonly reason: string
+  quantity: number
+}
+
+const aggregateDeltas = (deltas: readonly OutcomeBucketDelta[]): readonly AggregatedRow[] => {
+  const merged = new Map<string, AggregatedRow>()
+  for (const delta of deltas) {
+    if (delta.quantity <= 0) continue
+    const bucket = outcomeBucketOf(delta.bucket)
+    const reason = Option.getOrElse(delta.reason, () => "")
+    const key = `${delta.projectId}\u0000${String(bucket)}\u0000${delta.category}\u0000${delta.outcome}\u0000${reason}`
+    const existing = merged.get(key)
+    if (existing !== undefined) {
+      existing.quantity += delta.quantity
+    } else {
+      merged.set(key, {
+        key,
+        projectId: delta.projectId,
+        bucket,
+        category: delta.category,
+        outcome: delta.outcome,
+        reason,
+        quantity: delta.quantity,
+      })
+    }
+  }
+  return [...merged.values()].toSorted((left, right) =>
+    left.key < right.key ? -1 : left.key > right.key ? 1 : 0,
+  )
+}
+
+const recordDeltas = Effect.fn("OutcomeStore.recordDeltas")(function* (
+  deltas: readonly OutcomeBucketDelta[],
+) {
+  const rows = aggregateDeltas(deltas)
+  if (rows.length === 0) return
+  const db = yield* Db
+  for (let offset = 0; offset < rows.length; offset += UPSERT_BATCH_SIZE) {
+    const batch = rows.slice(offset, offset + UPSERT_BATCH_SIZE)
+    yield* db
+      .insert(ingestOutcomes)
+      .values(
+        batch.map((row) => ({
+          projectId: row.projectId,
+          bucket: toDate(row.bucket),
+          category: row.category,
+          outcome: row.outcome,
+          reason: row.reason,
+          quantity: row.quantity,
+        })),
+      )
+      .onConflictDoUpdate({
+        target: [
+          ingestOutcomes.projectId,
+          ingestOutcomes.bucket,
+          ingestOutcomes.category,
+          ingestOutcomes.outcome,
+          ingestOutcomes.reason,
+        ],
+        set: {
+          quantity: sql`${ingestOutcomes.quantity} + excluded.quantity`,
+        },
+      })
+      .pipe(atDatabase)
+  }
+})
+
 const series = Effect.fn("OutcomeStore.series")(function* (query: UsageSeriesQuery) {
   const intervals = epochIntervals(query.start, query.end, query.intervalSeconds)
   const groups = new Map<string, MutableGroup>()
   if (query.projectIds.length > 0 && intervals.length > 0) {
-    const bucket = sql`date_bin(make_interval(secs => ${query.intervalSeconds}), ${ingestOutcomes.receivedAt}, to_timestamp(0))`
+    const bucket = sql`date_bin(make_interval(secs => ${query.intervalSeconds}), ${ingestOutcomes.bucket}, to_timestamp(0))`
     const expandedCategories = expandDataCategories(query.categories)
     const conditions = [
       inArray(ingestOutcomes.projectId, [...query.projectIds]),
-      gte(ingestOutcomes.receivedAt, toDate(query.start)),
-      lt(ingestOutcomes.receivedAt, toDate(query.end)),
+      gte(ingestOutcomes.bucket, toDate(query.start)),
+      lt(ingestOutcomes.bucket, toDate(query.end)),
     ]
     if (expandedCategories.length > 0) {
       conditions.push(inArray(ingestOutcomes.category, [...expandedCategories]))
@@ -76,7 +156,7 @@ const series = Effect.fn("OutcomeStore.series")(function* (query: UsageSeriesQue
               ? normalizedCategory
               : dim === "outcome"
                 ? row.outcome
-                : (row.reason ?? ""),
+                : row.reason,
         )
         .join("\u0000")
       let group = groups.get(key)
@@ -84,7 +164,7 @@ const series = Effect.fn("OutcomeStore.series")(function* (query: UsageSeriesQue
         group = {
           category: hasCategory ? Option.some(normalizedCategory) : Option.none(),
           outcome: hasOutcome ? Option.some(row.outcome) : Option.none(),
-          reason: hasReason ? Option.fromNullOr(row.reason) : Option.none(),
+          reason: hasReason && row.reason.length > 0 ? Option.some(row.reason) : Option.none(),
           projectId: hasProject ? decodeProjectId(row.projectId) : Option.none(),
           counts: new Map<number, number>(),
           totals: 0,
@@ -117,33 +197,26 @@ export const outcomeStoreLayer = Layer.succeed(
   OutcomeStore.of({
     record: Effect.fn("OutcomeStore.record")(function* (projectId, receivedAt, outcomes) {
       if (outcomes.length === 0) return
-      const db = yield* Db
-      const timestamp = toDate(receivedAt)
-      for (let offset = 0; offset < outcomes.length; offset += 500) {
-        const batch = outcomes.slice(offset, offset + 500)
-        yield* db
-          .insert(ingestOutcomes)
-          .values(
-            batch.map((outcome) => ({
-              projectId,
-              eventId: Option.getOrNull(outcome.eventId),
-              category: outcome.category,
-              outcome: outcome.outcome,
-              reason: Option.getOrNull(outcome.reason),
-              quantity: outcome.quantity,
-              receivedAt: timestamp,
-            })),
-          )
-          .pipe(atDatabase)
-      }
+      const bucket = outcomeBucketOf(receivedAt)
+      yield* recordDeltas(
+        outcomes.map((outcome) => ({
+          projectId,
+          bucket,
+          category: outcome.category,
+          outcome: outcome.outcome,
+          reason: outcome.reason,
+          quantity: outcome.quantity,
+        })),
+      )
     }),
+    recordDeltas,
     acceptedCount: Effect.fn("OutcomeStore.acceptedCount")(
       function* (projectId, start, end, category) {
         const conditions = [
           eq(ingestOutcomes.projectId, projectId),
           eq(ingestOutcomes.outcome, "accepted"),
-          gte(ingestOutcomes.receivedAt, toDate(start)),
-          lt(ingestOutcomes.receivedAt, toDate(end)),
+          gte(ingestOutcomes.bucket, toDate(start)),
+          lt(ingestOutcomes.bucket, toDate(end)),
         ]
         if (Option.isSome(category)) {
           conditions.push(
@@ -191,7 +264,7 @@ export const outcomeStoreLayer = Layer.succeed(
       return yield* deleteInBatches(
         yield* Db,
         ingestOutcomes,
-        lt(ingestOutcomes.receivedAt, before),
+        lt(ingestOutcomes.bucket, before),
         batchSize,
       )
     }),

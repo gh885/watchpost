@@ -7,6 +7,7 @@ export type {
 } from "./queue/service.ts"
 export { IngestItemQueue, IngestQueue } from "./queue/service.ts"
 export type {
+  OutcomeBucketDelta,
   OutcomeError,
   OutcomeRecord,
   UsageGroup,

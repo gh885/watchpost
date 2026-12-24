@@ -351,21 +351,18 @@ withTestPostgresLayer("IngestQueue 与 OutcomeStore 存储不变量", combinedLa
 
         yield* outcomes.record(p1, base, [
           {
-            eventId: Option.some(eventId(60)),
             category: "error",
             outcome: "accepted",
             reason: Option.none(),
             quantity: 2,
           },
           {
-            eventId: Option.none(),
             category: "error",
             outcome: "filtered",
             reason: Option.some("legacy"),
             quantity: 5,
           },
           {
-            eventId: Option.none(),
             category: "error",
             outcome: "rate_limited",
             reason: Option.some("project_quota"),
@@ -374,7 +371,6 @@ withTestPostgresLayer("IngestQueue 与 OutcomeStore 存储不变量", combinedLa
         ])
         yield* outcomes.record(p1, base + 1800, [
           {
-            eventId: Option.none(),
             category: "error",
             outcome: "client_discard",
             reason: Option.some("queue_overflow"),
@@ -383,7 +379,6 @@ withTestPostgresLayer("IngestQueue 与 OutcomeStore 存储不变量", combinedLa
         ])
         yield* outcomes.record(p1, base + 3600, [
           {
-            eventId: Option.some(eventId(61)),
             category: "error",
             outcome: "accepted",
             reason: Option.none(),
@@ -392,7 +387,6 @@ withTestPostgresLayer("IngestQueue 与 OutcomeStore 存储不变量", combinedLa
         ])
         yield* outcomes.record(p2, base, [
           {
-            eventId: Option.some(eventId(62)),
             category: "error",
             outcome: "accepted",
             reason: Option.none(),
@@ -423,11 +417,11 @@ withTestPostgresLayer("IngestQueue 与 OutcomeStore 存储不变量", combinedLa
         )
 
         const left = yield* db
-          .select({ receivedAt: ingestOutcomes.receivedAt })
+          .select({ bucket: ingestOutcomes.bucket })
           .from(ingestOutcomes)
           .pipe(Effect.orDie)
         assert.strictEqual(left.length, 2)
-        assert.isTrue(left.every((row) => row.receivedAt.getTime() >= (base + 1800) * 1000))
+        assert.isTrue(left.every((row) => row.bucket.getTime() >= (base + 1800) * 1000))
       }),
     )
   })

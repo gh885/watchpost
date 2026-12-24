@@ -37,9 +37,6 @@ const categoryOfItem = (payload: IngestItemPayload): DataCategory => {
   return "monitor"
 }
 
-const eventIdOfItem = (payload: IngestItemPayload): Option.Option<string> =>
-  payload.kind === "check_in" ? payload.checkInId : Option.some(payload.eventId)
-
 const saveItemInTx = Effect.fnUntraced(function* (stores: ItemStores, delivery: ItemDelivery) {
   const { payload } = delivery
   if (payload.kind === "attachment") {
@@ -76,7 +73,6 @@ const saveItemInTx = Effect.fnUntraced(function* (stores: ItemStores, delivery: 
     if (result.kind === "created" || result.kind === "updated") {
       return Option.some(
         singleOutcome({
-          eventId: Option.some(payload.eventId),
           category: "feedback",
           outcome: "accepted",
           reason: Option.none(),
@@ -86,7 +82,6 @@ const saveItemInTx = Effect.fnUntraced(function* (stores: ItemStores, delivery: 
     if (result.kind === "conflict") {
       return Option.some(
         singleOutcome({
-          eventId: Option.some(payload.eventId),
           category: "feedback",
           outcome: "invalid",
           reason: Option.some("duplicate_report"),
@@ -111,13 +106,11 @@ const saveItemInTx = Effect.fnUntraced(function* (stores: ItemStores, delivery: 
   return Option.some(
     result.outcome === "accepted"
       ? singleOutcome({
-          eventId: Option.some(result.checkIn.guid),
           category: "monitor",
           outcome: "accepted",
           reason: Option.none(),
         })
       : singleOutcome({
-          eventId: payload.checkInId,
           category: "monitor",
           outcome: "filtered",
           reason: Option.some(result.reason),
@@ -150,7 +143,6 @@ export const itemConsumer = (options: ItemConsumerOptions) =>
         yield* recorded
           .record(delivery.payload.projectId, receivedAt, [
             singleOutcome({
-              eventId: eventIdOfItem(delivery.payload),
               category: categoryOfItem(delivery.payload),
               outcome: "invalid",
               reason: Option.some(code),

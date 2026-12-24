@@ -1,7 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import type { Envelope } from "@watchpost/envelope"
 import { DATA_CATEGORY_VALUES } from "@watchpost/inbox"
-import { Effect, Option, Result, Schema } from "effect"
+import { Effect, Result, Schema } from "effect"
 import { HttpServerRequest } from "effect/http"
 
 import { readSentryAuth } from "../src/envelope/auth.ts"
@@ -164,7 +164,6 @@ describe("readClientReports 客户端丢弃报告容错与输出不变量", () =
       }
       for (const report of reports) {
         assert.strictEqual(report.outcome, "client_discard")
-        assert.isTrue(Option.isNone(report.eventId))
         assert.isAbove(report.quantity, 0)
         assert.isTrue(Number.isInteger(report.quantity))
       }
