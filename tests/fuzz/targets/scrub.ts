@@ -93,7 +93,11 @@ const buildNestedTree = (seedBytes: Uint8Array): RawEvent => {
 
 const runScrub = (input: Uint8Array): void => {
   const text = decoder.decode(input)
-  const options = { now: 1_700_000_000, projectRoot: Option.some("/app") }
+  const options = {
+    now: 1_700_000_000,
+    projectRoot: Option.some("/app"),
+    ingress: Option.none(),
+  }
 
   const rawFromText: RawEvent = {
     extra: { payload: text },

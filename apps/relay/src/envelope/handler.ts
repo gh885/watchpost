@@ -1,4 +1,5 @@
 import { RateLimited } from "@watchpost/contract"
+import { parseSentAt } from "@watchpost/events"
 import { InvalidError } from "@watchpost/failure"
 import { categoryOfEventType, type DataCategory } from "@watchpost/inbox"
 import { OutcomeStore, singleOutcome, type OutcomeRecord } from "@watchpost/inbox/service"
@@ -22,10 +23,18 @@ import {
   resolveHeaderEventId,
 } from "./items.ts"
 import { DEFAULT_MAX_EVENT_BYTES, readEvent } from "./payload.ts"
+import { readRequestMetadata } from "./request-meta.ts"
 
 const QUOTA_WINDOW_SECONDS = Duration.toSeconds(Duration.hours(1))
 const MAX_ITEMS = 100
 const RATE_LIMIT_REASON = "quota_exceeded"
+
+const invalidEventOutcomeReason = (error: { readonly _tag: string; readonly reason?: string }) => {
+  if (error._tag === "PayloadTooLarge") return "payload_too_large"
+  if (error.reason === "EventTooOld") return "event_too_old"
+  if (error.reason === "InvalidTransactionTraceContext") return "invalid_transaction"
+  return "invalid_event"
+}
 
 export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
   params: { projectId },
@@ -84,11 +93,13 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
     (item) => item.header.type === "event" || item.header.type === "transaction",
   )
   const itemCategory = categoryOfEventType(eventItem?.header.type ?? "error")
+  const sentAt = parseSentAt(Option.fromUndefinedOr(envelope.header.sent_at))
+  const requestMeta = readRequestMetadata(request)
 
-  const event = yield* readEvent(envelope, maxEventBytes).pipe(
+  const event = yield* readEvent(envelope, { maxEventBytes, receivedAt, sentAt }).pipe(
     Effect.tapError((error) =>
       recordOutcome("invalid", {
-        reason: error._tag === "PayloadTooLarge" ? "payload_too_large" : "invalid_event",
+        reason: invalidEventOutcomeReason(error),
         ignore: true,
         category: itemCategory,
       }),
@@ -182,6 +193,7 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
       receivedAt,
       projectRoot: config.projectRoot,
       configRevision: config.revision,
+      ingress: { sentAt, request: requestMeta },
       recordOutcome,
     })
   }

@@ -61,6 +61,7 @@ catalog:
     "@x18n/core": ^0.2.0
     better-auth: ^1.7.31
     better-auth-effect: ^1.0.3
+    bowser: ^2.15.1
     card-validator: ^10.0.4
     class-variance-authority: ^0.7.1
     cn: ^0.5.2
