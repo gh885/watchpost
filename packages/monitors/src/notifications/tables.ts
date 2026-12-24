@@ -39,8 +39,12 @@ export const monitorNotifications = snakeCase.table(
       table.event,
       table.actionIndex,
     ),
-    index("monitor_notifications_pending_idx").on(table.state, table.availableAt),
-    index("monitor_notifications_lease_idx").on(table.state, table.leaseUntil),
+    index("monitor_notifications_pending_idx")
+      .on(table.availableAt, table.id)
+      .where(sql`${table.state} = 'pending'`),
+    index("monitor_notifications_lease_idx")
+      .on(table.leaseUntil, table.id)
+      .where(sql`${table.state} = 'processing'`),
     index("monitor_notifications_monitor_created_idx").on(
       table.projectId,
       table.monitorId,

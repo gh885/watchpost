@@ -111,7 +111,7 @@ export const consumer = (options: {
         maxAttempts: options.maxAttempts,
         backoffCapSeconds: options.retryBackoffCapSeconds,
         concurrency: options.concurrency,
-        claim: queue.claim(options.leaseSeconds),
+        claim: (limit) => queue.claim(options.leaseSeconds, limit),
         execute,
         exhaust: queue.exhaust,
         complete: (_, value) => Effect.succeed(value.kind !== "lease_lost"),

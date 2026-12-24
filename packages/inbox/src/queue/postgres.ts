@@ -6,61 +6,70 @@ import {
   UnavailableError,
 } from "@watchpost/failure"
 import {
-  Database,
   Db,
   TxDb,
   atDatabase,
   atDecode,
-  claimLease,
-  completeLease,
+  claimLeaseBatch,
   deleteInBatches,
+  deleteLease,
   exhaustLease,
   failLease,
   type Queryable,
 } from "@watchpost/postgres"
-import { eq, inArray, lt, sql } from "drizzle-orm"
+import { eq, lt, sql } from "drizzle-orm"
 import { Effect, Layer, Option, Schema } from "effect"
 
+import { EventPayloadSchema } from "./model.ts"
 import { type Delivery, type IngestError, IngestQueue } from "./service.ts"
-import { encodeInboxInsert, inbox, inboxColumns } from "./tables.ts"
+import { encodeInboxInsert, inbox, inboxColumns, ingestDedup } from "./tables.ts"
 
 const encodeFailureRecord = Schema.encodeEffect(Schema.fromJsonString(FailureSchema))
 const encodeFailure = (failure: Failure) => encodeFailureRecord(toFailureRecord(failure))
+const encodePayloadJson = Schema.encodeEffect(Schema.fromJsonString(EventPayloadSchema))
 const decodeInbox = Schema.decodeUnknownEffect(inboxColumns)
 
-const claimNext = Effect.fn("IngestQueue.claimNext")(function* (
+const claimValidBatch = Effect.fn("IngestQueue.claimValidBatch")(function* (
   db: Queryable,
   leaseSeconds: number,
-): Effect.fn.Return<Option.Option<Delivery>, IngestError> {
-  const claimed = yield* claimLease(db, inbox, leaseSeconds, (id, values) =>
-    db.update(inbox).set(values).where(eq(inbox.id, id)).returning().pipe(atDatabase),
-  )
-  if (Option.isNone(claimed)) return Option.none()
-  const decoded = yield* decodeInbox(claimed.value).pipe(Effect.option)
-  if (Option.isNone(decoded)) {
-    const lastError = yield* encodeFailure(
-      new CorruptError({ reason: "PayloadDecodeFailed" }),
-    ).pipe(atDatabase)
-    yield* db
-      .update(inbox)
-      .set({ state: "failed", leaseToken: null, leaseUntil: null, lastError })
-      .where(eq(inbox.id, claimed.value.id))
-      .pipe(atDatabase)
-    return yield* claimNext(db, leaseSeconds)
+  limit: number,
+): Effect.fn.Return<readonly Delivery[], IngestError> {
+  if (limit <= 0) return []
+  for (;;) {
+    const claimed = yield* claimLeaseBatch(db, inbox, leaseSeconds, limit)
+    if (claimed.length === 0) return []
+    const valid: Delivery[] = []
+    for (const raw of claimed) {
+      const decoded = yield* decodeInbox(raw).pipe(Effect.option)
+      if (Option.isNone(decoded)) {
+        const id = typeof raw.id === "string" ? raw.id : undefined
+        if (id !== undefined) {
+          const lastError = yield* encodeFailure(
+            new CorruptError({ reason: "PayloadDecodeFailed" }),
+          ).pipe(atDatabase)
+          yield* db
+            .update(inbox)
+            .set({ state: "failed", leaseToken: null, leaseUntil: null, lastError })
+            .where(eq(inbox.id, id))
+            .pipe(atDatabase)
+        }
+        continue
+      }
+      const row = decoded.value
+      const token = yield* Effect.fromOption(
+        row.leaseToken,
+        () => new UnavailableError({ reason: "领取没有返回租约" }),
+      )
+      valid.push({ id: row.id, token, attempts: row.attempts, payload: row.payload })
+    }
+    if (valid.length > 0 || claimed.length < limit) return valid
   }
-  const row = decoded.value
-  const token = yield* Effect.fromOption(
-    row.leaseToken,
-    () => new UnavailableError({ reason: "领取没有返回租约" }),
-  )
-  return Option.some({ id: row.id, token, attempts: row.attempts, payload: row.payload })
 })
 
 export const ingestQueueLayer = Layer.effect(
   IngestQueue,
   Effect.gen(function* () {
     const connection = yield* Db
-    const database = yield* Database
     return IngestQueue.of({
       insert: Effect.fn("IngestQueue.insert")(function* (payload) {
         const values = yield* encodeInboxInsert({
@@ -69,18 +78,28 @@ export const ingestQueueLayer = Layer.effect(
           payload,
           receivedAt: payload.receivedAt,
         }).pipe(atDecode)
+        const encodedPayload = yield* encodePayloadJson(payload).pipe(atDecode)
         const result = yield* connection
-          .insert(inbox)
-          .values(values)
-          .onConflictDoNothing({ target: [inbox.projectId, inbox.eventId] })
+          .execute(
+            sql`with dedup as (
+              insert into ${ingestDedup} (project_id, event_id, received_at)
+              values (${values.projectId}, ${values.eventId}, ${values.receivedAt})
+              on conflict (project_id, event_id) do nothing
+              returning 1
+            )
+            insert into ${inbox} (project_id, event_id, payload, received_at)
+            select ${values.projectId}, ${values.eventId}, ${encodedPayload}::jsonb, ${values.receivedAt}
+            from dedup
+            on conflict (project_id, event_id) do nothing`,
+          )
           .pipe(atDatabase)
         return (result.rowCount ?? 0) > 0
       }),
-      claim: Effect.fn("IngestQueue.claim")(function* (leaseSeconds) {
-        return yield* database.transaction(Effect.flatMap(Db, (db) => claimNext(db, leaseSeconds)))
+      claim: Effect.fn("IngestQueue.claim")(function* (leaseSeconds: number, limit?: number) {
+        return yield* claimValidBatch(connection, leaseSeconds, limit ?? 1)
       }),
       complete: Effect.fn("IngestQueue.complete")(function* (delivery) {
-        return yield* completeLease(yield* TxDb, inbox, delivery, "completed")
+        return yield* deleteLease(yield* TxDb, inbox, delivery)
       }),
       fail: Effect.fn("IngestQueue.fail")(function* (delivery, options) {
         const lastError = yield* encodeFailure(options.failure).pipe(atDatabase)
@@ -93,12 +112,20 @@ export const ingestQueueLayer = Layer.effect(
         return yield* exhaustLease(yield* Db, inbox, delivery)
       }),
       prune: Effect.fn("IngestQueue.prune")(function* (before, batchSize = 1000) {
-        return yield* deleteInBatches(
-          yield* Db,
+        const db = yield* Db
+        const failed = yield* deleteInBatches(
+          db,
           inbox,
-          sql`${inArray(inbox.state, ["completed", "failed"])} and ${lt(inbox.availableAt, before)}`,
+          sql`${eq(inbox.state, "failed")} and ${lt(inbox.availableAt, before)}`,
           batchSize,
         )
+        const dedup = yield* deleteInBatches(
+          db,
+          ingestDedup,
+          lt(ingestDedup.receivedAt, before),
+          batchSize,
+        )
+        return { inbox: failed, dedup }
       }),
     })
   }),

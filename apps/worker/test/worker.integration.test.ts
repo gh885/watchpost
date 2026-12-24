@@ -125,6 +125,15 @@ const waitForInboxState = (eid: EventId, predicate: (row: typeof InboxRowSchema.
     { intervalMs: 25 },
   )
 
+const waitForInboxDeleted = (eid: EventId) =>
+  waitUntil(
+    `inbox(${eid}) 已消费删除`,
+    Effect.map(readInboxRow(eid), (row) =>
+      Option.isNone(row) ? Option.some(true) : Option.none(),
+    ),
+    { intervalMs: 25 },
+  )
+
 const waitForOutcomes = (eid: EventId, expectedLength: number) =>
   waitUntil(
     `outcome(${eid}) 达到 ${String(expectedLength)} 条`,
@@ -158,7 +167,8 @@ withTestPostgresLayer("Worker EventManager 与 consumer 集成不变量", worker
         })
 
         yield* queue.insert(makePayload(firstEvent, ts + 1))
-        const claimed = expectSome(yield* queue.claim(60), "领取待处理事件失败")
+        const [claimedRow] = yield* queue.claim(60)
+        const claimed = expectSome(Option.fromUndefinedOr(claimedRow), "领取待处理事件失败")
 
         const firstResult = yield* manager.save(firstEvent, {
           receivedAt: ts + 1,
@@ -169,9 +179,7 @@ withTestPostgresLayer("Worker EventManager 与 consumer 集成不变量", worker
         assert.strictEqual(firstResult.kind, "stored")
         if (firstResult.kind !== "stored") return
 
-        const inboxAfterFirst = expectSome(yield* readInboxRow(eid))
-        assert.strictEqual(inboxAfterFirst.state, "completed")
-        assert.isNull(inboxAfterFirst.leaseToken)
+        assert.isTrue(Option.isNone(yield* readInboxRow(eid)), "确认后应从队列表删除")
 
         yield* db
           .delete(eventNodes)
@@ -232,7 +240,8 @@ withTestPostgresLayer("Worker EventManager 与 consumer 集成不变量", worker
         })
 
         yield* queue.insert(makePayload(ev, ts + 1))
-        const firstClaim = expectSome(yield* queue.claim(30), "首次领取失败")
+        const [firstClaimRow] = yield* queue.claim(30)
+        const firstClaim = expectSome(Option.fromUndefinedOr(firstClaimRow), "首次领取失败")
 
         yield* db
           .execute(
@@ -240,7 +249,11 @@ withTestPostgresLayer("Worker EventManager 与 consumer 集成不变量", worker
           )
           .pipe(Effect.orDie)
 
-        const secondClaim = expectSome(yield* queue.claim(30), "租约超时后二次领取失败")
+        const [secondClaimRow] = yield* queue.claim(30)
+        const secondClaim = expectSome(
+          Option.fromUndefinedOr(secondClaimRow),
+          "租约超时后二次领取失败",
+        )
 
         const [firstResult, secondResult] = yield* Effect.forEach(
           [firstClaim, secondClaim],
@@ -261,7 +274,7 @@ withTestPostgresLayer("Worker EventManager 与 consumer 集成不变量", worker
         }
         const issue = yield* issues.get(pid, issueId(secondResult.issueId), defaultDetailOptions)
         assert.strictEqual(issue.count, 1)
-        assert.strictEqual(expectSome(yield* readInboxRow(eid)).state, "completed")
+        assert.isTrue(Option.isNone(yield* readInboxRow(eid)))
         assert.strictEqual((yield* events.get(pid, eid)).event.event_id, eid)
       }),
     )
@@ -355,12 +368,8 @@ withTestPostgresLayer("Worker EventManager 与 consumer 集成不变量", worker
               )
               .pipe(Effect.orDie)
 
-            const completed = yield* waitForInboxState(
-              transientEid,
-              (row) => row.state === "completed",
-            )
-            assert.strictEqual(completed.attempts, 2)
-            assert.isNull(completed.lastError)
+            yield* waitForInboxDeleted(transientEid)
+            assert.strictEqual(attemptsByEvent.get(transientEid), 2)
           }),
         )
       }),
@@ -673,7 +682,7 @@ withTestPostgresLayer("Worker EventManager 与 consumer 集成不变量", worker
         )
         yield* db
           .execute(
-            sql`UPDATE ingest_inbox SET state = 'completed', available_at = ${new Date(expiredSec * 1000)} WHERE event_id = ${eventId(703)}`,
+            sql`UPDATE ingest_inbox SET state = 'failed', available_at = ${new Date(expiredSec * 1000)} WHERE event_id = ${eventId(703)}`,
           )
           .pipe(Effect.orDie)
 
@@ -684,6 +693,7 @@ withTestPostgresLayer("Worker EventManager 与 consumer 集成不变量", worker
         assert.isAtLeast(summary.alertHits, 1)
         assert.isAtLeast(summary.releases, 2)
         assert.isAtLeast(summary.inbox, 1)
+        assert.isAtLeast(summary.inboxDedup, 1)
 
         assert.strictEqual(
           yield* countQuery(
@@ -807,9 +817,8 @@ withTestPostgresLayer("Worker EventManager 与 consumer 集成不变量", worker
         yield* Deferred.succeed(releaseFirst, undefined)
         yield* Fiber.await(closing)
 
-        const firstRow = expectSome(yield* readInboxRow(firstEid))
+        assert.isTrue(Option.isNone(yield* readInboxRow(firstEid)), "在途任务必须完成结算并出队")
         const secondRow = expectSome(yield* readInboxRow(secondEid))
-        assert.strictEqual(firstRow.state, "completed", "在途任务必须完成结算")
         assert.strictEqual(secondRow.state, "pending", "停机信号发出后不得再领取新任务")
       }),
     )

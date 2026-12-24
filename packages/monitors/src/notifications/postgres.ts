@@ -1,6 +1,5 @@
 import { AlertActionSchema, type AlertAction } from "@watchpost/alerts"
 import {
-  Database,
   Db,
   atDatabase,
   atDecode,
@@ -69,17 +68,10 @@ export const enqueueMonitorNotifications = Effect.fn("monitors.enqueueNotificati
 export const monitorNotificationOutboxLayer = Layer.effect(
   MonitorNotificationOutbox,
   Effect.gen(function* () {
-    const database = yield* Database
+    const connection = yield* Db
     return MonitorNotificationOutbox.of({
-      ...deliveryLeaseOps(database, monitorNotifications, {
+      ...deliveryLeaseOps(connection, monitorNotifications, {
         spanPrefix: "MonitorNotificationOutbox",
-        claimRow: (db, id, values) =>
-          db
-            .update(monitorNotifications)
-            .set(values)
-            .where(eq(monitorNotifications.id, id))
-            .returning()
-            .pipe(atDatabase),
         decode: decodeClaimed,
       }),
 

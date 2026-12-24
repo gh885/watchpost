@@ -19,6 +19,8 @@ ASSUME MaxExpiries \in Nat
 ASSUME AllowManualRetry \in BOOLEAN
 
 VARIABLES
+  dedupPresent,
+  dedupPrunable,
   rowState,
   attempts,
   leaseToken,
@@ -42,13 +44,14 @@ VARIABLES
   wErrKind
 
 vars == <<
+  dedupPresent, dedupPrunable,
   rowState, attempts, leaseToken, leaseExpired, backoffReady, lastError,
   nextToken, ingestCount, manualRetries, crashes, expiries,
   eventPresent, eventCount, completedCount, eventPruned, inboxPrunable,
   wStage, wToken, wAttempts, wRetryable, wErrKind
 >>
 
-RowStates == {"absent", "pending", "processing", "completed", "failed"}
+RowStates == {"absent", "pending", "processing", "failed"}
 ErrKinds == {"none", "transient", "terminal"}
 WorkerStages == {"idle", "checking", "executing", "txDuplicate", "settlingFail", "settlingExhaust"}
 
@@ -63,6 +66,8 @@ ResetWorker(w) ==
   /\ wErrKind' = [wErrKind EXCEPT ![w] = "none"]
 
 Init ==
+  /\ dedupPresent = FALSE
+  /\ dedupPrunable = FALSE
   /\ rowState = "absent"
   /\ attempts = 0
   /\ leaseToken = 0
@@ -88,15 +93,17 @@ Init ==
 Enqueue ==
   /\ ingestCount < MaxIngests
   /\ ingestCount' = ingestCount + 1
-  /\ IF rowState = "absent"
-     THEN /\ rowState' = "pending"
+  /\ IF ~dedupPresent /\ rowState = "absent"
+     THEN /\ dedupPresent' = TRUE
+          /\ dedupPrunable' = FALSE
+          /\ rowState' = "pending"
           /\ attempts' = 0
           /\ leaseToken' = 0
           /\ leaseExpired' = FALSE
           /\ backoffReady' = TRUE
           /\ lastError' = "none"
           /\ inboxPrunable' = FALSE
-     ELSE UNCHANGED <<rowState, attempts, leaseToken, leaseExpired, backoffReady, lastError, inboxPrunable>>
+     ELSE UNCHANGED <<dedupPresent, dedupPrunable, rowState, attempts, leaseToken, leaseExpired, backoffReady, lastError, inboxPrunable>>
   /\ UNCHANGED <<
        nextToken, manualRetries, crashes, expiries,
        eventPresent, eventCount, completedCount, eventPruned,
@@ -108,6 +115,7 @@ BackoffExpire ==
   /\ ~backoffReady
   /\ backoffReady' = TRUE
   /\ UNCHANGED <<
+       dedupPresent, dedupPrunable,
        rowState, attempts, leaseToken, leaseExpired, lastError,
        nextToken, ingestCount, manualRetries, crashes, expiries,
        eventPresent, eventCount, completedCount, eventPruned, inboxPrunable,
@@ -120,6 +128,7 @@ LeaseExpireOrphan ==
   /\ ~HasActiveHolder
   /\ leaseExpired' = TRUE
   /\ UNCHANGED <<
+       dedupPresent, dedupPrunable,
        rowState, attempts, leaseToken, backoffReady, lastError,
        nextToken, ingestCount, manualRetries, crashes, expiries,
        eventPresent, eventCount, completedCount, eventPruned, inboxPrunable,
@@ -134,6 +143,7 @@ LeaseExpireWhileActive ==
   /\ leaseExpired' = TRUE
   /\ expiries' = expiries + 1
   /\ UNCHANGED <<
+       dedupPresent, dedupPrunable,
        rowState, attempts, leaseToken, backoffReady, lastError,
        nextToken, ingestCount, manualRetries, crashes,
        eventPresent, eventCount, completedCount, eventPruned, inboxPrunable,
@@ -156,12 +166,13 @@ Claim(w) ==
   /\ wAttempts' = [wAttempts EXCEPT ![w] = attempts + 1]
   /\ wRetryable' = [wRetryable EXCEPT ![w] = FALSE]
   /\ wErrKind' = [wErrKind EXCEPT ![w] = "none"]
-  /\ UNCHANGED <<lastError, ingestCount, manualRetries, crashes, expiries, eventPresent, eventCount, completedCount, eventPruned>>
+  /\ UNCHANGED <<dedupPresent, dedupPrunable, lastError, ingestCount, manualRetries, crashes, expiries, eventPresent, eventCount, completedCount, eventPruned>>
 
 BudgetCheck(w) ==
   /\ wStage[w] = "checking"
   /\ wStage' = [wStage EXCEPT ![w] = IF wAttempts[w] > MaxAttempts THEN "settlingExhaust" ELSE "executing"]
   /\ UNCHANGED <<
+       dedupPresent, dedupPrunable,
        rowState, attempts, leaseToken, leaseExpired, backoffReady, lastError,
        nextToken, ingestCount, manualRetries, crashes, expiries,
        eventPresent, eventCount, completedCount, eventPruned, inboxPrunable,
@@ -175,7 +186,8 @@ ExecuteSuccess(w) ==
              THEN /\ eventPresent' = TRUE
                   /\ eventCount' = eventCount + 1
                   /\ completedCount' = completedCount + 1
-                  /\ rowState' = "completed"
+                  /\ rowState' = "absent"
+                  /\ attempts' = 0
                   /\ leaseToken' = 0
                   /\ leaseExpired' = FALSE
                   /\ backoffReady' = FALSE
@@ -183,29 +195,30 @@ ExecuteSuccess(w) ==
                   /\ inboxPrunable' = FALSE
              ELSE UNCHANGED <<
                     eventPresent, eventCount, completedCount,
-                    rowState, leaseToken, leaseExpired, backoffReady, lastError, inboxPrunable
+                    rowState, attempts, leaseToken, leaseExpired, backoffReady, lastError, inboxPrunable
                   >>
           /\ ResetWorker(w)
      ELSE /\ wStage' = [wStage EXCEPT ![w] = "txDuplicate"]
           /\ UNCHANGED <<
-               rowState, leaseToken, leaseExpired, backoffReady, lastError, inboxPrunable,
+               rowState, attempts, leaseToken, leaseExpired, backoffReady, lastError, inboxPrunable,
                eventPresent, eventCount, completedCount, wToken, wAttempts, wRetryable, wErrKind
              >>
-  /\ UNCHANGED <<attempts, nextToken, ingestCount, manualRetries, crashes, expiries, eventPruned>>
+  /\ UNCHANGED <<dedupPresent, dedupPrunable, nextToken, ingestCount, manualRetries, crashes, expiries, eventPruned>>
 
 CompleteDuplicate(w) ==
   /\ wStage[w] = "txDuplicate"
   /\ IF rowState = "processing" /\ leaseToken = wToken[w] /\ ~leaseExpired
-     THEN /\ rowState' = "completed"
+     THEN /\ rowState' = "absent"
+          /\ attempts' = 0
           /\ completedCount' = completedCount + 1
           /\ leaseToken' = 0
           /\ leaseExpired' = FALSE
           /\ backoffReady' = FALSE
           /\ lastError' = "none"
           /\ inboxPrunable' = FALSE
-     ELSE UNCHANGED <<rowState, completedCount, leaseToken, leaseExpired, backoffReady, lastError, inboxPrunable>>
+     ELSE UNCHANGED <<rowState, attempts, completedCount, leaseToken, leaseExpired, backoffReady, lastError, inboxPrunable>>
   /\ ResetWorker(w)
-  /\ UNCHANGED <<attempts, nextToken, ingestCount, manualRetries, crashes, expiries, eventPresent, eventCount, eventPruned>>
+  /\ UNCHANGED <<dedupPresent, dedupPrunable, nextToken, ingestCount, manualRetries, crashes, expiries, eventPresent, eventCount, eventPruned>>
 
 ExecuteFail(w, retryable) ==
   /\ wStage[w] = "executing"
@@ -213,6 +226,7 @@ ExecuteFail(w, retryable) ==
   /\ wRetryable' = [wRetryable EXCEPT ![w] = retryable]
   /\ wErrKind' = [wErrKind EXCEPT ![w] = IF retryable THEN "transient" ELSE "terminal"]
   /\ UNCHANGED <<
+       dedupPresent, dedupPrunable,
        rowState, attempts, leaseToken, leaseExpired, backoffReady, lastError,
        nextToken, ingestCount, manualRetries, crashes, expiries,
        eventPresent, eventCount, completedCount, eventPruned, inboxPrunable,
@@ -234,7 +248,7 @@ SettleFail(w) ==
                   /\ inboxPrunable' = FALSE
      ELSE UNCHANGED <<rowState, leaseToken, leaseExpired, backoffReady, lastError, inboxPrunable>>
   /\ ResetWorker(w)
-  /\ UNCHANGED <<attempts, nextToken, ingestCount, manualRetries, crashes, expiries, eventPresent, eventCount, completedCount, eventPruned>>
+  /\ UNCHANGED <<dedupPresent, dedupPrunable, attempts, nextToken, ingestCount, manualRetries, crashes, expiries, eventPresent, eventCount, completedCount, eventPruned>>
 
 SettleExhaust(w) ==
   /\ wStage[w] = "settlingExhaust"
@@ -246,7 +260,7 @@ SettleExhaust(w) ==
           /\ inboxPrunable' = FALSE
      ELSE UNCHANGED <<rowState, leaseToken, leaseExpired, backoffReady, inboxPrunable>>
   /\ ResetWorker(w)
-  /\ UNCHANGED <<attempts, lastError, nextToken, ingestCount, manualRetries, crashes, expiries, eventPresent, eventCount, completedCount, eventPruned>>
+  /\ UNCHANGED <<dedupPresent, dedupPrunable, attempts, lastError, nextToken, ingestCount, manualRetries, crashes, expiries, eventPresent, eventCount, completedCount, eventPruned>>
 
 WorkerCrash(w) ==
   /\ wStage[w] # "idle"
@@ -254,6 +268,7 @@ WorkerCrash(w) ==
   /\ crashes' = crashes + 1
   /\ ResetWorker(w)
   /\ UNCHANGED <<
+       dedupPresent, dedupPrunable,
        rowState, attempts, leaseToken, leaseExpired, backoffReady, lastError,
        nextToken, ingestCount, manualRetries, expiries,
        eventPresent, eventCount, completedCount, eventPruned, inboxPrunable
@@ -272,16 +287,18 @@ ManualRetry ==
   /\ lastError' = "none"
   /\ inboxPrunable' = FALSE
   /\ UNCHANGED <<
+       dedupPresent, dedupPrunable,
        nextToken, ingestCount, crashes, expiries,
        eventPresent, eventCount, completedCount, eventPruned,
        wStage, wToken, wAttempts, wRetryable, wErrKind
      >>
 
 InboxAgeOut ==
-  /\ rowState \in {"completed", "failed"}
+  /\ rowState = "failed"
   /\ ~inboxPrunable
   /\ inboxPrunable' = TRUE
   /\ UNCHANGED <<
+       dedupPresent, dedupPrunable,
        rowState, attempts, leaseToken, leaseExpired, backoffReady, lastError,
        nextToken, ingestCount, manualRetries, crashes, expiries,
        eventPresent, eventCount, completedCount, eventPruned,
@@ -289,7 +306,7 @@ InboxAgeOut ==
      >>
 
 PruneInbox ==
-  /\ rowState \in {"completed", "failed"}
+  /\ rowState = "failed"
   /\ inboxPrunable
   /\ rowState' = "absent"
   /\ attempts' = 0
@@ -299,17 +316,45 @@ PruneInbox ==
   /\ lastError' = "none"
   /\ inboxPrunable' = FALSE
   /\ UNCHANGED <<
+       dedupPresent, dedupPrunable,
        nextToken, ingestCount, manualRetries, crashes, expiries,
        eventPresent, eventCount, completedCount, eventPruned,
        wStage, wToken, wAttempts, wRetryable, wErrKind
      >>
 
+DedupAgeOut ==
+  /\ dedupPresent
+  /\ ~dedupPrunable
+  /\ rowState \in {"absent", "failed"}
+  /\ dedupPrunable' = TRUE
+  /\ UNCHANGED <<
+       dedupPresent,
+       rowState, attempts, leaseToken, leaseExpired, backoffReady, lastError,
+       nextToken, ingestCount, manualRetries, crashes, expiries,
+       eventPresent, eventCount, completedCount, eventPruned, inboxPrunable,
+       wStage, wToken, wAttempts, wRetryable, wErrKind
+     >>
+
+PruneDedup ==
+  /\ dedupPresent
+  /\ dedupPrunable
+  /\ dedupPresent' = FALSE
+  /\ dedupPrunable' = FALSE
+  /\ UNCHANGED <<
+       rowState, attempts, leaseToken, leaseExpired, backoffReady, lastError,
+       nextToken, ingestCount, manualRetries, crashes, expiries,
+       eventPresent, eventCount, completedCount, eventPruned, inboxPrunable,
+       wStage, wToken, wAttempts, wRetryable, wErrKind
+     >>
+
 PruneEvent ==
   /\ eventPresent
+  /\ ~dedupPresent
   /\ rowState = "absent"
   /\ eventPresent' = FALSE
   /\ eventPruned' = TRUE
   /\ UNCHANGED <<
+       dedupPresent, dedupPrunable,
        rowState, attempts, leaseToken, leaseExpired, backoffReady, lastError,
        nextToken, ingestCount, manualRetries, crashes, expiries,
        eventCount, completedCount, inboxPrunable,
@@ -317,7 +362,7 @@ PruneEvent ==
      >>
 
 Quiescent ==
-  /\ rowState \in {"absent", "completed", "failed"}
+  /\ rowState \in {"absent", "failed"}
   /\ \A w \in Workers : wStage[w] = "idle"
   /\ UNCHANGED vars
 
@@ -329,6 +374,8 @@ Next ==
   \/ ManualRetry
   \/ InboxAgeOut
   \/ PruneInbox
+  \/ DedupAgeOut
+  \/ PruneDedup
   \/ PruneEvent
   \/ Quiescent
   \/ \E w \in Workers :
@@ -356,6 +403,8 @@ Fairness ==
 Spec == Init /\ [][Next]_vars /\ Fairness
 
 TypeOK ==
+  /\ dedupPresent \in BOOLEAN
+  /\ dedupPrunable \in BOOLEAN
   /\ rowState \in RowStates
   /\ attempts \in Nat
   /\ leaseToken \in Nat
@@ -382,15 +431,15 @@ LeaseFieldsConsistent ==
   /\ (rowState = "processing") => (leaseToken > 0)
   /\ (rowState # "processing") => (leaseToken = 0 /\ ~leaseExpired)
 
+AbsentHasCleanFields ==
+  rowState = "absent" => (attempts = 0 /\ leaseToken = 0 /\ ~leaseExpired /\ lastError = "none")
+
 UniqueActiveLeaseHolder ==
   rowState = "processing" =>
     Cardinality({w \in Workers : wStage[w] # "idle" /\ wToken[w] = leaseToken}) <= 1
 
 NoExecutionOverBudget ==
   \A w \in Workers : wStage[w] = "executing" => wAttempts[w] <= MaxAttempts
-
-CompletedHasNoError ==
-  rowState = "completed" => lastError = "none"
 
 AtMostOnceEventCountWithinRetention ==
   ~eventPruned => eventCount <= 1
@@ -399,7 +448,7 @@ PersistedEventMatchesCompletion ==
   eventCount <= completedCount
 
 NoPersistedEventFailedOnSingleIngest ==
-  (ingestCount = 1 /\ eventPresent) => rowState \in {"completed", "absent"}
+  (ingestCount = 1 /\ eventPresent) => rowState = "absent"
 
 NoStaleLeaseOverwrite ==
   [][
@@ -409,6 +458,6 @@ NoStaleLeaseOverwrite ==
   ]_vars
 
 EventuallySettles ==
-  [] (rowState \in {"pending", "processing"} => <> (rowState \in {"completed", "failed", "absent"}))
+  [] (rowState \in {"pending", "processing"} => <> (rowState \in {"failed", "absent"}))
 
 ====

@@ -5,6 +5,7 @@ import {
   check,
   index,
   jsonb,
+  primaryKey,
   snakeCase,
   text,
   timestamp,
@@ -15,7 +16,7 @@ import { Schema } from "effect"
 
 import { EventPayloadSchema } from "./model.ts"
 
-const INBOX_STATE_VALUES = ["pending", "processing", "completed", "failed"] as const
+const INBOX_STATE_VALUES = ["pending", "processing", "failed"] as const
 
 export const inbox = snakeCase.table(
   "ingest_inbox",
@@ -30,13 +31,30 @@ export const inbox = snakeCase.table(
   },
   (table) => [
     uniqueIndex("ingest_project_event_idx").on(table.projectId, table.eventId),
-    index("ingest_pending_idx").on(table.state, table.availableAt),
-    index("ingest_lease_idx").on(table.state, table.leaseUntil),
-    check(
-      "ingest_inbox_state_check",
-      sql`${table.state} in ('pending', 'processing', 'completed', 'failed')`,
-    ),
+    index("ingest_pending_idx")
+      .on(table.availableAt, table.id)
+      .where(sql`${table.state} = 'pending'`),
+    index("ingest_lease_idx")
+      .on(table.leaseUntil, table.id)
+      .where(sql`${table.state} = 'processing'`),
+    index("ingest_failed_idx")
+      .on(table.availableAt.desc(), table.id.desc())
+      .where(sql`${table.state} = 'failed'`),
+    check("ingest_inbox_state_check", sql`${table.state} in ('pending', 'processing', 'failed')`),
     check("ingest_inbox_attempts_check", sql`${table.attempts} >= 0`),
+  ],
+)
+
+export const ingestDedup = snakeCase.table(
+  "ingest_dedup",
+  {
+    projectId: text().notNull(),
+    eventId: text().notNull(),
+    receivedAt: timestamp({ withTimezone: true }).notNull(),
+  },
+  (table) => [
+    primaryKey({ name: "ingest_dedup_pkey", columns: [table.projectId, table.eventId] }),
+    index("ingest_dedup_received_at_idx").on(table.receivedAt),
   ],
 )
 

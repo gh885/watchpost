@@ -6,6 +6,7 @@ import {
   Duration,
   Effect,
   Fiber,
+  FiberSet,
   Layer,
   Metric,
   Option,
@@ -17,6 +18,8 @@ import { runDeliveryLifecycle, type DeliveryExecution } from "./delivery-lifecyc
 
 const ACTION_BATCH_SIZE = 100
 const DRAIN_TIMEOUT = Duration.seconds(10)
+const MAX_IDLE_BACKOFF_MS = 2000
+const IDLE_BACKOFF_MULTIPLIER = 8
 
 export type DeliveryItem = { readonly id: string; readonly attempts: number }
 
@@ -37,7 +40,6 @@ export const periodicTask = <A, E, R>(
 const runPollLoop = <E, R>(
   step: (waitIdle: (duration: Duration.Input) => Effect.Effect<void>) => Effect.Effect<void, E, R>,
   errorMessage: string,
-  concurrency = 1,
 ) =>
   Effect.gen(function* () {
     const stopping = yield* Ref.make(false)
@@ -53,13 +55,13 @@ const runPollLoop = <E, R>(
     const loop: Effect.Effect<void, E, R> = Effect.flatMap(Ref.get(stopping), (stopped) =>
       stopped ? Effect.void : Effect.flatMap(iteration, () => loop),
     )
-    const fibers = yield* Effect.replicateEffect(Effect.forkDetach(loop), concurrency)
+    const fiber = yield* Effect.forkDetach(loop)
     yield* Effect.addFinalizer(() =>
       Effect.gen(function* () {
         yield* Ref.set(stopping, true)
         yield* Deferred.succeed(stopSignal, undefined)
-        const completed = yield* Fiber.awaitAll(fibers).pipe(Effect.timeoutOption(DRAIN_TIMEOUT))
-        if (Option.isNone(completed)) yield* Fiber.interruptAll(fibers)
+        const completed = yield* Fiber.await(fiber).pipe(Effect.timeoutOption(DRAIN_TIMEOUT))
+        if (Option.isNone(completed)) yield* Fiber.interrupt(fiber)
       }),
     )
   })
@@ -98,7 +100,7 @@ export const actionLogConsumer = <E, R>(options: {
     }),
   )
 
-export const queueConsumer = <D extends DeliveryItem, A, F, E, R, EE = never, ER = never>(config: {
+export type QueueConsumerConfig<D extends DeliveryItem, A, F, E, R, EE, ER> = {
   readonly span: string
   readonly metric: string
   readonly errorMessage: string
@@ -108,7 +110,7 @@ export const queueConsumer = <D extends DeliveryItem, A, F, E, R, EE = never, ER
   readonly maxAttempts: number
   readonly backoffCapSeconds: number
   readonly concurrency?: number
-  readonly claim: Effect.Effect<Option.Option<D>, E, R>
+  readonly claim: (limit: number) => Effect.Effect<readonly D[], E, R>
   readonly execute: (delivery: D) => Effect.Effect<DeliveryExecution<A, F>, EE, ER>
   readonly exhaust: (delivery: D) => Effect.Effect<boolean, E, R>
   readonly complete: (delivery: D, value: A) => Effect.Effect<boolean, E, R>
@@ -121,17 +123,13 @@ export const queueConsumer = <D extends DeliveryItem, A, F, E, R, EE = never, ER
   readonly onCompleted: (delivery: D, value: A) => Effect.Effect<void, E, R>
   readonly onExhausted?: (delivery: D) => Effect.Effect<void, E, R>
   readonly onFailed?: (delivery: D, failure: F) => Effect.Effect<void, E, R>
-}) => {
-  const outcomes = Metric.frequency(config.metric)
-  const poll = Effect.fn(config.span)(function* (
-    waitIdle: (duration: Duration.Input) => Effect.Effect<void>,
-  ) {
-    const claimed = yield* config.claim
-    if (Option.isNone(claimed)) {
-      yield* waitIdle(Duration.millis(config.pollMilliseconds))
-      return
-    }
-    const delivery = claimed.value
+}
+
+const settleDelivery = <D extends DeliveryItem, A, F, E, R, EE, ER>(
+  config: QueueConsumerConfig<D, A, F, E, R, EE, ER>,
+  outcomes: Metric.Metric<string, Metric.FrequencyState>,
+) =>
+  Effect.fn(config.span)(function* (delivery: D) {
     const outcome = yield* runDeliveryLifecycle({
       policy: {
         attempts: delivery.attempts,
@@ -162,5 +160,82 @@ export const queueConsumer = <D extends DeliveryItem, A, F, E, R, EE = never, ER
       yield* Effect.logDebug("租约已失效", { [config.deliveryLogKey]: delivery.id })
     }
   })
-  return runPollLoop(poll, config.errorMessage, config.concurrency)
-}
+
+export const queueConsumer = <D extends DeliveryItem, A, F, E, R, EE = never, ER = never>(
+  config: QueueConsumerConfig<D, A, F, E, R, EE, ER>,
+) =>
+  Effect.gen(function* () {
+    const concurrency = Math.max(1, config.concurrency ?? 1)
+    const maxIdleBackoffMs = Math.min(
+      config.pollMilliseconds * IDLE_BACKOFF_MULTIPLIER,
+      MAX_IDLE_BACKOFF_MS,
+    )
+    const outcomes = Metric.frequency(config.metric)
+    const settle = settleDelivery(config, outcomes)
+    const stopping = yield* Ref.make(false)
+    const stopSignal = yield* Deferred.make<void>()
+    const inFlight = yield* Ref.make(0)
+    const idleBackoffMs = yield* Ref.make(config.pollMilliseconds)
+    const slotWakeup = yield* Ref.make(yield* Deferred.make<void>())
+    const active = yield* FiberSet.make()
+
+    const signalSlot = Effect.gen(function* () {
+      const next = yield* Deferred.make<void>()
+      const previous = yield* Ref.getAndSet(slotWakeup, next)
+      yield* Deferred.succeed(previous, undefined)
+    })
+
+    const waitIdle = (duration: Duration.Input) =>
+      Deferred.await(stopSignal).pipe(Effect.timeoutOrElse({ duration, orElse: () => Effect.void }))
+
+    const runOne = (delivery: D) =>
+      settle(delivery).pipe(
+        Effect.catchCauseIf(
+          (cause) => !Cause.hasInterrupts(cause),
+          (cause) => Effect.logError(config.errorMessage, cause),
+        ),
+        Effect.ensuring(Ref.update(inFlight, (n) => n - 1).pipe(Effect.andThen(signalSlot))),
+      )
+
+    const step = Effect.gen(function* () {
+      const waiter = yield* Ref.get(slotWakeup)
+      const capacity = concurrency - (yield* Ref.get(inFlight))
+      if (capacity <= 0) {
+        yield* Effect.raceFirst(Deferred.await(waiter), Deferred.await(stopSignal))
+        return
+      }
+      const batch = yield* config.claim(capacity)
+      if (batch.length === 0) {
+        const delayMs = yield* Ref.get(idleBackoffMs)
+        yield* Ref.set(idleBackoffMs, Math.min(delayMs * 2, maxIdleBackoffMs))
+        yield* waitIdle(Duration.millis(delayMs))
+        return
+      }
+      yield* Ref.set(idleBackoffMs, config.pollMilliseconds)
+      yield* Ref.update(inFlight, (n) => n + batch.length)
+      for (const delivery of batch) {
+        yield* FiberSet.run(active, runOne(delivery))
+      }
+    }).pipe(
+      Effect.catchCauseIf(
+        (cause) => !Cause.hasInterrupts(cause),
+        (cause) =>
+          Effect.logError(config.errorMessage, cause).pipe(Effect.andThen(waitIdle("1 second"))),
+      ),
+    )
+
+    const loop: Effect.Effect<void, E, R | ER> = Effect.flatMap(Ref.get(stopping), (stopped) =>
+      stopped ? Effect.void : Effect.flatMap(step, () => loop),
+    )
+    const feeder = yield* Effect.forkDetach(loop)
+    yield* Effect.addFinalizer(() =>
+      Effect.gen(function* () {
+        yield* Ref.set(stopping, true)
+        yield* Deferred.succeed(stopSignal, undefined)
+        const feederDone = yield* Fiber.await(feeder).pipe(Effect.timeoutOption(DRAIN_TIMEOUT))
+        if (Option.isNone(feederDone)) yield* Fiber.interrupt(feeder)
+        const drained = yield* FiberSet.awaitEmpty(active).pipe(Effect.timeoutOption(DRAIN_TIMEOUT))
+        if (Option.isNone(drained)) yield* FiberSet.clear(active)
+      }),
+    )
+  })
