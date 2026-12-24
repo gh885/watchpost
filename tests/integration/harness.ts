@@ -140,12 +140,16 @@ const makeTenantClient = (
 
 export type TenantClient = ReturnType<typeof makeTenantClient>
 
-export const waitForInboxDrained = (label = "ingest_inbox 消费完成") =>
+export const waitForInboxDrained = (label = "ingest 队列消费完成") =>
   waitUntil(
     label,
     Effect.map(
       queryRows(
-        sql`SELECT count(*)::int AS count FROM ingest_inbox WHERE state IN ('pending', 'processing')`,
+        sql`SELECT (
+          (SELECT count(*) FROM ingest_error_inbox WHERE state IN ('pending', 'processing')) +
+          (SELECT count(*) FROM ingest_transaction_inbox WHERE state IN ('pending', 'processing')) +
+          (SELECT count(*) FROM ingest_item_inbox WHERE state IN ('pending', 'processing'))
+        )::int AS count`,
         ActiveCountSchema,
       ),
       ([row]) => (row?.count === 0 ? Option.some(undefined) : Option.none()),

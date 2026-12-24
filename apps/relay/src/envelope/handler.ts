@@ -204,7 +204,6 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
       projectId,
       feedback: feedback.value,
       receivedAt,
-      recordOutcome,
     })
   }
 
@@ -212,7 +211,6 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
     projectId,
     checkIns,
     receivedAt,
-    recordOutcome,
   })
 
   if (Option.isSome(activeEvent)) {

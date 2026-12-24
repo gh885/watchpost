@@ -2,6 +2,7 @@ import { epochSeconds, leaseQueueColumns } from "@watchpost/postgres"
 import { sql } from "drizzle-orm"
 import { createInsertSchema, createSelectSchema } from "drizzle-orm/effect-schema"
 import {
+  bytea,
   check,
   index,
   jsonb,
@@ -14,34 +15,75 @@ import {
 } from "drizzle-orm/pg-core"
 import { Schema } from "effect"
 
-import { EventPayloadSchema } from "./model.ts"
+import { INGEST_ITEM_TYPE_VALUES, IngestItemPayloadSchema } from "./item-model.ts"
+import { EventPayloadSchema, type EventTopic } from "./model.ts"
 
 const INBOX_STATE_VALUES = ["pending", "processing", "failed"] as const
 
-export const inbox = snakeCase.table(
-  "ingest_inbox",
+const defineEventInboxTable = (tableName: string, prefix: string) =>
+  snakeCase.table(
+    tableName,
+    {
+      id: uuid().primaryKey().defaultRandom(),
+      projectId: text().notNull(),
+      eventId: text().notNull(),
+      payload: jsonb().$type<typeof EventPayloadSchema.Encoded>().notNull(),
+      receivedAt: timestamp({ withTimezone: true }).notNull(),
+      state: text().notNull().default("pending"),
+      ...leaseQueueColumns(),
+    },
+    (table) => [
+      uniqueIndex(`${prefix}_project_event_idx`).on(table.projectId, table.eventId),
+      index(`${prefix}_pending_idx`)
+        .on(table.availableAt, table.id)
+        .where(sql`${table.state} = 'pending'`),
+      index(`${prefix}_lease_idx`)
+        .on(table.leaseUntil, table.id)
+        .where(sql`${table.state} = 'processing'`),
+      index(`${prefix}_failed_idx`)
+        .on(table.availableAt.desc(), table.id.desc())
+        .where(sql`${table.state} = 'failed'`),
+      check(`${tableName}_state_check`, sql`${table.state} in ('pending', 'processing', 'failed')`),
+      check(`${tableName}_attempts_check`, sql`${table.attempts} >= 0`),
+    ],
+  )
+
+export const errorInbox = defineEventInboxTable("ingest_error_inbox", "ingest_error")
+export const transactionInbox = defineEventInboxTable(
+  "ingest_transaction_inbox",
+  "ingest_transaction",
+)
+
+export const eventInboxTable = (topic: EventTopic) =>
+  topic === "transaction" ? transactionInbox : errorInbox
+
+export const itemInbox = snakeCase.table(
+  "ingest_item_inbox",
   {
     id: uuid().primaryKey().defaultRandom(),
     projectId: text().notNull(),
-    eventId: text().notNull(),
-    payload: jsonb().$type<typeof EventPayloadSchema.Encoded>().notNull(),
+    itemType: text({ enum: INGEST_ITEM_TYPE_VALUES }).notNull(),
+    payload: jsonb().$type<typeof IngestItemPayloadSchema.Encoded>().notNull(),
+    blob: bytea(),
     receivedAt: timestamp({ withTimezone: true }).notNull(),
     state: text().notNull().default("pending"),
     ...leaseQueueColumns(),
   },
   (table) => [
-    uniqueIndex("ingest_project_event_idx").on(table.projectId, table.eventId),
-    index("ingest_pending_idx")
+    index("ingest_item_pending_idx")
       .on(table.availableAt, table.id)
       .where(sql`${table.state} = 'pending'`),
-    index("ingest_lease_idx")
+    index("ingest_item_lease_idx")
       .on(table.leaseUntil, table.id)
       .where(sql`${table.state} = 'processing'`),
-    index("ingest_failed_idx")
+    index("ingest_item_failed_idx")
       .on(table.availableAt.desc(), table.id.desc())
       .where(sql`${table.state} = 'failed'`),
-    check("ingest_inbox_state_check", sql`${table.state} in ('pending', 'processing', 'failed')`),
-    check("ingest_inbox_attempts_check", sql`${table.attempts} >= 0`),
+    check(
+      "ingest_item_inbox_state_check",
+      sql`${table.state} in ('pending', 'processing', 'failed')`,
+    ),
+    check("ingest_item_inbox_attempts_check", sql`${table.attempts} >= 0`),
   ],
 )
 
@@ -58,12 +100,16 @@ export const ingestDedup = snakeCase.table(
   ],
 )
 
-const inboxRow = createSelectSchema(inbox, {
-  payload: () => EventPayloadSchema,
+const queueRowOverrides = {
   state: () => Schema.Literals(INBOX_STATE_VALUES),
-  attempts: (column) => column.check(Schema.isGreaterThanOrEqualTo(0)),
+  attempts: () => Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
   receivedAt: () => epochSeconds,
   availableAt: () => epochSeconds,
+} as const
+
+const inboxRow = createSelectSchema(errorInbox, {
+  payload: () => EventPayloadSchema,
+  ...queueRowOverrides,
 })
 
 export const inboxColumns = Schema.Struct({
@@ -73,8 +119,27 @@ export const inboxColumns = Schema.Struct({
 })
 
 export const encodeInboxInsert = Schema.encodeEffect(
-  createInsertSchema(inbox, {
+  createInsertSchema(errorInbox, {
     payload: () => EventPayloadSchema,
     receivedAt: () => epochSeconds,
   }),
 )
+
+const itemInboxRow = createSelectSchema(itemInbox, {
+  payload: () => IngestItemPayloadSchema,
+  ...queueRowOverrides,
+})
+
+export const itemInboxColumns = Schema.Struct({
+  id: itemInboxRow.fields.id,
+  projectId: itemInboxRow.fields.projectId,
+  itemType: itemInboxRow.fields.itemType,
+  payload: itemInboxRow.fields.payload,
+  receivedAt: itemInboxRow.fields.receivedAt,
+  state: itemInboxRow.fields.state,
+  attempts: itemInboxRow.fields.attempts,
+  availableAt: itemInboxRow.fields.availableAt,
+  leaseToken: Schema.OptionFromNullOr(Schema.String),
+  leaseUntil: Schema.OptionFromNullOr(epochSeconds),
+  lastError: itemInboxRow.fields.lastError,
+})

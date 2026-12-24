@@ -3,7 +3,7 @@ import type { ProjectEvent } from "@watchpost/events/interfaces"
 import type { StoreError } from "@watchpost/eventstore/service"
 import type { UnavailableError } from "@watchpost/failure"
 import type { IngestError } from "@watchpost/inbox/service"
-import { atDecode } from "@watchpost/postgres"
+import { TxDb, atDecode, lockEventLink } from "@watchpost/postgres"
 import type { TraceStoreError } from "@watchpost/traces/service"
 import { Effect, Option, Schema } from "effect"
 import { Digest } from "effect/crypto"
@@ -64,6 +64,7 @@ export const saveErrorEvent = Effect.fnUntraced(function* (
           environment,
           data.timestamp,
         )
+        yield* lockEventLink(yield* TxDb, projectId, data.event_id)
         yield* deps.events.insert(event, {
           issueId,
           receivedAt: options.receivedAt,

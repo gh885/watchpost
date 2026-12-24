@@ -29,7 +29,7 @@ import {
   Scope,
 } from "effect"
 
-import { consumer } from "../src/ingest/consumer.ts"
+import { eventConsumer } from "../src/ingest/consumer.ts"
 import { workerStoresLayer } from "../src/layer.ts"
 import { pruneExpired } from "../src/pruner.ts"
 
@@ -108,7 +108,7 @@ const TokenRowSchema = Schema.Struct({ token: Schema.String })
 const readInboxRow = (eid: EventId) =>
   queryRows(
     sql`SELECT state, attempts, lease_token AS "leaseToken", last_error AS "lastError"
-        FROM ingest_inbox WHERE event_id = ${eid}`,
+        FROM ingest_error_inbox WHERE event_id = ${eid}`,
     InboxRowSchema,
   ).pipe(Effect.map(([row]) => Option.fromUndefinedOr(row)))
 
@@ -167,14 +167,14 @@ withTestPostgresLayer("Worker EventManager 与 consumer 集成不变量", worker
         })
 
         yield* queue.insert(makePayload(firstEvent, ts + 1))
-        const [claimedRow] = yield* queue.claim(60)
+        const [claimedRow] = yield* queue.claim("error", 60)
         const claimed = expectSome(Option.fromUndefinedOr(claimedRow), "领取待处理事件失败")
 
         const firstResult = yield* manager.save(firstEvent, {
           receivedAt: ts + 1,
           configRevision: 1,
           projectRoot: Option.none(),
-          complete: Option.some(queue.complete(claimed)),
+          complete: Option.some(queue.complete("error", claimed)),
         })
         assert.strictEqual(firstResult.kind, "stored")
         if (firstResult.kind !== "stored") return
@@ -240,16 +240,16 @@ withTestPostgresLayer("Worker EventManager 与 consumer 集成不变量", worker
         })
 
         yield* queue.insert(makePayload(ev, ts + 1))
-        const [firstClaimRow] = yield* queue.claim(30)
+        const [firstClaimRow] = yield* queue.claim("error", 30)
         const firstClaim = expectSome(Option.fromUndefinedOr(firstClaimRow), "首次领取失败")
 
         yield* db
           .execute(
-            sql`UPDATE ingest_inbox SET lease_until = now() - interval '1 second' WHERE id = ${firstClaim.id}::uuid`,
+            sql`UPDATE ingest_error_inbox SET lease_until = now() - interval '1 second' WHERE id = ${firstClaim.id}::uuid`,
           )
           .pipe(Effect.orDie)
 
-        const [secondClaimRow] = yield* queue.claim(30)
+        const [secondClaimRow] = yield* queue.claim("error", 30)
         const secondClaim = expectSome(
           Option.fromUndefinedOr(secondClaimRow),
           "租约超时后二次领取失败",
@@ -262,7 +262,7 @@ withTestPostgresLayer("Worker EventManager 与 consumer 集成不变量", worker
               receivedAt: ts + 1,
               configRevision: 1,
               projectRoot: Option.none(),
-              complete: Option.some(queue.complete(delivery)),
+              complete: Option.some(queue.complete("error", delivery)),
             }),
           { concurrency: 2 },
         )
@@ -332,7 +332,7 @@ withTestPostgresLayer("Worker EventManager 与 consumer 集成不变量", worker
           ),
         )
 
-        const runner = consumer({
+        const runner = eventConsumer("error", {
           concurrency: 1,
           leaseSeconds: 30,
           maxAttempts: 3,
@@ -364,7 +364,7 @@ withTestPostgresLayer("Worker EventManager 与 consumer 集成不变量", worker
 
             yield* db
               .execute(
-                sql`UPDATE ingest_inbox SET available_at = now() - interval '1 second' WHERE event_id = ${transientEid}`,
+                sql`UPDATE ingest_error_inbox SET available_at = now() - interval '1 second' WHERE event_id = ${transientEid}`,
               )
               .pipe(Effect.orDie)
 
@@ -394,7 +394,7 @@ withTestPostgresLayer("Worker EventManager 与 consumer 集成不变量", worker
         ).pipe(Effect.orDie)
         yield* db
           .execute(
-            sql`UPDATE ingest_inbox
+            sql`UPDATE ingest_error_inbox
                 SET attempts = 2, last_error = ${priorError}, state = 'pending', available_at = now() - interval '1 second'
                 WHERE event_id = ${exhaustedEid}`,
           )
@@ -412,7 +412,7 @@ withTestPostgresLayer("Worker EventManager 与 consumer 集成不变量", worker
           }),
         )
 
-        const runner = consumer({
+        const runner = eventConsumer("error", {
           concurrency: 1,
           leaseSeconds: 30,
           maxAttempts: 2,
@@ -458,9 +458,9 @@ withTestPostgresLayer("Worker EventManager 与 consumer 集成不变量", worker
 
         const observedQueue = IngestQueue.of({
           ...queue,
-          fail: (delivery, options) =>
+          fail: (topic, delivery, options) =>
             queue
-              .fail(delivery, options)
+              .fail(topic, delivery, options)
               .pipe(Effect.tap((applied) => Deferred.succeed(failSettled, applied))),
         })
 
@@ -470,7 +470,7 @@ withTestPostgresLayer("Worker EventManager 与 consumer 集成不变量", worker
             save: () =>
               Effect.gen(function* () {
                 const [row] = yield* queryRows(
-                  sql`UPDATE ingest_inbox
+                  sql`UPDATE ingest_error_inbox
                       SET lease_token = gen_random_uuid(), lease_until = now() + interval '60 seconds'
                       WHERE event_id = ${stolenEid}
                       RETURNING lease_token AS "token"`,
@@ -491,7 +491,7 @@ withTestPostgresLayer("Worker EventManager 与 consumer 集成不变量", worker
           ),
         )
 
-        const runner = consumer({
+        const runner = eventConsumer("error", {
           concurrency: 1,
           leaseSeconds: 30,
           maxAttempts: 2,
@@ -682,7 +682,7 @@ withTestPostgresLayer("Worker EventManager 与 consumer 集成不变量", worker
         )
         yield* db
           .execute(
-            sql`UPDATE ingest_inbox SET state = 'failed', available_at = ${new Date(expiredSec * 1000)} WHERE event_id = ${eventId(703)}`,
+            sql`UPDATE ingest_error_inbox SET state = 'failed', available_at = ${new Date(expiredSec * 1000)} WHERE event_id = ${eventId(703)}`,
           )
           .pipe(Effect.orDie)
 
@@ -794,7 +794,7 @@ withTestPostgresLayer("Worker EventManager 与 consumer 集成不变量", worker
           }),
         )
 
-        const runner = consumer({
+        const runner = eventConsumer("error", {
           concurrency: 1,
           leaseSeconds: 30,
           maxAttempts: 2,

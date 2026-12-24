@@ -1,5 +1,5 @@
 import { alertStoreLayer, notificationOutboxLayer } from "@watchpost/alerts/db"
-import { ingestQueueLayer, outcomeStoreLayer } from "@watchpost/inbox/db"
+import { ingestItemQueueLayer, ingestQueueLayer, outcomeStoreLayer } from "@watchpost/inbox/db"
 import { EventManager, eventManagerStoresLayer } from "@watchpost/ingest"
 import { actionLogLayer } from "@watchpost/issues/db"
 import {
@@ -14,11 +14,14 @@ import { Layer, type Option } from "effect"
 import { alertConsumer } from "./alerts/alert-consumer.ts"
 import { deliveryConsumer, monitorDeliveryConsumer } from "./alerts/delivery-consumer.ts"
 import { smtpEmailSenderLayer } from "./alerts/email-sender.ts"
-import { consumer } from "./ingest/consumer.ts"
+import { eventConsumer } from "./ingest/consumer.ts"
+import { itemConsumer } from "./ingest/item-consumer.ts"
 import { webhookHttpClientLayer } from "./webhook-http.ts"
 
 export interface WorkerConsumersOptions {
   readonly concurrency: number
+  readonly transactionConcurrency?: number
+  readonly itemConcurrency?: number
   readonly leaseSeconds: number
   readonly maxAttempts: number
   readonly pollMilliseconds: number
@@ -40,6 +43,7 @@ export const workerStoresLayer = (options: { readonly artifactsRetentionDays: nu
       uptimeMonitorStoreLayer,
       monitorNotificationOutboxLayer,
       ingestQueueLayer,
+      ingestItemQueueLayer,
       outcomeStoreLayer,
     ),
     webCryptoLayer,
@@ -47,7 +51,15 @@ export const workerStoresLayer = (options: { readonly artifactsRetentionDays: nu
 
 export const workerConsumersLayer = (options: WorkerConsumersOptions) =>
   Layer.mergeAll(
-    consumer(options),
+    eventConsumer("error", options),
+    eventConsumer("transaction", {
+      ...options,
+      concurrency: options.transactionConcurrency ?? options.concurrency,
+    }),
+    itemConsumer({
+      ...options,
+      concurrency: options.itemConcurrency ?? options.concurrency,
+    }),
     alertConsumer(options),
     deliveryConsumer({
       pollMilliseconds: options.pollMilliseconds,

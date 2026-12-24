@@ -10,48 +10,75 @@ import {
 import { desc, eq } from "drizzle-orm"
 import { Effect, type Option } from "effect"
 
-import { inbox } from "./tables.ts"
+import { errorInbox, itemInbox, transactionInbox } from "./tables.ts"
+
+export const INGEST_QUEUE_TOPIC_VALUES = ["error", "transaction", "item"] as const
+export type IngestQueueTopic = (typeof INGEST_QUEUE_TOPIC_VALUES)[number]
 
 export type QueueStateCount = LeaseStateCount
 
 export type FailedIngestRow = {
   readonly id: string
   readonly projectId: string
-  readonly eventId: string
+  readonly key: string
   readonly attempts: number
   readonly lastError: string | null
   readonly availableAt: number
 }
 
-export const ingestQueueStats = Effect.fn("IngestQueue.stats")(function* (): Effect.fn.Return<
-  readonly QueueStateCount[],
-  UnavailableError,
-  Db
-> {
-  return yield* leaseQueueStateCounts(yield* Db, inbox)
+const tableOfTopic = (topic: IngestQueueTopic) => {
+  if (topic === "transaction") return transactionInbox
+  if (topic === "item") return itemInbox
+  return errorInbox
+}
+
+export const ingestQueueStats = Effect.fn("IngestQueue.stats")(function* (
+  topic: IngestQueueTopic,
+): Effect.fn.Return<readonly QueueStateCount[], UnavailableError, Db> {
+  return yield* leaseQueueStateCounts(yield* Db, tableOfTopic(topic))
 })
 
 export const listFailedIngest = Effect.fn("IngestQueue.listFailed")(function* (
+  topic: IngestQueueTopic,
   limit: number,
 ): Effect.fn.Return<readonly FailedIngestRow[], UnavailableError, Db> {
-  return yield* (yield* Db)
+  const db = yield* Db
+  if (topic === "item") {
+    return yield* db
+      .select({
+        id: itemInbox.id,
+        projectId: itemInbox.projectId,
+        key: itemInbox.itemType,
+        attempts: itemInbox.attempts,
+        lastError: itemInbox.lastError,
+        availableAt: epochOf(itemInbox.availableAt),
+      })
+      .from(itemInbox)
+      .where(eq(itemInbox.state, "failed"))
+      .orderBy(desc(itemInbox.availableAt), desc(itemInbox.id))
+      .limit(limit)
+      .pipe(atDatabase)
+  }
+  const table = topic === "transaction" ? transactionInbox : errorInbox
+  return yield* db
     .select({
-      id: inbox.id,
-      projectId: inbox.projectId,
-      eventId: inbox.eventId,
-      attempts: inbox.attempts,
-      lastError: inbox.lastError,
-      availableAt: epochOf(inbox.availableAt),
+      id: table.id,
+      projectId: table.projectId,
+      key: table.eventId,
+      attempts: table.attempts,
+      lastError: table.lastError,
+      availableAt: epochOf(table.availableAt),
     })
-    .from(inbox)
-    .where(eq(inbox.state, "failed"))
-    .orderBy(desc(inbox.availableAt), desc(inbox.id))
+    .from(table)
+    .where(eq(table.state, "failed"))
+    .orderBy(desc(table.availableAt), desc(table.id))
     .limit(limit)
     .pipe(atDatabase)
 })
 
 export const replayFailedIngest = Effect.fn("IngestQueue.replayFailed")(function* (
+  topic: IngestQueueTopic,
   id: Option.Option<string>,
 ): Effect.fn.Return<number, UnavailableError, Db> {
-  return yield* replayFailedLease(yield* Db, inbox, id)
+  return yield* replayFailedLease(yield* Db, tableOfTopic(topic), id)
 })

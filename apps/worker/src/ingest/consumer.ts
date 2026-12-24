@@ -1,45 +1,21 @@
-import {
-  DefectError,
-  failureFromRecord,
-  FailureSchema,
-  TimeoutError,
-  type Failure,
-  type FailureCode,
-} from "@watchpost/failure"
-import { categoryOfEventType } from "@watchpost/inbox"
+import { categoryOfEventType, type EventTopic } from "@watchpost/inbox"
 import { IngestQueue, OutcomeStore, singleOutcome, type Delivery } from "@watchpost/inbox/service"
-import { EventManager, type SaveResult } from "@watchpost/ingest"
+import { EventManager } from "@watchpost/ingest"
 import { nowEpochSeconds } from "@watchpost/runtime/runtime"
-import { Cause, Duration, Effect, Layer, Option, Schema } from "effect"
+import { Effect, Layer, Option } from "effect"
 
-import type { DeliveryExecution } from "../delivery-lifecycle.ts"
 import { queueConsumer } from "../polling.ts"
+import { runWithLeaseTimeout } from "./failure.ts"
 
-const DEFECT_FAILURE: Failure = new DefectError()
-const RETRYABLE: Record<FailureCode, boolean> = {
-  Unauthenticated: false,
-  Denied: false,
-  Invalid: false,
-  TooLarge: false,
-  NotFound: false,
-  Corrupt: false,
-  Unavailable: true,
-  TimeoutError: true,
-  Defect: false,
-}
-const LEASE_TIMEOUT_RATIO = 0.8
-
-const decodeFailure = Schema.decodeUnknownOption(FailureSchema)
-const failureOf = (error: unknown): Failure =>
-  Option.getOrElse(Option.map(decodeFailure(error), failureFromRecord), () => DEFECT_FAILURE)
-
-export const consumer = (options: {
+export type EventConsumerOptions = {
   readonly concurrency: number
   readonly leaseSeconds: number
   readonly maxAttempts: number
   readonly pollMilliseconds: number
   readonly retryBackoffCapSeconds: number
-}) =>
+}
+
+export const eventConsumer = (topic: EventTopic, options: EventConsumerOptions) =>
   Layer.effectDiscard(
     Effect.gen(function* () {
       const queue = yield* IngestQueue
@@ -60,50 +36,27 @@ export const consumer = (options: {
           .pipe(Effect.ignore)
       })
 
-      const execute = Effect.fn("ingest.processEvent")(function* (delivery: Delivery) {
+      const execute = Effect.fn(`ingest.${topic}.processEvent`)(function* (delivery: Delivery) {
         const { event, receivedAt, configRevision, projectRoot } = delivery.payload
-        return yield* manager
-          .save(event, {
+        return yield* runWithLeaseTimeout(
+          manager.save(event, {
             receivedAt,
             configRevision,
             projectRoot: Option.fromUndefinedOr(projectRoot),
-            complete: Option.some(queue.complete(delivery)),
-          })
-          .pipe(
-            Effect.map((value): DeliveryExecution<SaveResult, Failure> => ({
-              kind: "succeeded",
-              value,
-            })),
-            Effect.timeoutOrElse({
-              duration: Duration.seconds(options.leaseSeconds * LEASE_TIMEOUT_RATIO),
-              orElse: () => Effect.fail(new TimeoutError({ reason: "事件处理超时" })),
-            }),
-            Effect.catchCauseIf(
-              (cause) => !Cause.hasInterrupts(cause),
-              (cause) => {
-                const failure = Option.getOrElse(
-                  Option.map(Cause.findErrorOption(cause), failureOf),
-                  () => DEFECT_FAILURE,
-                )
-                return Effect.logError(
-                  "事件处理失败",
-                  { deliveryId: delivery.id, attempts: delivery.attempts, failure },
-                  cause,
-                ).pipe(
-                  Effect.as<DeliveryExecution<SaveResult, Failure>>({
-                    kind: "failed",
-                    failure,
-                    retryable: RETRYABLE[failure.code],
-                  }),
-                )
-              },
-            ),
-          )
+            complete: Option.some(queue.complete(topic, delivery)),
+          }),
+          {
+            leaseSeconds: options.leaseSeconds,
+            timeoutReason: "事件处理超时",
+            errorMessage: "事件处理失败",
+            logContext: { topic, deliveryId: delivery.id, attempts: delivery.attempts },
+          },
+        )
       })
 
       yield* queueConsumer({
-        span: "ingest.consume",
-        metric: "ingest.processing.outcomes",
+        span: `ingest.${topic}.consume`,
+        metric: `ingest.${topic}.processing.outcomes`,
         errorMessage: "消费循环失败",
         exhaustedMessage: "事件重试耗尽",
         deliveryLogKey: "deliveryId",
@@ -111,13 +64,14 @@ export const consumer = (options: {
         maxAttempts: options.maxAttempts,
         backoffCapSeconds: options.retryBackoffCapSeconds,
         concurrency: options.concurrency,
-        claim: (limit) => queue.claim(options.leaseSeconds, limit),
+        claim: (limit) => queue.claim(topic, options.leaseSeconds, limit),
         execute,
-        exhaust: queue.exhaust,
+        exhaust: (delivery) => queue.exhaust(topic, delivery),
         complete: (_, value) => Effect.succeed(value.kind !== "lease_lost"),
-        fail: (delivery, failure, retryAfter) => queue.fail(delivery, { failure, retryAfter }),
+        fail: (delivery, failure, retryAfter) =>
+          queue.fail(topic, delivery, { failure, retryAfter }),
         completedMetric: (value) => value.kind,
-        onCompleted: (_, value) => Effect.logDebug("事件处理完成", value),
+        onCompleted: (_, value) => Effect.logDebug("事件处理完成", { topic, ...value }),
         onExhausted: (delivery) => recordFailure(delivery, "attempts_exhausted"),
         onFailed: (delivery, failure) => recordFailure(delivery, failure.code),
       })

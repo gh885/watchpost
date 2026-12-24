@@ -1,5 +1,11 @@
-export type { Delivery, IngestError, PruneInboxResult } from "./queue/service.ts"
-export { IngestQueue } from "./queue/service.ts"
+export type {
+  Delivery,
+  EnqueueItemInput,
+  IngestError,
+  ItemDelivery,
+  PruneInboxResult,
+} from "./queue/service.ts"
+export { IngestItemQueue, IngestQueue } from "./queue/service.ts"
 export type {
   OutcomeError,
   OutcomeRecord,

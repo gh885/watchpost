@@ -4,6 +4,7 @@ import { InvalidError, NotFoundError } from "@watchpost/failure"
 import {
   Database,
   Db,
+  TxDb,
   atDatabase,
   atDecode,
   decodeMsCursorPage,
@@ -266,11 +267,7 @@ export const cronMonitorStoreLayer = Layer.effect(
       ),
 
       recordCheckIn: Effect.fn("CronMonitorStore.recordCheckIn")(function* (input) {
-        return yield* database.transaction(
-          Effect.gen(function* () {
-            return yield* executeRecordCheckIn(yield* Db, input)
-          }),
-        )
+        return yield* executeRecordCheckIn(yield* TxDb, input)
       }),
 
       sweepMissed: Effect.fn("CronMonitorStore.sweepMissed")(function* (nowSeconds, limit) {

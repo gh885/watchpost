@@ -24,6 +24,8 @@ const inboxRetentionError = new Config.ConfigError(
 export const workerConfig = Config.all({
   healthPort: port("WORKER_HEALTH_PORT", 4402),
   concurrency: positiveInt("WORKER_CONCURRENCY", 4),
+  transactionConcurrency: positiveInt("WORKER_TRANSACTION_CONCURRENCY", 4),
+  itemConcurrency: positiveInt("WORKER_ITEM_CONCURRENCY", 2),
   leaseSeconds: positiveInt("WORKER_LEASE_SECONDS", 60),
   maxAttempts: positiveInt("WORKER_MAX_ATTEMPTS", 8),
   pollMilliseconds: positiveInt("WORKER_POLL_MILLISECONDS", 250),

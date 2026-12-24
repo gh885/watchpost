@@ -8,6 +8,7 @@ import {
   decodeRows,
   deleteInBatches,
   epochOf,
+  lockEventLink,
   msCursorBefore,
   msCursorEpoch,
   msOrderDesc,
@@ -103,6 +104,7 @@ export const userFeedbackStoreLayer = Layer.succeed(
       let release = Option.getOrNull(input.release)
 
       if (Option.isSome(input.associatedEventId)) {
+        yield* lockEventLink(db, input.projectId, input.associatedEventId.value)
         const [event] = yield* db
           .select({
             issueId: events.issueId,

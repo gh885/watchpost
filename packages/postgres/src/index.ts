@@ -38,6 +38,7 @@ export {
   failLease,
   leaseQueueColumns,
   leaseQueueStateCounts,
+  lockEventLink,
   replayFailedLease,
   type DeliveryLeaseTable,
   type LeaseHandle,
