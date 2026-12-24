@@ -1,7 +1,7 @@
 import { AlertStore, NotificationOutbox } from "@watchpost/alerts/service"
 import { ArtifactStore } from "@watchpost/artifacts/service"
 import { AttachmentStore, EventStore, UserFeedbackStore } from "@watchpost/eventstore/service"
-import { IngestQueue, OutcomeStore } from "@watchpost/inbox/service"
+import { IngestItemQueue, IngestQueue, OutcomeStore } from "@watchpost/inbox/service"
 import { ActionLog, IssueStore } from "@watchpost/issues/service"
 import {
   CronMonitorStore,
@@ -48,6 +48,7 @@ export const pruneExpired = Effect.fn("pruner.sweep")(function* (
   const attachmentStore = yield* AttachmentStore
   const feedbackStore = yield* UserFeedbackStore
   const inbox = yield* IngestQueue
+  const itemInbox = yield* IngestItemQueue
   const outcomes = yield* OutcomeStore
   const artifacts = yield* ArtifactStore
   const releaseStore = yield* ReleaseStore
@@ -98,14 +99,16 @@ export const pruneExpired = Effect.fn("pruner.sweep")(function* (
   yield* logIf(removedMonitorOutbox > 0, "已清理过期监控通知投递记录", {
     removed: removedMonitorOutbox,
   })
-  const removedInbox = yield* inbox.prune(
-    DateTime.toDate(DateTime.subtract(now, { days: inboxRetentionDays })),
-    SWEEP_BATCH_SIZE,
-  )
+  const inboxCutoff = DateTime.toDate(DateTime.subtract(now, { days: inboxRetentionDays }))
+  const removedInbox = yield* inbox.prune(inboxCutoff, SWEEP_BATCH_SIZE)
+  const removedItemInbox = yield* itemInbox.prune(inboxCutoff, SWEEP_BATCH_SIZE)
   yield* logIf(
-    removedInbox.inbox > 0 || removedInbox.dedup > 0,
+    removedInbox.error > 0 ||
+      removedInbox.transaction > 0 ||
+      removedInbox.dedup > 0 ||
+      removedItemInbox > 0,
     "已清理过期 Inbox 与去重记录",
-    removedInbox,
+    { ...removedInbox, item: removedItemInbox },
   )
   let totalReleases = 0
   let totalIssueLinks = 0
@@ -143,7 +146,7 @@ export const pruneExpired = Effect.fn("pruner.sweep")(function* (
     uptimeChecks: removedUptime.checks,
     uptimeIncidents: removedUptime.incidents,
     monitorOutbox: removedMonitorOutbox,
-    inbox: removedInbox.inbox,
+    inbox: removedInbox.error + removedInbox.transaction + removedItemInbox,
     inboxDedup: removedInbox.dedup,
     releases: totalReleases,
     issueLinks: totalIssueLinks,

@@ -822,9 +822,6 @@ importers:
       '@watchpost/events':
         specifier: workspace:*
         version: link:../../packages/events
-      '@watchpost/eventstore':
-        specifier: workspace:*
-        version: link:../../packages/eventstore
       '@watchpost/failure':
         specifier: workspace:*
         version: link:../../packages/failure
@@ -1210,6 +1207,9 @@ importers:
 
   packages/inbox:
     dependencies:
+      '@watchpost/envelope':
+        specifier: workspace:*
+        version: link:../envelope
       '@watchpost/events':
         specifier: workspace:*
         version: link:../events

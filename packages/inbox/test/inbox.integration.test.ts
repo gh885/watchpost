@@ -8,13 +8,13 @@ import { inTx, withTestPostgresLayer } from "@watchpost/testing/postgres"
 import { eq, sql } from "drizzle-orm"
 import { Array as Arr, Effect, Layer, Option } from "effect"
 
-import { ingestQueueLayer, outcomeStoreLayer } from "../src/db/index.ts"
-import { inbox, ingestDedup, ingestOutcomes } from "../src/db/schema.ts"
+import { ingestItemQueueLayer, ingestQueueLayer, outcomeStoreLayer } from "../src/db/index.ts"
+import { errorInbox, ingestDedup, ingestOutcomes } from "../src/db/schema.ts"
 import { OutcomeStore } from "../src/outcome/service.ts"
 import type { EventPayload } from "../src/queue/model.ts"
 import { IngestQueue } from "../src/queue/service.ts"
 
-const combinedLayer = Layer.merge(ingestQueueLayer, outcomeStoreLayer)
+const combinedLayer = Layer.mergeAll(ingestQueueLayer, ingestItemQueueLayer, outcomeStoreLayer)
 
 const projectId = makeDecoder(ProjectIdSchema)
 const decodeEventId = makeDecoder(EventIdSchema)
@@ -51,7 +51,7 @@ const makePayload = (options: {
 
 const claimOnce = Effect.fnUntraced(function* (leaseSeconds?: number) {
   const queue = yield* IngestQueue
-  const [first] = yield* queue.claim(leaseSeconds ?? 60, 1)
+  const [first] = yield* queue.claim("error", leaseSeconds ?? 60, 1)
   return Option.fromUndefinedOr(first)
 })
 
@@ -137,42 +137,45 @@ withTestPostgresLayer("IngestQueue 与 OutcomeStore 存储不变量", combinedLa
         assert.strictEqual(stale.attempts, 1)
 
         yield* db
-          .update(inbox)
+          .update(errorInbox)
           .set({ leaseUntil: sql`now() - interval '1 second'` })
-          .where(eq(inbox.id, stale.id))
+          .where(eq(errorInbox.id, stale.id))
           .pipe(Effect.orDie)
 
-        assert.isFalse(yield* inTx(queue.complete(stale)), "租约已过期时 complete 必须返回 false")
+        assert.isFalse(
+          yield* inTx(queue.complete("error", stale)),
+          "租约已过期时 complete 必须返回 false",
+        )
 
         const fresh = expectSome(yield* claimOnce(30))
         assert.strictEqual(fresh.id, stale.id)
         assert.strictEqual(fresh.attempts, 2)
         assert.notStrictEqual(fresh.token, stale.token)
 
-        assert.isFalse(yield* inTx(queue.complete(stale)))
+        assert.isFalse(yield* inTx(queue.complete("error", stale)))
         assert.isFalse(
-          yield* queue.fail(stale, {
+          yield* queue.fail("error", stale, {
             retryAfter: Option.none(),
             failure: new CorruptError({ reason: "旧消费者误判" }),
           }),
         )
-        assert.isFalse(yield* queue.exhaust(stale))
+        assert.isFalse(yield* queue.exhaust("error", stale))
 
         const [stillOwned] = yield* db
           .select()
-          .from(inbox)
-          .where(eq(inbox.id, fresh.id))
+          .from(errorInbox)
+          .where(eq(errorInbox.id, fresh.id))
           .pipe(Effect.orDie)
         assert.strictEqual(stillOwned?.state, "processing")
         assert.strictEqual(stillOwned?.leaseToken, fresh.token)
         assert.isNull(stillOwned?.lastError)
 
-        assert.isTrue(yield* inTx(queue.complete(fresh)))
+        assert.isTrue(yield* inTx(queue.complete("error", fresh)))
 
         const [completedRow] = yield* db
           .select()
-          .from(inbox)
-          .where(eq(inbox.id, fresh.id))
+          .from(errorInbox)
+          .where(eq(errorInbox.id, fresh.id))
           .pipe(Effect.orDie)
         assert.isUndefined(completedRow, "complete 成功后应从队列表删除任务行")
         assert.isFalse(
@@ -190,7 +193,7 @@ withTestPostgresLayer("IngestQueue 与 OutcomeStore 存储不变量", combinedLa
         yield* queue.insert(makePayload({ eventId: eventId(30) }))
         const first = expectSome(yield* claimOnce(30), "首次领取任务失败")
 
-        const failed = yield* queue.fail(first, {
+        const failed = yield* queue.fail("error", first, {
           retryAfter: Option.some(120),
           failure: new UnavailableError({ reason: "下游短暂不可用" }),
         })
@@ -199,20 +202,20 @@ withTestPostgresLayer("IngestQueue 与 OutcomeStore 存储不变量", combinedLa
         assert.isTrue(Option.isNone(yield* claimOnce(30)), "退避窗口未到前不应被再次领取")
 
         yield* db
-          .update(inbox)
+          .update(errorInbox)
           .set({ availableAt: sql`now() - interval '1 second'` })
-          .where(eq(inbox.id, first.id))
+          .where(eq(errorInbox.id, first.id))
           .pipe(Effect.orDie)
 
         const second = expectSome(yield* claimOnce(30), "退避到期后应可重新领取")
         assert.strictEqual(second.attempts, 2)
 
-        assert.isTrue(yield* queue.exhaust(second))
+        assert.isTrue(yield* queue.exhaust("error", second))
 
         const [row] = yield* db
           .select()
-          .from(inbox)
-          .where(eq(inbox.id, second.id))
+          .from(errorInbox)
+          .where(eq(errorInbox.id, second.id))
           .pipe(Effect.orDie)
         assert.isDefined(row)
         assert.strictEqual(row.state, "failed")
@@ -234,7 +237,7 @@ withTestPostgresLayer("IngestQueue 与 OutcomeStore 存储不变量", combinedLa
 
         yield* db
           .execute(
-            sql`INSERT INTO ingest_inbox (project_id, event_id, payload, received_at, state, available_at)
+            sql`INSERT INTO ingest_error_inbox (project_id, event_id, payload, received_at, state, available_at)
                 VALUES ('101', ${corruptEventId}, '{"version":999,"broken":true}'::jsonb, now() - interval '10 seconds', 'pending', now() - interval '10 seconds')`,
           )
           .pipe(Effect.orDie)
@@ -246,8 +249,8 @@ withTestPostgresLayer("IngestQueue 与 OutcomeStore 存储不变量", combinedLa
 
         const [corruptRow] = yield* db
           .select()
-          .from(inbox)
-          .where(eq(inbox.eventId, corruptEventId))
+          .from(errorInbox)
+          .where(eq(errorInbox.eventId, corruptEventId))
           .pipe(Effect.orDie)
         assert.isDefined(corruptRow)
         assert.strictEqual(corruptRow.state, "failed")
@@ -304,17 +307,21 @@ withTestPostgresLayer("IngestQueue 与 OutcomeStore 存储不变量", combinedLa
           for (const item of fixtures) {
             yield* queue.insert(makePayload({ eventId: item.eid, receivedAt: item.receivedAt }))
             yield* db
-              .update(inbox)
+              .update(errorInbox)
               .set({ state: item.state, availableAt: toDate(item.availableAt) })
-              .where(eq(inbox.eventId, item.eid))
+              .where(eq(errorInbox.eventId, item.eid))
               .pipe(Effect.orDie)
           }
 
-          assert.deepStrictEqual(yield* queue.prune(toDate(cutoff)), { inbox: 1, dedup: 1 })
+          assert.deepStrictEqual(yield* queue.prune(toDate(cutoff)), {
+            error: 1,
+            transaction: 0,
+            dedup: 1,
+          })
 
           const remainingInbox = yield* db
-            .select({ eventId: inbox.eventId })
-            .from(inbox)
+            .select({ eventId: errorInbox.eventId })
+            .from(errorInbox)
             .pipe(Effect.orDie)
           assert.deepStrictEqual(
             new Set(remainingInbox.map((row) => row.eventId)),

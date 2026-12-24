@@ -1,5 +1,5 @@
 import { MAX_SLUG_LENGTH, ProjectIdSchema } from "@watchpost/projects"
-import { Schema } from "effect"
+import { ByteSize, Schema } from "effect"
 
 export { MAX_SLUG_LENGTH }
 
@@ -39,6 +39,7 @@ export const isEnvironmentName = Schema.is(EnvironmentNameSchema)
 
 export const DEFAULT_ATTACHMENT_TYPE = "event.attachment"
 export const DEFAULT_ATTACHMENT_NAME = "attachment"
+export const MAX_ATTACHMENT_BYTES = Number(ByteSize.mebibytes(10))
 
 export const MAX_FEEDBACK_MESSAGE_LENGTH = 4096
 export const MAX_FEEDBACK_NAME_LENGTH = 128

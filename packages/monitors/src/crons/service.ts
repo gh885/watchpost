@@ -1,6 +1,6 @@
 import type { TraceId } from "@watchpost/events/interfaces"
 import type { NotFoundError } from "@watchpost/failure"
-import type { Db } from "@watchpost/postgres"
+import type { Db, TxDb } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects"
 import type { Cursor, Page } from "@watchpost/wire"
 import { Context, type Effect, type Option } from "effect"
@@ -91,7 +91,7 @@ export class CronMonitorStore extends Context.Service<
     ) => Effect.Effect<Page<CronIncident>, MonitorStoreError | NotFoundError, Db>
     readonly recordCheckIn: (
       input: RecordCheckInInput,
-    ) => Effect.Effect<RecordCheckInResult, MonitorStoreError>
+    ) => Effect.Effect<RecordCheckInResult, MonitorStoreError, TxDb>
     readonly sweepMissed: (
       nowSeconds: number,
       limit: number,

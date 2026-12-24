@@ -230,6 +230,15 @@ export const replayFailedLease = (
       Effect.map((result) => result.rowCount ?? 0),
     )
 
+export const lockEventLink = (
+  db: Queryable,
+  projectId: string,
+  eventId: string,
+): Effect.Effect<void, UnavailableError> =>
+  db
+    .execute(sql`select pg_advisory_xact_lock(hashtextextended(${`${projectId}:${eventId}`}, 0))`)
+    .pipe(atDatabase, Effect.asVoid)
+
 export const deliveryLeaseOps = <Decoded, E>(
   db: Queryable,
   table: DeliveryLeaseTable,

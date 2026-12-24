@@ -1,0 +1,1210 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "64c3fc61-88bd-43fb-a63f-0b46f37cfada",
+  "prevIds": ["c8e8f0d2-5384-42bb-8ba7-25d5739eba80"],
+  "footprints": [
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "ingest_item_inbox"],
+      "writes": [
+        "s|tbl|public.ingest_item_inbox",
+        "n|tbl|public.ingest_item_inbox",
+        "e|tbl|public.ingest_item_inbox",
+        "n|rel|public.ingest_item_inbox",
+        "n|type|public.ingest_item_inbox",
+        "n|rel|public.ingest_item_inbox_pkey"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "create_table",
+      "statementTarget": ["table", "public", "ingest_transaction_inbox"],
+      "writes": [
+        "s|tbl|public.ingest_transaction_inbox",
+        "n|tbl|public.ingest_transaction_inbox",
+        "e|tbl|public.ingest_transaction_inbox",
+        "n|rel|public.ingest_transaction_inbox",
+        "n|type|public.ingest_transaction_inbox",
+        "n|rel|public.ingest_transaction_inbox_pkey"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "rename_table",
+      "statementTarget": ["table", "public", "ingest_inbox"],
+      "writes": [
+        "s|tbl|public.ingest_inbox",
+        "n|tbl|public.ingest_inbox",
+        "n|rel|public.ingest_inbox",
+        "n|type|public.ingest_inbox",
+        "s|tbl|public.ingest_error_inbox",
+        "n|tbl|public.ingest_error_inbox",
+        "n|rel|public.ingest_error_inbox",
+        "n|type|public.ingest_error_inbox"
+      ],
+      "reads": ["n|sch|public"]
+    },
+    {
+      "statementType": "drop_check",
+      "statementTarget": ["table", "public", "ingest_error_inbox"],
+      "writes": [
+        "s|ck|public.ingest_error_inbox.ingest_inbox_state_check",
+        "n|ck|public.ingest_error_inbox.ingest_inbox_state_check",
+        "e|ck|public.ingest_error_inbox.ingest_inbox_state_check",
+        "n|con|public.ingest_error_inbox.ingest_inbox_state_check"
+      ],
+      "reads": [
+        "n|tbl|public.ingest_error_inbox",
+        "n|sch|public",
+        "e|col|public.ingest_error_inbox.state"
+      ]
+    },
+    {
+      "statementType": "drop_check",
+      "statementTarget": ["table", "public", "ingest_error_inbox"],
+      "writes": [
+        "s|ck|public.ingest_error_inbox.ingest_inbox_attempts_check",
+        "n|ck|public.ingest_error_inbox.ingest_inbox_attempts_check",
+        "e|ck|public.ingest_error_inbox.ingest_inbox_attempts_check",
+        "n|con|public.ingest_error_inbox.ingest_inbox_attempts_check"
+      ],
+      "reads": [
+        "n|tbl|public.ingest_error_inbox",
+        "n|sch|public",
+        "e|col|public.ingest_error_inbox.attempts"
+      ]
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": ["index", "public", "ingest_error_inbox", "ingest_project_event_idx"],
+      "writes": [
+        "s|idx|public.ingest_project_event_idx",
+        "n|idx|public.ingest_project_event_idx",
+        "e|idx|public.ingest_project_event_idx",
+        "n|rel|public.ingest_project_event_idx"
+      ],
+      "reads": [
+        "n|tbl|public.ingest_error_inbox",
+        "n|sch|public",
+        "e|col|public.ingest_error_inbox.project_id",
+        "e|col|public.ingest_error_inbox.event_id"
+      ],
+      "sharedWrites": ["e|uniqueness|public.ingest_error_inbox.event_id.project_id"]
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": ["index", "public", "ingest_error_inbox", "ingest_pending_idx"],
+      "writes": [
+        "s|idx|public.ingest_pending_idx",
+        "n|idx|public.ingest_pending_idx",
+        "e|idx|public.ingest_pending_idx",
+        "n|rel|public.ingest_pending_idx"
+      ],
+      "reads": [
+        "e|tbl|public.ingest_error_inbox",
+        "n|sch|public",
+        "e|col|public.ingest_error_inbox.available_at",
+        "e|col|public.ingest_error_inbox.id"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": ["index", "public", "ingest_error_inbox", "ingest_lease_idx"],
+      "writes": [
+        "s|idx|public.ingest_lease_idx",
+        "n|idx|public.ingest_lease_idx",
+        "e|idx|public.ingest_lease_idx",
+        "n|rel|public.ingest_lease_idx"
+      ],
+      "reads": [
+        "e|tbl|public.ingest_error_inbox",
+        "n|sch|public",
+        "e|col|public.ingest_error_inbox.lease_until",
+        "e|col|public.ingest_error_inbox.id"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "drop_index",
+      "statementTarget": ["index", "public", "ingest_error_inbox", "ingest_failed_idx"],
+      "writes": [
+        "s|idx|public.ingest_failed_idx",
+        "n|idx|public.ingest_failed_idx",
+        "e|idx|public.ingest_failed_idx",
+        "n|rel|public.ingest_failed_idx"
+      ],
+      "reads": [
+        "e|tbl|public.ingest_error_inbox",
+        "n|sch|public",
+        "e|col|public.ingest_error_inbox.available_at",
+        "e|col|public.ingest_error_inbox.id"
+      ],
+      "sharedWrites": []
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "ingest_error_inbox",
+        "ingest_error_project_event_idx"
+      ],
+      "writes": [
+        "s|idx|public.ingest_error_project_event_idx",
+        "n|idx|public.ingest_error_project_event_idx",
+        "e|idx|public.ingest_error_project_event_idx",
+        "n|rel|public.ingest_error_project_event_idx"
+      ],
+      "reads": [
+        "n|tbl|public.ingest_error_inbox",
+        "n|sch|public",
+        "n|col|public.ingest_error_inbox.project_id",
+        "n|col|public.ingest_error_inbox.event_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "ingest_error_inbox", "ingest_error_pending_idx"],
+      "writes": [
+        "s|idx|public.ingest_error_pending_idx",
+        "n|idx|public.ingest_error_pending_idx",
+        "e|idx|public.ingest_error_pending_idx",
+        "n|rel|public.ingest_error_pending_idx"
+      ],
+      "reads": [
+        "n|tbl|public.ingest_error_inbox",
+        "n|sch|public",
+        "n|col|public.ingest_error_inbox.available_at",
+        "n|col|public.ingest_error_inbox.id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "ingest_error_inbox", "ingest_error_lease_idx"],
+      "writes": [
+        "s|idx|public.ingest_error_lease_idx",
+        "n|idx|public.ingest_error_lease_idx",
+        "e|idx|public.ingest_error_lease_idx",
+        "n|rel|public.ingest_error_lease_idx"
+      ],
+      "reads": [
+        "n|tbl|public.ingest_error_inbox",
+        "n|sch|public",
+        "n|col|public.ingest_error_inbox.lease_until",
+        "n|col|public.ingest_error_inbox.id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "ingest_error_inbox", "ingest_error_failed_idx"],
+      "writes": [
+        "s|idx|public.ingest_error_failed_idx",
+        "n|idx|public.ingest_error_failed_idx",
+        "e|idx|public.ingest_error_failed_idx",
+        "n|rel|public.ingest_error_failed_idx"
+      ],
+      "reads": [
+        "n|tbl|public.ingest_error_inbox",
+        "n|sch|public",
+        "n|col|public.ingest_error_inbox.available_at",
+        "n|col|public.ingest_error_inbox.id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "ingest_item_inbox", "ingest_item_pending_idx"],
+      "writes": [
+        "s|idx|public.ingest_item_pending_idx",
+        "n|idx|public.ingest_item_pending_idx",
+        "e|idx|public.ingest_item_pending_idx",
+        "n|rel|public.ingest_item_pending_idx"
+      ],
+      "reads": [
+        "n|tbl|public.ingest_item_inbox",
+        "n|sch|public",
+        "n|col|public.ingest_item_inbox.available_at",
+        "n|col|public.ingest_item_inbox.id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "ingest_item_inbox", "ingest_item_lease_idx"],
+      "writes": [
+        "s|idx|public.ingest_item_lease_idx",
+        "n|idx|public.ingest_item_lease_idx",
+        "e|idx|public.ingest_item_lease_idx",
+        "n|rel|public.ingest_item_lease_idx"
+      ],
+      "reads": [
+        "n|tbl|public.ingest_item_inbox",
+        "n|sch|public",
+        "n|col|public.ingest_item_inbox.lease_until",
+        "n|col|public.ingest_item_inbox.id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "ingest_item_inbox", "ingest_item_failed_idx"],
+      "writes": [
+        "s|idx|public.ingest_item_failed_idx",
+        "n|idx|public.ingest_item_failed_idx",
+        "e|idx|public.ingest_item_failed_idx",
+        "n|rel|public.ingest_item_failed_idx"
+      ],
+      "reads": [
+        "n|tbl|public.ingest_item_inbox",
+        "n|sch|public",
+        "n|col|public.ingest_item_inbox.available_at",
+        "n|col|public.ingest_item_inbox.id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "ingest_transaction_inbox",
+        "ingest_transaction_project_event_idx"
+      ],
+      "writes": [
+        "s|idx|public.ingest_transaction_project_event_idx",
+        "n|idx|public.ingest_transaction_project_event_idx",
+        "e|idx|public.ingest_transaction_project_event_idx",
+        "n|rel|public.ingest_transaction_project_event_idx"
+      ],
+      "reads": [
+        "n|tbl|public.ingest_transaction_inbox",
+        "n|sch|public",
+        "n|col|public.ingest_transaction_inbox.project_id",
+        "n|col|public.ingest_transaction_inbox.event_id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "ingest_transaction_inbox",
+        "ingest_transaction_pending_idx"
+      ],
+      "writes": [
+        "s|idx|public.ingest_transaction_pending_idx",
+        "n|idx|public.ingest_transaction_pending_idx",
+        "e|idx|public.ingest_transaction_pending_idx",
+        "n|rel|public.ingest_transaction_pending_idx"
+      ],
+      "reads": [
+        "n|tbl|public.ingest_transaction_inbox",
+        "n|sch|public",
+        "n|col|public.ingest_transaction_inbox.available_at",
+        "n|col|public.ingest_transaction_inbox.id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "ingest_transaction_inbox",
+        "ingest_transaction_lease_idx"
+      ],
+      "writes": [
+        "s|idx|public.ingest_transaction_lease_idx",
+        "n|idx|public.ingest_transaction_lease_idx",
+        "e|idx|public.ingest_transaction_lease_idx",
+        "n|rel|public.ingest_transaction_lease_idx"
+      ],
+      "reads": [
+        "n|tbl|public.ingest_transaction_inbox",
+        "n|sch|public",
+        "n|col|public.ingest_transaction_inbox.lease_until",
+        "n|col|public.ingest_transaction_inbox.id"
+      ]
+    },
+    {
+      "statementType": "create_index",
+      "statementTarget": [
+        "index",
+        "public",
+        "ingest_transaction_inbox",
+        "ingest_transaction_failed_idx"
+      ],
+      "writes": [
+        "s|idx|public.ingest_transaction_failed_idx",
+        "n|idx|public.ingest_transaction_failed_idx",
+        "e|idx|public.ingest_transaction_failed_idx",
+        "n|rel|public.ingest_transaction_failed_idx"
+      ],
+      "reads": [
+        "n|tbl|public.ingest_transaction_inbox",
+        "n|sch|public",
+        "n|col|public.ingest_transaction_inbox.available_at",
+        "n|col|public.ingest_transaction_inbox.id"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": ["table", "public", "ingest_error_inbox"],
+      "writes": [
+        "s|ck|public.ingest_error_inbox.ingest_error_inbox_state_check",
+        "n|ck|public.ingest_error_inbox.ingest_error_inbox_state_check",
+        "e|ck|public.ingest_error_inbox.ingest_error_inbox_state_check",
+        "n|con|public.ingest_error_inbox.ingest_error_inbox_state_check"
+      ],
+      "reads": [
+        "n|tbl|public.ingest_error_inbox",
+        "n|sch|public",
+        "n|col|public.ingest_error_inbox.state"
+      ]
+    },
+    {
+      "statementType": "add_check",
+      "statementTarget": ["table", "public", "ingest_error_inbox"],
+      "writes": [
+        "s|ck|public.ingest_error_inbox.ingest_error_inbox_attempts_check",
+        "n|ck|public.ingest_error_inbox.ingest_error_inbox_attempts_check",
+        "e|ck|public.ingest_error_inbox.ingest_error_inbox_attempts_check",
+        "n|con|public.ingest_error_inbox.ingest_error_inbox_attempts_check"
+      ],
+      "reads": [
+        "n|tbl|public.ingest_error_inbox",
+        "n|sch|public",
+        "n|col|public.ingest_error_inbox.attempts"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "rename",
+      "key": "tables\u0000[\"public\",\"ingest_inbox\"]",
+      "set": {
+        "name": "ingest_error_inbox"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "ingest_item_inbox",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "name": "ingest_transaction_inbox",
+        "isRlsEnabled": false,
+        "entityType": "tables"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ingest_item_inbox",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ingest_item_inbox",
+        "name": "project_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ingest_item_inbox",
+        "name": "item_type",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ingest_item_inbox",
+        "name": "payload",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ingest_item_inbox",
+        "name": "blob",
+        "type": "bytea",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ingest_item_inbox",
+        "name": "received_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ingest_item_inbox",
+        "name": "state",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'pending'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ingest_item_inbox",
+        "name": "attempts",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ingest_item_inbox",
+        "name": "available_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ingest_item_inbox",
+        "name": "lease_token",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ingest_item_inbox",
+        "name": "lease_until",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ingest_item_inbox",
+        "name": "last_error",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ingest_transaction_inbox",
+        "name": "id",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "gen_random_uuid()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ingest_transaction_inbox",
+        "name": "project_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ingest_transaction_inbox",
+        "name": "event_id",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ingest_transaction_inbox",
+        "name": "payload",
+        "type": "jsonb",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ingest_transaction_inbox",
+        "name": "received_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ingest_transaction_inbox",
+        "name": "state",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "'pending'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ingest_transaction_inbox",
+        "name": "attempts",
+        "type": "integer",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "0",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ingest_transaction_inbox",
+        "name": "available_at",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "now()",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ingest_transaction_inbox",
+        "name": "lease_token",
+        "type": "uuid",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ingest_transaction_inbox",
+        "name": "lease_until",
+        "type": "timestamp with time zone",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ingest_transaction_inbox",
+        "name": "last_error",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": false,
+        "dimensions": 0,
+        "default": null,
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ingest_error_inbox",
+        "name": "ingest_error_project_event_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "project_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "event_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ingest_error_inbox",
+        "name": "ingest_error_pending_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "available_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"state\" = 'pending'",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ingest_error_inbox",
+        "name": "ingest_error_lease_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "lease_until",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"state\" = 'processing'",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ingest_error_inbox",
+        "name": "ingest_error_failed_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "available_at",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"state\" = 'failed'",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ingest_item_inbox",
+        "name": "ingest_item_pending_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "available_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"state\" = 'pending'",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ingest_item_inbox",
+        "name": "ingest_item_lease_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "lease_until",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"state\" = 'processing'",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ingest_item_inbox",
+        "name": "ingest_item_failed_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "available_at",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"state\" = 'failed'",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ingest_transaction_inbox",
+        "name": "ingest_transaction_project_event_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "project_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "event_id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": true,
+        "where": null,
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ingest_transaction_inbox",
+        "name": "ingest_transaction_pending_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "available_at",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"state\" = 'pending'",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ingest_transaction_inbox",
+        "name": "ingest_transaction_lease_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "lease_until",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"state\" = 'processing'",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ingest_transaction_inbox",
+        "name": "ingest_transaction_failed_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "available_at",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          },
+          {
+            "value": "id",
+            "isExpression": false,
+            "asc": false,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": "\"state\" = 'failed'",
+        "with": "",
+        "method": "btree",
+        "entityType": "indexes"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ingest_item_inbox",
+        "name": "ingest_item_inbox_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ingest_transaction_inbox",
+        "name": "ingest_transaction_inbox_pkey",
+        "columns": ["id"],
+        "nameExplicit": false,
+        "entityType": "pks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ingest_error_inbox",
+        "name": "ingest_error_inbox_state_check",
+        "value": "\"state\" in ('pending', 'processing', 'failed')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ingest_error_inbox",
+        "name": "ingest_error_inbox_attempts_check",
+        "value": "\"attempts\" >= 0",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ingest_item_inbox",
+        "name": "ingest_item_inbox_state_check",
+        "value": "\"state\" in ('pending', 'processing', 'failed')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ingest_item_inbox",
+        "name": "ingest_item_inbox_attempts_check",
+        "value": "\"attempts\" >= 0",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ingest_transaction_inbox",
+        "name": "ingest_transaction_inbox_state_check",
+        "value": "\"state\" in ('pending', 'processing', 'failed')",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "ingest_transaction_inbox",
+        "name": "ingest_transaction_inbox_attempts_check",
+        "value": "\"attempts\" >= 0",
+        "entityType": "checks"
+      }
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"ingest_project_event_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"ingest_pending_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"ingest_lease_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "indexes\u0000[\"public\",\"ingest_failed_idx\"]"
+    },
+    {
+      "op": "drop",
+      "key": "checks\u0000[\"public\",\"ingest_error_inbox\",\"ingest_inbox_state_check\"]"
+    },
+    {
+      "op": "drop",
+      "key": "checks\u0000[\"public\",\"ingest_error_inbox\",\"ingest_inbox_attempts_check\"]"
+    }
+  ]
+}

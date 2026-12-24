@@ -11,6 +11,7 @@ import {
 import { InvalidError, NotFoundError } from "@watchpost/failure"
 import { OutcomeStore, singleOutcome } from "@watchpost/inbox/service"
 import { CronMonitorStore } from "@watchpost/monitors/service"
+import { Database } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects"
 import { ProjectStore } from "@watchpost/projects/service"
 import { nowEpochSeconds } from "@watchpost/runtime/runtime"
@@ -61,19 +62,23 @@ export const handleCronPing = Effect.fn("relay.handleCronPing")(function* ({
   )
 
   const outcomes = yield* OutcomeStore
-  const result = yield* (yield* CronMonitorStore).recordCheckIn({
-    projectId,
-    monitorSlug: normalizedSlug,
-    checkInId,
-    useLatest,
-    status: payload.status,
-    environment: trimNonEmpty(payload.environment),
-    durationMs,
-    release: trimNonEmpty(payload.release),
-    traceId: Option.none(),
-    monitorConfig: Option.none(),
-    receivedAt,
-  })
+  const monitors = yield* CronMonitorStore
+  const database = yield* Database
+  const result = yield* database.transaction(
+    monitors.recordCheckIn({
+      projectId,
+      monitorSlug: normalizedSlug,
+      checkInId,
+      useLatest,
+      status: payload.status,
+      environment: trimNonEmpty(payload.environment),
+      durationMs,
+      release: trimNonEmpty(payload.release),
+      traceId: Option.none(),
+      monitorConfig: Option.none(),
+      receivedAt,
+    }),
+  )
 
   if (result.outcome !== "accepted") {
     yield* Effect.ignore(

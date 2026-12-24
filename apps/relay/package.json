@@ -15,7 +15,6 @@
     "@watchpost/contract": "workspace:*",
     "@watchpost/envelope": "workspace:*",
     "@watchpost/events": "workspace:*",
-    "@watchpost/eventstore": "workspace:*",
     "@watchpost/failure": "workspace:*",
     "@watchpost/inbox": "workspace:*",
     "@watchpost/monitors": "workspace:*",

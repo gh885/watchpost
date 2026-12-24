@@ -13,6 +13,7 @@
     "db:generate": "drizzle-kit generate"
   },
   "dependencies": {
+    "@watchpost/envelope": "workspace:*",
     "@watchpost/events": "workspace:*",
     "@watchpost/failure": "workspace:*",
     "@watchpost/postgres": "workspace:*",

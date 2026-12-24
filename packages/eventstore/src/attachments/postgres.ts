@@ -10,6 +10,7 @@ import {
   decodeRows,
   deleteInBatches,
   epochOf,
+  lockEventLink,
   msCursorBefore,
   msCursorEpoch,
   msOrderDesc,
@@ -95,6 +96,7 @@ export const attachmentStoreLayer = Layer.effect(
 
         let resolvedIssueId: string | null = Option.getOrNull(input.issueId)
         if (resolvedIssueId === null) {
+          yield* lockEventLink(db, input.projectId, input.eventId)
           const [found] = yield* db
             .select({ issueId: events.issueId })
             .from(events)

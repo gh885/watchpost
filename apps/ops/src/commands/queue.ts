@@ -3,20 +3,35 @@ import {
   notificationQueueStats,
   replayFailedNotifications,
 } from "@watchpost/alerts/db"
-import { ingestQueueStats, listFailedIngest, replayFailedIngest } from "@watchpost/inbox/db"
+import {
+  ingestQueueStats,
+  listFailedIngest,
+  replayFailedIngest,
+  type IngestQueueTopic,
+} from "@watchpost/inbox/db"
 import { Console, Effect, Option, Schema } from "effect"
 import { Command, Flag } from "effect/cli"
 
 import { logJson, runCli } from "../cli.ts"
 
-const QUEUE_NAMES = ["ingest", "notification"] as const
+const QUEUE_NAMES = ["ingest-error", "ingest-transaction", "ingest-item", "notification"] as const
+type QueueName = (typeof QUEUE_NAMES)[number]
+
+const ingestTopicOf = (queue: Exclude<QueueName, "notification">): IngestQueueTopic => {
+  if (queue === "ingest-transaction") return "transaction"
+  if (queue === "ingest-item") return "item"
+  return "error"
+}
+
 const uuidSchema = Schema.String.check(Schema.isUUID())
 const positiveInt = Schema.Int.check(Schema.isGreaterThan(0))
 
 const StateCountSchema = Schema.Struct({ state: Schema.String, count: Schema.Int })
 const printStatus = logJson(
   Schema.Struct({
-    ingest: Schema.Array(StateCountSchema),
+    ingestError: Schema.Array(StateCountSchema),
+    ingestTransaction: Schema.Array(StateCountSchema),
+    ingestItem: Schema.Array(StateCountSchema),
     notification: Schema.Array(StateCountSchema),
   }),
 )
@@ -24,7 +39,7 @@ const printFailedIngest = logJson(
   Schema.Struct({
     id: Schema.String,
     projectId: Schema.String,
-    eventId: Schema.String,
+    key: Schema.String,
     attempts: Schema.Int,
     lastError: Schema.NullOr(Schema.String),
     availableAt: Schema.Finite,
@@ -46,9 +61,11 @@ const status = Command.make(
   "status",
   {},
   Effect.fn("ops.queueStatus")(function* () {
-    const ingest = yield* ingestQueueStats().pipe(Effect.orDie)
+    const ingestError = yield* ingestQueueStats("error").pipe(Effect.orDie)
+    const ingestTransaction = yield* ingestQueueStats("transaction").pipe(Effect.orDie)
+    const ingestItem = yield* ingestQueueStats("item").pipe(Effect.orDie)
     const notification = yield* notificationQueueStats().pipe(Effect.orDie)
-    yield* printStatus({ ingest, notification })
+    yield* printStatus({ ingestError, ingestTransaction, ingestItem, notification })
   }),
 )
 
@@ -59,10 +76,10 @@ const failed = Command.make(
     limit: Flag.Int("limit").pipe(Flag.withSchema(positiveInt), Flag.withDefault(50)),
   },
   Effect.fn("ops.queueFailed")(function* ({ queue, limit }) {
-    if (queue === "ingest") {
-      const rows = yield* listFailedIngest(limit).pipe(Effect.orDie)
+    if (queue !== "notification") {
+      const rows = yield* listFailedIngest(ingestTopicOf(queue), limit).pipe(Effect.orDie)
       yield* Effect.forEach(rows, printFailedIngest, { discard: true, concurrency: 1 })
-      yield* Console.log(`${rows.length} 条失败的 ingest 任务`)
+      yield* Console.log(`${rows.length} 条失败的 ${queue} 任务`)
       return
     }
     const rows = yield* listFailedNotifications(limit).pipe(Effect.orDie)
@@ -86,8 +103,8 @@ const replay = Command.make(
       return yield* Effect.die("不能同时指定 --id 与 --all")
     }
     const replayed =
-      queue === "ingest"
-        ? yield* replayFailedIngest(id).pipe(Effect.orDie)
+      queue !== "notification"
+        ? yield* replayFailedIngest(ingestTopicOf(queue), id).pipe(Effect.orDie)
         : yield* replayFailedNotifications(id).pipe(Effect.orDie)
     return yield* printReplay({ queue, replayed })
   }),
