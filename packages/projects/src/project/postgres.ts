@@ -36,6 +36,16 @@ const configSelection = {
   projectRoot: projects.projectRoot,
   eventQuotaPerHour: projects.eventQuotaPerHour,
   transactionQuotaPerHour: projects.transactionQuotaPerHour,
+  allowedDomains: projects.allowedDomains,
+  filters: {
+    localhost: projects.filterLocalhost,
+    browserExtensions: projects.filterBrowserExtensions,
+    webCrawlers: projects.filterWebCrawlers,
+    errorMessages: projects.filteredErrorMessages,
+    releases: projects.filteredReleases,
+    clientIps: projects.filteredIps,
+    ignoreTransactions: projects.filteredTransactions,
+  },
 }
 
 const decodeSummary = decodeRow(ProjectSummarySchema)

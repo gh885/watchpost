@@ -89,16 +89,22 @@ export const projectsHandlers = HttpApiBuilder.group(api, "projects", (handlers)
       }),
       updateProjectConfig: Effect.fn("projects.updateConfig")(function* ({ payload }) {
         const projectId = yield* requireProject("project:write")
+        const hasFilterChange =
+          payload.filters !== undefined && Object.keys(payload.filters).length > 0
         yield* requireAnyDefined(
           payload.projectRoot,
           payload.eventQuotaPerHour,
           payload.transactionQuotaPerHour,
+          payload.allowedDomains,
+          hasFilterChange ? payload.filters : undefined,
         )
         return yield* requireFound(
           store.updateConfig(projectId, {
             projectRoot: opt(payload.projectRoot),
             eventQuotaPerHour: opt(payload.eventQuotaPerHour),
             transactionQuotaPerHour: opt(payload.transactionQuotaPerHour),
+            allowedDomains: opt(payload.allowedDomains),
+            filters: hasFilterChange ? opt(payload.filters) : Option.none(),
           }),
         )
       }),

@@ -10,6 +10,7 @@ import { Context, type Effect, type Option } from "effect"
 
 import type {
   CreateProjectInput,
+  InboundFiltersPatch,
   OrganizationId,
   ProjectConfig,
   ProjectDescriptor,
@@ -29,6 +30,8 @@ export type UpdateProjectConfigInput = {
   readonly projectRoot: Option.Option<Option.Option<string>>
   readonly eventQuotaPerHour: Option.Option<Option.Option<number>>
   readonly transactionQuotaPerHour: Option.Option<Option.Option<number>>
+  readonly allowedDomains: Option.Option<readonly string[]>
+  readonly filters: Option.Option<InboundFiltersPatch>
 }
 
 export type ProjectKeyError = CorruptError | InvalidError | NotFoundError | UnavailableError

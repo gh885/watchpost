@@ -23,6 +23,29 @@ export const projects = snakeCase.table(
     platform: text(),
     eventQuotaPerHour: integer(),
     transactionQuotaPerHour: integer(),
+    allowedDomains: text()
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    filterLocalhost: boolean().notNull().default(false),
+    filterBrowserExtensions: boolean().notNull().default(false),
+    filterWebCrawlers: boolean().notNull().default(false),
+    filteredErrorMessages: text()
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    filteredReleases: text()
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    filteredIps: text()
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
+    filteredTransactions: text()
+      .array()
+      .notNull()
+      .default(sql`'{}'::text[]`),
   },
   (table) => [
     uniqueIndex("projects_organization_slug_idx")

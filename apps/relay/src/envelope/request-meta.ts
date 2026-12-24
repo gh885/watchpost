@@ -48,6 +48,11 @@ const readClientIp = (request: HttpServerRequest.HttpServerRequest): Option.Opti
   return Option.flatMap(request.remoteAddress, normalizeIp)
 }
 
+export const readRequestOrigin = (
+  request: HttpServerRequest.HttpServerRequest,
+): Option.Option<string> =>
+  Option.orElse(readHeader(request, "origin"), () => readHeader(request, "referer"))
+
 export const readRequestMetadata = (
   request: HttpServerRequest.HttpServerRequest,
 ): RequestMetadata => ({

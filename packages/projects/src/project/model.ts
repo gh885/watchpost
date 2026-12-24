@@ -15,6 +15,40 @@ export type TeamId = typeof TeamIdSchema.Type
 
 export const MAX_SLUG_LENGTH = 50
 export const MAX_PROJECT_TEAMS = 50
+export const MAX_FILTER_PATTERNS = 100
+export const MAX_FILTER_PATTERN_LENGTH = 256
+
+const FilterPatternSchema = Schema.String.check(
+  Schema.isMinLength(1),
+  Schema.isMaxLength(MAX_FILTER_PATTERN_LENGTH),
+  Schema.isPattern(/^[^\r\n]+$/u),
+)
+
+export const FilterPatternListSchema = Schema.Array(FilterPatternSchema).check(
+  Schema.isMaxLength(MAX_FILTER_PATTERNS),
+)
+
+export const InboundFiltersSchema = Schema.Struct({
+  localhost: Schema.Boolean,
+  browserExtensions: Schema.Boolean,
+  webCrawlers: Schema.Boolean,
+  errorMessages: FilterPatternListSchema,
+  releases: FilterPatternListSchema,
+  clientIps: FilterPatternListSchema,
+  ignoreTransactions: FilterPatternListSchema,
+})
+export type InboundFilters = typeof InboundFiltersSchema.Type
+
+export const InboundFiltersPatchSchema = Schema.Struct({
+  localhost: Schema.optionalKey(Schema.Boolean),
+  browserExtensions: Schema.optionalKey(Schema.Boolean),
+  webCrawlers: Schema.optionalKey(Schema.Boolean),
+  errorMessages: Schema.optionalKey(FilterPatternListSchema),
+  releases: Schema.optionalKey(FilterPatternListSchema),
+  clientIps: Schema.optionalKey(FilterPatternListSchema),
+  ignoreTransactions: Schema.optionalKey(FilterPatternListSchema),
+})
+export type InboundFiltersPatch = typeof InboundFiltersPatchSchema.Type
 
 export const SlugSchema = Schema.String.check(
   Schema.isMaxLength(MAX_SLUG_LENGTH),
@@ -35,6 +69,8 @@ export const ProjectConfigSchema = Schema.Struct({
   projectRoot: optionalString,
   eventQuotaPerHour: Schema.OptionFromNullOr(Schema.Int.check(Schema.isGreaterThan(0))),
   transactionQuotaPerHour: Schema.OptionFromNullOr(Schema.Int.check(Schema.isGreaterThan(0))),
+  allowedDomains: FilterPatternListSchema,
+  filters: InboundFiltersSchema,
 })
 export type ProjectConfig = typeof ProjectConfigSchema.Type
 

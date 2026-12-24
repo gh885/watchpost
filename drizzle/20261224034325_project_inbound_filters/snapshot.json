@@ -1,0 +1,219 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "4e4c686c-6e2f-4f45-86e6-e2eabbacf4a2",
+  "prevIds": ["a0507bf9-8832-4a82-bdb8-bac07b94befe"],
+  "footprints": [
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "projects", "allowed_domains"],
+      "writes": [
+        "s|col|public.projects.allowed_domains",
+        "n|col|public.projects.allowed_domains",
+        "e|col|public.projects.allowed_domains"
+      ],
+      "reads": ["n|tbl|public.projects", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "projects", "filter_localhost"],
+      "writes": [
+        "s|col|public.projects.filter_localhost",
+        "n|col|public.projects.filter_localhost",
+        "e|col|public.projects.filter_localhost"
+      ],
+      "reads": ["n|tbl|public.projects", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "projects", "filter_browser_extensions"],
+      "writes": [
+        "s|col|public.projects.filter_browser_extensions",
+        "n|col|public.projects.filter_browser_extensions",
+        "e|col|public.projects.filter_browser_extensions"
+      ],
+      "reads": ["n|tbl|public.projects", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "projects", "filter_web_crawlers"],
+      "writes": [
+        "s|col|public.projects.filter_web_crawlers",
+        "n|col|public.projects.filter_web_crawlers",
+        "e|col|public.projects.filter_web_crawlers"
+      ],
+      "reads": ["n|tbl|public.projects", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "projects", "filtered_error_messages"],
+      "writes": [
+        "s|col|public.projects.filtered_error_messages",
+        "n|col|public.projects.filtered_error_messages",
+        "e|col|public.projects.filtered_error_messages"
+      ],
+      "reads": ["n|tbl|public.projects", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "projects", "filtered_releases"],
+      "writes": [
+        "s|col|public.projects.filtered_releases",
+        "n|col|public.projects.filtered_releases",
+        "e|col|public.projects.filtered_releases"
+      ],
+      "reads": ["n|tbl|public.projects", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "projects", "filtered_ips"],
+      "writes": [
+        "s|col|public.projects.filtered_ips",
+        "n|col|public.projects.filtered_ips",
+        "e|col|public.projects.filtered_ips"
+      ],
+      "reads": ["n|tbl|public.projects", "n|sch|public"]
+    },
+    {
+      "statementType": "add_column",
+      "statementTarget": ["column", "public", "projects", "filtered_transactions"],
+      "writes": [
+        "s|col|public.projects.filtered_transactions",
+        "n|col|public.projects.filtered_transactions",
+        "e|col|public.projects.filtered_transactions"
+      ],
+      "reads": ["n|tbl|public.projects", "n|sch|public"]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "projects",
+        "name": "allowed_domains",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 1,
+        "default": "'{}'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "projects",
+        "name": "filter_localhost",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "projects",
+        "name": "filter_browser_extensions",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "projects",
+        "name": "filter_web_crawlers",
+        "type": "boolean",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 0,
+        "default": "false",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "projects",
+        "name": "filtered_error_messages",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 1,
+        "default": "'{}'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "projects",
+        "name": "filtered_releases",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 1,
+        "default": "'{}'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "projects",
+        "name": "filtered_ips",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 1,
+        "default": "'{}'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    },
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "projects",
+        "name": "filtered_transactions",
+        "type": "text",
+        "typeSchema": null,
+        "notNull": true,
+        "dimensions": 1,
+        "default": "'{}'",
+        "generated": null,
+        "identity": null,
+        "entityType": "columns"
+      }
+    }
+  ]
+}

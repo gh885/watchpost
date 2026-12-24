@@ -79,7 +79,13 @@ export const configureProject = Effect.fn("projects.configure")(function* (
   yield* requirePositiveQuota(input.transactionQuotaPerHour, "transactionQuotaPerHour")
   const [row] = yield* (yield* Db)
     .update(projects)
-    .set(projectConfigPatch(input))
+    .set(
+      projectConfigPatch({
+        ...input,
+        allowedDomains: Option.none(),
+        filters: Option.none(),
+      }),
+    )
     .where(enabledProject(input.projectId))
     .returning({ configRevision: projects.configRevision })
     .pipe(atDatabase)
