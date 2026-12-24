@@ -19,6 +19,7 @@ import { Digest } from "effect/crypto"
 import { saveErrorEvent } from "./error-ingest.ts"
 import type { SaveOptions, SaveResult } from "./ingest-context.ts"
 import { symbolicateEvent } from "./symbolicate-event.ts"
+import { makeSymbolicationCache } from "./symbolication/cache.ts"
 import { saveTransaction } from "./transaction-ingest.ts"
 
 export type { SaveOptions, SaveResult }
@@ -55,15 +56,14 @@ export class EventManager extends Context.Service<
       const traces = yield* TraceStore
       const database = yield* Database
       const digest = yield* Digest.Digest
+      const symbolicationCache = yield* makeSymbolicationCache(artifacts)
       const deps = { events, attachments, feedback, issues, releases, traces, database, digest }
 
       const save = Effect.fn("EventManager.save")(function* (
         input: ProjectEvent,
         options: SaveOptions,
       ) {
-        const symbolicated = yield* symbolicateEvent(input, options.projectRoot).pipe(
-          Effect.provideService(ArtifactStore, artifacts),
-        )
+        const symbolicated = yield* symbolicateEvent(input, options.projectRoot, symbolicationCache)
         const event = yield* decodeProjectEvent(
           normalize(symbolicated, {
             now: options.receivedAt,

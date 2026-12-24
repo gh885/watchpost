@@ -26,14 +26,20 @@ export const saveTransaction = Effect.fnUntraced(function* (
   const { event: data, project_id: projectId } = event
   const complete = confirmLease(options.complete)
   const problems = detectPerformanceProblems(data, event.raw)
-  const problemHashes = yield* Effect.forEach(
-    problems,
-    (problem) =>
-      deps.digest.digestHex(
-        Digest.sha256,
-        textEncoder.encode(`${problem.type}:${problem.fingerprint}`),
+  const [problemHashes, compressedRaw] = yield* Effect.all(
+    [
+      Effect.forEach(
+        problems,
+        (problem) =>
+          deps.digest.digestHex(
+            Digest.sha256,
+            textEncoder.encode(`${problem.type}:${problem.fingerprint}`),
+          ),
+        { concurrency: 1 },
       ),
-    { concurrency: 1 },
+      deps.events.compressBody(event.raw),
+    ],
+    { concurrency: 2 },
   )
   const userKey = eventColumns(event.raw).user
   return yield* deps.database
@@ -45,7 +51,7 @@ export const saveTransaction = Effect.fnUntraced(function* (
           raw: event.raw,
           receivedAt: options.receivedAt,
         })
-        yield* deps.events.writeBody(event, options.receivedAt)
+        yield* deps.events.writeBody(event, options.receivedAt, compressedRaw)
         if (result.created) {
           const environment = Option.fromUndefinedOr(data.environment)
           const releaseVersion = Option.fromUndefinedOr(data.release)

@@ -169,59 +169,74 @@ export const recordIssue = Effect.fn("IssueStore.record")(function* (
     eq(groupHashes.strategy, input.strategy),
     eq(groupHashes.hash, input.hash),
   )
-  yield* db
-    .insert(groupHashes)
-    .values({ projectId: input.projectId, strategy: input.strategy, hash: input.hash })
-    .onConflictDoNothing()
-    .pipe(atDatabase)
-  const [locked] = yield* db
+  const [shared] = yield* db
     .select()
     .from(groupHashes)
     .where(identity)
-    .for("update")
+    .for("share")
     .pipe(atDatabase)
-  if (locked === undefined) return yield* new UnavailableError({ reason: "指纹锁定失败" })
-  const hash = yield* decodeGroupHash(locked)
+  const sharedHash = shared === undefined ? undefined : yield* decodeGroupHash(shared)
 
   let issueId: IssueId
   let isNew: boolean
   let followUp: IssueAction | undefined
 
-  if (hash.issueId === null) {
-    const values = yield* encodeIssueInsert({
-      projectId: input.projectId,
-      type: input.type,
-      issueCategory: input.issueCategory ?? "error",
-      issueType: input.issueType ?? "error",
-      title: input.title,
-      location: input.location,
-      level: input.level,
-      ignoreState: Option.none(),
-      firstSeen: input.timestamp,
-      lastSeen: input.timestamp,
-      representativeEventId: input.eventId,
-    }).pipe(atDecode)
-    const [row] = yield* db
-      .insert(issues)
-      .values(values)
-      .returning({ id: issues.id })
-      .pipe(atDatabase)
-    if (row === undefined) return yield* new UnavailableError({ reason: "Issue 写入没有返回行" })
-    yield* db.update(groupHashes).set({ issueId: row.id }).where(identity).pipe(atDatabase)
-    issueId = yield* decodeIssueId(row.id)
-    isNew = true
-    followUp = {
-      type: "issue_created",
-      issueId,
-      eventId: input.eventId,
-      timestamp: input.timestamp,
-      environment: input.environment,
-    }
-  } else {
-    const result = yield* recordExistingIssue(db, events, hash.issueId, input)
+  if (sharedHash !== undefined && sharedHash.issueId !== null) {
+    const result = yield* recordExistingIssue(db, events, sharedHash.issueId, input)
     issueId = result.issueId
     isNew = false
     followUp = result.followUp
+  } else {
+    yield* db
+      .insert(groupHashes)
+      .values({ projectId: input.projectId, strategy: input.strategy, hash: input.hash })
+      .onConflictDoNothing()
+      .pipe(atDatabase)
+    const [locked] = yield* db
+      .select()
+      .from(groupHashes)
+      .where(identity)
+      .for("update")
+      .pipe(atDatabase)
+    if (locked === undefined) return yield* new UnavailableError({ reason: "指纹锁定失败" })
+    const hash = yield* decodeGroupHash(locked)
+
+    if (hash.issueId === null) {
+      const values = yield* encodeIssueInsert({
+        projectId: input.projectId,
+        type: input.type,
+        issueCategory: input.issueCategory ?? "error",
+        issueType: input.issueType ?? "error",
+        title: input.title,
+        location: input.location,
+        level: input.level,
+        ignoreState: Option.none(),
+        firstSeen: input.timestamp,
+        lastSeen: input.timestamp,
+        representativeEventId: input.eventId,
+      }).pipe(atDecode)
+      const [row] = yield* db
+        .insert(issues)
+        .values(values)
+        .returning({ id: issues.id })
+        .pipe(atDatabase)
+      if (row === undefined) return yield* new UnavailableError({ reason: "Issue 写入没有返回行" })
+      yield* db.update(groupHashes).set({ issueId: row.id }).where(identity).pipe(atDatabase)
+      issueId = yield* decodeIssueId(row.id)
+      isNew = true
+      followUp = {
+        type: "issue_created",
+        issueId,
+        eventId: input.eventId,
+        timestamp: input.timestamp,
+        environment: input.environment,
+      }
+    } else {
+      const result = yield* recordExistingIssue(db, events, hash.issueId, input)
+      issueId = result.issueId
+      isNew = false
+      followUp = result.followUp
+    }
   }
 
   const ingest = (action: IssueAction) =>

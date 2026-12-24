@@ -25,7 +25,7 @@ import { parseEventSearch, requireValidSearchDiagnostics } from "@watchpost/sear
 import { and, asc, desc, eq, gte, inArray, lt, sql } from "drizzle-orm"
 import { Effect, Layer, Option } from "effect"
 
-import { getNode, putNode } from "../nodes/postgres.ts"
+import { compressNode, getNode, putNode } from "../nodes/postgres.ts"
 import { eventNodes } from "../nodes/tables.ts"
 import {
   EventSummarySchema,
@@ -134,6 +134,7 @@ export const eventStoreLayer = Layer.succeed(
         eventId: event.event.event_id,
         raw: event.raw,
         receivedAt: toDate(metadata.receivedAt),
+        ...(metadata.compressedRaw !== undefined ? { compressed: metadata.compressedRaw } : {}),
       })
       return undefined
     }),
@@ -289,12 +290,14 @@ export const eventStoreLayer = Layer.succeed(
       }
       return counts
     }),
-    writeBody: Effect.fn("EventStore.writeBody")(function* (event, receivedAt) {
+    compressBody: compressNode,
+    writeBody: Effect.fn("EventStore.writeBody")(function* (event, receivedAt, compressedRaw) {
       yield* putNode(yield* Db, {
         projectId: event.project_id,
         eventId: event.event.event_id,
         raw: event.raw,
         receivedAt: toDate(receivedAt),
+        ...(compressedRaw !== undefined ? { compressed: compressedRaw } : {}),
       })
     }),
     prune: Effect.fn("EventStore.prune")(function* (before, batchSize) {

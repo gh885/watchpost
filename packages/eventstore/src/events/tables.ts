@@ -72,11 +72,9 @@ export const events = snakeCase.table(
       table.receivedAt.desc(),
       table.id.desc(),
     ),
-    index("events_project_trace_id_idx").on(table.projectId, table.traceId),
     index("events_trace_id_idx")
       .on(table.traceId, table.timestamp, table.eventId)
       .where(sql`${table.traceId} is not null`),
-    index("events_project_issue_user_key_idx").on(table.projectId, table.issueId, table.userKey),
     index("events_project_issue_received_at_idx").on(
       table.projectId,
       table.issueId,
@@ -88,11 +86,6 @@ export const events = snakeCase.table(
       table.issueId,
       table.timestamp,
       table.eventId,
-    ),
-    index("events_project_environment_timestamp_idx").on(
-      table.projectId,
-      table.environment,
-      table.timestamp,
     ),
     check("events_config_revision_check", sql`${table.configRevision} > 0`),
   ],

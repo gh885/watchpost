@@ -23,7 +23,7 @@ import {
 
 const EMPTY_CONTEXT: SourceContext = { context_line: "", pre_context: [], post_context: [] }
 
-type Resolution =
+export type BundleResolution =
   | {
       readonly kind: "resolved"
       readonly bundle: BundleSource
@@ -31,8 +31,10 @@ type Resolution =
     }
   | { readonly kind: "bundle_missing" | "sourcemap_missing" | "sourcemap_invalid" }
 
-const resolveUncached = (debugId: string, lookup: BundleLookup): Resolution => {
-  const bundle = lookup(debugId)
+export const resolveSourcemap = (
+  debugId: string,
+  bundle: Option.Option<BundleSource>,
+): BundleResolution => {
   if (Option.isNone(bundle)) return { kind: "bundle_missing" }
   const entry = sourcemapEntryFor(bundle.value, debugId)
   if (Option.isNone(entry)) return { kind: "sourcemap_missing" }
@@ -41,18 +43,6 @@ const resolveUncached = (debugId: string, lookup: BundleLookup): Resolution => {
   )
   if (Option.isNone(trace)) return { kind: "sourcemap_invalid" }
   return { kind: "resolved", bundle: bundle.value, trace: trace.value }
-}
-
-const resolveBundle = (
-  debugId: string,
-  lookup: BundleLookup,
-  cache: Map<string, Resolution>,
-): Resolution => {
-  const cached = cache.get(debugId)
-  if (cached !== undefined) return cached
-  const resolution = resolveUncached(debugId, lookup)
-  cache.set(debugId, resolution)
-  return resolution
 }
 
 const symbolicatedFrame = (
@@ -74,13 +64,12 @@ const symbolicatedFrame = (
   return fn === undefined ? resolved : { ...resolved, function: fn }
 }
 
-export const symbolicateStacktrace = (
+export const symbolicateStacktraceWith = (
   frames: readonly Frame[],
   images: readonly DebugImage[],
-  lookup: BundleLookup,
+  resolve: (debugId: string) => BundleResolution,
 ): SymbolicationResult => {
   const issues: SymbolicationIssue[] = []
-  const cache = new Map<string, Resolution>()
 
   const resolved = frames.map((frame): Frame | SymbolicatedFrame => {
     const path = frame.abs_path ?? frame.filename
@@ -97,7 +86,7 @@ export const symbolicateStacktrace = (
     if (frame.lineno === undefined || frame.colno === undefined) {
       return fail("frame_without_debug_id", image.debugId)
     }
-    const resolution = resolveBundle(image.debugId, lookup, cache)
+    const resolution = resolve(image.debugId)
     if (resolution.kind !== "resolved") return fail(resolution.kind, image.debugId)
     const position = originalPosition(resolution.trace, frame.lineno, frame.colno)
     if (Option.isNone(position)) return fail("position_not_found", image.debugId)
@@ -111,4 +100,19 @@ export const symbolicateStacktrace = (
   })
 
   return { frames: resolved, issues }
+}
+
+export const symbolicateStacktrace = (
+  frames: readonly Frame[],
+  images: readonly DebugImage[],
+  lookup: BundleLookup,
+): SymbolicationResult => {
+  const cache = new Map<string, BundleResolution>()
+  return symbolicateStacktraceWith(frames, images, (debugId) => {
+    const cached = cache.get(debugId)
+    if (cached !== undefined) return cached
+    const resolution = resolveSourcemap(debugId, lookup(debugId))
+    cache.set(debugId, resolution)
+    return resolution
+  })
 }

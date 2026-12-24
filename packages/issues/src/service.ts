@@ -1,6 +1,7 @@
 export {
   ActionLog,
   type ActionError,
+  type OccurrenceCountQuery,
   type ReadOptions,
   type RecordActionInput,
 } from "./action-log/service.ts"

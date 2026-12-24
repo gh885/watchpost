@@ -25,7 +25,13 @@ import {
   type RecordedAction,
   RecordedActionSchema,
 } from "./model.ts"
-import { ActionLog, type ActionError, type ReadOptions, type RecordActionInput } from "./service.ts"
+import {
+  ActionLog,
+  type ActionError,
+  type OccurrenceCountQuery,
+  type ReadOptions,
+  type RecordActionInput,
+} from "./service.ts"
 import { actionLogCursors, issueActionLog } from "./tables.ts"
 
 const encodeAction = Schema.encodeEffect(IssueActionSchema)
@@ -168,6 +174,36 @@ const countOccurrences = Effect.fn("ActionLog.countOccurrences")(function* (
   return row?.value ?? 0
 })
 
+const countOccurrencesBatch = Effect.fn("ActionLog.countOccurrencesBatch")(function* (
+  queries: readonly OccurrenceCountQuery[],
+) {
+  if (queries.length === 0) return []
+  const values = sql.join(
+    queries.map(
+      (query, index) =>
+        sql`(${index}::int, ${query.issueId}::uuid, ${toDate(query.since)}::timestamptz, ${Option.getOrNull(query.environment)}::text)`,
+    ),
+    sql`, `,
+  )
+  const result = yield* (yield* Db)
+    .execute<{ readonly idx: number; readonly value: number }>(
+      sql`select q.idx::int as idx, count(l.id)::int as value
+          from (values ${values}) as q(idx, issue_id, since, env)
+          left join ${issueActionLog} l
+            on l.issue_id = q.issue_id
+            and l.type = 'event_counted'
+            and l.occurred_at >= q.since
+            and (q.env is null or l.data ->> 'environment' = q.env)
+          group by q.idx`,
+    )
+    .pipe(atDatabase)
+  const counts = Array.from({ length: queries.length }, () => 0)
+  for (const row of result.rows) {
+    if (row.idx >= 0 && row.idx < counts.length) counts[row.idx] = row.value
+  }
+  return counts
+})
+
 const cursor = Effect.fn("ActionLog.cursor")(function* (name: string) {
   const [row] = yield* (yield* Db)
     .select({
@@ -207,5 +243,13 @@ const pruneOccurrences = Effect.fn("ActionLog.pruneOccurrences")(function* (
 
 export const actionLogLayer = Layer.succeed(
   ActionLog,
-  ActionLog.of({ read, listForIssue, cursor, countOccurrences, advance, pruneOccurrences }),
+  ActionLog.of({
+    read,
+    listForIssue,
+    cursor,
+    countOccurrences,
+    countOccurrencesBatch,
+    advance,
+    pruneOccurrences,
+  }),
 )

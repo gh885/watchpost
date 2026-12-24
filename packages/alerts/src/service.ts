@@ -13,11 +13,13 @@ export {
 } from "./outbox/service.ts"
 export {
   AlertStore,
+  ruleIssueKey,
   type AlertError,
   type AlertHit,
   type AlertStoreError,
   type CreateRuleInput,
   type HitInput,
+  type RuleIssuePair,
   type RuleStats,
   type UpdateRuleInput,
 } from "./rule/service.ts"
