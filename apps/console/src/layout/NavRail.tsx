@@ -4,9 +4,9 @@ import { IconCircleDashed } from "@sentry/icons/circleDashed"
 import { IconEllipsis } from "@sentry/icons/ellipsis"
 import { IconLightning } from "@sentry/icons/lightning"
 import { IconMenu } from "@sentry/icons/menu"
-import { IconQuestion } from "@sentry/icons/question"
 import { IconSearch } from "@sentry/icons/search"
 import { IconSettings } from "@sentry/icons/settings"
+import { IconSupport } from "@sentry/icons/support"
 import { Link, linkOptions, useParams } from "@tanstack/react-router"
 import type { ComponentType } from "react"
 import { useTranslation } from "react-i18next"
@@ -265,7 +265,7 @@ function NavigationTools({ mobile = false }: { readonly mobile?: boolean }) {
               toast.add({ title: t("preview.description") })
             }}
           >
-            <IconQuestion aria-hidden="true" />
+            <IconSupport aria-hidden="true" />
             {t("actions.help")}
           </DropdownMenuItem>
           <DropdownMenuItem
