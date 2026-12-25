@@ -1,5 +1,5 @@
 export { isPrivateIpAddress, stripIpv6Brackets } from "./channel/ip-address.ts"
-export { validateWebhookUrl } from "./channel/webhook.ts"
+export { validateAlertActions, validateWebhookUrl } from "./channel/webhook.ts"
 export {
   NotificationOutbox,
   type Delivery,

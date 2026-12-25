@@ -9,10 +9,17 @@ import {
   replayFailedIngest,
   type IngestQueueTopic,
 } from "@watchpost/inbox/db"
-import { Console, Effect, Option, Schema } from "effect"
-import { Command, Flag } from "effect/cli"
+import { Effect, Option, Schema } from "effect"
+import { CliError, Command, Flag } from "effect/cli"
 
-import { logJson, runCli } from "../cli.ts"
+import {
+  dryRunFlag,
+  positiveIntSchema,
+  printJson,
+  uuidSchema,
+  withCliError,
+  yesFlag,
+} from "../cli.ts"
 
 const QUEUE_NAMES = ["ingest-error", "ingest-transaction", "ingest-item", "notification"] as const
 type QueueName = (typeof QUEUE_NAMES)[number]
@@ -23,11 +30,8 @@ const ingestTopicOf = (queue: Exclude<QueueName, "notification">): IngestQueueTo
   return "error"
 }
 
-const uuidSchema = Schema.String.check(Schema.isUUID())
-const positiveInt = Schema.Int.check(Schema.isGreaterThan(0))
-
 const StateCountSchema = Schema.Struct({ state: Schema.String, count: Schema.Int })
-const printStatus = logJson(
+const printStatus = printJson(
   Schema.Struct({
     ingestError: Schema.Array(StateCountSchema),
     ingestTransaction: Schema.Array(StateCountSchema),
@@ -35,79 +39,126 @@ const printStatus = logJson(
     notification: Schema.Array(StateCountSchema),
   }),
 )
-const printFailedIngest = logJson(
-  Schema.Struct({
-    id: Schema.String,
-    projectId: Schema.String,
-    key: Schema.String,
-    attempts: Schema.Int,
-    lastError: Schema.NullOr(Schema.String),
-    availableAt: Schema.Finite,
-  }),
+const FailedIngestSchema = Schema.Struct({
+  id: Schema.String,
+  projectId: Schema.String,
+  key: Schema.String,
+  attempts: Schema.Int,
+  lastError: Schema.NullOr(Schema.String),
+  availableAt: Schema.Finite,
+})
+const FailedNotificationSchema = Schema.Struct({
+  id: Schema.String,
+  ruleId: Schema.String,
+  hitId: Schema.String,
+  attempts: Schema.Int,
+  lastError: Schema.NullOr(Schema.String),
+  availableAt: Schema.Finite,
+})
+const printFailedIngest = printJson(
+  Schema.Struct({ queue: Schema.String, items: Schema.Array(FailedIngestSchema) }),
 )
-const printFailedNotification = logJson(
-  Schema.Struct({
-    id: Schema.String,
-    ruleId: Schema.String,
-    hitId: Schema.String,
-    attempts: Schema.Int,
-    lastError: Schema.NullOr(Schema.String),
-    availableAt: Schema.Finite,
-  }),
+const printFailedNotification = printJson(
+  Schema.Struct({ queue: Schema.String, items: Schema.Array(FailedNotificationSchema) }),
 )
-const printReplay = logJson(Schema.Struct({ queue: Schema.String, replayed: Schema.Int }))
+const printReplay = printJson(Schema.Struct({ queue: Schema.String, replayed: Schema.Int }))
+const printReplayPreview = printJson(
+  Schema.Struct({ queue: Schema.String, dryRun: Schema.Boolean, failed: Schema.Int }),
+)
 
-const status = Command.make(
-  "status",
-  {},
-  Effect.fn("ops.queueStatus")(function* () {
-    const ingestError = yield* ingestQueueStats("error").pipe(Effect.orDie)
-    const ingestTransaction = yield* ingestQueueStats("transaction").pipe(Effect.orDie)
-    const ingestItem = yield* ingestQueueStats("item").pipe(Effect.orDie)
-    const notification = yield* notificationQueueStats().pipe(Effect.orDie)
-    yield* printStatus({ ingestError, ingestTransaction, ingestItem, notification })
-  }),
-)
+const status = Command.make("status", {}, () =>
+  withCliError(
+    Effect.gen(function* () {
+      const [ingestError, ingestTransaction, ingestItem, notification] = yield* Effect.all(
+        [
+          ingestQueueStats("error"),
+          ingestQueueStats("transaction"),
+          ingestQueueStats("item"),
+          notificationQueueStats(),
+        ],
+        { concurrency: 4 },
+      )
+      yield* printStatus({ ingestError, ingestTransaction, ingestItem, notification })
+    }).pipe(Effect.withSpan("ops.queueStatus")),
+  ),
+).pipe(Command.withDescription("查看各队列状态计数"))
 
 const failed = Command.make(
   "failed",
   {
     queue: Flag.Literals("queue", QUEUE_NAMES),
-    limit: Flag.Int("limit").pipe(Flag.withSchema(positiveInt), Flag.withDefault(50)),
+    limit: Flag.Int("limit").pipe(Flag.withSchema(positiveIntSchema), Flag.withDefault(50)),
   },
-  Effect.fn("ops.queueFailed")(function* ({ queue, limit }) {
-    if (queue !== "notification") {
-      const rows = yield* listFailedIngest(ingestTopicOf(queue), limit).pipe(Effect.orDie)
-      yield* Effect.forEach(rows, printFailedIngest, { discard: true, concurrency: 1 })
-      yield* Console.log(`${rows.length} 条失败的 ${queue} 任务`)
-      return
-    }
-    const rows = yield* listFailedNotifications(limit).pipe(Effect.orDie)
-    yield* Effect.forEach(rows, printFailedNotification, { discard: true, concurrency: 1 })
-    yield* Console.log(`${rows.length} 条失败的通知任务`)
-  }),
-)
+  (input) =>
+    withCliError(
+      Effect.gen(function* () {
+        if (input.queue === "notification") {
+          const items = yield* listFailedNotifications(input.limit)
+          yield* printFailedNotification({ queue: input.queue, items })
+          return
+        }
+        const items = yield* listFailedIngest(ingestTopicOf(input.queue), input.limit)
+        yield* printFailedIngest({ queue: input.queue, items })
+      }).pipe(Effect.withSpan("ops.queueFailed")),
+    ),
+).pipe(Command.withDescription("列出失败任务"))
+
+type ReplayFlags = {
+  readonly id: Option.Option<string>
+  readonly all: boolean
+  readonly dryRun: boolean
+  readonly yes: boolean
+}
+
+const replayError = (input: ReplayFlags): string | undefined => {
+  if (Option.isNone(input.id) && !input.all) return "必须指定 --id <uuid> 或 --all"
+  if (Option.isSome(input.id) && input.all) return "不能同时指定 --id 与 --all"
+  if (input.dryRun && !input.all) return "--dry-run 仅支持与 --all 一起使用"
+  if (input.all && !input.dryRun && !input.yes) {
+    return "重放全部失败任务需要 --yes（可先用 --dry-run 预览数量）"
+  }
+  return undefined
+}
 
 const replay = Command.make(
   "replay",
   {
     queue: Flag.Literals("queue", QUEUE_NAMES),
     id: Flag.String("id").pipe(Flag.withSchema(uuidSchema), Flag.optional),
-    all: Flag.Boolean("all"),
+    all: Flag.Boolean("all").pipe(Flag.withDefault(false)),
+    dryRun: dryRunFlag,
+    yes: yesFlag,
   },
-  Effect.fn("ops.queueReplay")(function* ({ queue, id, all }) {
-    if (Option.isNone(id) && !all) {
-      return yield* Effect.die("必须指定 --id <uuid> 或 --all")
-    }
-    if (Option.isSome(id) && all) {
-      return yield* Effect.die("不能同时指定 --id 与 --all")
-    }
-    const replayed =
-      queue !== "notification"
-        ? yield* replayFailedIngest(ingestTopicOf(queue), id).pipe(Effect.orDie)
-        : yield* replayFailedNotifications(id).pipe(Effect.orDie)
-    return yield* printReplay({ queue, replayed })
+  (input) =>
+    withCliError(
+      Effect.gen(function* () {
+        if (input.dryRun) {
+          const counts =
+            input.queue === "notification"
+              ? yield* notificationQueueStats()
+              : yield* ingestQueueStats(ingestTopicOf(input.queue))
+          const failedCount = counts.find((entry) => entry.state === "failed")?.count ?? 0
+          yield* printReplayPreview({ queue: input.queue, dryRun: true, failed: failedCount })
+          return
+        }
+        const replayed =
+          input.queue === "notification"
+            ? yield* replayFailedNotifications(input.id)
+            : yield* replayFailedIngest(ingestTopicOf(input.queue), input.id)
+        yield* printReplay({ queue: input.queue, replayed })
+      }).pipe(Effect.withSpan("ops.queueReplay")),
+    ),
+).pipe(
+  Command.validate((input) => {
+    const message = replayError(input)
+    return message === undefined
+      ? Effect.void
+      : Effect.fail(new CliError.ValidationError({ message }))
   }),
+  Command.withDescription("重放失败任务"),
 )
 
-runCli(Command.make("queue").pipe(Command.withSubcommands([status, failed, replay])))
+export const queueCommand = Command.make("queue").pipe(
+  Command.withDescription("查看与重放失败队列"),
+  Command.withSubcommands([status, failed, replay]),
+)

@@ -12,6 +12,7 @@ export type AlertRuleId = typeof AlertRuleIdSchema.Type
 
 export const MAX_ALERT_RULE_NAME_LENGTH = 64
 export const DEFAULT_ALERT_WINDOW_SECONDS = Duration.toSeconds(Duration.hours(1))
+export const DEFAULT_ALERT_THROTTLE_SECONDS = 300
 export const MAX_ALERT_THROTTLE_SECONDS = Duration.toSeconds(Duration.days(7))
 export const MAX_ALERT_ACTIONS = 10
 

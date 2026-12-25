@@ -1,8 +1,8 @@
-import type { AlertAction, AlertRule } from "@watchpost/alerts"
+import type { AlertRule } from "@watchpost/alerts"
 import {
   AlertStore,
   NotificationOutbox,
-  validateWebhookUrl,
+  validateAlertActions,
   type RuleStats,
 } from "@watchpost/alerts/service"
 import { api, type AlertRuleView } from "@watchpost/contract"
@@ -18,19 +18,6 @@ export class WebhookPolicy extends Context.Service<
   WebhookPolicy,
   { readonly allowPrivateTargets: boolean }
 >()("watchpost/api/WebhookPolicy") {}
-
-export const validateAlertActions = (
-  actions: readonly AlertAction[],
-  policy: { readonly allowPrivateTargets: boolean },
-) =>
-  Effect.forEach(
-    actions,
-    (action) => (action.type === "webhook" ? validateWebhookUrl(action.url, policy) : Effect.void),
-    {
-      concurrency: 1,
-      discard: true,
-    },
-  )
 
 const toAlertRuleView = (rule: AlertRule, stats: RuleStats | undefined): AlertRuleView => ({
   id: rule.id,

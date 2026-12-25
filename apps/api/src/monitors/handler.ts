@@ -1,4 +1,4 @@
-import { validateWebhookUrl } from "@watchpost/alerts/service"
+import { validateAlertActions, validateWebhookUrl } from "@watchpost/alerts/service"
 import { api, type CronMonitorId, type UptimeMonitorId } from "@watchpost/contract"
 import {
   CronMonitorStore,
@@ -10,7 +10,7 @@ import type { ProjectId } from "@watchpost/projects"
 import { Effect, Option } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 
-import { WebhookPolicy, validateAlertActions } from "../alerts/handler.ts"
+import { WebhookPolicy } from "../alerts/handler.ts"
 import { requireProject } from "../auth/scopes.ts"
 import { PageSize, pagedQuery } from "../http/pagination.ts"
 

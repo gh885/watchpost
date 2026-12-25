@@ -25,7 +25,7 @@ services:
     build:
       context: .
       target: runtime
-    command: ["node", "apps/ops/src/commands/migrate.ts"]
+    command: ["node", "apps/ops/src/main.ts", "migrate"]
     restart: "no"
     depends_on:
       postgres:

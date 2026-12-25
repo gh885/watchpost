@@ -54,6 +54,7 @@ export class ActionLog extends Context.Service<
       name: string,
       position: ActionPosition,
     ) => Effect.Effect<void, ActionError, Db>
+    readonly reset: (name: string) => Effect.Effect<boolean, ActionError, Db>
     readonly pruneOccurrences: (
       before: Date,
       batchSize?: number,

@@ -229,6 +229,14 @@ const advance = Effect.fn("ActionLog.advance")(function* (name: string, position
     .pipe(atDatabase)
 })
 
+const reset = Effect.fn("ActionLog.reset")(function* (name: string) {
+  const result = yield* (yield* Db)
+    .delete(actionLogCursors)
+    .where(eq(actionLogCursors.name, name))
+    .pipe(atDatabase)
+  return (result.rowCount ?? 0) > 0
+})
+
 const pruneOccurrences = Effect.fn("ActionLog.pruneOccurrences")(function* (
   before: Date,
   batchSize?: number,
@@ -250,6 +258,7 @@ export const actionLogLayer = Layer.succeed(
     countOccurrences,
     countOccurrencesBatch,
     advance,
+    reset,
     pruneOccurrences,
   }),
 )
