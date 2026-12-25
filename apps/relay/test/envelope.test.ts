@@ -101,9 +101,10 @@ describe("readSentryAuth 协议鉴权解析不变量", () => {
     }),
   )
 
-  it.effect("非协议版本 7 必返回 UnsupportedProtocolVersion", () =>
-    Effect.gen(function* () {
-      for (const version of ["0", "5", "6", "8", "99", "v7", ""]) {
+  it.effect.each(["0", "5", "6", "8", "99", "v7", ""])(
+    "非协议版本 7（%s）必返回 UnsupportedProtocolVersion",
+    (version) =>
+      Effect.gen(function* () {
         const failure = yield* Effect.flip(
           readSentryAuth(
             makeRequest("https://relay.example/api/1/envelope/", {
@@ -112,8 +113,7 @@ describe("readSentryAuth 协议鉴权解析不变量", () => {
           ),
         )
         assert.strictEqual(failure._tag, "UnsupportedProtocolVersion")
-      }
-    }),
+      }),
   )
 })
 

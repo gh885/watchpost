@@ -494,16 +494,16 @@ describe("describe 与 eventColumns 领域投影边界", () => {
     assert.isTrue(Option.isNone(fallback.location))
   })
 
-  it("eventColumns 按约定优先级投影 user、transaction、os、browser、device 与 url 并截断超长列", () => {
-    for (const [user, expected] of [
-      [{ username: "alice", email: "a@b.com", id: "u1", ip_address: "1.1.1.1" }, "alice"],
-      [{ email: "a@b.com", id: "u1", ip_address: "1.1.1.1" }, "a@b.com"],
-      [{ id: "u1", ip_address: "1.1.1.1" }, "u1"],
-      [{ ip_address: "1.1.1.1" }, "1.1.1.1"],
-    ] as const) {
-      assert.deepStrictEqual(eventColumns({ user }).user, Option.some(expected))
-    }
+  it.each([
+    ["username", { username: "alice", email: "a@b.com", id: "u1", ip_address: "1.1.1.1" }, "alice"],
+    ["email", { email: "a@b.com", id: "u1", ip_address: "1.1.1.1" }, "a@b.com"],
+    ["id", { id: "u1", ip_address: "1.1.1.1" }, "u1"],
+    ["ip_address", { ip_address: "1.1.1.1" }, "1.1.1.1"],
+  ] as const)("eventColumns 按优先级投影 user（命中 %s）", (_field, user, expected) => {
+    assert.deepStrictEqual(eventColumns({ user }).user, Option.some(expected))
+  })
 
+  it("eventColumns 按约定优先级投影 transaction、os、browser、device 与 url 并截断超长列", () => {
     const full = eventColumns({
       transaction: "POST /checkout",
       request: { url: "https://shop.example/checkout" },
