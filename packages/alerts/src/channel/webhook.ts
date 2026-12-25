@@ -2,6 +2,7 @@ import { InvalidError } from "@watchpost/failure"
 import { Effect } from "effect"
 
 import { isPrivateIpAddress, stripIpv6Brackets } from "./ip-address.ts"
+import type { AlertAction } from "./model.ts"
 
 const BLOCKED_HOSTNAMES = new Set([
   "localhost",
@@ -45,3 +46,16 @@ export const validateWebhookUrl = (
     }
     return Effect.succeed(parsed)
   })
+
+export const validateAlertActions = (
+  actions: readonly AlertAction[],
+  options?: { readonly allowPrivateTargets?: boolean },
+): Effect.Effect<void, InvalidError> =>
+  Effect.forEach(
+    actions,
+    (action) =>
+      action.type === "webhook"
+        ? validateWebhookUrl(action.url, options).pipe(Effect.asVoid)
+        : Effect.void,
+    { concurrency: 1, discard: true },
+  )

@@ -3,6 +3,12 @@ import { Schema } from "effect"
 
 import { AuthScopeSchema } from "../access/permissions.ts"
 
+export const MAX_TOKEN_NAME_LENGTH = 100
+export const MAX_TOKEN_EXPIRES_DAYS = 365
+export const TokenExpiresInDaysSchema = Schema.Int.check(
+  Schema.isBetween({ minimum: 1, maximum: MAX_TOKEN_EXPIRES_DAYS }),
+)
+
 const TokenSubjectSchema = Schema.Union([
   Schema.Struct({ kind: Schema.Literal("user"), userId: Schema.String }),
   Schema.Struct({ kind: Schema.Literal("organization"), organizationId: Schema.String }),

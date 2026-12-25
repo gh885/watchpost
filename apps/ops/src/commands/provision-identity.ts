@@ -1,13 +1,13 @@
+import { EmailSchema } from "@watchpost/identity"
 import { provisionIdentity } from "@watchpost/identity/db"
-import { SlugSchema } from "@watchpost/projects"
+import { SlugSchema, type Slug } from "@watchpost/projects"
 import { authBaseUrl, authSecret, authTrustedOrigins } from "@watchpost/runtime"
-import { Effect, Schema } from "effect"
+import { Effect, Option, Schema } from "effect"
 import { Argument, Command, Flag } from "effect/cli"
-import { SecureRandom } from "effect/crypto"
 
-import { EmailSchema, logJson, runCli } from "../cli.ts"
+import { printJson, withCliError } from "../cli.ts"
 
-const print = logJson(
+const print = printJson(
   Schema.Struct({
     email: EmailSchema,
     password: Schema.String,
@@ -16,27 +16,29 @@ const print = logJson(
   }),
 )
 
-runCli(
-  Command.make(
-    "provision-identity",
-    {
-      email: Argument.String("email").pipe(Argument.withSchema(EmailSchema)),
-      organization: Flag.String("organization").pipe(Flag.withSchema(SlugSchema)),
-      team: Flag.String("team").pipe(Flag.withSchema(SlugSchema)),
-      password: Flag.String("password").pipe(
-        Flag.withSchema(Schema.String.check(Schema.isMinLength(8))),
-        Flag.optional,
-      ),
-    },
-    Effect.fn("ops.provisionIdentity")(function* (input) {
-      const provisioned = yield* provisionIdentity({
-        ...input,
-        secret: yield* authSecret,
-        baseUrl: yield* authBaseUrl,
-        trustedOrigins: yield* authTrustedOrigins,
-      }).pipe(Effect.orDie)
-      yield* print(provisioned)
-    }),
-  ),
-  SecureRandom.layerWebCrypto,
-)
+const run = Effect.fn("ops.provisionIdentity")(function* (input: {
+  readonly email: string
+  readonly organization: Slug
+  readonly team: Slug
+}) {
+  const provisioned = yield* provisionIdentity({
+    email: input.email,
+    organization: input.organization,
+    team: input.team,
+    password: Option.none(),
+    secret: yield* authSecret,
+    baseUrl: yield* authBaseUrl,
+    trustedOrigins: yield* authTrustedOrigins,
+  })
+  yield* print(provisioned)
+})
+
+export const provisionIdentityCommand = Command.make(
+  "provision-identity",
+  {
+    email: Argument.String("email").pipe(Argument.withSchema(EmailSchema)),
+    organization: Flag.String("organization").pipe(Flag.withSchema(SlugSchema)),
+    team: Flag.String("team").pipe(Flag.withSchema(SlugSchema)),
+  },
+  (input) => withCliError(run(input)),
+).pipe(Command.withDescription("创建用户、组织与团队并输出初始密码"))

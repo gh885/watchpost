@@ -18,6 +18,7 @@ export {
   AlertThrottleSecondsSchema,
   AlertThresholdSchema,
   AlertWindowSecondsSchema,
+  DEFAULT_ALERT_THROTTLE_SECONDS,
   DEFAULT_ALERT_WINDOW_SECONDS,
   MAX_ALERT_ACTIONS,
   MAX_ALERT_RULE_NAME_LENGTH,

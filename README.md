@@ -18,7 +18,7 @@ vp run ops#provision-project 1 --organization <organizationId> --slug demo-proje
 `provision-identity` 输出密码、`organizationId` 与 `teamId`；`provision-project` 输出 `publicKey`，DSN 为 `http://<publicKey>@localhost:4400/1`。API token 明文只显示一次：
 
 ```bash
-vp run ops#token ci --email dev@example.com --scopes event:read,event:write --projects 1
+vp run ops#issue-token ci --email dev@example.com --scopes event:read,event:write --projects 1
 ```
 
 `vp run dev` 并行启动控制台、API、relay 与 worker；控制台地址 `http://localhost:4600`，可用 `vp run dev:<service>` 单独启动。`docker compose down -v` 清库，演示数据用 `vp run demo`（仅允许本地库或库名含 `demo`，结束输出演示账号与密码），迁移用 `vp run db:generate` / `vp run db:migrate`，生产容器参考 `Dockerfile` 与 `compose.prod.yaml`。

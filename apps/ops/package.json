@@ -4,15 +4,15 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "provision-identity": "node src/commands/provision-identity.ts",
-    "token": "node src/commands/project-token.ts",
-    "org-tokens": "node src/commands/org-tokens.ts",
-    "provision-project": "node src/commands/provision-project.ts",
-    "configure-project": "node src/commands/configure-project.ts",
-    "action-log": "node src/commands/action-log.ts",
-    "alert-rule": "node src/commands/alert-rule.ts",
-    "queue": "node src/commands/queue.ts",
-    "migrate": "node src/commands/migrate.ts"
+    "provision-identity": "node src/main.ts provision-identity",
+    "issue-token": "node src/main.ts issue-token",
+    "org-tokens": "node src/main.ts org-tokens",
+    "provision-project": "node src/main.ts provision-project",
+    "configure-project": "node src/main.ts configure-project",
+    "action-log": "node src/main.ts action-log",
+    "alert-rule": "node src/main.ts alert-rule",
+    "queue": "node src/main.ts queue",
+    "migrate": "node src/main.ts migrate"
   },
   "dependencies": {
     "@effect/platform-node": "catalog:",

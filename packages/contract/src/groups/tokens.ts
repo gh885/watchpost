@@ -2,6 +2,9 @@ import {
   AUTH_SCOPE_VALUES,
   AuthScopeSchema,
   IssuedUserTokenSchema,
+  MAX_TOKEN_EXPIRES_DAYS,
+  MAX_TOKEN_NAME_LENGTH,
+  TokenExpiresInDaysSchema,
   UserTokenSchema,
 } from "@watchpost/identity"
 import { ProjectIdSchema } from "@watchpost/projects"
@@ -12,8 +15,7 @@ import { STANDARD_ERRORS } from "../authorization.ts"
 import { DeletedSchema, MAX_FILTER_LIST } from "../schema/pagination.ts"
 import { UuidSchema } from "../schema/params.ts"
 
-const MAX_TOKEN_NAME_LENGTH = 100
-export const MAX_TOKEN_EXPIRES_DAYS = 365
+export { MAX_TOKEN_EXPIRES_DAYS }
 
 export const tokensGroup = HttpApiGroup.make("tokens")
   .add(
@@ -30,9 +32,7 @@ export const tokensGroup = HttpApiGroup.make("tokens")
         projectIds: Schema.optionalKey(
           Schema.Array(ProjectIdSchema).check(Schema.isBetweenLength(1, MAX_FILTER_LIST)),
         ),
-        expiresInDays: Schema.optionalKey(
-          Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: MAX_TOKEN_EXPIRES_DAYS })),
-        ),
+        expiresInDays: Schema.optionalKey(TokenExpiresInDaysSchema),
       }),
       success: IssuedUserTokenSchema,
       error: STANDARD_ERRORS,

@@ -1,35 +1,86 @@
-import { RecordedActionSchema } from "@watchpost/issues"
-import { actionLogLayer } from "@watchpost/issues/db"
+import { ActionPositionSchema, RecordedActionSchema } from "@watchpost/issues"
 import { ActionLog } from "@watchpost/issues/service"
-import { Console, Effect } from "effect"
-import { Command, Flag } from "effect/cli"
+import { Effect, Option, Schema } from "effect"
+import { CliError, Command, Flag } from "effect/cli"
 
-import { logJson, runCli } from "../cli.ts"
+import { dryRunFlag, positiveIntSchema, printJson, withCliError, yesFlag } from "../cli.ts"
 
 const consumer = Flag.String("consumer").pipe(Flag.withDefault("worker"))
-const printAction = logJson(RecordedActionSchema)
+
+const printDump = printJson(
+  Schema.Struct({
+    actions: Schema.Array(RecordedActionSchema),
+    lastPosition: Schema.OptionFromNullOr(ActionPositionSchema),
+  }),
+)
+const printResetPreview = printJson(
+  Schema.Struct({
+    consumer: Schema.String,
+    dryRun: Schema.Boolean,
+    cursor: Schema.OptionFromNullOr(ActionPositionSchema),
+  }),
+)
+const printReset = printJson(
+  Schema.Struct({
+    consumer: Schema.String,
+    cleared: Schema.Boolean,
+  }),
+)
 
 const dump = Command.make(
   "dump",
-  { limit: Flag.Int("limit").pipe(Flag.withDefault(100)), consumer },
-  Effect.fn("ops.dumpActions")(function* ({ limit, consumer: name }) {
-    const log = yield* ActionLog
-    const cursor = yield* log.cursor(name).pipe(Effect.orDie)
-    const recorded = yield* log.read({ cursor, limit }).pipe(Effect.orDie)
-    yield* Effect.forEach(recorded, printAction, { discard: true, concurrency: 1 })
-    const last = recorded.at(-1)
-    yield* Console.log(last === undefined ? "没有可读取的活动" : `最后位置 ${last.position.id}`)
-  }),
-)
+  {
+    consumer,
+    limit: Flag.Int("limit").pipe(Flag.withSchema(positiveIntSchema), Flag.withDefault(100)),
+  },
+  (input) =>
+    withCliError(
+      Effect.gen(function* () {
+        const log = yield* ActionLog
+        const cursor = yield* log.cursor(input.consumer)
+        const actions = yield* log.read({ cursor, limit: input.limit })
+        yield* printDump({
+          actions,
+          lastPosition: Option.fromUndefinedOr(actions.at(-1)?.position),
+        })
+      }).pipe(Effect.withSpan("ops.dumpActions")),
+    ),
+).pipe(Command.withDescription("读取 action log"))
 
 const reset = Command.make(
   "reset",
-  { consumer },
-  Effect.fn("ops.resetActions")(function* ({ consumer: name }) {
-    const log = yield* ActionLog
-    yield* log.advance(name, { occurredAt: 0, id: 0 }).pipe(Effect.orDie)
-    yield* Console.log(`已把 ${name} 的游标复位到起点`)
-  }),
+  {
+    consumer,
+    dryRun: dryRunFlag,
+    yes: yesFlag,
+  },
+  (input) =>
+    withCliError(
+      Effect.gen(function* () {
+        const log = yield* ActionLog
+        if (input.dryRun) {
+          const cursor = yield* log.cursor(input.consumer)
+          yield* printResetPreview({ consumer: input.consumer, dryRun: true, cursor })
+          return
+        }
+        const cleared = yield* log.reset(input.consumer)
+        yield* printReset({ consumer: input.consumer, cleared })
+      }).pipe(Effect.withSpan("ops.resetActions")),
+    ),
+).pipe(
+  Command.validate((input) =>
+    input.dryRun || input.yes
+      ? Effect.void
+      : Effect.fail(
+          new CliError.ValidationError({
+            message: "重置游标需要 --yes（可先用 --dry-run 查看当前游标）",
+          }),
+        ),
+  ),
+  Command.withDescription("将 action log 消费者游标复位到起点"),
 )
 
-runCli(Command.make("action-log").pipe(Command.withSubcommands([dump, reset])), actionLogLayer)
+export const actionLogCommand = Command.make("action-log").pipe(
+  Command.withDescription("查看与重置 action log 游标"),
+  Command.withSubcommands([dump, reset]),
+)
