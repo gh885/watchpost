@@ -6,8 +6,8 @@ test("控制台创建告警规则后触发命中、投递失败并可通过手�
   const tenant = await env.provisionTenant({ projectSlug: "alerts-web" })
   env.webhook.enqueueStatuses([404, 200])
 
-  await signInConsole(page, env.consoleUrl, tenant)
-  await page.goto(`${env.consoleUrl}/settings/projects/${tenant.projectId}/alerts`)
+  await signInConsole(page, tenant)
+  await page.goto(`/settings/projects/${tenant.projectId}/alerts`)
 
   await page.getByRole("button", { name: "新建规则" }).click()
   await page.getByLabel("名称").fill("新问题 Webhook 告警")

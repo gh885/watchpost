@@ -8,7 +8,11 @@ export const nowSeconds = Effect.map(DateTime.now, (now) => DateTime.toEpochMill
 export const waitUntil = <A, E = never, R = never>(
   label: string,
   probe: Effect.Effect<Option.Option<A>, E, R>,
-  options?: { readonly timeoutMs?: number; readonly intervalMs?: number },
+  options?: {
+    readonly timeoutMs?: number
+    readonly intervalMs?: number
+    readonly diagnose?: Effect.Effect<string, never, R>
+  },
 ): Effect.Effect<A, E, R> => {
   const timeoutMs = options?.timeoutMs ?? 15_000
   const intervalMs = options?.intervalMs ?? 50
@@ -20,7 +24,14 @@ export const waitUntil = <A, E = never, R = never>(
     Effect.timeoutOption(Duration.millis(timeoutMs)),
     Effect.flatMap((result) =>
       Option.match(Option.flatten(result), {
-        onNone: () => Effect.die(new Error(`等待 ${label} 超时`)),
+        onNone: () =>
+          options?.diagnose === undefined
+            ? Effect.die(new Error(`等待 ${label} 超时（${String(timeoutMs)}ms）`))
+            : Effect.flatMap(
+                options.diagnose.pipe(Effect.catchDefect(() => Effect.succeed("诊断采集失败"))),
+                (detail) =>
+                  Effect.die(new Error(`等待 ${label} 超时（${String(timeoutMs)}ms）：${detail}`)),
+              ),
         onSome: Effect.succeed,
       }),
     ),

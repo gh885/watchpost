@@ -1,8 +1,11 @@
 import { resolve } from "node:path"
+import { env } from "node:process"
 
 import { antipattern, correctness, strict } from "@effect/tsgo/oxlint-presets"
 import { RECOMMENDED_RULES } from "oxlint-plugin-react-doctor"
 import { defineConfig } from "vite-plus"
+
+const isCi = env.CI !== undefined && env.CI !== "" && env.CI !== "false" && env.CI !== "0"
 
 const effectImportRestriction = {
   group: ["effect/[A-Z]*"],
@@ -722,29 +725,67 @@ export default defineConfig({
         command: "vp test",
         cache: {
           env: ["TEST_DATABASE_URL"],
-          input: [{ auto: true }, "!.fallow/**", "!test-results/**", "!coverage/**"],
+          input: [{ auto: true }, "!.fallow/**", "!.vitest/**", "!test-results/**", "!coverage/**"],
           output: [],
         },
       },
       "test:unit": {
         command: "vp test --project unit",
         cache: {
-          input: [{ auto: true }, "!.fallow/**", "!test-results/**", "!coverage/**"],
+          input: [
+            { auto: true },
+            "!.fallow/**",
+            "!.vitest/**",
+            "!test-results/**",
+            "!coverage/**",
+            "!tests/e2e/**",
+            "!tests/integration/**",
+            "!tests/fuzz/**",
+            "!docs/**",
+            "!specs/**",
+            "!apps/console/test/**/*.browser.test.tsx",
+          ],
           output: [],
         },
       },
       "test:integration": {
-        command: "vp test --project integration",
+        command: "vp test --project integration --maxWorkers 6",
         cache: {
           env: ["TEST_DATABASE_URL"],
-          input: [{ auto: true }, "!.fallow/**", "!test-results/**", "!coverage/**"],
+          input: [
+            { auto: true },
+            "!.fallow/**",
+            "!.vitest/**",
+            "!test-results/**",
+            "!coverage/**",
+            "!tests/e2e/**",
+            "!tests/fuzz/**",
+            "!docs/**",
+            "!specs/**",
+            "!apps/console/**",
+          ],
           output: [],
         },
       },
       "test:browser": {
         command: "vp test --project browser",
         cache: {
-          input: [{ auto: true }, "!.fallow/**", "!test-results/**", "!coverage/**"],
+          input: [
+            { auto: true },
+            "!.fallow/**",
+            "!.vitest/**",
+            "!test-results/**",
+            "!coverage/**",
+            "!tests/**",
+            "!docs/**",
+            "!specs/**",
+            "!drizzle/**",
+            "!apps/api/**",
+            "!apps/relay/**",
+            "!apps/worker/**",
+            "!apps/ops/**",
+            "!apps/demo/**",
+          ],
           output: [],
         },
       },
@@ -755,9 +796,14 @@ export default defineConfig({
           input: [
             { auto: true },
             "!.fallow/**",
+            "!.vitest/**",
             "!test-results/**",
             "!playwright-report/**",
             "!node_modules/.cache/watchpost-e2e-console/**",
+            "!tests/integration/**",
+            "!tests/fuzz/**",
+            "!docs/**",
+            "!specs/**",
           ],
           output: [],
         },
@@ -784,6 +830,19 @@ export default defineConfig({
   },
   test: {
     passWithNoTests: true,
+    allowOnly: !isCi,
+    reporters: isCi ? ["default", "github-actions"] : ["default"],
+    coverage: {
+      provider: "v8",
+      include: ["apps/*/src/**/*.{ts,tsx}", "packages/*/src/**/*.ts"],
+      exclude: [
+        "apps/console/src/ui/components/ui/**",
+        "apps/console/src/routeTree.gen.ts",
+        "packages/testing/**",
+        "**/*.d.ts",
+      ],
+      reporter: ["text", "lcov", "json-summary"],
+    },
     projects: [
       "./apps/console/vitest.config.ts",
       {
@@ -796,6 +855,7 @@ export default defineConfig({
           name: "unit",
           environment: "node",
           isolate: false,
+          setupFiles: ["./packages/testing/src/setup.ts"],
           include: ["packages/*/test/**/*.test.ts", "apps/*/test/**/*.test.ts"],
           exclude: ["**/*.integration.test.ts"],
         },
@@ -805,6 +865,7 @@ export default defineConfig({
           name: "integration",
           environment: "node",
           isolate: false,
+          setupFiles: ["./packages/testing/src/setup.ts"],
           include: [
             "packages/*/test/**/*.integration.test.ts",
             "apps/*/test/**/*.integration.test.ts",

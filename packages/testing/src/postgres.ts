@@ -15,11 +15,13 @@ const DATABASE_PREFIX = "watchpost_test_"
 const TEMPLATE_LOCK_KEY = 742081923
 const CLONE_MAX_ATTEMPTS = 5
 const CLONE_RETRY_DELAY_MS = 50
+const TEST_MAX_CONNECTIONS = 8
 const SAFE_IDENTIFIER = /^[a-z0-9_]+$/u
 const SAFE_COMMENT = /^[a-z0-9:-]+$/u
 const ALLOWED_HOSTS = new Set(["localhost", "127.0.0.1", "::1"])
 const WORKSPACE_ROOT = resolve(import.meta.dirname, "../../..")
 const MIGRATIONS_FOLDER = join(WORKSPACE_ROOT, "drizzle")
+const WORKER_DATABASES = new Set<string>()
 
 const envConfig = Config.all({
   testDatabaseUrl: Config.option(Config.String("TEST_DATABASE_URL")),
@@ -28,6 +30,7 @@ const envConfig = Config.all({
   rebuildTemplate: Config.Boolean("WATCHPOST_TEST_REBUILD_TEMPLATE").pipe(
     Config.withDefault(false),
   ),
+  vitestWorkerId: Config.option(Config.String("VITEST_WORKER_ID")),
 })
 
 const assertTestId = (name: string): string => {
@@ -66,7 +69,11 @@ const readTestTarget = Effect.fnUntraced(function* () {
   if (!cfg.ci && Option.isNone(explicit) && !ALLOWED_HOSTS.has(parsed.hostname)) {
     throw new Error(`测试数据库仅允许本机实例，收到主机：${parsed.hostname}`)
   }
-  return { base: parsed, rebuildTemplate: cfg.rebuildTemplate }
+  return {
+    base: parsed,
+    rebuildTemplate: cfg.rebuildTemplate,
+    vitestWorkerId: cfg.vitestWorkerId,
+  }
 }, Effect.orDie)
 
 const databaseUrlFor = (base: URL, name: string): Redacted.Redacted => {
@@ -206,17 +213,37 @@ export const cleanupTestDatabases = Effect.fn("testing.cleanupTestDatabases")(fu
   yield* runOnAdmin(base, cleanupLingeringOnAdmin())
 })
 
-const truncatePublicTables = Effect.fn("testing.truncatePublicTables")(function* () {
+const ensureWorkerDatabaseOnAdmin = Effect.fnUntraced(function* (name: string) {
+  const safe = assertTestId(name)
+  const rows = yield* queryRows(
+    sql`SELECT 1 AS found FROM pg_database WHERE datname = ${safe}`,
+    Schema.Struct({ found: Schema.Int }),
+  )
+  if (rows.length > 0) return true
+  yield* cloneFromTemplateOnAdmin(safe)
+  return false
+})
+
+const buildTruncateQuery = Effect.fn("testing.buildTruncateQuery")(function* () {
   const rows = yield* queryRows(
     sql`SELECT tablename FROM pg_tables WHERE schemaname = 'public' AND tablename <> '__drizzle_migrations' ORDER BY tablename`,
     Schema.Struct({ tablename: Schema.String }),
   )
-  if (rows.length === 0) return
-  const tables = sql.join(
-    rows.map((r) => sql.identifier(r.tablename)),
-    sql.raw(", "),
+  if (rows.length === 0) return Option.none<SQL>()
+  for (const { tablename } of rows) {
+    if (!SAFE_IDENTIFIER.test(tablename)) throw new Error(`非法表名：${tablename}`)
+  }
+  const checks = rows
+    .map(
+      ({ tablename }) =>
+        `IF EXISTS (SELECT 1 FROM "${tablename}" LIMIT 1) THEN dirty := array_append(dirty, '"${tablename}"'); END IF;`,
+    )
+    .join(" ")
+  return Option.some(
+    sql.raw(
+      `DO $$ DECLARE dirty text[] := ARRAY[]::text[]; BEGIN ${checks} IF array_length(dirty, 1) IS NOT NULL THEN EXECUTE 'TRUNCATE TABLE ' || array_to_string(dirty, ', ') || ' RESTART IDENTITY CASCADE'; END IF; END $$;`,
+    ),
   )
-  yield* execSql(sql`TRUNCATE TABLE ${tables} RESTART IDENTITY CASCADE`)
 })
 
 export class TestDatabase extends Context.Service<
@@ -226,26 +253,54 @@ export class TestDatabase extends Context.Service<
 
 export type TestPostgresServices = Db | Database | TestDatabase | SqlClient.SqlClient
 
-export const testPostgresLayer: Layer.Layer<TestPostgresServices> = Layer.unwrap(
+const makeTestDatabaseLayer = (name: string, url: Redacted.Redacted, truncateOnInit: boolean) =>
+  Layer.provideMerge(
+    Layer.effect(
+      TestDatabase,
+      Effect.gen(function* () {
+        const db = yield* Db
+        const truncateQuery = yield* buildTruncateQuery()
+        const truncate = Option.match(truncateQuery, {
+          onNone: () => Effect.void,
+          onSome: (query) => db.execute(query).pipe(Effect.asVoid, Effect.orDie),
+        })
+        if (truncateOnInit) yield* truncate
+        return TestDatabase.of({ name, url, truncate })
+      }),
+    ),
+    live({ url, maxConnections: TEST_MAX_CONNECTIONS }),
+  )
+
+const acquireIsolatedDatabase = Effect.fnUntraced(function* (base: URL) {
+  const name = `${DATABASE_PREFIX}${randomBytes(6).toString("hex")}`
+  yield* Effect.acquireRelease(
+    runOnAdmin(base, cloneFromTemplateOnAdmin(name)).pipe(Effect.as(name)),
+    (created) => runOnAdmin(base, dropDatabase(created)).pipe(Effect.ignore),
+  )
+  return makeTestDatabaseLayer(name, databaseUrlFor(base, name), false)
+})
+
+export const isolatedPostgresLayer: Layer.Layer<TestPostgresServices> = Layer.unwrap(
   Effect.gen(function* () {
     const { base } = yield* readTestTarget()
-    const name = `${DATABASE_PREFIX}${randomBytes(6).toString("hex")}`
-    yield* Effect.acquireRelease(
-      runOnAdmin(base, cloneFromTemplateOnAdmin(name)).pipe(Effect.as(name)),
-      (created) => runOnAdmin(base, dropDatabase(created)).pipe(Effect.ignore),
+    return yield* acquireIsolatedDatabase(base)
+  }),
+).pipe(Layer.provide(NodeFileSystem.layer))
+
+export const testPostgresLayer: Layer.Layer<TestPostgresServices> = Layer.unwrap(
+  Effect.gen(function* () {
+    const { base, vitestWorkerId } = yield* readTestTarget()
+    const workerId = Option.filter(
+      Option.map(vitestWorkerId, (id) => id.trim().toLowerCase()),
+      (id) => id !== "" && SAFE_IDENTIFIER.test(id),
     )
-    const url = databaseUrlFor(base, name)
-    const serviceLayer = Layer.effect(
-      TestDatabase,
-      Effect.map(Db, (db) =>
-        TestDatabase.of({
-          name,
-          url,
-          truncate: truncatePublicTables().pipe(Effect.provideService(Db, db)),
-        }),
-      ),
-    )
-    return Layer.provideMerge(serviceLayer, live({ url }))
+    if (Option.isNone(workerId)) return yield* acquireIsolatedDatabase(base)
+    const name = `${DATABASE_PREFIX}w${workerId.value}`
+    const reused = WORKER_DATABASES.has(name)
+      ? true
+      : yield* runOnAdmin(base, ensureWorkerDatabaseOnAdmin(name))
+    WORKER_DATABASES.add(name)
+    return makeTestDatabaseLayer(name, databaseUrlFor(base, name), reused)
   }),
 ).pipe(Layer.provide(NodeFileSystem.layer))
 

@@ -6,10 +6,9 @@ import type { ProbeResult, TargetConfig } from "./target-protocol.ts"
 
 export const signInConsole = async (
   page: Page,
-  consoleUrl: string,
   tenant: Pick<Tenant, "email" | "password">,
 ): Promise<void> => {
-  await page.goto(`${consoleUrl}/login`, { waitUntil: "networkidle" })
+  await page.goto("/login", { waitUntil: "networkidle" })
   const emailInput = page.getByLabel("邮箱")
   const passwordInput = page.getByLabel("密码")
   const submit = page.getByRole("button", { name: "登录" })
@@ -18,6 +17,20 @@ export const signInConsole = async (
   await passwordInput.fill(tenant.password)
   await submit.click()
   await page.waitForURL(/\/issues/u)
+}
+
+export const signInSession = async (
+  page: Page,
+  env: Pick<E2ERuntimeHandle, "apiUrl" | "consoleUrl">,
+  tenant: Pick<Tenant, "email" | "password">,
+): Promise<void> => {
+  const response = await page.request.post(`${env.apiUrl}/api/auth/sign-in/email`, {
+    headers: { origin: env.consoleUrl },
+    data: { email: tenant.email, password: tenant.password },
+  })
+  expect(response.ok(), `会话登录失败：HTTP ${response.status()} ${await response.text()}`).toBe(
+    true,
+  )
 }
 
 export const waitForEventStored = async (

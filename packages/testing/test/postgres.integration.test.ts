@@ -5,9 +5,9 @@ import { DateTime, Effect, Fiber, Layer, Schema } from "effect"
 import { TestClock } from "effect/testing"
 
 import {
+  isolatedPostgresLayer,
   queryRows,
   TestDatabase,
-  testPostgresLayer,
   withTestPostgresLayer,
 } from "../src/postgres.ts"
 
@@ -88,14 +88,14 @@ const probeIsolatedDatabase = Effect.fnUntraced(function* (index: number) {
 
 const runIsolatedDatabase = (index: number) =>
   Effect.scoped(
-    Layer.build(testPostgresLayer).pipe(
+    Layer.build(isolatedPostgresLayer).pipe(
       Effect.flatMap((context) =>
         probeIsolatedDatabase(index).pipe(Effect.provideContext(context)),
       ),
     ),
   )
 
-describe("testPostgresLayer 并发克隆隔离", () => {
+describe("isolatedPostgresLayer 并发克隆隔离", () => {
   it.live("3 个并发测试库互不冲突且数据完全隔离", () =>
     Effect.gen(function* () {
       const results = yield* Effect.forEach([0, 1, 2], runIsolatedDatabase, { concurrency: 3 })

@@ -1,4 +1,4 @@
-import { openTargetPage, signInConsole, waitForEventStored } from "./actions.ts"
+import { openTargetPage, signInSession, waitForEventStored } from "./actions.ts"
 import { expect, test } from "./fixtures.ts"
 
 test("压缩包浏览器报错通过 Debug ID 还原源码上下文并在控制台 Issue 详情可见", async ({
@@ -34,8 +34,8 @@ test("压缩包浏览器报错通过 Debug ID 还原源码上下文并在控制�
   expect(eventId).toMatch(/^[0-9a-f]{32}$/u)
   await waitForEventStored(env.apiUrl, tenant, eventId)
 
-  await signInConsole(page, env.consoleUrl, tenant)
-  await page.goto(`${env.consoleUrl}/issues?projectId=${tenant.projectId}`)
+  await signInSession(page, env, tenant)
+  await page.goto(`/issues?projectId=${tenant.projectId}`)
 
   const issueRow = page.getByText("CheckoutPaymentRejected: card-declined-smoke")
   await expect(issueRow).toBeVisible()
