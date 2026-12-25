@@ -1,13 +1,40 @@
 import { faker } from "@faker-js/faker"
-import { IssueIdSchema, ProjectIdSchema } from "@watchpost/contract"
+import {
+  EventIdSchema,
+  IssueIdSchema,
+  ProjectIdSchema,
+  type EventId,
+  type IssueId,
+  type IssueStatus,
+  type ProjectId,
+} from "@watchpost/contract"
 import { EventSchema, type Level, type RawEvent } from "@watchpost/events/interfaces"
 import { EventManager } from "@watchpost/ingest"
 import { IssueStore } from "@watchpost/issues/service"
 import { Database } from "@watchpost/postgres"
 import { DateTime, Effect, Option, Predicate, Record as EffectRecord, Schema } from "effect"
 
-import type { DemoProject } from "../scenario.ts"
+import { DEMO_RELEASES, type DemoProject } from "../scenario.ts"
 import type { DemoIdentity } from "./identity.ts"
+
+export type DemoIssueSeed = {
+  readonly issueId: IssueId
+  readonly eventId: EventId
+  readonly environment: string
+  readonly release: string
+  readonly timestamp: number
+  readonly status: IssueStatus
+  readonly title: string
+  readonly level: Level
+  readonly index: number
+}
+
+export type DemoProjectSeed = {
+  readonly project: DemoProject
+  readonly projectId: ProjectId
+  readonly issues: readonly DemoIssueSeed[]
+  readonly events: number
+}
 
 type ErrorTemplate = readonly [
   type: string,
@@ -167,11 +194,11 @@ const BREADCRUMBS: Record<DemoProject["kind"], readonly (readonly [string, strin
   ],
 }
 
-const RELEASES = ["v2.4.1", "v2.4.0"] as const
 const ISSUE_PRIORITIES = ["high", "medium", "low"] as const
 const decodeEvent = Schema.decodeUnknownEffect(EventSchema)
 const decodeProjectId = Schema.decodeUnknownEffect(ProjectIdSchema)
 const decodeIssueId = Schema.decodeUnknownEffect(IssueIdSchema)
+const decodeEventId = Schema.decodeUnknownEffect(EventIdSchema)
 
 const hex = (length: number, prefix?: string) =>
   faker.string.hexadecimal(
@@ -200,8 +227,8 @@ const baseEvent = <T extends "error" | "transaction">(
     { weight: 3, value: "staging" },
   ]),
   release: faker.helpers.weightedArrayElement([
-    { weight: 8, value: RELEASES[0] },
-    { weight: 2, value: RELEASES[1] },
+    { weight: 8, value: DEMO_RELEASES[0] },
+    { weight: 2, value: DEMO_RELEASES[1] },
   ]),
 })
 
@@ -292,7 +319,7 @@ const withPayloadExtras = (raw: RawEvent, kind: DemoProject["kind"]): RawEvent =
   }
 }
 
-const statusForIndex = (index: number) =>
+const statusForIndex = (index: number): IssueStatus =>
   index % 8 < 5 ? "unresolved" : index % 8 < 7 ? "resolved" : "ignored"
 
 export const seedProjectEvents = Effect.fn("demo.seedProjectEvents")(function* (
@@ -301,7 +328,7 @@ export const seedProjectEvents = Effect.fn("demo.seedProjectEvents")(function* (
   issueCount: number,
 ) {
   const events = yield* EventManager
-  const issues = yield* IssueStore
+  const issueStore = yield* IssueStore
   const database = yield* Database
   const projectId = yield* decodeProjectId(project.id).pipe(Effect.orDie)
   const now = DateTime.toEpochSeconds(yield* DateTime.now)
@@ -324,7 +351,8 @@ export const seedProjectEvents = Effect.fn("demo.seedProjectEvents")(function* (
   })
 
   let eventTotal = 0
-  const plans: { issueId: string; index: number }[] = []
+  const plans: DemoIssueSeed[] = []
+  const seenIssues = new Set<string>()
 
   for (let index = 0; index < issueCount; index += 1) {
     const template = templates[index % templates.length]
@@ -337,6 +365,10 @@ export const seedProjectEvents = Effect.fn("demo.seedProjectEvents")(function* (
       faker.number.int({ min: firstSeen, max: now }),
     ).toSorted((a, b) => a - b)
     let issueId: Option.Option<string> = Option.none()
+    let latestEventId: string | undefined
+    let latestTimestamp = firstSeen
+    let latestEnvironment = "production"
+    let latestRelease: string = DEMO_RELEASES[0]
     for (const timestamp of timestamps) {
       const encoded = makeErrorEvent(
         project,
@@ -347,10 +379,28 @@ export const seedProjectEvents = Effect.fn("demo.seedProjectEvents")(function* (
       )
       const result = yield* saveEvent(encoded, timestamp)
       eventTotal += 1
-      if (result.kind === "stored" && Option.isNone(issueId)) issueId = Option.some(result.issueId)
+      if (result.kind === "stored") {
+        if (Option.isNone(issueId)) issueId = Option.some(result.issueId)
+        latestEventId = result.eventId
+        latestTimestamp = timestamp
+        latestEnvironment = encoded.environment ?? "production"
+        latestRelease = encoded.release ?? DEMO_RELEASES[0]
+      }
     }
-    if (Option.isSome(issueId) && !plans.some((plan) => plan.issueId === issueId.value))
-      plans.push({ issueId: issueId.value, index })
+    if (Option.isSome(issueId) && latestEventId !== undefined && !seenIssues.has(issueId.value)) {
+      seenIssues.add(issueId.value)
+      plans.push({
+        issueId: yield* decodeIssueId(issueId.value).pipe(Effect.orDie),
+        eventId: yield* decodeEventId(latestEventId).pipe(Effect.orDie),
+        environment: latestEnvironment,
+        release: latestRelease,
+        timestamp: latestTimestamp,
+        status: statusForIndex(index),
+        title: `${template[0]}: ${template[1]}`,
+        level: template[4] ?? "error",
+        index,
+      })
+    }
   }
 
   for (const route of KIND[project.kind].routes) {
@@ -381,9 +431,9 @@ export const seedProjectEvents = Effect.fn("demo.seedProjectEvents")(function* (
 
   const assignees = [
     identity.ownerId,
-    identity.userIds["manager@watchpost.dev"],
-    identity.userIds["member-a@watchpost.dev"],
-    identity.userIds["member-b@watchpost.dev"],
+    identity.userIds.get("manager@watchpost.dev"),
+    identity.userIds.get("member-a@watchpost.dev"),
+    identity.userIds.get("member-b@watchpost.dev"),
   ]
   for (const plan of plans) {
     const priority = ISSUE_PRIORITIES[plan.index % ISSUE_PRIORITIES.length] ?? "medium"
@@ -393,13 +443,12 @@ export const seedProjectEvents = Effect.fn("demo.seedProjectEvents")(function* (
         : Option.fromUndefinedOr(assignees[plan.index % assignees.length])
     yield* database.transaction(
       Effect.gen(function* () {
-        const issueId = yield* decodeIssueId(plan.issueId).pipe(Effect.orDie)
-        yield* issues.setPriority(projectId, issueId, priority, identity.ownerId)
-        yield* issues.setAssignee(projectId, issueId, assigneeId, identity.ownerId)
-        yield* issues.setStatus(
+        yield* issueStore.setPriority(projectId, plan.issueId, priority, identity.ownerId)
+        yield* issueStore.setAssignee(projectId, plan.issueId, assigneeId, identity.ownerId)
+        yield* issueStore.setStatus(
           projectId,
-          issueId,
-          statusForIndex(plan.index),
+          plan.issueId,
+          plan.status,
           identity.ownerId,
           Option.none(),
           Option.none(),
@@ -407,5 +456,5 @@ export const seedProjectEvents = Effect.fn("demo.seedProjectEvents")(function* (
       }),
     )
   }
-  return { issues: plans.length, events: eventTotal }
+  return { project, projectId, issues: plans, events: eventTotal } satisfies DemoProjectSeed
 })

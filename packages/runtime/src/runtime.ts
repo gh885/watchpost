@@ -62,15 +62,37 @@ export const launch = <
   loadConfig: Effect.Effect<C, E>,
   buildLayer: (config: C) => Layer.Layer<never, LE>,
 ) => {
+  runWithLayer(loadConfig, buildLayer, (layer) => Layer.launch(layer))
+}
+
+export const runOnce = <
+  C extends { readonly logLevel: LogLevel.LogLevel; readonly logFormat?: LogFormat },
+  E,
+  LE,
+>(
+  loadConfig: Effect.Effect<C, E>,
+  buildLayer: (config: C) => Layer.Layer<never, LE>,
+) => {
+  runWithLayer(loadConfig, buildLayer, (layer) => Effect.scoped(Layer.build(layer)))
+}
+
+const runWithLayer = <
+  C extends { readonly logLevel: LogLevel.LogLevel; readonly logFormat?: LogFormat },
+  E,
+  A,
+  LE,
+>(
+  loadConfig: Effect.Effect<C, E>,
+  buildLayer: (config: C) => Layer.Layer<never, LE>,
+  use: (layer: Layer.Layer<never, LE>) => Effect.Effect<A, LE>,
+) => {
   NodeRuntime.runMain(
     Effect.flatMap(loadConfig, (config) => {
       const layer =
         config.logFormat === "json"
           ? buildLayer(config).pipe(Layer.provide(Logger.layer([Logger.consoleJson])))
           : buildLayer(config)
-      return Layer.launch(layer).pipe(
-        Effect.provideService(References.MinimumLogLevel, config.logLevel),
-      )
+      return use(layer).pipe(Effect.provideService(References.MinimumLogLevel, config.logLevel))
     }).pipe(Effect.provide(configProviderLayer)),
   )
 }

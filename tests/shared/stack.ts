@@ -203,6 +203,7 @@ export const provisionBaseTenant = (
       organizationId,
       slug: projectSlug,
       teamIds: [teamId],
+      platform: Option.none(),
       projectRoot,
     })
 

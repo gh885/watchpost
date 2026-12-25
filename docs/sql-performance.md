@@ -13,4 +13,4 @@
 ## 已知成本与未评估项
 
 - `issueStats` 的用户数与周期计数无时间下界，事件量增长后线性上升。
-- 指标排序（events / users / trends）用相关子查询还是预聚合派生表：样本不足决策（早期基准 4.9 ms 对 3.9 ms）。调整排序或游标前须在可复现数据（`vp run demo#demo`）上跑 `EXPLAIN (ANALYZE, BUFFERS)` 验证收益与等价性。
+- 指标排序（events / users / trends）用相关子查询还是预聚合派生表：样本不足决策（早期基准 4.9 ms 对 3.9 ms）。调整排序或游标前须在可复现数据（`vp run demo`）上跑 `EXPLAIN (ANALYZE, BUFFERS)` 验证收益与等价性。

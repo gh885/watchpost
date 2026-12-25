@@ -7,16 +7,20 @@
     "demo": "node src/main.ts"
   },
   "dependencies": {
-    "@effect/platform-node": "catalog:",
     "@faker-js/faker": "catalog:",
+    "@watchpost/alerts": "workspace:*",
     "@watchpost/contract": "workspace:*",
     "@watchpost/events": "workspace:*",
+    "@watchpost/eventstore": "workspace:*",
     "@watchpost/identity": "workspace:*",
+    "@watchpost/inbox": "workspace:*",
     "@watchpost/ingest": "workspace:*",
     "@watchpost/issues": "workspace:*",
+    "@watchpost/monitors": "workspace:*",
     "@watchpost/postgres": "workspace:*",
+    "@watchpost/projects": "workspace:*",
+    "@watchpost/releases": "workspace:*",
     "@watchpost/runtime": "workspace:*",
-    "better-auth-effect": "catalog:",
     "effect": "catalog:"
   },
   "devDependencies": {
