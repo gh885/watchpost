@@ -1,16 +1,12 @@
 import "#/styles.css"
 import { ProjectIdSchema, StoredEventSchema, type StoredEvent } from "@watchpost/contract"
 import { Option, Schema } from "effect"
-import { act } from "react"
 import { createRoot, type Root } from "react-dom/client"
 import { afterEach, beforeEach, describe, expect, it } from "vite-plus/test"
+import { page, type Locator } from "vite-plus/test/browser"
 
 import { EventBody } from "#/domains/events/detail/EventBody.tsx"
 import { getI18n } from "#/shared/i18n/i18n.ts"
-
-declare global {
-  var IS_REACT_ACT_ENVIRONMENT: boolean
-}
 
 const STICKY_OFFSET = 136
 
@@ -63,11 +59,11 @@ const storedEvent = (): StoredEvent =>
 
 let host: HTMLDivElement
 let reactRoot: Root
+let i18n: ReturnType<typeof getI18n>
 
 beforeEach(async () => {
-  globalThis.IS_REACT_ACT_ENVIRONMENT = true
   await document.fonts.ready
-  getI18n()
+  i18n = getI18n()
   window.localStorage.clear()
   window.history.replaceState(null, "", "/")
   host = document.createElement("div")
@@ -76,52 +72,42 @@ beforeEach(async () => {
 })
 
 afterEach(() => {
-  act(() => {
-    reactRoot.unmount()
-  })
+  reactRoot.unmount()
   host.remove()
 })
 
-const requiredElement = <T extends HTMLElement>(
-  parent: ParentNode,
-  selector: string,
-  ctor: abstract new (...args: never[]) => T,
-): T => {
-  const element = parent.querySelector(selector)
-  if (!(element instanceof ctor)) throw new Error(`找不到元素：${selector}`)
-  return element
+const renderBody = async (): Promise<Locator> => {
+  reactRoot.render(
+    <div
+      data-testid="scroll-container"
+      className="overflow-y-auto overscroll-contain scroll-pt-34"
+      style={{ height: "500px" }}
+    >
+      <div style={{ height: "320px" }} />
+      <div className="console-issue-detail flex min-h-full flex-col bg-card">
+        <EventBody event={storedEvent()} projectId={projectId} onShowTag={() => undefined} />
+      </div>
+      <div style={{ height: "600px" }} />
+    </div>,
+  )
+  const container = page.getByTestId("scroll-container")
+  await expect.element(container).toBeVisible()
+  return container
 }
 
-const renderBody = (): HTMLElement => {
-  act(() => {
-    reactRoot.render(
-      <div
-        data-testid="scroll-container"
-        className="overflow-y-auto overscroll-contain scroll-pt-34"
-        style={{ height: "500px" }}
-      >
-        <div style={{ height: "320px" }} />
-        <div className="console-issue-detail flex min-h-full flex-col bg-card">
-          <EventBody event={storedEvent()} projectId={projectId} onShowTag={() => undefined} />
-        </div>
-        <div style={{ height: "600px" }} />
-      </div>,
-    )
-  })
-  return requiredElement(host, '[data-testid="scroll-container"]', HTMLElement)
+const clickJump = async (name: string): Promise<void> => {
+  await page
+    .getByRole("navigation", { name: i18n.t("issues:detail.event.jumpTo") })
+    .getByRole("link", { name })
+    .click()
 }
 
-const clickJump = (id: string): void => {
-  const link = requiredElement(host, `a[href="#${id}"]`, HTMLAnchorElement)
-  act(() => {
-    link.click()
-  })
-}
+const alignmentError = (container: Locator, target: Locator): number =>
+  target.element().getBoundingClientRect().top -
+  container.element().getBoundingClientRect().top -
+  STICKY_OFFSET
 
-const alignmentError = (container: HTMLElement, target: HTMLElement): number =>
-  target.getBoundingClientRect().top - container.getBoundingClientRect().top - STICKY_OFFSET
-
-const expectAligned = async (container: HTMLElement, target: HTMLElement): Promise<void> => {
+const expectAligned = async (container: Locator, target: Locator): Promise<void> => {
   await expect
     .poll(() => Math.abs(alignmentError(container, target)), { timeout: 2_000 })
     .toBeLessThan(1)
@@ -129,33 +115,33 @@ const expectAligned = async (container: HTMLElement, target: HTMLElement): Promi
 
 describe("Issue 详情页 jump to 定位", () => {
   it("点击跳转后目标区块对齐 sticky 头部下方，不被 scroll-padding 重复偏移", async () => {
-    const container = renderBody()
-    clickJump("highlights")
-    const target = requiredElement(container, "#highlights", HTMLElement)
-    await expectAligned(container, target)
+    const highlightsLabel = i18n.t("issues:detail.event.highlights")
+    const container = await renderBody()
+    await clickJump(highlightsLabel)
+    await expectAligned(container, page.getByRole("region", { name: highlightsLabel }))
   })
 
   it("跳过后面的 deferred 区块时也落在准确位置", async () => {
-    const container = renderBody()
-    clickJump("context")
-    const target = requiredElement(container, "#context", HTMLElement)
-    await expectAligned(container, target)
+    const contextLabel = i18n.t("issues:detail.event.context")
+    const container = await renderBody()
+    await clickJump(contextLabel)
+    await expectAligned(container, page.getByRole("region", { name: contextLabel }))
   })
 
   it("目标区块折叠时点击跳转会展开并正确定位", async () => {
-    const container = renderBody()
-    const target = requiredElement(container, "#context", HTMLElement)
-    const trigger = requiredElement(
-      target,
-      '[data-slot="event-section-trigger"]',
-      HTMLButtonElement,
-    )
-    act(() => {
-      trigger.click()
+    const contextLabel = i18n.t("issues:detail.event.context")
+    const container = await renderBody()
+    const target = page.getByRole("region", { name: contextLabel })
+    const collapseButton = target.getByRole("button", {
+      name: i18n.t("issues:detail.event.collapseSection", { title: contextLabel }),
     })
-    expect(trigger.getAttribute("aria-expanded")).toBe("false")
-    clickJump("context")
-    await expect.poll(() => trigger.getAttribute("aria-expanded")).toBe("true")
+    await collapseButton.click()
+    const expandButton = target.getByRole("button", {
+      name: i18n.t("issues:detail.event.expandSection", { title: contextLabel }),
+    })
+    await expect.element(expandButton).toHaveAttribute("aria-expanded", "false")
+    await clickJump(contextLabel)
+    await expect.element(collapseButton).toHaveAttribute("aria-expanded", "true")
     await expectAligned(container, target)
   })
 })

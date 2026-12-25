@@ -4,7 +4,7 @@
 
 ## 编写约定
 
-- 从规格与不变量断言，中文描述；纯逻辑优先 PBT（`it.effect.prop`）。
+- 从规格与不变量断言，中文描述；纯逻辑优先 PBT（`it.prop` / `it.effect.prop`）。
 - 时序用 `TestClock`，数据库提交窗口通过 SQL 移出 `occurred_at`。
 - 冻结语料（`tests/fixtures/`）变动须独立评审；协议 Schema 直接复用 `@watchpost/contract` 或领域包。
 

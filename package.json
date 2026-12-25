@@ -34,7 +34,6 @@
     "@watchpost/contract": "workspace:*",
     "@watchpost/envelope": "workspace:*",
     "@watchpost/events": "workspace:*",
-    "@watchpost/eventstore": "workspace:*",
     "@watchpost/identity": "workspace:*",
     "@watchpost/inbox": "workspace:*",
     "@watchpost/ingest": "workspace:*",

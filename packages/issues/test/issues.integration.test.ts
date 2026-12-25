@@ -2,7 +2,7 @@ import { assert, describe } from "@effect/vitest"
 import { EventIdSchema, type EventId, type Location } from "@watchpost/events/interfaces"
 import { Db, toDate } from "@watchpost/postgres"
 import { ProjectIdSchema, type ProjectId } from "@watchpost/projects"
-import { collectCursorPages, expectFailure, makeDecoder } from "@watchpost/testing/effect"
+import { collectCursorPages, makeDecoder } from "@watchpost/testing/effect"
 import { inTx, queryRows, withTestPostgresLayer } from "@watchpost/testing/postgres"
 import type { Cursor } from "@watchpost/wire"
 import { eq, sql } from "drizzle-orm"
@@ -282,7 +282,7 @@ withTestPostgresLayer("IssueStore 与 ActionLog 存储不变量", issuesLayer, (
           ),
         )
 
-        const failure = yield* expectFailure(
+        const failure = yield* Effect.flip(
           inTx(
             Effect.gen(function* () {
               yield* store.record(

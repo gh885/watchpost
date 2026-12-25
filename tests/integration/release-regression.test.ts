@@ -1,17 +1,12 @@
 import { assert } from "@effect/vitest"
-import { IssueSchema, RecordedActionSchema } from "@watchpost/issues"
-import { IssueReleaseSchema, ReleaseSummarySchema } from "@watchpost/releases"
-import { listSchema, nowSeconds } from "@watchpost/testing/effect"
+import type { EventId } from "@watchpost/contract"
+import { nowSeconds } from "@watchpost/testing/effect"
 import { Effect, Option } from "effect"
 
 import { buildEventEnvelope, errorPayload, makeEventId } from "../shared/envelope.ts"
 import { EndToEndEnv, withEndToEnd } from "./harness.ts"
 
-const ActivityListSchema = listSchema("activities", RecordedActionSchema)
-const ReleaseListSchema = listSchema("releases", ReleaseSummarySchema)
-const IssueReleaseListSchema = listSchema("releases", IssueReleaseSchema)
-
-const releaseEnvelope = (eventId: string, release: string, timestamp: number): string =>
+const releaseEnvelope = (eventId: EventId, release: string, timestamp: number): string =>
   buildEventEnvelope(
     eventId,
     errorPayload({
@@ -31,10 +26,11 @@ withEndToEnd("跨应用闭环：Issue 处置与「在下一个 Release 中解决
     () =>
       Effect.gen(function* () {
         const env = yield* EndToEndEnv
-        const client = env.forTenant(yield* env.provisionTenant())
+        const tenant = yield* env.provisionTenant()
+        const client = yield* env.forTenant(tenant)
 
         const send = Effect.fnUntraced(function* (
-          eventId: string,
+          eventId: EventId,
           release: string,
           offsetSeconds: number,
         ) {
@@ -47,14 +43,17 @@ withEndToEnd("跨应用闭环：Issue 处置与「在下一个 Release 中解决
         assert.strictEqual(initial.count, 1)
         assert.strictEqual(initial.status, "unresolved")
 
-        const afterFirst = yield* client.getJson(ReleaseListSchema, "/releases")
+        const afterFirst = yield* client.api.releases.listReleases({
+          params: { projectId: tenant.projectId },
+          query: {},
+        })
         assert.strictEqual(afterFirst.releases.length, 1)
         assert.strictEqual(afterFirst.releases[0]?.version, "1.0.0")
         assert.strictEqual(afterFirst.releases[0]?.new_groups, 1)
 
-        const resolved = yield* client.patchJson(IssueSchema, `/issues/${initial.id}`, {
-          status: "resolved",
-          resolvedInNextRelease: true,
+        const resolved = yield* client.api.issues.setIssueStatus({
+          params: { projectId: tenant.projectId, issueId: initial.id },
+          payload: { status: "resolved", resolvedInNextRelease: true },
         })
         assert.strictEqual(resolved.status, "resolved")
 
@@ -82,22 +81,26 @@ withEndToEnd("跨应用闭环：Issue 处置与「在下一个 Release 中解决
           "新 Release 创建晚于解决锚点且越过 5 秒宽限后应自动重开为 unresolved",
         )
 
-        const activity = yield* client.getJson(ActivityListSchema, `/issues/${initial.id}/activity`)
+        const activity = yield* client.api.issues.listIssueActivity({
+          params: { projectId: tenant.projectId, issueId: initial.id },
+          query: {},
+        })
         const autoRegression = activity.activities.find(
           (entry) => entry.action.type === "issue_regressed" && Option.isNone(entry.actorId),
         )
         assert.isDefined(autoRegression, "活动流应记录 actorId 为空的自动回归条目")
 
-        const issueReleases = yield* client.getJson(
-          IssueReleaseListSchema,
-          `/issues/${initial.id}/releases`,
-        )
+        const issueReleases = yield* client.api.releases.listIssueReleases({
+          params: { projectId: tenant.projectId, issueId: initial.id },
+        })
         assert.deepStrictEqual(issueReleases.releases.map((item) => item.version).toSorted(), [
           "1.0.0",
           "1.1.0",
         ])
 
-        const newRelease = yield* client.getJson(ReleaseSummarySchema, "/releases/1.1.0")
+        const newRelease = yield* client.api.releases.getRelease({
+          params: { projectId: tenant.projectId, version: "1.1.0" },
+        })
         assert.strictEqual(newRelease.version, "1.1.0")
         assert.strictEqual(newRelease.new_groups, 0)
       }),

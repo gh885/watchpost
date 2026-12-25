@@ -1,6 +1,11 @@
+import { EventIdSchema, type EventId } from "@watchpost/events/interfaces"
+import { makeDecoder } from "@watchpost/testing/effect"
 import { fetchHttp, type HttpResult } from "@watchpost/testing/http"
 
-export const makeEventId = (seed: number): string => seed.toString(16).padStart(32, "0")
+const decodeEventId = makeDecoder(EventIdSchema)
+
+export const makeEventId = (seed: number): EventId =>
+  decodeEventId(seed.toString(16).padStart(32, "0"))
 
 export const buildEnvelope = (
   header: Readonly<Record<string, unknown>>,

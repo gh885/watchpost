@@ -17,6 +17,27 @@ export const test = base.extend<
     },
     { scope: "worker" },
   ],
+  baseURL: async ({ runtime }, use) => {
+    await use(runtime.consoleUrl)
+  },
+  page: async ({ page }, use) => {
+    const errors: string[] = []
+    const onPageError = (error: Error) => {
+      errors.push(`pageerror: ${error.stack ?? error.message}`)
+    }
+    const onConsole = (message: { type: () => string; text: () => string }) => {
+      if (message.type() === "error") errors.push(`console.error: ${message.text()}`)
+    }
+    page.on("pageerror", onPageError)
+    page.on("console", onConsole)
+    try {
+      await use(page)
+    } finally {
+      page.off("pageerror", onPageError)
+      page.off("console", onConsole)
+    }
+    expect(errors, `控制台页面出现未预期前端错误：\n${errors.join("\n")}`).toEqual([])
+  },
   env: async ({ runtime }, use) => {
     const stop = await runtime.startTestWorkers()
     try {

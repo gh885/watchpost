@@ -1,9 +1,5 @@
 import { assert } from "@effect/vitest"
-import {
-  OrganizationUsageResponseSchema,
-  ProjectUsageResponseSchema,
-  RateLimited,
-} from "@watchpost/contract"
+import { RateLimited } from "@watchpost/contract"
 import { decodeJson, nowSeconds } from "@watchpost/testing/effect"
 import { Effect, Option } from "effect"
 
@@ -23,7 +19,7 @@ withEndToEnd(
       Effect.gen(function* () {
         const env = yield* EndToEndEnv
         const tenant = yield* env.provisionTenant({ eventQuotaPerHour: 1 })
-        const client = env.forTenant(tenant)
+        const client = yield* env.forTenant(tenant)
 
         const now = yield* nowSeconds
         const acceptedId = makeEventId(0x501)
@@ -59,17 +55,21 @@ withEndToEnd(
           exposed.includes("x-sentry-rate-limits"),
           `CORS 应暴露 x-sentry-rate-limits，实际为：${exposed}`,
         )
-        assert.strictEqual(
-          (yield* client.fetch(`/events/${limitedId}`)).status,
-          404,
-          "被限流的事件不应入库",
+        const limitedErr = yield* Effect.flip(
+          client.api.events.getEvent({
+            params: { projectId: tenant.projectId, eventId: limitedId },
+          }),
         )
+        assert.strictEqual(limitedErr._tag, "NotFoundError", "被限流的事件不应入库")
 
         yield* client.sendEventOk(
           buildClientReportEnvelope([{ reason: "queue_overflow", category: "error", quantity: 3 }]),
         )
 
-        const projectUsage = yield* client.getJson(ProjectUsageResponseSchema, "/usage")
+        const projectUsage = yield* client.api.usage.getUsage({
+          params: { projectId: tenant.projectId },
+          query: {},
+        })
         assert.deepStrictEqual(projectUsage.quota, Option.some(1))
         assert.deepStrictEqual(sumUsageBuckets(projectUsage.buckets), {
           accepted: 1,
@@ -78,12 +78,11 @@ withEndToEnd(
           clientDiscard: 3,
         })
 
-        const cookie = yield* env.signIn(tenant)
-        const organizationUsage = yield* client.getJsonWithCookie(
-          OrganizationUsageResponseSchema,
-          `/api/organizations/${tenant.organizationId}/usage?groupBy=outcome`,
-          cookie,
-        )
+        const cookieApi = yield* env.apiForCookie(yield* env.signIn(tenant))
+        const organizationUsage = yield* cookieApi.usage.getOrganizationUsage({
+          params: { organizationId: tenant.organizationId },
+          query: { groupBy: ["outcome"] },
+        })
         const byOutcome = new Map(
           organizationUsage.groups.flatMap((group) =>
             Option.isSome(group.outcome) ? [[group.outcome.value, group.totals] as const] : [],

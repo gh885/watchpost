@@ -1,12 +1,5 @@
 import { assert } from "@effect/vitest"
-import {
-  CronCheckInSchema,
-  CronMonitorSchema,
-  EventAttachmentSchema,
-  InvalidPayload,
-  ProjectUsageResponseSchema,
-  UserFeedbackSchema,
-} from "@watchpost/contract"
+import { InvalidPayload, type ProjectId } from "@watchpost/contract"
 import { decodeJson, nowSeconds, waitUntil } from "@watchpost/testing/effect"
 import { Effect, Option, Schema } from "effect"
 
@@ -16,6 +9,7 @@ import { EndToEndEnv, type TenantClient, waitForInboxDrained, withEndToEnd } fro
 import { outcomeQuantity, readOutcomeRows } from "./outcomes.ts"
 
 const encoder = new TextEncoder()
+const decoder = new TextDecoder()
 const RelayAckSchema = Schema.Struct({ id: Schema.NullOr(Schema.String) })
 
 const buildEnvelopeBytes = (
@@ -39,13 +33,21 @@ const buildEnvelopeBytes = (
   return output
 }
 
-const waitForAcceptedCount = (client: TenantClient, expected: number, label: string) =>
+const waitForAcceptedCount = (
+  client: TenantClient,
+  projectId: ProjectId,
+  expected: number,
+  label: string,
+) =>
   waitUntil(
     label,
-    Effect.map(client.getJson(ProjectUsageResponseSchema, "/usage"), (usage) => {
-      const totals = sumUsageBuckets(usage.buckets)
-      return totals.accepted === expected ? Option.some(undefined) : Option.none()
-    }),
+    client.api.usage.getUsage({ params: { projectId }, query: {} }).pipe(
+      Effect.map((usage) => {
+        const totals = sumUsageBuckets(usage.buckets)
+        return totals.accepted === expected ? Option.some(undefined) : Option.none()
+      }),
+      Effect.orDie,
+    ),
   )
 
 withEndToEnd("跨应用闭环：Relay Envelope 非 event item 路由与落库", (test) => {
@@ -53,7 +55,7 @@ withEndToEnd("跨应用闭环：Relay Envelope 非 event item 路由与落库", 
     Effect.gen(function* () {
       const env = yield* EndToEndEnv
       const tenant = yield* env.provisionTenant()
-      const client = env.forTenant(tenant)
+      const client = yield* env.forTenant(tenant)
       const now = yield* nowSeconds
       const eventId = makeEventId(0x811)
       const attachmentBytes = encoder.encode("first line\nsecond line")
@@ -92,13 +94,12 @@ withEndToEnd("跨应用闭环：Relay Envelope 非 event item 路由与落库", 
 
       yield* client.sendEventOk(body)
       yield* client.waitForEvent(eventId)
-      yield* waitForAcceptedCount(client, 3, "事件、附件与反馈均记录 accepted")
+      yield* waitForAcceptedCount(client, tenant.projectId, 3, "事件、附件与反馈均记录 accepted")
       yield* waitForInboxDrained("事件、附件与反馈消费完成")
 
-      const attachments = yield* client.getJson(
-        Schema.Struct({ attachments: Schema.Array(EventAttachmentSchema) }),
-        `/events/${eventId}/attachments`,
-      )
+      const attachments = yield* client.api.events.listEventAttachments({
+        params: { projectId: tenant.projectId, eventId },
+      })
       assert.strictEqual(attachments.attachments.length, 1)
       const attachment = attachments.attachments[0]
       assert.isDefined(attachment)
@@ -107,16 +108,16 @@ withEndToEnd("跨应用闭环：Relay Envelope 非 event item 路由与落库", 
       assert.strictEqual(attachment.type, "event.attachment")
       assert.strictEqual(attachment.size, attachmentBytes.byteLength)
 
-      const download = yield* client.fetch(
-        `/events/${eventId}/attachments/${attachment.id}/download`,
-      )
-      assert.strictEqual(download.status, 200)
-      assert.strictEqual(download.text, "first line\nsecond line")
+      const downloaded = yield* client.api.events.downloadEventAttachment({
+        params: { projectId: tenant.projectId, eventId, attachmentId: attachment.id },
+        query: {},
+      })
+      assert.strictEqual(decoder.decode(downloaded), "first line\nsecond line")
 
-      const feedback = yield* client.getJson(
-        Schema.Struct({ feedback: Schema.Array(UserFeedbackSchema) }),
-        "/feedback",
-      )
+      const feedback = yield* client.api.feedback.listFeedback({
+        params: { projectId: tenant.projectId },
+        query: {},
+      })
       assert.strictEqual(feedback.feedback.length, 1)
       const item = feedback.feedback[0]
       assert.isDefined(item)
@@ -137,17 +138,20 @@ withEndToEnd("跨应用闭环：Relay Envelope 非 event item 路由与落库", 
     Effect.gen(function* () {
       const env = yield* EndToEndEnv
       const tenant = yield* env.provisionTenant()
-      const client = env.forTenant(tenant)
-      const monitor = yield* client.postJson(CronMonitorSchema, "/monitors/crons", {
-        name: "Nightly Backup",
-        slug: "nightly-backup",
-        config: {
-          schedule: { type: "interval", value: 1, unit: "hour" },
-          timezone: "UTC",
-          checkin_margin: 1,
-          max_runtime: 30,
-          failure_issue_threshold: 1,
-          recovery_threshold: 1,
+      const client = yield* env.forTenant(tenant)
+      const monitor = yield* client.api.monitors.createCronMonitor({
+        params: { projectId: tenant.projectId },
+        payload: {
+          name: "Nightly Backup",
+          slug: "nightly-backup",
+          config: {
+            schedule: { type: "interval", value: 1, unit: "hour" },
+            timezone: "UTC",
+            checkin_margin: 1,
+            max_runtime: 30,
+            failure_issue_threshold: 1,
+            recovery_threshold: 1,
+          },
         },
       })
       const checkInId = "bbbbbbbbbbbbbbbbbbbbbbbbbbbbbbbb"
@@ -166,13 +170,18 @@ withEndToEnd("跨应用闭环：Relay Envelope 非 event item 路由与落库", 
         ]),
       )
       assert.strictEqual((yield* decodeJson(RelayAckSchema, response.text)).id, checkInId)
-      yield* waitForAcceptedCount(client, 1, "check_in item 记录 monitor accepted")
+      yield* waitForAcceptedCount(
+        client,
+        tenant.projectId,
+        1,
+        "check_in item 记录 monitor accepted",
+      )
       yield* waitForInboxDrained("check_in item 消费完成")
 
-      const checkIns = yield* client.getJson(
-        Schema.Struct({ checkins: Schema.Array(CronCheckInSchema) }),
-        `/monitors/crons/${monitor.id}/checkins`,
-      )
+      const checkIns = yield* client.api.monitors.listCronCheckIns({
+        params: { projectId: tenant.projectId, monitorId: monitor.id },
+        query: {},
+      })
       assert.strictEqual(checkIns.checkins.length, 1)
       assert.strictEqual(checkIns.checkins[0]?.guid, checkInId)
       assert.strictEqual(checkIns.checkins[0]?.status, "ok")
@@ -186,7 +195,7 @@ withEndToEnd("跨应用闭环：Relay Envelope 非 event item 路由与落库", 
     Effect.gen(function* () {
       const env = yield* EndToEndEnv
       const tenant = yield* env.provisionTenant()
-      const client = env.forTenant(tenant)
+      const client = yield* env.forTenant(tenant)
 
       const response = yield* client.sendEnvelope(
         buildEnvelopeBytes({}, [

@@ -5,6 +5,7 @@
     "x18n.config.ts",
     "apps/*/x18n.config.ts",
     "packages/testing/src/global-setup.ts",
+    "packages/testing/src/setup.ts",
     "playwright.config.ts",
     "tests/e2e/**/*.spec.ts",
     "tests/e2e/target-entry.ts",

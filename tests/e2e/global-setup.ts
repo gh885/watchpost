@@ -2,7 +2,7 @@ import { NodeFileSystem } from "@effect/platform-node"
 import { cleanupTestDatabases, prepareTemplateDatabase } from "@watchpost/testing/postgres"
 import { Effect } from "effect"
 
-import { buildConsoleDist, removeConsoleDist } from "./console-dist.ts"
+import { buildConsoleDist } from "./console-dist.ts"
 
 export default async function globalSetup() {
   await Promise.all([
@@ -10,9 +10,6 @@ export default async function globalSetup() {
     buildConsoleDist(),
   ])
   return async () => {
-    await Promise.all([
-      Effect.runPromise(cleanupTestDatabases().pipe(Effect.provide(NodeFileSystem.layer))),
-      removeConsoleDist(),
-    ])
+    await Effect.runPromise(cleanupTestDatabases().pipe(Effect.provide(NodeFileSystem.layer)))
   }
 }

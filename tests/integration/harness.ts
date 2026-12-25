@@ -1,7 +1,6 @@
 import { assert, layer as vitestLayer, type Vitest } from "@effect/vitest"
-import { StoredEventSchema } from "@watchpost/eventstore"
-import { IssueSchema, type Issue } from "@watchpost/issues"
-import { decodeJson, listSchema, waitUntil, type SyncSchema } from "@watchpost/testing/effect"
+import { api, type EventId, type Issue, type IssueId } from "@watchpost/contract"
+import { decodeJson, waitUntil, type SyncSchema } from "@watchpost/testing/effect"
 import { extractCookie, fetchHttp, type HttpResult } from "@watchpost/testing/http"
 import {
   cleanDatabaseLayer,
@@ -11,6 +10,8 @@ import {
 } from "@watchpost/testing/postgres"
 import { sql } from "drizzle-orm"
 import { Context, Effect, Layer, Option, References, Schema, type Scope } from "effect"
+import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
+import { HttpApiClient } from "effect/http-api"
 
 import { sendEnvelope } from "../shared/envelope.ts"
 import {
@@ -22,14 +23,15 @@ import {
   type WebhookController,
 } from "../shared/stack.ts"
 
-const IssueListSchema = listSchema("issues", IssueSchema)
 const ActiveCountSchema = Schema.Struct({ count: Schema.Int })
 
 export type Tenant = BaseTenant
+export type ApiClient = HttpApiClient.ForApi<typeof api>
 
 const makeTenantClient = (
   relayUrl: string,
   apiFetch: (path: string, init?: RequestInit) => Effect.Effect<HttpResult>,
+  tenantApi: ApiClient,
   tenant: Tenant,
 ) => {
   const auth = { authorization: `Bearer ${tenant.token}` }
@@ -63,11 +65,8 @@ const makeTenantClient = (
   const getJson = <S extends SyncSchema>(schema: S, path: string) =>
     apiJson(schema, path, { headers: auth })
 
-  const getJsonWithCookie = <S extends SyncSchema>(schema: S, path: string, cookie: string) =>
-    apiJson(schema, path, { headers: { cookie } })
-
   const jsonMethod =
-    (method: "POST" | "PATCH" | "PUT") =>
+    (method: "POST" | "PUT") =>
     <S extends SyncSchema>(schema: S, path: string, body?: unknown) =>
       apiJson(
         schema,
@@ -76,20 +75,6 @@ const makeTenantClient = (
           ? { method, headers: auth }
           : { method, headers: json, body: JSON.stringify(body) },
       )
-
-  const poll = <S extends SyncSchema>(schema: S, path: string, label: string) =>
-    waitUntil(
-      label,
-      Effect.flatMap(tenantFetch(path), (response) => {
-        if (response.status === 404) return Effect.succeedNone
-        if (response.status !== 200) {
-          return Effect.die(
-            new Error(`轮询 ${resolve(path)} 失败：HTTP ${response.status} ${response.text}`),
-          )
-        }
-        return Effect.asSome(decodeJson(schema, response.text))
-      }),
-    )
 
   const postEnvelope = (body: BodyInit, extraHeaders?: Readonly<Record<string, string>>) =>
     Effect.promise(() =>
@@ -108,13 +93,79 @@ const makeTenantClient = (
       }),
     )
 
+  const waitForEvent = (eventId: EventId, label = `事件 ${eventId} 落库可读`) =>
+    waitUntil(
+      label,
+      tenantApi.events.getEvent({ params: { projectId: tenant.projectId, eventId } }).pipe(
+        Effect.asSome,
+        Effect.catchTag("NotFoundError", () => Effect.succeedNone),
+        Effect.orDie,
+      ),
+    )
+
+  const waitForRawEvent = (eventId: EventId, label = `原始事件 ${eventId} 落库可读`) =>
+    waitUntil(
+      label,
+      tenantApi.events.getRawEvent({ params: { projectId: tenant.projectId, eventId } }).pipe(
+        Effect.asSome,
+        Effect.catchTag("NotFoundError", () => Effect.succeedNone),
+        Effect.orDie,
+      ),
+    )
+
+  const waitForIssue = (
+    label: string,
+    match: (issues: readonly Issue[]) => Issue | undefined = (issues) => issues[0],
+  ) =>
+    waitUntil(
+      label,
+      tenantApi.issues.listIssues({ params: { projectId: tenant.projectId }, query: {} }).pipe(
+        Effect.map((listed) => Option.fromUndefinedOr(match(listed.issues))),
+        Effect.orDie,
+      ),
+      {
+        diagnose: tenantApi.issues
+          .listIssues({ params: { projectId: tenant.projectId }, query: {} })
+          .pipe(
+            Effect.map(
+              (listed) =>
+                `当前 issues(${String(listed.issues.length)}): ${listed.issues
+                  .map((i) => `${i.id}[count=${String(i.count)},status=${i.status}]`)
+                  .join(", ")}`,
+            ),
+            Effect.orDie,
+          ),
+      },
+    )
+
+  const waitForIssueCount = (issueId: IssueId, count: number, label: string) =>
+    waitUntil(
+      label,
+      tenantApi.issues
+        .getIssue({ params: { projectId: tenant.projectId, issueId }, query: {} })
+        .pipe(
+          Effect.map((issue) => (issue.count === count ? Option.some(issue) : Option.none())),
+          Effect.orDie,
+        ),
+      {
+        diagnose: tenantApi.issues
+          .getIssue({ params: { projectId: tenant.projectId, issueId }, query: {} })
+          .pipe(
+            Effect.map(
+              (issue) =>
+                `当前 count=${String(issue.count)}, status=${issue.status}（期望 ${String(count)}）`,
+            ),
+            Effect.orDie,
+          ),
+      },
+    )
+
   return {
+    api: tenantApi,
     fetch: tenantFetch,
     sendJson,
     getJson,
-    getJsonWithCookie,
     postJson: jsonMethod("POST"),
-    patchJson: jsonMethod("PATCH"),
     putJson: jsonMethod("PUT"),
     sendEnvelope: postEnvelope,
     sendCronPing,
@@ -124,49 +175,36 @@ const makeTenantClient = (
           assert.strictEqual(response.status, 200, response.text)
         }),
       ),
-    waitForEvent: (eventId: string, label = `事件 ${eventId} 落库可读`) =>
-      poll(StoredEventSchema, `/events/${eventId}`, label),
-    waitForRawEvent: <S extends SyncSchema>(
-      schema: S,
-      eventId: string,
-      label = `原始事件 ${eventId} 落库可读`,
-    ) => poll(schema, `/events/${eventId}/json`, label),
-    waitForIssue: (
-      label: string,
-      match: (issues: readonly Issue[]) => Issue | undefined = (issues) => issues[0],
-    ) =>
-      waitUntil(
-        label,
-        Effect.map(getJson(IssueListSchema, "/issues"), (listed) =>
-          Option.fromUndefinedOr(match(listed.issues)),
-        ),
-      ),
-    waitForIssueCount: (issueId: string, count: number, label: string) =>
-      waitUntil(
-        label,
-        Effect.map(getJson(IssueSchema, `/issues/${issueId}`), (issue) =>
-          issue.count === count ? Option.some(issue) : Option.none(),
-        ),
-      ),
+    waitForEvent,
+    waitForRawEvent,
+    waitForIssue,
+    waitForIssueCount,
   }
 }
 
 export type TenantClient = ReturnType<typeof makeTenantClient>
 
+const readActiveInboxCount = queryRows(
+  sql`SELECT (
+    (SELECT count(*) FROM ingest_error_inbox WHERE state IN ('pending', 'processing')) +
+    (SELECT count(*) FROM ingest_transaction_inbox WHERE state IN ('pending', 'processing')) +
+    (SELECT count(*) FROM ingest_item_inbox WHERE state IN ('pending', 'processing'))
+  )::int AS count`,
+  ActiveCountSchema,
+)
+
 export const waitForInboxDrained = (label = "ingest 队列消费完成") =>
   waitUntil(
     label,
-    Effect.map(
-      queryRows(
-        sql`SELECT (
-          (SELECT count(*) FROM ingest_error_inbox WHERE state IN ('pending', 'processing')) +
-          (SELECT count(*) FROM ingest_transaction_inbox WHERE state IN ('pending', 'processing')) +
-          (SELECT count(*) FROM ingest_item_inbox WHERE state IN ('pending', 'processing'))
-        )::int AS count`,
-        ActiveCountSchema,
-      ),
-      ([row]) => (row?.count === 0 ? Option.some(undefined) : Option.none()),
+    Effect.map(readActiveInboxCount, ([row]) =>
+      row?.count === 0 ? Option.some(undefined) : Option.none(),
     ),
+    {
+      diagnose: Effect.map(
+        readActiveInboxCount,
+        ([row]) => `剩余未完成队列行：${String(row?.count ?? -1)}`,
+      ),
+    },
   )
 
 export class EndToEndEnv extends Context.Service<
@@ -176,7 +214,8 @@ export class EndToEndEnv extends Context.Service<
     readonly provisionTenant: (options?: ProvisionTenantOptions) => Effect.Effect<Tenant>
     readonly signIn: (tenant: Pick<Tenant, "email" | "password">) => Effect.Effect<string>
     readonly apiFetch: (path: string, init?: RequestInit) => Effect.Effect<HttpResult>
-    readonly forTenant: (tenant: Tenant) => TenantClient
+    readonly forTenant: (tenant: Tenant) => Effect.Effect<TenantClient>
+    readonly apiForCookie: (cookie: string) => Effect.Effect<ApiClient>
     readonly startWorkers: Effect.Effect<void, never, Scope.Scope>
   }
 >()("watchpost/tests/EndToEndEnv") {}
@@ -184,6 +223,7 @@ export class EndToEndEnv extends Context.Service<
 const buildServersLayer = Layer.effect(
   EndToEndEnv,
   Effect.gen(function* () {
+    const httpClient = yield* HttpClient.HttpClient
     const stack = yield* acquireAppStack()
     const apiFetch = (path: string, init?: RequestInit) =>
       Effect.promise(() => fetchHttp(`${stack.apiUrl}${path}`, init))
@@ -205,18 +245,36 @@ const buildServersLayer = Layer.effect(
       return extractCookie(response.headers)
     })
 
+    const apiForCookie = (cookie: string) =>
+      HttpApiClient.makeWith(api, {
+        baseUrl: stack.apiUrl,
+        httpClient: HttpClient.mapRequest(
+          httpClient,
+          HttpClientRequest.setHeader("cookie", cookie),
+        ),
+      })
+
+    const forTenant = Effect.fnUntraced(function* (tenant: Tenant) {
+      const tenantApi = yield* HttpApiClient.makeWith(api, {
+        baseUrl: stack.apiUrl,
+        httpClient: HttpClient.mapRequest(httpClient, HttpClientRequest.bearerToken(tenant.token)),
+      })
+      return makeTenantClient(stack.relayUrl, apiFetch, tenantApi, tenant)
+    })
+
     return EndToEndEnv.of({
       webhook: stack.webhook,
       provisionTenant,
       signIn,
       apiFetch,
-      forTenant: (tenant) => makeTenantClient(stack.relayUrl, apiFetch, tenant),
+      forTenant,
+      apiForCookie,
       startWorkers: Effect.flatMap(Effect.scope, (scope) =>
         startWorkersInScope(stack.context, scope),
       ),
     })
   }),
-)
+).pipe(Layer.provide(FetchHttpClient.layer))
 
 const perTestWorkersLayer = Layer.effectDiscard(
   Effect.gen(function* () {

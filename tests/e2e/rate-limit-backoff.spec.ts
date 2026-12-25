@@ -1,4 +1,4 @@
-import { openTargetPage, signInConsole, waitForEventStored } from "./actions.ts"
+import { openTargetPage, signInSession, waitForEventStored } from "./actions.ts"
 import { expect, test } from "./fixtures.ts"
 
 test("浏览器跨源超额收到 429 后 SDK 自动退避且用量页同源展示", async ({ page, context, env }) => {
@@ -24,8 +24,8 @@ test("浏览器跨源超额收到 429 后 SDK 自动退避且用量页同源展�
     await target.page.close()
   }
 
-  await signInConsole(page, env.consoleUrl, tenant)
-  await page.goto(`${env.consoleUrl}/settings/organization/stats`)
+  await signInSession(page, env, tenant)
+  await page.goto("/settings/organization/stats")
 
   const table = page.getByRole("table")
   const projectRow = page.getByRole("row", { name: /quota-web/u })

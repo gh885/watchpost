@@ -10,12 +10,7 @@ import {
 import { IssueIdSchema, type IssueId } from "@watchpost/issues"
 import { Db, toDate } from "@watchpost/postgres"
 import { ProjectIdSchema, type ProjectId } from "@watchpost/projects"
-import {
-  collectCursorPages,
-  expectFailure,
-  expectSome,
-  makeDecoder,
-} from "@watchpost/testing/effect"
+import { collectCursorPages, expectSome, makeDecoder } from "@watchpost/testing/effect"
 import { inTx, withTestPostgresLayer } from "@watchpost/testing/postgres"
 import type { Cursor } from "@watchpost/wire"
 import { and, eq } from "drizzle-orm"
@@ -130,7 +125,7 @@ withTestPostgresLayer("EventStore 存储不变量", eventStoreLayer, (test) => {
             store.insert(primary, makeMetadata({ issueId: gid, receivedAt: 1_700_000_110 })),
           )
 
-          const dupFailure = yield* expectFailure(
+          const dupFailure = yield* Effect.flip(
             inTx(store.insert(primary, makeMetadata({ issueId: gid, receivedAt: 1_700_000_120 }))),
           )
           assert.strictEqual(dupFailure._tag, "DuplicateEvent")
@@ -205,10 +200,10 @@ withTestPostgresLayer("EventStore 存储不变量", eventStoreLayer, (test) => {
             .where(and(eq(eventNodes.projectId, p1), eq(eventNodes.eventId, eid)))
             .pipe(Effect.orDie)
 
-          const getFailure = yield* expectFailure(store.get(p1, eid))
+          const getFailure = yield* Effect.flip(store.get(p1, eid))
           assert.strictEqual(getFailure.code, "NotFound")
 
-          const selectFailure = yield* expectFailure(
+          const selectFailure = yield* Effect.flip(
             store.selectIssueEvent(p1, gid, makeSelectOptions({ eventId: Option.some(eid) })),
           )
           assert.strictEqual(selectFailure.code, "NotFound")

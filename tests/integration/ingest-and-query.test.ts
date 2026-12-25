@@ -2,20 +2,16 @@ import { gzipSync } from "node:zlib"
 
 import { assert } from "@effect/vitest"
 import * as Sentry from "@sentry/node"
-import { ProjectUsageResponseSchema } from "@watchpost/contract"
-import { EventSummarySchema } from "@watchpost/eventstore"
-import { IssueSchema } from "@watchpost/issues"
-import { decodeJson, listSchema, nowSeconds } from "@watchpost/testing/effect"
+import { EventIdSchema, type EventId } from "@watchpost/contract"
+import { decodeJson, makeDecoder, nowSeconds } from "@watchpost/testing/effect"
 import { Effect, Schema } from "effect"
 
 import { buildEventEnvelope, errorPayload, makeEventId } from "../shared/envelope.ts"
 import { sumUsageBuckets } from "../shared/usage.ts"
 import { EndToEndEnv, waitForInboxDrained, withEndToEnd } from "./harness.ts"
 
-const IssueListSchema = listSchema("issues", IssueSchema)
-const EventListSchema = listSchema("events", EventSummarySchema)
 const RelayAckSchema = Schema.Struct({ id: Schema.NullOr(Schema.String) })
-const RawRecordSchema = Schema.Record(Schema.String, Schema.Unknown)
+const decodeEventId = makeDecoder(EventIdSchema)
 
 const sendWithNodeSdk = (dsn: string) =>
   Effect.promise(async () => {
@@ -51,12 +47,12 @@ withEndToEnd("跨应用闭环：SDK 与 Gzip Envelope 接入、脱敏、归组�
     Effect.gen(function* () {
       const env = yield* EndToEndEnv
       const tenant = yield* env.provisionTenant()
-      const client = env.forTenant(tenant)
+      const client = yield* env.forTenant(tenant)
 
       const sent = yield* sendWithNodeSdk(tenant.dsn)
       assert.isTrue(sent.flushed, "SDK flush 应成功送达本地 Relay")
       assert.isDefined(sent.eventId, "SDK 应返回已上报的 event_id")
-      const eventId = sent.eventId
+      const eventId = decodeEventId(sent.eventId)
 
       const stored = yield* client.waitForEvent(eventId, "SDK 事件落库并可通过 API 读取")
       assert.strictEqual(stored.event.event_id, eventId)
@@ -76,11 +72,16 @@ withEndToEnd("跨应用闭环：SDK 与 Gzip Envelope 接入、脱敏、归组�
         "敏感字段应在落库前脱敏，普通扩展字段应原样保留",
       )
 
-      const raw = yield* client.getJson(RawRecordSchema, `/events/${eventId}/json`)
+      const raw = yield* client.api.events.getRawEvent({
+        params: { projectId: tenant.projectId, eventId },
+      })
       assert.deepStrictEqual(raw.extra, expectedExtra)
       assert.isDefined(raw.sdk, "raw 事件应保留 SDK 原始元数据")
 
-      const listed = yield* client.getJson(IssueListSchema, "/issues")
+      const listed = yield* client.api.issues.listIssues({
+        params: { projectId: tenant.projectId },
+        query: {},
+      })
       assert.strictEqual(listed.issues.length, 1)
       const issue = listed.issues[0]
       assert.isDefined(issue)
@@ -88,7 +89,10 @@ withEndToEnd("跨应用闭环：SDK 与 Gzip Envelope 接入、脱敏、归组�
       assert.strictEqual(issue.count, 1)
       assert.strictEqual(issue.status, "unresolved")
 
-      const usage = yield* client.getJson(ProjectUsageResponseSchema, "/usage")
+      const usage = yield* client.api.usage.getUsage({
+        params: { projectId: tenant.projectId },
+        query: {},
+      })
       assert.strictEqual(sumUsageBuckets(usage.buckets).accepted, 1, "项目用量应记录 1 条 accepted")
     }),
   )
@@ -96,10 +100,11 @@ withEndToEnd("跨应用闭环：SDK 与 Gzip Envelope 接入、脱敏、归组�
   test.effect("Gzip Envelope 同源错误归入同一 Issue，重复 event_id 幂等不重复计数", () =>
     Effect.gen(function* () {
       const env = yield* EndToEndEnv
-      const client = env.forTenant(yield* env.provisionTenant())
+      const tenant = yield* env.provisionTenant()
+      const client = yield* env.forTenant(tenant)
       const now = yield* nowSeconds
 
-      const postGzip = Effect.fnUntraced(function* (eventId: string, timestamp: number) {
+      const postGzip = Effect.fnUntraced(function* (eventId: EventId, timestamp: number) {
         const payload = errorPayload({
           timestamp,
           type: "ReferenceError",
@@ -134,17 +139,20 @@ withEndToEnd("跨应用闭环：SDK 与 Gzip Envelope 接入、脱敏、归组�
       yield* postGzip(secondId, now - 1)
       yield* waitForInboxDrained("重复 event_id 经 worker 消费完毕")
 
-      const events = yield* client.getJson(EventListSchema, `/events?issueId=${issue.id}`)
+      const events = yield* client.api.events.listEvents({
+        params: { projectId: tenant.projectId },
+        query: { issueId: issue.id },
+      })
       assert.strictEqual(events.events.length, 2, "重复 event_id 不应新增事件行")
       assert.deepStrictEqual(events.events.map((item) => item.event_id).toSorted(), [
         firstId,
         secondId,
       ])
-      assert.strictEqual(
-        (yield* client.getJson(IssueSchema, `/issues/${issue.id}`)).count,
-        2,
-        "重复 event_id 不应重复累加 Issue 计数",
-      )
+      const latestIssue = yield* client.api.issues.getIssue({
+        params: { projectId: tenant.projectId, issueId: issue.id },
+        query: {},
+      })
+      assert.strictEqual(latestIssue.count, 2, "重复 event_id 不应重复累加 Issue 计数")
     }),
   )
 })

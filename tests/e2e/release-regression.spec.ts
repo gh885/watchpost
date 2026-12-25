@@ -1,5 +1,5 @@
 import { errorPayload, makeEventId } from "../shared/envelope.ts"
-import { reloadUntil, sendAndWaitEvent, signInConsole } from "./actions.ts"
+import { reloadUntil, sendAndWaitEvent, signInSession } from "./actions.ts"
 import { expect, test } from "./fixtures.ts"
 
 const releasePayload = (release: string, timestamp: number) =>
@@ -33,8 +33,8 @@ test("在下一个 Release 中解决后旧版本不回归、新版本自动重�
     releasePayload("web@1.0.0", baseTime - 60),
   )
 
-  await signInConsole(page, env.consoleUrl, tenant)
-  await page.goto(`${env.consoleUrl}/issues?projectId=${tenant.projectId}`)
+  await signInSession(page, env, tenant)
+  await page.goto(`/issues?projectId=${tenant.projectId}`)
 
   const issueLink = page.getByText("release-regression-smoke")
   await expect(issueLink).toBeVisible()
@@ -68,7 +68,7 @@ test("在下一个 Release 中解决后旧版本不回归、新版本自动重�
     await expect(page.getByRole("button", { name: "解决", exact: true })).toBeVisible({ timeout })
   })
 
-  await page.goto(`${env.consoleUrl}/events/releases?projectId=${tenant.projectId}`)
+  await page.goto(`/events/releases?projectId=${tenant.projectId}`)
   await expect(page.getByRole("link", { name: "web@1.0.0" })).toBeVisible()
   await expect(page.getByRole("link", { name: "web@1.1.0" })).toBeVisible()
 })
