@@ -1,5 +1,5 @@
 import { assert } from "@effect/vitest"
-import { DateTime, Duration, Effect, Option, Record, Result, Schedule, Schema } from "effect"
+import { DateTime, Duration, Effect, Option, Schedule, Schema } from "effect"
 
 export type SyncSchema = Schema.Top & { readonly DecodingServices: never }
 
@@ -43,17 +43,6 @@ export const expectSome = <A>(option: Option.Option<A>, message?: string): A => 
   return option.value
 }
 
-export const expectFailure = <A, E, R>(
-  effect: Effect.Effect<A, E, R>,
-  message?: string,
-): Effect.Effect<E, never, R> =>
-  Effect.flatMap(Effect.result(effect), (result) =>
-    Result.match(result, {
-      onFailure: Effect.succeed,
-      onSuccess: () => Effect.sync(() => assert.fail(message ?? "期望 Effect 返回业务失败")),
-    }),
-  )
-
 export const collectCursorPages = <Item, Cursor, E = never, R = never>(
   fetchPage: (
     cursor: Option.Option<Cursor>,
@@ -80,9 +69,6 @@ export const makeDecoder =
   <A, I>(schema: Schema.Codec<A, I>) =>
   (input: I): A =>
     Option.getOrThrow(Schema.decodeOption(schema)(input))
-
-export const listSchema = <const K extends string, S extends SyncSchema>(key: K, item: S) =>
-  Schema.Struct(Record.singleton(key, Schema.Array(item)))
 
 export const decodeJson = <S extends SyncSchema>(
   schema: S,

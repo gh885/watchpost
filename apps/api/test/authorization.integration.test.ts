@@ -3,6 +3,7 @@ import { createServer } from "node:http"
 import { NodeHttpServer } from "@effect/platform-node"
 import { assert } from "@effect/vitest"
 import { AlertStore } from "@watchpost/alerts/service"
+import { api } from "@watchpost/contract"
 import { EventIdSchema, type EventId } from "@watchpost/events/interfaces"
 import { UnavailableError } from "@watchpost/failure"
 import { AUTH_SCOPE_VALUES, type AuthScope, type OrgRole } from "@watchpost/identity"
@@ -30,18 +31,13 @@ import {
 } from "@watchpost/projects"
 import { projects as projectsTable } from "@watchpost/projects/db/schema"
 import { ProjectKeyStore, ProjectStore } from "@watchpost/projects/service"
-import {
-  decodeJson,
-  expectFailure,
-  makeDecoder,
-  nowSeconds,
-  type SyncSchema,
-} from "@watchpost/testing/effect"
+import { decodeJson, makeDecoder, nowSeconds, type SyncSchema } from "@watchpost/testing/effect"
 import { extractCookie, fetchHttp, tcpUrlOf, type HttpResult } from "@watchpost/testing/http"
 import { inTx, withTestPostgresLayer, type TestPostgresServices } from "@watchpost/testing/postgres"
 import { and, eq, sql } from "drizzle-orm"
 import { Context, DateTime, Effect, Layer, Option, Redacted, References, Schema } from "effect"
-import { HttpServer } from "effect/http"
+import { FetchHttpClient, HttpClient, HttpClientRequest, HttpServer } from "effect/http"
+import { HttpApiClient } from "effect/http-api"
 
 import { apiServerLayer, apiStoresLayer } from "../src/layer.ts"
 
@@ -58,10 +54,16 @@ type RequestOptions = {
   readonly headers?: Readonly<Record<string, string>>
 }
 
+type ApiClient = HttpApiClient.ForApi<typeof api>
+
 class AuthzTestEnv extends Context.Service<
   AuthzTestEnv,
   {
     readonly apiUrl: string
+    readonly apiClient: (auth: {
+      readonly cookie?: string
+      readonly bearer?: string
+    }) => Effect.Effect<ApiClient>
     readonly send: (
       method: HttpMethod,
       path: string,
@@ -89,6 +91,7 @@ const sharedStoresLayer = Layer.merge(
 )
 
 const makeApiServer = Effect.gen(function* () {
+  const httpClient = yield* HttpClient.HttpClient
   const baseContext = yield* Effect.context<
     TestPostgresServices | Layer.Success<typeof sharedStoresLayer>
   >()
@@ -117,6 +120,18 @@ const makeApiServer = Effect.gen(function* () {
       ]),
     ),
   )
+
+  const apiClient = (auth: { readonly cookie?: string; readonly bearer?: string }) =>
+    HttpApiClient.makeWith(api, {
+      baseUrl: apiUrl,
+      httpClient: HttpClient.mapRequest(httpClient, (request) => {
+        let next = request
+        if (auth.cookie !== undefined)
+          next = HttpClientRequest.setHeader(next, "cookie", auth.cookie)
+        if (auth.bearer !== undefined) next = HttpClientRequest.bearerToken(next, auth.bearer)
+        return next
+      }),
+    })
 
   const send = (method: HttpMethod, path: string, options?: RequestOptions) => {
     const headers: Record<string, string> = { ...options?.headers }
@@ -164,12 +179,12 @@ const makeApiServer = Effect.gen(function* () {
       return { status: result.status, body }
     })
 
-  return AuthzTestEnv.of({ apiUrl, send, expectStatus, json })
+  return AuthzTestEnv.of({ apiUrl, apiClient, send, expectStatus, json })
 })
 
 const authzExtensionLayer = Layer.provideMerge(
   Layer.merge(
-    Layer.effect(AuthzTestEnv, makeApiServer),
+    Layer.effect(AuthzTestEnv, makeApiServer).pipe(Layer.provide(FetchHttpClient.layer)),
     Layer.succeed(References.MinimumLogLevel, "Error"),
   ),
   sharedStoresLayer,
@@ -182,46 +197,9 @@ const decodeSlug = makeDecoder(SlugSchema)
 const decodeEventId = makeDecoder(EventIdSchema)
 const eventId = (index: number): EventId => decodeEventId(index.toString(16).padStart(32, "0"))
 
-const ProjectsResponseSchema = Schema.Struct({
-  projects: Schema.Array(
-    Schema.Struct({
-      projectId: ProjectIdSchema,
-      slug: SlugSchema,
-      canWrite: Schema.Boolean,
-      canAdmin: Schema.Boolean,
-    }),
-  ),
-})
-
-const UsageSeriesResponseSchema = Schema.Struct({
-  groups: Schema.Array(
-    Schema.Struct({
-      projectId: Schema.NullOr(ProjectIdSchema),
-      totals: Schema.Int,
-    }),
-  ),
-})
-
-const IssuedTokenResponseSchema = Schema.Struct({
-  tokenId: Schema.String,
-  token: Schema.String,
-})
-
-const RevokeResponseSchema = Schema.Struct({
-  deleted: Schema.Boolean,
-})
-
-const AlertRuleResponseSchema = Schema.Struct({
-  id: Schema.String,
-})
-
 const AssembleResponseSchema = Schema.Struct({
   state: Schema.String,
   missingChunks: Schema.Array(Schema.String),
-})
-
-const IssueReleasesResponseSchema = Schema.Struct({
-  releases: Schema.Array(Schema.Struct({ version: Schema.String })),
 })
 
 const SAMPLE_RULE = {
@@ -485,14 +463,11 @@ withTestPostgresLayer("API 授权与多租户隔离矩阵", authzExtensionLayer,
         scopes: ["event:read"],
         projectIds: [project.projectId],
       })
-      const revokeRes = yield* env.json(
-        RevokeResponseSchema,
-        "DELETE",
-        `/api/tokens/${revokedToken.tokenId}`,
-        { cookie: owner.cookie },
-      )
-      assert.strictEqual(revokeRes.status, 200)
-      assert.isTrue(revokeRes.body.deleted)
+      const ownerApi = yield* env.apiClient({ cookie: owner.cookie })
+      const revokeRes = yield* ownerApi.tokens.revokeToken({
+        params: { tokenId: revokedToken.tokenId },
+      })
+      assert.isTrue(revokeRes.deleted)
 
       yield* env.expectStatus(
         401,
@@ -577,14 +552,11 @@ withTestPostgresLayer("API 授权与多租户隔离矩阵", authzExtensionLayer,
         ["owner", owner.cookie],
         ["manager", manager.cookie],
       ] as const) {
-        const listed = yield* env.json(
-          ProjectsResponseSchema,
-          "GET",
-          `/api/projects?organizationId=${owner.organizationId}`,
-          { cookie },
-        )
-        assert.strictEqual(listed.status, 200)
-        assert.strictEqual(listed.body.projects.length, 3, `${label} 应看到全组织全部项目`)
+        const actorApi = yield* env.apiClient({ cookie })
+        const listed = yield* actorApi.projects.listProjects({
+          query: { organizationId: owner.organizationId },
+        })
+        assert.strictEqual(listed.projects.length, 3, `${label} 应看到全组织全部项目`)
         yield* env.expectStatus(200, "GET", `/api/${projB.projectId}/issues`, { cookie })
         yield* env.expectStatus(
           200,
@@ -595,14 +567,12 @@ withTestPostgresLayer("API 授权与多租户隔离矩阵", authzExtensionLayer,
         )
       }
 
-      const adminProjects = yield* env.json(
-        ProjectsResponseSchema,
-        "GET",
-        `/api/projects?organizationId=${owner.organizationId}`,
-        { cookie: adminInA.cookie },
-      )
+      const adminApi = yield* env.apiClient({ cookie: adminInA.cookie })
+      const adminProjects = yield* adminApi.projects.listProjects({
+        query: { organizationId: owner.organizationId },
+      })
       assert.deepStrictEqual(
-        adminProjects.body.projects.map((item) => item.projectId),
+        adminProjects.projects.map((item) => item.projectId),
         [projA.projectId],
         "admin 仅能看到所属 team 的项目",
       )
@@ -639,32 +609,27 @@ withTestPostgresLayer("API 授权与多租户隔离矩阵", authzExtensionLayer,
         "admin 访问无 team 项目必须返回 403",
       )
 
-      const memberProjects = yield* env.json(
-        ProjectsResponseSchema,
-        "GET",
-        `/api/projects?organizationId=${owner.organizationId}`,
-        { cookie: memberInA.cookie },
-      )
+      const memberApi = yield* env.apiClient({ cookie: memberInA.cookie })
+      const memberProjects = yield* memberApi.projects.listProjects({
+        query: { organizationId: owner.organizationId },
+      })
       assert.deepStrictEqual(
-        memberProjects.body.projects.map((item) => item.projectId),
+        memberProjects.projects.map((item) => item.projectId),
         [projA.projectId],
         "member 仅能看到所属 team 的项目",
       )
-      const firstMemberProject = memberProjects.body.projects[0]
+      const firstMemberProject = memberProjects.projects[0]
       assert.isDefined(firstMemberProject)
       assert.isTrue(firstMemberProject.canWrite)
       assert.isFalse(firstMemberProject.canAdmin)
 
-      const memberOrgUsage = yield* env.json(
-        UsageSeriesResponseSchema,
-        "GET",
-        `/api/organizations/${owner.organizationId}/usage?groupBy=project&projectIds=${projA.projectId}&projectIds=${projB.projectId}`,
-        { cookie: memberInA.cookie },
-      )
-      assert.strictEqual(memberOrgUsage.status, 200)
+      const memberOrgUsage = yield* memberApi.usage.getOrganizationUsage({
+        params: { organizationId: owner.organizationId },
+        query: { groupBy: ["project"], projectIds: [projA.projectId, projB.projectId] },
+      })
       assert.deepStrictEqual(
-        memberOrgUsage.body.groups.map((g) => ({ projectId: g.projectId, totals: g.totals })),
-        [{ projectId: projA.projectId, totals: 3 }],
+        memberOrgUsage.groups.map((g) => ({ projectId: g.projectId, totals: g.totals })),
+        [{ projectId: Option.some(projA.projectId), totals: 3 }],
         "组织用量必须过滤掉 member 无权查看的项目 B",
       )
 
@@ -749,23 +714,17 @@ withTestPostgresLayer("API 授权与多租户隔离矩阵", authzExtensionLayer,
         )
       }
 
-      const billingProjects = yield* env.json(
-        ProjectsResponseSchema,
-        "GET",
-        `/api/projects?organizationId=${owner.organizationId}`,
-        { cookie: billingInA.cookie },
-      )
-      assert.strictEqual(billingProjects.status, 200)
-      assert.strictEqual(billingProjects.body.projects.length, 0, "billing 不可见任何项目")
+      const billingApi = yield* env.apiClient({ cookie: billingInA.cookie })
+      const billingProjects = yield* billingApi.projects.listProjects({
+        query: { organizationId: owner.organizationId },
+      })
+      assert.strictEqual(billingProjects.projects.length, 0, "billing 不可见任何项目")
 
-      const billingUsage = yield* env.json(
-        UsageSeriesResponseSchema,
-        "GET",
-        `/api/organizations/${owner.organizationId}/usage?groupBy=project`,
-        { cookie: billingInA.cookie },
-      )
-      assert.strictEqual(billingUsage.status, 200)
-      assert.strictEqual(billingUsage.body.groups.length, 0, "billing 组织用量必须为空")
+      const billingUsage = yield* billingApi.usage.getOrganizationUsage({
+        params: { organizationId: owner.organizationId },
+        query: { groupBy: ["project"] },
+      })
+      assert.strictEqual(billingUsage.groups.length, 0, "billing 组织用量必须为空")
       yield* env.expectStatus(
         403,
         "GET",
@@ -926,7 +885,7 @@ withTestPostgresLayer("API 授权与多租户隔离矩阵", authzExtensionLayer,
         const projB1 = yield* createProject(orgB.organizationId, "app-b", [orgB.teamId])
         const issueA1 = yield* seedIssue(projA1.projectId, 20)
 
-        yield* expectFailure(
+        yield* Effect.flip(
           provisionToken({
             name: "非法可写组织令牌",
             email: Option.none(),
@@ -935,7 +894,6 @@ withTestPostgresLayer("API 授权与多租户隔离矩阵", authzExtensionLayer,
             projectIds: [],
             expiresInDays: Option.none(),
           }),
-          "组织 token 严禁申请写 scope",
         )
 
         const orgReadOnly = yield* issueToken({
@@ -1036,13 +994,12 @@ withTestPostgresLayer("API 授权与多租户隔离矩阵", authzExtensionLayer,
 
       const assemblePath = `/api/0/organizations/${orgA.organizationSlug}/artifactbundle/assemble/`
 
-      const beforeDemote = yield* env.json(
-        AlertRuleResponseSchema,
-        "POST",
-        `/api/${projA1.projectId}/alert-rules`,
-        { bearer: demotedToken.token, body: SAMPLE_RULE },
-      )
-      assert.strictEqual(beforeDemote.status, 200, "降权前 admin 令牌可创建告警规则")
+      const demotedApi = yield* env.apiClient({ bearer: demotedToken.token })
+      const beforeDemote = yield* demotedApi.alerts.createAlertRule({
+        params: { projectId: projA1.projectId },
+        payload: { ...SAMPLE_RULE, actions: [] },
+      })
+      assert.isDefined(beforeDemote.id, "降权前 admin 令牌可创建告警规则")
       yield* env.expectStatus(
         403,
         "POST",
@@ -1128,15 +1085,17 @@ withTestPostgresLayer("API 授权与多租户隔离矩阵", authzExtensionLayer,
 
       const validCreateBody = {
         name: "自助令牌",
-        scopes: ["event:read"],
+        scopes: ["event:read"] as const,
         projectIds: [projS1.projectId],
       }
-      const created = yield* env.json(IssuedTokenResponseSchema, "POST", "/api/tokens", {
-        cookie: memberInS1.cookie,
-        body: validCreateBody,
+      const memberApi = yield* env.apiClient({ cookie: memberInS1.cookie })
+      const issued = yield* memberApi.tokens.createToken({
+        payload: {
+          name: validCreateBody.name,
+          scopes: [...validCreateBody.scopes],
+          projectIds: [...validCreateBody.projectIds],
+        },
       })
-      assert.strictEqual(created.status, 200)
-      const issued = created.body
 
       yield* env.expectStatus(
         403,
@@ -1184,14 +1143,11 @@ withTestPostgresLayer("API 授权与多租户隔离矩阵", authzExtensionLayer,
         "不得为他组织项目签发个人令牌",
       )
 
-      const crossRevoke = yield* env.json(
-        RevokeResponseSchema,
-        "DELETE",
-        `/api/tokens/${issued.tokenId}`,
-        { cookie: orgA.cookie },
-      )
-      assert.strictEqual(crossRevoke.status, 200)
-      assert.isFalse(crossRevoke.body.deleted, "用户 A 不可吊销用户 B 的个人令牌")
+      const ownerApi = yield* env.apiClient({ cookie: orgA.cookie })
+      const crossRevoke = yield* ownerApi.tokens.revokeToken({
+        params: { tokenId: issued.tokenId },
+      })
+      assert.isFalse(crossRevoke.deleted, "用户 A 不可吊销用户 B 的个人令牌")
 
       yield* env.expectStatus(
         200,
@@ -1333,15 +1289,12 @@ withTestPostgresLayer("API 授权与多租户隔离矩阵", authzExtensionLayer,
           )
           .pipe(Effect.orDie)
 
-        const crossProject = yield* env.json(
-          IssueReleasesResponseSchema,
-          "GET",
-          `/api/${projA1.projectId}/issues/${issueA2}/releases`,
-          { cookie: adminA1.cookie },
-        )
-        assert.strictEqual(crossProject.status, 200)
+        const adminA1Api = yield* env.apiClient({ cookie: adminA1.cookie })
+        const crossProject = yield* adminA1Api.releases.listIssueReleases({
+          params: { projectId: projA1.projectId, issueId: issueA2 },
+        })
         assert.deepStrictEqual(
-          crossProject.body.releases,
+          crossProject.releases,
           [],
           "不得通过 project A1 的路径泄漏 project A2 的 issueReleases",
         )

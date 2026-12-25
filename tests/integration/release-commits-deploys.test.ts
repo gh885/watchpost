@@ -1,12 +1,5 @@
 import { assert } from "@effect/vitest"
-import { IssueSchema } from "@watchpost/issues"
-import {
-  ReleaseCommitSchema,
-  ReleaseDeploySchema,
-  ReleaseFileChangeSchema,
-  ReleaseSummarySchema,
-} from "@watchpost/releases"
-import { listSchema, nowSeconds } from "@watchpost/testing/effect"
+import { nowSeconds } from "@watchpost/testing/effect"
 import { Effect, Option, Schema } from "effect"
 
 import { buildEventEnvelope, errorPayload, makeEventId } from "../shared/envelope.ts"
@@ -35,11 +28,11 @@ withEndToEnd("跨应用闭环：Release CLI 协议转换、输入校验与删除
       Effect.gen(function* () {
         const env = yield* EndToEndEnv
         const tenant = yield* env.provisionTenant()
-        const client = env.forTenant(tenant)
+        const client = yield* env.forTenant(tenant)
         const cliPath = (suffix: string) =>
           `/api/0/organizations/${encodeURIComponent(tenant.organizationSlug)}${suffix}`
         const releaseSummary = (version: string) =>
-          client.getJson(ReleaseSummarySchema, `/releases/${version}`)
+          client.api.releases.getRelease({ params: { projectId: tenant.projectId, version } })
 
         assert.strictEqual((yield* env.apiFetch(cliPath("/repos/"))).status, 401)
         assert.deepStrictEqual(
@@ -97,16 +90,14 @@ withEndToEnd("跨应用闭环：Release CLI 协议转换、输入校验与删除
         )
         assert.strictEqual((yield* releaseSummary("2.5.0")).commit_count, 1)
 
-        const internalCommits = yield* client.getJson(
-          listSchema("commits", ReleaseCommitSchema),
-          "/releases/2.5.0/commits",
-        )
+        const internalCommits = yield* client.api.releases.listReleaseCommits({
+          params: { projectId: tenant.projectId, version: "2.5.0" },
+        })
         assert.deepStrictEqual(internalCommits.commits[0]?.author_name, Option.some("Ada"))
 
-        const internalFiles = yield* client.getJson(
-          listSchema("files", ReleaseFileChangeSchema),
-          "/releases/2.5.0/files",
-        )
+        const internalFiles = yield* client.api.releases.listReleaseFiles({
+          params: { projectId: tenant.projectId, version: "2.5.0" },
+        })
         assert.deepStrictEqual(
           internalFiles.files.map((file) => [file.filename, file.type, file.commit_id]),
           [
@@ -149,10 +140,9 @@ withEndToEnd("跨应用闭环：Release CLI 协议转换、输入校验与删除
           },
         )
         assert.strictEqual(deploy.dateFinished, isoFromSeconds(1_700_700_100))
-        const internalDeploys = yield* client.getJson(
-          listSchema("deploys", ReleaseDeploySchema),
-          "/releases/2.6.0/deploys",
-        )
+        const internalDeploys = yield* client.api.releases.listReleaseDeploys({
+          params: { projectId: tenant.projectId, version: "2.6.0" },
+        })
         assert.deepStrictEqual(
           internalDeploys.deploys.map((item) => [item.environment, item.date_finished]),
           [["production", 1_700_700_100]],
@@ -188,7 +178,7 @@ withEndToEnd("跨应用闭环：Release CLI 协议转换、输入校验与删除
       Effect.gen(function* () {
         const env = yield* EndToEndEnv
         const tenant = yield* env.provisionTenant()
-        const client = env.forTenant(tenant)
+        const client = yield* env.forTenant(tenant)
         const cliReleasePath = `/api/0/organizations/${encodeURIComponent(tenant.organizationSlug)}/releases/2.6.0/`
 
         const payload = errorPayload({
@@ -209,10 +199,18 @@ withEndToEnd("跨应用闭环：Release CLI 协议转换、输入校验与删除
         assert.strictEqual(issue.status, "unresolved")
 
         assert.strictEqual((yield* client.sendJson("DELETE", cliReleasePath)).status, 400)
-        yield* client.patchJson(IssueSchema, `/issues/${issue.id}`, { status: "resolved" })
+        yield* client.api.issues.setIssueStatus({
+          params: { projectId: tenant.projectId, issueId: issue.id },
+          payload: { status: "resolved" },
+        })
         const deleted = yield* client.sendJson("DELETE", cliReleasePath)
         assert.strictEqual(deleted.status, 204, deleted.text)
-        assert.strictEqual((yield* client.fetch("/releases/2.6.0")).status, 404)
+        const missing = yield* Effect.flip(
+          client.api.releases.getRelease({
+            params: { projectId: tenant.projectId, version: "2.6.0" },
+          }),
+        )
+        assert.strictEqual(missing._tag, "NotFoundError")
       }),
   )
 })

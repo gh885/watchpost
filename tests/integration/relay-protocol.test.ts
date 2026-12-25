@@ -1,13 +1,8 @@
 import { assert, describe } from "@effect/vitest"
 import {
-  CronCheckInSchema,
-  CronMonitorSchema,
   InvalidEnvelope,
   InvalidPayload,
-  OrganizationUsageResponseSchema,
   PayloadTooLarge,
-  ProjectConfigSchema,
-  ProjectUsageResponseSchema,
   UnsupportedProtocolVersion,
 } from "@watchpost/contract"
 import { decodeJson, nowSeconds } from "@watchpost/testing/effect"
@@ -50,7 +45,7 @@ withEndToEnd("跨应用闭环：Relay 协议边界、鉴权、过滤、时钟漂
       Effect.gen(function* () {
         const env = yield* EndToEndEnv
         const tenant = yield* env.provisionTenant()
-        const client = env.forTenant(tenant)
+        const client = yield* env.forTenant(tenant)
 
         const unauthenticated = yield* client.sendEnvelope(
           buildEventEnvelope(
@@ -87,7 +82,10 @@ withEndToEnd("跨应用闭环：Relay 协议边界、鉴权、过滤、时钟漂
         const payloadProblem = yield* decodeJson(InvalidPayload, malformedPayload.text)
         assert.strictEqual(payloadProblem.reason, "MalformedPayload")
 
-        const usage = yield* client.getJson(ProjectUsageResponseSchema, "/usage")
+        const usage = yield* client.api.usage.getUsage({
+          params: { projectId: tenant.projectId },
+          query: {},
+        })
         assert.strictEqual(
           sumUsageBuckets(usage.buckets).invalid,
           2,
@@ -109,7 +107,7 @@ withEndToEnd("跨应用闭环：Relay 协议边界、鉴权、过滤、时钟漂
       Effect.gen(function* () {
         const env = yield* EndToEndEnv
         const tenant = yield* env.provisionTenant()
-        const client = env.forTenant(tenant)
+        const client = yield* env.forTenant(tenant)
         const problemSchema = Schema.Struct({ type: Schema.String, detail: Schema.String })
 
         const tooMany = buildEnvelope(
@@ -167,12 +165,15 @@ withEndToEnd("跨应用闭环：Relay 协议边界、鉴权、过滤、时钟漂
         Effect.gen(function* () {
           const env = yield* EndToEndEnv
           const tenant = yield* env.provisionTenant({ eventQuotaPerHour: 1 })
-          const client = env.forTenant(tenant)
+          const client = yield* env.forTenant(tenant)
           const now = yield* nowSeconds
 
-          yield* client.patchJson(ProjectConfigSchema, "/config", {
-            allowedDomains: ["allowed.example"],
-            filters: { errorMessages: ["filtered-smoke"] },
+          yield* client.api.projects.updateProjectConfig({
+            params: { projectId: tenant.projectId },
+            payload: {
+              allowedDomains: ["allowed.example"],
+              filters: { errorMessages: ["filtered-smoke"] },
+            },
           })
 
           const deniedId = makeEventId(0x703)
@@ -204,10 +205,23 @@ withEndToEnd("跨应用闭环：Relay 协议边界、鉴权、过滤、时钟漂
             { origin: "https://allowed.example" },
           )
           yield* client.waitForEvent(acceptedId)
-          assert.strictEqual((yield* client.fetch(`/events/${filteredId}`)).status, 404)
-          assert.strictEqual((yield* client.fetch(`/events/${deniedId}`)).status, 404)
+          const filteredErr = yield* Effect.flip(
+            client.api.events.getEvent({
+              params: { projectId: tenant.projectId, eventId: filteredId },
+            }),
+          )
+          assert.strictEqual(filteredErr._tag, "NotFoundError")
+          const deniedErr = yield* Effect.flip(
+            client.api.events.getEvent({
+              params: { projectId: tenant.projectId, eventId: deniedId },
+            }),
+          )
+          assert.strictEqual(deniedErr._tag, "NotFoundError")
 
-          const usage = yield* client.getJson(ProjectUsageResponseSchema, "/usage")
+          const usage = yield* client.api.usage.getUsage({
+            params: { projectId: tenant.projectId },
+            query: {},
+          })
           assert.deepStrictEqual(sumUsageBuckets(usage.buckets), {
             accepted: 1,
             rateLimited: 0,
@@ -221,7 +235,7 @@ withEndToEnd("跨应用闭环：Relay 协议边界、鉴权、过滤、时钟漂
       Effect.gen(function* () {
         const env = yield* EndToEndEnv
         const tenant = yield* env.provisionTenant()
-        const client = env.forTenant(tenant)
+        const client = yield* env.forTenant(tenant)
         const now = yield* nowSeconds
 
         const oldSeconds = now - 100 * DAY_SECONDS
@@ -264,18 +278,21 @@ withEndToEnd("跨应用闭环：Relay 协议边界、鉴权、过滤、时钟漂
       Effect.gen(function* () {
         const env = yield* EndToEndEnv
         const tenant = yield* env.provisionTenant()
-        const client = env.forTenant(tenant)
+        const client = yield* env.forTenant(tenant)
 
-        const monitor = yield* client.postJson(CronMonitorSchema, "/monitors/crons", {
-          name: "Nightly Backup",
-          slug: "nightly-backup",
-          config: {
-            schedule: { type: "interval", value: 1, unit: "hour" },
-            timezone: "UTC",
-            checkin_margin: 1,
-            max_runtime: 30,
-            failure_issue_threshold: 1,
-            recovery_threshold: 1,
+        const monitor = yield* client.api.monitors.createCronMonitor({
+          params: { projectId: tenant.projectId },
+          payload: {
+            name: "Nightly Backup",
+            slug: "nightly-backup",
+            config: {
+              schedule: { type: "interval", value: 1, unit: "hour" },
+              timezone: "UTC",
+              checkin_margin: 1,
+              max_runtime: 30,
+              failure_issue_threshold: 1,
+              recovery_threshold: 1,
+            },
           },
         })
 
@@ -300,20 +317,19 @@ withEndToEnd("跨应用闭环：Relay 协议边界、鉴权、过滤、时钟漂
         )
         assert.strictEqual(duplicate.status, 400)
 
-        const checkIns = yield* client.getJson(
-          Schema.Struct({ checkins: Schema.Array(CronCheckInSchema) }),
-          `/monitors/crons/${monitor.id}/checkins`,
-        )
+        const checkIns = yield* client.api.monitors.listCronCheckIns({
+          params: { projectId: tenant.projectId, monitorId: monitor.id },
+          query: {},
+        })
         assert.strictEqual(checkIns.checkins.length, 1)
         assert.strictEqual(checkIns.checkins[0]?.status, "ok")
         assert.strictEqual(checkIns.checkins[0]?.guid, result.id)
 
-        const cookie = yield* env.signIn(tenant)
-        const usage = yield* client.getJsonWithCookie(
-          OrganizationUsageResponseSchema,
-          `/api/organizations/${tenant.organizationId}/usage?groupBy=outcome`,
-          cookie,
-        )
+        const cookieApi = yield* env.apiForCookie(yield* env.signIn(tenant))
+        const usage = yield* cookieApi.usage.getOrganizationUsage({
+          params: { organizationId: tenant.organizationId },
+          query: { groupBy: ["outcome"] },
+        })
         const byOutcome = new Map(
           usage.groups.flatMap((group) =>
             Option.isSome(group.outcome) ? [[group.outcome.value, group.totals] as const] : [],
