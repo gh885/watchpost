@@ -6,7 +6,6 @@ FROM base AS manifest
 COPY package.json pnpm-lock.yaml pnpm-workspace.yaml ./
 COPY apps/api/package.json apps/api/
 COPY apps/console/package.json apps/console/
-COPY apps/demo/package.json apps/demo/
 COPY apps/ops/package.json apps/ops/
 COPY apps/relay/package.json apps/relay/
 COPY apps/worker/package.json apps/worker/
@@ -28,9 +27,10 @@ COPY packages/symbolication/package.json packages/symbolication/
 COPY packages/testing/package.json packages/testing/
 COPY packages/traces/package.json packages/traces/
 COPY packages/wire/package.json packages/wire/
+COPY tools/demo/package.json tools/demo/
 
 FROM manifest AS prod-deps
-RUN pnpm install --frozen-lockfile --prod --ignore-scripts
+RUN pnpm install --frozen-lockfile --prod --ignore-scripts --filter api... --filter relay... --filter worker... --filter ops...
 
 FROM base AS runtime
 ENV NODE_ENV=production

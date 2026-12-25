@@ -1,6 +1,8 @@
+import { atDatabase } from "@watchpost/postgres"
 import { betterAuth, type BetterAuthOptions, type DBAdapter } from "better-auth"
+import { EffectSqlAdapter } from "better-auth-effect"
 import { organization } from "better-auth/plugins"
-import { Duration, Option, Redacted } from "effect"
+import { Duration, Effect, Option, Redacted } from "effect"
 
 import { orgAccess, orgRoles } from "../access/roles.ts"
 import { SOCIAL_PROVIDER_VALUES, type SocialProvider } from "./model.ts"
@@ -53,7 +55,7 @@ const buildPasswordResetUrl = (baseUrl: string, token: string): string => {
   return target.href
 }
 
-export const authOptions = (config: AuthConfig) =>
+const authOptions = (config: AuthConfig) =>
   ({
     secret: Redacted.value(config.secret),
     baseURL: config.baseUrl,
@@ -87,3 +89,16 @@ export type AuthDatabase = (options: BetterAuthOptions) => DBAdapter
 
 export const createAuth = (database: AuthDatabase, config: AuthConfig) =>
   betterAuth({ ...authOptions(config), database })
+
+export const bindAuth = Effect.fn("identity.bindAuth")(function* (config: AuthConfig) {
+  const database = yield* EffectSqlAdapter.make().pipe(atDatabase)
+  return EffectSqlAdapter.bind(createAuth(database, config))
+})
+
+export const sessionCookieHeaders = (response: Response): Option.Option<Headers> => {
+  const pairs = response.headers
+    .getSetCookie()
+    .map((header) => header.split(";")[0]?.trim() ?? "")
+    .filter((pair) => pair.includes("="))
+  return pairs.length === 0 ? Option.none() : Option.some(new Headers({ cookie: pairs.join("; ") }))
+}

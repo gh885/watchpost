@@ -406,10 +406,10 @@ export default defineConfig({
       {
         files: [
           "apps/api/**",
-          "apps/demo/**",
           "apps/ops/**",
           "apps/relay/**",
           "apps/worker/**",
+          "tools/**",
           "packages/**",
           "apps/*/test/**",
           "tests/**",
@@ -430,7 +430,7 @@ export default defineConfig({
         files: [
           "apps/*/src/config.ts",
           "apps/*/src/config/**",
-          "apps/demo/src/main.ts",
+          "tools/demo/src/main.ts",
           "packages/testing/**",
           "packages/*/test/**",
           "apps/*/test/**",
@@ -701,6 +701,10 @@ export default defineConfig({
         command: "node tests/fuzz/cli.ts --duration 15",
         cache: false,
       },
+      demo: {
+        command: "node tools/demo/src/main.ts",
+        cache: false,
+      },
       "fuzz:smoke": {
         command: "node tests/fuzz/cli.ts --smoke",
         cache: false,
@@ -784,7 +788,7 @@ export default defineConfig({
             "!apps/relay/**",
             "!apps/worker/**",
             "!apps/ops/**",
-            "!apps/demo/**",
+            "!tools/demo/**",
           ],
           output: [],
         },

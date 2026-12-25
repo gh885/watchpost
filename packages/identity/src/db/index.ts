@@ -9,8 +9,10 @@ export {
   type ProvisionTokenInput,
 } from "../organization/provision.ts"
 export {
+  bindAuth,
   configuredProviders,
   createAuth,
+  sessionCookieHeaders,
   type AuthConfig,
   type SocialProviderConfig,
   type SocialProviders,

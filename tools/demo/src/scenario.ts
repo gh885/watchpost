@@ -5,7 +5,7 @@ export const DEMO_TEAMS = [
   { key: "backend", name: "Backend" },
 ] as const
 
-export const DEMO_OWNER_EMAIL = "demo@watchpost.dev"
+const DEMO_OWNER_EMAIL = "demo@watchpost.dev"
 export const DEMO_OUTSIDER_EMAIL = "outsider@watchpost.dev"
 const DEMO_OWNER_PASSWORD = "26e04009-da5d-4ec5-9d9f-63fe23abfa23"
 const DEMO_MEMBER_PASSWORD = "demo-member-password"
@@ -18,8 +18,16 @@ const user = <const E extends string, const R extends string, const T extends st
   password = DEMO_MEMBER_PASSWORD,
 ) => ({ email, name, password, role, team })
 
+export const DEMO_OWNER = user(
+  DEMO_OWNER_EMAIL,
+  "Demo Owner",
+  "owner",
+  "frontend",
+  DEMO_OWNER_PASSWORD,
+)
+
 export const DEMO_USERS = [
-  user(DEMO_OWNER_EMAIL, "Demo Owner", "owner", "frontend", DEMO_OWNER_PASSWORD),
+  DEMO_OWNER,
   user("manager@watchpost.dev", "Demo Manager", "manager", "backend"),
   user("member-a@watchpost.dev", "Demo Member A", "member", "frontend"),
   user("member-b@watchpost.dev", "Demo Member B", "member", "backend"),
@@ -36,6 +44,8 @@ export const DEMO_PROJECTS = [
 ] as const
 
 export type DemoProject = (typeof DEMO_PROJECTS)[number]
+export const DEMO_RELEASES = ["v2.4.1", "v2.4.0"] as const
 export const DEMO_SCALE_ISSUES = { smoke: 2, demo: 8, large: 24 } as const
+export const DEMO_SCALE_MONITOR_CHECKS = { smoke: 4, demo: 8, large: 16 } as const
 export type DemoEmail = (typeof DEMO_USERS)[number]["email"]
 export type DemoTeamKey = (typeof DEMO_TEAMS)[number]["key"]

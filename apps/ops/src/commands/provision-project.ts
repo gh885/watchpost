@@ -23,6 +23,7 @@ runCli(
       organizationId: Flag.String("organization").pipe(Flag.withSchema(OrganizationIdSchema)),
       slug: Flag.String("slug").pipe(Flag.withSchema(SlugSchema)),
       teams: Flag.String("teams").pipe(Flag.withSchema(Schema.String)),
+      platform: Flag.String("platform").pipe(Flag.withSchema(Schema.NonEmptyString), Flag.optional),
       projectRoot: Flag.String("project-root").pipe(Flag.optional),
     },
     Effect.fn("ops.provisionProject")(function* ({ teams, ...rest }) {

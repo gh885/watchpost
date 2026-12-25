@@ -114,8 +114,8 @@
         "patterns": ["apps/ops/**"]
       },
       {
-        "name": "app-demo",
-        "patterns": ["apps/demo/**"]
+        "name": "tool-demo",
+        "patterns": ["tools/demo/**"]
       },
       {
         "name": "pkg-primitives",
@@ -438,9 +438,9 @@
         "allow": ["app-ops", "pkg-domains", "pkg-pure", "pkg-projects", "pkg-primitives"]
       },
       {
-        "from": "app-demo",
+        "from": "tool-demo",
         "allow": [
-          "app-demo",
+          "tool-demo",
           "pkg-ingest",
           "pkg-contract",
           "pkg-domains",

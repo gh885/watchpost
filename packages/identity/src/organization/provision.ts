@@ -6,15 +6,13 @@ import {
 } from "@watchpost/failure"
 import { type Database, Db, atDatabase } from "@watchpost/postgres"
 import type { ProjectId, Slug } from "@watchpost/projects"
-import { betterAuth } from "better-auth"
-import { EffectSqlAdapter } from "better-auth-effect"
 import { eq } from "drizzle-orm"
 import { Effect, Option, type Redacted } from "effect"
 import { type Digest, SecureRandom } from "effect/crypto"
 import type { SqlClient } from "effect/sql"
 
 import { isReadScope, type AuthScope } from "../access/permissions.ts"
-import { authOptions } from "../session/auth.ts"
+import { bindAuth, sessionCookieHeaders } from "../session/auth.ts"
 import type { IdentityError } from "../session/service.ts"
 import { users } from "../session/tables.ts"
 import { issueAuthToken } from "../token/issue.ts"
@@ -37,14 +35,6 @@ export type ProvisionedIdentity = {
   readonly teamId: string
 }
 
-const cookieOf = (response: Response): Option.Option<string> => {
-  const pairs = response.headers
-    .getSetCookie()
-    .map((header) => header.split(";")[0]?.trim() ?? "")
-    .filter((pair) => pair.includes("="))
-  return pairs.length === 0 ? Option.none() : Option.some(pairs.join("; "))
-}
-
 export const provisionIdentity = Effect.fn("identity.provision")(function* (
   input: ProvisionIdentityInput,
 ): Effect.fn.Return<
@@ -55,17 +45,11 @@ export const provisionIdentity = Effect.fn("identity.provision")(function* (
   const random = yield* SecureRandom.SecureRandom
   const credential = Option.getOrElse(input.password, () => "")
   const password = credential === "" ? yield* random.uuidV4() : credential
-  const database = yield* EffectSqlAdapter.make().pipe(atDatabase)
-  const bound = EffectSqlAdapter.bind(
-    betterAuth({
-      ...authOptions({
-        secret: input.secret,
-        baseUrl: input.baseUrl,
-        trustedOrigins: input.trustedOrigins,
-      }),
-      database,
-    }),
-  )
+  const bound = yield* bindAuth({
+    secret: input.secret,
+    baseUrl: input.baseUrl,
+    trustedOrigins: input.trustedOrigins,
+  })
 
   const signUp = yield* bound
     .use((api) =>
@@ -75,15 +59,14 @@ export const provisionIdentity = Effect.fn("identity.provision")(function* (
       }),
     )
     .pipe(atDatabase)
-  const cookie = cookieOf(signUp)
-  if (Option.isNone(cookie)) return yield* new CorruptError({ reason: "注册未返回会话 cookie" })
-  const headers = new Headers({ cookie: cookie.value })
+  const headers = sessionCookieHeaders(signUp)
+  if (Option.isNone(headers)) return yield* new CorruptError({ reason: "注册未返回会话 cookie" })
 
   const created = yield* bound
     .use((api) =>
       api.createOrganization({
         body: { name: input.organization, slug: input.organization },
-        headers,
+        headers: headers.value,
       }),
     )
     .pipe(atDatabase)
@@ -91,7 +74,7 @@ export const provisionIdentity = Effect.fn("identity.provision")(function* (
     .use((api) =>
       api.createTeam({
         body: { name: input.team, organizationId: created.id },
-        headers,
+        headers: headers.value,
       }),
     )
     .pipe(atDatabase)

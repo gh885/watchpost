@@ -21,6 +21,6 @@ vp run ops#provision-project 1 --organization <organizationId> --slug demo-proje
 vp run ops#token ci --email dev@example.com --scopes event:read,event:write --projects 1
 ```
 
-`vp run dev` 并行启动控制台、API、relay 与 worker；控制台地址 `http://localhost:4600`，可用 `vp run dev:<service>` 单独启动。`docker compose down -v` 清库，演示数据用 `vp run demo#demo`（仅允许本地库或库名含 `demo`），迁移用 `vp run db:generate` / `vp run db:migrate`，生产容器参考 `Dockerfile` 与 `compose.prod.yaml`。
+`vp run dev` 并行启动控制台、API、relay 与 worker；控制台地址 `http://localhost:4600`，可用 `vp run dev:<service>` 单独启动。`docker compose down -v` 清库，演示数据用 `vp run demo`（仅允许本地库或库名含 `demo`，结束输出演示账号与密码），迁移用 `vp run db:generate` / `vp run db:migrate`，生产容器参考 `Dockerfile` 与 `compose.prod.yaml`。
 
 文档：[架构](docs/architecture.md) · [接入协议](docs/protocol.md) · [路线图](docs/roadmap.md) · [测试策略](docs/testing.md) · [查询性能](docs/sql-performance.md) · [开发指南](AGENTS.md)

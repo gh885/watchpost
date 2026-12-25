@@ -14,6 +14,7 @@ export type ProvisionProjectInput = {
   readonly organizationId: OrganizationId
   readonly slug: Slug
   readonly teamIds: readonly TeamId[]
+  readonly platform: Option.Option<string>
   readonly projectRoot: Option.Option<string>
 }
 
@@ -41,7 +42,7 @@ export const provisionProject = Effect.fn("projects.provision")(function* (
         slug: input.slug,
         teamIds: input.teamIds,
         publicKey,
-        platform: Option.none(),
+        platform: input.platform,
         projectRoot: input.projectRoot,
       }),
     ),
