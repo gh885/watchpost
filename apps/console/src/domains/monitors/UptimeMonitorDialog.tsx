@@ -21,7 +21,7 @@ import { FormDialog } from "#/shared/ui/FormDialog.tsx"
 import { useAppForm } from "@/components/form/form.tsx"
 import type { SelectFieldOption } from "@/components/form/select-field.tsx"
 
-import { monitorErrorLabel, uptimeIntervalLabel } from "./labels.ts"
+import { monitorFieldValidator, uptimeIntervalLabel } from "./labels.ts"
 import {
   MonitorNameField,
   MonitorNotificationFields,
@@ -30,13 +30,13 @@ import {
 import {
   buildUptimeMonitorPayload,
   extractAlertActionFields,
-  validateExpectedStatus,
-  validateUptimeBody,
-  validateUptimeEnvironment,
-  validateUptimeHeaders,
-  validateUptimeThreshold,
-  validateUptimeTimeout,
-  validateUptimeUrl,
+  uptimeBodyFieldSchema,
+  uptimeEnvironmentSchema,
+  uptimeExpectedStatusSchema,
+  uptimeHeadersFieldSchema,
+  uptimeThresholdSchema,
+  uptimeTimeoutSchema,
+  uptimeUrlSchema,
   type UptimeMonitorFormValues,
 } from "./validation.ts"
 
@@ -115,7 +115,7 @@ export function UptimeMonitorDialog({
         <form.AppField
           name="environment"
           validators={{
-            onDynamic: ({ value }) => monitorErrorLabel(t, validateUptimeEnvironment(value)),
+            onDynamic: monitorFieldValidator(t, uptimeEnvironmentSchema),
           }}
         >
           {(field) => (
@@ -146,7 +146,7 @@ export function UptimeMonitorDialog({
           <form.AppField
             name="url"
             validators={{
-              onDynamic: ({ value }) => monitorErrorLabel(t, validateUptimeUrl(value)),
+              onDynamic: monitorFieldValidator(t, uptimeUrlSchema),
             }}
           >
             {(field) => (
@@ -171,7 +171,7 @@ export function UptimeMonitorDialog({
         <form.AppField
           name="timeoutMs"
           validators={{
-            onDynamic: ({ value }) => monitorErrorLabel(t, validateUptimeTimeout(value)),
+            onDynamic: monitorFieldValidator(t, uptimeTimeoutSchema),
           }}
         >
           {(field) => (
@@ -181,7 +181,7 @@ export function UptimeMonitorDialog({
         <MonitorThresholdFields
           form={form}
           fields={{ failure: "downtimeThreshold", recovery: "recoveryThreshold" }}
-          validate={validateUptimeThreshold}
+          validate={uptimeThresholdSchema}
         />
       </div>
 
@@ -189,7 +189,7 @@ export function UptimeMonitorDialog({
         <form.AppField
           name="expectedStatus"
           validators={{
-            onDynamic: ({ value }) => monitorErrorLabel(t, validateExpectedStatus(value)),
+            onDynamic: monitorFieldValidator(t, uptimeExpectedStatusSchema),
           }}
         >
           {(field) => (
@@ -216,7 +216,7 @@ export function UptimeMonitorDialog({
       <form.AppField
         name="headersText"
         validators={{
-          onDynamic: ({ value }) => monitorErrorLabel(t, validateUptimeHeaders(value)),
+          onDynamic: monitorFieldValidator(t, uptimeHeadersFieldSchema),
         }}
       >
         {(field) => (
@@ -235,7 +235,7 @@ export function UptimeMonitorDialog({
             <form.AppField
               name="body"
               validators={{
-                onDynamic: ({ value }) => monitorErrorLabel(t, validateUptimeBody(value, method)),
+                onDynamic: monitorFieldValidator(t, uptimeBodyFieldSchema(method)),
               }}
             >
               {(field) => (

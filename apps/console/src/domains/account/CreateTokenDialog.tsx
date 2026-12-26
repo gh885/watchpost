@@ -6,9 +6,11 @@ import {
   type PermissionSelection,
   type ProjectId,
 } from "@watchpost/contract"
+import { Option, Schema } from "effect"
 import { useTranslation } from "react-i18next"
 
 import { compact } from "#/shared/object.ts"
+import { localizedStandardSchema } from "#/shared/schema.ts"
 import { FormDialog } from "#/shared/ui/FormDialog.tsx"
 import { useAppForm } from "@/components/form/form.tsx"
 import { Checkbox } from "@/components/ui/checkbox.tsx"
@@ -31,10 +33,10 @@ import {
 } from "@/components/ui/select.tsx"
 
 import {
-  parseExpiryDays,
   permissionLevelLabel,
   permissionResourceDescription,
   permissionResourceLabel,
+  tokenExpiryDaysSchema,
 } from "./token-permissions.ts"
 
 const INITIAL_LEVELS: PermissionSelection = {}
@@ -62,13 +64,14 @@ export function CreateTokenDialog(p: {
     onSubmit: async ({ value }) => {
       const trimmedName = value.name.trim()
       const scopes = scopesFromSelection(value.levels)
-      const days = parseExpiryDays(value.expiresInDays)
+      const days = Schema.decodeOption(tokenExpiryDaysSchema)(value.expiresInDays)
+      if (Option.isNone(days)) return
       await p.onSubmit(
         compact({
           name: trimmedName === "" ? undefined : trimmedName,
           scopes,
           projectIds: value.projectIds,
-          expiresInDays: days === undefined || Number.isNaN(days) ? undefined : days,
+          expiresInDays: Option.getOrUndefined(days.value),
         }),
       )
     },
@@ -213,13 +216,9 @@ export function CreateTokenDialog(p: {
       <form.AppField
         name="expiresInDays"
         validators={{
-          onDynamic: ({ value }) => {
-            const days = parseExpiryDays(value)
-            if (days === undefined) return undefined
-            return Number.isFinite(days) && days >= 1 && days <= MAX_TOKEN_EXPIRES_DAYS
-              ? undefined
-              : t("tokens.expiry.invalid", { max: MAX_TOKEN_EXPIRES_DAYS })
-          },
+          onDynamic: localizedStandardSchema(tokenExpiryDaysSchema, () =>
+            t("tokens.expiry.invalid", { max: MAX_TOKEN_EXPIRES_DAYS }),
+          ),
         }}
       >
         {(field) => (

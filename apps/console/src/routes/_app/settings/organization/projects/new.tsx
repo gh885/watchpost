@@ -1,6 +1,6 @@
 import { useQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
-import { MAX_SLUG_LENGTH, SlugSchema } from "@watchpost/contract"
+import { MAX_SLUG_LENGTH } from "@watchpost/contract"
 import { Option, Schema } from "effect"
 import { useTranslation } from "react-i18next"
 
@@ -8,9 +8,11 @@ import { organizationQueries, useActiveOrganization } from "#/auth/organization.
 import { PLATFORMS } from "#/domains/projects/platforms.ts"
 import { ProjectIcon } from "#/domains/projects/ProjectIcon.tsx"
 import { useCreateProject } from "#/domains/projects/queries.ts"
+import { projectSlugSchema } from "#/domains/projects/validation.ts"
 import { decodeOrganizationId, decodeTeamId } from "#/shared/api/ids.ts"
 import { mutationToast } from "#/shared/query/mutations.ts"
 import { pageHead } from "#/shared/router/route.ts"
+import { localizedStandardSchema } from "#/shared/schema.ts"
 import { PageHeader } from "#/shared/ui/PageHeader.tsx"
 import { SettingsPage } from "#/shared/ui/SettingsCard.tsx"
 import { UnsavedChangesBlocker } from "#/shared/ui/UnsavedChangesBlocker.tsx"
@@ -29,7 +31,10 @@ export const Route = createFileRoute("/_app/settings/organization/projects/new")
 })
 
 const INITIAL_TEAMS: string[] = []
-const decodeSlug = Schema.decodeOption(SlugSchema)
+
+const teamIdsSchema = Schema.mutable(Schema.Array(Schema.String)).check(
+  Schema.makeFilter((ids: readonly string[]) => (ids.length > 0 ? true : "teamsRequired")),
+)
 
 function NewProjectRoute() {
   const { t } = useTranslation("settings")
@@ -56,7 +61,7 @@ function NewProjectRoute() {
       teamIds: INITIAL_TEAMS,
     },
     onSubmit: async ({ value }) => {
-      const decoded = decodeSlug(value.slug.trim())
+      const decoded = Schema.decodeOption(projectSlugSchema)(value.slug)
       if (Option.isNone(decoded) || organizationId === undefined) return
       try {
         await create.mutateAsync(
@@ -106,10 +111,9 @@ function NewProjectRoute() {
                 <form.AppField
                   name="slug"
                   validators={{
-                    onDynamic: ({ value }) =>
-                      Option.isSome(decodeSlug(value.trim()))
-                        ? undefined
-                        : t("projects.new.slug.invalid", { max: MAX_SLUG_LENGTH }),
+                    onDynamic: localizedStandardSchema(projectSlugSchema, () =>
+                      t("projects.new.slug.invalid", { max: MAX_SLUG_LENGTH }),
+                    ),
                   }}
                 >
                   {(field) => (
@@ -127,8 +131,9 @@ function NewProjectRoute() {
                 <form.AppField
                   name="teamIds"
                   validators={{
-                    onDynamic: ({ value }) =>
-                      value.length > 0 ? undefined : t("projects.new.teams.required"),
+                    onDynamic: localizedStandardSchema(teamIdsSchema, () =>
+                      t("projects.new.teams.required"),
+                    ),
                   }}
                 >
                   {(field) => {

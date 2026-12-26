@@ -67,6 +67,10 @@ export const AuditLogEntrySchema = Schema.Struct({
   targetId: optionalString,
   targetLabel: optionalString,
   occurredAt: Schema.Finite.check(Schema.isBetween({ minimum: 0, maximum: 253402300799 })),
+}).annotate({
+  identifier: "AuditLogEntry",
+  title: "审计日志条目",
+  description: "组织内的管理操作审计记录",
 })
 export type AuditLogEntry = typeof AuditLogEntrySchema.Type
 
@@ -79,5 +83,9 @@ export const AuditRecordInputSchema = Schema.Struct({
   targetType: Schema.OptionFromNullOr(AuditTargetTypeSchema),
   targetId: optionalString,
   targetLabel: optionalString,
+}).annotate({
+  identifier: "AuditRecordInput",
+  title: "审计记录输入",
+  description: "写入审计日志的操作信息",
 })
 export type AuditRecordInput = typeof AuditRecordInputSchema.Type

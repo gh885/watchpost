@@ -1,14 +1,15 @@
 import { MAX_MONITOR_NAME_LENGTH } from "@watchpost/contract"
 import { useTranslation } from "react-i18next"
 
+import type { StringFieldSchema } from "#/shared/schema.ts"
 import { withFieldGroup } from "@/components/form/form.tsx"
 
-import { monitorErrorLabel } from "./labels.ts"
+import { monitorFieldValidator } from "./labels.ts"
 import {
-  validateMonitorEmails,
-  validateMonitorName,
-  validateMonitorWebhook,
-  type MonitorFieldError,
+  monitorEmailsSchema,
+  monitorNameSchema,
+  monitorThresholdSchema,
+  monitorWebhookSchema,
 } from "./validation.ts"
 
 export const MonitorNameField = withFieldGroup({
@@ -19,7 +20,7 @@ export const MonitorNameField = withFieldGroup({
       <group.AppField
         name="name"
         validators={{
-          onDynamic: ({ value }) => monitorErrorLabel(t, validateMonitorName(value)),
+          onDynamic: monitorFieldValidator(t, monitorNameSchema),
         }}
       >
         {(field) => (
@@ -30,7 +31,7 @@ export const MonitorNameField = withFieldGroup({
   },
 })
 
-const defaultValidate = (_value: string): MonitorFieldError | undefined => undefined
+const defaultValidate: StringFieldSchema = monitorThresholdSchema
 
 export const MonitorThresholdFields = withFieldGroup({
   defaultValues: { failure: "", recovery: "" },
@@ -44,7 +45,7 @@ export const MonitorThresholdFields = withFieldGroup({
         <group.AppField
           name="failure"
           validators={{
-            onDynamic: ({ value }) => monitorErrorLabel(t, validate(value)),
+            onDynamic: monitorFieldValidator(t, validate),
           }}
         >
           {(field) => (
@@ -54,7 +55,7 @@ export const MonitorThresholdFields = withFieldGroup({
         <group.AppField
           name="recovery"
           validators={{
-            onDynamic: ({ value }) => monitorErrorLabel(t, validate(value)),
+            onDynamic: monitorFieldValidator(t, validate),
           }}
         >
           {(field) => (
@@ -78,7 +79,7 @@ export const MonitorNotificationFields = withFieldGroup({
         <group.AppField
           name="webhook"
           validators={{
-            onDynamic: ({ value }) => monitorErrorLabel(t, validateMonitorWebhook(value)),
+            onDynamic: monitorFieldValidator(t, monitorWebhookSchema),
           }}
         >
           {(field) => (
@@ -92,7 +93,7 @@ export const MonitorNotificationFields = withFieldGroup({
         <group.AppField
           name="emails"
           validators={{
-            onDynamic: ({ value }) => monitorErrorLabel(t, validateMonitorEmails(value)),
+            onDynamic: monitorFieldValidator(t, monitorEmailsSchema),
           }}
         >
           {(field) => (

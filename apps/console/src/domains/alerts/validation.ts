@@ -1,22 +1,21 @@
 import {
+  AlertThresholdSchema,
+  AlertThrottleSecondsSchema,
+  AlertWindowSecondsSchema,
   MAX_ALERT_ACTIONS,
   MAX_ALERT_RULE_NAME_LENGTH,
-  MAX_ALERT_THROTTLE_SECONDS,
   MAX_ENVIRONMENT_LENGTH,
-  isEmail,
   isEnvironmentName,
   type CreateAlertRuleArgs,
 } from "@watchpost/contract"
-import { Option } from "effect"
+import { Option, Schema } from "effect"
 
 import {
+  alertEmailsListSchema,
+  alertWebhookSchema,
   buildAlertActions,
-  isValidOptionalWebhookUrl,
-  parseAlertEmails,
 } from "#/shared/alert-actions.ts"
-import { parseStrictInt } from "#/shared/format.ts"
-
-export { MAX_ALERT_RULE_NAME_LENGTH, MAX_ALERT_THROTTLE_SECONDS, MAX_ENVIRONMENT_LENGTH }
+import { strictIntForSchema, trimmedFilteredStringSchema } from "#/shared/schema.ts"
 
 export type AlertRuleFormValues = {
   readonly name: string
@@ -30,98 +29,92 @@ export type AlertRuleFormValues = {
   readonly enabled: boolean
 }
 
-export type AlertRuleFieldErrorKey =
-  | "nameRequired"
-  | "nameTooLong"
-  | "environmentTooLong"
-  | "environmentInvalid"
-  | "nonNegativeInteger"
-  | "positiveInteger"
-  | "throttleRange"
-  | "webhookInvalid"
-  | "emailInvalid"
-  | "tooManyActions"
+const ALERT_RULE_FIELD_ERROR_VALUES = [
+  "nameRequired",
+  "nameTooLong",
+  "environmentTooLong",
+  "environmentInvalid",
+  "nonNegativeInteger",
+  "positiveInteger",
+  "throttleRange",
+  "webhookInvalid",
+  "emailInvalid",
+  "tooManyActions",
+] as const
+const alertRuleFieldErrorSchema = Schema.Literals(ALERT_RULE_FIELD_ERROR_VALUES)
+export type AlertRuleFieldErrorKey = typeof alertRuleFieldErrorSchema.Type
+export const isAlertRuleFieldErrorKey = Schema.is(alertRuleFieldErrorSchema)
 
-export function validateAlertRuleName(raw: string): AlertRuleFieldErrorKey | undefined {
-  const trimmed = raw.trim()
-  if (trimmed.length === 0) return "nameRequired"
-  if (trimmed.length > MAX_ALERT_RULE_NAME_LENGTH) return "nameTooLong"
-  return undefined
+export const alertRuleNameSchema = trimmedFilteredStringSchema((value) =>
+  value.length === 0
+    ? "nameRequired"
+    : value.length > MAX_ALERT_RULE_NAME_LENGTH
+      ? "nameTooLong"
+      : true,
+)
+
+export const alertEnvironmentSchema = trimmedFilteredStringSchema((value) =>
+  value.length === 0
+    ? true
+    : value.length > MAX_ENVIRONMENT_LENGTH
+      ? "environmentTooLong"
+      : isEnvironmentName(value)
+        ? true
+        : "environmentInvalid",
+)
+
+export const alertThresholdSchema = strictIntForSchema(AlertThresholdSchema, "nonNegativeInteger")
+export const alertWindowSchema = strictIntForSchema(AlertWindowSecondsSchema, "positiveInteger")
+export const alertThrottleSchema = strictIntForSchema(AlertThrottleSecondsSchema, "throttleRange")
+
+const alertRuleCommonFields = {
+  name: alertRuleNameSchema,
+  environment: alertEnvironmentSchema,
+  throttleSeconds: alertThrottleSchema,
+  webhook: alertWebhookSchema,
+  emails: alertEmailsListSchema,
+  enabled: Schema.Boolean,
 }
 
-export function validateAlertEnvironment(raw: string): AlertRuleFieldErrorKey | undefined {
-  const trimmed = raw.trim()
-  if (trimmed.length === 0) return undefined
-  if (trimmed.length > MAX_ENVIRONMENT_LENGTH) return "environmentTooLong"
-  return isEnvironmentName(trimmed) ? undefined : "environmentInvalid"
-}
-
-export function validateAlertThreshold(raw: string): AlertRuleFieldErrorKey | undefined {
-  const parsed = parseStrictInt(raw)
-  return parsed !== undefined && parsed >= 0 ? undefined : "nonNegativeInteger"
-}
-
-export function validateAlertWindow(raw: string): AlertRuleFieldErrorKey | undefined {
-  const parsed = parseStrictInt(raw)
-  return parsed !== undefined && parsed > 0 ? undefined : "positiveInteger"
-}
-
-export function validateAlertThrottle(raw: string): AlertRuleFieldErrorKey | undefined {
-  const parsed = parseStrictInt(raw)
-  return parsed !== undefined && parsed >= 0 && parsed <= MAX_ALERT_THROTTLE_SECONDS
-    ? undefined
-    : "throttleRange"
-}
-
-export function validateAlertWebhook(raw: string): AlertRuleFieldErrorKey | undefined {
-  return isValidOptionalWebhookUrl(raw) ? undefined : "webhookInvalid"
-}
-
-export function validateAlertEmails(
-  raw: string,
-  hasWebhook = false,
-): AlertRuleFieldErrorKey | undefined {
-  const emails = parseAlertEmails(raw)
-  if (!emails.every(isEmail)) return "emailInvalid"
-  return emails.length + (hasWebhook ? 1 : 0) > MAX_ALERT_ACTIONS ? "tooManyActions" : undefined
-}
+const alertRuleFormSchema = Schema.Union([
+  Schema.Struct({
+    ...alertRuleCommonFields,
+    type: Schema.Literal("new_issue"),
+  }),
+  Schema.Struct({
+    ...alertRuleCommonFields,
+    type: Schema.Literal("regression"),
+  }),
+  Schema.Struct({
+    ...alertRuleCommonFields,
+    type: Schema.Literal("event_frequency"),
+    threshold: alertThresholdSchema,
+    windowSeconds: alertWindowSchema,
+  }),
+])
 
 export function buildAlertRulePayload(
   values: AlertRuleFormValues,
 ): CreateAlertRuleArgs["payload"] | undefined {
-  if (
-    validateAlertRuleName(values.name) !== undefined ||
-    validateAlertEnvironment(values.environment) !== undefined ||
-    validateAlertThrottle(values.throttleSeconds) !== undefined
-  ) {
-    return undefined
-  }
-  const throttleSeconds = parseStrictInt(values.throttleSeconds)
-  if (throttleSeconds === undefined) return undefined
-  let condition: CreateAlertRuleArgs["payload"]["condition"]
-  if (values.type === "event_frequency") {
-    const threshold = parseStrictInt(values.threshold)
-    const windowSeconds = parseStrictInt(values.windowSeconds)
-    if (threshold === undefined || windowSeconds === undefined || windowSeconds <= 0) {
-      return undefined
-    }
-    condition = {
-      type: "event_frequency",
-      threshold,
-      window_seconds: windowSeconds,
-    }
-  } else {
-    condition = { type: values.type }
-  }
-  const actions = buildAlertActions(values.webhook, values.emails, MAX_ALERT_ACTIONS)
+  const decoded = Schema.decodeOption(alertRuleFormSchema)(values)
+  if (Option.isNone(decoded)) return undefined
+  const parsed = decoded.value
+  const condition: CreateAlertRuleArgs["payload"]["condition"] =
+    parsed.type === "event_frequency"
+      ? {
+          type: "event_frequency",
+          threshold: parsed.threshold,
+          window_seconds: parsed.windowSeconds,
+        }
+      : { type: parsed.type }
+  const actions = buildAlertActions(parsed.webhook, parsed.emails, MAX_ALERT_ACTIONS)
   if (actions === undefined) return undefined
-  const environment = values.environment.trim()
   return {
-    name: values.name.trim(),
-    environment: environment === "" ? Option.none() : Option.some(environment),
+    name: parsed.name,
+    environment: parsed.environment === "" ? Option.none() : Option.some(parsed.environment),
     condition,
-    throttleSeconds,
-    enabled: values.enabled,
+    throttleSeconds: parsed.throttleSeconds,
+    enabled: parsed.enabled,
     actions,
   }
 }

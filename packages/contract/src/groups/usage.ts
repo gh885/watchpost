@@ -7,7 +7,7 @@ import {
 } from "@watchpost/inbox"
 import { OrganizationIdSchema, ProjectIdSchema } from "@watchpost/projects"
 import { Schema } from "effect"
-import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
+import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
 import { Authorization, STANDARD_ERRORS } from "../authorization.ts"
 import { timeRangeFields, validEventRange } from "../schema/filters.ts"
@@ -20,6 +20,10 @@ export const ProjectUsageResponseSchema = Schema.Struct({
   buckets: Schema.Array(UsageBucketSchema),
   quota: Schema.OptionFromNullOr(Schema.Int),
   transactionQuota: Schema.OptionFromNullOr(Schema.Int),
+}).annotate({
+  identifier: "ProjectUsageResponse",
+  title: "项目用量响应",
+  description: "项目用量分桶与配额",
 })
 
 export const OrganizationUsageResponseSchema = UsageSeriesSchema
@@ -33,7 +37,7 @@ export const usageGroup = HttpApiGroup.make("usage")
         category: Schema.optionalKey(DataCategorySchema),
       }).check(validEventRange),
       success: ProjectUsageResponseSchema,
-    }),
+    }).annotate(OpenApi.Summary, "获取项目用量"),
   )
   .middleware(Authorization)
   .add(
@@ -54,5 +58,7 @@ export const usageGroup = HttpApiGroup.make("usage")
       }).check(validEventRange),
       success: OrganizationUsageResponseSchema,
       error: STANDARD_ERRORS,
-    }),
+    }).annotate(OpenApi.Summary, "获取组织用量"),
   )
+  .annotate(OpenApi.Title, "用量")
+  .annotate(OpenApi.Description, "项目与组织的接入用量统计")

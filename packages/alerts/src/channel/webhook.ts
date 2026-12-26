@@ -2,7 +2,7 @@ import { InvalidError } from "@watchpost/failure"
 import { Effect } from "effect"
 
 import { isPrivateIpAddress, stripIpv6Brackets } from "./ip-address.ts"
-import type { AlertAction } from "./model.ts"
+import { AlertActionSchema, type AlertAction } from "./model.ts"
 
 const BLOCKED_HOSTNAMES = new Set([
   "localhost",
@@ -54,8 +54,9 @@ export const validateAlertActions = (
   Effect.forEach(
     actions,
     (action) =>
-      action.type === "webhook"
-        ? validateWebhookUrl(action.url, options).pipe(Effect.asVoid)
-        : Effect.void,
+      AlertActionSchema.match(action, {
+        webhook: (target) => validateWebhookUrl(target.url, options).pipe(Effect.asVoid),
+        email: () => Effect.void,
+      }),
     { concurrency: 1, discard: true },
   )

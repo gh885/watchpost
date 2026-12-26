@@ -1,4 +1,4 @@
-import { ProjectEventSchema } from "@watchpost/events/interfaces"
+import { ProjectEventSchema, TimestampSchema } from "@watchpost/events/interfaces"
 import { Schema } from "effect"
 
 export const EVENT_TOPIC_VALUES = ["error", "transaction"] as const
@@ -11,7 +11,7 @@ export const topicOfEventType = (type: string): EventTopic =>
 export const EventPayloadSchema = Schema.Struct({
   version: Schema.Literal(1),
   event: ProjectEventSchema,
-  receivedAt: Schema.Finite,
+  receivedAt: TimestampSchema,
   projectRoot: Schema.optionalKey(Schema.String),
   configRevision: Schema.Int.check(Schema.isGreaterThan(0)),
 })

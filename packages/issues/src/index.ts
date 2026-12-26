@@ -15,6 +15,7 @@ export {
   IssueIdSchema,
   IssueIgnoreStateSchema,
   IssueMergeResultSchema,
+  IssueOccurrenceIdSchema,
   IssueOccurrenceSchema,
   IssuePrioritySchema,
   IssueRangeSchema,
@@ -33,6 +34,7 @@ export {
   MergedIssueSchema,
   PERFORMANCE_ISSUE_TYPE_VALUES,
   PerformanceIssueTypeSchema,
+  SavedIssueViewIdSchema,
   SavedIssueViewInputSchema,
   SavedIssueViewSchema,
   parseRelativeRange,
@@ -44,6 +46,7 @@ export {
   type IssueIgnoreState,
   type IssueMergeResult,
   type IssueOccurrence,
+  type IssueOccurrenceId,
   type IssuePriority,
   type IssueRange,
   type IssueSort,
@@ -59,6 +62,7 @@ export {
   type MergedIssue,
   type PerformanceIssueType,
   type SavedIssueView,
+  type SavedIssueViewId,
   type SavedIssueViewInput,
 } from "./issue/model.ts"
 export {

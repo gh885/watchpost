@@ -1,10 +1,10 @@
 import { useSuspenseQuery } from "@tanstack/react-query"
 import type { ProjectId } from "@watchpost/contract"
-import { Equal, Option } from "effect"
+import { Equal, Option, Schema } from "effect"
 import { useTranslation } from "react-i18next"
 
-import { parseStrictInt } from "#/shared/format.ts"
 import { mutationToast } from "#/shared/query/mutations.ts"
+import { localizedStandardSchema, nullableIntStringSchema } from "#/shared/schema.ts"
 import { SettingsCard, SettingsRow } from "#/shared/ui/SettingsCard.tsx"
 import { UnsavedChangesBlocker } from "#/shared/ui/UnsavedChangesBlocker.tsx"
 import { AppForm, useAppForm } from "@/components/form/form.tsx"
@@ -14,11 +14,9 @@ import { projectConfigQueries, useUpdateProjectConfig } from "./queries.ts"
 const quotaText = (value: Option.Option<number>): string =>
   Option.match(value, { onNone: () => "", onSome: (quota) => String(quota) })
 
-const parseQuota = (raw: string): Option.Option<Option.Option<number>> => {
-  if (raw.trim() === "") return Option.some(Option.none())
-  const value = parseStrictInt(raw)
-  return value !== undefined && value >= 1 ? Option.some(Option.some(value)) : Option.none()
-}
+const quotaSchema = nullableIntStringSchema((quota) => quota >= 1, 0, "invalid")
+
+const decodeQuota = Schema.decodeOption(quotaSchema)
 
 export function QuotaConfigCard({
   projectId,
@@ -32,11 +30,13 @@ export function QuotaConfigCard({
   const update = useUpdateProjectConfig(projectId)
   const initialError = quotaText(config.data.eventQuotaPerHour)
   const initialTransaction = quotaText(config.data.transactionQuotaPerHour)
+  const invalidMessage = t("quotas.config.invalid")
+  const quotaValidator = localizedStandardSchema(quotaSchema, () => invalidMessage)
   const form = useAppForm({
     defaultValues: { errorQuota: initialError, transactionQuota: initialTransaction },
     onSubmit: async ({ value }) => {
-      const errorQuota = parseQuota(value.errorQuota)
-      const transactionQuota = parseQuota(value.transactionQuota)
+      const errorQuota = decodeQuota(value.errorQuota)
+      const transactionQuota = decodeQuota(value.transactionQuota)
       if (Option.isNone(errorQuota) || Option.isNone(transactionQuota)) return
       const nextError = errorQuota.value
       const nextTransaction = transactionQuota.value
@@ -62,10 +62,6 @@ export function QuotaConfigCard({
       })
     },
   })
-  const invalidMessage = t("quotas.config.invalid")
-  const validate = (raw: string): string | undefined =>
-    Option.isNone(parseQuota(raw)) ? invalidMessage : undefined
-
   return (
     <SettingsCard title={t("quotas.config.title")} description={t("quotas.config.description")}>
       <AppForm form={form}>
@@ -73,10 +69,7 @@ export function QuotaConfigCard({
           label={t("quotas.config.error")}
           description={t("quotas.config.errorDescription")}
         >
-          <form.AppField
-            name="errorQuota"
-            validators={{ onDynamic: ({ value }) => validate(value) }}
-          >
+          <form.AppField name="errorQuota" validators={{ onDynamic: quotaValidator }}>
             {(field) => (
               <field.TextField
                 fieldClassName="min-w-0 flex-1"
@@ -93,10 +86,7 @@ export function QuotaConfigCard({
           label={t("quotas.config.transaction")}
           description={t("quotas.config.transactionDescription")}
         >
-          <form.AppField
-            name="transactionQuota"
-            validators={{ onDynamic: ({ value }) => validate(value) }}
-          >
+          <form.AppField name="transactionQuota" validators={{ onDynamic: quotaValidator }}>
             {(field) => (
               <field.TextField
                 fieldClassName="min-w-0 flex-1"

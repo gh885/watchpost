@@ -12,7 +12,7 @@ import {
   TransactionSummaryItemSchema,
 } from "@watchpost/traces"
 import { Schema } from "effect"
-import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
+import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
 import { Authorization, STANDARD_ERRORS } from "../authorization.ts"
 import { eventFilterFields, validEventRange } from "../schema/filters.ts"
@@ -55,12 +55,20 @@ const listTracesQueryFields = {
 const TracesPageResponseSchema = Schema.Struct({
   traces: Schema.Array(TraceSummaryItemSchema),
   nextOffset: NextOffsetSchema,
+}).annotate({
+  identifier: "TracesPageResponse",
+  title: "Trace 分页响应",
+  description: "Trace 列表及其下一页偏移",
 })
 
 export const TraceResponseSchema = Schema.Struct({
   trace_id: TraceIdSchema,
   spans: Schema.Array(TraceSpanSchema),
   errors: Schema.Array(TraceErrorSchema),
+}).annotate({
+  identifier: "TraceResponse",
+  title: "Trace 详情响应",
+  description: "Trace 的 Span 与错误事件",
 })
 export type TraceResponse = typeof TraceResponseSchema.Type
 
@@ -70,11 +78,11 @@ export const tracesGroup = HttpApiGroup.make("traces")
       params: ProjectParamsSchema,
       query: Schema.Struct(listTracesQueryFields).check(validEventRange),
       success: TracesPageResponseSchema,
-    }),
+    }).annotate(OpenApi.Summary, "列出项目的 Trace"),
     HttpApiEndpoint.get("getTrace", "/traces/:traceId", {
       params: TraceParamsSchema,
       success: TraceResponseSchema,
-    }),
+    }).annotate(OpenApi.Summary, "获取 Trace 详情"),
     HttpApiEndpoint.get("listTransactions", "/transactions", {
       params: ProjectParamsSchema,
       query: Schema.Struct({
@@ -89,7 +97,7 @@ export const tracesGroup = HttpApiGroup.make("traces")
         transactions: Schema.Array(TransactionSummaryItemSchema),
         nextOffset: NextOffsetSchema,
       }),
-    }),
+    }).annotate(OpenApi.Summary, "列出事务"),
     HttpApiEndpoint.get("getTransactionStats", "/transactions/summary", {
       params: ProjectParamsSchema,
       query: Schema.Struct({
@@ -99,7 +107,7 @@ export const tracesGroup = HttpApiGroup.make("traces")
         intervalSeconds: Schema.optionalKey(IntervalSecondsSchema),
       }).check(validEventRange),
       success: TransactionStatsSchema,
-    }),
+    }).annotate(OpenApi.Summary, "获取事务统计"),
     HttpApiEndpoint.get("listTransactionEvents", "/transactions/events", {
       params: ProjectParamsSchema,
       query: Schema.Struct({
@@ -115,7 +123,7 @@ export const tracesGroup = HttpApiGroup.make("traces")
         events: Schema.Array(TransactionEventItemSchema),
         nextOffset: NextOffsetSchema,
       }),
-    }),
+    }).annotate(OpenApi.Summary, "列出事务事件"),
   )
   .prefix("/api/:projectId")
   .middleware(Authorization)
@@ -130,7 +138,7 @@ export const tracesGroup = HttpApiGroup.make("traces")
       }).check(validEventRange),
       success: TracesPageResponseSchema,
       error: STANDARD_ERRORS,
-    }),
+    }).annotate(OpenApi.Summary, "列出组织 Trace"),
     HttpApiEndpoint.get(
       "getOrganizationTrace",
       "/api/organizations/:organizationId/traces/:traceId",
@@ -139,5 +147,7 @@ export const tracesGroup = HttpApiGroup.make("traces")
         success: TraceResponseSchema,
         error: STANDARD_ERRORS,
       },
-    ),
+    ).annotate(OpenApi.Summary, "获取组织 Trace 详情"),
   )
+  .annotate(OpenApi.Title, "Trace")
+  .annotate(OpenApi.Description, "Trace、事务性能统计与事件查询")

@@ -1,5 +1,10 @@
 import { IconDelete } from "@sentry/icons/delete"
-import type { CronEnvStatus, MonitorDeliveryRecord, UptimeHealthStatus } from "@watchpost/contract"
+import {
+  AlertActionSchema,
+  type CronEnvStatus,
+  type MonitorDeliveryRecord,
+  type UptimeHealthStatus,
+} from "@watchpost/contract"
 import { cn } from "cn"
 import { Option } from "effect"
 import { useState, type ReactNode } from "react"
@@ -122,7 +127,10 @@ export function MonitorDeliveriesTable({
               <TableCell>
                 <div className="flex flex-col gap-0.5">
                   <span className="font-mono text-xs">
-                    {item.target.type === "webhook" ? item.target.url : item.target.to}
+                    {AlertActionSchema.match(item.target, {
+                      webhook: ({ url }) => url,
+                      email: ({ to }) => to,
+                    })}
                   </span>
                   {Option.isSome(item.lastError) && (
                     <span className="text-xs text-destructive">{item.lastError.value}</span>

@@ -3,14 +3,19 @@ import {
   type ProjectId,
   type SavedIssueView,
 } from "@watchpost/contract"
-import { Option } from "effect"
+import { Option, Schema } from "effect"
 import { useTranslation } from "react-i18next"
 
 import { useCreateSavedView, useUpdateSavedView } from "#/domains/issues/queries.ts"
 import type { IssuesSearch } from "#/domains/issues/search/params.ts"
+import { localizedStandardSchema, trimmedFilteredStringSchema } from "#/shared/schema.ts"
 import { FormDialog } from "#/shared/ui/FormDialog.tsx"
 import { useAppForm } from "@/components/form/form.tsx"
 import { Alert, AlertDescription } from "@/components/ui/alert.tsx"
+
+const savedViewNameSchema = trimmedFilteredStringSchema((value) =>
+  value.length === 0 || value.length > MAX_SAVED_VIEW_NAME_LENGTH ? "nameInvalid" : true,
+)
 
 export function SaveIssueViewDialog({
   search,
@@ -29,9 +34,11 @@ export function SaveIssueViewDialog({
   const form = useAppForm({
     defaultValues: { name: existing?.name ?? "" },
     onSubmit: async ({ value }) => {
+      const name = Schema.decodeOption(savedViewNameSchema)(value.name)
+      if (Option.isNone(name)) return
       try {
         const input = {
-          name: value.name.trim(),
+          name: name.value,
           query: search.query ?? "is:unresolved",
           sort: Option.fromUndefinedOr(search.sort),
           range: Option.fromUndefinedOr(search.range),
@@ -66,10 +73,9 @@ export function SaveIssueViewDialog({
       <form.AppField
         name="name"
         validators={{
-          onDynamic: ({ value }) =>
-            value.trim().length > 0 && value.trim().length <= MAX_SAVED_VIEW_NAME_LENGTH
-              ? undefined
-              : t("views.nameInvalid", { max: MAX_SAVED_VIEW_NAME_LENGTH }),
+          onDynamic: localizedStandardSchema(savedViewNameSchema, () =>
+            t("views.nameInvalid", { max: MAX_SAVED_VIEW_NAME_LENGTH }),
+          ),
         }}
       >
         {(field) => (

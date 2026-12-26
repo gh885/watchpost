@@ -1,6 +1,10 @@
 import { AttachmentStore, UserFeedbackStore } from "@watchpost/eventstore/service"
 import { CorruptError } from "@watchpost/failure"
-import type { DataCategory, IngestItemPayload } from "@watchpost/inbox"
+import {
+  IngestItemPayloadSchema,
+  type DataCategory,
+  type IngestItemPayload,
+} from "@watchpost/inbox"
 import {
   IngestItemQueue,
   OutcomeStore,
@@ -11,12 +15,15 @@ import {
 import { CronMonitorStore } from "@watchpost/monitors/service"
 import { Database } from "@watchpost/postgres"
 import { nowEpochSeconds } from "@watchpost/runtime/runtime"
-import { Data, Effect, Layer, Option } from "effect"
+import { Effect, Layer, Option, Schema } from "effect"
 
 import { queueConsumer } from "../polling.ts"
 import { runWithLeaseTimeout } from "./failure.ts"
 
-class ItemLeaseLost extends Data.TaggedError("ItemLeaseLost") {}
+class ItemLeaseLost extends Schema.TaggedError<ItemLeaseLost, { readonly brand: unique symbol }>()(
+  "ItemLeaseLost",
+  {},
+) {}
 
 type ItemProcessResult =
   | { readonly kind: "lease_lost" }
@@ -31,15 +38,16 @@ type ItemStores = {
   readonly cronMonitors: CronMonitorStore["Service"]
 }
 
-const categoryOfItem = (payload: IngestItemPayload): DataCategory => {
-  if (payload.kind === "attachment") return "attachment"
-  if (payload.kind === "feedback") return "feedback"
-  return "monitor"
-}
+const categoryOfItem = (payload: IngestItemPayload): DataCategory =>
+  IngestItemPayloadSchema.match(payload, {
+    attachment: (): DataCategory => "attachment",
+    feedback: (): DataCategory => "feedback",
+    check_in: (): DataCategory => "monitor",
+  })
 
 const saveItemInTx = Effect.fnUntraced(function* (stores: ItemStores, delivery: ItemDelivery) {
   const { payload } = delivery
-  if (payload.kind === "attachment") {
+  if (IngestItemPayloadSchema.guards.attachment(payload)) {
     if (Option.isNone(delivery.blob)) {
       return yield* new CorruptError({ reason: "附件载荷缺少二进制内容" })
     }
@@ -55,7 +63,7 @@ const saveItemInTx = Effect.fnUntraced(function* (stores: ItemStores, delivery: 
     })
     return Option.none<OutcomeRecord>()
   }
-  if (payload.kind === "feedback") {
+  if (IngestItemPayloadSchema.guards.feedback(payload)) {
     const result = yield* stores.feedbackStore.save({
       projectId: payload.projectId,
       eventId: payload.eventId,

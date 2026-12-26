@@ -1,4 +1,5 @@
 import {
+  CronScheduleSchema,
   MAX_CHECKIN_MARGIN_MINUTES,
   MAX_RUNTIME_MINUTES,
   MAX_THRESHOLD,
@@ -19,7 +20,9 @@ import {
 } from "@watchpost/contract"
 import type { TFunction } from "i18next"
 
-import type { MonitorFieldError } from "./validation.ts"
+import { localizedStandardSchema, type StringFieldSchema } from "#/shared/schema.ts"
+
+import { isMonitorFieldError, type MonitorFieldError } from "./validation.ts"
 
 export const cronStatusLabel = (t: TFunction<"monitors">, status: CronMonitorStatus): string => {
   switch (status) {
@@ -162,12 +165,14 @@ export const intervalUnitLabel = (t: TFunction<"monitors">, unit: IntervalUnit):
 }
 
 export const scheduleSummary = (t: TFunction<"monitors">, schedule: CronSchedule): string =>
-  schedule.type === "crontab"
-    ? schedule.value
-    : t("schedule.every", {
-        count: schedule.value,
-        unit: intervalUnitLabel(t, schedule.unit),
-      })
+  CronScheduleSchema.match(schedule, {
+    crontab: ({ value }) => value,
+    interval: ({ value, unit }) =>
+      t("schedule.every", {
+        count: value,
+        unit: intervalUnitLabel(t, unit),
+      }),
+  })
 
 export const deliveryEventLabel = (
   t: TFunction<"monitors">,
@@ -201,7 +206,7 @@ export const deliveryStateLabel = (
   }
 }
 
-export const monitorErrorLabel = (
+const monitorErrorLabel = (
   t: TFunction<"monitors">,
   error: MonitorFieldError | undefined,
 ): string | undefined => {
@@ -250,6 +255,14 @@ export const monitorErrorLabel = (
       return error satisfies never
   }
 }
+
+export const monitorFieldValidator = <S extends StringFieldSchema>(
+  t: TFunction<"monitors">,
+  schema: S,
+) =>
+  localizedStandardSchema(schema, (key) =>
+    monitorErrorLabel(t, isMonitorFieldError(key) ? key : undefined),
+  )
 
 export const formatDurationMs = (ms: number): string => {
   if (ms < 1000) return `${ms}ms`

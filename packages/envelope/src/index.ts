@@ -2,6 +2,7 @@ export { decodeAttachments, type DecodedAttachment } from "./attachment.ts"
 export {
   CHECKIN_ENVELOPE_STATUS_VALUES,
   CheckInErrorSchema,
+  CheckInMonitorScheduleSchema,
   decodeCheckIns,
   parseCheckInDurationMs,
   parseCheckInId,

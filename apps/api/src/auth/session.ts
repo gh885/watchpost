@@ -1,5 +1,10 @@
 import { DeniedError, UnauthenticatedError } from "@watchpost/failure"
-import type { AuthScope, Session, TokenAccess } from "@watchpost/identity"
+import {
+  TokenSubjectSchema,
+  type AuthScope,
+  type Session,
+  type TokenAccess,
+} from "@watchpost/identity"
 import {
   Identity,
   MembershipStore,
@@ -78,7 +83,7 @@ export const authorizeCaller = Effect.fnUntraced(function* <E, R>(options: {
       return yield* new DeniedError({ detail: "token 未授权该项目" })
     }
     const projectIds = Option.some(access.projectIds)
-    if (access.subject.kind === "organization") {
+    if (TokenSubjectSchema.guards.organization(access.subject)) {
       if (access.subject.organizationId !== options.organizationId) {
         return yield* new DeniedError({ detail: options.organizationMismatchDetail })
       }

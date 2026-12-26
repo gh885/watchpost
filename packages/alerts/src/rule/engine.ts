@@ -1,6 +1,11 @@
 import { Option } from "effect"
 
-import type { AlertCondition, AlertRule, Occurrence } from "./model.ts"
+import {
+  AlertConditionSchema,
+  type AlertCondition,
+  type AlertRule,
+  type Occurrence,
+} from "./model.ts"
 
 export type Evaluation = {
   readonly condition: AlertCondition
@@ -28,17 +33,18 @@ export const evaluate = (input: {
     return Option.none()
   }
   const { condition } = input.rule
-  if (condition.type === "new_issue") {
-    return input.occurrence.type === "issue_created"
-      ? Option.some({ condition, observed: 1 })
-      : Option.none()
-  }
-  if (condition.type === "regression") {
-    return input.occurrence.type === "issue_regressed"
-      ? Option.some({ condition, observed: 1 })
-      : Option.none()
-  }
-  return input.occurrence.type === "event_counted" && input.eventsInWindow > condition.threshold
-    ? Option.some({ condition, observed: input.eventsInWindow })
-    : Option.none()
+  return AlertConditionSchema.match(condition, {
+    new_issue: () =>
+      input.occurrence.type === "issue_created"
+        ? Option.some({ condition, observed: 1 })
+        : Option.none(),
+    regression: () =>
+      input.occurrence.type === "issue_regressed"
+        ? Option.some({ condition, observed: 1 })
+        : Option.none(),
+    event_frequency: (frequency) =>
+      input.occurrence.type === "event_counted" && input.eventsInWindow > frequency.threshold
+        ? Option.some({ condition, observed: input.eventsInWindow })
+        : Option.none(),
+  })
 }

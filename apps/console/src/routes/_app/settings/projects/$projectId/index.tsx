@@ -1,17 +1,14 @@
 import { createFileRoute } from "@tanstack/react-router"
-import {
-  MAX_SLUG_LENGTH,
-  SlugSchema,
-  type ProjectListItem,
-  type UpdateProjectArgs,
-} from "@watchpost/contract"
-import { Option, Schema } from "effect"
+import { MAX_SLUG_LENGTH, type ProjectListItem, type UpdateProjectArgs } from "@watchpost/contract"
+import { Option, type StandardSchema } from "effect"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { useDeleteProject, useProjects, useUpdateProject } from "#/domains/projects/queries.ts"
+import { projectSlugSchema } from "#/domains/projects/validation.ts"
 import { mutationToast } from "#/shared/query/mutations.ts"
 import { pageHead } from "#/shared/router/route.ts"
+import { localizedStandardSchema } from "#/shared/schema.ts"
 import { ConfirmDialog } from "#/shared/ui/ConfirmDialog.tsx"
 import { PageHeader } from "#/shared/ui/PageHeader.tsx"
 import { SettingsCard, SettingsPage, SettingsRow } from "#/shared/ui/SettingsCard.tsx"
@@ -46,7 +43,7 @@ function EditableSettingsRow(p: {
   readonly placeholder?: string
   readonly trim?: boolean
   readonly disabled: boolean
-  readonly validate?: (value: string) => string | undefined
+  readonly validate?: StandardSchema.StandardSchemaV1<string, unknown> | undefined
   readonly onDirtyChange: (dirty: boolean) => void
   readonly onSave: (value: string) => Promise<boolean>
 }) {
@@ -74,9 +71,7 @@ function EditableSettingsRow(p: {
               p.onDirtyChange(normalize(value) !== p.initialValue)
             },
           }}
-          validators={{
-            onDynamic: ({ value }) => p.validate?.(normalize(value)),
-          }}
+          validators={p.validate === undefined ? {} : { onDynamic: p.validate }}
         >
           {(field) => (
             <field.TextField
@@ -139,11 +134,9 @@ function Settings({ project }: { readonly project: ProjectListItem }) {
           initialValue={project.slug}
           trim
           disabled={disabled}
-          validate={(slug) =>
-            Option.isSome(Schema.decodeOption(SlugSchema)(slug))
-              ? undefined
-              : t("projects.new.slug.invalid", { max: MAX_SLUG_LENGTH })
-          }
+          validate={localizedStandardSchema(projectSlugSchema, () =>
+            t("projects.new.slug.invalid", { max: MAX_SLUG_LENGTH }),
+          )}
           onDirtyChange={(dirty) => {
             setDirtyFields((prev) => (prev.slug === dirty ? prev : { ...prev, slug: dirty }))
           }}

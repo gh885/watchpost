@@ -3,6 +3,7 @@ import {
   DEFAULT_ATTACHMENT_TYPE,
   EventIdSchema,
   MAX_ATTACHMENT_BYTES,
+  TimestampSchema,
 } from "@watchpost/events/interfaces"
 import { IssueIdSchema } from "@watchpost/issues"
 import { ProjectIdSchema } from "@watchpost/projects"
@@ -47,7 +48,11 @@ export const EventAttachmentSchema = Schema.Struct({
   content_type: Schema.String,
   size: Schema.Int,
   sha1: Schema.String,
-  received_at: Schema.Finite,
+  received_at: TimestampSchema,
+}).annotate({
+  identifier: "EventAttachment",
+  title: "事件附件",
+  description: "事件或反馈关联的附件元数据",
 })
 export type EventAttachment = typeof EventAttachmentSchema.Type
 

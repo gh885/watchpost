@@ -5,6 +5,7 @@ import {
   MAX_FEEDBACK_MESSAGE_LENGTH,
   MAX_FEEDBACK_NAME_LENGTH,
   MAX_FEEDBACK_URL_LENGTH,
+  TimestampSchema,
 } from "@watchpost/events/interfaces"
 import { IssueIdSchema } from "@watchpost/issues"
 import { ProjectIdSchema } from "@watchpost/projects"
@@ -41,16 +42,20 @@ const feedbackRecordFields = {
   environment: optString,
   release: optString,
   status: FeedbackStatusSchema,
-  timestamp: Schema.Finite,
-  received_at: Schema.Finite,
+  timestamp: TimestampSchema,
+  received_at: TimestampSchema,
 }
 
-export const UserFeedbackRecordSchema = Schema.Struct(feedbackRecordFields)
+export const UserFeedbackRecordSchema = Schema.Struct(feedbackRecordFields).annotate({
+  identifier: "UserFeedbackRecord",
+  title: "用户反馈记录",
+  description: "不含附件的用户反馈存储记录",
+})
 
 export const UserFeedbackSchema = Schema.Struct({
   ...feedbackRecordFields,
   attachments: Schema.Array(EventAttachmentSchema),
-})
+}).annotate({ identifier: "UserFeedback", title: "用户反馈", description: "用户反馈及其附件" })
 export type UserFeedback = typeof UserFeedbackSchema.Type
 
 export const CreateUserFeedbackInputSchema = Schema.Struct({
@@ -64,5 +69,9 @@ export const CreateUserFeedbackInputSchema = Schema.Struct({
   ),
   url: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(MAX_FEEDBACK_URL_LENGTH))),
   environment: Schema.optionalKey(EnvironmentNameSchema),
+}).annotate({
+  identifier: "CreateUserFeedbackInput",
+  title: "创建用户反馈",
+  description: "用户反馈创建载荷",
 })
 export type CreateUserFeedbackInput = typeof CreateUserFeedbackInputSchema.Type

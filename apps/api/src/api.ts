@@ -1,7 +1,7 @@
 import { api } from "@watchpost/contract"
 import { databaseHealth } from "@watchpost/runtime/health"
 import { Layer } from "effect"
-import { HttpApiBuilder, HttpApiMiddleware, HttpApiSwagger } from "effect/http-api"
+import { HttpApiBuilder, HttpApiMiddleware, HttpApiScalar } from "effect/http-api"
 
 import { alertsHandlers } from "./alerts/handler.ts"
 import { artifactsHandlers } from "./artifacts/handler.ts"
@@ -42,5 +42,5 @@ export const apiRoutes = (options?: { readonly exposeDocs?: boolean }) => {
     ]),
     Layer.provide(HttpApiMiddleware.layerProblemDetails({ includeDetails: exposeDocs })),
   )
-  return exposeDocs ? base.pipe(Layer.provide(HttpApiSwagger.layer(api))) : base
+  return exposeDocs ? base.pipe(Layer.provide(HttpApiScalar.layer(api))) : base
 }

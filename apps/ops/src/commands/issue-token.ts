@@ -16,7 +16,7 @@ const print = printJson(
   Schema.Struct({
     tokenId: Schema.String,
     scopes: Schema.Array(AuthScopeSchema),
-    token: Schema.String,
+    token: Schema.RedactedFromValue(Schema.String),
   }),
 )
 

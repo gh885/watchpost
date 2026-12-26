@@ -1,5 +1,5 @@
-import { CHECKIN_ENVELOPE_STATUS_VALUES } from "@watchpost/envelope"
-import { EventIdSchema, TraceIdSchema } from "@watchpost/events/interfaces"
+import { CHECKIN_ENVELOPE_STATUS_VALUES, CheckInMonitorScheduleSchema } from "@watchpost/envelope"
+import { EventIdSchema, TimestampSchema, TraceIdSchema } from "@watchpost/events/interfaces"
 import { ProjectIdSchema } from "@watchpost/projects"
 import { Schema } from "effect"
 
@@ -10,20 +10,8 @@ export type IngestItemType = typeof IngestItemTypeSchema.Type
 const optString = Schema.OptionFromNullOr(Schema.String)
 const optInt = Schema.OptionFromNullOr(Schema.Int)
 
-const IngestCheckInScheduleSchema = Schema.Union([
-  Schema.Struct({
-    type: Schema.Literal("crontab"),
-    value: Schema.String,
-  }),
-  Schema.Struct({
-    type: Schema.Literal("interval"),
-    value: Schema.Int,
-    unit: Schema.String,
-  }),
-])
-
 const IngestCheckInMonitorConfigSchema = Schema.Struct({
-  schedule: IngestCheckInScheduleSchema,
+  schedule: CheckInMonitorScheduleSchema,
   checkin_margin: optInt,
   max_runtime: optInt,
   timezone: optString,
@@ -39,7 +27,7 @@ export const IngestAttachmentPayloadSchema = Schema.Struct({
   filename: Schema.String,
   attachmentType: Schema.String,
   contentType: optString,
-  receivedAt: Schema.Finite,
+  receivedAt: TimestampSchema,
 })
 
 export const IngestFeedbackPayloadSchema = Schema.Struct({
@@ -55,8 +43,8 @@ export const IngestFeedbackPayloadSchema = Schema.Struct({
   url: optString,
   environment: optString,
   release: optString,
-  timestamp: Schema.Finite,
-  receivedAt: Schema.Finite,
+  timestamp: TimestampSchema,
+  receivedAt: TimestampSchema,
 })
 
 export const IngestCheckInPayloadSchema = Schema.Struct({
@@ -72,12 +60,12 @@ export const IngestCheckInPayloadSchema = Schema.Struct({
   release: optString,
   traceId: Schema.OptionFromNullOr(TraceIdSchema),
   monitorConfig: Schema.OptionFromNullOr(IngestCheckInMonitorConfigSchema),
-  receivedAt: Schema.Finite,
+  receivedAt: TimestampSchema,
 })
 
 export const IngestItemPayloadSchema = Schema.Union([
   IngestAttachmentPayloadSchema,
   IngestFeedbackPayloadSchema,
   IngestCheckInPayloadSchema,
-])
+]).pipe(Schema.toTaggedUnion("kind"))
 export type IngestItemPayload = typeof IngestItemPayloadSchema.Type

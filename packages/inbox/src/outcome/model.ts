@@ -1,3 +1,4 @@
+import { TimestampSchema } from "@watchpost/events/interfaces"
 import { ProjectIdSchema } from "@watchpost/projects"
 import { Schema } from "effect"
 
@@ -31,12 +32,12 @@ export const UsageOutcomeSchema = Schema.Literals(USAGE_OUTCOME_VALUES)
 export type UsageOutcome = typeof UsageOutcomeSchema.Type
 
 export const UsageBucketSchema = Schema.Struct({
-  start: Schema.Finite,
+  start: TimestampSchema,
   accepted: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
   rate_limited: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
   invalid: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
   client_discard: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
-})
+}).annotate({ identifier: "UsageBucket", title: "用量分桶", description: "时间桶内的接入结果计数" })
 
 export type UsageBucket = typeof UsageBucketSchema.Type
 
@@ -87,14 +88,18 @@ export const UsageGroupSchema = Schema.Struct({
   projectId: Schema.OptionFromNullOr(ProjectIdSchema),
   series: Schema.Array(Schema.Int),
   totals: Schema.Int,
-})
+}).annotate({ identifier: "UsageGroup", title: "用量分组", description: "按维度分组的用量序列" })
 export type UsageGroup = typeof UsageGroupSchema.Type
 
 export const UsageSeriesSchema = Schema.Struct({
-  start: Schema.Finite,
-  end: Schema.Finite,
+  start: TimestampSchema,
+  end: TimestampSchema,
   intervalSeconds: Schema.Int,
   intervals: Schema.Array(Schema.Finite),
   groups: Schema.Array(UsageGroupSchema),
+}).annotate({
+  identifier: "UsageSeries",
+  title: "用量序列",
+  description: "时间范围内的用量分组序列",
 })
 export type UsageSeries = typeof UsageSeriesSchema.Type

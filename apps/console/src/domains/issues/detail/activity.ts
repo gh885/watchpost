@@ -1,4 +1,4 @@
-import type { IssueRelease, RecordedAction } from "@watchpost/contract"
+import { IssueActionSchema, type IssueRelease, type RecordedAction } from "@watchpost/contract"
 import { Option } from "effect"
 import type { TFunction } from "i18next"
 
@@ -42,38 +42,31 @@ export function describeIssueActivity(
   })
   const { action } = record
 
-  switch (action.type) {
-    case "event_counted":
-      return null
-    case "issue_created":
-      return t("detail.activity.issueCreated", { actor })
-    case "issue_regressed":
-      return t("detail.activity.issueRegressed", { actor })
-    case "status_changed":
-      return t("detail.activity.statusChanged", {
+  return IssueActionSchema.match(action, {
+    event_counted: () => null,
+    issue_created: () => t("detail.activity.issueCreated", { actor }),
+    issue_regressed: () => t("detail.activity.issueRegressed", { actor }),
+    status_changed: (change) =>
+      t("detail.activity.statusChanged", {
         actor,
-        from: statusLabel(action.previousStatus),
-        to: statusLabel(action.status),
-      })
-    case "priority_changed":
-      return t("detail.activity.priorityChanged", {
+        from: statusLabel(change.previousStatus),
+        to: statusLabel(change.status),
+      }),
+    priority_changed: (change) =>
+      t("detail.activity.priorityChanged", {
         actor,
-        from: priorityLabel(action.previousPriority),
-        to: priorityLabel(action.priority),
-      })
-    case "assignee_changed":
-      return t("detail.activity.assigneeChanged", {
+        from: priorityLabel(change.previousPriority),
+        to: priorityLabel(change.priority),
+      }),
+    assignee_changed: (change) =>
+      t("detail.activity.assigneeChanged", {
         actor,
-        from: assigneeLabel(action.previousAssigneeId),
-        to: assigneeLabel(action.assigneeId),
-      })
-    case "issue_deleted":
-      return t("detail.activity.issueDeleted", { actor })
-    case "issues_merged":
-      return t("detail.activity.issuesMerged", { actor, count: action.childIssueIds.length })
-    case "issues_unmerged":
-      return t("detail.activity.issuesUnmerged", { actor })
-    default:
-      return null
-  }
+        from: assigneeLabel(change.previousAssigneeId),
+        to: assigneeLabel(change.assigneeId),
+      }),
+    issue_deleted: () => t("detail.activity.issueDeleted", { actor }),
+    issues_merged: (merged) =>
+      t("detail.activity.issuesMerged", { actor, count: merged.childIssueIds.length }),
+    issues_unmerged: () => t("detail.activity.issuesUnmerged", { actor }),
+  })
 }

@@ -1,4 +1,4 @@
-import { HttpApi, HttpApiMiddleware } from "effect/http-api"
+import { HttpApi, HttpApiMiddleware, OpenApi } from "effect/http-api"
 
 import { alertsGroup } from "./groups/alerts.ts"
 import { artifactsGroup } from "./groups/artifacts.ts"
@@ -31,3 +31,5 @@ export const api = HttpApi.make("api")
   .add(tracesGroup)
   .add(auditGroup)
   .middleware(HttpApiMiddleware.ProblemDetails)
+  .annotate(OpenApi.Title, "Watchpost API")
+  .annotate(OpenApi.Description, "Watchpost 控制台与 SDK 使用的 HTTP API")

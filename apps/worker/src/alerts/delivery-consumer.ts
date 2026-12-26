@@ -1,4 +1,9 @@
-import { formatAlertEmail, NotificationPayloadSchema, type AlertAction } from "@watchpost/alerts"
+import {
+  AlertActionSchema,
+  formatAlertEmail,
+  NotificationPayloadSchema,
+  type AlertAction,
+} from "@watchpost/alerts"
 import {
   NotificationOutbox,
   type OutboxConsumerService,
@@ -18,7 +23,10 @@ const TIMEOUT_SECONDS = 10
 const DEFAULT_BACKOFF_CAP_SECONDS = 300
 
 const targetLabel = (target: AlertAction): string =>
-  target.type === "webhook" ? target.url : target.to
+  AlertActionSchema.match(target, {
+    webhook: ({ url }) => url,
+    email: ({ to }) => to,
+  })
 
 const runOutboxConsumer = <P, E>(config: {
   readonly span: string
@@ -80,18 +88,20 @@ const runOutboxConsumer = <P, E>(config: {
     })
 
     const execute = Effect.fn("notification.deliver")(function* (delivery: OutboxDelivery<P>) {
-      if (delivery.target.type === "email") {
-        const formatted = config.formatEmail(delivery.payload, {
-          consoleUrl: emailSender.consoleUrl,
-        })
-        return yield* emailSender.send({
-          deliveryId: delivery.id,
-          to: delivery.target.to,
-          subject: formatted.subject,
-          text: formatted.text,
-        })
-      }
-      return yield* executeWebhook(delivery, delivery.target.url)
+      return yield* AlertActionSchema.match(delivery.target, {
+        email: (target) => {
+          const formatted = config.formatEmail(delivery.payload, {
+            consoleUrl: emailSender.consoleUrl,
+          })
+          return emailSender.send({
+            deliveryId: delivery.id,
+            to: target.to,
+            subject: formatted.subject,
+            text: formatted.text,
+          })
+        },
+        webhook: (target) => executeWebhook(delivery, target.url),
+      })
     })
 
     yield* queueConsumer({

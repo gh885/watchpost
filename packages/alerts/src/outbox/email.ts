@@ -1,4 +1,4 @@
-import type { AlertCondition } from "../rule/model.ts"
+import { AlertConditionSchema, type AlertCondition } from "../rule/model.ts"
 import type { NotificationPayload } from "./model.ts"
 
 export const sanitizeEmailSubject = (value: string): string =>
@@ -23,18 +23,13 @@ export const buildConsoleUrl = (
   return target.href
 }
 
-const describeCondition = (condition: AlertCondition): string => {
-  switch (condition.type) {
-    case "new_issue":
-      return "新 Issue 首次出现"
-    case "regression":
-      return "已解决 Issue 回归"
-    case "event_frequency":
-      return `${condition.window_seconds} 秒内事件数超过 ${condition.threshold}`
-    default:
-      return condition satisfies never
-  }
-}
+const describeCondition = (condition: AlertCondition): string =>
+  AlertConditionSchema.match(condition, {
+    new_issue: () => "新 Issue 首次出现",
+    regression: () => "已解决 Issue 回归",
+    event_frequency: (frequency) =>
+      `${frequency.window_seconds} 秒内事件数超过 ${frequency.threshold}`,
+  })
 
 export type FormattedAlertEmail = {
   readonly subject: string

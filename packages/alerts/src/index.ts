@@ -11,6 +11,7 @@ export {
 export {
   ALERT_CONDITION_VALUES,
   AlertConditionSchema,
+  AlertHitIdSchema,
   AlertHitSchema,
   AlertRuleIdSchema,
   AlertRuleNameSchema,
@@ -25,6 +26,7 @@ export {
   MAX_ALERT_THROTTLE_SECONDS,
   type AlertCondition,
   type AlertHit,
+  type AlertHitId,
   type AlertRule,
   type AlertRuleId,
   type Occurrence,

@@ -10,7 +10,7 @@ import { Button } from "@/components/ui/button.tsx"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
 import { Switch } from "@/components/ui/switch.tsx"
 
-import { alertActionsSummary, alertConditionLabel, alertDurationLabel } from "./alert-labels.ts"
+import { alertActionsSummary, alertConditionSummary, alertDurationLabel } from "./alert-labels.ts"
 
 export function AlertRulesCard({
   rules,
@@ -65,12 +65,7 @@ export function AlertRulesCard({
                   )}
                 </div>
                 <span className="text-xs text-muted-foreground">
-                  {rule.condition.type === "event_frequency"
-                    ? t("alerts.condition.frequencySummary", {
-                        count: rule.condition.threshold,
-                        window: alertDurationLabel(t, "window", rule.condition.window_seconds),
-                      })
-                    : alertConditionLabel(t, rule.condition.type)}
+                  {alertConditionSummary(t, rule.condition)}
                   {" · "}
                   {rule.throttleSeconds === 0
                     ? t("alerts.throttle.none")

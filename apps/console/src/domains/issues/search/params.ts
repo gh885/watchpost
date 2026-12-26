@@ -66,9 +66,6 @@ const IssueDetailSearchSchema = Schema.Struct({
 export type IssueDetailSearch = typeof IssueDetailSearchSchema.Type
 export type IssueDetailSearchPatch = SearchPatch<IssueDetailSearch>
 
-const decodeIssuesSearch = createSearchParser(IssuesSearchSchema)
-const decodeIssueDetailSearch = createSearchParser(IssueDetailSearchSchema)
-
 const withValidCustomRange = <
   T extends { readonly range?: string; readonly start?: number; readonly end?: number },
 >(
@@ -80,11 +77,11 @@ const withValidCustomRange = <
     : rest
 }
 
-export const parseIssuesSearch = (search: Record<string, unknown>): IssuesSearch =>
-  withValidCustomRange(decodeIssuesSearch(search))
-
-export const parseIssueDetailSearch = (search: Record<string, unknown>): IssueDetailSearch =>
-  withValidCustomRange(decodeIssueDetailSearch(search))
+export const parseIssuesSearch = createSearchParser(IssuesSearchSchema, withValidCustomRange)
+export const parseIssueDetailSearch = createSearchParser(
+  IssueDetailSearchSchema,
+  withValidCustomRange,
+)
 
 export const savedViewSearch = (view: SavedIssueView): IssuesSearch =>
   parseIssuesSearch({

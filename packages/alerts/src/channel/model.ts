@@ -29,4 +29,6 @@ export const AlertActionSchema = Schema.Union([
     to: EmailSchema,
   }),
 ])
+  .annotate({ identifier: "AlertAction", title: "告警动作", description: "告警触发后的通知动作" })
+  .pipe(Schema.toTaggedUnion("type"))
 export type AlertAction = typeof AlertActionSchema.Type

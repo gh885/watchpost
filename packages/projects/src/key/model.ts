@@ -16,7 +16,7 @@ export const ProjectKeySchema = Schema.Struct({
   enabled: Schema.Boolean,
   createdAt: Schema.Finite.check(Schema.isGreaterThan(0)),
   dsn: Schema.String,
-})
+}).annotate({ identifier: "ProjectKey", title: "项目密钥", description: "项目的入站 DSN 公钥" })
 export type ProjectKey = typeof ProjectKeySchema.Type
 
 export const dsnOf = (

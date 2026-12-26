@@ -1,3 +1,4 @@
+import { TimestampSchema } from "@watchpost/events/interfaces"
 import type { ProjectId } from "@watchpost/projects"
 import type { Cursor } from "@watchpost/wire"
 import { type Option, Schema } from "effect"
@@ -40,23 +41,31 @@ export const RELEASE_COMMIT_IGNORE_MARKER = "#skipsentry"
 
 export const ReleaseSummarySchema = Schema.Struct({
   version: ReleaseVersionSchema,
-  created_at: Schema.Finite,
-  released_at: Schema.OptionFromNullOr(Schema.Finite),
+  created_at: TimestampSchema,
+  released_at: Schema.OptionFromNullOr(TimestampSchema),
   url: Schema.OptionFromNullOr(Schema.String),
   status: ReleaseStatusSchema,
-  first_seen: Schema.Finite,
-  last_seen: Schema.Finite,
+  first_seen: TimestampSchema,
+  last_seen: TimestampSchema,
   new_groups: Schema.Int,
   commit_count: Schema.Int,
   deploy_count: Schema.Int,
+}).annotate({
+  identifier: "ReleaseSummary",
+  title: "发布摘要",
+  description: "版本发布及其统计摘要",
 })
 export type ReleaseSummary = typeof ReleaseSummarySchema.Type
 
 export const IssueReleaseSchema = Schema.Struct({
   version: ReleaseVersionSchema,
   environment: Schema.String,
-  first_seen: Schema.Finite,
-  last_seen: Schema.Finite,
+  first_seen: TimestampSchema,
+  last_seen: TimestampSchema,
+}).annotate({
+  identifier: "IssueRelease",
+  title: "问题关联发布",
+  description: "问题首次与最近出现的发布版本",
 })
 export type IssueRelease = typeof IssueReleaseSchema.Type
 
@@ -66,8 +75,8 @@ export const ReleaseCommitSchema = Schema.Struct({
   message: Schema.OptionFromNullOr(Schema.String),
   author_name: Schema.OptionFromNullOr(Schema.String),
   author_email: Schema.OptionFromNullOr(Schema.String),
-  committed_at: Schema.OptionFromNullOr(Schema.Finite),
-})
+  committed_at: Schema.OptionFromNullOr(TimestampSchema),
+}).annotate({ identifier: "ReleaseCommit", title: "发布提交", description: "发布包含的代码提交" })
 export type ReleaseCommit = typeof ReleaseCommitSchema.Type
 
 export const ReleaseFileChangeSchema = Schema.Struct({
@@ -77,6 +86,10 @@ export const ReleaseFileChangeSchema = Schema.Struct({
   commit_message: Schema.OptionFromNullOr(Schema.String),
   author_name: Schema.OptionFromNullOr(Schema.String),
   repository: Schema.String,
+}).annotate({
+  identifier: "ReleaseFileChange",
+  title: "发布文件变更",
+  description: "发布涉及的文件变更记录",
 })
 export type ReleaseFileChange = typeof ReleaseFileChangeSchema.Type
 
@@ -85,9 +98,9 @@ export const ReleaseDeploySchema = Schema.Struct({
   environment: Schema.String,
   name: Schema.OptionFromNullOr(Schema.String),
   url: Schema.OptionFromNullOr(Schema.String),
-  date_started: Schema.OptionFromNullOr(Schema.Finite),
-  date_finished: Schema.Finite,
-})
+  date_started: Schema.OptionFromNullOr(TimestampSchema),
+  date_finished: TimestampSchema,
+}).annotate({ identifier: "ReleaseDeploy", title: "发布部署", description: "版本的一次部署记录" })
 export type ReleaseDeploy = typeof ReleaseDeploySchema.Type
 
 export type CommitPatchInput = {

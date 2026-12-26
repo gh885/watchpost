@@ -6,9 +6,15 @@ import {
   slugifyMonitorSlug,
   type TraceId,
 } from "@watchpost/events/interfaces"
-import { Duration, Effect, Option, Predicate, Schema } from "effect"
+import { Duration, Effect, Option, Predicate, Schema, SchemaGetter } from "effect"
 
-import { decodeUtf8, optionalTrimmed, parseJsonObject } from "./field.ts"
+import {
+  decodeNormalizedCompactText,
+  decodeUtf8,
+  normalizedCompactTextSchema,
+  optionalTrimmed,
+  parseJsonObject,
+} from "./field.ts"
 import type { Envelope } from "./parse.ts"
 
 const MAX_DURATION_MS = Duration.toMillis(Duration.days(7))
@@ -33,9 +39,18 @@ export class UnreadableCheckIn extends Schema.TaggedError<
   reason: CheckInErrorSchema,
 }) {}
 
-export type DecodedMonitorSchedule =
-  | { readonly type: "crontab"; readonly value: string }
-  | { readonly type: "interval"; readonly value: number; readonly unit: string }
+export const CheckInMonitorScheduleSchema = Schema.Union([
+  Schema.Struct({
+    type: Schema.Literal("crontab"),
+    value: Schema.String,
+  }),
+  Schema.Struct({
+    type: Schema.Literal("interval"),
+    value: Schema.Int,
+    unit: Schema.String,
+  }),
+]).pipe(Schema.toTaggedUnion("type"))
+export type DecodedMonitorSchedule = typeof CheckInMonitorScheduleSchema.Type
 
 export type DecodedMonitorConfig = {
   readonly schedule: DecodedMonitorSchedule
@@ -63,43 +78,75 @@ const decodeStatusOption = Schema.decodeUnknownOption(
 )
 const decodeTraceIdOption = Schema.decodeUnknownOption(TraceIdSchema)
 
-const optionalPositiveInt = (value: unknown): Option.Option<number> => {
-  if (typeof value !== "number" || !Number.isFinite(value)) return Option.none()
-  const rounded = Math.trunc(value)
-  if (rounded < 0) return Option.none()
-  return Option.some(rounded)
-}
+const CompactCheckInIdSchema = normalizedCompactTextSchema.pipe(
+  Schema.check(Schema.isPattern(TRACE_ID_PATTERN)),
+)
+const decodeCompactCheckInId = Schema.decodeUnknownOption(CompactCheckInIdSchema)
+
+const CheckInMonitorSlugSchema = Schema.String.pipe(
+  Schema.decodeTo(Schema.String, {
+    decode: SchemaGetter.transform((raw: string) => slugifyMonitorSlug(raw)),
+    encode: SchemaGetter.transform((value: string) => value),
+  }),
+  Schema.check(Schema.isMinLength(1)),
+)
+const decodeCheckInMonitorSlug = Schema.decodeUnknownOption(CheckInMonitorSlugSchema)
+
+const LegacyCrontabScheduleSchema = Schema.Struct({
+  schedule_type: Schema.Literal("crontab"),
+  schedule: Schema.String,
+})
+const LegacyIntervalScheduleSchema = Schema.Struct({
+  schedule_type: Schema.Literal("interval"),
+  schedule: Schema.Tuple([Schema.Int, Schema.String]),
+})
+const decodeMonitorSchedule = Schema.decodeUnknownOption(CheckInMonitorScheduleSchema)
+const decodeLegacyCrontabSchedule = Schema.decodeUnknownOption(LegacyCrontabScheduleSchema)
+const decodeLegacyIntervalSchedule = Schema.decodeUnknownOption(LegacyIntervalScheduleSchema)
+
+const TraceIdContextSchema = Schema.Struct({
+  contexts: Schema.Struct({
+    trace: Schema.Struct({
+      trace_id: Schema.String,
+    }),
+  }),
+})
+const decodeTraceIdContext = Schema.decodeUnknownOption(TraceIdContextSchema)
+
+const RoundedNonNegativeIntSchema = Schema.Finite.check(Schema.isGreaterThanOrEqualTo(0)).pipe(
+  Schema.decodeTo(Schema.Int, {
+    decode: SchemaGetter.transform(Math.trunc),
+    encode: SchemaGetter.transform((value: number) => value),
+  }),
+)
+const decodeRoundedNonNegativeInt = Schema.decodeUnknownOption(RoundedNonNegativeIntSchema)
+
+const CheckInDurationSchema = Schema.Finite.check(
+  Schema.isGreaterThanOrEqualTo(0),
+  Schema.makeFilter((seconds: number) => Math.round(seconds * 1000) <= MAX_DURATION_MS),
+).pipe(
+  Schema.decodeTo(Schema.Int, {
+    decode: SchemaGetter.transform((seconds: number) => Math.round(seconds * 1000)),
+    encode: SchemaGetter.transform((milliseconds: number) => milliseconds / 1000),
+  }),
+)
+const decodeCheckInDuration = Schema.decodeUnknownOption(CheckInDurationSchema)
+
+const optionalPositiveInt = (value: unknown): Option.Option<number> =>
+  decodeRoundedNonNegativeInt(value)
 
 const parseSchedule = (raw: Record<string, unknown>): Option.Option<DecodedMonitorSchedule> => {
-  const schedule = raw.schedule
-  if (Predicate.isObject(schedule)) {
-    if (schedule.type === "crontab" && typeof schedule.value === "string") {
-      return Option.some({ type: "crontab", value: schedule.value })
-    }
-    if (
-      schedule.type === "interval" &&
-      typeof schedule.value === "number" &&
-      Number.isInteger(schedule.value) &&
-      typeof schedule.unit === "string"
-    ) {
-      return Option.some({ type: "interval", value: schedule.value, unit: schedule.unit })
-    }
-    return Option.none()
+  if (Predicate.isObject(raw.schedule)) {
+    return decodeMonitorSchedule(raw.schedule)
   }
-
-  const scheduleType = raw.schedule_type
-  if (scheduleType === "crontab" && typeof schedule === "string") {
-    return Option.some({ type: "crontab", value: schedule })
+  const crontab = decodeLegacyCrontabSchedule(raw)
+  if (Option.isSome(crontab)) {
+    return Option.some({ type: "crontab", value: crontab.value.schedule })
   }
-  if (
-    scheduleType === "interval" &&
-    Array.isArray(schedule) &&
-    schedule.length === 2 &&
-    typeof schedule[0] === "number" &&
-    Number.isInteger(schedule[0]) &&
-    typeof schedule[1] === "string"
-  ) {
-    return Option.some({ type: "interval", value: schedule[0], unit: schedule[1] })
+  const interval = decodeLegacyIntervalSchedule(raw)
+  if (Option.isSome(interval)) {
+    const [value, unit] = interval.value.schedule
+    return Option.some({ type: "interval", value, unit })
   }
   return Option.none()
 }
@@ -127,41 +174,34 @@ export const parseCheckInId = (
   if (raw === undefined || raw === null || raw === "") {
     return Effect.succeed({ id: Option.none(), useLatest: true })
   }
-  if (typeof raw !== "string") {
+  const compact = decodeCompactCheckInId(raw)
+  if (Option.isNone(compact)) {
     return Effect.fail(new UnreadableCheckIn({ reason: "InvalidCheckInId" }))
   }
-  const compact = raw.trim().replaceAll("-", "").toLowerCase()
-  if (compact === ZERO_CHECKIN_ID) {
+  if (compact.value === ZERO_CHECKIN_ID) {
     return Effect.succeed({ id: Option.none(), useLatest: true })
   }
-  if (!TRACE_ID_PATTERN.test(compact)) {
-    return Effect.fail(new UnreadableCheckIn({ reason: "InvalidCheckInId" }))
-  }
-  return Effect.succeed({ id: Option.some(compact), useLatest: false })
+  return Effect.succeed({ id: Option.some(compact.value), useLatest: false })
 }
 
 export const parseCheckInDurationMs = (
   raw: unknown,
 ): Effect.Effect<Option.Option<number>, UnreadableCheckIn> => {
   if (raw === undefined || raw === null) return Effect.succeedNone
-  if (typeof raw !== "number" || !Number.isFinite(raw) || raw < 0) {
+  const duration = decodeCheckInDuration(raw)
+  if (Option.isNone(duration)) {
     return Effect.fail(new UnreadableCheckIn({ reason: "InvalidDuration" }))
   }
-  const ms = Math.round(raw * 1000)
-  if (ms > MAX_DURATION_MS) {
-    return Effect.fail(new UnreadableCheckIn({ reason: "InvalidDuration" }))
-  }
-  return Effect.succeedSome(ms)
+  return Effect.succeedSome(duration.value)
 }
 
-const parseTraceId = (body: Record<string, unknown>): Option.Option<TraceId> => {
-  if (!Predicate.isObject(body.contexts) || !Predicate.isObject(body.contexts.trace)) {
-    return Option.none()
-  }
-  const raw = body.contexts.trace.trace_id
-  if (typeof raw !== "string") return Option.none()
-  return decodeTraceIdOption(raw.trim().replaceAll("-", "").toLowerCase())
-}
+const parseTraceId = (body: Record<string, unknown>): Option.Option<TraceId> =>
+  Option.flatMap(decodeTraceIdContext(body), (decoded) =>
+    Option.flatMap(
+      decodeNormalizedCompactText(decoded.contexts.trace.trace_id),
+      decodeTraceIdOption,
+    ),
+  )
 
 const decodeSingleCheckIn = Effect.fnUntraced(function* (payload: Uint8Array) {
   const text = decodeUtf8(payload)
@@ -169,9 +209,8 @@ const decodeSingleCheckIn = Effect.fnUntraced(function* (payload: Uint8Array) {
   const body = parseJsonObject(text.value)
   if (Option.isNone(body)) return yield* new UnreadableCheckIn({ reason: "MalformedPayload" })
 
-  const slug =
-    typeof body.value.monitor_slug === "string" ? slugifyMonitorSlug(body.value.monitor_slug) : ""
-  if (slug.length === 0) {
+  const slug = decodeCheckInMonitorSlug(body.value.monitor_slug)
+  if (Option.isNone(slug)) {
     return yield* new UnreadableCheckIn({ reason: "InvalidMonitorSlug" })
   }
 
@@ -186,7 +225,7 @@ const decodeSingleCheckIn = Effect.fnUntraced(function* (payload: Uint8Array) {
   return {
     check_in_id: checkInId.id,
     use_latest: checkInId.useLatest,
-    monitor_slug: slug,
+    monitor_slug: slug.value,
     status: status.value,
     environment: optionalTrimmed(body.value.environment, MAX_ENVIRONMENT_LENGTH),
     duration_ms: durationMs,

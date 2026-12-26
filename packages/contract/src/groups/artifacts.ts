@@ -5,7 +5,7 @@ import {
   type ArtifactBundleDetail,
   type ArtifactBundleFile,
 } from "@watchpost/artifacts"
-import { HttpApiEndpoint, HttpApiGroup } from "effect/http-api"
+import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
 import { Authorization } from "../authorization.ts"
 import { DeletedSchema, SearchPageQuerySchema, paginated } from "../schema/pagination.ts"
@@ -20,15 +20,17 @@ export const artifactsGroup = HttpApiGroup.make("artifacts")
       params: ProjectParamsSchema,
       query: SearchPageQuerySchema,
       success: paginated("bundles", ArtifactBundleSchema),
-    }),
+    }).annotate(OpenApi.Summary, "列出制品包"),
     HttpApiEndpoint.get("getArtifactBundle", "/:bundleId", {
       params: ArtifactBundleParamsSchema,
       success: ArtifactBundleDetailSchema,
-    }),
+    }).annotate(OpenApi.Summary, "获取制品包详情"),
     HttpApiEndpoint.delete("deleteArtifactBundle", "/:bundleId", {
       params: ArtifactBundleParamsSchema,
       success: DeletedSchema,
-    }),
+    }).annotate(OpenApi.Summary, "删除制品包"),
   )
   .prefix("/api/:projectId/artifact-bundles")
   .middleware(Authorization)
+  .annotate(OpenApi.Title, "制品包")
+  .annotate(OpenApi.Description, "项目上传的 Source Map 制品包")
