@@ -538,7 +538,10 @@ export default defineConfig({
         },
       },
       {
-        files: ["apps/api/src/releases/cli-wire.ts", "packages/identity/src/session/postgres.ts"],
+        files: [
+          "apps/api/src/sentry/releases-wire.ts",
+          "packages/identity/src/session/postgres.ts",
+        ],
         rules: {
           "no-restricted-properties": "off",
         },

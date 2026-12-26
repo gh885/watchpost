@@ -1,5 +1,5 @@
 import { InvalidError, TooLargeError } from "@watchpost/failure"
-import { Effect, Option, Schema } from "effect"
+import { Effect, Option, Result, Schema } from "effect"
 
 import {
   ARTIFACTS_MAX_ARTIFACTS,
@@ -48,7 +48,9 @@ const indexManifestFiles = (manifest: BundleManifest, byPath: ReadonlyMap<string
 
 export const prepareBundle = (zip: Uint8Array, checksum: Checksum) =>
   Effect.gen(function* () {
-    const entries = readZipEntries(zip)
+    const entriesResult = readZipEntries(zip)
+    if (Result.isFailure(entriesResult)) return yield* invalid("产物不是有效的 zip")
+    const entries = entriesResult.success
     if (entries.length === 0) return yield* invalid("产物不是有效的 zip")
     if (entries.length > ARTIFACTS_MAX_ARTIFACTS) {
       return yield* tooLarge(`产物条目超过 ${ARTIFACTS_MAX_ARTIFACTS} 个`)
@@ -66,8 +68,9 @@ export const prepareBundle = (zip: Uint8Array, checksum: Checksum) =>
 
     const byPath = new Map(entries.map((entry) => [entry.path, entry]))
     if (!byPath.has(MANIFEST_PATH)) return yield* invalid("产物缺少 manifest.json")
-    const content = readZipFile(zip, MANIFEST_PATH)
-    if (content === null) return yield* invalid("manifest.json 无法解压")
+    const contentResult = readZipFile(zip, MANIFEST_PATH)
+    if (Result.isFailure(contentResult)) return yield* invalid("manifest.json 无法解压")
+    const content = contentResult.success
     const manifest = yield* decodeManifest(utf8.decode(content)).pipe(
       Effect.mapError(() => invalid("manifest.json 不符合产物清单格式")),
     )
@@ -101,14 +104,18 @@ export type LoadedBundle = {
 }
 
 export const loadBundle = (zip: Uint8Array): Option.Option<LoadedBundle> => {
-  const byPath = new Map(readZipEntries(zip).map((entry) => [entry.path, entry]))
-  const content = byPath.has(MANIFEST_PATH) ? readZipFile(zip, MANIFEST_PATH) : null
-  if (content === null) return Option.none()
-  return Option.map(decodeManifestOption(utf8.decode(content)), (manifest) => ({
+  const entriesResult = readZipEntries(zip)
+  if (Result.isFailure(entriesResult)) return Option.none()
+  const byPath = new Map(entriesResult.success.map((entry) => [entry.path, entry]))
+  if (!byPath.has(MANIFEST_PATH)) return Option.none()
+  const contentResult = readZipFile(zip, MANIFEST_PATH)
+  if (Result.isFailure(contentResult)) return Option.none()
+  return Option.map(decodeManifestOption(utf8.decode(contentResult.success)), (manifest) => ({
     entries: indexManifestFiles(manifest, byPath),
-    read: (path) =>
-      Option.flatMap(Option.fromUndefinedOr(byPath.get(path)), (entry) =>
-        Option.fromNullOr(readZipFile(zip, entry.path)),
-      ),
+    read: (path) => {
+      if (!byPath.has(path)) return Option.none()
+      const read = readZipFile(zip, path)
+      return Result.isFailure(read) ? Option.none() : Option.some(read.success)
+    },
   }))
 }

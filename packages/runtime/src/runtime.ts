@@ -2,7 +2,17 @@ import { randomUUID } from "node:crypto"
 
 import { NodeRuntime } from "@effect/platform-node"
 import { nowEpochSeconds } from "@watchpost/postgres"
-import { Duration, Effect, Layer, Logger, type LogLevel, References } from "effect"
+import {
+  Cause,
+  Clock,
+  Duration,
+  Effect,
+  Layer,
+  Logger,
+  type LogLevel,
+  Metric,
+  References,
+} from "effect"
 import { Digest, SecureRandom } from "effect/crypto"
 import {
   FetchHttpClient,
@@ -41,6 +51,44 @@ export const requestIdMiddleware = HttpMiddleware.make((app) =>
       Effect.succeed(HttpServerResponse.setHeader(response, "x-request-id", requestId)),
     )
     return yield* app.pipe(Effect.annotateLogs({ requestId }))
+  }),
+)
+
+const httpRequests = Metric.counter("http.server.requests", {
+  description: "HTTP 服务端请求数",
+})
+const httpRequestDuration = Metric.histogram("http.server.duration", {
+  description: "HTTP 服务端请求耗时（毫秒）",
+  boundaries: [5, 10, 25, 50, 100, 250, 500, 1000, 2500, 5000, 10000],
+})
+
+const recordHttpRequest = (method: string, status: string, startedAt: number) =>
+  Effect.gen(function* () {
+    const now = yield* Clock.currentTimeMillis
+    const attributes = { method, status }
+    yield* Metric.update(Metric.withAttributes(httpRequests, attributes), 1)
+    yield* Metric.update(
+      Metric.withAttributes(httpRequestDuration, attributes),
+      Math.max(0, now - startedAt),
+    )
+  })
+
+export const httpMetricsMiddleware = HttpMiddleware.make((app) =>
+  Effect.gen(function* () {
+    const request = yield* HttpServerRequest.HttpServerRequest
+    const startedAt = yield* Clock.currentTimeMillis
+    return yield* app.pipe(
+      Effect.tap((response) =>
+        recordHttpRequest(request.method, String(response.status), startedAt),
+      ),
+      Effect.catchCauseIf(
+        (cause) => !Cause.hasInterrupts(cause),
+        (cause) =>
+          recordHttpRequest(request.method, "error", startedAt).pipe(
+            Effect.andThen(Effect.failCause(cause)),
+          ),
+      ),
+    )
   }),
 )
 

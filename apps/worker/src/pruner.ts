@@ -12,7 +12,7 @@ import { Database } from "@watchpost/postgres"
 import { ReleaseStore } from "@watchpost/releases/service"
 import { nowEpochSeconds } from "@watchpost/runtime/runtime"
 import { TraceStore } from "@watchpost/traces/service"
-import { DateTime, Duration, Effect, Layer } from "effect"
+import { DateTime, Duration, Effect, Layer, Stream } from "effect"
 
 import { periodicTask } from "./polling.ts"
 
@@ -110,16 +110,18 @@ export const pruneExpired = Effect.fn("pruner.sweep")(function* (
     "已清理过期 Inbox 与去重记录",
     { ...removedInbox, item: removedItemInbox },
   )
-  let totalReleases = 0
-  let totalIssueLinks = 0
-  for (;;) {
-    const batch = yield* database.transaction(
-      releaseStore.prune(eventBefore, RELEASE_PRUNE_BATCH_SIZE),
-    )
-    totalReleases += batch.releases
-    totalIssueLinks += batch.issueLinks
-    if (batch.releases < RELEASE_PRUNE_BATCH_SIZE) break
-  }
+  const { totalReleases, totalIssueLinks } = yield* Stream.fromEffectRepeat(
+    database.transaction(releaseStore.prune(eventBefore, RELEASE_PRUNE_BATCH_SIZE)),
+  ).pipe(
+    Stream.takeUntil((batch) => batch.releases < RELEASE_PRUNE_BATCH_SIZE),
+    Stream.runFold(
+      () => ({ totalReleases: 0, totalIssueLinks: 0 }),
+      (total, batch) => ({
+        totalReleases: total.totalReleases + batch.releases,
+        totalIssueLinks: total.totalIssueLinks + batch.issueLinks,
+      }),
+    ),
+  )
   yield* logIf(totalReleases > 0, "已清理过期 Release", {
     releases: totalReleases,
     issueLinks: totalIssueLinks,

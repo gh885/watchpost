@@ -1,3 +1,4 @@
+import { Result } from "effect"
 import { unzipSync } from "fflate"
 
 export type ZipEntry = {
@@ -5,7 +6,11 @@ export type ZipEntry = {
   readonly uncompressedSize: number
 }
 
-export const readZipEntries = (bytes: Uint8Array): readonly ZipEntry[] => {
+export type ZipReadError = "invalid_zip" | "missing_entry"
+
+export const readZipEntries = (
+  bytes: Uint8Array,
+): Result.Result<readonly ZipEntry[], "invalid_zip"> => {
   const entries: ZipEntry[] = []
   try {
     unzipSync(bytes, {
@@ -15,16 +20,20 @@ export const readZipEntries = (bytes: Uint8Array): readonly ZipEntry[] => {
       },
     })
   } catch {
-    return []
+    return Result.fail("invalid_zip")
   }
-  return entries
+  return Result.succeed(entries)
 }
 
-export const readZipFile = (bytes: Uint8Array, path: string): Uint8Array | null => {
+export const readZipFile = (
+  bytes: Uint8Array,
+  path: string,
+): Result.Result<Uint8Array, ZipReadError> => {
   try {
     const files = unzipSync(bytes, { filter: (file) => file.name === path })
-    return files[path] ?? null
+    const content = files[path]
+    return content === undefined ? Result.fail("missing_entry") : Result.succeed(content)
   } catch {
-    return null
+    return Result.fail("invalid_zip")
   }
 }

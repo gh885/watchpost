@@ -127,13 +127,13 @@ const create = Command.make(
   Command.withDescription("创建告警规则"),
 )
 
+const listAlertRules = Effect.fn("ops.listAlertRules")(function* (projectId: ProjectId) {
+  const rules = yield* (yield* AlertStore).rules(projectId)
+  yield* printRules({ rules })
+})
+
 const list = Command.make("list", { project }, (input) =>
-  withCliError(
-    Effect.gen(function* () {
-      const rules = yield* (yield* AlertStore).rules(input.project)
-      yield* printRules({ rules })
-    }).pipe(Effect.withSpan("ops.listAlertRules")),
-  ),
+  withCliError(listAlertRules(input.project)),
 ).pipe(Command.withDescription("列出启用中的告警规则"))
 
 export const alertRuleCommand = Command.make("alert-rule").pipe(

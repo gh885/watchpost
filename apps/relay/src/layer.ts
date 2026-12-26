@@ -2,7 +2,12 @@ import { ingestItemQueueLayer, ingestQueueLayer, outcomeStoreLayer } from "@watc
 import { cronMonitorStoreLayer } from "@watchpost/monitors/db"
 import { projectStoreLayer } from "@watchpost/projects/db"
 import { problemErrorReporter } from "@watchpost/runtime/reporting"
-import { httpServeOptions, requestIdMiddleware, webCryptoLayer } from "@watchpost/runtime/runtime"
+import {
+  httpMetricsMiddleware,
+  httpServeOptions,
+  requestIdMiddleware,
+  webCryptoLayer,
+} from "@watchpost/runtime/runtime"
 import { Effect, Layer } from "effect"
 import { HttpMiddleware, HttpRouter, HttpServerRequest } from "effect/http"
 
@@ -48,6 +53,8 @@ export const relayServerLayer = (options: RelayServerOptions) =>
             exposedHeaders: ["x-sentry-rate-limits", "retry-after", "x-request-id"],
           }),
           Effect.provideService(HttpServerRequest.MaxBodySize, options.maxBodyBytes),
+          httpMetricsMiddleware,
+          HttpMiddleware.tracer,
         ),
     }),
   ).pipe(Layer.provide(problemErrorReporter))

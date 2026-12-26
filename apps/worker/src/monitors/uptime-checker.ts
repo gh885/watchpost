@@ -1,4 +1,3 @@
-import { validateWebhookUrl } from "@watchpost/alerts/service"
 import {
   MAX_UPTIME_ERROR_MESSAGE_LENGTH,
   MAX_UPTIME_REDIRECTS,
@@ -9,16 +8,27 @@ import {
 } from "@watchpost/monitors"
 import { UptimeMonitorStore, type DueUptimeMonitor } from "@watchpost/monitors/service"
 import { nowEpochSeconds } from "@watchpost/runtime/runtime"
-import { Duration, Effect, Layer, Option, Predicate } from "effect"
+import { Clock, Duration, Effect, Layer, Metric, Option, Predicate, Stream } from "effect"
+import {
+  Headers,
+  HttpClient,
+  HttpClientRequest,
+  type HttpClientError,
+  type HttpClientResponse,
+} from "effect/http"
 
 import { periodicTask } from "../polling.ts"
-import { TargetHostError, assertResolvedHostPublic } from "../webhook-http.ts"
+import { targetHostErrorOf } from "../webhook-http.ts"
 
 const POLL_INTERVAL = Duration.seconds(5)
 const CLAIM_BATCH_SIZE = 20
 const PROBE_CONCURRENCY = 5
+const uptimeChecks = Metric.frequency("uptime.checks")
+const uptimeDuration = Metric.histogram("uptime.check.duration", {
+  description: "Uptime 拨测耗时（毫秒）",
+  boundaries: [25, 50, 100, 250, 500, 1000, 2500, 5000, 10000, 30000],
+})
 const REDIRECT_STATUSES = new Set([301, 302, 303, 307, 308])
-const SENSITIVE_REDIRECT_HEADERS = new Set(["authorization", "cookie", "proxy-authorization"])
 const DNS_ERROR_CODES = new Set(["ENOTFOUND", "EAI_AGAIN", "EAI_NONAME", "EAI_FAIL"])
 const CONNECTION_ERROR_CODES = new Set([
   "ECONNREFUSED",
@@ -65,14 +75,18 @@ const errorMessageOf = (error: unknown): string => {
 }
 
 const classifyProbeError = (
-  error: unknown,
-  timedOut: boolean,
+  error: HttpClientError.HttpClientError,
 ): { readonly reason: UptimeFailureReason; readonly message: string } => {
-  if (timedOut || (error instanceof Error && error.name === "AbortError")) {
+  const targetError = targetHostErrorOf(error)
+  if (targetError !== undefined) {
+    return { reason: targetError.reason, message: truncateError(targetError.message) }
+  }
+  const cause = error.reason.cause
+  if (cause instanceof Error && cause.name === "AbortError") {
     return { reason: "timeout", message: "请求超时" }
   }
-  const code = errorCodeOf(error)
-  const message = errorMessageOf(error)
+  const code = errorCodeOf(cause)
+  const message = cause === undefined ? errorMessageOf(error) : errorMessageOf(cause)
   if (code !== undefined) {
     if (DNS_ERROR_CODES.has(code)) return { reason: "dns_error", message }
     if (
@@ -85,63 +99,68 @@ const classifyProbeError = (
     }
     if (CONNECTION_ERROR_CODES.has(code)) return { reason: "connection_error", message }
   }
-  if (error instanceof TargetHostError) {
-    return { reason: error.reason, message }
-  }
   return { reason: "unknown", message }
 }
 
-const readBoundedText = async (response: Response, maxBytes: number): Promise<string> => {
-  const reader = response.body?.getReader()
-  if (reader === undefined) return ""
-  const chunks: Uint8Array[] = []
-  let total = 0
-  const pump = async (): Promise<void> => {
-    const result = await reader.read()
-    if (result.done) return
-    const remaining = maxBytes - total
-    if (remaining <= 0) {
-      await reader.cancel().catch(() => undefined)
-      return
-    }
-    if (result.value.byteLength > remaining) {
-      chunks.push(result.value.subarray(0, remaining))
-      total += remaining
-      await reader.cancel().catch(() => undefined)
-      return
-    }
-    chunks.push(result.value)
-    total += result.value.byteLength
-    await pump()
-  }
-  try {
-    await pump()
-  } finally {
-    reader.releaseLock()
-  }
-  const merged = new Uint8Array(total)
-  let offset = 0
-  for (const chunk of chunks) {
-    merged.set(chunk, offset)
-    offset += chunk.byteLength
-  }
-  return new TextDecoder("utf-8", { fatal: false }).decode(merged)
-}
+const readBoundedText = (
+  response: HttpClientResponse.HttpClientResponse,
+  maxBytes: number,
+): Effect.Effect<string, HttpClientError.HttpClientError> =>
+  response.stream.pipe(
+    Stream.mapAccum(
+      () => 0,
+      (total: number, chunk: Uint8Array) => {
+        const remaining = maxBytes - total
+        if (remaining <= 0) {
+          return [total, [{ done: true, chunk: new Uint8Array(0) }]] as const
+        }
+        const part = chunk.byteLength > remaining ? chunk.subarray(0, remaining) : chunk
+        const next = total + part.byteLength
+        return [next, [{ done: next >= maxBytes, chunk: part }]] as const
+      },
+    ),
+    Stream.takeUntil(({ done }) => done),
+    Stream.map(({ chunk }) => chunk),
+    Stream.runCollect,
+    Effect.map((chunks) => {
+      const merged = new Uint8Array(chunks.reduce((sum, chunk) => sum + chunk.byteLength, 0))
+      let offset = 0
+      for (const chunk of chunks) {
+        merged.set(chunk, offset)
+        offset += chunk.byteLength
+      }
+      return new TextDecoder("utf-8", { fatal: false }).decode(merged)
+    }),
+    Effect.catchIf(
+      (error) => error.reason._tag === "EmptyBodyError",
+      () => Effect.succeed(""),
+    ),
+  )
 
-const buildRequestHeaders = (monitor: DueUptimeMonitor): Headers => {
-  const headers = new Headers()
+const buildRequest = (monitor: DueUptimeMonitor): HttpClientRequest.HttpClientRequest => {
+  const headerEntries: (readonly [string, string])[] = []
   let hasUserAgent = false
+  let contentType: string | undefined
   for (const [name, value] of monitor.headers) {
-    if (name.toLowerCase() === "user-agent") hasUserAgent = true
-    headers.set(name, value)
+    const lowered = name.toLowerCase()
+    if (lowered === "user-agent") hasUserAgent = true
+    if (lowered === "content-type") contentType = value
+    headerEntries.push([name, value])
   }
-  if (!hasUserAgent) headers.set("user-agent", "Watchpost-Uptime/1.0")
-  return headers
+  if (!hasUserAgent) headerEntries.push(["user-agent", "Watchpost-Uptime/1.0"])
+  const request = HttpClientRequest.make(monitor.method)(monitor.url, { headers: headerEntries })
+  if (Option.isSome(monitor.body) && monitor.method !== "GET" && monitor.method !== "HEAD") {
+    return HttpClientRequest.bodyText(
+      request,
+      monitor.body.value,
+      contentType ?? "text/plain;charset=UTF-8",
+    )
+  }
+  return request
 }
 
-const cancelBody = async (response: Response): Promise<void> => {
-  await response.body?.cancel().catch(() => undefined)
-}
+const discardBody = (response: HttpClientResponse.HttpClientResponse): Effect.Effect<void> =>
+  response.stream.pipe(Stream.take(1), Stream.runDrain, Effect.ignore)
 
 const failureOutcome = (
   reason: UptimeFailureReason,
@@ -156,155 +175,106 @@ const failureOutcome = (
   errorMessage: Option.some(truncateError(message)),
 })
 
-type RedirectState = {
-  readonly url: string
-  readonly method: DueUptimeMonitor["method"]
-  readonly body: string | undefined
-}
-
-const evaluateFinalResponse = async (
-  response: Response,
+const evaluateFinalResponse = (
+  response: HttpClientResponse.HttpClientResponse,
   monitor: DueUptimeMonitor,
-  durationMs: number,
-): Promise<ProbeOutcome> => {
-  if (!isExpectedUptimeStatus(response.status, monitor.expectedStatus)) {
-    await cancelBody(response)
-    const expectedLabel = Option.match(monitor.expectedStatus, {
-      onNone: () => "2xx",
-      onSome: (code) => String(code),
-    })
-    return failureOutcome(
-      "status_mismatch",
-      durationMs,
-      Option.some(response.status),
-      `预期状态码 ${expectedLabel}，实际返回 ${response.status}`,
-    )
-  }
-
-  if (Option.isSome(monitor.bodyContains)) {
-    const text = await readBoundedText(response, MAX_UPTIME_RESPONSE_CAPTURE_BYTES)
-    if (!text.includes(monitor.bodyContains.value)) {
+  elapsed: Effect.Effect<number>,
+): Effect.Effect<ProbeOutcome, HttpClientError.HttpClientError> =>
+  Effect.gen(function* () {
+    if (!isExpectedUptimeStatus(response.status, monitor.expectedStatus)) {
+      yield* discardBody(response)
+      const expectedLabel = Option.match(monitor.expectedStatus, {
+        onNone: () => "2xx",
+        onSome: (code) => String(code),
+      })
       return failureOutcome(
-        "body_mismatch",
-        durationMs,
+        "status_mismatch",
+        yield* elapsed,
         Option.some(response.status),
-        "响应正文未包含预期关键字",
+        `预期状态码 ${expectedLabel}，实际返回 ${response.status}`,
       )
     }
-  } else {
-    await cancelBody(response)
-  }
 
-  return {
-    status: "success",
-    reason: Option.none(),
-    httpStatusCode: Option.some(response.status),
-    durationMs,
-    errorMessage: Option.none(),
-  }
-}
-
-const advanceRedirect = (
-  state: RedirectState,
-  parsedOrigin: string,
-  responseStatus: number,
-  location: string,
-  headers: Headers,
-): RedirectState | undefined => {
-  const nextUrl = URL.parse(location, state.url)
-  if (nextUrl === null) return undefined
-  if (nextUrl.origin !== parsedOrigin) {
-    for (const key of SENSITIVE_REDIRECT_HEADERS) headers.delete(key)
-  }
-  const downgradeToGet = responseStatus === 301 || responseStatus === 302 || responseStatus === 303
-  return {
-    url: nextUrl.toString(),
-    method: downgradeToGet ? "GET" : state.method,
-    body: downgradeToGet ? undefined : state.body,
-  }
-}
-
-const runSingleProbe = async (
-  monitor: DueUptimeMonitor,
-  allowPrivateTargets: boolean,
-): Promise<ProbeOutcome> => {
-  const startedAt = performance.now()
-  const elapsed = () => Math.max(0, Math.round(performance.now() - startedAt))
-  const controller = new AbortController()
-  let timedOut = false
-  const timer = setTimeout(() => {
-    timedOut = true
-    controller.abort()
-  }, monitor.timeoutMs)
-
-  const headers = buildRequestHeaders(monitor)
-  const probeHop = async (state: RedirectState, hops: number): Promise<ProbeOutcome> => {
-    const parsed = await Effect.runPromise(
-      validateWebhookUrl(state.url, { allowPrivateTargets }).pipe(Effect.option),
-    )
-    if (Option.isNone(parsed)) {
-      return failureOutcome("ssrf_blocked", elapsed(), Option.none(), "目标 URL 被安全策略拒绝")
-    }
-    if (!allowPrivateTargets) {
-      await assertResolvedHostPublic(parsed.value.hostname)
+    if (Option.isSome(monitor.bodyContains)) {
+      const text = yield* readBoundedText(response, MAX_UPTIME_RESPONSE_CAPTURE_BYTES)
+      if (!text.includes(monitor.bodyContains.value)) {
+        return failureOutcome(
+          "body_mismatch",
+          yield* elapsed,
+          Option.some(response.status),
+          "响应正文未包含预期关键字",
+        )
+      }
+    } else {
+      yield* discardBody(response)
     }
 
-    const response = await globalThis.fetch(state.url, {
-      method: state.method,
-      headers,
-      ...(state.body !== undefined && state.method !== "GET" && state.method !== "HEAD"
-        ? { body: state.body }
-        : {}),
-      redirect: "manual",
-      signal: controller.signal,
-    })
+    return {
+      status: "success",
+      reason: Option.none(),
+      httpStatusCode: Option.some(response.status),
+      durationMs: yield* elapsed,
+      errorMessage: Option.none(),
+    }
+  })
 
+const probeUptime = Effect.fn("uptime.probe")(function* (monitor: DueUptimeMonitor) {
+  const startedAt = yield* Clock.currentTimeMillis
+  const elapsed = Effect.map(Clock.currentTimeMillis, (now) =>
+    Math.max(0, Math.round(now - startedAt)),
+  )
+  const baseClient = yield* HttpClient.HttpClient
+  const client = monitor.followRedirects
+    ? baseClient.pipe(HttpClient.followRedirects(MAX_UPTIME_REDIRECTS))
+    : baseClient
+  const request = buildRequest(monitor)
+
+  return yield* Effect.gen(function* () {
+    const response = yield* client.execute(request)
     if (monitor.followRedirects && REDIRECT_STATUSES.has(response.status)) {
-      const location = response.headers.get("location")
-      if (location !== null) {
-        await cancelBody(response)
-        if (hops >= MAX_UPTIME_REDIRECTS) {
-          return failureOutcome(
-            "redirect_limit",
-            elapsed(),
-            Option.some(response.status),
-            `重定向超过上限 ${MAX_UPTIME_REDIRECTS} 次`,
-          )
-        }
-        const next = advanceRedirect(state, parsed.value.origin, response.status, location, headers)
-        if (next === undefined) {
+      const location = Headers.get(response.headers, "location")
+      if (Option.isSome(location)) {
+        yield* discardBody(response)
+        const baseUrl = response.url === "" ? monitor.url : response.url
+        const nextUrl = URL.parse(location.value, baseUrl)
+        if (nextUrl === null) {
           return failureOutcome(
             "unknown",
-            elapsed(),
+            yield* elapsed,
             Option.some(response.status),
             "重定向 Location 地址无效",
           )
         }
-        return probeHop(next, hops + 1)
+        return failureOutcome(
+          "redirect_limit",
+          yield* elapsed,
+          Option.some(response.status),
+          `重定向超过上限 ${MAX_UPTIME_REDIRECTS} 次`,
+        )
       }
     }
+    return yield* evaluateFinalResponse(response, monitor, elapsed)
+  }).pipe(
+    Effect.timeoutOption(Duration.millis(monitor.timeoutMs)),
+    Effect.flatMap(
+      Option.match({
+        onNone: () =>
+          Effect.map(elapsed, (durationMs) =>
+            failureOutcome("timeout", durationMs, Option.none(), "请求超时"),
+          ),
+        onSome: (outcome) => Effect.succeed(outcome),
+      }),
+    ),
+    Effect.catch((error) =>
+      Effect.map(elapsed, (durationMs) => {
+        const classified = classifyProbeError(error)
+        return failureOutcome(classified.reason, durationMs, Option.none(), classified.message)
+      }),
+    ),
+  )
+})
 
-    return evaluateFinalResponse(response, monitor, elapsed())
-  }
-
-  try {
-    return await probeHop(
-      {
-        url: monitor.url,
-        method: monitor.method,
-        body: Option.getOrUndefined(monitor.body),
-      },
-      0,
-    )
-  } catch (error) {
-    const classified = classifyProbeError(error, timedOut)
-    return failureOutcome(classified.reason, elapsed(), Option.none(), classified.message)
-  } finally {
-    clearTimeout(timer)
-  }
-}
-
-const sweepDueUptime = Effect.fn("uptime.sweep")(function* (allowPrivateTargets: boolean) {
+const sweepDueUptime = Effect.fn("uptime.sweep")(function* () {
   const store = yield* UptimeMonitorStore
   const nowSeconds = yield* nowEpochSeconds
   const due = yield* store.claimDue(nowSeconds, CLAIM_BATCH_SIZE)
@@ -314,7 +284,14 @@ const sweepDueUptime = Effect.fn("uptime.sweep")(function* (allowPrivateTargets:
     due,
     (monitor) =>
       Effect.gen(function* () {
-        const outcome = yield* Effect.promise(() => runSingleProbe(monitor, allowPrivateTargets))
+        const outcome = yield* probeUptime(monitor)
+        yield* Metric.update(
+          uptimeChecks,
+          outcome.status === "success"
+            ? "success"
+            : Option.getOrElse(outcome.reason, () => "unknown"),
+        )
+        yield* Metric.update(uptimeDuration, outcome.durationMs)
         const checkedAt = yield* nowEpochSeconds
         yield* store.recordCheckResult({
           monitorId: monitor.id,
@@ -334,11 +311,6 @@ const sweepDueUptime = Effect.fn("uptime.sweep")(function* (allowPrivateTargets:
   )
 })
 
-export const uptimeChecker = (options?: { readonly allowPrivateTargets?: boolean }) =>
-  Layer.effectDiscard(
-    periodicTask(
-      POLL_INTERVAL,
-      "Uptime 周期拨测失败",
-      sweepDueUptime(options?.allowPrivateTargets ?? false),
-    ),
-  )
+export const uptimeChecker = Layer.effectDiscard(
+  periodicTask(POLL_INTERVAL, "Uptime 周期拨测失败", sweepDueUptime()),
+)
