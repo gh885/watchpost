@@ -41,6 +41,10 @@ export const IssueEvidenceDisplaySchema = Schema.Struct({
   name: Schema.String,
   value: Schema.String,
   important: Schema.Boolean,
+}).annotate({
+  identifier: "IssueEvidenceDisplay",
+  title: "问题证据展示项",
+  description: "问题详情页展示的证据字段",
 })
 export type IssueEvidenceDisplay = typeof IssueEvidenceDisplaySchema.Type
 
@@ -56,6 +60,10 @@ export const IssueEvidenceDataSchema = Schema.Struct({
   slow_span_duration: Schema.optionalKey(Schema.Finite),
   transaction_duration: Schema.optionalKey(Schema.Finite),
   fcp: Schema.optionalKey(Schema.Finite),
+}).annotate({
+  identifier: "IssueEvidenceData",
+  title: "问题证据数据",
+  description: "性能问题证据的结构化数据",
 })
 export type IssueEvidenceData = typeof IssueEvidenceDataSchema.Type
 
@@ -73,6 +81,10 @@ export const IssueOccurrenceSchema = Schema.Struct({
   release: optString,
   timestamp: Schema.Finite,
   received_at: Schema.Finite,
+}).annotate({
+  identifier: "IssueOccurrence",
+  title: "问题出现记录",
+  description: "性能问题的单次发生记录",
 })
 export type IssueOccurrence = typeof IssueOccurrenceSchema.Type
 
@@ -160,27 +172,27 @@ export const IssueSchema = Schema.Struct({
   trend_interval: optFinite,
   first_seen: Schema.Finite,
   last_seen: Schema.Finite,
-})
+}).annotate({ identifier: "Issue", title: "问题", description: "归组后的错误或性能问题" })
 export type Issue = typeof IssueSchema.Type
 
 export const IssueTagValueSchema = Schema.Struct({
   value: Schema.String,
   count: Schema.Int,
   last_seen: Schema.Finite,
-})
+}).annotate({ identifier: "IssueTagValue", title: "标签值", description: "问题标签值及计数" })
 export type IssueTagValue = typeof IssueTagValueSchema.Type
 
 export const IssueTagSchema = Schema.Struct({
   key: Schema.String,
   total: Schema.Int,
   values: Schema.Array(IssueTagValueSchema),
-})
+}).annotate({ identifier: "IssueTag", title: "问题标签", description: "问题标签键及其值分布" })
 export type IssueTag = typeof IssueTagSchema.Type
 
 export const IssueTagsSchema = Schema.Struct({
   tags: Schema.Array(IssueTagSchema),
   total: Schema.Int,
-})
+}).annotate({ identifier: "IssueTags", title: "问题标签列表", description: "问题的标签集合与总数" })
 export type IssueTags = typeof IssueTagsSchema.Type
 
 const optInt32 = Schema.OptionFromNullOr(
@@ -204,14 +216,20 @@ export const SavedIssueViewInputSchema = Schema.Struct({
   trend: Schema.OptionFromNullOr(IssueTrendRangeSchema),
   start: optInt32,
   end: optInt32,
-}).check(
-  Schema.makeFilter(
-    (input) =>
-      Option.isNone(input.start) ||
-      Option.isNone(input.end) ||
-      input.start.value <= input.end.value,
-  ),
-)
+})
+  .check(
+    Schema.makeFilter(
+      (input) =>
+        Option.isNone(input.start) ||
+        Option.isNone(input.end) ||
+        input.start.value <= input.end.value,
+    ),
+  )
+  .annotate({
+    identifier: "SavedIssueViewInput",
+    title: "保存的问题视图输入",
+    description: "创建或更新问题视图的载荷",
+  })
 export type SavedIssueViewInput = typeof SavedIssueViewInputSchema.Type
 
 export const SavedIssueViewSchema = Schema.Struct({
@@ -219,12 +237,20 @@ export const SavedIssueViewSchema = Schema.Struct({
   id: Schema.String.check(Schema.isUUID()),
   project_id: ProjectIdSchema,
   owner_id: Schema.String,
+}).annotate({
+  identifier: "SavedIssueView",
+  title: "保存的问题视图",
+  description: "已保存的问题筛选视图",
 })
 export type SavedIssueView = typeof SavedIssueViewSchema.Type
 
 export const IssueMergeResultSchema = Schema.Struct({
   parent: IssueIdSchema,
   children: Schema.Array(IssueIdSchema),
+}).annotate({
+  identifier: "IssueMergeResult",
+  title: "问题合并结果",
+  description: "合并后的父问题与子问题列表",
 })
 export type IssueMergeResult = typeof IssueMergeResultSchema.Type
 
@@ -233,6 +259,10 @@ export const MergedIssueSchema = Schema.Struct({
   title: Schema.String,
   merged_at: Schema.Finite,
   actor_id: optString,
+}).annotate({
+  identifier: "MergedIssue",
+  title: "已合并问题",
+  description: "合并到当前问题的子问题摘要",
 })
 export type MergedIssue = typeof MergedIssueSchema.Type
 
@@ -244,7 +274,7 @@ export type MergeHash = {
 export const IssueIgnoreStateSchema = Schema.Struct({
   timesSeen: Schema.optionalKey(Schema.Int),
   usersSeen: Schema.optionalKey(Schema.Int),
-})
+}).annotate({ identifier: "IssueIgnoreState", title: "忽略状态", description: "问题忽略计数状态" })
 export type IssueIgnoreState = typeof IssueIgnoreStateSchema.Type
 
 export type MergeSnapshot = {

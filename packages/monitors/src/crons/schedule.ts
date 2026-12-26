@@ -7,6 +7,7 @@ import {
   DEFAULT_MAX_RUNTIME_MINUTES,
   DEFAULT_RECOVERY_THRESHOLD,
   DEFAULT_TIMEZONE,
+  CronScheduleSchema,
   INTERVAL_UNIT_VALUES,
   MAX_CHECKIN_MARGIN_MINUTES,
   MAX_RUNTIME_MINUTES,
@@ -59,7 +60,7 @@ export const validateCronMonitorConfig = Effect.fnUntraced(function* (
     return yield* new InvalidError({ detail: `无效时区：${timezone}` })
   }
 
-  if (config.schedule.type === "crontab") {
+  if (CronScheduleSchema.guards.crontab(config.schedule)) {
     const normalized = normalizeCrontabExpression(config.schedule.value)
     if (Option.isNone(normalized)) {
       return yield* new InvalidError({
@@ -117,7 +118,7 @@ export const getNextSchedule = (
   timezone: string,
 ): number => {
   const zone = parseZoneOrUtc(timezone)
-  if (schedule.type === "crontab") {
+  if (CronScheduleSchema.guards.crontab(schedule)) {
     return evaluateCrontab(schedule.value, zone, referenceSeconds, "next")
   }
 
@@ -140,7 +141,7 @@ export const getPrevSchedule = (
   timezone: string,
 ): number => {
   const zone = parseZoneOrUtc(timezone)
-  if (schedule.type === "crontab") {
+  if (CronScheduleSchema.guards.crontab(schedule)) {
     return evaluateCrontab(schedule.value, zone, referenceSeconds, "prev")
   }
 

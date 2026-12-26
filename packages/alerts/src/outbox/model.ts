@@ -18,6 +18,10 @@ export const NotificationPayloadSchema = Schema.Struct({
   condition: AlertConditionSchema,
   observed: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
   fired_at: Schema.Finite,
+}).annotate({
+  identifier: "NotificationPayload",
+  title: "通知载荷",
+  description: "入队等待投递的告警通知",
 })
 
 export type NotificationPayload = typeof NotificationPayloadSchema.Type
@@ -40,5 +44,9 @@ export const DeliveryRecordSchema = Schema.Struct({
   projectId: ProjectIdSchema,
   issueId: IssueIdSchema,
   ...deliveryRecordBaseFields,
+}).annotate({
+  identifier: "DeliveryRecord",
+  title: "告警投递记录",
+  description: "告警通知的投递状态与重试信息",
 })
 export type DeliveryRecord = typeof DeliveryRecordSchema.Type

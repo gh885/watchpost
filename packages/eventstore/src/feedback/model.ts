@@ -45,12 +45,16 @@ const feedbackRecordFields = {
   received_at: Schema.Finite,
 }
 
-export const UserFeedbackRecordSchema = Schema.Struct(feedbackRecordFields)
+export const UserFeedbackRecordSchema = Schema.Struct(feedbackRecordFields).annotate({
+  identifier: "UserFeedbackRecord",
+  title: "用户反馈记录",
+  description: "不含附件的用户反馈存储记录",
+})
 
 export const UserFeedbackSchema = Schema.Struct({
   ...feedbackRecordFields,
   attachments: Schema.Array(EventAttachmentSchema),
-})
+}).annotate({ identifier: "UserFeedback", title: "用户反馈", description: "用户反馈及其附件" })
 export type UserFeedback = typeof UserFeedbackSchema.Type
 
 export const CreateUserFeedbackInputSchema = Schema.Struct({
@@ -64,5 +68,9 @@ export const CreateUserFeedbackInputSchema = Schema.Struct({
   ),
   url: Schema.optionalKey(Schema.String.check(Schema.isMaxLength(MAX_FEEDBACK_URL_LENGTH))),
   environment: Schema.optionalKey(EnvironmentNameSchema),
+}).annotate({
+  identifier: "CreateUserFeedbackInput",
+  title: "创建用户反馈",
+  description: "用户反馈创建载荷",
 })
 export type CreateUserFeedbackInput = typeof CreateUserFeedbackInputSchema.Type

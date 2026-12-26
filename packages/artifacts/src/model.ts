@@ -115,6 +115,10 @@ export const ArtifactBundleSchema = Schema.Struct({
   debugIds: Schema.Array(Schema.String),
   dateUploaded: Schema.Int,
   expiresAt: Schema.Int,
+}).annotate({
+  identifier: "ArtifactBundle",
+  title: "制品包",
+  description: "已上传的 Source Map 制品包摘要",
 })
 export type ArtifactBundle = typeof ArtifactBundleSchema.Type
 
@@ -124,11 +128,19 @@ export const ArtifactBundleFileSchema = Schema.Struct({
   type: SourceFileTypeSchema,
   debugId: Schema.OptionFromNullOr(Schema.String),
   size: Schema.Int,
+}).annotate({
+  identifier: "ArtifactBundleFile",
+  title: "制品包文件",
+  description: "制品包内的单个文件",
 })
 export type ArtifactBundleFile = typeof ArtifactBundleFileSchema.Type
 
 export const ArtifactBundleDetailSchema = Schema.Struct({
   bundle: ArtifactBundleSchema,
   files: Schema.Array(ArtifactBundleFileSchema),
+}).annotate({
+  identifier: "ArtifactBundleDetail",
+  title: "制品包详情",
+  description: "制品包摘要及其文件列表",
 })
 export type ArtifactBundleDetail = typeof ArtifactBundleDetailSchema.Type

@@ -6,9 +6,11 @@ import {
   type ProjectId,
   type UpdateProjectConfigArgs,
 } from "@watchpost/contract"
+import { Option, Schema, SchemaGetter } from "effect"
 import { useTranslation } from "react-i18next"
 
 import { mutationToast } from "#/shared/query/mutations.ts"
+import { localizedStandardSchema } from "#/shared/schema.ts"
 import { SettingsCard, SettingsRow } from "#/shared/ui/SettingsCard.tsx"
 import { UnsavedChangesBlocker } from "#/shared/ui/UnsavedChangesBlocker.tsx"
 import { AppForm, useAppForm } from "@/components/form/form.tsx"
@@ -29,6 +31,22 @@ const parseLines = (raw: string): readonly string[] => {
 }
 
 const formatLines = (lines: readonly string[]): string => lines.join("\n")
+
+const customRuleLinesSchema = Schema.String.pipe(
+  Schema.decodeTo(Schema.Array(Schema.String), {
+    decode: SchemaGetter.transform((raw: string) => parseLines(raw)),
+    encode: SchemaGetter.transform((lines: readonly string[]) => formatLines(lines)),
+  }),
+  Schema.check(
+    Schema.makeFilter((lines: readonly string[]) => {
+      if (lines.length > MAX_FILTER_PATTERNS) return "tooManyLines"
+      if (lines.some((line) => line.length > MAX_FILTER_PATTERN_LENGTH)) return "lineTooLong"
+      return true
+    }),
+  ),
+)
+
+const decodeCustomRuleLines = Schema.decodeOption(customRuleLinesSchema)
 
 const sameLines = (left: readonly string[], right: readonly string[]): boolean =>
   left.length === right.length && left.every((value, index) => value === right[index])
@@ -131,26 +149,35 @@ export function CustomFiltersCard({
     ignoreTransactions: formatLines(config.data.filters.ignoreTransactions),
   }
 
-  const validateLines = (raw: string): string | undefined => {
-    const lines = parseLines(raw)
-    if (lines.length > MAX_FILTER_PATTERNS) {
-      return t("filters.custom.tooManyLines", { max: MAX_FILTER_PATTERNS })
-    }
-    if (lines.some((line) => line.length > MAX_FILTER_PATTERN_LENGTH)) {
-      return t("filters.custom.lineTooLong", { max: MAX_FILTER_PATTERN_LENGTH })
-    }
-    return undefined
-  }
+  const lineValidator = localizedStandardSchema(customRuleLinesSchema, (key) =>
+    key === "tooManyLines"
+      ? t("filters.custom.tooManyLines", { max: MAX_FILTER_PATTERNS })
+      : t("filters.custom.lineTooLong", { max: MAX_FILTER_PATTERN_LENGTH }),
+  )
 
   const form = useAppForm({
     defaultValues: initial,
     onSubmit: async ({ value }) => {
+      const allowedDomains = decodeCustomRuleLines(value.allowedDomains)
+      const errorMessages = decodeCustomRuleLines(value.errorMessages)
+      const releases = decodeCustomRuleLines(value.releases)
+      const clientIps = decodeCustomRuleLines(value.clientIps)
+      const ignoreTransactions = decodeCustomRuleLines(value.ignoreTransactions)
+      if (
+        Option.isNone(allowedDomains) ||
+        Option.isNone(errorMessages) ||
+        Option.isNone(releases) ||
+        Option.isNone(clientIps) ||
+        Option.isNone(ignoreTransactions)
+      ) {
+        return
+      }
       const parsed = {
-        allowedDomains: parseLines(value.allowedDomains),
-        errorMessages: parseLines(value.errorMessages),
-        releases: parseLines(value.releases),
-        clientIps: parseLines(value.clientIps),
-        ignoreTransactions: parseLines(value.ignoreTransactions),
+        allowedDomains: allowedDomains.value,
+        errorMessages: errorMessages.value,
+        releases: releases.value,
+        clientIps: clientIps.value,
+        ignoreTransactions: ignoreTransactions.value,
       }
       const nextFilters: {
         errorMessages?: readonly string[]
@@ -250,10 +277,7 @@ export function CustomFiltersCard({
       <AppForm form={form}>
         {fields.map((item) => (
           <SettingsRow key={item.name} label={item.label} description={item.description}>
-            <form.AppField
-              name={item.name}
-              validators={{ onDynamic: ({ value }) => validateLines(value) }}
-            >
+            <form.AppField name={item.name} validators={{ onDynamic: lineValidator }}>
               {(field) => (
                 <field.TextareaField
                   fieldClassName="min-w-0 flex-1"

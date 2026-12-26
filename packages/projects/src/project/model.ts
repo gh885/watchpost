@@ -36,6 +36,10 @@ export const InboundFiltersSchema = Schema.Struct({
   releases: FilterPatternListSchema,
   clientIps: FilterPatternListSchema,
   ignoreTransactions: FilterPatternListSchema,
+}).annotate({
+  identifier: "InboundFilters",
+  title: "入站过滤配置",
+  description: "项目的入站事件过滤规则",
 })
 export type InboundFilters = typeof InboundFiltersSchema.Type
 
@@ -47,6 +51,10 @@ export const InboundFiltersPatchSchema = Schema.Struct({
   releases: Schema.optionalKey(FilterPatternListSchema),
   clientIps: Schema.optionalKey(FilterPatternListSchema),
   ignoreTransactions: Schema.optionalKey(FilterPatternListSchema),
+}).annotate({
+  identifier: "InboundFiltersPatch",
+  title: "入站过滤补丁",
+  description: "项目入站过滤规则的部分更新",
 })
 export type InboundFiltersPatch = typeof InboundFiltersPatchSchema.Type
 
@@ -61,6 +69,10 @@ export const ProjectProfileSchema = Schema.Struct({
   organizationId: OrganizationIdSchema,
   slug: SlugSchema,
   platform: optionalString,
+}).annotate({
+  identifier: "ProjectProfile",
+  title: "项目档案",
+  description: "项目的基本标识与平台信息",
 })
 export type ProjectProfile = typeof ProjectProfileSchema.Type
 
@@ -71,6 +83,10 @@ export const ProjectConfigSchema = Schema.Struct({
   transactionQuotaPerHour: Schema.OptionFromNullOr(Schema.Int.check(Schema.isGreaterThan(0))),
   allowedDomains: FilterPatternListSchema,
   filters: InboundFiltersSchema,
+}).annotate({
+  identifier: "ProjectConfig",
+  title: "项目配置",
+  description: "项目的配额、来源与过滤配置",
 })
 export type ProjectConfig = typeof ProjectConfigSchema.Type
 
@@ -79,13 +95,17 @@ export const ProjectDescriptorSchema = Schema.Struct({
   organizationId: OrganizationIdSchema,
   slug: SlugSchema,
   teamIds: Schema.Array(TeamIdSchema),
+}).annotate({
+  identifier: "ProjectDescriptor",
+  title: "项目描述符",
+  description: "项目归属组织与团队信息",
 })
 export type ProjectDescriptor = typeof ProjectDescriptorSchema.Type
 
 export const ProjectSummarySchema = Schema.Struct({
   ...ProjectProfileSchema.fields,
   teamIds: Schema.Array(TeamIdSchema),
-})
+}).annotate({ identifier: "ProjectSummary", title: "项目摘要", description: "项目档案与所属团队" })
 export type ProjectSummary = typeof ProjectSummarySchema.Type
 
 export const CreateProjectInputSchema = Schema.Struct({
@@ -93,5 +113,5 @@ export const CreateProjectInputSchema = Schema.Struct({
   slug: SlugSchema,
   platform: optionalString,
   teamIds: Schema.Array(TeamIdSchema).check(Schema.isBetweenLength(1, MAX_PROJECT_TEAMS)),
-})
+}).annotate({ identifier: "CreateProjectInput", title: "创建项目", description: "项目创建载荷" })
 export type CreateProjectInput = typeof CreateProjectInputSchema.Type

@@ -1,4 +1,5 @@
 import {
+  AlertConditionSchema,
   DEFAULT_ALERT_WINDOW_SECONDS,
   type AlertRuleView,
   type CreateAlertRuleArgs,
@@ -11,18 +12,18 @@ import { FormDialog } from "#/shared/ui/FormDialog.tsx"
 import { useAppForm } from "@/components/form/form.tsx"
 import type { SelectFieldOption } from "@/components/form/select-field.tsx"
 
-import { alertRuleErrorLabel } from "./alert-labels.ts"
+import { alertRuleFieldValidator } from "./alert-labels.ts"
 import {
+  alertEmailsFieldSchema,
+  alertEnvironmentSchema,
+  alertRuleNameSchema,
+  alertThresholdSchema,
+  alertThrottleSchema,
+  alertWebhookSchema,
+  alertWindowSchema,
   buildAlertRulePayload,
   MAX_ALERT_RULE_NAME_LENGTH,
   MAX_ENVIRONMENT_LENGTH,
-  validateAlertEmails,
-  validateAlertEnvironment,
-  validateAlertRuleName,
-  validateAlertThreshold,
-  validateAlertThrottle,
-  validateAlertWebhook,
-  validateAlertWindow,
 } from "./validation.ts"
 
 export function AlertRuleDialog(p: {
@@ -32,7 +33,10 @@ export function AlertRuleDialog(p: {
 }) {
   const { t } = useTranslation("settings")
   const { existing } = p
-  const freq = existing?.condition.type === "event_frequency" ? existing.condition : undefined
+  const freq =
+    existing !== undefined && AlertConditionSchema.guards.event_frequency(existing.condition)
+      ? existing.condition
+      : undefined
   const { webhook: existingWebhook, emails: existingEmails } = extractAlertActionFields(
     existing?.actions,
   )
@@ -75,7 +79,7 @@ export function AlertRuleDialog(p: {
       <form.AppField
         name="name"
         validators={{
-          onDynamic: ({ value }) => alertRuleErrorLabel(t, validateAlertRuleName(value)),
+          onDynamic: alertRuleFieldValidator(t, alertRuleNameSchema),
         }}
       >
         {(field) => (
@@ -89,7 +93,7 @@ export function AlertRuleDialog(p: {
       <form.AppField
         name="environment"
         validators={{
-          onDynamic: ({ value }) => alertRuleErrorLabel(t, validateAlertEnvironment(value)),
+          onDynamic: alertRuleFieldValidator(t, alertEnvironmentSchema),
         }}
       >
         {(field) => (
@@ -114,7 +118,7 @@ export function AlertRuleDialog(p: {
               <form.AppField
                 name="threshold"
                 validators={{
-                  onDynamic: ({ value }) => alertRuleErrorLabel(t, validateAlertThreshold(value)),
+                  onDynamic: alertRuleFieldValidator(t, alertThresholdSchema),
                 }}
               >
                 {(field) => (
@@ -128,7 +132,7 @@ export function AlertRuleDialog(p: {
               <form.AppField
                 name="windowSeconds"
                 validators={{
-                  onDynamic: ({ value }) => alertRuleErrorLabel(t, validateAlertWindow(value)),
+                  onDynamic: alertRuleFieldValidator(t, alertWindowSchema),
                 }}
               >
                 {(field) => (
@@ -147,7 +151,7 @@ export function AlertRuleDialog(p: {
       <form.AppField
         name="throttleSeconds"
         validators={{
-          onDynamic: ({ value }) => alertRuleErrorLabel(t, validateAlertThrottle(value)),
+          onDynamic: alertRuleFieldValidator(t, alertThrottleSchema),
         }}
       >
         {(field) => (
@@ -161,7 +165,7 @@ export function AlertRuleDialog(p: {
       <form.AppField
         name="webhook"
         validators={{
-          onDynamic: ({ value }) => alertRuleErrorLabel(t, validateAlertWebhook(value)),
+          onDynamic: alertRuleFieldValidator(t, alertWebhookSchema),
         }}
       >
         {(field) => (
@@ -173,25 +177,25 @@ export function AlertRuleDialog(p: {
           />
         )}
       </form.AppField>
-      <form.AppField
-        name="emails"
-        validators={{
-          onDynamic: ({ value, fieldApi }) =>
-            alertRuleErrorLabel(
-              t,
-              validateAlertEmails(value, fieldApi.form.getFieldValue("webhook").trim() !== ""),
-            ),
-        }}
-      >
-        {(field) => (
-          <field.TextField
-            label={t("alerts.dialog.emails")}
-            description={t("alerts.dialog.emailsHint")}
-            placeholder={t("alerts.dialog.emailsPlaceholder")}
-            spellCheck={false}
-          />
+      <form.Subscribe selector={(state) => state.values.webhook.trim() !== ""}>
+        {(hasWebhook) => (
+          <form.AppField
+            name="emails"
+            validators={{
+              onDynamic: alertRuleFieldValidator(t, alertEmailsFieldSchema(hasWebhook)),
+            }}
+          >
+            {(field) => (
+              <field.TextField
+                label={t("alerts.dialog.emails")}
+                description={t("alerts.dialog.emailsHint")}
+                placeholder={t("alerts.dialog.emailsPlaceholder")}
+                spellCheck={false}
+              />
+            )}
+          </form.AppField>
         )}
-      </form.AppField>
+      </form.Subscribe>
       <form.AppField name="enabled">
         {(field) => <field.SwitchField label={t("alerts.dialog.enabled")} />}
       </form.AppField>

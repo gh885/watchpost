@@ -1,6 +1,12 @@
-import { evaluate, matchesEnvironment, type AlertRule, type Occurrence } from "@watchpost/alerts"
+import {
+  AlertConditionSchema,
+  evaluate,
+  matchesEnvironment,
+  type AlertRule,
+  type Occurrence,
+} from "@watchpost/alerts"
 import { AlertStore, ruleIssueKey, type HitInput } from "@watchpost/alerts/service"
-import type { RecordedAction } from "@watchpost/issues"
+import { IssueActionSchema, type RecordedAction } from "@watchpost/issues"
 import { ActionLog, type OccurrenceCountQuery } from "@watchpost/issues/service"
 import { Database } from "@watchpost/postgres"
 import { nowEpochSeconds } from "@watchpost/runtime/runtime"
@@ -18,16 +24,33 @@ type Candidate = {
 }
 
 const toOccurrence = ({ action }: RecordedAction): Option.Option<Occurrence> =>
-  action.type === "event_counted" ||
-  action.type === "issue_created" ||
-  action.type === "issue_regressed"
-    ? Option.some({
-        type: action.type,
-        issueId: action.issueId,
-        eventId: action.eventId,
-        environment: action.environment,
-      })
-    : Option.none()
+  IssueActionSchema.matchOrElse(
+    action,
+    {
+      event_counted: (occurrence) =>
+        Option.some({
+          type: occurrence.type,
+          issueId: occurrence.issueId,
+          eventId: occurrence.eventId,
+          environment: occurrence.environment,
+        }),
+      issue_created: (occurrence) =>
+        Option.some({
+          type: occurrence.type,
+          issueId: occurrence.issueId,
+          eventId: occurrence.eventId,
+          environment: occurrence.environment,
+        }),
+      issue_regressed: (occurrence) =>
+        Option.some({
+          type: occurrence.type,
+          issueId: occurrence.issueId,
+          eventId: occurrence.eventId,
+          environment: occurrence.environment,
+        }),
+    },
+    () => Option.none(),
+  )
 
 const frequencyKeyOf = (query: OccurrenceCountQuery): string =>
   `${query.issueId}\u0000${String(query.since)}\u0000${Option.getOrElse(query.environment, () => "")}`
@@ -72,11 +95,12 @@ const prefetchFrequencyCounts = Effect.fnUntraced(function* (
 ) {
   const uniqueQueries = new Map<string, OccurrenceCountQuery>()
   for (const candidate of candidates) {
-    if (candidate.rule.condition.type !== "event_frequency") continue
+    const condition = candidate.rule.condition
+    if (!AlertConditionSchema.guards.event_frequency(condition)) continue
     if (isThrottled(lastFired, candidate.stateKey, candidate.rule.throttle_seconds, now)) continue
     const query: OccurrenceCountQuery = {
       issueId: candidate.occurrence.issueId,
-      since: candidate.entry.position.occurredAt - candidate.rule.condition.window_seconds,
+      since: candidate.entry.position.occurredAt - condition.window_seconds,
       environment: candidate.rule.environment,
     }
     const key = frequencyKeyOf(query)
@@ -128,17 +152,16 @@ export const alertConsumer = (options: { readonly pollMilliseconds: number }) =>
 
       const hits: HitInput[] = []
       for (const candidate of candidates) {
-        const eventsInWindow =
-          candidate.rule.condition.type === "event_frequency"
-            ? (frequencyCounts.get(
-                frequencyKeyOf({
-                  issueId: candidate.occurrence.issueId,
-                  since:
-                    candidate.entry.position.occurredAt - candidate.rule.condition.window_seconds,
-                  environment: candidate.rule.environment,
-                }),
-              ) ?? 0)
-            : 0
+        const condition = candidate.rule.condition
+        const eventsInWindow = AlertConditionSchema.guards.event_frequency(condition)
+          ? (frequencyCounts.get(
+              frequencyKeyOf({
+                issueId: candidate.occurrence.issueId,
+                since: candidate.entry.position.occurredAt - condition.window_seconds,
+                environment: candidate.rule.environment,
+              }),
+            ) ?? 0)
+          : 0
         const decision = evaluate({
           rule: candidate.rule,
           occurrence: candidate.occurrence,

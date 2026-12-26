@@ -1,15 +1,27 @@
 import { IconArrow } from "@sentry/icons/arrow"
 import { createFileRoute, Link } from "@tanstack/react-router"
+import { Schema } from "effect"
 import { useEffect, useEffectEvent, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { authClient } from "#/auth/client.ts"
+import { createSearchParser } from "#/shared/router/search.ts"
+import { filteredStringSchema, localizedStandardSchema } from "#/shared/schema.ts"
 import { AppForm, useAppForm } from "@/components/form/form.tsx"
 import { Alert, AlertDescription } from "@/components/ui/alert.tsx"
 import { Button } from "@/components/ui/button.tsx"
 
 const MIN_PASSWORD_LENGTH = 8
 const REDIRECT_SECONDS = 3
+
+const ResetPasswordSearchSchema = Schema.Struct({
+  token: Schema.optionalKey(Schema.String),
+})
+const parseResetPasswordSearch = createSearchParser(ResetPasswordSearchSchema)
+
+const passwordFieldSchema = filteredStringSchema((value) =>
+  value.length < MIN_PASSWORD_LENGTH ? "tooShort" : true,
+)
 
 type ResetPasswordView =
   | { readonly kind: "editing"; readonly failed: boolean }
@@ -18,14 +30,13 @@ type ResetPasswordView =
   | { readonly kind: "redirecting" }
 
 export const Route = createFileRoute("/_auth/reset-password")({
-  validateSearch: (search: Record<string, unknown>) => ({
-    token: typeof search.token === "string" ? search.token : "",
-  }),
+  validateSearch: parseResetPasswordSearch,
   component: ResetPasswordPage,
 })
 
 function ResetPasswordPage() {
-  const { token } = Route.useSearch()
+  const search = Route.useSearch()
+  const token = search.token ?? ""
   return <ResetPasswordContent key={token} token={token} />
 }
 
@@ -115,10 +126,9 @@ function ResetPasswordContent({ token }: { readonly token: string }) {
           <form.AppField
             name="password"
             validators={{
-              onDynamic: ({ value }) =>
-                value.length < MIN_PASSWORD_LENGTH
-                  ? t("auth.passwordTooShort", { min: MIN_PASSWORD_LENGTH })
-                  : undefined,
+              onDynamic: localizedStandardSchema(passwordFieldSchema, () =>
+                t("auth.passwordTooShort", { min: MIN_PASSWORD_LENGTH }),
+              ),
             }}
           >
             {(field) => (

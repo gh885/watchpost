@@ -10,11 +10,16 @@ import {
   TimestampSchema,
   type EventId,
 } from "@watchpost/events/interfaces"
-import { DateTime, Effect, Option, Predicate, Schema } from "effect"
+import { DateTime, Effect, Option, Schema, SchemaGetter } from "effect"
 import { SecureRandom } from "effect/crypto"
 import { Hex } from "effect/encoding"
 
-import { decodeUtf8, optionalTrimmed, parseJsonObject } from "./field.ts"
+import {
+  decodeNormalizedCompactText,
+  decodeUtf8,
+  optionalTrimmed,
+  parseJsonObject,
+} from "./field.ts"
 import type { Envelope } from "./parse.ts"
 
 export const FeedbackErrorSchema = Schema.Literals([
@@ -48,34 +53,66 @@ export type DecodedFeedback = {
 const decodeEventIdOption = Schema.decodeUnknownOption(EventIdSchema)
 const decodeTimestampOption = Schema.decodeUnknownOption(TimestampSchema)
 
-const normalizeEventId = (value: unknown): Option.Option<EventId> => {
-  if (typeof value !== "string") return Option.none()
-  const compact = value.trim().replaceAll("-", "").toLowerCase()
-  return decodeEventIdOption(compact)
-}
+const TimestampInputSchema = Schema.Union([
+  Schema.Finite,
+  Schema.String.pipe(
+    Schema.decodeTo(Schema.Finite, {
+      decode: SchemaGetter.transform((value: string) => Date.parse(value) / 1000),
+      encode: SchemaGetter.transform((value: number) => String(value)),
+    }),
+    Schema.check(Schema.makeFilter((value: number) => Number.isFinite(value))),
+  ),
+])
+const decodeTimestampInput = Schema.decodeUnknownOption(TimestampInputSchema)
+
+const NonEmptyMessageSchema = Schema.Trim.pipe(Schema.check(Schema.isMinLength(1)))
+const BoundedMessageSchema = NonEmptyMessageSchema.pipe(
+  Schema.check(Schema.isMaxLength(MAX_FEEDBACK_MESSAGE_LENGTH)),
+)
+const decodeNonEmptyMessage = Schema.decodeUnknownOption(NonEmptyMessageSchema)
+const decodeBoundedMessage = Schema.decodeUnknownOption(BoundedMessageSchema)
+
+const FeedbackContextSchema = Schema.Struct({
+  message: Schema.optionalKey(Schema.Unknown),
+  associated_event_id: Schema.optionalKey(Schema.Unknown),
+  name: Schema.optionalKey(Schema.Unknown),
+  contact_email: Schema.optionalKey(Schema.Unknown),
+  url: Schema.optionalKey(Schema.Unknown),
+})
+const FeedbackBodyContextsSchema = Schema.Struct({
+  contexts: Schema.Struct({ feedback: FeedbackContextSchema }),
+})
+const FeedbackUserSchema = Schema.Struct({
+  name: Schema.optionalKey(Schema.Unknown),
+  username: Schema.optionalKey(Schema.Unknown),
+  email: Schema.optionalKey(Schema.Unknown),
+})
+const FeedbackRequestSchema = Schema.Struct({
+  url: Schema.optionalKey(Schema.Unknown),
+})
+const decodeFeedbackContexts = Schema.decodeUnknownOption(FeedbackBodyContextsSchema)
+const decodeFeedbackUser = Schema.decodeUnknownOption(FeedbackUserSchema)
+const decodeFeedbackRequest = Schema.decodeUnknownOption(FeedbackRequestSchema)
+
+const normalizeEventId = (value: unknown): Option.Option<EventId> =>
+  Option.flatMap(decodeNormalizedCompactText(value), decodeEventIdOption)
 
 const parseTimestamp = (value: unknown, nowSeconds: number): number => {
-  let candidate: number | undefined
-  if (typeof value === "number" && Number.isFinite(value)) {
-    candidate = value
-  } else if (typeof value === "string") {
-    const parsed = Date.parse(value)
-    if (Number.isFinite(parsed)) candidate = parsed / 1000
-  }
-  const decoded = candidate === undefined ? Option.none() : decodeTimestampOption(candidate)
+  const decoded = Option.flatMap(decodeTimestampInput(value), decodeTimestampOption)
   if (Option.isNone(decoded)) return nowSeconds
   return Math.min(decoded.value, nowSeconds + MAX_FUTURE_SECONDS)
 }
 
 const validateMessage = (raw: unknown): Effect.Effect<string, UnreadableFeedback> => {
-  if (typeof raw !== "string")
+  const nonEmpty = decodeNonEmptyMessage(raw)
+  if (Option.isNone(nonEmpty)) {
     return Effect.fail(new UnreadableFeedback({ reason: "EmptyMessage" }))
-  const trimmed = raw.trim()
-  if (trimmed.length === 0) return Effect.fail(new UnreadableFeedback({ reason: "EmptyMessage" }))
-  if (trimmed.length > MAX_FEEDBACK_MESSAGE_LENGTH) {
+  }
+  const bounded = decodeBoundedMessage(nonEmpty.value)
+  if (Option.isNone(bounded)) {
     return Effect.fail(new UnreadableFeedback({ reason: "MessageTooLarge" }))
   }
-  return Effect.succeed(trimmed)
+  return Effect.succeed(bounded.value)
 }
 
 const decodeUserReportPayload = Effect.fnUntraced(function* (
@@ -108,12 +145,11 @@ const decodeFeedbackPayload = Effect.fnUntraced(function* (
   body: Record<string, unknown>,
   nowSeconds: number,
 ) {
-  const contexts = Predicate.isObject(body.contexts) ? body.contexts : undefined
-  const feedback =
-    contexts !== undefined && Predicate.isObject(contexts.feedback) ? contexts.feedback : undefined
-  if (feedback === undefined) {
+  const contexts = decodeFeedbackContexts(body)
+  if (Option.isNone(contexts)) {
     return yield* new UnreadableFeedback({ reason: "MalformedPayload" })
   }
+  const feedback = contexts.value.contexts.feedback
   const message = yield* validateMessage(feedback.message)
 
   let eventId: EventId
@@ -143,8 +179,8 @@ const decodeFeedbackPayload = Effect.fnUntraced(function* (
     associatedEventId = Option.some(parsed.value)
   }
 
-  const user = Predicate.isObject(body.user) ? body.user : undefined
-  const request = Predicate.isObject(body.request) ? body.request : undefined
+  const user = Option.getOrUndefined(decodeFeedbackUser(body.user))
+  const request = Option.getOrUndefined(decodeFeedbackRequest(body.request))
 
   const name = Option.orElse(optionalTrimmed(feedback.name, MAX_FEEDBACK_NAME_LENGTH), () =>
     Option.orElse(optionalTrimmed(user?.name, MAX_FEEDBACK_NAME_LENGTH), () =>

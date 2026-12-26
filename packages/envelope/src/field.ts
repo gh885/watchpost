@@ -10,12 +10,25 @@ export const decodeUtf8 = Option.liftThrowable((bytes: Uint8Array) => utf8.decod
 export const parseJsonObject = (line: string): Option.Option<Record<string, unknown>> =>
   decodeObject(line)
 
-export const optionalTrimmed = (value: unknown, maxLength: number): Option.Option<string> => {
-  if (typeof value !== "string") return Option.none()
-  const trimmed = value.trim()
-  if (trimmed.length === 0) return Option.none()
-  return Option.some(trimmed.slice(0, maxLength))
-}
+export const normalizedCompactTextSchema = Schema.String.pipe(
+  Schema.decodeTo(Schema.String, {
+    decode: SchemaGetter.transform((raw: string) => raw.trim().replaceAll("-", "").toLowerCase()),
+    encode: SchemaGetter.transform((value: string) => value),
+  }),
+)
+export const decodeNormalizedCompactText = Schema.decodeUnknownOption(normalizedCompactTextSchema)
+
+const trimmedStringSchema = (maxLength: number) =>
+  Schema.String.pipe(
+    Schema.decodeTo(Schema.String, {
+      decode: SchemaGetter.transform((value: string) => value.trim().slice(0, maxLength)),
+      encode: SchemaGetter.transform((value: string) => value),
+    }),
+    Schema.check(Schema.isMinLength(1)),
+  )
+
+export const optionalTrimmed = (value: unknown, maxLength: number): Option.Option<string> =>
+  Schema.decodeUnknownOption(trimmedStringSchema(maxLength))(value)
 
 export const discardInvalid = <S extends Schema.Constraint>(schema: S) =>
   Schema.optionalKey(schema).pipe(

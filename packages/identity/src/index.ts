@@ -28,6 +28,7 @@ export {
   MAX_TOKEN_EXPIRES_DAYS,
   MAX_TOKEN_NAME_LENGTH,
   TokenAccessSchema,
+  TokenSubjectSchema,
   TokenExpiresInDaysSchema,
   UserTokenSchema,
   type IssuedUserToken,

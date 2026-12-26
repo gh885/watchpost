@@ -48,6 +48,10 @@ export const EventAttachmentSchema = Schema.Struct({
   size: Schema.Int,
   sha1: Schema.String,
   received_at: Schema.Finite,
+}).annotate({
+  identifier: "EventAttachment",
+  title: "事件附件",
+  description: "事件或反馈关联的附件元数据",
 })
 export type EventAttachment = typeof EventAttachmentSchema.Type
 

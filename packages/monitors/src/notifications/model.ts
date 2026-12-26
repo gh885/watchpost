@@ -72,6 +72,12 @@ export const MonitorNotificationPayloadSchema = Schema.Union([
   CronMonitorNotificationPayloadSchema,
   UptimeMonitorNotificationPayloadSchema,
 ])
+  .annotate({
+    identifier: "MonitorNotificationPayload",
+    title: "监控通知载荷",
+    description: "定时任务或拨测监控的通知载荷",
+  })
+  .pipe(Schema.toTaggedUnion("kind"))
 export type MonitorNotificationPayload = typeof MonitorNotificationPayloadSchema.Type
 
 const MonitorUuidSchema = Schema.String.check(Schema.isUUID())
@@ -84,6 +90,10 @@ export const MonitorDeliveryRecordSchema = Schema.Struct({
   incidentId: MonitorUuidSchema,
   event: MonitorNotificationEventSchema,
   ...deliveryRecordBaseFields,
+}).annotate({
+  identifier: "MonitorDeliveryRecord",
+  title: "监控通知投递记录",
+  description: "监控通知的投递状态与重试信息",
 })
 export type MonitorDeliveryRecord = typeof MonitorDeliveryRecordSchema.Type
 
@@ -209,4 +219,7 @@ export const formatMonitorEmail = (
   payload: MonitorNotificationPayload,
   options?: { readonly consoleUrl?: string },
 ): FormattedMonitorEmail =>
-  payload.kind === "cron" ? formatCronEmail(payload, options) : formatUptimeEmail(payload, options)
+  MonitorNotificationPayloadSchema.match(payload, {
+    cron: (cron) => formatCronEmail(cron, options),
+    uptime: (uptime) => formatUptimeEmail(uptime, options),
+  })

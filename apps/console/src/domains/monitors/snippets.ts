@@ -1,10 +1,11 @@
-import type { CronMonitor, ProjectId } from "@watchpost/contract"
+import { CronScheduleSchema, type CronMonitor, type ProjectId } from "@watchpost/contract"
 
 export const buildSdkSnippet = (monitor: CronMonitor, dsn: string): string => {
-  const scheduleBlock =
-    monitor.config.schedule.type === "crontab"
-      ? `{ type: "crontab", value: ${JSON.stringify(monitor.config.schedule.value)} }`
-      : `{ type: "interval", value: ${monitor.config.schedule.value}, unit: ${JSON.stringify(monitor.config.schedule.unit)} }`
+  const scheduleBlock = CronScheduleSchema.match(monitor.config.schedule, {
+    crontab: ({ value }) => `{ type: "crontab", value: ${JSON.stringify(value)} }`,
+    interval: ({ value, unit }) =>
+      `{ type: "interval", value: ${value}, unit: ${JSON.stringify(unit)} }`,
+  })
 
   return [
     `import * as Sentry from "@sentry/node"`,

@@ -1,15 +1,20 @@
 import {
+  AlertActionSchema,
+  AlertConditionSchema,
   MAX_ALERT_ACTIONS,
   MAX_ALERT_RULE_NAME_LENGTH,
   MAX_ALERT_THROTTLE_SECONDS,
   MAX_ENVIRONMENT_LENGTH,
   type AlertAction,
+  type AlertCondition,
   type CreateAlertRuleArgs,
   type DeliveryState,
 } from "@watchpost/contract"
 import type { TFunction } from "i18next"
 
-import type { AlertRuleFieldErrorKey } from "./validation.ts"
+import { localizedStandardSchema, type StringFieldSchema } from "#/shared/schema.ts"
+
+import { isAlertRuleFieldErrorKey, type AlertRuleFieldErrorKey } from "./validation.ts"
 
 export const ALERT_DELIVERY_STATE_VARIANT: Readonly<
   Record<DeliveryState, "default" | "destructive" | "outline">
@@ -20,7 +25,7 @@ export const ALERT_DELIVERY_STATE_VARIANT: Readonly<
   failed: "destructive",
 }
 
-export function alertRuleErrorLabel(
+function alertRuleErrorLabel(
   t: TFunction<"settings">,
   key: AlertRuleFieldErrorKey | undefined,
 ): string | undefined {
@@ -52,6 +57,14 @@ export function alertRuleErrorLabel(
   }
 }
 
+export const alertRuleFieldValidator = <S extends StringFieldSchema>(
+  t: TFunction<"settings">,
+  schema: S,
+) =>
+  localizedStandardSchema(schema, (key) =>
+    alertRuleErrorLabel(t, isAlertRuleFieldErrorKey(key) ? key : undefined),
+  )
+
 export function alertActionChannelLabel(
   t: TFunction<"settings">,
   type: AlertAction["type"],
@@ -67,7 +80,10 @@ export function alertActionChannelLabel(
 }
 
 export function alertActionTargetText(target: AlertAction): string {
-  return target.type === "webhook" ? target.url : target.to
+  return AlertActionSchema.match(target, {
+    webhook: ({ url }) => url,
+    email: ({ to }) => to,
+  })
 }
 
 export function alertActionsSummary(
@@ -78,7 +94,7 @@ export function alertActionsSummary(
   let webhooks = 0
   let emails = 0
   for (const action of actions) {
-    if (action.type === "webhook") webhooks += 1
+    if (AlertActionSchema.guards.webhook(action)) webhooks += 1
     else emails += 1
   }
   const parts: string[] = []
@@ -87,7 +103,7 @@ export function alertActionsSummary(
   return parts.join(" · ")
 }
 
-export function alertConditionLabel(
+function alertConditionLabel(
   t: TFunction<"settings">,
   type: CreateAlertRuleArgs["payload"]["condition"]["type"],
 ): string {
@@ -102,6 +118,20 @@ export function alertConditionLabel(
       return type satisfies never
   }
 }
+
+export const alertConditionSummary = (
+  t: TFunction<"settings">,
+  condition: AlertCondition,
+): string =>
+  AlertConditionSchema.match(condition, {
+    new_issue: () => alertConditionLabel(t, "new_issue"),
+    regression: () => alertConditionLabel(t, "regression"),
+    event_frequency: ({ threshold, window_seconds }) =>
+      t("alerts.condition.frequencySummary", {
+        count: threshold,
+        window: alertDurationLabel(t, "window", window_seconds),
+      }),
+  })
 
 export function alertDurationLabel(
   t: TFunction<"settings">,

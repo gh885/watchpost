@@ -1,15 +1,30 @@
 import { addDays, format } from "date-fns"
+import { Option, Schema, SchemaGetter } from "effect"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import type { IssueArchiveOptions } from "#/domains/issues/queries.ts"
 import { compact } from "#/shared/object.ts"
+import { localizedStandardSchema } from "#/shared/schema.ts"
 import { FormDialog } from "#/shared/ui/FormDialog.tsx"
 import { useAppForm } from "@/components/form/form.tsx"
 import type { SelectFieldOption } from "@/components/form/select-field.tsx"
 import { Alert, AlertDescription } from "@/components/ui/alert.tsx"
 
 import { archiveWindowLabel, IGNORE_WINDOWS } from "./archive-labels.ts"
+
+const positiveCountSchema = Schema.String.pipe(
+  Schema.decodeTo(Schema.Finite, {
+    decode: SchemaGetter.transform((raw: string) => {
+      const parsed = Number(raw)
+      return Number.isFinite(parsed) ? parsed : 0
+    }),
+    encode: SchemaGetter.transform((value: number) => String(value)),
+  }),
+  Schema.check(
+    Schema.makeFilter((value: number) => (Number.isInteger(value) && value > 0 ? true : "invalid")),
+  ),
+)
 
 function parseFutureMinutes(date: string, time: string): number | undefined {
   const target = Date.parse(`${date}T${time}:00Z`)
@@ -108,8 +123,9 @@ export function IgnoreCountDialog({
       windowValue: "none",
     },
     onSubmit: ({ value }) => {
-      const parsed = Number(value.count)
-      if (!Number.isInteger(parsed) || parsed <= 0) return
+      const count = Schema.decodeOption(positiveCountSchema)(value.count)
+      if (Option.isNone(count)) return
+      const parsed = count.value
       const window = value.windowValue === "none" ? undefined : Number(value.windowValue)
       onSelected(
         kind === "count"
@@ -131,12 +147,9 @@ export function IgnoreCountDialog({
       <form.AppField
         name="count"
         validators={{
-          onDynamic: ({ value }) => {
-            const parsed = Number(value)
-            return Number.isInteger(parsed) && parsed > 0
-              ? undefined
-              : t("feed.archive.invalidCount")
-          },
+          onDynamic: localizedStandardSchema(positiveCountSchema, () =>
+            t("feed.archive.invalidCount"),
+          ),
         }}
       >
         {(field) => (

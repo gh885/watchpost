@@ -38,6 +38,8 @@ export const AlertConditionSchema = Schema.Union([
     window_seconds: AlertWindowSecondsSchema,
   }),
 ])
+  .annotate({ identifier: "AlertCondition", title: "告警条件", description: "触发告警的规则条件" })
+  .pipe(Schema.toTaggedUnion("type"))
 export type AlertCondition = typeof AlertConditionSchema.Type
 
 export const AlertRuleSchema = Schema.Struct({
@@ -50,7 +52,7 @@ export const AlertRuleSchema = Schema.Struct({
   enabled: Schema.Boolean,
   actions: Schema.Array(AlertActionSchema),
   created_at: Schema.Finite,
-})
+}).annotate({ identifier: "AlertRule", title: "告警规则", description: "项目的告警规则定义" })
 export type AlertRule = typeof AlertRuleSchema.Type
 
 export type Occurrence = {
@@ -69,5 +71,9 @@ export const AlertHitSchema = Schema.Struct({
   eventId: EventIdSchema,
   observed: Schema.Int,
   firedAt: TimestampSchema,
+}).annotate({
+  identifier: "AlertHit",
+  title: "告警触发记录",
+  description: "规则命中并触发的一次告警",
 })
 export type AlertHit = typeof AlertHitSchema.Type

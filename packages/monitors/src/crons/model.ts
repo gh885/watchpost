@@ -76,6 +76,12 @@ export const CronScheduleSchema = Schema.Union([
     unit: IntervalUnitSchema,
   }),
 ])
+  .annotate({
+    identifier: "CronSchedule",
+    title: "定时任务计划",
+    description: "Crontab 表达式或固定间隔计划",
+  })
+  .pipe(Schema.toTaggedUnion("type"))
 export type CronSchedule = typeof CronScheduleSchema.Type
 
 export const CheckinMarginSchema = Schema.Int.check(
@@ -100,6 +106,10 @@ export const CronMonitorConfigSchema = Schema.Struct({
   max_runtime: MaxRuntimeSchema,
   failure_issue_threshold: ThresholdSchema,
   recovery_threshold: ThresholdSchema,
+}).annotate({
+  identifier: "CronMonitorConfig",
+  title: "定时任务配置",
+  description: "定时任务监控的调度与阈值配置",
 })
 export type CronMonitorConfig = typeof CronMonitorConfigSchema.Type
 
@@ -113,6 +123,10 @@ export const CronMonitorEnvSchema = Schema.Struct({
   next_checkin: Schema.OptionFromNullOr(TimestampSchema),
   next_checkin_latest: Schema.OptionFromNullOr(TimestampSchema),
   created_at: TimestampSchema,
+}).annotate({
+  identifier: "CronMonitorEnv",
+  title: "定时任务环境状态",
+  description: "定时任务在各环境的签到状态",
 })
 export type CronMonitorEnv = typeof CronMonitorEnvSchema.Type
 
@@ -129,6 +143,10 @@ export const CronMonitorSchema = Schema.Struct({
   environments: Schema.Array(CronMonitorEnvSchema),
   created_at: TimestampSchema,
   updated_at: TimestampSchema,
+}).annotate({
+  identifier: "CronMonitor",
+  title: "定时任务监控",
+  description: "定时任务监控及其环境状态",
 })
 export type CronMonitor = typeof CronMonitorSchema.Type
 
@@ -147,6 +165,10 @@ export const CronCheckInSchema = Schema.Struct({
   release: Schema.OptionFromNullOr(Schema.String),
   date_added: TimestampSchema,
   date_updated: TimestampSchema,
+}).annotate({
+  identifier: "CronCheckIn",
+  title: "定时任务签到",
+  description: "定时任务的一次签到记录",
 })
 export type CronCheckIn = typeof CronCheckInSchema.Type
 
@@ -161,6 +183,10 @@ export const CronIncidentSchema = Schema.Struct({
   starting_timestamp: TimestampSchema,
   last_successful_timestamp: Schema.OptionFromNullOr(TimestampSchema),
   resolved_at: Schema.OptionFromNullOr(TimestampSchema),
+}).annotate({
+  identifier: "CronIncident",
+  title: "定时任务故障",
+  description: "定时任务的一次故障周期",
 })
 export type CronIncident = typeof CronIncidentSchema.Type
 
@@ -173,6 +199,10 @@ export const CreateCronMonitorInputSchema = Schema.Struct({
   alert_actions: Schema.optionalKey(
     Schema.Array(AlertActionSchema).check(Schema.isMaxLength(MAX_MONITOR_ACTIONS)),
   ),
+}).annotate({
+  identifier: "CreateCronMonitorInput",
+  title: "创建定时任务监控",
+  description: "定时任务监控创建载荷",
 })
 export type CreateCronMonitorInput = typeof CreateCronMonitorInputSchema.Type
 
@@ -183,6 +213,10 @@ export const UpdateCronMonitorInputSchema = Schema.Struct({
   is_muted: Schema.Boolean,
   config: CronMonitorConfigSchema,
   alert_actions: Schema.Array(AlertActionSchema).check(Schema.isMaxLength(MAX_MONITOR_ACTIONS)),
+}).annotate({
+  identifier: "UpdateCronMonitorInput",
+  title: "更新定时任务监控",
+  description: "定时任务监控更新载荷",
 })
 export type UpdateCronMonitorInput = typeof UpdateCronMonitorInputSchema.Type
 

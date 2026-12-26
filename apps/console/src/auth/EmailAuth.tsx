@@ -9,6 +9,11 @@ import { useTranslation } from "react-i18next"
 
 import { authClient, sessionQueries } from "#/auth/client.ts"
 import { usePublicConfig } from "#/shared/api/public-config.ts"
+import {
+  filteredStringSchema,
+  localizedStandardSchema,
+  trimmedFilteredStringSchema,
+} from "#/shared/schema.ts"
 import { AppForm, useAppForm } from "@/components/form/form.tsx"
 import { Alert, AlertDescription } from "@/components/ui/alert.tsx"
 import { Button } from "@/components/ui/button.tsx"
@@ -18,6 +23,13 @@ type EmailAuthView =
   | { readonly kind: "signIn"; readonly failure?: string }
   | { readonly kind: "recovery"; readonly failure?: string }
   | { readonly kind: "recoverySent"; readonly email: string }
+
+const emailFieldSchema = trimmedFilteredStringSchema((value) =>
+  isEmail(value) ? true : "emailInvalid",
+)
+const passwordFieldSchema = filteredStringSchema((value) =>
+  value === "" ? "passwordRequired" : true,
+)
 
 export function EmailAuth() {
   const { t } = useTranslation("app")
@@ -119,8 +131,7 @@ export function EmailAuth() {
           <form.AppField
             name="email"
             validators={{
-              onDynamic: ({ value }) =>
-                isEmail(value.trim()) ? undefined : t("auth.emailInvalid"),
+              onDynamic: localizedStandardSchema(emailFieldSchema, () => t("auth.emailInvalid")),
             }}
           >
             {(field) => (
@@ -141,7 +152,9 @@ export function EmailAuth() {
           <form.AppField
             name="password"
             validators={{
-              onDynamic: ({ value }) => (value === "" ? t("auth.passwordRequired") : undefined),
+              onDynamic: localizedStandardSchema(passwordFieldSchema, () =>
+                t("auth.passwordRequired"),
+              ),
             }}
           >
             {(field) => (

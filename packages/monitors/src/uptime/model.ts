@@ -2,7 +2,7 @@ import { AlertActionSchema } from "@watchpost/alerts"
 import { EnvironmentNameSchema, TimestampSchema } from "@watchpost/events/interfaces"
 import { InvalidError } from "@watchpost/failure"
 import { ProjectIdSchema } from "@watchpost/projects"
-import { Effect, Option, Schema } from "effect"
+import { Effect, Option, Result, Schema, SchemaIssue } from "effect"
 
 import {
   MAX_MONITOR_ACTIONS,
@@ -91,11 +91,70 @@ export const UptimeUrlSchema = Schema.String.check(
   Schema.isMaxLength(MAX_UPTIME_URL_LENGTH),
 )
 
-export const UptimeHeaderSchema = Schema.Tuple([
-  Schema.String.check(Schema.isMinLength(1), Schema.isMaxLength(MAX_UPTIME_HEADER_NAME_LENGTH)),
-  Schema.String.check(Schema.isMaxLength(MAX_UPTIME_HEADER_VALUE_LENGTH)),
+const HEADER_NAME_RE = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/u
+const HEADER_VALUE_INVALID_RE = /[\r\n]/u
+const FORBIDDEN_HEADER_NAMES = new Set([
+  "host",
+  "content-length",
+  "connection",
+  "transfer-encoding",
+  "keep-alive",
+  "upgrade",
 ])
+
+export const UptimeHeaderNameSchema = Schema.String.check(
+  Schema.makeFilter((rawName: string) => {
+    const name = rawName.trim()
+    return name.length >= 1 &&
+      name.length <= MAX_UPTIME_HEADER_NAME_LENGTH &&
+      HEADER_NAME_RE.test(name)
+      ? true
+      : "UptimeHeaderNameInvalid"
+  }),
+  Schema.makeFilter((rawName: string) => {
+    const lowered = rawName.trim().toLowerCase()
+    return FORBIDDEN_HEADER_NAMES.has(lowered) || lowered.startsWith("proxy-")
+      ? "UptimeHeaderNameForbidden"
+      : true
+  }),
+)
+
+export const UptimeHeaderValueSchema = Schema.String.check(
+  Schema.makeFilter((rawValue: string) =>
+    rawValue.length <= MAX_UPTIME_HEADER_VALUE_LENGTH ? true : "UptimeHeaderValueTooLong",
+  ),
+  Schema.makeFilter((rawValue: string) =>
+    HEADER_VALUE_INVALID_RE.test(rawValue) ? "UptimeHeaderValueNewline" : true,
+  ),
+)
+
+export const UptimeHeaderSchema = Schema.Tuple([
+  UptimeHeaderNameSchema,
+  UptimeHeaderValueSchema,
+]).annotate({
+  identifier: "UptimeHeader",
+  title: "拨测请求头",
+  description: "HTTP 拨测使用的请求头条目",
+})
 export type UptimeHeader = typeof UptimeHeaderSchema.Type
+
+export const UptimeHeadersSchema = Schema.Array(UptimeHeaderSchema).check(
+  Schema.isMaxLength(MAX_UPTIME_HEADERS),
+)
+
+export const UptimeRequestBodySchema = Schema.Struct({
+  method: UptimeHttpMethodSchema,
+  body: Schema.String,
+}).check(
+  Schema.makeFilter(({ method, body }) =>
+    body.length > 0 && (method === "GET" || method === "HEAD") ? "UptimeBodyNotAllowed" : true,
+  ),
+  Schema.makeFilter(({ body }) =>
+    new TextEncoder().encode(body).byteLength <= MAX_UPTIME_BODY_BYTES
+      ? true
+      : "UptimeBodyTooLarge",
+  ),
+)
 
 export const UptimeTimeoutMsSchema = Schema.Int.check(
   Schema.isGreaterThanOrEqualTo(MIN_UPTIME_TIMEOUT_MS),
@@ -143,6 +202,10 @@ export const UptimeMonitorSchema = Schema.Struct({
   last_duration_ms: Schema.OptionFromNullOr(Schema.Int),
   created_at: TimestampSchema,
   updated_at: TimestampSchema,
+}).annotate({
+  identifier: "UptimeMonitor",
+  title: "HTTP 拨测监控",
+  description: "HTTP 拨测监控及其健康状态",
 })
 export type UptimeMonitor = typeof UptimeMonitorSchema.Type
 
@@ -156,6 +219,10 @@ export const UptimeCheckSchema = Schema.Struct({
   duration_ms: Schema.Int,
   error_message: Schema.OptionFromNullOr(Schema.String),
   checked_at: TimestampSchema,
+}).annotate({
+  identifier: "UptimeCheck",
+  title: "拨测检查",
+  description: "HTTP 拨测的一次检查结果",
 })
 export type UptimeCheck = typeof UptimeCheckSchema.Type
 
@@ -168,6 +235,10 @@ export const UptimeIncidentSchema = Schema.Struct({
   starting_timestamp: TimestampSchema,
   last_successful_timestamp: Schema.OptionFromNullOr(TimestampSchema),
   resolved_at: Schema.OptionFromNullOr(TimestampSchema),
+}).annotate({
+  identifier: "UptimeIncident",
+  title: "拨测故障",
+  description: "HTTP 拨测的一次故障周期",
 })
 export type UptimeIncident = typeof UptimeIncidentSchema.Type
 
@@ -175,9 +246,7 @@ export const CreateUptimeMonitorInputSchema = Schema.Struct({
   name: MonitorNameSchema,
   url: UptimeUrlSchema,
   method: Schema.optionalKey(UptimeHttpMethodSchema),
-  headers: Schema.optionalKey(
-    Schema.Array(UptimeHeaderSchema).check(Schema.isMaxLength(MAX_UPTIME_HEADERS)),
-  ),
+  headers: Schema.optionalKey(UptimeHeadersSchema),
   body: Schema.OptionFromNullOr(Schema.String),
   interval_seconds: Schema.optionalKey(UptimeIntervalSecondsSchema),
   timeout_ms: Schema.optionalKey(UptimeTimeoutMsSchema),
@@ -192,6 +261,10 @@ export const CreateUptimeMonitorInputSchema = Schema.Struct({
   alert_actions: Schema.optionalKey(
     Schema.Array(AlertActionSchema).check(Schema.isMaxLength(MAX_MONITOR_ACTIONS)),
   ),
+}).annotate({
+  identifier: "CreateUptimeMonitorInput",
+  title: "创建 HTTP 拨测监控",
+  description: "HTTP 拨测监控创建载荷",
 })
 export type CreateUptimeMonitorInput = typeof CreateUptimeMonitorInputSchema.Type
 
@@ -199,7 +272,7 @@ export const UpdateUptimeMonitorInputSchema = Schema.Struct({
   name: MonitorNameSchema,
   url: UptimeUrlSchema,
   method: UptimeHttpMethodSchema,
-  headers: Schema.Array(UptimeHeaderSchema).check(Schema.isMaxLength(MAX_UPTIME_HEADERS)),
+  headers: UptimeHeadersSchema,
   body: Schema.OptionFromNullOr(Schema.String),
   interval_seconds: UptimeIntervalSecondsSchema,
   timeout_ms: UptimeTimeoutMsSchema,
@@ -212,26 +285,42 @@ export const UpdateUptimeMonitorInputSchema = Schema.Struct({
   downtime_threshold: UptimeThresholdSchema,
   recovery_threshold: UptimeThresholdSchema,
   alert_actions: Schema.Array(AlertActionSchema).check(Schema.isMaxLength(MAX_MONITOR_ACTIONS)),
+}).annotate({
+  identifier: "UpdateUptimeMonitorInput",
+  title: "更新 HTTP 拨测监控",
+  description: "HTTP 拨测监控更新载荷",
 })
 export type UpdateUptimeMonitorInput = typeof UpdateUptimeMonitorInputSchema.Type
 
-const HEADER_NAME_RE = /^[!#$%&'*+\-.^_`|~0-9A-Za-z]+$/u
-const HEADER_VALUE_INVALID_RE = /[\r\n]/u
-const FORBIDDEN_HEADER_NAMES = new Set([
-  "host",
-  "content-length",
-  "connection",
-  "transfer-encoding",
-  "keep-alive",
-  "upgrade",
-])
+export const isValidUptimeHeaderName = Schema.is(UptimeHeaderNameSchema)
 
-export const isValidUptimeHeaderName = (rawName: string): boolean => {
+const issueMessageFormatter = SchemaIssue.makeFormatterStandardSchemaV1({
+  leafHook: () => "",
+  checkHook: (issue) =>
+    issue.issue._tag === "InvalidValue" ? issue.issue.annotations?.message : undefined,
+})
+
+const firstSchemaIssueMessage = (issue: SchemaIssue.Issue): string | undefined =>
+  issueMessageFormatter(issue).issues.find((entry) => entry.message.length > 0)?.message
+
+const headerErrorDetail = (issue: SchemaIssue.Issue, rawName: string): string => {
   const name = rawName.trim()
-  if (name.length === 0 || !HEADER_NAME_RE.test(name)) return false
-  const lowered = name.toLowerCase()
-  return !FORBIDDEN_HEADER_NAMES.has(lowered) && !lowered.startsWith("proxy-")
+  const message = firstSchemaIssueMessage(issue)
+  if (message === "UptimeHeaderNameForbidden") return `不允许设置受限请求头: ${name}`
+  if (message === "UptimeHeaderValueNewline") return `请求头 ${name} 的值不能包含换行符`
+  if (message === "UptimeHeaderValueTooLong") {
+    return `请求头 ${name} 的值不能超过 ${MAX_UPTIME_HEADER_VALUE_LENGTH} 字符`
+  }
+  return `请求头名称无效: ${rawName}`
 }
+
+const bodyErrorDetail = (issue: SchemaIssue.Issue, method: UptimeHttpMethod): string =>
+  firstSchemaIssueMessage(issue) === "UptimeBodyNotAllowed"
+    ? `${method} 请求不能携带请求体`
+    : `请求体不能超过 ${MAX_UPTIME_BODY_BYTES} 字节`
+
+const decodeUptimeHeader = Schema.decodeUnknownEffect(UptimeHeaderSchema)
+const decodeUptimeRequestBody = Schema.decodeUnknownEffect(UptimeRequestBodySchema)
 
 export const validateUptimeRequest = (input: {
   readonly method: UptimeHttpMethod
@@ -244,36 +333,32 @@ export const validateUptimeRequest = (input: {
   },
   InvalidError
 > =>
-  Effect.suspend(() => {
+  Effect.gen(function* () {
     const normalizedHeaders: UptimeHeader[] = []
     for (const [rawName, rawValue] of input.headers) {
-      const name = rawName.trim()
-      if (name.length === 0 || !HEADER_NAME_RE.test(name)) {
-        return Effect.fail(new InvalidError({ detail: `请求头名称无效: ${rawName}` }))
+      const decoded = yield* Effect.result(decodeUptimeHeader([rawName, rawValue]))
+      if (Result.isFailure(decoded)) {
+        return yield* new InvalidError({
+          detail: headerErrorDetail(decoded.failure.issue, rawName),
+        })
       }
-      if (!isValidUptimeHeaderName(name)) {
-        return Effect.fail(new InvalidError({ detail: `不允许设置受限请求头: ${name}` }))
-      }
-      if (HEADER_VALUE_INVALID_RE.test(rawValue)) {
-        return Effect.fail(new InvalidError({ detail: `请求头 ${name} 的值不能包含换行符` }))
-      }
-      normalizedHeaders.push([name, rawValue])
+      normalizedHeaders.push([rawName.trim(), rawValue])
     }
 
     const body = Option.filter(input.body, (value) => value.length > 0)
-    if (Option.isSome(body)) {
-      if (input.method === "GET" || input.method === "HEAD") {
-        return Effect.fail(new InvalidError({ detail: `${input.method} 请求不能携带请求体` }))
-      }
-      const bytes = new TextEncoder().encode(body.value).byteLength
-      if (bytes > MAX_UPTIME_BODY_BYTES) {
-        return Effect.fail(
-          new InvalidError({ detail: `请求体不能超过 ${MAX_UPTIME_BODY_BYTES} 字节` }),
-        )
-      }
+    const bodyCheck = yield* Effect.result(
+      decodeUptimeRequestBody({
+        method: input.method,
+        body: Option.getOrElse(body, () => ""),
+      }),
+    )
+    if (Result.isFailure(bodyCheck)) {
+      return yield* new InvalidError({
+        detail: bodyErrorDetail(bodyCheck.failure.issue, input.method),
+      })
     }
 
-    return Effect.succeed({ headers: normalizedHeaders, body })
+    return { headers: normalizedHeaders, body }
   })
 
 export const isExpectedUptimeStatus = (

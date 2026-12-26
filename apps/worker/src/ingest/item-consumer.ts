@@ -1,6 +1,10 @@
 import { AttachmentStore, UserFeedbackStore } from "@watchpost/eventstore/service"
 import { CorruptError } from "@watchpost/failure"
-import type { DataCategory, IngestItemPayload } from "@watchpost/inbox"
+import {
+  IngestItemPayloadSchema,
+  type DataCategory,
+  type IngestItemPayload,
+} from "@watchpost/inbox"
 import {
   IngestItemQueue,
   OutcomeStore,
@@ -31,15 +35,16 @@ type ItemStores = {
   readonly cronMonitors: CronMonitorStore["Service"]
 }
 
-const categoryOfItem = (payload: IngestItemPayload): DataCategory => {
-  if (payload.kind === "attachment") return "attachment"
-  if (payload.kind === "feedback") return "feedback"
-  return "monitor"
-}
+const categoryOfItem = (payload: IngestItemPayload): DataCategory =>
+  IngestItemPayloadSchema.match(payload, {
+    attachment: (): DataCategory => "attachment",
+    feedback: (): DataCategory => "feedback",
+    check_in: (): DataCategory => "monitor",
+  })
 
 const saveItemInTx = Effect.fnUntraced(function* (stores: ItemStores, delivery: ItemDelivery) {
   const { payload } = delivery
-  if (payload.kind === "attachment") {
+  if (IngestItemPayloadSchema.guards.attachment(payload)) {
     if (Option.isNone(delivery.blob)) {
       return yield* new CorruptError({ reason: "附件载荷缺少二进制内容" })
     }
@@ -55,7 +60,7 @@ const saveItemInTx = Effect.fnUntraced(function* (stores: ItemStores, delivery: 
     })
     return Option.none<OutcomeRecord>()
   }
-  if (payload.kind === "feedback") {
+  if (IngestItemPayloadSchema.guards.feedback(payload)) {
     const result = yield* stores.feedbackStore.save({
       projectId: payload.projectId,
       eventId: payload.eventId,

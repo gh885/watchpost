@@ -1,21 +1,22 @@
 import {
+  CheckinMarginSchema,
   DEFAULT_MONITOR_ENVIRONMENT,
   DEFAULT_TIMEZONE,
-  MAX_CHECKIN_MARGIN_MINUTES,
+  EnvironmentNameSchema,
+  IntervalUnitSchema,
   MAX_MONITOR_ACTIONS,
-  MAX_RUNTIME_MINUTES,
-  MAX_THRESHOLD,
-  MAX_UPTIME_BODY_BYTES,
-  MAX_UPTIME_HEADERS,
-  MAX_UPTIME_THRESHOLD,
-  MAX_UPTIME_TIMEOUT_MS,
-  MIN_UPTIME_TIMEOUT_MS,
+  MaxRuntimeSchema,
   MonitorSlugSchema,
+  ThresholdSchema,
+  UptimeExpectedStatusSchema,
+  UptimeHeadersSchema,
+  UptimeHttpMethodSchema,
   UptimeIntervalSecondsSchema,
+  UptimeRequestBodySchema,
+  UptimeThresholdSchema,
+  UptimeTimeoutMsSchema,
   isAlertWebhookUrl,
-  isEmail,
   isEnvironmentName,
-  isValidUptimeHeaderName,
   normalizeCrontabExpression,
   slugifyMonitorSlug,
   type IntervalUnit,
@@ -24,15 +25,21 @@ import {
   type UptimeHeader,
   type UptimeHttpMethod,
 } from "@watchpost/contract"
-import { Option, Schema } from "effect"
+import { Option, Result, Schema, SchemaGetter } from "effect"
 
 import {
+  alertEmailsListSchema,
+  alertWebhookSchema,
   buildAlertActions,
   extractAlertActionFields,
-  isValidOptionalWebhookUrl,
-  parseAlertEmails,
 } from "#/shared/alert-actions.ts"
-import { parseStrictInt } from "#/shared/format.ts"
+import {
+  firstSchemaIssueMessage,
+  nullableIntStringSchema,
+  strictIntForSchema,
+  trimmedFilteredStringSchema,
+  trimmedStringSchema,
+} from "#/shared/schema.ts"
 
 export { extractAlertActionFields }
 
@@ -55,6 +62,29 @@ export type MonitorFieldError =
   | "headersInvalid"
   | "bodyNotAllowed"
   | "bodyTooLarge"
+
+const MONITOR_FIELD_ERROR_VALUES = [
+  "nameRequired",
+  "slugInvalid",
+  "crontabRequired",
+  "positiveInt",
+  "marginRange",
+  "runtimeRange",
+  "thresholdRange",
+  "timezoneRequired",
+  "webhookInvalid",
+  "emailInvalid",
+  "urlInvalid",
+  "timeoutRange",
+  "expectedStatusRange",
+  "uptimeThresholdRange",
+  "environmentInvalid",
+  "headersInvalid",
+  "bodyNotAllowed",
+  "bodyTooLarge",
+] as const
+const monitorFieldErrorSchema = Schema.Literals(MONITOR_FIELD_ERROR_VALUES)
+export const isMonitorFieldError = Schema.is(monitorFieldErrorSchema)
 
 export type CronMonitorFormValues = {
   readonly name: string
@@ -94,203 +124,214 @@ export type UptimeMonitorFormValues = {
   readonly muted: boolean
 }
 
-const isMonitorSlug = Schema.is(MonitorSlugSchema)
-const isIntervalSeconds = Schema.is(UptimeIntervalSecondsSchema)
+export const monitorNameSchema = trimmedFilteredStringSchema((value) =>
+  value.length === 0 ? "nameRequired" : true,
+)
 
-const parseIntInRange = (raw: string, min: number, max: number): number | undefined => {
-  const parsed = parseStrictInt(raw)
-  return parsed !== undefined && parsed >= min && parsed <= max ? parsed : undefined
-}
+export const monitorSlugSchema = trimmedFilteredStringSchema((value) =>
+  value.length === 0 || Schema.is(MonitorSlugSchema)(value) ? true : "slugInvalid",
+)
 
-const validateIntRange = (
-  value: string,
-  min: number,
-  max: number,
-  error: MonitorFieldError,
-): MonitorFieldError | undefined =>
-  parseIntInRange(value, min, max) !== undefined ? undefined : error
+export const monitorCrontabSchema = Schema.String.pipe(
+  Schema.decodeTo(Schema.String, {
+    decode: SchemaGetter.transform((raw: string) =>
+      Option.getOrElse(normalizeCrontabExpression(raw), () => ""),
+    ),
+    encode: SchemaGetter.transform((value: string) => value),
+  }),
+  Schema.check(Schema.makeFilter((value: string) => (value.length > 0 ? true : "crontabRequired"))),
+)
 
-export const validateMonitorName = (value: string): MonitorFieldError | undefined =>
-  value.trim().length === 0 ? "nameRequired" : undefined
+export const monitorIntervalValueSchema = strictIntForSchema(CheckinMarginSchema, "positiveInt")
 
-export const validateMonitorSlug = (value: string): MonitorFieldError | undefined => {
-  const trimmed = value.trim()
-  return trimmed.length === 0 || isMonitorSlug(trimmed) ? undefined : "slugInvalid"
-}
+export const monitorMarginSchema = strictIntForSchema(CheckinMarginSchema, "marginRange")
 
-export const validateCrontab = (value: string): MonitorFieldError | undefined =>
-  Option.isSome(normalizeCrontabExpression(value)) ? undefined : "crontabRequired"
+export const monitorRuntimeSchema = strictIntForSchema(MaxRuntimeSchema, "runtimeRange")
 
-export const validateIntervalValue = (value: string): MonitorFieldError | undefined =>
-  validateIntRange(value, 1, MAX_CHECKIN_MARGIN_MINUTES, "positiveInt")
+export const monitorThresholdSchema = strictIntForSchema(ThresholdSchema, "thresholdRange")
 
-export const validateMargin = (value: string): MonitorFieldError | undefined =>
-  validateIntRange(value, 1, MAX_CHECKIN_MARGIN_MINUTES, "marginRange")
+export const monitorTimezoneSchema = trimmedFilteredStringSchema((value) =>
+  value.length === 0 ? "timezoneRequired" : true,
+)
 
-export const validateRuntime = (value: string): MonitorFieldError | undefined =>
-  validateIntRange(value, 1, MAX_RUNTIME_MINUTES, "runtimeRange")
+export const monitorWebhookSchema = alertWebhookSchema
+export const monitorEmailsSchema = alertEmailsListSchema
 
-export const validateThreshold = (value: string): MonitorFieldError | undefined =>
-  validateIntRange(value, 1, MAX_THRESHOLD, "thresholdRange")
+export const uptimeUrlSchema = trimmedFilteredStringSchema((value) =>
+  isAlertWebhookUrl(value) ? true : "urlInvalid",
+)
 
-export const validateTimezone = (value: string): MonitorFieldError | undefined =>
-  value.trim().length === 0 ? "timezoneRequired" : undefined
+export const uptimeTimeoutSchema = strictIntForSchema(UptimeTimeoutMsSchema, "timeoutRange")
 
-export const validateMonitorWebhook = (value: string): MonitorFieldError | undefined =>
-  isValidOptionalWebhookUrl(value) ? undefined : "webhookInvalid"
+export const uptimeExpectedStatusSchema = nullableIntStringSchema(
+  Schema.is(UptimeExpectedStatusSchema),
+  99,
+  "expectedStatusRange",
+)
 
-export const validateMonitorEmails = (value: string): MonitorFieldError | undefined =>
-  parseAlertEmails(value).every(isEmail) ? undefined : "emailInvalid"
+export const uptimeThresholdSchema = strictIntForSchema(
+  UptimeThresholdSchema,
+  "uptimeThresholdRange",
+)
 
-export const validateUptimeUrl = (value: string): MonitorFieldError | undefined =>
-  isAlertWebhookUrl(value.trim()) ? undefined : "urlInvalid"
-
-export const validateUptimeTimeout = (value: string): MonitorFieldError | undefined =>
-  validateIntRange(value, MIN_UPTIME_TIMEOUT_MS, MAX_UPTIME_TIMEOUT_MS, "timeoutRange")
-
-export const validateExpectedStatus = (value: string): MonitorFieldError | undefined => {
-  const trimmed = value.trim()
-  return trimmed.length === 0
-    ? undefined
-    : validateIntRange(trimmed, 100, 599, "expectedStatusRange")
-}
-
-export const validateUptimeThreshold = (value: string): MonitorFieldError | undefined =>
-  validateIntRange(value, 1, MAX_UPTIME_THRESHOLD, "uptimeThresholdRange")
-
-export const validateUptimeEnvironment = (value: string): MonitorFieldError | undefined =>
-  isEnvironmentName(value.trim()) ? undefined : "environmentInvalid"
+export const uptimeEnvironmentSchema = trimmedFilteredStringSchema((value) =>
+  isEnvironmentName(value) ? true : "environmentInvalid",
+)
 
 const parseHeadersText = (raw: string): UptimeHeader[] | undefined => {
   const lines = raw
     .split(/\r?\n/u)
     .map((line) => line.trim())
     .filter((line) => line.length > 0)
-  if (lines.length > MAX_UPTIME_HEADERS) return undefined
   const result: UptimeHeader[] = []
   for (const line of lines) {
     const colon = line.indexOf(":")
     if (colon <= 0) return undefined
-    const name = line.slice(0, colon).trim()
-    const value = line.slice(colon + 1).trim()
-    if (!isValidUptimeHeaderName(name)) return undefined
-    result.push([name, value])
+    result.push([line.slice(0, colon).trim(), line.slice(colon + 1).trim()])
   }
-  return result
+  return Schema.is(UptimeHeadersSchema)(result) ? result : undefined
 }
 
-export const validateUptimeHeaders = (value: string): MonitorFieldError | undefined =>
-  parseHeadersText(value) !== undefined ? undefined : "headersInvalid"
+export const uptimeHeadersFieldSchema = Schema.String.pipe(
+  Schema.check(
+    Schema.makeFilter((raw: string) =>
+      parseHeadersText(raw) !== undefined ? true : "headersInvalid",
+    ),
+  ),
+  Schema.decodeTo(UptimeHeadersSchema, {
+    decode: SchemaGetter.transform((raw: string) => parseHeadersText(raw) ?? []),
+    encode: SchemaGetter.transform((headers: readonly UptimeHeader[]) =>
+      headers.map(([name, value]) => `${name}: ${value}`).join("\n"),
+    ),
+  }),
+)
 
-export const validateUptimeBody = (
-  value: string,
-  method: UptimeHttpMethod,
-): MonitorFieldError | undefined => {
-  if (value.length === 0) return undefined
-  if (method === "GET" || method === "HEAD") return "bodyNotAllowed"
-  return new TextEncoder().encode(value).byteLength <= MAX_UPTIME_BODY_BYTES
-    ? undefined
-    : "bodyTooLarge"
+export const uptimeBodyFieldSchema = (method: UptimeHttpMethod) =>
+  Schema.String.pipe(
+    Schema.check(
+      Schema.makeFilter((body: string) => {
+        const decoded = Schema.decodeResult(UptimeRequestBodySchema)({ method, body })
+        if (Result.isSuccess(decoded)) return true
+        return firstSchemaIssueMessage(decoded.failure.issue) === "UptimeBodyNotAllowed"
+          ? "bodyNotAllowed"
+          : "bodyTooLarge"
+      }),
+    ),
+  )
+
+const uptimeIntervalSchema = strictIntForSchema(UptimeIntervalSecondsSchema, "positiveInt")
+
+const cronCommonFields = {
+  name: monitorNameSchema,
+  slug: monitorSlugSchema,
+  timezone: trimmedStringSchema,
+  checkinMargin: monitorMarginSchema,
+  maxRuntime: monitorRuntimeSchema,
+  failureThreshold: monitorThresholdSchema,
+  recoveryThreshold: monitorThresholdSchema,
+  webhook: monitorWebhookSchema,
+  emails: monitorEmailsSchema,
+  enabled: Schema.Boolean,
+  muted: Schema.Boolean,
 }
+
+const cronFormSchema = Schema.Union([
+  Schema.Struct({
+    ...cronCommonFields,
+    scheduleType: Schema.Literal("crontab"),
+    crontab: monitorCrontabSchema,
+  }),
+  Schema.Struct({
+    ...cronCommonFields,
+    scheduleType: Schema.Literal("interval"),
+    intervalValue: monitorIntervalValueSchema,
+    intervalUnit: IntervalUnitSchema,
+  }),
+])
 
 export const buildCronMonitorPayload = (
   values: CronMonitorFormValues,
 ): UpdateCronMonitorInput | undefined => {
-  const name = values.name.trim()
-  if (name.length === 0) return undefined
-  const slug = values.slug.trim() || slugifyMonitorSlug(name)
-  if (!isMonitorSlug(slug)) return undefined
-  const margin = parseIntInRange(values.checkinMargin, 1, MAX_CHECKIN_MARGIN_MINUTES)
-  const runtime = parseIntInRange(values.maxRuntime, 1, MAX_RUNTIME_MINUTES)
-  const failThreshold = parseIntInRange(values.failureThreshold, 1, MAX_THRESHOLD)
-  const recoverThreshold = parseIntInRange(values.recoveryThreshold, 1, MAX_THRESHOLD)
-  if (
-    margin === undefined ||
-    runtime === undefined ||
-    failThreshold === undefined ||
-    recoverThreshold === undefined
-  ) {
-    return undefined
-  }
-  let schedule: UpdateCronMonitorInput["config"]["schedule"]
-  if (values.scheduleType === "crontab") {
-    const normalized = normalizeCrontabExpression(values.crontab)
-    if (Option.isNone(normalized)) return undefined
-    schedule = { type: "crontab", value: normalized.value }
-  } else {
-    const interval = parseIntInRange(values.intervalValue, 1, MAX_CHECKIN_MARGIN_MINUTES)
-    if (interval === undefined) return undefined
-    schedule = { type: "interval", value: interval, unit: values.intervalUnit }
-  }
-
-  const actions = buildAlertActions(values.webhook, values.emails, MAX_MONITOR_ACTIONS)
+  const decoded = Schema.decodeOption(cronFormSchema)(values)
+  if (Option.isNone(decoded)) return undefined
+  const parsed = decoded.value
+  const slug = parsed.slug === "" ? slugifyMonitorSlug(parsed.name) : parsed.slug
+  if (!Schema.is(MonitorSlugSchema)(slug)) return undefined
+  const schedule: UpdateCronMonitorInput["config"]["schedule"] =
+    parsed.scheduleType === "crontab"
+      ? { type: "crontab", value: parsed.crontab }
+      : { type: "interval", value: parsed.intervalValue, unit: parsed.intervalUnit }
+  const actions = buildAlertActions(parsed.webhook, parsed.emails, MAX_MONITOR_ACTIONS)
   if (actions === undefined) return undefined
-
   return {
-    name,
+    name: parsed.name,
     slug,
-    status: values.enabled ? "active" : "disabled",
-    is_muted: values.muted,
+    status: parsed.enabled ? "active" : "disabled",
+    is_muted: parsed.muted,
     config: {
       schedule,
-      timezone: values.timezone.trim() || DEFAULT_TIMEZONE,
-      checkin_margin: margin,
-      max_runtime: runtime,
-      failure_issue_threshold: failThreshold,
-      recovery_threshold: recoverThreshold,
+      timezone: parsed.timezone === "" ? DEFAULT_TIMEZONE : parsed.timezone,
+      checkin_margin: parsed.checkinMargin,
+      max_runtime: parsed.maxRuntime,
+      failure_issue_threshold: parsed.failureThreshold,
+      recovery_threshold: parsed.recoveryThreshold,
     },
     alert_actions: actions,
   }
 }
 
+const uptimeFormSchema = Schema.Struct({
+  name: monitorNameSchema,
+  url: uptimeUrlSchema,
+  method: UptimeHttpMethodSchema,
+  intervalSeconds: uptimeIntervalSchema,
+  timeoutMs: uptimeTimeoutSchema,
+  environment: trimmedStringSchema,
+  expectedStatus: uptimeExpectedStatusSchema,
+  bodyContains: trimmedStringSchema,
+  headersText: uptimeHeadersFieldSchema,
+  followRedirects: Schema.Boolean,
+  downtimeThreshold: uptimeThresholdSchema,
+  recoveryThreshold: uptimeThresholdSchema,
+  webhook: monitorWebhookSchema,
+  emails: monitorEmailsSchema,
+  enabled: Schema.Boolean,
+  muted: Schema.Boolean,
+})
+
 export const buildUptimeMonitorPayload = (
   values: UptimeMonitorFormValues,
 ): UpdateUptimeMonitorInput | undefined => {
-  const name = values.name.trim()
-  const url = values.url.trim()
-  if (name.length === 0 || !isAlertWebhookUrl(url)) return undefined
-  const timeoutMs = parseIntInRange(values.timeoutMs, MIN_UPTIME_TIMEOUT_MS, MAX_UPTIME_TIMEOUT_MS)
-  const downtimeThreshold = parseIntInRange(values.downtimeThreshold, 1, MAX_UPTIME_THRESHOLD)
-  const recoveryThreshold = parseIntInRange(values.recoveryThreshold, 1, MAX_UPTIME_THRESHOLD)
-  if (
-    timeoutMs === undefined ||
-    downtimeThreshold === undefined ||
-    recoveryThreshold === undefined
-  ) {
+  const decoded = Schema.decodeOption(uptimeFormSchema)(values)
+  if (Option.isNone(decoded)) return undefined
+  const parsed = decoded.value
+  const rawBody = parsed.method === "GET" || parsed.method === "HEAD" ? "" : values.body
+  if (Option.isNone(Schema.decodeOption(uptimeBodyFieldSchema(parsed.method))(rawBody))) {
     return undefined
   }
-  const expectedStatusRaw = values.expectedStatus.trim()
-  const expectedStatus =
-    expectedStatusRaw.length === 0 ? null : parseIntInRange(expectedStatusRaw, 100, 599)
-  if (expectedStatus === undefined) return undefined
-  const headers = parseHeadersText(values.headersText)
-  if (headers === undefined) return undefined
-  const rawBody = values.method === "GET" || values.method === "HEAD" ? "" : values.body
-  if (validateUptimeBody(rawBody, values.method) !== undefined) return undefined
-  const environment = values.environment.trim() || DEFAULT_MONITOR_ENVIRONMENT
-  if (!isEnvironmentName(environment)) return undefined
-  const actions = buildAlertActions(values.webhook, values.emails, MAX_MONITOR_ACTIONS)
+  const environment = parsed.environment === "" ? DEFAULT_MONITOR_ENVIRONMENT : parsed.environment
+  if (!Schema.is(EnvironmentNameSchema)(environment)) return undefined
+  const actions = buildAlertActions(parsed.webhook, parsed.emails, MAX_MONITOR_ACTIONS)
   if (actions === undefined) return undefined
-  const intervalSeconds = parseStrictInt(values.intervalSeconds)
-  if (intervalSeconds === undefined || !isIntervalSeconds(intervalSeconds)) return undefined
-  const bodyContains = values.bodyContains.trim()
-
+  const intervalSeconds = parsed.intervalSeconds
+  if (!Schema.is(UptimeIntervalSecondsSchema)(intervalSeconds)) return undefined
   return {
-    name,
-    url,
-    method: values.method,
-    headers,
+    name: parsed.name,
+    url: parsed.url,
+    method: parsed.method,
+    headers: parsed.headersText,
     body: rawBody.length > 0 ? Option.some(rawBody) : Option.none(),
     interval_seconds: intervalSeconds,
-    timeout_ms: timeoutMs,
-    expected_status: Option.fromNullOr(expectedStatus),
-    body_contains: bodyContains.length > 0 ? Option.some(bodyContains) : Option.none(),
-    follow_redirects: values.followRedirects,
+    timeout_ms: parsed.timeoutMs,
+    expected_status: parsed.expectedStatus,
+    body_contains:
+      parsed.bodyContains.length > 0 ? Option.some(parsed.bodyContains) : Option.none(),
+    follow_redirects: parsed.followRedirects,
     environment,
-    status: values.enabled ? "active" : "disabled",
-    is_muted: values.muted,
-    downtime_threshold: downtimeThreshold,
-    recovery_threshold: recoveryThreshold,
+    status: parsed.enabled ? "active" : "disabled",
+    is_muted: parsed.muted,
+    downtime_threshold: parsed.downtimeThreshold,
+    recovery_threshold: parsed.recoveryThreshold,
     alert_actions: actions,
   }
 }
