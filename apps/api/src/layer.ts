@@ -32,6 +32,7 @@ import { releaseStoreLayer } from "@watchpost/releases/db"
 import { problemErrorReporter as reporting } from "@watchpost/runtime/reporting"
 import {
   GRACEFUL_SHUTDOWN_TIMEOUT,
+  httpMetricsMiddleware,
   httpServeOptions,
   observabilityLayer,
   requestIdMiddleware,
@@ -43,14 +44,14 @@ import { HttpMiddleware, HttpRouter } from "effect/http"
 
 import { WebhookPolicy } from "./alerts/handler.ts"
 import { apiRoutes } from "./api.ts"
-import { artifactRoutes } from "./artifacts/cli-routes.ts"
 import { authorization } from "./auth/authorization.ts"
 import { allowedOriginsOf, csrfGuard, isTrustedProxy } from "./auth/csrf.ts"
 import { authRoutes } from "./auth/routes.ts"
 import type { apiConfig } from "./config/env.ts"
 import { authProviders, eventRetention } from "./config/handler.ts"
 import { PageSize } from "./http/pagination.ts"
-import { releaseCliRoutes } from "./releases/cli-routes.ts"
+import { sentryAuthorization } from "./sentry/authorization.ts"
+import { sentryRoutes } from "./sentry/routes.ts"
 
 export type ApiConfig = Effect.Success<typeof apiConfig>
 
@@ -108,12 +109,7 @@ export const apiServerLayer = (options: ApiServerOptions) => {
     options.authConsoleUrl,
   ])
   return HttpRouter.serve(
-    Layer.mergeAll(
-      apiRoutes({ exposeDocs: options.exposeDocs ?? true }),
-      authRoutes,
-      artifactRoutes,
-      releaseCliRoutes,
-    ),
+    Layer.mergeAll(apiRoutes({ exposeDocs: options.exposeDocs ?? true }), authRoutes, sentryRoutes),
     httpServeOptions({
       ...options,
       middleware: (app) =>
@@ -126,6 +122,8 @@ export const apiServerLayer = (options: ApiServerOptions) => {
             exposedHeaders: ["x-request-id"],
             credentials: true,
           }),
+          httpMetricsMiddleware,
+          HttpMiddleware.tracer,
         ),
     }),
   ).pipe(
@@ -138,6 +136,7 @@ export const apiServerLayer = (options: ApiServerOptions) => {
       authProviders(configuredProviders(Option.fromUndefinedOr(options.authSocialProviders))),
       eventRetention(options.eventRetentionDays),
       authorization,
+      sentryAuthorization,
     ]),
     Layer.provide(
       identityLayer({

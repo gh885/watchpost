@@ -6,55 +6,110 @@ import {
   stripIpv6Brackets,
   validateWebhookUrl,
 } from "@watchpost/alerts/service"
-import { Effect, Layer } from "effect"
-import { FetchHttpClient } from "effect/http"
+import { Effect, Layer, Schema } from "effect"
+import { FetchHttpClient, HttpClient, HttpClientError, type HttpClientRequest } from "effect/http"
 
-const urlOfInput = (input: RequestInfo | URL): string => {
-  if (typeof input === "string") return input
-  if (input instanceof URL) return input.toString()
-  return input.url
+export class TargetHostError extends Schema.TaggedError<
+  TargetHostError,
+  { readonly brand: unique symbol }
+>()("TargetHostError", {
+  reason: Schema.Literals(["ssrf_blocked", "dns_error"]),
+  message: Schema.String,
+}) {}
+
+const toHttpClientError = (request: HttpClientRequest.HttpClientRequest, error: TargetHostError) =>
+  new HttpClientError.HttpClientError({
+    reason: new HttpClientError.TransportError({ request, cause: error }),
+  })
+
+export const targetHostErrorOf = (error: unknown): TargetHostError | undefined => {
+  if (error instanceof TargetHostError) return error
+  if (HttpClientError.isHttpClientError(error) && error.reason._tag === "TransportError") {
+    const cause = error.reason.cause
+    if (cause instanceof TargetHostError) return cause
+  }
+  return undefined
 }
 
-export class TargetHostError extends Error {
-  readonly reason: "ssrf_blocked" | "dns_error"
-
-  constructor(reason: "ssrf_blocked" | "dns_error", message: string) {
-    super(message)
-    this.name = "TargetHostError"
-    this.reason = reason
-  }
-}
-
-export const assertResolvedHostPublic = async (hostname: string): Promise<void> => {
-  const clean = stripIpv6Brackets(hostname)
-  if (isPrivateIpAddress(clean)) {
-    throw new TargetHostError("ssrf_blocked", `blocked private target address: ${clean}`)
-  }
-  const records = await lookup(clean, { all: true })
-  if (records.length === 0) {
-    throw new TargetHostError("dns_error", `target host did not resolve: ${clean}`)
-  }
-  for (const record of records) {
-    if (isPrivateIpAddress(record.address)) {
-      throw new TargetHostError(
-        "ssrf_blocked",
-        `target host resolved to private address: ${record.address}`,
+export const assertResolvedHostPublic = (hostname: string): Effect.Effect<void, TargetHostError> =>
+  Effect.suspend(() => {
+    const clean = stripIpv6Brackets(hostname)
+    if (isPrivateIpAddress(clean)) {
+      return Effect.fail(
+        new TargetHostError({
+          reason: "ssrf_blocked",
+          message: `blocked private target address: ${clean}`,
+        }),
       )
     }
-  }
-}
+    return Effect.tryPromise({
+      try: () => lookup(clean, { all: true }),
+      catch: () =>
+        new TargetHostError({
+          reason: "dns_error",
+          message: `target host did not resolve: ${clean}`,
+        }),
+    }).pipe(
+      Effect.flatMap((records) => {
+        if (records.length === 0) {
+          return Effect.fail(
+            new TargetHostError({
+              reason: "dns_error",
+              message: `target host did not resolve: ${clean}`,
+            }),
+          )
+        }
+        const blocked = records.find((record) => isPrivateIpAddress(record.address))
+        if (blocked !== undefined) {
+          return Effect.fail(
+            new TargetHostError({
+              reason: "ssrf_blocked",
+              message: `target host resolved to private address: ${blocked.address}`,
+            }),
+          )
+        }
+        return Effect.void
+      }),
+    )
+  })
+
+export const validateTargetHost = (
+  rawUrl: string,
+  allowPrivateTargets: boolean,
+): Effect.Effect<URL, TargetHostError> =>
+  Effect.gen(function* () {
+    const parsed = yield* validateWebhookUrl(rawUrl, { allowPrivateTargets }).pipe(
+      Effect.mapError(
+        () =>
+          new TargetHostError({
+            reason: "ssrf_blocked",
+            message: "目标 URL 被安全策略拒绝",
+          }),
+      ),
+    )
+    if (!allowPrivateTargets) {
+      yield* assertResolvedHostPublic(parsed.hostname)
+    }
+    return parsed
+  })
 
 export const webhookHttpClientLayer = (options?: { readonly allowPrivateTargets?: boolean }) => {
   const allowPrivateTargets = options?.allowPrivateTargets ?? false
-  const safeFetch: typeof globalThis.fetch = async (input, init) => {
-    const rawUrl = urlOfInput(input)
-    const parsed = await Effect.runPromise(validateWebhookUrl(rawUrl, { allowPrivateTargets }))
-    if (!allowPrivateTargets) {
-      await assertResolvedHostPublic(parsed.hostname)
-    }
-    return globalThis.fetch(input, { ...init, redirect: "manual" })
-  }
-  return NodeHttpClient.layerFetch.pipe(
-    Layer.provide(Layer.succeed(FetchHttpClient.Fetch, safeFetch)),
+  return Layer.effect(
+    HttpClient.HttpClient,
+    Effect.gen(function* () {
+      const base = yield* HttpClient.HttpClient
+      return HttpClient.transform(base, (effect, request) =>
+        Effect.gen(function* () {
+          yield* validateTargetHost(request.url, allowPrivateTargets).pipe(
+            Effect.mapError((error) => toHttpClientError(request, error)),
+          )
+          return yield* effect
+        }),
+      )
+    }),
+  ).pipe(
+    Layer.provide(NodeHttpClient.layerFetch),
+    Layer.provide(Layer.succeed(FetchHttpClient.RequestInit, { redirect: "manual" })),
   )
 }

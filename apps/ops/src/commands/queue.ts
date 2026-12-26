@@ -66,22 +66,56 @@ const printReplayPreview = printJson(
   Schema.Struct({ queue: Schema.String, dryRun: Schema.Boolean, failed: Schema.Int }),
 )
 
-const status = Command.make("status", {}, () =>
-  withCliError(
-    Effect.gen(function* () {
-      const [ingestError, ingestTransaction, ingestItem, notification] = yield* Effect.all(
-        [
-          ingestQueueStats("error"),
-          ingestQueueStats("transaction"),
-          ingestQueueStats("item"),
-          notificationQueueStats(),
-        ],
-        { concurrency: 4 },
-      )
-      yield* printStatus({ ingestError, ingestTransaction, ingestItem, notification })
-    }).pipe(Effect.withSpan("ops.queueStatus")),
-  ),
-).pipe(Command.withDescription("查看各队列状态计数"))
+const queueStatus = Effect.fn("ops.queueStatus")(function* () {
+  const [ingestError, ingestTransaction, ingestItem, notification] = yield* Effect.all(
+    [
+      ingestQueueStats("error"),
+      ingestQueueStats("transaction"),
+      ingestQueueStats("item"),
+      notificationQueueStats(),
+    ],
+    { concurrency: 4 },
+  )
+  yield* printStatus({ ingestError, ingestTransaction, ingestItem, notification })
+})
+
+const queueFailed = Effect.fn("ops.queueFailed")(function* (input: {
+  readonly queue: QueueName
+  readonly limit: number
+}) {
+  if (input.queue === "notification") {
+    const items = yield* listFailedNotifications(input.limit)
+    yield* printFailedNotification({ queue: input.queue, items })
+    return
+  }
+  const items = yield* listFailedIngest(ingestTopicOf(input.queue), input.limit)
+  yield* printFailedIngest({ queue: input.queue, items })
+})
+
+const queueReplay = Effect.fn("ops.queueReplay")(function* (
+  input: ReplayFlags & {
+    readonly queue: QueueName
+  },
+) {
+  if (input.dryRun) {
+    const counts =
+      input.queue === "notification"
+        ? yield* notificationQueueStats()
+        : yield* ingestQueueStats(ingestTopicOf(input.queue))
+    const failedCount = counts.find((entry) => entry.state === "failed")?.count ?? 0
+    yield* printReplayPreview({ queue: input.queue, dryRun: true, failed: failedCount })
+    return
+  }
+  const replayed =
+    input.queue === "notification"
+      ? yield* replayFailedNotifications(input.id)
+      : yield* replayFailedIngest(ingestTopicOf(input.queue), input.id)
+  yield* printReplay({ queue: input.queue, replayed })
+})
+
+const status = Command.make("status", {}, () => withCliError(queueStatus())).pipe(
+  Command.withDescription("查看各队列状态计数"),
+)
 
 const failed = Command.make(
   "failed",
@@ -89,18 +123,7 @@ const failed = Command.make(
     queue: Flag.Literals("queue", QUEUE_NAMES),
     limit: Flag.Int("limit").pipe(Flag.withSchema(positiveIntSchema), Flag.withDefault(50)),
   },
-  (input) =>
-    withCliError(
-      Effect.gen(function* () {
-        if (input.queue === "notification") {
-          const items = yield* listFailedNotifications(input.limit)
-          yield* printFailedNotification({ queue: input.queue, items })
-          return
-        }
-        const items = yield* listFailedIngest(ingestTopicOf(input.queue), input.limit)
-        yield* printFailedIngest({ queue: input.queue, items })
-      }).pipe(Effect.withSpan("ops.queueFailed")),
-    ),
+  (input) => withCliError(queueFailed(input)),
 ).pipe(Command.withDescription("列出失败任务"))
 
 type ReplayFlags = {
@@ -129,25 +152,7 @@ const replay = Command.make(
     dryRun: dryRunFlag,
     yes: yesFlag,
   },
-  (input) =>
-    withCliError(
-      Effect.gen(function* () {
-        if (input.dryRun) {
-          const counts =
-            input.queue === "notification"
-              ? yield* notificationQueueStats()
-              : yield* ingestQueueStats(ingestTopicOf(input.queue))
-          const failedCount = counts.find((entry) => entry.state === "failed")?.count ?? 0
-          yield* printReplayPreview({ queue: input.queue, dryRun: true, failed: failedCount })
-          return
-        }
-        const replayed =
-          input.queue === "notification"
-            ? yield* replayFailedNotifications(input.id)
-            : yield* replayFailedIngest(ingestTopicOf(input.queue), input.id)
-        yield* printReplay({ queue: input.queue, replayed })
-      }).pipe(Effect.withSpan("ops.queueReplay")),
-    ),
+  (input) => withCliError(queueReplay(input)),
 ).pipe(
   Command.validate((input) => {
     const message = replayError(input)

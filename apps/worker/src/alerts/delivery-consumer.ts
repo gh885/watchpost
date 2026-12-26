@@ -11,11 +11,12 @@ import {
 } from "@watchpost/alerts/service"
 import { formatMonitorEmail, MonitorNotificationPayloadSchema } from "@watchpost/monitors"
 import { MonitorNotificationOutbox } from "@watchpost/monitors/service"
-import { Cause, Duration, Effect, Layer, type Schema } from "effect"
+import { Cause, Duration, Effect, Layer, Option, type Schema } from "effect"
 import { HttpClient, HttpClientRequest } from "effect/http"
 
 import type { DeliveryExecution } from "../delivery-lifecycle.ts"
 import { queueConsumer } from "../polling.ts"
+import { targetHostErrorOf } from "../webhook-http.ts"
 import { EmailSender } from "./email-sender.ts"
 
 const DEFAULT_LEASE_SECONDS = 60
@@ -75,14 +76,29 @@ const runOutboxConsumer = <P, E>(config: {
       }).pipe(
         Effect.catchCauseIf(
           (cause) => !Cause.hasInterrupts(cause),
-          (cause) =>
-            Effect.logError("通知投递异常", cause).pipe(
+          (cause) => {
+            const error = Cause.findErrorOption(cause)
+            const targetError = Option.isSome(error) ? targetHostErrorOf(error.value) : undefined
+            if (targetError !== undefined) {
+              return Effect.logWarning("通知投递失败", {
+                delivery: delivery.id,
+                reason: targetError.reason,
+              }).pipe(
+                Effect.as<DeliveryExecution<void, string>>({
+                  kind: "failed",
+                  failure: targetError.reason,
+                  retryable: targetError.reason === "dns_error",
+                }),
+              )
+            }
+            return Effect.logError("通知投递异常", cause).pipe(
               Effect.as<DeliveryExecution<void, string>>({
                 kind: "failed",
                 failure: "transport_failure",
                 retryable: true,
               }),
-            ),
+            )
+          },
         ),
       )
     })

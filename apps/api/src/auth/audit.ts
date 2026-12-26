@@ -5,27 +5,60 @@ import type { Identity } from "@watchpost/identity/service"
 import { Db, atDatabase } from "@watchpost/postgres"
 import { OrganizationIdSchema } from "@watchpost/projects"
 import { eq } from "drizzle-orm"
-import { Effect, Option, Predicate, Schema } from "effect"
+import { Effect, Option, Schema } from "effect"
 
 import { recordAudit, sessionActor, type AuditActor } from "../audit/record.ts"
 
 const decodeOrganizationId = Schema.decodeUnknownOption(OrganizationIdSchema)
 
-const asRecord = (value: unknown): Record<string, unknown> | undefined =>
-  Predicate.isObject(value) ? value : undefined
+const optionalText = Schema.optionalKey(Schema.NullOr(Schema.String))
 
-const text = (value: unknown, key: string): string | undefined => {
-  const field = asRecord(value)?.[key]
-  return typeof field === "string" && field !== "" ? field : undefined
-}
+const AuditMemberSchema = Schema.Struct({
+  id: optionalText,
+  userId: optionalText,
+  email: optionalText,
+  organizationId: optionalText,
+})
 
-const nested = (value: unknown, key: string): unknown => asRecord(value)?.[key]
+const AuditInvitationSchema = Schema.Struct({
+  id: optionalText,
+  email: optionalText,
+  organizationId: optionalText,
+})
 
-const readJson = (source: Request | Response) =>
+const AuditDataSchema = Schema.Struct({
+  organizationId: optionalText,
+  name: optionalText,
+})
+
+const AuditPayloadSchema = Schema.Struct({
+  id: optionalText,
+  name: optionalText,
+  slug: optionalText,
+  organizationId: optionalText,
+  email: optionalText,
+  teamId: optionalText,
+  memberId: optionalText,
+  memberIdOrEmail: optionalText,
+  userId: optionalText,
+  data: Schema.optionalKey(Schema.NullOr(AuditDataSchema)),
+  invitation: Schema.optionalKey(Schema.NullOr(AuditInvitationSchema)),
+  member: Schema.optionalKey(Schema.NullOr(AuditMemberSchema)),
+})
+
+type AuditPayload = typeof AuditPayloadSchema.Type
+
+const decodeJsonValue = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown))
+const decodeAuditPayload = Schema.decodeUnknownOption(AuditPayloadSchema)
+
+const readJson = (source: Request | Response): Effect.Effect<Option.Option<AuditPayload>> =>
   Effect.tryPromise({
-    try: () => source.clone().json(),
+    try: () => source.clone().text(),
     catch: () => undefined,
-  }).pipe(Effect.orElseSucceed(() => undefined))
+  }).pipe(
+    Effect.map((text) => Option.flatMap(decodeJsonValue(text), decodeAuditPayload)),
+    Effect.catch(() => Effect.succeedNone),
+  )
 
 const endpointOf = (request: Request): string | undefined => {
   if (request.method !== "POST") return undefined
@@ -35,7 +68,7 @@ const endpointOf = (request: Request): string | undefined => {
 
 export type CapturedAuthAudit = {
   readonly endpoint: string
-  readonly body: unknown
+  readonly body: Option.Option<AuditPayload>
   readonly session: Option.Option<Session>
 }
 
@@ -61,155 +94,137 @@ type AuditDraft = {
 }
 
 type DraftContext = {
-  readonly body: unknown
-  readonly response: unknown
+  readonly body: AuditPayload
+  readonly response: AuditPayload
   readonly activeOrg: string | undefined
-  readonly invitation: unknown
-  readonly member: unknown
+  readonly invitation: AuditPayload
+  readonly member: AuditPayload | undefined
 }
 
 type DraftBuilder = (context: DraftContext) => AuditDraft
 
-const firstText = (...values: readonly (string | undefined)[]) =>
-  values.find((value) => value !== undefined)
+const text = (value: string | null | undefined): string | undefined =>
+  typeof value === "string" && value !== "" ? value : undefined
+
+const firstText = (...values: readonly (string | null | undefined)[]) =>
+  values.map(text).find((value) => value !== undefined)
 
 const organizationCreate: DraftBuilder = ({ response }) => ({
-  organizationId: text(response, "id"),
+  organizationId: text(response.id),
   action: "organization.create",
   targetType: "organization",
-  targetId: text(response, "id"),
-  targetLabel: text(response, "name") ?? text(response, "slug"),
+  targetId: text(response.id),
+  targetLabel: firstText(response.name, response.slug),
 })
 
 const organizationUpdate: DraftBuilder = ({ body, response, activeOrg }) => ({
-  organizationId: firstText(text(body, "organizationId"), text(response, "id"), activeOrg),
+  organizationId: firstText(body.organizationId, response.id, activeOrg),
   action: "organization.edit",
   targetType: "organization",
-  targetId: text(response, "id"),
-  targetLabel: text(response, "name") ?? text(response, "slug"),
+  targetId: text(response.id),
+  targetLabel: firstText(response.name, response.slug),
 })
 
 const organizationDelete: DraftBuilder = ({ body, activeOrg }) => ({
-  organizationId: firstText(text(body, "organizationId"), activeOrg),
+  organizationId: firstText(body.organizationId, activeOrg),
   action: "organization.delete",
   targetType: "organization",
-  targetId: firstText(text(body, "organizationId"), activeOrg),
+  targetId: firstText(body.organizationId, activeOrg),
 })
 
 const memberInvite: DraftBuilder = ({ body, response, activeOrg }) => ({
-  organizationId: firstText(
-    text(response, "organizationId"),
-    text(body, "organizationId"),
-    activeOrg,
-  ),
+  organizationId: firstText(response.organizationId, body.organizationId, activeOrg),
   action: "member.invite",
   targetType: "member",
-  targetId: text(response, "id"),
-  targetLabel: text(response, "email") ?? text(body, "email"),
+  targetId: text(response.id),
+  targetLabel: firstText(response.email, body.email),
 })
-
 const invitationAccept: DraftBuilder = ({ invitation, member }) => ({
-  organizationId: text(invitation, "organizationId"),
+  organizationId: text(invitation.organizationId),
   action: "member.add",
   targetType: "member",
-  targetId: text(member, "id") ?? text(member, "userId"),
-  targetLabel: text(invitation, "email") ?? text(member, "userId"),
+  targetId: firstText(member?.id, member?.userId),
+  targetLabel: firstText(invitation.email, member?.userId),
 })
 
 const invitationReject: DraftBuilder = ({ invitation }) => ({
-  organizationId: text(invitation, "organizationId"),
+  organizationId: text(invitation.organizationId),
   action: "invitation.reject",
   targetType: "member",
-  targetId: text(invitation, "id"),
-  targetLabel: text(invitation, "email"),
+  targetId: text(invitation.id),
+  targetLabel: text(invitation.email),
 })
 
 const invitationCancel: DraftBuilder = ({ response }) => ({
-  organizationId: text(response, "organizationId"),
+  organizationId: text(response.organizationId),
   action: "invitation.cancel",
   targetType: "member",
-  targetId: text(response, "id"),
-  targetLabel: text(response, "email"),
+  targetId: text(response.id),
+  targetLabel: text(response.email),
 })
 
 const memberRemove: DraftBuilder = ({ body, activeOrg, member }) => {
-  const target = text(body, "memberIdOrEmail")
+  const target = firstText(body.memberIdOrEmail)
   return {
-    organizationId: firstText(
-      text(member, "organizationId"),
-      text(body, "organizationId"),
-      activeOrg,
-    ),
+    organizationId: firstText(member?.organizationId, body.organizationId, activeOrg),
     action: "member.remove",
     targetType: "member",
-    targetId: text(member, "id") ?? target,
+    targetId: firstText(member?.id, target),
     targetLabel: target?.includes("@") === true ? target : undefined,
-    targetUserId: text(member, "userId"),
+    targetUserId: text(member?.userId),
   }
 }
 
 const memberLeave: DraftBuilder = ({ body, response }) => ({
-  organizationId: firstText(text(response, "organizationId"), text(body, "organizationId")),
+  organizationId: firstText(response.organizationId, body.organizationId),
   action: "member.remove",
   targetType: "member",
-  targetId: text(response, "userId"),
-  targetUserId: text(response, "userId"),
+  targetId: text(response.userId),
+  targetUserId: text(response.userId),
 })
 
 const memberRoleUpdate: DraftBuilder = ({ body, activeOrg, member }) => {
-  const userId = text(member, "userId")
+  const userId = text(member?.userId)
   return {
-    organizationId: firstText(
-      text(member, "organizationId"),
-      text(body, "organizationId"),
-      activeOrg,
-    ),
+    organizationId: firstText(member?.organizationId, body.organizationId, activeOrg),
     action: "member.edit",
     targetType: "member",
-    targetId: userId ?? text(body, "memberId"),
+    targetId: userId ?? text(body.memberId),
     targetUserId: userId,
   }
 }
 
 const teamCreate: DraftBuilder = ({ body, response, activeOrg }) => ({
-  organizationId: firstText(
-    text(response, "organizationId"),
-    text(body, "organizationId"),
-    activeOrg,
-  ),
+  organizationId: firstText(response.organizationId, body.organizationId, activeOrg),
   action: "team.create",
   targetType: "team",
-  targetId: text(response, "id"),
-  targetLabel: text(response, "name") ?? text(body, "name"),
+  targetId: text(response.id),
+  targetLabel: firstText(response.name, body.name),
 })
 
 const teamUpdate: DraftBuilder = ({ body, response, activeOrg }) => {
-  const data = nested(body, "data")
+  const data = body.data ?? undefined
   return {
-    organizationId: firstText(
-      text(response, "organizationId"),
-      text(data, "organizationId"),
-      activeOrg,
-    ),
+    organizationId: firstText(response.organizationId, data?.organizationId, activeOrg),
     action: "team.edit",
     targetType: "team",
-    targetId: text(response, "id") ?? text(body, "teamId"),
-    targetLabel: text(response, "name") ?? text(data, "name"),
+    targetId: firstText(response.id, body.teamId),
+    targetLabel: firstText(response.name, data?.name),
   }
 }
 
 const teamRemove: DraftBuilder = ({ body, activeOrg }) => ({
-  organizationId: firstText(text(body, "organizationId"), activeOrg),
+  organizationId: firstText(body.organizationId, activeOrg),
   action: "team.delete",
   targetType: "team",
-  targetId: text(body, "teamId"),
-  targetLabel: text(body, "teamId"),
+  targetId: text(body.teamId),
+  targetLabel: text(body.teamId),
 })
 
 const teamMemberAdd: DraftBuilder = ({ body, response, activeOrg }) => {
-  const userId = firstText(text(body, "userId"), text(response, "userId"))
+  const userId = firstText(body.userId, response.userId)
   return {
-    organizationId: firstText(text(body, "organizationId"), activeOrg),
+    organizationId: firstText(body.organizationId, activeOrg),
     action: "teamMember.add",
     targetType: "member",
     targetId: userId,
@@ -217,13 +232,16 @@ const teamMemberAdd: DraftBuilder = ({ body, response, activeOrg }) => {
   }
 }
 
-const teamMemberRemove: DraftBuilder = ({ body, activeOrg }) => ({
-  organizationId: firstText(text(body, "organizationId"), activeOrg),
-  action: "teamMember.remove",
-  targetType: "member",
-  targetId: text(body, "userId"),
-  targetUserId: text(body, "userId"),
-})
+const teamMemberRemove: DraftBuilder = ({ body, activeOrg }) => {
+  const userId = text(body.userId)
+  return {
+    organizationId: firstText(body.organizationId, activeOrg),
+    action: "teamMember.remove",
+    targetType: "member",
+    targetId: userId,
+    targetUserId: userId,
+  }
+}
 
 const draftBuilders: Record<string, DraftBuilder> = {
   create: organizationCreate,
@@ -245,17 +263,19 @@ const draftBuilders: Record<string, DraftBuilder> = {
 
 const draftOf = (
   endpoint: string,
-  body: unknown,
-  response: unknown,
+  body: Option.Option<AuditPayload>,
+  response: Option.Option<AuditPayload>,
   session: Option.Option<Session>,
-): AuditDraft | undefined =>
-  draftBuilders[endpoint]?.({
-    body,
-    response,
+): AuditDraft | undefined => {
+  if (Option.isNone(body) || Option.isNone(response)) return undefined
+  return draftBuilders[endpoint]?.({
+    body: body.value,
+    response: response.value,
     activeOrg: activeOrganizationId(session),
-    invitation: nested(response, "invitation") ?? response,
-    member: nested(response, "member"),
+    invitation: response.value.invitation ?? response.value,
+    member: response.value.member ?? undefined,
   })
+}
 
 const emailOf = (userId: string) =>
   Effect.gen(function* () {

@@ -6,7 +6,7 @@ import { OutcomeStore, singleOutcome, type OutcomeRecord } from "@watchpost/inbo
 import type { ProjectId } from "@watchpost/projects"
 import { ProjectStore } from "@watchpost/projects/service"
 import { nowEpochSeconds } from "@watchpost/runtime/runtime"
-import { Duration, Effect, Option } from "effect"
+import { Duration, Effect, Metric, Option } from "effect"
 import { HttpServerRequest, HttpServerRespondable, HttpServerResponse } from "effect/http"
 
 import { readSentryAuth } from "./auth.ts"
@@ -28,6 +28,8 @@ import { readRequestMetadata, readRequestOrigin } from "./request-meta.ts"
 const QUOTA_WINDOW_SECONDS = Duration.toSeconds(Duration.hours(1))
 const MAX_ITEMS = 100
 const RATE_LIMIT_REASON = "quota_exceeded"
+const relayOutcomes = Metric.frequency("relay.outcomes")
+const relayRateLimited = Metric.counter("relay.rate_limited")
 
 const invalidEventOutcomeReason = (error: { readonly _tag: string; readonly reason?: string }) => {
   if (error._tag === "PayloadTooLarge") return "payload_too_large"
@@ -43,6 +45,7 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
   readonly params: { readonly projectId: ProjectId }
   readonly request: HttpServerRequest.HttpServerRequest
 }) {
+  yield* Effect.annotateCurrentSpan({ projectId })
   const receivedAt = yield* nowEpochSeconds
   const auth = yield* readSentryAuth(request)
   const config = yield* (yield* ProjectStore).authorize(projectId, auth.sentry_key)
@@ -61,13 +64,17 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
       readonly category?: DataCategory
     },
   ) => {
-    const effect = outcomes.record(projectId, receivedAt, [
-      singleOutcome({
-        category: opts?.category ?? "error",
-        outcome,
-        reason: Option.fromUndefinedOr(opts?.reason),
-      }),
-    ])
+    const category = opts?.category ?? "error"
+    const effect = Effect.gen(function* () {
+      yield* Metric.update(relayOutcomes, `${category}:${outcome}`)
+      yield* outcomes.record(projectId, receivedAt, [
+        singleOutcome({
+          category,
+          outcome,
+          reason: Option.fromUndefinedOr(opts?.reason),
+        }),
+      ])
+    })
     return opts?.ignore === true ? Effect.ignore(effect) : effect
   }
 
@@ -85,6 +92,7 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
       }),
     ),
   )
+  yield* Effect.annotateCurrentSpan({ "envelope.items": envelope.items.length })
   if (envelope.items.length > MAX_ITEMS) {
     yield* recordOutcome("invalid", { reason: "too_many_items", ignore: true })
     return yield* new InvalidError({ detail: `item 数量超过 ${MAX_ITEMS} 上限` })
@@ -167,6 +175,7 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
       )
       if (accepted >= quota) {
         const retryAfter = Math.ceil(windowStart + QUOTA_WINDOW_SECONDS - receivedAt)
+        yield* Metric.update(Metric.withAttributes(relayRateLimited, { category }), 1)
         yield* recordOutcome("rate_limited", { reason: RATE_LIMIT_REASON, category })
         const response = yield* HttpServerRespondable.toResponse(
           new RateLimited({ detail: "项目用量超出配额", limit: quota, retry_after: retryAfter }),

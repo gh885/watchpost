@@ -123,15 +123,17 @@ export const claimLeaseBatchDecoded = <Decoded, E>(
 ): Effect.Effect<readonly (Decoded & { readonly token: string })[], UnavailableError | E> =>
   Effect.gen(function* () {
     const rows = yield* claimLeaseBatch(db, table, leaseSeconds, limit)
-    const claimed: (Decoded & { readonly token: string })[] = []
-    for (const row of rows) {
-      const token = row.leaseToken
-      if (typeof token !== "string") {
-        return yield* new UnavailableError({ reason: "领取没有返回租约令牌" })
-      }
-      claimed.push({ ...(yield* decode(row)), token })
-    }
-    return claimed
+    return yield* Effect.forEach(
+      rows,
+      (row): Effect.Effect<Decoded & { readonly token: string }, UnavailableError | E> => {
+        const token = row.leaseToken
+        if (typeof token !== "string") {
+          return Effect.fail(new UnavailableError({ reason: "领取没有返回租约令牌" }))
+        }
+        return Effect.map(decode(row), (decoded) => ({ ...decoded, token }))
+      },
+      { concurrency: 1 },
+    )
   })
 
 export const completeLease = (

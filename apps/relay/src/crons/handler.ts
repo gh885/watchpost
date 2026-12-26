@@ -50,6 +50,7 @@ export const handleCronPing = Effect.fn("relay.handleCronPing")(function* ({
   readonly payload: typeof CronPingPayloadSchema.Type
   readonly request: HttpServerRequest.HttpServerRequest
 }) {
+  yield* Effect.annotateCurrentSpan({ projectId, monitorSlug: slug })
   const receivedAt = yield* nowEpochSeconds
   const auth = yield* readSentryAuth(request)
   yield* (yield* ProjectStore).authorize(projectId, auth.sentry_key)

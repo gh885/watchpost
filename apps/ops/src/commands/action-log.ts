@@ -27,24 +27,40 @@ const printReset = printJson(
   }),
 )
 
+const dumpActions = Effect.fn("ops.dumpActions")(function* (input: {
+  readonly consumer: string
+  readonly limit: number
+}) {
+  const log = yield* ActionLog
+  const cursor = yield* log.cursor(input.consumer)
+  const actions = yield* log.read({ cursor, limit: input.limit })
+  yield* printDump({
+    actions,
+    lastPosition: Option.fromUndefinedOr(actions.at(-1)?.position),
+  })
+})
+
+const resetActions = Effect.fn("ops.resetActions")(function* (input: {
+  readonly consumer: string
+  readonly dryRun: boolean
+}) {
+  const log = yield* ActionLog
+  if (input.dryRun) {
+    const cursor = yield* log.cursor(input.consumer)
+    yield* printResetPreview({ consumer: input.consumer, dryRun: true, cursor })
+    return
+  }
+  const cleared = yield* log.reset(input.consumer)
+  yield* printReset({ consumer: input.consumer, cleared })
+})
+
 const dump = Command.make(
   "dump",
   {
     consumer,
     limit: Flag.Int("limit").pipe(Flag.withSchema(positiveIntSchema), Flag.withDefault(100)),
   },
-  (input) =>
-    withCliError(
-      Effect.gen(function* () {
-        const log = yield* ActionLog
-        const cursor = yield* log.cursor(input.consumer)
-        const actions = yield* log.read({ cursor, limit: input.limit })
-        yield* printDump({
-          actions,
-          lastPosition: Option.fromUndefinedOr(actions.at(-1)?.position),
-        })
-      }).pipe(Effect.withSpan("ops.dumpActions")),
-    ),
+  (input) => withCliError(dumpActions(input)),
 ).pipe(Command.withDescription("读取 action log"))
 
 const reset = Command.make(
@@ -54,19 +70,7 @@ const reset = Command.make(
     dryRun: dryRunFlag,
     yes: yesFlag,
   },
-  (input) =>
-    withCliError(
-      Effect.gen(function* () {
-        const log = yield* ActionLog
-        if (input.dryRun) {
-          const cursor = yield* log.cursor(input.consumer)
-          yield* printResetPreview({ consumer: input.consumer, dryRun: true, cursor })
-          return
-        }
-        const cleared = yield* log.reset(input.consumer)
-        yield* printReset({ consumer: input.consumer, cleared })
-      }).pipe(Effect.withSpan("ops.resetActions")),
-    ),
+  (input) => withCliError(resetActions(input)),
 ).pipe(
   Command.validate((input) =>
     input.dryRun || input.yes

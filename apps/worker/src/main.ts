@@ -12,6 +12,7 @@ import { workerConsumersLayer, workerStoresLayer } from "./layer.ts"
 import { cronClockSweep } from "./monitors/cron-clock.ts"
 import { uptimeChecker } from "./monitors/uptime-checker.ts"
 import { pruner, snoozeExpiry } from "./pruner.ts"
+import { webhookHttpClientLayer } from "./webhook-http.ts"
 
 launch(workerConfig, (config) =>
   Layer.mergeAll(
@@ -19,12 +20,13 @@ launch(workerConfig, (config) =>
     workerConsumersLayer(config),
     actionConsumer(config),
     cronClockSweep,
-    uptimeChecker({ allowPrivateTargets: config.allowPrivateWebhookTargets }),
+    uptimeChecker,
     pruner(config.eventRetentionDays, config.inboxRetentionDays),
     snoozeExpiry,
   ).pipe(
     Layer.provide(workerStoresLayer({ artifactsRetentionDays: config.artifactsRetentionDays })),
     Layer.provide([
+      webhookHttpClientLayer({ allowPrivateTargets: config.allowPrivateWebhookTargets }),
       postgres({ url: config.databaseUrl, maxConnections: config.dbMaxConnections }),
       NodeHttpServer.layer(() => createServer(), {
         port: config.healthPort,

@@ -1,10 +1,23 @@
 import { InvalidError } from "@watchpost/failure"
 import { Identity } from "@watchpost/identity/service"
 import { Effect, Layer, Option } from "effect"
-import { HttpRouter, HttpServerRequest, HttpServerResponse } from "effect/http"
+import {
+  HttpRouter,
+  HttpServerRequest,
+  HttpServerRespondable,
+  HttpServerResponse,
+} from "effect/http"
 
-import { toResponse } from "../http/route.ts"
 import { captureAuthAudit, recordAuthAudit } from "./audit.ts"
+
+const toResponse = <E, R>(effect: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>) =>
+  effect.pipe(
+    Effect.catch((error) =>
+      HttpServerRespondable.isRespondable(error)
+        ? HttpServerRespondable.toResponse(error)
+        : Effect.die(error),
+    ),
+  )
 
 export const authRoutes = Layer.unwrap(
   Effect.gen(function* () {

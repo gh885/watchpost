@@ -1,6 +1,6 @@
 import { UserTokenSchema } from "@watchpost/identity"
 import { listOrganizationTokens, revokeAuthToken } from "@watchpost/identity/db"
-import { SlugSchema } from "@watchpost/projects"
+import { SlugSchema, type Slug } from "@watchpost/projects"
 import { Effect, Schema } from "effect"
 import { Argument, CliError, Command, Flag } from "effect/cli"
 
@@ -9,18 +9,22 @@ import { printJson, uuidSchema, withCliError, yesFlag } from "../cli.ts"
 const printTokens = printJson(Schema.Struct({ tokens: Schema.Array(UserTokenSchema) }))
 const printRevoke = printJson(Schema.Struct({ tokenId: Schema.String, deleted: Schema.Boolean }))
 
+const listOrgTokens = Effect.fn("ops.listOrgTokens")(function* (organization: Slug) {
+  const tokens = yield* listOrganizationTokens(organization)
+  yield* printTokens({ tokens })
+})
+
+const revokeToken = Effect.fn("ops.revokeToken")(function* (tokenId: string) {
+  const deleted = yield* revokeAuthToken(tokenId)
+  yield* printRevoke({ tokenId, deleted })
+})
+
 const list = Command.make(
   "list",
   {
     organization: Flag.String("organization").pipe(Flag.withSchema(SlugSchema)),
   },
-  (input) =>
-    withCliError(
-      Effect.gen(function* () {
-        const tokens = yield* listOrganizationTokens(input.organization)
-        yield* printTokens({ tokens })
-      }).pipe(Effect.withSpan("ops.listOrgTokens")),
-    ),
+  (input) => withCliError(listOrgTokens(input.organization)),
 ).pipe(Command.withDescription("列出组织 token"))
 
 const revoke = Command.make(
@@ -29,13 +33,7 @@ const revoke = Command.make(
     tokenId: Argument.String("token-id").pipe(Argument.withSchema(uuidSchema)),
     yes: yesFlag,
   },
-  (input) =>
-    withCliError(
-      Effect.gen(function* () {
-        const deleted = yield* revokeAuthToken(input.tokenId)
-        yield* printRevoke({ tokenId: input.tokenId, deleted })
-      }).pipe(Effect.withSpan("ops.revokeToken")),
-    ),
+  (input) => withCliError(revokeToken(input.tokenId)),
 ).pipe(
   Command.validate((input) =>
     input.yes

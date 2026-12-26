@@ -84,6 +84,62 @@ export const DeployBodySchema = Schema.Struct({
   projects: nullable(Schema.Array(Schema.String)),
 })
 
+export const CommitJsonSchema = Schema.Struct({
+  id: Schema.String,
+  message: Schema.NullOr(Schema.String),
+  dateCreated: Schema.NullOr(Schema.String),
+  pullRequest: Schema.Null,
+  suspectCommitType: Schema.String,
+  repository: Schema.Struct({
+    id: Schema.String,
+    name: Schema.String,
+    url: Schema.Null,
+    provider: Schema.Struct({ id: Schema.String, name: Schema.String }),
+  }),
+  author: Schema.Struct({
+    name: Schema.NullOr(Schema.String),
+    email: Schema.NullOr(Schema.String),
+  }),
+})
+export type CommitJson = typeof CommitJsonSchema.Type
+
+export const ReleaseJsonSchema = Schema.Struct({
+  id: Schema.String,
+  version: Schema.String,
+  shortVersion: Schema.String,
+  dateCreated: Schema.String,
+  dateReleased: Schema.NullOr(Schema.String),
+  firstEvent: Schema.Null,
+  lastEvent: Schema.NullOr(Schema.String),
+  lastCommit: Schema.NullOr(CommitJsonSchema),
+  newGroups: Schema.Int,
+  projects: Schema.Array(
+    Schema.Struct({
+      id: Schema.String,
+      slug: Schema.String,
+      name: Schema.String,
+      platform: Schema.Null,
+    }),
+  ),
+  commitCount: Schema.Int,
+  deployCount: Schema.Int,
+  status: ReleaseStatusSchema,
+  url: Schema.NullOr(Schema.String),
+  ref: Schema.Null,
+  versionInfo: Schema.Struct({}),
+})
+export type ReleaseJson = typeof ReleaseJsonSchema.Type
+
+export const DeployJsonSchema = Schema.Struct({
+  id: Schema.String,
+  environment: Schema.String,
+  name: Schema.NullOr(Schema.String),
+  url: Schema.NullOr(Schema.String),
+  dateStarted: Schema.NullOr(Schema.String),
+  dateFinished: Schema.String,
+})
+export type DeployJson = typeof DeployJsonSchema.Type
+
 export const releaseChanges = (body: typeof UpdateReleaseBodySchema.Type) => ({
   url: nonEmpty(body.url),
   releasedAt: optSeconds(body.dateReleased),
@@ -100,7 +156,7 @@ export const commitInputOf = (commit: typeof CommitPayloadSchema.Type): ReleaseC
   patchSet: (commit.patch_set ?? []).map((file) => ({ path: file.path, type: file.type })),
 })
 
-export const commitJson = (commit: Omit<ReleaseCommit, "order" | "files">) => ({
+export const commitJson = (commit: ReleaseCommit): CommitJson => ({
   id: commit.id,
   message: Option.getOrNull(commit.message),
   dateCreated: isoOption(commit.committed_at),
@@ -118,7 +174,7 @@ export const commitJson = (commit: Omit<ReleaseCommit, "order" | "files">) => ({
   },
 })
 
-export const releaseJson = (release: OrganizationRelease) => ({
+export const releaseJson = (release: OrganizationRelease): ReleaseJson => ({
   id: release.id,
   version: release.version,
   shortVersion: release.version,
@@ -142,7 +198,7 @@ export const releaseJson = (release: OrganizationRelease) => ({
   versionInfo: {},
 })
 
-export const deployJson = (deploy: ReleaseDeploy) => ({
+export const deployJson = (deploy: ReleaseDeploy): DeployJson => ({
   id: deploy.id,
   environment: deploy.environment,
   name: Option.getOrNull(deploy.name),
