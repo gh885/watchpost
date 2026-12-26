@@ -11,6 +11,14 @@ export default defineConfig({
     tanstackRouter({ target: "react", autoCodeSplitting: true }),
     react({ compiler: true }),
   ],
+  experimental: {
+    bundledDev: true,
+  },
+  dev: {
+    sourcemap: {
+      css: true,
+    },
+  },
   resolve: {
     alias: {
       "#": resolve(import.meta.dirname, "./src"),
