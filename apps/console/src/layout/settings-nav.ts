@@ -76,7 +76,14 @@ export function settingsGroups(
           orgSection("service-accounts", t("nav:settings.organization.serviceAccounts")),
           orgSection("security-and-privacy", t("nav:settings.organization.securityAndPrivacy")),
           orgSection("auth", t("nav:settings.organization.auth")),
-          orgSection("audit-log", t("nav:settings.organization.auditLog")),
+          {
+            id: "audit-log",
+            label: t("nav:settings.organization.auditLog"),
+            link: linkOptions({
+              to: "/settings/organization/audit-log",
+              activeOptions: { exact: true },
+            }),
+          },
           orgSection("data-forwarding", t("nav:settings.organization.dataForwarding")),
           orgSection("relay", t("nav:settings.organization.relay")),
           orgSection("feature-flags", t("nav:settings.organization.featureFlags")),

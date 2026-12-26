@@ -23,6 +23,7 @@ export default defineConfig({
   dialect: "postgresql",
   schema: [
     "./packages/identity/src/db/schema.ts",
+    "./packages/audit/src/db/schema.ts",
     "./packages/projects/src/db/schema.ts",
     "./packages/eventstore/src/db/schema.ts",
     "./packages/issues/src/db/schema.ts",

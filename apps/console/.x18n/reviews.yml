@@ -1210,6 +1210,92 @@ sources:
     zh-Hans-CN: 41c5f38f5d68b
   settings:alerts.throttle.none:
     zh-Hans-CN: 1ba701293e5dda
+  settings:audit.actions.alertRuleCreate:
+    en-US: fc418ddcd4da1
+  settings:audit.actions.alertRuleDelete:
+    en-US: a963aa4e74a77
+  settings:audit.actions.alertRuleEdit:
+    en-US: 97b796cfa016
+  settings:audit.actions.cronMonitorCreate:
+    en-US: 103d65657c0531
+  settings:audit.actions.cronMonitorDelete:
+    en-US: e9acb4c19d48b
+  settings:audit.actions.cronMonitorEdit:
+    en-US: 1cc93b86f27e7
+  settings:audit.actions.cronMonitorMute:
+    en-US: 37d32e04e8c29
+  settings:audit.actions.invitationCancel:
+    en-US: 1fef87d0c1ab4d
+  settings:audit.actions.invitationReject:
+    en-US: 1bbc066f8035df
+  settings:audit.actions.memberAdd:
+    en-US: 13aebeedf2381d
+  settings:audit.actions.memberEdit:
+    en-US: 70d295e73a395
+  settings:audit.actions.memberInvite:
+    en-US: 131e9db112c35a
+  settings:audit.actions.memberRemove:
+    en-US: 142b0aa527ed8
+  settings:audit.actions.organizationCreate:
+    en-US: 5911275314bfd
+  settings:audit.actions.organizationDelete:
+    en-US: 1e7044bd839b34
+  settings:audit.actions.organizationEdit:
+    en-US: 19f77d1ba885f2
+  settings:audit.actions.projectConfigEdit:
+    en-US: 13429239bf9a69
+  settings:audit.actions.projectCreate:
+    en-US: 1d30c0714510fc
+  settings:audit.actions.projectDelete:
+    en-US: ee3260ca0cfbd
+  settings:audit.actions.projectEdit:
+    en-US: 1ad94bfd06570a
+  settings:audit.actions.projectKeyCreate:
+    en-US: c23ff70aa0bc
+  settings:audit.actions.projectKeyDelete:
+    en-US: 11e50fd4e35718
+  settings:audit.actions.projectKeyEdit:
+    en-US: 8726e0d1c529c
+  settings:audit.actions.teamCreate:
+    en-US: 609daa000517e
+  settings:audit.actions.teamDelete:
+    en-US: 1a38a8467016a0
+  settings:audit.actions.teamEdit:
+    en-US: d2e7895b39369
+  settings:audit.actions.teamMemberAdd:
+    en-US: 11342e57d739a
+  settings:audit.actions.teamMemberRemove:
+    en-US: 137e7d4e67e10b
+  settings:audit.actions.uptimeMonitorCreate:
+    en-US: 945e95af72c77
+  settings:audit.actions.uptimeMonitorDelete:
+    en-US: 18e45e9ac1bbbd
+  settings:audit.actions.uptimeMonitorEdit:
+    en-US: c8bb798a28d66
+  settings:audit.actor.system:
+    en-US: 546f2c4860a4a
+  settings:audit.actor.token:
+    en-US: dd897ea33daaf
+  settings:audit.columns.action:
+    en-US: 1d538da8576b04
+  settings:audit.columns.actor:
+    en-US: 42351bc8c4d14
+  settings:audit.columns.target:
+    en-US: 51f6ef327def3
+  settings:audit.columns.time:
+    en-US: 1308aaa3fcb105
+  settings:audit.description:
+    en-US: 15bdb65ecd138c
+  settings:audit.empty.description:
+    en-US: 1898bd23bc6008
+  settings:audit.empty.title:
+    en-US: a11060fce947d
+  settings:audit.loadMore:
+    en-US: 19c32481d37812
+  settings:audit.noTarget:
+    en-US: 195456e25073e
+  settings:audit.title:
+    en-US: 20c6b1f237fd9
   settings:filters.builtin.browserExtensions:
     en-US: 3a2cf54277a65
   settings:filters.builtin.browserExtensionsDescription:

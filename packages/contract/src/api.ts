@@ -2,6 +2,7 @@ import { HttpApi, HttpApiMiddleware } from "effect/http-api"
 
 import { alertsGroup } from "./groups/alerts.ts"
 import { artifactsGroup } from "./groups/artifacts.ts"
+import { auditGroup } from "./groups/audit.ts"
 import { configGroup } from "./groups/config.ts"
 import { eventsGroup } from "./groups/events.ts"
 import { feedbackGroup } from "./groups/feedback.ts"
@@ -28,4 +29,5 @@ export const api = HttpApi.make("api")
   .add(artifactsGroup)
   .add(releasesGroup)
   .add(tracesGroup)
+  .add(auditGroup)
   .middleware(HttpApiMiddleware.ProblemDetails)

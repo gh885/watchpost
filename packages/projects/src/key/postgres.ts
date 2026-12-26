@@ -39,13 +39,12 @@ export const projectKeyStoreLayer = (options: { readonly ingestUrl: string }) =>
   Layer.effect(
     ProjectKeyStore,
     Effect.gen(function* () {
-      const db = yield* Db
       const random = yield* SecureRandom.SecureRandom
       const toKey = withDsn(options.ingestUrl)
 
       return ProjectKeyStore.of({
         list: Effect.fn("ProjectKeyStore.list")(function* (projectId) {
-          return yield* db
+          return yield* (yield* Db)
             .select(selection)
             .from(projectKeys)
             .where(eq(projectKeys.projectId, projectId))
@@ -58,7 +57,7 @@ export const projectKeyStoreLayer = (options: { readonly ingestUrl: string }) =>
         }),
         create: Effect.fn("ProjectKeyStore.create")(function* (input) {
           const publicKey = Hex.encode(yield* random.randomBytes(16))
-          const [row] = yield* db
+          const [row] = yield* (yield* Db)
             .insert(projectKeys)
             .values({ publicKey, projectId: input.projectId, name: Option.getOrNull(input.name) })
             .onConflictDoNothing()
@@ -68,6 +67,7 @@ export const projectKeyStoreLayer = (options: { readonly ingestUrl: string }) =>
           return toKey(yield* decodeKey(row))
         }),
         update: Effect.fn("ProjectKeyStore.update")(function* (projectId, publicKey, input) {
+          const db = yield* Db
           const patch = {
             ...(Option.isSome(input.name) ? { name: input.name.value } : {}),
             ...(Option.isSome(input.enabled) ? { enabled: input.enabled.value } : {}),
@@ -83,7 +83,7 @@ export const projectKeyStoreLayer = (options: { readonly ingestUrl: string }) =>
           ).pipe(atDatabase, Effect.flatMap(decodeKeyFirst), Effect.map(Option.map(toKey)))
         }),
         remove: Effect.fn("ProjectKeyStore.remove")(function* (projectId, publicKey) {
-          const result = yield* db
+          const result = yield* (yield* Db)
             .delete(projectKeys)
             .where(and(eq(projectKeys.projectId, projectId), eq(projectKeys.publicKey, publicKey)))
             .pipe(atDatabase)

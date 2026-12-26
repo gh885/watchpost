@@ -1,0 +1,24 @@
+{
+  "name": "@watchpost/audit",
+  "version": "0.0.0",
+  "private": true,
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts",
+    "./service": "./src/service.ts",
+    "./db": "./src/db/index.ts",
+    "./db/schema": "./src/db/schema.ts"
+  },
+  "dependencies": {
+    "@watchpost/failure": "workspace:*",
+    "@watchpost/postgres": "workspace:*",
+    "@watchpost/projects": "workspace:*",
+    "@watchpost/wire": "workspace:*",
+    "drizzle-orm": "catalog:",
+    "effect": "catalog:"
+  },
+  "devDependencies": {
+    "typescript": "catalog:",
+    "vite-plus": "catalog:"
+  }
+}

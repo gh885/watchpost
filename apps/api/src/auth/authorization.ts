@@ -1,6 +1,8 @@
 import {
   Authorization,
   CurrentActor,
+  CurrentActorLabel,
+  CurrentOrganization,
   CurrentProject,
   CurrentScopes,
   ProjectIdSchema,
@@ -8,6 +10,7 @@ import {
 import { DeniedError } from "@watchpost/failure"
 import { scopesOfRole } from "@watchpost/identity"
 import type { Identity, MembershipStore, TokenStore } from "@watchpost/identity/service"
+import { Database, Db } from "@watchpost/postgres"
 import { ProjectStore } from "@watchpost/projects/service"
 import { Effect, Layer, Redacted, Schema } from "effect"
 import { HttpRouter } from "effect/http"
@@ -25,6 +28,8 @@ export const authorization = Layer.effect(
   Authorization,
   Effect.gen(function* () {
     const projects = yield* ProjectStore
+    const database = yield* Database
+    const db = yield* Db
     const services = yield* Effect.context<TokenStore | Identity | MembershipStore>()
     const decodeProjectId = Schema.decodeUnknownEffect(ProjectIdSchema)
 
@@ -48,8 +53,8 @@ export const authorization = Layer.effect(
         const projectId = yield* decodeProjectId(route.params.projectId ?? "").pipe(
           Effect.mapError(() => new DeniedError({ detail: "项目访问被拒绝" })),
         )
-        const project = yield* projects.get(projectId)
-        const { actor, scopes } = yield* authorizeCaller({
+        const project = yield* projects.get(projectId).pipe(Effect.provideService(Db, db))
+        const { actor, actorLabel, scopes } = yield* authorizeCaller({
           caller,
           organizationId: project.organizationId,
           projectId,
@@ -58,8 +63,12 @@ export const authorization = Layer.effect(
         }).pipe(Effect.provide(services))
         return yield* httpEffect.pipe(
           Effect.annotateSpans({ projectId, actor, scopes: scopes.join(",") }),
+          Effect.provideService(Database, database),
+          Effect.provideService(Db, db),
           Effect.provideService(CurrentProject, projectId),
+          Effect.provideService(CurrentOrganization, project.organizationId),
           Effect.provideService(CurrentActor, actor),
+          Effect.provideService(CurrentActorLabel, actorLabel),
           Effect.provideService(CurrentScopes, scopes),
         )
       }),

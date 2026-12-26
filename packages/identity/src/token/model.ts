@@ -17,6 +17,7 @@ export type TokenSubject = typeof TokenSubjectSchema.Type
 
 export const TokenAccessSchema = Schema.Struct({
   tokenId: Schema.String,
+  name: Schema.String,
   subject: TokenSubjectSchema,
   scopes: Schema.Array(AuthScopeSchema),
   projectIds: Schema.Array(ProjectIdSchema),

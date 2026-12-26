@@ -138,6 +138,7 @@
         "name": "pkg-domains",
         "patterns": [
           "packages/identity/**",
+          "packages/audit/**",
           "packages/eventstore/**",
           "packages/issues/**",
           "packages/inbox/**",

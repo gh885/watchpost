@@ -7,7 +7,7 @@ import {
   UnavailableError,
 } from "@watchpost/failure"
 import type { AuthScope } from "@watchpost/identity"
-import type { ProjectId } from "@watchpost/projects"
+import type { OrganizationId, ProjectId } from "@watchpost/projects"
 import { Context } from "effect"
 import { HttpApiMiddleware, HttpApiSecurity } from "effect/http-api"
 
@@ -28,13 +28,28 @@ export class CurrentProject extends Context.Service<CurrentProject, ProjectId>()
   "watchpost/api/CurrentProject",
 ) {}
 
+export class CurrentOrganization extends Context.Service<CurrentOrganization, OrganizationId>()(
+  "watchpost/api/CurrentOrganization",
+) {}
+
+export class CurrentActorLabel extends Context.Service<CurrentActorLabel, string>()(
+  "watchpost/api/CurrentActorLabel",
+) {}
+
 export class CurrentScopes extends Context.Service<CurrentScopes, readonly AuthScope[]>()(
   "watchpost/api/CurrentScopes",
 ) {}
 
 export class Authorization extends HttpApiMiddleware.Service<
   Authorization,
-  { provides: CurrentProject | CurrentActor | CurrentScopes }
+  {
+    provides:
+      | CurrentProject
+      | CurrentOrganization
+      | CurrentActor
+      | CurrentActorLabel
+      | CurrentScopes
+  }
 >()("watchpost/api/Authorization", {
   security: { bearer: HttpApiSecurity.bearer },
   error: STANDARD_ERRORS,

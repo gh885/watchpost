@@ -1,4 +1,5 @@
 import type { alertsGroup } from "./groups/alerts.ts"
+import type { auditGroup } from "./groups/audit.ts"
 import type { EndpointArgs } from "./groups/endpoint.ts"
 import type { eventsGroup } from "./groups/events.ts"
 import type { feedbackGroup } from "./groups/feedback.ts"
@@ -10,7 +11,14 @@ import type { tracesGroup } from "./groups/traces.ts"
 import type { usageGroup } from "./groups/usage.ts"
 
 export { api } from "./api.ts"
-export { Authorization, CurrentActor, CurrentProject, CurrentScopes } from "./authorization.ts"
+export {
+  Authorization,
+  CurrentActor,
+  CurrentActorLabel,
+  CurrentOrganization,
+  CurrentProject,
+  CurrentScopes,
+} from "./authorization.ts"
 export {
   InvalidEnvelope,
   InvalidPayload,
@@ -19,6 +27,19 @@ export {
   UnsupportedProtocolVersion,
 } from "./problem.ts"
 
+export {
+  AUDIT_ACTION_VALUES,
+  AUDIT_ACTOR_TYPE_VALUES,
+  AUDIT_TARGET_TYPE_VALUES,
+  AuditActionSchema,
+  AuditActorTypeSchema,
+  AuditLogEntrySchema,
+  AuditTargetTypeSchema,
+  type AuditAction,
+  type AuditActorType,
+  type AuditLogEntry,
+  type AuditTargetType,
+} from "@watchpost/audit"
 export {
   AlertActionSchema,
   AlertConditionSchema,
@@ -199,6 +220,7 @@ export type GetTransactionStatsArgs = EndpointArgs<typeof tracesGroup, "getTrans
 export type ListTransactionEventsArgs = EndpointArgs<typeof tracesGroup, "listTransactionEvents">
 export type GetUsageArgs = EndpointArgs<typeof usageGroup, "getUsage">
 export type GetOrganizationUsageArgs = EndpointArgs<typeof usageGroup, "getOrganizationUsage">
+export type ListAuditLogArgs = EndpointArgs<typeof auditGroup, "listAuditLog">
 
 export {
   EVENT_TYPE_VALUES,
