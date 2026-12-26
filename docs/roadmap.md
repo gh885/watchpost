@@ -7,18 +7,15 @@
 | 1   | 生产可用的错误监控闭环 | 已完成 | 浏览器与 Node 项目的日常 error 值班（Issues + Webhook 告警） |
 | 2   | 性能与发布诊断         | 已完成 | APM 基础（Tracing / Performance）与进阶错误分诊              |
 | 3   | 核心闭环补齐           | 已完成 | 生产可用值班告警、跨项目分布式 Trace、附件与用户反馈         |
-| 4   | 发现面与团队落地       | 进行中 | Crons / Uptime 监控、OIDC SSO、SCM 集成与审计                |
+| 4   | 发现面与团队落地       | 已完成 | Crons / Uptime 监控与审计                                    |
 | 5   | 深度与规模             | 未开始 | 分区/清理、写入锁争用、聚合查询性能、压测与水平扩展          |
-
-## 第 4 期剩余项
-
-通用 OIDC SSO、基础 SCM 集成（GitHub / GitLab commit 关联与 Suspect Commits）、基础审计日志。
 
 ## 范围边界（不纳入当前全 Postgres 广度线）
 
 - **Logs / Metrics / Profiling**：依赖 ClickHouse / 时序引擎，暂不做。
 - **Session Replay**：强依赖对象存储与独立回放器，暂不做。
 - **Minidump / Native / Metro 符号化**：原生二进制生态重，暂不做。
+- **通用 OIDC SSO 与 SCM 集成**：GitHub / GitLab commit 关联与 Suspect Commits 按需再议，不阻塞当前广度线。
 - **多租户计费与复杂配额经济**：自托管场景以按项目配额防打爆为主，暂不做。
 
 ## 已知缺口
@@ -28,7 +25,8 @@
 - Issue：缺通配符、聚合字段、`first_release`/`regressed_in_release`、批量删除、Until escalating；事件搜索不支持自由文本；存量未回填 `events.tags`/`events.span_id`。
 - Trace：缺自定义 Apdex 阈值、项目级性能检测阈值覆盖与对应控制台页面；只接收 transaction 内嵌 `spans`；存量未回填 `spans.user_key`。
 - 告警：缺用户数阈值、命中分页、批量重试与渠道侧脱敏。
-- Release：缺 SCM 集成、按 release 的 Issue 统计与孤儿提交清理。
+- Release：缺按 release 的 Issue 统计与孤儿提交清理。
+- 审计：覆盖组织、成员、团队、项目、Key、告警与监控写操作；不含登录与个人令牌操作，better-auth 路由审计为响应后尽力写入。
 - 保留与管理：Issue 行与动作事实永久增长；缺已删 Issue 正文即时回收、项目级保留期、部分设置页、key 详情、令牌编辑、CSV 导出、实时推送与按 key 限流。
 - 产物与测试：缺后传产物重放补救、分片压缩验证与 `fallow mutation` 常规基线。
 

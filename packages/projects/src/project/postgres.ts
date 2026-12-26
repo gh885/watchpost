@@ -1,7 +1,7 @@
 import { CorruptError, DeniedError, InvalidError, NotFoundError } from "@watchpost/failure"
 import {
-  Database,
   Db,
+  TxDb,
   atDatabase,
   decodeFirst,
   decodeRow,
@@ -60,26 +60,25 @@ const projectSummaryQuery = (db: Queryable) =>
     .from(projects)
     .leftJoin(projectTeams, eq(projectTeams.projectId, projects.id))
 
+const summaryOf = Effect.fn("ProjectStore.summaryOf")(function* (db: Queryable, projectId: string) {
+  const [row] = yield* projectSummaryQuery(db)
+    .where(eq(projects.id, projectId))
+    .groupBy(projects.id)
+    .limit(1)
+    .pipe(atDatabase)
+  if (row === undefined) return yield* new CorruptError({ reason: "项目读取为空" })
+  return yield* decodeSummary(row)
+})
+
 export const projectStoreLayer = Layer.effect(
   ProjectStore,
   Effect.gen(function* () {
-    const db = yield* Db
-    const database = yield* Database
     const random = yield* SecureRandom.SecureRandom
     const nextHex = () => Effect.map(random.randomBytes(16), Hex.encode)
 
-    const summaryOf = Effect.fn("ProjectStore.summaryOf")(function* (projectId: string) {
-      const [row] = yield* projectSummaryQuery(db)
-        .where(eq(projects.id, projectId))
-        .groupBy(projects.id)
-        .limit(1)
-        .pipe(atDatabase)
-      if (row === undefined) return yield* new CorruptError({ reason: "项目读取为空" })
-      return yield* decodeSummary(row)
-    })
-
     return ProjectStore.of({
       list: Effect.fn("ProjectStore.list")(function* (organizationId) {
+        const db = yield* Db
         return yield* projectSummaryQuery(db)
           .where(and(eq(projects.organizationId, organizationId), eq(projects.enabled, true)))
           .groupBy(projects.id)
@@ -87,74 +86,72 @@ export const projectStoreLayer = Layer.effect(
           .pipe(atDatabase, Effect.flatMap(decodeSummaries))
       }),
       create: Effect.fn("ProjectStore.create")(function* (input) {
+        const db = yield* TxDb
         if (input.teamIds.length === 0) {
           return yield* new InvalidError({ reason: "项目必须至少属于一个 team" })
         }
         const projectId = yield* nextHex()
         const publicKey = yield* nextHex()
-        yield* database.transaction(
-          Effect.flatMap(Db, (tx) =>
-            insertProjectGraph(tx, {
-              projectId,
-              organizationId: input.organizationId,
-              slug: input.slug,
-              teamIds: input.teamIds,
-              publicKey,
-              platform: input.platform,
-              projectRoot: Option.none(),
-              rejectDuplicateSlug: true,
-            }),
-          ),
-        )
-        return yield* summaryOf(projectId)
+        yield* insertProjectGraph(db, {
+          projectId,
+          organizationId: input.organizationId,
+          slug: input.slug,
+          teamIds: input.teamIds,
+          publicKey,
+          platform: input.platform,
+          projectRoot: Option.none(),
+          rejectDuplicateSlug: true,
+        })
+        return yield* summaryOf(db, projectId)
       }),
       update: Effect.fn("ProjectStore.update")(function* (projectId, input) {
-        const found = yield* database.transaction(
-          Effect.gen(function* () {
-            const tx = yield* Db
-            const [existing] = yield* tx
-              .select({ id: projects.id, organizationId: projects.organizationId })
-              .from(projects)
-              .where(enabledProject(projectId))
-              .limit(1)
-            if (existing === undefined) return false
-            if (Option.isSome(input.slug)) {
-              const conflict = yield* tx
-                .select({ id: projects.id })
-                .from(projects)
-                .where(
-                  and(
-                    eq(projects.organizationId, existing.organizationId),
-                    eq(projects.slug, input.slug.value),
-                    eq(projects.enabled, true),
-                    sql`${projects.id} <> ${projectId}`,
-                  ),
-                )
-                .limit(1)
-              if (conflict.length > 0) {
-                return yield* new InvalidError({ reason: `项目 slug 已存在: ${input.slug.value}` })
-              }
-            }
-            const patch = {
-              ...(Option.isSome(input.slug) ? { slug: input.slug.value } : {}),
-              ...(Option.isSome(input.platform) ? { platform: input.platform.value } : {}),
-            }
-            if (Object.keys(patch).length > 0) {
-              yield* tx.update(projects).set(patch).where(eq(projects.id, projectId))
-            }
-            if (Option.isSome(input.teamIds)) {
-              yield* tx.delete(projectTeams).where(eq(projectTeams.projectId, projectId))
-              yield* tx
-                .insert(projectTeams)
-                .values(input.teamIds.value.map((teamId) => ({ projectId, teamId })))
-            }
-            return true
-          }),
-        )
-        return found ? Option.some(yield* summaryOf(projectId)) : Option.none()
+        const tx = yield* TxDb
+        const [existing] = yield* tx
+          .select({ id: projects.id, organizationId: projects.organizationId })
+          .from(projects)
+          .where(enabledProject(projectId))
+          .limit(1)
+          .pipe(atDatabase)
+        if (existing === undefined) return Option.none()
+        if (Option.isSome(input.slug)) {
+          const conflict = yield* tx
+            .select({ id: projects.id })
+            .from(projects)
+            .where(
+              and(
+                eq(projects.organizationId, existing.organizationId),
+                eq(projects.slug, input.slug.value),
+                eq(projects.enabled, true),
+                sql`${projects.id} <> ${projectId}`,
+              ),
+            )
+            .limit(1)
+            .pipe(atDatabase)
+          if (conflict.length > 0) {
+            return yield* new InvalidError({ reason: `项目 slug 已存在: ${input.slug.value}` })
+          }
+        }
+        const patch = {
+          ...(Option.isSome(input.slug) ? { slug: input.slug.value } : {}),
+          ...(Option.isSome(input.platform) ? { platform: input.platform.value } : {}),
+        }
+        if (Object.keys(patch).length > 0) {
+          yield* tx.update(projects).set(patch).where(eq(projects.id, projectId)).pipe(atDatabase)
+        }
+        if (Option.isSome(input.teamIds)) {
+          yield* tx
+            .delete(projectTeams)
+            .where(eq(projectTeams.projectId, projectId))
+            .pipe(atDatabase)
+          yield* tx
+            .insert(projectTeams)
+            .values(input.teamIds.value.map((teamId) => ({ projectId, teamId })))
+            .pipe(atDatabase)
+        }
+        return Option.some(yield* summaryOf(tx, projectId))
       }),
       remove: Effect.fn("ProjectStore.remove")(function* (projectId) {
-        const result = yield* db
+        const result = yield* (yield* Db)
           .update(projects)
           .set({ enabled: false })
           .where(enabledProject(projectId))
@@ -163,7 +160,7 @@ export const projectStoreLayer = Layer.effect(
       }),
       authorize: Effect.fn("ProjectStore.authorize")(function* (projectId, key) {
         if (key === "") return yield* new DeniedError()
-        const [row] = yield* db
+        const [row] = yield* (yield* Db)
           .select(configSelection)
           .from(projectKeys)
           .innerJoin(projects, eq(projects.id, projectKeys.projectId))
@@ -181,7 +178,7 @@ export const projectStoreLayer = Layer.effect(
         return yield* decodeConfig(row)
       }),
       config: Effect.fn("ProjectStore.config")(function* (projectId) {
-        return yield* db
+        return yield* (yield* Db)
           .select(configSelection)
           .from(projects)
           .where(enabledProject(projectId))
@@ -189,7 +186,7 @@ export const projectStoreLayer = Layer.effect(
           .pipe(atDatabase, Effect.flatMap(decodeConfigFirst))
       }),
       updateConfig: Effect.fn("ProjectStore.updateConfig")(function* (projectId, input) {
-        const [row] = yield* db
+        const [row] = yield* (yield* Db)
           .update(projects)
           .set(projectConfigPatch(input))
           .where(enabledProject(projectId))
@@ -198,10 +195,11 @@ export const projectStoreLayer = Layer.effect(
         return row === undefined ? Option.none() : Option.some(yield* decodeConfig(row))
       }),
       get: Effect.fn("ProjectStore.get")(function* (projectId) {
-        const [row] = yield* db
+        const [row] = yield* (yield* Db)
           .select({
             projectId: projects.id,
             organizationId: projects.organizationId,
+            slug: projects.slug,
             teamIds: teamIdsSelection,
           })
           .from(projects)

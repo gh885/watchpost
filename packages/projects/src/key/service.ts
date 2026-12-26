@@ -1,3 +1,4 @@
+import type { Db } from "@watchpost/postgres"
 import { Context, type Effect, type Option } from "effect"
 
 import type { ProjectId } from "../project/model.ts"
@@ -14,19 +15,22 @@ export type UpdateKeyInput = {
   readonly enabled: Option.Option<boolean>
 }
 
+/** @effect-expect-leaking Db */
 export class ProjectKeyStore extends Context.Service<
   ProjectKeyStore,
   {
-    readonly list: (projectId: ProjectId) => Effect.Effect<readonly ProjectKey[], ProjectKeyError>
-    readonly create: (input: CreateKeyInput) => Effect.Effect<ProjectKey, ProjectKeyError>
+    readonly list: (
+      projectId: ProjectId,
+    ) => Effect.Effect<readonly ProjectKey[], ProjectKeyError, Db>
+    readonly create: (input: CreateKeyInput) => Effect.Effect<ProjectKey, ProjectKeyError, Db>
     readonly update: (
       projectId: ProjectId,
       publicKey: string,
       input: UpdateKeyInput,
-    ) => Effect.Effect<Option.Option<ProjectKey>, ProjectKeyError>
+    ) => Effect.Effect<Option.Option<ProjectKey>, ProjectKeyError, Db>
     readonly remove: (
       projectId: ProjectId,
       publicKey: string,
-    ) => Effect.Effect<boolean, ProjectKeyError>
+    ) => Effect.Effect<boolean, ProjectKeyError, Db>
   }
 >()("watchpost/projects/ProjectKeyStore") {}

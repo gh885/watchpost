@@ -18,6 +18,7 @@ export type AuthenticatedCaller =
 
 export type ResolvedCredential = {
   readonly actor: string
+  readonly actorLabel: string
   readonly scopes: readonly AuthScope[]
   readonly userId: Option.Option<string>
   readonly projectIds: Option.Option<readonly ProjectId[]>
@@ -68,6 +69,7 @@ export const authorizeCaller = Effect.fnUntraced(function* <E, R>(options: {
 }): Effect.fn.Return<ResolvedCredential, E | DeniedError, R> {
   if (options.caller.kind === "token") {
     const { access } = options.caller
+    const actorLabel = access.name === "" ? `token:${access.tokenId}` : access.name
     if (
       options.projectId !== undefined &&
       access.projectIds.length > 0 &&
@@ -82,6 +84,7 @@ export const authorizeCaller = Effect.fnUntraced(function* <E, R>(options: {
       }
       return {
         actor: `token:${access.tokenId}`,
+        actorLabel,
         scopes: access.scopes,
         userId: Option.none(),
         projectIds,
@@ -90,6 +93,7 @@ export const authorizeCaller = Effect.fnUntraced(function* <E, R>(options: {
     const allowed = yield* options.userScopes(access.subject.userId)
     return {
       actor: `user:${access.subject.userId}`,
+      actorLabel,
       scopes: access.scopes.filter((scope) => allowed.includes(scope)),
       userId: Option.some(access.subject.userId),
       projectIds,
@@ -98,6 +102,7 @@ export const authorizeCaller = Effect.fnUntraced(function* <E, R>(options: {
 
   return {
     actor: `user:${options.caller.session.userId}`,
+    actorLabel: options.caller.session.email,
     scopes: yield* options.userScopes(options.caller.session.userId),
     userId: Option.some(options.caller.session.userId),
     projectIds: Option.none(),
@@ -117,5 +122,5 @@ export const requireRole = Effect.fn("auth.requireRole")(function* (
   const session = yield* sessionOf()
   const role = yield* MembershipStore.use((store) => store.role(organizationId, session.userId))
   if (Option.isNone(role)) return yield* new DeniedError()
-  return { role: role.value, userId: session.userId }
+  return { role: role.value, userId: session.userId, email: session.email }
 })

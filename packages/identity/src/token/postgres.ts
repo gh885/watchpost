@@ -38,6 +38,7 @@ const textEncoder = new TextEncoder()
 const decodeTokenRow = decodeRow(
   Schema.Struct({
     id: Schema.String.check(Schema.isUUID()),
+    name: Schema.String,
     userId: Schema.OptionFromNullOr(Schema.String),
     organizationId: Schema.OptionFromNullOr(Schema.String.check(Schema.isUUID())),
     scopes: Schema.Array(AuthScopeSchema),
@@ -75,6 +76,7 @@ export const tokenStoreLayer = Layer.effect(
         const [candidate] = yield* db
           .select({
             id: authTokens.id,
+            name: authTokens.name,
             userId: authTokens.userId,
             organizationId: authTokens.organizationId,
             scopes: authTokens.scopes,
@@ -101,6 +103,7 @@ export const tokenStoreLayer = Layer.effect(
             : yield* new CorruptError({ reason: "token 没有主体" })
         return yield* decodeTokenAccess({
           tokenId: row.id,
+          name: row.name,
           subject,
           scopes: row.scopes,
           projectIds: row.projectIds,

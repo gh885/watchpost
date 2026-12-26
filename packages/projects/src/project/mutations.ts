@@ -1,5 +1,5 @@
 import { InvalidError } from "@watchpost/failure"
-import type { Queryable } from "@watchpost/postgres"
+import { atDatabase, type Queryable } from "@watchpost/postgres"
 import { and, eq, sql } from "drizzle-orm"
 import { Effect, Option } from "effect"
 
@@ -32,17 +32,24 @@ export const insertProjectGraph = (
       projectRoot: Option.getOrNull(input.projectRoot),
     })
     if (input.rejectDuplicateSlug === true) {
-      const inserted = yield* insert.onConflictDoNothing().returning({ id: projects.id })
+      const inserted = yield* insert
+        .onConflictDoNothing()
+        .returning({ id: projects.id })
+        .pipe(atDatabase)
       if (inserted.length === 0) {
         return yield* new InvalidError({ reason: `项目 slug 已存在: ${input.slug}` })
       }
     } else {
-      yield* insert
+      yield* insert.pipe(atDatabase)
     }
     yield* tx
       .insert(projectTeams)
       .values(input.teamIds.map((teamId) => ({ projectId: input.projectId, teamId })))
-    yield* tx.insert(projectKeys).values({ projectId: input.projectId, publicKey: input.publicKey })
+      .pipe(atDatabase)
+    yield* tx
+      .insert(projectKeys)
+      .values({ projectId: input.projectId, publicKey: input.publicKey })
+      .pipe(atDatabase)
     return undefined
   })
 

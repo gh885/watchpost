@@ -5,7 +5,7 @@ import type {
   NotFoundError,
   UnavailableError,
 } from "@watchpost/failure"
-import type { Db } from "@watchpost/postgres"
+import type { Db, TxDb } from "@watchpost/postgres"
 import { Context, type Effect, type Option } from "effect"
 
 import type {
@@ -38,29 +38,32 @@ export type ProjectKeyError = CorruptError | InvalidError | NotFoundError | Unav
 
 export type ProjectError = ProjectKeyError | DeniedError
 
+/** @effect-expect-leaking Db */
 export class ProjectStore extends Context.Service<
   ProjectStore,
   {
     readonly authorize: (
       projectId: ProjectId,
       key: string,
-    ) => Effect.Effect<ProjectConfig, ProjectError>
+    ) => Effect.Effect<ProjectConfig, ProjectError, Db>
     readonly config: (
       projectId: ProjectId,
     ) => Effect.Effect<Option.Option<ProjectConfig>, ProjectError, Db>
     readonly updateConfig: (
       projectId: ProjectId,
       input: UpdateProjectConfigInput,
-    ) => Effect.Effect<Option.Option<ProjectConfig>, ProjectError>
-    readonly get: (projectId: ProjectId) => Effect.Effect<ProjectDescriptor, ProjectError>
+    ) => Effect.Effect<Option.Option<ProjectConfig>, ProjectError, Db>
+    readonly get: (projectId: ProjectId) => Effect.Effect<ProjectDescriptor, ProjectError, Db>
     readonly list: (
       organizationId: OrganizationId,
-    ) => Effect.Effect<readonly ProjectSummary[], ProjectError>
-    readonly create: (input: CreateProjectInput) => Effect.Effect<ProjectSummary, ProjectError>
+    ) => Effect.Effect<readonly ProjectSummary[], ProjectError, Db>
+    readonly create: (
+      input: CreateProjectInput,
+    ) => Effect.Effect<ProjectSummary, ProjectError, TxDb>
     readonly update: (
       projectId: ProjectId,
       input: UpdateProjectInput,
-    ) => Effect.Effect<Option.Option<ProjectSummary>, ProjectError>
-    readonly remove: (projectId: ProjectId) => Effect.Effect<boolean, ProjectError>
+    ) => Effect.Effect<Option.Option<ProjectSummary>, ProjectError, TxDb>
+    readonly remove: (projectId: ProjectId) => Effect.Effect<boolean, ProjectError, Db>
   }
 >()("watchpost/projects/ProjectStore") {}

@@ -330,11 +330,11 @@ const registerMember = Effect.fnUntraced(function* (input: {
 })
 
 const createProject = (organizationId: OrganizationId, slug: string, teamIds: readonly TeamId[]) =>
-  Effect.flatMap(ProjectStore, (projects) =>
-    projects
-      .create({ organizationId, slug: decodeSlug(slug), platform: Option.none(), teamIds })
-      .pipe(Effect.orDie),
-  )
+  inTx(
+    Effect.flatMap(ProjectStore, (projects) =>
+      projects.create({ organizationId, slug: decodeSlug(slug), platform: Option.none(), teamIds }),
+    ),
+  ).pipe(Effect.orDie)
 
 const createProjectWithoutTeams = Effect.fnUntraced(function* (
   organizationId: OrganizationId,

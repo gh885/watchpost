@@ -77,6 +77,7 @@ export type ProjectConfig = typeof ProjectConfigSchema.Type
 export const ProjectDescriptorSchema = Schema.Struct({
   projectId: ProjectIdSchema,
   organizationId: OrganizationIdSchema,
+  slug: SlugSchema,
   teamIds: Schema.Array(TeamIdSchema),
 })
 export type ProjectDescriptor = typeof ProjectDescriptorSchema.Type

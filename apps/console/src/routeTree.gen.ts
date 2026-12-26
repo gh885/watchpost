@@ -35,6 +35,7 @@ import { Route as AppProjectTracesIndexRouteImport } from './routes/_app/_projec
 import { Route as AppProjectTracesTraceIdRouteImport } from './routes/_app/_project/traces/$traceId'
 import { Route as AppSettingsAccountSectionRouteImport } from './routes/_app/settings/account/$section'
 import { Route as AppSettingsOrganizationSectionRouteImport } from './routes/_app/settings/organization/$section'
+import { Route as AppSettingsOrganizationAuditLogRouteImport } from './routes/_app/settings/organization/audit-log'
 import { Route as AppSettingsOrganizationProjectsRouteImport } from './routes/_app/settings/organization/projects'
 import { Route as AppSettingsOrganizationStatsRouteImport } from './routes/_app/settings/organization/stats'
 import { Route as AppSettingsProjectsProjectIdRouteImport } from './routes/_app/settings/projects/$projectId'
@@ -187,6 +188,12 @@ const AppSettingsOrganizationSectionRoute =
     path: '/$section',
     getParentRoute: () => AppSettingsOrganizationRoute,
   } as any)
+const AppSettingsOrganizationAuditLogRoute =
+  AppSettingsOrganizationAuditLogRouteImport.update({
+    id: '/audit-log',
+    path: '/audit-log',
+    getParentRoute: () => AppSettingsOrganizationRoute,
+  } as any)
 const AppSettingsOrganizationProjectsRoute =
   AppSettingsOrganizationProjectsRouteImport.update({
     id: '/projects',
@@ -321,6 +328,7 @@ export interface FileRoutesByFullPath {
   '/traces/$traceId': typeof AppProjectTracesTraceIdRoute
   '/settings/account/$section': typeof AppSettingsAccountSectionRoute
   '/settings/organization/$section': typeof AppSettingsOrganizationSectionRoute
+  '/settings/organization/audit-log': typeof AppSettingsOrganizationAuditLogRoute
   '/settings/organization/projects': typeof AppSettingsOrganizationProjectsRouteWithChildren
   '/settings/organization/stats': typeof AppSettingsOrganizationStatsRoute
   '/settings/projects/$projectId': typeof AppSettingsProjectsProjectIdRouteWithChildren
@@ -361,6 +369,7 @@ export interface FileRoutesByTo {
   '/traces/$traceId': typeof AppProjectTracesTraceIdRoute
   '/settings/account/$section': typeof AppSettingsAccountSectionRoute
   '/settings/organization/$section': typeof AppSettingsOrganizationSectionRoute
+  '/settings/organization/audit-log': typeof AppSettingsOrganizationAuditLogRoute
   '/settings/organization/stats': typeof AppSettingsOrganizationStatsRoute
   '/events': typeof AppProjectEventsIndexRoute
   '/issues': typeof AppProjectIssuesIndexRoute
@@ -407,6 +416,7 @@ export interface FileRoutesById {
   '/_app/_project/traces/$traceId': typeof AppProjectTracesTraceIdRoute
   '/_app/settings/account/$section': typeof AppSettingsAccountSectionRoute
   '/_app/settings/organization/$section': typeof AppSettingsOrganizationSectionRoute
+  '/_app/settings/organization/audit-log': typeof AppSettingsOrganizationAuditLogRoute
   '/_app/settings/organization/projects': typeof AppSettingsOrganizationProjectsRouteWithChildren
   '/_app/settings/organization/stats': typeof AppSettingsOrganizationStatsRoute
   '/_app/settings/projects/$projectId': typeof AppSettingsProjectsProjectIdRouteWithChildren
@@ -453,6 +463,7 @@ export interface FileRouteTypes {
     | '/traces/$traceId'
     | '/settings/account/$section'
     | '/settings/organization/$section'
+    | '/settings/organization/audit-log'
     | '/settings/organization/projects'
     | '/settings/organization/stats'
     | '/settings/projects/$projectId'
@@ -493,6 +504,7 @@ export interface FileRouteTypes {
     | '/traces/$traceId'
     | '/settings/account/$section'
     | '/settings/organization/$section'
+    | '/settings/organization/audit-log'
     | '/settings/organization/stats'
     | '/events'
     | '/issues'
@@ -538,6 +550,7 @@ export interface FileRouteTypes {
     | '/_app/_project/traces/$traceId'
     | '/_app/settings/account/$section'
     | '/_app/settings/organization/$section'
+    | '/_app/settings/organization/audit-log'
     | '/_app/settings/organization/projects'
     | '/_app/settings/organization/stats'
     | '/_app/settings/projects/$projectId'
@@ -751,6 +764,13 @@ declare module '@tanstack/react-router' {
       path: '/$section'
       fullPath: '/settings/organization/$section'
       preLoaderRoute: typeof AppSettingsOrganizationSectionRouteImport
+      parentRoute: typeof AppSettingsOrganizationRoute
+    }
+    '/_app/settings/organization/audit-log': {
+      id: '/_app/settings/organization/audit-log'
+      path: '/audit-log'
+      fullPath: '/settings/organization/audit-log'
+      preLoaderRoute: typeof AppSettingsOrganizationAuditLogRouteImport
       parentRoute: typeof AppSettingsOrganizationRoute
     }
     '/_app/settings/organization/projects': {
@@ -996,6 +1016,7 @@ const AppSettingsOrganizationProjectsRouteWithChildren =
 
 interface AppSettingsOrganizationRouteChildren {
   AppSettingsOrganizationSectionRoute: typeof AppSettingsOrganizationSectionRoute
+  AppSettingsOrganizationAuditLogRoute: typeof AppSettingsOrganizationAuditLogRoute
   AppSettingsOrganizationProjectsRoute: typeof AppSettingsOrganizationProjectsRouteWithChildren
   AppSettingsOrganizationStatsRoute: typeof AppSettingsOrganizationStatsRoute
 }
@@ -1003,6 +1024,7 @@ interface AppSettingsOrganizationRouteChildren {
 const AppSettingsOrganizationRouteChildren: AppSettingsOrganizationRouteChildren =
   {
     AppSettingsOrganizationSectionRoute: AppSettingsOrganizationSectionRoute,
+    AppSettingsOrganizationAuditLogRoute: AppSettingsOrganizationAuditLogRoute,
     AppSettingsOrganizationProjectsRoute:
       AppSettingsOrganizationProjectsRouteWithChildren,
     AppSettingsOrganizationStatsRoute: AppSettingsOrganizationStatsRoute,
