@@ -4,6 +4,7 @@ import {
   LevelSchema,
   LocationSchema,
   RawEventSchema,
+  TimestampSchema,
 } from "@watchpost/events/interfaces"
 import { IssueIdSchema } from "@watchpost/issues"
 import { ProjectIdSchema } from "@watchpost/projects"
@@ -28,7 +29,7 @@ export const EventSummarySchema = Schema.Struct({
   environment: optionalString,
   release: optionalString,
   timestamp: EventSchema.fields.timestamp,
-  received_at: Schema.Finite,
+  received_at: TimestampSchema,
   title: Schema.String,
   location: Schema.OptionFromNullOr(LocationSchema),
   transaction: optionalString,
@@ -46,7 +47,7 @@ export const StoredEventSchema = Schema.Struct({
   event: EventSchema,
   raw: RawEventSchema,
   issue_id: IssueIdSchema,
-  received_at: Schema.Finite,
+  received_at: TimestampSchema,
   config_revision: Schema.Int,
   grouping: GroupingSchema,
 }).annotate({

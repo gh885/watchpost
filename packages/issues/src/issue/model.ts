@@ -3,6 +3,7 @@ import {
   EventTypeSchema,
   LevelSchema,
   LocationSchema,
+  TimestampSchema,
   TraceIdSchema,
   type Location,
 } from "@watchpost/events/interfaces"
@@ -12,9 +13,20 @@ import { Option, Schema } from "effect"
 const optString = Schema.OptionFromNullOr(Schema.String)
 const optInt = Schema.OptionFromNullOr(Schema.Int)
 const optFinite = Schema.OptionFromNullOr(Schema.Finite)
+const optTimestamp = Schema.OptionFromNullOr(TimestampSchema)
 
 export const IssueIdSchema = Schema.String.check(Schema.isUUID()).pipe(Schema.brand("IssueId"))
 export type IssueId = typeof IssueIdSchema.Type
+
+export const IssueOccurrenceIdSchema = Schema.String.check(Schema.isUUID()).pipe(
+  Schema.brand("IssueOccurrenceId"),
+)
+export type IssueOccurrenceId = typeof IssueOccurrenceIdSchema.Type
+
+export const SavedIssueViewIdSchema = Schema.String.check(Schema.isUUID()).pipe(
+  Schema.brand("SavedIssueViewId"),
+)
+export type SavedIssueViewId = typeof SavedIssueViewIdSchema.Type
 
 export const ISSUE_CATEGORY_VALUES = ["error", "performance"] as const
 export const IssueCategorySchema = Schema.Literals(ISSUE_CATEGORY_VALUES)
@@ -68,7 +80,7 @@ export const IssueEvidenceDataSchema = Schema.Struct({
 export type IssueEvidenceData = typeof IssueEvidenceDataSchema.Type
 
 export const IssueOccurrenceSchema = Schema.Struct({
-  id: Schema.String.check(Schema.isUUID()),
+  id: IssueOccurrenceIdSchema,
   project_id: ProjectIdSchema,
   issue_id: IssueIdSchema,
   event_id: EventIdSchema,
@@ -79,8 +91,8 @@ export const IssueOccurrenceSchema = Schema.Struct({
   evidence_display: Schema.Array(IssueEvidenceDisplaySchema),
   environment: optString,
   release: optString,
-  timestamp: Schema.Finite,
-  received_at: Schema.Finite,
+  timestamp: TimestampSchema,
+  received_at: TimestampSchema,
 }).annotate({
   identifier: "IssueOccurrence",
   title: "问题出现记录",
@@ -157,7 +169,7 @@ export const IssueSchema = Schema.Struct({
   level: Schema.OptionFromNullOr(LevelSchema),
   status: IssueStatusSchema,
   priority: IssuePrioritySchema,
-  ignore_until: optFinite,
+  ignore_until: optTimestamp,
   ignore_count: optInt,
   ignore_window: optInt,
   ignore_user_count: optInt,
@@ -168,17 +180,17 @@ export const IssueSchema = Schema.Struct({
   period_count: optInt,
   period_user_count: optInt,
   trend: Schema.OptionFromNullOr(Schema.Array(Schema.Int)),
-  trend_start: optFinite,
+  trend_start: optTimestamp,
   trend_interval: optFinite,
-  first_seen: Schema.Finite,
-  last_seen: Schema.Finite,
+  first_seen: TimestampSchema,
+  last_seen: TimestampSchema,
 }).annotate({ identifier: "Issue", title: "问题", description: "归组后的错误或性能问题" })
 export type Issue = typeof IssueSchema.Type
 
 export const IssueTagValueSchema = Schema.Struct({
   value: Schema.String,
   count: Schema.Int,
-  last_seen: Schema.Finite,
+  last_seen: TimestampSchema,
 }).annotate({ identifier: "IssueTagValue", title: "标签值", description: "问题标签值及计数" })
 export type IssueTagValue = typeof IssueTagValueSchema.Type
 
@@ -234,7 +246,7 @@ export type SavedIssueViewInput = typeof SavedIssueViewInputSchema.Type
 
 export const SavedIssueViewSchema = Schema.Struct({
   ...SavedIssueViewInputSchema.fields,
-  id: Schema.String.check(Schema.isUUID()),
+  id: SavedIssueViewIdSchema,
   project_id: ProjectIdSchema,
   owner_id: Schema.String,
 }).annotate({
@@ -257,7 +269,7 @@ export type IssueMergeResult = typeof IssueMergeResultSchema.Type
 export const MergedIssueSchema = Schema.Struct({
   id: IssueIdSchema,
   title: Schema.String,
-  merged_at: Schema.Finite,
+  merged_at: TimestampSchema,
   actor_id: optString,
 }).annotate({
   identifier: "MergedIssue",

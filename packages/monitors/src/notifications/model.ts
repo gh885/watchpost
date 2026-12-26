@@ -82,8 +82,13 @@ export type MonitorNotificationPayload = typeof MonitorNotificationPayloadSchema
 
 const MonitorUuidSchema = Schema.String.check(Schema.isUUID())
 
+export const MonitorDeliveryRecordIdSchema = Schema.String.check(Schema.isUUID()).pipe(
+  Schema.brand("MonitorDeliveryRecordId"),
+)
+export type MonitorDeliveryRecordId = typeof MonitorDeliveryRecordIdSchema.Type
+
 export const MonitorDeliveryRecordSchema = Schema.Struct({
-  id: Schema.String,
+  id: MonitorDeliveryRecordIdSchema,
   projectId: ProjectIdSchema,
   monitorKind: MonitorKindSchema,
   monitorId: MonitorUuidSchema,

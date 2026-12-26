@@ -366,7 +366,10 @@ const issueToken = (options: {
     scopes: [...options.scopes],
     projectIds: [...(options.projectIds ?? [])],
     expiresInDays: Option.fromUndefinedOr(options.expiresInDays),
-  }).pipe(Effect.orDie)
+  }).pipe(
+    Effect.orDie,
+    Effect.map((issued) => ({ ...issued, token: Redacted.value(issued.token) })),
+  )
 
 const seedIssue = Effect.fnUntraced(function* (projectId: ProjectId, index: number) {
   const issues = yield* IssueStore
@@ -1216,26 +1219,27 @@ withTestPostgresLayer(
                   projectIds: [...validCreateBody.projectIds],
                 },
               })
+              const issuedToken = Redacted.value(issued.token)
 
               yield* env.expectStatus(
                 403,
                 "GET",
                 "/api/tokens",
-                { cookie: memberInS1.cookie, bearer: issued.token },
+                { cookie: memberInS1.cookie, bearer: issuedToken },
                 "携带 Bearer 时必须拒绝列举 token",
               )
               yield* env.expectStatus(
                 403,
                 "POST",
                 "/api/tokens",
-                { cookie: memberInS1.cookie, bearer: issued.token, body: validCreateBody },
+                { cookie: memberInS1.cookie, bearer: issuedToken, body: validCreateBody },
                 "携带 Bearer 时禁止签发新 token",
               )
               yield* env.expectStatus(
                 403,
                 "DELETE",
                 `/api/tokens/${issued.tokenId}`,
-                { cookie: memberInS1.cookie, bearer: issued.token },
+                { cookie: memberInS1.cookie, bearer: issuedToken },
                 "携带 Bearer 时禁止吊销 token",
               )
               yield* env.expectStatus(
@@ -1277,7 +1281,7 @@ withTestPostgresLayer(
                 200,
                 "GET",
                 `/api/${projS1.projectId}/issues`,
-                { bearer: issued.token },
+                { bearer: issuedToken },
                 "他人尝试吊销后，原个人令牌必须仍然有效",
               )
             }),

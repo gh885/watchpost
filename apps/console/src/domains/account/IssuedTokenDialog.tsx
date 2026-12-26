@@ -1,3 +1,4 @@
+import { Redacted } from "effect"
 import { useTranslation } from "react-i18next"
 
 import { copyWithToast } from "#/shared/clipboard.ts"
@@ -16,10 +17,11 @@ export function IssuedTokenDialog({
   token,
   onClose,
 }: {
-  readonly token: string | undefined
+  readonly token: Redacted.Redacted | undefined
   readonly onClose: () => void
 }) {
   const { t } = useTranslation("settings")
+  const value = token === undefined ? "" : Redacted.value(token)
   return (
     <Dialog
       open={token !== undefined}
@@ -35,11 +37,11 @@ export function IssuedTokenDialog({
           <AlertDescription>{t("tokens.issued.warning")}</AlertDescription>
         </Alert>
         <CopyableInput
-          value={token ?? ""}
+          value={value}
           copyLabel={t("tokens.issued.copy")}
           onCopy={() => {
             if (token !== undefined) {
-              void copyWithToast(token, t("tokens.copied"), t("tokens.copyFailed"))
+              void copyWithToast(value, t("tokens.copied"), t("tokens.copyFailed"))
             }
           }}
         />

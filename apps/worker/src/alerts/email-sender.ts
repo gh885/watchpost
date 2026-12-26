@@ -1,15 +1,18 @@
 import type { SmtpConfig } from "@watchpost/runtime"
-import { Context, Data, Effect, Layer, Option, Predicate, Redacted } from "effect"
+import { Context, Effect, Layer, Option, Predicate, Redacted, Schema } from "effect"
 import { createTransport } from "nodemailer"
 
 import type { DeliveryExecution } from "../delivery-lifecycle.ts"
 
 const SMTP_TIMEOUT_MS = 10_000
 
-class SmtpDeliveryError extends Data.TaggedError("SmtpDeliveryError")<{
-  readonly code: Option.Option<number>
-  readonly cause: unknown
-}> {}
+class SmtpDeliveryError extends Schema.TaggedError<
+  SmtpDeliveryError,
+  { readonly brand: unique symbol }
+>()("SmtpDeliveryError", {
+  code: Schema.OptionFromNullOr(Schema.Int),
+  cause: Schema.Unknown,
+}) {}
 
 const smtpResponseCode = (cause: unknown): Option.Option<number> => {
   if (!Predicate.isObject(cause) || !("responseCode" in cause)) return Option.none()

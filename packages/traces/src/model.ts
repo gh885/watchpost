@@ -1,6 +1,7 @@
 import {
   EventIdSchema,
   SpanIdSchema,
+  TimestampSchema,
   TraceIdSchema,
   type SpanId,
   type TraceId,
@@ -49,8 +50,8 @@ export const TraceSpanSchema = Schema.Struct({
   is_transaction: Schema.Boolean,
   op: optionalString,
   description: optionalString,
-  start_timestamp: Schema.Finite,
-  end_timestamp: Schema.Finite,
+  start_timestamp: TimestampSchema,
+  end_timestamp: TimestampSchema,
   status: optionalString,
   tags: Schema.Record(Schema.String, Schema.String),
   measurements: Schema.Record(Schema.String, Schema.Finite),
@@ -109,7 +110,7 @@ export const WebVitalSummarySchema = Schema.Struct({
 export type WebVitalSummary = typeof WebVitalSummarySchema.Type
 
 export const PerformanceBucketSchema = Schema.Struct({
-  timestamp: Schema.Int,
+  timestamp: TimestampSchema,
   count: Schema.Int,
   tpm: Schema.Finite,
   avg: Schema.Finite,
@@ -128,8 +129,8 @@ export const PerformanceBucketSchema = Schema.Struct({
 export type PerformanceBucket = typeof PerformanceBucketSchema.Type
 
 export const TransactionStatsSchema = Schema.Struct({
-  start: Schema.Int,
-  end: Schema.Int,
+  start: TimestampSchema,
+  end: TimestampSchema,
   interval_seconds: Schema.Int,
   overview: TransactionOverviewSchema,
   vitals: Schema.Array(WebVitalSummarySchema),
@@ -148,8 +149,8 @@ export const TransactionEventItemSchema = Schema.Struct({
   transaction: Schema.String,
   op: optionalString,
   status: optionalString,
-  start_timestamp: Schema.Finite,
-  end_timestamp: Schema.Finite,
+  start_timestamp: TimestampSchema,
+  end_timestamp: TimestampSchema,
   duration_ms: Schema.Finite,
   release: optionalString,
   environment: optionalString,
@@ -182,8 +183,8 @@ export const TraceSummaryItemSchema = Schema.Struct({
   name: optionalString,
   op: optionalString,
   status: optionalString,
-  start_timestamp: Schema.Finite,
-  end_timestamp: Schema.Finite,
+  start_timestamp: TimestampSchema,
+  end_timestamp: TimestampSchema,
   duration_ms: Schema.Finite,
   root_duration_ms: optionalFinite,
   span_count: Schema.Int,

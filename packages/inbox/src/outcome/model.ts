@@ -1,3 +1,4 @@
+import { TimestampSchema } from "@watchpost/events/interfaces"
 import { ProjectIdSchema } from "@watchpost/projects"
 import { Schema } from "effect"
 
@@ -31,7 +32,7 @@ export const UsageOutcomeSchema = Schema.Literals(USAGE_OUTCOME_VALUES)
 export type UsageOutcome = typeof UsageOutcomeSchema.Type
 
 export const UsageBucketSchema = Schema.Struct({
-  start: Schema.Finite,
+  start: TimestampSchema,
   accepted: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
   rate_limited: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
   invalid: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
@@ -91,8 +92,8 @@ export const UsageGroupSchema = Schema.Struct({
 export type UsageGroup = typeof UsageGroupSchema.Type
 
 export const UsageSeriesSchema = Schema.Struct({
-  start: Schema.Finite,
-  end: Schema.Finite,
+  start: TimestampSchema,
+  end: TimestampSchema,
   intervalSeconds: Schema.Int,
   intervals: Schema.Array(Schema.Finite),
   groups: Schema.Array(UsageGroupSchema),

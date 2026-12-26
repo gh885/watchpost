@@ -1,3 +1,4 @@
+import { TimestampSchema } from "@watchpost/events/interfaces"
 import {
   type Queryable,
   atDatabase,
@@ -36,8 +37,8 @@ const decodeProjectSummaries = decodeRows(
     projectId: ProjectIdSchema,
     slug: Schema.String,
     newGroups: Schema.Int,
-    firstSeen: Schema.Finite,
-    lastSeen: Schema.Finite,
+    firstSeen: TimestampSchema,
+    lastSeen: TimestampSchema,
   }),
 )
 

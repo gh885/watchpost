@@ -235,7 +235,7 @@ export const provisionBaseTenant = (
       projectSlug,
       publicKey: project.publicKey,
       dsn: dsnOf(stack.relayUrl, { projectId, publicKey: project.publicKey }),
-      token: token.token,
+      token: Redacted.value(token.token),
     }
   }).pipe(Effect.provideContext(stack.context), Effect.orDie)
 

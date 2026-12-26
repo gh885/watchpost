@@ -17,8 +17,11 @@ export const TokenSubjectSchema = Schema.Union([
   .pipe(Schema.toTaggedUnion("kind"))
 export type TokenSubject = typeof TokenSubjectSchema.Type
 
+export const TokenIdSchema = Schema.String.check(Schema.isUUID()).pipe(Schema.brand("TokenId"))
+export type TokenId = typeof TokenIdSchema.Type
+
 export const TokenAccessSchema = Schema.Struct({
-  tokenId: Schema.String,
+  tokenId: TokenIdSchema,
   name: Schema.String,
   subject: TokenSubjectSchema,
   scopes: Schema.Array(AuthScopeSchema),
@@ -31,7 +34,7 @@ export const TokenAccessSchema = Schema.Struct({
 export type TokenAccess = typeof TokenAccessSchema.Type
 
 export const UserTokenSchema = Schema.Struct({
-  tokenId: Schema.String.check(Schema.isUUID()),
+  tokenId: TokenIdSchema,
   name: Schema.String,
   scopes: Schema.Array(AuthScopeSchema),
   projectIds: Schema.Array(ProjectIdSchema),
@@ -46,7 +49,7 @@ export type UserToken = typeof UserTokenSchema.Type
 
 export const IssuedUserTokenSchema = Schema.Struct({
   ...UserTokenSchema.fields,
-  token: Schema.String,
+  token: Schema.RedactedFromValue(Schema.String),
 }).annotate({
   identifier: "IssuedUserToken",
   title: "新签发用户令牌",

@@ -5,6 +5,7 @@ import {
   MAX_FEEDBACK_MESSAGE_LENGTH,
   MAX_FEEDBACK_NAME_LENGTH,
   MAX_FEEDBACK_URL_LENGTH,
+  TimestampSchema,
 } from "@watchpost/events/interfaces"
 import { IssueIdSchema } from "@watchpost/issues"
 import { ProjectIdSchema } from "@watchpost/projects"
@@ -41,8 +42,8 @@ const feedbackRecordFields = {
   environment: optString,
   release: optString,
   status: FeedbackStatusSchema,
-  timestamp: Schema.Finite,
-  received_at: Schema.Finite,
+  timestamp: TimestampSchema,
+  received_at: TimestampSchema,
 }
 
 export const UserFeedbackRecordSchema = Schema.Struct(feedbackRecordFields).annotate({

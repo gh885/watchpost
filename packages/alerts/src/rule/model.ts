@@ -51,7 +51,7 @@ export const AlertRuleSchema = Schema.Struct({
   throttle_seconds: AlertThrottleSecondsSchema,
   enabled: Schema.Boolean,
   actions: Schema.Array(AlertActionSchema),
-  created_at: Schema.Finite,
+  created_at: TimestampSchema,
 }).annotate({ identifier: "AlertRule", title: "告警规则", description: "项目的告警规则定义" })
 export type AlertRule = typeof AlertRuleSchema.Type
 
@@ -62,8 +62,13 @@ export type Occurrence = {
   readonly environment: Option.Option<string>
 }
 
+export const AlertHitIdSchema = Schema.String.check(Schema.isUUID()).pipe(
+  Schema.brand("AlertHitId"),
+)
+export type AlertHitId = typeof AlertHitIdSchema.Type
+
 export const AlertHitSchema = Schema.Struct({
-  id: Schema.String,
+  id: AlertHitIdSchema,
   ruleId: AlertRuleIdSchema,
   ruleName: Schema.String,
   projectId: ProjectIdSchema,

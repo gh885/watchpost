@@ -1,5 +1,5 @@
 import { CHECKIN_ENVELOPE_STATUS_VALUES, CheckInMonitorScheduleSchema } from "@watchpost/envelope"
-import { EventIdSchema, TraceIdSchema } from "@watchpost/events/interfaces"
+import { EventIdSchema, TimestampSchema, TraceIdSchema } from "@watchpost/events/interfaces"
 import { ProjectIdSchema } from "@watchpost/projects"
 import { Schema } from "effect"
 
@@ -27,7 +27,7 @@ export const IngestAttachmentPayloadSchema = Schema.Struct({
   filename: Schema.String,
   attachmentType: Schema.String,
   contentType: optString,
-  receivedAt: Schema.Finite,
+  receivedAt: TimestampSchema,
 })
 
 export const IngestFeedbackPayloadSchema = Schema.Struct({
@@ -43,8 +43,8 @@ export const IngestFeedbackPayloadSchema = Schema.Struct({
   url: optString,
   environment: optString,
   release: optString,
-  timestamp: Schema.Finite,
-  receivedAt: Schema.Finite,
+  timestamp: TimestampSchema,
+  receivedAt: TimestampSchema,
 })
 
 export const IngestCheckInPayloadSchema = Schema.Struct({
@@ -60,7 +60,7 @@ export const IngestCheckInPayloadSchema = Schema.Struct({
   release: optString,
   traceId: Schema.OptionFromNullOr(TraceIdSchema),
   monitorConfig: Schema.OptionFromNullOr(IngestCheckInMonitorConfigSchema),
-  receivedAt: Schema.Finite,
+  receivedAt: TimestampSchema,
 })
 
 export const IngestItemPayloadSchema = Schema.Union([

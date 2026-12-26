@@ -74,7 +74,7 @@ export const IssueActionSchema = Schema.Union([
 export type IssueAction = typeof IssueActionSchema.Type
 
 export const ActionPositionSchema = Schema.Struct({
-  occurredAt: Schema.Finite,
+  occurredAt: TimestampSchema,
   id: Schema.Int.check(Schema.isGreaterThanOrEqualTo(0)),
 }).annotate({ identifier: "ActionPosition", title: "操作位置", description: "操作日志的分页位置" })
 export type ActionPosition = typeof ActionPositionSchema.Type

@@ -73,12 +73,14 @@ export {
 export {
   MONITOR_NOTIFICATION_EVENT_VALUES,
   MONITOR_NOTIFICATION_PAYLOAD_VERSION,
+  MonitorDeliveryRecordIdSchema,
   MonitorDeliveryRecordSchema,
   MonitorNotificationEventSchema,
   MonitorNotificationPayloadSchema,
   formatMonitorEmail,
   type FormattedMonitorEmail,
   type MonitorDeliveryRecord,
+  type MonitorDeliveryRecordId,
   type MonitorNotificationEvent,
   type MonitorNotificationPayload,
 } from "./notifications/model.ts"

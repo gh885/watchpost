@@ -16,6 +16,7 @@ import { bindAuth, sessionCookieHeaders } from "../session/auth.ts"
 import type { IdentityError } from "../session/service.ts"
 import { users } from "../session/tables.ts"
 import { issueAuthToken } from "../token/issue.ts"
+import type { TokenId } from "../token/model.ts"
 import { organizations } from "./tables.ts"
 
 export type ProvisionIdentityInput = {
@@ -94,9 +95,9 @@ export type ProvisionTokenInput = {
 }
 
 export type ProvisionedToken = {
-  readonly tokenId: string
+  readonly tokenId: TokenId
   readonly scopes: readonly AuthScope[]
-  readonly token: string
+  readonly token: Redacted.Redacted
 }
 
 const invalid = (reason: string) => new InvalidError({ reason })

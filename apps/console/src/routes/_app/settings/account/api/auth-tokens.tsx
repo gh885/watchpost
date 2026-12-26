@@ -1,6 +1,6 @@
 import { useSuspenseQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
-import { Option } from "effect"
+import { Option, type Redacted } from "effect"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -25,7 +25,7 @@ export const Route = createFileRoute("/_app/settings/account/api/auth-tokens")({
 
 type TokenDialog =
   | { readonly kind: "idle" | "create" }
-  | { readonly kind: "issued"; readonly token: string }
+  | { readonly kind: "issued"; readonly token: Redacted.Redacted }
   | { readonly kind: "revoke"; readonly tokenId: string }
 
 function TokensRoute() {

@@ -15,12 +15,15 @@ import {
 import { CronMonitorStore } from "@watchpost/monitors/service"
 import { Database } from "@watchpost/postgres"
 import { nowEpochSeconds } from "@watchpost/runtime/runtime"
-import { Data, Effect, Layer, Option } from "effect"
+import { Effect, Layer, Option, Schema } from "effect"
 
 import { queueConsumer } from "../polling.ts"
 import { runWithLeaseTimeout } from "./failure.ts"
 
-class ItemLeaseLost extends Data.TaggedError("ItemLeaseLost") {}
+class ItemLeaseLost extends Schema.TaggedError<ItemLeaseLost, { readonly brand: unique symbol }>()(
+  "ItemLeaseLost",
+  {},
+) {}
 
 type ItemProcessResult =
   | { readonly kind: "lease_lost" }
