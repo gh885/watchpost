@@ -4,8 +4,11 @@ import { env } from "node:process"
 import { antipattern, correctness, strict } from "@effect/tsgo/oxlint-presets"
 import { RECOMMENDED_RULES } from "oxlint-plugin-react-doctor"
 import { defineConfig } from "vite-plus"
+import { configDefaults } from "vite-plus/test/config"
 
 const isCi = env.CI !== undefined && env.CI !== "" && env.CI !== "false" && env.CI !== "0"
+const changedTestBase = env.WATCHPOST_TEST_BASE?.match(/^[a-f\d]{40}$/u)?.[0]
+const changedTestArgs = changedTestBase === undefined ? "" : ` --changed ${changedTestBase}`
 
 const effectImportRestriction = {
   group: ["effect/[A-Z]*"],
@@ -141,6 +144,8 @@ const consoleImportRestrictions = {
       group: [
         "@watchpost/alerts",
         "@watchpost/alerts/*",
+        "@watchpost/audit",
+        "@watchpost/audit/*",
         "@watchpost/artifacts",
         "@watchpost/artifacts/*",
         "@watchpost/envelope",
@@ -165,6 +170,8 @@ const consoleImportRestrictions = {
         "@watchpost/releases/*",
         "@watchpost/search",
         "@watchpost/search/*",
+        "@watchpost/testing",
+        "@watchpost/testing/*",
         "@watchpost/traces",
         "@watchpost/traces/*",
         "@watchpost/wire",
@@ -734,8 +741,9 @@ export default defineConfig({
         },
       },
       "test:unit": {
-        command: "vp test --project unit",
+        command: `vp test --project unit${changedTestArgs}`,
         cache: {
+          env: ["WATCHPOST_TEST_BASE"],
           input: [
             { auto: true },
             "!.fallow/**",
@@ -753,9 +761,9 @@ export default defineConfig({
         },
       },
       "test:integration": {
-        command: "vp test --project integration --maxWorkers 6",
+        command: `vp test --project integration --maxWorkers 6${changedTestArgs}`,
         cache: {
-          env: ["TEST_DATABASE_URL"],
+          env: ["TEST_DATABASE_URL", "WATCHPOST_TEST_BASE"],
           input: [
             { auto: true },
             "!.fallow/**",
@@ -835,7 +843,17 @@ export default defineConfig({
   test: {
     passWithNoTests: true,
     allowOnly: !isCi,
-    reporters: isCi ? ["default", "github-actions"] : ["default"],
+    ...(isCi ? { reporters: ["default", "github-actions"] } : {}),
+    forceRerunTriggers: [
+      ...configDefaults.forceRerunTriggers,
+      "**/tsconfig*.json",
+      "**/pnpm-lock.yaml",
+      "**/pnpm-workspace.yaml",
+      "**/.github/workflows/**",
+      "**/drizzle/**",
+      "**/tests/fixtures/**",
+      "**/packages/testing/src/**",
+    ],
     coverage: {
       provider: "v8",
       include: ["apps/*/src/**/*.{ts,tsx}", "packages/*/src/**/*.ts"],

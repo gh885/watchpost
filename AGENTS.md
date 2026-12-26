@@ -5,6 +5,7 @@
 - 交流、文档与提交信息用中文（Conventional Commits 前缀），简短直白；提交前删改过时文档，不叠加。
 - 文档分工：包内 `AGENTS.md` 只写代码表达不了的约束；`README.md` 写运行事实；`docs/` 写协议、不变量与取舍，阶段目标与缺口只记 `docs/roadmap.md`。
 - GitHub Flow：从 `main` 开短期分支，提交与推送可直接做，开 PR 前先征得用户同意；开 PR 前跑 `vp run ready`，并确认 `fallow audit` 与 `fallow security --gate new` 通过。
+- 快速反馈用 `vp check --fix` 与 `vp test run --since-last-run`；选取为空或不确定时跑全量，收尾必须跑 `vp run ready` 与 `vp run test:browser`，不以增量结果代替完整门禁；缓存排查用 `vp run --dry-run --json <task>`。
 - 本地环境：`vp run` 不透传环境变量，入口自读 `.env`；本地库只用仓库 `compose.yaml` 与 `.env`（WSL Docker 用 `wsl.exe -- docker compose ps` 查看），不连共享实例。
 - skill 优先由 pnpm 从依赖包装入 `.agents/skills`，未内置的用 `skills` CLI 装入并锁在 `skills-lock.json`。
 
