@@ -50,6 +50,21 @@ export const periodicTask = <A, E, R>(
     Effect.forkScoped,
   )
 
+const forkWithGracefulStop = <E, R>(
+  stopSignal: Deferred.Deferred<void>,
+  effect: Effect.Effect<void, E, R>,
+) =>
+  Effect.gen(function* () {
+    const fiber = yield* Effect.forkScoped(effect)
+    yield* Effect.addFinalizer(() =>
+      Effect.gen(function* () {
+        yield* Deferred.succeed(stopSignal, undefined)
+        const completed = yield* Fiber.await(fiber).pipe(Effect.timeoutOption(DRAIN_TIMEOUT))
+        if (Option.isNone(completed)) yield* Fiber.interrupt(fiber)
+      }),
+    )
+  })
+
 const runPollLoop = <E, R>(
   step: (waitIdle: (duration: Duration.Input) => Effect.Effect<void>) => Effect.Effect<void, E, R>,
   errorMessage: string,
@@ -76,14 +91,7 @@ const runPollLoop = <E, R>(
         ),
       ),
     )
-    const fiber = yield* Effect.forkScoped(loop)
-    yield* Effect.addFinalizer(() =>
-      Effect.gen(function* () {
-        yield* Deferred.succeed(stopSignal, undefined)
-        const completed = yield* Fiber.await(fiber).pipe(Effect.timeoutOption(DRAIN_TIMEOUT))
-        if (Option.isNone(completed)) yield* Fiber.interrupt(fiber)
-      }),
-    )
+    yield* forkWithGracefulStop(stopSignal, loop)
   })
 
 export const actionLogConsumer = <E, R>(options: {
@@ -253,12 +261,5 @@ export const queueConsumer = <D extends DeliveryItem, A, F, E, R, EE = never, ER
       Stream.runDrain,
     )
 
-    const fiber = yield* Effect.forkScoped(worker)
-    yield* Effect.addFinalizer(() =>
-      Effect.gen(function* () {
-        yield* Deferred.succeed(stopSignal, undefined)
-        const completed = yield* Fiber.await(fiber).pipe(Effect.timeoutOption(DRAIN_TIMEOUT))
-        if (Option.isNone(completed)) yield* Fiber.interrupt(fiber)
-      }),
-    )
+    yield* forkWithGracefulStop(stopSignal, worker)
   })

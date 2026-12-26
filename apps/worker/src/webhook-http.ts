@@ -9,11 +9,20 @@ import {
 import { Effect, Layer, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientError, type HttpClientRequest } from "effect/http"
 
-export class TargetHostError extends Schema.TaggedError<
+const TargetHostReasonSchema = Schema.Literals(["ssrf_blocked", "dns_error"])
+
+export type TargetHostReason = typeof TargetHostReasonSchema.Type
+
+export type TargetHostFailure = {
+  readonly reason: TargetHostReason
+  readonly message: string
+}
+
+class TargetHostError extends Schema.TaggedError<
   TargetHostError,
   { readonly brand: unique symbol }
 >()("TargetHostError", {
-  reason: Schema.Literals(["ssrf_blocked", "dns_error"]),
+  reason: TargetHostReasonSchema,
   message: Schema.String,
 }) {}
 
@@ -22,7 +31,7 @@ const toHttpClientError = (request: HttpClientRequest.HttpClientRequest, error: 
     reason: new HttpClientError.TransportError({ request, cause: error }),
   })
 
-export const targetHostErrorOf = (error: unknown): TargetHostError | undefined => {
+export const targetHostErrorOf = (error: unknown): TargetHostFailure | undefined => {
   if (error instanceof TargetHostError) return error
   if (HttpClientError.isHttpClientError(error) && error.reason._tag === "TransportError") {
     const cause = error.reason.cause
@@ -31,7 +40,7 @@ export const targetHostErrorOf = (error: unknown): TargetHostError | undefined =
   return undefined
 }
 
-export const assertResolvedHostPublic = (hostname: string): Effect.Effect<void, TargetHostError> =>
+const assertResolvedHostPublic = (hostname: string): Effect.Effect<void, TargetHostError> =>
   Effect.suspend(() => {
     const clean = stripIpv6Brackets(hostname)
     if (isPrivateIpAddress(clean)) {
@@ -73,7 +82,7 @@ export const assertResolvedHostPublic = (hostname: string): Effect.Effect<void, 
     )
   })
 
-export const validateTargetHost = (
+const validateTargetHost = (
   rawUrl: string,
   allowPrivateTargets: boolean,
 ): Effect.Effect<URL, TargetHostError> =>

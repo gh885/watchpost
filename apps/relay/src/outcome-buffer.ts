@@ -7,19 +7,7 @@ import {
 import { OutcomeStore, type OutcomeBucketDelta } from "@watchpost/inbox/service"
 import { Db } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects"
-import {
-  Cause,
-  Duration,
-  Effect,
-  Fiber,
-  Layer,
-  Option,
-  Queue,
-  Ref,
-  Schedule,
-  Semaphore,
-  Stream,
-} from "effect"
+import { Cause, Duration, Effect, Fiber, Layer, Option, Queue, Ref, Semaphore } from "effect"
 
 const FLUSH_THRESHOLD_BUCKETS = 200
 const MAX_PENDING_BUCKETS = 10_000
@@ -123,13 +111,18 @@ export const bufferedOutcomeStoreLayer = (flushMilliseconds: number) =>
         ),
       )
 
-      const timer = Stream.fromSchedule(Schedule.spaced(Duration.millis(flushMilliseconds)))
-      const flushLoop = Stream.merge(timer, Stream.fromQueue(flushSignals)).pipe(
-        Stream.runForEach(() =>
-          flushOnce.pipe(
-            Effect.catchCauseIf(
-              (cause) => !Cause.hasInterrupts(cause),
-              (cause) => Effect.logWarning("ingest_outcomes 定时刷盘异常", cause),
+      const flushLoop = Effect.forever(
+        Queue.take(flushSignals).pipe(
+          Effect.timeoutOrElse({
+            duration: Duration.millis(flushMilliseconds),
+            orElse: () => Effect.void,
+          }),
+          Effect.andThen(
+            flushOnce.pipe(
+              Effect.catchCauseIf(
+                (cause) => !Cause.hasInterrupts(cause),
+                (cause) => Effect.logWarning("ingest_outcomes 定时刷盘异常", cause),
+              ),
             ),
           ),
         ),

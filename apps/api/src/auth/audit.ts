@@ -46,7 +46,7 @@ const AuditPayloadSchema = Schema.Struct({
   member: Schema.optionalKey(Schema.NullOr(AuditMemberSchema)),
 })
 
-type AuditPayload = typeof AuditPayloadSchema.Type
+export type AuditPayload = typeof AuditPayloadSchema.Type
 
 const decodeJsonValue = Schema.decodeUnknownOption(Schema.fromJsonString(Schema.Unknown))
 const decodeAuditPayload = Schema.decodeUnknownOption(AuditPayloadSchema)
