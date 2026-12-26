@@ -242,6 +242,7 @@ export {
   LevelSchema,
   MAX_ENVIRONMENT_LENGTH,
   TimestampSchema,
+  firstSchemaIssueMessage,
   isEmail,
   isEnvironmentName,
   type EventId,

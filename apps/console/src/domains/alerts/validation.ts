@@ -4,7 +4,6 @@ import {
   AlertWindowSecondsSchema,
   MAX_ALERT_ACTIONS,
   MAX_ALERT_RULE_NAME_LENGTH,
-  MAX_ALERT_THROTTLE_SECONDS,
   MAX_ENVIRONMENT_LENGTH,
   isEnvironmentName,
   type CreateAlertRuleArgs,
@@ -12,15 +11,11 @@ import {
 import { Option, Schema } from "effect"
 
 import {
-  alertEmailsFieldSchema,
   alertEmailsListSchema,
   alertWebhookSchema,
   buildAlertActions,
 } from "#/shared/alert-actions.ts"
-import { fieldErrorKey, strictIntForSchema, trimmedFilteredStringSchema } from "#/shared/schema.ts"
-
-export { alertEmailsFieldSchema, alertWebhookSchema }
-export { MAX_ALERT_RULE_NAME_LENGTH, MAX_ALERT_THROTTLE_SECONDS, MAX_ENVIRONMENT_LENGTH }
+import { strictIntForSchema, trimmedFilteredStringSchema } from "#/shared/schema.ts"
 
 export type AlertRuleFormValues = {
   readonly name: string
@@ -72,71 +67,31 @@ export const alertThresholdSchema = strictIntForSchema(AlertThresholdSchema, "no
 export const alertWindowSchema = strictIntForSchema(AlertWindowSecondsSchema, "positiveInteger")
 export const alertThrottleSchema = strictIntForSchema(AlertThrottleSecondsSchema, "throttleRange")
 
+const alertRuleCommonFields = {
+  name: alertRuleNameSchema,
+  environment: alertEnvironmentSchema,
+  throttleSeconds: alertThrottleSchema,
+  webhook: alertWebhookSchema,
+  emails: alertEmailsListSchema,
+  enabled: Schema.Boolean,
+}
+
 const alertRuleFormSchema = Schema.Union([
   Schema.Struct({
-    name: alertRuleNameSchema,
-    environment: alertEnvironmentSchema,
+    ...alertRuleCommonFields,
     type: Schema.Literal("new_issue"),
-    throttleSeconds: alertThrottleSchema,
-    webhook: alertWebhookSchema,
-    emails: alertEmailsListSchema,
-    enabled: Schema.Boolean,
   }),
   Schema.Struct({
-    name: alertRuleNameSchema,
-    environment: alertEnvironmentSchema,
+    ...alertRuleCommonFields,
     type: Schema.Literal("regression"),
-    throttleSeconds: alertThrottleSchema,
-    webhook: alertWebhookSchema,
-    emails: alertEmailsListSchema,
-    enabled: Schema.Boolean,
   }),
   Schema.Struct({
-    name: alertRuleNameSchema,
-    environment: alertEnvironmentSchema,
+    ...alertRuleCommonFields,
     type: Schema.Literal("event_frequency"),
     threshold: alertThresholdSchema,
     windowSeconds: alertWindowSchema,
-    throttleSeconds: alertThrottleSchema,
-    webhook: alertWebhookSchema,
-    emails: alertEmailsListSchema,
-    enabled: Schema.Boolean,
   }),
 ])
-
-const alertRuleError = (schema: Schema.ConstraintDecoder<unknown>, value: unknown) =>
-  fieldErrorKey(alertRuleFieldErrorSchema, schema, value)
-
-export function validateAlertRuleName(raw: string): AlertRuleFieldErrorKey | undefined {
-  return alertRuleError(alertRuleNameSchema, raw)
-}
-
-export function validateAlertEnvironment(raw: string): AlertRuleFieldErrorKey | undefined {
-  return alertRuleError(alertEnvironmentSchema, raw)
-}
-
-export function validateAlertThreshold(raw: string): AlertRuleFieldErrorKey | undefined {
-  return alertRuleError(alertThresholdSchema, raw)
-}
-
-export function validateAlertWindow(raw: string): AlertRuleFieldErrorKey | undefined {
-  return alertRuleError(alertWindowSchema, raw)
-}
-
-export function validateAlertThrottle(raw: string): AlertRuleFieldErrorKey | undefined {
-  return alertRuleError(alertThrottleSchema, raw)
-}
-
-export function validateAlertWebhook(raw: string): AlertRuleFieldErrorKey | undefined {
-  return alertRuleError(alertWebhookSchema, raw)
-}
-
-export function validateAlertEmails(
-  raw: string,
-  hasWebhook = false,
-): AlertRuleFieldErrorKey | undefined {
-  return alertRuleError(alertEmailsFieldSchema(hasWebhook), raw)
-}
 
 export function buildAlertRulePayload(
   values: AlertRuleFormValues,

@@ -1,24 +1,5 @@
-import { Option, Result, Schema, SchemaGetter, SchemaIssue } from "effect"
-
-const issueMessageFormatter = SchemaIssue.makeFormatterStandardSchemaV1({
-  leafHook: () => "",
-  checkHook: (issue) =>
-    issue.issue._tag === "InvalidValue" ? issue.issue.annotations?.message : undefined,
-})
-
-export const firstSchemaIssueMessage = (issue: SchemaIssue.Issue): string | undefined =>
-  issueMessageFormatter(issue).issues.find((entry) => entry.message.length > 0)?.message
-
-export const fieldErrorKey = <K extends string>(
-  errorSchema: Schema.ConstraintDecoder<K>,
-  schema: Schema.ConstraintDecoder<unknown>,
-  value: unknown,
-): K | undefined => {
-  const result = Schema.decodeUnknownResult(schema)(value)
-  if (Result.isSuccess(result)) return undefined
-  const message = firstSchemaIssueMessage(result.failure.issue)
-  return message !== undefined && Schema.is(errorSchema)(message) ? message : undefined
-}
+import { firstSchemaIssueMessage } from "@watchpost/contract"
+import { Option, Schema, SchemaGetter } from "effect"
 
 const parseStrictIntString = (raw: string): number | undefined => {
   const trimmed = raw.trim()

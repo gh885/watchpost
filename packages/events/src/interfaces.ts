@@ -1,7 +1,16 @@
 import { MAX_SLUG_LENGTH, ProjectIdSchema } from "@watchpost/projects"
-import { ByteSize, Schema } from "effect"
+import { ByteSize, Schema, SchemaIssue } from "effect"
 
 export { MAX_SLUG_LENGTH }
+
+const issueMessageFormatter = SchemaIssue.makeFormatterStandardSchemaV1({
+  leafHook: () => "",
+  checkHook: (issue) =>
+    issue.issue._tag === "InvalidValue" ? issue.issue.annotations?.message : undefined,
+})
+
+export const firstSchemaIssueMessage = (issue: SchemaIssue.Issue): string | undefined =>
+  issueMessageFormatter(issue).issues.find((entry) => entry.message.length > 0)?.message
 
 export const slugifyMonitorSlug = (raw: string): string =>
   raw

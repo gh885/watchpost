@@ -1,29 +1,31 @@
 import {
   AlertConditionSchema,
   DEFAULT_ALERT_WINDOW_SECONDS,
+  MAX_ALERT_RULE_NAME_LENGTH,
+  MAX_ENVIRONMENT_LENGTH,
   type AlertRuleView,
   type CreateAlertRuleArgs,
 } from "@watchpost/contract"
 import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
-import { extractAlertActionFields } from "#/shared/alert-actions.ts"
+import {
+  alertEmailsFieldSchema,
+  alertWebhookSchema,
+  extractAlertActionFields,
+} from "#/shared/alert-actions.ts"
 import { FormDialog } from "#/shared/ui/FormDialog.tsx"
 import { useAppForm } from "@/components/form/form.tsx"
 import type { SelectFieldOption } from "@/components/form/select-field.tsx"
 
 import { alertRuleFieldValidator } from "./alert-labels.ts"
 import {
-  alertEmailsFieldSchema,
   alertEnvironmentSchema,
   alertRuleNameSchema,
   alertThresholdSchema,
   alertThrottleSchema,
-  alertWebhookSchema,
   alertWindowSchema,
   buildAlertRulePayload,
-  MAX_ALERT_RULE_NAME_LENGTH,
-  MAX_ENVIRONMENT_LENGTH,
 } from "./validation.ts"
 
 export function AlertRuleDialog(p: {

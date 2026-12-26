@@ -17,6 +17,7 @@ import {
   UptimeTimeoutMsSchema,
   isAlertWebhookUrl,
   isEnvironmentName,
+  firstSchemaIssueMessage,
   normalizeCrontabExpression,
   slugifyMonitorSlug,
   type IntervalUnit,
@@ -34,7 +35,6 @@ import {
   extractAlertActionFields,
 } from "#/shared/alert-actions.ts"
 import {
-  firstSchemaIssueMessage,
   nullableIntStringSchema,
   strictIntForSchema,
   trimmedFilteredStringSchema,

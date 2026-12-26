@@ -1,8 +1,12 @@
 import { AlertActionSchema } from "@watchpost/alerts"
-import { EnvironmentNameSchema, TimestampSchema } from "@watchpost/events/interfaces"
+import {
+  EnvironmentNameSchema,
+  TimestampSchema,
+  firstSchemaIssueMessage,
+} from "@watchpost/events/interfaces"
 import { InvalidError } from "@watchpost/failure"
 import { ProjectIdSchema } from "@watchpost/projects"
-import { Effect, Option, Result, Schema, SchemaIssue } from "effect"
+import { Effect, Option, Result, Schema, type SchemaIssue } from "effect"
 
 import {
   MAX_MONITOR_ACTIONS,
@@ -293,15 +297,6 @@ export const UpdateUptimeMonitorInputSchema = Schema.Struct({
 export type UpdateUptimeMonitorInput = typeof UpdateUptimeMonitorInputSchema.Type
 
 export const isValidUptimeHeaderName = Schema.is(UptimeHeaderNameSchema)
-
-const issueMessageFormatter = SchemaIssue.makeFormatterStandardSchemaV1({
-  leafHook: () => "",
-  checkHook: (issue) =>
-    issue.issue._tag === "InvalidValue" ? issue.issue.annotations?.message : undefined,
-})
-
-const firstSchemaIssueMessage = (issue: SchemaIssue.Issue): string | undefined =>
-  issueMessageFormatter(issue).issues.find((entry) => entry.message.length > 0)?.message
 
 const headerErrorDetail = (issue: SchemaIssue.Issue, rawName: string): string => {
   const name = rawName.trim()
