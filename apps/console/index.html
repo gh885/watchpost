@@ -14,9 +14,9 @@
         if (m) m.setAttribute("content", p === "system" ? "dark light" : p)
         document.documentElement.dataset.colorScheme =
           p === "system"
-            ? window.matchMedia("(prefers-color-scheme: light)").matches
-              ? "light"
-              : "dark"
+            ? window.matchMedia("(prefers-color-scheme: dark)").matches
+              ? "dark"
+              : "light"
             : p
       } catch {
         document.documentElement.dataset.colorScheme = "dark"

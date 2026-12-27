@@ -7,22 +7,13 @@ import { type ReactNode, useState } from "react"
 import { useTranslation } from "react-i18next"
 import validSemver from "semver/functions/valid"
 
-import { dateFormat, formatRelativeTime, numberFormat } from "#/shared/format.ts"
+import { formatRelativeTime, formatShortDateTime, numberFormat } from "#/shared/format.ts"
 import { compact } from "#/shared/object.ts"
 import { Button, buttonVariants } from "@/components/ui/button.tsx"
 import { TableCell, TableRow } from "@/components/ui/table.tsx"
 
 import { releaseQueries } from "./queries.ts"
 import { DisabledFilter, ReleaseQueryTable, ReleaseTableCard } from "./ReleaseTableCard.tsx"
-
-const SHORT_DATE_OPTIONS: Intl.DateTimeFormatOptions = {
-  year: "numeric",
-  month: "short",
-  day: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-  hour12: false,
-}
 
 type ReleaseTarget = { readonly projectId: ProjectId | undefined; readonly version: string }
 
@@ -111,8 +102,7 @@ function ReleaseSidebar({
   const latest = deploys[0]
   const rel = (s: number | undefined) =>
     s === undefined ? na : formatRelativeTime(s, lang, "short")
-  const date = (s: number | undefined) =>
-    s === undefined ? na : dateFormat(lang, SHORT_DATE_OPTIONS).format(new Date(s * 1000))
+  const date = (s: number | undefined) => (s === undefined ? na : formatShortDateTime(s, lang))
   const details: readonly (readonly [string, ReactNode])[] = [
     [t("detail.created"), date(release?.created_at)],
     [t("detail.finalized"), date(release && Option.getOrUndefined(release.released_at))],

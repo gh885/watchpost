@@ -1,3 +1,4 @@
+import { epochSecondsToDate } from "@watchpost/contract"
 import { intervalToDuration } from "date-fns"
 import { Option } from "effect"
 import type { TFunction } from "i18next"
@@ -110,7 +111,7 @@ const ABSOLUTE_TIMESTAMP_OPTIONS: Intl.DateTimeFormatOptions = {
 }
 
 export const formatAbsoluteTimestamp = (timestamp: number, locale: string): string =>
-  dateFormat(locale, ABSOLUTE_TIMESTAMP_OPTIONS).format(new Date(timestamp * 1000))
+  dateFormat(locale, ABSOLUTE_TIMESTAMP_OPTIONS).format(epochSecondsToDate(timestamp))
 
 const formatDuration = (milliseconds: number): string => {
   const rounded = Math.round(milliseconds)

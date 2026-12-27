@@ -1,3 +1,4 @@
+import { epochSecondsToDate } from "@watchpost/contract"
 import { Option } from "effect"
 
 import type { BreadcrumbView } from "./parse.ts"
@@ -12,7 +13,7 @@ export const formatBreadcrumbsAsText = (crumbs: readonly BreadcrumbView[]): stri
       Option.match(crumb.timestamp, {
         onNone: () => undefined,
         onSome: (timestamp) => {
-          lines.push(`Timestamp: ${new Date(timestamp * 1000).toISOString()}`)
+          lines.push(`Timestamp: ${epochSecondsToDate(timestamp).toISOString()}`)
         },
       })
       lines.push(`Type: ${crumb.type}`)
@@ -45,7 +46,7 @@ export const formatBreadcrumbsAsMarkdown = (crumbs: readonly BreadcrumbView[]): 
   const rows = crumbs.map((crumb) => {
     const timestamp = Option.match(crumb.timestamp, {
       onNone: () => "",
-      onSome: (value) => new Date(value * 1000).toISOString(),
+      onSome: (value) => epochSecondsToDate(value).toISOString(),
     })
     const category = Option.getOrElse(crumb.category, () => "")
     const level = Option.getOrElse(crumb.level, () => "")

@@ -436,3 +436,5 @@ export {
   type Cursor,
   type IssueActivityCursor,
 } from "@watchpost/wire"
+
+export { dateToEpochSeconds, epochSecondsNow, epochSecondsToDate } from "./time.ts"

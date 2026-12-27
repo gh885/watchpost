@@ -8,10 +8,10 @@ import { useTranslation } from "react-i18next"
 import {
   formatDurationColumn,
   formatTraceCount,
-  formatUtcDateTime,
   isNonFailureStatus,
 } from "#/domains/traces/format.ts"
 import { spanBarColor } from "#/domains/traces/palette.ts"
+import { formatUtcDateTime } from "#/shared/format.ts"
 import { Badge } from "@/components/ui/badge.tsx"
 
 import { TraceDataTable, traceTableFeatures } from "./TraceDataTable.tsx"

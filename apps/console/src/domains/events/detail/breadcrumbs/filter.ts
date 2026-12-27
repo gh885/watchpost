@@ -1,3 +1,4 @@
+import { epochSecondsToDate } from "@watchpost/contract"
 import { Option } from "effect"
 import type { TFunction } from "i18next"
 
@@ -68,7 +69,7 @@ export function filterAndSortBreadcrumbs(
       }),
       Option.match(crumb.timestamp, {
         onNone: () => "",
-        onSome: (value) => new Date(value * 1000).toISOString(),
+        onSome: (value) => epochSecondsToDate(value).toISOString(),
       }),
     ]
     return parts.join(" ").toLowerCase().includes(term)

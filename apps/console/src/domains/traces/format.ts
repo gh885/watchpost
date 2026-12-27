@@ -1,8 +1,6 @@
-import { NON_FAILURE_STATUSES } from "@watchpost/contract"
+import { NON_FAILURE_STATUSES, dateToEpochSeconds } from "@watchpost/contract"
 
-import { dateFormat, formatUtcDateTime, numberFormat } from "#/shared/format.ts"
-
-export { formatUtcDateTime }
+import { formatUtcChartTime, numberFormat } from "#/shared/format.ts"
 
 const NON_FAILURE_STATUS_SET = new Set<string>(NON_FAILURE_STATUSES)
 
@@ -67,11 +65,4 @@ export const formatTraceCount = (value: number, locale: string): string =>
   numberFormat(locale).format(Number.isFinite(value) ? value : 0)
 
 export const formatChartTime = (date: Date, locale: string, intervalSeconds: number): string =>
-  dateFormat(locale, {
-    month: "short",
-    day: "numeric",
-    timeZone: "UTC",
-    ...(intervalSeconds < 86_400
-      ? { hour: "2-digit", minute: "2-digit", hourCycle: "h23" as const }
-      : {}),
-  }).format(date)
+  formatUtcChartTime(dateToEpochSeconds(date), locale, intervalSeconds < 86_400)

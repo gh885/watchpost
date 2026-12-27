@@ -5,7 +5,7 @@ import { useTranslation } from "react-i18next"
 
 import { signOutConsole } from "#/app/context.ts"
 import { sessionQueries } from "#/auth/client.ts"
-import { useTheme, type ThemePreference } from "@/components/theme-provider.tsx"
+import { useTheme, type ThemePreference } from "#/layout/ThemeProvider.tsx"
 import { Avatar, AvatarFallback } from "@/components/ui/avatar.tsx"
 import {
   DropdownMenu,

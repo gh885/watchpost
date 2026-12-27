@@ -1,6 +1,11 @@
 import { useQueryClient } from "@tanstack/react-query"
 import { getRouteApi } from "@tanstack/react-router"
-import type { OrganizationId, ProjectId, SortDirection } from "@watchpost/contract"
+import {
+  epochSecondsNow,
+  type OrganizationId,
+  type ProjectId,
+  type SortDirection,
+} from "@watchpost/contract"
 import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -96,7 +101,7 @@ export function withTraceLoader(
   deps: TraceWindowFiltersInput,
   load: (projectId: ProjectId, filters: ReturnType<typeof traceWindowFilters>) => void,
 ): { readonly now: number } {
-  const now = Math.floor(Date.now() / 1000)
+  const now = epochSecondsNow()
   const projectId = context.project?.projectId
   if (projectId !== undefined) load(projectId, traceWindowFilters(deps, now))
   return { now }

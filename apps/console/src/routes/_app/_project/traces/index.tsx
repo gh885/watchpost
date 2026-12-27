@@ -1,7 +1,12 @@
 import { IconArrow } from "@sentry/icons/arrow"
 import { keepPreviousData, useQuery } from "@tanstack/react-query"
 import { createFileRoute, stripSearchParams } from "@tanstack/react-router"
-import { DEFAULT_BREAKDOWN_SLICES, type OrganizationId, type ProjectId } from "@watchpost/contract"
+import {
+  DEFAULT_BREAKDOWN_SLICES,
+  epochSecondsNow,
+  type OrganizationId,
+  type ProjectId,
+} from "@watchpost/contract"
 import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
@@ -42,7 +47,7 @@ export const Route = createFileRoute("/_app/_project/traces/")({
     ...tracePagingDeps(search),
   }),
   loader: ({ context, deps }) => {
-    const now = Math.floor(Date.now() / 1000)
+    const now = epochSecondsNow()
     const organizationId = context.project?.organizationId ?? context.organizationId
     if (organizationId !== undefined) {
       prefetch(

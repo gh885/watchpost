@@ -5,6 +5,7 @@ import { scaleOrdinal } from "@tanstack/charts/scales/ordinal"
 import { scaleUtc } from "@tanstack/charts/scales/time"
 import { tooltip } from "@tanstack/charts/tooltip"
 import { portal } from "@tanstack/charts/tooltip/portal"
+import { epochSecondsToDate } from "@watchpost/contract"
 import { useTranslation } from "react-i18next"
 
 import { formatChartTime } from "#/domains/traces/format.ts"
@@ -53,7 +54,7 @@ export function MetricChart({
 
   const rows: ChartRow[] = points.flatMap((point) =>
     series.map((spec) => ({
-      date: new Date(point.timestamp * 1000),
+      date: epochSecondsToDate(point.timestamp),
       timestamp: point.timestamp,
       series: spec.key,
       value: point.values[spec.key] ?? 0,
@@ -162,7 +163,7 @@ export function MetricChart({
         return timestamp === undefined
           ? { rows: tooltipRows }
           : {
-              title: formatChartTime(new Date(timestamp * 1000), locale, intervalSeconds),
+              title: formatChartTime(epochSecondsToDate(timestamp), locale, intervalSeconds),
               rows: tooltipRows,
             }
       },

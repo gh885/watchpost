@@ -5,7 +5,7 @@ import { scaleLinear } from "@tanstack/charts/scales/linear"
 import type { UsageBucket } from "@watchpost/contract"
 import { useTranslation } from "react-i18next"
 
-import { dateFormat, numberFormat } from "#/shared/format.ts"
+import { formatUtcChartTime, numberFormat } from "#/shared/format.ts"
 import { Chart } from "@/components/chart/chart.tsx"
 
 import {
@@ -61,13 +61,7 @@ function StackedUsageBarChart({
   readonly ariaLabel: string
 }) {
   const { t, i18n } = useTranslation("settings")
-  const labelFmt = dateFormat(i18n.language, {
-    month: "short",
-    day: "numeric",
-    timeZone: "UTC",
-    ...(showTime ? { hour: "2-digit", minute: "2-digit", hourCycle: "h23" as const } : {}),
-  })
-  const labelOf = (interval: number) => labelFmt.format(new Date(interval * 1000))
+  const labelOf = (interval: number) => formatUtcChartTime(interval, i18n.language, showTime)
   const compactFmt = numberFormat(i18n.language, { notation: "compact" })
   const countFmt = numberFormat(i18n.language)
 

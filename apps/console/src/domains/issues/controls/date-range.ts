@@ -1,4 +1,4 @@
-import { parseRelativeRange } from "@watchpost/contract"
+import { epochSecondsToDate, parseRelativeRange } from "@watchpost/contract"
 import { format, getUnixTime, startOfDay } from "date-fns"
 import type { TFunction } from "i18next"
 
@@ -70,7 +70,7 @@ export function formatRangeTriggerLabel(search: IssuesSearch, language: string):
   const selectedRange = search.range ?? "7d"
   if (search.range === "custom" && search.start !== undefined && search.end !== undefined) {
     const fmt = dateFormat(language, { month: "short", day: "numeric", timeZone: "UTC" })
-    return `${fmt.format(new Date(search.start * 1000))} – ${fmt.format(new Date(search.end * 1000))}`
+    return `${fmt.format(epochSecondsToDate(search.start))} – ${fmt.format(epochSecondsToDate(search.end))}`
   }
   return selectedRange.toUpperCase()
 }

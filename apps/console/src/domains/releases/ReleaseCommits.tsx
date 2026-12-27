@@ -3,21 +3,12 @@ import type { ProjectId } from "@watchpost/contract"
 import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
-import { dateFormat, formatRelativeTime } from "#/shared/format.ts"
+import { formatRelativeTime, formatShortDateTime } from "#/shared/format.ts"
 import { TableCell, TableRow } from "@/components/ui/table.tsx"
 
 import { commitAuthor, CommitHeading } from "./CommitHeading.tsx"
 import { releaseQueries } from "./queries.ts"
 import { ReleaseQueryTable } from "./ReleaseTableCard.tsx"
-
-const SHORT_DATE_OPTIONS: Intl.DateTimeFormatOptions = {
-  year: "numeric",
-  month: "short",
-  day: "numeric",
-  hour: "2-digit",
-  minute: "2-digit",
-  hour12: false,
-}
 
 export function ReleaseCommitsPanel({
   projectId,
@@ -54,9 +45,7 @@ export function ReleaseCommitsPanel({
             {Option.match(commit.committed_at, {
               onNone: () => na,
               onSome: (s) => (
-                <span
-                  title={dateFormat(i18n.language, SHORT_DATE_OPTIONS).format(new Date(s * 1000))}
-                >
+                <span title={formatShortDateTime(s, i18n.language)}>
                   {formatRelativeTime(s, i18n.language, "short")}
                 </span>
               ),

@@ -1,4 +1,9 @@
-import { parseRelativeRange } from "@watchpost/contract"
+import {
+  dateToEpochSeconds,
+  epochSecondsNow,
+  epochSecondsToDate,
+  parseRelativeRange,
+} from "@watchpost/contract"
 
 const dateFormats = new Map<string, Intl.DateTimeFormat>()
 const numberFormats = new Map<string, Intl.NumberFormat>()
@@ -36,6 +41,13 @@ const MEDIUM_DATE_TIME_OPTIONS: Intl.DateTimeFormatOptions = {
   timeStyle: "short",
 }
 
+const UTC_DATE_OPTIONS: Intl.DateTimeFormatOptions = {
+  year: "numeric",
+  month: "short",
+  day: "numeric",
+  timeZone: "UTC",
+}
+
 const UTC_DATE_TIME_OPTIONS: Intl.DateTimeFormatOptions = {
   year: "numeric",
   month: "short",
@@ -48,12 +60,48 @@ const UTC_DATE_TIME_OPTIONS: Intl.DateTimeFormatOptions = {
   timeZoneName: "short",
 }
 
+const SHORT_DATE_TIME_OPTIONS: Intl.DateTimeFormatOptions = {
+  year: "numeric",
+  month: "short",
+  day: "numeric",
+  hour: "2-digit",
+  minute: "2-digit",
+  hour12: false,
+}
+
+const UTC_CHART_DATE_OPTIONS: Intl.DateTimeFormatOptions = {
+  month: "short",
+  day: "numeric",
+  timeZone: "UTC",
+}
+
+const UTC_CHART_DATE_TIME_OPTIONS: Intl.DateTimeFormatOptions = {
+  ...UTC_CHART_DATE_OPTIONS,
+  hour: "2-digit",
+  minute: "2-digit",
+  hourCycle: "h23",
+}
+
 export function formatTime(seconds: number, locale: string): string {
-  return dateFormat(locale, MEDIUM_DATE_TIME_OPTIONS).format(new Date(seconds * 1000))
+  return dateFormat(locale, MEDIUM_DATE_TIME_OPTIONS).format(epochSecondsToDate(seconds))
+}
+
+export function formatUtcDate(seconds: number, locale: string): string {
+  return dateFormat(locale, UTC_DATE_OPTIONS).format(epochSecondsToDate(seconds))
 }
 
 export function formatUtcDateTime(seconds: number, locale: string): string {
-  return dateFormat(locale, UTC_DATE_TIME_OPTIONS).format(new Date(seconds * 1000))
+  return dateFormat(locale, UTC_DATE_TIME_OPTIONS).format(epochSecondsToDate(seconds))
+}
+
+export function formatShortDateTime(seconds: number, locale: string): string {
+  return dateFormat(locale, SHORT_DATE_TIME_OPTIONS).format(epochSecondsToDate(seconds))
+}
+
+export function formatUtcChartTime(seconds: number, locale: string, showTime: boolean): string {
+  return dateFormat(locale, showTime ? UTC_CHART_DATE_TIME_OPTIONS : UTC_CHART_DATE_OPTIONS).format(
+    epochSecondsToDate(seconds),
+  )
 }
 
 export function formatRelativeTime(
@@ -61,7 +109,7 @@ export function formatRelativeTime(
   locale: string,
   unitDisplay: "narrow" | "short" = "narrow",
 ): string {
-  const elapsed = Math.max(0, Date.now() / 1000 - seconds)
+  const elapsed = Math.max(0, epochSecondsNow() - seconds)
   const [value, unit] =
     elapsed < 60
       ? [Math.floor(elapsed), "second" as const]
@@ -112,6 +160,6 @@ export function resolveRangeWindow(
   const parsed = parseRelativeRange(range)
   if (parsed === undefined) return {}
   return {
-    start: Math.floor(now.getTime() / 1000) - parsed.count * RANGE_UNIT_SECONDS[parsed.unit],
+    start: Math.floor(dateToEpochSeconds(now)) - parsed.count * RANGE_UNIT_SECONDS[parsed.unit],
   }
 }
