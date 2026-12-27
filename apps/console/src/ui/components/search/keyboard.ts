@@ -11,7 +11,6 @@ export interface SearchBarKeyDownContext {
   readonly browseActive: SearchSuggestion | undefined
   readonly open: boolean
   readonly flatLength: number
-  readonly active: SearchSuggestion | undefined
   readonly editingIndex: number | null
   readonly draft: string
   readonly tokens: readonly SearchToken[]
@@ -28,16 +27,16 @@ function handleBrowsingKeyDown(
     SearchBarKeyDownContext,
     "browseItemsCount" | "tabIds" | "activeTab" | "browseActive" | "dispatch" | "onSelectSuggestion"
   >,
-): boolean {
+): void {
   if (event.key === "ArrowDown" && context.browseItemsCount > 0) {
     event.preventDefault()
     context.dispatch({ type: "ARROW_DOWN", count: context.browseItemsCount })
-    return true
+    return
   }
   if (event.key === "ArrowUp" && context.browseItemsCount > 0) {
     event.preventDefault()
     context.dispatch({ type: "ARROW_UP", count: context.browseItemsCount })
-    return true
+    return
   }
   if (event.key === "ArrowLeft" || event.key === "ArrowRight") {
     event.preventDefault()
@@ -47,66 +46,25 @@ function handleBrowsingKeyDown(
       tabIds: context.tabIds,
       activeTab: context.activeTab,
     })
-    return true
+    return
   }
   if (event.key === "Escape") {
     event.preventDefault()
     context.dispatch({ type: "ESCAPE" })
-    return true
+    return
   }
   if (event.key === "Enter") {
     event.preventDefault()
     if (context.browseActive !== undefined) {
       context.onSelectSuggestion(context.browseActive)
     }
-    return true
   }
-  return false
 }
 
-function handleSuggestKeyDown(
+export function handleSearchBarKeyDown(
   event: React.KeyboardEvent<HTMLInputElement>,
-  context: Pick<
-    SearchBarKeyDownContext,
-    | "open"
-    | "flatLength"
-    | "active"
-    | "editingIndex"
-    | "draft"
-    | "tokens"
-    | "dispatch"
-    | "onSelectSuggestion"
-    | "onCommitEditingToken"
-    | "onCommitCurrentDraft"
-    | "onRemoveLastToken"
-  >,
+  context: SearchBarKeyDownContext,
 ): void {
-  if (event.key === "ArrowDown" && context.open && context.flatLength > 0) {
-    event.preventDefault()
-    context.dispatch({ type: "ARROW_DOWN", count: context.flatLength })
-    return
-  }
-  if (event.key === "ArrowUp" && context.open && context.flatLength > 0) {
-    event.preventDefault()
-    context.dispatch({ type: "ARROW_UP", count: context.flatLength })
-    return
-  }
-  if (event.key === "Escape" && (context.open || context.editingIndex !== null)) {
-    event.preventDefault()
-    context.dispatch({ type: "ESCAPE" })
-    return
-  }
-  if (event.key === "Enter") {
-    event.preventDefault()
-    if (context.open && context.active !== undefined) {
-      context.onSelectSuggestion(context.active)
-    } else if (context.editingIndex !== null) {
-      context.onCommitEditingToken()
-    } else if (context.onCommitCurrentDraft()) {
-      context.dispatch({ type: "FINISH_DRAFT" })
-    }
-    return
-  }
   if (
     event.key === "Backspace" &&
     context.draft === "" &&
@@ -115,15 +73,16 @@ function handleSuggestKeyDown(
   ) {
     event.preventDefault()
     context.onRemoveLastToken()
-  }
-}
-
-export function handleSearchBarKeyDown(
-  event: React.KeyboardEvent<HTMLInputElement>,
-  context: SearchBarKeyDownContext,
-): void {
-  if (context.browsing && handleBrowsingKeyDown(event, context)) {
     return
   }
-  handleSuggestKeyDown(event, context)
+  if (context.browsing) {
+    handleBrowsingKeyDown(event, context)
+    return
+  }
+  if (event.key === "Enter" && (!context.open || context.flatLength === 0)) {
+    event.preventDefault()
+    if (context.onCommitCurrentDraft()) {
+      context.dispatch({ type: "FINISH_DRAFT" })
+    }
+  }
 }

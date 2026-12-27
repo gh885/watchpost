@@ -1,4 +1,4 @@
-import { addDays, format } from "date-fns"
+import { addDays, format, parseISO } from "date-fns"
 import { Option, Schema, SchemaGetter } from "effect"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
@@ -27,7 +27,7 @@ const positiveCountSchema = Schema.String.pipe(
 )
 
 function parseFutureMinutes(date: string, time: string): number | undefined {
-  const target = Date.parse(`${date}T${time}:00Z`)
+  const target = parseISO(`${date}T${time}:00Z`).getTime()
   const minutes = Math.ceil((target - Date.now()) / 60_000)
   return Number.isFinite(target) && minutes > 0 ? minutes : undefined
 }

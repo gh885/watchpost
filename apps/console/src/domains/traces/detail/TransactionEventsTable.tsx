@@ -9,17 +9,14 @@ import type {
 import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
-import {
-  formatDurationColumn,
-  formatUtcDateTime,
-  isNonFailureStatus,
-} from "#/domains/traces/format.ts"
+import { formatDurationColumn, isNonFailureStatus } from "#/domains/traces/format.ts"
 import { TraceSortHeader } from "#/domains/traces/list/SortHeader.tsx"
 import {
   toggleSortDirection,
   TraceDataTable,
   traceTableFeatures,
 } from "#/domains/traces/list/TraceDataTable.tsx"
+import { formatUtcDateTime } from "#/shared/format.ts"
 import { Badge } from "@/components/ui/badge.tsx"
 
 const columnHelper = createColumnHelper<typeof traceTableFeatures, TransactionEventItem>()

@@ -4,15 +4,18 @@ import { cn } from "cn"
 import * as React from "react"
 import { useTranslation } from "react-i18next"
 
-import {
-  InputGroup,
-  InputGroupAddon,
-  InputGroupButton,
-  InputGroupInput,
-} from "@/components/ui/input-group.tsx"
+import { Combobox, ComboboxChipsInput, ComboboxContent } from "@/components/ui/combobox.tsx"
+import { InputGroup, InputGroupAddon, InputGroupButton } from "@/components/ui/input-group.tsx"
 
 import { SearchBrowsePanel } from "./browse-panel.tsx"
-import type { SearchFilterKeySection, SearchToken } from "./query.ts"
+import {
+  searchSuggestionKey,
+  searchSuggestionLabel,
+  type SearchFilterKeySection,
+  type SearchSuggestion,
+  type SearchToken,
+  type SuggestionGroup,
+} from "./query.ts"
 import { SearchSuggestPanel } from "./suggest-panel.tsx"
 import {
   firstTokenErrorMessage,
@@ -22,6 +25,7 @@ import {
 import { useSearchController } from "./use-search-controller.ts"
 
 const NO_FILTER_KEY_SECTIONS: readonly SearchFilterKeySection[] = []
+const NO_SUGGESTIONS: readonly SuggestionGroup[] = []
 
 export function SearchBar({
   value,
@@ -53,8 +57,8 @@ export function SearchBar({
   readonly className?: string
 }) {
   const { t } = useTranslation("common")
-  const inputId = React.useId()
-  const panelId = `${inputId}-panel`
+  const panelId = React.useId()
+  const barRef = React.useRef<HTMLDivElement>(null)
   const controller = useSearchController({
     panelId,
     value,
@@ -70,96 +74,165 @@ export function SearchBar({
   })
 
   const firstInvalid = firstTokenErrorMessage(controller.tokens, formatTokenError)
+  const items = controller.browsing ? NO_SUGGESTIONS : controller.groups
 
   return (
     <div
+      ref={barRef}
       data-slot="search-bar"
       data-browse={controller.browsing || undefined}
       className={cn("relative min-w-0", className)}
     >
-      <InputGroup
-        onClick={(event) => {
-          if (event.target === event.currentTarget) controller.focusInput()
+      <Combobox<SearchSuggestion, false, SearchSuggestion>
+        items={items}
+        filteredItems={items}
+        value={null}
+        onValueChange={(next) => {
+          if (next !== null) controller.handleSelectSuggestion(next)
         }}
-      >
-        <InputGroupAddon>
-          <IconSearch aria-hidden="true" className="size-3.5 shrink-0" />
-        </InputGroupAddon>
-        {controller.browsing
-          ? null
-          : controller.tokens.map((token, index) => (
-              <SearchTokenEditor
-                key={controller.tokenKeys[index]}
-                token={token}
-                index={index}
-                editing={controller.editingIndex === index}
-                operatorOpen={controller.operatorIndex === index}
-                draft={controller.draft}
-                open={controller.open}
-                panelId={panelId}
-                clampedIndex={controller.clampedIndex}
-                active={controller.active}
-                formatTokenError={formatTokenError}
-                onOperatorOpenChange={(target, next) => {
-                  controller.dispatch(
-                    next ? { type: "OPEN_OPERATOR", index: target } : { type: "CLOSE_OPERATOR" },
-                  )
-                }}
-                onSetOperator={controller.handleSetOperator}
-                onBeginEditValue={(target, initialValue) => {
-                  controller.handleBeginEditToken(target, token.type, initialValue)
-                }}
-                onDraftChange={(next) => {
-                  controller.dispatch({ type: "CHANGE_DRAFT", value: next })
-                }}
-                onEditKeyDown={controller.handleKeyDown}
-                onEditCompositionEnd={controller.onCompositionEnd}
-                onEditBlur={controller.handleEditBlur}
-                onRemoveToken={controller.handleRemoveToken}
-              />
-            ))}
-        <InputGroupInput
-          ref={controller.inputRef}
-          id={id}
-          type="text"
-          role="combobox"
-          aria-label={ariaLabel}
-          aria-expanded={controller.panelOpen}
-          aria-controls={controller.panelOpen ? panelId : undefined}
-          aria-autocomplete="list"
-          aria-activedescendant={controller.activeDescendantId}
-          autoComplete="off"
-          placeholder={
-            controller.browsing || controller.tokens.length > 0 ? undefined : placeholder
+        inputValue={controller.draft}
+        onInputValueChange={(next, details) => {
+          if (details.reason === "input-change") {
+            controller.dispatch({ type: "CHANGE_DRAFT", value: next })
           }
-          value={controller.editingIndex === null ? controller.draft : ""}
-          className="min-w-32 flex-1"
-          onChange={(event) => {
-            controller.dispatch({ type: "CHANGE_DRAFT", value: event.target.value })
+        }}
+        open={controller.panelOpen}
+        onOpenChange={(next, details) => {
+          if (!next && details.reason === "escape-key") {
+            const wasEditing = controller.editingIndex !== null
+            controller.dispatch({ type: "ESCAPE" })
+            if (wasEditing) {
+              requestAnimationFrame(() => {
+                controller.focusInput()
+              })
+            }
+          }
+        }}
+        autoHighlight
+        itemToStringLabel={searchSuggestionLabel}
+        itemToStringValue={searchSuggestionKey}
+        isItemEqualToValue={(first, second) =>
+          searchSuggestionKey(first) === searchSuggestionKey(second)
+        }
+      >
+        <InputGroup
+          onClick={(event) => {
+            if (event.target === event.currentTarget) controller.focusInput()
           }}
-          onCompositionEnd={controller.onCompositionEnd}
-          onKeyDown={controller.handleKeyDown}
-          onClick={() => {
-            controller.dispatch({ type: "CLICK_INPUT" })
-          }}
-          onFocus={() => {
-            controller.dispatch({ type: "FOCUS_INPUT" })
-          }}
-          onBlur={controller.handleInputBlur}
-        />
-        {controller.tokens.length > 0 || controller.draft !== "" ? (
-          <InputGroupButton
-            size="icon-xs"
-            aria-label={t("search.clearAll")}
-            onMouseDown={(event) => {
-              event.preventDefault()
-            }}
-            onClick={controller.handleClearAll}
+        >
+          <InputGroupAddon>
+            <IconSearch aria-hidden="true" className="size-3.5 shrink-0" />
+          </InputGroupAddon>
+          {controller.browsing
+            ? null
+            : controller.tokens.map((token, index) => (
+                <SearchTokenEditor
+                  key={controller.tokenKeys[index]}
+                  token={token}
+                  index={index}
+                  editing={controller.editingIndex === index}
+                  operatorOpen={controller.operatorIndex === index}
+                  draft={controller.draft}
+                  open={controller.open}
+                  formatTokenError={formatTokenError}
+                  onOperatorOpenChange={(target, next) => {
+                    controller.dispatch(
+                      next ? { type: "OPEN_OPERATOR", index: target } : { type: "CLOSE_OPERATOR" },
+                    )
+                  }}
+                  onSetOperator={controller.handleSetOperator}
+                  onBeginEditValue={(target, initialValue) => {
+                    controller.handleBeginEditToken(target, token.type, initialValue)
+                  }}
+                  onEditBlur={controller.handleEditBlur}
+                  onRemoveToken={controller.handleRemoveToken}
+                />
+              ))}
+          {controller.editingIndex === null ? (
+            <ComboboxChipsInput
+              ref={controller.inputRef}
+              id={id}
+              type="text"
+              data-slot="input-group-control"
+              aria-label={ariaLabel}
+              autoComplete="off"
+              placeholder={
+                controller.browsing || controller.tokens.length > 0 ? undefined : placeholder
+              }
+              onFocus={() => {
+                controller.dispatch({ type: "FOCUS_INPUT" })
+              }}
+              onClick={() => {
+                controller.dispatch({ type: "CLICK_INPUT" })
+              }}
+              onBlur={controller.handleInputBlur}
+              onKeyDown={controller.handleKeyDown}
+            />
+          ) : null}
+          {controller.tokens.length > 0 || controller.draft !== "" ? (
+            <InputGroupButton
+              size="icon-xs"
+              aria-label={t("search.clearAll")}
+              onMouseDown={(event) => {
+                event.preventDefault()
+              }}
+              onClick={controller.handleClearAll}
+            >
+              <IconClose aria-hidden="true" />
+            </InputGroupButton>
+          ) : null}
+        </InputGroup>
+        {controller.panelOpen ? (
+          <ComboboxContent
+            data-slot="search-bar-panel"
+            data-browse={controller.browsing ? "" : undefined}
+            anchor={controller.browsing ? barRef : undefined}
+            side="bottom"
+            align="start"
+            sideOffset={2}
           >
-            <IconClose aria-hidden="true" />
-          </InputGroupButton>
+            {controller.browsing ? (
+              <SearchBrowsePanel
+                panelId={panelId}
+                ariaLabel={ariaLabel}
+                tokens={controller.tokens}
+                tokenKeys={controller.tokenKeys}
+                tabs={controller.tabs}
+                activeTab={controller.activeTab}
+                browseItems={controller.browseItems}
+                browseIndex={controller.browseIndex}
+                detailKey={controller.detailKey}
+                parseQuery={parseQuery}
+                footer={footer}
+                onPickPreviewToken={(key, negated) => {
+                  controller.dispatch({ type: "PICK_PREVIEW_TOKEN", key, negated })
+                  controller.focusInput()
+                }}
+                onSelectTab={(nextTab) => {
+                  controller.dispatch({ type: "SELECT_TAB", tab: nextTab })
+                  controller.focusInput()
+                }}
+                onFocusInput={controller.focusInput}
+                onHoverItem={(index) => {
+                  controller.dispatch({ type: "HOVER_ITEM", index })
+                }}
+                onLeaveList={() => {
+                  controller.dispatch({ type: "LEAVE_LIST" })
+                }}
+                onSelectSuggestion={controller.handleSelectSuggestion}
+              />
+            ) : (
+              <SearchSuggestPanel
+                ariaLabel={ariaLabel}
+                groups={controller.groups}
+                draft={controller.draft}
+                asyncLoading={controller.asyncLoading}
+                footer={footer}
+              />
+            )}
+          </ComboboxContent>
         ) : null}
-      </InputGroup>
+      </Combobox>
       {firstInvalid === undefined ? null : (
         <p
           role="alert"
@@ -169,51 +242,6 @@ export function SearchBar({
           {firstInvalid}
         </p>
       )}
-      {controller.browsing ? (
-        <SearchBrowsePanel
-          panelId={panelId}
-          ariaLabel={ariaLabel}
-          tokens={controller.tokens}
-          tokenKeys={controller.tokenKeys}
-          tabs={controller.tabs}
-          activeTab={controller.activeTab}
-          browseItems={controller.browseItems}
-          browseIndex={controller.browseIndex}
-          detailKey={controller.detailKey}
-          parseQuery={parseQuery}
-          footer={footer}
-          onPickPreviewToken={(key, negated) => {
-            controller.dispatch({ type: "PICK_PREVIEW_TOKEN", key, negated })
-            controller.focusInput()
-          }}
-          onSelectTab={(nextTab) => {
-            controller.dispatch({ type: "SELECT_TAB", tab: nextTab })
-            controller.focusInput()
-          }}
-          onFocusInput={controller.focusInput}
-          onHoverItem={(index) => {
-            controller.dispatch({ type: "HOVER_ITEM", index })
-          }}
-          onLeaveList={() => {
-            controller.dispatch({ type: "LEAVE_LIST" })
-          }}
-          onSelectSuggestion={controller.handleSelectSuggestion}
-        />
-      ) : controller.open ? (
-        <SearchSuggestPanel
-          panelId={panelId}
-          ariaLabel={ariaLabel}
-          groups={controller.groups}
-          draft={controller.draft}
-          clampedIndex={controller.clampedIndex}
-          asyncLoading={controller.asyncLoading}
-          footer={footer}
-          onHoverItem={(index) => {
-            controller.dispatch({ type: "HOVER_ITEM", index })
-          }}
-          onSelectSuggestion={controller.handleSelectSuggestion}
-        />
-      ) : null}
     </div>
   )
 }

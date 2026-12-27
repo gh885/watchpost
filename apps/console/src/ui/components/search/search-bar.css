@@ -24,6 +24,7 @@
       width: auto;
       height: 24px;
       min-width: 40px;
+      flex: 1;
       line-height: 16px;
     }
 
@@ -49,6 +50,29 @@
     text-decoration: underline dashed var(--color-destructive);
     text-underline-offset: 2px;
   }
+
+  [data-slot="search-bar-token-input"] {
+    height: 22px;
+    max-width: 100%;
+    min-width: 36px;
+    flex: none;
+    overflow: hidden;
+    border: 0;
+    border-radius: 0;
+    background: transparent;
+    padding: 0 2px;
+    color: var(--color-accent-foreground);
+    font-size: var(--font-size-body);
+    line-height: 16px;
+    text-overflow: ellipsis;
+    box-shadow: none;
+    outline: 1px solid var(--color-ring);
+
+    &:focus-visible {
+      outline: 1px solid var(--color-ring);
+      box-shadow: none;
+    }
+  }
 }
 
 [data-slot="search-bar-operator"] {
@@ -72,12 +96,31 @@
 }
 
 [data-slot="search-bar-panel"] {
-  top: calc(100% + 2px);
-  max-width: min(420px, 100%);
+  width: max-content;
+  min-width: 200px;
+  max-width: min(420px, calc(100vw - 32px));
   max-height: min(400px, calc(100vh - 160px));
+  overflow-y: auto;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-lg);
+  background-color: var(--color-overlay);
+  padding: var(--space-xs);
+  box-shadow: var(--shadow-popup);
+
+  [data-slot="combobox-list"] {
+    max-height: none;
+    overflow: visible;
+    padding: 0;
+  }
 
   &[data-browse] {
+    display: grid;
+    width: var(--anchor-width);
+    min-width: 0;
     max-width: none;
+    overflow: hidden;
+    border-radius: 0 0 var(--radius-lg) var(--radius-lg);
+    padding: 0;
     grid-template-rows: auto auto minmax(0, 1fr) auto;
 
     &:has([data-slot="search-bar-browser"][data-details]) {
@@ -112,8 +155,32 @@
   }
 
   [data-slot="search-bar-key-row"][data-active="true"],
-  [data-slot="search-bar-option"][data-active="true"] {
+  [data-slot="search-bar-option"][data-highlighted] {
     background: var(--color-hover);
+  }
+
+  [data-slot="search-bar-option"] {
+    position: relative;
+    display: flex;
+    width: 100%;
+    cursor: pointer;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 1px;
+    border-radius: var(--radius-md);
+    padding: 6px;
+    color: var(--color-foreground);
+  }
+
+  [data-slot="search-bar-option"][data-highlighted] {
+    color: var(--color-foreground);
+  }
+
+  [data-slot="search-bar-section"] {
+    padding: 4px 4px 2px;
+    color: var(--color-muted-foreground);
+    font-size: var(--font-size-micro);
+    font-weight: var(--font-weight-medium);
   }
 
   [data-slot="search-bar-footer"] [data-slot="button"] {

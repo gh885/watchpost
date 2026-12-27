@@ -1,14 +1,8 @@
+import { epochSecondsToDate } from "@watchpost/contract"
 import { useTranslation } from "react-i18next"
 
-import { dateFormat, formatRelativeTime } from "#/shared/format.ts"
+import { dateFormat, formatRelativeTime, formatUtcDate } from "#/shared/format.ts"
 import { Tooltip, TooltipContent, TooltipTrigger } from "@/components/ui/tooltip.tsx"
-
-const UTC_DATE_OPTIONS: Intl.DateTimeFormatOptions = {
-  year: "numeric",
-  month: "short",
-  day: "numeric",
-  timeZone: "UTC",
-}
 
 const UTC_HOUR_MINUTE_OPTIONS: Intl.DateTimeFormatOptions = {
   hour: "2-digit",
@@ -24,7 +18,7 @@ const UTC_TIME_ZONE_OPTIONS: Intl.DateTimeFormatOptions = {
 
 const utcTimeZoneLabel = (locale: string): string | undefined =>
   dateFormat(locale, UTC_TIME_ZONE_OPTIONS)
-    .formatToParts(new Date(0))
+    .formatToParts(epochSecondsToDate(0))
     .find((part) => part.type === "timeZoneName")?.value
 
 export function IssueTime({
@@ -35,7 +29,7 @@ export function IssueTime({
   readonly first?: boolean
 }) {
   const { t, i18n } = useTranslation("issues")
-  const date = new Date(seconds * 1000)
+  const date = epochSecondsToDate(seconds)
   const label = first ? t("detail.firstSeen") : t("columns.lastSeen")
   const distance = formatRelativeTime(seconds, i18n.language, "narrow")
   const relative = first ? distance : t("feed.timeAgo", { time: distance })
@@ -61,7 +55,7 @@ export function IssueTime({
           </div>
           <div className="flex justify-center gap-2">
             <span>{utcTimeZoneLabel(i18n.language)}</span>
-            <span>{dateFormat(i18n.language, UTC_DATE_OPTIONS).format(date)}</span>
+            <span>{formatUtcDate(seconds, i18n.language)}</span>
             <span>{dateFormat(i18n.language, UTC_HOUR_MINUTE_OPTIONS).format(date)}</span>
           </div>
         </div>

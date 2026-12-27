@@ -1,6 +1,8 @@
 import {
   ISSUE_RANGE_VALUES,
   MAX_PAGE_OFFSET,
+  dateToEpochSeconds,
+  epochSecondsToDate,
   SortDirectionSchema,
   SpanIdSchema,
   TransactionEventSortSchema,
@@ -101,7 +103,7 @@ const traceWindow = (
   if (search.range === "custom" && search.start !== undefined && search.end !== undefined) {
     return { start: search.start, end: search.end }
   }
-  const end = Math.floor(now.getTime() / 1000)
+  const end = Math.floor(dateToEpochSeconds(now))
   const range =
     search.range === undefined || search.range === "custom" ? DEFAULT_TRACE_RANGE : search.range
   const start = resolveRangeWindow(range, undefined, undefined, now).start ?? end
@@ -109,7 +111,7 @@ const traceWindow = (
 }
 
 export const traceWindowFilters = (search: TraceWindowFiltersInput, now: number) => {
-  const window = traceWindow(search, new Date(now * 1000))
+  const window = traceWindow(search, epochSecondsToDate(now))
   return compact({
     environment: search.environment,
     release: search.release,

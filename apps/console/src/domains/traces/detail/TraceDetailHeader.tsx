@@ -12,11 +12,11 @@ import { useTranslation } from "react-i18next"
 import {
   formatDurationColumn,
   formatTraceCount,
-  formatUtcDateTime,
   isNonFailureStatus,
 } from "#/domains/traces/format.ts"
 import { traceBoundsOf } from "#/domains/traces/waterfall/layout.ts"
 import { copyWithToast } from "#/shared/clipboard.ts"
+import { formatUtcDateTime } from "#/shared/format.ts"
 import { Badge } from "@/components/ui/badge.tsx"
 import { Button } from "@/components/ui/button.tsx"
 import { Card, CardContent } from "@/components/ui/card.tsx"

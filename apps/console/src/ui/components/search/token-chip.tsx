@@ -1,11 +1,12 @@
 import { IconClose } from "@sentry/icons/close"
-import type * as React from "react"
+import * as React from "react"
 import { useTranslation } from "react-i18next"
 
 import { Button } from "@/components/ui/button.tsx"
+import { ComboboxChipsInput } from "@/components/ui/combobox.tsx"
 import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover.tsx"
 
-import type { SearchSuggestion, SearchToken } from "./query.ts"
+import type { SearchToken } from "./query.ts"
 
 export type TokenErrorFormatter = (token: SearchToken) => string | undefined
 
@@ -132,51 +133,43 @@ function FilterTokenValue({
   editing,
   draft,
   open,
-  panelId,
-  clampedIndex,
-  active,
   onBeginEditValue,
-  onDraftChange,
-  onEditKeyDown,
-  onEditCompositionEnd,
   onEditBlur,
 }: {
   readonly token: Extract<SearchToken, { readonly type: "filter" }>
   readonly editing: boolean
   readonly draft: string
   readonly open: boolean
-  readonly panelId: string
-  readonly clampedIndex: number
-  readonly active?: SearchSuggestion | undefined
   readonly onBeginEditValue: (value: string) => void
-  readonly onDraftChange: (value: string) => void
-  readonly onEditKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => void
-  readonly onEditCompositionEnd: (event: React.CompositionEvent<HTMLInputElement>) => void
   readonly onEditBlur: () => void
 }) {
   const { t } = useTranslation("common")
   const editValueLabel = t("search.editValue", { key: token.key })
+  const inputRef = React.useRef<HTMLInputElement>(null)
+
+  React.useEffect(() => {
+    if (!editing) return
+    inputRef.current?.focus()
+    inputRef.current?.select()
+  }, [editing])
+
   if (editing) {
     return (
-      <input
+      <ComboboxChipsInput
+        ref={inputRef}
         data-slot="search-bar-token-input"
-        role="combobox"
         aria-label={editValueLabel}
-        aria-expanded={open}
-        aria-controls={open ? panelId : undefined}
-        aria-autocomplete="list"
-        aria-activedescendant={open && active ? `${panelId}-option-${clampedIndex}` : undefined}
-        value={draft}
         size={Math.max(3, draft.length + 1)}
-        className="h-5.5 max-w-full min-w-9 overflow-hidden border-0 bg-transparent px-0.5 text-body leading-4 text-ellipsis text-accent-foreground outline-1 outline-ring"
         onFocus={(event) => {
           event.currentTarget.select()
         }}
-        onChange={(event) => {
-          onDraftChange(event.target.value)
+        onKeyDown={(event) => {
+          if (event.nativeEvent.isComposing) return
+          if (event.key === "Enter" && !open) {
+            event.preventDefault()
+            onEditBlur()
+          }
         }}
-        onCompositionEnd={onEditCompositionEnd}
-        onKeyDown={onEditKeyDown}
         onBlur={onEditBlur}
       />
     )
@@ -203,16 +196,10 @@ export function SearchTokenEditor({
   operatorOpen,
   draft,
   open,
-  panelId,
-  clampedIndex,
-  active,
   formatTokenError,
   onOperatorOpenChange,
   onSetOperator,
   onBeginEditValue,
-  onDraftChange,
-  onEditKeyDown,
-  onEditCompositionEnd,
   onEditBlur,
   onRemoveToken,
 }: {
@@ -222,16 +209,10 @@ export function SearchTokenEditor({
   readonly operatorOpen: boolean
   readonly draft: string
   readonly open: boolean
-  readonly panelId: string
-  readonly clampedIndex: number
-  readonly active?: SearchSuggestion | undefined
   readonly formatTokenError?: TokenErrorFormatter | undefined
   readonly onOperatorOpenChange: (index: number, open: boolean) => void
   readonly onSetOperator: (index: number, negated: boolean) => void
   readonly onBeginEditValue: (index: number, value: string) => void
-  readonly onDraftChange: (value: string) => void
-  readonly onEditKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => void
-  readonly onEditCompositionEnd: (event: React.CompositionEvent<HTMLInputElement>) => void
   readonly onEditBlur: () => void
   readonly onRemoveToken: (index: number) => void
 }) {
@@ -279,15 +260,9 @@ export function SearchTokenEditor({
           editing={editing}
           draft={draft}
           open={open}
-          panelId={panelId}
-          clampedIndex={clampedIndex}
-          active={active}
           onBeginEditValue={(next) => {
             onBeginEditValue(index, next)
           }}
-          onDraftChange={onDraftChange}
-          onEditKeyDown={onEditKeyDown}
-          onEditCompositionEnd={onEditCompositionEnd}
           onEditBlur={onEditBlur}
         />
         <TokenRemoveButton

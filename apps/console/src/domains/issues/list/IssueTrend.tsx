@@ -1,3 +1,4 @@
+import { epochSecondsToDate } from "@watchpost/contract"
 import { useState, type PointerEvent } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -82,7 +83,7 @@ export function IssueTrend({
   const hoveredDate =
     hovered !== null && start !== undefined && interval !== undefined
       ? dateFormat(i18n.language, UTC_TREND_DATE_OPTIONS).format(
-          new Date((start + hovered * interval) * 1000),
+          epochSecondsToDate(start + hovered * interval),
         )
       : undefined
 

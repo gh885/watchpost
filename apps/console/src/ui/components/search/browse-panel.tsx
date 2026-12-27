@@ -93,13 +93,7 @@ export function SearchBrowsePanel({
 }) {
   const { t } = useTranslation("common")
   return (
-    <div
-      id={panelId}
-      data-slot="search-bar-panel"
-      data-browse=""
-      aria-label={ariaLabel}
-      className="absolute inset-x-0 z-50 grid w-auto overflow-hidden rounded-b-lg border border-border bg-overlay p-0 shadow-popup"
-    >
+    <>
       {tokens.length > 0 ? (
         <div
           data-slot="search-bar-preview"
@@ -290,6 +284,6 @@ export function SearchBrowsePanel({
           {footer}
         </div>
       )}
-    </div>
+    </>
   )
 }

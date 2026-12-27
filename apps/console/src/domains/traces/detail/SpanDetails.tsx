@@ -5,7 +5,8 @@ import { Option } from "effect"
 import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
-import { formatDurationColumn, formatUtcDateTime } from "#/domains/traces/format.ts"
+import { formatDurationColumn } from "#/domains/traces/format.ts"
+import { formatUtcDateTime } from "#/shared/format.ts"
 import { Badge } from "@/components/ui/badge.tsx"
 import { Button } from "@/components/ui/button.tsx"
 import {
