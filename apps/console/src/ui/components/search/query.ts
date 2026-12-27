@@ -64,6 +64,7 @@ export type SearchSuggestion =
     }
 
 export interface SuggestionGroup {
+  readonly [key: string]: unknown
   readonly label?: string | undefined
   readonly items: readonly SearchSuggestion[]
 }
@@ -136,6 +137,18 @@ export function valueTokenOf(
     value: suggestion.value,
     negated: suggestion.negated,
   }
+}
+
+export function searchSuggestionKey(suggestion: SearchSuggestion): string {
+  if (suggestion.kind === "recent") return `recent:${suggestion.query}`
+  if (suggestion.kind === "key") return `key:${suggestion.filterKey.key}`
+  return `value:${suggestion.filterKey.key}:${suggestion.value}`
+}
+
+export function searchSuggestionLabel(suggestion: SearchSuggestion): string {
+  if (suggestion.kind === "recent") return suggestion.query
+  if (suggestion.kind === "key") return suggestion.filterKey.label ?? suggestion.filterKey.key
+  return `${suggestion.filterKey.key}:${suggestion.label}`
 }
 
 export function tokenKeysOf(tokens: readonly SearchToken[]): readonly string[] {
@@ -332,22 +345,4 @@ export function resolveBrowseItems(
       ? dedupeFilterKeys(filterKeySections)
       : (filterKeySections[Number(activeTab.split("-")[1])]?.keys ?? [])
   return keys.map((filterKey) => ({ kind: "key", filterKey }))
-}
-
-export function resolveActiveDescendantId(options: {
-  readonly panelId: string
-  readonly browsing: boolean
-  readonly open: boolean
-  readonly browseIndex: number
-  readonly browseActive: SearchSuggestion | undefined
-  readonly clampedIndex: number
-  readonly active: SearchSuggestion | undefined
-}): string | undefined {
-  if (options.browsing) {
-    return options.browseActive === undefined
-      ? undefined
-      : `${options.panelId}-option-browse-${options.browseIndex}`
-  }
-  if (!options.open || options.active === undefined) return undefined
-  return `${options.panelId}-option-${options.clampedIndex}`
 }

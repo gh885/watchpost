@@ -1,13 +1,10 @@
 import * as React from "react"
 
-import { useCompositionGuard } from "@/hooks/use-composition-guard.ts"
-
 import { handleSearchBarKeyDown } from "./keyboard.ts"
 import {
   buildSuggestionGroups,
   committableDraftTokens,
   getDraftContext,
-  resolveActiveDescendantId,
   resolveBrowseItems,
   resolveTabs,
   serializeSearchQuery,
@@ -53,18 +50,14 @@ export interface SearchController {
   readonly editingIndex: number | null
   readonly operatorIndex: number | null
   readonly groups: readonly SuggestionGroup[]
-  readonly clampedIndex: number
-  readonly active: SearchSuggestion | undefined
   readonly asyncLoading: boolean
   readonly tabs: readonly SearchTabEntry[]
   readonly activeTab: string
   readonly browseItems: readonly SearchSuggestion[]
   readonly browseIndex: number
   readonly detailKey: SearchFilterKeyOption | undefined
-  readonly activeDescendantId: string | undefined
   readonly dispatch: React.Dispatch<SearchBarEvent>
   readonly focusInput: () => void
-  readonly onCompositionEnd: (event: React.CompositionEvent<HTMLInputElement>) => void
   readonly handleKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => void
   readonly handleSelectSuggestion: (suggestion: SearchSuggestion) => void
   readonly handleBeginEditToken: (
@@ -93,7 +86,6 @@ export function useSearchController({
   allTabLabel,
 }: SearchControllerOptions): SearchController {
   const inputRef = React.useRef<HTMLInputElement>(null)
-  const { onCompositionEnd, isComposingEvent } = useCompositionGuard()
   const [snapshot, dispatch] = React.useReducer(
     transitionSearchBar,
     undefined,
@@ -132,10 +124,8 @@ export function useSearchController({
     recentQueries,
     recentLabel,
   })
-  const flat = groups.flatMap((group) => group.items)
-  const open = focused && !dismissed && (flat.length > 0 || asyncLoading)
-  const clampedIndex = Math.min(activeIndex, Math.max(flat.length - 1, 0))
-  const active = flat[clampedIndex]
+  const flatLength = groups.reduce((count, group) => count + group.items.length, 0)
+  const open = focused && !dismissed && (flatLength > 0 || asyncLoading)
 
   const { tabs, activeTab } = resolveTabs({
     filterKeySections,
@@ -154,11 +144,11 @@ export function useSearchController({
     activeTab === "recent" || browseActive?.kind !== "key" ? undefined : browseActive.filterKey
 
   React.useEffect(() => {
-    if (!open && !browsing) return
+    if (!browsing) return
     document
-      .getElementById(`${panelId}-option-${browsing ? `browse-${browseIndex}` : clampedIndex}`)
+      .getElementById(`${panelId}-option-browse-${browseIndex}`)
       ?.scrollIntoView({ block: "nearest" })
-  }, [browseIndex, browsing, clampedIndex, open, panelId])
+  }, [browseIndex, browsing, panelId])
 
   function focusInput() {
     inputRef.current?.focus()
@@ -208,6 +198,9 @@ export function useSearchController({
     if (editingIndex !== null) {
       replaceTokenAt(editingIndex, valueTokenOf(suggestion))
       dispatch({ type: "FINISH_EDIT_TOKEN" })
+      requestAnimationFrame(() => {
+        inputRef.current?.focus()
+      })
       return
     }
     const nextTokens = [...tokens, valueTokenOf(suggestion)]
@@ -260,11 +253,13 @@ export function useSearchController({
   function handleClearAll() {
     commitTokens([])
     dispatch({ type: "CLEAR_ALL" })
-    focusInput()
+    requestAnimationFrame(() => {
+      inputRef.current?.focus()
+    })
   }
 
   function handleKeyDown(event: React.KeyboardEvent<HTMLInputElement>) {
-    if (isComposingEvent(event)) return
+    if (event.nativeEvent.isComposing) return
     handleSearchBarKeyDown(event, {
       browsing,
       browseItemsCount: browseItems.length,
@@ -272,8 +267,7 @@ export function useSearchController({
       activeTab,
       browseActive,
       open,
-      flatLength: flat.length,
-      active,
+      flatLength,
       editingIndex,
       draft,
       tokens,
@@ -288,15 +282,6 @@ export function useSearchController({
   }
 
   const panelOpen = browsing || open
-  const activeDescendantId = resolveActiveDescendantId({
-    panelId,
-    browsing,
-    open,
-    browseIndex,
-    browseActive,
-    clampedIndex,
-    active,
-  })
 
   return {
     inputRef,
@@ -309,18 +294,14 @@ export function useSearchController({
     editingIndex,
     operatorIndex,
     groups,
-    clampedIndex,
-    active,
     asyncLoading,
     tabs,
     activeTab,
     browseItems,
     browseIndex,
     detailKey,
-    activeDescendantId,
     dispatch,
     focusInput,
-    onCompositionEnd,
     handleKeyDown,
     handleSelectSuggestion,
     handleBeginEditToken,
