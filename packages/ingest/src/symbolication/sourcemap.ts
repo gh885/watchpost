@@ -2,6 +2,7 @@ import {
   AnyMap,
   type TraceMap,
   type OriginalMapping,
+  type SectionedSourceMapInput,
   originalPositionFor,
   sourceContentFor,
 } from "@jridgewell/trace-mapping"
@@ -10,11 +11,69 @@ import { Option } from "effect"
 import type { BundleEntry, BundleSource, SourceContext } from "./model.ts"
 
 const CONTEXT_LINES = 5
+const MAX_SOURCEMAP_LINES = 1_000_000
 const utf8 = new TextDecoder("utf-8")
 
-export const parseSourcemap = (content: Uint8Array, mapUrl?: string): Option.Option<TraceMap> => {
+const isRecord = (value: unknown): value is Record<string, unknown> =>
+  typeof value === "object" && value !== null && !Array.isArray(value)
+
+const isSafeNonNegativeInt = (value: unknown): value is number =>
+  typeof value === "number" && Number.isSafeInteger(value) && value >= 0
+
+const mappedLineCount = (mappings: unknown): Option.Option<number> => {
+  if (typeof mappings === "string") {
+    let lines = 1
+    for (let index = 0; index < mappings.length; index++) {
+      if (mappings.charCodeAt(index) === 59) lines++
+    }
+    return Option.some(lines)
+  }
+  if (Array.isArray(mappings)) return Option.some(mappings.length)
+  return Option.none()
+}
+
+const hasValidLayout = (root: unknown): boolean => {
+  const validateMap = (candidate: unknown, lineOffset: number, columnOffset: number): boolean => {
+    if (!isRecord(candidate) || candidate.version !== 3) return false
+    const sections = candidate.sections
+    if (sections === undefined) {
+      if (!Array.isArray(candidate.sources)) return false
+      const lines = mappedLineCount(candidate.mappings)
+      return Option.isSome(lines) && lineOffset + lines.value <= MAX_SOURCEMAP_LINES
+    }
+    if (!Array.isArray(sections)) return false
+    return sections.every((section) => {
+      if (!isRecord(section) || !isRecord(section.offset)) return false
+      const { line, column } = section.offset
+      if (!isSafeNonNegativeInt(line) || !isSafeNonNegativeInt(column)) return false
+      const nextLine = lineOffset + line
+      const nextColumn = columnOffset + column
+      if (!Number.isSafeInteger(nextLine) || !Number.isSafeInteger(nextColumn)) return false
+      if (nextLine > MAX_SOURCEMAP_LINES) return false
+      return validateMap(section.map, nextLine, nextColumn)
+    })
+  }
+  return validateMap(root, 0, 0)
+}
+
+const isSectionedSourceMapInput = (value: unknown): value is SectionedSourceMapInput =>
+  hasValidLayout(value)
+
+const parseSourcemapJson = (content: Uint8Array): Option.Option<SectionedSourceMapInput> => {
   try {
-    return Option.some(new AnyMap(utf8.decode(content), mapUrl))
+    const parsed: unknown = JSON.parse(utf8.decode(content))
+    if (!isSectionedSourceMapInput(parsed)) return Option.none()
+    return Option.some(parsed)
+  } catch {
+    return Option.none()
+  }
+}
+
+export const parseSourcemap = (content: Uint8Array, mapUrl?: string): Option.Option<TraceMap> => {
+  const parsed = parseSourcemapJson(content)
+  if (Option.isNone(parsed)) return Option.none()
+  try {
+    return Option.some(new AnyMap(parsed.value, mapUrl))
   } catch {
     return Option.none()
   }
