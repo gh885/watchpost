@@ -5,18 +5,18 @@ import {
   type UnavailableError,
 } from "@watchpost/failure"
 import { type Database, Db, atDatabase } from "@watchpost/postgres"
-import type { ProjectId, Slug } from "@watchpost/projects"
+import type { Slug } from "@watchpost/projects"
 import { eq } from "drizzle-orm"
 import { Effect, Option, type Redacted } from "effect"
 import { type Digest, SecureRandom } from "effect/crypto"
 import type { SqlClient } from "effect/sql"
 
-import { isReadScope, type AuthScope } from "../access/permissions.ts"
+import { isReadScope } from "../access/permissions.ts"
 import { bindAuth, sessionCookieHeaders } from "../session/auth.ts"
 import type { IdentityError } from "../session/service.ts"
 import { users } from "../session/tables.ts"
 import { issueAuthToken } from "../token/issue.ts"
-import type { TokenId } from "../token/model.ts"
+import type { IssuedUserToken, TokenIssueOptions } from "../token/model.ts"
 import { organizations } from "./tables.ts"
 
 export type ProvisionIdentityInput = {
@@ -85,20 +85,13 @@ export const provisionIdentity = Effect.fn("identity.provision")(function* (
 
 export type ProvisionTokenError = CorruptError | InvalidError | NotFoundError | UnavailableError
 
-export type ProvisionTokenInput = {
+export type ProvisionTokenInput = TokenIssueOptions & {
   readonly name: string
   readonly email: Option.Option<string>
   readonly organization: Option.Option<Slug>
-  readonly scopes: readonly AuthScope[]
-  readonly projectIds: readonly ProjectId[]
-  readonly expiresInDays: Option.Option<number>
 }
 
-export type ProvisionedToken = {
-  readonly tokenId: TokenId
-  readonly scopes: readonly AuthScope[]
-  readonly token: Redacted.Redacted
-}
+export type ProvisionedToken = Pick<IssuedUserToken, "tokenId" | "scopes" | "token">
 
 const invalid = (reason: string) => new InvalidError({ reason })
 

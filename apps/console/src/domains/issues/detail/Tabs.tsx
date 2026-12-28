@@ -53,7 +53,7 @@ export function IssueEventTabs({
   const { ref: tabsRef, stuck } = useStuck(STICKY_TOP)
   const activeTab = view === "attachments" || view === "feedback" ? view : "events"
   const tabs: readonly {
-    readonly id: "events" | "attachments" | "feedback"
+    readonly id: Exclude<IssueEventView, "event">
     readonly label: string
     readonly count: number
     readonly target: IssueEventView

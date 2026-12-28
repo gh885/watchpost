@@ -32,12 +32,8 @@ type MutableGroup = {
   totals: number
 }
 
-type AggregatedRow = {
+type AggregatedRow = Omit<OutcomeBucketDelta, "reason" | "quantity"> & {
   readonly key: string
-  readonly projectId: ProjectId
-  readonly bucket: number
-  readonly category: DataCategory
-  readonly outcome: Outcome
   readonly reason: string
   quantity: number
 }

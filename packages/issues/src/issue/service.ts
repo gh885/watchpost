@@ -3,6 +3,9 @@ import type {
   EventTypeSchema,
   LevelSchema,
   Location,
+  PerformanceProblemEvidenceData,
+  PerformanceProblemEvidenceDisplay,
+  PerformanceProblemType,
   TraceId,
 } from "@watchpost/events/interfaces"
 import type {
@@ -19,20 +22,19 @@ import { Context, type Effect, type Option } from "effect"
 import type {
   Issue,
   IssueCategory,
-  IssueEvidenceData,
-  IssueEvidenceDisplay,
   IssueId,
   IssueMergeResult,
   IssueOccurrence,
   IssuePriority,
+  IssueResolution,
   IssueSort,
   IssueStatus,
   IssueTagSort,
+  IssueTagSuggestion,
   IssueTags,
   IssueTrendRange,
   IssueType,
   MergedIssue,
-  PerformanceIssueType,
   SavedIssueView,
   SavedIssueViewInput,
 } from "./model.ts"
@@ -66,10 +68,10 @@ export type RecordOccurrenceInput = {
   readonly issueId: IssueId
   readonly eventId: EventId
   readonly traceId: TraceId
-  readonly issueType: PerformanceIssueType
+  readonly issueType: PerformanceProblemType
   readonly subtitle: string
-  readonly evidenceData: IssueEvidenceData
-  readonly evidenceDisplay: readonly IssueEvidenceDisplay[]
+  readonly evidenceData: PerformanceProblemEvidenceData
+  readonly evidenceDisplay: readonly PerformanceProblemEvidenceDisplay[]
   readonly environment: Option.Option<string>
   readonly release: Option.Option<string>
   readonly userKey: Option.Option<string>
@@ -82,11 +84,6 @@ export type ListOccurrencesOptions = TimeWindowOptions & {
   readonly release: Option.Option<string>
   readonly limit: number
   readonly cursor: Option.Option<Cursor>
-}
-
-type IssueResolution = {
-  readonly type: "in_next_release" | "in_release"
-  readonly anchorAt: number
 }
 
 export type IssueIgnoreInput = {
@@ -165,20 +162,12 @@ export class IssueStore extends Context.Service<
       key: string,
       search: Option.Option<string>,
       limit: number,
-    ) => Effect.Effect<
-      { readonly values: readonly { readonly value: string; readonly count: number }[] },
-      IssueError,
-      Db
-    >
+    ) => Effect.Effect<{ readonly values: readonly IssueTagSuggestion[] }, IssueError, Db>
     readonly tagKeys: (
       projectId: ProjectId,
       search: Option.Option<string>,
       limit: number,
-    ) => Effect.Effect<
-      { readonly keys: readonly { readonly value: string; readonly count: number }[] },
-      IssueError,
-      Db
-    >
+    ) => Effect.Effect<{ readonly keys: readonly IssueTagSuggestion[] }, IssueError, Db>
     readonly listViews: (
       projectId: ProjectId,
       ownerId: string,

@@ -11,7 +11,6 @@ import {
   type DebugId,
   DebugIdSchema,
   type PreparedBundle,
-  type SourceFileType,
 } from "./model.ts"
 import { readZipEntries, readZipFile, type ZipEntry } from "./zip.ts"
 
@@ -93,13 +92,7 @@ export const prepareBundle = (zip: Uint8Array, checksum: Checksum) =>
   })
 
 export type LoadedBundle = {
-  readonly entries: readonly {
-    readonly path: string
-    readonly url: string
-    readonly type: SourceFileType
-    readonly debugId: Option.Option<DebugId>
-    readonly size: number
-  }[]
+  readonly entries: readonly Readonly<ReturnType<typeof indexManifestFiles>[number]>[]
   readonly read: (path: string) => Option.Option<Uint8Array>
 }
 

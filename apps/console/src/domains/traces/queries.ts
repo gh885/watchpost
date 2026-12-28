@@ -1,56 +1,52 @@
 import { queryOptions } from "@tanstack/react-query"
 import {
   DEFAULT_BREAKDOWN_SLICES,
+  type EventFilterQuery,
   type ListOrganizationTracesArgs,
+  type GetTransactionStatsArgs,
   type ListTransactionEventsArgs,
   type ListTransactionsArgs,
   type OrganizationId,
   type ProjectId,
-  type SortDirection,
   type TraceId,
-  type TransactionEventSort,
-  type TransactionSort,
 } from "@watchpost/contract"
 
 import { runApi } from "#/shared/api/client.ts"
 import { compact } from "#/shared/object.ts"
 import { organizationScope, projectScope } from "#/shared/query/queries.ts"
+import type { SearchPatch } from "#/shared/router/search.ts"
 
-export type TraceWindowQuery = {
-  readonly environment?: string | undefined
-  readonly release?: string | undefined
-  readonly start?: number | undefined
-  readonly end?: number | undefined
-}
+import type { TracesSearch } from "./search.ts"
 
-export type TransactionListFilters = TraceWindowQuery & {
-  readonly query?: string | undefined
-  readonly op?: string | undefined
-  readonly sort: TransactionSort
-  readonly direction: SortDirection
-  readonly offset: number
-}
+export type TraceWindowQuery = SearchPatch<EventFilterQuery>
 
-export type TransactionStatsFilters = TraceWindowQuery & {
-  readonly transaction?: string | undefined
-  readonly op?: string | undefined
-}
+export type TransactionListFilters = SearchPatch<
+  Omit<ListTransactionsArgs["query"], "limit" | "sort" | "direction" | "offset">
+> &
+  Required<Pick<ListTransactionsArgs["query"], "sort" | "direction" | "offset">>
 
-export type TransactionEventFilters = TraceWindowQuery & {
-  readonly transaction: string
-  readonly status?: string | undefined
-  readonly sort: TransactionEventSort
-  readonly direction: SortDirection
-  readonly offset: number
-}
+export type TransactionStatsFilters = SearchPatch<
+  Omit<GetTransactionStatsArgs["query"], "intervalSeconds">
+>
 
-export type TraceListFilters = TraceWindowQuery & {
-  readonly projectId?: ProjectId | undefined
-  readonly query?: string | undefined
-  readonly op?: string | undefined
-  readonly direction: SortDirection
-  readonly offset: number
-}
+export type TransactionEventFilters = SearchPatch<
+  Omit<
+    ListTransactionEventsArgs["query"],
+    "limit" | "transaction" | "sort" | "direction" | "offset" | "op"
+  >
+> &
+  Required<
+    Pick<ListTransactionEventsArgs["query"], "transaction" | "sort" | "direction" | "offset">
+  >
+
+export type TraceListFilters = SearchPatch<
+  Omit<
+    ListOrganizationTracesArgs["query"],
+    "limit" | "breakdownSlices" | "projectIds" | "direction" | "offset"
+  > &
+    Pick<TracesSearch, "projectId">
+> &
+  Required<Pick<ListOrganizationTracesArgs["query"], "direction" | "offset">>
 
 const PAGE_LIMIT = 50
 

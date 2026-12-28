@@ -59,11 +59,7 @@ export const decodeCursorPage = <Row, Cursor, Item, E, R = never>(
   limit: number,
   decode: (items: readonly Row[]) => Effect.Effect<readonly Item[], E, R>,
   cursorOf: (row: Row) => Cursor,
-): Effect.Effect<
-  { readonly items: readonly Item[]; readonly nextCursor: Option.Option<Cursor> },
-  E,
-  R
-> => {
+): Effect.Effect<ReturnType<typeof slicePage<Item, Cursor>>, E, R> => {
   const page = slicePage(rows, limit, cursorOf)
   return Effect.map(decode(page.items), (items) => ({
     items,
@@ -72,7 +68,7 @@ export const decodeCursorPage = <Row, Cursor, Item, E, R = never>(
 }
 
 export const decodeMsCursorPage = <
-  Row extends { readonly cursorAt: number; readonly id: string },
+  Row extends Parameters<typeof msRowCursor>[0],
   Item,
   E,
   R = never,
@@ -81,10 +77,7 @@ export const decodeMsCursorPage = <
   limit: number,
   decode: (items: readonly Row[]) => Effect.Effect<readonly Item[], E, R>,
 ): Effect.Effect<
-  {
-    readonly items: readonly Item[]
-    readonly nextCursor: Option.Option<{ readonly timestamp: number; readonly id: string }>
-  },
+  ReturnType<typeof slicePage<Item, Readonly<ReturnType<typeof msRowCursor>>>>,
   E,
   R
 > => decodeCursorPage(rows, limit, decode, msRowCursor)

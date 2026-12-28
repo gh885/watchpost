@@ -1,15 +1,14 @@
 import { InvalidError } from "@watchpost/failure"
 import { Database, Db, atDecode, decodeRow, epochOf, epochOfNullable } from "@watchpost/postgres"
-import type { ProjectId } from "@watchpost/projects"
 import { projects } from "@watchpost/projects/db/schema"
 import { and, eq, inArray } from "drizzle-orm"
 import { DateTime, Effect, Option } from "effect"
 import { Digest, SecureRandom } from "effect/crypto"
 import { Hex } from "effect/encoding"
 
-import { normalizeScopes, type AuthScope } from "../access/permissions.ts"
+import { normalizeScopes } from "../access/permissions.ts"
 import { organizationMembers } from "../organization/tables.ts"
-import { IssuedUserTokenSchema, type IssuedUserToken } from "./model.ts"
+import { IssuedUserTokenSchema, type IssuedUserToken, type TokenIssueOptions } from "./model.ts"
 import type { UserTokenError } from "./service.ts"
 import { authTokenProjects, authTokens, encodeAuthTokenInsert } from "./tables.ts"
 
@@ -17,13 +16,10 @@ const invalid = (reason: string) => new InvalidError({ reason })
 const decodeIssuedToken = decodeRow(IssuedUserTokenSchema)
 const textEncoder = new TextEncoder()
 
-export type IssueAuthTokenInput = {
+export type IssueAuthTokenInput = TokenIssueOptions & {
   readonly userId: string | null
   readonly organizationId: string | null
   readonly name: string
-  readonly scopes: readonly AuthScope[]
-  readonly projectIds: readonly ProjectId[]
-  readonly expiresInDays: Option.Option<number>
   readonly requireEnabledProjects: boolean
 }
 

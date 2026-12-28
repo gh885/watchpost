@@ -15,10 +15,11 @@ import { apiRoutes } from "./api.ts"
 import { cachedProjectAuthLayer } from "./auth-cache.ts"
 import { bufferedOutcomeStoreLayer } from "./outcome-buffer.ts"
 
-export interface RelayServerOptions {
+export type RelayServerOptions = Pick<
+  Parameters<typeof httpServeOptions>[0],
+  "disableListenLog" | "disableLogger"
+> & {
   readonly maxBodyBytes: bigint
-  readonly disableListenLog?: boolean
-  readonly disableLogger?: boolean
 }
 
 export interface RelayStoresOptions {

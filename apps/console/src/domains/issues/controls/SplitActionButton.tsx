@@ -1,5 +1,5 @@
 import { IconChevron } from "@sentry/icons/chevron"
-import type { ReactNode } from "react"
+import type { ComponentProps, ReactNode } from "react"
 
 import { ButtonGroup } from "@/components/ui/button-group.tsx"
 import { Button } from "@/components/ui/button.tsx"
@@ -36,8 +36,10 @@ export function SplitActionButton({
   readonly menuTitle?: string | undefined
   readonly items?: readonly SplitActionItem[] | undefined
   readonly menuContent?: ReactNode | undefined
-  readonly variant?: "default" | "secondary" | "outline" | undefined
-  readonly size?: "xs" | "default" | undefined
+  readonly variant?:
+    | Extract<ComponentProps<typeof Button>["variant"], "default" | "secondary" | "outline">
+    | undefined
+  readonly size?: Extract<ComponentProps<typeof Button>["size"], "xs" | "default"> | undefined
   readonly disabled?: boolean | undefined
   readonly primaryDisabled?: boolean | undefined
 }) {

@@ -1,4 +1,7 @@
 import {
+  CheckInMonitorScheduleSchema,
+  type CheckInMonitorConfig,
+  type CheckInMonitorSchedule,
   MAX_ENVIRONMENT_LENGTH,
   MAX_RELEASE_VERSION_LENGTH,
   TRACE_ID_PATTERN,
@@ -39,28 +42,6 @@ export class UnreadableCheckIn extends Schema.TaggedError<
   reason: CheckInErrorSchema,
 }) {}
 
-export const CheckInMonitorScheduleSchema = Schema.Union([
-  Schema.Struct({
-    type: Schema.Literal("crontab"),
-    value: Schema.String,
-  }),
-  Schema.Struct({
-    type: Schema.Literal("interval"),
-    value: Schema.Int,
-    unit: Schema.String,
-  }),
-]).pipe(Schema.toTaggedUnion("type"))
-export type DecodedMonitorSchedule = typeof CheckInMonitorScheduleSchema.Type
-
-export type DecodedMonitorConfig = {
-  readonly schedule: DecodedMonitorSchedule
-  readonly checkin_margin: Option.Option<number>
-  readonly max_runtime: Option.Option<number>
-  readonly timezone: Option.Option<string>
-  readonly failure_issue_threshold: Option.Option<number>
-  readonly recovery_threshold: Option.Option<number>
-}
-
 export type DecodedCheckIn = {
   readonly check_in_id: Option.Option<string>
   readonly use_latest: boolean
@@ -70,7 +51,7 @@ export type DecodedCheckIn = {
   readonly duration_ms: Option.Option<number>
   readonly release: Option.Option<string>
   readonly trace_id: Option.Option<TraceId>
-  readonly monitor_config: Option.Option<DecodedMonitorConfig>
+  readonly monitor_config: Option.Option<CheckInMonitorConfig>
 }
 
 const decodeStatusOption = Schema.decodeUnknownOption(
@@ -135,7 +116,7 @@ const decodeCheckInDuration = Schema.decodeUnknownOption(CheckInDurationSchema)
 const optionalPositiveInt = (value: unknown): Option.Option<number> =>
   decodeRoundedNonNegativeInt(value)
 
-const parseSchedule = (raw: Record<string, unknown>): Option.Option<DecodedMonitorSchedule> => {
+const parseSchedule = (raw: Record<string, unknown>): Option.Option<CheckInMonitorSchedule> => {
   if (Predicate.isObject(raw.schedule)) {
     return decodeMonitorSchedule(raw.schedule)
   }
@@ -151,7 +132,7 @@ const parseSchedule = (raw: Record<string, unknown>): Option.Option<DecodedMonit
   return Option.none()
 }
 
-const parseMonitorConfig = (raw: unknown): Option.Option<DecodedMonitorConfig> => {
+const parseMonitorConfig = (raw: unknown): Option.Option<CheckInMonitorConfig> => {
   if (!Predicate.isObject(raw)) return Option.none()
   const schedule = parseSchedule(raw)
   if (Option.isNone(schedule)) return Option.none()

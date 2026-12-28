@@ -27,10 +27,15 @@ const printReset = printJson(
   }),
 )
 
-const dumpActions = Effect.fn("ops.dumpActions")(function* (input: {
-  readonly consumer: string
-  readonly limit: number
-}) {
+const dumpConfig = {
+  consumer,
+  limit: Flag.Int("limit").pipe(Flag.withSchema(positiveIntSchema), Flag.withDefault(100)),
+}
+const resetConfig = { consumer, dryRun: dryRunFlag, yes: yesFlag }
+
+const dumpActions = Effect.fn("ops.dumpActions")(function* (
+  input: Command.Command.Config.Infer<typeof dumpConfig>,
+) {
   const log = yield* ActionLog
   const cursor = yield* log.cursor(input.consumer)
   const actions = yield* log.read({ cursor, limit: input.limit })
@@ -40,10 +45,9 @@ const dumpActions = Effect.fn("ops.dumpActions")(function* (input: {
   })
 })
 
-const resetActions = Effect.fn("ops.resetActions")(function* (input: {
-  readonly consumer: string
-  readonly dryRun: boolean
-}) {
+const resetActions = Effect.fn("ops.resetActions")(function* (
+  input: Pick<Command.Command.Config.Infer<typeof resetConfig>, "consumer" | "dryRun">,
+) {
   const log = yield* ActionLog
   if (input.dryRun) {
     const cursor = yield* log.cursor(input.consumer)
@@ -54,24 +58,11 @@ const resetActions = Effect.fn("ops.resetActions")(function* (input: {
   yield* printReset({ consumer: input.consumer, cleared })
 })
 
-const dump = Command.make(
-  "dump",
-  {
-    consumer,
-    limit: Flag.Int("limit").pipe(Flag.withSchema(positiveIntSchema), Flag.withDefault(100)),
-  },
-  (input) => withCliError(dumpActions(input)),
-).pipe(Command.withDescription("读取 action log"))
+const dump = Command.make("dump", dumpConfig, (input) => withCliError(dumpActions(input))).pipe(
+  Command.withDescription("读取 action log"),
+)
 
-const reset = Command.make(
-  "reset",
-  {
-    consumer,
-    dryRun: dryRunFlag,
-    yes: yesFlag,
-  },
-  (input) => withCliError(resetActions(input)),
-).pipe(
+const reset = Command.make("reset", resetConfig, (input) => withCliError(resetActions(input))).pipe(
   Command.validate((input) =>
     input.dryRun || input.yes
       ? Effect.void

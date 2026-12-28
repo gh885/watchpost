@@ -1,10 +1,6 @@
 import {
-  AlertActionSchema,
-  AlertConditionSchema,
   AlertHitSchema,
-  AlertRuleIdSchema,
-  AlertRuleNameSchema,
-  AlertThrottleSecondsSchema,
+  AlertRuleSchema,
   DeliveryRecordSchema,
   DeliveryStateSchema,
   MAX_ALERT_ACTIONS,
@@ -12,9 +8,8 @@ import {
   type AlertRuleId,
   type DeliveryRecord,
 } from "@watchpost/alerts"
-import { EnvironmentNameSchema, TimestampSchema } from "@watchpost/events/interfaces"
-import { ProjectIdSchema } from "@watchpost/projects"
-import { Schema } from "effect"
+import { TimestampSchema } from "@watchpost/events/interfaces"
+import { Schema, Struct } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
 import { Authorization } from "../authorization.ts"
@@ -27,15 +22,11 @@ import {
 } from "../schema/params.ts"
 
 export const AlertRuleViewSchema = Schema.Struct({
-  id: AlertRuleIdSchema,
-  projectId: ProjectIdSchema,
-  name: Schema.String,
-  environment: Schema.OptionFromNullOr(EnvironmentNameSchema),
-  condition: AlertConditionSchema,
-  throttleSeconds: Schema.Int,
-  enabled: Schema.Boolean,
-  actions: Schema.Array(AlertActionSchema),
-  createdAt: TimestampSchema,
+  ...Struct.renameKeys(AlertRuleSchema.fields, {
+    project_id: "projectId",
+    throttle_seconds: "throttleSeconds",
+    created_at: "createdAt",
+  }),
   hits: Schema.Int,
   lastFiredAt: Schema.OptionFromNullOr(TimestampSchema),
 }).annotate({
@@ -51,12 +42,10 @@ export type DeliveryView = DeliveryRecord
 const recentLimit = Schema.optionalKey(RecentLimitSchema)
 
 const rulePayload = Schema.Struct({
-  name: AlertRuleNameSchema,
-  environment: Schema.optionalKey(Schema.OptionFromNullOr(EnvironmentNameSchema)),
-  condition: AlertConditionSchema,
-  throttleSeconds: AlertThrottleSecondsSchema,
-  enabled: Schema.Boolean,
-  actions: Schema.Array(AlertActionSchema).check(Schema.isMaxLength(MAX_ALERT_ACTIONS)),
+  ...Struct.pick(AlertRuleSchema.fields, ["name", "condition", "enabled"]),
+  throttleSeconds: AlertRuleSchema.fields.throttle_seconds,
+  environment: Schema.optionalKey(AlertRuleSchema.fields.environment),
+  actions: AlertRuleSchema.fields.actions.check(Schema.isMaxLength(MAX_ALERT_ACTIONS)),
 }).annotate({
   identifier: "AlertRulePayload",
   title: "告警规则载荷",

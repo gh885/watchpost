@@ -5,11 +5,9 @@ import type {
   UnauthenticatedError,
   UnavailableError,
 } from "@watchpost/failure"
-import type { ProjectId } from "@watchpost/projects"
 import { Context, type Effect, type Option } from "effect"
 
-import type { AuthScope } from "../access/permissions.ts"
-import type { IssuedUserToken, TokenAccess, UserToken } from "./model.ts"
+import type { IssuedUserToken, TokenAccess, TokenIssueOptions, UserToken } from "./model.ts"
 
 export type TokenError = CorruptError | UnauthenticatedError | UnavailableError
 
@@ -22,12 +20,9 @@ export class TokenStore extends Context.Service<
 
 export type UserTokenError = CorruptError | InvalidError | NotFoundError | UnavailableError
 
-export type CreateUserTokenInput = {
+export type CreateUserTokenInput = TokenIssueOptions & {
   readonly userId: string
-  readonly name: Option.Option<string>
-  readonly scopes: readonly AuthScope[]
-  readonly projectIds: readonly ProjectId[]
-  readonly expiresInDays: Option.Option<number>
+  readonly name: Option.Option<UserToken["name"]>
 }
 
 export class UserTokenStore extends Context.Service<

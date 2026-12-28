@@ -1,6 +1,6 @@
 import { IconChevron } from "@sentry/icons/chevron"
 import { IconCopy } from "@sentry/icons/copy"
-import type { ReactNode } from "react"
+import type { ComponentProps, ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
 import { Button } from "@/components/ui/button.tsx"
@@ -15,7 +15,7 @@ export function EventCopyAsDropdown({
   size = "sm",
 }: {
   readonly children: ReactNode
-  readonly size?: "sm" | "default"
+  readonly size?: Extract<ComponentProps<typeof Button>["size"], "sm" | "default">
 }) {
   const { t } = useTranslation("issues")
   const iconClassName = size === "sm" ? "size-3" : "size-4"

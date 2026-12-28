@@ -1,6 +1,6 @@
 import type { Issue } from "@watchpost/contract"
 import { Option } from "effect"
-import { useState } from "react"
+import { useState, type ComponentProps } from "react"
 import { useTranslation } from "react-i18next"
 
 import type { IssueArchiveOptions } from "#/domains/issues/queries.ts"
@@ -60,7 +60,7 @@ function CountSubmenu({
   onArchive,
   onCustom,
 }: {
-  readonly kind: "count" | "userCount"
+  readonly kind: ComponentProps<typeof IgnoreCountDialog>["kind"]
   readonly onArchive: (options: IssueArchiveOptions) => void
   readonly onCustom: () => void
 }) {
@@ -123,8 +123,8 @@ export function IssueArchiveMenu({
   disabled,
   onArchive,
 }: {
-  readonly variant?: "default" | "secondary" | "outline"
-  readonly size?: "xs" | "default"
+  readonly variant?: ComponentProps<typeof SplitActionButton>["variant"]
+  readonly size?: ComponentProps<typeof SplitActionButton>["size"]
   readonly disabled?: boolean
   readonly onArchive: (options: IssueArchiveOptions) => void
 }) {

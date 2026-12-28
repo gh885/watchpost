@@ -1,6 +1,9 @@
 import { EventIdSchema, type EventId } from "@watchpost/events/interfaces"
 import { makeDecoder } from "@watchpost/testing/effect"
 import { fetchHttp, type HttpResult } from "@watchpost/testing/http"
+import { Schema } from "effect"
+
+export const RelayAckSchema = Schema.Struct({ id: Schema.NullOr(Schema.String) })
 
 const decodeEventId = makeDecoder(EventIdSchema)
 

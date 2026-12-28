@@ -1,16 +1,11 @@
+import type {
+  PerformanceProblemEvidenceData,
+  PerformanceProblemEvidenceDisplay,
+  PerformanceProblemType,
+} from "@watchpost/events/interfaces"
 import { type Option } from "effect"
 
 export const PERFORMANCE_GROUPING_STRATEGY = "performance:2026-12-21"
-
-export type PerformanceProblemType =
-  | "performance_slow_db_query"
-  | "performance_n_plus_one_db_queries"
-  | "performance_consecutive_db_queries"
-  | "performance_n_plus_one_api_calls"
-  | "performance_consecutive_http"
-  | "performance_large_http_payload"
-  | "performance_render_blocking_asset_span"
-  | "performance_uncompressed_assets"
 
 export const PERFORMANCE_PROBLEM_TITLES: Readonly<Record<PerformanceProblemType, string>> = {
   performance_slow_db_query: "Slow DB Query",
@@ -21,26 +16,6 @@ export const PERFORMANCE_PROBLEM_TITLES: Readonly<Record<PerformanceProblemType,
   performance_large_http_payload: "Large HTTP payload",
   performance_render_blocking_asset_span: "Large Render Blocking Asset",
   performance_uncompressed_assets: "Uncompressed Asset",
-}
-
-export type PerformanceProblemEvidenceDisplay = {
-  readonly name: string
-  readonly value: string
-  readonly important: boolean
-}
-
-export type PerformanceProblemEvidenceData = {
-  readonly op: string
-  readonly transaction_name: string
-  readonly parent_span_ids: readonly string[]
-  readonly cause_span_ids: readonly string[]
-  readonly offender_span_ids: readonly string[]
-  readonly repeating_spans?: string
-  readonly repeating_spans_compact?: string
-  readonly num_repeating_spans?: number
-  readonly slow_span_duration?: number
-  readonly transaction_duration?: number
-  readonly fcp?: number
 }
 
 export type DetectedPerformanceProblem = {

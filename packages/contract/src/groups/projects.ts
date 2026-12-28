@@ -1,15 +1,12 @@
 import {
-  FilterPatternListSchema,
+  CreateProjectInputSchema,
   InboundFiltersPatchSchema,
-  MAX_PROJECT_TEAMS,
   OrganizationIdSchema,
   ProjectConfigSchema,
   ProjectKeySchema,
-  ProjectProfileSchema,
-  SlugSchema,
-  TeamIdSchema,
+  ProjectSummarySchema,
 } from "@watchpost/projects"
-import { Schema } from "effect"
+import { Schema, Struct } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
 import { Authorization, STANDARD_ERRORS } from "../authorization.ts"
@@ -17,8 +14,7 @@ import { DeletedSchema } from "../schema/pagination.ts"
 import { ProjectKeyParamsSchema, ProjectParamsSchema } from "../schema/params.ts"
 
 const ProjectListItemSchema = Schema.Struct({
-  ...ProjectProfileSchema.fields,
-  teamIds: Schema.Array(TeamIdSchema),
+  ...ProjectSummarySchema.fields,
   canWrite: Schema.Boolean,
   canAdmin: Schema.Boolean,
 }).annotate({
@@ -29,13 +25,10 @@ const ProjectListItemSchema = Schema.Struct({
 
 export type ProjectListItem = typeof ProjectListItemSchema.Type
 
-const teamIds = Schema.Array(TeamIdSchema).check(Schema.isBetweenLength(1, MAX_PROJECT_TEAMS))
-const positiveQuota = Schema.OptionFromNullOr(Schema.Int.check(Schema.isGreaterThan(0)))
-
 const projectUpdatePayload = Schema.Struct({
-  slug: Schema.optionalKey(SlugSchema),
+  slug: Schema.optionalKey(CreateProjectInputSchema.fields.slug),
   platform: Schema.optionalKey(Schema.String),
-  teamIds: Schema.optionalKey(teamIds),
+  teamIds: Schema.optionalKey(CreateProjectInputSchema.fields.teamIds),
 }).annotate({
   identifier: "ProjectUpdatePayload",
   title: "更新项目载荷",
@@ -44,23 +37,15 @@ const projectUpdatePayload = Schema.Struct({
 
 const projectConfigPatchPayload = Schema.Struct({
   projectRoot: Schema.optionalKey(Schema.OptionFromNullOr(Schema.NonEmptyString)),
-  eventQuotaPerHour: Schema.optionalKey(positiveQuota),
-  transactionQuotaPerHour: Schema.optionalKey(positiveQuota),
-  allowedDomains: Schema.optionalKey(FilterPatternListSchema),
+  eventQuotaPerHour: Schema.optionalKey(ProjectConfigSchema.fields.eventQuotaPerHour),
+  transactionQuotaPerHour: Schema.optionalKey(ProjectConfigSchema.fields.transactionQuotaPerHour),
+  allowedDomains: Schema.optionalKey(ProjectConfigSchema.fields.allowedDomains),
   filters: Schema.optionalKey(InboundFiltersPatchSchema),
 }).annotate({
   identifier: "ProjectConfigPatchPayload",
   title: "项目配置补丁载荷",
   description: "项目配置的部分更新",
 })
-
-const projectKeyCreatePayload = Schema.Struct({ name: Schema.optionalKey(Schema.String) }).annotate(
-  {
-    identifier: "ProjectKeyCreatePayload",
-    title: "创建项目密钥载荷",
-    description: "项目密钥创建载荷",
-  },
-)
 
 const projectKeyUpdatePayload = Schema.Struct({
   name: Schema.optionalKey(Schema.String),
@@ -71,11 +56,17 @@ const projectKeyUpdatePayload = Schema.Struct({
   description: "项目密钥状态或名称的部分更新",
 })
 
+const projectKeyCreatePayload = projectKeyUpdatePayload
+  .mapFields((fields) => Struct.pick(fields, ["name"]))
+  .annotate({
+    identifier: "ProjectKeyCreatePayload",
+    title: "创建项目密钥载荷",
+    description: "项目密钥创建载荷",
+  })
+
 const createProjectPayload = Schema.Struct({
-  organizationId: OrganizationIdSchema,
-  slug: SlugSchema,
+  ...Struct.omit(CreateProjectInputSchema.fields, ["platform"]),
   platform: Schema.optionalKey(Schema.String),
-  teamIds,
 }).annotate({
   identifier: "CreateProjectPayload",
   title: "创建项目载荷",

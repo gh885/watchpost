@@ -3,6 +3,10 @@ import {
   EventTypeSchema,
   LevelSchema,
   LocationSchema,
+  PERFORMANCE_PROBLEM_TYPE_VALUES,
+  PerformanceProblemEvidenceDataSchema,
+  PerformanceProblemEvidenceDisplaySchema,
+  PerformanceProblemTypeSchema,
   TimestampSchema,
   TraceIdSchema,
   type Location,
@@ -32,52 +36,15 @@ export const ISSUE_CATEGORY_VALUES = ["error", "performance"] as const
 export const IssueCategorySchema = Schema.Literals(ISSUE_CATEGORY_VALUES)
 export type IssueCategory = typeof IssueCategorySchema.Type
 
-export const PERFORMANCE_ISSUE_TYPE_VALUES = [
-  "performance_slow_db_query",
-  "performance_n_plus_one_db_queries",
-  "performance_consecutive_db_queries",
-  "performance_n_plus_one_api_calls",
-  "performance_consecutive_http",
-  "performance_large_http_payload",
-  "performance_render_blocking_asset_span",
-  "performance_uncompressed_assets",
-] as const
-export const PerformanceIssueTypeSchema = Schema.Literals(PERFORMANCE_ISSUE_TYPE_VALUES)
-export type PerformanceIssueType = typeof PerformanceIssueTypeSchema.Type
-
-export const ISSUE_TYPE_VALUES = ["error", ...PERFORMANCE_ISSUE_TYPE_VALUES] as const
+export const ISSUE_TYPE_VALUES = ["error", ...PERFORMANCE_PROBLEM_TYPE_VALUES] as const
 export const IssueTypeSchema = Schema.Literals(ISSUE_TYPE_VALUES)
 export type IssueType = typeof IssueTypeSchema.Type
 
-export const IssueEvidenceDisplaySchema = Schema.Struct({
-  name: Schema.String,
-  value: Schema.String,
-  important: Schema.Boolean,
-}).annotate({
-  identifier: "IssueEvidenceDisplay",
-  title: "问题证据展示项",
-  description: "问题详情页展示的证据字段",
-})
-export type IssueEvidenceDisplay = typeof IssueEvidenceDisplaySchema.Type
-
-export const IssueEvidenceDataSchema = Schema.Struct({
-  op: Schema.String,
-  transaction_name: Schema.String,
-  parent_span_ids: Schema.Array(Schema.String),
-  cause_span_ids: Schema.Array(Schema.String),
-  offender_span_ids: Schema.Array(Schema.String),
-  repeating_spans: Schema.optionalKey(Schema.String),
-  repeating_spans_compact: Schema.optionalKey(Schema.String),
-  num_repeating_spans: Schema.optionalKey(Schema.Int),
-  slow_span_duration: Schema.optionalKey(Schema.Finite),
-  transaction_duration: Schema.optionalKey(Schema.Finite),
-  fcp: Schema.optionalKey(Schema.Finite),
-}).annotate({
-  identifier: "IssueEvidenceData",
-  title: "问题证据数据",
-  description: "性能问题证据的结构化数据",
-})
-export type IssueEvidenceData = typeof IssueEvidenceDataSchema.Type
+export const GROUP_RESOLUTION_VALUES = ["in_next_release", "in_release"] as const
+export type IssueResolution = {
+  readonly type: (typeof GROUP_RESOLUTION_VALUES)[number]
+  readonly anchorAt: number
+}
 
 export const IssueOccurrenceSchema = Schema.Struct({
   id: IssueOccurrenceIdSchema,
@@ -85,10 +52,10 @@ export const IssueOccurrenceSchema = Schema.Struct({
   issue_id: IssueIdSchema,
   event_id: EventIdSchema,
   trace_id: TraceIdSchema,
-  issue_type: PerformanceIssueTypeSchema,
+  issue_type: PerformanceProblemTypeSchema,
   subtitle: Schema.String,
-  evidence_data: IssueEvidenceDataSchema,
-  evidence_display: Schema.Array(IssueEvidenceDisplaySchema),
+  evidence_data: PerformanceProblemEvidenceDataSchema,
+  evidence_display: Schema.Array(PerformanceProblemEvidenceDisplaySchema),
   environment: optString,
   release: optString,
   timestamp: TimestampSchema,
@@ -163,8 +130,8 @@ export const IssueSchema = Schema.Struct({
   issue_type: IssueTypeSchema,
   title: Schema.String,
   subtitle: optString,
-  evidence_display: Schema.OptionFromNullOr(Schema.Array(IssueEvidenceDisplaySchema)),
-  evidence_data: Schema.OptionFromNullOr(IssueEvidenceDataSchema),
+  evidence_display: Schema.OptionFromNullOr(Schema.Array(PerformanceProblemEvidenceDisplaySchema)),
+  evidence_data: Schema.OptionFromNullOr(PerformanceProblemEvidenceDataSchema),
   location: Schema.OptionFromNullOr(LocationSchema),
   level: Schema.OptionFromNullOr(LevelSchema),
   status: IssueStatusSchema,
@@ -186,6 +153,16 @@ export const IssueSchema = Schema.Struct({
   last_seen: TimestampSchema,
 }).annotate({ identifier: "Issue", title: "问题", description: "归组后的错误或性能问题" })
 export type Issue = typeof IssueSchema.Type
+
+export const IssueTagSuggestionSchema = Schema.Struct({
+  value: Schema.String,
+  count: Schema.Int,
+}).annotate({
+  identifier: "IssueTagSuggestion",
+  title: "标签建议",
+  description: "标签键或值候选项及匹配记录数",
+})
+export type IssueTagSuggestion = typeof IssueTagSuggestionSchema.Type
 
 export const IssueTagValueSchema = Schema.Struct({
   value: Schema.String,

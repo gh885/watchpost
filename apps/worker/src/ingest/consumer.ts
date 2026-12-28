@@ -6,16 +6,9 @@ import { Effect, Layer, Option } from "effect"
 
 import { queueConsumer } from "../polling.ts"
 import { runWithLeaseTimeout } from "./failure.ts"
+import type { IngestConsumerOptions } from "./options.ts"
 
-export type EventConsumerOptions = {
-  readonly concurrency: number
-  readonly leaseSeconds: number
-  readonly maxAttempts: number
-  readonly pollMilliseconds: number
-  readonly retryBackoffCapSeconds: number
-}
-
-export const eventConsumer = (topic: EventTopic, options: EventConsumerOptions) =>
+export const eventConsumer = (topic: EventTopic, options: IngestConsumerOptions) =>
   Layer.effectDiscard(
     Effect.gen(function* () {
       const queue = yield* IngestQueue

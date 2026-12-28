@@ -16,16 +16,12 @@ import { deliveryConsumer, monitorDeliveryConsumer } from "./alerts/delivery-con
 import { smtpEmailSenderLayer } from "./alerts/email-sender.ts"
 import { eventConsumer } from "./ingest/consumer.ts"
 import { itemConsumer } from "./ingest/item-consumer.ts"
+import type { IngestConsumerOptions } from "./ingest/options.ts"
 import { webhookHttpClientLayer } from "./webhook-http.ts"
 
-export interface WorkerConsumersOptions {
-  readonly concurrency: number
+export interface WorkerConsumersOptions extends IngestConsumerOptions {
   readonly transactionConcurrency?: number
   readonly itemConcurrency?: number
-  readonly leaseSeconds: number
-  readonly maxAttempts: number
-  readonly pollMilliseconds: number
-  readonly retryBackoffCapSeconds: number
   readonly deliveryMaxAttempts: number
   readonly allowPrivateWebhookTargets?: boolean
   readonly smtp: Option.Option<SmtpConfig>

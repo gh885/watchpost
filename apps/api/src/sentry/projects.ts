@@ -1,10 +1,10 @@
 import { InvalidError } from "@watchpost/failure"
-import type { OrganizationId, ProjectId } from "@watchpost/projects"
+import type { OrganizationId, ProjectId, ProjectSummary } from "@watchpost/projects"
 import { ProjectStore } from "@watchpost/projects/service"
 import { Effect } from "effect"
 
 export const matchProjectReferences = Effect.fnUntraced(function* (
-  available: readonly { readonly projectId: ProjectId; readonly slug: string }[],
+  available: readonly Pick<ProjectSummary, "projectId" | "slug">[],
   requested: readonly string[],
   onMissing: (reference: string) => string,
 ) {

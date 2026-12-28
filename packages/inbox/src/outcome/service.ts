@@ -23,20 +23,12 @@ export type OutcomeRecord = {
   readonly quantity: number
 }
 
-export type OutcomeBucketDelta = {
+export type OutcomeBucketDelta = OutcomeRecord & {
   readonly projectId: ProjectId
   readonly bucket: number
-  readonly category: DataCategory
-  readonly outcome: Outcome
-  readonly reason: Option.Option<string>
-  readonly quantity: number
 }
 
-export const singleOutcome = (input: {
-  readonly category: DataCategory
-  readonly outcome: Outcome
-  readonly reason: Option.Option<string>
-}): OutcomeRecord => ({
+export const singleOutcome = (input: Omit<OutcomeRecord, "quantity">): OutcomeRecord => ({
   ...input,
   quantity: 1,
 })

@@ -2,6 +2,21 @@ import { MAX_SLUG_LENGTH, ProjectIdSchema } from "@watchpost/projects"
 import { ByteSize, Schema, SchemaIssue } from "effect"
 
 export { MAX_SLUG_LENGTH }
+export {
+  CheckInMonitorConfigSchema,
+  CheckInMonitorScheduleSchema,
+  type CheckInMonitorConfig,
+  type CheckInMonitorSchedule,
+} from "./monitor-config.ts"
+export {
+  PERFORMANCE_PROBLEM_TYPE_VALUES,
+  PerformanceProblemEvidenceDataSchema,
+  PerformanceProblemEvidenceDisplaySchema,
+  PerformanceProblemTypeSchema,
+  type PerformanceProblemEvidenceData,
+  type PerformanceProblemEvidenceDisplay,
+  type PerformanceProblemType,
+} from "./performance-problem.ts"
 
 const issueMessageFormatter = SchemaIssue.makeFormatterStandardSchemaV1({
   leafHook: () => "",

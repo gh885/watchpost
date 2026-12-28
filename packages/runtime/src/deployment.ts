@@ -48,14 +48,7 @@ export const authSocialProviders = Config.all({
   })),
 )
 
-export type SmtpConfig = {
-  readonly host: string
-  readonly port: number
-  readonly secure: boolean
-  readonly user: Option.Option<string>
-  readonly password: Option.Option<Redacted.Redacted>
-  readonly from: string
-}
+export type SmtpConfig = Readonly<Option.Option.Value<Config.Success<typeof smtpConfig>>>
 
 const optionalNonEmpty = (name: string) =>
   Config.option(Config.String(name)).pipe(
@@ -80,7 +73,7 @@ export const smtpConfig = Config.all({
   password: optionalRedacted("SMTP_PASSWORD"),
   from: Config.String("SMTP_FROM").pipe(Config.withDefault("watchpost@localhost")),
 }).pipe(
-  Config.map(({ host, port, secure, user, password, from }): Option.Option<SmtpConfig> =>
+  Config.map(({ host, port, secure, user, password, from }) =>
     Option.map(host, (resolvedHost) => ({
       host: resolvedHost,
       port: Option.getOrElse(port, () => (secure ? 465 : 587)),
@@ -92,11 +85,11 @@ export const smtpConfig = Config.all({
   ),
 )
 
-export type LogFormat = "pretty" | "json"
+export type LogFormat = Config.Success<typeof logFormat>
 
 export const logLevel = Config.LogLevel("LOG_LEVEL").pipe(Config.withDefault("Info"))
 export const logFormat = Config.Literals(["pretty", "json"], "LOG_FORMAT").pipe(
-  Config.withDefault<LogFormat>("pretty"),
+  Config.withDefault("pretty"),
 )
 export const dbMaxConnections = (fallback: number) => positiveInt("DB_MAX_CONNECTIONS", fallback)
 export const port = (name: string, fallback: number) =>

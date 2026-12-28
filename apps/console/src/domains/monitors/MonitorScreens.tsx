@@ -1,5 +1,5 @@
 import { Link } from "@tanstack/react-router"
-import type { ProjectId } from "@watchpost/contract"
+import type { MonitorStatus, ProjectId } from "@watchpost/contract"
 import { useState, type ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -113,7 +113,7 @@ export function MonitorDetailScreen({
 }: {
   readonly crumb: string
   readonly title: ReactNode
-  readonly status: "active" | "disabled"
+  readonly status: MonitorStatus
   readonly backTo: "/monitors" | "/monitors/uptime"
   readonly backLabel: string
   readonly projectId: ProjectId

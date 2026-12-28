@@ -1,7 +1,13 @@
 import { DeniedError } from "@watchpost/failure"
 import { isTeamWideRole, roleHasScope, type OrgRole } from "@watchpost/identity"
 import { MembershipStore } from "@watchpost/identity/service"
-import type { OrganizationId, ProjectId, ProjectSummary, TeamId } from "@watchpost/projects"
+import type {
+  OrganizationId,
+  ProjectDescriptor,
+  ProjectId,
+  ProjectSummary,
+  TeamId,
+} from "@watchpost/projects"
 import { ProjectStore } from "@watchpost/projects/service"
 import { Effect, Option } from "effect"
 
@@ -11,7 +17,7 @@ export type TeamAccess =
 
 export const teamAccess = Effect.fn("auth.teamAccess")(function* (
   userId: string,
-  project: { readonly organizationId: OrganizationId; readonly teamIds: readonly TeamId[] },
+  project: Pick<ProjectDescriptor, "organizationId" | "teamIds">,
 ) {
   const memberships = yield* MembershipStore
   const role = yield* memberships.role(project.organizationId, userId)

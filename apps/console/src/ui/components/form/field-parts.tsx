@@ -1,4 +1,10 @@
-import { useId, type ChangeEvent, type ChangeEventHandler, type ReactNode } from "react"
+import {
+  useId,
+  type ChangeEvent,
+  type ChangeEventHandler,
+  type ComponentProps,
+  type ReactNode,
+} from "react"
 
 import {
   Field,
@@ -91,7 +97,9 @@ export function FieldShell({
   readonly bindLabel?: boolean
   readonly label?: string | undefined
   readonly description?: string | undefined
-  readonly orientation?: "vertical" | "horizontal" | undefined
+  readonly orientation?:
+    | Extract<ComponentProps<typeof Field>["orientation"], "vertical" | "horizontal">
+    | undefined
   readonly className?: string | undefined
   readonly children: ReactNode
 }) {
@@ -136,17 +144,13 @@ export function FieldControl({
   orientation,
   className,
   children,
-}: {
-  readonly label?: string | undefined
-  readonly description?: string | undefined
-  readonly orientation?: "vertical" | "horizontal" | undefined
-  readonly className?: string | undefined
+}: Pick<
+  ComponentProps<typeof FieldShell>,
+  "label" | "description" | "orientation" | "className"
+> & {
   readonly children:
     | ReactNode
-    | ((meta: {
-        readonly invalid: boolean
-        readonly describedBy?: string | undefined
-      }) => ReactNode)
+    | ((meta: Pick<FieldMetaState, "invalid" | "describedBy">) => ReactNode)
 }) {
   const { meta } = useFieldMeta<unknown>(description !== undefined)
 

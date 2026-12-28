@@ -5,6 +5,8 @@ import {
   type CronMonitor,
   type UptimeFailureReason,
   type UptimeMonitor,
+  type UpdateCronMonitorInput,
+  type UpdateUptimeMonitorInput,
 } from "@watchpost/monitors"
 import {
   CronMonitorStore,
@@ -24,16 +26,11 @@ export type DemoMonitorSeed = {
   readonly incidents: number
 }
 
-type CronProfile = {
-  readonly name: string
-  readonly slug: string
+type CronProfile = Pick<UpdateCronMonitorInput, "name" | "slug"> & {
   readonly intervalMinutes: number
 }
 
-type UptimeProfile = {
-  readonly name: string
-  readonly url: string
-}
+type UptimeProfile = Pick<UpdateUptimeMonitorInput, "name" | "url">
 
 const CRON_PROFILES: Record<DemoProject["kind"], readonly [CronProfile, CronProfile]> = {
   web: [

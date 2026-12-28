@@ -16,6 +16,7 @@ import {
 import type { ProjectId } from "@watchpost/projects"
 import type { IssueActivityCursor, Page } from "@watchpost/wire"
 import { and, asc, count, eq, gte, lt, ne, sql } from "drizzle-orm"
+import type { SelectResultFields } from "drizzle-orm/query-builders/select.types"
 import { Effect, Layer, Option, Predicate, Schema } from "effect"
 
 import {
@@ -37,15 +38,17 @@ import { actionLogCursors, issueActionLog } from "./tables.ts"
 const encodeAction = Schema.encodeEffect(IssueActionSchema)
 const decodeRecordedActions = decodeRows(RecordedActionSchema)
 
-type ActionRow = {
-  readonly id: number
-  readonly projectId: string
-  readonly type: string
-  readonly source: string
-  readonly actorId: string | null
-  readonly data: unknown
-  readonly occurredAt: number
+const actionProjection = {
+  id: issueActionLog.id,
+  projectId: issueActionLog.projectId,
+  type: issueActionLog.type,
+  source: issueActionLog.source,
+  actorId: issueActionLog.actorId,
+  data: issueActionLog.data,
+  occurredAt: epochOf(issueActionLog.occurredAt),
 }
+
+type ActionRow = SelectResultFields<typeof actionProjection>
 
 const OCCURRENCE_TYPES = new Set(["event_counted", "issue_created", "issue_regressed"])
 
@@ -90,15 +93,7 @@ export const recordAction = Effect.fn("issues.recordAction")(function* (
 
 const read = Effect.fn("ActionLog.read")(function* (options: ReadOptions) {
   const rows = yield* (yield* Db)
-    .select({
-      id: issueActionLog.id,
-      projectId: issueActionLog.projectId,
-      type: issueActionLog.type,
-      source: issueActionLog.source,
-      actorId: issueActionLog.actorId,
-      data: issueActionLog.data,
-      occurredAt: epochOf(issueActionLog.occurredAt),
-    })
+    .select(actionProjection)
     .from(issueActionLog)
     .where(
       and(
@@ -120,13 +115,7 @@ const listForIssue = Effect.fn("ActionLog.listForIssue")(function* (
 ): Effect.fn.Return<Page<RecordedAction, IssueActivityCursor>, ActionError, Db> {
   const rows = yield* (yield* Db)
     .select({
-      id: issueActionLog.id,
-      projectId: issueActionLog.projectId,
-      type: issueActionLog.type,
-      source: issueActionLog.source,
-      actorId: issueActionLog.actorId,
-      data: issueActionLog.data,
-      occurredAt: epochOf(issueActionLog.occurredAt),
+      ...actionProjection,
       cursorAt: msCursorEpoch(issueActionLog.occurredAt),
     })
     .from(issueActionLog)

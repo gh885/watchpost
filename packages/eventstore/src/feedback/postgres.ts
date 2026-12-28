@@ -17,6 +17,7 @@ import {
   type Queryable,
 } from "@watchpost/postgres"
 import { and, eq, gte, ilike, isNull, lt, or, sql } from "drizzle-orm"
+import type { SelectResultFields } from "drizzle-orm/query-builders/select.types"
 import { Effect, Layer, Option } from "effect"
 
 import { listAttachmentsByEvents } from "../attachments/postgres.ts"
@@ -48,23 +49,7 @@ const feedbackProjection = {
   received_at: epochOf(userFeedback.receivedAt),
 }
 
-type RawFeedbackRow = {
-  readonly id: string
-  readonly project_id: string
-  readonly event_id: string
-  readonly associated_event_id: string | null
-  readonly issue_id: string | null
-  readonly source: string
-  readonly name: string | null
-  readonly email: string | null
-  readonly message: string
-  readonly url: string | null
-  readonly environment: string | null
-  readonly release: string | null
-  readonly status: string
-  readonly timestamp: number
-  readonly received_at: number
-}
+type RawFeedbackRow = SelectResultFields<typeof feedbackProjection>
 
 const hydrateFeedback = Effect.fnUntraced(function* (
   db: Queryable,

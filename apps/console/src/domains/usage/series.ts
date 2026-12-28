@@ -1,8 +1,6 @@
-import type { ProjectId, UsageBucket } from "@watchpost/contract"
+import type { ProjectId, UsageBucket, UsageGroup } from "@watchpost/contract"
 import { Array, Option } from "effect"
 import type { TFunction } from "i18next"
-
-import { parseProjectId } from "#/shared/api/ids.ts"
 
 import type { UsageCategory } from "./queries.ts"
 
@@ -18,13 +16,6 @@ export const SUMMARY_KEYS = ["total", "accepted", "filtered", "rateLimited", "in
 export type UsageSummaryKey = (typeof SUMMARY_KEYS)[number]
 
 export type UsageOutcomeKey = (typeof OUTCOME_KEYS)[number]
-export type UsageGroup = {
-  readonly outcome: Option.Option<string>
-  readonly reason: Option.Option<string>
-  readonly projectId: Option.Option<string>
-  readonly series: readonly number[]
-  readonly totals: number
-}
 export type UsageOutcomeSeries = Readonly<Record<UsageOutcomeKey, readonly number[]>>
 export type UsageTotals = Readonly<Record<UsageOutcomeKey | "total", number>>
 
@@ -136,10 +127,7 @@ export function collectProjectRows(groups: readonly UsageGroup[]): readonly Proj
   const parsed = groups.flatMap((group) =>
     Option.match(group.projectId, {
       onNone: () => [],
-      onSome: (raw) => {
-        const projectId = parseProjectId(raw)
-        return projectId === false ? [] : [{ projectId, group }]
-      },
+      onSome: (projectId) => [{ projectId, group }],
     }),
   )
   const grouped = Map.groupBy(parsed, (entry) => entry.projectId)
@@ -151,12 +139,10 @@ export function collectProjectRows(groups: readonly UsageGroup[]): readonly Proj
     .toSorted((left, right) => right.totals.total - left.totals.total)
 }
 
-export type ProjectBucketTotals = {
-  readonly accepted: number
-  readonly rateLimited: number
-  readonly invalid: number
-  readonly clientDiscard: number
-}
+export type ProjectBucketTotals = Pick<
+  UsageTotals,
+  "accepted" | "rateLimited" | "invalid" | "clientDiscard"
+>
 
 export function collectBucketTotals(buckets: readonly UsageBucket[]): ProjectBucketTotals {
   return buckets.reduce<ProjectBucketTotals>(

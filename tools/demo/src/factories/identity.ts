@@ -1,6 +1,6 @@
-import { bindAuth, sessionCookieHeaders } from "@watchpost/identity/db"
+import { bindAuth, sessionCookieHeaders, type AuthConfig } from "@watchpost/identity/db"
 import { atDatabase } from "@watchpost/postgres"
-import { Effect, Option, type Redacted } from "effect"
+import { Effect, Option } from "effect"
 
 import {
   DEMO_INVITATION,
@@ -13,11 +13,7 @@ import {
   type DemoTeamKey,
 } from "../scenario.ts"
 
-export type SeedAuthConfig = {
-  readonly secret: Redacted.Redacted
-  readonly baseUrl: string
-  readonly trustedOrigins: readonly string[]
-}
+export type SeedAuthConfig = Pick<AuthConfig, "secret" | "baseUrl" | "trustedOrigins">
 
 export type DemoIdentity = {
   readonly organizationId: string

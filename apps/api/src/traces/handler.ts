@@ -1,4 +1,9 @@
-import { api, type ProjectId } from "@watchpost/contract"
+import {
+  api,
+  type TraceFilterQuery,
+  type ListTracesArgs,
+  type ProjectId,
+} from "@watchpost/contract"
 import { EventStore } from "@watchpost/eventstore/service"
 import { NotFoundError } from "@watchpost/failure"
 import { nowEpochSeconds } from "@watchpost/runtime/runtime"
@@ -13,13 +18,7 @@ import { PageSize } from "../http/pagination.ts"
 
 const DEFAULT_RANGE_SECONDS = Duration.toSeconds(Duration.days(1))
 
-const traceWindow = Effect.fnUntraced(function* (query: {
-  readonly start?: number
-  readonly end?: number
-  readonly environment?: string
-  readonly release?: string
-  readonly op?: string
-}) {
+const traceWindow = Effect.fnUntraced(function* (query: TraceFilterQuery) {
   const now = yield* nowEpochSeconds
   const end = query.end ?? now
   const start = query.start ?? end - DEFAULT_RANGE_SECONDS
@@ -44,18 +43,7 @@ export const tracesHandlers = HttpApiBuilder.group(api, "traces", (handlers) =>
     const loadTracePage = Effect.fnUntraced(function* (
       filterProjectIds: readonly ProjectId[],
       scopeProjectIds: readonly ProjectId[],
-      query: {
-        readonly start?: number
-        readonly end?: number
-        readonly environment?: string
-        readonly release?: string
-        readonly op?: string
-        readonly query?: string
-        readonly direction?: "asc" | "desc"
-        readonly breakdownSlices?: number
-        readonly limit?: number
-        readonly offset?: number
-      },
+      query: ListTracesArgs["query"],
     ) {
       const { filters } = yield* traceWindow(query)
       const page = yield* traces.listTraces({

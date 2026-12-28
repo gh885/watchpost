@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import type { ComponentProps, ReactNode } from "react"
 
 import { StructuredValue } from "./StructuredData.tsx"
 
@@ -27,7 +27,7 @@ export function KeyValueRow({
   children,
 }: {
   readonly label: ReactNode
-  readonly variant?: "code" | "label"
+  readonly variant?: ComponentProps<typeof KeyValueCard>["variant"]
   readonly children: ReactNode
 }) {
   return (

@@ -1,8 +1,8 @@
 import { RateLimited } from "@watchpost/contract"
 import { filterEvent, matchesAnyOrigin, parseSentAt } from "@watchpost/events"
 import { DeniedError, InvalidError } from "@watchpost/failure"
-import { categoryOfEventType, type DataCategory } from "@watchpost/inbox"
-import { OutcomeStore, singleOutcome, type OutcomeRecord } from "@watchpost/inbox/service"
+import { categoryOfEventType } from "@watchpost/inbox"
+import { OutcomeStore, singleOutcome } from "@watchpost/inbox/service"
 import type { ProjectId } from "@watchpost/projects"
 import { ProjectStore } from "@watchpost/projects/service"
 import { nowEpochSeconds } from "@watchpost/runtime/runtime"
@@ -21,6 +21,7 @@ import {
   readCheckIns,
   readFeedback,
   resolveHeaderEventId,
+  type OutcomeRecorder,
 } from "./items.ts"
 import { DEFAULT_MAX_EVENT_BYTES, readEvent } from "./payload.ts"
 import { readRequestMetadata, readRequestOrigin } from "./request-meta.ts"
@@ -56,14 +57,7 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
       ? DEFAULT_MAX_EVENT_BYTES
       : Math.min(Number(configuredLimit), DEFAULT_MAX_EVENT_BYTES)
 
-  const recordOutcome = (
-    outcome: OutcomeRecord["outcome"],
-    opts?: {
-      readonly reason?: string
-      readonly ignore?: boolean
-      readonly category?: DataCategory
-    },
-  ) => {
+  const recordOutcome: OutcomeRecorder = (outcome, opts) => {
     const category = opts?.category ?? "error"
     const effect = Effect.gen(function* () {
       yield* Metric.update(relayOutcomes, `${category}:${outcome}`)

@@ -1,4 +1,9 @@
-import { LevelSchema, LocationSchema } from "@watchpost/events/interfaces"
+import {
+  LevelSchema,
+  LocationSchema,
+  PerformanceProblemEvidenceDataSchema,
+  PerformanceProblemEvidenceDisplaySchema,
+} from "@watchpost/events/interfaces"
 import { decodeRow, decodeRows, epochOf, epochOfNullable, epochSeconds } from "@watchpost/postgres"
 import {
   createInsertSchema,
@@ -8,8 +13,6 @@ import {
 import { Schema } from "effect"
 
 import {
-  IssueEvidenceDataSchema,
-  IssueEvidenceDisplaySchema,
   IssueIgnoreStateSchema,
   IssueOccurrenceSchema,
   IssuePrioritySchema,
@@ -117,8 +120,8 @@ export const encodeSavedIssueViewUpdate = Schema.encodeEffect(
 
 export const encodeIssueOccurrenceInsert = Schema.encodeEffect(
   createInsertSchema(issueOccurrences, {
-    evidenceData: () => IssueEvidenceDataSchema,
-    evidenceDisplay: () => Schema.Array(IssueEvidenceDisplaySchema),
+    evidenceData: () => PerformanceProblemEvidenceDataSchema,
+    evidenceDisplay: () => Schema.Array(PerformanceProblemEvidenceDisplaySchema),
     environment: () => Schema.OptionFromNullOr(Schema.String),
     release: () => Schema.OptionFromNullOr(Schema.String),
     userKey: () => Schema.OptionFromNullOr(Schema.String),

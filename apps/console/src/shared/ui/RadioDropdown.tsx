@@ -1,4 +1,5 @@
 import { IconChevron } from "@sentry/icons/chevron"
+import type { ComponentProps } from "react"
 
 import { Button } from "@/components/ui/button.tsx"
 import {
@@ -12,7 +13,7 @@ import {
 export function RadioDropdown<T extends string>(p: {
   readonly value: string
   readonly options: readonly { readonly value: T; readonly label: string }[]
-  readonly align: "start" | "end"
+  readonly align: Extract<ComponentProps<typeof DropdownMenuContent>["align"], "start" | "end">
   readonly prefix?: string
   readonly triggerLabel?: string
   readonly onChange: (value: T) => void

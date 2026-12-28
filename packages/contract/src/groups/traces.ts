@@ -43,9 +43,15 @@ const offsetPageFields = {
   offset: Schema.optionalKey(PageOffsetSchema),
 }
 
-const listTracesQueryFields = {
+const traceFilterFields = {
   ...eventFilterFields,
   op: Schema.optionalKey(Schema.String),
+}
+
+export type TraceFilterQuery = Schema.Struct.Type<typeof traceFilterFields>
+
+const listTracesQueryFields = {
+  ...traceFilterFields,
   query: Schema.optionalKey(Schema.String),
   direction: Schema.optionalKey(SortDirectionSchema),
   breakdownSlices: Schema.optionalKey(BreakdownSlicesSchema),
@@ -86,8 +92,7 @@ export const tracesGroup = HttpApiGroup.make("traces")
     HttpApiEndpoint.get("listTransactions", "/transactions", {
       params: ProjectParamsSchema,
       query: Schema.Struct({
-        ...eventFilterFields,
-        op: Schema.optionalKey(Schema.String),
+        ...traceFilterFields,
         query: Schema.optionalKey(Schema.String),
         sort: Schema.optionalKey(TransactionSortSchema),
         direction: Schema.optionalKey(SortDirectionSchema),
@@ -101,9 +106,8 @@ export const tracesGroup = HttpApiGroup.make("traces")
     HttpApiEndpoint.get("getTransactionStats", "/transactions/summary", {
       params: ProjectParamsSchema,
       query: Schema.Struct({
-        ...eventFilterFields,
+        ...traceFilterFields,
         transaction: Schema.optionalKey(Schema.String),
-        op: Schema.optionalKey(Schema.String),
         intervalSeconds: Schema.optionalKey(IntervalSecondsSchema),
       }).check(validEventRange),
       success: TransactionStatsSchema,
@@ -111,9 +115,8 @@ export const tracesGroup = HttpApiGroup.make("traces")
     HttpApiEndpoint.get("listTransactionEvents", "/transactions/events", {
       params: ProjectParamsSchema,
       query: Schema.Struct({
-        ...eventFilterFields,
+        ...traceFilterFields,
         transaction: Schema.optionalKey(Schema.String),
-        op: Schema.optionalKey(Schema.String),
         status: Schema.optionalKey(Schema.String),
         sort: Schema.optionalKey(TransactionEventSortSchema),
         direction: Schema.optionalKey(SortDirectionSchema),

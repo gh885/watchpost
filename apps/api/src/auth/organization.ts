@@ -1,5 +1,10 @@
 import { DeniedError } from "@watchpost/failure"
-import { isTeamWideRole, scopesOfRole, type AuthScope } from "@watchpost/identity"
+import {
+  isTeamWideRole,
+  scopesOfRole,
+  type AuthScope,
+  type OrganizationRef,
+} from "@watchpost/identity"
 import { MembershipStore, OrganizationStore } from "@watchpost/identity/service"
 import type { OrganizationId, ProjectId } from "@watchpost/projects"
 import { ProjectStore } from "@watchpost/projects/service"
@@ -7,16 +12,15 @@ import { Effect, Option } from "effect"
 
 import { readableOrganizationProjects, requireProjectsTeamAccess } from "./access.ts"
 import { assertScope, requireFound } from "./scopes.ts"
-import { authenticateCaller, authorizeCaller, bearerToken } from "./session.ts"
+import {
+  authenticateCaller,
+  authorizeCaller,
+  bearerToken,
+  type ResolvedCredential,
+} from "./session.ts"
 
-export type OrganizationAccess = {
-  readonly organizationId: OrganizationId
-  readonly slug: string
-  readonly actor: string
-  readonly scopes: readonly AuthScope[]
-  readonly userId: Option.Option<string>
-  readonly projectIds: Option.Option<readonly ProjectId[]>
-}
+export type OrganizationAccess = Pick<OrganizationRef, "organizationId" | "slug"> &
+  Omit<ResolvedCredential, "actorLabel">
 
 export const requireOrganizationAccess = Effect.fn("auth.organization")(function* (
   reference: string,

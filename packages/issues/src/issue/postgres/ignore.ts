@@ -172,7 +172,7 @@ export const ignorePatch = Effect.fnUntraced(function* (
   if (!hasCondition) return clearedIgnore
   const nowSeconds = yield* nowEpochSeconds
   const until = duration === null ? null : toDate(nowSeconds + duration * 60)
-  const state: { timesSeen?: number; usersSeen?: number } = {}
+  const state: { -readonly [K in keyof IssueIgnoreState]: IssueIgnoreState[K] } = {}
   if (Option.isSome(input.count) && Option.isNone(input.window)) {
     state.timesSeen = previousCount
   }

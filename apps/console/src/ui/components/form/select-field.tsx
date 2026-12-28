@@ -1,4 +1,4 @@
-import type { ReactNode } from "react"
+import type { ComponentProps, ReactNode } from "react"
 
 import {
   Select,
@@ -32,7 +32,7 @@ export function SelectField({
   readonly placeholder?: string
   readonly options: readonly SelectFieldOption[]
   readonly renderValue?: (option: SelectFieldOption | undefined) => ReactNode
-  readonly size?: "sm" | "default" | "lg"
+  readonly size?: ComponentProps<typeof SelectTrigger>["size"]
   readonly disabled?: boolean
   readonly fieldClassName?: string | undefined
   readonly triggerClassName?: string

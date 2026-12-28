@@ -6,6 +6,7 @@
 - 依赖严格单向无环（由 `.fallowrc.json` 与 `vite.config.ts` 机审）：`apps/*` 零互引；`apps/console` 仅依赖 `@watchpost/contract`；跨领域写入管线收口在 `@watchpost/ingest`；搜索语法引擎收口在 `@watchpost/search`。
 - 时间范围过滤统一半开区间 `[start, end)`；并发不变量由数据库约束与行锁承载；Schema 只做边界解码；迁移统一收在根 `drizzle/`。
 - 接收时间与项目配置快照在入口固化，重试不得以当前项目配置替换任务。
+- 性能问题的检测证据与原始 check-in 配置属于入站事实词汇，不依附问题存储或监控归一化；共用模型不得导致检测、协议解析与领域存储互相依赖。原始 schedule unit 保持宽字符串，合法性与默认值由监控领域归一化。参考 Sentry `src/sentry/issues/issue_occurrence.py` 的发生记录与证据、`src/sentry/monitors/types.py` 的原始签到载荷；不沿用其 Django 实体、整数 GroupType 注册或 Kafka 传输模型。
 - 外部通知一律经同事务 Outbox 发布，禁止在业务事务内发起外部 HTTP/SMTP。
 - span 命名与函数名一致（`<域>.<动作>`），路径标识用 `Effect.annotateCurrentSpan`，不另起 `Effect.withSpan`。
 

@@ -39,7 +39,7 @@ import {
   webCryptoLayer,
 } from "@watchpost/runtime/runtime"
 import { traceStoreLayer } from "@watchpost/traces/db"
-import { Effect, Layer, Option, type Redacted } from "effect"
+import { Effect, Layer, Option } from "effect"
 import { HttpMiddleware, HttpRouter } from "effect/http"
 
 import { WebhookPolicy } from "./alerts/handler.ts"
@@ -55,24 +55,22 @@ import { sentryRoutes } from "./sentry/routes.ts"
 
 export type ApiConfig = Effect.Success<typeof apiConfig>
 
-export interface ApiStoresOptions {
-  readonly ingestUrl: string
-  readonly artifactsRetentionDays: number
-}
+export type ApiStoresOptions = Readonly<Pick<ApiConfig, "ingestUrl" | "artifactsRetentionDays">>
 
-export interface ApiServerOptions {
-  readonly authSecret: Redacted.Redacted
-  readonly authBaseUrl: string
-  readonly authConsoleUrl: string
-  readonly authTrustedOrigins: readonly string[]
-  readonly authAllowSignup?: boolean
-  readonly authSocialProviders?: ApiConfig["authSocialProviders"]
-  readonly exposeDocs?: boolean
-  readonly allowPrivateWebhookTargets?: boolean
-  readonly pageSize: number
-  readonly eventRetentionDays: number
-  readonly disableListenLog?: boolean
-  readonly disableLogger?: boolean
+export type ApiServerOptions = Readonly<
+  Pick<
+    ApiConfig,
+    "authSecret" | "authBaseUrl" | "authConsoleUrl" | "pageSize" | "eventRetentionDays"
+  > &
+    Partial<
+      Pick<
+        ApiConfig,
+        "authAllowSignup" | "authSocialProviders" | "exposeDocs" | "allowPrivateWebhookTargets"
+      >
+    > &
+    Pick<Parameters<typeof httpServeOptions>[0], "disableListenLog" | "disableLogger">
+> & {
+  readonly authTrustedOrigins: Readonly<ApiConfig["authTrustedOrigins"]>
 }
 
 export const apiStoresLayer = (options: ApiStoresOptions) =>

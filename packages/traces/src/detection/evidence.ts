@@ -1,8 +1,11 @@
+import type {
+  PerformanceProblemEvidenceData,
+  PerformanceProblemType,
+} from "@watchpost/events/interfaces"
+
 import {
   PERFORMANCE_PROBLEM_TITLES,
   type DetectedPerformanceProblem,
-  type PerformanceProblemEvidenceData,
-  type PerformanceProblemType,
   type RawSpan,
 } from "./model.ts"
 

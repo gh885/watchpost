@@ -19,6 +19,7 @@ import { Effect, Layer, Option, Schema } from "effect"
 
 import { queueConsumer } from "../polling.ts"
 import { runWithLeaseTimeout } from "./failure.ts"
+import type { IngestConsumerOptions } from "./options.ts"
 
 class ItemLeaseLost extends Schema.TaggedError<ItemLeaseLost, { readonly brand: unique symbol }>()(
   "ItemLeaseLost",
@@ -28,7 +29,7 @@ class ItemLeaseLost extends Schema.TaggedError<ItemLeaseLost, { readonly brand: 
 type ItemProcessResult =
   | { readonly kind: "lease_lost" }
   | {
-      readonly kind: "attachment" | "feedback" | "check_in"
+      readonly kind: IngestItemPayload["kind"]
       readonly outcome: Option.Option<OutcomeRecord>
     }
 
@@ -126,15 +127,7 @@ const saveItemInTx = Effect.fnUntraced(function* (stores: ItemStores, delivery: 
   )
 })
 
-export type ItemConsumerOptions = {
-  readonly concurrency: number
-  readonly leaseSeconds: number
-  readonly maxAttempts: number
-  readonly pollMilliseconds: number
-  readonly retryBackoffCapSeconds: number
-}
-
-export const itemConsumer = (options: ItemConsumerOptions) =>
+export const itemConsumer = (options: IngestConsumerOptions) =>
   Layer.effectDiscard(
     Effect.gen(function* () {
       const queue = yield* IngestItemQueue

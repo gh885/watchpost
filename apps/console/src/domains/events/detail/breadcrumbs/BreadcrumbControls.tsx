@@ -1,3 +1,4 @@
+import type { ComponentProps } from "react"
 import { useTranslation } from "react-i18next"
 
 import { EventCopyAsDropdown } from "#/domains/events/detail/EventCopyAsDropdown.tsx"
@@ -22,7 +23,7 @@ export function CopyDropdown({
   size,
 }: {
   readonly crumbs: readonly BreadcrumbView[]
-  readonly size: "sm" | "default"
+  readonly size: NonNullable<ComponentProps<typeof EventCopyAsDropdown>["size"]>
 }) {
   const { t } = useTranslation("issues")
   const copy = (text: string) => {

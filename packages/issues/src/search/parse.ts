@@ -13,6 +13,7 @@ import {
   type IssueSearchDiagnostic,
   type IssueSearchKeyKind,
   type IssueSearchSyntaxToken,
+  type RelativeDate,
   type SearchComparisonOperator,
   type SearchExpressionItem,
   type SearchExpressionNode,
@@ -94,13 +95,11 @@ export type IssueSearchCondition =
       readonly range: DateRange
       readonly negated: boolean
     }
-  | {
+  | (RelativeDate & {
       readonly kind: "date-relative"
       readonly field: "first_seen" | "last_seen"
-      readonly sign: "+" | "-"
-      readonly seconds: number
       readonly negated: boolean
-    }
+    })
 
 export type IssueSearchNode = SearchExpressionNode<IssueSearchCondition>
 

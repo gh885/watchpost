@@ -1,31 +1,21 @@
-import type { EventIdSchema } from "@watchpost/events/interfaces"
 import type { CorruptError, UnavailableError } from "@watchpost/failure"
 import type { IssueId } from "@watchpost/issues"
 import type { Db, TxDb } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects"
 import { Context, type Effect, type Option } from "effect"
 
-import type { AlertAction } from "../channel/model.ts"
-import {
-  AlertHitSchema,
-  type AlertCondition,
-  type AlertHit,
-  type AlertRule,
-  type AlertRuleId,
-} from "./model.ts"
+import { AlertHitSchema, type AlertHit, type AlertRule, type AlertRuleId } from "./model.ts"
 
 export { AlertHitSchema, type AlertHit }
 
 export type AlertError = CorruptError | UnavailableError
 export type AlertStoreError = AlertError
 
-export type UpdateRuleInput = {
-  readonly name: string
-  readonly environment: Option.Option<string>
-  readonly condition: AlertCondition
-  readonly throttleSeconds: number
-  readonly enabled: boolean
-  readonly actions: readonly AlertAction[]
+export type UpdateRuleInput = Pick<
+  AlertRule,
+  "name" | "environment" | "condition" | "enabled" | "actions"
+> & {
+  readonly throttleSeconds: AlertRule["throttle_seconds"]
 }
 
 export type CreateRuleInput = UpdateRuleInput & { readonly projectId: ProjectId }
@@ -35,25 +25,12 @@ export type RuleStats = {
   readonly lastFiredAt: Option.Option<number>
 }
 
-export type RuleIssuePair = {
-  readonly ruleId: AlertRuleId
-  readonly issueId: IssueId
-}
+export type RuleIssuePair = Pick<HitInput, "ruleId" | "issueId">
 
 export const ruleIssueKey = (ruleId: string, issueId: string): string => `${ruleId}\u0000${issueId}`
 
-export type HitInput = {
-  readonly ruleId: AlertRuleId
-  readonly ruleName: string
-  readonly actions: readonly AlertAction[]
-  readonly projectId: ProjectId
-  readonly issueId: IssueId
-  readonly eventId: typeof EventIdSchema.Type
-  readonly environment: Option.Option<string>
-  readonly condition: AlertCondition
-  readonly observed: number
-  readonly firedAt: number
-}
+export type HitInput = Omit<AlertHit, "id"> &
+  Pick<UpdateRuleInput, "actions" | "environment" | "condition">
 
 /** @effect-expect-leaking Db */
 export class AlertStore extends Context.Service<

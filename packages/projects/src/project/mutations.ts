@@ -4,7 +4,8 @@ import { and, eq, sql } from "drizzle-orm"
 import { Effect, Option } from "effect"
 
 import { projectKeys } from "../key/tables.ts"
-import type { InboundFiltersPatch, OrganizationId, Slug, TeamId } from "./model.ts"
+import type { CreateProjectInput, InboundFiltersPatch, ProjectConfig } from "./model.ts"
+import type { UpdateProjectConfigInput } from "./service.ts"
 import { projectTeams, projects } from "./tables.ts"
 
 export const enabledProject = (projectId: string) =>
@@ -12,16 +13,12 @@ export const enabledProject = (projectId: string) =>
 
 export const insertProjectGraph = (
   tx: Queryable,
-  input: {
-    readonly projectId: string
-    readonly organizationId: OrganizationId
-    readonly slug: Slug
-    readonly teamIds: readonly TeamId[]
-    readonly publicKey: string
-    readonly platform: Option.Option<string>
-    readonly projectRoot: Option.Option<string>
-    readonly rejectDuplicateSlug?: boolean
-  },
+  input: CreateProjectInput &
+    Pick<ProjectConfig, "projectRoot"> & {
+      readonly projectId: string
+      readonly publicKey: string
+      readonly rejectDuplicateSlug?: boolean
+    },
 ) =>
   Effect.gen(function* () {
     const insert = tx.insert(projects).values({
@@ -72,13 +69,7 @@ const filtersPatch = (filters: InboundFiltersPatch) => ({
     : {}),
 })
 
-export const projectConfigPatch = (input: {
-  readonly projectRoot: Option.Option<Option.Option<string>>
-  readonly eventQuotaPerHour: Option.Option<Option.Option<number>>
-  readonly transactionQuotaPerHour: Option.Option<Option.Option<number>>
-  readonly allowedDomains: Option.Option<readonly string[]>
-  readonly filters: Option.Option<InboundFiltersPatch>
-}) => ({
+export const projectConfigPatch = (input: UpdateProjectConfigInput) => ({
   ...(Option.isSome(input.projectRoot)
     ? { projectRoot: Option.getOrNull(input.projectRoot.value) }
     : {}),

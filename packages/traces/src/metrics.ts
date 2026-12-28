@@ -1,6 +1,6 @@
 import { Duration, Option } from "effect"
 
-import type { TraceBreakdown, WebVitalKey } from "./model.ts"
+import type { TraceBreakdown, TraceSpan, WebVitalKey } from "./model.ts"
 
 const MINUTE_SECONDS = Duration.toSeconds(Duration.minutes(1))
 const HOUR_SECONDS = Duration.toSeconds(Duration.hours(1))
@@ -58,18 +58,16 @@ export const isBucketIncomplete = (
   return bucketStart < start || bucketEnd > end || bucketEnd > now - INGESTION_DELAY_SECONDS
 }
 
-export type TraceSpanLite = {
+export type TraceSpanLite = Pick<
+  TraceSpan,
+  "op" | "description" | "status" | "release" | "environment"
+> & {
   readonly projectId: string
   readonly spanId: string
   readonly parentSpanId: Option.Option<string>
-  readonly isTransaction: boolean
-  readonly op: Option.Option<string>
-  readonly description: Option.Option<string>
-  readonly status: Option.Option<string>
-  readonly startTimestamp: number
-  readonly endTimestamp: number
-  readonly release: Option.Option<string>
-  readonly environment: Option.Option<string>
+  readonly isTransaction: TraceSpan["is_transaction"]
+  readonly startTimestamp: TraceSpan["start_timestamp"]
+  readonly endTimestamp: TraceSpan["end_timestamp"]
 }
 
 export const selectRootSpan = (spans: readonly TraceSpanLite[]): Option.Option<TraceSpanLite> => {

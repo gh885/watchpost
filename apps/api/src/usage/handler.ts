@@ -1,4 +1,4 @@
-import { api } from "@watchpost/contract"
+import { api, type EventFilterQuery } from "@watchpost/contract"
 import type { UsageGroupBy } from "@watchpost/inbox"
 import { OutcomeStore } from "@watchpost/inbox/service"
 import { ProjectStore } from "@watchpost/projects/service"
@@ -14,10 +14,7 @@ const DEFAULT_RANGE_SECONDS = Duration.toSeconds(Duration.days(1))
 const BUCKET_SECONDS = Duration.toSeconds(Duration.hours(1))
 const GROUP_BY_DEFAULT: readonly UsageGroupBy[] = ["outcome"]
 
-const usageRange = Effect.fnUntraced(function* (query: {
-  readonly start?: number
-  readonly end?: number
-}) {
+const usageRange = Effect.fnUntraced(function* (query: Pick<EventFilterQuery, "start" | "end">) {
   const now = yield* nowEpochSeconds
   const end = query.end ?? now
   return { start: query.start ?? end - DEFAULT_RANGE_SECONDS, end }

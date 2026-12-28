@@ -4,13 +4,17 @@ import { assert } from "@effect/vitest"
 import * as Sentry from "@sentry/node"
 import { EventIdSchema, type EventId } from "@watchpost/contract"
 import { decodeJson, makeDecoder, nowSeconds } from "@watchpost/testing/effect"
-import { Effect, Schema } from "effect"
+import { Effect } from "effect"
 
-import { buildEventEnvelope, errorPayload, makeEventId } from "../shared/envelope.ts"
+import {
+  RelayAckSchema,
+  buildEventEnvelope,
+  errorPayload,
+  makeEventId,
+} from "../shared/envelope.ts"
 import { sumUsageBuckets } from "../shared/usage.ts"
 import { EndToEndEnv, waitForInboxDrained, withEndToEnd } from "./harness.ts"
 
-const RelayAckSchema = Schema.Struct({ id: Schema.NullOr(Schema.String) })
 const decodeEventId = makeDecoder(EventIdSchema)
 
 const sendWithNodeSdk = (dsn: string) =>

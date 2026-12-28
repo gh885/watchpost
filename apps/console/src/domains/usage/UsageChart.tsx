@@ -2,7 +2,7 @@ import { barY, defineChart, stack } from "@tanstack/charts"
 import { crosshair } from "@tanstack/charts/crosshair"
 import { scaleBand } from "@tanstack/charts/scales/band"
 import { scaleLinear } from "@tanstack/charts/scales/linear"
-import type { UsageBucket } from "@watchpost/contract"
+import type { UsageBucket, UsageGroup } from "@watchpost/contract"
 import { useTranslation } from "react-i18next"
 
 import { formatUtcChartTime, numberFormat } from "#/shared/format.ts"
@@ -16,13 +16,7 @@ import {
   usageColorScale,
 } from "./chart-options.ts"
 import type { UsageTransform } from "./search.ts"
-import {
-  accumulateAll,
-  collectSeries,
-  OUTCOME_KEYS,
-  type UsageGroup,
-  type UsageOutcomeKey,
-} from "./series.ts"
+import { accumulateAll, collectSeries, OUTCOME_KEYS, type UsageOutcomeKey } from "./series.ts"
 
 type UsageDatum = {
   readonly interval: number

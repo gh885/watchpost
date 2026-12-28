@@ -1,5 +1,5 @@
 import { ProjectIdSchema } from "@watchpost/projects"
-import { Schema } from "effect"
+import { Schema, Struct, type Option } from "effect"
 
 import { AuthScopeSchema } from "../access/permissions.ts"
 
@@ -33,11 +33,12 @@ export const TokenAccessSchema = Schema.Struct({
 })
 export type TokenAccess = typeof TokenAccessSchema.Type
 
+export type TokenIssueOptions = Pick<TokenAccess, "scopes" | "projectIds"> & {
+  readonly expiresInDays: Option.Option<typeof TokenExpiresInDaysSchema.Type>
+}
+
 export const UserTokenSchema = Schema.Struct({
-  tokenId: TokenIdSchema,
-  name: Schema.String,
-  scopes: Schema.Array(AuthScopeSchema),
-  projectIds: Schema.Array(ProjectIdSchema),
+  ...Struct.omit(TokenAccessSchema.fields, ["subject"]),
   expiresAt: Schema.OptionFromNullOr(Schema.Finite.check(Schema.isGreaterThan(0))),
   createdAt: Schema.Finite.check(Schema.isGreaterThan(0)),
 }).annotate({

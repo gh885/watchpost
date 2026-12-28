@@ -43,26 +43,6 @@ import {
 
 export { extractAlertActionFields }
 
-export type MonitorFieldError =
-  | "nameRequired"
-  | "slugInvalid"
-  | "crontabRequired"
-  | "positiveInt"
-  | "marginRange"
-  | "runtimeRange"
-  | "thresholdRange"
-  | "timezoneRequired"
-  | "webhookInvalid"
-  | "emailInvalid"
-  | "urlInvalid"
-  | "timeoutRange"
-  | "expectedStatusRange"
-  | "uptimeThresholdRange"
-  | "environmentInvalid"
-  | "headersInvalid"
-  | "bodyNotAllowed"
-  | "bodyTooLarge"
-
 const MONITOR_FIELD_ERROR_VALUES = [
   "nameRequired",
   "slugInvalid",
@@ -84,6 +64,7 @@ const MONITOR_FIELD_ERROR_VALUES = [
   "bodyTooLarge",
 ] as const
 const monitorFieldErrorSchema = Schema.Literals(MONITOR_FIELD_ERROR_VALUES)
+export type MonitorFieldError = typeof monitorFieldErrorSchema.Type
 export const isMonitorFieldError = Schema.is(monitorFieldErrorSchema)
 
 export type CronMonitorFormValues = {

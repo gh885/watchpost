@@ -79,10 +79,14 @@ const queueStatus = Effect.fn("ops.queueStatus")(function* () {
   yield* printStatus({ ingestError, ingestTransaction, ingestItem, notification })
 })
 
-const queueFailed = Effect.fn("ops.queueFailed")(function* (input: {
-  readonly queue: QueueName
-  readonly limit: number
-}) {
+const failedConfig = {
+  queue: Flag.Literals("queue", QUEUE_NAMES),
+  limit: Flag.Int("limit").pipe(Flag.withSchema(positiveIntSchema), Flag.withDefault(50)),
+}
+
+const queueFailed = Effect.fn("ops.queueFailed")(function* (
+  input: Command.Command.Config.Infer<typeof failedConfig>,
+) {
   if (input.queue === "notification") {
     const items = yield* listFailedNotifications(input.limit)
     yield* printFailedNotification({ queue: input.queue, items })
@@ -92,11 +96,7 @@ const queueFailed = Effect.fn("ops.queueFailed")(function* (input: {
   yield* printFailedIngest({ queue: input.queue, items })
 })
 
-const queueReplay = Effect.fn("ops.queueReplay")(function* (
-  input: ReplayFlags & {
-    readonly queue: QueueName
-  },
-) {
+const queueReplay = Effect.fn("ops.queueReplay")(function* (input: ReplayFlags) {
   if (input.dryRun) {
     const counts =
       input.queue === "notification"
@@ -117,21 +117,19 @@ const status = Command.make("status", {}, () => withCliError(queueStatus())).pip
   Command.withDescription("查看各队列状态计数"),
 )
 
-const failed = Command.make(
-  "failed",
-  {
-    queue: Flag.Literals("queue", QUEUE_NAMES),
-    limit: Flag.Int("limit").pipe(Flag.withSchema(positiveIntSchema), Flag.withDefault(50)),
-  },
-  (input) => withCliError(queueFailed(input)),
+const failed = Command.make("failed", failedConfig, (input) =>
+  withCliError(queueFailed(input)),
 ).pipe(Command.withDescription("列出失败任务"))
 
-type ReplayFlags = {
-  readonly id: Option.Option<string>
-  readonly all: boolean
-  readonly dryRun: boolean
-  readonly yes: boolean
+const replayConfig = {
+  queue: Flag.Literals("queue", QUEUE_NAMES),
+  id: Flag.String("id").pipe(Flag.withSchema(uuidSchema), Flag.optional),
+  all: Flag.Boolean("all").pipe(Flag.withDefault(false)),
+  dryRun: dryRunFlag,
+  yes: yesFlag,
 }
+
+type ReplayFlags = Command.Command.Config.Infer<typeof replayConfig>
 
 const replayError = (input: ReplayFlags): string | undefined => {
   if (Option.isNone(input.id) && !input.all) return "必须指定 --id <uuid> 或 --all"
@@ -143,16 +141,8 @@ const replayError = (input: ReplayFlags): string | undefined => {
   return undefined
 }
 
-const replay = Command.make(
-  "replay",
-  {
-    queue: Flag.Literals("queue", QUEUE_NAMES),
-    id: Flag.String("id").pipe(Flag.withSchema(uuidSchema), Flag.optional),
-    all: Flag.Boolean("all").pipe(Flag.withDefault(false)),
-    dryRun: dryRunFlag,
-    yes: yesFlag,
-  },
-  (input) => withCliError(queueReplay(input)),
+const replay = Command.make("replay", replayConfig, (input) =>
+  withCliError(queueReplay(input)),
 ).pipe(
   Command.validate((input) => {
     const message = replayError(input)

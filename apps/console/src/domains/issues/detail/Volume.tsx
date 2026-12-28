@@ -8,7 +8,7 @@ import { CHART_THEME, Chart } from "@/components/chart/chart.tsx"
 
 import type { VolumeSnapshot } from "./demo.ts"
 
-type VolumeTone = "neutral" | "error"
+type VolumeTone = VolumeSnapshot["bars"][number]["bars"][number]["tone"]
 
 type VolumeDatum = {
   readonly bucket: number

@@ -12,6 +12,8 @@ export const eventFilterFields = {
   ...timeRangeFields,
 }
 
+export type EventFilterQuery = Schema.Struct.Type<typeof eventFilterFields>
+
 export const eventSearchFields = {
   query: Schema.optionalKey(Schema.String),
 }

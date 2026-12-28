@@ -58,4 +58,5 @@ export {
   specificDateRange,
   type DateBound,
   type DateRange,
+  type RelativeDate,
 } from "./value.ts"

@@ -6,7 +6,7 @@ import {
   type AuthScope,
 } from "@watchpost/identity"
 import { provisionToken } from "@watchpost/identity/db"
-import { ProjectIdSchema, SlugSchema, type Slug } from "@watchpost/projects"
+import { ProjectIdSchema, SlugSchema } from "@watchpost/projects"
 import { Effect, Option, Schema } from "effect"
 import { Argument, Command, Flag } from "effect/cli"
 
@@ -25,14 +25,19 @@ const tokenNameSchema = Schema.String.check(
   Schema.isMaxLength(MAX_TOKEN_NAME_LENGTH),
 )
 
-type IssueTokenFlags = {
-  readonly name: string
-  readonly email: Option.Option<string>
-  readonly organization: Option.Option<Slug>
-  readonly scopes: string
-  readonly projects: Option.Option<string>
-  readonly expiresInDays: Option.Option<number>
+const commandConfig = {
+  name: Argument.String("name").pipe(Argument.withSchema(tokenNameSchema)),
+  email: Flag.String("email").pipe(Flag.withSchema(EmailSchema), Flag.optional),
+  organization: Flag.String("organization").pipe(Flag.withSchema(SlugSchema), Flag.optional),
+  scopes: Flag.String("scopes"),
+  projects: Flag.String("projects").pipe(Flag.optional),
+  expiresInDays: Flag.Int("expires-in-days").pipe(
+    Flag.withSchema(TokenExpiresInDaysSchema),
+    Flag.optional,
+  ),
 }
+
+type IssueTokenFlags = Command.Command.Config.Infer<typeof commandConfig>
 
 const run = Effect.fn("ops.issueToken")(function* (input: IssueTokenFlags) {
   const scopes: readonly AuthScope[] = yield* decodeCsv(AuthScopeSchema, input.scopes, "--scopes")
@@ -52,18 +57,6 @@ const run = Effect.fn("ops.issueToken")(function* (input: IssueTokenFlags) {
   yield* print(provisioned)
 })
 
-export const issueTokenCommand = Command.make(
-  "issue-token",
-  {
-    name: Argument.String("name").pipe(Argument.withSchema(tokenNameSchema)),
-    email: Flag.String("email").pipe(Flag.withSchema(EmailSchema), Flag.optional),
-    organization: Flag.String("organization").pipe(Flag.withSchema(SlugSchema), Flag.optional),
-    scopes: Flag.String("scopes"),
-    projects: Flag.String("projects").pipe(Flag.optional),
-    expiresInDays: Flag.Int("expires-in-days").pipe(
-      Flag.withSchema(TokenExpiresInDaysSchema),
-      Flag.optional,
-    ),
-  },
-  (input) => withCliError(run(input)),
+export const issueTokenCommand = Command.make("issue-token", commandConfig, (input) =>
+  withCliError(run(input)),
 ).pipe(Command.withDescription("签发 API token"))

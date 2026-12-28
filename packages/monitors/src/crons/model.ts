@@ -1,7 +1,7 @@
 import { AlertActionSchema, DeliveryStateSchema } from "@watchpost/alerts"
 import { EnvironmentNameSchema, TimestampSchema, TraceIdSchema } from "@watchpost/events/interfaces"
 import { MAX_SLUG_LENGTH, ProjectIdSchema } from "@watchpost/projects"
-import { Schema } from "effect"
+import { Schema, Struct } from "effect"
 
 import {
   MAX_MONITOR_ACTIONS,
@@ -190,34 +190,23 @@ export const CronIncidentSchema = Schema.Struct({
 })
 export type CronIncident = typeof CronIncidentSchema.Type
 
-export const CreateCronMonitorInputSchema = Schema.Struct({
-  name: MonitorNameSchema,
-  slug: Schema.optionalKey(MonitorSlugSchema),
-  status: Schema.optionalKey(CronMonitorStatusSchema),
-  is_muted: Schema.optionalKey(Schema.Boolean),
-  config: CronMonitorConfigSchema,
-  alert_actions: Schema.optionalKey(
-    Schema.Array(AlertActionSchema).check(Schema.isMaxLength(MAX_MONITOR_ACTIONS)),
-  ),
-}).annotate({
-  identifier: "CreateCronMonitorInput",
-  title: "创建定时任务监控",
-  description: "定时任务监控创建载荷",
-})
-export type CreateCronMonitorInput = typeof CreateCronMonitorInputSchema.Type
-
-export const UpdateCronMonitorInputSchema = Schema.Struct({
-  name: MonitorNameSchema,
-  slug: MonitorSlugSchema,
-  status: CronMonitorStatusSchema,
-  is_muted: Schema.Boolean,
-  config: CronMonitorConfigSchema,
-  alert_actions: Schema.Array(AlertActionSchema).check(Schema.isMaxLength(MAX_MONITOR_ACTIONS)),
-}).annotate({
+export const UpdateCronMonitorInputSchema = CronMonitorSchema.mapFields((fields) => ({
+  ...Struct.pick(fields, ["name", "slug", "status", "is_muted", "config"]),
+  alert_actions: fields.alert_actions.check(Schema.isMaxLength(MAX_MONITOR_ACTIONS)),
+})).annotate({
   identifier: "UpdateCronMonitorInput",
   title: "更新定时任务监控",
   description: "定时任务监控更新载荷",
 })
 export type UpdateCronMonitorInput = typeof UpdateCronMonitorInputSchema.Type
+
+export const CreateCronMonitorInputSchema = UpdateCronMonitorInputSchema.mapFields(
+  Struct.mapPick(["slug", "status", "is_muted", "alert_actions"], Schema.optionalKey),
+).annotate({
+  identifier: "CreateCronMonitorInput",
+  title: "创建定时任务监控",
+  description: "定时任务监控创建载荷",
+})
+export type CreateCronMonitorInput = typeof CreateCronMonitorInputSchema.Type
 
 export { AlertActionSchema, DeliveryStateSchema }

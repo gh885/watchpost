@@ -1,5 +1,5 @@
 import { TimestampSchema } from "@watchpost/events/interfaces"
-import type { ProjectId } from "@watchpost/projects"
+import { ProjectIdSchema, type ProjectId } from "@watchpost/projects"
 import type { Cursor } from "@watchpost/wire"
 import { type Option, Schema } from "effect"
 
@@ -56,6 +56,15 @@ export const ReleaseSummarySchema = Schema.Struct({
   description: "版本发布及其统计摘要",
 })
 export type ReleaseSummary = typeof ReleaseSummarySchema.Type
+
+export const ReleaseProjectSummarySchema = Schema.Struct({
+  projectId: ProjectIdSchema,
+  slug: Schema.String,
+  newGroups: Schema.Int,
+  firstSeen: TimestampSchema,
+  lastSeen: TimestampSchema,
+})
+export type ReleaseProjectSummary = typeof ReleaseProjectSummarySchema.Type
 
 export const IssueReleaseSchema = Schema.Struct({
   version: ReleaseVersionSchema,
