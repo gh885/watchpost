@@ -20,7 +20,7 @@ import {
 
 const OrganizationParamsSchema = Schema.Struct({ organizationReference: Schema.String })
 const ReleaseParamsSchema = Schema.Struct({
-  organizationReference: Schema.String,
+  ...OrganizationParamsSchema.fields,
   version: Schema.String,
 })
 

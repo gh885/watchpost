@@ -1,4 +1,11 @@
-import type { IssueId, IssuePriority, IssueStatus } from "@watchpost/contract"
+import type {
+  DeleteIssueArgs,
+  SetIssueAssigneeArgs,
+  SetIssuePriorityArgs,
+  SetIssueStatusArgs,
+  SetIssuesPriorityArgs,
+  SetIssuesStatusArgs,
+} from "@watchpost/contract"
 import { InvalidError } from "@watchpost/failure"
 import type { MembershipStore } from "@watchpost/identity/service"
 import type { IssueIgnoreInput, IssueStore } from "@watchpost/issues/service"
@@ -9,13 +16,10 @@ import { Effect, Option } from "effect"
 import { requireProject } from "../auth/scopes.ts"
 import type { IssueAccess } from "./access.ts"
 
-export interface IgnoreFields {
-  readonly ignoreDuration?: number
-  readonly ignoreCount?: number
-  readonly ignoreWindow?: number
-  readonly ignoreUserCount?: number
-  readonly ignoreUserWindow?: number
-}
+type IgnoreFields = Pick<
+  SetIssueStatusArgs["payload"],
+  "ignoreDuration" | "ignoreCount" | "ignoreWindow" | "ignoreUserCount" | "ignoreUserWindow"
+>
 
 const opt = Option.fromUndefinedOr
 
@@ -50,9 +54,8 @@ export const makeIssueTriageHandlers = ({
   setIssuePriority: Effect.fn("issues.setPriority")(function* ({
     params,
     payload,
-  }: {
-    readonly params: { readonly issueId: IssueId }
-    readonly payload: { readonly priority: IssuePriority }
+  }: Pick<SetIssuePriorityArgs, "payload"> & {
+    readonly params: Pick<SetIssuePriorityArgs["params"], "issueId">
   }) {
     return yield* mutateIssue(
       params.issueId,
@@ -64,9 +67,8 @@ export const makeIssueTriageHandlers = ({
   setIssueAssignee: Effect.fn("issues.setAssignee")(function* ({
     params,
     payload,
-  }: {
-    readonly params: { readonly issueId: IssueId }
-    readonly payload: { readonly assigneeId: Option.Option<string> }
+  }: Pick<SetIssueAssigneeArgs, "payload"> & {
+    readonly params: Pick<SetIssueAssigneeArgs["params"], "issueId">
   }) {
     const projectId = yield* requireProject("event:write")
     if (Option.isSome(payload.assigneeId)) {
@@ -82,12 +84,7 @@ export const makeIssueTriageHandlers = ({
   }),
   setIssuesStatus: Effect.fn("issues.setStatuses")(function* ({
     payload,
-  }: {
-    readonly payload: IgnoreFields & {
-      readonly issueIds: readonly IssueId[]
-      readonly status: IssueStatus
-    }
-  }) {
+  }: Pick<SetIssuesStatusArgs, "payload">) {
     const ignore = ignoreInput(payload)
     return yield* batchIssues(
       payload.issueIds,
@@ -98,12 +95,7 @@ export const makeIssueTriageHandlers = ({
   }),
   setIssuesPriority: Effect.fn("issues.setPriorities")(function* ({
     payload,
-  }: {
-    readonly payload: {
-      readonly issueIds: readonly IssueId[]
-      readonly priority: IssuePriority
-    }
-  }) {
+  }: Pick<SetIssuesPriorityArgs, "payload">) {
     return yield* batchIssues(
       payload.issueIds,
       { priority: payload.priority },
@@ -114,12 +106,8 @@ export const makeIssueTriageHandlers = ({
   setIssueStatus: Effect.fn("issues.setStatus")(function* ({
     params,
     payload,
-  }: {
-    readonly params: { readonly issueId: IssueId }
-    readonly payload: IgnoreFields & {
-      readonly status: IssueStatus
-      readonly resolvedInNextRelease?: boolean
-    }
+  }: Pick<SetIssueStatusArgs, "payload"> & {
+    readonly params: Pick<SetIssueStatusArgs["params"], "issueId">
   }) {
     const resolution =
       payload.resolvedInNextRelease === true
@@ -139,7 +127,7 @@ export const makeIssueTriageHandlers = ({
   deleteIssue: Effect.fn("issues.delete")(function* ({
     params,
   }: {
-    readonly params: { readonly issueId: IssueId }
+    readonly params: Pick<DeleteIssueArgs["params"], "issueId">
   }) {
     return {
       deleted: yield* mutateIssue(params.issueId, {}, (projectId, issueId, actorId) =>

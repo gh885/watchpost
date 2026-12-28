@@ -6,7 +6,7 @@ import {
 } from "@watchpost/events/interfaces"
 import { InvalidError } from "@watchpost/failure"
 import { ProjectIdSchema } from "@watchpost/projects"
-import { Effect, Option, Result, Schema, type SchemaIssue } from "effect"
+import { Effect, Option, Result, Schema, type SchemaIssue, Struct } from "effect"
 
 import {
   MAX_MONITOR_ACTIONS,
@@ -246,55 +246,40 @@ export const UptimeIncidentSchema = Schema.Struct({
 })
 export type UptimeIncident = typeof UptimeIncidentSchema.Type
 
-export const CreateUptimeMonitorInputSchema = Schema.Struct({
-  name: MonitorNameSchema,
-  url: UptimeUrlSchema,
-  method: Schema.optionalKey(UptimeHttpMethodSchema),
-  headers: Schema.optionalKey(UptimeHeadersSchema),
-  body: Schema.OptionFromNullOr(Schema.String),
-  interval_seconds: Schema.optionalKey(UptimeIntervalSecondsSchema),
-  timeout_ms: Schema.optionalKey(UptimeTimeoutMsSchema),
-  expected_status: Schema.OptionFromNullOr(UptimeExpectedStatusSchema),
-  body_contains: Schema.OptionFromNullOr(UptimeBodyContainsSchema),
-  follow_redirects: Schema.optionalKey(Schema.Boolean),
-  environment: Schema.optionalKey(EnvironmentNameSchema),
-  status: Schema.optionalKey(UptimeMonitorStatusSchema),
-  is_muted: Schema.optionalKey(Schema.Boolean),
-  downtime_threshold: Schema.optionalKey(UptimeThresholdSchema),
-  recovery_threshold: Schema.optionalKey(UptimeThresholdSchema),
-  alert_actions: Schema.optionalKey(
-    Schema.Array(AlertActionSchema).check(Schema.isMaxLength(MAX_MONITOR_ACTIONS)),
-  ),
-}).annotate({
-  identifier: "CreateUptimeMonitorInput",
-  title: "创建 HTTP 拨测监控",
-  description: "HTTP 拨测监控创建载荷",
-})
-export type CreateUptimeMonitorInput = typeof CreateUptimeMonitorInputSchema.Type
-
-export const UpdateUptimeMonitorInputSchema = Schema.Struct({
-  name: MonitorNameSchema,
-  url: UptimeUrlSchema,
-  method: UptimeHttpMethodSchema,
+export const UpdateUptimeMonitorInputSchema = UptimeMonitorSchema.mapFields((fields) => ({
+  ...Struct.pick(fields, [
+    "name",
+    "url",
+    "method",
+    "body",
+    "interval_seconds",
+    "timeout_ms",
+    "expected_status",
+    "body_contains",
+    "follow_redirects",
+    "environment",
+    "status",
+    "is_muted",
+    "downtime_threshold",
+    "recovery_threshold",
+  ]),
   headers: UptimeHeadersSchema,
-  body: Schema.OptionFromNullOr(Schema.String),
-  interval_seconds: UptimeIntervalSecondsSchema,
-  timeout_ms: UptimeTimeoutMsSchema,
-  expected_status: Schema.OptionFromNullOr(UptimeExpectedStatusSchema),
-  body_contains: Schema.OptionFromNullOr(UptimeBodyContainsSchema),
-  follow_redirects: Schema.Boolean,
-  environment: EnvironmentNameSchema,
-  status: UptimeMonitorStatusSchema,
-  is_muted: Schema.Boolean,
-  downtime_threshold: UptimeThresholdSchema,
-  recovery_threshold: UptimeThresholdSchema,
-  alert_actions: Schema.Array(AlertActionSchema).check(Schema.isMaxLength(MAX_MONITOR_ACTIONS)),
-}).annotate({
+  alert_actions: fields.alert_actions.check(Schema.isMaxLength(MAX_MONITOR_ACTIONS)),
+})).annotate({
   identifier: "UpdateUptimeMonitorInput",
   title: "更新 HTTP 拨测监控",
   description: "HTTP 拨测监控更新载荷",
 })
 export type UpdateUptimeMonitorInput = typeof UpdateUptimeMonitorInputSchema.Type
+
+export const CreateUptimeMonitorInputSchema = UpdateUptimeMonitorInputSchema.mapFields(
+  Struct.mapOmit(["name", "url", "body", "expected_status", "body_contains"], Schema.optionalKey),
+).annotate({
+  identifier: "CreateUptimeMonitorInput",
+  title: "创建 HTTP 拨测监控",
+  description: "HTTP 拨测监控创建载荷",
+})
+export type CreateUptimeMonitorInput = typeof CreateUptimeMonitorInputSchema.Type
 
 export const isValidUptimeHeaderName = Schema.is(UptimeHeaderNameSchema)
 
@@ -317,17 +302,9 @@ const bodyErrorDetail = (issue: SchemaIssue.Issue, method: UptimeHttpMethod): st
 const decodeUptimeHeader = Schema.decodeUnknownEffect(UptimeHeaderSchema)
 const decodeUptimeRequestBody = Schema.decodeUnknownEffect(UptimeRequestBodySchema)
 
-export const validateUptimeRequest = (input: {
-  readonly method: UptimeHttpMethod
-  readonly headers: readonly UptimeHeader[]
-  readonly body: Option.Option<string>
-}): Effect.Effect<
-  {
-    readonly headers: readonly UptimeHeader[]
-    readonly body: Option.Option<string>
-  },
-  InvalidError
-> =>
+export const validateUptimeRequest = (
+  input: Pick<UpdateUptimeMonitorInput, "method" | "headers" | "body">,
+): Effect.Effect<Pick<UpdateUptimeMonitorInput, "headers" | "body">, InvalidError> =>
   Effect.gen(function* () {
     const normalizedHeaders: UptimeHeader[] = []
     for (const [rawName, rawValue] of input.headers) {

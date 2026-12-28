@@ -1,3 +1,4 @@
+import type { UpdateProjectKeyArgs } from "@watchpost/contract"
 import { useTranslation } from "react-i18next"
 
 import { compact } from "#/shared/object.ts"
@@ -5,11 +6,8 @@ import { FormDialog } from "#/shared/ui/FormDialog.tsx"
 import { useAppForm } from "@/components/form/form.tsx"
 import { Label } from "@/components/ui/label.tsx"
 
-export type ProjectKeyConfigPatch = {
-  readonly publicKey: string
-  readonly name?: string
-  readonly enabled?: boolean
-}
+export type ProjectKeyConfigPatch = Pick<UpdateProjectKeyArgs["params"], "publicKey"> &
+  UpdateProjectKeyArgs["payload"]
 
 export function ProjectKeyConfigDialog(p: {
   readonly projectKey: {

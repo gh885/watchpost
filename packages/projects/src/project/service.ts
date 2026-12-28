@@ -16,21 +16,17 @@ import type {
   ProjectDescriptor,
   ProjectId,
   ProjectSummary,
-  Slug,
-  TeamId,
 } from "./model.ts"
 
-export type UpdateProjectInput = {
-  readonly slug: Option.Option<Slug>
-  readonly platform: Option.Option<string>
-  readonly teamIds: Option.Option<readonly TeamId[]>
+export type UpdateProjectInput = Pick<CreateProjectInput, "platform"> & {
+  readonly [K in "slug" | "teamIds"]: Option.Option<CreateProjectInput[K]>
 }
 
 export type UpdateProjectConfigInput = {
-  readonly projectRoot: Option.Option<Option.Option<string>>
-  readonly eventQuotaPerHour: Option.Option<Option.Option<number>>
-  readonly transactionQuotaPerHour: Option.Option<Option.Option<number>>
-  readonly allowedDomains: Option.Option<readonly string[]>
+  readonly [
+    K in "projectRoot" | "eventQuotaPerHour" | "transactionQuotaPerHour" | "allowedDomains"
+  ]: Option.Option<ProjectConfig[K]>
+} & {
   readonly filters: Option.Option<InboundFiltersPatch>
 }
 

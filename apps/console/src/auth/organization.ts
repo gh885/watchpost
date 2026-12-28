@@ -5,16 +5,11 @@ import { authClient, sessionQueries } from "#/auth/client.ts"
 import { decodeOrganizationId } from "#/shared/api/ids.ts"
 import { hasId, organizationScope } from "#/shared/query/queries.ts"
 
-export type OrganizationMember = {
-  readonly id: string
-  readonly name: string
-  readonly email: string
-}
+export type OrganizationMember = Readonly<
+  Pick<(typeof authClient.$Infer.Session)["user"], "id" | "name" | "email">
+>
 
-export type OrganizationTeam = {
-  readonly id: string
-  readonly name: string
-}
+export type OrganizationTeam = Readonly<Pick<typeof authClient.$Infer.Team, "id" | "name">>
 
 async function runAuthOrg<T>(
   call: Promise<

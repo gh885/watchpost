@@ -1,4 +1,4 @@
-import { expect, test as base } from "@playwright/test"
+import { expect, test as base, type ConsoleMessage } from "@playwright/test"
 
 import { createE2ERuntime, type E2ERuntimeHandle } from "./runtime.ts"
 
@@ -25,7 +25,7 @@ export const test = base.extend<
     const onPageError = (error: Error) => {
       errors.push(`pageerror: ${error.stack ?? error.message}`)
     }
-    const onConsole = (message: { type: () => string; text: () => string }) => {
+    const onConsole = (message: ConsoleMessage) => {
       if (message.type() === "error") errors.push(`console.error: ${message.text()}`)
     }
     page.on("pageerror", onPageError)

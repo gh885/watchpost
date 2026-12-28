@@ -1,4 +1,3 @@
-import { TimestampSchema } from "@watchpost/events/interfaces"
 import {
   type Queryable,
   atDatabase,
@@ -8,10 +7,9 @@ import {
   epochOf,
   epochOfNullable,
 } from "@watchpost/postgres"
-import { ProjectIdSchema } from "@watchpost/projects"
 import { projects } from "@watchpost/projects/db/schema"
 import { and, asc, eq, sql } from "drizzle-orm"
-import { Effect, Option, Schema } from "effect"
+import { Effect, Option } from "effect"
 
 import {
   IssueReleaseSchema,
@@ -19,6 +17,7 @@ import {
   ReleaseDeploySchema,
   ReleaseFileChangeSchema,
   ReleaseIdSchema,
+  ReleaseProjectSummarySchema,
   ReleaseSummarySchema,
 } from "../model.ts"
 import type { OrganizationRelease } from "../service.ts"
@@ -32,15 +31,7 @@ const decodeCommits = decodeRows(ReleaseCommitSchema)
 export const decodeFileChanges = decodeRows(ReleaseFileChangeSchema)
 export const decodeDeploy = decodeRow(ReleaseDeploySchema)
 export const decodeDeploys = decodeRows(ReleaseDeploySchema)
-const decodeProjectSummaries = decodeRows(
-  Schema.Struct({
-    projectId: ProjectIdSchema,
-    slug: Schema.String,
-    newGroups: Schema.Int,
-    firstSeen: TimestampSchema,
-    lastSeen: TimestampSchema,
-  }),
-)
+const decodeProjectSummaries = decodeRows(ReleaseProjectSummarySchema)
 
 const commitCountOf = sql<number>`(select count(*)::int from release_commits where release_commits.release_id = ${releases.id})`
 const deployCountOf = sql<number>`(select count(*)::int from deploys where deploys.release_id = ${releases.id})`

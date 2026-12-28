@@ -26,11 +26,30 @@ const printRules = printJson(Schema.Struct({ rules: Schema.Array(AlertRuleSchema
 
 const EVENT_FREQUENCY_NEEDS_THRESHOLD = "--condition event_frequency 需要 --threshold"
 
-type ConditionFlags = {
-  readonly condition: (typeof ALERT_CONDITION_VALUES)[number]
-  readonly threshold: Option.Option<number>
-  readonly windowSeconds: Option.Option<number>
+const createConfig = {
+  project,
+  name: Flag.String("name").pipe(Flag.withSchema(AlertRuleNameSchema)),
+  environment: Flag.String("environment").pipe(
+    Flag.withSchema(EnvironmentNameSchema),
+    Flag.optional,
+  ),
+  condition: Flag.Literals("condition", ALERT_CONDITION_VALUES).pipe(Flag.withDefault("new_issue")),
+  threshold: Flag.Int("threshold").pipe(Flag.withSchema(AlertThresholdSchema), Flag.optional),
+  windowSeconds: Flag.Int("window-seconds").pipe(
+    Flag.withSchema(AlertWindowSecondsSchema),
+    Flag.optional,
+  ),
+  throttleSeconds: Flag.Int("throttle-seconds").pipe(
+    Flag.withSchema(AlertThrottleSecondsSchema),
+    Flag.withDefault(DEFAULT_ALERT_THROTTLE_SECONDS),
+  ),
+  webhook: Flag.String("webhook").pipe(Flag.optional),
+  email: Flag.String("email").pipe(Flag.withSchema(EmailSchema), Flag.optional),
+  allowPrivateWebhook: Flag.Boolean("allow-private-webhook").pipe(Flag.withDefault(false)),
 }
+
+type CreateRuleFlags = Command.Command.Config.Infer<typeof createConfig>
+type ConditionFlags = Pick<CreateRuleFlags, "condition" | "threshold" | "windowSeconds">
 
 const conditionError = (input: ConditionFlags): string | undefined => {
   if (input.condition === "event_frequency") {
@@ -40,16 +59,6 @@ const conditionError = (input: ConditionFlags): string | undefined => {
   if (Option.isSome(input.windowSeconds))
     return "仅 --condition event_frequency 支持 --window-seconds"
   return undefined
-}
-
-type CreateRuleFlags = ConditionFlags & {
-  readonly project: ProjectId
-  readonly name: string
-  readonly environment: Option.Option<string>
-  readonly throttleSeconds: number
-  readonly webhook: Option.Option<string>
-  readonly email: Option.Option<string>
-  readonly allowPrivateWebhook: boolean
 }
 
 const runCreate = Effect.fn("ops.createAlertRule")(function* (input: CreateRuleFlags) {
@@ -91,33 +100,7 @@ const runCreate = Effect.fn("ops.createAlertRule")(function* (input: CreateRuleF
   yield* printRule(rule)
 })
 
-const create = Command.make(
-  "create",
-  {
-    project,
-    name: Flag.String("name").pipe(Flag.withSchema(AlertRuleNameSchema)),
-    environment: Flag.String("environment").pipe(
-      Flag.withSchema(EnvironmentNameSchema),
-      Flag.optional,
-    ),
-    condition: Flag.Literals("condition", ALERT_CONDITION_VALUES).pipe(
-      Flag.withDefault("new_issue" as const),
-    ),
-    threshold: Flag.Int("threshold").pipe(Flag.withSchema(AlertThresholdSchema), Flag.optional),
-    windowSeconds: Flag.Int("window-seconds").pipe(
-      Flag.withSchema(AlertWindowSecondsSchema),
-      Flag.optional,
-    ),
-    throttleSeconds: Flag.Int("throttle-seconds").pipe(
-      Flag.withSchema(AlertThrottleSecondsSchema),
-      Flag.withDefault(DEFAULT_ALERT_THROTTLE_SECONDS),
-    ),
-    webhook: Flag.String("webhook").pipe(Flag.optional),
-    email: Flag.String("email").pipe(Flag.withSchema(EmailSchema), Flag.optional),
-    allowPrivateWebhook: Flag.Boolean("allow-private-webhook").pipe(Flag.withDefault(false)),
-  },
-  (input) => withCliError(runCreate(input)),
-).pipe(
+const create = Command.make("create", createConfig, (input) => withCliError(runCreate(input))).pipe(
   Command.validate((input) => {
     const message = conditionError(input)
     return message === undefined

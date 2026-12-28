@@ -5,13 +5,9 @@ import type { IssueActivityCursor, Page } from "@watchpost/wire"
 import { Context, type Effect, type Option } from "effect"
 
 import type { IssueId } from "../issue/model.ts"
-import type { ActionPosition, ActionSource, IssueAction, RecordedAction } from "./model.ts"
+import type { ActionPosition, RecordedAction } from "./model.ts"
 
-export type RecordActionInput = {
-  readonly projectId: ProjectId
-  readonly actorId: Option.Option<string>
-  readonly source: ActionSource
-  readonly action: IssueAction
+export type RecordActionInput = Omit<RecordedAction, "position"> & {
   readonly idempotencyKey: Option.Option<string>
 }
 

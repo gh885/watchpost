@@ -4,19 +4,14 @@ import { Effect, Option } from "effect"
 import { SecureRandom } from "effect/crypto"
 import { Hex } from "effect/encoding"
 
-import type { OrganizationId, ProjectId, Slug, TeamId } from "./model.ts"
+import type { CreateProjectInput, ProjectConfig, ProjectId, ProjectProfile } from "./model.ts"
 import { enabledProject, insertProjectGraph, projectConfigPatch } from "./mutations.ts"
-import type { ProjectError } from "./service.ts"
+import type { ProjectError, UpdateProjectConfigInput } from "./service.ts"
 import { projects } from "./tables.ts"
 
-export type ProvisionProjectInput = {
-  readonly projectId: ProjectId
-  readonly organizationId: OrganizationId
-  readonly slug: Slug
-  readonly teamIds: readonly TeamId[]
-  readonly platform: Option.Option<string>
-  readonly projectRoot: Option.Option<string>
-}
+export type ProvisionProjectInput = CreateProjectInput &
+  Pick<ProjectProfile, "projectId"> &
+  Pick<ProjectConfig, "projectRoot">
 
 export type ProvisionError = InvalidError | UnavailableError
 
@@ -50,12 +45,8 @@ export const provisionProject = Effect.fn("projects.provision")(function* (
   return { projectId: input.projectId, publicKey }
 })
 
-export type ConfigureProjectInput = {
-  readonly projectId: ProjectId
-  readonly projectRoot: Option.Option<Option.Option<string>>
-  readonly eventQuotaPerHour: Option.Option<Option.Option<number>>
-  readonly transactionQuotaPerHour: Option.Option<Option.Option<number>>
-}
+export type ConfigureProjectInput = Pick<ProjectProfile, "projectId"> &
+  Pick<UpdateProjectConfigInput, "projectRoot" | "eventQuotaPerHour" | "transactionQuotaPerHour">
 
 export type ConfiguredProject = {
   readonly projectId: ProjectId

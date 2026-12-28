@@ -1,9 +1,4 @@
-import {
-  expandDataCategories,
-  outcomeBucketOf,
-  type DataCategory,
-  type Outcome,
-} from "@watchpost/inbox"
+import { expandDataCategories, outcomeBucketOf, type DataCategory } from "@watchpost/inbox"
 import { OutcomeStore, type OutcomeBucketDelta } from "@watchpost/inbox/service"
 import { Db } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects"
@@ -12,22 +7,13 @@ import { Cause, Duration, Effect, Fiber, Layer, Option, Queue, Ref, Semaphore } 
 const FLUSH_THRESHOLD_BUCKETS = 200
 const MAX_PENDING_BUCKETS = 10_000
 
-type PendingDelta = {
-  readonly projectId: ProjectId
-  readonly bucket: number
-  readonly category: DataCategory
-  readonly outcome: Outcome
-  readonly reason: Option.Option<string>
-  readonly quantity: number
-}
-
 const deltaKeyOf = (delta: OutcomeBucketDelta): string =>
   `${delta.projectId}\u0000${String(delta.bucket)}\u0000${delta.category}\u0000${delta.outcome}\u0000${Option.getOrElse(delta.reason, () => "")}`
 
 const mergeIntoPending = (
-  pending: ReadonlyMap<string, PendingDelta>,
+  pending: ReadonlyMap<string, OutcomeBucketDelta>,
   deltas: readonly OutcomeBucketDelta[],
-): readonly [Map<string, PendingDelta>, number] => {
+): readonly [Map<string, OutcomeBucketDelta>, number] => {
   const next = new Map(pending)
   let dropped = 0
   for (const delta of deltas) {
@@ -82,7 +68,7 @@ export const bufferedOutcomeStoreLayer = (flushMilliseconds: number) =>
 
       const db = yield* Db
       const semaphore = yield* Semaphore.make(1)
-      const pending = yield* Ref.make<ReadonlyMap<string, PendingDelta>>(new Map())
+      const pending = yield* Ref.make<ReadonlyMap<string, OutcomeBucketDelta>>(new Map())
       const flushSignals = yield* Queue.sliding<void>(1)
 
       const flushOnce: Effect.Effect<void> = semaphore.withPermits(1)(

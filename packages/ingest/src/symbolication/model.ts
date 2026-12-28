@@ -1,4 +1,8 @@
-import { SOURCE_FILE_TYPE_VALUES, type SourceFileType } from "@watchpost/artifacts"
+import {
+  SOURCE_FILE_TYPE_VALUES,
+  type LoadedBundle,
+  type SourceFileType,
+} from "@watchpost/artifacts"
 import type { Frame } from "@watchpost/events/interfaces"
 import type { Option } from "effect"
 
@@ -26,25 +30,18 @@ export type DebugImage = {
   readonly debugId: string
 }
 
-export type BundleEntry = {
-  readonly path: string
-  readonly url: string
-  readonly type: SourceFileType
+export type BundleEntry = Pick<LoadedBundle["entries"][number], "path" | "url" | "type"> & {
   readonly debugId: Option.Option<string>
 }
 
 export type BundleSource = {
   readonly entries: readonly BundleEntry[]
-  readonly read: (path: string) => Option.Option<Uint8Array>
+  readonly read: LoadedBundle["read"]
 }
 
 export type BundleLookup = (debugId: string) => Option.Option<BundleSource>
 
-export type SourceContext = {
-  readonly context_line: string
-  readonly pre_context: readonly string[]
-  readonly post_context: readonly string[]
-}
+export type SourceContext = Required<Pick<Frame, "context_line" | "pre_context" | "post_context">>
 
 export type SymbolicatedFrame = Frame &
   SourceContext & {

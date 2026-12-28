@@ -1,3 +1,4 @@
+import type { ComponentProps } from "react"
 import { useTranslation } from "react-i18next"
 
 import {
@@ -35,7 +36,7 @@ export function ConfirmDialog({
   readonly pending?: boolean
   readonly error?: string | undefined
   readonly destructive?: boolean
-  readonly size?: "default" | "sm"
+  readonly size?: ComponentProps<typeof AlertDialogContent>["size"]
 }) {
   const { t } = useTranslation("common")
   return (

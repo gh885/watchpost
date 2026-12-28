@@ -5,13 +5,8 @@ import { Duration, Effect, Option } from "effect"
 
 import { decodeIssue } from "../codecs.ts"
 import type { EventTable } from "../event-table.ts"
-import type {
-  IssueCategory,
-  IssueEvidenceData,
-  IssueEvidenceDisplay,
-  IssueTrendRange,
-} from "../model.ts"
-import type { TimeWindowOptions } from "../service.ts"
+import type { IssueCategory, IssueTrendRange } from "../model.ts"
+import type { RecordOccurrenceInput, TimeWindowOptions } from "../service.ts"
 import { issueOccurrences, issues } from "../tables.ts"
 
 const DEFAULT_WINDOW_SECONDS = Duration.toSeconds(Duration.days(14))
@@ -41,11 +36,10 @@ export type IssueStatEntry = {
   trendInterval: number
 }
 
-export type IssueEvidenceEntry = {
-  readonly subtitle: string
-  readonly evidenceData: IssueEvidenceData
-  readonly evidenceDisplay: readonly IssueEvidenceDisplay[]
-}
+export type IssueEvidenceEntry = Pick<
+  RecordOccurrenceInput,
+  "subtitle" | "evidenceData" | "evidenceDisplay"
+>
 
 export const latestOccurrences = Effect.fn("issues.latestOccurrences")(function* (
   db: Queryable,

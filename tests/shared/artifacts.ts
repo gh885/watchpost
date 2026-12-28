@@ -1,26 +1,23 @@
 import { createHash } from "node:crypto"
 
-import { AssembleStateSchema, ChecksumSchema, type SourceFileType } from "@watchpost/artifacts"
+import { AssembleResultSchema, type ManifestFile } from "@watchpost/artifacts"
 import { fetchHttp } from "@watchpost/testing/http"
 import { Option, Schema } from "effect"
 import { zipSync } from "fflate"
 
 export const AssembleResponseSchema = Schema.Struct({
-  state: AssembleStateSchema,
-  missingChunks: Schema.Array(ChecksumSchema),
+  ...AssembleResultSchema.fields,
   detail: Schema.NullOr(Schema.String),
 })
 
 const decodeAssembleResponse = (text: string) =>
   Option.getOrThrow(Schema.decodeOption(Schema.fromJsonString(AssembleResponseSchema))(text))
 
-export type ArtifactFileSpec = {
-  readonly archivePath: string
-  readonly url: string
-  readonly type: SourceFileType
-  readonly headers?: Readonly<Record<string, string>>
-  readonly content: Uint8Array
-}
+export type ArtifactFileSpec = Pick<ManifestFile, "url" | "type"> &
+  Partial<Pick<ManifestFile, "headers">> & {
+    readonly archivePath: string
+    readonly content: Uint8Array
+  }
 
 export type ArtifactChunk = { readonly hash: string; readonly bytes: Uint8Array }
 

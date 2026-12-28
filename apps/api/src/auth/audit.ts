@@ -1,4 +1,3 @@
-import type { AuditAction, AuditTargetType } from "@watchpost/audit"
 import type { Session } from "@watchpost/identity"
 import { users } from "@watchpost/identity/db/schema"
 import type { Identity } from "@watchpost/identity/service"
@@ -7,7 +6,7 @@ import { OrganizationIdSchema } from "@watchpost/projects"
 import { eq } from "drizzle-orm"
 import { Effect, Option, Schema } from "effect"
 
-import { recordAudit, sessionActor, type AuditActor } from "../audit/record.ts"
+import { recordAudit, sessionActor, type AuditActor, type AuditChange } from "../audit/record.ts"
 
 const decodeOrganizationId = Schema.decodeUnknownOption(OrganizationIdSchema)
 
@@ -84,12 +83,8 @@ export const captureAuthAudit = (identity: Identity["Service"], request: Request
 const activeOrganizationId = (session: Option.Option<Session>) =>
   Option.getOrUndefined(Option.flatMap(session, (value) => value.activeOrganizationId))
 
-type AuditDraft = {
+type AuditDraft = Pick<AuditChange, "action" | "targetType" | "targetId" | "targetLabel"> & {
   readonly organizationId: string | undefined
-  readonly action: AuditAction
-  readonly targetType?: AuditTargetType | undefined
-  readonly targetId?: string | undefined
-  readonly targetLabel?: string | undefined
   readonly targetUserId?: string | undefined
 }
 

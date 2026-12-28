@@ -7,7 +7,7 @@ import {
   type TraceId,
 } from "@watchpost/events/interfaces"
 import { ProjectIdSchema } from "@watchpost/projects"
-import { Schema } from "effect"
+import { Schema, Struct } from "effect"
 
 export { SpanIdSchema, TraceIdSchema, type SpanId, type TraceId }
 
@@ -110,16 +110,18 @@ export const WebVitalSummarySchema = Schema.Struct({
 export type WebVitalSummary = typeof WebVitalSummarySchema.Type
 
 export const PerformanceBucketSchema = Schema.Struct({
+  ...Struct.pick(TransactionOverviewSchema.fields, [
+    "count",
+    "tpm",
+    "avg",
+    "p50",
+    "p75",
+    "p95",
+    "p99",
+    "failure_count",
+    "failure_rate",
+  ]),
   timestamp: TimestampSchema,
-  count: Schema.Int,
-  tpm: Schema.Finite,
-  avg: Schema.Finite,
-  p50: Schema.Finite,
-  p75: Schema.Finite,
-  p95: Schema.Finite,
-  p99: Schema.Finite,
-  failure_count: Schema.Int,
-  failure_rate: Schema.Finite,
   incomplete: Schema.Boolean,
 }).annotate({
   identifier: "PerformanceBucket",
@@ -143,19 +145,21 @@ export const TransactionStatsSchema = Schema.Struct({
 export type TransactionStats = typeof TransactionStatsSchema.Type
 
 export const TransactionEventItemSchema = Schema.Struct({
+  ...Struct.pick(TraceSpanSchema.fields, [
+    "span_id",
+    "op",
+    "status",
+    "start_timestamp",
+    "end_timestamp",
+    "release",
+    "environment",
+    "measurements",
+  ]),
   event_id: EventIdSchema,
   trace_id: TraceIdSchema,
-  span_id: SpanIdSchema,
   transaction: Schema.String,
-  op: optionalString,
-  status: optionalString,
-  start_timestamp: TimestampSchema,
-  end_timestamp: TimestampSchema,
   duration_ms: Schema.Finite,
-  release: optionalString,
-  environment: optionalString,
   user_key: optionalString,
-  measurements: Schema.Record(Schema.String, Schema.Finite),
 }).annotate({
   identifier: "TransactionEventItem",
   title: "事务事件项",

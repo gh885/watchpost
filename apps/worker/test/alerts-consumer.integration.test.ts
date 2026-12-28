@@ -1,7 +1,7 @@
 import { assert, describe } from "@effect/vitest"
 import { AlertStore, NotificationOutbox } from "@watchpost/alerts/service"
 import { EventIdSchema, type EventId } from "@watchpost/events/interfaces"
-import { IssueIdSchema, type IssueId } from "@watchpost/issues"
+import { IssueIdSchema, type IssueId, type IssueAction } from "@watchpost/issues"
 import { ActionLog } from "@watchpost/issues/service"
 import { Db, toDate } from "@watchpost/postgres"
 import { ProjectIdSchema, type ProjectId } from "@watchpost/projects"
@@ -49,19 +49,8 @@ const insertAction = Effect.fnUntraced(function* (input: {
   readonly projectId: ProjectId
   readonly occurredAtSec: number
   readonly action:
-    | {
-        readonly type: "issue_created" | "event_counted"
-        readonly issueId: IssueId
-        readonly eventId: EventId
-        readonly timestamp: number
-      }
-    | {
-        readonly type: "issue_regressed"
-        readonly issueId: IssueId
-        readonly eventId: EventId
-        readonly timestamp: number
-        readonly resolvedAt: number
-      }
+    | Omit<Extract<IssueAction, { type: "issue_created" | "event_counted" }>, "environment">
+    | Omit<Extract<IssueAction, { type: "issue_regressed" }>, "environment">
 }) {
   const payload = yield* encodeActionData(
     input.action.type === "issue_regressed"

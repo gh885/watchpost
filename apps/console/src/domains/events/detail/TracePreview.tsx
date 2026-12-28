@@ -1,8 +1,7 @@
 import { useQuery } from "@tanstack/react-query"
 import { Link } from "@tanstack/react-router"
-import type { EventId, OrganizationId, ProjectId, SpanId, TraceId } from "@watchpost/contract"
-import { type Option } from "effect"
-import { useState } from "react"
+import type { OrganizationId } from "@watchpost/contract"
+import { useState, type ComponentProps } from "react"
 import { useTranslation } from "react-i18next"
 
 import { traceQueries } from "#/domains/traces/queries.ts"
@@ -55,13 +54,12 @@ function TracePreviewError({ onRetry }: { readonly onRetry: () => void }) {
   )
 }
 
-export type TracePreviewProps = {
+export type TracePreviewProps = Pick<
+  ComponentProps<typeof TraceWaterfallPreview>,
+  "traceId" | "projectId" | "projectSlugs" | "spanId"
+> & {
   readonly organizationId: OrganizationId
-  readonly traceId: TraceId
-  readonly projectId: ProjectId
-  readonly projectSlugs?: ReadonlyMap<ProjectId, string> | undefined
-  readonly eventId: EventId
-  readonly spanId: Option.Option<SpanId>
+  readonly eventId: NonNullable<ComponentProps<typeof TraceWaterfallPreview>["eventId"]>
 }
 
 function TracePreviewContent({

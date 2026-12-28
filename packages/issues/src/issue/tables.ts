@@ -1,4 +1,11 @@
-import { EVENT_TYPE_VALUES, LEVEL_VALUES, type Location } from "@watchpost/events/interfaces"
+import {
+  EVENT_TYPE_VALUES,
+  LEVEL_VALUES,
+  PERFORMANCE_PROBLEM_TYPE_VALUES,
+  type Location,
+  type PerformanceProblemEvidenceData,
+  type PerformanceProblemEvidenceDisplay,
+} from "@watchpost/events/interfaces"
 import { enumCheck } from "@watchpost/postgres"
 import { sql } from "drizzle-orm"
 import {
@@ -15,12 +22,11 @@ import {
 } from "drizzle-orm/pg-core"
 
 import {
-  type IssueEvidenceData,
-  type IssueEvidenceDisplay,
   type IssueIgnoreState,
   type MergeHash,
   type MergeRelease,
   type MergeSnapshot,
+  GROUP_RESOLUTION_VALUES,
   ISSUE_CATEGORY_VALUES,
   ISSUE_PRIORITY_VALUES,
   ISSUE_SORT_VALUES,
@@ -29,7 +35,6 @@ import {
   ISSUE_TYPE_VALUES,
   ISSUE_VIEW_STATUS_VALUES,
   ISSUE_VIEW_VALUES,
-  PERFORMANCE_ISSUE_TYPE_VALUES,
 } from "./model.ts"
 
 export const issues = snakeCase.table(
@@ -104,10 +109,10 @@ export const issueOccurrences = snakeCase.table(
       .references(() => issues.id, { onDelete: "cascade" }),
     eventId: text().notNull(),
     traceId: text().notNull(),
-    issueType: text({ enum: PERFORMANCE_ISSUE_TYPE_VALUES }).notNull(),
+    issueType: text({ enum: PERFORMANCE_PROBLEM_TYPE_VALUES }).notNull(),
     subtitle: text().notNull(),
-    evidenceData: jsonb().$type<IssueEvidenceData>().notNull(),
-    evidenceDisplay: jsonb().$type<readonly IssueEvidenceDisplay[]>().notNull(),
+    evidenceData: jsonb().$type<PerformanceProblemEvidenceData>().notNull(),
+    evidenceDisplay: jsonb().$type<readonly PerformanceProblemEvidenceDisplay[]>().notNull(),
     environment: text(),
     release: text(),
     userKey: text(),
@@ -175,8 +180,6 @@ export const groupHashes = snakeCase.table(
     index("group_hashes_issue_idx").on(table.issueId),
   ],
 )
-
-const GROUP_RESOLUTION_VALUES = ["in_next_release", "in_release"] as const
 
 export const groupResolutions = snakeCase.table(
   "group_resolutions",

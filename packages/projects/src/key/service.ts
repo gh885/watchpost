@@ -5,14 +5,10 @@ import type { ProjectId } from "../project/model.ts"
 import type { ProjectKeyError } from "../project/service.ts"
 import type { ProjectKey } from "./model.ts"
 
-export type CreateKeyInput = {
-  readonly projectId: ProjectId
-  readonly name: Option.Option<string>
-}
+export type CreateKeyInput = Pick<ProjectKey, "projectId" | "name">
 
-export type UpdateKeyInput = {
-  readonly name: Option.Option<string>
-  readonly enabled: Option.Option<boolean>
+export type UpdateKeyInput = Pick<ProjectKey, "name"> & {
+  readonly enabled: Option.Option<ProjectKey["enabled"]>
 }
 
 /** @effect-expect-leaking Db */

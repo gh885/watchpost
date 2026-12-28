@@ -11,20 +11,17 @@ import { FetchHttpClient, HttpClient, HttpClientError, type HttpClientRequest } 
 
 const TargetHostReasonSchema = Schema.Literals(["ssrf_blocked", "dns_error"])
 
-export type TargetHostReason = typeof TargetHostReasonSchema.Type
-
-export type TargetHostFailure = {
-  readonly reason: TargetHostReason
-  readonly message: string
+const targetHostFailureFields = {
+  reason: TargetHostReasonSchema,
+  message: Schema.String,
 }
+
+export type TargetHostFailure = Schema.Struct.Type<typeof targetHostFailureFields>
 
 class TargetHostError extends Schema.TaggedError<
   TargetHostError,
   { readonly brand: unique symbol }
->()("TargetHostError", {
-  reason: TargetHostReasonSchema,
-  message: Schema.String,
-}) {}
+>()("TargetHostError", targetHostFailureFields) {}
 
 const toHttpClientError = (request: HttpClientRequest.HttpClientRequest, error: TargetHostError) =>
   new HttpClientError.HttpClientError({

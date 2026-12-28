@@ -1,4 +1,4 @@
-import { Schema } from "effect"
+import { Schema, Struct } from "effect"
 
 const optionalString = Schema.OptionFromNullOr(Schema.String)
 
@@ -43,15 +43,9 @@ export const InboundFiltersSchema = Schema.Struct({
 })
 export type InboundFilters = typeof InboundFiltersSchema.Type
 
-export const InboundFiltersPatchSchema = Schema.Struct({
-  localhost: Schema.optionalKey(Schema.Boolean),
-  browserExtensions: Schema.optionalKey(Schema.Boolean),
-  webCrawlers: Schema.optionalKey(Schema.Boolean),
-  errorMessages: Schema.optionalKey(FilterPatternListSchema),
-  releases: Schema.optionalKey(FilterPatternListSchema),
-  clientIps: Schema.optionalKey(FilterPatternListSchema),
-  ignoreTransactions: Schema.optionalKey(FilterPatternListSchema),
-}).annotate({
+export const InboundFiltersPatchSchema = InboundFiltersSchema.mapFields(
+  Struct.map(Schema.optionalKey),
+).annotate({
   identifier: "InboundFiltersPatch",
   title: "入站过滤补丁",
   description: "项目入站过滤规则的部分更新",
@@ -90,12 +84,12 @@ export const ProjectConfigSchema = Schema.Struct({
 })
 export type ProjectConfig = typeof ProjectConfigSchema.Type
 
-export const ProjectDescriptorSchema = Schema.Struct({
-  projectId: ProjectIdSchema,
-  organizationId: OrganizationIdSchema,
-  slug: SlugSchema,
-  teamIds: Schema.Array(TeamIdSchema),
-}).annotate({
+const projectTeamIds = Schema.Array(TeamIdSchema)
+
+export const ProjectDescriptorSchema = ProjectProfileSchema.mapFields((fields) => ({
+  ...Struct.omit(fields, ["platform"]),
+  teamIds: projectTeamIds,
+})).annotate({
   identifier: "ProjectDescriptor",
   title: "项目描述符",
   description: "项目归属组织与团队信息",
@@ -104,14 +98,12 @@ export type ProjectDescriptor = typeof ProjectDescriptorSchema.Type
 
 export const ProjectSummarySchema = Schema.Struct({
   ...ProjectProfileSchema.fields,
-  teamIds: Schema.Array(TeamIdSchema),
+  teamIds: projectTeamIds,
 }).annotate({ identifier: "ProjectSummary", title: "项目摘要", description: "项目档案与所属团队" })
 export type ProjectSummary = typeof ProjectSummarySchema.Type
 
 export const CreateProjectInputSchema = Schema.Struct({
-  organizationId: OrganizationIdSchema,
-  slug: SlugSchema,
-  platform: optionalString,
-  teamIds: Schema.Array(TeamIdSchema).check(Schema.isBetweenLength(1, MAX_PROJECT_TEAMS)),
+  ...Struct.pick(ProjectProfileSchema.fields, ["organizationId", "slug", "platform"]),
+  teamIds: projectTeamIds.check(Schema.isBetweenLength(1, MAX_PROJECT_TEAMS)),
 }).annotate({ identifier: "CreateProjectInput", title: "创建项目", description: "项目创建载荷" })
 export type CreateProjectInput = typeof CreateProjectInputSchema.Type

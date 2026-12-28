@@ -10,7 +10,7 @@ import {
 import { useStoredState } from "#/shared/storage.ts"
 
 export type ThemePreference = "system" | "light" | "dark"
-export type ResolvedTheme = "light" | "dark"
+export type ResolvedTheme = Exclude<ThemePreference, "system">
 type ThemeState = {
   readonly preference: ThemePreference
   readonly theme: ResolvedTheme

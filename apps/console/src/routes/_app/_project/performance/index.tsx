@@ -134,13 +134,7 @@ function OverviewContent({
   onOffsetChange,
 }: {
   readonly projectId: ProjectId
-  readonly filters: {
-    readonly environment?: string | undefined
-    readonly release?: string | undefined
-    readonly op?: string | undefined
-    readonly start: number
-    readonly end: number
-  }
+  readonly filters: ReturnType<typeof traceWindowFilters>
   readonly query: string | undefined
   readonly sort: TransactionSort
   readonly direction: SortDirection

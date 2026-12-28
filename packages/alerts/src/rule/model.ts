@@ -1,7 +1,7 @@
 import { EnvironmentNameSchema, EventIdSchema, TimestampSchema } from "@watchpost/events/interfaces"
-import { IssueIdSchema, type IssueId } from "@watchpost/issues"
+import { IssueIdSchema, type IssueAction } from "@watchpost/issues"
 import { ProjectIdSchema } from "@watchpost/projects"
-import { Duration, type Option, Schema } from "effect"
+import { Duration, Schema } from "effect"
 
 import { AlertActionSchema } from "../channel/model.ts"
 
@@ -55,12 +55,10 @@ export const AlertRuleSchema = Schema.Struct({
 }).annotate({ identifier: "AlertRule", title: "告警规则", description: "项目的告警规则定义" })
 export type AlertRule = typeof AlertRuleSchema.Type
 
-export type Occurrence = {
-  readonly type: "issue_created" | "event_counted" | "issue_regressed"
-  readonly issueId: IssueId
-  readonly eventId: typeof EventIdSchema.Type
-  readonly environment: Option.Option<string>
-}
+export type Occurrence = Pick<
+  Extract<IssueAction, { readonly type: "issue_created" | "event_counted" | "issue_regressed" }>,
+  "type" | "issueId" | "eventId" | "environment"
+>
 
 export const AlertHitIdSchema = Schema.String.check(Schema.isUUID()).pipe(
   Schema.brand("AlertHitId"),

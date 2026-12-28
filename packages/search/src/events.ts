@@ -33,7 +33,12 @@ import {
   type SearchExpressionItem,
   type SearchExpressionNode,
 } from "./expression.ts"
-import { comparisonDateRange, specificDateRange, type DateRange } from "./value.ts"
+import {
+  comparisonDateRange,
+  specificDateRange,
+  type DateRange,
+  type RelativeDate,
+} from "./value.ts"
 
 export type EventSearchField =
   | "event_id"
@@ -66,11 +71,9 @@ export type EventSearchCondition =
     }
   | { readonly kind: "has"; readonly key: string; readonly negated: boolean }
   | { readonly kind: "date-range"; readonly range: DateRange; readonly negated: boolean }
-  | {
+  | (RelativeDate & {
       readonly kind: "date-relative"
-      readonly sign: "+" | "-"
-      readonly seconds: number
-    }
+    })
 
 export type EventSearchNode = SearchExpressionNode<EventSearchCondition>
 

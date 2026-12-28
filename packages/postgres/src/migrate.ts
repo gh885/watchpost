@@ -1,24 +1,21 @@
+import type { MigrationConfig } from "drizzle-orm/migrator"
 import { DrizzlePostgresClient } from "drizzle-orm/postgres/client/effect/node"
 import * as PostgresDrizzle from "drizzle-orm/postgres/effect"
 import { migrate as runMigrations } from "drizzle-orm/postgres/effect/migrator"
 import { Effect, Layer, type Redacted } from "effect"
 
-const applyMigrations = Effect.fnUntraced(function* (options: {
-  readonly migrationsFolder: string
-  readonly migrationsTable: string
-}) {
+const applyMigrations = Effect.fnUntraced(function* (
+  options: Readonly<Required<Pick<MigrationConfig, "migrationsFolder" | "migrationsTable">>>,
+) {
   const db = yield* PostgresDrizzle.makeWithDefaults()
-  yield* runMigrations(db, {
-    migrationsFolder: options.migrationsFolder,
-    migrationsTable: options.migrationsTable,
-  })
+  yield* runMigrations(db, options)
 })
 
-export const migrate = Effect.fn("postgres.migrate")(function* (options: {
-  readonly url: Redacted.Redacted
-  readonly migrationsFolder: string
-  readonly migrationsTable?: string
-}) {
+export const migrate = Effect.fn("postgres.migrate")(function* (
+  options: Readonly<Pick<MigrationConfig, "migrationsFolder" | "migrationsTable">> & {
+    readonly url: Redacted.Redacted
+  },
+) {
   const clientLayer = Layer.orDie(DrizzlePostgresClient.layer({ url: options.url }))
   yield* Effect.scoped(
     Layer.build(clientLayer).pipe(

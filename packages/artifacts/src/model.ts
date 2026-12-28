@@ -78,10 +78,8 @@ export type ChunkOptions = typeof ChunkOptionsSchema.Type
 
 export type ArtifactBundleId = string
 
-export type BundleFile = {
+export type BundleFile = Pick<ManifestFile, "url" | "type"> & {
   readonly path: string
-  readonly url: string
-  readonly type: SourceFileType
   readonly debugId: DebugId | null
 }
 

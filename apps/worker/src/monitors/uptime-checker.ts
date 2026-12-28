@@ -3,10 +3,13 @@ import {
   MAX_UPTIME_REDIRECTS,
   MAX_UPTIME_RESPONSE_CAPTURE_BYTES,
   isExpectedUptimeStatus,
-  type UptimeCheckStatus,
   type UptimeFailureReason,
 } from "@watchpost/monitors"
-import { UptimeMonitorStore, type DueUptimeMonitor } from "@watchpost/monitors/service"
+import {
+  UptimeMonitorStore,
+  type DueUptimeMonitor,
+  type RecordUptimeCheckInput,
+} from "@watchpost/monitors/service"
 import { nowEpochSeconds } from "@watchpost/runtime/runtime"
 import { Clock, Duration, Effect, Layer, Metric, Option, Predicate, Stream } from "effect"
 import {
@@ -42,13 +45,10 @@ const CONNECTION_ERROR_CODES = new Set([
   "UND_ERR_SOCKET",
 ])
 
-type ProbeOutcome = {
-  readonly status: UptimeCheckStatus
-  readonly reason: Option.Option<UptimeFailureReason>
-  readonly httpStatusCode: Option.Option<number>
-  readonly durationMs: number
-  readonly errorMessage: Option.Option<string>
-}
+type ProbeOutcome = Pick<
+  RecordUptimeCheckInput,
+  "status" | "reason" | "httpStatusCode" | "durationMs" | "errorMessage"
+>
 
 const truncateError = (message: string): string =>
   message.length <= MAX_UPTIME_ERROR_MESSAGE_LENGTH

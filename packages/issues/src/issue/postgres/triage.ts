@@ -14,7 +14,7 @@ import { Effect, Option } from "effect"
 
 import { encodeIssueUpdate, issueProjection } from "../codecs.ts"
 import type { EventTable } from "../event-table.ts"
-import type { IssueId, IssuePriority, IssueStatus } from "../model.ts"
+import type { IssueId, IssuePriority, IssueResolution, IssueStatus } from "../model.ts"
 import type { IssueDetailOptions, IssueIgnoreInput } from "../service.ts"
 import { groupHashes, groupResolutions, issueOccurrences, issues } from "../tables.ts"
 import { clearResolution, issueTarget, recordApiAction } from "./audit.ts"
@@ -129,10 +129,7 @@ export const setIssueStatus = Effect.fn("IssueStore.setStatus")(function* (
   issueId: IssueId,
   status: IssueStatus,
   actorId: string,
-  resolution: Option.Option<{
-    readonly type: "in_next_release" | "in_release"
-    readonly anchorAt: number
-  }>,
+  resolution: Option.Option<IssueResolution>,
   ignore: Option.Option<IssueIgnoreInput>,
 ) {
   const db = yield* TxDb

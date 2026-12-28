@@ -29,24 +29,22 @@ const targetLabel = (target: AlertAction): string =>
     email: ({ to }) => to,
   })
 
-const runOutboxConsumer = <P, E>(config: {
-  readonly span: string
-  readonly metric: string
-  readonly payloadSchema: Schema.Top & {
-    readonly Type: P
-    readonly Encoded: unknown
-    readonly EncodingServices: never
-  }
-  readonly formatEmail: (
-    payload: P,
-    options: { readonly consoleUrl: string },
-  ) => { readonly subject: string; readonly text: string }
-  readonly outbox: OutboxConsumerService<P, E>
-  readonly pollMilliseconds: number
-  readonly maxAttempts: number
-  readonly leaseSeconds: number
-  readonly retryBackoffCapSeconds: number
-}) =>
+const runOutboxConsumer = <P, E>(
+  config: Required<DeliveryConsumerOptions> & {
+    readonly span: string
+    readonly metric: string
+    readonly payloadSchema: Schema.Top & {
+      readonly Type: P
+      readonly Encoded: unknown
+      readonly EncodingServices: never
+    }
+    readonly formatEmail: (
+      payload: P,
+      options: { readonly consoleUrl: string },
+    ) => { readonly subject: string; readonly text: string }
+    readonly outbox: OutboxConsumerService<P, E>
+  },
+) =>
   Effect.gen(function* () {
     const client = yield* HttpClient.HttpClient
     const emailSender = yield* EmailSender
@@ -143,12 +141,14 @@ const runOutboxConsumer = <P, E>(config: {
     })
   })
 
-export const deliveryConsumer = (options: {
+export type DeliveryConsumerOptions = {
   readonly pollMilliseconds: number
   readonly maxAttempts: number
   readonly leaseSeconds?: number
   readonly retryBackoffCapSeconds?: number
-}) =>
+}
+
+export const deliveryConsumer = (options: DeliveryConsumerOptions) =>
   Layer.effectDiscard(
     Effect.gen(function* () {
       const outbox = yield* NotificationOutbox
@@ -166,12 +166,7 @@ export const deliveryConsumer = (options: {
     }),
   )
 
-export const monitorDeliveryConsumer = (options: {
-  readonly pollMilliseconds: number
-  readonly maxAttempts: number
-  readonly leaseSeconds?: number
-  readonly retryBackoffCapSeconds?: number
-}) =>
+export const monitorDeliveryConsumer = (options: DeliveryConsumerOptions) =>
   Layer.effectDiscard(
     Effect.gen(function* () {
       const outbox = yield* MonitorNotificationOutbox

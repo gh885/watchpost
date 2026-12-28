@@ -10,20 +10,23 @@ import { minimizeInput } from "./minimizer.ts"
 import { mutateInput } from "./mutator.ts"
 import { createPrng } from "./prng.ts"
 import { attachWatchdogSlot } from "./slot.ts"
-import type { FuzzFailure, FuzzSummary, FuzzTarget } from "./target.ts"
+import type {
+  FuzzFailure,
+  FuzzFailureDetails,
+  FuzzRunConfig,
+  FuzzSummary,
+  FuzzTarget,
+} from "./target.ts"
 
-export type WorkerInput = {
-  readonly targetName: string
-  readonly durationSeconds: number
-  readonly maxRuns: number
-  readonly seed: number
-  readonly timeoutMs: number
-  readonly maxInputBytes: number
-  readonly corpusDir?: string
-  readonly reproBytes?: Uint8Array
-  readonly slotBuffer: SharedArrayBuffer
-  readonly slotCapacity: number
-}
+export type WorkerInput = Pick<
+  FuzzRunConfig,
+  "targetName" | "durationSeconds" | "maxRuns" | "seed" | "corpusDir"
+> &
+  Required<Pick<FuzzRunConfig, "timeoutMs" | "maxInputBytes">> & {
+    readonly reproBytes?: Uint8Array
+    readonly slotBuffer: SharedArrayBuffer
+    readonly slotCapacity: number
+  }
 
 const MAX_CORPUS_SIZE = 512
 
@@ -48,7 +51,7 @@ const saveCorpusEntry = (dir: string | undefined, hash: string, bytes: Uint8Arra
   if (!existsSync(file)) writeFileSync(file, bytes)
 }
 
-const formatError = (error: unknown): { readonly message: string; readonly stack?: string } => {
+const formatError = (error: unknown): Readonly<Pick<Error, "message" | "stack">> => {
   if (error instanceof Error) {
     return error.stack === undefined
       ? { message: error.message }
@@ -63,15 +66,11 @@ const currentMemoryBytes = (): number => {
 }
 
 type SingleAttempt =
-  | { readonly ok: true; readonly elapsedMs: number }
-  | {
+  | (Pick<FuzzFailureDetails, "elapsedMs"> & { readonly ok: true })
+  | (Omit<FuzzFailureDetails, "kind"> & {
       readonly ok: false
-      readonly kind: "exception" | "timeout" | "memory"
-      readonly message: string
-      readonly stack?: string
-      readonly elapsedMs: number
-      readonly memoryDeltaBytes?: number
-    }
+      readonly kind: Exclude<FuzzFailureDetails["kind"], "hard-timeout">
+    })
 
 const executeOnce = async (
   target: FuzzTarget,

@@ -8,7 +8,7 @@ import { useActiveOrganization } from "#/auth/organization.ts"
 import { useProjects } from "#/domains/projects/queries.ts"
 import { ProjectsUsageTable, UsageSummaryCards } from "#/domains/usage/ProjectsUsageTable.tsx"
 import { usageQueries, type UsageCategory, type UsageRange } from "#/domains/usage/queries.ts"
-import { parseStatsSearch, type StatsSearch } from "#/domains/usage/search.ts"
+import { parseStatsSearch, type StatsSearch, type UsageTransform } from "#/domains/usage/search.ts"
 import {
   categoryLabel,
   collectProjectRows,
@@ -179,7 +179,7 @@ function OrganizationStatsContent({
 }: {
   readonly organizationId: OrganizationId
   readonly range: UsageRange
-  readonly transform: "cumulative" | "periodic"
+  readonly transform: UsageTransform
   readonly clientDiscard: boolean
   readonly category: UsageCategory
   readonly onClientDiscardChange: (checked: boolean) => void

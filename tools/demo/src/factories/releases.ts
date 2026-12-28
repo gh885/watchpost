@@ -1,6 +1,6 @@
 import { faker } from "@faker-js/faker"
 import { OrganizationIdSchema, ProjectIdSchema } from "@watchpost/contract"
-import type { CommitPatchInput, ReleaseCommitInput } from "@watchpost/releases"
+import type { CommitPatchInput, ReleaseCommitInput, ReleaseStatus } from "@watchpost/releases"
 import { ReleaseStore } from "@watchpost/releases/service"
 import { DateTime, Effect, Option, Schema } from "effect"
 
@@ -15,7 +15,7 @@ export type DemoReleaseSeed = {
 
 type ReleaseDefinition = {
   readonly version: (typeof DEMO_RELEASES)[number]
-  readonly status: "open" | "archived"
+  readonly status: ReleaseStatus
   readonly releasedDaysAgo: number
   readonly commits: readonly {
     readonly repository: string

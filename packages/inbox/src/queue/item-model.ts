@@ -1,5 +1,10 @@
-import { CHECKIN_ENVELOPE_STATUS_VALUES, CheckInMonitorScheduleSchema } from "@watchpost/envelope"
-import { EventIdSchema, TimestampSchema, TraceIdSchema } from "@watchpost/events/interfaces"
+import { CHECKIN_ENVELOPE_STATUS_VALUES } from "@watchpost/envelope"
+import {
+  CheckInMonitorConfigSchema,
+  EventIdSchema,
+  TimestampSchema,
+  TraceIdSchema,
+} from "@watchpost/events/interfaces"
 import { ProjectIdSchema } from "@watchpost/projects"
 import { Schema } from "effect"
 
@@ -9,15 +14,6 @@ export type IngestItemType = typeof IngestItemTypeSchema.Type
 
 const optString = Schema.OptionFromNullOr(Schema.String)
 const optInt = Schema.OptionFromNullOr(Schema.Int)
-
-const IngestCheckInMonitorConfigSchema = Schema.Struct({
-  schedule: CheckInMonitorScheduleSchema,
-  checkin_margin: optInt,
-  max_runtime: optInt,
-  timezone: optString,
-  failure_issue_threshold: optInt,
-  recovery_threshold: optInt,
-})
 
 export const IngestAttachmentPayloadSchema = Schema.Struct({
   version: Schema.Literal(1),
@@ -59,7 +55,7 @@ export const IngestCheckInPayloadSchema = Schema.Struct({
   durationMs: optInt,
   release: optString,
   traceId: Schema.OptionFromNullOr(TraceIdSchema),
-  monitorConfig: Schema.OptionFromNullOr(IngestCheckInMonitorConfigSchema),
+  monitorConfig: Schema.OptionFromNullOr(CheckInMonitorConfigSchema),
   receivedAt: TimestampSchema,
 })
 

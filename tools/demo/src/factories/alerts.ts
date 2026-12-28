@@ -1,6 +1,5 @@
 import { faker } from "@faker-js/faker"
-import type { AlertAction, AlertCondition } from "@watchpost/alerts"
-import { AlertStore, type HitInput } from "@watchpost/alerts/service"
+import { AlertStore, type HitInput, type UpdateRuleInput } from "@watchpost/alerts/service"
 import { Database } from "@watchpost/postgres"
 import { Effect, Option } from "effect"
 
@@ -12,13 +11,10 @@ export type DemoAlertSeed = {
   readonly deliveries: number
 }
 
-type AlertRuleSpec = {
-  readonly name: string
-  readonly environment: Option.Option<string>
-  readonly condition: AlertCondition
-  readonly throttleSeconds: number
-  readonly actions: readonly AlertAction[]
-}
+type AlertRuleSpec = Pick<
+  UpdateRuleInput,
+  "name" | "environment" | "condition" | "throttleSeconds" | "actions"
+>
 
 const buildRuleSpecs = (productionOnly: boolean): readonly AlertRuleSpec[] => [
   {

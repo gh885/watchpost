@@ -105,6 +105,9 @@ export {
   MAX_UPTIME_URL_LENGTH,
   MIN_UPTIME_TIMEOUT_MS,
   MONITOR_NOTIFICATION_EVENT_VALUES,
+  MONITOR_STATUS_VALUES,
+  MonitorStatusSchema,
+  type MonitorStatus,
   MaxRuntimeSchema,
   MonitorDeliveryRecordSchema,
   MonitorNotificationEventSchema,
@@ -204,6 +207,7 @@ export { OrganizationUsageResponseSchema, ProjectUsageResponseSchema } from "./g
 export { RELEASE_PAGE_DEFAULT } from "@watchpost/releases"
 export { MAX_TOKEN_EXPIRES_DAYS } from "./groups/tokens.ts"
 export { MAX_PAGE_LIMIT, MAX_PAGE_OFFSET } from "./schema/pagination.ts"
+export type { EventFilterQuery } from "./schema/filters.ts"
 
 export type CreateTokenArgs = EndpointArgs<typeof tokensGroup, "createToken">
 export type CreateAlertRuleArgs = EndpointArgs<typeof alertsGroup, "createAlertRule">
@@ -220,10 +224,25 @@ export type ListUptimeIncidentsArgs = EndpointArgs<typeof monitorsGroup, "listUp
 export type GetIssueArgs = EndpointArgs<typeof issuesGroup, "getIssue">
 export type ListIssuesArgs = EndpointArgs<typeof issuesGroup, "listIssues">
 export type ListIssueOccurrencesArgs = EndpointArgs<typeof issuesGroup, "listIssueOccurrences">
+export type SetIssueStatusArgs = EndpointArgs<typeof issuesGroup, "setIssueStatus">
+export type SetIssuePriorityArgs = EndpointArgs<typeof issuesGroup, "setIssuePriority">
+export type SetIssueAssigneeArgs = EndpointArgs<typeof issuesGroup, "setIssueAssignee">
+export type SetIssuesStatusArgs = EndpointArgs<typeof issuesGroup, "setIssuesStatus">
+export type SetIssuesPriorityArgs = EndpointArgs<typeof issuesGroup, "setIssuesPriority">
+export type DeleteIssueArgs = EndpointArgs<typeof issuesGroup, "deleteIssue">
+export type ListIssueTagsArgs = EndpointArgs<typeof issuesGroup, "listIssueTags">
+export type GetIssueTagValuesArgs = EndpointArgs<typeof issuesGroup, "getIssueTagValues">
+export type GetIssueTagKeysArgs = EndpointArgs<typeof issuesGroup, "getIssueTagKeys">
+export type SelectIssueEventArgs = EndpointArgs<typeof issuesGroup, "selectIssueEvent">
+export type CreateSavedViewArgs = EndpointArgs<typeof issuesGroup, "createSavedView">
+export type UpdateSavedViewArgs = EndpointArgs<typeof issuesGroup, "updateSavedView">
+export type DeleteSavedViewArgs = EndpointArgs<typeof issuesGroup, "deleteSavedView">
 export type CreateProjectArgs = EndpointArgs<typeof projectsGroup, "createProject">
 export type UpdateProjectArgs = EndpointArgs<typeof projectsGroup, "updateProject">
 export type GetProjectConfigArgs = EndpointArgs<typeof projectsGroup, "getProjectConfig">
 export type UpdateProjectConfigArgs = EndpointArgs<typeof projectsGroup, "updateProjectConfig">
+export type CreateProjectKeyArgs = EndpointArgs<typeof projectsGroup, "createProjectKey">
+export type UpdateProjectKeyArgs = EndpointArgs<typeof projectsGroup, "updateProjectKey">
 export type ListTransactionsArgs = EndpointArgs<typeof tracesGroup, "listTransactions">
 export type ListTracesArgs = EndpointArgs<typeof tracesGroup, "listTraces">
 export type ListOrganizationTracesArgs = EndpointArgs<typeof tracesGroup, "listOrganizationTraces">
@@ -242,6 +261,13 @@ export {
   LevelSchema,
   MAX_ENVIRONMENT_LENGTH,
   TimestampSchema,
+  PERFORMANCE_PROBLEM_TYPE_VALUES,
+  PerformanceProblemTypeSchema,
+  PerformanceProblemEvidenceDataSchema,
+  PerformanceProblemEvidenceDisplaySchema,
+  type PerformanceProblemType,
+  type PerformanceProblemEvidenceData,
+  type PerformanceProblemEvidenceDisplay,
   firstSchemaIssueMessage,
   isEmail,
   isEnvironmentName,
@@ -279,11 +305,13 @@ export {
   DataCategorySchema,
   UsageBucketSchema,
   UsageGroupSchema,
+  UsageGroupBySchema,
   UsageSeriesSchema,
   type DataCategory,
   type Outcome,
   type UsageBucket,
   type UsageGroup,
+  type UsageGroupBy,
   type UsageSeries,
 } from "@watchpost/inbox"
 export {
@@ -320,8 +348,6 @@ export {
   ISSUE_VIEW_STATUS_VALUES,
   ISSUE_VIEW_VALUES,
   IssueCategorySchema,
-  IssueEvidenceDataSchema,
-  IssueEvidenceDisplaySchema,
   IssueIdSchema,
   IssueOccurrenceSchema,
   IssueActionSchema,
@@ -340,8 +366,6 @@ export {
   IssueViewStatusSchema,
   MAX_SAVED_VIEW_NAME_LENGTH,
   MergedIssueSchema,
-  PERFORMANCE_ISSUE_TYPE_VALUES,
-  PerformanceIssueTypeSchema,
   RecordedActionSchema,
   SavedIssueViewInputSchema,
   SavedIssueViewSchema,
@@ -350,8 +374,6 @@ export {
   parseRelativeRange,
   type Issue,
   type IssueCategory,
-  type IssueEvidenceData,
-  type IssueEvidenceDisplay,
   type IssueId,
   type IssueOccurrence,
   type IssuePriority,
@@ -368,7 +390,6 @@ export {
   type IssueViewStatus,
   type IssueAction,
   type MergedIssue,
-  type PerformanceIssueType,
   type RecordedAction,
   type SavedIssueView,
   type SavedIssueViewInput,
@@ -429,7 +450,7 @@ export {
   type WebVitalKey,
   type WebVitalSummary,
 } from "@watchpost/traces"
-export { TraceResponseSchema, type TraceResponse } from "./groups/traces.ts"
+export { TraceResponseSchema, type TraceResponse, type TraceFilterQuery } from "./groups/traces.ts"
 export {
   CursorSchema,
   IssueActivityCursorSchema,

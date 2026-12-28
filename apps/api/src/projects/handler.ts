@@ -1,9 +1,9 @@
-import { CurrentScopes, api } from "@watchpost/contract"
+import { CurrentScopes, api, type ProjectListItem } from "@watchpost/contract"
 import { DeniedError, InvalidError } from "@watchpost/failure"
 import { roleHasScope } from "@watchpost/identity"
 import { requireOrganizationTeams } from "@watchpost/identity/service"
 import { Database } from "@watchpost/postgres"
-import type { ProjectSummary } from "@watchpost/projects"
+import type { ProjectKey, ProjectSummary } from "@watchpost/projects"
 import { ProjectKeyStore, ProjectStore } from "@watchpost/projects/service"
 import { Effect, Option } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
@@ -17,7 +17,7 @@ const opt = Option.fromUndefinedOr
 
 const projectView = (
   project: ProjectSummary,
-  permissions: { readonly canWrite: boolean; readonly canAdmin: boolean },
+  permissions: Pick<ProjectListItem, "canWrite" | "canAdmin">,
 ) => ({ ...project, ...permissions })
 
 const requireAnyDefined = (...values: readonly unknown[]) =>
@@ -25,10 +25,7 @@ const requireAnyDefined = (...values: readonly unknown[]) =>
     ? Effect.fail(new InvalidError({ detail: "没有需要修改的字段" }))
     : Effect.void
 
-const keyLabel = (key: {
-  readonly publicKey: string
-  readonly name: Option.Option<string>
-}): string =>
+const keyLabel = (key: Pick<ProjectKey, "publicKey" | "name">): string =>
   Option.match(key.name, {
     onNone: () => key.publicKey,
     onSome: (name) => (name.trim() === "" ? key.publicKey : name),

@@ -2,6 +2,8 @@ import { IconDelete } from "@sentry/icons/delete"
 import {
   AlertActionSchema,
   type CronEnvStatus,
+  type CronIncident,
+  type UptimeIncident,
   type MonitorDeliveryRecord,
   type UptimeHealthStatus,
 } from "@watchpost/contract"
@@ -153,13 +155,11 @@ export function MonitorDeliveriesTable({
   )
 }
 
-export type MonitorIncidentRow = {
-  readonly id: string
-  readonly starting_timestamp: number
-  readonly resolved_at: Option.Option<number>
-  readonly last_successful_timestamp: Option.Option<number>
-  readonly environment?: string
-}
+export type MonitorIncidentRow = Pick<
+  CronIncident | UptimeIncident,
+  "id" | "starting_timestamp" | "resolved_at" | "last_successful_timestamp"
+> &
+  Partial<Pick<CronIncident, "environment">>
 
 export function MonitorIncidentsTable({
   items,

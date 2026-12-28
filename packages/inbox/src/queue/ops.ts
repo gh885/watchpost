@@ -10,19 +10,18 @@ import {
 import { desc, eq } from "drizzle-orm"
 import { Effect, type Option } from "effect"
 
+import { EVENT_TOPIC_VALUES } from "./model.ts"
 import { errorInbox, itemInbox, transactionInbox } from "./tables.ts"
 
-export const INGEST_QUEUE_TOPIC_VALUES = ["error", "transaction", "item"] as const
+export const INGEST_QUEUE_TOPIC_VALUES = [...EVENT_TOPIC_VALUES, "item"] as const
 export type IngestQueueTopic = (typeof INGEST_QUEUE_TOPIC_VALUES)[number]
 
 export type QueueStateCount = LeaseStateCount
 
-export type FailedIngestRow = {
-  readonly id: string
-  readonly projectId: string
+export type FailedIngestRow = Readonly<
+  Pick<typeof errorInbox.$inferSelect, "id" | "projectId" | "attempts" | "lastError">
+> & {
   readonly key: string
-  readonly attempts: number
-  readonly lastError: string | null
   readonly availableAt: number
 }
 

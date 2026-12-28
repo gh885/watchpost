@@ -1,4 +1,4 @@
-import type { TraceId } from "@watchpost/events/interfaces"
+import type { CheckInMonitorConfig, TraceId } from "@watchpost/events/interfaces"
 import type { NotFoundError } from "@watchpost/failure"
 import type { Db, TxDb } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects"
@@ -16,7 +16,6 @@ import type {
   CronMonitorId,
   UpdateCronMonitorInput,
 } from "./model.ts"
-import type { UpsertConfigPayload } from "./schedule.ts"
 
 export type ListCheckInsOptions = {
   readonly environment: Option.Option<string>
@@ -36,12 +35,12 @@ export type RecordCheckInInput = {
   readonly monitorSlug: string
   readonly checkInId: Option.Option<string>
   readonly useLatest: boolean
-  readonly status: "ok" | "error" | "in_progress"
+  readonly status: Exclude<CheckInStatus, "missed" | "timeout">
   readonly environment: Option.Option<string>
   readonly durationMs: Option.Option<number>
   readonly release: Option.Option<string>
   readonly traceId: Option.Option<TraceId>
-  readonly monitorConfig: Option.Option<UpsertConfigPayload>
+  readonly monitorConfig: Option.Option<CheckInMonitorConfig>
   readonly receivedAt: number
 }
 

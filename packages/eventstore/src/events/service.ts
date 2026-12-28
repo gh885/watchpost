@@ -36,10 +36,8 @@ export type EventMetadata = {
   readonly compressedRaw?: Uint8Array
 }
 
-export type IssueEventEdge = {
-  readonly eventId: EventId
-  readonly release: Option.Option<string>
-  readonly timestamp: number
+export type IssueEventEdge = Pick<EventSummary, "release" | "timestamp"> & {
+  readonly eventId: EventSummary["event_id"]
 }
 
 export type IssueEventSelection = {

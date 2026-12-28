@@ -1,13 +1,9 @@
+import type { EventFilterQuery } from "@watchpost/contract"
 import { Context, Option } from "effect"
 
 export class PageSize extends Context.Service<PageSize, number>()("watchpost/api/PageSize") {}
 
-export const eventFilters = (query: {
-  readonly environment?: string
-  readonly release?: string
-  readonly start?: number
-  readonly end?: number
-}) => ({
+export const eventFilters = (query: EventFilterQuery) => ({
   environment: Option.fromUndefinedOr(query.environment),
   release: Option.fromUndefinedOr(query.release),
   start: Option.fromUndefinedOr(query.start),

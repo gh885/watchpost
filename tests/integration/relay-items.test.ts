@@ -1,16 +1,15 @@
 import { assert } from "@effect/vitest"
 import { InvalidPayload, type ProjectId } from "@watchpost/contract"
 import { decodeJson, nowSeconds, waitUntil } from "@watchpost/testing/effect"
-import { Effect, Option, Schema } from "effect"
+import { Effect, Option } from "effect"
 
-import { buildEnvelope, makeEventId, messagePayload } from "../shared/envelope.ts"
+import { RelayAckSchema, buildEnvelope, makeEventId, messagePayload } from "../shared/envelope.ts"
 import { sumUsageBuckets } from "../shared/usage.ts"
 import { EndToEndEnv, type TenantClient, waitForInboxDrained, withEndToEnd } from "./harness.ts"
 import { outcomeQuantity, readOutcomeRows } from "./outcomes.ts"
 
 const encoder = new TextEncoder()
 const decoder = new TextDecoder()
-const RelayAckSchema = Schema.Struct({ id: Schema.NullOr(Schema.String) })
 
 const buildEnvelopeBytes = (
   header: Readonly<Record<string, unknown>>,

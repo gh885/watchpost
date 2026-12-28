@@ -8,6 +8,7 @@ import {
   type LeaseStateCount,
 } from "@watchpost/postgres"
 import { desc, eq, sql } from "drizzle-orm"
+import type { SelectResultFields } from "drizzle-orm/query-builders/select.types"
 import { Effect, type Option } from "effect"
 
 import { alertRules } from "../rule/tables.ts"
@@ -15,14 +16,18 @@ import { notificationOutbox } from "./tables.ts"
 
 export type OutboxStateCount = LeaseStateCount
 
-export type FailedNotificationRow = {
-  readonly id: string
-  readonly ruleId: string
-  readonly hitId: string
-  readonly attempts: number
-  readonly lastError: string | null
-  readonly availableAt: number
+const failedNotificationProjection = {
+  id: notificationOutbox.id,
+  ruleId: notificationOutbox.ruleId,
+  hitId: notificationOutbox.hitId,
+  attempts: notificationOutbox.attempts,
+  lastError: notificationOutbox.lastError,
+  availableAt: epochOf(notificationOutbox.availableAt),
 }
+
+export type FailedNotificationRow = Readonly<
+  SelectResultFields<typeof failedNotificationProjection>
+>
 
 export const notificationQueueStats = Effect.fn("NotificationOutbox.stats")(
   function* (): Effect.fn.Return<readonly OutboxStateCount[], UnavailableError, Db> {
@@ -34,14 +39,7 @@ export const listFailedNotifications = Effect.fn("NotificationOutbox.listFailed"
   limit: number,
 ): Effect.fn.Return<readonly FailedNotificationRow[], UnavailableError, Db> {
   return yield* (yield* Db)
-    .select({
-      id: notificationOutbox.id,
-      ruleId: notificationOutbox.ruleId,
-      hitId: notificationOutbox.hitId,
-      attempts: notificationOutbox.attempts,
-      lastError: notificationOutbox.lastError,
-      availableAt: epochOf(notificationOutbox.availableAt),
-    })
+    .select(failedNotificationProjection)
     .from(notificationOutbox)
     .where(eq(notificationOutbox.state, "failed"))
     .orderBy(desc(notificationOutbox.availableAt), desc(notificationOutbox.id))

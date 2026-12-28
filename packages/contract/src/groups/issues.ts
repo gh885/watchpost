@@ -1,5 +1,10 @@
-import { EventIdSchema, LevelSchema, TimestampSchema } from "@watchpost/events/interfaces"
-import { EventAttachmentSchema, StoredEventSchema, UserFeedbackSchema } from "@watchpost/eventstore"
+import { EventIdSchema, LevelSchema } from "@watchpost/events/interfaces"
+import {
+  EventAttachmentSchema,
+  EventSummarySchema,
+  StoredEventSchema,
+  UserFeedbackSchema,
+} from "@watchpost/eventstore"
 import {
   IssueIdSchema,
   IssueMergeResultSchema,
@@ -9,6 +14,7 @@ import {
   IssueSortSchema,
   IssueStatusSchema,
   IssueTagSortSchema,
+  IssueTagSuggestionSchema,
   IssueTagsSchema,
   IssueTrendRangeSchema,
   MergedIssueSchema,
@@ -17,7 +23,7 @@ import {
   SavedIssueViewSchema,
 } from "@watchpost/issues"
 import { IssueActivityCursorSchema } from "@watchpost/wire"
-import { Schema } from "effect"
+import { Schema, Struct } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
 import { Authorization } from "../authorization.ts"
@@ -54,11 +60,11 @@ const issueIgnoreFields = {
   ignoreUserWindow: Schema.optionalKey(ignoreLimit),
 }
 
-const eventEdgeSchema = Schema.Struct({
-  eventId: EventIdSchema,
-  release: Schema.OptionFromNullOr(Schema.String),
-  timestamp: TimestampSchema,
-})
+const eventEdgeSchema = EventSummarySchema.mapFields((fields) =>
+  Struct.renameKeys(Struct.pick(fields, ["event_id", "release", "timestamp"]), {
+    event_id: "eventId",
+  }),
+)
 
 export const issuesGroup = HttpApiGroup.make("issues")
   .add(
@@ -223,7 +229,7 @@ export const issuesGroup = HttpApiGroup.make("issues")
         limit: TagSuggestionLimitSchema,
       }),
       success: Schema.Struct({
-        values: Schema.Array(Schema.Struct({ value: Schema.String, count: Schema.Int })),
+        values: Schema.Array(IssueTagSuggestionSchema),
       }),
     }).annotate(OpenApi.Summary, "获取标签值建议"),
     HttpApiEndpoint.get("getIssueTagKeys", "/issue-tag-keys", {
@@ -233,7 +239,7 @@ export const issuesGroup = HttpApiGroup.make("issues")
         limit: TagSuggestionLimitSchema,
       }),
       success: Schema.Struct({
-        keys: Schema.Array(Schema.Struct({ value: Schema.String, count: Schema.Int })),
+        keys: Schema.Array(IssueTagSuggestionSchema),
       }),
     }).annotate(OpenApi.Summary, "获取标签键建议"),
   )

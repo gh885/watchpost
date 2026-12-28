@@ -1,6 +1,11 @@
 import type { ValueNumberToken, ValueRelativeDateToken } from "@sentry/search-syntax/parser"
 import { Duration } from "effect"
 
+export type RelativeDate = {
+  readonly sign: ValueRelativeDateToken["sign"]
+  readonly seconds: number
+}
+
 export type DateBound = {
   readonly at: number
   readonly inclusive: boolean
@@ -50,7 +55,7 @@ export const numericTokenValue = (
 
 export const relativeDateTokenValue = (
   token: Pick<ValueRelativeDateToken, "sign" | "unit" | "value">,
-): { readonly sign: "+" | "-"; readonly seconds: number } | null => {
+): RelativeDate | null => {
   if (token.value === "") return null
   const count = Number(token.value)
   const seconds = count * RELATIVE_DATE_UNIT_SECONDS[token.unit]

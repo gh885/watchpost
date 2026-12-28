@@ -15,7 +15,7 @@ import { eq } from "drizzle-orm"
 import { Effect, Option } from "effect"
 
 import { releaseStoreLayer } from "../src/db/index.ts"
-import type { ReleaseCommitInput } from "../src/index.ts"
+import type { ReleaseCommitInput, ReleaseStatus } from "../src/index.ts"
 import { ReleaseStore } from "../src/service.ts"
 import { commits } from "../src/tables.ts"
 
@@ -58,7 +58,7 @@ const createdRelease = Effect.fnUntraced(function* (options: {
   readonly createdAt: number
   readonly url?: string
   readonly releasedAt?: number
-  readonly status?: "open" | "archived"
+  readonly status?: ReleaseStatus
 }) {
   const store = yield* ReleaseStore
   return yield* inTx(

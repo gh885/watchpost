@@ -1,4 +1,9 @@
-import { CurrentActor, type SavedIssueViewInput } from "@watchpost/contract"
+import {
+  CurrentActor,
+  type CreateSavedViewArgs,
+  type UpdateSavedViewArgs,
+  type DeleteSavedViewArgs,
+} from "@watchpost/contract"
 import type { IssueStore } from "@watchpost/issues/service"
 import { Effect } from "effect"
 
@@ -11,18 +16,15 @@ export const makeSavedViewHandlers = (store: IssueStore["Service"]) => ({
   }),
   createSavedView: Effect.fn("issues.createView")(function* ({
     payload,
-  }: {
-    readonly payload: SavedIssueViewInput
-  }) {
+  }: Pick<CreateSavedViewArgs, "payload">) {
     const projectId = yield* requireProject("event:write")
     return yield* store.createView(projectId, yield* CurrentActor, payload)
   }),
   updateSavedView: Effect.fn("issues.updateView")(function* ({
     params,
     payload,
-  }: {
-    readonly params: { readonly viewId: string }
-    readonly payload: SavedIssueViewInput
+  }: Pick<UpdateSavedViewArgs, "payload"> & {
+    readonly params: Pick<UpdateSavedViewArgs["params"], "viewId">
   }) {
     const projectId = yield* requireProject("event:write")
     yield* Effect.annotateCurrentSpan({ viewId: params.viewId })
@@ -31,7 +33,7 @@ export const makeSavedViewHandlers = (store: IssueStore["Service"]) => ({
   deleteSavedView: Effect.fn("issues.deleteView")(function* ({
     params,
   }: {
-    readonly params: { readonly viewId: string }
+    readonly params: Pick<DeleteSavedViewArgs["params"], "viewId">
   }) {
     const projectId = yield* requireProject("event:write")
     yield* Effect.annotateCurrentSpan({ viewId: params.viewId })

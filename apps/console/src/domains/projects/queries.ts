@@ -8,11 +8,13 @@ import {
 } from "@tanstack/react-query"
 import type {
   CreateProjectArgs,
+  CreateProjectKeyArgs,
   OrganizationId,
   ProjectId,
   ProjectListItem,
   UpdateProjectArgs,
   UpdateProjectConfigArgs,
+  UpdateProjectKeyArgs,
 } from "@watchpost/contract"
 import { Option } from "effect"
 
@@ -181,7 +183,7 @@ export const useDeleteProject = (projectId: ProjectId) => {
 
 export const useCreateProjectKey = (projectId: ProjectId) =>
   useInvalidatingMutation(
-    (input?: { readonly name?: string }) =>
+    (input?: CreateProjectKeyArgs["payload"]) =>
       runApi((api) =>
         api.projects.createProjectKey({
           params: { projectId },
@@ -197,11 +199,7 @@ export const useUpdateProjectKey = (projectId: ProjectId) =>
       publicKey,
       name,
       enabled,
-    }: {
-      readonly publicKey: string
-      readonly name?: string
-      readonly enabled?: boolean
-    }) =>
+    }: Pick<UpdateProjectKeyArgs["params"], "publicKey"> & UpdateProjectKeyArgs["payload"]) =>
       runApi((api) =>
         api.projects.updateProjectKey({
           params: { projectId, publicKey },

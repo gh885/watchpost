@@ -1,6 +1,7 @@
 import type { AuditAction, AuditActorType, AuditTargetType } from "@watchpost/audit"
 import { AuditLogStore } from "@watchpost/audit/service"
 import { CurrentActor, CurrentActorLabel, CurrentOrganization } from "@watchpost/contract"
+import type { Session } from "@watchpost/identity"
 import type { OrganizationId } from "@watchpost/projects"
 import { Effect, Option } from "effect"
 
@@ -20,10 +21,11 @@ const actorOf = (actor: string, label: string): AuditActor => {
   return { type: "system", id: Option.none(), label }
 }
 
-export const sessionActor = (session: {
-  readonly userId: string
-  readonly email: string
-}): AuditActor => ({ type: "user", id: Option.some(session.userId), label: session.email })
+export const sessionActor = (session: Pick<Session, "userId" | "email">): AuditActor => ({
+  type: "user",
+  id: Option.some(session.userId),
+  label: session.email,
+})
 
 export const currentAuditContext = Effect.gen(function* () {
   return {

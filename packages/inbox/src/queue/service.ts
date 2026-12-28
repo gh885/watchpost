@@ -7,6 +7,11 @@ import type { EventPayload, EventTopic } from "./model.ts"
 
 export type IngestError = CorruptError | UnavailableError
 
+type FailOptions = {
+  readonly retryAfter: Option.Option<number>
+  readonly failure: Failure
+}
+
 export type Delivery = {
   readonly id: string
   readonly token: string
@@ -14,10 +19,7 @@ export type Delivery = {
   readonly payload: EventPayload
 }
 
-export type ItemDelivery = {
-  readonly id: string
-  readonly token: string
-  readonly attempts: number
+export type ItemDelivery = Omit<Delivery, "payload"> & {
   readonly payload: IngestItemPayload
   readonly blob: Option.Option<Uint8Array>
 }
@@ -49,7 +51,7 @@ export class IngestQueue extends Context.Service<
     readonly fail: (
       topic: EventTopic,
       delivery: Delivery,
-      options: { readonly retryAfter: Option.Option<number>; readonly failure: Failure },
+      options: FailOptions,
     ) => Effect.Effect<boolean, IngestError, Db>
     readonly exhaust: (
       topic: EventTopic,
@@ -73,7 +75,7 @@ export class IngestItemQueue extends Context.Service<
     readonly complete: (delivery: ItemDelivery) => Effect.Effect<boolean, IngestError, TxDb>
     readonly fail: (
       delivery: ItemDelivery,
-      options: { readonly retryAfter: Option.Option<number>; readonly failure: Failure },
+      options: FailOptions,
     ) => Effect.Effect<boolean, IngestError, Db>
     readonly exhaust: (delivery: ItemDelivery) => Effect.Effect<boolean, IngestError, Db>
     readonly prune: (before: Date, batchSize?: number) => Effect.Effect<number, IngestError, Db>

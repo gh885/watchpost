@@ -4,7 +4,7 @@ import type { TFunction } from "i18next"
 import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
-import type { TraceRange } from "#/domains/traces/search.ts"
+import type { TraceRange, TracesSearchPatch } from "#/domains/traces/search.ts"
 import { RadioDropdown } from "#/shared/ui/RadioDropdown.tsx"
 import { SearchInput } from "#/shared/ui/SearchInput.tsx"
 import { Button } from "@/components/ui/button.tsx"
@@ -16,16 +16,10 @@ import {
 } from "@/components/ui/dropdown-menu.tsx"
 import { Input } from "@/components/ui/input.tsx"
 
-export type TraceFilterPatch = {
-  readonly projectId?: ProjectId | undefined
-  readonly scope?: "all" | undefined
-  readonly environment?: string | undefined
-  readonly release?: string | undefined
-  readonly op?: string | undefined
-  readonly range?: TraceRange | undefined
-  readonly start?: number | undefined
-  readonly end?: number | undefined
-}
+export type TraceFilterPatch = Pick<
+  TracesSearchPatch,
+  "projectId" | "scope" | "environment" | "release" | "op" | "range" | "start" | "end"
+>
 
 const rangeLabelOf = (t: TFunction<"traces">, range: Exclude<TraceRange, "custom">): string => {
   switch (range) {
@@ -210,12 +204,7 @@ export function TraceFilterBar({
   readonly projectId: ProjectId
   readonly allowAllProjects?: boolean
   readonly allProjectsSelected?: boolean
-  readonly search: {
-    readonly environment?: string
-    readonly release?: string
-    readonly op?: string
-    readonly range?: TraceRange
-  }
+  readonly search: Pick<TraceFilterPatch, "environment" | "release" | "op" | "range">
   readonly showOp?: boolean
   readonly onChange: (patch: TraceFilterPatch) => void
   readonly children?: ReactNode

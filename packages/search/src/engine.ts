@@ -17,6 +17,7 @@ import {
   numericTokenValue,
   relativeDateTokenValue,
   specificDateRange,
+  type RelativeDate,
 } from "./value.ts"
 
 const LEVEL_VALUES_LIST = [...LEVEL_VALUES].toSorted()
@@ -53,14 +54,11 @@ export type IssueSearchTokenInvalid = {
   readonly expected?: readonly string[] | undefined
 }
 
-export type IssueSearchDiagnostic = {
-  readonly type: string
-  readonly reason: string
+export type IssueSearchDiagnostic = IssueSearchTokenInvalid & {
   readonly start: number
   readonly end: number
   readonly key?: string
   readonly value?: string
-  readonly expected?: readonly string[] | undefined
 }
 
 export type IssueSearchKeyKind =
@@ -125,7 +123,7 @@ export type IssueSearchSyntaxToken =
       readonly values: readonly string[]
       readonly number?: number
       readonly numbers?: readonly number[]
-      readonly relativeDate?: { readonly sign: "+" | "-"; readonly seconds: number }
+      readonly relativeDate?: RelativeDate
       readonly negated: boolean
       readonly explicit?: boolean
       readonly raw: string

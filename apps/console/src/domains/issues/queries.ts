@@ -8,15 +8,17 @@ import {
 } from "@tanstack/react-query"
 import type {
   Cursor,
-  EventId,
   GetIssueArgs,
   Issue,
   IssueActivityCursor,
   IssueId,
   IssuePriority,
   IssueStatus,
-  IssueTagSort,
+  ListIssueOccurrencesArgs,
+  ListIssueTagsArgs,
   ListIssuesArgs,
+  SelectIssueEventArgs,
+  SetIssueStatusArgs,
   ProjectId,
   SavedIssueViewInput,
 } from "@watchpost/contract"
@@ -29,18 +31,12 @@ import { compact } from "#/shared/object.ts"
 import { useInvalidatingMutation } from "#/shared/query/mutations.ts"
 import { dedupePages, hasId, initialCursor, projectScope } from "#/shared/query/queries.ts"
 
-export type IssueArchiveOptions = {
-  readonly ignoreDuration?: number
-  readonly ignoreCount?: number
-  readonly ignoreWindow?: number
-  readonly ignoreUserCount?: number
-  readonly ignoreUserWindow?: number
-}
+export type IssueStatusUpdate = SetIssueStatusArgs["payload"]
 
-export type IssueStatusUpdate = {
-  readonly status: IssueStatus
-  readonly resolvedInNextRelease?: boolean
-} & IssueArchiveOptions
+export type IssueArchiveOptions = Pick<
+  IssueStatusUpdate,
+  "ignoreDuration" | "ignoreCount" | "ignoreWindow" | "ignoreUserCount" | "ignoreUserWindow"
+>
 
 export type IssueFilters = Omit<ListIssuesArgs["query"], "cursor" | "limit">
 
@@ -52,19 +48,18 @@ export type IssueListFilters = Omit<IssueFilters, "start" | "end"> & {
 
 export type IssueDetailFilters = Pick<GetIssueArgs["query"], "environment" | "start" | "end">
 
-export type IssueEventFilters = IssueDetailFilters & { readonly query?: string }
+export type IssueEventFilters = Pick<
+  SelectIssueEventArgs["query"],
+  "environment" | "start" | "end" | "query"
+>
 
-export type IssueOccurrenceFilters = IssueDetailFilters & { readonly release?: string }
+export type IssueOccurrenceFilters = Omit<ListIssueOccurrencesArgs["query"], "cursor" | "limit">
 
-export type IssueTagsFilters = {
-  readonly environment?: string
-  readonly start?: number
-  readonly end?: number
-  readonly key?: string
-  readonly search?: string
-  readonly sort: IssueTagSort
-  readonly offset: number
-}
+export type IssueTagsFilters = Omit<
+  ListIssueTagsArgs["query"],
+  "limit" | "release" | "sort" | "offset"
+> &
+  Required<Pick<ListIssueTagsArgs["query"], "sort" | "offset">>
 
 const DEFAULT_ISSUES_RANGE_DAYS = 7
 
@@ -152,7 +147,11 @@ export const issueQueries = {
   event: (
     projectId?: ProjectId,
     issueId?: IssueId,
-    { eventId, query, ...filters }: IssueEventFilters & { readonly eventId?: EventId } = {},
+    {
+      eventId,
+      query,
+      ...filters
+    }: IssueEventFilters & Pick<SelectIssueEventArgs["query"], "eventId"> = {},
     enabled = true,
   ) => {
     const search = compact({ ...filters, query, eventId })

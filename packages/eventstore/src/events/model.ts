@@ -8,7 +8,7 @@ import {
 } from "@watchpost/events/interfaces"
 import { IssueIdSchema } from "@watchpost/issues"
 import { ProjectIdSchema } from "@watchpost/projects"
-import { Schema } from "effect"
+import { Schema, Struct } from "effect"
 
 export const optionalString = Schema.OptionFromNullOr(Schema.String)
 
@@ -59,13 +59,15 @@ export const StoredEventSchema = Schema.Struct({
 export type StoredEvent = typeof StoredEventSchema.Type
 
 export const TraceErrorSchema = Schema.Struct({
+  ...Struct.pick(EventSummarySchema.fields, [
+    "event_id",
+    "issue_id",
+    "title",
+    "level",
+    "timestamp",
+    "transaction",
+  ]),
   project_id: ProjectIdSchema,
-  event_id: EventSchema.fields.event_id,
-  issue_id: IssueIdSchema,
-  title: Schema.String,
-  level: Schema.OptionFromNullOr(LevelSchema),
-  timestamp: EventSchema.fields.timestamp,
-  transaction: optionalString,
   span_id: optionalString,
 }).annotate({
   identifier: "TraceError",

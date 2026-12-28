@@ -15,6 +15,7 @@ import {
   UptimeHttpMethodSchema,
   UptimeIncidentIdSchema,
   UptimeMonitorIdSchema,
+  type UptimeHealthStatus,
   type UptimeHttpMethod,
   type UptimeMonitorId,
 } from "../model.ts"
@@ -40,7 +41,7 @@ type LockedUptimeMonitor = {
   readonly environment: string
   readonly intervalSeconds: number
   readonly isMuted: boolean
-  readonly uptimeStatus: "active" | "ok" | "failed"
+  readonly uptimeStatus: UptimeHealthStatus
   readonly downtimeThreshold: number
   readonly recoveryThreshold: number
   readonly consecutiveFailures: number

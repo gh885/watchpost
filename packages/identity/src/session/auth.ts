@@ -6,16 +6,14 @@ import { Duration, Effect, Option, Redacted } from "effect"
 
 import { orgAccess, orgRoles } from "../access/roles.ts"
 import { SOCIAL_PROVIDER_VALUES, type SocialProvider } from "./model.ts"
+import type { PasswordResetInput } from "./service.ts"
 
 export type SocialProviderConfig = {
   readonly clientId: string
   readonly clientSecret: Redacted.Redacted
 }
 
-export type SocialProviders = {
-  readonly google?: SocialProviderConfig
-  readonly github?: SocialProviderConfig
-}
+export type SocialProviders = Readonly<Partial<Record<SocialProvider, SocialProviderConfig>>>
 
 export type AuthConfig = {
   readonly secret: Redacted.Redacted
@@ -24,7 +22,7 @@ export type AuthConfig = {
   readonly consoleUrl?: string
   readonly allowSignup?: boolean
   readonly socialProviders?: SocialProviders
-  readonly notifyPasswordReset?: (input: { readonly email: string; readonly url: string }) => void
+  readonly notifyPasswordReset?: (input: PasswordResetInput) => void
 }
 
 const socialProviders = (providers: Option.Option<SocialProviders>) =>

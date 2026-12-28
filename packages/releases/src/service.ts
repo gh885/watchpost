@@ -13,6 +13,7 @@ import type {
   ReleaseDeploy,
   ReleaseFileChange,
   ReleaseId,
+  ReleaseProjectSummary,
   ReleaseStatus,
   ReleaseSummary,
 } from "./model.ts"
@@ -36,14 +37,6 @@ export type NewIssueInput = {
 export type EnsuredRelease = {
   readonly id: ReleaseId
   readonly createdAt: number
-}
-
-export type ReleaseProjectSummary = {
-  readonly projectId: ProjectId
-  readonly slug: string
-  readonly newGroups: number
-  readonly firstSeen: number
-  readonly lastSeen: number
 }
 
 export type OrganizationRelease = {
@@ -70,11 +63,7 @@ export type CreateReleaseInput = {
   readonly createdAt: number
 }
 
-export type UpdateReleaseInput = {
-  readonly url: Option.Option<string>
-  readonly releasedAt: Option.Option<number>
-  readonly status: Option.Option<ReleaseStatus>
-}
+export type UpdateReleaseInput = Pick<CreateReleaseInput, "url" | "releasedAt" | "status">
 
 export type DeployInput = {
   readonly releaseId: ReleaseId

@@ -1,6 +1,7 @@
 import {
   AnyMap,
   type TraceMap,
+  type OriginalMapping,
   originalPositionFor,
   sourceContentFor,
 } from "@jridgewell/trace-mapping"
@@ -19,12 +20,11 @@ export const parseSourcemap = (content: Uint8Array, mapUrl?: string): Option.Opt
   }
 }
 
-export type OriginalPosition = {
-  readonly source: string
-  readonly line: number
-  readonly column: number
-  readonly name: string | null
-}
+export type OriginalPosition = Readonly<
+  Omit<OriginalMapping, "source"> & {
+    source: NonNullable<OriginalMapping["source"]>
+  }
+>
 
 export const originalPosition = (
   trace: TraceMap,

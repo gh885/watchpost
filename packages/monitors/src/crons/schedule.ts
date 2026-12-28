@@ -1,3 +1,4 @@
+import type { CheckInMonitorConfig } from "@watchpost/events/interfaces"
 import { InvalidError } from "@watchpost/failure"
 import { Cron, DateTime, Duration, Effect, Option, Result } from "effect"
 
@@ -187,19 +188,8 @@ const clampInt = (
     onSome: (n) => Math.min(max, Math.max(min, n)),
   })
 
-export type UpsertConfigPayload = {
-  readonly schedule:
-    | { readonly type: "crontab"; readonly value: string }
-    | { readonly type: "interval"; readonly value: number; readonly unit: string }
-  readonly checkin_margin: Option.Option<number>
-  readonly max_runtime: Option.Option<number>
-  readonly timezone: Option.Option<string>
-  readonly failure_issue_threshold: Option.Option<number>
-  readonly recovery_threshold: Option.Option<number>
-}
-
 export const normalizeUpsertConfig = (
-  raw: UpsertConfigPayload,
+  raw: CheckInMonitorConfig,
   existing: Option.Option<CronMonitorConfig>,
 ): Option.Option<CronMonitorConfig> => {
   const fallback = Option.getOrUndefined(existing)

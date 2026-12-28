@@ -1,5 +1,5 @@
 import { OrganizationIdSchema } from "@watchpost/projects"
-import { Schema } from "effect"
+import { Schema, Struct } from "effect"
 
 export const AUDIT_ACTOR_TYPE_VALUES = ["user", "token", "system"] as const
 export const AuditActorTypeSchema = Schema.Literals(AUDIT_ACTOR_TYPE_VALUES)
@@ -74,16 +74,9 @@ export const AuditLogEntrySchema = Schema.Struct({
 })
 export type AuditLogEntry = typeof AuditLogEntrySchema.Type
 
-export const AuditRecordInputSchema = Schema.Struct({
-  organizationId: OrganizationIdSchema,
-  actorType: AuditActorTypeSchema,
-  actorId: optionalString,
-  actorLabel: Schema.String,
-  action: AuditActionSchema,
-  targetType: Schema.OptionFromNullOr(AuditTargetTypeSchema),
-  targetId: optionalString,
-  targetLabel: optionalString,
-}).annotate({
+export const AuditRecordInputSchema = AuditLogEntrySchema.mapFields(
+  Struct.omit(["id", "occurredAt"]),
+).annotate({
   identifier: "AuditRecordInput",
   title: "审计记录输入",
   description: "写入审计日志的操作信息",
