@@ -735,6 +735,14 @@ export default defineConfig({
         command: "node tests/fuzz/cli.ts --target relay-envelope --duration 15",
         cache: false,
       },
+      mutation: {
+        command: "fallow mutation --all --time-budget 5m --allow-dirty",
+        cache: false,
+      },
+      "mutation:changed": {
+        command: "fallow mutation --allow-dirty",
+        cache: false,
+      },
       test: {
         command: "vp test",
         cache: {
