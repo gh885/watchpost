@@ -539,6 +539,27 @@
     "dupes": "fallow-baselines/dupes.json"
   },
   "mutation": {
-    "runner": "vitest"
+    "runner": "vitest",
+    "runnerProjects": ["unit"],
+    "include": [
+      "apps/worker/src/delivery-lifecycle.ts",
+      "packages/alerts/src/channel/ip-address.ts",
+      "packages/alerts/src/channel/webhook.ts",
+      "packages/alerts/src/rule/engine.ts",
+      "packages/envelope/src/**",
+      "packages/events/src/filter/**",
+      "packages/events/src/grouping.ts",
+      "packages/events/src/normalize/**",
+      "packages/ingest/src/symbolication/**",
+      "packages/issues/src/search/**",
+      "packages/monitors/src/crons/schedule.ts",
+      "packages/releases/src/model.ts",
+      "packages/search/src/**",
+      "packages/traces/src/**",
+      "packages/wire/src/**"
+    ],
+    "ignore": ["**/*.test.ts", "**/*.spec.ts"],
+    "ignoreStatic": true,
+    "setupTimeout": "2m"
   }
 }

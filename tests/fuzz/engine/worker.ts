@@ -4,11 +4,12 @@ import { join } from "node:path"
 import { performance } from "node:perf_hooks"
 import { parentPort, workerData } from "node:worker_threads"
 
+import { createPrng } from "@watchpost/testing/simulation"
+
 import { findFuzzTarget } from "../targets/registry.ts"
 import { createCoverageTracker } from "./coverage.ts"
 import { minimizeInput } from "./minimizer.ts"
 import { mutateInput } from "./mutator.ts"
-import { createPrng } from "./prng.ts"
 import { attachWatchdogSlot } from "./slot.ts"
 import type {
   FuzzFailure,

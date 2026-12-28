@@ -1,4 +1,4 @@
-import type { Prng } from "./prng.ts"
+import type { Prng } from "@watchpost/testing/simulation"
 
 const INTERESTING_8 = [0, 1, 16, 32, 64, 100, 127, 128, 255] as const
 const INTERESTING_16 = [0, 1, 128, 255, 256, 512, 1000, 1024, 4096, 32767, 32768, 65535] as const

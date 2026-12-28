@@ -64,3 +64,66 @@ export const createPrng = (seed: number): Prng => {
 
   return { nextUint32, nextInt, nextRange, nextBool, pick, nextBytes }
 }
+
+export type VirtualClock = {
+  readonly nowSeconds: () => number
+  readonly set: (epochSeconds: number) => void
+  readonly advance: (seconds: number) => void
+}
+
+export const createVirtualClock = (startSeconds: number): VirtualClock => {
+  let nowSeconds = startSeconds
+  return {
+    nowSeconds: () => nowSeconds,
+    set: (epochSeconds) => {
+      nowSeconds = epochSeconds
+    },
+    advance: (seconds) => {
+      nowSeconds += seconds
+    },
+  }
+}
+
+export type Simulation = {
+  readonly seed: number
+  readonly random: Prng
+  readonly clock: VirtualClock
+  readonly record: (event: string) => void
+}
+
+const formatCause = (cause: unknown): string =>
+  cause instanceof Error ? `${cause.message}\n${cause.stack ?? ""}`.trim() : String(cause)
+
+export const simulationSeeds = (count: number, firstSeed = 1): readonly number[] =>
+  Array.from({ length: Math.max(0, count) }, (_, index) => firstSeed + index)
+
+export const runSimulations = (options: {
+  readonly name: string
+  readonly seeds: readonly number[]
+  readonly startSeconds: number
+  readonly run: (simulation: Simulation) => void
+}): void => {
+  for (const seed of options.seeds) {
+    const trace: string[] = []
+    const simulation: Simulation = {
+      seed,
+      random: createPrng(seed),
+      clock: createVirtualClock(options.startSeconds),
+      record: (event) => {
+        trace.push(`[t=${simulation.clock.nowSeconds()}] ${event}`)
+      },
+    }
+    try {
+      options.run(simulation)
+    } catch (cause) {
+      const events =
+        trace.length === 0
+          ? "（无）"
+          : trace.map((event, index) => `${index + 1}. ${event}`).join("\n")
+      throw new Error(
+        `确定性模拟失败：${options.name}\nseed=${seed}\n事件轨迹：\n${events}\n原因：${formatCause(cause)}`,
+        { cause },
+      )
+    }
+  }
+}

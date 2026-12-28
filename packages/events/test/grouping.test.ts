@@ -76,7 +76,7 @@ const makeDynamicText = (noise: typeof NoiseSchema.Type): string => {
 }
 
 describe("getGrouping 冻结语料回归", () => {
-  it.each(fixtureCases)("冻结语料：%s", (fixture) => {
+  it.each(fixtureCases)("冻结语料：$name", (fixture) => {
     assert.deepStrictEqual(getGrouping(fixture.input), fixture.expected)
   })
 })
