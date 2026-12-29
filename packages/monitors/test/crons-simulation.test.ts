@@ -63,8 +63,18 @@ const randomSchedule = (random: {
   return { type: "crontab", value: normalized }
 }
 
+describe("Cron 调度边界", () => {
+  it("UTC 每日 02:30 连续两天各前进 24 小时", () => {
+    const schedule: CronSchedule = { type: "crontab", value: "30 2 * * *" }
+    const first = getNextSchedule(1_704_067_200, schedule, "UTC")
+
+    assert.strictEqual(first, 1_704_076_200)
+    assert.strictEqual(getNextSchedule(first, schedule, "UTC"), 1_704_076_200 + 86_400)
+  })
+})
+
 describe("Cron 调度确定性模拟", () => {
-  it("随机调度与时区下连续前推保持严格递增、分钟对齐且前后向互逆", () => {
+  it("随机调度连续前推严格递增、分钟对齐且前后互逆", () => {
     runSimulations({
       name: "cron-schedule-progression",
       seeds: simulationSeeds(24),
@@ -129,7 +139,7 @@ describe("Cron 调度确定性模拟", () => {
     })
   })
 
-  it("月与年日历间隔在长序列上保持相邻回推互逆", () => {
+  it("月与年间隔长序列相邻互逆", () => {
     const start = 1_700_000_000
     const floorStart = Math.floor(start / 60) * 60
     for (const unit of ["month", "year"] as const) {
@@ -151,7 +161,7 @@ describe("Cron 调度确定性模拟", () => {
     }
   })
 
-  it("UTC 新年与夏令时边界下日期调度不回退且不跳过", () => {
+  it("各时区每日调度不回退且可逆", () => {
     const schedule: CronSchedule = { type: "crontab", value: "30 2 * * *" }
     for (const timezone of TIMEZONES) {
       let cursor = 1_704_067_200
@@ -165,7 +175,7 @@ describe("Cron 调度确定性模拟", () => {
     }
   })
 
-  it("Crontab 归一化拒绝非法字段数，未归一化非法表达式走确定性兜底", () => {
+  it("非法 crontab 归一化被拒且回退到相邻分钟", () => {
     assert.deepStrictEqual(Option.getOrThrow(normalizeCrontabExpression("@yearly")), "0 0 1 1 *")
     for (const invalid of ["", "* * * *", "* * * * * *", "@unknown", "not a cron"]) {
       assert.isTrue(Option.isNone(normalizeCrontabExpression(invalid)), `应拒绝：${invalid}`)
@@ -186,7 +196,7 @@ describe("Cron 调度确定性模拟", () => {
     )
   })
 
-  it("默认时区配置与未知时区解析保持稳定", () => {
+  it("默认时区配置下下次签到晚于当前", () => {
     const config: CronMonitorConfig = {
       timezone: DEFAULT_TIMEZONE,
       schedule: { type: "interval", value: 1, unit: "day" },

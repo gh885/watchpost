@@ -8,8 +8,8 @@ import {
   type SearchBarSnapshot,
 } from "@/components/search/state.ts"
 
-const run = (events: readonly SearchBarEvent[], initial = initialSearchBarSnapshot()) =>
-  events.reduce<SearchBarSnapshot>(transitionSearchBar, initial)
+const run = (events: readonly SearchBarEvent[]) =>
+  events.reduce<SearchBarSnapshot>(transitionSearchBar, initialSearchBarSnapshot())
 
 const FOCUSED_STATES = new Set(["browsing", "suggesting", "editingToken", "dismissed"])
 
@@ -120,66 +120,93 @@ describe("SearchBar 交互状态不变量", () => {
       }
     },
   )
+})
 
-  it("空输入聚焦进入 browsing 且 activeIndex 为 -1，输入草稿进入 suggesting，Escape 折叠后点击重开", () => {
-    let snapshot = initialSearchBarSnapshot()
-    assert.strictEqual(snapshot.value, "idle")
+describe("SearchBar 交互规则", () => {
+  it("初始状态为 idle，空输入聚焦后进入 browsing 且没有选中建议", () => {
+    const initial = initialSearchBarSnapshot()
+    assert.strictEqual(initial.value, "idle")
 
-    snapshot = transitionSearchBar(snapshot, { type: "FOCUS_INPUT" })
-    assert.strictEqual(snapshot.value, "browsing")
-    assert.strictEqual(snapshot.context.activeIndex, -1)
-
-    snapshot = transitionSearchBar(snapshot, { type: "ARROW_DOWN", count: 3 })
-    assert.strictEqual(snapshot.value, "browsing")
-    assert.strictEqual(snapshot.context.activeIndex, 0)
-    snapshot = transitionSearchBar(snapshot, { type: "ARROW_UP", count: 3 })
-    assert.strictEqual(snapshot.value, "browsing")
-    assert.strictEqual(snapshot.context.activeIndex, 2)
-
-    snapshot = transitionSearchBar(snapshot, { type: "CHANGE_DRAFT", value: "is:" })
-    assert.strictEqual(snapshot.value, "suggesting")
-    assert.strictEqual(snapshot.context.activeIndex, 0)
-
-    snapshot = transitionSearchBar(snapshot, { type: "ESCAPE" })
-    assert.strictEqual(snapshot.value, "dismissed")
-
-    snapshot = transitionSearchBar(snapshot, { type: "CLICK_INPUT" })
-    assert.strictEqual(snapshot.value, "suggesting")
-    assert.strictEqual(snapshot.context.activeIndex, 0)
-
-    snapshot = transitionSearchBar(snapshot, { type: "CHANGE_DRAFT", value: "" })
-    assert.strictEqual(snapshot.value, "browsing")
-    assert.strictEqual(snapshot.context.activeIndex, -1)
+    const focused = transitionSearchBar(initial, { type: "FOCUS_INPUT" })
+    assert.strictEqual(focused.value, "browsing")
+    assert.strictEqual(focused.context.activeIndex, -1)
   })
 
-  it("选择 key 建议保留否定前缀，BLUR 按 clearDraft 保留或清空草稿", () => {
-    let snapshot = run([
+  it("browsing 中下键选中第一项，上键从第一项循环到末项", () => {
+    const focused = run([{ type: "FOCUS_INPUT" }])
+    const down = transitionSearchBar(focused, { type: "ARROW_DOWN", count: 3 })
+    assert.strictEqual(down.value, "browsing")
+    assert.strictEqual(down.context.activeIndex, 0)
+
+    const up = transitionSearchBar(down, { type: "ARROW_UP", count: 3 })
+    assert.strictEqual(up.value, "browsing")
+    assert.strictEqual(up.context.activeIndex, 2)
+  })
+
+  it("输入非空草稿进入 suggesting 并选中第一项", () => {
+    const snapshot = run([{ type: "FOCUS_INPUT" }, { type: "CHANGE_DRAFT", value: "is:" }])
+
+    assert.strictEqual(snapshot.value, "suggesting")
+    assert.strictEqual(snapshot.context.activeIndex, 0)
+    assert.strictEqual(snapshot.context.draft, "is:")
+  })
+
+  it("Escape 折叠建议但保留草稿，点击输入框重新打开 suggesting", () => {
+    const suggesting = run([{ type: "FOCUS_INPUT" }, { type: "CHANGE_DRAFT", value: "is:" }])
+    const dismissed = transitionSearchBar(suggesting, { type: "ESCAPE" })
+    assert.strictEqual(dismissed.value, "dismissed")
+    assert.strictEqual(dismissed.context.draft, "is:")
+
+    const reopened = transitionSearchBar(dismissed, { type: "CLICK_INPUT" })
+    assert.strictEqual(reopened.value, "suggesting")
+    assert.strictEqual(reopened.context.activeIndex, 0)
+    assert.strictEqual(reopened.context.draft, "is:")
+  })
+
+  it("草稿清空后回到 browsing 并取消选中项", () => {
+    const snapshot = run([
+      { type: "FOCUS_INPUT" },
+      { type: "CHANGE_DRAFT", value: "is:" },
+      { type: "ESCAPE" },
+      { type: "CLICK_INPUT" },
+      { type: "CHANGE_DRAFT", value: "" },
+    ])
+
+    assert.strictEqual(snapshot.value, "browsing")
+    assert.strictEqual(snapshot.context.activeIndex, -1)
+    assert.strictEqual(snapshot.context.draft, "")
+  })
+
+  it("选择 key 建议保留否定前缀，并选中第一项", () => {
+    const snapshot = run([
+      { type: "FOCUS_INPUT" },
+      { type: "CHANGE_DRAFT", value: "!env" },
+      { type: "APPLY_KEY_SUGGESTION", key: "environment" },
+    ])
+
+    assert.strictEqual(snapshot.context.draft, "!environment:")
+    assert.strictEqual(snapshot.value, "suggesting")
+    assert.strictEqual(snapshot.context.activeIndex, 0)
+  })
+
+  it("BLUR 的 clearDraft 为 false 时回到 idle 并保留空白草稿", () => {
+    const snapshot = run([
       { type: "FOCUS_INPUT" },
       { type: "CHANGE_DRAFT", value: "   " },
       { type: "BLUR", clearDraft: false },
     ])
+
     assert.strictEqual(snapshot.value, "idle")
     assert.strictEqual(snapshot.context.draft, "   ")
+  })
 
-    snapshot = run(
-      [
-        { type: "FOCUS_INPUT" },
-        { type: "CHANGE_DRAFT", value: "!env" },
-        { type: "APPLY_KEY_SUGGESTION", key: "environment" },
-      ],
-      snapshot,
-    )
-    assert.strictEqual(snapshot.context.draft, "!environment:")
-    assert.strictEqual(snapshot.value, "suggesting")
-    assert.strictEqual(snapshot.context.activeIndex, 0)
+  it("BLUR 的 clearDraft 为 true 时回到 idle 并清空草稿", () => {
+    const snapshot = run([
+      { type: "FOCUS_INPUT" },
+      { type: "CHANGE_DRAFT", value: "!environment:prod" },
+      { type: "BLUR", clearDraft: true },
+    ])
 
-    snapshot = run(
-      [
-        { type: "CHANGE_DRAFT", value: "!environment:prod" },
-        { type: "BLUR", clearDraft: true },
-      ],
-      snapshot,
-    )
     assert.strictEqual(snapshot.value, "idle")
     assert.strictEqual(snapshot.context.draft, "")
   })

@@ -22,27 +22,48 @@ const commit = (
   ...overrides,
 })
 
-describe("prepareReleaseCommits 提交整理不变量", () => {
-  it("按时间倒序排列、缺失时间排最后，过滤忽略标记并按仓库与 SHA 去重", () => {
+describe("prepareReleaseCommits 提交整理规则", () => {
+  it("按提交时间倒序排列，缺失时间排最后", () => {
     const prepared = prepareReleaseCommits([
       commit("old", 100),
-      commit("new", 300),
-      commit("ignored", 400, { message: Option.some("chore: bump #skipsentry") }),
-      commit("same", 200),
       commit("no-time"),
-      commit("same", 350),
-      commit("other-repo", 250, { repository: "watchpost/other" }),
+      commit("new", 300),
+      commit("middle", 200),
+    ])
+
+    assert.deepStrictEqual(
+      prepared.map((item) => item.id),
+      ["new", "middle", "old", "no-time"],
+    )
+  })
+
+  it("包含 #skipsentry 的提交被过滤，不影响其他提交", () => {
+    const prepared = prepareReleaseCommits([
+      commit("kept", 100),
+      commit("ignored", 400, { message: Option.some("chore: bump #skipsentry") }),
+    ])
+
+    assert.deepStrictEqual(prepared, [commit("kept", 100)])
+  })
+
+  it("同仓库同 SHA 只保留提交时间最新的一条", () => {
+    const newest = commit("same", 350, { message: Option.some("newest metadata") })
+    const prepared = prepareReleaseCommits([commit("same", 200), newest])
+
+    assert.deepStrictEqual(prepared, [newest])
+  })
+
+  it("不同仓库的相同 SHA 独立保留，仍按时间倒序排列", () => {
+    const prepared = prepareReleaseCommits([
+      commit("same", 200),
       commit("same", 240, { repository: "watchpost/other" }),
     ])
+
     assert.deepStrictEqual(
       prepared.map((item) => [item.id, item.repository]),
       [
-        ["same", "watchpost/app"],
-        ["new", "watchpost/app"],
-        ["other-repo", "watchpost/other"],
         ["same", "watchpost/other"],
-        ["old", "watchpost/app"],
-        ["no-time", "watchpost/app"],
+        ["same", "watchpost/app"],
       ],
     )
   })

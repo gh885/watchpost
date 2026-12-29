@@ -98,9 +98,95 @@ const isReachableFromRoot = (spanId: string, parentById: ReadonlyMap<string, str
   return true
 }
 
-describe("layoutTrace 与 traceBoundsOf 图与区间不变量", () => {
+const describeNodes = (spans: readonly ReturnType<typeof buildSpans>[number][]) =>
+  layoutTrace(spans, []).map((node) => [Option.getOrThrow(node.span.description), node.depth])
+
+describe("layoutTrace 图形行为", () => {
+  it("森林按起始时间排序，子节点深度为父深度加 1", () => {
+    const spans = buildSpans([
+      { parentRef: -1, startOffset: 0, duration: 10 },
+      { parentRef: -1, startOffset: 5, duration: 2 },
+      { parentRef: 0, startOffset: 1, duration: 3 },
+    ])
+
+    assert.deepStrictEqual(describeNodes(spans), [
+      ["span-0", 0],
+      ["span-2", 1],
+      ["span-1", 0],
+    ])
+  })
+
+  it("悬空父节点视为根", () => {
+    const spans = buildSpans([
+      { parentRef: -1, startOffset: 0, duration: 10 },
+      { parentRef: 50, startOffset: 1, duration: 3 },
+    ])
+
+    assert.deepStrictEqual(describeNodes(spans), [
+      ["span-0", 0],
+      ["span-1", 0],
+    ])
+  })
+
+  it("自环视为根且不重复输出", () => {
+    const spans = buildSpans([
+      { parentRef: -1, startOffset: 0, duration: 10 },
+      { parentRef: 1, startOffset: 1, duration: 3 },
+    ])
+
+    assert.deepStrictEqual(describeNodes(spans), [
+      ["span-0", 0],
+      ["span-1", 0],
+    ])
+  })
+
+  it("无根多节点环从最早 span 起按深度展开", () => {
+    const spans = buildSpans([
+      { parentRef: 1, startOffset: 0, duration: 10 },
+      { parentRef: 0, startOffset: 2, duration: 3 },
+    ])
+
+    assert.deepStrictEqual(describeNodes(spans), [
+      ["span-0", 0],
+      ["span-1", 1],
+    ])
+  })
+
+  it("错误只挂到命中的 span，悬空引用被忽略", () => {
+    const spans = buildSpans([
+      { parentRef: -1, startOffset: 0, duration: 10 },
+      { parentRef: -1, startOffset: 4, duration: 20 },
+    ])
+    const errors = buildErrors(
+      [
+        { spanRef: 0, timestampOffset: 1 },
+        { spanRef: 99, timestampOffset: 2 },
+      ],
+      spans.length,
+    )
+
+    const nodes = layoutTrace(spans, errors)
+    assert.strictEqual(nodes[0]?.errors.length, 1)
+    assert.strictEqual(nodes[0]?.errors[0]?.title, "err-0")
+    assert.strictEqual(nodes[1]?.errors.length, 0)
+  })
+
+  it("traceBoundsOf 覆盖所有 span 的起止时间", () => {
+    const spans = buildSpans([
+      { parentRef: -1, startOffset: 0, duration: 10 },
+      { parentRef: -1, startOffset: 4, duration: 20 },
+    ])
+
+    assert.deepStrictEqual(traceBoundsOf({ trace_id: TRACE_ID, spans, errors: [] }), {
+      start: 1_700_000_000,
+      duration: 24,
+    })
+  })
+})
+
+describe("layoutTrace 与 traceBoundsOf 不变量", () => {
   it.prop(
-    "任意随机图（森林、孤儿、悬空父节点、自环与多节点环）下无损无重、输入顺序无关、无环父子深度严格递增且错误守恒",
+    "任意随机图无损无重、顺序无关、深度严格递增且错误守恒",
     {
       spanSpecs: Schema.Array(RawGraphSpanSchema).check(Schema.isMaxLength(16)),
       errorSpecs: Schema.Array(RawGraphErrorSchema).check(Schema.isMaxLength(10)),

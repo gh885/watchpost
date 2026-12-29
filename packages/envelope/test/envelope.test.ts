@@ -138,9 +138,9 @@ const encodeGeneratedItems = (items: readonly (typeof GeneratedItemSchema.Type)[
     }
   })
 
-describe("parseEnvelope 字节流解帧不变量", () => {
+describe("parseEnvelope 字节流解帧", () => {
   it.prop(
-    "混合显式字节长度与单行隐式载荷的多 item envelope 解帧往返一致",
+    "合法多 item envelope 解帧往返一致",
     {
       items: Schema.Array(GeneratedItemSchema).check(Schema.isMaxLength(8)),
       trailingNewline: Schema.Boolean,
@@ -171,7 +171,7 @@ describe("parseEnvelope 字节流解帧不变量", () => {
   )
 
   it.prop(
-    "合法多 item envelope 经局部截断/字节翻转/换行插入/长度篡改后永不抛异常且偏移合法",
+    "畸形 envelope 不抛异常且失败偏移合法",
     {
       items: Schema.Array(GeneratedItemSchema).check(Schema.isMinLength(1), Schema.isMaxLength(5)),
       trailingNewline: Schema.Boolean,
@@ -254,7 +254,7 @@ describe("parseEnvelope 字节流解帧不变量", () => {
       code: "ItemPayloadMissingNewline",
       offset: 33,
     },
-  ])("协议失败码与字节偏移：%s", ({ body, code, offset }) => {
+  ])("%s 时报对应错误码与偏移", ({ body, code, offset }) => {
     const result = parseEnvelope(body)
     assert.isTrue(Result.isFailure(result))
     if (Result.isFailure(result)) {
@@ -292,7 +292,7 @@ const runDecode = (raw: Uint8Array) =>
 
 it.layer(SecureRandom.layerWebCrypto)("decodeEvent 协议容错与冻结语料回归", (test) => {
   test.effect.prop(
-    "随机载荷下的 event/transaction 映射满足 id 优先级、未知字段保真与非法数组项剔除不变量",
+    "event/transaction 映射保留 id 优先级与未知字段并剔除非法项",
     {
       itemType: Schema.Literals(["event", "transaction"]),
       headerId: Schema.UndefinedOr(Hex32Schema),
@@ -350,7 +350,7 @@ it.layer(SecureRandom.layerWebCrypto)("decodeEvent 协议容错与冻结语料�
       }),
   )
 
-  test.effect("缺省 timestamp 取时钟且 default 类型映射为 error，非法 event_id 必拒绝", () =>
+  test.effect("缺省 timestamp 取时钟，非法 event_id 被拒绝", () =>
     Effect.gen(function* () {
       yield* TestClock.setTime(1_700_000_000_500)
 
@@ -379,89 +379,85 @@ it.layer(SecureRandom.layerWebCrypto)("decodeEvent 协议容错与冻结语料�
     }),
   )
 
-  test.effect(
-    "无 event item 返回 None，多 event item 只映射第一个，非法载荷与不支持类型返回结构化错误",
-    () =>
-      Effect.gen(function* () {
-        const noEvent = yield* runDecode(encoder.encode('{}\n{"type":"session"}\n{"sid":"1"}\n'))
-        assert.isTrue(Option.isNone(noEvent))
+  test.effect("无 event item 返回 None，多 event 只取第一个，非法载荷报结构化错误", () =>
+    Effect.gen(function* () {
+      const noEvent = yield* runDecode(encoder.encode('{}\n{"type":"session"}\n{"sid":"1"}\n'))
+      assert.isTrue(Option.isNone(noEvent))
 
-        const { event } = expectSome(
-          yield* runDecode(
-            encoder.encode(
-              '{}\n{"type":"event"}\n{"event_id":"11111111111111111111111111111111","message":"first"}\n' +
-                '{"type":"event"}\n{"event_id":"22222222222222222222222222222222","message":"second"}\n',
-            ),
+      const { event } = expectSome(
+        yield* runDecode(
+          encoder.encode(
+            '{}\n{"type":"event"}\n{"event_id":"11111111111111111111111111111111","message":"first"}\n' +
+              '{"type":"event"}\n{"event_id":"22222222222222222222222222222222","message":"second"}\n',
           ),
-        )
-        assert.strictEqual(event.event_id, "11111111111111111111111111111111")
-        assert.strictEqual(event.message?.formatted, "first")
+        ),
+      )
+      assert.strictEqual(event.event_id, "11111111111111111111111111111111")
+      assert.strictEqual(event.message?.formatted, "first")
 
-        const badJson = yield* Effect.flip(
-          runDecode(encoder.encode('{}\n{"type":"event"}\nnot-json\n')),
-        )
-        assert.strictEqual(badJson.reason, "MalformedPayload")
+      const badJson = yield* Effect.flip(
+        runDecode(encoder.encode('{}\n{"type":"event"}\nnot-json\n')),
+      )
+      assert.strictEqual(badJson.reason, "MalformedPayload")
 
-        const unsupported = yield* Effect.flip(
-          runDecode(encoder.encode('{}\n{"type":"event"}\n{"type":"replay"}\n')),
-        )
-        assert.strictEqual(unsupported.reason, "UnsupportedType")
-      }),
+      const unsupported = yield* Effect.flip(
+        runDecode(encoder.encode('{}\n{"type":"event"}\n{"type":"replay"}\n')),
+      )
+      assert.strictEqual(unsupported.reason, "UnsupportedType")
+    }),
   )
 
-  test.effect(
-    "合并 logentry 与 message、仅保留 contexts.trace 合法子键并剔除非对象帧与非法行号",
-    () =>
-      Effect.gen(function* () {
-        const { event } = expectSome(
-          yield* runDecode(
-            encodeEventEnvelope(
-              {},
-              {
-                event_id: "cccccccccccccccccccccccccccccccc",
-                timestamp: 1_700_000_000,
-                platform: 999,
-                message: "msg-formatted",
-                logentry: { message: "tpl %s", params: ["a"] },
-                contexts: {
-                  trace: { trace_id: "1391e2e599eb4dc79d7a13112db3be2a", span_id: 123 },
-                  browser: { name: "Chrome" },
-                },
-                exception: {
-                  values: [
-                    {
-                      type: "TypeError",
-                      value: "boom",
-                      stacktrace: {
-                        frames: [
-                          { filename: "src/app.ts", lineno: "bad", colno: 4, in_app: true },
-                          "garbage-frame",
-                        ],
-                      },
-                    },
-                  ],
-                },
+  test.effect("合并 logentry 与 message，剔除非对象帧与非法行号", () =>
+    Effect.gen(function* () {
+      const { event } = expectSome(
+        yield* runDecode(
+          encodeEventEnvelope(
+            {},
+            {
+              event_id: "cccccccccccccccccccccccccccccccc",
+              timestamp: 1_700_000_000,
+              platform: 999,
+              message: "msg-formatted",
+              logentry: { message: "tpl %s", params: ["a"] },
+              contexts: {
+                trace: { trace_id: "1391e2e599eb4dc79d7a13112db3be2a", span_id: 123 },
+                browser: { name: "Chrome" },
               },
-            ),
+              exception: {
+                values: [
+                  {
+                    type: "TypeError",
+                    value: "boom",
+                    stacktrace: {
+                      frames: [
+                        { filename: "src/app.ts", lineno: "bad", colno: 4, in_app: true },
+                        "garbage-frame",
+                      ],
+                    },
+                  },
+                ],
+              },
+            },
           ),
-        )
+        ),
+      )
 
-        assert.isUndefined(event.platform)
-        assert.deepStrictEqual(event.message, {
-          template: "tpl %s",
-          formatted: "msg-formatted",
-          params: ["a"],
-        })
-        assert.deepStrictEqual(event.contexts, {
-          trace: { trace_id: "1391e2e599eb4dc79d7a13112db3be2a" },
-        })
-        assert.deepStrictEqual(event.exception?.values[0]?.stacktrace?.frames, [
-          { filename: "src/app.ts", colno: 4, in_app: true },
-        ])
-      }),
+      assert.isUndefined(event.platform)
+      assert.deepStrictEqual(event.message, {
+        template: "tpl %s",
+        formatted: "msg-formatted",
+        params: ["a"],
+      })
+      assert.deepStrictEqual(event.contexts, {
+        trace: { trace_id: "1391e2e599eb4dc79d7a13112db3be2a" },
+      })
+      assert.deepStrictEqual(event.exception?.values[0]?.stacktrace?.frames, [
+        { filename: "src/app.ts", colno: 4, in_app: true },
+      ])
+    }),
   )
 
-  test.effect("真实 Node SDK 链式异常 envelope 解帧并映射完整", () =>
+  test.effect("Node SDK 链式异常 envelope 解帧完整", () =>
     Effect.gen(function* () {
       const parsed = expectSuccess(parseEnvelope(readFixture("node-sdk-chained-error.envelope")))
       assert.strictEqual(parsed.items.length, 1)
@@ -479,23 +475,21 @@ it.layer(SecureRandom.layerWebCrypto)("decodeEvent 协议容错与冻结语料�
     }),
   )
 
-  test.effect(
-    "多 item 浏览器 SDK envelope（含多字节 UTF-8 与内部换行定长附件）解帧并提取首个 event",
-    () =>
-      Effect.gen(function* () {
-        const parsed = expectSuccess(parseEnvelope(readFixture("browser-sdk-multi-item.envelope")))
-        assert.strictEqual(parsed.items.length, 3)
-        assert.strictEqual(parsed.items[0]?.header.type, "attachment")
-        assert.strictEqual(decoder.decode(parsed.items[0]?.payload), "第一行\n第二行\nend")
-        assert.strictEqual(parsed.items[1]?.header.type, "session")
-        assert.strictEqual(parsed.items[2]?.header.type, "event")
+  test.effect("浏览器 SDK 多 item envelope 解帧并提取首个 event", () =>
+    Effect.gen(function* () {
+      const parsed = expectSuccess(parseEnvelope(readFixture("browser-sdk-multi-item.envelope")))
+      assert.strictEqual(parsed.items.length, 3)
+      assert.strictEqual(parsed.items[0]?.header.type, "attachment")
+      assert.strictEqual(decoder.decode(parsed.items[0]?.payload), "第一行\n第二行\nend")
+      assert.strictEqual(parsed.items[1]?.header.type, "session")
+      assert.strictEqual(parsed.items[2]?.header.type, "event")
 
-        const { event, raw } = expectSome(yield* decodeEvent(parsed))
-        assert.strictEqual(event.event_id, "9ec79c33ec9942ab8353589fcb2e04dc")
-        assert.strictEqual(event.type, "error")
-        assert.strictEqual(event.release, "web@1.4.0")
-        assert.strictEqual(event.exception?.values[0]?.value, "无法读取空对象的属性")
-        assert.isDefined(raw.debug_meta)
-      }),
+      const { event, raw } = expectSome(yield* decodeEvent(parsed))
+      assert.strictEqual(event.event_id, "9ec79c33ec9942ab8353589fcb2e04dc")
+      assert.strictEqual(event.type, "error")
+      assert.strictEqual(event.release, "web@1.4.0")
+      assert.strictEqual(event.exception?.values[0]?.value, "无法读取空对象的属性")
+      assert.isDefined(raw.debug_meta)
+    }),
   )
 })

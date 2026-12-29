@@ -75,6 +75,32 @@ const makeDynamicText = (noise: typeof NoiseSchema.Type): string => {
   return `Order ${uuid}${noise.gap}failed calling https://api.example.com/${noise.slug}?n=${noise.num} at 0x${noise.h8} with "${noise.quoted}" code ${noise.num}`
 }
 
+describe("getGrouping 归组规则", () => {
+  it("消息中的 UUID、URL 与数字归一为占位符，空白折叠", () => {
+    const result = getGrouping(
+      makeEvent({
+        message: {
+          formatted:
+            "Order 123e4567-e89b-12d3-a456-426614174000 failed at https://api.example.com/orders  500",
+        },
+      }),
+    )
+
+    assert.deepStrictEqual(result.components, [
+      "error",
+      "message",
+      "Order <uuid> failed at <url> <num>",
+    ])
+  })
+
+  it("仅数字不同的两条消息归组一致", () => {
+    const first = getGrouping(makeEvent({ message: { formatted: "timeout after 100 ms" } }))
+    const second = getGrouping(makeEvent({ message: { formatted: "timeout after 250 ms" } }))
+
+    assert.deepStrictEqual(first, second)
+  })
+})
+
 describe("getGrouping 冻结语料回归", () => {
   it.each(fixtureCases)("冻结语料：$name", (fixture) => {
     assert.deepStrictEqual(getGrouping(fixture.input), fixture.expected)
@@ -82,32 +108,28 @@ describe("getGrouping 冻结语料回归", () => {
 })
 
 describe("getGrouping 稳定性与区分度 PBT", () => {
-  it.prop(
-    "仅变化动态噪声（UUID、URL、引号串、十六进制、数字与空白）时，异常与消息归组完全一致",
-    { a: NoiseSchema, b: NoiseSchema },
-    ({ a, b }) => {
-      const textA = makeDynamicText(a)
-      const textB = makeDynamicText(b)
+  it.prop("仅动态噪声变化时异常与消息归组一致", { a: NoiseSchema, b: NoiseSchema }, ({ a, b }) => {
+    const textA = makeDynamicText(a)
+    const textB = makeDynamicText(b)
 
-      assert.deepStrictEqual(
-        getGrouping(makeEvent({ exception: { values: [{ type: "HttpError", value: textA }] } })),
-        getGrouping(
-          makeEvent({
-            timestamp: 1_700_000_001,
-            exception: { values: [{ type: "HttpError", value: textB }] },
-          }),
-        ),
-      )
+    assert.deepStrictEqual(
+      getGrouping(makeEvent({ exception: { values: [{ type: "HttpError", value: textA }] } })),
+      getGrouping(
+        makeEvent({
+          timestamp: 1_700_000_001,
+          exception: { values: [{ type: "HttpError", value: textB }] },
+        }),
+      ),
+    )
 
-      assert.deepStrictEqual(
-        getGrouping(makeEvent({ message: { formatted: textA } })),
-        getGrouping(makeEvent({ timestamp: 1_700_000_001, message: { formatted: textB } })),
-      )
-    },
-  )
+    assert.deepStrictEqual(
+      getGrouping(makeEvent({ message: { formatted: textA } })),
+      getGrouping(makeEvent({ timestamp: 1_700_000_001, message: { formatted: textB } })),
+    )
+  })
 
   it.prop(
-    "在末尾 3 个 in_app 帧之前追加任意历史帧与系统帧不改变归组，变更末尾帧路径或函数名必产生不同归组",
+    "追加历史帧不改变归组，变更末尾帧必改变归组",
     {
       prefixFrames: Schema.Array(
         Schema.Struct({
@@ -147,7 +169,7 @@ describe("getGrouping 稳定性与区分度 PBT", () => {
   )
 
   it.prop(
-    "全系统帧回退末尾 3 帧且非空成分",
+    "全系统帧回退末尾 3 帧",
     {
       type: Schema.Literals(EVENT_TYPE_VALUES),
       systemFrames: Schema.Array(
@@ -185,7 +207,7 @@ describe("getGrouping 稳定性与区分度 PBT", () => {
   )
 
   it.prop(
-    "custom 指纹完全隔离正文，hybrid 指纹保留模板长度",
+    "custom 指纹隔离正文，hybrid 保留模板长度",
     {
       type: Schema.Literals(EVENT_TYPE_VALUES),
       customFingerprint: Schema.Array(FingerprintLiteralSchema).check(
