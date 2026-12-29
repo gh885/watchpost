@@ -112,9 +112,9 @@ const NestedNodeSchema: Schema.Schema<ArbitraryNode> = Schema.suspend(() =>
   ]),
 )
 
-describe("scrubEvent 落库前脱敏不变量与 PBT", () => {
+describe("scrubEvent 脱敏规则", () => {
   it.prop(
-    "敏感键在任意嵌套深度与 headers/tags 二元组数组中永不泄漏原文",
+    "敏感键在任意嵌套与 headers/tags 中不泄漏原文",
     {
       segments: PathSegmentsSchema,
       sensitiveKey: SensitiveKeySchema,
@@ -155,7 +155,7 @@ describe("scrubEvent 落库前脱敏不变量与 PBT", () => {
   )
 
   it.prop(
-    "随机 Luhn 合法卡号（含不同分隔符）与值级敏感凭据在正文与嵌套对象中永不泄漏",
+    "卡号与敏感凭据在正文与嵌套对象中不泄漏",
     {
       secret: SecretTokenSchema,
       body14: CardDigits14Schema,
@@ -191,7 +191,7 @@ describe("scrubEvent 落库前脱敏不变量与 PBT", () => {
   )
 
   it.prop(
-    "任意随机 Luhn 非法 16 位数字序列不被误杀为信用卡号",
+    "Luhn 非法 16 位数字不被误杀",
     {
       body14: CardDigits14Schema,
       offset: NonZeroDigitOffsetSchema,
@@ -206,7 +206,7 @@ describe("scrubEvent 落库前脱敏不变量与 PBT", () => {
   )
 
   it.prop(
-    "任意随机嵌套结构与含敏感载荷的 RawEvent 满足脱敏幂等性",
+    "脱敏幂等且保护 message 与 debug_meta",
     {
       extraTree: Schema.Record(NestedKeySchema, NestedNodeSchema),
       secret: SecretTokenSchema,
@@ -264,8 +264,8 @@ describe("scrubEvent 落库前脱敏不变量与 PBT", () => {
   )
 })
 
-describe("scrubEvent 对齐 Relay @common:filter 的误杀与漏杀边界", () => {
-  it("浮点小数中的 16 位数字片段不被误杀为信用卡号", () => {
+describe("scrubEvent 误杀与漏杀边界", () => {
+  it("浮点小数中的 16 位数字不被误杀", () => {
     const scrubbed = scrubEvent({
       extra: {
         leadingDecimal: "ratio 1.4111111111111111 done",
@@ -280,7 +280,7 @@ describe("scrubEvent 对齐 Relay @common:filter 的误杀与漏杀边界", () =
     })
   })
 
-  it("token 仅按键名命中，不误杀正文中的普通 token 词语", () => {
+  it("token 仅按键名命中", () => {
     const scrubbed = scrubEvent({
       request: {
         headers: [
@@ -308,7 +308,7 @@ describe("scrubEvent 对齐 Relay @common:filter 的误杀与漏杀边界", () =
     })
   })
 
-  it("Cookie 与 set-cookie 头（含对象与二元组数组形态）仅替换敏感 cookie 值并保留非敏感项", () => {
+  it("Cookie 头仅替换敏感值并保留其它项", () => {
     const scrubbed = scrubEvent({
       request: {
         headers: [
@@ -335,7 +335,7 @@ describe("scrubEvent 对齐 Relay @common:filter 的误杀与漏杀边界", () =
     })
   })
 
-  it("保留邮箱、IP 与受保护路径，同时脱敏 PEM 正文、IBAN、JWT 空载荷与栈帧 abs_path 用户目录", () => {
+  it("保留邮箱与 IP，脱敏 PEM、IBAN、JWT 与用户目录", () => {
     const scrubbed = scrubEvent({
       message: { formatted: "Bearer keep-in-message", template: "Bearer %s" },
       logentry: { formatted: "keep-in-logentry 123-45-6789" },
@@ -418,7 +418,7 @@ describe("scrubEvent 对齐 Relay @common:filter 的误杀与漏杀边界", () =
     })
   })
 
-  it("模糊测试回归：超长对抗输入不触发 ReDoS，6000 层嵌套对象不栈溢出且完整脱敏叶子值", () => {
+  it("超长对抗输入不 ReDoS，6000 层嵌套不栈溢出", () => {
     const pemNoise = "-----BEGIN PRIVATE KEY-----\n".repeat(1800)
     const cardNoise = "4111-".repeat(4000)
     const mixedNoise = `${"4111-".repeat(800)} https://u:p@h/profiles/alice`

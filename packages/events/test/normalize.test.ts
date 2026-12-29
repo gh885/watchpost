@@ -98,9 +98,9 @@ const DEFAULT_OPTIONS = {
 }
 const normalizeDefault = (input: ProjectEvent) => normalize(input, DEFAULT_OPTIONS)
 
-describe("normalize 归一化与 raw 合并/脱敏不变量", () => {
+describe("normalize 归一化与 raw 合并/脱敏", () => {
   it.prop(
-    "超过 now + 60 秒的未来时间戳一律夹至 now，60 秒内与历史时间保持原值，且事务结束不早于开始",
+    "未来时间戳夹至 now，其余时间保留且事务结束不早于开始",
     { now: BaseNowSchema, startDelta: TimestampDeltaSchema, endDelta: TimestampDeltaSchema },
     ({ now, startDelta, endDelta }) => {
       const timestamp = now + endDelta
@@ -129,7 +129,7 @@ describe("normalize 归一化与 raw 合并/脱敏不变量", () => {
   )
 
   it.prop(
-    "任意异常链与栈帧归一化恒满足数量上限、合法行列号、vendor 标记、上下文裁切与幂等性",
+    "异常链与栈帧满足数量上限、合法行列号、vendor 标记与幂等",
     {
       rawFrames: Schema.Array(RawFrameInputSchema).check(Schema.isMaxLength(110)),
       rootRaw: ProjectRootOptionSchema,
@@ -174,7 +174,7 @@ describe("normalize 归一化与 raw 合并/脱敏不变量", () => {
     },
   )
 
-  it("保留 raw 未知 SDK 字段、按子键合并 contexts、完整保留 user 子键并仅对 raw 脱敏", () => {
+  it("raw 保留未知字段并合并 contexts 与 user，且仅 raw 脱敏", () => {
     const input = makeProjectEvent(
       {
         environment: "  prod\u0000-cn  ",
@@ -287,7 +287,7 @@ describe("normalize 归一化与 raw 合并/脱敏不变量", () => {
     )
   })
 
-  it("无效 trace_id 被丢弃且仅从 raw.contexts 移除 trace 而保留其它上下文", () => {
+  it("无效 trace_id 被丢弃且保留其它上下文", () => {
     const input = makeProjectEvent(
       {
         contexts: { trace: { trace_id: "not-32-hex", span_id: "span-1" } },
@@ -308,7 +308,7 @@ describe("normalize 归一化与 raw 合并/脱敏不变量", () => {
     assert.deepStrictEqual(noTrace.raw.contexts, { os: { name: "Linux" } })
   })
 
-  it("消息模板格式化、formatted 优先、超长截断至 8192 与空消息丢弃", () => {
+  it("消息模板格式化、超长截断与空消息丢弃", () => {
     const rendered = normalizeDefault(
       makeProjectEvent({
         message: {
@@ -342,7 +342,7 @@ describe("normalize 归一化与 raw 合并/脱敏不变量", () => {
     assert.isUndefined(blankMessage.event.message)
   })
 
-  it("异常链保留末尾 10 条、栈帧保留末尾 100 帧并按 projectRoot 剥离 Windows 路径", () => {
+  it("异常链保留末尾 10 条、栈帧保留末尾 100 帧并剥离 projectRoot", () => {
     const manyFrames: Frame[] = Array.from({ length: 120 }, (_, index) => ({
       filename: `src/f${index}.ts`,
       lineno: index + 1,
@@ -396,7 +396,7 @@ const OptionalTextSchema = Schema.UndefinedOr(Schema.String.check(Schema.isMaxLe
 
 describe("describe 与 eventColumns 领域投影边界", () => {
   it.prop(
-    "describe 对任意事件恒产出非空、无连续空白且长度不超过 201 的标题",
+    "describe 标题非空、无连续空白且不超 201 字",
     {
       type: Schema.Literals(EVENT_TYPE_VALUES),
       excType: OptionalTextSchema,
@@ -430,7 +430,7 @@ describe("describe 与 eventColumns 领域投影边界", () => {
   )
 
   it.prop(
-    "eventColumns 对多种 tags 形态恒输出非空小写键与有界长度值",
+    "eventColumns 对任意 tags 形态输出非空小写键与有界值",
     {
       shape: Schema.Literals(["object", "tuples", "records"]),
       pairs: Schema.Array(
@@ -456,7 +456,7 @@ describe("describe 与 eventColumns 领域投影边界", () => {
     },
   )
 
-  it("describe 优先末尾异常与末尾 in_app 帧位置、超 200 字截断加省略号、空事件兜底类型名", () => {
+  it("describe 取末尾异常与末尾 in_app 帧，空事件兜底类型名", () => {
     const withException = describeEvent({
       type: "error",
       event_id: EVENT_ID,
@@ -503,7 +503,7 @@ describe("describe 与 eventColumns 领域投影边界", () => {
     assert.deepStrictEqual(eventColumns({ user }).user, Option.some(expected))
   })
 
-  it("eventColumns 按约定优先级投影 transaction、os、browser、device 与 url 并截断超长列", () => {
+  it("eventColumns 投影上下文字段并截断超长列", () => {
     const full = eventColumns({
       transaction: "POST /checkout",
       request: { url: "https://shop.example/checkout" },

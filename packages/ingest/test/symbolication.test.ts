@@ -219,61 +219,148 @@ describe("symbolicateStacktrace 冻结语料与列号约定回归", () => {
     assert.strictEqual(s1.filename, "/the/root/two.js")
     assert.strictEqual(s1.context_line, " TWO.inc = function (n) {")
   })
+})
 
-  it("完整覆盖全部 6 种诊断码闭集与 abs_path 优先匹配语义", () => {
-    const idMissingBundle = "44444444-4444-4444-8444-444444444444"
-    const idMissingMap = "55555555-5555-4555-8555-555555555555"
-    const idInvalidMap = "66666666-6666-4666-8666-666666666666"
-    const idNoSource = "77777777-7777-4777-8777-777777777777"
+describe("symbolicateStacktrace 诊断与路径匹配", () => {
+  const debugId = "77777777-7777-4777-8777-777777777777"
+  const codeFile = "https://cdn.example/app.js"
 
-    const bundles: Readonly<Record<string, BundleSource>> = {
-      [idMissingMap]: makeBundle([], {}),
-      [idInvalidMap]: makeMapBundle("bad.map", idInvalidMap, readFixture("malformed.js.map")),
-      [idNoSource]: makeMapBundle("std.map", idNoSource, readFixture("standard.js.map")),
-    }
+  it("找不到匹配 Debug Image 时报告 frame_without_debug_id 并保留原帧", () => {
+    const frames: readonly Frame[] = [{ filename: "unmatched.js", lineno: 1, colno: 1 }]
+    const result = symbolicateStacktrace(frames, [], () => Option.none())
 
-    const frames: readonly Frame[] = [
-      { filename: "unmatched.js", lineno: 1, colno: 1 },
-      { abs_path: "https://cdn.example/no-lineno.js" },
-      { abs_path: "https://cdn.example/missing-bundle.js", lineno: 1, colno: 1 },
-      { abs_path: "https://cdn.example/missing-map.js", lineno: 1, colno: 1 },
-      { abs_path: "https://cdn.example/invalid-map.js", lineno: 1, colno: 1 },
-      { abs_path: "https://cdn.example/no-source.js", lineno: 999, colno: 1 },
-      { filename: "https://cdn.example/no-source.js", lineno: 1, colno: 1 },
-    ]
-
-    const images: readonly DebugImage[] = [
-      { codeFile: "https://cdn.example/no-lineno.js", debugId: idNoSource },
-      { codeFile: "https://cdn.example/missing-bundle.js", debugId: idMissingBundle },
-      { codeFile: "https://cdn.example/missing-map.js", debugId: idMissingMap },
-      { codeFile: "https://cdn.example/invalid-map.js", debugId: idInvalidMap },
-      { codeFile: "https://cdn.example/no-source.js", debugId: idNoSource },
-    ]
-
-    const result = symbolicateStacktrace(frames, images, (id) =>
-      Option.fromUndefinedOr(bundles[id]),
-    )
-
-    assert.deepStrictEqual(
-      result.issues.map((item) => item.code),
-      [
-        "frame_without_debug_id",
-        "frame_without_debug_id",
-        "bundle_missing",
-        "sourcemap_missing",
-        "sourcemap_invalid",
-        "position_not_found",
-        "source_missing",
-      ],
-    )
-
-    const sourceMissingFrame = expectSymbolicated(result.frames, 6, "缺源码时帧位置仍应成功还原")
-    assert.strictEqual(sourceMissingFrame.filename, "~/foo/file1.js")
-    assert.strictEqual(sourceMissingFrame.lineno, 1)
-    assert.strictEqual(sourceMissingFrame.colno, 1)
-    assert.strictEqual(sourceMissingFrame.context_line, "")
+    assert.deepStrictEqual(result.issues, [
+      {
+        code: "frame_without_debug_id",
+        filename: Option.some("unmatched.js"),
+        debugId: Option.none(),
+      },
+    ])
+    assert.deepStrictEqual(result.frames, frames)
   })
 
+  it("匹配 Debug Image 但缺少行列号时报告 frame_without_debug_id 并保留原帧", () => {
+    const frames: readonly Frame[] = [{ abs_path: codeFile }]
+    const bundle = makeMapBundle("std.map", debugId, readFixture("standard.js.map"))
+    const result = symbolicateStacktrace(frames, [{ codeFile, debugId }], () => Option.some(bundle))
+
+    assert.deepStrictEqual(result.issues, [
+      {
+        code: "frame_without_debug_id",
+        filename: Option.some(codeFile),
+        debugId: Option.some(debugId),
+      },
+    ])
+    assert.deepStrictEqual(result.frames, frames)
+  })
+
+  it("找不到 bundle 时报告 bundle_missing 并保留原帧", () => {
+    const frames: readonly Frame[] = [{ abs_path: codeFile, lineno: 1, colno: 1 }]
+    const result = symbolicateStacktrace(frames, [{ codeFile, debugId }], () => Option.none())
+
+    assert.deepStrictEqual(result.issues, [
+      {
+        code: "bundle_missing",
+        filename: Option.some(codeFile),
+        debugId: Option.some(debugId),
+      },
+    ])
+    assert.deepStrictEqual(result.frames, frames)
+  })
+
+  it("bundle 没有 sourcemap 时报告 sourcemap_missing 并保留原帧", () => {
+    const frames: readonly Frame[] = [{ abs_path: codeFile, lineno: 1, colno: 1 }]
+    const bundle = makeBundle([], {})
+    const result = symbolicateStacktrace(frames, [{ codeFile, debugId }], () => Option.some(bundle))
+
+    assert.deepStrictEqual(result.issues, [
+      {
+        code: "sourcemap_missing",
+        filename: Option.some(codeFile),
+        debugId: Option.some(debugId),
+      },
+    ])
+    assert.deepStrictEqual(result.frames, frames)
+  })
+
+  it("sourcemap 无法解析时报告 sourcemap_invalid 并保留原帧", () => {
+    const frames: readonly Frame[] = [{ abs_path: codeFile, lineno: 1, colno: 1 }]
+    const bundle = makeMapBundle("bad.map", debugId, readFixture("malformed.js.map"))
+    const result = symbolicateStacktrace(frames, [{ codeFile, debugId }], () => Option.some(bundle))
+
+    assert.deepStrictEqual(result.issues, [
+      {
+        code: "sourcemap_invalid",
+        filename: Option.some(codeFile),
+        debugId: Option.some(debugId),
+      },
+    ])
+    assert.deepStrictEqual(result.frames, frames)
+  })
+
+  it("sourcemap 找不到行列位置时报告 position_not_found 并保留原帧", () => {
+    const frames: readonly Frame[] = [{ abs_path: codeFile, lineno: 999, colno: 1 }]
+    const bundle = makeMapBundle("std.map", debugId, readFixture("standard.js.map"))
+    const result = symbolicateStacktrace(frames, [{ codeFile, debugId }], () => Option.some(bundle))
+
+    assert.deepStrictEqual(result.issues, [
+      {
+        code: "position_not_found",
+        filename: Option.some(codeFile),
+        debugId: Option.some(debugId),
+      },
+    ])
+    assert.deepStrictEqual(result.frames, frames)
+  })
+
+  it("缺少源码时报告 source_missing，但仍还原帧位置并使用空上下文", () => {
+    const bundle = makeMapBundle("std.map", debugId, readFixture("standard.js.map"))
+    const result = symbolicateStacktrace(
+      [{ filename: codeFile, lineno: 1, colno: 1 }],
+      [{ codeFile, debugId }],
+      () => Option.some(bundle),
+    )
+
+    assert.deepStrictEqual(result.issues, [
+      {
+        code: "source_missing",
+        filename: Option.some(codeFile),
+        debugId: Option.some(debugId),
+      },
+    ])
+    const frame = expectSymbolicated(result.frames, 0)
+    assert.strictEqual(frame.filename, "~/foo/file1.js")
+    assert.strictEqual(frame.lineno, 1)
+    assert.strictEqual(frame.colno, 1)
+    assert.strictEqual(frame.context_line, "")
+    assert.deepStrictEqual(frame.pre_context, [])
+    assert.deepStrictEqual(frame.post_context, [])
+  })
+
+  it("abs_path 优先于 filename，abs_path 不匹配时不回退到 filename", () => {
+    const frames: readonly Frame[] = [
+      {
+        abs_path: "https://cdn.example/unmatched.js",
+        filename: codeFile,
+        lineno: 1,
+        colno: 1,
+      },
+    ]
+    const bundle = makeMapBundle("std.map", debugId, readFixture("standard.js.map"))
+    const result = symbolicateStacktrace(frames, [{ codeFile, debugId }], () => Option.some(bundle))
+
+    assert.deepStrictEqual(result.issues, [
+      {
+        code: "frame_without_debug_id",
+        filename: Option.some("https://cdn.example/unmatched.js"),
+        debugId: Option.none(),
+      },
+    ])
+    assert.deepStrictEqual(result.frames, frames)
+  })
+})
+
+describe("symbolicateStacktrace 对抗输入回归", () => {
   it("模糊测试回归：非正行号与 VLQ sourceIndex 越界不会抛出未捕获异常", () => {
     const debugId = "88888888-8888-4888-8888-888888888888"
     const codeFile = "https://cdn.example/fuzz.min.js"
