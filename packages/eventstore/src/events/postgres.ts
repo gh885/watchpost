@@ -21,9 +21,9 @@ import {
   whenSome,
   type Queryable,
 } from "@watchpost/postgres"
-import { parseEventSearch, requireValidSearchDiagnostics } from "@watchpost/search"
+import { parseEventSearch, searchParseError } from "@watchpost/search"
 import { and, asc, desc, eq, gte, inArray, lt, sql } from "drizzle-orm"
-import { Effect, Layer, Option } from "effect"
+import { Effect, Layer, Option, Result } from "effect"
 
 import { compressNode, getNode, putNode } from "../nodes/postgres.ts"
 import { eventNodes } from "../nodes/tables.ts"
@@ -58,8 +58,8 @@ const eventSearchFilter = Effect.fnUntraced(function* (options: EventFilters) {
     Option.isSome(options.end) ? options.end.value : yield* nowEpochSeconds,
   )
   const search = parseEventSearch(options.query)
-  yield* requireValidSearchDiagnostics(search.diagnostics)
-  return eventSearchCondition(search.parsed.expression, referenceDate)
+  if (Result.isFailure(search)) return yield* searchParseError(search.failure)
+  return eventSearchCondition(search.success.expression, referenceDate)
 })
 
 const projectIdsCondition = (projectIds: readonly string[]) => inOrEq(events.projectId, projectIds)

@@ -6,12 +6,11 @@ import {
   type CheckInErrorCode,
   type DecodedAttachment,
   type DecodedCheckIn,
-  type DecodedEvent,
   type DecodedFeedback,
   type Envelope,
   type FeedbackErrorCode,
 } from "@watchpost/envelope"
-import { normalize, type IngressContext } from "@watchpost/events"
+import { normalize, type RequestMetadata } from "@watchpost/events"
 import {
   EventIdSchema,
   MAX_ATTACHMENT_BYTES,
@@ -30,6 +29,8 @@ import type { ProjectId } from "@watchpost/projects"
 import { Effect, Option, Schema } from "effect"
 import { SecureRandom } from "effect/crypto"
 import { Hex } from "effect/encoding"
+
+import type { RelayAcceptedEvent } from "./payload.ts"
 
 const FEEDBACK_ERROR_DETAIL = {
   MalformedPayload: "用户反馈载荷无法解析",
@@ -89,21 +90,25 @@ export const persistEvent = Effect.fnUntraced(function* ({
   receivedAt,
   projectRoot,
   configRevision,
-  ingress,
+  request,
   recordOutcome,
 }: {
   readonly projectId: ProjectId
-  readonly event: DecodedEvent
+  readonly event: RelayAcceptedEvent
   readonly receivedAt: number
   readonly projectRoot: Option.Option<string>
   readonly configRevision: number
-  readonly ingress: IngressContext
+  readonly request: RequestMetadata
   readonly recordOutcome: OutcomeRecorder
 }) {
   const normalized = yield* decodeProjectEvent(
     normalize(
       { project_id: projectId, event: event.event, raw: event.raw },
-      { now: receivedAt, projectRoot, ingress: Option.some(ingress) },
+      {
+        now: receivedAt,
+        projectRoot,
+        ingress: Option.some({ drift: event.drift, request }),
+      },
     ),
   ).pipe(atDecode)
   const category = categoryOfEventType(normalized.event.type)

@@ -1,6 +1,5 @@
 import { IconOpen } from "@sentry/icons/open"
 import type { StoredEvent } from "@watchpost/contract"
-import { Option } from "effect"
 import { find } from "linkifyjs"
 import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
@@ -72,38 +71,30 @@ function paramEntries(
 
 export function EventMessage({ event }: { readonly event: StoredEvent }) {
   const { t } = useTranslation("issues")
-  const message = messageFrom(event)
-  return Option.match(message, {
-    onNone: () => null,
-    onSome: (view) => (
-      <EventSection id="message" title={t("detail.event.message")} persistKey="message" deferred>
-        {Option.match(view.formatted, {
-          onNone: () => null,
-          onSome: (formatted) => (
-            <pre className="m-0 border-0 bg-transparent p-0 font-mono text-xs leading-relaxed font-normal break-all whitespace-pre-wrap text-foreground">
-              <MessageText text={formatted} />
-            </pre>
-          ),
-        })}
-        {Option.match(view.params, {
-          onNone: () => null,
-          onSome: (params) => (
-            <KeyValueCard variant="label">
-              {paramEntries(params).map((entry) => (
-                <KeyValueRow key={entry.key} label={entry.key} variant="label">
-                  <StructuredValue
-                    value={entry.value}
-                    maxDepth={2}
-                    autoCollapseLimit={5}
-                    quotedStrings={false}
-                    base
-                  />
-                </KeyValueRow>
-              ))}
-            </KeyValueCard>
-          ),
-        })}
-      </EventSection>
-    ),
-  })
+  const view = messageFrom(event)
+  if (view === undefined) return null
+  return (
+    <EventSection id="message" title={t("detail.event.message")} persistKey="message" deferred>
+      {view.formatted !== undefined && (
+        <pre className="m-0 border-0 bg-transparent p-0 font-mono text-xs leading-relaxed font-normal break-all whitespace-pre-wrap text-foreground">
+          <MessageText text={view.formatted} />
+        </pre>
+      )}
+      {view.params !== undefined && (
+        <KeyValueCard variant="label">
+          {paramEntries(view.params).map((entry) => (
+            <KeyValueRow key={entry.key} label={entry.key} variant="label">
+              <StructuredValue
+                value={entry.value}
+                maxDepth={2}
+                autoCollapseLimit={5}
+                quotedStrings={false}
+                base
+              />
+            </KeyValueRow>
+          ))}
+        </KeyValueCard>
+      )}
+    </EventSection>
+  )
 }

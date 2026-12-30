@@ -76,7 +76,7 @@ const mapSyntaxToken = (token: IssueSearchSyntaxToken): readonly SearchToken[] =
 
 function parseTokens(query: string, parseSyntax: SearchSyntaxParser): SearchToken[] {
   const syntax = parseSyntax(query)
-  if (syntax.syntaxError !== null) {
+  if (syntax.kind === "syntax-error") {
     const value = query.trim()
     return value === ""
       ? []
@@ -85,8 +85,8 @@ function parseTokens(query: string, parseSyntax: SearchSyntaxParser): SearchToke
             type: "raw",
             value,
             invalid: {
-              type: syntax.syntaxError.type,
-              reason: syntax.syntaxError.reason,
+              type: syntax.diagnostic.type,
+              reason: syntax.diagnostic.reason,
             },
           },
         ]

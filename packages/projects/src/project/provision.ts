@@ -6,6 +6,7 @@ import { Hex } from "effect/encoding"
 
 import type { CreateProjectInput, ProjectConfig, ProjectId, ProjectProfile } from "./model.ts"
 import { enabledProject, insertProjectGraph, projectConfigPatch } from "./mutations.ts"
+import { type ConfigPatch } from "./patch.ts"
 import type { ProjectError, UpdateProjectConfigInput } from "./service.ts"
 import { projects } from "./tables.ts"
 
@@ -53,8 +54,8 @@ export type ConfiguredProject = {
   readonly configRevision: number
 }
 
-const requirePositiveQuota = (value: Option.Option<Option.Option<number>>, label: string) =>
-  Option.isSome(value) && Option.isSome(value.value) && value.value.value <= 0
+const requirePositiveQuota = (patch: ConfigPatch<number>, label: string) =>
+  patch._tag === "Set" && patch.value <= 0
     ? Effect.fail(new InvalidError({ reason: `${label} 必须为正整数` }))
     : Effect.void
 
@@ -62,9 +63,9 @@ export const configureProject = Effect.fn("projects.configure")(function* (
   input: ConfigureProjectInput,
 ): Effect.fn.Return<Option.Option<ConfiguredProject>, ProjectError, Db> {
   if (
-    Option.isNone(input.projectRoot) &&
-    Option.isNone(input.eventQuotaPerHour) &&
-    Option.isNone(input.transactionQuotaPerHour)
+    input.projectRoot._tag === "Keep" &&
+    input.eventQuotaPerHour._tag === "Keep" &&
+    input.transactionQuotaPerHour._tag === "Keep"
   ) {
     return yield* new InvalidError({ reason: "至少需要修改一项配置" })
   }

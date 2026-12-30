@@ -1,9 +1,9 @@
 import { CurrentScopes, api, type ProjectListItem } from "@watchpost/contract"
-import { DeniedError, InvalidError } from "@watchpost/failure"
+import { DeniedError } from "@watchpost/failure"
 import { roleHasScope } from "@watchpost/identity"
 import { requireOrganizationTeams } from "@watchpost/identity/service"
 import { Database } from "@watchpost/postgres"
-import type { ProjectKey, ProjectSummary } from "@watchpost/projects"
+import { ConfigPatch, type ProjectKey, type ProjectSummary } from "@watchpost/projects"
 import { ProjectKeyStore, ProjectStore } from "@watchpost/projects/service"
 import { Effect, Option } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
@@ -19,11 +19,6 @@ const projectView = (
   project: ProjectSummary,
   permissions: Pick<ProjectListItem, "canWrite" | "canAdmin">,
 ) => ({ ...project, ...permissions })
-
-const requireAnyDefined = (...values: readonly unknown[]) =>
-  values.every((value) => value === undefined)
-    ? Effect.fail(new InvalidError({ detail: "没有需要修改的字段" }))
-    : Effect.void
 
 const keyLabel = (key: Pick<ProjectKey, "publicKey" | "name">): string =>
   Option.match(key.name, {
@@ -78,7 +73,6 @@ export const projectsHandlers = HttpApiBuilder.group(api, "projects", (handlers)
       }),
       updateProject: Effect.fn("projects.update")(function* ({ params, payload }) {
         yield* requireProject("project:write")
-        yield* requireAnyDefined(payload.slug, payload.platform, payload.teamIds)
         const context = yield* currentAuditContext
         const project = yield* store.get(params.projectId)
         if (payload.teamIds !== undefined) {
@@ -146,20 +140,13 @@ export const projectsHandlers = HttpApiBuilder.group(api, "projects", (handlers)
         const context = yield* currentAuditContext
         const hasFilterChange =
           payload.filters !== undefined && Object.keys(payload.filters).length > 0
-        yield* requireAnyDefined(
-          payload.projectRoot,
-          payload.eventQuotaPerHour,
-          payload.transactionQuotaPerHour,
-          payload.allowedDomains,
-          hasFilterChange ? payload.filters : undefined,
-        )
         const updated = yield* database.transaction(
           Effect.gen(function* () {
             const project = yield* store.get(projectId)
             const result = yield* store.updateConfig(projectId, {
-              projectRoot: opt(payload.projectRoot),
-              eventQuotaPerHour: opt(payload.eventQuotaPerHour),
-              transactionQuotaPerHour: opt(payload.transactionQuotaPerHour),
+              projectRoot: ConfigPatch.fromOption(opt(payload.projectRoot)),
+              eventQuotaPerHour: ConfigPatch.fromOption(opt(payload.eventQuotaPerHour)),
+              transactionQuotaPerHour: ConfigPatch.fromOption(opt(payload.transactionQuotaPerHour)),
               allowedDomains: opt(payload.allowedDomains),
               filters: hasFilterChange ? opt(payload.filters) : Option.none(),
             })
@@ -198,7 +185,6 @@ export const projectsHandlers = HttpApiBuilder.group(api, "projects", (handlers)
       }),
       updateProjectKey: Effect.fn("projects.updateKey")(function* ({ params, payload }) {
         yield* requireProject("project:write")
-        yield* requireAnyDefined(payload.name, payload.enabled)
         yield* Effect.annotateCurrentSpan({ publicKey: params.publicKey })
         const context = yield* currentAuditContext
         const updated = yield* database.transaction(

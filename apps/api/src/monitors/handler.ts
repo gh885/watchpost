@@ -1,4 +1,4 @@
-import { validateAlertActions, validateWebhookUrl } from "@watchpost/alerts/service"
+import { parseAlertActions, parseWebhookUrl } from "@watchpost/alerts/service"
 import type { AuditAction, AuditTargetType } from "@watchpost/audit"
 import { api, type CronMonitorId, type UptimeMonitorId } from "@watchpost/contract"
 import {
@@ -106,6 +106,11 @@ export const monitorsHandlers = HttpApiBuilder.group(api, "monitors", (handlers)
     const pageSize = yield* PageSize
     const database = yield* Database
 
+    const parseAlertActionSources = (actions: Parameters<typeof parseAlertActions>[0]) =>
+      parseAlertActions(actions, webhookPolicy).pipe(
+        Effect.map((parsed) => parsed.map((action) => action.source)),
+      )
+
     const cron = monitorResourceHandlers(cronStore, outbox, {
       list: "monitors.listCrons",
       get: "monitors.getCron",
@@ -128,10 +133,13 @@ export const monitorsHandlers = HttpApiBuilder.group(api, "monitors", (handlers)
 
       createCronMonitor: Effect.fn("monitors.createCron")(function* ({ payload }) {
         const projectId = yield* requireProject("alert:write")
-        yield* validateAlertActions(payload.alert_actions ?? [], webhookPolicy)
+        const alertActions = yield* parseAlertActionSources(payload.alert_actions ?? [])
         return yield* database.transaction(
           Effect.gen(function* () {
-            const monitor = yield* cronStore.create(projectId, payload)
+            const monitor = yield* cronStore.create(projectId, {
+              ...payload,
+              alert_actions: alertActions,
+            })
             const context = yield* currentAuditContext
             yield* recordAudit({
               ...context,
@@ -150,10 +158,13 @@ export const monitorsHandlers = HttpApiBuilder.group(api, "monitors", (handlers)
       updateCronMonitor: Effect.fn("monitors.updateCron")(function* ({ params, payload }) {
         const projectId = yield* requireProject("alert:write")
         yield* Effect.annotateCurrentSpan({ monitorId: params.monitorId })
-        yield* validateAlertActions(payload.alert_actions, webhookPolicy)
+        const alertActions = yield* parseAlertActionSources(payload.alert_actions)
         return yield* database.transaction(
           Effect.gen(function* () {
-            const monitor = yield* cronStore.update(projectId, params.monitorId, payload)
+            const monitor = yield* cronStore.update(projectId, params.monitorId, {
+              ...payload,
+              alert_actions: alertActions,
+            })
             const context = yield* currentAuditContext
             yield* recordAudit({
               ...context,
@@ -224,11 +235,14 @@ export const monitorsHandlers = HttpApiBuilder.group(api, "monitors", (handlers)
 
       createUptimeMonitor: Effect.fn("monitors.createUptime")(function* ({ payload }) {
         const projectId = yield* requireProject("alert:write")
-        yield* validateWebhookUrl(payload.url, webhookPolicy)
-        yield* validateAlertActions(payload.alert_actions ?? [], webhookPolicy)
+        yield* parseWebhookUrl(payload.url, webhookPolicy)
+        const alertActions = yield* parseAlertActionSources(payload.alert_actions ?? [])
         return yield* database.transaction(
           Effect.gen(function* () {
-            const monitor = yield* uptimeStore.create(projectId, payload)
+            const monitor = yield* uptimeStore.create(projectId, {
+              ...payload,
+              alert_actions: alertActions,
+            })
             const context = yield* currentAuditContext
             yield* recordAudit({
               ...context,
@@ -247,11 +261,14 @@ export const monitorsHandlers = HttpApiBuilder.group(api, "monitors", (handlers)
       updateUptimeMonitor: Effect.fn("monitors.updateUptime")(function* ({ params, payload }) {
         const projectId = yield* requireProject("alert:write")
         yield* Effect.annotateCurrentSpan({ monitorId: params.monitorId })
-        yield* validateWebhookUrl(payload.url, webhookPolicy)
-        yield* validateAlertActions(payload.alert_actions, webhookPolicy)
+        yield* parseWebhookUrl(payload.url, webhookPolicy)
+        const alertActions = yield* parseAlertActionSources(payload.alert_actions)
         return yield* database.transaction(
           Effect.gen(function* () {
-            const monitor = yield* uptimeStore.update(projectId, params.monitorId, payload)
+            const monitor = yield* uptimeStore.update(projectId, params.monitorId, {
+              ...payload,
+              alert_actions: alertActions,
+            })
             const context = yield* currentAuditContext
             yield* recordAudit({
               ...context,

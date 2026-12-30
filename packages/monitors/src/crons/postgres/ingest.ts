@@ -1,6 +1,6 @@
 import { atDatabase, epochOf, epochOfNullable, toDate, type Queryable } from "@watchpost/postgres"
 import { and, desc, eq } from "drizzle-orm"
-import { Effect, Option } from "effect"
+import { Effect, Option, Result } from "effect"
 
 import { DEFAULT_MONITOR_ENVIRONMENT, type MonitorStoreError } from "../../shared.ts"
 import type { CronMonitorConfig } from "../model.ts"
@@ -46,7 +46,7 @@ const ensureMonitorForCheckIn = Effect.fnUntraced(function* (
   const existingConfig =
     existing !== undefined ? Option.some(existing.config) : Option.none<CronMonitorConfig>()
   const normalized = normalizeUpsertConfig(input.monitorConfig.value, existingConfig)
-  if (Option.isNone(normalized)) {
+  if (Result.isFailure(normalized)) {
     return existing
   }
 
@@ -60,7 +60,7 @@ const ensureMonitorForCheckIn = Effect.fnUntraced(function* (
         status: "active",
         isUpserting: true,
         isMuted: false,
-        config: normalized.value,
+        config: normalized.success.normalized,
         alertActions: [],
         updatedAt: toDate(input.receivedAt),
       })
@@ -74,7 +74,7 @@ const ensureMonitorForCheckIn = Effect.fnUntraced(function* (
   const [updated] = yield* db
     .update(cronMonitors)
     .set({
-      config: normalized.value,
+      config: normalized.success.normalized,
       isUpserting: true,
       updatedAt: toDate(input.receivedAt),
     })
@@ -199,7 +199,7 @@ export const executeRecordCheckIn = Effect.fnUntraced(function* (
 
   const timeoutAt =
     input.status === "in_progress"
-      ? toDate(input.receivedAt + parsed.config.max_runtime * 60)
+      ? toDate(input.receivedAt + parsed.config.normalized.max_runtime * 60)
       : null
 
   const existing = yield* findExistingCheckIn(db, input, env.id)

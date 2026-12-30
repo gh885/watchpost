@@ -67,10 +67,10 @@ export {
   computeNextCheckin,
   getNextSchedule,
   getPrevSchedule,
-  isValidTimezone,
   normalizeCrontabExpression,
-  normalizeUpsertConfig,
-  validateCronMonitorConfig,
+  parseCronMonitorConfig,
+  type ParsedCronMonitorConfig,
+  type ParsedCronSchedule,
 } from "./crons/schedule.ts"
 export {
   MONITOR_NOTIFICATION_EVENT_VALUES,
@@ -135,7 +135,7 @@ export {
   UptimeUrlSchema,
   isExpectedUptimeStatus,
   isValidUptimeHeaderName,
-  validateUptimeRequest,
+  parseUptimeRequest,
   type CreateUptimeMonitorInput,
   type UpdateUptimeMonitorInput,
   type UptimeCheck,

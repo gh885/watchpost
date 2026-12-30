@@ -17,16 +17,17 @@ import type {
   ProjectId,
   ProjectSummary,
 } from "./model.ts"
+import type { ConfigPatch } from "./patch.ts"
 
 export type UpdateProjectInput = Pick<CreateProjectInput, "platform"> & {
   readonly [K in "slug" | "teamIds"]: Option.Option<CreateProjectInput[K]>
 }
 
 export type UpdateProjectConfigInput = {
-  readonly [
-    K in "projectRoot" | "eventQuotaPerHour" | "transactionQuotaPerHour" | "allowedDomains"
-  ]: Option.Option<ProjectConfig[K]>
-} & {
+  readonly projectRoot: ConfigPatch<string>
+  readonly eventQuotaPerHour: ConfigPatch<number>
+  readonly transactionQuotaPerHour: ConfigPatch<number>
+  readonly allowedDomains: Option.Option<readonly string[]>
   readonly filters: Option.Option<InboundFiltersPatch>
 }
 

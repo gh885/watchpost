@@ -20,7 +20,7 @@ const isBlockedHostname = (hostname: string): boolean => {
   return BLOCKED_SUFFIXES.some((suffix) => lower.endsWith(suffix))
 }
 
-export const validateWebhookUrl = (
+export const parseWebhookUrl = (
   rawUrl: string,
   options?: { readonly allowPrivateTargets?: boolean },
 ): Effect.Effect<URL, InvalidError> =>
@@ -47,16 +47,34 @@ export const validateWebhookUrl = (
     return Effect.succeed(parsed)
   })
 
-export const validateAlertActions = (
+export type ParsedAlertAction =
+  | {
+      readonly type: "webhook"
+      readonly source: Extract<AlertAction, { readonly type: "webhook" }>
+      readonly target: URL
+    }
+  | {
+      readonly type: "email"
+      readonly source: Extract<AlertAction, { readonly type: "email" }>
+    }
+
+export const parseAlertActions = (
   actions: readonly AlertAction[],
   options?: { readonly allowPrivateTargets?: boolean },
-): Effect.Effect<void, InvalidError> =>
+): Effect.Effect<readonly ParsedAlertAction[], InvalidError> =>
   Effect.forEach(
     actions,
     (action) =>
       AlertActionSchema.match(action, {
-        webhook: (target) => validateWebhookUrl(target.url, options).pipe(Effect.asVoid),
-        email: () => Effect.void,
+        webhook: (target) =>
+          parseWebhookUrl(target.url, options).pipe(
+            Effect.map((url): ParsedAlertAction => ({
+              type: "webhook",
+              source: { ...target, url: url.href },
+              target: url,
+            })),
+          ),
+        email: (target) => Effect.succeed<ParsedAlertAction>({ type: "email", source: target }),
       }),
-    { concurrency: 1, discard: true },
+    { concurrency: 1 },
   )

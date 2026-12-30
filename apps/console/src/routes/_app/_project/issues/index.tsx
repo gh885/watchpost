@@ -4,7 +4,7 @@ import { useInfiniteQuery, useQuery } from "@tanstack/react-query"
 import { createFileRoute, stripSearchParams, useRouterState } from "@tanstack/react-router"
 import { parseIssueSearch } from "@watchpost/contract"
 import { getUnixTime, subHours } from "date-fns"
-import { Option } from "effect"
+import { Option, Result } from "effect"
 import { useDeferredValue, useState } from "react"
 import { useTranslation } from "react-i18next"
 
@@ -49,7 +49,7 @@ export const Route = createFileRoute("/_app/_project/issues/")({
     }
     if (!LIVE_VIEWS.has(view)) return
     const rawQuery = deps.query ?? "is:unresolved"
-    if (parseIssueSearch(Option.some(rawQuery)).diagnostics.length > 0) return
+    if (Result.isFailure(parseIssueSearch(Option.some(rawQuery)))) return
     const { filters } = issueListFilters(deps, rawQuery)
     prefetch(context.queryClient.infiniteQuery(issueQueries.list(project.projectId, filters)))
   },
@@ -66,7 +66,8 @@ function IssuesRoute() {
   const projects = useProjects(search.projectId)
   const [realtime, setRealtime] = useState(false)
   const deferredQuery = useDeferredValue(search.query ?? "is:unresolved")
-  const queryDiagnostic = parseIssueSearch(Option.some(deferredQuery)).diagnostics[0]
+  const queryParse = parseIssueSearch(Option.some(deferredQuery))
+  const queryDiagnostic = Result.isFailure(queryParse) ? queryParse.failure[0] : undefined
   const view = search.view ?? "feed"
   const { range, filters } = issueListFilters(search, deferredQuery)
   const query = useInfiniteQuery({

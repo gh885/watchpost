@@ -29,11 +29,20 @@ const projectUpdatePayload = Schema.Struct({
   slug: Schema.optionalKey(CreateProjectInputSchema.fields.slug),
   platform: Schema.optionalKey(Schema.String),
   teamIds: Schema.optionalKey(CreateProjectInputSchema.fields.teamIds),
-}).annotate({
-  identifier: "ProjectUpdatePayload",
-  title: "更新项目载荷",
-  description: "项目基本信息的部分更新",
 })
+  .check(
+    Schema.makeFilter(
+      (payload) =>
+        payload.slug !== undefined ||
+        payload.platform !== undefined ||
+        payload.teamIds !== undefined,
+    ),
+  )
+  .annotate({
+    identifier: "ProjectUpdatePayload",
+    title: "更新项目载荷",
+    description: "项目基本信息的部分更新",
+  })
 
 const projectConfigPatchPayload = Schema.Struct({
   projectRoot: Schema.optionalKey(Schema.OptionFromNullOr(Schema.NonEmptyString)),
@@ -41,20 +50,35 @@ const projectConfigPatchPayload = Schema.Struct({
   transactionQuotaPerHour: Schema.optionalKey(ProjectConfigSchema.fields.transactionQuotaPerHour),
   allowedDomains: Schema.optionalKey(ProjectConfigSchema.fields.allowedDomains),
   filters: Schema.optionalKey(InboundFiltersPatchSchema),
-}).annotate({
-  identifier: "ProjectConfigPatchPayload",
-  title: "项目配置补丁载荷",
-  description: "项目配置的部分更新",
 })
+  .check(
+    Schema.makeFilter(
+      (payload) =>
+        payload.projectRoot !== undefined ||
+        payload.eventQuotaPerHour !== undefined ||
+        payload.transactionQuotaPerHour !== undefined ||
+        payload.allowedDomains !== undefined ||
+        (payload.filters !== undefined && Object.keys(payload.filters).length > 0),
+    ),
+  )
+  .annotate({
+    identifier: "ProjectConfigPatchPayload",
+    title: "项目配置补丁载荷",
+    description: "项目配置的部分更新",
+  })
 
 const projectKeyUpdatePayload = Schema.Struct({
   name: Schema.optionalKey(Schema.String),
   enabled: Schema.optionalKey(Schema.Boolean),
-}).annotate({
-  identifier: "ProjectKeyUpdatePayload",
-  title: "更新项目密钥载荷",
-  description: "项目密钥状态或名称的部分更新",
 })
+  .check(
+    Schema.makeFilter((payload) => payload.name !== undefined || payload.enabled !== undefined),
+  )
+  .annotate({
+    identifier: "ProjectKeyUpdatePayload",
+    title: "更新项目密钥载荷",
+    description: "项目密钥状态或名称的部分更新",
+  })
 
 const projectKeyCreatePayload = projectKeyUpdatePayload
   .mapFields((fields) => Struct.pick(fields, ["name"]))

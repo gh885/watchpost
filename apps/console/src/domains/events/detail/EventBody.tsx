@@ -52,12 +52,17 @@ export function EventBody({
   const data = event.event
   const unknown = t("detail.event.unknown")
   const trace = traceFrom(event.raw)
-  const handled = Option.match(handledFrom(event.raw), {
-    onNone: () => "--",
-    onSome: (v) => (v ? t("detail.event.handledYes") : t("detail.event.handledNo")),
-  })
-  const tracePreviewId = Option.getOrNull(Option.flatMap(trace.traceId, decodeTraceIdOption))
-  const spanId = Option.flatMap(trace.spanId, decodeSpanIdOption)
+  const handledValue = handledFrom(event.raw)
+  const handled =
+    handledValue === undefined
+      ? "--"
+      : handledValue
+        ? t("detail.event.handledYes")
+        : t("detail.event.handledNo")
+  const tracePreviewId = Option.getOrNull(
+    Option.flatMap(Option.fromUndefinedOr(trace.traceId), decodeTraceIdOption),
+  )
+  const spanId = Option.flatMap(Option.fromUndefinedOr(trace.spanId), decodeSpanIdOption)
   const jumpLinks = [
     ["highlights", t("detail.event.highlights")],
     ["stack-trace", t("detail.event.stackTrace")],

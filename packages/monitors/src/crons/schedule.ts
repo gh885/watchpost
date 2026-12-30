@@ -1,6 +1,5 @@
 import type { CheckInMonitorConfig } from "@watchpost/events/interfaces"
-import { InvalidError } from "@watchpost/failure"
-import { Cron, DateTime, Duration, Effect, Option, Result } from "effect"
+import { Cron, DateTime, Duration, Option, Result } from "effect"
 
 import {
   DEFAULT_CHECKIN_MARGIN_MINUTES,
@@ -8,7 +7,6 @@ import {
   DEFAULT_MAX_RUNTIME_MINUTES,
   DEFAULT_RECOVERY_THRESHOLD,
   DEFAULT_TIMEZONE,
-  CronScheduleSchema,
   INTERVAL_UNIT_VALUES,
   MAX_CHECKIN_MARGIN_MINUTES,
   MAX_RUNTIME_MINUTES,
@@ -39,6 +37,16 @@ const FIXED_INTERVAL_SECONDS: Readonly<Partial<Record<IntervalUnit, number>>> = 
 const floorToMinute = (epochSeconds: number): number =>
   Math.floor(epochSeconds / MINUTE_SECONDS) * MINUTE_SECONDS
 
+export type ParsedCronSchedule =
+  | { readonly type: "crontab"; readonly value: string; readonly cron: Cron.Cron }
+  | { readonly type: "interval"; readonly value: number; readonly unit: IntervalUnit }
+
+export type ParsedCronMonitorConfig = {
+  readonly normalized: CronMonitorConfig
+  readonly zone: DateTime.TimeZone
+  readonly schedule: ParsedCronSchedule
+}
+
 export const normalizeCrontabExpression = (raw: string): Option.Option<string> => {
   const collapsed = raw.trim().replaceAll(/\s+/gu, " ")
   if (collapsed.length === 0) return Option.none()
@@ -50,37 +58,45 @@ export const normalizeCrontabExpression = (raw: string): Option.Option<string> =
   return Option.some(expanded)
 }
 
-export const isValidTimezone = (tz: string): boolean => Option.isSome(DateTime.zoneMakeNamed(tz))
-
-export const validateCronMonitorConfig = Effect.fnUntraced(function* (
-  config: CronMonitorConfig,
-): Effect.fn.Return<CronMonitorConfig, InvalidError> {
-  const timezone = config.timezone.trim() || DEFAULT_TIMEZONE
-  const zone = DateTime.zoneMakeNamed(timezone)
-  if (Option.isNone(zone)) {
-    return yield* new InvalidError({ detail: `无效时区：${timezone}` })
-  }
-
-  if (CronScheduleSchema.guards.crontab(config.schedule)) {
-    const normalized = normalizeCrontabExpression(config.schedule.value)
+const parseSchedule = (
+  schedule: CronSchedule,
+  zone: DateTime.TimeZone,
+): Result.Result<ParsedCronSchedule, string> => {
+  if (schedule.type === "crontab") {
+    const normalized = normalizeCrontabExpression(schedule.value)
     if (Option.isNone(normalized)) {
-      return yield* new InvalidError({
-        detail: "Crontab 仅支持 5 段标准表达式或 @hourly/@daily/@weekly/@monthly/@yearly",
-      })
+      return Result.fail("Crontab 仅支持 5 段标准表达式或 @hourly/@daily/@weekly/@monthly/@yearly")
     }
-    const parsed = Cron.parse(normalized.value, zone.value)
-    if (Result.isFailure(parsed)) {
-      return yield* new InvalidError({ detail: `Crontab 表达式无效：${config.schedule.value}` })
-    }
-    return {
-      ...config,
-      timezone,
-      schedule: { type: "crontab", value: normalized.value },
-    }
+    const parsed = Cron.parse(normalized.value, zone)
+    if (Result.isFailure(parsed)) return Result.fail(`Crontab 表达式无效：${schedule.value}`)
+    return Result.succeed({ type: "crontab", value: normalized.value, cron: parsed.success })
   }
+  return Result.succeed({
+    type: "interval",
+    value: schedule.value,
+    unit: schedule.unit,
+  })
+}
 
-  return { ...config, timezone }
-})
+const wireSchedule = (schedule: ParsedCronSchedule): CronSchedule =>
+  schedule.type === "crontab"
+    ? { type: "crontab", value: schedule.value }
+    : { type: "interval", value: schedule.value, unit: schedule.unit }
+
+export const parseCronMonitorConfig = (
+  raw: CronMonitorConfig,
+): Result.Result<ParsedCronMonitorConfig, string> => {
+  const timezone = raw.timezone.trim() || DEFAULT_TIMEZONE
+  const zone = DateTime.zoneMakeNamed(timezone)
+  if (Option.isNone(zone)) return Result.fail(`无效时区：${timezone}`)
+  const schedule = parseSchedule(raw.schedule, zone.value)
+  if (Result.isFailure(schedule)) return Result.fail(schedule.failure)
+  return Result.succeed({
+    normalized: { ...raw, timezone, schedule: wireSchedule(schedule.success) },
+    zone: zone.value,
+    schedule: schedule.success,
+  })
+}
 
 const addCalendarInterval = (
   epochSeconds: number,
@@ -96,31 +112,15 @@ const addCalendarInterval = (
   return floorToMinute(DateTime.toEpochMillis(shifted) / 1000)
 }
 
-const parseZoneOrUtc = (timezone: string): DateTime.TimeZone =>
-  Option.getOrElse(DateTime.zoneMakeNamed(timezone), () => DateTime.zoneMakeNamedUnsafe("UTC"))
-
-const evaluateCrontab = (
-  expr: string,
-  zone: DateTime.TimeZone,
-  referenceSeconds: number,
-  direction: "next" | "prev",
-): number => {
-  const parsed = Cron.parse(expr, zone)
-  if (Result.isSuccess(parsed)) {
-    const fn = direction === "next" ? Cron.next : Cron.prev
-    return floorToMinute(fn(parsed.success, new Date(referenceSeconds * 1000)).getTime() / 1000)
-  }
-  return floorToMinute(referenceSeconds) + (direction === "next" ? MINUTE_SECONDS : 0)
-}
-
 export const getNextSchedule = (
   referenceSeconds: number,
-  schedule: CronSchedule,
-  timezone: string,
+  config: ParsedCronMonitorConfig,
 ): number => {
-  const zone = parseZoneOrUtc(timezone)
-  if (CronScheduleSchema.guards.crontab(schedule)) {
-    return evaluateCrontab(schedule.value, zone, referenceSeconds, "next")
+  const { schedule } = config
+  if (schedule.type === "crontab") {
+    return floorToMinute(
+      Cron.next(schedule.cron, new Date(referenceSeconds * 1000)).getTime() / 1000,
+    )
   }
 
   const fixed = FIXED_INTERVAL_SECONDS[schedule.unit]
@@ -131,19 +131,20 @@ export const getNextSchedule = (
     referenceSeconds,
     schedule.unit === "year" ? "year" : "month",
     schedule.value,
-    zone,
+    config.zone,
   )
 }
 
 export const getPrevSchedule = (
   startSeconds: number,
   referenceSeconds: number,
-  schedule: CronSchedule,
-  timezone: string,
+  config: ParsedCronMonitorConfig,
 ): number => {
-  const zone = parseZoneOrUtc(timezone)
-  if (CronScheduleSchema.guards.crontab(schedule)) {
-    return evaluateCrontab(schedule.value, zone, referenceSeconds, "prev")
+  const { schedule } = config
+  if (schedule.type === "crontab") {
+    return floorToMinute(
+      Cron.prev(schedule.cron, new Date(referenceSeconds * 1000)).getTime() / 1000,
+    )
   }
 
   const fixed = FIXED_INTERVAL_SECONDS[schedule.unit]
@@ -158,7 +159,7 @@ export const getPrevSchedule = (
   const calendarUnit = schedule.unit === "year" ? "year" : "month"
   let current = floorToMinute(startSeconds)
   for (let i = 0; i < 10_000; i += 1) {
-    const next = addCalendarInterval(current, calendarUnit, schedule.value, zone)
+    const next = addCalendarInterval(current, calendarUnit, schedule.value, config.zone)
     if (next >= referenceSeconds) return current
     current = next
   }
@@ -167,10 +168,10 @@ export const getPrevSchedule = (
 
 export const computeNextCheckin = (
   referenceSeconds: number,
-  config: CronMonitorConfig,
+  config: ParsedCronMonitorConfig,
 ): { readonly nextCheckin: number; readonly nextCheckinLatest: number } => {
-  const nextCheckin = getNextSchedule(referenceSeconds, config.schedule, config.timezone)
-  const marginSeconds = Math.max(1, config.checkin_margin) * MINUTE_SECONDS
+  const nextCheckin = getNextSchedule(referenceSeconds, config)
+  const marginSeconds = Math.max(1, config.normalized.checkin_margin) * MINUTE_SECONDS
   return { nextCheckin, nextCheckinLatest: nextCheckin + marginSeconds }
 }
 
@@ -191,20 +192,17 @@ const clampInt = (
 export const normalizeUpsertConfig = (
   raw: CheckInMonitorConfig,
   existing: Option.Option<CronMonitorConfig>,
-): Option.Option<CronMonitorConfig> => {
+): Result.Result<ParsedCronMonitorConfig, string> => {
   const fallback = Option.getOrUndefined(existing)
   const timezone = Option.getOrElse(raw.timezone, () => fallback?.timezone ?? DEFAULT_TIMEZONE)
-  const zone = DateTime.zoneMakeNamed(timezone)
-  if (Option.isNone(zone)) return Option.none()
 
   let schedule: CronSchedule
   if (raw.schedule.type === "crontab") {
-    const normalized = normalizeCrontabExpression(raw.schedule.value)
-    if (Option.isNone(normalized)) return Option.none()
-    if (Result.isFailure(Cron.parse(normalized.value, zone.value))) return Option.none()
-    schedule = { type: "crontab", value: normalized.value }
+    schedule = { type: "crontab", value: raw.schedule.value }
   } else {
-    if (!isIntervalUnit(raw.schedule.unit) || raw.schedule.value <= 0) return Option.none()
+    if (!isIntervalUnit(raw.schedule.unit) || raw.schedule.value <= 0) {
+      return Result.fail("无效的间隔计划")
+    }
     schedule = {
       type: "interval",
       value: Math.min(raw.schedule.value, MAX_CHECKIN_MARGIN_MINUTES),
@@ -212,7 +210,7 @@ export const normalizeUpsertConfig = (
     }
   }
 
-  return Option.some({
+  return parseCronMonitorConfig({
     schedule,
     timezone,
     checkin_margin: clampInt(

@@ -1,4 +1,5 @@
 import { AlertActionSchema, type AlertAction } from "@watchpost/alerts"
+import { CorruptError } from "@watchpost/failure"
 import {
   atDatabase,
   atDecode,
@@ -11,7 +12,7 @@ import {
 } from "@watchpost/postgres"
 import { ProjectIdSchema, type ProjectId } from "@watchpost/projects"
 import { and, desc, eq, gt, inArray, isNull, lte, ne } from "drizzle-orm"
-import { Effect, Schema } from "effect"
+import { Effect, Result, Schema } from "effect"
 
 import {
   MONITOR_NOTIFICATION_PAYLOAD_VERSION,
@@ -32,7 +33,11 @@ import {
   type CronMonitorConfig,
   type CronMonitorId,
 } from "../model.ts"
-import { computeNextCheckin } from "../schedule.ts"
+import {
+  computeNextCheckin,
+  parseCronMonitorConfig,
+  type ParsedCronMonitorConfig,
+} from "../schedule.ts"
 import { cronCheckIns, cronIncidents, cronMonitorEnvironments, cronMonitors } from "../tables.ts"
 
 const decodeMonitor = decodeRow(CronMonitorSchema)
@@ -153,7 +158,7 @@ export type LockedMonitorContext = {
   readonly slug: string
   readonly name: string
   readonly monitorMuted: boolean
-  readonly config: CronMonitorConfig
+  readonly config: ParsedCronMonitorConfig
   readonly alertActions: readonly AlertAction[]
   readonly envId: string
   readonly environment: string
@@ -197,7 +202,7 @@ const dispatchMonitorEvent = Effect.fnUntraced(function* (
 export const advanceEnvironmentSchedule = Effect.fnUntraced(function* (
   db: Queryable,
   envId: string,
-  config: CronMonitorConfig,
+  config: ParsedCronMonitorConfig,
   input: {
     readonly lastCheckin: number | null
     readonly checkinAt: number
@@ -291,7 +296,7 @@ export const applyFailedTransition = Effect.fnUntraced(function* (
     return false
   }
 
-  const threshold = Math.max(1, ctx.config.failure_issue_threshold)
+  const threshold = Math.max(1, ctx.config.normalized.failure_issue_threshold)
   let startingCheckinId = input.checkinId
   let startingTimestamp = input.checkinAt
 
@@ -398,7 +403,7 @@ export const applyOkTransition = Effect.fnUntraced(function* (
     return
   }
 
-  const threshold = Math.max(1, ctx.config.recovery_threshold)
+  const threshold = Math.max(1, ctx.config.normalized.recovery_threshold)
   let recovered = true
   if (threshold > 1) {
     const recent = yield* recentTerminalCheckIns(db, ctx.envId, input.checkinAt, threshold)
@@ -449,12 +454,15 @@ export const decodeMonitorContextConfig = Effect.fnUntraced(function* (
 ) {
   const parsedMonitorId = yield* decodeMonitorId(monitorId).pipe(atDecode)
   const parsedProjectId = yield* decodeProjectId(projectId).pipe(atDecode)
-  const parsedConfig = yield* decodeConfig(config).pipe(atDecode)
+  const parsedConfig = parseCronMonitorConfig(yield* decodeConfig(config).pipe(atDecode))
+  if (Result.isFailure(parsedConfig)) {
+    return yield* new CorruptError({ reason: parsedConfig.failure })
+  }
   const parsedActions = yield* decodeActions(alertActions).pipe(atDecode)
   return {
     monitorId: parsedMonitorId,
     projectId: parsedProjectId,
-    config: parsedConfig,
+    config: parsedConfig.success,
     alertActions: parsedActions,
   }
 })

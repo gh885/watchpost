@@ -9,15 +9,22 @@ import {
   type IssueSearchSyntaxResult,
   type SearchExpressionNode,
 } from "@watchpost/search"
-import { Option, Schema } from "effect"
+import { Option, Result, Schema } from "effect"
 
 import { parseIssueSearch } from "../src/search/parse.ts"
 import { parseIssueSearchSyntax } from "../src/search/syntax.ts"
 
-const diagnosticTypes = (query: string) =>
-  parseIssueSearchSyntax(query).diagnostics.map((item) => item.type)
+const syntaxDiagnostics = (syntax: IssueSearchSyntaxResult) =>
+  syntax.kind === "syntax-error" ? [syntax.diagnostic] : syntax.diagnostics
 
-const expressionOf = (query: string) => parseIssueSearch(Option.some(query)).parsed.expression
+const syntaxTokens = (syntax: IssueSearchSyntaxResult) =>
+  syntax.kind === "tokens" ? syntax.tokens : []
+
+const diagnosticTypes = (query: string) =>
+  syntaxDiagnostics(parseIssueSearchSyntax(query)).map((item) => item.type)
+
+const expressionOf = (query: string) =>
+  Result.getOrThrow(parseIssueSearch(Option.some(query))).expression
 
 const assertFlattenedExpression = <C>(node: SearchExpressionNode<C> | null) => {
   if (node === null || node.kind === "condition") return
@@ -31,13 +38,12 @@ const assertFlattenedExpression = <C>(node: SearchExpressionNode<C> | null) => {
 }
 
 const assertSyntaxResultInvariants = (syntax: IssueSearchSyntaxResult) => {
-  const invalidTokens = syntax.tokens.filter((token) => token.invalid !== null)
-  if (syntax.syntaxError === null) {
-    assert.strictEqual(syntax.diagnostics.length, invalidTokens.length)
-  } else {
-    assert.deepStrictEqual(syntax.tokens, [])
-    assert.deepStrictEqual(syntax.diagnostics, [syntax.syntaxError])
+  if (syntax.kind === "syntax-error") {
+    assert.isDefined(syntax.diagnostic)
+    return
   }
+  const invalidTokens = syntax.tokens.filter((token) => token.invalid !== null)
+  assert.strictEqual(syntax.diagnostics.length, invalidTokens.length)
 }
 
 const QueryFragmentSchema = Schema.Literals([
@@ -114,9 +120,9 @@ const pad2 = (n: number): string => String(n).padStart(2, "0")
 describe("Issue 搜索 Sentry 语法解析契约", () => {
   it("按 Sentry 规则解析引号、转义、否定与文本", () => {
     const quoted = parseIssueSearchSyntax('environment:"prod \\"west\\""')
-    assert.deepStrictEqual(quoted.diagnostics, [])
-    assert.strictEqual(quoted.tokens.length, 1)
-    assert.include(quoted.tokens[0], {
+    assert.deepStrictEqual(syntaxDiagnostics(quoted), [])
+    assert.strictEqual(syntaxTokens(quoted).length, 1)
+    assert.include(syntaxTokens(quoted)[0], {
       kind: "filter",
       key: "environment",
       value: 'prod "west"',
@@ -124,16 +130,16 @@ describe("Issue 搜索 Sentry 语法解析契约", () => {
     })
 
     const negated = parseIssueSearchSyntax("!level:error")
-    assert.deepStrictEqual(negated.diagnostics, [])
-    assert.include(negated.tokens[0], {
+    assert.deepStrictEqual(syntaxDiagnostics(negated), [])
+    assert.include(syntaxTokens(negated)[0], {
       kind: "filter",
       key: "level",
       value: "error",
       negated: true,
     })
 
-    assert.deepStrictEqual(parseIssueSearchSyntax("-level:error").diagnostics, [])
-    assert.include(parseIssueSearchSyntax("hello world").tokens[0], {
+    assert.deepStrictEqual(syntaxDiagnostics(parseIssueSearchSyntax("-level:error")), [])
+    assert.include(syntaxTokens(parseIssueSearchSyntax("hello world"))[0], {
       kind: "text",
       value: "hello world",
       quoted: false,
@@ -267,13 +273,10 @@ describe("Issue 搜索 Sentry 语法解析契约", () => {
     })
   })
 
-  it("非法 token 跳过语义构建，合法部分仍生成条件", () => {
+  it("非法 token 使查询解析失败并保留诊断", () => {
     const result = parseIssueSearch(Option.some("level:nope priority:high"))
-    assert.strictEqual(result.diagnostics.length, 1)
-    assert.deepStrictEqual(result.parsed.expression, {
-      kind: "condition",
-      condition: { kind: "priority", values: ["high"], negated: false },
-    })
+    assert.isTrue(Result.isFailure(result))
+    if (Result.isFailure(result)) assert.strictEqual(result.failure.length, 1)
   })
 
   it.prop(
@@ -288,8 +291,10 @@ describe("Issue 搜索 Sentry 语法解析契约", () => {
       const query = input.kind === "raw" ? input.query : input.fragments.join(" ")
       assertSyntaxResultInvariants(parseIssueSearchSyntax(query))
       assertSyntaxResultInvariants(parseEventSearchSyntax(query))
-      assertFlattenedExpression(parseIssueSearch(Option.some(query)).parsed.expression)
-      assertFlattenedExpression(parseEventSearch(Option.some(query)).parsed.expression)
+      const issue = parseIssueSearch(Option.some(query))
+      if (Result.isSuccess(issue)) assertFlattenedExpression(issue.success.expression)
+      const event = parseEventSearch(Option.some(query))
+      if (Result.isSuccess(event)) assertFlattenedExpression(event.success.expression)
     },
   )
 
@@ -299,21 +304,22 @@ describe("Issue 搜索 Sentry 语法解析契约", () => {
     ({ issueKey, value }) => {
       const rejectedKey = parseEventSearchSyntax(`${issueKey}:${value}`)
       assert.isTrue(
-        rejectedKey.diagnostics.some((item) => item.type === ISSUE_SEARCH_INVALID_TYPES.invalidKey),
+        syntaxDiagnostics(rejectedKey).some(
+          (item) => item.type === ISSUE_SEARCH_INVALID_TYPES.invalidKey,
+        ),
         `Event 搜索应拒绝 Issue 专有键：${issueKey}`,
       )
 
       const rejectedFreeText = parseEventSearchSyntax(value)
       assert.isTrue(
-        rejectedFreeText.diagnostics.some(
+        syntaxDiagnostics(rejectedFreeText).some(
           (item) => item.type === ISSUE_SEARCH_INVALID_TYPES.freeText,
         ),
         `Event 搜索应拒绝自由文本：${value}`,
       )
 
       const explicitTag = parseEventSearch(Option.some(`tags[${issueKey}]:${value}`))
-      assert.deepStrictEqual(explicitTag.diagnostics, [])
-      assert.deepStrictEqual(explicitTag.parsed.expression, {
+      assert.deepStrictEqual(Result.getOrThrow(explicitTag).expression, {
         kind: "condition",
         condition: {
           kind: "tag",

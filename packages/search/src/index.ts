@@ -46,10 +46,12 @@ export {
   effectiveSearchOperator,
   groupNodeOf,
   rawExpressionTag,
-  requireValidSearchDiagnostics,
+  searchParseError,
+  searchParseResult,
   type SearchComparisonOperator,
   type SearchExpressionItem,
   type SearchExpressionNode,
+  type SearchParseFailure,
 } from "./expression.ts"
 export {
   comparisonDateRange,

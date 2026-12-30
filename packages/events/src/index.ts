@@ -7,4 +7,9 @@ export type { ClientHints, RequestMetadata } from "./normalize/client-context.ts
 export { computeClockDrift, parseSentAt } from "./normalize/clock-drift.ts"
 export { normalize, type IngressContext, type NormalizeOptions } from "./normalize/event.ts"
 export { normalizeFramePath, VENDOR_MARKERS } from "./normalize/frames.ts"
-export { validateEvent, type EventValidationErrorCode } from "./normalize/validate.ts"
+export {
+  parseEvent,
+  type AcceptedEvent,
+  type AcceptedEventTrace,
+  type EventValidationErrorCode,
+} from "./normalize/validate.ts"

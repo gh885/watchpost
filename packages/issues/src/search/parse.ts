@@ -7,18 +7,19 @@ import {
   effectiveSearchOperator,
   groupNodeOf,
   rawExpressionTag,
+  searchParseResult,
   specificDateRange,
   splitIssueSearchFreeText,
   type DateRange,
-  type IssueSearchDiagnostic,
   type IssueSearchKeyKind,
+  type SearchParseFailure,
   type IssueSearchSyntaxToken,
   type RelativeDate,
   type SearchComparisonOperator,
   type SearchExpressionItem,
   type SearchExpressionNode,
 } from "@watchpost/search"
-import { Array, Option } from "effect"
+import { Array, Option, Result } from "effect"
 
 import {
   ISSUE_CATEGORY_VALUES,
@@ -107,10 +108,7 @@ export interface ParsedIssueSearch {
   readonly expression: IssueSearchNode | null
 }
 
-export type IssueSearchResult = {
-  readonly parsed: ParsedIssueSearch
-  readonly diagnostics: readonly IssueSearchDiagnostic[]
-}
+export type IssueSearchResult = Result.Result<ParsedIssueSearch, SearchParseFailure>
 
 const isOneOf = <T extends string>(values: readonly T[], value: string): value is T =>
   (values as readonly string[]).includes(value)
@@ -302,8 +300,9 @@ const tokenItems = (
 export function parseIssueSearch(search: Option.Option<string>): IssueSearchResult {
   const query = Option.getOrElse(search, () => "")
   const syntax = parseIssueSearchSyntax(query)
+  if (syntax.kind === "syntax-error") return Result.fail([syntax.diagnostic])
   const expression = buildSearchExpression(syntax.tokens.flatMap(tokenItems), groupNodeOf)
-  return { parsed: { expression }, diagnostics: syntax.diagnostics }
+  return searchParseResult({ expression }, syntax.diagnostics)
 }
 
 const collectEnvironments = (node: IssueSearchNode, result: string[]) => {

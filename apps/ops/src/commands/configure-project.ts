@@ -1,4 +1,4 @@
-import { ProjectIdSchema } from "@watchpost/projects"
+import { ConfigPatch, ProjectIdSchema } from "@watchpost/projects"
 import { configureProject } from "@watchpost/projects/db"
 import { Effect, Option, Schema } from "effect"
 import { Argument, CliError, Command, Flag } from "effect/cli"
@@ -25,12 +25,12 @@ const commandConfig = {
 
 type ConfigureProjectFlags = Command.Command.Config.Infer<typeof commandConfig>
 
-const patchField = <A>(
-  value: Option.Option<A>,
-  clear: boolean,
-): Option.Option<Option.Option<A>> => {
-  if (clear) return Option.some(Option.none())
-  return Option.map(value, (some) => Option.some(some))
+const patchField = <A>(value: Option.Option<A>, clear: boolean): ConfigPatch<A> => {
+  if (clear) return ConfigPatch.clear()
+  return Option.match(value, {
+    onNone: () => ConfigPatch.keep(),
+    onSome: (some) => ConfigPatch.set(some),
+  })
 }
 
 const conflictMessage = (input: ConfigureProjectFlags): string | undefined => {

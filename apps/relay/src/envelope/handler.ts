@@ -220,7 +220,7 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
       receivedAt,
       projectRoot: config.projectRoot,
       configRevision: config.revision,
-      ingress: { sentAt, request: requestMeta },
+      request: requestMeta,
       recordOutcome,
     })
   }
