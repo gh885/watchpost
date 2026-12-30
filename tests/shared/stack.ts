@@ -241,7 +241,7 @@ export const provisionBaseTenant = (
 
 export type BaseTenant = Effect.Success<ReturnType<typeof provisionBaseTenant>>
 
-export const flushActionLogCommitWindow = Effect.gen(function* () {
+export const backdateActionLogPastCommitWindow = Effect.gen(function* () {
   const sql = yield* SqlClient.SqlClient
   const shift = COMMIT_WINDOW_SECONDS + 1
   yield* sql`UPDATE alert_rules SET created_at = created_at - make_interval(secs => ${shift})`.pipe(

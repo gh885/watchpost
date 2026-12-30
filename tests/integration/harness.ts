@@ -36,22 +36,17 @@ const makeTenantClient = (
 ) => {
   const auth = { authorization: `Bearer ${tenant.token}` }
   const json = { ...auth, "content-type": "application/json" }
-  const resolve = (path: string) =>
-    path.startsWith("/api/") ? path : `/api/${tenant.projectId}${path}`
-
   const apiJson = <S extends SyncSchema>(schema: S, path: string, init?: RequestInit) =>
-    Effect.flatMap(apiFetch(resolve(path), init), (response) =>
+    Effect.flatMap(apiFetch(path, init), (response) =>
       response.status >= 200 && response.status < 300
         ? decodeJson(schema, response.text)
-        : Effect.die(
-            new Error(`API 请求失败 ${resolve(path)}：HTTP ${response.status} ${response.text}`),
-          ),
+        : Effect.die(new Error(`API 请求失败 ${path}：HTTP ${response.status} ${response.text}`)),
     )
 
   const tenantFetch = (path: string, init?: RequestInit) => {
     const headers = new Headers(init?.headers)
     if (!headers.has("authorization")) headers.set("authorization", auth.authorization)
-    return apiFetch(resolve(path), { ...init, headers })
+    return apiFetch(path, { ...init, headers })
   }
 
   const sendJson = (method: "POST" | "PATCH" | "PUT" | "DELETE", path: string, body?: unknown) =>
@@ -113,10 +108,7 @@ const makeTenantClient = (
       ),
     )
 
-  const waitForIssue = (
-    label: string,
-    match: (issues: readonly Issue[]) => Issue | undefined = (issues) => issues[0],
-  ) =>
+  const waitForIssue = (label: string, match: (issues: readonly Issue[]) => Issue | undefined) =>
     waitUntil(
       label,
       tenantApi.issues.listIssues({ params: { projectId: tenant.projectId }, query: {} }).pipe(
@@ -212,6 +204,10 @@ export class EndToEndEnv extends Context.Service<
   {
     readonly webhook: WebhookController
     readonly provisionTenant: (options?: ProvisionTenantOptions) => Effect.Effect<Tenant>
+    readonly newTenant: (options?: ProvisionTenantOptions) => Effect.Effect<{
+      readonly tenant: Tenant
+      readonly client: TenantClient
+    }>
     readonly signIn: (tenant: Pick<Tenant, "email" | "password">) => Effect.Effect<string>
     readonly apiFetch: (path: string, init?: RequestInit) => Effect.Effect<HttpResult>
     readonly forTenant: (tenant: Tenant) => Effect.Effect<TenantClient>
@@ -262,9 +258,15 @@ const buildServersLayer = Layer.effect(
       return makeTenantClient(stack.relayUrl, apiFetch, tenantApi, tenant)
     })
 
+    const newTenant = (options?: ProvisionTenantOptions) =>
+      Effect.flatMap(provisionTenant(options), (tenant) =>
+        Effect.map(forTenant(tenant), (client) => ({ tenant, client })),
+      )
+
     return EndToEndEnv.of({
       webhook: stack.webhook,
       provisionTenant,
+      newTenant,
       signIn,
       apiFetch,
       forTenant,

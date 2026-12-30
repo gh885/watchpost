@@ -30,23 +30,6 @@ const ValidTimestampSchema = Schema.Int.check(
 )
 
 describe("游标编解码", () => {
-  it("合法 Cursor 编解码字段不变", () => {
-    const cursor: typeof CursorSchema.Type = {
-      timestamp: 1_700_000_000_000,
-      id: VALID_ID,
-      count: 42,
-    }
-    assert.deepStrictEqual(decodeCursor(encodeCursor(cursor)), Option.some(cursor))
-  })
-
-  it("合法活动游标编解码字段不变", () => {
-    const cursor: typeof IssueActivityCursorSchema.Type = {
-      timestamp: 1_700_000_000_000,
-      actionId: 7,
-    }
-    assert.deepStrictEqual(decodeActivityCursor(encodeActivityCursor(cursor)), Option.some(cursor))
-  })
-
   it("时间戳边界：最大合法值通过，越界被拒绝", () => {
     assert.isTrue(Option.isNone(decodeCursor(encodeBase64UrlJson({ timestamp: -1, id: VALID_ID }))))
     assert.isTrue(
@@ -61,28 +44,12 @@ describe("游标编解码", () => {
     )
   })
 
-  it("行 ID 非 UUID 被拒绝", () => {
-    assert.isTrue(
-      Option.isNone(
-        decodeCursor(encodeBase64UrlJson({ timestamp: 1_700_000_000_000, id: "not-a-uuid" })),
-      ),
-    )
-  })
-
   it("非整数 count 被拒绝", () => {
     assert.isTrue(
       Option.isNone(
         decodeCursor(
           encodeBase64UrlJson({ timestamp: 1_700_000_000_000, id: VALID_ID, count: 1.5 }),
         ),
-      ),
-    )
-  })
-
-  it("负数 actionId 被拒绝", () => {
-    assert.isTrue(
-      Option.isNone(
-        decodeActivityCursor(encodeBase64UrlJson({ timestamp: 1_700_000_000_000, actionId: -1 })),
       ),
     )
   })

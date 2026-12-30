@@ -16,8 +16,7 @@ withEndToEnd("跨应用闭环：Source Map 分片上传、Debug ID 还原与缺�
   test.effect("按 sentry-cli 分片协议上传 zip 产物后，压缩栈通过 Debug ID 还原源码上下文", () =>
     Effect.gen(function* () {
       const env = yield* EndToEndEnv
-      const tenant = yield* env.provisionTenant()
-      const client = yield* env.forTenant(tenant)
+      const { tenant, client } = yield* env.newTenant()
       const debugId = "11111111-1111-4111-8111-111111111111"
       const codeFile = "https://cdn.example/assets/file.min.js"
       const orgPrefix = `/api/0/organizations/${encodeURIComponent(tenant.organizationSlug)}`
@@ -140,7 +139,7 @@ withEndToEnd("跨应用闭环：Source Map 分片上传、Debug ID 还原与缺�
     () =>
       Effect.gen(function* () {
         const env = yield* EndToEndEnv
-        const client = yield* env.forTenant(yield* env.provisionTenant())
+        const { client } = yield* env.newTenant()
         const debugId = "22222222-2222-4222-8222-222222222222"
         const codeFile = "https://cdn.example/assets/missing.min.js"
         const eventId = makeEventId(0x202)

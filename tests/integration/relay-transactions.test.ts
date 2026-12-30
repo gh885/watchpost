@@ -52,8 +52,7 @@ withEndToEnd("跨应用闭环：Relay Transaction 入站、事务配额与 trace
   test.effect("合法 transaction 经事务队列落库并独立受事务配额约束，不拦截普通错误事件", () =>
     Effect.gen(function* () {
       const env = yield* EndToEndEnv
-      const tenant = yield* env.provisionTenant()
-      const client = yield* env.forTenant(tenant)
+      const { tenant, client } = yield* env.newTenant()
       const now = yield* nowSeconds
 
       const config = yield* client.api.projects.updateProjectConfig({
@@ -134,8 +133,7 @@ withEndToEnd("跨应用闭环：Relay Transaction 入站、事务配额与 trace
   test.effect("缺少合法 trace 上下文的 transaction 返回 400 并记 invalid_transaction", () =>
     Effect.gen(function* () {
       const env = yield* EndToEndEnv
-      const tenant = yield* env.provisionTenant()
-      const client = yield* env.forTenant(tenant)
+      const { tenant, client } = yield* env.newTenant()
       const now = yield* nowSeconds
       const eventId = makeEventId(0x804)
 

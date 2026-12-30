@@ -1,8 +1,6 @@
-import { readFileSync } from "node:fs"
-import { resolve } from "node:path"
-import { fileURLToPath } from "node:url"
-
 import { assert, describe, it } from "@effect/vitest"
+import { expectSome } from "@watchpost/testing/effect"
+import { readFixtureBytesSync } from "@watchpost/testing/fixtures"
 import { Effect, Option, Result, Schema } from "effect"
 import { SecureRandom } from "effect/crypto"
 import { TestClock } from "effect/testing"
@@ -12,23 +10,10 @@ import { decodeEvent, parseEnvelope, type ParseErrorCode } from "../src/index.ts
 const encoder = new TextEncoder()
 const decoder = new TextDecoder("utf-8")
 
-const fixturesDir = resolve(
-  fileURLToPath(new URL(".", import.meta.url)),
-  "../../../tests/fixtures/envelope",
-)
-
-const readFixture = (name: string): Uint8Array =>
-  new Uint8Array(readFileSync(resolve(fixturesDir, name)))
-
 const expectSuccess = <A, E>(result: Result.Result<A, E>, message?: string): A => {
   if (Result.isFailure(result))
     assert.fail(message ?? `预期成功，实际失败：${String(result.failure)}`)
   return result.success
-}
-
-const expectSome = <A>(option: Option.Option<A>, message?: string): A => {
-  if (Option.isNone(option)) assert.fail(message ?? "预期 Option.Some")
-  return option.value
 }
 
 const ItemTypeSchema = Schema.String.check(Schema.isPattern(/^[a-z][a-z0-9_]{0,15}$/u))
@@ -459,7 +444,9 @@ it.layer(SecureRandom.layerWebCrypto)("decodeEvent 协议容错与冻结语料�
 
   test.effect("Node SDK 链式异常 envelope 解帧完整", () =>
     Effect.gen(function* () {
-      const parsed = expectSuccess(parseEnvelope(readFixture("node-sdk-chained-error.envelope")))
+      const parsed = expectSuccess(
+        parseEnvelope(readFixtureBytesSync("envelope", "node-sdk-chained-error.envelope")),
+      )
       assert.strictEqual(parsed.items.length, 1)
 
       const { event, raw } = expectSome(yield* decodeEvent(parsed))
@@ -477,7 +464,9 @@ it.layer(SecureRandom.layerWebCrypto)("decodeEvent 协议容错与冻结语料�
 
   test.effect("浏览器 SDK 多 item envelope 解帧并提取首个 event", () =>
     Effect.gen(function* () {
-      const parsed = expectSuccess(parseEnvelope(readFixture("browser-sdk-multi-item.envelope")))
+      const parsed = expectSuccess(
+        parseEnvelope(readFixtureBytesSync("envelope", "browser-sdk-multi-item.envelope")),
+      )
       assert.strictEqual(parsed.items.length, 3)
       assert.strictEqual(parsed.items[0]?.header.type, "attachment")
       assert.strictEqual(decoder.decode(parsed.items[0]?.payload), "第一行\n第二行\nend")

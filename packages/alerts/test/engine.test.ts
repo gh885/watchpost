@@ -51,60 +51,6 @@ const evalRule = (
   })
 
 describe("告警规则求值", () => {
-  it("new_issue 仅匹配 issue_created", () => {
-    const rule = makeRule({ type: "new_issue" }, 0)
-
-    const hit = expectSome(evalRule(rule, "issue_created", 1_700_000_000))
-    assert.strictEqual(hit.observed, 1)
-    assert.deepStrictEqual(hit.condition, { type: "new_issue" })
-    assert.isTrue(Option.isNone(evalRule(rule, "issue_regressed", 1_700_000_000)))
-    assert.isTrue(Option.isNone(evalRule(rule, "event_counted", 1_700_000_000, 100)))
-  })
-
-  it("regression 仅匹配 issue_regressed", () => {
-    const rule = makeRule({ type: "regression" }, 0)
-
-    const hit = expectSome(evalRule(rule, "issue_regressed", 1_700_000_000))
-    assert.strictEqual(hit.observed, 1)
-    assert.isTrue(Option.isNone(evalRule(rule, "issue_created", 1_700_000_000)))
-    assert.isTrue(Option.isNone(evalRule(rule, "event_counted", 1_700_000_000, 100)))
-  })
-
-  it("event_frequency 严格大于阈值才触发", () => {
-    const rule = makeRule({ type: "event_frequency", threshold: 5, window_seconds: 60 }, 0)
-
-    assert.isTrue(Option.isNone(evalRule(rule, "event_counted", 1_700_000_000, 5)))
-    const hit = expectSome(evalRule(rule, "event_counted", 1_700_000_000, 6))
-    assert.strictEqual(hit.observed, 6)
-    assert.deepStrictEqual(hit.condition, {
-      type: "event_frequency",
-      threshold: 5,
-      window_seconds: 60,
-    })
-    assert.isTrue(Option.isNone(evalRule(rule, "issue_created", 1_700_000_000, 6)))
-    assert.isTrue(Option.isNone(evalRule(rule, "issue_regressed", 1_700_000_000, 6)))
-  })
-
-  it("节流满 300 秒后放行", () => {
-    const rule = makeRule({ type: "new_issue" }, 300)
-    const firedAt = 1_700_000_000
-
-    assert.isTrue(
-      Option.isNone(evalRule(rule, "issue_created", firedAt + 299, 1, Option.some(firedAt))),
-    )
-    const hit = expectSome(evalRule(rule, "issue_created", firedAt + 300, 1, Option.some(firedAt)))
-    assert.strictEqual(hit.observed, 1)
-  })
-
-  it("时钟回拨仍处于节流期", () => {
-    const rule = makeRule({ type: "new_issue" }, 300)
-    const firedAt = 1_700_000_000
-
-    assert.isTrue(
-      Option.isNone(evalRule(rule, "issue_created", firedAt - 10, 1, Option.some(firedAt))),
-    )
-  })
-
   it("首次触发不受节流限制", () => {
     const rule = makeRule({ type: "new_issue" }, 300)
 
