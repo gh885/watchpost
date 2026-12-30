@@ -17,10 +17,10 @@ import {
 } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects"
 import { and, desc, eq, isNotNull, lt, ne, sql } from "drizzle-orm"
-import { DateTime, Effect, Layer, Schema } from "effect"
+import { DateTime, Effect, Layer, Result, Schema } from "effect"
 
 import type { CronMonitorId } from "../model.ts"
-import { validateCronMonitorConfig } from "../schedule.ts"
+import { parseCronMonitorConfig } from "../schedule.ts"
 import { CronMonitorStore } from "../service.ts"
 import { cronCheckIns, cronIncidents, cronMonitorEnvironments, cronMonitors } from "../tables.ts"
 import { executeSweepMissed, executeSweepTimeouts } from "./clock.ts"
@@ -119,7 +119,11 @@ export const cronMonitorStoreLayer = Layer.effect(
 
       create: Effect.fn("CronMonitorStore.create")(function* (projectId, input) {
         const db = yield* Db
-        const config = yield* validateCronMonitorConfig(input.config)
+        const parsedConfig = parseCronMonitorConfig(input.config)
+        if (Result.isFailure(parsedConfig)) {
+          return yield* new InvalidError({ detail: parsedConfig.failure })
+        }
+        const config = parsedConfig.success.normalized
         const slug = input.slug ?? slugifyMonitorSlug(input.name)
         if (slug.length === 0) {
           return yield* new InvalidError({ detail: "无法从名称生成有效 Slug，请手动指定" })
@@ -149,7 +153,11 @@ export const cronMonitorStoreLayer = Layer.effect(
       update: Effect.fn("CronMonitorStore.update")(function* (projectId, monitorId, input) {
         const db = yield* Db
         yield* requireMonitorExists(db, projectId, monitorId)
-        const config = yield* validateCronMonitorConfig(input.config)
+        const parsedConfig = parseCronMonitorConfig(input.config)
+        if (Result.isFailure(parsedConfig)) {
+          return yield* new InvalidError({ detail: parsedConfig.failure })
+        }
+        const config = parsedConfig.success.normalized
         yield* ensureSlugAvailable(db, projectId, input.slug, monitorId)
         const actions = yield* encodeActions(input.alert_actions).pipe(atDecode)
         const now = DateTime.toDate(yield* DateTime.now)

@@ -8,12 +8,16 @@ export const asRecord = (value: unknown): Option.Option<Record<string, unknown>>
 
 export const asArray = (value: unknown): readonly unknown[] => (Array.isArray(value) ? value : [])
 
-export const asText = (value: unknown): Option.Option<string> => {
-  if (typeof value === "string") return value === "" ? Option.none() : Option.some(value)
-  if (typeof value === "number" || typeof value === "boolean") return Option.some(String(value))
-  if (value === null || value === undefined) return Option.none()
-  return Option.some(JSON.stringify(value))
+export const toDisplayText = (value: unknown): string | undefined => {
+  if (typeof value === "string") return value === "" ? undefined : value
+  if (typeof value === "number" || typeof value === "boolean") return String(value)
+  if (value === null || value === undefined) return undefined
+  const encoded = JSON.stringify(value)
+  return encoded === "" ? undefined : encoded
 }
+
+export const asText = (value: unknown): Option.Option<string> =>
+  Option.fromUndefinedOr(toDisplayText(value))
 
 export const definedValue = (value: unknown): Option.Option<unknown> =>
   value === undefined || value === null ? Option.none() : Option.some(value)

@@ -1,6 +1,6 @@
 import { assert } from "@effect/vitest"
 import { Db } from "@watchpost/postgres"
-import { ProjectIdSchema, type ProjectId } from "@watchpost/projects"
+import { ConfigPatch, ProjectIdSchema, type ProjectId } from "@watchpost/projects"
 import { projectStoreLayer } from "@watchpost/projects/db"
 import { ProjectStore } from "@watchpost/projects/service"
 import { webCryptoLayer } from "@watchpost/runtime/runtime"
@@ -48,9 +48,9 @@ withTestPostgresLayer(
         assert.strictEqual(first.revision, 1)
 
         yield* store.updateConfig(p1, {
-          projectRoot: Option.none(),
-          eventQuotaPerHour: Option.none(),
-          transactionQuotaPerHour: Option.none(),
+          projectRoot: ConfigPatch.keep(),
+          eventQuotaPerHour: ConfigPatch.keep(),
+          transactionQuotaPerHour: ConfigPatch.keep(),
           allowedDomains: Option.some(["allowed.example"]),
           filters: Option.none(),
         })

@@ -1,5 +1,4 @@
 import type { StoredEvent } from "@watchpost/contract"
-import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
 import { sdkFrom } from "./event-view.ts"
@@ -9,35 +8,21 @@ import { KeyValueCard, KeyValueRow, KeyValueValue } from "./KeyValue.tsx"
 export function EventSdk({ event }: { readonly event: StoredEvent }) {
   const { t } = useTranslation("issues")
   const sdk = sdkFrom(event.raw)
-  return Option.match(sdk, {
-    onNone: () => null,
-    onSome: (view) => (
-      <EventSection
-        id="sdk"
-        title={t("detail.event.sdk")}
-        persistKey="sdk"
-        initialCollapse
-        deferred
-      >
-        <KeyValueCard variant="label">
-          {Option.match(view.name, {
-            onNone: () => null,
-            onSome: (name) => (
-              <KeyValueRow label={t("detail.event.name")} variant="label">
-                <KeyValueValue value={name} />
-              </KeyValueRow>
-            ),
-          })}
-          {Option.match(view.version, {
-            onNone: () => null,
-            onSome: (version) => (
-              <KeyValueRow label={t("detail.event.version")} variant="label">
-                <KeyValueValue value={version} />
-              </KeyValueRow>
-            ),
-          })}
-        </KeyValueCard>
-      </EventSection>
-    ),
-  })
+  if (sdk === undefined) return null
+  return (
+    <EventSection id="sdk" title={t("detail.event.sdk")} persistKey="sdk" initialCollapse deferred>
+      <KeyValueCard variant="label">
+        {sdk.name !== undefined && (
+          <KeyValueRow label={t("detail.event.name")} variant="label">
+            <KeyValueValue value={sdk.name} />
+          </KeyValueRow>
+        )}
+        {sdk.version !== undefined && (
+          <KeyValueRow label={t("detail.event.version")} variant="label">
+            <KeyValueValue value={sdk.version} />
+          </KeyValueRow>
+        )}
+      </KeyValueCard>
+    </EventSection>
+  )
 }

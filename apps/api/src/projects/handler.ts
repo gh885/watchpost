@@ -3,7 +3,7 @@ import { DeniedError, InvalidError } from "@watchpost/failure"
 import { roleHasScope } from "@watchpost/identity"
 import { requireOrganizationTeams } from "@watchpost/identity/service"
 import { Database } from "@watchpost/postgres"
-import type { ProjectKey, ProjectSummary } from "@watchpost/projects"
+import { ConfigPatch, type ProjectKey, type ProjectSummary } from "@watchpost/projects"
 import { ProjectKeyStore, ProjectStore } from "@watchpost/projects/service"
 import { Effect, Option } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
@@ -157,9 +157,9 @@ export const projectsHandlers = HttpApiBuilder.group(api, "projects", (handlers)
           Effect.gen(function* () {
             const project = yield* store.get(projectId)
             const result = yield* store.updateConfig(projectId, {
-              projectRoot: opt(payload.projectRoot),
-              eventQuotaPerHour: opt(payload.eventQuotaPerHour),
-              transactionQuotaPerHour: opt(payload.transactionQuotaPerHour),
+              projectRoot: ConfigPatch.fromOption(opt(payload.projectRoot)),
+              eventQuotaPerHour: ConfigPatch.fromOption(opt(payload.eventQuotaPerHour)),
+              transactionQuotaPerHour: ConfigPatch.fromOption(opt(payload.transactionQuotaPerHour)),
               allowedDomains: opt(payload.allowedDomains),
               filters: hasFilterChange ? opt(payload.filters) : Option.none(),
             })

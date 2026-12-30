@@ -3,7 +3,6 @@ import { IconSettings } from "@sentry/icons/settings"
 import { Link } from "@tanstack/react-router"
 import type { ProjectId, StoredEvent } from "@watchpost/contract"
 import { cn } from "cn"
-import { Option } from "effect"
 import type { TFunction } from "i18next"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
@@ -358,14 +357,9 @@ export function EventStackTrace({
             <AlertDescription>
               <ul className="flex flex-col gap-1 text-xs">
                 {diagnostics.map((d) => (
-                  <li
-                    key={`${d.code}-${Option.getOrElse(d.filename, () => "")}`}
-                    className="flex flex-wrap gap-1.5"
-                  >
+                  <li key={`${d.code}-${d.filename ?? ""}`} className="flex flex-wrap gap-1.5">
                     <span className="text-foreground">{diagnosticMessage(t, d.code)}</span>
-                    <span className="font-mono text-muted-foreground">
-                      {Option.getOrElse(d.filename, () => "")}
-                    </span>
+                    <span className="font-mono text-muted-foreground">{d.filename ?? ""}</span>
                   </li>
                 ))}
               </ul>

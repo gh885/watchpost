@@ -27,4 +27,5 @@ export {
   type Slug,
   type TeamId,
 } from "./project/model.ts"
+export { ConfigPatch } from "./project/patch.ts"
 export { ProjectKeySchema, PublicKeySchema, dsnOf, type ProjectKey } from "./key/model.ts"

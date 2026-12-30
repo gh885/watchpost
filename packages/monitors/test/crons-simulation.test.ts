@@ -1,6 +1,6 @@
 import { assert, describe, it } from "@effect/vitest"
 import { runSimulations, simulationSeeds } from "@watchpost/testing/simulation"
-import { Option } from "effect"
+import { Result } from "effect"
 
 import {
   computeNextCheckin,
@@ -11,10 +11,11 @@ import {
   getNextSchedule,
   getPrevSchedule,
   INTERVAL_UNIT_VALUES,
-  normalizeCrontabExpression,
+  parseCronMonitorConfig,
   type CronMonitorConfig,
   type CronSchedule,
   type IntervalUnit,
+  type ParsedCronMonitorConfig,
 } from "../src/index.ts"
 
 const TIMEZONES = [
@@ -49,6 +50,23 @@ const UNIT_LIMITS: Readonly<Record<IntervalUnit, number>> = {
   year: 5,
 }
 
+const parseConfig = (
+  timezone: string,
+  schedule: CronSchedule,
+  overrides: Partial<CronMonitorConfig> = {},
+): ParsedCronMonitorConfig =>
+  Result.getOrThrow(
+    parseCronMonitorConfig({
+      timezone,
+      schedule,
+      checkin_margin: DEFAULT_CHECKIN_MARGIN_MINUTES,
+      max_runtime: DEFAULT_MAX_RUNTIME_MINUTES,
+      failure_issue_threshold: DEFAULT_FAILURE_THRESHOLD,
+      recovery_threshold: DEFAULT_RECOVERY_THRESHOLD,
+      ...overrides,
+    }),
+  )
+
 const randomSchedule = (random: {
   pick: <T>(items: readonly T[]) => T
   nextRange: (min: number, max: number) => number
@@ -58,17 +76,16 @@ const randomSchedule = (random: {
     const unit = random.pick(INTERVAL_UNIT_VALUES)
     return { type: "interval", value: random.nextRange(1, UNIT_LIMITS[unit]), unit }
   }
-  const normalized = Option.getOrThrow(normalizeCrontabExpression(random.pick(CRONTABS)))
-  return { type: "crontab", value: normalized }
+  return { type: "crontab", value: random.pick(CRONTABS) }
 }
 
 describe("Cron 调度边界", () => {
   it("UTC 每日 02:30 连续两天各前进 24 小时", () => {
-    const schedule: CronSchedule = { type: "crontab", value: "30 2 * * *" }
-    const first = getNextSchedule(1_704_067_200, schedule, "UTC")
+    const config = parseConfig("UTC", { type: "crontab", value: "30 2 * * *" })
+    const first = getNextSchedule(1_704_067_200, config)
 
     assert.strictEqual(first, 1_704_076_200)
-    assert.strictEqual(getNextSchedule(first, schedule, "UTC"), 1_704_076_200 + 86_400)
+    assert.strictEqual(getNextSchedule(first, config), 1_704_076_200 + 86_400)
   })
 })
 
@@ -81,6 +98,7 @@ describe("Cron 调度确定性模拟", () => {
       run: (simulation) => {
         const schedule = randomSchedule(simulation.random)
         const timezone = simulation.random.pick(TIMEZONES)
+        const config = parseConfig(timezone, schedule)
         simulation.clock.advance(simulation.random.nextRange(0, 365 * 24 * 3600))
 
         const origin = simulation.clock.nowSeconds()
@@ -91,38 +109,30 @@ describe("Cron 调度确定性模拟", () => {
           const backReference = origin - simulation.random.nextRange(1, 86_400)
           const floorOrigin = Math.floor(origin / 60) * 60
           assert.strictEqual(
-            getPrevSchedule(origin, backReference, schedule, timezone),
+            getPrevSchedule(origin, backReference, config),
             floorOrigin,
             "参考时间早于起始时间时回推起点不得超出起始分钟",
           )
         }
 
         for (let step = 0; step < 12; step += 1) {
-          const next = getNextSchedule(cursor, schedule, timezone)
+          const next = getNextSchedule(cursor, config)
           simulation.record(`next ${cursor} -> ${next}`)
 
           assert.isTrue(Number.isSafeInteger(next), "下次调度时间必须是安全整数")
           assert.strictEqual(next % 60, 0, "下次调度时间必须落在整分钟")
           assert.isAbove(next, cursor, "下次调度时间必须严格晚于参考时间")
 
-          const prev = getPrevSchedule(origin, next, schedule, timezone)
+          const prev = getPrevSchedule(origin, next, config)
           simulation.record(`prev(${origin}, ${next}) -> ${prev}`)
           assert.isAtMost(prev, cursor, "下次调度时间之前的上一个调度不得晚于当前参考时间")
           assert.isBelow(prev, next, "上一个调度必须严格早于下次调度")
           assert.strictEqual(
-            getNextSchedule(prev, schedule, timezone),
+            getNextSchedule(prev, config),
             next,
             "从上一个调度前推必须回到同一下次调度",
           )
 
-          const config: CronMonitorConfig = {
-            timezone,
-            schedule,
-            checkin_margin: DEFAULT_CHECKIN_MARGIN_MINUTES,
-            max_runtime: DEFAULT_MAX_RUNTIME_MINUTES,
-            failure_issue_threshold: DEFAULT_FAILURE_THRESHOLD,
-            recovery_threshold: DEFAULT_RECOVERY_THRESHOLD,
-          }
           const window = computeNextCheckin(cursor, config)
           assert.strictEqual(window.nextCheckin, next)
           assert.strictEqual(
@@ -143,12 +153,12 @@ describe("Cron 调度确定性模拟", () => {
     const floorStart = Math.floor(start / 60) * 60
     for (const unit of ["month", "year"] as const) {
       for (const value of [1, 2, 3, 12]) {
-        const schedule: CronSchedule = { type: "interval", value, unit }
+        const config = parseConfig("UTC", { type: "interval", value, unit })
         let cursor = start
         for (let step = 0; step < 24; step += 1) {
-          const next = getNextSchedule(cursor, schedule, "UTC")
+          const next = getNextSchedule(cursor, config)
           assert.isAbove(next, cursor, `${unit} ${value} 下一次调度必须前进`)
-          const prev = getPrevSchedule(start, next, schedule, "UTC")
+          const prev = getPrevSchedule(start, next, config)
           assert.strictEqual(
             prev,
             step === 0 ? floorStart : cursor,
@@ -161,37 +171,33 @@ describe("Cron 调度确定性模拟", () => {
   })
 
   it("各时区每日调度不回退且可逆", () => {
-    const schedule: CronSchedule = { type: "crontab", value: "30 2 * * *" }
     for (const timezone of TIMEZONES) {
+      const config = parseConfig(timezone, { type: "crontab", value: "30 2 * * *" })
       let cursor = 1_704_067_200
       for (let day = 0; day < 370; day += 1) {
-        const next = getNextSchedule(cursor, schedule, timezone)
+        const next = getNextSchedule(cursor, config)
         assert.isAbove(next, cursor, `${timezone} 在 ${cursor} 的每日调度必须前进`)
-        const prev = getPrevSchedule(cursor, next, schedule, timezone)
-        assert.strictEqual(getNextSchedule(prev, schedule, timezone), next)
+        const prev = getPrevSchedule(cursor, next, config)
+        assert.strictEqual(getNextSchedule(prev, config), next)
         cursor = next
       }
     }
   })
 
-  it("非法 crontab 归一化被拒且回退到相邻分钟", () => {
-    assert.deepStrictEqual(Option.getOrThrow(normalizeCrontabExpression("@yearly")), "0 0 1 1 *")
-    for (const invalid of ["", "* * * *", "* * * * * *", "@unknown", "not a cron"]) {
-      assert.isTrue(Option.isNone(normalizeCrontabExpression(invalid)), `应拒绝：${invalid}`)
-    }
+  it("解析归一化非标准 crontab 并拒绝非法计划", () => {
+    const parsed = parseConfig("UTC", { type: "crontab", value: "@yearly" })
+    assert.deepStrictEqual(parsed.normalized.schedule, { type: "crontab", value: "0 0 1 1 *" })
 
-    const invalidSchedule: CronSchedule = { type: "crontab", value: "not a cron" }
-    const reference = 1_700_000_030
-    const floorReference = Math.floor(reference / 60) * 60
-    assert.strictEqual(
-      getNextSchedule(reference, invalidSchedule, "UTC"),
-      floorReference + 60,
-      "非法 crontab 回退为下一分钟",
-    )
-    assert.strictEqual(
-      getPrevSchedule(reference, reference, invalidSchedule, "UTC"),
-      floorReference,
-      "非法 crontab 回退为当前分钟",
-    )
+    for (const invalid of ["", "* * * *", "* * * * * *", "@unknown", "not a cron"]) {
+      const result = parseCronMonitorConfig({
+        schedule: { type: "crontab", value: invalid },
+        timezone: "UTC",
+        checkin_margin: DEFAULT_CHECKIN_MARGIN_MINUTES,
+        max_runtime: DEFAULT_MAX_RUNTIME_MINUTES,
+        failure_issue_threshold: DEFAULT_FAILURE_THRESHOLD,
+        recovery_threshold: DEFAULT_RECOVERY_THRESHOLD,
+      })
+      assert.isTrue(Result.isFailure(result), `应拒绝：${invalid}`)
+    }
   })
 })

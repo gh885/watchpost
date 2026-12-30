@@ -45,12 +45,7 @@ const triggerClockFailure = Effect.fnUntraced(function* (
     row.config,
     row.alertActions,
   )
-  const referenceAt = getPrevSchedule(
-    input.checkinAt,
-    input.nowSeconds,
-    parsed.config.schedule,
-    parsed.config.timezone,
-  )
+  const referenceAt = getPrevSchedule(input.checkinAt, input.nowSeconds, parsed.config)
   const ctx: LockedMonitorContext = {
     monitorId: parsed.monitorId,
     projectId: parsed.projectId,

@@ -8,6 +8,7 @@ import { ingestItemQueueLayer, ingestQueueLayer } from "@watchpost/inbox/db"
 import { COMMIT_WINDOW_SECONDS } from "@watchpost/issues"
 import { actionLogLayer } from "@watchpost/issues/db"
 import {
+  ConfigPatch,
   dsnOf,
   OrganizationIdSchema,
   ProjectIdSchema,
@@ -210,9 +211,9 @@ export const provisionBaseTenant = (
     if (options?.eventQuotaPerHour !== undefined) {
       yield* configureProject({
         projectId,
-        projectRoot: Option.none(),
-        eventQuotaPerHour: Option.some(Option.some(options.eventQuotaPerHour)),
-        transactionQuotaPerHour: Option.none(),
+        projectRoot: ConfigPatch.keep(),
+        eventQuotaPerHour: ConfigPatch.set(options.eventQuotaPerHour),
+        transactionQuotaPerHour: ConfigPatch.keep(),
       })
     }
 

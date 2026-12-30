@@ -69,19 +69,25 @@ const filtersPatch = (filters: InboundFiltersPatch) => ({
     : {}),
 })
 
-export const projectConfigPatch = (input: UpdateProjectConfigInput) => ({
-  ...(Option.isSome(input.projectRoot)
-    ? { projectRoot: Option.getOrNull(input.projectRoot.value) }
-    : {}),
-  ...(Option.isSome(input.eventQuotaPerHour)
-    ? { eventQuotaPerHour: Option.getOrNull(input.eventQuotaPerHour.value) }
-    : {}),
-  ...(Option.isSome(input.transactionQuotaPerHour)
-    ? { transactionQuotaPerHour: Option.getOrNull(input.transactionQuotaPerHour.value) }
-    : {}),
-  ...(Option.isSome(input.allowedDomains)
-    ? { allowedDomains: cleanPatterns(input.allowedDomains.value) }
-    : {}),
-  ...(Option.isSome(input.filters) ? filtersPatch(input.filters.value) : {}),
-  configRevision: sql`${projects.configRevision} + 1`,
-})
+import type { ConfigPatch } from "./patch.ts"
+
+const patchValue = <A>(patch: ConfigPatch<A>): { readonly value?: A | null } => {
+  if (patch._tag === "Keep") return {}
+  return { value: patch._tag === "Set" ? patch.value : null }
+}
+
+export const projectConfigPatch = (input: UpdateProjectConfigInput) => {
+  const projectRoot = patchValue(input.projectRoot)
+  const eventQuota = patchValue(input.eventQuotaPerHour)
+  const transactionQuota = patchValue(input.transactionQuotaPerHour)
+  return {
+    ...("value" in projectRoot ? { projectRoot: projectRoot.value } : {}),
+    ...("value" in eventQuota ? { eventQuotaPerHour: eventQuota.value } : {}),
+    ...("value" in transactionQuota ? { transactionQuotaPerHour: transactionQuota.value } : {}),
+    ...(Option.isSome(input.allowedDomains)
+      ? { allowedDomains: cleanPatterns(input.allowedDomains.value) }
+      : {}),
+    ...(Option.isSome(input.filters) ? filtersPatch(input.filters.value) : {}),
+    configRevision: sql`${projects.configRevision} + 1`,
+  }
+}
