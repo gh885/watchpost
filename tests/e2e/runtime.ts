@@ -4,7 +4,7 @@ import { Context, Effect, Exit, Layer, ManagedRuntime, References, Scope } from 
 import { sendEnvelope } from "../shared/envelope.ts"
 import {
   acquireAppStack,
-  flushActionLogCommitWindow,
+  backdateActionLogPastCommitWindow,
   provisionBaseTenant,
   startWorkersInScope,
   type BaseTenant,
@@ -26,7 +26,7 @@ class BrowserRuntime extends Context.Service<
     readonly targetApp: TargetAppController
     readonly startTestWorkers: Effect.Effect<Scope.Closeable>
     readonly provisionTenant: (options?: ProvisionTenantOptions) => Effect.Effect<Tenant>
-    readonly flushActionLogWindow: Effect.Effect<void>
+    readonly backdateActionLogPastCommitWindow: Effect.Effect<void>
   }
 >()("watchpost/tests/e2e/BrowserRuntime") {}
 
@@ -54,7 +54,9 @@ const buildRuntimeLayer = Layer.effect(
         return testScope
       }),
       provisionTenant: (options) => provisionBaseTenant(stack, options),
-      flushActionLogWindow: flushActionLogCommitWindow.pipe(Effect.provideContext(stack.context)),
+      backdateActionLogPastCommitWindow: backdateActionLogPastCommitWindow.pipe(
+        Effect.provideContext(stack.context),
+      ),
     })
   }),
 )
@@ -66,8 +68,12 @@ const suiteLayer = Layer.provideMerge(buildRuntimeLayer, testPostgresLayer).pipe
 export const createE2ERuntime = async () => {
   const runtime = ManagedRuntime.make(suiteLayer)
   try {
-    const { startTestWorkers, provisionTenant, flushActionLogWindow, ...endpoints } =
-      await runtime.runPromise(BrowserRuntime.use(Effect.succeed))
+    const {
+      startTestWorkers,
+      provisionTenant,
+      backdateActionLogPastCommitWindow: backdate,
+      ...endpoints
+    } = await runtime.runPromise(BrowserRuntime.use(Effect.succeed))
 
     return {
       ...endpoints,
@@ -77,7 +83,7 @@ export const createE2ERuntime = async () => {
       },
       provisionTenant: (options?: ProvisionTenantOptions) =>
         runtime.runPromise(provisionTenant(options)),
-      flushActionLogWindow: () => runtime.runPromise(flushActionLogWindow),
+      backdateActionLogPastCommitWindow: () => runtime.runPromise(backdate),
       sendEnvelope: (projectId: string, publicKey: string, body: string) =>
         sendEnvelope(endpoints.relayUrl, projectId, publicKey, body),
       dispose: () => runtime.dispose(),

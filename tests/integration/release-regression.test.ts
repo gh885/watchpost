@@ -26,8 +26,7 @@ withEndToEnd("跨应用闭环：Issue 处置与「在下一个 Release 中解决
     () =>
       Effect.gen(function* () {
         const env = yield* EndToEndEnv
-        const tenant = yield* env.provisionTenant()
-        const client = yield* env.forTenant(tenant)
+        const { tenant, client } = yield* env.newTenant()
 
         const send = Effect.fnUntraced(function* (
           eventId: EventId,
@@ -39,7 +38,10 @@ withEndToEnd("跨应用闭环：Issue 处置与「在下一个 Release 中解决
         })
 
         yield* send(makeEventId(0x301), "1.0.0", -60)
-        const initial = yield* client.waitForIssue("首条 1.0.0 事件建立 Issue")
+        const initial = yield* client.waitForIssue(
+          "首条 1.0.0 事件建立 Issue",
+          (issues) => issues[0],
+        )
         assert.strictEqual(initial.count, 1)
         assert.strictEqual(initial.status, "unresolved")
 

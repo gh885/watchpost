@@ -50,8 +50,7 @@ withEndToEnd("跨应用闭环：SDK 与 Gzip Envelope 接入、脱敏、归组�
   test.effect("真实 @sentry/node SDK 直连 Relay 上报后落库、脱敏并可通过 API 完整读取", () =>
     Effect.gen(function* () {
       const env = yield* EndToEndEnv
-      const tenant = yield* env.provisionTenant()
-      const client = yield* env.forTenant(tenant)
+      const { tenant, client } = yield* env.newTenant()
 
       const sent = yield* sendWithNodeSdk(tenant.dsn)
       assert.isTrue(sent.flushed, "SDK flush 应成功送达本地 Relay")
@@ -104,8 +103,7 @@ withEndToEnd("跨应用闭环：SDK 与 Gzip Envelope 接入、脱敏、归组�
   test.effect("Gzip Envelope 同源错误归入同一 Issue，重复 event_id 幂等不重复计数", () =>
     Effect.gen(function* () {
       const env = yield* EndToEndEnv
-      const tenant = yield* env.provisionTenant()
-      const client = yield* env.forTenant(tenant)
+      const { tenant, client } = yield* env.newTenant()
       const now = yield* nowSeconds
 
       const postGzip = Effect.fnUntraced(function* (eventId: EventId, timestamp: number) {

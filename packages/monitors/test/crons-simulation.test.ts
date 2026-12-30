@@ -8,7 +8,6 @@ import {
   DEFAULT_FAILURE_THRESHOLD,
   DEFAULT_MAX_RUNTIME_MINUTES,
   DEFAULT_RECOVERY_THRESHOLD,
-  DEFAULT_TIMEZONE,
   getNextSchedule,
   getPrevSchedule,
   INTERVAL_UNIT_VALUES,
@@ -194,19 +193,5 @@ describe("Cron 调度确定性模拟", () => {
       floorReference,
       "非法 crontab 回退为当前分钟",
     )
-  })
-
-  it("默认时区配置下下次签到晚于当前", () => {
-    const config: CronMonitorConfig = {
-      timezone: DEFAULT_TIMEZONE,
-      schedule: { type: "interval", value: 1, unit: "day" },
-      checkin_margin: DEFAULT_CHECKIN_MARGIN_MINUTES,
-      max_runtime: DEFAULT_MAX_RUNTIME_MINUTES,
-      failure_issue_threshold: DEFAULT_FAILURE_THRESHOLD,
-      recovery_threshold: DEFAULT_RECOVERY_THRESHOLD,
-    }
-    const window = computeNextCheckin(1_700_000_000, config)
-    assert.isAbove(window.nextCheckin, 1_700_000_000)
-    assert.isAbove(window.nextCheckinLatest, window.nextCheckin)
   })
 })

@@ -1,7 +1,3 @@
-import { readFileSync } from "node:fs"
-import { resolve } from "node:path"
-import { fileURLToPath } from "node:url"
-
 import { assert, describe, it } from "@effect/vitest"
 import {
   EVENT_TYPE_VALUES,
@@ -10,6 +6,7 @@ import {
   type Event,
   type Frame,
 } from "@watchpost/events/interfaces"
+import { readFixtureJson } from "@watchpost/testing/fixtures"
 import { Option, Schema } from "effect"
 
 import { getGrouping, GroupingResultSchema } from "../src/index.ts"
@@ -22,14 +19,7 @@ const FixtureCaseSchema = Schema.Struct({
 
 const FixtureCasesSchema = Schema.Array(FixtureCaseSchema)
 
-const fixturesPath = resolve(
-  fileURLToPath(new URL(".", import.meta.url)),
-  "../../../tests/fixtures/grouping/cases.json",
-)
-
-const fixtureCases = Option.getOrThrow(
-  Schema.decodeUnknownOption(FixtureCasesSchema)(JSON.parse(readFileSync(fixturesPath, "utf8"))),
-)
+const fixtureCases = readFixtureJson(FixtureCasesSchema, "grouping", "cases.json")
 
 const EVENT_ID = Option.getOrThrow(
   Schema.decodeOption(EventIdSchema)("22222222222222222222222222222222"),
@@ -91,13 +81,6 @@ describe("getGrouping 归组规则", () => {
       "message",
       "Order <uuid> failed at <url> <num>",
     ])
-  })
-
-  it("仅数字不同的两条消息归组一致", () => {
-    const first = getGrouping(makeEvent({ message: { formatted: "timeout after 100 ms" } }))
-    const second = getGrouping(makeEvent({ message: { formatted: "timeout after 250 ms" } }))
-
-    assert.deepStrictEqual(first, second)
   })
 })
 

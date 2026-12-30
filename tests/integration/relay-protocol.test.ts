@@ -44,8 +44,7 @@ withEndToEnd("跨应用闭环：Relay 协议边界、鉴权、过滤、时钟漂
     test.effect("鉴权缺失、版本不兼容与坏 envelope/载荷返回 RFC 9457 problem 并记非法用量", () =>
       Effect.gen(function* () {
         const env = yield* EndToEndEnv
-        const tenant = yield* env.provisionTenant()
-        const client = yield* env.forTenant(tenant)
+        const { tenant, client } = yield* env.newTenant()
 
         const unauthenticated = yield* client.sendEnvelope(
           buildEventEnvelope(
@@ -106,8 +105,7 @@ withEndToEnd("跨应用闭环：Relay 协议边界、鉴权、过滤、时钟漂
     test.effect("超 100 item、超大请求体与超大事件载荷分别按协议拒绝并记对应原因", () =>
       Effect.gen(function* () {
         const env = yield* EndToEndEnv
-        const tenant = yield* env.provisionTenant()
-        const client = yield* env.forTenant(tenant)
+        const { tenant, client } = yield* env.newTenant()
         const problemSchema = Schema.Struct({ type: Schema.String, detail: Schema.String })
 
         const tooMany = buildEnvelope(
@@ -164,8 +162,7 @@ withEndToEnd("跨应用闭环：Relay 协议边界、鉴权、过滤、时钟漂
       () =>
         Effect.gen(function* () {
           const env = yield* EndToEndEnv
-          const tenant = yield* env.provisionTenant({ eventQuotaPerHour: 1 })
-          const client = yield* env.forTenant(tenant)
+          const { tenant, client } = yield* env.newTenant({ eventQuotaPerHour: 1 })
           const now = yield* nowSeconds
 
           yield* client.api.projects.updateProjectConfig({
@@ -234,8 +231,7 @@ withEndToEnd("跨应用闭环：Relay 协议边界、鉴权、过滤、时钟漂
     test.effect("sent_at 触发时钟漂移修正，超龄事件不修正必拒绝", () =>
       Effect.gen(function* () {
         const env = yield* EndToEndEnv
-        const tenant = yield* env.provisionTenant()
-        const client = yield* env.forTenant(tenant)
+        const { client } = yield* env.newTenant()
         const now = yield* nowSeconds
 
         const oldSeconds = now - 100 * DAY_SECONDS
@@ -277,8 +273,7 @@ withEndToEnd("跨应用闭环：Relay 协议边界、鉴权、过滤、时钟漂
     test.effect("Ping 端点鉴权后直写监控状态、拒绝重复终态签到并按结果记录用量", () =>
       Effect.gen(function* () {
         const env = yield* EndToEndEnv
-        const tenant = yield* env.provisionTenant()
-        const client = yield* env.forTenant(tenant)
+        const { tenant, client } = yield* env.newTenant()
 
         const monitor = yield* client.api.monitors.createCronMonitor({
           params: { projectId: tenant.projectId },

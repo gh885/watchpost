@@ -5,7 +5,7 @@ import { decodeJson, expectSome, nowSeconds, waitUntil } from "@watchpost/testin
 import { Effect, Option } from "effect"
 
 import { buildEventEnvelope, makeEventId, messagePayload } from "../shared/envelope.ts"
-import { flushActionLogCommitWindow } from "../shared/stack.ts"
+import { backdateActionLogPastCommitWindow } from "../shared/stack.ts"
 import { EndToEndEnv, type TenantClient, withEndToEnd } from "./harness.ts"
 
 const createRule = (client: TenantClient, projectId: ProjectId, name: string, url: string) =>
@@ -48,14 +48,13 @@ withEndToEnd("跨应用闭环：告警规则、事实流求值、Webhook 投递�
     () =>
       Effect.gen(function* () {
         const env = yield* EndToEndEnv
-        const tenant = yield* env.provisionTenant()
-        const client = yield* env.forTenant(tenant)
+        const { tenant, client } = yield* env.newTenant()
 
         const rule = yield* createRule(client, tenant.projectId, "新问题即时告警", env.webhook.url)
         const eventId = makeEventId(0x401)
         yield* sendEvent(client, eventId, "payment gateway unreachable")
         yield* client.waitForEvent(eventId)
-        yield* flushActionLogCommitWindow
+        yield* backdateActionLogPastCommitWindow
 
         const delivered = yield* waitDelivery(
           client,
@@ -96,15 +95,14 @@ withEndToEnd("跨应用闭环：告警规则、事实流求值、Webhook 投递�
   test.effect("Webhook 返回 400 直接进入终态 failed 不重试，经 API 手动重试后投递成功", () =>
     Effect.gen(function* () {
       const env = yield* EndToEndEnv
-      const tenant = yield* env.provisionTenant()
-      const client = yield* env.forTenant(tenant)
+      const { tenant, client } = yield* env.newTenant()
       env.webhook.enqueueStatuses([400, 200])
       yield* createRule(client, tenant.projectId, "终态与手动重试验证", env.webhook.url)
 
       const eventId = makeEventId(0x402)
       yield* sendEvent(client, eventId, "webhook terminal 400 check")
       yield* client.waitForEvent(eventId)
-      yield* flushActionLogCommitWindow
+      yield* backdateActionLogPastCommitWindow
 
       const failed = yield* waitDelivery(
         client,

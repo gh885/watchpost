@@ -27,8 +27,7 @@ withEndToEnd("跨应用闭环：Release CLI 协议转换、输入校验与删除
     () =>
       Effect.gen(function* () {
         const env = yield* EndToEndEnv
-        const tenant = yield* env.provisionTenant()
-        const client = yield* env.forTenant(tenant)
+        const { tenant, client } = yield* env.newTenant()
         const cliPath = (suffix: string) =>
           `/api/0/organizations/${encodeURIComponent(tenant.organizationSlug)}${suffix}`
         const releaseSummary = (version: string) =>
@@ -177,8 +176,7 @@ withEndToEnd("跨应用闭环：Release CLI 协议转换、输入校验与删除
     () =>
       Effect.gen(function* () {
         const env = yield* EndToEndEnv
-        const tenant = yield* env.provisionTenant()
-        const client = yield* env.forTenant(tenant)
+        const { tenant, client } = yield* env.newTenant()
         const cliReleasePath = `/api/0/organizations/${encodeURIComponent(tenant.organizationSlug)}/releases/2.6.0/`
 
         const payload = errorPayload({

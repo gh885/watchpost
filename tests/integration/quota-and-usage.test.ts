@@ -18,8 +18,7 @@ withEndToEnd(
     test.effect("超额返回 429 与限流头、不吞 client_report，项目级与组织级用量完全一致", () =>
       Effect.gen(function* () {
         const env = yield* EndToEndEnv
-        const tenant = yield* env.provisionTenant({ eventQuotaPerHour: 1 })
-        const client = yield* env.forTenant(tenant)
+        const { tenant, client } = yield* env.newTenant({ eventQuotaPerHour: 1 })
 
         const now = yield* nowSeconds
         const acceptedId = makeEventId(0x501)

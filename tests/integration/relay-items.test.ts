@@ -53,8 +53,7 @@ withEndToEnd("跨应用闭环：Relay Envelope 非 event item 路由与落库", 
   test.effect("attachment 与 feedback item 经项队列由 worker 落库并可查询下载", () =>
     Effect.gen(function* () {
       const env = yield* EndToEndEnv
-      const tenant = yield* env.provisionTenant()
-      const client = yield* env.forTenant(tenant)
+      const { tenant, client } = yield* env.newTenant()
       const now = yield* nowSeconds
       const eventId = makeEventId(0x811)
       const attachmentBytes = encoder.encode("first line\nsecond line")
@@ -136,8 +135,7 @@ withEndToEnd("跨应用闭环：Relay Envelope 非 event item 路由与落库", 
   test.effect("check_in item 经项队列异步更新已有监控签到并记录 monitor 用量", () =>
     Effect.gen(function* () {
       const env = yield* EndToEndEnv
-      const tenant = yield* env.provisionTenant()
-      const client = yield* env.forTenant(tenant)
+      const { tenant, client } = yield* env.newTenant()
       const monitor = yield* client.api.monitors.createCronMonitor({
         params: { projectId: tenant.projectId },
         payload: {
@@ -193,8 +191,7 @@ withEndToEnd("跨应用闭环：Relay Envelope 非 event item 路由与落库", 
   test.effect("attachment 缺少有效事件 ID 返回 400 并记 invalid/missing_event_id", () =>
     Effect.gen(function* () {
       const env = yield* EndToEndEnv
-      const tenant = yield* env.provisionTenant()
-      const client = yield* env.forTenant(tenant)
+      const { tenant, client } = yield* env.newTenant()
 
       const response = yield* client.sendEnvelope(
         buildEnvelopeBytes({}, [

@@ -1,8 +1,5 @@
-import { readFileSync } from "node:fs"
-import { resolve } from "node:path"
-import { fileURLToPath } from "node:url"
-
 import { assert, describe, it } from "@effect/vitest"
+import { readFixtureBytesSync } from "@watchpost/testing/fixtures"
 import { Option } from "effect"
 
 import {
@@ -17,14 +14,6 @@ import {
 } from "../src/symbolication/index.ts"
 
 const encoder = new TextEncoder()
-
-const fixturesDir = resolve(
-  fileURLToPath(new URL(".", import.meta.url)),
-  "../../../tests/fixtures/symbolication",
-)
-
-const readFixture = (name: string): Uint8Array =>
-  new Uint8Array(readFileSync(resolve(fixturesDir, name)))
 
 const makeBundle = (
   entries: readonly BundleEntry[],
@@ -86,9 +75,9 @@ describe("symbolicateStacktrace 冻结语料与列号约定回归", () => {
         },
       ],
       {
-        "_/_/assets/file.min.js.map": readFixture("standard.js.map"),
-        "_/_/assets/foo/file1.js": readFixture("file1.js"),
-        "_/_/assets/foo/file2.js": readFixture("file2.js"),
+        "_/_/assets/file.min.js.map": readFixtureBytesSync("symbolication", "standard.js.map"),
+        "_/_/assets/foo/file1.js": readFixtureBytesSync("symbolication", "file1.js"),
+        "_/_/assets/foo/file2.js": readFixtureBytesSync("symbolication", "file2.js"),
       },
     )
 
@@ -146,7 +135,7 @@ describe("symbolicateStacktrace 冻结语料与列号约定回归", () => {
     const bundle = makeMapBundle(
       "dist/bundle.min.js.map",
       debugId,
-      readFixture("embedded.js.map"),
+      readFixtureBytesSync("symbolication", "embedded.js.map"),
       [
         {
           path: "src/checkout.ts",
@@ -200,7 +189,11 @@ describe("symbolicateStacktrace 冻结语料与列号约定回归", () => {
   it("支持分段索引 sourcemap（sections）并在不同 section 还原各自源码上下文", () => {
     const debugId = "33333333-3333-4333-8333-333333333333"
     const codeFile = "https://cdn.example/min.js"
-    const bundle = makeMapBundle("min.js.map", debugId, readFixture("indexed.js.map"))
+    const bundle = makeMapBundle(
+      "min.js.map",
+      debugId,
+      readFixtureBytesSync("symbolication", "indexed.js.map"),
+    )
 
     const result = symbolicateStacktrace(
       [
@@ -241,7 +234,11 @@ describe("symbolicateStacktrace 诊断与路径匹配", () => {
 
   it("匹配 Debug Image 但缺少行列号时报告 frame_without_debug_id 并保留原帧", () => {
     const frames: readonly Frame[] = [{ abs_path: codeFile }]
-    const bundle = makeMapBundle("std.map", debugId, readFixture("standard.js.map"))
+    const bundle = makeMapBundle(
+      "std.map",
+      debugId,
+      readFixtureBytesSync("symbolication", "standard.js.map"),
+    )
     const result = symbolicateStacktrace(frames, [{ codeFile, debugId }], () => Option.some(bundle))
 
     assert.deepStrictEqual(result.issues, [
@@ -285,7 +282,11 @@ describe("symbolicateStacktrace 诊断与路径匹配", () => {
 
   it("sourcemap 无法解析时报告 sourcemap_invalid 并保留原帧", () => {
     const frames: readonly Frame[] = [{ abs_path: codeFile, lineno: 1, colno: 1 }]
-    const bundle = makeMapBundle("bad.map", debugId, readFixture("malformed.js.map"))
+    const bundle = makeMapBundle(
+      "bad.map",
+      debugId,
+      readFixtureBytesSync("symbolication", "malformed.js.map"),
+    )
     const result = symbolicateStacktrace(frames, [{ codeFile, debugId }], () => Option.some(bundle))
 
     assert.deepStrictEqual(result.issues, [
@@ -300,7 +301,11 @@ describe("symbolicateStacktrace 诊断与路径匹配", () => {
 
   it("sourcemap 找不到行列位置时报告 position_not_found 并保留原帧", () => {
     const frames: readonly Frame[] = [{ abs_path: codeFile, lineno: 999, colno: 1 }]
-    const bundle = makeMapBundle("std.map", debugId, readFixture("standard.js.map"))
+    const bundle = makeMapBundle(
+      "std.map",
+      debugId,
+      readFixtureBytesSync("symbolication", "standard.js.map"),
+    )
     const result = symbolicateStacktrace(frames, [{ codeFile, debugId }], () => Option.some(bundle))
 
     assert.deepStrictEqual(result.issues, [
@@ -314,7 +319,11 @@ describe("symbolicateStacktrace 诊断与路径匹配", () => {
   })
 
   it("缺少源码时报告 source_missing，但仍还原帧位置并使用空上下文", () => {
-    const bundle = makeMapBundle("std.map", debugId, readFixture("standard.js.map"))
+    const bundle = makeMapBundle(
+      "std.map",
+      debugId,
+      readFixtureBytesSync("symbolication", "standard.js.map"),
+    )
     const result = symbolicateStacktrace(
       [{ filename: codeFile, lineno: 1, colno: 1 }],
       [{ codeFile, debugId }],
@@ -346,7 +355,11 @@ describe("symbolicateStacktrace 诊断与路径匹配", () => {
         colno: 1,
       },
     ]
-    const bundle = makeMapBundle("std.map", debugId, readFixture("standard.js.map"))
+    const bundle = makeMapBundle(
+      "std.map",
+      debugId,
+      readFixtureBytesSync("symbolication", "standard.js.map"),
+    )
     const result = symbolicateStacktrace(frames, [{ codeFile, debugId }], () => Option.some(bundle))
 
     assert.deepStrictEqual(result.issues, [
