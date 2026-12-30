@@ -1,8 +1,8 @@
 import { Db, atDatabase, msCursorEpoch, msTruncated, slicePage, toDate } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects"
-import { requireValidSearchDiagnostics } from "@watchpost/search"
+import { searchParseError } from "@watchpost/search"
 import { and, desc, eq, sql } from "drizzle-orm"
-import { Effect, Option } from "effect"
+import { Effect, Option, Result } from "effect"
 
 import { issueSearchEnvironments, parseIssueSearch } from "../../../search/parse.ts"
 import { issueProjection } from "../../codecs.ts"
@@ -21,8 +21,8 @@ export const listIssues = Effect.fn("IssueStore.list")(function* (
   const db = yield* Db
   const sort = Option.getOrUndefined(options.sort)
   const search = parseIssueSearch(options.search)
-  yield* requireValidSearchDiagnostics(search.diagnostics)
-  const parsed = search.parsed
+  if (Result.isFailure(search)) return yield* searchParseError(search.failure)
+  const parsed = search.success
   const window = yield* resolveWindow(options, true)
   const startDate = toDate(window.start)
   const referenceDate = toDate(window.end)

@@ -9,7 +9,7 @@ import {
   type IssueSearchSyntaxResult,
   type SearchExpressionNode,
 } from "@watchpost/search"
-import { Option, Schema } from "effect"
+import { Option, Result, Schema } from "effect"
 
 import { parseIssueSearch } from "../src/search/parse.ts"
 import { parseIssueSearchSyntax } from "../src/search/syntax.ts"
@@ -17,7 +17,8 @@ import { parseIssueSearchSyntax } from "../src/search/syntax.ts"
 const diagnosticTypes = (query: string) =>
   parseIssueSearchSyntax(query).diagnostics.map((item) => item.type)
 
-const expressionOf = (query: string) => parseIssueSearch(Option.some(query)).parsed.expression
+const expressionOf = (query: string) =>
+  Result.getOrThrow(parseIssueSearch(Option.some(query))).expression
 
 const assertFlattenedExpression = <C>(node: SearchExpressionNode<C> | null) => {
   if (node === null || node.kind === "condition") return
@@ -267,13 +268,10 @@ describe("Issue 搜索 Sentry 语法解析契约", () => {
     })
   })
 
-  it("非法 token 跳过语义构建，合法部分仍生成条件", () => {
+  it("非法 token 使查询解析失败并保留诊断", () => {
     const result = parseIssueSearch(Option.some("level:nope priority:high"))
-    assert.strictEqual(result.diagnostics.length, 1)
-    assert.deepStrictEqual(result.parsed.expression, {
-      kind: "condition",
-      condition: { kind: "priority", values: ["high"], negated: false },
-    })
+    assert.isTrue(Result.isFailure(result))
+    if (Result.isFailure(result)) assert.strictEqual(result.failure.length, 1)
   })
 
   it.prop(
@@ -288,8 +286,10 @@ describe("Issue 搜索 Sentry 语法解析契约", () => {
       const query = input.kind === "raw" ? input.query : input.fragments.join(" ")
       assertSyntaxResultInvariants(parseIssueSearchSyntax(query))
       assertSyntaxResultInvariants(parseEventSearchSyntax(query))
-      assertFlattenedExpression(parseIssueSearch(Option.some(query)).parsed.expression)
-      assertFlattenedExpression(parseEventSearch(Option.some(query)).parsed.expression)
+      const issue = parseIssueSearch(Option.some(query))
+      if (Result.isSuccess(issue)) assertFlattenedExpression(issue.success.expression)
+      const event = parseEventSearch(Option.some(query))
+      if (Result.isSuccess(event)) assertFlattenedExpression(event.success.expression)
     },
   )
 
@@ -312,8 +312,7 @@ describe("Issue 搜索 Sentry 语法解析契约", () => {
       )
 
       const explicitTag = parseEventSearch(Option.some(`tags[${issueKey}]:${value}`))
-      assert.deepStrictEqual(explicitTag.diagnostics, [])
-      assert.deepStrictEqual(explicitTag.parsed.expression, {
+      assert.deepStrictEqual(Result.getOrThrow(explicitTag).expression, {
         kind: "condition",
         condition: {
           kind: "tag",

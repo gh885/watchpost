@@ -1,11 +1,7 @@
 import { lookup } from "node:dns/promises"
 
 import { NodeHttpClient } from "@effect/platform-node"
-import {
-  isPrivateIpAddress,
-  stripIpv6Brackets,
-  validateWebhookUrl,
-} from "@watchpost/alerts/service"
+import { isPrivateIpAddress, parseWebhookUrl, stripIpv6Brackets } from "@watchpost/alerts/service"
 import { Effect, Layer, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientError, type HttpClientRequest } from "effect/http"
 
@@ -84,7 +80,7 @@ const validateTargetHost = (
   allowPrivateTargets: boolean,
 ): Effect.Effect<URL, TargetHostError> =>
   Effect.gen(function* () {
-    const parsed = yield* validateWebhookUrl(rawUrl, { allowPrivateTargets }).pipe(
+    const parsed = yield* parseWebhookUrl(rawUrl, { allowPrivateTargets }).pipe(
       Effect.mapError(
         () =>
           new TargetHostError({

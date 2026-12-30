@@ -1,6 +1,6 @@
 import type { TraceMap } from "@jridgewell/trace-mapping"
 import { VENDOR_MARKERS } from "@watchpost/events"
-import { Option } from "effect"
+import { Option, Result } from "effect"
 
 import type {
   BundleLookup,
@@ -38,11 +38,11 @@ export const resolveSourcemap = (
   if (Option.isNone(bundle)) return { kind: "bundle_missing" }
   const entry = sourcemapEntryFor(bundle.value, debugId)
   if (Option.isNone(entry)) return { kind: "sourcemap_missing" }
-  const trace = Option.flatMap(bundle.value.read(entry.value.path), (content) =>
-    parseSourcemap(content, entry.value.url),
-  )
-  if (Option.isNone(trace)) return { kind: "sourcemap_invalid" }
-  return { kind: "resolved", bundle: bundle.value, trace: trace.value }
+  const content = Option.getOrUndefined(bundle.value.read(entry.value.path))
+  if (content === undefined) return { kind: "sourcemap_invalid" }
+  const trace = parseSourcemap(content, entry.value.url)
+  if (Result.isFailure(trace)) return { kind: "sourcemap_invalid" }
+  return { kind: "resolved", bundle: bundle.value, trace: trace.success }
 }
 
 const symbolicatedFrame = (

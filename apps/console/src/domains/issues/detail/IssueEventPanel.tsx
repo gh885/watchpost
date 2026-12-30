@@ -7,7 +7,7 @@ import {
   type ProjectId,
   type StoredEvent,
 } from "@watchpost/contract"
-import { Option } from "effect"
+import { Option, Result } from "effect"
 import { useTranslation } from "react-i18next"
 
 import { EventBody } from "#/domains/events/detail/EventBody.tsx"
@@ -113,7 +113,8 @@ export function IssueEventPanel({
   readonly onShowTag: (tagKey?: string) => void
 }) {
   const { t } = useTranslation("issues")
-  const queryDiagnostic = parseEventSearch(Option.fromUndefinedOr(search.query)).diagnostics[0]
+  const queryParse = parseEventSearch(Option.fromUndefinedOr(search.query))
+  const queryDiagnostic = Result.isFailure(queryParse) ? queryParse.failure[0] : undefined
   const eventFilters: IssueEventFilters = compact({ ...filters, query: search.query })
   const eventQuery = useQuery(
     issueQueries.event(

@@ -2,7 +2,7 @@ import type { AlertRule } from "@watchpost/alerts"
 import {
   AlertStore,
   NotificationOutbox,
-  validateAlertActions,
+  parseAlertActions,
   type RuleStats,
 } from "@watchpost/alerts/service"
 import { api, type AlertRuleView } from "@watchpost/contract"
@@ -51,12 +51,15 @@ export const alertsHandlers = HttpApiBuilder.group(api, "alerts", (handlers) =>
       }),
       createAlertRule: Effect.fn("alerts.createRule")(function* ({ payload }) {
         const projectId = yield* requireProject("alert:write")
-        yield* validateAlertActions(payload.actions, webhookPolicy)
+        const actions = (yield* parseAlertActions(payload.actions, webhookPolicy)).map(
+          (parsed) => parsed.source,
+        )
         return yield* database.transaction(
           Effect.gen(function* () {
             const rule = yield* store.createRule({
               projectId,
               ...payload,
+              actions,
               environment: payload.environment ?? Option.none(),
             })
             const context = yield* currentAuditContext
@@ -74,12 +77,15 @@ export const alertsHandlers = HttpApiBuilder.group(api, "alerts", (handlers) =>
       updateAlertRule: Effect.fn("alerts.updateRule")(function* ({ params, payload }) {
         const projectId = yield* requireProject("alert:write")
         yield* Effect.annotateCurrentSpan({ ruleId: params.ruleId })
-        yield* validateAlertActions(payload.actions, webhookPolicy)
+        const actions = (yield* parseAlertActions(payload.actions, webhookPolicy)).map(
+          (parsed) => parsed.source,
+        )
         const updated = yield* database.transaction(
           Effect.gen(function* () {
             const rule = yield* requireFound(
               store.updateRule(projectId, params.ruleId, {
                 ...payload,
+                actions,
                 environment: payload.environment ?? Option.none(),
               }),
             )

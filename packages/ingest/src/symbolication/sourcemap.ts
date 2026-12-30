@@ -6,7 +6,7 @@ import {
   originalPositionFor,
   sourceContentFor,
 } from "@jridgewell/trace-mapping"
-import { Option } from "effect"
+import { Option, Result } from "effect"
 
 import type { BundleEntry, BundleSource, SourceContext } from "./model.ts"
 
@@ -59,23 +59,33 @@ const hasValidLayout = (root: unknown): boolean => {
 const isSectionedSourceMapInput = (value: unknown): value is SectionedSourceMapInput =>
   hasValidLayout(value)
 
-const parseSourcemapJson = (content: Uint8Array): Option.Option<SectionedSourceMapInput> => {
+export type SourcemapParseError = "InvalidJson" | "InvalidLayout" | "InvalidMap"
+
+const parseLayout = (root: unknown): Result.Result<SectionedSourceMapInput, SourcemapParseError> =>
+  isSectionedSourceMapInput(root) ? Result.succeed(root) : Result.fail("InvalidLayout")
+
+const parseSourcemapJson = (
+  content: Uint8Array,
+): Result.Result<SectionedSourceMapInput, SourcemapParseError> => {
+  let parsed: unknown
   try {
-    const parsed: unknown = JSON.parse(utf8.decode(content))
-    if (!isSectionedSourceMapInput(parsed)) return Option.none()
-    return Option.some(parsed)
+    parsed = JSON.parse(utf8.decode(content))
   } catch {
-    return Option.none()
+    return Result.fail("InvalidJson")
   }
+  return parseLayout(parsed)
 }
 
-export const parseSourcemap = (content: Uint8Array, mapUrl?: string): Option.Option<TraceMap> => {
+export const parseSourcemap = (
+  content: Uint8Array,
+  mapUrl?: string,
+): Result.Result<TraceMap, SourcemapParseError> => {
   const parsed = parseSourcemapJson(content)
-  if (Option.isNone(parsed)) return Option.none()
+  if (Result.isFailure(parsed)) return Result.fail(parsed.failure)
   try {
-    return Option.some(new AnyMap(parsed.value, mapUrl))
+    return Result.succeed(new AnyMap(parsed.success, mapUrl))
   } catch {
-    return Option.none()
+    return Result.fail("InvalidMap")
   }
 }
 

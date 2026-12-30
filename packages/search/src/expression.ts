@@ -1,5 +1,5 @@
 import { InvalidError } from "@watchpost/failure"
-import { Effect } from "effect"
+import { Result } from "effect"
 
 import type { IssueSearchDiagnostic, IssueSearchSyntaxToken } from "./engine.ts"
 
@@ -157,11 +157,21 @@ export function buildSearchExpression<N>(
   return rest.length === 0 ? first : group("and", [first, ...rest])
 }
 
-export const requireValidSearchDiagnostics = (
+export type SearchParseFailure = readonly [IssueSearchDiagnostic, ...IssueSearchDiagnostic[]]
+
+export const searchParseResult = <A>(
+  value: A,
   diagnostics: readonly IssueSearchDiagnostic[],
-): Effect.Effect<void, InvalidError> => {
+): Result.Result<A, SearchParseFailure> => {
+  const [diagnostic, ...rest] = diagnostics
+  if (diagnostic !== undefined) {
+    const failure: SearchParseFailure = [diagnostic, ...rest]
+    return Result.fail(failure)
+  }
+  return Result.succeed(value)
+}
+
+export const searchParseError = (diagnostics: SearchParseFailure): InvalidError => {
   const [diagnostic] = diagnostics
-  return diagnostic === undefined
-    ? Effect.void
-    : Effect.fail(new InvalidError({ reason: diagnostic.reason, detail: diagnostic.type }))
+  return new InvalidError({ reason: diagnostic.reason, detail: diagnostic.type })
 }

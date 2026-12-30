@@ -2,7 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import { Effect } from "effect"
 
 import { isPrivateIpAddress } from "../src/channel/ip-address.ts"
-import { validateWebhookUrl } from "../src/channel/webhook.ts"
+import { parseWebhookUrl } from "../src/channel/webhook.ts"
 
 const BLOCKED_ADDRESSES = [
   "0.0.0.0",
@@ -39,7 +39,7 @@ const PUBLIC_ADDRESSES = [
   "64:ff9b::8.8.8.8",
 ]
 
-const failureOf = (url: string) => validateWebhookUrl(url).pipe(Effect.flip)
+const failureOf = (url: string) => parseWebhookUrl(url).pipe(Effect.flip)
 
 describe("isPrivateIpAddress 地址分类", () => {
   it.each(BLOCKED_ADDRESSES)("判定为非公网：%s", (address) => {
@@ -51,7 +51,7 @@ describe("isPrivateIpAddress 地址分类", () => {
   })
 })
 
-describe("validateWebhookUrl 校验", () => {
+describe("parseWebhookUrl 解析", () => {
   it.effect("无法解析时报格式无效", () =>
     Effect.gen(function* () {
       const error = yield* failureOf("not-a-url")
@@ -95,7 +95,7 @@ describe("validateWebhookUrl 校验", () => {
 
   it.effect("公网地址通过并返回解析结果", () =>
     Effect.gen(function* () {
-      const result = yield* validateWebhookUrl("https://hooks.example.com/watchpost")
+      const result = yield* parseWebhookUrl("https://hooks.example.com/watchpost")
       assert.strictEqual(result.hostname, "hooks.example.com")
       assert.strictEqual(result.protocol, "https:")
     }),
@@ -103,7 +103,7 @@ describe("validateWebhookUrl 校验", () => {
 
   it.effect("显式允许时放行本地地址", () =>
     Effect.gen(function* () {
-      const result = yield* validateWebhookUrl("http://127.0.0.1:3000/webhook", {
+      const result = yield* parseWebhookUrl("http://127.0.0.1:3000/webhook", {
         allowPrivateTargets: true,
       })
       assert.strictEqual(result.hostname, "127.0.0.1")

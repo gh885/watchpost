@@ -11,7 +11,7 @@ import {
   type AlertAction,
   type AlertCondition,
 } from "@watchpost/alerts"
-import { AlertStore, validateAlertActions } from "@watchpost/alerts/service"
+import { AlertStore, parseAlertActions } from "@watchpost/alerts/service"
 import { EmailSchema } from "@watchpost/identity"
 import { ProjectIdSchema, type ProjectId } from "@watchpost/projects"
 import { ProjectStore } from "@watchpost/projects/service"
@@ -79,7 +79,9 @@ const runCreate = Effect.fn("ops.createAlertRule")(function* (input: CreateRuleF
   if (Option.isSome(input.email)) {
     actions.push({ type: "email", to: input.email.value })
   }
-  yield* validateAlertActions(actions, { allowPrivateTargets: input.allowPrivateWebhook })
+  const parsedActions = yield* parseAlertActions(actions, {
+    allowPrivateTargets: input.allowPrivateWebhook,
+  })
   const condition: AlertCondition =
     input.condition === "event_frequency"
       ? {
@@ -95,7 +97,7 @@ const runCreate = Effect.fn("ops.createAlertRule")(function* (input: CreateRuleF
     condition,
     throttleSeconds: input.throttleSeconds,
     enabled: true,
-    actions,
+    actions: parsedActions.map((parsed) => parsed.source),
   })
   yield* printRule(rule)
 })

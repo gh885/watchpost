@@ -1,6 +1,6 @@
 import { InvalidPayload, PayloadTooLarge } from "@watchpost/contract"
 import { decodeEvent, type Envelope, type PayloadErrorCode } from "@watchpost/envelope"
-import { computeClockDrift, validateEvent, type EventValidationErrorCode } from "@watchpost/events"
+import { computeClockDrift, parseEvent, type EventValidationErrorCode } from "@watchpost/events"
 import { ByteSize, Effect, Option, Result } from "effect"
 
 const PAYLOAD_ERROR_DETAIL = {
@@ -34,12 +34,12 @@ export const readEvent = Effect.fnUntraced(function* (
     return yield* new PayloadTooLarge({ detail: "事件体积超出上限", limit: options.maxEventBytes })
   }
   const drift = computeClockDrift(options.sentAt, options.receivedAt)
-  const validation = validateEvent(decoded.value.event, options.receivedAt, drift)
-  if (Result.isFailure(validation)) {
+  const parsed = parseEvent(decoded.value.event, options.receivedAt, drift)
+  if (Result.isFailure(parsed)) {
     return yield* new InvalidPayload({
-      detail: PAYLOAD_ERROR_DETAIL[validation.failure],
-      reason: validation.failure,
+      detail: PAYLOAD_ERROR_DETAIL[parsed.failure],
+      reason: parsed.failure,
     })
   }
-  return decoded
+  return Option.some({ event: parsed.success.event, raw: decoded.value.raw })
 })

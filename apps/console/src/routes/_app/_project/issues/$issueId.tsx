@@ -6,7 +6,7 @@ import {
   type OrganizationId,
   type ProjectId,
 } from "@watchpost/contract"
-import { Option } from "effect"
+import { Option, Result } from "effect"
 import { useTranslation } from "react-i18next"
 
 import { sessionQueries } from "#/auth/client.ts"
@@ -73,7 +73,7 @@ export const Route = createFileRoute("/_app/_project/issues/$issueId")({
       prefetch(context.queryClient.query(organizationQueries.members(context.organizationId)))
     }
     const currentSearch = parseIssueDetailSearch(location.search)
-    if (parseEventSearch(Option.fromUndefinedOr(currentSearch.query)).diagnostics.length === 0) {
+    if (Result.isSuccess(parseEventSearch(Option.fromUndefinedOr(currentSearch.query)))) {
       prefetch(
         context.queryClient.query(
           issueQueries.event(

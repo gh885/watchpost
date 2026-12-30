@@ -1,7 +1,7 @@
 import type { KeyToken, SearchConfig } from "@sentry/search-syntax/parser"
 import { FilterType, Token } from "@sentry/search-syntax/tokens"
 import { EVENT_TYPE_VALUES } from "@watchpost/events/interfaces"
-import { Array, Option } from "effect"
+import { Array, Option, type Result } from "effect"
 
 import {
   createSearchSyntaxParser,
@@ -16,7 +16,6 @@ import {
   validateHas,
   validateLevelValue,
   validateTextValue,
-  type IssueSearchDiagnostic,
   type IssueSearchSyntaxResult,
   type IssueSearchSyntaxToken,
   type IssueSearchTokenInvalid,
@@ -30,8 +29,10 @@ import {
   effectiveSearchOperator,
   groupNodeOf,
   rawExpressionTag,
+  searchParseResult,
   type SearchExpressionItem,
   type SearchExpressionNode,
+  type SearchParseFailure,
 } from "./expression.ts"
 import {
   comparisonDateRange,
@@ -81,10 +82,7 @@ export interface ParsedEventSearch {
   readonly expression: EventSearchNode | null
 }
 
-export type EventSearchResult = {
-  readonly parsed: ParsedEventSearch
-  readonly diagnostics: readonly IssueSearchDiagnostic[]
-}
+export type EventSearchResult = Result.Result<ParsedEventSearch, SearchParseFailure>
 
 const EVENT_FIELDS_BY_KEY: Readonly<Record<string, EventSearchField>> = {
   id: "event_id",
@@ -315,5 +313,5 @@ export function parseEventSearch(search: Option.Option<string>): EventSearchResu
   const query = Option.getOrElse(search, () => "")
   const syntax: IssueSearchSyntaxResult = parseEventSearchSyntax(query)
   const expression = buildSearchExpression(syntax.tokens.flatMap(tokenItems), groupNodeOf)
-  return { parsed: { expression }, diagnostics: syntax.diagnostics }
+  return searchParseResult({ expression }, syntax.diagnostics)
 }
