@@ -2,6 +2,14 @@
 
 在 `watchpost_verify` 上以 4 万事件、约 300 个 Issue 做过 `EXPLAIN (ANALYZE, BUFFERS)`。
 
+## 持续诊断口径
+
+诊断将当前库的查询、表与会话统计和集群级 I/O/WAL 分开，不能把集群 WAL 归因给单个项目。累计计数用十进制字符串保留精度，SQL `NULL` 保留缺失语义；死元组与存活元组只是估计值。
+
+查询按累计耗时或资源计数排序，不用单次慢查询代替总成本；比较两个快照时先核对 reset 时间、每条查询的 `statsSince` 与淘汰计数。`pg_stat_statements` 不保证与原生统计视图同一原子快照，计数也有刷新延迟。诊断本身会出现在统计中，不重置共享统计来消除观测成本。
+
+默认保持 planning 与 I/O timing 关闭，避免未测量的额外计时开销；常量归一化不是脱敏保证，默认不读取代表 SQL，关闭 utility 跟踪以减少 DDL 中字面量进入统计。依据 PostgreSQL 18 官方 `pgstatstatements` 与 `monitoring-stats` 文档，不引入远程数据库采集器。
+
 ## 索引取舍
 
 - `events_project_issue_timestamp_idx`：Issue 列表窗口事件数走 Bitmap Index Scan，按 `received_at` 的索引对 `timestamp` 过滤无效。
