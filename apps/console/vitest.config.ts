@@ -27,5 +27,6 @@ export default defineConfig({
       screenshotFailures: isCi,
     },
     include: ["test/**/*.browser.test.tsx"],
+    api: { port: 31000 },
   },
 })
