@@ -1,7 +1,7 @@
 import { CorruptError } from "@watchpost/failure"
 import { Db, atDatabase, toDate, toNullableDate, whenSome } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects"
-import { and, desc, eq, sql } from "drizzle-orm"
+import { and, desc, eq, exists, sql } from "drizzle-orm"
 import { Effect, Option } from "effect"
 
 import type { ReleaseId } from "../model.ts"
@@ -57,16 +57,26 @@ export const deployOps = {
     releaseId: ReleaseId,
     projectId: Option.Option<ProjectId>,
   ) {
-    return yield* (yield* Db)
+    const db = yield* Db
+    return yield* db
       .select(deployColumns)
       .from(deploys)
       .where(
         and(
           eq(deploys.releaseId, releaseId),
-          whenSome(
-            projectId,
-            (value) =>
-              sql`exists (select 1 from release_project_environments where release_project_environments.last_deploy_id = ${deploys.id} and release_project_environments.release_id = ${releaseId} and release_project_environments.project_id = ${value})`,
+          whenSome(projectId, (value) =>
+            exists(
+              db
+                .select({ value: sql`1` })
+                .from(releaseProjectEnvironments)
+                .where(
+                  and(
+                    eq(releaseProjectEnvironments.lastDeployId, deploys.id),
+                    eq(releaseProjectEnvironments.releaseId, releaseId),
+                    eq(releaseProjectEnvironments.projectId, value),
+                  ),
+                ),
+            ),
           ),
         ),
       )

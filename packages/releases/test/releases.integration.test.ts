@@ -44,6 +44,7 @@ const testEventsTable = snakeCase.table("events", {
   configRevision: integer().notNull(),
   grouping: jsonb().$type<Record<string, unknown>>().notNull(),
   title: text().notNull(),
+  location: jsonb(),
   tags: jsonb().$type<Readonly<Record<string, string>>>().notNull().default({}),
 })
 

@@ -1,4 +1,3 @@
-import { LevelSchema, LocationSchema } from "@watchpost/events/interfaces"
 import { CorruptError, InvalidError, NotFoundError, UnavailableError } from "@watchpost/failure"
 import {
   Db,
@@ -10,22 +9,18 @@ import {
   toDate,
 } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects"
-import { and, asc, desc, eq, inArray, sql, type SQLWrapper } from "drizzle-orm"
-import { Effect, Option, Schema } from "effect"
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm"
+import { Effect, Option } from "effect"
 
 import { issueActionLog } from "../../action-log/tables.ts"
 import type { EventTable } from "../event-table.ts"
 import { type IssueId, MergedIssueSchema } from "../model.ts"
 import { groupHashes, groupReleases, issueMerges, issueRedirects, issues } from "../tables.ts"
 import { decodeIssueId, issueTarget, recordApiAction } from "./audit.ts"
+import { summarizeEvents } from "./event-summary.ts"
 import { getIssue } from "./triage.ts"
 
 const decodeMergedIssues = decodeRows(MergedIssueSchema)
-
-const decodeLevel = (value: string | null) =>
-  value === null ? null : Option.getOrNull(Schema.decodeUnknownOption(LevelSchema)(value))
-const decodeLocation = (value: unknown) =>
-  Option.getOrNull(Schema.decodeUnknownOption(LocationSchema)(value))
 
 const rawIssueColumns = {
   id: issues.id,
@@ -63,7 +58,7 @@ const eventHashCondition = (
   events: EventTable,
   hashes: readonly { readonly strategy: string; readonly hash: string }[],
 ) =>
-  sql`(${events}."grouping"->>'strategy', ${events}."grouping"->>'hash') in (${hashTupleValues(hashes)})`
+  sql`(${events.grouping}->>'strategy', ${events.grouping}->>'hash') in (${hashTupleValues(hashes)})`
 
 const eventWindow = (
   events: EventTable,
@@ -72,54 +67,10 @@ const eventWindow = (
   hashes: readonly { readonly strategy: string; readonly hash: string }[],
 ) =>
   and(
-    sql`${events}."project_id" = ${projectId}`,
-    sql`${events}."issue_id" = ${issueId}`,
+    eq(events.projectId, projectId),
+    eq(events.issueId, issueId),
     eventHashCondition(events, hashes),
   )
-
-const summarizeEvents = Effect.fnUntraced(function* (
-  db: Queryable,
-  events: EventTable,
-  where: SQLWrapper | undefined,
-) {
-  const { rows } = yield* db.execute<{
-    count: number
-    first_seen: Date | null
-    last_seen: Date | null
-  }>(
-    sql`
-      select count(*)::int as count,
-             min(${events}."timestamp") as first_seen,
-             max(${events}."timestamp") as last_seen
-      from ${events}
-      where ${where}
-    `,
-  )
-  const stats = rows[0]
-  if (stats === undefined || stats.count === 0) {
-    return { count: 0, firstSeen: null, lastSeen: null, latest: undefined }
-  }
-  const latest = yield* db.execute<{
-    event_id: string
-    title: string
-    level: string | null
-    location: unknown
-  }>(
-    sql`
-      select ${events}."event_id", ${events}."title", ${events}."level", ${events}."location"
-      from ${events}
-      where ${where}
-      order by ${events}."timestamp" desc, ${events}."id" desc
-      limit 1
-    `,
-  )
-  return {
-    count: stats.count,
-    firstSeen: stats.first_seen,
-    lastSeen: stats.last_seen,
-    latest: latest.rows[0],
-  }
-}, atDatabase)
 
 const recomputeIssueFromEvents = Effect.fnUntraced(function* (
   db: Queryable,
@@ -130,25 +81,24 @@ const recomputeIssueFromEvents = Effect.fnUntraced(function* (
   const summary = yield* summarizeEvents(
     db,
     events,
-    sql`${events}."project_id" = ${projectId} and ${events}."issue_id" = ${issueId}`,
+    and(eq(events.projectId, projectId), eq(events.issueId, issueId)),
   )
   const target = and(eq(issues.projectId, projectId), eq(issues.id, issueId))
-  if (summary.count === 0) {
+  if (Option.isNone(summary)) {
     yield* db.update(issues).set({ count: 0 }).where(target).pipe(atDatabase)
     return
   }
-  const row = summary.latest
-  if (row === undefined) return
+  const { count, firstSeen, lastSeen, latest } = summary.value
   yield* db
     .update(issues)
     .set({
-      count: summary.count,
-      firstSeen: summary.firstSeen ?? toDate(0),
-      lastSeen: summary.lastSeen ?? toDate(0),
-      representativeEventId: row.event_id,
-      title: row.title,
-      level: decodeLevel(row.level),
-      location: decodeLocation(row.location),
+      count,
+      firstSeen,
+      lastSeen,
+      representativeEventId: latest.eventId,
+      title: latest.title,
+      level: Option.getOrNull(latest.level),
+      location: Option.getOrNull(latest.location),
     })
     .where(target)
     .pipe(atDatabase)
@@ -457,19 +407,33 @@ export const unmergeIssue = Effect.fn("IssueStore.unmerge")(function* (
     eventWindow(events, projectId, parent.id, hashes),
   )
   const snapshot = merge.snapshot
-  const representative = summary.latest
+  const restored = Option.match(summary, {
+    onNone: () => ({
+      title: snapshot.title,
+      location: snapshot.location,
+      level: snapshot.level,
+      count: snapshot.count,
+      firstSeen: toDate(snapshot.firstSeen),
+      lastSeen: toDate(snapshot.lastSeen),
+      representativeEventId: snapshot.representativeEventId,
+    }),
+    onSome: ({ count, firstSeen, lastSeen, latest }) => ({
+      title: latest.title,
+      location: Option.getOrNull(latest.location),
+      level: Option.getOrNull(latest.level),
+      count,
+      firstSeen,
+      lastSeen,
+      representativeEventId: latest.eventId,
+    }),
+  })
   const [created] = yield* db
     .insert(issues)
     .values([
       {
         projectId,
         type: snapshot.type,
-        title: representative?.title ?? snapshot.title,
-        location:
-          representative === undefined
-            ? snapshot.location
-            : decodeLocation(representative.location),
-        level: representative === undefined ? snapshot.level : decodeLevel(representative.level),
+        ...restored,
         status: snapshot.status,
         priority: snapshot.priority,
         assigneeId: snapshot.assigneeId,
@@ -479,10 +443,6 @@ export const unmergeIssue = Effect.fn("IssueStore.unmerge")(function* (
         ignoreUserCount: snapshot.ignoreUserCount,
         ignoreUserWindow: snapshot.ignoreUserWindow,
         ignoreState: snapshot.ignoreState,
-        count: summary.count > 0 ? summary.count : snapshot.count,
-        firstSeen: summary.firstSeen ?? toDate(snapshot.firstSeen),
-        lastSeen: summary.lastSeen ?? toDate(snapshot.lastSeen),
-        representativeEventId: representative?.event_id ?? snapshot.representativeEventId,
       },
     ])
     .returning({ id: issues.id })
@@ -490,11 +450,9 @@ export const unmergeIssue = Effect.fn("IssueStore.unmerge")(function* (
   if (created === undefined) return yield* new UnavailableError({ reason: "Issue 写入没有返回行" })
   const newIssueId = yield* decodeIssueId(created.id)
   yield* db
-    .execute(sql`
-      update ${events}
-      set "issue_id" = ${created.id}
-      where ${eventWindow(events, projectId, parent.id, hashes)}
-    `)
+    .update(events)
+    .set({ issueId: created.id })
+    .where(eventWindow(events, projectId, parent.id, hashes))
     .pipe(atDatabase)
   yield* db
     .update(groupHashes)

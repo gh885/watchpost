@@ -13,7 +13,8 @@ import {
   type Queryable,
 } from "@watchpost/postgres"
 import { and, desc, eq, sql } from "drizzle-orm"
-import { Effect, Layer, Option, Schema } from "effect"
+import { createSelectSchema } from "drizzle-orm/effect-schema"
+import { Effect, Layer, Option, Schema, Struct } from "effect"
 
 import { AlertActionSchema } from "../channel/model.ts"
 import { alertHits, alertRules } from "../rule/tables.ts"
@@ -24,12 +25,10 @@ import { notificationOutbox } from "./tables.ts"
 const decodeDeliveryFirst = decodeFirst(DeliveryRecordSchema)
 const decodeDeliveries = decodeRows(DeliveryRecordSchema)
 const decodeClaimed = decodeRow(
-  Schema.Struct({
-    id: Schema.String,
-    attempts: Schema.Int,
+  createSelectSchema(notificationOutbox, {
     target: AlertActionSchema,
     payload: NotificationPayloadSchema,
-  }),
+  }).mapFields(Struct.pick(["id", "attempts", "target", "payload"])),
 )
 const encodePayload = Schema.encodeEffect(NotificationPayloadSchema)
 const encodeActions = Schema.encodeEffect(Schema.Array(AlertActionSchema))
