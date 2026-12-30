@@ -1,7 +1,7 @@
-import { Db, atDatabase, toDate, whenSome } from "@watchpost/postgres"
+import { Db, atDatabase, decodeRows, toDate, whenSome } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects"
 import { and, asc, count, desc, eq, gte, isNotNull, lt, sql, type SQLWrapper } from "drizzle-orm"
-import { Array, Effect, Option } from "effect"
+import { Array, Effect, Option, Schema } from "effect"
 
 import { eventTagColumn, eventTagColumnNames, type EventTable } from "../event-table.ts"
 import type { IssueId, IssueTagSort } from "../model.ts"
@@ -116,6 +116,15 @@ const tagOrder = (sort: IssueTagSort) => {
   return (descending ? desc : asc)(column)
 }
 
+const issueTagPageRowSchema = Schema.Struct({
+  key: Schema.String,
+  value: Schema.String,
+  count: Schema.Int,
+  maxTimestamp: Schema.Date,
+  total: Schema.Int,
+  inPage: Schema.Boolean,
+})
+
 export const listIssueTags = Effect.fn("IssueStore.tags")(function* (
   events: EventTable,
   projectId: ProjectId,
@@ -137,7 +146,7 @@ export const listIssueTags = Effect.fn("IssueStore.tags")(function* (
     onNone: () => sql`true`,
     onSome: (term) => sql`strpos(lower(tag.value), lower(${term})) > 0`,
   })
-  const query =
+  const aggregateQuery =
     matchedColumns.length > 0
       ? sql`
           select tag.key as key,
@@ -153,7 +162,6 @@ export const listIssueTags = Effect.fn("IssueStore.tags")(function* (
             and tag.value is not null
             and ${searchFilter}
           group by tag.key, tag.value
-          order by ${tagOrder(options.sort)}, tag.key, tag.value
         `
       : sql`
           select ${Option.getOrElse(options.key, () => "")} as key,
@@ -168,11 +176,24 @@ export const listIssueTags = Effect.fn("IssueStore.tags")(function* (
             and tag.value <> ''
             and ${searchFilter}
           group by tag.value
-          order by ${tagOrder(options.sort)}, tag.value
         `
-  const { rows } = yield* db
-    .execute<{ key: string; value: string; count: number; max_timestamp: Date }>(query)
+  const inPage = sql`value_rank > ${options.offset} and value_rank <= ${options.offset + options.limit}`
+  const result = yield* db
+    .execute(sql`
+      with aggregated as (${aggregateQuery}),
+      ranked as (
+        select *,
+               (sum(count) over (partition by key))::double precision as total,
+               row_number() over (partition by key order by ${tagOrder(options.sort)}, value) as value_rank
+        from aggregated
+      )
+      select key, value, count, max_timestamp as "maxTimestamp", total, ${inPage} as "inPage"
+      from ranked
+      where value_rank = 1 or (${inPage})
+      order by ${tagOrder(options.sort)}, key, value
+    `)
     .pipe(atDatabase)
+  const rows = yield* decodeRows(issueTagPageRowSchema)(result.rows)
   const [totalRow] = yield* db
     .select({ value: count() })
     .from(events)
@@ -182,12 +203,14 @@ export const listIssueTags = Effect.fn("IssueStore.tags")(function* (
   return {
     tags: Object.entries(grouped).map(([key, items]) => ({
       key,
-      total: items.reduce((sum, item) => sum + item.count, 0),
-      values: items.slice(options.offset, options.offset + options.limit).map((row) => ({
-        value: row.value,
-        count: row.count,
-        last_seen: Math.floor(row.max_timestamp.getTime() / 1000),
-      })),
+      total: items[0].total,
+      values: items
+        .filter((row) => row.inPage)
+        .map((row) => ({
+          value: row.value,
+          count: row.count,
+          last_seen: Math.floor(row.maxTimestamp.getTime() / 1000),
+        })),
     })),
     total: totalRow?.value ?? 0,
   }

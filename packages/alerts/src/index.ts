@@ -32,7 +32,7 @@ export {
   type Occurrence,
 } from "./rule/model.ts"
 export type { Evaluation } from "./rule/engine.ts"
-export { evaluate, matchesEnvironment } from "./rule/engine.ts"
+export { evaluate, isThrottled, matchesEnvironment } from "./rule/engine.ts"
 export {
   DeliveryRecordSchema,
   NOTIFICATION_PAYLOAD_VERSION,

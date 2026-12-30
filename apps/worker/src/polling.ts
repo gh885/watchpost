@@ -1,5 +1,6 @@
 import type { RecordedAction } from "@watchpost/issues"
 import { ActionLog } from "@watchpost/issues/service"
+import { Database } from "@watchpost/postgres"
 import {
   Cause,
   Deferred,
@@ -94,35 +95,44 @@ const runPollLoop = <E, R>(
     yield* forkWithGracefulStop(stopSignal, loop)
   })
 
-export const actionLogConsumer = <E, R>(options: {
+export const actionLogConsumer = <A, E, R>(options: {
   readonly consumerName: string
   readonly span: string
   readonly errorMessage: string
   readonly doneMessage: string
   readonly pollMilliseconds: number
-  readonly process: (entries: readonly RecordedAction[]) => Effect.Effect<void, E, R>
-  readonly afterAdvance?: (entries: readonly RecordedAction[]) => Effect.Effect<void>
+  readonly process: (entries: readonly RecordedAction[]) => Effect.Effect<A, E, R>
+  readonly afterAdvance?: (entries: readonly RecordedAction[], result: A) => Effect.Effect<void>
 }) =>
   Layer.effectDiscard(
     Effect.gen(function* () {
       const log = yield* ActionLog
+      const database = yield* Database
       const drain = Effect.fn(options.span)(function* (
         waitIdle: (duration: Duration.Input) => Effect.Effect<void>,
       ) {
-        const cursor = yield* log.cursor(options.consumerName)
-        const entries = yield* log.read({ cursor, limit: ACTION_BATCH_SIZE })
-        const last = entries.at(-1)
-        if (last === undefined) {
+        const batch = yield* database.transaction(
+          Effect.gen(function* () {
+            if (!(yield* log.lockConsumer(options.consumerName))) return Option.none()
+            const cursor = yield* log.cursor(options.consumerName)
+            const entries = yield* log.read({ cursor, limit: ACTION_BATCH_SIZE })
+            const last = entries.at(-1)
+            if (last === undefined) return Option.none()
+            const result = yield* options.process(entries)
+            yield* log.advance(options.consumerName, last.position)
+            return Option.some({ entries, last, result })
+          }),
+        )
+        if (Option.isNone(batch)) {
           yield* waitIdle(Duration.millis(options.pollMilliseconds))
           return
         }
+        const { entries, last, result } = batch.value
         yield* Metric.update(
           Metric.withAttributes(actionBatchSize, { consumer: options.consumerName }),
           entries.length,
         )
-        yield* options.process(entries)
-        yield* log.advance(options.consumerName, last.position)
-        if (options.afterAdvance !== undefined) yield* options.afterAdvance(entries)
+        if (options.afterAdvance !== undefined) yield* options.afterAdvance(entries, result)
         yield* Effect.logDebug(options.doneMessage, {
           count: entries.length,
           position: last.position,

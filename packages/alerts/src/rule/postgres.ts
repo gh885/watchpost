@@ -18,6 +18,7 @@ import { Effect, Layer, Option, Schema } from "effect"
 import { AlertActionSchema } from "../channel/model.ts"
 import { enqueue } from "../outbox/postgres.ts"
 import { notificationOutbox } from "../outbox/tables.ts"
+import { isThrottled } from "./engine.ts"
 import {
   AlertConditionSchema,
   AlertRuleIdSchema,
@@ -217,6 +218,45 @@ export const alertStoreLayer = Layer.succeed(
     }),
     record: Effect.fn("AlertStore.record")(function* (input) {
       const db = yield* TxDb
+      yield* db
+        .execute(
+          sql`select pg_advisory_xact_lock(hashtextextended(${`alert:${input.ruleId}:${input.issueId}`}, 0))`,
+        )
+        .pipe(atDatabase)
+      const [state] = yield* db
+        .select({
+          throttleSeconds: alertRules.throttleSeconds,
+          lastFiredAt: alertRuleStates.lastFiredAt,
+        })
+        .from(alertRules)
+        .leftJoin(
+          alertRuleStates,
+          and(
+            eq(alertRuleStates.ruleId, alertRules.id),
+            eq(alertRuleStates.issueId, input.issueId),
+          ),
+        )
+        .where(ruleTarget(input.projectId, input.ruleId))
+        .pipe(
+          atDatabase,
+          Effect.flatMap(
+            decodeRows(
+              Schema.Struct({
+                throttleSeconds: Schema.Int,
+                lastFiredAt: Schema.OptionFromNullOr(Schema.Date),
+              }),
+            ),
+          ),
+        )
+      if (
+        state === undefined ||
+        isThrottled(
+          Option.map(state.lastFiredAt, (value) => value.getTime() / 1000),
+          state.throttleSeconds,
+          input.firedAt,
+        )
+      )
+        return false
       const condition = yield* encodeCondition(input.condition).pipe(atDecode)
       const firedAt = toDate(input.firedAt)
       const [hit] = yield* db
@@ -233,7 +273,7 @@ export const alertStoreLayer = Layer.succeed(
         .onConflictDoNothing({ target: [alertHits.ruleId, alertHits.issueId, alertHits.eventId] })
         .returning({ id: alertHits.id })
         .pipe(atDatabase)
-      if (hit === undefined) return
+      if (hit === undefined) return false
       yield* enqueue(db, hit.id, input)
       yield* db
         .insert(alertRuleStates)
@@ -243,6 +283,7 @@ export const alertStoreLayer = Layer.succeed(
           set: { lastFiredAt: firedAt, updatedAt: firedAt },
         })
         .pipe(atDatabase)
+      return true
     }),
     pruneHits: Effect.fn("AlertStore.pruneHits")(function* (before, batchSize) {
       const db = yield* Db

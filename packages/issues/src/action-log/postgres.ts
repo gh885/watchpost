@@ -1,5 +1,6 @@
 import {
   Db,
+  TxDb,
   type Queryable,
   atDatabase,
   atDecode,
@@ -193,6 +194,16 @@ const countOccurrencesBatch = Effect.fn("ActionLog.countOccurrencesBatch")(funct
   return counts
 })
 
+const lockConsumer = Effect.fn("ActionLog.lockConsumer")(function* (name: string) {
+  const result = yield* (yield* TxDb)
+    .execute(
+      sql`select pg_try_advisory_xact_lock(hashtextextended(${`action-log:${name}`}, 0)) as locked`,
+    )
+    .pipe(atDatabase)
+  const rows = yield* decodeRows(Schema.Struct({ locked: Schema.Boolean }))(result.rows)
+  return rows.some((row) => row.locked)
+})
+
 const cursor = Effect.fn("ActionLog.cursor")(function* (name: string) {
   const [row] = yield* (yield* Db)
     .select({
@@ -214,6 +225,7 @@ const advance = Effect.fn("ActionLog.advance")(function* (name: string, position
     .onConflictDoUpdate({
       target: actionLogCursors.name,
       set: { ...values, updatedAt: sql`now()` },
+      setWhere: sql`${actionLogCursors.actionId} < ${position.id}`,
     })
     .pipe(atDatabase)
 })
@@ -243,6 +255,7 @@ export const actionLogLayer = Layer.succeed(
   ActionLog.of({
     read,
     listForIssue,
+    lockConsumer,
     cursor,
     countOccurrences,
     countOccurrencesBatch,
