@@ -1,0 +1,1 @@
+CREATE INDEX "issues_search_text_trgm_idx" ON "issues" USING gin ((lower("title" || ' ' || "id"::text || ' ' || coalesce("location"::text, ''))) gin_trgm_ops);

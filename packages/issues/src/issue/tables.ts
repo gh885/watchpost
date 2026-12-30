@@ -36,6 +36,7 @@ import {
   ISSUE_VIEW_STATUS_VALUES,
   ISSUE_VIEW_VALUES,
 } from "./model.ts"
+import { issueSearchText } from "./search-text.ts"
 
 export const issues = snakeCase.table(
   "issues",
@@ -63,6 +64,10 @@ export const issues = snakeCase.table(
     representativeEventId: text().notNull(),
   },
   (table) => [
+    index("issues_search_text_trgm_idx").using(
+      "gin",
+      sql`(${issueSearchText(table)}) gin_trgm_ops`,
+    ),
     index("issues_project_last_seen_idx").on(
       table.projectId,
       table.lastSeen.desc(),

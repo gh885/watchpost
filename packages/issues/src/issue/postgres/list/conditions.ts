@@ -10,6 +10,7 @@ import { and, eq, exists, inArray, sql, type SQL, type SQLWrapper } from "drizzl
 
 import { issueSearchEnvironments, type IssueSearchNode } from "../../../search/parse.ts"
 import type { EventTable } from "../../event-table.ts"
+import { issueSearchText } from "../../search-text.ts"
 import type { ListOptions } from "../../service.ts"
 import { groupReleases, issueOccurrences, issues } from "../../tables.ts"
 import { buildFlags } from "./insights.ts"
@@ -42,7 +43,7 @@ export const issueConditions = ({
   readonly sortMetric: SQL | undefined
   readonly sortTimestamp: SQLWrapper
 }): readonly (SQL | undefined)[] => {
-  const haystack = sql`lower(${issues.title} || ' ' || ${issues.id}::text || ' ' || coalesce(${issues.location}::text, ''))`
+  const haystack = issueSearchText(issues)
   const envExists = (values: readonly string[]) =>
     sql`(${exists(eventMatch(db, events, inArray(events.environment, [...values])))} or ${exists(
       occurrenceMatch(db, inArray(issueOccurrences.environment, [...values])),

@@ -18,6 +18,12 @@
 - `spans_transactions_desc_start_idx` 与 `spans_project_start_trace_idx`：覆盖事务摘要筛选与 Trace 列表两阶段聚合。
 - 默认 `last_seen desc` 在单项目占比高时走顺序扫描合理；高选择度过滤走 `issues_project_status_last_seen_idx`。
 
+## 文本搜索索引验证
+
+2026-12-30 在 PostgreSQL 18 临时表上，以 12 万条 Issue、10 个项目、100 条稀疏命中、`last_seen/id` 排序和 26 条返回页验证。原 `strpos` 查询为 3.1–4.2 ms，trigram GIN 查询为 0.20–0.23 ms，执行计划从项目时间索引过滤改为 Bitmap Index Scan；仅说明该合成场景，不代表所有搜索都提速。
+
+保留标题、id 与 location 的字面量子串语义，不改为分词或相似度搜索；表达式索引和查询共用一个 SQL 定义。验证覆盖大小写、中文、百分号、下划线和反斜杠。依据 PostgreSQL 18 `pg_trgm` 文档；没有可提取 trigram 的短词与符号搜索仍可能全扫描，GIN 会增加文本写入成本，因此不向所有 Tag 与反馈字段铺索引。
+
 ## 统计查询验证
 
 2026-12-30 在本地 PostgreSQL 18 的临时表上，以单 Issue 12 万事件、90 天均匀分布、30% 非空用户、14 天查询窗口做等价性与 `EXPLAIN (ANALYZE, BUFFERS)` 验证。历史用户与周期计数合并查询为 51–55 ms，拆分后两条查询合计 38–41 ms；不含网络往返，不代表生产容量，用户密度与窗口占比变化后须重新评估。

@@ -1,0 +1,45 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "b6c1e728-6089-4687-b894-6ae18117a818",
+  "prevIds": ["2147541d-742e-4297-89bd-271b6dfafccc"],
+  "footprints": [
+    {
+      "statementType": "create_index",
+      "statementTarget": ["index", "public", "issues", "issues_search_text_trgm_idx"],
+      "writes": [
+        "s|idx|public.issues_search_text_trgm_idx",
+        "n|idx|public.issues_search_text_trgm_idx",
+        "e|idx|public.issues_search_text_trgm_idx",
+        "n|rel|public.issues_search_text_trgm_idx"
+      ],
+      "reads": ["n|tbl|public.issues", "n|sch|public"]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "create",
+      "row": {
+        "schema": "public",
+        "table": "issues",
+        "name": "issues_search_text_trgm_idx",
+        "nameExplicit": true,
+        "columns": [
+          {
+            "value": "(lower(\"title\" || ' ' || \"id\"::text || ' ' || coalesce(\"location\"::text, ''))) gin_trgm_ops",
+            "isExpression": true,
+            "asc": true,
+            "nullsFirst": false,
+            "opclass": null
+          }
+        ],
+        "isUnique": false,
+        "where": null,
+        "with": "",
+        "method": "gin",
+        "entityType": "indexes"
+      }
+    }
+  ]
+}

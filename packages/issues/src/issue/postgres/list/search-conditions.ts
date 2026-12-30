@@ -1,4 +1,10 @@
-import { combineSql, dateRangeSql, relativeDateSql, type Queryable } from "@watchpost/postgres"
+import {
+  combineSql,
+  containsPattern,
+  dateRangeSql,
+  relativeDateSql,
+  type Queryable,
+} from "@watchpost/postgres"
 import {
   and,
   eq,
@@ -165,7 +171,7 @@ const dateCondition = (
 export const buildCondition = (context: ConditionContext, condition: IssueSearchCondition): SQL => {
   switch (condition.kind) {
     case "text":
-      return sql`strpos(${context.haystack}, lower(${condition.value})) > 0`
+      return sql`${context.haystack} like lower(${containsPattern(condition.value)})`
     case "status":
       return condition.negated
         ? notInArray(issues.status, [...condition.values])
