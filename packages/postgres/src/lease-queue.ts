@@ -242,7 +242,6 @@ export const lockEventLink = (
     .pipe(atDatabase, Effect.asVoid)
 
 export const deliveryLeaseOps = <Decoded, E>(
-  db: Queryable,
   table: DeliveryLeaseTable,
   options: {
     readonly spanPrefix: string
@@ -250,7 +249,7 @@ export const deliveryLeaseOps = <Decoded, E>(
   },
 ) => ({
   claim: Effect.fn(`${options.spanPrefix}.claim`)(function* (leaseSeconds: number, limit?: number) {
-    return yield* claimLeaseBatchDecoded(db, table, leaseSeconds, limit ?? 1, options.decode)
+    return yield* claimLeaseBatchDecoded(yield* Db, table, leaseSeconds, limit ?? 1, options.decode)
   }),
   complete: Effect.fn(`${options.spanPrefix}.complete`)(function* (delivery: LeaseHandle) {
     return yield* completeLease(yield* Db, table, delivery, "delivered", sql`delivered_at = now()`)

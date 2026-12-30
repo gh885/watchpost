@@ -139,7 +139,7 @@ export class ReleaseStore extends Context.Service<
     readonly setCommits: (
       releaseId: ReleaseId,
       commits: readonly ReleaseCommitInput[],
-    ) => Effect.Effect<number, ReleaseError, Db>
+    ) => Effect.Effect<number, ReleaseError, TxDb>
     readonly clearCommits: (releaseId: ReleaseId) => Effect.Effect<void, ReleaseError, Db>
     readonly commitsForRelease: (
       releaseId: ReleaseId,

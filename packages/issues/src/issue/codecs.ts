@@ -82,9 +82,9 @@ export const savedIssueViewProjection = {
 
 export const encodeIssueInsert = Schema.encodeEffect(
   createInsertSchema(issues, {
-    location: () => Schema.OptionFromNullOr(LocationSchema),
-    level: () => Schema.OptionFromNullOr(LevelSchema),
-    ignoreState: () => Schema.OptionFromNullOr(IssueIgnoreStateSchema),
+    location: Schema.optionalKey(Schema.OptionFromNullOr(LocationSchema)),
+    level: Schema.optionalKey(Schema.OptionFromNullOr(LevelSchema)),
+    ignoreState: Schema.optionalKey(Schema.OptionFromNullOr(IssueIgnoreStateSchema)),
     firstSeen: () => epochSeconds,
     lastSeen: () => epochSeconds,
   }),
@@ -94,20 +94,20 @@ export const encodeIssueUpdate = Schema.encodeEffect(
   createUpdateSchema(issues, {
     priority: () => IssuePrioritySchema,
     location: () => LocationSchema,
-    assigneeId: () => Schema.OptionFromNullOr(Schema.String),
-    ignoreState: () => Schema.OptionFromNullOr(IssueIgnoreStateSchema),
+    assigneeId: Schema.optionalKey(Schema.OptionFromNullOr(Schema.String)),
+    ignoreState: Schema.optionalKey(Schema.OptionFromNullOr(IssueIgnoreStateSchema)),
   }),
 )
 
 const viewRefinements = {
-  sort: () => Schema.OptionFromNullOr(IssueSortSchema),
-  range: () => Schema.OptionFromNullOr(IssueRangeSchema),
-  environment: () => Schema.OptionFromNullOr(Schema.String),
-  status: () => Schema.OptionFromNullOr(IssueViewStatusSchema),
-  view: () => Schema.OptionFromNullOr(IssueViewSchema),
-  trend: () => Schema.OptionFromNullOr(IssueTrendRangeSchema),
-  start: () => Schema.OptionFromNullOr(Schema.Int),
-  end: () => Schema.OptionFromNullOr(Schema.Int),
+  sort: Schema.optionalKey(Schema.OptionFromNullOr(IssueSortSchema)),
+  range: Schema.optionalKey(Schema.OptionFromNullOr(IssueRangeSchema)),
+  environment: Schema.optionalKey(Schema.OptionFromNullOr(Schema.String)),
+  status: Schema.optionalKey(Schema.OptionFromNullOr(IssueViewStatusSchema)),
+  view: Schema.optionalKey(Schema.OptionFromNullOr(IssueViewSchema)),
+  trend: Schema.optionalKey(Schema.OptionFromNullOr(IssueTrendRangeSchema)),
+  start: Schema.optionalKey(Schema.OptionFromNullOr(Schema.Int)),
+  end: Schema.optionalKey(Schema.OptionFromNullOr(Schema.Int)),
 }
 
 export const encodeSavedIssueViewInsert = Schema.encodeEffect(
@@ -122,9 +122,9 @@ export const encodeIssueOccurrenceInsert = Schema.encodeEffect(
   createInsertSchema(issueOccurrences, {
     evidenceData: () => PerformanceProblemEvidenceDataSchema,
     evidenceDisplay: () => Schema.Array(PerformanceProblemEvidenceDisplaySchema),
-    environment: () => Schema.OptionFromNullOr(Schema.String),
-    release: () => Schema.OptionFromNullOr(Schema.String),
-    userKey: () => Schema.OptionFromNullOr(Schema.String),
+    environment: Schema.optionalKey(Schema.OptionFromNullOr(Schema.String)),
+    release: Schema.optionalKey(Schema.OptionFromNullOr(Schema.String)),
+    userKey: Schema.optionalKey(Schema.OptionFromNullOr(Schema.String)),
     timestamp: () => epochSeconds,
     receivedAt: () => epochSeconds,
   }),

@@ -58,6 +58,6 @@ export const authTokenProjects = snakeCase.table(
 export const encodeAuthTokenInsert = Schema.encodeEffect(
   createInsertSchema(authTokens, {
     scopes: () => Schema.mutable(Schema.Array(AuthScopeSchema)),
-    expiresAt: () => Schema.OptionFromNullOr(Schema.Date),
+    expiresAt: Schema.optionalKey(Schema.OptionFromNullOr(Schema.Date)),
   }),
 )

@@ -30,7 +30,7 @@ export const authorization = Layer.effect(
     const projects = yield* ProjectStore
     const database = yield* Database
     const db = yield* Db
-    const services = yield* Effect.context<TokenStore | Identity | MembershipStore>()
+    const services = yield* Effect.context<TokenStore | Identity | MembershipStore | Db>()
     const decodeProjectId = Schema.decodeUnknownEffect(ProjectIdSchema)
 
     const requireTeamAccess = Effect.fnUntraced(function* (

@@ -13,6 +13,7 @@ import {
   type OrganizationStore,
   type TokenStore,
 } from "@watchpost/identity/service"
+import type { Db } from "@watchpost/postgres"
 import { Context, Effect, Layer } from "effect"
 import { HttpRouter } from "effect/http"
 import { HttpApiMiddleware } from "effect/http-api"
@@ -43,7 +44,7 @@ export const sentryAuthorization = Layer.effect(
   SentryAuthorization,
   Effect.gen(function* () {
     const services = yield* Effect.context<
-      Identity | TokenStore | MembershipStore | OrganizationStore
+      Identity | TokenStore | MembershipStore | OrganizationStore | Db
     >()
     return SentryAuthorization.of(
       Effect.fn("auth.sentryOrganization")(function* (httpEffect) {

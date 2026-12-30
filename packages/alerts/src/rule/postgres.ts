@@ -9,30 +9,27 @@ import {
   decodeRows,
   deleteInBatches,
   epochOf,
-  toDate,
 } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects"
 import { and, count, desc, eq, inArray, lt, notExists, sql } from "drizzle-orm"
 import { Effect, Layer, Option, Schema } from "effect"
 
-import { AlertActionSchema } from "../channel/model.ts"
 import { enqueue } from "../outbox/postgres.ts"
 import { notificationOutbox } from "../outbox/tables.ts"
-import { isThrottled } from "./engine.ts"
 import {
-  AlertConditionSchema,
-  AlertRuleIdSchema,
-  AlertRuleSchema,
-  type AlertRule,
-  type AlertRuleId,
-} from "./model.ts"
+  encodeHitInsert,
+  encodeRuleInsert,
+  encodeRuleStateInsert,
+  encodeRuleUpdate,
+} from "./codecs.ts"
+import { isThrottled } from "./engine.ts"
+import { AlertRuleIdSchema, AlertRuleSchema, type AlertRule, type AlertRuleId } from "./model.ts"
 import {
   AlertHitSchema,
   AlertStore,
   ruleIssueKey,
   type RuleIssuePair,
   type RuleStats,
-  type UpdateRuleInput,
 } from "./service.ts"
 import { alertHits, alertRuleStates, alertRules } from "./tables.ts"
 
@@ -53,22 +50,9 @@ const decodeRuleFirst = decodeFirst(AlertRuleSchema)
 const decodeRules = decodeRows(AlertRuleSchema)
 const decodeHits = decodeRows(AlertHitSchema)
 const decodeRuleId = Schema.decodeUnknownOption(AlertRuleIdSchema)
-const encodeCondition = Schema.encodeEffect(AlertConditionSchema)
-const encodeActions = Schema.encodeEffect(Schema.Array(AlertActionSchema))
 
 const ruleTarget = (projectId: ProjectId, ruleId: AlertRuleId) =>
   and(eq(alertRules.projectId, projectId), eq(alertRules.id, ruleId))
-
-const encodeRuleFields = Effect.fnUntraced(function* (input: UpdateRuleInput) {
-  return {
-    name: input.name,
-    environment: Option.getOrNull(input.environment),
-    condition: yield* encodeCondition(input.condition).pipe(atDecode),
-    throttleSeconds: input.throttleSeconds,
-    enabled: input.enabled,
-    actions: yield* encodeActions(input.actions).pipe(atDecode),
-  }
-})
 
 const listRules = (name: string, onlyEnabled: boolean) =>
   Effect.fn(name)(function* (projectId: ProjectId) {
@@ -110,7 +94,7 @@ export const alertStoreLayer = Layer.succeed(
     createRule: Effect.fn("AlertStore.createRule")(function* (input) {
       const [row] = yield* (yield* Db)
         .insert(alertRules)
-        .values({ projectId: input.projectId, ...(yield* encodeRuleFields(input)) })
+        .values(yield* encodeRuleInsert(input).pipe(atDecode))
         .returning(ruleSelection)
         .pipe(atDatabase)
       if (row === undefined) return yield* new UnavailableError({ reason: "规则写入没有返回行" })
@@ -119,7 +103,7 @@ export const alertStoreLayer = Layer.succeed(
     updateRule: Effect.fn("AlertStore.updateRule")(function* (projectId, ruleId, input) {
       return yield* (yield* Db)
         .update(alertRules)
-        .set(yield* encodeRuleFields(input))
+        .set(yield* encodeRuleUpdate(input).pipe(atDecode))
         .where(ruleTarget(projectId, ruleId))
         .returning(ruleSelection)
         .pipe(atDatabase, Effect.flatMap(decodeRuleFirst))
@@ -257,30 +241,34 @@ export const alertStoreLayer = Layer.succeed(
         )
       )
         return false
-      const condition = yield* encodeCondition(input.condition).pipe(atDecode)
-      const firedAt = toDate(input.firedAt)
+      const values = yield* encodeHitInsert({
+        ruleId: input.ruleId,
+        projectId: input.projectId,
+        issueId: input.issueId,
+        eventId: input.eventId,
+        condition: input.condition,
+        observed: input.observed,
+        firedAt: input.firedAt,
+      }).pipe(atDecode)
       const [hit] = yield* db
         .insert(alertHits)
-        .values({
-          ruleId: input.ruleId,
-          projectId: input.projectId,
-          issueId: input.issueId,
-          eventId: input.eventId,
-          condition,
-          observed: input.observed,
-          firedAt,
-        })
+        .values(values)
         .onConflictDoNothing({ target: [alertHits.ruleId, alertHits.issueId, alertHits.eventId] })
         .returning({ id: alertHits.id })
         .pipe(atDatabase)
       if (hit === undefined) return false
       yield* enqueue(db, hit.id, input)
+      const stateValues = yield* encodeRuleStateInsert({
+        ruleId: input.ruleId,
+        issueId: input.issueId,
+        lastFiredAt: input.firedAt,
+      }).pipe(atDecode)
       yield* db
         .insert(alertRuleStates)
-        .values({ ruleId: input.ruleId, issueId: input.issueId, lastFiredAt: firedAt })
+        .values(stateValues)
         .onConflictDoUpdate({
           target: [alertRuleStates.ruleId, alertRuleStates.issueId],
-          set: { lastFiredAt: firedAt, updatedAt: firedAt },
+          set: { lastFiredAt: stateValues.lastFiredAt, updatedAt: stateValues.lastFiredAt },
         })
         .pipe(atDatabase)
       return true

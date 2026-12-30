@@ -32,7 +32,7 @@ export type OutboxConsumerService<Payload, E> = {
   readonly claim: (
     leaseSeconds: number,
     limit?: number,
-  ) => Effect.Effect<readonly OutboxDelivery<Payload>[], E>
+  ) => Effect.Effect<readonly OutboxDelivery<Payload>[], E, Db>
   readonly complete: (delivery: OutboxDelivery<Payload>) => Effect.Effect<boolean, E, Db>
   readonly fail: (
     delivery: OutboxDelivery<Payload>,

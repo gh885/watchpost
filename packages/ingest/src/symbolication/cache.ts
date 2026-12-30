@@ -1,4 +1,5 @@
 import { type ArtifactError, type ArtifactStore, loadBundle } from "@watchpost/artifacts/service"
+import type { Db } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects"
 import { Cache, Data, Duration, Effect, Exit, Option } from "effect"
 
@@ -29,7 +30,7 @@ export type SymbolicationCache = {
 
 export const makeSymbolicationCache = (
   artifacts: ArtifactStore["Service"],
-): Effect.Effect<SymbolicationCache> =>
+): Effect.Effect<SymbolicationCache, never, Db> =>
   Effect.map(
     Cache.makeWith(
       Effect.fn("symbolication.loadBundle")(function* (entry: SymbolicationCacheKey) {

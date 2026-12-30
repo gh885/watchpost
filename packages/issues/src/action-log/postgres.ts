@@ -176,7 +176,7 @@ const countOccurrencesBatch = Effect.fn("ActionLog.countOccurrencesBatch")(funct
     sql`, `,
   )
   const result = yield* (yield* Db)
-    .execute<{ readonly idx: number; readonly value: number }>(
+    .execute(
       sql`select q.idx::int as idx, count(l.id)::int as value
           from (values ${values}) as q(idx, issue_id, since, env)
           left join ${issueActionLog} l
@@ -187,8 +187,9 @@ const countOccurrencesBatch = Effect.fn("ActionLog.countOccurrencesBatch")(funct
           group by q.idx`,
     )
     .pipe(atDatabase)
+  const rows = yield* decodeRows(Schema.Struct({ idx: Schema.Int, value: Schema.Int }))(result.rows)
   const counts = Array.from({ length: queries.length }, () => 0)
-  for (const row of result.rows) {
+  for (const row of rows) {
     if (row.idx >= 0 && row.idx < counts.length) counts[row.idx] = row.value
   }
   return counts

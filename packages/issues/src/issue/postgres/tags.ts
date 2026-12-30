@@ -1,6 +1,18 @@
 import { Db, atDatabase, decodeRows, toDate, whenSome } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects"
-import { and, asc, count, desc, eq, gte, isNotNull, lt, sql, type SQLWrapper } from "drizzle-orm"
+import {
+  and,
+  asc,
+  count,
+  desc,
+  eq,
+  gte,
+  isNotNull,
+  lt,
+  or,
+  sql,
+  type SQLWrapper,
+} from "drizzle-orm"
 import { Array, Effect, Option, Schema } from "effect"
 
 import { eventTagColumn, eventTagColumnNames, type EventTable } from "../event-table.ts"
@@ -108,11 +120,18 @@ export const listTagKeys = Effect.fn("IssueStore.tagKeys")(function* (
   return { keys: rows.map((row) => ({ value: row.value, count: row.count })) }
 })
 
-const tagOrder = (sort: IssueTagSort) => {
+const tagOrder = (
+  sort: IssueTagSort,
+  fields: {
+    readonly value: SQLWrapper
+    readonly maxTimestamp: SQLWrapper
+    readonly count: SQLWrapper
+  },
+) => {
   const descending = sort.startsWith("-")
   const field = descending ? sort.slice(1) : sort
   const column =
-    field === "value" ? sql`value` : field === "last_seen" ? sql`max_timestamp` : sql`count`
+    field === "value" ? fields.value : field === "last_seen" ? fields.maxTimestamp : fields.count
   return (descending ? desc : asc)(column)
 }
 
@@ -142,58 +161,74 @@ export const listIssueTags = Effect.fn("IssueStore.tags")(function* (
     whenSome(options.start, (start) => gte(events.timestamp, toDate(start))),
     whenSome(options.end, (end) => lt(events.timestamp, toDate(end))),
   )
-  const searchFilter = Option.match(options.search, {
-    onNone: () => sql`true`,
-    onSome: (term) => sql`strpos(lower(tag.value), lower(${term})) > 0`,
-  })
-  const aggregateQuery =
+  const customKey = Option.getOrElse(options.key, () => "")
+  const tagKey = matchedColumns.length > 0 ? sql<string>`tag.key` : sql<string>`${customKey}`
+  const tagValue = sql<string>`tag.value`
+  const tagSource =
     matchedColumns.length > 0
-      ? sql`
-          select tag.key as key,
-                 tag.value as value,
-                 count(*)::int as count,
-                 max(${events.timestamp}) as max_timestamp
-          from ${events}
-          cross join lateral (values ${sql.join(
-            matchedColumns.map(([key, column]) => sql`(${key}, ${sql.identifier(column)})`),
-            sql`, `,
-          )}) as tag(key, value)
-          where ${whereFilters}
-            and tag.value is not null
-            and ${searchFilter}
-          group by tag.key, tag.value
-        `
-      : sql`
-          select ${Option.getOrElse(options.key, () => "")} as key,
-                 tag.value as value,
-                 count(*)::int as count,
-                 max(${events.timestamp}) as max_timestamp
-          from ${events}
-          cross join lateral (values (${events.tags} ->> ${Option.getOrElse(options.key, () => "")})) as tag(value)
-          where ${whereFilters}
-            and jsonb_exists(${events.tags}, ${Option.getOrElse(options.key, () => "")})
-            and tag.value is not null
-            and tag.value <> ''
-            and ${searchFilter}
-          group by tag.value
-        `
-  const inPage = sql`value_rank > ${options.offset} and value_rank <= ${options.offset + options.limit}`
-  const result = yield* db
-    .execute(sql`
-      with aggregated as (${aggregateQuery}),
-      ranked as (
-        select *,
-               (sum(count) over (partition by key))::double precision as total,
-               row_number() over (partition by key order by ${tagOrder(options.sort)}, value) as value_rank
-        from aggregated
+      ? sql`lateral (values ${sql.join(
+          matchedColumns.map(([key, column]) => sql`(${key}, ${sql.identifier(column)})`),
+          sql`, `,
+        )}) as tag(key, value)`
+      : sql`lateral (values (${events.tags} ->> ${customKey})) as tag(value)`
+  const aggregated = db.$with("aggregated").as(
+    db
+      .select({
+        key: tagKey.as("key"),
+        value: tagValue.as("value"),
+        count: sql<number>`count(*)::int`.as("count"),
+        maxTimestamp: sql<Date>`max(${events.timestamp})`
+          .mapWith(events.timestamp)
+          .as("max_timestamp"),
+      })
+      .from(events)
+      .crossJoin(tagSource)
+      .where(
+        and(
+          whereFilters,
+          isNotNull(tagValue),
+          whenSome(options.search, (term) => sql`strpos(lower(${tagValue}), lower(${term})) > 0`),
+          matchedColumns.length > 0
+            ? undefined
+            : and(sql`jsonb_exists(${events.tags}, ${customKey})`, sql`${tagValue} <> ''`),
+        ),
       )
-      select key, value, count, max_timestamp as "maxTimestamp", total, ${inPage} as "inPage"
-      from ranked
-      where value_rank = 1 or (${inPage})
-      order by ${tagOrder(options.sort)}, key, value
-    `)
+      .groupBy(...(matchedColumns.length > 0 ? [tagKey, tagValue] : [tagValue])),
+  )
+  const ranked = db.$with("ranked").as(
+    db
+      .select({
+        key: aggregated.key,
+        value: aggregated.value,
+        count: aggregated.count,
+        maxTimestamp: aggregated.maxTimestamp,
+        total:
+          sql<number>`(sum(${aggregated.count}) over (partition by ${aggregated.key}))::double precision`.as(
+            "total",
+          ),
+        valueRank:
+          sql<number>`row_number() over (partition by ${aggregated.key} order by ${tagOrder(options.sort, aggregated)}, ${aggregated.value})`.as(
+            "value_rank",
+          ),
+      })
+      .from(aggregated),
+  )
+  const inPage = sql<boolean>`${ranked.valueRank} > ${options.offset} and ${ranked.valueRank} <= ${options.offset + options.limit}`
+  const result = yield* db
+    .with(aggregated, ranked)
+    .select({
+      key: ranked.key,
+      value: ranked.value,
+      count: ranked.count,
+      maxTimestamp: ranked.maxTimestamp,
+      total: ranked.total,
+      inPage,
+    })
+    .from(ranked)
+    .where(or(eq(ranked.valueRank, 1), inPage))
+    .orderBy(tagOrder(options.sort, ranked), asc(ranked.key), asc(ranked.value))
     .pipe(atDatabase)
-  const rows = yield* decodeRows(issueTagPageRowSchema)(result.rows)
+  const rows = yield* decodeRows(issueTagPageRowSchema)(result)
   const [totalRow] = yield* db
     .select({ value: count() })
     .from(events)

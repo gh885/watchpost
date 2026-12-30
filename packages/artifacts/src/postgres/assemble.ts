@@ -1,5 +1,5 @@
 import { InvalidError, TooLargeError } from "@watchpost/failure"
-import { type Database, Db, type Queryable, atDatabase, atDecode } from "@watchpost/postgres"
+import { Database, Db, TxDb, atDatabase, atDecode } from "@watchpost/postgres"
 import type { OrganizationId } from "@watchpost/projects"
 import { and, eq, inArray } from "drizzle-orm"
 import { DateTime, Effect, Option } from "effect"
@@ -68,19 +68,18 @@ const verifyZipChecksum = Effect.fnUntraced(function* (
 })
 
 export type AssembleDeps = {
-  readonly db: Queryable
-  readonly database: Database["Service"]
   readonly digest: Digest.Digest["Service"]
   readonly random: SecureRandom.SecureRandom["Service"]
   readonly retentionDays: number
 }
 
-export const makeAssembleOps = ({ db, database, digest, random, retentionDays }: AssembleDeps) => {
+export const makeAssembleOps = ({ digest, random, retentionDays }: AssembleDeps) => {
   const missingChunks = Effect.fn("ArtifactStore.missingChunks")(function* (
     organizationId: OrganizationId,
     checksums: readonly Checksum[],
   ) {
     if (checksums.length === 0) return []
+    const db = yield* Db
     const found = yield* db
       .select({ checksum: artifactChunks.checksum })
       .from(artifactChunks)
@@ -95,6 +94,7 @@ export const makeAssembleOps = ({ db, database, digest, random, retentionDays }:
     chunks: readonly StoredChunk[],
   ) {
     if (chunks.length === 0) return 0
+    const db = yield* Db
     const result = yield* db
       .insert(artifactChunks)
       .values(
@@ -113,6 +113,7 @@ export const makeAssembleOps = ({ db, database, digest, random, retentionDays }:
   const assemble = Effect.fn("ArtifactStore.assemble")(function* (request: AssembleRequest) {
     const missing = yield* missingChunks(request.organizationId, request.chunks)
     if (missing.length > 0) return pending(missing)
+    const db = yield* Db
     const [existing] = yield* db
       .select({ id: artifactBundles.id })
       .from(artifactBundles)
@@ -132,7 +133,7 @@ export const makeAssembleOps = ({ db, database, digest, random, retentionDays }:
           .onConflictDoNothing()
           .pipe(atDatabase)
       }
-      return { state: "ok" as const, missingChunks: [] as readonly Checksum[] }
+      return { state: "ok", missingChunks: [] } satisfies AssembleResult
     }
     if (request.chunks.length === 0) return pending([])
 
@@ -158,11 +159,12 @@ export const makeAssembleOps = ({ db, database, digest, random, retentionDays }:
     yield* verifyZipChecksum(digest, zip, request.checksum)
 
     const prepared = yield* prepareBundle(zip, request.checksum)
+    const id = yield* random.uuidV4()
+    const now = yield* DateTime.now
+    const database = yield* Database
     const created = yield* database.transaction(
       Effect.gen(function* () {
-        const tx = yield* Db
-        const id = yield* random.uuidV4()
-        const now = yield* DateTime.now
+        const tx = yield* TxDb
         yield* tx
           .insert(artifactBlobs)
           .values({ checksum: prepared.checksum, size: zip.length, content: zip })
@@ -202,9 +204,9 @@ export const makeAssembleOps = ({ db, database, digest, random, retentionDays }:
       }),
     )
     return {
-      state: created ? ("created" as const) : ("ok" as const),
-      missingChunks: [] as readonly Checksum[],
-    }
+      state: created ? "created" : "ok",
+      missingChunks: [],
+    } satisfies AssembleResult
   })
 
   return { missingChunks, saveChunks, assemble }
