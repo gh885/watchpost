@@ -24,7 +24,9 @@ const defineEventInboxTable = (tableName: string, prefix: string) =>
   snakeCase.table(
     tableName,
     {
-      id: uuid().primaryKey().defaultRandom(),
+      id: uuid()
+        .primaryKey()
+        .default(sql`uuidv7()`),
       projectId: text().notNull(),
       eventId: text().notNull(),
       payload: jsonb().$type<typeof EventPayloadSchema.Encoded>().notNull(),
@@ -60,7 +62,9 @@ export const eventInboxTable = (topic: EventTopic) =>
 export const itemInbox = snakeCase.table(
   "ingest_item_inbox",
   {
-    id: uuid().primaryKey().defaultRandom(),
+    id: uuid()
+      .primaryKey()
+      .default(sql`uuidv7()`),
     projectId: text().notNull(),
     itemType: text({ enum: INGEST_ITEM_TYPE_VALUES }).notNull(),
     payload: jsonb().$type<typeof IngestItemPayloadSchema.Encoded>().notNull(),

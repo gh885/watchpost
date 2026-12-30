@@ -27,7 +27,9 @@ import { GroupingSchema, optionalString } from "./model.ts"
 export const events = snakeCase.table(
   "events",
   {
-    id: uuid().primaryKey().defaultRandom(),
+    id: uuid()
+      .primaryKey()
+      .default(sql`uuidv7()`),
     projectId: text().notNull(),
     eventId: text().notNull(),
     receivedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),

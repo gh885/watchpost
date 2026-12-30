@@ -30,6 +30,12 @@
 
 Tag 分页参考 Sentry `src/sentry/tagstore/snuba/backend.py` 的 `get_group_tag_keys_and_top_values` 与 `get_group_tag_value_iter`；沿用按 key 限量语义，以 PostgreSQL 窗口函数替代 Snuba `limitby`。分页减少返回行数，不免除源事件聚合扫描。
 
+## 有序内部主键验证
+
+2026-12-30 在隔离库的持久表上，以 20 万行、UUID 主键、项目时间索引与约 200 字节载荷交替验证 UUIDv4/v7。v7 主键索引为 6.33 MB，v4 为 8.59–8.87 MB，减少约 26%–29%；写入耗时受缓存和检查点影响，两种方案都有离群值，不作普遍提速承诺。
+
+仅事件索引与入站队列的新内部主键使用 PostgreSQL 18 原生 `uuidv7()`，不回填旧 ID、不改变客户端事件 ID 或租约随机 token。UUID 时间信息不代替业务时间与提交顺序，跨连接也不保证严格单调；查询仍以显式时间与次级 ID 排序。
+
 ## 已知成本与未评估项
 
 - `issueStats` 的历史去重用户数仍需扫描保留范围内的非空用户；不能把每日去重人数相加替代精确统计。
