@@ -4,7 +4,7 @@
 
 ## 本地运行
 
-需要 Node.js 22.18+、PostgreSQL 18 与 Docker。Docker 运行在 WSL 时，在 WSL 仓库目录执行 `docker compose`，并确保端口可从 Windows 访问。开发使用新库，迁移不含旧数据回填。
+需要 Node.js 22.18+、PostgreSQL 18 与 Docker。Docker 运行在 WSL 时，在 WSL 仓库目录执行 `docker compose`，并确保端口可从 Windows 访问。开发仅使用仓库本地库。
 
 ```bash
 vp install
@@ -22,6 +22,8 @@ vp run ops#issue-token ci --email dev@example.com --scopes event:read,event:writ
 ```
 
 `vp run dev` 并行启动控制台、API、relay 与 worker；控制台地址 `http://localhost:4600`，可用 `vp run dev:<service>` 单独启动。`docker compose down -v` 清库，演示数据用 `vp run demo`（仅允许本地库或库名含 `demo`，结束输出演示账号与密码），迁移用 `vp run db:generate` / `vp run db:migrate`，生产容器参考 `Dockerfile` 与 `compose.prod.yaml`。
+
+存量内部 ID 重写迁移会短暂锁定事件与入站队列表；执行前暂停 Worker 并等待有效租约结束，迁移不清库。旧的事件分页游标与任务 ID 需重新获取，客户端 `event_id` 与业务关联不变。
 
 ## 数据库诊断
 
