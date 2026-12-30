@@ -30,7 +30,7 @@ import {
   UptimeCheckSchema,
   UptimeIncidentSchema,
   UptimeMonitorSchema,
-  validateUptimeRequest,
+  parseUptimeRequest,
   type UptimeMonitorId,
 } from "../model.ts"
 import { UptimeMonitorStore } from "../service.ts"
@@ -144,7 +144,7 @@ export const uptimeMonitorStoreLayer = Layer.effect(
 
       create: Effect.fn("UptimeMonitorStore.create")(function* (projectId, input) {
         const method = input.method ?? "GET"
-        const validated = yield* validateUptimeRequest({
+        const validated = yield* parseUptimeRequest({
           method,
           headers: input.headers ?? [],
           body: input.body,
@@ -183,7 +183,7 @@ export const uptimeMonitorStoreLayer = Layer.effect(
       update: Effect.fn("UptimeMonitorStore.update")(function* (projectId, monitorId, input) {
         const db = yield* Db
         const existing = yield* requireUptimeMonitor(db, projectId, monitorId)
-        const validated = yield* validateUptimeRequest({
+        const validated = yield* parseUptimeRequest({
           method: input.method,
           headers: input.headers,
           body: input.body,

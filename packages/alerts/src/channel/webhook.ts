@@ -70,7 +70,7 @@ export const parseAlertActions = (
           parseWebhookUrl(target.url, options).pipe(
             Effect.map((url): ParsedAlertAction => ({
               type: "webhook",
-              source: target,
+              source: { ...target, url: url.href },
               target: url,
             })),
           ),

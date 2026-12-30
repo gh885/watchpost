@@ -14,7 +14,7 @@ import {
 import { Option, Predicate } from "effect"
 
 import { inferClientContext, type RequestMetadata } from "./client-context.ts"
-import { applyClockDrift, computeClockDrift } from "./clock-drift.ts"
+import { applyClockDrift } from "./clock-drift.ts"
 import { normalizeFrames } from "./frames.ts"
 import { normalizeMessage } from "./message.ts"
 import { scrubEvent } from "./scrub/scrub.ts"
@@ -22,7 +22,7 @@ import { MAX_FIELD_LENGTH, cleanNonEmpty, present } from "./text.ts"
 import { trimRaw } from "./trim.ts"
 
 export type IngressContext = {
-  readonly sentAt: Option.Option<number>
+  readonly drift: number
   readonly request: RequestMetadata
 }
 
@@ -159,8 +159,7 @@ const patchRaw = (raw: RawEvent, event: Event, contexts: Option.Option<Contexts>
 export const normalize = (input: ProjectEvent, options: NormalizeOptions): ProjectEvent => {
   const preprocessed = Option.match(options.ingress, {
     onNone: () => ({ event: input.event, raw: input.raw }),
-    onSome: ({ sentAt, request }) => {
-      const drift = computeClockDrift(sentAt, options.now)
+    onSome: ({ drift, request }) => {
       const drifted = applyClockDrift(input.event, input.raw, drift)
       return inferClientContext(drifted.event, drifted.raw, request)
     },

@@ -302,7 +302,7 @@ const bodyErrorDetail = (issue: SchemaIssue.Issue, method: UptimeHttpMethod): st
 const decodeUptimeHeader = Schema.decodeUnknownEffect(UptimeHeaderSchema)
 const decodeUptimeRequestBody = Schema.decodeUnknownEffect(UptimeRequestBodySchema)
 
-export const validateUptimeRequest = (
+export const parseUptimeRequest = (
   input: Pick<UpdateUptimeMonitorInput, "method" | "headers" | "body">,
 ): Effect.Effect<Pick<UpdateUptimeMonitorInput, "headers" | "body">, InvalidError> =>
   Effect.gen(function* () {

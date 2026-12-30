@@ -19,7 +19,7 @@ import {
   type SearchExpressionItem,
   type SearchExpressionNode,
 } from "@watchpost/search"
-import { Array, Option, type Result } from "effect"
+import { Array, Option, Result } from "effect"
 
 import {
   ISSUE_CATEGORY_VALUES,
@@ -300,6 +300,7 @@ const tokenItems = (
 export function parseIssueSearch(search: Option.Option<string>): IssueSearchResult {
   const query = Option.getOrElse(search, () => "")
   const syntax = parseIssueSearchSyntax(query)
+  if (syntax.kind === "syntax-error") return Result.fail([syntax.diagnostic])
   const expression = buildSearchExpression(syntax.tokens.flatMap(tokenItems), groupNodeOf)
   return searchParseResult({ expression }, syntax.diagnostics)
 }

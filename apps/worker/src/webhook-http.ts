@@ -2,8 +2,8 @@ import { lookup } from "node:dns/promises"
 
 import { NodeHttpClient } from "@effect/platform-node"
 import { isPrivateIpAddress, parseWebhookUrl, stripIpv6Brackets } from "@watchpost/alerts/service"
-import { Effect, Layer, Schema } from "effect"
-import { FetchHttpClient, HttpClient, HttpClientError, type HttpClientRequest } from "effect/http"
+import { Effect, Layer, Option, Schema } from "effect"
+import { FetchHttpClient, HttpClient, HttpClientError, HttpClientRequest } from "effect/http"
 
 const TargetHostReasonSchema = Schema.Literals(["ssrf_blocked", "dns_error"])
 
@@ -33,7 +33,17 @@ export const targetHostErrorOf = (error: unknown): TargetHostFailure | undefined
   return undefined
 }
 
-const assertResolvedHostPublic = (hostname: string): Effect.Effect<void, TargetHostError> =>
+export type ResolvedHost = {
+  readonly hostname: string
+  readonly addresses: readonly string[]
+}
+
+export type ResolvedTarget = {
+  readonly url: URL
+  readonly host: Option.Option<ResolvedHost>
+}
+
+const resolvePublicHost = (hostname: string): Effect.Effect<ResolvedHost, TargetHostError> =>
   Effect.suspend(() => {
     const clean = stripIpv6Brackets(hostname)
     if (isPrivateIpAddress(clean)) {
@@ -70,15 +80,18 @@ const assertResolvedHostPublic = (hostname: string): Effect.Effect<void, TargetH
             }),
           )
         }
-        return Effect.void
+        return Effect.succeed({
+          hostname: clean,
+          addresses: records.map((record) => record.address),
+        })
       }),
     )
   })
 
-const validateTargetHost = (
+const parseTargetHost = (
   rawUrl: string,
   allowPrivateTargets: boolean,
-): Effect.Effect<URL, TargetHostError> =>
+): Effect.Effect<ResolvedTarget, TargetHostError> =>
   Effect.gen(function* () {
     const parsed = yield* parseWebhookUrl(rawUrl, { allowPrivateTargets }).pipe(
       Effect.mapError(
@@ -89,10 +102,10 @@ const validateTargetHost = (
           }),
       ),
     )
-    if (!allowPrivateTargets) {
-      yield* assertResolvedHostPublic(parsed.hostname)
-    }
-    return parsed
+    const host = allowPrivateTargets
+      ? Option.none<ResolvedHost>()
+      : Option.some(yield* resolvePublicHost(parsed.hostname))
+    return { url: parsed, host }
   })
 
 export const webhookHttpClientLayer = (options?: { readonly allowPrivateTargets?: boolean }) => {
@@ -101,13 +114,19 @@ export const webhookHttpClientLayer = (options?: { readonly allowPrivateTargets?
     HttpClient.HttpClient,
     Effect.gen(function* () {
       const base = yield* HttpClient.HttpClient
-      return HttpClient.transform(base, (effect, request) =>
-        Effect.gen(function* () {
-          yield* validateTargetHost(request.url, allowPrivateTargets).pipe(
-            Effect.mapError((error) => toHttpClientError(request, error)),
-          )
-          return yield* effect
-        }),
+      return HttpClient.makeWith(
+        (requestEffect) =>
+          Effect.flatMap(requestEffect, (request) =>
+            Effect.gen(function* () {
+              const target = yield* parseTargetHost(request.url, allowPrivateTargets).pipe(
+                Effect.mapError((error) => toHttpClientError(request, error)),
+              )
+              return yield* base.postprocess(
+                Effect.succeed(HttpClientRequest.setUrl(request, target.url)),
+              )
+            }),
+          ),
+        base.preprocess,
       )
     }),
   ).pipe(

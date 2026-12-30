@@ -1,6 +1,12 @@
 import { InvalidPayload, PayloadTooLarge } from "@watchpost/contract"
 import { decodeEvent, type Envelope, type PayloadErrorCode } from "@watchpost/envelope"
-import { computeClockDrift, parseEvent, type EventValidationErrorCode } from "@watchpost/events"
+import {
+  computeClockDrift,
+  parseEvent,
+  type AcceptedEvent,
+  type EventValidationErrorCode,
+} from "@watchpost/events"
+import type { RawEvent } from "@watchpost/events/interfaces"
 import { ByteSize, Effect, Option, Result } from "effect"
 
 const PAYLOAD_ERROR_DETAIL = {
@@ -12,6 +18,11 @@ const PAYLOAD_ERROR_DETAIL = {
 } satisfies Record<PayloadErrorCode | EventValidationErrorCode, string>
 
 export const DEFAULT_MAX_EVENT_BYTES = Number(ByteSize.mebibytes(1))
+
+export type RelayAcceptedEvent = AcceptedEvent & {
+  readonly raw: RawEvent
+  readonly drift: number
+}
 
 const withinLimit = (raw: unknown, limit: number) =>
   Buffer.byteLength(JSON.stringify(raw), "utf8") <= limit
@@ -41,5 +52,5 @@ export const readEvent = Effect.fnUntraced(function* (
       reason: parsed.failure,
     })
   }
-  return Option.some({ event: parsed.success.event, raw: decoded.value.raw })
+  return Option.some({ ...parsed.success, raw: decoded.value.raw, drift })
 })

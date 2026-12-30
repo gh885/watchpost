@@ -149,11 +149,16 @@ export type IssueSearchSyntaxToken =
       readonly invalid: IssueSearchTokenInvalid | null
     }
 
-export type IssueSearchSyntaxResult = {
-  readonly tokens: readonly IssueSearchSyntaxToken[]
-  readonly diagnostics: readonly IssueSearchDiagnostic[]
-  readonly syntaxError: IssueSearchDiagnostic | null
-}
+export type IssueSearchSyntaxResult =
+  | {
+      readonly kind: "tokens"
+      readonly tokens: readonly IssueSearchSyntaxToken[]
+      readonly diagnostics: readonly IssueSearchDiagnostic[]
+    }
+  | {
+      readonly kind: "syntax-error"
+      readonly diagnostic: IssueSearchDiagnostic
+    }
 
 export type SearchSyntaxKeyResolution = {
   readonly display: string
@@ -599,10 +604,10 @@ export function createSearchSyntaxParser(
         const diagnostic = tokenDiagnostic(token)
         return diagnostic === null ? [] : [diagnostic]
       })
-      return { tokens, diagnostics, syntaxError: null }
+      return { kind: "tokens", tokens, diagnostics }
     } catch (error) {
       const syntaxError = parseSyntaxError(query, error)
-      return { tokens: [], diagnostics: [syntaxError], syntaxError }
+      return { kind: "syntax-error", diagnostic: syntaxError }
     }
   }
 }

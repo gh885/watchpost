@@ -1,7 +1,7 @@
 import type { KeyToken, SearchConfig } from "@sentry/search-syntax/parser"
 import { FilterType, Token } from "@sentry/search-syntax/tokens"
 import { EVENT_TYPE_VALUES } from "@watchpost/events/interfaces"
-import { Array, Option, type Result } from "effect"
+import { Array, Option, Result } from "effect"
 
 import {
   createSearchSyntaxParser,
@@ -312,6 +312,7 @@ const tokenItems = (
 export function parseEventSearch(search: Option.Option<string>): EventSearchResult {
   const query = Option.getOrElse(search, () => "")
   const syntax: IssueSearchSyntaxResult = parseEventSearchSyntax(query)
+  if (syntax.kind === "syntax-error") return Result.fail([syntax.diagnostic])
   const expression = buildSearchExpression(syntax.tokens.flatMap(tokenItems), groupNodeOf)
   return searchParseResult({ expression }, syntax.diagnostics)
 }
