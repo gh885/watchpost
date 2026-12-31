@@ -84,15 +84,11 @@ export const tracesGroup = HttpApiGroup.make("traces")
       params: ProjectParamsSchema,
       query: Schema.Struct(listTracesQueryFields).check(validEventRange),
       success: TracesPageResponseSchema,
-    })
-      .annotate(RequiredScope, "event:read")
-      .annotate(OpenApi.Summary, "列出项目的 Trace"),
+    }).annotate(OpenApi.Summary, "列出项目的 Trace"),
     HttpApiEndpoint.get("getTrace", "/traces/:traceId", {
       params: TraceParamsSchema,
       success: TraceResponseSchema,
-    })
-      .annotate(RequiredScope, "event:read")
-      .annotate(OpenApi.Summary, "获取 Trace 详情"),
+    }).annotate(OpenApi.Summary, "获取 Trace 详情"),
     HttpApiEndpoint.get("listTransactions", "/transactions", {
       params: ProjectParamsSchema,
       query: Schema.Struct({
@@ -106,9 +102,7 @@ export const tracesGroup = HttpApiGroup.make("traces")
         transactions: Schema.Array(TransactionSummaryItemSchema),
         nextOffset: NextOffsetSchema,
       }),
-    })
-      .annotate(RequiredScope, "event:read")
-      .annotate(OpenApi.Summary, "列出事务"),
+    }).annotate(OpenApi.Summary, "列出事务"),
     HttpApiEndpoint.get("getTransactionStats", "/transactions/summary", {
       params: ProjectParamsSchema,
       query: Schema.Struct({
@@ -117,9 +111,7 @@ export const tracesGroup = HttpApiGroup.make("traces")
         intervalSeconds: Schema.optionalKey(IntervalSecondsSchema),
       }).check(validEventRange),
       success: TransactionStatsSchema,
-    })
-      .annotate(RequiredScope, "event:read")
-      .annotate(OpenApi.Summary, "获取事务统计"),
+    }).annotate(OpenApi.Summary, "获取事务统计"),
     HttpApiEndpoint.get("listTransactionEvents", "/transactions/events", {
       params: ProjectParamsSchema,
       query: Schema.Struct({
@@ -134,10 +126,9 @@ export const tracesGroup = HttpApiGroup.make("traces")
         events: Schema.Array(TransactionEventItemSchema),
         nextOffset: NextOffsetSchema,
       }),
-    })
-      .annotate(RequiredScope, "event:read")
-      .annotate(OpenApi.Summary, "列出事务事件"),
+    }).annotate(OpenApi.Summary, "列出事务事件"),
   )
+  .annotateEndpoints(RequiredScope, "event:read")
   .prefix("/api/:projectId")
   .middleware(Authorization)
   .add(

@@ -9,7 +9,7 @@ import {
 import type { AuthScope } from "@watchpost/identity"
 import type { OrganizationId } from "@watchpost/projects"
 import { Context } from "effect"
-import { HttpApiMiddleware, HttpApiSecurity } from "effect/http-api"
+import { HttpApiMiddleware, HttpApiSecurity, OpenApi } from "effect/http-api"
 
 export const STANDARD_ERRORS = [
   UnauthenticatedError,
@@ -39,6 +39,9 @@ export class CurrentScopes extends Context.Service<CurrentScopes, readonly AuthS
 export class RequiredScope extends Context.Service<RequiredScope, AuthScope>()(
   "watchpost/contract/RequiredScope",
 ) {}
+
+export const endpointAnnotations = (scope: AuthScope, summary: string) =>
+  Context.make(RequiredScope, scope).pipe(Context.add(OpenApi.Summary, summary))
 
 export class Authorization extends HttpApiMiddleware.Service<
   Authorization,

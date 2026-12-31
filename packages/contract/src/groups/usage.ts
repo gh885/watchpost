@@ -37,10 +37,9 @@ export const usageGroup = HttpApiGroup.make("usage")
         category: Schema.optionalKey(DataCategorySchema),
       }).check(validEventRange),
       success: ProjectUsageResponseSchema,
-    })
-      .annotate(RequiredScope, "event:read")
-      .annotate(OpenApi.Summary, "获取项目用量"),
+    }).annotate(OpenApi.Summary, "获取项目用量"),
   )
+  .annotateEndpoints(RequiredScope, "event:read")
   .middleware(Authorization)
   .add(
     HttpApiEndpoint.get("getOrganizationUsage", "/api/organizations/:organizationId/usage", {
