@@ -38,8 +38,6 @@ export const INBOUND_FILTER_COLUMNS = {
   ignoreTransactions: { column: "filteredTransactions", kind: "patterns" },
 } as const
 
-export type InboundFilterKey = keyof typeof INBOUND_FILTER_COLUMNS
-
 export const InboundFiltersSchema = Schema.Struct({
   localhost: Schema.Boolean,
   browserExtensions: Schema.Boolean,

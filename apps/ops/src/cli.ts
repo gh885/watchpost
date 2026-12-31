@@ -89,7 +89,7 @@ const describeError = (error: unknown): string => {
   return "命令执行失败"
 }
 
-export const withCliError = <A, E, R>(
+const withCliError = <A, E, R>(
   effect: Effect.Effect<A, E, R>,
 ): Effect.Effect<A, CliError.CliError, R> =>
   effect.pipe(

@@ -21,14 +21,12 @@ const parseId = <A>(decode: (value: string) => Option.Option<A>, value: string):
 
 export const parseProjectId = (value: string) =>
   parseId(Schema.decodeUnknownOption(ProjectIdSchema), value)
-export const parseIssueId = (value: string) =>
-  parseId(Schema.decodeUnknownOption(IssueIdSchema), value)
-export const parseEventId = (value: string) =>
-  parseId(Schema.decodeUnknownOption(EventIdSchema), value)
+const parseIssueId = (value: string) => parseId(Schema.decodeUnknownOption(IssueIdSchema), value)
+const parseEventId = (value: string) => parseId(Schema.decodeUnknownOption(EventIdSchema), value)
 export const parseTraceId = (value: string) => parseId(decodeTraceIdOption, value)
-export const parseCronMonitorId = (value: string) =>
+const parseCronMonitorId = (value: string) =>
   parseId(Schema.decodeUnknownOption(CronMonitorIdSchema), value)
-export const parseUptimeMonitorId = (value: string) =>
+const parseUptimeMonitorId = (value: string) =>
   parseId(Schema.decodeUnknownOption(UptimeMonitorIdSchema), value)
 
 export const parseIssueIdParam = (value: string) => {

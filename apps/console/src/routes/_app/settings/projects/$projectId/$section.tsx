@@ -1,7 +1,7 @@
 import { createFileRoute } from "@tanstack/react-router"
 
+import { SettingsSectionPlaceholder } from "#/layout/SettingsSectionPlaceholder.tsx"
 import { pageHead } from "#/shared/router/route.ts"
-import { SettingsSectionPlaceholder } from "#/shared/ui/SettingsPlaceholder.tsx"
 
 export const Route = createFileRoute("/_app/settings/projects/$projectId/$section")({
   head: pageHead("nav:settings.scopes.project"),

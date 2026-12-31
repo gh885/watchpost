@@ -14,7 +14,7 @@ import { Effect, type Option } from "effect"
 import { claimDecodedBatch, encodeIngestFailure } from "./claim.ts"
 import type { IngestError } from "./service.ts"
 
-type IngestFailOptions = {
+export type IngestFailOptions = {
   readonly retryAfter: Option.Option<number>
   readonly failure: Failure
 }
