@@ -26,7 +26,7 @@ const shiftSpan = (span: Span, drift: number): Span => ({
 })
 
 const shiftBreadcrumb = (item: unknown, drift: number): unknown => {
-  if (!Predicate.isObject(item) || Array.isArray(item)) return item
+  if (!Predicate.isObject(item)) return item
   const ts = item.timestamp
   if (typeof ts !== "number" || !Number.isFinite(ts)) return item
   return { ...item, timestamp: ts + drift }
@@ -53,7 +53,7 @@ const shiftRawBreadcrumbs = (raw: RawEvent, drift: number): RawEvent => {
 }
 
 const shiftRawSpan = (item: unknown, drift: number): unknown => {
-  if (!Predicate.isObject(item) || Array.isArray(item)) return item
+  if (!Predicate.isObject(item)) return item
   const start = item.start_timestamp
   const end = item.timestamp
   const nextStart = typeof start === "number" && Number.isFinite(start) ? start + drift : undefined

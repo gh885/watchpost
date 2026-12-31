@@ -18,17 +18,7 @@ import {
   type TagCount,
 } from "./suggestions.ts"
 
-const EVENT_FIELD_VALUE_KEYS = [
-  "release",
-  "transaction",
-  "trace",
-  "user",
-  "browser",
-  "os",
-  "device",
-  "url",
-  "platform",
-] as const
+const NON_TAG_FIELD_KEYS = new Set<string>(["id", "title", "event.type", "level", "timestamp"])
 
 const eventFieldDescription = (
   key: (typeof EVENT_SEARCH_FIELD_KEYS)[number],
@@ -89,7 +79,7 @@ const eventFieldKeyOptions = (
         values: QUICK_DATE_VALUES.map((value) => ({ value })),
       }
     }
-    if (EVENT_FIELD_VALUE_KEYS.some((value) => value === key)) {
+    if (!NON_TAG_FIELD_KEYS.has(key)) {
       return { key, description, getValues: tagValuesLoader(queryClient, projectId, key) }
     }
     return { key, type: "string" as const, description }

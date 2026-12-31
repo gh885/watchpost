@@ -222,7 +222,7 @@ export const scrubEvent = (raw: RawEvent): RawEvent => {
     raw,
     { depth: 0, rootKey: undefined, key: undefined },
     (resolved) => {
-      if (Predicate.isObject(resolved) && !Array.isArray(resolved)) {
+      if (Predicate.isObject(resolved)) {
         root = resolved
       }
     },

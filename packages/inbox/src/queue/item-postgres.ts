@@ -1,19 +1,9 @@
-import {
-  Db,
-  TxDb,
-  atDatabase,
-  atDecode,
-  deleteInBatches,
-  deleteLease,
-  exhaustLease,
-  failLease,
-  toDate,
-} from "@watchpost/postgres"
+import { Db, atDatabase, atDecode, deleteInBatches, toDate } from "@watchpost/postgres"
 import { eq, lt, sql } from "drizzle-orm"
 import { Effect, Layer, Option, Schema } from "effect"
 
-import { claimDecodedBatch, encodeIngestFailure } from "./claim.ts"
 import { IngestItemPayloadSchema } from "./item-model.ts"
+import { ingestClaim, ingestComplete, ingestExhaust, ingestFail } from "./lease-ops.ts"
 import { IngestItemQueue, type ItemDelivery } from "./service.ts"
 import { itemInbox, itemInboxColumns } from "./tables.ts"
 
@@ -37,8 +27,7 @@ export const ingestItemQueueLayer = Layer.succeed(
         .pipe(atDatabase)
     }),
     claim: Effect.fn("IngestItemQueue.claim")(function* (leaseSeconds: number, limit?: number) {
-      return yield* claimDecodedBatch(
-        yield* Db,
+      return yield* ingestClaim(
         itemInbox,
         leaseSeconds,
         limit ?? 1,
@@ -56,17 +45,13 @@ export const ingestItemQueueLayer = Layer.succeed(
       )
     }),
     complete: Effect.fn("IngestItemQueue.complete")(function* (delivery) {
-      return yield* deleteLease(yield* TxDb, itemInbox, delivery)
+      return yield* ingestComplete(itemInbox, delivery)
     }),
     fail: Effect.fn("IngestItemQueue.fail")(function* (delivery, options) {
-      const lastError = yield* encodeIngestFailure(options.failure).pipe(atDatabase)
-      return yield* failLease(yield* Db, itemInbox, delivery, {
-        retryAfter: options.retryAfter,
-        lastError,
-      })
+      return yield* ingestFail(itemInbox, delivery, options)
     }),
     exhaust: Effect.fn("IngestItemQueue.exhaust")(function* (delivery) {
-      return yield* exhaustLease(yield* Db, itemInbox, delivery)
+      return yield* ingestExhaust(itemInbox, delivery)
     }),
     prune: Effect.fn("IngestItemQueue.prune")(function* (before, batchSize = 1000) {
       return yield* deleteInBatches(

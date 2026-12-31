@@ -132,8 +132,7 @@ const normalizeException = (
   })
 
 const mergeContexts = (raw: RawEvent, contexts: Option.Option<Contexts>): RawEvent["contexts"] => {
-  const existing =
-    Predicate.isObject(raw.contexts) && !Array.isArray(raw.contexts) ? { ...raw.contexts } : {}
+  const existing = Predicate.isObject(raw.contexts) ? { ...raw.contexts } : {}
   const trace = Option.getOrUndefined(Option.map(contexts, (value) => value.trace))
   if (trace !== undefined) return { ...existing, trace }
   const { trace: _dropped, ...rest } = existing

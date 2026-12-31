@@ -14,8 +14,6 @@ import { readableOrganizationProjects, requireTargetTeamMembership } from "../au
 import { requireFound } from "../auth/scopes.ts"
 import { requireRole, sessionOf } from "../auth/session.ts"
 
-const opt = Option.fromUndefinedOr
-
 const projectView = (
   project: ProjectSummary,
   permissions: Pick<ProjectListItem, "canWrite" | "canAdmin">,
@@ -56,7 +54,7 @@ export const projectsHandlers = HttpApiBuilder.group(api, "projects", (handlers)
             const created = yield* store.create({
               organizationId: payload.organizationId,
               slug: payload.slug,
-              platform: opt(payload.platform),
+              platform: Option.fromUndefinedOr(payload.platform),
               teamIds: payload.teamIds,
             })
             yield* recordAudit({
@@ -89,9 +87,9 @@ export const projectsHandlers = HttpApiBuilder.group(api, "projects", (handlers)
         const updated = yield* auditMutation(
           requireFound(
             store.update(projectId, {
-              slug: opt(payload.slug),
-              platform: opt(payload.platform),
-              teamIds: opt(payload.teamIds),
+              slug: Option.fromUndefinedOr(payload.slug),
+              platform: Option.fromUndefinedOr(payload.platform),
+              teamIds: Option.fromUndefinedOr(payload.teamIds),
             }),
           ),
           (result) => ({
@@ -137,13 +135,15 @@ export const projectsHandlers = HttpApiBuilder.group(api, "projects", (handlers)
             const project = yield* store.get(projectId)
             const config = yield* requireFound(
               store.updateConfig(projectId, {
-                projectRoot: ConfigPatch.fromOption(opt(payload.projectRoot)),
-                eventQuotaPerHour: ConfigPatch.fromOption(opt(payload.eventQuotaPerHour)),
-                transactionQuotaPerHour: ConfigPatch.fromOption(
-                  opt(payload.transactionQuotaPerHour),
+                projectRoot: ConfigPatch.fromOption(Option.fromUndefinedOr(payload.projectRoot)),
+                eventQuotaPerHour: ConfigPatch.fromOption(
+                  Option.fromUndefinedOr(payload.eventQuotaPerHour),
                 ),
-                allowedDomains: opt(payload.allowedDomains),
-                filters: hasFilterChange ? opt(payload.filters) : Option.none(),
+                transactionQuotaPerHour: ConfigPatch.fromOption(
+                  Option.fromUndefinedOr(payload.transactionQuotaPerHour),
+                ),
+                allowedDomains: Option.fromUndefinedOr(payload.allowedDomains),
+                filters: hasFilterChange ? Option.fromUndefinedOr(payload.filters) : Option.none(),
               }),
             )
             return { config, slug: project.slug }
@@ -163,7 +163,7 @@ export const projectsHandlers = HttpApiBuilder.group(api, "projects", (handlers)
       createProjectKey: Effect.fn("projects.createKey")(function* ({ payload }) {
         const projectId = yield* CurrentProject
         return yield* auditMutation(
-          keys.create({ projectId, name: opt(payload.name) }),
+          keys.create({ projectId, name: Option.fromUndefinedOr(payload.name) }),
           (created) => ({
             action: "projectKey.create",
             targetType: "projectKey",
@@ -178,8 +178,8 @@ export const projectsHandlers = HttpApiBuilder.group(api, "projects", (handlers)
         return yield* auditMutation(
           requireFound(
             keys.update(projectId, params.publicKey, {
-              name: opt(payload.name),
-              enabled: opt(payload.enabled),
+              name: Option.fromUndefinedOr(payload.name),
+              enabled: Option.fromUndefinedOr(payload.enabled),
             }),
           ),
           (updated) => ({

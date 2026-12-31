@@ -1,4 +1,4 @@
-import { AlertActionSchema, type AlertAction } from "@watchpost/alerts"
+import { AlertActionSchema, encodeAlertActions, type AlertAction } from "@watchpost/alerts"
 import {
   Db,
   atDatabase,
@@ -31,7 +31,6 @@ const decodeClaimed = decodeRow(
   }),
 )
 const encodePayload = Schema.encodeEffect(MonitorNotificationPayloadSchema)
-const encodeActions = Schema.encodeEffect(Schema.Array(AlertActionSchema))
 
 export const enqueueMonitorNotifications = Effect.fn("monitors.enqueueNotifications")(function* (
   db: Queryable,
@@ -40,7 +39,7 @@ export const enqueueMonitorNotifications = Effect.fn("monitors.enqueueNotificati
 ) {
   if (actions.length === 0) return
   const encodedPayload = yield* encodePayload(payload).pipe(atDecode)
-  const encodedTargets = yield* encodeActions(actions).pipe(atDecode)
+  const encodedTargets = yield* encodeAlertActions(actions).pipe(atDecode)
   yield* db
     .insert(monitorNotifications)
     .values(

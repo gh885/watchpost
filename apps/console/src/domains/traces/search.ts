@@ -97,14 +97,17 @@ const traceWindow = (
   search: TraceWindowSearch,
   now: Date = new Date(),
 ): { readonly start: number; readonly end: number } => {
-  if (search.range === "custom" && search.start !== undefined && search.end !== undefined) {
-    return { start: search.start, end: search.end }
-  }
   const end = Math.floor(dateToEpochSeconds(now))
-  const range =
-    search.range === undefined || search.range === "custom" ? DEFAULT_TRACE_RANGE : search.range
-  const start = resolveRangeWindow(range, undefined, undefined, now).start ?? end
-  return { start, end }
+  const window = resolveRangeWindow(
+    search.range ?? DEFAULT_TRACE_RANGE,
+    search.start,
+    search.end,
+    now,
+  )
+  if (window.start !== undefined && window.end !== undefined) {
+    return { start: window.start, end: window.end }
+  }
+  return { start: window.start ?? end, end }
 }
 
 export const traceWindowFilters = (search: TraceWindowFiltersInput, now: number) => {

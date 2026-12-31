@@ -86,21 +86,20 @@ export type ProjectConfig = typeof ProjectConfigSchema.Type
 
 const projectTeamIds = Schema.Array(TeamIdSchema)
 
-export const ProjectDescriptorSchema = ProjectProfileSchema.mapFields((fields) => ({
-  ...Struct.omit(fields, ["platform"]),
-  teamIds: projectTeamIds,
-})).annotate({
-  identifier: "ProjectDescriptor",
-  title: "项目描述符",
-  description: "项目归属组织与团队信息",
-})
-export type ProjectDescriptor = typeof ProjectDescriptorSchema.Type
-
 export const ProjectSummarySchema = Schema.Struct({
   ...ProjectProfileSchema.fields,
   teamIds: projectTeamIds,
 }).annotate({ identifier: "ProjectSummary", title: "项目摘要", description: "项目档案与所属团队" })
 export type ProjectSummary = typeof ProjectSummarySchema.Type
+
+export const ProjectDescriptorSchema = ProjectSummarySchema.mapFields((fields) =>
+  Struct.omit(fields, ["platform"]),
+).annotate({
+  identifier: "ProjectDescriptor",
+  title: "项目描述符",
+  description: "项目归属组织与团队信息",
+})
+export type ProjectDescriptor = typeof ProjectDescriptorSchema.Type
 
 export const CreateProjectInputSchema = Schema.Struct({
   ...Struct.pick(ProjectProfileSchema.fields, ["organizationId", "slug", "platform"]),

@@ -1,4 +1,4 @@
-import { AlertActionSchema } from "@watchpost/alerts"
+import { encodeAlertActions } from "@watchpost/alerts"
 import { slugifyMonitorSlug } from "@watchpost/events/interfaces"
 import { InvalidError, NotFoundError } from "@watchpost/failure"
 import {
@@ -37,7 +37,6 @@ import {
   monitorProjection,
 } from "./queries.ts"
 
-const encodeActions = Schema.encodeEffect(Schema.Array(AlertActionSchema))
 const decodeRemovedMonitor = decodeRow(
   Schema.Struct({ id: CronMonitorIdSchema, name: Schema.String }),
 )
@@ -133,7 +132,7 @@ export const cronMonitorStoreLayer = Layer.effect(
           return yield* new InvalidError({ detail: "无法从名称生成有效 Slug，请手动指定" })
         }
         yield* ensureSlugAvailable(db, projectId, slug)
-        const actions = yield* encodeActions(input.alert_actions ?? []).pipe(atDecode)
+        const actions = yield* encodeAlertActions(input.alert_actions ?? []).pipe(atDecode)
         const [row] = yield* db
           .insert(cronMonitors)
           .values({
@@ -163,7 +162,7 @@ export const cronMonitorStoreLayer = Layer.effect(
         }
         const config = parsedConfig.success.normalized
         yield* ensureSlugAvailable(db, projectId, input.slug, monitorId)
-        const actions = yield* encodeActions(input.alert_actions).pipe(atDecode)
+        const actions = yield* encodeAlertActions(input.alert_actions).pipe(atDecode)
         const now = DateTime.toDate(yield* DateTime.now)
         const [row] = yield* db
           .update(cronMonitors)

@@ -3,8 +3,6 @@ import { IssueStore } from "@watchpost/issues/service"
 import { Effect, Option } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 
-const opt = Option.fromUndefinedOr
-
 export const getIssueTagValues = HttpApiBuilder.handler(
   api,
   "issues",
@@ -15,7 +13,7 @@ export const getIssueTagValues = HttpApiBuilder.handler(
     const result = yield* store.tagValues(
       projectId,
       query.key,
-      opt(query.search),
+      Option.fromUndefinedOr(query.search),
       query.limit ?? 20,
     )
     return { values: result.values }
@@ -29,7 +27,11 @@ export const getIssueTagKeys = HttpApiBuilder.handler(
   Effect.fn("issues.tagKeys")(function* ({ query }) {
     const store = yield* IssueStore
     const projectId = yield* CurrentProject
-    const result = yield* store.tagKeys(projectId, opt(query.search), query.limit ?? 20)
+    const result = yield* store.tagKeys(
+      projectId,
+      Option.fromUndefinedOr(query.search),
+      query.limit ?? 20,
+    )
     return { keys: result.keys }
   }),
 )
@@ -44,11 +46,11 @@ export const listIssueTags = HttpApiBuilder.handler(
     const issueId = yield* store.resolveId(projectId, params.issueId)
     yield* Effect.annotateCurrentSpan({ issueId, key: query.key, sort: query.sort })
     return yield* store.tags(projectId, issueId, {
-      environment: opt(query.environment),
-      start: opt(query.start),
-      end: opt(query.end),
-      key: opt(query.key),
-      search: opt(query.search),
+      environment: Option.fromUndefinedOr(query.environment),
+      start: Option.fromUndefinedOr(query.start),
+      end: Option.fromUndefinedOr(query.end),
+      key: Option.fromUndefinedOr(query.key),
+      search: Option.fromUndefinedOr(query.search),
       sort: query.sort ?? "-count",
       limit: query.limit ?? 50,
       offset: query.offset ?? 0,

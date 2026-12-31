@@ -7,16 +7,13 @@ import {
   originalPositionFor,
   sourceContentFor,
 } from "@jridgewell/trace-mapping"
-import { Option, Result } from "effect"
+import { Option, Predicate, Result } from "effect"
 
 import type { BundleEntry, BundleSource, SourceContext } from "./model.ts"
 
 const CONTEXT_LINES = 5
 const MAX_SOURCEMAP_LINES = 1_000_000
 const utf8 = new TextDecoder("utf-8")
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value)
 
 const isArray = (value: unknown): value is readonly unknown[] => Array.isArray(value)
 
@@ -171,7 +168,7 @@ const parseSectionedMap = (
     readonly map: SectionedSourceMapInput
   }[] = []
   for (const rawSection of candidate.sections) {
-    if (!isRecord(rawSection) || !isRecord(rawSection.offset)) {
+    if (!Predicate.isObject(rawSection) || !Predicate.isObject(rawSection.offset)) {
       return Result.fail("InvalidLayout")
     }
     const { line, column } = rawSection.offset
@@ -202,7 +199,7 @@ const parseLayout = (
   lineOffset: number,
   columnOffset: number,
 ): Result.Result<SectionedSourceMapInput, SourcemapParseError> => {
-  if (!isRecord(root) || root.version !== 3) return Result.fail("InvalidLayout")
+  if (!Predicate.isObject(root) || root.version !== 3) return Result.fail("InvalidLayout")
   if (root.sections === undefined) return parsePlainMap(root, lineOffset)
   return parseSectionedMap(root, lineOffset, columnOffset)
 }

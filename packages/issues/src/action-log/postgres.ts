@@ -24,6 +24,7 @@ import {
   type ActionPosition,
   COMMIT_WINDOW_SECONDS,
   IssueActionSchema,
+  OCCURRENCE_ACTION_TYPES,
   type RecordedAction,
   RecordedActionSchema,
 } from "./model.ts"
@@ -51,7 +52,7 @@ const actionProjection = {
 
 type ActionRow = SelectResultFields<typeof actionProjection>
 
-const OCCURRENCE_TYPES = new Set(["event_counted", "issue_created", "issue_regressed"])
+const OCCURRENCE_TYPES = new Set<string>(OCCURRENCE_ACTION_TYPES)
 
 const decodeActionData = (type: string, data: unknown) => {
   if (!Predicate.isObject(data)) return null

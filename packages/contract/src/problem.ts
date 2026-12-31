@@ -1,8 +1,6 @@
-import { PROBLEM_BASE_URL } from "@watchpost/failure"
+import { problemType } from "@watchpost/failure"
 import { Schema } from "effect"
 import { HttpApiError } from "effect/http-api"
-
-const problemType = (slug: string) => `${PROBLEM_BASE_URL}/${slug}`
 
 export class PayloadTooLarge extends HttpApiError.Problem<PayloadTooLarge>()(
   "PayloadTooLarge",

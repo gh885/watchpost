@@ -1,4 +1,4 @@
-import { AlertActionSchema, type AlertAction } from "@watchpost/alerts"
+import { type AlertActionSchema, decodeAlertActions, type AlertAction } from "@watchpost/alerts"
 import { CorruptError } from "@watchpost/failure"
 import {
   atDatabase,
@@ -46,7 +46,6 @@ const decodeEnvs = decodeRows(CronMonitorEnvSchema)
 export const decodeCheckIn = decodeRow(CronCheckInSchema)
 export const decodeCheckIns = decodeRows(CronCheckInSchema)
 export const decodeIncidents = decodeRows(CronIncidentSchema)
-const decodeActions = Schema.decodeUnknownEffect(Schema.Array(AlertActionSchema))
 const decodeConfig = Schema.decodeUnknownEffect(CronMonitorConfigSchema)
 const decodeMonitorId = Schema.decodeUnknownEffect(CronMonitorIdSchema)
 const decodeProjectId = Schema.decodeUnknownEffect(ProjectIdSchema)
@@ -458,7 +457,7 @@ export const decodeMonitorContextConfig = Effect.fnUntraced(function* (
   if (Result.isFailure(parsedConfig)) {
     return yield* new CorruptError({ reason: parsedConfig.failure })
   }
-  const parsedActions = yield* decodeActions(alertActions).pipe(atDecode)
+  const parsedActions = yield* decodeAlertActions(alertActions).pipe(atDecode)
   return {
     monitorId: parsedMonitorId,
     projectId: parsedProjectId,

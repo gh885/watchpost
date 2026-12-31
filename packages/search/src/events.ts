@@ -84,41 +84,7 @@ export interface ParsedEventSearch {
 
 export type EventSearchResult = Result.Result<ParsedEventSearch, SearchParseFailure>
 
-const EVENT_FIELDS_BY_KEY: Readonly<Record<string, EventSearchField>> = {
-  id: "event_id",
-  event_id: "event_id",
-  title: "title",
-  message: "title",
-  "event.type": "type",
-  type: "type",
-  level: "level",
-  environment: "environment",
-  release: "release",
-  transaction: "transaction",
-  trace: "trace_id",
-  trace_id: "trace_id",
-  user: "user",
-  browser: "browser",
-  os: "os",
-  device: "device",
-  url: "url",
-  "http.url": "url",
-  platform: "platform",
-  "platform.name": "platform",
-}
-
-const TIMESTAMP_KEYS = new Set(["timestamp", "time", "date", "event.timestamp"])
-
-const ISSUE_ONLY_KEYS = new Set(
-  ISSUE_SEARCH_KEYS.filter(
-    (key) => key !== "has" && !TIMESTAMP_KEYS.has(key) && !(key in EVENT_FIELDS_BY_KEY),
-  ),
-)
-
-export const eventSearchFieldForKey = (key: string): EventSearchField | null =>
-  EVENT_FIELDS_BY_KEY[key.toLowerCase()] ?? null
-
-export const EVENT_SEARCH_FIELD_KEYS = [
+const EVENT_FIELD_KEYS = [
   "id",
   "title",
   "event.type",
@@ -132,8 +98,51 @@ export const EVENT_SEARCH_FIELD_KEYS = [
   "device",
   "url",
   "platform",
-  "timestamp",
 ] as const
+
+const EVENT_FIELD_BY_KEY: Readonly<Record<(typeof EVENT_FIELD_KEYS)[number], EventSearchField>> = {
+  id: "event_id",
+  title: "title",
+  "event.type": "type",
+  level: "level",
+  release: "release",
+  transaction: "transaction",
+  trace: "trace_id",
+  user: "user",
+  browser: "browser",
+  os: "os",
+  device: "device",
+  url: "url",
+  platform: "platform",
+}
+
+const EVENT_FIELD_ALIASES: Readonly<Record<string, EventSearchField>> = {
+  event_id: "event_id",
+  message: "title",
+  type: "type",
+  environment: "environment",
+  trace_id: "trace_id",
+  "http.url": "url",
+  "platform.name": "platform",
+}
+
+const EVENT_FIELDS_BY_KEY: Readonly<Record<string, EventSearchField>> = {
+  ...EVENT_FIELD_BY_KEY,
+  ...EVENT_FIELD_ALIASES,
+}
+
+const TIMESTAMP_KEYS = new Set(["timestamp", "time", "date", "event.timestamp"])
+
+const ISSUE_ONLY_KEYS = new Set(
+  ISSUE_SEARCH_KEYS.filter(
+    (key) => key !== "has" && !TIMESTAMP_KEYS.has(key) && !(key in EVENT_FIELDS_BY_KEY),
+  ),
+)
+
+export const eventSearchFieldForKey = (key: string): EventSearchField | null =>
+  EVENT_FIELDS_BY_KEY[key.toLowerCase()] ?? null
+
+export const EVENT_SEARCH_FIELD_KEYS = [...EVENT_FIELD_KEYS, "timestamp"] as const
 
 export const EVENT_SEARCH_KNOWN_KEYS: readonly string[] = [
   ...new Set([...Object.keys(EVENT_FIELDS_BY_KEY), ...TIMESTAMP_KEYS, ...ISSUE_ONLY_KEYS, "has"]),

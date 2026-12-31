@@ -1,4 +1,4 @@
-import { AlertActionSchema } from "@watchpost/alerts"
+import { encodeAlertActions } from "@watchpost/alerts"
 import { InvalidError, NotFoundError } from "@watchpost/failure"
 import {
   Database,
@@ -42,7 +42,6 @@ const decodeMonitor = decodeRow(UptimeMonitorSchema)
 const decodeMonitors = decodeRows(UptimeMonitorSchema)
 const decodeChecks = decodeRows(UptimeCheckSchema)
 const decodeIncidents = decodeRows(UptimeIncidentSchema)
-const encodeActions = Schema.encodeEffect(Schema.Array(AlertActionSchema))
 const decodeRemovedMonitor = decodeRow(
   Schema.Struct({ id: UptimeMonitorIdSchema, name: Schema.String }),
 )
@@ -153,7 +152,7 @@ export const uptimeMonitorStoreLayer = Layer.effect(
           headers: input.headers ?? [],
           body: input.body,
         })
-        const actions = yield* encodeActions(input.alert_actions ?? []).pipe(atDecode)
+        const actions = yield* encodeAlertActions(input.alert_actions ?? []).pipe(atDecode)
         const status = input.status ?? "active"
         const now = DateTime.toDate(yield* DateTime.now)
         const [row] = yield* (yield* Db)
@@ -192,7 +191,7 @@ export const uptimeMonitorStoreLayer = Layer.effect(
           headers: input.headers,
           body: input.body,
         })
-        const actions = yield* encodeActions(input.alert_actions).pipe(atDecode)
+        const actions = yield* encodeAlertActions(input.alert_actions).pipe(atDecode)
         const now = DateTime.toDate(yield* DateTime.now)
         const nextCheckAt =
           input.status === "disabled"

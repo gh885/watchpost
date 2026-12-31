@@ -9,12 +9,11 @@ import { HttpApiBuilder } from "effect/http-api"
 
 import { PageSize, pagedQuery } from "../http/pagination.ts"
 
-const opt = Option.fromUndefinedOr
 const decodeEventId = Schema.decodeEffect(EventIdSchema)
 
 const trimOption = (value: string | undefined): Option.Option<string> =>
   Option.filter(
-    Option.map(opt(value), (text) => text.trim()),
+    Option.map(Option.fromUndefinedOr(value), (text) => text.trim()),
     (text) => text.length > 0,
   )
 
@@ -28,12 +27,12 @@ export const feedbackHandlers = HttpApiBuilder.group(api, "feedback", (handlers)
       listFeedback: Effect.fn("feedback.list")(function* ({ query }) {
         const projectId = yield* CurrentProject
         const page = yield* store.list(projectId, {
-          status: opt(query.status),
-          environment: opt(query.environment),
-          issueId: opt(query.issueId),
-          eventId: opt(query.eventId),
-          start: opt(query.start),
-          end: opt(query.end),
+          status: Option.fromUndefinedOr(query.status),
+          environment: Option.fromUndefinedOr(query.environment),
+          issueId: Option.fromUndefinedOr(query.issueId),
+          eventId: Option.fromUndefinedOr(query.eventId),
+          start: Option.fromUndefinedOr(query.start),
+          end: Option.fromUndefinedOr(query.end),
           ...pagedQuery(query, pageSize),
         })
         return { feedback: page.items, nextCursor: page.nextCursor }
@@ -47,7 +46,7 @@ export const feedbackHandlers = HttpApiBuilder.group(api, "feedback", (handlers)
         const result = yield* store.save({
           projectId,
           eventId,
-          associatedEventId: opt(payload.event_id),
+          associatedEventId: Option.fromUndefinedOr(payload.event_id),
           source: "api",
           name: trimOption(payload.name),
           email: trimOption(payload.email),

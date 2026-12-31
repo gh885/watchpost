@@ -16,7 +16,6 @@ import { auditMutation } from "../audit/mutation.ts"
 import { PageSize, pagedQuery } from "../http/pagination.ts"
 
 const RECENT_DELIVERIES_LIMIT = 30
-const opt = Option.fromUndefinedOr
 
 const monitorResourceHandlers = <
   Id extends CronMonitorId | UptimeMonitorId,
@@ -190,8 +189,8 @@ export const monitorsHandlers = HttpApiBuilder.group(api, "monitors", (handlers)
         const projectId = yield* CurrentProject
         yield* Effect.annotateCurrentSpan({ monitorId: params.monitorId })
         const page = yield* cronStore.listCheckIns(projectId, params.monitorId, {
-          environment: opt(query.environment),
-          status: opt(query.status),
+          environment: Option.fromUndefinedOr(query.environment),
+          status: Option.fromUndefinedOr(query.status),
           ...pagedQuery(query, pageSize),
         })
         return { checkins: page.items, nextCursor: page.nextCursor }
@@ -201,7 +200,7 @@ export const monitorsHandlers = HttpApiBuilder.group(api, "monitors", (handlers)
         const projectId = yield* CurrentProject
         yield* Effect.annotateCurrentSpan({ monitorId: params.monitorId })
         const page = yield* cronStore.listIncidents(projectId, params.monitorId, {
-          environment: opt(query.environment),
+          environment: Option.fromUndefinedOr(query.environment),
           ...pagedQuery(query, pageSize),
         })
         return { incidents: page.items, nextCursor: page.nextCursor }
@@ -253,7 +252,7 @@ export const monitorsHandlers = HttpApiBuilder.group(api, "monitors", (handlers)
         const projectId = yield* CurrentProject
         yield* Effect.annotateCurrentSpan({ monitorId: params.monitorId })
         const page = yield* uptimeStore.listChecks(projectId, params.monitorId, {
-          status: opt(query.status),
+          status: Option.fromUndefinedOr(query.status),
           ...pagedQuery(query, pageSize),
         })
         return { checks: page.items, nextCursor: page.nextCursor }

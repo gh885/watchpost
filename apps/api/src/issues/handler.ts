@@ -19,8 +19,6 @@ import {
 } from "./triage.ts"
 import { createSavedView, deleteSavedView, listSavedViews, updateSavedView } from "./views.ts"
 
-const opt = Option.fromUndefinedOr
-
 export const issuesHandlers = HttpApiBuilder.group(api, "issues", (handlers) =>
   Effect.gen(function* () {
     const store = yield* IssueStore
@@ -48,8 +46,11 @@ export const issuesHandlers = HttpApiBuilder.group(api, "issues", (handlers) =>
       setIssuesStatus,
       listIssues: Effect.fn("issues.list")(function* ({ query }) {
         const projectId = yield* CurrentProject
-        const environment = Option.filter(opt(query.environment), (value) => value !== "")
-        const release = yield* Option.match(opt(query.release), {
+        const environment = Option.filter(
+          Option.fromUndefinedOr(query.environment),
+          (value) => value !== "",
+        )
+        const release = yield* Option.match(Option.fromUndefinedOr(query.release), {
           onNone: () => Effect.succeedNone,
           onSome: (version) => releases.find(projectId, version),
         })
@@ -57,16 +58,16 @@ export const issuesHandlers = HttpApiBuilder.group(api, "issues", (handlers) =>
           return { issues: [], nextCursor: Option.none() }
         }
         const issues = yield* store.list(projectId, {
-          status: opt(query.status),
+          status: Option.fromUndefinedOr(query.status),
           releaseId: release,
-          search: opt(query.search),
-          level: opt(query.level),
+          search: Option.fromUndefinedOr(query.search),
+          level: Option.fromUndefinedOr(query.level),
           environments: [...(query.environments ?? []), ...Option.toArray(environment)],
-          sort: opt(query.sort),
-          trend: opt(query.trend),
-          start: opt(query.start),
-          end: opt(query.end),
-          cursor: opt(query.cursor),
+          sort: Option.fromUndefinedOr(query.sort),
+          trend: Option.fromUndefinedOr(query.trend),
+          start: Option.fromUndefinedOr(query.start),
+          end: Option.fromUndefinedOr(query.end),
+          cursor: Option.fromUndefinedOr(query.cursor),
           limit: query.limit ?? pageSize,
         })
         return { issues: issues.items, nextCursor: issues.nextCursor }
@@ -105,8 +106,8 @@ export const issuesHandlers = HttpApiBuilder.group(api, "issues", (handlers) =>
         yield* Effect.annotateCurrentSpan({ issueId, eventId: query.eventId })
         return yield* events.selectIssueEvent(projectId, issueId, {
           ...eventFilters(query),
-          query: opt(query.query),
-          eventId: opt(query.eventId),
+          query: Option.fromUndefinedOr(query.query),
+          eventId: Option.fromUndefinedOr(query.eventId),
         })
       }),
       listIssueActivity: Effect.fn("issues.activity")(function* ({ params, query }) {
@@ -115,7 +116,7 @@ export const issuesHandlers = HttpApiBuilder.group(api, "issues", (handlers) =>
           projectId,
           issueId,
           query.limit ?? pageSize,
-          opt(query.cursor),
+          Option.fromUndefinedOr(query.cursor),
         )
         return { activities: page.items, nextCursor: page.nextCursor }
       }),
@@ -123,7 +124,7 @@ export const issuesHandlers = HttpApiBuilder.group(api, "issues", (handlers) =>
         const { projectId, issueId } = yield* resolveReadableIssue(params.issueId)
         const page = yield* store.listOccurrences(projectId, issueId, {
           ...eventFilters(query),
-          cursor: opt(query.cursor),
+          cursor: Option.fromUndefinedOr(query.cursor),
           limit: query.limit ?? pageSize,
         })
         return { occurrences: page.items, nextCursor: page.nextCursor }
@@ -133,7 +134,7 @@ export const issuesHandlers = HttpApiBuilder.group(api, "issues", (handlers) =>
         const [page, total] = yield* Effect.all(
           [
             attachments.listByIssue(projectId, issueId, {
-              cursor: opt(query.cursor),
+              cursor: Option.fromUndefinedOr(query.cursor),
               limit: query.limit ?? pageSize,
             }),
             attachments.countByIssue(projectId, issueId),
@@ -154,7 +155,7 @@ export const issuesHandlers = HttpApiBuilder.group(api, "issues", (handlers) =>
               query: Option.none(),
               start: Option.none(),
               end: Option.none(),
-              cursor: opt(query.cursor),
+              cursor: Option.fromUndefinedOr(query.cursor),
               limit: query.limit ?? pageSize,
             }),
             feedback.countByIssue(projectId, issueId),
@@ -167,7 +168,7 @@ export const issuesHandlers = HttpApiBuilder.group(api, "issues", (handlers) =>
         const { projectId, issueId } = yield* resolveReadableIssue(params.issueId)
         return yield* store.get(projectId, issueId, {
           ...eventFilters(query),
-          trend: opt(query.trend),
+          trend: Option.fromUndefinedOr(query.trend),
         })
       }),
     })

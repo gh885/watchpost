@@ -2,9 +2,9 @@ import type { Event, RawEvent, User } from "@watchpost/events/interfaces"
 import { parse as parseUserAgent, type Parser } from "bowser"
 import { Option, Predicate } from "effect"
 
+import { AUTO_IP_TOKEN, requestHeaderMap } from "../request-headers.ts"
 import { MAX_FIELD_LENGTH, cleanNonEmpty, present } from "./text.ts"
 
-const AUTO_IP_TOKEN = "{{auto}}"
 const MAX_USER_AGENT_LENGTH = 1024
 const CLIENT_HINT_BRAND_PATTERN = /"([^"]*)";v="([^"]*)"/u
 const IGNORED_BRAND_MARKERS = ["Brand", "Chromium", "Gecko", "WebKit"] as const
@@ -24,33 +24,11 @@ export type RequestMetadata = {
 
 type RawRecord = Record<string, unknown>
 
-const isRecord = (value: unknown): value is RawRecord =>
-  Predicate.isObject(value) && !Array.isArray(value)
-
 const nonEmptyText = (value: unknown): Option.Option<string> =>
   typeof value === "string" ? cleanNonEmpty(Option.some(value), MAX_FIELD_LENGTH) : Option.none()
 
 const unquoteHint = (value: Option.Option<string>): Option.Option<string> =>
   Option.flatMap(value, (text) => nonEmptyText(text.replaceAll('"', "")))
-
-const extractHeaderMap = (headers: unknown): Map<string, string> => {
-  const map = new Map<string, string>()
-  if (Array.isArray(headers)) {
-    for (const item of headers) {
-      if (Array.isArray(item) && item.length === 2 && typeof item[0] === "string") {
-        const key = item[0].toLowerCase()
-        if (typeof item[1] === "string" && !map.has(key)) map.set(key, item[1])
-      }
-    }
-    return map
-  }
-  if (isRecord(headers)) {
-    for (const [key, value] of Object.entries(headers)) {
-      if (typeof value === "string") map.set(key.toLowerCase(), value)
-    }
-  }
-  return map
-}
 
 const headerOrFallback = (
   headers: ReadonlyMap<string, string>,
@@ -145,14 +123,14 @@ const deviceFromUa = (
   })
 
 const readInferIpSetting = (raw: RawEvent): "auto" | "never" | "default" => {
-  if (!isRecord(raw.sdk) || !isRecord(raw.sdk.settings)) return "default"
+  if (!Predicate.isObject(raw.sdk) || !Predicate.isObject(raw.sdk.settings)) return "default"
   const setting = raw.sdk.settings.infer_ip
   if (setting === "auto" || setting === "never") return setting
   return "default"
 }
 
 const readRemoteAddr = (raw: RawEvent): Option.Option<string> => {
-  if (!isRecord(raw.request) || !isRecord(raw.request.env)) return Option.none()
+  if (!Predicate.isObject(raw.request) || !Predicate.isObject(raw.request.env)) return Option.none()
   const value = raw.request.env.REMOTE_ADDR
   if (typeof value !== "string") return Option.none()
   const trimmed = value.trim()
@@ -167,7 +145,7 @@ const removeAutoIp = (user: User | undefined): User | undefined => {
 }
 
 const removeAutoIpFromRaw = (raw: RawEvent): RawEvent => {
-  if (!isRecord(raw.user) || raw.user.ip_address !== AUTO_IP_TOKEN) return raw
+  if (!Predicate.isObject(raw.user) || raw.user.ip_address !== AUTO_IP_TOKEN) return raw
   const { ip_address: _removed, ...rest } = raw.user
   if (Object.keys(rest).length === 0) {
     const { user: _dropped, ...nextRaw } = raw
@@ -194,7 +172,7 @@ const applyInferredIp = (
   clientIp: Option.Option<string>,
 ): { readonly event: Event; readonly raw: RawEvent } => {
   const inferSetting = readInferIpSetting(raw)
-  const rawUser = isRecord(raw.user) ? raw.user : undefined
+  const rawUser = Predicate.isObject(raw.user) ? raw.user : undefined
   const currentIp =
     event.user?.ip_address ??
     (typeof rawUser?.ip_address === "string" ? rawUser.ip_address : undefined)
@@ -221,7 +199,9 @@ const applyUserAgentContexts = (
   raw: RawEvent,
   request: RequestMetadata,
 ): RawEvent => {
-  const headers = extractHeaderMap(isRecord(raw.request) ? raw.request.headers : undefined)
+  const headers = requestHeaderMap(
+    Predicate.isObject(raw.request) ? raw.request.headers : undefined,
+  )
   const effectiveHints: ClientHints = {
     secChUa: headerOrFallback(headers, "sec-ch-ua", request.clientHints.secChUa),
     secChUaPlatform: headerOrFallback(
@@ -238,7 +218,7 @@ const applyUserAgentContexts = (
   }
   const effectiveUa = headerOrFallback(headers, "user-agent", request.userAgent)
 
-  const existingContexts = isRecord(raw.contexts) ? raw.contexts : {}
+  const existingContexts = Predicate.isObject(raw.contexts) ? raw.contexts : {}
   const platform = event.platform?.trim().toLowerCase()
   const osKey = platform === "javascript" ? "os" : "client_os"
 

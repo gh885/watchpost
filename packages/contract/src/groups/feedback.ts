@@ -15,9 +15,7 @@ import { FeedbackParamsSchema, ProjectParamsSchema } from "../schema/params.ts"
 
 const listFeedbackQuery = Schema.Struct({
   status: Schema.optionalKey(FeedbackStatusSchema),
-  environment: eventFilterFields.environment,
-  start: eventFilterFields.start,
-  end: eventFilterFields.end,
+  ...eventFilterFields,
   issueId: Schema.optionalKey(IssueIdSchema),
   eventId: Schema.optionalKey(EventIdSchema),
   query: Schema.optionalKey(Schema.String),

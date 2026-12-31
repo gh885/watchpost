@@ -1,5 +1,6 @@
 import { Schema } from "effect"
 
+import { resolveRangeWindow } from "#/shared/format.ts"
 import {
   NonEmptyStringSchema,
   ProjectIdParamSchema,
@@ -20,3 +21,6 @@ export type EventsSearch = typeof EventsSearchSchema.Type
 export type EventsSearchPatch = SearchPatch<EventsSearch>
 
 export const parseEventsSearch = createSearchParser(EventsSearchSchema)
+
+export const eventsRangeStart = (range: EventsSearch["range"], now?: Date): number | undefined =>
+  range === "all" ? undefined : resolveRangeWindow(range ?? "14d", undefined, undefined, now).start

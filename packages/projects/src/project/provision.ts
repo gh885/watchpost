@@ -24,9 +24,6 @@ export type ProvisionedProject = {
 export const provisionProject = Effect.fn("projects.provision")(function* (
   input: ProvisionProjectInput,
 ): Effect.fn.Return<ProvisionedProject, ProvisionError, Database | Db | SecureRandom.SecureRandom> {
-  if (input.teamIds.length === 0) {
-    return yield* new InvalidError({ reason: "项目必须至少属于一个 team" })
-  }
   const database = yield* Database
   const random = yield* SecureRandom.SecureRandom
   const publicKey = Hex.encode(yield* random.randomBytes(16))

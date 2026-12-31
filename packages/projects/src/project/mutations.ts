@@ -21,6 +21,9 @@ export const insertProjectGraph = (
     },
 ) =>
   Effect.gen(function* () {
+    if (input.teamIds.length === 0) {
+      return yield* new InvalidError({ reason: "项目必须至少属于一个 team" })
+    }
     const insert = tx.insert(projects).values({
       id: input.projectId,
       organizationId: input.organizationId,

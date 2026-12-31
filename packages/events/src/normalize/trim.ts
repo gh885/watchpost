@@ -54,9 +54,6 @@ const GENERIC_LIMITS: TrimLimits = {
   maxStringLength: MAX_RAW_STRING_LENGTH,
 }
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  Predicate.isObject(value) && !Array.isArray(value)
-
 const trimString = (value: string, limit: number): string => {
   if (value.length <= limit) return value
   let units = 0
@@ -79,7 +76,7 @@ type TrimTask = {
   readonly assign: (resolved: unknown) => void
 }
 
-const isContainer = (value: unknown): boolean => Array.isArray(value) || isRecord(value)
+const isContainer = (value: unknown): boolean => Array.isArray(value) || Predicate.isObject(value)
 
 const trimValueIterative = (root: unknown, limits: TrimLimits): unknown => {
   let result: unknown = undefined
@@ -128,7 +125,7 @@ const trimValueIterative = (root: unknown, limits: TrimLimits): unknown => {
       continue
     }
 
-    if (isRecord(value)) {
+    if (Predicate.isObject(value)) {
       if (depth >= task.limits.maxDepth) {
         assign(undefined)
         continue
@@ -168,7 +165,7 @@ const trimBreadcrumbs = (value: unknown): unknown => {
       .map((entry) => trimValueIterative(entry, DATABAG_LIMITS))
       .filter((entry) => entry !== undefined)
   }
-  if (isRecord(value) && Array.isArray(value.values)) {
+  if (Predicate.isObject(value) && Array.isArray(value.values)) {
     return {
       ...value,
       values: value.values
@@ -188,7 +185,7 @@ const trimTagItem = (item: unknown): unknown => {
     const pairValue: unknown = item[1]
     return [trimString(item[0], MAX_TAG_KEY_LENGTH), trimTagValue(pairValue)] as const
   }
-  if (isRecord(item)) {
+  if (Predicate.isObject(item)) {
     const next: Record<string, unknown> = { ...item }
     if (typeof item.key === "string") next.key = trimString(item.key, MAX_TAG_KEY_LENGTH)
     if (item.value !== undefined) next.value = trimTagValue(item.value)
@@ -201,7 +198,7 @@ const trimTags = (value: unknown): unknown => {
   if (Array.isArray(value)) {
     return value.slice(0, MAX_TAGS).map(trimTagItem)
   }
-  if (isRecord(value)) {
+  if (Predicate.isObject(value)) {
     const result: Record<string, unknown> = {}
     for (const [key, entry] of Object.entries(value).slice(0, MAX_TAGS)) {
       result[trimString(key, MAX_TAG_KEY_LENGTH)] = trimTagValue(entry)
@@ -228,7 +225,7 @@ const trimRequestHeaders = (headers: unknown): unknown => {
   if (Array.isArray(headers)) {
     return headers.slice(0, MAX_REQUEST_HEADERS).map(trimHeaderItem)
   }
-  if (isRecord(headers)) {
+  if (Predicate.isObject(headers)) {
     const result: Record<string, unknown> = {}
     for (const [key, entry] of Object.entries(headers).slice(0, MAX_REQUEST_HEADERS)) {
       result[trimString(key, MAX_TAG_VALUE_LENGTH)] =
@@ -240,7 +237,7 @@ const trimRequestHeaders = (headers: unknown): unknown => {
 }
 
 const trimRequest = (value: unknown): unknown => {
-  if (!isRecord(value)) return trimValueIterative(value, DATABAG_LIMITS)
+  if (!Predicate.isObject(value)) return trimValueIterative(value, DATABAG_LIMITS)
   const result: Record<string, unknown> = {}
   for (const [key, entry] of Object.entries(value)) {
     if (key === "headers") {
@@ -259,7 +256,7 @@ const trimRequest = (value: unknown): unknown => {
 }
 
 const trimContexts = (value: unknown): unknown => {
-  if (!isRecord(value)) return value
+  if (!Predicate.isObject(value)) return value
   const result: Record<string, unknown> = {}
   for (const [key, entry] of Object.entries(value).slice(0, MAX_DATABAG_ENTRIES)) {
     if (key === "trace") {

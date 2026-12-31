@@ -32,7 +32,6 @@ import {
   alertEmailsListSchema,
   alertWebhookSchema,
   buildAlertActions,
-  extractAlertActionFields,
 } from "#/shared/alert-actions.ts"
 import {
   nullableIntStringSchema,
@@ -40,8 +39,6 @@ import {
   trimmedFilteredStringSchema,
   trimmedStringSchema,
 } from "#/shared/schema.ts"
-
-export { extractAlertActionFields }
 
 const MONITOR_FIELD_ERROR_VALUES = [
   "nameRequired",
@@ -135,9 +132,6 @@ export const monitorTimezoneSchema = trimmedFilteredStringSchema((value) =>
   value.length === 0 ? "timezoneRequired" : true,
 )
 
-export const monitorWebhookSchema = alertWebhookSchema
-export const monitorEmailsSchema = alertEmailsListSchema
-
 export const uptimeUrlSchema = trimmedFilteredStringSchema((value) =>
   isAlertWebhookUrl(value) ? true : "urlInvalid",
 )
@@ -210,8 +204,8 @@ const cronCommonFields = {
   maxRuntime: monitorRuntimeSchema,
   failureThreshold: monitorThresholdSchema,
   recoveryThreshold: monitorThresholdSchema,
-  webhook: monitorWebhookSchema,
-  emails: monitorEmailsSchema,
+  webhook: alertWebhookSchema,
+  emails: alertEmailsListSchema,
   enabled: Schema.Boolean,
   muted: Schema.Boolean,
 }
@@ -274,8 +268,8 @@ const uptimeFormSchema = Schema.Struct({
   followRedirects: Schema.Boolean,
   downtimeThreshold: uptimeThresholdSchema,
   recoveryThreshold: uptimeThresholdSchema,
-  webhook: monitorWebhookSchema,
-  emails: monitorEmailsSchema,
+  webhook: alertWebhookSchema,
+  emails: alertEmailsListSchema,
   enabled: Schema.Boolean,
   muted: Schema.Boolean,
 })

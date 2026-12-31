@@ -1,8 +1,13 @@
 import { InvalidError } from "@watchpost/failure"
-import { Effect } from "effect"
+import { Effect, Result } from "effect"
 
 import { isPrivateIpAddress, stripIpv6Brackets } from "./ip-address.ts"
-import { AlertActionSchema, type AlertAction } from "./model.ts"
+import {
+  AlertActionSchema,
+  parseAlertWebhookUrl,
+  type AlertAction,
+  type AlertWebhookUrlProblem,
+} from "./model.ts"
 
 const BLOCKED_HOSTNAMES = new Set([
   "localhost",
@@ -20,31 +25,31 @@ const isBlockedHostname = (hostname: string): boolean => {
   return BLOCKED_SUFFIXES.some((suffix) => lower.endsWith(suffix))
 }
 
+const WEBHOOK_URL_PROBLEM_MESSAGES: Record<AlertWebhookUrlProblem, string> = {
+  Whitespace: "Webhook URL 不能包含空白字符",
+  InvalidFormat: "Webhook URL 格式无效",
+  UnsupportedProtocol: "Webhook URL 必须使用 http 或 https 协议",
+  Credentials: "Webhook URL 不能包含认证凭据",
+  MissingHostname: "Webhook URL 缺少主机名",
+}
+
 export const parseWebhookUrl = (
   rawUrl: string,
   options?: { readonly allowPrivateTargets?: boolean },
 ): Effect.Effect<URL, InvalidError> =>
   Effect.suspend(() => {
-    const parsed = URL.parse(rawUrl)
-    if (parsed === null) {
-      return Effect.fail(new InvalidError({ reason: "Webhook URL 格式无效" }))
+    const parsed = parseAlertWebhookUrl(rawUrl)
+    if (Result.isFailure(parsed)) {
+      return Effect.fail(new InvalidError({ reason: WEBHOOK_URL_PROBLEM_MESSAGES[parsed.failure] }))
     }
-    if (parsed.protocol !== "http:" && parsed.protocol !== "https:") {
-      return Effect.fail(new InvalidError({ reason: "Webhook URL 必须使用 http 或 https 协议" }))
-    }
-    if (parsed.username !== "" || parsed.password !== "") {
-      return Effect.fail(new InvalidError({ reason: "Webhook URL 不能包含认证凭据" }))
-    }
-    const hostname = stripIpv6Brackets(parsed.hostname)
-    if (hostname === "") {
-      return Effect.fail(new InvalidError({ reason: "Webhook URL 缺少主机名" }))
-    }
+    const url = parsed.success
+    const hostname = stripIpv6Brackets(url.hostname)
     if (options?.allowPrivateTargets !== true) {
       if (isBlockedHostname(hostname) || isPrivateIpAddress(hostname)) {
         return Effect.fail(new InvalidError({ reason: "Webhook URL 禁止指向本地或内网地址" }))
       }
     }
-    return Effect.succeed(parsed)
+    return Effect.succeed(url)
   })
 
 export type ParsedAlertAction =

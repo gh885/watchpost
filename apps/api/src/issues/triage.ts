@@ -14,8 +14,6 @@ type IgnoreFields = Pick<
   "ignoreDuration" | "ignoreCount" | "ignoreWindow" | "ignoreUserCount" | "ignoreUserWindow"
 >
 
-const opt = Option.fromUndefinedOr
-
 const ignoreInput = (payload: IgnoreFields): Option.Option<IssueIgnoreInput> =>
   payload.ignoreDuration === undefined &&
   payload.ignoreCount === undefined &&
@@ -24,11 +22,11 @@ const ignoreInput = (payload: IgnoreFields): Option.Option<IssueIgnoreInput> =>
   payload.ignoreUserWindow === undefined
     ? Option.none()
     : Option.some({
-        duration: opt(payload.ignoreDuration),
-        count: opt(payload.ignoreCount),
-        window: opt(payload.ignoreWindow),
-        userCount: opt(payload.ignoreUserCount),
-        userWindow: opt(payload.ignoreUserWindow),
+        duration: Option.fromUndefinedOr(payload.ignoreDuration),
+        count: Option.fromUndefinedOr(payload.ignoreCount),
+        window: Option.fromUndefinedOr(payload.ignoreWindow),
+        userCount: Option.fromUndefinedOr(payload.ignoreUserCount),
+        userWindow: Option.fromUndefinedOr(payload.ignoreUserWindow),
       })
 
 export const setIssuePriority = HttpApiBuilder.handler(

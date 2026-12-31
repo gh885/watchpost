@@ -87,9 +87,6 @@ export const projectStoreLayer = Layer.effect(
       }),
       create: Effect.fn("ProjectStore.create")(function* (input) {
         const db = yield* TxDb
-        if (input.teamIds.length === 0) {
-          return yield* new InvalidError({ reason: "项目必须至少属于一个 team" })
-        }
         const projectId = yield* nextHex()
         const publicKey = yield* nextHex()
         yield* insertProjectGraph(db, {
@@ -195,13 +192,14 @@ export const projectStoreLayer = Layer.effect(
         return row === undefined ? Option.none() : Option.some(yield* decodeConfig(row))
       }),
       get: Effect.fn("ProjectStore.get")(function* (projectId) {
+        const descriptorSelection = {
+          projectId: projects.id,
+          organizationId: projects.organizationId,
+          slug: projects.slug,
+          teamIds: teamIdsSelection,
+        }
         const [row] = yield* (yield* Db)
-          .select({
-            projectId: projects.id,
-            organizationId: projects.organizationId,
-            slug: projects.slug,
-            teamIds: teamIdsSelection,
-          })
+          .select(descriptorSelection)
           .from(projects)
           .leftJoin(projectTeams, eq(projectTeams.projectId, projects.id))
           .where(enabledProject(projectId))

@@ -1,6 +1,5 @@
 import { InvalidPayload, PayloadTooLarge } from "@watchpost/contract"
 import {
-  decodeAttachments,
   decodeCheckIns,
   decodeFeedback,
   type CheckInErrorCode,
@@ -74,9 +73,6 @@ export const readCheckIns = Effect.fnUntraced(function* (envelope: Envelope) {
     ),
   )
 })
-
-export const readAttachments = (envelope: Envelope): readonly DecodedAttachment[] =>
-  decodeAttachments(envelope)
 
 export const resolveHeaderEventId = (envelope: Envelope): Option.Option<EventId> => {
   const raw = envelope.header.event_id

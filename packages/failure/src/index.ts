@@ -3,7 +3,7 @@ import { HttpApiError } from "effect/http-api"
 
 export const PROBLEM_BASE_URL = "https://watchpost.dev/problems"
 
-const problemType = (slug: string) => `${PROBLEM_BASE_URL}/${slug}`
+export const problemType = (slug: string) => `${PROBLEM_BASE_URL}/${slug}`
 
 export const FAILURE_CODE_VALUES = [
   "Unauthenticated",

@@ -6,6 +6,7 @@ import {
   atDatabase,
   decodeRows,
   epochOf,
+  seenRangeSet,
   toDate,
 } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects"
@@ -245,10 +246,7 @@ export const mergeIssues = Effect.fn("IssueStore.merge")(function* (
         )
         .onConflictDoUpdate({
           target: [groupReleases.issueId, groupReleases.releaseId, groupReleases.environment],
-          set: {
-            firstSeen: sql`least(${groupReleases.firstSeen}, excluded.first_seen)`,
-            lastSeen: sql`greatest(${groupReleases.lastSeen}, excluded.last_seen)`,
-          },
+          set: seenRangeSet(groupReleases, sql`excluded.first_seen`, sql`excluded.last_seen`),
         })
         .pipe(atDatabase)
     }
