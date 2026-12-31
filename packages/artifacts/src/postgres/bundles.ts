@@ -16,12 +16,12 @@ import {
 } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects"
 import { and, desc, eq, inArray, lt, notExists, or, sql } from "drizzle-orm"
+import { createSelectSchema } from "drizzle-orm/effect-schema"
 import { DateTime, Effect, Option, Schema } from "effect"
 
 import { loadBundle } from "../bundle.ts"
 import {
   ARTIFACTS_CHUNK_RETENTION_HOURS,
-  ArtifactBundleSchema,
   type ArtifactBundleDetail,
   type ListBundlesRequest,
 } from "../model.ts"
@@ -36,10 +36,23 @@ import {
 
 const isUuid = Schema.is(Schema.String.check(Schema.isUUID()))
 
-const BundleRowSchema = Schema.Struct({
-  ...ArtifactBundleSchema.fields,
-  dateUploaded: epochMillis,
+const artifactBundleRow = createSelectSchema(artifactBundles, {
+  release: Schema.OptionFromNullOr(Schema.String),
+  dist: Schema.OptionFromNullOr(Schema.String),
+  createdAt: epochMillis,
   expiresAt: epochMillis,
+})
+
+const BundleRowSchema = Schema.Struct({
+  bundleId: artifactBundleRow.fields.id,
+  release: artifactBundleRow.fields.release,
+  dist: artifactBundleRow.fields.dist,
+  fileCount: artifactBundleRow.fields.artifactCount,
+  size: artifactBundleRow.fields.size,
+  hasDebugIds: artifactBundleRow.fields.hasDebugIds,
+  debugIds: Schema.Array(Schema.String),
+  dateUploaded: artifactBundleRow.fields.createdAt,
+  expiresAt: artifactBundleRow.fields.expiresAt,
 })
 
 const decodeBundleRow = decodeRow(BundleRowSchema)

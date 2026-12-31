@@ -11,6 +11,7 @@ import {
 } from "@watchpost/postgres"
 import type { Slug } from "@watchpost/projects"
 import { and, desc, eq, isNull, sql } from "drizzle-orm"
+import { createSelectSchema } from "drizzle-orm/effect-schema"
 import { Clock, Effect, Layer, Option, Schema } from "effect"
 import { Digest, SecureRandom } from "effect/crypto"
 
@@ -30,16 +31,23 @@ import { authTokenProjects, authTokens } from "./tables.ts"
 const unauthorized = () => new UnauthenticatedError()
 const textEncoder = new TextEncoder()
 
+const tokenRow = createSelectSchema(authTokens, {
+  userId: Schema.OptionFromNullOr(Schema.String),
+  organizationId: Schema.OptionFromNullOr(Schema.String.check(Schema.isUUID())),
+  scopes: Schema.mutable(Schema.Array(AuthScopeSchema)),
+  expiresAt: Schema.OptionFromNullOr(epochMillis),
+})
+
 const decodeTokenRow = decodeRow(
   Schema.Struct({
-    id: Schema.String.check(Schema.isUUID()),
-    name: Schema.String,
-    userId: Schema.OptionFromNullOr(Schema.String),
-    organizationId: Schema.OptionFromNullOr(Schema.String.check(Schema.isUUID())),
-    scopes: Schema.Array(AuthScopeSchema),
+    id: tokenRow.fields.id,
+    name: tokenRow.fields.name,
+    userId: tokenRow.fields.userId,
+    organizationId: tokenRow.fields.organizationId,
+    scopes: tokenRow.fields.scopes,
     projectIds: Schema.Array(Schema.String),
-    expiresAt: Schema.OptionFromNullOr(epochMillis),
-    enabled: Schema.Boolean,
+    expiresAt: tokenRow.fields.expiresAt,
+    enabled: tokenRow.fields.enabled,
   }),
 )
 const decodeTokenAccess = decodeRow(TokenAccessSchema)

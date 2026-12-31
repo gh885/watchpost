@@ -18,6 +18,7 @@ import {
 } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects"
 import { and, desc, eq, isNotNull, lt, ne, sql } from "drizzle-orm"
+import { createSelectSchema } from "drizzle-orm/effect-schema"
 import { DateTime, Effect, Layer, Result, Schema } from "effect"
 import { SecureRandom } from "effect/crypto"
 
@@ -38,8 +39,10 @@ import {
   monitorProjection,
 } from "./queries.ts"
 
+const removedMonitorRow = createSelectSchema(cronMonitors, { id: CronMonitorIdSchema })
+
 const decodeRemovedMonitor = decodeRow(
-  Schema.Struct({ id: CronMonitorIdSchema, name: Schema.String }),
+  Schema.Struct({ id: removedMonitorRow.fields.id, name: removedMonitorRow.fields.name }),
 )
 
 const monitorTarget = (projectId: ProjectId, monitorId: CronMonitorId) =>

@@ -19,6 +19,7 @@ import {
 } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects"
 import { and, desc, eq, isNotNull, lt, sql } from "drizzle-orm"
+import { createSelectSchema } from "drizzle-orm/effect-schema"
 import { DateTime, Effect, Layer, Option, Schema } from "effect"
 
 import { DEFAULT_MONITOR_ENVIRONMENT } from "../../shared.ts"
@@ -42,8 +43,10 @@ const decodeMonitor = decodeRow(UptimeMonitorSchema)
 const decodeMonitors = decodeRows(UptimeMonitorSchema)
 const decodeChecks = decodeRows(UptimeCheckSchema)
 const decodeIncidents = decodeRows(UptimeIncidentSchema)
+const removedMonitorRow = createSelectSchema(uptimeMonitors, { id: UptimeMonitorIdSchema })
+
 const decodeRemovedMonitor = decodeRow(
-  Schema.Struct({ id: UptimeMonitorIdSchema, name: Schema.String }),
+  Schema.Struct({ id: removedMonitorRow.fields.id, name: removedMonitorRow.fields.name }),
 )
 
 const uptimeMonitorProjection = {
