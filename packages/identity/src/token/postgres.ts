@@ -1,9 +1,4 @@
-import {
-  CorruptError,
-  InvalidError,
-  UnauthenticatedError,
-  type UnavailableError,
-} from "@watchpost/failure"
+import { CorruptError, UnauthenticatedError, type UnavailableError } from "@watchpost/failure"
 import {
   Database,
   Db,
@@ -20,6 +15,7 @@ import { Clock, Effect, Layer, Option, Schema } from "effect"
 import { Digest, SecureRandom } from "effect/crypto"
 
 import { AuthScopeSchema } from "../access/permissions.ts"
+import { invalidFailure } from "../failure.ts"
 import { organizations } from "../organization/tables.ts"
 import { issueWith } from "./issue.ts"
 import { TokenAccessSchema, UserTokenSchema, type UserToken } from "./model.ts"
@@ -32,7 +28,6 @@ import {
 import { authTokenProjects, authTokens } from "./tables.ts"
 
 const unauthorized = () => new UnauthenticatedError()
-const invalid = (reason: string) => new InvalidError({ reason })
 const textEncoder = new TextEncoder()
 
 const decodeTokenRow = decodeRow(
@@ -162,7 +157,7 @@ export const listOrganizationTokens = Effect.fn("identity.listOrganizationTokens
     .where(eq(organizations.slug, organization))
     .limit(1)
     .pipe(atDatabase)
-  if (org === undefined) return yield* invalid(`组织不存在: ${organization}`)
+  if (org === undefined) return yield* invalidFailure(`组织不存在: ${organization}`)
   return yield* db
     .select(tokenSummarySelection)
     .from(authTokens)

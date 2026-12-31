@@ -16,13 +16,20 @@ type AlertRuleSpec = Pick<
   "name" | "environment" | "condition" | "throttleSeconds" | "actions"
 >
 
+import {
+  DEMO_MANAGER_EMAIL,
+  DEMO_ONCALL_EMAIL,
+  DEMO_OWNER_EMAIL,
+  DEMO_WEBHOOK_URL,
+} from "../scenario.ts"
+
 const buildRuleSpecs = (productionOnly: boolean): readonly AlertRuleSpec[] => [
   {
     name: "New issue in production",
     environment: productionOnly ? Option.some("production") : Option.none(),
     condition: { type: "new_issue" },
     throttleSeconds: 300,
-    actions: [{ type: "email", to: "demo@watchpost.dev" }],
+    actions: [{ type: "email", to: DEMO_OWNER_EMAIL }],
   },
   {
     name: "Production error spike",
@@ -30,8 +37,8 @@ const buildRuleSpecs = (productionOnly: boolean): readonly AlertRuleSpec[] => [
     condition: { type: "event_frequency", threshold: 5, window_seconds: 3600 },
     throttleSeconds: 600,
     actions: [
-      { type: "email", to: "oncall@watchpost.dev" },
-      { type: "webhook", url: "https://hooks.example.com/watchpost-demo" },
+      { type: "email", to: DEMO_ONCALL_EMAIL },
+      { type: "webhook", url: DEMO_WEBHOOK_URL },
     ],
   },
   {
@@ -39,7 +46,7 @@ const buildRuleSpecs = (productionOnly: boolean): readonly AlertRuleSpec[] => [
     environment: Option.none(),
     condition: { type: "regression" },
     throttleSeconds: 900,
-    actions: [{ type: "email", to: "manager@watchpost.dev" }],
+    actions: [{ type: "email", to: DEMO_MANAGER_EMAIL }],
   },
 ]
 

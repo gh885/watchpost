@@ -5,7 +5,16 @@ import type { CommitPatchInput, ReleaseCommitInput, ReleaseStatus } from "@watch
 import { ReleaseStore } from "@watchpost/releases/service"
 import { DateTime, Effect, Option, Schema } from "effect"
 
-import { DEMO_PROJECTS, DEMO_RELEASES, DEMO_USERS, type DemoEmail } from "../scenario.ts"
+import {
+  DEMO_MANAGER_EMAIL,
+  DEMO_MEMBER_A_EMAIL,
+  DEMO_MEMBER_B_EMAIL,
+  DEMO_OWNER_EMAIL,
+  DEMO_PROJECTS,
+  DEMO_RELEASES,
+  DEMO_USERS,
+  type DemoEmail,
+} from "../scenario.ts"
 import type { DemoIdentity } from "./identity.ts"
 
 export type DemoReleaseSeed = {
@@ -35,13 +44,13 @@ const RELEASE_DEFINITIONS: readonly ReleaseDefinition[] = [
       {
         repository: "watchpost/storefront-web",
         message: "fix(storefront): validate postal code before checkout",
-        authorEmail: "demo@watchpost.dev",
+        authorEmail: DEMO_OWNER_EMAIL,
         files: [{ path: "src/checkout/address.ts", type: "M" }],
       },
       {
         repository: "watchpost/storefront-web",
         message: "feat(storefront): guard missing cart snapshot",
-        authorEmail: "member-a@watchpost.dev",
+        authorEmail: DEMO_MEMBER_A_EMAIL,
         files: [
           { path: "src/cart/CartSummary.tsx", type: "M" },
           { path: "src/cart/CartFallback.tsx", type: "A" },
@@ -50,13 +59,13 @@ const RELEASE_DEFINITIONS: readonly ReleaseDefinition[] = [
       {
         repository: "watchpost/checkout-api",
         message: "fix(checkout-api): retry payment provider timeout",
-        authorEmail: "manager@watchpost.dev",
+        authorEmail: DEMO_MANAGER_EMAIL,
         files: [{ path: "app/payments/gateway.py", type: "M" }],
       },
       {
         repository: "watchpost/billing-worker",
         message: "fix(billing-worker): bound invoice lock wait",
-        authorEmail: "member-b@watchpost.dev",
+        authorEmail: DEMO_MEMBER_B_EMAIL,
         files: [
           { path: "internal/billing/lock.go", type: "M" },
           { path: "internal/legacy/lock_old.go", type: "D" },
@@ -72,19 +81,19 @@ const RELEASE_DEFINITIONS: readonly ReleaseDefinition[] = [
       {
         repository: "watchpost/storefront-web",
         message: "fix(storefront): restore product search parser",
-        authorEmail: "demo@watchpost.dev",
+        authorEmail: DEMO_OWNER_EMAIL,
         files: [{ path: "src/search/parser.ts", type: "M" }],
       },
       {
         repository: "watchpost/storefront-web",
         message: "chore(storefront): remove unused analytics tracker",
-        authorEmail: "member-a@watchpost.dev",
+        authorEmail: DEMO_MEMBER_A_EMAIL,
         files: [{ path: "src/analytics/track.ts", type: "D" }],
       },
       {
         repository: "watchpost/checkout-api",
         message: "feat(checkout-api): add order lookup endpoint",
-        authorEmail: "manager@watchpost.dev",
+        authorEmail: DEMO_MANAGER_EMAIL,
         files: [
           { path: "app/orders/routes.py", type: "A" },
           { path: "app/orders/repository.py", type: "M" },
@@ -93,7 +102,7 @@ const RELEASE_DEFINITIONS: readonly ReleaseDefinition[] = [
       {
         repository: "watchpost/billing-worker",
         message: "fix(billing-worker): avoid ledger deadlock on retry",
-        authorEmail: "member-b@watchpost.dev",
+        authorEmail: DEMO_MEMBER_B_EMAIL,
         files: [{ path: "internal/ledger/post.go", type: "M" }],
       },
     ],

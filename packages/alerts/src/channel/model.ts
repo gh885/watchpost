@@ -1,8 +1,6 @@
 import { EmailSchema } from "@watchpost/events/interfaces"
 import { Result, Schema } from "effect"
 
-import { stripIpv6Brackets } from "./ip-address.ts"
-
 export const DELIVERY_STATE_VALUES = ["pending", "processing", "delivered", "failed"] as const
 export const DeliveryStateSchema = Schema.Literals(DELIVERY_STATE_VALUES)
 export type DeliveryState = typeof DeliveryStateSchema.Type
@@ -22,7 +20,7 @@ export const parseAlertWebhookUrl = (value: string): Result.Result<URL, AlertWeb
     return Result.fail("UnsupportedProtocol")
   }
   if (parsed.username !== "" || parsed.password !== "") return Result.fail("Credentials")
-  if (stripIpv6Brackets(parsed.hostname) === "") return Result.fail("MissingHostname")
+  if (parsed.hostname === "") return Result.fail("MissingHostname")
   return Result.succeed(parsed)
 }
 
