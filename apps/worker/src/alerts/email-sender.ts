@@ -1,6 +1,7 @@
 import type { SmtpConfig } from "@watchpost/runtime"
 import { Context, Effect, Layer, Option, Predicate, Redacted, Schema } from "effect"
 import { createTransport } from "nodemailer"
+import { isPermanentResponseCode } from "nodemailer/lib/errors"
 
 import type { DeliveryExecution } from "../delivery-lifecycle.ts"
 
@@ -89,13 +90,14 @@ export const smtpEmailSenderLayer = (options: {
           }
           const { config, transporter } = configured.value
           return yield* Effect.tryPromise({
-            try: () =>
+            try: (signal) =>
               transporter.sendMail({
                 from: config.from,
                 to: message.to,
                 subject: message.subject,
                 text: message.text,
                 headers: { "X-Watchpost-Delivery": message.deliveryId },
+                signal,
               }),
             catch: (cause) =>
               new SmtpDeliveryError({
@@ -108,7 +110,7 @@ export const smtpEmailSenderLayer = (options: {
               if (Option.isSome(error.code)) {
                 const code = error.code.value
                 const failure = `smtp_${code}`
-                const retryable = code >= 400 && code < 500
+                const retryable = !isPermanentResponseCode(code)
                 return Effect.logWarning("邮件投递被 SMTP 拒绝", {
                   delivery: message.deliveryId,
                   to: message.to,
