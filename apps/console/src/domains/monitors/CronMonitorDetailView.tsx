@@ -12,7 +12,7 @@ import { Option, Schema } from "effect"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import { formatRelativeTime, formatTime } from "#/shared/format.ts"
+import { formatDurationMs, formatRelativeTime, formatTime } from "#/shared/format.ts"
 import { compact } from "#/shared/object.ts"
 import { LoadMoreButton } from "#/shared/query/QueryFeedback.tsx"
 import { Badge } from "@/components/ui/badge.tsx"
@@ -37,7 +37,7 @@ import {
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs.tsx"
 
 import { CronMonitorSetupCard } from "./CronMonitorSetupCard.tsx"
-import { checkInStatusLabel, cronEnvStatusLabel, formatDurationMs } from "./labels.ts"
+import { checkInStatusLabel, cronEnvStatusLabel } from "./labels.ts"
 import {
   MonitorDeliveriesTable,
   monitorHealthVariant,

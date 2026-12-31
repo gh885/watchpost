@@ -30,3 +30,24 @@ export const parseCronMonitorId = (value: string) =>
   parseId(Schema.decodeUnknownOption(CronMonitorIdSchema), value)
 export const parseUptimeMonitorId = (value: string) =>
   parseId(Schema.decodeUnknownOption(UptimeMonitorIdSchema), value)
+
+export const parseIssueIdParam = (value: string) => {
+  const issueId = parseIssueId(value)
+  return issueId === false ? false : { issueId }
+}
+export const parseEventIdParam = (value: string) => {
+  const eventId = parseEventId(value)
+  return eventId === false ? false : { eventId }
+}
+export const parseTraceIdParam = (value: string) => {
+  const traceId = parseTraceId(value)
+  return traceId === false ? false : { traceId }
+}
+export const parseCronMonitorIdParam = (value: string) => {
+  const monitorId = parseCronMonitorId(value)
+  return monitorId === false ? false : { monitorId }
+}
+export const parseUptimeMonitorIdParam = (value: string) => {
+  const monitorId = parseUptimeMonitorId(value)
+  return monitorId === false ? false : { monitorId }
+}
