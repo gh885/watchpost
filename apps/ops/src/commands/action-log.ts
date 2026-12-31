@@ -1,9 +1,9 @@
 import { ActionPositionSchema, RecordedActionSchema } from "@watchpost/issues"
 import { ActionLog } from "@watchpost/issues/service"
 import { Effect, Option, Schema } from "effect"
-import { CliError, Command, Flag } from "effect/cli"
+import { Command, Flag } from "effect/cli"
 
-import { dryRunFlag, positiveIntSchema, printJson, withCliError, yesFlag } from "../cli.ts"
+import { dryRunFlag, positiveIntSchema, printJson, validationCheck, yesFlag } from "../cli.ts"
 
 const consumer = Flag.String("consumer").pipe(Flag.withDefault("worker"))
 
@@ -58,19 +58,13 @@ const resetActions = Effect.fn("ops.resetActions")(function* (
   yield* printReset({ consumer: input.consumer, cleared })
 })
 
-const dump = Command.make("dump", dumpConfig, (input) => withCliError(dumpActions(input))).pipe(
+const dump = Command.make("dump", dumpConfig, (input) => dumpActions(input)).pipe(
   Command.withDescription("读取 action log"),
 )
 
-const reset = Command.make("reset", resetConfig, (input) => withCliError(resetActions(input))).pipe(
-  Command.validate((input) =>
-    input.dryRun || input.yes
-      ? Effect.void
-      : Effect.fail(
-          new CliError.ValidationError({
-            message: "重置游标需要 --yes（可先用 --dry-run 查看当前游标）",
-          }),
-        ),
+const reset = Command.make("reset", resetConfig, (input) => resetActions(input)).pipe(
+  validationCheck((input) =>
+    input.dryRun || input.yes ? undefined : "重置游标需要 --yes（可先用 --dry-run 查看当前游标）",
   ),
   Command.withDescription("将 action log 消费者游标复位到起点"),
 )

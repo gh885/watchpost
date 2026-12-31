@@ -100,8 +100,18 @@ export const withCliError = <A, E, R>(
     ),
   )
 
+export const validationCheck = <Input>(validate: (input: NoInfer<Input>) => string | undefined) =>
+  Command.validate((input: Input) => {
+    const message = validate(input)
+    return message === undefined
+      ? Effect.void
+      : Effect.fail(new CliError.ValidationError({ message }))
+  })
+
 export const runCli = <Name extends string, Input, ContextInput, E>(
   command: Command.Command<Name, Input, ContextInput, E, OpsServices>,
 ) => {
-  NodeRuntime.runMain(Command.run(command, { version: OPS_VERSION }).pipe(Effect.provide(opsLayer)))
+  NodeRuntime.runMain(
+    withCliError(Command.run(command, { version: OPS_VERSION }).pipe(Effect.provide(opsLayer))),
+  )
 }

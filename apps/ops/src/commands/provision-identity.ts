@@ -5,7 +5,7 @@ import { authBaseUrl, authSecret, authTrustedOrigins } from "@watchpost/runtime"
 import { Effect, Option, Schema } from "effect"
 import { Argument, Command, Flag } from "effect/cli"
 
-import { printJson, withCliError } from "../cli.ts"
+import { printJson } from "../cli.ts"
 
 const print = printJson(
   Schema.Struct({
@@ -38,5 +38,5 @@ const run = Effect.fn("ops.provisionIdentity")(function* (
 })
 
 export const provisionIdentityCommand = Command.make("provision-identity", commandConfig, (input) =>
-  withCliError(run(input)),
+  run(input),
 ).pipe(Command.withDescription("创建用户、组织与团队并输出初始密码"))

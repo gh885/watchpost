@@ -83,3 +83,9 @@ export const parseAlertActions = (
       }),
     { concurrency: 1 },
   )
+
+export const parseAlertActionSources = (
+  actions: readonly AlertAction[],
+  options?: { readonly allowPrivateTargets?: boolean },
+): Effect.Effect<readonly AlertAction[], InvalidError> =>
+  Effect.map(parseAlertActions(actions, options), (parsed) => parsed.map((action) => action.source))

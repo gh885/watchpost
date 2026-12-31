@@ -11,14 +11,14 @@ import {
   type AlertAction,
   type AlertCondition,
 } from "@watchpost/alerts"
-import { AlertStore, parseAlertActions } from "@watchpost/alerts/service"
+import { AlertStore, parseAlertActionSources } from "@watchpost/alerts/service"
 import { EmailSchema } from "@watchpost/identity"
 import { ProjectIdSchema, type ProjectId } from "@watchpost/projects"
 import { ProjectStore } from "@watchpost/projects/service"
 import { Effect, Option, Schema } from "effect"
 import { CliError, Command, Flag } from "effect/cli"
 
-import { printJson, requireOption, withCliError } from "../cli.ts"
+import { printJson, requireOption, validationCheck } from "../cli.ts"
 
 const project = Flag.String("project").pipe(Flag.withSchema(ProjectIdSchema))
 const ruleOutput = AlertRuleSchema.pipe(
@@ -86,7 +86,7 @@ const runCreate = Effect.fn("ops.createAlertRule")(function* (input: CreateRuleF
   if (Option.isSome(input.email)) {
     actions.push({ type: "email", to: input.email.value })
   }
-  const parsedActions = yield* parseAlertActions(actions, {
+  const parsedActions = yield* parseAlertActionSources(actions, {
     allowPrivateTargets: input.allowPrivateWebhook,
   })
   const condition: AlertCondition =
@@ -104,18 +104,13 @@ const runCreate = Effect.fn("ops.createAlertRule")(function* (input: CreateRuleF
     condition,
     throttleSeconds: input.throttleSeconds,
     enabled: true,
-    actions: parsedActions.map((parsed) => parsed.source),
+    actions: parsedActions,
   })
   yield* printRule(rule)
 })
 
-const create = Command.make("create", createConfig, (input) => withCliError(runCreate(input))).pipe(
-  Command.validate((input) => {
-    const message = conditionError(input)
-    return message === undefined
-      ? Effect.void
-      : Effect.fail(new CliError.ValidationError({ message }))
-  }),
+const create = Command.make("create", createConfig, (input) => runCreate(input)).pipe(
+  validationCheck(conditionError),
   Command.withDescription("创建告警规则"),
 )
 
@@ -124,9 +119,9 @@ const listAlertRules = Effect.fn("ops.listAlertRules")(function* (projectId: Pro
   yield* printRules({ rules })
 })
 
-const list = Command.make("list", { project }, (input) =>
-  withCliError(listAlertRules(input.project)),
-).pipe(Command.withDescription("列出启用中的告警规则"))
+const list = Command.make("list", { project }, (input) => listAlertRules(input.project)).pipe(
+  Command.withDescription("列出启用中的告警规则"),
+)
 
 export const alertRuleCommand = Command.make("alert-rule").pipe(
   Command.withDescription("管理告警规则"),

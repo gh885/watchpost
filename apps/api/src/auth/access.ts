@@ -15,6 +15,12 @@ export type TeamAccess =
   | { readonly granted: OrgRole }
   | { readonly denied: "OutsideOrganization" | "ProjectWithoutTeams" | "NotInTeam" }
 
+export const narrowProjectIds = (
+  readable: readonly ProjectId[],
+  wanted: readonly ProjectId[] | undefined,
+): readonly ProjectId[] =>
+  wanted === undefined ? readable : readable.filter((id) => wanted.includes(id))
+
 export const teamAccess = Effect.fn("auth.teamAccess")(function* (
   userId: string,
   project: Pick<ProjectDescriptor, "organizationId" | "teamIds">,

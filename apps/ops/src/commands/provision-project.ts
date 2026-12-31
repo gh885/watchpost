@@ -9,7 +9,7 @@ import { provisionProject } from "@watchpost/projects/db"
 import { Effect, Schema } from "effect"
 import { Argument, Command, Flag } from "effect/cli"
 
-import { decodeCsv, printJson, withCliError } from "../cli.ts"
+import { decodeCsv, printJson } from "../cli.ts"
 
 const print = printJson(Schema.Struct({ projectId: ProjectIdSchema, publicKey: Schema.String }))
 
@@ -42,5 +42,5 @@ const run = Effect.fn("ops.provisionProject")(function* (input: ProvisionProject
 })
 
 export const provisionProjectCommand = Command.make("provision-project", commandConfig, (input) =>
-  withCliError(run(input)),
+  run(input),
 ).pipe(Command.withDescription("创建项目并输出 publicKey"))

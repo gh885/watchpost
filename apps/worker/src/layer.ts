@@ -45,6 +45,13 @@ export const workerStoresLayer = (options: { readonly artifactsRetentionDays: nu
     webCryptoLayer,
   )
 
+const deliveryOptions = (options: WorkerConsumersOptions) => ({
+  pollMilliseconds: options.pollMilliseconds,
+  maxAttempts: options.deliveryMaxAttempts,
+  leaseSeconds: options.leaseSeconds,
+  retryBackoffCapSeconds: options.retryBackoffCapSeconds,
+})
+
 export const workerConsumersLayer = (options: WorkerConsumersOptions) =>
   Layer.mergeAll(
     eventConsumer("error", options),
@@ -57,18 +64,8 @@ export const workerConsumersLayer = (options: WorkerConsumersOptions) =>
       concurrency: options.itemConcurrency ?? options.concurrency,
     }),
     alertConsumer(options),
-    deliveryConsumer({
-      pollMilliseconds: options.pollMilliseconds,
-      maxAttempts: options.deliveryMaxAttempts,
-      leaseSeconds: options.leaseSeconds,
-      retryBackoffCapSeconds: options.retryBackoffCapSeconds,
-    }),
-    monitorDeliveryConsumer({
-      pollMilliseconds: options.pollMilliseconds,
-      maxAttempts: options.deliveryMaxAttempts,
-      leaseSeconds: options.leaseSeconds,
-      retryBackoffCapSeconds: options.retryBackoffCapSeconds,
-    }),
+    deliveryConsumer(deliveryOptions(options)),
+    monitorDeliveryConsumer(deliveryOptions(options)),
   ).pipe(
     Layer.provide([
       EventManager.layer,

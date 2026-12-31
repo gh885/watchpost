@@ -7,26 +7,23 @@ import {
 } from "@watchpost/contract"
 import { EventStore } from "@watchpost/eventstore/service"
 import { NotFoundError } from "@watchpost/failure"
-import { nowEpochSeconds } from "@watchpost/runtime/runtime"
 import { DEFAULT_BREAKDOWN_SLICES } from "@watchpost/traces"
 import { TraceStore } from "@watchpost/traces/service"
-import { Duration, Effect, Option } from "effect"
+import { Effect, Option } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 
+import { narrowProjectIds } from "../auth/access.ts"
 import { readableOrganizationEventProjectIds } from "../auth/organization.ts"
 import { PageSize } from "../http/pagination.ts"
-
-const DEFAULT_RANGE_SECONDS = Duration.toSeconds(Duration.days(1))
+import { resolveRange } from "../http/range.ts"
 
 const traceWindow = Effect.fnUntraced(function* (query: TraceFilterQuery) {
-  const now = yield* nowEpochSeconds
-  const end = query.end ?? now
-  const start = query.start ?? end - DEFAULT_RANGE_SECONDS
+  const range = yield* resolveRange(query)
   return {
-    now,
+    now: range.now,
     filters: {
-      start,
-      end,
+      start: range.start,
+      end: range.end,
       environment: Option.fromUndefinedOr(query.environment),
       release: Option.fromUndefinedOr(query.release),
       op: Option.fromUndefinedOr(query.op),
@@ -98,9 +95,7 @@ export const tracesHandlers = HttpApiBuilder.group(api, "traces", (handlers) =>
       listOrganizationTraces: Effect.fn("traces.listOrganization")(function* ({ params, query }) {
         yield* Effect.annotateCurrentSpan({ organizationId: params.organizationId })
         const readable = yield* readableOrganizationEventProjectIds(params.organizationId)
-        const wanted = query.projectIds
-        const filterProjectIds =
-          wanted === undefined ? readable : readable.filter((id) => wanted.includes(id))
+        const filterProjectIds = narrowProjectIds(readable, query.projectIds)
         return yield* loadTracePage(filterProjectIds, readable, query)
       }),
       getOrganizationTrace: Effect.fn("traces.getOrganization")(function* ({ params }) {

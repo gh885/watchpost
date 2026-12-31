@@ -2,7 +2,7 @@ import type { AlertRule } from "@watchpost/alerts"
 import {
   AlertStore,
   NotificationOutbox,
-  parseAlertActions,
+  parseAlertActionSources,
   type RuleStats,
 } from "@watchpost/alerts/service"
 import { CurrentProject, api, type AlertRuleView } from "@watchpost/contract"
@@ -40,9 +40,7 @@ export const alertsHandlers = HttpApiBuilder.group(api, "alerts", (handlers) =>
       }),
       createAlertRule: Effect.fn("alerts.createRule")(function* ({ payload }) {
         const projectId = yield* CurrentProject
-        const actions = (yield* parseAlertActions(payload.actions, webhookPolicy)).map(
-          (parsed) => parsed.source,
-        )
+        const actions = yield* parseAlertActionSources(payload.actions, webhookPolicy)
         const rule = yield* auditMutation(
           store.createRule({
             projectId,
@@ -62,9 +60,7 @@ export const alertsHandlers = HttpApiBuilder.group(api, "alerts", (handlers) =>
       updateAlertRule: Effect.fn("alerts.updateRule")(function* ({ params, payload }) {
         const projectId = yield* CurrentProject
         yield* Effect.annotateCurrentSpan({ ruleId: params.ruleId })
-        const actions = (yield* parseAlertActions(payload.actions, webhookPolicy)).map(
-          (parsed) => parsed.source,
-        )
+        const actions = yield* parseAlertActionSources(payload.actions, webhookPolicy)
         const updated = yield* auditMutation(
           requireFound(
             store.updateRule(projectId, params.ruleId, {

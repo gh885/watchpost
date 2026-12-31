@@ -10,14 +10,14 @@ import {
   type IngestQueueTopic,
 } from "@watchpost/inbox/db"
 import { Effect, Option, Schema } from "effect"
-import { CliError, Command, Flag } from "effect/cli"
+import { Command, Flag } from "effect/cli"
 
 import {
   dryRunFlag,
   positiveIntSchema,
   printJson,
   uuidSchema,
-  withCliError,
+  validationCheck,
   yesFlag,
 } from "../cli.ts"
 
@@ -113,13 +113,13 @@ const queueReplay = Effect.fn("ops.queueReplay")(function* (input: ReplayFlags) 
   yield* printReplay({ queue: input.queue, replayed })
 })
 
-const status = Command.make("status", {}, () => withCliError(queueStatus())).pipe(
+const status = Command.make("status", {}, () => queueStatus()).pipe(
   Command.withDescription("查看各队列状态计数"),
 )
 
-const failed = Command.make("failed", failedConfig, (input) =>
-  withCliError(queueFailed(input)),
-).pipe(Command.withDescription("列出失败任务"))
+const failed = Command.make("failed", failedConfig, (input) => queueFailed(input)).pipe(
+  Command.withDescription("列出失败任务"),
+)
 
 const replayConfig = {
   queue: Flag.Literals("queue", QUEUE_NAMES),
@@ -141,15 +141,8 @@ const replayError = (input: ReplayFlags): string | undefined => {
   return undefined
 }
 
-const replay = Command.make("replay", replayConfig, (input) =>
-  withCliError(queueReplay(input)),
-).pipe(
-  Command.validate((input) => {
-    const message = replayError(input)
-    return message === undefined
-      ? Effect.void
-      : Effect.fail(new CliError.ValidationError({ message }))
-  }),
+const replay = Command.make("replay", replayConfig, (input) => queueReplay(input)).pipe(
+  validationCheck(replayError),
   Command.withDescription("重放失败任务"),
 )
 

@@ -3,7 +3,7 @@ import { databaseUrl } from "@watchpost/runtime"
 import { Effect, Schema } from "effect"
 import { Command, Flag } from "effect/cli"
 
-import { printJson, withCliError } from "../cli.ts"
+import { printJson } from "../cli.ts"
 
 const print = printJson(Schema.Struct({ migrationsFolder: Schema.String }))
 
@@ -19,6 +19,6 @@ const run = Effect.fn("ops.migrate")(function* (
   yield* print({ migrationsFolder: input.migrationsFolder })
 })
 
-export const migrateCommand = Command.make("migrate", commandConfig, (input) =>
-  withCliError(run(input)),
-).pipe(Command.withDescription("执行数据库迁移"))
+export const migrateCommand = Command.make("migrate", commandConfig, (input) => run(input)).pipe(
+  Command.withDescription("执行数据库迁移"),
+)

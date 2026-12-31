@@ -1,5 +1,10 @@
 export { isPrivateIpAddress, stripIpv6Brackets } from "./channel/ip-address.ts"
-export { parseAlertActions, parseWebhookUrl, type ParsedAlertAction } from "./channel/webhook.ts"
+export {
+  parseAlertActionSources,
+  parseAlertActions,
+  parseWebhookUrl,
+  type ParsedAlertAction,
+} from "./channel/webhook.ts"
 export {
   NotificationOutbox,
   type Delivery,

@@ -3,7 +3,7 @@ import { configureProject } from "@watchpost/projects/db"
 import { Effect, Option, Schema } from "effect"
 import { Argument, CliError, Command, Flag } from "effect/cli"
 
-import { positiveIntSchema, printJson, withCliError } from "../cli.ts"
+import { positiveIntSchema, printJson, validationCheck } from "../cli.ts"
 
 const print = printJson(Schema.Struct({ projectId: ProjectIdSchema, configRevision: Schema.Int }))
 
@@ -63,13 +63,8 @@ const run = Effect.fn("ops.configureProject")(function* (input: ConfigureProject
 })
 
 export const configureProjectCommand = Command.make("configure-project", commandConfig, (input) =>
-  withCliError(run(input)),
+  run(input),
 ).pipe(
-  Command.validate((input) => {
-    const message = conflictMessage(input)
-    return message === undefined
-      ? Effect.void
-      : Effect.fail(new CliError.ValidationError({ message }))
-  }),
+  validationCheck(conflictMessage),
   Command.withDescription("修改项目配置并递增 configRevision"),
 )

@@ -1,12 +1,12 @@
 import { categoryOfEventType, type EventTopic } from "@watchpost/inbox"
-import { IngestQueue, OutcomeStore, singleOutcome, type Delivery } from "@watchpost/inbox/service"
+import { IngestQueue, OutcomeStore, type Delivery } from "@watchpost/inbox/service"
 import { EventManager } from "@watchpost/ingest"
-import { nowEpochSeconds } from "@watchpost/runtime/runtime"
 import { Effect, Layer, Option } from "effect"
 
 import { queueConsumer } from "../polling.ts"
 import { runWithLeaseTimeout } from "./failure.ts"
 import type { IngestConsumerOptions } from "./options.ts"
+import { recordInvalidOutcome } from "./outcomes.ts"
 
 export const eventConsumer = (topic: EventTopic, options: IngestConsumerOptions) =>
   Layer.effectDiscard(
@@ -15,18 +15,13 @@ export const eventConsumer = (topic: EventTopic, options: IngestConsumerOptions)
       const recorded = yield* OutcomeStore
       const manager = yield* EventManager
 
-      const recordFailure = Effect.fnUntraced(function* (delivery: Delivery, code: string) {
-        const receivedAt = yield* nowEpochSeconds
-        yield* recorded
-          .record(delivery.payload.event.project_id, receivedAt, [
-            singleOutcome({
-              category: categoryOfEventType(delivery.payload.event.event.type),
-              outcome: "invalid",
-              reason: Option.some(code),
-            }),
-          ])
-          .pipe(Effect.ignore)
-      })
+      const recordFailure = (delivery: Delivery, code: string) =>
+        recordInvalidOutcome(
+          recorded,
+          delivery.payload.event.project_id,
+          categoryOfEventType(delivery.payload.event.event.type),
+          code,
+        )
 
       const execute = Effect.fn(`ingest.${topic}.processEvent`)(function* (delivery: Delivery) {
         const { event, receivedAt, configRevision, projectRoot } = delivery.payload

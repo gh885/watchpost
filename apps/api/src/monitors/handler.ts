@@ -1,4 +1,4 @@
-import { parseAlertActions, parseWebhookUrl } from "@watchpost/alerts/service"
+import { parseAlertActionSources, parseWebhookUrl } from "@watchpost/alerts/service"
 import type { AuditAction, AuditTargetType } from "@watchpost/audit"
 import { CurrentProject, api, type CronMonitorId, type UptimeMonitorId } from "@watchpost/contract"
 import {
@@ -97,11 +97,6 @@ export const monitorsHandlers = HttpApiBuilder.group(api, "monitors", (handlers)
     const webhookPolicy = yield* WebhookPolicy
     const pageSize = yield* PageSize
 
-    const parseAlertActionSources = (actions: Parameters<typeof parseAlertActions>[0]) =>
-      parseAlertActions(actions, webhookPolicy).pipe(
-        Effect.map((parsed) => parsed.map((action) => action.source)),
-      )
-
     const cron = monitorResourceHandlers(cronStore, outbox, {
       list: "monitors.listCrons",
       get: "monitors.getCron",
@@ -124,7 +119,10 @@ export const monitorsHandlers = HttpApiBuilder.group(api, "monitors", (handlers)
 
       createCronMonitor: Effect.fn("monitors.createCron")(function* ({ payload }) {
         const projectId = yield* CurrentProject
-        const alertActions = yield* parseAlertActionSources(payload.alert_actions ?? [])
+        const alertActions = yield* parseAlertActionSources(
+          payload.alert_actions ?? [],
+          webhookPolicy,
+        )
         return yield* auditMutation(
           cronStore.create(projectId, { ...payload, alert_actions: alertActions }),
           (monitor) => ({
@@ -141,7 +139,7 @@ export const monitorsHandlers = HttpApiBuilder.group(api, "monitors", (handlers)
       updateCronMonitor: Effect.fn("monitors.updateCron")(function* ({ params, payload }) {
         const projectId = yield* CurrentProject
         yield* Effect.annotateCurrentSpan({ monitorId: params.monitorId })
-        const alertActions = yield* parseAlertActionSources(payload.alert_actions)
+        const alertActions = yield* parseAlertActionSources(payload.alert_actions, webhookPolicy)
         return yield* auditMutation(
           cronStore.update(projectId, params.monitorId, {
             ...payload,
@@ -213,7 +211,10 @@ export const monitorsHandlers = HttpApiBuilder.group(api, "monitors", (handlers)
       createUptimeMonitor: Effect.fn("monitors.createUptime")(function* ({ payload }) {
         const projectId = yield* CurrentProject
         yield* parseWebhookUrl(payload.url, webhookPolicy)
-        const alertActions = yield* parseAlertActionSources(payload.alert_actions ?? [])
+        const alertActions = yield* parseAlertActionSources(
+          payload.alert_actions ?? [],
+          webhookPolicy,
+        )
         return yield* auditMutation(
           uptimeStore.create(projectId, { ...payload, alert_actions: alertActions }),
           (monitor) => ({
@@ -231,7 +232,7 @@ export const monitorsHandlers = HttpApiBuilder.group(api, "monitors", (handlers)
         const projectId = yield* CurrentProject
         yield* Effect.annotateCurrentSpan({ monitorId: params.monitorId })
         yield* parseWebhookUrl(payload.url, webhookPolicy)
-        const alertActions = yield* parseAlertActionSources(payload.alert_actions)
+        const alertActions = yield* parseAlertActionSources(payload.alert_actions, webhookPolicy)
         return yield* auditMutation(
           uptimeStore.update(projectId, params.monitorId, {
             ...payload,
