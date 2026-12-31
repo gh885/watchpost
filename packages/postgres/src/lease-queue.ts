@@ -40,6 +40,12 @@ export type LeaseHandle = {
 const leaseOwned = (table: LeaseTable, lease: LeaseHandle) =>
   sql`${table.id} = ${lease.id} and ${table.leaseToken} = ${lease.token} and ${table.state} = 'processing'`
 
+const executeLeaseUpdate = (db: Queryable, query: SQL) =>
+  db.execute(query).pipe(
+    atDatabase,
+    Effect.map((result) => (result.rowCount ?? 0) > 0),
+  )
+
 const returningColumns = (table: PgTable) =>
   sql.join(
     Object.entries(getColumns(table)).map(([key, col]) => sql`${col} as ${sql.identifier(key)}`),
@@ -143,28 +149,20 @@ export const completeLease = (
   doneState: string,
   extraSet?: SQL,
 ): Effect.Effect<boolean, UnavailableError> =>
-  db
-    .execute(
-      sql`update ${table} set state = ${doneState}, lease_token = null, lease_until = null, last_error = null${extraSet === undefined ? sql`` : sql`, ${extraSet}`} where ${leaseOwned(table, lease)} and ${table.leaseUntil} > now()`,
-    )
-    .pipe(
-      atDatabase,
-      Effect.map((result) => (result.rowCount ?? 0) > 0),
-    )
+  executeLeaseUpdate(
+    db,
+    sql`update ${table} set state = ${doneState}, lease_token = null, lease_until = null, last_error = null${extraSet === undefined ? sql`` : sql`, ${extraSet}`} where ${leaseOwned(table, lease)} and ${table.leaseUntil} > now()`,
+  )
 
 export const deleteLease = (
   db: Queryable,
   table: LeaseTable,
   lease: LeaseHandle,
 ): Effect.Effect<boolean, UnavailableError> =>
-  db
-    .execute(
-      sql`delete from ${table} where ${leaseOwned(table, lease)} and ${table.leaseUntil} > now()`,
-    )
-    .pipe(
-      atDatabase,
-      Effect.map((result) => (result.rowCount ?? 0) > 0),
-    )
+  executeLeaseUpdate(
+    db,
+    sql`delete from ${table} where ${leaseOwned(table, lease)} and ${table.leaseUntil} > now()`,
+  )
 
 export const failLease = (
   db: Queryable,
@@ -177,14 +175,10 @@ export const failLease = (
     onSome: (seconds) =>
       sql`state = 'pending', available_at = now() + ${seconds} * interval '1 second'`,
   })
-  return db
-    .execute(
-      sql`update ${table} set ${schedule}, lease_token = null, lease_until = null, last_error = ${options.lastError} where ${leaseOwned(table, lease)}`,
-    )
-    .pipe(
-      atDatabase,
-      Effect.map((result) => (result.rowCount ?? 0) > 0),
-    )
+  return executeLeaseUpdate(
+    db,
+    sql`update ${table} set ${schedule}, lease_token = null, lease_until = null, last_error = ${options.lastError} where ${leaseOwned(table, lease)}`,
+  )
 }
 
 export const exhaustLease = (
@@ -192,14 +186,10 @@ export const exhaustLease = (
   table: LeaseTable,
   lease: LeaseHandle,
 ): Effect.Effect<boolean, UnavailableError> =>
-  db
-    .execute(
-      sql`update ${table} set state = 'failed', lease_token = null, lease_until = null where ${leaseOwned(table, lease)}`,
-    )
-    .pipe(
-      atDatabase,
-      Effect.map((result) => (result.rowCount ?? 0) > 0),
-    )
+  executeLeaseUpdate(
+    db,
+    sql`update ${table} set state = 'failed', lease_token = null, lease_until = null where ${leaseOwned(table, lease)}`,
+  )
 
 export const leaseQueueStateCounts = (
   db: Queryable,

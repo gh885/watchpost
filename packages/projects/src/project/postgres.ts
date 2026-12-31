@@ -14,7 +14,12 @@ import { SecureRandom } from "effect/crypto"
 import { Hex } from "effect/encoding"
 
 import { projectKeys } from "../key/tables.ts"
-import { ProjectConfigSchema, ProjectDescriptorSchema, ProjectSummarySchema } from "./model.ts"
+import {
+  INBOUND_FILTER_COLUMNS,
+  ProjectConfigSchema,
+  ProjectDescriptorSchema,
+  ProjectSummarySchema,
+} from "./model.ts"
 import { enabledProject, insertProjectGraph, projectConfigPatch } from "./mutations.ts"
 import { ProjectStore } from "./service.ts"
 import { projectTeams, projects } from "./tables.ts"
@@ -37,15 +42,9 @@ const configSelection = {
   eventQuotaPerHour: projects.eventQuotaPerHour,
   transactionQuotaPerHour: projects.transactionQuotaPerHour,
   allowedDomains: projects.allowedDomains,
-  filters: {
-    localhost: projects.filterLocalhost,
-    browserExtensions: projects.filterBrowserExtensions,
-    webCrawlers: projects.filterWebCrawlers,
-    errorMessages: projects.filteredErrorMessages,
-    releases: projects.filteredReleases,
-    clientIps: projects.filteredIps,
-    ignoreTransactions: projects.filteredTransactions,
-  },
+  filters: Object.fromEntries(
+    Object.entries(INBOUND_FILTER_COLUMNS).map(([key, field]) => [key, projects[field.column]]),
+  ),
 }
 
 const decodeSummary = decodeRow(ProjectSummarySchema)

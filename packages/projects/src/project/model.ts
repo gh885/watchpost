@@ -28,6 +28,18 @@ export const FilterPatternListSchema = Schema.Array(FilterPatternSchema).check(
   Schema.isMaxLength(MAX_FILTER_PATTERNS),
 )
 
+export const INBOUND_FILTER_COLUMNS = {
+  localhost: { column: "filterLocalhost", kind: "boolean" },
+  browserExtensions: { column: "filterBrowserExtensions", kind: "boolean" },
+  webCrawlers: { column: "filterWebCrawlers", kind: "boolean" },
+  errorMessages: { column: "filteredErrorMessages", kind: "patterns" },
+  releases: { column: "filteredReleases", kind: "patterns" },
+  clientIps: { column: "filteredIps", kind: "patterns" },
+  ignoreTransactions: { column: "filteredTransactions", kind: "patterns" },
+} as const
+
+export type InboundFilterKey = keyof typeof INBOUND_FILTER_COLUMNS
+
 export const InboundFiltersSchema = Schema.Struct({
   localhost: Schema.Boolean,
   browserExtensions: Schema.Boolean,

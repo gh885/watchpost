@@ -4,7 +4,12 @@ import { and, eq, sql } from "drizzle-orm"
 import { Effect, Option } from "effect"
 
 import { projectKeys } from "../key/tables.ts"
-import type { CreateProjectInput, InboundFiltersPatch, ProjectConfig } from "./model.ts"
+import {
+  INBOUND_FILTER_COLUMNS,
+  type CreateProjectInput,
+  type InboundFiltersPatch,
+  type ProjectConfig,
+} from "./model.ts"
 import type { UpdateProjectConfigInput } from "./service.ts"
 import { projectTeams, projects } from "./tables.ts"
 
@@ -57,18 +62,30 @@ const cleanPatterns = (patterns: readonly string[]): string[] =>
   patterns.map((pattern) => pattern.trim()).filter((pattern) => pattern !== "")
 
 const filtersPatch = (filters: InboundFiltersPatch) => ({
-  ...(filters.localhost !== undefined ? { filterLocalhost: filters.localhost } : {}),
+  ...(filters.localhost !== undefined
+    ? { [INBOUND_FILTER_COLUMNS.localhost.column]: filters.localhost }
+    : {}),
   ...(filters.browserExtensions !== undefined
-    ? { filterBrowserExtensions: filters.browserExtensions }
+    ? { [INBOUND_FILTER_COLUMNS.browserExtensions.column]: filters.browserExtensions }
     : {}),
-  ...(filters.webCrawlers !== undefined ? { filterWebCrawlers: filters.webCrawlers } : {}),
+  ...(filters.webCrawlers !== undefined
+    ? { [INBOUND_FILTER_COLUMNS.webCrawlers.column]: filters.webCrawlers }
+    : {}),
   ...(filters.errorMessages !== undefined
-    ? { filteredErrorMessages: cleanPatterns(filters.errorMessages) }
+    ? { [INBOUND_FILTER_COLUMNS.errorMessages.column]: cleanPatterns(filters.errorMessages) }
     : {}),
-  ...(filters.releases !== undefined ? { filteredReleases: cleanPatterns(filters.releases) } : {}),
-  ...(filters.clientIps !== undefined ? { filteredIps: cleanPatterns(filters.clientIps) } : {}),
+  ...(filters.releases !== undefined
+    ? { [INBOUND_FILTER_COLUMNS.releases.column]: cleanPatterns(filters.releases) }
+    : {}),
+  ...(filters.clientIps !== undefined
+    ? { [INBOUND_FILTER_COLUMNS.clientIps.column]: cleanPatterns(filters.clientIps) }
+    : {}),
   ...(filters.ignoreTransactions !== undefined
-    ? { filteredTransactions: cleanPatterns(filters.ignoreTransactions) }
+    ? {
+        [INBOUND_FILTER_COLUMNS.ignoreTransactions.column]: cleanPatterns(
+          filters.ignoreTransactions,
+        ),
+      }
     : {}),
 })
 
