@@ -1,5 +1,5 @@
 import type { Event, RawEvent, User } from "@watchpost/events/interfaces"
-import { parse as parseUserAgent, type Parser } from "bowser"
+import { type ClientHints as BowserClientHints, parse as parseUserAgent, type Parser } from "bowser"
 import { Option, Predicate } from "effect"
 
 import { AUTO_IP_TOKEN, requestHeaderMap } from "../request-headers.ts"
@@ -40,25 +40,60 @@ const headerOrFallback = (
   return fallback
 }
 
-const parseBrowserFromClientHints = (
-  secChUa: Option.Option<string>,
-): Option.Option<{ readonly name: string; readonly version: string }> =>
-  Option.flatMap(secChUa, (header) => {
-    for (const segment of header.split(",")) {
-      if (IGNORED_BRAND_MARKERS.some((marker) => segment.includes(marker))) continue
-      const match = CLIENT_HINT_BRAND_PATTERN.exec(segment)
-      if (match === null) continue
-      const rawName = match[1]?.trim() ?? ""
-      const rawVersion = match[2]?.trim() ?? ""
-      if (rawName === "" || rawVersion === "") return Option.none()
-      const name = rawName === "Google Chrome" ? "Chrome" : rawName
-      return Option.some({
-        name: name.slice(0, MAX_FIELD_LENGTH),
-        version: rawVersion.slice(0, MAX_FIELD_LENGTH),
-      })
-    }
-    return Option.none()
+type Brand = { readonly brand: string; readonly version: string }
+
+const parseBrands = (secChUa: Option.Option<string>): readonly Brand[] =>
+  Option.match(secChUa, {
+    onNone: () => [],
+    onSome: (header) => {
+      const brands: Brand[] = []
+      for (const segment of header.split(",")) {
+        const match = CLIENT_HINT_BRAND_PATTERN.exec(segment)
+        if (match === null) continue
+        const brand = match[1]?.trim() ?? ""
+        const version = match[2]?.trim() ?? ""
+        if (brand === "" || version === "") continue
+        brands.push({ brand, version })
+      }
+      return brands
+    },
   })
+
+const parseBrowserFromClientHints = (
+  brands: readonly Brand[],
+): Option.Option<{ readonly name: string; readonly version: string }> =>
+  Option.map(
+    Option.fromUndefinedOr(
+      brands.find((entry) => !IGNORED_BRAND_MARKERS.some((marker) => entry.brand.includes(marker))),
+    ),
+    ({ brand, version }) => ({
+      name: (brand === "Google Chrome" ? "Chrome" : brand).slice(0, MAX_FIELD_LENGTH),
+      version: version.slice(0, MAX_FIELD_LENGTH),
+    }),
+  )
+
+const toBowserHints = (
+  hints: ClientHints,
+  brands: readonly Brand[],
+): BowserClientHints | undefined => {
+  const platform = Option.getOrUndefined(unquoteHint(hints.secChUaPlatform))
+  const platformVersion = Option.getOrUndefined(unquoteHint(hints.secChUaPlatformVersion))
+  const model = Option.getOrUndefined(unquoteHint(hints.secChUaModel))
+  if (
+    brands.length === 0 &&
+    platform === undefined &&
+    platformVersion === undefined &&
+    model === undefined
+  ) {
+    return undefined
+  }
+  return {
+    brands: brands.map(({ brand, version }) => ({ brand, version })),
+    ...(platform === undefined ? {} : { platform }),
+    ...(platformVersion === undefined ? {} : { platformVersion }),
+    ...(model === undefined ? {} : { model }),
+  }
+}
 
 const parseOsFromClientHints = (
   hints: ClientHints,
@@ -73,11 +108,14 @@ const parseDeviceFromClientHints = (
 ): Option.Option<{ readonly model: string }> =>
   Option.map(unquoteHint(hints.secChUaModel), (model) => ({ model }))
 
-const parseUaString = (ua: Option.Option<string>): Option.Option<Parser.ParsedResult> =>
+const parseUaString = (
+  ua: Option.Option<string>,
+  hints: BowserClientHints | undefined,
+): Option.Option<Parser.ParsedResult> =>
   Option.flatMap(ua, (raw) => {
     const trimmed = raw.trim().slice(0, MAX_USER_AGENT_LENGTH)
     if (trimmed === "") return Option.none()
-    return Option.some(parseUserAgent(trimmed))
+    return Option.some(parseUserAgent(trimmed, hints))
   })
 
 const browserFromUa = (
@@ -227,9 +265,8 @@ const applyUserAgentContexts = (
   const needsDevice = existingContexts.device === undefined
   if (!needsBrowser && !needsOs && !needsDevice) return raw
 
-  const browserHint = needsBrowser
-    ? parseBrowserFromClientHints(effectiveHints.secChUa)
-    : Option.none()
+  const brands = parseBrands(effectiveHints.secChUa)
+  const browserHint = needsBrowser ? parseBrowserFromClientHints(brands) : Option.none()
   const osHint = needsOs ? parseOsFromClientHints(effectiveHints) : Option.none()
   const deviceHint = needsDevice ? parseDeviceFromClientHints(effectiveHints) : Option.none()
 
@@ -237,7 +274,9 @@ const applyUserAgentContexts = (
     (needsBrowser && Option.isNone(browserHint)) ||
     (needsOs && Option.isNone(osHint)) ||
     (needsDevice && Option.isNone(deviceHint))
-  const parsedUa = needsUa ? parseUaString(effectiveUa) : Option.none()
+  const parsedUa = needsUa
+    ? parseUaString(effectiveUa, toBowserHints(effectiveHints, brands))
+    : Option.none()
 
   const browser = needsBrowser
     ? Option.orElse(browserHint, () => browserFromUa(parsedUa))
