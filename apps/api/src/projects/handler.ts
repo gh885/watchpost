@@ -1,4 +1,4 @@
-import { CurrentProject, CurrentScopes, api, type ProjectListItem } from "@watchpost/contract"
+import { CurrentScopes, api, type ProjectListItem } from "@watchpost/contract"
 import { DeniedError } from "@watchpost/failure"
 import { roleHasScope } from "@watchpost/identity"
 import { requireOrganizationTeams } from "@watchpost/identity/service"
@@ -13,8 +13,6 @@ import { currentAuditContext, recordAudit, sessionActor } from "../audit/record.
 import { readableOrganizationProjects, requireTargetTeamMembership } from "../auth/access.ts"
 import { requireFound } from "../auth/scopes.ts"
 import { requireRole, sessionOf } from "../auth/session.ts"
-
-const opt = Option.fromUndefinedOr
 
 const projectView = (
   project: ProjectSummary,
@@ -56,7 +54,7 @@ export const projectsHandlers = HttpApiBuilder.group(api, "projects", (handlers)
             const created = yield* store.create({
               organizationId: payload.organizationId,
               slug: payload.slug,
-              platform: opt(payload.platform),
+              platform: Option.fromUndefinedOr(payload.platform),
               teamIds: payload.teamIds,
             })
             yield* recordAudit({
@@ -72,8 +70,7 @@ export const projectsHandlers = HttpApiBuilder.group(api, "projects", (handlers)
         )
         return { ...project, canWrite: true, canAdmin: true }
       }),
-      updateProject: Effect.fn("projects.update")(function* ({ payload }) {
-        const projectId = yield* CurrentProject
+      updateProject: Effect.fn("projects.update")(function* ({ params: { projectId }, payload }) {
         const context = yield* currentAuditContext
         const project = yield* store.get(projectId)
         if (payload.teamIds !== undefined) {
@@ -89,9 +86,9 @@ export const projectsHandlers = HttpApiBuilder.group(api, "projects", (handlers)
         const updated = yield* auditMutation(
           requireFound(
             store.update(projectId, {
-              slug: opt(payload.slug),
-              platform: opt(payload.platform),
-              teamIds: opt(payload.teamIds),
+              slug: Option.fromUndefinedOr(payload.slug),
+              platform: Option.fromUndefinedOr(payload.platform),
+              teamIds: Option.fromUndefinedOr(payload.teamIds),
             }),
           ),
           (result) => ({
@@ -108,8 +105,7 @@ export const projectsHandlers = HttpApiBuilder.group(api, "projects", (handlers)
           canAdmin: true,
         }
       }),
-      deleteProject: Effect.fn("projects.delete")(function* () {
-        const projectId = yield* CurrentProject
+      deleteProject: Effect.fn("projects.delete")(function* ({ params: { projectId } }) {
         const context = yield* currentAuditContext
         const project = yield* store.get(projectId)
         const deleted = yield* store.remove(projectId)
@@ -124,12 +120,13 @@ export const projectsHandlers = HttpApiBuilder.group(api, "projects", (handlers)
         }
         return { deleted }
       }, database.transaction),
-      getProjectConfig: Effect.fn("projects.getConfig")(function* () {
-        const projectId = yield* CurrentProject
+      getProjectConfig: Effect.fn("projects.getConfig")(function* ({ params: { projectId } }) {
         return yield* requireFound(store.config(projectId))
       }),
-      updateProjectConfig: Effect.fn("projects.updateConfig")(function* ({ payload }) {
-        const projectId = yield* CurrentProject
+      updateProjectConfig: Effect.fn("projects.updateConfig")(function* ({
+        params: { projectId },
+        payload,
+      }) {
         const hasFilterChange =
           payload.filters !== undefined && Object.keys(payload.filters).length > 0
         const updated = yield* auditMutation(
@@ -137,13 +134,15 @@ export const projectsHandlers = HttpApiBuilder.group(api, "projects", (handlers)
             const project = yield* store.get(projectId)
             const config = yield* requireFound(
               store.updateConfig(projectId, {
-                projectRoot: ConfigPatch.fromOption(opt(payload.projectRoot)),
-                eventQuotaPerHour: ConfigPatch.fromOption(opt(payload.eventQuotaPerHour)),
-                transactionQuotaPerHour: ConfigPatch.fromOption(
-                  opt(payload.transactionQuotaPerHour),
+                projectRoot: ConfigPatch.fromOption(Option.fromUndefinedOr(payload.projectRoot)),
+                eventQuotaPerHour: ConfigPatch.fromOption(
+                  Option.fromUndefinedOr(payload.eventQuotaPerHour),
                 ),
-                allowedDomains: opt(payload.allowedDomains),
-                filters: hasFilterChange ? opt(payload.filters) : Option.none(),
+                transactionQuotaPerHour: ConfigPatch.fromOption(
+                  Option.fromUndefinedOr(payload.transactionQuotaPerHour),
+                ),
+                allowedDomains: Option.fromUndefinedOr(payload.allowedDomains),
+                filters: hasFilterChange ? Option.fromUndefinedOr(payload.filters) : Option.none(),
               }),
             )
             return { config, slug: project.slug }
@@ -157,13 +156,15 @@ export const projectsHandlers = HttpApiBuilder.group(api, "projects", (handlers)
         )
         return updated.config
       }),
-      listProjectKeys: Effect.fn("projects.listKeys")(function* () {
-        return { keys: yield* keys.list(yield* CurrentProject) }
+      listProjectKeys: Effect.fn("projects.listKeys")(function* ({ params: { projectId } }) {
+        return { keys: yield* keys.list(projectId) }
       }),
-      createProjectKey: Effect.fn("projects.createKey")(function* ({ payload }) {
-        const projectId = yield* CurrentProject
+      createProjectKey: Effect.fn("projects.createKey")(function* ({
+        params: { projectId },
+        payload,
+      }) {
         return yield* auditMutation(
-          keys.create({ projectId, name: opt(payload.name) }),
+          keys.create({ projectId, name: Option.fromUndefinedOr(payload.name) }),
           (created) => ({
             action: "projectKey.create",
             targetType: "projectKey",
@@ -172,14 +173,15 @@ export const projectsHandlers = HttpApiBuilder.group(api, "projects", (handlers)
           }),
         )
       }),
-      updateProjectKey: Effect.fn("projects.updateKey")(function* ({ params, payload }) {
-        const projectId = yield* CurrentProject
-        yield* Effect.annotateCurrentSpan({ publicKey: params.publicKey })
+      updateProjectKey: Effect.fn("projects.updateKey")(function* ({
+        params: { projectId, publicKey },
+        payload,
+      }) {
         return yield* auditMutation(
           requireFound(
-            keys.update(projectId, params.publicKey, {
-              name: opt(payload.name),
-              enabled: opt(payload.enabled),
+            keys.update(projectId, publicKey, {
+              name: Option.fromUndefinedOr(payload.name),
+              enabled: Option.fromUndefinedOr(payload.enabled),
             }),
           ),
           (updated) => ({
@@ -190,11 +192,11 @@ export const projectsHandlers = HttpApiBuilder.group(api, "projects", (handlers)
           }),
         )
       }),
-      deleteProjectKey: Effect.fn("projects.deleteKey")(function* ({ params }) {
-        const projectId = yield* CurrentProject
-        yield* Effect.annotateCurrentSpan({ publicKey: params.publicKey })
+      deleteProjectKey: Effect.fn("projects.deleteKey")(function* ({
+        params: { projectId, publicKey },
+      }) {
         const context = yield* currentAuditContext
-        const removed = yield* keys.remove(projectId, params.publicKey)
+        const removed = yield* keys.remove(projectId, publicKey)
         if (Option.isSome(removed)) {
           yield* recordAudit({
             ...context,

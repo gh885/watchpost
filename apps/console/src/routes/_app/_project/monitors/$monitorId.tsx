@@ -6,25 +6,21 @@ import { useTranslation } from "react-i18next"
 import { CronMonitorDetailView } from "#/domains/monitors/CronMonitorDetailView.tsx"
 import { CronMonitorDialog } from "#/domains/monitors/CronMonitorDialog.tsx"
 import { cronStatusLabel } from "#/domains/monitors/labels.ts"
-import {
-  MonitorDetailScreen,
-  MonitorNotFound,
-  parseMonitorId,
-} from "#/domains/monitors/MonitorScreens.tsx"
+import { MonitorDetailScreen, MonitorNotFound } from "#/domains/monitors/MonitorScreens.tsx"
 import {
   monitorQueries,
   useDeleteCronMonitor,
   useUpdateCronMonitor,
 } from "#/domains/monitors/queries.ts"
 import { useProjects } from "#/domains/projects/queries.ts"
-import { parseCronMonitorId } from "#/shared/api/ids.ts"
+import { parseCronMonitorIdParam } from "#/shared/api/ids.ts"
 import { mutationToast } from "#/shared/query/mutations.ts"
 import { AsyncBoundary } from "#/shared/query/QueryFeedback.tsx"
 import { pageHead, queryOrNotFound } from "#/shared/router/route.ts"
 import { Badge } from "@/components/ui/badge.tsx"
 
 export const Route = createFileRoute("/_app/_project/monitors/$monitorId")({
-  params: { parse: ({ monitorId }) => parseMonitorId(parseCronMonitorId, monitorId) },
+  params: { parse: ({ monitorId }) => parseCronMonitorIdParam(monitorId) },
   staticData: { section: "monitors" },
   loader: async ({ context, params }) => {
     if (context.project === undefined) return

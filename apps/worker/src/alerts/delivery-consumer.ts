@@ -148,20 +148,24 @@ export type DeliveryConsumerOptions = {
   readonly retryBackoffCapSeconds?: number
 }
 
+const withDeliveryDefaults = (options: DeliveryConsumerOptions) => ({
+  pollMilliseconds: options.pollMilliseconds,
+  maxAttempts: options.maxAttempts,
+  leaseSeconds: options.leaseSeconds ?? DEFAULT_LEASE_SECONDS,
+  retryBackoffCapSeconds: options.retryBackoffCapSeconds ?? DEFAULT_BACKOFF_CAP_SECONDS,
+})
+
 export const deliveryConsumer = (options: DeliveryConsumerOptions) =>
   Layer.effectDiscard(
     Effect.gen(function* () {
       const outbox = yield* NotificationOutbox
       yield* runOutboxConsumer({
+        ...withDeliveryDefaults(options),
         span: "notification.drain",
         metric: "notification.delivery.outcomes",
         payloadSchema: NotificationPayloadSchema,
         formatEmail: formatAlertEmail,
         outbox,
-        pollMilliseconds: options.pollMilliseconds,
-        maxAttempts: options.maxAttempts,
-        leaseSeconds: options.leaseSeconds ?? DEFAULT_LEASE_SECONDS,
-        retryBackoffCapSeconds: options.retryBackoffCapSeconds ?? DEFAULT_BACKOFF_CAP_SECONDS,
       })
     }),
   )
@@ -171,15 +175,12 @@ export const monitorDeliveryConsumer = (options: DeliveryConsumerOptions) =>
     Effect.gen(function* () {
       const outbox = yield* MonitorNotificationOutbox
       yield* runOutboxConsumer({
+        ...withDeliveryDefaults(options),
         span: "monitor.notification.drain",
         metric: "monitor.notification.delivery.outcomes",
         payloadSchema: MonitorNotificationPayloadSchema,
         formatEmail: formatMonitorEmail,
         outbox,
-        pollMilliseconds: options.pollMilliseconds,
-        maxAttempts: options.maxAttempts,
-        leaseSeconds: options.leaseSeconds ?? DEFAULT_LEASE_SECONDS,
-        retryBackoffCapSeconds: options.retryBackoffCapSeconds ?? DEFAULT_BACKOFF_CAP_SECONDS,
       })
     }),
   )

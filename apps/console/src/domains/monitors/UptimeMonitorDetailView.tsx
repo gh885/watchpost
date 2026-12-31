@@ -11,7 +11,7 @@ import { Option, Schema } from "effect"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import { formatTime } from "#/shared/format.ts"
+import { formatDurationMs, formatTime } from "#/shared/format.ts"
 import { LoadMoreButton } from "#/shared/query/QueryFeedback.tsx"
 import { Badge } from "@/components/ui/badge.tsx"
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card.tsx"
@@ -33,12 +33,7 @@ import {
 } from "@/components/ui/table.tsx"
 import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs.tsx"
 
-import {
-  formatDurationMs,
-  uptimeCheckStatusLabel,
-  uptimeFailureReasonLabel,
-  uptimeIntervalLabel,
-} from "./labels.ts"
+import { uptimeCheckStatusLabel, uptimeFailureReasonLabel, uptimeIntervalLabel } from "./labels.ts"
 import {
   MonitorDeliveriesTable,
   MonitorIncidentsTable,

@@ -1,4 +1,4 @@
-import { CurrentProject, api, type SetIssueStatusArgs } from "@watchpost/contract"
+import { api, type SetIssueStatusArgs } from "@watchpost/contract"
 import { InvalidError } from "@watchpost/failure"
 import { MembershipStore } from "@watchpost/identity/service"
 import { IssueStore, type IssueIgnoreInput } from "@watchpost/issues/service"
@@ -14,8 +14,6 @@ type IgnoreFields = Pick<
   "ignoreDuration" | "ignoreCount" | "ignoreWindow" | "ignoreUserCount" | "ignoreUserWindow"
 >
 
-const opt = Option.fromUndefinedOr
-
 const ignoreInput = (payload: IgnoreFields): Option.Option<IssueIgnoreInput> =>
   payload.ignoreDuration === undefined &&
   payload.ignoreCount === undefined &&
@@ -24,24 +22,25 @@ const ignoreInput = (payload: IgnoreFields): Option.Option<IssueIgnoreInput> =>
   payload.ignoreUserWindow === undefined
     ? Option.none()
     : Option.some({
-        duration: opt(payload.ignoreDuration),
-        count: opt(payload.ignoreCount),
-        window: opt(payload.ignoreWindow),
-        userCount: opt(payload.ignoreUserCount),
-        userWindow: opt(payload.ignoreUserWindow),
+        duration: Option.fromUndefinedOr(payload.ignoreDuration),
+        count: Option.fromUndefinedOr(payload.ignoreCount),
+        window: Option.fromUndefinedOr(payload.ignoreWindow),
+        userCount: Option.fromUndefinedOr(payload.ignoreUserCount),
+        userWindow: Option.fromUndefinedOr(payload.ignoreUserWindow),
       })
 
 export const setIssuePriority = HttpApiBuilder.handler(
   api,
   "issues",
   "setIssuePriority",
-  Effect.fn("issues.setPriority")(function* ({ params, payload }) {
+  Effect.fn("issues.setPriority")(function* ({ params: { projectId, issueId }, payload }) {
     const store = yield* IssueStore
     return yield* mutateIssue(
-      params.issueId,
+      projectId,
+      issueId,
       { priority: payload.priority },
-      (projectId, issueId, actorId) =>
-        store.setPriority(projectId, issueId, payload.priority, actorId),
+      (resolvedProjectId, resolvedIssueId, actorId) =>
+        store.setPriority(resolvedProjectId, resolvedIssueId, payload.priority, actorId),
     )
   }),
 )
@@ -50,9 +49,8 @@ export const setIssueAssignee = HttpApiBuilder.handler(
   api,
   "issues",
   "setIssueAssignee",
-  Effect.fn("issues.setAssignee")(function* ({ params, payload }) {
+  Effect.fn("issues.setAssignee")(function* ({ params: { projectId, issueId }, payload }) {
     const store = yield* IssueStore
-    const projectId = yield* CurrentProject
     if (Option.isSome(payload.assigneeId)) {
       const project = yield* (yield* ProjectStore).get(projectId)
       const role = yield* (yield* MembershipStore).role(
@@ -63,8 +61,12 @@ export const setIssueAssignee = HttpApiBuilder.handler(
         return yield* new InvalidError({ detail: "指派用户不属于该项目所属组织" })
       }
     }
-    return yield* mutateIssue(params.issueId, {}, (resolvedProjectId, issueId, actorId) =>
-      store.setAssignee(resolvedProjectId, issueId, payload.assigneeId, actorId),
+    return yield* mutateIssue(
+      projectId,
+      issueId,
+      {},
+      (resolvedProjectId, resolvedIssueId, actorId) =>
+        store.setAssignee(resolvedProjectId, resolvedIssueId, payload.assigneeId, actorId),
     )
   }),
 )
@@ -73,14 +75,22 @@ export const setIssuesStatus = HttpApiBuilder.handler(
   api,
   "issues",
   "setIssuesStatus",
-  Effect.fn("issues.setStatuses")(function* ({ payload }) {
+  Effect.fn("issues.setStatuses")(function* ({ params: { projectId }, payload }) {
     const store = yield* IssueStore
     const ignore = ignoreInput(payload)
     return yield* batchIssues(
+      projectId,
       payload.issueIds,
       { status: payload.status },
-      (projectId, issueId, actorId) =>
-        store.setStatus(projectId, issueId, payload.status, actorId, Option.none(), ignore),
+      (resolvedProjectId, resolvedIssueId, actorId) =>
+        store.setStatus(
+          resolvedProjectId,
+          resolvedIssueId,
+          payload.status,
+          actorId,
+          Option.none(),
+          ignore,
+        ),
     )
   }),
 )
@@ -89,13 +99,14 @@ export const setIssuesPriority = HttpApiBuilder.handler(
   api,
   "issues",
   "setIssuesPriority",
-  Effect.fn("issues.setPriorities")(function* ({ payload }) {
+  Effect.fn("issues.setPriorities")(function* ({ params: { projectId }, payload }) {
     const store = yield* IssueStore
     return yield* batchIssues(
+      projectId,
       payload.issueIds,
       { priority: payload.priority },
-      (projectId, issueId, actorId) =>
-        store.setPriority(projectId, issueId, payload.priority, actorId),
+      (resolvedProjectId, resolvedIssueId, actorId) =>
+        store.setPriority(resolvedProjectId, resolvedIssueId, payload.priority, actorId),
     )
   }),
 )
@@ -104,7 +115,7 @@ export const setIssueStatus = HttpApiBuilder.handler(
   api,
   "issues",
   "setIssueStatus",
-  Effect.fn("issues.setStatus")(function* ({ params, payload }) {
+  Effect.fn("issues.setStatus")(function* ({ params: { projectId, issueId }, payload }) {
     const store = yield* IssueStore
     const resolution =
       payload.resolvedInNextRelease === true
@@ -112,10 +123,18 @@ export const setIssueStatus = HttpApiBuilder.handler(
         : Option.none()
     const ignore = ignoreInput(payload)
     return yield* mutateIssue(
-      params.issueId,
+      projectId,
+      issueId,
       { status: payload.status },
-      (projectId, issueId, actorId) =>
-        store.setStatus(projectId, issueId, payload.status, actorId, resolution, ignore),
+      (resolvedProjectId, resolvedIssueId, actorId) =>
+        store.setStatus(
+          resolvedProjectId,
+          resolvedIssueId,
+          payload.status,
+          actorId,
+          resolution,
+          ignore,
+        ),
     )
   }),
 )
@@ -124,11 +143,15 @@ export const deleteIssue = HttpApiBuilder.handler(
   api,
   "issues",
   "deleteIssue",
-  Effect.fn("issues.delete")(function* ({ params }) {
+  Effect.fn("issues.delete")(function* ({ params: { projectId, issueId } }) {
     const store = yield* IssueStore
     return {
-      deleted: yield* mutateIssue(params.issueId, {}, (projectId, issueId, actorId) =>
-        store.delete(projectId, issueId, actorId),
+      deleted: yield* mutateIssue(
+        projectId,
+        issueId,
+        {},
+        (resolvedProjectId, resolvedIssueId, actorId) =>
+          store.delete(resolvedProjectId, resolvedIssueId, actorId),
       ),
     }
   }),

@@ -6,9 +6,8 @@ import { useTranslation } from "react-i18next"
 import { EventsList } from "#/domains/events/EventsList.tsx"
 import { EventsToolbar } from "#/domains/events/EventsToolbar.tsx"
 import { eventQueries } from "#/domains/events/queries.ts"
-import { parseEventsSearch } from "#/domains/events/search.ts"
+import { eventsRangeStart, parseEventsSearch } from "#/domains/events/search.ts"
 import { useProjects } from "#/domains/projects/queries.ts"
-import { resolveRangeWindow } from "#/shared/format.ts"
 import { compact } from "#/shared/object.ts"
 import { prefetch } from "#/shared/query/queries.ts"
 import { AsyncBoundary } from "#/shared/query/QueryFeedback.tsx"
@@ -28,10 +27,7 @@ export const Route = createFileRoute("/_app/_project/events/")({
   loader: ({ context, deps }) => {
     const { project } = context
     if (project === undefined) return
-    const start =
-      deps.range === "all"
-        ? undefined
-        : resolveRangeWindow(deps.range ?? "14d", undefined, undefined).start
+    const start = eventsRangeStart(deps.range)
     const filters = compact({ environment: deps.environment, release: deps.release, start })
     prefetch(context.queryClient.infiniteQuery(eventQueries.list(project.projectId, filters)))
   },
@@ -49,10 +45,7 @@ function EventsRoute() {
   const [now, setNow] = useState(() => new Date())
   const environment = useDeferredValue(search.environment)
   const release = useDeferredValue(search.release)
-  const start =
-    search.range === "all"
-      ? undefined
-      : resolveRangeWindow(search.range ?? "14d", undefined, undefined, now).start
+  const start = eventsRangeStart(search.range, now)
   const filters = compact({ environment, release, start })
 
   if (projects.project === undefined) return null

@@ -2,6 +2,7 @@ import type { Event, RawEvent } from "@watchpost/events/interfaces"
 import type { InboundFilters } from "@watchpost/projects"
 import { Option, Predicate } from "effect"
 
+import { AUTO_IP_TOKEN, requestHeaderMap } from "../request-headers.ts"
 import { matchesAnyGlob } from "./glob.ts"
 import { matchesAnyIp } from "./ip.ts"
 import { hostMatchesOrIsSubdomainOf } from "./origin.ts"
@@ -26,7 +27,6 @@ const LOCAL_IPS = new Set(["127.0.0.1", "::1"])
 const LOCAL_DOMAINS = ["127.0.0.1", "localhost"] as const
 const LOCAL_DOMAIN_SET = new Set<string>(LOCAL_DOMAINS)
 const ANONYMOUS_FRAMES = new Set(["<anonymous>", "[native code]"])
-const AUTO_IP_TOKEN = "{{auto}}"
 
 const EXTENSION_EXC_VALUES =
   /top\.GLOBALS|originalCreateNotification|canvas\.contentDocument|MyApp_RemoveAllHighlights|http:\/\/tt\.epicplay\.com|Can't\sfind\svariable:\sZiteReader|jigsaw\sis\snot\sdefined|ComboSearch\sis\snot\sdefined|http:\/\/loading\.retry\.widdit\.com\/|atomicFindClose|fb_xd_fragment|bmi_SafeAddOnload|EBCallBackMessageReceived|_gCrWeb|conduitPage|null\sis\snot\san\sobject\s\(evaluating\s'elt\.parentNode'\)|plugin\.setSuspendState\sis\snot\sa\sfunction|Extension\scontext\sinvalidated|webkit-masked-url:|can't\saccess\sdead\sobject|Cannot\sredefine\sproperty:\s(?:solana|ethereum|googletag)|undefined\sis\snot\san\sobject\s\(evaluating\s'a\..'\)|Permission\sdenied\sto\saccess\sproperty\s|Can't\sfind\svariable:\sgmo/iu
@@ -39,35 +39,10 @@ const WEB_CRAWLERS =
 
 const ALLOWED_WEB_CRAWLERS = /Slackbot\s1\.\d+|SentryUptimeBot|ChatGPT-User/iu
 
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  Predicate.isObject(value) && !Array.isArray(value)
-
 const readRequestHeader = (raw: RawEvent, targetName: string): Option.Option<string> => {
-  if (!isRecord(raw.request)) return Option.none()
-  const headers = raw.request.headers
-  const lower = targetName.toLowerCase()
-  if (Array.isArray(headers)) {
-    for (const item of headers) {
-      if (
-        Array.isArray(item) &&
-        item.length === 2 &&
-        typeof item[0] === "string" &&
-        item[0].toLowerCase() === lower &&
-        typeof item[1] === "string"
-      ) {
-        return Option.some(item[1])
-      }
-    }
-    return Option.none()
-  }
-  if (isRecord(headers)) {
-    for (const [key, value] of Object.entries(headers)) {
-      if (key.toLowerCase() === lower && typeof value === "string") {
-        return Option.some(value)
-      }
-    }
-  }
-  return Option.none()
+  if (!Predicate.isObject(raw.request)) return Option.none()
+  const value = requestHeaderMap(raw.request.headers).get(targetName.toLowerCase())
+  return value === undefined ? Option.none() : Option.some(value)
 }
 
 const matchesErrorMessage = (event: Event, patterns: readonly string[]): boolean => {
@@ -93,7 +68,7 @@ const matchesErrorMessage = (event: Event, patterns: readonly string[]): boolean
 const parseUrlHostAndScheme = (
   raw: RawEvent,
 ): Option.Option<{ readonly scheme: string; readonly host: string }> => {
-  if (!isRecord(raw.request) || typeof raw.request.url !== "string") return Option.none()
+  if (!Predicate.isObject(raw.request) || typeof raw.request.url !== "string") return Option.none()
   try {
     const parsed = new URL(raw.request.url)
     return Option.some({
@@ -142,7 +117,9 @@ const matchesBrowserExtension = (event: Event): boolean => {
 }
 
 const readBrowserContextName = (raw: RawEvent): Option.Option<string> => {
-  if (!isRecord(raw.contexts) || !isRecord(raw.contexts.browser)) return Option.none()
+  if (!Predicate.isObject(raw.contexts) || !Predicate.isObject(raw.contexts.browser)) {
+    return Option.none()
+  }
   return typeof raw.contexts.browser.name === "string"
     ? Option.some(raw.contexts.browser.name)
     : Option.none()

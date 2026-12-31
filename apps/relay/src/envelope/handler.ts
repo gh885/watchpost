@@ -1,4 +1,5 @@
 import { RateLimited } from "@watchpost/contract"
+import { decodeAttachments } from "@watchpost/envelope"
 import { filterEvent, matchesAnyOrigin, parseSentAt } from "@watchpost/events"
 import { DeniedError, InvalidError } from "@watchpost/failure"
 import { categoryOfEventType } from "@watchpost/inbox"
@@ -17,7 +18,6 @@ import {
   persistCheckIns,
   persistEvent,
   persistFeedback,
-  readAttachments,
   readCheckIns,
   readFeedback,
   resolveHeaderEventId,
@@ -132,7 +132,7 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
     ),
   )
 
-  const attachments = readAttachments(envelope)
+  const attachments = decodeAttachments(envelope)
 
   const filteredReason = Option.flatMap(event, (decoded) =>
     filterEvent(

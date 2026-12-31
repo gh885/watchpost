@@ -11,6 +11,7 @@ import {
   msCursorBefore,
   msCursorEpoch,
   msOrderDesc,
+  seenRangeSet,
   toDate,
   whenSome,
 } from "@watchpost/postgres"
@@ -67,10 +68,7 @@ export const projectReleaseOps = {
       .values({ releaseId: id, projectId: input.projectId, firstSeen: at, lastSeen: at })
       .onConflictDoUpdate({
         target: [releaseProjects.releaseId, releaseProjects.projectId],
-        set: {
-          firstSeen: sql`least(${releaseProjects.firstSeen}, ${at})`,
-          lastSeen: sql`greatest(${releaseProjects.lastSeen}, ${at})`,
-        },
+        set: seenRangeSet(releaseProjects, at),
       })
       .pipe(atDatabase)
 
@@ -89,10 +87,7 @@ export const projectReleaseOps = {
           releaseProjectEnvironments.projectId,
           releaseProjectEnvironments.environment,
         ],
-        set: {
-          firstSeen: sql`least(${releaseProjectEnvironments.firstSeen}, ${at})`,
-          lastSeen: sql`greatest(${releaseProjectEnvironments.lastSeen}, ${at})`,
-        },
+        set: seenRangeSet(releaseProjectEnvironments, at),
       })
       .pipe(atDatabase)
 

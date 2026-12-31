@@ -14,7 +14,13 @@ import { SecureRandom } from "effect/crypto"
 import { Hex } from "effect/encoding"
 
 import { projectKeys } from "../key/tables.ts"
-import { ProjectConfigSchema, ProjectDescriptorSchema, ProjectSummarySchema } from "./model.ts"
+import {
+  INBOUND_FILTER_COLUMNS,
+  INBOUND_FILTER_KEYS,
+  ProjectConfigSchema,
+  ProjectDescriptorSchema,
+  ProjectSummarySchema,
+} from "./model.ts"
 import { enabledProject, insertProjectGraph, projectConfigPatch } from "./mutations.ts"
 import { ProjectStore } from "./service.ts"
 import { projectTeams, projects } from "./tables.ts"
@@ -37,15 +43,16 @@ const configSelection = {
   eventQuotaPerHour: projects.eventQuotaPerHour,
   transactionQuotaPerHour: projects.transactionQuotaPerHour,
   allowedDomains: projects.allowedDomains,
-  filters: {
-    localhost: projects.filterLocalhost,
-    browserExtensions: projects.filterBrowserExtensions,
-    webCrawlers: projects.filterWebCrawlers,
-    errorMessages: projects.filteredErrorMessages,
-    releases: projects.filteredReleases,
-    clientIps: projects.filteredIps,
-    ignoreTransactions: projects.filteredTransactions,
-  },
+  filters: Object.fromEntries(
+    INBOUND_FILTER_KEYS.map((key) => [key, projects[INBOUND_FILTER_COLUMNS[key]]]),
+  ),
+}
+
+const descriptorSelection = {
+  projectId: projects.id,
+  organizationId: projects.organizationId,
+  slug: projects.slug,
+  teamIds: teamIdsSelection,
 }
 
 const decodeSummary = decodeRow(ProjectSummarySchema)
@@ -87,9 +94,6 @@ export const projectStoreLayer = Layer.effect(
       }),
       create: Effect.fn("ProjectStore.create")(function* (input) {
         const db = yield* TxDb
-        if (input.teamIds.length === 0) {
-          return yield* new InvalidError({ reason: "项目必须至少属于一个 team" })
-        }
         const projectId = yield* nextHex()
         const publicKey = yield* nextHex()
         yield* insertProjectGraph(db, {
@@ -196,12 +200,7 @@ export const projectStoreLayer = Layer.effect(
       }),
       get: Effect.fn("ProjectStore.get")(function* (projectId) {
         const [row] = yield* (yield* Db)
-          .select({
-            projectId: projects.id,
-            organizationId: projects.organizationId,
-            slug: projects.slug,
-            teamIds: teamIdsSelection,
-          })
+          .select(descriptorSelection)
           .from(projects)
           .leftJoin(projectTeams, eq(projectTeams.projectId, projects.id))
           .where(enabledProject(projectId))

@@ -8,7 +8,7 @@ import {
 import { Effect } from "effect"
 import { Command, Flag } from "effect/cli"
 
-import { printJson, withCliError } from "../cli.ts"
+import { printJson } from "../cli.ts"
 
 const printDiagnostics = printJson(DatabaseDiagnosticsSchema)
 
@@ -29,7 +29,7 @@ const diagnostics = Command.make(
       Flag.withDescription("显式输出代表 SQL，可能包含敏感字面量与标识符"),
     ),
   },
-  (options) => withCliError(Effect.flatMap(databaseDiagnostics(options), printDiagnostics)),
+  (options) => Effect.flatMap(databaseDiagnostics(options), printDiagnostics),
 ).pipe(Command.withDescription("只读查看当前库查询、表、阻塞与集群 I/O/WAL 统计"))
 
 export const databaseCommand = Command.make("database").pipe(

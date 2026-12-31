@@ -1,26 +1,10 @@
 import { NON_FAILURE_STATUSES, dateToEpochSeconds } from "@watchpost/contract"
 
-import { formatUtcChartTime, numberFormat } from "#/shared/format.ts"
+import { formatUtcChartTime, numberFormat, scaleDuration } from "#/shared/format.ts"
 
 const NON_FAILURE_STATUS_SET = new Set<string>(NON_FAILURE_STATUSES)
 
 export const isNonFailureStatus = (status: string): boolean => NON_FAILURE_STATUS_SET.has(status)
-
-const DURATION_UNITS = [
-  { divisor: 86_400_000, unit: "d" },
-  { divisor: 3_600_000, unit: "h" },
-  { divisor: 60_000, unit: "m" },
-  { divisor: 1000, unit: "s" },
-] as const
-
-const scaleDuration = (durationMs: number): { readonly value: number; readonly unit: string } => {
-  for (const entry of DURATION_UNITS) {
-    if (durationMs >= entry.divisor) {
-      return { value: durationMs / entry.divisor, unit: entry.unit }
-    }
-  }
-  return { value: durationMs, unit: "ms" }
-}
 
 export const formatTraceDuration = (
   durationMs: number,

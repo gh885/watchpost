@@ -28,6 +28,33 @@ export const FilterPatternListSchema = Schema.Array(FilterPatternSchema).check(
   Schema.isMaxLength(MAX_FILTER_PATTERNS),
 )
 
+export const INBOUND_FILTER_BOOLEAN_KEYS = [
+  "localhost",
+  "browserExtensions",
+  "webCrawlers",
+] as const
+export const INBOUND_FILTER_PATTERN_KEYS = [
+  "errorMessages",
+  "releases",
+  "clientIps",
+  "ignoreTransactions",
+] as const
+export const INBOUND_FILTER_KEYS = [
+  ...INBOUND_FILTER_BOOLEAN_KEYS,
+  ...INBOUND_FILTER_PATTERN_KEYS,
+] as const
+type InboundFilterKey = (typeof INBOUND_FILTER_KEYS)[number]
+
+export const INBOUND_FILTER_COLUMNS = {
+  localhost: "filterLocalhost",
+  browserExtensions: "filterBrowserExtensions",
+  webCrawlers: "filterWebCrawlers",
+  errorMessages: "filteredErrorMessages",
+  releases: "filteredReleases",
+  clientIps: "filteredIps",
+  ignoreTransactions: "filteredTransactions",
+} as const satisfies Record<InboundFilterKey, string>
+
 export const InboundFiltersSchema = Schema.Struct({
   localhost: Schema.Boolean,
   browserExtensions: Schema.Boolean,
@@ -86,21 +113,20 @@ export type ProjectConfig = typeof ProjectConfigSchema.Type
 
 const projectTeamIds = Schema.Array(TeamIdSchema)
 
-export const ProjectDescriptorSchema = ProjectProfileSchema.mapFields((fields) => ({
-  ...Struct.omit(fields, ["platform"]),
-  teamIds: projectTeamIds,
-})).annotate({
-  identifier: "ProjectDescriptor",
-  title: "项目描述符",
-  description: "项目归属组织与团队信息",
-})
-export type ProjectDescriptor = typeof ProjectDescriptorSchema.Type
-
 export const ProjectSummarySchema = Schema.Struct({
   ...ProjectProfileSchema.fields,
   teamIds: projectTeamIds,
 }).annotate({ identifier: "ProjectSummary", title: "项目摘要", description: "项目档案与所属团队" })
 export type ProjectSummary = typeof ProjectSummarySchema.Type
+
+export const ProjectDescriptorSchema = ProjectSummarySchema.mapFields((fields) =>
+  Struct.omit(fields, ["platform"]),
+).annotate({
+  identifier: "ProjectDescriptor",
+  title: "项目描述符",
+  description: "项目归属组织与团队信息",
+})
+export type ProjectDescriptor = typeof ProjectDescriptorSchema.Type
 
 export const CreateProjectInputSchema = Schema.Struct({
   ...Struct.pick(ProjectProfileSchema.fields, ["organizationId", "slug", "platform"]),

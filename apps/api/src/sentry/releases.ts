@@ -26,8 +26,6 @@ import {
   releaseJson,
 } from "./releases-wire.ts"
 
-const nowSeconds = nowEpochSeconds
-
 const inTx = <A, E>(fn: (store: ReleaseStore["Service"]) => Effect.Effect<A, E, TxDb | Db>) =>
   Database.use((db) => db.transaction(ReleaseStore.use(fn)))
 
@@ -70,7 +68,7 @@ export const sentryReleasesHandlers = HttpApiBuilder.group(
         yield* requireProjectWrite(access, permissionProjects)
         yield* rejectRefs(payload)
         const commits = payload.commits ?? []
-        const now = yield* nowSeconds
+        const now = yield* nowEpochSeconds
         const result = yield* inTx(
           Effect.fnUntraced(function* (store) {
             const outcome = yield* store.create({
@@ -147,7 +145,7 @@ export const sentryReleasesHandlers = HttpApiBuilder.group(
                 payload.projects,
                 () => `部署项目不属于 Release ${version}`,
               )
-        const now = yield* nowSeconds
+        const now = yield* nowEpochSeconds
         const deploy = yield* inTx((store) =>
           store.createDeploy({
             organizationId: access.organizationId,

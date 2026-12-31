@@ -65,3 +65,4 @@ export {
   type SqlDateBound,
   type SqlDateRange,
 } from "./search-sql.ts"
+export { seenRangeSet } from "./upsert.ts"

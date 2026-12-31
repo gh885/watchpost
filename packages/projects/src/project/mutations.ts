@@ -4,7 +4,14 @@ import { and, eq, sql } from "drizzle-orm"
 import { Effect, Option } from "effect"
 
 import { projectKeys } from "../key/tables.ts"
-import type { CreateProjectInput, InboundFiltersPatch, ProjectConfig } from "./model.ts"
+import {
+  INBOUND_FILTER_BOOLEAN_KEYS,
+  INBOUND_FILTER_COLUMNS,
+  INBOUND_FILTER_PATTERN_KEYS,
+  type CreateProjectInput,
+  type InboundFiltersPatch,
+  type ProjectConfig,
+} from "./model.ts"
 import type { UpdateProjectConfigInput } from "./service.ts"
 import { projectTeams, projects } from "./tables.ts"
 
@@ -21,6 +28,9 @@ export const insertProjectGraph = (
     },
 ) =>
   Effect.gen(function* () {
+    if (input.teamIds.length === 0) {
+      return yield* new InvalidError({ reason: "项目必须至少属于一个 team" })
+    }
     const insert = tx.insert(projects).values({
       id: input.projectId,
       organizationId: input.organizationId,
@@ -53,21 +63,28 @@ export const insertProjectGraph = (
 const cleanPatterns = (patterns: readonly string[]): string[] =>
   patterns.map((pattern) => pattern.trim()).filter((pattern) => pattern !== "")
 
-const filtersPatch = (filters: InboundFiltersPatch) => ({
-  ...(filters.localhost !== undefined ? { filterLocalhost: filters.localhost } : {}),
-  ...(filters.browserExtensions !== undefined
-    ? { filterBrowserExtensions: filters.browserExtensions }
-    : {}),
-  ...(filters.webCrawlers !== undefined ? { filterWebCrawlers: filters.webCrawlers } : {}),
-  ...(filters.errorMessages !== undefined
-    ? { filteredErrorMessages: cleanPatterns(filters.errorMessages) }
-    : {}),
-  ...(filters.releases !== undefined ? { filteredReleases: cleanPatterns(filters.releases) } : {}),
-  ...(filters.clientIps !== undefined ? { filteredIps: cleanPatterns(filters.clientIps) } : {}),
-  ...(filters.ignoreTransactions !== undefined
-    ? { filteredTransactions: cleanPatterns(filters.ignoreTransactions) }
-    : {}),
-})
+type FiltersPatch = {
+  [
+    K in (typeof INBOUND_FILTER_BOOLEAN_KEYS)[number] as (typeof INBOUND_FILTER_COLUMNS)[K]
+  ]?: boolean
+} & {
+  [
+    K in (typeof INBOUND_FILTER_PATTERN_KEYS)[number] as (typeof INBOUND_FILTER_COLUMNS)[K]
+  ]?: string[]
+}
+
+const filtersPatch = (filters: InboundFiltersPatch): FiltersPatch => {
+  const patch: FiltersPatch = {}
+  for (const key of INBOUND_FILTER_BOOLEAN_KEYS) {
+    const value = filters[key]
+    if (value !== undefined) patch[INBOUND_FILTER_COLUMNS[key]] = value
+  }
+  for (const key of INBOUND_FILTER_PATTERN_KEYS) {
+    const value = filters[key]
+    if (value !== undefined) patch[INBOUND_FILTER_COLUMNS[key]] = cleanPatterns(value)
+  }
+  return patch
+}
 
 import type { ConfigPatch } from "./patch.ts"
 

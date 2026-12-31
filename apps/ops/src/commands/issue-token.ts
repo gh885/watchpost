@@ -10,7 +10,7 @@ import { ProjectIdSchema, SlugSchema } from "@watchpost/projects"
 import { Effect, Option, Schema } from "effect"
 import { Argument, Command, Flag } from "effect/cli"
 
-import { decodeCsv, printJson, withCliError } from "../cli.ts"
+import { decodeCsv, printJson } from "../cli.ts"
 
 const print = printJson(
   Schema.Struct({
@@ -58,5 +58,5 @@ const run = Effect.fn("ops.issueToken")(function* (input: IssueTokenFlags) {
 })
 
 export const issueTokenCommand = Command.make("issue-token", commandConfig, (input) =>
-  withCliError(run(input)),
+  run(input),
 ).pipe(Command.withDescription("签发 API token"))

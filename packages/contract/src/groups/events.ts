@@ -4,7 +4,7 @@ import { IssueIdSchema } from "@watchpost/issues"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from "effect/http-api"
 
-import { Authorization, RequiredScope } from "../authorization.ts"
+import { Authorization, endpointAnnotations } from "../authorization.ts"
 import { eventFilterFields, eventSearchFields, validEventRange } from "../schema/filters.ts"
 import { DeletedSchema, pageQueryFields, paginated } from "../schema/pagination.ts"
 import {
@@ -26,46 +26,32 @@ export const eventsGroup = HttpApiGroup.make("events")
       params: ProjectParamsSchema,
       query: listEventsQuery,
       success: paginated("events", EventSummarySchema),
-    })
-      .annotate(RequiredScope, "event:read")
-      .annotate(OpenApi.Summary, "列出事件"),
+    }).annotateMerge(endpointAnnotations("event:read", "列出事件")),
     HttpApiEndpoint.get("getEvent", "/:eventId", {
       params: EventParamsSchema,
       success: StoredEventSchema,
-    })
-      .annotate(RequiredScope, "event:read")
-      .annotate(OpenApi.Summary, "获取事件详情"),
+    }).annotateMerge(endpointAnnotations("event:read", "获取事件详情")),
     HttpApiEndpoint.get("getRawEvent", "/:eventId/json", {
       params: EventParamsSchema,
       success: RawEventSchema,
-    })
-      .annotate(RequiredScope, "event:read")
-      .annotate(OpenApi.Summary, "获取原始事件 JSON"),
+    }).annotateMerge(endpointAnnotations("event:read", "获取原始事件 JSON")),
     HttpApiEndpoint.get("listEventAttachments", "/:eventId/attachments", {
       params: EventParamsSchema,
       success: Schema.Struct({ attachments: Schema.Array(EventAttachmentSchema) }),
-    })
-      .annotate(RequiredScope, "event:read")
-      .annotate(OpenApi.Summary, "列出事件附件"),
+    }).annotateMerge(endpointAnnotations("event:read", "列出事件附件")),
     HttpApiEndpoint.get("getEventAttachment", "/:eventId/attachments/:attachmentId", {
       params: EventAttachmentParamsSchema,
       success: EventAttachmentSchema,
-    })
-      .annotate(RequiredScope, "event:read")
-      .annotate(OpenApi.Summary, "获取事件附件元数据"),
+    }).annotateMerge(endpointAnnotations("event:read", "获取事件附件元数据")),
     HttpApiEndpoint.get("downloadEventAttachment", "/:eventId/attachments/:attachmentId/download", {
       params: EventAttachmentParamsSchema,
       query: Schema.Struct({ inline: Schema.optionalKey(Schema.Literal("1")) }),
       success: Schema.Uint8Array.pipe(HttpApiSchema.asUint8Array()),
-    })
-      .annotate(RequiredScope, "event:read")
-      .annotate(OpenApi.Summary, "下载事件附件"),
+    }).annotateMerge(endpointAnnotations("event:read", "下载事件附件")),
     HttpApiEndpoint.delete("deleteEventAttachment", "/:eventId/attachments/:attachmentId", {
       params: EventAttachmentParamsSchema,
       success: DeletedSchema,
-    })
-      .annotate(RequiredScope, "event:write")
-      .annotate(OpenApi.Summary, "删除事件附件"),
+    }).annotateMerge(endpointAnnotations("event:write", "删除事件附件")),
   )
   .prefix("/api/:projectId/events")
   .middleware(Authorization)

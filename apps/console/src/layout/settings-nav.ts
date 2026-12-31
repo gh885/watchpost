@@ -43,6 +43,27 @@ const projectSection = (projectId: ProjectId, id: string, label: string) => ({
   }),
 })
 
+type ProjectPageRoute =
+  | "/settings/projects/$projectId"
+  | "/settings/projects/$projectId/quotas"
+  | "/settings/projects/$projectId/teams"
+  | "/settings/projects/$projectId/alerts"
+  | "/settings/projects/$projectId/filters"
+  | "/settings/projects/$projectId/source-maps"
+  | "/settings/projects/$projectId/keys"
+
+const projectPage = (
+  projectId: ProjectId,
+  id: string,
+  label: string,
+  to: ProjectPageRoute,
+  exact = true,
+) => ({
+  id,
+  label,
+  link: linkOptions({ to, params: { projectId }, activeOptions: { exact } }),
+})
+
 export function settingsGroups(
   t: TFunction<"nav">,
   scope: SettingsScope,
@@ -157,42 +178,30 @@ export function settingsGroups(
       id: "project",
       title: t("nav:settings.scopes.project"),
       items: [
-        {
-          id: "general",
-          label: t("nav:settings.project.general"),
-          link: linkOptions({
-            to: "/settings/projects/$projectId",
-            params: { projectId },
-            activeOptions: { exact: true },
-          }),
-        },
-        {
-          id: "quotas",
-          label: t("nav:settings.project.quotas"),
-          link: linkOptions({
-            to: "/settings/projects/$projectId/quotas",
-            params: { projectId },
-            activeOptions: { exact: true },
-          }),
-        },
-        {
-          id: "teams",
-          label: t("nav:settings.project.teams"),
-          link: linkOptions({
-            to: "/settings/projects/$projectId/teams",
-            params: { projectId },
-            activeOptions: { exact: true },
-          }),
-        },
-        {
-          id: "alerts",
-          label: t("nav:settings.project.alerts"),
-          link: linkOptions({
-            to: "/settings/projects/$projectId/alerts",
-            params: { projectId },
-            activeOptions: { exact: true },
-          }),
-        },
+        projectPage(
+          projectId,
+          "general",
+          t("nav:settings.project.general"),
+          "/settings/projects/$projectId",
+        ),
+        projectPage(
+          projectId,
+          "quotas",
+          t("nav:settings.project.quotas"),
+          "/settings/projects/$projectId/quotas",
+        ),
+        projectPage(
+          projectId,
+          "teams",
+          t("nav:settings.project.teams"),
+          "/settings/projects/$projectId/teams",
+        ),
+        projectPage(
+          projectId,
+          "alerts",
+          t("nav:settings.project.alerts"),
+          "/settings/projects/$projectId/alerts",
+        ),
         projectSection(projectId, "tags", t("nav:settings.project.tags")),
         projectSection(projectId, "environments", t("nav:settings.project.environments")),
         projectSection(projectId, "ownership", t("nav:settings.project.ownership")),
@@ -204,15 +213,12 @@ export function settingsGroups(
       id: "processing",
       title: t("nav:settings.groups.processing"),
       items: [
-        {
-          id: "filters",
-          label: t("nav:settings.project.filters"),
-          link: linkOptions({
-            to: "/settings/projects/$projectId/filters",
-            params: { projectId },
-            activeOptions: { exact: true },
-          }),
-        },
+        projectPage(
+          projectId,
+          "filters",
+          t("nav:settings.project.filters"),
+          "/settings/projects/$projectId/filters",
+        ),
         projectSection(
           projectId,
           "security-and-privacy",
@@ -220,30 +226,25 @@ export function settingsGroups(
         ),
         projectSection(projectId, "issue-grouping", t("nav:settings.project.issueGrouping")),
         projectSection(projectId, "debug-symbols", t("nav:settings.project.debugSymbols")),
-        {
-          id: "source-maps",
-          label: t("nav:settings.project.sourceMaps"),
-          link: linkOptions({
-            to: "/settings/projects/$projectId/source-maps",
-            params: { projectId },
-            activeOptions: { exact: false },
-          }),
-        },
+        projectPage(
+          projectId,
+          "source-maps",
+          t("nav:settings.project.sourceMaps"),
+          "/settings/projects/$projectId/source-maps",
+          false,
+        ),
       ],
     },
     {
       id: "sdk",
       title: t("nav:settings.groups.sdk"),
       items: [
-        {
-          id: "keys",
-          label: t("nav:settings.project.keys"),
-          link: linkOptions({
-            to: "/settings/projects/$projectId/keys",
-            params: { projectId },
-            activeOptions: { exact: true },
-          }),
-        },
+        projectPage(
+          projectId,
+          "keys",
+          t("nav:settings.project.keys"),
+          "/settings/projects/$projectId/keys",
+        ),
         projectSection(projectId, "loader-script", t("nav:settings.project.loaderScript")),
         projectSection(projectId, "releases", t("nav:settings.project.releases")),
         projectSection(projectId, "security-headers", t("nav:settings.project.securityHeaders")),

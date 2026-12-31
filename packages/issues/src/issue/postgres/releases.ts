@@ -1,5 +1,4 @@
-import { TxDb, atDatabase, toDate } from "@watchpost/postgres"
-import { sql } from "drizzle-orm"
+import { TxDb, atDatabase, seenRangeSet, toDate } from "@watchpost/postgres"
 import { Effect } from "effect"
 
 import type { IssueReleaseInput } from "../service.ts"
@@ -20,10 +19,7 @@ export const recordIssueRelease = Effect.fn("IssueStore.recordRelease")(function
     })
     .onConflictDoUpdate({
       target: [groupReleases.issueId, groupReleases.releaseId, groupReleases.environment],
-      set: {
-        firstSeen: sql`least(${groupReleases.firstSeen}, ${at})`,
-        lastSeen: sql`greatest(${groupReleases.lastSeen}, ${at})`,
-      },
+      set: seenRangeSet(groupReleases, at),
     })
     .pipe(atDatabase)
 })

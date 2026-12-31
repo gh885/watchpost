@@ -1164,6 +1164,9 @@ importers:
 
   packages/identity:
     dependencies:
+      '@watchpost/events':
+        specifier: workspace:*
+        version: link:../events
       '@watchpost/failure':
         specifier: workspace:*
         version: link:../failure

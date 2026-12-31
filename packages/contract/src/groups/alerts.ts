@@ -12,7 +12,7 @@ import { TimestampSchema } from "@watchpost/events/interfaces"
 import { Schema, Struct } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
-import { Authorization, RequiredScope } from "../authorization.ts"
+import { Authorization, endpointAnnotations } from "../authorization.ts"
 import { DeletedSchema, RecentLimitSchema } from "../schema/pagination.ts"
 import {
   AlertRuleParamsSchema,
@@ -52,49 +52,35 @@ export const alertsGroup = HttpApiGroup.make("alerts")
     HttpApiEndpoint.get("listAlertRules", "/alert-rules", {
       params: ProjectParamsSchema,
       success: Schema.Struct({ rules: Schema.Array(AlertRuleViewSchema) }),
-    })
-      .annotate(RequiredScope, "alert:read")
-      .annotate(OpenApi.Summary, "列出告警规则"),
+    }).annotateMerge(endpointAnnotations("alert:read", "列出告警规则")),
     HttpApiEndpoint.post("createAlertRule", "/alert-rules", {
       params: ProjectParamsSchema,
       payload: rulePayload,
       success: AlertRuleViewSchema,
-    })
-      .annotate(RequiredScope, "alert:write")
-      .annotate(OpenApi.Summary, "创建告警规则"),
+    }).annotateMerge(endpointAnnotations("alert:write", "创建告警规则")),
     HttpApiEndpoint.put("updateAlertRule", "/alert-rules/:ruleId", {
       params: AlertRuleParamsSchema,
       payload: rulePayload,
       success: AlertRuleViewSchema,
-    })
-      .annotate(RequiredScope, "alert:write")
-      .annotate(OpenApi.Summary, "更新告警规则"),
+    }).annotateMerge(endpointAnnotations("alert:write", "更新告警规则")),
     HttpApiEndpoint.delete("deleteAlertRule", "/alert-rules/:ruleId", {
       params: AlertRuleParamsSchema,
       success: DeletedSchema,
-    })
-      .annotate(RequiredScope, "alert:write")
-      .annotate(OpenApi.Summary, "删除告警规则"),
+    }).annotateMerge(endpointAnnotations("alert:write", "删除告警规则")),
     HttpApiEndpoint.get("listAlertHits", "/alert-hits", {
       params: ProjectParamsSchema,
       query: Schema.Struct({ limit: recentLimit }),
       success: Schema.Struct({ hits: Schema.Array(AlertHitSchema) }),
-    })
-      .annotate(RequiredScope, "alert:read")
-      .annotate(OpenApi.Summary, "列出告警触发记录"),
+    }).annotateMerge(endpointAnnotations("alert:read", "列出告警触发记录")),
     HttpApiEndpoint.get("listAlertDeliveries", "/alert-deliveries", {
       params: ProjectParamsSchema,
       query: Schema.Struct({ state: Schema.optionalKey(DeliveryStateSchema), limit: recentLimit }),
       success: Schema.Struct({ deliveries: Schema.Array(DeliveryRecordSchema) }),
-    })
-      .annotate(RequiredScope, "alert:read")
-      .annotate(OpenApi.Summary, "列出告警投递记录"),
+    }).annotateMerge(endpointAnnotations("alert:read", "列出告警投递记录")),
     HttpApiEndpoint.post("retryAlertDelivery", "/alert-deliveries/:deliveryId/retry", {
       params: projectParams({ deliveryId: UuidSchema }),
       success: DeliveryRecordSchema,
-    })
-      .annotate(RequiredScope, "alert:write")
-      .annotate(OpenApi.Summary, "重试告警投递"),
+    }).annotateMerge(endpointAnnotations("alert:write", "重试告警投递")),
   )
   .prefix("/api/:projectId")
   .middleware(Authorization)

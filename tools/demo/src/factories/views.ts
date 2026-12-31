@@ -2,7 +2,7 @@ import type { SavedIssueViewInput } from "@watchpost/contract"
 import { IssueStore } from "@watchpost/issues/service"
 import { Effect, Option } from "effect"
 
-import { DEMO_OWNER, type DemoEmail } from "../scenario.ts"
+import { DEMO_MANAGER_EMAIL, DEMO_MEMBER_A_EMAIL, DEMO_OWNER, type DemoEmail } from "../scenario.ts"
 import type { DemoProjectSeed } from "./events.ts"
 import type { DemoIdentity } from "./identity.ts"
 
@@ -28,7 +28,7 @@ const SAVED_VIEW_SPECS: readonly SavedViewSpec[] = [
     },
   },
   {
-    ownerEmail: "manager@watchpost.dev",
+    ownerEmail: DEMO_MANAGER_EMAIL,
     input: {
       name: "Frequent unresolved",
       query: "is:unresolved",
@@ -43,7 +43,7 @@ const SAVED_VIEW_SPECS: readonly SavedViewSpec[] = [
     },
   },
   {
-    ownerEmail: "member-a@watchpost.dev",
+    ownerEmail: DEMO_MEMBER_A_EMAIL,
     input: {
       name: "Recent warnings",
       query: "level:warning",

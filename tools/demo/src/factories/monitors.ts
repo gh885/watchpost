@@ -16,7 +16,12 @@ import {
 import { Database } from "@watchpost/postgres"
 import { DateTime, Effect, Option } from "effect"
 
-import { DEMO_RELEASES, type DemoProject } from "../scenario.ts"
+import {
+  DEMO_ONCALL_EMAIL,
+  DEMO_RELEASES,
+  DEMO_WEBHOOK_URL,
+  type DemoProject,
+} from "../scenario.ts"
 import type { DemoProjectSeed } from "./events.ts"
 
 export type DemoMonitorSeed = {
@@ -87,8 +92,8 @@ const UPTIME_MONITOR_CONFIG = {
 const cronActions = (to: string): readonly AlertAction[] => [{ type: "email", to }]
 
 const incidentActions: readonly AlertAction[] = [
-  { type: "email", to: "oncall@watchpost.dev" },
-  { type: "webhook", url: "https://hooks.example.com/watchpost-demo" },
+  { type: "email", to: DEMO_ONCALL_EMAIL },
+  { type: "webhook", url: DEMO_WEBHOOK_URL },
 ]
 
 const cronCheck = (
@@ -160,7 +165,7 @@ const seedCronMonitors = Effect.fn("demo.seedCronMonitors")(function* (
       failure_issue_threshold: 1,
       recovery_threshold: 1,
     },
-    alert_actions: cronActions("oncall@watchpost.dev"),
+    alert_actions: cronActions(DEMO_ONCALL_EMAIL),
   })
 
   const openStatuses: readonly ("ok" | "error")[] = [

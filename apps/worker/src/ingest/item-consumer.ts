@@ -14,12 +14,12 @@ import {
 } from "@watchpost/inbox/service"
 import { CronMonitorStore } from "@watchpost/monitors/service"
 import { Database } from "@watchpost/postgres"
-import { nowEpochSeconds } from "@watchpost/runtime/runtime"
 import { Effect, Layer, Option, Schema } from "effect"
 
 import { queueConsumer } from "../polling.ts"
 import { runWithLeaseTimeout } from "./failure.ts"
 import type { IngestConsumerOptions } from "./options.ts"
+import { recordInvalidOutcome } from "./outcomes.ts"
 
 class ItemLeaseLost extends Schema.TaggedError<ItemLeaseLost, { readonly brand: unique symbol }>()(
   "ItemLeaseLost",
@@ -139,18 +139,13 @@ export const itemConsumer = (options: IngestConsumerOptions) =>
       }
       const database = yield* Database
 
-      const recordFailure = Effect.fnUntraced(function* (delivery: ItemDelivery, code: string) {
-        const receivedAt = yield* nowEpochSeconds
-        yield* recorded
-          .record(delivery.payload.projectId, receivedAt, [
-            singleOutcome({
-              category: categoryOfItem(delivery.payload),
-              outcome: "invalid",
-              reason: Option.some(code),
-            }),
-          ])
-          .pipe(Effect.ignore)
-      })
+      const recordFailure = (delivery: ItemDelivery, code: string) =>
+        recordInvalidOutcome(
+          recorded,
+          delivery.payload.projectId,
+          categoryOfItem(delivery.payload),
+          code,
+        )
 
       const execute = Effect.fn("ingest.item.process")(function* (delivery: ItemDelivery) {
         return yield* runWithLeaseTimeout(

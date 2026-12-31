@@ -105,6 +105,10 @@ export function issueListFilters(
     search.view === "errors" ? "error" : search.view === "warnings" ? "warning" : undefined
   const environments = search.environment?.split(",").filter(Boolean) ?? []
   const range = search.range ?? "7d"
+  const customRange =
+    search.range === "custom" && search.start !== undefined && search.end !== undefined
+      ? { start: search.start, end: search.end }
+      : undefined
   const filters: IssueListFilters = compact({
     status: search.status === undefined || search.status === "all" ? undefined : search.status,
     search: query,
@@ -114,14 +118,8 @@ export function issueListFilters(
     sort: search.sort,
     trend: search.trend,
     range,
-    start:
-      search.range === "custom" && search.start !== undefined && search.end !== undefined
-        ? search.start
-        : undefined,
-    end:
-      search.range === "custom" && search.start !== undefined && search.end !== undefined
-        ? search.end
-        : undefined,
+    start: customRange?.start,
+    end: customRange?.end,
   })
   return { range, filters }
 }

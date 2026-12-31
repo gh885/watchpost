@@ -89,7 +89,7 @@ const describeError = (error: unknown): string => {
   return "命令执行失败"
 }
 
-export const withCliError = <A, E, R>(
+const withCliError = <A, E, R>(
   effect: Effect.Effect<A, E, R>,
 ): Effect.Effect<A, CliError.CliError, R> =>
   effect.pipe(
@@ -100,8 +100,18 @@ export const withCliError = <A, E, R>(
     ),
   )
 
+export const validationCheck = <Input>(validate: (input: NoInfer<Input>) => string | undefined) =>
+  Command.validate((input: Input) => {
+    const message = validate(input)
+    return message === undefined
+      ? Effect.void
+      : Effect.fail(new CliError.ValidationError({ message }))
+  })
+
 export const runCli = <Name extends string, Input, ContextInput, E>(
   command: Command.Command<Name, Input, ContextInput, E, OpsServices>,
 ) => {
-  NodeRuntime.runMain(Command.run(command, { version: OPS_VERSION }).pipe(Effect.provide(opsLayer)))
+  NodeRuntime.runMain(
+    withCliError(Command.run(command, { version: OPS_VERSION }).pipe(Effect.provide(opsLayer))),
+  )
 }

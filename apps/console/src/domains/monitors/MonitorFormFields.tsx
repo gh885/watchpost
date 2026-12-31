@@ -1,16 +1,12 @@
 import { MAX_MONITOR_NAME_LENGTH } from "@watchpost/contract"
 import { useTranslation } from "react-i18next"
 
+import { alertEmailsListSchema, alertWebhookSchema } from "#/shared/alert-actions.ts"
 import type { StringFieldSchema } from "#/shared/schema.ts"
 import { withFieldGroup } from "@/components/form/form.tsx"
 
 import { monitorFieldValidator } from "./labels.ts"
-import {
-  monitorEmailsSchema,
-  monitorNameSchema,
-  monitorThresholdSchema,
-  monitorWebhookSchema,
-} from "./validation.ts"
+import { monitorNameSchema, monitorThresholdSchema } from "./validation.ts"
 
 export const MonitorNameField = withFieldGroup({
   defaultValues: { name: "" },
@@ -79,7 +75,7 @@ export const MonitorNotificationFields = withFieldGroup({
         <group.AppField
           name="webhook"
           validators={{
-            onDynamic: monitorFieldValidator(t, monitorWebhookSchema),
+            onDynamic: monitorFieldValidator(t, alertWebhookSchema),
           }}
         >
           {(field) => (
@@ -93,7 +89,7 @@ export const MonitorNotificationFields = withFieldGroup({
         <group.AppField
           name="emails"
           validators={{
-            onDynamic: monitorFieldValidator(t, monitorEmailsSchema),
+            onDynamic: monitorFieldValidator(t, alertEmailsListSchema),
           }}
         >
           {(field) => (

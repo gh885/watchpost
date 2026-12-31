@@ -4,11 +4,7 @@ import type { ProjectId, UptimeMonitorId } from "@watchpost/contract"
 import { useTranslation } from "react-i18next"
 
 import { cronStatusLabel, uptimeHealthStatusLabel } from "#/domains/monitors/labels.ts"
-import {
-  MonitorDetailScreen,
-  MonitorNotFound,
-  parseMonitorId,
-} from "#/domains/monitors/MonitorScreens.tsx"
+import { MonitorDetailScreen, MonitorNotFound } from "#/domains/monitors/MonitorScreens.tsx"
 import { monitorHealthVariant } from "#/domains/monitors/MonitorTables.tsx"
 import {
   monitorQueries,
@@ -18,14 +14,14 @@ import {
 import { UptimeMonitorDetailView } from "#/domains/monitors/UptimeMonitorDetailView.tsx"
 import { UptimeMonitorDialog } from "#/domains/monitors/UptimeMonitorDialog.tsx"
 import { useProjects } from "#/domains/projects/queries.ts"
-import { parseUptimeMonitorId } from "#/shared/api/ids.ts"
+import { parseUptimeMonitorIdParam } from "#/shared/api/ids.ts"
 import { mutationToast } from "#/shared/query/mutations.ts"
 import { AsyncBoundary } from "#/shared/query/QueryFeedback.tsx"
 import { pageHead, queryOrNotFound } from "#/shared/router/route.ts"
 import { Badge } from "@/components/ui/badge.tsx"
 
 export const Route = createFileRoute("/_app/_project/monitors/uptime/$monitorId")({
-  params: { parse: ({ monitorId }) => parseMonitorId(parseUptimeMonitorId, monitorId) },
+  params: { parse: ({ monitorId }) => parseUptimeMonitorIdParam(monitorId) },
   staticData: { section: "monitors" },
   loader: async ({ context, params }) => {
     if (context.project === undefined) return

@@ -1,4 +1,4 @@
-import { AlertActionSchema, type AlertAction } from "@watchpost/alerts"
+import { decodeAlertActions, type AlertAction } from "@watchpost/alerts"
 import { atDatabase, atDecode, epochOf, toDate, type Queryable } from "@watchpost/postgres"
 import { ProjectIdSchema, type ProjectId } from "@watchpost/projects"
 import { and, asc, desc, eq, isNull, lte, or } from "drizzle-orm"
@@ -30,7 +30,6 @@ const decodeCheckId = Schema.decodeUnknownEffect(UptimeCheckIdSchema)
 const decodeIncidentId = Schema.decodeUnknownEffect(UptimeIncidentIdSchema)
 const decodeMethod = Schema.decodeUnknownEffect(UptimeHttpMethodSchema)
 const decodeHeaders = Schema.decodeUnknownEffect(Schema.Array(UptimeHeaderSchema))
-const decodeActions = Schema.decodeUnknownEffect(Schema.Array(AlertActionSchema))
 
 type LockedUptimeMonitor = {
   readonly id: UptimeMonitorId
@@ -304,7 +303,7 @@ export const executeRecordUptimeCheck = Effect.fnUntraced(function* (
     recoveryThreshold: row.recoveryThreshold,
     consecutiveFailures: row.consecutiveFailures,
     consecutiveSuccesses: row.consecutiveSuccesses,
-    alertActions: yield* decodeActions(row.alertActions).pipe(atDecode),
+    alertActions: yield* decodeAlertActions(row.alertActions).pipe(atDecode),
   }
 
   const [check] = yield* db

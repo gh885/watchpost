@@ -14,7 +14,13 @@ import { IssueStore } from "@watchpost/issues/service"
 import { Database } from "@watchpost/postgres"
 import { DateTime, Effect, Option, Predicate, Record as EffectRecord, Schema } from "effect"
 
-import { DEMO_RELEASES, type DemoProject } from "../scenario.ts"
+import {
+  DEMO_MANAGER_EMAIL,
+  DEMO_MEMBER_A_EMAIL,
+  DEMO_MEMBER_B_EMAIL,
+  DEMO_RELEASES,
+  type DemoProject,
+} from "../scenario.ts"
 import type { DemoIdentity } from "./identity.ts"
 
 export type DemoIssueSeed = {
@@ -431,9 +437,9 @@ export const seedProjectEvents = Effect.fn("demo.seedProjectEvents")(function* (
 
   const assignees = [
     identity.ownerId,
-    identity.userIds.get("manager@watchpost.dev"),
-    identity.userIds.get("member-a@watchpost.dev"),
-    identity.userIds.get("member-b@watchpost.dev"),
+    identity.userIds.get(DEMO_MANAGER_EMAIL),
+    identity.userIds.get(DEMO_MEMBER_A_EMAIL),
+    identity.userIds.get(DEMO_MEMBER_B_EMAIL),
   ]
   for (const plan of plans) {
     const priority = ISSUE_PRIORITIES[plan.index % ISSUE_PRIORITIES.length] ?? "medium"

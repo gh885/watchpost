@@ -16,7 +16,6 @@ export {
   CurrentActor,
   CurrentActorLabel,
   CurrentOrganization,
-  CurrentProject,
   CurrentScopes,
   RequiredScope,
 } from "./authorization.ts"

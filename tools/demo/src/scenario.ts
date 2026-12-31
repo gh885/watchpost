@@ -5,8 +5,13 @@ export const DEMO_TEAMS = [
   { key: "backend", name: "Backend" },
 ] as const
 
-const DEMO_OWNER_EMAIL = "demo@watchpost.dev"
+export const DEMO_OWNER_EMAIL = "demo@watchpost.dev"
 export const DEMO_OUTSIDER_EMAIL = "outsider@watchpost.dev"
+export const DEMO_MANAGER_EMAIL = "manager@watchpost.dev"
+export const DEMO_MEMBER_A_EMAIL = "member-a@watchpost.dev"
+export const DEMO_MEMBER_B_EMAIL = "member-b@watchpost.dev"
+export const DEMO_ONCALL_EMAIL = "oncall@watchpost.dev"
+export const DEMO_WEBHOOK_URL = "https://hooks.example.com/watchpost-demo"
 const DEMO_OWNER_PASSWORD = "26e04009-da5d-4ec5-9d9f-63fe23abfa23"
 const DEMO_MEMBER_PASSWORD = "demo-member-password"
 
@@ -28,9 +33,9 @@ export const DEMO_OWNER = user(
 
 export const DEMO_USERS = [
   DEMO_OWNER,
-  user("manager@watchpost.dev", "Demo Manager", "manager", "backend"),
-  user("member-a@watchpost.dev", "Demo Member A", "member", "frontend"),
-  user("member-b@watchpost.dev", "Demo Member B", "member", "backend"),
+  user(DEMO_MANAGER_EMAIL, "Demo Manager", "manager", "backend"),
+  user(DEMO_MEMBER_A_EMAIL, "Demo Member A", "member", "frontend"),
+  user(DEMO_MEMBER_B_EMAIL, "Demo Member B", "member", "backend"),
   user("billing@watchpost.dev", "Demo Billing", "billing", undefined),
   user(DEMO_OUTSIDER_EMAIL, "Demo Outsider", "member", undefined),
 ] as const

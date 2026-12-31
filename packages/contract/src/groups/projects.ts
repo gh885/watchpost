@@ -9,7 +9,7 @@ import {
 import { Schema, Struct } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
-import { Authorization, RequiredScope, STANDARD_ERRORS } from "../authorization.ts"
+import { Authorization, endpointAnnotations, STANDARD_ERRORS } from "../authorization.ts"
 import { DeletedSchema } from "../schema/pagination.ts"
 import { ProjectKeyParamsSchema, ProjectParamsSchema } from "../schema/params.ts"
 
@@ -103,54 +103,38 @@ export const projectsGroup = HttpApiGroup.make("projects")
       params: ProjectParamsSchema,
       payload: projectUpdatePayload,
       success: ProjectListItemSchema,
-    })
-      .annotate(RequiredScope, "project:write")
-      .annotate(OpenApi.Summary, "更新项目"),
+    }).annotateMerge(endpointAnnotations("project:write", "更新项目")),
     HttpApiEndpoint.delete("deleteProject", "/", {
       params: ProjectParamsSchema,
       success: DeletedSchema,
-    })
-      .annotate(RequiredScope, "project:write")
-      .annotate(OpenApi.Summary, "删除项目"),
+    }).annotateMerge(endpointAnnotations("project:write", "删除项目")),
     HttpApiEndpoint.get("getProjectConfig", "/config", {
       params: ProjectParamsSchema,
       success: ProjectConfigSchema,
-    })
-      .annotate(RequiredScope, "project:read")
-      .annotate(OpenApi.Summary, "获取项目配置"),
+    }).annotateMerge(endpointAnnotations("project:read", "获取项目配置")),
     HttpApiEndpoint.patch("updateProjectConfig", "/config", {
       params: ProjectParamsSchema,
       payload: projectConfigPatchPayload,
       success: ProjectConfigSchema,
-    })
-      .annotate(RequiredScope, "project:write")
-      .annotate(OpenApi.Summary, "更新项目配置"),
+    }).annotateMerge(endpointAnnotations("project:write", "更新项目配置")),
     HttpApiEndpoint.get("listProjectKeys", "/keys", {
       params: ProjectParamsSchema,
       success: Schema.Struct({ keys: Schema.Array(ProjectKeySchema) }),
-    })
-      .annotate(RequiredScope, "project:read")
-      .annotate(OpenApi.Summary, "列出项目密钥"),
+    }).annotateMerge(endpointAnnotations("project:read", "列出项目密钥")),
     HttpApiEndpoint.post("createProjectKey", "/keys", {
       params: ProjectParamsSchema,
       payload: projectKeyCreatePayload,
       success: ProjectKeySchema,
-    })
-      .annotate(RequiredScope, "project:write")
-      .annotate(OpenApi.Summary, "创建项目密钥"),
+    }).annotateMerge(endpointAnnotations("project:write", "创建项目密钥")),
     HttpApiEndpoint.patch("updateProjectKey", "/keys/:publicKey", {
       params: ProjectKeyParamsSchema,
       payload: projectKeyUpdatePayload,
       success: ProjectKeySchema,
-    })
-      .annotate(RequiredScope, "project:write")
-      .annotate(OpenApi.Summary, "更新项目密钥"),
+    }).annotateMerge(endpointAnnotations("project:write", "更新项目密钥")),
     HttpApiEndpoint.delete("deleteProjectKey", "/keys/:publicKey", {
       params: ProjectKeyParamsSchema,
       success: DeletedSchema,
-    })
-      .annotate(RequiredScope, "project:write")
-      .annotate(OpenApi.Summary, "删除项目密钥"),
+    }).annotateMerge(endpointAnnotations("project:write", "删除项目密钥")),
   )
   .prefix("/api/:projectId")
   .middleware(Authorization)

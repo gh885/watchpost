@@ -4,36 +4,37 @@ import { Effect, Option } from "effect"
 export const msTruncated = (expr: SQLWrapper): SQL => sql`date_trunc('milliseconds', ${expr})`
 
 export const msCursorEpoch = (expr: SQLWrapper) =>
-  sql<number>`(extract(epoch from date_trunc('milliseconds', ${expr})) * 1000)::bigint`.mapWith(
-    Number,
-  )
+  sql<number>`(extract(epoch from ${msTruncated(expr)}) * 1000)::bigint`.mapWith(Number)
 
 export const msOrderDesc = (tsExpr: SQLWrapper, idExpr: SQLWrapper): readonly [SQL, SQL] => [
   desc(msTruncated(tsExpr)),
   desc(idExpr),
 ]
 
+const msCursorBeforeWith = (
+  tsExpr: SQLWrapper,
+  idExpr: SQLWrapper,
+  timestampMs: number,
+  id: SQL,
+): SQL => {
+  const boundary = new Date(timestampMs)
+  const sameMillisecondEnd = new Date(timestampMs + 1)
+  return sql`(${tsExpr} < ${boundary} or (${tsExpr} < ${sameMillisecondEnd} and ${idExpr} < ${id}))`
+}
+
 export const msCursorBefore = (
   tsExpr: SQLWrapper,
   idExpr: SQLWrapper,
   timestampMs: number,
   id: string,
-): SQL => {
-  const boundary = new Date(timestampMs)
-  const sameMillisecondEnd = new Date(timestampMs + 1)
-  return sql`(${tsExpr} < ${boundary} or (${tsExpr} < ${sameMillisecondEnd} and ${idExpr} < ${id}::uuid))`
-}
+): SQL => msCursorBeforeWith(tsExpr, idExpr, timestampMs, sql`${id}::uuid`)
 
 export const msCursorBeforeInt = (
   tsExpr: SQLWrapper,
   idExpr: SQLWrapper,
   timestampMs: number,
   id: number,
-): SQL => {
-  const boundary = new Date(timestampMs)
-  const sameMillisecondEnd = new Date(timestampMs + 1)
-  return sql`(${tsExpr} < ${boundary} or (${tsExpr} < ${sameMillisecondEnd} and ${idExpr} < ${id}))`
-}
+): SQL => msCursorBeforeWith(tsExpr, idExpr, timestampMs, sql`${id}`)
 
 export const msRowCursor = (row: { readonly cursorAt: number; readonly id: string }) => ({
   timestamp: row.cursorAt,

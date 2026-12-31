@@ -12,6 +12,8 @@ import {
   timestamp,
   uniqueIndex,
   uuid,
+  type AnyPgColumn,
+  type ExtraConfigColumn,
 } from "drizzle-orm/pg-core"
 import { Schema } from "effect"
 
@@ -19,6 +21,40 @@ import { INGEST_ITEM_TYPE_VALUES, IngestItemPayloadSchema } from "./item-model.t
 import { EventPayloadSchema, type EventTopic } from "./model.ts"
 
 const INBOX_STATE_VALUES = ["pending", "processing", "failed"] as const
+const inboxStateList = sql
+  .join(
+    INBOX_STATE_VALUES.map((value) => sql`${value}`),
+    sql`, `,
+  )
+  .inlineParams()
+
+const inboxQueueIndexes = (
+  prefix: string,
+  table: {
+    readonly availableAt: ExtraConfigColumn
+    readonly leaseUntil: ExtraConfigColumn
+    readonly id: ExtraConfigColumn
+    readonly state: ExtraConfigColumn
+  },
+) => [
+  index(`${prefix}_pending_idx`)
+    .on(table.availableAt, table.id)
+    .where(sql`${table.state} = 'pending'`),
+  index(`${prefix}_lease_idx`)
+    .on(table.leaseUntil, table.id)
+    .where(sql`${table.state} = 'processing'`),
+  index(`${prefix}_failed_idx`)
+    .on(table.availableAt.desc(), table.id.desc())
+    .where(sql`${table.state} = 'failed'`),
+]
+
+const inboxQueueChecks = (
+  tableName: string,
+  table: { readonly state: AnyPgColumn; readonly attempts: AnyPgColumn },
+) => [
+  check(`${tableName}_state_check`, sql`${table.state} in (${inboxStateList})`),
+  check(`${tableName}_attempts_check`, sql`${table.attempts} >= 0`),
+]
 
 const defineEventInboxTable = (tableName: string, prefix: string) =>
   snakeCase.table(
@@ -36,17 +72,8 @@ const defineEventInboxTable = (tableName: string, prefix: string) =>
     },
     (table) => [
       uniqueIndex(`${prefix}_project_event_idx`).on(table.projectId, table.eventId),
-      index(`${prefix}_pending_idx`)
-        .on(table.availableAt, table.id)
-        .where(sql`${table.state} = 'pending'`),
-      index(`${prefix}_lease_idx`)
-        .on(table.leaseUntil, table.id)
-        .where(sql`${table.state} = 'processing'`),
-      index(`${prefix}_failed_idx`)
-        .on(table.availableAt.desc(), table.id.desc())
-        .where(sql`${table.state} = 'failed'`),
-      check(`${tableName}_state_check`, sql`${table.state} in ('pending', 'processing', 'failed')`),
-      check(`${tableName}_attempts_check`, sql`${table.attempts} >= 0`),
+      ...inboxQueueIndexes(prefix, table),
+      ...inboxQueueChecks(tableName, table),
     ],
   )
 
@@ -74,20 +101,8 @@ export const itemInbox = snakeCase.table(
     ...leaseQueueColumns(),
   },
   (table) => [
-    index("ingest_item_pending_idx")
-      .on(table.availableAt, table.id)
-      .where(sql`${table.state} = 'pending'`),
-    index("ingest_item_lease_idx")
-      .on(table.leaseUntil, table.id)
-      .where(sql`${table.state} = 'processing'`),
-    index("ingest_item_failed_idx")
-      .on(table.availableAt.desc(), table.id.desc())
-      .where(sql`${table.state} = 'failed'`),
-    check(
-      "ingest_item_inbox_state_check",
-      sql`${table.state} in ('pending', 'processing', 'failed')`,
-    ),
-    check("ingest_item_inbox_attempts_check", sql`${table.attempts} >= 0`),
+    ...inboxQueueIndexes("ingest_item", table),
+    ...inboxQueueChecks("ingest_item_inbox", table),
   ],
 )
 

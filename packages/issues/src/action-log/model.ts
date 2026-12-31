@@ -19,6 +19,12 @@ export const ISSUE_ACTION_TYPE_VALUES = [
   "issues_merged",
   "issues_unmerged",
 ] as const
+export const OCCURRENCE_ACTION_TYPES = [
+  "event_counted",
+  "issue_created",
+  "issue_regressed",
+] as const
+
 export const IssueActionTypeSchema = Schema.Literals(ISSUE_ACTION_TYPE_VALUES)
 
 const optString = Schema.OptionFromNullOr(Schema.String)
@@ -31,10 +37,10 @@ const occurrence = {
 }
 
 export const IssueActionSchema = Schema.Union([
-  Schema.Struct({ type: Schema.Literal("event_counted"), ...occurrence }),
-  Schema.Struct({ type: Schema.Literal("issue_created"), ...occurrence }),
+  Schema.Struct({ type: Schema.Literal(OCCURRENCE_ACTION_TYPES[0]), ...occurrence }),
+  Schema.Struct({ type: Schema.Literal(OCCURRENCE_ACTION_TYPES[1]), ...occurrence }),
   Schema.Struct({
-    type: Schema.Literal("issue_regressed"),
+    type: Schema.Literal(OCCURRENCE_ACTION_TYPES[2]),
     ...occurrence,
     resolvedAt: TimestampSchema,
   }),

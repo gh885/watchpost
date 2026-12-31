@@ -7,17 +7,12 @@ import { projectSlugMap, useProjects } from "#/domains/projects/queries.ts"
 import { TraceView } from "#/domains/traces/detail/TraceView.tsx"
 import { traceQueries } from "#/domains/traces/queries.ts"
 import { parseTraceDetailSearch } from "#/domains/traces/search.ts"
-import { parseTraceId } from "#/shared/api/ids.ts"
+import { parseTraceIdParam } from "#/shared/api/ids.ts"
 import { pageHead, queryOrNotFound } from "#/shared/router/route.ts"
 import { PageHeader } from "#/shared/ui/PageHeader.tsx"
 
 export const Route = createFileRoute("/_app/_project/traces/$traceId")({
-  params: {
-    parse: ({ traceId }) => {
-      const parsed = parseTraceId(traceId)
-      return parsed === false ? false : { traceId: parsed }
-    },
-  },
+  params: { parse: ({ traceId }) => parseTraceIdParam(traceId) },
   staticData: { section: "performance" },
   validateSearch: parseTraceDetailSearch,
   loader: async ({ context, params }) => {

@@ -16,7 +16,7 @@ import { and, desc, eq, sql } from "drizzle-orm"
 import { createSelectSchema } from "drizzle-orm/effect-schema"
 import { Effect, Layer, Option, Schema, Struct } from "effect"
 
-import { AlertActionSchema } from "../channel/model.ts"
+import { AlertActionSchema, encodeAlertActions } from "../channel/model.ts"
 import { alertHits, alertRules } from "../rule/tables.ts"
 import { NOTIFICATION_PAYLOAD_VERSION, NotificationPayloadSchema } from "./model.ts"
 import { DeliveryRecordSchema, NotificationOutbox, type EnqueueInput } from "./service.ts"
@@ -31,7 +31,6 @@ const decodeClaimed = decodeRow(
   }).mapFields(Struct.pick(["id", "attempts", "target", "payload"])),
 )
 const encodePayload = Schema.encodeEffect(NotificationPayloadSchema)
-const encodeActions = Schema.encodeEffect(Schema.Array(AlertActionSchema))
 
 const deliveryBaseQuery = (db: Queryable) =>
   db
@@ -71,7 +70,7 @@ export const enqueue = Effect.fn("alerts.enqueue")(function* (
     observed: input.observed,
     fired_at: input.firedAt,
   }).pipe(atDecode)
-  const targets = yield* encodeActions(input.actions).pipe(atDecode)
+  const targets = yield* encodeAlertActions(input.actions).pipe(atDecode)
   yield* db
     .insert(notificationOutbox)
     .values(

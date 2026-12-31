@@ -29,7 +29,7 @@ import {
   type IssueDetailSearchPatch,
 } from "#/domains/issues/search/params.ts"
 import { projectSlugMap, useProjects } from "#/domains/projects/queries.ts"
-import { parseIssueId } from "#/shared/api/ids.ts"
+import { parseIssueIdParam } from "#/shared/api/ids.ts"
 import { resolveRangeWindow } from "#/shared/format.ts"
 import { compact } from "#/shared/object.ts"
 import { prefetch } from "#/shared/query/queries.ts"
@@ -47,12 +47,7 @@ function scrollToOccurrences() {
 }
 
 export const Route = createFileRoute("/_app/_project/issues/$issueId")({
-  params: {
-    parse: ({ issueId }) => {
-      const parsed = parseIssueId(issueId)
-      return parsed === false ? false : { issueId: parsed }
-    },
-  },
+  params: { parse: ({ issueId }) => parseIssueIdParam(issueId) },
   validateSearch: parseIssueDetailSearch,
   search: { middlewares: [stripSearchParams({ panel: "event", tagSort: "-count" })] },
   loaderDeps: ({ search }) => ({

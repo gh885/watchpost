@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next"
 import { AttachmentList } from "#/domains/events/detail/AttachmentList.tsx"
 import { eventQueries } from "#/domains/events/queries.ts"
 import { useProjects } from "#/domains/projects/queries.ts"
-import { parseEventId } from "#/shared/api/ids.ts"
+import { parseEventIdParam } from "#/shared/api/ids.ts"
 import { formatTime } from "#/shared/format.ts"
 import { pageHead, queryOrNotFound } from "#/shared/router/route.ts"
 import { PageHeader } from "#/shared/ui/PageHeader.tsx"
@@ -23,12 +23,7 @@ import { Tabs, TabsContent, TabsList, TabsTrigger } from "@/components/ui/tabs.t
 import { useHighlightedCode } from "@/hooks/use-highlighted-code.ts"
 
 export const Route = createFileRoute("/_app/_project/events/$eventId")({
-  params: {
-    parse: ({ eventId }) => {
-      const parsed = parseEventId(eventId)
-      return parsed === false ? false : { eventId: parsed }
-    },
-  },
+  params: { parse: ({ eventId }) => parseEventIdParam(eventId) },
   loader: async ({ context, params }) => {
     const { project } = context
     if (project === undefined) return

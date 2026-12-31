@@ -17,6 +17,7 @@ import {
 import { Option, Schema } from "effect"
 import { useTranslation } from "react-i18next"
 
+import { extractAlertActionFields } from "#/shared/alert-actions.ts"
 import { FormDialog } from "#/shared/ui/FormDialog.tsx"
 import { useAppForm } from "@/components/form/form.tsx"
 import type { SelectFieldOption } from "@/components/form/select-field.tsx"
@@ -29,7 +30,6 @@ import {
 } from "./MonitorFormFields.tsx"
 import {
   buildUptimeMonitorPayload,
-  extractAlertActionFields,
   uptimeBodyFieldSchema,
   uptimeEnvironmentSchema,
   uptimeExpectedStatusSchema,

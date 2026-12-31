@@ -4,6 +4,8 @@ export {
   AlertWebhookUrlSchema,
   DELIVERY_STATE_VALUES,
   DeliveryStateSchema,
+  decodeAlertActions,
+  encodeAlertActions,
   isAlertWebhookUrl,
   type AlertAction,
   type DeliveryState,

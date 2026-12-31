@@ -207,14 +207,6 @@ export function MonitorDetailScreen({
   )
 }
 
-export const parseMonitorId = <Id,>(
-  parse: (value: string) => Id | false,
-  monitorId: string,
-): { monitorId: Id } | false => {
-  const parsed = parse(monitorId)
-  return parsed === false ? false : { monitorId: parsed }
-}
-
 export function MonitorNotFound({
   pageTitle,
   notFoundTitle,

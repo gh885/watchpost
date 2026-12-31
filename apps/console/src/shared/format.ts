@@ -144,6 +144,32 @@ export function formatBytes(bytes: number): string {
   return index === 0 ? `${Math.round(value)} ${unit}` : `${value.toFixed(1)} ${unit}`
 }
 
+const DURATION_UNITS = [
+  { divisor: 86_400_000, unit: "d" },
+  { divisor: 3_600_000, unit: "h" },
+  { divisor: 60_000, unit: "m" },
+  { divisor: 1000, unit: "s" },
+] as const
+
+export const scaleDuration = (
+  durationMs: number,
+): { readonly value: number; readonly unit: string } => {
+  for (const entry of DURATION_UNITS) {
+    if (durationMs >= entry.divisor) {
+      return { value: durationMs / entry.divisor, unit: entry.unit }
+    }
+  }
+  return { value: durationMs, unit: "ms" }
+}
+
+export const formatDurationMs = (ms: number): string => {
+  if (ms < 1000) return `${ms}ms`
+  if (ms < 60_000) return `${(ms / 1000).toFixed(1)}s`
+  const minutes = Math.floor(ms / 60_000)
+  const seconds = Math.round((ms % 60_000) / 1000)
+  return seconds > 0 ? `${minutes}m ${seconds}s` : `${minutes}m`
+}
+
 const RANGE_UNIT_SECONDS = { h: 3600, d: 86_400, w: 604_800 } as const
 
 export function resolveRangeWindow(

@@ -113,9 +113,6 @@ const CheckInDurationSchema = Schema.Finite.check(
 )
 const decodeCheckInDuration = Schema.decodeUnknownOption(CheckInDurationSchema)
 
-const optionalPositiveInt = (value: unknown): Option.Option<number> =>
-  decodeRoundedNonNegativeInt(value)
-
 const parseSchedule = (raw: Record<string, unknown>): Option.Option<CheckInMonitorSchedule> => {
   if (Predicate.isObject(raw.schedule)) {
     return decodeMonitorSchedule(raw.schedule)
@@ -138,11 +135,11 @@ const parseMonitorConfig = (raw: unknown): Option.Option<CheckInMonitorConfig> =
   if (Option.isNone(schedule)) return Option.none()
   return Option.some({
     schedule: schedule.value,
-    checkin_margin: optionalPositiveInt(raw.checkin_margin),
-    max_runtime: optionalPositiveInt(raw.max_runtime),
+    checkin_margin: decodeRoundedNonNegativeInt(raw.checkin_margin),
+    max_runtime: decodeRoundedNonNegativeInt(raw.max_runtime),
     timezone: optionalTrimmed(raw.timezone, 64),
-    failure_issue_threshold: optionalPositiveInt(raw.failure_issue_threshold),
-    recovery_threshold: optionalPositiveInt(raw.recovery_threshold),
+    failure_issue_threshold: decodeRoundedNonNegativeInt(raw.failure_issue_threshold),
+    recovery_threshold: decodeRoundedNonNegativeInt(raw.recovery_threshold),
   })
 }
 
