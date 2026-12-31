@@ -6,11 +6,10 @@ import {
   type RuleStats,
 } from "@watchpost/alerts/service"
 import { CurrentProject, api, type AlertRuleView } from "@watchpost/contract"
-import { Database } from "@watchpost/postgres"
 import { Context, Effect, Option } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 
-import { currentAuditContext, recordAudit } from "../audit/record.ts"
+import { auditMutation } from "../audit/mutation.ts"
 import { requireFound } from "../auth/scopes.ts"
 
 const RECENT_LIMIT = 20
@@ -31,7 +30,6 @@ export const alertsHandlers = HttpApiBuilder.group(api, "alerts", (handlers) =>
     const store = yield* AlertStore
     const outbox = yield* NotificationOutbox
     const webhookPolicy = yield* WebhookPolicy
-    const database = yield* Database
 
     return handlers.handleAll({
       listAlertRules: Effect.fn("alerts.listRules")(function* () {
@@ -45,25 +43,21 @@ export const alertsHandlers = HttpApiBuilder.group(api, "alerts", (handlers) =>
         const actions = (yield* parseAlertActions(payload.actions, webhookPolicy)).map(
           (parsed) => parsed.source,
         )
-        return yield* database.transaction(
-          Effect.gen(function* () {
-            const rule = yield* store.createRule({
-              projectId,
-              ...payload,
-              actions,
-              environment: payload.environment ?? Option.none(),
-            })
-            const context = yield* currentAuditContext
-            yield* recordAudit({
-              ...context,
-              action: "alertRule.create",
-              targetType: "alertRule",
-              targetId: rule.id,
-              targetLabel: rule.name,
-            })
-            return toAlertRuleView(rule, undefined)
+        const rule = yield* auditMutation(
+          store.createRule({
+            projectId,
+            ...payload,
+            actions,
+            environment: payload.environment ?? Option.none(),
+          }),
+          (created) => ({
+            action: "alertRule.create",
+            targetType: "alertRule",
+            targetId: created.id,
+            targetLabel: created.name,
           }),
         )
+        return toAlertRuleView(rule, undefined)
       }),
       updateAlertRule: Effect.fn("alerts.updateRule")(function* ({ params, payload }) {
         const projectId = yield* CurrentProject
@@ -71,24 +65,19 @@ export const alertsHandlers = HttpApiBuilder.group(api, "alerts", (handlers) =>
         const actions = (yield* parseAlertActions(payload.actions, webhookPolicy)).map(
           (parsed) => parsed.source,
         )
-        const updated = yield* database.transaction(
-          Effect.gen(function* () {
-            const rule = yield* requireFound(
-              store.updateRule(projectId, params.ruleId, {
-                ...payload,
-                actions,
-                environment: payload.environment ?? Option.none(),
-              }),
-            )
-            const context = yield* currentAuditContext
-            yield* recordAudit({
-              ...context,
-              action: "alertRule.edit",
-              targetType: "alertRule",
-              targetId: rule.id,
-              targetLabel: rule.name,
-            })
-            return rule
+        const updated = yield* auditMutation(
+          requireFound(
+            store.updateRule(projectId, params.ruleId, {
+              ...payload,
+              actions,
+              environment: payload.environment ?? Option.none(),
+            }),
+          ),
+          (rule) => ({
+            action: "alertRule.edit",
+            targetType: "alertRule",
+            targetId: rule.id,
+            targetLabel: rule.name,
           }),
         )
         const stats = yield* store.stats(projectId)
@@ -97,17 +86,17 @@ export const alertsHandlers = HttpApiBuilder.group(api, "alerts", (handlers) =>
       deleteAlertRule: Effect.fn("alerts.deleteRule")(function* ({ params }) {
         const projectId = yield* CurrentProject
         yield* Effect.annotateCurrentSpan({ ruleId: params.ruleId })
-        const removed = yield* requireFound(store.deleteRule(projectId, params.ruleId))
-        const context = yield* currentAuditContext
-        yield* recordAudit({
-          ...context,
-          action: "alertRule.delete",
-          targetType: "alertRule",
-          targetId: removed.id,
-          targetLabel: removed.name,
-        })
+        yield* auditMutation(
+          requireFound(store.deleteRule(projectId, params.ruleId)),
+          (removed) => ({
+            action: "alertRule.delete",
+            targetType: "alertRule",
+            targetId: removed.id,
+            targetLabel: removed.name,
+          }),
+        )
         return { deleted: true }
-      }, database.transaction),
+      }),
       listAlertHits: Effect.fn("alerts.hits")(function* ({ query }) {
         const projectId = yield* CurrentProject
         return { hits: yield* store.recentHits(projectId, query.limit ?? RECENT_LIMIT) }

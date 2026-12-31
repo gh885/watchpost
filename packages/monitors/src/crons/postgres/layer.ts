@@ -8,6 +8,7 @@ import {
   atDatabase,
   atDecode,
   decodeMsCursorPage,
+  decodeRow,
   deleteInBatches,
   msCursorBefore,
   msCursorEpoch,
@@ -19,7 +20,7 @@ import type { ProjectId } from "@watchpost/projects"
 import { and, desc, eq, isNotNull, lt, ne, sql } from "drizzle-orm"
 import { DateTime, Effect, Layer, Result, Schema } from "effect"
 
-import type { CronMonitorId } from "../model.ts"
+import { CronMonitorIdSchema, type CronMonitorId } from "../model.ts"
 import { parseCronMonitorConfig } from "../schedule.ts"
 import { CronMonitorStore } from "../service.ts"
 import { cronCheckIns, cronIncidents, cronMonitorEnvironments, cronMonitors } from "../tables.ts"
@@ -37,6 +38,9 @@ import {
 } from "./queries.ts"
 
 const encodeActions = Schema.encodeEffect(Schema.Array(AlertActionSchema))
+const decodeRemovedMonitor = decodeRow(
+  Schema.Struct({ id: CronMonitorIdSchema, name: Schema.String }),
+)
 
 const monitorTarget = (projectId: ProjectId, monitorId: CronMonitorId) =>
   and(eq(cronMonitors.projectId, projectId), eq(cronMonitors.id, monitorId))
@@ -179,13 +183,13 @@ export const cronMonitorStoreLayer = Layer.effect(
       }),
 
       remove: Effect.fn("CronMonitorStore.remove")(function* (projectId, monitorId) {
-        const deleted = yield* (yield* Db)
+        const [deleted] = yield* (yield* Db)
           .delete(cronMonitors)
-          .where(and(eq(cronMonitors.projectId, projectId), eq(cronMonitors.id, monitorId)))
-          .returning({ id: cronMonitors.id })
+          .where(monitorTarget(projectId, monitorId))
+          .returning({ id: cronMonitors.id, name: cronMonitors.name })
           .pipe(atDatabase)
-        if (deleted.length === 0) return yield* new NotFoundError()
-        return undefined
+        if (deleted === undefined) return yield* new NotFoundError()
+        return yield* decodeRemovedMonitor(deleted)
       }),
 
       setEnvironmentMuted: Effect.fn("CronMonitorStore.setEnvironmentMuted")(

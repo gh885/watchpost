@@ -8,6 +8,7 @@ import { ProjectKeyStore, ProjectStore } from "@watchpost/projects/service"
 import { Effect, Option } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 
+import { auditMutation } from "../audit/mutation.ts"
 import { currentAuditContext, recordAudit, sessionActor } from "../audit/record.ts"
 import { readableOrganizationProjects, requireTargetTeamMembership } from "../auth/access.ts"
 import { requireFound } from "../auth/scopes.ts"
@@ -85,27 +86,24 @@ export const projectsHandlers = HttpApiBuilder.group(api, "projects", (handlers)
             )
           }
         }
-        const updated = yield* database.transaction(
-          Effect.gen(function* () {
-            const result = yield* store.update(projectId, {
+        const updated = yield* auditMutation(
+          requireFound(
+            store.update(projectId, {
               slug: opt(payload.slug),
               platform: opt(payload.platform),
               teamIds: opt(payload.teamIds),
-            })
-            if (Option.isNone(result)) return result
-            yield* recordAudit({
-              ...context,
-              action: "project.edit",
-              targetType: "project",
-              targetId: result.value.projectId,
-              targetLabel: result.value.slug,
-            })
-            return result
+            }),
+          ),
+          (result) => ({
+            action: "project.edit",
+            targetType: "project",
+            targetId: result.projectId,
+            targetLabel: result.slug,
           }),
         )
         const scopes = yield* CurrentScopes
         return {
-          ...(yield* requireFound(Effect.succeed(updated))),
+          ...updated,
           canWrite: scopes.includes("event:write"),
           canAdmin: true,
         }
@@ -132,67 +130,66 @@ export const projectsHandlers = HttpApiBuilder.group(api, "projects", (handlers)
       }),
       updateProjectConfig: Effect.fn("projects.updateConfig")(function* ({ payload }) {
         const projectId = yield* CurrentProject
-        const context = yield* currentAuditContext
         const hasFilterChange =
           payload.filters !== undefined && Object.keys(payload.filters).length > 0
-        const updated = yield* database.transaction(
+        const updated = yield* auditMutation(
           Effect.gen(function* () {
             const project = yield* store.get(projectId)
-            const result = yield* store.updateConfig(projectId, {
-              projectRoot: ConfigPatch.fromOption(opt(payload.projectRoot)),
-              eventQuotaPerHour: ConfigPatch.fromOption(opt(payload.eventQuotaPerHour)),
-              transactionQuotaPerHour: ConfigPatch.fromOption(opt(payload.transactionQuotaPerHour)),
-              allowedDomains: opt(payload.allowedDomains),
-              filters: hasFilterChange ? opt(payload.filters) : Option.none(),
-            })
-            if (Option.isNone(result)) return result
-            yield* recordAudit({
-              ...context,
-              action: "project.config.edit",
-              targetType: "project",
-              targetId: projectId,
-              targetLabel: project.slug,
-            })
-            return result
+            const config = yield* requireFound(
+              store.updateConfig(projectId, {
+                projectRoot: ConfigPatch.fromOption(opt(payload.projectRoot)),
+                eventQuotaPerHour: ConfigPatch.fromOption(opt(payload.eventQuotaPerHour)),
+                transactionQuotaPerHour: ConfigPatch.fromOption(
+                  opt(payload.transactionQuotaPerHour),
+                ),
+                allowedDomains: opt(payload.allowedDomains),
+                filters: hasFilterChange ? opt(payload.filters) : Option.none(),
+              }),
+            )
+            return { config, slug: project.slug }
+          }),
+          ({ slug }) => ({
+            action: "project.config.edit",
+            targetType: "project",
+            targetId: projectId,
+            targetLabel: slug,
           }),
         )
-        return yield* requireFound(Effect.succeed(updated))
+        return updated.config
       }),
       listProjectKeys: Effect.fn("projects.listKeys")(function* () {
         return { keys: yield* keys.list(yield* CurrentProject) }
       }),
       createProjectKey: Effect.fn("projects.createKey")(function* ({ payload }) {
         const projectId = yield* CurrentProject
-        const context = yield* currentAuditContext
-        const created = yield* keys.create({ projectId, name: opt(payload.name) })
-        yield* recordAudit({
-          ...context,
-          action: "projectKey.create",
-          targetType: "projectKey",
-          targetId: created.publicKey,
-          targetLabel: keyLabel(created),
-        })
-        return created
-      }, database.transaction),
+        return yield* auditMutation(
+          keys.create({ projectId, name: opt(payload.name) }),
+          (created) => ({
+            action: "projectKey.create",
+            targetType: "projectKey",
+            targetId: created.publicKey,
+            targetLabel: keyLabel(created),
+          }),
+        )
+      }),
       updateProjectKey: Effect.fn("projects.updateKey")(function* ({ params, payload }) {
         const projectId = yield* CurrentProject
         yield* Effect.annotateCurrentSpan({ publicKey: params.publicKey })
-        const context = yield* currentAuditContext
-        const updated = yield* requireFound(
-          keys.update(projectId, params.publicKey, {
-            name: opt(payload.name),
-            enabled: opt(payload.enabled),
+        return yield* auditMutation(
+          requireFound(
+            keys.update(projectId, params.publicKey, {
+              name: opt(payload.name),
+              enabled: opt(payload.enabled),
+            }),
+          ),
+          (updated) => ({
+            action: "projectKey.edit",
+            targetType: "projectKey",
+            targetId: updated.publicKey,
+            targetLabel: keyLabel(updated),
           }),
         )
-        yield* recordAudit({
-          ...context,
-          action: "projectKey.edit",
-          targetType: "projectKey",
-          targetId: updated.publicKey,
-          targetLabel: keyLabel(updated),
-        })
-        return updated
-      }, database.transaction),
+      }),
       deleteProjectKey: Effect.fn("projects.deleteKey")(function* ({ params }) {
         const projectId = yield* CurrentProject
         yield* Effect.annotateCurrentSpan({ publicKey: params.publicKey })

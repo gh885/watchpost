@@ -16,6 +16,8 @@
 
 ## 删除与审计
 
+成功修改与审计同事务，审计失败必须回滚修改；授权与外部目标校验在事务前完成。无实际修改的结果不记审计，保持显式分支，不把“未找到”当成功修改。
+
 删除操作用 PostgreSQL `DELETE … RETURNING` 返回实际删除的对象，审计与删除、关联清理同事务，不先读取全列表补审计信息。参考 Sentry `src/sentry/core/endpoints/project_key_details.py` 的对象审计与 `src/sentry/projects/services/project_key/impl.py` 的项目范围约束；不沿用其实例删除触发跨 silo Outbox 的机制，本项目用显式事务绑定清理。
 
 ## 控制台相对 Sentry 的取舍
