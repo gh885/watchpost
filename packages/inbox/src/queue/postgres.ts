@@ -1,8 +1,17 @@
-import { Db, atDatabase, atDecode, deleteInBatches } from "@watchpost/postgres"
+import {
+  Db,
+  TxDb,
+  atDatabase,
+  atDecode,
+  deleteInBatches,
+  deleteLease,
+  exhaustLease,
+  failLease,
+} from "@watchpost/postgres"
 import { eq, lt, sql } from "drizzle-orm"
 import { Effect, Layer, Schema } from "effect"
 
-import { ingestClaim, ingestComplete, ingestExhaust, ingestFail } from "./lease-ops.ts"
+import { claimDecodedBatch, encodeIngestFailure } from "./claim.ts"
 import { EventPayloadSchema, type EventTopic, topicOfEventType } from "./model.ts"
 import { type Delivery, IngestQueue } from "./service.ts"
 import {
@@ -50,7 +59,8 @@ export const ingestQueueLayer = Layer.succeed(
       leaseSeconds: number,
       limit?: number,
     ) {
-      return yield* ingestClaim(
+      return yield* claimDecodedBatch(
+        yield* Db,
         eventInboxTable(topic),
         leaseSeconds,
         limit ?? 1,
@@ -64,13 +74,17 @@ export const ingestQueueLayer = Layer.succeed(
       )
     }),
     complete: Effect.fn("IngestQueue.complete")(function* (topic, delivery) {
-      return yield* ingestComplete(eventInboxTable(topic), delivery)
+      return yield* deleteLease(yield* TxDb, eventInboxTable(topic), delivery)
     }),
     fail: Effect.fn("IngestQueue.fail")(function* (topic, delivery, options) {
-      return yield* ingestFail(eventInboxTable(topic), delivery, options)
+      const lastError = yield* encodeIngestFailure(options.failure).pipe(atDatabase)
+      return yield* failLease(yield* Db, eventInboxTable(topic), delivery, {
+        retryAfter: options.retryAfter,
+        lastError,
+      })
     }),
     exhaust: Effect.fn("IngestQueue.exhaust")(function* (topic, delivery) {
-      return yield* ingestExhaust(eventInboxTable(topic), delivery)
+      return yield* exhaustLease(yield* Db, eventInboxTable(topic), delivery)
     }),
     prune: Effect.fn("IngestQueue.prune")(function* (before, batchSize = 1000) {
       const db = yield* Db

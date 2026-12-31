@@ -5,7 +5,9 @@ import { Effect, Option } from "effect"
 
 import { projectKeys } from "../key/tables.ts"
 import {
+  INBOUND_FILTER_BOOLEAN_KEYS,
   INBOUND_FILTER_COLUMNS,
+  INBOUND_FILTER_PATTERN_KEYS,
   type CreateProjectInput,
   type InboundFiltersPatch,
   type ProjectConfig,
@@ -61,33 +63,28 @@ export const insertProjectGraph = (
 const cleanPatterns = (patterns: readonly string[]): string[] =>
   patterns.map((pattern) => pattern.trim()).filter((pattern) => pattern !== "")
 
-const filtersPatch = (filters: InboundFiltersPatch) => ({
-  ...(filters.localhost !== undefined
-    ? { [INBOUND_FILTER_COLUMNS.localhost.column]: filters.localhost }
-    : {}),
-  ...(filters.browserExtensions !== undefined
-    ? { [INBOUND_FILTER_COLUMNS.browserExtensions.column]: filters.browserExtensions }
-    : {}),
-  ...(filters.webCrawlers !== undefined
-    ? { [INBOUND_FILTER_COLUMNS.webCrawlers.column]: filters.webCrawlers }
-    : {}),
-  ...(filters.errorMessages !== undefined
-    ? { [INBOUND_FILTER_COLUMNS.errorMessages.column]: cleanPatterns(filters.errorMessages) }
-    : {}),
-  ...(filters.releases !== undefined
-    ? { [INBOUND_FILTER_COLUMNS.releases.column]: cleanPatterns(filters.releases) }
-    : {}),
-  ...(filters.clientIps !== undefined
-    ? { [INBOUND_FILTER_COLUMNS.clientIps.column]: cleanPatterns(filters.clientIps) }
-    : {}),
-  ...(filters.ignoreTransactions !== undefined
-    ? {
-        [INBOUND_FILTER_COLUMNS.ignoreTransactions.column]: cleanPatterns(
-          filters.ignoreTransactions,
-        ),
-      }
-    : {}),
-})
+type FiltersPatch = {
+  [
+    K in (typeof INBOUND_FILTER_BOOLEAN_KEYS)[number] as (typeof INBOUND_FILTER_COLUMNS)[K]
+  ]?: boolean
+} & {
+  [
+    K in (typeof INBOUND_FILTER_PATTERN_KEYS)[number] as (typeof INBOUND_FILTER_COLUMNS)[K]
+  ]?: string[]
+}
+
+const filtersPatch = (filters: InboundFiltersPatch): FiltersPatch => {
+  const patch: FiltersPatch = {}
+  for (const key of INBOUND_FILTER_BOOLEAN_KEYS) {
+    const value = filters[key]
+    if (value !== undefined) patch[INBOUND_FILTER_COLUMNS[key]] = value
+  }
+  for (const key of INBOUND_FILTER_PATTERN_KEYS) {
+    const value = filters[key]
+    if (value !== undefined) patch[INBOUND_FILTER_COLUMNS[key]] = cleanPatterns(value)
+  }
+  return patch
+}
 
 import type { ConfigPatch } from "./patch.ts"
 

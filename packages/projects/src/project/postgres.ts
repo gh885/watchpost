@@ -16,6 +16,7 @@ import { Hex } from "effect/encoding"
 import { projectKeys } from "../key/tables.ts"
 import {
   INBOUND_FILTER_COLUMNS,
+  INBOUND_FILTER_KEYS,
   ProjectConfigSchema,
   ProjectDescriptorSchema,
   ProjectSummarySchema,
@@ -43,8 +44,15 @@ const configSelection = {
   transactionQuotaPerHour: projects.transactionQuotaPerHour,
   allowedDomains: projects.allowedDomains,
   filters: Object.fromEntries(
-    Object.entries(INBOUND_FILTER_COLUMNS).map(([key, field]) => [key, projects[field.column]]),
+    INBOUND_FILTER_KEYS.map((key) => [key, projects[INBOUND_FILTER_COLUMNS[key]]]),
   ),
+}
+
+const descriptorSelection = {
+  projectId: projects.id,
+  organizationId: projects.organizationId,
+  slug: projects.slug,
+  teamIds: teamIdsSelection,
 }
 
 const decodeSummary = decodeRow(ProjectSummarySchema)
@@ -191,12 +199,6 @@ export const projectStoreLayer = Layer.effect(
         return row === undefined ? Option.none() : Option.some(yield* decodeConfig(row))
       }),
       get: Effect.fn("ProjectStore.get")(function* (projectId) {
-        const descriptorSelection = {
-          projectId: projects.id,
-          organizationId: projects.organizationId,
-          slug: projects.slug,
-          teamIds: teamIdsSelection,
-        }
         const [row] = yield* (yield* Db)
           .select(descriptorSelection)
           .from(projects)

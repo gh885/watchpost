@@ -28,15 +28,32 @@ export const FilterPatternListSchema = Schema.Array(FilterPatternSchema).check(
   Schema.isMaxLength(MAX_FILTER_PATTERNS),
 )
 
+export const INBOUND_FILTER_BOOLEAN_KEYS = [
+  "localhost",
+  "browserExtensions",
+  "webCrawlers",
+] as const
+export const INBOUND_FILTER_PATTERN_KEYS = [
+  "errorMessages",
+  "releases",
+  "clientIps",
+  "ignoreTransactions",
+] as const
+export const INBOUND_FILTER_KEYS = [
+  ...INBOUND_FILTER_BOOLEAN_KEYS,
+  ...INBOUND_FILTER_PATTERN_KEYS,
+] as const
+type InboundFilterKey = (typeof INBOUND_FILTER_KEYS)[number]
+
 export const INBOUND_FILTER_COLUMNS = {
-  localhost: { column: "filterLocalhost", kind: "boolean" },
-  browserExtensions: { column: "filterBrowserExtensions", kind: "boolean" },
-  webCrawlers: { column: "filterWebCrawlers", kind: "boolean" },
-  errorMessages: { column: "filteredErrorMessages", kind: "patterns" },
-  releases: { column: "filteredReleases", kind: "patterns" },
-  clientIps: { column: "filteredIps", kind: "patterns" },
-  ignoreTransactions: { column: "filteredTransactions", kind: "patterns" },
-} as const
+  localhost: "filterLocalhost",
+  browserExtensions: "filterBrowserExtensions",
+  webCrawlers: "filterWebCrawlers",
+  errorMessages: "filteredErrorMessages",
+  releases: "filteredReleases",
+  clientIps: "filteredIps",
+  ignoreTransactions: "filteredTransactions",
+} as const satisfies Record<InboundFilterKey, string>
 
 export const InboundFiltersSchema = Schema.Struct({
   localhost: Schema.Boolean,

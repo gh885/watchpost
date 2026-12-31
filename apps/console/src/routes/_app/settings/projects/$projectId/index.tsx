@@ -4,13 +4,13 @@ import { Option, type StandardSchema } from "effect"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import { useDeleteProject, useProjects, useUpdateProject } from "#/domains/projects/queries.ts"
+import { ProjectSettingsPage } from "#/domains/projects/ProjectSettingsPage.tsx"
+import { useDeleteProject, useUpdateProject } from "#/domains/projects/queries.ts"
 import { projectSlugSchema } from "#/domains/projects/validation.ts"
 import { mutationToast } from "#/shared/query/mutations.ts"
 import { pageHead } from "#/shared/router/route.ts"
 import { localizedStandardSchema } from "#/shared/schema.ts"
 import { ConfirmDialog } from "#/shared/ui/ConfirmDialog.tsx"
-import { PageHeader } from "#/shared/ui/PageHeader.tsx"
 import { SettingsCard, SettingsPage, SettingsRow } from "#/shared/ui/SettingsCard.tsx"
 import { UnsavedChangesBlocker } from "#/shared/ui/UnsavedChangesBlocker.tsx"
 import { AppForm, useAppForm } from "@/components/form/form.tsx"
@@ -25,14 +25,13 @@ export const Route = createFileRoute("/_app/settings/projects/$projectId/")({
 function ProjectSettingsRoute() {
   const { projectId } = Route.useParams()
   const { t } = useTranslation("settings")
-  const { project } = useProjects(projectId)
-  if (project === undefined) return null
 
   return (
-    <>
-      <PageHeader title={t("project.general.title")} />
-      <Settings key={`${project.slug}:${project.teamIds.join(",")}`} project={project} />
-    </>
+    <ProjectSettingsPage projectId={projectId} title={t("project.general.title")}>
+      {(project) => (
+        <Settings key={`${project.slug}:${project.teamIds.join(",")}`} project={project} />
+      )}
+    </ProjectSettingsPage>
   )
 }
 
