@@ -8,6 +8,7 @@ import {
   deliveryLeaseOps,
   epochOf,
   epochOfNullable,
+  leaseQueueStateCounts,
   type Queryable,
 } from "@watchpost/postgres"
 import { and, desc, eq } from "drizzle-orm"
@@ -63,6 +64,12 @@ export const enqueueMonitorNotifications = Effect.fn("monitors.enqueueNotificati
     })
     .pipe(atDatabase)
 })
+
+export const monitorNotificationQueueStats = Effect.fn("MonitorNotificationOutbox.stats")(
+  function* () {
+    return yield* leaseQueueStateCounts(yield* Db, monitorNotifications)
+  },
+)
 
 export const monitorNotificationOutboxLayer = Layer.succeed(
   MonitorNotificationOutbox,

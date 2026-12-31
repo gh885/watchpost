@@ -1,6 +1,8 @@
 import { atDatabase, epochOf, epochOfNullable, toDate, type Queryable } from "@watchpost/postgres"
 import { and, eq, lte } from "drizzle-orm"
 import { Effect } from "effect"
+import { type SecureRandom } from "effect/crypto"
+import { Hex } from "effect/encoding"
 
 import type { CheckInStatus, CronEnvStatus, CronMonitorConfig } from "../model.ts"
 import { getPrevSchedule } from "../schedule.ts"
@@ -73,6 +75,7 @@ const triggerClockFailure = Effect.fnUntraced(function* (
 
 export const executeSweepMissed = Effect.fnUntraced(function* (
   db: Queryable,
+  random: SecureRandom.SecureRandom["Service"],
   nowSeconds: number,
   limit: number,
 ) {
@@ -108,7 +111,7 @@ export const executeSweepMissed = Effect.fnUntraced(function* (
   for (const row of candidates) {
     if (row.nextCheckin === null) continue
     const expectedTime = row.nextCheckin
-    const guid = crypto.randomUUID().replaceAll("-", "")
+    const guid = Hex.encode(yield* random.randomBytes(16))
 
     const [checkin] = yield* db
       .insert(cronCheckIns)

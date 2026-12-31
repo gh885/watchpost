@@ -1,6 +1,6 @@
 import { InvalidError } from "@watchpost/failure"
 import { Identity } from "@watchpost/identity/service"
-import { Effect, Layer, Option } from "effect"
+import { Cause, Effect, Layer, Option } from "effect"
 import {
   HttpRouter,
   HttpServerRequest,
@@ -35,7 +35,10 @@ export const authRoutes = Layer.unwrap(
           const response = yield* identity.handler(web)
           if (Option.isSome(captured)) {
             yield* recordAuthAudit(captured.value, response).pipe(
-              Effect.catchCause((cause) => Effect.logError("审计日志写入失败", cause)),
+              Effect.catchCauseIf(
+                (cause) => !Cause.hasInterrupts(cause),
+                (cause) => Effect.logError("审计日志写入失败", cause),
+              ),
             )
           }
           return HttpServerResponse.fromWeb(response)

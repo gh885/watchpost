@@ -1,9 +1,9 @@
 import { atDatabase, decodeRow } from "@watchpost/postgres"
-import { Effect, Layer, Option, Schema } from "effect"
+import { Cause, Effect, Fiber, Layer, Option, Queue, Schema } from "effect"
 import { SqlClient } from "effect/sql"
 
 import { bindAuth, type AuthConfig } from "./auth.ts"
-import { Identity, PasswordResetNotifier } from "./service.ts"
+import { Identity, PasswordResetNotifier, type PasswordResetInput } from "./service.ts"
 
 const decodeSession = decodeRow(
   Schema.Struct({
@@ -21,11 +21,33 @@ export const identityLayer = (config: AuthConfig) =>
     Effect.gen(function* () {
       const client = yield* SqlClient.SqlClient
       const notifier = yield* PasswordResetNotifier
-      const context = yield* Effect.context()
+      const pending = yield* Queue.unbounded<PasswordResetInput>()
+      const notify = Effect.fnUntraced(function* (input: PasswordResetInput) {
+        yield* notifier.notify(input).pipe(
+          Effect.catchCauseIf(
+            (cause) => !Cause.hasInterrupts(cause),
+            (cause) => Effect.logError("密码重置通知失败", cause),
+          ),
+          Effect.ignore,
+        )
+      })
+      const worker = yield* Effect.forkScoped(
+        Effect.forever(Queue.take(pending).pipe(Effect.flatMap(notify))),
+      )
+      yield* Effect.addFinalizer(() =>
+        Effect.gen(function* () {
+          yield* Fiber.interrupt(worker)
+          if ((yield* Queue.size(pending)) > 0) {
+            const remaining = yield* Queue.takeAll(pending)
+            yield* Effect.forEach(remaining, notify, { discard: true, concurrency: 1 })
+          }
+          yield* Queue.shutdown(pending)
+        }),
+      )
       const bound = yield* bindAuth({
         ...config,
         notifyPasswordReset: (input) => {
-          Effect.runForkWith(context)(notifier.notify(input))
+          Queue.offerUnsafe(pending, input)
         },
       })
       const inClient = Effect.provideService(SqlClient.SqlClient, client)

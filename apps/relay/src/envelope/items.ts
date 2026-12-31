@@ -31,6 +31,8 @@ import { Hex } from "effect/encoding"
 
 import type { RelayAcceptedEvent } from "./payload.ts"
 
+const ITEM_WRITE_CONCURRENCY = 4
+
 const FEEDBACK_ERROR_DETAIL = {
   MalformedPayload: "用户反馈载荷无法解析",
   InvalidEventId: "反馈关联的事件 ID 必须为 32 位小写十六进制字符串",
@@ -145,36 +147,41 @@ export const persistAttachments = Effect.fnUntraced(function* ({
       reason: "InvalidEventId",
     })
   }
-  const queue = yield* IngestItemQueue
-  for (const attachment of attachments) {
-    if (attachment.data.byteLength > MAX_ATTACHMENT_BYTES) {
-      yield* recordOutcome("invalid", {
-        reason: "payload_too_large",
-        category: "attachment",
-        ignore: true,
-      })
-      return yield* new PayloadTooLarge({
-        detail: "附件体积超出上限",
-        limit: MAX_ATTACHMENT_BYTES,
-      })
-    }
-    yield* queue.insert({
-      payload: {
-        version: 1,
-        kind: "attachment",
-        projectId,
-        eventId: eventId.value,
-        filename: attachment.filename,
-        attachmentType: attachment.attachmentType,
-        contentType: attachment.contentType,
-        receivedAt,
-      },
-      blob: attachment.data,
-    })
-    yield* recordOutcome("accepted", {
+  if (attachments.some((attachment) => attachment.data.byteLength > MAX_ATTACHMENT_BYTES)) {
+    yield* recordOutcome("invalid", {
+      reason: "payload_too_large",
       category: "attachment",
+      ignore: true,
+    })
+    return yield* new PayloadTooLarge({
+      detail: "附件体积超出上限",
+      limit: MAX_ATTACHMENT_BYTES,
     })
   }
+  const queue = yield* IngestItemQueue
+  yield* Effect.forEach(
+    attachments,
+    (attachment) =>
+      Effect.gen(function* () {
+        yield* queue.insert({
+          payload: {
+            version: 1,
+            kind: "attachment",
+            projectId,
+            eventId: eventId.value,
+            filename: attachment.filename,
+            attachmentType: attachment.attachmentType,
+            contentType: attachment.contentType,
+            receivedAt,
+          },
+          blob: attachment.data,
+        })
+        yield* recordOutcome("accepted", {
+          category: "attachment",
+        })
+      }),
+    { concurrency: ITEM_WRITE_CONCURRENCY, discard: true },
+  )
   return undefined
 })
 
@@ -219,30 +226,42 @@ export const persistCheckIns = Effect.fnUntraced(function* ({
   if (checkIns.length === 0) return Option.none<string>()
   const queue = yield* IngestItemQueue
   const random = yield* SecureRandom.SecureRandom
-  let lastGuid: Option.Option<string> = Option.none()
-  for (const checkIn of checkIns) {
-    const checkInId =
-      Option.isSome(checkIn.check_in_id) || checkIn.use_latest
-        ? checkIn.check_in_id
-        : Option.some(Hex.encode(yield* random.randomBytes(16)))
-    yield* queue.insert({
-      payload: {
-        version: 1,
-        kind: "check_in",
-        projectId,
-        monitorSlug: checkIn.monitor_slug,
-        checkInId,
-        useLatest: checkIn.use_latest,
-        status: checkIn.status,
-        environment: checkIn.environment,
-        durationMs: checkIn.duration_ms,
-        release: checkIn.release,
-        traceId: checkIn.trace_id,
-        monitorConfig: checkIn.monitor_config,
-        receivedAt,
-      },
-    })
-    if (Option.isSome(checkInId)) lastGuid = checkInId
-  }
-  return lastGuid
+  const items = yield* Effect.forEach(
+    checkIns,
+    (checkIn) =>
+      Effect.gen(function* () {
+        const checkInId =
+          Option.isSome(checkIn.check_in_id) || checkIn.use_latest
+            ? checkIn.check_in_id
+            : Option.some(Hex.encode(yield* random.randomBytes(16)))
+        return { checkIn, checkInId }
+      }),
+    { concurrency: 1 },
+  )
+  yield* Effect.forEach(
+    items,
+    ({ checkIn, checkInId }) =>
+      queue.insert({
+        payload: {
+          version: 1,
+          kind: "check_in",
+          projectId,
+          monitorSlug: checkIn.monitor_slug,
+          checkInId,
+          useLatest: checkIn.use_latest,
+          status: checkIn.status,
+          environment: checkIn.environment,
+          durationMs: checkIn.duration_ms,
+          release: checkIn.release,
+          traceId: checkIn.trace_id,
+          monitorConfig: checkIn.monitor_config,
+          receivedAt,
+        },
+      }),
+    { concurrency: ITEM_WRITE_CONCURRENCY, discard: true },
+  )
+  return items.reduce<Option.Option<string>>(
+    (lastGuid, item) => (Option.isSome(item.checkInId) ? item.checkInId : lastGuid),
+    Option.none(),
+  )
 })

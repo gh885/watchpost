@@ -19,10 +19,9 @@ export const matchProjectReferences = Effect.fnUntraced(function* (
   return resolved
 })
 
-export const resolveOrganizationProjects = Effect.fn("resolveOrganizationProjects")(function* (
-  organizationId: OrganizationId,
-  requested: readonly string[],
-) {
-  const available = yield* ProjectStore.use((projects) => projects.list(organizationId))
-  return yield* matchProjectReferences(available, requested, (ref) => `项目不存在: ${ref}`)
-})
+export const resolveOrganizationProjects = Effect.fn("sentry.resolveOrganizationProjects")(
+  function* (organizationId: OrganizationId, requested: readonly string[]) {
+    const available = yield* ProjectStore.use((projects) => projects.list(organizationId))
+    return yield* matchProjectReferences(available, requested, (ref) => `项目不存在: ${ref}`)
+  },
+)

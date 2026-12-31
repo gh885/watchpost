@@ -11,7 +11,7 @@ import {
   type RecordUptimeCheckInput,
 } from "@watchpost/monitors/service"
 import { nowEpochSeconds } from "@watchpost/runtime/runtime"
-import { Clock, Duration, Effect, Layer, Metric, Option, Predicate, Stream } from "effect"
+import { Cause, Clock, Duration, Effect, Layer, Metric, Option, Predicate, Stream } from "effect"
 import {
   Headers,
   HttpClient,
@@ -303,8 +303,9 @@ const sweepDueUptime = Effect.fn("uptime.sweep")(function* () {
           checkedAt,
         })
       }).pipe(
-        Effect.catchCause((cause) =>
-          Effect.logError("单次 Uptime 拨测记录失败", { monitorId: monitor.id, cause }),
+        Effect.catchCauseIf(
+          (cause) => !Cause.hasInterrupts(cause),
+          (cause) => Effect.logError("单次 Uptime 拨测记录失败", { monitorId: monitor.id, cause }),
         ),
       ),
     { concurrency: PROBE_CONCURRENCY, discard: true },

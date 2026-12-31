@@ -19,6 +19,7 @@ import {
 import type { ProjectId } from "@watchpost/projects"
 import { and, desc, eq, isNotNull, lt, ne, sql } from "drizzle-orm"
 import { DateTime, Effect, Layer, Result, Schema } from "effect"
+import { SecureRandom } from "effect/crypto"
 
 import { CronMonitorIdSchema, type CronMonitorId } from "../model.ts"
 import { parseCronMonitorConfig } from "../schedule.ts"
@@ -97,6 +98,7 @@ export const cronMonitorStoreLayer = Layer.effect(
   CronMonitorStore,
   Effect.gen(function* () {
     const database = yield* Database
+    const random = yield* SecureRandom.SecureRandom
     return CronMonitorStore.of({
       list: Effect.fn("CronMonitorStore.list")(function* (projectId) {
         const db = yield* Db
@@ -278,13 +280,13 @@ export const cronMonitorStoreLayer = Layer.effect(
       ),
 
       recordCheckIn: Effect.fn("CronMonitorStore.recordCheckIn")(function* (input) {
-        return yield* executeRecordCheckIn(yield* TxDb, input)
+        return yield* executeRecordCheckIn(yield* TxDb, random, input)
       }),
 
       sweepMissed: Effect.fn("CronMonitorStore.sweepMissed")(function* (nowSeconds, limit) {
         return yield* database.transaction(
           Effect.gen(function* () {
-            return yield* executeSweepMissed(yield* Db, nowSeconds, limit)
+            return yield* executeSweepMissed(yield* Db, random, nowSeconds, limit)
           }),
         )
       }),

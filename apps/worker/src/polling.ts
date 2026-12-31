@@ -10,8 +10,6 @@ import {
   Layer,
   Metric,
   Option,
-  Ref,
-  Result,
   Schedule,
   Stream,
 } from "effect"
@@ -20,6 +18,7 @@ import { runDeliveryLifecycle, type DeliveryExecution } from "./delivery-lifecyc
 
 const ACTION_BATCH_SIZE = 100
 const DRAIN_TIMEOUT = Duration.seconds(10)
+const IDLE_ERROR_BACKOFF = Duration.seconds(1)
 const MAX_IDLE_BACKOFF_MS = 2000
 const IDLE_BACKOFF_MULTIPLIER = 8
 const periodicFailures = Metric.frequency("background.task.failures")
@@ -66,31 +65,40 @@ const forkWithGracefulStop = <E, R>(
     )
   })
 
+type PollControl = {
+  readonly isStopped: () => Effect.Effect<boolean>
+  readonly waitIdle: (duration: Duration.Input) => Effect.Effect<void>
+}
+
 const runPollLoop = <E, R>(
-  step: (waitIdle: (duration: Duration.Input) => Effect.Effect<void>) => Effect.Effect<void, E, R>,
   errorMessage: string,
+  step: (control: PollControl) => Effect.Effect<void, E, R>,
 ) =>
   Effect.gen(function* () {
     const stopSignal = yield* Deferred.make<void>()
-    const waitIdle = (duration: Duration.Input) =>
-      Deferred.await(stopSignal).pipe(Effect.timeoutOrElse({ duration, orElse: () => Effect.void }))
-    const iteration = Effect.flatMap(Deferred.isDone(stopSignal), (stopped) =>
-      stopped
-        ? Effect.void
-        : step(waitIdle).pipe(
-            Effect.catchCauseIf(
-              (cause) => !Cause.hasInterrupts(cause),
-              (cause) =>
-                Effect.logError(errorMessage, cause).pipe(Effect.andThen(waitIdle("1 second"))),
-            ),
-          ),
-    )
-    const loop = iteration.pipe(
-      Effect.repeat(
-        Schedule.spaced(Duration.zero).pipe(
-          Schedule.while(() => Deferred.isDone(stopSignal).pipe(Effect.map((stopped) => !stopped))),
+    const control: PollControl = {
+      isStopped: () => Deferred.isDone(stopSignal),
+      waitIdle: (duration) =>
+        Deferred.await(stopSignal).pipe(
+          Effect.timeoutOrElse({ duration, orElse: () => Effect.void }),
         ),
-      ),
+    }
+    const iteration = Effect.gen(function* () {
+      if (yield* control.isStopped()) return false
+      yield* step(control).pipe(
+        Effect.catchCauseIf(
+          (cause) => !Cause.hasInterrupts(cause),
+          (cause) =>
+            Effect.logError(errorMessage, cause).pipe(
+              Effect.andThen(control.waitIdle(IDLE_ERROR_BACKOFF)),
+            ),
+        ),
+      )
+      return !(yield* control.isStopped())
+    })
+    const loop = Stream.fromEffectRepeat(iteration).pipe(
+      Stream.takeWhile((keepGoing) => keepGoing),
+      Stream.runDrain,
     )
     yield* forkWithGracefulStop(stopSignal, loop)
   })
@@ -138,7 +146,7 @@ export const actionLogConsumer = <A, E, R>(options: {
           position: last.position,
         })
       })
-      yield* runPollLoop(drain, options.errorMessage)
+      yield* runPollLoop(options.errorMessage, ({ waitIdle }) => drain(waitIdle))
     }),
   )
 
@@ -220,56 +228,35 @@ export const queueConsumer = <D extends DeliveryItem, A, F, E, R, EE = never, ER
     )
     const outcomes = Metric.frequency(config.metric)
     const settle = settleDelivery(config, outcomes)
-    const stopSignal = yield* Deferred.make<void>()
-    const idleBackoffMs = yield* Ref.make(config.pollMilliseconds)
 
-    const waitIdle = (duration: Duration.Input) =>
-      Deferred.await(stopSignal).pipe(Effect.timeoutOrElse({ duration, orElse: () => Effect.void }))
-
-    const claimOutcome = Effect.gen(function* () {
-      if (yield* Deferred.isDone(stopSignal)) return { kind: "stop" } as const
-      const batch: readonly D[] = yield* config.claim(1).pipe(
-        Effect.catchCauseIf(
-          (cause) => !Cause.hasInterrupts(cause),
-          (cause) =>
-            Effect.logError(config.errorMessage, cause).pipe(
-              Effect.andThen(waitIdle("1 second")),
-              Effect.as([] as readonly D[]),
-            ),
-        ),
+    yield* runPollLoop(config.errorMessage, ({ isStopped, waitIdle }) => {
+      const batches = Stream.unfold(0, (idleAttempt) =>
+        Effect.gen(function* () {
+          if (yield* isStopped()) return undefined
+          const batch = yield* config.claim(concurrency)
+          if (batch.length > 0) return [batch, 0] as const
+          const delayMs = Math.min(config.pollMilliseconds * 2 ** idleAttempt, maxIdleBackoffMs)
+          yield* waitIdle(Duration.millis(delayMs))
+          if (yield* isStopped()) return undefined
+          return [[] as readonly D[], idleAttempt + 1] as const
+        }),
       )
-      const delivery = batch[0]
-      if (delivery !== undefined) {
-        yield* Ref.set(idleBackoffMs, config.pollMilliseconds)
-        return { kind: "delivery", delivery } as const
-      }
-      const delayMs = yield* Ref.get(idleBackoffMs)
-      yield* Ref.set(idleBackoffMs, Math.min(delayMs * 2, maxIdleBackoffMs))
-      yield* waitIdle(Duration.millis(delayMs))
-      if (yield* Deferred.isDone(stopSignal)) return { kind: "stop" } as const
-      return { kind: "idle" } as const
-    })
-
-    const deliveries = Stream.fromEffectRepeat(claimOutcome).pipe(
-      Stream.takeUntil((outcome) => outcome.kind === "stop"),
-      Stream.filterMap((outcome) =>
-        outcome.kind === "delivery" ? Result.succeed(outcome.delivery) : Result.fail(undefined),
-      ),
-    )
-
-    const worker = deliveries.pipe(
-      Stream.mapEffect(
-        (delivery) =>
-          settle(delivery).pipe(
-            Effect.catchCauseIf(
-              (cause) => !Cause.hasInterrupts(cause),
-              (cause) => Effect.logError(config.errorMessage, cause),
-            ),
+      return batches.pipe(
+        Stream.filter((batch) => batch.length > 0),
+        Stream.mapEffect((batch) =>
+          Effect.forEach(
+            batch,
+            (delivery) =>
+              settle(delivery).pipe(
+                Effect.catchCauseIf(
+                  (cause) => !Cause.hasInterrupts(cause),
+                  (cause) => Effect.logError(config.errorMessage, cause),
+                ),
+              ),
+            { concurrency, discard: true },
           ),
-        { concurrency },
-      ),
-      Stream.runDrain,
-    )
-
-    yield* forkWithGracefulStop(stopSignal, worker)
+        ),
+        Stream.runDrain,
+      )
+    })
   })

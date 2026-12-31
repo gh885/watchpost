@@ -69,8 +69,10 @@ export const tracesHandlers = HttpApiBuilder.group(api, "traces", (handlers) =>
       projectIds: readonly ProjectId[],
       traceId: Parameters<typeof traces.getTrace>[1],
     ) {
-      const spans = yield* traces.getTrace(projectIds, traceId)
-      const errors = yield* events.listByTrace(projectIds, traceId)
+      const [spans, errors] = yield* Effect.all(
+        [traces.getTrace(projectIds, traceId), events.listByTrace(projectIds, traceId)],
+        { concurrency: 2 },
+      )
       if (spans.length === 0 && errors.length === 0) {
         return yield* new NotFoundError({ detail: "Trace 不存在" })
       }

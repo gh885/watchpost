@@ -60,7 +60,7 @@ const symbolicateValues = (
   return { event: { ...event, exception: { ...event.exception, values } }, issues }
 }
 
-export const symbolicateEvent = Effect.fn("worker.symbolicateEvent")(function* (
+export const symbolicateEvent = Effect.fn("symbolication.symbolicateEvent")(function* (
   input: ProjectEvent,
   projectRoot: Option.Option<string>,
   cache: SymbolicationCache,
