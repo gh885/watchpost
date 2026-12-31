@@ -75,7 +75,7 @@ export class UptimeMonitorStore extends Context.Service<
     readonly remove: (
       projectId: ProjectId,
       monitorId: UptimeMonitorId,
-    ) => Effect.Effect<void, MonitorStoreError | NotFoundError, Db>
+    ) => Effect.Effect<Pick<UptimeMonitor, "id" | "name">, MonitorStoreError | NotFoundError, Db>
     readonly listChecks: (
       projectId: ProjectId,
       monitorId: UptimeMonitorId,

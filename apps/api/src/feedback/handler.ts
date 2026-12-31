@@ -1,4 +1,4 @@
-import { EventIdSchema, api } from "@watchpost/contract"
+import { CurrentProject, EventIdSchema, api } from "@watchpost/contract"
 import { UserFeedbackStore } from "@watchpost/eventstore/service"
 import { atDecode } from "@watchpost/postgres"
 import { nowEpochSeconds } from "@watchpost/runtime/runtime"
@@ -7,7 +7,6 @@ import { SecureRandom } from "effect/crypto"
 import { Hex } from "effect/encoding"
 import { HttpApiBuilder } from "effect/http-api"
 
-import { requireProject } from "../auth/scopes.ts"
 import { PageSize, pagedQuery } from "../http/pagination.ts"
 
 const opt = Option.fromUndefinedOr
@@ -27,7 +26,7 @@ export const feedbackHandlers = HttpApiBuilder.group(api, "feedback", (handlers)
 
     return handlers.handleAll({
       listFeedback: Effect.fn("feedback.list")(function* ({ query }) {
-        const projectId = yield* requireProject("event:read")
+        const projectId = yield* CurrentProject
         const page = yield* store.list(projectId, {
           status: opt(query.status),
           environment: opt(query.environment),
@@ -41,7 +40,7 @@ export const feedbackHandlers = HttpApiBuilder.group(api, "feedback", (handlers)
       }),
 
       createFeedback: Effect.fn("feedback.create")(function* ({ payload }) {
-        const projectId = yield* requireProject("event:write")
+        const projectId = yield* CurrentProject
         const now = yield* nowEpochSeconds
         const generated = Hex.encode(yield* random.randomBytes(16))
         const eventId = yield* decodeEventId(generated).pipe(atDecode)
@@ -63,13 +62,13 @@ export const feedbackHandlers = HttpApiBuilder.group(api, "feedback", (handlers)
       }),
 
       updateFeedbackStatus: Effect.fn("feedback.updateStatus")(function* ({ params, payload }) {
-        const projectId = yield* requireProject("event:write")
+        const projectId = yield* CurrentProject
         yield* Effect.annotateCurrentSpan({ feedbackId: params.feedbackId, status: payload.status })
         return yield* store.setStatus(projectId, params.feedbackId, payload.status)
       }),
 
       deleteFeedback: Effect.fn("feedback.delete")(function* ({ params }) {
-        const projectId = yield* requireProject("event:write")
+        const projectId = yield* CurrentProject
         yield* Effect.annotateCurrentSpan({ feedbackId: params.feedbackId })
         yield* store.remove(projectId, params.feedbackId)
         return { deleted: true }

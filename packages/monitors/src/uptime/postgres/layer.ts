@@ -29,6 +29,7 @@ import {
   DEFAULT_UPTIME_TIMEOUT_MS,
   UptimeCheckSchema,
   UptimeIncidentSchema,
+  UptimeMonitorIdSchema,
   UptimeMonitorSchema,
   parseUptimeRequest,
   type UptimeMonitorId,
@@ -42,6 +43,9 @@ const decodeMonitors = decodeRows(UptimeMonitorSchema)
 const decodeChecks = decodeRows(UptimeCheckSchema)
 const decodeIncidents = decodeRows(UptimeIncidentSchema)
 const encodeActions = Schema.encodeEffect(Schema.Array(AlertActionSchema))
+const decodeRemovedMonitor = decodeRow(
+  Schema.Struct({ id: UptimeMonitorIdSchema, name: Schema.String }),
+)
 
 const uptimeMonitorProjection = {
   id: uptimeMonitors.id,
@@ -227,13 +231,13 @@ export const uptimeMonitorStoreLayer = Layer.effect(
       }),
 
       remove: Effect.fn("UptimeMonitorStore.remove")(function* (projectId, monitorId) {
-        const deleted = yield* (yield* Db)
+        const [deleted] = yield* (yield* Db)
           .delete(uptimeMonitors)
           .where(uptimeTarget(projectId, monitorId))
-          .returning({ id: uptimeMonitors.id })
+          .returning({ id: uptimeMonitors.id, name: uptimeMonitors.name })
           .pipe(atDatabase)
-        if (deleted.length === 0) return yield* new NotFoundError()
-        return undefined
+        if (deleted === undefined) return yield* new NotFoundError()
+        return yield* decodeRemovedMonitor(deleted)
       }),
 
       listChecks: Effect.fn("UptimeMonitorStore.listChecks")(

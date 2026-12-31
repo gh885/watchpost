@@ -1,19 +1,18 @@
 import { parseAlertActions, parseWebhookUrl } from "@watchpost/alerts/service"
 import type { AuditAction, AuditTargetType } from "@watchpost/audit"
-import { api, type CronMonitorId, type UptimeMonitorId } from "@watchpost/contract"
+import { CurrentProject, api, type CronMonitorId, type UptimeMonitorId } from "@watchpost/contract"
 import {
   CronMonitorStore,
   MonitorNotificationOutbox,
   UptimeMonitorStore,
 } from "@watchpost/monitors/service"
-import { Database, type Db } from "@watchpost/postgres"
+import type { Db } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects"
 import { Effect, Option } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 
 import { WebhookPolicy } from "../alerts/handler.ts"
-import { currentAuditContext, recordAudit } from "../audit/record.ts"
-import { requireProject } from "../auth/scopes.ts"
+import { auditMutation } from "../audit/mutation.ts"
 import { PageSize, pagedQuery } from "../http/pagination.ts"
 
 const RECENT_DELIVERIES_LIMIT = 30
@@ -29,7 +28,10 @@ const monitorResourceHandlers = <
   store: {
     readonly list: (projectId: ProjectId) => Effect.Effect<readonly Monitor[], E1, Db>
     readonly get: (projectId: ProjectId, monitorId: Id) => Effect.Effect<Monitor, E2, Db>
-    readonly remove: (projectId: ProjectId, monitorId: Id) => Effect.Effect<void, E3, Db>
+    readonly remove: (
+      projectId: ProjectId,
+      monitorId: Id,
+    ) => Effect.Effect<Pick<Monitor, "id" | "name">, E3, Db>
   },
   outbox: MonitorNotificationOutbox["Service"],
   spans: {
@@ -42,7 +44,7 @@ const monitorResourceHandlers = <
   },
 ) => ({
   list: Effect.fn(spans.list)(function* () {
-    const projectId = yield* requireProject("alert:read")
+    const projectId = yield* CurrentProject
     return { monitors: yield* store.list(projectId) }
   }),
   get: Effect.fn(spans.get)(function* ({
@@ -50,7 +52,7 @@ const monitorResourceHandlers = <
   }: {
     readonly params: { readonly monitorId: Id }
   }) {
-    const projectId = yield* requireProject("alert:read")
+    const projectId = yield* CurrentProject
     yield* Effect.annotateCurrentSpan({ monitorId: params.monitorId })
     return yield* store.get(projectId, params.monitorId)
   }),
@@ -59,24 +61,15 @@ const monitorResourceHandlers = <
   }: {
     readonly params: { readonly monitorId: Id }
   }) {
-    const projectId = yield* requireProject("alert:write")
+    const projectId = yield* CurrentProject
     yield* Effect.annotateCurrentSpan({ monitorId: params.monitorId })
-    const database = yield* Database
-    return yield* database.transaction(
-      Effect.gen(function* () {
-        const monitor = yield* store.get(projectId, params.monitorId)
-        yield* store.remove(projectId, params.monitorId)
-        const context = yield* currentAuditContext
-        yield* recordAudit({
-          ...context,
-          action: spans.deleteAction,
-          targetType: spans.targetType,
-          targetId: monitor.id,
-          targetLabel: monitor.name,
-        })
-        return { deleted: true }
-      }),
-    )
+    yield* auditMutation(store.remove(projectId, params.monitorId), (monitor) => ({
+      action: spans.deleteAction,
+      targetType: spans.targetType,
+      targetId: monitor.id,
+      targetLabel: monitor.name,
+    }))
+    return { deleted: true }
   }),
   listDeliveries: Effect.fn(spans.deliveries)(function* ({
     params,
@@ -85,7 +78,7 @@ const monitorResourceHandlers = <
     readonly params: { readonly monitorId: Id }
     readonly query: { readonly limit?: number }
   }) {
-    const projectId = yield* requireProject("alert:read")
+    const projectId = yield* CurrentProject
     yield* Effect.annotateCurrentSpan({ monitorId: params.monitorId })
     yield* store.get(projectId, params.monitorId)
     const deliveries = yield* outbox.listByMonitor(
@@ -104,7 +97,6 @@ export const monitorsHandlers = HttpApiBuilder.group(api, "monitors", (handlers)
     const outbox = yield* MonitorNotificationOutbox
     const webhookPolicy = yield* WebhookPolicy
     const pageSize = yield* PageSize
-    const database = yield* Database
 
     const parseAlertActionSources = (actions: Parameters<typeof parseAlertActions>[0]) =>
       parseAlertActions(actions, webhookPolicy).pipe(
@@ -132,23 +124,15 @@ export const monitorsHandlers = HttpApiBuilder.group(api, "monitors", (handlers)
       listCronMonitors: cron.list,
 
       createCronMonitor: Effect.fn("monitors.createCron")(function* ({ payload }) {
-        const projectId = yield* requireProject("alert:write")
+        const projectId = yield* CurrentProject
         const alertActions = yield* parseAlertActionSources(payload.alert_actions ?? [])
-        return yield* database.transaction(
-          Effect.gen(function* () {
-            const monitor = yield* cronStore.create(projectId, {
-              ...payload,
-              alert_actions: alertActions,
-            })
-            const context = yield* currentAuditContext
-            yield* recordAudit({
-              ...context,
-              action: "cronMonitor.create",
-              targetType: "cronMonitor",
-              targetId: monitor.id,
-              targetLabel: monitor.name,
-            })
-            return monitor
+        return yield* auditMutation(
+          cronStore.create(projectId, { ...payload, alert_actions: alertActions }),
+          (monitor) => ({
+            action: "cronMonitor.create",
+            targetType: "cronMonitor",
+            targetId: monitor.id,
+            targetLabel: monitor.name,
           }),
         )
       }),
@@ -156,24 +140,19 @@ export const monitorsHandlers = HttpApiBuilder.group(api, "monitors", (handlers)
       getCronMonitor: cron.get,
 
       updateCronMonitor: Effect.fn("monitors.updateCron")(function* ({ params, payload }) {
-        const projectId = yield* requireProject("alert:write")
+        const projectId = yield* CurrentProject
         yield* Effect.annotateCurrentSpan({ monitorId: params.monitorId })
         const alertActions = yield* parseAlertActionSources(payload.alert_actions)
-        return yield* database.transaction(
-          Effect.gen(function* () {
-            const monitor = yield* cronStore.update(projectId, params.monitorId, {
-              ...payload,
-              alert_actions: alertActions,
-            })
-            const context = yield* currentAuditContext
-            yield* recordAudit({
-              ...context,
-              action: "cronMonitor.edit",
-              targetType: "cronMonitor",
-              targetId: monitor.id,
-              targetLabel: monitor.name,
-            })
-            return monitor
+        return yield* auditMutation(
+          cronStore.update(projectId, params.monitorId, {
+            ...payload,
+            alert_actions: alertActions,
+          }),
+          (monitor) => ({
+            action: "cronMonitor.edit",
+            targetType: "cronMonitor",
+            targetId: monitor.id,
+            targetLabel: monitor.name,
           }),
         )
       }),
@@ -181,12 +160,12 @@ export const monitorsHandlers = HttpApiBuilder.group(api, "monitors", (handlers)
       deleteCronMonitor: cron.remove,
 
       setCronMonitorEnvMuted: Effect.fn("monitors.setEnvMuted")(function* ({ params, payload }) {
-        const projectId = yield* requireProject("alert:write")
+        const projectId = yield* CurrentProject
         yield* Effect.annotateCurrentSpan({
           monitorId: params.monitorId,
           environment: params.environment,
         })
-        return yield* database.transaction(
+        const result = yield* auditMutation(
           Effect.gen(function* () {
             const monitor = yield* cronStore.get(projectId, params.monitorId)
             const environment = yield* cronStore.setEnvironmentMuted(
@@ -195,21 +174,20 @@ export const monitorsHandlers = HttpApiBuilder.group(api, "monitors", (handlers)
               params.environment,
               payload.is_muted,
             )
-            const context = yield* currentAuditContext
-            yield* recordAudit({
-              ...context,
-              action: "cronMonitor.mute",
-              targetType: "cronMonitor",
-              targetId: monitor.id,
-              targetLabel: `${monitor.name} · ${params.environment}`,
-            })
-            return environment
+            return { monitor, environment }
+          }),
+          ({ monitor }) => ({
+            action: "cronMonitor.mute",
+            targetType: "cronMonitor",
+            targetId: monitor.id,
+            targetLabel: `${monitor.name} · ${params.environment}`,
           }),
         )
+        return result.environment
       }),
 
       listCronCheckIns: Effect.fn("monitors.listCheckIns")(function* ({ params, query }) {
-        const projectId = yield* requireProject("alert:read")
+        const projectId = yield* CurrentProject
         yield* Effect.annotateCurrentSpan({ monitorId: params.monitorId })
         const page = yield* cronStore.listCheckIns(projectId, params.monitorId, {
           environment: opt(query.environment),
@@ -220,7 +198,7 @@ export const monitorsHandlers = HttpApiBuilder.group(api, "monitors", (handlers)
       }),
 
       listCronIncidents: Effect.fn("monitors.listIncidents")(function* ({ params, query }) {
-        const projectId = yield* requireProject("alert:read")
+        const projectId = yield* CurrentProject
         yield* Effect.annotateCurrentSpan({ monitorId: params.monitorId })
         const page = yield* cronStore.listIncidents(projectId, params.monitorId, {
           environment: opt(query.environment),
@@ -234,24 +212,16 @@ export const monitorsHandlers = HttpApiBuilder.group(api, "monitors", (handlers)
       listUptimeMonitors: uptime.list,
 
       createUptimeMonitor: Effect.fn("monitors.createUptime")(function* ({ payload }) {
-        const projectId = yield* requireProject("alert:write")
+        const projectId = yield* CurrentProject
         yield* parseWebhookUrl(payload.url, webhookPolicy)
         const alertActions = yield* parseAlertActionSources(payload.alert_actions ?? [])
-        return yield* database.transaction(
-          Effect.gen(function* () {
-            const monitor = yield* uptimeStore.create(projectId, {
-              ...payload,
-              alert_actions: alertActions,
-            })
-            const context = yield* currentAuditContext
-            yield* recordAudit({
-              ...context,
-              action: "uptimeMonitor.create",
-              targetType: "uptimeMonitor",
-              targetId: monitor.id,
-              targetLabel: monitor.name,
-            })
-            return monitor
+        return yield* auditMutation(
+          uptimeStore.create(projectId, { ...payload, alert_actions: alertActions }),
+          (monitor) => ({
+            action: "uptimeMonitor.create",
+            targetType: "uptimeMonitor",
+            targetId: monitor.id,
+            targetLabel: monitor.name,
           }),
         )
       }),
@@ -259,25 +229,20 @@ export const monitorsHandlers = HttpApiBuilder.group(api, "monitors", (handlers)
       getUptimeMonitor: uptime.get,
 
       updateUptimeMonitor: Effect.fn("monitors.updateUptime")(function* ({ params, payload }) {
-        const projectId = yield* requireProject("alert:write")
+        const projectId = yield* CurrentProject
         yield* Effect.annotateCurrentSpan({ monitorId: params.monitorId })
         yield* parseWebhookUrl(payload.url, webhookPolicy)
         const alertActions = yield* parseAlertActionSources(payload.alert_actions)
-        return yield* database.transaction(
-          Effect.gen(function* () {
-            const monitor = yield* uptimeStore.update(projectId, params.monitorId, {
-              ...payload,
-              alert_actions: alertActions,
-            })
-            const context = yield* currentAuditContext
-            yield* recordAudit({
-              ...context,
-              action: "uptimeMonitor.edit",
-              targetType: "uptimeMonitor",
-              targetId: monitor.id,
-              targetLabel: monitor.name,
-            })
-            return monitor
+        return yield* auditMutation(
+          uptimeStore.update(projectId, params.monitorId, {
+            ...payload,
+            alert_actions: alertActions,
+          }),
+          (monitor) => ({
+            action: "uptimeMonitor.edit",
+            targetType: "uptimeMonitor",
+            targetId: monitor.id,
+            targetLabel: monitor.name,
           }),
         )
       }),
@@ -285,7 +250,7 @@ export const monitorsHandlers = HttpApiBuilder.group(api, "monitors", (handlers)
       deleteUptimeMonitor: uptime.remove,
 
       listUptimeChecks: Effect.fn("monitors.listUptimeChecks")(function* ({ params, query }) {
-        const projectId = yield* requireProject("alert:read")
+        const projectId = yield* CurrentProject
         yield* Effect.annotateCurrentSpan({ monitorId: params.monitorId })
         const page = yield* uptimeStore.listChecks(projectId, params.monitorId, {
           status: opt(query.status),
@@ -295,7 +260,7 @@ export const monitorsHandlers = HttpApiBuilder.group(api, "monitors", (handlers)
       }),
 
       listUptimeIncidents: Effect.fn("monitors.listUptimeIncidents")(function* ({ params, query }) {
-        const projectId = yield* requireProject("alert:read")
+        const projectId = yield* CurrentProject
         yield* Effect.annotateCurrentSpan({ monitorId: params.monitorId })
         const page = yield* uptimeStore.listIncidents(projectId, params.monitorId, {
           ...pagedQuery(query, pageSize),

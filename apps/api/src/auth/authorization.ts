@@ -6,16 +6,20 @@ import {
   CurrentProject,
   CurrentScopes,
   ProjectIdSchema,
+  RequiredScope,
+  api,
 } from "@watchpost/contract"
 import { DeniedError } from "@watchpost/failure"
 import { scopesOfRole } from "@watchpost/identity"
 import type { Identity, MembershipStore, TokenStore } from "@watchpost/identity/service"
 import { Database, Db } from "@watchpost/postgres"
 import { ProjectStore } from "@watchpost/projects/service"
-import { Effect, Layer, Redacted, Schema } from "effect"
+import { Context, Effect, Function, Layer, Option, Redacted, Schema } from "effect"
 import { HttpRouter } from "effect/http"
+import { HttpApi } from "effect/http-api"
 
 import { teamAccess, type TeamAccess } from "./access.ts"
+import { assertScope } from "./scopes.ts"
 import { authenticateCaller, authorizeCaller } from "./session.ts"
 
 const DENIAL_DETAILS = {
@@ -27,6 +31,18 @@ const DENIAL_DETAILS = {
 export const authorization = Layer.effect(
   Authorization,
   Effect.gen(function* () {
+    yield* Effect.sync(() => {
+      HttpApi.reflect(api, {
+        predicate: ({ endpoint }) => endpoint.middlewares.has(Authorization),
+        onGroup: Function.constVoid,
+        onEndpoint: ({ group, endpoint }) => {
+          if (Option.isNone(Context.getOption(endpoint.annotations, RequiredScope))) {
+            throw new Error(`接口 ${group.identifier}.${endpoint.identifier} 未声明 RequiredScope`)
+          }
+        },
+      })
+    })
+
     const projects = yield* ProjectStore
     const database = yield* Database
     const db = yield* Db
@@ -45,7 +61,7 @@ export const authorization = Layer.effect(
     })
 
     return Authorization.of({
-      bearer: Effect.fn("auth.authorize")(function* (httpEffect, { credential }) {
+      bearer: Effect.fn("auth.authorize")(function* (httpEffect, { credential, endpoint }) {
         const route = yield* HttpRouter.RouteContext
         const caller = yield* authenticateCaller(Redacted.value(credential)).pipe(
           Effect.provide(services),
@@ -61,6 +77,9 @@ export const authorization = Layer.effect(
           organizationMismatchDetail: "项目不属于该组织",
           userScopes: (userId) => requireTeamAccess(userId, project),
         }).pipe(Effect.provide(services))
+        const requiredScope = Context.getOption(endpoint.annotations, RequiredScope)
+        if (Option.isNone(requiredScope)) return yield* new DeniedError()
+        yield* assertScope(scopes, requiredScope.value)
         return yield* httpEffect.pipe(
           Effect.annotateSpans({ projectId, actor, scopes: scopes.join(",") }),
           Effect.provideService(Database, database),

@@ -13,10 +13,8 @@ export type AlertStoreError = AlertError
 
 export type UpdateRuleInput = Pick<
   AlertRule,
-  "name" | "environment" | "condition" | "enabled" | "actions"
-> & {
-  readonly throttleSeconds: AlertRule["throttle_seconds"]
-}
+  "name" | "environment" | "condition" | "enabled" | "actions" | "throttleSeconds"
+>
 
 export type CreateRuleInput = UpdateRuleInput & { readonly projectId: ProjectId }
 
@@ -54,7 +52,7 @@ export class AlertStore extends Context.Service<
     readonly deleteRule: (
       projectId: ProjectId,
       ruleId: AlertRuleId,
-    ) => Effect.Effect<boolean, AlertStoreError, Db>
+    ) => Effect.Effect<Option.Option<AlertRule>, AlertStoreError, TxDb>
     readonly stats: (
       projectId: ProjectId,
     ) => Effect.Effect<ReadonlyMap<AlertRuleId, RuleStats>, AlertStoreError, Db>

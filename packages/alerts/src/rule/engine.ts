@@ -35,7 +35,7 @@ export const evaluate = (input: {
   if (!matchesEnvironment(input.rule.environment, input.occurrence.environment)) {
     return Option.none()
   }
-  if (isThrottled(input.lastFiredAt, input.rule.throttle_seconds, input.now)) {
+  if (isThrottled(input.lastFiredAt, input.rule.throttleSeconds, input.now)) {
     return Option.none()
   }
   const { condition } = input.rule

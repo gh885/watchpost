@@ -2,12 +2,18 @@ import { InvalidError } from "@watchpost/failure"
 import {
   Db,
   atDatabase,
+  atDecode,
   decodeFirst,
   decodeRow,
   decodeRows,
   epochSeconds,
 } from "@watchpost/postgres"
 import { and, desc, eq } from "drizzle-orm"
+import {
+  createInsertSchema,
+  createSelectSchema,
+  createUpdateSchema,
+} from "drizzle-orm/effect-schema"
 import { Effect, Layer, Option, Schema } from "effect"
 import { SecureRandom } from "effect/crypto"
 import { Hex } from "effect/encoding"
@@ -16,16 +22,22 @@ import { ProjectKeySchema, dsnOf, type ProjectKey } from "./model.ts"
 import { ProjectKeyStore } from "./service.ts"
 import { projectKeys } from "./tables.ts"
 
-const { dsn: _dsn, ...keyFields } = ProjectKeySchema.fields
-const KeyRowSchema = Schema.Struct({ ...keyFields, createdAt: epochSeconds })
+const KeyRowSchema = createSelectSchema(projectKeys, {
+  publicKey: ProjectKeySchema.fields.publicKey,
+  projectId: ProjectKeySchema.fields.projectId,
+  name: ProjectKeySchema.fields.name,
+  createdAt: epochSeconds,
+})
 
-const selection = {
-  publicKey: projectKeys.publicKey,
-  projectId: projectKeys.projectId,
-  name: projectKeys.name,
-  enabled: projectKeys.enabled,
-  createdAt: projectKeys.createdAt,
-}
+const encodeInsert = Schema.encodeEffect(
+  createInsertSchema(projectKeys, { name: ProjectKeySchema.fields.name }),
+)
+const encodeUpdate = Schema.encodeEffect(
+  createUpdateSchema(projectKeys, {
+    name: Schema.OptionFromOptionalKey(Schema.String),
+    enabled: Schema.OptionFromOptionalKey(Schema.Boolean),
+  }),
+)
 
 const decodeKey = decodeRow(KeyRowSchema)
 const decodeKeyFirst = decodeFirst(KeyRowSchema)
@@ -45,7 +57,7 @@ export const projectKeyStoreLayer = (options: { readonly ingestUrl: string }) =>
       return ProjectKeyStore.of({
         list: Effect.fn("ProjectKeyStore.list")(function* (projectId) {
           return yield* (yield* Db)
-            .select(selection)
+            .select()
             .from(projectKeys)
             .where(eq(projectKeys.projectId, projectId))
             .orderBy(desc(projectKeys.createdAt), desc(projectKeys.publicKey))
@@ -59,35 +71,32 @@ export const projectKeyStoreLayer = (options: { readonly ingestUrl: string }) =>
           const publicKey = Hex.encode(yield* random.randomBytes(16))
           const [row] = yield* (yield* Db)
             .insert(projectKeys)
-            .values({ publicKey, projectId: input.projectId, name: Option.getOrNull(input.name) })
+            .values(yield* encodeInsert({ publicKey, ...input }).pipe(atDecode))
             .onConflictDoNothing()
-            .returning(selection)
+            .returning()
             .pipe(atDatabase)
           if (row === undefined) return yield* new InvalidError({ reason: "采集 key 生成冲突" })
           return toKey(yield* decodeKey(row))
         }),
         update: Effect.fn("ProjectKeyStore.update")(function* (projectId, publicKey, input) {
           const db = yield* Db
-          const patch = {
-            ...(Option.isSome(input.name) ? { name: input.name.value } : {}),
-            ...(Option.isSome(input.enabled) ? { enabled: input.enabled.value } : {}),
-          }
+          const patch = yield* encodeUpdate(input).pipe(atDecode)
           const scope = and(
             eq(projectKeys.projectId, projectId),
             eq(projectKeys.publicKey, publicKey),
           )
           return yield* (
             Object.keys(patch).length === 0
-              ? db.select(selection).from(projectKeys).where(scope).limit(1)
-              : db.update(projectKeys).set(patch).where(scope).returning(selection)
+              ? db.select().from(projectKeys).where(scope).limit(1)
+              : db.update(projectKeys).set(patch).where(scope).returning()
           ).pipe(atDatabase, Effect.flatMap(decodeKeyFirst), Effect.map(Option.map(toKey)))
         }),
         remove: Effect.fn("ProjectKeyStore.remove")(function* (projectId, publicKey) {
-          const result = yield* (yield* Db)
+          return yield* (yield* Db)
             .delete(projectKeys)
             .where(and(eq(projectKeys.projectId, projectId), eq(projectKeys.publicKey, publicKey)))
-            .pipe(atDatabase)
-          return (result.rowCount ?? 0) > 0
+            .returning()
+            .pipe(atDatabase, Effect.flatMap(decodeKeyFirst), Effect.map(Option.map(toKey)))
         }),
       })
     }),

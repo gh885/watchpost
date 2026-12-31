@@ -24,14 +24,14 @@ const makeRule = (
   environment: Option.Option<string> = Option.none(),
 ): AlertRule => ({
   id: ruleId,
-  project_id: projectId,
+  projectId,
   name: "测试告警规则",
   environment,
   condition,
-  throttle_seconds: throttleSeconds,
+  throttleSeconds,
   enabled: true,
   actions: [{ type: "webhook", url: "https://example.invalid/hook" }],
-  created_at: 1_700_000_000,
+  createdAt: 1_700_000_000,
 })
 
 const evalRule = (

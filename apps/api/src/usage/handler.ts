@@ -1,4 +1,4 @@
-import { api, type EventFilterQuery } from "@watchpost/contract"
+import { CurrentProject, api, type EventFilterQuery } from "@watchpost/contract"
 import type { UsageGroupBy } from "@watchpost/inbox"
 import { OutcomeStore } from "@watchpost/inbox/service"
 import { ProjectStore } from "@watchpost/projects/service"
@@ -7,7 +7,6 @@ import { Duration, Effect, Option } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 
 import { readableOrganizationProjects } from "../auth/access.ts"
-import { requireProject } from "../auth/scopes.ts"
 import { sessionOf } from "../auth/session.ts"
 
 const DEFAULT_RANGE_SECONDS = Duration.toSeconds(Duration.days(1))
@@ -27,7 +26,7 @@ export const usageHandlers = HttpApiBuilder.group(api, "usage", (handlers) =>
 
     return handlers.handleAll({
       getUsage: Effect.fn("usage.project")(function* ({ query }) {
-        const projectId = yield* requireProject("event:read")
+        const projectId = yield* CurrentProject
         const range = yield* usageRange(query)
         const category = Option.fromUndefinedOr(query.category)
         const buckets = yield* outcomes.usage(projectId, {

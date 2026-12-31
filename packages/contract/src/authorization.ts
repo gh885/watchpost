@@ -40,6 +40,10 @@ export class CurrentScopes extends Context.Service<CurrentScopes, readonly AuthS
   "watchpost/api/CurrentScopes",
 ) {}
 
+export class RequiredScope extends Context.Service<RequiredScope, AuthScope>()(
+  "watchpost/contract/RequiredScope",
+) {}
+
 export class Authorization extends HttpApiMiddleware.Service<
   Authorization,
   {

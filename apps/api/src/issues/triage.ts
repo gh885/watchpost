@@ -1,20 +1,13 @@
-import type {
-  DeleteIssueArgs,
-  SetIssueAssigneeArgs,
-  SetIssuePriorityArgs,
-  SetIssueStatusArgs,
-  SetIssuesPriorityArgs,
-  SetIssuesStatusArgs,
-} from "@watchpost/contract"
+import { CurrentProject, api, type SetIssueStatusArgs } from "@watchpost/contract"
 import { InvalidError } from "@watchpost/failure"
-import type { MembershipStore } from "@watchpost/identity/service"
-import type { IssueIgnoreInput, IssueStore } from "@watchpost/issues/service"
-import type { ProjectStore } from "@watchpost/projects/service"
+import { MembershipStore } from "@watchpost/identity/service"
+import { IssueStore, type IssueIgnoreInput } from "@watchpost/issues/service"
+import { ProjectStore } from "@watchpost/projects/service"
 import { nowEpochSeconds } from "@watchpost/runtime/runtime"
 import { Effect, Option } from "effect"
+import { HttpApiBuilder } from "effect/http-api"
 
-import { requireProject } from "../auth/scopes.ts"
-import type { IssueAccess } from "./access.ts"
+import { batchIssues, mutateIssue } from "./access.ts"
 
 type IgnoreFields = Pick<
   SetIssueStatusArgs["payload"],
@@ -38,25 +31,12 @@ const ignoreInput = (payload: IgnoreFields): Option.Option<IssueIgnoreInput> =>
         userWindow: opt(payload.ignoreUserWindow),
       })
 
-export interface IssueTriageDeps {
-  readonly store: IssueStore["Service"]
-  readonly projects: ProjectStore["Service"]
-  readonly memberships: MembershipStore["Service"]
-  readonly access: IssueAccess
-}
-
-export const makeIssueTriageHandlers = ({
-  store,
-  projects,
-  memberships,
-  access: { mutateIssue, batchIssues },
-}: IssueTriageDeps) => ({
-  setIssuePriority: Effect.fn("issues.setPriority")(function* ({
-    params,
-    payload,
-  }: Pick<SetIssuePriorityArgs, "payload"> & {
-    readonly params: Pick<SetIssuePriorityArgs["params"], "issueId">
-  }) {
+export const setIssuePriority = HttpApiBuilder.handler(
+  api,
+  "issues",
+  "setIssuePriority",
+  Effect.fn("issues.setPriority")(function* ({ params, payload }) {
+    const store = yield* IssueStore
     return yield* mutateIssue(
       params.issueId,
       { priority: payload.priority },
@@ -64,16 +44,21 @@ export const makeIssueTriageHandlers = ({
         store.setPriority(projectId, issueId, payload.priority, actorId),
     )
   }),
-  setIssueAssignee: Effect.fn("issues.setAssignee")(function* ({
-    params,
-    payload,
-  }: Pick<SetIssueAssigneeArgs, "payload"> & {
-    readonly params: Pick<SetIssueAssigneeArgs["params"], "issueId">
-  }) {
-    const projectId = yield* requireProject("event:write")
+)
+
+export const setIssueAssignee = HttpApiBuilder.handler(
+  api,
+  "issues",
+  "setIssueAssignee",
+  Effect.fn("issues.setAssignee")(function* ({ params, payload }) {
+    const store = yield* IssueStore
+    const projectId = yield* CurrentProject
     if (Option.isSome(payload.assigneeId)) {
-      const project = yield* projects.get(projectId)
-      const role = yield* memberships.role(project.organizationId, payload.assigneeId.value)
+      const project = yield* (yield* ProjectStore).get(projectId)
+      const role = yield* (yield* MembershipStore).role(
+        project.organizationId,
+        payload.assigneeId.value,
+      )
       if (Option.isNone(role)) {
         return yield* new InvalidError({ detail: "指派用户不属于该项目所属组织" })
       }
@@ -82,9 +67,14 @@ export const makeIssueTriageHandlers = ({
       store.setAssignee(resolvedProjectId, issueId, payload.assigneeId, actorId),
     )
   }),
-  setIssuesStatus: Effect.fn("issues.setStatuses")(function* ({
-    payload,
-  }: Pick<SetIssuesStatusArgs, "payload">) {
+)
+
+export const setIssuesStatus = HttpApiBuilder.handler(
+  api,
+  "issues",
+  "setIssuesStatus",
+  Effect.fn("issues.setStatuses")(function* ({ payload }) {
+    const store = yield* IssueStore
     const ignore = ignoreInput(payload)
     return yield* batchIssues(
       payload.issueIds,
@@ -93,9 +83,14 @@ export const makeIssueTriageHandlers = ({
         store.setStatus(projectId, issueId, payload.status, actorId, Option.none(), ignore),
     )
   }),
-  setIssuesPriority: Effect.fn("issues.setPriorities")(function* ({
-    payload,
-  }: Pick<SetIssuesPriorityArgs, "payload">) {
+)
+
+export const setIssuesPriority = HttpApiBuilder.handler(
+  api,
+  "issues",
+  "setIssuesPriority",
+  Effect.fn("issues.setPriorities")(function* ({ payload }) {
+    const store = yield* IssueStore
     return yield* batchIssues(
       payload.issueIds,
       { priority: payload.priority },
@@ -103,18 +98,17 @@ export const makeIssueTriageHandlers = ({
         store.setPriority(projectId, issueId, payload.priority, actorId),
     )
   }),
-  setIssueStatus: Effect.fn("issues.setStatus")(function* ({
-    params,
-    payload,
-  }: Pick<SetIssueStatusArgs, "payload"> & {
-    readonly params: Pick<SetIssueStatusArgs["params"], "issueId">
-  }) {
+)
+
+export const setIssueStatus = HttpApiBuilder.handler(
+  api,
+  "issues",
+  "setIssueStatus",
+  Effect.fn("issues.setStatus")(function* ({ params, payload }) {
+    const store = yield* IssueStore
     const resolution =
       payload.resolvedInNextRelease === true
-        ? Option.some({
-            type: "in_next_release" as const,
-            anchorAt: yield* nowEpochSeconds,
-          })
+        ? Option.some({ type: "in_next_release" as const, anchorAt: yield* nowEpochSeconds })
         : Option.none()
     const ignore = ignoreInput(payload)
     return yield* mutateIssue(
@@ -124,15 +118,18 @@ export const makeIssueTriageHandlers = ({
         store.setStatus(projectId, issueId, payload.status, actorId, resolution, ignore),
     )
   }),
-  deleteIssue: Effect.fn("issues.delete")(function* ({
-    params,
-  }: {
-    readonly params: Pick<DeleteIssueArgs["params"], "issueId">
-  }) {
+)
+
+export const deleteIssue = HttpApiBuilder.handler(
+  api,
+  "issues",
+  "deleteIssue",
+  Effect.fn("issues.delete")(function* ({ params }) {
+    const store = yield* IssueStore
     return {
       deleted: yield* mutateIssue(params.issueId, {}, (projectId, issueId, actorId) =>
         store.delete(projectId, issueId, actorId),
       ),
     }
   }),
-})
+)
