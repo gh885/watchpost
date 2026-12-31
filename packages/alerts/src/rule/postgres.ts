@@ -35,14 +35,14 @@ import { alertHits, alertRuleStates, alertRules } from "./tables.ts"
 
 const ruleSelection = {
   id: alertRules.id,
-  project_id: alertRules.projectId,
+  projectId: alertRules.projectId,
   name: alertRules.name,
   environment: alertRules.environment,
   condition: alertRules.condition,
-  throttle_seconds: alertRules.throttleSeconds,
+  throttleSeconds: alertRules.throttleSeconds,
   enabled: alertRules.enabled,
   actions: alertRules.actions,
-  created_at: epochOf(alertRules.createdAt),
+  createdAt: epochOf(alertRules.createdAt),
 }
 
 const decodeRule = decodeRow(AlertRuleSchema)
@@ -84,9 +84,9 @@ export const alertStoreLayer = Layer.succeed(
         .orderBy(desc(alertRules.createdAt), desc(alertRules.id))
         .pipe(atDatabase, Effect.flatMap(decodeRules))
       for (const rule of rows) {
-        const list = grouped.get(rule.project_id)
+        const list = grouped.get(rule.projectId)
         if (list !== undefined) list.push(rule)
-        else grouped.set(rule.project_id, [rule])
+        else grouped.set(rule.projectId, [rule])
       }
       return grouped
     }),
@@ -109,12 +109,13 @@ export const alertStoreLayer = Layer.succeed(
         .pipe(atDatabase, Effect.flatMap(decodeRuleFirst))
     }),
     deleteRule: Effect.fn("AlertStore.deleteRule")(function* (projectId, ruleId) {
-      const db = yield* Db
-      const result = yield* db
+      const db = yield* TxDb
+      const removed = yield* db
         .delete(alertRules)
         .where(ruleTarget(projectId, ruleId))
-        .pipe(atDatabase)
-      if ((result.rowCount ?? 0) === 0) return false
+        .returning(ruleSelection)
+        .pipe(atDatabase, Effect.flatMap(decodeRuleFirst))
+      if (Option.isNone(removed)) return removed
       yield* db
         .delete(notificationOutbox)
         .where(
@@ -124,7 +125,7 @@ export const alertStoreLayer = Layer.succeed(
           ),
         )
         .pipe(atDatabase)
-      return true
+      return removed
     }),
     stats: Effect.fn("AlertStore.stats")(function* (projectId) {
       const rows = yield* (yield* Db)

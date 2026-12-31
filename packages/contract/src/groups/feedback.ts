@@ -8,7 +8,7 @@ import { IssueIdSchema } from "@watchpost/issues"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
-import { Authorization } from "../authorization.ts"
+import { Authorization, RequiredScope } from "../authorization.ts"
 import { eventFilterFields, validEventRange } from "../schema/filters.ts"
 import { DeletedSchema, pageQueryFields, paginated } from "../schema/pagination.ts"
 import { FeedbackParamsSchema, ProjectParamsSchema } from "../schema/params.ts"
@@ -30,21 +30,29 @@ export const feedbackGroup = HttpApiGroup.make("feedback")
       params: ProjectParamsSchema,
       query: listFeedbackQuery,
       success: paginated("feedback", UserFeedbackSchema),
-    }).annotate(OpenApi.Summary, "列出用户反馈"),
+    })
+      .annotate(RequiredScope, "event:read")
+      .annotate(OpenApi.Summary, "列出用户反馈"),
     HttpApiEndpoint.post("createFeedback", "/", {
       params: ProjectParamsSchema,
       payload: CreateUserFeedbackInputSchema,
       success: UserFeedbackSchema,
-    }).annotate(OpenApi.Summary, "创建用户反馈"),
+    })
+      .annotate(RequiredScope, "event:write")
+      .annotate(OpenApi.Summary, "创建用户反馈"),
     HttpApiEndpoint.patch("updateFeedbackStatus", "/:feedbackId", {
       params: FeedbackParamsSchema,
       payload: Schema.Struct({ status: FeedbackStatusSchema }),
       success: UserFeedbackSchema,
-    }).annotate(OpenApi.Summary, "更新反馈状态"),
+    })
+      .annotate(RequiredScope, "event:write")
+      .annotate(OpenApi.Summary, "更新反馈状态"),
     HttpApiEndpoint.delete("deleteFeedback", "/:feedbackId", {
       params: FeedbackParamsSchema,
       success: DeletedSchema,
-    }).annotate(OpenApi.Summary, "删除用户反馈"),
+    })
+      .annotate(RequiredScope, "event:write")
+      .annotate(OpenApi.Summary, "删除用户反馈"),
   )
   .prefix("/api/:projectId/feedback")
   .middleware(Authorization)

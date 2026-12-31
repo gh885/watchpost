@@ -1,10 +1,9 @@
-import { api, isPreviewableImageContentType } from "@watchpost/contract"
+import { CurrentProject, api, isPreviewableImageContentType } from "@watchpost/contract"
 import { AttachmentStore, EventStore } from "@watchpost/eventstore/service"
 import { Effect, Option } from "effect"
 import { HttpServerResponse } from "effect/http"
 import { HttpApiBuilder } from "effect/http-api"
 
-import { requireProject } from "../auth/scopes.ts"
 import { PageSize, eventFilters, pagedQuery } from "../http/pagination.ts"
 
 const asciiFilenameFallback = (name: string): string => {
@@ -31,7 +30,7 @@ export const eventsHandlers = HttpApiBuilder.group(api, "events", (handlers) =>
       .handle(
         "listEvents",
         Effect.fn("events.list")(function* ({ query }) {
-          const projectId = yield* requireProject("event:read")
+          const projectId = yield* CurrentProject
           const page = yield* store.list(projectId, {
             ...eventFilters(query),
             ...pagedQuery(query, pageSize),
@@ -43,7 +42,7 @@ export const eventsHandlers = HttpApiBuilder.group(api, "events", (handlers) =>
       .handle(
         "getRawEvent",
         Effect.fn("events.raw")(function* ({ params }) {
-          const projectId = yield* requireProject("event:read")
+          const projectId = yield* CurrentProject
           yield* Effect.annotateCurrentSpan({ eventId: params.eventId })
           return (yield* store.get(projectId, params.eventId)).raw
         }),
@@ -51,7 +50,7 @@ export const eventsHandlers = HttpApiBuilder.group(api, "events", (handlers) =>
       .handle(
         "getEvent",
         Effect.fn("events.get")(function* ({ params }) {
-          const projectId = yield* requireProject("event:read")
+          const projectId = yield* CurrentProject
           yield* Effect.annotateCurrentSpan({ eventId: params.eventId })
           return yield* store.get(projectId, params.eventId)
         }),
@@ -59,7 +58,7 @@ export const eventsHandlers = HttpApiBuilder.group(api, "events", (handlers) =>
       .handle(
         "listEventAttachments",
         Effect.fn("events.listAttachments")(function* ({ params }) {
-          const projectId = yield* requireProject("event:read")
+          const projectId = yield* CurrentProject
           yield* Effect.annotateCurrentSpan({ eventId: params.eventId })
           return { attachments: yield* attachments.listByEvent(projectId, params.eventId) }
         }),
@@ -67,7 +66,7 @@ export const eventsHandlers = HttpApiBuilder.group(api, "events", (handlers) =>
       .handle(
         "getEventAttachment",
         Effect.fn("events.getAttachment")(function* ({ params }) {
-          const projectId = yield* requireProject("event:read")
+          const projectId = yield* CurrentProject
           yield* Effect.annotateCurrentSpan({
             eventId: params.eventId,
             attachmentId: params.attachmentId,
@@ -78,7 +77,7 @@ export const eventsHandlers = HttpApiBuilder.group(api, "events", (handlers) =>
       .handleRaw(
         "downloadEventAttachment",
         Effect.fn("events.downloadAttachment")(function* ({ params, query }) {
-          const projectId = yield* requireProject("event:read")
+          const projectId = yield* CurrentProject
           yield* Effect.annotateCurrentSpan({
             eventId: params.eventId,
             attachmentId: params.attachmentId,
@@ -107,7 +106,7 @@ export const eventsHandlers = HttpApiBuilder.group(api, "events", (handlers) =>
       .handle(
         "deleteEventAttachment",
         Effect.fn("events.deleteAttachment")(function* ({ params }) {
-          const projectId = yield* requireProject("event:write")
+          const projectId = yield* CurrentProject
           yield* Effect.annotateCurrentSpan({
             eventId: params.eventId,
             attachmentId: params.attachmentId,

@@ -1,19 +1,23 @@
-import { CurrentActor, api } from "@watchpost/contract"
+import { CurrentActor, CurrentProject, api } from "@watchpost/contract"
 import { AttachmentStore, EventStore, UserFeedbackStore } from "@watchpost/eventstore/service"
-import { MembershipStore } from "@watchpost/identity/service"
 import { ActionLog, IssueStore } from "@watchpost/issues/service"
 import { Database } from "@watchpost/postgres"
-import { ProjectStore } from "@watchpost/projects/service"
 import { ReleaseStore } from "@watchpost/releases/service"
 import { Effect, Option } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 
-import { requireProject } from "../auth/scopes.ts"
 import { PageSize, eventFilters } from "../http/pagination.ts"
-import { makeIssueAccess } from "./access.ts"
-import { makeIssueTagHandlers } from "./tags.ts"
-import { makeIssueTriageHandlers } from "./triage.ts"
-import { makeSavedViewHandlers } from "./views.ts"
+import { resolveReadableIssue } from "./access.ts"
+import { getIssueTagKeys, getIssueTagValues, listIssueTags } from "./tags.ts"
+import {
+  deleteIssue,
+  setIssueAssignee,
+  setIssuePriority,
+  setIssueStatus,
+  setIssuesPriority,
+  setIssuesStatus,
+} from "./triage.ts"
+import { createSavedView, deleteSavedView, listSavedViews, updateSavedView } from "./views.ts"
 
 const opt = Option.fromUndefinedOr
 
@@ -25,20 +29,25 @@ export const issuesHandlers = HttpApiBuilder.group(api, "issues", (handlers) =>
     const attachments = yield* AttachmentStore
     const feedback = yield* UserFeedbackStore
     const releases = yield* ReleaseStore
-    const projects = yield* ProjectStore
-    const memberships = yield* MembershipStore
     const database = yield* Database
     const pageSize = yield* PageSize
 
-    const access = makeIssueAccess({ store, database })
-    const { tx, resolveReadableIssue } = access
-
     return handlers.handleAll({
-      ...makeIssueTagHandlers(store),
-      ...makeSavedViewHandlers(store),
-      ...makeIssueTriageHandlers({ store, projects, memberships, access }),
+      getIssueTagKeys,
+      getIssueTagValues,
+      listIssueTags,
+      createSavedView,
+      deleteSavedView,
+      listSavedViews,
+      updateSavedView,
+      deleteIssue,
+      setIssueAssignee,
+      setIssuePriority,
+      setIssueStatus,
+      setIssuesPriority,
+      setIssuesStatus,
       listIssues: Effect.fn("issues.list")(function* ({ query }) {
-        const projectId = yield* requireProject("event:read")
+        const projectId = yield* CurrentProject
         const environment = Option.filter(opt(query.environment), (value) => value !== "")
         const release = yield* Option.match(opt(query.release), {
           onNone: () => Effect.succeedNone,
@@ -63,27 +72,27 @@ export const issuesHandlers = HttpApiBuilder.group(api, "issues", (handlers) =>
         return { issues: issues.items, nextCursor: issues.nextCursor }
       }),
       mergeIssues: Effect.fn("issues.merge")(function* ({ payload }) {
-        const projectId = yield* requireProject("event:write")
+        const projectId = yield* CurrentProject
         const actorId = yield* CurrentActor
         const ids = [...new Set(payload.issueIds)]
         yield* Effect.annotateCurrentSpan({ issueIds: ids.length })
         // fallow-ignore-next-line security-sink -- Issue 合并按 UUID 列表迁移记录，不做对象递归合并
-        return yield* tx(store.merge(projectId, ids, actorId))
+        return yield* database.transaction(store.merge(projectId, ids, actorId))
       }),
       listMergedIssues: Effect.fn("issues.listMerged")(function* ({ params }) {
-        const projectId = yield* requireProject("event:read")
+        const projectId = yield* CurrentProject
         const issueId = yield* store.resolveId(projectId, params.issueId)
         yield* Effect.annotateCurrentSpan({ issueId })
         return { merged: yield* store.listMerged(projectId, issueId) }
       }),
       unmergeIssue: Effect.fn("issues.unmerge")(function* ({ params, payload }) {
-        const projectId = yield* requireProject("event:write")
+        const projectId = yield* CurrentProject
         const actorId = yield* CurrentActor
         yield* Effect.annotateCurrentSpan({
           issueId: params.issueId,
           mergedIssueId: payload.mergedIssueId,
         })
-        return yield* tx(
+        return yield* database.transaction(
           Effect.gen(function* () {
             const issueId = yield* store.resolveId(projectId, params.issueId)
             return yield* store.unmerge(projectId, issueId, payload.mergedIssueId, actorId)
@@ -91,7 +100,7 @@ export const issuesHandlers = HttpApiBuilder.group(api, "issues", (handlers) =>
         )
       }),
       selectIssueEvent: Effect.fn("issues.selectEvent")(function* ({ params, query }) {
-        const projectId = yield* requireProject("event:read")
+        const projectId = yield* CurrentProject
         const issueId = yield* store.resolveId(projectId, params.issueId)
         yield* Effect.annotateCurrentSpan({ issueId, eventId: query.eventId })
         return yield* events.selectIssueEvent(projectId, issueId, {

@@ -48,7 +48,7 @@ const recordHit = (
         ruleId: rule.id,
         ruleName: options.ruleName ?? rule.name,
         actions: rule.actions,
-        projectId: rule.project_id,
+        projectId: rule.projectId,
         issueId: options.issueId,
         eventId: options.eventId,
         environment: Option.fromUndefinedOr(options.environment),
@@ -116,7 +116,10 @@ withTestPostgresLayer("AlertStore 与 NotificationOutbox 存储不变量", alert
             actions: [],
           })
           assert.isTrue(Option.isNone(crossUpdate), "跨项目 updateRule 必须返回 None")
-          assert.isFalse(yield* store.deleteRule(p2, active.id), "跨项目 deleteRule 必须返回 false")
+          assert.isTrue(
+            Option.isNone(yield* inTx(store.deleteRule(p2, active.id))),
+            "跨项目 deleteRule 必须返回 None",
+          )
 
           const replaced = expectSome(
             yield* store.updateRule(p1, active.id, {
@@ -138,7 +141,7 @@ withTestPostgresLayer("AlertStore 与 NotificationOutbox 存储不变量", alert
             threshold: 5,
             window_seconds: 120,
           })
-          assert.strictEqual(replaced.throttle_seconds, 90)
+          assert.strictEqual(replaced.throttleSeconds, 90)
           assert.isFalse(replaced.enabled)
           assert.strictEqual(replaced.actions.length, 2)
           assert.strictEqual((yield* store.rules(p1)).length, 0, "规则停用后 rules() 不再返回")
@@ -149,7 +152,10 @@ withTestPostgresLayer("AlertStore 与 NotificationOutbox 存储不变量", alert
             firedAt: 1_700_000_100,
           })
           assert.isTrue(Option.isSome(yield* store.lastFiredAt(otherProjectRule.id, issueId(1))))
-          assert.isTrue(yield* store.deleteRule(p2, otherProjectRule.id))
+          assert.deepStrictEqual(
+            expectSome(yield* inTx(store.deleteRule(p2, otherProjectRule.id))),
+            otherProjectRule,
+          )
 
           const lingeringStates = yield* db
             .select()

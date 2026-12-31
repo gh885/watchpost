@@ -44,14 +44,14 @@ export type AlertCondition = typeof AlertConditionSchema.Type
 
 export const AlertRuleSchema = Schema.Struct({
   id: AlertRuleIdSchema,
-  project_id: ProjectIdSchema,
+  projectId: ProjectIdSchema,
   name: AlertRuleNameSchema,
   environment: Schema.OptionFromNullOr(EnvironmentNameSchema),
   condition: AlertConditionSchema,
-  throttle_seconds: AlertThrottleSecondsSchema,
+  throttleSeconds: AlertThrottleSecondsSchema,
   enabled: Schema.Boolean,
   actions: Schema.Array(AlertActionSchema),
-  created_at: TimestampSchema,
+  createdAt: TimestampSchema,
 }).annotate({ identifier: "AlertRule", title: "告警规则", description: "项目的告警规则定义" })
 export type AlertRule = typeof AlertRuleSchema.Type
 

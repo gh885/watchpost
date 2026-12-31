@@ -27,6 +27,6 @@ export class ProjectKeyStore extends Context.Service<
     readonly remove: (
       projectId: ProjectId,
       publicKey: string,
-    ) => Effect.Effect<boolean, ProjectKeyError, Db>
+    ) => Effect.Effect<Option.Option<ProjectKey>, ProjectKeyError, Db>
   }
 >()("watchpost/projects/ProjectKeyStore") {}

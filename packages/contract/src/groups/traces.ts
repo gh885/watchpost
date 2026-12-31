@@ -14,7 +14,7 @@ import {
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
-import { Authorization, STANDARD_ERRORS } from "../authorization.ts"
+import { Authorization, RequiredScope, STANDARD_ERRORS } from "../authorization.ts"
 import { eventFilterFields, validEventRange } from "../schema/filters.ts"
 import {
   IntervalSecondsSchema,
@@ -84,11 +84,15 @@ export const tracesGroup = HttpApiGroup.make("traces")
       params: ProjectParamsSchema,
       query: Schema.Struct(listTracesQueryFields).check(validEventRange),
       success: TracesPageResponseSchema,
-    }).annotate(OpenApi.Summary, "列出项目的 Trace"),
+    })
+      .annotate(RequiredScope, "event:read")
+      .annotate(OpenApi.Summary, "列出项目的 Trace"),
     HttpApiEndpoint.get("getTrace", "/traces/:traceId", {
       params: TraceParamsSchema,
       success: TraceResponseSchema,
-    }).annotate(OpenApi.Summary, "获取 Trace 详情"),
+    })
+      .annotate(RequiredScope, "event:read")
+      .annotate(OpenApi.Summary, "获取 Trace 详情"),
     HttpApiEndpoint.get("listTransactions", "/transactions", {
       params: ProjectParamsSchema,
       query: Schema.Struct({
@@ -102,7 +106,9 @@ export const tracesGroup = HttpApiGroup.make("traces")
         transactions: Schema.Array(TransactionSummaryItemSchema),
         nextOffset: NextOffsetSchema,
       }),
-    }).annotate(OpenApi.Summary, "列出事务"),
+    })
+      .annotate(RequiredScope, "event:read")
+      .annotate(OpenApi.Summary, "列出事务"),
     HttpApiEndpoint.get("getTransactionStats", "/transactions/summary", {
       params: ProjectParamsSchema,
       query: Schema.Struct({
@@ -111,7 +117,9 @@ export const tracesGroup = HttpApiGroup.make("traces")
         intervalSeconds: Schema.optionalKey(IntervalSecondsSchema),
       }).check(validEventRange),
       success: TransactionStatsSchema,
-    }).annotate(OpenApi.Summary, "获取事务统计"),
+    })
+      .annotate(RequiredScope, "event:read")
+      .annotate(OpenApi.Summary, "获取事务统计"),
     HttpApiEndpoint.get("listTransactionEvents", "/transactions/events", {
       params: ProjectParamsSchema,
       query: Schema.Struct({
@@ -126,7 +134,9 @@ export const tracesGroup = HttpApiGroup.make("traces")
         events: Schema.Array(TransactionEventItemSchema),
         nextOffset: NextOffsetSchema,
       }),
-    }).annotate(OpenApi.Summary, "列出事务事件"),
+    })
+      .annotate(RequiredScope, "event:read")
+      .annotate(OpenApi.Summary, "列出事务事件"),
   )
   .prefix("/api/:projectId")
   .middleware(Authorization)

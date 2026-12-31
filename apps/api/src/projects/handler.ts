@@ -1,4 +1,4 @@
-import { CurrentScopes, api, type ProjectListItem } from "@watchpost/contract"
+import { CurrentProject, CurrentScopes, api, type ProjectListItem } from "@watchpost/contract"
 import { DeniedError } from "@watchpost/failure"
 import { roleHasScope } from "@watchpost/identity"
 import { requireOrganizationTeams } from "@watchpost/identity/service"
@@ -10,7 +10,7 @@ import { HttpApiBuilder } from "effect/http-api"
 
 import { currentAuditContext, recordAudit, sessionActor } from "../audit/record.ts"
 import { readableOrganizationProjects, requireTargetTeamMembership } from "../auth/access.ts"
-import { requireFound, requireProject } from "../auth/scopes.ts"
+import { requireFound } from "../auth/scopes.ts"
 import { requireRole, sessionOf } from "../auth/session.ts"
 
 const opt = Option.fromUndefinedOr
@@ -71,10 +71,10 @@ export const projectsHandlers = HttpApiBuilder.group(api, "projects", (handlers)
         )
         return { ...project, canWrite: true, canAdmin: true }
       }),
-      updateProject: Effect.fn("projects.update")(function* ({ params, payload }) {
-        yield* requireProject("project:write")
+      updateProject: Effect.fn("projects.update")(function* ({ payload }) {
+        const projectId = yield* CurrentProject
         const context = yield* currentAuditContext
-        const project = yield* store.get(params.projectId)
+        const project = yield* store.get(projectId)
         if (payload.teamIds !== undefined) {
           yield* requireOrganizationTeams(project.organizationId, payload.teamIds)
           if (context.actor.type === "user" && Option.isSome(context.actor.id)) {
@@ -87,7 +87,7 @@ export const projectsHandlers = HttpApiBuilder.group(api, "projects", (handlers)
         }
         const updated = yield* database.transaction(
           Effect.gen(function* () {
-            const result = yield* store.update(params.projectId, {
+            const result = yield* store.update(projectId, {
               slug: opt(payload.slug),
               platform: opt(payload.platform),
               teamIds: opt(payload.teamIds),
@@ -110,33 +110,28 @@ export const projectsHandlers = HttpApiBuilder.group(api, "projects", (handlers)
           canAdmin: true,
         }
       }),
-      deleteProject: Effect.fn("projects.delete")(function* ({ params }) {
-        yield* requireProject("project:write")
+      deleteProject: Effect.fn("projects.delete")(function* () {
+        const projectId = yield* CurrentProject
         const context = yield* currentAuditContext
-        const deleted = yield* database.transaction(
-          Effect.gen(function* () {
-            const project = yield* store.get(params.projectId)
-            const removed = yield* store.remove(params.projectId)
-            if (removed) {
-              yield* recordAudit({
-                ...context,
-                action: "project.delete",
-                targetType: "project",
-                targetId: params.projectId,
-                targetLabel: project.slug,
-              })
-            }
-            return removed
-          }),
-        )
+        const project = yield* store.get(projectId)
+        const deleted = yield* store.remove(projectId)
+        if (deleted) {
+          yield* recordAudit({
+            ...context,
+            action: "project.delete",
+            targetType: "project",
+            targetId: projectId,
+            targetLabel: project.slug,
+          })
+        }
         return { deleted }
-      }),
+      }, database.transaction),
       getProjectConfig: Effect.fn("projects.getConfig")(function* () {
-        const projectId = yield* requireProject("project:read")
+        const projectId = yield* CurrentProject
         return yield* requireFound(store.config(projectId))
       }),
       updateProjectConfig: Effect.fn("projects.updateConfig")(function* ({ payload }) {
-        const projectId = yield* requireProject("project:write")
+        const projectId = yield* CurrentProject
         const context = yield* currentAuditContext
         const hasFilterChange =
           payload.filters !== undefined && Object.keys(payload.filters).length > 0
@@ -164,72 +159,56 @@ export const projectsHandlers = HttpApiBuilder.group(api, "projects", (handlers)
         return yield* requireFound(Effect.succeed(updated))
       }),
       listProjectKeys: Effect.fn("projects.listKeys")(function* () {
-        return { keys: yield* keys.list(yield* requireProject("project:read")) }
+        return { keys: yield* keys.list(yield* CurrentProject) }
       }),
       createProjectKey: Effect.fn("projects.createKey")(function* ({ payload }) {
-        const projectId = yield* requireProject("project:write")
+        const projectId = yield* CurrentProject
         const context = yield* currentAuditContext
-        return yield* database.transaction(
-          Effect.gen(function* () {
-            const created = yield* keys.create({ projectId, name: opt(payload.name) })
-            yield* recordAudit({
-              ...context,
-              action: "projectKey.create",
-              targetType: "projectKey",
-              targetId: created.publicKey,
-              targetLabel: keyLabel(created),
-            })
-            return created
-          }),
-        )
-      }),
+        const created = yield* keys.create({ projectId, name: opt(payload.name) })
+        yield* recordAudit({
+          ...context,
+          action: "projectKey.create",
+          targetType: "projectKey",
+          targetId: created.publicKey,
+          targetLabel: keyLabel(created),
+        })
+        return created
+      }, database.transaction),
       updateProjectKey: Effect.fn("projects.updateKey")(function* ({ params, payload }) {
-        yield* requireProject("project:write")
+        const projectId = yield* CurrentProject
         yield* Effect.annotateCurrentSpan({ publicKey: params.publicKey })
         const context = yield* currentAuditContext
-        const updated = yield* database.transaction(
-          Effect.gen(function* () {
-            const result = yield* keys.update(params.projectId, params.publicKey, {
-              name: opt(payload.name),
-              enabled: opt(payload.enabled),
-            })
-            if (Option.isNone(result)) return result
-            yield* recordAudit({
-              ...context,
-              action: "projectKey.edit",
-              targetType: "projectKey",
-              targetId: result.value.publicKey,
-              targetLabel: keyLabel(result.value),
-            })
-            return result
+        const updated = yield* requireFound(
+          keys.update(projectId, params.publicKey, {
+            name: opt(payload.name),
+            enabled: opt(payload.enabled),
           }),
         )
-        return yield* requireFound(Effect.succeed(updated))
-      }),
+        yield* recordAudit({
+          ...context,
+          action: "projectKey.edit",
+          targetType: "projectKey",
+          targetId: updated.publicKey,
+          targetLabel: keyLabel(updated),
+        })
+        return updated
+      }, database.transaction),
       deleteProjectKey: Effect.fn("projects.deleteKey")(function* ({ params }) {
-        yield* requireProject("project:write")
+        const projectId = yield* CurrentProject
         yield* Effect.annotateCurrentSpan({ publicKey: params.publicKey })
         const context = yield* currentAuditContext
-        const deleted = yield* database.transaction(
-          Effect.gen(function* () {
-            const existing = (yield* keys.list(params.projectId)).find(
-              (key) => key.publicKey === params.publicKey,
-            )
-            const removed = yield* keys.remove(params.projectId, params.publicKey)
-            if (removed) {
-              yield* recordAudit({
-                ...context,
-                action: "projectKey.delete",
-                targetType: "projectKey",
-                targetId: params.publicKey,
-                targetLabel: existing === undefined ? params.publicKey : keyLabel(existing),
-              })
-            }
-            return removed
-          }),
-        )
-        return { deleted }
-      }),
+        const removed = yield* keys.remove(projectId, params.publicKey)
+        if (Option.isSome(removed)) {
+          yield* recordAudit({
+            ...context,
+            action: "projectKey.delete",
+            targetType: "projectKey",
+            targetId: removed.value.publicKey,
+            targetLabel: keyLabel(removed.value),
+          })
+        }
+        return { deleted: Option.isSome(removed) }
+      }, database.transaction),
     })
   }),
 )

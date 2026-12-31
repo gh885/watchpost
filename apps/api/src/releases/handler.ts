@@ -1,11 +1,11 @@
-import { api, type ProjectId } from "@watchpost/contract"
+import { CurrentProject, api, type ProjectId } from "@watchpost/contract"
 import { IssueStore } from "@watchpost/issues/service"
 import type { ReleaseId } from "@watchpost/releases"
 import { ReleaseStore } from "@watchpost/releases/service"
 import { Effect, Option, Record } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 
-import { requireFound, requireProject } from "../auth/scopes.ts"
+import { requireFound } from "../auth/scopes.ts"
 import { pagedQuery } from "../http/pagination.ts"
 
 export const RELEASE_NOT_FOUND = "Release 不存在"
@@ -21,7 +21,7 @@ export const releasesHandlers = HttpApiBuilder.group(api, "releases", (handlers)
       load: (releaseId: ReleaseId, projectId: ProjectId) => Effect.Effect<readonly A[], E, R>,
     ) =>
       Effect.fn(span)(function* ({ params }: { readonly params: { readonly version: string } }) {
-        const projectId = yield* requireProject("project:read")
+        const projectId = yield* CurrentProject
         const releaseId = yield* requireFound(
           store.find(projectId, params.version),
           RELEASE_NOT_FOUND,
@@ -31,16 +31,16 @@ export const releasesHandlers = HttpApiBuilder.group(api, "releases", (handlers)
 
     return handlers.handleAll({
       listReleases: Effect.fn("releases.list")(function* ({ query }) {
-        const projectId = yield* requireProject("project:read")
+        const projectId = yield* CurrentProject
         const listed = yield* store.list({ projectId, ...pagedQuery(query, 25) })
         return { releases: listed.releases, nextCursor: listed.nextCursor }
       }),
       getRelease: Effect.fn("releases.get")(function* ({ params }) {
-        const projectId = yield* requireProject("project:read")
+        const projectId = yield* CurrentProject
         return yield* requireFound(store.detail(projectId, params.version), RELEASE_NOT_FOUND)
       }),
       updateRelease: Effect.fn("releases.update")(function* ({ params, payload }) {
-        const projectId = yield* requireProject("project:write")
+        const projectId = yield* CurrentProject
         return yield* requireFound(
           store.setStatus(projectId, params.version, payload.status),
           RELEASE_NOT_FOUND,
@@ -56,7 +56,7 @@ export const releasesHandlers = HttpApiBuilder.group(api, "releases", (handlers)
         store.deploysForRelease(id, Option.some(projectId)),
       ),
       listIssueReleases: Effect.fn("releases.listForIssue")(function* ({ params }) {
-        const projectId = yield* requireProject("event:read")
+        const projectId = yield* CurrentProject
         const issueId = yield* issues.resolveId(projectId, params.issueId)
         return { releases: [...(yield* store.issueReleases(projectId, issueId))] }
       }),

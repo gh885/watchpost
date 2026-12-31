@@ -18,6 +18,7 @@ export {
   CurrentOrganization,
   CurrentProject,
   CurrentScopes,
+  RequiredScope,
 } from "./authorization.ts"
 export {
   InvalidEnvelope,
@@ -225,18 +226,8 @@ export type GetIssueArgs = EndpointArgs<typeof issuesGroup, "getIssue">
 export type ListIssuesArgs = EndpointArgs<typeof issuesGroup, "listIssues">
 export type ListIssueOccurrencesArgs = EndpointArgs<typeof issuesGroup, "listIssueOccurrences">
 export type SetIssueStatusArgs = EndpointArgs<typeof issuesGroup, "setIssueStatus">
-export type SetIssuePriorityArgs = EndpointArgs<typeof issuesGroup, "setIssuePriority">
-export type SetIssueAssigneeArgs = EndpointArgs<typeof issuesGroup, "setIssueAssignee">
-export type SetIssuesStatusArgs = EndpointArgs<typeof issuesGroup, "setIssuesStatus">
-export type SetIssuesPriorityArgs = EndpointArgs<typeof issuesGroup, "setIssuesPriority">
-export type DeleteIssueArgs = EndpointArgs<typeof issuesGroup, "deleteIssue">
 export type ListIssueTagsArgs = EndpointArgs<typeof issuesGroup, "listIssueTags">
-export type GetIssueTagValuesArgs = EndpointArgs<typeof issuesGroup, "getIssueTagValues">
-export type GetIssueTagKeysArgs = EndpointArgs<typeof issuesGroup, "getIssueTagKeys">
 export type SelectIssueEventArgs = EndpointArgs<typeof issuesGroup, "selectIssueEvent">
-export type CreateSavedViewArgs = EndpointArgs<typeof issuesGroup, "createSavedView">
-export type UpdateSavedViewArgs = EndpointArgs<typeof issuesGroup, "updateSavedView">
-export type DeleteSavedViewArgs = EndpointArgs<typeof issuesGroup, "deleteSavedView">
 export type CreateProjectArgs = EndpointArgs<typeof projectsGroup, "createProject">
 export type UpdateProjectArgs = EndpointArgs<typeof projectsGroup, "updateProject">
 export type GetProjectConfigArgs = EndpointArgs<typeof projectsGroup, "getProjectConfig">

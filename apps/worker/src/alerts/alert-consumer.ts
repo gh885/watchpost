@@ -65,7 +65,7 @@ const buildCandidates = (
     if (Option.isNone(occurrence)) continue
     const rules = rulesByProject.get(entry.projectId) ?? []
     for (const rule of rules) {
-      if (entry.position.occurredAt < rule.created_at) continue
+      if (entry.position.occurredAt < rule.createdAt) continue
       if (!matchesEnvironment(rule.environment, occurrence.value.environment)) continue
       candidates.push({
         entry,
@@ -90,7 +90,7 @@ const prefetchFrequencyCounts = Effect.fnUntraced(function* (
     if (
       isThrottled(
         Option.fromUndefinedOr(lastFired.get(candidate.stateKey)),
-        candidate.rule.throttle_seconds,
+        candidate.rule.throttleSeconds,
         now,
       )
     )

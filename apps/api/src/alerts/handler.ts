@@ -5,14 +5,13 @@ import {
   parseAlertActions,
   type RuleStats,
 } from "@watchpost/alerts/service"
-import { api, type AlertRuleView } from "@watchpost/contract"
-import { NotFoundError } from "@watchpost/failure"
+import { CurrentProject, api, type AlertRuleView } from "@watchpost/contract"
 import { Database } from "@watchpost/postgres"
 import { Context, Effect, Option } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 
 import { currentAuditContext, recordAudit } from "../audit/record.ts"
-import { requireFound, requireProject } from "../auth/scopes.ts"
+import { requireFound } from "../auth/scopes.ts"
 
 const RECENT_LIMIT = 20
 
@@ -22,15 +21,7 @@ export class WebhookPolicy extends Context.Service<
 >()("watchpost/api/WebhookPolicy") {}
 
 const toAlertRuleView = (rule: AlertRule, stats: RuleStats | undefined): AlertRuleView => ({
-  id: rule.id,
-  projectId: rule.project_id,
-  name: rule.name,
-  environment: rule.environment,
-  condition: rule.condition,
-  throttleSeconds: rule.throttle_seconds,
-  enabled: rule.enabled,
-  actions: rule.actions,
-  createdAt: rule.created_at,
+  ...rule,
   hits: stats?.hits ?? 0,
   lastFiredAt: stats?.lastFiredAt ?? Option.none(),
 })
@@ -44,13 +35,13 @@ export const alertsHandlers = HttpApiBuilder.group(api, "alerts", (handlers) =>
 
     return handlers.handleAll({
       listAlertRules: Effect.fn("alerts.listRules")(function* () {
-        const projectId = yield* requireProject("alert:read")
+        const projectId = yield* CurrentProject
         const rules = yield* store.allRules(projectId)
         const stats = yield* store.stats(projectId)
         return { rules: rules.map((rule) => toAlertRuleView(rule, stats.get(rule.id))) }
       }),
       createAlertRule: Effect.fn("alerts.createRule")(function* ({ payload }) {
-        const projectId = yield* requireProject("alert:write")
+        const projectId = yield* CurrentProject
         const actions = (yield* parseAlertActions(payload.actions, webhookPolicy)).map(
           (parsed) => parsed.source,
         )
@@ -75,7 +66,7 @@ export const alertsHandlers = HttpApiBuilder.group(api, "alerts", (handlers) =>
         )
       }),
       updateAlertRule: Effect.fn("alerts.updateRule")(function* ({ params, payload }) {
-        const projectId = yield* requireProject("alert:write")
+        const projectId = yield* CurrentProject
         yield* Effect.annotateCurrentSpan({ ruleId: params.ruleId })
         const actions = (yield* parseAlertActions(payload.actions, webhookPolicy)).map(
           (parsed) => parsed.source,
@@ -104,35 +95,25 @@ export const alertsHandlers = HttpApiBuilder.group(api, "alerts", (handlers) =>
         return toAlertRuleView(updated, stats.get(updated.id))
       }),
       deleteAlertRule: Effect.fn("alerts.deleteRule")(function* ({ params }) {
-        const projectId = yield* requireProject("alert:write")
+        const projectId = yield* CurrentProject
         yield* Effect.annotateCurrentSpan({ ruleId: params.ruleId })
-        const deleted = yield* database.transaction(
-          Effect.gen(function* () {
-            const existing = (yield* store.allRules(projectId)).find(
-              (rule) => rule.id === params.ruleId,
-            )
-            const removed = yield* store.deleteRule(projectId, params.ruleId)
-            if (!removed) return false
-            const context = yield* currentAuditContext
-            yield* recordAudit({
-              ...context,
-              action: "alertRule.delete",
-              targetType: "alertRule",
-              targetId: params.ruleId,
-              targetLabel: existing === undefined ? params.ruleId : existing.name,
-            })
-            return true
-          }),
-        )
-        if (!deleted) return yield* new NotFoundError()
-        return { deleted }
-      }),
+        const removed = yield* requireFound(store.deleteRule(projectId, params.ruleId))
+        const context = yield* currentAuditContext
+        yield* recordAudit({
+          ...context,
+          action: "alertRule.delete",
+          targetType: "alertRule",
+          targetId: removed.id,
+          targetLabel: removed.name,
+        })
+        return { deleted: true }
+      }, database.transaction),
       listAlertHits: Effect.fn("alerts.hits")(function* ({ query }) {
-        const projectId = yield* requireProject("alert:read")
+        const projectId = yield* CurrentProject
         return { hits: yield* store.recentHits(projectId, query.limit ?? RECENT_LIMIT) }
       }),
       listAlertDeliveries: Effect.fn("alerts.deliveries")(function* ({ query }) {
-        const projectId = yield* requireProject("alert:read")
+        const projectId = yield* CurrentProject
         const deliveries = yield* outbox.deliveries(projectId, {
           state: Option.fromUndefinedOr(query.state),
           limit: query.limit ?? RECENT_LIMIT,
@@ -140,7 +121,7 @@ export const alertsHandlers = HttpApiBuilder.group(api, "alerts", (handlers) =>
         return { deliveries }
       }),
       retryAlertDelivery: Effect.fn("alerts.retryDelivery")(function* ({ params }) {
-        const projectId = yield* requireProject("alert:write")
+        const projectId = yield* CurrentProject
         yield* Effect.annotateCurrentSpan({ deliveryId: params.deliveryId })
         return yield* requireFound(outbox.retry(projectId, params.deliveryId))
       }),

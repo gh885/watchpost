@@ -21,8 +21,15 @@ import { CliError, Command, Flag } from "effect/cli"
 import { printJson, requireOption, withCliError } from "../cli.ts"
 
 const project = Flag.String("project").pipe(Flag.withSchema(ProjectIdSchema))
-const printRule = printJson(AlertRuleSchema)
-const printRules = printJson(Schema.Struct({ rules: Schema.Array(AlertRuleSchema) }))
+const ruleOutput = AlertRuleSchema.pipe(
+  Schema.encodeKeys({
+    projectId: "project_id",
+    throttleSeconds: "throttle_seconds",
+    createdAt: "created_at",
+  }),
+)
+const printRule = printJson(ruleOutput)
+const printRules = printJson(Schema.Struct({ rules: Schema.Array(ruleOutput) }))
 
 const EVENT_FREQUENCY_NEEDS_THRESHOLD = "--condition event_frequency 需要 --threshold"
 

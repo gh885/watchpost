@@ -14,6 +14,10 @@
 
 参考 Sentry `src/sentry/post_process_forwarder/post_process_forwarder.py` 的先处理后提交 offset；不沿用 Kafka 分区分配与 Arroyo，用 PostgreSQL 事务级 advisory lock 协调同名消费者。每批业务写入与游标同事务，空闲等待和日志/指标在提交后执行；同名消费者串行，不承诺增加 Worker 即提高该活动流吞吐。提交窗口假设仍须满足，消费者不得把外部 I/O 或无限批量引入持锁事务。
 
+## 删除与审计
+
+删除操作用 PostgreSQL `DELETE … RETURNING` 返回实际删除的对象，审计与删除、关联清理同事务，不先读取全列表补审计信息。参考 Sentry `src/sentry/core/endpoints/project_key_details.py` 的对象审计与 `src/sentry/projects/services/project_key/impl.py` 的项目范围约束；不沿用其实例删除触发跨 silo Outbox 的机制，本项目用显式事务绑定清理。
+
 ## 控制台相对 Sentry 的取舍
 
 沿用 Sentry 两层侧边栏，但路由去掉 org slug、项目用不可变 `projectId`；刻意偏差：无项目星标、右列用所属团队代替事件量、搜索本地过滤、通用设置显式保存（单值开关即时保存）。

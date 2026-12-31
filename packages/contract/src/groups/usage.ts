@@ -9,7 +9,7 @@ import { OrganizationIdSchema, ProjectIdSchema } from "@watchpost/projects"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 
-import { Authorization, STANDARD_ERRORS } from "../authorization.ts"
+import { Authorization, RequiredScope, STANDARD_ERRORS } from "../authorization.ts"
 import { timeRangeFields, validEventRange } from "../schema/filters.ts"
 import { IntervalSecondsSchema, MAX_PROJECT_FILTER } from "../schema/pagination.ts"
 import { ProjectParamsSchema } from "../schema/params.ts"
@@ -37,7 +37,9 @@ export const usageGroup = HttpApiGroup.make("usage")
         category: Schema.optionalKey(DataCategorySchema),
       }).check(validEventRange),
       success: ProjectUsageResponseSchema,
-    }).annotate(OpenApi.Summary, "获取项目用量"),
+    })
+      .annotate(RequiredScope, "event:read")
+      .annotate(OpenApi.Summary, "获取项目用量"),
   )
   .middleware(Authorization)
   .add(

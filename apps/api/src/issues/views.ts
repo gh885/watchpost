@@ -1,44 +1,50 @@
-import {
-  CurrentActor,
-  type CreateSavedViewArgs,
-  type UpdateSavedViewArgs,
-  type DeleteSavedViewArgs,
-} from "@watchpost/contract"
-import type { IssueStore } from "@watchpost/issues/service"
+import { CurrentActor, CurrentProject, api } from "@watchpost/contract"
+import { IssueStore } from "@watchpost/issues/service"
 import { Effect } from "effect"
+import { HttpApiBuilder } from "effect/http-api"
 
-import { requireProject } from "../auth/scopes.ts"
-
-export const makeSavedViewHandlers = (store: IssueStore["Service"]) => ({
-  listSavedViews: Effect.fn("issues.listViews")(function* () {
-    const projectId = yield* requireProject("event:read")
+export const listSavedViews = HttpApiBuilder.handler(
+  api,
+  "issues",
+  "listSavedViews",
+  Effect.fn("issues.listViews")(function* () {
+    const store = yield* IssueStore
+    const projectId = yield* CurrentProject
     return { views: yield* store.listViews(projectId, yield* CurrentActor) }
   }),
-  createSavedView: Effect.fn("issues.createView")(function* ({
-    payload,
-  }: Pick<CreateSavedViewArgs, "payload">) {
-    const projectId = yield* requireProject("event:write")
+)
+
+export const createSavedView = HttpApiBuilder.handler(
+  api,
+  "issues",
+  "createSavedView",
+  Effect.fn("issues.createView")(function* ({ payload }) {
+    const store = yield* IssueStore
+    const projectId = yield* CurrentProject
     return yield* store.createView(projectId, yield* CurrentActor, payload)
   }),
-  updateSavedView: Effect.fn("issues.updateView")(function* ({
-    params,
-    payload,
-  }: Pick<UpdateSavedViewArgs, "payload"> & {
-    readonly params: Pick<UpdateSavedViewArgs["params"], "viewId">
-  }) {
-    const projectId = yield* requireProject("event:write")
+)
+
+export const updateSavedView = HttpApiBuilder.handler(
+  api,
+  "issues",
+  "updateSavedView",
+  Effect.fn("issues.updateView")(function* ({ params, payload }) {
+    const store = yield* IssueStore
+    const projectId = yield* CurrentProject
     yield* Effect.annotateCurrentSpan({ viewId: params.viewId })
     return yield* store.updateView(projectId, yield* CurrentActor, params.viewId, payload)
   }),
-  deleteSavedView: Effect.fn("issues.deleteView")(function* ({
-    params,
-  }: {
-    readonly params: Pick<DeleteSavedViewArgs["params"], "viewId">
-  }) {
-    const projectId = yield* requireProject("event:write")
+)
+
+export const deleteSavedView = HttpApiBuilder.handler(
+  api,
+  "issues",
+  "deleteSavedView",
+  Effect.fn("issues.deleteView")(function* ({ params }) {
+    const store = yield* IssueStore
+    const projectId = yield* CurrentProject
     yield* Effect.annotateCurrentSpan({ viewId: params.viewId })
-    return {
-      deleted: (yield* store.deleteView(projectId, yield* CurrentActor, params.viewId)).deleted,
-    }
+    return yield* store.deleteView(projectId, yield* CurrentActor, params.viewId)
   }),
-})
+)
