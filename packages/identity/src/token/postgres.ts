@@ -66,14 +66,13 @@ const tokenSummarySelection = {
 export const tokenStoreLayer = Layer.effect(
   TokenStore,
   Effect.gen(function* () {
-    const db = yield* Db
     const digest = yield* Digest.Digest
 
     return TokenStore.of({
       authorize: Effect.fn("TokenStore.authorize")(function* (token) {
         if (token === "") return yield* unauthorized()
         const hash = yield* digest.digestHex(Digest.sha256, textEncoder.encode(token))
-        const [candidate] = yield* db
+        const [candidate] = yield* (yield* Db)
           .select({
             id: authTokens.id,
             name: authTokens.name,
@@ -116,14 +115,12 @@ export const tokenStoreLayer = Layer.effect(
 export const userTokenStoreLayer = Layer.effect(
   UserTokenStore,
   Effect.gen(function* () {
-    const db = yield* Db
-    const database = yield* Database
     const digest = yield* Digest.Digest
     const random = yield* SecureRandom.SecureRandom
 
     return UserTokenStore.of({
       list: Effect.fn("UserTokenStore.list")(function* (userId) {
-        return yield* db
+        return yield* (yield* Db)
           .select(tokenSummarySelection)
           .from(authTokens)
           .leftJoin(authTokenProjects, eq(authTokenProjects.tokenId, authTokens.id))
@@ -133,7 +130,7 @@ export const userTokenStoreLayer = Layer.effect(
           .pipe(atDatabase, Effect.flatMap(decodeUserTokens))
       }),
       create: Effect.fn("UserTokenStore.create")(function* (input: CreateUserTokenInput) {
-        return yield* issueWith(database, digest, random, {
+        return yield* issueWith(yield* Database, digest, random, {
           userId: input.userId,
           organizationId: null,
           name: Option.getOrElse(input.name, () => ""),
@@ -144,7 +141,7 @@ export const userTokenStoreLayer = Layer.effect(
         })
       }),
       revoke: Effect.fn("UserTokenStore.revoke")(function* (userId, tokenId) {
-        const rows = yield* db
+        const rows = yield* (yield* Db)
           .delete(authTokens)
           .where(and(eq(authTokens.id, tokenId), eq(authTokens.userId, userId)))
           .returning({ id: authTokens.id })

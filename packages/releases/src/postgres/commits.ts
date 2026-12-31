@@ -1,5 +1,5 @@
 import { CorruptError } from "@watchpost/failure"
-import { Db, atDatabase, toNullableDate } from "@watchpost/postgres"
+import { Db, TxDb, atDatabase, toNullableDate } from "@watchpost/postgres"
 import { asc, eq, sql } from "drizzle-orm"
 import { Effect, Option } from "effect"
 
@@ -13,7 +13,7 @@ export const commitOps = {
     releaseId: ReleaseId,
     inputs: readonly ReleaseCommitInput[],
   ) {
-    const db = yield* Db
+    const db = yield* TxDb
     const prepared = prepareReleaseCommits(inputs)
     yield* db.delete(releaseCommits).where(eq(releaseCommits.releaseId, releaseId)).pipe(atDatabase)
     if (prepared.length === 0) return 0

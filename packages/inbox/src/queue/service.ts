@@ -38,12 +38,12 @@ export type PruneInboxResult = {
 export class IngestQueue extends Context.Service<
   IngestQueue,
   {
-    readonly insert: (payload: EventPayload) => Effect.Effect<boolean, IngestError>
+    readonly insert: (payload: EventPayload) => Effect.Effect<boolean, IngestError, Db>
     readonly claim: (
       topic: EventTopic,
       leaseSeconds: number,
       limit?: number,
-    ) => Effect.Effect<readonly Delivery[], IngestError>
+    ) => Effect.Effect<readonly Delivery[], IngestError, Db>
     readonly complete: (
       topic: EventTopic,
       delivery: Delivery,
@@ -67,11 +67,11 @@ export class IngestQueue extends Context.Service<
 export class IngestItemQueue extends Context.Service<
   IngestItemQueue,
   {
-    readonly insert: (input: EnqueueItemInput) => Effect.Effect<void, IngestError>
+    readonly insert: (input: EnqueueItemInput) => Effect.Effect<void, IngestError, Db>
     readonly claim: (
       leaseSeconds: number,
       limit?: number,
-    ) => Effect.Effect<readonly ItemDelivery[], IngestError>
+    ) => Effect.Effect<readonly ItemDelivery[], IngestError, Db>
     readonly complete: (delivery: ItemDelivery) => Effect.Effect<boolean, IngestError, TxDb>
     readonly fail: (
       delivery: ItemDelivery,

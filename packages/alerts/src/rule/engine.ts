@@ -19,6 +19,12 @@ export const matchesEnvironment = (
   Option.isNone(ruleEnvironment) ||
   Option.exists(occurrenceEnvironment, (env) => env === ruleEnvironment.value)
 
+export const isThrottled = (
+  lastFiredAt: Option.Option<number>,
+  throttleSeconds: number,
+  now: number,
+): boolean => Option.exists(lastFiredAt, (previous) => now - previous < throttleSeconds)
+
 export const evaluate = (input: {
   readonly rule: AlertRule
   readonly occurrence: Occurrence
@@ -29,7 +35,7 @@ export const evaluate = (input: {
   if (!matchesEnvironment(input.rule.environment, input.occurrence.environment)) {
     return Option.none()
   }
-  if (Option.exists(input.lastFiredAt, (t) => input.now - t < input.rule.throttle_seconds)) {
+  if (isThrottled(input.lastFiredAt, input.rule.throttle_seconds, input.now)) {
     return Option.none()
   }
   const { condition } = input.rule

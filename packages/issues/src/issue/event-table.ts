@@ -1,6 +1,11 @@
-import type { AnyPgColumn, PgTable } from "drizzle-orm/pg-core"
+import type { AnyPgColumn, AnyPgTable } from "drizzle-orm/pg-core"
 
-export type EventTable = PgTable & {
+export type EventColumns = {
+  readonly id: AnyPgColumn<{ data: string; notNull: true }>
+  readonly eventId: AnyPgColumn<{ data: string; dataType: "string"; notNull: true }>
+  readonly title: AnyPgColumn<{ data: string; dataType: "string"; notNull: true }>
+  readonly location: AnyPgColumn<{ data: unknown }>
+  readonly grouping: AnyPgColumn<{ data: unknown; notNull: true }>
   readonly projectId: AnyPgColumn<{ data: string; notNull: true }>
   readonly issueId: AnyPgColumn<{ data: string; notNull: true }>
   readonly timestamp: AnyPgColumn<{ data: Date; notNull: true }>
@@ -18,6 +23,8 @@ export type EventTable = PgTable & {
   readonly platform: AnyPgColumn<{ data: string }>
   readonly tags: AnyPgColumn<{ data: Readonly<Record<string, string>>; notNull: true }>
 }
+
+export type EventTable = AnyPgTable<{ columns: EventColumns }> & EventColumns
 
 const eventTagColumns = (events: EventTable): Readonly<Record<string, AnyPgColumn>> => ({
   environment: events.environment,

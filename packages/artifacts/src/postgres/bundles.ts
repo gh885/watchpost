@@ -1,7 +1,7 @@
 import {
-  type Database,
+  Database,
   Db,
-  type Queryable,
+  TxDb,
   atDatabase,
   containsPattern,
   decodeCursorPage,
@@ -60,17 +60,13 @@ const bundleDebugIdsSql = sql<
   string[]
 >`coalesce((select array_agg(distinct ${artifactBundleFiles.debugId}) from ${artifactBundleFiles} where ${artifactBundleFiles.bundleId} = ${artifactBundles.id} and ${artifactBundleFiles.debugId} is not null), '{}')`
 
-export type BundleOpsDeps = {
-  readonly db: Queryable
-  readonly database: Database["Service"]
-}
-
-export const makeBundleOps = ({ db, database }: BundleOpsDeps) => ({
+export const bundleOps = {
   bundlesForDebugIds: Effect.fn("ArtifactStore.bundlesForDebugIds")(function* (
     projectId: ProjectId,
     debugIds: readonly string[],
   ) {
     if (debugIds.length === 0) return []
+    const db = yield* Db
     const rows = yield* db
       .select({ debugId: artifactBundleFiles.debugId, content: artifactBlobs.content })
       .from(artifactBundleFiles)
@@ -98,6 +94,7 @@ export const makeBundleOps = ({ db, database }: BundleOpsDeps) => ({
     return bundles
   }),
   listBundles: Effect.fn("ArtifactStore.listBundles")(function* (request: ListBundlesRequest) {
+    const db = yield* Db
     const rows = yield* db
       .select({
         ...summaryColumns,
@@ -141,6 +138,7 @@ export const makeBundleOps = ({ db, database }: BundleOpsDeps) => ({
     bundleId: string,
   ) {
     if (!isUuid(bundleId)) return Option.none()
+    const db = yield* Db
     const [row] = yield* db
       .select({ ...summaryColumns, content: artifactBlobs.content })
       .from(artifactBundles)
@@ -170,9 +168,10 @@ export const makeBundleOps = ({ db, database }: BundleOpsDeps) => ({
     bundleId: string,
   ) {
     if (!isUuid(bundleId)) return false
+    const database = yield* Database
     return yield* database.transaction(
       Effect.gen(function* () {
-        const tx = yield* Db
+        const tx = yield* TxDb
         const links = yield* tx
           .select({ projectId: artifactBundleProjects.projectId })
           .from(artifactBundleProjects)
@@ -211,6 +210,7 @@ export const makeBundleOps = ({ db, database }: BundleOpsDeps) => ({
     )
   }),
   prune: Effect.fn("ArtifactStore.prune")(function* (now: Date) {
+    const db = yield* Db
     const chunkCutoff = DateTime.toDate(
       DateTime.subtract(DateTime.fromDateUnsafe(now), {
         hours: ARTIFACTS_CHUNK_RETENTION_HOURS,
@@ -241,4 +241,4 @@ export const makeBundleOps = ({ db, database }: BundleOpsDeps) => ({
     )
     return { chunks, bundles }
   }),
-})
+}

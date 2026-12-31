@@ -2,7 +2,7 @@ import { CorruptError, type UnavailableError } from "@watchpost/failure"
 import { groupReleases, issues } from "@watchpost/issues/db/schema"
 import { Db, TxDb, atDatabase, toDate, toNullableDate } from "@watchpost/postgres"
 import type { OrganizationId } from "@watchpost/projects"
-import { and, desc, eq, ne, sql } from "drizzle-orm"
+import { and, desc, eq, exists, inArray, ne, sql } from "drizzle-orm"
 import { Effect, Option } from "effect"
 
 import type {
@@ -11,7 +11,7 @@ import type {
   OrganizationRelease,
   UpdateReleaseInput,
 } from "../service.ts"
-import { releaseProjects, releases } from "../tables.ts"
+import { releaseCommits, releaseProjects, releases } from "../tables.ts"
 import {
   decodeReleaseId,
   findOrgReleaseId,
@@ -137,11 +137,23 @@ export const orgReleaseOps = {
           eq(releases.organizationId, organizationId),
           ne(releases.id, target.value.id),
           sql`coalesce(${releases.releasedAt}, ${releases.createdAt}) <= ${startDate}`,
-          sql`exists (select 1 from release_commits where release_commits.release_id = ${releases.id})`,
-          sql`exists (select 1 from release_projects where release_projects.release_id = ${releases.id} and release_projects.project_id in (${sql.join(
-            projectIds.map((projectId) => sql`${projectId}`),
-            sql`, `,
-          )}))`,
+          exists(
+            db
+              .select({ value: sql`1` })
+              .from(releaseCommits)
+              .where(eq(releaseCommits.releaseId, releases.id)),
+          ),
+          exists(
+            db
+              .select({ value: sql`1` })
+              .from(releaseProjects)
+              .where(
+                and(
+                  eq(releaseProjects.releaseId, releases.id),
+                  inArray(releaseProjects.projectId, projectIds),
+                ),
+              ),
+          ),
         ),
       )
       .orderBy(sql`coalesce(${releases.releasedAt}, ${releases.createdAt}) desc`, desc(releases.id))

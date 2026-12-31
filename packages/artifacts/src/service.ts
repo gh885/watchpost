@@ -6,6 +6,7 @@ import type {
   TooLargeError,
   UnavailableError,
 } from "@watchpost/failure"
+import type { Database, Db } from "@watchpost/postgres"
 import type { OrganizationId, ProjectId } from "@watchpost/projects"
 import type { Page } from "@watchpost/wire"
 import { Context, type Effect, type Option } from "effect"
@@ -58,29 +59,29 @@ export class ArtifactStore extends Context.Service<
     readonly missingChunks: (
       organizationId: OrganizationId,
       checksums: readonly Checksum[],
-    ) => Effect.Effect<readonly Checksum[], ArtifactError>
+    ) => Effect.Effect<readonly Checksum[], ArtifactError, Db>
     readonly saveChunks: (
       organizationId: OrganizationId,
       chunks: readonly StoredChunk[],
-    ) => Effect.Effect<number, ArtifactError>
+    ) => Effect.Effect<number, ArtifactError, Db>
     readonly assemble: (
       request: AssembleRequest,
-    ) => Effect.Effect<AssembleResult, ArtifactError | TooLargeError>
+    ) => Effect.Effect<AssembleResult, ArtifactError | TooLargeError, Db | Database>
     readonly bundlesForDebugIds: (
       projectId: ProjectId,
       debugIds: readonly string[],
-    ) => Effect.Effect<readonly ResolvedBundle[], ArtifactError>
+    ) => Effect.Effect<readonly ResolvedBundle[], ArtifactError, Db>
     readonly listBundles: (
       request: ListBundlesRequest,
-    ) => Effect.Effect<Page<ArtifactBundle>, ArtifactError>
+    ) => Effect.Effect<Page<ArtifactBundle>, ArtifactError, Db>
     readonly bundleDetail: (
       projectId: ProjectId,
       bundleId: string,
-    ) => Effect.Effect<Option.Option<ArtifactBundleDetail>, ArtifactError>
+    ) => Effect.Effect<Option.Option<ArtifactBundleDetail>, ArtifactError, Db>
     readonly deleteBundle: (
       projectId: ProjectId,
       bundleId: string,
-    ) => Effect.Effect<boolean, ArtifactError>
-    readonly prune: (now: Date) => Effect.Effect<PruneResult, ArtifactError>
+    ) => Effect.Effect<boolean, ArtifactError, Database>
+    readonly prune: (now: Date) => Effect.Effect<PruneResult, ArtifactError, Db>
   }
 >()("watchpost/artifacts/ArtifactStore") {}

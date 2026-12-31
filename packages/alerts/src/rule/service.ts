@@ -69,7 +69,7 @@ export class AlertStore extends Context.Service<
     readonly lastFiredAtBatch: (
       pairs: readonly RuleIssuePair[],
     ) => Effect.Effect<ReadonlyMap<string, number>, AlertStoreError, Db>
-    readonly record: (input: HitInput) => Effect.Effect<void, AlertStoreError, TxDb>
+    readonly record: (input: HitInput) => Effect.Effect<boolean, AlertStoreError, TxDb>
     readonly pruneHits: (
       before: Date,
       batchSize: number,

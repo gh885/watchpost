@@ -1,5 +1,6 @@
 import { faker } from "@faker-js/faker"
 import { OrganizationIdSchema, ProjectIdSchema } from "@watchpost/contract"
+import { Database } from "@watchpost/postgres"
 import type { CommitPatchInput, ReleaseCommitInput, ReleaseStatus } from "@watchpost/releases"
 import { ReleaseStore } from "@watchpost/releases/service"
 import { DateTime, Effect, Option, Schema } from "effect"
@@ -109,6 +110,7 @@ const makeCommitId = () => faker.string.hexadecimal({ length: 40, casing: "lower
 
 export const seedReleases = Effect.fn("demo.seedReleases")(function* (identity: DemoIdentity) {
   const store = yield* ReleaseStore
+  const database = yield* Database
   const organizationId = yield* decodeOrganizationId(identity.organizationId).pipe(Effect.orDie)
   const projectIds = yield* Effect.forEach(
     DEMO_PROJECTS,
@@ -140,7 +142,7 @@ export const seedReleases = Effect.fn("demo.seedReleases")(function* (identity: 
       committedAt: Option.some(releasedAt - (definition.commits.length - index) * 3_600),
       patchSet: commit.files,
     }))
-    commitTotal += yield* store.setCommits(release.id, commits)
+    commitTotal += yield* database.transaction(store.setCommits(release.id, commits))
 
     for (const environment of ["staging", "production"] as const) {
       const finished = environment === "production" ? releasedAt : releasedAt - 4 * 3_600

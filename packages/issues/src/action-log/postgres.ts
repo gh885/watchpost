@@ -1,5 +1,6 @@
 import {
   Db,
+  TxDb,
   type Queryable,
   atDatabase,
   atDecode,
@@ -175,7 +176,7 @@ const countOccurrencesBatch = Effect.fn("ActionLog.countOccurrencesBatch")(funct
     sql`, `,
   )
   const result = yield* (yield* Db)
-    .execute<{ readonly idx: number; readonly value: number }>(
+    .execute(
       sql`select q.idx::int as idx, count(l.id)::int as value
           from (values ${values}) as q(idx, issue_id, since, env)
           left join ${issueActionLog} l
@@ -186,11 +187,22 @@ const countOccurrencesBatch = Effect.fn("ActionLog.countOccurrencesBatch")(funct
           group by q.idx`,
     )
     .pipe(atDatabase)
+  const rows = yield* decodeRows(Schema.Struct({ idx: Schema.Int, value: Schema.Int }))(result.rows)
   const counts = Array.from({ length: queries.length }, () => 0)
-  for (const row of result.rows) {
+  for (const row of rows) {
     if (row.idx >= 0 && row.idx < counts.length) counts[row.idx] = row.value
   }
   return counts
+})
+
+const lockConsumer = Effect.fn("ActionLog.lockConsumer")(function* (name: string) {
+  const result = yield* (yield* TxDb)
+    .execute(
+      sql`select pg_try_advisory_xact_lock(hashtextextended(${`action-log:${name}`}, 0)) as locked`,
+    )
+    .pipe(atDatabase)
+  const rows = yield* decodeRows(Schema.Struct({ locked: Schema.Boolean }))(result.rows)
+  return rows.some((row) => row.locked)
 })
 
 const cursor = Effect.fn("ActionLog.cursor")(function* (name: string) {
@@ -214,6 +226,7 @@ const advance = Effect.fn("ActionLog.advance")(function* (name: string, position
     .onConflictDoUpdate({
       target: actionLogCursors.name,
       set: { ...values, updatedAt: sql`now()` },
+      setWhere: sql`${actionLogCursors.actionId} < ${position.id}`,
     })
     .pipe(atDatabase)
 })
@@ -243,6 +256,7 @@ export const actionLogLayer = Layer.succeed(
   ActionLog.of({
     read,
     listForIssue,
+    lockConsumer,
     cursor,
     countOccurrences,
     countOccurrencesBatch,

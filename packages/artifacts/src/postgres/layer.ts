@@ -1,29 +1,24 @@
-import { Database, Db } from "@watchpost/postgres"
 import { Effect, Layer } from "effect"
 import { Digest, SecureRandom } from "effect/crypto"
 
 import { ArtifactStore } from "../service.ts"
 import { makeAssembleOps } from "./assemble.ts"
-import { makeBundleOps } from "./bundles.ts"
+import { bundleOps } from "./bundles.ts"
 
 export const artifactStoreLayer = (options: { readonly retentionDays: number }) =>
   Layer.effect(
     ArtifactStore,
     Effect.gen(function* () {
-      const db = yield* Db
-      const database = yield* Database
       const digest = yield* Digest.Digest
       const random = yield* SecureRandom.SecureRandom
 
       return ArtifactStore.of({
         ...makeAssembleOps({
-          db,
-          database,
           digest,
           random,
           retentionDays: options.retentionDays,
         }),
-        ...makeBundleOps({ db, database }),
+        ...bundleOps,
       })
     }),
   )

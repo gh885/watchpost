@@ -13,7 +13,8 @@ import {
   type Queryable,
 } from "@watchpost/postgres"
 import { and, desc, eq, sql } from "drizzle-orm"
-import { Effect, Layer, Option, Schema } from "effect"
+import { createSelectSchema } from "drizzle-orm/effect-schema"
+import { Effect, Layer, Option, Schema, Struct } from "effect"
 
 import { AlertActionSchema } from "../channel/model.ts"
 import { alertHits, alertRules } from "../rule/tables.ts"
@@ -24,12 +25,10 @@ import { notificationOutbox } from "./tables.ts"
 const decodeDeliveryFirst = decodeFirst(DeliveryRecordSchema)
 const decodeDeliveries = decodeRows(DeliveryRecordSchema)
 const decodeClaimed = decodeRow(
-  Schema.Struct({
-    id: Schema.String,
-    attempts: Schema.Int,
+  createSelectSchema(notificationOutbox, {
     target: AlertActionSchema,
     payload: NotificationPayloadSchema,
-  }),
+  }).mapFields(Struct.pick(["id", "attempts", "target", "payload"])),
 )
 const encodePayload = Schema.encodeEffect(NotificationPayloadSchema)
 const encodeActions = Schema.encodeEffect(Schema.Array(AlertActionSchema))
@@ -88,47 +87,44 @@ export const enqueue = Effect.fn("alerts.enqueue")(function* (
     .pipe(atDatabase)
 })
 
-export const notificationOutboxLayer = Layer.effect(
+export const notificationOutboxLayer = Layer.succeed(
   NotificationOutbox,
-  Effect.gen(function* () {
-    const connection = yield* Db
-    return NotificationOutbox.of({
-      ...deliveryLeaseOps(connection, notificationOutbox, {
-        spanPrefix: "NotificationOutbox",
-        decode: decodeClaimed,
-      }),
-      deliveries: Effect.fn("NotificationOutbox.deliveries")(function* (projectId, query) {
-        return yield* deliveryBaseQuery(yield* Db)
-          .where(
-            and(
-              eq(alertHits.projectId, projectId),
-              whenSome(query.state, (state) => eq(notificationOutbox.state, state)),
-            ),
-          )
-          .orderBy(desc(notificationOutbox.createdAt), desc(notificationOutbox.id))
-          .limit(query.limit)
-          .pipe(atDatabase, Effect.flatMap(decodeDeliveries))
-      }),
-      retry: Effect.fn("NotificationOutbox.retry")(function* (projectId, deliveryId) {
-        const db = yield* Db
-        const updated = yield* db
-          .update(notificationOutbox)
-          .set(LEASE_RESET_VALUES)
-          .where(
-            and(
-              eq(notificationOutbox.id, deliveryId),
-              eq(notificationOutbox.state, "failed"),
-              sql`exists (select 1 from ${alertHits} where ${alertHits.id} = ${notificationOutbox.hitId} and ${alertHits.projectId} = ${projectId})`,
-              sql`exists (select 1 from ${alertRules} where ${alertRules.id} = ${notificationOutbox.ruleId})`,
-            ),
-          )
-          .pipe(atDatabase)
-        if ((updated.rowCount ?? 0) === 0) return Option.none()
-        return yield* deliveryBaseQuery(db)
-          .where(eq(notificationOutbox.id, deliveryId))
-          .limit(1)
-          .pipe(atDatabase, Effect.flatMap(decodeDeliveryFirst))
-      }),
-    })
+  NotificationOutbox.of({
+    ...deliveryLeaseOps(notificationOutbox, {
+      spanPrefix: "NotificationOutbox",
+      decode: decodeClaimed,
+    }),
+    deliveries: Effect.fn("NotificationOutbox.deliveries")(function* (projectId, query) {
+      return yield* deliveryBaseQuery(yield* Db)
+        .where(
+          and(
+            eq(alertHits.projectId, projectId),
+            whenSome(query.state, (state) => eq(notificationOutbox.state, state)),
+          ),
+        )
+        .orderBy(desc(notificationOutbox.createdAt), desc(notificationOutbox.id))
+        .limit(query.limit)
+        .pipe(atDatabase, Effect.flatMap(decodeDeliveries))
+    }),
+    retry: Effect.fn("NotificationOutbox.retry")(function* (projectId, deliveryId) {
+      const db = yield* Db
+      const updated = yield* db
+        .update(notificationOutbox)
+        .set(LEASE_RESET_VALUES)
+        .where(
+          and(
+            eq(notificationOutbox.id, deliveryId),
+            eq(notificationOutbox.state, "failed"),
+            sql`exists (select 1 from ${alertHits} where ${alertHits.id} = ${notificationOutbox.hitId} and ${alertHits.projectId} = ${projectId})`,
+            sql`exists (select 1 from ${alertRules} where ${alertRules.id} = ${notificationOutbox.ruleId})`,
+          ),
+        )
+        .pipe(atDatabase)
+      if ((updated.rowCount ?? 0) === 0) return Option.none()
+      return yield* deliveryBaseQuery(db)
+        .where(eq(notificationOutbox.id, deliveryId))
+        .limit(1)
+        .pipe(atDatabase, Effect.flatMap(decodeDeliveryFirst))
+    }),
   }),
 )

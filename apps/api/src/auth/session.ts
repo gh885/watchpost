@@ -12,6 +12,7 @@ import {
   type IdentityError,
   type TokenError,
 } from "@watchpost/identity/service"
+import type { Db } from "@watchpost/postgres"
 import type { OrganizationId, ProjectId } from "@watchpost/projects"
 import { Effect, Option, Redacted } from "effect"
 import { HttpServerRequest } from "effect/http"
@@ -51,7 +52,7 @@ export const authenticateCaller = Effect.fnUntraced(function* (
 ): Effect.fn.Return<
   AuthenticatedCaller,
   UnauthenticatedError | IdentityError | TokenError,
-  HttpServerRequest.HttpServerRequest | Identity | TokenStore
+  HttpServerRequest.HttpServerRequest | Identity | TokenStore | Db
 > {
   if (token.length > 0) {
     return {

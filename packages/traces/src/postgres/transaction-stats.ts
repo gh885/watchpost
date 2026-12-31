@@ -92,7 +92,7 @@ const querySeries = Effect.fnUntraced(function* (
   const bucket = sql`date_bin(make_interval(secs => ${intervalSeconds}), ${spans.startTimestamp}, to_timestamp(0))`
   const rows = yield* db
     .select({
-      timestamp: sql<number>`extract(epoch from ${bucket})::int`.mapWith(Number),
+      timestamp: sql<number>`extract(epoch from ${bucket})::double precision`.mapWith(Number),
       ...latencyColumns,
     })
     .from(spans)

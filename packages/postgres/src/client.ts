@@ -10,7 +10,10 @@ const PING_TIMEOUT = Duration.seconds(2)
 
 export type Connection = Effect.Success<ReturnType<typeof PostgresDrizzle.makeWithDefaults>>
 
-export type Queryable = Pick<Connection, "insert" | "select" | "update" | "delete" | "execute">
+export type Queryable = Pick<
+  Connection,
+  "insert" | "select" | "update" | "delete" | "execute" | "$with" | "with"
+>
 
 export class Db extends Context.Service<Db, Queryable>()("watchpost/postgres/Db") {}
 

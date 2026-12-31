@@ -1,0 +1,79 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "2268c5fc-bb04-474c-8cf2-144b08e02dc6",
+  "prevIds": ["b6c1e728-6089-4687-b894-6ae18117a818"],
+  "footprints": [
+    {
+      "statementType": "alter_column",
+      "statementTarget": ["column", "public", "events", "id"],
+      "writes": ["s|colprop|public.events.id.default"],
+      "reads": ["n|tbl|public.events", "n|sch|public", "n|col|public.events.id"],
+      "sqlHash": "f8f085e15b32afc7"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": ["column", "public", "ingest_error_inbox", "id"],
+      "writes": ["s|colprop|public.ingest_error_inbox.id.default"],
+      "reads": [
+        "n|tbl|public.ingest_error_inbox",
+        "n|sch|public",
+        "n|col|public.ingest_error_inbox.id"
+      ],
+      "sqlHash": "e91a9e77f1aa0d23"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": ["column", "public", "ingest_item_inbox", "id"],
+      "writes": ["s|colprop|public.ingest_item_inbox.id.default"],
+      "reads": [
+        "n|tbl|public.ingest_item_inbox",
+        "n|sch|public",
+        "n|col|public.ingest_item_inbox.id"
+      ],
+      "sqlHash": "56c56faf9754090e"
+    },
+    {
+      "statementType": "alter_column",
+      "statementTarget": ["column", "public", "ingest_transaction_inbox", "id"],
+      "writes": ["s|colprop|public.ingest_transaction_inbox.id.default"],
+      "reads": [
+        "n|tbl|public.ingest_transaction_inbox",
+        "n|sch|public",
+        "n|col|public.ingest_transaction_inbox.id"
+      ],
+      "sqlHash": "b05041b35fbf9a86"
+    }
+  ],
+  "deltas": [
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"events\",\"id\"]",
+      "set": {
+        "default": "uuidv7()"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"ingest_error_inbox\",\"id\"]",
+      "set": {
+        "default": "uuidv7()"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"ingest_item_inbox\",\"id\"]",
+      "set": {
+        "default": "uuidv7()"
+      }
+    },
+    {
+      "op": "alter",
+      "key": "columns\u0000[\"public\",\"ingest_transaction_inbox\",\"id\"]",
+      "set": {
+        "default": "uuidv7()"
+      }
+    }
+  ]
+}

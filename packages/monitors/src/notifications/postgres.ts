@@ -65,47 +65,44 @@ export const enqueueMonitorNotifications = Effect.fn("monitors.enqueueNotificati
     .pipe(atDatabase)
 })
 
-export const monitorNotificationOutboxLayer = Layer.effect(
+export const monitorNotificationOutboxLayer = Layer.succeed(
   MonitorNotificationOutbox,
-  Effect.gen(function* () {
-    const connection = yield* Db
-    return MonitorNotificationOutbox.of({
-      ...deliveryLeaseOps(connection, monitorNotifications, {
-        spanPrefix: "MonitorNotificationOutbox",
-        decode: decodeClaimed,
-      }),
+  MonitorNotificationOutbox.of({
+    ...deliveryLeaseOps(monitorNotifications, {
+      spanPrefix: "MonitorNotificationOutbox",
+      decode: decodeClaimed,
+    }),
 
-      listByMonitor: Effect.fn("MonitorNotificationOutbox.listByMonitor")(
-        function* (projectId, monitorId, limit) {
-          const rows = yield* (yield* Db)
-            .select({
-              id: monitorNotifications.id,
-              projectId: monitorNotifications.projectId,
-              monitorKind: monitorNotifications.monitorKind,
-              monitorId: monitorNotifications.monitorId,
-              incidentId: monitorNotifications.incidentId,
-              event: monitorNotifications.event,
-              target: monitorNotifications.target,
-              state: monitorNotifications.state,
-              attempts: monitorNotifications.attempts,
-              lastError: monitorNotifications.lastError,
-              availableAt: epochOf(monitorNotifications.availableAt),
-              createdAt: epochOf(monitorNotifications.createdAt),
-              deliveredAt: epochOfNullable(monitorNotifications.deliveredAt),
-            })
-            .from(monitorNotifications)
-            .where(
-              and(
-                eq(monitorNotifications.projectId, projectId),
-                eq(monitorNotifications.monitorId, monitorId),
-              ),
-            )
-            .orderBy(desc(monitorNotifications.createdAt), desc(monitorNotifications.id))
-            .limit(limit)
-            .pipe(atDatabase)
-          return yield* decodeDeliveries(rows)
-        },
-      ),
-    })
+    listByMonitor: Effect.fn("MonitorNotificationOutbox.listByMonitor")(
+      function* (projectId, monitorId, limit) {
+        const rows = yield* (yield* Db)
+          .select({
+            id: monitorNotifications.id,
+            projectId: monitorNotifications.projectId,
+            monitorKind: monitorNotifications.monitorKind,
+            monitorId: monitorNotifications.monitorId,
+            incidentId: monitorNotifications.incidentId,
+            event: monitorNotifications.event,
+            target: monitorNotifications.target,
+            state: monitorNotifications.state,
+            attempts: monitorNotifications.attempts,
+            lastError: monitorNotifications.lastError,
+            availableAt: epochOf(monitorNotifications.availableAt),
+            createdAt: epochOf(monitorNotifications.createdAt),
+            deliveredAt: epochOfNullable(monitorNotifications.deliveredAt),
+          })
+          .from(monitorNotifications)
+          .where(
+            and(
+              eq(monitorNotifications.projectId, projectId),
+              eq(monitorNotifications.monitorId, monitorId),
+            ),
+          )
+          .orderBy(desc(monitorNotifications.createdAt), desc(monitorNotifications.id))
+          .limit(limit)
+          .pipe(atDatabase)
+        return yield* decodeDeliveries(rows)
+      },
+    ),
   }),
 )

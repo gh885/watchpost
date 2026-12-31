@@ -1,6 +1,6 @@
 import { type Queryable, atDatabase, nowEpochSeconds, toDate, whenSome } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects"
-import { and, count, countDistinct, eq, gte, inArray, lt, sql } from "drizzle-orm"
+import { and, count, countDistinct, eq, gte, inArray, isNotNull, lt, sql } from "drizzle-orm"
 import { Duration, Effect, Option } from "effect"
 
 import { decodeIssue } from "../codecs.ts"
@@ -125,17 +125,19 @@ const collectSourceStats = Effect.fnUntraced(function* (
     .from(source)
     .where(and(scope, gte(source.timestamp, toDate(startSeconds)), lt(source.timestamp, end)))
     .groupBy(source.issueId, bucketExpr)
-  const userRows = yield* db
+  const periodRows = yield* db
     .select({
       issueId: source.issueId,
-      users: countDistinct(source.userKey),
-      periodEvents: sql<number>`count(*) filter (where ${period})`.mapWith(Number),
-      periodUsers: sql<number>`count(distinct ${source.userKey}) filter (where ${period})`.mapWith(
-        Number,
-      ),
+      periodEvents: count(),
+      periodUsers: countDistinct(source.userKey),
     })
     .from(source)
-    .where(scope)
+    .where(and(scope, period))
+    .groupBy(source.issueId)
+  const userRows = yield* db
+    .select({ issueId: source.issueId, users: countDistinct(source.userKey) })
+    .from(source)
+    .where(and(scope, isNotNull(source.userKey)))
     .groupBy(source.issueId)
   for (const row of trendRows) {
     const entry = stats.get(row.issueId)
@@ -143,13 +145,16 @@ const collectSourceStats = Effect.fnUntraced(function* (
       entry.trend[row.bucket] = (entry.trend[row.bucket] ?? 0) + row.events
     }
   }
-  for (const row of userRows) {
+  for (const row of periodRows) {
     const entry = stats.get(row.issueId)
     if (entry !== undefined) {
-      entry.users += row.users
       entry.periodEvents += row.periodEvents
       entry.periodUsers += row.periodUsers
     }
+  }
+  for (const row of userRows) {
+    const entry = stats.get(row.issueId)
+    if (entry !== undefined) entry.users += row.users
   }
 })
 

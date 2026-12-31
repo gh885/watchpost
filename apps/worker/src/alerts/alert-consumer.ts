@@ -1,6 +1,7 @@
 import {
   AlertConditionSchema,
   evaluate,
+  isThrottled,
   matchesEnvironment,
   type AlertRule,
   type Occurrence,
@@ -8,7 +9,6 @@ import {
 import { AlertStore, ruleIssueKey, type HitInput } from "@watchpost/alerts/service"
 import { IssueActionSchema, type RecordedAction } from "@watchpost/issues"
 import { ActionLog, type OccurrenceCountQuery } from "@watchpost/issues/service"
-import { Database } from "@watchpost/postgres"
 import { nowEpochSeconds } from "@watchpost/runtime/runtime"
 import { Effect, Metric, Option } from "effect"
 
@@ -55,16 +55,6 @@ const toOccurrence = ({ action }: RecordedAction): Option.Option<Occurrence> =>
 const frequencyKeyOf = (query: OccurrenceCountQuery): string =>
   `${query.issueId}\u0000${String(query.since)}\u0000${Option.getOrElse(query.environment, () => "")}`
 
-const isThrottled = (
-  lastFired: ReadonlyMap<string, number>,
-  stateKey: string,
-  throttleSeconds: number,
-  now: number,
-): boolean => {
-  const previous = lastFired.get(stateKey)
-  return previous !== undefined && now - previous < throttleSeconds
-}
-
 const buildCandidates = (
   recorded: readonly RecordedAction[],
   rulesByProject: ReadonlyMap<string, readonly AlertRule[]>,
@@ -97,7 +87,14 @@ const prefetchFrequencyCounts = Effect.fnUntraced(function* (
   for (const candidate of candidates) {
     const condition = candidate.rule.condition
     if (!AlertConditionSchema.guards.event_frequency(condition)) continue
-    if (isThrottled(lastFired, candidate.stateKey, candidate.rule.throttle_seconds, now)) continue
+    if (
+      isThrottled(
+        Option.fromUndefinedOr(lastFired.get(candidate.stateKey)),
+        candidate.rule.throttle_seconds,
+        now,
+      )
+    )
+      continue
     const query: OccurrenceCountQuery = {
       issueId: candidate.occurrence.issueId,
       since: candidate.entry.position.occurredAt - condition.window_seconds,
@@ -125,7 +122,6 @@ export const alertConsumer = (options: { readonly pollMilliseconds: number }) =>
     pollMilliseconds: options.pollMilliseconds,
     process: Effect.fnUntraced(function* (recorded) {
       const alerts = yield* AlertStore
-      const database = yield* Database
       const now = yield* nowEpochSeconds
       const projectIds = [
         ...new Set(
@@ -134,11 +130,11 @@ export const alertConsumer = (options: { readonly pollMilliseconds: number }) =>
           ),
         ),
       ]
-      if (projectIds.length === 0) return
+      if (projectIds.length === 0) return []
 
       const rulesByProject = yield* alerts.rulesForProjects(projectIds)
       const candidates = buildCandidates(recorded, rulesByProject)
-      if (candidates.length === 0) return
+      if (candidates.length === 0) return []
 
       const lastFired = new Map<string, number>(
         yield* alerts.lastFiredAtBatch(
@@ -170,7 +166,6 @@ export const alertConsumer = (options: { readonly pollMilliseconds: number }) =>
           now,
         })
         if (Option.isNone(decision)) continue
-        lastFired.set(candidate.stateKey, now)
         hits.push({
           ruleId: candidate.rule.id,
           ruleName: candidate.rule.name,
@@ -185,17 +180,24 @@ export const alertConsumer = (options: { readonly pollMilliseconds: number }) =>
         })
       }
 
-      if (hits.length === 0) return
-      yield* database.transaction(
-        Effect.forEach(hits, (hit) => alerts.record(hit), { concurrency: 1 }),
-      )
+      const recordedHits: HitInput[] = []
       for (const hit of hits) {
-        yield* Metric.update(fired, hit.condition.type)
-        yield* Effect.logInfo("告警命中", {
-          rule: hit.ruleName,
-          issueId: hit.issueId,
-          condition: hit.condition.type,
-        })
+        if (yield* alerts.record(hit)) recordedHits.push(hit)
       }
+      return recordedHits
     }),
+    afterAdvance: (_entries, hits: readonly HitInput[]) =>
+      Effect.forEach(
+        hits,
+        (hit) =>
+          Effect.gen(function* () {
+            yield* Metric.update(fired, hit.condition.type)
+            yield* Effect.logInfo("告警命中", {
+              rule: hit.ruleName,
+              issueId: hit.issueId,
+              condition: hit.condition.type,
+            })
+          }),
+        { discard: true, concurrency: 1 },
+      ),
   })
