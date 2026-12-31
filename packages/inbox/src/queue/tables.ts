@@ -21,6 +21,12 @@ import { INGEST_ITEM_TYPE_VALUES, IngestItemPayloadSchema } from "./item-model.t
 import { EventPayloadSchema, type EventTopic } from "./model.ts"
 
 const INBOX_STATE_VALUES = ["pending", "processing", "failed"] as const
+const inboxStateList = sql
+  .join(
+    INBOX_STATE_VALUES.map((value) => sql`${value}`),
+    sql`, `,
+  )
+  .inlineParams()
 
 const inboxQueueIndexes = (
   prefix: string,
@@ -46,10 +52,7 @@ const inboxQueueChecks = (
   tableName: string,
   table: { readonly state: AnyPgColumn; readonly attempts: AnyPgColumn },
 ) => [
-  check(
-    `${tableName}_state_check`,
-    sql`${table.state} in (${sql.raw(INBOX_STATE_VALUES.map((value) => `'${value}'`).join(", "))})`,
-  ),
+  check(`${tableName}_state_check`, sql`${table.state} in (${inboxStateList})`),
   check(`${tableName}_attempts_check`, sql`${table.attempts} >= 0`),
 ]
 
