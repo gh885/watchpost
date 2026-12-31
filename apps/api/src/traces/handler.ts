@@ -1,5 +1,4 @@
 import {
-  CurrentProject,
   api,
   type TraceFilterQuery,
   type ListTracesArgs,
@@ -83,14 +82,11 @@ export const tracesHandlers = HttpApiBuilder.group(api, "traces", (handlers) =>
     })
 
     return handlers.handleAll({
-      listTraces: Effect.fn("traces.list")(function* ({ query }) {
-        const projectId = yield* CurrentProject
+      listTraces: Effect.fn("traces.list")(function* ({ params: { projectId }, query }) {
         return yield* loadTracePage([projectId], [projectId], query)
       }),
-      getTrace: Effect.fn("traces.get")(function* ({ params }) {
-        const projectId = yield* CurrentProject
-        yield* Effect.annotateCurrentSpan({ traceId: params.traceId })
-        return yield* loadTraceDetail([projectId], params.traceId)
+      getTrace: Effect.fn("traces.get")(function* ({ params: { projectId, traceId } }) {
+        return yield* loadTraceDetail([projectId], traceId)
       }),
       listOrganizationTraces: Effect.fn("traces.listOrganization")(function* ({ params, query }) {
         yield* Effect.annotateCurrentSpan({ organizationId: params.organizationId })
@@ -106,8 +102,10 @@ export const tracesHandlers = HttpApiBuilder.group(api, "traces", (handlers) =>
         const readable = yield* readableOrganizationEventProjectIds(params.organizationId)
         return yield* loadTraceDetail(readable, params.traceId)
       }),
-      listTransactions: Effect.fn("traces.listTransactions")(function* ({ query }) {
-        const projectId = yield* CurrentProject
+      listTransactions: Effect.fn("traces.listTransactions")(function* ({
+        params: { projectId },
+        query,
+      }) {
         const { filters } = yield* traceWindow(query)
         const page = yield* traces.listTransactions(projectId, {
           ...filters,
@@ -119,8 +117,10 @@ export const tracesHandlers = HttpApiBuilder.group(api, "traces", (handlers) =>
         })
         return { transactions: page.items, nextOffset: page.nextOffset }
       }),
-      getTransactionStats: Effect.fn("traces.transactionStats")(function* ({ query }) {
-        const projectId = yield* CurrentProject
+      getTransactionStats: Effect.fn("traces.transactionStats")(function* ({
+        params: { projectId },
+        query,
+      }) {
         const { now, filters } = yield* traceWindow(query)
         return yield* traces.getTransactionStats(projectId, {
           ...filters,
@@ -129,8 +129,10 @@ export const tracesHandlers = HttpApiBuilder.group(api, "traces", (handlers) =>
           now,
         })
       }),
-      listTransactionEvents: Effect.fn("traces.listTransactionEvents")(function* ({ query }) {
-        const projectId = yield* CurrentProject
+      listTransactionEvents: Effect.fn("traces.listTransactionEvents")(function* ({
+        params: { projectId },
+        query,
+      }) {
         const { filters } = yield* traceWindow(query)
         const page = yield* traces.listTransactionEvents(projectId, {
           ...filters,

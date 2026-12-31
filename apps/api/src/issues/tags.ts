@@ -1,4 +1,4 @@
-import { CurrentProject, api } from "@watchpost/contract"
+import { api } from "@watchpost/contract"
 import { IssueStore } from "@watchpost/issues/service"
 import { Effect, Option } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
@@ -7,9 +7,8 @@ export const getIssueTagValues = HttpApiBuilder.handler(
   api,
   "issues",
   "getIssueTagValues",
-  Effect.fn("issues.tagValues")(function* ({ query }) {
+  Effect.fn("issues.tagValues")(function* ({ params: { projectId }, query }) {
     const store = yield* IssueStore
-    const projectId = yield* CurrentProject
     const result = yield* store.tagValues(
       projectId,
       query.key,
@@ -24,9 +23,8 @@ export const getIssueTagKeys = HttpApiBuilder.handler(
   api,
   "issues",
   "getIssueTagKeys",
-  Effect.fn("issues.tagKeys")(function* ({ query }) {
+  Effect.fn("issues.tagKeys")(function* ({ params: { projectId }, query }) {
     const store = yield* IssueStore
-    const projectId = yield* CurrentProject
     const result = yield* store.tagKeys(
       projectId,
       Option.fromUndefinedOr(query.search),
@@ -40,10 +38,9 @@ export const listIssueTags = HttpApiBuilder.handler(
   api,
   "issues",
   "listIssueTags",
-  Effect.fn("issues.tags")(function* ({ params, query }) {
+  Effect.fn("issues.tags")(function* ({ params: { projectId, issueId: rawIssueId }, query }) {
     const store = yield* IssueStore
-    const projectId = yield* CurrentProject
-    const issueId = yield* store.resolveId(projectId, params.issueId)
+    const issueId = yield* store.resolveId(projectId, rawIssueId)
     yield* Effect.annotateCurrentSpan({ issueId, key: query.key, sort: query.sort })
     return yield* store.tags(projectId, issueId, {
       environment: Option.fromUndefinedOr(query.environment),

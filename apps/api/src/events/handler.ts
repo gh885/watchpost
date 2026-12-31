@@ -1,4 +1,4 @@
-import { CurrentProject, api, isPreviewableImageContentType } from "@watchpost/contract"
+import { api, isPreviewableImageContentType } from "@watchpost/contract"
 import { AttachmentStore, EventStore } from "@watchpost/eventstore/service"
 import { Effect, Option } from "effect"
 import { HttpServerResponse } from "effect/http"
@@ -29,8 +29,7 @@ export const eventsHandlers = HttpApiBuilder.group(api, "events", (handlers) =>
     return handlers
       .handle(
         "listEvents",
-        Effect.fn("events.list")(function* ({ query }) {
-          const projectId = yield* CurrentProject
+        Effect.fn("events.list")(function* ({ params: { projectId }, query }) {
           const page = yield* store.list(projectId, {
             ...eventFilters(query),
             ...pagedQuery(query, pageSize),
@@ -41,52 +40,37 @@ export const eventsHandlers = HttpApiBuilder.group(api, "events", (handlers) =>
       )
       .handle(
         "getRawEvent",
-        Effect.fn("events.raw")(function* ({ params }) {
-          const projectId = yield* CurrentProject
-          yield* Effect.annotateCurrentSpan({ eventId: params.eventId })
-          return (yield* store.get(projectId, params.eventId)).raw
+        Effect.fn("events.raw")(function* ({ params: { projectId, eventId } }) {
+          return (yield* store.get(projectId, eventId)).raw
         }),
       )
       .handle(
         "getEvent",
-        Effect.fn("events.get")(function* ({ params }) {
-          const projectId = yield* CurrentProject
-          yield* Effect.annotateCurrentSpan({ eventId: params.eventId })
-          return yield* store.get(projectId, params.eventId)
+        Effect.fn("events.get")(function* ({ params: { projectId, eventId } }) {
+          return yield* store.get(projectId, eventId)
         }),
       )
       .handle(
         "listEventAttachments",
-        Effect.fn("events.listAttachments")(function* ({ params }) {
-          const projectId = yield* CurrentProject
-          yield* Effect.annotateCurrentSpan({ eventId: params.eventId })
-          return { attachments: yield* attachments.listByEvent(projectId, params.eventId) }
+        Effect.fn("events.listAttachments")(function* ({ params: { projectId, eventId } }) {
+          return { attachments: yield* attachments.listByEvent(projectId, eventId) }
         }),
       )
       .handle(
         "getEventAttachment",
-        Effect.fn("events.getAttachment")(function* ({ params }) {
-          const projectId = yield* CurrentProject
-          yield* Effect.annotateCurrentSpan({
-            eventId: params.eventId,
-            attachmentId: params.attachmentId,
-          })
-          return yield* attachments.get(projectId, params.eventId, params.attachmentId)
+        Effect.fn("events.getAttachment")(function* ({
+          params: { projectId, eventId, attachmentId },
+        }) {
+          return yield* attachments.get(projectId, eventId, attachmentId)
         }),
       )
       .handleRaw(
         "downloadEventAttachment",
-        Effect.fn("events.downloadAttachment")(function* ({ params, query }) {
-          const projectId = yield* CurrentProject
-          yield* Effect.annotateCurrentSpan({
-            eventId: params.eventId,
-            attachmentId: params.attachmentId,
-          })
-          const { attachment, data } = yield* attachments.download(
-            projectId,
-            params.eventId,
-            params.attachmentId,
-          )
+        Effect.fn("events.downloadAttachment")(function* ({
+          params: { projectId, eventId, attachmentId },
+          query,
+        }) {
+          const { attachment, data } = yield* attachments.download(projectId, eventId, attachmentId)
           const inline =
             query.inline === "1" && isPreviewableImageContentType(attachment.content_type)
           return HttpServerResponse.uint8Array(data, {
@@ -105,13 +89,10 @@ export const eventsHandlers = HttpApiBuilder.group(api, "events", (handlers) =>
       )
       .handle(
         "deleteEventAttachment",
-        Effect.fn("events.deleteAttachment")(function* ({ params }) {
-          const projectId = yield* CurrentProject
-          yield* Effect.annotateCurrentSpan({
-            eventId: params.eventId,
-            attachmentId: params.attachmentId,
-          })
-          yield* attachments.remove(projectId, params.eventId, params.attachmentId)
+        Effect.fn("events.deleteAttachment")(function* ({
+          params: { projectId, eventId, attachmentId },
+        }) {
+          yield* attachments.remove(projectId, eventId, attachmentId)
           return { deleted: true }
         }),
       )

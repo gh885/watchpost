@@ -1,4 +1,4 @@
-import { CurrentProject, api } from "@watchpost/contract"
+import { api } from "@watchpost/contract"
 import type { UsageGroupBy } from "@watchpost/inbox"
 import { OutcomeStore } from "@watchpost/inbox/service"
 import { ProjectStore } from "@watchpost/projects/service"
@@ -18,8 +18,7 @@ export const usageHandlers = HttpApiBuilder.group(api, "usage", (handlers) =>
     const projects = yield* ProjectStore
 
     return handlers.handleAll({
-      getUsage: Effect.fn("usage.project")(function* ({ query }) {
-        const projectId = yield* CurrentProject
+      getUsage: Effect.fn("usage.project")(function* ({ params: { projectId }, query }) {
         const range = yield* resolveRange(query)
         const category = Option.fromUndefinedOr(query.category)
         const buckets = yield* outcomes.usage(projectId, {

@@ -3,7 +3,6 @@ import {
   CurrentActor,
   CurrentActorLabel,
   CurrentOrganization,
-  CurrentProject,
   CurrentScopes,
   ProjectIdSchema,
   RequiredScope,
@@ -81,10 +80,9 @@ export const authorization = Layer.effect(
         if (Option.isNone(requiredScope)) return yield* new DeniedError()
         yield* assertScope(scopes, requiredScope.value)
         return yield* httpEffect.pipe(
-          Effect.annotateSpans({ projectId, actor, scopes: scopes.join(",") }),
+          Effect.annotateSpans({ ...route.params, projectId, actor, scopes: scopes.join(",") }),
           Effect.provideService(Database, database),
           Effect.provideService(Db, db),
-          Effect.provideService(CurrentProject, projectId),
           Effect.provideService(CurrentOrganization, project.organizationId),
           Effect.provideService(CurrentActor, actor),
           Effect.provideService(CurrentActorLabel, actorLabel),

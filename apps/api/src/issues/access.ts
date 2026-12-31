@@ -1,17 +1,10 @@
-import { CurrentActor, CurrentProject, type IssueId, type ProjectId } from "@watchpost/contract"
+import { CurrentActor, type IssueId, type ProjectId } from "@watchpost/contract"
 import { IssueStore, type IssueError } from "@watchpost/issues/service"
 import { Database, type Db, type TxDb } from "@watchpost/postgres"
 import { Effect } from "effect"
 
-export const resolveReadableIssue = Effect.fnUntraced(function* (rawIssueId: IssueId) {
-  const store = yield* IssueStore
-  const projectId = yield* CurrentProject
-  const issueId = yield* store.resolveId(projectId, rawIssueId)
-  yield* Effect.annotateCurrentSpan({ issueId })
-  return { projectId, issueId }
-})
-
 export const mutateIssue = Effect.fnUntraced(function* <A>(
+  projectId: ProjectId,
   rawIssueId: IssueId,
   extraSpan: Record<string, unknown>,
   action: (
@@ -22,7 +15,6 @@ export const mutateIssue = Effect.fnUntraced(function* <A>(
 ) {
   const store = yield* IssueStore
   const database = yield* Database
-  const projectId = yield* CurrentProject
   const actorId = yield* CurrentActor
   return yield* database.transaction(
     Effect.gen(function* () {
@@ -34,6 +26,7 @@ export const mutateIssue = Effect.fnUntraced(function* <A>(
 })
 
 export const batchIssues = Effect.fnUntraced(function* (
+  projectId: ProjectId,
   issueIds: readonly IssueId[],
   spanAttrs: Record<string, unknown>,
   action: (
@@ -43,7 +36,6 @@ export const batchIssues = Effect.fnUntraced(function* (
   ) => Effect.Effect<unknown, IssueError, TxDb | Db>,
 ) {
   const database = yield* Database
-  const projectId = yield* CurrentProject
   const actorId = yield* CurrentActor
   const ids = [...new Set(issueIds)]
   yield* Effect.annotateCurrentSpan({ issueIds: ids.length, ...spanAttrs })
