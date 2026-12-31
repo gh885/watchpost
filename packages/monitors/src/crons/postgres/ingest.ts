@@ -1,6 +1,8 @@
 import { atDatabase, epochOf, epochOfNullable, toDate, type Queryable } from "@watchpost/postgres"
 import { and, desc, eq } from "drizzle-orm"
 import { Effect, Option, Result } from "effect"
+import { type SecureRandom } from "effect/crypto"
+import { Hex } from "effect/encoding"
 
 import { DEFAULT_MONITOR_ENVIRONMENT, type MonitorStoreError } from "../../shared.ts"
 import type { CronMonitorConfig } from "../model.ts"
@@ -169,6 +171,7 @@ const findExistingCheckIn = Effect.fnUntraced(function* (
 
 export const executeRecordCheckIn = Effect.fnUntraced(function* (
   db: Queryable,
+  random: SecureRandom.SecureRandom["Service"],
   input: RecordCheckInInput,
 ): Effect.fn.Return<RecordCheckInResult, MonitorStoreError> {
   const monitor = yield* ensureMonitorForCheckIn(db, input)
@@ -230,7 +233,9 @@ export const executeRecordCheckIn = Effect.fnUntraced(function* (
       .pipe(atDatabase)
     savedRow = updated
   } else {
-    const guid = Option.getOrElse(input.checkInId, () => crypto.randomUUID().replaceAll("-", ""))
+    const guid = Option.isSome(input.checkInId)
+      ? input.checkInId.value
+      : Hex.encode(yield* random.randomBytes(16))
     const [inserted] = yield* db
       .insert(cronCheckIns)
       .values({

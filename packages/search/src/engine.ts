@@ -564,14 +564,6 @@ export function createSearchSyntaxParser(
       )
     }
 
-    override checkInvalidLogicalBoolean(_value: unknown): IssueSearchTokenInvalid | null {
-      return null
-    }
-
-    override checkInvalidParen(): IssueSearchTokenInvalid | null {
-      return null
-    }
-
     override checkInvalidFilter(
       filter: FilterType,
       key: KeyToken,

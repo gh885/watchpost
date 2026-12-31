@@ -12,7 +12,7 @@ import {
 } from "drizzle-orm/pg-core"
 import { Schema } from "effect"
 
-import { AuthScopeSchema, type AuthScope } from "../access/permissions.ts"
+import { AuthScopeSchema } from "../access/permissions.ts"
 import { organizations } from "../organization/tables.ts"
 import { users } from "../session/tables.ts"
 
@@ -26,7 +26,7 @@ export const authTokens = snakeCase.table(
     }),
     name: text().notNull(),
     tokenHash: text().notNull().unique(),
-    scopes: text().array().$type<AuthScope>().notNull(),
+    scopes: text().array().notNull(),
     expiresAt: timestamp({ withTimezone: true }),
     enabled: boolean().notNull().default(true),
     createdAt: timestamp({ withTimezone: true }).notNull().defaultNow(),

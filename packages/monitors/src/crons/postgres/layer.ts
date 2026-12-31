@@ -18,7 +18,9 @@ import {
 } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects"
 import { and, desc, eq, isNotNull, lt, ne, sql } from "drizzle-orm"
+import { createSelectSchema } from "drizzle-orm/effect-schema"
 import { DateTime, Effect, Layer, Result, Schema } from "effect"
+import { SecureRandom } from "effect/crypto"
 
 import { CronMonitorIdSchema, type CronMonitorId } from "../model.ts"
 import { parseCronMonitorConfig } from "../schedule.ts"
@@ -37,8 +39,10 @@ import {
   monitorProjection,
 } from "./queries.ts"
 
+const removedMonitorRow = createSelectSchema(cronMonitors, { id: CronMonitorIdSchema })
+
 const decodeRemovedMonitor = decodeRow(
-  Schema.Struct({ id: CronMonitorIdSchema, name: Schema.String }),
+  Schema.Struct({ id: removedMonitorRow.fields.id, name: removedMonitorRow.fields.name }),
 )
 
 const monitorTarget = (projectId: ProjectId, monitorId: CronMonitorId) =>
@@ -97,6 +101,7 @@ export const cronMonitorStoreLayer = Layer.effect(
   CronMonitorStore,
   Effect.gen(function* () {
     const database = yield* Database
+    const random = yield* SecureRandom.SecureRandom
     return CronMonitorStore.of({
       list: Effect.fn("CronMonitorStore.list")(function* (projectId) {
         const db = yield* Db
@@ -278,13 +283,13 @@ export const cronMonitorStoreLayer = Layer.effect(
       ),
 
       recordCheckIn: Effect.fn("CronMonitorStore.recordCheckIn")(function* (input) {
-        return yield* executeRecordCheckIn(yield* TxDb, input)
+        return yield* executeRecordCheckIn(yield* TxDb, random, input)
       }),
 
       sweepMissed: Effect.fn("CronMonitorStore.sweepMissed")(function* (nowSeconds, limit) {
         return yield* database.transaction(
           Effect.gen(function* () {
-            return yield* executeSweepMissed(yield* Db, nowSeconds, limit)
+            return yield* executeSweepMissed(yield* Db, random, nowSeconds, limit)
           }),
         )
       }),

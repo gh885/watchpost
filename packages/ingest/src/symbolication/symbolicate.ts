@@ -1,4 +1,4 @@
-import type { TraceMap } from "@jridgewell/trace-mapping"
+import { type TraceMap, isIgnored } from "@jridgewell/trace-mapping"
 import { VENDOR_MARKERS } from "@watchpost/events"
 import { Option, Result } from "effect"
 
@@ -45,8 +45,12 @@ export const resolveSourcemap = (
   return { kind: "resolved", bundle: bundle.value, trace: trace.success }
 }
 
+const isInApp = (trace: TraceMap, source: string): boolean =>
+  !isIgnored(trace, source) && !VENDOR_MARKERS.some((marker) => source.includes(marker))
+
 const symbolicatedFrame = (
   frame: Frame,
+  trace: TraceMap,
   position: OriginalPosition,
   context: SourceContext,
 ): SymbolicatedFrame => {
@@ -57,7 +61,7 @@ const symbolicatedFrame = (
     abs_path: position.source,
     lineno: position.line,
     colno: position.column + 1,
-    in_app: !VENDOR_MARKERS.some((marker) => position.source.includes(marker)),
+    in_app: isInApp(trace, position.source),
     ...context,
     symbolicated: true,
   }
@@ -94,6 +98,7 @@ export const symbolicateStacktraceWith = (
     if (Option.isNone(context)) fail("source_missing", image.debugId)
     return symbolicatedFrame(
       frame,
+      resolution.trace,
       position.value,
       Option.getOrElse(context, () => EMPTY_CONTEXT),
     )

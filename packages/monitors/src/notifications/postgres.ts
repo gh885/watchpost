@@ -8,10 +8,12 @@ import {
   deliveryLeaseOps,
   epochOf,
   epochOfNullable,
+  leaseQueueStateCounts,
   type Queryable,
 } from "@watchpost/postgres"
 import { and, desc, eq } from "drizzle-orm"
-import { Effect, Layer, Schema } from "effect"
+import { createSelectSchema } from "drizzle-orm/effect-schema"
+import { Effect, Layer, Schema, Struct } from "effect"
 
 import {
   MonitorDeliveryRecordSchema,
@@ -23,12 +25,10 @@ import { monitorNotifications } from "./tables.ts"
 
 const decodeDeliveries = decodeRows(MonitorDeliveryRecordSchema)
 const decodeClaimed = decodeRow(
-  Schema.Struct({
-    id: Schema.String,
-    attempts: Schema.Int,
+  createSelectSchema(monitorNotifications, {
     target: AlertActionSchema,
     payload: MonitorNotificationPayloadSchema,
-  }),
+  }).mapFields(Struct.pick(["id", "attempts", "target", "payload"])),
 )
 const encodePayload = Schema.encodeEffect(MonitorNotificationPayloadSchema)
 
@@ -63,6 +63,12 @@ export const enqueueMonitorNotifications = Effect.fn("monitors.enqueueNotificati
     })
     .pipe(atDatabase)
 })
+
+export const monitorNotificationQueueStats = Effect.fn("MonitorNotificationOutbox.stats")(
+  function* () {
+    return yield* leaseQueueStateCounts(yield* Db, monitorNotifications)
+  },
+)
 
 export const monitorNotificationOutboxLayer = Layer.succeed(
   MonitorNotificationOutbox,

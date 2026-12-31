@@ -1,4 +1,4 @@
-import { assign, initialTransition, setup, transition } from "xstate"
+import { assertEvent, assign, initialTransition, setup, transition } from "xstate"
 
 export type SearchBarEvent =
   | { readonly type: "FOCUS_INPUT" }
@@ -68,77 +68,89 @@ const searchBarMachine = setup({
   types: searchBarTypes,
   guards: {
     isDraftEmpty: ({ context }) => context.draft === "",
-    isValueEmpty: ({ event }) =>
-      (event.type === "CHANGE_DRAFT" || event.type === "EDIT_TEXT_TOKEN") && event.value === "",
-    hasTabs: ({ event }) => event.type === "MOVE_TAB" && event.tabIds.length > 0,
+    isValueEmpty: ({ event }) => {
+      assertEvent(event, ["CHANGE_DRAFT", "EDIT_TEXT_TOKEN"])
+      return event.value === ""
+    },
+    hasTabs: ({ event }) => {
+      assertEvent(event, "MOVE_TAB")
+      return event.tabIds.length > 0
+    },
   },
   actions: {
     resetBrowseIndex: assign({ activeIndex: -1 }),
     resetListIndex: assign({ activeIndex: 0 }),
     clearDraft: assign({ draft: "" }),
     clearDraftOnBlur: assign({
-      draft: ({ context, event }) =>
-        event.type === "BLUR" && event.clearDraft === true ? "" : context.draft,
+      draft: ({ context, event }) => {
+        assertEvent(event, "BLUR")
+        return event.clearDraft === true ? "" : context.draft
+      },
     }),
     setDraftFromValue: assign({
-      draft: ({ context, event }) =>
-        event.type === "CHANGE_DRAFT" || event.type === "EDIT_TEXT_TOKEN"
-          ? event.value
-          : context.draft,
+      draft: ({ event }) => {
+        assertEvent(event, ["CHANGE_DRAFT", "EDIT_TEXT_TOKEN"])
+        return event.value
+      },
     }),
     moveDown: assign({
-      activeIndex: ({ context, event }) =>
-        event.type === "ARROW_DOWN"
-          ? moveIndexDown(context.activeIndex, event.count)
-          : context.activeIndex,
+      activeIndex: ({ context, event }) => {
+        assertEvent(event, "ARROW_DOWN")
+        return moveIndexDown(context.activeIndex, event.count)
+      },
     }),
     moveBrowseUp: assign({
-      activeIndex: ({ context, event }) =>
-        event.type === "ARROW_UP"
-          ? moveBrowseUp(context.activeIndex, event.count)
-          : context.activeIndex,
+      activeIndex: ({ context, event }) => {
+        assertEvent(event, "ARROW_UP")
+        return moveBrowseUp(context.activeIndex, event.count)
+      },
     }),
     moveListUp: assign({
-      activeIndex: ({ context, event }) =>
-        event.type === "ARROW_UP"
-          ? moveListUp(context.activeIndex, event.count)
-          : context.activeIndex,
+      activeIndex: ({ context, event }) => {
+        assertEvent(event, "ARROW_UP")
+        return moveListUp(context.activeIndex, event.count)
+      },
     }),
     hoverItem: assign({
-      activeIndex: ({ context, event }) =>
-        event.type === "HOVER_ITEM" ? event.index : context.activeIndex,
+      activeIndex: ({ event }) => {
+        assertEvent(event, "HOVER_ITEM")
+        return event.index
+      },
     }),
-    applyKeySuggestion: assign({
-      draft: ({ context, event }) =>
-        event.type === "APPLY_KEY_SUGGESTION"
-          ? `${context.draft.trim().startsWith("!") ? "!" : ""}${event.key}:`
-          : context.draft,
-      activeIndex: 0,
+    applyKeySuggestion: assign(({ context, event }) => {
+      assertEvent(event, "APPLY_KEY_SUGGESTION")
+      return {
+        draft: `${context.draft.trim().startsWith("!") ? "!" : ""}${event.key}:`,
+        activeIndex: 0,
+      }
     }),
-    pickPreviewToken: assign({
-      draft: ({ context, event }) =>
-        event.type === "PICK_PREVIEW_TOKEN"
-          ? `${event.negated ? "!" : ""}${event.key}:`
-          : context.draft,
-      activeIndex: 0,
+    pickPreviewToken: assign(({ event }) => {
+      assertEvent(event, "PICK_PREVIEW_TOKEN")
+      return {
+        draft: `${event.negated ? "!" : ""}${event.key}:`,
+        activeIndex: 0,
+      }
     }),
-    beginEditToken: assign({
-      tokenIndex: ({ context, event }) =>
-        event.type === "BEGIN_EDIT_TOKEN" ? event.index : context.tokenIndex,
-      draft: ({ context, event }) =>
-        event.type === "BEGIN_EDIT_TOKEN" ? event.value : context.draft,
-      activeIndex: 0,
+    beginEditToken: assign(({ event }) => {
+      assertEvent(event, "BEGIN_EDIT_TOKEN")
+      return { tokenIndex: event.index, draft: event.value, activeIndex: 0 }
     }),
     openOperator: assign({
-      tokenIndex: ({ context, event }) =>
-        event.type === "OPEN_OPERATOR" ? event.index : context.tokenIndex,
+      tokenIndex: ({ event }) => {
+        assertEvent(event, "OPEN_OPERATOR")
+        return event.index
+      },
     }),
     selectTab: assign({
-      tab: ({ context, event }) => (event.type === "SELECT_TAB" ? event.tab : context.tab),
+      tab: ({ event }) => {
+        assertEvent(event, "SELECT_TAB")
+        return event.tab
+      },
     }),
     moveTab: assign({
       tab: ({ context, event }) => {
-        if (event.type !== "MOVE_TAB" || event.tabIds.length === 0) return context.tab
+        assertEvent(event, "MOVE_TAB")
+        if (event.tabIds.length === 0) return context.tab
         const current = event.tabIds.indexOf(event.activeTab)
         const next =
           event.tabIds[(current + event.direction + event.tabIds.length) % event.tabIds.length]

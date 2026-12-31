@@ -1,5 +1,5 @@
 import { Effect, Option } from "effect"
-import { assign, initialTransition, setup, transition } from "xstate"
+import { assertEvent, assign, initialTransition, setup, transition } from "xstate"
 
 export type DeliveryPolicy = {
   readonly attempts: number
@@ -35,8 +35,10 @@ export const deliveryLifecycleMachine = setup({
   types: deliveryLifecycleTypes,
   guards: {
     isOverBudget: ({ context }) => context.attempts > context.maxAttempts,
-    canRetry: ({ context, event }) =>
-      event.type === "FAILED" && event.retryable && context.attempts < context.maxAttempts,
+    canRetry: ({ context, event }) => {
+      assertEvent(event, "FAILED")
+      return event.retryable && context.attempts < context.maxAttempts
+    },
   },
   actions: {
     computeBackoff: assign({

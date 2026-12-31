@@ -1,5 +1,3 @@
-import { randomUUID } from "node:crypto"
-
 import { NodeRuntime } from "@effect/platform-node"
 import { nowEpochSeconds } from "@watchpost/postgres"
 import {
@@ -45,7 +43,9 @@ export const requestIdMiddleware = HttpMiddleware.make((app) =>
     const request = yield* HttpServerRequest.HttpServerRequest
     const incoming = request.headers["x-request-id"]
     const requestId =
-      incoming !== undefined && REQUEST_ID_PATTERN.test(incoming) ? incoming : randomUUID()
+      incoming !== undefined && REQUEST_ID_PATTERN.test(incoming)
+        ? incoming
+        : yield* (yield* SecureRandom.SecureRandom).uuidV4()
     yield* Effect.annotateCurrentSpan({ "http.request_id": requestId })
     yield* HttpEffect.appendPreResponseHandler((_, response) =>
       Effect.succeed(HttpServerResponse.setHeader(response, "x-request-id", requestId)),

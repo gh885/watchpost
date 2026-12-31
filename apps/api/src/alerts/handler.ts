@@ -33,8 +33,10 @@ export const alertsHandlers = HttpApiBuilder.group(api, "alerts", (handlers) =>
 
     return handlers.handleAll({
       listAlertRules: Effect.fn("alerts.listRules")(function* ({ params: { projectId } }) {
-        const rules = yield* store.allRules(projectId)
-        const stats = yield* store.stats(projectId)
+        const [rules, stats] = yield* Effect.all(
+          [store.allRules(projectId), store.stats(projectId)],
+          { concurrency: 2 },
+        )
         return { rules: rules.map((rule) => toAlertRuleView(rule, stats.get(rule.id))) }
       }),
       createAlertRule: Effect.fn("alerts.createRule")(function* ({

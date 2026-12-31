@@ -120,25 +120,30 @@ const collectSourceStats = Effect.fnUntraced(function* (
     sql<number>`floor((extract(epoch from ${source.timestamp}) - ${startSeconds}) / ${bucket.seconds})::int`.as(
       "trend_bucket",
     )
-  const trendRows = yield* db
-    .select({ issueId: source.issueId, bucket: bucketExpr, events: count() })
-    .from(source)
-    .where(and(scope, gte(source.timestamp, toDate(startSeconds)), lt(source.timestamp, end)))
-    .groupBy(source.issueId, bucketExpr)
-  const periodRows = yield* db
-    .select({
-      issueId: source.issueId,
-      periodEvents: count(),
-      periodUsers: countDistinct(source.userKey),
-    })
-    .from(source)
-    .where(and(scope, period))
-    .groupBy(source.issueId)
-  const userRows = yield* db
-    .select({ issueId: source.issueId, users: countDistinct(source.userKey) })
-    .from(source)
-    .where(and(scope, isNotNull(source.userKey)))
-    .groupBy(source.issueId)
+  const [trendRows, periodRows, userRows] = yield* Effect.all(
+    [
+      db
+        .select({ issueId: source.issueId, bucket: bucketExpr, events: count() })
+        .from(source)
+        .where(and(scope, gte(source.timestamp, toDate(startSeconds)), lt(source.timestamp, end)))
+        .groupBy(source.issueId, bucketExpr),
+      db
+        .select({
+          issueId: source.issueId,
+          periodEvents: count(),
+          periodUsers: countDistinct(source.userKey),
+        })
+        .from(source)
+        .where(and(scope, period))
+        .groupBy(source.issueId),
+      db
+        .select({ issueId: source.issueId, users: countDistinct(source.userKey) })
+        .from(source)
+        .where(and(scope, isNotNull(source.userKey)))
+        .groupBy(source.issueId),
+    ],
+    { concurrency: 3 },
+  )
   for (const row of trendRows) {
     const entry = stats.get(row.issueId)
     if (entry !== undefined && row.bucket >= 0 && row.bucket < bucket.count) {
@@ -192,33 +197,38 @@ export const issueStats = Effect.fn("issues.stats")(function* (
   const performanceIds = targets
     .filter((target) => target.category === "performance")
     .map((target) => target.id)
-  if (errorIds.length > 0) {
-    yield* collectSourceStats(
-      db,
-      events,
-      projectId,
-      errorIds,
-      bucket,
-      startSeconds,
-      window,
-      environments,
-      release,
-      stats,
-    )
-  }
-  if (performanceIds.length > 0) {
-    yield* collectSourceStats(
-      db,
-      issueOccurrences,
-      projectId,
-      performanceIds,
-      bucket,
-      startSeconds,
-      window,
-      environments,
-      release,
-      stats,
-    )
-  }
+  yield* Effect.all(
+    [
+      errorIds.length > 0
+        ? collectSourceStats(
+            db,
+            events,
+            projectId,
+            errorIds,
+            bucket,
+            startSeconds,
+            window,
+            environments,
+            release,
+            stats,
+          )
+        : Effect.void,
+      performanceIds.length > 0
+        ? collectSourceStats(
+            db,
+            issueOccurrences,
+            projectId,
+            performanceIds,
+            bucket,
+            startSeconds,
+            window,
+            environments,
+            release,
+            stats,
+          )
+        : Effect.void,
+    ],
+    { concurrency: 2 },
+  )
   return stats
 }, atDatabase)

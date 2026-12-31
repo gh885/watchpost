@@ -151,10 +151,9 @@ const parsePlainMap = (
       ? { x_google_ignoreList: googleIgnoreList.success }
       : {}),
   }
-  if (typeof mappings.success.data === "string") {
-    return Result.succeed({ ...base, mappings: mappings.success.data })
-  }
-  return Result.succeed({ ...base, mappings: mappings.success.data })
+  const data = mappings.success.data
+  if (typeof data === "string") return Result.succeed({ ...base, mappings: data })
+  return Result.succeed({ ...base, mappings: data })
 }
 
 const parseSectionedMap = (
