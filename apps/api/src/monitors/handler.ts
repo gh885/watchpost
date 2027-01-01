@@ -1,4 +1,4 @@
-import { parseAlertActionSources, parseWebhookUrl } from "@watchpost/alerts/service"
+import { parseWebhookUrl, parseAlertActionSources } from "@watchpost/alerts"
 import type { AuditAction, AuditTargetType } from "@watchpost/audit"
 import { api, type CronMonitorId, type UptimeMonitorId } from "@watchpost/contract"
 import {

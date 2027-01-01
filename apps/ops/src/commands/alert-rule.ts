@@ -10,8 +10,9 @@ import {
   EnvironmentNameSchema,
   type AlertAction,
   type AlertCondition,
+  parseAlertActionSources,
 } from "@watchpost/alerts"
-import { AlertStore, parseAlertActionSources } from "@watchpost/alerts/service"
+import { AlertStore } from "@watchpost/alerts/db"
 import { EmailSchema } from "@watchpost/identity"
 import { ProjectIdSchema, type ProjectId } from "@watchpost/projects"
 import { ProjectStore } from "@watchpost/projects/service"

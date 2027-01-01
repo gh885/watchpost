@@ -1,10 +1,5 @@
-import type { AlertRule } from "@watchpost/alerts"
-import {
-  AlertStore,
-  NotificationOutbox,
-  parseAlertActionSources,
-  type RuleStats,
-} from "@watchpost/alerts/service"
+import { type AlertRule, parseAlertActionSources } from "@watchpost/alerts"
+import { AlertStore, NotificationOutbox, type RuleStats } from "@watchpost/alerts/db"
 import { api, type AlertRuleView } from "@watchpost/contract"
 import { Context, Effect, Option } from "effect"
 import { HttpApiBuilder } from "effect/http-api"

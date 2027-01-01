@@ -1,7 +1,7 @@
 import { lookup } from "node:dns/promises"
 
 import { NodeHttpClient } from "@effect/platform-node"
-import { isPrivateIpAddress, parseWebhookUrl, stripIpv6Brackets } from "@watchpost/alerts/service"
+import { isPrivateIpAddress, stripIpv6Brackets, parseWebhookUrl } from "@watchpost/alerts"
 import { Effect, Layer, Option, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientError, HttpClientRequest } from "effect/http"
 

@@ -1,7 +1,7 @@
 import { createServer } from "node:http"
 
 import { NodeHttpServer } from "@effect/platform-node"
-import { alertStoreLayer, notificationOutboxLayer } from "@watchpost/alerts/db"
+import { AlertStore, NotificationOutbox } from "@watchpost/alerts/db"
 import { ArtifactStore } from "@watchpost/artifacts/db"
 import { AuditLogStore } from "@watchpost/audit/db"
 import {
@@ -85,9 +85,9 @@ export const apiStoresLayer = (options: ApiStoresOptions) =>
       ArtifactStore.layer({ retentionDays: options.artifactsRetentionDays }),
       AuditLogStore.layer,
       outcomeStoreLayer,
-      alertStoreLayer,
+      AlertStore.layer,
       ReleaseStore.layer,
-      notificationOutboxLayer,
+      NotificationOutbox.layer,
       CronMonitorStore.layer,
       UptimeMonitorStore.layer,
       MonitorNotificationOutbox.layer,

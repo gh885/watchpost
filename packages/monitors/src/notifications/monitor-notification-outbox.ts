@@ -1,9 +1,5 @@
 import { AlertActionSchema } from "@watchpost/alerts"
-import type {
-  OutboxConsumerService,
-  OutboxDelivery,
-  OutboxFailOptions,
-} from "@watchpost/alerts/service"
+import type { OutboxConsumerService, OutboxDelivery, OutboxFailOptions } from "@watchpost/alerts/db"
 import {
   Db,
   atDatabase,

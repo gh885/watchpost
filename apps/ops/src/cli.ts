@@ -1,5 +1,5 @@
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
-import { alertStoreLayer } from "@watchpost/alerts/db"
+import { AlertStore } from "@watchpost/alerts/db"
 import { membershipStoreLayer } from "@watchpost/identity/db"
 import { ActionLog } from "@watchpost/issues/db"
 import { live as postgres } from "@watchpost/postgres"
@@ -21,7 +21,7 @@ const databaseLayer = Layer.unwrap(Effect.map(databaseUrl, (url) => postgres({ u
 
 const opsLayer = Layer.mergeAll(
   membershipStoreLayer,
-  alertStoreLayer,
+  AlertStore.layer,
   projectStoreLayer,
   ActionLog.layer,
 ).pipe(Layer.provideMerge(databaseLayer))

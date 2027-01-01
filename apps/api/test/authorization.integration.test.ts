@@ -2,7 +2,7 @@ import { createServer } from "node:http"
 
 import { NodeHttpServer } from "@effect/platform-node"
 import { assert } from "@effect/vitest"
-import { AlertStore } from "@watchpost/alerts/service"
+import { AlertStore } from "@watchpost/alerts/db"
 import { api } from "@watchpost/contract"
 import { EventIdSchema, type EventId } from "@watchpost/events/interfaces"
 import { UnavailableError } from "@watchpost/failure"

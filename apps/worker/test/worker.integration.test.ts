@@ -1,5 +1,5 @@
 import { assert, describe } from "@effect/vitest"
-import { AlertStore } from "@watchpost/alerts/service"
+import { AlertStore } from "@watchpost/alerts/db"
 import { EventIdSchema, type EventId, type ProjectEvent } from "@watchpost/events/interfaces"
 import { eventNodes } from "@watchpost/eventstore/db/schema"
 import { EventStore } from "@watchpost/eventstore/service"
