@@ -16,6 +16,7 @@ export type {
   ProvisionTokenInput,
 } from "./organization/provision.ts"
 export { Identity, type IdentityError } from "./session/identity.ts"
+export { userEmail } from "./session/user-directory.ts"
 export {
   PasswordResetNotifier,
   type PasswordResetError,

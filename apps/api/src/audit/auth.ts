@@ -1,8 +1,6 @@
 import type { Session } from "@watchpost/identity"
-import { users, type Identity } from "@watchpost/identity/db"
-import { Db, atDatabase } from "@watchpost/postgres"
+import { userEmail, type Identity } from "@watchpost/identity/db"
 import { OrganizationIdSchema } from "@watchpost/wire"
-import { eq } from "drizzle-orm"
 import { Effect, Option, Schema } from "effect"
 
 import { recordAudit, sessionActor, type AuditActor, type AuditChange } from "./record.ts"
@@ -272,16 +270,7 @@ const draftOf = (
 }
 
 const emailOf = (userId: string) =>
-  Effect.gen(function* () {
-    const db = yield* Db
-    const [row] = yield* db
-      .select({ email: users.email })
-      .from(users)
-      .where(eq(users.id, userId))
-      .limit(1)
-      .pipe(atDatabase)
-    return row?.email ?? userId
-  })
+  Effect.map(userEmail(userId), (email) => Option.getOrElse(email, () => userId))
 
 const actorOf = (session: Option.Option<Session>): AuditActor =>
   Option.match(session, {
