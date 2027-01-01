@@ -1,4 +1,5 @@
 import { IconDelete } from "@sentry/icons/delete"
+import type { UseInfiniteQueryResult } from "@tanstack/react-query"
 import {
   AlertActionSchema,
   type CronEnvStatus,
@@ -168,11 +169,7 @@ export function MonitorIncidentsTable({
 }: {
   readonly items: readonly MonitorIncidentRow[]
   readonly showEnvironment?: boolean
-  readonly query: {
-    readonly hasNextPage: boolean
-    readonly isFetchingNextPage: boolean
-    readonly fetchNextPage: () => unknown
-  }
+  readonly query: UseInfiniteQueryResult<unknown, unknown>
 }) {
   const { t, i18n } = useTranslation("monitors")
 

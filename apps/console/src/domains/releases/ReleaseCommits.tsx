@@ -19,10 +19,13 @@ export function ReleaseCommitsPanel({
 }) {
   const { t, i18n } = useTranslation("releases")
   const na = t("metrics.notAvailable")
+  const commits = useQuery({
+    ...releaseQueries.commits(projectId, version),
+    select: (data) => data.commits,
+  })
   return (
     <ReleaseQueryTable
-      query={useQuery(releaseQueries.commits(projectId, version))}
-      select={(data) => data.commits}
+      query={commits}
       emptyTitle={t("detail.commits.empty")}
       headers={[
         t("detail.commits.commit"),

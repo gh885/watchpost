@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next"
 import { FeedbackList } from "#/domains/events/detail/FeedbackList.tsx"
 import { feedbackQueries } from "#/domains/events/queries.ts"
 import { compact } from "#/shared/object.ts"
-import { LoadMoreButton, QueryError, QueryPendingSkeleton } from "#/shared/query/QueryFeedback.tsx"
+import { LoadMoreButton, QueryFallback } from "#/shared/query/QueryFeedback.tsx"
 import { Input } from "@/components/ui/input.tsx"
 import { ToggleGroup, ToggleGroupItem } from "@/components/ui/toggle-group.tsx"
 
@@ -67,9 +67,9 @@ export function ProjectFeedbackView({
           className="max-w-sm"
         />
       </div>
-      {query.isPending && <QueryPendingSkeleton />}
-      {query.isLoadingError && <QueryError onRetry={() => void query.refetch()} />}
-      {query.data !== undefined && (
+      {query.data === undefined ? (
+        <QueryFallback query={query} />
+      ) : (
         <>
           <FeedbackList projectId={projectId} items={query.data} canWrite={canWrite} />
           <LoadMoreButton query={query} label={t("feedback.loadMore")} />

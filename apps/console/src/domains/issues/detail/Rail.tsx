@@ -12,7 +12,7 @@ import { commitAuthor, CommitHeading } from "#/domains/releases/CommitHeading.ts
 import { releaseQueries } from "#/domains/releases/queries.ts"
 import { formatRelativeTime } from "#/shared/format.ts"
 import { mutationToast } from "#/shared/query/mutations.ts"
-import { LoadMoreButton, QueryError } from "#/shared/query/QueryFeedback.tsx"
+import { LoadMoreButton, QueryFallback } from "#/shared/query/QueryFeedback.tsx"
 import {
   Accordion,
   AccordionContent,
@@ -73,15 +73,9 @@ function SuspectCommitsSection({
   let content: ReactNode
   if (firstReleaseVersion === undefined) {
     content = <span className="text-link">{t("detail.rail.noReleases")}</span>
-  } else if (commits.isPending) {
-    content = <Skeleton className="h-8 w-full" />
-  } else if (commits.isLoadingError) {
+  } else if (commits.data === undefined) {
     content = (
-      <QueryError
-        onRetry={() => {
-          void commits.refetch()
-        }}
-      />
+      <QueryFallback query={commits} pendingFallback={<Skeleton className="h-8 w-full" />} />
     )
   } else if (commits.data.commits.length === 0) {
     content = <span className="text-link">{t("detail.rail.noSuspectCommits")}</span>
@@ -123,15 +117,9 @@ function ActivitySection({
   const activities = useInfiniteQuery(issueQueries.activities(projectId, issueId))
   const records = activities.data?.pages.flatMap((page) => page.activities) ?? []
   let content: ReactNode
-  if (activities.isPending) {
-    content = <Skeleton className="h-12 w-full" />
-  } else if (activities.isLoadingError) {
+  if (activities.data === undefined) {
     content = (
-      <QueryError
-        onRetry={() => {
-          void activities.refetch()
-        }}
-      />
+      <QueryFallback query={activities} pendingFallback={<Skeleton className="h-12 w-full" />} />
     )
   } else if (records.length === 0) {
     content = (
@@ -194,15 +182,9 @@ function MergedIssuesSection({
   const unmerge = useUnmergeIssue(projectId, issueId)
 
   let content: ReactNode
-  if (mergedQuery.isPending) {
-    content = <Skeleton className="h-8 w-full" />
-  } else if (mergedQuery.isLoadingError) {
+  if (mergedQuery.data === undefined) {
     content = (
-      <QueryError
-        onRetry={() => {
-          void mergedQuery.refetch()
-        }}
-      />
+      <QueryFallback query={mergedQuery} pendingFallback={<Skeleton className="h-8 w-full" />} />
     )
   } else if (mergedQuery.data.merged.length === 0) {
     content = <span className="text-link">{t("detail.rail.noMerged")}</span>

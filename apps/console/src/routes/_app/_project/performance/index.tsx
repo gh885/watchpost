@@ -27,7 +27,7 @@ import {
 } from "#/routes/_app/_project/-trace-shared.tsx"
 import { compact } from "#/shared/object.ts"
 import { prefetch } from "#/shared/query/queries.ts"
-import { QueryError } from "#/shared/query/QueryFeedback.tsx"
+import { QueryFallback } from "#/shared/query/QueryFeedback.tsx"
 import { pageHead } from "#/shared/router/route.ts"
 import { Skeleton } from "@/components/ui/skeleton.tsx"
 
@@ -157,15 +157,20 @@ function OverviewContent({
   const items = transactions.data?.transactions ?? []
   return (
     <>
-      {stats.isPending && (
-        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-          {[0, 1, 2].map((key) => (
-            <Skeleton key={key} className="h-44 w-full" />
-          ))}
-        </div>
+      {stats.data === undefined ? (
+        <QueryFallback
+          query={stats}
+          pendingFallback={
+            <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+              {[0, 1, 2].map((key) => (
+                <Skeleton key={key} className="h-44 w-full" />
+              ))}
+            </div>
+          }
+        />
+      ) : (
+        <PerformanceWidgets stats={stats.data} />
       )}
-      {stats.isLoadingError && <QueryError onRetry={() => void stats.refetch()} />}
-      {stats.data !== undefined && <PerformanceWidgets stats={stats.data} />}
       <TransactionsTable
         items={items}
         isLoading={transactions.isPending}
@@ -181,7 +186,7 @@ function OverviewContent({
       <TracePagination
         offset={offset}
         itemCount={items.length}
-        hasNext={Option.isSome(transactions.data?.nextOffset ?? Option.none())}
+        hasNext={transactions.data !== undefined && Option.isSome(transactions.data.nextOffset)}
         busy={transactions.isFetching}
         onOffsetChange={onOffsetChange}
       />

@@ -20,7 +20,10 @@ type ReleaseTarget = { readonly projectId: ProjectId | undefined; readonly versi
 function ReleaseIssuesSection({ projectId, version }: ReleaseTarget) {
   const { t, i18n } = useTranslation("releases")
   const [status, setStatus] = useState<IssueStatus | undefined>(undefined)
-  const issues = useQuery(releaseQueries.issues(projectId, version, status))
+  const issues = useQuery({
+    ...releaseQueries.issues(projectId, version, status),
+    select: (data) => data.issues,
+  })
   const fmt = numberFormat(i18n.language)
   const filters: readonly (readonly [IssueStatus | undefined, string])[] = [
     [undefined, t("detail.issueFilters.all")],
@@ -54,7 +57,6 @@ function ReleaseIssuesSection({ projectId, version }: ReleaseTarget) {
       </div>
       <ReleaseQueryTable
         query={issues}
-        select={(data) => data.issues}
         emptyTitle={t("detail.noIssues")}
         headers={[
           t("detail.issues.issue"),

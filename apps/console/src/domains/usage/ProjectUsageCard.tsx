@@ -5,7 +5,7 @@ import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { numberFormat } from "#/shared/format.ts"
-import { QueryError } from "#/shared/query/QueryFeedback.tsx"
+import { QueryFallback } from "#/shared/query/QueryFeedback.tsx"
 import { SettingsCard } from "@/components/settings-card.tsx"
 import { Skeleton } from "@/components/ui/skeleton.tsx"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs.tsx"
@@ -17,16 +17,20 @@ import { ProjectUsageChart } from "./UsageChart.tsx"
 export function ProjectUsageCard({ projectId }: { readonly projectId: ProjectId }) {
   const { t, i18n } = useTranslation("settings")
   const [category, setCategory] = useState<UsageCategory>("error")
-  const query = useQuery(usageQueries.project(projectId, category))
+  const query = useQuery({
+    ...usageQueries.project(projectId, category),
+    select: ({ buckets, quota, transactionQuota }) => {
+      const totals = collectBucketTotals(buckets)
+      return {
+        buckets,
+        totals,
+        hasData: Object.values(totals).some((value) => value > 0),
+        quota: Option.getOrUndefined(category === "transaction" ? transactionQuota : quota),
+      }
+    },
+  })
+  const usage = query.data
   const format = numberFormat(i18n.language)
-  const totals = collectBucketTotals(query.data?.buckets ?? [])
-  const hasData = Object.values(totals).some((value) => value > 0)
-  const quota =
-    query.data === undefined
-      ? undefined
-      : Option.getOrNull(
-          category === "transaction" ? query.data.transactionQuota : query.data.quota,
-        )
 
   return (
     <SettingsCard
@@ -47,31 +51,31 @@ export function ProjectUsageCard({ projectId }: { readonly projectId: ProjectId 
       }
     >
       <div className="flex flex-col gap-4 p-4">
-        {query.isPending && <Skeleton className="h-56 w-full" />}
-        {query.isLoadingError && <QueryError onRetry={() => void query.refetch()} />}
-        {query.data !== undefined && (
+        {usage === undefined ? (
+          <QueryFallback query={query} pendingFallback={<Skeleton className="h-56 w-full" />} />
+        ) : (
           <>
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs">
               <span className="text-muted-foreground">
                 {t("quotas.usage.quota")}:
                 <strong className="ml-1.5 font-medium text-foreground">
-                  {quota === null || quota === undefined
+                  {usage.quota === undefined
                     ? t("quotas.usage.unlimited")
-                    : format.format(quota)}
+                    : format.format(usage.quota)}
                 </strong>
               </span>
               {(["accepted", "rateLimited", "invalid", "clientDiscard"] as const).map((key) => (
                 <span key={key} className="flex items-baseline gap-1.5">
                   <span className="text-muted-foreground">{outcomeLabel(t, key)}</span>
                   <span className="font-medium text-foreground tabular-nums">
-                    {format.format(totals[key])}
+                    {format.format(usage.totals[key])}
                   </span>
                 </span>
               ))}
             </div>
-            {hasData ? (
+            {usage.hasData ? (
               <ProjectUsageChart
-                buckets={query.data.buckets}
+                buckets={usage.buckets}
                 ariaLabel={t("quotas.usage.chartAria", { category: categoryLabel(t, category) })}
               />
             ) : (

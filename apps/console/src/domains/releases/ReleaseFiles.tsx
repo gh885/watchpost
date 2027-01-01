@@ -29,10 +29,13 @@ export function ReleaseFilesPanel({
         return type satisfies never
     }
   }
+  const files = useQuery({
+    ...releaseQueries.files(projectId, version),
+    select: (data) => data.files,
+  })
   return (
     <ReleaseQueryTable
-      query={useQuery(releaseQueries.files(projectId, version))}
-      select={(data) => data.files}
+      query={files}
       emptyTitle={t("detail.files.empty")}
       headers={[
         t("detail.files.file"),

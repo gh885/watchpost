@@ -19,7 +19,7 @@ import {
 import { issueSearchErrorMessage } from "#/domains/issues/search/errors.ts"
 import type { IssueDetailSearch, IssueDetailSearchPatch } from "#/domains/issues/search/params.ts"
 import { compact } from "#/shared/object.ts"
-import { QueryError, QueryPendingSkeleton } from "#/shared/query/QueryFeedback.tsx"
+import { QueryError, QueryFallback } from "#/shared/query/QueryFeedback.tsx"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
 
 import { IssueCopyAsMenu } from "./CopyAsMenu.tsx"
@@ -28,7 +28,7 @@ import { IssueAttachmentsPanel, IssueFeedbackPanel } from "./IssueContextPanels.
 import { IssueEventTabs, type IssueEventMode, type IssueEventView } from "./Tabs.tsx"
 
 type SelectedEventState = {
-  readonly selected: Option.Option<StoredEvent>
+  readonly selected: StoredEvent | undefined
 }
 
 function SelectedEventView({
@@ -47,17 +47,8 @@ function SelectedEventView({
   readonly onShowTag: (tagKey?: string) => void
 }) {
   const { t } = useTranslation("issues")
-  if (eventQuery.isPending) return <QueryPendingSkeleton />
-  if (eventQuery.isLoadingError) {
-    return (
-      <QueryError
-        onRetry={() => {
-          void eventQuery.refetch()
-        }}
-      />
-    )
-  }
-  if (Option.isNone(eventQuery.data.selected)) {
+  if (eventQuery.data === undefined) return <QueryFallback query={eventQuery} />
+  if (eventQuery.data.selected === undefined) {
     return (
       <Empty>
         <EmptyHeader>
@@ -69,7 +60,7 @@ function SelectedEventView({
   }
   return (
     <EventBody
-      event={eventQuery.data.selected.value}
+      event={eventQuery.data.selected}
       organizationId={organizationId}
       projectId={projectId}
       projectSlugs={projectSlugs}
@@ -116,14 +107,21 @@ export function IssueEventPanel({
   const queryParse = parseEventSearch(Option.fromUndefinedOr(search.query))
   const queryDiagnostic = Result.isFailure(queryParse) ? queryParse.failure[0] : undefined
   const eventFilters: IssueEventFilters = compact({ ...filters, query: search.query })
-  const eventQuery = useQuery(
-    issueQueries.event(
+  const eventQuery = useQuery({
+    ...issueQueries.event(
       projectId,
       issue.id,
       compact({ ...eventFilters, eventId: search.eventId }),
       queryDiagnostic === undefined,
     ),
-  )
+    select: ({ selected, first, latest, previous, next }) => ({
+      selected: Option.getOrUndefined(selected),
+      first: Option.getOrUndefined(first)?.eventId,
+      latest: Option.getOrUndefined(latest)?.eventId,
+      previous: Option.getOrUndefined(previous),
+      next: Option.getOrUndefined(next),
+    }),
+  })
   const attachmentsQuery = useInfiniteQuery(issueQueries.attachments(projectId, issue.id))
   const feedbackQuery = useInfiniteQuery(issueQueries.feedback(projectId, issue.id))
 
@@ -143,10 +141,8 @@ export function IssueEventPanel({
     )
   }
 
-  const data = eventQuery.data
-  const selectedEvent = data && Option.getOrUndefined(data.selected)
-  const first = data && Option.getOrUndefined(data.first)?.eventId
-  const latest = data && Option.getOrUndefined(data.latest)?.eventId
+  const { selected: selectedEvent, first, latest, previous, next } = eventQuery.data ?? {}
+  const selectedId = selectedEvent?.event.event_id
   const view = resolveView(search.panel)
   const selectEvent = (eventId: EventId) => {
     onSearchChange({ eventId, panel: undefined })
@@ -167,9 +163,9 @@ export function IssueEventPanel({
         }
         first={first}
         latest={latest}
-        previous={data && Option.getOrUndefined(data.previous)}
-        next={data && Option.getOrUndefined(data.next)}
-        selected={selectedEvent?.event.event_id}
+        previous={previous}
+        next={next}
+        selected={selectedId}
         mode={resolveMode(search.eventId, first)}
         onSelect={(eventId) => {
           onSearchChange({ eventId })
@@ -192,7 +188,7 @@ export function IssueEventPanel({
           projectId={projectId}
           issueId={issue.id}
           filters={eventFilters}
-          selected={selectedEvent?.event.event_id}
+          selected={selectedId}
           onSelect={selectEvent}
         />
       )}

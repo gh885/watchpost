@@ -179,13 +179,7 @@ export function IssueEventsTable({
         columnDividers
         isLoading={query.isPending}
         error={
-          query.isLoadingError ? (
-            <QueryError
-              onRetry={() => {
-                void query.refetch()
-              }}
-            />
-          ) : undefined
+          query.isLoadingError ? <QueryError onRetry={() => void query.refetch()} /> : undefined
         }
         empty={t("detail.events.empty")}
         isRowSelected={(row) => row.original.event_id === selected}

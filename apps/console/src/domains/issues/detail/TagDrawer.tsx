@@ -8,7 +8,7 @@ import { useTranslation } from "react-i18next"
 
 import { issueQueries } from "#/domains/issues/queries.ts"
 import { compact } from "#/shared/object.ts"
-import { QueryError, QueryPendingSkeleton } from "#/shared/query/QueryFeedback.tsx"
+import { QueryFallback } from "#/shared/query/QueryFeedback.tsx"
 import { SearchInput } from "@/components/search-input.tsx"
 import {
   Breadcrumb,
@@ -91,16 +91,8 @@ export function IssueTagDrawer({
   )
   const tags = query.data?.tags ?? []
   let results
-  if (query.isPending) {
-    results = <QueryPendingSkeleton />
-  } else if (query.isLoadingError) {
-    results = (
-      <QueryError
-        onRetry={() => {
-          void query.refetch()
-        }}
-      />
-    )
+  if (query.data === undefined) {
+    results = <QueryFallback query={query} />
   } else if (tags.length === 0) {
     results = (
       <Empty>

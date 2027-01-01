@@ -1,40 +1,22 @@
-import { useInfiniteQuery } from "@tanstack/react-query"
+import { useInfiniteQuery, type UseInfiniteQueryResult } from "@tanstack/react-query"
 import type { EventId, IssueId, ProjectId } from "@watchpost/contract"
 import { useTranslation } from "react-i18next"
 
 import { AttachmentList } from "#/domains/events/detail/AttachmentList.tsx"
 import { FeedbackList } from "#/domains/events/detail/FeedbackList.tsx"
 import { issueQueries } from "#/domains/issues/queries.ts"
-import { LoadMoreButton, QueryError, QueryPendingSkeleton } from "#/shared/query/QueryFeedback.tsx"
-
-type PagedTabQuery = {
-  readonly isPending: boolean
-  readonly isLoadingError: boolean
-  readonly hasNextPage: boolean
-  readonly isFetchingNextPage: boolean
-  readonly refetch: () => unknown
-  readonly fetchNextPage: () => unknown
-}
+import { LoadMoreButton, QueryFallback } from "#/shared/query/QueryFeedback.tsx"
 
 function PagedTabShell({
   query,
   loadMoreLabel,
   children,
 }: {
-  readonly query: PagedTabQuery
+  readonly query: UseInfiniteQueryResult<unknown, unknown>
   readonly loadMoreLabel: string
   readonly children: React.ReactNode
 }) {
-  if (query.isPending) return <QueryPendingSkeleton />
-  if (query.isLoadingError) {
-    return (
-      <QueryError
-        onRetry={() => {
-          void query.refetch()
-        }}
-      />
-    )
-  }
+  if (query.data === undefined) return <QueryFallback query={query} />
   return (
     <div className="mt-2 flex flex-col gap-3">
       {children}

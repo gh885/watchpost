@@ -12,7 +12,7 @@ import {
 import { PerformanceWidgets } from "#/domains/traces/performance/PerformanceWidgets.tsx"
 import { WebVitalsCards } from "#/domains/traces/performance/WebVitalsCards.tsx"
 import { traceQueries, type TraceWindowQuery } from "#/domains/traces/queries.ts"
-import { QueryError } from "#/shared/query/QueryFeedback.tsx"
+import { QueryFallback } from "#/shared/query/QueryFeedback.tsx"
 import { Skeleton } from "@/components/ui/skeleton.tsx"
 
 function ScoreCard({ title, score }: { readonly title: string; readonly score: string }) {
@@ -104,15 +104,7 @@ export function TransactionOverviewPanel({
     placeholderData: keepPreviousData,
   })
   if (query.data === undefined) {
-    return query.isError ? (
-      <QueryError
-        onRetry={() => {
-          void query.refetch()
-        }}
-      />
-    ) : (
-      <OverviewSkeleton />
-    )
+    return <QueryFallback query={query} pendingFallback={<OverviewSkeleton />} />
   }
   return (
     <>

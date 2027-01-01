@@ -1,7 +1,8 @@
 import { IconChevron } from "@sentry/icons/chevron"
+import type { UseQueryResult } from "@tanstack/react-query"
 import type { ReactNode } from "react"
 
-import { QueryError, QueryPendingSkeleton } from "#/shared/query/QueryFeedback.tsx"
+import { QueryFallback } from "#/shared/query/QueryFeedback.tsx"
 import { Button } from "@/components/ui/button.tsx"
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
 import { Table, TableBody, TableHead, TableHeader, TableRow } from "@/components/ui/table.tsx"
@@ -34,37 +35,19 @@ export const ReleaseTableCard = ({
   </div>
 )
 
-export const ReleaseQueryTable = <T, Item>({
+export const ReleaseQueryTable = <Item,>({
   query,
-  select,
   emptyTitle,
   headers,
   renderRow,
 }: {
-  readonly query: {
-    readonly data: T | undefined
-    readonly isPending: boolean
-    readonly isError: boolean
-    readonly refetch: () => unknown
-  }
-  readonly select: (data: T) => readonly Item[]
+  readonly query: UseQueryResult<readonly Item[], unknown>
   readonly emptyTitle: string
   readonly headers: readonly string[]
   readonly renderRow: (item: Item) => ReactNode
 }) => {
-  if (query.isPending) {
-    return <QueryPendingSkeleton />
-  }
-  if (query.isError && query.data === undefined) {
-    return (
-      <QueryError
-        onRetry={() => {
-          void query.refetch()
-        }}
-      />
-    )
-  }
-  const items = query.data === undefined ? [] : select(query.data)
+  if (query.data === undefined) return <QueryFallback query={query} />
+  const items = query.data
   if (items.length === 0) {
     return (
       <Empty>

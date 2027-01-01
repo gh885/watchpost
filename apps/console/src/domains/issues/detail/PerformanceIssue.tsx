@@ -9,7 +9,7 @@ import { issueQueries, type IssueDetailFilters } from "#/domains/issues/queries.
 import { decodeSpanIdOption } from "#/shared/api/ids.ts"
 import { formatUtcDateTime, numberFormat } from "#/shared/format.ts"
 import { compact } from "#/shared/object.ts"
-import { LoadMoreButton, QueryError, QueryPendingSkeleton } from "#/shared/query/QueryFeedback.tsx"
+import { LoadMoreButton, QueryFallback } from "#/shared/query/QueryFeedback.tsx"
 import { buttonVariants } from "@/components/ui/button.tsx"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
 import {
@@ -210,21 +210,10 @@ export function PerformanceIssueBody({
   const occurrences = useInfiniteQuery(issueQueries.occurrences(projectId, issue.id, filters))
   const items = occurrences.data?.pages.flatMap((page) => page.occurrences) ?? []
   const latest = items[0]
-  const latestSpanId = Option.flatMap(
-    Option.fromUndefinedOr(latest?.evidence_data.offender_span_ids[0]),
-    decodeSpanIdOption,
-  )
+  const latestSpanId = decodeSpanIdOption(latest?.evidence_data.offender_span_ids[0])
   let occurrenceList
-  if (occurrences.isPending) {
-    occurrenceList = <QueryPendingSkeleton />
-  } else if (occurrences.isLoadingError) {
-    occurrenceList = (
-      <QueryError
-        onRetry={() => {
-          void occurrences.refetch()
-        }}
-      />
-    )
+  if (occurrences.data === undefined) {
+    occurrenceList = <QueryFallback query={occurrences} />
   } else if (items.length === 0) {
     occurrenceList = (
       <Empty>

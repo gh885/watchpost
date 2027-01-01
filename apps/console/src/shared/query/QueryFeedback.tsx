@@ -1,4 +1,8 @@
-import { QueryErrorResetBoundary } from "@tanstack/react-query"
+import {
+  QueryErrorResetBoundary,
+  type UseInfiniteQueryResult,
+  type UseQueryResult,
+} from "@tanstack/react-query"
 import { Suspense, type ReactNode } from "react"
 import { ErrorBoundary } from "react-error-boundary"
 import { useTranslation } from "react-i18next"
@@ -9,13 +13,9 @@ import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/u
 import { Skeleton } from "@/components/ui/skeleton.tsx"
 import { Spinner } from "@/components/ui/spinner.tsx"
 
-export function QueryPendingSkeleton({
-  className = "flex flex-col gap-3 p-8",
-}: {
-  readonly className?: string
-}) {
+function QueryPendingSkeleton() {
   return (
-    <div className={className}>
+    <div className="flex flex-col gap-3 p-8">
       <Skeleton className="h-4 w-1/3" />
       <Skeleton className="h-4 w-2/3" />
       <Skeleton className="h-4 w-1/2" />
@@ -75,16 +75,27 @@ export function QueryError({
   )
 }
 
+export function QueryFallback({
+  query,
+  pendingFallback,
+}: {
+  readonly query: Pick<UseQueryResult<unknown, unknown>, "isPending" | "isLoadingError" | "refetch">
+  readonly pendingFallback?: ReactNode
+}) {
+  if (query.isPending) return pendingFallback ?? <QueryPendingSkeleton />
+  if (query.isLoadingError) return <QueryError onRetry={() => void query.refetch()} />
+  return null
+}
+
 export function LoadMoreButton({
   query,
   label,
   loadingLabel,
 }: {
-  readonly query: {
-    readonly hasNextPage: boolean
-    readonly isFetchingNextPage: boolean
-    readonly fetchNextPage: () => unknown
-  }
+  readonly query: Pick<
+    UseInfiniteQueryResult<unknown, unknown>,
+    "hasNextPage" | "isFetchingNextPage" | "fetchNextPage"
+  >
   readonly label?: string
   readonly loadingLabel?: string
 }) {
