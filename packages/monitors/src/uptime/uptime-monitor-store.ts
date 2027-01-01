@@ -1,10 +1,12 @@
 import type { NotFoundError } from "@watchpost/failure"
-import type { Db } from "@watchpost/postgres"
+import { Database, Db } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects"
 import type { Cursor, Page } from "@watchpost/wire"
-import { Context, type Effect, type Option } from "effect"
+import { Context, Effect, Layer, type Option } from "effect"
 
-import type { MonitorMutationError, MonitorStoreError, MonitorWriteError } from "../shared.ts"
+import type { MonitorMutationError, MonitorStoreError, MonitorWriteError } from "../model.ts"
+import { executeClaimDueUptime, executeRecordUptimeCheck } from "./check.ts"
+import { listChecks, listIncidents, pruneHistory } from "./history.ts"
 import type {
   CreateUptimeMonitorInput,
   UpdateUptimeMonitorInput,
@@ -17,6 +19,13 @@ import type {
   UptimeMonitor,
   UptimeMonitorId,
 } from "./model.ts"
+import {
+  createMonitor,
+  getMonitor,
+  listMonitors,
+  removeMonitor,
+  updateMonitor,
+} from "./monitors.ts"
 
 export type ListUptimeChecksOptions = {
   readonly status: Option.Option<UptimeCheckStatus>
@@ -102,4 +111,35 @@ export class UptimeMonitorStore extends Context.Service<
       Db
     >
   }
->()("watchpost/monitors/UptimeMonitorStore") {}
+>()("watchpost/monitors/UptimeMonitorStore") {
+  static readonly layer = Layer.effect(
+    UptimeMonitorStore,
+    Effect.gen(function* () {
+      const database = yield* Database
+      return UptimeMonitorStore.of({
+        list: listMonitors,
+        get: getMonitor,
+        create: createMonitor,
+        update: updateMonitor,
+        remove: removeMonitor,
+        listChecks,
+        listIncidents,
+        claimDue: Effect.fn("UptimeMonitorStore.claimDue")(function* (nowSeconds, limit) {
+          return yield* database.transaction(
+            Effect.gen(function* () {
+              return yield* executeClaimDueUptime(yield* Db, nowSeconds, limit)
+            }),
+          )
+        }),
+        recordCheckResult: Effect.fn("UptimeMonitorStore.recordCheckResult")(function* (input) {
+          return yield* database.transaction(
+            Effect.gen(function* () {
+              return yield* executeRecordUptimeCheck(yield* Db, input)
+            }),
+          )
+        }),
+        prune: pruneHistory,
+      })
+    }),
+  )
+}

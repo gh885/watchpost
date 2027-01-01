@@ -12,7 +12,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core"
 
-import { MONITOR_KIND_VALUES } from "../shared.ts"
+import { MONITOR_KIND_VALUES } from "../model.ts"
 import {
   MONITOR_NOTIFICATION_EVENT_VALUES,
   type MonitorNotificationPayloadSchema,

@@ -5,7 +5,7 @@ import {
   CronMonitorStore,
   MonitorNotificationOutbox,
   UptimeMonitorStore,
-} from "@watchpost/monitors/service"
+} from "@watchpost/monitors/db"
 import type { Db } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects"
 import { Effect, Option } from "effect"

@@ -14,7 +14,7 @@ import {
   uuid,
 } from "drizzle-orm/pg-core"
 
-import { DEFAULT_MONITOR_ENVIRONMENT } from "../shared.ts"
+import { DEFAULT_MONITOR_ENVIRONMENT } from "../model.ts"
 import {
   DEFAULT_UPTIME_DOWNTIME_THRESHOLD,
   DEFAULT_UPTIME_INTERVAL_SECONDS,

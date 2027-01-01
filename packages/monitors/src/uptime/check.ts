@@ -4,11 +4,11 @@ import { ProjectIdSchema, type ProjectId } from "@watchpost/projects"
 import { and, asc, desc, eq, isNull, lte, or } from "drizzle-orm"
 import { Effect, Option, Schema } from "effect"
 
+import { enqueueMonitorNotifications } from "../notifications/enqueue.ts"
 import {
   MONITOR_NOTIFICATION_PAYLOAD_VERSION,
   type MonitorNotificationEvent,
-} from "../../notifications/model.ts"
-import { enqueueMonitorNotifications } from "../../notifications/postgres.ts"
+} from "../notifications/model.ts"
 import {
   UptimeCheckIdSchema,
   UptimeHeaderSchema,
@@ -18,9 +18,9 @@ import {
   type UptimeHealthStatus,
   type UptimeHttpMethod,
   type UptimeMonitorId,
-} from "../model.ts"
-import type { DueUptimeMonitor, RecordUptimeCheckInput } from "../service.ts"
-import { uptimeChecks, uptimeIncidents, uptimeMonitors } from "../tables.ts"
+} from "./model.ts"
+import { uptimeChecks, uptimeIncidents, uptimeMonitors } from "./schema.ts"
+import type { DueUptimeMonitor, RecordUptimeCheckInput } from "./uptime-monitor-store.ts"
 
 const LEASE_BUFFER_SECONDS = 30
 

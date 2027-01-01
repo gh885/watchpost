@@ -10,7 +10,7 @@ import {
 } from "@watchpost/events/interfaces"
 import { InvalidError, NotFoundError } from "@watchpost/failure"
 import { OutcomeStore, singleOutcome } from "@watchpost/inbox/service"
-import { CronMonitorStore } from "@watchpost/monitors/service"
+import { CronMonitorStore } from "@watchpost/monitors/db"
 import { Database } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects"
 import { ProjectStore } from "@watchpost/projects/service"

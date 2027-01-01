@@ -7,7 +7,7 @@ import {
   CronMonitorStore,
   MonitorNotificationOutbox,
   UptimeMonitorStore,
-} from "@watchpost/monitors/service"
+} from "@watchpost/monitors/db"
 import { Database } from "@watchpost/postgres"
 import { ReleaseStore } from "@watchpost/releases/db"
 import { nowEpochSeconds } from "@watchpost/runtime/runtime"

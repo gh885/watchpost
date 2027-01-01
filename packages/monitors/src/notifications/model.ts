@@ -10,7 +10,7 @@ import {
   CronMonitorIdSchema,
   type CheckInStatus,
 } from "../crons/model.ts"
-import { MonitorKindSchema } from "../shared.ts"
+import { MonitorKindSchema } from "../model.ts"
 import {
   UptimeCheckIdSchema,
   UptimeCheckStatusSchema,

@@ -1,11 +1,14 @@
 import type { CheckInMonitorConfig, TraceId } from "@watchpost/events/interfaces"
 import type { NotFoundError } from "@watchpost/failure"
-import type { Db, TxDb } from "@watchpost/postgres"
+import { Database, Db, TxDb } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects"
 import type { Cursor, Page } from "@watchpost/wire"
-import { Context, type Effect, type Option } from "effect"
+import { Context, Effect, Layer, type Option } from "effect"
+import { SecureRandom } from "effect/crypto"
 
-import type { MonitorMutationError, MonitorStoreError, MonitorWriteError } from "../shared.ts"
+import type { MonitorMutationError, MonitorStoreError, MonitorWriteError } from "../model.ts"
+import { executeRecordCheckIn } from "./check-in.ts"
+import { listCheckIns, listIncidents, pruneHistory } from "./history.ts"
 import type {
   CheckInStatus,
   CreateCronMonitorInput,
@@ -16,6 +19,15 @@ import type {
   CronMonitorId,
   UpdateCronMonitorInput,
 } from "./model.ts"
+import {
+  createMonitor,
+  getMonitor,
+  listMonitors,
+  removeMonitor,
+  setEnvironmentMuted,
+  updateMonitor,
+} from "./monitors.ts"
+import { executeSweepMissed, executeSweepTimeouts } from "./sweep.ts"
 
 export type ListCheckInsOptions = {
   readonly environment: Option.Option<string>
@@ -108,4 +120,40 @@ export class CronMonitorStore extends Context.Service<
       Db
     >
   }
->()("watchpost/monitors/CronMonitorStore") {}
+>()("watchpost/monitors/CronMonitorStore") {
+  static readonly layer = Layer.effect(
+    CronMonitorStore,
+    Effect.gen(function* () {
+      const database = yield* Database
+      const random = yield* SecureRandom.SecureRandom
+      return CronMonitorStore.of({
+        list: listMonitors,
+        get: getMonitor,
+        create: createMonitor,
+        update: updateMonitor,
+        remove: removeMonitor,
+        setEnvironmentMuted,
+        listCheckIns,
+        listIncidents,
+        recordCheckIn: Effect.fn("CronMonitorStore.recordCheckIn")(function* (input) {
+          return yield* executeRecordCheckIn(yield* TxDb, random, input)
+        }),
+        sweepMissed: Effect.fn("CronMonitorStore.sweepMissed")(function* (nowSeconds, limit) {
+          return yield* database.transaction(
+            Effect.gen(function* () {
+              return yield* executeSweepMissed(yield* Db, random, nowSeconds, limit)
+            }),
+          )
+        }),
+        sweepTimeouts: Effect.fn("CronMonitorStore.sweepTimeouts")(function* (nowSeconds, limit) {
+          return yield* database.transaction(
+            Effect.gen(function* () {
+              return yield* executeSweepTimeouts(yield* Db, nowSeconds, limit)
+            }),
+          )
+        }),
+        prune: pruneHistory,
+      })
+    }),
+  )
+}

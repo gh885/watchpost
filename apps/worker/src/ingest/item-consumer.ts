@@ -12,7 +12,7 @@ import {
   type ItemDelivery,
   type OutcomeRecord,
 } from "@watchpost/inbox/service"
-import { CronMonitorStore } from "@watchpost/monitors/service"
+import { CronMonitorStore } from "@watchpost/monitors/db"
 import { Database } from "@watchpost/postgres"
 import { Effect, Layer, Option, Schema } from "effect"
 

@@ -10,7 +10,7 @@ import {
   type OutboxDelivery,
 } from "@watchpost/alerts/service"
 import { formatMonitorEmail, MonitorNotificationPayloadSchema } from "@watchpost/monitors"
-import { MonitorNotificationOutbox } from "@watchpost/monitors/service"
+import { MonitorNotificationOutbox } from "@watchpost/monitors/db"
 import { Cause, Duration, Effect, Layer, Option, type Schema } from "effect"
 import { HttpClient, HttpClientRequest } from "effect/http"
 

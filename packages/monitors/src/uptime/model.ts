@@ -14,7 +14,7 @@ import {
   MonitorNameSchema,
   MonitorStatusSchema,
   type MonitorStatus,
-} from "../shared.ts"
+} from "../model.ts"
 
 export const UptimeMonitorIdSchema = Schema.String.check(Schema.isUUID()).pipe(
   Schema.brand("UptimeMonitorId"),
