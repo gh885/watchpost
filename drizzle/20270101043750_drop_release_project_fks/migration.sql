@@ -1,0 +1,2 @@
+ALTER TABLE "release_project_environments" DROP CONSTRAINT "release_project_environments_project_id_projects_id_fkey";--> statement-breakpoint
+ALTER TABLE "release_projects" DROP CONSTRAINT "release_projects_project_id_projects_id_fkey";
