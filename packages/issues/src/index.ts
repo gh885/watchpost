@@ -35,6 +35,7 @@ export {
   SavedIssueViewInputSchema,
   SavedIssueViewSchema,
   parseRelativeRange,
+  relativeRangeStartSeconds,
   type Issue,
   type IssueCategory,
   type IssueId,

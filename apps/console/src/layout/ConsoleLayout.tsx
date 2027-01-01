@@ -1,4 +1,5 @@
 import { IconPanel } from "@sentry/icons/panel"
+import { HotkeysProvider } from "@tanstack/react-hotkeys"
 import { useRouterState } from "@tanstack/react-router"
 import type { CSSProperties, ReactNode } from "react"
 import { useTranslation } from "react-i18next"
@@ -6,6 +7,7 @@ import { useTranslation } from "react-i18next"
 import { Button } from "@/components/ui/button.tsx"
 import { SidebarProvider, useSidebar } from "@/components/ui/sidebar.tsx"
 
+import { ConsoleHotkeys } from "./ConsoleHotkeys.tsx"
 import { useActiveSection } from "./nav.ts"
 import { NavRail } from "./NavRail.tsx"
 import { SectionNav } from "./SectionNav.tsx"
@@ -17,25 +19,28 @@ export function ConsoleLayout({ children }: { readonly children: ReactNode }) {
   const section = useActiveSection()
 
   return (
-    <SidebarProvider mobileBreakpoint={992} className="console-shell" style={SIDEBAR_STYLE}>
-      <a
-        className="console-skip-link fixed top-2 left-2 rounded-md border bg-background px-4 py-2 text-foreground"
-        href="#main"
-      >
-        {t("aria.skipToContent")}
-      </a>
-      <NavRail />
-      <SectionNav section={section} />
-      <main
-        id="main"
-        tabIndex={-1}
-        className="console-main relative flex min-h-0 min-w-0 flex-1 flex-col"
-      >
-        <RouteProgressBar />
-        <ExpandNavigation />
-        {children}
-      </main>
-    </SidebarProvider>
+    <HotkeysProvider>
+      <SidebarProvider mobileBreakpoint={992} className="console-shell" style={SIDEBAR_STYLE}>
+        <a
+          className="console-skip-link fixed top-2 left-2 rounded-md border bg-background px-4 py-2 text-foreground"
+          href="#main"
+        >
+          {t("aria.skipToContent")}
+        </a>
+        <NavRail />
+        <SectionNav section={section} />
+        <ConsoleHotkeys />
+        <main
+          id="main"
+          tabIndex={-1}
+          className="console-main relative flex min-h-0 min-w-0 flex-1 flex-col"
+        >
+          <RouteProgressBar />
+          <ExpandNavigation />
+          {children}
+        </main>
+      </SidebarProvider>
+    </HotkeysProvider>
   )
 }
 

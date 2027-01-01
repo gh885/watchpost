@@ -191,6 +191,7 @@ const consoleImportRestrictions = {
 }
 
 export default defineConfig({
+  devtools: false,
   staged: {
     "*": "vp check --fix",
   },

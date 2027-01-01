@@ -13,6 +13,7 @@ import {
   tableFeatures,
   useTable,
 } from "@tanstack/react-table"
+import { useTanStackTableDevtools } from "@tanstack/react-table-devtools"
 import type { EventId, EventSummary, IssueId, ProjectId } from "@watchpost/contract"
 import { Option } from "effect"
 import { useTranslation } from "react-i18next"
@@ -112,6 +113,7 @@ export function IssueEventsTable({
   ])
 
   const table = useTable({
+    key: "issue-events-table",
     features,
     columns,
     data: query.data ?? EMPTY_EVENTS,
@@ -125,6 +127,7 @@ export function IssueEventsTable({
       pagination: { pageIndex: 0, pageSize: PAGE_SIZE },
     },
   })
+  useTanStackTableDevtools(table)
 
   const { pageIndex, pageSize } = table.state.pagination
   const rows = table.getRowModel().rows

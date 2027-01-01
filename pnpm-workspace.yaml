@@ -15,7 +15,17 @@ audit:
 permissions:
   "@tanstack/charts":
     skills: true
+  "@tanstack/devtools-vite":
+    skills: true
+  "@tanstack/react-hotkeys":
+    skills: true
   "@tanstack/react-router":
+    skills: true
+  "@tanstack/react-table":
+    skills: true
+  "@tanstack/react-table-devtools":
+    skills: true
+  "@tanstack/router-plugin":
     skills: true
   "@x18n/cli":
     skills: true
@@ -45,19 +55,34 @@ catalog:
     "@shadcn/lint": 0.2.5
     "@tailwindcss/vite": ^4.3.5
     "@tanstack/charts": ^1.6.1
+    "@tanstack/devtools-vite": ^0.8.8
+    "@tanstack/react-devtools": ^0.10.17
     "@tanstack/react-form": ^1.33.6
-    "@tanstack/react-query": ^5.108.9
+    "@tanstack/react-form-devtools": ^0.2.35
+    "@tanstack/react-hotkeys": ^1.1.0
+    "@tanstack/react-hotkeys-devtools": ^1.0.2
+    "@tanstack/react-pacer": ^0.25.0
+    "@tanstack/react-pacer-devtools": ^0.9.2
+    "@tanstack/react-query": ^5.109.0
+    "@tanstack/react-query-devtools": ^5.109.0
     "@tanstack/react-router": ^1.172.1
+    "@tanstack/react-router-devtools": ^1.167.7
     "@tanstack/react-table": ^9.3.7
+    "@tanstack/react-table-devtools": ^9.3.3
+    "@tanstack/react-virtual": ^3.15.7
     "@tanstack/router-plugin": ^1.170.3
     "@types/node": ^26.6.12
     "@types/quick-format-unescaped": ^4.0.3
     "@types/react": ^19.3.4
     "@types/react-dom": ^19.3.0
     "@types/semver": ^7.8.0
+    "@vitejs/devtools": 0.9.2
+    "@vitejs/devtools-rolldown": 0.9.2
+    "@vitejs/devtools-vite": 0.9.2
     "@vitejs/plugin-react": ^6.4.0
     "@vitest/browser-playwright": 5.1.2
     "@vitest/coverage-v8": 5.1.2
+    "@vitest/ui": 5.1.2
     "@x18n/cli": ^0.3.1
     "@x18n/core": ^0.3.2
     better-auth: ^1.7.32
@@ -102,6 +127,8 @@ catalog:
 
 overrides:
   vite@*: "catalog:"
+  devframe: 1.6.0
+  srvx: 1.0.11
 
 minimumReleaseAgeExclude:
   - "@effect/tsgo-darwin-arm64@0.80.0"
@@ -112,3 +139,5 @@ minimumReleaseAgeExclude:
   - "@effect/tsgo-win32-arm64@0.80.0"
   - "@effect/tsgo-win32-x64@0.80.0"
   - "@effect/tsgo@0.80.0"
+  - "@tanstack/react-virtual@3.15.7"
+  - "@tanstack/virtual-core@3.22.5"

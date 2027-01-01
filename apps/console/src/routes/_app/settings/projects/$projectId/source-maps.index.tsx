@@ -1,14 +1,11 @@
-import { IconDelete } from "@sentry/icons/delete"
-import { IconUpload } from "@sentry/icons/upload"
 import { useSuspenseInfiniteQuery } from "@tanstack/react-query"
-import { createFileRoute, Link } from "@tanstack/react-router"
+import { createFileRoute } from "@tanstack/react-router"
 import { useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { artifactQueries, useDeleteArtifactBundle } from "#/domains/projects/queries.ts"
 import { parseSourceMapsSearch } from "#/domains/projects/search.ts"
-import { BundleMetaList, DebugIdList } from "#/domains/projects/SourceMapMeta.tsx"
-import { formatBytes, formatTime } from "#/shared/format.ts"
+import { SourceMapBundleCard } from "#/domains/projects/SourceMapBundleCard.tsx"
 import { mutationToast } from "#/shared/query/mutations.ts"
 import { LoadMoreButton } from "#/shared/query/QueryFeedback.tsx"
 import { pageHead } from "#/shared/router/route.ts"
@@ -16,9 +13,7 @@ import { ConfirmDialog } from "#/shared/ui/ConfirmDialog.tsx"
 import { PageHeader } from "#/shared/ui/PageHeader.tsx"
 import { SearchInput } from "#/shared/ui/SearchInput.tsx"
 import { SettingsPage } from "#/shared/ui/SettingsCard.tsx"
-import { Badge } from "@/components/ui/badge.tsx"
 import { Button } from "@/components/ui/button.tsx"
-import { Card, CardAction, CardContent, CardHeader, CardTitle } from "@/components/ui/card.tsx"
 import {
   Empty,
   EmptyContent,
@@ -26,6 +21,10 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from "@/components/ui/empty.tsx"
+import { VirtualList } from "@/components/virtual/virtual-list.tsx"
+
+const SOURCE_MAP_CARD_ESTIMATE = 220
+const SOURCE_MAP_CARD_GAP = 16
 
 export const Route = createFileRoute("/_app/settings/projects/$projectId/source-maps/")({
   validateSearch: parseSourceMapsSearch,
@@ -40,7 +39,7 @@ function ProjectSourceMapsRoute() {
   const { projectId } = Route.useParams()
   const search = Route.useSearch()
   const navigate = Route.useNavigate()
-  const { t, i18n } = useTranslation("settings")
+  const { t } = useTranslation("settings")
   const [draft, setDraft] = useState(search.query ?? "")
   const bundles = useSuspenseInfiniteQuery(artifactQueries.list(projectId, search.query))
   const remove = useDeleteArtifactBundle(projectId)
@@ -105,73 +104,20 @@ function ProjectSourceMapsRoute() {
             )
           }
           return (
-            <ul className="flex flex-col gap-4">
-              {uploaded.map((bundle) => (
-                <li key={bundle.bundleId}>
-                  <Card size="sm">
-                    <CardHeader className="items-center">
-                      <CardTitle className="min-w-0 text-sm">
-                        <Link
-                          to="/settings/projects/$projectId/source-maps/$bundleId"
-                          params={{ projectId, bundleId: bundle.bundleId }}
-                          className="flex min-w-0 items-center gap-2 hover:underline"
-                        >
-                          <IconUpload aria-hidden="true" />
-                          <span className="truncate">
-                            {t("sourceMaps.uploadTitle", {
-                              date: formatTime(bundle.dateUploaded / 1000, i18n.language),
-                              count: bundle.fileCount,
-                            })}
-                          </span>
-                        </Link>
-                      </CardTitle>
-                      <CardAction>
-                        <Button
-                          variant="outline"
-                          size="sm"
-                          disabled={remove.isPending}
-                          onClick={() => {
-                            setDeleting(bundle.bundleId)
-                          }}
-                        >
-                          <IconDelete aria-hidden="true" />
-                          {t("sourceMaps.delete")}
-                        </Button>
-                      </CardAction>
-                    </CardHeader>
-                    <CardContent className="py-3">
-                      <BundleMetaList
-                        rows={[
-                          {
-                            label: t("sourceMaps.uploadId"),
-                            value: bundle.bundleId,
-                            className: "min-w-0 font-mono text-xs break-all",
-                          },
-                          {
-                            label: t("sourceMaps.debugIds"),
-                            value: <DebugIdList debugIds={bundle.debugIds} />,
-                            className: "flex min-w-0 flex-wrap gap-1",
-                          },
-                          { label: t("sourceMaps.size"), value: formatBytes(bundle.size) },
-                          ...(bundle.hasDebugIds
-                            ? []
-                            : [
-                                {
-                                  label: t("sourceMaps.status"),
-                                  value: (
-                                    <Badge variant="outline">
-                                      {t("sourceMaps.withoutDebugIds")}
-                                    </Badge>
-                                  ),
-                                },
-                              ]),
-                        ]}
-                      />
-                    </CardContent>
-                  </Card>
-                </li>
-              ))}
-            </ul>
+            <VirtualList
+              items={uploaded}
+              getKey={(bundle) => bundle.bundleId}
+              estimateSize={() => SOURCE_MAP_CARD_ESTIMATE}
+              gap={SOURCE_MAP_CARD_GAP}
+              renderItem={(bundle) => (
+                <SourceMapBundleCard
+                  projectId={projectId}
+                  bundle={bundle}
+                  disabled={remove.isPending}
+                  onDelete={setDeleting}
+                />
+              )}
+            />
           )
         })()}
 

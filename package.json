@@ -8,6 +8,8 @@
     "fallow:audit": "fallow audit",
     "coverage": "vp test run --coverage",
     "i18n:ui": "x18n ui",
+    "test:ui": "vp test --ui",
+    "test:e2e:ui": "playwright test --ui",
     "dev": "vp run dev:all",
     "dev:all": "vp run --parallel --log labeled --filter ./apps/api --filter ./apps/relay --filter ./apps/worker --filter ./apps/console dev",
     "dev:relay": "vp run relay#dev",
@@ -16,6 +18,7 @@
     "dev:worker": "vp run worker#dev",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
+    "db:studio": "drizzle-kit studio",
     "prepare": "vp config && effect-tsgo patch --typescript --oxlint --tsrs"
   },
   "devDependencies": {
@@ -29,6 +32,7 @@
     "@types/node": "catalog:",
     "@vitest/browser-playwright": "catalog:",
     "@vitest/coverage-v8": "catalog:",
+    "@vitest/ui": "catalog:",
     "@watchpost/alerts": "workspace:*",
     "@watchpost/artifacts": "workspace:*",
     "@watchpost/contract": "workspace:*",

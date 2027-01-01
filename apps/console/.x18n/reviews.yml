@@ -1011,6 +1011,32 @@ sources:
     en-US: dae57a5308a20
   nav:settings.tokens:
     en-US: 7ec0bed77db34
+  nav:shortcuts.actions.focusSearch:
+    en-US: 1a2d468c2230fe
+  nav:shortcuts.actions.goDashboards:
+    en-US: 1564a2051fcfbf
+  nav:shortcuts.actions.goEvents:
+    en-US: 1db5591964274a
+  nav:shortcuts.actions.goIssues:
+    en-US: d9970a8ad0e6c
+  nav:shortcuts.actions.goMonitors:
+    en-US: 19099f7a7b444b
+  nav:shortcuts.actions.goPerformance:
+    en-US: 175b4c8d3d358b
+  nav:shortcuts.actions.goSettings:
+    en-US: 107e029677681b
+  nav:shortcuts.actions.showShortcuts:
+    en-US: 19dd5a7e83a8d4
+  nav:shortcuts.actions.toggleSidebar:
+    en-US: 18dacc92d99b25
+  nav:shortcuts.description:
+    en-US: 1f256613b6cb7b
+  nav:shortcuts.groups.general:
+    en-US: e2eeffe42b9
+  nav:shortcuts.groups.navigation:
+    en-US: 1847407bc0afcf
+  nav:shortcuts.title:
+    en-US: 69f3b3261f915
   releases:actions.loadMore:
     en-US: 19c32481d37812
   releases:actions.view:

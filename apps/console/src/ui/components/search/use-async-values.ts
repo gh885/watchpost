@@ -1,29 +1,24 @@
+import { useDebouncedValue } from "@tanstack/react-pacer"
 import { skipToken, useQuery } from "@tanstack/react-query"
-import * as React from "react"
 
 import type { DraftContext, SearchFilterValueOption } from "./query.ts"
 
 const ASYNC_DEBOUNCE_MS = 200
 const ASYNC_STALE_TIME_MS = 30_000
+const TOKEN_SEPARATOR = "\u0000"
 
 function useDebouncedAsyncQuery(
   key: string | undefined,
   value: string,
 ): { readonly key: string | undefined; readonly value: string } {
-  const [debounced, setDebounced] = React.useState({ key, value })
-
-  React.useEffect(() => {
-    if (key === undefined || value === "") return undefined
-    const timer = window.setTimeout(() => {
-      setDebounced({ key, value })
-    }, ASYNC_DEBOUNCE_MS)
-    return () => {
-      window.clearTimeout(timer)
-    }
-  }, [key, value])
-
-  if (key === undefined || value === "") return { key, value }
-  return debounced.key === key ? debounced : { key, value: "" }
+  const active = key !== undefined && value !== ""
+  const token = active ? `${key}${TOKEN_SEPARATOR}${value}` : ""
+  const [debouncedToken] = useDebouncedValue(token, { wait: ASYNC_DEBOUNCE_MS })
+  if (!active || debouncedToken === "") return { key, value: "" }
+  const separator = debouncedToken.indexOf(TOKEN_SEPARATOR)
+  const debouncedKey = debouncedToken.slice(0, separator)
+  const debouncedValue = debouncedToken.slice(separator + 1)
+  return debouncedKey === key ? { key, value: debouncedValue } : { key, value: "" }
 }
 
 export function useAsyncSearchValues(

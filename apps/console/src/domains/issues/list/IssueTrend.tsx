@@ -1,8 +1,14 @@
+import { barY, defineChart, ruleY } from "@tanstack/charts"
+import { crosshair } from "@tanstack/charts/crosshair"
+import { scaleBand } from "@tanstack/charts/scales/band"
+import { scaleLinear } from "@tanstack/charts/scales/linear"
+import { tooltip } from "@tanstack/charts/tooltip"
+import { portal } from "@tanstack/charts/tooltip/portal"
 import { epochSecondsToDate } from "@watchpost/contract"
-import { useState, type PointerEvent } from "react"
 import { useTranslation } from "react-i18next"
 
 import { dateFormat, numberFormat } from "#/shared/format.ts"
+import { CHART_THEME, Chart } from "@/components/chart/chart.tsx"
 
 const COMPACT_NUMBER_OPTIONS: Intl.NumberFormatOptions = { notation: "compact" }
 
@@ -22,23 +28,10 @@ const VIEW_HEIGHT = 36
 const PEAK_GUTTER = 30
 const BAR_GAP_RATIO = 0.2
 
-function buildBarsPath(
-  trend: readonly number[],
-  step: number,
-  barWidth: number,
-  barOffset: number,
-  domainMax: number,
-): string {
-  const segments: string[] = []
-  for (let index = 0; index < trend.length; index += 1) {
-    const value = trend[index]
-    if (value === undefined || value <= 0) continue
-    const height = Math.max(1, (value / domainMax) * VIEW_HEIGHT)
-    const x = index * step + barOffset
-    const y = VIEW_HEIGHT - height
-    segments.push(`M${x},${VIEW_HEIGHT}V${y}h${barWidth}V${VIEW_HEIGHT}Z`)
-  }
-  return segments.join("")
+type TrendRow = {
+  readonly index: number
+  readonly value: number
+  readonly date: string | undefined
 }
 
 export function IssueTrend({
@@ -55,91 +48,84 @@ export function IssueTrend({
   readonly status: string
 }) {
   const { t, i18n } = useTranslation("issues")
-  const [hovered, setHovered] = useState<number | null>(null)
-  const count = trend.length
-  const peak = count === 0 ? 0 : Math.max(0, ...trend)
-  const plotWidth = peak > 0 ? VIEW_WIDTH - PEAK_GUTTER : VIEW_WIDTH
-  const step = count > 0 ? plotWidth / count : 0
-  const barWidth = Math.max(1, step * (1 - BAR_GAP_RATIO))
-  const barOffset = (step - barWidth) / 2
+  const peak = trend.length === 0 ? 0 : Math.max(0, ...trend)
   const domainMax = peak > 0 ? peak * 1.6 : 1
-  const peakY = peak > 0 ? VIEW_HEIGHT - (peak / domainMax) * VIEW_HEIGHT : VIEW_HEIGHT
-  const barsPath = buildBarsPath(trend, step, barWidth, barOffset, domainMax)
+  const yDomain = [0, domainMax] as const
+  const dateFormatter = dateFormat(i18n.language, UTC_TREND_DATE_OPTIONS)
+  const rows: TrendRow[] = trend.map((value, index) => ({
+    index,
+    value,
+    date:
+      start !== undefined && interval !== undefined
+        ? dateFormatter.format(epochSecondsToDate(start + index * interval))
+        : undefined,
+  }))
+  const buckets = rows.map((row) => row.index)
+  const peakRow: TrendRow = { index: 0, value: peak, date: undefined }
 
-  const onMove = (event: PointerEvent<HTMLDivElement>) => {
-    if (count === 0) return
-    const rect = event.currentTarget.getBoundingClientRect()
-    if (rect.width <= 0) return
-    const x = ((event.clientX - rect.left) / rect.width) * VIEW_WIDTH
-    if (x < 0 || x >= plotWidth) {
-      setHovered(null)
-      return
-    }
-    const index = Math.min(count - 1, Math.max(0, Math.floor(x / step)))
-    setHovered((prev) => (prev === index ? prev : index))
-  }
-
-  const hoveredValue = hovered === null ? undefined : trend[hovered]
-  const hoveredDate =
-    hovered !== null && start !== undefined && interval !== undefined
-      ? dateFormat(i18n.language, UTC_TREND_DATE_OPTIONS).format(
-          epochSecondsToDate(start + hovered * interval),
-        )
-      : undefined
+  const definition = defineChart({
+    marks: [
+      crosshair({
+        x: { band: { fill: "var(--color-neutral-muted)" } },
+        y: false,
+      }),
+      barY(rows, {
+        x: "index",
+        y: "value",
+        fill: "var(--color-chart-1)",
+      }),
+      ...(peak > 0
+        ? [
+            ruleY([peakRow], {
+              y: "value",
+              stroke: "var(--color-border)",
+              strokeOpacity: 0.6,
+              strokeDasharray: "4 3",
+            }),
+          ]
+        : []),
+    ],
+    scales: {
+      x: {
+        scale: scaleBand<number>().domain(buckets).paddingInner(BAR_GAP_RATIO),
+      },
+      y: {
+        scale: scaleLinear().domain(yDomain),
+      },
+    },
+    guides: false,
+    margin: { top: 0, right: peak > 0 ? PEAK_GUTTER : 0, bottom: 0, left: 0 },
+    theme: CHART_THEME,
+    focus: "group-x",
+    maxFocusDistance: Number.POSITIVE_INFINITY,
+    focusRing: false,
+    keyboard: false,
+    tooltip: {
+      use: tooltip,
+      portal,
+      anchor: "group-center",
+      placement: ["top", "right", "left", "bottom"],
+      content: (points) => {
+        const datum = points[0]?.datum
+        if (datum === undefined) return { rows: [] }
+        return {
+          ...(datum.date === undefined ? {} : { title: datum.date }),
+          rows: [{ label: t("columns.eventCount"), value: String(datum.value) }],
+        }
+      },
+    },
+  })
 
   return (
     <div data-slot="issue-trend" className="flex flex-col text-xs text-muted-foreground">
-      <div
-        data-slot="issue-trend-plot"
-        role="img"
-        className="relative z-1 block h-9 w-full"
-        aria-label={t("feed.trendLabel", { count: events })}
-        onPointerMove={onMove}
-        onPointerLeave={() => {
-          setHovered(null)
-        }}
-      >
-        <svg
-          viewBox={`0 0 ${VIEW_WIDTH} ${VIEW_HEIGHT}`}
-          preserveAspectRatio="none"
-          className="block size-full overflow-visible"
-          aria-hidden="true"
-        >
-          {peak > 0 && (
-            <line
-              x1={0}
-              x2={plotWidth}
-              y1={peakY}
-              y2={peakY}
-              stroke="var(--color-border)"
-              strokeOpacity={0.6}
-              strokeDasharray="4 3"
-              vectorEffect="non-scaling-stroke"
-            />
-          )}
-          {hovered !== null && (
-            <rect
-              x={hovered * step}
-              y={0}
-              width={step}
-              height={VIEW_HEIGHT}
-              fill="var(--color-neutral-muted)"
-            />
-          )}
-          {barsPath !== "" && <path d={barsPath} fill="var(--color-chart-1)" />}
-        </svg>
-        {hoveredValue !== undefined && (
-          <div
-            data-slot="issue-trend-tooltip"
-            className="pointer-events-none absolute right-0 bottom-full z-20 mb-1 flex flex-col gap-2 rounded-lg border bg-overlay px-3 py-2 text-xs whitespace-nowrap text-foreground shadow-popup"
-          >
-            <div className="flex justify-between gap-8">
-              <span>{t("columns.eventCount")}</span>
-              <strong>{hoveredValue}</strong>
-            </div>
-            {hoveredDate !== undefined && <span>{hoveredDate}</span>}
-          </div>
-        )}
+      <div data-slot="issue-trend-plot" className="relative z-1 block h-9 w-full">
+        <Chart
+          definition={definition}
+          height={VIEW_HEIGHT}
+          initialWidth={VIEW_WIDTH}
+          tabIndex={-1}
+          ariaLabel={t("feed.trendLabel", { count: events })}
+        />
         {peak > 0 && (
           <span
             data-slot="issue-trend-peak"

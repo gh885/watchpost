@@ -1,5 +1,6 @@
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query"
 import { createRouter } from "@tanstack/react-router"
+import { lazy, Suspense } from "react"
 import { I18nextProvider } from "react-i18next"
 
 import type { SectionId } from "#/layout/nav.ts"
@@ -11,6 +12,13 @@ import { Toaster } from "@/components/ui/toast.tsx"
 import { TooltipProvider } from "@/components/ui/tooltip.tsx"
 
 import { routeTree } from "./routeTree.gen.ts"
+
+const Devtools = import.meta.env.DEV
+  ? lazy(async () => {
+      const module = await import("#/app/devtools.tsx")
+      return { default: module.Devtools }
+    })
+  : undefined
 
 export function getRouter() {
   const queryClient = new QueryClient({
@@ -39,7 +47,14 @@ export function getRouter() {
         <I18nextProvider i18n={i18n}>
           <ThemeProvider>
             <Toaster>
-              <TooltipProvider delay={200}>{children}</TooltipProvider>
+              <TooltipProvider delay={200}>
+                {children}
+                {Devtools === undefined ? null : (
+                  <Suspense fallback={null}>
+                    <Devtools />
+                  </Suspense>
+                )}
+              </TooltipProvider>
             </Toaster>
           </ThemeProvider>
         </I18nextProvider>

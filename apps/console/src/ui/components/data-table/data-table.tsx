@@ -22,9 +22,11 @@ import {
   row_getIsSelected,
   row_getVisibleCells,
 } from "@tanstack/react-table/static-functions"
+import { useVirtualizer } from "@tanstack/react-virtual"
 import { cn } from "cn"
 import * as React from "react"
 
+import { useScrollElement } from "@/components/scroll/scroll-container.tsx"
 import { Spinner } from "@/components/ui/spinner.tsx"
 import {
   Table,
@@ -35,12 +37,19 @@ import {
   TableRow,
 } from "@/components/ui/table.tsx"
 
+const DEFAULT_VIRTUAL_OVERSCAN = 6
+
 export type DataTableColumnMeta = {
   readonly align?: "left" | "center" | "right"
   readonly flexible?: boolean
   readonly columnClassName?: string
   readonly headerClassName?: string
   readonly cellClassName?: string
+}
+
+export type DataTableVirtualizeOptions = {
+  readonly estimateRowHeight: number
+  readonly overscan?: number
 }
 
 export const dataTableColumnMeta = metaHelper<DataTableColumnMeta>()
@@ -56,6 +65,7 @@ export interface DataTableProps<TFeatures extends TableFeatures, TData extends R
   readonly error?: React.ReactNode
   readonly empty?: React.ReactNode
   readonly headerRow?: React.ReactNode
+  readonly virtualize?: DataTableVirtualizeOptions
   readonly onRowClick?: (
     row: Row<TFeatures, TData>,
     event: React.MouseEvent<HTMLTableRowElement>,
@@ -97,6 +107,158 @@ function justifyClass(align: DataTableColumnMeta["align"]) {
   return undefined
 }
 
+type RowInteraction<TFeatures extends TableFeatures, TData extends RowData> = {
+  readonly table: ReactTable<TFeatures, TData>
+  readonly hasVisibility: boolean
+  readonly hasSelection: boolean
+  readonly shouldTruncateCells: boolean
+  readonly isRowSelected?: ((row: Row<TFeatures, TData>) => boolean) | undefined
+  readonly onRowClick?:
+    | ((row: Row<TFeatures, TData>, event: React.MouseEvent<HTMLTableRowElement>) => void)
+    | undefined
+  readonly getCellTitle?: ((cell: Cell<TFeatures, TData>) => string | undefined) | undefined
+}
+
+function isRowSelectedNow<TFeatures extends TableFeatures, TData extends RowData>(
+  row: Row<TFeatures, TData>,
+  { hasSelection, isRowSelected }: RowInteraction<TFeatures, TData>,
+): boolean {
+  return (isRowSelected?.(row) ?? false) || (hasSelection && row_getIsSelected(row))
+}
+
+function DataTableRow<TFeatures extends TableFeatures, TData extends RowData>({
+  row,
+  selected,
+  interaction,
+  index,
+  measureElement,
+}: {
+  readonly row: Row<TFeatures, TData>
+  readonly selected: boolean
+  readonly interaction: RowInteraction<TFeatures, TData>
+  readonly index?: number
+  readonly measureElement?: React.Ref<HTMLTableRowElement>
+}) {
+  const { table, hasVisibility, shouldTruncateCells, onRowClick, getCellTitle } = interaction
+  const cells = hasVisibility ? row_getVisibleCells(row) : row.getAllCells()
+  return (
+    <TableRow
+      ref={measureElement}
+      data-index={index}
+      data-state={selected ? "selected" : undefined}
+      className={onRowClick ? "cursor-pointer" : undefined}
+      onClick={
+        onRowClick
+          ? (event) => {
+              onRowClick(row, event)
+            }
+          : undefined
+      }
+    >
+      {cells.map((cell) => {
+        const meta = getColumnMeta(cell.column)
+        return (
+          <TableCell
+            key={cell.id}
+            data-column={cell.column.id}
+            title={getCellTitle?.(cell)}
+            className={cn(
+              shouldTruncateCells && "truncate",
+              alignClass(meta?.align),
+              meta?.cellClassName,
+            )}
+          >
+            <table.FlexRender cell={cell} />
+          </TableCell>
+        )
+      })}
+    </TableRow>
+  )
+}
+
+function TableSpacerRow({
+  height,
+  columnCount,
+}: {
+  readonly height: number
+  readonly columnCount: number
+}) {
+  return (
+    <tr aria-hidden="true" className="border-0">
+      <td
+        aria-hidden="true"
+        colSpan={columnCount}
+        className="p-0"
+        style={{ height: `${height}px` }}
+      />
+    </tr>
+  )
+}
+
+function VirtualDataTableBody<TFeatures extends TableFeatures, TData extends RowData>({
+  rows,
+  columnCount,
+  virtualize,
+  interaction,
+}: {
+  readonly rows: readonly Row<TFeatures, TData>[]
+  readonly columnCount: number
+  readonly virtualize: DataTableVirtualizeOptions
+  readonly interaction: RowInteraction<TFeatures, TData>
+}) {
+  const scrollElement = useScrollElement()
+  // eslint-disable-next-line react/incompatible-library
+  const virtualizer = useVirtualizer({
+    count: rows.length,
+    getScrollElement: () => scrollElement,
+    estimateSize: () => virtualize.estimateRowHeight,
+    overscan: virtualize.overscan ?? DEFAULT_VIRTUAL_OVERSCAN,
+    useFlushSync: false,
+  })
+  const virtualItems = virtualizer.getVirtualItems()
+  const first = virtualItems[0]
+  const last = virtualItems[virtualItems.length - 1]
+
+  if (first === undefined || last === undefined) {
+    return (
+      <TableBody>
+        {rows.map((row) => (
+          <DataTableRow
+            key={row.id}
+            row={row}
+            selected={isRowSelectedNow(row, interaction)}
+            interaction={interaction}
+          />
+        ))}
+      </TableBody>
+    )
+  }
+
+  const paddingBottom = Math.max(virtualizer.getTotalSize() - last.end, 0)
+  return (
+    <TableBody>
+      {first.start > 0 ? <TableSpacerRow height={first.start} columnCount={columnCount} /> : null}
+      {virtualItems.map((virtualItem) => {
+        const row = rows[virtualItem.index]
+        if (row === undefined) return null
+        return (
+          <DataTableRow
+            key={row.id}
+            row={row}
+            index={virtualItem.index}
+            measureElement={virtualizer.measureElement}
+            selected={isRowSelectedNow(row, interaction)}
+            interaction={interaction}
+          />
+        )
+      })}
+      {paddingBottom > 0 ? (
+        <TableSpacerRow height={paddingBottom} columnCount={columnCount} />
+      ) : null}
+    </TableBody>
+  )
+}
+
 export function DataTable<TFeatures extends TableFeatures, TData extends RowData>({
   table,
   density = "default",
@@ -108,6 +270,7 @@ export function DataTable<TFeatures extends TableFeatures, TData extends RowData
   error,
   empty,
   headerRow,
+  virtualize,
   onRowClick,
   isRowSelected,
   getCellTitle,
@@ -137,6 +300,15 @@ export function DataTable<TFeatures extends TableFeatures, TData extends RowData
 
   const statusContent =
     error ?? (isLoading ? <Spinner /> : rows.length === 0 ? (empty ?? null) : null)
+  const interaction: RowInteraction<TFeatures, TData> = {
+    table,
+    hasVisibility,
+    hasSelection,
+    shouldTruncateCells,
+    isRowSelected,
+    onRowClick,
+    getCellTitle,
+  }
 
   return (
     <div data-slot="data-table" className={className}>
@@ -245,8 +417,8 @@ export function DataTable<TFeatures extends TableFeatures, TData extends RowData
               </TableRow>
             ))}
         </TableHeader>
-        <TableBody>
-          {statusContent !== null ? (
+        {statusContent !== null ? (
+          <TableBody>
             <TableRow>
               <TableCell colSpan={columnCount} data-slot="data-table-status-cell">
                 <div className="flex min-h-36 items-center justify-center text-center text-muted-foreground">
@@ -254,46 +426,26 @@ export function DataTable<TFeatures extends TableFeatures, TData extends RowData
                 </div>
               </TableCell>
             </TableRow>
-          ) : (
-            rows.map((row) => {
-              const selected =
-                (isRowSelected?.(row) ?? false) || (hasSelection && row_getIsSelected(row))
-              const cells = hasVisibility ? row_getVisibleCells(row) : row.getAllCells()
-              return (
-                <TableRow
-                  key={row.id}
-                  data-state={selected ? "selected" : undefined}
-                  className={onRowClick ? "cursor-pointer" : undefined}
-                  onClick={
-                    onRowClick
-                      ? (event) => {
-                          onRowClick(row, event)
-                        }
-                      : undefined
-                  }
-                >
-                  {cells.map((cell) => {
-                    const meta = getColumnMeta(cell.column)
-                    return (
-                      <TableCell
-                        key={cell.id}
-                        data-column={cell.column.id}
-                        title={getCellTitle?.(cell)}
-                        className={cn(
-                          shouldTruncateCells && "truncate",
-                          alignClass(meta?.align),
-                          meta?.cellClassName,
-                        )}
-                      >
-                        <table.FlexRender cell={cell} />
-                      </TableCell>
-                    )
-                  })}
-                </TableRow>
-              )
-            })
-          )}
-        </TableBody>
+          </TableBody>
+        ) : virtualize === undefined ? (
+          <TableBody>
+            {rows.map((row) => (
+              <DataTableRow
+                key={row.id}
+                row={row}
+                selected={isRowSelectedNow(row, interaction)}
+                interaction={interaction}
+              />
+            ))}
+          </TableBody>
+        ) : (
+          <VirtualDataTableBody
+            rows={rows}
+            columnCount={columnCount}
+            virtualize={virtualize}
+            interaction={interaction}
+          />
+        )}
       </Table>
     </div>
   )
