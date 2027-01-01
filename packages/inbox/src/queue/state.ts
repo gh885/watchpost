@@ -34,7 +34,8 @@ const tableOfTopic = (topic: IngestQueueTopic) => {
 export const ingestQueueStats = Effect.fn("IngestQueue.stats")(function* (
   topic: IngestQueueTopic,
 ): Effect.fn.Return<readonly QueueStateCount[], UnavailableError, Db> {
-  return yield* leaseQueueStateCounts(yield* Db, tableOfTopic(topic))
+  const db = yield* Db
+  return yield* leaseQueueStateCounts(db, tableOfTopic(topic))
 })
 
 export const listFailedIngest = Effect.fn("IngestQueue.listFailed")(function* (
@@ -79,5 +80,6 @@ export const replayFailedIngest = Effect.fn("IngestQueue.replayFailed")(function
   topic: IngestQueueTopic,
   id: Option.Option<string>,
 ): Effect.fn.Return<number, UnavailableError, Db> {
-  return yield* replayFailedLease(yield* Db, tableOfTopic(topic), id)
+  const db = yield* Db
+  return yield* replayFailedLease(db, tableOfTopic(topic), id)
 })

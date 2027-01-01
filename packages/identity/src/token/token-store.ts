@@ -28,7 +28,8 @@ export class TokenStore extends Context.Service<
         authorize: Effect.fn("TokenStore.authorize")(function* (token) {
           if (token === "") return yield* unauthorized()
           const hash = yield* digest.digestHex(Digest.sha256, textEncoder.encode(token))
-          const [candidate] = yield* (yield* Db)
+          const db = yield* Db
+          const [candidate] = yield* db
             .select({
               id: authTokens.id,
               name: authTokens.name,

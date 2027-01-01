@@ -75,7 +75,8 @@ export const saveErrorEvent = Effect.fnUntraced(function* (
           environment,
           data.timestamp,
         )
-        yield* lockEventLink(yield* TxDb, projectId, data.event_id)
+        const tx = yield* TxDb
+        yield* lockEventLink(tx, projectId, data.event_id)
         yield* deps.events.insert(event, {
           issueId,
           receivedAt: options.receivedAt,

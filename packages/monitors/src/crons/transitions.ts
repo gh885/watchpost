@@ -332,7 +332,8 @@ export const decodeMonitorContextConfig = Effect.fnUntraced(function* (
 ) {
   const parsedMonitorId = yield* decodeMonitorId(monitorId).pipe(atDecode)
   const parsedProjectId = yield* decodeProjectId(projectId).pipe(atDecode)
-  const parsedConfig = parseCronMonitorConfig(yield* decodeConfig(config).pipe(atDecode))
+  const decodedConfig = yield* decodeConfig(config).pipe(atDecode)
+  const parsedConfig = parseCronMonitorConfig(decodedConfig)
   if (Result.isFailure(parsedConfig)) {
     return yield* new CorruptError({ reason: parsedConfig.failure })
   }

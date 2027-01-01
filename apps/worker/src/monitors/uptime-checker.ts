@@ -187,9 +187,10 @@ const evaluateFinalResponse = (
         onNone: () => "2xx",
         onSome: (code) => String(code),
       })
+      const durationMs = yield* elapsed
       return failureOutcome(
         "status_mismatch",
-        yield* elapsed,
+        durationMs,
         Option.some(response.status),
         `预期状态码 ${expectedLabel}，实际返回 ${response.status}`,
       )
@@ -198,9 +199,10 @@ const evaluateFinalResponse = (
     if (Option.isSome(monitor.bodyContains)) {
       const text = yield* readBoundedText(response, MAX_UPTIME_RESPONSE_CAPTURE_BYTES)
       if (!text.includes(monitor.bodyContains.value)) {
+        const durationMs = yield* elapsed
         return failureOutcome(
           "body_mismatch",
-          yield* elapsed,
+          durationMs,
           Option.some(response.status),
           "响应正文未包含预期关键字",
         )
@@ -237,17 +239,18 @@ const probeUptime = Effect.fn("uptime.probe")(function* (monitor: DueUptimeMonit
         yield* discardBody(response)
         const baseUrl = response.url === "" ? monitor.url : response.url
         const nextUrl = URL.parse(location.value, baseUrl)
+        const durationMs = yield* elapsed
         if (nextUrl === null) {
           return failureOutcome(
             "unknown",
-            yield* elapsed,
+            durationMs,
             Option.some(response.status),
             "重定向 Location 地址无效",
           )
         }
         return failureOutcome(
           "redirect_limit",
-          yield* elapsed,
+          durationMs,
           Option.some(response.status),
           `重定向超过上限 ${MAX_UPTIME_REDIRECTS} 次`,
         )

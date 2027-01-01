@@ -358,6 +358,13 @@ export default defineConfig({
     },
     overrides: [
       {
+        files: ["apps/*/src/**", "packages/*/src/**", "tools/*/src/**"],
+        rules: {
+          "effecttsgo/yield-in-call-argument": "error",
+          "watchpost/no-nested-yield": "error",
+        },
+      },
+      {
         files: ["apps/console/**", "apps/console/src/ui/**"],
         rules: {
           ...RECOMMENDED_RULES,

@@ -107,7 +107,8 @@ const prefetchFrequencyCounts = Effect.fnUntraced(function* (
   const counts = new Map<string, number>()
   if (uniqueQueries.size === 0) return counts
   const keys = [...uniqueQueries.keys()]
-  const values = yield* (yield* ActionLog).countOccurrencesBatch([...uniqueQueries.values()])
+  const log = yield* ActionLog
+  const values = yield* log.countOccurrencesBatch([...uniqueQueries.values()])
   for (const [index, key] of keys.entries()) {
     counts.set(key, values[index] ?? 0)
   }
@@ -137,13 +138,11 @@ export const alertConsumer = (options: { readonly pollMilliseconds: number }) =>
       const candidates = buildCandidates(recorded, rulesByProject)
       if (candidates.length === 0) return []
 
-      const lastFired = new Map<string, number>(
-        yield* alerts.lastFiredAtBatch(
-          candidates.map((candidate) => ({
-            ruleId: candidate.rule.id,
-            issueId: candidate.occurrence.issueId,
-          })),
-        ),
+      const lastFired = yield* alerts.lastFiredAtBatch(
+        candidates.map((candidate) => ({
+          ruleId: candidate.rule.id,
+          issueId: candidate.occurrence.issueId,
+        })),
       )
       const frequencyCounts = yield* prefetchFrequencyCounts(candidates, lastFired, now)
 

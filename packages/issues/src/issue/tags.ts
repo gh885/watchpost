@@ -104,7 +104,8 @@ export const listTagKeys = Effect.fn("IssueStore.tagKeys")(function* (
 ) {
   const term = Option.getOrUndefined(search)
   const max = Math.max(1, Math.min(limit, 50))
-  const { rows } = yield* (yield* Db)
+  const db = yield* Db
+  const { rows } = yield* db
     .execute<{ value: string; count: number }>(sql`
       select tag_key as value, count(*)::int as count
       from ${events}

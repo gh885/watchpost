@@ -234,7 +234,7 @@ export const executeRecordCheckIn = Effect.fnUntraced(function* (
   } else {
     const guid = Option.isSome(input.checkInId)
       ? input.checkInId.value
-      : Hex.encode(yield* random.randomBytes(16))
+      : yield* Effect.map(random.randomBytes(16), Hex.encode)
     const [inserted] = yield* db
       .insert(cronCheckIns)
       .values({

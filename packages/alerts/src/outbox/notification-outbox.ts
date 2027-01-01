@@ -116,14 +116,16 @@ export type FailedNotificationRow = Readonly<
 
 export const notificationQueueStats = Effect.fn("NotificationOutbox.stats")(
   function* (): Effect.fn.Return<readonly OutboxStateCount[], UnavailableError, Db> {
-    return yield* leaseQueueStateCounts(yield* Db, notificationOutbox)
+    const db = yield* Db
+    return yield* leaseQueueStateCounts(db, notificationOutbox)
   },
 )
 
 export const listFailedNotifications = Effect.fn("NotificationOutbox.listFailed")(function* (
   limit: number,
 ): Effect.fn.Return<readonly FailedNotificationRow[], UnavailableError, Db> {
-  return yield* (yield* Db)
+  const db = yield* Db
+  return yield* db
     .select(failedNotificationProjection)
     .from(notificationOutbox)
     .where(eq(notificationOutbox.state, "failed"))
@@ -135,8 +137,9 @@ export const listFailedNotifications = Effect.fn("NotificationOutbox.listFailed"
 export const replayFailedNotifications = Effect.fn("NotificationOutbox.replayFailed")(function* (
   id: Option.Option<string>,
 ): Effect.fn.Return<number, UnavailableError, Db> {
+  const db = yield* Db
   return yield* replayFailedLease(
-    yield* Db,
+    db,
     notificationOutbox,
     id,
     sql`exists (select 1 from ${alertRules} where ${alertRules.id} = ${notificationOutbox.ruleId})`,
@@ -165,7 +168,8 @@ export class NotificationOutbox extends Context.Service<
         decode: decodeClaimed,
       }),
       deliveries: Effect.fn("NotificationOutbox.deliveries")(function* (projectId, query) {
-        return yield* deliveryBaseQuery(yield* Db)
+        const db = yield* Db
+        return yield* deliveryBaseQuery(db)
           .where(
             and(
               eq(alertHits.projectId, projectId),

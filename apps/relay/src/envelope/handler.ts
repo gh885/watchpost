@@ -51,7 +51,8 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
   yield* Effect.annotateCurrentSpan({ projectId })
   const receivedAt = yield* nowEpochSeconds
   const auth = yield* readSentryAuth(request)
-  const config = yield* (yield* ProjectStore).authorize(projectId, auth.sentry_key)
+  const projects = yield* ProjectStore
+  const config = yield* projects.authorize(projectId, auth.sentry_key)
   const outcomes = yield* OutcomeStore
   const configuredLimit = yield* HttpServerRequest.MaxBodySize
   const maxEventBytes =

@@ -56,5 +56,5 @@ export const getNode = Effect.fn("eventstore.getNode")(function* (
     try: () => inflateAsync(row.data),
     catch: () => new CorruptError({ reason: "事件正文解压失败" }),
   })
-  return Option.some(yield* decodeNode(inflated.toString("utf8")))
+  return yield* Effect.asSome(decodeNode(inflated.toString("utf8")))
 })

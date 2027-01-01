@@ -106,7 +106,7 @@ const parseTargetHost = (
     )
     const host = allowPrivateTargets
       ? Option.none<ResolvedHost>()
-      : Option.some(yield* resolvePublicHost(parsed.hostname))
+      : yield* Effect.asSome(resolvePublicHost(parsed.hostname))
     return { url: parsed, host }
   })
 

@@ -27,7 +27,8 @@ import {
 import { uptimeMonitors } from "./schema.ts"
 
 export const listMonitors = Effect.fn("UptimeMonitorStore.list")(function* (projectId: ProjectId) {
-  const rows = yield* (yield* Db)
+  const db = yield* Db
+  const rows = yield* db
     .select(uptimeMonitorProjection)
     .from(uptimeMonitors)
     .where(eq(uptimeMonitors.projectId, projectId))
@@ -40,7 +41,8 @@ export const getMonitor = Effect.fn("UptimeMonitorStore.get")(function* (
   projectId: ProjectId,
   monitorId: UptimeMonitorId,
 ) {
-  const [row] = yield* (yield* Db)
+  const db = yield* Db
+  const [row] = yield* db
     .select(uptimeMonitorProjection)
     .from(uptimeMonitors)
     .where(uptimeTarget(projectId, monitorId))
@@ -62,8 +64,9 @@ export const createMonitor = Effect.fn("UptimeMonitorStore.create")(function* (
   })
   const actions = yield* encodeAlertActions(input.alert_actions ?? []).pipe(atDecode)
   const status = input.status ?? "active"
-  const now = DateTime.toDate(yield* DateTime.now)
-  const [row] = yield* (yield* Db)
+  const now = yield* DateTime.nowAsDate
+  const db = yield* Db
+  const [row] = yield* db
     .insert(uptimeMonitors)
     .values({
       projectId,
@@ -104,7 +107,7 @@ export const updateMonitor = Effect.fn("UptimeMonitorStore.update")(function* (
     body: input.body,
   })
   const actions = yield* encodeAlertActions(input.alert_actions).pipe(atDecode)
-  const now = DateTime.toDate(yield* DateTime.now)
+  const now = yield* DateTime.nowAsDate
   const disabled = input.status === "disabled"
   const nextCheckAt = existing.status === "disabled" ? now : (existing.nextCheckAt ?? now)
   const [row] = yield* db
@@ -141,7 +144,8 @@ export const removeMonitor = Effect.fn("UptimeMonitorStore.remove")(function* (
   projectId: ProjectId,
   monitorId: UptimeMonitorId,
 ) {
-  const [deleted] = yield* (yield* Db)
+  const db = yield* Db
+  const [deleted] = yield* db
     .delete(uptimeMonitors)
     .where(uptimeTarget(projectId, monitorId))
     .returning({ id: uptimeMonitors.id, name: uptimeMonitors.name })

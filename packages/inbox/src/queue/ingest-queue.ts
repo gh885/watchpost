@@ -91,7 +91,8 @@ export class IngestQueue extends Context.Service<
           receivedAt: payload.receivedAt,
         }).pipe(atDecode)
         const encodedPayload = yield* encodePayloadJson(payload).pipe(atDecode)
-        const result = yield* (yield* Db)
+        const db = yield* Db
+        const result = yield* db
           .execute(
             sql`with dedup as (
               insert into ${ingestDedup} (project_id, event_id, received_at)
@@ -112,8 +113,9 @@ export class IngestQueue extends Context.Service<
         leaseSeconds: number,
         limit?: number,
       ) {
+        const db = yield* Db
         return yield* claimDecodedBatch(
-          yield* Db,
+          db,
           eventInboxTable(topic),
           leaseSeconds,
           limit ?? 1,
@@ -127,17 +129,20 @@ export class IngestQueue extends Context.Service<
         )
       }),
       complete: Effect.fn("IngestQueue.complete")(function* (topic, delivery) {
-        return yield* deleteLease(yield* TxDb, eventInboxTable(topic), delivery)
+        const db = yield* TxDb
+        return yield* deleteLease(db, eventInboxTable(topic), delivery)
       }),
       fail: Effect.fn("IngestQueue.fail")(function* (topic, delivery, options) {
         const lastError = yield* encodeIngestFailure(options.failure).pipe(atDatabase)
-        return yield* failLease(yield* Db, eventInboxTable(topic), delivery, {
+        const db = yield* Db
+        return yield* failLease(db, eventInboxTable(topic), delivery, {
           retryAfter: options.retryAfter,
           lastError,
         })
       }),
       exhaust: Effect.fn("IngestQueue.exhaust")(function* (topic, delivery) {
-        return yield* exhaustLease(yield* Db, eventInboxTable(topic), delivery)
+        const db = yield* Db
+        return yield* exhaustLease(db, eventInboxTable(topic), delivery)
       }),
       prune: Effect.fn("IngestQueue.prune")(function* (before, batchSize = 1000) {
         const db = yield* Db

@@ -337,7 +337,8 @@ export class UserFeedbackStore extends Context.Service<
       }),
 
       countByIssue: Effect.fn("UserFeedbackStore.countByIssue")(function* (projectId, issueId) {
-        const [row] = yield* (yield* Db)
+        const db = yield* Db
+        const [row] = yield* db
           .select({ count: sql<number>`count(*)::int` })
           .from(userFeedback)
           .where(and(eq(userFeedback.projectId, projectId), eq(userFeedback.issueId, issueId)))
@@ -360,7 +361,8 @@ export class UserFeedbackStore extends Context.Service<
       ),
 
       remove: Effect.fn("UserFeedbackStore.remove")(function* (projectId, feedbackId) {
-        const deleted = yield* (yield* Db)
+        const db = yield* Db
+        const deleted = yield* db
           .delete(userFeedback)
           .where(and(eq(userFeedback.projectId, projectId), eq(userFeedback.id, feedbackId)))
           .returning({ id: userFeedback.id })
@@ -370,8 +372,9 @@ export class UserFeedbackStore extends Context.Service<
       }),
 
       prune: Effect.fn("UserFeedbackStore.prune")(function* (before, batchSize) {
+        const db = yield* Db
         return yield* deleteInBatches(
-          yield* Db,
+          db,
           userFeedback,
           lt(userFeedback.receivedAt, before),
           batchSize,

@@ -59,6 +59,32 @@ const noConditionalSpread = defineRule({
   },
 })
 
+const noNestedYield = defineRule({
+  meta: {
+    type: "suggestion",
+    messages: { nested: "不要嵌套 yield*，先在当前作用域取出依赖或中间结果。" },
+  },
+  create(context) {
+    return {
+      YieldExpression(node) {
+        if (!node.delegate) return
+        for (let parent = node.parent; parent.type !== "Program"; parent = parent.parent) {
+          if (
+            parent.type === "FunctionExpression" ||
+            parent.type === "FunctionDeclaration" ||
+            parent.type === "ArrowFunctionExpression"
+          )
+            return
+          if (parent.type === "YieldExpression") {
+            context.report({ node, messageId: "nested" })
+            return
+          }
+        }
+      },
+    }
+  },
+})
+
 const noScrapsCssVars = defineRule({
   meta: {
     type: "problem",
@@ -327,6 +353,7 @@ export default definePlugin({
   rules: {
     "no-comments": noComments,
     "no-conditional-spread": noConditionalSpread,
+    "no-nested-yield": noNestedYield,
     "no-double-absence": noDoubleAbsence,
     "no-scraps-css-vars": noScrapsCssVars,
     "no-manual-memo": noManualMemo,

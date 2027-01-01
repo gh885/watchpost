@@ -215,9 +215,7 @@ const decodeSingleCheckIn = Effect.fnUntraced(function* (payload: Uint8Array) {
 
 export const decodeCheckIns = Effect.fnUntraced(function* (envelope: Envelope) {
   const items = envelope.items.filter((item) => item.header.type === "check_in")
-  const results: DecodedCheckIn[] = []
-  for (const item of items) {
-    results.push(yield* decodeSingleCheckIn(item.payload))
-  }
-  return results
+  return yield* Effect.forEach(items, (item) => decodeSingleCheckIn(item.payload), {
+    concurrency: 1,
+  })
 })

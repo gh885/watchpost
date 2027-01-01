@@ -53,7 +53,8 @@ export class AuditLogStore extends Context.Service<
     AuditLogStore,
     AuditLogStore.of({
       record: Effect.fn("AuditLogStore.record")(function* (input: AuditRecordInput) {
-        yield* (yield* Db)
+        const db = yield* Db
+        yield* db
           .insert(auditLogEntries)
           .values({
             organizationId: input.organizationId,
@@ -71,7 +72,8 @@ export class AuditLogStore extends Context.Service<
         organizationId: OrganizationId,
         options: ListAuditOptions,
       ) {
-        const rows = yield* (yield* Db)
+        const db = yield* Db
+        const rows = yield* db
           .select({
             ...selection,
             occurredAt: epochOf(auditLogEntries.occurredAt),

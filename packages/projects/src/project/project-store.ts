@@ -212,10 +212,12 @@ export class ProjectStore extends Context.Service<
               .values(input.teamIds.value.map((teamId) => ({ projectId, teamId })))
               .pipe(atDatabase)
           }
-          return Option.some(yield* summaryOf(tx, projectId))
+          const summary = yield* summaryOf(tx, projectId)
+          return Option.some(summary)
         }),
         remove: Effect.fn("ProjectStore.remove")(function* (projectId) {
-          const result = yield* (yield* Db)
+          const db = yield* Db
+          const result = yield* db
             .update(projects)
             .set({ enabled: false })
             .where(enabledProject(projectId))
@@ -224,7 +226,8 @@ export class ProjectStore extends Context.Service<
         }),
         authorize: Effect.fn("ProjectStore.authorize")(function* (projectId, key) {
           if (key === "") return yield* new DeniedError()
-          const [row] = yield* (yield* Db)
+          const db = yield* Db
+          const [row] = yield* db
             .select(configSelection)
             .from(projectKeys)
             .innerJoin(projects, eq(projects.id, projectKeys.projectId))
@@ -242,7 +245,8 @@ export class ProjectStore extends Context.Service<
           return yield* decodeConfig(row)
         }),
         config: Effect.fn("ProjectStore.config")(function* (projectId) {
-          return yield* (yield* Db)
+          const db = yield* Db
+          return yield* db
             .select(configSelection)
             .from(projects)
             .where(enabledProject(projectId))
@@ -250,16 +254,19 @@ export class ProjectStore extends Context.Service<
             .pipe(atDatabase, Effect.flatMap(decodeConfigFirst))
         }),
         updateConfig: Effect.fn("ProjectStore.updateConfig")(function* (projectId, input) {
-          const [row] = yield* (yield* Db)
+          const db = yield* Db
+          const [row] = yield* db
             .update(projects)
             .set(projectConfigPatch(input))
             .where(enabledProject(projectId))
             .returning(configSelection)
             .pipe(atDatabase)
-          return row === undefined ? Option.none() : Option.some(yield* decodeConfig(row))
+          if (row === undefined) return Option.none()
+          return yield* Effect.asSome(decodeConfig(row))
         }),
         get: Effect.fn("ProjectStore.get")(function* (projectId) {
-          const [row] = yield* (yield* Db)
+          const db = yield* Db
+          const [row] = yield* db
             .select(descriptorSelection)
             .from(projects)
             .leftJoin(projectTeams, eq(projectTeams.projectId, projects.id))

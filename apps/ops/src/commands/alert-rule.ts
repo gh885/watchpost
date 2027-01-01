@@ -69,7 +69,8 @@ const conditionError = (input: ConditionFlags): string | undefined => {
 }
 
 const runCreate = Effect.fn("ops.createAlertRule")(function* (input: CreateRuleFlags) {
-  yield* (yield* ProjectStore).get(input.project).pipe(
+  const projects = yield* ProjectStore
+  yield* projects.get(input.project).pipe(
     Effect.catchTag("NotFoundError", () =>
       Effect.fail(
         new CliError.UserError({
@@ -89,15 +90,19 @@ const runCreate = Effect.fn("ops.createAlertRule")(function* (input: CreateRuleF
   const parsedActions = yield* parseAlertActionSources(actions, {
     allowPrivateTargets: input.allowPrivateWebhook,
   })
-  const condition: AlertCondition =
-    input.condition === "event_frequency"
-      ? {
-          type: "event_frequency",
-          threshold: yield* requireOption(input.threshold, EVENT_FREQUENCY_NEEDS_THRESHOLD),
-          window_seconds: Option.getOrElse(input.windowSeconds, () => DEFAULT_ALERT_WINDOW_SECONDS),
-        }
-      : { type: input.condition }
-  const rule = yield* (yield* AlertStore).createRule({
+  let condition: AlertCondition
+  if (input.condition === "event_frequency") {
+    const threshold = yield* requireOption(input.threshold, EVENT_FREQUENCY_NEEDS_THRESHOLD)
+    condition = {
+      type: input.condition,
+      threshold,
+      window_seconds: Option.getOrElse(input.windowSeconds, () => DEFAULT_ALERT_WINDOW_SECONDS),
+    }
+  } else {
+    condition = { type: input.condition }
+  }
+  const alerts = yield* AlertStore
+  const rule = yield* alerts.createRule({
     projectId: input.project,
     name: input.name,
     environment: input.environment,
@@ -115,7 +120,8 @@ const create = Command.make("create", createConfig, (input) => runCreate(input))
 )
 
 const listAlertRules = Effect.fn("ops.listAlertRules")(function* (projectId: ProjectId) {
-  const rules = yield* (yield* AlertStore).rules(projectId)
+  const alerts = yield* AlertStore
+  const rules = yield* alerts.rules(projectId)
   yield* printRules({ rules })
 })
 

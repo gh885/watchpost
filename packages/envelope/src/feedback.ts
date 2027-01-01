@@ -7,7 +7,7 @@ import {
   TimestampSchema,
   type EventId,
 } from "@watchpost/events"
-import { DateTime, Effect, Option, Schema, SchemaGetter } from "effect"
+import { Clock, Effect, Option, Schema, SchemaGetter } from "effect"
 import { SecureRandom } from "effect/crypto"
 import { Hex } from "effect/encoding"
 
@@ -163,7 +163,9 @@ const decodeFeedbackPayload = Effect.fnUntraced(function* (
     if (Option.isNone(parsed)) return yield* new UnreadableFeedback({ reason: "InvalidEventId" })
     eventId = parsed.value
   } else {
-    const generated = Hex.encode(yield* (yield* SecureRandom.SecureRandom).randomBytes(16))
+    const random = yield* SecureRandom.SecureRandom
+    const bytes = yield* random.randomBytes(16)
+    const generated = Hex.encode(bytes)
     const parsed = decodeEventIdOption(generated)
     if (Option.isNone(parsed)) return yield* new UnreadableFeedback({ reason: "InvalidEventId" })
     eventId = parsed.value
@@ -222,7 +224,7 @@ export const decodeFeedback = Effect.fn("envelope.decodeFeedback")(function* (
     return yield* new UnreadableFeedback({ reason: "MalformedPayload" })
   }
 
-  const nowSeconds = DateTime.toEpochMillis(yield* DateTime.now) / 1000
+  const nowSeconds = (yield* Clock.currentTimeMillis) / 1000
   const decoded =
     item.header.type === "feedback"
       ? yield* decodeFeedbackPayload(envelope, body.value, nowSeconds)

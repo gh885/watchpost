@@ -77,7 +77,8 @@ const ruleTarget = (projectId: ProjectId, ruleId: AlertRuleId) =>
 
 const listRules = (name: string, onlyEnabled: boolean) =>
   Effect.fn(name)(function* (projectId: ProjectId) {
-    return yield* (yield* Db)
+    const db = yield* Db
+    return yield* db
       .select(ruleSelection)
       .from(alertRules)
       .where(
@@ -142,7 +143,8 @@ export class AlertStore extends Context.Service<
         const unique = [...new Set(projectIds)]
         const grouped = new Map<ProjectId, AlertRule[]>()
         if (unique.length === 0) return grouped
-        const rows = yield* (yield* Db)
+        const db = yield* Db
+        const rows = yield* db
           .select(ruleSelection)
           .from(alertRules)
           .where(and(inArray(alertRules.projectId, unique), eq(alertRules.enabled, true)))
@@ -157,18 +159,22 @@ export class AlertStore extends Context.Service<
       }),
       allRules: listRules("AlertStore.allRules", false),
       createRule: Effect.fn("AlertStore.createRule")(function* (input) {
-        const [row] = yield* (yield* Db)
+        const db = yield* Db
+        const values = yield* encodeRuleInsert(input).pipe(atDecode)
+        const [row] = yield* db
           .insert(alertRules)
-          .values(yield* encodeRuleInsert(input).pipe(atDecode))
+          .values(values)
           .returning(ruleSelection)
           .pipe(atDatabase)
         if (row === undefined) return yield* new UnavailableError({ reason: "规则写入没有返回行" })
         return yield* decodeRule(row)
       }),
       updateRule: Effect.fn("AlertStore.updateRule")(function* (projectId, ruleId, input) {
-        return yield* (yield* Db)
+        const db = yield* Db
+        const patch = yield* encodeRuleUpdate(input).pipe(atDecode)
+        return yield* db
           .update(alertRules)
-          .set(yield* encodeRuleUpdate(input).pipe(atDecode))
+          .set(patch)
           .where(ruleTarget(projectId, ruleId))
           .returning(ruleSelection)
           .pipe(atDatabase, Effect.flatMap(decodeRuleFirst))
@@ -193,7 +199,8 @@ export class AlertStore extends Context.Service<
         return removed
       }),
       stats: Effect.fn("AlertStore.stats")(function* (projectId) {
-        const rows = yield* (yield* Db)
+        const db = yield* Db
+        const rows = yield* db
           .select({
             ruleId: alertHits.ruleId,
             hits: count(),
@@ -216,7 +223,8 @@ export class AlertStore extends Context.Service<
         return result
       }),
       recentHits: Effect.fn("AlertStore.recentHits")(function* (projectId, limit) {
-        return yield* (yield* Db)
+        const db = yield* Db
+        return yield* db
           .select({
             id: alertHits.id,
             ruleId: alertHits.ruleId,
@@ -235,7 +243,8 @@ export class AlertStore extends Context.Service<
           .pipe(atDatabase, Effect.flatMap(decodeHits))
       }),
       lastFiredAt: Effect.fn("AlertStore.lastFiredAt")(function* (ruleId, issueId) {
-        const [row] = yield* (yield* Db)
+        const db = yield* Db
+        const [row] = yield* db
           .select({ lastFiredAt: epochOf(alertRuleStates.lastFiredAt) })
           .from(alertRuleStates)
           .where(and(eq(alertRuleStates.ruleId, ruleId), eq(alertRuleStates.issueId, issueId)))
@@ -252,7 +261,8 @@ export class AlertStore extends Context.Service<
           [...unique.values()].map((pair) => sql`(${pair.ruleId}::uuid, ${pair.issueId}::uuid)`),
           sql`, `,
         )
-        const rows = yield* (yield* Db)
+        const db = yield* Db
+        const rows = yield* db
           .select({
             ruleId: alertRuleStates.ruleId,
             issueId: alertRuleStates.issueId,

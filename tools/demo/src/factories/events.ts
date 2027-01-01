@@ -341,7 +341,7 @@ export const seedProjectEvents = Effect.fn("demo.seedProjectEvents")(function* (
   const issueStore = yield* IssueStore
   const database = yield* Database
   const projectId = yield* decodeProjectId(project.id).pipe(Effect.orDie)
-  const now = DateTime.toEpochSeconds(yield* DateTime.now)
+  const now = yield* Effect.map(DateTime.now, DateTime.toEpochSeconds)
   const templates = faker.helpers.shuffle([...TEMPLATES[project.kind]])
 
   const saveEvent = Effect.fn("demo.projectEvent")(function* (

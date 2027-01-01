@@ -24,7 +24,8 @@ export const orgReleaseOps = {
     organizationId: OrganizationId,
     version: string,
   ) {
-    return yield* organizationReleaseOf(yield* Db, organizationId, version)
+    const db = yield* Db
+    return yield* organizationReleaseOf(db, organizationId, version)
   }),
 
   create: Effect.fn("ReleaseStore.create")(function* (input: CreateReleaseInput) {
@@ -51,11 +52,12 @@ export const orgReleaseOps = {
         .where(orgReleaseWhere(input.organizationId, input.version))
         .pipe(atDatabase)
     }
-    const releaseId =
-      inserted !== undefined
-        ? yield* decodeReleaseId(inserted.id)
-        : Option.getOrUndefined(yield* findOrgReleaseId(db, input.organizationId, input.version))
-    if (releaseId === undefined) return yield* new CorruptError({ reason: "Release 创建后不存在" })
+    const id =
+      inserted === undefined
+        ? yield* findOrgReleaseId(db, input.organizationId, input.version)
+        : yield* Effect.asSome(decodeReleaseId(inserted.id))
+    if (Option.isNone(id)) return yield* new CorruptError({ reason: "Release 创建后不存在" })
+    const releaseId = id.value
     if (input.projectIds.length > 0) {
       yield* db
         .insert(releaseProjects)

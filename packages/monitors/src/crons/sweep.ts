@@ -111,7 +111,7 @@ export const executeSweepMissed = Effect.fnUntraced(function* (
   for (const row of candidates) {
     if (row.nextCheckin === null) continue
     const expectedTime = row.nextCheckin
-    const guid = Hex.encode(yield* random.randomBytes(16))
+    const guid = yield* Effect.map(random.randomBytes(16), Hex.encode)
 
     const [checkin] = yield* db
       .insert(cronCheckIns)

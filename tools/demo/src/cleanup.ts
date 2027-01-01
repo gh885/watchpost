@@ -22,30 +22,33 @@ export const cleanupDemoData = Effect.fn("demo.cleanup")(function* () {
   const client = yield* SqlClient.SqlClient
   yield* client.withTransaction(
     Effect.gen(function* () {
-      const organizations = yield* decodeIdRows(
-        yield* client`select id from organization where slug = ${DEMO_ORG.slug}`,
-      )
+      const organizations =
+        yield* client`select id from organization where slug = ${DEMO_ORG.slug}`.pipe(
+          Effect.flatMap(decodeIdRows),
+        )
       const organizationIds = new Set(organizations.map((organization) => organization.id))
       const targetProjectIds = new Set<string>()
       for (const organization of organizations) {
-        const projects = yield* decodeIdRows(
-          yield* client`select id from projects where organization_id = ${organization.id}`,
-        )
+        const projects =
+          yield* client`select id from projects where organization_id = ${organization.id}`.pipe(
+            Effect.flatMap(decodeIdRows),
+          )
         for (const project of projects) targetProjectIds.add(project.id)
       }
       for (const project of DEMO_PROJECTS) {
-        const rows = yield* decodeProjectOwnerRows(
-          yield* client`select id, organization_id as "organizationId" from projects where id = ${project.id}`,
-        )
-        const owner = rows[0]
+        const [owner] =
+          yield* client`select id, organization_id as "organizationId" from projects where id = ${project.id}`.pipe(
+            Effect.flatMap(decodeProjectOwnerRows),
+          )
         if (owner === undefined || organizationIds.has(owner.organizationId)) {
           targetProjectIds.add(project.id)
         }
       }
 
-      const projectTables = yield* decodeProjectTables(
-        yield* client`select table_name as "tableName" from information_schema.columns where table_schema = 'public' and column_name = 'project_id'`,
-      )
+      const projectTables =
+        yield* client`select table_name as "tableName" from information_schema.columns where table_schema = 'public' and column_name = 'project_id'`.pipe(
+          Effect.flatMap(decodeProjectTables),
+        )
       const tables = projectTables
         .map((row) => row.tableName)
         .toSorted(

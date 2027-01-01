@@ -239,26 +239,31 @@ export const deliveryLeaseOps = <Decoded, E>(
   },
 ) => ({
   claim: Effect.fn(`${options.spanPrefix}.claim`)(function* (leaseSeconds: number, limit?: number) {
-    return yield* claimLeaseBatchDecoded(yield* Db, table, leaseSeconds, limit ?? 1, options.decode)
+    const db = yield* Db
+    return yield* claimLeaseBatchDecoded(db, table, leaseSeconds, limit ?? 1, options.decode)
   }),
   complete: Effect.fn(`${options.spanPrefix}.complete`)(function* (delivery: LeaseHandle) {
-    return yield* completeLease(yield* Db, table, delivery, "delivered", sql`delivered_at = now()`)
+    const db = yield* Db
+    return yield* completeLease(db, table, delivery, "delivered", sql`delivered_at = now()`)
   }),
   fail: Effect.fn(`${options.spanPrefix}.fail`)(function* (
     delivery: LeaseHandle,
     failOptions: { readonly reason: string; readonly retryAfter: Option.Option<number> },
   ) {
-    return yield* failLease(yield* Db, table, delivery, {
+    const db = yield* Db
+    return yield* failLease(db, table, delivery, {
       retryAfter: failOptions.retryAfter,
       lastError: failOptions.reason,
     })
   }),
   exhaust: Effect.fn(`${options.spanPrefix}.exhaust`)(function* (delivery: LeaseHandle) {
-    return yield* exhaustLease(yield* Db, table, delivery)
+    const db = yield* Db
+    return yield* exhaustLease(db, table, delivery)
   }),
   prune: Effect.fn(`${options.spanPrefix}.prune`)(function* (before: Date, batchSize: number) {
+    const db = yield* Db
     return yield* deleteInBatches(
-      yield* Db,
+      db,
       table,
       sql`${inArray(table.state, ["delivered", "failed"])} and ${lt(table.createdAt, before)}`,
       batchSize,

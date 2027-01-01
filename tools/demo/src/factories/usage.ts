@@ -28,7 +28,7 @@ export const seedUsage = Effect.fn("demo.seedUsage")(function* (
   projectSeeds: readonly DemoProjectSeed[],
 ) {
   const store = yield* OutcomeStore
-  const now = DateTime.toEpochSeconds(yield* DateTime.now)
+  const now = yield* Effect.map(DateTime.now, DateTime.toEpochSeconds)
   const end = Math.floor(now / HOUR_SECONDS) * HOUR_SECONDS
   const start = end - DEMO_USAGE_HOURS * HOUR_SECONDS
   const deltas: OutcomeBucketDelta[] = []

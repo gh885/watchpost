@@ -58,7 +58,8 @@ export class MonitorNotificationOutbox extends Context.Service<
       }),
       listByMonitor: Effect.fn("MonitorNotificationOutbox.listByMonitor")(
         function* (projectId, monitorId, limit) {
-          const rows = yield* (yield* Db)
+          const db = yield* Db
+          const rows = yield* db
             .select({
               id: monitorNotifications.id,
               projectId: monitorNotifications.projectId,
@@ -93,6 +94,7 @@ export class MonitorNotificationOutbox extends Context.Service<
 
 export const monitorNotificationQueueStats = Effect.fn("MonitorNotificationOutbox.stats")(
   function* () {
-    return yield* leaseQueueStateCounts(yield* Db, monitorNotifications)
+    const db = yield* Db
+    return yield* leaseQueueStateCounts(db, monitorNotifications)
   },
 )

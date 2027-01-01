@@ -1,5 +1,5 @@
 import { type Event, EventIdSchema, type RawEvent } from "@watchpost/events"
-import { DateTime, Effect, Option, Schema } from "effect"
+import { Clock, Effect, Option, Schema } from "effect"
 import { SecureRandom } from "effect/crypto"
 import { Hex } from "effect/encoding"
 
@@ -29,11 +29,13 @@ export const decodeEvent = Effect.fn("envelope.decodeEvent")(function* (
   const fields = yield* Effect.fromResult(
     decodePayload(item.payload, item.header.type === "transaction" ? "transaction" : "error"),
   ).pipe(Effect.mapError((reason) => new UnreadableEvent({ reason })))
-  const generated = Hex.encode(yield* (yield* SecureRandom.SecureRandom).randomBytes(16))
+  const random = yield* SecureRandom.SecureRandom
+  const bytes = yield* random.randomBytes(16)
+  const generated = Hex.encode(bytes)
   const eventId = yield* Schema.decodeEffect(EventIdSchema)(
     fields.event.event_id ?? envelope.header.event_id ?? generated,
   ).pipe(Effect.mapError(() => new UnreadableEvent({ reason: "InvalidEventId" })))
-  const timestamp = fields.event.timestamp ?? DateTime.toEpochMillis(yield* DateTime.now) / 1000
+  const timestamp = fields.event.timestamp ?? (yield* Clock.currentTimeMillis) / 1000
 
   return Option.some({
     event: { ...fields.event, event_id: eventId, timestamp },

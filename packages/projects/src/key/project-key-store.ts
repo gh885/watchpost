@@ -82,7 +82,8 @@ export class ProjectKeyStore extends Context.Service<
 
         return ProjectKeyStore.of({
           list: Effect.fn("ProjectKeyStore.list")(function* (projectId) {
-            return yield* (yield* Db)
+            const db = yield* Db
+            return yield* db
               .select()
               .from(projectKeys)
               .where(eq(projectKeys.projectId, projectId))
@@ -94,15 +95,18 @@ export class ProjectKeyStore extends Context.Service<
               )
           }),
           create: Effect.fn("ProjectKeyStore.create")(function* (input) {
-            const publicKey = Hex.encode(yield* random.randomBytes(16))
-            const [row] = yield* (yield* Db)
+            const bytes = yield* random.randomBytes(16)
+            const publicKey = Hex.encode(bytes)
+            const db = yield* Db
+            const values = yield* encodeInsert({ publicKey, ...input }).pipe(atDecode)
+            const [row] = yield* db
               .insert(projectKeys)
-              .values(yield* encodeInsert({ publicKey, ...input }).pipe(atDecode))
+              .values(values)
               .onConflictDoNothing()
               .returning()
               .pipe(atDatabase)
             if (row === undefined) return yield* new InvalidError({ reason: "采集 key 生成冲突" })
-            return toKey(yield* decodeKey(row))
+            return yield* Effect.map(decodeKey(row), toKey)
           }),
           update: Effect.fn("ProjectKeyStore.update")(function* (projectId, publicKey, input) {
             const db = yield* Db
@@ -118,7 +122,8 @@ export class ProjectKeyStore extends Context.Service<
             ).pipe(atDatabase, Effect.flatMap(decodeKeyFirst), Effect.map(Option.map(toKey)))
           }),
           remove: Effect.fn("ProjectKeyStore.remove")(function* (projectId, publicKey) {
-            return yield* (yield* Db)
+            const db = yield* Db
+            return yield* db
               .delete(projectKeys)
               .where(
                 and(eq(projectKeys.projectId, projectId), eq(projectKeys.publicKey, publicKey)),

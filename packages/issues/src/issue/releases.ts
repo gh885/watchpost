@@ -8,7 +8,8 @@ export const recordIssueRelease = Effect.fn("IssueStore.recordRelease")(function
   input: IssueReleaseInput,
 ) {
   const at = toDate(input.timestamp)
-  yield* (yield* TxDb)
+  const db = yield* TxDb
+  yield* db
     .insert(groupReleases)
     .values({
       issueId: input.issueId,

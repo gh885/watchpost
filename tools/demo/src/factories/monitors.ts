@@ -310,7 +310,7 @@ export const seedMonitors = Effect.fn("demo.seedMonitors")(function* (
   projectSeeds: readonly DemoProjectSeed[],
   historyCount: number,
 ) {
-  const now = DateTime.toEpochSeconds(yield* DateTime.now)
+  const now = yield* Effect.map(DateTime.now, DateTime.toEpochSeconds)
   let cronMonitors = 0
   let uptimeMonitors = 0
   let checkIns = 0

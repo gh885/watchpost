@@ -25,7 +25,8 @@ export const listSavedViews = Effect.fn("IssueStore.listViews")(function* (
   projectId: ProjectId,
   ownerId: string,
 ) {
-  return yield* (yield* Db)
+  const db = yield* Db
+  return yield* db
     .select(savedIssueViewProjection)
     .from(savedIssueViews)
     .where(and(eq(savedIssueViews.projectId, projectId), eq(savedIssueViews.ownerId, ownerId)))
@@ -39,7 +40,8 @@ export const createSavedView = Effect.fn("IssueStore.createView")(function* (
   input: SavedIssueViewInput,
 ) {
   const values = yield* encodeSavedIssueViewInsert({ projectId, ownerId, ...input }).pipe(atDecode)
-  const [row] = yield* (yield* Db)
+  const db = yield* Db
+  const [row] = yield* db
     .insert(savedIssueViews)
     .values(values)
     .returning(savedIssueViewProjection)
@@ -55,7 +57,8 @@ export const updateSavedView = Effect.fn("IssueStore.updateView")(function* (
   input: SavedIssueViewInput,
 ) {
   const values = yield* encodeSavedIssueViewUpdate(input).pipe(atDecode)
-  const [row] = yield* (yield* Db)
+  const db = yield* Db
+  const [row] = yield* db
     .update(savedIssueViews)
     .set(values)
     .where(savedViewTarget(projectId, ownerId, viewId))
@@ -70,7 +73,8 @@ export const deleteSavedView = Effect.fn("IssueStore.deleteView")(function* (
   ownerId: string,
   viewId: string,
 ) {
-  const rows = yield* (yield* Db)
+  const db = yield* Db
+  const rows = yield* db
     .delete(savedIssueViews)
     .where(savedViewTarget(projectId, ownerId, viewId))
     .returning({ id: savedIssueViews.id })

@@ -39,7 +39,8 @@ export class MembershipStore extends Context.Service<
     MembershipStore,
     MembershipStore.of({
       role: Effect.fn("MembershipStore.role")(function* (organizationId, userId) {
-        return yield* (yield* Db)
+        const db = yield* Db
+        return yield* db
           .select({ role: organizationMembers.role })
           .from(organizationMembers)
           .where(
@@ -53,14 +54,16 @@ export class MembershipStore extends Context.Service<
       }),
       teams: Effect.fn("MembershipStore.teams")(function* (userId, teamIds) {
         if (teamIds.length === 0) return new Set<TeamId>()
-        return yield* (yield* Db)
+        const db = yield* Db
+        return yield* db
           .select({ teamId: teamMembers.teamId })
           .from(teamMembers)
           .where(and(eq(teamMembers.userId, userId), inArray(teamMembers.teamId, [...teamIds])))
           .pipe(atDatabase, Effect.flatMap(toTeamSet))
       }),
       organizationTeams: Effect.fn("MembershipStore.organizationTeams")(function* (organizationId) {
-        return yield* (yield* Db)
+        const db = yield* Db
+        return yield* db
           .select({ teamId: teams.id })
           .from(teams)
           .where(eq(teams.organizationId, organizationId))

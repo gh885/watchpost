@@ -90,7 +90,8 @@ export const databaseDiagnostics = Effect.fn("postgres.databaseDiagnostics")(fun
   const limit = yield* Schema.decodeEffect(DatabaseDiagnosticsLimitSchema)(options.limit).pipe(
     atDecode,
   )
-  return yield* (yield* Database).transaction(
+  const connection = yield* Database
+  return yield* connection.transaction(
     Effect.gen(function* () {
       const db = yield* Db
       yield* db.execute(sql`set local transaction read only`).pipe(atDatabase)

@@ -56,7 +56,8 @@ export const listTransactionsQuery = Effect.fn("TraceStore.listTransactions")(fu
   query: ListTransactionsQuery,
 ) {
   const windowSeconds = Math.max(1, query.end - query.start)
-  const rows = yield* (yield* Db)
+  const db = yield* Db
+  const rows = yield* db
     .select({
       transaction: transactionNameSql,
       op: sql<
@@ -94,7 +95,8 @@ export const listTransactionEventsQuery = Effect.fn("TraceStore.listTransactionE
   projectId: ProjectId,
   query: ListTransactionEventsQuery,
 ) {
-  const rows = yield* (yield* Db)
+  const db = yield* Db
+  const rows = yield* db
     .select({
       event_id: spans.transactionEventId,
       trace_id: spans.traceId,

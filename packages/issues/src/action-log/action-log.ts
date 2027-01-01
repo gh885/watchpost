@@ -63,7 +63,8 @@ const decodeActionRows = (rows: readonly ActionRow[]) =>
   )
 
 const read = Effect.fn("ActionLog.read")(function* (options: ReadOptions) {
-  const rows = yield* (yield* Db)
+  const db = yield* Db
+  const rows = yield* db
     .select(actionProjection)
     .from(issueActionLog)
     .where(
@@ -84,7 +85,8 @@ const listForIssue = Effect.fn("ActionLog.listForIssue")(function* (
   limit: number,
   cursor: Option.Option<IssueActivityCursor>,
 ): Effect.fn.Return<Page<RecordedAction, IssueActivityCursor>, ActionError, Db> {
-  const rows = yield* (yield* Db)
+  const db = yield* Db
+  const rows = yield* db
     .select({
       ...actionProjection,
       cursorAt: msCursorEpoch(issueActionLog.occurredAt),
@@ -119,7 +121,8 @@ const countOccurrences = Effect.fn("ActionLog.countOccurrences")(function* (
   since: number,
   environment: Option.Option<string>,
 ) {
-  const [row] = yield* (yield* Db)
+  const db = yield* Db
+  const [row] = yield* db
     .select({ value: count() })
     .from(issueActionLog)
     .where(
@@ -145,7 +148,8 @@ const countOccurrencesBatch = Effect.fn("ActionLog.countOccurrencesBatch")(funct
     ),
     sql`, `,
   )
-  const result = yield* (yield* Db)
+  const db = yield* Db
+  const result = yield* db
     .execute(
       sql`select q.idx::int as idx, count(l.id)::int as value
           from (values ${values}) as q(idx, issue_id, since, env)
@@ -166,7 +170,8 @@ const countOccurrencesBatch = Effect.fn("ActionLog.countOccurrencesBatch")(funct
 })
 
 const lockConsumer = Effect.fn("ActionLog.lockConsumer")(function* (name: string) {
-  const result = yield* (yield* TxDb)
+  const db = yield* TxDb
+  const result = yield* db
     .execute(
       sql`select pg_try_advisory_xact_lock(hashtextextended(${`action-log:${name}`}, 0)) as locked`,
     )
@@ -176,7 +181,8 @@ const lockConsumer = Effect.fn("ActionLog.lockConsumer")(function* (name: string
 })
 
 const cursor = Effect.fn("ActionLog.cursor")(function* (name: string) {
-  const [row] = yield* (yield* Db)
+  const db = yield* Db
+  const [row] = yield* db
     .select({
       occurredAt: epochOf(actionLogCursors.occurredAt),
       id: actionLogCursors.actionId,
@@ -190,7 +196,8 @@ const cursor = Effect.fn("ActionLog.cursor")(function* (name: string) {
 
 const advance = Effect.fn("ActionLog.advance")(function* (name: string, position: ActionPosition) {
   const values = { occurredAt: toDate(position.occurredAt), actionId: position.id }
-  yield* (yield* Db)
+  const db = yield* Db
+  yield* db
     .insert(actionLogCursors)
     .values({ name, ...values })
     .onConflictDoUpdate({
@@ -202,7 +209,8 @@ const advance = Effect.fn("ActionLog.advance")(function* (name: string, position
 })
 
 const reset = Effect.fn("ActionLog.reset")(function* (name: string) {
-  const result = yield* (yield* Db)
+  const db = yield* Db
+  const result = yield* db
     .delete(actionLogCursors)
     .where(eq(actionLogCursors.name, name))
     .pipe(atDatabase)
@@ -213,8 +221,9 @@ const pruneOccurrences = Effect.fn("ActionLog.pruneOccurrences")(function* (
   before: Date,
   batchSize?: number,
 ) {
+  const db = yield* Db
   return yield* deleteInBatches(
-    yield* Db,
+    db,
     issueActionLog,
     sql`${eq(issueActionLog.type, "event_counted")} and ${lt(issueActionLog.occurredAt, before)}`,
     batchSize ?? 1000,

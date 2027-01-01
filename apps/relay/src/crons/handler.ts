@@ -53,7 +53,8 @@ export const handleCronPing = Effect.fn("relay.handleCronPing")(function* ({
   yield* Effect.annotateCurrentSpan({ projectId, monitorSlug: slug })
   const receivedAt = yield* nowEpochSeconds
   const auth = yield* readSentryAuth(request)
-  yield* (yield* ProjectStore).authorize(projectId, auth.sentry_key)
+  const projects = yield* ProjectStore
+  yield* projects.authorize(projectId, auth.sentry_key)
 
   const normalizedSlug = slugifyMonitorSlug(slug)
   if (normalizedSlug.length === 0) {

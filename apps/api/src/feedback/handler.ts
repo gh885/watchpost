@@ -39,8 +39,8 @@ export const feedbackHandlers = HttpApiBuilder.group(api, "feedback", (handlers)
 
       createFeedback: Effect.fn("feedback.create")(function* ({ params: { projectId }, payload }) {
         const now = yield* nowEpochSeconds
-        const generated = Hex.encode(yield* random.randomBytes(16))
-        const eventId = yield* decodeEventId(generated).pipe(atDecode)
+        const bytes = yield* random.randomBytes(16)
+        const eventId = yield* decodeEventId(Hex.encode(bytes)).pipe(atDecode)
         const result = yield* store.save({
           projectId,
           eventId,

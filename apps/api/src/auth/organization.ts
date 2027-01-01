@@ -25,7 +25,8 @@ export type OrganizationAccess = Pick<OrganizationRef, "organizationId" | "slug"
 export const requireOrganizationAccess = Effect.fn("auth.organization")(function* (
   reference: string,
 ) {
-  const caller = yield* authenticateCaller(yield* bearerToken)
+  const token = yield* bearerToken
+  const caller = yield* authenticateCaller(token)
   const organization = yield* requireFound(
     OrganizationStore.use((store) => store.resolve(reference)),
     "组织不存在",
@@ -97,7 +98,8 @@ export const filterReadableProjects = Effect.fn("auth.filterReadableProjects")(f
   T extends { readonly projectId: ProjectId },
 >(access: OrganizationAccess, items: readonly T[]) {
   if (items.length === 0) return items
-  const allowed = new Set(yield* allowedOrganizationProjectIds(access))
+  const projectIds = yield* allowedOrganizationProjectIds(access)
+  const allowed = new Set(projectIds)
   return items.filter((item) => allowed.has(item.projectId))
 })
 

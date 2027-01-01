@@ -51,5 +51,6 @@ export const pruneSpans = Effect.fn("TraceStore.prune")(function* (
   before: Date,
   batchSize: number,
 ) {
-  return yield* deleteInBatches(yield* Db, spans, lt(spans.receivedAt, before), batchSize)
+  const db = yield* Db
+  return yield* deleteInBatches(db, spans, lt(spans.receivedAt, before), batchSize)
 })

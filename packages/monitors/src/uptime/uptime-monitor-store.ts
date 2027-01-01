@@ -125,16 +125,12 @@ export class UptimeMonitorStore extends Context.Service<
         listIncidents,
         claimDue: Effect.fn("UptimeMonitorStore.claimDue")(function* (nowSeconds, limit) {
           return yield* database.transaction(
-            Effect.gen(function* () {
-              return yield* executeClaimDueUptime(yield* Db, nowSeconds, limit)
-            }),
+            Effect.flatMap(Db, (db) => executeClaimDueUptime(db, nowSeconds, limit)),
           )
         }),
         recordCheckResult: Effect.fn("UptimeMonitorStore.recordCheckResult")(function* (input) {
           return yield* database.transaction(
-            Effect.gen(function* () {
-              return yield* executeRecordUptimeCheck(yield* Db, input)
-            }),
+            Effect.flatMap(Db, (db) => executeRecordUptimeCheck(db, input)),
           )
         }),
         prune: pruneHistory,

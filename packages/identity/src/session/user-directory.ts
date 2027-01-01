@@ -5,7 +5,8 @@ import { Effect, Option } from "effect"
 import { users } from "./schema.ts"
 
 export const userEmail = Effect.fn("identity.userEmail")(function* (userId: string) {
-  const [row] = yield* (yield* Db)
+  const db = yield* Db
+  const [row] = yield* db
     .select({ email: users.email })
     .from(users)
     .where(eq(users.id, userId))

@@ -148,7 +148,8 @@ const series = Effect.fn("OutcomeStore.series")(function* (query: UsageSeriesQue
     if (expandedCategories.length > 0) {
       conditions.push(inArray(ingestOutcomes.category, [...expandedCategories]))
     }
-    const rows = yield* (yield* Db)
+    const db = yield* Db
+    const rows = yield* db
       .select({
         start: sql<number>`extract(epoch from ${bucket})::double precision`.mapWith(Number),
         projectId: ingestOutcomes.projectId,
@@ -274,7 +275,8 @@ export class OutcomeStore extends Context.Service<
               inArray(ingestOutcomes.category, [...expandDataCategories([category.value])]),
             )
           }
-          const [row] = yield* (yield* Db)
+          const db = yield* Db
+          const [row] = yield* db
             .select({
               value:
                 sql<number>`coalesce(sum(${ingestOutcomes.quantity}), 0)::double precision`.mapWith(
@@ -315,8 +317,9 @@ export class OutcomeStore extends Context.Service<
       }),
       series,
       prune: Effect.fn("OutcomeStore.prune")(function* (before, batchSize = 1000) {
+        const db = yield* Db
         return yield* deleteInBatches(
-          yield* Db,
+          db,
           ingestOutcomes,
           lt(ingestOutcomes.bucket, before),
           batchSize,

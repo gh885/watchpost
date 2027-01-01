@@ -135,20 +135,17 @@ export class CronMonitorStore extends Context.Service<
         listCheckIns,
         listIncidents,
         recordCheckIn: Effect.fn("CronMonitorStore.recordCheckIn")(function* (input) {
-          return yield* executeRecordCheckIn(yield* TxDb, random, input)
+          const db = yield* TxDb
+          return yield* executeRecordCheckIn(db, random, input)
         }),
         sweepMissed: Effect.fn("CronMonitorStore.sweepMissed")(function* (nowSeconds, limit) {
           return yield* database.transaction(
-            Effect.gen(function* () {
-              return yield* executeSweepMissed(yield* Db, random, nowSeconds, limit)
-            }),
+            Effect.flatMap(Db, (db) => executeSweepMissed(db, random, nowSeconds, limit)),
           )
         }),
         sweepTimeouts: Effect.fn("CronMonitorStore.sweepTimeouts")(function* (nowSeconds, limit) {
           return yield* database.transaction(
-            Effect.gen(function* () {
-              return yield* executeSweepTimeouts(yield* Db, nowSeconds, limit)
-            }),
+            Effect.flatMap(Db, (db) => executeSweepTimeouts(db, nowSeconds, limit)),
           )
         }),
         prune: pruneHistory,
