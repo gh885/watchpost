@@ -35,8 +35,6 @@ import {
 } from "./model.ts"
 import { alertHits, alertRuleStates, alertRules } from "./schema.ts"
 
-export { AlertHitSchema, type AlertHit }
-
 export type AlertError = CorruptError | UnavailableError
 export type AlertStoreError = AlertError
 

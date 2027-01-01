@@ -32,8 +32,6 @@ import {
 } from "./model.ts"
 import { notificationOutbox } from "./schema.ts"
 
-export { DeliveryRecordSchema, type DeliveryRecord }
-
 export type EnqueueInput = HitInput
 
 export type DeliveryQuery = {

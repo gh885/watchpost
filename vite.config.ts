@@ -55,13 +55,9 @@ const storageImportRestriction = {
     "effect/sql/*",
     "@watchpost/postgres",
     "@watchpost/postgres/*",
-    "@watchpost/*/postgres",
-    "@watchpost/*/postgres/**",
     "@watchpost/runtime",
     "@watchpost/runtime/*",
-    "@watchpost/*/service",
     "@watchpost/*/db",
-    "@watchpost/*/db/**",
   ],
   message: "浏览器、契约与纯逻辑包不依赖存储、服务与运行时实现。",
 }
@@ -239,6 +235,9 @@ export default defineConfig({
     },
     rules: {
       "watchpost/no-comments": "error",
+      "watchpost/package-layout": "error",
+      "watchpost/model-leaf": "error",
+      "watchpost/schema-leaf": "error",
       "watchpost/no-double-absence": "error",
       "no-restricted-properties": ["error", nullishOrRestriction],
       "react/react-in-jsx-scope": "off",

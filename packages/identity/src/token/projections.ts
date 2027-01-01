@@ -7,7 +7,7 @@ import { AuthScopeSchema } from "../access/permissions.ts"
 import { TokenAccessSchema, UserTokenSchema } from "./model.ts"
 import { authTokenProjects, authTokens } from "./schema.ts"
 
-export const tokenRow = createSelectSchema(authTokens, {
+const tokenRow = createSelectSchema(authTokens, {
   userId: Schema.OptionFromNullOr(Schema.String),
   organizationId: Schema.OptionFromNullOr(Schema.String.check(Schema.isUUID())),
   scopes: Schema.mutable(Schema.Array(AuthScopeSchema)),

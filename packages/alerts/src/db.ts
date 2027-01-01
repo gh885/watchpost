@@ -1,5 +1,12 @@
 export { alertHits, alertRules, alertRuleStates } from "./rule/schema.ts"
 export { notificationOutbox } from "./outbox/schema.ts"
+export { isPrivateIpAddress, stripIpv6Brackets } from "./channel/ip-address.ts"
+export {
+  parseAlertActionSources,
+  parseAlertActions,
+  parseWebhookUrl,
+  type ParsedAlertAction,
+} from "./channel/webhook.ts"
 export {
   AlertStore,
   type AlertError,
@@ -17,7 +24,6 @@ export {
   replayFailedNotifications,
   type Delivery,
   type DeliveryQuery,
-  type DeliveryRecord,
   type EnqueueInput,
   type FailOptions,
   type FailedNotificationRow,

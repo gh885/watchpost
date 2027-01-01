@@ -10,13 +10,6 @@ export {
   type AlertAction,
   type DeliveryState,
 } from "./channel/model.ts"
-export { isPrivateIpAddress, stripIpv6Brackets } from "./channel/ip-address.ts"
-export {
-  parseAlertActionSources,
-  parseAlertActions,
-  parseWebhookUrl,
-  type ParsedAlertAction,
-} from "./channel/webhook.ts"
 export {
   ALERT_CONDITION_VALUES,
   AlertConditionSchema,
