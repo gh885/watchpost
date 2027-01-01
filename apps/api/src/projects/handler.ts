@@ -1,7 +1,7 @@
 import { CurrentScopes, api, type ProjectListItem } from "@watchpost/contract"
 import { DeniedError } from "@watchpost/failure"
 import { roleHasScope } from "@watchpost/identity"
-import { requireOrganizationTeams } from "@watchpost/identity/service"
+import { requireOrganizationTeams } from "@watchpost/identity/db"
 import { Database } from "@watchpost/postgres"
 import { ConfigPatch, type ProjectKey, type ProjectSummary } from "@watchpost/projects"
 import { ProjectKeyStore, ProjectStore } from "@watchpost/projects/db"

@@ -10,7 +10,7 @@ import {
 } from "@watchpost/contract"
 import { DeniedError } from "@watchpost/failure"
 import { scopesOfRole } from "@watchpost/identity"
-import type { Identity, MembershipStore, TokenStore } from "@watchpost/identity/service"
+import type { Identity, MembershipStore, TokenStore } from "@watchpost/identity/db"
 import { Database, Db } from "@watchpost/postgres"
 import { ProjectStore } from "@watchpost/projects/db"
 import { Context, Effect, Function, Layer, Option, Redacted, Schema } from "effect"

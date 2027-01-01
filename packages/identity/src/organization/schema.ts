@@ -1,6 +1,6 @@
 import { index, integer, snakeCase, text, timestamp, uuid } from "drizzle-orm/pg-core"
 
-import { users } from "../session/tables.ts"
+import { users } from "../session/schema.ts"
 
 export const organizations = snakeCase.table("organization", {
   id: uuid().primaryKey().defaultRandom(),

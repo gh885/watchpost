@@ -1,6 +1,6 @@
 import { api, type SetIssueStatusArgs } from "@watchpost/contract"
 import { InvalidError } from "@watchpost/failure"
-import { MembershipStore } from "@watchpost/identity/service"
+import { MembershipStore } from "@watchpost/identity/db"
 import { IssueStore, type IssueIgnoreInput } from "@watchpost/issues/db"
 import { ProjectStore } from "@watchpost/projects/db"
 import { nowEpochSeconds } from "@watchpost/runtime/runtime"

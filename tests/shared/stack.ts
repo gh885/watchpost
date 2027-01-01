@@ -2,8 +2,7 @@ import { createServer } from "node:http"
 
 import { NodeHttpServer } from "@effect/platform-node"
 import { AUTH_SCOPE_VALUES } from "@watchpost/identity"
-import { provisionIdentity, provisionToken } from "@watchpost/identity/db"
-import { passwordResetNotifier } from "@watchpost/identity/service"
+import { provisionIdentity, provisionToken, PasswordResetNotifier } from "@watchpost/identity/db"
 import { IngestQueue, IngestItemQueue } from "@watchpost/inbox/db"
 import { COMMIT_WINDOW_SECONDS } from "@watchpost/issues"
 import { ActionLog } from "@watchpost/issues/db"
@@ -103,7 +102,7 @@ const stackStoresLayer = (ingestUrl: string) =>
     IngestQueue.layer,
     IngestItemQueue.layer,
     ActionLog.layer,
-    passwordResetNotifier(() => Effect.void),
+    PasswordResetNotifier.layer(() => Effect.void),
   )
 
 export type AppStackContext =

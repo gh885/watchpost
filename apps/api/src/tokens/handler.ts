@@ -1,5 +1,5 @@
 import { api } from "@watchpost/contract"
-import { UserTokenStore } from "@watchpost/identity/service"
+import { UserTokenStore } from "@watchpost/identity/db"
 import { Effect, Option } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 

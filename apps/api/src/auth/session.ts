@@ -11,7 +11,7 @@ import {
   TokenStore,
   type IdentityError,
   type TokenError,
-} from "@watchpost/identity/service"
+} from "@watchpost/identity/db"
 import type { Db } from "@watchpost/postgres"
 import type { OrganizationId, ProjectId } from "@watchpost/projects"
 import { Effect, Option, Redacted } from "effect"

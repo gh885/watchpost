@@ -7,15 +7,16 @@ import { api } from "@watchpost/contract"
 import { EventIdSchema, type EventId } from "@watchpost/events/interfaces"
 import { UnavailableError } from "@watchpost/failure"
 import { AUTH_SCOPE_VALUES, type AuthScope, type OrgRole } from "@watchpost/identity"
-import { provisionIdentity, provisionToken } from "@watchpost/identity/db"
 import {
+  provisionIdentity,
+  provisionToken,
   authTokens,
   organizationMembers,
   teamMembers,
   teams,
   users,
-} from "@watchpost/identity/db/schema"
-import { passwordResetNotifier } from "@watchpost/identity/service"
+  PasswordResetNotifier,
+} from "@watchpost/identity/db"
 import { OutcomeStore } from "@watchpost/inbox/db"
 import { IssueStore } from "@watchpost/issues/db"
 import { Database, Db } from "@watchpost/postgres"
@@ -92,7 +93,7 @@ class AuthzTestEnv extends Context.Service<
 
 const sharedStoresLayer = Layer.merge(
   apiStoresLayer({ ingestUrl: "http://127.0.0.1:1", artifactsRetentionDays: 30 }),
-  passwordResetNotifier(() => Effect.void),
+  PasswordResetNotifier.layer(() => Effect.void),
 )
 
 const makeApiServer = Effect.gen(function* () {

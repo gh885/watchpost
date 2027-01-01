@@ -541,7 +541,7 @@ export default defineConfig({
       {
         files: [
           "apps/api/src/sentry/releases-wire.ts",
-          "packages/identity/src/session/postgres.ts",
+          "packages/identity/src/session/identity.ts",
         ],
         rules: {
           "no-restricted-properties": "off",

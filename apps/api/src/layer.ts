@@ -7,13 +7,13 @@ import { AuditLogStore } from "@watchpost/audit/db"
 import { AttachmentStore, EventStore, UserFeedbackStore, events } from "@watchpost/eventstore/db"
 import {
   configuredProviders,
-  identityLayer,
-  membershipStoreLayer,
-  organizationStoreLayer,
-  tokenStoreLayer,
-  userTokenStoreLayer,
+  MembershipStore,
+  OrganizationStore,
+  Identity,
+  TokenStore,
+  UserTokenStore,
+  PasswordResetNotifier,
 } from "@watchpost/identity/db"
-import { passwordResetNotifier } from "@watchpost/identity/service"
 import { OutcomeStore } from "@watchpost/inbox/db"
 import { ActionLog, IssueStore } from "@watchpost/issues/db"
 import {
@@ -71,10 +71,10 @@ export type ApiServerOptions = Readonly<
 export const apiStoresLayer = (options: ApiStoresOptions) =>
   Layer.provideMerge(
     Layer.mergeAll(
-      tokenStoreLayer,
-      userTokenStoreLayer,
-      membershipStoreLayer,
-      organizationStoreLayer,
+      TokenStore.layer,
+      UserTokenStore.layer,
+      MembershipStore.layer,
+      OrganizationStore.layer,
       ProjectStore.layer,
       ProjectKeyStore.layer({ ingestUrl: options.ingestUrl }),
       ArtifactStore.layer({ retentionDays: options.artifactsRetentionDays }),
@@ -132,7 +132,7 @@ export const apiServerLayer = (options: ApiServerOptions) => {
       sentryAuthorization,
     ]),
     Layer.provide(
-      identityLayer({
+      Identity.layer({
         secret: options.authSecret,
         baseUrl: options.authBaseUrl,
         consoleUrl: options.authConsoleUrl,
@@ -166,7 +166,7 @@ export const appLayer = (config: ApiConfig) =>
       }),
     ),
     Layer.provide([
-      passwordResetNotifier(
+      PasswordResetNotifier.layer(
         Effect.fn("identity.passwordReset")(function* ({ email }) {
           yield* Effect.logInfo("password reset requested", { email })
         }),

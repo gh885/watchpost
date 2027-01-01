@@ -13,8 +13,8 @@ import {
 import { Schema } from "effect"
 
 import { AuthScopeSchema } from "../access/permissions.ts"
-import { organizations } from "../organization/tables.ts"
-import { users } from "../session/tables.ts"
+import { organizations } from "../organization/schema.ts"
+import { users } from "../session/schema.ts"
 
 export const authTokens = snakeCase.table(
   "auth_token",

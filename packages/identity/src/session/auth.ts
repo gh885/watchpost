@@ -7,7 +7,7 @@ import { Duration, Effect, Option, Redacted } from "effect"
 
 import { orgAccess, orgRoles } from "../access/roles.ts"
 import { SOCIAL_PROVIDER_VALUES, type SocialProvider } from "./model.ts"
-import type { PasswordResetInput } from "./service.ts"
+import type { PasswordResetInput } from "./password-reset-notifier.ts"
 
 export type SocialProviderConfig = {
   readonly clientId: string

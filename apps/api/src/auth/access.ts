@@ -1,6 +1,6 @@
 import { DeniedError } from "@watchpost/failure"
 import { isTeamWideRole, roleHasScope, type OrgRole } from "@watchpost/identity"
-import { MembershipStore } from "@watchpost/identity/service"
+import { MembershipStore } from "@watchpost/identity/db"
 import type {
   OrganizationId,
   ProjectDescriptor,
