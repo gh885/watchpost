@@ -25,13 +25,15 @@ export const listIssues = Effect.fn("IssueStore.list")(function* (
   const startDate = toDate(window.start)
   const referenceDate = toDate(window.end)
   const searchEnvironments = issueSearchEnvironments(parsed.expression)
-  const envScope = searchEnvironments.length > 0 ? searchEnvironments : [...options.environments]
+  const hasEnvironmentSearch = searchEnvironments.length > 0
+  const envScope = hasEnvironmentSearch ? searchEnvironments : options.environments
   const metrics = listMetrics({
     db,
     environmentScope: envScope,
     startDate,
     referenceDate,
     previousStart: toDate(window.start - (window.end - window.start)),
+    filterByTime: Option.isSome(options.start) || Option.isSome(options.end),
   })
   const sortMetric = {
     events: metrics.currentEvents,
@@ -48,7 +50,7 @@ export const listIssues = Effect.fn("IssueStore.list")(function* (
     options,
     parsed,
     metrics,
-    environmentScope: envScope,
+    hasEnvironmentSearch,
     startDate,
     referenceDate,
     sortMetric,

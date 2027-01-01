@@ -61,7 +61,7 @@ export const Route = createFileRoute("/_app/_project/issues/")({
     if (kind !== "live") return
     const rawQuery = deps.query ?? "is:unresolved"
     if (Result.isFailure(parseIssueSearch(Option.some(rawQuery)))) return
-    const { filters } = issueListFilters(deps, rawQuery)
+    const filters = issueListFilters(deps, rawQuery)
     prefetch(context.queryClient.infiniteQuery(issueQueries.list(project.projectId, filters)))
   },
   head: pageHead("issues:title"),
@@ -81,7 +81,7 @@ function IssuesRoute() {
   const queryDiagnostic = Result.isFailure(queryParse) ? queryParse.failure[0] : undefined
   const view = search.view ?? "feed"
   const kind = VIEW_KIND[view]
-  const { range, filters } = issueListFilters(search, deferredQuery)
+  const filters = issueListFilters(search, deferredQuery)
   const query = useInfiniteQuery({
     ...issueQueries.list(
       projects.project?.projectId,
@@ -92,7 +92,7 @@ function IssuesRoute() {
   })
   const refTime = new Date(query.dataUpdatedAt)
   const windowStart =
-    resolveRangeWindow(range, search.start, search.end, refTime).start ??
+    resolveRangeWindow(filters.range, filters.start, filters.end, refTime).start ??
     getUnixTime(subHours(refTime, 7 * 24))
   const searchStr = useRouterState({ select: (state) => state.location.searchStr })
   const members = useQuery(organizationQueries.members(projects.project?.organizationId))
@@ -149,7 +149,8 @@ function IssuesRoute() {
           {kind === "feedback" && (
             <ProjectFeedbackView
               projectId={project.projectId}
-              environment={filters.environments?.[0]}
+              environments={filters.environments}
+              range={filters.range}
               start={filters.start}
               end={filters.end}
               canWrite={project.canWrite}

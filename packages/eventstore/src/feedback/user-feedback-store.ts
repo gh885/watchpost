@@ -18,7 +18,7 @@ import {
   type Queryable,
 } from "@watchpost/postgres"
 import type { Cursor, Page, IssueId, ProjectId } from "@watchpost/wire"
-import { and, eq, gte, ilike, isNull, lt, or, sql } from "drizzle-orm"
+import { and, eq, gte, ilike, inArray, isNull, lt, or, sql } from "drizzle-orm"
 import type { SelectResultFields } from "drizzle-orm/query-builders/select.types"
 import { Context, Effect, Option, Layer } from "effect"
 
@@ -56,7 +56,7 @@ export type SaveFeedbackResult = {
 
 export type ListFeedbackOptions = {
   readonly status: Option.Option<FeedbackStatus>
-  readonly environment: Option.Option<string>
+  readonly environments: readonly string[]
   readonly issueId: Option.Option<IssueId>
   readonly eventId: Option.Option<EventId>
   readonly query: Option.Option<string>
@@ -300,9 +300,9 @@ export class UserFeedbackStore extends Context.Service<
             and(
               eq(userFeedback.projectId, projectId),
               whenSome(options.status, (status) => eq(userFeedback.status, status)),
-              whenSome(options.environment, (environment) =>
-                eq(userFeedback.environment, environment),
-              ),
+              options.environments.length > 0
+                ? inArray(userFeedback.environment, options.environments)
+                : undefined,
               whenSome(options.issueId, (issueId) => eq(userFeedback.issueId, issueId)),
               whenSome(options.eventId, (eventId) =>
                 or(eq(userFeedback.eventId, eventId), eq(userFeedback.associatedEventId, eventId)),

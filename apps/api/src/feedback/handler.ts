@@ -24,7 +24,7 @@ export const feedbackHandlers = HttpApiBuilder.group(api, "feedback", (handlers)
       listFeedback: Effect.fn("feedback.list")(function* ({ params: { projectId }, query }) {
         const page = yield* store.list(projectId, {
           status: Option.fromUndefinedOr(query.status),
-          environment: Option.fromUndefinedOr(query.environment),
+          environments: query.environment ?? [],
           issueId: Option.fromUndefinedOr(query.issueId),
           eventId: Option.fromUndefinedOr(query.eventId),
           start: Option.fromUndefinedOr(query.start),

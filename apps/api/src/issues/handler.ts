@@ -160,7 +160,7 @@ export const issuesHandlers = HttpApiBuilder.group(api, "issues", (handlers) =>
           [
             feedback.list(projectId, {
               status: Option.none(),
-              environment: Option.none(),
+              environments: [],
               issueId: Option.some(issueId),
               eventId: Option.none(),
               query: Option.none(),
