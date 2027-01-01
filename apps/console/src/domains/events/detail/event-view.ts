@@ -1,5 +1,5 @@
 import type { StoredEvent } from "@watchpost/contract"
-import { Option, Schema, SchemaGetter } from "effect"
+import { Array, Option, Schema, SchemaGetter } from "effect"
 
 import { toDisplayText, type Raw } from "./raw-fields.ts"
 
@@ -79,7 +79,7 @@ const recordEntriesSchema = rawRecordSchema.pipe(
   }),
 )
 
-const decodeEntryPair = Schema.decodeUnknownOption(entryPairSchema)
+const decodeEntryPair = Schema.decodeUnknownResult(entryPairSchema)
 const decodeRecordEntries = Schema.decodeUnknownOption(recordEntriesSchema)
 const decodeRawRecord = Schema.decodeUnknownOption(rawRecordSchema)
 
@@ -87,7 +87,7 @@ const tagsSchema = Schema.Unknown.pipe(
   Schema.decodeTo(Schema.Array(entryViewSchema), {
     decode: SchemaGetter.transform((value: unknown) => {
       if (Array.isArray(value)) {
-        return value.flatMap((item) => Option.toArray(decodeEntryPair(item)))
+        return Array.filterMap(value, (item) => decodeEntryPair(item))
       }
       return Option.getOrElse(decodeRecordEntries(value), () => [])
     }),
@@ -219,7 +219,7 @@ const decodeExtraEntries = Schema.decodeUnknownOption(extraEntriesSchema)
 const decodeSdk = Schema.decodeUnknownOption(sdkSchema)
 const decodeHandled = Schema.decodeUnknownOption(handledSchema)
 const decodeTrace = Schema.decodeUnknownOption(traceSchema)
-const decodeDiagnostic = Schema.decodeUnknownOption(diagnosticSchema)
+const decodeDiagnostic = Schema.decodeUnknownResult(diagnosticSchema)
 
 export function tagsFrom(raw: Raw): readonly EntryView[] {
   return Option.getOrElse(decodeTags(raw.tags), () => []).toSorted((left, right) =>
@@ -258,9 +258,6 @@ export function traceFrom(raw: Raw): TraceView {
 }
 
 export function diagnosticsFrom(raw: Raw): readonly DiagnosticView[] {
-  const errors = Option.getOrElse(
-    Schema.decodeUnknownOption(Schema.Array(Schema.Unknown))(raw.errors),
-    () => [],
-  )
-  return errors.flatMap((item) => Option.toArray(decodeDiagnostic(item)))
+  if (!Array.isArray(raw.errors)) return []
+  return Array.filterMap(raw.errors, (item) => decodeDiagnostic(item))
 }

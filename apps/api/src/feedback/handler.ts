@@ -12,10 +12,7 @@ import { PageSize, pagedQuery } from "../http/pagination.ts"
 const decodeEventId = Schema.decodeEffect(EventIdSchema)
 
 const trimOption = (value: string | undefined): Option.Option<string> =>
-  Option.filter(
-    Option.map(Option.fromUndefinedOr(value), (text) => text.trim()),
-    (text) => text.length > 0,
-  )
+  Option.filter(Option.fromUndefinedOr(value?.trim()), (text) => text.length > 0)
 
 export const feedbackHandlers = HttpApiBuilder.group(api, "feedback", (handlers) =>
   Effect.gen(function* () {

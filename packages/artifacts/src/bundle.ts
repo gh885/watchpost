@@ -19,12 +19,12 @@ const MANIFEST_PATH = "manifest.json"
 const ManifestJsonSchema = Schema.fromJsonString(BundleManifestSchema)
 const decodeManifest = Schema.decodeEffect(ManifestJsonSchema)
 const decodeManifestOption = Schema.decodeOption(ManifestJsonSchema)
-const decodeDebugId = Schema.decodeOption(DebugIdSchema)
+const decodeDebugId = Schema.decodeUnknownOption(DebugIdSchema)
 const utf8 = new TextDecoder("utf-8")
 
 const debugIdOf = (headers: Readonly<Record<string, string>>): Option.Option<DebugId> => {
   const raw = Object.entries(headers).find(([key]) => key.toLowerCase() === "debug-id")?.[1]
-  return Option.flatMap(Option.fromUndefinedOr(raw), (value) => decodeDebugId(value.toLowerCase()))
+  return decodeDebugId(raw?.toLowerCase())
 }
 
 type IndexedFile = Omit<ArtifactBundleFile, "debugId"> & {

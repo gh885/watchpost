@@ -69,11 +69,10 @@ const isBrowserTransaction = (
   traceOp: Option.Option<string>,
 ): boolean => {
   if (Option.exists(traceOp, (op) => BROWSER_TRACE_OPS.has(op))) return true
-  const sdkName = Option.getOrUndefined(Option.map(decodeRawSdk(raw), ({ sdk }) => sdk.name))
-  if (sdkName !== undefined && BROWSER_SDK_PREFIXES.some((prefix) => sdkName.startsWith(prefix))) {
-    return true
-  }
-  return event.platform === "javascript"
+  if (event.platform === "javascript") return true
+  return Option.exists(decodeRawSdk(raw), ({ sdk }) =>
+    BROWSER_SDK_PREFIXES.some((prefix) => sdk.name.startsWith(prefix)),
+  )
 }
 
 const fcpMsOf = (event: Event, raw: RawEvent): Option.Option<number> => {
@@ -116,18 +115,15 @@ const compareSpanStart = (a: RawSpan, b: RawSpan) => a.startTimestamp - b.startT
 
 const flattenSpanTree = (
   rootSpanId: Option.Option<string>,
-  spans: readonly RawSpan[],
+  spans: ReadonlyMap<string, RawSpan>,
 ): readonly RawSpan[] => {
-  const knownIds = new Set<string>(spans.map((span) => span.spanId))
-  if (Option.isSome(rootSpanId)) knownIds.add(rootSpanId.value)
-  const hasKnownParent = (span: RawSpan): boolean =>
-    Option.isSome(span.parentSpanId) && knownIds.has(span.parentSpanId.value)
-  const sortedRoots = spans.filter((span) => !hasKnownParent(span)).toSorted(compareSpanStart)
-  const sortedByParent = new Map(
-    [
-      ...Map.groupBy(spans.filter(hasKnownParent), (span) => Option.getOrNull(span.parentSpanId)),
-    ].map(([parentId, children]) => [parentId, children.toSorted(compareSpanStart)]),
-  )
+  const roots = Symbol("roots")
+  const byParent = Map.groupBy(spans.values(), ({ parentSpanId }) => {
+    if (Option.isNone(parentSpanId)) return roots
+    const id = parentSpanId.value
+    return spans.has(id) || Option.contains(rootSpanId, id) ? id : roots
+  })
+  for (const siblings of byParent.values()) siblings.sort(compareSpanStart)
 
   const ordered: RawSpan[] = []
   const visited = new Set<string>()
@@ -135,57 +131,52 @@ const flattenSpanTree = (
     if (visited.has(span.spanId)) return
     visited.add(span.spanId)
     ordered.push(span)
-    for (const child of sortedByParent.get(span.spanId) ?? []) walk(child)
+    for (const child of byParent.get(span.spanId) ?? []) walk(child)
   }
   if (Option.isSome(rootSpanId)) {
-    for (const child of sortedByParent.get(rootSpanId.value) ?? []) walk(child)
+    for (const child of byParent.get(rootSpanId.value) ?? []) walk(child)
   }
-  for (const root of sortedRoots) walk(root)
-  for (const span of spans) walk(span)
+  for (const root of byParent.get(roots) ?? []) walk(root)
+  for (const span of spans.values()) walk(span)
   return ordered
 }
 
 export const prepareTransaction = (event: Event, raw: RawEvent): PreparedTransaction => {
   const trace = event.contexts?.trace
-  const rootSpanId = Option.flatMap(Option.fromUndefinedOr(trace?.span_id), decodeSpanId)
+  const rootSpanId = decodeSpanId(trace?.span_id)
   const transactionStart = event.start_timestamp ?? event.timestamp
   const transactionEnd = Math.max(transactionStart, event.timestamp)
   const transactionName = event.transaction ?? ""
   const transactionOp = Option.fromUndefinedOr(trace?.op)
-  const rootSpan: Option.Option<RawSpan> = Option.isSome(rootSpanId)
-    ? Option.some({
-        spanId: rootSpanId.value,
-        parentSpanId: Option.none(),
-        op: Option.getOrElse(transactionOp, () => ""),
-        description: transactionName,
-        startTimestamp: transactionStart,
-        timestamp: transactionEnd,
-        data: {},
-        hash: stableHash(`${Option.getOrElse(transactionOp, () => "")}:${transactionName}`),
-      })
-    : Option.none()
+  const rootSpan = Option.map(rootSpanId, (spanId): RawSpan => {
+    const op = trace?.op ?? ""
+    return {
+      spanId,
+      parentSpanId: Option.none(),
+      op,
+      description: transactionName,
+      startTimestamp: transactionStart,
+      timestamp: transactionEnd,
+      data: {},
+      hash: stableHash(`${op}:${transactionName}`),
+    }
+  })
   const normalizedTimes = new Map<string, readonly [number, number]>()
   for (const span of event.spans ?? []) {
     const id = span.span_id.toLowerCase()
     if (!normalizedTimes.has(id)) normalizedTimes.set(id, [span.start_timestamp, span.timestamp])
   }
   const rawSpans = Array.isArray(raw.spans) ? raw.spans.slice(0, MAX_DETECTION_SPANS) : []
-  const decoded: RawSpan[] = []
-  const seen = new Set<string>(
-    Option.match(rootSpan, { onNone: () => [], onSome: (span) => [span.spanId] }),
-  )
+  const decoded = new Map<string, RawSpan>()
   for (const item of rawSpans) {
     const span = decodeRawSpanItem(item, normalizedTimes)
-    if (span === undefined || seen.has(span.spanId)) continue
-    seen.add(span.spanId)
-    decoded.push(span)
+    if (span === undefined || decoded.has(span.spanId) || Option.contains(rootSpanId, span.spanId))
+      continue
+    decoded.set(span.spanId, span)
   }
   return {
     rootSpan,
-    spans: flattenSpanTree(
-      Option.map(rootSpan, (span) => span.spanId),
-      decoded,
-    ),
+    spans: flattenSpanTree(rootSpanId, decoded),
     transactionName,
     transactionOp,
     transactionStart,

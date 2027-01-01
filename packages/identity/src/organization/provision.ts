@@ -143,7 +143,7 @@ export const provisionToken = Effect.fn("identity.provisionToken")(function* (
   Database | Db | Digest.Digest | SecureRandom.SecureRandom
 > {
   if (input.scopes.length === 0) return yield* new InvalidError({ reason: "至少需要一个 scope" })
-  if (Option.isSome(input.expiresInDays) && input.expiresInDays.value <= 0) {
+  if (Option.exists(input.expiresInDays, (days) => days <= 0)) {
     return yield* new InvalidError({ reason: "--expires-in-days 必须大于 0" })
   }
   const subject = yield* resolveSubject(input)

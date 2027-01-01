@@ -250,7 +250,7 @@ export class AlertStore extends Context.Service<
           .where(and(eq(alertRuleStates.ruleId, ruleId), eq(alertRuleStates.issueId, issueId)))
           .limit(1)
           .pipe(atDatabase)
-        return Option.map(Option.fromUndefinedOr(row), (r) => r.lastFiredAt)
+        return Option.fromUndefinedOr(row?.lastFiredAt)
       }),
       lastFiredAtBatch: Effect.fn("AlertStore.lastFiredAtBatch")(function* (pairs) {
         const unique = new Map<string, RuleIssuePair>()

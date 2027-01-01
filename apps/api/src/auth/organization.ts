@@ -55,7 +55,7 @@ const projectScopeCheck = (span: string, scope: AuthScope) =>
   Effect.fn(span)(function* (access: OrganizationAccess, projectIds: readonly ProjectId[]) {
     yield* assertScope(access.scopes, scope)
     if (projectIds.length === 0) {
-      if (Option.isSome(access.projectIds) && access.projectIds.value.length > 0) {
+      if (Option.exists(access.projectIds, (ids) => ids.length > 0)) {
         return yield* new DeniedError({ detail: "token 未授权无项目资源" })
       }
       if (Option.isSome(access.userId)) {

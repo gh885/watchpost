@@ -17,7 +17,7 @@ import {
 import type { ProjectId } from "@watchpost/wire"
 import { and, desc, eq, inArray, lt, notExists, or, sql } from "drizzle-orm"
 import { createSelectSchema } from "drizzle-orm/effect-schema"
-import { DateTime, Effect, Option, Schema } from "effect"
+import { Array, DateTime, Effect, Option, Schema } from "effect"
 
 import type { ResolvedBundle } from "./artifact-store.ts"
 import { loadBundle } from "./bundle.ts"
@@ -165,8 +165,8 @@ export const bundleOps = {
       onNone: () => [],
       onSome: (bundle) => [...bundle.entries],
     })
-    const debugIds = [...new Set(files.flatMap((entry) => Option.toArray(entry.debugId)))]
-    const bundle = yield* decodeBundleRow({ ...row, debugIds })
+    const debugIds = Array.getSomes(files.map((entry) => entry.debugId))
+    const bundle = yield* decodeBundleRow({ ...row, debugIds: [...new Set(debugIds)] })
     return Option.some({
       bundle,
       files,

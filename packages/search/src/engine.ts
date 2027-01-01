@@ -208,16 +208,17 @@ const hasInvalidQuote = (value: string) => /(^|[^\\])"/.test(value)
 
 export const unescapeQuotes = (value: string) => value.replaceAll('\\"', '"')
 
+const listValues = <T>(items: readonly { readonly value: T | null }[]) =>
+  items.map((item) => item.value).filter((item) => item !== null)
+
 export const filterValues = (value: FilterToken["value"]): readonly string[] => {
   if (isValueText(value)) return [unescapeQuotes(value.value)]
   if (isValueTextList(value)) {
-    return value.items.flatMap((item) =>
-      item.value === null ? [] : [unescapeQuotes(item.value.value)],
-    )
+    return listValues(value.items).map((item) => unescapeQuotes(item.value))
   }
   if (value.type === Token.VALUE_NUMBER) return [value.text]
   if (value.type === Token.VALUE_NUMBER_LIST) {
-    return value.items.flatMap((item) => (item.value === null ? [] : [item.value.text]))
+    return listValues(value.items).map((item) => item.text)
   }
   if (
     value.type === Token.VALUE_ISO_8601_DATE ||
@@ -409,11 +410,9 @@ const structuredFilterValue = (value: FilterToken["value"]) => {
     return parsed === null ? {} : { number: parsed }
   }
   if (value.type === Token.VALUE_NUMBER_LIST) {
-    const numbers = value.items.flatMap((item) => {
-      if (item.value === null) return []
-      const parsed = numericTokenValue(item.value)
-      return parsed === null ? [] : [parsed]
-    })
+    const numbers = listValues(value.items)
+      .map(numericTokenValue)
+      .filter((number) => number !== null)
     return { numbers }
   }
   if (value.type === Token.VALUE_RELATIVE_DATE) {

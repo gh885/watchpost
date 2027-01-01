@@ -41,8 +41,10 @@ const socialProviders = (providers: Option.Option<SocialProviders>) =>
 
 export const configuredProviders = (
   providers: Option.Option<SocialProviders>,
-): readonly SocialProvider[] =>
-  SOCIAL_PROVIDER_VALUES.filter((name) => Option.getOrUndefined(providers)?.[name] !== undefined)
+): readonly SocialProvider[] => {
+  if (Option.isNone(providers)) return []
+  return SOCIAL_PROVIDER_VALUES.filter((name) => providers.value[name] !== undefined)
+}
 
 const RESET_PASSWORD_TOKEN_EXPIRES_SECONDS = Duration.toSeconds(Duration.hours(1))
 
