@@ -15,10 +15,10 @@ import {
 } from "drizzle-orm"
 import { Array, Effect, Option, Schema } from "effect"
 
-import { eventTagColumn, eventTagColumnNames, type EventTable } from "../event-table.ts"
-import type { IssueId, IssueTagSort } from "../model.ts"
-import type { IssueTagsOptions } from "../service.ts"
-import { issues } from "../tables.ts"
+import { eventTagColumn, eventTagColumnNames, type EventTable } from "./event-table.ts"
+import type { IssueTagsOptions } from "./issue-store.ts"
+import type { IssueId, IssueTagSort } from "./model.ts"
+import { issues } from "./schema.ts"
 
 const tagValueRows = (
   rows: readonly { readonly value: string | null; readonly count: number }[],

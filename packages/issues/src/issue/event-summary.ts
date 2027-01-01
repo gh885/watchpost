@@ -5,7 +5,7 @@ import { count, desc, max, min, type SQL } from "drizzle-orm"
 import { createSelectSchema } from "drizzle-orm/effect-schema"
 import { Effect, Option, Schema, Struct } from "effect"
 
-import type { EventTable } from "../event-table.ts"
+import type { EventTable } from "./event-table.ts"
 
 const decodeStats = decodeFirst(
   Schema.Struct({

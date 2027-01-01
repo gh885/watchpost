@@ -10,9 +10,9 @@ import {
   encodeSavedIssueViewInsert,
   encodeSavedIssueViewUpdate,
   savedIssueViewProjection,
-} from "../codecs.ts"
-import type { SavedIssueViewInput } from "../model.ts"
-import { savedIssueViews } from "../tables.ts"
+} from "./codecs.ts"
+import type { SavedIssueViewInput } from "./model.ts"
+import { savedIssueViews } from "./schema.ts"
 
 const savedViewTarget = (projectId: ProjectId, ownerId: string, viewId: string) =>
   and(

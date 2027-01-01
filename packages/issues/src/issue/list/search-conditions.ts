@@ -20,9 +20,9 @@ import {
 } from "drizzle-orm"
 import type { AnyPgColumn } from "drizzle-orm/pg-core"
 
-import type { IssueSearchComparisonOperator, IssueSearchCondition } from "../../../search/parse.ts"
-import { eventTagColumn, type EventTable } from "../../event-table.ts"
-import { issueOccurrences, issues } from "../../tables.ts"
+import { eventTagColumn, type EventTable } from "../event-table.ts"
+import { issueOccurrences, issues } from "../schema.ts"
+import type { IssueSearchComparisonOperator, IssueSearchCondition } from "../search/parse.ts"
 import type { IssueInsightFlags } from "./insights.ts"
 import { eventMatch, occurrenceMatch, type IssueMetrics } from "./metrics.ts"
 

@@ -30,7 +30,7 @@ import {
   type IssuePriority,
   type IssueStatus,
   type IssueType,
-} from "../issue/model.ts"
+} from "../model.ts"
 import { parseIssueSearchSyntax } from "./syntax.ts"
 
 export type IssueSearchComparisonOperator = SearchComparisonOperator

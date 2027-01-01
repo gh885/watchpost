@@ -1,9 +1,8 @@
+import type { CorruptError, UnavailableError } from "@watchpost/failure"
 import {
   Db,
   TxDb,
-  type Queryable,
   atDatabase,
-  atDecode,
   decodeCursorPage,
   decodeRows,
   deleteInBatches,
@@ -18,26 +17,18 @@ import type { ProjectId } from "@watchpost/projects"
 import type { IssueActivityCursor, Page } from "@watchpost/wire"
 import { and, asc, count, eq, gte, lt, ne, sql } from "drizzle-orm"
 import type { SelectResultFields } from "drizzle-orm/query-builders/select.types"
-import { Effect, Layer, Option, Predicate, Schema } from "effect"
+import { Context, Effect, Layer, Option, Predicate, Schema } from "effect"
 
+import type { IssueId } from "../issue/model.ts"
 import {
   type ActionPosition,
   COMMIT_WINDOW_SECONDS,
-  IssueActionSchema,
   OCCURRENCE_ACTION_TYPES,
   type RecordedAction,
   RecordedActionSchema,
 } from "./model.ts"
-import {
-  ActionLog,
-  type ActionError,
-  type OccurrenceCountQuery,
-  type ReadOptions,
-  type RecordActionInput,
-} from "./service.ts"
-import { actionLogCursors, issueActionLog } from "./tables.ts"
+import { actionLogCursors, issueActionLog } from "./schema.ts"
 
-const encodeAction = Schema.encodeEffect(IssueActionSchema)
 const decodeRecordedActions = decodeRows(RecordedActionSchema)
 
 const actionProjection = {
@@ -72,26 +63,6 @@ const decodeActionRows = (rows: readonly ActionRow[]) =>
       action: decodeActionData(row.type, row.data),
     })),
   )
-
-export const recordAction = Effect.fn("issues.recordAction")(function* (
-  db: Queryable,
-  input: RecordActionInput,
-) {
-  const { type, ...data } = yield* encodeAction(input.action).pipe(atDecode)
-  yield* db
-    .insert(issueActionLog)
-    .values({
-      projectId: input.projectId,
-      issueId: input.action.issueId,
-      type,
-      source: input.source,
-      actorId: Option.getOrNull(input.actorId),
-      idempotencyKey: Option.getOrNull(input.idempotencyKey),
-      data,
-    })
-    .onConflictDoNothing()
-    .pipe(atDatabase)
-})
 
 const read = Effect.fn("ActionLog.read")(function* (options: ReadOptions) {
   const rows = yield* (yield* Db)
@@ -252,17 +223,69 @@ const pruneOccurrences = Effect.fn("ActionLog.pruneOccurrences")(function* (
   )
 })
 
-export const actionLogLayer = Layer.succeed(
+export type RecordActionInput = Omit<RecordedAction, "position"> & {
+  readonly idempotencyKey: Option.Option<string>
+}
+
+export type ReadOptions = {
+  readonly cursor: Option.Option<ActionPosition>
+  readonly limit: number
+}
+
+export type OccurrenceCountQuery = {
+  readonly issueId: IssueId
+  readonly since: number
+  readonly environment: Option.Option<string>
+}
+
+export type ActionError = CorruptError | UnavailableError
+
+/** @effect-expect-leaking Db */
+export class ActionLog extends Context.Service<
   ActionLog,
-  ActionLog.of({
-    read,
-    listForIssue,
-    lockConsumer,
-    cursor,
-    countOccurrences,
-    countOccurrencesBatch,
-    advance,
-    reset,
-    pruneOccurrences,
-  }),
-)
+  {
+    readonly read: (
+      options: ReadOptions,
+    ) => Effect.Effect<readonly RecordedAction[], ActionError, Db>
+    readonly listForIssue: (
+      projectId: ProjectId,
+      issueId: IssueId,
+      limit: number,
+      cursor: Option.Option<IssueActivityCursor>,
+    ) => Effect.Effect<Page<RecordedAction, IssueActivityCursor>, ActionError, Db>
+    readonly lockConsumer: (name: string) => Effect.Effect<boolean, ActionError, TxDb>
+    readonly cursor: (name: string) => Effect.Effect<Option.Option<ActionPosition>, ActionError, Db>
+    readonly countOccurrences: (
+      issueId: IssueId,
+      since: number,
+      environment: Option.Option<string>,
+    ) => Effect.Effect<number, ActionError, Db>
+    readonly countOccurrencesBatch: (
+      queries: readonly OccurrenceCountQuery[],
+    ) => Effect.Effect<readonly number[], ActionError, Db>
+    readonly advance: (
+      name: string,
+      position: ActionPosition,
+    ) => Effect.Effect<void, ActionError, Db>
+    readonly reset: (name: string) => Effect.Effect<boolean, ActionError, Db>
+    readonly pruneOccurrences: (
+      before: Date,
+      batchSize?: number,
+    ) => Effect.Effect<number, ActionError, Db>
+  }
+>()("watchpost/issues/ActionLog") {
+  static readonly layer = Layer.succeed(
+    ActionLog,
+    ActionLog.of({
+      read,
+      listForIssue,
+      lockConsumer,
+      cursor,
+      countOccurrences,
+      countOccurrencesBatch,
+      advance,
+      reset,
+      pruneOccurrences,
+    }),
+  )
+}

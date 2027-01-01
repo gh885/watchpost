@@ -8,7 +8,7 @@ import {
 } from "@watchpost/alerts"
 import { AlertStore, ruleIssueKey, type HitInput } from "@watchpost/alerts/service"
 import { IssueActionSchema, type RecordedAction } from "@watchpost/issues"
-import { ActionLog, type OccurrenceCountQuery } from "@watchpost/issues/service"
+import { ActionLog, type OccurrenceCountQuery } from "@watchpost/issues/db"
 import { nowEpochSeconds } from "@watchpost/runtime/runtime"
 import { Effect, Metric, Option } from "effect"
 

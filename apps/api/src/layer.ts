@@ -20,7 +20,7 @@ import {
 } from "@watchpost/identity/db"
 import { passwordResetNotifier } from "@watchpost/identity/service"
 import { outcomeStoreLayer } from "@watchpost/inbox/db"
-import { actionLogLayer, issueStoreLayer } from "@watchpost/issues/db"
+import { ActionLog, IssueStore } from "@watchpost/issues/db"
 import {
   CronMonitorStore,
   UptimeMonitorStore,
@@ -95,8 +95,8 @@ export const apiStoresLayer = (options: ApiStoresOptions) =>
       attachmentStoreLayer,
       userFeedbackStoreLayer,
       TraceStore.layer,
-      actionLogLayer,
-      issueStoreLayer(events),
+      ActionLog.layer,
+      IssueStore.layer(events),
     ),
     webCryptoLayer,
   )

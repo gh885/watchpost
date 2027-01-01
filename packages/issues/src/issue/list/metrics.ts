@@ -1,8 +1,8 @@
 import type { Queryable } from "@watchpost/postgres"
 import { and, count, countDistinct, eq, exists, gte, inArray, lt, sql, type SQL } from "drizzle-orm"
 
-import type { EventTable } from "../../event-table.ts"
-import { issueOccurrences, issues } from "../../tables.ts"
+import type { EventTable } from "../event-table.ts"
+import { issueOccurrences, issues } from "../schema.ts"
 
 export const eventMatch = (db: Queryable, events: EventTable, condition: SQL | undefined) =>
   db

@@ -9,7 +9,7 @@ import {
 } from "@watchpost/eventstore/service"
 import type { UnavailableError } from "@watchpost/failure"
 import type { IngestError } from "@watchpost/inbox/service"
-import { IssueStore, type IssueError } from "@watchpost/issues/service"
+import { IssueStore, type IssueError } from "@watchpost/issues/db"
 import { Database, atDecode } from "@watchpost/postgres"
 import { ReleaseStore, type ReleaseError } from "@watchpost/releases/db"
 import { TraceStore, type TraceStoreError } from "@watchpost/traces/db"

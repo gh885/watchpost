@@ -1,5 +1,5 @@
 import { assert, describe } from "@effect/vitest"
-import { groupReleases, issues } from "@watchpost/issues/db/schema"
+import { groupReleases, issues } from "@watchpost/issues/db"
 import { Db, toDate } from "@watchpost/postgres"
 import {
   OrganizationIdSchema,

@@ -1,5 +1,5 @@
 import { CorruptError, type UnavailableError } from "@watchpost/failure"
-import { groupReleases, issues } from "@watchpost/issues/db/schema"
+import { groupReleases, issues } from "@watchpost/issues/db"
 import { Db, TxDb, atDatabase, toDate, toNullableDate } from "@watchpost/postgres"
 import type { OrganizationId } from "@watchpost/projects"
 import { and, desc, eq, exists, inArray, ne, sql } from "drizzle-orm"

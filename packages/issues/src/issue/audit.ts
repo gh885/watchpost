@@ -3,10 +3,10 @@ import type { ProjectId } from "@watchpost/projects"
 import { and, eq } from "drizzle-orm"
 import { Option } from "effect"
 
-import { IssueActionSchema, type IssueAction } from "../../action-log/model.ts"
-import { recordAction } from "../../action-log/postgres.ts"
-import { type IssueId, IssueIdSchema } from "../model.ts"
-import { groupResolutions, issues } from "../tables.ts"
+import { IssueActionSchema, type IssueAction } from "../action-log/model.ts"
+import { recordAction } from "../action-log/record.ts"
+import { type IssueId, IssueIdSchema } from "./model.ts"
+import { groupResolutions, issues } from "./schema.ts"
 
 export const decodeIssueId = decodeRow(IssueIdSchema)
 

@@ -1,7 +1,7 @@
 import { alertStoreLayer, notificationOutboxLayer } from "@watchpost/alerts/db"
 import { ingestItemQueueLayer, ingestQueueLayer, outcomeStoreLayer } from "@watchpost/inbox/db"
 import { EventManager, eventManagerStoresLayer } from "@watchpost/ingest"
-import { actionLogLayer } from "@watchpost/issues/db"
+import { ActionLog } from "@watchpost/issues/db"
 import {
   CronMonitorStore,
   UptimeMonitorStore,
@@ -32,7 +32,7 @@ export const workerStoresLayer = (options: { readonly artifactsRetentionDays: nu
   Layer.provideMerge(
     Layer.mergeAll(
       eventManagerStoresLayer(options),
-      actionLogLayer,
+      ActionLog.layer,
       alertStoreLayer,
       notificationOutboxLayer,
       CronMonitorStore.layer,

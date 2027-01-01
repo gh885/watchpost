@@ -3,11 +3,11 @@ import type { ProjectId } from "@watchpost/projects"
 import { and, count, countDistinct, eq, gte, inArray, isNotNull, lt, sql } from "drizzle-orm"
 import { Duration, Effect, Option } from "effect"
 
-import { decodeIssue } from "../codecs.ts"
-import type { EventTable } from "../event-table.ts"
-import type { IssueCategory, IssueTrendRange } from "../model.ts"
-import type { RecordOccurrenceInput, TimeWindowOptions } from "../service.ts"
-import { issueOccurrences, issues } from "../tables.ts"
+import { decodeIssue } from "./codecs.ts"
+import type { EventTable } from "./event-table.ts"
+import type { RecordOccurrenceInput, TimeWindowOptions } from "./issue-store.ts"
+import type { IssueCategory, IssueTrendRange } from "./model.ts"
+import { issueOccurrences, issues } from "./schema.ts"
 
 const DEFAULT_WINDOW_SECONDS = Duration.toSeconds(Duration.days(14))
 const TREND_BUCKETS = {

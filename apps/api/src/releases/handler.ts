@@ -1,5 +1,5 @@
 import { api, type ProjectId } from "@watchpost/contract"
-import { IssueStore } from "@watchpost/issues/service"
+import { IssueStore } from "@watchpost/issues/db"
 import type { ReleaseId } from "@watchpost/releases"
 import { ReleaseStore } from "@watchpost/releases/db"
 import { Effect, Option, Record } from "effect"

@@ -83,10 +83,10 @@ export {
   type IssueSearchNode,
   type IssueSearchResult,
   type ParsedIssueSearch,
-} from "./search/parse.ts"
+} from "./issue/search/parse.ts"
 export {
   ISSUE_SEARCH_IS_VALUES,
   ISSUE_SEARCH_PRIORITY_VALUES,
   ISSUE_SEARCH_STATUS_VALUES,
   parseIssueSearchSyntax,
-} from "./search/syntax.ts"
+} from "./issue/search/syntax.ts"

@@ -29,7 +29,7 @@ import {
   ISSUE_PRIORITY_VALUES,
   ISSUE_STATUS_VALUES,
   ISSUE_TYPE_VALUES,
-} from "../issue/model.ts"
+} from "../model.ts"
 
 const IS_FLAG_VALUES = ["assigned", "unassigned", "new", "ongoing", "escalating", "regressed"]
 const IS_VALUES = [...new Set([...ISSUE_STATUS_VALUES, "archived", ...IS_FLAG_VALUES])].toSorted()

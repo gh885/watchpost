@@ -6,7 +6,7 @@ import { provisionIdentity, provisionToken } from "@watchpost/identity/db"
 import { passwordResetNotifier } from "@watchpost/identity/service"
 import { ingestItemQueueLayer, ingestQueueLayer } from "@watchpost/inbox/db"
 import { COMMIT_WINDOW_SECONDS } from "@watchpost/issues"
-import { actionLogLayer } from "@watchpost/issues/db"
+import { ActionLog } from "@watchpost/issues/db"
 import {
   ConfigPatch,
   dsnOf,
@@ -102,7 +102,7 @@ const stackStoresLayer = (ingestUrl: string) =>
     apiStoresLayer({ ingestUrl, artifactsRetentionDays: 30 }),
     ingestQueueLayer,
     ingestItemQueueLayer,
-    actionLogLayer,
+    ActionLog.layer,
     passwordResetNotifier(() => Effect.void),
   )
 

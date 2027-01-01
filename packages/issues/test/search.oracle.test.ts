@@ -11,8 +11,8 @@ import {
 } from "@watchpost/search"
 import { Option, Result, Schema } from "effect"
 
-import { parseIssueSearch } from "../src/search/parse.ts"
-import { parseIssueSearchSyntax } from "../src/search/syntax.ts"
+import { parseIssueSearch } from "../src/issue/search/parse.ts"
+import { parseIssueSearchSyntax } from "../src/issue/search/syntax.ts"
 
 const syntaxDiagnostics = (syntax: IssueSearchSyntaxResult) =>
   syntax.kind === "syntax-error" ? [syntax.diagnostic] : syntax.diagnostics

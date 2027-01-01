@@ -19,10 +19,10 @@ import {
   decodeIssueOccurrences,
   encodeIssueOccurrenceInsert,
   issueOccurrenceProjection,
-} from "../codecs.ts"
-import type { IssueId } from "../model.ts"
-import type { ListOccurrencesOptions, RecordOccurrenceInput } from "../service.ts"
-import { issueOccurrences } from "../tables.ts"
+} from "./codecs.ts"
+import type { ListOccurrencesOptions, RecordOccurrenceInput } from "./issue-store.ts"
+import type { IssueId } from "./model.ts"
+import { issueOccurrences } from "./schema.ts"
 
 export const recordIssueOccurrence = Effect.fn("IssueStore.recordOccurrence")(function* (
   input: RecordOccurrenceInput,

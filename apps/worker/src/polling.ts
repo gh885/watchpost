@@ -1,5 +1,5 @@
 import type { RecordedAction } from "@watchpost/issues"
-import { ActionLog } from "@watchpost/issues/service"
+import { ActionLog } from "@watchpost/issues/db"
 import { Database } from "@watchpost/postgres"
 import {
   Cause,

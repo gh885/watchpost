@@ -1,7 +1,7 @@
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
 import { alertStoreLayer } from "@watchpost/alerts/db"
 import { membershipStoreLayer } from "@watchpost/identity/db"
-import { actionLogLayer } from "@watchpost/issues/db"
+import { ActionLog } from "@watchpost/issues/db"
 import { live as postgres } from "@watchpost/postgres"
 import { projectStoreLayer } from "@watchpost/projects/db"
 import { databaseUrl } from "@watchpost/runtime"
@@ -23,7 +23,7 @@ const opsLayer = Layer.mergeAll(
   membershipStoreLayer,
   alertStoreLayer,
   projectStoreLayer,
-  actionLogLayer,
+  ActionLog.layer,
 ).pipe(Layer.provideMerge(databaseLayer))
 
 export type OpsServices = Layer.Success<typeof opsLayer>

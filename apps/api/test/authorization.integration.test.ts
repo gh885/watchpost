@@ -17,7 +17,7 @@ import {
 } from "@watchpost/identity/db/schema"
 import { passwordResetNotifier } from "@watchpost/identity/service"
 import { OutcomeStore } from "@watchpost/inbox/service"
-import { IssueStore } from "@watchpost/issues/service"
+import { IssueStore } from "@watchpost/issues/db"
 import { Database, Db } from "@watchpost/postgres"
 import {
   OrganizationIdSchema,

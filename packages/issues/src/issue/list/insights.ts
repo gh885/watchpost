@@ -1,9 +1,9 @@
 import type { Queryable } from "@watchpost/postgres"
 import { and, eq, exists, lt, max, sql } from "drizzle-orm"
 
-import { issueActionLog } from "../../../action-log/tables.ts"
-import type { EventTable } from "../../event-table.ts"
-import { issueOccurrences, issues } from "../../tables.ts"
+import { issueActionLog } from "../../action-log/schema.ts"
+import type { EventTable } from "../event-table.ts"
+import { issueOccurrences, issues } from "../schema.ts"
 import { eventMatch, occurrenceMatch, type IssueMetrics } from "./metrics.ts"
 
 const ESCALATION_MIN_EVENTS = 5

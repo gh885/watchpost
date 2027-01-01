@@ -1,8 +1,8 @@
 import { TxDb, atDatabase, seenRangeSet, toDate } from "@watchpost/postgres"
 import { Effect } from "effect"
 
-import type { IssueReleaseInput } from "../service.ts"
-import { groupReleases } from "../tables.ts"
+import type { IssueReleaseInput } from "./issue-store.ts"
+import { groupReleases } from "./schema.ts"
 
 export const recordIssueRelease = Effect.fn("IssueStore.recordRelease")(function* (
   input: IssueReleaseInput,

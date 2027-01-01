@@ -1,8 +1,6 @@
 import { assert, describe } from "@effect/vitest"
 import { EventIdSchema, type EventId } from "@watchpost/events/interfaces"
-import { issueStoreLayer } from "@watchpost/issues/db"
-import { groupReleases } from "@watchpost/issues/db/schema"
-import { IssueStore } from "@watchpost/issues/service"
+import { IssueStore, groupReleases } from "@watchpost/issues/db"
 import { Db, toDate } from "@watchpost/postgres"
 import {
   OrganizationIdSchema,
@@ -47,7 +45,7 @@ const testEventsTable = snakeCase.table("events", {
   tags: jsonb().$type<Readonly<Record<string, string>>>().notNull().default({}),
 })
 
-const combinedLayer = Layer.merge(ReleaseStore.layer, issueStoreLayer(testEventsTable))
+const combinedLayer = Layer.merge(ReleaseStore.layer, IssueStore.layer(testEventsTable))
 
 const projectId = makeDecoder(ProjectIdSchema)
 const orgId = makeDecoder(OrganizationIdSchema)

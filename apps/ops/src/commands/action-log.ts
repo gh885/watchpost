@@ -1,5 +1,5 @@
 import { ActionPositionSchema, RecordedActionSchema } from "@watchpost/issues"
-import { ActionLog } from "@watchpost/issues/service"
+import { ActionLog } from "@watchpost/issues/db"
 import { Effect, Option, Schema } from "effect"
 import { Command, Flag } from "effect/cli"
 

@@ -12,13 +12,13 @@ import type { ProjectId } from "@watchpost/projects"
 import { and, eq, sql } from "drizzle-orm"
 import { Effect, Option } from "effect"
 
-import { encodeIssueUpdate, issueProjection } from "../codecs.ts"
-import type { EventTable } from "../event-table.ts"
-import type { IssueId, IssuePriority, IssueResolution, IssueStatus } from "../model.ts"
-import type { IssueDetailOptions, IssueIgnoreInput } from "../service.ts"
-import { groupHashes, groupResolutions, issueOccurrences, issues } from "../tables.ts"
 import { clearResolution, issueTarget, recordApiAction } from "./audit.ts"
+import { encodeIssueUpdate, issueProjection } from "./codecs.ts"
+import type { EventTable } from "./event-table.ts"
 import { clearedIgnore, emptyIgnoreInput, ignorePatch } from "./ignore.ts"
+import type { IssueDetailOptions, IssueIgnoreInput } from "./issue-store.ts"
+import type { IssueId, IssuePriority, IssueResolution, IssueStatus } from "./model.ts"
+import { groupHashes, groupResolutions, issueOccurrences, issues } from "./schema.ts"
 import { issueStats, latestOccurrences, resolveWindow, withIssueStats } from "./stats.ts"
 
 const DELETE_BATCH_SIZE = 1000

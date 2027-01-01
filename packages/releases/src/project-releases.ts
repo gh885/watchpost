@@ -1,6 +1,6 @@
 import { CorruptError, UnavailableError } from "@watchpost/failure"
 import type { IssueId } from "@watchpost/issues"
-import { groupReleases, issues } from "@watchpost/issues/db/schema"
+import { groupReleases, issues } from "@watchpost/issues/db"
 import {
   Db,
   TxDb,

@@ -1,5 +1,5 @@
 import { CurrentActor, type IssueId, type ProjectId } from "@watchpost/contract"
-import { IssueStore, type IssueError } from "@watchpost/issues/service"
+import { IssueStore, type IssueError } from "@watchpost/issues/db"
 import { Database, type Db, type TxDb } from "@watchpost/postgres"
 import { Effect } from "effect"
 

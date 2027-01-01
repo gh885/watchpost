@@ -13,12 +13,12 @@ import type { ProjectId } from "@watchpost/projects"
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm"
 import { Effect, Option } from "effect"
 
-import { issueActionLog } from "../../action-log/tables.ts"
-import type { EventTable } from "../event-table.ts"
-import { type IssueId, MergedIssueSchema } from "../model.ts"
-import { groupHashes, groupReleases, issueMerges, issueRedirects, issues } from "../tables.ts"
+import { issueActionLog } from "../action-log/schema.ts"
 import { decodeIssueId, issueTarget, recordApiAction } from "./audit.ts"
 import { summarizeEvents } from "./event-summary.ts"
+import type { EventTable } from "./event-table.ts"
+import { type IssueId, MergedIssueSchema } from "./model.ts"
+import { groupHashes, groupReleases, issueMerges, issueRedirects, issues } from "./schema.ts"
 import { getIssue } from "./triage.ts"
 
 const decodeMergedIssues = decodeRows(MergedIssueSchema)

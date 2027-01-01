@@ -10,22 +10,19 @@ import { integer, jsonb, snakeCase, text, timestamp, uuid } from "drizzle-orm/pg
 import { Effect, Layer, Option, Schema } from "effect"
 
 import { COMMIT_WINDOW_SECONDS, type RecordedAction } from "../src/action-log/model.ts"
-import { ActionLog } from "../src/action-log/service.ts"
-import { actionLogLayer, issueStoreLayer } from "../src/db/index.ts"
 import {
+  ActionLog,
+  IssueStore,
   issueActionLog,
   groupHashes,
   groupReleases,
   groupResolutions,
   issues,
-} from "../src/db/schema.ts"
-import type { IssueId } from "../src/issue/model.ts"
-import {
-  IssueStore,
   type IssueDetailOptions,
   type ListOptions,
   type RecordInput,
-} from "../src/issue/service.ts"
+} from "../src/db.ts"
+import type { IssueId } from "../src/issue/model.ts"
 
 const testEventsTable = snakeCase.table("events", {
   id: uuid().primaryKey().defaultRandom(),
@@ -53,7 +50,7 @@ const testEventsTable = snakeCase.table("events", {
   tags: jsonb().$type<Readonly<Record<string, string>>>().notNull().default({}),
 })
 
-const issuesLayer = Layer.merge(issueStoreLayer(testEventsTable), actionLogLayer)
+const issuesLayer = Layer.merge(IssueStore.layer(testEventsTable), ActionLog.layer)
 
 const projectId = makeDecoder(ProjectIdSchema)
 const decodeEventId = makeDecoder(EventIdSchema)

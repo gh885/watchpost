@@ -11,12 +11,12 @@ import { ProjectIdSchema, type ProjectId } from "@watchpost/projects"
 import { and, asc, count, countDistinct, eq, gte, isNotNull, lte, sql } from "drizzle-orm"
 import { Effect, Option } from "effect"
 
-import { recordAction } from "../../action-log/postgres.ts"
-import type { EventTable } from "../event-table.ts"
-import type { IssueCategory, IssueIgnoreState, IssueStatus } from "../model.ts"
-import type { IssueIgnoreInput, RecordInput } from "../service.ts"
-import { issueOccurrences, issues } from "../tables.ts"
+import { recordAction } from "../action-log/record.ts"
 import { decodeIssueId, issueTarget } from "./audit.ts"
+import type { EventTable } from "./event-table.ts"
+import type { IssueIgnoreInput, RecordInput } from "./issue-store.ts"
+import type { IssueCategory, IssueIgnoreState, IssueStatus } from "./model.ts"
+import { issueOccurrences, issues } from "./schema.ts"
 
 const decodeProjectId = decodeRow(ProjectIdSchema)
 
