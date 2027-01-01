@@ -1,5 +1,5 @@
 import { categoryOfEventType, type EventTopic } from "@watchpost/inbox"
-import { IngestQueue, OutcomeStore, type Delivery } from "@watchpost/inbox/service"
+import { IngestQueue, OutcomeStore, type Delivery } from "@watchpost/inbox/db"
 import { EventManager } from "@watchpost/ingest"
 import { Effect, Layer, Option } from "effect"
 

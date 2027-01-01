@@ -1,24 +1,59 @@
+import type { CorruptError, UnavailableError } from "@watchpost/failure"
 import { Db, atDatabase, deleteInBatches, epochIntervals, toDate } from "@watchpost/postgres"
-import { ProjectIdSchema, type ProjectId } from "@watchpost/projects"
+import { type ProjectId, ProjectIdSchema } from "@watchpost/projects"
 import { and, asc, eq, gte, inArray, lt, sql } from "drizzle-orm"
-import { Effect, Layer, Option, Schema } from "effect"
+import { Context, Effect, Option, Layer, Schema } from "effect"
 
 import {
+  type DataCategory,
+  type Outcome,
+  type UsageBucket,
+  type UsageGroup,
+  type UsageGroupBy,
+  type UsageSeries,
   USAGE_OUTCOME_VALUES,
   expandDataCategories,
   normalizeDataCategory,
   outcomeBucketOf,
-  type DataCategory,
-  type Outcome,
-  type UsageBucket,
 } from "./model.ts"
-import {
-  OutcomeStore,
-  type OutcomeBucketDelta,
-  type UsageSeries,
-  type UsageSeriesQuery,
-} from "./service.ts"
-import { ingestOutcomes } from "./tables.ts"
+import { ingestOutcomes } from "./schema.ts"
+
+export type { UsageGroup, UsageSeries }
+
+export type OutcomeError = CorruptError | UnavailableError
+
+export type OutcomeRecord = {
+  readonly category: DataCategory
+  readonly outcome: Outcome
+  readonly reason: Option.Option<string>
+  readonly quantity: number
+}
+
+export type OutcomeBucketDelta = OutcomeRecord & {
+  readonly projectId: ProjectId
+  readonly bucket: number
+}
+
+export const singleOutcome = (input: Omit<OutcomeRecord, "quantity">): OutcomeRecord => ({
+  ...input,
+  quantity: 1,
+})
+
+export type UsageWindow = {
+  readonly start: number
+  readonly end: number
+  readonly bucketSeconds: number
+  readonly category: Option.Option<DataCategory>
+}
+
+export type UsageSeriesQuery = {
+  readonly projectIds: readonly ProjectId[]
+  readonly start: number
+  readonly end: number
+  readonly intervalSeconds: number
+  readonly groupBy: readonly UsageGroupBy[]
+  readonly categories: readonly DataCategory[]
+}
 
 const UPSERT_BATCH_SIZE = 500
 const decodeProjectId = Schema.decodeUnknownOption(ProjectIdSchema)
@@ -188,81 +223,111 @@ const series = Effect.fn("OutcomeStore.series")(function* (query: UsageSeriesQue
   } satisfies UsageSeries
 })
 
-export const outcomeStoreLayer = Layer.succeed(
+/** @effect-expect-leaking Db */
+export class OutcomeStore extends Context.Service<
   OutcomeStore,
-  OutcomeStore.of({
-    record: Effect.fn("OutcomeStore.record")(function* (projectId, receivedAt, outcomes) {
-      if (outcomes.length === 0) return
-      const bucket = outcomeBucketOf(receivedAt)
-      yield* recordDeltas(
-        outcomes.map((outcome) => ({
-          projectId,
-          bucket,
-          category: outcome.category,
-          outcome: outcome.outcome,
-          reason: outcome.reason,
-          quantity: outcome.quantity,
-        })),
-      )
-    }),
-    recordDeltas,
-    acceptedCount: Effect.fn("OutcomeStore.acceptedCount")(
-      function* (projectId, start, end, category) {
-        const conditions = [
-          eq(ingestOutcomes.projectId, projectId),
-          eq(ingestOutcomes.outcome, "accepted"),
-          gte(ingestOutcomes.bucket, toDate(start)),
-          lt(ingestOutcomes.bucket, toDate(end)),
-        ]
-        if (Option.isSome(category)) {
-          conditions.push(
-            inArray(ingestOutcomes.category, [...expandDataCategories([category.value])]),
+  {
+    readonly record: (
+      projectId: ProjectId,
+      receivedAt: number,
+      outcomes: readonly OutcomeRecord[],
+    ) => Effect.Effect<void, OutcomeError, Db>
+    readonly recordDeltas: (
+      deltas: readonly OutcomeBucketDelta[],
+    ) => Effect.Effect<void, OutcomeError, Db>
+    readonly acceptedCount: (
+      projectId: ProjectId,
+      start: number,
+      end: number,
+      category: Option.Option<DataCategory>,
+    ) => Effect.Effect<number, OutcomeError, Db>
+    readonly usage: (
+      projectId: ProjectId,
+      window: UsageWindow,
+    ) => Effect.Effect<readonly UsageBucket[], OutcomeError, Db>
+    readonly series: (query: UsageSeriesQuery) => Effect.Effect<UsageSeries, OutcomeError, Db>
+    readonly prune: (before: Date, batchSize?: number) => Effect.Effect<number, OutcomeError, Db>
+  }
+>()("watchpost/inbox/OutcomeStore") {
+  static readonly layer = Layer.succeed(
+    OutcomeStore,
+    OutcomeStore.of({
+      record: Effect.fn("OutcomeStore.record")(function* (projectId, receivedAt, outcomes) {
+        if (outcomes.length === 0) return
+        const bucket = outcomeBucketOf(receivedAt)
+        yield* recordDeltas(
+          outcomes.map((outcome) => ({
+            projectId,
+            bucket,
+            category: outcome.category,
+            outcome: outcome.outcome,
+            reason: outcome.reason,
+            quantity: outcome.quantity,
+          })),
+        )
+      }),
+      recordDeltas,
+      acceptedCount: Effect.fn("OutcomeStore.acceptedCount")(
+        function* (projectId, start, end, category) {
+          const conditions = [
+            eq(ingestOutcomes.projectId, projectId),
+            eq(ingestOutcomes.outcome, "accepted"),
+            gte(ingestOutcomes.bucket, toDate(start)),
+            lt(ingestOutcomes.bucket, toDate(end)),
+          ]
+          if (Option.isSome(category)) {
+            conditions.push(
+              inArray(ingestOutcomes.category, [...expandDataCategories([category.value])]),
+            )
+          }
+          const [row] = yield* (yield* Db)
+            .select({
+              value:
+                sql<number>`coalesce(sum(${ingestOutcomes.quantity}), 0)::double precision`.mapWith(
+                  Number,
+                ),
+            })
+            .from(ingestOutcomes)
+            .where(and(...conditions))
+            .pipe(atDatabase)
+          return row?.value ?? 0
+        },
+      ),
+      usage: Effect.fn("OutcomeStore.usage")(function* (projectId, window) {
+        const result = yield* series({
+          projectIds: [projectId],
+          start: window.start,
+          end: window.end,
+          intervalSeconds: window.bucketSeconds,
+          groupBy: ["outcome"],
+          categories: Option.isSome(window.category) ? [window.category.value] : [],
+        })
+        const buckets = result.intervals.map((start) => ({
+          start,
+          accepted: 0,
+          rate_limited: 0,
+          invalid: 0,
+          client_discard: 0,
+        }))
+        for (const group of result.groups) {
+          const outcome = USAGE_OUTCOME_VALUES.find((value) =>
+            Option.contains(group.outcome, value),
           )
+          if (outcome === undefined) continue
+          for (const [index, bucket] of buckets.entries())
+            bucket[outcome] += group.series[index] ?? 0
         }
-        const [row] = yield* (yield* Db)
-          .select({
-            value:
-              sql<number>`coalesce(sum(${ingestOutcomes.quantity}), 0)::double precision`.mapWith(
-                Number,
-              ),
-          })
-          .from(ingestOutcomes)
-          .where(and(...conditions))
-          .pipe(atDatabase)
-        return row?.value ?? 0
-      },
-    ),
-    usage: Effect.fn("OutcomeStore.usage")(function* (projectId, window) {
-      const result = yield* series({
-        projectIds: [projectId],
-        start: window.start,
-        end: window.end,
-        intervalSeconds: window.bucketSeconds,
-        groupBy: ["outcome"],
-        categories: Option.isSome(window.category) ? [window.category.value] : [],
-      })
-      const buckets = result.intervals.map((start) => ({
-        start,
-        accepted: 0,
-        rate_limited: 0,
-        invalid: 0,
-        client_discard: 0,
-      }))
-      for (const group of result.groups) {
-        const outcome = USAGE_OUTCOME_VALUES.find((value) => Option.contains(group.outcome, value))
-        if (outcome === undefined) continue
-        for (const [index, bucket] of buckets.entries()) bucket[outcome] += group.series[index] ?? 0
-      }
-      return buckets satisfies UsageBucket[]
+        return buckets satisfies UsageBucket[]
+      }),
+      series,
+      prune: Effect.fn("OutcomeStore.prune")(function* (before, batchSize = 1000) {
+        return yield* deleteInBatches(
+          yield* Db,
+          ingestOutcomes,
+          lt(ingestOutcomes.bucket, before),
+          batchSize,
+        )
+      }),
     }),
-    series,
-    prune: Effect.fn("OutcomeStore.prune")(function* (before, batchSize = 1000) {
-      return yield* deleteInBatches(
-        yield* Db,
-        ingestOutcomes,
-        lt(ingestOutcomes.bucket, before),
-        batchSize,
-      )
-    }),
-  }),
-)
+  )
+}

@@ -4,7 +4,7 @@ import { NodeHttpServer } from "@effect/platform-node"
 import { AUTH_SCOPE_VALUES } from "@watchpost/identity"
 import { provisionIdentity, provisionToken } from "@watchpost/identity/db"
 import { passwordResetNotifier } from "@watchpost/identity/service"
-import { ingestItemQueueLayer, ingestQueueLayer } from "@watchpost/inbox/db"
+import { IngestQueue, IngestItemQueue } from "@watchpost/inbox/db"
 import { COMMIT_WINDOW_SECONDS } from "@watchpost/issues"
 import { ActionLog } from "@watchpost/issues/db"
 import {
@@ -100,8 +100,8 @@ export type WebhookController = Effect.Success<typeof acquireWebhookController>
 const stackStoresLayer = (ingestUrl: string) =>
   Layer.mergeAll(
     apiStoresLayer({ ingestUrl, artifactsRetentionDays: 30 }),
-    ingestQueueLayer,
-    ingestItemQueueLayer,
+    IngestQueue.layer,
+    IngestItemQueue.layer,
     ActionLog.layer,
     passwordResetNotifier(() => Effect.void),
   )

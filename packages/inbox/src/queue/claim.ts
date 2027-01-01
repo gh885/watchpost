@@ -9,7 +9,7 @@ import { atDatabase, claimLeaseBatch, type LeaseTable, type Queryable } from "@w
 import { eq } from "drizzle-orm"
 import { Effect, Option, Schema } from "effect"
 
-import type { IngestError } from "./service.ts"
+import type { IngestError } from "./ingest-queue.ts"
 
 const encodeFailureRecord = Schema.encodeEffect(Schema.fromJsonString(FailureSchema))
 

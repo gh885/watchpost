@@ -1,5 +1,5 @@
 import { AlertStore, NotificationOutbox } from "@watchpost/alerts/db"
-import { ingestItemQueueLayer, ingestQueueLayer, outcomeStoreLayer } from "@watchpost/inbox/db"
+import { IngestQueue, IngestItemQueue, OutcomeStore } from "@watchpost/inbox/db"
 import { EventManager, eventManagerStoresLayer } from "@watchpost/ingest"
 import { ActionLog } from "@watchpost/issues/db"
 import {
@@ -38,9 +38,9 @@ export const workerStoresLayer = (options: { readonly artifactsRetentionDays: nu
       CronMonitorStore.layer,
       UptimeMonitorStore.layer,
       MonitorNotificationOutbox.layer,
-      ingestQueueLayer,
-      ingestItemQueueLayer,
-      outcomeStoreLayer,
+      IngestQueue.layer,
+      IngestItemQueue.layer,
+      OutcomeStore.layer,
     ),
     webCryptoLayer,
   )

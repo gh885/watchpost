@@ -11,7 +11,7 @@ import { desc, eq } from "drizzle-orm"
 import { Effect, type Option } from "effect"
 
 import { EVENT_TOPIC_VALUES } from "./model.ts"
-import { errorInbox, itemInbox, transactionInbox } from "./tables.ts"
+import { errorInbox, itemInbox, transactionInbox } from "./schema.ts"
 
 export const INGEST_QUEUE_TOPIC_VALUES = [...EVENT_TOPIC_VALUES, "item"] as const
 export type IngestQueueTopic = (typeof INGEST_QUEUE_TOPIC_VALUES)[number]

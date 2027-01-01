@@ -1,7 +1,6 @@
 import { assert } from "@effect/vitest"
 import { UnavailableError } from "@watchpost/failure"
-import { outcomeStoreLayer } from "@watchpost/inbox/db"
-import { OutcomeStore, type OutcomeBucketDelta } from "@watchpost/inbox/service"
+import { OutcomeStore, type OutcomeBucketDelta } from "@watchpost/inbox/db"
 import { type Db } from "@watchpost/postgres"
 import { ProjectIdSchema, type ProjectId } from "@watchpost/projects"
 import { makeDecoder, waitUntil } from "@watchpost/testing/effect"
@@ -22,7 +21,7 @@ const readBaseStore = <A, E>(
   use: (store: OutcomeStore["Service"]) => Effect.Effect<A, E, Db>,
 ): Effect.Effect<A, E, Db> =>
   Effect.scoped(
-    Effect.flatMap(Layer.build(outcomeStoreLayer), (ctx) =>
+    Effect.flatMap(Layer.build(OutcomeStore.layer), (ctx) =>
       Effect.gen(function* () {
         const store = yield* OutcomeStore
         return yield* use(store)
@@ -31,7 +30,7 @@ const readBaseStore = <A, E>(
   )
 
 const bufferedLayer = (flushMilliseconds: number) =>
-  bufferedOutcomeStoreLayer(flushMilliseconds).pipe(Layer.provide(outcomeStoreLayer))
+  bufferedOutcomeStoreLayer(flushMilliseconds).pipe(Layer.provide(OutcomeStore.layer))
 
 withTestPostgresLayer("Relay 用量缓冲存储不变量", Layer.empty, (test) => {
   test.effect(
@@ -183,7 +182,7 @@ withTestPostgresLayer("Relay 用量缓冲存储不变量", Layer.empty, (test) =
       const p = project("304")
       const base = 1_700_203_800
       const failures = yield* Ref.make(0)
-      const realCtx = yield* Effect.scoped(Layer.build(outcomeStoreLayer))
+      const realCtx = yield* Effect.scoped(Layer.build(OutcomeStore.layer))
       const realStore = Context.get(realCtx, OutcomeStore)
       const failingStore = Layer.succeed(
         OutcomeStore,

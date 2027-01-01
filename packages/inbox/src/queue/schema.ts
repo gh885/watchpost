@@ -17,8 +17,12 @@ import {
 } from "drizzle-orm/pg-core"
 import { Schema } from "effect"
 
-import { INGEST_ITEM_TYPE_VALUES, IngestItemPayloadSchema } from "./item-model.ts"
-import { EventPayloadSchema, type EventTopic } from "./model.ts"
+import {
+  INGEST_ITEM_TYPE_VALUES,
+  IngestItemPayloadSchema,
+  EventPayloadSchema,
+  type EventTopic,
+} from "./model.ts"
 
 const INBOX_STATE_VALUES = ["pending", "processing", "failed"] as const
 const inboxStateList = sql

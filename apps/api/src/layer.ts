@@ -14,7 +14,7 @@ import {
   userTokenStoreLayer,
 } from "@watchpost/identity/db"
 import { passwordResetNotifier } from "@watchpost/identity/service"
-import { outcomeStoreLayer } from "@watchpost/inbox/db"
+import { OutcomeStore } from "@watchpost/inbox/db"
 import { ActionLog, IssueStore } from "@watchpost/issues/db"
 import {
   CronMonitorStore,
@@ -79,7 +79,7 @@ export const apiStoresLayer = (options: ApiStoresOptions) =>
       ProjectKeyStore.layer({ ingestUrl: options.ingestUrl }),
       ArtifactStore.layer({ retentionDays: options.artifactsRetentionDays }),
       AuditLogStore.layer,
-      outcomeStoreLayer,
+      OutcomeStore.layer,
       AlertStore.layer,
       ReleaseStore.layer,
       NotificationOutbox.layer,

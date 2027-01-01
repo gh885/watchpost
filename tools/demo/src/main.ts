@@ -1,6 +1,6 @@
 import { faker } from "@faker-js/faker"
 import { AlertStore } from "@watchpost/alerts/db"
-import { outcomeStoreLayer } from "@watchpost/inbox/db"
+import { OutcomeStore } from "@watchpost/inbox/db"
 import { EventManager, eventManagerStoresLayer } from "@watchpost/ingest"
 import { CronMonitorStore, UptimeMonitorStore } from "@watchpost/monitors/db"
 import {
@@ -156,7 +156,7 @@ runOnce(demoConfig, (config) =>
     Layer.provide(
       Layer.mergeAll(
         AlertStore.layer,
-        outcomeStoreLayer,
+        OutcomeStore.layer,
         CronMonitorStore.layer,
         UptimeMonitorStore.layer,
       ),

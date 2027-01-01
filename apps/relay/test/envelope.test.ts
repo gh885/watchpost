@@ -1,7 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import type { Envelope } from "@watchpost/envelope"
 import { DATA_CATEGORY_VALUES } from "@watchpost/inbox"
-import type { OutcomeRecord } from "@watchpost/inbox/service"
+import type { OutcomeRecord } from "@watchpost/inbox/db"
 import { Effect, Option, Schema } from "effect"
 import { HttpServerRequest } from "effect/http"
 

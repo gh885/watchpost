@@ -6,9 +6,7 @@
   "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
-    "./service": "./src/service.ts",
-    "./db": "./src/db/index.ts",
-    "./db/schema": "./src/db/schema.ts"
+    "./db": "./src/db.ts"
   },
   "scripts": {
     "db:generate": "drizzle-kit generate"

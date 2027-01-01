@@ -4,7 +4,7 @@ import { EventIdSchema, type EventId, type ProjectEvent } from "@watchpost/event
 import { eventNodes, EventStore } from "@watchpost/eventstore/db"
 import { CorruptError, FailureSchema, UnavailableError } from "@watchpost/failure"
 import type { EventPayload } from "@watchpost/inbox"
-import { IngestQueue, OutcomeStore, singleOutcome } from "@watchpost/inbox/service"
+import { IngestQueue, OutcomeStore, singleOutcome } from "@watchpost/inbox/db"
 import { EventManager } from "@watchpost/ingest"
 import { IssueIdSchema } from "@watchpost/issues"
 import { IssueStore, type IssueDetailOptions } from "@watchpost/issues/db"
