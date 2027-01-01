@@ -1,9 +1,9 @@
 import { infiniteQueryOptions, queryOptions } from "@tanstack/react-query"
 import type {
   CheckInStatus,
-  CreateCronMonitorArgs,
-  CreateUptimeMonitorArgs,
+  CronMonitor,
   CronMonitorId,
+  UptimeMonitor,
   ProjectId,
   UpdateCronMonitorArgs,
   UpdateUptimeMonitorArgs,
@@ -58,6 +58,7 @@ export const monitorQueries = {
           signal,
         ),
       getNextPageParam: (page) => Option.getOrUndefined(page.nextCursor),
+      select: ({ pages }) => pages.flatMap((page) => page.checkins),
     }),
   incidents: (projectId: ProjectId, monitorId: CronMonitorId, environment?: string) =>
     infiniteQueryOptions({
@@ -83,6 +84,7 @@ export const monitorQueries = {
           signal,
         ),
       getNextPageParam: (page) => Option.getOrUndefined(page.nextCursor),
+      select: ({ pages }) => pages.flatMap((page) => page.incidents),
     }),
   deliveries: (projectId: ProjectId, monitorId: CronMonitorId) =>
     queryOptions({
@@ -156,6 +158,7 @@ export const monitorQueries = {
           signal,
         ),
       getNextPageParam: (page) => Option.getOrUndefined(page.nextCursor),
+      select: ({ pages }) => pages.flatMap((page) => page.incidents),
     }),
   uptimeDeliveries: (projectId: ProjectId, monitorId: UptimeMonitorId) =>
     queryOptions({
@@ -172,38 +175,6 @@ export const monitorQueries = {
     }),
 }
 
-export const useCreateCronMonitor = (projectId: ProjectId) =>
-  useInvalidatingMutation(
-    (payload: CreateCronMonitorArgs["payload"]) =>
-      runApi((api) => api.monitors.createCronMonitor({ params: { projectId }, payload })),
-    () => [monitorQueries.crons(projectId).queryKey],
-  )
-
-export const useUpdateCronMonitor = (projectId: ProjectId) =>
-  useInvalidatingMutation(
-    (input: {
-      readonly monitorId: CronMonitorId
-      readonly payload: UpdateCronMonitorArgs["payload"]
-    }) =>
-      runApi((api) =>
-        api.monitors.updateCronMonitor({
-          params: { projectId, monitorId: input.monitorId },
-          payload: input.payload,
-        }),
-      ),
-    (_, input) => [
-      monitorQueries.crons(projectId).queryKey,
-      monitorQueries.cron(projectId, input.monitorId).queryKey,
-    ],
-  )
-
-export const useDeleteCronMonitor = (projectId: ProjectId) =>
-  useInvalidatingMutation(
-    (monitorId: CronMonitorId) =>
-      runApi((api) => api.monitors.deleteCronMonitor({ params: { projectId, monitorId } })),
-    () => [monitorQueries.crons(projectId).queryKey],
-  )
-
 export const useSetCronMonitorEnvMuted = (projectId: ProjectId, monitorId: CronMonitorId) =>
   useInvalidatingMutation(
     (input: { readonly environment: string; readonly is_muted: boolean }) =>
@@ -219,34 +190,59 @@ export const useSetCronMonitorEnvMuted = (projectId: ProjectId, monitorId: CronM
     ],
   )
 
-export const useCreateUptimeMonitor = (projectId: ProjectId) =>
-  useInvalidatingMutation(
-    (payload: CreateUptimeMonitorArgs["payload"]) =>
-      runApi((api) => api.monitors.createUptimeMonitor({ params: { projectId }, payload })),
-    () => [monitorQueries.uptimes(projectId).queryKey],
-  )
-
-export const useUpdateUptimeMonitor = (projectId: ProjectId) =>
-  useInvalidatingMutation(
-    (input: {
-      readonly monitorId: UptimeMonitorId
+type SaveMonitor =
+  | {
+      readonly kind: "cron"
+      readonly monitorId: CronMonitorId | undefined
+      readonly payload: UpdateCronMonitorArgs["payload"]
+    }
+  | {
+      readonly kind: "uptime"
+      readonly monitorId: UptimeMonitorId | undefined
       readonly payload: UpdateUptimeMonitorArgs["payload"]
-    }) =>
-      runApi((api) =>
-        api.monitors.updateUptimeMonitor({
-          params: { projectId, monitorId: input.monitorId },
-          payload: input.payload,
-        }),
-      ),
-    (_, input) => [
-      monitorQueries.uptimes(projectId).queryKey,
-      monitorQueries.uptime(projectId, input.monitorId).queryKey,
-    ],
+    }
+
+export const useSaveMonitor = (projectId: ProjectId) =>
+  useInvalidatingMutation(
+    ({ kind, monitorId, payload }: SaveMonitor): Promise<CronMonitor | UptimeMonitor> => {
+      if (kind === "cron") {
+        if (monitorId === undefined)
+          return runApi((api) => api.monitors.createCronMonitor({ params: { projectId }, payload }))
+        return runApi((api) =>
+          api.monitors.updateCronMonitor({ params: { projectId, monitorId }, payload }),
+        )
+      }
+      if (monitorId === undefined)
+        return runApi((api) => api.monitors.createUptimeMonitor({ params: { projectId }, payload }))
+      return runApi((api) =>
+        api.monitors.updateUptimeMonitor({ params: { projectId, monitorId }, payload }),
+      )
+    },
+    (monitor) =>
+      "slug" in monitor
+        ? [
+            monitorQueries.crons(projectId).queryKey,
+            monitorQueries.cron(projectId, monitor.id).queryKey,
+          ]
+        : [
+            monitorQueries.uptimes(projectId).queryKey,
+            monitorQueries.uptime(projectId, monitor.id).queryKey,
+          ],
   )
 
-export const useDeleteUptimeMonitor = (projectId: ProjectId) =>
+export const useDeleteMonitor = (projectId: ProjectId) =>
   useInvalidatingMutation(
-    (monitorId: UptimeMonitorId) =>
-      runApi((api) => api.monitors.deleteUptimeMonitor({ params: { projectId, monitorId } })),
-    () => [monitorQueries.uptimes(projectId).queryKey],
+    (monitor: CronMonitor | UptimeMonitor) =>
+      "slug" in monitor
+        ? runApi((api) =>
+            api.monitors.deleteCronMonitor({ params: { projectId, monitorId: monitor.id } }),
+          )
+        : runApi((api) =>
+            api.monitors.deleteUptimeMonitor({ params: { projectId, monitorId: monitor.id } }),
+          ),
+    (_, monitor) => [
+      "slug" in monitor
+        ? monitorQueries.crons(projectId).queryKey
+        : monitorQueries.uptimes(projectId).queryKey,
+    ],
   )

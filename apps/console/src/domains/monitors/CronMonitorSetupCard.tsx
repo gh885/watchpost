@@ -3,6 +3,7 @@ import type { CronMonitor, ProjectId } from "@watchpost/contract"
 import { useTranslation } from "react-i18next"
 
 import { projectKeyQueries } from "#/domains/projects/queries.ts"
+import { QueryFallback, RefetchErrorBanner } from "#/shared/query/QueryFeedback.tsx"
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card.tsx"
 import {
   CodeBlock,
@@ -47,42 +48,43 @@ export function CronMonitorSetupCard({
 }) {
   const { t } = useTranslation("monitors")
   const keysQuery = useQuery(projectKeyQueries.list(projectId))
-  const activeKey = keysQuery.data?.keys.find((key) => key.enabled)
-
-  if (activeKey === undefined) {
-    return (
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("setup.sdkTitle")}</CardTitle>
-          <CardDescription>{t("setup.noKey")}</CardDescription>
-        </CardHeader>
-      </Card>
-    )
-  }
-
+  if (keysQuery.data === undefined) return <QueryFallback query={keysQuery} />
+  const activeKey = keysQuery.data.keys.find((key) => key.enabled)
   return (
     <div className="flex flex-col gap-4">
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("setup.sdkTitle")}</CardTitle>
-          <CardDescription>{t("setup.sdkDescription")}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <CopyableCode code={buildSdkSnippet(monitor, activeKey.dsn)} language="typescript" />
-        </CardContent>
-      </Card>
-      <Card>
-        <CardHeader>
-          <CardTitle>{t("setup.curlTitle")}</CardTitle>
-          <CardDescription>{t("setup.curlDescription")}</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <CopyableCode
-            code={buildCurlSnippet(monitor, projectId, activeKey.dsn)}
-            language="bash"
-          />
-        </CardContent>
-      </Card>
+      {keysQuery.isRefetchError && <RefetchErrorBanner onRetry={() => keysQuery.refetch()} />}
+      {activeKey === undefined ? (
+        <Card>
+          <CardHeader>
+            <CardTitle>{t("setup.sdkTitle")}</CardTitle>
+            <CardDescription>{t("setup.noKey")}</CardDescription>
+          </CardHeader>
+        </Card>
+      ) : (
+        <>
+          <Card>
+            <CardHeader>
+              <CardTitle>{t("setup.sdkTitle")}</CardTitle>
+              <CardDescription>{t("setup.sdkDescription")}</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <CopyableCode code={buildSdkSnippet(monitor, activeKey.dsn)} language="typescript" />
+            </CardContent>
+          </Card>
+          <Card>
+            <CardHeader>
+              <CardTitle>{t("setup.curlTitle")}</CardTitle>
+              <CardDescription>{t("setup.curlDescription")}</CardDescription>
+            </CardHeader>
+            <CardContent>
+              <CopyableCode
+                code={buildCurlSnippet(monitor, projectId, activeKey.dsn)}
+                language="bash"
+              />
+            </CardContent>
+          </Card>
+        </>
+      )}
     </div>
   )
 }
