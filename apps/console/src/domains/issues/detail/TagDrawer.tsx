@@ -9,7 +9,7 @@ import { useTranslation } from "react-i18next"
 import { issueQueries } from "#/domains/issues/queries.ts"
 import { compact } from "#/shared/object.ts"
 import { QueryError, QueryPendingSkeleton } from "#/shared/query/QueryFeedback.tsx"
-import { SearchInput } from "#/shared/ui/SearchInput.tsx"
+import { SearchInput } from "@/components/search-input.tsx"
 import {
   Breadcrumb,
   BreadcrumbItem,

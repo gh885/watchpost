@@ -10,6 +10,7 @@
     "@watchpost/alerts": "workspace:*",
     "@watchpost/artifacts": "workspace:*",
     "@watchpost/audit": "workspace:*",
+    "@watchpost/envelope": "workspace:*",
     "@watchpost/events": "workspace:*",
     "@watchpost/eventstore": "workspace:*",
     "@watchpost/failure": "workspace:*",

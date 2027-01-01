@@ -1,4 +1,4 @@
-import type { ProjectEvent } from "@watchpost/events/interfaces"
+import type { ProjectEvent } from "@watchpost/events"
 import type { AttachmentStore, EventStore, UserFeedbackStore } from "@watchpost/eventstore/db"
 import type { IngestError } from "@watchpost/inbox/db"
 import type { IssueStore } from "@watchpost/issues/db"

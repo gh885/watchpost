@@ -62,7 +62,6 @@ export {
   type IntervalUnit,
   type UpdateCronMonitorInput,
 } from "./crons/model.ts"
-export { slugifyMonitorSlug } from "@watchpost/events/interfaces"
 export {
   computeNextCheckin,
   getNextSchedule,

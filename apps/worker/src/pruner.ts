@@ -14,7 +14,7 @@ import { nowEpochSeconds } from "@watchpost/runtime/runtime"
 import { TraceStore } from "@watchpost/traces/db"
 import { DateTime, Duration, Effect, Layer, Stream } from "effect"
 
-import { periodicTask } from "./polling.ts"
+import { periodicTask } from "./queue/polling.ts"
 
 const SWEEP_INTERVAL = Duration.hours(1)
 const SNOOZE_SWEEP_INTERVAL = Duration.seconds(30)

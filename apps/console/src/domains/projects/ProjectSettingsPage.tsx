@@ -2,8 +2,8 @@ import type { ProjectListItem, ProjectId } from "@watchpost/contract"
 import type { ReactNode } from "react"
 
 import { useProjects } from "#/domains/projects/queries.ts"
-import { PageHeader } from "#/shared/ui/PageHeader.tsx"
-import { SettingsPage } from "#/shared/ui/SettingsCard.tsx"
+import { PageHeader } from "@/components/page-header.tsx"
+import { SettingsPage } from "@/components/settings-card.tsx"
 
 export function ProjectSettingsPage({
   projectId,

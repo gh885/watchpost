@@ -1,6 +1,5 @@
 import { type ArtifactError, ArtifactStore } from "@watchpost/artifacts/db"
-import { normalize } from "@watchpost/events"
-import { ProjectEventSchema, type ProjectEvent } from "@watchpost/events/interfaces"
+import { ProjectEventSchema, normalize, type ProjectEvent } from "@watchpost/events"
 import {
   AttachmentStore,
   EventStore,

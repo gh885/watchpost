@@ -3,7 +3,7 @@ import { IngestQueue, OutcomeStore, type Delivery } from "@watchpost/inbox/db"
 import { EventManager } from "@watchpost/ingest"
 import { Effect, Layer, Option } from "effect"
 
-import { queueConsumer } from "../polling.ts"
+import { queueConsumer } from "../queue/polling.ts"
 import { runWithLeaseTimeout } from "./failure.ts"
 import type { IngestConsumerOptions } from "./options.ts"
 import { recordInvalidOutcome } from "./outcomes.ts"

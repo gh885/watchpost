@@ -5,7 +5,7 @@ import { OrganizationIdSchema } from "@watchpost/projects"
 import { eq } from "drizzle-orm"
 import { Effect, Option, Schema } from "effect"
 
-import { recordAudit, sessionActor, type AuditActor, type AuditChange } from "../audit/record.ts"
+import { recordAudit, sessionActor, type AuditActor, type AuditChange } from "./record.ts"
 
 const decodeOrganizationId = Schema.decodeUnknownOption(OrganizationIdSchema)
 

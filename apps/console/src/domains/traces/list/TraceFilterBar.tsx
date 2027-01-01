@@ -5,8 +5,8 @@ import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
 import type { TraceRange, TracesSearchPatch } from "#/domains/traces/search.ts"
-import { RadioDropdown } from "#/shared/ui/RadioDropdown.tsx"
-import { SearchInput } from "#/shared/ui/SearchInput.tsx"
+import { RadioDropdown } from "@/components/radio-dropdown.tsx"
+import { SearchInput } from "@/components/search-input.tsx"
 import { Button } from "@/components/ui/button.tsx"
 import {
   DropdownMenu,

@@ -1,7 +1,7 @@
-import type { Message } from "@watchpost/events/interfaces"
 import { Option } from "effect"
 import quickFormat from "quick-format-unescaped"
 
+import type { Message } from "../model.ts"
 import { cleanNonEmpty, present } from "./text.ts"
 
 const MAX_MESSAGE_LENGTH = 8192

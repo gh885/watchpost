@@ -12,7 +12,7 @@ import type { IssueStatusUpdate } from "#/domains/issues/queries.ts"
 import { ProjectIcon } from "#/domains/projects/ProjectIcon.tsx"
 import { copyWithToast } from "#/shared/clipboard.ts"
 import { numberFormat } from "#/shared/format.ts"
-import { PageHeader } from "#/shared/ui/PageHeader.tsx"
+import { PageHeader } from "@/components/page-header.tsx"
 import {
   Breadcrumb,
   BreadcrumbItem,

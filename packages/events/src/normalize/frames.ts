@@ -1,6 +1,6 @@
-import type { Frame } from "@watchpost/events/interfaces"
 import { Option, Predicate } from "effect"
 
+import type { Frame } from "../model.ts"
 import { scrubEvent } from "./scrub/scrub.ts"
 import { MAX_FIELD_LENGTH, cleanNonEmpty, clip, present, sanitize } from "./text.ts"
 

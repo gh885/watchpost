@@ -5,6 +5,7 @@ import { Effect, Option } from "effect"
 import { HttpServerResponse } from "effect/http"
 import { HttpApiBuilder } from "effect/http-api"
 
+import { CurrentOrganizationAccess } from "../auth/authorization.ts"
 import {
   filterReadableProjects,
   requireProjectRead,
@@ -13,7 +14,6 @@ import {
 import { assertScope, requireFound } from "../auth/scopes.ts"
 import { RELEASE_NOT_FOUND } from "../releases/handler.ts"
 import { sentryApi } from "./api.ts"
-import { CurrentOrganizationAccess } from "./authorization.ts"
 import { matchProjectReferences, resolveOrganizationProjects } from "./projects.ts"
 import {
   commitInputOf,

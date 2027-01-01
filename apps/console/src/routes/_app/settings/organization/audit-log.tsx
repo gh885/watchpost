@@ -7,8 +7,8 @@ import { AuditLogTable } from "#/domains/audit/AuditLogTable.tsx"
 import { auditQueries } from "#/domains/audit/queries.ts"
 import { LoadMoreButton, QueryError, QueryPendingSkeleton } from "#/shared/query/QueryFeedback.tsx"
 import { pageHead } from "#/shared/router/route.ts"
-import { PageHeader } from "#/shared/ui/PageHeader.tsx"
-import { SettingsCard, SettingsPage } from "#/shared/ui/SettingsCard.tsx"
+import { PageHeader } from "@/components/page-header.tsx"
+import { SettingsCard, SettingsPage } from "@/components/settings-card.tsx"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
 
 export const Route = createFileRoute("/_app/settings/organization/audit-log")({

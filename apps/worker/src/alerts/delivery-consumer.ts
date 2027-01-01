@@ -6,6 +6,7 @@ import {
 } from "@watchpost/alerts"
 import {
   NotificationOutbox,
+  targetHostErrorOf,
   type OutboxConsumerService,
   type OutboxDelivery,
 } from "@watchpost/alerts/db"
@@ -14,9 +15,8 @@ import { MonitorNotificationOutbox } from "@watchpost/monitors/db"
 import { Cause, Duration, Effect, Layer, Option, type Schema } from "effect"
 import { HttpClient, HttpClientRequest } from "effect/http"
 
-import type { DeliveryExecution } from "../delivery-lifecycle.ts"
-import { queueConsumer } from "../polling.ts"
-import { targetHostErrorOf } from "../webhook-http.ts"
+import type { DeliveryExecution } from "../queue/delivery-lifecycle.ts"
+import { queueConsumer } from "../queue/polling.ts"
 import { EmailSender } from "./email-sender.ts"
 
 const DEFAULT_LEASE_SECONDS = 60

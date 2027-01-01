@@ -1,7 +1,7 @@
-import type { Event, RawEvent, User } from "@watchpost/events/interfaces"
 import { type ClientHints as BowserClientHints, parse as parseUserAgent, type Parser } from "bowser"
 import { Option, Predicate } from "effect"
 
+import type { Event, RawEvent, User } from "../model.ts"
 import { AUTO_IP_TOKEN, requestHeaderMap } from "../request-headers.ts"
 import { MAX_FIELD_LENGTH, cleanNonEmpty, present } from "./text.ts"
 

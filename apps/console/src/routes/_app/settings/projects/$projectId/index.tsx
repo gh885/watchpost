@@ -10,12 +10,12 @@ import { projectSlugSchema } from "#/domains/projects/validation.ts"
 import { mutationToast } from "#/shared/query/mutations.ts"
 import { pageHead } from "#/shared/router/route.ts"
 import { localizedStandardSchema } from "#/shared/schema.ts"
-import { ConfirmDialog } from "#/shared/ui/ConfirmDialog.tsx"
-import { SettingsCard, SettingsPage, SettingsRow } from "#/shared/ui/SettingsCard.tsx"
-import { UnsavedChangesBlocker } from "#/shared/ui/UnsavedChangesBlocker.tsx"
+import { ConfirmDialog } from "@/components/confirm-dialog.tsx"
 import { AppForm, useAppForm } from "@/components/form/form.tsx"
+import { SettingsCard, SettingsPage, SettingsRow } from "@/components/settings-card.tsx"
 import { Button } from "@/components/ui/button.tsx"
 import { Input } from "@/components/ui/input.tsx"
+import { UnsavedChangesBlocker } from "@/components/unsaved-changes-blocker.tsx"
 
 export const Route = createFileRoute("/_app/settings/projects/$projectId/")({
   head: pageHead("settings:project.general.title"),

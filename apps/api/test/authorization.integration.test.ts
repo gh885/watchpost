@@ -4,7 +4,7 @@ import { NodeHttpServer } from "@effect/platform-node"
 import { assert } from "@effect/vitest"
 import { AlertStore } from "@watchpost/alerts/db"
 import { api } from "@watchpost/contract"
-import { EventIdSchema, type EventId } from "@watchpost/events/interfaces"
+import { EventIdSchema, type EventId } from "@watchpost/events"
 import { UnavailableError } from "@watchpost/failure"
 import { AUTH_SCOPE_VALUES, type AuthScope, type OrgRole } from "@watchpost/identity"
 import {

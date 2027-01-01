@@ -1,5 +1,5 @@
 import { FilterType } from "@sentry/search-syntax/tokens"
-import { LEVEL_VALUES, type Level } from "@watchpost/events/interfaces"
+import { LEVEL_VALUES, type Level } from "@watchpost/events"
 import {
   buildSearchExpression,
   comparisonDateRange,

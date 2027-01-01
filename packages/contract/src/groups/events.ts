@@ -1,4 +1,4 @@
-import { RawEventSchema } from "@watchpost/events/interfaces"
+import { RawEventSchema } from "@watchpost/events"
 import { EventAttachmentSchema, EventSummarySchema, StoredEventSchema } from "@watchpost/eventstore"
 import { IssueIdSchema } from "@watchpost/issues"
 import { Schema } from "effect"

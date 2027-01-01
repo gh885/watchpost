@@ -1,5 +1,5 @@
 import { AlertRuleIdSchema } from "@watchpost/alerts"
-import { EventIdSchema } from "@watchpost/events/interfaces"
+import { EventIdSchema } from "@watchpost/events"
 import { AttachmentIdSchema, FeedbackIdSchema } from "@watchpost/eventstore"
 import { IssueIdSchema } from "@watchpost/issues"
 import { CronMonitorIdSchema, UptimeMonitorIdSchema } from "@watchpost/monitors"

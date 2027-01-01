@@ -7,7 +7,7 @@ import {
   type Frame,
   type ProjectEvent,
   type RawEvent,
-} from "@watchpost/events/interfaces"
+} from "@watchpost/events"
 import { ProjectIdSchema } from "@watchpost/projects"
 import { Option, Schema } from "effect"
 

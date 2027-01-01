@@ -1,7 +1,7 @@
 import type { ProjectId } from "@watchpost/contract"
 import { useTranslation } from "react-i18next"
 
-import { SettingsPlaceholder } from "#/shared/ui/SettingsPlaceholder.tsx"
+import { SettingsPlaceholder } from "@/components/settings-placeholder.tsx"
 
 import { settingsSectionLabel } from "./settings-nav.ts"
 

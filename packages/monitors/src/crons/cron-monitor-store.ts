@@ -1,4 +1,4 @@
-import type { CheckInMonitorConfig, TraceId } from "@watchpost/events/interfaces"
+import type { CheckInMonitorConfig, TraceId } from "@watchpost/events"
 import type { NotFoundError } from "@watchpost/failure"
 import { Database, Db, TxDb } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects"

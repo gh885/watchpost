@@ -10,7 +10,7 @@ import {
   TimestampSchema,
   TraceIdSchema,
   type Location,
-} from "@watchpost/events/interfaces"
+} from "@watchpost/events"
 import { ProjectIdSchema } from "@watchpost/projects"
 import { Option, Schema } from "effect"
 

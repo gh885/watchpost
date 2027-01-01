@@ -8,16 +8,30 @@ import {
   RequiredScope,
   api,
 } from "@watchpost/contract"
-import { DeniedError } from "@watchpost/failure"
+import {
+  CorruptError,
+  DeniedError,
+  InvalidError,
+  NotFoundError,
+  TooLargeError,
+  UnauthenticatedError,
+  UnavailableError,
+} from "@watchpost/failure"
 import { scopesOfRole } from "@watchpost/identity"
-import type { Identity, MembershipStore, TokenStore } from "@watchpost/identity/db"
+import type {
+  Identity,
+  MembershipStore,
+  OrganizationStore,
+  TokenStore,
+} from "@watchpost/identity/db"
 import { Database, Db } from "@watchpost/postgres"
 import { ProjectStore } from "@watchpost/projects/db"
 import { Context, Effect, Function, Layer, Option, Redacted, Schema } from "effect"
 import { HttpRouter } from "effect/http"
-import { HttpApi } from "effect/http-api"
+import { HttpApi, HttpApiMiddleware } from "effect/http-api"
 
 import { teamAccess, type TeamAccess } from "./access.ts"
+import { requireOrganizationAccess, type OrganizationAccess } from "./organization.ts"
 import { assertScope } from "./scopes.ts"
 import { authenticateCaller, authorizeCaller } from "./session.ts"
 
@@ -90,5 +104,43 @@ export const authorization = Layer.effect(
         )
       }),
     })
+  }),
+)
+
+export const SENTRY_CLI_ERRORS = [
+  UnauthenticatedError,
+  DeniedError,
+  InvalidError,
+  TooLargeError,
+  NotFoundError,
+  CorruptError,
+  UnavailableError,
+] as const
+
+export class CurrentOrganizationAccess extends Context.Service<
+  CurrentOrganizationAccess,
+  OrganizationAccess
+>()("watchpost/api/CurrentOrganizationAccess") {}
+
+export class SentryAuthorization extends HttpApiMiddleware.Service<
+  SentryAuthorization,
+  { provides: CurrentOrganizationAccess }
+>()("watchpost/api/SentryAuthorization", { error: SENTRY_CLI_ERRORS }) {}
+
+export const sentryAuthorization = Layer.effect(
+  SentryAuthorization,
+  Effect.gen(function* () {
+    const services = yield* Effect.context<
+      Identity | TokenStore | MembershipStore | OrganizationStore | Db
+    >()
+    return SentryAuthorization.of(
+      Effect.fn("auth.sentryOrganization")(function* (httpEffect) {
+        const route = yield* HttpRouter.RouteContext
+        const access = yield* requireOrganizationAccess(
+          route.params.organizationReference ?? "",
+        ).pipe(Effect.provide(services))
+        return yield* httpEffect.pipe(Effect.provideService(CurrentOrganizationAccess, access))
+      }),
+    )
   }),
 )

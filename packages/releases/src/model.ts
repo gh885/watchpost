@@ -1,4 +1,4 @@
-import { TimestampSchema } from "@watchpost/events/interfaces"
+import { TimestampSchema } from "@watchpost/events"
 import { ProjectIdSchema, type ProjectId } from "@watchpost/projects"
 import type { Cursor } from "@watchpost/wire"
 import { type Option, Schema } from "effect"

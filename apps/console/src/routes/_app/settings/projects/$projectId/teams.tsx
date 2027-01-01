@@ -8,8 +8,8 @@ import { useProjects, useUpdateProject } from "#/domains/projects/queries.ts"
 import { decodeTeamId } from "#/shared/api/ids.ts"
 import { mutationToast } from "#/shared/query/mutations.ts"
 import { pageHead } from "#/shared/router/route.ts"
-import { PageHeader } from "#/shared/ui/PageHeader.tsx"
-import { SettingsPage } from "#/shared/ui/SettingsCard.tsx"
+import { PageHeader } from "@/components/page-header.tsx"
+import { SettingsPage } from "@/components/settings-card.tsx"
 import { Button } from "@/components/ui/button.tsx"
 import {
   DropdownMenu,

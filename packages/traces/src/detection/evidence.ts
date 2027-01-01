@@ -1,7 +1,4 @@
-import type {
-  PerformanceProblemEvidenceData,
-  PerformanceProblemType,
-} from "@watchpost/events/interfaces"
+import type { PerformanceProblemEvidenceData, PerformanceProblemType } from "@watchpost/events"
 
 import {
   PERFORMANCE_PROBLEM_TITLES,

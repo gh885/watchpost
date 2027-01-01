@@ -6,7 +6,7 @@ import {
   type EventId,
   type ProjectEvent,
   type User,
-} from "@watchpost/events/interfaces"
+} from "@watchpost/events"
 import { IssueIdSchema, type IssueId } from "@watchpost/issues"
 import { Db, toDate } from "@watchpost/postgres"
 import { ProjectIdSchema, type ProjectId } from "@watchpost/projects"

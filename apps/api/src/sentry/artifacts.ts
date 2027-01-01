@@ -12,10 +12,10 @@ import { Digest } from "effect/crypto"
 import { HttpServerRequest, Multipart } from "effect/http"
 import { HttpApiBuilder } from "effect/http-api"
 
+import { CurrentOrganizationAccess } from "../auth/authorization.ts"
 import { requireProjectWrite } from "../auth/organization.ts"
 import { assertScope } from "../auth/scopes.ts"
 import { sentryApi } from "./api.ts"
-import { CurrentOrganizationAccess } from "./authorization.ts"
 import { resolveOrganizationProjects } from "./projects.ts"
 
 const textEncoder = new TextEncoder()

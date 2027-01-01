@@ -2,7 +2,7 @@ import { Redacted } from "effect"
 import { useTranslation } from "react-i18next"
 
 import { copyWithToast } from "#/shared/clipboard.ts"
-import { CopyableInput } from "#/shared/ui/CopyableInput.tsx"
+import { CopyableInput } from "@/components/copyable-input.tsx"
 import { Alert, AlertDescription } from "@/components/ui/alert.tsx"
 import { Button } from "@/components/ui/button.tsx"
 import {

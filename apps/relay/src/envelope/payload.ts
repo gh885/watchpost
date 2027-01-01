@@ -5,8 +5,8 @@ import {
   parseEvent,
   type AcceptedEvent,
   type EventValidationErrorCode,
+  type RawEvent,
 } from "@watchpost/events"
-import type { RawEvent } from "@watchpost/events/interfaces"
 import { ByteSize, Effect, Option, Result } from "effect"
 
 const PAYLOAD_ERROR_DETAIL = {

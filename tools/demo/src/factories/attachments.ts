@@ -1,4 +1,4 @@
-import { DEFAULT_ATTACHMENT_TYPE } from "@watchpost/events/interfaces"
+import { DEFAULT_ATTACHMENT_TYPE } from "@watchpost/envelope"
 import { AttachmentStore } from "@watchpost/eventstore/db"
 import { Effect, Option, Schema } from "effect"
 

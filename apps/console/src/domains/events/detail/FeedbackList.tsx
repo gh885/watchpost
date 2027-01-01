@@ -16,7 +16,7 @@ import {
   useUpdateFeedbackStatus,
 } from "#/domains/events/queries.ts"
 import { formatBytes, formatTime } from "#/shared/format.ts"
-import { ConfirmDialog } from "#/shared/ui/ConfirmDialog.tsx"
+import { ConfirmDialog } from "@/components/confirm-dialog.tsx"
 import { Alert, AlertDescription } from "@/components/ui/alert.tsx"
 import { Badge } from "@/components/ui/badge.tsx"
 import { Button } from "@/components/ui/button.tsx"

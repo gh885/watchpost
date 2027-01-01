@@ -5,7 +5,7 @@ import {
   TraceIdSchema,
   type SpanId,
   type TraceId,
-} from "@watchpost/events/interfaces"
+} from "@watchpost/events"
 import { ProjectIdSchema } from "@watchpost/projects"
 import { Schema, Struct } from "effect"
 

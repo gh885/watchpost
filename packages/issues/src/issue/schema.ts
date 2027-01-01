@@ -5,7 +5,7 @@ import {
   type Location,
   type PerformanceProblemEvidenceData,
   type PerformanceProblemEvidenceDisplay,
-} from "@watchpost/events/interfaces"
+} from "@watchpost/events"
 import { enumCheck } from "@watchpost/postgres"
 import { sql } from "drizzle-orm"
 import {

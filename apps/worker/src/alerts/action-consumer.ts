@@ -1,6 +1,6 @@
 import { Effect, Metric } from "effect"
 
-import { actionLogConsumer } from "../polling.ts"
+import { actionLogConsumer } from "../queue/polling.ts"
 
 const consumed = Metric.frequency("action_log.consumed")
 

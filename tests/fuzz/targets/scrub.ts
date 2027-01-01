@@ -1,7 +1,6 @@
 import { isDeepStrictEqual } from "node:util"
 
-import { normalize } from "@watchpost/events"
-import { EventIdSchema, type Event, type RawEvent } from "@watchpost/events/interfaces"
+import { EventIdSchema, normalize, type Event, type RawEvent } from "@watchpost/events"
 import { ProjectIdSchema } from "@watchpost/projects"
 import { Option, Schema } from "effect"
 

@@ -7,7 +7,7 @@ import type {
   PerformanceProblemEvidenceDisplay,
   PerformanceProblemType,
   TraceId,
-} from "@watchpost/events/interfaces"
+} from "@watchpost/events"
 import type {
   CorruptError,
   InvalidError,

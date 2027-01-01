@@ -12,7 +12,7 @@ import { compact } from "#/shared/object.ts"
 import { prefetch } from "#/shared/query/queries.ts"
 import { AsyncBoundary } from "#/shared/query/QueryFeedback.tsx"
 import { pageHead } from "#/shared/router/route.ts"
-import { PageHeader } from "#/shared/ui/PageHeader.tsx"
+import { PageHeader } from "@/components/page-header.tsx"
 import { ScrollContainer } from "@/components/scroll/scroll-container.tsx"
 import { Button } from "@/components/ui/button.tsx"
 

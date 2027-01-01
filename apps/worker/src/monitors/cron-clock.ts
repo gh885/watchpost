@@ -2,7 +2,7 @@ import { CronMonitorStore } from "@watchpost/monitors/db"
 import { nowEpochSeconds } from "@watchpost/runtime/runtime"
 import { Duration, Effect, Layer } from "effect"
 
-import { periodicTask } from "../polling.ts"
+import { periodicTask } from "../queue/polling.ts"
 
 const CRON_SWEEP_INTERVAL = Duration.seconds(30)
 const CRON_SWEEP_BATCH_LIMIT = 500

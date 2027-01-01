@@ -1,5 +1,4 @@
-import { normalizeFramePath } from "@watchpost/events"
-import type { Event, ProjectEvent, RawEvent } from "@watchpost/events/interfaces"
+import { normalizeFramePath, type Event, type ProjectEvent, type RawEvent } from "@watchpost/events"
 import { Effect, Option, Schema } from "effect"
 
 import type { SymbolicationCache } from "./symbolication/cache.ts"

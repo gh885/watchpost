@@ -1,10 +1,9 @@
-import type { UnavailableError } from "@watchpost/failure"
+import { InvalidError, type UnavailableError } from "@watchpost/failure"
 import { Db, atDatabase } from "@watchpost/postgres"
 import type { Slug } from "@watchpost/projects"
 import { and, desc, eq, isNull } from "drizzle-orm"
 import { Effect } from "effect"
 
-import { invalidFailure } from "../failure.ts"
 import { organizations } from "../organization/schema.ts"
 import type { UserToken } from "./model.ts"
 import { decodeUserTokens, tokenSummarySelection } from "./projections.ts"
@@ -21,7 +20,7 @@ export const listOrganizationTokens = Effect.fn("identity.listOrganizationTokens
     .where(eq(organizations.slug, organization))
     .limit(1)
     .pipe(atDatabase)
-  if (org === undefined) return yield* invalidFailure(`组织不存在: ${organization}`)
+  if (org === undefined) return yield* new InvalidError({ reason: `组织不存在: ${organization}` })
   return yield* db
     .select(tokenSummarySelection)
     .from(authTokens)

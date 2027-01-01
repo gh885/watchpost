@@ -11,10 +11,10 @@ import { useTranslation } from "react-i18next"
 
 import { mutationToast } from "#/shared/query/mutations.ts"
 import { localizedStandardSchema } from "#/shared/schema.ts"
-import { SettingsCard, SettingsRow } from "#/shared/ui/SettingsCard.tsx"
-import { UnsavedChangesBlocker } from "#/shared/ui/UnsavedChangesBlocker.tsx"
 import { AppForm, useAppForm } from "@/components/form/form.tsx"
+import { SettingsCard, SettingsRow } from "@/components/settings-card.tsx"
 import { Switch } from "@/components/ui/switch.tsx"
+import { UnsavedChangesBlocker } from "@/components/unsaved-changes-blocker.tsx"
 
 import { projectConfigQueries, useUpdateProjectConfig } from "./queries.ts"
 

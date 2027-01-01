@@ -1,4 +1,10 @@
-export { decodeAttachments, type DecodedAttachment } from "./attachment.ts"
+export {
+  DEFAULT_ATTACHMENT_NAME,
+  DEFAULT_ATTACHMENT_TYPE,
+  MAX_ATTACHMENT_BYTES,
+  decodeAttachments,
+  type DecodedAttachment,
+} from "./attachment.ts"
 export {
   CHECKIN_ENVELOPE_STATUS_VALUES,
   CheckInErrorSchema,
@@ -12,6 +18,9 @@ export {
 } from "./check-in.ts"
 export { decodeEvent, UnreadableEvent, type DecodedEvent } from "./event.ts"
 export {
+  MAX_FEEDBACK_MESSAGE_LENGTH,
+  MAX_FEEDBACK_NAME_LENGTH,
+  MAX_FEEDBACK_URL_LENGTH,
   decodeFeedback,
   FeedbackErrorSchema,
   UnreadableFeedback,

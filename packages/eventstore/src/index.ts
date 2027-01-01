@@ -1,8 +1,6 @@
 export {
   AttachmentIdSchema,
-  DEFAULT_ATTACHMENT_TYPE,
   EventAttachmentSchema,
-  MAX_ATTACHMENT_BYTES,
   isPreviewableImageContentType,
   normalizeAttachmentContentType,
   sanitizeAttachmentName,

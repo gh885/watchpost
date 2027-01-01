@@ -9,7 +9,7 @@ import { useTranslation } from "react-i18next"
 import { useCreateSavedView, useUpdateSavedView } from "#/domains/issues/queries.ts"
 import type { IssuesSearch } from "#/domains/issues/search/params.ts"
 import { localizedStandardSchema, trimmedFilteredStringSchema } from "#/shared/schema.ts"
-import { FormDialog } from "#/shared/ui/FormDialog.tsx"
+import { FormDialog } from "@/components/form-dialog.tsx"
 import { useAppForm } from "@/components/form/form.tsx"
 import { Alert, AlertDescription } from "@/components/ui/alert.tsx"
 

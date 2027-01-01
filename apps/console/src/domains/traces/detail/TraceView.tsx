@@ -4,7 +4,7 @@ import { useDeferredValue, useState } from "react"
 import { useTranslation } from "react-i18next"
 
 import { TraceWaterfallPreview } from "#/domains/traces/waterfall/TraceWaterfallPreview.tsx"
-import { SearchInput } from "#/shared/ui/SearchInput.tsx"
+import { SearchInput } from "@/components/search-input.tsx"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
 
 import { SpanDetails } from "./SpanDetails.tsx"

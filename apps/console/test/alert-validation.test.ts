@@ -8,6 +8,11 @@ import {
 import { Option, Result, Schema } from "effect"
 
 import {
+  alertEmailsFieldSchema,
+  alertWebhookSchema,
+  isValidOptionalWebhookUrl,
+} from "#/domains/alerts/alert-actions.ts"
+import {
   alertEnvironmentSchema,
   alertRuleNameSchema,
   alertThresholdSchema,
@@ -15,11 +20,6 @@ import {
   alertWindowSchema,
   buildAlertRulePayload,
 } from "#/domains/alerts/validation.ts"
-import {
-  alertEmailsFieldSchema,
-  alertWebhookSchema,
-  isValidOptionalWebhookUrl,
-} from "#/shared/alert-actions.ts"
 
 const errorOf = (schema: Schema.ConstraintDecoder<unknown>, value: unknown): string | undefined => {
   const result = Schema.decodeUnknownResult(schema)(value)

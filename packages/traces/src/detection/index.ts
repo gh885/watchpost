@@ -1,4 +1,4 @@
-import type { Event, RawEvent } from "@watchpost/events/interfaces"
+import type { Event, RawEvent } from "@watchpost/events"
 
 import {
   detectConsecutiveDbQueries,

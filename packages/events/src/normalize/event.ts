@@ -1,5 +1,7 @@
+import { Option, Predicate } from "effect"
+
+import { MAX_FUTURE_SECONDS } from "../fields.ts"
 import {
-  MAX_FUTURE_SECONDS,
   RAW_EVENT_VERSION,
   SPAN_ID_PATTERN,
   TRACE_ID_PATTERN,
@@ -10,9 +12,7 @@ import {
   type ProjectEvent,
   type RawEvent,
   type Span,
-} from "@watchpost/events/interfaces"
-import { Option, Predicate } from "effect"
-
+} from "../model.ts"
 import { inferClientContext, type RequestMetadata } from "./client-context.ts"
 import { applyClockDrift } from "./clock-drift.ts"
 import { normalizeFrames } from "./frames.ts"

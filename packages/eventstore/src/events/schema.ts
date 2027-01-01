@@ -5,7 +5,7 @@ import {
   LevelSchema,
   LocationSchema,
   type Location,
-} from "@watchpost/events/interfaces"
+} from "@watchpost/events"
 import { epochSeconds } from "@watchpost/postgres"
 import { sql } from "drizzle-orm"
 import { createInsertSchema } from "drizzle-orm/effect-schema"

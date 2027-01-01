@@ -1,5 +1,6 @@
-import type { Event, EventType, Frame, Location } from "@watchpost/events/interfaces"
 import { Option } from "effect"
+
+import type { Event, EventType, Frame, Location } from "../model.ts"
 
 export type Descriptor = {
   readonly title: string

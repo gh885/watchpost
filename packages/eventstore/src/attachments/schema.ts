@@ -1,7 +1,6 @@
+import { DEFAULT_ATTACHMENT_TYPE } from "@watchpost/envelope"
 import { sql } from "drizzle-orm"
 import { bytea, check, index, integer, snakeCase, text, timestamp, uuid } from "drizzle-orm/pg-core"
-
-import { DEFAULT_ATTACHMENT_TYPE } from "./model.ts"
 
 export const eventAttachments = snakeCase.table(
   "event_attachments",

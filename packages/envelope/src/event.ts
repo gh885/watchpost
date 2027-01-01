@@ -1,4 +1,4 @@
-import { type Event, EventIdSchema, type RawEvent } from "@watchpost/events/interfaces"
+import { type Event, EventIdSchema, type RawEvent } from "@watchpost/events"
 import { DateTime, Effect, Option, Schema } from "effect"
 import { SecureRandom } from "effect/crypto"
 import { Hex } from "effect/encoding"

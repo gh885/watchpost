@@ -1,6 +1,6 @@
 import { deflateSync, inflateSync } from "node:zlib"
 
-import type { EventId } from "@watchpost/events/interfaces"
+import type { EventId } from "@watchpost/events"
 import { NotFoundError } from "@watchpost/failure"
 import type { IssueId } from "@watchpost/issues"
 import {

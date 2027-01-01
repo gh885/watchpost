@@ -1,4 +1,4 @@
-import { TimestampSchema } from "@watchpost/events/interfaces"
+import { TimestampSchema } from "@watchpost/events"
 import { Schema } from "effect"
 
 export const timeRangeFields = {

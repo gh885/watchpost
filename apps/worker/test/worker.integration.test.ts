@@ -1,6 +1,6 @@
 import { assert, describe } from "@effect/vitest"
 import { AlertStore } from "@watchpost/alerts/db"
-import { EventIdSchema, type EventId, type ProjectEvent } from "@watchpost/events/interfaces"
+import { EventIdSchema, type EventId, type ProjectEvent } from "@watchpost/events"
 import { eventNodes, EventStore } from "@watchpost/eventstore/db"
 import { CorruptError, FailureSchema, UnavailableError } from "@watchpost/failure"
 import type { EventPayload } from "@watchpost/inbox"

@@ -10,7 +10,7 @@ import {
   type ValueToken,
 } from "@sentry/search-syntax/parser"
 import { FilterType, type TermOperator, Token } from "@sentry/search-syntax/tokens"
-import { LEVEL_VALUES } from "@watchpost/events/interfaces"
+import { LEVEL_VALUES } from "@watchpost/events"
 
 import {
   comparisonDateRange,

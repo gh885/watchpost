@@ -1,8 +1,7 @@
-import type { Event, RawEvent } from "@watchpost/events/interfaces"
+import { AUTO_IP_TOKEN, requestHeaderMap, type Event, type RawEvent } from "@watchpost/events"
 import type { InboundFilters } from "@watchpost/projects"
 import { Option, Predicate } from "effect"
 
-import { AUTO_IP_TOKEN, requestHeaderMap } from "../request-headers.ts"
 import { matchesAnyGlob } from "./glob.ts"
 import { matchesAnyIp } from "./ip.ts"
 import { hostMatchesOrIsSubdomainOf } from "./origin.ts"

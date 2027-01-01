@@ -1,7 +1,7 @@
 import { useBlocker } from "@tanstack/react-router"
 import { useTranslation } from "react-i18next"
 
-import { ConfirmDialog } from "./ConfirmDialog.tsx"
+import { ConfirmDialog } from "./confirm-dialog.tsx"
 
 export function UnsavedChangesBlocker({ when }: { readonly when: boolean }) {
   const { t } = useTranslation("common")

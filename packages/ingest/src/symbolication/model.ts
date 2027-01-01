@@ -3,7 +3,7 @@ import {
   type LoadedBundle,
   type SourceFileType,
 } from "@watchpost/artifacts"
-import type { Frame } from "@watchpost/events/interfaces"
+import type { Frame } from "@watchpost/events"
 import type { Option } from "effect"
 
 export { SOURCE_FILE_TYPE_VALUES as SOURCE_FILE_TYPES, type Frame, type SourceFileType }

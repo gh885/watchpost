@@ -1,4 +1,4 @@
-import { EventIdSchema, type EventId } from "@watchpost/events/interfaces"
+import { EventIdSchema, type EventId } from "@watchpost/events"
 import { makeDecoder } from "@watchpost/testing/effect"
 import { fetchHttp, type HttpResult } from "@watchpost/testing/http"
 import { Schema } from "effect"

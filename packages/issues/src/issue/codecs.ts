@@ -3,7 +3,7 @@ import {
   LocationSchema,
   PerformanceProblemEvidenceDataSchema,
   PerformanceProblemEvidenceDisplaySchema,
-} from "@watchpost/events/interfaces"
+} from "@watchpost/events"
 import { decodeRow, decodeRows, epochOf, epochOfNullable, epochSeconds } from "@watchpost/postgres"
 import {
   createInsertSchema,

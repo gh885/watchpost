@@ -13,7 +13,7 @@ import { ActionLog, type OccurrenceCountQuery } from "@watchpost/issues/db"
 import { nowEpochSeconds } from "@watchpost/runtime/runtime"
 import { Effect, Metric, Option } from "effect"
 
-import { actionLogConsumer } from "../polling.ts"
+import { actionLogConsumer } from "../queue/polling.ts"
 
 const fired = Metric.frequency("alert.fired")
 

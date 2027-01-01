@@ -32,7 +32,7 @@ import {
   alertEmailsListSchema,
   alertWebhookSchema,
   buildAlertActions,
-} from "#/shared/alert-actions.ts"
+} from "#/domains/alerts/alert-actions.ts"
 import {
   nullableIntStringSchema,
   strictIntForSchema,

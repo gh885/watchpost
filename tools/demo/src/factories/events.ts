@@ -8,7 +8,7 @@ import {
   type IssueStatus,
   type ProjectId,
 } from "@watchpost/contract"
-import { EventSchema, type Level, type RawEvent } from "@watchpost/events/interfaces"
+import { EventSchema, type Level, type RawEvent } from "@watchpost/events"
 import { EventManager } from "@watchpost/ingest"
 import { IssueStore } from "@watchpost/issues/db"
 import { Database } from "@watchpost/postgres"
