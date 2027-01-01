@@ -1,41 +1,16 @@
-import { expandDataCategories, outcomeBucketOf, type DataCategory } from "@watchpost/inbox"
-import { OutcomeStore, type OutcomeBucketDelta } from "@watchpost/inbox/db"
-import { Db } from "@watchpost/postgres"
+import { expandDataCategories, type DataCategory } from "@watchpost/inbox"
+import {
+  mergeOutcomeDeltas,
+  outcomeWriter,
+  OutcomeStore,
+  type OutcomeBucketDelta,
+} from "@watchpost/inbox/db"
+import { Database } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/wire"
-import { Cause, Duration, Effect, Fiber, Layer, Option, Queue, Ref, Semaphore } from "effect"
+import { Cause, Duration, Effect, Fiber, Layer, Option, Queue, Semaphore } from "effect"
 
 const FLUSH_THRESHOLD_BUCKETS = 200
 const MAX_PENDING_BUCKETS = 10_000
-
-const deltaKeyOf = (delta: OutcomeBucketDelta): string =>
-  `${delta.projectId}\u0000${String(delta.bucket)}\u0000${delta.category}\u0000${delta.outcome}\u0000${Option.getOrElse(delta.reason, () => "")}`
-
-const mergeIntoPending = (
-  pending: ReadonlyMap<string, OutcomeBucketDelta>,
-  deltas: readonly OutcomeBucketDelta[],
-): readonly [Map<string, OutcomeBucketDelta>, number] => {
-  const next = new Map(pending)
-  let dropped = 0
-  for (const delta of deltas) {
-    if (delta.quantity <= 0) continue
-    const normalized: OutcomeBucketDelta = {
-      ...delta,
-      bucket: outcomeBucketOf(delta.bucket),
-    }
-    const key = deltaKeyOf(normalized)
-    const existing = next.get(key)
-    if (existing !== undefined) {
-      next.set(key, { ...existing, quantity: existing.quantity + normalized.quantity })
-      continue
-    }
-    if (next.size >= MAX_PENDING_BUCKETS) {
-      dropped += 1
-      continue
-    }
-    next.set(key, { ...normalized })
-  }
-  return [next, dropped]
-}
 
 const sumAcceptedIn = (
   deltas: Iterable<OutcomeBucketDelta>,
@@ -66,32 +41,26 @@ export const bufferedOutcomeStoreLayer = (flushMilliseconds: number) =>
       const base = yield* OutcomeStore
       if (flushMilliseconds <= 0) return base
 
-      const db = yield* Db
+      const database = yield* Database
       const semaphore = yield* Semaphore.make(1)
-      const pending = yield* Ref.make<ReadonlyMap<string, OutcomeBucketDelta>>(new Map())
+      let pending = new Map<string, OutcomeBucketDelta>()
       const flushSignals = yield* Queue.sliding<void>(1)
 
       const flushOnce: Effect.Effect<void> = semaphore.withPermits(1)(
         Effect.uninterruptible(
           Effect.gen(function* () {
-            const batchMap = yield* Ref.getAndSet(pending, new Map())
-            if (batchMap.size === 0) return
-            const batch: readonly OutcomeBucketDelta[] = [...batchMap.values()]
-            yield* base.recordDeltas(batch).pipe(
-              Effect.provideService(Db, db),
-              Effect.catchCause((cause) =>
-                Effect.gen(function* () {
-                  const dropped = yield* Ref.modify(pending, (current) => {
-                    const [next, droppedCount] = mergeIntoPending(current, batch)
-                    return [droppedCount, next]
-                  })
-                  yield* Effect.logWarning(
-                    "批量写入 ingest_outcomes 失败，已回填内存缓冲",
-                    { buckets: batch.length, dropped },
-                    cause,
-                  )
-                }),
-              ),
+            if (pending.size === 0) return
+            const batch = [...pending.values()]
+            pending = new Map()
+            yield* database.transaction(base.recordDeltas(batch)).pipe(
+              Effect.catchCause((cause) => {
+                const dropped = mergeOutcomeDeltas(pending, batch, MAX_PENDING_BUCKETS)
+                return Effect.logWarning(
+                  "批量写入 ingest_outcomes 失败，已回填内存缓冲",
+                  { buckets: batch.length, dropped },
+                  cause,
+                )
+              }),
             )
           }),
         ),
@@ -123,42 +92,18 @@ export const bufferedOutcomeStoreLayer = (flushMilliseconds: number) =>
       )
 
       const enqueue = Effect.fnUntraced(function* (deltas: readonly OutcomeBucketDelta[]) {
-        const merged = yield* Ref.modify(pending, (current) => {
-          const [next, droppedCount] = mergeIntoPending(current, deltas)
-          return [{ dropped: droppedCount, size: next.size }, next]
-        })
-        if (merged.dropped > 0) {
-          yield* Effect.logWarning("ingest_outcomes 内存缓冲已达上限，丢弃部分新桶", {
-            dropped: merged.dropped,
-          })
+        const dropped = mergeOutcomeDeltas(pending, deltas, MAX_PENDING_BUCKETS)
+        if (dropped > 0) {
+          yield* Effect.logWarning("ingest_outcomes 内存缓冲已达上限，丢弃部分新桶", { dropped })
         }
-        if (merged.size >= FLUSH_THRESHOLD_BUCKETS) {
+        if (pending.size >= FLUSH_THRESHOLD_BUCKETS) {
           yield* Queue.offer(flushSignals, undefined)
         }
       })
 
       return OutcomeStore.of({
         ...base,
-        record: Effect.fn("BufferedOutcomeStore.record")(
-          function* (projectId, receivedAt, outcomes) {
-            if (outcomes.length === 0) return
-            const bucket = outcomeBucketOf(receivedAt)
-            yield* enqueue(
-              outcomes.map((outcome) => ({
-                projectId,
-                bucket,
-                category: outcome.category,
-                outcome: outcome.outcome,
-                reason: outcome.reason,
-                quantity: outcome.quantity,
-              })),
-            )
-          },
-        ),
-        recordDeltas: Effect.fn("BufferedOutcomeStore.recordDeltas")(function* (deltas) {
-          if (deltas.length === 0) return
-          yield* enqueue(deltas)
-        }),
+        ...outcomeWriter(enqueue),
         acceptedCount: Effect.fn("BufferedOutcomeStore.acceptedCount")(
           function* (projectId, start, end, category) {
             const allowed = Option.map(
@@ -168,8 +113,7 @@ export const bufferedOutcomeStoreLayer = (flushMilliseconds: number) =>
             return yield* semaphore.withPermits(1)(
               Effect.gen(function* () {
                 const persisted = yield* base.acceptedCount(projectId, start, end, category)
-                const buffered = yield* Ref.get(pending)
-                return persisted + sumAcceptedIn(buffered.values(), projectId, start, end, allowed)
+                return persisted + sumAcceptedIn(pending.values(), projectId, start, end, allowed)
               }),
             )
           },

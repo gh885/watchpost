@@ -67,54 +67,60 @@ type MutableGroup = {
   totals: number
 }
 
-type AggregatedRow = Omit<OutcomeBucketDelta, "reason" | "quantity"> & {
-  readonly key: string
-  readonly reason: string
-  quantity: number
-}
-
-const aggregateDeltas = (deltas: readonly OutcomeBucketDelta[]): readonly AggregatedRow[] => {
-  const merged = new Map<string, AggregatedRow>()
+export const mergeOutcomeDeltas = (
+  buckets: Map<string, OutcomeBucketDelta>,
+  deltas: readonly OutcomeBucketDelta[],
+  limit = Infinity,
+) => {
+  let dropped = 0
   for (const delta of deltas) {
     if (delta.quantity <= 0) continue
     const bucket = outcomeBucketOf(delta.bucket)
     const reason = Option.getOrElse(delta.reason, () => "")
     const key = `${delta.projectId}\u0000${String(bucket)}\u0000${delta.category}\u0000${delta.outcome}\u0000${reason}`
-    const existing = merged.get(key)
+    const existing = buckets.get(key)
     if (existing !== undefined) {
-      existing.quantity += delta.quantity
+      buckets.set(key, { ...existing, quantity: existing.quantity + delta.quantity })
+    } else if (buckets.size < limit) {
+      buckets.set(key, { ...delta, bucket })
     } else {
-      merged.set(key, {
-        key,
-        projectId: delta.projectId,
-        bucket,
-        category: delta.category,
-        outcome: delta.outcome,
-        reason,
-        quantity: delta.quantity,
-      })
+      dropped += 1
     }
   }
-  return [...merged.values()].toSorted((left, right) => Order.String(left.key, right.key))
+  return dropped
 }
+
+export const outcomeWriter = (write: OutcomeStore["Service"]["recordDeltas"]) => ({
+  recordDeltas: write,
+  record: Effect.fn("OutcomeStore.record")(function* (
+    projectId: ProjectId,
+    receivedAt: number,
+    outcomes: readonly OutcomeRecord[],
+  ) {
+    if (outcomes.length === 0) return
+    yield* write(outcomes.map((outcome) => ({ ...outcome, projectId, bucket: receivedAt })))
+  }),
+})
 
 const recordDeltas = Effect.fn("OutcomeStore.recordDeltas")(function* (
   deltas: readonly OutcomeBucketDelta[],
 ) {
-  const rows = aggregateDeltas(deltas)
-  if (rows.length === 0) return
+  const buckets = new Map<string, OutcomeBucketDelta>()
+  mergeOutcomeDeltas(buckets, deltas)
+  if (buckets.size === 0) return
+  const rows = [...buckets].toSorted(([left], [right]) => Order.String(left, right))
   const db = yield* Db
   for (let offset = 0; offset < rows.length; offset += UPSERT_BATCH_SIZE) {
     const batch = rows.slice(offset, offset + UPSERT_BATCH_SIZE)
     yield* db
       .insert(ingestOutcomes)
       .values(
-        batch.map((row) => ({
+        batch.map(([, row]) => ({
           projectId: row.projectId,
           bucket: toDate(row.bucket),
           category: row.category,
           outcome: row.outcome,
-          reason: row.reason,
+          reason: Option.getOrElse(row.reason, () => ""),
           quantity: row.quantity,
         })),
       )
@@ -247,21 +253,7 @@ export class OutcomeStore extends Context.Service<
   static readonly layer = Layer.succeed(
     OutcomeStore,
     OutcomeStore.of({
-      record: Effect.fn("OutcomeStore.record")(function* (projectId, receivedAt, outcomes) {
-        if (outcomes.length === 0) return
-        const bucket = outcomeBucketOf(receivedAt)
-        yield* recordDeltas(
-          outcomes.map((outcome) => ({
-            projectId,
-            bucket,
-            category: outcome.category,
-            outcome: outcome.outcome,
-            reason: outcome.reason,
-            quantity: outcome.quantity,
-          })),
-        )
-      }),
-      recordDeltas,
+      ...outcomeWriter(recordDeltas),
       acceptedCount: Effect.fn("OutcomeStore.acceptedCount")(
         function* (projectId, start, end, category) {
           const conditions = [
