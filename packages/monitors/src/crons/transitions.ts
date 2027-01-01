@@ -80,7 +80,7 @@ const dispatchMonitorEvent = Effect.fnUntraced(function* (
   })
 })
 
-export const advanceEnvironmentSchedule = Effect.fnUntraced(function* (
+const advanceEnvironmentSchedule = Effect.fnUntraced(function* (
   db: Queryable,
   envId: string,
   config: ParsedCronMonitorConfig,
@@ -91,7 +91,7 @@ export const advanceEnvironmentSchedule = Effect.fnUntraced(function* (
     readonly status?: CronEnvStatus
   },
 ) {
-  const shouldAdvance = input.lastCheckin === null || input.lastCheckin <= input.referenceAt
+  const shouldAdvance = input.lastCheckin === null || input.lastCheckin <= input.checkinAt
   if (!shouldAdvance && input.status === undefined) return
   const patch: PgUpdateSetSource<typeof cronMonitorEnvironments> = { status: input.status }
   if (shouldAdvance) {
@@ -107,7 +107,7 @@ export const advanceEnvironmentSchedule = Effect.fnUntraced(function* (
     .pipe(atDatabase)
 })
 
-export const hasNewerStatusCheckIn = Effect.fnUntraced(function* (
+const hasNewerStatusCheckIn = Effect.fnUntraced(function* (
   db: Queryable,
   envId: string,
   dateAddedSec: number,
@@ -152,18 +152,20 @@ const recentTerminalCheckIns = Effect.fnUntraced(function* (
     .pipe(atDatabase)
 })
 
-export const applyFailedTransition = Effect.fnUntraced(function* (
+type CheckInTransition = {
+  readonly checkinId: string
+  readonly checkinStatus: CheckInStatus
+  readonly checkinAt: number
+  readonly referenceAt: number
+  readonly expectedTime: number | null
+  readonly durationMs: number | null
+  readonly firedAt: number
+}
+
+const applyFailedTransition = Effect.fnUntraced(function* (
   db: Queryable,
   ctx: LockedMonitorContext,
-  input: {
-    readonly checkinId: string
-    readonly checkinStatus: CheckInStatus
-    readonly checkinAt: number
-    readonly referenceAt: number
-    readonly expectedTime: number | null
-    readonly durationMs: number | null
-    readonly firedAt: number
-  },
+  input: CheckInTransition,
 ) {
   if (ctx.envStatus === "error") {
     yield* advanceEnvironmentSchedule(db, ctx.envId, ctx.config, {
@@ -247,17 +249,10 @@ export const applyFailedTransition = Effect.fnUntraced(function* (
   return false
 })
 
-export const applyOkTransition = Effect.fnUntraced(function* (
+const applyOkTransition = Effect.fnUntraced(function* (
   db: Queryable,
   ctx: LockedMonitorContext,
-  input: {
-    readonly checkinId: string
-    readonly checkinAt: number
-    readonly referenceAt: number
-    readonly expectedTime: number | null
-    readonly durationMs: number | null
-    readonly firedAt: number
-  },
+  input: CheckInTransition,
 ) {
   const [openIncident] = yield* db
     .select({ id: cronIncidents.id })
@@ -322,6 +317,27 @@ export const applyOkTransition = Effect.fnUntraced(function* (
     durationMs: input.durationMs,
     firedAt: input.firedAt,
   })
+})
+
+export const applyCheckInTransition = Effect.fnUntraced(function* (
+  db: Queryable,
+  ctx: LockedMonitorContext,
+  input: CheckInTransition,
+) {
+  if (input.checkinStatus === "in_progress") {
+    yield* advanceEnvironmentSchedule(db, ctx.envId, ctx.config, {
+      lastCheckin: ctx.lastCheckin,
+      checkinAt: input.checkinAt,
+      referenceAt: input.referenceAt,
+    })
+    return
+  }
+  if (yield* hasNewerStatusCheckIn(db, ctx.envId, input.checkinAt)) return
+  if (input.checkinStatus === "ok") {
+    yield* applyOkTransition(db, ctx, input)
+  } else {
+    yield* applyFailedTransition(db, ctx, input)
+  }
 })
 
 export const decodeMonitorContextConfig = Effect.fnUntraced(function* (

@@ -8,9 +8,8 @@ import type { CheckInStatus, CronEnvStatus, CronMonitorConfig } from "./model.ts
 import { getPrevSchedule } from "./schedule.ts"
 import { cronCheckIns, cronMonitorEnvironments, cronMonitors } from "./schema.ts"
 import {
-  applyFailedTransition,
+  applyCheckInTransition,
   decodeMonitorContextConfig,
-  hasNewerStatusCheckIn,
   type LockedMonitorContext,
 } from "./transitions.ts"
 
@@ -62,7 +61,7 @@ const triggerClockFailure = Effect.fnUntraced(function* (
     envMuted: row.envMuted,
     lastCheckin: row.lastCheckin,
   }
-  yield* applyFailedTransition(db, ctx, {
+  yield* applyCheckInTransition(db, ctx, {
     checkinId: input.checkinId,
     checkinStatus: input.checkinStatus,
     checkinAt: input.checkinAt,
@@ -177,7 +176,7 @@ export const executeSweepTimeouts = Effect.fnUntraced(function* (
       and(eq(cronCheckIns.status, "in_progress"), lte(cronCheckIns.timeoutAt, toDate(nowSeconds))),
     )
     .limit(limit)
-    .for("update", { of: cronCheckIns, skipLocked: true })
+    .for("update", { of: [cronMonitorEnvironments, cronCheckIns], skipLocked: true })
     .pipe(atDatabase)
 
   let processed = 0
@@ -196,7 +195,6 @@ export const executeSweepTimeouts = Effect.fnUntraced(function* (
     processed += 1
 
     if (row.monitorStatus !== "active") continue
-    if (yield* hasNewerStatusCheckIn(db, row.envId, row.dateAdded)) continue
 
     yield* triggerClockFailure(db, row, {
       checkinId: row.checkinId,

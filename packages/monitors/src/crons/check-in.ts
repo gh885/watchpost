@@ -11,14 +11,17 @@ import { checkInProjection, decodeCheckIn } from "./projections.ts"
 import { normalizeUpsertConfig } from "./schedule.ts"
 import { cronCheckIns, cronMonitorEnvironments, cronMonitors } from "./schema.ts"
 import {
-  advanceEnvironmentSchedule,
-  applyFailedTransition,
-  applyOkTransition,
+  applyCheckInTransition,
   decodeMonitorContextConfig,
   type LockedMonitorContext,
 } from "./transitions.ts"
 
-const TERMINAL_STATUSES = new Set(["ok", "error", "missed", "timeout"])
+const existingCheckInProjection = {
+  id: cronCheckIns.id,
+  envId: cronCheckIns.monitorEnvironmentId,
+  status: cronCheckIns.status,
+  dateAdded: epochOf(cronCheckIns.dateAdded),
+}
 
 const findMonitorBySlug = Effect.fnUntraced(function* (
   db: Queryable,
@@ -133,12 +136,7 @@ const findExistingCheckIn = Effect.fnUntraced(function* (
 ) {
   if (input.useLatest) {
     const [latest] = yield* db
-      .select({
-        id: cronCheckIns.id,
-        status: cronCheckIns.status,
-        dateAdded: epochOf(cronCheckIns.dateAdded),
-        expectedTime: epochOfNullable(cronCheckIns.expectedTime),
-      })
+      .select(existingCheckInProjection)
       .from(cronCheckIns)
       .where(
         and(eq(cronCheckIns.monitorEnvironmentId, envId), eq(cronCheckIns.status, "in_progress")),
@@ -150,12 +148,7 @@ const findExistingCheckIn = Effect.fnUntraced(function* (
   }
   if (Option.isNone(input.checkInId)) return undefined
   const [byGuid] = yield* db
-    .select({
-      id: cronCheckIns.id,
-      status: cronCheckIns.status,
-      dateAdded: epochOf(cronCheckIns.dateAdded),
-      expectedTime: epochOfNullable(cronCheckIns.expectedTime),
-    })
+    .select(existingCheckInProjection)
     .from(cronCheckIns)
     .where(
       and(
@@ -205,7 +198,10 @@ export const executeRecordCheckIn = Effect.fnUntraced(function* (
       : null
 
   const existing = yield* findExistingCheckIn(db, input, env.id)
-  if (existing !== undefined && TERMINAL_STATUSES.has(existing.status)) {
+  if (existing !== undefined && existing.envId !== env.id) {
+    return { outcome: "ignored", reason: "checkin_environment_mismatch" } as const
+  }
+  if (existing !== undefined && existing.status !== "in_progress") {
     return { outcome: "ignored", reason: "checkin_finished" } as const
   }
 
@@ -277,32 +273,15 @@ export const executeRecordCheckIn = Effect.fnUntraced(function* (
     lastCheckin: env.lastCheckin,
   }
 
-  if (input.status === "in_progress") {
-    yield* advanceEnvironmentSchedule(db, env.id, parsed.config, {
-      lastCheckin: env.lastCheckin,
-      checkinAt: checkIn.date_added,
-      referenceAt: input.receivedAt,
-    })
-  } else if (input.status === "ok") {
-    yield* applyOkTransition(db, ctx, {
-      checkinId: checkIn.id,
-      checkinAt: checkIn.date_added,
-      referenceAt: input.receivedAt,
-      expectedTime: Option.getOrNull(checkIn.expected_time),
-      durationMs: Option.getOrNull(checkIn.duration_ms),
-      firedAt: input.receivedAt,
-    })
-  } else {
-    yield* applyFailedTransition(db, ctx, {
-      checkinId: checkIn.id,
-      checkinStatus: "error",
-      checkinAt: checkIn.date_added,
-      referenceAt: input.receivedAt,
-      expectedTime: Option.getOrNull(checkIn.expected_time),
-      durationMs: Option.getOrNull(checkIn.duration_ms),
-      firedAt: input.receivedAt,
-    })
-  }
+  yield* applyCheckInTransition(db, ctx, {
+    checkinId: checkIn.id,
+    checkinStatus: checkIn.status,
+    checkinAt: checkIn.date_added,
+    referenceAt: input.receivedAt,
+    expectedTime: Option.getOrNull(checkIn.expected_time),
+    durationMs: Option.getOrNull(checkIn.duration_ms),
+    firedAt: input.receivedAt,
+  })
 
   return { outcome: "accepted", checkIn } as const
 })
