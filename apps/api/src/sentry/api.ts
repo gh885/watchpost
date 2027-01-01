@@ -8,7 +8,7 @@ import {
   HttpApiSchema,
 } from "effect/http-api"
 
-import { SENTRY_CLI_ERRORS, SentryAuthorization } from "./authorization.ts"
+import { SENTRY_CLI_ERRORS, SentryAuthorization } from "../auth/authorization.ts"
 import {
   CommitJsonSchema,
   CreateReleaseBodySchema,

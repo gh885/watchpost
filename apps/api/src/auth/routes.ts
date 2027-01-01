@@ -8,7 +8,7 @@ import {
   HttpServerResponse,
 } from "effect/http"
 
-import { captureAuthAudit, recordAuthAudit } from "./audit.ts"
+import { captureAuthAudit, recordAuthAudit } from "../audit/auth.ts"
 
 const toResponse = <E, R>(effect: Effect.Effect<HttpServerResponse.HttpServerResponse, E, R>) =>
   effect.pipe(
