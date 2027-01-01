@@ -24,7 +24,7 @@ type Candidate = {
 }
 
 const frequencyKeyOf = (query: OccurrenceCountQuery): string =>
-  `${query.issueId}\u0000${String(query.since)}\u0000${Option.getOrElse(query.environment, () => "")}`
+  `${query.throughId}\u0000${query.since}\u0000${Option.getOrElse(query.environment, () => "")}`
 
 const buildCandidates = (
   occurrences: readonly RecordedOccurrence[],
@@ -39,7 +39,7 @@ const buildCandidates = (
       const { issueId } = entry.action
       const frequency = AlertConditionSchema.guards.event_frequency(rule.condition)
         ? Option.some({
-            issueId,
+            throughId: entry.position.id,
             since: entry.position.occurredAt - rule.condition.window_seconds,
             environment: rule.environment,
           })

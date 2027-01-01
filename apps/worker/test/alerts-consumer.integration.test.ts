@@ -286,10 +286,11 @@ withTestPostgresLayer(
               1,
               "窗口内 4 条事件满足 >2 后因节流期 300s 仅应触发 1 次",
             )
+            assert.strictEqual(freqHits[0]?.eventId, eventId(5))
             assert.strictEqual(
               freqHits[0]?.observed,
-              4,
-              "滑动窗口应忽略 120s 外的旧事件，只计窗口内 4 条",
+              3,
+              "首次超过阈值时只计当时窗口内的 3 条，不含过期事件和后续事件",
             )
             assert.strictEqual(
               (yield* outbox.deliveries(p1, { state: Option.none(), limit: 20 })).length,

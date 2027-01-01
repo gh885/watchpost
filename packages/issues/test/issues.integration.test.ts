@@ -849,17 +849,18 @@ withTestPostgresLayer("IssueStore 与 ActionLog 存储不变量", issuesLayer, (
           assert.strictEqual((yield* log.read({ cursor: savedCursor, limit: 50 })).length, 0)
 
           const baseSeconds = yield* readPgEpochSeconds()
-          assert.strictEqual(
-            yield* log.countOccurrences(issueId, baseSeconds - 10, Option.none()),
-            1,
+          const window = {
+            throughId: lastPosition.id,
+            since: baseSeconds - 10,
+            environment: Option.none<string>(),
+          }
+          assert.deepStrictEqual(
+            yield* log.countOccurrencesBatch([window, { ...window, since: baseSeconds }]),
+            [1, 0],
           )
-          assert.strictEqual(yield* log.countOccurrences(issueId, baseSeconds, Option.none()), 0)
 
           assert.strictEqual(yield* log.pruneOccurrences(toDate(baseSeconds)), 1)
-          assert.strictEqual(
-            yield* log.countOccurrences(issueId, baseSeconds - 10, Option.none()),
-            0,
-          )
+          assert.deepStrictEqual(yield* log.countOccurrencesBatch([window]), [0])
           const keptActions = yield* readAllActionsForIssue(issueId)
           assert.deepStrictEqual(
             keptActions.map((item) => item.type),
