@@ -5,6 +5,7 @@ import {
   type FormOptions,
   type FormValidateOrFn,
 } from "@tanstack/react-form"
+import { ErrorReporter } from "effect"
 import type { ComponentProps, ComponentType, ReactNode } from "react"
 
 import { fieldContext, formContext } from "./contexts.ts"
@@ -88,12 +89,15 @@ export function AppForm({
     event.stopPropagation()
     onSubmit?.(event)
     const formElement = event.currentTarget
-    void (async () => {
-      await form.handleSubmit()
-      requestAnimationFrame(() => {
-        formElement.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
-      })
-    })()
+    void form.handleSubmit().then(
+      () =>
+        requestAnimationFrame(() => {
+          formElement.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
+        }),
+      (error: unknown) => {
+        if (!ErrorReporter.isIgnored(error)) globalThis.reportError(error)
+      },
+    )
   }
 
   return (

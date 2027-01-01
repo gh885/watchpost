@@ -44,7 +44,7 @@ function EditableSettingsRow(p: {
   readonly disabled: boolean
   readonly validate?: StandardSchema.StandardSchemaV1<string, unknown> | undefined
   readonly onDirtyChange: (dirty: boolean) => void
-  readonly onSave: (value: string) => Promise<boolean>
+  readonly onSave: (value: string) => Promise<void>
 }) {
   const { t: tc } = useTranslation("common")
   const normalize = (value: string) => (p.trim === true ? value.trim() : value)
@@ -53,8 +53,7 @@ function EditableSettingsRow(p: {
     onSubmit: async ({ value }) => {
       const normalized = normalize(value.value)
       if (normalized === p.initialValue) return
-      const saved = await p.onSave(normalized)
-      if (!saved) return
+      await p.onSave(normalized)
       form.reset({ value: normalized })
       p.onDirtyChange(false)
     },
@@ -106,19 +105,14 @@ function Settings({ project }: { readonly project: ProjectListItem }) {
   })
   const disabled = !project.canAdmin || update.isPending
 
-  const save = async (payload: UpdateProjectArgs["payload"]): Promise<boolean> => {
-    try {
-      await update.mutateAsync(
-        payload,
-        mutationToast({
-          success: t("project.details.saved"),
-          error: t("project.details.failed"),
-        }),
-      )
-      return true
-    } catch {
-      return false
-    }
+  const save = async (payload: UpdateProjectArgs["payload"]) => {
+    await update.mutateAsync(
+      payload,
+      mutationToast({
+        success: t("project.details.saved"),
+        error: t("project.details.failed"),
+      }),
+    )
   }
 
   return (

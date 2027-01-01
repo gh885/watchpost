@@ -1,7 +1,7 @@
 import { useQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
 import { MAX_SLUG_LENGTH } from "@watchpost/contract"
-import { Option, Schema } from "effect"
+import { Schema } from "effect"
 import { useTranslation } from "react-i18next"
 
 import { organizationQueries, useActiveOrganization } from "#/auth/organization.ts"
@@ -61,28 +61,23 @@ function NewProjectRoute() {
       teamIds: INITIAL_TEAMS,
     },
     onSubmit: async ({ value }) => {
-      const decoded = Schema.decodeOption(projectSlugSchema)(value.slug)
-      if (Option.isNone(decoded) || organizationId === undefined) return
-      try {
-        await create.mutateAsync(
-          {
-            organizationId: decodeOrganizationId(organizationId),
-            slug: decoded.value,
-            platform: value.platform,
-            teamIds: value.teamIds.map((id) => decodeTeamId(id)),
-          },
-          mutationToast({
-            error: t("projects.new.failed"),
-            onSuccess: (p) =>
-              void navigate({
-                to: "/settings/projects/$projectId",
-                params: { projectId: p.projectId },
-              }),
-          }),
-        )
-      } catch {
-        return
-      }
+      if (organizationId === undefined) return
+      await create.mutateAsync(
+        {
+          organizationId: decodeOrganizationId(organizationId),
+          slug: value.slug.trim(),
+          platform: value.platform,
+          teamIds: value.teamIds.map((id) => decodeTeamId(id)),
+        },
+        mutationToast({
+          error: t("projects.new.failed"),
+          onSuccess: (project) =>
+            void navigate({
+              to: "/settings/projects/$projectId",
+              params: { projectId: project.projectId },
+            }),
+        }),
+      )
     },
   })
 

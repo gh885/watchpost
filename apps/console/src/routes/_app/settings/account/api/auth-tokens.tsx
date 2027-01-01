@@ -118,19 +118,15 @@ function TokensRoute() {
           projects={projects}
           onClose={close}
           onSubmit={async (payload) => {
-            try {
-              await create.mutateAsync(
-                payload,
-                mutationToast({
-                  error: t("tokens.createFailed"),
-                  onSuccess: (result) => {
-                    setDialog({ kind: "issued", token: result.token })
-                  },
-                }),
-              )
-            } catch {
-              return
-            }
+            await create.mutateAsync(
+              payload,
+              mutationToast({
+                error: t("tokens.createFailed"),
+                onSuccess: ({ token }) => {
+                  setDialog({ kind: "issued", token })
+                },
+              }),
+            )
           }}
         />
       )}

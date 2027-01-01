@@ -101,29 +101,18 @@ function ProjectAlertsRoute() {
           existing={dialog.kind === "edit" ? dialog.rule : undefined}
           onClose={close}
           onSubmit={async (payload) => {
-            try {
-              if (dialog.kind === "create") {
-                await create.mutateAsync(
-                  payload,
-                  mutationToast({
-                    success: t("alerts.created"),
-                    error: t("alerts.createFailed"),
-                    onSuccess: close,
-                  }),
-                )
-              } else {
-                await update.mutateAsync(
-                  { ruleId: dialog.rule.id, payload },
-                  mutationToast({
-                    success: t("alerts.updated"),
-                    error: t("alerts.updateFailed"),
-                    onSuccess: close,
-                  }),
-                )
-              }
-            } catch {
-              return
+            if (dialog.kind === "create") {
+              await create.mutateAsync(
+                payload,
+                mutationToast({ success: t("alerts.created"), error: t("alerts.createFailed") }),
+              )
+            } else {
+              await update.mutateAsync(
+                { ruleId: dialog.rule.id, payload },
+                mutationToast({ success: t("alerts.updated"), error: t("alerts.updateFailed") }),
+              )
             }
+            close()
           }}
         />
       )}

@@ -168,18 +168,11 @@ function ProjectKeysRoute() {
           canAdmin={canAdmin}
           onClose={close}
           onSubmit={async (patch) => {
-            try {
-              await update.mutateAsync(
-                patch,
-                mutationToast({
-                  success: t("keys.saved"),
-                  error: t("keys.saveFailed"),
-                  onSuccess: close,
-                }),
-              )
-            } catch {
-              return
-            }
+            await update.mutateAsync(
+              patch,
+              mutationToast({ success: t("keys.saved"), error: t("keys.saveFailed") }),
+            )
+            close()
           }}
         />
       )}
