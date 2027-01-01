@@ -243,6 +243,7 @@ export type ListAuditLogArgs = EndpointArgs<typeof auditGroup, "listAuditLog">
 
 export {
   EVENT_TYPE_VALUES,
+  eventTagEntries,
   EmailSchema,
   EnvironmentNameSchema,
   EventIdSchema,

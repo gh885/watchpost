@@ -53,24 +53,26 @@ const tagText = (value: unknown): string | undefined => {
   return undefined
 }
 
-const addTag = (tags: Record<string, string>, key: unknown, value: unknown) => {
-  if (typeof key !== "string") return
-  const normalized = key.trim().toLowerCase().slice(0, MAX_COLUMN_LENGTH)
-  const normalizedValue = tagText(value)
-  if (normalized === "" || normalizedValue === undefined) return
-  tags[normalized] = normalizedValue
+export function* eventTagEntries(source: unknown): Iterable<readonly [string, unknown]> {
+  if (!Array.isArray(source)) {
+    if (Predicate.isObject(source)) yield* Object.entries(source)
+    return
+  }
+  for (const item of source) {
+    if (Array.isArray(item)) {
+      if (item.length === 2 && typeof item[0] === "string") yield [item[0], item[1]]
+    } else if (Predicate.isObject(item) && typeof item.key === "string") {
+      yield [item.key, item.value]
+    }
+  }
 }
 
 const eventTags = (raw: RawEvent): Readonly<Record<string, string>> => {
   const tags: Record<string, string> = {}
-  const source = raw.tags
-  if (Array.isArray(source)) {
-    for (const item of source) {
-      if (Array.isArray(item) && item.length === 2) addTag(tags, item[0], item[1])
-      else if (Predicate.isObject(item)) addTag(tags, item.key, item.value)
-    }
-  } else if (Predicate.isObject(source)) {
-    for (const [key, value] of Object.entries(source)) addTag(tags, key, value)
+  for (const [key, value] of eventTagEntries(raw.tags)) {
+    const normalized = key.trim().toLowerCase().slice(0, MAX_COLUMN_LENGTH)
+    const normalizedValue = tagText(value)
+    if (normalized !== "" && normalizedValue !== undefined) tags[normalized] = normalizedValue
   }
   return tags
 }

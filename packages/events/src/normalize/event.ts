@@ -4,6 +4,7 @@ import { MAX_FUTURE_SECONDS } from "../fields.ts"
 import {
   RAW_EVENT_VERSION,
   SpanIdSchema,
+  TimestampSchema,
   TraceIdSchema,
   type TraceContext,
   type Event,
@@ -54,6 +55,7 @@ const clampTimestamp = (value: number, now: number): number =>
 
 const isTraceId = Schema.is(TraceIdSchema)
 const isSpanId = Schema.is(SpanIdSchema)
+const isTimestamp = Schema.is(TimestampSchema)
 
 const normalizeTrace = (source: TraceContext): TraceContext => {
   const trace: Struct.Mutable<TraceContext> = Struct.pick(source, ["span_id"])
@@ -72,11 +74,13 @@ const normalizeSpan = (span: Span, now: number): Result.Result<Span, void> => {
   const spanId = span.span_id.toLowerCase()
   if (!isSpanId(spanId)) return Result.failVoid
   const start = clampTimestamp(span.start_timestamp, now)
+  const end = clampTimestamp(span.timestamp, now)
+  if (!isTimestamp(start) || !isTimestamp(end)) return Result.failVoid
   const normalized: Struct.Mutable<Span> = {
     ...normalizeTrace(span),
     span_id: spanId,
     start_timestamp: start,
-    timestamp: Math.max(start, clampTimestamp(span.timestamp, now)),
+    timestamp: Math.max(start, end),
   }
   const description = cleanNonEmpty(span.description)
   if (Option.isSome(description)) normalized.description = description.value

@@ -1,4 +1,4 @@
-import { SPAN_ID_PATTERN, type Event, type RawEvent } from "@watchpost/events"
+import { SPAN_ID_PATTERN, TimestampSchema, type Event, type RawEvent } from "@watchpost/events"
 import { Option, Schema, SchemaGetter } from "effect"
 
 import { computeSpanHash, stableHash } from "./fingerprint.ts"
@@ -39,8 +39,8 @@ const lenient = <A>(schema: Schema.ConstraintDecoder<A>) =>
 
 const rawSpanSchema = Schema.Struct({
   span_id: Schema.optionalKey(lenient(spanIdSchema)),
-  start_timestamp: Schema.optionalKey(lenient(Schema.Finite)),
-  timestamp: Schema.optionalKey(lenient(Schema.Finite)),
+  start_timestamp: Schema.optionalKey(lenient(TimestampSchema)),
+  timestamp: Schema.optionalKey(lenient(TimestampSchema)),
   parent_span_id: Schema.optionalKey(lenient(spanIdSchema)),
   op: Schema.optionalKey(lenient(nonEmptyStringSchema)),
   description: Schema.optionalKey(lenient(nonEmptyStringSchema)),

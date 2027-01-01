@@ -1,4 +1,4 @@
-import type { StoredEvent } from "@watchpost/contract"
+import { eventTagEntries, type StoredEvent } from "@watchpost/contract"
 import { Array, Option, Schema, SchemaGetter } from "effect"
 
 import { toDisplayText, type Raw } from "./raw-fields.ts"
@@ -56,17 +56,6 @@ const entryViewSchema = Schema.Struct({
   value: Schema.String,
 })
 
-const entryPairSchema = Schema.Array(Schema.Unknown).pipe(
-  Schema.decodeTo(entryViewSchema, {
-    decode: SchemaGetter.transform((pair) => ({
-      key: toDisplayText(pair[0]) ?? "",
-      value: toDisplayText(pair[1]) ?? "",
-    })),
-    encode: passthroughEncode(),
-  }),
-  Schema.check(Schema.makeFilter((entry) => (entry.key !== "" && entry.value !== "") || "invalid")),
-)
-
 const recordEntriesSchema = rawRecordSchema.pipe(
   Schema.decodeTo(Schema.Array(entryViewSchema), {
     decode: SchemaGetter.transform((record) =>
@@ -79,21 +68,8 @@ const recordEntriesSchema = rawRecordSchema.pipe(
   }),
 )
 
-const decodeEntryPair = Schema.decodeUnknownResult(entryPairSchema)
 const decodeRecordEntries = Schema.decodeUnknownOption(recordEntriesSchema)
 const decodeRawRecord = Schema.decodeUnknownOption(rawRecordSchema)
-
-const tagsSchema = Schema.Unknown.pipe(
-  Schema.decodeTo(Schema.Array(entryViewSchema), {
-    decode: SchemaGetter.transform((value: unknown) => {
-      if (Array.isArray(value)) {
-        return Array.filterMap(value, (item) => decodeEntryPair(item))
-      }
-      return Option.getOrElse(decodeRecordEntries(value), () => [])
-    }),
-    encode: passthroughEncode(),
-  }),
-)
 
 const contextViewSchema = Schema.Struct({
   name: Schema.String,
@@ -213,7 +189,6 @@ const diagnosticSchema = Schema.Struct({
   ),
 )
 
-const decodeTags = Schema.decodeUnknownOption(tagsSchema)
 const decodeContexts = Schema.decodeUnknownOption(contextsSchema)
 const decodeExtraEntries = Schema.decodeUnknownOption(extraEntriesSchema)
 const decodeSdk = Schema.decodeUnknownOption(sdkSchema)
@@ -222,9 +197,12 @@ const decodeTrace = Schema.decodeUnknownOption(traceSchema)
 const decodeDiagnostic = Schema.decodeUnknownResult(diagnosticSchema)
 
 export function tagsFrom(raw: Raw): readonly EntryView[] {
-  return Option.getOrElse(decodeTags(raw.tags), () => []).toSorted((left, right) =>
-    left.key.localeCompare(right.key),
-  )
+  const entries: EntryView[] = []
+  for (const [key, value] of eventTagEntries(raw.tags)) {
+    const text = toDisplayText(value)
+    if (key !== "" && text !== undefined) entries.push({ key, value: text })
+  }
+  return entries.toSorted((left, right) => left.key.localeCompare(right.key))
 }
 
 export function contextsFrom(raw: Raw): readonly ContextView[] {
