@@ -234,6 +234,8 @@ export default defineConfig({
     },
     rules: {
       "watchpost/no-comments": "error",
+      "watchpost/no-conditional-spread": "error",
+      "eslint/no-nested-ternary": "error",
       "watchpost/package-layout": "error",
       "watchpost/model-leaf": "error",
       "watchpost/schema-leaf": "error",
@@ -853,7 +855,7 @@ export default defineConfig({
   test: {
     passWithNoTests: true,
     allowOnly: !isCi,
-    ...(isCi ? { reporters: ["default", "github-actions"] } : {}),
+    reporters: isCi ? ["default", "github-actions"] : ["default"],
     forceRerunTriggers: [
       ...configDefaults.forceRerunTriggers,
       "**/tsconfig*.json",

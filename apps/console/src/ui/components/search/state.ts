@@ -30,8 +30,10 @@ export type SearchBarEvent =
 const moveIndexDown = (activeIndex: number, count: number): number =>
   count <= 0 ? activeIndex : (activeIndex + 1) % count
 
-const moveBrowseUp = (activeIndex: number, count: number): number =>
-  count <= 0 ? activeIndex : activeIndex <= 0 ? count - 1 : activeIndex - 1
+const moveBrowseUp = (activeIndex: number, count: number): number => {
+  if (count <= 0) return activeIndex
+  return activeIndex <= 0 ? count - 1 : activeIndex - 1
+}
 
 const moveListUp = (activeIndex: number, count: number): number =>
   count <= 0 ? activeIndex : (activeIndex - 1 + count) % count

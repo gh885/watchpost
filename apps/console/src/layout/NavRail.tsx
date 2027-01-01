@@ -231,6 +231,7 @@ function NavigationTools({ mobile = false }: { readonly mobile?: boolean }) {
     ? "flex size-7.5 cursor-pointer items-center justify-center border-r last-of-type:border-r-0"
     : "relative flex h-8 w-7.5 cursor-pointer items-center justify-center border-b text-foreground last:border-b-0"
   const iconClassName = mobile ? "size-3.5" : "size-4"
+  const railMenuSide = isMobile ? "bottom" : "right"
 
   return (
     <>
@@ -257,7 +258,7 @@ function NavigationTools({ mobile = false }: { readonly mobile?: boolean }) {
           <IconEllipsis aria-hidden="true" className={iconClassName} />
         </DropdownMenuTrigger>
         <DropdownMenuContent
-          side={mobile ? undefined : isMobile ? "bottom" : "right"}
+          side={mobile ? undefined : railMenuSide}
           align={mobile || !isMobile ? "end" : "center"}
           className={mobile ? undefined : "min-w-50"}
         >

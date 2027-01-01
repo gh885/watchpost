@@ -1,4 +1,4 @@
-import { Option, Predicate } from "effect"
+import { Option, Predicate, Struct } from "effect"
 
 import { MAX_FUTURE_SECONDS } from "../fields.ts"
 import {
@@ -107,16 +107,11 @@ const normalizeExceptionValue = (
   const rawFrames = entry.raw_stacktrace
     ? normalizeFrames(entry.raw_stacktrace.frames, projectRoot)
     : []
-  const normalized = {
-    ...present("type", Option.fromUndefinedOr(entry.type)),
-    ...present("mechanism", Option.fromUndefinedOr(entry.mechanism)),
-    ...present(
-      "value",
-      cleanNonEmpty(Option.fromUndefinedOr(entry.value), MAX_EXCEPTION_VALUE_LENGTH),
-    ),
-    ...(frames.length === 0 ? {} : { stacktrace: { frames } }),
-    ...(rawFrames.length === 0 ? {} : { raw_stacktrace: { frames: rawFrames } }),
-  }
+  const normalized: Struct.Mutable<ExceptionValue> = Struct.pick(entry, ["type", "mechanism"])
+  const value = cleanNonEmpty(Option.fromUndefinedOr(entry.value), MAX_EXCEPTION_VALUE_LENGTH)
+  if (Option.isSome(value)) normalized.value = value.value
+  if (frames.length > 0) normalized.stacktrace = { frames }
+  if (rawFrames.length > 0) normalized.raw_stacktrace = { frames: rawFrames }
   return normalized
 }
 

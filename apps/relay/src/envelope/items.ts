@@ -115,7 +115,7 @@ export const persistEvent = Effect.fnUntraced(function* ({
     version: 1,
     event: normalized,
     receivedAt,
-    ...(Option.isSome(projectRoot) ? { projectRoot: projectRoot.value } : {}),
+    projectRoot,
     configRevision,
   })
   if (inserted) {

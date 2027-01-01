@@ -8,17 +8,20 @@ export const isNonFailureStatus = (status: string): boolean => NON_FAILURE_STATU
 
 export const formatTraceDuration = (
   durationMs: number,
-  options?: {
+  {
+    locale,
+    padZero = false,
+  }: {
     readonly locale?: string
     readonly padZero?: boolean
-  },
+  } = {},
 ): string => {
   const safeMs = Number.isFinite(durationMs) && durationMs > 0 ? durationMs : 0
   const { value, unit } = scaleDuration(safeMs)
-  if (options?.locale !== undefined) {
-    return `${numberFormat(options.locale, { maximumFractionDigits: 2 }).format(value)} ${unit}`
+  if (locale !== undefined) {
+    return `${numberFormat(locale, { maximumFractionDigits: 2 }).format(value)} ${unit}`
   }
-  if (safeMs === 0) return options?.padZero === true ? "0.00ms" : "0ms"
+  if (safeMs === 0 && !padZero) return "0ms"
   return `${value.toFixed(2)}${unit}`
 }
 

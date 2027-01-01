@@ -70,35 +70,41 @@ function SuspectCommitsSection({
   const { t } = useTranslation("issues")
   const commits = useQuery(releaseQueries.commits(projectId, firstReleaseVersion))
 
+  let content: ReactNode
+  if (firstReleaseVersion === undefined) {
+    content = <span className="text-link">{t("detail.rail.noReleases")}</span>
+  } else if (commits.isPending) {
+    content = <Skeleton className="h-8 w-full" />
+  } else if (commits.isLoadingError) {
+    content = (
+      <QueryError
+        onRetry={() => {
+          void commits.refetch()
+        }}
+      />
+    )
+  } else if (commits.data.commits.length === 0) {
+    content = <span className="text-link">{t("detail.rail.noSuspectCommits")}</span>
+  } else {
+    content = (
+      <ul className="flex flex-col gap-2">
+        {commits.data.commits.map((commit) => {
+          const author = commitAuthor(commit)
+          return (
+            <li key={`${commit.repository}:${commit.id}`} className="flex flex-col gap-0.5">
+              <CommitHeading commit={commit} />
+              <span className="truncate text-xs text-muted-foreground">
+                {author === "" ? commit.repository : `${author} · ${commit.repository}`}
+              </span>
+            </li>
+          )
+        })}
+      </ul>
+    )
+  }
   return (
     <Section id="commits" title={t("detail.rail.suspectCommits")}>
-      {firstReleaseVersion === undefined ? (
-        <span className="text-link">{t("detail.rail.noReleases")}</span>
-      ) : commits.isPending ? (
-        <Skeleton className="h-8 w-full" />
-      ) : commits.isLoadingError ? (
-        <QueryError
-          onRetry={() => {
-            void commits.refetch()
-          }}
-        />
-      ) : commits.data.commits.length === 0 ? (
-        <span className="text-link">{t("detail.rail.noSuspectCommits")}</span>
-      ) : (
-        <ul className="flex flex-col gap-2">
-          {commits.data.commits.map((commit) => {
-            const author = commitAuthor(commit)
-            return (
-              <li key={`${commit.repository}:${commit.id}`} className="flex flex-col gap-0.5">
-                <CommitHeading commit={commit} />
-                <span className="truncate text-xs text-muted-foreground">
-                  {author === "" ? commit.repository : `${author} · ${commit.repository}`}
-                </span>
-              </li>
-            )
-          })}
-        </ul>
-      )}
+      {content}
     </Section>
   )
 }
@@ -115,55 +121,61 @@ function ActivitySection({
   const { t, i18n } = useTranslation("issues")
   const { t: tc } = useTranslation("common")
   const activities = useInfiniteQuery(issueQueries.activities(projectId, issueId))
-  const memberById = new Map(members.map((member) => [member.id, member.name] as const))
-  const memberName = (id: string) => memberById.get(id) ?? id
-
+  const records = activities.data?.pages.flatMap((page) => page.activities) ?? []
+  let content: ReactNode
+  if (activities.isPending) {
+    content = <Skeleton className="h-12 w-full" />
+  } else if (activities.isLoadingError) {
+    content = (
+      <QueryError
+        onRetry={() => {
+          void activities.refetch()
+        }}
+      />
+    )
+  } else if (records.length === 0) {
+    content = (
+      <Empty>
+        <EmptyHeader>
+          <EmptyTitle>{t("detail.activity.empty")}</EmptyTitle>
+        </EmptyHeader>
+      </Empty>
+    )
+  } else {
+    const memberById = new Map(members.map((member) => [member.id, member.name] as const))
+    const memberName = (id: string) => memberById.get(id) ?? id
+    content = (
+      <div className="flex flex-col gap-3">
+        <ul className="flex flex-col gap-3">
+          {records.map((record) => {
+            const text = describeIssueActivity(record, memberName, t, tc)
+            if (text === null) return null
+            return (
+              <li
+                key={record.position.id}
+                className="console-issue-detail-activity-row grid items-start gap-2"
+              >
+                <span
+                  className="mx-2 my-1.75 size-2 rounded-full bg-border-strong"
+                  aria-hidden="true"
+                />
+                <div className="flex flex-col gap-0.5">
+                  <p className="text-muted-foreground">{text}</p>
+                  <p className="text-muted-foreground">
+                    {formatRelativeTime(record.position.occurredAt, i18n.language, "short")}
+                  </p>
+                </div>
+              </li>
+            )
+          })}
+        </ul>
+        <LoadMoreButton query={activities} label={t("detail.rail.expand")} />
+      </div>
+    )
+  }
   return (
     <Section id="activity" title={t("detail.rail.activity")}>
-      {activities.isPending ? (
-        <Skeleton className="h-12 w-full" />
-      ) : activities.isLoadingError ? (
-        <QueryError
-          onRetry={() => {
-            void activities.refetch()
-          }}
-        />
-      ) : activities.data.pages.every((page) => page.activities.length === 0) ? (
-        <Empty>
-          <EmptyHeader>
-            <EmptyTitle>{t("detail.activity.empty")}</EmptyTitle>
-          </EmptyHeader>
-        </Empty>
-      ) : (
-        <div className="flex flex-col gap-3">
-          <ul className="flex flex-col gap-3">
-            {activities.data.pages
-              .flatMap((page) => page.activities)
-              .map((record) => {
-                const text = describeIssueActivity(record, memberName, t, tc)
-                if (text === null) return null
-                return (
-                  <li
-                    key={record.position.id}
-                    className="console-issue-detail-activity-row grid items-start gap-2"
-                  >
-                    <span
-                      className="mx-2 my-1.75 size-2 rounded-full bg-border-strong"
-                      aria-hidden="true"
-                    />
-                    <div className="flex flex-col gap-0.5">
-                      <p className="text-muted-foreground">{text}</p>
-                      <p className="text-muted-foreground">
-                        {formatRelativeTime(record.position.occurredAt, i18n.language, "short")}
-                      </p>
-                    </div>
-                  </li>
-                )
-              })}
-          </ul>
-          <LoadMoreButton query={activities} label={t("detail.rail.expand")} />
-        </div>
-      )}
+      {content}
     </Section>
   )
 }
@@ -181,47 +193,53 @@ function MergedIssuesSection({
   const mergedQuery = useQuery(issueQueries.merges(projectId, issueId))
   const unmerge = useUnmergeIssue(projectId, issueId)
 
+  let content: ReactNode
+  if (mergedQuery.isPending) {
+    content = <Skeleton className="h-8 w-full" />
+  } else if (mergedQuery.isLoadingError) {
+    content = (
+      <QueryError
+        onRetry={() => {
+          void mergedQuery.refetch()
+        }}
+      />
+    )
+  } else if (mergedQuery.data.merged.length === 0) {
+    content = <span className="text-link">{t("detail.rail.noMerged")}</span>
+  } else {
+    content = (
+      <ul className="flex flex-col gap-2">
+        {mergedQuery.data.merged.map((merged) => (
+          <li key={merged.id} className="flex items-center justify-between gap-2">
+            <span className="min-w-0 truncate" title={merged.title}>
+              {merged.title}
+            </span>
+            {canWrite && (
+              <Button
+                size="xs"
+                variant="outline"
+                disabled={unmerge.isPending}
+                onClick={() => {
+                  unmerge.mutate(
+                    merged.id,
+                    mutationToast({
+                      success: t("detail.rail.unmerged"),
+                      error: t("detail.rail.unmergeError"),
+                    }),
+                  )
+                }}
+              >
+                {t("detail.rail.unmerge")}
+              </Button>
+            )}
+          </li>
+        ))}
+      </ul>
+    )
+  }
   return (
     <Section id="merged" title={t("detail.rail.merged")}>
-      {mergedQuery.isPending ? (
-        <Skeleton className="h-8 w-full" />
-      ) : mergedQuery.isLoadingError ? (
-        <QueryError
-          onRetry={() => {
-            void mergedQuery.refetch()
-          }}
-        />
-      ) : mergedQuery.data.merged.length === 0 ? (
-        <span className="text-link">{t("detail.rail.noMerged")}</span>
-      ) : (
-        <ul className="flex flex-col gap-2">
-          {mergedQuery.data.merged.map((merged) => (
-            <li key={merged.id} className="flex items-center justify-between gap-2">
-              <span className="min-w-0 truncate" title={merged.title}>
-                {merged.title}
-              </span>
-              {canWrite && (
-                <Button
-                  size="xs"
-                  variant="outline"
-                  disabled={unmerge.isPending}
-                  onClick={() => {
-                    unmerge.mutate(
-                      merged.id,
-                      mutationToast({
-                        success: t("detail.rail.unmerged"),
-                        error: t("detail.rail.unmergeError"),
-                      }),
-                    )
-                  }}
-                >
-                  {t("detail.rail.unmerge")}
-                </Button>
-              )}
-            </li>
-          ))}
-        </ul>
-      )}
+      {content}
     </Section>
   )
 }

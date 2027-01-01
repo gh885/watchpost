@@ -173,7 +173,7 @@ export function TransactionEventsTable({
       retryLabel={t("summary.events.retry")}
       emptyTitle={t("summary.events.empty")}
       emptyDescription={t("summary.events.emptyDescription")}
-      {...(onRetry !== undefined ? { onRetry } : {})}
+      onRetry={onRetry}
     />
   )
 }

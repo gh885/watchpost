@@ -90,6 +90,31 @@ export function IssueTagDrawer({
     ),
   )
   const tags = query.data?.tags ?? []
+  let results
+  if (query.isPending) {
+    results = <QueryPendingSkeleton />
+  } else if (query.isLoadingError) {
+    results = (
+      <QueryError
+        onRetry={() => {
+          void query.refetch()
+        }}
+      />
+    )
+  } else if (tags.length === 0) {
+    results = (
+      <Empty>
+        <EmptyHeader>
+          <EmptyTitle>{t("detail.tags.empty")}</EmptyTitle>
+          <EmptyDescription>{t("detail.tags.emptyDescription")}</EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    )
+  } else if (tagKey === undefined) {
+    results = <TagOverviewGrid tags={tags} onSelectTag={onTagKeyChange} />
+  } else {
+    results = <TagValuesTable tag={tags[0]} />
+  }
   const sortDescending = tagSort.startsWith("-")
   const sortField = sortDescending ? tagSort.slice(1) : tagSort
 
@@ -174,28 +199,7 @@ export function IssueTagDrawer({
             </div>
           </div>
           <ScrollArea className="min-h-0 flex-1">
-            <div className="px-4 pb-4">
-              {query.isPending ? (
-                <QueryPendingSkeleton />
-              ) : query.isLoadingError ? (
-                <QueryError
-                  onRetry={() => {
-                    void query.refetch()
-                  }}
-                />
-              ) : query.data.tags.length === 0 ? (
-                <Empty>
-                  <EmptyHeader>
-                    <EmptyTitle>{t("detail.tags.empty")}</EmptyTitle>
-                    <EmptyDescription>{t("detail.tags.emptyDescription")}</EmptyDescription>
-                  </EmptyHeader>
-                </Empty>
-              ) : tagKey === undefined ? (
-                <TagOverviewGrid tags={query.data.tags} onSelectTag={onTagKeyChange} />
-              ) : (
-                <TagValuesTable tag={query.data.tags[0]} />
-              )}
-            </div>
+            <div className="px-4 pb-4">{results}</div>
           </ScrollArea>
           <p className="m-0 shrink-0 border-t px-4 py-2 text-xs text-muted-foreground">
             {t("detail.tags.results", {

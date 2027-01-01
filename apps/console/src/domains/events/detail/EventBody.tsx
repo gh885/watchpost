@@ -53,24 +53,21 @@ export function EventBody({
   const unknown = t("detail.event.unknown")
   const trace = traceFrom(event.raw)
   const handledValue = handledFrom(event.raw)
-  const handled =
-    handledValue === undefined
-      ? "--"
-      : handledValue
-        ? t("detail.event.handledYes")
-        : t("detail.event.handledNo")
+  let handled = "--"
+  if (handledValue !== undefined) {
+    handled = handledValue ? t("detail.event.handledYes") : t("detail.event.handledNo")
+  }
   const tracePreviewId = Option.getOrNull(
     Option.flatMap(Option.fromUndefinedOr(trace.traceId), decodeTraceIdOption),
   )
   const spanId = Option.flatMap(Option.fromUndefinedOr(trace.spanId), decodeSpanIdOption)
-  const jumpLinks = [
+  const jumpLinks: [id: string, label: string][] = [
     ["highlights", t("detail.event.highlights")],
     ["stack-trace", t("detail.event.stackTrace")],
     ["breadcrumbs", t("detail.event.breadcrumbs")],
-    ...(tracePreviewId === null ? [] : [["trace", t("detail.event.trace")] as const]),
-    ["tags", t("detail.event.tags")],
-    ["context", t("detail.event.context")],
-  ] as const
+  ]
+  if (tracePreviewId !== null) jumpLinks.push(["trace", t("detail.event.trace")])
+  jumpLinks.push(["tags", t("detail.event.tags")], ["context", t("detail.event.context")])
   const chips = [
     ["platform", data.platform, IconTerminal],
     ["release", data.release, IconTag],

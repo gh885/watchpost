@@ -27,7 +27,8 @@ export const releasesHandlers = HttpApiBuilder.group(api, "releases", (handlers)
       }) {
         const { projectId, version } = params
         const releaseId = yield* requireFound(store.find(projectId, version), RELEASE_NOT_FOUND)
-        return Record.singleton(key, [...(yield* load(releaseId, projectId))])
+        const items = yield* load(releaseId, projectId)
+        return Record.singleton(key, items)
       })
 
     return handlers.handleAll({
@@ -60,7 +61,8 @@ export const releasesHandlers = HttpApiBuilder.group(api, "releases", (handlers)
         params: { projectId, issueId: rawIssueId },
       }) {
         const issueId = yield* issues.resolveId(projectId, rawIssueId)
-        return { releases: [...(yield* store.issueReleases(projectId, issueId))] }
+        const releases = yield* store.issueReleases(projectId, issueId)
+        return { releases }
       }),
     })
   }),

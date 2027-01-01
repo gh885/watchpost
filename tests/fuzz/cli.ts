@@ -1,8 +1,10 @@
 import { randomInt } from "node:crypto"
 import { parseArgs } from "node:util"
 
+import type { Types } from "effect"
+
 import { runFuzzTarget } from "./engine/runner.ts"
-import type { FuzzSummary } from "./engine/target.ts"
+import type { FuzzRunConfig, FuzzSummary } from "./engine/target.ts"
 import { findFuzzTarget, FUZZ_TARGETS } from "./targets/registry.ts"
 
 const write = (line: string): void => {
@@ -130,20 +132,19 @@ const main = async (): Promise<void> => {
       : parseNonNegativeInt(values["max-bytes"], 65_536, "--max-bytes")
 
   let failed = false
-  for (let index = 0; index < targetNames.length; index++) {
-    const targetName = targetNames[index]
-    if (targetName === undefined) continue
-    const summary = await runFuzzTarget({
+  for (const [index, targetName] of targetNames.entries()) {
+    const config: Types.Mutable<FuzzRunConfig> = {
       targetName,
       durationSeconds,
       maxRuns,
       seed: (baseSeed + index) >>> 0,
-      ...(timeoutMs === undefined ? {} : { timeoutMs }),
-      ...(maxInputBytes === undefined ? {} : { maxInputBytes }),
-      ...(values.corpus === undefined ? {} : { corpusDir: `${values.corpus}/${targetName}` }),
       artifactsDir: values["artifacts-dir"],
-      ...(values.repro === undefined ? {} : { reproFile: values.repro }),
-    })
+    }
+    if (timeoutMs !== undefined) config.timeoutMs = timeoutMs
+    if (maxInputBytes !== undefined) config.maxInputBytes = maxInputBytes
+    if (values.corpus !== undefined) config.corpusDir = `${values.corpus}/${targetName}`
+    if (values.repro !== undefined) config.reproFile = values.repro
+    const summary = await runFuzzTarget(config)
     formatSummary(summary)
     if (summary.failure !== undefined) failed = true
   }

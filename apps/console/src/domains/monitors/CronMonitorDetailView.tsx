@@ -163,8 +163,8 @@ function CheckInsTab({
 }: {
   readonly projectId: ProjectId
   readonly monitor: CronMonitor
-  readonly environment?: string
-  readonly status?: CheckInStatus
+  readonly environment: string | undefined
+  readonly status: CheckInStatus | undefined
   readonly onEnvironmentChange: (value: string | undefined) => void
   readonly onStatusChange: (value: CheckInStatus | undefined) => void
 }) {
@@ -302,7 +302,7 @@ function IncidentsTab({
 }: {
   readonly projectId: ProjectId
   readonly monitor: CronMonitor
-  readonly environment?: string
+  readonly environment: string | undefined
 }) {
   const query = useInfiniteQuery(monitorQueries.incidents(projectId, monitor.id, environment))
   const items = query.data?.pages.flatMap((page) => page.incidents) ?? []
@@ -363,18 +363,14 @@ export function CronMonitorDetailView({
           <CheckInsTab
             projectId={projectId}
             monitor={monitor}
-            {...(environment !== undefined ? { environment } : {})}
-            {...(status !== undefined ? { status } : {})}
+            environment={environment}
+            status={status}
             onEnvironmentChange={setEnvironment}
             onStatusChange={setStatus}
           />
         </TabsContent>
         <TabsContent value="incidents">
-          <IncidentsTab
-            projectId={projectId}
-            monitor={monitor}
-            {...(environment !== undefined ? { environment } : {})}
-          />
+          <IncidentsTab projectId={projectId} monitor={monitor} environment={environment} />
         </TabsContent>
         <TabsContent value="deliveries">
           <DeliveriesTab projectId={projectId} monitor={monitor} />

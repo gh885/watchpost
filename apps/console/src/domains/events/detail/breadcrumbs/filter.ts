@@ -12,9 +12,9 @@ export function breadcrumbFilterOptions(
   const types = [...new Set(crumbs.map((crumb) => filterTypeKey(crumb.type)))].toSorted(
     (left, right) => typeFilterLabel(left, t).localeCompare(typeFilterLabel(right, t)),
   )
-  const levels = [
-    ...new Set(crumbs.flatMap((crumb) => (Option.isSome(crumb.level) ? [crumb.level.value] : []))),
-  ].toSorted((left, right) => left.localeCompare(right))
+  const levels = [...new Set(crumbs.flatMap((crumb) => Option.toArray(crumb.level)))].toSorted(
+    (left, right) => left.localeCompare(right),
+  )
   return [
     ...types.map((type): FilterOption => ({
       kind: "type",

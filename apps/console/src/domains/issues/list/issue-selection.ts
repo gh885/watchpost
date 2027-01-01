@@ -61,9 +61,8 @@ export function useIssueReadState(key: string) {
   const [ids, , updateIds] = useStoredState(key, parseReadIds, serializeReadIds, EMPTY_READ_IDS)
   const read = new Set(ids)
   const markRead = (nextIds: IssueId | readonly IssueId[]) => {
-    updateIds((previous) => [
-      ...new Set([...(typeof nextIds === "string" ? [nextIds] : nextIds), ...previous]),
-    ])
+    const recent = typeof nextIds === "string" ? [nextIds] : nextIds
+    updateIds((previous) => [...new Set([...recent, ...previous])])
   }
   return { read, markRead }
 }

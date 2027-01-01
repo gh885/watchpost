@@ -4,12 +4,13 @@ import {
   EventIdSchema,
   RAW_EVENT_VERSION,
   type Event,
+  type ExceptionValue,
   type Frame,
   type ProjectEvent,
   type RawEvent,
 } from "@watchpost/events"
 import { ProjectIdSchema } from "@watchpost/wire"
-import { Option, Schema } from "effect"
+import { Option, Schema, type Types } from "effect"
 
 import { VENDOR_MARKERS, describe as describeEvent, eventColumns, normalize } from "../src/index.ts"
 import { REDACTED_TEXT } from "../src/normalize/scrub/regexes.ts"
@@ -363,11 +364,11 @@ describe("normalize 归一化与 raw 合并/脱敏", () => {
       },
     )
 
-    const manyValues = Array.from({ length: 12 }, (_, index) => ({
+    const manyValues: ExceptionValue[] = Array.from({ length: 11 }, (_, index) => ({
       type: `Err${index}`,
       value: `detail ${index}`,
-      ...(index === 11 ? { stacktrace: { frames: manyFrames } } : {}),
     }))
+    manyValues.push({ type: "Err11", value: "detail 11", stacktrace: { frames: manyFrames } })
 
     const normalized = normalize(makeProjectEvent({ exception: { values: manyValues } }), {
       now: 1_700_000_000,
@@ -404,23 +405,13 @@ describe("describe 与 eventColumns 领域投影边界", () => {
       transaction: OptionalTextSchema,
     },
     ({ type, excType, excValue, transaction }) => {
-      const event: Event = {
-        type,
-        event_id: EVENT_ID,
-        timestamp: 1_700_000_000,
-        ...(transaction === undefined ? {} : { transaction }),
-        ...(excType === undefined && excValue === undefined
-          ? {}
-          : {
-              exception: {
-                values: [
-                  {
-                    ...(excType === undefined ? {} : { type: excType }),
-                    ...(excValue === undefined ? {} : { value: excValue }),
-                  },
-                ],
-              },
-            }),
+      const event: Types.Mutable<Event> = { type, event_id: EVENT_ID, timestamp: 1_700_000_000 }
+      if (transaction !== undefined) event.transaction = transaction
+      if (excType !== undefined || excValue !== undefined) {
+        const exception: Types.Mutable<ExceptionValue> = {}
+        if (excType !== undefined) exception.type = excType
+        if (excValue !== undefined) exception.value = excValue
+        event.exception = { values: [exception] }
       }
       const descriptor = describeEvent(event)
       assert.isAbove(descriptor.title.length, 0)
@@ -438,13 +429,12 @@ describe("describe 与 eventColumns 领域投影边界", () => {
       ).check(Schema.isMaxLength(10)),
     },
     ({ shape, pairs }) => {
-      const tags =
-        shape === "object"
-          ? Object.fromEntries(pairs)
-          : shape === "tuples"
-            ? pairs
-            : pairs.map(([key, value]) => ({ key, value }))
-      const raw: RawEvent = { tags }
+      const tags = {
+        object: () => Object.fromEntries(pairs),
+        tuples: () => pairs,
+        records: () => pairs.map(([key, value]) => ({ key, value })),
+      }
+      const raw: RawEvent = { tags: tags[shape]() }
       const columns = eventColumns(raw)
       for (const [key, value] of Object.entries(columns.tags)) {
         assert.isAbove(key.length, 0)

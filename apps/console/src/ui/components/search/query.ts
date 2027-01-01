@@ -308,15 +308,12 @@ export function resolveTabs({
     id: `section-${index}`,
     label: section.label ?? section.keys.map((item) => item.key).join(", "),
   }))
-  const tabs: SearchTabEntry[] = [
-    ...(hasRecents ? [{ id: "recent", label: recentTabLabel }] : []),
+  const tabs: [SearchTabEntry, ...SearchTabEntry[]] = [
     { id: "all", label: allTabLabel },
     ...sectionTabs,
   ]
-  const preferredTab = selectedTab ?? (hasRecents ? "recent" : "all")
-  const activeTab = tabs.some((entry) => entry.id === preferredTab)
-    ? preferredTab
-    : (tabs[0]?.id ?? "all")
+  if (hasRecents) tabs.unshift({ id: "recent", label: recentTabLabel })
+  const activeTab = tabs.find((entry) => entry.id === selectedTab)?.id ?? tabs[0].id
   return { tabs, activeTab }
 }
 

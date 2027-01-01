@@ -32,20 +32,17 @@ function AuditLogRoute() {
       <PageHeader title={t("audit.title")} />
       <SettingsPage>
         <SettingsCard title={t("audit.title")} description={t("audit.description")}>
-          {query.isPending ? (
-            <QueryPendingSkeleton />
-          ) : query.isError ? (
-            <QueryError onRetry={() => void query.refetch()} />
-          ) : entries.length === 0 ? (
+          {query.isPending && <QueryPendingSkeleton />}
+          {query.isError && <QueryError onRetry={() => void query.refetch()} />}
+          {query.isSuccess && entries.length === 0 && (
             <Empty>
               <EmptyHeader>
                 <EmptyTitle>{t("audit.empty.title")}</EmptyTitle>
                 <EmptyDescription>{t("audit.empty.description")}</EmptyDescription>
               </EmptyHeader>
             </Empty>
-          ) : (
-            <AuditLogTable entries={entries} />
           )}
+          {query.isSuccess && entries.length > 0 && <AuditLogTable entries={entries} />}
           {entries.length > 0 ? (
             <div className="p-4">
               <LoadMoreButton query={query} label={t("audit.loadMore")} />

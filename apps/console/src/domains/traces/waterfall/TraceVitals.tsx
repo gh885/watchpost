@@ -119,12 +119,11 @@ export function TraceVitalLine({
 
 export function TraceVitalPill({ vital }: { readonly vital: PlacedVital }) {
   const { t } = useTranslation("issues")
-  const name =
-    vital.key === "lcp"
-      ? t("detail.trace.vital.lcp")
-      : vital.key === "fcp"
-        ? t("detail.trace.vital.fcp")
-        : t("detail.trace.vital.ttfb")
+  const name = {
+    lcp: t("detail.trace.vital.lcp"),
+    fcp: t("detail.trace.vital.fcp"),
+    ttfb: t("detail.trace.vital.ttfb"),
+  }[vital.key]
   const label = t("detail.trace.vital.tooltip", {
     name,
     value: formatTraceDuration(vital.valueMs),

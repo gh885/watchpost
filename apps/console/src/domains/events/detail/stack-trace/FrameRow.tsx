@@ -23,10 +23,8 @@ import {
 function FrameDetails({ frame }: { readonly frame: Frame }) {
   const { t } = useTranslation("issues")
   const pre = frame.pre_context ?? []
-  const lines =
-    frame.context_line === undefined
-      ? []
-      : [...pre, frame.context_line, ...(frame.post_context ?? [])]
+  const post = frame.post_context ?? []
+  const lines = frame.context_line === undefined ? [] : [...pre, frame.context_line, ...post]
   const first = (frame.lineno ?? pre.length + 1) - pre.length
   const highlighted = useHighlightedCode(
     lines.join("\n"),

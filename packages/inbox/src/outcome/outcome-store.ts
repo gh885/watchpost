@@ -2,7 +2,7 @@ import type { CorruptError, UnavailableError } from "@watchpost/failure"
 import { Db, atDatabase, deleteInBatches, epochIntervals, toDate } from "@watchpost/postgres"
 import { type ProjectId, ProjectIdSchema } from "@watchpost/wire"
 import { and, asc, eq, gte, inArray, lt, sql } from "drizzle-orm"
-import { Context, Effect, Option, Layer, Schema } from "effect"
+import { Context, Effect, Option, Order, Layer, Schema } from "effect"
 
 import {
   type DataCategory,
@@ -95,9 +95,7 @@ const aggregateDeltas = (deltas: readonly OutcomeBucketDelta[]): readonly Aggreg
       })
     }
   }
-  return [...merged.values()].toSorted((left, right) =>
-    left.key < right.key ? -1 : left.key > right.key ? 1 : 0,
-  )
+  return [...merged.values()].toSorted((left, right) => Order.String(left.key, right.key))
 }
 
 const recordDeltas = Effect.fn("OutcomeStore.recordDeltas")(function* (
@@ -179,17 +177,13 @@ const series = Effect.fn("OutcomeStore.series")(function* (query: UsageSeriesQue
     const hasProject = query.groupBy.includes("project")
     for (const row of rows) {
       const normalizedCategory = normalizeDataCategory(row.category)
-      const key = query.groupBy
-        .map((dim) =>
-          dim === "project"
-            ? row.projectId
-            : dim === "category"
-              ? normalizedCategory
-              : dim === "outcome"
-                ? row.outcome
-                : row.reason,
-        )
-        .join("\u0000")
+      const dimensions = {
+        project: row.projectId,
+        category: normalizedCategory,
+        outcome: row.outcome,
+        reason: row.reason,
+      }
+      const key = query.groupBy.map((dim) => dimensions[dim]).join("\u0000")
       let group = groups.get(key)
       if (group === undefined) {
         group = {
@@ -300,7 +294,7 @@ export class OutcomeStore extends Context.Service<
           end: window.end,
           intervalSeconds: window.bucketSeconds,
           groupBy: ["outcome"],
-          categories: Option.isSome(window.category) ? [window.category.value] : [],
+          categories: Option.toArray(window.category),
         })
         const buckets = result.intervals.map((start) => ({
           start,

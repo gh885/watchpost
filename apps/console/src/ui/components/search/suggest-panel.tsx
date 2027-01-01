@@ -45,7 +45,7 @@ export function SearchSuggestPanel({
                   value={suggestion}
                   data-slot="search-bar-option"
                 >
-                  {suggestion.kind === "recent" ? (
+                  {suggestion.kind === "recent" && (
                     <span
                       data-slot="search-bar-option-label"
                       className="flex min-w-0 items-center gap-2"
@@ -53,7 +53,8 @@ export function SearchSuggestPanel({
                       <IconClock aria-hidden="true" className="size-3.5 shrink-0" />
                       <span className="truncate">{suggestion.query}</span>
                     </span>
-                  ) : suggestion.kind === "key" ? (
+                  )}
+                  {suggestion.kind === "key" && (
                     <>
                       <span data-slot="search-bar-option-label">
                         {suggestion.filterKey.label ?? suggestion.filterKey.key}
@@ -71,7 +72,8 @@ export function SearchSuggestPanel({
                         {suggestion.filterKey.type ?? "string"}
                       </span>
                     </>
-                  ) : (
+                  )}
+                  {suggestion.kind === "value" && (
                     <>
                       <span data-slot="search-bar-option-label">
                         <span data-slot="search-bar-option-key" className="text-muted-foreground">

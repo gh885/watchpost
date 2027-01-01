@@ -111,12 +111,10 @@ const userConditionExpiredOnEvent = Effect.fnUntraced(function* (context: Ignore
     .from(source)
     .where(condition)
     .pipe(atDatabase)
-  const total = (row?.value ?? 0) + (includeCurrent && row?.hasCurrent !== true ? 1 : 0)
-  const threshold =
-    window === null
-      ? (existing.ignoreState?.usersSeen ?? 0) + existing.ignoreUserCount
-      : existing.ignoreUserCount
-  return total >= threshold
+  let total = row?.value ?? 0
+  if (includeCurrent && row?.hasCurrent !== true) total++
+  const baseline = window === null ? (existing.ignoreState?.usersSeen ?? 0) : 0
+  return total - baseline >= existing.ignoreUserCount
 })
 
 export const ignoreExpiredOnEvent = Effect.fnUntraced(function* (

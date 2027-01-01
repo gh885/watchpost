@@ -105,12 +105,8 @@ export const updateMonitor = Effect.fn("UptimeMonitorStore.update")(function* (
   })
   const actions = yield* encodeAlertActions(input.alert_actions).pipe(atDecode)
   const now = DateTime.toDate(yield* DateTime.now)
-  const nextCheckAt =
-    input.status === "disabled"
-      ? null
-      : existing.status === "disabled" || existing.nextCheckAt === null
-        ? now
-        : existing.nextCheckAt
+  const disabled = input.status === "disabled"
+  const nextCheckAt = existing.status === "disabled" ? now : (existing.nextCheckAt ?? now)
   const [row] = yield* db
     .update(uptimeMonitors)
     .set({
@@ -130,8 +126,8 @@ export const updateMonitor = Effect.fn("UptimeMonitorStore.update")(function* (
       downtimeThreshold: input.downtime_threshold,
       recoveryThreshold: input.recovery_threshold,
       alertActions: actions,
-      nextCheckAt,
-      ...(input.status === "disabled" ? { leaseUntil: null } : {}),
+      nextCheckAt: disabled ? null : nextCheckAt,
+      leaseUntil: disabled ? null : undefined,
       updatedAt: now,
     })
     .where(uptimeTarget(projectId, monitorId))

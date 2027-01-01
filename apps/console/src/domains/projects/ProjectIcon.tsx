@@ -7,21 +7,27 @@ const PLATFORM_ICONS: ReadonlySet<string> = new Set([
   "default",
 ])
 
+const ICON_SIZES = {
+  sm: { dimensions: 12, className: "size-3" },
+  default: { dimensions: 14, className: "size-3.5" },
+  lg: { dimensions: 18, className: "size-6" },
+}
+
 export function ProjectIcon({
   platform,
   size = "default",
 }: {
   readonly platform: string | undefined
-  readonly size?: "default" | "sm" | "lg"
+  readonly size?: keyof typeof ICON_SIZES
 }) {
   const name = platform === "node" ? "nodejs" : platform
-  const dimensions = size === "lg" ? 18 : size === "sm" ? 12 : 14
+  const { dimensions, className } = ICON_SIZES[size]
   const src =
     name !== undefined && PLATFORM_ICONS.has(name) ? `/icons/${name}.svg` : "/icons/default.svg"
   return (
     <img
       src={src}
-      className={cn("shrink-0", size === "lg" ? "size-6" : size === "sm" ? "size-3" : "size-3.5")}
+      className={cn("shrink-0", className)}
       width={dimensions}
       height={dimensions}
       alt=""

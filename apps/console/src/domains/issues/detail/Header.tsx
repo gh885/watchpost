@@ -67,12 +67,11 @@ export function IssueDetailHeader({
   const disabled = !canWrite || busy || deletePending
   const { heading, message } = splitIssueHeading(issue)
   const location = Option.getOrUndefined(issue.location)?.filename
-  const statusLabel =
-    issue.status === "unresolved"
-      ? t("feed.new")
-      : issue.status === "resolved"
-        ? tc("status.resolved")
-        : tc("status.ignored")
+  const statusLabel = {
+    unresolved: t("feed.new"),
+    resolved: tc("status.resolved"),
+    ignored: tc("status.ignored"),
+  }[issue.status]
   const fmt = numberFormat(i18n.language)
   const copy = (value: string) => void copyWithToast(value, t("feed.copied"), t("feed.copyError"))
   const copyLink = () => {

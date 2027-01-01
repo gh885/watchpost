@@ -105,30 +105,32 @@ export function formatUtcChartTime(seconds: number, locale: string, showTime: bo
   )
 }
 
+const RELATIVE_TIME_UNITS = [
+  { unit: "second", seconds: 1 },
+  { unit: "minute", seconds: 60 },
+  { unit: "hour", seconds: 3600 },
+  { unit: "day", seconds: 86400 },
+  { unit: "month", seconds: 2592000 },
+  { unit: "year", seconds: 31536000 },
+] as const
+
 export function formatRelativeTime(
   seconds: number,
   locale: string,
   unitDisplay: "narrow" | "short" = "narrow",
 ): string {
   const elapsed = Math.max(0, epochSecondsNow() - seconds)
-  const [value, unit] =
-    elapsed < 60
-      ? [Math.floor(elapsed), "second" as const]
-      : elapsed < 3600
-        ? [Math.floor(elapsed / 60), "minute" as const]
-        : elapsed < 86400
-          ? [Math.floor(elapsed / 3600), "hour" as const]
-          : elapsed < 2592000
-            ? [Math.floor(elapsed / 86400), "day" as const]
-            : elapsed < 31536000
-              ? [Math.floor(elapsed / 2592000), "month" as const]
-              : [Math.floor(elapsed / 31536000), "year" as const]
+  let selected: (typeof RELATIVE_TIME_UNITS)[number] = RELATIVE_TIME_UNITS[0]
+  for (const candidate of RELATIVE_TIME_UNITS) {
+    if (elapsed < candidate.seconds) break
+    selected = candidate
+  }
   return numberFormat(locale, {
     style: "unit",
-    unit,
+    unit: selected.unit,
     unitDisplay,
     maximumFractionDigits: 0,
-  }).format(value)
+  }).format(Math.floor(elapsed / selected.seconds))
 }
 
 const BYTE_UNITS = ["B", "KiB", "MiB", "GiB", "TiB"] as const

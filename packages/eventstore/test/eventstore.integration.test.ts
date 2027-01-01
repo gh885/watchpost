@@ -18,7 +18,7 @@ import {
   type ProjectId,
 } from "@watchpost/wire"
 import { and, eq } from "drizzle-orm"
-import { Effect, Option } from "effect"
+import { Effect, Option, Struct } from "effect"
 
 import {
   EventStore,
@@ -52,9 +52,7 @@ const makeProjectEvent = (options: {
     event_id: options.eventId,
     timestamp: options.timestamp,
     level: "error" as const,
-    ...(options.environment !== undefined ? { environment: options.environment } : {}),
-    ...(options.release !== undefined ? { release: options.release } : {}),
-    ...(options.user !== undefined ? { user: options.user } : {}),
+    ...Struct.pick(options, ["environment", "release", "user"]),
     message: { formatted: `Error ${options.eventId}` },
   }
   return {

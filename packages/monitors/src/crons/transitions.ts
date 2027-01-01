@@ -3,7 +3,8 @@ import { CorruptError } from "@watchpost/failure"
 import { atDatabase, atDecode, epochOf, toDate, type Queryable } from "@watchpost/postgres"
 import { ProjectIdSchema, type ProjectId } from "@watchpost/wire"
 import { and, desc, eq, gt, isNull, lte, ne } from "drizzle-orm"
-import { Effect, Result, Schema } from "effect"
+import type { PgUpdateSetSource } from "drizzle-orm/pg-core"
+import { Effect, Option, Result, Schema } from "effect"
 
 import { enqueueMonitorNotifications } from "../notifications/enqueue.ts"
 import {
@@ -73,8 +74,8 @@ const dispatchMonitorEvent = Effect.fnUntraced(function* (
     incident_id: incidentId,
     checkin_id: checkinId,
     checkin_status: input.checkinStatus,
-    ...(input.expectedTime !== null ? { expected_time: input.expectedTime } : {}),
-    ...(input.durationMs !== null ? { duration_ms: input.durationMs } : {}),
+    expected_time: Option.fromNullOr(input.expectedTime),
+    duration_ms: Option.fromNullOr(input.durationMs),
     fired_at: input.firedAt,
   })
 })
@@ -92,19 +93,16 @@ export const advanceEnvironmentSchedule = Effect.fnUntraced(function* (
 ) {
   const shouldAdvance = input.lastCheckin === null || input.lastCheckin <= input.referenceAt
   if (!shouldAdvance && input.status === undefined) return
-  const next = shouldAdvance ? computeNextCheckin(input.referenceAt, config) : undefined
+  const patch: PgUpdateSetSource<typeof cronMonitorEnvironments> = { status: input.status }
+  if (shouldAdvance) {
+    const next = computeNextCheckin(input.referenceAt, config)
+    patch.lastCheckin = toDate(input.checkinAt)
+    patch.nextCheckin = toDate(next.nextCheckin)
+    patch.nextCheckinLatest = toDate(next.nextCheckinLatest)
+  }
   yield* db
     .update(cronMonitorEnvironments)
-    .set({
-      ...(input.status !== undefined ? { status: input.status } : {}),
-      ...(next !== undefined
-        ? {
-            lastCheckin: toDate(input.checkinAt),
-            nextCheckin: toDate(next.nextCheckin),
-            nextCheckinLatest: toDate(next.nextCheckinLatest),
-          }
-        : {}),
-    })
+    .set(patch)
     .where(eq(cronMonitorEnvironments.id, envId))
     .pipe(atDatabase)
 })

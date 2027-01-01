@@ -1,7 +1,7 @@
 import { EventIdSchema, type EventId } from "@watchpost/events"
 import { makeDecoder } from "@watchpost/testing/effect"
 import { fetchHttp, type HttpResult } from "@watchpost/testing/http"
-import { Schema } from "effect"
+import { Schema, Struct } from "effect"
 
 export const RelayAckSchema = Schema.Struct({ id: Schema.NullOr(Schema.String) })
 
@@ -66,7 +66,7 @@ export const errorPayload = (options: {
   timestamp: options.timestamp,
   level: "error",
   environment: options.environment ?? "prod",
-  ...(options.release !== undefined ? { release: options.release } : {}),
+  ...Struct.pick(options, ["release"]),
   ...options.extra,
   exception: {
     values: [{ type: options.type, value: options.value, stacktrace: { frames: options.frames } }],

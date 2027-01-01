@@ -1,6 +1,12 @@
 import { assert, describe, it } from "@effect/vitest"
-import { EventIdSchema, type Event, type RawEvent, type Span } from "@watchpost/events"
-import { Effect, Option, Schema } from "effect"
+import {
+  EventIdSchema,
+  type Event,
+  type RawEvent,
+  type Span,
+  type TraceContext,
+} from "@watchpost/events"
+import { Effect, Option, Schema, type Types } from "effect"
 
 import { SpanIdSchema } from "../src/model.ts"
 import { spansFromTransaction } from "../src/transaction.ts"
@@ -248,13 +254,14 @@ describe("spansFromTransaction 提取不变量", () => {
         const spans: Span[] = childSpecs.map((spec) => {
           const parentSpanId = resolveParentSpanId(spec, rootSpanIdRaw)
           const start = base + spec.startOffset
-          return {
+          const span: Types.Mutable<Span> = {
             span_id: spec.spanId,
-            ...(parentSpanId === undefined ? {} : { parent_span_id: parentSpanId }),
-            ...(spec.op === undefined ? {} : { op: spec.op }),
             start_timestamp: start,
             timestamp: start + spec.endDelta,
           }
+          if (parentSpanId !== undefined) span.parent_span_id = parentSpanId
+          if (spec.op !== undefined) span.op = spec.op
+          return span
         })
         if (duplicateRootInChildren) {
           spans.push({
@@ -264,14 +271,12 @@ describe("spansFromTransaction 提取不变量", () => {
           })
         }
 
-        const event: Event = {
+        const event: Types.Mutable<Event> = {
           type: "transaction",
           event_id: EVENT_ID,
           timestamp: base + rootEndOffset,
           start_timestamp: base + rootStartOffset,
           transaction: "GET /orders",
-          ...(release === undefined ? {} : { release }),
-          ...(environment === undefined ? {} : { environment }),
           measurements: { lcp: 1200 },
           contexts: {
             trace: {
@@ -283,6 +288,8 @@ describe("spansFromTransaction 提取不变量", () => {
           },
           spans,
         }
+        if (release !== undefined) event.release = release
+        if (environment !== undefined) event.environment = environment
         const raw: RawEvent = { tags: { Region: "cn-east" } }
 
         const result = yield* spansFromTransaction(event, raw)
@@ -339,28 +346,18 @@ describe("spansFromTransaction 提取不变量", () => {
     },
     ({ mode, badId, validTrace, validSpan }) =>
       Effect.gen(function* () {
-        const event: Event = {
+        const event: Types.Mutable<Event> = {
           type: "transaction",
           event_id: EVENT_ID,
           timestamp: 1_700_000_000,
-          ...(mode === "missing_context"
-            ? {}
-            : {
-                contexts: {
-                  trace: {
-                    ...(mode === "bad_trace"
-                      ? badId === undefined
-                        ? {}
-                        : { trace_id: badId }
-                      : { trace_id: validTrace }),
-                    ...(mode === "bad_span"
-                      ? badId === undefined
-                        ? {}
-                        : { span_id: badId }
-                      : { span_id: validSpan }),
-                  },
-                },
-              }),
+        }
+        if (mode !== "missing_context") {
+          const traceId = mode === "bad_trace" ? badId : validTrace
+          const spanId = mode === "bad_span" ? badId : validSpan
+          const trace: Types.Mutable<TraceContext> = {}
+          if (traceId !== undefined) trace.trace_id = traceId
+          if (spanId !== undefined) trace.span_id = spanId
+          event.contexts = { trace }
         }
         const failure = yield* Effect.flip(spansFromTransaction(event, {}))
         assert.strictEqual(failure._tag, "InvalidError")

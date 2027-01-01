@@ -2,15 +2,17 @@ import { cn } from "cn"
 import type { ReactNode } from "react"
 import { useTranslation } from "react-i18next"
 
+export type BundleMetaRow = {
+  readonly label: string
+  readonly value: ReactNode
+  readonly className?: string
+}
+
 export function BundleMetaList({
   rows,
   className,
 }: {
-  readonly rows: readonly {
-    readonly label: string
-    readonly value: ReactNode
-    readonly className?: string
-  }[]
+  readonly rows: readonly BundleMetaRow[]
   readonly className?: string
 }) {
   return (

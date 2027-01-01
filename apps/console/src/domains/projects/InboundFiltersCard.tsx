@@ -51,8 +51,6 @@ const decodeCustomRuleLines = Schema.decodeOption(customRuleLinesSchema)
 const sameLines = (left: readonly string[], right: readonly string[]): boolean =>
   left.length === right.length && left.every((value, index) => value === right[index])
 
-type BuiltinFilterKey = "browserExtensions" | "localhost" | "webCrawlers"
-
 type CustomRulesFormValues = {
   readonly allowedDomains: string
   readonly errorMessages: string
@@ -73,55 +71,37 @@ export function BuiltinFiltersCard({
   const update = useUpdateProjectConfig(projectId)
   const { filters } = config.data
 
-  const toggleFilter = (key: BuiltinFilterKey, checked: boolean) => {
-    const patch: InboundFiltersPatch =
-      key === "browserExtensions"
-        ? { browserExtensions: checked }
-        : key === "localhost"
-          ? { localhost: checked }
-          : { webCrawlers: checked }
-    update.mutate(
-      { filters: patch },
-      mutationToast({ success: t("filters.saved"), error: t("filters.saveFailed") }),
-    )
-  }
-
-  const rows: readonly {
-    readonly key: BuiltinFilterKey
-    readonly label: string
-    readonly description: string
-    readonly checked: boolean
-  }[] = [
+  const rows = [
     {
       key: "browserExtensions",
       label: t("filters.builtin.browserExtensions"),
       description: t("filters.builtin.browserExtensionsDescription"),
-      checked: filters.browserExtensions,
     },
     {
       key: "localhost",
       label: t("filters.builtin.localhost"),
       description: t("filters.builtin.localhostDescription"),
-      checked: filters.localhost,
     },
     {
       key: "webCrawlers",
       label: t("filters.builtin.webCrawlers"),
       description: t("filters.builtin.webCrawlersDescription"),
-      checked: filters.webCrawlers,
     },
-  ]
+  ] as const
 
   return (
     <SettingsCard title={t("filters.builtin.title")} description={t("filters.builtin.description")}>
       {rows.map((row) => (
         <SettingsRow key={row.key} label={row.label} description={row.description}>
           <Switch
-            checked={row.checked}
+            checked={filters[row.key]}
             disabled={!canAdmin || update.isPending}
             aria-label={row.label}
             onCheckedChange={(checked) => {
-              toggleFilter(row.key, checked)
+              update.mutate(
+                { filters: { [row.key]: checked } },
+                mutationToast({ success: t("filters.saved"), error: t("filters.saveFailed") }),
+              )
             }}
           />
         </SettingsRow>

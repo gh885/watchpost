@@ -237,7 +237,8 @@ const dateCondition = (
   if (token.filterType === FilterType.RELATIVE_DATE) {
     const relative = token.relativeDate
     if (relative === undefined) return null
-    const sign = token.negated ? (relative.sign === "-" ? "+" : "-") : relative.sign
+    const opposite = relative.sign === "-" ? "+" : "-"
+    const sign = token.negated ? opposite : relative.sign
     return { kind: "date-relative", sign, seconds: relative.seconds }
   }
   if (token.filterType === FilterType.SPECIFIC_DATE) {

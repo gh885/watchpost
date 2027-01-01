@@ -74,9 +74,8 @@ export function SectionNav({ section }: { readonly section: SectionId }) {
         </Button>
       </SidebarHeader>
       <SidebarContent>
-        {section === "issues" ? (
-          <IssueNavigation />
-        ) : section === "events" ? (
+        {section === "issues" && <IssueNavigation />}
+        {section === "events" && (
           <SidebarMenu className="console-section-menu">
             <NavMenuLink to="/events" isActive={pathname === "/events" || pathname === "/events/"}>
               <span>{t("explore.errors")}</span>
@@ -85,9 +84,9 @@ export function SectionNav({ section }: { readonly section: SectionId }) {
               <span>{t("explore.releases")}</span>
             </NavMenuLink>
           </SidebarMenu>
-        ) : section === "settings" ? (
-          <SettingsNavigation />
-        ) : section === "performance" ? (
+        )}
+        {section === "settings" && <SettingsNavigation />}
+        {section === "performance" && (
           <SidebarMenu className="console-section-menu">
             <NavMenuLink
               to="/performance"
@@ -102,7 +101,8 @@ export function SectionNav({ section }: { readonly section: SectionId }) {
               <span>{t("performance.traces")}</span>
             </NavMenuLink>
           </SidebarMenu>
-        ) : section === "monitors" ? (
+        )}
+        {section === "monitors" && (
           <SidebarMenu className="console-section-menu">
             <NavMenuLink
               to="/monitors"
@@ -120,7 +120,8 @@ export function SectionNav({ section }: { readonly section: SectionId }) {
               <span>{t("monitors.uptime")}</span>
             </NavMenuLink>
           </SidebarMenu>
-        ) : (
+        )}
+        {section === "dashboards" && (
           <SidebarMenu className="console-section-menu">
             <NavMenuLink to="/dashboards" isActive>
               <span>{sectionLabel(t, section)}</span>
@@ -201,15 +202,17 @@ function SettingsHeader() {
   const projectId = useParams({ strict: false, select: (params) => params.projectId })
   const { organizationId, organizations } = useActiveOrganization()
   const projects = useProjects(projectId)
-  const name =
-    scope === "project"
-      ? (projects.projects.find((project) => project.projectId === projectId)?.slug ??
-        projectId ??
-        "")
-      : scope === "account"
-        ? settingsScopeLabel(t, "account")
-        : (organizations.find((organization) => organization.id === organizationId)?.name ??
-          t("organization"))
+  let name: string
+  if (scope === "project") {
+    name =
+      projects.projects.find((project) => project.projectId === projectId)?.slug ?? projectId ?? ""
+  } else if (scope === "account") {
+    name = settingsScopeLabel(t, "account")
+  } else {
+    name =
+      organizations.find((organization) => organization.id === organizationId)?.name ??
+      t("organization")
+  }
 
   return (
     <div className="flex min-w-0 flex-1 items-center gap-2 text-sm font-medium">

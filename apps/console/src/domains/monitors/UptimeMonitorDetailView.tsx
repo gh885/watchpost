@@ -141,7 +141,7 @@ function ChecksTab({
 }: {
   readonly projectId: ProjectId
   readonly monitor: UptimeMonitor
-  readonly status?: UptimeCheckStatus
+  readonly status: UptimeCheckStatus | undefined
   readonly onStatusChange: (value: UptimeCheckStatus | undefined) => void
 }) {
   const { t, i18n } = useTranslation("monitors")
@@ -318,7 +318,7 @@ export function UptimeMonitorDetailView({
           <ChecksTab
             projectId={projectId}
             monitor={monitor}
-            {...(status !== undefined ? { status } : {})}
+            status={status}
             onStatusChange={setStatus}
           />
         </TabsContent>

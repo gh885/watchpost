@@ -178,11 +178,12 @@ export function IssueEventPanel({
           onSearchChange({ panel: nextView === "event" ? undefined : nextView })
         }}
         onModeChange={(nextMode) => {
-          const target =
-            nextMode === "recommended" ? undefined : nextMode === "first" ? first : latest
-          if (nextMode === "recommended" || target !== undefined) {
-            onSearchChange({ eventId: target })
+          if (nextMode === "recommended") {
+            onSearchChange({ eventId: undefined })
+            return
           }
+          const eventId = nextMode === "first" ? first : latest
+          if (eventId !== undefined) onSearchChange({ eventId })
         }}
       />
       {view === "events" && (

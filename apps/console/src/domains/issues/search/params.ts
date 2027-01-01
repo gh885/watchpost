@@ -101,8 +101,9 @@ export function issueListFilters(
   search: IssuesSearch,
   query: string,
 ): { readonly range: string; readonly filters: IssueListFilters } {
-  const level =
-    search.view === "errors" ? "error" : search.view === "warnings" ? "warning" : undefined
+  let level: IssueListFilters["level"]
+  if (search.view === "errors") level = "error"
+  if (search.view === "warnings") level = "warning"
   const environments = search.environment?.split(",").filter(Boolean) ?? []
   const range = search.range ?? "7d"
   const customRange =

@@ -6,6 +6,7 @@ import { ArtifactStore } from "@watchpost/artifacts/db"
 import { AuditLogStore } from "@watchpost/audit/db"
 import { AttachmentStore, EventStore, UserFeedbackStore } from "@watchpost/eventstore/db"
 import {
+  type AuthConfig,
   configuredProviders,
   MembershipStore,
   OrganizationStore,
@@ -34,7 +35,7 @@ import {
   webCryptoLayer,
 } from "@watchpost/runtime/runtime"
 import { TraceStore } from "@watchpost/traces/db"
-import { Effect, Layer, Option } from "effect"
+import { Effect, Layer, Option, Struct } from "effect"
 import { HttpMiddleware, HttpRouter } from "effect/http"
 
 import { WebhookPolicy } from "./alerts/handler.ts"
@@ -56,12 +57,8 @@ export type ApiServerOptions = Readonly<
     ApiConfig,
     "authSecret" | "authBaseUrl" | "authConsoleUrl" | "pageSize" | "eventRetentionDays"
   > &
-    Partial<
-      Pick<
-        ApiConfig,
-        "authAllowSignup" | "authSocialProviders" | "exposeDocs" | "allowPrivateWebhookTargets"
-      >
-    > &
+    Partial<Pick<ApiConfig, "authAllowSignup" | "exposeDocs" | "allowPrivateWebhookTargets">> &
+    Pick<AuthConfig, "socialProviders"> &
     Pick<Parameters<typeof httpServeOptions>[0], "disableListenLog" | "disableLogger">
 > & {
   readonly authTrustedOrigins: Readonly<ApiConfig["authTrustedOrigins"]>
@@ -125,7 +122,7 @@ export const apiServerLayer = (options: ApiServerOptions) => {
       Layer.succeed(WebhookPolicy, {
         allowPrivateTargets: options.allowPrivateWebhookTargets ?? false,
       }),
-      authProviders(configuredProviders(Option.fromUndefinedOr(options.authSocialProviders))),
+      authProviders(configuredProviders(Option.fromUndefinedOr(options.socialProviders))),
       eventRetention(options.eventRetentionDays),
       authorization,
       sentryAuthorization,
@@ -136,9 +133,7 @@ export const apiServerLayer = (options: ApiServerOptions) => {
         baseUrl: options.authBaseUrl,
         consoleUrl: options.authConsoleUrl,
         allowSignup: options.authAllowSignup ?? true,
-        ...(options.authSocialProviders !== undefined
-          ? { socialProviders: options.authSocialProviders }
-          : {}),
+        ...Struct.pick(options, ["socialProviders"]),
         trustedOrigins: options.authTrustedOrigins,
       }),
     ),
@@ -152,7 +147,7 @@ export const appLayer = (config: ApiConfig) =>
     authConsoleUrl: config.authConsoleUrl,
     authTrustedOrigins: config.authTrustedOrigins,
     authAllowSignup: config.authAllowSignup,
-    authSocialProviders: config.authSocialProviders,
+    socialProviders: config.authSocialProviders,
     exposeDocs: config.exposeDocs,
     allowPrivateWebhookTargets: config.allowPrivateWebhookTargets,
     pageSize: config.pageSize,

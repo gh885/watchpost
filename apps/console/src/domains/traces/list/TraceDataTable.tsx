@@ -37,7 +37,7 @@ export function TraceDataTable<TData extends RowData>({
   readonly retryLabel: string
   readonly emptyTitle: string
   readonly emptyDescription: string
-  readonly onRetry?: () => void
+  readonly onRetry: (() => void) | undefined
 }) {
   return (
     <DataTable

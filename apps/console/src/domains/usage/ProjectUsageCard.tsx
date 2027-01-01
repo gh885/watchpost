@@ -47,15 +47,9 @@ export function ProjectUsageCard({ projectId }: { readonly projectId: ProjectId 
       }
     >
       <div className="flex flex-col gap-4 p-4">
-        {query.isPending ? (
-          <Skeleton className="h-56 w-full" />
-        ) : query.isLoadingError ? (
-          <QueryError
-            onRetry={() => {
-              void query.refetch()
-            }}
-          />
-        ) : (
+        {query.isPending && <Skeleton className="h-56 w-full" />}
+        {query.isLoadingError && <QueryError onRetry={() => void query.refetch()} />}
+        {query.data !== undefined && (
           <>
             <div className="flex flex-wrap items-center gap-x-6 gap-y-2 text-xs">
               <span className="text-muted-foreground">

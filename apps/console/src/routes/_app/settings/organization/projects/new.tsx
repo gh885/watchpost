@@ -143,18 +143,21 @@ function NewProjectRoute() {
                         label={t("projects.new.teams.label")}
                         description={t("projects.new.teams.description")}
                       >
-                        {({ invalid, describedBy }) =>
-                          teams.isPending ? (
-                            <Skeleton className="h-9 w-full" />
-                          ) : (teams.data ?? []).length === 0 ? (
-                            <span className="text-xs text-muted-foreground">
-                              {t("projects.new.teams.empty")}
-                            </span>
-                          ) : (
+                        {({ invalid, describedBy }) => {
+                          if (teams.isPending) return <Skeleton className="h-9 w-full" />
+                          const availableTeams = teams.data ?? []
+                          if (availableTeams.length === 0) {
+                            return (
+                              <span className="text-xs text-muted-foreground">
+                                {t("projects.new.teams.empty")}
+                              </span>
+                            )
+                          }
+                          return (
                             <div className="rounded-lg border">
                               <ScrollArea className="max-h-32">
                                 <div className="flex flex-col gap-2 px-3 py-2">
-                                  {(teams.data ?? []).map((team) => (
+                                  {availableTeams.map((team) => (
                                     <div key={team.id} className="flex items-center gap-2">
                                       <Checkbox
                                         id={`team-${team.id}`}
@@ -176,7 +179,7 @@ function NewProjectRoute() {
                               </ScrollArea>
                             </div>
                           )
-                        }
+                        }}
                       </field.FieldControl>
                     )
                   }}

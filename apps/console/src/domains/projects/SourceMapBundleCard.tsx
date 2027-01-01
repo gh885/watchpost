@@ -4,7 +4,11 @@ import { Link } from "@tanstack/react-router"
 import type { ArtifactBundle, ProjectId } from "@watchpost/contract"
 import { useTranslation } from "react-i18next"
 
-import { BundleMetaList, DebugIdList } from "#/domains/projects/SourceMapMeta.tsx"
+import {
+  BundleMetaList,
+  DebugIdList,
+  type BundleMetaRow,
+} from "#/domains/projects/SourceMapMeta.tsx"
 import { formatBytes, formatTime } from "#/shared/format.ts"
 import { Badge } from "@/components/ui/badge.tsx"
 import { Button } from "@/components/ui/button.tsx"
@@ -22,6 +26,25 @@ export function SourceMapBundleCard({
   readonly onDelete: (bundleId: string) => void
 }) {
   const { t, i18n } = useTranslation("settings")
+  const rows: BundleMetaRow[] = [
+    {
+      label: t("sourceMaps.uploadId"),
+      value: bundle.bundleId,
+      className: "min-w-0 font-mono text-xs break-all",
+    },
+    {
+      label: t("sourceMaps.debugIds"),
+      value: <DebugIdList debugIds={bundle.debugIds} />,
+      className: "flex min-w-0 flex-wrap gap-1",
+    },
+    { label: t("sourceMaps.size"), value: formatBytes(bundle.size) },
+  ]
+  if (!bundle.hasDebugIds) {
+    rows.push({
+      label: t("sourceMaps.status"),
+      value: <Badge variant="outline">{t("sourceMaps.withoutDebugIds")}</Badge>,
+    })
+  }
   return (
     <Card size="sm">
       <CardHeader className="items-center">
@@ -55,29 +78,7 @@ export function SourceMapBundleCard({
         </CardAction>
       </CardHeader>
       <CardContent className="py-3">
-        <BundleMetaList
-          rows={[
-            {
-              label: t("sourceMaps.uploadId"),
-              value: bundle.bundleId,
-              className: "min-w-0 font-mono text-xs break-all",
-            },
-            {
-              label: t("sourceMaps.debugIds"),
-              value: <DebugIdList debugIds={bundle.debugIds} />,
-              className: "flex min-w-0 flex-wrap gap-1",
-            },
-            { label: t("sourceMaps.size"), value: formatBytes(bundle.size) },
-            ...(bundle.hasDebugIds
-              ? []
-              : [
-                  {
-                    label: t("sourceMaps.status"),
-                    value: <Badge variant="outline">{t("sourceMaps.withoutDebugIds")}</Badge>,
-                  },
-                ]),
-          ]}
-        />
+        <BundleMetaList rows={rows} />
       </CardContent>
     </Card>
   )

@@ -80,7 +80,7 @@ type SpanGraph = {
 const severityRank: Record<Severity, number> = { info: 0, warning: 1, error: 2 }
 
 const severityOf = (candidate: Severity | undefined, next: Severity): Severity =>
-  candidate === undefined ? next : severityRank[next] > severityRank[candidate] ? next : candidate
+  candidate === undefined || severityRank[next] > severityRank[candidate] ? next : candidate
 
 const severityOfLevel = (level: Option.Option<string>): Severity => {
   const value = Option.getOrElse(level, () => "error")
@@ -153,8 +153,10 @@ export const durationPlacement = (
   width: number,
 ): { readonly side: "inside" | "left" | "right"; readonly leftPercent: number } => {
   const end = left + width
-  const side = width >= 70 ? "inside" : end <= 80 ? "right" : left >= 20 ? "left" : "inside"
-  return { side, leftPercent: side === "left" ? left : end }
+  if (width >= 70) return { side: "inside", leftPercent: end }
+  if (end <= 80) return { side: "right", leftPercent: end }
+  if (left >= 20) return { side: "left", leftPercent: left }
+  return { side: "inside", leftPercent: end }
 }
 
 const collapseRows = (rows: readonly PreviewRow[], limit = MAX_ROWS): readonly PreviewRow[] => {

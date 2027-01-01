@@ -59,9 +59,6 @@ const dispatchUptimeNotification = Effect.fnUntraced(function* (
   if (monitor.isMuted || monitor.alertActions.length === 0) return
   const incidentId = yield* decodeIncidentId(incidentIdRaw).pipe(atDecode)
   const checkId = yield* decodeCheckId(checkIdRaw).pipe(atDecode)
-  const reason = Option.getOrUndefined(input.reason)
-  const httpStatusCode = Option.getOrUndefined(input.httpStatusCode)
-  const errorMessage = Option.getOrUndefined(input.errorMessage)
   yield* enqueueMonitorNotifications(db, monitor.alertActions, {
     version: MONITOR_NOTIFICATION_PAYLOAD_VERSION,
     kind: "uptime",
@@ -77,10 +74,10 @@ const dispatchUptimeNotification = Effect.fnUntraced(function* (
     incident_id: incidentId,
     check_id: checkId,
     check_status: input.status,
-    ...(reason !== undefined ? { reason } : {}),
-    ...(httpStatusCode !== undefined ? { http_status_code: httpStatusCode } : {}),
+    reason: input.reason,
+    http_status_code: input.httpStatusCode,
     duration_ms: input.durationMs,
-    ...(errorMessage !== undefined ? { error_message: errorMessage } : {}),
+    error_message: input.errorMessage,
     fired_at: input.checkedAt,
   })
 })

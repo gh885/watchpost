@@ -224,8 +224,8 @@ export const executeRecordCheckIn = Effect.fnUntraced(function* (
         durationMs: computedDuration,
         timeoutAt,
         dateUpdated: toDate(input.receivedAt),
-        ...(Option.isSome(input.traceId) ? { traceId: input.traceId.value } : {}),
-        ...(Option.isSome(input.release) ? { release: input.release.value } : {}),
+        traceId: Option.getOrUndefined(input.traceId),
+        release: Option.getOrUndefined(input.release),
       })
       .where(eq(cronCheckIns.id, existing.id))
       .returning(checkInProjection)

@@ -65,14 +65,12 @@ function CountSubmenu({
   readonly onCustom: () => void
 }) {
   const { t } = useTranslation("issues")
-  const countLabel = (count: number) =>
-    kind === "count"
-      ? count === 1
-        ? t("feed.archive.oneTime")
-        : t("feed.archive.times", { count })
-      : count === 1
-        ? t("feed.archive.oneUser")
-        : t("feed.archive.users", { count })
+  const countLabel = (count: number) => {
+    if (count === 1) return kind === "count" ? t("feed.archive.oneTime") : t("feed.archive.oneUser")
+    return kind === "count"
+      ? t("feed.archive.times", { count })
+      : t("feed.archive.users", { count })
+  }
   const apply = (count: number, window?: number) => {
     onArchive(
       kind === "count"

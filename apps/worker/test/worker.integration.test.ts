@@ -25,6 +25,7 @@ import {
   References,
   Schema,
   Scope,
+  Struct,
 } from "effect"
 
 import { eventConsumer } from "../src/ingest/consumer.ts"
@@ -71,7 +72,7 @@ const makeProjectEvent = (options: {
     timestamp: options.timestamp,
     level: "error" as const,
     environment: "prod",
-    ...(options.release !== undefined ? { release: options.release } : {}),
+    ...Struct.pick(options, ["release"]),
     message: { formatted: options.message ?? "TypeError: worker test" },
   }
   return {
@@ -85,6 +86,7 @@ const makePayload = (event: ProjectEvent, receivedAt: number): EventPayload => (
   version: 1,
   event,
   receivedAt,
+  projectRoot: Option.none(),
   configRevision: 1,
 })
 

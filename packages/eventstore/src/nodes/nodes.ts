@@ -1,7 +1,7 @@
 import { promisify } from "node:util"
 import { deflate, inflate } from "node:zlib"
 
-import { type EventId, type RawEvent, RawEventSchema } from "@watchpost/events"
+import { type EventId, type ProjectEvent, type RawEvent, RawEventSchema } from "@watchpost/events"
 import { CorruptError } from "@watchpost/failure"
 import { type Queryable, atDatabase, atDecode, decodeRow } from "@watchpost/postgres"
 import { and, eq } from "drizzle-orm"
@@ -25,27 +25,17 @@ export const compressNode = Effect.fn("eventstore.compressNode")(function* (raw:
 
 export const putNode = Effect.fn("eventstore.putNode")(function* (
   db: Queryable,
-  entry: {
-    readonly projectId: string
-    readonly eventId: EventId
-    readonly raw: RawEvent
-    readonly receivedAt: Date
-    readonly compressed?: Uint8Array
-  },
+  event: ProjectEvent,
+  receivedAt: Date,
+  compressed?: Uint8Array,
 ) {
-  const data =
-    entry.compressed !== undefined ? Buffer.from(entry.compressed) : yield* compressNode(entry.raw)
+  const data = compressed !== undefined ? Buffer.from(compressed) : yield* compressNode(event.raw)
   yield* db
     .insert(eventNodes)
-    .values({
-      projectId: entry.projectId,
-      eventId: entry.eventId,
-      data,
-      receivedAt: entry.receivedAt,
-    })
+    .values({ projectId: event.project_id, eventId: event.event.event_id, data, receivedAt })
     .onConflictDoUpdate({
       target: [eventNodes.projectId, eventNodes.eventId],
-      set: { data, receivedAt: entry.receivedAt },
+      set: { data, receivedAt },
     })
     .pipe(atDatabase)
 })

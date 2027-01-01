@@ -1,3 +1,5 @@
+import { Option } from "effect"
+
 import { AlertConditionSchema, type AlertCondition } from "../rule/model.ts"
 import type { NotificationPayload } from "./model.ts"
 
@@ -40,7 +42,7 @@ export const formatAlertEmail = (
   payload: NotificationPayload,
   options?: { readonly consoleUrl?: string },
 ): FormattedAlertEmail => {
-  const envTag = payload.environment === undefined ? "" : ` [${payload.environment}]`
+  const envTag = Option.isSome(payload.environment) ? ` [${payload.environment.value}]` : ""
   const conditionText = describeCondition(payload.condition)
   const subject = sanitizeEmailSubject(
     `[Watchpost]${envTag} ${payload.rule.name} - ${conditionText}`,
@@ -57,14 +59,16 @@ export const formatAlertEmail = (
     "",
     `规则: ${payload.rule.name}`,
     `项目: ${payload.project_id}`,
-    ...(payload.environment === undefined ? [] : [`环境: ${payload.environment}`]),
+  ]
+  if (Option.isSome(payload.environment)) bodyLines.push(`环境: ${payload.environment.value}`)
+  bodyLines.push(
     `条件: ${conditionText}`,
     `观测值: ${payload.observed}`,
     `Issue: ${payload.issue_id}`,
     `事件: ${payload.event_id}`,
     `触发时间: ${firedAtIso}`,
-    ...(issueLink === undefined ? [] : ["", `查看详情: ${issueLink}`]),
-  ]
+  )
+  if (issueLink !== undefined) bodyLines.push("", `查看详情: ${issueLink}`)
 
   return { subject, text: bodyLines.join("\n") }
 }

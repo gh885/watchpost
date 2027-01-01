@@ -42,23 +42,16 @@ const alertRuleFieldErrorSchema = Schema.Literals(ALERT_RULE_FIELD_ERROR_VALUES)
 export type AlertRuleFieldErrorKey = typeof alertRuleFieldErrorSchema.Type
 export const isAlertRuleFieldErrorKey = Schema.is(alertRuleFieldErrorSchema)
 
-export const alertRuleNameSchema = trimmedFilteredStringSchema((value) =>
-  value.length === 0
-    ? "nameRequired"
-    : value.length > MAX_ALERT_RULE_NAME_LENGTH
-      ? "nameTooLong"
-      : true,
-)
+export const alertRuleNameSchema = trimmedFilteredStringSchema((value) => {
+  if (value.length === 0) return "nameRequired"
+  return value.length > MAX_ALERT_RULE_NAME_LENGTH ? "nameTooLong" : true
+})
 
-export const alertEnvironmentSchema = trimmedFilteredStringSchema((value) =>
-  value.length === 0
-    ? true
-    : value.length > MAX_ENVIRONMENT_LENGTH
-      ? "environmentTooLong"
-      : isEnvironmentName(value)
-        ? true
-        : "environmentInvalid",
-)
+export const alertEnvironmentSchema = trimmedFilteredStringSchema((value) => {
+  if (value.length === 0) return true
+  if (value.length > MAX_ENVIRONMENT_LENGTH) return "environmentTooLong"
+  return isEnvironmentName(value) ? true : "environmentInvalid"
+})
 
 export const alertThresholdSchema = strictIntForSchema(AlertThresholdSchema, "nonNegativeInteger")
 export const alertWindowSchema = strictIntForSchema(AlertWindowSecondsSchema, "positiveInteger")

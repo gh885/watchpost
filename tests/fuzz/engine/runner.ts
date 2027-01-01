@@ -4,6 +4,8 @@ import { join } from "node:path"
 import { performance } from "node:perf_hooks"
 import { Worker } from "node:worker_threads"
 
+import type { Types } from "effect"
+
 import { findFuzzTarget } from "../targets/registry.ts"
 import { createWatchdogSlot } from "./slot.ts"
 import type { FuzzArtifactRecord, FuzzFailure, FuzzRunConfig, FuzzSummary } from "./target.ts"
@@ -87,18 +89,18 @@ export const runFuzzTarget = (config: FuzzRunConfig): Promise<FuzzSummary> => {
   const slotCapacity = Math.max(maxInputBytes, reproBytes?.byteLength ?? 0, 1024)
   const slot = createWatchdogSlot(slotCapacity)
 
-  const workerData: WorkerInput = {
+  const workerData: Types.Mutable<WorkerInput> = {
     targetName: target.name,
     durationSeconds: config.durationSeconds,
     maxRuns: config.maxRuns,
     seed: config.seed,
     timeoutMs,
     maxInputBytes,
-    ...(config.corpusDir === undefined ? {} : { corpusDir: config.corpusDir }),
-    ...(reproBytes === undefined ? {} : { reproBytes }),
     slotBuffer: slot.buffer,
     slotCapacity,
   }
+  if (config.corpusDir !== undefined) workerData.corpusDir = config.corpusDir
+  if (reproBytes !== undefined) workerData.reproBytes = reproBytes
 
   return new Promise<FuzzSummary>((resolveSummary, rejectSummary) => {
     const started = performance.now()

@@ -77,7 +77,7 @@ export const issueConditions = ({
         ),
     whenSome(options.cursor, (cursor) =>
       sortMetric !== undefined
-        ? sql`(${sortMetric}, ${msTruncated(issues.lastSeen)}, ${issues.id}) < (${cursor.count ?? 0}, ${new Date(cursor.timestamp)}, ${cursor.id}::uuid)`
+        ? sql`(${sortMetric}, ${msTruncated(sortTimestamp)}, ${issues.id}) < (${cursor.count ?? 0}, ${new Date(cursor.timestamp)}, ${cursor.id}::uuid)`
         : msCursorBefore(sortTimestamp, issues.id, cursor.timestamp, cursor.id),
     ),
   ]

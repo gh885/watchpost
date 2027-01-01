@@ -17,8 +17,7 @@ const isEventEnvelopeBody = (body: RequestInit["body"]): boolean => {
 
 const probedFetch: typeof globalThis.fetch = async (input, init) => {
   const response = await globalThis.fetch(input, init)
-  const url =
-    typeof input === "string" ? input : input instanceof URL ? input.toString() : input.url
+  const url = typeof input === "string" || input instanceof URL ? String(input) : input.url
   if (
     activeProbeRequests !== undefined &&
     url.includes("/envelope/") &&

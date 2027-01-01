@@ -29,7 +29,7 @@ export const eventConsumer = (topic: EventTopic, options: IngestConsumerOptions)
           manager.save(event, {
             receivedAt,
             configRevision,
-            projectRoot: Option.fromUndefinedOr(projectRoot),
+            projectRoot,
             complete: Option.some(queue.complete(topic, delivery)),
           }),
           {

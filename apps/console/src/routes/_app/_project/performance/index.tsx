@@ -157,23 +157,15 @@ function OverviewContent({
   const items = transactions.data?.transactions ?? []
   return (
     <>
-      {stats.data === undefined ? (
-        stats.isError ? (
-          <QueryError
-            onRetry={() => {
-              void stats.refetch()
-            }}
-          />
-        ) : (
-          <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
-            {[0, 1, 2].map((key) => (
-              <Skeleton key={key} className="h-44 w-full" />
-            ))}
-          </div>
-        )
-      ) : (
-        <PerformanceWidgets stats={stats.data} />
+      {stats.isPending && (
+        <div className="grid grid-cols-1 gap-4 lg:grid-cols-3">
+          {[0, 1, 2].map((key) => (
+            <Skeleton key={key} className="h-44 w-full" />
+          ))}
+        </div>
       )}
+      {stats.isLoadingError && <QueryError onRetry={() => void stats.refetch()} />}
+      {stats.data !== undefined && <PerformanceWidgets stats={stats.data} />}
       <TransactionsTable
         items={items}
         isLoading={transactions.isPending}

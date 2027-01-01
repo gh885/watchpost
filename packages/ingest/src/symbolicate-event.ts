@@ -1,5 +1,5 @@
 import { normalizeFramePath, type Event, type ProjectEvent, type RawEvent } from "@watchpost/events"
-import { Effect, Option, Schema } from "effect"
+import { Effect, Option, Record, Schema } from "effect"
 
 import type { SymbolicationCache } from "./symbolication/cache.ts"
 import { type DebugImage, isSymbolicated, type SymbolicationIssue } from "./symbolication/model.ts"
@@ -86,10 +86,7 @@ export const symbolicateEvent = Effect.fn("symbolication.symbolicateEvent")(func
   const existing = Schema.is(Schema.Array(Schema.Unknown))(input.raw.errors) ? input.raw.errors : []
   const added = result.issues.map((issue) => ({
     type: issue.code,
-    data: {
-      ...(Option.isSome(issue.filename) ? { filename: issue.filename.value } : {}),
-      ...(Option.isSome(issue.debugId) ? { debug_id: issue.debugId.value } : {}),
-    },
+    data: Record.getSomes({ filename: issue.filename, debug_id: issue.debugId }),
   }))
   return { ...input, event: result.event, raw: { ...input.raw, errors: [...existing, ...added] } }
 })

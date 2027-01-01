@@ -54,9 +54,7 @@ const matchesErrorMessage = (event: Event, patterns: readonly string[]): boolean
     return true
   }
   for (const entry of event.exception?.values ?? []) {
-    const ty = entry.type ?? ""
-    const val = entry.value ?? ""
-    const combined = ty === "" ? val : val === "" ? ty : `${ty}: ${val}`
+    const combined = [entry.type, entry.value].filter(Boolean).join(": ")
     if (combined !== "" && matchesAnyGlob(combined, patterns, { substringLiteral: true })) {
       return true
     }

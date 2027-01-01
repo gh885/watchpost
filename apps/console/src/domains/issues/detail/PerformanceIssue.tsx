@@ -214,6 +214,36 @@ export function PerformanceIssueBody({
     Option.fromUndefinedOr(latest?.evidence_data.offender_span_ids[0]),
     decodeSpanIdOption,
   )
+  let occurrenceList
+  if (occurrences.isPending) {
+    occurrenceList = <QueryPendingSkeleton />
+  } else if (occurrences.isLoadingError) {
+    occurrenceList = (
+      <QueryError
+        onRetry={() => {
+          void occurrences.refetch()
+        }}
+      />
+    )
+  } else if (items.length === 0) {
+    occurrenceList = (
+      <Empty>
+        <EmptyHeader>
+          <EmptyTitle>{t("detail.performance.noOccurrences")}</EmptyTitle>
+          <EmptyDescription>{t("detail.performance.noOccurrencesDescription")}</EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    )
+  } else {
+    occurrenceList = (
+      <>
+        <OccurrencesTable projectId={projectId} occurrences={items} />
+        <div className="p-3">
+          <LoadMoreButton query={occurrences} label={t("detail.performance.loadMore")} />
+        </div>
+      </>
+    )
+  }
   return (
     <div className="mt-3 flex flex-col gap-3">
       <EvidenceSection issue={issue} projectId={projectId} filters={filters} />
@@ -236,31 +266,7 @@ export function PerformanceIssueBody({
             {t("detail.performance.occurrenceCount", { count: issue.count })}
           </span>
         </header>
-        {occurrences.isPending ? (
-          <QueryPendingSkeleton />
-        ) : occurrences.isLoadingError ? (
-          <QueryError
-            onRetry={() => {
-              void occurrences.refetch()
-            }}
-          />
-        ) : items.length === 0 ? (
-          <Empty>
-            <EmptyHeader>
-              <EmptyTitle>{t("detail.performance.noOccurrences")}</EmptyTitle>
-              <EmptyDescription>
-                {t("detail.performance.noOccurrencesDescription")}
-              </EmptyDescription>
-            </EmptyHeader>
-          </Empty>
-        ) : (
-          <>
-            <OccurrencesTable projectId={projectId} occurrences={items} />
-            <div className="p-3">
-              <LoadMoreButton query={occurrences} label={t("detail.performance.loadMore")} />
-            </div>
-          </>
-        )}
+        {occurrenceList}
       </section>
     </div>
   )

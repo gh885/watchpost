@@ -298,8 +298,8 @@ export function DataTable<TFeatures extends TableFeatures, TData extends RowData
       ? leafColumns.reduce((sum, column) => sum + column_getSize(column), 0)
       : undefined
 
-  const statusContent =
-    error ?? (isLoading ? <Spinner /> : rows.length === 0 ? (empty ?? null) : null)
+  const emptyContent = rows.length === 0 ? (empty ?? null) : null
+  const statusContent = error ?? (isLoading ? <Spinner /> : emptyContent)
   const interaction: RowInteraction<TFeatures, TData> = {
     table,
     hasVisibility,
@@ -370,32 +370,33 @@ export function DataTable<TFeatures extends TableFeatures, TData extends RowData
                         meta?.headerClassName,
                       )}
                     >
-                      {header.isPlaceholder ? null : canSort ? (
-                        <button
-                          type="button"
-                          aria-label={sortLabel}
-                          data-slot="data-table-sort-button"
-                          onClick={column_getToggleSortingHandler(column)}
-                          className={cn(
-                            justifyClass(meta?.align),
-                            "inline-flex max-w-full min-w-0 cursor-pointer items-center gap-1 border-0 bg-transparent p-0 outline-none focus-visible:shadow-ring-inset",
-                          )}
-                        >
-                          <span className="truncate">
-                            <table.FlexRender header={header} />
-                          </span>
-                          {sorted !== false ? (
-                            <IconArrow
-                              aria-hidden="true"
-                              direction={sorted === "desc" ? "down" : "up"}
-                              size="xs"
-                              className="shrink-0"
-                            />
-                          ) : null}
-                        </button>
-                      ) : (
-                        <table.FlexRender header={header} />
-                      )}
+                      {!header.isPlaceholder &&
+                        (canSort ? (
+                          <button
+                            type="button"
+                            aria-label={sortLabel}
+                            data-slot="data-table-sort-button"
+                            onClick={column_getToggleSortingHandler(column)}
+                            className={cn(
+                              justifyClass(meta?.align),
+                              "inline-flex max-w-full min-w-0 cursor-pointer items-center gap-1 border-0 bg-transparent p-0 outline-none focus-visible:shadow-ring-inset",
+                            )}
+                          >
+                            <span className="truncate">
+                              <table.FlexRender header={header} />
+                            </span>
+                            {sorted !== false ? (
+                              <IconArrow
+                                aria-hidden="true"
+                                direction={sorted === "desc" ? "down" : "up"}
+                                size="xs"
+                                className="shrink-0"
+                              />
+                            ) : null}
+                          </button>
+                        ) : (
+                          <table.FlexRender header={header} />
+                        ))}
                       {canResize ? (
                         <span
                           role="separator"
@@ -417,34 +418,34 @@ export function DataTable<TFeatures extends TableFeatures, TData extends RowData
               </TableRow>
             ))}
         </TableHeader>
-        {statusContent !== null ? (
-          <TableBody>
-            <TableRow>
-              <TableCell colSpan={columnCount} data-slot="data-table-status-cell">
-                <div className="flex min-h-36 items-center justify-center text-center text-muted-foreground">
-                  {statusContent}
-                </div>
-              </TableCell>
-            </TableRow>
-          </TableBody>
-        ) : virtualize === undefined ? (
-          <TableBody>
-            {rows.map((row) => (
-              <DataTableRow
-                key={row.id}
-                row={row}
-                selected={isRowSelectedNow(row, interaction)}
-                interaction={interaction}
-              />
-            ))}
-          </TableBody>
-        ) : (
+        {virtualize !== undefined && statusContent === null ? (
           <VirtualDataTableBody
             rows={rows}
             columnCount={columnCount}
             virtualize={virtualize}
             interaction={interaction}
           />
+        ) : (
+          <TableBody>
+            {statusContent !== null ? (
+              <TableRow>
+                <TableCell colSpan={columnCount} data-slot="data-table-status-cell">
+                  <div className="flex min-h-36 items-center justify-center text-center text-muted-foreground">
+                    {statusContent}
+                  </div>
+                </TableCell>
+              </TableRow>
+            ) : (
+              rows.map((row) => (
+                <DataTableRow
+                  key={row.id}
+                  row={row}
+                  selected={isRowSelectedNow(row, interaction)}
+                  interaction={interaction}
+                />
+              ))
+            )}
+          </TableBody>
         )}
       </Table>
     </div>

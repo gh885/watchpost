@@ -10,6 +10,7 @@ import {
   type LogLevel,
   Metric,
   References,
+  Struct,
 } from "effect"
 import { Digest, SecureRandom } from "effect/crypto"
 import {
@@ -96,11 +97,7 @@ export const httpServeOptions = <M>(options: {
   readonly middleware?: M
   readonly disableListenLog?: boolean
   readonly disableLogger?: boolean
-}) => ({
-  ...(options.middleware !== undefined ? { middleware: options.middleware } : {}),
-  ...(options.disableListenLog !== undefined ? { disableListenLog: options.disableListenLog } : {}),
-  ...(options.disableLogger !== undefined ? { disableLogger: options.disableLogger } : {}),
-})
+}) => Struct.pick(options, ["middleware", "disableListenLog", "disableLogger"])
 
 export const launch = <
   C extends { readonly logLevel: LogLevel.LogLevel; readonly logFormat?: LogFormat },

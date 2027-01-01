@@ -94,11 +94,8 @@ export const contextTitle = (card: ContextCardView, t: TFunction<"issues">): str
         card.alias === "client_os"
           ? TITLE_LABELS.client_os
           : (TITLE_LABELS[card.type] ?? TITLE_LABELS[card.alias])
-      return translator !== undefined
-        ? translator(t)
-        : card.type === "default"
-          ? card.alias
-          : card.type
+      if (translator !== undefined) return translator(t)
+      return card.type === "default" ? card.alias : card.type
     },
     onSome: (title) => title,
   })

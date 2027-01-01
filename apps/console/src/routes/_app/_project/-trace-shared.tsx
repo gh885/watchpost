@@ -117,12 +117,11 @@ export function createTracePatch<TSearch extends Record<string, unknown>>(
 ) {
   return (next: SearchPatch<TSearch>, keepOffset = false) => {
     void navigate({
-      search: (prev) =>
-        parse({
-          ...prev,
-          ...next,
-          ...(keepOffset ? {} : { offset: undefined }),
-        }),
+      search: (prev) => {
+        const search: Record<string, unknown> = { ...prev, ...next }
+        if (!keepOffset) search.offset = undefined
+        return parse(search)
+      },
       replace: true,
       resetScroll: false,
     })

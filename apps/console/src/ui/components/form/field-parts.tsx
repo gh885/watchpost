@@ -104,11 +104,12 @@ export function FieldShell({
   readonly children: ReactNode
 }) {
   const heading =
-    label === undefined ? null : bindLabel ? (
+    label !== undefined &&
+    (bindLabel ? (
       <FieldLabel htmlFor={meta.inputId}>{label}</FieldLabel>
     ) : (
       <FieldTitle>{label}</FieldTitle>
-    )
+    ))
   const helper =
     description === undefined ? null : (
       <FieldDescription id={meta.descriptionId}>{description}</FieldDescription>

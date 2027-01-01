@@ -1,5 +1,5 @@
 import { type ClientHints as BowserClientHints, parse as parseUserAgent, type Parser } from "bowser"
-import { Option, Predicate } from "effect"
+import { Option, Predicate, Record } from "effect"
 
 import type { Event, RawEvent, User } from "../model.ts"
 import { AUTO_IP_TOKEN, requestHeaderMap } from "../request-headers.ts"
@@ -76,23 +76,13 @@ const toBowserHints = (
   hints: ClientHints,
   brands: readonly Brand[],
 ): BowserClientHints | undefined => {
-  const platform = Option.getOrUndefined(unquoteHint(hints.secChUaPlatform))
-  const platformVersion = Option.getOrUndefined(unquoteHint(hints.secChUaPlatformVersion))
-  const model = Option.getOrUndefined(unquoteHint(hints.secChUaModel))
-  if (
-    brands.length === 0 &&
-    platform === undefined &&
-    platformVersion === undefined &&
-    model === undefined
-  ) {
-    return undefined
-  }
-  return {
-    brands: brands.map(({ brand, version }) => ({ brand, version })),
-    ...(platform === undefined ? {} : { platform }),
-    ...(platformVersion === undefined ? {} : { platformVersion }),
-    ...(model === undefined ? {} : { model }),
-  }
+  const device = Record.getSomes({
+    platform: unquoteHint(hints.secChUaPlatform),
+    platformVersion: unquoteHint(hints.secChUaPlatformVersion),
+    model: unquoteHint(hints.secChUaModel),
+  })
+  if (brands.length === 0 && Record.isEmptyRecord(device)) return undefined
+  return { brands: [...brands], ...device }
 }
 
 const parseOsFromClientHints = (
@@ -210,12 +200,11 @@ const applyInferredIp = (
   clientIp: Option.Option<string>,
 ): { readonly event: Event; readonly raw: RawEvent } => {
   const inferSetting = readInferIpSetting(raw)
-  const rawUser = Predicate.isObject(raw.user) ? raw.user : undefined
-  const currentIp =
-    event.user?.ip_address ??
-    (typeof rawUser?.ip_address === "string" ? rawUser.ip_address : undefined)
-
   if (inferSetting === "never") return stripAutoIp(event, raw)
+
+  const rawUser = Predicate.isObject(raw.user) ? raw.user : undefined
+  const rawIp = rawUser?.ip_address
+  const currentIp = event.user?.ip_address ?? (typeof rawIp === "string" ? rawIp : undefined)
 
   const shouldInfer =
     currentIp === AUTO_IP_TOKEN || (currentIp === undefined && inferSetting === "auto")

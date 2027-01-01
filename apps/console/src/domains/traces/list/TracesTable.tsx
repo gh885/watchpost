@@ -202,7 +202,7 @@ export function TracesTable({
       retryLabel={t("list.retry")}
       emptyTitle={t("list.empty")}
       emptyDescription={t("list.emptyDescription")}
-      {...(onRetry !== undefined ? { onRetry } : {})}
+      onRetry={onRetry}
     />
   )
 }

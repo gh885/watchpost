@@ -67,15 +67,9 @@ export function ProjectFeedbackView({
           className="max-w-sm"
         />
       </div>
-      {query.isPending ? (
-        <QueryPendingSkeleton />
-      ) : query.isLoadingError ? (
-        <QueryError
-          onRetry={() => {
-            void query.refetch()
-          }}
-        />
-      ) : (
+      {query.isPending && <QueryPendingSkeleton />}
+      {query.isLoadingError && <QueryError onRetry={() => void query.refetch()} />}
+      {query.data !== undefined && (
         <>
           <FeedbackList projectId={projectId} items={query.data} canWrite={canWrite} />
           <LoadMoreButton query={query} label={t("feedback.loadMore")} />

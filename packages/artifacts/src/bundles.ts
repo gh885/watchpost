@@ -165,11 +165,7 @@ export const bundleOps = {
       onNone: () => [],
       onSome: (bundle) => [...bundle.entries],
     })
-    const debugIds = [
-      ...new Set(
-        files.flatMap((entry) => (Option.isSome(entry.debugId) ? [entry.debugId.value] : [])),
-      ),
-    ]
+    const debugIds = [...new Set(files.flatMap((entry) => Option.toArray(entry.debugId)))]
     const bundle = yield* decodeBundleRow({ ...row, debugIds })
     return Option.some({
       bundle,

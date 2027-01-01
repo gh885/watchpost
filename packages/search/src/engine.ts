@@ -433,7 +433,7 @@ const toSyntaxToken = (
       return null
     case Token.FILTER: {
       const resolved = resolveKey(token.key)
-      return {
+      const filter: IssueSearchSyntaxToken = {
         kind: "filter",
         filter: token.filter,
         filterType: token.filter,
@@ -444,12 +444,12 @@ const toSyntaxToken = (
         values: filterValues(token.value),
         ...structuredFilterValue(token.value),
         negated: token.negated,
-        ...(resolved.explicit === true ? { explicit: true } : {}),
         raw: token.text,
         start: token.location.start.offset,
         end: token.location.end.offset,
         invalid: normalizeInvalid(token.invalid, expectedValues),
       }
+      return resolved.explicit === true ? { ...filter, explicit: true } : filter
     }
     case Token.FREE_TEXT: {
       const invalidToken = normalizeInvalid(token.invalid, expectedValues)
@@ -491,14 +491,15 @@ const toSyntaxToken = (
 
 const tokenDiagnostic = (token: IssueSearchSyntaxToken): IssueSearchDiagnostic | null => {
   if (token.invalid === null) return null
-  return {
+  const diagnostic = {
     type: token.invalid.type,
     reason: token.invalid.reason,
     start: token.start,
     end: token.end,
-    ...(token.kind === "filter" ? { key: token.key, value: token.value } : {}),
     expected: token.invalid.expected,
   }
+  if (token.kind !== "filter") return diagnostic
+  return { ...diagnostic, key: token.key, value: token.value }
 }
 
 const PARSE_COLUMN_WINDOW = 5

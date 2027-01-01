@@ -60,7 +60,7 @@ export const issuesHandlers = HttpApiBuilder.group(api, "issues", (handlers) =>
           releaseId: release,
           search: Option.fromUndefinedOr(query.search),
           level: Option.fromUndefinedOr(query.level),
-          environments: [...(query.environments ?? []), ...Option.toArray(environment)],
+          environments: (query.environments ?? []).concat(Option.toArray(environment)),
           sort: Option.fromUndefinedOr(query.sort),
           trend: Option.fromUndefinedOr(query.trend),
           start: Option.fromUndefinedOr(query.start),

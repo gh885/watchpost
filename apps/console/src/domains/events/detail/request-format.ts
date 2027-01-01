@@ -249,9 +249,10 @@ export const buildCurl = (
   const method = Option.getOrUndefined(view.method)
   let result = "curl"
   if (method !== undefined && method !== "GET") result += ` \\\n -X ${method}`
-  const headers = headerPairs(view).toSorted(([left], [right]) =>
-    left === right ? 0 : left < right ? -1 : 1,
-  )
+  const headers = headerPairs(view).toSorted(([left], [right]) => {
+    if (left === right) return 0
+    return left < right ? -1 : 1
+  })
   const compressed = headers.some(
     ([key, value]) => key === "Accept-Encoding" && value.includes("gzip"),
   )

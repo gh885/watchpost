@@ -1,6 +1,6 @@
 import { useSuspenseQuery } from "@tanstack/react-query"
-import type { ProjectId } from "@watchpost/contract"
-import { Equal, Option, Schema } from "effect"
+import type { ProjectId, UpdateProjectConfigArgs } from "@watchpost/contract"
+import { Equal, Option, Schema, type Types } from "effect"
 import { useTranslation } from "react-i18next"
 
 import { mutationToast } from "#/shared/query/mutations.ts"
@@ -40,13 +40,12 @@ export function QuotaConfigCard({
       if (Option.isNone(errorQuota) || Option.isNone(transactionQuota)) return
       const nextError = errorQuota.value
       const nextTransaction = transactionQuota.value
-      const payload = {
-        ...(Equal.equals(nextError, config.data.eventQuotaPerHour)
-          ? {}
-          : { eventQuotaPerHour: nextError }),
-        ...(Equal.equals(nextTransaction, config.data.transactionQuotaPerHour)
-          ? {}
-          : { transactionQuotaPerHour: nextTransaction }),
+      const payload: Types.Mutable<UpdateProjectConfigArgs["payload"]> = {}
+      if (!Equal.equals(nextError, config.data.eventQuotaPerHour)) {
+        payload.eventQuotaPerHour = nextError
+      }
+      if (!Equal.equals(nextTransaction, config.data.transactionQuotaPerHour)) {
+        payload.transactionQuotaPerHour = nextTransaction
       }
       try {
         await update.mutateAsync(

@@ -192,12 +192,15 @@ export class ProjectStore extends Context.Service<
               return yield* new InvalidError({ reason: `项目 slug 已存在: ${input.slug.value}` })
             }
           }
-          const patch = {
-            ...(Option.isSome(input.slug) ? { slug: input.slug.value } : {}),
-            ...(Option.isSome(input.platform) ? { platform: input.platform.value } : {}),
-          }
-          if (Object.keys(patch).length > 0) {
-            yield* tx.update(projects).set(patch).where(eq(projects.id, projectId)).pipe(atDatabase)
+          if (Option.isSome(input.slug) || Option.isSome(input.platform)) {
+            yield* tx
+              .update(projects)
+              .set({
+                slug: Option.getOrUndefined(input.slug),
+                platform: Option.getOrUndefined(input.platform),
+              })
+              .where(eq(projects.id, projectId))
+              .pipe(atDatabase)
           }
           if (Option.isSome(input.teamIds)) {
             yield* tx

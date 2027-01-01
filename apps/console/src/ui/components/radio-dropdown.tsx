@@ -15,7 +15,7 @@ export function RadioDropdown<T extends string>(p: {
   readonly options: readonly { readonly value: T; readonly label: string }[]
   readonly align: Extract<ComponentProps<typeof DropdownMenuContent>["align"], "start" | "end">
   readonly prefix?: string
-  readonly triggerLabel?: string
+  readonly triggerLabel?: string | undefined
   readonly onChange: (value: T) => void
 }) {
   return (

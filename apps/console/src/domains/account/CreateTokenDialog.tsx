@@ -169,11 +169,9 @@ export function CreateTokenDialog(p: {
                       })}
                     </ItemGroup>
                   </div>
-                  {scopes.length > 0 ? (
-                    <p className="font-mono text-xs text-muted-foreground">{scopes.join(", ")}</p>
-                  ) : invalid ? null : (
+                  {(scopes.length > 0 || !invalid) && (
                     <p className="font-mono text-xs text-muted-foreground">
-                      {t("tokens.previewEmpty")}
+                      {scopes.length > 0 ? scopes.join(", ") : t("tokens.previewEmpty")}
                     </p>
                   )}
                 </>

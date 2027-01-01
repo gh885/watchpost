@@ -6,11 +6,9 @@ import {
   type Event,
   type EventId,
   type EventType,
-  type Exception,
-  type Message,
   type RawEvent,
 } from "@watchpost/events"
-import { Option, Result, Schema, SchemaGetter } from "effect"
+import { Option, Result, Schema, SchemaGetter, Struct } from "effect"
 
 import {
   decodeUtf8,
@@ -91,11 +89,13 @@ const exceptionSchema = Schema.Struct({
         mechanism: Schema.Struct(
           discardInvalidFields({ type: Schema.String, handled: Schema.Boolean }),
         ),
-        stacktrace: Schema.Struct({ frames: discardInvalidItems(frameSchema) }),
+        stacktrace: Schema.Struct({ frames: discardInvalidItems(frameSchema) }).check(
+          Schema.makeFilter(({ frames }) => frames.length > 0),
+        ),
       }),
     }).check(Schema.makeFilter((value) => value.type !== undefined || value.value !== undefined)),
   ),
-})
+}).check(Schema.makeFilter(({ values }) => values.length > 0))
 
 const messageSchema = Schema.Struct(
   discardInvalidFields({
@@ -155,46 +155,15 @@ const payloadSchema = Schema.Struct({
 const decodeFields = Schema.decodeUnknownResult(payloadSchema)
 const decodeEventId = Schema.decodeUnknownOption(EventIdSchema)
 
-const pickField = <K extends keyof MessageFields>(
-  a: Option.Option<MessageFields>,
-  b: Option.Option<MessageFields>,
-  key: K,
-) =>
-  Option.orElse(
-    Option.flatMap(a, (value) => Option.fromUndefinedOr(value[key])),
-    () => Option.flatMap(b, (value) => Option.fromUndefinedOr(value[key])),
-  )
-
 const mergeMessage = (
-  message: Option.Option<string | MessageFields>,
-  logentry: Option.Option<MessageFields>,
-): Option.Option<Message> => {
-  const fields = Option.filter(message, (value) => typeof value !== "string")
-  const template = pickField(fields, logentry, "message")
-  const formatted = Option.orElse(
-    Option.filter(message, (value) => typeof value === "string"),
-    () => pickField(fields, logentry, "formatted"),
-  )
-  const params = pickField(fields, logentry, "params")
-  if (Option.isNone(template) && Option.isNone(formatted)) return Option.none()
-  return Option.some({
-    ...(Option.isSome(template) ? { template: template.value } : {}),
-    ...(Option.isSome(formatted) ? { formatted: formatted.value } : {}),
-    ...(Option.isSome(params) ? { params: params.value } : {}),
-  })
+  message: string | MessageFields | undefined,
+  logentry: MessageFields | undefined,
+): Pick<EventFields, "message"> => {
+  const primary = typeof message === "string" ? { formatted: message } : message
+  const fields = { ...logentry, ...primary }
+  if (fields.message === undefined && fields.formatted === undefined) return {}
+  return { message: Struct.renameKeys(fields, { message: "template" }) }
 }
-
-const flattenException = (
-  exception: Option.Option<typeof exceptionSchema.Type>,
-): Option.Option<Exception> =>
-  Option.flatMap(exception, ({ values }) => {
-    const flattened = values.map(({ stacktrace, ...rest }) =>
-      stacktrace && stacktrace.frames.length > 0
-        ? { ...rest, stacktrace: { frames: stacktrace.frames } }
-        : rest,
-    )
-    return flattened.length === 0 ? Option.none() : Option.some({ values: flattened })
-  })
 
 export const decodePayload = (
   payload: Uint8Array,
@@ -210,16 +179,9 @@ export const decodePayload = (
   const decoded = decodeFields(body.value)
   if (Result.isFailure(decoded)) return Result.fail("UnsupportedType")
 
-  const { logentry, message, exception, ...fields } = decoded.success
-  const merged = mergeMessage(Option.fromUndefinedOr(message), Option.fromUndefinedOr(logentry))
-  const flattened = flattenException(Option.fromUndefinedOr(exception))
+  const { logentry, message, ...fields } = decoded.success
   return Result.succeed({
-    event: {
-      ...fields,
-      type: fields.type ?? defaultType,
-      ...(Option.isSome(merged) ? { message: merged.value } : {}),
-      ...(Option.isSome(flattened) ? { exception: flattened.value } : {}),
-    },
+    event: { ...fields, type: fields.type ?? defaultType, ...mergeMessage(message, logentry) },
     raw: body.value,
   })
 }

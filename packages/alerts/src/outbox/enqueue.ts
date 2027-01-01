@@ -1,5 +1,5 @@
 import { atDatabase, atDecode, type Queryable } from "@watchpost/postgres"
-import { Effect, Option, Schema } from "effect"
+import { Effect, Schema } from "effect"
 
 import { encodeAlertActions } from "../channel/model.ts"
 import { NOTIFICATION_PAYLOAD_VERSION, NotificationPayloadSchema } from "./model.ts"
@@ -20,7 +20,7 @@ export const enqueue = Effect.fn("alerts.enqueue")(function* (
     project_id: input.projectId,
     issue_id: input.issueId,
     event_id: input.eventId,
-    ...(Option.isSome(input.environment) ? { environment: input.environment.value } : {}),
+    environment: input.environment,
     condition: input.condition,
     observed: input.observed,
     fired_at: input.firedAt,

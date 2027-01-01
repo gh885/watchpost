@@ -4,74 +4,33 @@ import {
   splitIssueSearchFreeText,
   type IssueSearchSyntaxResult,
   type IssueSearchSyntaxToken,
-  type IssueSearchTokenInvalid,
 } from "@watchpost/contract"
+import type { Types } from "effect"
 
 import type { SearchToken } from "@/components/search/query.ts"
 
 type SearchSyntaxParser = (query: string) => IssueSearchSyntaxResult
 
-const withInvalid = <T extends object>(
-  token: T,
-  invalid: IssueSearchTokenInvalid | null,
-): T & { readonly invalid?: IssueSearchTokenInvalid } =>
-  invalid === null ? token : { ...token, invalid }
-
 const mapSyntaxToken = (token: IssueSearchSyntaxToken): readonly SearchToken[] => {
+  const { value, invalid } = token
   if (token.kind === "filter") {
-    const operator = token.operator === "" || token.operator === "=" ? undefined : token.operator
-    return [
-      withInvalid(
-        {
-          type: "filter" as const,
-          key: token.key,
-          value: token.value,
-          negated: token.negated,
-          ...(operator === undefined ? {} : { operator }),
-          ...(token.explicit === true ? { explicit: true } : {}),
-        },
-        token.invalid,
-      ),
-    ]
+    const filter: Types.Mutable<SearchToken> = {
+      type: "filter",
+      key: token.key,
+      value,
+      negated: token.negated,
+    }
+    if (token.operator !== "" && token.operator !== "=") filter.operator = token.operator
+    if (token.explicit === true) filter.explicit = true
+    if (invalid !== null) filter.invalid = invalid
+    return [filter]
   }
-  if (token.kind === "raw") {
-    return [
-      withInvalid(
-        {
-          type: "raw" as const,
-          value: token.value,
-        },
-        token.invalid,
-      ),
-    ]
+  if (token.kind === "text" && !token.quoted && invalid === null) {
+    return splitIssueSearchFreeText(value).map((word) => ({ type: "text", value: word }))
   }
-  if (token.quoted) {
-    if (token.value === "") return []
-    return [
-      withInvalid(
-        {
-          type: "text" as const,
-          value: token.value,
-        },
-        token.invalid,
-      ),
-    ]
-  }
-  if (token.invalid !== null) {
-    return [
-      withInvalid(
-        {
-          type: "raw" as const,
-          value: token.value,
-        },
-        token.invalid,
-      ),
-    ]
-  }
-  return splitIssueSearchFreeText(token.value).map((word) => ({
-    type: "text" as const,
-    value: word,
-  }))
+  const type = token.kind === "text" && token.quoted ? "text" : "raw"
+  if (type === "text" && value === "") return []
+  return [invalid === null ? { type, value } : { type, value, invalid }]
 }
 
 function parseTokens(query: string, parseSyntax: SearchSyntaxParser): SearchToken[] {

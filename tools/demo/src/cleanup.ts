@@ -12,8 +12,11 @@ const decodeProjectOwnerRows = decodeRows(
 )
 const decodeProjectTables = decodeRows(Schema.Struct({ tableName: Schema.String }))
 
-const tableOrder = (table: string): number =>
-  table === "group_hashes" ? 0 : table === "issues" ? 2 : 1
+const tableOrder = (table: string): number => {
+  if (table === "group_hashes") return 0
+  if (table === "issues") return 2
+  return 1
+}
 
 export const cleanupDemoData = Effect.fn("demo.cleanup")(function* () {
   const client = yield* SqlClient.SqlClient
