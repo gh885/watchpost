@@ -2,6 +2,11 @@ export { alertHits, alertRules, alertRuleStates } from "./rule/schema.ts"
 export { notificationOutbox } from "./outbox/schema.ts"
 export { isPrivateIpAddress, stripIpv6Brackets } from "./channel/ip-address.ts"
 export {
+  targetHostErrorOf,
+  webhookHttpClientLayer,
+  type TargetHostFailure,
+} from "./channel/webhook-http.ts"
+export {
   parseAlertActionSources,
   parseAlertActions,
   parseWebhookUrl,

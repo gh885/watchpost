@@ -1,3 +1,4 @@
+import { targetHostErrorOf } from "@watchpost/alerts/db"
 import {
   MAX_UPTIME_ERROR_MESSAGE_LENGTH,
   MAX_UPTIME_REDIRECTS,
@@ -20,8 +21,7 @@ import {
   type HttpClientResponse,
 } from "effect/http"
 
-import { periodicTask } from "../polling.ts"
-import { targetHostErrorOf } from "../webhook-http.ts"
+import { periodicTask } from "../queue/polling.ts"
 
 const POLL_INTERVAL = Duration.seconds(5)
 const CLAIM_BATCH_SIZE = 20

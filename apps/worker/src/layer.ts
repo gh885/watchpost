@@ -1,4 +1,4 @@
-import { AlertStore, NotificationOutbox } from "@watchpost/alerts/db"
+import { AlertStore, NotificationOutbox, webhookHttpClientLayer } from "@watchpost/alerts/db"
 import { IngestQueue, IngestItemQueue, OutcomeStore } from "@watchpost/inbox/db"
 import { EventManager, eventManagerStoresLayer } from "@watchpost/ingest"
 import { ActionLog } from "@watchpost/issues/db"
@@ -17,7 +17,6 @@ import { smtpEmailSenderLayer } from "./alerts/email-sender.ts"
 import { eventConsumer } from "./ingest/consumer.ts"
 import { itemConsumer } from "./ingest/item-consumer.ts"
 import type { IngestConsumerOptions } from "./ingest/options.ts"
-import { webhookHttpClientLayer } from "./webhook-http.ts"
 
 export interface WorkerConsumersOptions extends IngestConsumerOptions {
   readonly transactionConcurrency?: number

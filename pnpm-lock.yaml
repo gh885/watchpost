@@ -981,6 +981,9 @@ importers:
 
   packages/alerts:
     dependencies:
+      '@effect/platform-node':
+        specifier: 'catalog:'
+        version: 4.2.2(effect@4.2.2)(redis@6.4.0(@opentelemetry/api@1.10.0))
       '@watchpost/events':
         specifier: workspace:*
         version: link:../events

@@ -11,6 +11,7 @@
     "db:generate": "drizzle-kit generate"
   },
   "dependencies": {
+    "@effect/platform-node": "catalog:",
     "@watchpost/events": "workspace:*",
     "@watchpost/failure": "workspace:*",
     "@watchpost/issues": "workspace:*",

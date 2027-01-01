@@ -2,7 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import { runSimulations, simulationSeeds } from "@watchpost/testing/simulation"
 import { Effect, Option } from "effect"
 
-import { runDeliveryLifecycle, type DeliveryExecution } from "../src/delivery-lifecycle.ts"
+import { runDeliveryLifecycle, type DeliveryExecution } from "../src/queue/delivery-lifecycle.ts"
 
 const MAX_LEASES = 64
 

@@ -1,9 +1,11 @@
 import { lookup } from "node:dns/promises"
 
 import { NodeHttpClient } from "@effect/platform-node"
-import { isPrivateIpAddress, stripIpv6Brackets, parseWebhookUrl } from "@watchpost/alerts/db"
 import { Effect, Layer, Option, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientError, HttpClientRequest } from "effect/http"
+
+import { isPrivateIpAddress, stripIpv6Brackets } from "./ip-address.ts"
+import { parseWebhookUrl } from "./webhook.ts"
 
 const TargetHostReasonSchema = Schema.Literals(["ssrf_blocked", "dns_error"])
 

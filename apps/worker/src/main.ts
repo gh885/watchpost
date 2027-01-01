@@ -1,6 +1,7 @@
 import { createServer } from "node:http"
 
 import { NodeHttpServer } from "@effect/platform-node"
+import { webhookHttpClientLayer } from "@watchpost/alerts/db"
 import { live as postgres } from "@watchpost/postgres"
 import { GRACEFUL_SHUTDOWN_TIMEOUT, launch, observabilityLayer } from "@watchpost/runtime/runtime"
 import { Layer } from "effect"
@@ -12,8 +13,7 @@ import { workerConsumersLayer, workerStoresLayer } from "./layer.ts"
 import { cronClockSweep } from "./monitors/cron-clock.ts"
 import { uptimeChecker } from "./monitors/uptime-checker.ts"
 import { pruner, snoozeExpiry } from "./pruner.ts"
-import { queueDepthMetrics } from "./queue-metrics.ts"
-import { webhookHttpClientLayer } from "./webhook-http.ts"
+import { queueDepthMetrics } from "./queue/queue-metrics.ts"
 
 launch(workerConfig, (config) =>
   Layer.mergeAll(

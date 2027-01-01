@@ -3,7 +3,7 @@ import { Context, Effect, Layer, Option, Predicate, Redacted, Schema } from "eff
 import { createTransport } from "nodemailer"
 import { isPermanentResponseCode } from "nodemailer/lib/errors"
 
-import type { DeliveryExecution } from "../delivery-lifecycle.ts"
+import type { DeliveryExecution } from "../queue/delivery-lifecycle.ts"
 
 const SMTP_TIMEOUT_MS = 10_000
 

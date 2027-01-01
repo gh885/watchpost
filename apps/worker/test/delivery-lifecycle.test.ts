@@ -2,7 +2,7 @@ import { assert, describe, it } from "@effect/vitest"
 import { Effect, Option, Schema } from "effect"
 import { initialTransition, transition } from "xstate"
 
-import { deliveryLifecycleMachine, runDeliveryLifecycle } from "../src/delivery-lifecycle.ts"
+import { deliveryLifecycleMachine, runDeliveryLifecycle } from "../src/queue/delivery-lifecycle.ts"
 
 const positiveInt = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 40 }))
 const extraPositiveInt = Schema.Int.check(Schema.isBetween({ minimum: 1, maximum: 20 }))

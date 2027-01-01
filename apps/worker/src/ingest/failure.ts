@@ -8,7 +8,7 @@ import {
 } from "@watchpost/failure"
 import { Cause, Duration, Effect, Option, Schema } from "effect"
 
-import type { DeliveryExecution } from "../delivery-lifecycle.ts"
+import type { DeliveryExecution } from "../queue/delivery-lifecycle.ts"
 
 const DEFECT_FAILURE: Failure = new DefectError()
 
