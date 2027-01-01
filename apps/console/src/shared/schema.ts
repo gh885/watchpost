@@ -1,60 +1,48 @@
 import { firstSchemaIssueMessage } from "@watchpost/contract"
-import { Option, Schema, SchemaGetter } from "effect"
+import { Equal, Function, Result, Schema, SchemaGetter, SchemaIssue } from "effect"
 
-const parseStrictIntString = (raw: string): number | undefined => {
-  const trimmed = raw.trim()
-  if (trimmed.length === 0) return undefined
-  for (let index = 0; index < trimmed.length; index += 1) {
-    const code = trimmed.charCodeAt(index)
-    if (code < 48 || code > 57) return undefined
+export const strictIntForSchema = (target: Schema.Schema<number>, errorKey: string) => {
+  const accepts = Schema.is(target)
+  return Schema.Trim.check(Schema.makeFilter((raw) => /^\d+$/u.test(raw) || errorKey)).pipe(
+    Schema.decodeTo(Schema.FiniteFromString),
+    Schema.check(Schema.makeFilter((value) => accepts(value) || errorKey)),
+  )
+}
+
+export const nullableIntStringSchema = (target: Schema.Schema<number>, errorKey: string) =>
+  Schema.Trim.pipe(
+    Schema.decodeTo(Schema.OptionFromNullOr(strictIntForSchema(target, errorKey)), {
+      decode: SchemaGetter.transform((raw: string) => (raw === "" ? null : raw)),
+      encode: SchemaGetter.transform((value: string | null) => value ?? ""),
+    }),
+  )
+
+export const formDecoder = <Values extends object, Parsed>(
+  schema: Schema.Codec<Parsed, Values>,
+) => {
+  const decode = Function.memoize(Schema.decodeResult(schema, { errors: "all" }))
+  const validator = (localize: (key: string) => string | undefined) => {
+    const format = SchemaIssue.makeFormatterStandardSchemaV1()
+    return ({ value }: { readonly value: Values }) => {
+      const result = decode(value)
+      if (Result.isSuccess(result)) return undefined
+      const fields: Record<string, string> = {}
+      for (const issue of format(result.failure.issue).issues) {
+        const field = issue.path?.[0]
+        if (typeof field === "string") fields[field] ??= localize(issue.message) ?? issue.message
+      }
+      return { fields }
+    }
   }
-  const parsed = Number.parseInt(trimmed, 10)
-  return Number.isSafeInteger(parsed) ? parsed : undefined
+  return {
+    parse: (value: Values) => Result.getOrThrow(decode(value)),
+    unchanged: (value: Values, current: Parsed) => {
+      const result = decode(value)
+      return Result.isSuccess(result) && Equal.equals(result.success, current)
+    },
+    validator,
+  }
 }
-
-const strictIntFromString = (accepts: (value: number) => boolean, errorKey: string) =>
-  Schema.String.pipe(
-    Schema.decodeTo(Schema.Int, {
-      decode: SchemaGetter.transform((raw: string) => parseStrictIntString(raw) ?? -1),
-      encode: SchemaGetter.transform((value: number) => String(value)),
-    }),
-    Schema.check(Schema.makeFilter((value: number) => (accepts(value) ? true : errorKey))),
-  )
-
-export type StringFieldSchema = Schema.ConstraintDecoder<unknown> & {
-  readonly Encoded: string
-}
-
-export const strictIntForSchema = (target: Schema.ConstraintDecoder<number>, errorKey: string) =>
-  strictIntFromString((value) => Schema.is(target)(value), errorKey)
-
-export const nullableIntStringSchema = (
-  accepts: (value: number) => boolean,
-  fallback: number,
-  errorKey: string,
-) =>
-  Schema.String.pipe(
-    Schema.decodeTo(Schema.OptionFromNullOr(Schema.Int), {
-      decode: SchemaGetter.transform((raw: string) => {
-        const trimmed = raw.trim()
-        if (trimmed.length === 0) return null
-        return parseStrictIntString(trimmed) ?? fallback
-      }),
-      encode: SchemaGetter.transform((value: number | null) =>
-        value === null ? "" : String(value),
-      ),
-    }),
-    Schema.check(
-      Schema.makeFilter((value: Option.Option<number>) =>
-        Option.match(value, {
-          onNone: () => true,
-          onSome: (parsed) => accepts(parsed),
-        })
-          ? true
-          : errorKey,
-      ),
-    ),
-  )
 
 export const filteredStringSchema = (filter: (value: string) => true | string) =>
   Schema.String.check(Schema.makeFilter(filter))

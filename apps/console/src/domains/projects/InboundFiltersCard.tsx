@@ -6,11 +6,11 @@ import {
   type ProjectId,
   type UpdateProjectConfigArgs,
 } from "@watchpost/contract"
-import { Option, Schema, SchemaGetter } from "effect"
+import { Equal, Record, Schema, SchemaGetter, Struct, type Types } from "effect"
 import { useTranslation } from "react-i18next"
 
 import { mutationToast } from "#/shared/query/mutations.ts"
-import { localizedStandardSchema } from "#/shared/schema.ts"
+import { formDecoder } from "#/shared/schema.ts"
 import { AppForm, useAppForm } from "@/components/form/form.tsx"
 import { SettingsCard, SettingsRow } from "@/components/settings-card.tsx"
 import { Switch } from "@/components/ui/switch.tsx"
@@ -46,18 +46,17 @@ const customRuleLinesSchema = Schema.String.pipe(
   ),
 )
 
-const decodeCustomRuleLines = Schema.decodeOption(customRuleLinesSchema)
-
-const sameLines = (left: readonly string[], right: readonly string[]): boolean =>
-  left.length === right.length && left.every((value, index) => value === right[index])
-
-type CustomRulesFormValues = {
-  readonly allowedDomains: string
-  readonly errorMessages: string
-  readonly releases: string
-  readonly clientIps: string
-  readonly ignoreTransactions: string
-}
+const customRulesSchema = Schema.Struct({
+  allowedDomains: customRuleLinesSchema,
+  errorMessages: customRuleLinesSchema,
+  releases: customRuleLinesSchema,
+  clientIps: customRuleLinesSchema,
+  ignoreTransactions: customRuleLinesSchema,
+})
+const customRules = formDecoder(customRulesSchema)
+const formatRules = Schema.encodeSync(customRulesSchema)
+const ruleKeys = Record.keys(customRulesSchema.fields)
+type CustomRulesFormValues = typeof customRulesSchema.Encoded
 
 export function BuiltinFiltersCard({
   projectId,
@@ -121,98 +120,37 @@ export function CustomFiltersCard({
   const config = useSuspenseQuery(projectConfigQueries.detail(projectId))
   const update = useUpdateProjectConfig(projectId)
 
-  const initial: CustomRulesFormValues = {
-    allowedDomains: formatLines(config.data.allowedDomains),
-    errorMessages: formatLines(config.data.filters.errorMessages),
-    releases: formatLines(config.data.filters.releases),
-    clientIps: formatLines(config.data.filters.clientIps),
-    ignoreTransactions: formatLines(config.data.filters.ignoreTransactions),
-  }
-
-  const lineValidator = localizedStandardSchema(customRuleLinesSchema, (key) =>
-    key === "tooManyLines"
-      ? t("filters.custom.tooManyLines", { max: MAX_FILTER_PATTERNS })
-      : t("filters.custom.lineTooLong", { max: MAX_FILTER_PATTERN_LENGTH }),
+  const current = Struct.pick(
+    { ...config.data.filters, allowedDomains: config.data.allowedDomains },
+    ruleKeys,
   )
-
   const form = useAppForm({
-    defaultValues: initial,
+    defaultValues: formatRules(current),
+    validators: {
+      onDynamic: customRules.validator((key) =>
+        key === "tooManyLines"
+          ? t("filters.custom.tooManyLines", { max: MAX_FILTER_PATTERNS })
+          : t("filters.custom.lineTooLong", { max: MAX_FILTER_PATTERN_LENGTH }),
+      ),
+    },
     onSubmit: async ({ value }) => {
-      const allowedDomains = decodeCustomRuleLines(value.allowedDomains)
-      const errorMessages = decodeCustomRuleLines(value.errorMessages)
-      const releases = decodeCustomRuleLines(value.releases)
-      const clientIps = decodeCustomRuleLines(value.clientIps)
-      const ignoreTransactions = decodeCustomRuleLines(value.ignoreTransactions)
-      if (
-        Option.isNone(allowedDomains) ||
-        Option.isNone(errorMessages) ||
-        Option.isNone(releases) ||
-        Option.isNone(clientIps) ||
-        Option.isNone(ignoreTransactions)
-      ) {
-        return
+      const parsed = customRules.parse(value)
+      const payload: Types.Mutable<UpdateProjectConfigArgs["payload"]> = {}
+      const filters: Types.Mutable<InboundFiltersPatch> = {}
+      for (const key of ruleKeys) {
+        if (Equal.equals(parsed[key], current[key])) continue
+        if (key === "allowedDomains") payload.allowedDomains = parsed[key]
+        else filters[key] = parsed[key]
       }
-      const parsed = {
-        allowedDomains: allowedDomains.value,
-        errorMessages: errorMessages.value,
-        releases: releases.value,
-        clientIps: clientIps.value,
-        ignoreTransactions: ignoreTransactions.value,
-      }
-      const nextFilters: {
-        errorMessages?: readonly string[]
-        releases?: readonly string[]
-        clientIps?: readonly string[]
-        ignoreTransactions?: readonly string[]
-      } = {}
-      if (!sameLines(parsed.errorMessages, config.data.filters.errorMessages)) {
-        nextFilters.errorMessages = parsed.errorMessages
-      }
-      if (!sameLines(parsed.releases, config.data.filters.releases)) {
-        nextFilters.releases = parsed.releases
-      }
-      if (!sameLines(parsed.clientIps, config.data.filters.clientIps)) {
-        nextFilters.clientIps = parsed.clientIps
-      }
-      if (!sameLines(parsed.ignoreTransactions, config.data.filters.ignoreTransactions)) {
-        nextFilters.ignoreTransactions = parsed.ignoreTransactions
-      }
-      const payload: {
-        allowedDomains?: readonly string[]
-        filters?: InboundFiltersPatch
-      } = {}
-      if (!sameLines(parsed.allowedDomains, config.data.allowedDomains)) {
-        payload.allowedDomains = parsed.allowedDomains
-      }
-      if (Object.keys(nextFilters).length > 0) {
-        payload.filters = nextFilters
-      }
+      if (Object.keys(filters).length > 0) payload.filters = filters
       if (Object.keys(payload).length === 0) return
-
-      try {
-        await update.mutateAsync(
-          payload satisfies UpdateProjectConfigArgs["payload"],
-          mutationToast({ success: t("filters.saved"), error: t("filters.saveFailed") }),
-        )
-      } catch {
-        return
-      }
-      form.reset({
-        allowedDomains: formatLines(parsed.allowedDomains),
-        errorMessages: formatLines(parsed.errorMessages),
-        releases: formatLines(parsed.releases),
-        clientIps: formatLines(parsed.clientIps),
-        ignoreTransactions: formatLines(parsed.ignoreTransactions),
-      })
+      await update.mutateAsync(
+        payload,
+        mutationToast({ success: t("filters.saved"), error: t("filters.saveFailed") }),
+      )
+      form.reset(formatRules(parsed))
     },
   })
-
-  const isUnchanged = (values: CustomRulesFormValues): boolean =>
-    sameLines(parseLines(values.allowedDomains), config.data.allowedDomains) &&
-    sameLines(parseLines(values.errorMessages), config.data.filters.errorMessages) &&
-    sameLines(parseLines(values.releases), config.data.filters.releases) &&
-    sameLines(parseLines(values.clientIps), config.data.filters.clientIps) &&
-    sameLines(parseLines(values.ignoreTransactions), config.data.filters.ignoreTransactions)
 
   const fields: readonly {
     readonly name: keyof CustomRulesFormValues
@@ -257,7 +195,7 @@ export function CustomFiltersCard({
       <AppForm form={form}>
         {fields.map((item) => (
           <SettingsRow key={item.name} label={item.label} description={item.description}>
-            <form.AppField name={item.name} validators={{ onDynamic: lineValidator }}>
+            <form.AppField name={item.name}>
               {(field) => (
                 <field.TextareaField
                   fieldClassName="min-w-0 flex-1"
@@ -274,7 +212,7 @@ export function CustomFiltersCard({
         <div className="flex justify-end border-t px-4 py-3">
           <form.Subscribe
             selector={(state) => ({
-              unchanged: isUnchanged(state.values),
+              unchanged: customRules.unchanged(state.values, current),
               submitting: state.isSubmitting,
             })}
           >

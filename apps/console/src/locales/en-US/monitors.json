@@ -50,7 +50,7 @@
   "dialog.slug": "Slug",
   "dialog.slugHint": "Unique identifier used by SDK and curl check-ins (lowercase letters, digits, hyphens, underscores).",
   "dialog.timezone": "Timezone (IANA)",
-  "dialog.webhook": "Webhook URL (optional)",
+  "dialog.webhook": "Webhook URLs (optional, one per line)",
   "empty.checkins": "No check-ins recorded yet",
   "empty.deliveries": "No notification deliveries yet",
   "empty.description": "Create a Cron monitor here or send a check_in envelope with monitor_config from a Sentry SDK to auto-register.",

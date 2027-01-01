@@ -10,7 +10,7 @@ import { Option, Schema } from "effect"
 import { useTranslation } from "react-i18next"
 
 import { compact } from "#/shared/object.ts"
-import { localizedStandardSchema } from "#/shared/schema.ts"
+import { formDecoder } from "#/shared/schema.ts"
 import { FormDialog } from "@/components/form-dialog.tsx"
 import { useAppForm } from "@/components/form/form.tsx"
 import { Checkbox } from "@/components/ui/checkbox.tsx"
@@ -41,6 +41,7 @@ import {
 
 const INITIAL_LEVELS: PermissionSelection = {}
 const INITIAL_PROJECT_IDS: ProjectId[] = []
+const tokenExpiry = formDecoder(Schema.Struct({ expiresInDays: tokenExpiryDaysSchema }))
 
 export function CreateTokenDialog(p: {
   readonly projects: readonly { readonly projectId: ProjectId; readonly slug: string }[]
@@ -61,17 +62,21 @@ export function CreateTokenDialog(p: {
       projectIds: INITIAL_PROJECT_IDS,
       expiresInDays: "",
     },
+    validators: {
+      onDynamic: tokenExpiry.validator(() =>
+        t("tokens.expiry.invalid", { max: MAX_TOKEN_EXPIRES_DAYS }),
+      ),
+    },
     onSubmit: async ({ value }) => {
       const trimmedName = value.name.trim()
       const scopes = scopesFromSelection(value.levels)
-      const days = Schema.decodeOption(tokenExpiryDaysSchema)(value.expiresInDays)
-      if (Option.isNone(days)) return
+      const days = tokenExpiry.parse(value).expiresInDays
       await p.onSubmit(
         compact({
           name: trimmedName === "" ? undefined : trimmedName,
           scopes,
           projectIds: value.projectIds,
-          expiresInDays: Option.getOrUndefined(days.value),
+          expiresInDays: Option.getOrUndefined(days),
         }),
       )
     },
@@ -211,14 +216,7 @@ export function CreateTokenDialog(p: {
           )
         }}
       </form.AppField>
-      <form.AppField
-        name="expiresInDays"
-        validators={{
-          onDynamic: localizedStandardSchema(tokenExpiryDaysSchema, () =>
-            t("tokens.expiry.invalid", { max: MAX_TOKEN_EXPIRES_DAYS }),
-          ),
-        }}
-      >
+      <form.AppField name="expiresInDays">
         {(field) => (
           <field.TextField
             label={t("tokens.expiry.label")}

@@ -7,11 +7,7 @@ import {
 } from "@watchpost/contract"
 import { Option, Result, Schema } from "effect"
 
-import {
-  alertEmailsFieldSchema,
-  alertWebhookSchema,
-  isValidOptionalWebhookUrl,
-} from "#/domains/alerts/alert-actions.ts"
+import { alertEmailsFieldSchema, alertWebhookSchema } from "#/domains/alerts/alert-actions.ts"
 import {
   alertEnvironmentSchema,
   alertRuleNameSchema,
@@ -62,10 +58,13 @@ describe("告警规则表单字段校验", () => {
   })
 
   it("Webhook URL 允许留空，非空时只接受合法 http/https 地址", () => {
-    assert.isTrue(isValidOptionalWebhookUrl(""))
-    assert.isTrue(isValidOptionalWebhookUrl("   "))
-    assert.isTrue(isValidOptionalWebhookUrl("https://hooks.example.com/alerts"))
-    assert.isTrue(isValidOptionalWebhookUrl("http://alerts.example.com:8080/hook"))
+    assert.strictEqual(errorOf(alertWebhookSchema, ""), undefined)
+    assert.strictEqual(errorOf(alertWebhookSchema, "   "), undefined)
+    assert.strictEqual(errorOf(alertWebhookSchema, "https://hooks.example.com/alerts"), undefined)
+    assert.strictEqual(
+      errorOf(alertWebhookSchema, "http://alerts.example.com:8080/hook"),
+      undefined,
+    )
 
     assert.strictEqual(errorOf(alertWebhookSchema, "ftp://example.com/hook"), "webhookInvalid")
     assert.strictEqual(errorOf(alertWebhookSchema, "javascript:alert(1)"), "webhookInvalid")
@@ -85,10 +84,10 @@ describe("告警规则表单字段校验", () => {
 
   it("邮箱列表接受多个合法地址，拒绝非法邮箱", () => {
     assert.strictEqual(
-      errorOf(alertEmailsFieldSchema(false), "ops@example.com, oncall@example.com"),
+      errorOf(alertEmailsFieldSchema, "ops@example.com, oncall@example.com"),
       undefined,
     )
-    assert.strictEqual(errorOf(alertEmailsFieldSchema(false), "bad-email"), "emailInvalid")
+    assert.strictEqual(errorOf(alertEmailsFieldSchema, "bad-email"), "emailInvalid")
   })
 })
 
@@ -146,7 +145,7 @@ describe("buildAlertRulePayload 载荷构造", () => {
   })
 
   it("非法 Webhook 导致载荷构造失败", () => {
-    assert.isUndefined(
+    assert.throws(() => {
       buildAlertRulePayload({
         name: "Bad hook",
         environment: "",
@@ -157,12 +156,12 @@ describe("buildAlertRulePayload 载荷构造", () => {
         webhook: "ftp://hooks.example.com",
         emails: "",
         enabled: true,
-      }),
-    )
+      })
+    })
   })
 
   it("静默时间超过上限导致载荷构造失败", () => {
-    assert.isUndefined(
+    assert.throws(() => {
       buildAlertRulePayload({
         name: "Bad throttle",
         environment: "",
@@ -173,7 +172,7 @@ describe("buildAlertRulePayload 载荷构造", () => {
         webhook: "",
         emails: "",
         enabled: true,
-      }),
-    )
+      })
+    })
   })
 })

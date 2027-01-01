@@ -54,7 +54,7 @@
   "alerts.dialog.throttleRange": "请输入 0 到 {{max}} 之间的整数。",
   "alerts.dialog.tooManyActions": "webhook 与通知邮箱总数不能超过 {{max}} 个。",
   "alerts.dialog.webhook": "webhook 地址",
-  "alerts.dialog.webhookHint": "留空表示只记录命中、不投递通知。",
+  "alerts.dialog.webhookHint": "每行填写一个 Webhook 地址。留空则不发送 Webhook 通知。",
   "alerts.dialog.webhookInvalid": "请输入有效的 http:// 或 https:// 地址。",
   "alerts.dialog.window": "统计窗口（秒）",
   "alerts.dialog.windowHint": "窗口内事件数严格大于阈值时触发。",

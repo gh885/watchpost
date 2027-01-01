@@ -49,6 +49,7 @@ export {
   AlertThresholdSchema,
   AlertWebhookUrlSchema,
   AlertWindowSecondsSchema,
+  DEFAULT_ALERT_THROTTLE_SECONDS,
   DEFAULT_ALERT_WINDOW_SECONDS,
   DELIVERY_STATE_VALUES,
   MAX_ALERT_ACTIONS,
@@ -308,6 +309,7 @@ export {
 export {
   PERMISSION_RESOURCES,
   SOCIAL_PROVIDER_VALUES,
+  TokenExpiresInDaysSchema,
   scopesFromSelection,
   type AuthScope,
   type PermissionLevelId,

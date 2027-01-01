@@ -22,7 +22,7 @@ import { FormDialog } from "@/components/form-dialog.tsx"
 import { useAppForm } from "@/components/form/form.tsx"
 import type { SelectFieldOption } from "@/components/form/select-field.tsx"
 
-import { monitorFieldValidator, uptimeIntervalLabel } from "./labels.ts"
+import { monitorError, uptimeIntervalLabel } from "./labels.ts"
 import {
   MonitorNameField,
   MonitorNotificationFields,
@@ -30,46 +30,37 @@ import {
 } from "./MonitorFormFields.tsx"
 import {
   buildUptimeMonitorPayload,
-  uptimeBodyFieldSchema,
-  uptimeEnvironmentSchema,
-  uptimeExpectedStatusSchema,
-  uptimeHeadersFieldSchema,
-  uptimeThresholdSchema,
-  uptimeTimeoutSchema,
-  uptimeUrlSchema,
+  formatUptimeHeaders,
+  uptimeForm,
   type UptimeMonitorFormValues,
 } from "./validation.ts"
 
 const isHttpMethod = Schema.is(UptimeHttpMethodSchema)
 
-const initialFormValues = (existing?: UptimeMonitor): UptimeMonitorFormValues => {
-  const { webhook, emails } = extractAlertActionFields(existing?.alert_actions)
-  return {
-    name: existing?.name ?? "",
-    url: existing?.url ?? "",
-    method: existing?.method ?? "GET",
-    intervalSeconds: String(existing?.interval_seconds ?? DEFAULT_UPTIME_INTERVAL_SECONDS),
-    timeoutMs: String(existing?.timeout_ms ?? DEFAULT_UPTIME_TIMEOUT_MS),
-    environment: existing?.environment ?? DEFAULT_MONITOR_ENVIRONMENT,
-    expectedStatus:
-      existing !== undefined && Option.isSome(existing.expected_status)
-        ? String(existing.expected_status.value)
-        : "",
-    bodyContains:
-      existing !== undefined && Option.isSome(existing.body_contains)
-        ? existing.body_contains.value
-        : "",
-    headersText: existing?.headers.map(([name, value]) => `${name}: ${value}`).join("\n") ?? "",
-    body: existing !== undefined && Option.isSome(existing.body) ? existing.body.value : "",
-    followRedirects: existing?.follow_redirects ?? true,
-    downtimeThreshold: String(existing?.downtime_threshold ?? DEFAULT_UPTIME_DOWNTIME_THRESHOLD),
-    recoveryThreshold: String(existing?.recovery_threshold ?? DEFAULT_UPTIME_RECOVERY_THRESHOLD),
-    webhook,
-    emails,
-    enabled: existing === undefined ? true : existing.status === "active",
-    muted: existing?.is_muted ?? false,
-  }
-}
+const initialFormValues = (existing?: UptimeMonitor): UptimeMonitorFormValues => ({
+  name: existing?.name ?? "",
+  url: existing?.url ?? "",
+  method: existing?.method ?? "GET",
+  intervalSeconds: String(existing?.interval_seconds ?? DEFAULT_UPTIME_INTERVAL_SECONDS),
+  timeoutMs: String(existing?.timeout_ms ?? DEFAULT_UPTIME_TIMEOUT_MS),
+  environment: existing?.environment ?? DEFAULT_MONITOR_ENVIRONMENT,
+  expectedStatus:
+    existing !== undefined && Option.isSome(existing.expected_status)
+      ? String(existing.expected_status.value)
+      : "",
+  bodyContains:
+    existing !== undefined && Option.isSome(existing.body_contains)
+      ? existing.body_contains.value
+      : "",
+  headersText: formatUptimeHeaders(existing?.headers ?? []),
+  body: existing !== undefined && Option.isSome(existing.body) ? existing.body.value : "",
+  followRedirects: existing?.follow_redirects ?? true,
+  downtimeThreshold: String(existing?.downtime_threshold ?? DEFAULT_UPTIME_DOWNTIME_THRESHOLD),
+  recoveryThreshold: String(existing?.recovery_threshold ?? DEFAULT_UPTIME_RECOVERY_THRESHOLD),
+  ...extractAlertActionFields(existing?.alert_actions),
+  enabled: existing === undefined || existing.status === "active",
+  muted: existing?.is_muted ?? false,
+})
 
 export function UptimeMonitorDialog({
   existing,
@@ -81,25 +72,17 @@ export function UptimeMonitorDialog({
   readonly onSubmit: (payload: UpdateUptimeMonitorInput) => Promise<void>
 }) {
   const { t } = useTranslation("monitors")
-
   const methodOptions: readonly SelectFieldOption[] = UPTIME_HTTP_METHOD_VALUES.map((method) => ({
     value: method,
     label: method,
   }))
   const intervalOptions: readonly SelectFieldOption[] = UPTIME_INTERVAL_SECONDS_VALUES.map(
-    (seconds) => ({
-      value: String(seconds),
-      label: uptimeIntervalLabel(t, seconds),
-    }),
+    (seconds) => ({ value: String(seconds), label: uptimeIntervalLabel(t, seconds) }),
   )
-
   const form = useAppForm({
     defaultValues: initialFormValues(existing),
-    onSubmit: async ({ value }) => {
-      const payload = buildUptimeMonitorPayload(value)
-      if (payload === undefined) return
-      await onSubmit(payload)
-    },
+    validators: { onDynamic: uptimeForm.validator(monitorError(t)) },
+    onSubmit: ({ value }) => onSubmit(buildUptimeMonitorPayload(value, existing?.alert_actions)),
   })
 
   return (
@@ -112,12 +95,7 @@ export function UptimeMonitorDialog({
     >
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
         <MonitorNameField form={form} fields={{ name: "name" }} />
-        <form.AppField
-          name="environment"
-          validators={{
-            onDynamic: monitorFieldValidator(t, uptimeEnvironmentSchema),
-          }}
-        >
+        <form.AppField name="environment">
           {(field) => (
             <field.TextField
               label={t("uptime.dialog.environment")}
@@ -129,7 +107,6 @@ export function UptimeMonitorDialog({
           )}
         </form.AppField>
       </div>
-
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-4">
         <form.AppField name="method">
           {(field) => (
@@ -143,12 +120,7 @@ export function UptimeMonitorDialog({
           )}
         </form.AppField>
         <div className="sm:col-span-3">
-          <form.AppField
-            name="url"
-            validators={{
-              onDynamic: monitorFieldValidator(t, uptimeUrlSchema),
-            }}
-          >
+          <form.AppField name="url">
             {(field) => (
               <field.TextField
                 label={t("uptime.dialog.url")}
@@ -161,19 +133,13 @@ export function UptimeMonitorDialog({
           </form.AppField>
         </div>
       </div>
-
       <div className="grid grid-cols-2 gap-3 sm:grid-cols-4">
         <form.AppField name="intervalSeconds">
           {(field) => (
             <field.SelectField label={t("uptime.dialog.interval")} options={intervalOptions} />
           )}
         </form.AppField>
-        <form.AppField
-          name="timeoutMs"
-          validators={{
-            onDynamic: monitorFieldValidator(t, uptimeTimeoutSchema),
-          }}
-        >
+        <form.AppField name="timeoutMs">
           {(field) => (
             <field.TextField label={t("uptime.dialog.timeoutMs")} inputMode="numeric" required />
           )}
@@ -181,17 +147,10 @@ export function UptimeMonitorDialog({
         <MonitorThresholdFields
           form={form}
           fields={{ failure: "downtimeThreshold", recovery: "recoveryThreshold" }}
-          validate={uptimeThresholdSchema}
         />
       </div>
-
       <div className="grid grid-cols-1 gap-3 sm:grid-cols-2">
-        <form.AppField
-          name="expectedStatus"
-          validators={{
-            onDynamic: monitorFieldValidator(t, uptimeExpectedStatusSchema),
-          }}
-        >
+        <form.AppField name="expectedStatus">
           {(field) => (
             <field.TextField
               label={t("uptime.dialog.expectedStatus")}
@@ -212,13 +171,7 @@ export function UptimeMonitorDialog({
           )}
         </form.AppField>
       </div>
-
-      <form.AppField
-        name="headersText"
-        validators={{
-          onDynamic: monitorFieldValidator(t, uptimeHeadersFieldSchema),
-        }}
-      >
+      <form.AppField name="headersText">
         {(field) => (
           <field.TextareaField
             label={t("uptime.dialog.headers")}
@@ -228,16 +181,10 @@ export function UptimeMonitorDialog({
           />
         )}
       </form.AppField>
-
       <form.Subscribe selector={(state) => state.values.method}>
         {(method) =>
           method === "GET" || method === "HEAD" ? null : (
-            <form.AppField
-              name="body"
-              validators={{
-                onDynamic: monitorFieldValidator(t, uptimeBodyFieldSchema(method)),
-              }}
-            >
+            <form.AppField name="body">
               {(field) => (
                 <field.TextareaField
                   label={t("uptime.dialog.body")}
@@ -250,7 +197,6 @@ export function UptimeMonitorDialog({
           )
         }
       </form.Subscribe>
-
       <MonitorNotificationFields
         form={form}
         fields={{ webhook: "webhook", emails: "emails", enabled: "enabled", muted: "muted" }}

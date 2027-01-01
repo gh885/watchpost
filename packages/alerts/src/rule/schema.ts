@@ -14,7 +14,7 @@ import {
 } from "drizzle-orm/pg-core"
 
 import type { AlertActionSchema } from "../channel/model.ts"
-import type { AlertConditionSchema } from "./model.ts"
+import { DEFAULT_ALERT_THROTTLE_SECONDS, type AlertConditionSchema } from "./model.ts"
 
 export const alertRules = snakeCase.table(
   "alert_rules",
@@ -24,7 +24,7 @@ export const alertRules = snakeCase.table(
     name: text().notNull(),
     environment: text(),
     condition: jsonb().$type<typeof AlertConditionSchema.Encoded>().notNull(),
-    throttleSeconds: integer().notNull().default(300),
+    throttleSeconds: integer().notNull().default(DEFAULT_ALERT_THROTTLE_SECONDS),
     enabled: boolean().notNull().default(true),
     actions: jsonb()
       .$type<readonly (typeof AlertActionSchema.Encoded)[]>()
