@@ -5,6 +5,7 @@ import {
   ARTIFACTS_MAX_ARTIFACTS,
   ARTIFACTS_MAX_FILE_BYTES,
   ARTIFACTS_MAX_UNCOMPRESSED_BYTES,
+  type ArtifactBundleFile,
   type BundleManifest,
   BundleManifestSchema,
   type Checksum,
@@ -26,21 +27,25 @@ const debugIdOf = (headers: Readonly<Record<string, string>>): Option.Option<Deb
   return Option.flatMap(Option.fromUndefinedOr(raw), (value) => decodeDebugId(value.toLowerCase()))
 }
 
-const indexManifestFiles = (manifest: BundleManifest, byPath: ReadonlyMap<string, ZipEntry>) =>
-  Object.entries(manifest.files).flatMap(([path, info]) => {
+type IndexedFile = Omit<ArtifactBundleFile, "debugId"> & {
+  readonly debugId: Option.Option<DebugId>
+}
+
+const indexManifestFiles = (manifest: BundleManifest, byPath: ReadonlyMap<string, ZipEntry>) => {
+  const files: IndexedFile[] = []
+  for (const [path, info] of Object.entries(manifest.files)) {
     const entry = byPath.get(path)
-    return entry === undefined
-      ? []
-      : [
-          {
-            path,
-            url: info.url,
-            type: info.type,
-            debugId: debugIdOf(info.headers),
-            size: entry.uncompressedSize,
-          },
-        ]
-  })
+    if (entry === undefined) continue
+    files.push({
+      path,
+      url: info.url,
+      type: info.type,
+      debugId: debugIdOf(info.headers),
+      size: entry.uncompressedSize,
+    })
+  }
+  return files
+}
 
 export const prepareBundle = (zip: Uint8Array, checksum: Checksum) =>
   Effect.gen(function* () {
@@ -96,7 +101,7 @@ export const prepareBundle = (zip: Uint8Array, checksum: Checksum) =>
   })
 
 export type LoadedBundle = {
-  readonly entries: readonly Readonly<ReturnType<typeof indexManifestFiles>[number]>[]
+  readonly entries: readonly IndexedFile[]
   readonly read: (path: string) => Option.Option<Uint8Array>
 }
 

@@ -42,11 +42,11 @@ export const observabilityLayer = (serviceName: string) =>
 export const requestIdMiddleware = HttpMiddleware.make((app) =>
   Effect.gen(function* () {
     const request = yield* HttpServerRequest.HttpServerRequest
-    const incoming = request.headers["x-request-id"]
-    const requestId =
-      incoming !== undefined && REQUEST_ID_PATTERN.test(incoming)
-        ? incoming
-        : yield* (yield* SecureRandom.SecureRandom).uuidV4()
+    let requestId = request.headers["x-request-id"]
+    if (requestId === undefined || !REQUEST_ID_PATTERN.test(requestId)) {
+      const random = yield* SecureRandom.SecureRandom
+      requestId = yield* random.uuidV4()
+    }
     yield* Effect.annotateCurrentSpan({ "http.request_id": requestId })
     yield* HttpEffect.appendPreResponseHandler((_, response) =>
       Effect.succeed(HttpServerResponse.setHeader(response, "x-request-id", requestId)),
@@ -93,11 +93,13 @@ export const httpMetricsMiddleware = HttpMiddleware.make((app) =>
   }),
 )
 
-export const httpServeOptions = <M>(options: {
-  readonly middleware?: M
+export type HttpLogOptions = {
   readonly disableListenLog?: boolean
   readonly disableLogger?: boolean
-}) => Struct.pick(options, ["middleware", "disableListenLog", "disableLogger"])
+}
+
+export const httpServeOptions = <M>(options: HttpLogOptions & { readonly middleware?: M }) =>
+  Struct.pick(options, ["middleware", "disableListenLog", "disableLogger"])
 
 export const launch = <
   C extends { readonly logLevel: LogLevel.LogLevel; readonly logFormat?: LogFormat },

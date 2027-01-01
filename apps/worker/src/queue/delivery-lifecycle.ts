@@ -1,5 +1,12 @@
 import { Effect, Option } from "effect"
-import { assertEvent, assign, initialTransition, setup, transition } from "xstate"
+import {
+  assertEvent,
+  assign,
+  initialTransition,
+  setup,
+  transition,
+  type SnapshotFrom,
+} from "xstate"
 
 export type DeliveryPolicy = {
   readonly attempts: number
@@ -76,7 +83,7 @@ export const deliveryLifecycleMachine = setup({
   },
 })
 
-type LifecycleSnapshot = ReturnType<typeof initialTransition<typeof deliveryLifecycleMachine>>[0]
+type LifecycleSnapshot = SnapshotFrom<typeof deliveryLifecycleMachine>
 
 const settleTransition = (current: LifecycleSnapshot, settled: boolean) =>
   transition(deliveryLifecycleMachine, current, { type: settled ? "SETTLED" : "LEASE_LOST" })[0]
@@ -97,14 +104,16 @@ export const runDeliveryLifecycle = Effect.fnUntraced(function* <
 }): Effect.fn.Return<DeliveryOutcome<A, F>, E | EE, R | ER> {
   const [initial] = initialTransition(deliveryLifecycleMachine, input.policy)
   if (initial.value === "settlingExhausted") {
-    const done = settleTransition(initial, yield* input.exhaust)
+    const exhausted = yield* input.exhaust
+    const done = settleTransition(initial, exhausted)
     return done.value === "exhausted" ? { kind: "exhausted" } : { kind: "lease_lost" }
   }
 
   const execution = yield* input.execute
   if (execution.kind === "succeeded") {
     const [next] = transition(deliveryLifecycleMachine, initial, { type: "SUCCEEDED" })
-    const done = settleTransition(next, yield* input.complete(execution.value))
+    const completed = yield* input.complete(execution.value)
+    const done = settleTransition(next, completed)
     return done.value === "completed"
       ? { kind: "completed", value: execution.value }
       : { kind: "lease_lost" }
@@ -114,10 +123,8 @@ export const runDeliveryLifecycle = Effect.fnUntraced(function* <
     type: "FAILED",
     retryable: execution.retryable,
   })
-  const done = settleTransition(
-    next,
-    yield* input.fail(execution.failure, next.context.retryAfterSeconds),
-  )
+  const settled = yield* input.fail(execution.failure, next.context.retryAfterSeconds)
+  const done = settleTransition(next, settled)
   if (done.value === "leaseLost") return { kind: "lease_lost" }
   if (done.value === "retried" && Option.isSome(done.context.retryAfterSeconds)) {
     return {

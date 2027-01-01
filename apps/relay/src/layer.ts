@@ -3,6 +3,7 @@ import { CronMonitorStore } from "@watchpost/monitors/db"
 import { ProjectStore } from "@watchpost/projects/db"
 import { problemErrorReporter } from "@watchpost/runtime/reporting"
 import {
+  type HttpLogOptions,
   httpMetricsMiddleware,
   httpServeOptions,
   requestIdMiddleware,
@@ -15,10 +16,7 @@ import { apiRoutes } from "./api.ts"
 import { cachedProjectAuthLayer } from "./auth-cache.ts"
 import { bufferedOutcomeStoreLayer } from "./outcome-buffer.ts"
 
-export type RelayServerOptions = Pick<
-  Parameters<typeof httpServeOptions>[0],
-  "disableListenLog" | "disableLogger"
-> & {
+export type RelayServerOptions = HttpLogOptions & {
   readonly maxBodyBytes: bigint
 }
 

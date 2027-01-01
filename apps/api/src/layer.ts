@@ -28,6 +28,7 @@ import { ReleaseStore } from "@watchpost/releases/db"
 import { problemErrorReporter as reporting } from "@watchpost/runtime/reporting"
 import {
   GRACEFUL_SHUTDOWN_TIMEOUT,
+  type HttpLogOptions,
   httpMetricsMiddleware,
   httpServeOptions,
   observabilityLayer,
@@ -59,7 +60,7 @@ export type ApiServerOptions = Readonly<
   > &
     Partial<Pick<ApiConfig, "authAllowSignup" | "exposeDocs" | "allowPrivateWebhookTargets">> &
     Pick<AuthConfig, "socialProviders"> &
-    Pick<Parameters<typeof httpServeOptions>[0], "disableListenLog" | "disableLogger">
+    HttpLogOptions
 > & {
   readonly authTrustedOrigins: Readonly<ApiConfig["authTrustedOrigins"]>
 }

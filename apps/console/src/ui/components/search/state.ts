@@ -1,4 +1,11 @@
-import { assertEvent, assign, initialTransition, setup, transition } from "xstate"
+import {
+  assertEvent,
+  assign,
+  initialTransition,
+  setup,
+  transition,
+  type SnapshotFrom,
+} from "xstate"
 
 export type SearchBarEvent =
   | { readonly type: "FOCUS_INPUT" }
@@ -243,7 +250,7 @@ const searchBarMachine = setup({
   },
 })
 
-export type SearchBarSnapshot = ReturnType<typeof initialTransition<typeof searchBarMachine>>[0]
+export type SearchBarSnapshot = SnapshotFrom<typeof searchBarMachine>
 
 export const initialSearchBarSnapshot = (): SearchBarSnapshot =>
   initialTransition(searchBarMachine)[0]

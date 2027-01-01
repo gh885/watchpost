@@ -1,4 +1,3 @@
-import type { AlertActionSchema } from "@watchpost/alerts"
 import { NotFoundError } from "@watchpost/failure"
 import {
   atDatabase,
@@ -10,6 +9,7 @@ import {
 } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/wire"
 import { and, eq, inArray } from "drizzle-orm"
+import type { SelectResultFields } from "drizzle-orm/query-builders/select.types"
 import { Effect } from "effect"
 
 import {
@@ -17,7 +17,7 @@ import {
   CronIncidentSchema,
   CronMonitorEnvSchema,
   CronMonitorSchema,
-  type CronMonitorConfig,
+  type CronMonitor,
   type CronMonitorId,
 } from "./model.ts"
 import { cronCheckIns, cronIncidents, cronMonitorEnvironments, cronMonitors } from "./schema.ts"
@@ -85,23 +85,14 @@ export const incidentProjection = {
   resolved_at: epochOfNullable(cronIncidents.resolvedAt),
 }
 
+type MonitorRow = SelectResultFields<typeof monitorProjection>
+
 export const hydrateMonitors = Effect.fnUntraced(function* (
   db: Queryable,
-  rows: readonly {
-    readonly id: string
-    readonly project_id: string
-    readonly slug: string
-    readonly name: string
-    readonly status: string
-    readonly is_upserting: boolean
-    readonly is_muted: boolean
-    readonly config: CronMonitorConfig
-    readonly alert_actions: readonly (typeof AlertActionSchema.Encoded)[]
-    readonly created_at: number
-    readonly updated_at: number
-  }[],
+  rows: readonly MonitorRow[],
 ) {
-  if (rows.length === 0) return [] as readonly (typeof CronMonitorSchema.Type)[]
+  const result: CronMonitor[] = []
+  if (rows.length === 0) return result
   const ids = rows.map((row) => row.id)
   const envRows = yield* db
     .select(envProjection)
@@ -110,20 +101,11 @@ export const hydrateMonitors = Effect.fnUntraced(function* (
     .orderBy(cronMonitorEnvironments.environment)
     .pipe(atDatabase)
   const decodedEnvs = yield* decodeEnvs(envRows)
-  const byMonitor = new Map<string, (typeof CronMonitorEnvSchema.Type)[]>()
-  for (const env of decodedEnvs) {
-    const list = byMonitor.get(env.monitor_id)
-    if (list === undefined) byMonitor.set(env.monitor_id, [env])
-    else list.push(env)
-  }
-  const result: (typeof CronMonitorSchema.Type)[] = []
+  const byMonitor = Map.groupBy(decodedEnvs, (env): string => env.monitor_id)
   for (const row of rows) {
-    result.push(
-      yield* decodeMonitor({
-        ...row,
-        environments: byMonitor.get(row.id) ?? [],
-      }),
-    )
+    const environments = byMonitor.get(row.id) ?? []
+    const monitor = yield* decodeMonitor({ ...row, environments })
+    result.push(monitor)
   }
   return result
 })
@@ -133,7 +115,7 @@ export const monitorTarget = (projectId: ProjectId, monitorId: CronMonitorId) =>
 
 export const hydrateOneMonitor = Effect.fnUntraced(function* (
   db: Queryable,
-  row: Parameters<typeof hydrateMonitors>[1][number] | undefined,
+  row: MonitorRow | undefined,
 ) {
   if (row === undefined) return yield* new NotFoundError()
   const [hydrated] = yield* hydrateMonitors(db, [row])
