@@ -25,7 +25,7 @@ import {
   type OutcomeRecord,
 } from "@watchpost/inbox/db"
 import { atDecode, type Db } from "@watchpost/postgres"
-import type { ProjectId } from "@watchpost/projects"
+import type { ProjectId } from "@watchpost/wire"
 import { Effect, Option, Schema } from "effect"
 import { SecureRandom } from "effect/crypto"
 import { Hex } from "effect/encoding"

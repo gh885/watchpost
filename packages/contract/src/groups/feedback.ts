@@ -4,7 +4,7 @@ import {
   FeedbackStatusSchema,
   UserFeedbackSchema,
 } from "@watchpost/eventstore"
-import { IssueIdSchema } from "@watchpost/issues"
+import { IssueIdSchema } from "@watchpost/wire"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 

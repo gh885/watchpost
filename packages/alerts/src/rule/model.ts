@@ -1,6 +1,6 @@
 import { EnvironmentNameSchema, EventIdSchema, TimestampSchema } from "@watchpost/events"
-import { IssueIdSchema, type IssueAction } from "@watchpost/issues"
-import { ProjectIdSchema } from "@watchpost/projects"
+import type { IssueAction } from "@watchpost/issues"
+import { IssueIdSchema, ProjectIdSchema } from "@watchpost/wire"
 import { Duration, Schema } from "effect"
 
 import { AlertActionSchema } from "../channel/model.ts"

@@ -17,8 +17,8 @@ import {
   UnauthenticatedError,
   UnavailableError,
 } from "@watchpost/failure"
-import { ProjectIdSchema } from "@watchpost/projects"
 import { databaseHealth } from "@watchpost/runtime/health"
+import { ProjectIdSchema } from "@watchpost/wire"
 import { Layer, Schema } from "effect"
 import {
   HttpApi,

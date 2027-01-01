@@ -13,9 +13,9 @@
   "dependencies": {
     "@sentry/search-syntax": "catalog:",
     "@watchpost/events": "workspace:*",
+    "@watchpost/eventstore": "workspace:*",
     "@watchpost/failure": "workspace:*",
     "@watchpost/postgres": "workspace:*",
-    "@watchpost/projects": "workspace:*",
     "@watchpost/search": "workspace:*",
     "@watchpost/wire": "workspace:*",
     "drizzle-orm": "catalog:",

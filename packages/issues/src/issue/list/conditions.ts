@@ -1,3 +1,4 @@
+import { events } from "@watchpost/eventstore/db"
 import {
   compileSearchExpression,
   msCursorBefore,
@@ -8,7 +9,6 @@ import {
 } from "@watchpost/postgres"
 import { and, eq, exists, inArray, sql, type SQL, type SQLWrapper } from "drizzle-orm"
 
-import type { EventTable } from "../event-table.ts"
 import type { ListOptions } from "../issue-store.ts"
 import { groupReleases, issueOccurrences, issues } from "../schema.ts"
 import { issueSearchText } from "../search-text.ts"
@@ -22,7 +22,6 @@ const whenNonEmpty = <A>(values: readonly A[], fn: (items: readonly A[]) => SQL)
 
 export const issueConditions = ({
   db,
-  events,
   options,
   parsed,
   metrics,
@@ -33,7 +32,6 @@ export const issueConditions = ({
   sortTimestamp,
 }: {
   readonly db: Queryable
-  readonly events: EventTable
   readonly options: ListOptions
   readonly parsed: { readonly expression: IssueSearchNode | null }
   readonly metrics: IssueMetrics
@@ -45,13 +43,12 @@ export const issueConditions = ({
 }): readonly (SQL | undefined)[] => {
   const haystack = issueSearchText(issues)
   const envExists = (values: readonly string[]) =>
-    sql`(${exists(eventMatch(db, events, inArray(events.environment, [...values])))} or ${exists(
+    sql`(${exists(eventMatch(db, inArray(events.environment, [...values])))} or ${exists(
       occurrenceMatch(db, inArray(issueOccurrences.environment, [...values])),
     )})`
-  const flags = buildFlags({ db, events, metrics, startDate, referenceDate })
+  const flags = buildFlags({ db, metrics, startDate, referenceDate })
   const context: ConditionContext = {
     db,
-    events,
     metrics,
     startDate,
     referenceDate,

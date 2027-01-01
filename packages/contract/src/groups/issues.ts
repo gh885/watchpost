@@ -6,7 +6,6 @@ import {
   UserFeedbackSchema,
 } from "@watchpost/eventstore"
 import {
-  IssueIdSchema,
   IssueMergeResultSchema,
   IssueOccurrenceSchema,
   IssuePrioritySchema,
@@ -22,7 +21,7 @@ import {
   SavedIssueViewInputSchema,
   SavedIssueViewSchema,
 } from "@watchpost/issues"
-import { IssueActivityCursorSchema } from "@watchpost/wire"
+import { IssueActivityCursorSchema, IssueIdSchema } from "@watchpost/wire"
 import { Schema, Struct } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 

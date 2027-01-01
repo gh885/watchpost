@@ -1,3 +1,4 @@
+import { events } from "@watchpost/eventstore/db"
 import { InvalidError } from "@watchpost/failure"
 import {
   TxDb,
@@ -7,13 +8,12 @@ import {
   nowEpochSeconds,
   toDate,
 } from "@watchpost/postgres"
-import { ProjectIdSchema, type ProjectId } from "@watchpost/projects"
+import { ProjectIdSchema, type ProjectId } from "@watchpost/wire"
 import { and, asc, count, countDistinct, eq, gte, isNotNull, lte, sql } from "drizzle-orm"
 import { Effect, Option } from "effect"
 
 import { recordAction } from "../action-log/record.ts"
 import { decodeIssueId, issueTarget } from "./audit.ts"
-import type { EventTable } from "./event-table.ts"
 import type { IssueIgnoreInput, RecordInput } from "./issue-store.ts"
 import type { IssueCategory, IssueIgnoreState, IssueStatus } from "./model.ts"
 import { issueOccurrences, issues } from "./schema.ts"
@@ -52,7 +52,6 @@ export type ExistingIgnore = {
 
 export type IgnoreEventContext = {
   readonly db: Queryable
-  readonly events: EventTable
   readonly projectId: ProjectId
   readonly issueId: string
   readonly existing: ExistingIgnore
@@ -61,7 +60,7 @@ export type IgnoreEventContext = {
 }
 
 const ignoreSourceOf = (context: IgnoreEventContext) =>
-  context.existing.issueCategory === "performance" ? issueOccurrences : context.events
+  context.existing.issueCategory === "performance" ? issueOccurrences : events
 
 const countConditionExpiredOnEvent = Effect.fnUntraced(function* (
   context: IgnoreEventContext,
@@ -140,7 +139,6 @@ export const ignoreExpiredOnEvent = Effect.fnUntraced(function* (
 
 export const ignorePatch = Effect.fnUntraced(function* (
   db: Queryable,
-  events: EventTable,
   projectId: ProjectId,
   issueId: string,
   issueCategory: IssueCategory,

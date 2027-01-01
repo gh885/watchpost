@@ -1,5 +1,5 @@
 import { TimestampSchema } from "@watchpost/events"
-import { ProjectIdSchema } from "@watchpost/projects"
+import { ProjectIdSchema } from "@watchpost/wire"
 import { Schema } from "effect"
 
 export const OUTCOME_BUCKET_SECONDS = 60

@@ -1,5 +1,5 @@
 import { AuditLogEntrySchema } from "@watchpost/audit"
-import { OrganizationIdSchema } from "@watchpost/projects"
+import { OrganizationIdSchema } from "@watchpost/wire"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 

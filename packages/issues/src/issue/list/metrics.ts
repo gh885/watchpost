@@ -1,10 +1,10 @@
+import { events } from "@watchpost/eventstore/db"
 import type { Queryable } from "@watchpost/postgres"
 import { and, count, countDistinct, eq, exists, gte, inArray, lt, sql, type SQL } from "drizzle-orm"
 
-import type { EventTable } from "../event-table.ts"
 import { issueOccurrences, issues } from "../schema.ts"
 
-export const eventMatch = (db: Queryable, events: EventTable, condition: SQL | undefined) =>
+export const eventMatch = (db: Queryable, condition: SQL | undefined) =>
   db
     .select({ one: sql`1` })
     .from(events)
@@ -24,14 +24,12 @@ export const occurrenceMatch = (db: Queryable, condition: SQL | undefined) =>
 
 export const listMetrics = ({
   db,
-  events,
   environmentScope,
   startDate,
   referenceDate,
   previousStart,
 }: {
   readonly db: Queryable
-  readonly events: EventTable
   readonly environmentScope: readonly string[]
   readonly startDate: Date
   readonly referenceDate: Date
@@ -81,7 +79,7 @@ export const listMetrics = ({
   return {
     currentWindow,
     currentOccurrenceWindow,
-    inWindow: sql`(${exists(eventMatch(db, events, currentWindow))} or ${exists(occurrenceMatch(db, currentOccurrenceWindow))})`,
+    inWindow: sql`(${exists(eventMatch(db, currentWindow))} or ${exists(occurrenceMatch(db, currentOccurrenceWindow))})`,
     currentEvents,
     previousEvents,
     usersInPeriod: metric(

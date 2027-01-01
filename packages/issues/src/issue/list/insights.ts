@@ -1,8 +1,8 @@
+import { events } from "@watchpost/eventstore/db"
 import type { Queryable } from "@watchpost/postgres"
 import { and, eq, exists, lt, max, sql } from "drizzle-orm"
 
 import { issueActionLog } from "../../action-log/schema.ts"
-import type { EventTable } from "../event-table.ts"
 import { issueOccurrences, issues } from "../schema.ts"
 import { eventMatch, occurrenceMatch, type IssueMetrics } from "./metrics.ts"
 
@@ -11,13 +11,11 @@ const ESCALATION_GROWTH_FACTOR = 2
 
 export const buildFlags = ({
   db,
-  events,
   metrics,
   startDate,
   referenceDate,
 }: {
   readonly db: Queryable
-  readonly events: EventTable
   readonly metrics: IssueMetrics
   readonly startDate: Date
   readonly referenceDate: Date
@@ -36,7 +34,7 @@ export const buildFlags = ({
       ),
     )
   const regressed = sql`(${exists(
-    eventMatch(db, events, and(metrics.currentWindow, sql`${events.timestamp} > (${resolvedAt})`)),
+    eventMatch(db, and(metrics.currentWindow, sql`${events.timestamp} > (${resolvedAt})`)),
   )} or ${exists(
     occurrenceMatch(
       db,

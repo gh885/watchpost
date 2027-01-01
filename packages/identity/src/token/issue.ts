@@ -1,7 +1,7 @@
 import { InvalidError } from "@watchpost/failure"
 import { Database, Db, atDecode, decodeRow, epochOf, epochOfNullable } from "@watchpost/postgres"
-import { projects } from "@watchpost/projects/db"
-import { and, eq, inArray } from "drizzle-orm"
+import { projectsByIds } from "@watchpost/projects/db"
+import { eq } from "drizzle-orm"
 import { DateTime, Effect, Option } from "effect"
 import { Digest, SecureRandom } from "effect/crypto"
 import { Hex } from "effect/encoding"
@@ -42,14 +42,10 @@ export const issueWith = Effect.fn("identity.issueAuthToken")(function* (
     Effect.gen(function* () {
       const tx = yield* Db
       if (projectIds.length > 0) {
-        const rows = yield* tx
-          .select({ id: projects.id, organizationId: projects.organizationId })
-          .from(projects)
-          .where(
-            input.requireEnabledProjects
-              ? and(inArray(projects.id, projectIds), eq(projects.enabled, true))
-              : inArray(projects.id, projectIds),
-          )
+        const found = yield* projectsByIds(tx, projectIds)
+        const rows = input.requireEnabledProjects
+          ? found.filter((project) => project.enabled)
+          : found
         if (rows.length !== projectIds.length)
           return yield* new InvalidError({ reason: "项目不存在" })
         if (

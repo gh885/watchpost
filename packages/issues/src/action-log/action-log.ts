@@ -13,13 +13,11 @@ import {
   toDate,
   whenSome,
 } from "@watchpost/postgres"
-import type { ProjectId } from "@watchpost/projects"
-import type { IssueActivityCursor, Page } from "@watchpost/wire"
+import type { IssueActivityCursor, IssueId, Page, ProjectId } from "@watchpost/wire"
 import { and, asc, count, eq, gte, lt, ne, sql } from "drizzle-orm"
 import type { SelectResultFields } from "drizzle-orm/query-builders/select.types"
 import { Context, Effect, Layer, Option, Predicate, Schema } from "effect"
 
-import type { IssueId } from "../issue/model.ts"
 import {
   type ActionPosition,
   COMMIT_WINDOW_SECONDS,

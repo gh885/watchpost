@@ -7,7 +7,7 @@ import {
   TokenExpiresInDaysSchema,
   UserTokenSchema,
 } from "@watchpost/identity"
-import { ProjectIdSchema } from "@watchpost/projects"
+import { ProjectIdSchema } from "@watchpost/wire"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 

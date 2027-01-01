@@ -1,8 +1,7 @@
 import type { CheckInMonitorConfig, TraceId } from "@watchpost/events"
 import type { NotFoundError } from "@watchpost/failure"
 import { Database, Db, TxDb } from "@watchpost/postgres"
-import type { ProjectId } from "@watchpost/projects"
-import type { Cursor, Page } from "@watchpost/wire"
+import type { Cursor, Page, ProjectId } from "@watchpost/wire"
 import { Context, Effect, Layer, type Option } from "effect"
 import { SecureRandom } from "effect/crypto"
 

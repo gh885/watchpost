@@ -11,16 +11,13 @@ import {
   TraceIdSchema,
   type Location,
 } from "@watchpost/events"
-import { ProjectIdSchema } from "@watchpost/projects"
+import { IssueIdSchema, ProjectIdSchema } from "@watchpost/wire"
 import { Option, Schema } from "effect"
 
 const optString = Schema.OptionFromNullOr(Schema.String)
 const optInt = Schema.OptionFromNullOr(Schema.Int)
 const optFinite = Schema.OptionFromNullOr(Schema.Finite)
 const optTimestamp = Schema.OptionFromNullOr(TimestampSchema)
-
-export const IssueIdSchema = Schema.String.check(Schema.isUUID()).pipe(Schema.brand("IssueId"))
-export type IssueId = typeof IssueIdSchema.Type
 
 export const IssueOccurrenceIdSchema = Schema.String.check(Schema.isUUID()).pipe(
   Schema.brand("IssueOccurrenceId"),

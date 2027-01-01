@@ -14,7 +14,7 @@ import {
   msOrderDesc,
   whenSome,
 } from "@watchpost/postgres"
-import type { ProjectId } from "@watchpost/projects"
+import type { ProjectId } from "@watchpost/wire"
 import { and, desc, eq, inArray, lt, notExists, or, sql } from "drizzle-orm"
 import { createSelectSchema } from "drizzle-orm/effect-schema"
 import { DateTime, Effect, Option, Schema } from "effect"

@@ -10,8 +10,7 @@ import {
   msOrderDesc,
   whenSome,
 } from "@watchpost/postgres"
-import type { OrganizationId } from "@watchpost/projects"
-import type { Cursor, Page } from "@watchpost/wire"
+import type { Cursor, Page, OrganizationId } from "@watchpost/wire"
 import { and, eq } from "drizzle-orm"
 import { Context, Effect, Layer, Option } from "effect"
 

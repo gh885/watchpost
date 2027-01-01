@@ -1,4 +1,4 @@
-import { ProjectIdSchema } from "@watchpost/projects"
+import { ProjectIdSchema } from "@watchpost/wire"
 import { Schema } from "effect"
 
 export const RAW_EVENT_VERSION = "1"

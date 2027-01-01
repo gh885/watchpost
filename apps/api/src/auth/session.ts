@@ -13,7 +13,7 @@ import {
   type TokenError,
 } from "@watchpost/identity/db"
 import type { Db } from "@watchpost/postgres"
-import type { OrganizationId, ProjectId } from "@watchpost/projects"
+import type { OrganizationId, ProjectId } from "@watchpost/wire"
 import { Effect, Option, Redacted } from "effect"
 import { HttpServerRequest } from "effect/http"
 import { HttpApiBuilder, HttpApiSecurity } from "effect/http-api"

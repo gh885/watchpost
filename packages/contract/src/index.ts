@@ -338,7 +338,6 @@ export {
   ISSUE_VIEW_STATUS_VALUES,
   ISSUE_VIEW_VALUES,
   IssueCategorySchema,
-  IssueIdSchema,
   IssueOccurrenceSchema,
   IssueActionSchema,
   IssuePrioritySchema,
@@ -365,7 +364,6 @@ export {
   relativeRangeStartSeconds,
   type Issue,
   type IssueCategory,
-  type IssueId,
   type IssueOccurrence,
   type IssuePriority,
   type IssueRange,
@@ -388,19 +386,10 @@ export {
 export {
   MAX_FILTER_PATTERN_LENGTH,
   MAX_FILTER_PATTERNS,
-  MAX_SLUG_LENGTH,
-  OrganizationIdSchema,
   ProjectConfigSchema,
-  ProjectIdSchema,
-  SlugSchema,
-  TeamIdSchema,
   type InboundFilters,
   type InboundFiltersPatch,
-  type OrganizationId,
   type ProjectConfig,
-  type ProjectId,
-  type Slug,
-  type TeamId,
 } from "@watchpost/projects"
 export {
   DEFAULT_BREAKDOWN_SLICES,
@@ -445,8 +434,19 @@ export { TraceResponseSchema, type TraceResponse, type TraceFilterQuery } from "
 export {
   CursorSchema,
   IssueActivityCursorSchema,
+  IssueIdSchema,
+  MAX_SLUG_LENGTH,
+  OrganizationIdSchema,
+  ProjectIdSchema,
+  SlugSchema,
+  TeamIdSchema,
   type Cursor,
   type IssueActivityCursor,
+  type IssueId,
+  type OrganizationId,
+  type ProjectId,
+  type Slug,
+  type TeamId,
 } from "@watchpost/wire"
 
 export { dateToEpochSeconds, epochSecondsNow, epochSecondsToDate } from "./time.ts"

@@ -1,4 +1,4 @@
-import { OrganizationIdSchema } from "@watchpost/projects"
+import { OrganizationIdSchema } from "@watchpost/wire"
 import { Schema, Struct } from "effect"
 
 export const AUDIT_ACTOR_TYPE_VALUES = ["user", "token", "system"] as const

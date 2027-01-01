@@ -24,6 +24,7 @@
     "@watchpost/postgres": "workspace:*",
     "@watchpost/runtime": "workspace:*",
     "@watchpost/traces": "workspace:*",
+    "@watchpost/wire": "workspace:*",
     "effect": "catalog:",
     "nodemailer": "catalog:",
     "xstate": "catalog:"

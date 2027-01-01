@@ -1,11 +1,10 @@
 import { LevelSchema, LocationSchema } from "@watchpost/events"
+import { events } from "@watchpost/eventstore/db"
 import { CorruptError } from "@watchpost/failure"
 import { atDatabase, decodeFirst, type Queryable } from "@watchpost/postgres"
 import { count, desc, max, min, type SQL } from "drizzle-orm"
 import { createSelectSchema } from "drizzle-orm/effect-schema"
 import { Effect, Option, Schema, Struct } from "effect"
-
-import type { EventTable } from "./event-table.ts"
 
 const decodeStats = decodeFirst(
   Schema.Struct({
@@ -15,11 +14,7 @@ const decodeStats = decodeFirst(
   }),
 )
 
-export const summarizeEvents = Effect.fnUntraced(function* (
-  db: Queryable,
-  events: EventTable,
-  where: SQL | undefined,
-) {
+export const summarizeEvents = Effect.fnUntraced(function* (db: Queryable, where: SQL | undefined) {
   const stats = yield* db
     .select({
       count: count(),

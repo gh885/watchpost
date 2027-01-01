@@ -1,7 +1,7 @@
 import type { Session } from "@watchpost/identity"
 import { users, type Identity } from "@watchpost/identity/db"
 import { Db, atDatabase } from "@watchpost/postgres"
-import { OrganizationIdSchema } from "@watchpost/projects"
+import { OrganizationIdSchema } from "@watchpost/wire"
 import { eq } from "drizzle-orm"
 import { Effect, Option, Schema } from "effect"
 

@@ -1,8 +1,7 @@
 import { assert, describe, it } from "@effect/vitest"
 import { EventIdSchema } from "@watchpost/events"
-import { IssueIdSchema } from "@watchpost/issues"
-import { ProjectIdSchema } from "@watchpost/projects"
 import { expectSome, makeDecoder } from "@watchpost/testing/effect"
+import { IssueIdSchema, ProjectIdSchema } from "@watchpost/wire"
 import { Option, Schema } from "effect"
 
 import { evaluate } from "../src/rule/engine.ts"

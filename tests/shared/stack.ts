@@ -6,18 +6,12 @@ import { provisionIdentity, provisionToken, PasswordResetNotifier } from "@watch
 import { IngestQueue, IngestItemQueue } from "@watchpost/inbox/db"
 import { COMMIT_WINDOW_SECONDS } from "@watchpost/issues"
 import { ActionLog } from "@watchpost/issues/db"
-import {
-  ConfigPatch,
-  dsnOf,
-  OrganizationIdSchema,
-  ProjectIdSchema,
-  SlugSchema,
-  TeamIdSchema,
-} from "@watchpost/projects"
+import { ConfigPatch, dsnOf } from "@watchpost/projects"
 import { configureProject, provisionProject } from "@watchpost/projects/db"
 import { makeDecoder } from "@watchpost/testing/effect"
 import { acquireLoopbackServer, tcpUrlOf } from "@watchpost/testing/http"
 import type { TestPostgresServices } from "@watchpost/testing/postgres"
+import { OrganizationIdSchema, ProjectIdSchema, SlugSchema, TeamIdSchema } from "@watchpost/wire"
 import { apiServerLayer, apiStoresLayer } from "api/layer"
 import { type Context, Effect, Layer, Option, Redacted, type Scope } from "effect"
 import { HttpServer } from "effect/http"

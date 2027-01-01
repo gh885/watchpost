@@ -15,7 +15,7 @@ import {
   replayFailedLease,
   type LeaseStateCount,
 } from "@watchpost/postgres"
-import type { ProjectId } from "@watchpost/projects"
+import type { ProjectId } from "@watchpost/wire"
 import { and, desc, eq, sql } from "drizzle-orm"
 import { createSelectSchema } from "drizzle-orm/effect-schema"
 import type { SelectResultFields } from "drizzle-orm/query-builders/select.types"

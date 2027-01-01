@@ -1,10 +1,9 @@
 import { assert, describe } from "@effect/vitest"
 import { EventIdSchema, type EventId } from "@watchpost/events"
-import { IssueIdSchema, type IssueId } from "@watchpost/issues"
 import { Db } from "@watchpost/postgres"
-import { ProjectIdSchema } from "@watchpost/projects"
 import { expectSome, makeDecoder } from "@watchpost/testing/effect"
 import { inTx, withTestPostgresLayer } from "@watchpost/testing/postgres"
+import { IssueIdSchema, type IssueId, ProjectIdSchema } from "@watchpost/wire"
 import { eq, sql } from "drizzle-orm"
 import { Array as Arr, Effect, Layer, Option } from "effect"
 

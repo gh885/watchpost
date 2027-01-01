@@ -1,10 +1,11 @@
 import { InvalidError, type UnavailableError } from "@watchpost/failure"
 import { Database, Db, atDatabase } from "@watchpost/postgres"
+import type { ProjectId } from "@watchpost/wire"
 import { Effect, Option } from "effect"
 import { SecureRandom } from "effect/crypto"
 import { Hex } from "effect/encoding"
 
-import type { CreateProjectInput, ProjectConfig, ProjectId, ProjectProfile } from "./model.ts"
+import type { CreateProjectInput, ProjectConfig, ProjectProfile } from "./model.ts"
 import { enabledProject, insertProjectGraph, projectConfigPatch } from "./mutations.ts"
 import { type ConfigPatch } from "./patch.ts"
 import type { ProjectError, UpdateProjectConfigInput } from "./project-store.ts"

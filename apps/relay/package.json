@@ -21,6 +21,7 @@
     "@watchpost/postgres": "workspace:*",
     "@watchpost/projects": "workspace:*",
     "@watchpost/runtime": "workspace:*",
+    "@watchpost/wire": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {

@@ -1,12 +1,11 @@
 import { assert, describe } from "@effect/vitest"
 import { EventIdSchema, type EventId, type Location } from "@watchpost/events"
+import { events } from "@watchpost/eventstore/db"
 import { Db, toDate } from "@watchpost/postgres"
-import { ProjectIdSchema, type ProjectId } from "@watchpost/projects"
 import { collectCursorPages, makeDecoder } from "@watchpost/testing/effect"
 import { inTx, queryRows, withTestPostgresLayer } from "@watchpost/testing/postgres"
-import type { Cursor } from "@watchpost/wire"
+import { type Cursor, type IssueId, ProjectIdSchema, type ProjectId } from "@watchpost/wire"
 import { eq, sql } from "drizzle-orm"
-import { integer, jsonb, snakeCase, text, timestamp, uuid } from "drizzle-orm/pg-core"
 import { Effect, Layer, Option, Schema } from "effect"
 
 import { COMMIT_WINDOW_SECONDS, type RecordedAction } from "../src/action-log/model.ts"
@@ -22,35 +21,8 @@ import {
   type ListOptions,
   type RecordInput,
 } from "../src/db.ts"
-import type { IssueId } from "../src/issue/model.ts"
 
-const testEventsTable = snakeCase.table("events", {
-  id: uuid().primaryKey().defaultRandom(),
-  projectId: text().notNull(),
-  eventId: text().notNull(),
-  receivedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
-  timestamp: timestamp({ withTimezone: true }).notNull(),
-  type: text().notNull(),
-  level: text(),
-  environment: text(),
-  release: text(),
-  userKey: text(),
-  browser: text(),
-  os: text(),
-  device: text(),
-  url: text(),
-  transaction: text(),
-  traceId: text(),
-  platform: text(),
-  issueId: uuid().notNull(),
-  configRevision: integer().notNull(),
-  grouping: jsonb().$type<Record<string, unknown>>().notNull(),
-  title: text().notNull(),
-  location: jsonb().$type<Location>(),
-  tags: jsonb().$type<Readonly<Record<string, string>>>().notNull().default({}),
-})
-
-const issuesLayer = Layer.merge(IssueStore.layer(testEventsTable), ActionLog.layer)
+const issuesLayer = Layer.merge(IssueStore.layer, ActionLog.layer)
 
 const projectId = makeDecoder(ProjectIdSchema)
 const decodeEventId = makeDecoder(EventIdSchema)
@@ -154,7 +126,7 @@ const insertEventIndex = Effect.fnUntraced(function* (input: {
 }) {
   const db = yield* Db
   yield* db
-    .insert(testEventsTable)
+    .insert(events)
     .values({
       projectId: input.projectId,
       issueId: input.issueId,
@@ -166,7 +138,7 @@ const insertEventIndex = Effect.fnUntraced(function* (input: {
       release: input.release ?? null,
       userKey: null,
       configRevision: 1,
-      grouping: { strategy: "exception:stacktrace", hash: "h", values: [] },
+      grouping: { strategy: "exception:stacktrace", source: "default", components: [], hash: "h" },
       title: input.title ?? "TypeError: test",
     })
     .pipe(Effect.orDie)
@@ -469,8 +441,8 @@ withTestPostgresLayer("IssueStore 与 ActionLog 存储不变量", issuesLayer, (
 
           const remainingEvents = yield* db
             .select()
-            .from(testEventsTable)
-            .where(eq(testEventsTable.issueId, issueId))
+            .from(events)
+            .where(eq(events.issueId, issueId))
             .pipe(Effect.orDie)
           const remainingHashes = yield* db
             .select()

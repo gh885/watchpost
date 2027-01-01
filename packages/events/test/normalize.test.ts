@@ -8,7 +8,7 @@ import {
   type ProjectEvent,
   type RawEvent,
 } from "@watchpost/events"
-import { ProjectIdSchema } from "@watchpost/projects"
+import { ProjectIdSchema } from "@watchpost/wire"
 import { Option, Schema } from "effect"
 
 import { VENDOR_MARKERS, describe as describeEvent, eventColumns, normalize } from "../src/index.ts"

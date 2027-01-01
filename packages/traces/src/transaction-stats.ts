@@ -6,7 +6,7 @@ import {
   whenSome,
   type Queryable,
 } from "@watchpost/postgres"
-import type { ProjectId } from "@watchpost/projects"
+import type { ProjectId } from "@watchpost/wire"
 import { and, asc, sql, type SQL } from "drizzle-orm"
 import { Effect, Option } from "effect"
 

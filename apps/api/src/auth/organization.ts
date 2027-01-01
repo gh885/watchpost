@@ -6,8 +6,8 @@ import {
   type OrganizationRef,
 } from "@watchpost/identity"
 import { MembershipStore, OrganizationStore } from "@watchpost/identity/db"
-import type { OrganizationId, ProjectId } from "@watchpost/projects"
 import { ProjectStore } from "@watchpost/projects/db"
+import type { OrganizationId, ProjectId } from "@watchpost/wire"
 import { Effect, Option } from "effect"
 
 import { readableOrganizationProjects, requireProjectsTeamAccess } from "./access.ts"

@@ -1,3 +1,4 @@
+import { events } from "@watchpost/eventstore/db"
 import { NotFoundError } from "@watchpost/failure"
 import {
   Db,
@@ -8,16 +9,15 @@ import {
   deleteInBatches,
   toDate,
 } from "@watchpost/postgres"
-import type { ProjectId } from "@watchpost/projects"
+import type { IssueId, ProjectId } from "@watchpost/wire"
 import { and, eq, sql } from "drizzle-orm"
 import { Effect, Option } from "effect"
 
 import { clearResolution, issueTarget, recordApiAction } from "./audit.ts"
 import { encodeIssueUpdate, issueProjection } from "./codecs.ts"
-import type { EventTable } from "./event-table.ts"
 import { clearedIgnore, emptyIgnoreInput, ignorePatch } from "./ignore.ts"
 import type { IssueDetailOptions, IssueIgnoreInput } from "./issue-store.ts"
-import type { IssueId, IssuePriority, IssueResolution, IssueStatus } from "./model.ts"
+import type { IssuePriority, IssueResolution, IssueStatus } from "./model.ts"
 import { groupHashes, groupResolutions, issueOccurrences, issues } from "./schema.ts"
 import { issueStats, latestOccurrences, resolveWindow, withIssueStats } from "./stats.ts"
 
@@ -53,7 +53,6 @@ const updateIssue = Effect.fn("issues.update")(function* (
 })
 
 export const getIssue = Effect.fn("IssueStore.get")(function* (
-  events: EventTable,
   projectId: ProjectId,
   issueId: IssueId,
   options: IssueDetailOptions,
@@ -69,7 +68,6 @@ export const getIssue = Effect.fn("IssueStore.get")(function* (
   const window = yield* resolveWindow(options, false)
   const stats = yield* issueStats(
     db,
-    events,
     projectId,
     [{ id: issueId, category: row.issue_category }],
     Option.getOrElse(options.trend, () => "auto" as const),
@@ -124,7 +122,6 @@ export const setIssueAssignee = Effect.fn("IssueStore.setAssignee")(function* (
 })
 
 export const setIssueStatus = Effect.fn("IssueStore.setStatus")(function* (
-  events: EventTable,
   projectId: ProjectId,
   issueId: IssueId,
   status: IssueStatus,
@@ -160,7 +157,6 @@ export const setIssueStatus = Effect.fn("IssueStore.setStatus")(function* (
     status === "ignored"
       ? yield* ignorePatch(
           db,
-          events,
           projectId,
           issueId,
           previous.issue_category,
@@ -196,7 +192,6 @@ export const setIssueStatus = Effect.fn("IssueStore.setStatus")(function* (
 })
 
 export const deleteIssue = Effect.fn("IssueStore.delete")(function* (
-  events: EventTable,
   projectId: ProjectId,
   issueId: IssueId,
   actorId: string,

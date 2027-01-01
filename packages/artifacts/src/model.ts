@@ -1,5 +1,4 @@
-import type { OrganizationId, ProjectId } from "@watchpost/projects"
-import type { Cursor } from "@watchpost/wire"
+import type { Cursor, OrganizationId, ProjectId } from "@watchpost/wire"
 import { type Option, Schema } from "effect"
 
 const optionalString = Schema.optionalKey(Schema.String)

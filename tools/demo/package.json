@@ -22,6 +22,7 @@
     "@watchpost/projects": "workspace:*",
     "@watchpost/releases": "workspace:*",
     "@watchpost/runtime": "workspace:*",
+    "@watchpost/wire": "workspace:*",
     "effect": "catalog:"
   },
   "devDependencies": {

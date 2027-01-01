@@ -1,6 +1,5 @@
 import { TimestampSchema } from "@watchpost/events"
-import { ProjectIdSchema, type ProjectId } from "@watchpost/projects"
-import type { Cursor } from "@watchpost/wire"
+import { type Cursor, ProjectIdSchema, type ProjectId } from "@watchpost/wire"
 import { type Option, Schema } from "effect"
 
 export const ReleaseIdSchema = Schema.String.check(Schema.isUUID()).pipe(Schema.brand("ReleaseId"))

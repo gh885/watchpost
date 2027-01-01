@@ -20,16 +20,6 @@ import {
 import { OutcomeStore } from "@watchpost/inbox/db"
 import { IssueStore } from "@watchpost/issues/db"
 import { Database, Db } from "@watchpost/postgres"
-import {
-  OrganizationIdSchema,
-  ProjectIdSchema,
-  SlugSchema,
-  TeamIdSchema,
-  type OrganizationId,
-  type ProjectId,
-  type Slug,
-  type TeamId,
-} from "@watchpost/projects"
 import { projects as projectsTable, ProjectKeyStore, ProjectStore } from "@watchpost/projects/db"
 import { decodeJson, makeDecoder, nowSeconds, type SyncSchema } from "@watchpost/testing/effect"
 import { extractCookie, fetchHttp, tcpUrlOf, type HttpResult } from "@watchpost/testing/http"
@@ -40,6 +30,16 @@ import {
   withTestPostgresLayer,
   type TestPostgresServices,
 } from "@watchpost/testing/postgres"
+import {
+  OrganizationIdSchema,
+  ProjectIdSchema,
+  SlugSchema,
+  TeamIdSchema,
+  type OrganizationId,
+  type ProjectId,
+  type Slug,
+  type TeamId,
+} from "@watchpost/wire"
 import { and, eq, sql } from "drizzle-orm"
 import { Context, DateTime, Effect, Layer, Option, Redacted, References, Schema } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest, HttpServer } from "effect/http"

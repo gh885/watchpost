@@ -7,12 +7,16 @@ import {
   type ProjectEvent,
   type User,
 } from "@watchpost/events"
-import { IssueIdSchema, type IssueId } from "@watchpost/issues"
 import { Db, toDate } from "@watchpost/postgres"
-import { ProjectIdSchema, type ProjectId } from "@watchpost/projects"
 import { collectCursorPages, expectSome, makeDecoder } from "@watchpost/testing/effect"
 import { inTx, withTestPostgresLayer } from "@watchpost/testing/postgres"
-import type { Cursor } from "@watchpost/wire"
+import {
+  type Cursor,
+  IssueIdSchema,
+  type IssueId,
+  ProjectIdSchema,
+  type ProjectId,
+} from "@watchpost/wire"
 import { and, eq } from "drizzle-orm"
 import { Effect, Option } from "effect"
 

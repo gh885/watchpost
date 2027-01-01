@@ -1,5 +1,5 @@
 import { containsPattern, inOrEq, toDate, whenSome } from "@watchpost/postgres"
-import type { ProjectId } from "@watchpost/projects"
+import type { ProjectId } from "@watchpost/wire"
 import { and, eq, gte, isNotNull, lt, notInArray, sql, type SQL } from "drizzle-orm"
 import { Option } from "effect"
 

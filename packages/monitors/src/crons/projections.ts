@@ -8,7 +8,7 @@ import {
   epochOfNullable,
   type Queryable,
 } from "@watchpost/postgres"
-import type { ProjectId } from "@watchpost/projects"
+import type { ProjectId } from "@watchpost/wire"
 import { and, eq, inArray } from "drizzle-orm"
 import { Effect } from "effect"
 

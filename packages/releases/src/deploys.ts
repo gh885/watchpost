@@ -1,6 +1,6 @@
 import { CorruptError } from "@watchpost/failure"
 import { Db, atDatabase, toDate, toNullableDate, whenSome } from "@watchpost/postgres"
-import type { ProjectId } from "@watchpost/projects"
+import type { ProjectId } from "@watchpost/wire"
 import { and, desc, eq, exists, sql } from "drizzle-orm"
 import { Effect, Option } from "effect"
 

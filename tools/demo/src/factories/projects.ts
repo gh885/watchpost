@@ -1,10 +1,5 @@
-import {
-  OrganizationIdSchema,
-  ProjectIdSchema,
-  SlugSchema,
-  TeamIdSchema,
-} from "@watchpost/projects"
 import { provisionProject } from "@watchpost/projects/db"
+import { OrganizationIdSchema, ProjectIdSchema, SlugSchema, TeamIdSchema } from "@watchpost/wire"
 import { Effect, Option, Schema } from "effect"
 
 import { DEMO_PROJECTS } from "../scenario.ts"

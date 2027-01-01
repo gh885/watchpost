@@ -7,7 +7,7 @@ import {
   UptimeMonitorStore,
 } from "@watchpost/monitors/db"
 import type { Db } from "@watchpost/postgres"
-import type { ProjectId } from "@watchpost/projects"
+import type { ProjectId } from "@watchpost/wire"
 import { Effect, Option } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 

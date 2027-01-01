@@ -1,7 +1,6 @@
 import { DEFAULT_ATTACHMENT_NAME } from "@watchpost/envelope"
 import { EventIdSchema, TimestampSchema } from "@watchpost/events"
-import { IssueIdSchema } from "@watchpost/issues"
-import { ProjectIdSchema } from "@watchpost/projects"
+import { IssueIdSchema, ProjectIdSchema } from "@watchpost/wire"
 import { Option, Schema } from "effect"
 
 const DEFAULT_CONTENT_TYPE = "application/octet-stream"

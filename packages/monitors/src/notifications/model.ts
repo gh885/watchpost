@@ -1,6 +1,6 @@
 import { buildConsoleUrl, deliveryRecordBaseFields, sanitizeEmailSubject } from "@watchpost/alerts"
 import { TimestampSchema } from "@watchpost/events"
-import { ProjectIdSchema } from "@watchpost/projects"
+import { ProjectIdSchema } from "@watchpost/wire"
 import { Schema } from "effect"
 
 import {

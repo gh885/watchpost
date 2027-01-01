@@ -6,14 +6,13 @@ import { CorruptError, FailureSchema, UnavailableError } from "@watchpost/failur
 import type { EventPayload } from "@watchpost/inbox"
 import { IngestQueue, OutcomeStore, singleOutcome } from "@watchpost/inbox/db"
 import { EventManager } from "@watchpost/ingest"
-import { IssueIdSchema } from "@watchpost/issues"
 import { IssueStore, type IssueDetailOptions } from "@watchpost/issues/db"
 import { Database, Db } from "@watchpost/postgres"
-import { ProjectIdSchema, type ProjectId } from "@watchpost/projects"
 import { projects } from "@watchpost/projects/db"
 import { ReleaseStore } from "@watchpost/releases/db"
 import { decodeJson, expectSome, makeDecoder, waitUntil } from "@watchpost/testing/effect"
 import { inTx, queryRows, withTestPostgresLayer } from "@watchpost/testing/postgres"
+import { IssueIdSchema, ProjectIdSchema, type ProjectId } from "@watchpost/wire"
 import { and, eq, sql } from "drizzle-orm"
 import {
   DateTime,

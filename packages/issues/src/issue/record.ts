@@ -7,7 +7,7 @@ import {
   nowEpochSeconds,
   toDate,
 } from "@watchpost/postgres"
-import type { ProjectId } from "@watchpost/projects"
+import type { IssueId, ProjectId } from "@watchpost/wire"
 import { and, eq, sql } from "drizzle-orm"
 import { Effect, Option } from "effect"
 
@@ -16,10 +16,9 @@ import { recordAction } from "../action-log/record.ts"
 import { issueActionLog } from "../action-log/schema.ts"
 import { clearResolution, decodeIssueId, ingestActionKey } from "./audit.ts"
 import { decodeGroupHash, encodeIssueInsert } from "./codecs.ts"
-import type { EventTable } from "./event-table.ts"
 import { clearedIgnore, ignoreExpiredOnEvent } from "./ignore.ts"
 import type { RecordInput } from "./issue-store.ts"
-import type { IssueId, IssueStatus } from "./model.ts"
+import type { IssueStatus } from "./model.ts"
 import { groupHashes, groupResolutions, issues } from "./schema.ts"
 
 const REGRESSION_GRACE_SECONDS = 5
@@ -71,7 +70,6 @@ const isRegression = Effect.fn("issues.isRegression")(function* (
 
 const recordExistingIssue = Effect.fn("issues.recordExisting")(function* (
   db: Queryable,
-  events: EventTable,
   rawIssueId: string,
   input: RecordInput,
 ) {
@@ -111,7 +109,6 @@ const recordExistingIssue = Effect.fn("issues.recordExisting")(function* (
     (yield* ignoreExpiredOnEvent(
       {
         db,
-        events,
         projectId: input.projectId,
         issueId: rawIssueId,
         existing,
@@ -159,10 +156,7 @@ const recordExistingIssue = Effect.fn("issues.recordExisting")(function* (
   return { issueId, followUp }
 })
 
-export const recordIssue = Effect.fn("IssueStore.record")(function* (
-  events: EventTable,
-  input: RecordInput,
-) {
+export const recordIssue = Effect.fn("IssueStore.record")(function* (input: RecordInput) {
   const db = yield* TxDb
   const identity = and(
     eq(groupHashes.projectId, input.projectId),
@@ -182,7 +176,7 @@ export const recordIssue = Effect.fn("IssueStore.record")(function* (
   let followUp: IssueAction | undefined
 
   if (sharedHash !== undefined && sharedHash.issueId !== null) {
-    const result = yield* recordExistingIssue(db, events, sharedHash.issueId, input)
+    const result = yield* recordExistingIssue(db, sharedHash.issueId, input)
     issueId = result.issueId
     isNew = false
     followUp = result.followUp
@@ -232,7 +226,7 @@ export const recordIssue = Effect.fn("IssueStore.record")(function* (
         environment: input.environment,
       }
     } else {
-      const result = yield* recordExistingIssue(db, events, hash.issueId, input)
+      const result = yield* recordExistingIssue(db, hash.issueId, input)
       issueId = result.issueId
       isNew = false
       followUp = result.followUp

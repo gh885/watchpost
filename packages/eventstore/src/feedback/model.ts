@@ -9,8 +9,7 @@ import {
   MAX_EMAIL_LENGTH,
   TimestampSchema,
 } from "@watchpost/events"
-import { IssueIdSchema } from "@watchpost/issues"
-import { ProjectIdSchema } from "@watchpost/projects"
+import { IssueIdSchema, ProjectIdSchema } from "@watchpost/wire"
 import { Schema } from "effect"
 
 import { EventAttachmentSchema } from "../attachments/model.ts"

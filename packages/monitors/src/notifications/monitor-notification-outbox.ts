@@ -10,7 +10,7 @@ import {
   epochOfNullable,
   leaseQueueStateCounts,
 } from "@watchpost/postgres"
-import type { ProjectId } from "@watchpost/projects"
+import type { ProjectId } from "@watchpost/wire"
 import { and, desc, eq } from "drizzle-orm"
 import { createSelectSchema } from "drizzle-orm/effect-schema"
 import { Context, Effect, Layer, Struct } from "effect"

@@ -127,16 +127,13 @@
         ]
       },
       {
-        "name": "pkg-projects",
-        "patterns": ["packages/projects/**"]
-      },
-      {
         "name": "pkg-pure",
         "patterns": ["packages/events/**", "packages/search/**", "packages/envelope/**"]
       },
       {
         "name": "pkg-domains",
         "patterns": [
+          "packages/projects/**",
           "packages/identity/**",
           "packages/audit/**",
           "packages/eventstore/**",
@@ -179,7 +176,6 @@
           "pkg-contract",
           "pkg-domains",
           "pkg-pure",
-          "pkg-projects",
           "pkg-primitives"
         ]
       },
@@ -192,7 +188,6 @@
           "pkg-contract",
           "pkg-domains",
           "pkg-pure",
-          "pkg-projects",
           "pkg-primitives"
         ]
       },
@@ -206,7 +201,6 @@
           "pkg-contract",
           "pkg-domains",
           "pkg-pure",
-          "pkg-projects",
           "pkg-primitives"
         ]
       },
@@ -219,7 +213,6 @@
           "pkg-contract",
           "pkg-domains",
           "pkg-pure",
-          "pkg-projects",
           "pkg-primitives"
         ]
       },
@@ -233,7 +226,6 @@
           "pkg-contract",
           "pkg-domains",
           "pkg-pure",
-          "pkg-projects",
           "pkg-primitives"
         ]
       },
@@ -248,7 +240,6 @@
           "pkg-contract",
           "pkg-domains",
           "pkg-pure",
-          "pkg-projects",
           "pkg-primitives"
         ]
       },
@@ -262,7 +253,6 @@
           "pkg-contract",
           "pkg-domains",
           "pkg-pure",
-          "pkg-projects",
           "pkg-primitives"
         ]
       },
@@ -279,7 +269,6 @@
           "pkg-contract",
           "pkg-domains",
           "pkg-pure",
-          "pkg-projects",
           "pkg-primitives"
         ]
       },
@@ -297,7 +286,6 @@
           "pkg-contract",
           "pkg-domains",
           "pkg-pure",
-          "pkg-projects",
           "pkg-primitives"
         ]
       },
@@ -310,7 +298,6 @@
           "pkg-contract",
           "pkg-domains",
           "pkg-pure",
-          "pkg-projects",
           "pkg-primitives"
         ]
       },
@@ -323,7 +310,6 @@
           "pkg-contract",
           "pkg-domains",
           "pkg-pure",
-          "pkg-projects",
           "pkg-primitives"
         ]
       },
@@ -338,7 +324,6 @@
           "pkg-contract",
           "pkg-domains",
           "pkg-pure",
-          "pkg-projects",
           "pkg-primitives"
         ]
       },
@@ -352,7 +337,6 @@
           "pkg-contract",
           "pkg-domains",
           "pkg-pure",
-          "pkg-projects",
           "pkg-primitives"
         ]
       },
@@ -368,7 +352,6 @@
           "pkg-contract",
           "pkg-domains",
           "pkg-pure",
-          "pkg-projects",
           "pkg-primitives"
         ]
       },
@@ -394,7 +377,6 @@
           "pkg-contract",
           "pkg-domains",
           "pkg-pure",
-          "pkg-projects",
           "pkg-primitives"
         ]
       },
@@ -405,7 +387,6 @@
           "pkg-contract",
           "pkg-domains",
           "pkg-pure",
-          "pkg-projects",
           "pkg-primitives",
           "pkg-testing"
         ]
@@ -417,7 +398,6 @@
           "pkg-contract",
           "pkg-domains",
           "pkg-pure",
-          "pkg-projects",
           "pkg-primitives",
           "pkg-testing"
         ]
@@ -430,14 +410,13 @@
           "pkg-contract",
           "pkg-domains",
           "pkg-pure",
-          "pkg-projects",
           "pkg-primitives",
           "pkg-testing"
         ]
       },
       {
         "from": "app-ops",
-        "allow": ["app-ops", "pkg-domains", "pkg-pure", "pkg-projects", "pkg-primitives"]
+        "allow": ["app-ops", "pkg-domains", "pkg-pure", "pkg-primitives"]
       },
       {
         "from": "tool-demo",
@@ -447,7 +426,6 @@
           "pkg-contract",
           "pkg-domains",
           "pkg-pure",
-          "pkg-projects",
           "pkg-primitives"
         ]
       },
@@ -456,31 +434,20 @@
         "allow": ["pkg-primitives", "pkg-testing"]
       },
       {
-        "from": "pkg-projects",
-        "allow": ["pkg-projects", "pkg-primitives", "pkg-testing"]
-      },
-      {
         "from": "pkg-pure",
-        "allow": ["pkg-pure", "pkg-projects", "pkg-primitives", "pkg-testing"]
+        "allow": ["pkg-pure", "pkg-primitives", "pkg-testing"]
       },
       {
         "from": "pkg-domains",
-        "allow": ["pkg-domains", "pkg-pure", "pkg-projects", "pkg-primitives", "pkg-testing"]
+        "allow": ["pkg-domains", "pkg-pure", "pkg-primitives", "pkg-testing"]
       },
       {
         "from": "pkg-ingest",
-        "allow": [
-          "pkg-ingest",
-          "pkg-domains",
-          "pkg-pure",
-          "pkg-projects",
-          "pkg-primitives",
-          "pkg-testing"
-        ]
+        "allow": ["pkg-ingest", "pkg-domains", "pkg-pure", "pkg-primitives", "pkg-testing"]
       },
       {
         "from": "pkg-contract",
-        "allow": ["pkg-contract", "pkg-domains", "pkg-pure", "pkg-projects", "pkg-primitives"]
+        "allow": ["pkg-contract", "pkg-domains", "pkg-pure", "pkg-primitives"]
       },
       {
         "from": "pkg-testing",
@@ -498,7 +465,6 @@
           "pkg-contract",
           "pkg-domains",
           "pkg-pure",
-          "pkg-projects",
           "pkg-primitives",
           "pkg-testing"
         ]
@@ -522,10 +488,6 @@
       ],
       "exclude": ["packages/testing/**"],
       "sections": ["dependencies", "peerDependencies", "optionalDependencies"]
-    },
-    "@watchpost/eventstore": {
-      "reason": "issues 测试不反向依赖 eventstore。",
-      "files": ["packages/issues/test/**"]
     }
   },
   "overrides": [

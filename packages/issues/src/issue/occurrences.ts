@@ -11,7 +11,7 @@ import {
   toDate,
   whenSome,
 } from "@watchpost/postgres"
-import type { ProjectId } from "@watchpost/projects"
+import type { IssueId, ProjectId } from "@watchpost/wire"
 import { and, eq, gte, lt } from "drizzle-orm"
 import { Effect } from "effect"
 
@@ -21,7 +21,6 @@ import {
   issueOccurrenceProjection,
 } from "./codecs.ts"
 import type { ListOccurrencesOptions, RecordOccurrenceInput } from "./issue-store.ts"
-import type { IssueId } from "./model.ts"
 import { issueOccurrences } from "./schema.ts"
 
 export const recordIssueOccurrence = Effect.fn("IssueStore.recordOccurrence")(function* (

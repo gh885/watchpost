@@ -1,19 +1,8 @@
+import { OrganizationIdSchema, ProjectIdSchema, SlugSchema, TeamIdSchema } from "@watchpost/wire"
 import { Schema, Struct } from "effect"
 
 const optionalString = Schema.OptionFromNullOr(Schema.String)
 
-export const ProjectIdSchema = Schema.NonEmptyString.pipe(Schema.brand("ProjectId"))
-export type ProjectId = typeof ProjectIdSchema.Type
-
-export const OrganizationIdSchema = Schema.String.check(Schema.isUUID()).pipe(
-  Schema.brand("OrganizationId"),
-)
-export type OrganizationId = typeof OrganizationIdSchema.Type
-
-export const TeamIdSchema = Schema.String.check(Schema.isUUID()).pipe(Schema.brand("TeamId"))
-export type TeamId = typeof TeamIdSchema.Type
-
-export const MAX_SLUG_LENGTH = 50
 export const MAX_PROJECT_TEAMS = 50
 export const MAX_FILTER_PATTERNS = 100
 export const MAX_FILTER_PATTERN_LENGTH = 256
@@ -78,12 +67,6 @@ export const InboundFiltersPatchSchema = InboundFiltersSchema.mapFields(
   description: "项目入站过滤规则的部分更新",
 })
 export type InboundFiltersPatch = typeof InboundFiltersPatchSchema.Type
-
-export const SlugSchema = Schema.String.check(
-  Schema.isMaxLength(MAX_SLUG_LENGTH),
-  Schema.isPattern(/^[a-z0-9]+(?:-[a-z0-9]+)*$/u),
-)
-export type Slug = typeof SlugSchema.Type
 
 export const ProjectProfileSchema = Schema.Struct({
   projectId: ProjectIdSchema,
