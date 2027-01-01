@@ -9,7 +9,7 @@ export {
   MonitorStatusSchema,
   type MonitorKind,
   type MonitorStatus,
-} from "./shared.ts"
+} from "./model.ts"
 export {
   AlertActionSchema,
   CHECKIN_STATUS_VALUES,

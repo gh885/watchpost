@@ -9,7 +9,7 @@ import {
   UptimeMonitorStore,
   type DueUptimeMonitor,
   type RecordUptimeCheckInput,
-} from "@watchpost/monitors/service"
+} from "@watchpost/monitors/db"
 import { nowEpochSeconds } from "@watchpost/runtime/runtime"
 import { Cause, Clock, Duration, Effect, Layer, Metric, Option, Predicate, Stream } from "effect"
 import {

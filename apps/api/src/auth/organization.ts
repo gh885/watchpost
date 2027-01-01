@@ -5,9 +5,9 @@ import {
   type AuthScope,
   type OrganizationRef,
 } from "@watchpost/identity"
-import { MembershipStore, OrganizationStore } from "@watchpost/identity/service"
+import { MembershipStore, OrganizationStore } from "@watchpost/identity/db"
 import type { OrganizationId, ProjectId } from "@watchpost/projects"
-import { ProjectStore } from "@watchpost/projects/service"
+import { ProjectStore } from "@watchpost/projects/db"
 import { Effect, Option } from "effect"
 
 import { readableOrganizationProjects, requireProjectsTeamAccess } from "./access.ts"

@@ -22,7 +22,7 @@ import {
   IngestQueue,
   type IngestError,
   type OutcomeRecord,
-} from "@watchpost/inbox/service"
+} from "@watchpost/inbox/db"
 import { atDecode, type Db } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects"
 import { Effect, Option, Schema } from "effect"

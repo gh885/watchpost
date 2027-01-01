@@ -2,22 +2,23 @@ import { createServer } from "node:http"
 
 import { NodeHttpServer } from "@effect/platform-node"
 import { assert } from "@effect/vitest"
-import { AlertStore } from "@watchpost/alerts/service"
+import { AlertStore } from "@watchpost/alerts/db"
 import { api } from "@watchpost/contract"
 import { EventIdSchema, type EventId } from "@watchpost/events/interfaces"
 import { UnavailableError } from "@watchpost/failure"
 import { AUTH_SCOPE_VALUES, type AuthScope, type OrgRole } from "@watchpost/identity"
-import { provisionIdentity, provisionToken } from "@watchpost/identity/db"
 import {
+  provisionIdentity,
+  provisionToken,
   authTokens,
   organizationMembers,
   teamMembers,
   teams,
   users,
-} from "@watchpost/identity/db/schema"
-import { passwordResetNotifier } from "@watchpost/identity/service"
-import { OutcomeStore } from "@watchpost/inbox/service"
-import { IssueStore } from "@watchpost/issues/service"
+  PasswordResetNotifier,
+} from "@watchpost/identity/db"
+import { OutcomeStore } from "@watchpost/inbox/db"
+import { IssueStore } from "@watchpost/issues/db"
 import { Database, Db } from "@watchpost/postgres"
 import {
   OrganizationIdSchema,
@@ -29,8 +30,7 @@ import {
   type Slug,
   type TeamId,
 } from "@watchpost/projects"
-import { projects as projectsTable } from "@watchpost/projects/db/schema"
-import { ProjectKeyStore, ProjectStore } from "@watchpost/projects/service"
+import { projects as projectsTable, ProjectKeyStore, ProjectStore } from "@watchpost/projects/db"
 import { decodeJson, makeDecoder, nowSeconds, type SyncSchema } from "@watchpost/testing/effect"
 import { extractCookie, fetchHttp, tcpUrlOf, type HttpResult } from "@watchpost/testing/http"
 import {
@@ -93,7 +93,7 @@ class AuthzTestEnv extends Context.Service<
 
 const sharedStoresLayer = Layer.merge(
   apiStoresLayer({ ingestUrl: "http://127.0.0.1:1", artifactsRetentionDays: 30 }),
-  passwordResetNotifier(() => Effect.void),
+  PasswordResetNotifier.layer(() => Effect.void),
 )
 
 const makeApiServer = Effect.gen(function* () {

@@ -2,11 +2,10 @@ import { createServer } from "node:http"
 
 import { NodeHttpServer } from "@effect/platform-node"
 import { AUTH_SCOPE_VALUES } from "@watchpost/identity"
-import { provisionIdentity, provisionToken } from "@watchpost/identity/db"
-import { passwordResetNotifier } from "@watchpost/identity/service"
-import { ingestItemQueueLayer, ingestQueueLayer } from "@watchpost/inbox/db"
+import { provisionIdentity, provisionToken, PasswordResetNotifier } from "@watchpost/identity/db"
+import { IngestQueue, IngestItemQueue } from "@watchpost/inbox/db"
 import { COMMIT_WINDOW_SECONDS } from "@watchpost/issues"
-import { actionLogLayer } from "@watchpost/issues/db"
+import { ActionLog } from "@watchpost/issues/db"
 import {
   ConfigPatch,
   dsnOf,
@@ -100,10 +99,10 @@ export type WebhookController = Effect.Success<typeof acquireWebhookController>
 const stackStoresLayer = (ingestUrl: string) =>
   Layer.mergeAll(
     apiStoresLayer({ ingestUrl, artifactsRetentionDays: 30 }),
-    ingestQueueLayer,
-    ingestItemQueueLayer,
-    actionLogLayer,
-    passwordResetNotifier(() => Effect.void),
+    IngestQueue.layer,
+    IngestItemQueue.layer,
+    ActionLog.layer,
+    PasswordResetNotifier.layer(() => Effect.void),
   )
 
 export type AppStackContext =

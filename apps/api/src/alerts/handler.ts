@@ -2,9 +2,9 @@ import type { AlertRule } from "@watchpost/alerts"
 import {
   AlertStore,
   NotificationOutbox,
-  parseAlertActionSources,
   type RuleStats,
-} from "@watchpost/alerts/service"
+  parseAlertActionSources,
+} from "@watchpost/alerts/db"
 import { api, type AlertRuleView } from "@watchpost/contract"
 import { Context, Effect, Option } from "effect"
 import { HttpApiBuilder } from "effect/http-api"

@@ -1,11 +1,11 @@
-import { alertStoreLayer, notificationOutboxLayer } from "@watchpost/alerts/db"
-import { ingestItemQueueLayer, ingestQueueLayer, outcomeStoreLayer } from "@watchpost/inbox/db"
+import { AlertStore, NotificationOutbox } from "@watchpost/alerts/db"
+import { IngestQueue, IngestItemQueue, OutcomeStore } from "@watchpost/inbox/db"
 import { EventManager, eventManagerStoresLayer } from "@watchpost/ingest"
-import { actionLogLayer } from "@watchpost/issues/db"
+import { ActionLog } from "@watchpost/issues/db"
 import {
-  cronMonitorStoreLayer,
-  monitorNotificationOutboxLayer,
-  uptimeMonitorStoreLayer,
+  CronMonitorStore,
+  UptimeMonitorStore,
+  MonitorNotificationOutbox,
 } from "@watchpost/monitors/db"
 import type { SmtpConfig } from "@watchpost/runtime"
 import { webCryptoLayer } from "@watchpost/runtime/runtime"
@@ -32,15 +32,15 @@ export const workerStoresLayer = (options: { readonly artifactsRetentionDays: nu
   Layer.provideMerge(
     Layer.mergeAll(
       eventManagerStoresLayer(options),
-      actionLogLayer,
-      alertStoreLayer,
-      notificationOutboxLayer,
-      cronMonitorStoreLayer,
-      uptimeMonitorStoreLayer,
-      monitorNotificationOutboxLayer,
-      ingestQueueLayer,
-      ingestItemQueueLayer,
-      outcomeStoreLayer,
+      ActionLog.layer,
+      AlertStore.layer,
+      NotificationOutbox.layer,
+      CronMonitorStore.layer,
+      UptimeMonitorStore.layer,
+      MonitorNotificationOutbox.layer,
+      IngestQueue.layer,
+      IngestItemQueue.layer,
+      OutcomeStore.layer,
     ),
     webCryptoLayer,
   )

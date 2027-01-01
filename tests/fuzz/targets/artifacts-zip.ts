@@ -3,8 +3,9 @@ import {
   ARTIFACTS_MAX_FILE_BYTES,
   ARTIFACTS_MAX_UNCOMPRESSED_BYTES,
   ChecksumSchema,
+  loadBundle,
+  prepareBundle,
 } from "@watchpost/artifacts"
-import { loadBundle, prepareBundle } from "@watchpost/artifacts/service"
 import { Cause, Effect, Exit, Option, Schema } from "effect"
 import { zipSync } from "fflate"
 

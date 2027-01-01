@@ -1,5 +1,5 @@
 import { faker } from "@faker-js/faker"
-import { AlertStore, type HitInput, type UpdateRuleInput } from "@watchpost/alerts/service"
+import { AlertStore, type HitInput, type UpdateRuleInput } from "@watchpost/alerts/db"
 import { Database } from "@watchpost/postgres"
 import { Effect, Option } from "effect"
 

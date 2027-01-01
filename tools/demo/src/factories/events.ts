@@ -10,7 +10,7 @@ import {
 } from "@watchpost/contract"
 import { EventSchema, type Level, type RawEvent } from "@watchpost/events/interfaces"
 import { EventManager } from "@watchpost/ingest"
-import { IssueStore } from "@watchpost/issues/service"
+import { IssueStore } from "@watchpost/issues/db"
 import { Database } from "@watchpost/postgres"
 import { DateTime, Effect, Option, Predicate, Record as EffectRecord, Schema } from "effect"
 

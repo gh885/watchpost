@@ -1,6 +1,6 @@
-import { ingestItemQueueLayer, ingestQueueLayer, outcomeStoreLayer } from "@watchpost/inbox/db"
-import { cronMonitorStoreLayer } from "@watchpost/monitors/db"
-import { projectStoreLayer } from "@watchpost/projects/db"
+import { IngestQueue, IngestItemQueue, OutcomeStore } from "@watchpost/inbox/db"
+import { CronMonitorStore } from "@watchpost/monitors/db"
+import { ProjectStore } from "@watchpost/projects/db"
 import { problemErrorReporter } from "@watchpost/runtime/reporting"
 import {
   httpMetricsMiddleware,
@@ -30,13 +30,13 @@ export interface RelayStoresOptions {
 export const relayStoresLayer = (options: RelayStoresOptions) =>
   Layer.provideMerge(
     Layer.mergeAll(
-      ingestQueueLayer,
-      ingestItemQueueLayer,
+      IngestQueue.layer,
+      IngestItemQueue.layer,
       bufferedOutcomeStoreLayer(options.outcomeFlushMilliseconds).pipe(
-        Layer.provide(outcomeStoreLayer),
+        Layer.provide(OutcomeStore.layer),
       ),
-      cachedProjectAuthLayer(options.authCacheTtlSeconds).pipe(Layer.provide(projectStoreLayer)),
-      cronMonitorStoreLayer,
+      cachedProjectAuthLayer(options.authCacheTtlSeconds).pipe(Layer.provide(ProjectStore.layer)),
+      CronMonitorStore.layer,
     ),
     webCryptoLayer,
   )

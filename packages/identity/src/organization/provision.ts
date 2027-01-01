@@ -14,11 +14,11 @@ import type { SqlClient } from "effect/sql"
 import { isReadScope } from "../access/permissions.ts"
 import { invalidFailure } from "../failure.ts"
 import { bindAuth, sessionCookieHeaders } from "../session/auth.ts"
-import type { IdentityError } from "../session/service.ts"
-import { users } from "../session/tables.ts"
+import type { IdentityError } from "../session/identity.ts"
+import { users } from "../session/schema.ts"
 import { issueAuthToken } from "../token/issue.ts"
 import type { IssuedUserToken, TokenIssueOptions } from "../token/model.ts"
-import { organizations } from "./tables.ts"
+import { organizations } from "./schema.ts"
 
 export type ProvisionIdentityInput = {
   readonly email: string

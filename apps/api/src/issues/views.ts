@@ -1,5 +1,5 @@
 import { CurrentActor, api } from "@watchpost/contract"
-import { IssueStore } from "@watchpost/issues/service"
+import { IssueStore } from "@watchpost/issues/db"
 import { Effect } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 

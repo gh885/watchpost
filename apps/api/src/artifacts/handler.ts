@@ -1,4 +1,4 @@
-import { ArtifactStore } from "@watchpost/artifacts/service"
+import { ArtifactStore } from "@watchpost/artifacts/db"
 import { api } from "@watchpost/contract"
 import { NotFoundError } from "@watchpost/failure"
 import { Effect } from "effect"

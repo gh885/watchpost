@@ -5,9 +5,7 @@
   "type": "module",
   "exports": {
     ".": "./src/index.ts",
-    "./service": "./src/service.ts",
-    "./db": "./src/db/index.ts",
-    "./db/schema": "./src/db/schema.ts"
+    "./db": "./src/db.ts"
   },
   "dependencies": {
     "@watchpost/alerts": "workspace:*",

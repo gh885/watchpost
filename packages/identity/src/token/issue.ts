@@ -1,5 +1,5 @@
 import { Database, Db, atDecode, decodeRow, epochOf, epochOfNullable } from "@watchpost/postgres"
-import { projects } from "@watchpost/projects/db/schema"
+import { projects } from "@watchpost/projects/db"
 import { and, eq, inArray } from "drizzle-orm"
 import { DateTime, Effect, Option } from "effect"
 import { Digest, SecureRandom } from "effect/crypto"
@@ -7,10 +7,10 @@ import { Hex } from "effect/encoding"
 
 import { normalizeScopes } from "../access/permissions.ts"
 import { invalidFailure } from "../failure.ts"
-import { organizationMembers } from "../organization/tables.ts"
+import { organizationMembers } from "../organization/schema.ts"
 import { IssuedUserTokenSchema, type IssuedUserToken, type TokenIssueOptions } from "./model.ts"
-import type { UserTokenError } from "./service.ts"
-import { authTokenProjects, authTokens, encodeAuthTokenInsert } from "./tables.ts"
+import { authTokenProjects, authTokens, encodeAuthTokenInsert } from "./schema.ts"
+import type { UserTokenError } from "./user-token-store.ts"
 
 const decodeIssuedToken = decodeRow(IssuedUserTokenSchema)
 const textEncoder = new TextEncoder()

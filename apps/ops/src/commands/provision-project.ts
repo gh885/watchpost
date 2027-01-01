@@ -1,4 +1,4 @@
-import { requireOrganizationTeams } from "@watchpost/identity/service"
+import { requireOrganizationTeams } from "@watchpost/identity/db"
 import {
   OrganizationIdSchema,
   ProjectIdSchema,

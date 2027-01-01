@@ -1,9 +1,9 @@
 import { NodeRuntime, NodeServices } from "@effect/platform-node"
-import { alertStoreLayer } from "@watchpost/alerts/db"
-import { membershipStoreLayer } from "@watchpost/identity/db"
-import { actionLogLayer } from "@watchpost/issues/db"
+import { AlertStore } from "@watchpost/alerts/db"
+import { MembershipStore } from "@watchpost/identity/db"
+import { ActionLog } from "@watchpost/issues/db"
 import { live as postgres } from "@watchpost/postgres"
-import { projectStoreLayer } from "@watchpost/projects/db"
+import { ProjectStore } from "@watchpost/projects/db"
 import { databaseUrl } from "@watchpost/runtime"
 import { configProviderLayer } from "@watchpost/runtime/provider"
 import { webCryptoLayer } from "@watchpost/runtime/runtime"
@@ -20,10 +20,10 @@ const databaseLayer = Layer.unwrap(Effect.map(databaseUrl, (url) => postgres({ u
 )
 
 const opsLayer = Layer.mergeAll(
-  membershipStoreLayer,
-  alertStoreLayer,
-  projectStoreLayer,
-  actionLogLayer,
+  MembershipStore.layer,
+  AlertStore.layer,
+  ProjectStore.layer,
+  ActionLog.layer,
 ).pipe(Layer.provideMerge(databaseLayer))
 
 export type OpsServices = Layer.Success<typeof opsLayer>

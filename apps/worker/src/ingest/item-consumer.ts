@@ -1,4 +1,4 @@
-import { AttachmentStore, UserFeedbackStore } from "@watchpost/eventstore/service"
+import { AttachmentStore, UserFeedbackStore } from "@watchpost/eventstore/db"
 import { CorruptError } from "@watchpost/failure"
 import {
   IngestItemPayloadSchema,
@@ -11,8 +11,8 @@ import {
   singleOutcome,
   type ItemDelivery,
   type OutcomeRecord,
-} from "@watchpost/inbox/service"
-import { CronMonitorStore } from "@watchpost/monitors/service"
+} from "@watchpost/inbox/db"
+import { CronMonitorStore } from "@watchpost/monitors/db"
 import { Database } from "@watchpost/postgres"
 import { Effect, Layer, Option, Schema } from "effect"
 

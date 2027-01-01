@@ -12,7 +12,7 @@ import {
   CronMonitorStore,
   UptimeMonitorStore,
   type RecordUptimeCheckInput,
-} from "@watchpost/monitors/service"
+} from "@watchpost/monitors/db"
 import { Database } from "@watchpost/postgres"
 import { DateTime, Effect, Option } from "effect"
 

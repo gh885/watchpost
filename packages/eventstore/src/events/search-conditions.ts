@@ -13,7 +13,7 @@ import {
 import { and, isNotNull, isNull, or, sql, type SQL } from "drizzle-orm"
 import type { AnyPgColumn } from "drizzle-orm/pg-core"
 
-import { events } from "./tables.ts"
+import { events } from "./schema.ts"
 
 const FIELD_COLUMNS: Readonly<Record<EventSearchField, AnyPgColumn>> = {
   event_id: events.eventId,

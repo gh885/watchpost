@@ -1,8 +1,6 @@
 import { assert, describe } from "@effect/vitest"
 import { EventIdSchema, type EventId } from "@watchpost/events/interfaces"
-import { issueStoreLayer } from "@watchpost/issues/db"
-import { groupReleases } from "@watchpost/issues/db/schema"
-import { IssueStore } from "@watchpost/issues/service"
+import { IssueStore, groupReleases } from "@watchpost/issues/db"
 import { Db, toDate } from "@watchpost/postgres"
 import {
   OrganizationIdSchema,
@@ -10,7 +8,7 @@ import {
   type OrganizationId,
   type ProjectId,
 } from "@watchpost/projects"
-import { projects } from "@watchpost/projects/db/schema"
+import { projects } from "@watchpost/projects/db"
 import { collectCursorPages, expectSome, makeDecoder } from "@watchpost/testing/effect"
 import { inTx, withTestPostgresLayer } from "@watchpost/testing/postgres"
 import type { Cursor } from "@watchpost/wire"
@@ -18,9 +16,8 @@ import { and, eq } from "drizzle-orm"
 import { integer, jsonb, snakeCase, text, timestamp, uuid } from "drizzle-orm/pg-core"
 import { Effect, Layer, Option } from "effect"
 
-import { releaseStoreLayer } from "../src/db/index.ts"
-import { releaseProjectEnvironments, releaseProjects, releases } from "../src/db/schema.ts"
-import { ReleaseStore } from "../src/service.ts"
+import { ReleaseStore } from "../src/db.ts"
+import { releaseProjectEnvironments, releaseProjects, releases } from "../src/schema.ts"
 
 const testEventsTable = snakeCase.table("events", {
   id: uuid().primaryKey().defaultRandom(),
@@ -48,7 +45,7 @@ const testEventsTable = snakeCase.table("events", {
   tags: jsonb().$type<Readonly<Record<string, string>>>().notNull().default({}),
 })
 
-const combinedLayer = Layer.merge(releaseStoreLayer, issueStoreLayer(testEventsTable))
+const combinedLayer = Layer.merge(ReleaseStore.layer, IssueStore.layer(testEventsTable))
 
 const projectId = makeDecoder(ProjectIdSchema)
 const orgId = makeDecoder(OrganizationIdSchema)

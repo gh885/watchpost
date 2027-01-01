@@ -1,8 +1,8 @@
-import { AuditLogStore } from "@watchpost/audit/service"
+import { AuditLogStore } from "@watchpost/audit/db"
 import { api } from "@watchpost/contract"
 import { DeniedError } from "@watchpost/failure"
 import { roleHasScope } from "@watchpost/identity"
-import { MembershipStore, OrganizationStore } from "@watchpost/identity/service"
+import { MembershipStore, OrganizationStore } from "@watchpost/identity/db"
 import { Effect, Option } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 

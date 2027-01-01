@@ -1,5 +1,5 @@
 import { assert, describe } from "@effect/vitest"
-import { groupReleases, issues } from "@watchpost/issues/db/schema"
+import { groupReleases, issues } from "@watchpost/issues/db"
 import { Db, toDate } from "@watchpost/postgres"
 import {
   OrganizationIdSchema,
@@ -7,17 +7,16 @@ import {
   type OrganizationId,
   type ProjectId,
 } from "@watchpost/projects"
-import { projects } from "@watchpost/projects/db/schema"
+import { projects } from "@watchpost/projects/db"
 import { collectCursorPages, expectSome, makeDecoder } from "@watchpost/testing/effect"
 import { inTx, withTestPostgresLayer } from "@watchpost/testing/postgres"
 import type { Cursor } from "@watchpost/wire"
 import { eq } from "drizzle-orm"
 import { Effect, Option } from "effect"
 
-import { releaseStoreLayer } from "../src/db/index.ts"
+import { ReleaseStore } from "../src/db.ts"
 import type { ReleaseCommitInput, ReleaseStatus } from "../src/index.ts"
-import { ReleaseStore } from "../src/service.ts"
-import { commits } from "../src/tables.ts"
+import { commits } from "../src/schema.ts"
 
 const projectId = makeDecoder(ProjectIdSchema)
 const orgId = makeDecoder(OrganizationIdSchema)
@@ -74,7 +73,7 @@ const createdRelease = Effect.fnUntraced(function* (options: {
   )
 })
 
-withTestPostgresLayer("ReleaseStore 组织级管理、提交与部署不变量", releaseStoreLayer, (test) => {
+withTestPostgresLayer("ReleaseStore 组织级管理、提交与部署不变量", ReleaseStore.layer, (test) => {
   describe("创建、更新与排序", () => {
     test.effect("创建幂等、更新状态与元信息并追加项目关联", () =>
       Effect.gen(function* () {

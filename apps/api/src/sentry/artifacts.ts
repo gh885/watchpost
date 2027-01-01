@@ -5,7 +5,7 @@ import {
   ARTIFACTS_MAX_REQUEST_BYTES,
   ChecksumSchema,
 } from "@watchpost/artifacts"
-import { ArtifactStore } from "@watchpost/artifacts/service"
+import { ArtifactStore } from "@watchpost/artifacts/db"
 import { InvalidError, TooLargeError } from "@watchpost/failure"
 import { Effect, Option, Schema, Stream } from "effect"
 import { Digest } from "effect/crypto"

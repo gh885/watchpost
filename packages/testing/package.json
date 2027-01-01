@@ -4,7 +4,7 @@
   "private": true,
   "type": "module",
   "exports": {
-    "./postgres": "./src/postgres.ts",
+    "./postgres": "./src/test-database.ts",
     "./fixtures": "./src/fixtures.ts",
     "./http": "./src/http.ts",
     "./effect": "./src/effect.ts",

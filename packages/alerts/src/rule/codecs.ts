@@ -4,7 +4,7 @@ import { Schema } from "effect"
 
 import { AlertActionSchema } from "../channel/model.ts"
 import { AlertConditionSchema, AlertRuleNameSchema, AlertThrottleSecondsSchema } from "./model.ts"
-import { alertHits, alertRuleStates, alertRules } from "./tables.ts"
+import { alertHits, alertRuleStates, alertRules } from "./schema.ts"
 
 const ruleFields = {
   environment: Schema.optionalKey(Schema.OptionFromNullOr(Schema.String)),

@@ -1,5 +1,5 @@
 import { EventIdSchema, api } from "@watchpost/contract"
-import { UserFeedbackStore } from "@watchpost/eventstore/service"
+import { UserFeedbackStore } from "@watchpost/eventstore/db"
 import { atDecode } from "@watchpost/postgres"
 import { nowEpochSeconds } from "@watchpost/runtime/runtime"
 import { Effect, Option, Schema } from "effect"

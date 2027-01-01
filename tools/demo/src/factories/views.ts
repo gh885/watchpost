@@ -1,5 +1,5 @@
 import type { SavedIssueViewInput } from "@watchpost/contract"
-import { IssueStore } from "@watchpost/issues/service"
+import { IssueStore } from "@watchpost/issues/db"
 import { Effect, Option } from "effect"
 
 import { DEMO_MANAGER_EMAIL, DEMO_MEMBER_A_EMAIL, DEMO_OWNER, type DemoEmail } from "../scenario.ts"

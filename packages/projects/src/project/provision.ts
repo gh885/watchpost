@@ -7,8 +7,8 @@ import { Hex } from "effect/encoding"
 import type { CreateProjectInput, ProjectConfig, ProjectId, ProjectProfile } from "./model.ts"
 import { enabledProject, insertProjectGraph, projectConfigPatch } from "./mutations.ts"
 import { type ConfigPatch } from "./patch.ts"
-import type { ProjectError, UpdateProjectConfigInput } from "./service.ts"
-import { projects } from "./tables.ts"
+import type { ProjectError, UpdateProjectConfigInput } from "./project-store.ts"
+import { projects } from "./schema.ts"
 
 export type ProvisionProjectInput = CreateProjectInput &
   Pick<ProjectProfile, "projectId"> &

@@ -3,7 +3,7 @@ import { atDatabase, type Queryable } from "@watchpost/postgres"
 import { and, eq, sql } from "drizzle-orm"
 import { Effect, Option } from "effect"
 
-import { projectKeys } from "../key/tables.ts"
+import { projectKeys } from "../key/schema.ts"
 import {
   INBOUND_FILTER_BOOLEAN_KEYS,
   INBOUND_FILTER_COLUMNS,
@@ -12,8 +12,8 @@ import {
   type InboundFiltersPatch,
   type ProjectConfig,
 } from "./model.ts"
-import type { UpdateProjectConfigInput } from "./service.ts"
-import { projectTeams, projects } from "./tables.ts"
+import type { UpdateProjectConfigInput } from "./project-store.ts"
+import { projectTeams, projects } from "./schema.ts"
 
 export const enabledProject = (projectId: string) =>
   and(eq(projects.id, projectId), eq(projects.enabled, true))

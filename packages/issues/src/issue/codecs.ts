@@ -24,7 +24,7 @@ import {
   IssueViewStatusSchema,
   SavedIssueViewSchema,
 } from "./model.ts"
-import { groupHashes, issueOccurrences, issues, savedIssueViews } from "./tables.ts"
+import { groupHashes, issueOccurrences, issues, savedIssueViews } from "./schema.ts"
 
 export const issueProjection = {
   id: issues.id,

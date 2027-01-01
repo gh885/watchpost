@@ -80,3 +80,5 @@ export const AlertHitSchema = Schema.Struct({
   description: "规则命中并触发的一次告警",
 })
 export type AlertHit = typeof AlertHitSchema.Type
+
+export const ruleIssueKey = (ruleId: string, issueId: string): string => `${ruleId}\u0000${issueId}`

@@ -1,34 +1,29 @@
 import { createServer } from "node:http"
 
 import { NodeHttpServer } from "@effect/platform-node"
-import { alertStoreLayer, notificationOutboxLayer } from "@watchpost/alerts/db"
-import { artifactStoreLayer } from "@watchpost/artifacts/db"
-import { auditLogLayer } from "@watchpost/audit/db"
-import {
-  attachmentStoreLayer,
-  eventStoreLayer,
-  userFeedbackStoreLayer,
-} from "@watchpost/eventstore/db"
-import { events } from "@watchpost/eventstore/db/schema"
+import { AlertStore, NotificationOutbox } from "@watchpost/alerts/db"
+import { ArtifactStore } from "@watchpost/artifacts/db"
+import { AuditLogStore } from "@watchpost/audit/db"
+import { AttachmentStore, EventStore, UserFeedbackStore, events } from "@watchpost/eventstore/db"
 import {
   configuredProviders,
-  identityLayer,
-  membershipStoreLayer,
-  organizationStoreLayer,
-  tokenStoreLayer,
-  userTokenStoreLayer,
+  MembershipStore,
+  OrganizationStore,
+  Identity,
+  TokenStore,
+  UserTokenStore,
+  PasswordResetNotifier,
 } from "@watchpost/identity/db"
-import { passwordResetNotifier } from "@watchpost/identity/service"
-import { outcomeStoreLayer } from "@watchpost/inbox/db"
-import { actionLogLayer, issueStoreLayer } from "@watchpost/issues/db"
+import { OutcomeStore } from "@watchpost/inbox/db"
+import { ActionLog, IssueStore } from "@watchpost/issues/db"
 import {
-  cronMonitorStoreLayer,
-  monitorNotificationOutboxLayer,
-  uptimeMonitorStoreLayer,
+  CronMonitorStore,
+  UptimeMonitorStore,
+  MonitorNotificationOutbox,
 } from "@watchpost/monitors/db"
 import { live as postgres } from "@watchpost/postgres"
-import { projectKeyStoreLayer, projectStoreLayer } from "@watchpost/projects/db"
-import { releaseStoreLayer } from "@watchpost/releases/db"
+import { ProjectKeyStore, ProjectStore } from "@watchpost/projects/db"
+import { ReleaseStore } from "@watchpost/releases/db"
 import { problemErrorReporter as reporting } from "@watchpost/runtime/reporting"
 import {
   GRACEFUL_SHUTDOWN_TIMEOUT,
@@ -38,7 +33,7 @@ import {
   requestIdMiddleware,
   webCryptoLayer,
 } from "@watchpost/runtime/runtime"
-import { traceStoreLayer } from "@watchpost/traces/db"
+import { TraceStore } from "@watchpost/traces/db"
 import { Effect, Layer, Option } from "effect"
 import { HttpMiddleware, HttpRouter } from "effect/http"
 
@@ -76,27 +71,27 @@ export type ApiServerOptions = Readonly<
 export const apiStoresLayer = (options: ApiStoresOptions) =>
   Layer.provideMerge(
     Layer.mergeAll(
-      tokenStoreLayer,
-      userTokenStoreLayer,
-      membershipStoreLayer,
-      organizationStoreLayer,
-      projectStoreLayer,
-      projectKeyStoreLayer({ ingestUrl: options.ingestUrl }),
-      artifactStoreLayer({ retentionDays: options.artifactsRetentionDays }),
-      auditLogLayer,
-      outcomeStoreLayer,
-      alertStoreLayer,
-      releaseStoreLayer,
-      notificationOutboxLayer,
-      cronMonitorStoreLayer,
-      uptimeMonitorStoreLayer,
-      monitorNotificationOutboxLayer,
-      eventStoreLayer,
-      attachmentStoreLayer,
-      userFeedbackStoreLayer,
-      traceStoreLayer,
-      actionLogLayer,
-      issueStoreLayer(events),
+      TokenStore.layer,
+      UserTokenStore.layer,
+      MembershipStore.layer,
+      OrganizationStore.layer,
+      ProjectStore.layer,
+      ProjectKeyStore.layer({ ingestUrl: options.ingestUrl }),
+      ArtifactStore.layer({ retentionDays: options.artifactsRetentionDays }),
+      AuditLogStore.layer,
+      OutcomeStore.layer,
+      AlertStore.layer,
+      ReleaseStore.layer,
+      NotificationOutbox.layer,
+      CronMonitorStore.layer,
+      UptimeMonitorStore.layer,
+      MonitorNotificationOutbox.layer,
+      EventStore.layer,
+      AttachmentStore.layer,
+      UserFeedbackStore.layer,
+      TraceStore.layer,
+      ActionLog.layer,
+      IssueStore.layer(events),
     ),
     webCryptoLayer,
   )
@@ -137,7 +132,7 @@ export const apiServerLayer = (options: ApiServerOptions) => {
       sentryAuthorization,
     ]),
     Layer.provide(
-      identityLayer({
+      Identity.layer({
         secret: options.authSecret,
         baseUrl: options.authBaseUrl,
         consoleUrl: options.authConsoleUrl,
@@ -171,7 +166,7 @@ export const appLayer = (config: ApiConfig) =>
       }),
     ),
     Layer.provide([
-      passwordResetNotifier(
+      PasswordResetNotifier.layer(
         Effect.fn("identity.passwordReset")(function* ({ email }) {
           yield* Effect.logInfo("password reset requested", { email })
         }),

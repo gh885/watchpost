@@ -8,13 +8,16 @@ import { inTx, withTestPostgresLayer } from "@watchpost/testing/postgres"
 import { eq, sql } from "drizzle-orm"
 import { Array as Arr, Effect, Layer, Option } from "effect"
 
-import { alertStoreLayer, notificationOutboxLayer } from "../src/db/index.ts"
-import { alertHits, alertRuleStates, notificationOutbox } from "../src/db/schema.ts"
-import { NotificationOutbox } from "../src/outbox/service.ts"
+import {
+  AlertStore,
+  NotificationOutbox,
+  alertHits,
+  alertRuleStates,
+  notificationOutbox,
+} from "../src/db.ts"
 import type { AlertRule } from "../src/rule/model.ts"
-import { AlertStore } from "../src/rule/service.ts"
 
-const alertsLayer = Layer.merge(alertStoreLayer, notificationOutboxLayer)
+const alertsLayer = Layer.merge(AlertStore.layer, NotificationOutbox.layer)
 
 const projectId = makeDecoder(ProjectIdSchema)
 const decodeIssueId = makeDecoder(IssueIdSchema)

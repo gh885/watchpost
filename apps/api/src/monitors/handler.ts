@@ -1,11 +1,11 @@
-import { parseAlertActionSources, parseWebhookUrl } from "@watchpost/alerts/service"
+import { parseWebhookUrl, parseAlertActionSources } from "@watchpost/alerts/db"
 import type { AuditAction, AuditTargetType } from "@watchpost/audit"
 import { api, type CronMonitorId, type UptimeMonitorId } from "@watchpost/contract"
 import {
   CronMonitorStore,
   MonitorNotificationOutbox,
   UptimeMonitorStore,
-} from "@watchpost/monitors/service"
+} from "@watchpost/monitors/db"
 import type { Db } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects"
 import { Effect, Option } from "effect"

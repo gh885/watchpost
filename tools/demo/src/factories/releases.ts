@@ -2,7 +2,7 @@ import { faker } from "@faker-js/faker"
 import { OrganizationIdSchema, ProjectIdSchema } from "@watchpost/contract"
 import { Database } from "@watchpost/postgres"
 import type { CommitPatchInput, ReleaseCommitInput, ReleaseStatus } from "@watchpost/releases"
-import { ReleaseStore } from "@watchpost/releases/service"
+import { ReleaseStore } from "@watchpost/releases/db"
 import { DateTime, Effect, Option, Schema } from "effect"
 
 import {

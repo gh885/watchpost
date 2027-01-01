@@ -1,5 +1,5 @@
 import { faker } from "@faker-js/faker"
-import { OutcomeStore, type OutcomeBucketDelta } from "@watchpost/inbox/service"
+import { OutcomeStore, type OutcomeBucketDelta } from "@watchpost/inbox/db"
 import { DateTime, Effect, Option } from "effect"
 
 import type { DemoProject } from "../scenario.ts"

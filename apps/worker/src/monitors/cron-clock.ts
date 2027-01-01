@@ -1,4 +1,4 @@
-import { CronMonitorStore } from "@watchpost/monitors/service"
+import { CronMonitorStore } from "@watchpost/monitors/db"
 import { nowEpochSeconds } from "@watchpost/runtime/runtime"
 import { Duration, Effect, Layer } from "effect"
 

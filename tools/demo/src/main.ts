@@ -1,8 +1,8 @@
 import { faker } from "@faker-js/faker"
-import { alertStoreLayer } from "@watchpost/alerts/db"
-import { outcomeStoreLayer } from "@watchpost/inbox/db"
+import { AlertStore } from "@watchpost/alerts/db"
+import { OutcomeStore } from "@watchpost/inbox/db"
 import { EventManager, eventManagerStoresLayer } from "@watchpost/ingest"
-import { cronMonitorStoreLayer, uptimeMonitorStoreLayer } from "@watchpost/monitors/db"
+import { CronMonitorStore, UptimeMonitorStore } from "@watchpost/monitors/db"
 import {
   artifactsRetentionDays,
   authBaseUrl,
@@ -155,10 +155,10 @@ runOnce(demoConfig, (config) =>
     ),
     Layer.provide(
       Layer.mergeAll(
-        alertStoreLayer,
-        outcomeStoreLayer,
-        cronMonitorStoreLayer,
-        uptimeMonitorStoreLayer,
+        AlertStore.layer,
+        OutcomeStore.layer,
+        CronMonitorStore.layer,
+        UptimeMonitorStore.layer,
       ),
     ),
     Layer.provide([webCryptoLayer, demoPostgresLayer(config.databaseUrl)]),

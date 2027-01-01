@@ -1,6 +1,6 @@
 import type { Envelope } from "@watchpost/envelope"
 import { DataCategorySchema } from "@watchpost/inbox"
-import type { OutcomeRecord } from "@watchpost/inbox/service"
+import type { OutcomeRecord } from "@watchpost/inbox/db"
 import { Option, Schema } from "effect"
 
 const CLIENT_REPORT_ITEM_TYPE = "client_report"

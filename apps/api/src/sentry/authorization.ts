@@ -7,12 +7,12 @@ import {
   UnauthenticatedError,
   UnavailableError,
 } from "@watchpost/failure"
-import {
-  type Identity,
-  type MembershipStore,
-  type OrganizationStore,
-  type TokenStore,
-} from "@watchpost/identity/service"
+import type {
+  Identity,
+  MembershipStore,
+  OrganizationStore,
+  TokenStore,
+} from "@watchpost/identity/db"
 import type { Db } from "@watchpost/postgres"
 import { Context, Effect, Layer } from "effect"
 import { HttpRouter } from "effect/http"

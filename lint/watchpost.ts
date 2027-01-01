@@ -208,6 +208,93 @@ const noManualMemo = defineRule({
   },
 })
 
+const PACKAGE_SOURCE = /[/\\]packages[/\\][^/\\]+[/\\]src[/\\]/
+const RETIRED_PACKAGE_FILES = new Set([
+  "service.ts",
+  "postgres.ts",
+  "tables.ts",
+  "shared.ts",
+  "layer.ts",
+])
+const STORAGE_IMPORT = /^(?:drizzle-orm|@watchpost\/[^/]+\/db$)|[/\\]schema\.ts$/
+const SERVICE_FILE = /-(?:store|notifier)\.ts$/
+
+const basenameOf = (filename: string): string => /[^/\\]+$/.exec(filename)?.[0] ?? ""
+
+const importedNameOf = (specifier: { imported: { type: string; name?: string; value?: string } }) =>
+  specifier.imported.type === "Identifier" ? specifier.imported.name : specifier.imported.value
+
+const packageLayout = defineRule({
+  meta: {
+    type: "problem",
+    messages: {
+      retiredFile:
+        "包内不再有接口壳、postgres/tables/shared/layer 文件或 db/ 目录：聚合只保留 model.ts、schema.ts、按服务命名的文件与能力文件，出口为 index.ts 与 db.ts。",
+    },
+  },
+  create(context) {
+    return {
+      Program(node) {
+        if (!inPackageSource(context.filename)) return
+        const retired =
+          RETIRED_PACKAGE_FILES.has(basenameOf(context.filename)) ||
+          /[\\/]db[\\/]/.test(context.filename)
+        if (retired) context.report({ node, messageId: "retiredFile" })
+      },
+    }
+  },
+})
+
+const modelLeaf = defineRule({
+  meta: {
+    type: "problem",
+    messages: {
+      storageImport: "model.ts 是纯领域定义，不得依赖 drizzle-orm、schema.ts 或 @watchpost/*/db。",
+    },
+  },
+  create(context) {
+    return {
+      ImportDeclaration(node) {
+        if (!inPackageSource(context.filename) || basenameOf(context.filename) !== "model.ts")
+          return
+        if (STORAGE_IMPORT.test(node.source.value)) {
+          context.report({ node, messageId: "storageImport" })
+        }
+      },
+    }
+  },
+})
+
+const schemaLeaf = defineRule({
+  meta: {
+    type: "problem",
+    messages: {
+      serviceImport: "schema.ts 是 Drizzle 表定义叶子，不得导入 Context/Layer 或服务文件。",
+    },
+  },
+  create(context) {
+    return {
+      ImportDeclaration(node) {
+        if (!inPackageSource(context.filename) || basenameOf(context.filename) !== "schema.ts")
+          return
+        const source = node.source.value
+        const fromEffect = source === "effect"
+        const importsService =
+          SERVICE_FILE.test(source) ||
+          (fromEffect &&
+            node.specifiers.some(
+              (specifier) =>
+                specifier.type === "ImportSpecifier" &&
+                (importedNameOf(specifier) === "Context" || importedNameOf(specifier) === "Layer"),
+            ))
+        if (importsService) context.report({ node, messageId: "serviceImport" })
+      },
+    }
+  },
+})
+
+const inPackageSource = (filename: string): boolean => PACKAGE_SOURCE.test(filename)
+
 export default definePlugin({
   meta: { name: "watchpost" },
   rules: {
@@ -218,5 +305,8 @@ export default definePlugin({
     "form-no-validate": formNoValidate,
     "i18n-literal-key": i18nLiteralKey,
     "single-http-security": singleHttpSecurity,
+    "package-layout": packageLayout,
+    "model-leaf": modelLeaf,
+    "schema-leaf": schemaLeaf,
   },
 })

@@ -9,7 +9,7 @@ import {
   queryRows,
   TestDatabase,
   withTestPostgresLayer,
-} from "../src/postgres.ts"
+} from "../src/test-database.ts"
 
 const CountRowSchema = Schema.Struct({ count: Schema.Int })
 const DatabaseRowSchema = Schema.Struct({ name: Schema.String })

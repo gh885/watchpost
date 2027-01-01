@@ -1,17 +1,16 @@
 export {
+  EVENT_TOPIC_VALUES,
+  EventPayloadSchema,
+  EventTopicSchema,
   INGEST_ITEM_TYPE_VALUES,
   IngestAttachmentPayloadSchema,
   IngestCheckInPayloadSchema,
   IngestFeedbackPayloadSchema,
   IngestItemPayloadSchema,
   IngestItemTypeSchema,
-} from "./queue/item-model.ts"
-export type { IngestItemPayload, IngestItemType } from "./queue/item-model.ts"
-export {
-  EVENT_TOPIC_VALUES,
-  EventPayloadSchema,
-  EventTopicSchema,
   topicOfEventType,
+  type IngestItemPayload,
+  type IngestItemType,
 } from "./queue/model.ts"
 export type { EventPayload, EventTopic } from "./queue/model.ts"
 export {

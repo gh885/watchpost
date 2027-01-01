@@ -8,13 +8,17 @@ import { inTx, withTestPostgresLayer } from "@watchpost/testing/postgres"
 import { eq, sql } from "drizzle-orm"
 import { Array as Arr, Effect, Layer, Option } from "effect"
 
-import { ingestItemQueueLayer, ingestQueueLayer, outcomeStoreLayer } from "../src/db/index.ts"
-import { errorInbox, ingestDedup, ingestOutcomes } from "../src/db/schema.ts"
-import { OutcomeStore } from "../src/outcome/service.ts"
+import {
+  errorInbox,
+  ingestDedup,
+  IngestItemQueue,
+  ingestOutcomes,
+  IngestQueue,
+  OutcomeStore,
+} from "../src/db.ts"
 import type { EventPayload } from "../src/queue/model.ts"
-import { IngestQueue } from "../src/queue/service.ts"
 
-const combinedLayer = Layer.mergeAll(ingestQueueLayer, ingestItemQueueLayer, outcomeStoreLayer)
+const combinedLayer = Layer.mergeAll(IngestQueue.layer, IngestItemQueue.layer, OutcomeStore.layer)
 
 const projectId = makeDecoder(ProjectIdSchema)
 const decodeEventId = makeDecoder(EventIdSchema)

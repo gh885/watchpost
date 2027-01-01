@@ -26,6 +26,7 @@ export {
   MAX_ALERT_ACTIONS,
   MAX_ALERT_RULE_NAME_LENGTH,
   MAX_ALERT_THROTTLE_SECONDS,
+  ruleIssueKey,
   type AlertCondition,
   type AlertHit,
   type AlertHitId,

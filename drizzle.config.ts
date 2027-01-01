@@ -21,7 +21,7 @@ const hasDatabaseUrl =
 
 export default defineConfig({
   dialect: "postgresql",
-  schema: "./packages/*/src/db/schema.ts",
+  schema: "./packages/*/src/**/schema.ts",
   out: "./drizzle",
   migrations: { table: "__drizzle_migrations" },
   ...(hasDatabaseUrl ? { dbCredentials: { url: secretValue("DATABASE_URL") } } : {}),
