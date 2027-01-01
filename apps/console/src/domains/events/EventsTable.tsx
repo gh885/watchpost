@@ -5,6 +5,7 @@ import {
   tableFeatures,
   useTable,
 } from "@tanstack/react-table"
+import { useTanStackTableDevtools } from "@tanstack/react-table-devtools"
 import type { EventSummary, ProjectId } from "@watchpost/contract"
 import { Option } from "effect"
 import { useTranslation } from "react-i18next"
@@ -73,11 +74,13 @@ export function EventsTable({
   ])
 
   const table = useTable({
+    key: "events-table",
     features,
     columns,
     data: events,
     getRowId: (event) => event.event_id,
   })
+  useTanStackTableDevtools(table)
 
-  return <DataTable table={table} density="compact" />
+  return <DataTable table={table} density="compact" virtualize={{ estimateRowHeight: 65 }} />
 }

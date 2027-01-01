@@ -362,6 +362,7 @@ export {
   parseIssueSearch,
   parseIssueSearchSyntax,
   parseRelativeRange,
+  relativeRangeStartSeconds,
   type Issue,
   type IssueCategory,
   type IssueId,

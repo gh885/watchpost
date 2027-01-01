@@ -105,6 +105,12 @@ const RELATIVE_RANGE_PATTERN = /^([1-9]\d{0,2})([hdw])$/u
 
 export type RelativeRangeUnit = "h" | "d" | "w"
 
+const RELATIVE_RANGE_UNIT_SECONDS: Readonly<Record<RelativeRangeUnit, number>> = {
+  h: 3600,
+  d: 86_400,
+  w: 604_800,
+}
+
 export const parseRelativeRange = (
   raw: string,
 ): { readonly count: number; readonly unit: RelativeRangeUnit } | undefined => {
@@ -114,6 +120,11 @@ export const parseRelativeRange = (
   if (unit !== "h" && unit !== "d" && unit !== "w") return undefined
   return { count: Number(match[1]), unit }
 }
+
+export const relativeRangeStartSeconds = (
+  parsed: { readonly count: number; readonly unit: RelativeRangeUnit },
+  nowSeconds: number,
+): number => nowSeconds - parsed.count * RELATIVE_RANGE_UNIT_SECONDS[parsed.unit]
 
 export const ISSUE_RANGE_VALUES = ["1h", "24h", "7d", "14d", "30d", "custom"] as const
 export const IssueRangeSchema = Schema.Union([

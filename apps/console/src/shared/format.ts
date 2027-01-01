@@ -3,6 +3,7 @@ import {
   epochSecondsNow,
   epochSecondsToDate,
   parseRelativeRange,
+  relativeRangeStartSeconds,
 } from "@watchpost/contract"
 
 const dateFormats = new Map<string, Intl.DateTimeFormat>()
@@ -170,8 +171,6 @@ export const formatDurationMs = (ms: number): string => {
   return seconds > 0 ? `${minutes}m ${seconds}s` : `${minutes}m`
 }
 
-const RANGE_UNIT_SECONDS = { h: 3600, d: 86_400, w: 604_800 } as const
-
 export function resolveRangeWindow(
   range: string | undefined,
   start: number | undefined,
@@ -186,6 +185,6 @@ export function resolveRangeWindow(
   const parsed = parseRelativeRange(range)
   if (parsed === undefined) return {}
   return {
-    start: Math.floor(dateToEpochSeconds(now)) - parsed.count * RANGE_UNIT_SECONDS[parsed.unit],
+    start: relativeRangeStartSeconds(parsed, Math.floor(dateToEpochSeconds(now))),
   }
 }

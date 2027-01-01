@@ -27,6 +27,7 @@ import { resolveRangeWindow } from "#/shared/format.ts"
 import { prefetch } from "#/shared/query/queries.ts"
 import { pageHead } from "#/shared/router/route.ts"
 import { PageHeader } from "#/shared/ui/PageHeader.tsx"
+import { ScrollContainer } from "@/components/scroll/scroll-container.tsx"
 import { Button } from "@/components/ui/button.tsx"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
 
@@ -121,10 +122,7 @@ function IssuesRoute() {
           </>
         }
       />
-      <div
-        data-scroll-restoration-id="console-scroll"
-        className="console-issues-body min-h-0 flex-1 overflow-y-auto overscroll-contain px-4 pt-3 pb-3"
-      >
+      <ScrollContainer className="console-issues-body px-4 pt-3 pb-3">
         <div className="console-issues-toolbar-container">
           <IssuesToolbar
             search={search}
@@ -169,7 +167,7 @@ function IssuesRoute() {
             />
           )}
         </div>
-      </div>
+      </ScrollContainer>
     </>
   )
 }

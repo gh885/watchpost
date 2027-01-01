@@ -5,6 +5,7 @@ const ALLOWED_DIRECTIVE_PREFIXES = [
   "x18n-ignore",
   "@effect-expect-leaking",
   "fallow-ignore-next-line",
+  "eslint-disable-next-line react/incompatible-library",
 ]
 
 const normalizeComment = (value: string): string => value.replace(/^\*+\s*/u, "").trim()

@@ -28,6 +28,7 @@ import { useSidebar } from "@/components/ui/sidebar.tsx"
 import { toast } from "@/components/ui/toast.tsx"
 
 import { AccountMenu } from "./AccountMenu.tsx"
+import { focusSearchInput } from "./focus-search.ts"
 import { sectionLabel, SECTIONS, useActiveSection, useActiveSettingsScope } from "./nav.ts"
 import { SETTINGS_SCOPES, settingsScopeLabel } from "./settings-nav.ts"
 
@@ -202,7 +203,7 @@ function NavigationTools({ mobile = false }: { readonly mobile?: boolean }) {
       name: "search",
       label: t("actions.search"),
       icon: IconSearch,
-      onClick: () => document.getElementById("issue-search")?.focus(),
+      onClick: focusSearchInput,
     },
     onboarding: {
       name: "onboarding",

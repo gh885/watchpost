@@ -1,4 +1,5 @@
 import { Link } from "@tanstack/react-router"
+import { useVirtualizer } from "@tanstack/react-virtual"
 import type {
   EventId,
   ProjectId,
@@ -8,7 +9,7 @@ import type {
   TraceSpan,
 } from "@watchpost/contract"
 import { type Option } from "effect"
-import { useEffect, useRef } from "react"
+import { useEffect, useRef, type CSSProperties } from "react"
 import { useTranslation } from "react-i18next"
 
 import { traceBoundsOf } from "./layout.ts"
@@ -20,7 +21,26 @@ import {
   placeVitals,
   ticksOf,
   type ContentPreviewRow,
+  type PreviewRow,
 } from "./waterfall-model.ts"
+
+const TRACE_ROW_HEIGHT = 24
+const TRACE_VIRTUAL_OVERSCAN = 8
+
+const rowPosition = (start: number): CSSProperties => ({
+  position: "absolute",
+  top: 0,
+  left: 0,
+  width: "100%",
+  height: `${TRACE_ROW_HEIGHT}px`,
+  transform: `translateY(${start}px)`,
+})
+
+const isFocusedRow = (row: PreviewRow, traceMode: boolean, selectedSpanId: SpanId | undefined) => {
+  if (row.kind === "gap") return false
+  if (traceMode) return row.kind === "span" && row.span.span_id === selectedSpanId
+  return row.current
+}
 
 export function TraceWaterfallPreview({
   trace,
@@ -61,23 +81,25 @@ export function TraceWaterfallPreview({
     filter: traceMode ? spanFilter : "",
   })
   const gridRef = useRef<HTMLDivElement>(null)
+  // eslint-disable-next-line react/incompatible-library
+  const virtualizer = useVirtualizer({
+    count: rows.length,
+    getScrollElement: () => gridRef.current,
+    estimateSize: () => TRACE_ROW_HEIGHT,
+    overscan: TRACE_VIRTUAL_OVERSCAN,
+    useFlushSync: false,
+  })
+  const focusIndex = rows.findIndex((row) => isFocusedRow(row, traceMode, selectedSpanId))
+  const focusKey = focusIndex >= 0 ? rows[focusIndex]?.key : undefined
 
   useEffect(() => {
-    const grid = gridRef.current
-    const selector = traceMode ? '[data-selected="true"]' : '[data-current="true"]'
-    const current = grid?.querySelector<HTMLElement>(selector)
-    if (!grid || !current) return () => undefined
-    const frame = window.requestAnimationFrame(() => {
-      const target = current.offsetTop - (grid.clientHeight - current.offsetHeight) / 2
-      grid.scrollTop = Math.max(0, Math.min(target, grid.scrollHeight - grid.clientHeight))
-    })
-    return () => {
-      window.cancelAnimationFrame(frame)
-    }
-  }, [rows, eventId, selectedSpanId, traceMode])
+    if (focusIndex < 0) return
+    virtualizer.scrollToIndex(focusIndex, { align: "center" })
+  }, [focusIndex, focusKey, virtualizer])
 
-  const renderRowContent = (row: ContentPreviewRow, index: number) => ({
+  const renderRowContent = (row: ContentPreviewRow, index: number, style: CSSProperties) => ({
     className: "console-issue-detail-trace-row",
+    style,
     "data-severity": row.severity,
     "data-kind": row.kind,
     "data-stripe": index % 2 === 1 || undefined,
@@ -97,51 +119,56 @@ export function TraceWaterfallPreview({
   return (
     <div ref={gridRef} className="console-issue-detail-trace-grid">
       <TickLabels ticks={ticks} vitals={vitals} />
-      {rows.map((row, index) => {
-        if (row.kind === "gap") {
+      <div style={{ position: "relative", height: `${virtualizer.getTotalSize()}px` }}>
+        {virtualizer.getVirtualItems().map((virtualItem) => {
+          const row = rows[virtualItem.index]
+          if (row === undefined) return null
+          const style = rowPosition(virtualItem.start)
+          if (row.kind === "gap") {
+            return (
+              <div key={row.key} className="console-issue-detail-trace-gap" style={style}>
+                {t("detail.trace.collapsed", { count: row.count })}
+              </div>
+            )
+          }
+          const content = renderRowContent(row, virtualItem.index, style)
+          if (!traceMode) {
+            return (
+              <Link
+                key={row.key}
+                {...content}
+                to="/traces/$traceId"
+                params={{ traceId }}
+                search={{ projectId }}
+                data-current={row.current || undefined}
+              />
+            )
+          }
+          if (row.kind === "error") {
+            return (
+              <Link
+                key={row.key}
+                {...content}
+                to="/issues/$issueId"
+                params={{ issueId: row.error.issue_id }}
+                search={{ projectId: row.error.project_id, eventId: row.error.event_id }}
+              />
+            )
+          }
+          const selected = row.kind === "span" && row.span.span_id === selectedSpanId
           return (
-            <div key={row.key} className="console-issue-detail-trace-gap">
-              {t("detail.trace.collapsed", { count: row.count })}
-            </div>
-          )
-        }
-        const content = renderRowContent(row, index)
-        if (!traceMode) {
-          return (
-            <Link
+            <button
               key={row.key}
               {...content}
-              to="/traces/$traceId"
-              params={{ traceId }}
-              search={{ projectId }}
-              data-current={row.current || undefined}
+              type="button"
+              data-selected={selected || undefined}
+              onClick={() => {
+                onSelectSpan?.(row.kind === "span" ? row.span : undefined)
+              }}
             />
           )
-        }
-        if (row.kind === "error") {
-          return (
-            <Link
-              key={row.key}
-              {...content}
-              to="/issues/$issueId"
-              params={{ issueId: row.error.issue_id }}
-              search={{ projectId: row.error.project_id, eventId: row.error.event_id }}
-            />
-          )
-        }
-        const selected = row.kind === "span" && row.span.span_id === selectedSpanId
-        return (
-          <button
-            key={row.key}
-            {...content}
-            type="button"
-            data-selected={selected || undefined}
-            onClick={() => {
-              onSelectSpan?.(row.kind === "span" ? row.span : undefined)
-            }}
-          />
-        )
-      })}
+        })}
+      </div>
     </div>
   )
 }

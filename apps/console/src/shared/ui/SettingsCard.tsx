@@ -1,6 +1,7 @@
 import { cn } from "cn"
 import type { ReactNode } from "react"
 
+import { ScrollContainer } from "@/components/scroll/scroll-container.tsx"
 import {
   Card,
   CardAction,
@@ -94,15 +95,12 @@ export function SettingsPage({
   readonly width?: "wide" | "narrow"
 }) {
   return (
-    <div
-      data-scroll-restoration-id="console-scroll"
-      className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4"
-    >
+    <ScrollContainer>
       <div
         className={cn("mx-auto flex w-full flex-col gap-4", width === "narrow" ? "max-w-2xl" : "")}
       >
         {children}
       </div>
-    </div>
+    </ScrollContainer>
   )
 }

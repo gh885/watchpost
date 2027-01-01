@@ -13,6 +13,7 @@ import { prefetch } from "#/shared/query/queries.ts"
 import { AsyncBoundary } from "#/shared/query/QueryFeedback.tsx"
 import { pageHead } from "#/shared/router/route.ts"
 import { PageHeader } from "#/shared/ui/PageHeader.tsx"
+import { ScrollContainer } from "@/components/scroll/scroll-container.tsx"
 import { Button } from "@/components/ui/button.tsx"
 
 export const Route = createFileRoute("/_app/_project/events/")({
@@ -69,10 +70,7 @@ function EventsRoute() {
           </Button>
         }
       />
-      <div
-        data-scroll-restoration-id="console-scroll"
-        className="min-h-0 flex-1 overflow-y-auto overscroll-contain p-4"
-      >
+      <ScrollContainer>
         <EventsToolbar
           search={search}
           projects={projects.projects}
@@ -88,7 +86,7 @@ function EventsRoute() {
         <AsyncBoundary resetKey={`${project.projectId}:${JSON.stringify(filters)}`}>
           <EventsList projectId={project.projectId} filters={filters} />
         </AsyncBoundary>
-      </div>
+      </ScrollContainer>
     </>
   )
 }

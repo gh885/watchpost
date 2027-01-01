@@ -1,5 +1,6 @@
 import { useNavigate } from "@tanstack/react-router"
 import { useTable } from "@tanstack/react-table"
+import { useTanStackTableDevtools } from "@tanstack/react-table-devtools"
 import type { Issue, IssueId, IssuePriority, IssueTrendRange, ProjectId } from "@watchpost/contract"
 import type { MouseEvent } from "react"
 import { useTranslation } from "react-i18next"
@@ -85,6 +86,7 @@ export function IssuesTable({
   const columns = createIssueColumns(t)
 
   const table = useTable({
+    key: "issues-table",
     features: issueTableFeatures,
     columns,
     data: issues,
@@ -114,6 +116,7 @@ export function IssuesTable({
       onAssigneeChange: fields.onAssigneeChange,
     },
   })
+  useTanStackTableDevtools(table)
 
   const { pageIndex, pageSize } = table.state.pagination
   const visibleRows = table.getRowModel().rows

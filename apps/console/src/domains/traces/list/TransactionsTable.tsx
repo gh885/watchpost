@@ -1,5 +1,6 @@
 import { Link } from "@tanstack/react-router"
 import { createColumnHelper, useTable } from "@tanstack/react-table"
+import { useTanStackTableDevtools } from "@tanstack/react-table-devtools"
 import type {
   ProjectId,
   SortDirection,
@@ -115,11 +116,13 @@ export function TransactionsTable({
   ])
 
   const table = useTable({
+    key: "transactions-table",
     features: traceTableFeatures,
     columns,
     data: items,
     getRowId: (item) => `${item.transaction}\u0000${Option.getOrElse(item.op, () => "")}`,
   })
+  useTanStackTableDevtools(table)
 
   return (
     <TraceDataTable

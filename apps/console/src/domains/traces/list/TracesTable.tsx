@@ -1,6 +1,7 @@
 import { IconWarning } from "@sentry/icons/warning"
 import { Link } from "@tanstack/react-router"
 import { createColumnHelper, useTable } from "@tanstack/react-table"
+import { useTanStackTableDevtools } from "@tanstack/react-table-devtools"
 import type { ProjectId, TraceBreakdown, TraceSummaryItem } from "@watchpost/contract"
 import { Option } from "effect"
 import { useTranslation } from "react-i18next"
@@ -184,11 +185,13 @@ export function TracesTable({
   ])
 
   const table = useTable({
+    key: "traces-table",
     features: traceTableFeatures,
     columns,
     data: items,
     getRowId: (item) => item.trace_id,
   })
+  useTanStackTableDevtools(table)
 
   return (
     <TraceDataTable
