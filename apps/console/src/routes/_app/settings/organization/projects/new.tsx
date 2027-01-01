@@ -11,6 +11,7 @@ import { useCreateProject } from "#/domains/projects/queries.ts"
 import { projectSlugSchema } from "#/domains/projects/validation.ts"
 import { decodeOrganizationId, decodeTeamId } from "#/shared/api/ids.ts"
 import { mutationToast } from "#/shared/query/mutations.ts"
+import { QueryFallback, RefetchErrorBanner } from "#/shared/query/QueryFeedback.tsx"
 import { pageHead } from "#/shared/router/route.ts"
 import { localizedStandardSchema } from "#/shared/schema.ts"
 import { AppForm, useAppForm } from "@/components/form/form.tsx"
@@ -139,8 +140,15 @@ function NewProjectRoute() {
                         description={t("projects.new.teams.description")}
                       >
                         {({ invalid, describedBy }) => {
-                          if (teams.isPending) return <Skeleton className="h-9 w-full" />
-                          const availableTeams = teams.data ?? []
+                          const availableTeams = teams.data
+                          if (availableTeams === undefined) {
+                            return (
+                              <QueryFallback
+                                query={teams}
+                                pendingFallback={<Skeleton className="h-9 w-full" />}
+                              />
+                            )
+                          }
                           if (availableTeams.length === 0) {
                             return (
                               <span className="text-xs text-muted-foreground">
@@ -180,6 +188,7 @@ function NewProjectRoute() {
                   }}
                 </form.AppField>
               </div>
+              {teams.isRefetchError && <RefetchErrorBanner onRetry={teams.refetch} />}
             </CardContent>
           </Card>
           <div className="flex items-center justify-between gap-2">
