@@ -232,7 +232,7 @@ const monitorErrorLabel = (
     case "emailInvalid":
       return t("validation.emailInvalid")
     case "tooManyActions":
-      return t("alerts.dialog.tooManyActions", { ns: "settings", max: MAX_MONITOR_ACTIONS })
+      return t("settings:alerts.dialog.tooManyActions", { max: MAX_MONITOR_ACTIONS })
     case "urlInvalid":
       return t("uptime.validation.urlInvalid")
     case "timeoutRange":
