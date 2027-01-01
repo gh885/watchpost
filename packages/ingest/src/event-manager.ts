@@ -1,4 +1,4 @@
-import { type ArtifactError, ArtifactStore } from "@watchpost/artifacts/service"
+import { type ArtifactError, ArtifactStore } from "@watchpost/artifacts/db"
 import { normalize } from "@watchpost/events"
 import { ProjectEventSchema, type ProjectEvent } from "@watchpost/events/interfaces"
 import {
@@ -11,8 +11,8 @@ import type { UnavailableError } from "@watchpost/failure"
 import type { IngestError } from "@watchpost/inbox/service"
 import { IssueStore, type IssueError } from "@watchpost/issues/service"
 import { Database, atDecode } from "@watchpost/postgres"
-import { ReleaseStore, type ReleaseError } from "@watchpost/releases/service"
-import { TraceStore, type TraceStoreError } from "@watchpost/traces/service"
+import { ReleaseStore, type ReleaseError } from "@watchpost/releases/db"
+import { TraceStore, type TraceStoreError } from "@watchpost/traces/db"
 import { Context, Effect, Layer, Option, Schema } from "effect"
 import { Digest } from "effect/crypto"
 

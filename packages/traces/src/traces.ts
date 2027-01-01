@@ -1,14 +1,16 @@
 import { Db, atDatabase, decodeRows, epochOf } from "@watchpost/postgres"
-import { and, asc, desc, inArray, sql } from "drizzle-orm"
+import type { ProjectId } from "@watchpost/projects"
+import { and, asc, desc, eq, inArray, sql } from "drizzle-orm"
 import { Effect, Option } from "effect"
 
-import { buildTraceBreakdowns, selectRootSpan, type TraceSpanLite } from "../metrics.ts"
-import { TraceSummaryItemSchema } from "../model.ts"
-import type { ListTracesQuery } from "../service.ts"
-import { spans } from "../tables.ts"
 import { projectIdsCondition, sliceOffsetPage, textSearchSql, windowConditions } from "./filters.ts"
+import { buildTraceBreakdowns, selectRootSpan, type TraceSpanLite } from "./metrics.ts"
+import { TraceSpanSchema, TraceSummaryItemSchema, type TraceId } from "./model.ts"
+import { spans } from "./schema.ts"
+import type { ListTracesQuery } from "./trace-store.ts"
 
 const decodeTraceSummaries = decodeRows(TraceSummaryItemSchema)
+const decodeTraceSpans = decodeRows(TraceSpanSchema)
 
 const collectProjects = (
   root: Option.Option<TraceSpanLite>,
@@ -158,4 +160,34 @@ export const listTracesQuery = Effect.fn("TraceStore.listTraces")(function* (
   })
 
   return { items: yield* decodeTraceSummaries(encoded), nextOffset: page.nextOffset }
+})
+
+export const getTrace = Effect.fn("TraceStore.getTrace")(function* (
+  projectIds: readonly ProjectId[],
+  traceId: TraceId,
+) {
+  if (projectIds.length === 0) return []
+  const rows = yield* (yield* Db)
+    .select({
+      project_id: spans.projectId,
+      span_id: spans.spanId,
+      parent_span_id: spans.parentSpanId,
+      transaction_event_id: spans.transactionEventId,
+      is_transaction: spans.isTransaction,
+      op: spans.op,
+      description: spans.description,
+      start_timestamp: epochOf(spans.startTimestamp),
+      end_timestamp: epochOf(spans.endTimestamp),
+      status: spans.status,
+      tags: spans.tags,
+      measurements: spans.measurements,
+      release: spans.release,
+      environment: spans.environment,
+    })
+    .from(spans)
+    .where(and(projectIdsCondition(projectIds), eq(spans.traceId, traceId)))
+    .orderBy(asc(spans.startTimestamp), asc(spans.spanId), asc(spans.projectId))
+    .pipe(atDatabase)
+  if (rows.length === 0) return []
+  return yield* decodeTraceSpans(rows)
 })

@@ -1,5 +1,5 @@
 import { AlertStore, NotificationOutbox } from "@watchpost/alerts/service"
-import { ArtifactStore } from "@watchpost/artifacts/service"
+import { ArtifactStore } from "@watchpost/artifacts/db"
 import { AttachmentStore, EventStore, UserFeedbackStore } from "@watchpost/eventstore/service"
 import { IngestItemQueue, IngestQueue, OutcomeStore } from "@watchpost/inbox/service"
 import { ActionLog, IssueStore } from "@watchpost/issues/service"
@@ -9,9 +9,9 @@ import {
   UptimeMonitorStore,
 } from "@watchpost/monitors/service"
 import { Database } from "@watchpost/postgres"
-import { ReleaseStore } from "@watchpost/releases/service"
+import { ReleaseStore } from "@watchpost/releases/db"
 import { nowEpochSeconds } from "@watchpost/runtime/runtime"
-import { TraceStore } from "@watchpost/traces/service"
+import { TraceStore } from "@watchpost/traces/db"
 import { DateTime, Duration, Effect, Layer, Stream } from "effect"
 
 import { periodicTask } from "./polling.ts"

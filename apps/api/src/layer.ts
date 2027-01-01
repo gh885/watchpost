@@ -2,8 +2,8 @@ import { createServer } from "node:http"
 
 import { NodeHttpServer } from "@effect/platform-node"
 import { alertStoreLayer, notificationOutboxLayer } from "@watchpost/alerts/db"
-import { artifactStoreLayer } from "@watchpost/artifacts/db"
-import { auditLogLayer } from "@watchpost/audit/db"
+import { ArtifactStore } from "@watchpost/artifacts/db"
+import { AuditLogStore } from "@watchpost/audit/db"
 import {
   attachmentStoreLayer,
   eventStoreLayer,
@@ -28,7 +28,7 @@ import {
 } from "@watchpost/monitors/db"
 import { live as postgres } from "@watchpost/postgres"
 import { projectKeyStoreLayer, projectStoreLayer } from "@watchpost/projects/db"
-import { releaseStoreLayer } from "@watchpost/releases/db"
+import { ReleaseStore } from "@watchpost/releases/db"
 import { problemErrorReporter as reporting } from "@watchpost/runtime/reporting"
 import {
   GRACEFUL_SHUTDOWN_TIMEOUT,
@@ -38,7 +38,7 @@ import {
   requestIdMiddleware,
   webCryptoLayer,
 } from "@watchpost/runtime/runtime"
-import { traceStoreLayer } from "@watchpost/traces/db"
+import { TraceStore } from "@watchpost/traces/db"
 import { Effect, Layer, Option } from "effect"
 import { HttpMiddleware, HttpRouter } from "effect/http"
 
@@ -82,11 +82,11 @@ export const apiStoresLayer = (options: ApiStoresOptions) =>
       organizationStoreLayer,
       projectStoreLayer,
       projectKeyStoreLayer({ ingestUrl: options.ingestUrl }),
-      artifactStoreLayer({ retentionDays: options.artifactsRetentionDays }),
-      auditLogLayer,
+      ArtifactStore.layer({ retentionDays: options.artifactsRetentionDays }),
+      AuditLogStore.layer,
       outcomeStoreLayer,
       alertStoreLayer,
-      releaseStoreLayer,
+      ReleaseStore.layer,
       notificationOutboxLayer,
       cronMonitorStoreLayer,
       uptimeMonitorStoreLayer,
@@ -94,7 +94,7 @@ export const apiStoresLayer = (options: ApiStoresOptions) =>
       eventStoreLayer,
       attachmentStoreLayer,
       userFeedbackStoreLayer,
-      traceStoreLayer,
+      TraceStore.layer,
       actionLogLayer,
       issueStoreLayer(events),
     ),

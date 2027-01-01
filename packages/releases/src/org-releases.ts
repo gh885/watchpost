@@ -5,19 +5,19 @@ import type { OrganizationId } from "@watchpost/projects"
 import { and, desc, eq, exists, inArray, ne, sql } from "drizzle-orm"
 import { Effect, Option } from "effect"
 
-import type {
-  CreateReleaseInput,
-  DeleteReleaseResult,
-  OrganizationRelease,
-  UpdateReleaseInput,
-} from "../service.ts"
-import { releaseCommits, releaseProjects, releases } from "../tables.ts"
 import {
   decodeReleaseId,
   findOrgReleaseId,
   orgReleaseWhere,
   organizationReleaseOf,
 } from "./projections.ts"
+import type {
+  CreateReleaseInput,
+  DeleteReleaseResult,
+  OrganizationRelease,
+  UpdateReleaseInput,
+} from "./release-store.ts"
+import { releaseCommits, releaseProjects, releases } from "./schema.ts"
 
 export const orgReleaseOps = {
   organizationRelease: Effect.fn("ReleaseStore.organizationRelease")(function* (

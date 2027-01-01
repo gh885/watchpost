@@ -7,7 +7,7 @@ import {
   type ReleaseCommitInput,
   type ReleaseDeploy,
 } from "@watchpost/releases"
-import type { OrganizationRelease } from "@watchpost/releases/service"
+import type { OrganizationRelease } from "@watchpost/releases/db"
 import { DateTime, Effect, Option, Schema } from "effect"
 
 export const nonEmpty = (value: string | null | undefined) =>

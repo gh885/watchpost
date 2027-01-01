@@ -19,20 +19,20 @@ import { and, desc, eq, inArray, lt, notExists, or, sql } from "drizzle-orm"
 import { createSelectSchema } from "drizzle-orm/effect-schema"
 import { DateTime, Effect, Option, Schema } from "effect"
 
-import { loadBundle } from "../bundle.ts"
+import type { ResolvedBundle } from "./artifact-store.ts"
+import { loadBundle } from "./bundle.ts"
 import {
   ARTIFACTS_CHUNK_RETENTION_HOURS,
   type ArtifactBundleDetail,
   type ListBundlesRequest,
-} from "../model.ts"
-import type { ResolvedBundle } from "../service.ts"
+} from "./model.ts"
 import {
   artifactBlobs,
   artifactBundleFiles,
   artifactBundleProjects,
   artifactBundles,
   artifactChunks,
-} from "../tables.ts"
+} from "./schema.ts"
 
 const isUuid = Schema.is(Schema.String.check(Schema.isUUID()))
 

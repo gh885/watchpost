@@ -2,8 +2,10 @@ import type { CorruptError, UnavailableError } from "@watchpost/failure"
 import type { IssueId } from "@watchpost/issues"
 import type { Db, TxDb } from "@watchpost/postgres"
 import type { OrganizationId, ProjectId } from "@watchpost/projects"
-import { Context, type Effect, type Option } from "effect"
+import { Context, Layer, type Effect, type Option } from "effect"
 
+import { commitOps } from "./commits.ts"
+import { deployOps } from "./deploys.ts"
 import type {
   IssueRelease,
   ListedReleases,
@@ -17,6 +19,8 @@ import type {
   ReleaseStatus,
   ReleaseSummary,
 } from "./model.ts"
+import { orgReleaseOps } from "./org-releases.ts"
+import { projectReleaseOps } from "./project-releases.ts"
 
 export type ReleaseError = CorruptError | UnavailableError
 
@@ -153,4 +157,14 @@ export class ReleaseStore extends Context.Service<
       projectId: Option.Option<ProjectId>,
     ) => Effect.Effect<readonly ReleaseDeploy[], ReleaseError, Db>
   }
->()("watchpost/releases/ReleaseStore") {}
+>()("watchpost/releases/ReleaseStore") {
+  static readonly layer = Layer.succeed(
+    ReleaseStore,
+    ReleaseStore.of({
+      ...projectReleaseOps,
+      ...orgReleaseOps,
+      ...commitOps,
+      ...deployOps,
+    }),
+  )
+}

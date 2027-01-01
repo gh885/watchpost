@@ -1,4 +1,4 @@
-import { artifactStoreLayer } from "@watchpost/artifacts/db"
+import { ArtifactStore } from "@watchpost/artifacts/db"
 import {
   attachmentStoreLayer,
   eventStoreLayer,
@@ -6,8 +6,8 @@ import {
 } from "@watchpost/eventstore/db"
 import { events } from "@watchpost/eventstore/db/schema"
 import { issueStoreLayer } from "@watchpost/issues/db"
-import { releaseStoreLayer } from "@watchpost/releases/db"
-import { traceStoreLayer } from "@watchpost/traces/db"
+import { ReleaseStore } from "@watchpost/releases/db"
+import { TraceStore } from "@watchpost/traces/db"
 import { Layer } from "effect"
 
 export const eventManagerStoresLayer = (options: { readonly artifactsRetentionDays: number }) =>
@@ -16,7 +16,7 @@ export const eventManagerStoresLayer = (options: { readonly artifactsRetentionDa
     attachmentStoreLayer,
     userFeedbackStoreLayer,
     issueStoreLayer(events),
-    releaseStoreLayer,
-    artifactStoreLayer({ retentionDays: options.artifactsRetentionDays }),
-    traceStoreLayer,
+    ReleaseStore.layer,
+    ArtifactStore.layer({ retentionDays: options.artifactsRetentionDays }),
+    TraceStore.layer,
   )

@@ -1,4 +1,4 @@
-export { prepareReleaseCommits } from "./commits.ts"
+export { prepareReleaseCommits } from "./prepare-commits.ts"
 export {
   COMMIT_FILE_CHANGE_TYPES,
   CommitFileChangeTypeSchema,

@@ -10,22 +10,22 @@ import type { ProjectId } from "@watchpost/projects"
 import { and, asc, sql, type SQL } from "drizzle-orm"
 import { Effect, Option } from "effect"
 
+import { transactionNameSql, windowConditions } from "./filters.ts"
 import {
   VITAL_SPECS,
   computeFailureRate,
   computeTpm,
   defaultIntervalSeconds,
   isBucketIncomplete,
-} from "../metrics.ts"
+} from "./metrics.ts"
 import {
   TransactionStatsSchema,
   type PerformanceBucket,
   type WebVitalKey,
   type WebVitalSummary,
-} from "../model.ts"
-import type { TransactionStatsQuery } from "../service.ts"
-import { spans } from "../tables.ts"
-import { transactionNameSql, windowConditions } from "./filters.ts"
+} from "./model.ts"
+import { spans } from "./schema.ts"
+import type { TransactionStatsQuery } from "./trace-store.ts"
 import { aggregateColumns, latencyColumns, toOverview } from "./transaction-aggregates.ts"
 
 const decodeTransactionStats = decodeRow(TransactionStatsSchema)

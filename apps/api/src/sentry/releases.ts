@@ -1,6 +1,6 @@
 import { InvalidError, NotFoundError } from "@watchpost/failure"
 import { Database, nowEpochSeconds, type Db, type TxDb } from "@watchpost/postgres"
-import { ReleaseStore } from "@watchpost/releases/service"
+import { ReleaseStore } from "@watchpost/releases/db"
 import { Effect, Option } from "effect"
 import { HttpServerResponse } from "effect/http"
 import { HttpApiBuilder } from "effect/http-api"

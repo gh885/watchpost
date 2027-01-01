@@ -20,9 +20,7 @@ import { projects } from "@watchpost/projects/db/schema"
 import { and, desc, eq, inArray, lt, max, sql } from "drizzle-orm"
 import { Effect, Option, Schema } from "effect"
 
-import { ReleaseVersionSchema, type ListReleasesRequest, type ReleaseStatus } from "../model.ts"
-import type { EnsureReleaseInput, NewIssueInput } from "../service.ts"
-import { releaseProjectEnvironments, releaseProjects, releases } from "../tables.ts"
+import { ReleaseVersionSchema, type ListReleasesRequest, type ReleaseStatus } from "./model.ts"
 import {
   decodeIssueReleases,
   decodeReleaseId,
@@ -31,6 +29,8 @@ import {
   projectReleaseWhere,
   summaryColumns,
 } from "./projections.ts"
+import type { EnsureReleaseInput, NewIssueInput } from "./release-store.ts"
+import { releaseProjectEnvironments, releaseProjects, releases } from "./schema.ts"
 
 export const projectReleaseOps = {
   ensure: Effect.fn("ReleaseStore.ensure")(function* (input: EnsureReleaseInput) {

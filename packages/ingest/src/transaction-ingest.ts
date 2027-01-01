@@ -1,7 +1,7 @@
 import { eventColumns } from "@watchpost/events"
 import type { ProjectEvent } from "@watchpost/events/interfaces"
 import { PERFORMANCE_GROUPING_STRATEGY, detectPerformanceProblems } from "@watchpost/traces"
-import type { TraceStore } from "@watchpost/traces/service"
+import type { TraceStore } from "@watchpost/traces/db"
 import { Effect, Option } from "effect"
 import { Digest } from "effect/crypto"
 

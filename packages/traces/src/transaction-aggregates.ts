@@ -1,7 +1,5 @@
 import { sql } from "drizzle-orm"
 
-import { computeApdex, computeFailureRate, computeTpm, computeUserMisery } from "../metrics.ts"
-import { spans } from "../tables.ts"
 import {
   apdexSatisfiedSql,
   apdexToleratedSql,
@@ -9,6 +7,8 @@ import {
   failureConditionSql,
   miserableUserSql,
 } from "./filters.ts"
+import { computeApdex, computeFailureRate, computeTpm, computeUserMisery } from "./metrics.ts"
+import { spans } from "./schema.ts"
 
 export const latencyColumns = {
   count: sql<number>`count(*)::int`.mapWith(Number),

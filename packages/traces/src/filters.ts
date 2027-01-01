@@ -3,9 +3,9 @@ import type { ProjectId } from "@watchpost/projects"
 import { and, eq, gte, isNotNull, lt, notInArray, sql, type SQL } from "drizzle-orm"
 import { Option } from "effect"
 
-import { DEFAULT_APDEX_THRESHOLD_MS, NON_FAILURE_STATUSES } from "../metrics.ts"
-import type { TraceWindowFilters } from "../service.ts"
-import { spans } from "../tables.ts"
+import { DEFAULT_APDEX_THRESHOLD_MS, NON_FAILURE_STATUSES } from "./metrics.ts"
+import { spans } from "./schema.ts"
+import type { TraceWindowFilters } from "./trace-store.ts"
 
 const TOLERATED_LIMIT_MS = DEFAULT_APDEX_THRESHOLD_MS * 4
 

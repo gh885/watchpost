@@ -1,4 +1,4 @@
-import { AuditLogStore } from "@watchpost/audit/service"
+import { AuditLogStore } from "@watchpost/audit/db"
 import { api } from "@watchpost/contract"
 import { DeniedError } from "@watchpost/failure"
 import { roleHasScope } from "@watchpost/identity"

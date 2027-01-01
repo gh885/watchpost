@@ -4,10 +4,10 @@ import type { ProjectId } from "@watchpost/projects"
 import { and, desc, eq, exists, sql } from "drizzle-orm"
 import { Effect, Option } from "effect"
 
-import type { ReleaseId } from "../model.ts"
-import type { DeployInput } from "../service.ts"
-import { deploys, releaseProjectEnvironments } from "../tables.ts"
+import type { ReleaseId } from "./model.ts"
 import { decodeDeploy, decodeDeploys, deployColumns } from "./projections.ts"
+import type { DeployInput } from "./release-store.ts"
+import { deploys, releaseProjectEnvironments } from "./schema.ts"
 
 export const deployOps = {
   createDeploy: Effect.fn("ReleaseStore.createDeploy")(function* (input: DeployInput) {

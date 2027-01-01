@@ -1,4 +1,5 @@
-import { type ArtifactError, type ArtifactStore, loadBundle } from "@watchpost/artifacts/service"
+import { loadBundle } from "@watchpost/artifacts"
+import type { ArtifactError, ArtifactStore } from "@watchpost/artifacts/db"
 import type { Db } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects"
 import { Cache, Data, Duration, Effect, Exit, Option } from "effect"

@@ -1,7 +1,7 @@
 import { api, type ProjectId } from "@watchpost/contract"
 import { IssueStore } from "@watchpost/issues/service"
 import type { ReleaseId } from "@watchpost/releases"
-import { ReleaseStore } from "@watchpost/releases/service"
+import { ReleaseStore } from "@watchpost/releases/db"
 import { Effect, Option, Record } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 

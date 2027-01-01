@@ -9,8 +9,11 @@ import type {
 import type { Database, Db } from "@watchpost/postgres"
 import type { OrganizationId, ProjectId } from "@watchpost/projects"
 import type { Page } from "@watchpost/wire"
-import { Context, type Effect, type Option } from "effect"
+import { Context, Effect, Layer, type Option } from "effect"
+import { Digest, SecureRandom } from "effect/crypto"
 
+import { makeAssembleOps } from "./assemble.ts"
+import { bundleOps } from "./bundles.ts"
 import type {
   ArtifactBundle,
   ArtifactBundleDetail,
@@ -18,9 +21,6 @@ import type {
   Checksum,
   ListBundlesRequest,
 } from "./model.ts"
-
-export type { LoadedBundle } from "./bundle.ts"
-export { loadBundle, prepareBundle } from "./bundle.ts"
 
 export type ArtifactError =
   | CorruptError
@@ -84,4 +84,21 @@ export class ArtifactStore extends Context.Service<
     ) => Effect.Effect<boolean, ArtifactError, Database>
     readonly prune: (now: Date) => Effect.Effect<PruneResult, ArtifactError, Db>
   }
->()("watchpost/artifacts/ArtifactStore") {}
+>()("watchpost/artifacts/ArtifactStore") {
+  static readonly layer = (options: { readonly retentionDays: number }) =>
+    Layer.effect(
+      ArtifactStore,
+      Effect.gen(function* () {
+        const digest = yield* Digest.Digest
+        const random = yield* SecureRandom.SecureRandom
+        return ArtifactStore.of({
+          ...makeAssembleOps({
+            digest,
+            random,
+            retentionDays: options.retentionDays,
+          }),
+          ...bundleOps,
+        })
+      }),
+    )
+}

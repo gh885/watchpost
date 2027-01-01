@@ -5,21 +5,21 @@ import { and, eq, inArray } from "drizzle-orm"
 import { DateTime, Effect, Option } from "effect"
 import { Digest, type SecureRandom } from "effect/crypto"
 
-import { prepareBundle } from "../bundle.ts"
+import type { AssembleRequest, StoredChunk } from "./artifact-store.ts"
+import { prepareBundle } from "./bundle.ts"
 import {
   ARTIFACTS_MAX_BUNDLE_BYTES,
   checksumList,
   type AssembleResult,
   type Checksum,
-} from "../model.ts"
-import type { AssembleRequest, StoredChunk } from "../service.ts"
+} from "./model.ts"
 import {
   artifactBlobs,
   artifactBundleFiles,
   artifactBundleProjects,
   artifactBundles,
   artifactChunks,
-} from "../tables.ts"
+} from "./schema.ts"
 
 const chunkScope = (organizationId: string, checksums: readonly string[]) =>
   and(

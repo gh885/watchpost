@@ -4,7 +4,7 @@ import type { StoreError } from "@watchpost/eventstore/service"
 import type { UnavailableError } from "@watchpost/failure"
 import type { IngestError } from "@watchpost/inbox/service"
 import { TxDb, atDecode, lockEventLink } from "@watchpost/postgres"
-import type { TraceStoreError } from "@watchpost/traces/service"
+import type { TraceStoreError } from "@watchpost/traces/db"
 import { Effect, Option, Schema } from "effect"
 import { Digest } from "effect/crypto"
 

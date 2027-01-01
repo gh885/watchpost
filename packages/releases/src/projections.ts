@@ -19,9 +19,9 @@ import {
   ReleaseIdSchema,
   ReleaseProjectSummarySchema,
   ReleaseSummarySchema,
-} from "../model.ts"
-import type { OrganizationRelease } from "../service.ts"
-import { commits, deploys, releaseCommits, releaseProjects, releases } from "../tables.ts"
+} from "./model.ts"
+import type { OrganizationRelease } from "./release-store.ts"
+import { commits, deploys, releaseCommits, releaseProjects, releases } from "./schema.ts"
 
 export const decodeReleaseId = decodeRow(ReleaseIdSchema)
 const decodeSummaryFirst = decodeFirst(ReleaseSummarySchema)

@@ -1,5 +1,5 @@
 import type { AuditAction, AuditActorType, AuditTargetType } from "@watchpost/audit"
-import { AuditLogStore } from "@watchpost/audit/service"
+import { AuditLogStore } from "@watchpost/audit/db"
 import { CurrentActor, CurrentActorLabel, CurrentOrganization } from "@watchpost/contract"
 import type { Session } from "@watchpost/identity"
 import type { OrganizationId } from "@watchpost/projects"

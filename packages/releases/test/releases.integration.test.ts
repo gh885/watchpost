@@ -18,9 +18,8 @@ import { and, eq } from "drizzle-orm"
 import { integer, jsonb, snakeCase, text, timestamp, uuid } from "drizzle-orm/pg-core"
 import { Effect, Layer, Option } from "effect"
 
-import { releaseStoreLayer } from "../src/db/index.ts"
-import { releaseProjectEnvironments, releaseProjects, releases } from "../src/db/schema.ts"
-import { ReleaseStore } from "../src/service.ts"
+import { ReleaseStore } from "../src/db.ts"
+import { releaseProjectEnvironments, releaseProjects, releases } from "../src/schema.ts"
 
 const testEventsTable = snakeCase.table("events", {
   id: uuid().primaryKey().defaultRandom(),
@@ -48,7 +47,7 @@ const testEventsTable = snakeCase.table("events", {
   tags: jsonb().$type<Readonly<Record<string, string>>>().notNull().default({}),
 })
 
-const combinedLayer = Layer.merge(releaseStoreLayer, issueStoreLayer(testEventsTable))
+const combinedLayer = Layer.merge(ReleaseStore.layer, issueStoreLayer(testEventsTable))
 
 const projectId = makeDecoder(ProjectIdSchema)
 const orgId = makeDecoder(OrganizationIdSchema)

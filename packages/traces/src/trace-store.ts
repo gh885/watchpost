@@ -2,7 +2,7 @@ import type { Event, RawEvent } from "@watchpost/events/interfaces"
 import type { CorruptError, InvalidError, UnavailableError } from "@watchpost/failure"
 import type { Db, TxDb } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects"
-import { Context, type Effect, type Option } from "effect"
+import { Context, Layer, type Effect, type Option } from "effect"
 
 import type {
   SortDirection,
@@ -15,6 +15,17 @@ import type {
   TransactionStats,
   TransactionSummaryItem,
 } from "./model.ts"
+import { pruneSpans, recordTransaction } from "./spans.ts"
+import { getTrace, listTracesQuery } from "./traces.ts"
+import { getTransactionStatsQuery } from "./transaction-stats.ts"
+import { listTransactionEventsQuery, listTransactionsQuery } from "./transactions.ts"
+
+export type RecordTransactionInput = {
+  readonly projectId: ProjectId
+  readonly event: Event
+  readonly raw: RawEvent
+  readonly receivedAt: number
+}
 
 export type TraceStoreError = CorruptError | InvalidError | UnavailableError
 
@@ -68,12 +79,9 @@ export type ListTracesQuery = TraceWindowFilters & {
 export class TraceStore extends Context.Service<
   TraceStore,
   {
-    readonly recordTransaction: (input: {
-      readonly projectId: ProjectId
-      readonly event: Event
-      readonly raw: RawEvent
-      readonly receivedAt: number
-    }) => Effect.Effect<
+    readonly recordTransaction: (
+      input: RecordTransactionInput,
+    ) => Effect.Effect<
       { readonly created: boolean; readonly traceId: TraceId },
       TraceStoreError,
       TxDb
@@ -99,4 +107,17 @@ export class TraceStore extends Context.Service<
     ) => Effect.Effect<OffsetPage<TraceSummaryItem>, TraceStoreError, Db>
     readonly prune: (before: Date, batchSize: number) => Effect.Effect<number, TraceStoreError, Db>
   }
->()("watchpost/traces/TraceStore") {}
+>()("watchpost/traces/TraceStore") {
+  static readonly layer = Layer.succeed(
+    TraceStore,
+    TraceStore.of({
+      recordTransaction,
+      getTrace,
+      listTransactions: listTransactionsQuery,
+      getTransactionStats: getTransactionStatsQuery,
+      listTransactionEvents: listTransactionEventsQuery,
+      listTraces: listTracesQuery,
+      prune: pruneSpans,
+    }),
+  )
+}
