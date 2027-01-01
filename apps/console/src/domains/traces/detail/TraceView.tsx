@@ -1,9 +1,9 @@
-import type { ProjectId, SpanId, TraceId, TraceResponse } from "@watchpost/contract"
-import { Option } from "effect"
+import type { ProjectId, TraceId, TraceResponse, TraceSpan } from "@watchpost/contract"
 import { useDeferredValue, useState } from "react"
 import { useTranslation } from "react-i18next"
 
-import { TraceWaterfallPreview } from "#/domains/traces/waterfall/TraceWaterfallPreview.tsx"
+import { layoutTrace } from "#/domains/traces/waterfall/layout.ts"
+import { TraceWaterfall } from "#/domains/traces/waterfall/TraceWaterfallPreview.tsx"
 import { SearchInput } from "@/components/search-input.tsx"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
 
@@ -16,7 +16,7 @@ export function TraceView({
   projectId,
   projectSlug,
   projectSlugs,
-  selectedSpanId,
+  selectedSpanKey,
   onSelectSpan,
 }: {
   readonly trace: TraceResponse
@@ -24,24 +24,19 @@ export function TraceView({
   readonly projectId: ProjectId
   readonly projectSlug: string | undefined
   readonly projectSlugs?: ReadonlyMap<ProjectId, string> | undefined
-  readonly selectedSpanId: SpanId | undefined
-  readonly onSelectSpan: (spanId: SpanId | undefined) => void
+  readonly selectedSpanKey: string | undefined
+  readonly onSelectSpan: (span: TraceSpan | undefined) => void
 }) {
   const { t } = useTranslation("traces")
   const [spanFilter, setSpanFilter] = useState("")
   const deferredSpanFilter = useDeferredValue(spanFilter)
-  const selectedSpan =
-    selectedSpanId === undefined
-      ? undefined
-      : trace.spans.find((span) => span.span_id === selectedSpanId)
-  const selectedErrors =
-    selectedSpan === undefined
-      ? []
-      : trace.errors.filter((error) => Option.contains(error.span_id, selectedSpan.span_id))
+  const nodes = layoutTrace(trace.spans, trace.errors)
+  const selected = nodes.find((node) => node.key === selectedSpanKey)
   return (
     <div className="flex flex-col gap-4">
       <TraceDetailHeader
         trace={trace}
+        nodes={nodes}
         traceId={traceId}
         projectSlug={projectSlug}
         projectSlugs={projectSlugs}
@@ -67,24 +62,21 @@ export function TraceView({
                 placeholder={t("detail.searchSpans")}
               />
             </div>
-            <TraceWaterfallPreview
+            <TraceWaterfall
               trace={trace}
               traceId={traceId}
               projectId={projectId}
               projectSlugs={projectSlugs}
-              spanId={Option.none()}
-              mode="trace"
-              selectedSpanId={selectedSpanId}
+              nodes={nodes}
+              current={selected?.span}
               spanFilter={deferredSpanFilter}
-              onSelectSpan={(span) => {
-                onSelectSpan(span?.span_id)
-              }}
+              onSelectSpan={onSelectSpan}
             />
           </section>
-          {selectedSpan !== undefined && (
+          {selected !== undefined && (
             <SpanDetails
-              span={selectedSpan}
-              errors={selectedErrors}
+              span={selected.span}
+              errors={selected.errors}
               projectSlugs={projectSlugs}
               onClose={() => {
                 onSelectSpan(undefined)

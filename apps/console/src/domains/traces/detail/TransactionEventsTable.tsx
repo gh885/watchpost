@@ -16,6 +16,7 @@ import {
   toggleSortDirection,
   TraceDataTable,
   traceTableFeatures,
+  type TraceTableQuery,
 } from "#/domains/traces/list/TraceDataTable.tsx"
 import { formatUtcDateTime } from "#/shared/format.ts"
 import { Badge } from "@/components/ui/badge.tsx"
@@ -27,19 +28,15 @@ export function TransactionEventsTable({
   projectId,
   sort,
   direction,
-  isLoading,
-  isError,
+  query,
   onSort,
-  onRetry,
 }: {
   readonly items: readonly TransactionEventItem[]
   readonly projectId: ProjectId
   readonly sort: TransactionEventSort
   readonly direction: SortDirection
-  readonly isLoading: boolean
-  readonly isError: boolean
+  readonly query: TraceTableQuery
   readonly onSort: (sort: TransactionEventSort, direction: SortDirection) => void
-  readonly onRetry?: () => void
 }) {
   const { t, i18n } = useTranslation("traces")
   const statusLabel = t("columns.status")
@@ -167,13 +164,11 @@ export function TransactionEventsTable({
   return (
     <TraceDataTable
       table={table}
-      isLoading={isLoading}
-      isError={isError}
+      query={query}
       failedLabel={t("summary.events.failed")}
       retryLabel={t("summary.events.retry")}
       emptyTitle={t("summary.events.empty")}
       emptyDescription={t("summary.events.emptyDescription")}
-      onRetry={onRetry}
     />
   )
 }

@@ -5,6 +5,8 @@ import {
   epochSecondsToDate,
   SortDirectionSchema,
   SpanIdSchema,
+  type ProjectId,
+  type TraceSpan,
   TransactionEventSortSchema,
   TransactionSortSchema,
 } from "@watchpost/contract"
@@ -75,7 +77,15 @@ export type TransactionSummaryTab = NonNullable<(typeof TransactionSummarySearch
 const TraceDetailSearchSchema = Schema.Struct({
   projectId: Schema.optionalKey(ProjectIdParamSchema),
   spanId: Schema.optionalKey(SpanIdSchema),
+  spanProjectId: Schema.optionalKey(ProjectIdParamSchema),
 })
+
+export const traceSpanSearch = (projectId: ProjectId, span: TraceSpan | undefined) =>
+  compact({
+    projectId,
+    spanId: span?.span_id,
+    spanProjectId: span?.project_id === projectId ? undefined : span?.project_id,
+  })
 
 export const parsePerformanceSearch = createSearchParser(PerformanceSearchSchema)
 export const parseTracesSearch = createSearchParser(TracesSearchSchema)

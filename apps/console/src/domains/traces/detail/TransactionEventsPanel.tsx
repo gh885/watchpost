@@ -47,17 +47,13 @@ export function TransactionEventsPanel({
         projectId={projectId}
         sort={sort}
         direction={direction}
-        isLoading={query.isPending}
-        isError={query.isError}
+        query={query}
         onSort={onSort}
-        onRetry={() => {
-          void query.refetch()
-        }}
       />
       <TracePagination
         offset={offset}
         itemCount={items.length}
-        hasNext={Option.isSome(query.data?.nextOffset ?? Option.none())}
+        hasNext={query.data !== undefined && Option.isSome(query.data.nextOffset)}
         busy={query.isFetching}
         onOffsetChange={onOffsetChange}
       />

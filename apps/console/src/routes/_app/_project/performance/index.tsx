@@ -173,15 +173,11 @@ function OverviewContent({
       )}
       <TransactionsTable
         items={items}
-        isLoading={transactions.isPending}
-        isError={transactions.isError}
+        query={transactions}
         sort={sort}
         direction={direction}
         summaryLink={summaryLink}
         onSort={onSort}
-        onRetry={() => {
-          void transactions.refetch()
-        }}
       />
       <TracePagination
         offset={offset}

@@ -1,12 +1,13 @@
 import { useSuspenseQuery } from "@tanstack/react-query"
 import { createFileRoute } from "@tanstack/react-router"
-import type { OrganizationId, ProjectId, SpanId, TraceId } from "@watchpost/contract"
+import type { OrganizationId, ProjectId, TraceId, TraceSpan } from "@watchpost/contract"
 import { useTranslation } from "react-i18next"
 
 import { projectSlugMap, useProjects } from "#/domains/projects/queries.ts"
 import { TraceView } from "#/domains/traces/detail/TraceView.tsx"
 import { traceQueries } from "#/domains/traces/queries.ts"
-import { parseTraceDetailSearch } from "#/domains/traces/search.ts"
+import { parseTraceDetailSearch, traceSpanSearch } from "#/domains/traces/search.ts"
+import { spanKey } from "#/domains/traces/waterfall/layout.ts"
 import { parseTraceIdParam } from "#/shared/api/ids.ts"
 import { pageHead, queryOrNotFound } from "#/shared/router/route.ts"
 import { PageHeader } from "@/components/page-header.tsx"
@@ -48,10 +49,14 @@ function TraceDetailRoute() {
           projectSlug={project.slug}
           projectSlugs={projectSlugs}
           traceId={traceId}
-          selectedSpanId={search.spanId}
-          onSelectSpan={(spanId) => {
+          selectedSpanKey={
+            search.spanId === undefined
+              ? undefined
+              : spanKey(search.spanProjectId ?? project.projectId, search.spanId)
+          }
+          onSelectSpan={(span) => {
             void navigate({
-              search: (prev) => parseTraceDetailSearch({ ...prev, spanId }),
+              search: traceSpanSearch(project.projectId, span),
               replace: true,
               resetScroll: false,
             })
@@ -68,7 +73,7 @@ function TraceDetailContent({
   projectSlug,
   projectSlugs,
   traceId,
-  selectedSpanId,
+  selectedSpanKey,
   onSelectSpan,
 }: {
   readonly organizationId: OrganizationId
@@ -76,8 +81,8 @@ function TraceDetailContent({
   readonly projectSlug: string
   readonly projectSlugs: ReadonlyMap<ProjectId, string>
   readonly traceId: TraceId
-  readonly selectedSpanId: SpanId | undefined
-  readonly onSelectSpan: (spanId: SpanId | undefined) => void
+  readonly selectedSpanKey: string | undefined
+  readonly onSelectSpan: (span: TraceSpan | undefined) => void
 }) {
   const { data } = useSuspenseQuery(traceQueries.organizationDetail(organizationId, traceId))
   return (
@@ -87,7 +92,7 @@ function TraceDetailContent({
       projectId={projectId}
       projectSlug={projectSlug}
       projectSlugs={projectSlugs}
-      selectedSpanId={selectedSpanId}
+      selectedSpanKey={selectedSpanKey}
       onSelectSpan={onSelectSpan}
     />
   )

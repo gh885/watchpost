@@ -4,15 +4,18 @@ import type {
   EventId,
   ProjectId,
   SpanId,
+  TraceError,
   TraceId,
   TraceResponse,
   TraceSpan,
 } from "@watchpost/contract"
-import { type Option } from "effect"
+import { Option } from "effect"
 import { useEffect, useRef, type CSSProperties } from "react"
 import { useTranslation } from "react-i18next"
 
-import { traceBoundsOf } from "./layout.ts"
+import { traceSpanSearch } from "#/domains/traces/search.ts"
+
+import { layoutTrace, traceBoundsOf, type TraceLayoutNode } from "./layout.ts"
 import { vitalIndicatorsOf } from "./TraceVitals.tsx"
 import { RowLeft, RowRight, TickLabels } from "./TraceWaterfallRows.tsx"
 import {
@@ -21,7 +24,6 @@ import {
   placeVitals,
   ticksOf,
   type ContentPreviewRow,
-  type PreviewRow,
 } from "./waterfall-model.ts"
 
 const TRACE_ROW_HEIGHT = 24
@@ -36,37 +38,47 @@ const rowPosition = (start: number): CSSProperties => ({
   transform: `translateY(${start}px)`,
 })
 
-const isFocusedRow = (row: PreviewRow, traceMode: boolean, selectedSpanId: SpanId | undefined) => {
-  if (row.kind === "gap") return false
-  if (traceMode) return row.kind === "span" && row.span.span_id === selectedSpanId
-  return row.current
-}
-
-export function TraceWaterfallPreview({
-  trace,
-  traceId,
-  projectId,
-  projectSlugs,
-  eventId,
-  spanId,
-  mode = "preview",
-  selectedSpanId,
-  spanFilter = "",
-  onSelectSpan,
-}: {
+type TraceWaterfallProps = {
   readonly trace: TraceResponse
   readonly traceId: TraceId
   readonly projectId: ProjectId
   readonly projectSlugs?: ReadonlyMap<ProjectId, string> | undefined
-  readonly eventId?: EventId | undefined
+}
+
+export function TraceWaterfallPreview({
+  eventId,
+  spanId,
+  ...props
+}: TraceWaterfallProps & {
+  readonly eventId: EventId
   readonly spanId: Option.Option<SpanId>
-  readonly mode?: "preview" | "trace"
-  readonly selectedSpanId?: SpanId | undefined
+}) {
+  const { trace, projectId } = props
+  const nodes = layoutTrace(trace.spans, trace.errors)
+  const current =
+    trace.errors.find((error) => error.project_id === projectId && error.event_id === eventId) ??
+    trace.spans.find(
+      (span) => span.project_id === projectId && Option.contains(spanId, span.span_id),
+    )
+  return <TraceWaterfall {...props} nodes={nodes} current={current} />
+}
+
+export function TraceWaterfall({
+  trace,
+  traceId,
+  projectId,
+  projectSlugs,
+  nodes,
+  current,
+  spanFilter = "",
+  onSelectSpan,
+}: TraceWaterfallProps & {
+  readonly nodes: readonly TraceLayoutNode[]
+  readonly current: TraceSpan | TraceError | undefined
   readonly spanFilter?: string
   readonly onSelectSpan?: (span: TraceSpan | undefined) => void
 }) {
   const { t } = useTranslation("issues")
-  const traceMode = mode === "trace"
   const projectIds = new Set<ProjectId>()
   for (const span of trace.spans) projectIds.add(span.project_id)
   for (const error of trace.errors) projectIds.add(error.project_id)
@@ -76,9 +88,10 @@ export function TraceWaterfallPreview({
   const bounds = boundsWithVitals(baseBounds, vitalIndicators)
   const ticks = ticksOf(bounds)
   const vitals = placeVitals(vitalIndicators, bounds)
-  const rows = buildRows(trace, bounds, eventId, spanId, {
-    collapse: !traceMode,
-    filter: traceMode ? spanFilter : "",
+  const rows = buildRows(nodes, trace.errors, bounds, {
+    current,
+    collapse: onSelectSpan === undefined,
+    filter: spanFilter,
   })
   const gridRef = useRef<HTMLDivElement>(null)
   // eslint-disable-next-line react/incompatible-library
@@ -89,7 +102,7 @@ export function TraceWaterfallPreview({
     overscan: TRACE_VIRTUAL_OVERSCAN,
     useFlushSync: false,
   })
-  const focusIndex = rows.findIndex((row) => isFocusedRow(row, traceMode, selectedSpanId))
+  const focusIndex = rows.findIndex((row) => row.kind !== "gap" && row.current)
   const focusKey = focusIndex >= 0 ? rows[focusIndex]?.key : undefined
 
   useEffect(() => {
@@ -132,14 +145,14 @@ export function TraceWaterfallPreview({
             )
           }
           const content = renderRowContent(row, virtualItem.index, style)
-          if (!traceMode) {
+          if (onSelectSpan === undefined) {
             return (
               <Link
                 key={row.key}
                 {...content}
                 to="/traces/$traceId"
                 params={{ traceId }}
-                search={{ projectId }}
+                search={traceSpanSearch(projectId, row.kind === "span" ? row.span : undefined)}
                 data-current={row.current || undefined}
               />
             )
@@ -155,15 +168,14 @@ export function TraceWaterfallPreview({
               />
             )
           }
-          const selected = row.kind === "span" && row.span.span_id === selectedSpanId
           return (
             <button
               key={row.key}
               {...content}
               type="button"
-              data-selected={selected || undefined}
+              data-selected={row.current || undefined}
               onClick={() => {
-                onSelectSpan?.(row.kind === "span" ? row.span : undefined)
+                onSelectSpan(row.kind === "span" ? row.span : undefined)
               }}
             />
           )

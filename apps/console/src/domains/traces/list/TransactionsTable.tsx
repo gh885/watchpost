@@ -14,7 +14,12 @@ import type { TraceRange } from "#/domains/traces/search.ts"
 import { NUMERIC_COLUMNS, transactionColumnLabel } from "#/domains/traces/transaction-columns.ts"
 
 import { TraceSortHeader } from "./SortHeader.tsx"
-import { toggleSortDirection, TraceDataTable, traceTableFeatures } from "./TraceDataTable.tsx"
+import {
+  toggleSortDirection,
+  TraceDataTable,
+  traceTableFeatures,
+  type TraceTableQuery,
+} from "./TraceDataTable.tsx"
 
 const columnHelper = createColumnHelper<typeof traceTableFeatures, TransactionSummaryItem>()
 
@@ -30,22 +35,18 @@ export type TransactionSummaryLink = (transaction: string) => {
 
 export function TransactionsTable({
   items,
-  isLoading,
-  isError,
+  query,
   sort,
   direction,
   summaryLink,
   onSort,
-  onRetry,
 }: {
   readonly items: readonly TransactionSummaryItem[]
-  readonly isLoading: boolean
-  readonly isError: boolean
+  readonly query: TraceTableQuery
   readonly sort: TransactionSort
   readonly direction: SortDirection
   readonly summaryLink: TransactionSummaryLink
   readonly onSort: (sort: TransactionSort, direction: SortDirection) => void
-  readonly onRetry?: () => void
 }) {
   const { t, i18n } = useTranslation("traces")
   const toggle = (next: TransactionSort) => {
@@ -127,13 +128,11 @@ export function TransactionsTable({
   return (
     <TraceDataTable
       table={table}
-      isLoading={isLoading}
-      isError={isError}
+      query={query}
       failedLabel={t("overview.failed")}
       retryLabel={t("overview.retry")}
       emptyTitle={t("overview.empty")}
       emptyDescription={t("overview.emptyDescription")}
-      onRetry={onRetry}
     />
   )
 }
