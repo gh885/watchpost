@@ -17,6 +17,11 @@ export {
   type RecordActionInput,
 } from "./action-log/action-log.ts"
 export {
+  hasUnresolvedReleaseIssues,
+  issueReleaseLinks,
+  removeReleaseLinks,
+} from "./issue/release-links.ts"
+export {
   IssueStore,
   type IssueDetailOptions,
   type IssueError,

@@ -1,5 +1,4 @@
 import { type CorruptError, UnavailableError } from "@watchpost/failure"
-import type { IssueId } from "@watchpost/issues"
 import {
   Db,
   TxDb,
@@ -11,7 +10,7 @@ import {
   deleteInBatches,
   epochOf,
 } from "@watchpost/postgres"
-import type { ProjectId } from "@watchpost/projects"
+import type { IssueId, ProjectId } from "@watchpost/wire"
 import { and, count, desc, eq, inArray, lt, notExists, sql } from "drizzle-orm"
 import { Context, Effect, Option, Layer, Schema } from "effect"
 

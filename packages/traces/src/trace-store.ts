@@ -1,7 +1,7 @@
 import type { Event, RawEvent } from "@watchpost/events"
 import type { CorruptError, InvalidError, UnavailableError } from "@watchpost/failure"
 import type { Db, TxDb } from "@watchpost/postgres"
-import type { ProjectId } from "@watchpost/projects"
+import type { ProjectId } from "@watchpost/wire"
 import { Context, Layer, type Effect, type Option } from "effect"
 
 import type {

@@ -1,7 +1,7 @@
 import { AlertActionSchema } from "@watchpost/alerts"
 import { EnvironmentNameSchema, TimestampSchema } from "@watchpost/events"
 import { InvalidError, firstSchemaIssueMessage } from "@watchpost/failure"
-import { ProjectIdSchema } from "@watchpost/projects"
+import { ProjectIdSchema } from "@watchpost/wire"
 import { Effect, Option, Result, Schema, type SchemaIssue, Struct } from "effect"
 
 import {

@@ -1,14 +1,9 @@
 import { DeniedError } from "@watchpost/failure"
 import { isTeamWideRole, roleHasScope, type OrgRole } from "@watchpost/identity"
 import { MembershipStore } from "@watchpost/identity/db"
-import type {
-  OrganizationId,
-  ProjectDescriptor,
-  ProjectId,
-  ProjectSummary,
-  TeamId,
-} from "@watchpost/projects"
+import type { ProjectDescriptor, ProjectSummary } from "@watchpost/projects"
 import { ProjectStore } from "@watchpost/projects/db"
+import type { OrganizationId, ProjectId, TeamId } from "@watchpost/wire"
 import { Effect, Option } from "effect"
 
 export type TeamAccess =

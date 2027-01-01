@@ -1,7 +1,7 @@
 import { expandDataCategories, outcomeBucketOf, type DataCategory } from "@watchpost/inbox"
 import { OutcomeStore, type OutcomeBucketDelta } from "@watchpost/inbox/db"
 import { Db } from "@watchpost/postgres"
-import type { ProjectId } from "@watchpost/projects"
+import type { ProjectId } from "@watchpost/wire"
 import { Cause, Duration, Effect, Fiber, Layer, Option, Queue, Ref, Semaphore } from "effect"
 
 const FLUSH_THRESHOLD_BUCKETS = 200

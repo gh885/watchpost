@@ -2,7 +2,6 @@ import { deflateSync, inflateSync } from "node:zlib"
 
 import type { EventId } from "@watchpost/events"
 import { NotFoundError } from "@watchpost/failure"
-import type { IssueId } from "@watchpost/issues"
 import {
   Db,
   atDatabase,
@@ -16,8 +15,7 @@ import {
   toDate,
   whenSome,
 } from "@watchpost/postgres"
-import type { ProjectId } from "@watchpost/projects"
-import type { Cursor, Page } from "@watchpost/wire"
+import type { Cursor, Page, IssueId, ProjectId } from "@watchpost/wire"
 import { and, desc, eq, isNull, lt, sql } from "drizzle-orm"
 import { Context, Effect, Option, Layer } from "effect"
 import { Digest } from "effect/crypto"

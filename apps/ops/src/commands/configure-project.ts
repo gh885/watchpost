@@ -1,5 +1,6 @@
-import { ConfigPatch, ProjectIdSchema } from "@watchpost/projects"
+import { ConfigPatch } from "@watchpost/projects"
 import { configureProject } from "@watchpost/projects/db"
+import { ProjectIdSchema } from "@watchpost/wire"
 import { Effect, Option, Schema } from "effect"
 import { Argument, CliError, Command, Flag } from "effect/cli"
 

@@ -1,6 +1,6 @@
 import type { CorruptError, UnavailableError } from "@watchpost/failure"
 import { Db, atDatabase, deleteInBatches, epochIntervals, toDate } from "@watchpost/postgres"
-import { type ProjectId, ProjectIdSchema } from "@watchpost/projects"
+import { type ProjectId, ProjectIdSchema } from "@watchpost/wire"
 import { and, asc, eq, gte, inArray, lt, sql } from "drizzle-orm"
 import { Context, Effect, Option, Layer, Schema } from "effect"
 

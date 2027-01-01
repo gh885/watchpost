@@ -1,5 +1,5 @@
-import type { ProjectId } from "@watchpost/projects"
 import { ProjectStore } from "@watchpost/projects/db"
+import type { ProjectId } from "@watchpost/wire"
 import { Cache, Data, Duration, Effect, Exit, Layer, Metric } from "effect"
 
 const AUTH_CACHE_CAPACITY = 4096

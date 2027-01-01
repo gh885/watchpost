@@ -11,7 +11,7 @@
     "@watchpost/events": "workspace:*",
     "@watchpost/failure": "workspace:*",
     "@watchpost/postgres": "workspace:*",
-    "@watchpost/projects": "workspace:*",
+    "@watchpost/wire": "workspace:*",
     "drizzle-orm": "catalog:",
     "effect": "catalog:"
   },

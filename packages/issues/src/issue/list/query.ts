@@ -1,11 +1,10 @@
 import { Db, atDatabase, msCursorEpoch, msTruncated, slicePage, toDate } from "@watchpost/postgres"
-import type { ProjectId } from "@watchpost/projects"
 import { searchParseError } from "@watchpost/search"
+import type { ProjectId } from "@watchpost/wire"
 import { and, desc, eq, sql } from "drizzle-orm"
 import { Effect, Option, Result } from "effect"
 
 import { issueProjection } from "../codecs.ts"
-import type { EventTable } from "../event-table.ts"
 import type { ListOptions } from "../issue-store.ts"
 import { issues } from "../schema.ts"
 import { issueSearchEnvironments, parseIssueSearch } from "../search/parse.ts"
@@ -14,7 +13,6 @@ import { issueConditions } from "./conditions.ts"
 import { listMetrics } from "./metrics.ts"
 
 export const listIssues = Effect.fn("IssueStore.list")(function* (
-  events: EventTable,
   projectId: ProjectId,
   options: ListOptions,
 ) {
@@ -30,7 +28,6 @@ export const listIssues = Effect.fn("IssueStore.list")(function* (
   const envScope = searchEnvironments.length > 0 ? searchEnvironments : [...options.environments]
   const metrics = listMetrics({
     db,
-    events,
     environmentScope: envScope,
     startDate,
     referenceDate,
@@ -48,7 +45,6 @@ export const listIssues = Effect.fn("IssueStore.list")(function* (
   const cursorTimestamp = sortMetric !== undefined ? issues.lastSeen : sortTimestamp
   const conditions = issueConditions({
     db,
-    events,
     options,
     parsed,
     metrics,
@@ -84,7 +80,6 @@ export const listIssues = Effect.fn("IssueStore.list")(function* (
       ? undefined
       : yield* issueStats(
           db,
-          events,
           projectId,
           page.items.map((r) => ({ id: r.issue.id, category: r.issue.issue_category })),
           Option.getOrElse(options.trend, () => "auto" as const),

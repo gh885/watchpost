@@ -1,7 +1,7 @@
 import { encodeAlertActions } from "@watchpost/alerts"
 import { InvalidError, NotFoundError } from "@watchpost/failure"
 import { Db, atDatabase, atDecode } from "@watchpost/postgres"
-import type { ProjectId } from "@watchpost/projects"
+import type { ProjectId } from "@watchpost/wire"
 import { desc, eq } from "drizzle-orm"
 import { DateTime, Effect, Option } from "effect"
 

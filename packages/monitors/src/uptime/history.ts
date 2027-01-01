@@ -8,7 +8,7 @@ import {
   msOrderDesc,
   whenSome,
 } from "@watchpost/postgres"
-import type { ProjectId } from "@watchpost/projects"
+import type { ProjectId } from "@watchpost/wire"
 import { and, eq, isNotNull, lt, sql } from "drizzle-orm"
 import { Effect } from "effect"
 

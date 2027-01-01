@@ -1,6 +1,7 @@
 import { InvalidError } from "@watchpost/failure"
-import type { OrganizationId, ProjectId, ProjectSummary } from "@watchpost/projects"
+import type { ProjectSummary } from "@watchpost/projects"
 import { ProjectStore } from "@watchpost/projects/db"
+import type { OrganizationId, ProjectId } from "@watchpost/wire"
 import { Effect } from "effect"
 
 export const matchProjectReferences = Effect.fnUntraced(function* (

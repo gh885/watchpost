@@ -1,6 +1,6 @@
 import { InvalidError, TooLargeError } from "@watchpost/failure"
 import { Database, Db, TxDb, atDatabase, atDecode } from "@watchpost/postgres"
-import type { OrganizationId } from "@watchpost/projects"
+import type { OrganizationId } from "@watchpost/wire"
 import { and, eq, inArray } from "drizzle-orm"
 import { DateTime, Effect, Option } from "effect"
 import { Digest, type SecureRandom } from "effect/crypto"

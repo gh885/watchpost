@@ -1,9 +1,9 @@
 import { AlertRuleIdSchema } from "@watchpost/alerts"
 import { EventIdSchema } from "@watchpost/events"
 import { AttachmentIdSchema, FeedbackIdSchema } from "@watchpost/eventstore"
-import { IssueIdSchema } from "@watchpost/issues"
 import { CronMonitorIdSchema, UptimeMonitorIdSchema } from "@watchpost/monitors"
-import { ProjectIdSchema, PublicKeySchema } from "@watchpost/projects"
+import { PublicKeySchema } from "@watchpost/projects"
+import { IssueIdSchema, ProjectIdSchema } from "@watchpost/wire"
 import { Schema } from "effect"
 
 export const UuidSchema = Schema.String.check(Schema.isUUID())

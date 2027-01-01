@@ -1,0 +1,49 @@
+{
+  "type": "diff",
+  "version": "10",
+  "dialect": "postgres",
+  "id": "f71acc60-3d47-44c9-83cc-6a3d09d65ceb",
+  "prevIds": ["0e70f76a-0751-4f82-b75d-c05e248ef47d"],
+  "footprints": [
+    {
+      "statementType": "drop_fk",
+      "statementTarget": ["table", "public", "release_project_environments"],
+      "writes": [
+        "s|fk|public.release_project_environments.release_project_environments_project_id_projects_id_fkey",
+        "n|fk|public.release_project_environments.release_project_environments_project_id_projects_id_fkey",
+        "e|fk|public.release_project_environments.release_project_environments_project_id_projects_id_fkey",
+        "n|con|public.release_project_environments.release_project_environments_project_id_projects_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.release_project_environments",
+        "n|sch|public",
+        "e|col|public.release_project_environments.project_id"
+      ]
+    },
+    {
+      "statementType": "drop_fk",
+      "statementTarget": ["table", "public", "release_projects"],
+      "writes": [
+        "s|fk|public.release_projects.release_projects_project_id_projects_id_fkey",
+        "n|fk|public.release_projects.release_projects_project_id_projects_id_fkey",
+        "e|fk|public.release_projects.release_projects_project_id_projects_id_fkey",
+        "n|con|public.release_projects.release_projects_project_id_projects_id_fkey"
+      ],
+      "reads": [
+        "n|tbl|public.release_projects",
+        "n|sch|public",
+        "e|col|public.release_projects.project_id"
+      ]
+    }
+  ],
+  "deltas": [
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"release_project_environments\",\"release_project_environments_project_id_projects_id_fkey\"]"
+    },
+    {
+      "op": "drop",
+      "key": "fks\u0000[\"public\",\"release_projects\",\"release_projects_project_id_projects_id_fkey\"]"
+    }
+  ]
+}

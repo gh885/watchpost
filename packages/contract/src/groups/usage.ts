@@ -5,7 +5,7 @@ import {
   UsageGroupBySchema,
   UsageSeriesSchema,
 } from "@watchpost/inbox"
-import { OrganizationIdSchema, ProjectIdSchema } from "@watchpost/projects"
+import { OrganizationIdSchema, ProjectIdSchema } from "@watchpost/wire"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 

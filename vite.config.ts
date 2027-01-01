@@ -71,6 +71,8 @@ const purePackageImportRestriction = {
     "@watchpost/eventstore/*",
     "@watchpost/issues",
     "@watchpost/issues/*",
+    "@watchpost/projects",
+    "@watchpost/projects/*",
     "@watchpost/identity",
     "@watchpost/identity/*",
     "@watchpost/inbox",

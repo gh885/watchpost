@@ -1,6 +1,6 @@
 import { AlertActionSchema, DeliveryStateSchema } from "@watchpost/alerts"
 import { EnvironmentNameSchema, TimestampSchema, TraceIdSchema } from "@watchpost/events"
-import { MAX_SLUG_LENGTH, ProjectIdSchema } from "@watchpost/projects"
+import { MAX_SLUG_LENGTH, ProjectIdSchema } from "@watchpost/wire"
 import { Schema, Struct } from "effect"
 
 import {

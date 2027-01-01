@@ -1,11 +1,10 @@
 import { type Queryable, atDatabase, decodeRow } from "@watchpost/postgres"
-import type { ProjectId } from "@watchpost/projects"
+import { type IssueId, IssueIdSchema, type ProjectId } from "@watchpost/wire"
 import { and, eq } from "drizzle-orm"
 import { Option } from "effect"
 
 import { IssueActionSchema, type IssueAction } from "../action-log/model.ts"
 import { recordAction } from "../action-log/record.ts"
-import { type IssueId, IssueIdSchema } from "./model.ts"
 import { groupResolutions, issues } from "./schema.ts"
 
 export const decodeIssueId = decodeRow(IssueIdSchema)

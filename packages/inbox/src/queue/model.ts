@@ -6,7 +6,7 @@ import {
   TimestampSchema,
   TraceIdSchema,
 } from "@watchpost/events"
-import { ProjectIdSchema } from "@watchpost/projects"
+import { ProjectIdSchema } from "@watchpost/wire"
 import { Schema } from "effect"
 
 export const EVENT_TOPIC_VALUES = ["error", "transaction"] as const

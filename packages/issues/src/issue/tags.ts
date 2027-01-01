@@ -1,5 +1,6 @@
+import { events } from "@watchpost/eventstore/db"
 import { Db, atDatabase, decodeRows, toDate, whenSome } from "@watchpost/postgres"
-import type { ProjectId } from "@watchpost/projects"
+import type { IssueId, ProjectId } from "@watchpost/wire"
 import {
   and,
   asc,
@@ -15,9 +16,9 @@ import {
 } from "drizzle-orm"
 import { Array, Effect, Option, Schema } from "effect"
 
-import { eventTagColumn, eventTagColumnNames, type EventTable } from "./event-table.ts"
+import { eventTagColumn, eventTagColumnNames } from "./event-tag-columns.ts"
 import type { IssueTagsOptions } from "./issue-store.ts"
-import type { IssueId, IssueTagSort } from "./model.ts"
+import type { IssueTagSort } from "./model.ts"
 import { issues } from "./schema.ts"
 
 const tagValueRows = (
@@ -32,7 +33,6 @@ const tagValueSearch = (value: SQLWrapper, term: string | undefined): SQLWrapper
   term !== undefined && term !== "" ? sql`strpos(lower(${value}), lower(${term})) > 0` : undefined
 
 export const listTagValues = Effect.fn("IssueStore.tagValues")(function* (
-  events: EventTable,
   projectId: ProjectId,
   key: string,
   search: Option.Option<string>,
@@ -59,7 +59,7 @@ export const listTagValues = Effect.fn("IssueStore.tagValues")(function* (
       .pipe(atDatabase)
     return tagValueRows(rows)
   }
-  const column = eventTagColumn(events, keyName)
+  const column = eventTagColumn(keyName)
   if (column !== undefined) {
     const rows = yield* db
       .select({ value: sql<string | null>`${column}`, count: count() })
@@ -98,7 +98,6 @@ export const listTagValues = Effect.fn("IssueStore.tagValues")(function* (
 })
 
 export const listTagKeys = Effect.fn("IssueStore.tagKeys")(function* (
-  events: EventTable,
   projectId: ProjectId,
   search: Option.Option<string>,
   limit: number,
@@ -145,13 +144,12 @@ const issueTagPageRowSchema = Schema.Struct({
 })
 
 export const listIssueTags = Effect.fn("IssueStore.tags")(function* (
-  events: EventTable,
   projectId: ProjectId,
   issueId: IssueId,
   options: IssueTagsOptions,
 ) {
   const db = yield* Db
-  const matchedColumns = eventTagColumnNames(events).filter(
+  const matchedColumns = eventTagColumnNames().filter(
     ([key]) => Option.isNone(options.key) || options.key.value === key,
   )
   const whereFilters = and(

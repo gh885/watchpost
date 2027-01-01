@@ -45,6 +45,7 @@
     "@watchpost/projects": "workspace:*",
     "@watchpost/releases": "workspace:*",
     "@watchpost/testing": "workspace:*",
+    "@watchpost/wire": "workspace:*",
     "@x18n/cli": "catalog:",
     "@x18n/core": "catalog:",
     "api": "workspace:*",

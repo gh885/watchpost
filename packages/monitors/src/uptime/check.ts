@@ -1,6 +1,6 @@
 import { decodeAlertActions, type AlertAction } from "@watchpost/alerts"
 import { atDatabase, atDecode, epochOf, toDate, type Queryable } from "@watchpost/postgres"
-import { ProjectIdSchema, type ProjectId } from "@watchpost/projects"
+import { ProjectIdSchema, type ProjectId } from "@watchpost/wire"
 import { and, asc, desc, eq, isNull, lte, or } from "drizzle-orm"
 import { Effect, Option, Schema } from "effect"
 

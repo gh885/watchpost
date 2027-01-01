@@ -14,6 +14,7 @@ import {
   decodeRows,
   type Queryable,
 } from "@watchpost/postgres"
+import type { OrganizationId, ProjectId } from "@watchpost/wire"
 import { and, eq, sql } from "drizzle-orm"
 import { Context, Effect, Option, Layer } from "effect"
 import { SecureRandom } from "effect/crypto"
@@ -23,10 +24,8 @@ import { projectKeys } from "../key/schema.ts"
 import {
   type CreateProjectInput,
   type InboundFiltersPatch,
-  type OrganizationId,
   type ProjectConfig,
   type ProjectDescriptor,
-  type ProjectId,
   type ProjectSummary,
   INBOUND_FILTER_COLUMNS,
   INBOUND_FILTER_KEYS,

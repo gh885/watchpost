@@ -1,7 +1,7 @@
 import { loadBundle } from "@watchpost/artifacts"
 import type { ArtifactError, ArtifactStore } from "@watchpost/artifacts/db"
 import type { Db } from "@watchpost/postgres"
-import type { ProjectId } from "@watchpost/projects"
+import type { ProjectId } from "@watchpost/wire"
 import { Cache, Data, Duration, Effect, Exit, Option } from "effect"
 
 import { type BundleResolution, resolveSourcemap } from "./symbolicate.ts"

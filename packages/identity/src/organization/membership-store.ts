@@ -1,6 +1,6 @@
 import { DeniedError, type CorruptError, type UnavailableError } from "@watchpost/failure"
 import { Db, atDatabase, decodeFirst, decodeRows } from "@watchpost/postgres"
-import { type OrganizationId, TeamIdSchema, type TeamId } from "@watchpost/projects"
+import { type OrganizationId, TeamIdSchema, type TeamId } from "@watchpost/wire"
 import { and, eq, inArray } from "drizzle-orm"
 import { Context, Effect, Layer, Option, Schema } from "effect"
 

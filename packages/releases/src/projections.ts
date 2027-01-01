@@ -7,7 +7,7 @@ import {
   epochOf,
   epochOfNullable,
 } from "@watchpost/postgres"
-import { projects } from "@watchpost/projects/db"
+import { projectsByIds } from "@watchpost/projects/db"
 import { and, asc, eq, sql } from "drizzle-orm"
 import { Effect, Option } from "effect"
 
@@ -125,19 +125,31 @@ export const organizationReleaseOf = (db: Queryable, organizationId: string, ver
       .pipe(atDatabase)
     if (row === undefined) return Option.none()
     const id = yield* decodeReleaseId(row.id)
-    const projectSummaries = yield* db
+    const linked = yield* db
       .select({
         projectId: releaseProjects.projectId,
-        slug: projects.slug,
         newGroups: releaseProjects.newGroups,
         firstSeen: epochOf(releaseProjects.firstSeen),
         lastSeen: epochOf(releaseProjects.lastSeen),
       })
       .from(releaseProjects)
-      .innerJoin(projects, eq(projects.id, releaseProjects.projectId))
-      .where(and(eq(releaseProjects.releaseId, id), eq(projects.enabled, true)))
-      .orderBy(asc(projects.slug))
-      .pipe(atDatabase, Effect.flatMap(decodeProjectSummaries))
+      .where(eq(releaseProjects.releaseId, id))
+      .pipe(atDatabase)
+    const projectRecords = yield* projectsByIds(
+      db,
+      linked.map((item) => item.projectId),
+    )
+    const slugOf = new Map(
+      projectRecords.filter((record) => record.enabled).map((record) => [record.id, record.slug]),
+    )
+    const projectSummaries = yield* decodeProjectSummaries(
+      linked
+        .flatMap((item) => {
+          const slug = slugOf.get(item.projectId)
+          return slug === undefined ? [] : [{ ...item, slug }]
+        })
+        .toSorted((left, right) => left.slug.localeCompare(right.slug)),
+    )
     const [lastCommit] = yield* queryReleaseCommits(db, id, 1)
     return Option.some({
       id,

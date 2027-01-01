@@ -1,5 +1,5 @@
 import { Db, atDatabase, decodeRows, epochOf } from "@watchpost/postgres"
-import type { ProjectId } from "@watchpost/projects"
+import type { ProjectId } from "@watchpost/wire"
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm"
 import { Effect, Option } from "effect"
 

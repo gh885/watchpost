@@ -1,7 +1,7 @@
 import { CorruptError, type UnavailableError } from "@watchpost/failure"
-import { groupReleases, issues } from "@watchpost/issues/db"
+import { hasUnresolvedReleaseIssues, removeReleaseLinks } from "@watchpost/issues/db"
 import { Db, TxDb, atDatabase, toDate, toNullableDate } from "@watchpost/postgres"
-import type { OrganizationId } from "@watchpost/projects"
+import type { OrganizationId } from "@watchpost/wire"
 import { and, desc, eq, exists, inArray, ne, sql } from "drizzle-orm"
 import { Effect, Option } from "effect"
 
@@ -104,15 +104,8 @@ export const orgReleaseOps = {
     const db = yield* TxDb
     const id = yield* findOrgReleaseId(db, organizationId, version)
     if (Option.isNone(id)) return "missing"
-    const active = yield* db
-      .select({ issueId: groupReleases.issueId })
-      .from(groupReleases)
-      .innerJoin(issues, eq(issues.id, groupReleases.issueId))
-      .where(and(eq(groupReleases.releaseId, id.value), eq(issues.status, "unresolved")))
-      .limit(1)
-      .pipe(atDatabase)
-    if (active.length > 0) return "unsafe"
-    yield* db.delete(groupReleases).where(eq(groupReleases.releaseId, id.value)).pipe(atDatabase)
+    if (yield* hasUnresolvedReleaseIssues(db, id.value)) return "unsafe"
+    yield* removeReleaseLinks(db, [id.value])
     yield* db.delete(releases).where(eq(releases.id, id.value)).pipe(atDatabase)
     return "deleted"
   }),

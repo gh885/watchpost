@@ -7,7 +7,7 @@ import {
   epochOfNullable,
   type Queryable,
 } from "@watchpost/postgres"
-import type { ProjectId } from "@watchpost/projects"
+import type { ProjectId } from "@watchpost/wire"
 import { and, eq } from "drizzle-orm"
 import { createSelectSchema } from "drizzle-orm/effect-schema"
 import { Effect, Schema } from "effect"

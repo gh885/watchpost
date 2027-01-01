@@ -8,6 +8,7 @@ import {
   decodeRows,
   epochSeconds,
 } from "@watchpost/postgres"
+import type { ProjectId } from "@watchpost/wire"
 import { and, desc, eq } from "drizzle-orm"
 import {
   createInsertSchema,
@@ -18,7 +19,6 @@ import { Context, Effect, Option, Layer, Schema } from "effect"
 import { SecureRandom } from "effect/crypto"
 import { Hex } from "effect/encoding"
 
-import type { ProjectId } from "../project/model.ts"
 import type { ProjectKeyError } from "../project/project-store.ts"
 import { type ProjectKey, ProjectKeySchema, dsnOf } from "./model.ts"
 import { projectKeys } from "./schema.ts"

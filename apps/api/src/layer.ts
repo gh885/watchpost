@@ -4,7 +4,7 @@ import { NodeHttpServer } from "@effect/platform-node"
 import { AlertStore, NotificationOutbox } from "@watchpost/alerts/db"
 import { ArtifactStore } from "@watchpost/artifacts/db"
 import { AuditLogStore } from "@watchpost/audit/db"
-import { AttachmentStore, EventStore, UserFeedbackStore, events } from "@watchpost/eventstore/db"
+import { AttachmentStore, EventStore, UserFeedbackStore } from "@watchpost/eventstore/db"
 import {
   configuredProviders,
   MembershipStore,
@@ -90,7 +90,7 @@ export const apiStoresLayer = (options: ApiStoresOptions) =>
       UserFeedbackStore.layer,
       TraceStore.layer,
       ActionLog.layer,
-      IssueStore.layer(events),
+      IssueStore.layer,
     ),
     webCryptoLayer,
   )

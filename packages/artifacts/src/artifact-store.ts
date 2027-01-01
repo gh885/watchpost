@@ -7,8 +7,7 @@ import type {
   UnavailableError,
 } from "@watchpost/failure"
 import type { Database, Db } from "@watchpost/postgres"
-import type { OrganizationId, ProjectId } from "@watchpost/projects"
-import type { Page } from "@watchpost/wire"
+import type { Page, OrganizationId, ProjectId } from "@watchpost/wire"
 import { Context, Effect, Layer, type Option } from "effect"
 import { Digest, SecureRandom } from "effect/crypto"
 

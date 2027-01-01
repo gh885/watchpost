@@ -1,7 +1,6 @@
 import type { NotFoundError } from "@watchpost/failure"
 import { Database, Db } from "@watchpost/postgres"
-import type { ProjectId } from "@watchpost/projects"
-import type { Cursor, Page } from "@watchpost/wire"
+import type { Cursor, Page, ProjectId } from "@watchpost/wire"
 import { Context, Effect, Layer, type Option } from "effect"
 
 import type { MonitorMutationError, MonitorStoreError, MonitorWriteError } from "../model.ts"

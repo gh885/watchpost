@@ -517,6 +517,9 @@ importers:
       '@watchpost/testing':
         specifier: workspace:*
         version: link:packages/testing
+      '@watchpost/wire':
+        specifier: workspace:*
+        version: link:packages/wire
       '@x18n/cli':
         specifier: 'catalog:'
         version: 0.3.1(@typescript-eslint/types@8.75.0)(crossws@0.4.17(srvx@1.0.11))(srvx@1.0.11)(typescript@7.1.2)
@@ -843,6 +846,9 @@ importers:
       '@watchpost/runtime':
         specifier: workspace:*
         version: link:../../packages/runtime
+      '@watchpost/wire':
+        specifier: workspace:*
+        version: link:../../packages/wire
       effect:
         specifier: 'catalog:'
         version: 4.2.2
@@ -889,6 +895,9 @@ importers:
       '@watchpost/runtime':
         specifier: workspace:*
         version: link:../../packages/runtime
+      '@watchpost/wire':
+        specifier: workspace:*
+        version: link:../../packages/wire
       effect:
         specifier: 'catalog:'
         version: 4.2.2
@@ -947,6 +956,9 @@ importers:
       '@watchpost/traces':
         specifier: workspace:*
         version: link:../../packages/traces
+      '@watchpost/wire':
+        specifier: workspace:*
+        version: link:../../packages/wire
       effect:
         specifier: 'catalog:'
         version: 4.2.2
@@ -996,9 +1008,9 @@ importers:
       '@watchpost/postgres':
         specifier: workspace:*
         version: link:../postgres
-      '@watchpost/projects':
+      '@watchpost/wire':
         specifier: workspace:*
-        version: link:../projects
+        version: link:../wire
       drizzle-orm:
         specifier: 'catalog:'
         version: 1.0.0-rc.6(@opentelemetry/api@1.10.0)(effect@4.2.2)(valibot@1.5.0(typescript@7.1.2))(zod@4.6.7)
@@ -1030,9 +1042,6 @@ importers:
       '@watchpost/postgres':
         specifier: workspace:*
         version: link:../postgres
-      '@watchpost/projects':
-        specifier: workspace:*
-        version: link:../projects
       '@watchpost/wire':
         specifier: workspace:*
         version: link:../wire
@@ -1064,9 +1073,6 @@ importers:
       '@watchpost/postgres':
         specifier: workspace:*
         version: link:../postgres
-      '@watchpost/projects':
-        specifier: workspace:*
-        version: link:../projects
       '@watchpost/wire':
         specifier: workspace:*
         version: link:../wire
@@ -1169,9 +1175,9 @@ importers:
 
   packages/events:
     dependencies:
-      '@watchpost/projects':
+      '@watchpost/wire':
         specifier: workspace:*
-        version: link:../projects
+        version: link:../wire
       bowser:
         specifier: 'catalog:'
         version: 2.15.1
@@ -1215,15 +1221,9 @@ importers:
       '@watchpost/failure':
         specifier: workspace:*
         version: link:../failure
-      '@watchpost/issues':
-        specifier: workspace:*
-        version: link:../issues
       '@watchpost/postgres':
         specifier: workspace:*
         version: link:../postgres
-      '@watchpost/projects':
-        specifier: workspace:*
-        version: link:../projects
       '@watchpost/search':
         specifier: workspace:*
         version: link:../search
@@ -1277,6 +1277,9 @@ importers:
       '@watchpost/projects':
         specifier: workspace:*
         version: link:../projects
+      '@watchpost/wire':
+        specifier: workspace:*
+        version: link:../wire
       better-auth:
         specifier: 'catalog:'
         version: 1.7.32(@opentelemetry/api@1.10.0)(@types/react@19.3.4)(@vitest/browser-playwright@5.1.2)(@vitest/browser-preview@5.1.2)(@vitest/browser@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(@voidzero-dev/vite-plus-core@8.4.5000(@devframes/agentic@1.6.0)(@types/node@26.6.12)(@vitejs/devtools-rolldown@0.9.2)(@vitejs/devtools-vite@0.9.2)(@vitejs/devtools@0.9.2)(esbuild@0.28.2)(jiti@2.7.0)(typescript@7.1.2)(yaml@2.9.1))(drizzle-kit@1.0.0-rc.6(drizzle-orm@1.0.0-rc.6(@opentelemetry/api@1.10.0)(effect@4.2.2)(valibot@1.5.0(typescript@7.1.2))(zod@4.6.7)))(drizzle-orm@1.0.0-rc.6(@opentelemetry/api@1.10.0)(effect@4.2.2)(valibot@1.5.0(typescript@7.1.2))(zod@4.6.7))(react-dom@19.3.1(react@19.3.1))(react@19.3.1)(solid-js@1.9.21)(svelte@5.59.2(@typescript-eslint/types@8.75.0))(vitest@5.1.2)
@@ -1311,9 +1314,9 @@ importers:
       '@watchpost/postgres':
         specifier: workspace:*
         version: link:../postgres
-      '@watchpost/projects':
+      '@watchpost/wire':
         specifier: workspace:*
-        version: link:../projects
+        version: link:../wire
       drizzle-orm:
         specifier: 'catalog:'
         version: 1.0.0-rc.6(@opentelemetry/api@1.10.0)(effect@4.2.2)(valibot@1.5.0(typescript@7.1.2))(zod@4.6.7)
@@ -1369,6 +1372,9 @@ importers:
       '@watchpost/traces':
         specifier: workspace:*
         version: link:../traces
+      '@watchpost/wire':
+        specifier: workspace:*
+        version: link:../wire
       effect:
         specifier: 'catalog:'
         version: 4.2.2
@@ -1394,15 +1400,15 @@ importers:
       '@watchpost/events':
         specifier: workspace:*
         version: link:../events
+      '@watchpost/eventstore':
+        specifier: workspace:*
+        version: link:../eventstore
       '@watchpost/failure':
         specifier: workspace:*
         version: link:../failure
       '@watchpost/postgres':
         specifier: workspace:*
         version: link:../postgres
-      '@watchpost/projects':
-        specifier: workspace:*
-        version: link:../projects
       '@watchpost/search':
         specifier: workspace:*
         version: link:../search
@@ -1446,9 +1452,6 @@ importers:
       '@watchpost/postgres':
         specifier: workspace:*
         version: link:../postgres
-      '@watchpost/projects':
-        specifier: workspace:*
-        version: link:../projects
       '@watchpost/wire':
         specifier: workspace:*
         version: link:../wire
@@ -1499,6 +1502,9 @@ importers:
       '@watchpost/postgres':
         specifier: workspace:*
         version: link:../postgres
+      '@watchpost/wire':
+        specifier: workspace:*
+        version: link:../wire
       drizzle-orm:
         specifier: 'catalog:'
         version: 1.0.0-rc.6(@opentelemetry/api@1.10.0)(effect@4.2.2)(valibot@1.5.0(typescript@7.1.2))(zod@4.6.7)
@@ -1645,9 +1651,9 @@ importers:
       '@watchpost/postgres':
         specifier: workspace:*
         version: link:../postgres
-      '@watchpost/projects':
+      '@watchpost/wire':
         specifier: workspace:*
-        version: link:../projects
+        version: link:../wire
       drizzle-orm:
         specifier: 'catalog:'
         version: 1.0.0-rc.6(@opentelemetry/api@1.10.0)(effect@4.2.2)(valibot@1.5.0(typescript@7.1.2))(zod@4.6.7)
@@ -1731,6 +1737,9 @@ importers:
       '@watchpost/runtime':
         specifier: workspace:*
         version: link:../../packages/runtime
+      '@watchpost/wire':
+        specifier: workspace:*
+        version: link:../../packages/wire
       effect:
         specifier: 'catalog:'
         version: 4.2.2

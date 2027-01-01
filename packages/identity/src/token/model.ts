@@ -1,4 +1,4 @@
-import { ProjectIdSchema } from "@watchpost/projects"
+import { ProjectIdSchema } from "@watchpost/wire"
 import { Schema, Struct, type Option } from "effect"
 
 import { AuthScopeSchema } from "../access/permissions.ts"

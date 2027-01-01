@@ -1,6 +1,5 @@
 import { CorruptError, UnavailableError } from "@watchpost/failure"
-import type { IssueId } from "@watchpost/issues"
-import { groupReleases, issues } from "@watchpost/issues/db"
+import { issueReleaseLinks, removeReleaseLinks } from "@watchpost/issues/db"
 import {
   Db,
   TxDb,
@@ -15,9 +14,9 @@ import {
   toDate,
   whenSome,
 } from "@watchpost/postgres"
-import type { ProjectId } from "@watchpost/projects"
-import { projects } from "@watchpost/projects/db"
-import { and, desc, eq, inArray, lt, max, sql } from "drizzle-orm"
+import { projectsByIds } from "@watchpost/projects/db"
+import type { IssueId, ProjectId } from "@watchpost/wire"
+import { and, eq, inArray, lt, max, sql } from "drizzle-orm"
 import { Effect, Option, Schema } from "effect"
 
 import { ReleaseVersionSchema, type ListReleasesRequest, type ReleaseStatus } from "./model.ts"
@@ -40,11 +39,7 @@ export const projectReleaseOps = {
       return Option.none()
     }
     const db = yield* TxDb
-    const [project] = yield* db
-      .select({ organizationId: projects.organizationId })
-      .from(projects)
-      .where(eq(projects.id, input.projectId))
-      .pipe(atDatabase)
+    const [project] = yield* projectsByIds(db, [input.projectId])
     if (project === undefined) return yield* new CorruptError({ reason: "项目不存在" })
 
     const at = toDate(input.timestamp)
@@ -189,24 +184,34 @@ export const projectReleaseOps = {
     projectId: ProjectId,
     issueId: IssueId,
   ) {
-    return yield* (yield* Db)
-      .select({
-        version: releases.version,
-        environment: groupReleases.environment,
-        first_seen: epochOf(groupReleases.firstSeen),
-        last_seen: epochOf(groupReleases.lastSeen),
-      })
-      .from(groupReleases)
-      .innerJoin(issues, and(eq(issues.id, groupReleases.issueId), eq(issues.projectId, projectId)))
-      .innerJoin(releases, eq(releases.id, groupReleases.releaseId))
+    const db = yield* Db
+    const links = yield* issueReleaseLinks(db, projectId, issueId)
+    const releaseIds = [...new Set(links.map((link) => link.releaseId))]
+    if (releaseIds.length === 0) return []
+    const rows = yield* db
+      .select({ id: releases.id, version: releases.version })
+      .from(releases)
       .innerJoin(
         releaseProjects,
         and(eq(releaseProjects.projectId, projectId), eq(releaseProjects.releaseId, releases.id)),
       )
-      .where(eq(groupReleases.issueId, issueId))
-      .orderBy(desc(groupReleases.lastSeen))
-      .limit(50)
-      .pipe(atDatabase, Effect.flatMap(decodeIssueReleases))
+      .where(inArray(releases.id, releaseIds))
+      .pipe(atDatabase)
+    const versionOf = new Map(rows.map((row) => [row.id, row.version]))
+    const items = links.flatMap((link) => {
+      const version = versionOf.get(link.releaseId)
+      return version === undefined
+        ? []
+        : [
+            {
+              version,
+              environment: link.environment,
+              first_seen: link.first_seen,
+              last_seen: link.last_seen,
+            },
+          ]
+    })
+    return yield* decodeIssueReleases(items.slice(0, 50))
   }),
 
   prune: Effect.fn("ReleaseStore.prune")(function* (before: Date, limit: number) {
@@ -221,12 +226,8 @@ export const projectReleaseOps = {
       .pipe(atDatabase)
     if (rows.length === 0) return { releases: 0, issueLinks: 0 }
     const ids = rows.map((row) => row.id)
-    const removedLinks = yield* db
-      .delete(groupReleases)
-      .where(inArray(groupReleases.releaseId, ids))
-      .returning({ issueId: groupReleases.issueId })
-      .pipe(atDatabase)
+    const removedLinks = yield* removeReleaseLinks(db, ids)
     yield* db.delete(releases).where(inArray(releases.id, ids)).pipe(atDatabase)
-    return { releases: ids.length, issueLinks: removedLinks.length }
+    return { releases: ids.length, issueLinks: removedLinks }
   }),
 }

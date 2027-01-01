@@ -1,6 +1,6 @@
 import { InvalidError, type UnavailableError } from "@watchpost/failure"
 import { Db, atDatabase } from "@watchpost/postgres"
-import type { Slug } from "@watchpost/projects"
+import type { Slug } from "@watchpost/wire"
 import { and, desc, eq, isNull } from "drizzle-orm"
 import { Effect } from "effect"
 

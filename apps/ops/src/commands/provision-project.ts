@@ -1,11 +1,6 @@
 import { requireOrganizationTeams } from "@watchpost/identity/db"
-import {
-  OrganizationIdSchema,
-  ProjectIdSchema,
-  SlugSchema,
-  TeamIdSchema,
-} from "@watchpost/projects"
 import { provisionProject } from "@watchpost/projects/db"
+import { OrganizationIdSchema, ProjectIdSchema, SlugSchema, TeamIdSchema } from "@watchpost/wire"
 import { Effect, Schema } from "effect"
 import { Argument, Command, Flag } from "effect/cli"
 

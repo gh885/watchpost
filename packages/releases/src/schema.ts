@@ -1,5 +1,4 @@
 import { enumCheck } from "@watchpost/postgres"
-import { projects } from "@watchpost/projects/db"
 import { sql } from "drizzle-orm"
 import {
   check,
@@ -60,9 +59,7 @@ export const releaseProjects = snakeCase.table(
     releaseId: uuid()
       .notNull()
       .references(() => releases.id, { onDelete: "cascade" }),
-    projectId: text()
-      .notNull()
-      .references(() => projects.id, { onDelete: "cascade" }),
+    projectId: text().notNull(),
     newGroups: integer().notNull().default(0),
     firstSeen: timestamp({ withTimezone: true }).notNull(),
     lastSeen: timestamp({ withTimezone: true }).notNull(),
@@ -79,9 +76,7 @@ export const releaseProjectEnvironments = snakeCase.table(
     releaseId: uuid()
       .notNull()
       .references(() => releases.id, { onDelete: "cascade" }),
-    projectId: text()
-      .notNull()
-      .references(() => projects.id, { onDelete: "cascade" }),
+    projectId: text().notNull(),
     environment: text().notNull().default(""),
     newIssuesCount: integer().notNull().default(0),
     firstSeen: timestamp({ withTimezone: true }).notNull(),

@@ -2,7 +2,7 @@ import type { AuditAction, AuditActorType, AuditTargetType } from "@watchpost/au
 import { AuditLogStore } from "@watchpost/audit/db"
 import { CurrentActor, CurrentActorLabel, CurrentOrganization } from "@watchpost/contract"
 import type { Session } from "@watchpost/identity"
-import type { OrganizationId } from "@watchpost/projects"
+import type { OrganizationId } from "@watchpost/wire"
 import { Effect, Option } from "effect"
 
 export type AuditActor = {

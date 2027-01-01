@@ -5,7 +5,7 @@ import {
   type UnavailableError,
 } from "@watchpost/failure"
 import { type Database, Db, atDatabase } from "@watchpost/postgres"
-import type { Slug } from "@watchpost/projects"
+import type { Slug } from "@watchpost/wire"
 import { eq } from "drizzle-orm"
 import { Effect, Option, type Redacted } from "effect"
 import { type Digest, SecureRandom } from "effect/crypto"

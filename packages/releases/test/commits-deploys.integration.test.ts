@@ -1,16 +1,16 @@
 import { assert, describe } from "@effect/vitest"
 import { groupReleases, issues } from "@watchpost/issues/db"
 import { Db, toDate } from "@watchpost/postgres"
+import { projects } from "@watchpost/projects/db"
+import { collectCursorPages, expectSome, makeDecoder } from "@watchpost/testing/effect"
+import { inTx, withTestPostgresLayer } from "@watchpost/testing/postgres"
 import {
+  type Cursor,
   OrganizationIdSchema,
   ProjectIdSchema,
   type OrganizationId,
   type ProjectId,
-} from "@watchpost/projects"
-import { projects } from "@watchpost/projects/db"
-import { collectCursorPages, expectSome, makeDecoder } from "@watchpost/testing/effect"
-import { inTx, withTestPostgresLayer } from "@watchpost/testing/postgres"
-import type { Cursor } from "@watchpost/wire"
+} from "@watchpost/wire"
 import { eq } from "drizzle-orm"
 import { Effect, Option } from "effect"
 

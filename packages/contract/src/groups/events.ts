@@ -1,6 +1,6 @@
 import { RawEventSchema } from "@watchpost/events"
 import { EventAttachmentSchema, EventSummarySchema, StoredEventSchema } from "@watchpost/eventstore"
-import { IssueIdSchema } from "@watchpost/issues"
+import { IssueIdSchema } from "@watchpost/wire"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, HttpApiSchema, OpenApi } from "effect/http-api"
 

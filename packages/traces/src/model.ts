@@ -6,7 +6,7 @@ import {
   type SpanId,
   type TraceId,
 } from "@watchpost/events"
-import { ProjectIdSchema } from "@watchpost/projects"
+import { ProjectIdSchema } from "@watchpost/wire"
 import { Schema, Struct } from "effect"
 
 export { SpanIdSchema, TraceIdSchema, type SpanId, type TraceId }

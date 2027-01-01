@@ -1,3 +1,4 @@
+import { events } from "@watchpost/eventstore/db"
 import { CorruptError, InvalidError, NotFoundError, UnavailableError } from "@watchpost/failure"
 import {
   Db,
@@ -9,15 +10,14 @@ import {
   seenRangeSet,
   toDate,
 } from "@watchpost/postgres"
-import type { ProjectId } from "@watchpost/projects"
+import type { IssueId, ProjectId } from "@watchpost/wire"
 import { and, asc, desc, eq, inArray, sql } from "drizzle-orm"
 import { Effect, Option } from "effect"
 
 import { issueActionLog } from "../action-log/schema.ts"
 import { decodeIssueId, issueTarget, recordApiAction } from "./audit.ts"
 import { summarizeEvents } from "./event-summary.ts"
-import type { EventTable } from "./event-table.ts"
-import { type IssueId, MergedIssueSchema } from "./model.ts"
+import { MergedIssueSchema } from "./model.ts"
 import { groupHashes, groupReleases, issueMerges, issueRedirects, issues } from "./schema.ts"
 import { getIssue } from "./triage.ts"
 
@@ -56,32 +56,23 @@ const hashPairCondition = (
 ) => sql`(${groupHashes.strategy}, ${groupHashes.hash}) in (${hashTupleValues(hashes)})`
 
 const eventHashCondition = (
-  events: EventTable,
   hashes: readonly { readonly strategy: string; readonly hash: string }[],
 ) =>
   sql`(${events.grouping}->>'strategy', ${events.grouping}->>'hash') in (${hashTupleValues(hashes)})`
 
 const eventWindow = (
-  events: EventTable,
   projectId: ProjectId,
   issueId: string,
   hashes: readonly { readonly strategy: string; readonly hash: string }[],
-) =>
-  and(
-    eq(events.projectId, projectId),
-    eq(events.issueId, issueId),
-    eventHashCondition(events, hashes),
-  )
+) => and(eq(events.projectId, projectId), eq(events.issueId, issueId), eventHashCondition(hashes))
 
 const recomputeIssueFromEvents = Effect.fnUntraced(function* (
   db: Queryable,
-  events: EventTable,
   projectId: ProjectId,
   issueId: string,
 ) {
   const summary = yield* summarizeEvents(
     db,
-    events,
     and(eq(events.projectId, projectId), eq(events.issueId, issueId)),
   )
   const target = and(eq(issues.projectId, projectId), eq(issues.id, issueId))
@@ -133,7 +124,6 @@ export const resolveIssueId = Effect.fn("IssueStore.resolveId")(function* (
 })
 
 export const mergeIssues = Effect.fn("IssueStore.merge")(function* (
-  events: EventTable,
   projectId: ProjectId,
   issueIds: readonly IssueId[],
   actorId: string,
@@ -358,7 +348,6 @@ export const listMergedIssues = Effect.fn("IssueStore.listMerged")(function* (
 })
 
 export const unmergeIssue = Effect.fn("IssueStore.unmerge")(function* (
-  events: EventTable,
   projectId: ProjectId,
   issueId: IssueId,
   mergedIssueId: IssueId,
@@ -399,11 +388,7 @@ export const unmergeIssue = Effect.fn("IssueStore.unmerge")(function* (
     .for("update")
     .pipe(atDatabase)
   if (parent === undefined) return yield* new NotFoundError()
-  const summary = yield* summarizeEvents(
-    db,
-    events,
-    eventWindow(events, projectId, parent.id, hashes),
-  )
+  const summary = yield* summarizeEvents(db, eventWindow(projectId, parent.id, hashes))
   const snapshot = merge.snapshot
   const restored = Option.match(summary, {
     onNone: () => ({
@@ -450,7 +435,7 @@ export const unmergeIssue = Effect.fn("IssueStore.unmerge")(function* (
   yield* db
     .update(events)
     .set({ issueId: created.id })
-    .where(eventWindow(events, projectId, parent.id, hashes))
+    .where(eventWindow(projectId, parent.id, hashes))
     .pipe(atDatabase)
   yield* db
     .update(groupHashes)
@@ -500,14 +485,14 @@ export const unmergeIssue = Effect.fn("IssueStore.unmerge")(function* (
       set: { issueId: created.id, projectId },
     })
     .pipe(atDatabase)
-  yield* recomputeIssueFromEvents(db, events, projectId, parent.id)
+  yield* recomputeIssueFromEvents(db, projectId, parent.id)
   yield* recordApiAction(db, projectId, actorId, {
     type: "issues_unmerged",
     issueId,
     mergedIssueId,
     unmergedIssueId: newIssueId,
   })
-  return yield* getIssue(events, projectId, newIssueId, {
+  return yield* getIssue(projectId, newIssueId, {
     environment: Option.none(),
     release: Option.none(),
     trend: Option.none(),

@@ -1,6 +1,6 @@
 import { UserTokenSchema } from "@watchpost/identity"
 import { listOrganizationTokens, revokeAuthToken } from "@watchpost/identity/db"
-import { SlugSchema, type Slug } from "@watchpost/projects"
+import { SlugSchema, type Slug } from "@watchpost/wire"
 import { Effect, Schema } from "effect"
 import { Argument, Command, Flag } from "effect/cli"
 

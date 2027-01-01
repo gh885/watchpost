@@ -1,11 +1,11 @@
 import {
   CreateProjectInputSchema,
   InboundFiltersPatchSchema,
-  OrganizationIdSchema,
   ProjectConfigSchema,
   ProjectKeySchema,
   ProjectSummarySchema,
 } from "@watchpost/projects"
+import { OrganizationIdSchema } from "@watchpost/wire"
 import { Schema, Struct } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 

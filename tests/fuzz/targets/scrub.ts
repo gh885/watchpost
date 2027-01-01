@@ -1,7 +1,7 @@
 import { isDeepStrictEqual } from "node:util"
 
 import { EventIdSchema, normalize, type Event, type RawEvent } from "@watchpost/events"
-import { ProjectIdSchema } from "@watchpost/projects"
+import { ProjectIdSchema } from "@watchpost/wire"
 import { Option, Schema } from "effect"
 
 import type { FuzzTarget } from "../engine/target.ts"

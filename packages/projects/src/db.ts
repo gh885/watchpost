@@ -13,6 +13,7 @@ export {
   type UpdateKeyInput,
 } from "./key/project-key-store.ts"
 export { configureProject, provisionProject } from "./project/provision.ts"
+export { projectsByIds } from "./project/queries.ts"
 export type {
   ConfigureProjectInput,
   ConfiguredProject,

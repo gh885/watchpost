@@ -1,4 +1,4 @@
-import { OrganizationIdSchema } from "@watchpost/projects"
+import { OrganizationIdSchema } from "@watchpost/wire"
 import { Schema } from "effect"
 
 export const OrganizationRefSchema = Schema.Struct({

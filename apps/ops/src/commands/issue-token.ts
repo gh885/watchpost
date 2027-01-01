@@ -6,7 +6,7 @@ import {
   type AuthScope,
 } from "@watchpost/identity"
 import { provisionToken } from "@watchpost/identity/db"
-import { ProjectIdSchema, SlugSchema } from "@watchpost/projects"
+import { ProjectIdSchema, SlugSchema } from "@watchpost/wire"
 import { Effect, Option, Schema } from "effect"
 import { Argument, Command, Flag } from "effect/cli"
 

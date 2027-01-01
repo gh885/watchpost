@@ -1,5 +1,4 @@
 import { TraceErrorSchema } from "@watchpost/eventstore"
-import { OrganizationIdSchema, ProjectIdSchema } from "@watchpost/projects"
 import {
   SortDirectionSchema,
   TraceIdSchema,
@@ -11,6 +10,7 @@ import {
   TransactionStatsSchema,
   TransactionSummaryItemSchema,
 } from "@watchpost/traces"
+import { OrganizationIdSchema, ProjectIdSchema } from "@watchpost/wire"
 import { Schema } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 

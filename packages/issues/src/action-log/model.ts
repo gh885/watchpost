@@ -1,8 +1,8 @@
 import { EventIdSchema, TimestampSchema } from "@watchpost/events"
-import { ProjectIdSchema } from "@watchpost/projects"
+import { IssueIdSchema, ProjectIdSchema } from "@watchpost/wire"
 import { Schema } from "effect"
 
-import { IssueIdSchema, IssuePrioritySchema, IssueStatusSchema } from "../issue/model.ts"
+import { IssuePrioritySchema, IssueStatusSchema } from "../issue/model.ts"
 
 export const ACTION_SOURCE_VALUES = ["ingest", "api", "system", "backfill"] as const
 export const ActionSourceSchema = Schema.Literals(ACTION_SOURCE_VALUES)

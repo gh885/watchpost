@@ -1,10 +1,10 @@
+import { events } from "@watchpost/eventstore/db"
 import { type Queryable, atDatabase, nowEpochSeconds, toDate, whenSome } from "@watchpost/postgres"
-import type { ProjectId } from "@watchpost/projects"
+import type { ProjectId } from "@watchpost/wire"
 import { and, count, countDistinct, eq, gte, inArray, isNotNull, lt, sql } from "drizzle-orm"
 import { Duration, Effect, Option } from "effect"
 
 import { decodeIssue } from "./codecs.ts"
-import type { EventTable } from "./event-table.ts"
 import type { RecordOccurrenceInput, TimeWindowOptions } from "./issue-store.ts"
 import type { IssueCategory, IssueTrendRange } from "./model.ts"
 import { issueOccurrences, issues } from "./schema.ts"
@@ -94,7 +94,7 @@ export const withIssueStats = (
     trend_interval: entry?.trendInterval ?? null,
   })
 
-type StatsSource = EventTable | typeof issueOccurrences
+type StatsSource = typeof events | typeof issueOccurrences
 
 const collectSourceStats = Effect.fnUntraced(function* (
   db: Queryable,
@@ -165,7 +165,6 @@ const collectSourceStats = Effect.fnUntraced(function* (
 
 export const issueStats = Effect.fn("issues.stats")(function* (
   db: Queryable,
-  events: EventTable,
   projectId: ProjectId,
   targets: readonly { readonly id: string; readonly category: IssueCategory }[],
   trend: IssueTrendRange,

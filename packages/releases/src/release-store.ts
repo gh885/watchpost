@@ -1,7 +1,6 @@
 import type { CorruptError, UnavailableError } from "@watchpost/failure"
-import type { IssueId } from "@watchpost/issues"
 import type { Db, TxDb } from "@watchpost/postgres"
-import type { OrganizationId, ProjectId } from "@watchpost/projects"
+import type { IssueId, OrganizationId, ProjectId } from "@watchpost/wire"
 import { Context, Layer, type Effect, type Option } from "effect"
 
 import { commitOps } from "./commits.ts"

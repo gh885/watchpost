@@ -1,4 +1,4 @@
-import { MAX_SLUG_LENGTH } from "@watchpost/projects"
+import { MAX_SLUG_LENGTH } from "@watchpost/wire"
 import { Schema } from "effect"
 
 export const slugifyMonitorSlug = (raw: string): string =>

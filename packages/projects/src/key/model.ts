@@ -1,6 +1,5 @@
+import { ProjectIdSchema } from "@watchpost/wire"
 import { Schema } from "effect"
-
-import { ProjectIdSchema } from "../project/model.ts"
 
 const optionalString = Schema.OptionFromNullOr(Schema.String)
 

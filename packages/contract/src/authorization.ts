@@ -7,7 +7,7 @@ import {
   UnavailableError,
 } from "@watchpost/failure"
 import type { AuthScope } from "@watchpost/identity"
-import type { OrganizationId } from "@watchpost/projects"
+import type { OrganizationId } from "@watchpost/wire"
 import { Context } from "effect"
 import { HttpApiMiddleware, HttpApiSecurity, OpenApi } from "effect/http-api"
 

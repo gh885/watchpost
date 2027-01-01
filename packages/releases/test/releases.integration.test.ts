@@ -2,50 +2,23 @@ import { assert, describe } from "@effect/vitest"
 import { EventIdSchema, type EventId } from "@watchpost/events"
 import { IssueStore, groupReleases } from "@watchpost/issues/db"
 import { Db, toDate } from "@watchpost/postgres"
+import { projects } from "@watchpost/projects/db"
+import { collectCursorPages, expectSome, makeDecoder } from "@watchpost/testing/effect"
+import { inTx, withTestPostgresLayer } from "@watchpost/testing/postgres"
 import {
+  type Cursor,
   OrganizationIdSchema,
   ProjectIdSchema,
   type OrganizationId,
   type ProjectId,
-} from "@watchpost/projects"
-import { projects } from "@watchpost/projects/db"
-import { collectCursorPages, expectSome, makeDecoder } from "@watchpost/testing/effect"
-import { inTx, withTestPostgresLayer } from "@watchpost/testing/postgres"
-import type { Cursor } from "@watchpost/wire"
+} from "@watchpost/wire"
 import { and, eq } from "drizzle-orm"
-import { integer, jsonb, snakeCase, text, timestamp, uuid } from "drizzle-orm/pg-core"
 import { Effect, Layer, Option } from "effect"
 
 import { ReleaseStore } from "../src/db.ts"
 import { releaseProjectEnvironments, releaseProjects, releases } from "../src/schema.ts"
 
-const testEventsTable = snakeCase.table("events", {
-  id: uuid().primaryKey().defaultRandom(),
-  projectId: text().notNull(),
-  eventId: text().notNull(),
-  receivedAt: timestamp({ withTimezone: true }).notNull().defaultNow(),
-  timestamp: timestamp({ withTimezone: true }).notNull(),
-  type: text().notNull(),
-  level: text(),
-  environment: text(),
-  release: text(),
-  userKey: text(),
-  browser: text(),
-  os: text(),
-  device: text(),
-  url: text(),
-  transaction: text(),
-  traceId: text(),
-  platform: text(),
-  issueId: uuid().notNull(),
-  configRevision: integer().notNull(),
-  grouping: jsonb().$type<Record<string, unknown>>().notNull(),
-  title: text().notNull(),
-  location: jsonb(),
-  tags: jsonb().$type<Readonly<Record<string, string>>>().notNull().default({}),
-})
-
-const combinedLayer = Layer.merge(ReleaseStore.layer, IssueStore.layer(testEventsTable))
+const combinedLayer = Layer.merge(ReleaseStore.layer, IssueStore.layer)
 
 const projectId = makeDecoder(ProjectIdSchema)
 const orgId = makeDecoder(OrganizationIdSchema)

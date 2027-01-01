@@ -13,7 +13,6 @@ import {
   NotFoundError,
   type UnavailableError,
 } from "@watchpost/failure"
-import type { IssueId } from "@watchpost/issues"
 import {
   Db,
   TxDb,
@@ -34,9 +33,8 @@ import {
   whenSome,
   type Queryable,
 } from "@watchpost/postgres"
-import type { ProjectId } from "@watchpost/projects"
 import { parseEventSearch, searchParseError } from "@watchpost/search"
-import type { Cursor, Page } from "@watchpost/wire"
+import type { Cursor, Page, IssueId, ProjectId } from "@watchpost/wire"
 import { and, asc, desc, eq, gte, inArray, lt, sql } from "drizzle-orm"
 import { Context, Effect, Option, Schema, Layer, Result } from "effect"
 
