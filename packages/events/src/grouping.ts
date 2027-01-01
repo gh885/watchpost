@@ -1,12 +1,11 @@
-import {
-  GROUPING_STRATEGY,
-  GroupingSourceSchema,
-  type Event,
-  type Exception,
-  type Frame,
-  type Message,
-} from "@watchpost/events/interfaces"
 import { Option, Schema } from "effect"
+
+import type { Event, Exception, Frame, Message } from "./model.ts"
+
+export const GROUPING_STRATEGY = "stacktrace:2026-12-03"
+export const GROUPING_SOURCE_VALUES = ["default", "custom", "hybrid"] as const
+export const GroupingSourceSchema = Schema.Literals(GROUPING_SOURCE_VALUES)
+export type GroupingSource = typeof GroupingSourceSchema.Type
 
 export const GroupingResultSchema = Schema.Struct({
   strategy: Schema.Literal(GROUPING_STRATEGY),

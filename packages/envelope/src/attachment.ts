@@ -1,7 +1,10 @@
-import { DEFAULT_ATTACHMENT_NAME, DEFAULT_ATTACHMENT_TYPE } from "@watchpost/events/interfaces"
-import { Option } from "effect"
+import { ByteSize, Option } from "effect"
 
 import type { Envelope } from "./parse.ts"
+
+export const DEFAULT_ATTACHMENT_TYPE = "event.attachment"
+export const DEFAULT_ATTACHMENT_NAME = "attachment"
+export const MAX_ATTACHMENT_BYTES = Number(ByteSize.mebibytes(10))
 
 export type DecodedAttachment = {
   readonly filename: string

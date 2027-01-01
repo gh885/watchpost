@@ -1,4 +1,4 @@
-import { EnvironmentNameSchema, EventIdSchema, TimestampSchema } from "@watchpost/events/interfaces"
+import { EnvironmentNameSchema, EventIdSchema, TimestampSchema } from "@watchpost/events"
 import { IssueIdSchema, type IssueAction } from "@watchpost/issues"
 import { ProjectIdSchema } from "@watchpost/projects"
 import { Duration, Schema } from "effect"

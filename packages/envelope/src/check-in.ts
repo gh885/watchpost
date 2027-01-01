@@ -8,7 +8,7 @@ import {
   TraceIdSchema,
   slugifyMonitorSlug,
   type TraceId,
-} from "@watchpost/events/interfaces"
+} from "@watchpost/events"
 import { Duration, Effect, Option, Predicate, Schema, SchemaGetter } from "effect"
 
 import {

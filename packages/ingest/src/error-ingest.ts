@@ -1,5 +1,10 @@
-import { describe, eventColumns, getGrouping, GroupingResultSchema } from "@watchpost/events"
-import type { ProjectEvent } from "@watchpost/events/interfaces"
+import {
+  GroupingResultSchema,
+  describe,
+  eventColumns,
+  getGrouping,
+  type ProjectEvent,
+} from "@watchpost/events"
 import type { StoreError } from "@watchpost/eventstore/db"
 import type { UnavailableError } from "@watchpost/failure"
 import type { IngestError } from "@watchpost/inbox/db"

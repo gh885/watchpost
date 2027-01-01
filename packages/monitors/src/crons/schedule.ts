@@ -1,4 +1,4 @@
-import type { CheckInMonitorConfig } from "@watchpost/events/interfaces"
+import type { CheckInMonitorConfig } from "@watchpost/events"
 import { Cron, DateTime, Duration, Option, Result } from "effect"
 
 import {

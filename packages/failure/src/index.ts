@@ -1,4 +1,4 @@
-import { Schema } from "effect"
+import { Schema, SchemaIssue } from "effect"
 import { HttpApiError } from "effect/http-api"
 
 export const PROBLEM_BASE_URL = "https://watchpost.dev/problems"
@@ -147,3 +147,12 @@ export const toFailureRecord = (failure: Failure): FailureRecord => ({
   code: failure.code,
   ...failureDetails(failure),
 })
+
+const issueMessageFormatter = SchemaIssue.makeFormatterStandardSchemaV1({
+  leafHook: () => "",
+  checkHook: (issue) =>
+    issue.issue._tag === "InvalidValue" ? issue.issue.annotations?.message : undefined,
+})
+
+export const firstSchemaIssueMessage = (issue: SchemaIssue.Issue): string | undefined =>
+  issueMessageFormatter(issue).issues.find((entry) => entry.message.length > 0)?.message

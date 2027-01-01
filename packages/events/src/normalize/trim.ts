@@ -1,6 +1,6 @@
-import type { RawEvent } from "@watchpost/events/interfaces"
 import { Predicate } from "effect"
 
+import type { RawEvent } from "../model.ts"
 import { REDACTED_TEXT } from "./scrub/regexes.ts"
 
 const MAX_BREADCRUMBS = 100

@@ -1,4 +1,4 @@
-import { EventIdSchema } from "@watchpost/events/interfaces"
+import { EventIdSchema } from "@watchpost/events"
 import {
   CreateUserFeedbackInputSchema,
   FeedbackStatusSchema,

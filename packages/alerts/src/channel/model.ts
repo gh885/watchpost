@@ -1,4 +1,4 @@
-import { EmailSchema } from "@watchpost/events/interfaces"
+import { EmailSchema } from "@watchpost/events"
 import { Result, Schema } from "effect"
 
 export const DELIVERY_STATE_VALUES = ["pending", "processing", "delivered", "failed"] as const

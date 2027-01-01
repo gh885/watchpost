@@ -1,4 +1,4 @@
-import { TimestampSchema } from "@watchpost/events/interfaces"
+import { TimestampSchema } from "@watchpost/events"
 import { ProjectIdSchema } from "@watchpost/projects"
 import { Schema } from "effect"
 

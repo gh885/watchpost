@@ -1,5 +1,4 @@
-import { eventColumns } from "@watchpost/events"
-import type { Event, RawEvent } from "@watchpost/events/interfaces"
+import { eventColumns, type Event, type RawEvent } from "@watchpost/events"
 import { InvalidError } from "@watchpost/failure"
 import { Effect, Option, Schema } from "effect"
 

@@ -5,7 +5,7 @@ import {
   LocationSchema,
   RawEventSchema,
   TimestampSchema,
-} from "@watchpost/events/interfaces"
+} from "@watchpost/events"
 import { IssueIdSchema } from "@watchpost/issues"
 import { ProjectIdSchema } from "@watchpost/projects"
 import { Schema, Struct } from "effect"

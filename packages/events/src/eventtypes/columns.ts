@@ -1,5 +1,6 @@
-import type { RawEvent } from "@watchpost/events/interfaces"
 import { Option, Predicate, Record } from "effect"
+
+import type { RawEvent } from "../model.ts"
 
 export type EventColumns = {
   readonly transaction: Option.Option<string>

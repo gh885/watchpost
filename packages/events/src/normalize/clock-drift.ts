@@ -1,5 +1,6 @@
-import type { Event, RawEvent, Span } from "@watchpost/events/interfaces"
 import { DateTime, Option, Predicate } from "effect"
+
+import type { Event, RawEvent, Span } from "../model.ts"
 
 const MINIMUM_CLOCK_DRIFT_SECONDS = 55 * 60
 

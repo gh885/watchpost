@@ -9,7 +9,7 @@ import {
   type Exception,
   type Message,
   type RawEvent,
-} from "@watchpost/events/interfaces"
+} from "@watchpost/events"
 import { Option, Result, Schema, SchemaGetter } from "effect"
 
 import {

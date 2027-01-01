@@ -1092,6 +1092,9 @@ importers:
       '@watchpost/audit':
         specifier: workspace:*
         version: link:../audit
+      '@watchpost/envelope':
+        specifier: workspace:*
+        version: link:../envelope
       '@watchpost/events':
         specifier: workspace:*
         version: link:../events
@@ -1200,6 +1203,9 @@ importers:
 
   packages/eventstore:
     dependencies:
+      '@watchpost/envelope':
+        specifier: workspace:*
+        version: link:../envelope
       '@watchpost/events':
         specifier: workspace:*
         version: link:../events
@@ -1686,6 +1692,9 @@ importers:
       '@watchpost/contract':
         specifier: workspace:*
         version: link:../../packages/contract
+      '@watchpost/envelope':
+        specifier: workspace:*
+        version: link:../../packages/envelope
       '@watchpost/events':
         specifier: workspace:*
         version: link:../../packages/events

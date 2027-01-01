@@ -1,4 +1,14 @@
+import { MAX_SLUG_LENGTH } from "@watchpost/projects"
 import { Schema } from "effect"
+
+export const slugifyMonitorSlug = (raw: string): string =>
+  raw
+    .trim()
+    .toLowerCase()
+    .replaceAll(/[^a-z0-9_-]+/gu, "-")
+    .replaceAll(/-+/gu, "-")
+    .slice(0, MAX_SLUG_LENGTH)
+    .replace(/^-+|-+$/gu, "")
 
 export const CheckInMonitorScheduleSchema = Schema.Union([
   Schema.Struct({

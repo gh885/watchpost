@@ -1,5 +1,6 @@
 import { InvalidPayload, PayloadTooLarge } from "@watchpost/contract"
 import {
+  MAX_ATTACHMENT_BYTES,
   decodeCheckIns,
   decodeFeedback,
   type CheckInErrorCode,
@@ -9,13 +10,13 @@ import {
   type Envelope,
   type FeedbackErrorCode,
 } from "@watchpost/envelope"
-import { normalize, type RequestMetadata } from "@watchpost/events"
 import {
   EventIdSchema,
-  MAX_ATTACHMENT_BYTES,
   ProjectEventSchema,
+  normalize,
   type EventId,
-} from "@watchpost/events/interfaces"
+  type RequestMetadata,
+} from "@watchpost/events"
 import { categoryOfEventType, type DataCategory } from "@watchpost/inbox"
 import {
   IngestItemQueue,

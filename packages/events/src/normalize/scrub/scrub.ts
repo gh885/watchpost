@@ -1,8 +1,8 @@
-import type { RawEvent } from "@watchpost/events/interfaces"
 import cardValidator from "card-validator"
 import { Predicate } from "effect"
 import { electronicFormatIBAN, isValidIBAN } from "ibantools"
 
+import type { RawEvent } from "../../model.ts"
 import {
   BEARER_TOKEN_PATTERN,
   COOKIE_KEY_PATTERN,

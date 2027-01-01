@@ -1,5 +1,5 @@
 import { assert, describe } from "@effect/vitest"
-import { EventIdSchema, type EventId, type ProjectEvent } from "@watchpost/events/interfaces"
+import { EventIdSchema, type EventId, type ProjectEvent } from "@watchpost/events"
 import { CorruptError, FailureSchema, UnavailableError } from "@watchpost/failure"
 import { Db, toDate } from "@watchpost/postgres"
 import { ProjectIdSchema, type ProjectId } from "@watchpost/projects"

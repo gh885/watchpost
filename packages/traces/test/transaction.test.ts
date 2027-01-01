@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
-import { EventIdSchema, type Event, type RawEvent, type Span } from "@watchpost/events/interfaces"
+import { EventIdSchema, type Event, type RawEvent, type Span } from "@watchpost/events"
 import { Effect, Option, Schema } from "effect"
 
 import { SpanIdSchema } from "../src/model.ts"

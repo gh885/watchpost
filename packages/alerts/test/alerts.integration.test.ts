@@ -1,5 +1,5 @@
 import { assert, describe } from "@effect/vitest"
-import { EventIdSchema, type EventId } from "@watchpost/events/interfaces"
+import { EventIdSchema, type EventId } from "@watchpost/events"
 import { IssueIdSchema, type IssueId } from "@watchpost/issues"
 import { Db } from "@watchpost/postgres"
 import { ProjectIdSchema } from "@watchpost/projects"

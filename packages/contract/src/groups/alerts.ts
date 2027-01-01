@@ -8,7 +8,7 @@ import {
   type AlertRuleId,
   type DeliveryRecord,
 } from "@watchpost/alerts"
-import { TimestampSchema } from "@watchpost/events/interfaces"
+import { TimestampSchema } from "@watchpost/events"
 import { Schema, Struct } from "effect"
 import { HttpApiEndpoint, HttpApiGroup, OpenApi } from "effect/http-api"
 

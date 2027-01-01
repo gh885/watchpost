@@ -1,4 +1,4 @@
-import { SPAN_ID_PATTERN, type Event, type RawEvent } from "@watchpost/events/interfaces"
+import { SPAN_ID_PATTERN, type Event, type RawEvent } from "@watchpost/events"
 import { Option, Schema, SchemaGetter } from "effect"
 
 import { computeSpanHash, stableHash } from "./fingerprint.ts"

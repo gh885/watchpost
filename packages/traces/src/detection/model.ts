@@ -2,7 +2,7 @@ import type {
   PerformanceProblemEvidenceData,
   PerformanceProblemEvidenceDisplay,
   PerformanceProblemType,
-} from "@watchpost/events/interfaces"
+} from "@watchpost/events"
 import { type Option } from "effect"
 
 export const PERFORMANCE_GROUPING_STRATEGY = "performance:2026-12-21"

@@ -2,14 +2,11 @@ import {
   EventIdSchema,
   MAX_EMAIL_LENGTH,
   MAX_ENVIRONMENT_LENGTH,
-  MAX_FEEDBACK_MESSAGE_LENGTH,
-  MAX_FEEDBACK_NAME_LENGTH,
-  MAX_FEEDBACK_URL_LENGTH,
   MAX_FUTURE_SECONDS,
   MAX_RELEASE_VERSION_LENGTH,
   TimestampSchema,
   type EventId,
-} from "@watchpost/events/interfaces"
+} from "@watchpost/events"
 import { DateTime, Effect, Option, Schema, SchemaGetter } from "effect"
 import { SecureRandom } from "effect/crypto"
 import { Hex } from "effect/encoding"
@@ -21,6 +18,10 @@ import {
   parseJsonObject,
 } from "./field.ts"
 import type { Envelope } from "./parse.ts"
+
+export const MAX_FEEDBACK_MESSAGE_LENGTH = 4096
+export const MAX_FEEDBACK_NAME_LENGTH = 128
+export const MAX_FEEDBACK_URL_LENGTH = 2048
 
 export const FeedbackErrorSchema = Schema.Literals([
   "MalformedPayload",

@@ -1,15 +1,9 @@
-import {
-  DEFAULT_ATTACHMENT_NAME,
-  DEFAULT_ATTACHMENT_TYPE,
-  EventIdSchema,
-  MAX_ATTACHMENT_BYTES,
-  TimestampSchema,
-} from "@watchpost/events/interfaces"
+import { DEFAULT_ATTACHMENT_NAME } from "@watchpost/envelope"
+import { EventIdSchema, TimestampSchema } from "@watchpost/events"
 import { IssueIdSchema } from "@watchpost/issues"
 import { ProjectIdSchema } from "@watchpost/projects"
 import { Option, Schema } from "effect"
 
-export { DEFAULT_ATTACHMENT_TYPE, MAX_ATTACHMENT_BYTES }
 const DEFAULT_CONTENT_TYPE = "application/octet-stream"
 const MAX_FILENAME_LENGTH = 255
 

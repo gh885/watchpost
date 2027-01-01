@@ -7,7 +7,7 @@ import {
   EnvironmentNameSchema,
   MAX_RELEASE_VERSION_LENGTH,
   slugifyMonitorSlug,
-} from "@watchpost/events/interfaces"
+} from "@watchpost/events"
 import { InvalidError, NotFoundError } from "@watchpost/failure"
 import { OutcomeStore, singleOutcome } from "@watchpost/inbox/db"
 import { CronMonitorStore } from "@watchpost/monitors/db"

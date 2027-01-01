@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
-import { EventIdSchema } from "@watchpost/events/interfaces"
+import { EventIdSchema } from "@watchpost/events"
 import { IssueIdSchema } from "@watchpost/issues"
 import { ProjectIdSchema } from "@watchpost/projects"
 import { expectSome, makeDecoder } from "@watchpost/testing/effect"

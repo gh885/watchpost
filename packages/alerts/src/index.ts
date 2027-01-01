@@ -1,4 +1,4 @@
-export { EnvironmentNameSchema } from "@watchpost/events/interfaces"
+export { EnvironmentNameSchema } from "@watchpost/events"
 export {
   AlertActionSchema,
   AlertWebhookUrlSchema,

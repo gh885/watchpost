@@ -15,7 +15,7 @@ export {
   type PermissionSelection,
 } from "./access/permissions.ts"
 export { OrganizationRefSchema, type OrganizationRef } from "./organization/model.ts"
-export { EmailSchema } from "@watchpost/events/interfaces"
+export { EmailSchema } from "@watchpost/events"
 export {
   SOCIAL_PROVIDER_VALUES,
   SessionSchema,

@@ -1,5 +1,5 @@
 import { assert, describe, it } from "@effect/vitest"
-import type { RawEvent } from "@watchpost/events/interfaces"
+import type { RawEvent } from "@watchpost/events"
 import { Option, Schema } from "effect"
 
 import {

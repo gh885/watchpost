@@ -1,12 +1,12 @@
-import { eventColumns } from "@watchpost/events"
 import {
   EventSchema,
+  SPAN_ID_PATTERN,
+  eventColumns,
   type EventId,
   type Location,
   type ProjectEvent,
   type RawEvent,
-  SPAN_ID_PATTERN,
-} from "@watchpost/events/interfaces"
+} from "@watchpost/events"
 import {
   type CorruptError,
   type InvalidError,

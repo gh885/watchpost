@@ -1,6 +1,6 @@
 import type { KeyToken, SearchConfig } from "@sentry/search-syntax/parser"
 import { FilterType, Token } from "@sentry/search-syntax/tokens"
-import { EVENT_TYPE_VALUES } from "@watchpost/events/interfaces"
+import { EVENT_TYPE_VALUES } from "@watchpost/events"
 import { Array, Option, Result } from "effect"
 
 import {

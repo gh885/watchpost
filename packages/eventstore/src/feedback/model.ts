@@ -1,12 +1,14 @@
 import {
-  EnvironmentNameSchema,
-  EventIdSchema,
-  MAX_EMAIL_LENGTH,
   MAX_FEEDBACK_MESSAGE_LENGTH,
   MAX_FEEDBACK_NAME_LENGTH,
   MAX_FEEDBACK_URL_LENGTH,
+} from "@watchpost/envelope"
+import {
+  EnvironmentNameSchema,
+  EventIdSchema,
+  MAX_EMAIL_LENGTH,
   TimestampSchema,
-} from "@watchpost/events/interfaces"
+} from "@watchpost/events"
 import { IssueIdSchema } from "@watchpost/issues"
 import { ProjectIdSchema } from "@watchpost/projects"
 import { Schema } from "effect"

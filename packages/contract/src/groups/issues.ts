@@ -1,4 +1,4 @@
-import { EventIdSchema, LevelSchema } from "@watchpost/events/interfaces"
+import { EventIdSchema, LevelSchema } from "@watchpost/events"
 import {
   EventAttachmentSchema,
   EventSummarySchema,

@@ -1,11 +1,6 @@
-import {
-  SpanIdSchema,
-  TraceIdSchema,
-  type Event,
-  type SpanId,
-  type TraceId,
-} from "@watchpost/events/interfaces"
 import { Option, Result, Schema } from "effect"
+
+import { SpanIdSchema, TraceIdSchema, type Event, type SpanId, type TraceId } from "../model.ts"
 
 const MAX_PAST_SECONDS = 90 * 24 * 60 * 60
 

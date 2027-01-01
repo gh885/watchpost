@@ -144,7 +144,6 @@ export {
   UptimeUrlSchema,
   isValidUptimeHeaderName,
   normalizeCrontabExpression,
-  slugifyMonitorSlug,
   type CheckInStatus,
   type CreateCronMonitorInput,
   type CreateUptimeMonitorInput,
@@ -258,12 +257,13 @@ export {
   type PerformanceProblemType,
   type PerformanceProblemEvidenceData,
   type PerformanceProblemEvidenceDisplay,
-  firstSchemaIssueMessage,
   isEmail,
   isEnvironmentName,
   type EventId,
   type Level,
-} from "@watchpost/events/interfaces"
+} from "@watchpost/events"
+export { slugifyMonitorSlug } from "@watchpost/events"
+export { firstSchemaIssueMessage } from "@watchpost/failure"
 export {
   AttachmentIdSchema,
   CreateUserFeedbackInputSchema,
@@ -274,7 +274,6 @@ export {
   FeedbackIdSchema,
   FeedbackSourceSchema,
   FeedbackStatusSchema,
-  MAX_ATTACHMENT_BYTES,
   StoredEventSchema,
   TraceErrorSchema,
   UserFeedbackSchema,
@@ -290,6 +289,7 @@ export {
   type TraceError,
   type UserFeedback,
 } from "@watchpost/eventstore"
+export { MAX_ATTACHMENT_BYTES } from "@watchpost/envelope"
 export {
   DATA_CATEGORY_VALUES,
   DataCategorySchema,

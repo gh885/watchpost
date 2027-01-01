@@ -1,5 +1,5 @@
 import { encodeAlertActions } from "@watchpost/alerts"
-import { slugifyMonitorSlug } from "@watchpost/events/interfaces"
+import { slugifyMonitorSlug } from "@watchpost/events"
 import { InvalidError, NotFoundError } from "@watchpost/failure"
 import { Db, atDatabase, atDecode, decodeRow, type Queryable } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects"

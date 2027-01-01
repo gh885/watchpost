@@ -1,7 +1,7 @@
 import { promisify } from "node:util"
 import { deflate, inflate } from "node:zlib"
 
-import { type EventId, type RawEvent, RawEventSchema } from "@watchpost/events/interfaces"
+import { type EventId, type RawEvent, RawEventSchema } from "@watchpost/events"
 import { CorruptError } from "@watchpost/failure"
 import { type Queryable, atDatabase, atDecode, decodeRow } from "@watchpost/postgres"
 import { and, eq } from "drizzle-orm"

@@ -5,7 +5,7 @@ import {
   EventSchema,
   type Event,
   type Frame,
-} from "@watchpost/events/interfaces"
+} from "@watchpost/events"
 import { readFixtureJson } from "@watchpost/testing/fixtures"
 import { Option, Schema } from "effect"
 

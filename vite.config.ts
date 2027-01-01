@@ -122,10 +122,6 @@ const browserImportRestrictions = {
     postgresConnectionImportRestriction,
     storageImportRestriction,
     {
-      group: ["@watchpost/events"],
-      message: "浏览器与契约只从领域包根入口导入词汇。",
-    },
-    {
       group: ["@watchpost/failure/*"],
       message: "failure 包没有浏览器安全的子路径。",
     },
@@ -146,6 +142,7 @@ const consoleImportRestrictions = {
         "@watchpost/artifacts/*",
         "@watchpost/envelope",
         "@watchpost/envelope/*",
+        "@watchpost/events",
         "@watchpost/events/*",
         "@watchpost/eventstore",
         "@watchpost/eventstore/*",

@@ -1,4 +1,4 @@
-import { LevelSchema, LocationSchema } from "@watchpost/events/interfaces"
+import { LevelSchema, LocationSchema } from "@watchpost/events"
 import { CorruptError } from "@watchpost/failure"
 import { atDatabase, decodeFirst, type Queryable } from "@watchpost/postgres"
 import { count, desc, max, min, type SQL } from "drizzle-orm"
