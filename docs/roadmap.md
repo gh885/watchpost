@@ -15,21 +15,21 @@
 - **Logs / Metrics / Profiling**：依赖 ClickHouse / 时序引擎，暂不做。
 - **Session Replay**：强依赖对象存储与独立回放器，暂不做。
 - **Minidump / Native / Metro 符号化**：原生二进制生态重，暂不做。
-- **通用 OIDC SSO 与 SCM 集成**：GitHub / GitLab commit 关联与 Suspect Commits 按需再议，不阻塞当前广度线。
-- **多租户计费与复杂配额经济**：自托管场景以按项目配额防打爆为主，暂不做。
+- **通用 OIDC SSO 与 SCM 集成**：按需再议，不阻塞当前广度线。
+- **多租户计费与复杂配额经济**：自托管以按项目配额防打爆为主，暂不做。
 
 ## 已知缺口
 
 - 接入：缺 `store`/`security` 端点、独立 span envelope item、采样与项目级脱敏开关。
 - 认证：密码重置邮件未接入（当前仅记录脱敏请求日志）。
 - Issue：缺通配符、聚合字段、`first_release`/`regressed_in_release`、批量删除、Until escalating；事件搜索不支持自由文本；存量未回填 `events.tags`/`events.span_id`。
-- Trace：缺自定义 Apdex 阈值、项目级性能检测阈值覆盖与对应控制台页面；只接收 transaction 内嵌 `spans`；存量未回填 `spans.user_key`。
+- Trace：缺自定义 Apdex 阈值、项目级性能检测阈值覆盖与控制台页面；只接收 transaction 内嵌 `spans`；存量未回填 `spans.user_key`。
 - 告警：缺用户数阈值、命中分页、批量重试与渠道侧脱敏。
 - Release：缺按 release 的 Issue 统计与孤儿提交清理。
 - 审计：覆盖组织、成员、团队、项目、Key、告警与监控写操作；不含登录与个人令牌操作，better-auth 路由审计为响应后尽力写入。
 - 保留与管理：Issue 行与动作事实永久增长；缺已删 Issue 正文即时回收、项目级保留期、部分设置页、key 详情、令牌编辑、CSV 导出、实时推送与按 key 限流。
 - 产物与测试：缺后传产物重放补救、分片压缩验证。
-- 数据库规模：缺真实流量的查询与资源基线、保留清理压测与扩容验收；队列通知唤醒暂缓，当前 Drizzle 驱动无通知消费接口，待证明空轮询成本值得新增连接机制后再做。
+- 数据库规模：缺真实流量查询与资源基线、保留清理压测与扩容验收；队列通知唤醒暂缓，待证明空轮询成本值得新增连接机制后再做（当前 Drizzle 驱动无通知消费接口）。
 
 ## 运行验收
 
