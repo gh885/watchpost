@@ -1,3 +1,4 @@
+import { InvalidError } from "@watchpost/failure"
 import { Database, Db, atDecode, decodeRow, epochOf, epochOfNullable } from "@watchpost/postgres"
 import { projects } from "@watchpost/projects/db"
 import { and, eq, inArray } from "drizzle-orm"
@@ -6,7 +7,6 @@ import { Digest, SecureRandom } from "effect/crypto"
 import { Hex } from "effect/encoding"
 
 import { normalizeScopes } from "../access/permissions.ts"
-import { invalidFailure } from "../failure.ts"
 import { organizationMembers } from "../organization/schema.ts"
 import { IssuedUserTokenSchema, type IssuedUserToken, type TokenIssueOptions } from "./model.ts"
 import { authTokenProjects, authTokens, encodeAuthTokenInsert } from "./schema.ts"
@@ -29,7 +29,7 @@ export const issueWith = Effect.fn("identity.issueAuthToken")(function* (
   input: IssueAuthTokenInput,
 ): Effect.fn.Return<IssuedUserToken, UserTokenError> {
   const scopes = normalizeScopes(input.scopes)
-  if (scopes.length === 0) return yield* invalidFailure("至少需要一个 scope")
+  if (scopes.length === 0) return yield* new InvalidError({ reason: "至少需要一个 scope" })
   const projectIds = [...new Set(input.projectIds)].toSorted()
   const token = Hex.encode(yield* random.randomBytes(32))
   const tokenHash = yield* digest.digestHex(Digest.sha256, textEncoder.encode(token))
@@ -50,12 +50,13 @@ export const issueWith = Effect.fn("identity.issueAuthToken")(function* (
               ? and(inArray(projects.id, projectIds), eq(projects.enabled, true))
               : inArray(projects.id, projectIds),
           )
-        if (rows.length !== projectIds.length) return yield* invalidFailure("项目不存在")
+        if (rows.length !== projectIds.length)
+          return yield* new InvalidError({ reason: "项目不存在" })
         if (
           input.organizationId !== null &&
           rows.some((project) => project.organizationId !== input.organizationId)
         ) {
-          return yield* invalidFailure("项目不属于组织")
+          return yield* new InvalidError({ reason: "项目不属于组织" })
         }
         if (input.userId !== null) {
           const memberships = yield* tx
@@ -64,7 +65,7 @@ export const issueWith = Effect.fn("identity.issueAuthToken")(function* (
             .where(eq(organizationMembers.userId, input.userId))
           const orgIds = new Set(memberships.map((membership) => membership.organizationId))
           if (rows.some((project) => !orgIds.has(project.organizationId))) {
-            return yield* invalidFailure("项目不属于用户所在组织")
+            return yield* new InvalidError({ reason: "项目不属于用户所在组织" })
           }
         }
       }
@@ -86,7 +87,7 @@ export const issueWith = Effect.fn("identity.issueAuthToken")(function* (
           expiresAt: epochOfNullable(authTokens.expiresAt),
           createdAt: epochOf(authTokens.createdAt),
         })
-      if (created === undefined) return yield* invalidFailure("创建 token 失败")
+      if (created === undefined) return yield* new InvalidError({ reason: "创建 token 失败" })
       if (projectIds.length > 0) {
         yield* tx
           .insert(authTokenProjects)

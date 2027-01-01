@@ -1,7 +1,7 @@
 import { MAX_MONITOR_NAME_LENGTH } from "@watchpost/contract"
 import { useTranslation } from "react-i18next"
 
-import { alertEmailsListSchema, alertWebhookSchema } from "#/shared/alert-actions.ts"
+import { alertEmailsListSchema, alertWebhookSchema } from "#/domains/alerts/alert-actions.ts"
 import type { StringFieldSchema } from "#/shared/schema.ts"
 import { withFieldGroup } from "@/components/form/form.tsx"
 

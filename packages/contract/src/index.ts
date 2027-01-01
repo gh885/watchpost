@@ -259,10 +259,10 @@ export {
   type PerformanceProblemEvidenceDisplay,
   isEmail,
   isEnvironmentName,
+  slugifyMonitorSlug,
   type EventId,
   type Level,
 } from "@watchpost/events"
-export { slugifyMonitorSlug } from "@watchpost/events"
 export { firstSchemaIssueMessage } from "@watchpost/failure"
 export {
   AttachmentIdSchema,

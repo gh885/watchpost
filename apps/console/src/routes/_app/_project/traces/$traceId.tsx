@@ -9,7 +9,7 @@ import { traceQueries } from "#/domains/traces/queries.ts"
 import { parseTraceDetailSearch } from "#/domains/traces/search.ts"
 import { parseTraceIdParam } from "#/shared/api/ids.ts"
 import { pageHead, queryOrNotFound } from "#/shared/router/route.ts"
-import { PageHeader } from "#/shared/ui/PageHeader.tsx"
+import { PageHeader } from "@/components/page-header.tsx"
 
 export const Route = createFileRoute("/_app/_project/traces/$traceId")({
   params: { parse: ({ traceId }) => parseTraceIdParam(traceId) },

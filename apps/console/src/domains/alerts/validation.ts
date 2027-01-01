@@ -10,12 +10,9 @@ import {
 } from "@watchpost/contract"
 import { Option, Schema } from "effect"
 
-import {
-  alertEmailsListSchema,
-  alertWebhookSchema,
-  buildAlertActions,
-} from "#/shared/alert-actions.ts"
 import { strictIntForSchema, trimmedFilteredStringSchema } from "#/shared/schema.ts"
+
+import { alertEmailsListSchema, alertWebhookSchema, buildAlertActions } from "./alert-actions.ts"
 
 export type AlertRuleFormValues = {
   readonly name: string

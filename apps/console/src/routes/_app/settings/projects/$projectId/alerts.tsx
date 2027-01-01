@@ -17,9 +17,9 @@ import {
 import { useProjects } from "#/domains/projects/queries.ts"
 import { mutationToast } from "#/shared/query/mutations.ts"
 import { pageHead } from "#/shared/router/route.ts"
-import { ConfirmDialog } from "#/shared/ui/ConfirmDialog.tsx"
-import { PageHeader } from "#/shared/ui/PageHeader.tsx"
-import { SettingsPage } from "#/shared/ui/SettingsCard.tsx"
+import { ConfirmDialog } from "@/components/confirm-dialog.tsx"
+import { PageHeader } from "@/components/page-header.tsx"
+import { SettingsPage } from "@/components/settings-card.tsx"
 
 export const Route = createFileRoute("/_app/settings/projects/$projectId/alerts")({
   loader: async ({ context, params }) => {

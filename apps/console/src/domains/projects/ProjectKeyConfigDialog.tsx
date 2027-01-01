@@ -2,7 +2,7 @@ import type { UpdateProjectKeyArgs } from "@watchpost/contract"
 import { useTranslation } from "react-i18next"
 
 import { compact } from "#/shared/object.ts"
-import { FormDialog } from "#/shared/ui/FormDialog.tsx"
+import { FormDialog } from "@/components/form-dialog.tsx"
 import { useAppForm } from "@/components/form/form.tsx"
 import { Label } from "@/components/ui/label.tsx"
 

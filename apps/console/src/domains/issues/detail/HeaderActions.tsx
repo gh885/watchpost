@@ -11,7 +11,7 @@ import { PriorityMenu } from "#/domains/issues/controls/PriorityMenu.tsx"
 import { SplitActionButton } from "#/domains/issues/controls/SplitActionButton.tsx"
 import { formatIssueShortId } from "#/domains/issues/format.ts"
 import type { IssueStatusUpdate } from "#/domains/issues/queries.ts"
-import { ConfirmDialog } from "#/shared/ui/ConfirmDialog.tsx"
+import { ConfirmDialog } from "@/components/confirm-dialog.tsx"
 import { Button } from "@/components/ui/button.tsx"
 import {
   DropdownMenu,

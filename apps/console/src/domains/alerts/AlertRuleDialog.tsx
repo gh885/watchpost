@@ -9,15 +9,15 @@ import {
 import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
+import { FormDialog } from "@/components/form-dialog.tsx"
+import { useAppForm } from "@/components/form/form.tsx"
+import type { SelectFieldOption } from "@/components/form/select-field.tsx"
+
 import {
   alertEmailsFieldSchema,
   alertWebhookSchema,
   extractAlertActionFields,
-} from "#/shared/alert-actions.ts"
-import { FormDialog } from "#/shared/ui/FormDialog.tsx"
-import { useAppForm } from "@/components/form/form.tsx"
-import type { SelectFieldOption } from "@/components/form/select-field.tsx"
-
+} from "./alert-actions.ts"
 import { alertRuleFieldValidator } from "./alert-labels.ts"
 import {
   alertEnvironmentSchema,

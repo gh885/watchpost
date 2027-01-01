@@ -330,6 +330,7 @@
       {
         "from": "console-monitors",
         "allow": [
+          "console-alerts",
           "console-monitors",
           "console-projects",
           "console-shared",

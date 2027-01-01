@@ -13,7 +13,7 @@ import { useProjects } from "#/domains/projects/queries.ts"
 import { traceQueries } from "#/domains/traces/queries.ts"
 import { traceWindowFilters, type TraceWindowFiltersInput } from "#/domains/traces/search.ts"
 import type { SearchPatch } from "#/shared/router/search.ts"
-import { PageHeader } from "#/shared/ui/PageHeader.tsx"
+import { PageHeader } from "@/components/page-header.tsx"
 import { Button } from "@/components/ui/button.tsx"
 
 function TraceRefreshButton({

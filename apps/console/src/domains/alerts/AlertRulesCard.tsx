@@ -4,7 +4,7 @@ import { Option } from "effect"
 import { useTranslation } from "react-i18next"
 
 import { formatTime } from "#/shared/format.ts"
-import { SettingsCard } from "#/shared/ui/SettingsCard.tsx"
+import { SettingsCard } from "@/components/settings-card.tsx"
 import { Badge } from "@/components/ui/badge.tsx"
 import { Button } from "@/components/ui/button.tsx"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"

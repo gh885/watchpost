@@ -21,9 +21,6 @@ const decodeManifestOption = Schema.decodeOption(ManifestJsonSchema)
 const decodeDebugId = Schema.decodeOption(DebugIdSchema)
 const utf8 = new TextDecoder("utf-8")
 
-const invalid = (reason: string) => new InvalidError({ reason })
-const tooLarge = (reason: string) => new TooLargeError({ reason })
-
 const debugIdOf = (headers: Readonly<Record<string, string>>): Option.Option<DebugId> => {
   const raw = Object.entries(headers).find(([key]) => key.toLowerCase() === "debug-id")?.[1]
   return Option.flatMap(Option.fromUndefinedOr(raw), (value) => decodeDebugId(value.toLowerCase()))
@@ -48,29 +45,37 @@ const indexManifestFiles = (manifest: BundleManifest, byPath: ReadonlyMap<string
 export const prepareBundle = (zip: Uint8Array, checksum: Checksum) =>
   Effect.gen(function* () {
     const archiveResult = openZip(zip)
-    if (Result.isFailure(archiveResult)) return yield* invalid("产物不是有效的 zip")
+    if (Result.isFailure(archiveResult))
+      return yield* new InvalidError({ reason: "产物不是有效的 zip" })
     const archive = archiveResult.success
-    if (archive.entries.length === 0) return yield* invalid("产物不是有效的 zip")
+    if (archive.entries.length === 0)
+      return yield* new InvalidError({ reason: "产物不是有效的 zip" })
     if (archive.entries.length > ARTIFACTS_MAX_ARTIFACTS) {
-      return yield* tooLarge(`产物条目超过 ${ARTIFACTS_MAX_ARTIFACTS} 个`)
+      return yield* new TooLargeError({ reason: `产物条目超过 ${ARTIFACTS_MAX_ARTIFACTS} 个` })
     }
     let uncompressed = 0
     for (const entry of archive.entries) {
       if (entry.uncompressedSize > ARTIFACTS_MAX_FILE_BYTES) {
-        return yield* tooLarge(`产物内文件超过 ${ARTIFACTS_MAX_FILE_BYTES} 字节: ${entry.path}`)
+        return yield* new TooLargeError({
+          reason: `产物内文件超过 ${ARTIFACTS_MAX_FILE_BYTES} 字节: ${entry.path}`,
+        })
       }
       uncompressed += entry.uncompressedSize
     }
     if (uncompressed > ARTIFACTS_MAX_UNCOMPRESSED_BYTES) {
-      return yield* tooLarge(`产物解压后超过 ${ARTIFACTS_MAX_UNCOMPRESSED_BYTES} 字节`)
+      return yield* new TooLargeError({
+        reason: `产物解压后超过 ${ARTIFACTS_MAX_UNCOMPRESSED_BYTES} 字节`,
+      })
     }
 
     const byPath = new Map(archive.entries.map((entry) => [entry.path, entry]))
-    if (!byPath.has(MANIFEST_PATH)) return yield* invalid("产物缺少 manifest.json")
+    if (!byPath.has(MANIFEST_PATH))
+      return yield* new InvalidError({ reason: "产物缺少 manifest.json" })
     const contentResult = archive.read(MANIFEST_PATH)
-    if (Result.isFailure(contentResult)) return yield* invalid("manifest.json 无法解压")
+    if (Result.isFailure(contentResult))
+      return yield* new InvalidError({ reason: "manifest.json 无法解压" })
     const manifest = yield* decodeManifest(utf8.decode(contentResult.success)).pipe(
-      Effect.mapError(() => invalid("manifest.json 不符合产物清单格式")),
+      Effect.mapError(() => new InvalidError({ reason: "manifest.json 不符合产物清单格式" })),
     )
 
     const files = indexManifestFiles(manifest, byPath).map(({ path, url, type, debugId }) => ({
@@ -79,7 +84,7 @@ export const prepareBundle = (zip: Uint8Array, checksum: Checksum) =>
       type,
       debugId: Option.getOrNull(debugId),
     }))
-    if (files.length === 0) return yield* invalid("产物清单没有可索引的文件")
+    if (files.length === 0) return yield* new InvalidError({ reason: "产物清单没有可索引的文件" })
 
     return {
       checksum,

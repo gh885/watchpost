@@ -7,8 +7,8 @@ import { artifactQueries } from "#/domains/projects/queries.ts"
 import { BundleMetaList, DebugIdList } from "#/domains/projects/SourceMapMeta.tsx"
 import { formatBytes, formatTime } from "#/shared/format.ts"
 import { pageHead, queryOrNotFound } from "#/shared/router/route.ts"
-import { PageHeader } from "#/shared/ui/PageHeader.tsx"
-import { SettingsPage } from "#/shared/ui/SettingsCard.tsx"
+import { PageHeader } from "@/components/page-header.tsx"
+import { SettingsPage } from "@/components/settings-card.tsx"
 import { buttonVariants } from "@/components/ui/button.tsx"
 
 export const Route = createFileRoute("/_app/settings/projects/$projectId/source-maps/$bundleId")({

@@ -9,7 +9,7 @@ import { useProjects } from "#/domains/projects/queries.ts"
 import { parseEventIdParam } from "#/shared/api/ids.ts"
 import { formatTime } from "#/shared/format.ts"
 import { pageHead, queryOrNotFound } from "#/shared/router/route.ts"
-import { PageHeader } from "#/shared/ui/PageHeader.tsx"
+import { PageHeader } from "@/components/page-header.tsx"
 import { Badge } from "@/components/ui/badge.tsx"
 import { Card, CardContent } from "@/components/ui/card.tsx"
 import {

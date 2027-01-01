@@ -38,7 +38,7 @@ export const TraceContextSchema = Schema.Struct({
 })
 export type TraceContext = typeof TraceContextSchema.Type
 
-export const ContextsSchema = Schema.Struct({
+const ContextsSchema = Schema.Struct({
   trace: Schema.optionalKey(TraceContextSchema),
 }).annotate({ identifier: "Contexts", title: "事件上下文", description: "事件携带的上下文集合" })
 export type Contexts = typeof ContextsSchema.Type

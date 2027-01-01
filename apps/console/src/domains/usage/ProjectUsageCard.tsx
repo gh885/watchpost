@@ -6,7 +6,7 @@ import { useTranslation } from "react-i18next"
 
 import { numberFormat } from "#/shared/format.ts"
 import { QueryError } from "#/shared/query/QueryFeedback.tsx"
-import { SettingsCard } from "#/shared/ui/SettingsCard.tsx"
+import { SettingsCard } from "@/components/settings-card.tsx"
 import { Skeleton } from "@/components/ui/skeleton.tsx"
 import { Tabs, TabsList, TabsTrigger } from "@/components/ui/tabs.tsx"
 

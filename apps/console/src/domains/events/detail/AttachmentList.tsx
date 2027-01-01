@@ -8,7 +8,7 @@ import { useTranslation } from "react-i18next"
 
 import { eventAttachmentDownloadUrl, useDeleteEventAttachment } from "#/domains/events/queries.ts"
 import { formatBytes, formatTime } from "#/shared/format.ts"
-import { ConfirmDialog } from "#/shared/ui/ConfirmDialog.tsx"
+import { ConfirmDialog } from "@/components/confirm-dialog.tsx"
 import { Badge } from "@/components/ui/badge.tsx"
 import { Button } from "@/components/ui/button.tsx"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"

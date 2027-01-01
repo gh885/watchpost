@@ -5,8 +5,8 @@ import { useTranslation } from "react-i18next"
 
 import { mutationToast } from "#/shared/query/mutations.ts"
 import { AsyncBoundary } from "#/shared/query/QueryFeedback.tsx"
-import { ConfirmDialog } from "#/shared/ui/ConfirmDialog.tsx"
-import { PageHeader } from "#/shared/ui/PageHeader.tsx"
+import { ConfirmDialog } from "@/components/confirm-dialog.tsx"
+import { PageHeader } from "@/components/page-header.tsx"
 import { Button } from "@/components/ui/button.tsx"
 import { Empty, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
 

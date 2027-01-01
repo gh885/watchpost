@@ -1,6 +1,6 @@
 import {
   CorruptError,
-  type InvalidError,
+  InvalidError,
   type NotFoundError,
   type UnavailableError,
 } from "@watchpost/failure"
@@ -12,7 +12,6 @@ import { type Digest, SecureRandom } from "effect/crypto"
 import type { SqlClient } from "effect/sql"
 
 import { isReadScope } from "../access/permissions.ts"
-import { invalidFailure } from "../failure.ts"
 import { bindAuth, sessionCookieHeaders } from "../session/auth.ts"
 import type { IdentityError } from "../session/identity.ts"
 import { users } from "../session/schema.ts"
@@ -103,7 +102,7 @@ const resolveSubject = Effect.fn("identity.resolveTokenSubject")(function* (
 > {
   const db = yield* Db
   if (Option.isSome(input.email) && Option.isSome(input.organization)) {
-    return yield* invalidFailure("--email 与 --organization 只能选一个")
+    return yield* new InvalidError({ reason: "--email 与 --organization 只能选一个" })
   }
   if (Option.isSome(input.organization)) {
     const slug = input.organization.value
@@ -113,10 +112,12 @@ const resolveSubject = Effect.fn("identity.resolveTokenSubject")(function* (
       .where(eq(organizations.slug, slug))
       .limit(1)
       .pipe(atDatabase)
-    if (row === undefined) return yield* invalidFailure(`组织不存在: ${slug}`)
+    if (row === undefined) return yield* new InvalidError({ reason: `组织不存在: ${slug}` })
     const denied = input.scopes.filter((scope) => !isReadScope(scope))
     if (denied.length > 0) {
-      return yield* invalidFailure(`组织 token 仅支持只读 scope: ${denied.join(", ")}`)
+      return yield* new InvalidError({
+        reason: `组织 token 仅支持只读 scope: ${denied.join(", ")}`,
+      })
     }
     return { userId: null, organizationId: row.id }
   }
@@ -128,10 +129,10 @@ const resolveSubject = Effect.fn("identity.resolveTokenSubject")(function* (
       .where(eq(users.email, address))
       .limit(1)
       .pipe(atDatabase)
-    if (row === undefined) return yield* invalidFailure(`用户不存在: ${address}`)
+    if (row === undefined) return yield* new InvalidError({ reason: `用户不存在: ${address}` })
     return { userId: row.id, organizationId: null }
   }
-  return yield* invalidFailure("需要 --email 或 --organization")
+  return yield* new InvalidError({ reason: "需要 --email 或 --organization" })
 })
 
 export const provisionToken = Effect.fn("identity.provisionToken")(function* (
@@ -141,9 +142,9 @@ export const provisionToken = Effect.fn("identity.provisionToken")(function* (
   ProvisionTokenError,
   Database | Db | Digest.Digest | SecureRandom.SecureRandom
 > {
-  if (input.scopes.length === 0) return yield* invalidFailure("至少需要一个 scope")
+  if (input.scopes.length === 0) return yield* new InvalidError({ reason: "至少需要一个 scope" })
   if (Option.isSome(input.expiresInDays) && input.expiresInDays.value <= 0) {
-    return yield* invalidFailure("--expires-in-days 必须大于 0")
+    return yield* new InvalidError({ reason: "--expires-in-days 必须大于 0" })
   }
   const subject = yield* resolveSubject(input)
   const issued = yield* issueAuthToken({

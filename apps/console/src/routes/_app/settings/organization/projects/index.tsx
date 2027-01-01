@@ -9,9 +9,9 @@ import { organizationQueries, useActiveOrganization } from "#/auth/organization.
 import { ProjectIcon } from "#/domains/projects/ProjectIcon.tsx"
 import { useProjects } from "#/domains/projects/queries.ts"
 import { pageHead } from "#/shared/router/route.ts"
-import { PageHeader } from "#/shared/ui/PageHeader.tsx"
-import { SearchInput } from "#/shared/ui/SearchInput.tsx"
-import { SettingsCard, SettingsPage } from "#/shared/ui/SettingsCard.tsx"
+import { PageHeader } from "@/components/page-header.tsx"
+import { SearchInput } from "@/components/search-input.tsx"
+import { SettingsCard, SettingsPage } from "@/components/settings-card.tsx"
 import { Button } from "@/components/ui/button.tsx"
 import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from "@/components/ui/empty.tsx"
 
