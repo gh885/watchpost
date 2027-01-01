@@ -1,5 +1,5 @@
 import { enumCheck } from "@watchpost/postgres"
-import { projects } from "@watchpost/projects/db/schema"
+import { projects } from "@watchpost/projects/db"
 import { sql } from "drizzle-orm"
 import {
   check,

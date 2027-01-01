@@ -8,7 +8,7 @@ import type {
   ProjectSummary,
   TeamId,
 } from "@watchpost/projects"
-import { ProjectStore } from "@watchpost/projects/service"
+import { ProjectStore } from "@watchpost/projects/db"
 import { Effect, Option } from "effect"
 
 export type TeamAccess =

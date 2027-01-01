@@ -16,14 +16,14 @@ import type { Cursor } from "@watchpost/wire"
 import { and, eq } from "drizzle-orm"
 import { Effect, Option } from "effect"
 
-import { eventStoreLayer } from "../src/db/index.ts"
-import { eventNodes, events } from "../src/db/schema.ts"
 import {
   EventStore,
+  eventNodes,
+  events,
   type EventMetadata,
   type IssueEventOptions,
   type ListOptions,
-} from "../src/service.ts"
+} from "../src/db.ts"
 
 const projectId = makeDecoder(ProjectIdSchema)
 const decodeEventId = makeDecoder(EventIdSchema)
@@ -101,7 +101,7 @@ const makeSelectOptions = (overrides: Partial<IssueEventOptions> = {}): IssueEve
   query: overrides.query ?? Option.none(),
 })
 
-withTestPostgresLayer("EventStore 存储不变量", eventStoreLayer, (test) => {
+withTestPostgresLayer("EventStore 存储不变量", EventStore.layer, (test) => {
   describe("正文与索引分离、重复拦截及缺失语义", () => {
     test.effect(
       "写入同时落索引与压缩正文，保留 raw 扩展字段，重复写入报错，跨项目独立且 user_key 按优先级投影",

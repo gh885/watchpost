@@ -8,7 +8,7 @@ import {
   type OrganizationId,
   type ProjectId,
 } from "@watchpost/projects"
-import { projects } from "@watchpost/projects/db/schema"
+import { projects } from "@watchpost/projects/db"
 import { collectCursorPages, expectSome, makeDecoder } from "@watchpost/testing/effect"
 import { inTx, withTestPostgresLayer } from "@watchpost/testing/postgres"
 import type { Cursor } from "@watchpost/wire"

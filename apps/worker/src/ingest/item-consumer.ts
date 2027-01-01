@@ -1,4 +1,4 @@
-import { AttachmentStore, UserFeedbackStore } from "@watchpost/eventstore/service"
+import { AttachmentStore, UserFeedbackStore } from "@watchpost/eventstore/db"
 import { CorruptError } from "@watchpost/failure"
 import {
   IngestItemPayloadSchema,

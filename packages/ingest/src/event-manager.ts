@@ -6,7 +6,7 @@ import {
   EventStore,
   UserFeedbackStore,
   type StoreError,
-} from "@watchpost/eventstore/service"
+} from "@watchpost/eventstore/db"
 import type { UnavailableError } from "@watchpost/failure"
 import type { IngestError } from "@watchpost/inbox/service"
 import { IssueStore, type IssueError } from "@watchpost/issues/db"

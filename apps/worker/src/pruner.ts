@@ -1,6 +1,6 @@
 import { AlertStore, NotificationOutbox } from "@watchpost/alerts/db"
 import { ArtifactStore } from "@watchpost/artifacts/db"
-import { AttachmentStore, EventStore, UserFeedbackStore } from "@watchpost/eventstore/service"
+import { AttachmentStore, EventStore, UserFeedbackStore } from "@watchpost/eventstore/db"
 import { IngestItemQueue, IngestQueue, OutcomeStore } from "@watchpost/inbox/service"
 import { ActionLog, IssueStore } from "@watchpost/issues/db"
 import {

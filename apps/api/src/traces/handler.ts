@@ -4,7 +4,7 @@ import {
   type ListTracesArgs,
   type ProjectId,
 } from "@watchpost/contract"
-import { EventStore } from "@watchpost/eventstore/service"
+import { EventStore } from "@watchpost/eventstore/db"
 import { NotFoundError } from "@watchpost/failure"
 import { DEFAULT_BREAKDOWN_SLICES } from "@watchpost/traces"
 import { TraceStore } from "@watchpost/traces/db"

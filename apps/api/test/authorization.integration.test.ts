@@ -29,8 +29,7 @@ import {
   type Slug,
   type TeamId,
 } from "@watchpost/projects"
-import { projects as projectsTable } from "@watchpost/projects/db/schema"
-import { ProjectKeyStore, ProjectStore } from "@watchpost/projects/service"
+import { projects as projectsTable, ProjectKeyStore, ProjectStore } from "@watchpost/projects/db"
 import { decodeJson, makeDecoder, nowSeconds, type SyncSchema } from "@watchpost/testing/effect"
 import { extractCookie, fetchHttp, tcpUrlOf, type HttpResult } from "@watchpost/testing/http"
 import {

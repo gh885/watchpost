@@ -4,7 +4,7 @@ import { roleHasScope } from "@watchpost/identity"
 import { requireOrganizationTeams } from "@watchpost/identity/service"
 import { Database } from "@watchpost/postgres"
 import { ConfigPatch, type ProjectKey, type ProjectSummary } from "@watchpost/projects"
-import { ProjectKeyStore, ProjectStore } from "@watchpost/projects/service"
+import { ProjectKeyStore, ProjectStore } from "@watchpost/projects/db"
 import { Effect, Option } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 

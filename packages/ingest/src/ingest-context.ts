@@ -1,5 +1,5 @@
 import type { ProjectEvent } from "@watchpost/events/interfaces"
-import type { AttachmentStore, EventStore, UserFeedbackStore } from "@watchpost/eventstore/service"
+import type { AttachmentStore, EventStore, UserFeedbackStore } from "@watchpost/eventstore/db"
 import type { IngestError } from "@watchpost/inbox/service"
 import type { IssueStore } from "@watchpost/issues/db"
 import type { Database, TxDb } from "@watchpost/postgres"

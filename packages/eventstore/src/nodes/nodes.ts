@@ -7,7 +7,7 @@ import { type Queryable, atDatabase, atDecode, decodeRow } from "@watchpost/post
 import { and, eq } from "drizzle-orm"
 import { Effect, Option, Schema } from "effect"
 
-import { eventNodes } from "./tables.ts"
+import { eventNodes } from "./schema.ts"
 
 const deflateAsync = promisify(deflate)
 const inflateAsync = promisify(inflate)

@@ -7,7 +7,7 @@ import {
   epochOf,
   epochOfNullable,
 } from "@watchpost/postgres"
-import { projects } from "@watchpost/projects/db/schema"
+import { projects } from "@watchpost/projects/db"
 import { and, asc, eq, sql } from "drizzle-orm"
 import { Effect, Option } from "effect"
 

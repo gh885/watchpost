@@ -16,7 +16,7 @@ import {
   whenSome,
 } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/projects"
-import { projects } from "@watchpost/projects/db/schema"
+import { projects } from "@watchpost/projects/db"
 import { and, desc, eq, inArray, lt, max, sql } from "drizzle-orm"
 import { Effect, Option, Schema } from "effect"
 

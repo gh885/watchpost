@@ -1,6 +1,6 @@
 import { ingestItemQueueLayer, ingestQueueLayer, outcomeStoreLayer } from "@watchpost/inbox/db"
 import { CronMonitorStore } from "@watchpost/monitors/db"
-import { projectStoreLayer } from "@watchpost/projects/db"
+import { ProjectStore } from "@watchpost/projects/db"
 import { problemErrorReporter } from "@watchpost/runtime/reporting"
 import {
   httpMetricsMiddleware,
@@ -35,7 +35,7 @@ export const relayStoresLayer = (options: RelayStoresOptions) =>
       bufferedOutcomeStoreLayer(options.outcomeFlushMilliseconds).pipe(
         Layer.provide(outcomeStoreLayer),
       ),
-      cachedProjectAuthLayer(options.authCacheTtlSeconds).pipe(Layer.provide(projectStoreLayer)),
+      cachedProjectAuthLayer(options.authCacheTtlSeconds).pipe(Layer.provide(ProjectStore.layer)),
       CronMonitorStore.layer,
     ),
     webCryptoLayer,

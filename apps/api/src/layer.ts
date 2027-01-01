@@ -4,12 +4,7 @@ import { NodeHttpServer } from "@effect/platform-node"
 import { AlertStore, NotificationOutbox } from "@watchpost/alerts/db"
 import { ArtifactStore } from "@watchpost/artifacts/db"
 import { AuditLogStore } from "@watchpost/audit/db"
-import {
-  attachmentStoreLayer,
-  eventStoreLayer,
-  userFeedbackStoreLayer,
-} from "@watchpost/eventstore/db"
-import { events } from "@watchpost/eventstore/db/schema"
+import { AttachmentStore, EventStore, UserFeedbackStore, events } from "@watchpost/eventstore/db"
 import {
   configuredProviders,
   identityLayer,
@@ -27,7 +22,7 @@ import {
   MonitorNotificationOutbox,
 } from "@watchpost/monitors/db"
 import { live as postgres } from "@watchpost/postgres"
-import { projectKeyStoreLayer, projectStoreLayer } from "@watchpost/projects/db"
+import { ProjectKeyStore, ProjectStore } from "@watchpost/projects/db"
 import { ReleaseStore } from "@watchpost/releases/db"
 import { problemErrorReporter as reporting } from "@watchpost/runtime/reporting"
 import {
@@ -80,8 +75,8 @@ export const apiStoresLayer = (options: ApiStoresOptions) =>
       userTokenStoreLayer,
       membershipStoreLayer,
       organizationStoreLayer,
-      projectStoreLayer,
-      projectKeyStoreLayer({ ingestUrl: options.ingestUrl }),
+      ProjectStore.layer,
+      ProjectKeyStore.layer({ ingestUrl: options.ingestUrl }),
       ArtifactStore.layer({ retentionDays: options.artifactsRetentionDays }),
       AuditLogStore.layer,
       outcomeStoreLayer,
@@ -91,9 +86,9 @@ export const apiStoresLayer = (options: ApiStoresOptions) =>
       CronMonitorStore.layer,
       UptimeMonitorStore.layer,
       MonitorNotificationOutbox.layer,
-      eventStoreLayer,
-      attachmentStoreLayer,
-      userFeedbackStoreLayer,
+      EventStore.layer,
+      AttachmentStore.layer,
+      UserFeedbackStore.layer,
       TraceStore.layer,
       ActionLog.layer,
       IssueStore.layer(events),

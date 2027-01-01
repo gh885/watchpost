@@ -5,7 +5,7 @@ import {
   type FeedbackSource,
   type ProjectId,
 } from "@watchpost/contract"
-import { UserFeedbackStore } from "@watchpost/eventstore/service"
+import { UserFeedbackStore } from "@watchpost/eventstore/db"
 import { DateTime, Effect, Option, Schema } from "effect"
 
 import type { DemoProject } from "../scenario.ts"

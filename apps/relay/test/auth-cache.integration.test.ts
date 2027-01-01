@@ -1,8 +1,7 @@
 import { assert } from "@effect/vitest"
 import { Db } from "@watchpost/postgres"
 import { ConfigPatch, ProjectIdSchema, type ProjectId } from "@watchpost/projects"
-import { projectStoreLayer } from "@watchpost/projects/db"
-import { ProjectStore } from "@watchpost/projects/service"
+import { ProjectStore } from "@watchpost/projects/db"
 import { webCryptoLayer } from "@watchpost/runtime/runtime"
 import { makeDecoder } from "@watchpost/testing/effect"
 import { withTestPostgresLayer } from "@watchpost/testing/postgres"
@@ -19,7 +18,7 @@ const ORGANIZATION_ID = "00000000-0000-4000-8000-000000000001"
 const AUTH_CACHE_TTL_SECONDS = 5
 
 const authCacheLayer = cachedProjectAuthLayer(AUTH_CACHE_TTL_SECONDS).pipe(
-  Layer.provide(projectStoreLayer),
+  Layer.provide(ProjectStore.layer),
   Layer.provideMerge(webCryptoLayer),
 )
 

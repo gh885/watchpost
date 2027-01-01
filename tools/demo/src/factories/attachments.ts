@@ -1,5 +1,5 @@
 import { DEFAULT_ATTACHMENT_TYPE } from "@watchpost/events/interfaces"
-import { AttachmentStore } from "@watchpost/eventstore/service"
+import { AttachmentStore } from "@watchpost/eventstore/db"
 import { Effect, Option, Schema } from "effect"
 
 import type { DemoProjectSeed } from "./events.ts"

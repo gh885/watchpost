@@ -1,5 +1,5 @@
 import { api, isPreviewableImageContentType } from "@watchpost/contract"
-import { AttachmentStore, EventStore } from "@watchpost/eventstore/service"
+import { AttachmentStore, EventStore } from "@watchpost/eventstore/db"
 import { Effect, Option } from "effect"
 import { HttpServerResponse } from "effect/http"
 import { HttpApiBuilder } from "effect/http-api"

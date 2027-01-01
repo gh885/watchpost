@@ -15,7 +15,7 @@ import {
 import { AlertStore } from "@watchpost/alerts/db"
 import { EmailSchema } from "@watchpost/identity"
 import { ProjectIdSchema, type ProjectId } from "@watchpost/projects"
-import { ProjectStore } from "@watchpost/projects/service"
+import { ProjectStore } from "@watchpost/projects/db"
 import { Effect, Option, Schema } from "effect"
 import { CliError, Command, Flag } from "effect/cli"
 

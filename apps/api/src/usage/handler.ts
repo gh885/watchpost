@@ -1,7 +1,7 @@
 import { api } from "@watchpost/contract"
 import type { UsageGroupBy } from "@watchpost/inbox"
 import { OutcomeStore } from "@watchpost/inbox/service"
-import { ProjectStore } from "@watchpost/projects/service"
+import { ProjectStore } from "@watchpost/projects/db"
 import { Duration, Effect, Option } from "effect"
 import { HttpApiBuilder } from "effect/http-api"
 

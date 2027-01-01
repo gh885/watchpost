@@ -1,6 +1,6 @@
 import { boolean, index, snakeCase, text, timestamp } from "drizzle-orm/pg-core"
 
-import { projects } from "../project/tables.ts"
+import { projects } from "../project/schema.ts"
 
 export const projectKeys = snakeCase.table(
   "project_keys",

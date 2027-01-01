@@ -1,5 +1,5 @@
 import { CurrentActor, api } from "@watchpost/contract"
-import { AttachmentStore, EventStore, UserFeedbackStore } from "@watchpost/eventstore/service"
+import { AttachmentStore, EventStore, UserFeedbackStore } from "@watchpost/eventstore/db"
 import { ActionLog, IssueStore } from "@watchpost/issues/db"
 import { Database } from "@watchpost/postgres"
 import { ReleaseStore } from "@watchpost/releases/db"
