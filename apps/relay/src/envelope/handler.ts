@@ -1,6 +1,6 @@
 import { RateLimited } from "@watchpost/contract"
 import { decodeAttachments } from "@watchpost/envelope"
-import { parseSentAt } from "@watchpost/events"
+import { computeClockDrift, parseSentAt } from "@watchpost/events"
 import { DeniedError, InvalidError } from "@watchpost/failure"
 import { categoryOfEventType } from "@watchpost/inbox"
 import { OutcomeStore, singleOutcome } from "@watchpost/inbox/db"
@@ -102,9 +102,10 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
   if (reports.length > 0) yield* outcomes.record(projectId, receivedAt, reports)
 
   const sentAt = parseSentAt(Option.fromUndefinedOr(envelope.header.sent_at))
+  const drift = computeClockDrift(sentAt, receivedAt)
   const requestMeta = readRequestMetadata(request)
 
-  const eventResult = yield* readEvent(envelope, { maxEventBytes, receivedAt, sentAt })
+  const eventResult = yield* readEvent(envelope, { maxEventBytes, receivedAt, drift })
   if (Result.isFailure(eventResult)) {
     yield* recordOutcome("invalid", {
       reason: invalidEventOutcomeReason(eventResult.failure.error),
@@ -115,7 +116,7 @@ export const handleEnvelope = Effect.fn("relay.handleEnvelope")(function* ({
   }
   const event = eventResult.success
 
-  const feedback = yield* readFeedback(envelope).pipe(
+  const feedback = yield* readFeedback(envelope, { receivedAt, drift }).pipe(
     Effect.tapError(() =>
       recordOutcome("invalid", {
         reason: "invalid_feedback",

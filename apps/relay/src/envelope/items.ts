@@ -8,6 +8,7 @@ import {
   type DecodedCheckIn,
   type DecodedFeedback,
   type Envelope,
+  type FeedbackDecodeOptions,
   type FeedbackErrorCode,
 } from "@watchpost/envelope"
 import {
@@ -61,8 +62,11 @@ export type OutcomeRecorder = (
   },
 ) => Effect.Effect<void, IngestError, Db>
 
-export const readFeedback = Effect.fnUntraced(function* (envelope: Envelope) {
-  return yield* decodeFeedback(envelope).pipe(
+export const readFeedback = Effect.fnUntraced(function* (
+  envelope: Envelope,
+  options?: FeedbackDecodeOptions,
+) {
+  return yield* decodeFeedback(envelope, options).pipe(
     Effect.mapError(
       ({ reason }) => new InvalidPayload({ detail: FEEDBACK_ERROR_DETAIL[reason], reason }),
     ),

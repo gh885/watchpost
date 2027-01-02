@@ -1,7 +1,6 @@
 import { InvalidPayload, PayloadTooLarge } from "@watchpost/contract"
 import { decodeEvent, type Envelope, type PayloadErrorCode } from "@watchpost/envelope"
 import {
-  computeClockDrift,
   parseEvent,
   type AcceptedEvent,
   type EventValidationErrorCode,
@@ -47,14 +46,16 @@ export const readEvent = Effect.fnUntraced(function* (
   options: {
     readonly maxEventBytes: number
     readonly receivedAt: number
-    readonly sentAt: Option.Option<number>
+    readonly drift: number
   },
 ) {
   const item = envelope.items.find(
     (candidate) => candidate.header.type === "event" || candidate.header.type === "transaction",
   )
   const headerCategory = categoryOfEventType(item?.header.type ?? "error")
-  const decodeResult = yield* Effect.result(decodeEvent(envelope))
+  const decodeResult = yield* Effect.result(
+    decodeEvent(envelope, { defaultTimestamp: options.receivedAt - options.drift }),
+  )
   if (Result.isFailure(decodeResult)) {
     const { reason } = decodeResult.failure
     return rejected(
@@ -71,7 +72,7 @@ export const readEvent = Effect.fnUntraced(function* (
       category,
     )
   }
-  const drift = computeClockDrift(options.sentAt, options.receivedAt)
+  const { drift } = options
   const parsed = parseEvent(decoded.value.event, options.receivedAt, drift)
   if (Result.isFailure(parsed)) {
     return rejected(

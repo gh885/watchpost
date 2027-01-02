@@ -25,6 +25,7 @@ export {
   FeedbackErrorSchema,
   UnreadableFeedback,
   type DecodedFeedback,
+  type FeedbackDecodeOptions,
   type FeedbackErrorCode,
 } from "./feedback.ts"
 export {
