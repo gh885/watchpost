@@ -86,9 +86,9 @@ export const listTransactionsQuery = Effect.fn("TraceStore.listTransactions")(fu
 
 const eventOrder = (sort: TransactionEventSort, direction: SortDirection): SQL[] => {
   const orderFn = direction === "asc" ? asc : desc
-  return sort === "duration"
-    ? [orderFn(durationMsSql), orderFn(spans.startTimestamp), orderFn(spans.spanId)]
-    : [orderFn(spans.startTimestamp), orderFn(spans.spanId)]
+  const order = [orderFn(spans.startTimestamp), orderFn(spans.spanId), orderFn(spans.traceId)]
+  if (sort === "duration") order.unshift(orderFn(durationMsSql))
+  return order
 }
 
 export const listTransactionEventsQuery = Effect.fn("TraceStore.listTransactionEvents")(function* (

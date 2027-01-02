@@ -14,6 +14,8 @@ export {
   type TeamId,
 } from "./ids.ts"
 
+export const MAX_PAGE_OFFSET = 10_000
+
 const RowIdSchema = Schema.String.check(Schema.isUUID())
 
 const TimestampMillisSchema = Schema.Int.check(

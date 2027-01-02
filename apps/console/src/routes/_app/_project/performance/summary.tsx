@@ -80,7 +80,7 @@ export const Route = createFileRoute("/_app/_project/performance/summary")({
 })
 
 function TransactionSummaryRoute() {
-  const { search, navigate, now, projects, project } = useTraceRoute(Route.id)
+  const { search, navigate, now, projects, project, refresh } = useTraceRoute(Route.id)
   const { t } = useTranslation("traces")
   if (project === undefined) return null
   if (search.transaction === undefined) {
@@ -113,11 +113,13 @@ function TransactionSummaryRoute() {
   const direction = search.direction ?? "desc"
   const offset = search.offset ?? 0
   const filters = traceWindowFilters(search, now)
-  const patch = createTracePatch(navigate, parseTransactionSummarySearch)
+  const patch = createTracePatch(navigate, parseTransactionSummarySearch, now)
   const tableHandlers = traceTableHandlers<TransactionEventSort>(patch)
   return (
     <TracePage
-      projectId={project.projectId}
+      onRefresh={() => {
+        refresh(patch)
+      }}
       crumbs={[t("overview.title")]}
       title={transaction}
       toolbar={

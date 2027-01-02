@@ -69,18 +69,19 @@ export const Route = createFileRoute("/_app/_project/traces/")({
 })
 
 function TracesRoute() {
-  const { search, navigate, now, projects, project } = useTraceRoute(Route.id)
+  const { search, navigate, now, projects, project, refresh } = useTraceRoute(Route.id)
   const { t } = useTranslation("traces")
   const projectSlugs = projectSlugMap(projects)
   if (project === undefined) return null
   const direction = search.direction ?? "desc"
   const allProjectsSelected = search.scope === "all"
-  const patch = createTracePatch(navigate, parseTracesSearch)
+  const patch = createTracePatch(navigate, parseTracesSearch, now)
 
   return (
     <TracePage
-      projectId={project.projectId}
-      organizationId={project.organizationId}
+      onRefresh={() => {
+        refresh(patch)
+      }}
       title={t("list.title")}
       filters={
         <TraceFilterBar
@@ -173,7 +174,9 @@ function TracesContent({
       <TracePagination
         offset={offset}
         itemCount={items.length}
-        hasNext={query.data !== undefined && Option.isSome(query.data.nextOffset)}
+        nextOffset={
+          query.data === undefined ? undefined : Option.getOrUndefined(query.data.nextOffset)
+        }
         busy={query.isFetching}
         onOffsetChange={(next) => {
           patch({ offset: next === 0 ? undefined : next }, true)

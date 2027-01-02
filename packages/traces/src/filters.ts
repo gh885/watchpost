@@ -1,5 +1,5 @@
 import { containsPattern, inOrEq, toDate, whenSome } from "@watchpost/postgres"
-import type { ProjectId } from "@watchpost/wire"
+import { MAX_PAGE_OFFSET, type ProjectId } from "@watchpost/wire"
 import { and, eq, gte, isNotNull, lt, notInArray, sql, type SQL } from "drizzle-orm"
 import { Option } from "effect"
 
@@ -55,8 +55,9 @@ export const sliceOffsetPage = <Row>(
   offset: number,
 ): { readonly items: readonly Row[]; readonly nextOffset: Option.Option<number> } => {
   const hasMore = rows.length > limit
+  const next = offset + limit
   return {
     items: hasMore ? rows.slice(0, limit) : rows,
-    nextOffset: hasMore ? Option.some(offset + limit) : Option.none(),
+    nextOffset: hasMore && next <= MAX_PAGE_OFFSET ? Option.some(next) : Option.none(),
   }
 }
