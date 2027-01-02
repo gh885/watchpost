@@ -1,4 +1,4 @@
-import type { CorruptError, UnavailableError } from "@watchpost/failure"
+import type { CorruptError, NotFoundError, UnavailableError } from "@watchpost/failure"
 import type { Db, TxDb } from "@watchpost/postgres"
 import type { IssueId, OrganizationId, ProjectId } from "@watchpost/wire"
 import { Context, Layer, type Effect, type Option } from "effect"
@@ -102,7 +102,7 @@ export class ReleaseStore extends Context.Service<
       projectId: ProjectId,
       version: string,
       status: ReleaseStatus,
-    ) => Effect.Effect<Option.Option<ReleaseSummary>, ReleaseError, Db>
+    ) => Effect.Effect<Option.Option<ReleaseSummary>, ReleaseError, TxDb>
     readonly issueReleases: (
       projectId: ProjectId,
       issueId: IssueId,
@@ -124,13 +124,13 @@ export class ReleaseStore extends Context.Service<
     ) => Effect.Effect<
       { readonly created: boolean; readonly release: OrganizationRelease },
       ReleaseError,
-      Db
+      TxDb
     >
     readonly update: (
       organizationId: OrganizationId,
       version: string,
       changes: UpdateReleaseInput,
-    ) => Effect.Effect<Option.Option<OrganizationRelease>, ReleaseError, Db>
+    ) => Effect.Effect<Option.Option<OrganizationRelease>, ReleaseError, TxDb>
     readonly delete: (
       organizationId: OrganizationId,
       version: string,
@@ -142,15 +142,16 @@ export class ReleaseStore extends Context.Service<
     readonly setCommits: (
       releaseId: ReleaseId,
       commits: readonly ReleaseCommitInput[],
-    ) => Effect.Effect<number, ReleaseError, TxDb>
-    readonly clearCommits: (releaseId: ReleaseId) => Effect.Effect<void, ReleaseError, Db>
+    ) => Effect.Effect<number, ReleaseError | NotFoundError, TxDb>
     readonly commitsForRelease: (
       releaseId: ReleaseId,
     ) => Effect.Effect<readonly ReleaseCommit[], ReleaseError, Db>
     readonly fileChangesForRelease: (
       releaseId: ReleaseId,
     ) => Effect.Effect<readonly ReleaseFileChange[], ReleaseError, Db>
-    readonly createDeploy: (input: DeployInput) => Effect.Effect<ReleaseDeploy, ReleaseError, Db>
+    readonly createDeploy: (
+      input: DeployInput,
+    ) => Effect.Effect<ReleaseDeploy, ReleaseError | NotFoundError, TxDb>
     readonly deploysForRelease: (
       releaseId: ReleaseId,
       projectId: Option.Option<ProjectId>,

@@ -30,6 +30,12 @@
 
 不同于 Sentry 继承源组状态，拆出的问题使用新 ID，恢复合并前的分诊状态、解决时间和发布锚点。解决时间不从合并后的混合时间线反推。告警计数事实跟随事件指纹，分诊活动跟随操作时的根；归属迁移不改活动 ID、幂等键或消费水位。旧版已合并且无法归因的分诊活动留在原时间线上。
 
+## Release 删除与保留
+
+参考 Sentry `src/sentry/models/release.py` 的 `get_unused_filter`、`src/sentry/deletions/defaults/release.py` 与 `src/sentry/releases/endpoints/release_deploys.py`。这里不使用固定 90 天、异步级联或 Sentry 特有的发布实体。自动清理沿用事件截止时间：创建、正式发布、所有项目最后出现及所有部署完成时间都早于截止点才可删除。项目环境的最近部署按完成时间与 ID 排序，不让迟到的旧部署覆盖新部署。
+
+Release 行是入站、部署、提交替换和删除的互斥点。自动清理跳过在写行，锁后用新语句快照复查项目与部署，仅清除实际删除 ID 的跨域关联。手动删除另按指纹、Issue 顺序锁定关联，拒绝仍有未解决问题的 Release；自动保留期不因历史问题未解决而无限延长。
+
 ## Issue 搜索与翻页
 
 参考 Sentry `src/sentry/search/snuba/executors.py` 的先筛事件、再按问题聚合。用 PostgreSQL 关联查询替代 Snuba：环境、版本、标签和 `has` 必须在同一条错误事件或性能记录上满足，否定也逐条判定。搜索串与外层筛选取交集。显式时间窗口要求窗口内有匹配记录；只查问题属性或发布归属时，即使明细已清理也能查到历史问题。

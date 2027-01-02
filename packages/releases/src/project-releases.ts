@@ -16,7 +16,7 @@ import {
 } from "@watchpost/postgres"
 import { projectsByIds } from "@watchpost/projects/db"
 import type { IssueId, ProjectId } from "@watchpost/wire"
-import { and, eq, inArray, lt, max, sql } from "drizzle-orm"
+import { and, eq, gte, inArray, isNull, lt, notExists, or, sql } from "drizzle-orm"
 import { Effect, Option, Schema } from "effect"
 
 import { ReleaseVersionSchema, type ListReleasesRequest, type ReleaseStatus } from "./model.ts"
@@ -30,7 +30,7 @@ import {
   summaryColumns,
 } from "./projections.ts"
 import type { EnsureReleaseInput, NewIssueInput } from "./release-store.ts"
-import { releaseProjectEnvironments, releaseProjects, releases } from "./schema.ts"
+import { deploys, releaseProjectEnvironments, releaseProjects, releases } from "./schema.ts"
 
 export const projectReleaseOps = {
   ensure: Effect.fn("ReleaseStore.ensure")(function* (input: EnsureReleaseInput) {
@@ -170,16 +170,17 @@ export const projectReleaseOps = {
     version: string,
     status: ReleaseStatus,
   ) {
-    const db = yield* Db
+    const db = yield* TxDb
     const [row] = yield* db
-      .select({ id: releases.id })
+      .update(releases)
+      .set({ status })
       .from(releaseProjects)
-      .innerJoin(releases, eq(releases.id, releaseProjects.releaseId))
-      .where(projectReleaseWhere(projectId, version))
-      .limit(1)
+      .where(
+        and(eq(releases.id, releaseProjects.releaseId), projectReleaseWhere(projectId, version)),
+      )
+      .returning({ id: releases.id })
       .pipe(atDatabase)
     if (row === undefined) return Option.none()
-    yield* db.update(releases).set({ status }).where(eq(releases.id, row.id)).pipe(atDatabase)
     return yield* projectReleaseSummary(db, projectId, version)
   }),
 
@@ -219,18 +220,47 @@ export const projectReleaseOps = {
 
   prune: Effect.fn("ReleaseStore.prune")(function* (before: Date, limit: number) {
     const db = yield* TxDb
-    const rows = yield* db
+    const inactive = and(
+      lt(releases.createdAt, before),
+      or(isNull(releases.releasedAt), lt(releases.releasedAt, before)),
+      notExists(
+        db
+          .select({ one: sql`1` })
+          .from(releaseProjects)
+          .where(
+            and(eq(releaseProjects.releaseId, releases.id), gte(releaseProjects.lastSeen, before)),
+          ),
+      ),
+      notExists(
+        db
+          .select({ one: sql`1` })
+          .from(deploys)
+          .where(and(eq(deploys.releaseId, releases.id), gte(deploys.dateFinished, before))),
+      ),
+    )
+    const candidates = yield* db
       .select({ id: releases.id })
       .from(releases)
-      .leftJoin(releaseProjects, eq(releaseProjects.releaseId, releases.id))
-      .groupBy(releases.id)
-      .having(lt(sql`coalesce(${max(releaseProjects.lastSeen)}, ${releases.createdAt})`, before))
+      .where(inactive)
+      .orderBy(releases.id)
       .limit(limit)
+      .for("update", { skipLocked: true })
       .pipe(atDatabase)
-    if (rows.length === 0) return { releases: 0, issueLinks: 0 }
-    const ids = rows.map((row) => row.id)
-    const removedLinks = yield* removeReleaseLinks(db, ids)
-    yield* db.delete(releases).where(inArray(releases.id, ids)).pipe(atDatabase)
-    return { releases: ids.length, issueLinks: removedLinks }
+    if (candidates.length === 0) return { releases: 0, issueLinks: 0 }
+    const removed = yield* db
+      .delete(releases)
+      .where(
+        and(
+          inArray(
+            releases.id,
+            candidates.map((row) => row.id),
+          ),
+          inactive,
+        ),
+      )
+      .returning({ id: releases.id })
+      .pipe(atDatabase)
+    const issueLinks = yield* removeReleaseLinks(removed.map((row) => row.id))
+    return { releases: removed.length, issueLinks }
   }),
 }

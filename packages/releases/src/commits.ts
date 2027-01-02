@@ -5,8 +5,8 @@ import { Effect, Option } from "effect"
 
 import type { CommitFileChangeType, ReleaseCommitInput, ReleaseId } from "./model.ts"
 import { prepareReleaseCommits } from "./prepare-commits.ts"
-import { decodeFileChanges, queryReleaseCommits } from "./projections.ts"
-import { commitFileChanges, commits, releaseCommits, releases } from "./schema.ts"
+import { decodeFileChanges, lockReleaseById, queryReleaseCommits } from "./projections.ts"
+import { commitFileChanges, commits, releaseCommits } from "./schema.ts"
 
 export const commitOps = {
   setCommits: Effect.fn("ReleaseStore.setCommits")(function* (
@@ -15,15 +15,9 @@ export const commitOps = {
   ) {
     const db = yield* TxDb
     const prepared = prepareReleaseCommits(inputs)
+    const releaseRow = yield* lockReleaseById(releaseId)
     yield* db.delete(releaseCommits).where(eq(releaseCommits.releaseId, releaseId)).pipe(atDatabase)
     if (prepared.length === 0) return 0
-    const [releaseRow] = yield* db
-      .select({ organizationId: releases.organizationId })
-      .from(releases)
-      .where(eq(releases.id, releaseId))
-      .limit(1)
-      .pipe(atDatabase)
-    if (releaseRow === undefined) return yield* new CorruptError({ reason: "Release 不存在" })
     const stored = yield* db
       .insert(commits)
       .values(
@@ -64,11 +58,6 @@ export const commitOps = {
     }
     yield* db.insert(releaseCommits).values(links).pipe(atDatabase)
     return prepared.length
-  }),
-
-  clearCommits: Effect.fn("ReleaseStore.clearCommits")(function* (releaseId: ReleaseId) {
-    const db = yield* Db
-    yield* db.delete(releaseCommits).where(eq(releaseCommits.releaseId, releaseId)).pipe(atDatabase)
   }),
 
   commitsForRelease: Effect.fn("ReleaseStore.commitsForRelease")(function* (releaseId: ReleaseId) {

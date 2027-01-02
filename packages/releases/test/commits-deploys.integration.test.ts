@@ -257,7 +257,7 @@ withTestPostgresLayer("ReleaseStore 组织级管理、提交与部署不变量",
         assert.deepStrictEqual(kept.author_email, Option.some("new@example.com"))
         assert.deepStrictEqual(kept.committed_at, Option.some(1_700_200_300))
 
-        yield* inTx(store.clearCommits(created.release.id))
+        yield* inTx(store.setCommits(created.release.id, []))
         assert.strictEqual((yield* store.commitsForRelease(created.release.id)).length, 0)
         assert.strictEqual((yield* db.select().from(commits).pipe(Effect.orDie)).length, 5)
       }),
