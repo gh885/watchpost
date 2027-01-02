@@ -55,7 +55,6 @@ export const seedAttachments = Effect.fn("demo.seedAttachments")(function* (
       yield* store.save({
         projectId: seed.projectId,
         eventId: issue.eventId,
-        issueId: Option.none(),
         name:
           slot === 0
             ? `${seed.project.slug}-error-context.json`
@@ -73,7 +72,6 @@ export const seedAttachments = Effect.fn("demo.seedAttachments")(function* (
     yield* store.save({
       projectId: feedback.projectId,
       eventId: feedback.eventId,
-      issueId: Option.none(),
       name: `${feedback.project.slug}-feedback.png`,
       type: DEFAULT_ATTACHMENT_TYPE,
       contentType: Option.some("image/png"),

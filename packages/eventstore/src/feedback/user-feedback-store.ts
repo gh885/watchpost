@@ -1,7 +1,8 @@
 import type { EventId } from "@watchpost/events"
-import { NotFoundError } from "@watchpost/failure"
+import { CorruptError, NotFoundError } from "@watchpost/failure"
 import {
   Db,
+  TxDb,
   atDatabase,
   containsPattern,
   decodeMsCursorPage,
@@ -9,7 +10,6 @@ import {
   decodeRows,
   deleteInBatches,
   epochOf,
-  lockEventLink,
   msCursorBefore,
   msCursorEpoch,
   msOrderDesc,
@@ -18,8 +18,7 @@ import {
   type Queryable,
 } from "@watchpost/postgres"
 import type { Cursor, Page, IssueId, ProjectId } from "@watchpost/wire"
-import { and, eq, gte, ilike, inArray, isNull, lt, or, sql } from "drizzle-orm"
-import type { SelectResultFields } from "drizzle-orm/query-builders/select.types"
+import { and, count, eq, gte, ilike, inArray, lt, or, sql, type SQL } from "drizzle-orm"
 import { Context, Effect, Option, Layer } from "effect"
 
 import { listAttachmentsByEvents } from "../attachments/by-event.ts"
@@ -71,45 +70,52 @@ const USER_REPORT_OVERWRITE_WINDOW_SECONDS = 300
 const decodeFeedbackRecord = decodeRow(UserFeedbackRecordSchema)
 const decodeFeedbackRecords = decodeRows(UserFeedbackRecordSchema)
 
+const associatedEvent = and(
+  eq(events.projectId, userFeedback.projectId),
+  eq(events.eventId, userFeedback.associatedEventId),
+)
+
 const feedbackProjection = {
   id: userFeedback.id,
   project_id: userFeedback.projectId,
   event_id: userFeedback.eventId,
   associated_event_id: userFeedback.associatedEventId,
-  issue_id: userFeedback.issueId,
+  issue_id: events.issueId,
   source: userFeedback.source,
   name: userFeedback.name,
   email: userFeedback.email,
   message: userFeedback.message,
   url: userFeedback.url,
-  environment: userFeedback.environment,
-  release: userFeedback.release,
+  environment: sql<string | null>`coalesce(${userFeedback.environment}, ${events.environment})`,
+  release: sql<string | null>`coalesce(${userFeedback.release}, ${events.release})`,
   status: userFeedback.status,
   timestamp: epochOf(userFeedback.timestamp),
   received_at: epochOf(userFeedback.receivedAt),
 }
 
-type RawFeedbackRow = SelectResultFields<typeof feedbackProjection>
-
-const hydrateFeedback = Effect.fnUntraced(function* (
-  db: Queryable,
-  projectId: string,
-  row: RawFeedbackRow,
-) {
-  const attachmentsMap = yield* listAttachmentsByEvents(db, projectId, [row.event_id])
+const loadFeedback = Effect.fnUntraced(function* (db: Queryable, projectId: ProjectId, where: SQL) {
+  const [row] = yield* db
+    .select(feedbackProjection)
+    .from(userFeedback)
+    .leftJoin(events, associatedEvent)
+    .where(and(eq(userFeedback.projectId, projectId), where))
+    .limit(1)
+    .pipe(atDatabase)
+  if (row === undefined) return yield* new NotFoundError()
   const record = yield* decodeFeedbackRecord(row)
-  return { ...record, attachments: attachmentsMap.get(row.event_id) ?? [] }
+  const attachmentsMap = yield* listAttachmentsByEvents(db, projectId, [record.event_id])
+  return { ...record, attachments: attachmentsMap.get(record.event_id) ?? [] }
 })
 
 const hydrateFeedbackList = Effect.fnUntraced(function* (
   db: Queryable,
   projectId: string,
-  rows: readonly RawFeedbackRow[],
+  rows: readonly unknown[],
 ) {
   if (rows.length === 0) return []
-  const eventIds = [...new Set(rows.map((row) => row.event_id))]
-  const attachmentsMap = yield* listAttachmentsByEvents(db, projectId, eventIds)
   const records = yield* decodeFeedbackRecords(rows)
+  const eventIds = [...new Set(records.map((record) => record.event_id))]
+  const attachmentsMap = yield* listAttachmentsByEvents(db, projectId, eventIds)
   const hydrated: UserFeedback[] = []
   for (const record of records) {
     hydrated.push({ ...record, attachments: attachmentsMap.get(record.event_id) ?? [] })
@@ -121,13 +127,7 @@ const hydrateFeedbackList = Effect.fnUntraced(function* (
 export class UserFeedbackStore extends Context.Service<
   UserFeedbackStore,
   {
-    readonly save: (input: SaveFeedbackInput) => Effect.Effect<SaveFeedbackResult, StoreError, Db>
-    readonly attachIssue: (
-      projectId: ProjectId,
-      eventId: EventId,
-      issueId: IssueId,
-      environment: Option.Option<string>,
-    ) => Effect.Effect<number, StoreError, Db>
+    readonly save: (input: SaveFeedbackInput) => Effect.Effect<SaveFeedbackResult, StoreError, TxDb>
     readonly list: (
       projectId: ProjectId,
       options: ListFeedbackOptions,
@@ -140,7 +140,7 @@ export class UserFeedbackStore extends Context.Service<
       projectId: ProjectId,
       feedbackId: FeedbackId,
       status: FeedbackStatus,
-    ) => Effect.Effect<UserFeedback, StoreError, Db>
+    ) => Effect.Effect<UserFeedback, StoreError, TxDb>
     readonly remove: (
       projectId: ProjectId,
       feedbackId: FeedbackId,
@@ -152,134 +152,51 @@ export class UserFeedbackStore extends Context.Service<
     UserFeedbackStore,
     UserFeedbackStore.of({
       save: Effect.fn("UserFeedbackStore.save")(function* (input) {
-        const db = yield* Db
-        let issueId: string | null = null
-        let environment = Option.getOrNull(input.environment)
-        let release = Option.getOrNull(input.release)
-
-        if (Option.isSome(input.associatedEventId)) {
-          yield* lockEventLink(db, input.projectId, input.associatedEventId.value)
-          const [event] = yield* db
-            .select({
-              issueId: events.issueId,
-              environment: events.environment,
-              release: events.release,
-            })
-            .from(events)
-            .where(
-              and(
-                eq(events.projectId, input.projectId),
-                eq(events.eventId, input.associatedEventId.value),
-              ),
-            )
-            .limit(1)
-            .pipe(atDatabase)
-          if (event !== undefined) {
-            issueId = event.issueId
-            environment = environment ?? event.environment
-            release = release ?? event.release
-          }
-        }
-
-        const [inserted] = yield* db
+        const db = yield* TxDb
+        const [written] = yield* db
           .insert(userFeedback)
           .values({
             projectId: input.projectId,
             eventId: input.eventId,
             associatedEventId: Option.getOrNull(input.associatedEventId),
-            issueId,
             source: input.source,
             name: Option.getOrNull(input.name),
             email: Option.getOrNull(input.email),
             message: input.message,
             url: Option.getOrNull(input.url),
-            environment,
-            release,
+            environment: Option.getOrNull(input.environment),
+            release: Option.getOrNull(input.release),
             timestamp: toDate(input.timestamp),
             receivedAt: toDate(input.receivedAt),
           })
-          .onConflictDoNothing({
+          .onConflictDoUpdate({
             target: [userFeedback.projectId, userFeedback.eventId, userFeedback.source],
+            set: {
+              name: sql`excluded.name`,
+              email: sql`excluded.email`,
+              message: sql`excluded.message`,
+              environment: sql`coalesce(${userFeedback.environment}, excluded.environment)`,
+              release: sql`coalesce(${userFeedback.release}, excluded.release)`,
+            },
+            setWhere: sql`${userFeedback.source} = 'user_report' and excluded.received_at between ${userFeedback.receivedAt} and ${userFeedback.receivedAt} + make_interval(secs => ${USER_REPORT_OVERWRITE_WINDOW_SECONDS})`,
           })
-          .returning(feedbackProjection)
+          .returning({ created: sql<boolean>`old.id is null` })
           .pipe(atDatabase)
-
-        if (inserted !== undefined) {
+        const feedback = yield* loadFeedback(
+          db,
+          input.projectId,
+          sql`${userFeedback.eventId} = ${input.eventId} and ${userFeedback.source} = ${input.source}`,
+        )
+        if (written === undefined)
           return {
-            kind: "created",
-            feedback: yield* hydrateFeedback(db, input.projectId, inserted),
+            kind: input.source === "user_report" ? "conflict" : "duplicate",
+            feedback,
           } satisfies SaveFeedbackResult
-        }
-
-        const [existing] = yield* db
-          .select(feedbackProjection)
-          .from(userFeedback)
-          .where(
-            and(
-              eq(userFeedback.projectId, input.projectId),
-              eq(userFeedback.eventId, input.eventId),
-              eq(userFeedback.source, input.source),
-            ),
-          )
-          .limit(1)
-          .pipe(atDatabase)
-        if (existing === undefined) return yield* new NotFoundError()
-
-        if (input.source === "user_report") {
-          if (input.receivedAt - existing.received_at > USER_REPORT_OVERWRITE_WINDOW_SECONDS) {
-            return {
-              kind: "conflict",
-              feedback: yield* hydrateFeedback(db, input.projectId, existing),
-            } satisfies SaveFeedbackResult
-          }
-          const [updated] = yield* db
-            .update(userFeedback)
-            .set({
-              name: Option.getOrNull(input.name),
-              email: Option.getOrNull(input.email),
-              message: input.message,
-              issueId: existing.issue_id ?? issueId,
-              environment: existing.environment ?? environment,
-              release: existing.release ?? release,
-            })
-            .where(eq(userFeedback.id, existing.id))
-            .returning(feedbackProjection)
-            .pipe(atDatabase)
-          return {
-            kind: "updated",
-            feedback: yield* hydrateFeedback(db, input.projectId, updated ?? existing),
-          } satisfies SaveFeedbackResult
-        }
-
         return {
-          kind: "duplicate",
-          feedback: yield* hydrateFeedback(db, input.projectId, existing),
+          kind: written.created ? "created" : "updated",
+          feedback,
         } satisfies SaveFeedbackResult
       }),
-
-      attachIssue: Effect.fn("UserFeedbackStore.attachIssue")(
-        function* (projectId, eventId, issueId, environment) {
-          const db = yield* Db
-          const updated = yield* db
-            .update(userFeedback)
-            .set({
-              issueId,
-              environment: Option.isSome(environment)
-                ? sql`coalesce(${userFeedback.environment}, ${environment.value})`
-                : userFeedback.environment,
-            })
-            .where(
-              and(
-                eq(userFeedback.projectId, projectId),
-                eq(userFeedback.associatedEventId, eventId),
-                isNull(userFeedback.issueId),
-              ),
-            )
-            .returning({ id: userFeedback.id })
-            .pipe(atDatabase)
-          return updated.length
-        },
-      ),
 
       list: Effect.fn("UserFeedbackStore.list")(function* (projectId, options) {
         const db = yield* Db
@@ -296,14 +213,15 @@ export class UserFeedbackStore extends Context.Service<
             cursorAt: msCursorEpoch(userFeedback.receivedAt),
           })
           .from(userFeedback)
+          .leftJoin(events, associatedEvent)
           .where(
             and(
               eq(userFeedback.projectId, projectId),
               whenSome(options.status, (status) => eq(userFeedback.status, status)),
               options.environments.length > 0
-                ? inArray(userFeedback.environment, options.environments)
+                ? inArray(feedbackProjection.environment, [...options.environments])
                 : undefined,
-              whenSome(options.issueId, (issueId) => eq(userFeedback.issueId, issueId)),
+              whenSome(options.issueId, (issueId) => eq(events.issueId, issueId)),
               whenSome(options.eventId, (eventId) =>
                 or(eq(userFeedback.eventId, eventId), eq(userFeedback.associatedEventId, eventId)),
               ),
@@ -339,24 +257,27 @@ export class UserFeedbackStore extends Context.Service<
       countByIssue: Effect.fn("UserFeedbackStore.countByIssue")(function* (projectId, issueId) {
         const db = yield* Db
         const [row] = yield* db
-          .select({ count: sql<number>`count(*)::int` })
+          .select({ count: count() })
           .from(userFeedback)
-          .where(and(eq(userFeedback.projectId, projectId), eq(userFeedback.issueId, issueId)))
+          .innerJoin(events, associatedEvent)
+          .where(and(eq(userFeedback.projectId, projectId), eq(events.issueId, issueId)))
           .pipe(atDatabase)
-        return row?.count ?? 0
+        if (row === undefined) return yield* new CorruptError({ reason: "反馈计数缺少结果" })
+        return row.count
       }),
 
       setStatus: Effect.fn("UserFeedbackStore.setStatus")(
         function* (projectId, feedbackId, status) {
-          const db = yield* Db
+          const db = yield* TxDb
+          const target = eq(userFeedback.id, feedbackId)
           const [row] = yield* db
             .update(userFeedback)
             .set({ status })
-            .where(and(eq(userFeedback.projectId, projectId), eq(userFeedback.id, feedbackId)))
-            .returning(feedbackProjection)
+            .where(and(eq(userFeedback.projectId, projectId), target))
+            .returning({ id: userFeedback.id })
             .pipe(atDatabase)
           if (row === undefined) return yield* new NotFoundError()
-          return yield* hydrateFeedback(db, projectId, row)
+          return yield* loadFeedback(db, projectId, target)
         },
       ),
 

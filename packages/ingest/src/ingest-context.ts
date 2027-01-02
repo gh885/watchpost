@@ -1,10 +1,5 @@
 import type { DuplicateEvent, ProjectEvent } from "@watchpost/events"
-import type {
-  AttachmentStore,
-  EventStore,
-  StoreError,
-  UserFeedbackStore,
-} from "@watchpost/eventstore/db"
+import type { EventStore, StoreError } from "@watchpost/eventstore/db"
 import type { IngestError } from "@watchpost/inbox/db"
 import type { IssueError, IssueStore } from "@watchpost/issues/db"
 import { type Database, type Db, TxDb, lockEventLink } from "@watchpost/postgres"
@@ -77,8 +72,6 @@ export const textEncoder = new TextEncoder()
 
 export interface IngestDeps {
   readonly events: EventStore["Service"]
-  readonly attachments: AttachmentStore["Service"]
-  readonly feedback: UserFeedbackStore["Service"]
   readonly issues: IssueStore["Service"]
   readonly releases: ReleaseStore["Service"]
   readonly database: Database["Service"]

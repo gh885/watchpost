@@ -29,6 +29,8 @@ vp run ops#issue-token ci --email dev@example.com --scopes event:read,event:writ
 
 入站去重外键迁移会从现存错误和事务队列补齐缺失的去重记录，期间暂停三张表的写入；事务正文反查索引构建期间会阻塞 `spans` 写入。积压较多时先排空队列并安排迁移窗口。
 
+附件和反馈归属迁移会删除两张表的冗余 `issue_id` 列。升级前停旧 API 和 Worker，迁移后一起启动新版。保留附件及反馈本身，已过期或已删除事件不再提供 Issue 关联。
+
 ## 数据库诊断
 
 仓库 Compose 已预加载 `pg_stat_statements`，迁移在当前库安装扩展。已有容器执行 `docker compose up -d --wait postgres` 与 `vp run db:migrate`（会短暂断开连接但保留数据卷）；外部 PostgreSQL 需管理员预加载该模块并启用 `compute_query_id` 后迁移。

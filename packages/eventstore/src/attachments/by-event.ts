@@ -2,8 +2,9 @@ import { atDatabase, type Queryable } from "@watchpost/postgres"
 import { and, desc, eq, inArray } from "drizzle-orm"
 import { Effect } from "effect"
 
+import { events } from "../events/schema.ts"
 import { type EventAttachmentSchema } from "./model.ts"
-import { attachmentProjection, decodeAttachments } from "./projections.ts"
+import { attachmentEvent, attachmentProjection, decodeAttachments } from "./projections.ts"
 import { eventAttachments } from "./schema.ts"
 
 export const listAttachmentsByEvents = Effect.fnUntraced(function* (
@@ -16,6 +17,7 @@ export const listAttachmentsByEvents = Effect.fnUntraced(function* (
   const rows = yield* db
     .select(attachmentProjection)
     .from(eventAttachments)
+    .leftJoin(events, attachmentEvent)
     .where(
       and(
         eq(eventAttachments.projectId, projectId),

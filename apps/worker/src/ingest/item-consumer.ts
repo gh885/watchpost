@@ -55,7 +55,6 @@ const saveItemInTx = Effect.fnUntraced(function* (stores: ItemStores, delivery: 
     yield* stores.attachments.save({
       projectId: payload.projectId,
       eventId: payload.eventId,
-      issueId: Option.none(),
       name: payload.filename,
       type: payload.attachmentType,
       contentType: payload.contentType,
