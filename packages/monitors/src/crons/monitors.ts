@@ -1,12 +1,13 @@
 import { encodeAlertActions } from "@watchpost/alerts"
 import { slugifyMonitorSlug } from "@watchpost/events"
 import { InvalidError, NotFoundError } from "@watchpost/failure"
-import { Db, atDatabase, atDecode, decodeRow, type Queryable } from "@watchpost/postgres"
+import { Db, TxDb, atDatabase, atDecode, decodeRow, type Queryable } from "@watchpost/postgres"
 import type { ProjectId } from "@watchpost/wire"
 import { and, desc, eq, ne } from "drizzle-orm"
 import { createSelectSchema } from "drizzle-orm/effect-schema"
 import { DateTime, Effect, Result, Schema } from "effect"
 
+import { refreshDeadlines } from "./deadlines.ts"
 import {
   CronMonitorIdSchema,
   type CreateCronMonitorInput,
@@ -121,8 +122,14 @@ export const updateMonitor = Effect.fn("CronMonitorStore.update")(function* (
   monitorId: CronMonitorId,
   input: UpdateCronMonitorInput,
 ) {
-  const db = yield* Db
-  yield* requireMonitorExists(db, projectId, monitorId)
+  const db = yield* TxDb
+  const [monitor] = yield* db
+    .select({ id: cronMonitors.id, config: cronMonitors.config, status: cronMonitors.status })
+    .from(cronMonitors)
+    .where(monitorTarget(projectId, monitorId))
+    .for("update")
+    .pipe(atDatabase)
+  if (monitor === undefined) return yield* new NotFoundError()
   const parsedConfig = parseCronMonitorConfig(input.config)
   if (Result.isFailure(parsedConfig)) {
     return yield* new InvalidError({ detail: parsedConfig.failure })
@@ -145,6 +152,12 @@ export const updateMonitor = Effect.fn("CronMonitorStore.update")(function* (
     .where(monitorTarget(projectId, monitorId))
     .returning(monitorProjection)
     .pipe(atDatabase)
+  yield* refreshDeadlines(
+    monitor,
+    parsedConfig.success,
+    now,
+    monitor.status === "disabled" && input.status === "active",
+  )
   return yield* hydrateOneMonitor(db, row)
 })
 

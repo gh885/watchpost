@@ -1,5 +1,5 @@
 import { atDatabase, epochOf, epochOfNullable, toDate, type Queryable } from "@watchpost/postgres"
-import { and, eq, lte } from "drizzle-orm"
+import { and, asc, eq, lte } from "drizzle-orm"
 import { Effect } from "effect"
 import { type SecureRandom } from "effect/crypto"
 import { Hex } from "effect/encoding"
@@ -102,8 +102,9 @@ export const executeSweepMissed = Effect.fnUntraced(function* (
         lte(cronMonitorEnvironments.nextCheckinLatest, toDate(nowSeconds)),
       ),
     )
+    .orderBy(asc(cronMonitorEnvironments.nextCheckinLatest), asc(cronMonitorEnvironments.id))
     .limit(limit)
-    .for("update", { of: cronMonitorEnvironments, skipLocked: true })
+    .for("update", { skipLocked: true })
     .pipe(atDatabase)
 
   let processed = 0
@@ -151,6 +152,7 @@ export const executeSweepTimeouts = Effect.fnUntraced(function* (
     .select({
       checkinId: cronCheckIns.id,
       dateAdded: epochOf(cronCheckIns.dateAdded),
+      timeoutAt: epochOf(cronCheckIns.timeoutAt),
       expectedTime: epochOfNullable(cronCheckIns.expectedTime),
       envId: cronMonitorEnvironments.id,
       environment: cronMonitorEnvironments.environment,
@@ -175,13 +177,14 @@ export const executeSweepTimeouts = Effect.fnUntraced(function* (
     .where(
       and(eq(cronCheckIns.status, "in_progress"), lte(cronCheckIns.timeoutAt, toDate(nowSeconds))),
     )
+    .orderBy(asc(cronCheckIns.timeoutAt), asc(cronCheckIns.dateAdded), asc(cronCheckIns.id))
     .limit(limit)
-    .for("update", { of: [cronMonitorEnvironments, cronCheckIns], skipLocked: true })
+    .for("update", { skipLocked: true })
     .pipe(atDatabase)
 
   let processed = 0
   for (const row of candidates) {
-    const durationMs = Math.max(0, Math.round((nowSeconds - row.dateAdded) * 1000))
+    const durationMs = Math.max(0, Math.round((row.timeoutAt - row.dateAdded) * 1000))
     yield* db
       .update(cronCheckIns)
       .set({

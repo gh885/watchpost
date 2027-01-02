@@ -95,7 +95,7 @@ export const pruneHistory = Effect.fn("CronMonitorStore.prune")(function* (
   const checkIns = yield* deleteInBatches(
     db,
     cronCheckIns,
-    lt(cronCheckIns.dateAdded, before),
+    sql`${cronCheckIns.status} <> 'in_progress' and ${lt(cronCheckIns.dateAdded, before)}`,
     batchSize,
   )
   const incidents = yield* deleteInBatches(

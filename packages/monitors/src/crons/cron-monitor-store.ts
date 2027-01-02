@@ -1,6 +1,6 @@
 import type { CheckInMonitorConfig, TraceId } from "@watchpost/events"
 import type { NotFoundError } from "@watchpost/failure"
-import { Database, Db, TxDb } from "@watchpost/postgres"
+import { Database, Db, type TxDb } from "@watchpost/postgres"
 import type { Cursor, Page, ProjectId } from "@watchpost/wire"
 import { Context, Effect, Layer, type Option } from "effect"
 import { SecureRandom } from "effect/crypto"
@@ -78,7 +78,7 @@ export class CronMonitorStore extends Context.Service<
       projectId: ProjectId,
       monitorId: CronMonitorId,
       input: UpdateCronMonitorInput,
-    ) => Effect.Effect<CronMonitor, MonitorMutationError, Db>
+    ) => Effect.Effect<CronMonitor, MonitorMutationError, TxDb>
     readonly remove: (
       projectId: ProjectId,
       monitorId: CronMonitorId,
@@ -134,10 +134,9 @@ export class CronMonitorStore extends Context.Service<
         setEnvironmentMuted,
         listCheckIns,
         listIncidents,
-        recordCheckIn: Effect.fn("CronMonitorStore.recordCheckIn")(function* (input) {
-          const db = yield* TxDb
-          return yield* executeRecordCheckIn(db, random, input)
-        }),
+        recordCheckIn: Effect.fn("CronMonitorStore.recordCheckIn")((input) =>
+          executeRecordCheckIn(random, input),
+        ),
         sweepMissed: Effect.fn("CronMonitorStore.sweepMissed")(function* (nowSeconds, limit) {
           return yield* database.transaction(
             Effect.flatMap(Db, (db) => executeSweepMissed(db, random, nowSeconds, limit)),
